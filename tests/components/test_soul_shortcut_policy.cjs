@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),p=require('../../widgets/SoulShortcutPolicy.js')
 const k=s=>s.charCodeAt(0)
-for(const [s,id] of Object.entries({P:'1:1',E:'1:3',V:'2:2',G:'2:3',W:'2:1',M:'2:0'})){
+for(const [s,id] of Object.entries({E:'1:3',V:'2:2',G:'2:3',W:'2:1',M:'2:0'})){
  const b=p.binding(k(s),0);assert.equal(b.kind,'tools');assert.equal(p.nextTool(b,'',null).id,id);assert.equal(p.nextTool(b,s,id).id,id)
 }
 const u=p.binding(k('U'),0)
@@ -36,7 +36,7 @@ assert.equal(p.binding(k('U'),p.Control),null)
 const owner={},child={parent:owner};assert(p.within(child,owner));assert(!p.within({},owner))
 console.log('SOUL_SHORTCUT_POLICY_PASS actual tool IDs, ordered User U cycle, real transforms/selection and precise Linux modifiers')
 const overrides={pencil:{key:k('Q'),modifiers:0}}
-assert.equal(p.binding(k('P'),0,overrides),null)
+assert.deepEqual(p.binding(k('P'),0,overrides).tools.map(t=>t.id),['1:0'])
 assert.equal(p.binding(k('Q'),0,overrides).tools[0].id,'1:1')
 const sharePlan=p.preview('brush',k('Q'),0,overrides)
 assert(sharePlan.ok&&sharePlan.share);assert.deepEqual(sharePlan.peers,['Pencil'])
@@ -68,7 +68,7 @@ console.log('SOUL_INK_SHORTCUT_POLICY_PASS plain X/C independent of Ctrl+X/C, sa
 
 assert.deepEqual(p.binding(k(']'),p.Alt),{key:'Alt+]',kind:'layer',action:'selectLayerAbove',label:'Select Layer Above'})
 assert.deepEqual(p.binding(k('['),p.Alt),{key:'Alt+[',kind:'layer',action:'selectLayerBelow',label:'Select Layer Below'})
-assert.equal(p.binding(k(']'),0),null)
+assert.equal(p.binding(k(']'),0).action,'largerBrushPreset')
 assert.equal(p.preview('select-layer-above',k('['),p.Alt,{}).ok,false)
 assert.equal(p.binding(k('Q'),0,{'select-layer-above':{key:k('Q'),modifiers:0}}).action,'selectLayerAbove')
 console.log('SOUL_LAYER_NAV_SHORTCUT_POLICY_PASS precise Alt bracket bindings and configurable distinct actions')
@@ -99,6 +99,16 @@ assert(p.protectedEditorFocus({parent:{selectorProfile:"value",dragging:true}}))
 assert(p.protectedEditorFocus({parent:{cursorPosition:0,select(){}}}))
 assert(p.protectedEditorFocus({menuKeyboardInputOwned:true}))
 
+const penCycle=p.binding(k('P'),0);
+assert.equal(p.nextTool(penCycle,'',null).id,'1:1')
+assert.equal(p.nextTool(penCycle,'P','1:1').id,'1:0')
+assert.equal(p.nextTool(penCycle,'P','1:0').id,'1:1')
+const textCycle=p.binding(k('T'),0)
+assert.equal(p.nextTool(textCycle,'',null).id,'3:2')
+assert.equal(p.nextTool(textCycle,'T','3:2').id,'3:3')
+assert.equal(p.binding(k('D'),0).tools[0].id,'3:0')
+for(const [key,action] of Object.entries({'[':'smallerBrushPreset',']':'largerBrushPreset',',':'previousSubtool','.':'nextSubtool'}))assert.equal(p.binding(k(key),0).action,action)
+assert.equal(p.binding(k(','),p.Control),null)
 // Canonical camera aliases share one editable row and one collision policy.
 for(const [key,mods] of [[43,p.Control],[61,p.Control],[43,p.Control|p.Shift],[61,p.Control|p.Shift]])assert.equal(p.binding(key,mods).action,'zoomIn')
 for(const [key,mods] of [[64,p.Control],[64,p.Control|p.Shift],[50,p.Control|p.Shift]])assert.equal(p.binding(key,mods).action,'reset')

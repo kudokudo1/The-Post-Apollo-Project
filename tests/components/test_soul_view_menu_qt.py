@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as d:
         QTest.qWait(100)
     view=find("soulWorkspaceViewport")
     work=find("soulWorkspace")
-    assert window.select()
+    assert window.resizeGridBoard() and window.select()
     before=state()
     click(find("soulRailTool_view"))
     assert work.property("viewOpen")
@@ -65,26 +65,37 @@ with tempfile.TemporaryDirectory() as d:
     assert view.property("displayGrid") and view.property("pixelGrid")
     grid.forceActiveFocus();QTest.keyClick(window,Qt.Key_Escape);QTest.qWait(80)
     assert not work.property("viewOpen")
-    # Same camera and paper/layers, pixel spacing exactly tracks zoom (not document writes).
-    view.setProperty("pixelGrid",True)
-    assert view.zoomCenter(8)
-    QTest.qWait(120)
-    overlay=find("soulCanvasViewGrid")
-    assert overlay.property("step")==8
-    assert overlay.isVisible()
-    image=window.grabWindow()
-    assert not image.isNull()
-    # Compare actual rendered lines to hidden grid on the same artboard.
-    center=overlay.mapToScene(QPointF(overlay.width()/2,overlay.height()/2))
-    cx,cy=int(center.x()),int(center.y())
-    view.setProperty("displayGrid",False);QTest.qWait(100);without=window.grabWindow()
-    diffs=sum(image.pixelColor(x,y)!=without.pixelColor(x,y) for y in range(max(0,cy-20),min(image.height(),cy+20)) for x in range(max(0,cx-20),min(image.width(),cx+20)))
-    assert diffs>30,diffs
-    assert state()["region"]==before["region"] and state()["marks"]==before["marks"]
-    view.setProperty("displayGrid",True);view.zoomCenter(2);QTest.qWait(100)
-    assert view.property("displayGrid") and overlay.property("step")==2
+    # Pixel grid uses exact 1px pitch at high zoom, then integer-major
+    # divisions at dense zoom; actual screenshots prove visible lines.
+    def check_grid(zoom,pitch):
+        view.setProperty("displayGrid",True);view.zoomCenter(zoom);QTest.qWait(150)
+        overlay=find("soulCanvasViewGrid")
+        assert view.property("gridDisplayPitch")==pitch
+        assert abs(overlay.property("step")-pitch*zoom)<.001
+        assert overlay.isVisible()
+        # Actual board-local grid coordinates remain anchored through pan.
+        step=overlay.property("step");panX=overlay.property("panX");panY=overlay.property("panY")
+        assert abs(((-panX)%step+panX)/step-round(((-panX)%step+panX)/step))<1e-6
+        assert abs(((-panY)%step+panY)/step-round(((-panY)%step+panY)/step))<1e-6
+        image=window.grabWindow();assert not image.isNull()
+        center=overlay.mapToScene(QPointF(overlay.width()/2,overlay.height()/2))
+        cx,cy=int(center.x()),int(center.y())
+        view.setProperty("displayGrid",False);QTest.qWait(100);without=window.grabWindow()
+        diffs=sum(image.pixelColor(x,y)!=without.pixelColor(x,y) for y in range(max(0,cy-20),min(image.height(),cy+20)) for x in range(max(0,cx-20),min(image.width(),cx+20)))
+        assert diffs>30,(zoom,pitch,diffs)
+        assert state()["region"]==before["region"] and state()["marks"]==before["marks"]
+        view.setProperty("displayGrid",True);QTest.qWait(80)
+    check_grid(8,1)
+    check_grid(2,4)
+    check_grid(1,8)
+    check_grid(.5,16)
+    assert view.rotateView()
+    check_grid(8,1)
+    check_grid(1,8)
+    check_grid(.5,16)
+    assert view.property("displayGrid")
 
     # Ensure V is still actual Bucket tool chord, never menu shortcut.
     view.forceActiveFocus();QTest.keyClick(window,Qt.Key_V);QTest.qWait(80)
     assert not work.property("viewOpen") and state()["tool"]=="2:2",state()
-    print("SOUL_VIEW_MENU_NATIVE_PASS physical button routing, camera, scrollbar visibility, selection display only, exact pixel spacing, keyboard Escape and V retained")
+    print("SOUL_VIEW_MENU_NATIVE_PASS physical button routing, camera, scrollbar visibility, selection display only, high/low zoom rotated exact integer pixel/major spacing, keyboard Escape and V retained")

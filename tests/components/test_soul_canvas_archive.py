@@ -13,6 +13,22 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_layer_clip_exact_stable_reference_and_refusal(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            base={"id":"layer-1","name":"Base","visible":True,"opacity":50,"content":[]}
+            clip={"id":"layer-2","name":"Clip","visible":True,"opacity":100,"content":[],"clipBaseId":"layer-1"}
+            doc={"version":1,"name":"Clip layers","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[base,clip],"selectedLayerId":"layer-2","nextLayerId":3}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            orphan=dict(doc,layers=[clip]);entry=call({"operation":"save","source":None,"document":orphan})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],orphan)
+            for bad in ("layer-2","layer-3","folder-1",True):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[base,dict(clip,clipBaseId=bad)])})["ok"])
+
     def test_optional_camera_rotation_exact_and_strict(self):
         spec=importlib.util.spec_from_file_location("canvas_archive",SCRIPT);owner=importlib.util.module_from_spec(spec);spec.loader.exec_module(owner)
         with tempfile.TemporaryDirectory() as td:
@@ -265,6 +281,23 @@ class CanvasArchiveTest(unittest.TestCase):
             entry=call({"operation":"save","source":None,"document":doc})["entry"];self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
             for bad in (dict(layer,storageType="fake"),dict(layer,content=[{"kind":"stroke","color":"#ff0000","width":10,"opacity":100,"points":[[10,10]]}])):
                 self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[bad])})["ok"])
+
+    def test_explicit_vector_layer_retains_paths_and_refuses_pixel_marks(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True);return json.loads(proc.stdout)
+            path={"kind":"stroke","tool":"pencil","color":"#ff0000","width":2,"opacity":100,"points":[[10,10],[20,20]]}
+            layer={"id":"layer-1","name":"Vector Layer 1","visible":True,"opacity":100,"storageType":"vector","content":[path]}
+            doc={"version":1,"name":"Vector","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            for content in ([],[path]):
+                expected=dict(doc,layers=[dict(layer,content=content)])
+                entry=call({"operation":"save","source":None,"document":expected})["entry"]
+                self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],expected)
+            patch={"kind":"raster-patch","x":10,"y":10,"width":1,"height":1,"runs":[[0,0,1,255,0,0,255]]}
+            for bad in (patch,dict(path,tool="pixel",width=1),dict(path,clip={"width":120,"height":120,"runs":[{"x":1,"y":1,"w":1}]})):
+                result=call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,content=[bad])])})
+                self.assertFalse(result["ok"]);self.assertIn("VECTOR_LAYER_REQUIRES_PATHS_OR_TEXT",str(result))
 
     def test_sparse_inverse_mask_exact_and_refusals(self):
         with tempfile.TemporaryDirectory() as td:

@@ -8,6 +8,7 @@ Item {
     id: root
     property string documentSelectionRole:"exclude"
     property var textTarget: null
+    readonly property alias popupMenu: menu
     property bool pointerMenuEnabled: true
     property bool allowCopyWhole: false
     // A proved plain-source spaced editor uses a rich document only for

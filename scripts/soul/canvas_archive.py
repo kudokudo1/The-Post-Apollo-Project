@@ -163,9 +163,10 @@ def document(obj):
         ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0;text_ids=set();text_chars=0
         next_text=integer(obj.get("nextTextId",1),1,1000000000)
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType") if k in layer))
-            if "storageType" in layer:need(layer["storageType"]=="raster","INVALID_LAYER_STORAGE")
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId") if k in layer))
+            if "storageType" in layer:need(layer["storageType"] in ("raster","vector"),"INVALID_LAYER_STORAGE")
             if "locked" in layer:need(type(layer["locked"]) is bool,"INVALID_LAYER_LOCK")
+            if "clipBaseId" in layer:need(isinstance(layer["clipBaseId"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["clipBaseId"]) and layer["clipBaseId"]!=layer["id"] and int(layer["clipBaseId"][6:])<next_id,"INVALID_CLIP_BASE")
             if "folderId" in layer:need(isinstance(layer["folderId"],str) and layer["folderId"] in folder_ids,"INVALID_LAYER_FOLDER")
             if "blendMode" in layer:need(layer["blendMode"] in ("normal","darken","multiply","color-burn","linear-burn","subtract","lighten","screen","color-dodge","glow-dodge","add","add-glow","overlay","soft-light","hard-light","difference","vivid-light"),"INVALID_BLEND_MODE")
             if "tagId" in layer:need(isinstance(layer["tagId"],str) and layer["tagId"] in tag_ids,"INVALID_LAYER_TAG")
@@ -179,6 +180,7 @@ def document(obj):
             for mark in records:
                 need(isinstance(mark,dict),"CONTENT_NOT_SUPPORTED")
                 if layer.get("storageType")=="raster":need(mark.get("kind") in ("raster-cut","raster-patch","raster-keep"),"RASTER_LAYER_REQUIRES_PIXELS")
+                if layer.get("storageType")=="vector":need(mark.get("kind")=="text" or mark.get("kind")=="stroke" and mark.get("tool")!="pixel" and "clip" not in mark,"VECTOR_LAYER_REQUIRES_PATHS_OR_TEXT")
                 if mark.get("kind")=="image":
                     need(obj["version"]==2 and image_count==0 and not has_stroke,"CONTENT_NOT_SUPPORTED")
                     image_record(mark);images+=1;image_count+=1
@@ -194,7 +196,7 @@ def document(obj):
             if has_stroke:stroke_layers+=1
         need(strokes<=MAX_STROKES and points<=MAX_DOCUMENT_POINTS and runs<=32768 and text_chars<=32768 and stroke_layers<=MAX_STROKE_LAYERS,"DRAWING_LIMIT")
         need(images<=32,"IMAGE_LAYER_LIMIT")
-        if any(l["visible"] and l["opacity"] and l.get("blendMode","normal")!="normal" for l in layers):
+        if any(l["visible"] and l["opacity"] and (l.get("blendMode","normal")!="normal" or "clipBaseId" in l) for l in layers):
             need(sum(bool(l["visible"] and l["opacity"] and l["content"]) for l in layers)<=16,"BLEND_LAYER_LIMIT")
         need(obj["selectedLayerId"] in ids or obj["selectedLayerId"]=="" and not ids)
 
@@ -220,7 +222,7 @@ def timelapse_record(record):
             exact(f,("id","parentId","opacity","blendMode"));need(isinstance(f["id"],str) and re.fullmatch(r"folder-[1-9][0-9]{0,8}",f["id"]),"INVALID_TIMELAPSE_FOLDER");max_folder=max(max_folder,int(f["id"][7:]));integer(f["opacity"],1,100)
             folders.append(dict(f,name="Folder",collapsed=False,visible=True))
         for layer in frame["layers"]:
-            exact(layer,("id","opacity","blendMode","folderId","refs"));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
+            exact(layer,("id","opacity","blendMode","folderId","refs")+(("clipBaseId",) if "clipBaseId" in layer else ()));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
             need(isinstance(layer["folderId"],str) and isinstance(layer["refs"],list) and 1<=len(layer["refs"])<=MAX_STROKES+1,"TIMELAPSE_LIMIT")
             content=[]
             for index in layer["refs"]:
@@ -228,6 +230,7 @@ def timelapse_record(record):
                 if m.get("kind")=="text" and isinstance(m.get("id"),str) and re.fullmatch(r"text-[1-9][0-9]{0,8}",m["id"]):max_text=max(max_text,int(m["id"][5:]))
             value={"id":layer["id"],"name":"Layer","visible":True,"opacity":layer["opacity"],"blendMode":layer["blendMode"],"content":content}
             if layer["folderId"]:value["folderId"]=layer["folderId"]
+            if "clipBaseId" in layer:value["clipBaseId"]=layer["clipBaseId"]
             layers.append(value)
         sample={"version":2,"name":"Timelapse","x":0,"y":0,"width":w,"height":h,"worldWidth":max(64,w),"worldHeight":max(64,h),"camera":{"x":0,"y":0,"zoom":1},"metadata":{"dpi":96,"colorExpression":"RGB","unit":"px","project":1,"paperColor":paper},"content":[],"layers":layers,"selectedLayerId":layers[0]["id"] if layers else "","nextLayerId":max_layer+1,"nextTextId":max_text+1}
         if folders:sample.update(layerFolders=folders,nextLayerFolderId=max_folder+1,selectedFolderId="")

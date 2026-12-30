@@ -62,7 +62,8 @@ class Detached(unittest.TestCase):
         self.assertFalse(r["canMaterialize"] or r["canWrite"] or r["canRestore"] or r["canDelete"])
         self.assertEqual(owner.digest(enrollment.encode(r["target"])),r["targetSha256"])
         return {"selection":self.selection,"planSha256":self.plan["planSha256"],
-            "target":r["target"],"targetSha256":r["targetSha256"],"confirmed":True}
+            "target":r["target"],"targetSha256":r["targetSha256"],
+            "expectedCandidateReceiptSha256":r["expectedCandidateReceiptSha256"],"confirmed":True}
     def test_exact_materialized_candidate_no_active_owner_or_overwrite(self):
         req=self.request();before=self.files()
         self.assertEqual(candidate.materialize(self.root,self.h,{**req,"confirmed":False},owner)["status"],"HOLD")
@@ -79,7 +80,7 @@ class Detached(unittest.TestCase):
         self.assertEqual((final/candidate.ASSETS/self.asset[6:]).read_bytes(),self.svg)
         self.assertEqual(owner.digest((final/candidate.MANIFEST).read_bytes()),r["candidateReceiptSha256"])
         after=self.files();self.assertEqual({k:after[k] for k in before},before)
-        self.assertEqual(self.review()["status"],"HOLD")
+        self.assertEqual(self.review()["status"],"EXISTING_TARGET")
         self.assertEqual(candidate.materialize(self.root,self.h,req,owner)["status"],"HOLD")
         self.assertEqual(self.files(),after)
     def test_target_traversal_symlink_and_overlap(self):
@@ -119,6 +120,57 @@ class Detached(unittest.TestCase):
         owner.save(self.notes,self.h,json.dumps(changed))
         self.assertEqual(candidate.materialize(self.root,self.h,req,owner)["status"],"HOLD")
         self.assertFalse(list(self.target.iterdir()))
+    def status(self,req):
+        r=self.call("pc_recovery_candidate_status",{"target":req["target"],"targetSha256":req["targetSha256"],
+              "expectedCandidateReceiptSha256":req["expectedCandidateReceiptSha256"]})
+        self.assertFalse(any(r[k] for k in ("canMaterialize","canImport","canRestore","canDelete","canWrite")))
+        return r
+    def acknowledge(self,req,confirmed=True):
+        source={k:v for k,v in req.items() if k!="confirmed"}
+        source["acknowledged"]=confirmed
+        r=self.call("pc_recovery_copy_review",source)
+        self.assertFalse(any(r[k] for k in ("canMaterialize","canImport","canRestore","canDelete","canWrite")))
+        return r
+    def test_exact_inert_copy_review_and_missing_candidate(self):
+        req=self.request();before=self.files()
+        self.assertEqual(self.status(req)["status"],"NOT_PRESENT")
+        self.assertEqual(self.acknowledge(req,False)["status"],"HOLD")
+        self.assertEqual(self.acknowledge({**req,"expectedCandidateReceiptSha256":"0"*64})["status"],"HOLD")
+        r=self.acknowledge(req);self.assertEqual(r["status"],"REVIEW_ACKNOWLEDGED")
+        self.assertTrue(r["review"]["requiresSeparateApproval"])
+        self.assertEqual(owner.digest(enrollment.encode(r["review"])),r["reviewSha256"])
+        self.assertEqual(self.acknowledge(req),r)
+        self.assertEqual(before,self.files());self.assertFalse(list(self.target.iterdir()))
+    def test_independent_candidate_verification_after_original_unavailable(self):
+        req=self.request()
+        saved=candidate.materialize(self.root,self.h,req,owner)
+        self.assertEqual(saved["candidateReceiptSha256"],req["expectedCandidateReceiptSha256"])
+        existing=self.review()
+        self.assertEqual(existing["status"],"EXISTING_TARGET")
+        self.assertEqual(existing["targetSha256"],req["targetSha256"])
+        self.assertEqual(self.acknowledge(req)["status"],"HOLD")
+        first=self.status(req);self.assertEqual(first["status"],"VERIFIED_IMPORT_REVIEW")
+        self.assertEqual(first["summary"]["notes"],1)
+        self.assertEqual(first["summary"]["assets"],1)
+        self.assertEqual(first["summary"]["assetBytes"],len(self.svg))
+        self.assertEqual(first["candidateReceiptSha256"],req["expectedCandidateReceiptSha256"])
+        self.pc.rename(self.root/"unavailable-backup")
+        (self.notes/owner.SOURCE).write_bytes(b"unavailable current fixture")
+        self.assertEqual(self.status(req),first)
+    def test_candidate_corruption_wrong_receipt_and_substituted_target_hold(self):
+        req=self.request();candidate.materialize(self.root,self.h,req,owner)
+        self.assertEqual(self.status({**req,"expectedCandidateReceiptSha256":"0"*64})["status"],"HOLD")
+        final=self.target/req["target"]["candidateName"]
+        f=final/candidate.ASSETS/self.asset[6:]
+        f.write_bytes(b"damaged")
+        self.assertEqual(self.status(req)["status"],"HOLD")
+        held=self.root/"held";self.target.rename(held);self.target.mkdir(mode=0o700)
+        self.assertEqual(self.status(req)["status"],"HOLD")
+    def test_empty_existing_candidate_no_overwrite_or_import_claim(self):
+        req=self.request();(self.target/req["target"]["candidateName"]).mkdir(mode=0o700)
+        self.assertEqual(self.review()["status"],"EXISTING_TARGET")
+        self.assertEqual(self.acknowledge(req)["status"],"HOLD")
+        self.assertEqual(self.status(req)["status"],"HOLD")
     def test_no_production_materialize_operation(self):
         req=self.request()
         frame={"id":"1","op":"pc_detached_recovery_materialize","expected":self.h,"source":req}

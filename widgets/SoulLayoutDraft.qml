@@ -114,6 +114,25 @@ QtObject {
         if(!Number.isInteger(value)||!["thickness","opacity"].includes(kind)||value<(key==="pixel"&&kind==="thickness"?1:0)||value>(kind==="thickness"?(key==="pixel"?3:200):100))return false;
         const next=copy(strokeByTool),record=copy(strokeFor(key));record[kind]=value;next[key]=record;strokeByTool=next;return true;
     }
+    readonly property var brushSizePresets:[1,2,3,4,5,7,10,12,15,20,25,30,40,50,60,80,100,125,150,175,200]
+    function stepBrushSize(delta){
+        if(delta!==-1&&delta!==1||!["pixel","1:0","1:1","1:2","1:3","1:4","1:5","1:6","3:1"].includes(activeStrokeKey))return false;
+        const current=activeStroke.thickness,steps=activeStrokeKey==="pixel"?[1,2,3]:brushSizePresets;
+        const next=delta>0?(steps.find(v=>v>current)??steps[steps.length-1]):(steps.slice().reverse().find(v=>v<current)??steps[0]);
+        return setStroke(activeStrokeKey,"thickness",next);
+    }
+    readonly property var stampShapes:["circle","diamond","star","cross","ring"]
+    function stepSubtool(delta){
+        if(delta!==-1&&delta!==1)return false;
+        function next(list,current){const i=list.indexOf(current);return i<0?list[0]:list[(i+delta+list.length)%list.length];}
+        const active=paneOneActiveButton;
+        if(active==="3:1")return setFigureMode(next(figureModes.map(v=>v.id),figureMode));
+        if(active==="1:5"){stampShape=next(stampShapes,stampShape);return true;}
+        const family=[["1:1","1:0"],["3:2","3:3"],["3:4","3:5"]].find(v=>v.includes(active));
+        if(!family)return false;
+        const parts=next(family,active).split(":").map(Number);
+        return togglePaneButton(parts[0],parts[1]);
+    }
     function validPaneButton(section,index){return Number.isInteger(section)&&Number.isInteger(index)&&section>=0&&section<paneOneCounts.length&&index>=0&&index<paneOneCounts[section];}
     function paneButtonOpen(section,index){return validPaneButton(section,index)&&paneOneActiveButton===section+":"+index;}
     function togglePaneButton(section,index){if(!validPaneButton(section,index))return false;const key=section+":"+index;if(temporaryEyedropper){temporaryEyedropper=false;eyedropperReturnTool="";if(key==="3:7"&&paneOneActiveButton===key)return true;}paneOneActiveButton=paneOneActiveButton===key?"":key;if(paneOneActiveButton&&paneVisible(2)&&paneMode(2)!==2&&["1:0","1:1","1:2","1:3","1:4","1:5","1:6","1:7","2:0","2:1","2:2","2:3","3:0","3:1","3:2","3:3","3:4","3:5","3:6","3:7"].includes(key))setPaneMode(2,1);return true;}

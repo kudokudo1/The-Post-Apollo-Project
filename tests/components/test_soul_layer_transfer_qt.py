@@ -1,0 +1,90 @@
+"""Actual P6 transfer and combine bottom row."""
+import os,tempfile,json
+from pathlib import Path
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+os.environ.setdefault("QT_QUICK_BACKEND","software")
+from PySide6.QtCore import QUrl,QEvent,Qt,QCoreApplication
+from PySide6.QtGui import QGuiApplication,QKeyEvent
+from PySide6.QtQuick import QQuickWindow
+from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtTest import QTest
+app=QGuiApplication([]);engine=QQmlApplicationEngine()
+with tempfile.TemporaryDirectory() as d:
+    # Bare Qt only lacks the unused Quickshell external process boundary.
+    # No renderer, document, keyboard or TextInput replacement.
+    q=Path(d)/"Quickshell";q.mkdir();(q/"qmldir").write_text("module Quickshell\nsingleton Quickshell 1.0 Quickshell.qml\n")
+    (q/"Quickshell.qml").write_text("pragma Singleton\nimport QtQuick\nQtObject {function shellPath(p){return p}}\n")
+    io=q/"Io";io.mkdir();(io/"qmldir").write_text("module Quickshell.Io\nProcess 1.0 Process.qml\nStdioCollector 1.0 StdioCollector.qml\n")
+    (io/"Process.qml").write_text("import QtQuick\nQtObject{property bool running:false;property bool stdinEnabled:false;property var command;property var stdout;signal started();signal exited(int code);onRunningChanged:if(running)throw 'unexpected process';function write(v){throw 'unexpected write'}}\n")
+    (io/"StdioCollector.qml").write_text("import QtQuick\nQtObject{property string text:''}\n")
+    # CPU location service is not exercised; keep it explicitly unavailable.
+    location=Path(d)/"qs"/"services"/"location";location.mkdir(parents=True)
+    (location/"qmldir").write_text("module qs.services.location\nsingleton PlaceRegistry 1.0 PlaceRegistry.qml\n")
+    (location/"PlaceRegistry.qml").write_text("pragma Singleton\nimport QtQuick\nQtObject{readonly property string storageState:'unavailable';readonly property var effectivePlace:null}\n")
+    engine.addImportPath(d)
+    engine.load(QUrl.fromLocalFile(str(Path(__file__).with_name("soul_layer_transfer_harness.qml").resolve())))
+    assert engine.rootObjects();window=engine.rootObjects()[0];QTest.qWait(250)
+    def find(name):
+        items=[window.contentItem()]
+        while items:
+            i=items.pop()
+            if i.objectName()==name:return i
+            items.extend(i.childItems())
+        raise AssertionError(name)
+
+
+
+    from PySide6.QtCore import QPointF
+    def state():return json.loads(window.state())
+    ctrl=Qt.ControlModifier
+    view=find("soulWorkspaceViewport")
+    assert view.hasActiveFocus() and window.prep()
+    def key(key,mods=ctrl):QTest.keyClick(window,key,mods);QTest.qWait(50)
+    def wait_merge():
+        for _ in range(100):
+            if not view.property("mergeJob") and not view.property("sampleBinding"):break
+            QTest.qWait(50)
+        assert not view.property("mergeJob") and not view.property("sampleBinding"),state()
+    def pick(x,y):
+        p=window.point(x,y).toPoint();QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,p);QTest.qWait(300)
+        for _ in range(40):
+            if not view.property("sampleBinding"):break
+            QTest.qWait(50)
+        return state()["hex"]
+
+    def click_slot(n):
+        item=find("soulPane6SecondRight_"+str(n))
+        rail=find("soulPane6LowerViewport")
+        rail.setProperty("contentY",max(0,rail.property("contentHeight")-rail.height()))
+        QTest.qWait(120)
+        assert item.isVisible(),(n,item.width(),item.height(),rail.height(),rail.property("contentHeight"))
+        p=item.mapToScene(QPointF(item.width()/2,item.height()/2)).toPoint()
+        assert 0<=p.x()<window.width() and 0<=p.y()<window.height(),p
+        QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,p);QTest.qWait(60)
+    key(Qt.Key_I,Qt.NoModifier);expected=pick(34,25)
+    assert expected.lower() not in ("#ff0000","#0000ff")
+    before=state();key(Qt.Key_P,Qt.NoModifier)
+    assert window.lock(True)
+    click_slot(4);wait_merge()
+    assert state()["layers"][1]["locked"] and "UNLOCKED" in state()["notice"]
+    assert window.lock(False)
+    click_slot(4);wait_merge()
+    after=state()
+    assert after["selected"]=="layer-2" and after["nextId"]==before["nextId"]
+    assert len(after["layers"])==2 and after["layers"][0]["id"]=="layer-1" and after["layers"][0]["storageType"]=="raster"
+    source=dict(before["layers"][1]);source["content"]=[]
+    assert after["layers"][1]==source and after["layers"][0]["name"]==before["layers"][0]["name"]
+    key(Qt.Key_I,Qt.NoModifier);assert pick(34,25)==expected
+    key(Qt.Key_Z);assert state()["layers"]==before["layers"] and state()["selected"]=="layer-2"
+    key(Qt.Key_Z,ctrl|Qt.ShiftModifier);assert state()["layers"]==after["layers"]
+    key(Qt.Key_Z);assert state()["layers"]==before["layers"]
+    click_slot(5);wait_merge()
+    assert len(state()["layers"])==1 and state()["selected"]=="layer-3"
+    key(Qt.Key_I,Qt.NoModifier);assert pick(34,25)==expected
+    key(Qt.Key_Z);assert state()["layers"]==before["layers"]
+    # Both custom drawings are actual visible raster ink at the native dock size.
+    for name in ["soulLayerTransferIcon","soulLayerCombineIcon"]:
+        i=find(name);g=i.grabToImage();QTest.qWait(80);im=g.image()
+        assert not im.isNull() and any(im.pixelColor(x,y).alpha()>100 for x in range(im.width()) for y in range(im.height()))
+    assert not find("soulPane6SecondRight_7").property("showLabel")
+    print("SOUL_LAYER_TRANSFER_NATIVE_PASS actual slots4/5, source preserved+emptied, lower exact identity/pigment, lock refusal, Undo/Redo and icons")

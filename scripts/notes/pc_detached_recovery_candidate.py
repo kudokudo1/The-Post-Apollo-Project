@@ -39,18 +39,6 @@ def _write(fd,name,raw):
     os.fsync(fd)
 
 
-def _read(fd,name,expected,owner):
-    handle=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC,dir_fd=fd)
-    with os.fdopen(handle,"rb") as stream:
-        s=os.fstat(stream.fileno())
-        if (not stat.S_ISREG(s.st_mode) or s.st_uid!=os.getuid() or s.st_mode&0o077 or s.st_nlink!=1
-            or s.st_size!=len(expected)):raise owner.Rejected("RECOVERY_CANDIDATE_UNSAFE")
-        raw=stream.read(len(expected)+1)
-        end=os.fstat(stream.fileno());visible=os.stat(name,dir_fd=fd,follow_symlinks=False)
-        key=lambda a:(a.st_dev,a.st_ino,a.st_size,a.st_mtime_ns,a.st_ctime_ns,a.st_uid,a.st_mode,a.st_nlink)
-        if raw!=expected or key(s)!=key(end) or key(end)!=key(visible):
-            raise owner.Rejected("RECOVERY_CANDIDATE_READBACK_CHANGED")
-        return raw
 
 
 def _same_dir(parent,name,fd,owner):
@@ -72,24 +60,11 @@ def _rename_noreplace(fd,stage,final):
 
 
 def _verify(fd,recipe,snap,raw,manifest,owner,e):
-    expected={POLICY,MANIFEST,ASSETS}|({SOURCE} if snap["source"] is not None else set())
-    if set(os.listdir(fd))!=expected:raise owner.Rejected("RECOVERY_CANDIDATE_SET_CHANGED")
-    policy=_read(fd,POLICY,base64.b64decode(snap["owner"],validate=True),owner)
-    source=None if snap["source"] is None else _read(fd,SOURCE,base64.b64decode(snap["source"],validate=True),owner)
-    _read(fd,MANIFEST,manifest,owner)
-    assets={}
-    a=_open_directory(fd,ASSETS,owner)
-    try:
-        if set(os.listdir(a))!=set(snap["assets"]):raise owner.Rejected("RECOVERY_CANDIDATE_ASSETS_CHANGED")
-        for name,value in snap["assets"].items():
-            data=_read(a,name,base64.b64decode(value,validate=True),owner)
-            assets[name]=base64.b64encode(data).decode("ascii")
-        _same_dir(fd,ASSETS,a,owner)
-    finally:os.close(a)
-    reconstructed=e.encode({"version":1,"sourceHash":recipe["retained"]["sourceHash"],
-        "source":None if source is None else base64.b64encode(source).decode("ascii"),
-        "owner":base64.b64encode(policy).decode("ascii"),"assets":assets})
-    if reconstructed!=raw:raise owner.Rejected("RECOVERY_CANDIDATE_SNAPSHOT_CHANGED")
+    shared=owner.sibling("pc_detached_candidate_receipt")
+    record=owner.migration.decode(manifest)
+    reconstructed,summary,read_manifest=shared.verify_fd(fd,owner.digest(manifest),record["targetSha256"],record["planSha256"],owner,e)
+    if reconstructed!=raw or read_manifest!=manifest:
+        raise owner.Rejected("RECOVERY_CANDIDATE_SNAPSHOT_CHANGED")
 
 
 def _safe_unlink(fd,name,owner):
@@ -129,7 +104,7 @@ def materialize(workspace,expected,request,owner,*,cancelled=lambda:False,checkp
     t=owner.sibling("pc_detached_recovery_target")
     p=owner.sibling("pc_recovery_preview")
     hold={"status":"HOLD","candidateReceiptSha256":None}
-    if (type(request) is not dict or set(request)!={"selection","planSha256","target","targetSha256","confirmed"}
+    if (type(request) is not dict or set(request)!={"selection","planSha256","target","targetSha256","expectedCandidateReceiptSha256","confirmed"}
         or request["confirmed"] is not True or type(request["target"]) is not dict
         or request["target"].get("path")!=str(target)):
         return hold
@@ -141,6 +116,8 @@ def materialize(workspace,expected,request,owner,*,cancelled=lambda:False,checkp
                 "candidateName":final,"path":str(target),"directoryIdentity":current["directoryIdentity"],
                 "requiredBytes":required,"preserveCurrent":True,"preserveHistory":True}
             if reviewed!=request["target"] or owner.digest(e.encode(reviewed))!=request["targetSha256"]:return hold
+            manifest=owner.sibling("pc_detached_candidate_receipt").manifest(recipe,digest,request["targetSha256"],e)
+            if owner.digest(manifest)!=request["expectedCandidateReceiptSha256"]:return hold
             t._absent(parent,final,owner);revalidate();exact(required)
             if cancelled():return {"status":"CANCELLED","candidateReceiptSha256":None}
             stage=".notes-recovery-stage-"+secrets.token_hex(16)
@@ -148,9 +125,6 @@ def materialize(workspace,expected,request,owner,*,cancelled=lambda:False,checkp
             fd=_open_directory(parent,stage,owner);published=False
             snap=owner.migration.decode(raw)
             expected_files={POLICY,MANIFEST}|({SOURCE} if snap["source"] is not None else set())
-            manifest=e.encode({"version":1,"mode":"DETACHED_CANDIDATE_ONLY","planSha256":digest,
-                "targetSha256":request["targetSha256"],"retained":recipe["retained"],
-                "generation":recipe["generation"],"receiptSha256":recipe["receiptSha256"],"activeOwner":False})
             def check(phase):
                 checkpoint(phase)
                 if cancelled():raise Cancelled()

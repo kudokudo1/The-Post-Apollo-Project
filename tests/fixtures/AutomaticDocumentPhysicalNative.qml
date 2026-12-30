@@ -13,7 +13,7 @@ ShellRoot{
  FinanceW{
     id:finance
     screen:Quickshell.screens[0];chassisTopY:100;dockCenterX:960
-    keyboardActive:true;menuOpen:true;sizeTick:38
+    keyboardActive:true;menuOpen:true;customSizeTick:38
     onKeyboardOwnershipRequested:keyboardActive=true
     TextEdit{id:financeClipboard;visible:false;textFormat:TextEdit.PlainText}
  }
@@ -42,6 +42,10 @@ ShellRoot{
     const p=point(w,item,"center");h.waitUntil=h.ticks+8;
     console.info("FINANCE_POINTER_READY",JSON.stringify({serial:++h.serial,kind:"click",button:code,x:p.x,y:p.y}));return true;
  }
+ function emitKey(key){
+    h.waitUntil=h.ticks+8;
+    console.info("FINANCE_POINTER_READY",JSON.stringify({serial:++h.serial,kind:"key",key:key,x:0,y:0}));
+ }
  function emitDrag(w,a,b){
     if(!a?.source||!b?.source)return false;
     const p=point(w,a.source,"left"),q=point(w,b.source,"right");h.waitUntil=h.ticks+10;
@@ -54,7 +58,13 @@ ShellRoot{
         h.capturing=false;h.phase=next;
     })){h.capturing=false;return false;}return true;
  }
- function copyItem(w){return find(w.contentItem,i=>i.visible&&i.objectName==="postApolloTextAction_COPY");}
+ function copyItem(w){
+    const root=frame(w,w===tomo?"TOMOGRAPH":"FINANCE");
+    const scope=root?.documentSelectionOwner;
+    const ctx=scope?.children.find(i=>i.textTarget!==undefined);
+    if(ctx?.popupMenu?.opened)return ctx.popupMenu.itemAt(3);
+    return find(w.contentItem,i=>i.visible&&i.objectName==="postApolloTextAction_COPY");
+ }
  function copied(editor){editor.text="";editor.paste();return editor.text===h.selected;}
  Timer{interval:250;repeat:true;running:true
  onTriggered:{
@@ -76,7 +86,18 @@ ShellRoot{
     case 5:if(h.emitClick(finance,h.copyItem(finance)))h.phase++;return;
     case 6:
         if(!h.guard(h.copied(financeClipboard),"actual full Finance automatic context clipboard"))return;
-        if(h.emitClick(finance,h.button(finance,"STOCKS")))h.phase++;return;
+        financeClipboard.text="PRIVATE FIXTURE CLIPBOARD SENTINEL";financeClipboard.selectAll();financeClipboard.copy();
+        h.emitKey(46);h.phase=60;return;
+    case 60:
+        if(!h.guard(h.copied(financeClipboard),"physical Ctrl+C exact"))return;
+        h.emitKey(30);h.phase=61;return;
+    case 61:
+        if(!h.guard(fs.selectedText.includes("MARKET")&&fs.selectedText.includes("POLYMARKET // EXPLORER")&&fs.selectedText.includes("REFRESH"),"physical Ctrl+A document scope"))return;
+        console.info("RED_PHYSICAL_CTRL_A",fs.selectedText.length);
+        h.selected=fs.selectedText;h.emitKey(46);h.phase=62;return;
+    case 62:
+        if(!h.guard(h.copied(financeClipboard),"physical Ctrl+A/C exact"))return;
+        if(h.emitClick(finance,h.button(finance,"STOCKS")))h.phase=7;return;
     case 7:
         if(!h.guard(!!h.button(finance,"QUOTA STATUS"),"actual ordinary Stock action still opens"))return;
         finance.menuOpen=false;tomo.menuOpen=true;h.waitUntil=h.ticks+5;h.phase++;return;
@@ -91,7 +112,7 @@ ShellRoot{
     case 12:if(h.emitClick(tomo,h.copyItem(tomo)))h.phase++;return;
     case 13:
         if(!h.guard(h.copied(tomoClipboard),"actual full Tomograph automatic context clipboard"))return;
-        console.info("FINANCE_PHYSICAL_NATIVE_PASS automatic_shared=1 finance_unconverted=1 tomograph=1 clipboard=2 actual_click=1");Qt.quit();return;
+        console.info("FINANCE_PHYSICAL_NATIVE_PASS automatic_shared=1 finance_unconverted=1 tomograph=1 clipboard=4 actual_click=1 physical_keyboard=1");Qt.quit();return;
     }
  }}
 }

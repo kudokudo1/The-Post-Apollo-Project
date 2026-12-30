@@ -86,3 +86,17 @@ function compose(backdrop,source,mode,opacity=1) {
     for(let i=0;i<backdrop.length;i+=4) pixelAt(backdrop,source,i,mode,opacity);
     return true;
 }
+
+// Blend into the already isolated root silhouette. Source alpha changes color
+// only inside existing base alpha; cannot add opacity beyond that silhouette.
+// The base's opacity and external mode are applied once to the completed stack.
+function clipCompose(backdrop,source,mode,opacity=1){
+    if(!validMode(mode)||!weightValid(opacity)||!backdrop||!source||backdrop===source
+        ||!Number.isInteger(backdrop.length)||backdrop.length<4||backdrop.length%4!==0||backdrop.length>maxPixels*4
+        ||(backdrop.buffer&&source.buffer&&backdrop.buffer===source.buffer)
+        ||!rangeValid(backdrop,backdrop.length)||!rangeValid(source,backdrop.length))return false;
+    for(let i=0;i<backdrop.length;i+=4){if(!backdrop[i+3]||!source[i+3])continue;
+        const a=source[i+3]/255*opacity;
+        for(let c=0;c<3;c++){const b=backdrop[i+c]/255,s=source[i+c]/255;backdrop[i+c]=Math.round(255*clamp((1-a)*b+a*channel(b,s,mode)));}
+    }return true;
+}

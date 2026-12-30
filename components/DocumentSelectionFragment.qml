@@ -185,7 +185,7 @@ Item {
         enabled:fragment.hitVisible
         target:null
         acceptedButtons:Qt.LeftButton
-        acceptedDevices:PointerDevice.Mouse
+        acceptedDevices:PointerDevice.Mouse | PointerDevice.TouchPad
         grabPermissions:PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
         onActiveChanged: {
             if (!active) return;
@@ -199,14 +199,14 @@ Item {
     TapHandler {
         enabled:fragment.hitVisible && fragment.selected && fragment.allowContextMenu
         acceptedButtons:Qt.RightButton
-        acceptedDevices:PointerDevice.Mouse
+        acceptedDevices:PointerDevice.Mouse | PointerDevice.TouchPad
         gesturePolicy:TapHandler.DragThreshold
         onTapped: eventPoint => fragment.owner.openMenu(fragment.mapToItem(fragment.owner,eventPoint.position.x,eventPoint.position.y))
     }
     TapHandler {
         enabled:fragment.hitVisible
         acceptedButtons:Qt.LeftButton
-        acceptedDevices:PointerDevice.Mouse
+        acceptedDevices:PointerDevice.Mouse | PointerDevice.TouchPad
         gesturePolicy:TapHandler.DragThreshold
         onPressedChanged:if(pressed)fragment.prepareGeometry()
         onTapped: {

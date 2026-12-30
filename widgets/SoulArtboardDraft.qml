@@ -7,6 +7,7 @@ import "SoulFolderPolicy.js" as Folders
 import "SoulTextPolicy.js" as TextPolicy
 import "SoulSelectionTransform.js" as Selection
 import "SoulSelectionMesh.js" as Mesh
+import "SoulStampBrushPolicy.js" as Stamp
 
 // Session-owned logical document. Never allocate a bitmap proportional to
 // document size. The camera is separate from the exact board geometry.
@@ -451,15 +452,16 @@ QtObject{
         if(!Number.isFinite(x)||!Number.isFinite(y))return null;
         return [Math.round(Math.max(0,Math.min(boardWidth(board),x))*100)/100,Math.round(Math.max(0,Math.min(boardHeight(board),y))*100)/100];
     }
-    function beginStroke(x,y,color,width,opacity,tool="pencil",figure=null){
+    function beginStroke(x,y,color,width,opacity,tool="pencil",figure=null,stamp=null){
         const b=selectedBoard,l=selectedLayer(b);
         if(l&&Folders.locked(b,l)){notice="LAYER OR FOLDER LOCKED";return false;}if(pendingStroke||!b||!l||!Folders.visible(b,l)||!/^#[0-9a-fA-F]{6}$/.test(color)||!Number.isInteger(width)||width<1||width>200||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;
-        if(!["pen","pencil","brush","eraser","spray","line","figure"].includes(tool))return false;
+        if(!["pen","pencil","brush","eraser","spray","line","figure","stamp"].includes(tool))return false;
         if(tool==="figure"&&!validFigure(figure))return false;
+        if(tool==="stamp"){stamp=Object.assign({},stamp,{seed:newSkySeed()});if(!Stamp.valid(stamp))return false;}
         if(tool==="eraser"&&l.content.some(v=>v.kind==="image")){notice="IMAGE ERASER NOT YET SUPPORTED";return false;}
         const stats=inkStats(b),point=strokePoint(x,y,b);
         if(!point||stats.points>=maxDocumentPoints||stats.strokes>=maxDocumentStrokes||stats.layers>=maxStrokeLayers&&!l.content.some(v=>v.kind!=="image")){notice="DRAWING LIMIT REACHED";return false;}
-        const mark={kind:"stroke",tool:tool,color:color.toLowerCase(),width:width,opacity:opacity,points:[point]};if(tool==="figure")mark.figure=copy(figure);
+        const mark={kind:"stroke",tool:tool,color:color.toLowerCase(),width:width,opacity:opacity,points:[point]};if(tool==="figure")mark.figure=copy(figure);if(tool==="stamp")mark.stamp=copy(stamp);
         pendingStroke={boardId:b.id,layerId:l.id,mark:mark,remaining:Math.min(maxStrokePoints,maxDocumentPoints-stats.points)};notice="";return true;
     }
     function validFigure(v){return !!v&&["curve","polyline","continuous-curve","bezier","rectangle","ellipse","polygon","star"].includes(v.mode)&&Number.isInteger(v.sides)&&v.sides>=3&&v.sides<=64&&Number.isInteger(v.starPoints)&&v.starPoints>=3&&v.starPoints<=32&&Number.isInteger(v.inner)&&v.inner>=10&&v.inner<=95&&[v.bendA,v.bendB].every(z=>Number.isInteger(z)&&z>=-100&&z<=100)&&[v.strokeAlpha,v.fillAlpha].every(z=>Number.isInteger(z)&&z>=0&&z<=255)&&typeof v.fill==="boolean"&&/^#[0-9a-fA-F]{6}$/.test(v.fillHex)&&(!v.fill||["rectangle","ellipse","polygon","star"].includes(v.mode));}
@@ -468,7 +470,7 @@ QtObject{
         const point=strokePoint(x,y,b);if(!point)return false;
         const old=p.mark.points[p.mark.points.length-1];if(point[0]===old[0]&&point[1]===old[1])return true;
         const endpoints=p.mark.tool==="line"||p.mark.tool==="figure"&&!["polyline","continuous-curve"].includes(p.mark.figure.mode);if(p.mark.points.length>=p.remaining&&(!endpoints||p.mark.points.length<2)){notice="STROKE POINT LIMIT";return false;}
-        const next=copy(p);if(endpoints){if(next.mark.points.length===1)next.mark.points.push(point);else next.mark.points[1]=point;}else next.mark.points.push(point);pendingStroke=next;return true;
+        const next=copy(p);if(endpoints){if(next.mark.points.length===1)next.mark.points.push(point);else next.mark.points[1]=point;}else next.mark.points.push(point);if(next.mark.tool==="stamp"&&Stamp.count(next.mark.points,next.mark.width,next.mark.stamp)>Stamp.MAX_STAMPS){notice="STAMP COUNT LIMIT // RELEASE AND START ANOTHER STROKE";return false;}pendingStroke=next;return true;
     }
     function cancelStroke(){pendingStroke=null;}
     function commitStroke(){

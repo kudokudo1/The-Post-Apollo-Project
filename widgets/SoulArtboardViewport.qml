@@ -21,7 +21,7 @@ Flickable{
     TapHandler{acceptedDevices:PointerDevice.Stylus|PointerDevice.Airbrush;acceptedButtons:Qt.RightButton|Qt.MiddleButton;enabled:!view.penTestActive&&!!view.penProfile;gesturePolicy:TapHandler.WithinBounds;onTapped:(point,button)=>view.penAction(button)}
     // Optional workspace-owned shortcut routing; standalone callers retain native keys.
     property var toolShortcutHandler:null
-    readonly property string drawingTool:drawingTools?.paneOneActiveButton==="3:1"?(drawingTools.figureMode==="line"?"line":"figure"):({"1:0":"pen","1:1":"pencil","1:2":"brush","1:3":"eraser","1:4":"spray","3:1":"line"})[drawingTools?.paneOneActiveButton]??""
+    readonly property string drawingTool:drawingTools?.paneOneActiveButton==="3:1"?(drawingTools.figureMode==="line"?"line":"figure"):({"1:0":"pen","1:1":"pencil","1:2":"brush","1:3":"eraser","1:4":"spray","1:5":"stamp","3:1":"line"})[drawingTools?.paneOneActiveButton]??""
     readonly property bool brushActive:drawingTool!==""
     readonly property bool selectActive:drawingTools?.paneOneActiveButton==="3:0"
     readonly property bool lassoActive:drawingTools?.paneOneActiveButton==="2:0"
@@ -182,10 +182,10 @@ Flickable{
     GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive||view.textActive||view.selectActive||view.doc.transformDraft||view.sampleBinding?.action==="selection-capture")&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
     readonly property bool handActive:drawingTools?.paneOneActiveButton==="3:6"
     readonly property bool meshToolActive:drawingTools?.paneOneActiveButton==="1:7"
-    readonly property string pendingTool:({"1:5":"Effects","1:6":"Blend"})[drawingTools?.paneOneActiveButton]??""
+    readonly property string pendingTool:({"1:6":"Blend"})[drawingTools?.paneOneActiveButton]??""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/paintZoom,(host.y-host.docTop+p.y)/paintZoom);}
-    function startInk(host,p,penPoint=null){if(drawingTool!=="eraser"&&drawingTool!=="figure"&&drawingTools.colorDraft.selectedAlpha===0)return false;const q=strokeAt(host,p);cancelFlick();forceActiveFocus();const stroke=penPoint&&penProfile?penProfile.stroke(drawingTools.activeStroke,penPoint):drawingTools.activeStroke;return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,stroke.thickness,stroke.opacity,drawingTool,drawingTool==="figure"?drawingTools.figureSettings():null);}
+    function startInk(host,p,penPoint=null){if(drawingTool!=="eraser"&&drawingTool!=="figure"&&drawingTools.colorDraft.selectedAlpha===0)return false;const q=strokeAt(host,p);cancelFlick();forceActiveFocus();const stroke=penPoint&&penProfile?penProfile.stroke(drawingTools.activeStroke,penPoint):drawingTools.activeStroke;return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,stroke.thickness,stroke.opacity,drawingTool,drawingTool==="figure"?drawingTools.figureSettings():null,drawingTool==="stamp"?drawingTools.stampSettings():null);}
     function addInk(host,p){const q=strokeAt(host,p),mark=doc.pendingStroke?.mark;if(mark?.tool==="line"&&drawingTools.measurementDraft.angleLock){const endpoint=drawingTools.measurementDraft.constrained(mark.points[0],q.x,q.y,doc.boardWidth(host.board),doc.boardHeight(host.board));doc.appendStroke(endpoint[0],endpoint[1]);}else doc.appendStroke(q.x,q.y);}
     property bool syncingCamera:false
     property bool viewportReady:false
@@ -465,7 +465,7 @@ Flickable{
                         MouseArea{
                             id:mouseInk
                             objectName:"soulBrushMouse_"+boardHost.modelData
-                            anchors.fill:parent;enabled:view.brushActive
+                            anchors.fill:parent;enabled:!view.doc.transformActive&&view.brushActive
                             acceptedButtons:Qt.LeftButton;preventStealing:true
                             cursorShape:Qt.CrossCursor
                             property bool drawing:false

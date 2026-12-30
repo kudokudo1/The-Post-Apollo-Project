@@ -10,7 +10,7 @@ function defaults(){
     return [
         make("pencil","Pencil",80,0,"tool","1:1",true),
         make("brush","Brush",66,0,"tool","1:2",true),
-        make("decoration","Effects / Decoration",66,0,"tool","1:5",false),
+        make("decoration","Effects / Decoration",66,0,"tool","1:5",true),
         make("eraser","Eraser",69,0,"tool","1:3",true),
         make("bucket","Bucket",86,0,"tool","2:2",true),
         make("gradient","Gradient",71,0,"tool","2:3",true),

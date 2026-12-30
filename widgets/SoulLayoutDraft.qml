@@ -64,6 +64,14 @@ QtObject {
     property string paneOneActiveButton:""
     property var strokeByTool:({})
     readonly property var figureModes:[{id:"line",label:"Straight Line"},{id:"curve",label:"Curve"},{id:"polyline",label:"Polyline"},{id:"continuous-curve",label:"Continuous Curve"},{id:"bezier",label:"Bézier"},{id:"rectangle",label:"Rectangle"},{id:"ellipse",label:"Ellipse"},{id:"polygon",label:"Polygon"},{id:"star",label:"Star"}]
+    property string stampShape:"star"
+    property int stampSpacing:80
+    property int stampDensity:1
+    property int stampScatter:0
+    property int stampRotation:0
+    property int stampJitter:0
+    property bool stampFollowPath:false
+    function stampSettings(){return {shape:stampShape,spacing:stampSpacing,density:stampDensity,scatter:stampScatter,rotation:stampRotation,jitter:stampJitter,followPath:stampFollowPath,inkAlpha:colorDraft.selectedAlpha};}
     property string figureMode:"line"
     property int figureSides:5
     property int figureStarPoints:5

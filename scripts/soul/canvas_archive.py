@@ -246,8 +246,9 @@ def text_record(value):
 def stroke_record(value,w,h):
     fields=("kind","color","width","opacity","points","tool") if "tool" in value else ("kind","color","width","opacity","points")
     if value.get("tool")=="figure":fields+=("figure",)
+    if value.get("tool")=="stamp":fields+=("stamp",)
     exact(value,fields)
-    need(value.get("tool","pencil") in ("pen","pencil","brush","eraser","spray","line","figure"),"CONTENT_NOT_SUPPORTED")
+    need(value.get("tool","pencil") in ("pen","pencil","brush","eraser","spray","line","figure","stamp"),"CONTENT_NOT_SUPPORTED")
     need(value["kind"]=="stroke" and isinstance(value["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",value["color"]))
     integer(value["width"],1,200);integer(value["opacity"],1,100)
     points=value["points"];need(isinstance(points,list) and 1<=len(points)<=MAX_STROKE_POINTS,"DRAWING_LIMIT")
@@ -258,6 +259,15 @@ def stroke_record(value,w,h):
         need(len(points)>=2 and (f["mode"] in ("polyline","continuous-curve") or len(points)==2),"INVALID_FIGURE_POINTS")
         integer(f["sides"],3,64);integer(f["starPoints"],3,32);integer(f["inner"],10,95);integer(f["bendA"],-100,100);integer(f["bendB"],-100,100)
         integer(f["strokeAlpha"],0,255);integer(f["fillAlpha"],0,255);need(type(f["fill"]) is bool and (not f["fill"] or f["mode"] in ("rectangle","ellipse","polygon","star")) and isinstance(f["fillHex"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",f["fillHex"]),"INVALID_FIGURE_STYLE")
+    if value.get("tool")=="stamp":
+        import math
+        r=value["stamp"];exact(r,("shape","spacing","density","scatter","rotation","jitter","followPath","inkAlpha","seed"))
+        need(r["shape"] in ("circle","diamond","star","cross","ring") and type(r["followPath"]) is bool,"INVALID_STAMP")
+        integer(r["spacing"],10,200);integer(r["density"],1,4);integer(r["scatter"],0,100);integer(r["rotation"],-180,180);integer(r["jitter"],0,180);integer(r["inkAlpha"],1,255);integer(r["seed"],1,2147483647)
+        for point in points:
+            need(isinstance(point,list) and len(point)==2);finite(point[0],0,MAX_WORLD);finite(point[1],0,MAX_WORLD)
+        travel=sum(math.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(points,points[1:]))
+        need((1+math.floor((travel+1e-8)/max(1,value["width"]*r["spacing"]/100)))*r["density"]<=2048,"STAMP_COUNT_LIMIT")
     # Existing marks may extend past a subsequently shrunken canvas; the real
     # renderer clips at board edges rather than deleting the original artwork.
     for point in points:

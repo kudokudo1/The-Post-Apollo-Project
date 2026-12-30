@@ -106,3 +106,45 @@ with tempfile.TemporaryDirectory() as t:
     board=win.property("selectedBoard").toVariant()
     assert win.property("boardCount")==before+2 and board["skySeed"]==seed and "timelapse" not in board
     print("PASS: actual wide/compact preview pixels, exact created seed/guide, tactile ON/OFF, baseline recording and fresh default OFF")
+
+    # Every requested size is actually selectable in the visible shared dropdown.
+    win.setProperty("opened",True);QTest.qWait(300)
+    d=find("soulCanvasNewDialog")
+    preview=find("soulNewCanvasPreview");sheet=find("soulNewCanvasPreviewSheet")
+    assert d.setDpi(300)
+    cases=[
+        ("SVGA",800,600),("XGA",1024,768),("WXGA",1280,800),("SXGA",1280,1024),
+        ("WSXGA",1600,1024),("UXGA",1600,1200),("FHD",1920,1080),("WUXGA",1920,1200),
+        ("4K UHD",3840,2160),("Postcard",1181,1748),("Sticker",370,320),
+        ("Animate Sticker 1",320,370),("Animate Sticker ×2",640,540)]
+    for index,(name,w,h) in enumerate(cases,5):
+        click("soulNewPreset")
+        QTest.keyClick(win,Qt.Key_Home)
+        for _ in range(index): QTest.keyClick(win,Qt.Key_Down)
+        QTest.qWait(100)
+        row=find("soulNewPresetOption_"+str(index))
+        assert row.property("modelData").startswith(name),(index,row.property("modelData"))
+        click("soulNewPresetOption_"+str(index))
+        assert d.property("paperPreset")==index,(index,d.property("paperPreset"))
+        assert (d.property("pixelWidth"),d.property("pixelHeight"))==(w,h)
+        assert abs(sheet.width()/sheet.height()-w/h)<.002
+    assert d.setDpi(600)
+    assert (d.property("pixelWidth"),d.property("pixelHeight"),d.property("paperPreset"))==(640,540,17)
+    # Select physical Postcard in another real projection of the same source.
+    click("soulNewPaper_width");QTest.keyClick(win,Qt.Key_Home)
+    for _ in range(14):QTest.keyClick(win,Qt.Key_Down)
+    QTest.qWait(100);click("soulNewPaper_widthOption_14")
+    assert (d.property("pixelWidth"),d.property("pixelHeight"))==(2362,3496)
+    d.setProperty("unit","cm")
+    assert d.setDpi(300)
+    assert (d.property("pixelWidth"),d.property("pixelHeight"))==(1181,1748)
+    assert d.property("paperPreset")==14
+    click("soulNewOkay")
+    board=win.property("selectedBoard").toVariant()
+    assert (board["width"],board["height"],board["metadata"]["dpi"])==(1181,1748,300)
+    assert win.property("confirmed").toVariant()["paperPreset"]==14
+    win.setProperty("opened",True);QTest.qWait(300)
+    d=find("soulCanvasNewDialog")
+    assert d.property("paperPreset")==14 and d.property("unit")=="cm"
+    assert d.applyPreset(0) and d.property("paperPreset")==0 and d.property("pixelWidth")==1181
+    print("PASS: every requested preset native pointer/keyboard selectable, shared selector, aspect, fixed px vs physical DPI, confirmed roundtrip")

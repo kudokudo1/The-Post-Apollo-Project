@@ -20,3 +20,19 @@ for(const guide of [{mode:'live',observer:'cpu'},{mode:'fixed',observer:'cpu',ut
  assert.deepEqual(p.decode(p.encode(v,validate),validate),{...v,paperColor:'#abcdef'})
 }
 console.log("SOUL_NEW_CANVAS_DEFAULTS_POLICY_PASS exact bounded last-used settings, typed guide, CPU source only, malformed and unknown refusal")
+
+const exactSizes=[[800,600],[1024,768],[1280,800],[1280,1024],[1600,1024],[1600,1200],[1920,1080],[1920,1200],[3840,2160],null,[370,320],[320,370],[640,540]]
+for(let i=0;i<exactSizes.length;i++){
+ const id=i+5,preset=p.presets[id]
+ assert.equal(preset.id,id)
+ for(const dpi of [96,300,600]){
+  const [width,height]=exactSizes[i]??[Math.round(100/25.4*dpi),Math.round(148/25.4*dpi)]
+  assert.deepEqual(p.presetDimensions(id,dpi),{width,height})
+  const v={...d,width,height,dpi,paperPreset:id}
+  assert.deepEqual(p.decode(p.encode(v,validate),validate),v)
+  assert.equal(p.normalize({...v,width:width+1},validate),null)
+ }
+}
+assert.equal(p.presetDimensions(14,1),null)
+assert.equal(p.presetDimensions(18,96),null)
+console.log("SOUL_NEW_CANVAS_PRESETS_POLICY_PASS append-only stable IDs, physical postcard, immutable pixel dimensions, exact receipts")

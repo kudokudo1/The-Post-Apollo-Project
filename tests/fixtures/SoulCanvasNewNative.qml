@@ -49,7 +49,7 @@ ShellRoot{
    if(h.step===3){
       const dialog=h.get("soulCanvasNewDialog"),unit=h.get("soulNewUnit");
       if(!h.require(dialog&&dialog.pixelWidth===120&&dialog.pixelHeight===120&&dialog.dpi===96&&h.get("soulNewPresetSave").available===false&&h.get("soulNewTemplate").enabled===false&&h.click(h.get("soulNewProject_3"))&&dialog.project===3,"actual header, provisional project, disabled recipe/template"))return;
-      if(!h.require(h.click(unit)&&h.click(h.find(unit.popup.contentItem,"soulNewUnitOption_1"))&&dialog.unit==="in"&&dialog.pixelWidth===120&&dialog.pixelHeight===120,"unit switch exact pixels unchanged"))return;
+      if(!h.require(h.click(unit)&&h.click(h.find(unit.popup.contentItem,"soulNewUnitOption_1"))&&dialog.unit==="in"&&unit.displayText==="in"&&dialog.pixelWidth===120&&dialog.pixelHeight===120,"unit switch exact pixels unchanged"))return;
       h.step++;return;
    }
    if(h.step===4){
@@ -68,9 +68,9 @@ ShellRoot{
    }
    if(h.step===6){
       const dialog=h.get("soulCanvasNewDialog"),swatch=h.get("soulNewPaperSwatch");
-      if(!h.require(dialog.paperEnabled&&h.click(swatch)&&dialog.paperPopup.visible,"actual optional paper color popup"))return;
+      if(!h.require(dialog.paperEnabled&&h.get("soulNewPaperColorPreview")?.visible&&h.click(h.get("soulNewPaperColorChip"))&&dialog.paperPopup.visible,"actual optional paper color popup"))return;
       const hex=h.find(dialog.paperPopup.contentItem,"soulNewPaperHex");hex.remove(0,hex.length);hex.insert(0,"#f5e8d0");
-      if(!h.require(h.click(h.find(dialog.paperPopup.contentItem,"soulNewPaperApply"))&&dialog.paperColor==="#f5e8d0","actual paper color accepted"))return;
+      if(!h.require(h.click(h.find(dialog.paperPopup.contentItem,"soulNewPaperApply"))&&dialog.paperColor==="#f5e8d0"&&Qt.colorEqual(h.get("soulNewPaperColorPreview").color,"#f5e8d0")&&swatch.labelText==="#f5e8d0","actual paper color accepted and adjacent swatch/hex synchronized"))return;
       const input=h.get("soulNewFileName");h.click(input);input.insert(0,"Print Board");
       h.capture(h.get("soulWidgetFrame"),"soul-canvas-new-dialog");return;
    }

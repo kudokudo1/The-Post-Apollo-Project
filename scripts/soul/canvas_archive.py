@@ -591,7 +591,9 @@ def admit_print_pair(raw,png,dpi):
     pixels,icc=Print.decode(raw)
     with pixels:
         w,h=pixels.size
-        need(png==Print.proof_png(pixels,icc),"PRINT_CMYK_PROOF_MISMATCH")
+        from PIL import Image
+        with Print.proof(pixels,icc) as expected,Image.open(io.BytesIO(png),formats=("PNG",)) as actual:
+            need(actual.mode=="RGB" and actual.size==expected.size and actual.tobytes()==expected.tobytes(),"PRINT_CMYK_PROOF_MISMATCH")
     record={"kind":"image","sha256":Print.sha(png),"width":w,"height":h,"cmyk":{"version":1,"sourceSha256":Print.sha(raw),"profileSha256":Print.sha(icc),"profileName":Print.profile_label(icc),"dpi":dpi}}
     image_record(record)
     root=folder(True);assets=asset_folder(root,True)

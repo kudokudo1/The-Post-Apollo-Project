@@ -1,5 +1,6 @@
 """Real LCMS proof and actual separated TIFF, no embedded test profile."""
 import io
+import time
 import os
 from pathlib import Path
 import sys
@@ -23,10 +24,16 @@ class PrintCmykTest(unittest.TestCase):
         pixels,embedded=P.decode(raw,P.sha(self.icc))
         self.assertEqual(embedded,self.icc)
         self.assertEqual(pixels.getpixel((1,1)),(160,20,70,45))
+        # Little CMS creates an sRGB profile with a current timestamp; the
+        # stored display proof must not inherit that generated ICC payload.
+        time.sleep(1.1)
+        self.assertEqual(png,P.proof_png(pixels,self.icc))
         with Image.open(io.BytesIO(png)) as preview:
             t=ImageCms.buildTransformFromOpenProfiles(ImageCms.getOpenProfile(io.BytesIO(self.icc)),ImageCms.createProfile("sRGB"),"CMYK","RGB",renderingIntent=1)
             expected=ImageCms.applyTransform(pixels,t)
             self.assertEqual(preview.mode,"RGB")
+            self.assertEqual(preview.info.get("srgb"),1)
+            self.assertNotIn("icc_profile",preview.info)
             self.assertEqual(preview.tobytes(),expected.tobytes())
         changed,proof=P.patch(raw,P.sha(self.icc),300,(3,2,5,6),(1,135,255,2))
         result,_=P.decode(changed,P.sha(self.icc))

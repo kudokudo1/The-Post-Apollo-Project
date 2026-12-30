@@ -101,11 +101,13 @@ def proof(pixels,raw_profile):
 
 
 def proof_png(pixels,raw_profile):
+    from PIL.PngImagePlugin import PngInfo
     with proof(pixels,raw_profile) as display:
         out=io.BytesIO()
         # Standard sRGB display samples, not the CMYK ICC embedded in an RGB
         # PNG. The actual CMYK profile is retained in the separate TIFF source.
-        display.save(out,format="PNG")
+        meta=PngInfo();meta.add(b"sRGB",bytes([INTENT]))
+        display.save(out,format="PNG",icc_profile=None,pnginfo=meta)
         return out.getvalue()
 
 

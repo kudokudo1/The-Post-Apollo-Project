@@ -52,7 +52,10 @@ ShellRoot{
         if(h.step===15){if(h.ticks<3)return;h.ready(blend,"folder blend arrow",16,.9,.5);return;}
         if(h.step===16){if(h.ticks<3)return;if(!h.require(blend.popup.visible,"folder blend popup inaccessible"))return;const opt=h.find(blend.popup.contentItem,"soulBlendOption_multiply");if(!opt)return;h.ready(opt,"folder multiply",17);return;}
         if(h.step===17){if(h.ticks<3)return;if(!h.require(a.selectedFolder(a.selectedBoard).blendMode==="multiply","actual folder Multiply"))return;
-            w.artboardOpen=true;h.step=18;h.ticks=0;return;}
+            h.step=171;h.ticks=0;return;}
+        if(h.step===171){h.ready(h.get("soulPane6Choice_5"),"lower independent P6 choice",172);return;}
+        if(h.step===172){if(h.ticks<3)return;const c=h.get("soulPane6Choice_5");if(!h.require(c.popup.visible,"lower shared popup opens"))return;const opt=h.find(c.popup.contentItem,"soulPane6Choice_5Option_3");if(!opt)return;h.ready(opt,"lower choice 3",173);return;}
+        if(h.step===173){if(h.ticks<3)return;if(!h.require(d.pane6Choices[4]===3&&a.selectedFolder(a.selectedBoard).blendMode==="multiply","independent lower choice remains scoped"))return;w.artboardOpen=true;h.step=18;h.ticks=0;return;}
         if(h.step===18){const manager=h.get("soulArtboardControls");if(!manager)return;manager.newDialogOpen=true;h.step=19;h.ticks=0;return;}
         if(h.step===36){if(h.ticks<3)return;if(!h.require(a.selectedBoard.metadata.paperColor==="#4676a7"&&a.selectedBoard.metadata.colorExpression==="CMYK","created exact paper and expression metadata"))return;console.info("SOUL_P6_POPUP_PHYSICAL_PASS");Qt.quit();}
         if(h.step>=19){

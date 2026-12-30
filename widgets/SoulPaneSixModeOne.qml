@@ -61,7 +61,7 @@ Item{
     property string editingLayer:""
     function setOpacity(value){if(!opacityTargetAvailable)return false;return selectedFolder?viewport.doc.setFolderOpacity(selectedFolder.id,value):viewport.doc.setLayerOpacity(selectedLayer.id,value); }
     clip:true
-    component Choice:Controls.ComboBox{
+    component Choice:SoulCanvasCombo{
         id:choice
         required property int choiceIndex
         objectName:"soulPane6Choice_"+(choiceIndex+1)
@@ -70,17 +70,7 @@ Item{
         font.pixelSize:10;leftPadding:2;rightPadding:8;topPadding:0;bottomPadding:0
         Accessible.name:"Pane 6 choice "+(choiceIndex+1)
         onActivated:index=>root.draft.setPane6Choice(choiceIndex,index+1)
-        background:Rectangle{color:Colors.dark;border.color:choice.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-        contentItem:GohuText{text:choice.displayText;color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;leftPadding:choice.leftPadding}
-        indicator:GohuText{x:choice.width-width-1;y:0;width:8;height:choice.height;text:"▾";color:Colors.yellow;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
-        delegate:Controls.ItemDelegate{
-            required property int index
-            required property string modelData
-            objectName:"soulPane6Choice_"+(choice.choiceIndex+1)+"Option_"+(index+1)
-            width:choice.popup.width;height:24;text:modelData
-            highlighted:choice.highlightedIndex===index
-        }
-        popup.width:Math.max(64,width)
+        indicatorWidth:8;minimumPopupWidth:64;optionPrefix:objectName+"Option_";optionIndexOffset:1
     }
     readonly property bool inlineOpacity:width>=112
     Row{

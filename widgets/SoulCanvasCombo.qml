@@ -11,9 +11,10 @@ Controls.ComboBox {
     property bool squareSwatches: false
     property string optionPrefix:objectName+"Option_"
     property string optionIdRole:""
+    property int optionIndexOffset:0
     property int indicatorWidth:12
     function optionCaption(value){return textRole&&typeof value==="object"?String(value[textRole]??""):String(value);}
-    function optionName(index,value){return optionPrefix+(optionIdRole&&typeof value==="object"?String(value[optionIdRole]):index);}
+    function optionName(index,value){return optionPrefix+(optionIdRole&&typeof value==="object"?String(value[optionIdRole]):index+optionIndexOffset);}
     // A real complete chassis input surface, above decorative Text/Canvas.
     // Native ComboBox still owns keyboard selection, delegateModel and signal.
     MouseArea{

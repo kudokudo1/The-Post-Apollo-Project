@@ -1,3 +1,4 @@
+import "SoulCoverageLayerPolicy.js" as Coverage
 import QtQuick
 import "SoulFolderPolicy.js" as Folders
 import "SoulTextPolicy.js" as TextPolicy
@@ -83,7 +84,7 @@ Item{
             }
             Component.onCompleted:syncImages()
             onModelDataChanged:syncImages()
-            readonly property bool rasterPixels:modelData.storageType==="raster"||modelData.content.length>0&&modelData.content.every(m=>["raster-patch","raster-cut","raster-keep"].includes(m.kind))
+            readonly property bool rasterPixels:Coverage.active(modelData.storageType)||modelData.storageType==="raster"||modelData.content.length>0&&modelData.content.every(m=>["raster-patch","raster-cut","raster-keep"].includes(m.kind))
             // The actual Raster backing store is sampled in canonical integer
             // board pixels, not repainted as a zoom-dependent vector at release.
             readonly property var rasterView:{
@@ -146,6 +147,7 @@ Item{
                 sourceComponent:SoulArtworkPaintCanvas{
                     objectName:root.objectPrefix+"StrokePaint_"+layerHost.modelData.id;anchors.fill:parent
                     marks:strokePaint.marks;preview:strokePaint.pending;gradientPreview:strokePaint.gradient
+                    coverageType:Coverage.active(layerHost.modelData.storageType)?layerHost.modelData.storageType:"";coverageTint:layerHost.modelData.coverageTint??"#000000"
                     scale:layerHost.rasterView?1:root.zoom;panX:layerHost.rasterView?.x??root.offsetX;panY:layerHost.rasterView?.y??root.offsetY;smooth:!layerHost.rasterView;imagesReady:layerHost.imagesReady;imageRepeater:images
                 }
             }

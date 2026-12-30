@@ -305,10 +305,18 @@ Item{
                     objectName:"soulPane6SecondLeft"
                     x:secondRow.separated?0:secondRow.columns>=9?secondRow.width-3-(9*(width+2)-2):3;y:5;width:secondRow.solitaryCell;height:width
                     visible:width>=16&&Packing.complete(y,height,footerView.contentY,footerView.height)
-                    label:"";showLabel:false;accentColor:Colors.white
+                    label:"1/8";showLabel:true;accentColor:Colors.white
                     acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                    interactive:false
-                    Accessible.name:"Unassigned Pane 6 second-row left button"
+                    available:root.addAvailable||!!root.selectedLayer&&root.viewport.doc.coverageLayer(root.selectedLayer)&&!root.targetLocked
+                    interactive:available
+                    Accessible.name:"Coverage Layer menu"
+                    property alias coverageMenuPopup:coverageMenu
+                    onLeftClicked:coverageMenu.popup()
+                    Controls.Menu{id:coverageMenu
+                        Controls.MenuItem{objectName:"soulNew8BitLayer";text:"New 8-bit Layer";enabled:root.addAvailable;onTriggered:root.viewport.doc.addCoverageLayer(8)}
+                        Controls.MenuItem{objectName:"soulNew1BitLayer";text:"New 1-bit Layer";enabled:root.addAvailable;onTriggered:root.viewport.doc.addCoverageLayer(1)}
+                        Controls.MenuItem{objectName:"soulCoverageLayerTint";text:"Tint selected layer with current ink";enabled:!!root.selectedLayer&&root.viewport.doc.coverageLayer(root.selectedLayer)&&!root.targetLocked&&(root.draft?.colorDraft?.selectedAlpha??0)>0;onTriggered:root.viewport.doc.setCoverageTint(root.selectedLayer.id,root.draft.colorDraft.selectedHex)}
+                    }
                 }
                 Repeater{
                     model:8

@@ -13,6 +13,24 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_coverage_layers_tint_and_alpha_invariants(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            patch={"kind":"raster-patch","x":10,"y":10,"width":1,"height":1,"runs":[[0,0,1,0,0,0,127]]}
+            layer={"id":"layer-1","name":"8-bit Layer 1","visible":True,"opacity":100,"storageType":"coverage8","coverageTint":"#ff0000","content":[patch]}
+            board={"version":1,"name":"Coverage","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            entry=call({"operation":"save","source":None,"document":board})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],board)
+            binary=dict(layer,storageType="coverage1",coverageTint="#0000ff",content=[dict(patch,runs=[[0,0,1,0,0,0,255]])])
+            second=dict(board,name="Binary",layers=[binary])
+            entry=call({"operation":"save","source":None,"document":second})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],second)
+            for invalid in (dict(layer,coverageTint="blue"),dict(layer,storageType="coverage1"),dict(layer,content=[dict(patch,runs=[[0,0,1,10,0,0,127]])]),dict(layer,storageType="raster")):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(board,layers=[invalid])})["ok"])
+
     def test_raster_eraser_grid_receipt_and_selected_strokes(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

@@ -1,3 +1,4 @@
+import "SoulCoverageLayerPolicy.js" as Coverage
 import QtQuick
 import "SoulTextPolicy.js" as TextPolicy
 import "SoulStampBrushPolicy.js" as Stamp
@@ -24,6 +25,10 @@ Canvas{
     property bool imagesReady:true
     property var imageRepeater:null
     property bool maskMode:false
+    property string coverageType:""
+    property string coverageTint:"#000000"
+    onCoverageTypeChanged:invalidatePaint()
+    onCoverageTintChanged:invalidatePaint()
     onMaskModeChanged:invalidatePaint()
     onImagesReadyChanged:invalidatePaint()
     // A new document object can contain identical pixels;
@@ -161,14 +166,15 @@ Canvas{
         for(const run of m.runs){
             const x=Math.round((m.x+run[0])*scale-panX),y=Math.round((m.y+run[1])*scale-panY),xx=Math.round((m.x+run[0]+run[2])*scale-panX),yy=Math.round((m.y+run[1]+1)*scale-panY);
             if(xx<=x||yy<=y||xx<=0||x>=width||yy<=0||y>=height)continue;
-            ctx.fillStyle="rgba("+run[3]+","+run[4]+","+run[5]+","+(run[6]/255)+")";ctx.fillRect(x,y,xx-x,yy-y);
+            const tint=Coverage.active(coverageType)?coverageTint:null;
+            ctx.fillStyle=tint?"rgba("+parseInt(tint.slice(1,3),16)+","+parseInt(tint.slice(3,5),16)+","+parseInt(tint.slice(5,7),16)+","+(run[6]/255)+")":"rgba("+run[3]+","+run[4]+","+run[5]+","+(run[6]/255)+")";ctx.fillRect(x,y,xx-x,yy-y);
         }
         ctx.restore();
     }
     function mark(ctx,m){
         ctx.save();
         if(m?.clip){ctx.beginPath();for(const r of m.clip.runs){const x=Math.round(r.x*scale-panX),y=Math.round(r.y*scale-panY),xx=Math.round((r.x+r.w)*scale-panX),yy=Math.round((r.y+1)*scale-panY);if(xx<=x||yy<=y||xx<=0||x>=width||yy<=0||y>=height)continue;ctx.rect(x,y,xx-x,yy-y);}ctx.clip();}
-        paintMark(ctx,m);ctx.restore();
+        paintMark(ctx,Coverage.active(coverageType)?Coverage.transient(m,coverageTint):m);ctx.restore();
     }
     function pixelBrush(ctx,m){
         const runs=Pixel.runs(Array.from(m.points,p=>[Number(p[0]),Number(p[1])]),Number(m.width));if(!runs)return;ctx.globalCompositeOperation=m.erase?"destination-out":"source-over";ctx.globalAlpha=m.opacity/100;ctx.fillStyle=m.color;
@@ -227,6 +233,9 @@ Canvas{
         if(maskMode){ctx.fillStyle="#ffffff";ctx.fillRect(0,0,width,height);}
         if(imageRepeater)for(let i=0;i<imageRepeater.count;i++){const item=imageRepeater.itemAt(i),m=item.modelData;ctx.drawImage(item,-panX,-panY,m.width*scale,m.height*scale);}
         for(const m of paintMarks)mark(ctx,m);
+        if(coverageType==="coverage1"&&paintMarks.some(m=>m.kind==="stroke"||m.kind==="region-fill")){
+            const w=Math.floor(width),h=Math.floor(height);if(w>0&&h>0&&w*h<=4194304){const data=ctx.getImageData(0,0,w,h).data;ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;ctx.clearRect(0,0,w,h);ctx.fillStyle=coverageTint;for(let y=0;y<h;y++){let start=-1;for(let x=0;x<=w;x++){const on=x<w&&data[(y*w+x)*4+3]>=128;if(on&&start<0)start=x;else if(!on&&start>=0){ctx.fillRect(start,y,x-start,1);start=-1;}}}}
+        }
         ctx.globalAlpha=1;renderedRevision=paintRevision;
     }
 }

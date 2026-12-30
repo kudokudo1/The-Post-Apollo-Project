@@ -12,7 +12,7 @@ Window{
     property string captured:""
     function createPrint(mark,source){return art.createPrintCanvas(mark,source,60,60,{dpi:mark.cmyk.dpi,colorExpression:"CMYK",unit:"px",project:1,paperColor:null},"Print Stroke");}
     function prepare(tool,opacity){
-        const pick=tool==="brush"?2:tool==="pen"?0:1;
+        const pick=tool==="eraser"?3:tool==="brush"?2:tool==="pen"?0:1;
         if(layout.paneOneActiveButton!=="1:"+pick)layout.togglePaneButton(1,pick);
         layout.setStroke(layout.activeStrokeKey,"thickness",8);layout.setStroke(layout.activeStrokeKey,"opacity",opacity);
         if(tool==="brush"){layout.brushHardness=1;layout.brushDensity=100;layout.setStabilizer(layout.activeStrokeKey,20);}

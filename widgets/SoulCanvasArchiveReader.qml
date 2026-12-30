@@ -17,10 +17,10 @@ Item{
     property var importPoint:null
     property var printRequest:null
     signal printCreated(bool ok)
-    function createPrint(width,height,metadata,name,point){
+    function createPrint(width,height,metadata,name,point,transparent=false){
         if(busy||!point||!Number.isInteger(width)||!Number.isInteger(height)||width<8||height<8||width>8192||height>8192||width*height>4194304||metadata?.colorExpression!=="CMYK"||metadata?.paperColor!==null||!doc.validMetadata(metadata)||name.trim()&&!doc.validName(name))return false;
         printRequest={metadata:doc.copy(metadata),name:name,point:Qt.point(point.x,point.y)};
-        if(submit({operation:"create-print-cmyk",width:width,height:height,dpi:metadata.dpi,ink:[0,0,0,0]}))return true;printRequest=null;return false;
+        if(submit({operation:"create-print-cmyk",width:width,height:height,dpi:metadata.dpi,ink:[0,0,0,0],transparent:transparent}))return true;printRequest=null;return false;
     }
     function patchPrint(ink,rect=null){
         const b=doc.selectedBoard,m=doc.printMark(b);
@@ -34,9 +34,9 @@ Item{
         const t=r.bounds;
         return submit({operation:"stroke-print-cmyk",image:r.image,rect:[t.x,t.y,t.width,t.height],ink:r.ink,coverage:coverage},r.boardId,"","",r.serial);
     }
-    function exportPrint(){
+    function exportPrint(flatten=false){
         const b=doc.selectedBoard,m=doc.printMark(b);
-        return !!m&&!doc.pendingPrint&&!busy&&submit({operation:"export-print-cmyk",image:m,name:doc.label(b.id)},b.id);
+        return !!m&&!doc.pendingPrint&&!busy&&submit({operation:"export-print-cmyk",image:m,name:doc.label(b.id),flatten:flatten},b.id);
     }
     function submit(request,id="",renameFrom="",renameTo="",printSerial=0){
         if(busy||worker.running)return false;

@@ -25,7 +25,10 @@ Flickable{
     signal printStrokeCoverage(var receipt,string coverage)
     function startPrintStroke(r){
         if(!doc.printStrokeValid(r)||sampler.busy||sampleBinding){doc.cancelPrintStroke();doc.notice="PRINT COVERAGE SAMPLER BUSY";return false;}
-        const t=r.bounds,b=doc.selectedBoard,token=++sampleSequence,coverageLayer={id:"print-stroke-coverage",visible:true,opacity:100,blendMode:"normal",content:[r.mark]};
+        const t=r.bounds,b=doc.selectedBoard,token=++sampleSequence,mark=doc.copy(r.mark);
+        // Render erasure geometry as positive coverage in the isolated sample.
+        if(r.ink===null){delete mark.erase;if(mark.tool==="eraser")mark.tool="pencil";delete mark.gridEraser;}
+        const coverageLayer={id:"print-stroke-coverage",visible:true,opacity:100,blendMode:"normal",content:[mark]};
         sampleBinding={action:"print-coverage",token:token,receipt:r};
         if(!sampler.start(token,b,[coverageLayer],t.width,t.height,false,t.x,t.y)){sampleBinding=null;doc.cancelPrintStroke();doc.notice="PRINT COVERAGE REFUSED";return false;}return true;
     }

@@ -98,6 +98,63 @@ class PrintCmykTest(unittest.TestCase):
             processed=archive.run({"operation":"stroke-print-cmyk","image":created["image"],"rect":[2,2,3,1],"ink":[200,160,120,80],"coverage":base64.b64encode(bytes([0,128,255])).decode()})
             newer,_=P.decode(archive.read_print_source(archive.folder(False),processed["image"]))
             self.assertEqual(newer.tobytes(),pixels.tobytes())
+    def test_transparent_exact_planes_cold_archive_and_libtiff(self):
+        import canvas_archive as archive
+        import ctypes as C
+        import ctypes.util
+        with tempfile.TemporaryDirectory() as td,patch.dict(os.environ,{"XDG_DATA_HOME":td}):
+            raw,png,alpha=P.create_transparent(12,10,300,self.icc)
+            base=archive.admit_print_pair(raw,png,300,alpha)["image"]
+            def stroke(mark,ink,mask):
+                return archive.run({"operation":"stroke-print-cmyk","image":mark,"rect":[2,2,3,1],"ink":ink,"coverage":base64.b64encode(bytes(mask)).decode()})["image"]
+            first=stroke(base,[200,100,50,0],[0,128,255])
+            second=stroke(first,[0,0,200,100],[0,128,0])
+            last=stroke(second,None,[0,128,255])
+            root=archive.folder(False)
+            src=archive.read_print_source(root,last);a=archive.read_print_alpha(root,last)
+            pixels,_=P.decode(src);mask=P.decode_alpha(a,pixels.size)
+            self.assertEqual(mask.getpixel((2,2)),0)
+            self.assertEqual(mask.getpixel((3,2)),96)
+            self.assertEqual(mask.getpixel((4,2)),0)
+            self.assertEqual(pixels.getpixel((4,2)),(200,100,50,0)) # hidden straight ink preserved
+            self.assertEqual(pixels.getpixel((3,2)),(66,33,150,67))
+            layer={"id":"layer-1","name":"CMYK","visible":True,"opacity":100,"content":[last]}
+            doc={"version":2,"name":"Alpha Print","x":0,"y":0,"width":12,"height":10,"worldWidth":64,"worldHeight":64,"camera":{"x":0,"y":0,"zoom":1},"metadata":{"dpi":300,"colorExpression":"CMYK","unit":"px","project":1,"paperColor":None},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            saved=archive.run({"operation":"save","source":None,"document":doc})
+            process=subprocess.run([sys.executable,"-B",archive.__file__],input=json.dumps({"operation":"open","ref":saved["entry"]["ref"]})+"\n",text=True,capture_output=True,check=True)
+            self.assertEqual(json.loads(process.stdout)["entry"]["document"],doc)
+            with Image.open(archive.read_asset(root,last)) as proof:
+                self.assertEqual(proof.mode,"RGBA")
+                self.assertEqual(proof.getchannel("A").tobytes(),mask.tobytes())
+            # Use independent native libtiff reader, since Pillow does not
+            # expose a CMYKA image mode even for standards-conforming TIFFs.
+            lib=C.CDLL(C.util.find_library("tiff"))
+            lib.TIFFOpen.restype=C.c_void_p;lib.TIFFOpen.argtypes=[C.c_char_p,C.c_char_p]
+            lib.TIFFClose.argtypes=[C.c_void_p]
+            lib.TIFFReadScanline.argtypes=[C.c_void_p,C.c_void_p,C.c_uint32,C.c_uint16];lib.TIFFReadScanline.restype=C.c_int
+            lib.TIFFGetField.argtypes=[C.c_void_p,C.c_uint32];lib.TIFFGetField.restype=C.c_int
+            path=Path(td)/"actual-alpha.tiff"
+            P.write_new_bytes(path,P.alpha_tiff(src,last["cmyk"]["profileSha256"],300,a))
+            handle=lib.TIFFOpen(os.fsencode(path),b"r")
+            self.assertTrue(handle)
+            try:
+                n=C.c_uint16();extra=C.POINTER(C.c_uint16)()
+                self.assertEqual(lib.TIFFGetField(handle,338,C.byref(n),C.byref(extra)),1)
+                self.assertEqual((n.value,extra[0]),(1,2))
+                self.assertEqual(lib.TIFFGetField(handle,277,C.byref(n)),1);self.assertEqual(n.value,5)
+                self.assertEqual(lib.TIFFGetField(handle,262,C.byref(n)),1);self.assertEqual(n.value,5)
+                size=C.c_uint32();profile=C.c_void_p()
+                self.assertEqual(lib.TIFFGetField(handle,34675,C.byref(size),C.byref(profile)),1)
+                self.assertEqual(C.string_at(profile,size.value),self.icc)
+                row=(C.c_ubyte*60)();self.assertEqual(lib.TIFFReadScanline(handle,row,2,0),1)
+                for x in range(12):self.assertEqual(tuple(row[x*5:x*5+5]),pixels.getpixel((x,2))+(mask.getpixel((x,2)),))
+            finally:lib.TIFFClose(handle)
+            opaque,_=P.decode(P.alpha_tiff(src,last["cmyk"]["profileSha256"],300,a,True))
+            self.assertEqual(opaque.getpixel((4,2)),(0,0,0,0))
+            self.assertEqual(opaque.getpixel((3,2)),tuple((v*96+127)//255 for v in pixels.getpixel((3,2))))
+            (archive.asset_folder(root,False)/(last["cmyk"]["alphaSha256"]+".png")).write_bytes(b"corrupt")
+            with self.assertRaises((ValueError,OSError)):archive.read_asset(root,last)
+
     def test_refuse_rgb_wrong_profile_bad_channels_rect_and_limits(self):
         wrong=ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
         with self.assertRaises(P.Refused):P.create(12,10,300,wrong,(0,0,0,0))

@@ -366,6 +366,7 @@ def stroke_record(value,w,h,mask=False):
     if value.get("tool")=="figure":fields+=("figure",)
     if value.get("tool")=="stamp":fields+=("stamp",)
     if "brush" in value:fields+=("brush",);need(value.get("tool")=="brush","INVALID_BRUSH_RECIPE");exact(value["brush"],("hardness","density"));integer(value["brush"]["hardness"],0,4);integer(value["brush"]["density"],1,100);need(value["brush"]!={"hardness":2,"density":100},"LEGACY_BRUSH_RECIPE")
+    if "antialias" in value:fields+=("antialias",);need(value["antialias"] is False and value.get("tool") in ("pen","pencil","brush","eraser","spray","stamp","line") and "gridEraser" not in value,"INVALID_ANTIALIAS_STROKE")
     if "gridEraser" in value:fields+=("gridEraser",);need(not mask and value["gridEraser"] is True and value.get("tool")=="eraser","INVALID_GRID_ERASER")
     if "erase" in value:fields+=("erase",);need(not mask and value["erase"] is True and value.get("tool")!="eraser","INVALID_TRANSPARENT_INK")
     if "clip" in value:fields+=("clip",);exact(value["clip"],("width","height","runs"));region_mask(value["clip"])
@@ -380,6 +381,10 @@ def stroke_record(value,w,h,mask=False):
         finite(value["width"],1,1000);need(value["width"]*2==int(value["width"]*2),"INVALID_STROKE_WIDTH")
     integer(value["opacity"],1,100)
     points=value["points"];need(isinstance(points,list) and 1<=len(points)<=MAX_STROKE_POINTS,"DRAWING_LIMIT")
+    if value.get("antialias") is False and value.get("tool") not in ("spray","stamp"):
+        for point in points:need(isinstance(point,list) and len(point)==2);finite(point[0],0,MAX_WORLD);finite(point[1],0,MAX_WORLD)
+        margin=math.ceil(value["width"]*(math.sqrt(2) if value.get("tool")=="pen" else 1)+4)
+        work=margin+sum(math.ceil(abs(b[1]-a[1]))+margin for a,b in zip(points,points[1:]));need(work*(3 if value.get("tool")=="pen" else 1)<=131072,"HARD_STROKE_WORK_LIMIT")
     if "gridEraser" in value:
         for point in points:need(isinstance(point,list) and len(point)==2);finite(point[0],0,MAX_WORLD);finite(point[1],0,MAX_WORLD)
         work=math.ceil(value["width"]+2)+sum(math.ceil(abs(b[1]-a[1])+value["width"]+2) for a,b in zip(points,points[1:]));need(work<=2000000,"RASTER_ERASER_STROKE_LIMIT")

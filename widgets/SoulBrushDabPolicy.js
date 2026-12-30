@@ -25,16 +25,16 @@ function plan(points,width){
     return out.length<=MAX_DABS?out:null;
 }
 function clamp(v){return Math.max(0,Math.min(1,v));}
-function coverage(distance,radius,hardness,step=1){
-    if(radius<=0||distance>=radius+step*.5)return 0;
-    var core=radius*CORE[hardness],edge=clamp((radius+step*.5-distance)/step);
+function coverage(distance,radius,hardness,step=1,hardEdge=false){
+    if(radius<=0||distance>(hardEdge?radius+1e-8:radius+step*.5))return 0;
+    var core=radius*CORE[hardness],edge=hardEdge?1:clamp((radius+step*.5-distance)/step);
     if(core>=radius)return edge;
     var t=clamp((distance-core)/(radius-core));return (1-t*t*(3-2*t))*edge;
 }
 // Compute exact independent alpha contributions, grouped into clipped row runs.
 // No per-document bitmap. The full logical 1:1 render is exact within admitted
 // workload. Extremely magnified previews adapt screen sample stride only.
-function render(points,width,recipe,scale,panX,panY,viewWidth,viewHeight,emit){
+function render(points,width,recipe,scale,panX,panY,viewWidth,viewHeight,emit,hardEdge=false){
     if(!valid(recipe)||recipe.density<=0||!Number.isFinite(scale)||scale<=0||viewWidth<=0||viewHeight<=0||typeof emit!=="function")return false;
     var p=plan(points,width);if(!p)return false;
     var radius=width*scale*.5,dabs=[],left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
@@ -50,7 +50,7 @@ function render(points,width,recipe,scale,panX,panY,viewWidth,viewHeight,emit){
             if(!mask)mask=new Float32Array(tw*th);
             for(var y=by0;y<by1;y++)for(var x=bx0;x<bx1;x++){
                 var idx=(y-ty)*tw+x-tx,old=mask[idx];if(old>=.999999)continue;
-                var a=coverage(Math.hypot((x+.5)*step-dab[0],(y+.5)*step-dab[1]),radius,recipe.hardness,step)*den;
+                var a=coverage(Math.hypot((x+.5)*step-dab[0],(y+.5)*step-dab[1]),radius,recipe.hardness,step,hardEdge)*den;
                 if(a>0)mask[idx]=old+(1-old)*a;
             }
         }

@@ -17,6 +17,7 @@ import "SoulStampBrushPolicy.js" as Stamp
 import "SoulPixelBrushPolicy.js" as Pixel
 import "SoulRasterEraserPolicy.js" as RasterEraser
 import "SoulBrushDabPolicy.js" as Brush
+import "SoulLogicalStrokePolicy.js" as Logical
 import "SoulBlendBrushPolicy.js" as Smudge
 import "SoulTimelapsePolicy.js" as Timelapse
 
@@ -1136,8 +1137,8 @@ QtObject{
         return [Math.round(Math.max(0,Math.min(boardWidth(board),x))*100)/100,Math.round(Math.max(0,Math.min(boardHeight(board),y))*100)/100];
     }
     function validStrokeWidth(tool,width){return Number.isFinite(width)&&width>=1&&(tool==="pixel"?Number.isInteger(width)&&width<=3:["line","figure"].includes(tool)?Number.isInteger(width)&&width<=200:Number.isInteger(width*2)&&width<=1000);}
-    function beginStroke(x,y,color,width,opacity,tool="pencil",figure=null,stamp=null,erase=false,brush=null,straight=false){
-        if(pendingRaster)return false;
+    function beginStroke(x,y,color,width,opacity,tool="pencil",figure=null,stamp=null,erase=false,brush=null,straight=false,antialias=true){
+        if(pendingRaster||typeof antialias!=="boolean")return false;
         const b=selectedBoard,l=selectedLayer(b);
         if(l&&Folders.locked(b,l)){notice="LAYER OR FOLDER LOCKED";return false;}if(Adjustment.isLayer(l)&&!maskEditing){notice="SELECT A PAINTABLE LAYER OR EDIT MASK";return false;}if(pendingStroke||!b||!l||!Folders.visible(b,l)||!/^#[0-9a-fA-F]{6}$/.test(color)||!validStrokeWidth(tool,width)||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;
         if(!["pen","pencil","brush","eraser","spray","line","figure","stamp","pixel"].includes(tool)||tool==="pixel"&&width>3)return false;
@@ -1156,6 +1157,10 @@ QtObject{
         const mark={kind:"stroke",tool:tool,color:color.toLowerCase(),width:width,opacity:opacity,points:[point]};if(!targetMask&&l.protectAlpha)mark.protectAlpha=true;if(tool==="figure")mark.figure=copy(figure);if(tool==="stamp")mark.stamp=copy(stamp);
         if(tool==="brush"&&brush)mark.brush=copy(brush);
         if(tool==="eraser"&&!targetMask&&rasterLayer(l))mark.gridEraser=true;
+        if(antialias===false&&["pen","pencil","brush","eraser","spray","stamp","line"].includes(tool)&&!mark.gridEraser&&l.storageType!=="coverage1"){
+            if(!["spray","stamp"].includes(tool)&&!Logical.admit(mark.points,width,tool==="pen"?"square":"round")){notice="HARD STROKE WORK LIMIT";return false;}
+            mark.antialias=false;
+        }
         if(erase&&tool!=="eraser")mark.erase=true;
         if((mark.erase||tool==="pixel"||tool==="eraser"||targetMask||rasterLayer(l))&&activeRegion){const runs=activeRegion.runs;if(!Sparse.validRuns(boardWidth(b),boardHeight(b),runs)||stats.runs+runs.length>32768){notice="INK SELECTION LIMIT";return false;}mark.clip={width:boardWidth(b),height:boardHeight(b),runs:copy(runs)};}
         pendingStroke={boardId:b.id,layerId:l.id,mark:mark,maskTarget:targetMask,straight:straight===true&&["pen","pencil","brush","eraser","spray","stamp","pixel"].includes(tool),remaining:Math.min(maxStrokePoints,maxDocumentPoints-stats.points)};notice="";return true;
@@ -1166,7 +1171,7 @@ QtObject{
         const point=p.mark.tool==="pixel"?Pixel.snap(x,y,boardWidth(b),boardHeight(b)):strokePoint(x,y,b);if(!point)return false;
         const old=p.mark.points[p.mark.points.length-1];if(point[0]===old[0]&&point[1]===old[1])return true;
         const endpoints=p.straight||p.mark.tool==="line"||p.mark.tool==="figure"&&!["polyline","continuous-curve"].includes(p.mark.figure.mode);if(p.mark.points.length>=p.remaining&&(!endpoints||p.mark.points.length<2)){notice="STROKE POINT LIMIT";return false;}
-        const next=copy(p);if(endpoints){if(next.mark.points.length===1)next.mark.points.push(point);else next.mark.points[1]=point;}else next.mark.points.push(point);if(next.mark.tool==="stamp"&&!Stamp.admit(next.mark.points,next.mark.width,next.mark.stamp)){notice="STAMP COUNT LIMIT // RELEASE AND START ANOTHER STROKE";return false;}if(next.mark.brush&&!Brush.admit(next.mark.points,next.mark.width)){notice="BRUSH DAB LIMIT // RELEASE AND START ANOTHER";return false;}if(next.mark.gridEraser&&!RasterEraser.admit(next.mark.points,next.mark.width)){notice="RASTER ERASER STROKE LIMIT // RELEASE AND START ANOTHER";return false;}if(next.mark.tool==="pixel"&&Pixel.count(next.mark.points)>Pixel.MAX_CELLS){notice="PIXEL STROKE LIMIT // RELEASE AND START ANOTHER";return false;}pendingStroke=next;return true;
+        const next=copy(p);if(endpoints){if(next.mark.points.length===1)next.mark.points.push(point);else next.mark.points[1]=point;}else next.mark.points.push(point);if(next.mark.tool==="stamp"&&!Stamp.admit(next.mark.points,next.mark.width,next.mark.stamp)){notice="STAMP COUNT LIMIT // RELEASE AND START ANOTHER STROKE";return false;}if(next.mark.brush&&!Brush.admit(next.mark.points,next.mark.width)){notice="BRUSH DAB LIMIT // RELEASE AND START ANOTHER";return false;}if(next.mark.gridEraser&&!RasterEraser.admit(next.mark.points,next.mark.width)){notice="RASTER ERASER STROKE LIMIT // RELEASE AND START ANOTHER";return false;}if(next.mark.antialias===false&&!["spray","stamp"].includes(next.mark.tool)&&!Logical.admit(next.mark.points,next.mark.width,next.mark.tool==="pen"?"square":"round")){notice="HARD STROKE WORK LIMIT // RELEASE AND START ANOTHER";return false;}if(next.mark.tool==="pixel"&&Pixel.count(next.mark.points)>Pixel.MAX_CELLS){notice="PIXEL STROKE LIMIT // RELEASE AND START ANOTHER";return false;}pendingStroke=next;return true;
     }
     function cancelStroke(){const had=!!pendingStroke;pendingStroke=null;if(had&&timelapseState()==="recording"){const b=selectedBoard,next=copy(boards);recordTimelapseCheckpoint(next[b.id]);boards=next;}}
     function commitStroke(){

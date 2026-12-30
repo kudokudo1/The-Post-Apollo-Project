@@ -86,6 +86,7 @@ QtObject {
         paneOneActiveButton=previous;return true;
     }
     property var strokeByTool:({})
+    property var antiAliasByTool:({})
     readonly property var figureModes:[{id:"line",label:"Straight Line"},{id:"curve",label:"Curve"},{id:"polyline",label:"Polyline"},{id:"continuous-curve",label:"Continuous Curve"},{id:"bezier",label:"Bézier"},{id:"rectangle",label:"Rectangle"},{id:"ellipse",label:"Ellipse"},{id:"polygon",label:"Polygon"},{id:"star",label:"Star"}]
     readonly property var brushHardnessLabels:["Soft","Soft-medium","Medium","Firm","Hard"]
     property int brushHardness:2
@@ -112,6 +113,16 @@ QtObject {
     function figureSettings(){const colors=colorDraft.gradientColors();if(colorDraft.selectedAlpha===0)colors[1]={hex:colorDraft.slotHex(colorDraft.frontSlot==="primary"?"secondary":"primary"),alpha:255};return {mode:figureMode,sides:figureSides,starPoints:figureStarPoints,inner:figureInner,bendA:figureBendA,bendB:figureBendB,strokeAlpha:colors[0].alpha,fill:figureFill&&["rectangle","ellipse","polygon","star"].includes(figureMode),fillHex:colors[1].hex,fillAlpha:colors[1].alpha};}
     readonly property string activeStrokeKey:paneOneActiveButton||"workspace"
     readonly property var activeStroke:strokeFor(activeStrokeKey)
+    function antiAliasAvailable(key,layer=null){
+        if(layer?.storageType==="coverage1"||key==="pixel")return false;
+        if(key==="1:3"&&(layer?.storageType==="raster"||["coverage8","halftone"].includes(layer?.storageType)||(layer?.content?.length>0&&layer.content.every(m=>["raster-patch","raster-cut","raster-keep"].includes(m.kind)))))return false;
+        return ["1:0","1:1","1:2","1:3","1:4","1:5"].includes(key)||key==="3:1"&&figureMode==="line";
+    }
+    function antiAliasFor(key){return key==="pixel"?false:antiAliasByTool[key]!==false;}
+    function setAntiAlias(key,on,layer=null){
+        if(typeof on!=="boolean"||!antiAliasAvailable(key,layer))return false;
+        const next=Object.assign({},antiAliasByTool);next[key]=on;antiAliasByTool=next;return true;
+    }
     function strokeFor(key){return strokeByTool[key]??{thickness:key==="pixel"?1:10,opacity:100};}
     function togglePixelBrush(){paneOneActiveButton=paneOneActiveButton==="pixel"?"":"pixel";if(paneOneActiveButton&&paneVisible(2))setPaneMode(2,1);return true;}
     function setStroke(key,kind,value){

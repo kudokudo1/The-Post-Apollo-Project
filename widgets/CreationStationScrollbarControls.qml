@@ -112,7 +112,8 @@ Column {
                     width:scrollColorView.contentWidth;height:scrollColorView.height;spacing:2
                     Repeater {
                         model:controls.paletteDraft?.swatchNames??[]
-                        ActionButton {
+                        CreationStationSwatchButton {
+                            swatchInk:controls.paletteDraft.colorFor(modelData)
                             id:inkButton
                             required property string modelData
                             objectName:"creationStationScrollbarInk_"+modelData

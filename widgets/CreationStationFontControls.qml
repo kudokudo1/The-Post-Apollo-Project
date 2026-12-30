@@ -61,7 +61,8 @@ Flickable {
         }
         Repeater {
             model: controls.draft.colorChoices
-            ActionButton {
+            CreationStationSwatchButton {
+                swatchInk:modelData.color;swatchStyled:modelData.id!=="default"
                 required property var modelData
                 objectName: "creationStationFontColor_"+modelData.id
                 width: modelData.id==="default"?42:18; height: tools.height
@@ -99,7 +100,8 @@ Flickable {
         }
         Repeater {
             model: controls.draft.headingOnly?[]:controls.draft.colorChoices
-            ActionButton {
+            CreationStationSwatchButton {
+                swatchInk:modelData.color;swatchStyled:modelData.id!=="default"
                 required property var modelData
                 objectName: "creationStationFontGlowColor_"+modelData.id
                 width: modelData.id==="default"?42:18; height: tools.height

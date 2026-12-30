@@ -555,7 +555,8 @@ Item {
                                 width:inkRail.contentWidth;height:inkRail.height;spacing:2
                                 Repeater {
                                     model:pane.paletteDraft?.swatchNames??[]
-                                    ActionButton {
+                                    CreationStationSwatchButton {
+                                        swatchInk:inkButton.ink
                                         id:inkButton
                                         required property string modelData
                                         objectName:"creationStationUniversalInk_"+modelData

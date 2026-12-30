@@ -147,7 +147,7 @@ SectionFrame {
             visible:!!pane.draft.selectedPositiveLayer
             SurfaceFrame {
                 objectName:"creationStationPositiveColor"
-                width:24;height:24;borderColor:Colors.white;borderWidth:1
+                width:24;height:24;borderColor:selectedColorArt.ink;borderWidth:1
                 fillColor:selectedColorArt.faceFill
                 CreationStationColorSwatch {
                     id:selectedColorArt
@@ -168,7 +168,7 @@ SectionFrame {
                 onTriggered:pane.draft.setPositiveParameter("color",pane.currentColor)
             }
             SurfaceFrame {
-                width:24;height:24;borderColor:Colors.white;borderWidth:1
+                width:24;height:24;borderColor:paletteColorArt.ink;borderWidth:1
                 fillColor:paletteColorArt.faceFill
                 CreationStationColorSwatch {
                     id:paletteColorArt
@@ -205,7 +205,8 @@ SectionFrame {
                         Item {
                             required property string modelData
                             width:38;height:paletteScroll.height
-                            ActionButton {
+                            CreationStationSwatchButton {
+                                swatchInk:pane.paletteDraft.colorFor(modelData)
                                 id:swatch
                                 objectName:"creationStationPositiveSwatch_"+modelData
                                 width:parent.width;height:19

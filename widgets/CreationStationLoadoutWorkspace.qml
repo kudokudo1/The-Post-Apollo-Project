@@ -189,7 +189,8 @@ Item {
                     }
                     Repeater {
                         model:parent.visible?Object.keys(pane.document.palette):[]
-                        ActionButton {
+                        CreationStationSwatchButton {
+                            swatchInk:pane.document.palette[modelData]
                             required property string modelData;width:17;height:24;label:""
                             acceptedButtons:Qt.LeftButton;idleForegroundColor:pane.document.palette[modelData];accentColor:pane.document.palette[modelData]
                             CreationStationColorSwatch {anchors.fill:parent;anchors.margins:1;ink:pane.document.palette[modelData]}

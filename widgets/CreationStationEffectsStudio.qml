@@ -12,7 +12,7 @@ Item {
     Loader {id:audition;active:studio.draft.soundArmed;source:"CreationStationFxSoundPreview.qml"}
     Connections {target:studio.draft;function onSoundCue(tone){if(audition.item)audition.item.audition(tone)}}
     readonly property var ids:["glow","flash","glitter","sound","wear","light","distortion"]
-    readonly property var labels:({glow:"Glow",flash:"Flash",glitter:"Glitter",sound:"Sound",wear:"Wear",light:"Light",distortion:"Warp",azimuth:"Angle",elevation:"Elevate",intensity:"Intensity",distance:"Distance",strength:"Warp",frequency:"Frequency",centerX:"Center X",centerY:"Center Y",atMs:"Cue ms",startMs:"Start ms",exposureSteps:"Exposure",stepMs:"Step ms",opacity:"Strength",spread:"Spread",durationMs:"Duration",count:"Stars"})
+    readonly property var labels:({glow:"Glow",flash:"Flash",glitter:"Glitter",sound:"Sound",wear:"Wear",light:"Light",distortion:"Warp",azimuth:"Angle",elevation:"Elevate",intensity:"Intensity",distance:"Distance",strength:"Strength",frequency:"Frequency",centerX:"Center X",centerY:"Center Y",atMs:"Cue ms",startMs:"Start ms",exposureSteps:"Exposure",stepMs:"Step ms",opacity:"Strength",spread:"Spread",durationMs:"Duration",count:"Stars"})
     readonly property var selected: draft.layer(draft.selectedEffect)
     readonly property bool colored:["glow","flash","glitter","light"].includes(draft.selectedEffect)
     Column {
@@ -222,7 +222,8 @@ Item {
                     required property string modelData
                     objectName:"creationStationEffectsKind_"+modelData
                     width:(parent.width-3*((studio.draft.selectedEffect==="light"?2:5)-1))/(studio.draft.selectedEffect==="light"?2:5);height:parent.height
-                    textOnly:true;labelText:modelData.toUpperCase();labelFontSize:9
+                    textOnly:true;labelText:modelData==="glitch"?"STATIC":modelData==="twist"?"BLACK HOLE":modelData.toUpperCase();labelFontSize:9
+                    Accessible.name:labelText
                     selected:studio.selected.kind===modelData
                     onTriggered:studio.draft.edit(studio.draft.selectedEffect,"kind",modelData)
                 }
@@ -235,6 +236,7 @@ Item {
                 model:["linear","smooth","out"]
                 ModeButton {
                     required property string modelData
+                    objectName:"creationStationEffectsDistortionEase_"+modelData
                     width:(parent.width-6)/3;height:parent.height;textOnly:true;labelText:modelData.toUpperCase();labelFontSize:9
                     selected:studio.selected.easing===modelData;onTriggered:studio.draft.edit("distortion","easing",modelData)
                 }

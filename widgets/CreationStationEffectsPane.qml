@@ -21,11 +21,11 @@ Item {
     readonly property var selectedEffects:savedEffects.find(e=>"effects-asset:"+e.id===selectedSourceId)??null
     readonly property bool effectsNameValid:!!effectsDraft&&effectsDraft.displayName.trim().length>0&&effectsDraft.displayName.length<=96&&!/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(effectsDraft.displayName)
     readonly property bool effectsRevise:!!effectsDraft?.sourceRef&&effectsDraft.displayName===effectsDraft.sourceName
-    readonly property bool effectsCollision:!!effectsDraft&&(["Effects Studio","Chassis halo","Text hash","Prism border","Prism text","Apollo Hub glint"].some(n=>nameKey(n)===nameKey(effectsDraft.displayName))||savedEffects.some(e=>nameKey(e.name)===nameKey(effectsDraft.displayName)&&!(effectsRevise&&e.id===effectsDraft.sourceRef.id)))
+    readonly property bool effectsCollision:!!effectsDraft&&(["Effects Studio","Distortion Studio","Chassis halo","Text hash","Prism border","Prism text","Apollo Hub glint"].some(n=>nameKey(n)===nameKey(effectsDraft.displayName))||savedEffects.some(e=>nameKey(e.name)===nameKey(effectsDraft.displayName)&&!(effectsRevise&&e.id===effectsDraft.sourceRef.id)))
     readonly property bool maySaveEffects:archiveReady&&effectsStudioActive&&effectsNameValid&&!effectsCollision&&!effectsDraft?.playing&&!!effectsDraft?.currentDocument
     function saveEffects(){if(!maySaveEffects)return false;return archiveOwner.save({operation:"save-asset",domain:"authoring-effects",displayName:effectsDraft.displayName,draft:effectsDraft.currentDocument,sourceRef:effectsDraft.sourceRef,expected:archiveOwner.snapshot.archiveReceipt});}
     Connections {target:pane.effectsDraft;function onSourceRefChanged(){if(pane.effectsStudioActive){const id=pane.effectsDraft.sourceRef?"effects-asset:"+pane.effectsDraft.sourceRef.id:"effects-studio";pane.previewSelections=Object.assign({},pane.previewSelections,{[pane.previewKey]:id});}}}
-    readonly property bool effectsStudioActive:["animation","sound","glow","glitter","wear"].includes(selectedModeId)&&(selectedSourceId==="manifest-fx"||selectedSourceId==="effects-studio"||selectedSourceId.startsWith("effects-asset:"))
+    readonly property bool effectsStudioActive:["animation","sound","glow","glitter","wear","distortion"].includes(selectedModeId)&&(selectedSourceId==="manifest-fx"||selectedSourceId==="effects-studio"||selectedSourceId.startsWith("effects-asset:"))
     readonly property bool largeStudio:studioActive||effectsStudioActive
     readonly property var undoOwner:animationAuthoringActive?animationDraft:effectsStudioActive?effectsDraft:selectedModeId==="wear"?wearDraft:selectedModeId==="interaction"?interactionLoader.item:null
     onUndoOwnerChanged:if(nameHistoryOwner&&nameHistoryOwner!==undoOwner){nameHistoryOwner.endHistoryGesture();nameHistoryOwner=null;}
@@ -82,13 +82,15 @@ Item {
     ].concat(savedEffects.map(e=>({id:"effects-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Effects",detail:"Exact named effect layers; clock remains local"}))) : selectedModeId==="glitter" ? [
         {id:"hub-glint",name:"Apollo Hub glint",source:"ApolloHub H6",detail:"Actual Open ornament pulse // 110 + 300 ms"},
         {id:"effects-studio",name:"Effects Studio",source:"Local composed effects",detail:"Same composed effects draft; independent local preview"}
-    ].concat(savedEffects.map(e=>({id:"effects-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Effects",detail:"Exact named effect layers; clock remains local"}))) : selectedModeId==="wear" ? [{id:"wear-study",name:"Wear Study",source:"Local deterministic material study",detail:"Manual exposure and recovery"},{id:"effects-studio",name:"Effects Studio",source:"Local composed effects",detail:"Timeline wear exposure and recovery"}].concat(savedEffects.map(e=>({id:"effects-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Effects",detail:"Exact named effect layers; clock remains local"}))) : []
-    readonly property var sources:["animation","sound","glow","glitter","wear"].includes(selectedModeId)?
+    ].concat(savedEffects.map(e=>({id:"effects-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Effects",detail:"Exact named effect layers; clock remains local"}))) : selectedModeId==="wear" ? [{id:"wear-study",name:"Wear Study",source:"Local deterministic material study",detail:"Manual exposure and recovery"},{id:"effects-studio",name:"Effects Studio",source:"Local composed effects",detail:"Timeline wear exposure and recovery"}].concat(savedEffects.map(e=>({id:"effects-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Effects",detail:"Exact named effect layers; clock remains local"}))) : selectedModeId==="distortion" ? [
+        {id:"effects-studio",name:"Distortion Studio",source:"Shared Effects composition",detail:"Static, radial ripple, black hole, burst and Manifest; actual local UV warp"}
+    ].concat(savedEffects.map(e=>({id:"effects-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Effects composition",detail:"Exact named layer recipe and optional shared motion"}))) : []
+    readonly property var sources:["animation","sound","glow","glitter","wear","distortion"].includes(selectedModeId)?
         baseSources.concat([{id:"manifest-fx",name:"Manifest FX",source:"Editable motion + actual timed layers",detail:"Glow, warp, flash, glitter, light, cue and wear on shared clock"}]):baseSources
     property var previewSelections:({})
     readonly property string previewKey:selectedModeId+"/"+selectedEffectEventId
     onPreviewKeyChanged:if(sampleLoader.item?.resetPreview)sampleLoader.item.resetPreview()
-    readonly property string selectedSourceId:previewSelections[previewKey]??""
+    readonly property string selectedSourceId:previewSelections[previewKey]??(selectedModeId==="distortion"?(effectsDraft?.sourceRef?"effects-asset:"+effectsDraft.sourceRef.id:"effects-studio"):"")
     readonly property var selectedSource:sources.find(row=>row.id===selectedSourceId)||null
     property string pendingDirectAnimationId:""
     property string pendingStarterId:""
@@ -177,6 +179,19 @@ Item {
         flickableDirection: Flickable.HorizontalFlick
         interactive: contentWidth > width
         clip: interactive
+        // The selected/focused final category must remain actionable after
+        // shrinking the chassis, even if its focus never changes.
+        function revealCurrentMode(){
+            const index=pane.modes.findIndex(mode=>mode.id===pane.selectedModeId);
+            if(index<0||!pane.modes.length||contentWidth<=width)return;
+            const buttonWidth=(contentWidth-row.spacing*(pane.modes.length-1))/pane.modes.length;
+            const left=index*(buttonWidth+row.spacing),right=left+buttonWidth;
+            if(left<contentX)contentX=Math.max(0,left);
+            else if(right>contentX+width)contentX=Math.max(0,Math.min(contentWidth-width,right-width));
+        }
+        Timer {id:revealModeAfterResize;interval:0;onTriggered:rail.revealCurrentMode()}
+        onWidthChanged:revealModeAfterResize.restart()
+        onContentWidthChanged:revealModeAfterResize.restart()
         Row {
             id: row
             width: rail.contentWidth
@@ -228,7 +243,18 @@ Item {
         onEventRequested:eventId=>pane.effectEventRequested(eventId)
     }
     property bool interactionRequested:false
-    onSelectedModeIdChanged:{if(selectedModeId==="interaction")interactionRequested=true;Qt.callLater(()=>{if(effectsStudioActive&&effectsDraft)effectsDraft.select(selectedModeId)})}
+    function focusCurrentLayer(){
+        if(effectsStudioActive&&effectsDraft)effectsDraft.select(selectedModeId);
+    }
+    Timer {id:layerFocus;interval:0;onTriggered:pane.focusCurrentLayer()}
+    onSelectedModeIdChanged:{
+        if(selectedModeId==="interaction")interactionRequested=true;
+        if(selectedModeId==="distortion")effectsStudioRequested();
+        layerFocus.restart();
+    }
+    Component.onCompleted:{
+        if(selectedModeId==="distortion"){effectsStudioRequested();layerFocus.restart();}
+    }
     Item {
         objectName: "creationStationEffectSection_" + pane.selectedModeId
         anchors.top: rail.bottom
@@ -580,7 +606,7 @@ Item {
                             objectName:"creationStationFxImportStatus"
                             anchors.top:importTitle.bottom;anchors.topMargin:3
                             anchors.left:parent.left;anchors.right:parent.right
-                            text:pane.sourceAnimationActive?"SOURCE // Preview in Animation Studio. Source recipe preserved; edit copy only when exactly representable.":pane.effectsStudioActive?"NAMED EFFECTS // Save layer recipe only. Linked clock and sound arm are session-only. "+pane.importNotice:pane.studioActive?"CUSTOM ANIMATION // named Save/Load only; Combine requires explicit timeline semantics. "+pane.importNotice:pane.importNotice
+                            text:pane.sourceAnimationActive?"SOURCE // Preview in Animation Studio. Source recipe preserved; edit copy only when exactly representable.":pane.effectsStudioActive?"NAMED EFFECTS // Save exact layer recipe and linked motion; sound arm is session-only. "+pane.importNotice:pane.studioActive?"CUSTOM ANIMATION // named Save/Load only; Combine requires explicit timeline semantics. "+pane.importNotice:pane.importNotice
                             color:Colors.cyan;font.pixelSize:10;wrapMode:Text.WordWrap
                         }
                     }

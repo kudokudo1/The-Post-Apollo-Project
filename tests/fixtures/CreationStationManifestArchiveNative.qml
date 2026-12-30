@@ -33,7 +33,7 @@ ShellRoot{
   switch(h.step){
   case 0:if(h.check(h.click("creationStationMode_textures"),"Magick pointer"))h.step++;return;
   case 1:if(h.check(h.click("creationStationMagickMode_effects"),"FX pointer"))h.step++;return;
-  case 2:if(h.check(h.click("creationStationEffectMode_glow"),"Glow shared studio"))h.step++;return;
+  case 2:if(h.check(h.click("creationStationEffectMode_distortion"),"Distortion direct shared studio"))h.step++;return;
   case 3:
     if(!owner?.snapshot||owner.busy)return;
     const list=h.item("creationStationFxCatalogList");if(!list)return;
@@ -50,10 +50,10 @@ ShellRoot{
     if(!a||!d)return;
     if(h.reopen){
         if(owner.busy||!d.sourceRef)return;
-        if(!h.check(d.synchronizedClock&&a.recipe.durationMs===1900&&d.recipe.motion.recipe.durationMs===1900&&d.recipe.distortion.kind==="manifest"&&d.recipe.light.kind==="point"&&!d.dirty&&!d.soundArmed,"cold linked motion + exact stage layers"))return;
+        if(!h.check(d.selectedEffect==="distortion"&&d.synchronizedClock&&a.recipe.durationMs===1900&&d.recipe.motion.recipe.durationMs===1900&&d.recipe.distortion.kind==="manifest"&&d.recipe.light.kind==="point"&&!d.dirty&&!d.soundArmed,"cold linked motion + exact stage layers"))return;
         h.step=7;return;
     }
-    if(!h.check(d.recipe.version===3&&d.synchronizedClock&&a.setDuration(1900)&&d.currentDocument.recipe.motion.recipe.durationMs===1900,"edited existing motion captured by composition"))return;
+    if(!h.check(d.selectedEffect==="distortion"&&d.recipe.version===3&&d.synchronizedClock&&a.setDuration(1900)&&d.currentDocument.recipe.motion.recipe.durationMs===1900,"edited existing motion captured by composition"))return;
     const name=h.item("creationStationEffectsName");
     if(!h.check(name&&h.click("creationStationEffectsName"),"actual name input"))return;
     name.text="Manifest Study";name.textEdited();

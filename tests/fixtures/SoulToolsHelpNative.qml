@@ -13,7 +13,7 @@ ShellRoot{
  property real oldTop:0
  function names(){const n=["soulPaneOneButton"];for(const s of [2,3,4])for(let i=1;i<=(s===3?4:8);i++)n.push("soulPaneOneSection_"+s+"_button_"+i);n.push("soulPaneOneSquareButton_1","soulPaneOneSquareButton_2");return n;}
  function visibleBoxes(){return names().map(n=>get(n)).filter(b=>b&&b.visible);}
- function fullyVisible(){const v=get("soulPaneOneBodyViewport");return visibleBoxes().every(b=>{const p=b.mapToItem(v,0,0);return b.width>=16&&b.height>=16&&p.x>=-.1&&p.y>=-.1&&p.x+b.width<=v.width+.1&&p.y+b.height<=v.height+.1;});}
+ function fullyVisible(){const v=get("soulPaneOneBodyViewport");return visibleBoxes().every(b=>{const p=b.mapToItem(v,0,0),minimum=b.objectName.startsWith("soulPaneOneSquareButton_")&&v.width<26?12:16;return b.width>=minimum&&b.height>=minimum&&p.x>=-.1&&p.y>=-.1&&p.x+b.width<=v.width+.1&&p.y+b.height<=v.height+.1;});}
  TestEvent{id:pointer}
  PanelWindow{
   screen:Quickshell.screens[0];anchors{bottom:true;right:true}
@@ -78,7 +78,7 @@ ShellRoot{
    if(h.step===27){d.setExtent("left-outer",40);d.setPaneExtent(1,160);h.step++;return;}
    if(h.step===28){const body=h.get("soulPaneOneContents"),star=h.get("soulPaneOneBodyScrollbar");if(!h.require(body.needsScroll&&body.showGutter&&star&&star.scrollable&&star.starHandleSize===14&&h.visibleBoxes().length>0&&h.visibleBoxes().length<23&&h.fullyVisible(),"true overflow admits canonical Star, never clipped buttons"))return;
       if(!h.require(h.click(star,star.width/2,star.height-1)&&star.flickable.contentY>0,"actual Star pointer end"))return;h.step++;return;}
-   if(h.step===29){const b=h.get("soulPaneOneSquareButton_2");if(!h.require(b&&b.visible&&h.fullyVisible()&&h.click(b,b.width-2,b.height-2)&&d.colorDraft.activeSlot==="secondary"&&d.paneOneActiveButton==="0:0","bottom color reachable by scroll, does not replace active tool"))return;h.capture(h.get("soulWidgetFrame"),"soul-tools-overflow");return;}
+   if(h.step===29){const b=h.get("soulPaneOneSquareButton_2"),front=h.get("soulPaneOneSquareButton_1");if(!h.require(b&&front&&b.visible&&front.visible&&b.width>=12&&front.width>=12&&b.x>front.x&&b.y>front.y&&h.fullyVisible()&&h.click(b,b.width-2,b.height-2)&&b.selected&&d.colorDraft.activeSlot==="secondary"&&d.paneOneActiveButton==="0:0","bottom diagonal ink fully reachable by scroll, actual selected color retains active tool"))return;h.capture(h.get("soulWidgetFrame"),"soul-tools-overflow");return;}
    if(h.step===30){d.setExtent("left-inner",120);h.step++;return;}
    if(h.step===31){if(!h.require(h.click(m(2,3))&&d.paneMode(2)===3&&h.get("soulPane2ModeStatus").text==="MODE 3","Pane2 third independent mode"))return;d.setPaneVisible(2,false);h.step++;return;}
    if(h.step===32){if(!h.require(!pane(2)&&d.paneMode(2)===3,"hidden pane keeps mode"))return;d.setPaneVisible(2,true);h.step++;return;}

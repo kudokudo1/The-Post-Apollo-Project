@@ -11,10 +11,10 @@ pinned actual browser parser/owner provenance. Rose and every other unsupported
 desktop property are explicitly listed as omissions. Current unsaved Canvas
 changes do not impersonate a committed Loadout revision.
 
-The intended operator path is a common reviewed consumer target/export surface
+The operator path is the common reviewed consumer target/export surface
 in Loadouts, then the browser's own Theme Studio > Library > Paste Hologram v1
 palette JSON > Preview Hologram Palette (separate [browser draft](https://github.com/kudokudo1/Post-Apollo-Lunar-Landing/pull/1)).
-The current pure adapter is not yet mounted as a new Canvas target selector.
+Select Lunar Landing in Loadouts > Consumer Previews; copy the reviewed artifact to the browser.
 Browser preview uses existing role mappings, retains its independent component
 assignments/geometry/names, refuses conflicts, and Cancel restores the
 committed browser theme. Existing browser Apply remains a separate deliberate

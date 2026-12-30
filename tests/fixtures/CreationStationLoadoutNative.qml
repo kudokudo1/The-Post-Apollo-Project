@@ -90,8 +90,29 @@ ShellRoot {
                     "exact mounted live overrides "+owner.notice))return;
                 if(!h.reopen){console.info("LOADOUT_NATIVE_SAVE_PASS");Qt.quit();return;}
                 console.info("LOADOUT_NATIVE_REOPEN_PASS");
+                if(!h.check(h.click(h.find(pane,"creationStationLoadoutConsumers")),"actual consumer selector"))return;
+                h.step=9;return;
+            }
+            case 9:{
+                const consumer=h.find(surface,"creationStationConsumerPreviewPane");if(!consumer)return;
+                if(!h.check(h.click(h.find(consumer,"creationStationConsumerPreview")),"explicit native consumer preview"))return;
+                h.step=10;return;
+            }
+            case 10:{
+                const pane=h.find(surface,"creationStationLoadoutPane");
+                const consumer=h.find(pane,"creationStationConsumerPreviewPane");
+                if(!h.check(consumer?.receiptCurrent&&consumer.receipt.targetFamily==="lunar-landing"
+                        &&consumer.receipt.sourceRef.sha256===pane.opened.ref.sha256
+                        &&consumer.receipt.canApply===false&&consumer.receipt.activeEligible===false
+                        &&JSON.parse(consumer.artifact.text).palette.blue===pane.opened.document.palette.blue
+                        &&owner.snapshot.loadouts[0].ref.revision===1,
+                        "actual archive Process consumer receipt "+owner.notice))return;
+                if(!h.check(h.click(h.find(consumer,"creationStationConsumerCopyArtifact"))&&consumer.notice.includes("COPIED"),
+                    "explicit native artifact export"))return;
+                console.info("LOADOUT_NATIVE_CONSUMER_PASS");
+                if(!h.check(h.click(h.find(pane,"creationStationLoadoutConsumers")),"close consumer review"))return;
                 if(!h.check(h.click(h.find(pane,"creationStationLoadoutEdit")),"explicit Edit"))return;
-                h.step++;return;
+                h.step=6;return;
             }
             case 6:{
                 if(!surface.loadoutActive||surface.selectedModeId!=="palette")return;

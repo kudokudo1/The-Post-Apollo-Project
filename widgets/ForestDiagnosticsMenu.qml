@@ -27,7 +27,11 @@ Rectangle {
         anchors.right: parent.right
         anchors.margins: 7
         height: 34
-        GohuText {
+        SelectableGohuText {
+            selectedTextDraftHandoff: typeof SelectedTextDraftRouter.notesDestination === "function"
+                && typeof SelectedTextDraftRouter.cherryDestination === "function"
+                ? function(destination, text) { return SelectedTextDraftRouter.request(destination, text); }
+                : null
             anchors.left: parent.left
             anchors.right: diagnosticsClose.left
             anchors.rightMargin: 5
@@ -46,7 +50,8 @@ Rectangle {
             onCloseRequested: menu.closeRequested()
         }
     }
-    GohuText {
+    SelectableGohuText {
+        // Observed time/status is local Copy only.
         id: diagnosticsStatus
         anchors.top: diagnosticsHeader.bottom
         anchors.left: parent.left

@@ -99,6 +99,7 @@ on:
       - 'tests/components/test_spatial_requests.cjs'
       - 'tests/components/creation_station_mode_rail_native_harness.qml'
       - 'tests/components/test_creation_station_mode_rail_qt.py'
+      - 'tests/components/test_creation_station_standard_navigation_qt.py'
       - 'tests/components/test_creation_station_palette_qt.py'
       - 'tests/components/test_creation_station_catalog_qt.py'
       - 'tests/components/test_creation_station_magick_qt.py'
@@ -158,6 +159,7 @@ jobs:
           node --test tests/components/test_spatial_requests.cjs
           python3 tests/components/test_creation_station_dock_qt.py
           python3 tests/components/test_creation_station_mode_rail_qt.py
+          python3 tests/components/test_creation_station_standard_navigation_qt.py
           node --test tests/components/test_creation_station_color_math.cjs tests/components/test_creation_station_solar_star.cjs tests/components/test_hologram_palette.cjs tests/components/test_creation_station_texture_recipe.cjs tests/components/test_creation_station_material_relief.cjs tests/components/test_creation_station_concave_relief.cjs tests/components/test_creation_station_caustic_field.cjs tests/components/test_creation_station_liquid_body.cjs
           python3 tests/components/test_creation_station_palette_qt.py
           python3 tests/components/test_creation_station_catalog_qt.py

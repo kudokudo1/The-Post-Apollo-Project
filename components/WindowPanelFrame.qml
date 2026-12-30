@@ -37,6 +37,8 @@ Item {
     property int managedPopupExpandedTop: 12
     property Component managedDividerDecoration
     readonly property real managedBodyTop: managedChrome.item ? managedChrome.item.bodyTop : 0
+    readonly property bool managedContextualMenuOpen: managed && visible && !!managedChrome.item
+        && managedChrome.item.contextualMenuOpen
     readonly property bool managedManagementOpen: managed && visible && !!managedChrome.item
         && managedChrome.item.managementOpen
     readonly property bool managedManagementOwnerActive: managed && visible && !!managedChrome.item

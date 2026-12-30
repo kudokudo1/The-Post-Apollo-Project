@@ -237,7 +237,7 @@ Item {
                     boundsBehavior:Flickable.StopAtBounds
                     clip:true
                     spacing:2
-                    delegate: ModeButton {
+                    delegate: CreationStationKeyboardModeButton {
                         required property int index
                         required property var modelData
                         objectName:"creationStationCatalogEntry_"+modelData.key
@@ -246,7 +246,6 @@ Item {
                         labelText:modelData.name
                         selected:draft.catalogTargetKey===modelData.key
                         activeFocusOnTab:visible&&enabled
-                        keyboardActive:activeFocus;keyboardSelected:activeFocus
                         Accessible.name:modelData.name+" // "+modelData.kind
                         onActiveFocusChanged:if(activeFocus) catalogList.positionViewAtIndex(index,ListView.Contain)
                         function choose() {

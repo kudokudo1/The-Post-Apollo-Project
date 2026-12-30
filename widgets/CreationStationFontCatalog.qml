@@ -110,7 +110,7 @@ Item {
             keyNavigationEnabled: false
             Component.onCompleted: if (currentIndex >= 0)
                 positionViewAtIndex(currentIndex, ListView.Contain)
-            delegate: ModeButton {
+            delegate: CreationStationKeyboardModeButton {
                 required property string modelData
                 required property int index
                 objectName: "creationStationFontRow_" + index
@@ -125,7 +125,6 @@ Item {
                     .replace(/</g, "&lt;").replace(/>/g, "&gt;")
                 selected: catalog.previewFamily === modelData
                 activeFocusOnTab: visible && enabled
-                keyboardActive:activeFocus;keyboardSelected:activeFocus
                 Accessible.name: labelText
                 onActiveFocusChanged: if (activeFocus)
                     familyList.positionViewAtIndex(index, ListView.Contain)

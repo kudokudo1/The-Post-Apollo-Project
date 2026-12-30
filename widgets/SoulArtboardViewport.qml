@@ -130,7 +130,7 @@ Flickable{
         sampleBinding={action:"selection-capture",token:token,receipt:receipt};doc.notice=action==="transform"?"SAMPLING TRANSFORM SOURCE":"COPYING SELECTED ARTWORK";
         if(!sampler.start(token,b,[raw],tile.w,tile.h,false,tile.x,tile.y)){sampleBinding=null;doc.notice="CLIPBOARD SAMPLE REFUSED";return false;}return true;
     }
-    function beginSelectionTransform(mode){if(doc.transformDraft)doc.cancelTransform();if(drawingTools)drawingTools.setPaneMode(2,1);return requestClipboard("transform",mode);}
+    function beginSelectionTransform(mode){if(doc.transformDraft)doc.cancelTransform();if(drawingTools)drawingTools.setPaneMode(2,1);if(doc.linkedLayerCount>1){if(mode==="move")return doc.beginLinkedMove();doc.notice="LINKED LAYERS // WHOLE-LAYER MOVE ONLY; UNLINK TO TRANSFORM REGION";return false;}return requestClipboard("transform",mode);}
     function moveSelection(){return beginSelectionTransform("move");}
     function scaleRotateSelection(){return beginSelectionTransform("scale");}
     function freeTransformSelection(){return beginSelectionTransform("free");}

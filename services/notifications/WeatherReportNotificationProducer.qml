@@ -10,6 +10,24 @@ Scope {
     id: producer
     required property var weatherService
     property string deliveredDay: ""
+    readonly property bool automaticEnabled:NotificationsService.weatherReportAuto
+    property double observationClockMs:Date.now()
+    readonly property bool policyAvailable:NotificationsService.historyReady&&NotificationsService.policyReady&&!["parse-error","load-error"].includes(NotificationsService.policyStatus)
+    readonly property bool manualAvailable:policyAvailable&&!!WeatherReportPolicy.snapshot(weatherService,observationClockMs)
+    property string manualStatus:""
+    property double lastManualRequestMs:0
+    function manualReport(){
+        const now=new Date();observationClockMs=now.getTime();
+        if(!policyAvailable){manualStatus="POLICY UNAVAILABLE";return false;}
+        const observation=WeatherReportPolicy.snapshot(weatherService,observationClockMs);
+        if(!observation){manualStatus="DATA UNAVAILABLE";return false;}
+        if(observationClockMs-lastManualRequestMs<1000){manualStatus="WAIT";return false;}
+        lastManualRequestMs=observationClockMs;
+        const id=NotificationsService.makeNotificationId();
+        const stored=publishRecord(observation,id,WeatherReportPolicy.localDayKey(now),"manual");
+        manualStatus=stored?"STORED":"REFUSED BY POLICY";
+        return stored;
+    }
     property double firstWeatherReadyMs: 0
 
     function historyContains(id) {
@@ -22,7 +40,8 @@ Scope {
     }
 
     function maybePublish() {
-        if (!NotificationsService.historyReady || !weatherService)
+        observationClockMs=Date.now();
+        if (!NotificationsService.historyReady || !weatherService || !policyAvailable || !automaticEnabled)
             return;
 
         const now = new Date();
@@ -50,6 +69,11 @@ Scope {
                 return;
         }
 
+        publishRecord(record,id,day,"automatic");
+        deliveredDay = day;
+    }
+
+    function publishRecord(record,id,day,trigger){
         // Pin the shared Weather observation cycle, not the later render time.
         const cycle = WeatherCyclePolicy.atObservation(
             Date.parse(record.observedAtUtc), weatherService.localObservationDateTime,
@@ -83,6 +107,7 @@ Scope {
             "context": {
                 "eventType": "weather-daily-report",
                 "localDay": day,
+                "trigger": trigger,
                 "observedAtUtc": record.observedAtUtc,
                 "weatherSource": "wttr.in",
                 "airQualitySource": record.aqi === null
@@ -90,7 +115,7 @@ Scope {
                 "airQualityTiming": "last available AQI; separate observation"
             }
         });
-        deliveredDay = day;
+        return historyContains(id);
     }
 
     Connections {
@@ -104,13 +129,15 @@ Scope {
     Connections {
         target: NotificationsService
         function onHistoryReadyChanged() { producer.maybePublish(); }
+        function onPolicyReadyChanged() { producer.maybePublish(); }
+        function onWeatherReportAutoChanged() { producer.maybePublish(); }
     }
 
     // Used only for the new day and the bounded wait for optional AQI.
     Timer {
         interval: 30000
         repeat: true
-        running: true
+        running: producer.automaticEnabled
         onTriggered: producer.maybePublish()
     }
     Component.onCompleted: maybePublish()

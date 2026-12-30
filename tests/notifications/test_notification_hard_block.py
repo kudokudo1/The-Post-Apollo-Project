@@ -78,7 +78,7 @@ const scope={String,Number,Array,Math,encodeURIComponent};
 vm.runInNewContext(script,scope);
 const StartupPolicy={};
 vm.runInNewContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'StartupNotificationPolicy.js'),'utf8').replace('.pragma library',''),StartupPolicy);
-const S={ StartupPolicy,startupPopupSeconds:60,
+const S={ StartupPolicy,startupPopupSeconds:60,weatherReportAuto:true,solarReportAuto:true,
  String,Number,Array,Object,Math,Date:Clock,encodeURIComponent,
  sourcePolicies:new Model(),notifications:new Model(),activeNotifications:new Model(),
  BrowserSiteIdentity:{hostnameFor:host=>host||''},

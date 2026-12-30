@@ -9,6 +9,24 @@ Scope {
     id: producer
     required property var spaceService
     property string deliveredDay: ""
+    readonly property bool automaticEnabled:NotificationsService.solarReportAuto
+    property double observationClockMs:Date.now()
+    readonly property bool policyAvailable:NotificationsService.historyReady&&NotificationsService.policyReady&&!["parse-error","load-error"].includes(NotificationsService.policyStatus)
+    readonly property bool manualAvailable:policyAvailable&&!!SolarPolicy.snapshot(spaceService,observationClockMs)
+    property string manualStatus:""
+    property double lastManualRequestMs:0
+    function manualReport(){
+        const now=new Date();observationClockMs=now.getTime();
+        if(!policyAvailable){manualStatus="POLICY UNAVAILABLE";return false;}
+        const observation=SolarPolicy.snapshot(spaceService,observationClockMs);
+        if(!observation){manualStatus="DATA UNAVAILABLE";return false;}
+        if(observationClockMs-lastManualRequestMs<1000){manualStatus="WAIT";return false;}
+        lastManualRequestMs=observationClockMs;
+        const id=NotificationsService.makeNotificationId();
+        const stored=publishRecord(observation,id,SolarPolicy.localDayKey(now),"manual");
+        manualStatus=stored?"STORED":"REFUSED BY POLICY";
+        return stored;
+    }
 
     function historyContains(id) {
         const rows = NotificationsService.notifications;
@@ -20,8 +38,9 @@ Scope {
     }
 
     function maybePublish() {
+        observationClockMs=Date.now();
         // Wait for persisted history before deduplicating across reloads.
-        if (!NotificationsService.historyReady || !spaceService)
+        if (!NotificationsService.historyReady || !spaceService || !policyAvailable || !automaticEnabled)
             return;
 
         const now = new Date();
@@ -40,6 +59,11 @@ Scope {
         if (!data)
             return;
 
+        publishRecord(data,id,day,"automatic");
+        deliveredDay = day;
+    }
+
+    function publishRecord(data,id,day,trigger){
         NotificationsService.pushRich({
             "id": id,
             "source": "SOLAR REPORT",
@@ -59,12 +83,13 @@ Scope {
             "context": {
                 "eventType": "solar-daily-report",
                 "localDay": day,
+                "trigger": trigger,
                 "source": "NOAA SWPC",
                 "observationTimesUtc": data.observed,
                 "destination": "weather-station-space"
             }
         });
-        deliveredDay = day;
+        return historyContains(id);
     }
 
     Connections {
@@ -80,6 +105,8 @@ Scope {
     Connections {
         target: NotificationsService
         function onHistoryReadyChanged() { producer.maybePublish(); }
+        function onPolicyReadyChanged() { producer.maybePublish(); }
+        function onSolarReportAutoChanged() { producer.maybePublish(); }
     }
 
     // Date rollover and reconnects should not require opening Weather Station.
@@ -87,7 +114,7 @@ Scope {
     Timer {
         interval: 600000
         repeat: true
-        running: true
+        running: producer.automaticEnabled
         onTriggered: producer.maybePublish()
     }
 

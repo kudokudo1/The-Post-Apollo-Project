@@ -55,8 +55,9 @@ assert "anchors.margins: appControlWindow.chassisInset" in appcontrol
 assert "anchors.margins: appControlPreview.chassisInset" in shell
 assert "screen: appControlMountBindings.output" in shell
 assert "readonly property var output: shellRoot.screen" in shell
-assert "standardWidth: 834" in panel and "margins { top: -3; left: 2 }" in panel
-assert "chassisSizeTick: appControlHost.window?.chassisSizeTick ?? 0" in shell
+assert "standardWidth: 834" in panel and "margins { top:chassisPlacement?chassisPlacement.top:-3; left:chassisPlacement?chassisPlacement.left:2 }" in panel
+assert "chassisSizeTick: appControlHost.window?.placementOwner?.ready ? appControlHost.window.chassisSizeTick : savedAppTick" in shell
+assert "previewPlacement(savedAppGeometry?.position)" in shell
 external = (ROOT / "components/AppControlColdHost.qml").read_text()
 mount = (ROOT / "widgets/AppControlShellMount.qml").read_text()
 assert 'Qt.createComponent(sourceUrl, Component.Asynchronous, host)' in external

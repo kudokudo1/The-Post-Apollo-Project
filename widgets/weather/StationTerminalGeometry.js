@@ -6,7 +6,7 @@
 // right margin; the terminal bay lives after its rail/header offsets.
 function position(outputs, outputName, stationWidth, rightMargin,
                   headerHeight, railWidth, bayX, bayY, bayWidth, bayHeight,
-                  reservedTopInset) {
+                  reservedTopInset, movedX, movedY) {
     if (!Array.isArray(outputs) || typeof outputName !== "string"
             || !outputName)
         return null;
@@ -29,8 +29,10 @@ function position(outputs, outputName, stationWidth, rightMargin,
             || sw + rm > ow || hh + by + bh > oh
             || rw + bx + bw > sw)
         return null;
-    const x = Math.round(ox + ow - rm - sw + rw + bx);
-    const y = Math.round(oy + inset + hh + by);
+    const dx=movedX===undefined?0:Number(movedX),dy=movedY===undefined?0:Number(movedY);
+    if(!Number.isFinite(dx)||!Number.isFinite(dy))return null;
+    const x = Math.round(ox + ow - rm - sw + rw + bx + dx);
+    const y = Math.round(oy + inset + hh + by + dy);
     const width = Math.round(bw);
     const height = Math.round(bh);
     const maxX = ox + ow;

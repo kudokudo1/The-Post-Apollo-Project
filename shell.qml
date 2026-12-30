@@ -1046,7 +1046,10 @@ PanelWindow {
 
             AppControlPanel {
                 id: appControlPreview
-                chassisSizeTick: appControlHost.window?.chassisSizeTick ?? 0
+                readonly property var savedAppGeometry:screen?widgetGeometryStore.recordForOutput("appcontrol",screen.name):null
+                readonly property int savedAppTick:[0,33,67,100][["standard","large","wider","max"].indexOf(savedAppGeometry?.level)]??0
+                chassisSizeTick: appControlHost.window?.placementOwner?.ready ? appControlHost.window.chassisSizeTick : savedAppTick
+                chassisPlacement:appControlHost.window?.placementOwner?.ready ? appControlHost.window.placementOwner : previewPlacement(savedAppGeometry?.position)
                 readonly property bool waitingForFrame: appControlHost.menuOpen
                     && !!appControlHost.window && !appControlHost.window.firstContentFrame
                 visible: appControlHost.showPlaceholder || waitingForFrame
@@ -1133,6 +1136,7 @@ PanelWindow {
             QtObject {
                 id: appControlMountBindings
                 readonly property var output: shellRoot.screen
+                readonly property var geometryStore: widgetGeometryStore
                 readonly property string earlyMode: appControlHost.earlyModeIntent
                 readonly property var registry: sharedWidgetRegistry
                 readonly property var telemetry: sharedSystemTelemetry
@@ -1947,6 +1951,7 @@ PanelWindow {
 
             WeatherStationW {
                 id: weatherStationWindow
+                geometryStore: widgetGeometryStore
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
                     owner: weatherStationWindow

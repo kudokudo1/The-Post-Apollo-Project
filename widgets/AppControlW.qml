@@ -48,7 +48,21 @@ AppControlPanel {
     // ============================================================
 
     property bool menuOpen: false
-    chassisResizeLocked: !menuOpen || destructiveConfirmOpen
+    property var geometryStore:null
+    readonly property alias placementOwner:placement
+    chassisPlacement:placement
+    chassisResizeLocked: !menuOpen || destructiveConfirmOpen || !placement.ready || placement.dimensionLocked
+    ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"appcontrol";geometryStore:appControlWindow.geometryStore;outputScreen:appControlWindow.screen;open:appControlWindow.menuOpen
+        movable:!appControlWindow.destructiveConfirmOpen;retainPlacement:true
+        footprint:({width:appControlWindow.implicitWidth,height:appControlWindow.implicitHeight})
+        usableArea:appControlWindow.screen?({x:0,y:0,width:appControlWindow.screen.width,height:appControlWindow.screen.height}):null
+        defaultOrigin:Qt.point(2,-3)
+        allowedLevels:["standard","large","wider","max"]
+        storedLevel:placement.allowedLevels[appControlWindow.chassisResizeStops.findIndex(stop=>stop.tick===appControlWindow.chassisSizeTick)]||""
+        restoreLevel:level=>{const i=placement.allowedLevels.indexOf(level);if(i<0)return false;appControlWindow.chassisSizeTick=appControlWindow.chassisResizeStops[i].tick;return true;}
+    }
     // Shell-owned visibility demand: read-only telemetry consumers do not start their own pollers.
     readonly property var cpuBulkReview: KillBackend.KillStore.cpuBulkReview
     readonly property bool cpuBulkOperation: hunterOperationController.recipientOwned
@@ -27495,6 +27509,20 @@ AppControlPanel {
                 appControlWindow.menuOpen = false;
         }
         onManagedResizeProgressRequested: tick => appControlWindow.requestChassisSizeTick(tick)
+        geometryReady:placement.ready
+        positionSupported:placement.movable
+        geometryOutputName:appControlWindow.screen?appControlWindow.screen.name:""
+        geometryOutput:placement.output;geometryArea:placement.usableArea;geometryFootprint:placement.footprint
+        managedTitlePosition:placement.titleMargins;managedTitleDragObjectName:"appcontrolPositionDrag"
+        managedTitleDragSubmit:(operation,args)=>placement.submit(operation,args)
+        positionCustom:placement.custom;positionReadout:placement.custom?"CUSTOM":"DOCK DEFAULT"
+        lockSupported:true;positionLocked:placement.positionLocked;dimensionLocked:placement.dimensionLocked
+        onManagedPositionRequested:(output,x,y)=>placement.request(output,x,y)
+        onManagedPositionResetRequested:placement.reset()
+        onManagedLocksRequested:(position,dimensions)=>placement.locks(position,dimensions)
+        persistenceSupported:!!appControlWindow.geometryStore;persistenceAvailable:placement.saveAvailable
+        persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
+        onManagedGeometrySaveRequested:replace=>placement.save(replace)
     }
 
     // Paint only the new header band, below the canonical chrome.

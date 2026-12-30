@@ -1,4 +1,5 @@
 import QtQuick
+import ".." as Widgets
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
@@ -223,6 +224,8 @@ PanelWindow {
     signal keyboardOwnershipRequested()
 
     property bool menuOpen: false
+    property var geometryStore:null
+    readonly property alias placementOwner:placement
     // Resize the existing layer only. Full alone releases the right reserve
     // and suppresses the shell dock; regular percentages use regular limits.
     property string chassisLevel: "compact"
@@ -273,14 +276,14 @@ PanelWindow {
     readonly property point weatherRadioPatchJackLipPoint: weatherRadioPatchJackPointFrame?.point ?? Qt.point(-1,-1)
 
     function requestChassisSize(level) {
-        if (!menuOpen || ChassisSize.levels.indexOf(level) < 0
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || ChassisSize.levels.indexOf(level) < 0
                 || (level === chassisLevel && customSizeTick < 0)) return false;
         chassisLevel = level;
         customSizeTick = -1;
         return true;
     }
     function requestSizeTick(tick) {
-        if (!menuOpen || !ResizeCurve.validTick(tick) || tick === sizeTick)
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || !ResizeCurve.validTick(tick) || tick === sizeTick)
             return false;
         const index = sizeTicks.indexOf(tick);
         if (index >= 0)
@@ -760,10 +763,23 @@ PanelWindow {
 
     // Match the 9px visible top line of FinanceW, TasksW and TimeW.
     // Only the operator's Tesseract changes size; geometry follows the output.
+    Widgets.ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"weather";geometryStore:weatherStation.geometryStore;outputScreen:weatherStation.screen;open:weatherStation.menuOpen
+        // Preserve the authenticated external terminal while it is admitted.
+        // Close the terminal before a new widget move; retained pose is stable.
+        movable:weatherStation.chassisLevel!=="fullscreen"&&!weatherStation.contextTerminalRequested&&terminalView.terminalState==="IDLE"
+        retainPlacement:weatherStation.chassisLevel!=="fullscreen"
+        footprint:({width:weatherStation.implicitWidth,height:weatherStation.implicitHeight})
+        usableArea:weatherStation.screen?({x:0,y:0,width:weatherStation.viewportWidth,height:weatherStation.viewportHeight}):null
+        defaultOrigin:Qt.point(weatherStation.viewportWidth-weatherStation.implicitWidth-weatherStation.chassisRightMargin,weatherStation.chassisTopInset)
+        allowedLevels:ChassisSize.levels;storedLevel:weatherStation.customSizeTick<0?weatherStation.chassisLevel:""
+        restoreLevel:level=>{weatherStation.chassisLevel=level;weatherStation.customSizeTick=-1;return true;}
+    }
     margins {
-        top: chassisTopInset
+        top: placement.custom?placement.top:chassisTopInset
         bottom: 0
-        right: chassisRightMargin
+        right: placement.custom?Math.max(0,viewportWidth-implicitWidth-placement.left):chassisRightMargin
         left: 0
     }
 
@@ -1256,6 +1272,20 @@ PanelWindow {
             tesseractResizeStops: weatherStation.sizeStops
             onManagedResizeProgressRequested: tick => weatherStation.requestSizeTick(tick)
             onManagedSizeRequested: level => weatherStation.requestChassisSize(level)
+            geometryReady:placement.ready
+            positionSupported:placement.movable
+            geometryOutputName:weatherStation.screen?weatherStation.screen.name:""
+            geometryOutput:placement.output;geometryArea:placement.usableArea;geometryFootprint:placement.footprint
+            managedTitlePosition:placement.titleMargins;managedTitleDragObjectName:"weatherPositionDrag"
+            managedTitleDragSubmit:(operation,args)=>placement.submit(operation,args)
+            positionCustom:placement.custom;positionReadout:placement.custom?"CUSTOM":"DOCK DEFAULT"
+            lockSupported:true;positionLocked:placement.positionLocked;dimensionLocked:placement.dimensionLocked
+            onManagedPositionRequested:(output,x,y)=>placement.request(output,x,y)
+            onManagedPositionResetRequested:placement.reset()
+            onManagedLocksRequested:(position,dimensions)=>placement.locks(position,dimensions)
+            persistenceSupported:!!weatherStation.geometryStore;persistenceAvailable:placement.saveAvailable
+            persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
+            onManagedGeometrySaveRequested:replace=>placement.save(replace)
             onManagedCloseRequested: weatherStation.close()
             managedHeaderExtrasItem: headerActions
         }
@@ -1494,6 +1524,7 @@ PanelWindow {
 
             StationTerminal {
                 id: terminalView
+                objectName:"weatherStationTerminal"
 
                 anchors.fill: parent
                 visible: weatherStation.contextTerminalRequested
@@ -1503,6 +1534,8 @@ PanelWindow {
                 stationWidth: stationBackground.width
                 stationHeight: stationBackground.height
                 stationRightMargin: weatherStation.chassisRightMargin
+                stationMovedX:weatherStation.chassisRightMargin-weatherStation.margins.right
+                stationMovedY:weatherStation.margins.top-weatherStation.chassisTopInset
                 stationBottomMargin: 90
                 stationHeaderHeight: header.height
                 stationRailWidth: modeRail.width

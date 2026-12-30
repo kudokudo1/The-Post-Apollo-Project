@@ -388,13 +388,20 @@ ProjectorPanelFrame {
         {id: "universal", label: "Universal"},
         {id: "action", label: "Action"},
         {id: "special", label: "Special"},
-        {id: "actuators", label: "Actuators"}
+        {id: "actuators", label: "Actuators"},
+        {id: "telemetry", label: "Telemetry"}
     ]
     property string selectedMachineModeId: "universal"
+    property bool telemetryDraftRequested:false
+    property Loader telemetryDraftLoader:Loader {
+        active:surface.modeRailEnabled&&surface.telemetryDraftRequested
+        sourceComponent:CreationStationTelemetryDraft {}
+    }
     function selectMachineMode(modeId) {
         if (!modeRailEnabled || selectedModeId !== "actions"
                 || !machineModes.some(mode => mode.id === modeId))
             return false;
+        if(modeId==="telemetry")telemetryDraftRequested=true;
         selectedMachineModeId=modeId;
         return true;
     }
@@ -872,6 +879,11 @@ ProjectorPanelFrame {
                         stateDraft:surface.universalStateDraft
                         onStateDraftRequested:value=>surface.universalStateDraft=value
                     }
+                }
+                Loader {
+                    anchors.fill:parent
+                    active:surface.menuOpen&&surface.selectedMachineModeId==="telemetry"&&!!surface.telemetryDraftLoader.item
+                    sourceComponent:CreationStationTelemetryPane {draft:surface.telemetryDraftLoader.item;paletteDraft:surface.paletteDraftLoader.item}
                 }
             }
         }

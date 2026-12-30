@@ -2,6 +2,8 @@ import Quickshell
 import QtQuick
 import Quickshell.Io
 import "../components"
+import "../widgets" as Widgets
+import "../widgets/WidgetTitleDragPolicy.js" as TitleDrag
 import QtQuick.Effects
 import Quickshell.Wayland
 import Qt5Compat.GraphicalEffects
@@ -18,6 +20,7 @@ PanelWindow {
     visible: true
     exclusiveZone: 0
     property bool menuOpen: false
+    readonly property alias placementOwner:placement
     property bool confirmShutdown: false
     property bool confirmReboot: false
     property int clickCount: 0
@@ -135,10 +138,22 @@ PanelWindow {
         left: false
     }
 
+    // Power is a fixed transient menu with no Tesseract or durable save
+    // control. Use the shared owner path for session-only placement; the
+    // external dock button and every privileged action retain their owners.
+    Widgets.ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"power";outputScreen:powerWindow.screen;open:powerWindow.menuOpen
+        movable:!!powerWindow.dockHost&&!powerWindow.confirmShutdown&&!powerWindow.confirmReboot
+        retainPlacement:true
+        footprint:({width:powerWindow.implicitWidth,height:powerWindow.implicitHeight})
+        usableArea:powerWindow.screen?({x:0,y:0,width:powerWindow.screen.width,height:powerWindow.screen.height}):null
+        defaultOrigin:Qt.point((powerWindow.screen?.width??220)-powerWindow.implicitWidth-10,(powerWindow.screen?.height??290)-powerWindow.implicitHeight-10)
+    }
     margins {
         top: 00
-        bottom: 10
-        right: 10
+        bottom: placement.custom?Math.max(0,(screen?.height??290)-implicitHeight-placement.top):10
+        right: placement.custom?Math.max(0,(screen?.width??220)-implicitWidth-placement.left):10
         left: 00
     }
 
@@ -341,12 +356,20 @@ PanelWindow {
             spacing: 7
 
             Text {
+                id:powerHeading
                 text: "POWER MENU"
 
                 color: Colors.cyan
                 font.pixelSize: 20
 
                 anchors.horizontalCenter: parent.horizontalCenter
+                WidgetTitleDrag {
+                    objectName:"powerPositionDrag"
+                    anchors.fill:parent
+                    enabled:powerWindow.menuOpen&&placement.supported
+                    snapshotReader:()=>TitleDrag.freeze(powerWindow.screen.name,placement.output,placement.usableArea,placement.footprint,placement.titleMargins)
+                    submitter:(operation,args)=>placement.submit(operation,args)
+                }
             }
 
             Rectangle {

@@ -4,11 +4,12 @@
 // Requested coordinates are output-local logical pixels, not observed margins.
 var version = 2;
 var maxBytes = 16384;
-var widgetIds = ["prism", "tomograph", "cherry", "creation-station", "soul", "git", "company", "cpu", "finance", "tasks", "time", "forest", "hub", "camera", "hospital", "shelf", "music-creation-station", "mixer", "network", "notifications", "appcontrol", "weather"]; // Explicit owner registration; expand with migrations.
+var widgetIds = ["prism", "tomograph", "cherry", "creation-station", "soul", "git", "company", "cpu", "finance", "tasks", "time", "forest", "hub", "camera", "hospital", "shelf", "music-creation-station", "mixer", "network", "notifications", "appcontrol", "weather", "trash"]; // Explicit owner registration; expand with migrations.
 var sizeLevels = ["compact", "expanded", "large"];
 
 // Each enrolled owner has an explicit exact ladder; existing records keep the same schema.
 function levelsFor(widgetId) {
+    if(widgetId==="trash")return ["compact","medium","large","full"];
     if(widgetId==="appcontrol")return ["standard","large","wider","max"];
     if(widgetId==="weather")return ["compact","medium","large","fullscreen"];
     if(widgetId==="network")return ["fixed"];

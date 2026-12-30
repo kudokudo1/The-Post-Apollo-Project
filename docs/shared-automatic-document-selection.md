@@ -51,3 +51,28 @@ Market and Tomograph overview, and existing Creator Soul, Forest, Finance
 and Canvas/Draw control regressions. Private Sway virtual-pointer matrix
 targets the actual full FinanceW and TomographW windows rather than relying
 only on QtTest events.
+
+
+## Explicit loaded conversation transcript copy
+
+On a committed Forest/Cherry local conversation, or a stable bound Hospital
+room/session with a completed matching-room read receipt, right-click a message body and choose **COPY LOADED
+TRANSCRIPT**. The action is deliberately distinct from literal selected-text
+Copy/Ctrl+C. It also works on complex Markdown where truthful glyph-level
+selection is unavailable. Opening the menu never changes the clipboard.
+The action copies one local JSON document, not a fetched history, file,
+summary, Notes draft, or sent message.
+
+The `post-apollo.loaded-transcript` v1 envelope marks coverage as
+`loaded-model-only`. Each turn preserves one-based loaded order, its actual
+source direction, exact source body (including Markdown, whitespace and
+line endings), and a source ordinal if supplied. Forest's verified
+user/assistant owner semantics supply those role labels; Hospital keeps
+actual incoming/outgoing direction without guessing an author. No opaque
+conversation IDs, account data or unrelated row metadata are added.
+A settled owner-supplied streamed tail is copied exactly, not replaced by
+its initial baseline. Provisional streams, transient rows, invalid direction
+or ordinal, unavailable owner or excessive size refuse rather than fabricate
+or truncate. The bound is 4096 loaded rows and 2 Mi UTF-16 code units before
+serialization (4 Mi code units serialized). Social and Phone are not
+automatically admitted. No additional remote or protected data is read.

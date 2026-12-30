@@ -7,6 +7,8 @@ Item {
     property alias feed: localFeed
     property alias flatPresentation: localFeed.flatPresentation
     property alias conversation: localFeed.conversation
+    property alias transcriptExportEnabled:localFeed.transcriptExportEnabled
+    property alias transcriptSettledTail:localFeed.transcriptSettledTail
     property alias scopeId: localFeed.scopeId
     property alias emptyConversationLabel: localFeed.emptyConversationLabel
     property alias feedObjectName: localFeed.objectName
@@ -40,6 +42,7 @@ Item {
         sendEnabled: false
         richMessageActions: false
         messageTextFormat: Text.PlainText
+        transcriptUserAssistantRoles:true
         streamingTailEnabled: true
     }
 }

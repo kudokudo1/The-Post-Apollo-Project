@@ -15,7 +15,62 @@ Rectangle {
         anchors.fill: chatFeed
         documentRoot: chatFeed
         visibleFragmentsOnly: true
+        copyLoadedTranscript:chatFeed.transcriptExportReady?chatFeed.copyLoadedTranscript:null
         sessionEnabled: messageList.visible && (chatFeed.messageTextFormat === Text.PlainText || chatFeed.richReaderReady)
+    }
+
+    // Explicit local transcript action. No host is admitted by default.
+    // The mounted owner must establish a stable current source. The shared
+    // component neither fetches history nor guesses authors or settlement.
+    property bool transcriptExportEnabled:false
+    property bool transcriptSettledTail:false
+    property bool transcriptUserAssistantRoles:false
+    readonly property bool transcriptExportReady:validateTranscript()
+    function exactTranscriptBody(row,index){
+        return _streamingTailActive && index===messages.length-1 ? _streamingTailBody : row.body;
+    }
+    function validateTranscript(){
+        if(!transcriptExportEnabled||!visible||discordMode||!conversation||!effectiveScope
+                ||loading||sending||error!==""||!Array.isArray(messages)||!messages.length
+                ||messages.length>4096||(_streamingTailActive&&!transcriptSettledTail))return false;
+        let size=0;
+        for(let i=0;i<messages.length;i++){
+            const row=messages[i];
+            if(!row||(row.direction!=="incoming"&&row.direction!=="outgoing")
+                    ||typeof row.body!=="string"||row.transient||row.messageType==="provider_stream"
+                    ||(row.ordinal!==undefined&&(!Number.isSafeInteger(row.ordinal)||row.ordinal<1)))return false;
+            if(_streamingTailActive&&i===messages.length-1&&row.direction!=="incoming")return false;
+            const body=exactTranscriptBody(row,i);
+            if(typeof body!=="string")return false;
+            size+=body.length;
+            if(size>2097152)return false;
+        }
+        return true;
+    }
+    function copyLoadedTranscript(){
+        // Recheck the actual owner and current model on the explicit click.
+        // A context menu surviving a scope change cannot export stale rows.
+        if(!validateTranscript())return false;
+        const turns=messages.map((row,index)=>{
+            const turn={index:index+1,direction:row.direction,body:exactTranscriptBody(row,index)};
+            if(transcriptUserAssistantRoles)turn.role=row.direction==="outgoing"?"user":"assistant";
+            if(row.ordinal!==undefined)turn.sourceOrdinal=row.ordinal;
+            return turn;
+        });
+        const serialized=JSON.stringify({format:"post-apollo.loaded-transcript",version:1,
+            coverage:"loaded-model-only",turns:turns},null,2);
+        if(serialized.length>4194304)return false;
+        transcriptClipboard.text=serialized;
+        transcriptClipboard.selectAll();
+        transcriptClipboard.copy();
+        transcriptClipboard.clear();
+        return true;
+    }
+    TextEdit {
+        id:transcriptClipboard
+        visible:false
+        readOnly:true
+        textFormat:TextEdit.PlainText
     }
 
     // Host semantic family: ordinary messaging bar; Hospital star.
@@ -525,6 +580,16 @@ Rectangle {
                         sequence: messageDelegate.index
                         focusOnPlainTap: true
                         onRichLinkActivated:link=>chatFeed.messageActionRequested("LINK",messageDelegate.modelData,String(link||""))
+                    }
+                    // The existing document menu owns selected-text clicks.
+                    // An unselected body (including unsupported block
+                    // Markdown) can expose the same explicit transcript action.
+                    TapHandler {
+                        enabled:chatFeed.transcriptExportReady&&!messageFragment.selected
+                        acceptedButtons:Qt.RightButton
+                        acceptedDevices:PointerDevice.Mouse|PointerDevice.TouchPad
+                        gesturePolicy:TapHandler.DragThreshold
+                        onTapped:eventPoint=>privateReader.openMenu(messageText.mapToItem(privateReader,eventPoint.position.x,eventPoint.position.y))
                     }
                     onLinkActivated: function(link) {
                         // Admitted inline links are owned by the existing

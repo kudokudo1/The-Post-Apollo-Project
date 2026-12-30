@@ -214,6 +214,10 @@ Item {
 
         messageTextFormat: Text.MarkdownText
         richMessageActions: true
+        transcriptExportEnabled:!!root.roomId&&!!root.activeSessionId&&!adapter.bindingRoom
+            &&adapter.selectedConversationId===root.roomId&&adapter.sessionLookupRoomId===root.roomId
+            &&adapter.transcriptRowsCurrent
+            &&!adapter.creatingSession&&!adapter.sessionsLoading&&!adapter.messagesLoading&&!adapter.sending
         emptyConversationLabel: "SELECT A ROOM"
         composerPlaceholder:
             root.doctorId

@@ -116,7 +116,9 @@ Item {
                         id:toolDrag
                         objectName:"soulRailPlacementDrag_"+key.modelData
                         enabled:!!rail.placementHost;target:null
-                        acceptedButtons:Qt.LeftButton
+                        // Same deliberate five-pixel grip travel as numbered panes.
+                        // Acquire before a fast drag leaves a compact tool button.
+                        acceptedButtons:Qt.LeftButton;dragThreshold:5
                         onActiveChanged:{
                             if(active){
                                 if(rail.placementHost.beginPlacement("tool",key.modelData))

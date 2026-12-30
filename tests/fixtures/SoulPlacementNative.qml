@@ -48,7 +48,13 @@ ShellRoot{
     const star=h.get("soulPaneOneBodyScrollbar"),body=h.get("soulPaneOneContents");
     if(!h.require((!star||!star.scrollable)&&!body.needsScroll,"no unnecessary Star scrollbar"))return;
     if(!h.require(body.layoutPlan.groups.every(g=>g&&g.cell>=16)&&h.visibleBoxes().length===23&&h.fullyVisible()&&body.layoutPlan.heights[0]<=32,"default full packing and compact first group"))return;
-    d.setRailVisible("upper-2",true);h.step++;return;}
+    // A small ordinary pointer motion must still activate rather than
+    // start a relocation. The same gear then closes through its normal action.
+    pointer.mousePress(gear,gear.width/2,gear.height/2,Qt.LeftButton,Qt.NoModifier,0);
+    pointer.mouseMove(gear,gear.width/2+2,gear.height/2,10,Qt.LeftButton,Qt.NoModifier);
+    pointer.mouseRelease(gear,gear.width/2+2,gear.height/2,Qt.LeftButton,Qt.NoModifier,0);h.step=100;return;}
+   if(h.step===100){if(!h.require(work.editorOpen&&!work.placingKind,"subthreshold native rail click opens ordinary Settings"))return;if(h.click(h.get("soulRailTool_settings")))h.step=101;return;}
+   if(h.step===101){if(!h.require(!work.editorOpen&&!work.placingKind,"ordinary click closes Settings without relocation"))return;d.setRailVisible("upper-2",true);h.step=2;return;}
    if(h.step===2){
       if(!h.require(h.click(m(3,2))&&d.paneMode(3)===2,"mode selected before move"))return;
       const g=h.get("soulPanePlacementGrip_3"),target=h.get("soulRail_upper-2"),p=target.mapToItem(g,target.width*.7,target.height/2);

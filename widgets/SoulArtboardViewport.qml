@@ -168,8 +168,8 @@ Flickable{
                             objectName:"soulArtboardTransparencyPreview"
                             anchors.fill:parent
                             // A viewport-only display aid, not part of the document.
-                            readonly property int stride:Math.max(1,Math.pow(2,Math.ceil(Math.log2(14/(24*view.zoom)))))
-                            readonly property real tile:24*stride*view.zoom
+                            readonly property int stride:Math.max(1,Math.pow(2,Math.ceil(Math.log2(14/(22*view.zoom)))))
+                            readonly property real tile:22*stride*view.zoom
                             readonly property real offsetX:boardHost.x-boardHost.docLeft
                             readonly property real offsetY:boardHost.y-boardHost.docTop
                             renderTarget:Canvas.Image
@@ -192,6 +192,24 @@ Flickable{
                                 }
                                 ctx.closePath();ctx.fill();
                             }
+                            function curvedStar(ctx,x,y,r,variant){
+                                ctx.beginPath();
+                                for(let i=0;i<4;i++){
+                                    const a=-Math.PI/2+i*Math.PI/2,b=a+Math.PI/2;
+                                    const ox=x+Math.cos(a)*r,oy=y+Math.sin(a)*r;
+                                    const nx=x+Math.cos(b)*r,ny=y+Math.sin(b)*r;
+                                    const mid=a+Math.PI/4+(variant ? .15 : 0),depth=r*(variant ? .11 : .24);
+                                    if(i===0)ctx.moveTo(ox,oy);
+                                    ctx.quadraticCurveTo(x+Math.cos(mid)*depth,y+Math.sin(mid)*depth,nx,ny);
+                                }
+                                ctx.closePath();ctx.fill();
+                            }
+                            function pixelRing(ctx,x,y,r,compass){
+                                const u=Math.max(1,Math.round(r/2.5)),px=Math.round(x/u)*u,py=Math.round(y/u)*u;
+                                const rows=compass?["00100","00100","11011","00100","00100"]:["01110","10001","10001","10001","01110"];
+                                for(let row=0;row<5;row++)for(let col=0;col<5;col++)
+                                    if(rows[row][col]==="1")ctx.fillRect(px+(col-2)*u,py+(row-2)*u,u,u);
+                            }
                             onPaint:{
                                 const ctx=getContext("2d");
                                 ctx.clearRect(0,0,width,height);
@@ -201,16 +219,18 @@ Flickable{
                                 for(let iy=y0;iy*tile-offsetY<height+tile;iy++){
                                     for(let ix=x0;ix*tile-offsetX<width+tile;ix++){
                                         const gx=ix*stride,gy=iy*stride;
-                                        if(gx<0||gy<0||hash(gx,gy,1)<.23)continue;
-                                        const x=(gx+.18+.64*hash(gx,gy,2))*24*view.zoom-offsetX;
-                                        const y=(gy+.18+.64*hash(gx,gy,3))*24*view.zoom-offsetY;
+                                        if(gx<0||gy<0||hash(gx,gy,1)<.15)continue;
+                                        const x=(gx+.18+.64*hash(gx,gy,2))*22*view.zoom-offsetX;
+                                        const y=(gy+.18+.64*hash(gx,gy,3))*22*view.zoom-offsetY;
                                         const choice=hash(gx,gy,5),size=hash(gx,gy,4);
-                                        const kind=choice<.39?0:choice<.54?1:choice<.66?2:choice<.77?3:choice<.88?4:5;
-                                        const tiers=kind===0?[1.4,2.4,3.7,5.2,7.2,10.5]:kind===1?[2.7,4.4]:[1.3,2.1,3.0];
+                                        const kind=choice<.34?0:choice<.47?1:choice<.56?2:choice<.65?3:choice<.74?4:choice<.82?5:choice<.90?6:choice<.97?7:8;
+                                        const tiers=kind===0?[1.4,2.4,3.7,5.2,7.2,10.5]:kind===1?[2.7,4.4]:kind===8?[9.5,13.5,17.5]:[1.3,2.1,3.0];
                                         const r=Math.max(1.0,Math.min(18,tiers[Math.min(tiers.length-1,Math.floor(size*tiers.length))]*Math.max(.65,Math.min(2.2,view.zoom))));
                                         ctx.fillStyle="rgba(222,211,245,"+(.28+.35*hash(gx,gy,6))+")";
                                         ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=Math.max(.7,r*.18);
-                                        if(kind===0)star(ctx,x,y,r,4,.26);
+                                        if(kind===0){if(hash(gx,gy,7)<.28)curvedStar(ctx,x,y,r,hash(gx,gy,8)<.5);else star(ctx,x,y,r,4,.26);}
+                                        else if(kind===8)curvedStar(ctx,x,y,r,hash(gx,gy,8)<.5);
+                                        else if(kind===6||kind===7)pixelRing(ctx,x,y,r,kind===7);
                                         else if(kind===1)star(ctx,x,y,r,5,.44);
                                         else if(kind===2||kind===3){
                                             ctx.beginPath();ctx.moveTo(x-r,y);ctx.lineTo(x+r,y);ctx.moveTo(x,y-r);ctx.lineTo(x,y+r);ctx.stroke();

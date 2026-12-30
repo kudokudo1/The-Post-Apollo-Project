@@ -481,10 +481,12 @@ PanelWindow {
                     objectName:"popupMessageSignalFallback"
                     anchors.centerIn:notificationIcon
                     width:implicitWidth;height:implicitHeight
-                    stateName:"strong"
+                    stateName:"medium"
                     coreGlyph:"✦"
                     glyphSize:9
-                    slotSize:20
+                    coreGlyphSize:18
+                    markSpacing:1
+                    slotSize:26
                     visible:notificationCard.messagePresentation&&notificationIcon.status!==Image.Ready
                 }
                 GohuText {

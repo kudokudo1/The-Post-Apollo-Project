@@ -304,7 +304,7 @@ Item{
         objectName:"soulPane6ActionFooter"
         anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
         readonly property real availableHeight:Math.max(0,root.height-opacityRow.y-opacityRow.height-4)
-        readonly property real naturalHeight:(Packing.packing(6,width,0,true,6)?.height??10)
+        readonly property real naturalHeight:(Packing.packing(7,width,0,true,7)?.height??10)
         height:Math.min(naturalHeight,Math.max(0,availableHeight-64))
         visible:height>=16;clip:true
         Rectangle{anchors.fill:parent;color:Colors.dark;z:-1}
@@ -317,25 +317,28 @@ Item{
                 id:secondRow
                 objectName:"soulPane6SecondRow"
                 y:0;width:footerView.width
-                readonly property var fit:Packing.packing(6,width,0,true,6)
+                readonly property var fit:Packing.packing(7,width,0,true,7)
                 readonly property real cell:fit?fit.cell:0
                 readonly property int columns:fit?fit.columns:1
                 height:fit?fit.height:10
-                ActionButton{
-                    objectName:"soulPane6SecondLeft"
-                    x:3+(2%secondRow.columns)*(width+2);y:5+Math.floor(2/secondRow.columns)*(height+2);width:secondRow.cell;height:width
-                    visible:width>=16&&Packing.complete(y,height,footerView.contentY,footerView.height)
-                    label:"1/8";showLabel:true;accentColor:Colors.white
-                    acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                    available:root.addAvailable||!!root.selectedLayer&&root.viewport.doc.coverageLayer(root.selectedLayer)&&!root.targetLocked
-                    interactive:available
-                    Accessible.name:"Coverage Layer menu"
-                    property alias coverageMenuPopup:coverageMenu
-                    onLeftClicked:coverageMenu.popup()
-                    Controls.Menu{id:coverageMenu
-                        Controls.MenuItem{objectName:"soulNew8BitLayer";text:"New 8-bit Layer";enabled:root.addAvailable;onTriggered:root.viewport.doc.addCoverageLayer(8)}
-                        Controls.MenuItem{objectName:"soulNew1BitLayer";text:"New 1-bit Layer";enabled:root.addAvailable;onTriggered:root.viewport.doc.addCoverageLayer(1)}
-                        Controls.MenuItem{objectName:"soulCoverageLayerTint";text:"Tint selected layer with current ink";enabled:!!root.selectedLayer&&root.viewport.doc.coverageLayer(root.selectedLayer)&&!root.targetLocked&&(root.draft?.colorDraft?.selectedAlpha??0)>0;onTriggered:root.viewport.doc.setCoverageTint(root.selectedLayer.id,root.draft.colorDraft.selectedHex)}
+                Repeater{
+                    model:[8,1]
+                    ActionButton{
+                        required property int index
+                        required property int modelData
+                        objectName:modelData===8?"soulNew8BitLayer":"soulNew1BitLayer"
+                        readonly property int position:index+2
+                        x:3+(position%secondRow.columns)*(width+2)
+                        y:5+Math.floor(position/secondRow.columns)*(height+2)
+                        width:secondRow.cell;height:width
+                        visible:width>=16&&Packing.complete(y,height,footerView.contentY,footerView.height)
+                        label:String(modelData);showLabel:true;accentColor:Colors.white
+                        acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
+                        available:root.addAvailable;interactive:available
+                        Accessible.name:"New "+modelData+"-bit Layer"
+                        Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:600
+                        Controls.ToolTip.text:Accessible.name
+                        onLeftClicked:root.viewport.doc.addCoverageLayer(modelData)
                     }
                 }
                 Repeater{
@@ -345,7 +348,7 @@ Item{
                         required property int modelData
                         slotIndex:modelData
                         width:secondRow.cell;height:width
-                        readonly property int position:slotIndex===7?5:slotIndex===5?4:slotIndex===2?3:slotIndex
+                        readonly property int position:slotIndex===7?6:slotIndex===5?5:slotIndex===2?4:slotIndex
                         x:slotIndex===7?secondRow.width-width-3:3+(position%secondRow.columns)*(width+2)
                         y:5+Math.floor(position/secondRow.columns)*(height+2)
                         visible:width>=16&&Packing.complete(y,height,footerView.contentY,footerView.height)
@@ -566,6 +569,7 @@ Item{
                 }
                 MouseArea{anchors.fill:parent;z:5;acceptedButtons:Qt.RightButton;onPressed:layerLockMenu.popup()}
                 Controls.Menu{id:layerLockMenu;objectName:"soulLayerLockMenu_"+entry.modelData.id;Controls.MenuItem{objectName:"soulLayerLockAction_"+entry.modelData.id;text:entry.modelData.locked?"Unlock layer":"Lock layer";enabled:root.owner.canToggleArtworkLock(root.board,entry.modelData,null);opacity:enabled?1:.34;onTriggered:root.viewport?.doc.setLayerLocked(entry.modelData.id,!entry.modelData.locked)}
+                Controls.MenuItem{objectName:"soulCoverageLayerTint";text:"Tint layer with current ink";visible:root.owner.coverageLayer(entry.modelData);enabled:visible&&!entry.effectiveLocked&&!root.actionBusy&&(root.draft?.colorDraft?.selectedAlpha??0)>0;onTriggered:root.owner.setCoverageTint(entry.modelData.id,root.draft.colorDraft.selectedHex)}
                 Controls.MenuItem{objectName:"soulLayerMaskEdit_"+entry.modelData.id;text:entry.modelData.mask?"Edit layer mask":"Create layer mask";enabled:!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);if(!root.viewport.doc.maskEditing)root.viewport.doc.toggleLayerMask();}}
                 Controls.MenuItem{objectName:"soulLayerMaskToggle_"+entry.modelData.id;text:entry.modelData.mask?.enabled?"Disable layer mask":"Enable layer mask";enabled:!!entry.modelData.mask&&!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:root.viewport.doc.setLayerMaskEnabled(entry.modelData.id,!entry.modelData.mask.enabled)}
                 Controls.MenuItem{text:"Move to root";enabled:!!entry.modelData.folderId&&!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:root.viewport.doc.moveLayerToFolder(entry.modelData.id,"")}

@@ -60,9 +60,9 @@ ShellRoot{
       for(let i=1;i<=5;i++)if(!h.require(h.get("soulPane6LowerButton_"+i)?.visible,"actual lower button "+i))return;
       for(let i=3;i<=5;i++)if(!h.require(h.get("soulPane6Choice_"+i)?.visible,"actual lower dropdown "+i))return;
       const choice=h.get("soulPane6Choice_5");if(!h.require(h.click(choice)&&choice.popup.visible&&h.click(h.find(choice.popup.contentItem,"soulPane6Choice_5Option_3"))&&d.pane6Choices[4]===3,"actual last dropdown independent"))return;
-      const solitary=h.get("soulPane6SecondLeft");if(!h.require(solitary&&solitary.visible,"separate second row left button"))return;
+      const solitary=h.get("soulNew8BitLayer"),binary=h.get("soulNew1BitLayer");if(!h.require(solitary&&solitary.visible&&binary&&binary.visible&&solitary.label==="8"&&binary.label==="1","direct coverage layer buttons"))return;
       for(let i=1;i<=8;i++)if(!h.require(h.get("soulPane6SecondRight_"+i)?.visible,"second row right button "+i))return;
-      if(!h.require(h.get("soulPane6SecondRight_2").mapToItem(work,0,0).x<solitary.mapToItem(work,0,0).x&&h.get("soulPane6SecondRight_3").mapToItem(work,0,0).x>solitary.mapToItem(work,0,0).x&&h.get("soulPane6SecondRight_4").mapToItem(work,0,0).y<h.get("soulPane6ListHost").mapToItem(work,0,0).y&&h.get("soulPane6SecondRight_1").mapToItem(work,0,0).y>h.get("soulPane6ListHost").mapToItem(work,0,h.get("soulPane6ListHost").height).y,"creation group pinned below list, upper actions retained above"))return;
+      if(!h.require(h.get("soulPane6SecondRight_2").mapToItem(work,0,0).x<solitary.mapToItem(work,0,0).x&&binary.mapToItem(work,0,0).x>solitary.mapToItem(work,0,0).x&&h.get("soulPane6SecondRight_3").mapToItem(work,0,0).x>binary.mapToItem(work,0,0).x&&h.get("soulPane6SecondRight_4").mapToItem(work,0,0).y<h.get("soulPane6ListHost").mapToItem(work,0,0).y&&h.get("soulPane6SecondRight_1").mapToItem(work,0,0).y>h.get("soulPane6ListHost").mapToItem(work,0,h.get("soulPane6ListHost").height).y,"creation group pinned below list, upper actions retained above"))return;
       h.oldTop=a.selectedLayer(a.selectedBoard).opacity;for(let i=0;i<12;i++)a.addLayer();if(h.click(m(6,3)))h.step++;return;
    }
    if(h.step===4){if(!h.require(!h.get("soulPane6ModeOne")&&d.paneMode(6)===3,"controls are scoped to actual Mode1"))return;if(h.click(m(6,1)))h.step++;return;}

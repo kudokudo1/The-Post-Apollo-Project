@@ -154,8 +154,9 @@ ProjectorPanelFrame {
         }
         if(!p||!f||!entry?.ref||!entry?.document)return false;
         loadoutPrior={paletteKey:p.selectedCatalogKey,family:selectedFontFamily,size:f.size,bold:f.bold,italic:f.italic,
-            color:f.colorRole,glow:f.glow,glowColor:f.glowColorRole,canvas:c.currentFormDocument?.assembly};
+            color:f.colorRole,glow:f.glow,glowColor:f.glowColorRole,fixedInk:f.fixedInk,fixedGlow:f.fixedGlow,canvas:c.currentFormDocument?.assembly};
         if(!p.loadLoadoutPalette(entry)){loadoutPrior=null;loadoutNotice="CAPTURE PALETTE NOT EDITABLE";return false;}
+        f.clearPresetColors();
         loadoutEntry=entry;loadoutWorking=JSON.parse(JSON.stringify(entry.document));
         if(factoryLoadout){
             const sections=entry.document.sharedLook.sections;
@@ -183,6 +184,7 @@ ProjectorPanelFrame {
         loadoutEntry=null;loadoutWorking=null;loadoutTarget=null;loadoutTargetBaseline=null;loadoutPrior=null;
         f.headingOnly=false;f.endImportedPreview();
         if(prev){selectedFontFamily=prev.family;f.size=prev.size;f.bold=prev.bold;f.italic=prev.italic;
+            f.fixedInk=prev.fixedInk??null;f.fixedGlow=prev.fixedGlow??"";
             f.setColor(prev.color);f.setNumber("glow",prev.glow);f.setGlowColor(prev.glowColor);}
         loadoutNotice="EDIT SESSION CLOSED // CAPTURE UNCHANGED";return true;
     }
@@ -246,6 +248,7 @@ ProjectorPanelFrame {
         if (typeof canvas.selectShape === "function" && !canvas.selectShape("base")) return false;
         if (!canvas.setRadius(seed.sections.canvas.radius)) return false;
         if (!clearLookTexture(canvas)) return false;
+        font.clearPresetColors();
         const typography=seed.sections.fonts;
         if (!font.setNumber("size",typography.pixelSize) || !font.setColor(typography.colorRole)) return false;
         if (typeof font.setGlowColor === "function") font.setGlowColor("default");
@@ -274,6 +277,7 @@ ProjectorPanelFrame {
             if (!texture.loadRecipe(recipe) || !canvas.applyTexture(recipe)) return false;
             if (!section.textures.applied && !canvas.setTextureEnabled(false)) return false;
         } else if (!clearLookTexture(canvas)) return false;
+        font.clearPresetColors();
         const typography=section.fonts;
         if (!font.setNumber("size",typography.pixelSize) || !font.setColor(typography.colorRole) ||
             !font.setNumber("glow",typography.previewGlow.strengthPercent) ||
@@ -306,6 +310,15 @@ ProjectorPanelFrame {
     property Loader fontDraftLoader: Loader {
         active: surface.modeRailEnabled
         sourceComponent: CreationStationFontDraft { paletteDraft: surface.paletteDraftLoader.item }
+    }
+    property Loader typographySessionLoader: Loader {
+        active:surface.modeRailEnabled
+        sourceComponent:CreationStationTypographySession {
+            fontDraft:surface.fontDraftLoader.item
+            selectedFamily:surface.selectedFontFamily
+            bound:surface.loadoutActive||!!surface.lookBaseline
+            onFamilyRequested:family=>surface.selectedFontFamily=family
+        }
     }
     function selectMagickMode(modeId) {
         if (!modeRailEnabled || selectedModeId !== "textures"
@@ -446,6 +459,8 @@ ProjectorPanelFrame {
         function onPublished(result,submitted) {
             if(submitted?.operation==="save-asset"&&submitted.domain==="authoring-material"){
                 surface.textureDraftLoader.item?.acceptSavedMaterial(result,submitted);
+            } else if(submitted?.operation==="save-asset"&&submitted.domain==="authoring-typography"){
+                surface.typographySessionLoader.item?.acceptSaved(result,submitted);
             } else if(submitted?.operation==="save-asset") { /* other typed family owns acknowledgement */ }
             else if (submitted?.operation==="save-form") {
                 if(surface.canvasDraftLoader.item?.acceptArchivedForm(result,submitted))surface.formCatalogSelectedId=result.published.id;
@@ -455,9 +470,19 @@ ProjectorPanelFrame {
             else surface.paletteDraftLoader.item?.acceptArchived(result,submitted);
         }
         function onFormOpened(entry,submitted){surface.acceptOpenedForm(entry,submitted);}
-        function onAssetOpened(entry,submitted){if(entry.ref?.domain==="authoring-material")surface.acceptOpenedMaterial(entry,submitted);}
+        function onAssetOpened(entry,submitted){
+            if(entry.ref?.domain==="authoring-material")surface.acceptOpenedMaterial(entry,submitted);
+            else if(entry.ref?.domain==="authoring-typography"&&surface.typographySessionLoader.item?.acceptOpened(entry,submitted)){
+                if(surface.selectedModeId==="saved"){surface.selectedModeId="textures";surface.selectedMagickModeId="fonts";}
+            }
+        }
+        function onBusyChanged(){
+            if(!surface.archiveOwner?.busy)Qt.callLater(()=>{
+                const t=surface.typographySessionLoader.item;
+                if(t?.pending&&!surface.archiveOwner?.busy){t.pending=null;t.notice="ARCHIVE OPEN REFUSED // REFRESH";}
+            });
+        }
     }
-
     // Archive opens verified Form references through the same Canvas owner.
     // The immutable Form recipe must remain compatible with QML JS imports;
     // a late read never overwrites edits made after the requested action.
@@ -900,11 +925,11 @@ ProjectorPanelFrame {
                             anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
                             height:26;spacing:5
                             Repeater {
-                                model:[{id:"colors",label:"Colors"},{id:"looks",label:"Widget Looks"},{id:"forms",label:"Forms"},{id:"materials",label:"Materials"},{id:"loadouts",label:"Loadouts"}]
+                                model:[{id:"colors",label:"Colors"},{id:"looks",label:"Widget Looks"},{id:"forms",label:"Forms"},{id:"materials",label:"Materials"},{id:"typography",label:"Typography"},{id:"loadouts",label:"Loadouts"}]
                                 ModeButton {
                                     required property var modelData
                                     objectName:"creationStationArchiveKind_"+modelData.id
-                                    width:(archiveKinds.width-archiveKinds.spacing*4)/5;height:archiveKinds.height
+                                    width:(archiveKinds.width-archiveKinds.spacing*5)/6;height:archiveKinds.height
                                     labelText:modelData.label;textOnly:true;labelFontSize:10
                                     selected:surface.archiveKind===modelData.id
                                     enabled:!surface.loadoutActive||modelData.id==="loadouts"
@@ -940,6 +965,12 @@ ProjectorPanelFrame {
                                 verticalCatalog:true
                                 onOpenRequested:(ref,action)=>surface.requestMaterial(ref,action)
                             }
+                        }
+                        Loader {
+                            anchors.top:archiveKinds.bottom;anchors.bottom:parent.bottom
+                            anchors.left:parent.left;anchors.right:parent.right
+                            active:surface.archiveKind==="typography"
+                            sourceComponent:CreationStationTypographyCatalog {owner:surface.archiveOwner;session:surface.typographySessionLoader.item}
                         }
                         Loader {
                             anchors.top:archiveKinds.bottom;anchors.bottom:parent.bottom
@@ -1037,6 +1068,8 @@ ProjectorPanelFrame {
                     sourceComponent: CreationStationFontCatalog {
                         draft: surface.fontDraftLoader.item
                         selectedFamily: surface.selectedFontFamily
+                        archiveOwner:surface.archiveOwner
+                        typographySession:surface.typographySessionLoader.item
                         lookActive: !!surface.lookBaseline
                         targetLabel:surface.loadoutTarget?.label??""
                         onFamilySelected: family => surface.selectedFontFamily = family

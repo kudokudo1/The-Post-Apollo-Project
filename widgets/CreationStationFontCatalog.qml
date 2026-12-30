@@ -10,6 +10,14 @@ Item {
     property string selectedFamily: ""
     property bool lookActive: false
     property string targetLabel:""
+    property var archiveOwner:null
+    property var typographySession:null
+    property bool savedView:false
+    readonly property bool savedCompact:savedView&&width<420
+    Connections {
+        target:catalog.typographySession
+        function onBoundChanged(){if(catalog.typographySession.bound)catalog.savedView=false;}
+    }
     signal familySelected(string family)
 
     // One inventory query per admitted Fonts pane, not a poll or per-row query.
@@ -58,11 +66,22 @@ Item {
         anchors.top: fontControls.bottom
         anchors.topMargin: 5
         anchors.bottom: parent.bottom
-        width: Math.max(0, Math.floor((parent.width-importSection.width-12)*0.47))
+        width: catalog.savedCompact?parent.width:Math.max(0, Math.floor((parent.width-importSection.width-12)*0.47))
 
+        Row {
+            id:catalogTabs
+            anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+            height:visible?20:0;spacing:3
+            visible:!!catalog.typographySession&&!catalog.typographySession.bound
+            ModeButton {width:(parent.width-3)/2;height:20;textOnly:true;labelText:"Installed";labelFontSize:9
+                selected:!catalog.savedView;onTriggered:catalog.savedView=false}
+            ModeButton {objectName:"creationStationFontSavedTab";width:(parent.width-3)/2;height:20;textOnly:true;labelText:"Saved";labelFontSize:9
+                selected:catalog.savedView;onTriggered:catalog.savedView=true}
+        }
         GohuText {
             id: listHeading
-            anchors.top: parent.top
+            visible:!catalog.savedView
+            anchors.top: catalogTabs.bottom
             anchors.left: parent.left
             anchors.right: parent.right
             text: catalog.draft.headingOnly?"HEADING // "+catalog.targetLabel:"CATALOG // "+(catalog.familyRows.length-1)+" LOCAL"
@@ -74,6 +93,7 @@ Item {
         }
         ListView {
             id: familyList
+            visible:!catalog.savedView
             objectName: "creationStationFontList"
             anchors.top: listHeading.bottom
             anchors.topMargin: 2
@@ -133,7 +153,12 @@ Item {
             railColor: Colors.cyan
             handleColor: Colors.magenta
             handleBorderColor: Colors.magenta
-            visible:scrollable
+            visible:!catalog.savedView&&scrollable
+        }
+        Loader {
+            anchors.top:catalogTabs.bottom;anchors.topMargin:3;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+            active:catalog.savedView&&!!catalog.typographySession&&!catalog.typographySession.bound
+            sourceComponent:CreationStationTypographyCatalog {owner:catalog.archiveOwner;session:catalog.typographySession}
         }
     }
 
@@ -143,6 +168,7 @@ Item {
     Rectangle {
         id: splitDivider
         objectName: "creationStationFontDivider"
+        visible:!catalog.savedCompact
         x: listSection.width + 6
         anchors.top: listSection.top
         anchors.bottom: parent.bottom
@@ -162,6 +188,7 @@ Item {
     Item {
         id: previewSection
         objectName: "creationStationFontPreview"
+        visible:!catalog.savedCompact
         anchors.left: listSection.right
         anchors.leftMargin: 12
         anchors.right: importSection.left
@@ -291,7 +318,7 @@ Item {
     }
     CreationStationFontImport {
         id:importSection
-        visible:!catalog.draft.headingOnly;enabled:visible
+        visible:!catalog.draft.headingOnly&&!catalog.savedView;enabled:visible
         anchors.top:listSection.top;anchors.bottom:parent.bottom;anchors.right:parent.right
         width:visible?Math.min(155,Math.floor(catalog.width*.30)):0
         draft:catalog.draft

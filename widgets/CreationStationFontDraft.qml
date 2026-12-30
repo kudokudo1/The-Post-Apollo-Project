@@ -82,6 +82,10 @@ QtObject {
     }
     property int admittedCount:0
     function endImportedPreview(){importedActive=false;}
+    // Explicit loaded preset values are local to typography; they never alter Palette.
+    property var fixedInk: null
+    property string fixedGlow: ""
+    function clearPresetColors() { fixedInk=null;fixedGlow="";colorRole="default";colorScope="default";glowColorRole="default";glowColorScope="default"; }
     property string colorRole: "default"
     property string colorScope: "default"
     property string glowColorRole: "default"
@@ -105,6 +109,8 @@ QtObject {
             choices.push({id:id,scope:scopeFor(id),
                 label:paletteDraft.labelFor(id),color:paletteDraft.colorFor(id)});
         }
+        if(fixedInk) choices.push({id:"preset-ink",scope:"typography",label:"Saved ink",color:fixedInk.plain});
+        if(fixedGlow) choices.push({id:"preset-glow",scope:"typography",label:"Saved glow",color:fixedGlow});
         return choices;
     }
     readonly property var inkChoice: colorChoices.find(choice => choice.id===colorRole && choice.scope===colorScope)
@@ -112,8 +118,8 @@ QtObject {
     readonly property color chosenColor: inkChoice?.color ?? Colors.white
     readonly property color chosenGlowColor: glowChoice?.color ?? Colors.white
     readonly property bool solidGlow: !!glowChoice && glowColorRole!=="default"
-    readonly property color plainColor: colorRole==="default" || !inkChoice?(headingOnly?capturedHeadingColor:Colors.white):chosenColor
-    readonly property color effectsColor: colorRole==="default" || !inkChoice?(headingOnly?capturedHeadingColor:Colors.cyan):chosenColor
+    readonly property color plainColor: fixedInk&&colorRole==="preset-ink"?fixedInk.plain:colorRole==="default" || !inkChoice?(headingOnly?capturedHeadingColor:Colors.white):chosenColor
+    readonly property color effectsColor: fixedInk&&colorRole==="preset-ink"?fixedInk.styled:colorRole==="default" || !inkChoice?(headingOnly?capturedHeadingColor:Colors.cyan):chosenColor
     onColorChoicesChanged: {
         // A removed or replaced source identity never silently maps to
         // another swatch. A changed value of the same ID stays live.

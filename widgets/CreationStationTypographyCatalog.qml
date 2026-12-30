@@ -21,6 +21,13 @@ Item {
         function onSourceNameChanged(){pane.title=pane.session.sourceName;}
         function onSourceRefChanged(){if(pane.session.sourceRef)pane.selectedId=pane.session.sourceRef.id;}
     }
+    function choose(entry){
+        if(!entry||!ready||session.bound||session.pending)return false;
+        selectedId=entry.id;
+        if(session.dirty||title!==session.sourceName){session.notice="UNSAVED DRAFT // LOAD REFUSED";return false;}
+        if(session.sourceRef?.sha256===entry.ref.sha256)return true;
+        return session.open(owner,entry.ref,"load");
+    }
     function save() {
         if(!maySave)return false;
         return owner.save({operation:"save-asset",domain:session.domain,displayName:title,
@@ -57,9 +64,9 @@ Item {
             labelText:modelData.name+" // R"+modelData.ref.revision
             selected:pane.selectedEntry?.id===modelData.id
             activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
-            onTriggered:pane.selectedId=modelData.id
-            Keys.onReturnPressed:pane.selectedId=modelData.id
-            Keys.onSpacePressed:pane.selectedId=modelData.id
+            onTriggered:pane.choose(modelData)
+            Keys.onReturnPressed:pane.choose(modelData)
+            Keys.onSpacePressed:pane.choose(modelData)
             onActiveFocusChanged:if(activeFocus)list.positionViewAtIndex(index,ListView.Contain)
             onWheel:wheel=>rail.handleWheel(wheel)
         }
@@ -71,12 +78,12 @@ Item {
         discardCaption:"Discard";loadCaption:"Load"
         newAvailable:!pane.session.bound&&!pane.owner?.busy&&!pane.session.pending
         addAvailable:pane.maySave&&!!pane.session.sourceRef&&!pane.revise
-        discardAvailable:pane.ready&&!!pane.selectedEntry&&pane.session.dirty&&!pane.session.pending
-        loadAvailable:pane.ready&&!!pane.selectedEntry&&!pane.session.dirty&&!pane.session.pending
+        discardAvailable:pane.ready&&!!pane.selectedEntry&&(pane.session.dirty||pane.title!==pane.session.sourceName)&&!pane.session.pending
+        loadAvailable:pane.ready&&!!pane.selectedEntry&&!pane.session.dirty&&pane.title===pane.session.sourceName&&!pane.session.pending
         onNewRequested:pane.session.newPreset()
         onAddRequested:pane.save()
         onDiscardRequested:pane.session.open(pane.owner,pane.selectedEntry.ref,"discard-load")
-        onLoadRequested:pane.session.open(pane.owner,pane.selectedEntry.ref,"load")
+        onLoadRequested:pane.choose(pane.selectedEntry)
     }
     GohuText {
         id:status;objectName:"creationStationTypographyStatus"

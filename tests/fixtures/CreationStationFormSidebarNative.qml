@@ -127,7 +127,7 @@ ShellRoot {
                 h.step++;return;
             case 7:
                 if(!h.require(pane===h.pinnedPane&&s.formCatalogSelectedId===h.target&&Math.abs(list.contentY-h.savedY)<1
-                    &&h.click(h.find(pane,"creationStationFormLoad")),"actual Format left catalog Load"))return;
+                    &&c.formSourceRef?.id===h.target,"direct load retained across Canvas modes"))return;
                 h.step++;return;
             case 8:
                 if(!h.require(c.formSourceRef?.id===h.target&&c.shapes.length===2&&!c.formDirty
@@ -135,7 +135,7 @@ ShellRoot {
                 h.step++;return;
             case 9:
                 if(!h.require(pane===h.pinnedPane&&s.formCatalogSelectedId===h.target
-                    &&h.click(h.find(pane,"creationStationFormCombine")),"actual Shape left catalog Combine"))return;
+                    &&h.click(h.find(pane,"creationStationFormCombine"))&&h.click(h.find(pane,"creationStationFormEntry_"+h.target)),"actual Shape left catalog Combine arm and row"))return;
                 h.step++;return;
             case 10:
                 if(!h.require(c.shapes.length===4&&c.formDirty&&!h.find(pane,"creationStationFormLoad").available

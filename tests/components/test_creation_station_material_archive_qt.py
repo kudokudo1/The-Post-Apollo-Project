@@ -103,8 +103,7 @@ with tempfile.TemporaryDirectory(prefix="material-catalog-native-") as temp:
     listing=find(catalog,"creationStationMaterialCatalogScroll")
     listing.setProperty("contentY",listing.property("contentHeight")-listing.height());QTest.qWait(120)
     selection("creationStationTexturePreset_copper")
-    assert draft.property("pattern")=="grain"
-    click(find(catalog,"creationStationMaterialLoad"));assert draft.property("pattern")=="copper"
+    assert draft.property("pattern")=="copper"
     slider=find(surface,"creationStationTextureSlider_oxidation");click(slider,slider.width()*.57)
     click(find(surface,"creationStationCopperPixelArt"))
     assert draft.property("materialDirty") and draft.property("pixelArt")
@@ -129,7 +128,7 @@ with tempfile.TemporaryDirectory(prefix="material-catalog-native-") as temp:
     window.close();engine2,window,bridge=start();surface,catalog,draft=path()
     assert draft.property("pattern")=="grain"
     selection("creationStationMaterialEntry_"+ref["id"])
-    click(find(catalog,"creationStationMaterialLoad"));wait(bridge)
+    wait(bridge)
     assert bridge.last["ok"] and v(draft.property("materialSourceRef"))==ref
     assert v(draft.property("currentMaterialDocument"))==doc and image()==saved_image
     # A preview-only image cannot silently become a durable material.
@@ -170,11 +169,14 @@ with tempfile.TemporaryDirectory(prefix="material-catalog-native-") as temp:
     assert bridge.last["ok"] and bridge.last["published"]["id"]!=ref["id"]
     # User-owned material can be selected and actually composed, preserving
     # immutable source receipt and remapping layer IDs.
-    selection("creationStationMaterialEntry_"+ref["id"])
-    click(find(catalog,"creationStationMaterialAdd"));wait(bridge)
+    click(find(catalog,"creationStationMaterialAdd"))
+    selection("creationStationMaterialEntry_"+ref["id"]);wait(bridge)
     assert len(v(draft.property("recipe"))["layers"])==2
     assert v(draft.property("currentMaterialDocument"))["ingredients"][0]["ref"]["id"]==ref["id"]
     assert draft.property("materialDirty") and not find(catalog,"creationStationMaterialLoad").property("enabled")
+    before=len(bridge.requests);retained=v(draft.property("currentMaterialDocument"))
+    selection("creationStationMaterialEntry_"+ref["id"]);wait(bridge)
+    assert len(bridge.requests)==before and v(draft.property("currentMaterialDocument"))==retained
     click(find(catalog,"creationStationMaterialDiscard"));assert not draft.property("materialDirty")
     # Small format has distinct real gutter, controls and preview.
     window.setProperty("workshopWidth",620);window.setProperty("workshopHeight",430);QTest.qWait(160)

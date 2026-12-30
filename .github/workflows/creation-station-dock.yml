@@ -32,6 +32,7 @@ on:
       - 'scripts/hologram/material_asset_contract.py'
       - 'tests/hologram/test_material_asset_archive.py'
       - 'tests/components/test_creation_station_material_archive_qt.py'
+      - 'tests/components/test_creation_station_direct_catalog_qt.py'
       - 'widgets/CreationStationArchivePane.qml'
       - 'components/SaveButton.qml'
       - 'tests/hologram/test_creation_archive.py'
@@ -155,6 +156,7 @@ jobs:
           python3 tests/hologram/test_authoring_palette_archive.py
           python3 tests/components/test_creation_station_archive_qt.py
           python3 tests/components/test_creation_station_material_archive_qt.py
+          python3 tests/components/test_creation_station_direct_catalog_qt.py
           python3 tests/components/test_creation_station_canvas_qt.py
           node --test tests/components/test_surface_contour_geometry.cjs
           python3 tests/components/test_creation_station_canvas_contours_qt.py

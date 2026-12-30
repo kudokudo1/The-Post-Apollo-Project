@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 
 // A separate presentation owner. No operational tools, shared Projector
 // navigation, cursor installation, audio, or storage authority is implied.
@@ -14,15 +15,51 @@ PanelWindow {
     SoulLayoutDraft{id:layoutDraft}
     property color frameColor:Colors.white
     property real reservedRight:247
+    // Exact GitW physical size family, independent Soul owner and anchors.
+    // The source parity fixture witnesses all four Git stops. Nothing here
+    // reads or writes Git geometry, saved state, or its current size.
+    property int sizeTick:33
+    readonly property int resizeLevel:sizeTick===100?3:sizeTick>=67?2:sizeTick>=33?1:0
+    readonly property var resizeSteps:[
+        {width:1000,height:720},{width:1120,height:790},
+        {width:1360,height:920},{width:99999,height:99999}
+    ]
+    readonly property var managedSizeIds:["compact","standard","large","fullscreen"]
+    readonly property var sizeTicks:[0,33,67,100]
     readonly property int gutter:10
-    readonly property real outputWidth:screen?screen.width:1440
-    readonly property real rightOffset:Math.max(0,Math.min(reservedRight,Math.max(0,outputWidth-340)))
+    readonly property int outputWidth:screen?screen.width:1440
+    readonly property int outputHeight:screen?screen.height:900
+    readonly property bool fullscreen:sizeTick===100
+    readonly property int rightOffset:fullscreen?0:Math.max(0,Math.min(reservedRight,Math.max(0,outputWidth-340)))
+    readonly property int bottomOffset:fullscreen?0:Math.min(80,Math.max(0,outputHeight-1))
+    readonly property int topReserve:Math.min(85,Math.max(0,outputHeight-bottomOffset-1))
+    readonly property int normalWidthBudget:Math.max(1,outputWidth-rightOffset-12-2*gutter)
+    readonly property int normalHeightBudget:Math.max(1,outputHeight-bottomOffset-topReserve-2*gutter)
+    // Through 99%, use the normal dock clearance exactly as Git's family
+    // does. FULL alone releases placement reserves.
+    readonly property var sizeStops:{
+        const normalBottom=Math.min(80,Math.max(0,outputHeight-1));
+        const normalTop=Math.min(85,Math.max(0,outputHeight-normalBottom-1));
+        const normalRight=Math.max(0,Math.min(reservedRight,Math.max(0,outputWidth-340)));
+        const width=Math.max(1,outputWidth-normalRight-12-2*gutter);
+        const height=Math.max(1,outputHeight-normalBottom-normalTop-2*gutter);
+        return resizeSteps.map((size,i)=>({tick:sizeTicks[i],label:i===3?"FULL":managedSizeIds[i].toUpperCase(),width:Math.min(size.width,width),height:Math.min(size.height,height)}));
+    }
+    readonly property var normalSize:ResizeCurve.sample(sizeTick,sizeStops)??sizeStops[1]
+    readonly property int panelWidth:fullscreen?Math.max(1,outputWidth-2*gutter):normalSize.width
+    readonly property int panelHeight:fullscreen?Math.max(1,outputHeight-2*gutter):normalSize.height
+    function requestSizeTick(tick){
+        if(!menuOpen||!ResizeCurve.validTick(tick)||tick===sizeTick
+                ||(panel.managedManagementOpen&&!panel.managedManagementOwnerActive))return false;
+        sizeTick=tick;return true;
+    }
+    function requestWindowSize(level){const i=managedSizeIds.indexOf(level);return i>=0&&requestSizeTick(sizeTicks[i]);}
     function toggle(){if(menuOpen)requestClose();else menuOpen=true;}
     function requestClose(){menuOpen=false;settingsOpen=false;}
-    implicitWidth:Math.max(1,Math.min(580,outputWidth-rightOffset-12))
-    implicitHeight:Math.max(1,Math.min(420,screen?screen.height-165:420))
+    implicitWidth:Math.min(outputWidth,panelWidth+2*gutter)
+    implicitHeight:Math.min(outputHeight,panelHeight+2*gutter)
     anchors{bottom:true;right:true}
-    margins{bottom:80;right:root.rightOffset}
+    margins{bottom:root.bottomOffset;right:root.rightOffset}
     exclusiveZone:0
     WlrLayershell.layer:WlrLayer.Overlay
     WlrLayershell.keyboardFocus:menuOpen?WlrKeyboardFocus.OnDemand:WlrKeyboardFocus.None
@@ -88,8 +125,13 @@ PanelWindow {
             }
         }
         reloadSupported:false
-        currentSize:"compact"
-        sizeOptions:[{id:"compact",label:"COMPACT"}]
+        currentSize:root.managedSizeIds[root.resizeLevel]
+        sizeOptions:root.managedSizeIds.map(level=>({id:level,label:level.toUpperCase()}))
+        tesseractResizeParent:true
+        tesseractResizeProgress:root.sizeTick
+        tesseractResizeStops:root.sizeStops
+        onManagedResizeProgressRequested:tick=>root.requestSizeTick(tick)
+        onManagedSizeRequested:level=>root.requestWindowSize(level)
         soulExplanation:"Soul is an independent Post Apollo instrument. Its local workspace rails and tool placements are configurable."
         prismExplanation:"The full static Soul artwork and flame spectrum identify this instrument."
         onManagedCloseRequested:root.requestClose()

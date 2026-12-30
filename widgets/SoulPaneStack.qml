@@ -93,7 +93,7 @@ Item{
                     objectName:"soulPane"+pane.modelData+"ModeStatus"
                     anchors.top:modeHeader.bottom;anchors.left:parent.left;anchors.right:parent.right
                     anchors.margins:3;height:15;visible:paneContent.hasModes&&(pane.modelData!==1||stack.draft.paneMode(1)!==1)&&(pane.modelData!==3||stack.draft.paneMode(3)!==1)&&(pane.modelData!==4||stack.draft.paneMode(4)!==1)&&(pane.modelData!==5||stack.draft.paneMode(5)!==1)&&(pane.modelData!==6||stack.draft.paneMode(6)!==1)
-                    text:"MODE "+stack.draft.paneMode(pane.modelData);color:Colors.yellow;font.pixelSize:9;elide:Text.ElideRight
+                    text:pane.modelData===2&&stack.draft.paneMode(2)===1?"Tool Group":"MODE "+stack.draft.paneMode(pane.modelData);color:Colors.yellow;font.pixelSize:9;elide:Text.ElideRight
                 }
                 GohuText{
                     anchors.left:parent.left;anchors.top:parent.top;anchors.margins:3

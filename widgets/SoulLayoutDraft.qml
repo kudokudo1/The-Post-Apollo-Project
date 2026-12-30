@@ -49,8 +49,8 @@ QtObject {
     function setPane6Choice(index,value){if(![0,1,2,3,4].includes(index)||![1,2,3].includes(value))return false;const next=pane6Choices.slice();next[index]=value;pane6Choices=next;return true;}
     function setPane6Opacity(value){if(!Number.isFinite(value))return false;pane6Opacity=Math.round(Math.max(0,Math.min(100,value)));return true;}
     function setPane4Choice(choice){if(![1,2,3].includes(choice))return false;pane4Choice=choice;return true;}
-    property var paneModes:({1:1,3:1,4:1,5:1,6:1})
-    function paneModeCount(id){return [1,6].includes(id)?3:[3,4,5].includes(id)?2:0;}
+    property var paneModes:({1:1,2:1,3:1,4:1,5:1,6:1})
+    function paneModeCount(id){return [1,2,6].includes(id)?3:[3,4,5].includes(id)?2:0;}
     function paneMode(id){return paneModes[id]??1;}
     function setPaneMode(id,mode){if(!Number.isInteger(mode)||mode<1||mode>paneModeCount(id))return false;const next=copy(paneModes);next[id]=mode;paneModes=next;return true;}
     property var paneWeights:defaultPaneWeights()

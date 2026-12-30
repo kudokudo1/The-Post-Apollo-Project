@@ -20,9 +20,9 @@ Item{
     readonly property int verticalPadding:5
     readonly property int gutter:17
     function plan(width,height){
-        const w=Math.max(0,Math.min(36,width-2*padding)),vertical=w<26;
-        let side=Math.max(0,Math.min(22,Math.floor(vertical?w:w/1.6)));
-        function required(s){return s+(vertical?Math.round(s*.6):0)+2+Math.max(8,Math.floor(s*.42))+2*verticalPadding;}
+        const w=Math.max(0,Math.min(36,width-2*padding)),compact=w<26,offset=compact ? .25 : .40;
+        let side=Math.max(0,Math.min(22,Math.floor((w-(compact?2:4))/(1+offset))));
+        function required(s){return s+Math.max(1,Math.round(s*offset))+2+Math.max(8,Math.floor(s*.42))+(compact?2:4)+2*verticalPadding;}
         const minCore=Packing.plan(draft.paneOneCounts.slice(0,4),width,0).height;
         while(side>16&&minCore+required(side)>height)side--;
         const swatchHeight=required(side);

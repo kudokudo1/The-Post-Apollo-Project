@@ -19,7 +19,7 @@ Item {
     readonly property bool showRail:actualCell>=8&&height>=railHeight+12
     readonly property bool showReadout:width>=56&&height>=railHeight+48
     readonly property real readoutHeight:showReadout?14:0
-    readonly property int swatchHeight:height>=60?34:0
+    readonly property real swatchHeight:height>=70?inkSwatches.implicitHeight:0
     readonly property bool sharedFooter:width>=100&&swatchHeight>0
     readonly property int footerInset:sharedFooter?38:0
     readonly property real footerHeight:Math.max(0,sharedFooter?Math.max(swatchHeight,(showRail?railHeight+gap:0)+readoutHeight+(showReadout?1:0)):(showRail?railHeight+gap:0)+readoutHeight+(showReadout?1:0)+swatchHeight)
@@ -99,6 +99,7 @@ Item {
         }
     }
     SoulInkSwatches{
+        id:inkSwatches
         anchors.left:parent.left;anchors.bottom:parent.bottom;width:Math.min(parent.width,36);height:implicitHeight
         visible:root.swatchHeight>0;draft:root.draft;prefix:"soulPaneThree";guideViewport:root.guideViewport
     }

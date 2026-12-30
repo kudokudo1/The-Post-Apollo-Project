@@ -43,7 +43,7 @@ ShellRoot{
   if(h.step===13){if(dialog.item&&h.click("soulNewSkyGuideMode_checker"))h.step++;return;}
   if(h.step===14){h.grab("new-sky-checker");return;}
   if(h.step===15){if(h.click("soulNewOkay"))h.step++;return;}
-  if(h.step===16){if(!h.check(d.selectedBoard.skyGuide.mode==="checker"&&Object.keys(d.selectedBoard.skyGuide).length===1,"checkerboard mode exact declaration"))return;v.visible=true;v.centerSelected();h.step++;return;}
+  if(h.step===16){if(!h.check(d.selectedBoard.skyGuide.mode==="checker"&&Object.keys(d.selectedBoard.skyGuide).length===1,"checkerboard mode exact declaration"))return;d.setGuideOpacity(60);v.visible=true;v.centerSelected();h.step++;return;}
   if(h.step===17){h.busy=true;v.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/new-sky-checker-render.png");h.busy=false;h.step++;});return;}
   if(h.step===18){console.warn("SOUL_NEW_SKY_PASS");Qt.quit();}
  }}

@@ -53,7 +53,10 @@ ShellRoot {
    if(h.step===4){h.capture(h.get("soulPaneThreeTransparentGuide"),h.modes[h.modeIndex]+"-three",5);return;}
    if(h.step===5){h.modeIndex++;h.step=h.modeIndex<h.modes.length?2:6;return;}
    if(h.step===6){
-      const p=h.get("soulPaneOneTransparentInk"),q=h.get("soulPaneThreeTransparentInk"),s=h.get("soulPaneOneSquareButton_1");
+      const p=h.get("soulPaneOneTransparentInk"),q=h.get("soulPaneThreeTransparentInk"),s=h.get("soulPaneOneSquareButton_1"),t=h.get("soulPaneOneSquareButton_2"),
+        u=h.get("soulPaneThreeSquareButton_1"),v=h.get("soulPaneThreeSquareButton_2");
+      if(!h.check(t.x>s.x&&t.y>s.y&&v.x>u.x&&v.y>u.y&&t.x-s.x===v.x-u.x&&t.y-s.y===v.y-u.y&&s.z>t.z&&u.z>v.z&&Qt.colorEqual(s.selectedBorderColor,s.selectedSoftGlowColor)&&s.selectedBorderWidth===1&&s.softGlowEnabled,"both pairs use exact diagonal offset and selected magenta perimeter"))return;
+      if(!h.check(pointer.mouseClick(t,t.width-2,t.height-2,Qt.LeftButton,Qt.NoModifier,0)&&c.activeSlot==="secondary"&&t.z>s.z&&v.z>u.z&&t.selected&&v.selected,"actual secondary click raises both identical copies"))return;
       if(!h.check(p.width>s.width&&p.height<s.height&&p.height>=8&&h.click(p)&&c.selectedAlpha===0&&q.selected&&JSON.stringify(a.boards)===h.documentState&&JSON.stringify([c.slotHex("primary"),c.slotHex("secondary")])===h.originalInk,"both actual ink controls retain independent zero-alpha role and board unchanged"))return;
       h.capture(h.get("soulWidgetFrame"),"soul-ink-guides",7);return;
    }

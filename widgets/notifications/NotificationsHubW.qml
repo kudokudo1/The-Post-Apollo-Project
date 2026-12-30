@@ -1187,6 +1187,7 @@ PanelWindow {
                     "originalTitle": String(entry.originalTitle || entry.title || ""),
                     "message": String(entry.message || ""),
                     "appIcon": String(entry.appIcon || ""),
+                    "iconRole":String(entry.iconRole||""),
                     "nativeImage": String(entry.image || ""),
                     "nativeImagePreview": String(entry.imagePreview || ""),
                     "attachmentPreviewJson":String(entry.attachmentPreviewJson||""),
@@ -3210,6 +3211,8 @@ PanelWindow {
                         required property string originalTitle
                         required property string message
                         required property string appIcon
+                        required property string iconRole
+                        readonly property bool internalIcon:iconRole==="apollo-reload"||iconRole==="weather-condition"
                         required property string nativeImage
                         required property string nativeImagePreview
                         required property string attachmentPreviewJson
@@ -3563,7 +3566,7 @@ PanelWindow {
                                     anchors.margins: root.appIconInnerMargin
                                     fillMode: Image.PreserveAspectFit
                                     asynchronous: true
-                                    source: notificationEntry.youtubeMedia?.creatorAvatarPng?"data:image/png;base64,"+notificationEntry.youtubeMedia.creatorAvatarPng
+                                    source: notificationEntry.internalIcon?"":notificationEntry.youtubeMedia?.creatorAvatarPng?"data:image/png;base64,"+notificationEntry.youtubeMedia.creatorAvatarPng
                                         : notificationEntry.messagePresentation&&!notificationEntry.messageAvatarProvided
                                         ? "" : NotificationNativeIcon.historyImage(
                                         notificationEntry.website, notificationEntry.nativeImage,
@@ -3578,8 +3581,8 @@ PanelWindow {
                                     anchors.fill: parent
                                     anchors.margins: root.appIconInnerMargin
 
-                                    source: notificationEntry.messagePresentation ? "" : notificationEntry.resolvedAppIcon
-                                    visible: nativeAppIconImage.status !== Image.Ready&&!notificationEntry.messagePresentation
+                                    source: notificationEntry.internalIcon||notificationEntry.messagePresentation ? "" : notificationEntry.resolvedAppIcon
+                                    visible: nativeAppIconImage.status !== Image.Ready&&!notificationEntry.messagePresentation&&!notificationEntry.internalIcon
 
                                     fillMode: Image.PreserveAspectFit
 
@@ -3591,6 +3594,12 @@ PanelWindow {
                                     // favicons into magenta/black blocks.
                                 }
 
+                                NotificationSemanticIcon {
+                                    objectName:"hubSemanticIcon"
+                                    anchors.fill:parent;anchors.margins:root.appIconInnerMargin
+                                    role:notificationEntry.iconRole;weatherSnapshot:notificationEntry.weatherSnapshot
+                                    visible:root.menuOpen&&notificationEntry.internalIcon
+                                }
                                 NetworkSatelliteIcon{
                                     objectName:"hubMessageSignalFallback"
                                     anchors.centerIn:parent
@@ -3602,7 +3611,7 @@ PanelWindow {
                                     coreGlyphSize:18
                                     markSpacing:1
                                     slotSize:26
-                                    visible:notificationEntry.messagePresentation&&nativeAppIconImage.status!==Image.Ready
+                                    visible:!notificationEntry.internalIcon&&notificationEntry.messagePresentation&&nativeAppIconImage.status!==Image.Ready
                                 }
                                 // ONE icon only:
                                 // real app icon when available,
@@ -3610,7 +3619,7 @@ PanelWindow {
                                 GohuText {
                                     anchors.centerIn: parent
 
-                                    visible: nativeAppIconImage.status !== Image.Ready && appIconImage.status !== Image.Ready&&!notificationEntry.messagePresentation
+                                    visible: nativeAppIconImage.status !== Image.Ready && appIconImage.status !== Image.Ready&&!notificationEntry.messagePresentation&&!notificationEntry.internalIcon
 
                                     text: notificationEntry.website !== ""
                                         ? root.websiteMonogram(notificationEntry.website, notificationEntry.websiteHost)

@@ -159,3 +159,5 @@ DocumentSelectionFragment 1.0 DocumentSelectionFragment.qml
 NotificationAttachmentStack 1.0 NotificationAttachmentStack.qml
 
 BurnButton 1.0 BurnButton.qml
+
+NotificationSemanticIcon 1.0 NotificationSemanticIcon.qml

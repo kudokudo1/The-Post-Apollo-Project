@@ -190,6 +190,8 @@ PanelWindow {
                 required property string title
                 required property string message
                 required property string appIcon
+                required property string iconRole
+                readonly property bool internalIcon:iconRole==="apollo-reload"||iconRole==="weather-condition"
                 required property string image
                 required property string attachmentPreviewJson
                 required property string youtubeMediaJson
@@ -450,7 +452,7 @@ PanelWindow {
                     // notification.image payload (which may be an attachment).
                     // Nonwebsite app notifications retain the original media.
                     property bool youtubeAvatarFailed:false
-                    source: notificationCard.youtubeMedia?.creatorAvatarPng&&!youtubeAvatarFailed?"data:image/png;base64,"+notificationCard.youtubeMedia.creatorAvatarPng
+                    source: notificationCard.internalIcon?"":notificationCard.youtubeMedia?.creatorAvatarPng&&!youtubeAvatarFailed?"data:image/png;base64,"+notificationCard.youtubeMedia.creatorAvatarPng
                         : notificationCard.website !== ""
                         ? notificationsWindow.localSiteArtwork(notificationCard.websiteHost)
                         : nativeImageSource !== "" ? nativeImageSource
@@ -500,6 +502,11 @@ PanelWindow {
                     fillMode: Image.PreserveAspectFit
                 }
 
+                NotificationSemanticIcon {
+                    objectName:"popupSemanticIcon"
+                    anchors.fill:notificationIcon;role:notificationCard.iconRole;weatherSnapshot:notificationCard.weatherSnapshot
+                    visible:notificationCard.visible&&notificationCard.internalIcon
+                }
                 NetworkSatelliteIcon{
                     objectName:"popupMessageSignalFallback"
                     anchors.centerIn:notificationIcon
@@ -511,7 +518,7 @@ PanelWindow {
                     coreGlyphSize:18
                     markSpacing:1
                     slotSize:26
-                    visible:notificationCard.messagePresentation&&notificationIcon.status!==Image.Ready
+                    visible:!notificationCard.internalIcon&&notificationCard.messagePresentation&&notificationIcon.status!==Image.Ready
                 }
                 GohuText {
                     anchors.centerIn: notificationIcon
@@ -540,7 +547,7 @@ PanelWindow {
 
                 Column {
                     id:popupTextColumn
-                    anchors.left: notificationIcon.source.toString() !== ""||notificationCard.messagePresentation ? notificationIcon.right : parent.left
+                    anchors.left: notificationIcon.source.toString() !== ""||notificationCard.messagePresentation||notificationCard.internalIcon ? notificationIcon.right : parent.left
 
                     anchors.right: parent.right
                     anchors.top: parent.top

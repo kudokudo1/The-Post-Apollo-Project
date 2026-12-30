@@ -193,7 +193,7 @@ for surface, name in ((HUB, "history"), (POPUP, "popup")):
 assert 'notificationEntry.website !== "" ? Colors.black : Colors.dark' in HUB
 assert 'notificationEntry.website !== ""\n                                    ? Colors.magenta : notificationEntry.sourceColor' in HUB
 hub_icon = HUB.split("id: appIconImage", 1)[1].split("// ONE icon only:", 1)[0]
-assert 'source: notificationEntry.messagePresentation ? "" : notificationEntry.resolvedAppIcon' in hub_icon
+assert 'source: notificationEntry.internalIcon||notificationEntry.messagePresentation ? "" : notificationEntry.resolvedAppIcon' in hub_icon
 assert "fillMode: Image.PreserveAspectFit" in hub_icon
 assert "visible: notificationEntry.website" not in hub_icon, (
     "Do not hide the site Image behind a separate image effect"

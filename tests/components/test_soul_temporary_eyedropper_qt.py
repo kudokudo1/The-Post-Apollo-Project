@@ -63,4 +63,36 @@ with tempfile.TemporaryDirectory() as d:
     assert state()["tool"]=="1:2" and state()["hex"].lower()=="#ff0000" and window.reset()
     text=find("eyedropperText");text.forceActiveFocus();QTest.keyClick(window,Qt.Key_I)
     assert text.property("text")=="i" and state()["tool"]=="1:2"
+    view.forceActiveFocus();QTest.keyClick(window,Qt.Key_W);assert state()["tool"]=="2:1"
+    QTest.keyClick(window,Qt.Key_H);assert state()["tool"]=="3:6"
+    before_x=view.property("contentX");before_y=view.property("contentY")
+    p=window.point(80,80).toPoint();QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,p);QTest.mouseMove(window,p+QPointF(50,30).toPoint(),50);QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,p+QPointF(50,30).toPoint());QTest.qWait(100)
+    # Existing actual hand pan may alter either coordinate.
+    assert (view.property("contentX"),view.property("contentY"))!=(before_x,before_y)
+    QTest.keyClick(window,Qt.Key_P)
+    before=state()
+    p=window.point(75,75).toPoint()
+    QTest.mousePress(window,Qt.RightButton,Qt.NoModifier,p);QTest.qWait(350)
+    assert view.property("rightEyeHeld") and find("soulRightEyedropperPreview").isVisible(),state()
+    assert state()==before
+    # Actual split circular raster: old red on top; blank guide below.
+    preview=find("soulRightEyedropperPreview")
+    image=preview.grabToImage();QTest.qWait(80);pixels=image.image()
+    top=pixels.pixelColor(24,12);bottom=pixels.pixelColor(24,36)
+    assert top.red()>240 and top.green()<20 and top.blue()<20 and bottom!=top,(top.name(),bottom.name())
+    q=window.point(35,25).toPoint()
+    QTest.mouseMove(window,q,50);QTest.qWait(350)
+    assert state()==before
+    image=preview.grabToImage();QTest.qWait(80);pixels=image.image()
+    top2=pixels.pixelColor(24,12);bottom2=pixels.pixelColor(24,36)
+    assert top2==top and bottom2.red()>240 and bottom2.green()<20 and bottom2.blue()<20
+    QTest.mouseRelease(window,Qt.RightButton,Qt.NoModifier,q);QTest.qWait(450)
+    assert state()["tool"]=="1:1" and state()["hex"].lower()=="#ff0000" and state()["alpha"]==255 and state()["marks"]==1,state()
+    # A quick tap on a blank region selects actual transparent ink.
+    p=window.point(75,75).toPoint();QTest.mouseClick(window,Qt.RightButton,Qt.NoModifier,p);QTest.qWait(450)
+    assert state()["alpha"]==0 and state()["tool"]=="1:1" and state()["marks"]==1,state()
+    click("soulPaneOneSection_4_button_8");assert state()["tool"]=="3:7"
+    QTest.mouseClick(window,Qt.RightButton,Qt.NoModifier,q);QTest.qWait(450)
+    assert state()["tool"]=="3:7" and state()["hex"].lower()=="#ff0000"
+    print("SOUL_RIGHT_EYEDROPPER_NATIVE_PASS actual held gesture, one release commit, no pigment marks, persistent previous tool, H pan and W Wand")
     print("SOUL_TEMPORARY_EYEDROPPER_NATIVE_PASS I, actual pixels/alpha and prior settings, persistent button, rebind/reset, text focus")

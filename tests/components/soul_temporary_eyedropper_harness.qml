@@ -11,7 +11,7 @@ Window {
     function walk(i,name){if(i.objectName===name)return i;for(const c of i.children){const r=walk(c,name);if(r)return r;}return null;}
     function point(x,y){const v=walk(work,"soulWorkspaceViewport"),b=doc.selectedBoard,p=v.screenAt(b.x+x,b.y+y);return v.mapToItem(root.contentItem,p.x,p.y);}
     function prep(){return doc.beginStroke(25,25,"#ff0000",12,100,"pencil")&&doc.appendStroke(50,25)&&doc.commitStroke()&&layout.setStroke("1:1","thickness",37);}
-    function state(){return JSON.stringify({tool:layout.paneOneActiveButton,temp:layout.temporaryEyedropper,hex:layout.colorDraft.selectedHex,alpha:layout.colorDraft.selectedAlpha,thickness:layout.activeStroke.thickness,marks:doc.selectedLayer(doc.selectedBoard).content.length});}
+    function state(){return JSON.stringify({tool:layout.paneOneActiveButton,temp:layout.temporaryEyedropper,hex:layout.colorDraft.selectedHex,alpha:layout.colorDraft.selectedAlpha,thickness:layout.activeStroke.thickness,marks:doc.selectedLayer(doc.selectedBoard).content.length,history:layout.colorDraft.colorHistory.length});}
     function rebind(){return layout.shortcutDraft.rebind("eyedropper",Qt.Key_Q,Qt.NoModifier);}
     function reset(){return layout.shortcutDraft.resetRow("eyedropper");}
 }

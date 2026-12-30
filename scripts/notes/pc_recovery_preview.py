@@ -76,13 +76,18 @@ def _order(c,b,kind):
     return [k for k in a if k in common]!=[k for k in z if k in common]
 
 
-def preview(root,expected,selection,owner):
+def preview(root,expected,selection,owner,*,plan_only=False):
     h=owner.sibling("pc_backup_history")
     out={"version":1,"owner":"notes","status":"HOLD","scope":"JSON_SOURCE_AND_ASSETS_ONLY",
          "generation":None,"sequence":0,"receiptSha256":None,"currentSourceHash":None,
          "comparison":None,"canRestore":False,"canWrite":False,"canDelete":False}
+    fields={"generation","receiptSha256","enrollmentReceiptSha256"}
+    if plan_only:
+        fields.add("auditAnchor")
+        out={"version":1,"owner":"notes","status":"HOLD","scope":"JSON_SOURCE_AND_ASSETS_ONLY",
+             "plan":None,"planSha256":None,"canRestore":False,"canWrite":False,"canDelete":False}
     try:
-        if (type(selection) is not dict or set(selection)!={"generation","receiptSha256","enrollmentReceiptSha256"}
+        if (type(selection) is not dict or set(selection)!=fields
             or not h._match(selection["generation"],h.GENERATION)
             or not h._match(selection["receiptSha256"],h.DIGEST)
             or not h._match(selection["enrollmentReceiptSha256"],h.DIGEST)):
@@ -94,6 +99,12 @@ def preview(root,expected,selection,owner):
             with h._custody(root,owner) as (e,original,enrollment,fd,current,exact):
                 if enrollment!=selection["enrollmentReceiptSha256"]:return out
                 rows=h._history(h._registry(root,owner),owner,e,(original,enrollment))
+                if plan_only:
+                    anchor=selection["auditAnchor"]
+                    actual={"count":len(rows),"headReceiptSha256":rows[-1][1] if rows else "ABSENT"}
+                    if (type(anchor) is not dict or set(anchor)!={"count","headReceiptSha256"}
+                        or type(anchor["count"]) is not int or anchor!=actual or not rows):
+                        return out
                 selected=next((r for r in rows if r[0]["generation"]==selection["generation"]),None)
                 if selected is None or selected[1]!=selection["receiptSha256"]:return out
                 plan,receipt=selected
@@ -118,6 +129,21 @@ def preview(root,expected,selection,owner):
                     or h._history(h._registry(root,owner),owner,e,(original,enrollment))!=rows):
                     return out
                 exact()
+                if plan_only:
+                    # Deterministic inert recipe. Exact identity, bytes and
+                    # comparison only; does not choose/create a target or
+                    # grant restoration, overwrite or data movement.
+                    recipe={"version":1,"mode":"DETACHED_REVIEW_ONLY",
+                        "generation":plan["generation"],"sequence":plan["sequence"],"receiptSha256":receipt,
+                        "enrollmentReceiptSha256":enrollment,"auditAnchor":actual,
+                        "current":{"sourceHash":expected,"snapshotSha256":owner.digest(current_bytes),
+                                   "snapshotBytes":len(current_bytes),"assetManifestSha256":owner.digest(e.encode(c["assets"]))},
+                        "retained":{"sourceHash":plan["sourceHash"],"snapshotSha256":owner.digest(backup_bytes),
+                                    "snapshotBytes":len(backup_bytes),"assetManifestSha256":owner.digest(e.encode(b["assets"]))},
+                        "comparison":relation,"preserveCurrent":True,"preserveHistory":True,
+                        "targetSelected":False,"requiresNewApproval":True}
+                    out.update(status="VERIFIED_PLAN",plan=recipe,planSha256=owner.digest(e.encode(recipe)))
+                    return out
                 out.update(status="VERIFIED_PREVIEW",generation=plan["generation"],sequence=plan["sequence"],
                     receiptSha256=receipt,currentSourceHash=expected,comparison=relation)
                 return out

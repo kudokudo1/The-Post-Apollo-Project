@@ -89,3 +89,7 @@ assert.equal(p.binding(k('I'),0).action,'temporaryEyedropper')
 assert.equal(p.binding(k('Q'),0,{eyedropper:{key:k('Q'),modifiers:0}}).action,'temporaryEyedropper')
 assert.equal(p.binding(k('I'),0,{eyedropper:{key:k('Q'),modifiers:0}}),null)
 assert(!p.allowsRepeat(p.binding(k('I'),0)))
+
+assert.equal(p.binding(k('H'),0).tools[0].id,'3:6')
+assert.equal(p.binding(k('W'),0).tools[0].id,'2:1')
+assert.equal(p.binding(k('Q'),0,{hand:{key:k('Q'),modifiers:0}}).tools[0].id,'3:6')

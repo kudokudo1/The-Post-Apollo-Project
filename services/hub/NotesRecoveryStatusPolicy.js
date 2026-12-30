@@ -279,3 +279,32 @@ function validHistoryAudit(data,request) {
         &&["VERIFIED","FAILED"].includes(r.status)
         &&(r.sequence!==a.count||r.receiptSha256===a.headReceiptSha256));
 }
+
+
+function validRecoveryPlan(data,expected,request) {
+    if(!data||Object.keys(data).sort().join(",")!=="canDelete,canRestore,canWrite,owner,plan,planSha256,scope,status,version"
+        ||data.version!==1||data.owner!=="notes"||data.scope!=="JSON_SOURCE_AND_ASSETS_ONLY"
+        ||data.canRestore!==false||data.canWrite!==false||data.canDelete!==false)return false;
+    if(data.status==="HOLD")return data.plan===null&&data.planSha256===null;
+    const p=data.plan;
+    if(data.status!=="VERIFIED_PLAN"||!p||!request||!/^[0-9a-f]{64}$/.test(data.planSha256)
+        ||Object.keys(p).sort().join(",")!=="auditAnchor,comparison,current,enrollmentReceiptSha256,generation,mode,preserveCurrent,preserveHistory,receiptSha256,requiresNewApproval,retained,sequence,targetSelected,version"
+        ||p.version!==1||p.mode!=="DETACHED_REVIEW_ONLY"||p.preserveCurrent!==true||p.preserveHistory!==true
+        ||p.targetSelected!==false||p.requiresNewApproval!==true||p.enrollmentReceiptSha256!==request.enrollmentReceiptSha256
+        ||p.generation!==request.generation||p.receiptSha256!==request.receiptSha256
+        ||!p.auditAnchor||Object.keys(p.auditAnchor).sort().join(",")!=="count,headReceiptSha256"
+        ||p.auditAnchor.count!==request.auditAnchor?.count||p.auditAnchor.headReceiptSha256!==request.auditAnchor?.headReceiptSha256
+        ||!Number.isSafeInteger(p.auditAnchor.count)||p.auditAnchor.count<p.sequence||!/^[0-9a-f]{64}$/.test(p.auditAnchor.headReceiptSha256)
+        ||(p.sequence===p.auditAnchor.count&&p.receiptSha256!==p.auditAnchor.headReceiptSha256))return false;
+    const snapshot=s=>!!s&&Object.keys(s).sort().join(",")==="assetManifestSha256,snapshotBytes,snapshotSha256,sourceHash"
+        &&/^(ABSENT|[0-9a-f]{64})$/.test(s.sourceHash)&&/^[0-9a-f]{64}$/.test(s.snapshotSha256)
+        &&/^[0-9a-f]{64}$/.test(s.assetManifestSha256)&&Number.isInteger(s.snapshotBytes)&&s.snapshotBytes>0&&s.snapshotBytes<=33554432;
+    if(!snapshot(p.current)||!snapshot(p.retained)||p.current.sourceHash!==expected)return false;
+    const c=p.comparison;
+    return validRecoveryPreview({version:1,owner:"notes",scope:data.scope,status:"VERIFIED_PREVIEW",
+            generation:p.generation,sequence:p.sequence,receiptSha256:p.receiptSha256,currentSourceHash:p.current.sourceHash,
+            comparison:c,canRestore:false,canWrite:false,canDelete:false},expected,request)
+        &&c.sourceExact===(p.current.sourceHash===p.retained.sourceHash)
+        &&c.snapshotExact===(p.current.snapshotSha256===p.retained.snapshotSha256)
+        &&c.assetInventoryExact===(p.current.assetManifestSha256===p.retained.assetManifestSha256);
+}

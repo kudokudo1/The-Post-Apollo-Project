@@ -83,6 +83,9 @@ with tempfile.TemporaryDirectory(prefix="creation-mode-rail-") as temp:
     key(Qt.Key_Tab);mode("palette")
     key(Qt.Key_Tab,Qt.ShiftModifier);mode("saved")
     key(Qt.Key_Tab);mode("palette")
+    # Use the expanded working surface for the catalog-navigation witness.
+    # Compact mode remains independently exercised below.
+    window.resize(1340,650);window.setProperty("workshopHeight",450);QTest.qWait(100)
     nav=find(frame,"creationStationContentKeyboardNavigator")
     def selected():return nav.property("selectedItem")
     QTest.mouseMove(window,QPoint(1310,375))
@@ -106,6 +109,7 @@ with tempfile.TemporaryDirectory(prefix="creation-mode-rail-") as temp:
             spy=QSignalSpy(current.triggered)
             key(Qt.Key_Return);mode("palette");assert spy.count()==1;found=True;break
     assert found,selected().objectName() if selected() else "none"
+    window.setProperty("workshopHeight",240)
     window.setProperty("workshopWidth",330);QTest.qWait(80)
     key(Qt.Key_Tab,Qt.ShiftModifier);mode("saved")
     rail=find(frame,"creationStationMainModeRail")

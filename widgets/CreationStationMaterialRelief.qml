@@ -22,6 +22,7 @@ Canvas {
         else if(parameters.pattern==="plastic-black")color=sourcePlasticBlack;
         return color?Object.assign({},parameters,{materialBase:[color.r,color.g,color.b]}):parameters;
     }
+    property var lightSource:null
     property var canvasDraft:null
     property var motionController:null
     readonly property var waterMotion:motionController&&motionController.waterMotionEnabled&&parameters&&parameters.pattern==="waves"
@@ -59,6 +60,7 @@ Canvas {
     }
     onMaterialParametersChanged:scheduleRebuild(false)
     onSettingsChanged:scheduleRebuild(false)
+    onLightSourceChanged:scheduleRebuild(false)
     onTargetChanged:scheduleRebuild(true)
     onDomainsChanged:scheduleRebuild(true)
     Component.onCompleted:scheduleRebuild(true)
@@ -66,8 +68,8 @@ Canvas {
         id: rebuildTimer
         interval:32
         onTriggered: {
-            specimen.scene=specimen.bodyActive?LiquidBody.build(specimen.materialParameters,specimen.settings,specimen.waterMotion):specimen.target==="" ? Relief.buildScene(specimen.materialParameters,specimen.settings,specimen.waterMotion)
-                : Relief.buildAssembly(specimen.materialParameters,specimen.settings,specimen.domains,specimen.waterMotion)
+            specimen.scene=specimen.bodyActive?LiquidBody.build(specimen.materialParameters,specimen.settings,specimen.waterMotion):specimen.target==="" ? Relief.buildScene(specimen.materialParameters,specimen.settings,specimen.waterMotion,specimen.lightSource)
+                : Relief.buildAssembly(specimen.materialParameters,specimen.settings,specimen.domains,specimen.waterMotion,specimen.lightSource)
             specimen.rebuilding=false;
             specimen.frameCount++;
         }

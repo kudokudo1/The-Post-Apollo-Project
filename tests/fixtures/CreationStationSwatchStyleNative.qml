@@ -19,7 +19,7 @@ ShellRoot {
     function item(name){return find(surface,name);}
     function check(ok,label){if(!ok){console.error("SWATCH_STYLE_FAIL",label);Qt.callLater(()=>Qt.exit(1));}return ok;}
     function click(name){const v=item(name);return !!v&&pointer.mouseClick(v,v.width/2,v.height/2,Qt.LeftButton,Qt.NoModifier,0);}
-    function move(name){const v=item(name);return !!v&&pointer.mouseMove(v,v.width/2,v.height/2,0);}
+    function move(name){const v=item(name);if(!v)return false;pointer.mouseMove(v,v.width/2,v.height/2,20,Qt.NoButton,Qt.NoModifier);return true;}
     function same(a,b){return Qt.colorEqual(a,b);}
     function capture(name,obj){
         capturing=true;

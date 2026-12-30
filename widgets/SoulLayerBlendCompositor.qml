@@ -1,5 +1,6 @@
 import QtQuick
 import "SoulBlendPolicy.js" as Blend
+import "SoulAdjustmentPolicy.js" as Adjustment
 import "SoulFolderPolicy.js" as Folders
 // Actual shared artwork composition only when a non-normal mode is present.
 // Layer sources are the same native image/vector renderer, isolated at raw
@@ -65,7 +66,7 @@ Item{
         if(busy||width<=0||height<=0)return;
         if(!sourcesReady){if(++waitCount<80)startTimer.restart();else fail("BLEND SOURCE NOT READY");return;}
         const w=Math.ceil(width),h=Math.ceil(height);
-        if(w*h>Blend.maxPixels||sources.filter(o=>o.kind==="layer"||!o.kind).length>16||(Folders.maxDepth(sources)+1)*w*h>Blend.maxPixels*2){fail("BLEND VIEWPORT / GROUP BUFFER LIMIT");return;}
+        if(w*h>Blend.maxPixels||sources.filter(o=>o.kind==="layer"||o.kind==="adjustment"||!o.kind).length>16||(Folders.maxDepth(sources)+1)*w*h>Blend.maxPixels*2){fail("BLEND VIEWPORT / GROUP BUFFER LIMIT");return;}
         pixelWidth=w;pixelHeight=h;queue=sources.slice();index=0;
         runningProjection={zoom:sourceZoom,x:sourceOffsetX,y:sourceOffsetY};
         accumulator=new Uint8Array(w*h*4);groupStack=[];runningRevision=revision;busy=true;nextSource();
@@ -85,6 +86,7 @@ Item{
             const parent=groupStack.pop();if(!parent||parent.id!==q.id||!Blend.compose(parent.rgba,accumulator,q.mode,q.opacity)){fail("GROUP COMPOSITE INVALID");return;}
             accumulator=parent.rgba;index++;nextSource();return;
         }
+        if(q.kind==="adjustment"){if(!Adjustment.apply(accumulator,q.recipe,q.opacity)){fail("INVALID ADJUSTMENT");return;}index++;nextSource();return;}
         rawSource=null;captureItem(q.item,"artwork",token);
     }
     function captureItem(item,phase,token){

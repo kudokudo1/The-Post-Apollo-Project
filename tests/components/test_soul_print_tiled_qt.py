@@ -34,7 +34,8 @@ with tempfile.TemporaryDirectory() as tmp:
             todo.extend(i.childItems())
         raise AssertionError(name)
     def call(req):
-        p=subprocess.run([sys.executable,"-B",owner.__file__],input=json.dumps(req)+"\n",text=True,capture_output=True,check=True)
+        p=subprocess.run([sys.executable,"-B",owner.__file__],input=json.dumps(req)+"\n",text=True,capture_output=True)
+        assert p.returncode==0,(p.returncode,p.stderr,p.stdout)
         return json.loads(p.stdout)
     import cmyk_tile_store as Tiles
     created=owner.create_tiled_print(2480,3508,300,icc,(0,0,0,0),True)

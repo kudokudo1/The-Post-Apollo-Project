@@ -75,6 +75,58 @@ class PrintTiles(unittest.TestCase):
             self.assertEqual(reopened["entry"]["document"],doc);self.assertEqual(reopened["assetSources"],rec["assetSources"])
             self.assertEqual(store.open_image(original)[0],old) # history still pinned
 
+    def test_a4_tiled_normal_stack_incremental_and_separated_export(self):
+        with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,{"XDG_DATA_HOME":d}):
+            base=Owner.create_tiled_print(2480,3508,300,self.icc,(0,0,0,0),True)["image"]
+            base=Owner.run({"operation":"stroke-print-cmyk","image":base,"rect":[254,254,4,4],"ink":[100,0,0,10],"coverage":base64.b64encode(bytes([128]*16)).decode()})["image"]
+            rows=[{"id":"layer-1","image":base,"visible":True,"opacity":100}]
+            def edit(rows,action,id,value,previous=None):
+                return Owner.run({"operation":"edit-print-stack","layers":json.loads(json.dumps(rows)),"action":action,"id":id,"value":value,"previous":previous})
+            added=edit(rows,"add","layer-2",None)
+            root=Owner.folder(False);store=Tiles.TileStore(Owner.asset_folder(root,False))
+            # Spy on exact tile compositor: no unaffected page tile is
+            # recomposed in the existing owner transaction.
+            visits=[];original=Tiles.TileStore.compose_tile
+            def traced(owner,rows,matrices,idx):
+                visits.append(idx);return original(owner,rows,matrices,idx)
+            with patch.object(Tiles.TileStore,"compose_tile",traced):
+                painted=edit(added["layers"],"stroke","layer-2",{"rect":[254,254,4,4],"ink":[0,200,0,90],"coverage":base64.b64encode(bytes([128]*16)).decode()},added["composite"])
+            self.assertEqual(set(visits),{0,1,10,11})
+            self.assertLessEqual(len(visits),4)
+            half=edit(painted["layers"],"opacity","layer-2",50,painted["composite"])
+            receipt,_=store.open_image(half["composite"]);m=store.manifest(receipt,True)
+            n=64*255+128*(255-64)
+            expected=tuple((v*64*255+b*128*(255-64)+n//2)//n for v,b in zip((0,200,0,90),(100,0,0,10)))+((n+127)//255,)
+            for x,y in ((255,255),(256,256)):
+                idx=y//256*10+x//256;ox,oy,w,h=Tiles.dimensions(2480,3508,idx);offset=((y-oy)*w+x-ox)*5
+                self.assertEqual(tuple(store.tile(m,idx)[offset:offset+5]),expected)
+            self.assertEqual(half["layers"][0]["image"],base)
+            # Exact current composite—not individual RGB proofs or a source
+            # layer—is the real separated streaming output.
+            path=Path(d)/"tiled-stack.tiff"
+            with patch.object(Owner,"choose_print_file",return_value=path):
+                self.assertTrue(Owner.run({"operation":"export-print-cmyk","image":half["composite"],"name":"Stacked A4"})["ok"])
+            lib=C.CDLL(C.util.find_library("tiff"));lib.TIFFOpen.restype=C.c_void_p;lib.TIFFOpen.argtypes=[C.c_char_p,C.c_char_p]
+            lib.TIFFClose.argtypes=[C.c_void_p];lib.TIFFReadScanline.argtypes=[C.c_void_p,C.c_void_p,C.c_uint32,C.c_uint16];lib.TIFFReadScanline.restype=C.c_int
+            handle=lib.TIFFOpen(os.fsencode(path),b"r");self.assertTrue(handle)
+            try:
+                row=(C.c_ubyte*(2480*5))();self.assertEqual(lib.TIFFReadScanline(handle,row,256,0),1)
+                self.assertEqual(tuple(row[256*5:257*5]),expected)
+            finally:lib.TIFFClose(handle)
+            layers=[{"id":l["id"],"name":l["id"],"visible":l["visible"],"opacity":l["opacity"],"content":[l["image"]]} for l in half["layers"]]
+            doc={"version":2,"name":"Stacked A4","x":0,"y":0,"width":2480,"height":3508,"worldWidth":3000,"worldHeight":4000,"camera":{"x":0,"y":0,"zoom":1},"metadata":{"dpi":300,"colorExpression":"CMYK","unit":"px","project":1,"paperColor":None},"layers":layers,"selectedLayerId":"layer-2","nextLayerId":3,"content":[],"printComposite":half["composite"]}
+            saved=Owner.run({"operation":"save","source":None,"document":doc})
+            self.assertEqual(Owner.run({"operation":"open","ref":saved["entry"]["ref"]})["entry"]["document"],doc)
+            # Prior receipt must bind exact input rows, not an arbitrary
+            # composite. Cold persistence independently refuses a forged
+            # content-addressed stack manifest despite valid source planes.
+            with self.assertRaises(ValueError):edit(half["layers"],"opacity","layer-2",25,added["composite"])
+            inputs,_=Owner.tile_stack_inputs(store,half["layers"])
+            wrong,_=store.open_image(added["composite"])
+            forged={"version":1,"layers":inputs,"composite":wrong};raw=Tiles.canon(forged);store._admit([("stack",raw)])
+            wrong_image,paths=store.image_record(wrong,stack_digest=Tiles.sha(raw))
+            with self.assertRaises(ValueError):Owner.run({"operation":"save","source":None,"document":dict(doc,printComposite=wrong_image)})
+
     def test_many_edit_manifests_delta_retained_no_destructive_gc(self):
         with tempfile.TemporaryDirectory() as d:
             store=Tiles.TileStore(d,True)

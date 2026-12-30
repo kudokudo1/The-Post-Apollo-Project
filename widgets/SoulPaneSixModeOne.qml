@@ -81,7 +81,7 @@ Item{
     readonly property var selectedFolder:viewport?.doc.selectedFolder(board)??null
     readonly property int currentOpacity:selectedFolder?(selectedFolder.opacity??100):selectedLayer?(selectedLayer.opacity??100):100
     readonly property bool printLayer:!!root.owner?.printMark(board)
-    readonly property bool opacityTargetAvailable:!!(selectedFolder||selectedLayer)&&!targetLocked&&!actionBusy&&root.owner?.printMark(board)?.cmyk?.version!==3
+    readonly property bool opacityTargetAvailable:!!(selectedFolder||selectedLayer)&&!targetLocked&&!actionBusy
     readonly property bool targetLocked:selectedFolder?viewport.doc.folderLocked(board,selectedFolder.id):selectedLayer?viewport.doc.layerLocked(board,selectedLayer):false
     readonly property var owner:viewport?.doc??null
     readonly property bool actionBusy:!!owner&&(!!owner.pendingPrintStack||!!owner.pendingPrint||!!owner.pendingStroke||!!owner.pendingRaster||!!owner.pendingGradient||!!owner.pendingBlend||!!owner.transformDraft||!!viewport?.mergeJob)

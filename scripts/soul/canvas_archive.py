@@ -179,12 +179,20 @@ def document(obj):
 
 
 def stroke_record(value,w,h):
-    exact(value,("kind","color","width","opacity","points","tool") if "tool" in value else ("kind","color","width","opacity","points"))
-    need(value.get("tool","pencil") in ("pen","pencil","brush","eraser","spray","line"),"CONTENT_NOT_SUPPORTED")
+    fields=("kind","color","width","opacity","points","tool") if "tool" in value else ("kind","color","width","opacity","points")
+    if value.get("tool")=="figure":fields+=("figure",)
+    exact(value,fields)
+    need(value.get("tool","pencil") in ("pen","pencil","brush","eraser","spray","line","figure"),"CONTENT_NOT_SUPPORTED")
     need(value["kind"]=="stroke" and isinstance(value["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",value["color"]))
     integer(value["width"],1,200);integer(value["opacity"],1,100)
     points=value["points"];need(isinstance(points,list) and 1<=len(points)<=MAX_STROKE_POINTS,"DRAWING_LIMIT")
     if value.get("tool")=="line":need(len(points)<=2,"CONTENT_NOT_SUPPORTED")
+    if value.get("tool")=="figure":
+        f=value["figure"];exact(f,("mode","sides","starPoints","inner","bendA","bendB","strokeAlpha","fill","fillHex","fillAlpha"))
+        need(f["mode"] in ("curve","polyline","continuous-curve","bezier","rectangle","ellipse","polygon","star"),"INVALID_FIGURE")
+        need(len(points)>=2 and (f["mode"] in ("polyline","continuous-curve") or len(points)==2),"INVALID_FIGURE_POINTS")
+        integer(f["sides"],3,64);integer(f["starPoints"],3,32);integer(f["inner"],10,95);integer(f["bendA"],-100,100);integer(f["bendB"],-100,100)
+        integer(f["strokeAlpha"],0,255);integer(f["fillAlpha"],0,255);need(type(f["fill"]) is bool and (not f["fill"] or f["mode"] in ("rectangle","ellipse","polygon","star")) and isinstance(f["fillHex"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",f["fillHex"]),"INVALID_FIGURE_STYLE")
     # Existing marks may extend past a subsequently shrunken canvas; the real
     # renderer clips at board edges rather than deleting the original artwork.
     for point in points:

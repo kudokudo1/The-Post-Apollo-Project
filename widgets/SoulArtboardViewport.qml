@@ -12,7 +12,7 @@ Flickable{
     property var drawingTools:null
     // Optional workspace-owned shortcut routing; standalone callers retain native keys.
     property var toolShortcutHandler:null
-    readonly property string drawingTool:({"1:0":"pen","1:1":"pencil","1:2":"brush","1:3":"eraser","1:4":"spray","3:1":"line"})[drawingTools?.paneOneActiveButton]??""
+    readonly property string drawingTool:drawingTools?.paneOneActiveButton==="3:1"?(drawingTools.figureMode==="line"?"line":"figure"):({"1:0":"pen","1:1":"pencil","1:2":"brush","1:3":"eraser","1:4":"spray","3:1":"line"})[drawingTools?.paneOneActiveButton]??""
     readonly property bool brushActive:drawingTool!==""
     readonly property bool selectActive:drawingTools?.paneOneActiveButton==="3:0"
     readonly property bool lassoActive:drawingTools?.paneOneActiveButton==="2:0"
@@ -52,7 +52,7 @@ Flickable{
     readonly property string pendingTool:({"1:5":"Effects","1:6":"Blend","1:7":"Mesh Transform","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector"})[drawingTools?.paneOneActiveButton]??""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/zoom,(host.y-host.docTop+p.y)/zoom);}
-    function startInk(host,p){if(drawingTool!=="eraser"&&drawingTools.colorDraft.selectedAlpha===0)return false;const q=strokeAt(host,p);cancelFlick();forceActiveFocus();return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,drawingTools.activeStroke.thickness,drawingTools.activeStroke.opacity,drawingTool);}
+    function startInk(host,p){if(drawingTool!=="eraser"&&drawingTool!=="figure"&&drawingTools.colorDraft.selectedAlpha===0)return false;const q=strokeAt(host,p);cancelFlick();forceActiveFocus();return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,drawingTools.activeStroke.thickness,drawingTools.activeStroke.opacity,drawingTool,drawingTool==="figure"?drawingTools.figureSettings():null);}
     function addInk(host,p){const q=strokeAt(host,p);doc.appendStroke(q.x,q.y);}
     property bool syncingCamera:false
     property bool viewportReady:false

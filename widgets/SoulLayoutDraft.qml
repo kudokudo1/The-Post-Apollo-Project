@@ -25,6 +25,16 @@ QtObject {
     readonly property var paneOneCounts:[1,8,4,8,2]
     property string paneOneActiveButton:""
     property var strokeByTool:({})
+    readonly property var figureModes:[{id:"line",label:"Straight Line"},{id:"curve",label:"Curve"},{id:"polyline",label:"Polyline"},{id:"continuous-curve",label:"Continuous Curve"},{id:"bezier",label:"Bézier"},{id:"rectangle",label:"Rectangle"},{id:"ellipse",label:"Ellipse"},{id:"polygon",label:"Polygon"},{id:"star",label:"Star"}]
+    property string figureMode:"line"
+    property int figureSides:5
+    property int figureStarPoints:5
+    property int figureInner:45
+    property int figureBendA:35
+    property int figureBendB:-25
+    property bool figureFill:false
+    function setFigureMode(mode){if(!figureModes.some(v=>v.id===mode))return false;figureMode=mode;return true;}
+    function figureSettings(){const colors=colorDraft.gradientColors();return {mode:figureMode,sides:figureSides,starPoints:figureStarPoints,inner:figureInner,bendA:figureBendA,bendB:figureBendB,strokeAlpha:colors[0].alpha,fill:figureFill&&["rectangle","ellipse","polygon","star"].includes(figureMode),fillHex:colors[1].hex,fillAlpha:colors[1].alpha};}
     readonly property string activeStrokeKey:paneOneActiveButton||"workspace"
     readonly property var activeStroke:strokeFor(activeStrokeKey)
     function strokeFor(key){return strokeByTool[key]??{thickness:10,opacity:100};}

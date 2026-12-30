@@ -122,6 +122,8 @@ Rectangle {
     // The matching narrow cut and circular cap on a horizontal STEP rail.
     // Visual only: never change horizontalTrack.thumbWidth or travel.
     property bool slimHorizontalMetalTrack: false
+    // Opt-in painted width only. STEP travel, thumb geometry and full hit area remain exact.
+    property real horizontalHandlePaintWidthScale: 1
     // Paint only: preserve the unscaled thumb's travel and pointer mapping.
     property real verticalHandlePaintWidthScale: 1
     property real verticalHandlePaintHeightScale: 1
@@ -1605,6 +1607,7 @@ Rectangle {
         }
         Loader {
             anchors.fill: horizontalThumb
+            transform: Scale { origin.x: horizontalThumb.width / 2; xScale: Math.max(.2,Math.min(1,slider.horizontalHandlePaintWidthScale)) }
             active: slider.nativeHorizontalStep && slider.enabledSlider
                 && !slider.slimHorizontalMetalTrack && slider.handlePressedGlowColor.a > 0
             sourceComponent: RectangularShadow {
@@ -1620,6 +1623,7 @@ Rectangle {
         Rectangle {
             id: horizontalThumb
             objectName: "selectorHorizontalThumb"
+            transform: Scale { origin.x: horizontalThumb.width / 2; xScale: Math.max(.2,Math.min(1,slider.horizontalHandlePaintWidthScale)) }
             width: horizontalTrack.thumbWidth
             height: Math.max(0, parent.height - 2)
             y: 1

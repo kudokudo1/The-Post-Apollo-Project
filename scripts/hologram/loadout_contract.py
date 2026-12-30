@@ -125,7 +125,7 @@ def validate_derivation(draft,source,source_ref,o):
     and explicitly supported frame paint/halo fields only."""
     o.require(draft["version"]==2 and draft["derivedFrom"]==source_ref,"INVALID_LOADOUT_ORIGIN")
     test=copy.deepcopy(draft);test.pop("derivedFrom")
-    original=copy.deepcopy(source);original.pop("derivedFrom",None)
+    original=editable_source(source);original.pop("derivedFrom",None)
     test["id"]=original["id"];test["revision"]=original["revision"];test["version"]=original["version"]
     test["palette"]=original["palette"]
     o.require(len(test["widgets"])==len(original["widgets"]),"LOADOUT_TARGETS_CHANGED")
@@ -153,7 +153,7 @@ def apply_edit(source,ref,edit,o):
     o.require((o.keys(edit,"palette","headings") or o.keys(edit,"palette","headings","frames")) and o.keys(edit["palette"],*PALETTE)
         and all(color(c) for c in edit["palette"].values()) and type(edit["headings"]) is list
         and len(edit["headings"])<=192,"INVALID_LOADOUT_EDIT")
-    draft=copy.deepcopy(source);draft["version"]=2;draft["derivedFrom"]=ref;draft["palette"]=edit["palette"]
+    draft=editable_source(source);draft["version"]=2;draft["derivedFrom"]=ref;draft["palette"]=edit["palette"]
     seen=set()
     for item in edit["headings"]:
         o.require(o.keys(item,"widgetId","frameIndex","font","color") and o.valid_id(item["widgetId"])
@@ -220,3 +220,11 @@ def starter_edit(source,ref,shared,o):
     o.require(source["version"]==3,"INVALID_LOADOUT_ORIGIN")
     return normalize_starter({"kind":STARTER_KIND,"version":3,"id":"loadout-starter-draft","revision":0,
         "scope":STARTER_SCOPE,"derivedFrom":ref,"sharedLook":shared},o,False)
+
+
+def editable_source(source):
+    doc=copy.deepcopy(source)
+    if doc["version"]==4:
+        doc.pop("bundledSource")
+        doc["kind"]=KIND;doc["version"]=1
+    return doc

@@ -88,7 +88,7 @@ def snapshot(fixture_root=None):
     # Factory is read-only optional packaged data, not the authority for
     # existing user-owned Archive receipts. Report missing/invalid separately.
     try:
-        factory=[profiles.loadout_contract.factory_entry(profiles)]
+        factory=profiles.factory_catalog.entries(profiles)
         factory_status="ready"
     except (profiles.Rejected,OSError,KeyError,TypeError):
         factory=[];factory_status="unavailable"

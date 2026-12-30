@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     build=find(frame,"creationStationTextureBuild")
     draft=find(frame,"creationStationTextureDraft")
     specimen=find(build,"creationStationTextureSpecimen")
-    catalog=find(build,"creationStationMaterialCatalog")
+    catalog=find(frame,"creationStationMaterialCatalog")
     assert catalog.property("verticalCatalog")
     flat=find(build,"creationStationTexturePreview_flat")
     relief=find(build,"creationStationTexturePreview_relief")
@@ -80,10 +80,10 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
             Qt.MouseEventNotSynthesized,QPointingDevice.primaryPointingDevice())
         QGuiApplication.sendEvent(window,event);QTest.qWait(140)
     def select_preset(name):
-        listing=find(build,"creationStationMaterialCatalogScroll")
+        listing=find(frame,"creationStationMaterialCatalogScroll")
         ids=[v["id"] for v in draft.property("presets").toVariant()]
         for _ in range(24):
-            candidate=build.findChild(QObject,"creationStationTexturePreset_"+name) or visual_find(build,"creationStationTexturePreset_"+name)
+            candidate=frame.findChild(QObject,"creationStationTexturePreset_"+name) or visual_find(frame,"creationStationTexturePreset_"+name)
             top=listing.mapToScene(QPointF(0,0)).y();bottom=top+listing.height()
             if candidate is not None:
                 y=candidate.mapToScene(QPointF(candidate.width()/2,candidate.height()/2)).y()
@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
         select_preset(name)
         assert draft.property("selectedPresetId")==name and draft.property("originPresetId")==name
         assert recipe()["layers"][0]["pattern"]==pattern
-        assert "SOURCE" in find(build,"creationStationMaterialCatalogSource").property("text")
+        assert "SOURCE" in find(frame,"creationStationMaterialCatalogSource").property("text")
         img=image();capture(img,name+"-flat.png")
         for other,prior in flat_images:
             assert changed(prior,img)>30,(name,other,"flat")
@@ -148,23 +148,40 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     click(scale,scale.width()*.2,scale.height()/2)
     assert recipe()!=original and changed(previous,image())>60
     assert draft.property("originPresetId")=="paper" and draft.property("selectedPresetId")==""
-    assert "EDITED COPY" in find(build,"creationStationMaterialCatalogSource").property("text")
+    assert "EDITED COPY" in find(frame,"creationStationMaterialCatalogSource").property("text")
     select_preset("paper")
     assert recipe()==original
     click(flat)
     # Actual vertical catalog overflow, then horizontal rail when narrow.
     window.setProperty("workshopHeight",430);QTest.qWait(140)
-    listing=find(build,"creationStationMaterialCatalogScroll")
+    listing=find(frame,"creationStationMaterialCatalogScroll")
     listing.setProperty("contentY",0);QTest.qWait(60)
     wheel(listing)
     assert listing.property("contentY")>0
+    persistent_catalog=catalog; persistent_listing=listing
+    scroll_y=listing.property("contentY");selected=draft.property("selectedPresetId");before_recipe=recipe()
+    for method in ("draw","generate","info","build"):
+        click(find(frame,"creationStationTextureMode_"+method))
+        assert find(frame,"creationStationMaterialCatalog") is persistent_catalog
+        assert find(frame,"creationStationMaterialCatalogScroll") is persistent_listing
+        assert abs(listing.property("contentY")-scroll_y)<1
+        assert draft.property("selectedPresetId")==selected and recipe()==before_recipe
+        assert frame.property("selectedTextureModeId")==method
+    build=find(frame,"creationStationTextureBuild")
     window.setProperty("workshopWidth",620);QTest.qWait(160)
-    catalog=find(build,"creationStationMaterialCatalog")
+    catalog=find(frame,"creationStationMaterialCatalog")
     assert not catalog.property("verticalCatalog")
-    listing=find(build,"creationStationMaterialCatalogScroll")
+    listing=find(frame,"creationStationMaterialCatalogScroll")
     listing.setProperty("contentX",0);QTest.qWait(60)
     wheel(listing)
     assert listing.property("contentX")>0
+    scroll_x=listing.property("contentX")
+    for method in ("draw","generate","info","build"):
+        click(find(frame,"creationStationTextureMode_"+method))
+        assert find(frame,"creationStationMaterialCatalog") is persistent_catalog
+        assert find(frame,"creationStationMaterialCatalogScroll") is persistent_listing
+        assert abs(listing.property("contentX")-scroll_x)<1
+        assert draft.property("selectedPresetId")==selected and recipe()==before_recipe
     window.close()
     # Exact unedited PX-6 brushed starting recipe compared against the
     # actual existing paint-only HifiBrushedCapTexture at identical size.

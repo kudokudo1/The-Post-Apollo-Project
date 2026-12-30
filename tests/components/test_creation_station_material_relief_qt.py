@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     relief=find(build,"creationStationTexturePreview_relief")
     assert flat.property("selected") and not relief.property("selected")
     assert visual_find(specimen,"creationStationMaterialRelief") is None
-    click(find(build,"creationStationTexturePreset_honeycomb"))
+    click(find(frame,"creationStationTexturePreset_honeycomb"))
     recipe=draft.property("recipe").toVariant()
     def image():
         QTest.qWait(130)
@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     assert all(p["z"]==0 for row in scene()["points"] for p in row)
     assert changed(below,image())>150
     # Fur uses true 3D strands rather than only a sampled height surface.
-    click(find(build,"creationStationTexturePreset_fur"))
+    click(find(frame,"creationStationTexturePreset_fur"))
     assert draft.property("pattern")=="fibers"
     height=find(build,"creationStationReliefSlider_height")
     click(height,height.width()*.08,height.height()/2)

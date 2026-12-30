@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     flat=find(build,"creationStationTexturePreview_flat");relief=find(build,"creationStationTexturePreview_relief")
     prior=[]
     for pattern in ("leopard","zebra","tiger","cow","wood","paper"):
-        click(find(build,"creationStationTexturePreset_"+pattern))
+        click(find(frame,"creationStationTexturePreset_"+pattern))
         assert draft.property("pattern")==pattern
         img=image();capture(img,pattern+"-flat.png")
         for other,old in prior:assert changed(old,img)>200,(pattern,other)
@@ -90,7 +90,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
         click(flat)
     # Actual color, direction and density adjustments change the shared
     # print field; scale/seed/tint are not decorative-only controls.
-    click(find(build,"creationStationTexturePreset_leopard"))
+    click(find(frame,"creationStationTexturePreset_leopard"))
     before=image()
     density=find(build,"creationStationTextureSlider_density")
     click(density,density.width()*.24,density.height()/2);assert changed(before,image())>100

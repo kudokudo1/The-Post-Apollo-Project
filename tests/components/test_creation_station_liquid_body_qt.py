@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     click(dock);click(find(frame,"creationStationMode_textures"));click(find(frame,"creationStationMagickMode_textures"))
     build=find(frame,"creationStationTextureBuild");draft=find(frame,"creationStationTextureDraft")
     specimen=find(build,"creationStationTextureSpecimen")
-    click(find(build,"creationStationTexturePreset_water"));recipe=draft.property("recipe").toVariant()
+    click(find(frame,"creationStationTexturePreset_water"));recipe=draft.property("recipe").toVariant()
     click(find(build,"creationStationTexturePreview_relief"));actual=find(specimen,"creationStationMaterialRelief")
     def phase():return draft.property("waterPhase")
     def scene():return actual.property("scene").toVariant()

@@ -5,7 +5,7 @@ import "WeatherReportPolicy.js" as WeatherReportPolicy
 import "../weather/WeatherCyclePolicy.js" as WeatherCyclePolicy
 
 // Current-conditions report observed from the existing WeatherService.
-// No new network calls, external commands, forecasts, or system mutations.
+// No new network calls, external commands, forecast acquisition, or system mutations.
 Scope {
     id: producer
     required property var weatherService
@@ -81,6 +81,10 @@ Scope {
         const cycle = WeatherCyclePolicy.atObservation(
             Date.parse(record.observedAtUtc), weatherService.localObservationDateTime,
             weatherService.localObservationAnchorMs, weatherService.dailyForecast);
+        const forecasts=WeatherReportPolicy.forecastRows(weatherService,Date.parse(record.observedAtUtc),WeatherCyclePolicy.observationEpoch(weatherService.localObservationDateTime)).map(row=>{
+            const state=WeatherCyclePolicy.forecast(row.date,row.sourceTime,weatherService.dailyForecast);
+            return {date:row.date,time:row.time,temperatureF:row.temperatureF,weatherCode:row.weatherCode,cloudCover:row.cloudCover,uvIndex:row.uvIndex,solar:state.solar,moonPhase:state.moonPhase};
+        });
         const payload={
             "id": id,
             "source": "WEATHER REPORT",
@@ -105,7 +109,8 @@ Scope {
                 "aqi": record.aqi,
                 "aqiLabel": record.aqiLabel,
                 "pm25": record.pm25,
-                "pm10": record.pm10
+                "pm10": record.pm10,
+                "forecastJson": JSON.stringify(forecasts)
             },
             "context": {
                 "eventType": "weather-daily-report",

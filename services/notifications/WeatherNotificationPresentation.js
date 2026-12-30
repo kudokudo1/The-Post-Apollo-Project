@@ -10,6 +10,22 @@ function label(v,max=80) {
     return typeof v==="string"?v.replace(/[\x00-\x1f\x7f]/g," ").slice(0,max):"";
 }
 function choice(v,values) { return values.includes(v)?v:"unknown"; }
+function forecastRows(text) {
+    if(typeof text!=="string"||text.length>2500)return [];
+    let rows;try{rows=JSON.parse(text);}catch(_){return [];}
+    if(!Array.isArray(rows)||rows.length>4)return [];
+    const out=[];let prior="";
+    for(const row of rows){
+        if(!row||typeof row.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(row.date)||typeof row.time!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(row.time)||row.date+row.time<=prior)return [];
+        const epoch=Date.parse(row.date+"T"+row.time+":00Z");
+        if(!Number.isFinite(epoch)||new Date(epoch).toISOString().slice(0,10)!==row.date)return [];
+        const temp=number(row.temperatureF,-120,140),code=number(row.weatherCode,100,399,true);
+        if(temp===null&&code===null)return [];
+        prior=row.date+row.time;
+        out.push({date:row.date,time:row.time,temperatureF:temp,weatherCode:code,cloudCover:number(row.cloudCover,0,100),uvIndex:number(row.uvIndex,0,20),solar:choice(row.solar,["day","dawn","dusk","night"]),moonPhase:choice(row.moonPhase,["new","waxing-crescent","first-quarter","waxing-gibbous","full","waning-gibbous","last-quarter","waning-crescent"])});
+    }
+    return out;
+}
 function describe(sourceId,category,context,metrics) {
     if(category!=="internal"||!context||!metrics)return null;
     const event=context.eventType;
@@ -22,7 +38,7 @@ function describe(sourceId,category,context,metrics) {
             cloudCover:number(metrics.cloudCover,0,100),uvIndex:number(metrics.uvIndex,0,20),
             solar:choice(metrics.solar,["day","dawn","dusk","night"]),
             moonPhase:choice(metrics.moonPhase,["new","waxing-crescent","first-quarter","waxing-gibbous","full","waning-gibbous","last-quarter","waning-crescent"]),
-            humidity:number(metrics.humidityPercent,0,100),wind:number(metrics.windMph,0,300),
+            forecasts:forecastRows(metrics.forecastJson),humidity:number(metrics.humidityPercent,0,100),wind:number(metrics.windMph,0,300),
             direction:label(metrics.windDirection,12),aqi:aqi,aqiLabel:aqi===null?"":label(metrics.aqiLabel,40),
             pm25:aqi===null?null:number(metrics.pm25,0,2000),pm10:aqi===null?null:number(metrics.pm10,0,3000),
             observedAt:typeof context.observedAtUtc==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(context.observedAtUtc)?context.observedAtUtc:""};

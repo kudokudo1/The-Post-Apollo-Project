@@ -16,6 +16,11 @@ Item {
     property bool mechanicalBay: false
     property var plasticMaterial: Colors.forestPlastic("post-apollo-black")
     property real bayWidth: 30
+    // Optional authored inks; original live owners inherit their exact source defaults.
+    property color bayRecessColor: plasticMaterial.recess
+    property color bayRimColor: Colors.white
+    property color bayUpperInk: paperclip.foregroundColor
+    property color bayLowerInk: Colors.magenta
     property alias pickerButton: paperclip
     signal buttonPressed()
     signal buttonRequested()
@@ -71,6 +76,7 @@ Item {
         }
         Item {
             id: bayArt
+            objectName: "promptAttachmentMediaBay"
             anchors.fill: parent
             anchors.margins: 4
             visible: ingress.mechanicalBay
@@ -82,14 +88,16 @@ Item {
                 font.pixelSize: 8
             }
             Rectangle {
+                objectName: "promptAttachmentMediaSlotUpper"
                 x: 3; y: 14; width: parent.width - 6; height: 10
-                color: ingress.plasticMaterial.recess; border.color: Colors.white
-                Rectangle { anchors.centerIn: parent; width: parent.width - 8; height: 2; color: paperclip.foregroundColor }
+                color: ingress.bayRecessColor; border.color: ingress.bayRimColor
+                Rectangle { anchors.centerIn: parent; width: parent.width - 8; height: 2; color: ingress.bayUpperInk }
             }
             Rectangle {
+                objectName: "promptAttachmentMediaSlotLower"
                 x: 3; y: 29; width: parent.width - 6; height: 12
-                color: ingress.plasticMaterial.recess; border.color: Colors.white
-                Rectangle { anchors.centerIn: parent; width: parent.width - 8; height: 6; color: "transparent"; border.color: Colors.magenta }
+                color: ingress.bayRecessColor; border.color: ingress.bayRimColor
+                Rectangle { anchors.centerIn: parent; width: parent.width - 8; height: 6; color: "transparent"; border.color: ingress.bayLowerInk }
             }
         }
         onPressStateChanged: pressed => { if (pressed && available) ingress.buttonPressed(); }

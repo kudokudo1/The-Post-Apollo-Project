@@ -13,6 +13,7 @@ Item {
     readonly property var source:draft.families.find(f=>f.id===draft.selectedFamily)
     readonly property var editor:sampleLoader.item?.editor??null
     property string selectedColorPlane:"fill"
+    onCherryChanged:if(!cherry&&selectedColorPlane.startsWith("bay"))selectedColorPlane="fill"
     function accepted(){if(cfg.enterSubmits)draft.submit()}
     function selectAll(){if(editor){editor.forceActiveFocus();editor.selectAll();}}
     function clear(){draft.clearText();if(editor)editor.forceActiveFocus()}
@@ -109,7 +110,7 @@ Item {
                         color:Colors.cyan;font.pixelSize:10
                     }
                     GohuText {width:parent.width;wrapMode:Text.Wrap;color:Colors.white;font.pixelSize:9
-                        text:pane.cherry?"Cherry source deck uses existing plastic and model/talk controls; owner actions disabled."
+                        text:pane.cherry?"Cherry source deck includes its two-slot media bay. Slots are artwork only here; no picker, attachment, microphone or model execution."
                             :"Type, select, clear and submit a local specimen. Style is session-only and never changes mounted applications."}
                 }
             }
@@ -176,7 +177,7 @@ Item {
                         width:parent.width;spacing:3
                         Repeater {
                             model:[{id:"fill",label:"Fill"},{id:"ink",label:"Ink"},{id:"idle",label:"Idle"},{id:"hover",label:"Hover"},
-                                {id:"focus",label:"Focus"},{id:"selection",label:"Select"},{id:"selectedInk",label:"Selected ink"},{id:"placeholderInk",label:"Hint"}]
+                                {id:"focus",label:"Focus"},{id:"selection",label:"Select"},{id:"selectedInk",label:"Selected ink"},{id:"placeholderInk",label:"Hint"}].concat(pane.cherry?[{id:"bayRecess",label:"Bay recess"},{id:"bayRim",label:"Bay rim"},{id:"bayUpper",label:"Upper slot"},{id:"bayLower",label:"Lower slot"}]:[])
                             ModeButton {
                                 required property var modelData
                                 objectName:"creationStationInputPlane_"+modelData.id
@@ -212,13 +213,13 @@ Item {
                         Repeater {
                             model:[{key:"singleLine",label:"Single line"},{key:"primary",label:"Submit button"},{key:"clear",label:"Clear button"},
                                 {key:"select",label:"Select All"},{key:"enterSubmits",label:"Enter submits"},
-                                {key:"microscope",label:"Search icon"},{key:"mechanical",label:"Cherry deck"}]
+                                {key:"microscope",label:"Search icon"},{key:"mechanical",label:"Cherry deck"},{key:"mediaBay",label:"Media bay"}]
                             ModeButton {
                                 required property var modelData
                                 objectName:"creationStationInputToggle_"+modelData.key
                                 width:(controlColumn.width-3)/2;height:24;textOnly:true;labelText:modelData.label;labelFontSize:9
                                 visible:(modelData.key!=="singleLine"||!pane.compact)&&(modelData.key!=="microscope"||pane.draft.selectedFamily==="search")
-                                    &&(modelData.key!=="mechanical"||pane.cherry)&&(modelData.key!=="enterSubmits"||pane.cfg.singleLine)
+                                    &&(!["mechanical","mediaBay"].includes(modelData.key)||pane.cherry)&&(modelData.key!=="enterSubmits"||pane.cfg.singleLine)
                                 selected:pane.cfg[modelData.key]
                                 activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
                                 onTriggered:pane.draft.edit(modelData.key,!selected)
@@ -320,7 +321,11 @@ Item {
                 anchors.fill:row.fieldGuide
                 mechanicalDeck:pane.cfg.mechanical&&row.width-row.primaryWidth>=300
                 deckRightInset:row.primaryWidth
-                chatMode:true;attachmentShown:false;attachmentAvailable:false;attachmentDropEnabled:false
+                chatMode:true;attachmentShown:pane.cfg.mediaBay;attachmentAvailable:false;attachmentDropEnabled:false
+                attachmentIngress.bayRecessColor:pane.cfg.bayRecess
+                attachmentIngress.bayRimColor:pane.cfg.bayRim
+                attachmentIngress.bayUpperInk:pane.cfg.bayUpper
+                attachmentIngress.bayLowerInk:pane.cfg.bayLower
                 speechInteractive:false;speechActivationEnabled:false;modelPicker.enabled:false
                 text:pane.draft.text;editorObjectName:"creationStationInputEditor";accessibleName:"Local Cherry prompt specimen"
                 singleLine:pane.cfg.singleLine;maximumLength:4096;localTextMenu:false
@@ -330,7 +335,7 @@ Item {
                 promptSurfaceColor:pane.cfg.fill;radius:Math.min(pane.cfg.radius,height/2)
                 idleBorderColor:pane.cfg.idle;hoverBorderColor:pane.cfg.hover;focusBorderColor:pane.cfg.focus
                 idleBorderWidth:pane.cfg.borderWidth;focusBorderWidth:pane.cfg.focusWidth
-                leftInset:pane.cfg.padding;rightInset:pane.cfg.padding
+                leftInset:!mechanicalDeck&&attachmentShown?Math.max(pane.cfg.padding,VisualLanguage.forestAttachmentInset):pane.cfg.padding;rightInset:pane.cfg.padding
                 onTextChanged:if(text!==pane.draft.text&&!pane.draft.editText(text))text=pane.draft.text
                 onAccepted:pane.accepted()
             }

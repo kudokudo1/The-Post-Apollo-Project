@@ -170,15 +170,35 @@ function destinationView(data,available,busy,unconfirmed) {
 }
 
 
-// Proposed operator decision, not an enrollment action or grant. Actual
-// marker/receipt transaction is developer-only pending policy admission.
+// Read-only overview. Exact owner plan preparation and confirmation are separate actions.
 function enrollmentPlanView(data) {
     const available=validDestinationReview(data,data?.path)
         &&data.destinationStatus==="PC_LOCAL_DIRECTORY_REVIEWED";
     return {available:available,label:"ENROLLMENT PLAN // REVIEW ONLY",
         marker:"One private custody marker in the chosen folder; no note data.",
         receipt:"One exact owner-held notebook/destination receipt; no overwrite.",
-        retention:"PROPOSED RETENTION // APPEND ONLY; NO AUTOMATIC DELETE",
-        boundary:"Requires separate enrollment approval. No capture, restore or NAS enrollment.",
+        retention:"RETENTION // APPEND ONLY; NO AUTOMATIC DELETE",
+        boundary:"Prepare exact scope, then separately confirm enrollment. No capture, restore or NAS enrollment.",
         canEnroll:false,canCapture:false,canDelete:false,canRestore:false};
+}
+
+
+function validEnrollmentStatus(data) {
+    return !!data&&Object.keys(data).sort().join(",")==="canCapture,canDelete,canRestore,owner,path,receiptSha256,retention,status,version"
+        &&data.version===1&&data.owner==="notes"&&data.retention==="APPEND_ONLY_NO_AUTOMATIC_DELETE"
+        &&data.canCapture===false&&data.canDelete===false&&data.canRestore===false
+        &&["NOT_ENROLLED","HOLD","ENROLLED"].includes(data.status)
+        &&(data.status==="ENROLLED"?validDestinationPath(data.path)&&/^[0-9a-f]{64}$/.test(data.receiptSha256):data.path===null&&data.receiptSha256===null);
+}
+function validEnrollmentPlan(data,expected,requested) {
+    const p=data?.plan;
+    if(!p||!requested||Object.keys(data).sort().join(",")!=="expectedReceiptSha256,plan,planSha256"
+        ||!(/^[0-9a-f]{64}$/.test(data.planSha256))||!(/^[0-9a-f]{64}$/.test(data.expectedReceiptSha256))
+        ||Object.keys(p).sort().join(",")!=="destinationId,directory,notebook,owner,retention,snapshotSha256,sourceHash,version"
+        ||p.version!==1||p.owner!=="notes"||p.retention!=="APPEND_ONLY_NO_AUTOMATIC_DELETE"
+        ||p.sourceHash!==expected||!/^nb-[0-9a-f]{32}$/.test(p.notebook)||!/^dest-[0-9a-f]{32}$/.test(p.destinationId)
+        ||!(/^[0-9a-f]{64}$/.test(p.snapshotSha256))||p.directory?.path!==requested.path) return false;
+    const d=p.directory.directoryIdentity, r=requested.directoryIdentity;
+    return !!d&&!!r&&Object.keys(d).sort().join(",")==="device,filesystem,inode,mountId"
+        &&["device","filesystem","inode","mountId"].every(k=>d[k]===r[k]);
 }

@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""Strict typed Weather card admission, independent of arbitrary message text."""
+from pathlib import Path
+import subprocess
+root=Path(__file__).resolve().parents[2]
+script=r"""
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const c={Number,Math,String};vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8').replace(/^\s*\.pragma library\s*$/m,''),c);
+const e={eventType:'weather-daily-report',observedAtUtc:'2026-12-30T12:00:00.000Z'},m={temperatureF:71,feelsLikeF:69,condition:'Light rain',weatherCode:296,aqi:87,aqiLabel:'MODERATE',pm25:14.3,pm10:28.4,humidityPercent:66,windMph:12,windDirection:'NW',cloudCover:70,uvIndex:2,solar:'day'};
+const d=c.describe('weather-brief','internal',e,m);assert.equal(d.weatherCode,296);assert.equal(d.temperatureF,71);assert.equal(d.aqi,87);assert.equal(d.pm25,14.3);assert.equal(d.solar,'day');assert.equal(d.condition,'Light rain');
+const legacy=c.describe('weather-brief','internal',e,{...m,weatherCode:undefined,condition:'Sunny & thunderstorms'});assert.equal(legacy.weatherCode,null);assert.equal(legacy.temperatureF,71);
+const noaqi=c.describe('weather-brief','internal',e,{...m,aqi:-1});assert.equal(noaqi.aqi,null);assert.equal(noaqi.pm25,null);
+assert.equal(c.describe('weather-brief','generic',e,m),null);assert.equal(c.describe('other','internal',e,m),null);assert.equal(c.describe('weather-brief','internal',{eventType:'other'},m),null);
+assert.equal(c.describe('weather-brief','internal',e,{...m,temperatureF:'71'}),null);assert.equal(c.describe('weather-brief','internal',e,{...m,weatherCode:296.1}).weatherCode,null);
+const a={eventType:'aqi-unhealthy-transition',aqi:170,band:1};assert.equal(c.describe('weather-station','internal',a,{}).aqiLabel,'UNHEALTHY');assert.equal(c.describe('weather-station','internal',{...a,band:2},{}),null);
+console.log('WEATHER_NOTIFICATION_TYPED_POLICY_PASS');
+"""
+subprocess.run(["node","-e",script,str(root/"services/notifications/WeatherNotificationPresentation.js")],check=True)

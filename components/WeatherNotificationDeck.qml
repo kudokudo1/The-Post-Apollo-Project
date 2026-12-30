@@ -1,0 +1,84 @@
+import QtQuick
+import "../widgets/weather" as Weather
+import "../services/weather/WeatherDockPolicy.js" as Dock
+import "../services/weather/WeatherCyclePolicy.js" as Cycle
+
+// Shared historical observation presentation. No service instance or clock
+// here: the card's immutable typed values are the only display inputs.
+Item {
+    id:root
+    objectName:"weatherNotificationDeck"
+    required property var snapshot
+    property bool compact:false
+    readonly property bool weather:snapshot?.kind==="weather"
+    readonly property bool valid:weather||snapshot?.kind==="aqi"
+    readonly property real iconSize:Math.max(38,Math.min(compact?54:66,width*.18))
+    readonly property real groupHeight:Math.max(iconSize+4,compact?64:74)
+    readonly property real temperatureGroupHeight:Math.max(groupHeight,iconSize*1.28+2)
+    readonly property var reading:weather?({weatherCode:snapshot.weatherCode,cloudCover:snapshot.cloudCover,uvIndex:snapshot.uvIndex}):null
+    readonly property var cycle:weather?({solar:snapshot.solar,moonPhase:snapshot.moonPhase}):null
+    readonly property var conditionState:weather&&snapshot.weatherCode!==null?Dock.classify({
+        ready:true,errorText:"",nowMs:1,weatherTimeMs:1,weatherCode:snapshot.weatherCode,condition:"",aqiReady:false
+    }):({color:"white",icon:"?",label:"UNKNOWN CONDITION"})
+    readonly property string conditionMode:weather?Cycle.artworkFor(conditionState,cycle):"weather"
+    readonly property color conditionInk:({white:Colors.white,cyan:Colors.cyan,blue:Colors.blue,orange:Colors.orange,yellow:Colors.yellow,magenta:Colors.magenta,omnitrix:Colors.omnitrix,red:Colors.red})[conditionState.color]??Colors.white
+    implicitHeight:root.valid?groups.implicitHeight:0
+    height:implicitHeight
+    function readingText(v,digits,suffix){return v===null||v===undefined?"--":Number(v).toFixed(digits)+suffix;}
+    Column{
+        id:groups;width:root.width;spacing:4
+        Item{
+            visible:root.weather;width:parent.width;height:root.temperatureGroupHeight
+            Item{
+                id:conditionIcon;objectName:"weatherNotificationCondition";anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter
+                width:root.iconSize;height:width
+                WeatherCandidateArtwork{
+                    id:art;objectName:"weatherNotificationConditionArtwork";anchors.fill:parent;conditionState:root.conditionState
+                    reading:root.reading;cycle:root.cycle;legacyMode:root.conditionMode
+                }
+                WeatherCelestialGlyph{
+                    anchors.fill:parent;visible:!art.available&&root.conditionMode!=="weather"
+                    mode:root.conditionMode;weatherKind:Cycle.nightKind(root.conditionState)
+                    solar:root.cycle?.solar??"unknown";moonPhase:root.cycle?.moonPhase??"unknown";ink:root.conditionInk
+                }
+                Text{
+                    anchors.centerIn:parent;visible:!art.available&&root.conditionMode==="weather";text:root.conditionState.icon
+                    font.pixelSize:Math.max(28,conditionIcon.width*.8);color:root.conditionInk
+                }
+            }
+            Weather.WeatherThermalArtwork{
+                id:thermometer;objectName:"weatherNotificationThermometer";anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
+                width:root.iconSize*1.28;height:width;fahrenheit:root.snapshot?.temperatureF??null;fresh:root.weather
+            }
+            Column{
+                anchors.left:conditionIcon.right;anchors.leftMargin:5;anchors.right:thermometer.left;anchors.rightMargin:4
+                anchors.verticalCenter:parent.verticalCenter;spacing:1
+                GohuText{objectName:"weatherNotificationTemperature";width:parent.width;text:root.weather?root.readingText(root.snapshot.temperatureF,0,"°F"):"";font.pixelSize:root.compact?24:29;color:Colors.orange;elide:Text.ElideRight}
+                GohuText{objectName:"weatherNotificationConditionText";width:parent.width;text:root.weather?root.snapshot.condition.toUpperCase():"";font.pixelSize:11;color:Colors.white;elide:Text.ElideRight}
+                GohuText{width:parent.width;text:root.weather?"FEELS "+root.readingText(root.snapshot.feelsLikeF,0,"°F")+"  •  HUMID "+root.readingText(root.snapshot.humidity,0,"%"):"";font.pixelSize:9;color:Colors.cyan;elide:Text.ElideRight}
+                GohuText{width:parent.width;text:root.weather?"WIND "+root.snapshot.direction+" "+root.readingText(root.snapshot.wind,0," mph"):"";font.pixelSize:9;color:Colors.cyan;elide:Text.ElideRight}
+            }
+        }
+        Rectangle{visible:root.weather;width:parent.width;height:1;color:Colors.cyan;opacity:.38}
+        Item{
+            width:parent.width;height:root.groupHeight;visible:root.valid
+            Image{
+                id:wind;objectName:"weatherNotificationAirIcon";anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter;width:root.iconSize;height:width
+                source:Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/wind.svg");sourceSize:Qt.size(144,128);fillMode:Image.PreserveAspectFit;asynchronous:true
+            }
+            Column{
+                anchors.left:wind.right;anchors.leftMargin:5;anchors.right:parent.right;anchors.rightMargin:4;anchors.verticalCenter:parent.verticalCenter;spacing:1
+                GohuText{objectName:"weatherNotificationAqi";width:parent.width;text:root.valid?"US AQI "+root.readingText(root.snapshot.aqi,0,""):"";font.pixelSize:root.compact?20:25;color:Colors.orange;elide:Text.ElideRight}
+                GohuText{width:parent.width;text:root.valid?(root.snapshot.aqi===null?"AIR QUALITY UNAVAILABLE":root.snapshot.aqiLabel||"AIR QUALITY OBSERVED"):"";font.pixelSize:11;color:Colors.white;elide:Text.ElideRight}
+                GohuText{width:parent.width;visible:root.weather;text:root.weather?"PM2.5 "+root.readingText(root.snapshot.pm25,1,"")+"  /  PM10 "+root.readingText(root.snapshot.pm10,1," µg/m³"):"";font.pixelSize:9;color:Colors.cyan;elide:Text.ElideRight}
+                GohuText{width:parent.width;visible:root.weather;text:"AQI LAST AVAILABLE • SEPARATE OBSERVATION";font.pixelSize:8;color:Colors.cyan;elide:Text.ElideRight}
+                GohuText{width:parent.width;visible:root.valid&&!root.weather;text:"REVIEW WEATHER STATION FOR DETAILS";font.pixelSize:9;color:Colors.cyan;elide:Text.ElideRight}
+            }
+        }
+        GohuText{
+            width:parent.width;visible:root.weather&&!root.compact
+            text:root.weather?"OBSERVED "+(root.snapshot.observedAt?root.snapshot.observedAt.slice(0,16).replace("T"," ")+" UTC":"TIME UNAVAILABLE")+"  •  WEATHER OBSERVATION":""
+            font.pixelSize:9;color:Colors.cyan;elide:Text.ElideRight
+        }
+    }
+}

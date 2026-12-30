@@ -35,6 +35,7 @@ Scope {
                        + " // " + label
                        + ". Review Weather Station for details.",
             "tags": ["weather", "air-quality", "aqi"],
+            "metrics": {"aqi": rounded, "aqiLabel": label},
             "context": {
                 "eventType": "aqi-unhealthy-transition",
                 "aqi": rounded,

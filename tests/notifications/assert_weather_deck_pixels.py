@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""Witness actual rendered artwork zones, not merely QLabel geometry."""
+import sys
+from pathlib import Path
+from PIL import Image
+
+def counts(path, bounds, predicate):
+    im=Image.open(path).convert("RGB")
+    x0,y0,x1,y1=bounds
+    return sum(1 for r,g,b in im.crop((x0,y0,x1,y1)).getdata() if predicate(r,g,b))
+def blue(r,g,b): return b>100 and b>r*1.24 and b>g*1.02
+def green(r,g,b): return g>110 and g>r*1.17 and g>b*1.35
+def warm(r,g,b): return r>120 and g>80 and r>b*1.4 and g>b*1.25
+out=Path(sys.argv[1])
+for name in ("weather-hub-normal.png","weather-hub-compact.png"):
+    im=Image.open(out/name);w,h=im.size
+    assert counts(out/name,(0,0,min(72,w),88),blue)>30,name
+    assert counts(out/name,(w-88,0,w,88),warm)>6,name
+    assert counts(out/name,(0,88,min(72,w),h),green)>20,name
+for name in ("weather-popup-normal.png","weather-aqi-popup.png"):
+    im=Image.open(out/name);w,h=im.size
+    assert w>=400
+    assert counts(out/name,(0,h//3,80,h-20),green)>15,name
+    if name=="weather-popup-normal.png":
+        assert counts(out/name,(0,60,80,150),blue)>30,name
+        assert counts(out/name,(w-100,60,w,150),warm)>6,name
+print("WEATHER_NOTIFICATION_ACTUAL_PIXELS_PASS")

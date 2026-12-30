@@ -61,7 +61,7 @@ QtObject {
             notice="FINISH CURRENT MOTION / EFFECTS BEFORE STARTER";return false;
         }
         const next=Recipe.manifest();if(!next||!animationClock.loadStarter("manifest"))return false;
-        retire();linked=true;recipe=next;selectedEffect="glow";timeMs=0;lastPreviewTime=0;
+        retire();linked=true;recipe=next;if(selectedEffect!=="distortion")selectedEffect="glow";timeMs=0;lastPreviewTime=0;
         sourceRef=null;sourceName="Manifest FX copy";displayName=sourceName;catalogTarget="manifest-fx";
         baseline=Recipe.fingerprint(exportRecipe);notice="EDITABLE MANIFEST // SHARED CLOCK // ARM SOUND EXPLICITLY";editHistory.clearAll();return true;
     }
@@ -86,7 +86,7 @@ QtObject {
     function setLinked(value){pause();if(value&&(!animationClock||recipe.version===3&&Recipe.duration(recipe)>animationClock.recipe.durationMs)){notice="EXTEND ANIMATION BEFORE LINKING";return false;}if(!value&&recipe.version===3)recipe=Object.assign({},recipe,{motion:null});linked=value;return true;}
     function scrub(ms){if(!Number.isFinite(ms))return false;pause();cuePlayed=false;if(synchronizedClock)return animationClock.scrub(1000*Math.max(0,Math.min(durationMs,ms))/durationMs);timeMs=Math.max(0,Math.min(durationMs,ms));return true;}
     function play(){if(playing){pause();return true;}if(previewTime>=durationMs){cuePlayed=false;if(synchronizedClock)animationClock.scrub(0);else timeMs=0;}emitInitialCue();if(synchronizedClock)return animationClock.play();transport.from=timeMs;transport.to=durationMs;transport.duration=Math.max(1,Math.round(durationMs-timeMs));transport.start();return true;}
-    function reset(){endHistoryGesture();const before=editHistory.snap();retire();recipe=Recipe.initial();timeMs=0;selectedEffect="glow";editHistory.record(before);}
+    function reset(){endHistoryGesture();const before=editHistory.snap();retire();recipe=Recipe.initial();timeMs=0;if(selectedEffect!=="distortion")selectedEffect="glow";editHistory.record(before);}
     function newDraft(){reset();linked=false;sourceRef=null;sourceName="New Effects";displayName=sourceName;catalogTarget="effects-studio";baseline=Recipe.fingerprint(recipe);notice="NEW EFFECTS // LOCAL";editHistory.clearAll();return true;}
     function snapshotToken(){return Recipe.fingerprint({document:currentDocument,source:sourceRef,name:displayName,target:catalogTarget});}
     function loadAsset(entry,action){
@@ -97,7 +97,7 @@ QtObject {
             notice="FINISH CURRENT MOTION BEFORE COMPOSITION LOAD";return false;
         }
         retire();linked=!!incoming.motion;recipe=Recipe.clone(incoming);sourceRef=Recipe.clone(entry.ref);sourceName=entry.name;displayName=sourceName;
-        baseline=Recipe.fingerprint(exportRecipe);catalogTarget="effects-asset:"+entry.ref.id;selectedEffect="glow";timeMs=0;notice="LOADED // R"+entry.ref.revision;editHistory.clearAll();return true;
+        baseline=Recipe.fingerprint(exportRecipe);catalogTarget="effects-asset:"+entry.ref.id;if(selectedEffect!=="distortion")selectedEffect="glow";timeMs=0;notice="LOADED // R"+entry.ref.revision;editHistory.clearAll();return true;
     }
     function acceptArchived(result,submitted){
         if(!result?.published||!result.document||submitted?.domain!==domain||result.published.domain!==domain)return false;

@@ -375,7 +375,8 @@ ProjectorPanelFrame {
         {id: "glitter", label: "Glitter"},
         {id: "wear", label: "Wear"},
         {id: "interaction", label: "Interaction"},
-        {id: "light", label: "Light"}
+        {id: "light", label: "Light"},
+        {id: "distortion", label: "Distortion"}
     ]
     property string selectedEffectModeId: "animation"
     property bool effectsDraftRequested:false
@@ -405,6 +406,7 @@ ProjectorPanelFrame {
             return false;
         if(modeId==="wear")wearDraftRequested=true;
         if(modeId==="light")lightDraftRequested=true;
+        if(modeId==="distortion"){animationDraftRequested=true;effectsDraftRequested=true;}
         selectedEffectModeId = modeId;
         return true;
     }

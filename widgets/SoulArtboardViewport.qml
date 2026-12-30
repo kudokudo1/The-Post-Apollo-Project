@@ -4,6 +4,8 @@ import "SoulTransparencyPaint.js" as Guide
 import "SoulViewGeometry.js" as ViewGeometry
 import "SoulArtworkSamplePolicy.js" as Sample
 import "SoulSparseRegionPolicy.js" as Sparse
+import "SoulMergeTilePolicy.js" as MergeTile
+import "SoulRasterMarkPolicy.js" as RasterMark
 
 // Virtual document math only. Flickable owns the actual scroll ranges. The
 // paint layer contains only viewport-sized intersections and a bounded grid,
@@ -21,7 +23,7 @@ Flickable{
     TapHandler{acceptedDevices:PointerDevice.Stylus|PointerDevice.Airbrush;acceptedButtons:Qt.RightButton|Qt.MiddleButton;enabled:!view.penTestActive&&!!view.penProfile;gesturePolicy:TapHandler.WithinBounds;onTapped:(point,button)=>view.penAction(button)}
     // Optional workspace-owned shortcut routing; standalone callers retain native keys.
     property var toolShortcutHandler:null
-    readonly property string drawingTool:drawingTools?.paneOneActiveButton==="3:1"?(drawingTools.figureMode==="line"?"line":"figure"):({"1:0":"pen","1:1":"pencil","1:2":"brush","1:3":"eraser","1:4":"spray","3:1":"line"})[drawingTools?.paneOneActiveButton]??""
+    readonly property string drawingTool:drawingTools?.paneOneActiveButton==="3:1"?(drawingTools.figureMode==="line"?"line":"figure"):({"1:0":"pen","1:1":"pencil","1:2":"brush","1:3":"eraser","1:4":"spray","1:5":"stamp","3:1":"line"})[drawingTools?.paneOneActiveButton]??""
     readonly property bool brushActive:drawingTool!==""
     readonly property bool selectActive:drawingTools?.paneOneActiveButton==="3:0"
     readonly property bool lassoActive:drawingTools?.paneOneActiveButton==="2:0"
@@ -40,6 +42,44 @@ Flickable{
     property var sampleBinding:null
     property var regionJob:null
     property var hitJob:null
+    property var mergeJob:null
+    property var rasterJob:null
+    function cancelRaster(clearNotice=true){if(!rasterJob&&!doc.pendingRaster)return false;rasterJob=null;if(sampleBinding?.action==="raster-tile"){sampleBinding=null;if(sampler.busy)sampler.retire();}doc.cancelRasterMark();if(clearNotice)doc.notice="RASTER EDIT CANCELLED // NO CHANGE";return true;}
+    function startRaster(r){if(sampler.busy||!doc.rasterSourceValid(r)){doc.cancelRasterMark();doc.notice="RASTER SOURCE OR SAMPLER UNAVAILABLE";return false;}const b=doc.selectedBoard,l=doc.selectedLayer(b),raw=Object.assign({},l,{visible:true,opacity:100,blendMode:"normal",folderId:""});rasterJob={receipt:r,board:b,raw:raw,modified:Object.assign({},raw,{content:raw.content.concat([r.mark])}),x:r.bounds.x,y:r.bounds.y,marks:[],runs:0};return requestRasterTile(false);}
+    function requestRasterTile(after){const j=rasterJob;if(!j||!doc.rasterSourceValid(j.receipt)){cancelRaster(false);doc.notice="RASTER SOURCE CHANGED";return false;}
+        const r=j.receipt,b=r.bounds;if(j.y>=b.y+b.height){rasterJob=null;return doc.finishRasterMark(r,j.marks);}
+        const t={x:j.x,y:j.y,width:Math.min(512,b.x+b.width-j.x),height:Math.min(512,b.y+b.height-j.y)},token=++sampleSequence;
+        sampleBinding={action:"raster-tile",token:token,tile:t,after:after};doc.notice="RASTERIZING ACTUAL PIXELS";if(!sampler.start(token,j.board,[after?j.modified:j.raw],t.width,t.height,false,t.x,t.y)){cancelRaster(false);doc.notice="RASTER SAMPLE REFUSED";return false;}return true;
+    }
+    function acceptRasterTile(receipt,rgba,w,h){const j=rasterJob,t=receipt.tile;if(!j||!doc.rasterSourceValid(j.receipt)||w!==t.width||h!==t.height){cancelRaster(false);doc.notice="RASTER SOURCE CHANGED";return false;}
+        if(!receipt.after){j.before=rgba;return requestRasterTile(true);}
+        const r=j.receipt,result=RasterMark.diff(j.before,rgba,w,h,t.x,t.y,r.width,r.height,r.selectionRuns);j.before=null;
+        if(!result.ok){cancelRaster(false);doc.notice=result.reason+" // NO CHANGE";return false;}
+        for(const m of result.marks){j.marks.push(m);j.runs+=m.runs.length;}
+        if(j.runs>32768||j.marks.length>doc.maxDocumentStrokes||JSON.stringify(j.marks).length>780000){cancelRaster(false);doc.notice="RASTER COMPLEXITY LIMIT // NO CHANGE";return false;}
+        j.x+=w;if(j.x>=r.bounds.x+r.bounds.width){j.x=r.bounds.x;j.y+=h;}Qt.callLater(()=>{if(rasterJob===j)requestRasterTile(false);});return true;
+    }
+    function cancelMerge(clearNotice=true){if(!mergeJob)return false;mergeJob=null;if(sampleBinding?.action==="merge-tile"){sampleBinding=null;if(sampler.busy)sampler.retire();}if(clearNotice)doc.notice="MERGE CANCELLED // NO CHANGE";return true;}
+    function mergeLayers(mode){
+        cancelMerge(false);cancelHit();cancelTiledRegion();cancelBlend();cancelTransformCapture();if(sampler.busy){doc.notice="ARTWORK SAMPLE BUSY";return false;}
+        const r=doc.mergeReceipt(mode);if(!r)return false;const b=doc.selectedBoard;
+        mergeJob={receipt:r,board:b,layers:doc.layerList(b).filter(l=>r.ids.includes(l.id)),x:0,y:0,marks:[],runs:0,tiles:0};return requestMergeTile();
+    }
+    function requestMergeTile(){
+        const j=mergeJob;if(!j||!doc.mergeSourceValid(j.receipt)){cancelMerge(false);doc.notice="MERGE SOURCE CHANGED // NO CHANGE";return false;}
+        const r=j.receipt;if(j.y>=r.height){mergeJob=null;return doc.commitMergedLayers(r,j.marks);}
+        const t={x:j.x,y:j.y,width:Math.min(512,r.width-j.x),height:Math.min(512,r.height-j.y)},token=++sampleSequence;
+        sampleBinding={action:"merge-tile",token:token,tile:t};doc.notice="MERGING ACTUAL PIXELS // TILE "+(j.tiles+1);
+        if(!sampler.start(token,j.board,j.layers,t.width,t.height,r.mode==="visible",t.x,t.y)){cancelMerge(false);doc.notice="MERGE SAMPLE REFUSED // NO CHANGE";return false;}return true;
+    }
+    function acceptMergeTile(t,rgba,w,h){
+        const j=mergeJob;if(!j||!doc.mergeSourceValid(j.receipt)||w!==t.width||h!==t.height){cancelMerge(false);doc.notice="MERGE SOURCE CHANGED // NO CHANGE";return false;}
+        const result=MergeTile.encode(rgba,w,h,t.x,t.y);if(!result.ok){cancelMerge(false);doc.notice=result.reason+" // NO CHANGE";return false;}
+        if(result.mark){j.marks.push(result.mark);j.runs+=result.mark.runs.length;if(j.runs>32768||j.marks.length>doc.maxDocumentStrokes||JSON.stringify(j.marks).length>780000){cancelMerge(false);doc.notice="MERGE RASTER COMPLEXITY LIMIT // NO CHANGE";return false;}}
+        j.tiles++;j.x+=w;if(j.x>=j.receipt.width){j.x=0;j.y+=h;}Qt.callLater(()=>{if(mergeJob===j)requestMergeTile();});return true;
+    }
+    function cancelBlend(){doc.pendingBlend=null;if(sampleBinding?.action==="blend-brush"){sampleBinding=null;if(sampler.busy)sampler.retire();}}
+    function requestBlend(){const r=doc.finishBlend();if(!r)return false;if(sampler.busy){doc.notice="ARTWORK SAMPLE BUSY";return false;}const b=doc.selectedBoard,l=doc.selectedLayer(b),t=r.tile,token=++sampleSequence;const raw=Object.assign({},l,{visible:true,opacity:100,blendMode:"normal",folderId:""});sampleBinding={action:"blend-brush",token:token,receipt:r};doc.notice="BLENDING ACTUAL PIGMENT";if(!sampler.start(token,b,[raw],t.width,t.height,false,t.x,t.y)){sampleBinding=null;doc.notice="BLEND SAMPLE REFUSED";return false;}return true;}
     function cancelHit(){if(hitJob){hitJob=null;if(sampleBinding?.action==="select-hit"){sampleBinding=null;if(sampler.busy)sampler.retire();}}}
     function hitValid(job){const b=doc.selectedBoard;return !!job&&!!b&&job.boardId===b.id&&job.signature===doc.regionSignature(b)&&job.selectedLayerId===b.selectedLayerId&&job.selectedFolderId===b.selectedFolderId&&job.width===doc.boardWidth(b)&&job.height===doc.boardHeight(b)&&selectActive;}
     function selectArtwork(host,p){
@@ -138,6 +178,7 @@ Flickable{
     }
     Connections{
         target:view.doc
+        function onRasterMarkRequested(receipt){view.startRaster(receipt);}
         function onTiledWandResampleRequested(witness){
             if(!view.wandActive)return;
             view.cancelTiledRegion();view.startTiledRegion("wand",witness.x,witness.y,witness.baseRuns);
@@ -146,9 +187,9 @@ Flickable{
         function onRegionContiguousChanged(){view.restartTiledControls();}
         function onRegionOperationChanged(){view.restartTiledControls();}
         function onRegionSampleVisibleChanged(){view.cancelTiledRegion(true);}
-        function onSelectedIdChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();}
+        function onSelectedIdChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);}
     }
-    Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();if(view.drawingTools.paneOneActiveButton==="1:7")view.meshTransformSelection();}}
+    Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);if(view.drawingTools.paneOneActiveButton==="1:7")view.meshTransformSelection();}}
     function sampleArtwork(host,p){
         const b=doc.selectedBoard;if(!b||host.modelData!==b.id)return false;if(regionJob)cancelTiledRegion();if(sampler.busy)return false;
         const q=strokeAt(host,p),w=doc.boardWidth(b),h=doc.boardHeight(b),x=Math.floor(q.x),y=Math.floor(q.y);
@@ -169,6 +210,9 @@ Flickable{
         onCompleted:(token,rgba,w,h)=>{
             const receipt=view.sampleBinding;view.sampleBinding=null;
             if(receipt?.action==="region-tile"&&receipt.token===token){view.acceptRegionTile(receipt,rgba,w,h);return;}
+            if(receipt?.action==="raster-tile"&&receipt.token===token){view.acceptRasterTile(receipt,rgba,w,h);return;}
+            if(receipt?.action==="merge-tile"&&receipt.token===token){view.acceptMergeTile(receipt.tile,rgba,w,h);return;}
+            if(receipt?.action==="blend-brush"&&receipt.token===token){view.doc.acceptBlendSample(receipt.receipt,rgba,w,h);return;}
             if(receipt?.action==="select-hit"&&receipt.token===token){view.acceptHit(rgba,w,h);return;}
             if(receipt?.action==="selection-capture"&&receipt.token===token){view.doc.acceptClipboardCapture(receipt.receipt,rgba,w,h);return;}
             if(!receipt||receipt.token!==token||view.doc.selectedId!==receipt.boardId||view.drawingTools.paneOneActiveButton!==receipt.tool||view.doc.selectedLayer(view.doc.selectedBoard)?.id!==receipt.layerId||(receipt.action!=="eyedropper"&&view.doc.regionSampleVisible!==receipt.useVisible)||(receipt.action==="bucket"&&view.drawingTools.activeStroke.opacity!==receipt.opacity)||JSON.stringify([view.doc.layerList(view.doc.selectedBoard),view.doc.selectedBoard.layerFolders,view.doc.selectedBoard.assetSources])!==receipt.signature||view.doc.boardWidth(view.doc.selectedBoard)!==receipt.width||view.doc.boardHeight(view.doc.selectedBoard)!==receipt.height||JSON.stringify([view.drawingTools.colorDraft.slots,view.drawingTools.colorDraft.activeSlot])!==receipt.inkSignature)return;
@@ -177,15 +221,16 @@ Flickable{
             else if(receipt.action==="bucket"){if(view.drawingTools.colorDraft.selectedAlpha!==0)view.doc.bucket(rgba,w,h,receipt.x,receipt.y,view.drawingTools.colorDraft.selectedHex,receipt.opacity);}
             else {const i=Sample.pixelIndex(receipt.tile,rgba,w,h);if(i<0){view.doc.notice="POINT SAMPLE RECEIPT MISMATCH";return;}view.drawingTools.colorDraft.sampleRgba(rgba[i],rgba[i+1],rgba[i+2],rgba[i+3]);}
         }
-        onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){const tiled=view.sampleBinding.action==="region-tile",hit=view.sampleBinding.action==="select-hit";view.sampleBinding=null;if(tiled)view.cancelTiledRegion();if(hit)view.cancelHit();view.doc.notice=reason;}}
+        onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){const tiled=view.sampleBinding.action==="region-tile",hit=view.sampleBinding.action==="select-hit",merge=view.sampleBinding.action==="merge-tile",raster=view.sampleBinding.action==="raster-tile";view.sampleBinding=null;if(tiled)view.cancelTiledRegion();if(hit)view.cancelHit();if(merge)view.cancelMerge(false);if(raster)view.cancelRaster(false);view.doc.notice=reason;}}
     }
-    GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive||view.textActive||view.selectActive||view.doc.transformDraft||view.sampleBinding?.action==="selection-capture")&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
+    GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive||view.textActive||view.selectActive||view.doc.transformDraft||view.blendActive||view.mergeJob||view.rasterJob||view.sampleBinding?.action==="selection-capture")&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
     readonly property bool handActive:drawingTools?.paneOneActiveButton==="3:6"
+    readonly property bool blendActive:drawingTools?.paneOneActiveButton==="1:6"
     readonly property bool meshToolActive:drawingTools?.paneOneActiveButton==="1:7"
-    readonly property string pendingTool:({"1:5":"Effects","1:6":"Blend"})[drawingTools?.paneOneActiveButton]??""
+    readonly property string pendingTool:""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/paintZoom,(host.y-host.docTop+p.y)/paintZoom);}
-    function startInk(host,p,penPoint=null){if(drawingTool!=="eraser"&&drawingTool!=="figure"&&drawingTools.colorDraft.selectedAlpha===0)return false;const q=strokeAt(host,p);cancelFlick();forceActiveFocus();const stroke=penPoint&&penProfile?penProfile.stroke(drawingTools.activeStroke,penPoint):drawingTools.activeStroke;return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,stroke.thickness,stroke.opacity,drawingTool,drawingTool==="figure"?drawingTools.figureSettings():null);}
+    function startInk(host,p,penPoint=null){if(drawingTool!=="eraser"&&drawingTool!=="figure"&&drawingTools.colorDraft.selectedAlpha===0)return false;const q=strokeAt(host,p);cancelFlick();forceActiveFocus();const stroke=penPoint&&penProfile?penProfile.stroke(drawingTools.activeStroke,penPoint):drawingTools.activeStroke;return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,stroke.thickness,stroke.opacity,drawingTool,drawingTool==="figure"?drawingTools.figureSettings():null,drawingTool==="stamp"?drawingTools.stampSettings():null);}
     function addInk(host,p){const q=strokeAt(host,p),mark=doc.pendingStroke?.mark;if(mark?.tool==="line"&&drawingTools.measurementDraft.angleLock){const endpoint=drawingTools.measurementDraft.constrained(mark.points[0],q.x,q.y,doc.boardWidth(host.board),doc.boardHeight(host.board));doc.appendStroke(endpoint[0],endpoint[1]);}else doc.appendStroke(q.x,q.y);}
     property bool syncingCamera:false
     property bool viewportReady:false
@@ -230,7 +275,7 @@ Flickable{
     contentWidth:Math.max(width,worldWidth);contentHeight:Math.max(height,worldHeight)
     flickableDirection:Flickable.HorizontalAndVerticalFlick
     boundsBehavior:Flickable.StopAtBounds;clip:true
-    interactive:viewRotation===0&&!doc.transformActive
+    interactive:viewRotation===0&&!doc.transformActive&&!view.blendActive
     activeFocusOnTab:true
     function clamp(value,max){return Math.max(0,Math.min(value,Math.max(0,max)));}
     function inverseScreen(px,py){return ViewGeometry.rotateAround(px,py,width,height,-viewRotation);}
@@ -297,8 +342,8 @@ Flickable{
     function fitDocument(){const b=ViewGeometry.bounds(doc.documentWidth,doc.documentHeight,viewRotation);return zoomCenter(Math.min(width/b.width,height/b.height));}
     function spawnHere(name){const p=logicalAt(width/2,height/2);return doc.spawn(p.x,p.y,120,name);}
     function createCanvas(width,height,metadata,name,skyGuide=null,guideOpacity=null){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide,guideOpacity);}
-    function undoEdit(){sampleBinding=null;return doc.undoEdit();}
-    function redoEdit(){sampleBinding=null;return doc.redoEdit();}
+    function undoEdit(){if(rasterJob)return cancelRaster();sampleBinding=null;return doc.undoEdit();}
+    function redoEdit(){if(rasterJob)return cancelRaster();sampleBinding=null;return doc.redoEdit();}
     function cancelTransformCapture(){if(sampleBinding?.action==="selection-capture"&&sampleBinding.receipt?.action==="transform"){sampleBinding=null;if(sampler.busy)sampler.retire();}return doc.cancelTransform();}
     function deselectRegion(){
         cancelTransformCapture();
@@ -308,6 +353,9 @@ Flickable{
         return doc.clearRegion();
     }
     Keys.onPressed:event=>{
+        if(rasterJob&&event.key===Qt.Key_Escape){view.cancelRaster();event.accepted=true;return;}
+        if(mergeJob&&event.key===Qt.Key_Escape){view.cancelMerge();event.accepted=true;return;}
+        if((doc.pendingBlend||sampleBinding?.action==="blend-brush")&&event.key===Qt.Key_Escape){view.cancelBlend();doc.notice="";event.accepted=true;return;}
         if(doc.transformDraft&&event.key===Qt.Key_Escape){view.cancelTransformCapture();event.accepted=true;return;}
         if(doc.transformDraft&&event.key===Qt.Key_Return){doc.applyTransform();event.accepted=true;return;}
         if(view.toolShortcutHandler&&view.toolShortcutHandler(event))return;
@@ -446,7 +494,7 @@ Flickable{
                         MouseArea{
                             id:grip
                             objectName:"soulArtboardGrip_"+boardHost.modelData
-                            anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true;enabled:!view.doc.transformActive&&!view.brushActive&&!view.handActive&&!view.selectActive&&!view.eyedropperActive&&!view.regionActive&&!view.measurementActive&&!view.textActive&&!view.meshToolActive&&view.pendingTool===""
+                            anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true;enabled:!view.doc.transformActive&&!view.brushActive&&!view.handActive&&!view.selectActive&&!view.eyedropperActive&&!view.regionActive&&!view.measurementActive&&!view.textActive&&!view.blendActive&&!view.meshToolActive&&view.pendingTool===""
                             cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
                             property point start:Qt.point(0,0)
                             property point initial:Qt.point(0,0)
@@ -467,7 +515,7 @@ Flickable{
                         MouseArea{
                             id:mouseInk
                             objectName:"soulBrushMouse_"+boardHost.modelData
-                            anchors.fill:parent;enabled:view.brushActive
+                            anchors.fill:parent;enabled:!view.doc.transformActive&&view.brushActive
                             acceptedButtons:Qt.LeftButton;preventStealing:true
                             cursorShape:Qt.CrossCursor
                             property bool drawing:false
@@ -530,6 +578,17 @@ Flickable{
                             onPositionChanged:mouse=>{if(pressed)moveTo(mouse.x,mouse.y);}
                             onReleased:mouse=>{moveTo(mouse.x,mouse.y);initial=null;}
                             onCanceled:{if(initial)view.doc.updateTransform({dx:initial.dx,dy:initial.dy});initial=null;}
+                        }
+                        MouseArea{
+                            id:blendMouse;objectName:"soulBlendBrushMouse";anchors.fill:parent;z:5;enabled:boardHost.selected&&view.blendActive&&!view.doc.transformActive;acceptedButtons:Qt.LeftButton;preventStealing:true;cursorShape:Qt.CrossCursor
+                            property bool blending:false
+                            onPressed:mouse=>{if(sampler.busy){view.doc.notice="ARTWORK SAMPLE BUSY";return;}view.cancelFlick();view.forceActiveFocus();const p=view.strokeAt(boardHost,Qt.point(mouse.x,mouse.y));blending=view.doc.beginBlend(p.x,p.y,view.drawingTools.activeStroke.thickness,view.drawingTools.activeStroke.opacity);}
+                            onPositionChanged:mouse=>{if(pressed&&blending){const p=view.strokeAt(boardHost,Qt.point(mouse.x,mouse.y));view.doc.appendBlend(p.x,p.y);}}
+                            onReleased:mouse=>{if(blending){const p=view.strokeAt(boardHost,Qt.point(mouse.x,mouse.y));view.doc.appendBlend(p.x,p.y);blending=false;view.requestBlend();}blending=false;}
+                            onCanceled:{view.cancelBlend();blending=false;}
+                        }
+                        SoulBlendStrokeOverlay{
+                            anchors.fill:parent;z:4;receipt:boardHost.selected?view.doc.pendingBlend:null;zoom:view.paintZoom;panX:boardHost.x-boardHost.docLeft;panY:boardHost.y-boardHost.docTop
                         }
                         SoulMeshHandles{
                             anchors.fill:parent;z:6;visible:boardHost.selected&&view.doc.transformActive&&view.doc.transformDraft?.mode==="mesh"

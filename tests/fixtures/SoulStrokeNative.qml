@@ -72,7 +72,7 @@ ShellRoot{
       if(h.click(h.get("soulArtboardTab_square-1")))h.step++;return;}
    if(h.step===18){if(!h.require(a.selectedId==="square-1"&&d.activeStroke.thickness===h.snapshot.toolThickness,"return tab preserves active tool settings"))return;if(h.click(h.get("soulArtboardControlsClose")))h.step++;return;}
    if(h.step===19){if(h.click(h.get("soulRailTool_settings")))h.step++;return;}
-   if(h.step===20){if(h.click(h.get("soulLayoutSelectRail_upper-2"))&&h.click(h.get("soulLayoutPane_1"))&&h.click(h.get("soulLayoutPlacePane")))h.step++;return;}
+   if(h.step===20){d.setRailVisible("upper-2",true);if(h.click(h.get("soulLayoutSelectRail_upper-2"))&&h.click(h.get("soulLayoutPane_1"))&&h.click(h.get("soulLayoutPlacePane")))h.step++;return;}
    if(h.step===21){if(!h.require(d.paneLocation(1)==="upper-2"&&Math.abs(pane(1).width-410)<2,"independent length transfers onto horizontal destination"))return;h.drag(h.get("soulPaneEnd_1"),-35,0);h.step++;return;}
    if(h.step===22){if(!h.require(Math.abs(pane(1).width-375)<2&&d.fixedPaneExtent(1)===375&&d.paneOneActiveButton==="0:0","horizontal independent end drag, stable tool"))return;console.info("SOUL_STROKE_NATIVE_PASS pane_gap=1 independent_end=3 retained_neighbors=1 manager_left=1 empty_tabs=1 fader_px6=2 thickness=1 opacity=1 indicator=1 tool_state=1 tab_state=1 no_artboard_mutation=1");Qt.quit();}
   }

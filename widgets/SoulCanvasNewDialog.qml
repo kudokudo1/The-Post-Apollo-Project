@@ -58,21 +58,7 @@ Item{
     clip:true
     Rectangle{anchors.fill:parent;color:Colors.black;opacity:.99}
     PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:1}
-    component Combo:Controls.ComboBox{
-        id:box
-        font.pixelSize:10;leftPadding:3;rightPadding:14;topPadding:0;bottomPadding:0
-        background:Rectangle{color:Colors.dark;border.color:box.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-        contentItem:GohuText{text:box.displayText;color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;leftPadding:box.leftPadding}
-        indicator:GohuText{x:box.width-width-1;width:12;height:box.height;text:"⮟";color:Colors.rose;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
-        delegate:Controls.ItemDelegate{
-            required property int index
-            required property string modelData
-            objectName:box.objectName+"Option_"+index
-            width:box.popup.width;height:27;text:modelData
-            highlighted:box.highlightedIndex===index
-        }
-        popup.width:Math.max(150,width)
-    }
+    component Combo:SoulCanvasCombo{}
     GohuText{
         id:heading;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:5
         height:15;text:"PROJECTS";color:Colors.yellow;font.pixelSize:12
@@ -184,7 +170,7 @@ Item{
             Row{
                 width:parent.width;height:25;spacing:3
                 GohuText{width:142;height:parent.height;text:"BASIC COLOR EXPRESSION";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
-                Combo{objectName:"soulNewColorExpression";width:Math.max(0,parent.width-145);height:parent.height;model:["RGB","CMYK (intent only)","Grayscale (intent only)"];currentIndex:["RGB","CMYK","Grayscale"].indexOf(root.colorExpression);onActivated:index=>root.colorExpression=["RGB","CMYK","Grayscale"][index]}
+                Combo{objectName:"soulNewColorExpression";width:Math.max(0,parent.width-145);height:parent.height;model:["RGB","CMYK (intent only)","Grayscale (intent only)"];starGroups:[[Colors.red,Colors.green,Colors.blue],[Colors.cyan,Colors.magenta,Colors.yellow],[Colors.white,"#808080",Colors.black]];currentIndex:["RGB","CMYK","Grayscale"].indexOf(root.colorExpression);onActivated:index=>root.colorExpression=["RGB","CMYK","Grayscale"][index]}
             }
             GohuText{width:parent.width;text:root.colorExpression==="RGB"?"RGB display rendering":root.colorExpression+" metadata only • RGB preview";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
             Item{width:parent.width;height:7}

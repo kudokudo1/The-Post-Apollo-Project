@@ -162,7 +162,8 @@ def document(obj):
         ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0;text_ids=set();text_chars=0
         next_text=integer(obj.get("nextTextId",1),1,1000000000)
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId") if k in layer))
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType") if k in layer))
+            if "storageType" in layer:need(layer["storageType"]=="raster","INVALID_LAYER_STORAGE")
             if "locked" in layer:need(type(layer["locked"]) is bool,"INVALID_LAYER_LOCK")
             if "folderId" in layer:need(isinstance(layer["folderId"],str) and layer["folderId"] in folder_ids,"INVALID_LAYER_FOLDER")
             if "blendMode" in layer:need(layer["blendMode"] in ("normal","darken","multiply","color-burn","linear-burn","subtract","lighten","screen","color-dodge","glow-dodge","add","add-glow","overlay","soft-light","hard-light","difference","vivid-light"),"INVALID_BLEND_MODE")
@@ -176,15 +177,16 @@ def document(obj):
             image_count=0;has_stroke=False
             for mark in records:
                 need(isinstance(mark,dict),"CONTENT_NOT_SUPPORTED")
+                if layer.get("storageType")=="raster":need(mark.get("kind") in ("raster-cut","raster-patch","raster-keep"),"RASTER_LAYER_REQUIRES_PIXELS")
                 if mark.get("kind")=="image":
                     need(obj["version"]==2 and image_count==0 and not has_stroke,"CONTENT_NOT_SUPPORTED")
                     image_record(mark);images+=1;image_count+=1
                 elif mark.get("kind")=="stroke":
-                    stroke_record(mark,bw,bh);need(not image_count or mark.get("tool")!="eraser","IMAGE_ERASER_NOT_SUPPORTED");strokes+=1;points+=len(mark["points"]);has_stroke=True
+                    stroke_record(mark,bw,bh);strokes+=1;points+=len(mark["points"]);has_stroke=True
                 elif mark.get("kind")=="region-fill":
                     region_record(mark);runs+=len(mark["runs"]);strokes+=1;has_stroke=True
                 elif mark.get("kind") in ("raster-patch","raster-cut","raster-keep"):
-                    raster_record(mark);need(mark["kind"]=="raster-patch" or not image_count,"IMAGE_CUT_NOT_SUPPORTED");runs+=len(mark["runs"]);strokes+=1;has_stroke=True
+                    raster_record(mark);runs+=len(mark["runs"]);strokes+=1;has_stroke=True
                 elif mark.get("kind")=="text":
                     text_record(mark);need(mark["id"] not in text_ids and int(mark["id"][5:])<next_text,"INVALID_TEXT_ID");text_ids.add(mark["id"]);text_chars+=len(mark["text"].encode("utf-16-le"))//2;strokes+=1;has_stroke=True
                 else:raise Refused("CONTENT_NOT_SUPPORTED")
@@ -251,8 +253,9 @@ def text_record(value):
 def stroke_record(value,w,h):
     fields=("kind","color","width","opacity","points","tool") if "tool" in value else ("kind","color","width","opacity","points")
     if value.get("tool")=="figure":fields+=("figure",)
+    if value.get("tool")=="stamp":fields+=("stamp",)
     exact(value,fields)
-    need(value.get("tool","pencil") in ("pen","pencil","brush","eraser","spray","line","figure"),"CONTENT_NOT_SUPPORTED")
+    need(value.get("tool","pencil") in ("pen","pencil","brush","eraser","spray","line","figure","stamp"),"CONTENT_NOT_SUPPORTED")
     need(value["kind"]=="stroke" and isinstance(value["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",value["color"]))
     integer(value["width"],1,200);integer(value["opacity"],1,100)
     points=value["points"];need(isinstance(points,list) and 1<=len(points)<=MAX_STROKE_POINTS,"DRAWING_LIMIT")
@@ -263,6 +266,15 @@ def stroke_record(value,w,h):
         need(len(points)>=2 and (f["mode"] in ("polyline","continuous-curve") or len(points)==2),"INVALID_FIGURE_POINTS")
         integer(f["sides"],3,64);integer(f["starPoints"],3,32);integer(f["inner"],10,95);integer(f["bendA"],-100,100);integer(f["bendB"],-100,100)
         integer(f["strokeAlpha"],0,255);integer(f["fillAlpha"],0,255);need(type(f["fill"]) is bool and (not f["fill"] or f["mode"] in ("rectangle","ellipse","polygon","star")) and isinstance(f["fillHex"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",f["fillHex"]),"INVALID_FIGURE_STYLE")
+    if value.get("tool")=="stamp":
+        import math
+        r=value["stamp"];exact(r,("shape","spacing","density","scatter","rotation","jitter","followPath","inkAlpha","seed"))
+        need(r["shape"] in ("circle","diamond","star","cross","ring") and type(r["followPath"]) is bool,"INVALID_STAMP")
+        integer(r["spacing"],10,200);integer(r["density"],1,4);integer(r["scatter"],0,100);integer(r["rotation"],-180,180);integer(r["jitter"],0,180);integer(r["inkAlpha"],1,255);integer(r["seed"],1,2147483647)
+        for point in points:
+            need(isinstance(point,list) and len(point)==2);finite(point[0],0,MAX_WORLD);finite(point[1],0,MAX_WORLD)
+        travel=sum(math.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(points,points[1:]))
+        need((1+math.floor((travel+1e-8)/max(1,value["width"]*r["spacing"]/100)))*r["density"]<=2048,"STAMP_COUNT_LIMIT")
     # Existing marks may extend past a subsequently shrunken canvas; the real
     # renderer clips at board edges rather than deleting the original artwork.
     for point in points:

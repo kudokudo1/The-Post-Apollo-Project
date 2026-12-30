@@ -1,6 +1,7 @@
 import QtQuick
 import "SoulFolderPolicy.js" as Folders
 import "SoulTextPolicy.js" as TextPolicy
+import "SoulStampBrushPolicy.js" as Stamp
 // Paint actual ordered document layers. This is reused by the artboard and
 // miniature; the owner supplies exact content and admitted local asset sources.
 Item{
@@ -11,7 +12,7 @@ Item{
     required property real zoom
     property real offsetX:0
     property real offsetY:0
-    property int sourceLimit:4096
+    property int sourceLimit:8192
     property string objectPrefix:"soulArtboard"
     property var pendingStroke:null
     property var pendingGradient:null
@@ -34,19 +35,25 @@ Item{
             x:root.blending?-width-2:0;y:0;width:parent.width;height:parent.height
             visible:(root.isolatedLayer?modelData.visible:Folders.visible(root.compositionBoard,modelData))&&(!root.blending||modelData.opacity>0)
             opacity:root.blending?1:modelData.opacity/100
-            readonly property bool renderReady:{if(!visible||opacity===0)return true;for(let i=0;i<images.count;i++){const item=images.itemAt(i);if(!item||item.status!==Image.Ready)return false;}return !strokePaint.active||strokePaint.item?.paintReady===true;}
+            readonly property bool imagesReady:{for(let i=0;i<images.count;i++){const item=images.itemAt(i);if(!item||item.status!==Image.Ready)return false;}return true;}
+            readonly property bool renderReady:!visible||opacity===0||imagesReady&&(!strokePaint.active||strokePaint.item?.paintReady===true)
+            onImagesReadyChanged:strokePaint.item?.invalidatePaint()
             Repeater{
                 id:images
                 model:layerHost.modelData.content.filter(mark=>mark.kind==="image")
                 Image{
                     required property var modelData
                     objectName:root.objectPrefix+"Image_"+modelData.sha256
-                    source:root.board?.assetSources?.[modelData.sha256]??""
+                    source:layerHost.visible&&layerHost.opacity>0?(root.board?.assetSources?.[modelData.sha256]??""):""
                     asynchronous:true;cache:false;smooth:true
                     x:-root.offsetX;y:-root.offsetY
                     width:modelData.width*root.zoom;height:modelData.height*root.zoom
-                    sourceSize.width:Math.min(root.sourceLimit,modelData.width);sourceSize.height:Math.min(root.sourceLimit,modelData.height)
-                    fillMode:Image.Stretch;visible:status===Image.Ready
+                    // Full source at 1:1; bounded mip-like source size below that.
+                    readonly property real decodeScale:Math.min(1,root.sourceLimit/Math.max(modelData.width,modelData.height),Math.pow(2,Math.ceil(Math.log2(Math.max(root.zoom,1/128)))))
+                    sourceSize.width:Math.max(1,Math.ceil(modelData.width*decodeScale));sourceSize.height:Math.max(1,Math.ceil(modelData.height*decodeScale))
+                    fillMode:Image.Stretch;visible:false
+                    onStatusChanged:strokePaint.item?.invalidatePaint()
+                    onSourceChanged:strokePaint.item?.invalidatePaint()
                 }
             }
             Loader{
@@ -55,7 +62,7 @@ Item{
                 readonly property var marks:layerHost.modelData.content.filter(mark=>mark.kind==="stroke"||mark.kind==="region-fill"||mark.kind==="text"||mark.kind==="raster-patch"||mark.kind==="raster-cut"||mark.kind==="raster-keep")
                 readonly property var pending:root.pendingStroke?.boardId===root.board?.id&&root.pendingStroke?.layerId===layerHost.modelData.id?root.pendingStroke.mark:null
                 readonly property var gradient:root.pendingGradient?.boardId===root.board?.id&&root.pendingGradient?.layerId===layerHost.modelData.id&&Math.hypot(root.pendingGradient.end[0]-root.pendingGradient.start[0],root.pendingGradient.end[1]-root.pendingGradient.start[1])>=1?{kind:"region-fill",runs:root.pendingGradient.runs,paint:{kind:"gradient",colorA:root.pendingGradient.colorA,colorB:root.pendingGradient.colorB,opacity:root.pendingGradient.opacity,start:root.pendingGradient.start,end:root.pendingGradient.end}}:null
-                active:layerHost.visible&&layerHost.opacity>0&&(marks.length>0||pending!==null||gradient!==null)
+                active:layerHost.visible&&layerHost.opacity>0&&(images.count>0||marks.length>0||pending!==null||gradient!==null)
                 sourceComponent:Canvas{
                     id:ink
                     objectName:root.objectPrefix+"StrokePaint_"+layerHost.modelData.id
@@ -103,6 +110,20 @@ Item{
                             while(next<=travel+len){const t=(next-travel)/len;stamp(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t);next+=spacing;}
                             travel+=len;
                         }
+                    }
+                    function stampBrush(ctx,m){
+                        const p=m.stamp,plan=Stamp.plan(m.points,m.width,p);if(!plan)return;
+                        const r=m.width*scale/2;ctx.save();ctx.globalCompositeOperation="source-over";ctx.globalAlpha=m.opacity/100*p.inkAlpha/255;ctx.fillStyle=m.color;
+                        for(const s of plan){
+                            const x=s.x*scale-panX,y=s.y*scale-panY;if(x+r<0||x-r>width||y+r<0||y-r>height)continue;
+                            ctx.save();ctx.translate(x,y);ctx.rotate(s.angle);ctx.beginPath();
+                            if(p.shape==="circle")ctx.arc(0,0,r,0,Math.PI*2);
+                            else if(p.shape==="ring"){ctx.arc(0,0,r*.78,0,Math.PI*2);ctx.strokeStyle=m.color;ctx.lineWidth=r*.44;ctx.stroke();ctx.restore();continue;}
+                            else if(p.shape==="cross"){const a=r*.28;const pts=[[-a,-r],[a,-r],[a,-a],[r,-a],[r,a],[a,a],[a,r],[-a,r],[-a,a],[-r,a],[-r,-a],[-a,-a]];for(let i=0;i<pts.length;i++){const q=pts[i];if(i===0)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1]);}ctx.closePath();}
+                            else{const count=p.shape==="star"?8:4;for(let i=0;i<count;i++){const angle=i*2*Math.PI/count-Math.PI/2,rr=p.shape==="star"&&i%2?r*.32:r;if(i===0)ctx.moveTo(Math.cos(angle)*rr,Math.sin(angle)*rr);else ctx.lineTo(Math.cos(angle)*rr,Math.sin(angle)*rr);}ctx.closePath();}
+                            ctx.fill();ctx.restore();
+                        }
+                        ctx.restore();
                     }
                     function regionFill(ctx,m){
                         const p=m.paint;ctx.globalCompositeOperation="source-over";ctx.globalAlpha=p.opacity/100;
@@ -205,8 +226,10 @@ Item{
                         // Reject marks outside this clipped viewport; no document-size bitmap.
                         let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
                         for(const p of m.points){const x=p[0]*scale-panX,y=p[1]*scale-panY;left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
-                        if(right+radius<0||left-radius>width||bottom+radius<0||top-radius>height)return;
+                        const pad=m.tool==="stamp"?radius*(1+m.stamp.scatter/100):radius;
+                        if(right+pad<0||left-pad>width||bottom+pad<0||top-pad>height)return;
                         const tool=m.tool??"pencil";
+                        if(tool==="stamp"){stampBrush(ctx,m);return;}
                         if(tool==="spray"){ctx.globalCompositeOperation="source-over";ctx.fillStyle=m.color;spray(ctx,m);return;}
                         ctx.globalCompositeOperation=tool==="eraser"?"destination-out":"source-over";
                         ctx.strokeStyle=m.color;ctx.fillStyle=m.color;
@@ -228,6 +251,9 @@ Item{
                     }
                     onPaint:{
                         const ctx=getContext("2d");ctx.clearRect(0,0,width,height);
+                        if(!layerHost.imagesReady)return;
+                        ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
+                        for(let i=0;i<images.count;i++){const item=images.itemAt(i),m=item.modelData;ctx.drawImage(item,-panX,-panY,m.width*scale,m.height*scale);}
                         for(const m of marks)mark(ctx,m);
                         if(preview)mark(ctx,preview);if(gradientPreview)mark(ctx,gradientPreview);
                         ctx.globalAlpha=1;renderedRevision=paintRevision;

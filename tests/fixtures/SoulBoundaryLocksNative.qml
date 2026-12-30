@@ -59,7 +59,7 @@ ShellRoot{
             if(h.phase===5){const c=h.cases[h.index],i=h.get(c.name);if(!h.check(h.shape()!==h.before&&h.click(i,Qt.MiddleButton)&&i.locked,"unlocked drag changes actual layout, relock "+c.key))return;
                 h.index++;h.phase=h.index<h.cases.length?1:6;return;}
             if(h.phase===6){
-                const i=h.get("soulPaneEnd_3");if(!h.check(h.click(i,Qt.MiddleButton)&&i.locked&&d.setExtent("upper-2",100)&&d.movePane(3,"upper-2",0)&&d.setPaneExtent(3,225),"actual lock follows pane identity to horizontal rail"))return;
+                const i=h.get("soulPaneEnd_3");if(!h.check(h.click(i,Qt.MiddleButton)&&i.locked&&d.setRailVisible("upper-2",true)&&d.setExtent("upper-2",100)&&d.movePane(3,"upper-2",0)&&d.setPaneExtent(3,225),"actual lock follows pane identity to horizontal rail"))return;
                 h.phase++;return;
             }
             if(h.phase===7){

@@ -49,7 +49,8 @@ ShellRoot {
                 const entry=h.sequence[h.index];if(!h.check(input.keyClick(entry[0],Qt.NoModifier,0),"native key event delivered to actual panel"))return;
                 if(!h.check(layout.paneOneActiveButton===entry[1],"actual keyboard tool "+entry[0]+" expected "+entry[1]+" actual "+layout.paneOneActiveButton))return;
                 if(entry[1]==="3:4"&&!h.check(v.protractorActive&&v.pendingTool==="","actual merged Protractor is active, not pending"))return;
-                if(entry[1]==="1:5"&&!h.check(v.pendingTool==="Effects","named decoration pending, no fake operation"))return;
+                if(entry[1]==="1:5"&&!h.check(v.drawingTool==="stamp"&&v.brushActive,"actual Effects repeat-stamp tool"))return;
+                if(entry[1]==="3:2"&&!h.check(v.textActive,"actual editable Text tool"))return;
                 if(++h.index===h.sequence.length)h.phase++;return;
             }
             if(h.phase===2){
@@ -58,7 +59,7 @@ ShellRoot {
                 if(!h.check(layout.paneOneActiveButton==="3:1","explicit choice resets cycle to Figure"))return;
                 h.before=JSON.stringify(doc.boards);
                 for(const k of [Qt.Key_J,Qt.Key_K,Qt.Key_F])input.keyClick(k,Qt.NoModifier,0);
-                if(!h.check(layout.paneOneActiveButton==="3:1"&&JSON.stringify(doc.boards)===h.before,"unimplemented operations never invoke fake mutations"))return;
+                if(!h.check(layout.paneOneActiveButton==="1:7"&&JSON.stringify(doc.boards)===h.before&&!doc.transformDraft,"actual Mesh/Move without selection cannot mutate artwork"))return;
                 input.keyClick(Qt.Key_R,Qt.NoModifier,0);
                 if(!h.check(doc.cameraRotation===30&&JSON.stringify(doc.boards)===h.before,"R changes camera only"))return;
                 if(!h.check(layout.shortcutDraft.rebind("rotate-view",Qt.Key_Q,Qt.NoModifier),"actual Rotate command rebind"))return;
@@ -84,8 +85,10 @@ ShellRoot {
                 if(!h.check(folder&&records.length===1&&records[0].id===folder&&h.count()===1,"real atomic folder and selected layer, stroke retained"))return;
                 h.before=JSON.stringify(doc.boards);
                 input.keyClick(Qt.Key_C,Qt.ControlModifier,0);input.keyClick(Qt.Key_E,Qt.ControlModifier,0);
+                if(!h.check(JSON.stringify(doc.boards)===h.before,"clipboard/merge without eligible selection or lower layer do not mutate"))return;
                 input.keyClick(Qt.Key_N,Qt.ControlModifier|Qt.ShiftModifier,0);
-                if(!h.check(JSON.stringify(doc.boards)===h.before,"unimplemented clipboard/merge/raster commands do not mutate"))return;
+                if(!h.check(doc.selectedLayer(doc.selectedBoard).storageType==="raster"&&h.count()===0,"actual Raster command"))return;
+                input.keyClick(Qt.Key_Z,Qt.ControlModifier,0);if(!h.check(h.count()===1,"undo Raster creation restores editing layer"))return;
                 inside.forceActiveFocus();inside.cursorPosition=inside.length;h.phase++;return;
             }
             if(h.phase===4){

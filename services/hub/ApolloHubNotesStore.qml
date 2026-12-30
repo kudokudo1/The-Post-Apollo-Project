@@ -44,7 +44,7 @@ Scope {
     readonly property bool recoveryStatusBusy: recoveryStatusPendingHash!==""
     readonly property var recoveryStatus: recoveryStatusEvidence
     readonly property bool canCheckRecoveryStatus:
-        !authority.busy && !recoveryStatusBusy && !captureReviewBusy && !destinationReviewBusy && !enrollmentBusy && !historyBusy && !recoveryPreviewBusy && !historyAuditBusy && !recoveryPlanBusy && !recoveryTargetBusy
+        !authority.busy && !recoveryStatusBusy && !captureReviewBusy && !destinationReviewBusy && !enrollmentBusy && !historyBusy && !recoveryPreviewBusy && !historyAuditBusy && !recoveryPlanBusy && !recoveryTargetBusy && !recoveryCopyReviewBusy && !recoveryCandidateReviewBusy
         && (storageState==="ready" || storageState==="empty")
         && /^(ABSENT|[0-9a-f]{64})$/.test(sourceHash)
     property string captureReviewPendingHash: ""
@@ -225,6 +225,8 @@ Scope {
     readonly property bool recoveryTargetBusy:recoveryTargetPending!==""
     readonly property bool canReviewRecoveryTarget:canBuildRecoveryPlan&&recoveryPlanEvidence?.status==="VERIFIED_PLAN"
     function clearRecoveryTarget() {
+        recoveryCopyReviewEvidence=null;recoveryCopyReviewHold=false;
+        recoveryCandidateReviewEvidence=null;recoveryCandidateReviewHold=false;
         recoveryTargetEvidence=null;
         recoveryTargetUnconfirmed=false;
     }
@@ -234,6 +236,38 @@ Scope {
         recoveryTargetPending=recoveryPlanEvidence.planSha256;
         if(!authority.requestRecoveryTargetPicker()) {
             recoveryTargetPending="";recoveryTargetUnconfirmed=true;return false;
+        }
+        return true;
+    }
+    property bool recoveryCopyReviewBusy:false
+    property bool recoveryCopyReviewHold:false
+    property var recoveryCopyReviewEvidence:null
+    property bool recoveryCandidateReviewBusy:false
+    property bool recoveryCandidateReviewHold:false
+    property var recoveryCandidateReviewEvidence:null
+    readonly property bool canAcknowledgeCopyReview:canReviewRecoveryTarget&&recoveryTargetEvidence?.status==="VERIFIED_TARGET"
+    readonly property bool canCheckDetachedCandidate:canReviewRecoveryTarget&&["VERIFIED_TARGET","EXISTING_TARGET"].includes(recoveryTargetEvidence?.status)
+    function acknowledgeCopyReview() {
+        if(!canAcknowledgeCopyReview)return false;
+        recoveryCopyReviewEvidence=null;recoveryCopyReviewHold=false;
+        const p=recoveryPlanEvidence.plan,t=recoveryTargetEvidence;
+        const selection={generation:p.generation,receiptSha256:p.receiptSha256,
+            enrollmentReceiptSha256:p.enrollmentReceiptSha256,auditAnchor:p.auditAnchor};
+        recoveryCopyReviewBusy=true;
+        if(!authority.request("pc_recovery_copy_review",sourceHash,{selection:selection,planSha256:recoveryPlanEvidence.planSha256,
+            target:t.target,targetSha256:t.targetSha256,expectedCandidateReceiptSha256:t.expectedCandidateReceiptSha256,acknowledged:true})) {
+            recoveryCopyReviewBusy=false;recoveryCopyReviewHold=true;return false;
+        }
+        return true;
+    }
+    function checkDetachedCandidate() {
+        if(!canCheckDetachedCandidate)return false;
+        recoveryCandidateReviewEvidence=null;recoveryCandidateReviewHold=false;
+        const t=recoveryTargetEvidence;
+        recoveryCandidateReviewBusy=true;
+        if(!authority.request("pc_recovery_candidate_status",sourceHash,{target:t.target,targetSha256:t.targetSha256,
+            expectedCandidateReceiptSha256:t.expectedCandidateReceiptSha256})) {
+            recoveryCandidateReviewBusy=false;recoveryCandidateReviewHold=true;return false;
         }
         return true;
     }
@@ -512,11 +546,30 @@ Scope {
                 });
                 return;
             }
+            if(operation==="pc_recovery_copy_review") {
+                if(!notes.recoveryCopyReviewBusy)return;
+                notes.recoveryCopyReviewBusy=false;
+                if(error!==""||data?.status!=="REVIEW_ACKNOWLEDGED"||
+                    data.review.targetSha256!==notes.recoveryTargetEvidence?.targetSha256) {
+                    notes.recoveryCopyReviewHold=true;return;
+                }
+                notes.recoveryCopyReviewEvidence=data;
+                return;
+            }
+            if(operation==="pc_recovery_candidate_status") {
+                if(!notes.recoveryCandidateReviewBusy)return;
+                notes.recoveryCandidateReviewBusy=false;
+                if(error!==""||!["NOT_PRESENT","VERIFIED_IMPORT_REVIEW"].includes(data?.status)) {
+                    notes.recoveryCandidateReviewHold=true;return;
+                }
+                notes.recoveryCandidateReviewEvidence=data;
+                return;
+            }
             if(operation==="pc_recovery_target_review") {
                 const digest=notes.recoveryTargetPending;
                 notes.recoveryTargetPending="";
                 if(digest===""||digest!==notes.recoveryPlanEvidence?.planSha256)return;
-                if(error!==""||data?.status!=="VERIFIED_TARGET"||data.target.planSha256!==digest) {
+                if(error!==""||!["VERIFIED_TARGET","EXISTING_TARGET"].includes(data?.status)||data.target.planSha256!==digest) {
                     notes.recoveryTargetUnconfirmed=true;return;
                 }
                 notes.recoveryTargetEvidence=data;

@@ -311,12 +311,12 @@ function validRecoveryPlan(data,expected,request) {
 
 
 function validRecoveryTarget(data,request) {
-    if(!data||!request||Object.keys(data).sort().join(",")!=="canDelete,canMaterialize,canRestore,canWrite,owner,status,target,targetSha256,version"
+    if(!data||!request||Object.keys(data).sort().join(",")!=="canDelete,canMaterialize,canRestore,canWrite,expectedCandidateReceiptSha256,owner,status,target,targetSha256,version"
         ||data.version!==1||data.owner!=="notes"||data.canMaterialize!==false||data.canRestore!==false
         ||data.canWrite!==false||data.canDelete!==false)return false;
-    if(data.status==="HOLD")return data.target===null&&data.targetSha256===null;
+    if(data.status==="HOLD")return data.target===null&&data.targetSha256===null&&data.expectedCandidateReceiptSha256===null;
     const t=data.target;
-    if(data.status!=="VERIFIED_TARGET"||!t||!/^[0-9a-f]{64}$/.test(data.targetSha256)
+    if(!["VERIFIED_TARGET","EXISTING_TARGET"].includes(data.status)||!t||!/^[0-9a-f]{64}$/.test(data.targetSha256)||!/^[0-9a-f]{64}$/.test(data.expectedCandidateReceiptSha256)
         ||Object.keys(t).sort().join(",")!=="candidateName,directoryIdentity,mode,path,planSha256,preserveCurrent,preserveHistory,requiredBytes,version"
         ||t.version!==1||t.mode!=="DETACHED_TARGET_REVIEW_ONLY"||t.planSha256!==request.planSha256
         ||t.path!==request.path||!validDestinationPath(t.path)||t.candidateName!=="notes-recovery-"+t.planSha256
@@ -325,4 +325,28 @@ function validRecoveryTarget(data,request) {
     return !!id&&Object.keys(id).sort().join(",")==="device,filesystem,inode,mountId"
         &&["device","inode","mountId"].every(k=>typeof id[k]==="string"&&/^[0-9]{1,20}$/.test(id[k]))
         &&["ext2","ext3","ext4","btrfs","xfs","f2fs","zfs","vfat","exfat","ntfs3"].includes(id.filesystem);
+}
+
+function validCopyReview(data,request) {
+    if(!data||!request||Object.keys(data).sort().join(",")!=="canDelete,canImport,canMaterialize,canRestore,canWrite,owner,review,reviewSha256,status,version"
+        ||data.version!==1||data.owner!=="notes"||["canDelete","canImport","canMaterialize","canRestore","canWrite"].some(k=>data[k]!==false))return false;
+    if(data.status==="HOLD")return data.review===null&&data.reviewSha256===null;
+    const r=data.review;
+    return data.status==="REVIEW_ACKNOWLEDGED"&&!!r&&/^[0-9a-f]{64}$/.test(data.reviewSha256)
+        &&Object.keys(r).sort().join(",")==="expectedCandidateReceiptSha256,mode,planSha256,preserveCurrent,preserveHistory,requiresSeparateApproval,targetSha256,version"
+        &&r.version===1&&r.mode==="DETACHED_COPY_REVIEW_ONLY"&&r.planSha256===request.planSha256
+        &&r.targetSha256===request.targetSha256&&r.expectedCandidateReceiptSha256===request.expectedCandidateReceiptSha256
+        &&r.preserveCurrent===true&&r.preserveHistory===true&&r.requiresSeparateApproval===true;
+}
+function validCandidateReview(data,request) {
+    if(!data||!request||Object.keys(data).sort().join(",")!=="canDelete,canImport,canMaterialize,canRestore,canWrite,candidateReceiptSha256,owner,status,summary,version"
+        ||data.version!==1||data.owner!=="notes"||["canDelete","canImport","canMaterialize","canRestore","canWrite"].some(k=>data[k]!==false))return false;
+    if(["HOLD","NOT_PRESENT"].includes(data.status))return data.candidateReceiptSha256===null&&data.summary===null;
+    const s=data.summary;
+    const bounded=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
+    return data.status==="VERIFIED_IMPORT_REVIEW"&&data.candidateReceiptSha256===request.expectedCandidateReceiptSha256
+        &&!!s&&Object.keys(s).sort().join(",")==="assetBytes,assets,folders,notes,references,snapshotBytes,snapshotSha256,sourceSchema"
+        &&bounded(s.notes,100)&&bounded(s.folders,100)&&bounded(s.assets,64)&&bounded(s.assetBytes,16777216)
+        &&bounded(s.references,64)&&bounded(s.sourceSchema,4)&&bounded(s.snapshotBytes,33554432)&&s.snapshotBytes>0
+        &&/^[0-9a-f]{64}$/.test(s.snapshotSha256);
 }

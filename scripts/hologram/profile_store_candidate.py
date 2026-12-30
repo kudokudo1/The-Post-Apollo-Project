@@ -806,7 +806,8 @@ def publish_loadout(root,state,raw,request):
     if source is not None:
         require(valid_ref(source,LOADOUT_DOMAIN),"INVALID_SOURCE_REFERENCE")
         old=loads.get(source["id"],[])
-        require(source==loadout_contract.factory_ref(sys.modules[__name__]) or (old and old[-1]==source),"STALE_SOURCE")
+        builtin=source["id"]==loadout_contract.FACTORY_ID
+        require((builtin and source==loadout_contract.factory_ref(sys.modules[__name__])) or (old and old[-1]==source),"STALE_SOURCE")
         prior=get_package(root,state,source)
         if draft["version"] in (1,2):
             require(prior["version"] in (1,2),"INVALID_LOADOUT_ORIGIN")

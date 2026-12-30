@@ -39,6 +39,19 @@ class ArchiveTests(unittest.TestCase):
                         {"id":"../escape"},{"id":owner.ORIGINAL}):
             with self.assertRaises(owner.Rejected):archive.run(self.request(**changes))
             self.assertFalse(self.path.exists())
+    def test_missing_factory_does_not_hide_existing_user_archive(self):
+        original=archive.run(self.request())
+        with patch.object(owner.look_contract,"SEED",Path(self.temp.name)/"missing-factory.json"):
+            snapshot=self.read()
+            self.assertEqual(snapshot["factoryStatus"],"unavailable")
+            self.assertEqual(snapshot["factoryLoadouts"],[])
+            self.assertEqual(snapshot["userStatus"],"ready")
+            self.assertEqual(snapshot["user"][0]["ref"],original["published"])
+            new=archive.run(self.request(id="another-preset"))
+            self.assertEqual(new["snapshot"]["userStatus"],"ready")
+            self.assertEqual(len(new["snapshot"]["user"]),2)
+        self.assertEqual(self.read()["factoryStatus"],"ready")
+        self.assertEqual(len(self.read()["factoryLoadouts"]),1)
     def test_save_as_revision_and_stale_rejection(self):
         before=self.request()
         one=archive.run(before)

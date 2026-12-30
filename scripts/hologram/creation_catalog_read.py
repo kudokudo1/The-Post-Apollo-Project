@@ -85,8 +85,15 @@ def snapshot(fixture_root=None):
             loadouts = []
             status = "unavailable"
             reason = archive_reason(exc)
+    # Factory is read-only optional packaged data, not the authority for
+    # existing user-owned Archive receipts. Report missing/invalid separately.
+    try:
+        factory=[profiles.loadout_contract.factory_entry(profiles)]
+        factory_status="ready"
+    except (profiles.Rejected,OSError,KeyError,TypeError):
+        factory=[];factory_status="unavailable"
     return {"ok": True, "catalogSha256": browse["catalogSha256"],
-            "bundled": bundled, "user": user, "looks":looks, "forms":forms, "loadouts":loadouts, "factoryLoadouts":[profiles.loadout_contract.factory_entry(profiles)], "userStatus": status,
+            "bundled": bundled, "user": user, "looks":looks, "forms":forms, "loadouts":loadouts, "factoryLoadouts":factory, "factoryStatus":factory_status, "userStatus": status,
             "archiveReceipt":receipt,"archiveReason":reason}
 
 

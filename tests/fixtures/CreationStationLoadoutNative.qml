@@ -95,8 +95,14 @@ ShellRoot {
             }
             case 6:{
                 if(!surface.loadoutActive||surface.selectedModeId!=="palette")return;
-                const palette=h.find(surface,"creationStationPaletteDraft");
-                if(!h.check(palette?.loadoutBound&&!surface.loadoutDirty,"bound exact clean editor"))return;
+                // The Palette owner is a QtObject in a lifetime Loader, not
+                // a visual child. Use the same actual owner as the editor.
+                const palette=surface.paletteDraftLoader.item;
+                if(!h.check(!!palette,"loaded Palette owner"))return;
+                if(!h.check(palette.loadoutBound,"exact saved source binding"))return;
+                if(!h.check(!surface.loadoutDirty,"loaded draft is clean"))return;
+                if(!h.check(Object.keys(surface.loadoutEntry.document.palette).every(k=>palette.document.palette[k]===surface.loadoutEntry.document.palette[k]),
+                    "exact source palette values"))return;
                 if(!h.check(h.click(h.find(surface,"creationStationSwatch_blue"))&&palette.editHsv(.11,.9,.8),"actual editor palette edit"))return;
                 h.changedBlue=palette.document.palette.blue;
                 if(!h.check(surface.loadoutDirty&&h.click(h.find(surface,"creationStationMode_saved")),"dirty draft Library"))return;

@@ -369,7 +369,8 @@ def save_loadout(path,request):
     draft=None if editing or starter else owner.loadout_contract.normalize(request["draft"],owner,False)
     source=request["sourceRef"];expected=request["expected"]
     if editing or starter:owner.require(source is not None,"INVALID_LOADOUT_ORIGIN")
-    factory=source==owner.loadout_contract.factory_ref(owner)
+    factory=type(source) is dict and source.get("id")==owner.loadout_contract.FACTORY_ID
+    if factory:owner.require(source==owner.loadout_contract.factory_ref(owner),"UNKNOWN_ORIGINAL_REFERENCE")
     if factory:owner.require(starter,"INVALID_LOADOUT_ORIGIN")
     if factory:owner.require(owner.display_key(title)!=owner.display_key(owner.loadout_contract.FACTORY_TITLE),"IMMUTABLE_FACTORY")
     owner.require(source is None or owner.valid_ref(source,owner.LOADOUT_DOMAIN),"INVALID_SOURCE_REFERENCE")
@@ -402,7 +403,8 @@ def save_loadout(path,request):
 def open_loadout(path,request):
     owner.require(owner.keys(request,"operation","ref") and owner.valid_ref(request["ref"],owner.LOADOUT_DOMAIN),"INVALID_LOADOUT_REFERENCE")
     ref=request["ref"]
-    if ref==owner.loadout_contract.factory_ref(owner):
+    if ref["id"]==owner.loadout_contract.FACTORY_ID:
+        owner.require(ref==owner.loadout_contract.factory_ref(owner),"UNKNOWN_ORIGINAL_REFERENCE")
         return {"ok":True,"entry":{**owner.loadout_contract.factory_entry(owner),"document":owner.loadout_contract.factory_document(owner)}}
     owner.require(inspect_path(path),"ARCHIVE_STORAGE_MISSING")
     state=owner.run(path,{"operation":"state"})

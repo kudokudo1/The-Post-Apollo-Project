@@ -1,10 +1,30 @@
 import QtQuick
+import "SoulLayoutPreferencePolicy.js" as LayoutPolicy
 
-// Soul's one local session layout owner. No system bindings, executable
+// Soul's one local layout owner. Typed workspace preferences are exported
+// separately from session tools, artwork, and shortcuts. No system bindings, executable
 // definitions, external actions or global appearance writes are admitted.
 QtObject {
     id:draft
     readonly property SoulColorDraft colorDraft: SoulColorDraft {}
+    // Only fields admitted by the exact versioned layout schema.
+    readonly property string layoutSnapshotText:LayoutPolicy.encode(snapshotLayout())??""
+    signal layoutResetRequested()
+    function snapshotLayout(){
+        return {version:1,placements:copy(placements),visibility:copy(visibility),extents:copy(extents),
+            panePlacements:copy(panePlacements),paneVisibility:copy(paneVisibility),paneWeights:copy(paneWeights),
+            paneExtents:copy(paneExtents),paneModes:copy(paneModes),scrollbarModes:copy(scrollbarModes),
+            hideSingleTab:hideSingleTab,autoHideTabs:autoHideTabs,pane6ListScrollbarMode:pane6ListScrollbarMode};
+    }
+    function applyLayout(record){
+        const v=LayoutPolicy.normalize(record);
+        if(!v)return false; // validate whole record before any owner mutation
+        placements=v.placements;visibility=v.visibility;extents=v.extents;
+        panePlacements=v.panePlacements;paneVisibility=v.paneVisibility;paneWeights=v.paneWeights;
+        paneExtents=v.paneExtents;paneModes=v.paneModes;scrollbarModes=v.scrollbarModes;
+        hideSingleTab=v.hideSingleTab;autoHideTabs=v.autoHideTabs;pane6ListScrollbarMode=v.pane6ListScrollbarMode;
+        return true;
+    }
     readonly property SoulShortcutDraft shortcutDraft: SoulShortcutDraft {}
     readonly property var rails:[
         {id:"upper-1",label:"TOP 1",horizontal:true,min:18,max:180,initial:26},
@@ -135,5 +155,5 @@ QtObject {
         const list=toolsFor(target),next=list.indexOf(id)+delta;
         return next>=0&&next<list.length&&moveTool(id,target,next);}
     function showAll(){visibility=defaultVisibility();}
-    function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};hideSingleTab=false;autoHideTabs=false;panePlacements=defaultPanePlacements();paneVisibility=defaultPaneVisibility();paneWeights=defaultPaneWeights();paneExtents=defaultPaneExtents();}
+    function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};hideSingleTab=false;autoHideTabs=false;panePlacements=defaultPanePlacements();paneVisibility=defaultPaneVisibility();paneWeights=defaultPaneWeights();paneExtents=defaultPaneExtents();paneModes={1:1,2:1,3:1,4:1,5:1,6:1};pane6ListScrollbarMode="overflow";layoutResetRequested();}
 }

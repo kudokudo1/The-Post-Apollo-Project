@@ -7,6 +7,7 @@ Item {
     id:root
     objectName:"soulWorkspace"
     required property var draft
+    property var layoutPreferences:null
     required property bool editorOpen
     required property var artboardDraft
     required property var canvasArchive
@@ -254,7 +255,7 @@ Item {
                 objectName:"soulSettingsPanel"
                 anchors.fill:parent;active:root.editorOpen
                 sourceComponent:SoulLayoutEditor{
-                    draft:root.draft;canvasDoc:root.artboardDraft;externalScrollbars:true
+                    draft:root.draft;canvasDoc:root.artboardDraft;layoutPreferences:root.layoutPreferences;externalScrollbars:true
                     onDoneRequested:{root.editorRequested(false);central.forceActiveFocus();}
                 }
             }

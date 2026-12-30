@@ -1,0 +1,54 @@
+const assert=require('node:assert/strict'),p=require('../../widgets/SoulLayoutPreferencePolicy.js')
+const clone=x=>JSON.parse(JSON.stringify(x))
+const defaults={
+ version:1,
+ placements:{'upper-1':['artboard','settings','help'],'upper-2':['back'],'left-outer':[],'left-inner':['workspace'],'right-inner':['show-all'],'right-outer':[]},
+ visibility:{'upper-1':true,'upper-2':true,'left-outer':true,'left-inner':true,'right-inner':true,'right-outer':true},
+ extents:{'upper-1':26,'upper-2':22,'left-outer':40,'left-inner':48,'right-inner':48,'right-outer':28},
+ panePlacements:{'upper-1':[],'upper-2':[],'left-outer':[1],'left-inner':[2,3,4],'right-inner':[5,6],'right-outer':[]},
+ paneVisibility:{1:true,2:true,3:true,4:true,5:true,6:true},
+ paneWeights:{1:1000,2:500,3:250,4:250,5:250,6:750},
+ paneExtents:{1:480,2:null,3:null,4:null,5:null,6:null},
+ paneModes:{1:1,2:1,3:1,4:1,5:1,6:1},
+ scrollbarModes:{vertical:'always',horizontal:'always'},hideSingleTab:false,autoHideTabs:false,pane6ListScrollbarMode:'overflow'
+}
+const a=clone(defaults);a.extents['upper-2']=100;a.extents['left-inner']=180;a.visibility['right-outer']=false
+a.placements['upper-1']=['settings','artboard'];a.placements['right-inner']=['help','show-all'];a.placements['upper-2']=[]
+a.panePlacements['left-inner']=[4,2];a.panePlacements['upper-2']=[3];a.paneVisibility[5]=false
+a.paneExtents[3]=225;a.paneExtents[4]=198;a.paneModes[3]=2;a.paneModes[6]=3
+a.paneWeights[2]=450;a.paneWeights[4]=300;a.scrollbarModes.horizontal='fade';a.hideSingleTab=true;a.autoHideTabs=true;a.pane6ListScrollbarMode='always'
+assert.deepEqual(p.decode(p.encode(a)),a)
+const normalized=p.normalize(a);normalized.panePlacements['upper-2'].push(4);assert.deepEqual(a.panePlacements['upper-2'],[3])
+for(const mutate of [
+ v=>v.version=2,
+ v=>v.extents['upper-2']=181,
+ v=>v.extents['left-inner']=17,
+ v=>v.panePlacements['upper-1']=[3],
+ v=>v.panePlacements['upper-2']=[],
+ v=>v.panePlacements['upper-2']=['3'],
+ v=>v.paneVisibility[5]='false',
+ v=>v.paneExtents[3]=4097,
+ v=>v.paneExtents[3]=0,
+ v=>v.paneWeights[3]=251,
+ v=>v.paneWeights[2]=0,
+ v=>v.paneModes[3]=3,
+ v=>v.placements['left-outer']=['help'],
+ v=>v.placements['left-outer']=['unknown'],
+ v=>delete v.extents['right-inner'],
+ v=>v.extents.other=22,
+ v=>v.scrollbarModes.horizontal='hidden',
+ v=>v.pane6ListScrollbarMode='hidden',
+ v=>v.hideSingleTab=1,
+ v=>v.artwork={text:'not layout'},
+ v=>v.hotkeys={},
+ v=>v.strokeByTool={}
+]){
+ const b=clone(a);mutate(b);assert.equal(p.normalize(b),null);assert.equal(p.encode(b),null)
+}
+assert.equal(p.decode('{malformed'),null)
+assert.equal(p.decode(' '.repeat(p.MAX_TEXT+1)),null)
+assert.equal(p.decode('null'),null)
+assert.equal(p.decode('[]'),null)
+const hidden=clone(defaults);Object.keys(hidden.visibility).forEach(k=>hidden.visibility[k]=false)
+assert.deepEqual(p.normalize(hidden),hidden) // recovery button remains independent; do not force a rail visible
+console.log('SOUL_LAYOUT_PREFERENCE_POLICY_PASS exact bounded versioned layout, individual pane IDs/order/sizes/modes, no content, hidden rails and malformed refusal')

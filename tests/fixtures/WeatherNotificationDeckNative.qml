@@ -1,10 +1,14 @@
 import QtQuick
 import Quickshell
 import qs.services.notifications
+import qs.components as Components
 import "modules" as Modules
 import "widgets/notifications"
 ShellRoot {
     id:h
+    // URI import must resolve exactly as in live shell and Hub; local
+    // directory discovery in a fixture is not enough.
+    Components.WeatherNotificationDeck{visible:false;snapshot:null}
     property int step:0
     property int ticks:0
     property bool waiting:false
@@ -51,10 +55,11 @@ ShellRoot {
     Timer{interval:300;repeat:true;running:true;onTriggered:{
         if(h.waiting)return;if(++h.ticks>160){h.fail("timeout");return;}
         const s=NotificationsService;if(!s.historyReady||!s.policyReady)return;
-        if(h.step===0){s.normalTimeoutMs=30000;weather.ready=true;h.step++;return;}
+        if(h.step===0){if(h.ticks<10)return; // let the legacy module startup test card settle before our observation
+            s.normalTimeoutMs=30000;weather.ready=true;h.step++;return;}
         if(h.step===1){
             const report=h.deck(popup,"popupWeatherDeck","weather"),history=h.deck(hub,"hubWeatherDeck","weather");
-            if(!report||!history||!h.check(report,"weather")||!h.check(history,"weather"))return;
+            if(!report||!history||!h.check(report,"weather")||!h.check(history,"weather")){if(h.ticks%10===0)console.info("WEATHER_DECK_WAIT",!!report,!!history,report?.width,history?.width,report&&h.check(report,"weather"),history&&h.check(history,"weather"),s.notifications.count);return;}
             const rows=[];for(let i=0;i<s.notifications.count;i++)if(s.notifications.get(i).sourceId==="weather-brief")rows.push(s.notifications.get(i));
             if(rows.length!==1||rows[0].metrics.weatherCode!==296||rows[0].metrics.temperatureF!==71){h.fail("typed actual producer receipt");return;}
             h.capture(report.parent.parent.parent,"weather-popup-normal",2);return;}

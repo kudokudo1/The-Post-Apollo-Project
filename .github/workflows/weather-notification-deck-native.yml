@@ -4,6 +4,7 @@ on:
     paths:
       - 'services/notifications/Weather*'
       - 'components/WeatherNotificationDeck.qml'
+      - 'components/qmldir'
       - 'modules/Notifications.qml'
       - 'widgets/notifications/NotificationsHubW.qml'
       - 'tests/notifications/test_weather_notification_presentation.py'

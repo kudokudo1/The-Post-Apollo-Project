@@ -303,6 +303,9 @@ Rectangle {
     // Optional authored visual preview palette. Null preserves all existing
     // callers. No interaction, availability, selected state or request changes.
     property var authoredStateColors: null
+    // Opt-in, owner-scoped FX; null leaves every existing button unchanged.
+    property var eventFx: null
+    readonly property var eventGlowRecipe: eventFx?.target === actionButton ? eventFx.activeGlow : null
     readonly property string authoredPaintState: pressed ? "press"
         : hovered ? "hover" : (selected || cursorPrimaryNotActivated) ? "" : "idle"
     function authoredPaint(plane, fallback) {
@@ -369,7 +372,7 @@ Rectangle {
         ? (moldedInksActive && !moldedStateGlowUsesConfiguredColors ? (redActionFace ? destructiveColor : Colors.yellow) : hoverContentGlowColor)
         : idleContentGlowColor
 
-    readonly property color contentGlowColor: authoredPaint("glow",
+    readonly property color contentGlowColor: eventGlowRecipe ? eventGlowRecipe.color : authoredPaint("glow",
         redDismissHeld ? Colors.red
         : keepAvailableLabelInks && available
         ? idleContentGlowColor : stateContentGlowColor)
@@ -389,7 +392,7 @@ Rectangle {
         moldedKeyUnpowered && !keepVerifiedMoldedGlow ? 0.0
         : !available && !keepVerifiedMoldedGlow && unavailableContentGlowOpacity >= 0.0
         ? unavailableContentGlowOpacity
-        : stateContentGlowOpacity
+        : (eventGlowRecipe ? eventGlowRecipe.opacity : stateContentGlowOpacity)
 
     readonly property color softGlowColor: authoredPaint("rim",
         redDismissHeld ? Colors.red

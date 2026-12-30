@@ -17,7 +17,10 @@ ShellRoot{
   implicitWidth:70;implicitHeight:70;color:"transparent"
   SoulDock{id:dock;menuOpen:window.menuOpen;onToggleRequested:window.toggle()}
  }
- SoulW{id:window;screen:Quickshell.screens[0];frameColor:dock.frameColor}
+ // A bounded viewport is intentional for this scroll stress test. Set the
+ // host geometry before the workspace initializes; changing it just before
+ // open would preserve the existing pan rather than test initial centering.
+ SoulW{id:window;screen:Quickshell.screens[0];frameColor:dock.frameColor;implicitWidth:580;implicitHeight:420}
  function find(item,name){if(!item)return null;if(item.objectName===name)return item;for(const c of item.children||[]){const m=find(c,name);if(m)return m;}return null;}
  function require(ok,label){if(!ok){console.error("SOUL_SCROLL_FAIL",label);Qt.callLater(()=>Qt.exit(1));}return ok;}
  function click(item,x,y){
@@ -39,13 +42,18 @@ ShellRoot{
    const get=n=>h.find(window.contentItem,n);
    const work=get("soulWorkspace"),d=window.layoutDraft;
    if(h.step===0){h.capture(dock,"soul-diagonal-dock");return;}
-   if(h.step===1){window.implicitWidth=580;window.implicitHeight=420;if(h.click(dock.buttonItem))h.step++;return;}
+   if(h.step===1){if(h.click(dock.buttonItem))h.step++;return;}
    if(!work)return;
    const central=get("soulCentralWorkspace"),area=get("soulWorkspaceViewportArea"),view=get("soulWorkspaceViewport"),v=get("soulWorkspaceVerticalBar"),b=get("soulWorkspaceHorizontalBar");
    if(h.step===2){
     if(!h.require(v.visible&&b.visible&&v.scrollable&&b.scrollable&&v.flickable===view&&b.flickable===view
       &&v.visibilityMode==="persistent"&&b.visibilityMode==="persistent"&&v.x>=area.x+area.width&&b.y>=area.y+area.height&&v.y+v.height<=b.y
-      &&view.contentWidth===960&&view.contentHeight===720&&get("soulWorkspaceSquare").width===120&&Math.abs(get("soulWorkspaceSquare").mapToItem(view,60,60).x-view.width/2)<2&&Math.abs(get("soulWorkspaceSquare").mapToItem(view,60,60).y-view.height/2)<2&&get("soulRailTool_settings").labelText==="⚙"&&!get("soulSettingsRecoveryButton").visible,"default actual bars, gutter, bounded workspace, gear on top"))return;
+      &&view.contentWidth===960&&view.contentHeight===720&&get("soulWorkspaceSquare").width===120&&Math.abs(get("soulWorkspaceSquare").mapToItem(view,60,60).x-view.width/2)<2&&Math.abs(get("soulWorkspaceSquare").mapToItem(view,60,60).y-view.height/2)<2&&get("soulRailTool_settings").labelText==="⚙"&&!get("soulSettingsRecoveryButton").visible,"default actual bars, gutter, bounded workspace, gear on top "+JSON.stringify({
+      visible:[v.visible,b.visible],scrollable:[v.scrollable,b.scrollable],mode:[v.visibilityMode,b.visibilityMode],
+      box:[view.width,view.height,view.contentWidth,view.contentHeight,view.contentX,view.contentY],
+      gutter:[v.x,area.x+area.width,b.y,area.y+area.height,v.y+v.height],
+      center:[get("soulWorkspaceSquare").mapToItem(view,60,60).x,get("soulWorkspaceSquare").mapToItem(view,60,60).y],
+      gear:get("soulRailTool_settings").labelText,recovery:get("soulSettingsRecoveryButton").visible})))return;
     h.capture(get("soulWidgetFrame"),"soul-diagonal-workspace");return;
    }
    if(h.step===3){if(h.require(h.click(v,v.width/2,v.height-1)&&h.click(b,b.width-1,b.height/2),"actual end track pointers"))h.step++;return;}

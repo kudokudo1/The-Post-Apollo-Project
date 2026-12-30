@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Native source-aware material catalog with actual 2D and 3D pixel witnesses."""
 import os,tempfile
+from collections import Counter
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
@@ -83,12 +84,20 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
         listing=find(frame,"creationStationMaterialCatalogScroll")
         ids=[v["id"] for v in draft.property("presets").toVariant()]
         for _ in range(24):
+            # A click while a native Flickable is still moving stops the
+            # gesture rather than selecting. Measure the settled row.
+            for _settle in range(20):
+                if not listing.property("moving"):break
+                QTest.qWait(50)
             candidate=frame.findChild(QObject,"creationStationTexturePreset_"+name) or visual_find(frame,"creationStationTexturePreset_"+name)
             top=listing.mapToScene(QPointF(0,0)).y();bottom=top+listing.height()
             if candidate is not None:
                 y=candidate.mapToScene(QPointF(candidate.width()/2,candidate.height()/2)).y()
                 if top+2<y<bottom-2:
-                    click(candidate);return
+                    click(candidate)
+                    if draft.property("selectedPresetId")==name:return
+                    QTest.qWait(120)
+                    continue
                 wheel(listing,120 if y<=top else -120)
             else:
                 wheel(listing,120 if ids.index(name)*26<listing.property("contentY") else -120)
@@ -99,7 +108,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     flat_images=[];mesh_images=[]
     for name,pattern in zip(names,expected):
         select_preset(name)
-        assert draft.property("selectedPresetId")==name and draft.property("originPresetId")==name
+        assert draft.property("selectedPresetId")==name and draft.property("originPresetId")==name,(name,draft.property("selectedPresetId"),draft.property("originPresetId"))
         assert recipe()["layers"][0]["pattern"]==pattern
         assert "SOURCE" in find(frame,"creationStationMaterialCatalogSource").property("text")
         img=image();capture(img,name+"-flat.png")
@@ -127,6 +136,54 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
         click(slider,slider.width()*.64,slider.height()/2)
         capture(image(),name+"-tilt.png")
         click(flat)
+    # Original copper progression: actual slider ink changes, not just
+    # metadata. Compare measured RGB warmth/green balance through patina.
+    select_preset("copper")
+    copper=recipe()["layers"][0]
+    assert copper["oxidation"]==0 and copper["pixelArt"] is False
+    fresh=image();capture(fresh,"copper-fresh.png")
+    def color_balance(img):
+        # specimen interior away from any frame chrome
+        samples=[img.pixelColor(x,y) for y in range(10,img.height()-10,4) for x in range(10,img.width()-10,4)]
+        return sum(c.red()-c.green() for c in samples)/len(samples)
+    oxid=find(build,"creationStationTextureSlider_oxidation")
+    click(oxid,oxid.width()*.5,oxid.height()/2)
+    halfway=image();capture(halfway,"copper-half.png")
+    assert 350<recipe()["layers"][0]["oxidation"]<650 and changed(fresh,halfway)>100
+    click(oxid,oxid.width()*.98,oxid.height()/2)
+    patina=image();capture(patina,"copper-patina.png")
+    assert recipe()["layers"][0]["oxidation"]>850 and changed(halfway,patina)>100
+    assert color_balance(fresh)>25 and color_balance(halfway)<color_balance(fresh) and color_balance(patina)<-20
+    pixel=find(build,"creationStationCopperPixelArt");click(pixel)
+    pixelated=image();capture(pixelated,"copper-pixel.png")
+    assert recipe()["layers"][0]["pixelArt"] and changed(patina,pixelated)>100
+    def dominant_tile(img,horizontal):
+        runs=Counter()
+        for line in range(12,(img.height() if horizontal else img.width())-12,7):
+            pixels=[img.pixel(k,line) if horizontal else img.pixel(line,k)
+                for k in range(6,(img.width() if horizontal else img.height())-6)]
+            lengths=[];n=1
+            for a,b in zip(pixels,pixels[1:]):
+                if a==b:n+=1
+                else:lengths.append(n);n=1
+            lengths.append(n)
+            runs.update(v for v in lengths[1:-1] if v>=3)
+        return runs.most_common(1)[0][0]
+    tile_x,tile_y=dominant_tile(pixelated,True),dominant_tile(pixelated,False)
+    assert abs(tile_x-tile_y)<=1,(tile_x,tile_y)
+    click(pixel);assert not recipe()["layers"][0]["pixelArt"]
+    click(relief)
+    actual=find(specimen,"creationStationMaterialRelief")
+    scene=actual.property("scene").toVariant()
+    assert scene and any(e.get("vertexColors") for e in scene["elements"])
+    oxid=find(build,"creationStationTextureSlider_oxidation")
+    green_mesh=image()
+    click(oxid,oxid.width()*.01,oxid.height()/2)
+    fresh_mesh=image();capture(fresh_mesh,"copper-3d-fresh.png")
+    assert changed(green_mesh,fresh_mesh)>50 and color_balance(fresh_mesh)>color_balance(green_mesh)
+    click(flat)
+    assert draft.property("originPresetId")=="copper"
+    select_preset("copper");assert recipe()["layers"][0]==copper
     # Editable copy of an actual source; reloading source restores its exact
     # immutable recipe. Paper can go from a flat sheet to real crinkle.
     select_preset("paper")

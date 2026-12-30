@@ -11,7 +11,7 @@ test("exact legacy grain snapshot becomes same versioned grain layer",()=>{
     assert.deepEqual(copy(policy.normalize(current)),current);
 });
 test("typed bounded layers accept source and generator patterns and exact independent copies",()=>{
-    assert.deepEqual(copy(policy.patterns),["grain","fibers","waves","cells","speckles","scratches","drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black","caustics","paint","leopard","zebra","tiger","cow"]);
+    assert.deepEqual(copy(policy.patterns),["grain","fibers","waves","cells","speckles","scratches","drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black","caustics","paint","leopard","zebra","tiger","cow","copper"]);
     const source={version:1,layers:[{id:"layer-2",pattern:"fibers",density:1000,strength:0,mottle:600,angle:359,opacity:0},
         {id:"layer-3",pattern:"cells",density:500,strength:900,mottle:0,angle:0,opacity:1000}]};
     const normalized=policy.normalize(source);
@@ -34,9 +34,9 @@ test("reject unknown optical claims, malformed inputs, out of range or duplicate
 test("real presets produce independent bounded version 2 starting recipes",()=>{
     const original=policy.layer("layer-1","grain",75,110,40,0,1000);
     const ids=copy(policy.presets).map(p=>p.id);
-    assert.deepEqual(ids,["plastic","fur","sand","metal","water","shallow-water","paint","leopard","zebra","tiger","cow","honeycomb","viscous-drip","wood","rubber","aluminum","leather","paper","apollo-purple-plastic","post-apollo-black-plastic"]);
+    assert.deepEqual(ids,["plastic","fur","sand","metal","water","shallow-water","paint","leopard","zebra","tiger","cow","honeycomb","viscous-drip","wood","rubber","aluminum","leather","paper","apollo-purple-plastic","post-apollo-black-plastic","copper"]);
     const docs=ids.map(id=>copy(policy.preset(id,original)));
-    assert.equal(new Set(docs.map(d=>JSON.stringify(d))).size,20);
+    assert.equal(new Set(docs.map(d=>JSON.stringify(d))).size,21);
     for(const d of docs)assert.deepEqual(copy(policy.normalize(d)),d);
     assert.deepEqual(docs[0],copy(policy.normalize({density:75,strength:110,mottle:40})));
     const altered={...docs[1].layers[0],scale:301};
@@ -49,4 +49,14 @@ test("real presets produce independent bounded version 2 starting recipes",()=>{
     const edited=policy.preset("wood",original);edited.layers[0].density=0;
     assert.notEqual(policy.preset("wood",original).layers[0].density,0);
     assert.equal(policy.normalize({version:1,layers:[{id:"layer-1",pattern:"drips",density:100,strength:100,mottle:100,angle:0,opacity:1000}]}),null);
+});
+
+test("copper retains independent oxidation and procedural pixel style only on its typed layer",()=>{
+    const c=policy.preset("copper",policy.layer("layer-1","grain",75,110,40,0,1000));
+    c.layers[0].oxidation=537;c.layers[0].pixelArt=true;
+    assert.deepEqual(copy(policy.normalize(c)),copy(c));
+    for(const change of [{oxidation:1001},{pixelArt:1},{pattern:"wood"}])
+        assert.equal(policy.normalize({version:2,layers:[{...c.layers[0],...change}]}),null);
+    const {oxidation,...missing}=c.layers[0];
+    assert.equal(policy.normalize({version:2,layers:[missing]}),null);
 });

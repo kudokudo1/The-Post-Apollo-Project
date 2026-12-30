@@ -60,6 +60,7 @@ function pigment(hue,saturation,value) {
 function paintColor(layer) {return pigment(layer.tintHue,layer.tintStrength/1000,layer.strength/1000);}
 function baseColor(layer) {
     if(layer.pattern==="paint")return paintColor(layer);
+    if(layer.pattern==="copper")return copperColorAt(layer,0,0);
     if(animalPrint(layer.pattern))return animalBase(layer);
     const tint=layer.tintStrength/1000,rich=pigment(layer.tintHue,.85,.72);
     const natural={drips:[.72,.42,.10],wood:[.53,.32,.15],rubber:[.18,.19,.20],
@@ -111,7 +112,7 @@ function pebble(x,y,seed) {
 }
 function smoothStep(a,b,x){return smooth(clamp((x-a)/(b-a),0,1));}
 function animalPrint(pattern){return ["leopard","zebra","tiger","cow"].includes(pattern);}
-function colorField(pattern){return animalPrint(pattern)||pattern==="wood"||pattern==="paper";}
+function colorField(pattern){return animalPrint(pattern)||pattern==="wood"||pattern==="paper"||pattern==="copper";}
 function animalBase(layer) {
     const natural={leopard:[.82,.56,.28],zebra:[.94,.92,.86],tiger:[.91,.52,.10],cow:[.93,.90,.84]};
     const custom=pigment(layer.tintHue,.78,.83),t=layer.tintStrength/1000*.64;
@@ -221,7 +222,35 @@ function paperColorAt(layer,x,y) {
     const tone=.97-.18*F.crease*contrast+.045*(F.fiber-.5)+.06*(F.height-.5);
     return base.map(c=>clamp(c*tone,0,1));
 }
+// Original seeded mineral pigment field, not extracted game art or a
+// measured metal/chemical model. Patina coverage progresses continuously,
+// with oxidized brown transition and irregular turquoise surface patches.
+function copperPixelStep(layer) {
+    return clamp(.085*(layer.scale/100)/(0.65+layer.density/1000),.035,.30);
+}
+function copperColorAt(layer,x,y) {
+    const scale=layer.scale/100,d=layer.density/1000,variation=layer.mottle/1000,
+        strength=layer.strength/1000,seed=layer.seed,p=layer.oxidation/1000;
+    if(layer.pixelArt){
+        const step=copperPixelStep(layer);
+        x=(Math.floor(x/step)+.5)*step;y=(Math.floor(y/step)+.5)*step;
+    }
+    const f=(2.7+4.0*d)/scale,u=x*f,v=y*f;
+    const patch=.69*noise(u,v,seed)+.21*noise(u*2.2,v*2.2,seed+19)
+        +.10*noise(u*4.8,v*4.8,seed+31);
+    const threshold=patch*.82+.09;
+    const green=smoothStep(threshold-.12,threshold+.16,p);
+    const brown=smoothStep(threshold*.42-.08,threshold*.42+.18,p)*(1-green);
+    const fine=noise(u*8.1,v*8.1,seed+43),grain=noise(u*15,v*3.7,seed+79);
+    const warm=[.88,.45,.23],weathered=[.43,.245,.16],teal=[.19,.56,.46];
+    const shadow=(patch-.5)*(.14+.44*variation)*strength+(fine-.5)*.14*strength+(grain-.5)*.08*strength;
+    const tone=mix(.95,1.04,noise(u*.54,v*.54,seed+29));
+    const custom=pigment(layer.tintHue,.75,.66),t=layer.tintStrength/1000*.55;
+    return warm.map((c,i)=>clamp(mix(mix(c,weathered[i],brown),teal[i],green)*tone+shadow,0,1))
+        .map((c,i)=>mix(c,custom[i],t));
+}
 function fieldColorAt(layer,x,y) {
+    if(layer.pattern==="copper")return copperColorAt(layer,x,y);
     return animalPrint(layer.pattern)?animalColorAt(layer,x,y):layer.pattern==="wood"?woodColorAt(layer,x,y):paperColorAt(layer,x,y);
 }
 function profile(layer,x,y) {
@@ -230,7 +259,7 @@ function profile(layer,x,y) {
     const frequency=(4+d*11)/scale;
     const u=x*Math.cos(angle)+y*Math.sin(angle),w=-x*Math.sin(angle)+y*Math.cos(angle);
     const n=noise(x*frequency,y*frequency,seed);
-    if(layer.pattern==="paint"||animalPrint(layer.pattern))return 0;
+    if(layer.pattern==="paint"||layer.pattern==="copper"||animalPrint(layer.pattern))return 0;
     if(layer.pattern==="waves") {
         // Truly continuous multi-wave liquid surface, sampled below the mesh
         // Nyquist limit. Bend controls wavefront curl, not square cells.
@@ -366,13 +395,14 @@ function fieldInk(vertices,normalAt,light,view,layer,gloss,coordinates,mixes) {
 function validLayer(layer) {
     const ranges={density:[0,1000],strength:[0,1000],mottle:[0,1000],angle:[0,359],opacity:[0,1000],
         scale:[25,300],bend:[0,1000],seed:[0,9999],tintHue:[0,359],tintStrength:[0,1000]};
-    return !!layer&&["grain","fibers","waves","cells","speckles","scratches","drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black","paint","leopard","zebra","tiger","cow"].includes(layer.pattern)
+    return !!layer&&["grain","fibers","waves","cells","speckles","scratches","drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black","paint","leopard","zebra","tiger","cow","copper"].includes(layer.pattern)
+        &&(layer.pattern!=="copper"||Number.isInteger(layer.oxidation)&&layer.oxidation>=0&&layer.oxidation<=1000&&typeof layer.pixelArt==="boolean")
         &&Object.keys(ranges).every(key=>Number.isInteger(layer[key])&&layer[key]>=ranges[key][0]&&layer[key]<=ranges[key][1]);
 }
 function buildScene(layer,settings,motion) {
     const s=normalize(settings);
     if(!s||!validLayer(layer))return null;
-    const depth=layer.pattern==="paint"||animalPrint(layer.pattern)?0:s.height/100*.85,gloss=s.gloss/100*glossFactor(layer.pattern),light=direction(s.lightAngle,s.lightElevation),
+    const depth=layer.pattern==="paint"||layer.pattern==="copper"||animalPrint(layer.pattern)?0:s.height/100*.85,gloss=s.gloss/100*glossFactor(layer.pattern)*(layer.pattern==="copper"?mix(1,.31,layer.oxidation/1000):1),light=direction(s.lightAngle,s.lightElevation),
         view=direction(90,90-s.tilt),base=baseColor(layer),strength=layer.strength/1000;
     const fluid=["waves","drips"].includes(layer.pattern),water=layer.pattern==="waves"?normalizeWater(motion):null;
     if(motion&&layer.pattern==="waves"&&!water)return null;
@@ -784,7 +814,7 @@ function buildAssembly(layer,settings,domains,motion) {
     const s=normalize(settings);
     if(!s||!validLayer(layer)||!Array.isArray(domains)||!domains.length)return null;
     const elements=[],strands=[],base=baseColor(layer),light=direction(s.lightAngle,s.lightElevation),
-        view=direction(90,90-s.tilt),gloss=s.gloss/100*glossFactor(layer.pattern),strength=layer.strength/1000;
+        view=direction(90,90-s.tilt),gloss=s.gloss/100*glossFactor(layer.pattern)*(layer.pattern==="copper"?mix(1,.31,layer.oxidation/1000):1),strength=layer.strength/1000;
     // Budget the grid across all registered shapes; the default swatch
     // renderer remains exact. Independent shape proportions stay physical.
     const water=layer.pattern==="waves"?normalizeWater(motion):null;
@@ -792,7 +822,7 @@ function buildAssembly(layer,settings,domains,motion) {
     const grid=Math.max(14,Math.round((water?30:colorField(layer.pattern)?56:40)/Math.sqrt(domains.length)));
     const stable={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};
     for(const domain of domains) {
-        const width=domain.width,height=domain.height,depth=layer.pattern==="paint"||animalPrint(layer.pattern)?0:s.height/100*Math.min(.85,96*domain.worldScale),
+        const width=domain.width,height=domain.height,depth=layer.pattern==="paint"||layer.pattern==="copper"||animalPrint(layer.pattern)?0:s.height/100*Math.min(.85,96*domain.worldScale),
             unitScale=Math.max(.05,domain.worldScale/(2.8/320));
         const nx=Math.max(6,Math.round(grid*width/Math.max(width,height))),
             ny=Math.max(6,Math.round(grid*height/Math.max(width,height)));

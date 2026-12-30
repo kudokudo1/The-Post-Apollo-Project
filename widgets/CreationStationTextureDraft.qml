@@ -110,6 +110,8 @@ QtObject {
     property var layers:[originalLayer()]
     property string selectedLayerId:"layer-1"
     readonly property var selectedLayer:layers.find(item=>item.id===selectedLayerId)||layers[0]
+    readonly property int oxidation:selectedLayer.oxidation??0
+    readonly property bool pixelArt:selectedLayer.pixelArt===true
     readonly property int density:selectedLayer.density
     readonly property int strength:selectedLayer.strength
     readonly property int mottle:selectedLayer.mottle
@@ -153,11 +155,17 @@ QtObject {
     function setPattern(value) {
         if(patterns.indexOf(value)<0)return false;
         if(value!==pattern)selectedPresetId="";
-        layers=layers.map(item=>item.id===selectedLayerId?Object.assign({},item,{pattern:value}):item);
+        layers=layers.map(item=>{
+            if(item.id!==selectedLayerId)return item;
+            const next=Object.assign({},item,{pattern:value});
+            if(value==="copper"){next.oxidation=item.oxidation??0;next.pixelArt=item.pixelArt??false;}
+            else{delete next.oxidation;delete next.pixelArt;}
+            return next;
+        });
         return true;
     }
     function setParameter(key,value) {
-        if(!Recipe.parameter(key,value))return false;
+        if(!Recipe.parameter(key,value)||(["oxidation","pixelArt"].includes(key)&&pattern!=="copper"))return false;
         if(selectedLayer[key]!==value)selectedPresetId="";
         layers=layers.map(item=>item.id===selectedLayerId?Object.assign({},item,{[key]:value}):item);
         return true;

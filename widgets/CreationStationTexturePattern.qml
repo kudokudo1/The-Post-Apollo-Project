@@ -26,7 +26,7 @@ Canvas {
     onPaint: {
         const c=getContext("2d");
         c.reset();c.clearRect(0,0,width,height);
-        if(!parameters||width<=0||height<=0||(parameters.pattern!=="paint"&&!Fields.animalPrint(parameters.pattern)&&(parameters.density===0||parameters.strength===0)))return;
+        if(!parameters||width<=0||height<=0||(parameters.pattern!=="paint"&&parameters.pattern!=="copper"&&!Fields.animalPrint(parameters.pattern)&&(parameters.density===0||parameters.strength===0)))return;
         const w=width,h=height;
         const density=parameters.density/1000,strength=parameters.strength/1000,variation=parameters.mottle/1000;
         const angle=parameters.angle*Math.PI/180;
@@ -170,16 +170,30 @@ Canvas {
                 c.save();c.translate(w/2,h/2);c.rotate(angle);
                 brushLines(-span/2,span/2,-span/2,span/2);c.restore();
             }
+        } else if(parameters.pattern==="copper"&&parameters.pixelArt) {
+            // Explicit square pixel tiles, sampled from the same seeded
+            // pigment field used by the 3D inspector; no copied sprites.
+            const step=Fields.copperPixelStep(parameters),units=2.8/Math.max(w,h);
+            const halfX=w*units/2,halfY=h*units/2;
+            for(let v=Math.floor(-halfY/step)*step;v<halfY;v+=step)
+                for(let u=Math.floor(-halfX/step)*step;u<halfX;u+=step){
+                    c.fillStyle=Qt.rgba(...Fields.copperColorAt(parameters,u+step/2,v+step/2),1);
+                    const x=Math.round((u+halfX)/units),y=Math.round((v+halfY)/units);
+                    const x2=Math.round((u+step+halfX)/units),y2=Math.round((v+step+halfY)/units);
+                    c.fillRect(x,y,x2-x,y2-y);
+                }
         } else if(Fields.colorField(parameters.pattern)) {
             // Exact same pigment field in flat and geometric inspection.
             // Long fibres, paper creases, rosettes/patches/stripes differ
             // in actual color and are not derived from painted bump maps.
             const cols=Math.max(24,Math.min(208,Math.ceil(w/1.35)));
             const rows=Math.max(16,Math.min(250,Math.ceil(h/1.55)));
+            const uSpan=parameters.pattern==="copper"?2.8*w/Math.max(w,h):2.8;
+            const vSpan=parameters.pattern==="copper"?2.8*h/Math.max(w,h):1.8;
             for(let j=0;j<rows;j++){
-                const y=h*j/rows,v=(j/(rows-1)-.5)*1.8,gradient=c.createLinearGradient(0,y,w,y);
+                const y=h*j/rows,v=(j/(rows-1)-.5)*vSpan,gradient=c.createLinearGradient(0,y,w,y);
                 for(let i=0;i<=cols;i++){
-                    const color=Fields.fieldColorAt(parameters,(i/cols-.5)*2.8,v);
+                    const color=Fields.fieldColorAt(parameters,(i/cols-.5)*uSpan,v);
                     gradient.addColorStop(i/cols,Qt.rgba(...color,1));
                 }
                 c.fillStyle=gradient;c.fillRect(0,y,w,Math.ceil(h/rows)+.1);

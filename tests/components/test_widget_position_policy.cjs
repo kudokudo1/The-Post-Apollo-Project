@@ -161,3 +161,18 @@ test("Prism owner enforces independent locks for every geometry mutation",()=>{
     state.menuOpen=false;
     assert.equal(api.setGeometryLocks(false,true),false);
 });
+
+test("native Social title invokes its real compositor seat only in owned local context",()=>{
+    const frame=fs.readFileSync(path.join(__dirname,"../../components/WindowPanelFrame.qml"),"utf8");
+    const grip=fs.readFileSync(path.join(__dirname,"../../components/WidgetTitleDrag.qml"),"utf8");
+    const social=fs.readFileSync(path.join(__dirname,"../../widgets/messanger/MessagingW.qml"),"utf8");
+    assert.match(frame,/managedNativeTitleDragSupported: !managedPositionTitleDragSupported&&managedNativeTitleMoveAvailable/);
+    assert.match(grip,/acceptedButtons:typeof nativeMoveStarter===\"function\"\?Qt.LeftButton/);
+    assert.match(grip,/if\(mouse.button!==Qt.LeftButton\|\|nativeMoveStarter\(\)!==true\)mouse.accepted=false/);
+    assert.match(social,/managedNativeTitleMoveAvailable:nativeChromeActive&&!messagingWindow.headerBusy&&messagingWindow.socialReady&&messagingWindow.sharedPositionReady/);
+    assert.match(social,/if\(!menuOpen\|\|!messagingContent.nativeChromeActive\|\|headerBusy\|\|!socialReady\|\|!sharedPositionReady\|\|externalSelected\)return false/);
+    const start=social.indexOf("function requestNativeHeaderMove()");
+    const snippet=social.slice(start,social.indexOf("function initializeSharedPosition",start));
+    assert.match(snippet,/nativeWindow.startSystemMove\(\)===true/);
+    assert.doesNotMatch(snippet,/swaymsg|Process|requestedPosition\s*=/);
+});

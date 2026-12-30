@@ -107,8 +107,9 @@ Item {
     // The owner supplies artwork; a separately admitted shared grip may own it.
     property Component titleComponent
     property Component titleDragComponent
+    property bool nativeTitleMoveSupported:false
     readonly property bool titleInteractionAvailable: contextActive && geometryReady
-        && positionSupported && positionAvailable && !positionLocked
+        && (nativeTitleMoveSupported||(positionSupported && positionAvailable && !positionLocked))
         && !tesseractOpen && !prismOpen && !root.contextualSoulOpen
         && (titleSlot.visible ? titleSlot.width > 0 : defaultHeading.visible && defaultHeading.width > 0)
         && (!responsiveHeader || (!!responsiveAllocation && responsiveAllocation.minimumFits))

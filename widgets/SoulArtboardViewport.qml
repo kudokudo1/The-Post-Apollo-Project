@@ -40,6 +40,8 @@ Flickable{
     property var sampleBinding:null
     property var regionJob:null
     property var hitJob:null
+    function cancelBlend(){doc.pendingBlend=null;if(sampleBinding?.action==="blend-brush"){sampleBinding=null;if(sampler.busy)sampler.retire();}}
+    function requestBlend(){const r=doc.finishBlend();if(!r)return false;if(sampler.busy){doc.notice="ARTWORK SAMPLE BUSY";return false;}const b=doc.selectedBoard,l=doc.selectedLayer(b),t=r.tile,token=++sampleSequence;const raw=Object.assign({},l,{visible:true,opacity:100,blendMode:"normal",folderId:""});sampleBinding={action:"blend-brush",token:token,receipt:r};doc.notice="BLENDING ACTUAL PIGMENT";if(!sampler.start(token,b,[raw],t.width,t.height,false,t.x,t.y)){sampleBinding=null;doc.notice="BLEND SAMPLE REFUSED";return false;}return true;}
     function cancelHit(){if(hitJob){hitJob=null;if(sampleBinding?.action==="select-hit"){sampleBinding=null;if(sampler.busy)sampler.retire();}}}
     function hitValid(job){const b=doc.selectedBoard;return !!job&&!!b&&job.boardId===b.id&&job.signature===doc.regionSignature(b)&&job.selectedLayerId===b.selectedLayerId&&job.selectedFolderId===b.selectedFolderId&&job.width===doc.boardWidth(b)&&job.height===doc.boardHeight(b)&&selectActive;}
     function selectArtwork(host,p){
@@ -146,7 +148,7 @@ Flickable{
         function onRegionContiguousChanged(){view.restartTiledControls();}
         function onRegionOperationChanged(){view.restartTiledControls();}
         function onRegionSampleVisibleChanged(){view.cancelTiledRegion(true);}
-        function onSelectedIdChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();}
+        function onSelectedIdChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();}
     }
     Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();if(view.drawingTools.paneOneActiveButton==="1:7")view.meshTransformSelection();}}
     function sampleArtwork(host,p){
@@ -169,6 +171,7 @@ Flickable{
         onCompleted:(token,rgba,w,h)=>{
             const receipt=view.sampleBinding;view.sampleBinding=null;
             if(receipt?.action==="region-tile"&&receipt.token===token){view.acceptRegionTile(receipt,rgba,w,h);return;}
+            if(receipt?.action==="blend-brush"&&receipt.token===token){view.doc.acceptBlendSample(receipt.receipt,rgba,w,h);return;}
             if(receipt?.action==="select-hit"&&receipt.token===token){view.acceptHit(rgba,w,h);return;}
             if(receipt?.action==="selection-capture"&&receipt.token===token){view.doc.acceptClipboardCapture(receipt.receipt,rgba,w,h);return;}
             if(!receipt||receipt.token!==token||view.doc.selectedId!==receipt.boardId||view.drawingTools.paneOneActiveButton!==receipt.tool||view.doc.selectedLayer(view.doc.selectedBoard)?.id!==receipt.layerId||(receipt.action!=="eyedropper"&&view.doc.regionSampleVisible!==receipt.useVisible)||(receipt.action==="bucket"&&view.drawingTools.activeStroke.opacity!==receipt.opacity)||JSON.stringify([view.doc.layerList(view.doc.selectedBoard),view.doc.selectedBoard.layerFolders,view.doc.selectedBoard.assetSources])!==receipt.signature||view.doc.boardWidth(view.doc.selectedBoard)!==receipt.width||view.doc.boardHeight(view.doc.selectedBoard)!==receipt.height||JSON.stringify([view.drawingTools.colorDraft.slots,view.drawingTools.colorDraft.activeSlot])!==receipt.inkSignature)return;
@@ -179,10 +182,11 @@ Flickable{
         }
         onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){const tiled=view.sampleBinding.action==="region-tile",hit=view.sampleBinding.action==="select-hit";view.sampleBinding=null;if(tiled)view.cancelTiledRegion();if(hit)view.cancelHit();view.doc.notice=reason;}}
     }
-    GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive||view.textActive||view.selectActive||view.doc.transformDraft||view.sampleBinding?.action==="selection-capture")&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
+    GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive||view.textActive||view.selectActive||view.doc.transformDraft||view.blendActive||view.sampleBinding?.action==="selection-capture")&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
     readonly property bool handActive:drawingTools?.paneOneActiveButton==="3:6"
+    readonly property bool blendActive:drawingTools?.paneOneActiveButton==="1:6"
     readonly property bool meshToolActive:drawingTools?.paneOneActiveButton==="1:7"
-    readonly property string pendingTool:({"1:6":"Blend"})[drawingTools?.paneOneActiveButton]??""
+    readonly property string pendingTool:""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/paintZoom,(host.y-host.docTop+p.y)/paintZoom);}
     function startInk(host,p,penPoint=null){if(drawingTool!=="eraser"&&drawingTool!=="figure"&&drawingTools.colorDraft.selectedAlpha===0)return false;const q=strokeAt(host,p);cancelFlick();forceActiveFocus();const stroke=penPoint&&penProfile?penProfile.stroke(drawingTools.activeStroke,penPoint):drawingTools.activeStroke;return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,stroke.thickness,stroke.opacity,drawingTool,drawingTool==="figure"?drawingTools.figureSettings():null,drawingTool==="stamp"?drawingTools.stampSettings():null);}
@@ -228,7 +232,7 @@ Flickable{
     contentWidth:Math.max(width,worldWidth);contentHeight:Math.max(height,worldHeight)
     flickableDirection:Flickable.HorizontalAndVerticalFlick
     boundsBehavior:Flickable.StopAtBounds;clip:true
-    interactive:viewRotation===0&&!doc.transformActive
+    interactive:viewRotation===0&&!doc.transformActive&&!view.blendActive
     activeFocusOnTab:true
     function clamp(value,max){return Math.max(0,Math.min(value,Math.max(0,max)));}
     function inverseScreen(px,py){return ViewGeometry.rotateAround(px,py,width,height,-viewRotation);}
@@ -306,6 +310,7 @@ Flickable{
         return doc.clearRegion();
     }
     Keys.onPressed:event=>{
+        if((doc.pendingBlend||sampleBinding?.action==="blend-brush")&&event.key===Qt.Key_Escape){view.cancelBlend();doc.notice="";event.accepted=true;return;}
         if(doc.transformDraft&&event.key===Qt.Key_Escape){view.cancelTransformCapture();event.accepted=true;return;}
         if(doc.transformDraft&&event.key===Qt.Key_Return){doc.applyTransform();event.accepted=true;return;}
         if(view.toolShortcutHandler&&view.toolShortcutHandler(event))return;
@@ -444,7 +449,7 @@ Flickable{
                         MouseArea{
                             id:grip
                             objectName:"soulArtboardGrip_"+boardHost.modelData
-                            anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true;enabled:!view.doc.transformActive&&!view.brushActive&&!view.handActive&&!view.selectActive&&!view.eyedropperActive&&!view.regionActive&&!view.measurementActive&&!view.textActive&&!view.meshToolActive&&view.pendingTool===""
+                            anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true;enabled:!view.doc.transformActive&&!view.brushActive&&!view.handActive&&!view.selectActive&&!view.eyedropperActive&&!view.regionActive&&!view.measurementActive&&!view.textActive&&!view.blendActive&&!view.meshToolActive&&view.pendingTool===""
                             cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
                             property point start:Qt.point(0,0)
                             property point initial:Qt.point(0,0)
@@ -528,6 +533,17 @@ Flickable{
                             onPositionChanged:mouse=>{if(pressed)moveTo(mouse.x,mouse.y);}
                             onReleased:mouse=>{moveTo(mouse.x,mouse.y);initial=null;}
                             onCanceled:{if(initial)view.doc.updateTransform({dx:initial.dx,dy:initial.dy});initial=null;}
+                        }
+                        MouseArea{
+                            id:blendMouse;objectName:"soulBlendBrushMouse";anchors.fill:parent;z:5;enabled:boardHost.selected&&view.blendActive&&!view.doc.transformActive;acceptedButtons:Qt.LeftButton;preventStealing:true;cursorShape:Qt.CrossCursor
+                            property bool blending:false
+                            onPressed:mouse=>{if(sampler.busy){view.doc.notice="ARTWORK SAMPLE BUSY";return;}view.cancelFlick();view.forceActiveFocus();const p=view.strokeAt(boardHost,Qt.point(mouse.x,mouse.y));blending=view.doc.beginBlend(p.x,p.y,view.drawingTools.activeStroke.thickness,view.drawingTools.activeStroke.opacity);}
+                            onPositionChanged:mouse=>{if(pressed&&blending){const p=view.strokeAt(boardHost,Qt.point(mouse.x,mouse.y));view.doc.appendBlend(p.x,p.y);}}
+                            onReleased:mouse=>{if(blending){const p=view.strokeAt(boardHost,Qt.point(mouse.x,mouse.y));view.doc.appendBlend(p.x,p.y);blending=false;view.requestBlend();}blending=false;}
+                            onCanceled:{view.cancelBlend();blending=false;}
+                        }
+                        SoulBlendStrokeOverlay{
+                            anchors.fill:parent;z:4;receipt:boardHost.selected?view.doc.pendingBlend:null;zoom:view.paintZoom;panX:boardHost.x-boardHost.docLeft;panY:boardHost.y-boardHost.docTop
                         }
                         SoulMeshHandles{
                             anchors.fill:parent;z:6;visible:boardHost.selected&&view.doc.transformActive&&view.doc.transformDraft?.mode==="mesh"

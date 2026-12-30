@@ -15,6 +15,7 @@ QtObject {
     id: fixture
     property int sends: 0
     property QtObject inert: QtObject {
+        readonly property int replyAuthorityRevision: 1
         function canReply(c, t) { return c === "context" && t === "thread"; }
         function reserveReply(c, t, b) { return b === "fictional" ? "fixture-original-001" : ""; }
         function dispatchReply(id) { fixture.sends++; }

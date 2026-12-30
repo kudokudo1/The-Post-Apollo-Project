@@ -25,8 +25,12 @@ QtObject {
     }
     readonly property string scope: contextKey && conversationId ? contextKey + ":" + conversationId : ""
     readonly property int successSerial: Number(successByScope[scope] || 0)
+    // A real owner notifies on any grant generation/authorization change.
+    // A stale binding cannot confer authority; host also rechecks each request.
+    readonly property int authorityRevision: host && typeof host.replyAuthorityRevision === "number"
+        ? host.replyAuthorityRevision : -1
     readonly property bool canSend: readVisible && !!host && !!scope
-        && !sending && !unknownHold && typeof host.canReply === "function" && host.canReply(contextKey, conversationId) === true
+        && authorityRevision >= 0 && !sending && !unknownHold && typeof host.canReply === "function" && host.canReply(contextKey, conversationId) === true
     readonly property string status: unknownHold ? "OUTCOME UNKNOWN // DO NOT RESEND"
         : sending ? "SENDING // AWAITING PHONE"
         : feedback || (!host ? "REPLY LOCKED // PHONE SEND ACCESS REQUIRED" : "")

@@ -1,0 +1,64 @@
+name: Soul physical pointer ink ownership
+on:
+  pull_request:
+    paths:
+      - 'widgets/Soul*.qml'
+      - 'widgets/Soul*.js'
+      - 'components/NeonScrollBar.qml'
+      - 'components/SoulButton.qml'
+      - 'tests/fixtures/SoulPencilDragNative.qml'
+      - 'tests/components/soul_pencil_physical_pointer.py'
+      - '.github/workflows/soul-pencil-physical-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 12
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow git
+      - uses: actions/checkout@v4
+      - name: Exercise actual Wayland compositor pointer ink and Hand
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-soul-pencil-physical-native.qml"
+          sway_pid=""
+          pointer_pid=""
+          trap 'if [ -n "$pointer_pid" ]; then kill "$pointer_pid" 2>/dev/null || true; fi; if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache" "$PWD/soul-pencil-physical-previews"
+          chmod 700 "$work/runtime"
+          cp tests/fixtures/SoulPencilDragNative.qml "$fixture"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep .25
+          done
+          [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
+          touch "$work/log"
+          env PA_SOUL_PRIVATE_POINTER=HEADLESS_TEST_ONLY XDG_RUNTIME_DIR="$work/runtime" WAYLAND_DISPLAY="$socket" python3 -B tests/components/soul_pencil_physical_pointer.py "$work/log" >"$work/pointer.log" 2>&1 &
+          pointer_pid="$!"
+          env PA_POINTER_EXTERNAL=1 HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/soul-pencil-physical-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
+          cat "$work/pointer.log"
+          wait "$pointer_pid"
+          ! grep -q SOUL_DRAW_FAIL "$work/log"
+          grep -q SOUL_DRAW_NATIVE_PASS "$work/log"
+          python3 -B -c 'from PIL import Image; import sys; i=Image.open(sys.argv[1]).convert("RGB"); assert sum(r>200 and g>200 and b<80 for r,g,b in i.crop((i.width//2,i.height//2,i.width//2+120,i.height//2+60)).getdata())>100, "yellow Pencil pixels absent above gradient"' "$PWD/soul-pencil-physical-previews/pencil-over-gradient.png"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soul-pencil-physical-previews
+          path: soul-pencil-physical-previews/*.png
+          if-no-files-found: ignore

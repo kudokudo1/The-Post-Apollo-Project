@@ -427,12 +427,27 @@ Flickable{
                             onReleased:view.draggingBoard=""
                             onCanceled:view.draggingBoard=""
                         }
+                        // Native mouse press must claim the board before
+                        // Flickable can start an exclusive pan. A passive
+                        // DragHandler alone loses this race on Wayland.
+                        MouseArea{
+                            id:mouseInk
+                            objectName:"soulBrushMouse_"+boardHost.modelData
+                            anchors.fill:parent;enabled:view.brushActive
+                            acceptedButtons:Qt.LeftButton;preventStealing:true
+                            cursorShape:Qt.CrossCursor
+                            property bool drawing:false
+                            onPressed:mouse=>{drawing=view.startInk(boardHost,Qt.point(mouse.x,mouse.y));}
+                            onPositionChanged:mouse=>{if(pressed&&drawing)view.addInk(boardHost,Qt.point(mouse.x,mouse.y));}
+                            onReleased:mouse=>{if(drawing){view.addInk(boardHost,Qt.point(mouse.x,mouse.y));view.doc.commitStroke();}drawing=false;}
+                            onCanceled:{if(drawing)view.doc.cancelStroke();drawing=false;}
+                        }
                         DragHandler{
                             id:inkDrag
                             objectName:"soulBrushDrag_"+boardHost.modelData
                             enabled:!view.doc.transformActive&&(view.brushActive);target:null
                             acceptedButtons:Qt.LeftButton
-                            acceptedDevices:PointerDevice.Mouse|PointerDevice.Stylus
+                            acceptedDevices:PointerDevice.Stylus
                             dragThreshold:0
                             grabPermissions:PointerHandler.CanTakeOverFromAnything
                             cursorShape:Qt.CrossCursor
@@ -509,7 +524,7 @@ Flickable{
                         TapHandler{
                             enabled:!view.doc.transformActive&&(view.brushActive)
                             acceptedButtons:Qt.LeftButton
-                            acceptedDevices:PointerDevice.Mouse|PointerDevice.Stylus
+                            acceptedDevices:PointerDevice.Stylus
                             gesturePolicy:TapHandler.WithinBounds
                             onTapped:(eventPoint,button)=>{if(view.startInk(boardHost,eventPoint.position))view.doc.commitStroke();}
                         }

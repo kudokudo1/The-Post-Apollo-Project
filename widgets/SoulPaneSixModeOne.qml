@@ -14,6 +14,7 @@ Item{
     property var viewport:null
     readonly property var board:viewport?.doc.selectedBoard??null
     readonly property var linkPlan:viewport?.doc.linkPlan()??({ok:false,reason:"Select artwork layers"})
+    readonly property var referencePlan:viewport?.doc.referencePlan()??({ok:false,reason:"Select artwork layers"})
     readonly property int guideOpacity:Guide.coverage(board?.guideOpacity)
     readonly property var layers:viewport?.doc.layerList(board)??[]
     readonly property var rows:viewport?.doc.layerRows(board)??[]
@@ -313,18 +314,18 @@ Item{
                 objectName:"soulPane6UpperLayerActions"
                 y:Math.max(lowerGrid.height,lowerChoices.y+lowerChoices.height)+4
                 width:lowerView.width
-                readonly property var fit:Packing.packing(3,width,0,true,3)
+                readonly property var fit:Packing.packing(4,width,0,true,4)
                 readonly property real cell:fit?fit.cell:0
                 readonly property int columns:fit?fit.columns:1
                 height:fit?fit.height:10
                 Repeater{
-                    model:[3,4,6]
+                    model:[3,4,6,8]
                     LayerAction{
                         required property int index
                         required property int modelData
                         slotIndex:modelData
                         width:upperActions.cell;height:width
-                        x:upperActions.width-3-(Math.min(upperActions.columns,3-Math.floor(index/upperActions.columns)*upperActions.columns)*(width+2)-2)+(index%upperActions.columns)*(width+2)
+                        x:upperActions.width-3-(Math.min(upperActions.columns,4-Math.floor(index/upperActions.columns)*upperActions.columns)*(width+2)-2)+(index%upperActions.columns)*(width+2)
                         y:5+Math.floor(index/upperActions.columns)*(height+2)
                         visible:width>=16&&Packing.complete(upperActions.y+y,height,lowerView.contentY,lowerView.height)
                     }
@@ -412,26 +413,26 @@ Item{
     // The same canonical action and availability contract is mounted in either band.
     component LayerAction:ActionButton{
         required property int slotIndex
-        objectName:"soulPane6SecondRight_"+(slotIndex+1)
+        objectName:slotIndex===8?"soulLayerReferenceAction":"soulPane6SecondRight_"+(slotIndex+1)
         id:layerAction
-        label:slotIndex===0?"+":slotIndex===1?"◇":slotIndex===7?"−":slotIndex===2?"▰":slotIndex===5?"◩":"";showLabel:slotIndex===0||slotIndex===1||slotIndex===2||slotIndex===5||slotIndex===7;accentColor:Colors.white
-        selected:slotIndex===5&&root.viewport?.doc.maskEditing
-        available:slotIndex===0||slotIndex===1?root.addAvailable:slotIndex===2?root.folderAvailable:slotIndex===3?!root.actionBusy&&root.transferPlan.ok:slotIndex===4?!root.actionBusy&&root.combinePlan.ok:slotIndex===5?root.maskAvailable:slotIndex===6?root.duplicateAvailable:slotIndex===7?root.deleteAvailable:true
+        label:slotIndex===0?"+":slotIndex===1?"◇":slotIndex===7?"−":slotIndex===2?"▰":slotIndex===5?"◩":slotIndex===8?"⚑":"";showLabel:slotIndex===0||slotIndex===1||slotIndex===2||slotIndex===5||slotIndex===7||slotIndex===8;accentColor:Colors.white
+        selected:slotIndex===8?root.referencePlan.on===true:slotIndex===5&&root.viewport?.doc.maskEditing
+        available:slotIndex===0||slotIndex===1?root.addAvailable:slotIndex===2?root.folderAvailable:slotIndex===3?!root.actionBusy&&root.transferPlan.ok:slotIndex===4?!root.actionBusy&&root.combinePlan.ok:slotIndex===5?root.maskAvailable:slotIndex===6?root.duplicateAvailable:slotIndex===7?root.deleteAvailable:slotIndex===8?!root.actionBusy&&root.referencePlan.ok:true
         interactive:available
         hoverWhenUnavailable:true
-        Accessible.description:available?"":slotIndex===3?root.transferPlan.reason??"Finish active artwork edit":slotIndex===4?root.combinePlan.reason??"Finish active artwork edit":slotIndex===6?root.duplicatePlan.reason??"Finish active artwork edit":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":slotIndex===0||slotIndex===1||slotIndex===2?"Destination folder locked or layer limit":slotIndex===7&&root.selectedFolder?root.folderDelete.reason:root.targetLocked?"Layer or folder locked":"Select an artwork layer"
-        Controls.ToolTip.visible:hovered&&(slotIndex===6||!available&&Accessible.description!=="")
+        Accessible.description:available?"":slotIndex===8?root.referencePlan.reason??"Select unlocked artwork":slotIndex===3?root.transferPlan.reason??"Finish active artwork edit":slotIndex===4?root.combinePlan.reason??"Finish active artwork edit":slotIndex===6?root.duplicatePlan.reason??"Finish active artwork edit":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":slotIndex===0||slotIndex===1||slotIndex===2?"Destination folder locked or layer limit":slotIndex===7&&root.selectedFolder?root.folderDelete.reason:root.targetLocked?"Layer or folder locked":"Select an artwork layer"
+        Controls.ToolTip.visible:hovered&&(slotIndex===6||slotIndex===8||!available&&Accessible.description!=="")
         Controls.ToolTip.delay:600;Controls.ToolTip.text:available?Accessible.name:Accessible.description
         contentGlowEnabled:slotIndex!==3&&slotIndex!==4&&slotIndex!==6
         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-        Accessible.name:slotIndex===0?"Create layer":slotIndex===1?"Create vector layer":slotIndex===7?(root.selectedFolder?"Delete selected folder and contents":"Delete selected layer"):slotIndex===2?"Create folder":slotIndex===3?"Transfer to lower layer":slotIndex===4?"Combine to layer below":slotIndex===5?(root.viewport?.doc.maskEditing?"Return to artwork":root.selectedLayer?.mask?"Edit layer mask":"Create layer mask"):slotIndex===6?"Duplicate selected layer":"Unassigned Pane 6 second-row right button "+(slotIndex+1)
+        Accessible.name:slotIndex===0?"Create layer":slotIndex===1?"Create vector layer":slotIndex===7?(root.selectedFolder?"Delete selected folder and contents":"Delete selected layer"):slotIndex===2?"Create folder":slotIndex===3?"Transfer to lower layer":slotIndex===4?"Combine to layer below":slotIndex===5?(root.viewport?.doc.maskEditing?"Return to artwork":root.selectedLayer?.mask?"Edit layer mask":"Create layer mask"):slotIndex===6?"Duplicate selected layer":slotIndex===8?(root.referencePlan.on?"Remove reference role":"Set reference layer"):"Unassigned Pane 6 second-row right button "+(slotIndex+1)
         SoulLayerActionIcon{
             objectName:slotIndex===3?"soulLayerTransferIcon":slotIndex===4?"soulLayerCombineIcon":slotIndex===6?"soulDuplicateLayerIcon":""
             visible:slotIndex===3||slotIndex===4||slotIndex===6;anchors.centerIn:parent
             width:Math.max(0,Math.min(layerAction.artworkFaceWidth-2,18));height:width
             kind:slotIndex===3?"transfer":slotIndex===4?"combine":"duplicate";ink:layerAction.foregroundColor
         }
-        onLeftClicked:{if(slotIndex===0)root.viewport?.doc.addLayer();else if(slotIndex===1)root.viewport?.doc.addVectorLayer();else if(slotIndex===7)root.requestDelete();else if(slotIndex===2)root.viewport?.doc.createFolder();else if(slotIndex===3)root.viewport?.mergeLayers("transfer");else if(slotIndex===4)root.viewport?.mergeLayers("below");else if(slotIndex===5)root.viewport?.doc.toggleLayerMask();else if(slotIndex===6)root.owner.duplicateLayer();}
+        onLeftClicked:{if(slotIndex===0)root.viewport?.doc.addLayer();else if(slotIndex===1)root.viewport?.doc.addVectorLayer();else if(slotIndex===7)root.requestDelete();else if(slotIndex===2)root.viewport?.doc.createFolder();else if(slotIndex===3)root.viewport?.mergeLayers("transfer");else if(slotIndex===4)root.viewport?.mergeLayers("below");else if(slotIndex===5)root.viewport?.doc.toggleLayerMask();else if(slotIndex===6)root.owner.duplicateLayer();else if(slotIndex===8)root.owner.toggleReferenceLayer();}
     }
     Controls.Popup{
         id:deleteDialog;width:220;height:root.deleteCandidate?.kind==="folder"?126:100;x:Math.max(0,root.width-width);y:34
@@ -610,7 +611,7 @@ Item{
                         x:layerEntry.compact?2:layerEntry.thumbnailSize+(entry.tagged?10:4);y:layerEntry.compact?layerEntry.thumbnailSize+2:2;width:Math.max(0,parent.width-x-2);height:Math.max(0,parent.height-y-2);spacing:0
                         GohuText{
                             objectName:"soulLayerOpacity_"+entry.modelData.id
-                            width:parent.width;height:layerEntry.opacityLineHeight;text:(root.viewport.doc.layerLinked(root.board,entry.modelData)?" ":"")+entry.modelData.opacity+"% "+root.viewport.doc.layerType(entry.modelData);font.pixelSize:10;color:layerEntry.primaryColor;elide:Text.ElideRight
+                            width:parent.width;height:layerEntry.opacityLineHeight;text:(entry.modelData.referenceLayer?"⚑ ":"")+(root.viewport.doc.layerLinked(root.board,entry.modelData)?" ":"")+entry.modelData.opacity+"% "+root.viewport.doc.layerType(entry.modelData);font.pixelSize:10;color:layerEntry.primaryColor;elide:Text.ElideRight
                         }
                         GohuText{objectName:"soulLayerName_"+entry.modelData.id;width:parent.width;height:layerEntry.nameLineHeight;text:root.editingLayer===entry.modelData.id?"":entry.modelData.name;font.pixelSize:layerEntry.namePixelSize;color:layerEntry.primaryColor;elide:Text.ElideRight}
                     }

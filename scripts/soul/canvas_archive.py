@@ -230,7 +230,7 @@ def timelapse_record(record):
             exact(f,("id","parentId","opacity","blendMode"));need(isinstance(f["id"],str) and re.fullmatch(r"folder-[1-9][0-9]{0,8}",f["id"]),"INVALID_TIMELAPSE_FOLDER");max_folder=max(max_folder,int(f["id"][7:]));integer(f["opacity"],1,100)
             folders.append(dict(f,name="Folder",collapsed=False,visible=True))
         for layer in frame["layers"]:
-            exact(layer,("id","opacity","blendMode","folderId","refs")+tuple(k for k in ("clipBaseId","maskRefs") if k in layer));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
+            exact(layer,("id","opacity","blendMode","folderId","refs")+tuple(k for k in ("clipBaseId","maskRefs","storageType","coverageTint") if k in layer));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
             need(isinstance(layer["folderId"],str) and isinstance(layer["refs"],list) and 1<=len(layer["refs"])<=MAX_STROKES+1,"TIMELAPSE_LIMIT")
             content=[]
             for index in layer["refs"]:
@@ -239,6 +239,9 @@ def timelapse_record(record):
             value={"id":layer["id"],"name":"Layer","visible":True,"opacity":layer["opacity"],"blendMode":layer["blendMode"],"content":content}
             if layer["folderId"]:value["folderId"]=layer["folderId"]
             if "clipBaseId" in layer:value["clipBaseId"]=layer["clipBaseId"]
+            if "storageType" in layer or "coverageTint" in layer:
+                need(layer.get("storageType") in ("coverage8","coverage1") and "coverageTint" in layer,"INVALID_TIMELAPSE_COVERAGE")
+                value.update(storageType=layer["storageType"],coverageTint=layer["coverageTint"])
             if "maskRefs" in layer:
                 refs=layer["maskRefs"];need(isinstance(refs,list) and 1<=len(refs)<=128,"INVALID_TIMELAPSE_MASK")
                 content=[]

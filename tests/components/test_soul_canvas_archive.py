@@ -26,6 +26,8 @@ class CanvasArchiveTest(unittest.TestCase):
             self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],board)
             binary=dict(layer,storageType="coverage1",coverageTint="#0000ff",content=[dict(patch,runs=[[0,0,1,0,0,0,255]])])
             second=dict(board,name="Binary",layers=[binary])
+            frame={"width":120,"height":120,"paperColor":None,"layers":[{"id":"layer-1","opacity":100,"blendMode":"normal","folderId":"","refs":[0],"storageType":"coverage1","coverageTint":"#0000ff"}],"folders":[]}
+            second["timelapse"]={"version":1,"enabled":False,"paused":False,"marks":binary["content"],"frames":[frame]}
             entry=call({"operation":"save","source":None,"document":second})["entry"]
             self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],second)
             for invalid in (dict(layer,coverageTint="blue"),dict(layer,storageType="coverage1"),dict(layer,content=[dict(patch,runs=[[0,0,1,10,0,0,127]])]),dict(layer,storageType="raster")):

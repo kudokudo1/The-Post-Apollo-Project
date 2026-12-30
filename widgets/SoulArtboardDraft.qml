@@ -245,7 +245,7 @@ QtObject{
         if(p?.boardId===b.id){mark=p.mark;layerId=p.layerId;}
         else if(g?.boardId===b.id&&Math.hypot(g.end[0]-g.start[0],g.end[1]-g.start[1])>=1){mark={kind:"region-fill",width:boardWidth(b),height:boardHeight(b),runs:g.runs,paint:{kind:"gradient",colorA:g.colorA,colorB:g.colorB,opacity:g.opacity,start:g.start,end:g.end}};layerId=g.layerId;}
         if(!mark||mark.tool==="figure"&&mark.points.length<2)return false;
-        const layer=render.layers.find(l=>l.id===layerId);if(!layer||Folders.locked(render,layer))return false;if(p?.maskTarget){if(!layer.mask?.enabled)return false;layer.mask.content=layer.mask.content.concat([mark]);}else layer.content=layer.content.concat([mark]);
+        const layer=render.layers.find(l=>l.id===layerId);if(!layer||Folders.locked(render,layer)||coverageLayer(layer)&&!p?.maskTarget)return false;if(p?.maskTarget){if(!layer.mask?.enabled)return false;layer.mask.content=layer.mask.content.concat([mark]);}else layer.content=layer.content.concat([mark]);
         const record=Timelapse.capture(render,b.timelapse);if(record===b.timelapse)return false;const next=Object.assign({},boards);next[b.id]=Object.assign({},b,{timelapse:record});boards=next;return true;
     }
     function setTimelapseEnabled(on){

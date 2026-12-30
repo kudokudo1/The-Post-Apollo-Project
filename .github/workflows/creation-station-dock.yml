@@ -11,6 +11,7 @@ on:
       - 'widgets/CreationStationCanvasFormatPolicy.js'
       - 'widgets/CreationStationCanvasFormatPane.qml'
       - 'widgets/CreationStationCanvasSubheaderPane.qml'
+      - 'widgets/CreationStationCanvasVerticalDividerPane.qml'
       - 'widgets/CreationStationCanvasFormatDecoration.qml'
       - 'widgets/CreationStationLookSpecimen.qml'
       - 'components/WidgetHashText.qml'

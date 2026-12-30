@@ -294,5 +294,54 @@ with tempfile.TemporaryDirectory(prefix="creation-format-native-") as temp:
     assert value(draft,"selectedShape")["format"]==compact
     assert all(find(frame,"creationStationFormatSubheader_"+alternate_id+"_subheader-"+str(n)).isVisible() for n in range(1,7))
     print("PASS: subheader pointer Add/Select/Remove, native keyboard text, size/gap/placement/divider pixels, exact v2 return and independent shape/Form preview")
+    # Independent vertical lines render alongside the existing horizontal rule.
+    click(find(tools,"creationStationFormatShape_base"))
+    click(find(tools,"creationStationFormatPage_Vertical"))
+    vertical_tools=find(tools,"creationStationCanvasVerticalDividerPane")
+    click(find(vertical_tools,"creationStationFormatVerticalAdd"))
+    vertical=find(frame,"creationStationFormatVertical_base_vertical-1")
+    horizontal=find(frame,"creationStationFormatDivider_base")
+    assert horizontal.isVisible() and vertical.isVisible()
+    record=value(draft,"baseShape")["format"]
+    assert record["version"]==4 and len(record["verticalDividers"])==1
+    assert {k:v for k,v in record.items() if k not in ("version","verticalDividers")}=={k:v for k,v in v2.items() if k!="version"}
+    xslider=find(vertical_tools,"creationStationFormatVertical_position")
+    xslider.forceActiveFocus();QTest.qWait(40);click(xslider,xslider.width()*.7)
+    assert value(draft,"baseShape")["format"]["verticalDividers"][0]["position"]!=50
+    color=find(vertical_tools,"creationStationFormatVerticalColor_red")
+    color.forceActiveFocus();QTest.qWait(80);click(color)
+    vertical_ink=QColor(palette.colorFor("red"))
+    assert QColor(value(draft,"baseShape")["format"]["verticalDividers"][0]["color"])==vertical_ink
+    # Thick, straight selected line provides an exact native pixel witness.
+    slider=find(vertical_tools,"creationStationFormatVertical_dividerThickness")
+    slider.forceActiveFocus();QTest.qWait(40);click(slider,slider.width()*.8)
+    QTest.qWait(120)
+    vertical=find(frame,"creationStationFormatVertical_base_vertical-1")
+    mid=vertical.mapToScene(QPointF(vertical.width()/2,vertical.height()*.65))
+    assert window.grabWindow().pixelColor(round(mid.x()),round(mid.y()))==vertical_ink
+    add=find(vertical_tools,"creationStationFormatVerticalAdd");add.forceActiveFocus();QTest.qWait(50);click(add)
+    assert len(value(draft,"baseShape")["format"]["verticalDividers"])==2
+    second=find(frame,"creationStationFormatVertical_base_vertical-2")
+    assert second.isVisible()
+    click(find(vertical_tools,"creationStationFormatVerticalSelect_vertical-1"))
+    # A true cutout removes the ink, not merely underlying surface.
+    specimen=find(frame,"creationStationCanvasSpecimen")
+    origin=specimen.mapToScene(QPointF(0,0))
+    assert draft.addNegativeHole()
+    assert draft.setNegativeParameter("centerX",round((mid.x()-origin.x())/specimen.width()*1000))
+    assert draft.setNegativeParameter("centerY",round((mid.y()-origin.y())/specimen.height()*1000))
+    assert draft.setNegativeParameter("width",250) and draft.setNegativeParameter("height",200)
+    QTest.qWait(260)
+    assert specimen.property("ready")
+    assert window.grabWindow().pixelColor(round(mid.x()),round(mid.y()))!=vertical_ink
+    # Form is the same renderer; selected Shape remains separate.
+    click(find(frame,"creationStationMode_textures"))
+    click(find(frame,"creationStationMagickMode_textures"))
+    form_button=find(frame,"creationStationTexturePreview_form")
+    if not form_button.property("selected"):click(form_button)
+    form=find(frame,"creationStationTextureGeometryPreview")
+    assert find(form,"creationStationFormatVertical_base_vertical-1").isVisible()
+    assert find(form,"creationStationFormatDivider_base").isVisible()
+    print("PASS: independent vertical lines, actual position/width/color pointer, simultaneous horizontal and vertical, negative alpha, Apply Form shared renderer")
     window.close()
 print("PASS: actual Format border width/ink pixels, shared heading size/gap, seven distinct divider patterns, repeat size and count, four endpoints, native Prism glow, selected independent shapes, Positive/Negative composition, Original defaults and unsupported durable-save refusal")

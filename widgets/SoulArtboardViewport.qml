@@ -385,7 +385,7 @@ Flickable{
     function addInk(host,p){
         const q=strokeAt(host,p),mark=doc.pendingStroke?.mark;
         if(mark?.tool==="line"&&drawingTools.measurementDraft.angleLock){const endpoint=drawingTools.measurementDraft.constrained(mark.points[0],q.x,q.y,doc.boardWidth(host.board),doc.boardHeight(host.board));doc.appendStroke(endpoint[0],endpoint[1]);}
-        else{const point=Snap.project(snapStrokeContext,[q.x,q.y]);doc.appendStroke(point[0],point[1]);}
+        else{for(const point of Snap.projectPath(snapStrokeContext,[q.x,q.y]))doc.appendStroke(point[0],point[1]);}
     }
     Connections{target:view.doc
         function onPendingStrokeChanged(){if(!view.doc.pendingStroke)view.snapStrokeContext=null;}
@@ -412,7 +412,21 @@ Flickable{
     GohuText{
         objectName:"soulSnapCalibrationCue";parent:view;z:23;visible:!!view.drawingTools?.snapCalibration
         anchors.horizontalCenter:parent.horizontalCenter;anchors.top:parent.top;anchors.topMargin:5
-        width:Math.min(parent.width-6,implicitWidth);text:"MOVE GUIDES · LEFT CLICK LOCK · ESC CANCEL";color:Colors.orange;font.pixelSize:10;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight
+        width:Math.min(parent.width-6,implicitWidth);text:{
+            const q=view.drawingTools?.snapCalibration;
+            if(!q)return "";
+            const stage=q.points?.length??0;
+            if(q.mode===5)return (stage===0?"CLICK CIRCLE CENTER":"CLICK RADIUS / RING SPACING")+" · ESC CANCEL";
+            if(q.mode===7)return "CLICK ARC POINT "+(stage+1)+" / 3"+(stage===2&&!q.ready?" · NON-COLLINEAR POINT REQUIRED":"")+" · ESC CANCEL";
+            if(q.mode===8)return "CLICK VANISHING DOT "+(stage+1)+" / "+q.count+" · ESC CANCEL";
+            return "MOVE GUIDES · LEFT CLICK LOCK · ESC CANCEL";
+        }
+        color:Colors.orange;font.pixelSize:10;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight
+    }
+    Row{
+        parent:view;z:24;anchors.horizontalCenter:parent.horizontalCenter;anchors.top:parent.top;anchors.topMargin:22;spacing:3
+        visible:view.drawingTools?.snapCalibration?.mode===8&&view.drawingTools.snapCalibration.points.length===0
+        Repeater{model:[2,3];ModeButton{required property int modelData;objectName:"soulSnapPerspectiveCount_"+modelData;width:58;height:20;labelText:modelData+" POINT";textOnly:true;selected:view.drawingTools?.snapCalibration?.count===modelData;onTriggered:view.drawingTools.setSnapPerspectiveCount(modelData);}}
     }
     property bool syncingCamera:false
     property bool viewportReady:false

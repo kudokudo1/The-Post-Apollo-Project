@@ -9,6 +9,51 @@ function calibrate(mode,x,y,w,h,prior){
     if(mode===3)return {x:fixed(x/w),y:fixed(y/h),spacing:spacing};
     return {x:fixed(x/w),y:fixed(y/h),step:prior?.step??30};
 }
+function calibrationPoint(x,y,w,h){
+    return [x,y,w,h].every(Number.isFinite)&&w>0&&h>0&&x>=0&&x<=w&&y>=0&&y<=h?[fixed(x/w),fixed(y/h)]:null;
+}
+function distance(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1]);}
+function documentPoint(p,w,h){return [p[0]*w,p[1]*h];}
+function circleFit(points,w,h){
+    if(!Array.isArray(points)||points.length!==3)return null;
+    const [a,b,c]=points.map(p=>documentPoint(p,w,h));
+    const u=sub(b,a),v=sub(c,a),cross=u[0]*v[1]-u[1]*v[0],scale=Math.max(distance(a,b),distance(a,c),distance(b,c));
+    if(!Number.isFinite(scale)||scale<2||Math.abs(cross)<Math.max(1e-6,scale*scale*.001))return null;
+    const uu=dot(u,u),vv=dot(v,v),o=[a[0]+(uu*v[1]-vv*u[1])/(2*cross),a[1]+(u[0]*vv-v[0]*uu)/(2*cross)],r=distance(o,a);
+    if(!Number.isFinite(r)||r<1||r>Math.max(w,h)*100)return null;
+    const t=p=>Math.atan2(p[1]-o[1],p[0]-o[0]),start=t(a),middle=t(b),end=t(c),tau=2*Math.PI;
+    const positive=x=>(x%tau+tau)%tau;
+    const sweep=positive(middle-start)<=positive(end-start)?positive(end-start):positive(end-start)-tau;
+    return Math.abs(sweep)<1e-4?null:{o:o,r:r,start:start,sweep:sweep};
+}
+function calibrationValue(mode,points,w,h){
+    if(!Array.isArray(points))return null;
+    if(mode===5&&points.length===2){
+        const d=distance(documentPoint(points[0],w,h),documentPoint(points[1],w,h));
+        return d>=4&&d<=Math.max(w,h)*2?{points:points.map(p=>p.slice())}:null;
+    }
+    if(mode===7&&points.length===3&&circleFit(points,w,h))return {points:points.map(p=>p.slice())};
+    if(mode===8&&(points.length===2||points.length===3)){
+        const pp=points.map(p=>documentPoint(p,w,h));
+        if(pp.some((p,i)=>pp.some((q,j)=>j<i&&distance(p,q)<4)))return null;
+        if(pp.length===3){
+            const u=sub(pp[1],pp[0]),v=sub(pp[2],pp[0]);
+            if(Math.abs(u[0]*v[1]-u[1]*v[0])<Math.max(1,Math.hypot(...u)*Math.hypot(...v)*.005))return null;
+        }
+        return {points:points.map(p=>p.slice())};
+    }
+    return null;
+}
+function curvePoint(o,r,t){return [o[0]+r*Math.cos(t),o[1]+r*Math.sin(t)];}
+function nearestAngle(curve,p,last){
+    const tau=Math.PI*2,raw=Math.atan2(p[1]-curve.o[1],p[0]-curve.o[0]);
+    const nearest=raw+Math.round((last-raw)/tau)*tau;
+    if(curve.sweep===undefined)return nearest;
+    const low=Math.min(curve.start,curve.start+curve.sweep),high=Math.max(curve.start,curve.start+curve.sweep);
+    let best=low,error=Infinity;
+    for(const a of [nearest-tau,nearest,nearest+tau]){const q=clamp(a,low,high),err=distance(curvePoint(curve.o,curve.r,q),p);if(err<error){best=q;error=err;}}
+    return best;
+}
 function direction(degrees){const a=degrees*Math.PI/180;return [Math.cos(a),Math.sin(a)];}
 function dot(p,d){return p[0]*d[0]+p[1]*d[1];}
 function sub(a,b){return [a[0]-b[0],a[1]-b[1]];}
@@ -36,7 +81,21 @@ function rayLine(o,p,step,w,h){
     return line(o,d,w,h,true);
 }
 function begin(spec,p,w,h){
-    if(!spec||![2,3,4].includes(spec.mode)||![p[0],p[1],w,h].every(Number.isFinite)||w<=0||h<=0)return null;
+    if(!spec||![2,3,4,5,7,8].includes(spec.mode)||![p[0],p[1],w,h].every(Number.isFinite)||w<=0||h<=0)return null;
+    if([5,7].includes(spec.mode)){
+        if(!calibrationValue(spec.mode,spec.points,w,h))return null;
+        let curve;
+        if(spec.mode===5){
+            const o=documentPoint(spec.points[0],w,h),spacing=distance(o,documentPoint(spec.points[1],w,h)),r=spacing*Math.max(1,Math.round(distance(o,p)/spacing));
+            curve={o:o,r:r};
+        }else curve=circleFit(spec.points,w,h);
+        const t=nearestAngle(curve,p,curve.start??0),point=curvePoint(curve.o,curve.r,t);
+        return {mode:spec.mode,w:w,h:h,curve:curve,t:t,point:point};
+    }
+    if(spec.mode===8){
+        if(!calibrationValue(8,spec.points,w,h))return null;
+        return {mode:8,w:w,h:h,raw:p.slice(),point:p.slice(),vanishing:spec.points.map(q=>documentPoint(q,w,h)),line:null};
+    }
     const origin=anchor(spec,w,h),ctx={mode:spec.mode,w:w,h:h,origin:origin,raw:p.slice(),line:null,point:null,step:spec.step??30};
     if(spec.mode===2){
         const d=direction(spec.angle),n=[-d[1],d[0]],k=Math.round(dot(sub(p,origin),n)/spec.spacing);
@@ -52,6 +111,19 @@ function begin(spec,p,w,h){
 }
 function project(ctx,p){
     if(!ctx||!p.every(Number.isFinite))return p;
+    if(ctx.curve){
+        const t=nearestAngle(ctx.curve,p,ctx.t);ctx.t=t;return curvePoint(ctx.curve.o,ctx.curve.r,t);
+    }
+    if(ctx.mode===8&&!ctx.line){
+        const delta=sub(p,ctx.raw),length=Math.hypot(...delta);if(length<.5)return ctx.point.slice();
+        let score=-1;
+        for(const vp of ctx.vanishing){
+            const v=sub(vp,ctx.raw),norm=Math.hypot(...v);if(norm<.5)continue;
+            const d=v.map(n=>n/norm),fit=Math.abs(dot(d,delta)/length);
+            if(fit>score){const l=line(ctx.raw,d,ctx.w,ctx.h);if(l){ctx.line=l;score=fit;}}
+        }
+        return ctx.line?projectLine(ctx.line,p):ctx.point.slice();
+    }
     if(!ctx.line){
         const delta=sub(p,ctx.mode===4?ctx.origin:ctx.raw);
         if(Math.hypot(...delta)<.5)return ctx.point.slice();
@@ -59,11 +131,48 @@ function project(ctx,p){
     }
     return ctx.line?projectLine(ctx.line,p):ctx.point.slice();
 }
+function projectPath(ctx,p){
+    if(!ctx?.curve)return [project(ctx,p)];
+    const before=ctx.t,end=project(ctx,p),after=ctx.t;
+    const steps=Math.min(32,Math.max(1,Math.ceil(Math.abs(after-before)*Math.max(1,ctx.curve.r)/3)));
+    const out=[];
+    for(let i=1;i<=steps;i++){
+        const q=curvePoint(ctx.curve.o,ctx.curve.r,before+(after-before)*i/steps);
+        if(q[0]>=0&&q[1]>=0&&q[0]<=ctx.w&&q[1]<=ctx.h)out.push(q);
+    }
+    return out;
+}
 function guideSegments(spec,w,h,rect,zoom){
-    if(!spec||![2,3,4].includes(spec.mode)||!Number.isFinite(zoom)||zoom<=0)return [];
+    if(!spec||![2,3,4,5,7,8].includes(spec.mode)||!Number.isFinite(zoom)||zoom<=0)return [];
     const clip=[clamp(rect[0],0,w),clamp(rect[1],0,h),clamp(rect[2],0,w),clamp(rect[3],0,h)];
     if(clip[0]>=clip[2]||clip[1]>=clip[3])return [];
     const origin=anchor(spec,w,h),out=[];
+    function segment(a,b){const d=sub(b,a),bounds=lineBounds(a,d,clip);if(!bounds)return;const low=Math.max(0,bounds[0]),high=Math.min(1,bounds[1]);if(low<=high&&out.length<1024)out.push([pointOn(a,d,low),pointOn(a,d,high)]);}
+    function arc(o,r,start,sweep){
+        const count=Math.min(128,Math.max(12,Math.ceil(Math.abs(sweep)*Math.sqrt(Math.max(1,r*zoom)))));
+        let last=curvePoint(o,r,start);
+        for(let i=1;i<=count;i++){const q=curvePoint(o,r,start+sweep*i/count);segment(last,q);last=q;}
+    }
+    if([5,7,8].includes(spec.mode)){
+        if(!calibrationValue(spec.mode,spec.points,w,h))return [];
+        if(spec.mode===5){
+            const o=documentPoint(spec.points[0],w,h),spacing=distance(o,documentPoint(spec.points[1],w,h));
+            const far=Math.max(...[[clip[0],clip[1]],[clip[2],clip[1]],[clip[0],clip[3]],[clip[2],clip[3]]].map(p=>distance(o,p)));
+            const near=distance(o,[clamp(o[0],clip[0],clip[2]),clamp(o[1],clip[1],clip[3])]);
+            const stride=Math.max(1,Math.ceil(8/(spacing*zoom)),Math.ceil((far-near)/spacing/12));
+            for(let k=Math.max(stride,Math.ceil(near/(spacing*stride))*stride);k*spacing<=far+spacing&&out.length<1024;k+=stride)arc(o,k*spacing,0,Math.PI*2);
+        }else if(spec.mode===7){
+            const c=circleFit(spec.points,w,h);arc(c.o,c.r,c.start,c.sweep);
+        }else{
+            for(const vp of spec.points.map(p=>documentPoint(p,w,h))){
+                for(let i=0;i<=12;i++){
+                    const t=i/12;
+                    for(const end of [[w*t,0],[w*t,h],[0,h*t],[w,h*t]])if(distance(vp,end)>.5)segment(vp,end);
+                }
+            }
+        }
+        return out;
+    }
     function emit(o,d,ray=false){const b=lineBounds(o,d,clip,ray);if(b&&out.length<256)out.push([pointOn(o,d,b[0]),pointOn(o,d,b[1])]);}
     function family(d){
         const n=[-d[1],d[0]],corners=[[clip[0],clip[1]],[clip[2],clip[1]],[clip[0],clip[3]],[clip[2],clip[3]]].map(p=>dot(sub(p,origin),n));
@@ -76,4 +185,4 @@ function guideSegments(spec,w,h,rect,zoom){
     else for(let a=0;a<360;a+=spec.step)emit(origin,direction(a),true);
     return out;
 }
-if(typeof module!=="undefined")module.exports={calibrate,begin,project,guideSegments};
+if(typeof module!=="undefined")module.exports={calibrate,calibrationPoint,calibrationValue,circleFit,begin,project,projectPath,guideSegments};

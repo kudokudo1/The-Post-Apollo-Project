@@ -164,9 +164,13 @@ def document(obj):
         ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0;text_ids=set();text_chars=0
         next_text=integer(obj.get("nextTextId",1),1,1000000000)
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle") if k in layer))
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment") if k in layer))
             if "layerStyle" in layer:layer_style_record(layer["layerStyle"])
-            if "storageType" in layer:need(layer["storageType"] in ("raster","vector","coverage8","coverage1"),"INVALID_LAYER_STORAGE")
+            if layer.get("storageType")=="adjustment":
+                adjustment_record(layer.get("adjustment"))
+                need(layer["content"]==[] and layer.get("blendMode","normal")=="normal" and not any(k in layer for k in ("mask","clipBaseId","protectAlpha","layerStyle","linkGroupId","coverageTint")),"INVALID_ADJUSTMENT_LAYER")
+            else:need("adjustment" not in layer,"INVALID_ADJUSTMENT_LAYER")
+            if "storageType" in layer:need(layer["storageType"] in ("raster","vector","coverage8","coverage1","adjustment"),"INVALID_LAYER_STORAGE")
             coverage=layer.get("storageType") in ("coverage8","coverage1")
             need((coverage and isinstance(layer.get("coverageTint"),str) and re.fullmatch(r"#[0-9a-fA-F]{6}",layer["coverageTint"])) or (not coverage and "coverageTint" not in layer),"INVALID_COVERAGE_TINT")
             if "locked" in layer:need(type(layer["locked"]) is bool,"INVALID_LAYER_LOCK")
@@ -217,6 +221,13 @@ def document(obj):
     return obj
 
 
+def adjustment_record(value):
+    exact(value,("version","brightness","contrast","hue","saturation"))
+    integer(value["version"],1,1)
+    for k in ("brightness","contrast","saturation"):integer(value[k],-100,100)
+    integer(value["hue"],-180,180)
+    return value
+
 def layer_style_record(style):
     need(isinstance(style,dict) and type(style.get("version")) is int and style["version"] in (1,2,3),"INVALID_LAYER_STYLE")
     exact(style,("version","colorOverlay")+(("outline",) if style["version"]>=2 else ())+(("dropShadow","outerGlow") if style["version"]==3 else ()))
@@ -254,8 +265,8 @@ def timelapse_record(record):
             exact(f,("id","parentId","opacity","blendMode"));need(isinstance(f["id"],str) and re.fullmatch(r"folder-[1-9][0-9]{0,8}",f["id"]),"INVALID_TIMELAPSE_FOLDER");max_folder=max(max_folder,int(f["id"][7:]));integer(f["opacity"],1,100)
             folders.append(dict(f,name="Folder",collapsed=False,visible=True))
         for layer in frame["layers"]:
-            exact(layer,("id","opacity","blendMode","folderId","refs")+tuple(k for k in ("clipBaseId","maskRefs","storageType","coverageTint","layerStyle") if k in layer));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
-            need(isinstance(layer["folderId"],str) and isinstance(layer["refs"],list) and 1<=len(layer["refs"])<=MAX_STROKES+1,"TIMELAPSE_LIMIT")
+            exact(layer,("id","opacity","blendMode","folderId","refs")+tuple(k for k in ("clipBaseId","maskRefs","storageType","coverageTint","layerStyle","adjustment") if k in layer));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
+            need(isinstance(layer["folderId"],str) and isinstance(layer["refs"],list) and (0 if layer.get("storageType")=="adjustment" else 1)<=len(layer["refs"])<=MAX_STROKES+1,"TIMELAPSE_LIMIT")
             content=[]
             for index in layer["refs"]:
                 integer(index,0,len(marks)-1);used.add(index);m=marks[index];content.append(m)
@@ -264,9 +275,12 @@ def timelapse_record(record):
             if layer["folderId"]:value["folderId"]=layer["folderId"]
             if "clipBaseId" in layer:value["clipBaseId"]=layer["clipBaseId"]
             if "layerStyle" in layer:value["layerStyle"]=layer_style_record(layer["layerStyle"])
-            if "storageType" in layer or "coverageTint" in layer:
+            if layer.get("storageType")=="adjustment":
+                value.update(storageType="adjustment",adjustment=adjustment_record(layer.get("adjustment")));need("coverageTint" not in layer,"INVALID_ADJUSTMENT_LAYER")
+            elif "storageType" in layer or "coverageTint" in layer:
                 need(layer.get("storageType") in ("coverage8","coverage1") and "coverageTint" in layer,"INVALID_TIMELAPSE_COVERAGE")
                 value.update(storageType=layer["storageType"],coverageTint=layer["coverageTint"])
+            if "adjustment" in layer:need(layer.get("storageType")=="adjustment","INVALID_ADJUSTMENT_LAYER")
             if "maskRefs" in layer:
                 refs=layer["maskRefs"];need(isinstance(refs,list) and 1<=len(refs)<=128,"INVALID_TIMELAPSE_MASK")
                 content=[]

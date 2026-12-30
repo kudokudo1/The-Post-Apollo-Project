@@ -6,6 +6,7 @@ import "SoulTextPolicy.js" as TextPolicy
 import "SoulStampBrushPolicy.js" as Stamp
 import "SoulPixelBrushPolicy.js" as Pixel
 import "SoulBrushDabPolicy.js" as Brush
+import "SoulLogicalStrokePolicy.js" as Logical
 import "SoulRasterEraserPolicy.js" as RasterEraser
 import "SoulLayerStylePolicy.js" as Style
 import "SoulLayerOutlinePolicy.js" as Outline
@@ -62,6 +63,28 @@ Canvas{
     onHeightChanged:invalidatePaint()
     // Deterministic bounded scatter in document coordinates; same recipe
     // renders in the viewport and navigator, including after reopen.
+    function logicalClip(){return [Math.floor(panX/scale),Math.floor(panY/scale),Math.ceil((panX+width)/scale),Math.ceil((panY+height)/scale)];}
+    function gridRect(ctx,x,y,w,h=1){
+        const xx=Math.round(x*scale-panX),yy=Math.round(y*scale-panY),right=Math.round((x+w)*scale-panX),bottom=Math.round((y+h)*scale-panY);
+        if(right>xx&&bottom>yy&&right>0&&bottom>0&&xx<width&&yy<height)ctx.fillRect(xx,yy,right-xx,bottom-yy);
+    }
+    function gridRuns(ctx,runs){if(!runs)return;for(const q of runs)gridRect(ctx,q.x,q.y,q.w);}
+    function hardBand(ctx,m,fraction,alpha,tool){
+        ctx.globalAlpha=alpha;
+        gridRuns(ctx,Logical.runs(m.points,m.width*fraction,logicalClip(),tool==="pen"?"square":"round"));
+    }
+    function hardStamp(ctx,m,plan){
+        const r=m.width/2,p=m.stamp,clip=logicalClip();
+        for(const stamp of plan){
+            if(p.shape==="circle"){gridRuns(ctx,Logical.ring(stamp.x,stamp.y,r,0,clip));continue;}
+            if(p.shape==="ring"){gridRuns(ctx,Logical.ring(stamp.x,stamp.y,r,r*.56,clip));continue;}
+            let pts=[];
+            if(p.shape==="cross"){const a=r*.28;pts=[[-a,-r],[a,-r],[a,-a],[r,-a],[r,a],[a,a],[a,r],[-a,r],[-a,a],[-r,a],[-r,-a],[-a,-a]];}
+            else {const count=p.shape==="star"?8:4;for(let i=0;i<count;i++){const angle=i*2*Math.PI/count-Math.PI/2,rr=p.shape==="star"&&i%2?r*.32:r;pts.push([Math.cos(angle)*rr,Math.sin(angle)*rr]);}}
+            const ca=Math.cos(stamp.angle),sa=Math.sin(stamp.angle);
+            gridRuns(ctx,Logical.polygon(pts.map(q=>[stamp.x+q[0]*ca-q[1]*sa,stamp.y+q[0]*sa+q[1]*ca]),clip));
+        }
+    }
     function spray(ctx,m){
         const pts=m.points,span=m.width/2,first=pts[0];
         let seed=(Math.imul(Math.round(first[0]*100),73856093)^Math.imul(Math.round(first[1]*100),19349663)^Math.imul(m.width,83492791))|0;
@@ -71,10 +94,10 @@ Canvas{
         function stamp(px,py){
             for(let j=0;j<8;j++){
                 const angle=rand()*Math.PI*2,distance=Math.sqrt(rand())*span;
-                const r=Math.max(.5,m.width*(.018+.035*rand()))*scale;
-                const x=(px+Math.cos(angle)*distance)*scale-panX,y=(py+Math.sin(angle)*distance)*scale-panY;
+                const lr=Math.max(.5,m.width*(.018+.035*rand())),r=lr*scale;
+                const lx=px+Math.cos(angle)*distance,ly=py+Math.sin(angle)*distance,x=lx*scale-panX,y=ly*scale-panY;
                 if(x+r<0||x-r>width||y+r<0||y-r>height)continue;
-                ctx.globalAlpha=m.opacity/100*.65;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+                ctx.globalAlpha=m.opacity/100*.65;if(m.antialias===false){gridRuns(ctx,Logical.ring(lx,ly,lr,0,logicalClip()));continue;}ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
             }
         }
         stamp(first[0],first[1]);let next=spacing,travel=0;
@@ -87,6 +110,7 @@ Canvas{
     function stampBrush(ctx,m){
         const p=m.stamp,plan=Stamp.plan(m.points,m.width,p);if(!plan)return;
         const r=m.width*scale/2;ctx.save();ctx.globalCompositeOperation=Alpha.paintOp(m,m.erase?"destination-out":"source-over");ctx.globalAlpha=m.opacity/100*p.inkAlpha/255;ctx.fillStyle=m.color;
+        if(m.antialias===false){hardStamp(ctx,m,plan);ctx.restore();return;}
         for(const s of plan){
             const x=s.x*scale-panX,y=s.y*scale-panY;if(x+r<0||x-r>width||y+r<0||y-r>height)continue;
             ctx.save();ctx.translate(x,y);ctx.rotate(s.angle);ctx.beginPath();
@@ -211,14 +235,20 @@ Canvas{
         if(m?.tool==="figure"){figure(ctx,m);return;}
         if(m?.tool==="pixel"){pixelBrush(ctx,m);return;}
         if(m?.tool==="eraser"&&m.gridEraser){gridEraser(ctx,m);return;}
-        if(m?.tool==="brush"&&m.brush){const pts=Array.from(m.points,p=>[Number(p[0]),Number(p[1])]);ctx.globalCompositeOperation=Alpha.paintOp(m,m.erase?"destination-out":"source-over");ctx.fillStyle=m.color;Brush.render(pts,Number(m.width),{hardness:Number(m.brush.hardness),density:Number(m.brush.density)},scale,panX,panY,width,height,(x,y,w,h,alpha)=>{ctx.globalAlpha=m.opacity/100*alpha/255;ctx.fillRect(x,y,w,h);});return;}
+        if(m?.tool==="brush"&&m.brush){
+            const pts=Array.from(m.points,p=>[Number(p[0]),Number(p[1])]),recipe={hardness:Number(m.brush.hardness),density:Number(m.brush.density)};
+            ctx.globalCompositeOperation=Alpha.paintOp(m,m.erase?"destination-out":"source-over");ctx.fillStyle=m.color;
+            if(m.antialias===false){
+                const c=logicalClip();Brush.render(pts,Number(m.width),recipe,1,c[0],c[1],c[2]-c[0],c[3]-c[1],(x,y,w,h,a)=>{ctx.globalAlpha=m.opacity/100*a/255;gridRect(ctx,x+c[0],y+c[1],w,h);},true);
+            }else Brush.render(pts,Number(m.width),recipe,scale,panX,panY,width,height,(x,y,w,h,a)=>{ctx.globalAlpha=m.opacity/100*a/255;ctx.fillRect(x,y,w,h);});return;
+        }
         if(m?.kind==="region-fill"){regionFill(ctx,m);return;}
         if(!m?.points?.length||scale<=0)return;
         const radius=m.width*scale/2;
         // Reject marks outside this clipped viewport; no document-size bitmap.
         let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
         for(const p of m.points){const x=p[0]*scale-panX,y=p[1]*scale-panY;left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
-        const pad=m.tool==="stamp"?radius*(1+m.stamp.scatter/100):radius;
+        const pad=m.tool==="stamp"?radius*((m.antialias===false?1.04:1)+m.stamp.scatter/100):m.antialias===false&&m.tool==="pen"?radius*Math.SQRT2:m.tool==="spray"?radius*1.12:radius;
         if(right+pad<0||left-pad>width||bottom+pad<0||top-pad>height)return;
         const tool=m.tool??"pencil";
         if(tool==="stamp"){stampBrush(ctx,m);return;}
@@ -226,6 +256,7 @@ Canvas{
         ctx.globalCompositeOperation=Alpha.paintOp(m,!maskMode&&(tool==="eraser"||m.erase)?"destination-out":"source-over");
         ctx.strokeStyle=m.color;ctx.fillStyle=m.color;
         function band(fraction,alpha){
+            if(m.antialias===false){hardBand(ctx,m,fraction,alpha,tool);return;}
             ctx.globalAlpha=alpha;
             const r=radius*fraction;ctx.lineWidth=m.width*scale*fraction;
             ctx.lineCap=tool==="pen"?"square":"round";ctx.lineJoin="round";

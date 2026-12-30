@@ -14,12 +14,13 @@ Item {
     property string familyOverride:""
     readonly property bool running:clock.running
     readonly property int pose:Math.floor(elapsed/33)%78
-    // Exact source state strings and event timings. Begin with one visible
-    // event on Play, then replay on a compact inspection timeline rather
-    // than waiting for App Control's random 6.5–12.5s idle scheduler.
+    // Rehearse the native pointer sequence: idle, hover/thumbs-up, press
+    // feedback, idle. The App Control shot feedback is a 420ms pulse; the
+    // preceding 420ms hover is a deliberate inspection hold. Favorites
+    // uses the source blink intervals instead of its random idle scheduler.
     readonly property int eventState:!started?0:row.id==="animated-favorites"
         ? (elapsed<170||elapsed>=295&&elapsed<465?1:elapsed>=800&&elapsed<1220?2:0)
-        : elapsed<420?2:elapsed<840?1:0
+        : elapsed<420?1:elapsed<840?2:0
     readonly property var clockAngles:{
         const seconds=clockSample.getSeconds(),minutes=clockSample.getMinutes()+seconds/60;
         return {hour:(clockSample.getHours()%12+minutes/60)*30,minute:minutes*6,second:seconds*6};

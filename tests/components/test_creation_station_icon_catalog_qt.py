@@ -96,8 +96,29 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     assert not animation.property("running") and animation.property("elapsed")==before
     click(find(icon_catalog,"creationStationIconRow_animated-process"))
     assert state_glyph.property("text")=="(-_•)︻デ═一"
+    process_view=find(animation,"creationStationAnimatedIconViewport")
+    idle_pixels=sample(process_view)
     click(find(animation,"creationStationIconAnimationPlay"))
+    assert animation.property("eventState")==1 and state_glyph.property("text")=="ദ്ദി(-_•)︻デ═一"
+    thumbs_pixels=sample(process_view)
+    assert thumbs_pixels!=idle_pixels,"thumbs-up must actually render before feedback"
+    # The native event pulse follows hover; never wait through a full cycle
+    # and accidentally accept a reversed preview. Observe each phase in order.
+    for _ in range(60):
+        if animation.property("eventState")!=1:break
+        QTest.qWait(10)
+    assert animation.property("elapsed")==420 and animation.property("eventState")==2
     assert state_glyph.property("text")=="(=ᗜ=)デ╾━ ๋࣭⭑"
+    QTest.qWait(30);shot_pixels=sample(process_view)
+    assert shot_pixels!=thumbs_pixels and shot_pixels!=idle_pixels
+    for _ in range(60):
+        if animation.property("eventState")!=2:break
+        QTest.qWait(10)
+    assert animation.property("elapsed")==840 and state_glyph.property("text")=="(-_•)︻デ═一"
+    QTest.qWait(30);assert sample(process_view)==idle_pixels
+    click(find(animation,"creationStationIconAnimationReset"))
+    assert animation.property("elapsed")==0 and not animation.property("running")
+    assert state_glyph.property("text")=="(-_•)︻デ═一"
     click(find(icon_catalog,"creationStationIconRow_animated-clock"))
     click(find(animation,"creationStationIconAnimationPlay"))
     before=animation.property("clockSample");QTest.qWait(1250)
@@ -122,4 +143,4 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     assert visual_find(frame,"creationStationAnimatedIconPreview") is None
     click(find(frame,"creationStationMagickMode_icons"))
     assert not find(frame,"creationStationAnimatedIconPreview").property("running")
-    print("PASS: 142 actual bundled SVG resources, 60 exact source glyph/emoji strings, grouped shared catalog and gutters, real Favorites/Process state preview, shared read-only Clock and SC10J animated pixels, pause and hidden suspension")
+    print("PASS: 142 actual bundled SVG resources, 60 exact source glyph/emoji strings, grouped shared catalog and gutters, real Favorites/Process thumbs-up then feedback rendered sequence, shared read-only Clock and SC10J animated pixels, pause and hidden suspension")

@@ -205,7 +205,7 @@ var rows=[
     {"id":"weather-wind","label":"Weather // Wind","glyph":"༄","source":"components/WeatherCelestialGlyph.qml","font":"GohuFont 11 Nerd Font Mono","group":"glyph"},
     {"id":"clock-star","label":"Clock // Star","glyph":"⭑","source":"modules/Clock.qml","font":"GohuFont 11 Nerd Font Mono","group":"glyph"},
     {"id":"animated-favorites","label":"Favorites // Blink and smile","group":"animated","source":"widgets/AppControlW.qml","font":"GohuFont 11 Nerd Font Mono","states":["(˵✧ᴗ✧˵)","(˵-ᴗ-˵)","(˶ˆᗜˆ˵)"],"description":"Source states // 170ms blink, 125ms second-blink gap, 420ms click feedback."},
-    {"id":"animated-process","label":"App Control // Process feedback","group":"animated","source":"widgets/AppControlW.qml","font":"GohuFont 11 Nerd Font Mono","states":["(-_•)︻デ═一","ദ്ദി(-_•)︻デ═一","(=ᗜ=)デ╾━ ๋࣭⭑"],"description":"Source glyph states // 420ms event pulse. Visual preview only; no process operation."},
+    {"id":"animated-process","label":"App Control // Process feedback","group":"animated","source":"widgets/AppControlW.qml","font":"GohuFont 11 Nerd Font Mono","states":["(-_•)︻デ═一","ദ്ദി(-_•)︻デ═一","(=ᗜ=)デ╾━ ๋࣭⭑"],"description":"Source hover thumbs-up → press feedback // 420ms event pulse. Visual preview only; no process operation."},
     {"id":"animated-clock","label":"Clock // Live hands","group":"animated","source":"components/DockAnalogClockFace.qml","description":"Shared dock face, read-only local time sample; no system clock change."},
     {"id":"animated-soul","label":"Soul cursor // SC10J","group":"animated","source":"assets/prism/soul-sc10j-atlas.svg","description":"Exact 78 approved vector poses, 33ms/frame. No cursor installation."}
 ];

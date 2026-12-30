@@ -85,8 +85,10 @@ ShellRoot {
                 if(!h.check(folder&&records.length===1&&records[0].id===folder&&h.count()===1,"real atomic folder and selected layer, stroke retained"))return;
                 h.before=JSON.stringify(doc.boards);
                 input.keyClick(Qt.Key_C,Qt.ControlModifier,0);input.keyClick(Qt.Key_E,Qt.ControlModifier,0);
+                if(!h.check(JSON.stringify(doc.boards)===h.before,"clipboard/merge without eligible selection or lower layer do not mutate"))return;
                 input.keyClick(Qt.Key_N,Qt.ControlModifier|Qt.ShiftModifier,0);
-                if(!h.check(JSON.stringify(doc.boards)===h.before,"clipboard/merge without eligible selection or lower layer and pending raster do not mutate"))return;
+                if(!h.check(doc.selectedLayer(doc.selectedBoard).storageType==="raster"&&h.count()===0,"actual Raster command"))return;
+                input.keyClick(Qt.Key_Z,Qt.ControlModifier,0);if(!h.check(h.count()===1,"undo Raster creation restores editing layer"))return;
                 inside.forceActiveFocus();inside.cursorPosition=inside.length;h.phase++;return;
             }
             if(h.phase===4){

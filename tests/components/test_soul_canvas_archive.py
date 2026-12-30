@@ -193,6 +193,18 @@ class CanvasArchiveTest(unittest.TestCase):
             for invalid in (dict(mark,stamp=dict(recipe,seed=0)),dict(mark,stamp=dict(recipe,shape="unknown")),dict(mark,stamp=dict(recipe,density=5)),dict(mark,stamp=dict(recipe,followPath=1)),dict(mark,points=[[0,0],[1000000,1000000]])):
                 self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,content=[invalid])])})["ok"])
 
+    def test_pixel_only_raster_layer_type(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True);return json.loads(proc.stdout)
+            patch={"kind":"raster-patch","x":10,"y":10,"width":1,"height":1,"runs":[[0,0,1,255,0,0,128]]}
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"storageType":"raster","content":[patch]}
+            doc={"version":1,"name":"Raster","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"];self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for bad in (dict(layer,storageType="fake"),dict(layer,content=[{"kind":"stroke","color":"#ff0000","width":10,"opacity":100,"points":[[10,10]]}])):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[bad])})["ok"])
+
     def test_sparse_inverse_mask_exact_and_refusals(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

@@ -467,6 +467,7 @@ Item{
                 Controls.MenuItem{text:"Move to root";enabled:!!entry.modelData.folderId&&!entry.effectiveLocked;onTriggered:root.viewport.doc.moveLayerToFolder(entry.modelData.id,"")}
                 Controls.MenuItem{objectName:"soulLayerMergeToggle_"+entry.modelData.id;text:layerEntry.mergeIncluded?"Remove from merge selection":"Include in merge selection";onTriggered:root.viewport.doc.toggleLayerMerge(entry.modelData.id)}
                 Controls.MenuItem{text:"Clear merge selection ("+root.viewport.doc.mergeSelectionIds.length+")";enabled:root.viewport.doc.mergeSelectionIds.length>0;onTriggered:root.viewport.doc.clearLayerMerge()}
+                Controls.MenuItem{objectName:"soulNewRasterLayer";text:"New raster layer";onTriggered:root.viewport.doc.addRasterLayer()}
                 Controls.MenuItem{text:"Merge below";onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);root.viewport.mergeLayers("below")}}
                 Controls.MenuItem{text:"Merge selected";enabled:root.viewport.doc.mergeSelectionIds.length>=2;onTriggered:root.viewport.mergeLayers("selected")}
                 Controls.MenuItem{text:"Merge visible";onTriggered:root.viewport.mergeLayers("visible")}}

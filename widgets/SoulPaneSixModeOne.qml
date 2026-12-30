@@ -30,18 +30,21 @@ Item{
         }
         popup.width:Math.max(64,width)
     }
+    readonly property bool inlineOpacity:width>=112
     Row{
         id:choiceRow
-        anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
-        height:20;spacing:2
-        visible:root.width>=30&&root.height>=20
-        Choice{choiceIndex:0;width:Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height}
-        Choice{choiceIndex:1;width:choiceRow.width-choiceRow.spacing-Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height}
+        anchors.top:parent.top;anchors.left:parent.left
+        width:root.inlineOpacity?58:root.width
+        height:24;spacing:2
+        visible:root.width>=30&&root.height>=24
+        Choice{choiceIndex:0;width:root.inlineOpacity?24:Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height}
+        Choice{choiceIndex:1;width:root.inlineOpacity?32:choiceRow.width-choiceRow.spacing-Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height}
     }
     Item{
         id:opacityRow
-        anchors.top:choiceRow.bottom;anchors.topMargin:4;anchors.left:parent.left;anchors.right:parent.right
-        height:24;visible:choiceRow.visible&&root.height>=48
+        x:root.inlineOpacity?choiceRow.width+2:0;y:root.inlineOpacity?0:choiceRow.height+4
+        width:Math.max(0,root.width-x)
+        height:24;visible:choiceRow.visible&&root.height>=y+height
         Controls.Slider{
         id:opacitySlider
         objectName:"soulPane6OpacitySlider"
@@ -68,7 +71,7 @@ Item{
             id:readback
             objectName:"soulPane6OpacityReadback"
             anchors.right:arrows.left;anchors.rightMargin:1;anchors.verticalCenter:parent.verticalCenter
-            width:Math.min(24,Math.max(16,opacityRow.width*.32));height:parent.height
+            width:root.inlineOpacity?24:Math.min(24,Math.max(16,opacityRow.width*.32));height:parent.height
             text:root.draft.pane6Opacity+"%";font.pixelSize:8;color:Colors.white;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter
             WheelHandler{
                 target:null;blocking:true;acceptedModifiers:Qt.KeyboardModifierMask
@@ -78,7 +81,7 @@ Item{
         Column{
             id:arrows
             anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
-            width:Math.min(12,Math.max(8,opacityRow.width*.18));spacing:1
+            width:root.inlineOpacity?12:Math.min(12,Math.max(8,opacityRow.width*.18));spacing:1
             Repeater{
                 model:["▲","▼"]
                 ModeButton{
@@ -95,7 +98,7 @@ Item{
     Item{
         id:lowerHost
         anchors.top:opacityRow.bottom;anchors.topMargin:4;anchors.left:parent.left;anchors.right:parent.right
-        height:Math.max(0,Math.min(bodyMinimum+8,root.height-choiceRow.height-opacityRow.height-8-36))
+        height:Math.max(0,Math.min(bodyMinimum+8,root.height-opacityRow.y-opacityRow.height-8-36))
         visible:opacityRow.visible&&height>=16;clip:true
         function plan(w,h){
             const side=w>=190,firstW=side?116:w,choiceW=side?w-firstW-2:w;

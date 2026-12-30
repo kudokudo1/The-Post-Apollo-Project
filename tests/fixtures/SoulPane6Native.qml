@@ -11,6 +11,7 @@ ShellRoot{
  property bool waiting:false
  property var snapshot:null
  property real oldTop:0
+ property real originalPaneHeight:0
  function names(){const n=["soulPaneOneButton"];for(const s of [2,3,4])for(let i=1;i<=(s===3?4:8);i++)n.push("soulPaneOneSection_"+s+"_button_"+i);n.push("soulPaneOneSquareButton_1","soulPaneOneSquareButton_2");return n;}
  function visibleBoxes(){return names().map(n=>get(n)).filter(b=>b&&b.visible);}
  function fullyVisible(){const v=get("soulPaneOneBodyViewport");return visibleBoxes().every(b=>{const p=b.mapToItem(v,0,0);return b.width>=16&&b.height>=16&&p.x>=-.1&&p.y>=-.1&&p.x+b.width<=v.width+.1&&p.y+b.height<=v.height+.1;});}
@@ -35,12 +36,13 @@ ShellRoot{
    const work=h.get("soulWorkspace"),d=window.layoutDraft,a=window.artboardDraft,tabBar=h.get("soulArtboardTabs"),area=h.get("soulWorkspaceViewportArea");
    if(!work||!tabBar)return;
    const pane=id=>h.get("soulNumberedPane_"+id),m=(id,n)=>h.get("soulPane"+id+"Mode_"+n);
-   if(h.step===1){
+   if(h.step===1){d.setExtent("right-inner",160);h.step=100;return;}
+   if(h.step===100){
       const left=h.get("soulPane6Choice_1"),right=h.get("soulPane6Choice_2"),slider=h.get("soulPane6OpacitySlider"),handle=h.get("soulPane6OpacityHandle");
-      if(!h.require(left&&right&&left.width<right.width&&left.y===right.y&&slider&&slider.from===0&&slider.to===100&&handle.width===6&&handle.height===10&&d.pane6Opacity===100&&d.activeStroke.opacity===100,"real asymmetric dropdown pair and independent rectangular handle opacity"))return;
+      if(!h.require(left&&right&&left.width<right.width&&left.y===right.y&&left.width===24&&right.width===32&&slider&&Math.abs(left.mapToItem(work,0,left.height/2).y-slider.mapToItem(work,0,slider.height/2).y)<1&&slider.mapToItem(work,0,0).x>right.mapToItem(work,right.width,0).x&&slider.from===0&&slider.to===100&&handle.width===6&&handle.height===10&&d.pane6Opacity===100&&d.activeStroke.opacity===100,"real asymmetric dropdown pair and independent rectangular handle opacity"))return;
       if(!h.require(h.click(left)&&left.popup.visible,"first native dropdown opens"))return;
       const opt=h.find(left.popup.contentItem,"soulPane6Choice_1Option_2");if(!h.require(opt&&h.click(opt)&&d.pane6Choices[0]===2&&d.pane6Choices[1]===1,"first choice isolated"))return;
-      if(h.click(right))h.step++;return;
+      if(h.click(right))h.step=2;return;
    }
    if(h.step===2){
       const right=h.get("soulPane6Choice_2"),opt=h.find(right.popup.contentItem,"soulPane6Choice_2Option_3");
@@ -63,7 +65,8 @@ ShellRoot{
       h.oldTop=d.pane6Opacity;if(h.click(m(6,3)))h.step++;return;
    }
    if(h.step===4){if(!h.require(!h.get("soulPane6ModeOne")&&d.paneMode(6)===3,"controls are scoped to actual Mode1"))return;if(h.click(m(6,1)))h.step++;return;}
-   if(h.step===5){h.step=50;h.capture(h.get("soulWidgetFrame"),"soul-pane6-compact");return;}
+   if(h.step===5){h.originalPaneHeight=pane(6).height;d.setPaneExtent(6,Math.floor(h.originalPaneHeight)-60);h.step=50;return;}
+   if(h.step===50){h.capture(h.get("soulWidgetFrame"),"soul-pane6-compact");return;}
    if(h.step===51){if(!h.require(d.pane6Opacity===h.oldTop&&d.pane6Choices.slice(0,2).join(",")==="2,3"&&h.get("soulPane6Choice_1").currentIndex===1&&h.get("soulPane6Choice_2").currentIndex===2,"mode return retains state"))return;
       const list=h.get("soulPane6List"),bar=h.get("soulPane6ListScrollbar"),host=h.get("soulPane6ListHost");
       if(!h.require(list&&host.overflow&&host.reserve&&bar&&bar.handleStyle==="star","actual overflow list and reserved Star gutter"))return;
@@ -71,7 +74,7 @@ ShellRoot{
       if(!h.require(h.click(bar,bar.width/2,bar.height-1)&&list.contentY>0,"native list scrollbar endpoint"))return;h.step=6;return;}
    if(h.step===6){
       const row=h.get("soulPane6ListItem_10");if(!h.require(row&&h.click(row)&&d.pane6SelectedItem===10&&h.get("soulPane6Choice_1").mapToItem(work,0,0).y===h.snapshot,"actual list row selected; pinned header does not scroll"))return;
-      d.setExtent("right-inner",220);h.step++;return;}
+      d.setExtent("right-inner",220);d.setPaneExtent(6,Math.floor(h.originalPaneHeight));h.step++;return;}
    if(h.step===7){
       const host=h.get("soulPane6ListHost"),list=h.get("soulPane6List");
       if(!h.require(!host.overflow&&!host.reserve&&list.width===host.width,"overflow-only mode reclaims real width when fit"))return;

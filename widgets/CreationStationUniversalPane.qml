@@ -12,7 +12,8 @@ Item {
         {id:"size",label:"SIZE",reference:"ResizeCubeButton · 34 × 32"},
         {id:"help",label:"HELP / SOUL",reference:"WidgetChrome · SoulButton · 32 × 32"},
         {id:"mode",label:"MODE BUTTON",reference:"ModeButton · compact navigation rail · 78 × 28"},
-        {id:"scrollbar",label:"SCROLLBAR",reference:"NeonScrollBar · bar handle 7 px"}
+        {id:"scrollbar",label:"SCROLLBAR",reference:"NeonScrollBar · bar handle 7 px"},
+        {id:"trash",label:"TRASH",reference:"Trash · DockButton · 50 × 50"}
     ]
     property string selectedFamily: "close"
     property var paletteDraft:null
@@ -23,10 +24,10 @@ Item {
     readonly property var planes:selectedFamily==="scrollbar"?[]:
         selectedFamily==="size"?[{id:"fill",label:"FILL"},{id:"border",label:"BORDER"},{id:"rim",label:"RIM GLOW"}]:
         selectedFamily==="help"?[{id:"fill",label:"FILL"},{id:"border",label:"BORDER"},{id:"glow",label:"ICON GLOW"},{id:"rim",label:"RIM GLOW"}]:
-        selectedFamily==="mode"?[{id:"fill",label:"FILL"},{id:"border",label:"BORDER"},{id:"icon",label:"ICON / INK"},{id:"glow",label:"INK GLOW"},{id:"rim",label:"RIM GLOW"}]:
+        (selectedFamily==="mode"||selectedFamily==="trash")?[{id:"fill",label:"FILL"},{id:"border",label:"BORDER"},{id:"icon",label:"ICON / INK"},{id:"glow",label:"INK GLOW"},{id:"rim",label:"RIM GLOW"}]:
         [{id:"fill",label:"FILL"},{id:"border",label:"BORDER"},{id:"icon",label:"ICON / INK"},{id:"glow",label:"INK GLOW"}]
     readonly property var liveSpecimen:selectedFamily==="close"?close:selectedFamily==="size"?cube:
-        selectedFamily==="help"?soul:selectedFamily==="mode"?mode:null
+        selectedFamily==="help"?soul:selectedFamily==="mode"?mode:selectedFamily==="trash"?trash:null
     readonly property string authoredHex:stateDraft[selectedFamily]?.[selectedState]?.[selectedPlane] ?? ""
     readonly property string liveState:liveSpecimen?.authoredPaintState || "selected"
     function setStatePlaneColor(role) {
@@ -51,6 +52,8 @@ Item {
         if(!c)return "";
         if(selectedFamily==="mode")return String(plane==="fill"?c.color:plane==="border"?c.border.color:
             plane==="icon"?c.primaryColor:plane==="rim"?c.perimeterGlowColor:c.primaryGlowColor);
+        if(selectedFamily==="trash")return String(plane==="fill"?c.color:plane==="border"?c.activeBorderColor:
+            plane==="icon"?c.foregroundColor:plane==="rim"?c.dockGlowColor:c.contentGlowColor);
         return String(plane==="fill"?c.fillColor:plane==="border"?c.activeBorderColor:
             plane==="icon"?c.foregroundColor:plane==="rim"?c.softGlowColor:c.contentGlowColor);
     }
@@ -60,10 +63,13 @@ Item {
     property int resizeLevel: 1
     property bool resizeMenu: false
     property bool modeSelected: false
+    property bool trashOpen: false
+    property int trashRequests: 0
+    function trashInk(state,plane,fallback) {return stateDraft.trash?.[state]?.[plane]??fallback;}
     readonly property int previewDimension: dimensions[selectedFamily] ?? referenceDimension
     readonly property int referenceDimension: selectedFamily==="close" ? 34
         : selectedFamily==="size" ? 34 : selectedFamily==="help" ? 32
-        : selectedFamily==="mode" ? 78 : 7
+        : selectedFamily==="mode" ? 78 : selectedFamily==="trash"?50:7
     readonly property string referenceText: families.find(f=>f.id===selectedFamily)?.reference ?? ""
     function choose(id) {
         if(!families.some(f=>f.id===id))return;
@@ -86,7 +92,7 @@ Item {
         objectName:"creationStationUniversalFamilyRail"
         anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
         height:28
-        contentWidth:Math.max(width,5*98+4*5)
+        contentWidth:Math.max(width,pane.families.length*98+(pane.families.length-1)*5)
         contentHeight:height
         clip:true
         boundsBehavior:Flickable.StopAtBounds
@@ -99,7 +105,7 @@ Item {
                 ModeButton {
                     required property var modelData
                     objectName:"creationStationUniversalFamily_"+modelData.id
-                    width:(rail.contentWidth-20)/5;height:rail.height
+                    width:(rail.contentWidth-(pane.families.length-1)*5)/pane.families.length;height:rail.height
                     textOnly:true;labelText:modelData.label;labelFontSize:10
                     selected:pane.selectedFamily===modelData.id
                     activeFocusOnTab:visible&&enabled
@@ -189,6 +195,48 @@ Item {
                         selected:pane.modeSelected
                         onTriggered:pane.modeSelected=!pane.modeSelected
                     }
+                    // Exact Trash dock visual source (modules/Trash.qml):
+                    // real shared DockButton, monochrome recycle mark, green
+                    // chassis and Omnitrix icon glow. Never instantiate its
+                    // destructive owner or invoke any actual trash operation.
+                    DockButton {
+                        id:trash
+                        objectName:"creationStationUniversalTrashSpecimen"
+                        visible:pane.selectedFamily==="trash"
+                        anchors.centerIn:parent
+                        width:pane.dimensions.trash??50;height:width;radius:width/100
+                        acceptedButtons:Qt.LeftButton
+                        open:pane.trashOpen
+                        readonly property string authoredPaintState:open?"open":pressed?"press":hovered?"hover":"idle"
+                        borderEnabled:true
+                        closedFillColor:pane.trashInk(pressed?"press":hovered?"hover":"idle","fill",Colors.black)
+                        normalBorderColor:pane.trashInk("idle","border",Colors.white)
+                        hoverBorderColor:pane.trashInk("hover","border",Colors.orange)
+                        pressedBorderColor:pane.trashInk("press","border",Colors.magenta)
+                        normalForegroundColor:pane.trashInk("idle","icon",Colors.white)
+                        hoverForegroundColor:pane.trashInk("hover","icon",Colors.white)
+                        pressedForegroundColor:pane.trashInk("press","icon",Colors.white)
+                        openForegroundColor:Colors.magenta
+                        normalContentGlowColor:pane.trashInk("idle","glow",Colors.omnitrix)
+                        hoverContentGlowColor:pane.trashInk("hover","glow",Colors.omnitrix)
+                        pressedContentGlowColor:pane.trashInk("press","glow",Colors.omnitrix)
+                        normalDockGlowColor:pane.trashInk("idle","rim",Colors.green)
+                        hoverDockGlowColor:pane.trashInk("hover","rim",Colors.green)
+                        pressedDockGlowColor:pane.trashInk("press","rim",Colors.green)
+                        openFillColor:Colors.yellow
+                        openGlowColor:Colors.magenta
+                        contentGlowSource:trashGlyph
+                        Accessible.name:"Trash visual specimen; local toggle only"
+                        Text {
+                            id:trashGlyph
+                            objectName:"creationStationUniversalTrashGlyph"
+                            anchors.centerIn:parent
+                            text:"♻︎";textFormat:Text.PlainText
+                            font.pixelSize:Math.max(1,Math.round(trash.width*35/50))
+                            color:trash.foregroundColor
+                        }
+                        onLeftClicked:{pane.trashOpen=!pane.trashOpen;pane.trashRequests++}
+                    }
                     Item {
                         id: scrollPreview
                         objectName:"creationStationUniversalScrollSpecimen"
@@ -231,6 +279,7 @@ Item {
                         :pane.selectedFamily==="size"?"LOCAL LEVEL // "+pane.resizeLevel+(pane.resizeMenu?" · MENU REQUESTED":"")
                         :pane.selectedFamily==="help"?(soul.pinned?"HELP PINNED":"HELP PREVIEW // "+(soul.informationOpen?"OPEN":"CLOSED"))
                         :pane.selectedFamily==="mode"?"LOCAL MODE // "+(pane.modeSelected?"SELECTED":"IDLE")
+                        :pane.selectedFamily==="trash"?"LOCAL TRASH // "+(pane.trashOpen?"OPEN":"CLOSED")+" · "+pane.trashRequests+" TOGGLES"
                         :"LOCAL SCROLL // "+Math.round(scrollContents.contentY)
                     font.pixelSize:10;color:Colors.cyan
                     elide:Text.ElideRight
@@ -418,7 +467,7 @@ Item {
                     }
                     GohuText {
                         width:parent.width;wrapMode:Text.WordWrap
-                        text:pane.selectedFamily==="size"?"Fixed multicolor cube ink / SVG glow. Other channels are local preview only.":pane.selectedFamily==="help"?"Fixed Soul SVG artwork; editable actual glow. Local preview only.":"Actual shared controls. Local preview only. No global Apply or saved look coverage yet."
+                        text:pane.selectedFamily==="size"?"Fixed multicolor cube ink / SVG glow. Other channels are local preview only.":pane.selectedFamily==="help"?"Fixed Soul SVG artwork; editable actual glow. Local preview only.":pane.selectedFamily==="trash"?"Actual Trash dock visual. Idle/Hover/Press colors are local drafts; click toggles the Open reference only. No trash, restore or burn actions.":"Actual shared controls. Local preview only. No global Apply or saved look coverage yet."
                         font.pixelSize:10;color:Colors.cyan
                     }
                 }

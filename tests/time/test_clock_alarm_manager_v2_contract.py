@@ -53,7 +53,7 @@ class AlarmManagerV2Contracts(unittest.TestCase):
         self.assertIn("interval: 1000", OWNER)
 
     def test_pinned_management_controls_and_tabbed_optional_sound(self):
-        self.assertIn('Item {\n    id: pane\n    clip: true', PANE)
+        self.assertIn('Item {\n    id: pane\n    property bool textHashGlowActive: false\n    clip: true', PANE)
         self.assertIn('id: pinnedControls', PANE)
         self.assertIn('id: managerCommands', PANE)
         self.assertIn('id: alarmSearch', PANE)

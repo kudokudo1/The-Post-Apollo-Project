@@ -19,6 +19,7 @@ ShellRoot {
     property bool selectedByClick: false
     property bool indexClicked: false
     property int testStage: 0
+    onTestStageChanged: if(!done) stageWatchdog.restart()
     property bool done: false
     // Native Quickshell probe with the REAL JsonAdapter field type.
     // The old mock used property var and falsely passed Array.isArray().
@@ -886,11 +887,21 @@ ShellRoot {
             }
         }
     }
+    // The fixture now exercises 19 sequential pointer/owner phases. A
+    // single historical ten-second total budget could expire between two
+    // independently verified clicks on a loaded hosted runner.
     Timer {
-        interval: 10000
+        id: stageWatchdog
+        interval: 8000
         repeat: false
         running: !root.done
-        onTriggered: root.fail("TIMEOUT")
+        onTriggered: root.fail("STAGE_TIMEOUT // stage="+root.testStage)
+    }
+    Timer {
+        interval: 45000
+        repeat: false
+        running: !root.done
+        onTriggered: root.fail("TOTAL_TIMEOUT // stage="+root.testStage)
     }
     function fail(reason) {
         if (done) return;

@@ -36,7 +36,7 @@ export DISPLAY=:99 QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software
 sleep 0.4
 kill -0 "$xpid" || { cat "$work/xvfb.log"; exit 1; }
 log="$work/quickshell.log"
-timeout --signal=TERM --kill-after=3s 22s \
+timeout --signal=TERM --kill-after=3s 50s \
   env -u WAYLAND_DISPLAY HOME="$work/home" XDG_RUNTIME_DIR="$work/run" \
   XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config-home" \
   XDG_CACHE_HOME="$work/cache" \

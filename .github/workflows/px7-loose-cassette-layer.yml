@@ -5,6 +5,8 @@ on:
       - 'widgets/MediaDeckW.qml'
       - 'widgets/MediaDeckLooseCassette.qml'
       - 'widgets/MediaDeckPx7Cassette.qml'
+      - 'widgets/MediaDeckPortableLayerState.qml'
+      - 'widgets/MediaDeckPortableMediaPolicy.js'
       - '.github/workflows/px7-loose-cassette-layer.yml'
 permissions:
   contents: read
@@ -28,7 +30,20 @@ jobs:
           const invoke = new Function('ctx', 'with(ctx){' + source.slice(start,end)
               + ';return projectPx7LooseTape();}');
           assert.match(portable, /opacity: window\.mountedProjection \? 0 : 1/);
-          assert.match(portable, /WlrLayershell\.layer: !token \|\| portableGrabActive/);
+          const state = fs.readFileSync('widgets/MediaDeckPortableLayerState.qml','utf8');
+          const policySource = fs.readFileSync('widgets/MediaDeckPortableMediaPolicy.js','utf8');
+          const tier = new Function(policySource.replace(/^\.pragma library/,'')+';return looseLayer;')();
+          assert.match(portable, /eligible: !!window\.token/);
+          assert.match(portable, /grabActive: window\.portableGrabActive/);
+          assert.match(portable, /portableLayer: looseLayerState.layer/);
+          assert.match(portable, /WlrLayershell\.layer: portableLayer==="top" \? WlrLayer.Top\s*: portableLayer==="overlay" \? WlrLayer.Overlay : WlrLayer.Bottom/);
+          assert.match(state, /PortableWork.looseLayer\(eligible,grabActive,workingMode,\s*raisedForWork,orderPulse,capturedTier,fallbackTier\)/);
+          assert.equal(tier(false,false,false,false,false,"","overlay"),"overlay","warm unmasked surface stays ready");
+          assert.equal(tier(true,false,false,false,false,"","overlay"),"bottom","parked cassette is behind work");
+          assert.equal(tier(true,false,true,true,false,"","overlay"),"overlay","work cassette is above instrument");
+          assert.equal(tier(true,false,true,true,true,"","overlay"),"top","explicit order pulse");
+          assert.equal(tier(true,true,false,false,false,"overlay","overlay"),"overlay","close cannot drop implicit grab");
+          assert.equal(tier(true,true,true,false,false,"bottom","overlay"),"bottom","opening cannot steal old grab");
           function fixture(x,y,{ready=true,entrance=false,transferring=false}={}) {
               const token = {id:'cassette:1',width:100,height:60};
               return {

@@ -259,7 +259,7 @@ Item {
         objectName:"soulCentralWorkspace"
         x:root.leftInset;y:root.verticalStart;width:Math.max(0,root.width-root.leftInset-root.rightInset);height:root.bodyHeight
         clip:true;activeFocusOnTab:true
-        Rectangle{anchors.fill:parent;color:Colors.black;opacity:.30}
+        SoulWorkspaceRecess{objectName:"soulCentralWorkspaceBacking";anchors.fill:parent}
         PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:.48}
         readonly property bool tabsEligible:!root.draft.hideSingleTab||root.artboardDraft.openBoardIds.length>1
         readonly property int reservedTabHeight:tabsEligible?34:0

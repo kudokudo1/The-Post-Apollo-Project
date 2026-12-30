@@ -5,6 +5,7 @@ on:
       - 'modules/CreationStationDock.qml'
       - 'widgets/CreationStationW.qml'
       - 'widgets/CreationStationSurface.qml'
+      - 'widgets/CreationStationIcon*.qml'
       - 'widgets/CreationStationCanvasDraft.qml'
       - 'widgets/CreationStationCanvasPane.qml'
       - 'widgets/CreationStationCanvasFormatPolicy.js'

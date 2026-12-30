@@ -24,6 +24,16 @@ Item {
     property int historyLimit: 48
     property int scrollDuration: 1080
     property color accent: Colors.magenta
+    // Optional presentation-only style. Defaults preserve every existing graph caller.
+    property int gridLineCount: 3
+    property real gridOpacity: 0.13
+    property var gridColorOverride: null
+    property real traceFillOpacity: 0.20
+    property var traceFillColorOverride: null
+    property real traceLineWidth: 2
+    property real traceGlowWidth: 6
+    property real traceGlowOpacity: 0.20
+    property string traceFillShape: "segment"
     property bool graphReady: false
     property real graphScrollOffset: 0
     readonly property var emptyCombiHistories: ({cpu: [], mem: [], io: [], age: []})
@@ -83,14 +93,14 @@ Item {
     // Keep the same three-quarter grid used by MEMORY HISTORY
     // so every mini graph has a stable visual scale reference.
     Repeater {
-        model: 3
+        model: Math.max(0,Math.min(12,root.gridLineCount))
         delegate: Rectangle {
             x: 0
-            y: root.height * (index + 1) / 4
+            y: root.height * (index + 1) / (Math.max(0,Math.min(12,root.gridLineCount))+1)
             width: root.width
             height: 1
-            color: root.accent
-            opacity: 0.13
+            color: root.gridColorOverride??root.accent
+            opacity: root.gridOpacity
             z: 0
         }
     }
@@ -148,9 +158,13 @@ Item {
     }
 
     function drawNormalTrace(ctx, points, w, h, color) {
-        ctx.fillStyle = color
-        ctx.globalAlpha = 0.20
-        for (let i = 0; i + 1 < points.length; i++) {
+        ctx.fillStyle = root.traceFillColorOverride??color
+        ctx.globalAlpha = root.traceFillOpacity
+        if(root.traceFillShape==="point") {
+            const fw=Math.max(1.5,w/Math.max(2,root.historyLimit-1)+.8);
+            for(const p of points){if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;
+                const fh=Math.max(0,h-p.y-1);if(fh>0)ctx.fillRect(p.x-fw/2,p.y,fw,fh);}
+        }else for (let i = 0; i + 1 < points.length; i++) {
             const p1 = points[i], p2 = points[i + 1]
             if (!Number.isFinite(p1.x) || !Number.isFinite(p1.y)
                     || !Number.isFinite(p2.x) || !Number.isFinite(p2.y)) continue
@@ -162,7 +176,7 @@ Item {
             if (fillWidth > 0 && fillHeight > 0)
                 ctx.fillRect(leftX, topY, fillWidth, fillHeight)
         }
-        TracePaint.drawSegments(ctx, points, color, 6, 2, 0.20)
+        TracePaint.drawSegments(ctx, points, color, root.traceGlowWidth, root.traceLineWidth, root.traceGlowOpacity)
     }
 
     function drawCombiTrace(ctx, points, w, h, slots, color) {
@@ -232,6 +246,12 @@ Item {
                 function onCombiPointsChanged() { miniTraceCanvas.requestPaint() }
                 function onCombiViewChanged() { miniTraceCanvas.requestPaint() }
                 function onAccentChanged() { miniTraceCanvas.requestPaint() }
+                function onTraceFillOpacityChanged(){miniTraceCanvas.requestPaint()}
+                function onTraceFillColorOverrideChanged(){miniTraceCanvas.requestPaint()}
+                function onTraceLineWidthChanged(){miniTraceCanvas.requestPaint()}
+                function onTraceGlowWidthChanged(){miniTraceCanvas.requestPaint()}
+                function onTraceGlowOpacityChanged(){miniTraceCanvas.requestPaint()}
+                function onTraceFillShapeChanged(){miniTraceCanvas.requestPaint()}
                 function onVisibleChanged() { if (root.visible) miniTraceCanvas.requestPaint() }
                 function onShowingTaskChanged() { miniTraceCanvas.requestPaint() }
             }

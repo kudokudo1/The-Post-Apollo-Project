@@ -45,3 +45,21 @@ function distributeSurplus(layout, firstFlexible) {
     }
     return {height:heights.reduce((a,b)=>a+b,0),heights:heights,groups:layout.groups};
 }
+
+// P1's one-column rail is height-constrained by 21 individual controls.
+// Spend the available band on square buttons before inter-row/group air.
+// Wide rails keep the established two-/multi-column policy unchanged.
+function paneOnePadding(width){return Math.max(0,Math.min(padding,Math.floor((width-minimumCell)/2)));}
+function paneOnePlan(counts,width,height){
+    if(width>=2*minimumCell+spacing+2*padding)
+        return distributeSurplus(plan(counts,width,height),1);
+    const rowGap=1, inset=3;
+    const cap=Math.max(0,Math.min(32,Math.floor(width-2*paneOnePadding(width))));
+    const rows=counts.reduce((a,b)=>a+b,0);
+    const overhead=counts.reduce((a,b)=>a+Math.max(0,b-1)*rowGap+2*inset,0);
+    const cell=Math.min(cap,Math.max(minimumCell,Math.floor((height-overhead)/Math.max(1,rows))));
+    const groups=counts.map(count=>({columns:1,rows:count,cell:cell,spacing:rowGap,verticalPadding:inset,
+        height:count*cell+Math.max(0,count-1)*rowGap+2*inset}));
+    const heights=groups.map(g=>g.height);
+    return distributeSurplus({height:Math.max(height,heights.reduce((a,b)=>a+b,0)),heights:heights,groups:groups},1);
+}

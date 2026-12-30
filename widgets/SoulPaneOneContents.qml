@@ -19,15 +19,15 @@ Item{
     readonly property int padding:3
     readonly property int verticalPadding:5
     readonly property int gutter:17
+    function swatchPadding(width){return Math.max(0,Math.min(padding,Math.floor((width-17)/2)));}
     function plan(width,height){
-        const w=Math.max(0,Math.min(36,width-2*padding)),compact=w<26,offset=compact ? .25 : .40;
+        const w=Math.max(0,Math.min(36,width-2*swatchPadding(width))),compact=w<26,offset=compact ? .25 : .40;
         let side=Math.max(0,Math.min(22,Math.floor((w-(compact?2:4))/(1+offset))));
         function required(s){const tight=compact||s<=16;return s+Math.max(1,Math.round(s*(tight ? .25 : .40)))+2+Math.max(8,Math.floor(s*.42))+(tight?2:4)+8;}
-        const minCore=Packing.plan(draft.paneOneCounts.slice(0,4),width,0).height;
+        const minCore=Packing.paneOnePlan(draft.paneOneCounts.slice(0,4),width,0).height;
         while(side>16&&minCore+required(side)>height)side--;
         const swatchHeight=required(side);
-        const core=Packing.distributeSurplus(
-            Packing.plan(draft.paneOneCounts.slice(0,4),width,Math.max(0,height-swatchHeight)),1);
+        const core=Packing.paneOnePlan(draft.paneOneCounts.slice(0,4),width,Math.max(0,height-swatchHeight));
         return {height:core.height+swatchHeight,heights:core.heights.concat([swatchHeight]),groups:core.groups.concat([{columns:2,rows:1,cell:side,height:swatchHeight}])};
     }
     readonly property var ungutteredPlan:plan(width,height)
@@ -61,18 +61,20 @@ Item{
                     readonly property var packed:root.layoutPlan.groups[index]
                     readonly property int columns:packed?packed.columns:1
                     readonly property real cell:packed?packed.cell:0
+                    readonly property int rowGap:packed?.spacing??root.spacing
+                    readonly property int inset:packed?.verticalPadding??root.verticalPadding
                     Item{
                         id:sectionView
                         objectName:"soulPaneOneSectionViewport_"+(section.index+1)
-                        x:root.padding;y:section.passive?4:root.verticalPadding;width:Math.max(0,section.width-2*x);height:Math.max(0,section.height-2*y)
+                        x:section.passive?root.swatchPadding(section.width):Packing.paneOnePadding(section.width);y:section.passive?4:section.inset;width:Math.max(0,section.width-2*x);height:Math.max(0,section.height-2*y)
                         function reveal(item){const p=item.mapToItem(body,0,0);bodyView.contentY=Math.max(0,Math.min(bodyView.contentHeight-bodyView.height,p.y<bodyView.contentY?p.y:p.y+item.height>bodyView.contentY+bodyView.height?p.y+item.height-bodyView.height:bodyView.contentY));}
                         Item{
                             id:cells
                             visible:!section.passive
                             readonly property int columns:section.columns
                             readonly property int rows:Math.ceil(section.count/columns)
-                            width:Math.min(section.count,columns)*(section.cell+root.spacing)-root.spacing
-                            height:rows*(section.cell+root.spacing)-root.spacing
+                            width:Math.min(section.count,columns)*(section.cell+section.rowGap)-section.rowGap
+                            height:rows*(section.cell+section.rowGap)-section.rowGap
                             x:Math.max(0,(sectionView.width-width)/2)
                             y:Math.max(0,(sectionView.height-height)/2)
                             Repeater{
@@ -81,8 +83,8 @@ Item{
                                     id:cellLoader
                                     required property int index
                                     width:section.cell;height:section.cell
-                                    x:(index%section.columns)*(width+root.spacing)
-                                    y:Math.floor(index/section.columns)*(height+root.spacing)
+                                    x:(index%section.columns)*(width+section.rowGap)
+                                    y:Math.floor(index/section.columns)*(height+section.rowGap)
                                     active:width>=root.minimumCell&&height>=root.minimumCell
                                     readonly property real worldY:section.y+sectionView.y+cells.y+y
                                     // Never display a cut-off box at either scroll edge.
@@ -107,6 +109,7 @@ Item{
                                             }
                                             selected:root.draft.paneButtonOpen(section.index,cellLoader.index)
                                             onLeftClicked:root.draft.togglePaneButton(section.index,cellLoader.index)
+                                            onWheel:wheel=>bodyBar.handleWheel(wheel)
                                             acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
                                             Accessible.name:root.toolName(section.index,cellLoader.index)||("Unassigned pane 1 section "+(section.index+1)+" button "+(cellLoader.index+1))
                                             activeFocusOnTab:visible&&enabled
@@ -123,6 +126,7 @@ Item{
                                             accentColor:Colors.white
                                             selected:root.draft.paneButtonOpen(section.index,cellLoader.index)
                                             onLeftClicked:root.draft.togglePaneButton(section.index,cellLoader.index)
+                                            onWheel:wheel=>bodyBar.handleWheel(wheel)
                                             idleFillColor:cellLoader.index===0?Colors.dark:Colors.white
                                             idleBorderColor:Colors.white;idleBorderWidth:1
                                             acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
@@ -159,7 +163,7 @@ Item{
         }
     }
     NeonScrollBar{
-        id:bodyBar;objectName:"soulPaneOneBodyScrollbar";flickable:root.showGutter?bodyView:null;geometryHost:root;handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2
+        id:bodyBar;objectName:"soulPaneOneBodyScrollbar";flickable:bodyView;visible:root.showGutter;geometryHost:root;handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2
         railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false
     }
 }

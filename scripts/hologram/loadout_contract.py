@@ -6,6 +6,10 @@ import re
 DOMAIN="authoring-loadout"
 LIMIT=48*1024
 KIND="hologram-live-loadout"
+FACTORY_ID="original-post-apollo-loadout"
+FACTORY_TITLE="Original Post Apollo"
+STARTER_KIND="hologram-composed-loadout"
+STARTER_SCOPE="shipped-shared-widget-look-v1"
 SCOPE="resolved-shared-appearance-v1"
 PALETTE=("red","orange","yellow","green","omnitrix","cyan","blue","purple","magenta","rose","black","dark","white")
 TOKENS=("modeCloseSpread","modeCloseActiveOpacity","modeWideSpread","modeWideActiveOpacity",
@@ -81,6 +85,7 @@ def dock(v,o):
 
 def normalize(v,o,saved=True):
     version=v.get("version") if type(v) is dict else None
+    if version==3:return normalize_starter(v,o,saved)
     fields=("kind","version","id","revision","scope","palette","shared","widgets","modules","omissions")
     o.require(type(version) is int and version in (1,2)
         and o.keys(v,*(fields+("derivedFrom",) if version==2 else fields))
@@ -176,3 +181,42 @@ def apply_edit(source,ref,edit,o):
         o.require(type(changes) is dict and changes and all(k in allowed for k in changes),"UNSUPPORTED_LOADOUT_EDIT")
         for k,v in changes.items():f[k]=v
     return normalize(draft,o,False)
+
+
+def factory_document(o):
+    # The actual existing shared Widget Look root is the factory source.
+    # Preview dimensions and glow demo use its established editor defaults;
+    # they are not desktop window geometry or a captured runtime inventory.
+    shared=o.look_contract.root(o)
+    shared["id"]="creation-station-look-draft"
+    shared["parent"]=o.look_contract.parent(o)
+    palette=o.seed_palette(2);palette["id"]="loadout-palette-draft"
+    shared["sections"]["color"]={"kind":"unsaved-color-draft","document":palette}
+    shared["sections"]["canvas"].update(previewWidth=320,previewHeight=180)
+    shared["sections"]["fonts"]["previewGlow"]={"strengthPercent":100,"colorRole":"default"}
+    return {"kind":STARTER_KIND,"version":3,"id":FACTORY_ID,"revision":0,"scope":STARTER_SCOPE,
+        "derivedFrom":None,"sharedLook":o.look_contract.normalize_draft(shared,o)}
+
+def factory_ref(o):return o.reference(DOMAIN,factory_document(o))
+
+def factory_entry(o):
+    return {"id":FACTORY_ID,"name":FACTORY_TITLE,"kind":"loadout","ref":factory_ref(o),
+        "selectable":True,"activeEligible":False,"bundled":True,"scope":STARTER_SCOPE}
+
+def normalize_starter(v,o,saved):
+    o.require(o.keys(v,"kind","version","id","revision","scope","derivedFrom","sharedLook")
+        and v["kind"]==STARTER_KIND and v["version"]==3 and v["scope"]==STARTER_SCOPE
+        and o.valid_id(v["id"]) and v["id"]!=o.ORIGINAL and o.integer(v["revision"]),"INVALID_LOADOUT_STARTER")
+    if v["id"]==FACTORY_ID:
+        o.require(v==factory_document(o),"IMMUTABLE_FACTORY")
+        return v
+    o.require((not saved or v["revision"]>0) and o.valid_ref(v["derivedFrom"],DOMAIN)
+        and v["derivedFrom"]["version"]==3,"INVALID_LOADOUT_ORIGIN")
+    out=copy.deepcopy(v);out["sharedLook"]=o.look_contract.normalize_draft(v["sharedLook"],o)
+    o.require(len(o.encode(out))<=LIMIT,"INVALID_LOADOUT_SIZE")
+    return out
+
+def starter_edit(source,ref,shared,o):
+    o.require(source["version"]==3,"INVALID_LOADOUT_ORIGIN")
+    return normalize_starter({"kind":STARTER_KIND,"version":3,"id":"loadout-starter-draft","revision":0,
+        "scope":STARTER_SCOPE,"derivedFrom":ref,"sharedLook":shared},o,False)

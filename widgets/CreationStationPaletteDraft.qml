@@ -504,7 +504,7 @@ QtObject {
         if(gestureBefore!==null||!entry?.ref||entry.ref.domain!=="authoring-loadout"
                 ||entry.ref.id!==entry.document?.id||entry.ref.revision!==entry.document?.revision
                 ||entry.ref.version!==entry.document?.version||!/^[0-9a-f]{64}$/.test(entry.ref.sha256))return false;
-        const normalized=PalettePolicy.normalize({version:2,id:"loadout-palette-draft",revision:0,palette:entry.document.palette});
+        const normalized=PalettePolicy.normalize({version:2,id:"loadout-palette-draft",revision:0,palette:entry.document.version===3?entry.document.sharedLook.sections.color.document.palette:entry.document.palette});
         if(!normalized.ok)return false;
         installCatalogDraft({document:normalized.document,extras:[],kind:"loadout",
             name:entry.name+" // Loadout",receipt:entry.ref,authorRef:null,sequence:1},"",false);

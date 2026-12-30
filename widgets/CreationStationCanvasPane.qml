@@ -59,7 +59,7 @@ Item {
                     property real zoomFactor:1
                     clip:true
                     function zoom(direction) {
-                        if(transform.interacting)return false;
+                        if(transform.interacting||formatTransform.interacting)return false;
                         if(direction===0){zoomFactor=1;fixedCamera=null;return true;}
                         const next=Math.max(.25,Math.min(8,zoomFactor*Math.pow(1.25,direction)));
                         if(next===zoomFactor)return false;
@@ -78,9 +78,9 @@ Item {
                         if(zoomFactor===1&&((b.left-c.cx)*c.scale< -width/2+8||(b.right-c.cx)*c.scale>width/2-8
                             ||(b.top-c.cy)*c.scale< -height/2+8||(b.bottom-c.cy)*c.scale>height/2-8))fixedCamera=null;
                     }
-                    onWidthChanged:if(!transform.interacting){fixedCamera=null;zoomFactor=1;}
-                    onHeightChanged:if(!transform.interacting){fixedCamera=null;zoomFactor=1;}
-                    Connections {target:pane.draft;function onBoundsChanged(){if(!transform.interacting&&previewArea.fixedCamera)previewArea.endTransform();}}
+                    onWidthChanged:if(!transform.interacting&&!formatTransform.interacting){fixedCamera=null;zoomFactor=1;}
+                    onHeightChanged:if(!transform.interacting&&!formatTransform.interacting){fixedCamera=null;zoomFactor=1;}
+                    Connections {target:pane.draft;function onBoundsChanged(){if(!transform.interacting&&!formatTransform.interacting&&previewArea.fixedCamera)previewArea.endTransform();}}
                     CreationStationNegativeSurface {
                         id: specimen
                         objectName:"creationStationCanvasSpecimen"
@@ -281,6 +281,15 @@ Item {
                             }
                         }
                     }
+                    CreationStationCanvasFormatTransform {
+                        id:formatTransform
+                        anchors.fill:parent;z:30
+                        visible:pane.modeId==="format"&&!!formatLoader.item
+                        draft:pane.draft;formatPane:formatLoader.item
+                        preview:previewArea;camera:previewArea.camera
+                        onBeginCamera:previewArea.beginTransform()
+                        onEndCamera:previewArea.endTransform()
+                    }
                     CreationStationCanvasTransformOverlay {
                         id:transform
                         anchors.fill:parent;z:20
@@ -307,6 +316,7 @@ Item {
                 // Keep this region and the exact same preview when switching
                 // to other Canvas submodes; their tools are still undesigned.
                 Loader {
+                    id:formatLoader
                     anchors.fill:parent
                     active:pane.modeId==="format"
                     sourceComponent:CreationStationCanvasFormatPane {

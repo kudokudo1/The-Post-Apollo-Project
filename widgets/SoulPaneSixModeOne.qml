@@ -3,6 +3,7 @@ import QtQuick.Controls as Controls
 import "../components"
 import "SoulToolPacking.js" as Packing
 import "SoulTransparencyPaint.js" as Guide
+import "SoulBlendPolicy.js" as Blend
 
 // Independent neutral settings for Pane 6 / Mode 1. No artwork or audio writes.
 Item{
@@ -61,7 +62,19 @@ Item{
             popup.width:Math.max(135,width)
             onActivated:index=>{const item=model[index];if(item?.id==="new"){tagName.text="";tagHex.text=root.draft.colorDraft.selectedHex;Qt.callLater(()=>{tagChoice.currentIndex=Math.max(0,root.tags.findIndex(t=>t.id===root.selectedTag));customTag.open();});}else if(item)root.viewport.doc.setLayerTag(root.selectedLayer.id,item.id);}
         }
-        Choice{choiceIndex:1;width:root.inlineOpacity?32:choiceRow.width-choiceRow.spacing-Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height}
+        Controls.ComboBox{
+            id:blendChoice;objectName:"soulPane6Choice_2"
+            width:root.inlineOpacity?32:choiceRow.width-choiceRow.spacing-Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height
+            model:Blend.modes;textRole:"label";currentIndex:Math.max(0,Blend.modes.findIndex(m=>m.id===(root.selectedLayer?.blendMode??"normal")))
+            enabled:!!root.selectedLayer&&!root.selectedLayer.locked;Accessible.name:"Layer blend mode"
+            font.pixelSize:10;leftPadding:2;rightPadding:8;topPadding:0;bottomPadding:0
+            background:Rectangle{color:Colors.dark;border.color:blendChoice.activeFocus?Colors.yellow:Colors.rose;border.width:1}
+            contentItem:GohuText{text:blendChoice.displayText;color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;leftPadding:blendChoice.leftPadding}
+            indicator:GohuText{x:blendChoice.width-width-1;y:0;width:8;height:blendChoice.height;text:"▾";color:Colors.yellow;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
+            delegate:Controls.ItemDelegate{required property int index;required property var modelData;objectName:"soulBlendOption_"+modelData.id;width:blendChoice.popup.width;height:24;text:modelData.label;highlighted:blendChoice.highlightedIndex===index}
+            popup.width:Math.max(145,width)
+            onActivated:index=>{if(!root.viewport.doc.setLayerBlend(root.selectedLayer.id,Blend.modes[index].id))Qt.callLater(()=>blendChoice.currentIndex=Math.max(0,Blend.modes.findIndex(m=>m.id===(root.selectedLayer?.blendMode??"normal"))));}
+        }
     }
     Controls.Popup{
         id:customTag;objectName:"soulCustomLayerTagPopup";width:170;height:114

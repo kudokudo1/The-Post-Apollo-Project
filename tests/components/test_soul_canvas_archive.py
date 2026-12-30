@@ -74,11 +74,11 @@ class CanvasArchiveTest(unittest.TestCase):
             def call(req):
                 proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
                 return json.loads(proc.stdout)
-            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"locked":True,"tagId":"tag-1","content":[]}
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"locked":True,"tagId":"tag-1","blendMode":"multiply","content":[]}
             doc={"version":1,"name":"Tags","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2,"layerTags":[{"id":"tag-1","name":"Ocean","hex":"#123456"}],"nextLayerTagId":2}
             entry=call({"operation":"save","source":None,"document":doc})["entry"]
             self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
-            for bad in (dict(doc,layers=[dict(layer,tagId="dark")]),dict(doc,layers=[dict(layer,locked=1)]),dict(doc,nextLayerTagId=1),dict(doc,layerTags=[{"id":"tag-1","name":"Red","hex":"#123456"}]),dict(doc,layerTags=[])):
+            for bad in (dict(doc,layers=[dict(layer,tagId="dark")]),dict(doc,layers=[dict(layer,locked=1)]),dict(doc,layers=[dict(layer,blendMode="fake")]),dict(doc,nextLayerTagId=1),dict(doc,layerTags=[{"id":"tag-1","name":"Red","hex":"#123456"}]),dict(doc,layerTags=[])):
                 self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
 
     def test_roundtrip_cas_copy_and_refusal(self):

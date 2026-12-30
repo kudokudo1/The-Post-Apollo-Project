@@ -131,8 +131,9 @@ def document(obj):
                 tag_ids.add(tag["id"]);tag_names.add(tag["name"].strip().lower())
         ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId") if k in layer))
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode") if k in layer))
             if "locked" in layer:need(type(layer["locked"]) is bool,"INVALID_LAYER_LOCK")
+            if "blendMode" in layer:need(layer["blendMode"] in ("normal","darken","multiply","color-burn","linear-burn","subtract","lighten","screen","color-dodge","glow-dodge","add","add-glow","overlay","soft-light","hard-light","difference","vivid-light"),"INVALID_BLEND_MODE")
             if "tagId" in layer:need(isinstance(layer["tagId"],str) and layer["tagId"] in tag_ids,"INVALID_LAYER_TAG")
             need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]))
             need(layer["id"] not in ids and int(layer["id"][6:])<next_id)
@@ -154,6 +155,8 @@ def document(obj):
             if has_stroke:stroke_layers+=1
         need(strokes<=MAX_STROKES and points<=MAX_DOCUMENT_POINTS and runs<=20000 and stroke_layers<=MAX_STROKE_LAYERS,"DRAWING_LIMIT")
         need(images<=32,"IMAGE_LAYER_LIMIT")
+        if any(l["visible"] and l["opacity"] and l.get("blendMode","normal")!="normal" for l in layers):
+            need(sum(bool(l["visible"] and l["opacity"] and l["content"]) for l in layers)<=16,"BLEND_LAYER_LIMIT")
         need(obj["selectedLayerId"] in ids or obj["selectedLayerId"]=="" and not ids)
 
     return obj

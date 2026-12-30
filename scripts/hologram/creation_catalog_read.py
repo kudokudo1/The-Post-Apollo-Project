@@ -39,6 +39,7 @@ def snapshot(fixture_root=None):
     looks = []
     forms = []
     loadouts = []
+    assets = {domain:[] for domain in profiles.ASSET_CONTRACTS}
     status = "unconfigured"
     receipt = None
     reason = None
@@ -76,6 +77,11 @@ def snapshot(fixture_root=None):
                 ref=revisions[-1]
                 loadouts.append({"id":ident,"name":profiles.display_name(state["state"],ref),
                     "kind":"loadout","ref":ref,"selectable":True,"activeEligible":False})
+            for domain in profiles.ASSET_CONTRACTS:
+                for ident,revisions in state["state"]["profiles"].get(domain,{}).items():
+                    ref=revisions[-1]
+                    assets[domain].append({"id":ident,"name":profiles.display_name(state["state"],ref),
+                        "kind":"asset","ref":ref,"selectable":True,"activeEligible":False})
             status = "ready"
             receipt = {"generation":state["state"]["generation"],"stateSha256":state["stateSha256"]}
         except (profiles.Rejected, OSError, KeyError, TypeError) as exc:
@@ -83,6 +89,7 @@ def snapshot(fixture_root=None):
             looks = []
             forms = []
             loadouts = []
+            assets = {domain:[] for domain in profiles.ASSET_CONTRACTS}
             status = "unavailable"
             reason = archive_reason(exc)
     # Factory is read-only optional packaged data, not the authority for
@@ -93,7 +100,7 @@ def snapshot(fixture_root=None):
     except (profiles.Rejected,OSError,KeyError,TypeError):
         factory=[];factory_status="unavailable"
     return {"ok": True, "catalogSha256": browse["catalogSha256"],
-            "bundled": bundled, "user": user, "looks":looks, "forms":forms, "loadouts":loadouts, "factoryLoadouts":factory, "factoryStatus":factory_status, "userStatus": status,
+            "bundled": bundled, "user": user, "looks":looks, "forms":forms, "loadouts":loadouts, "factoryLoadouts":factory, "assets":assets, "factoryStatus":factory_status, "userStatus": status,
             "archiveReceipt":receipt,"archiveReason":reason}
 
 

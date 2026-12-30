@@ -7,16 +7,61 @@ SectionFrame {
     id: catalog
     objectName:"creationStationMaterialCatalog"
     required property var draft
+    property var owner:null
+    signal openRequested(var ref,string action)
+    readonly property bool durable:!!owner
+    readonly property bool ready:durable&&!owner.busy&&!!owner.snapshot&&["ready","empty"].includes(owner.snapshot.userStatus)
+    readonly property var saved:owner?.snapshot?.assets?.[draft.materialDomain]??[]
+    readonly property var rows:durable?[
+        ...(draft.materialNew?[{id:"draft:material",name:"New Material // Draft",kind:"draft"}]:[]),
+        ...saved.map(e=>Object.assign({},e,{id:"asset:"+e.id,entryId:e.id})),
+        ...draft.presets.map(p=>({id:"factory:"+p.id,presetId:p.id,name:p.label,kind:"factory",source:p.source}))
+    ]:draft.presets
+    readonly property var selected:rows.find(r=>r.id===draft.materialCatalogId)??null
+    function key(v){return String(v).normalize("NFKC").trim().toLowerCase()}
+    readonly property bool validName:draft.materialName.trim().length>0&&draft.materialName.length<=96&&!/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(draft.materialName)
+    readonly property bool revise:!!draft.materialSourceRef&&draft.materialName===draft.materialSourceName
+    readonly property bool collision:draft.presets.some(p=>key(p.label)===key(draft.materialName))
+        ||saved.some(e=>key(e.name)===key(draft.materialName)&&!(revise&&e.id===draft.materialSourceRef.id))
+    readonly property bool canSave:ready&&validName&&!collision&&!draft.playing&&!draft.importedTexture&&!!draft.currentMaterialDocument
+    function choose(row){
+        if(!durable)return draft.loadPreset(row.id);
+        draft.materialCatalogId=row.id;return true;
+    }
+    function loadSelected(){
+        if(!ready||!selected||selected.kind==="draft"||draft.materialDirty||draft.playing)return false;
+        if(selected.kind==="factory")return draft.loadFactoryMaterial(selected.presetId);
+        openRequested(selected.ref,"load");return true;
+    }
+    function combineSelected(){
+        if(!ready||!selected||selected.kind==="draft"||draft.playing||draft.importedTexture||draft.layers.length>=draft.maxLayers)return false;
+        if(selected.kind==="factory")return draft.combineFactory(selected.presetId);
+        openRequested(selected.ref,"combine");return true;
+    }
+    function saveMaterial(){
+        if(!canSave)return false;
+        return owner.save({operation:"save-asset",domain:draft.materialDomain,displayName:draft.materialName,
+            draft:draft.currentMaterialDocument,sourceRef:draft.materialSourceRef,expected:owner.snapshot.archiveReceipt});
+    }
+    function saveAs(){draft.materialName="";nameField.forceActiveFocus();}
+    function revealSelected(){
+        if(!durable)return;
+        const index=rows.findIndex(r=>r.id===draft.materialCatalogId);
+        if(index>=0)catalogList.positionViewAtIndex(index,ListView.Contain);
+    }
+    Timer {id:revealTimer;interval:0;repeat:false;onTriggered:catalog.revealSelected()}
+    Connections {target:catalog.draft;function onMaterialCatalogIdChanged(){if(catalog.durable)revealTimer.restart()}}
+    onRowsChanged:if(durable)revealTimer.restart()
     property bool verticalCatalog:true
     // One actual 24px row plus title, source, padding and independent
     // horizontal rail clearance. The narrow preview owns this height.
-    implicitHeight: verticalCatalog?245:2*inset+title.implicitHeight+sourceLabel.height+5+24+catalogRail.reservedExtent+2
+    implicitHeight: verticalCatalog?245:2*inset+title.implicitHeight+sourceLabel.height+5+24+catalogRail.reservedExtent+2+(durable?nameRow.height+saveAsButton.height+catalogActions.height+9:0)
     inset:5;fillColor:Colors.black;fillOpacity:.4
     borderColor:Colors.white;borderOpacity:.35;borderWidth:1
     GohuText {
         id:title
         anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
-        text:"MATERIAL CATALOG // COPY"
+        text:catalog.durable?"MATERIALS // "+catalog.saved.length:"MATERIAL CATALOG // COPY"
         color:Colors.white;font.pixelSize:9
         elide:Text.ElideRight
     }
@@ -24,17 +69,71 @@ SectionFrame {
         id:sourceLabel
         objectName:"creationStationMaterialCatalogSource"
         anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
-        height:catalog.verticalCatalog?35:10
-        text:catalog.draft.originPreset ? (catalog.draft.selectedPresetId===""?"EDITED COPY // ":"SOURCE // ")+catalog.draft.originPreset.source : "EDITABLE RECIPE"
+        height:catalog.durable?(catalog.verticalCatalog?42:20):(catalog.verticalCatalog?35:10)
+        text:catalog.durable?(catalog.owner.busy?"WORKING...":!catalog.ready?"ARCHIVE UNAVAILABLE":
+            catalog.draft.importedTexture?"IMPORT PREVIEW // SAVE REFUSED":catalog.draft.playing?"PAUSE MOTION TO SAVE":
+            catalog.collision?"NAME EXISTS // CHOOSE ANOTHER":(catalog.draft.materialDirty?"UNSAVED // ":catalog.revise?"REVISION // ":"SAVE AS // ")+
+            (catalog.draft.materialNotice||catalog.owner.notice||catalog.draft.originPreset?.source||"EDITABLE RECIPE"))
+            :catalog.draft.originPreset ? (catalog.draft.selectedPresetId===""?"EDITED COPY // ":"SOURCE // ")+catalog.draft.originPreset.source : "EDITABLE RECIPE"
         color:Colors.cyan;font.pixelSize:8
         wrapMode:catalog.verticalCatalog?Text.WordWrap:Text.NoWrap
         elide:Text.ElideRight
     }
+    Row {
+        id:nameRow
+        visible:catalog.durable
+        anchors.top:title.bottom;anchors.topMargin:2
+        anchors.left:parent.left;anchors.right:parent.right
+        height:visible?28:0;spacing:3
+        SurfaceFrame {
+            width:Math.max(1,parent.width-40);height:parent.height
+            fillColor:Colors.black;borderColor:Colors.cyan;borderWidth:1
+            PromptCompactInput {
+                id:nameField;objectName:"creationStationMaterialName"
+                anchors.fill:parent;anchors.margins:3
+                text:catalog.draft.materialName;onTextEdited:catalog.draft.materialName=text
+                color:Colors.white;font.pixelSize:10;useNativeCaret:true;maximumLength:96
+                verticalAlignment:TextInput.AlignVCenter;accessibleName:"Material name"
+            }
+        }
+        SaveButton {
+            objectName:"creationStationMaterialSave"
+            width:37;height:parent.height;available:catalog.canSave;enabled:available;activeFocusOnTab:enabled
+            onSaveRequested:catalog.saveMaterial()
+        }
+    }
+    ModeButton {
+        id:saveAsButton;objectName:"creationStationMaterialSaveAs"
+        visible:catalog.durable
+        anchors.top:nameRow.bottom;anchors.topMargin:visible?2:0
+        anchors.left:parent.left;anchors.right:parent.right
+        height:visible?20:0;textOnly:true;labelText:"Save As";labelFontSize:9
+        enabled:catalog.ready&&!catalog.draft.playing&&!catalog.draft.importedTexture
+        activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+        onTriggered:catalog.saveAs();Keys.onReturnPressed:catalog.saveAs();Keys.onSpacePressed:catalog.saveAs()
+    }
+    CreationStationCatalogActions {
+        id:catalogActions
+        objectName:"creationStationMaterialCatalogActions"
+        visible:catalog.durable
+        anchors.left:parent.left;anchors.right:parent.right
+        anchors.bottom:sourceLabel.top;anchors.bottomMargin:visible?2:0
+        height:visible?43:0
+        actionPrefix:"creationStationMaterial";fitLongCaptions:true
+        newAvailable:catalog.ready&&!catalog.draft.materialDirty&&!catalog.draft.playing
+        addAvailable:catalog.ready&&!!catalog.selected&&catalog.selected.kind!=="draft"&&!catalog.draft.playing&&!catalog.draft.importedTexture&&catalog.draft.layers.length<catalog.draft.maxLayers
+        discardAvailable:catalog.ready&&catalog.draft.materialDirty&&!catalog.draft.playing
+        loadAvailable:catalog.ready&&!!catalog.selected&&catalog.selected.kind!=="draft"&&!catalog.draft.materialDirty&&!catalog.draft.playing
+        onNewRequested:catalog.draft.newMaterial()
+        onAddRequested:catalog.combineSelected()
+        onDiscardRequested:catalog.draft.discardMaterial()
+        onLoadRequested:catalog.loadSelected()
+    }
     Item {
         id:listHost
         objectName:"creationStationMaterialCatalogViewportHost"
-        anchors.top:title.bottom;anchors.topMargin:2
-        anchors.bottom:sourceLabel.top;anchors.bottomMargin:3
+        anchors.top:catalog.durable?saveAsButton.bottom:title.bottom;anchors.topMargin:2
+        anchors.bottom:catalog.durable?catalogActions.top:sourceLabel.top;anchors.bottomMargin:3
         anchors.left:parent.left;anchors.right:parent.right
     ListView {
         id:catalogList
@@ -45,23 +144,23 @@ SectionFrame {
         orientation:catalog.verticalCatalog?ListView.Vertical:ListView.Horizontal
         boundsBehavior:Flickable.StopAtBounds
         clip:true;spacing:2
-        model:catalog.draft.presets
+        model:catalog.rows
         function reveal(index){positionViewAtIndex(index,ListView.Contain)}
         delegate:ModeButton {
             required property int index
             required property var modelData
-            objectName:"creationStationTexturePreset_"+modelData.id
+            objectName:catalog.durable?(modelData.kind==="factory"?"creationStationTexturePreset_"+modelData.presetId:modelData.kind==="draft"?"creationStationMaterialDraftRow":"creationStationMaterialEntry_"+modelData.entryId):"creationStationTexturePreset_"+modelData.id
             width:catalog.verticalCatalog?catalogList.width:Math.max(108,Math.min(150,catalogList.width*.42))
             height:24;textOnly:true;bordered:false;labelFontSize:10
-            labelText:modelData.label
-            selected:catalog.draft.selectedPresetId===modelData.id
-            Accessible.name:"Copy "+modelData.label+" // "+modelData.source
+            labelText:catalog.durable?(modelData.kind==="asset"?modelData.name+" // R"+modelData.ref.revision:(modelData.name??modelData.label??"")):(modelData.label??modelData.name??"")
+            selected:catalog.durable?catalog.draft.materialCatalogId===modelData.id:catalog.draft.selectedPresetId===modelData.id
+            Accessible.name:catalog.durable?"Select "+labelText:"Copy "+modelData.label+" // "+modelData.source
             activeFocusOnTab:visible&&enabled
             keyboardActive:activeFocus;keyboardSelected:activeFocus
             onActiveFocusChanged:if(activeFocus)catalogList.reveal(index)
-            Keys.onReturnPressed:catalog.draft.loadPreset(modelData.id)
-            Keys.onSpacePressed:catalog.draft.loadPreset(modelData.id)
-            onTriggered:catalog.draft.loadPreset(modelData.id)
+            Keys.onReturnPressed:catalog.choose(modelData)
+            Keys.onSpacePressed:catalog.choose(modelData)
+            onTriggered:catalog.choose(modelData)
             onWheel:wheel=>catalogRail.handleWheel(wheel)
         }
         MouseArea {

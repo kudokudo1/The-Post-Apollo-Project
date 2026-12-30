@@ -8,6 +8,8 @@ Item {
     objectName: "creationStationMagickTextureSections"
     required property var draft
     required property var canvasDraft
+    property var archiveOwner:null
+    signal materialOpenRequested(var ref,string action)
     required property var modes
     required property string selectedModeId
     signal modeRequested(string modeId)
@@ -89,6 +91,8 @@ Item {
             width:pane.wideCatalog?136:(pane.compactSlot?pane.compactSlot.width:pane.compactCatalogWidth)
             height:pane.wideCatalog?sections.height:implicitHeight
             draft:pane.draft
+            owner:pane.archiveOwner
+            onOpenRequested:(ref,action)=>pane.materialOpenRequested(ref,action)
             verticalCatalog:pane.wideCatalog
         }
         CreationStationTextureImport {

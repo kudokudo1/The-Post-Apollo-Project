@@ -42,7 +42,7 @@ Item {
         // actual geometry (not a guessed center margin) outside the viewport.
         anchors.rightMargin:workScrollRail.reservedExtent+3
         contentWidth: Math.max(width,500)
-        contentHeight: Math.max(height,245,controlsColumn.implicitHeight+12)
+        contentHeight: Math.max(height,245+pane.compactCatalogHeight,controlsColumn.implicitHeight+12)
         clip: true
         interactive: contentWidth>width || contentHeight>height
         boundsBehavior: Flickable.StopAtBounds
@@ -57,7 +57,7 @@ Item {
             spacing: 8
             SectionFrame {
                 width: workRow.paneWidth
-                height: Math.max(245,workspace.height)
+                height: Math.max(245+pane.compactCatalogHeight,workspace.height)
                 inset: 6; fillColor: Colors.black; fillOpacity: .4
                 borderColor: Colors.white; borderOpacity: .35; borderWidth: 1
                 // The single persistent catalog may be visually seated here

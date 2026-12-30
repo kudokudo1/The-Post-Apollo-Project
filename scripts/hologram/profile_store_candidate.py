@@ -19,6 +19,7 @@ import sys
 import widget_look_contract as look_contract
 import canvas_form_contract as form_contract
 import loadout_contract
+import material_asset_contract
 import bundled_loadout_contract as factory_catalog
 import unicodedata
 
@@ -37,7 +38,9 @@ LOOK_DOMAINS=LEGACY_DOMAINS+(LOOK_DOMAIN,)
 FORM_DOMAIN=form_contract.FORM_DOMAIN
 FORM_DOMAINS=LOOK_DOMAINS+(FORM_DOMAIN,)
 LOADOUT_DOMAIN=loadout_contract.DOMAIN
-DOMAINS=FORM_DOMAINS+(LOADOUT_DOMAIN,)
+LOADOUT_DOMAINS=FORM_DOMAINS+(LOADOUT_DOMAIN,)
+ASSET_CONTRACTS={material_asset_contract.DOMAIN:material_asset_contract}
+DOMAINS=LOADOUT_DOMAINS+tuple(ASSET_CONTRACTS)
 SEEDS=Path(__file__).resolve().parents[2]/"services/hologram"
 
 
@@ -178,6 +181,10 @@ def current_look_refs(state):
 def current_form_refs(state):
     return [history[-1] for history in state["profiles"].get(FORM_DOMAIN,{}).values()]
 
+
+def current_asset_refs(state,domain):
+    require(domain in ASSET_CONTRACTS,"UNSUPPORTED_PROFILE_DOMAIN")
+    return [history[-1] for history in state["profiles"].get(domain,{}).values()]
 
 def current_loadout_refs(state):
     return [history[-1] for history in state["profiles"].get(LOADOUT_DOMAIN,{}).values()]
@@ -323,6 +330,7 @@ def normalize(domain,obj):
     if domain==LOOK_DOMAIN:return look_contract.normalize_saved(obj,sys.modules[__name__])
     if domain==FORM_DOMAIN:return form_contract.normalize(obj,sys.modules[__name__])
     if domain==LOADOUT_DOMAIN:return loadout_contract.normalize(obj,sys.modules[__name__])
+    if domain in ASSET_CONTRACTS:return ASSET_CONTRACTS[domain].normalize(obj,sys.modules[__name__])
     return normalize_authoring(obj)
 
 
@@ -478,11 +486,12 @@ def get_package(root,state,ref):
 
 def validate_state(root,raw):
     state=parse(raw,MAX_STATE)
-    require(type(state) is dict and type(state.get("format")) is int and state["format"] in (1,2,3,4,5,6),"INVALID_STATE")
+    require(type(state) is dict and type(state.get("format")) is int and state["format"] in (1,2,3,4,5,6,7),"INVALID_STATE")
     fields=("format","generation","profiles","activeAppearance","previousAppearance")
     require(keys(state,*(fields+("displayNames",) if state["format"]>=3 else fields))
             and integer(state["generation"]) and
-            keys(state["profiles"],*(BASE_DOMAINS if state["format"]==1 else LEGACY_DOMAINS if state["format"]<=3 else LOOK_DOMAINS if state["format"]==4 else FORM_DOMAINS if state["format"]==5 else DOMAINS)),"INVALID_STATE")
+            keys(state["profiles"],*(BASE_DOMAINS if state["format"]==1 else LEGACY_DOMAINS if state["format"]<=3 else LOOK_DOMAINS if state["format"]==4 else FORM_DOMAINS if state["format"]==5 else LOADOUT_DOMAINS if state["format"]==6 else LOADOUT_DOMAINS+tuple(d for d in ASSET_CONTRACTS if d in state["profiles"])))
+            and (state["format"]!=7 or any(d in state["profiles"] for d in ASSET_CONTRACTS)),"INVALID_STATE")
     count=0
     for domain in state["profiles"]:
         catalog=state["profiles"][domain]
@@ -497,7 +506,7 @@ def validate_state(root,raw):
     require(count<=MAX_REVISIONS and encode(state)==raw,"INVALID_STATE")
     if state["format"]>=3:
         titles=state["displayNames"]
-        eligible={ref["sha256"] for ref in refs(state) if ref["domain"] in ("colors",AUTHORING_DOMAIN,LOOK_DOMAIN,FORM_DOMAIN,LOADOUT_DOMAIN)}
+        eligible={ref["sha256"] for ref in refs(state) if ref["domain"] in ("colors",AUTHORING_DOMAIN,LOOK_DOMAIN,FORM_DOMAIN,LOADOUT_DOMAIN,*ASSET_CONTRACTS)}
         require(type(titles) is dict and set(titles)<=eligible
                 and all(valid_display_name(name) for name in titles.values()),"INVALID_DISPLAY_NAMES")
     for ref in refs(state):
@@ -511,6 +520,10 @@ def validate_state(root,raw):
                 if origin and origin["kind"] in ("user","authoring"):
                     require(origin["ref"]!=ref,"INVALID_SWATCH_SELF_REFERENCE")
                     get_package(root,state,origin["ref"])
+        elif ref["domain"] in ASSET_CONTRACTS:
+            for ingredient in getattr(ASSET_CONTRACTS[ref["domain"]],"references",lambda _:[])(doc):
+                require(ingredient!=ref,"INVALID_ASSET_SELF_REFERENCE")
+                get_package(root,state,ingredient)
         elif ref["domain"]==FORM_DOMAIN:
             for ingredient in doc["assembly"]["ingredients"]:
                 require(ingredient!=ref,"INVALID_FORM_SELF_REFERENCE")
@@ -835,10 +848,53 @@ def publish_loadout(root,state,raw,request):
         name=package_name(ref);existing=read(folder,name,loadout_contract.LIMIT,optional=True)
         if existing is None:atomic(folder,name,payload,None,loadout_contract.LIMIT)
         else:require(existing==payload,"PACKAGE_INTEGRITY_FAILED")
-    state["format"]=6
-    for domain in DOMAINS:state["profiles"].setdefault(domain,{})
+    state["format"]=max(6,state["format"])
+    for domain in LOADOUT_DOMAINS:state["profiles"].setdefault(domain,{})
     state.setdefault("displayNames",{})
     state["profiles"][LOADOUT_DOMAIN][ident]=history+[ref]
+    state["displayNames"][ref["sha256"]]=title
+    state["generation"]+=1
+    return {**state_write(root,state,raw),"published":ref}
+
+
+def publish_asset(root,state,raw,request):
+    """Generic typed authored assets, immutable revisions, no active slot."""
+    require(keys(request,"operation","domain","id","displayName","sourceRef","draft","expectedGeneration","expectedStateSha256"),"INVALID_REQUEST")
+    cas(state,raw,request)
+    domain,ident,title,source=request["domain"],request["id"],request["displayName"],request["sourceRef"]
+    require(type(domain) is str and domain in ASSET_CONTRACTS,"UNSUPPORTED_PROFILE_DOMAIN")
+    contract=ASSET_CONTRACTS[domain]
+    require(valid_id(ident) and ident!=ORIGINAL and valid_display_name(title),"INVALID_ASSET_NAME")
+    require(not getattr(contract,"reserved_id",lambda _:False)(ident)
+        and not getattr(contract,"reserved_name",lambda *_:False)(title,sys.modules[__name__]),"IMMUTABLE_FACTORY")
+    draft=contract.normalize(request["draft"],sys.modules[__name__],False)
+    assets=state["profiles"].get(domain,{})
+    history=assets.get(ident,[])
+    if source is not None:
+        require(valid_ref(source,domain),"INVALID_SOURCE_REFERENCE")
+        prior=assets.get(source["id"],[])
+        require(prior and prior[-1]==source,"STALE_SOURCE")
+        get_package(root,state,source)
+    if history:require(source==history[-1],"PRESET_EXISTS")
+    else:require(len(assets)<MAX_PROFILES,"PROFILE_CAPACITY")
+    require(all(ref["id"]==ident or display_key(display_name(state,ref))!=display_key(title)
+        for ref in current_asset_refs(state,domain)),"PRESET_NAME_EXISTS")
+    for ingredient in getattr(contract,"references",lambda _:[])(draft):get_package(root,state,ingredient)
+    doc=contract.normalize({**draft,"id":ident,"revision":len(history)+1},sys.modules[__name__])
+    if history:
+        old=get_package(root,state,history[-1])
+        require({**doc,"revision":old["revision"]}!=old or title!=display_name(state,history[-1]),"NO_CHANGE")
+    require(len(refs(state))<MAX_REVISIONS,"REVISION_CAPACITY")
+    payload=encode(doc);require(len(payload)<=MAX_PACKAGE,"PACKAGE_TOO_LARGE");ref=reference(domain,doc)
+    with package_directory(root,domain,ident,create=True) as folder:
+        name=package_name(ref);existing=read(folder,name,MAX_PACKAGE,optional=True)
+        if existing is None:atomic(folder,name,payload,None,MAX_PACKAGE)
+        else:require(existing==payload,"PACKAGE_INTEGRITY_FAILED")
+    state["format"]=7
+    for key in LOADOUT_DOMAINS:state["profiles"].setdefault(key,{})
+    state["profiles"].setdefault(domain,{})
+    state.setdefault("displayNames",{})
+    state["profiles"][domain][ident]=history+[ref]
     state["displayNames"][ref["sha256"]]=title
     state["generation"]+=1
     return {**state_write(root,state,raw),"published":ref}
@@ -880,6 +936,8 @@ def run(path,request):
             return resolve_look(root,state,request["ref"])
         if op=="publish-look":
             return publish_look(root,state,raw,request)
+        if op=="publish-asset":
+            return publish_asset(root,state,raw,request)
         if op=="publish-form":
             return publish_form(root,state,raw,request)
         if op=="publish-loadout":

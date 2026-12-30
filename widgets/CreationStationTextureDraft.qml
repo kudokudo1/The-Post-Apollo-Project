@@ -118,6 +118,7 @@ QtObject {
     readonly property int angle:selectedLayer.angle
     readonly property int opacity:selectedLayer.opacity
     readonly property string pattern:selectedLayer.pattern
+    onPatternChanged:{if(pattern!=="waves")waterPlaying=false;if(pattern!=="caustics")causticPlaying=false}
     readonly property int scale:selectedLayer.scale
     readonly property int bend:selectedLayer.bend
     readonly property int seed:selectedLayer.seed
@@ -127,6 +128,130 @@ QtObject {
     readonly property bool bendable:Recipe.bendable(pattern)
     readonly property bool grainLike:Recipe.isGrainLike(pattern)
     readonly property var recipe:Recipe.normalize({version:Recipe.version,layers:layers})
+    // Durable authoring metadata is held by the same draft owner across
+    // method switches. Imported image receipts remain preview-only.
+    readonly property string materialDomain:"authoring-material"
+    property var materialSourceRef:null
+    property string materialSourceName:""
+    property string materialName:""
+    property string materialCatalogId:"factory:plastic"
+    property bool materialNew:false
+    property var materialBeforeNew:null
+    property var materialIngredients:[]
+    property var materialBaseline:null
+    property string materialNotice:""
+    readonly property bool playing:waterPlaying||causticPlaying
+    readonly property var currentMaterialDocument:recipe?({kind:"hologram-material",version:1,id:"material-draft",revision:0,
+        recipe:recipe,origin:originPresetId||null,ingredients:materialIngredients,selectedLayerId:selectedLayerId,
+        inspection:{reliefEnabled:reliefEnabled,relief:reliefSettings,
+            water:{enabled:waterMotionEnabled,settings:waterSettings,phase:waterPhase,geometry:waterGeometry},
+            caustic:{enabled:causticMotionEnabled,settings:causticSettings,phase:causticPhase}}}):null
+    readonly property bool materialDirty:materialNew||materialName!==materialSourceName||!materialBaseline||!sameDocument(materialBaseline,currentMaterialDocument)||!!importedTexture
+    function copy(v){return v===undefined?null:JSON.parse(JSON.stringify(v))}
+    function canonical(v){
+        if(Array.isArray(v))return "["+v.map(canonical).join(",")+"]";
+        if(v!==null&&typeof v==="object")return "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canonical(v[k])).join(",")+"}";
+        return JSON.stringify(v);
+    }
+    function sameDocument(a,b){return canonical(copy(a))===canonical(copy(b))}
+    function markMaterialBaseline(){materialBaseline=copy(currentMaterialDocument)}
+    function resetInspection(){
+        reliefEnabled=false;reliefSettings=Object.assign({},Relief.defaults);
+        waterMotionEnabled=false;waterPlaying=false;waterPhase=0;waterGeometry="surface";
+        waterSettings=Object.assign({},Relief.waterDefaults);
+        causticMotionEnabled=false;causticPlaying=false;causticPhase=0;
+        causticSettings=Object.assign({},Relief.waterDefaults,{amplitude:85,flow:65});
+    }
+    function admitMaterialDocument(doc){
+        if(!doc)return false;doc=copy(doc);
+        const normalized=Recipe.normalize(doc?.recipe), view=doc?.inspection;
+        if(!normalized||!view||!Relief.normalize(view.relief)||typeof view.reliefEnabled!=="boolean"
+            ||!normalized.layers.some(l=>l.id===doc.selectedLayerId)
+            ||!Array.isArray(doc.ingredients)||doc.ingredients.length>4
+            ||(doc.origin!==null&&!presets.some(p=>p.id===doc.origin)))return false;
+        for(const m of [view.water,view.caustic])
+            if(!m||typeof m.enabled!=="boolean"||!m.settings
+                ||!Relief.normalizeWater(Object.assign({},m.settings,{phase:m.phase})))return false;
+        if(!["surface","body"].includes(view.water.geometry))return false;
+        layers=copy(normalized.layers);selectedLayerId=doc.selectedLayerId;
+        nextLayer=Math.max(...layers.map(l=>Number(l.id.slice(6))))+1;
+        originPresetId=doc.origin||"";selectedPresetId="";
+        materialIngredients=copy(doc.ingredients);
+        reliefEnabled=view.reliefEnabled;reliefSettings=copy(view.relief);
+        waterPlaying=false;waterMotionEnabled=view.water.enabled;waterSettings=copy(view.water.settings);
+        waterPhase=view.water.phase;waterGeometry=view.water.geometry;
+        causticPlaying=false;causticMotionEnabled=view.caustic.enabled;causticSettings=copy(view.caustic.settings);
+        causticPhase=view.caustic.phase;importedTexture=null;
+        return true;
+    }
+    function loadFactoryMaterial(id,discard=false){
+        if(playing||(!discard&&materialDirty)||!Recipe.preset(id,originalLayer()))return false;
+        if(!loadPreset(id))return false;
+        resetInspection();materialIngredients=[];materialSourceRef=null;materialSourceName="";materialName="";
+        materialCatalogId="factory:"+id;materialNew=false;materialBeforeNew=null;importedTexture=null;
+        markMaterialBaseline();materialNotice="FACTORY COPY // "+originPreset.source;return true;
+    }
+    function newMaterial(){
+        if(playing||materialDirty)return false;
+        materialBeforeNew={document:copy(currentMaterialDocument),ref:copy(materialSourceRef),name:materialSourceName,catalogId:materialCatalogId};
+        if(!loadPreset("plastic"))return false;
+        originPresetId="";selectedPresetId="";resetInspection();materialIngredients=[];
+        materialSourceRef=null;materialSourceName="";materialName="";materialCatalogId="draft:material";materialNew=true;
+        markMaterialBaseline();materialNotice="NEW MATERIAL // DRAFT";return true;
+    }
+    function discardMaterial(){
+        if(playing||!materialBaseline)return false;
+        if(materialNew){
+            const previous=materialBeforeNew;
+            if(!previous)return loadFactoryMaterial("plastic",true);
+            if(!admitMaterialDocument(previous.document))return false;
+            materialSourceRef=copy(previous.ref);materialSourceName=previous.name;materialName=previous.name;
+            materialNew=false;materialBeforeNew=null;materialCatalogId=previous.catalogId;
+            if(!materialSourceRef&&originPresetId)selectedPresetId=originPresetId;
+            markMaterialBaseline();materialNotice="DRAFT DISCARDED";return true;
+        }
+        if(!admitMaterialDocument(materialBaseline))return false;
+        materialName=materialSourceName;
+        materialCatalogId=materialSourceRef?"asset:"+materialSourceRef.id:materialNew?"draft:material":"factory:"+(originPresetId||"plastic");
+        if(!materialSourceRef&&!materialNew&&originPresetId)selectedPresetId=originPresetId;
+        materialNotice="DRAFT RESTORED";return true;
+    }
+    function openMaterial(entry){
+        if(!entry)return false;entry=copy(entry);
+        if(!entry?.ref||entry.ref.domain!==materialDomain||!admitMaterialDocument(entry.document))return false;
+        materialSourceRef=copy(entry.ref);materialSourceName=entry.name;materialName=entry.name;
+        materialCatalogId="asset:"+entry.id;materialNew=false;materialBeforeNew=null;markMaterialBaseline();
+        materialNotice="LOADED // R"+entry.ref.revision;return true;
+    }
+    function combineMaterial(incoming,ingredient){
+        if(!incoming||!ingredient)return false;
+        const normalized=Recipe.normalize(copy(incoming));
+        if(playing||!!importedTexture||!normalized||layers.length+normalized.layers.length>maxLayers||materialIngredients.length>=4
+            ||nextLayer+normalized.layers.length>=1000000000)return false;
+        const added=normalized.layers.map(l=>Object.assign({},l,{id:"layer-"+nextLayer++}));
+        layers=layers.concat(added);selectedLayerId=added[0].id;selectedPresetId="";
+        materialIngredients=materialIngredients.concat([copy(ingredient)]);
+        materialNotice="COMBINED // "+added.length+" LAYERS";return true;
+    }
+    function combineFactory(id){
+        const source=Recipe.preset(id,originalLayer());
+        return source?combineMaterial(source,{kind:"factory",id:id}):false;
+    }
+    function acceptSavedMaterial(result,submitted){
+        if(!result||!submitted)return false;result=copy(result);submitted=copy(submitted);
+        if(submitted?.domain!==materialDomain||!result?.published||result.published.domain!==materialDomain
+            ||!result.document)return false;
+        if(!sameDocument(currentMaterialDocument,submitted.draft)||!sameDocument(materialSourceRef,submitted.sourceRef)
+            ||materialName!==submitted.displayName||importedTexture){
+            materialNotice="SAVED EARLIER DRAFT // REFRESH";return false;
+        }
+        const restored=Object.assign({},result.document,{id:"material-draft",revision:0});
+        if(!sameDocument(restored,submitted.draft))return false;
+        materialSourceRef=copy(result.published);materialSourceName=result.displayName;materialName=result.displayName;
+        materialCatalogId="asset:"+result.published.id;materialNew=false;materialBeforeNew=null;markMaterialBaseline();
+        materialNotice="SAVED // R"+result.published.revision;return true;
+    }
+    Component.onCompleted:markMaterialBaseline()
     function originalLayer() {
         return Recipe.layer("layer-1","grain",Math.round(original.density*1000),
             Math.round(original.strength*1000),Math.round(original.mottle*1000),0,1000);
@@ -188,6 +313,8 @@ QtObject {
         nextLayer=Math.max(...layers.map(layer=>Number(layer.id.slice(6))))+1;
         selectedPresetId="";
         originPresetId="";
+        materialSourceRef=null;materialSourceName="";materialName="";materialNew=true;materialCatalogId="draft:material";
+        materialIngredients=[];markMaterialBaseline();
         return true;
     }
     function reset() { loadPreset("plastic"); }

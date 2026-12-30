@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "SoulTransparencyPaint.js" as Guide
+import "SoulViewGeometry.js" as ViewGeometry
 
 // Read-only navigator projection of the same active board and camera owner.
 // No thumbnail capture, second camera, document allocation or navigation writes.
@@ -15,17 +16,23 @@ Item{
     readonly property real boardW:board?(board.width??board.size):0
     readonly property real boardH:board?(board.height??board.size):0
     readonly property bool validBoard:!!board&&boardW>0&&boardH>0
-    readonly property real logicalLeft:viewport?viewport.logicalAt(0,0).x:0
-    readonly property real logicalTop:viewport?viewport.logicalAt(0,0).y:0
-    readonly property real logicalRight:viewport?viewport.logicalAt(viewport.width,viewport.height).x:0
-    readonly property real logicalBottom:viewport?viewport.logicalAt(viewport.width,viewport.height).y:0
+    readonly property bool rotated:!!viewport&&viewport.viewRotation!==0
+    readonly property var logicalCorners:viewport?[
+        viewport.logicalAt(0,0),viewport.logicalAt(viewport.width,0),
+        viewport.logicalAt(viewport.width,viewport.height),viewport.logicalAt(0,viewport.height)]:[]
+    readonly property real logicalLeft:logicalCorners.length?Math.min(...logicalCorners.map(p=>p.x)):0
+    readonly property real logicalTop:logicalCorners.length?Math.min(...logicalCorners.map(p=>p.y)):0
+    readonly property real logicalRight:logicalCorners.length?Math.max(...logicalCorners.map(p=>p.x)):0
+    readonly property real logicalBottom:logicalCorners.length?Math.max(...logicalCorners.map(p=>p.y)):0
     function clamp(v){return Math.max(0,Math.min(1,v));}
-    readonly property real normLeft:validBoard?clamp((logicalLeft-board.x)/boardW):0
-    readonly property real normTop:validBoard?clamp((logicalTop-board.y)/boardH):0
-    readonly property real normRight:validBoard?clamp((logicalRight-board.x)/boardW):0
-    readonly property real normBottom:validBoard?clamp((logicalBottom-board.y)/boardH):0
-    readonly property bool intersects:validBoard&&normRight>normLeft&&normBottom>normTop
-    readonly property bool fullyVisible:intersects&&normLeft===0&&normTop===0&&normRight===1&&normBottom===1
+    readonly property var visiblePolygon:validBoard?ViewGeometry.clipPolygon(logicalCorners.map(p=>({x:(p.x-board.x)/boardW,y:(p.y-board.y)/boardH}))):[]
+    readonly property real normLeft:visiblePolygon.length?Math.min(...visiblePolygon.map(p=>p.x)):0
+    readonly property real normTop:visiblePolygon.length?Math.min(...visiblePolygon.map(p=>p.y)):0
+    readonly property real normRight:visiblePolygon.length?Math.max(...visiblePolygon.map(p=>p.x)):0
+    readonly property real normBottom:visiblePolygon.length?Math.max(...visiblePolygon.map(p=>p.y)):0
+    readonly property real visibleFraction:ViewGeometry.polygonArea(visiblePolygon)
+    readonly property bool intersects:validBoard&&visibleFraction>1e-12
+    readonly property bool fullyVisible:intersects&&visibleFraction>1-1e-9
     readonly property int viewPercentX:validBoard?Math.round(clamp(((logicalLeft+logicalRight)/2-board.x)/boardW)*100):0
     readonly property int viewPercentY:validBoard?Math.round(clamp(((logicalTop+logicalBottom)/2-board.y)/boardH)*100):0
     clip:true
@@ -71,7 +78,18 @@ Item{
                 x:root.normLeft*mini.width;y:root.normTop*mini.height
                 width:Math.max(0,(root.normRight-root.normLeft)*mini.width);height:Math.max(0,(root.normBottom-root.normTop)*mini.height)
                 visible:root.intersects
-                PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:1.1}
+                PrismBorderGlow{anchors.fill:parent;visible:!root.rotated;flameMode:true;compact:true;strength:1.1}
+                Canvas{
+                    objectName:"soulNavigatorRotatedPolygon";anchors.fill:parent;visible:root.rotated&&root.intersects
+                    property var points:root.visiblePolygon
+                    onPointsChanged:requestPaint();onWidthChanged:requestPaint();onHeightChanged:requestPaint();onVisibleChanged:if(visible)requestPaint()
+                    onPaint:{
+                        const ctx=getContext("2d");ctx.clearRect(0,0,width,height);
+                        if(!visible||points.length<3)return;
+                        ctx.beginPath();for(let i=0;i<points.length;i++){const p=points[i],x=(p.x-root.normLeft)*mini.width,y=(p.y-root.normTop)*mini.height;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
+                        ctx.closePath();ctx.strokeStyle=Colors.magenta;ctx.lineWidth=2;ctx.stroke();ctx.strokeStyle=Colors.white;ctx.lineWidth=.7;ctx.stroke();
+                    }
+                }
             }
         }
     }

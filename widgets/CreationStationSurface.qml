@@ -350,6 +350,11 @@ ProjectorPanelFrame {
         {id: "wear", label: "Wear"}
     ]
     property string selectedEffectModeId: "animation"
+    property bool effectsDraftRequested:false
+    property Loader effectsDraftLoader:Loader {
+        active:surface.modeRailEnabled&&surface.effectsDraftRequested
+        sourceComponent:CreationStationEffectsDraft {animationClock:surface.animationDraftLoader.item}
+    }
     property bool animationDraftRequested:false
     property Loader animationDraftLoader:Loader {
         active:surface.modeRailEnabled&&surface.animationDraftRequested
@@ -1168,6 +1173,8 @@ ProjectorPanelFrame {
                             anchors.left:parent.left;anchors.right:parent.right
                             wearDraft:surface.wearDraftLoader.item
                             animationDraft:surface.animationDraftLoader.item
+                            effectsDraft:surface.effectsDraftLoader.item
+                            onEffectsStudioRequested:{surface.animationDraftRequested=true;surface.effectsDraftRequested=true}
                             archiveOwner:surface.archiveOwner
                             onAnimationStudioRequested:surface.animationDraftRequested=true
                             onAnimationOpenRequested:(ref,action)=>surface.requestAnimation(ref,action)

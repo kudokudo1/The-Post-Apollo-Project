@@ -1,0 +1,129 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import "../components"
+import "CreationStationPickerIcons.js" as PickerIcons
+
+// Native ComboBox retains pointer, keyboard, selection, popup dismissal and
+// accessibility semantics. Only the face, rows and popup chassis are themed.
+Controls.ComboBox {
+    id: box
+    property var starGroups: []
+    font.family: "GohuFont 11 Nerd Font Mono"
+    font.pixelSize:10
+    leftPadding:4
+    rightPadding:14
+    topPadding:0
+    bottomPadding:0
+    function starsAt(index) { return starGroups[index] || []; }
+
+    component InkStars: Row {
+        property var inks: []
+        spacing:1
+        Repeater {
+            model:parent.inks
+            Canvas {
+                required property color modelData
+                width:10;height:12
+                onModelDataChanged:requestPaint()
+                onAvailableChanged:if(available)requestPaint()
+                onPaint:{
+                    const c=getContext("2d");
+                    c.clearRect(0,0,width,height);
+                    PickerIcons.traceSolarStar(c,width/2,height/2,4.5);
+                    c.fillStyle=modelData;c.fill();
+                    // Preserve the actual dark swatch ink, but make it legible.
+                    if(modelData.r+modelData.g+modelData.b<.5){
+                        c.strokeStyle=Colors.white;c.lineWidth=.65;c.stroke();
+                    }
+                }
+            }
+        }
+    }
+    component InkLabel: Item {
+        property string caption:""
+        property var inks:[]
+        property color ink:Colors.white
+        InkStars {
+            id:stars
+            anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter
+            inks:parent.inks
+            visible:inks.length>0 && parent.width>=42
+        }
+        PrismTextGlow { labelItem:label; strength:.3;solidColorEnabled:true;solidColor:label.color }
+        GohuText {
+            id:label
+            anchors.left:stars.visible?stars.right:parent.left
+            anchors.leftMargin:stars.visible?3:0
+            anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
+            height:parent.height;verticalAlignment:Text.AlignVCenter
+            text:parent.caption;color:parent.ink;font.pixelSize:10;elide:Text.ElideRight
+        }
+    }
+    background: Rectangle {
+        color:Colors.dark
+        border.width:1
+        border.color:box.popup.visible?Colors.magenta:box.hovered||box.activeFocus?Colors.yellow:Colors.rose
+    }
+    contentItem: InkLabel {
+        caption:box.displayText
+        inks:box.starsAt(box.currentIndex)
+        ink:Colors.white
+    }
+    indicator: GohuText {
+        x:box.width-width-2;y:0;width:12;height:box.height
+        text:box.popup.visible?"▴":"▾"
+        color:box.popup.visible?Colors.magenta:Colors.yellow
+        font.pixelSize:11;verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignHCenter
+    }
+    delegate: Controls.ItemDelegate {
+        id:row
+        required property int index
+        required property string modelData
+        objectName:box.objectName+"Option_"+index
+        width:list.width;height:27
+        text:modelData
+        highlighted:box.highlightedIndex===index
+        hoverEnabled:true
+        leftPadding:5;rightPadding:4;topPadding:0;bottomPadding:0
+        background: Rectangle {
+            color:row.down?Colors.magenta:(row.hovered||row.highlighted)?Qt.tint(Colors.dark,Qt.rgba(Colors.yellow.r,Colors.yellow.g,Colors.yellow.b,.17)):Colors.dark
+            border.width:row.hovered||row.highlighted||box.currentIndex===row.index?1:0
+            border.color:row.hovered||row.highlighted?Colors.yellow:Colors.magenta
+        }
+        contentItem:InkLabel {
+            caption:row.modelData;inks:box.starsAt(row.index)
+            ink:row.down?Colors.black:row.hovered||row.highlighted?Colors.yellow:box.currentIndex===row.index?Colors.magenta:Colors.white
+        }
+    }
+    popup: Controls.Popup {
+        id: menu
+        objectName:box.objectName+"Popup"
+        y:box.height
+        width:Math.max(1,Math.min(Math.max(box.starGroups.length>0?210:150,box.width),box.Window.width-10))
+        height:Math.max(1,Math.min(box.count*27+2*padding,190,box.Window.height-10))
+        margins:5;padding:2
+        closePolicy:Controls.Popup.CloseOnEscape|Controls.Popup.CloseOnPressOutside
+        background:Rectangle {color:Colors.dark;border.color:Colors.magenta;border.width:1}
+        contentItem:Item {
+            ListView {
+                id:list
+                objectName:box.objectName+"Options"
+                anchors.fill:parent;anchors.rightMargin:rail.visible?rail.reservedExtent:0
+                clip:true
+                model:menu.visible?box.delegateModel:null
+                currentIndex:box.highlightedIndex
+                highlightMoveDuration:0
+                boundsBehavior:Flickable.StopAtBounds
+                onCurrentIndexChanged:if(currentIndex>=0)positionViewAtIndex(currentIndex,ListView.Contain)
+            }
+            NeonScrollBar {
+                id:rail
+                flickable:list;geometryHost:parent
+                handleStyle:"star";starSceneGraphRenderer:true
+                edgeInset:1;railWidth:2;boxTopInset:0;boxBottomInset:0
+                railColor:Colors.orange;handleColor:Colors.rose
+                visible:list.contentHeight>list.height
+            }
+        }
+    }
+}

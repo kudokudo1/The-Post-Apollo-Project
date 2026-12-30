@@ -13,6 +13,11 @@ Item {
     readonly property bool busy: pending!==null
     signal published(var result, var submitted)
     signal formOpened(var entry,var submitted)
+    signal assetOpened(var entry,var submitted)
+    function openAsset(ref,action) {
+        if(!ref||!["load","discard-load","combine"].includes(action))return false;
+        return submit({operation:"open-asset",ref:ref},action);
+    }
     signal loadoutOpened(var entry)
     function openLoadout(ref){return !!ref&&submit({operation:"open-loadout",ref:ref});}
     function openForm(ref,action) {
@@ -22,7 +27,7 @@ Item {
     property string pendingFormAction:""
     function read() { return submit({operation:"read"}); }
     function save(request) {
-        if (!request || !["save","save-authoring","save-look","save-form","save-loadout","save-loadout-edit","save-loadout-starter"].includes(request.operation)) return false;
+        if (!request || !["save","save-authoring","save-look","save-form","save-asset","save-loadout","save-loadout-edit","save-loadout-starter"].includes(request.operation)) return false;
         return submit(request);
     }
     function submit(request,formAction="") {
@@ -49,13 +54,16 @@ Item {
             if(code===0 && result?.ok===true && submitted?.operation==="open-loadout" && result.entry?.kind==="loadout"){
                 reader.loadoutOpened(result.entry);return;
             }
+            if(code===0 && result?.ok===true && submitted?.operation==="open-asset" && result.entry?.kind==="asset") {
+                reader.assetOpened(result.entry,{ref:submitted.ref,action:formAction});return;
+            }
             if(code===0 && result?.ok===true && submitted?.operation==="open-form" && result.entry?.kind==="form") {
                 reader.formOpened(result.entry,{ref:submitted.ref,action:formAction});return;
             }
             if(code===0 && result?.ok===true && result.snapshot?.ok===true) {
                 reader.snapshot=result.snapshot;
                 reader.state="ready";
-                if(["save","save-authoring","save-look","save-form","save-loadout","save-loadout-edit","save-loadout-starter"].includes(submitted?.operation)) {
+                if(["save","save-authoring","save-look","save-form","save-asset","save-loadout","save-loadout-edit","save-loadout-starter"].includes(submitted?.operation)) {
                     reader.notice="SAVED // "+(result.displayName ?? result.published.id)+" R"+result.published.revision;
                     reader.published(result,submitted);
                 }

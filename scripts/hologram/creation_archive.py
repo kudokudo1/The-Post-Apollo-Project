@@ -164,14 +164,17 @@ def resolve_target(state,domain,source,ident,title):
         return source["id"]
     # Looks and Colors are distinct Archive collections. Identical human
     # titles across them are not ambiguous; enforce within each collection.
-    collection=(owner.current_loadout_refs(state) if domain==owner.LOADOUT_DOMAIN else
+    collection=(owner.current_asset_refs(state,domain) if domain in owner.ASSET_CONTRACTS else
+                owner.current_loadout_refs(state) if domain==owner.LOADOUT_DOMAIN else
                 owner.current_form_refs(state) if domain==owner.FORM_DOMAIN else
                 owner.current_look_refs(state) if domain==owner.LOOK_DOMAIN else owner.current_named_refs(state))
     owner.require(all(owner.display_key(owner.display_name(state,ref))!=owner.display_key(title)
                       for ref in collection),"PRESET_NAME_EXISTS")
     occupied={ref["id"] for ref in collection}|{owner.ORIGINAL,owner.look_contract.ROOT}
     base=safe_slug(title)
-    if domain==owner.LOADOUT_DOMAIN and owner.factory_catalog.reserved_id(base,owner):base=("preset-"+base)[:64].rstrip("-")
+    if ((domain==owner.LOADOUT_DOMAIN and owner.factory_catalog.reserved_id(base,owner))
+            or (domain in owner.ASSET_CONTRACTS and getattr(owner.ASSET_CONTRACTS[domain],"reserved_id",lambda _:False)(base))):
+        base=("preset-"+base)[:64].rstrip("-")
     if base not in occupied:return base
     for index in range(2,132):
         suffix="-"+str(index)
@@ -321,6 +324,48 @@ def save_look(path,request):
 
 
 
+def save_asset(path,request):
+    owner.require(owner.keys(request,"operation","domain","displayName","draft","sourceRef","expected"),"INVALID_REQUEST")
+    domain,title,source=request["domain"],request["displayName"],request["sourceRef"]
+    owner.require(type(domain) is str and domain in owner.ASSET_CONTRACTS,"UNSUPPORTED_PROFILE_DOMAIN")
+    contract=owner.ASSET_CONTRACTS[domain]
+    owner.require(owner.valid_display_name(title),"INVALID_DISPLAY_NAME")
+    owner.require(not getattr(contract,"reserved_name",lambda *_:False)(title,owner),"IMMUTABLE_FACTORY")
+    draft=contract.normalize(request["draft"],owner,False)
+    owner.require(source is None or owner.valid_ref(source,domain),"INVALID_SOURCE_REFERENCE")
+    expected=request["expected"]
+    owner.require(expected is None or (owner.keys(expected,"generation","stateSha256")
+        and owner.integer(expected["generation"]) and owner.sha(expected["stateSha256"])),"INVALID_STATE_RECEIPT")
+    exists=inspect_path(path)
+    if expected is None:
+        owner.require(source is None,"STALE_STATE")
+        expected=initialize_empty(path,exists)
+    else:owner.require(exists,"STALE_STATE")
+    state=owner.run(path,{"operation":"state"})
+    owner.require(expected=={"generation":state["state"]["generation"],"stateSha256":state["stateSha256"]},"STALE_STATE")
+    if source is not None:
+        history=state["state"]["profiles"].get(domain,{}).get(source["id"],[])
+        owner.require(history and history[-1]==source,"STALE_SOURCE")
+    ident=resolve_target(state["state"],domain,source,None,title)
+    out=owner.run(path,{"operation":"publish-asset","domain":domain,"id":ident,"displayName":title,"sourceRef":source,
+        "draft":draft,"expectedGeneration":expected["generation"],"expectedStateSha256":expected["stateSha256"]})
+    ref=out["published"];verified=owner.run(path,{"operation":"open","ref":ref})
+    return {"ok":True,"published":ref,"document":verified["document"],
+        "displayName":owner.display_name(out["state"],ref),"snapshot":read_snapshot(path)}
+
+def open_asset(path,request):
+    owner.require(owner.keys(request,"operation","ref") and owner.valid_ref(request["ref"])
+        and request["ref"]["domain"] in owner.ASSET_CONTRACTS,"INVALID_ASSET_REFERENCE")
+    owner.require(inspect_path(path),"ARCHIVE_STORAGE_MISSING")
+    ref=request["ref"];domain=ref["domain"]
+    state=owner.run(path,{"operation":"state"})
+    history=state["state"]["profiles"].get(domain,{}).get(ref["id"],[])
+    owner.require(history and history[-1]==ref,"STALE_SOURCE")
+    result=owner.run(path,{"operation":"open","ref":ref})
+    return {"ok":True,"entry":{"kind":"asset","ref":ref,"id":ref["id"],
+        "name":owner.display_name(state["state"],ref),"document":result["document"]}}
+
+
 def save_form(path,request):
     owner.require(owner.keys(request,"operation","displayName","draft","sourceRef","expected"),"INVALID_REQUEST")
     title=request["displayName"]
@@ -426,6 +471,8 @@ def run(request):
     if request.get("operation")=="save":return save(path,request)
     if request.get("operation")=="save-authoring":return save_authoring(path,request)
     if request.get("operation")=="save-look":return save_look(path,request)
+    if request.get("operation")=="save-asset":return save_asset(path,request)
+    if request.get("operation")=="open-asset":return open_asset(path,request)
     if request.get("operation")=="save-form":return save_form(path,request)
     if request.get("operation")=="open-form":return open_form(path,request)
     if request.get("operation") in ("save-loadout","save-loadout-edit","save-loadout-starter"):return save_loadout(path,request)

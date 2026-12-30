@@ -1,0 +1,70 @@
+name: Hologram authored Material archive native
+on:
+  pull_request:
+    paths:
+      - 'scripts/hologram/material_asset_contract.py'
+      - 'scripts/hologram/profile_store_candidate.py'
+      - 'scripts/hologram/creation_archive.py'
+      - 'scripts/hologram/creation_catalog_read.py'
+      - 'widgets/CreationStationMaterialCatalog.qml'
+      - 'widgets/CreationStationTextureDraft.qml'
+      - 'widgets/CreationStationCatalogReader.qml'
+      - 'widgets/CreationStationSurface.qml'
+      - 'tests/fixtures/CreationStationMaterialArchiveNative.qml'
+      - '.github/workflows/hologram-material-archive-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 12
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow git
+      - uses: actions/checkout@v4
+      - name: Save, cold process reopen, render equality and revise
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-creation-material-native.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache" "$PWD/material-previews"
+          chmod 700 "$work/runtime"
+          cp tests/fixtures/CreationStationMaterialArchiveNative.qml "$fixture"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do
+              socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+              [ -z "$socket" ] || break
+              sleep .25
+          done
+          [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
+          for mode in save reopen; do
+            env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MATERIAL_MODE="$mode" PA_MATERIAL_OUT="$PWD/material-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 45s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/$mode.log"
+            if grep -q MATERIAL_ARCHIVE_FAIL "$work/$mode.log"; then exit 1; fi
+          done
+          grep -q MATERIAL_ARCHIVE_SAVE_PASS "$work/save.log"
+          grep -q MATERIAL_ARCHIVE_REOPEN_PASS "$work/reopen.log"
+          python3 -B - "$work/data/post-apollo/hologram/state.json" <<'PY'
+          import json,sys
+          from PIL import Image,ImageChops
+          state=json.load(open(sys.argv[1]))
+          assert state['format']==7 and state['generation']==2
+          assert state['activeAppearance']['id']=='original-post-apollo'
+          materials=state['profiles']['authoring-material']
+          assert len(materials['weathered-copper'])==2
+          a,b=[Image.open("material-previews/"+name+".png").convert("RGBA") for name in ("saved-material","reopened-material")]
+          assert a.size==b.size and len(a.getcolors(a.width*a.height))>8
+          assert not ImageChops.difference(a.convert("RGB"),b.convert("RGB")).getbbox(), "restored pixels differ"
+          print("MATERIAL_ARCHIVE_FILESYSTEM_RENDER_PASS")
+          PY

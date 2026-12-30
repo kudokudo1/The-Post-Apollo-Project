@@ -449,7 +449,10 @@ ProjectorPanelFrame {
     Connections {
         target: surface.archiveOwner
         function onPublished(result,submitted) {
-            if (submitted?.operation==="save-form") {
+            if(submitted?.operation==="save-asset"&&submitted.domain==="authoring-material"){
+                surface.textureDraftLoader.item?.acceptSavedMaterial(result,submitted);
+            } else if(submitted?.operation==="save-asset") { /* other typed family owns acknowledgement */ }
+            else if (submitted?.operation==="save-form") {
                 if(surface.canvasDraftLoader.item?.acceptArchivedForm(result,submitted))surface.formCatalogSelectedId=result.published.id;
             }
             else if (submitted?.operation==="save-look") surface.acceptSavedLook(result,submitted);
@@ -457,6 +460,7 @@ ProjectorPanelFrame {
             else surface.paletteDraftLoader.item?.acceptArchived(result,submitted);
         }
         function onFormOpened(entry,submitted){surface.acceptOpenedForm(entry,submitted);}
+        function onAssetOpened(entry,submitted){if(entry.ref?.domain==="authoring-material")surface.acceptOpenedMaterial(entry,submitted);}
     }
 
     // Archive opens verified Form references through the same Canvas owner.
@@ -489,6 +493,29 @@ ProjectorPanelFrame {
         sourceComponent: CreationStationCanvasDraft {}
     }
 
+    property var pendingMaterialSnapshot:null
+    function requestMaterial(ref,action){
+        const d=textureDraftLoader.item;
+        if(!d||!archiveOwner||archiveOwner.busy||d.playing||!d.currentMaterialDocument
+            ||(action==="load"&&d.materialDirty)||d.importedTexture&&action==="combine")return false;
+        pendingMaterialSnapshot={document:d.copy(d.currentMaterialDocument),source:d.copy(d.materialSourceRef),
+            imported:d.importedTexture,selection:d.materialCatalogId,name:d.materialName};
+        if(!archiveOwner.openAsset(ref,action)){pendingMaterialSnapshot=null;return false;}
+        return true;
+    }
+    function acceptOpenedMaterial(entry,submitted){
+        const d=textureDraftLoader.item,snapshot=pendingMaterialSnapshot;
+        pendingMaterialSnapshot=null;
+        if(!d||!snapshot||d.playing||!d.sameDocument(snapshot.document,d.currentMaterialDocument)
+            ||!d.sameDocument(snapshot.source,d.materialSourceRef)||snapshot.imported!==d.importedTexture
+            ||snapshot.selection!==d.materialCatalogId||snapshot.name!==d.materialName){
+            if(d)d.materialNotice="MATERIAL CHANGED WHILE OPENING // REFRESH";
+            return false;
+        }
+        if(submitted.action==="combine")return d.combineMaterial(entry.document.recipe,{kind:"asset",ref:entry.ref});
+        if(submitted.action==="load"||submitted.action==="discard-load")return d.openMaterial(entry);
+        return false;
+    }
     property Loader textureDraftLoader: Loader {
         active: surface.modeRailEnabled
         sourceComponent: CreationStationTextureDraft {}
@@ -878,11 +905,11 @@ ProjectorPanelFrame {
                             anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
                             height:26;spacing:5
                             Repeater {
-                                model:[{id:"colors",label:"Colors"},{id:"looks",label:"Widget Looks"},{id:"forms",label:"Forms"},{id:"loadouts",label:"Loadouts"}]
+                                model:[{id:"colors",label:"Colors"},{id:"looks",label:"Widget Looks"},{id:"forms",label:"Forms"},{id:"materials",label:"Materials"},{id:"loadouts",label:"Loadouts"}]
                                 ModeButton {
                                     required property var modelData
                                     objectName:"creationStationArchiveKind_"+modelData.id
-                                    width:(archiveKinds.width-archiveKinds.spacing*3)/4;height:archiveKinds.height
+                                    width:(archiveKinds.width-archiveKinds.spacing*4)/5;height:archiveKinds.height
                                     labelText:modelData.label;textOnly:true;labelFontSize:10
                                     selected:surface.archiveKind===modelData.id
                                     enabled:!surface.loadoutActive||modelData.id==="loadouts"
@@ -907,6 +934,16 @@ ProjectorPanelFrame {
                                 selectedId:surface.formCatalogSelectedId
                                 onSelectionRequested:id=>surface.formCatalogSelectedId=id
                                 onOpenRequested:(ref,action)=>surface.requestForm(ref,action)
+                            }
+                        }
+                        Loader {
+                            anchors.top:archiveKinds.bottom;anchors.bottom:parent.bottom
+                            anchors.left:parent.left;anchors.right:parent.right
+                            active:surface.archiveKind==="materials"
+                            sourceComponent:CreationStationMaterialCatalog {
+                                owner:surface.archiveOwner;draft:surface.textureDraftLoader.item
+                                verticalCatalog:true
+                                onOpenRequested:(ref,action)=>surface.requestMaterial(ref,action)
                             }
                         }
                         Loader {
@@ -1029,6 +1066,8 @@ ProjectorPanelFrame {
                             anchors.top:textureLookReceipt.bottom;anchors.bottom:parent.bottom
                             anchors.left:parent.left;anchors.right:parent.right
                             draft: surface.textureDraftLoader.item
+                            archiveOwner:surface.archiveOwner
+                            onMaterialOpenRequested:(ref,action)=>surface.requestMaterial(ref,action)
                             canvasDraft: surface.canvasDraftLoader.item
                             modes: surface.textureModes
                             selectedModeId: surface.selectedTextureModeId

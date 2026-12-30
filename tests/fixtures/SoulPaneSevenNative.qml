@@ -27,7 +27,7 @@ ShellRoot{
   const pane=h.find(s,"soulPane7BrushSizes"),view=h.find(pane,"soulPane7BrushViewport"),bar=h.find(pane,"soulPane7BrushScrollbar");
   if(!pane||!view||!bar)return;
   if(h.step===0){
-      if(!h.require(JSON.stringify(d.visiblePanes("left-inner"))==="[2,3,7,4]"&&h.find(s,"soulNumberedPane_7").height>50&&view.contentHeight>view.height&&bar.x>=view.width-1,"default real placement, compact independent scrollbar gutter"))return;
+      if(!h.require(JSON.stringify(d.visiblePanes("left-inner"))==="[2,3,7,8,4]"&&h.find(s,"soulNumberedPane_7").height>50&&view.contentHeight>view.height&&bar.x>=view.width-1,"default real placement, compact independent scrollbar gutter"))return;
       if(!h.require(JSON.stringify(d.brushSizePresets)==="[1,1.5,2,2.5,3,4,5,7,10,12,15,20,25,30,40,50,60,70,80,90,100,150,200,300,400,500,600,700,1000]","exact preset inventory"))return;
       d.togglePaneButton(1,1);a.boards={"square-1":{id:"square-1",x:500,y:500,width:300,height:300,metadata:{paperColor:null},skySeed:1,guideOpacity:40}};v.centerSelected();h.step++;return;
   }

@@ -1,26 +1,26 @@
 const assert=require('node:assert/strict'),p=require('../../widgets/SoulLayoutPreferencePolicy.js')
 const clone=x=>JSON.parse(JSON.stringify(x))
 const defaults={
- version:5,
+ version:6,
  placements:{'upper-1':['artboard','settings','pen','help'],'upper-2':[],'left-outer':[],'left-inner':['workspace'],'right-inner':['show-all'],'right-outer':[]},
  visibility:{'upper-1':true,'upper-2':true,'left-outer':true,'left-inner':true,'right-inner':true,'right-outer':true},
  extents:{'upper-1':26,'upper-2':22,'left-outer':40,'left-inner':48,'right-inner':48,'right-outer':28},
- panePlacements:{'upper-1':[],'upper-2':[],'left-outer':[1],'left-inner':[2,3,7,4],'right-inner':[5,6],'right-outer':[]},
- paneVisibility:{1:true,2:true,3:true,4:true,5:true,6:true,7:true},
- paneWeights:{1:1000,2:500,3:250,4:250,5:250,6:750,7:200},
- paneExtents:{1:480,2:null,3:null,4:null,5:null,6:null,7:null},
- paneModes:{1:1,2:1,3:1,4:1,5:1,6:1,7:1},paneGroups:[],snapRail:p.defaultSnapRail(),snapGrid:p.defaultSnapGrid(),
+ panePlacements:{'upper-1':[],'upper-2':[],'left-outer':[1],'left-inner':[2,3,7,8,4],'right-inner':[5,6],'right-outer':[]},
+ paneVisibility:{1:true,2:true,3:true,4:true,5:true,6:true,7:true,8:true},
+ paneWeights:{1:1000,2:500,3:250,4:250,5:250,6:750,7:200,8:160},
+ paneExtents:{1:480,2:null,3:null,4:null,5:null,6:null,7:null,8:null},
+ paneModes:{1:1,2:1,3:1,4:1,5:1,6:1,7:1,8:1},paneGroups:[],snapRail:p.defaultSnapRail(),snapGrid:p.defaultSnapGrid(),
  scrollbarModes:{vertical:'always',horizontal:'always'},hideSingleTab:false,autoHideTabs:false,pane6ListScrollbarMode:'overflow',boundaryLocks:{},workspaceBackground:{mode:'grid'},workspaceIssEnabled:false
 }
 const a=clone(defaults);a.extents['upper-2']=100;a.extents['left-inner']=180;a.visibility['right-outer']=false
 a.placements['upper-1']=['settings','artboard'];a.placements['right-inner']=['help','show-all'];a.placements['upper-2']=[]
-a.panePlacements['left-inner']=[7,4,2];a.paneVisibility[7]=false;a.panePlacements['upper-2']=[3];a.paneVisibility[5]=false
+a.panePlacements['left-inner']=[7,8,4,2];a.paneVisibility[7]=false;a.paneVisibility[8]=false;a.panePlacements['upper-2']=[3];a.paneVisibility[5]=false
 a.paneExtents[3]=225;a.paneExtents[4]=198;a.paneModes[3]=2;a.paneModes[6]=3
 a.paneWeights[2]=450;a.paneWeights[4]=300;a.scrollbarModes.horizontal='fade';a.hideSingleTab=true;a.autoHideTabs=true;a.pane6ListScrollbarMode='always'
 assert.deepEqual(p.decode(p.encode(a)),a)
 const normalized=p.normalize(a);normalized.panePlacements['upper-2'].push(4);assert.deepEqual(a.panePlacements['upper-2'],[3])
 for(const mutate of [
- v=>v.version=6,
+ v=>v.version=7,
  v=>v.extents['upper-2']=181,
  v=>v.extents['left-inner']=17,
  v=>v.panePlacements['upper-1']=[3],
@@ -60,7 +60,7 @@ assert.deepEqual(p.decode(p.encode(locked)).boundaryLocks,locked.boundaryLocks)
 assert.equal(p.splitterBoundaryKey(3,2),'split:2:3')
 assert.equal(p.paneEndBoundaryKey(3),'end:3')
 assert.equal(p.railBoundaryKey('right-inner'),'rail:right-inner')
-for(const value of [{'rail:unknown':true},{'end:8':true},{'split:3:2':true},{'split:2:2':true},{'end:1':false},{'end:1':1},[],null]){
+for(const value of [{'rail:unknown':true},{'end:9':true},{'split:3:2':true},{'split:2:2':true},{'end:1':false},{'end:1':1},[],null]){
  const invalid=clone(defaults);invalid.boundaryLocks=value;assert.equal(p.normalize(invalid),null)
 }
 console.log('SOUL_LAYOUT_BOUNDARY_LOCK_POLICY_PASS legacy defaults, stable sparse locks, invalid IDs/order/type refusal')
@@ -80,7 +80,7 @@ const oldDefault=clone(defaults);oldDefault.visibility["upper-2"]=true;oldDefaul
 assert.deepEqual(p.normalize(oldDefault),defaults)
 const custom=clone(oldDefault);custom.placements["upper-2"].push("help");custom.placements["upper-1"]=custom.placements["upper-1"].filter(id=>id!=="help")
 const retained=p.normalize(custom);assert.equal(retained.visibility["upper-2"],true);assert.deepEqual(retained.placements["upper-2"],["help"])
-const customPane=clone(oldDefault);customPane.panePlacements["left-inner"]=[2,7,4];customPane.panePlacements["upper-2"]=[3]
+const customPane=clone(oldDefault);customPane.panePlacements["left-inner"]=[2,7,8,4];customPane.panePlacements["upper-2"]=[3]
 assert.equal(p.normalize(customPane).visibility["upper-2"],true)
 const manuallyEnabled=clone(defaults);manuallyEnabled.visibility["upper-2"]=true
 assert.deepEqual(p.normalize(manuallyEnabled),manuallyEnabled)
@@ -101,24 +101,32 @@ assert.equal(p.normalize({...tracking,workspaceIssEnabled:"true"}),null)
 console.log("SOUL_WORKSPACE_ISS_POLICY_PASS")
 
 // V1 migration: preserve exact existing pane placements/weights/extents; auto-show only untouched default inner-left.
-function asV1(v){const a=clone(v);a.version=1;delete a.paneGroups;delete a.snapRail;delete a.snapGrid;for(const rail of Object.keys(a.panePlacements))a.panePlacements[rail]=a.panePlacements[rail].filter(x=>x!==7);for(const field of ["paneVisibility","paneWeights","paneExtents","paneModes"])delete a[field][7];return a;}
+function asV5(v){const a=clone(v);a.version=5;for(const rail of Object.keys(a.panePlacements))a.panePlacements[rail]=a.panePlacements[rail].filter(x=>x!==8);for(const field of ["paneVisibility","paneWeights","paneExtents","paneModes"])delete a[field][8];return a;}
+function asV1(v){const a=asV5(v);a.version=1;delete a.paneGroups;delete a.snapRail;delete a.snapGrid;for(const rail of Object.keys(a.panePlacements))a.panePlacements[rail]=a.panePlacements[rail].filter(x=>x!==7);for(const field of ["paneVisibility","paneWeights","paneExtents","paneModes"])delete a[field][7];return a;}
 assert.deepEqual(p.normalize(asV1(defaults)),defaults);assert.deepEqual(p.normalize(asV1(a)),a);
-const prior=asV1(defaults);prior.paneExtents[3]=150;prior.paneWeights[2]=450;prior.paneWeights[3]=300;const migrated=p.normalize(prior);assert.equal(migrated.paneVisibility[7],false);assert.equal(migrated.paneExtents[3],150);assert.equal(migrated.paneWeights[2],450);assert.deepEqual(migrated.panePlacements["left-inner"],[2,3,7,4]);
+const prior=asV1(defaults);prior.paneExtents[3]=150;prior.paneWeights[2]=450;prior.paneWeights[3]=300;const migrated=p.normalize(prior);assert.equal(migrated.paneVisibility[7],false);assert.equal(migrated.paneExtents[3],150);assert.equal(migrated.paneWeights[2],450);assert.deepEqual(migrated.panePlacements["left-inner"],[2,3,7,8,4]);assert.equal(migrated.paneVisibility[8],false);
 assert.equal(p.normalize({...prior,boundaryLocks:{"end:7":true}}),null);assert.equal(p.paneEndBoundaryKey(7),"end:7");assert.equal(p.splitterBoundaryKey(7,4),"split:4:7");
 assert.deepEqual(p.decode(p.encode(migrated)),migrated);
 console.log("SOUL_PANE7_MIGRATION_PASS legacy defaults, custom preserved hidden and exact current roundtrip");
 
-const v2=clone(defaults);v2.version=2;delete v2.paneGroups;delete v2.snapRail;delete v2.snapGrid;assert.deepEqual(p.normalize(v2),defaults);
+const v2=asV5(defaults);v2.version=2;delete v2.paneGroups;delete v2.snapRail;delete v2.snapGrid;assert.deepEqual(p.normalize(v2),defaults);
 const stacked=clone(defaults);stacked.paneGroups=[{members:[3,7],active:7}];assert.deepEqual(p.decode(p.encode(stacked)),stacked);
 for(const groups of [[{members:[3,7],active:5}],[{members:[3,4],active:3}],[{members:[3,7,5],active:3}],[{members:[3,7],active:7},{members:[7,4],active:4}],[{members:[3,3],active:3}],[{members:[3],active:3}],[{members:[3,7],active:7,extra:1}],null]){const z=clone(stacked);z.paneGroups=groups;assert.equal(p.normalize(z),null);}
 console.log("SOUL_PANE_GROUP_POLICY_PASS exact contiguous same-rail member identities, active member, v1/v2 migration, malformed refusal");
 
-const v3=clone(defaults);v3.version=3;delete v3.snapRail;delete v3.snapGrid;v3.visibility["upper-2"]=false;assert.deepEqual(p.normalize(v3),defaults);
+const v3=asV5(defaults);v3.version=3;delete v3.snapRail;delete v3.snapGrid;v3.visibility["upper-2"]=false;assert.deepEqual(p.normalize(v3),defaults);
 const customHidden=clone(v3);customHidden.extents["upper-2"]=40;assert.equal(p.normalize(customHidden).visibility["upper-2"],false);const savedHidden=clone(defaults);savedHidden.visibility["upper-2"]=false;assert.deepEqual(p.normalize(savedHidden),savedHidden);
 const snapping=clone(defaults);snapping.snapRail.history=75;snapping.snapGrid.mode=2;snapping.snapGrid.parallel={angle:45,spacing:22};assert.deepEqual(p.decode(p.encode(snapping)),snapping);
 for(const mutate of [v=>v.snapGrid.mode=6,v=>v.snapGrid.parallel.angle=180,v=>v.snapGrid.hash.x=-.1,v=>v.snapGrid.radial.step=0,v=>v.snapRail.history=5,v=>v.snapGrid.fake=true]){const t=clone(snapping);mutate(t);assert.equal(p.normalize(t),null);}
 console.log("SOUL_SNAP_LAYOUT_POLICY_PASS one-time old default rail enable, explicit hidden preserved, exact typed dividers/grid config");
 
-const old4=clone(defaults);old4.version=4;delete old4.snapGrid.circle;delete old4.snapGrid.arc;delete old4.snapGrid.perspective;old4.snapGrid.mode=4;const migrated4=p.normalize(old4);assert.equal(migrated4.version,5);assert.equal(migrated4.snapGrid.mode,4);assert.deepEqual(migrated4.snapGrid.radial,old4.snapGrid.radial);
+const old4=asV5(defaults);old4.version=4;delete old4.snapGrid.circle;delete old4.snapGrid.arc;delete old4.snapGrid.perspective;old4.snapGrid.mode=4;const migrated4=p.normalize(old4);assert.equal(migrated4.version,6);assert.equal(migrated4.snapGrid.mode,4);assert.deepEqual(migrated4.snapGrid.radial,old4.snapGrid.radial);
 for(const mode of [5,7,8]){const t=clone(defaults);t.snapGrid.mode=mode;assert.deepEqual(p.decode(p.encode(t)),t);}
 for(const points of [[[0,0],[.5,.5],[1,1]],[[0,0],[0,0],[1,1]]]){const t=clone(defaults);t.snapGrid.arc={points};assert.equal(p.normalize(t),null);}
+
+const prior5=asV5(defaults);assert.deepEqual(p.normalize(prior5),defaults);
+const custom5=asV5(a);custom5.paneGroups=[{members:[7,4],active:4}];custom5.boundaryLocks={"end:7":true,"split:4:7":true};
+const migration5=p.normalize(custom5);assert.deepEqual(migration5.panePlacements["left-inner"],[7,4,8,2]);assert.deepEqual(migration5.paneGroups,custom5.paneGroups);assert.equal(migration5.paneVisibility[8],false);assert.deepEqual(migration5.boundaryLocks,custom5.boundaryLocks);assert.deepEqual(migration5.snapGrid,custom5.snapGrid);
+assert.equal(p.normalize({...prior5,boundaryLocks:{"end:8":true}}),null);
+const pane8=clone(defaults);pane8.paneGroups=[{members:[7,8],active:8}];pane8.boundaryLocks={"end:8":true,"split:7:8":true};pane8.paneExtents[8]=76;assert.deepEqual(p.decode(p.encode(pane8)),pane8);
+console.log("SOUL_PANE8_MIGRATION_PASS exact untouched v5 default, existing customized group preserved, new independent pane extent, lock and cold roundtrip");

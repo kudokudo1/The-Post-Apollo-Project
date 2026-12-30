@@ -98,6 +98,11 @@ Item{
                     sourceComponent:SoulPaneSevenBrushSizes{draft:stack.draft}
                 }
                 Loader{
+                    anchors.fill:parent;anchors.margins:2
+                    active:pane.activePaneId===8
+                    sourceComponent:SoulPaneEightBrushPreview{draft:stack.draft;viewport:stack.navigatorViewport}
+                }
+                Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
                     active:pane.activePaneId===4&&[1,2].includes(stack.draft.paneMode(4))
@@ -129,7 +134,7 @@ Item{
                 }
                 GohuText{
                     anchors.left:parent.left;anchors.top:parent.top;anchors.margins:3
-                    text:pane.activePaneId===2?"Tool Group":String(pane.activePaneId);font.pixelSize:pane.activePaneId===2?9:10;color:Colors.white;elide:Text.ElideRight;width:parent.width;horizontalAlignment:Text.AlignHCenter;visible:pane.activePaneId!==7&&!paneContent.hasModes&&parent.width>=10&&parent.height>=12
+                    text:pane.activePaneId===2?"Tool Group":String(pane.activePaneId);font.pixelSize:pane.activePaneId===2?9:10;color:Colors.white;elide:Text.ElideRight;width:parent.width;horizontalAlignment:Text.AlignHCenter;visible:![7,8].includes(pane.activePaneId)&&!paneContent.hasModes&&parent.width>=10&&parent.height>=12
                 }
                 }
             }

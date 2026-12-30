@@ -1,11 +1,13 @@
 // Versioned Soul WORKSPACE preferences only. No artwork, text, document,
 // tool actions, hotkeys, or operating-system geometry in this schema.
-var VERSION=5
+var VERSION=6
 var MAX_TEXT=16384
 var rails=["upper-1","upper-2","left-outer","left-inner","right-inner","right-outer"]
 var legacyPanes=["1","2","3","4","5","6"]
-var panes=legacyPanes.concat(["7"])
+var priorPanes=legacyPanes.concat(["7"])
+var panes=priorPanes.concat(["8"])
 var pane7Weight=200
+var pane8Weight=160
 var tools=["settings","pen","view","help","artboard","workspace","show-all"]
 var keys=["version","placements","visibility","extents","panePlacements","paneVisibility","paneWeights","paneExtents","paneModes","scrollbarModes","hideSingleTab","autoHideTabs","pane6ListScrollbarMode"]
 function exact(o,names){
@@ -41,14 +43,14 @@ function splitterBoundaryKey(a,b){
 function validBoundaryKey(key){
     if(typeof key!=="string")return false
     if(rails.some(r=>railBoundaryKey(r)===key)||panes.some(p=>paneEndBoundaryKey(Number(p))===key))return true
-    var match=/^split:([1-7]):([1-7])$/.exec(key)
+    var match=/^split:([1-8]):([1-8])$/.exec(key)
     return !!match&&splitterBoundaryKey(Number(match[1]),Number(match[2]))===key
 }
-function locks(value,legacy=false){
-    if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).length>(legacy?27:34))return null
+function locks(value,inventory=panes){
+    if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).length>6+inventory.length+inventory.length*(inventory.length-1)/2)return null
     var result={}
     for(var key of Object.keys(value).sort()){
-        if(!validBoundaryKey(key)||legacy&&/(?:^end:7$|^split:.*:7$)/.test(key)||value[key]!==true)return null
+        if(!validBoundaryKey(key)||key.split(":").slice(1).some(v=>/^\d+$/.test(v)&&!inventory.includes(v))||value[key]!==true)return null
         result[key]=true
     }
     return result
@@ -65,12 +67,12 @@ function background(value){
     if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,19)!==value.utc)return null
     return {mode:"fixed",observer:"cpu",lat:value.lat,lon:value.lon,utc:value.utc}
 }
-function groups(value,placements){
-    if(!Array.isArray(value)||value.length>3)return null;
+function groups(value,placements,inventory=panes){
+    if(!Array.isArray(value)||value.length>Math.floor(inventory.length/2))return null;
     var used=[],out=[];
     for(var group of value){
-        if(!exact(group,["members","active"])||!Array.isArray(group.members)||group.members.length<2||group.members.length>panes.length||!group.members.includes(group.active))return null;
-        if(group.members.some(id=>!int(id,1,7)||used.includes(id))||new Set(group.members).size!==group.members.length)return null;
+        if(!exact(group,["members","active"])||!Array.isArray(group.members)||group.members.length<2||group.members.length>inventory.length||!group.members.includes(group.active))return null;
+        if(group.members.some(id=>!Number.isInteger(id)||!inventory.includes(String(id))||used.includes(id))||new Set(group.members).size!==group.members.length)return null;
         var rail=rails.find(r=>placements[r].includes(group.members[0])),start=rail?placements[rail].indexOf(group.members[0]):-1;
         if(!rail||start<0||group.members.some((id,i)=>placements[rail][start+i]!==id))return null;
         used=used.concat(group.members);out.push({members:group.members.slice(),active:group.active});
@@ -99,15 +101,16 @@ function normalize(value){
     // Earlier v1 records also predate workspace backgrounds. Admit only
     // the two documented optional fields, with their own strict schemas.
     var variants=[keys];for(var optional of ["boundaryLocks","workspaceBackground","workspaceIssEnabled"])variants=variants.concat(variants.map(k=>k.concat([optional])))
-    if(!value||![1,2,3,4,VERSION].includes(value.version))return null;
+    if(!value||![1,2,3,4,5,VERSION].includes(value.version))return null;
     const expected=value.version>=4?variants.map(k=>k.concat(["paneGroups","snapRail","snapGrid"])):value.version===3?variants.map(k=>k.concat(["paneGroups"])):variants;
     if(!expected.some(k=>exact(value,k)))return null;
-    var legacy=value.version===1, inventory=legacy?legacyPanes:panes
+    var legacy=value.version===1, beforeEight=value.version<6, inventory=legacy?legacyPanes:beforeEight?priorPanes:panes
+    var totalWeight=3000+(legacy?0:pane7Weight)+(beforeEight?0:pane8Weight)
     var workspaceIssEnabled=Object.prototype.hasOwnProperty.call(value,"workspaceIssEnabled")?value.workspaceIssEnabled:false
     if(typeof workspaceIssEnabled!=="boolean")return null
     var workspaceBackground=background(Object.prototype.hasOwnProperty.call(value,"workspaceBackground")?value.workspaceBackground:{mode:"grid"})
     if(!workspaceBackground)return null
-    var boundaryLocks=locks(Object.prototype.hasOwnProperty.call(value,"boundaryLocks")?value.boundaryLocks:{},legacy)
+    var boundaryLocks=locks(Object.prototype.hasOwnProperty.call(value,"boundaryLocks")?value.boundaryLocks:{},inventory)
     if(!boundaryLocks)return null
     // Old v1 layouts may contain the now-retired redundant close tool in any
     // rail. Validate the exact old inventory first (including uniqueness), then
@@ -123,12 +126,12 @@ function normalize(value){
         &&value.placements["upper-2"][0]==="back"&&panePlacements["upper-2"].length===0)
         visibility["upper-2"]=false
     var paneVisibility=map(value.paneVisibility,inventory,v=>typeof v==="boolean")
-    var paneWeights=map(value.paneWeights,inventory,v=>int(v,1,legacy?3000:3000+pane7Weight))
+    var paneWeights=map(value.paneWeights,inventory,v=>int(v,1,totalWeight))
     var paneExtents=map(value.paneExtents,inventory,v=>v===null||int(v,12,4096))
-    var paneModes=map(value.paneModes,inventory,(v,k)=>int(v,1,k==="7"?1:["1","2","6"].includes(k)?3:2))
+    var paneModes=map(value.paneModes,inventory,(v,k)=>int(v,1,["7","8"].includes(k)?1:["1","2","6"].includes(k)?3:2))
     var scrollbarModes=map(value.scrollbarModes,["vertical","horizontal"],v=>["always","fade","off"].includes(v))
     if(!placements||!visibility||!extents||!panePlacements||!paneVisibility||!paneWeights||!paneExtents||!paneModes||!scrollbarModes)return null
-    if(inventory.reduce((sum,k)=>sum+paneWeights[k],0)!==(legacy?3000:3000+pane7Weight))return null
+    if(inventory.reduce((sum,k)=>sum+paneWeights[k],0)!==(totalWeight))return null
     if(legacy){
         // Preserve the exact legacy layout. Only an otherwise untouched
         // inner-left pane arrangement receives the new default visible pane.
@@ -140,7 +143,17 @@ function normalize(value){
         left.splice(insertion,0,7);
         paneVisibility[7]=unchanged;paneWeights[7]=pane7Weight;paneExtents[7]=null;paneModes[7]=1;
     }
-    var paneGroups=groups(value.version>=3?value.paneGroups:[],panePlacements);if(!paneGroups)return null;
+    var paneGroups=groups(value.version>=3?value.paneGroups:[],panePlacements,legacy?priorPanes:inventory);if(!paneGroups)return null;
+    if(beforeEight){
+        // Preserve every customized rail/group/weight/extent. Insert after P7
+        // (or the complete group containing P7), hidden unless its entire
+        // left-inner arrangement is untouched. No existing slot is rearranged.
+        var previewRail=rails.find(r=>panePlacements[r].includes(7)), previewGroup=paneGroups.find(g=>g.members.includes(7));
+        var list=panePlacements[previewRail], after=previewGroup?previewGroup.members[previewGroup.members.length-1]:7;
+        var defaultLeft=previewRail==="left-inner"&&JSON.stringify(list)==="[2,3,7,4]"&&!paneGroups.some(g=>g.members.some(id=>list.includes(id)))&&[2,3,7,4].every(id=>paneVisibility[id]&&paneExtents[id]===null)&&paneWeights[2]===500&&paneWeights[3]===250&&paneWeights[7]===200&&paneWeights[4]===250;
+        list.splice(list.indexOf(after)+1,0,8);
+        paneVisibility[8]=defaultLeft;paneWeights[8]=pane8Weight;paneExtents[8]=null;paneModes[8]=1;
+    }
     const railConfig=snapRail(value.version>=4?value.snapRail:defaultSnapRail()),grid=snapGrid(value.version>=4?value.snapGrid:defaultSnapGrid(),value.version===4);if(!railConfig||!grid)return null;
     // Old untouched hidden secondary rail now has a real purpose. Preserve
     // deliberately placed tools/panes, changed extents/locks and v4 visibility.

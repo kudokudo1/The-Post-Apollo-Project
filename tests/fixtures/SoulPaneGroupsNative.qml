@@ -51,20 +51,20 @@ ShellRoot{
   if(h.step===2){h.release(h.get("soulPanePlacementGrip_7"));h.step++;return;}
   if(h.step===3){
       const group=d.paneGroup(3),q=h.pane(7);
-      if(!h.require(group&&JSON.stringify(group.members)==="[3,7]"&&group.active===7&&JSON.stringify(d.visiblePanes("left-inner"))==="[2,3,4]"&&q&&!h.pane(3)&&!h.get("soulPane3ColorSliders")&&h.get("soulPane7BrushSizes")&&h.equalGeometry(h.snapshot(q),[h.held.x,h.held.y,h.held.width,h.held.height]),"one actual slot at exact held footprint; hidden member unloaded"))return;
+      if(!h.require(group&&JSON.stringify(group.members)==="[3,7]"&&group.active===7&&JSON.stringify(d.visiblePanes("left-inner"))==="[2,3,8,4]"&&q&&!h.pane(3)&&!h.get("soulPane3ColorSliders")&&h.get("soulPane7BrushSizes")&&h.equalGeometry(h.snapshot(q),[h.held.x,h.held.y,h.held.width,h.held.height]),"one actual slot at exact held footprint; hidden member unloaded"))return;
       h.oldSlot=h.snapshot(q);h.oldNeighbor=h.pane(2);
       if(h.click(h.get("soulPaneGroupTab_3")))h.step++;return;
   }
   if(h.step===4){
       if(!h.require(d.paneGroup(3).active===3&&h.pane(3)&&!h.pane(7)&&!h.get("soulPane7BrushSizes")&&h.get("soulPane3ColorSliders")&&d.paneMode(3)===2&&h.equalGeometry(h.oldSlot,h.snapshot(h.pane(3)))&&h.pane(2)===h.oldNeighbor,"upper selector actual switch, same footprint, mode retained, neighboring pane not remounted"))return;
-      const q=h.pane(3);h.prior=q.height;const gr=h.get("soulPaneSplitter_3_4");
+      const q=h.pane(3);h.prior=q.height;const gr=h.get("soulPaneSplitter_3_8");
       if(!h.require(gr&&d.paneSlotId(7)===3,"actual group splitter owns anchor"))return;
       pointer.mouseClick(gr,gr.width/2,gr.height/2,Qt.MiddleButton,Qt.NoModifier,0);
-      if(!h.require(d.boundaryLocked(d.splitterBoundaryKey(3,4)),"group anchor splitter lock"))return;
+      if(!h.require(d.boundaryLocked(d.splitterBoundaryKey(3,8)),"group anchor splitter lock"))return;
       pointer.mousePress(gr,gr.width/2,gr.height/2,Qt.LeftButton,Qt.NoModifier,0);pointer.mouseMove(gr,gr.width/2,gr.height/2-22,10,Qt.LeftButton,Qt.NoModifier);pointer.mouseRelease(gr,gr.width/2,gr.height/2-22,Qt.LeftButton,Qt.NoModifier,0);
       if(!h.require(Math.abs(h.pane(3).height-h.prior)<.3,"locked group splitter refuses real drag"))return;
       pointer.mouseClick(gr,gr.width/2,gr.height/2,Qt.MiddleButton,Qt.NoModifier,0);
-      if(!h.require(!d.boundaryLocked(d.splitterBoundaryKey(3,4)),"group anchor unlocked"))return;
+      if(!h.require(!d.boundaryLocked(d.splitterBoundaryKey(3,8)),"group anchor unlocked"))return;
       pointer.mousePress(gr,gr.width/2,gr.height/2,Qt.LeftButton,Qt.NoModifier,0);pointer.mouseMove(gr,gr.width/2,gr.height/2-22,10,Qt.LeftButton,Qt.NoModifier);pointer.mouseRelease(gr,gr.width/2,gr.height/2-22,Qt.LeftButton,Qt.NoModifier,0);h.step++;return;
   }
   if(h.step===5){
@@ -73,7 +73,7 @@ ShellRoot{
       if(!h.require(h.click(h.get("soulPaneGroupTab_7")),"switch to unstack member"))return;h.step++;return;
   }
   if(h.step===6){if(!h.require(d.paneGroup(7).active===7&&Math.abs(h.pane(7).height-h.prior)<.3&&h.click(h.get("soulPaneGroupUnstack_3")),"actual unstack control for selected member"))return;h.step++;return;}
-  if(h.step===7){if(!h.require(!d.paneGroups.length&&h.pane(3)&&h.pane(7)&&d.paneMode(3)===2&&JSON.stringify(d.visiblePanes("left-inner"))==="[2,3,7,4]","both original panes restored independently"))return;
+  if(h.step===7){if(!h.require(!d.paneGroups.length&&h.pane(3)&&h.pane(7)&&d.paneMode(3)===2&&JSON.stringify(d.visiblePanes("left-inner"))==="[2,3,7,8,4]","both original panes restored independently"))return;
     const q=h.pane(3);if(h.startDrag(h.get("soulPanePlacementGrip_7"),q,q.width/2,q.height/2))h.step++;return;}
   if(h.step===8){if(!h.require(work.placementPreview?.stackTarget===3,"second actual stack preview"))return;h.release(h.get("soulPanePlacementGrip_7"));h.step++;return;}
   if(h.step===9){if(!h.require(h.click(h.get("soulPaneGroupTab_3")),"switch retained mode before moving whole stack"))return;h.step++;return;}

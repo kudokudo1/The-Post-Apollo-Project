@@ -157,7 +157,7 @@ QtObject{
     function redoEdit(){if(transformDraft)return cancelTransform();return replayHistoryEntry(false);}
     function historyLabel(entry,scope){
         if(scope)return entry.after?"Selection · "+entry.after.pixels+" px":"Deselect";
-        const labels={"layer-add":"Add layer","layer-delete":"Delete layer","folder-delete":"Delete folder and contents","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-coverage-tint":"Coverage color","layer-style":"Layer style","protect-alpha":entry.to?"Protect Alpha on":"Protect Alpha off","layer-link":entry.unlink?"Unlink layers":"Link layers","linked-move":"Move linked layers","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
+        const labels={"layer-add":"Add layer","layer-duplicate":"Duplicate layer","layer-delete":"Delete layer","folder-delete":"Delete folder and contents","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-coverage-tint":"Coverage color","layer-style":"Layer style","protect-alpha":entry.to?"Protect Alpha on":"Protect Alpha off","layer-link":entry.unlink?"Unlink layers":"Link layers","linked-move":"Move linked layers","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
         if(labels[entry.kind])return labels[entry.kind];
         const mark=entry.mark;
         if(mark?.kind==="region-fill")return mark.paint?.kind==="gradient"?"Gradient":"Fill selection";
@@ -603,6 +603,77 @@ QtObject{
     function canToggleArtworkLock(board,layer,folder){
         return !!board&&!!(layer||folder)&&!Folders.folderLocked(board,folder?folder.parentId??"":layer.folderId??"");
     }
+    function duplicateName(b,source){
+        const names=new Set(layerList(b).map(l=>l.name.toLowerCase()));
+        for(let i=1;i<=129;i++){
+            const suffix=i===1?" copy":" copy "+i;
+            const name=source.name.slice(0,48-suffix.length).replace(/[\uD800-\uDBFF]$/,"").trim()+suffix;
+            if(!names.has(name.toLowerCase()))return name;
+        }
+        return "";
+    }
+    function duplicateLimits(b){
+        const stats=inkStats(b),ls=layerList(b);
+        return ls.length<=128&&stats.points<=maxDocumentPoints&&stats.strokes<=maxDocumentStrokes&&stats.layers<=maxStrokeLayers&&
+            stats.runs<=32768&&stats.textChars<=32768&&ls.reduce((n,l)=>n+l.content.filter(m=>m.kind==="image").length,0)<=32&&
+            JSON.stringify(ls).length<=780000&&blendAllowed(b)&&vectorLayersValid(ls);
+    }
+    function unchangedClipRelations(before,after){
+        const next=layerList(after);
+        return layerList(before).every(l=>!l.clipBaseId||!next.some(v=>v.id===l.id)||Folders.resolvedClip(before,l)===Folders.resolvedClip(after,next.find(v=>v.id===l.id)));
+    }
+    function duplicateLayerPlan(b=selectedBoard){
+        const l=selectedLayer(b),ls=layerList(b),refuse=reason=>({ok:false,reason:reason});
+        if(!b||!l||Folders.locked(b,l))return refuse("SELECT AN UNLOCKED ARTWORK LAYER");
+        if(maskEditing||pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||transformDraft)return refuse("FINISH ACTIVE ARTWORK EDIT");
+        if(ls.length>=128||b.nextLayerId>=1000000000)return refuse("LAYER LIMIT");
+        const name=duplicateName(b,l);if(!name)return refuse("LAYER NAME LIMIT");
+        const textCount=l.content.filter(m=>m.kind==="text").length;
+        if((b.nextTextId??1)+textCount>1000000000)return refuse("TEXT ID LIMIT");
+        let index=ls.findIndex(v=>v.id===l.id)+1;
+        const clip=l.clipBaseId?Folders.resolvedClip(b,l):null;
+        if(l.clipBaseId&&!clip)return refuse("UNRESOLVED CLIP BASE");
+        // An inserted independent duplicate of a base must not split the
+        // existing contiguous clip chain. Copy after its final descendant.
+        if(!l.clipBaseId){
+            const siblings=Folders.siblings(b,l.folderId??""),at=siblings.findIndex(v=>v.kind==="layer"&&v.data.id===l.id);
+            for(let i=at+1;i<siblings.length;i++){
+                const e=siblings[i];if(e.kind!=="layer"||Folders.resolvedClip(b,e.data)!==l.id)break;
+                index=ls.findIndex(v=>v.id===e.data.id)+1;
+            }
+        }
+        const clone=Object.assign({},l,{id:"layer-"+b.nextLayerId,name:name});delete clone.linkGroupId;
+        const candidates=ls.slice();candidates.splice(index,0,clone);
+        const trial=Object.assign({},b,{layers:candidates});
+        if(!unchangedClipRelations(b,trial)||clip&&Folders.resolvedClip(trial,clone)!==clip)return refuse("CLIP RELATION WOULD CHANGE");
+        if(!duplicateLimits(trial))return refuse("DUPLICATE DOCUMENT LIMIT");
+        return {ok:true,layer:l,index:index,name:name,clip:clip};
+    }
+    function duplicateLayer(){
+        const b=selectedBoard,p=duplicateLayerPlan(b);
+        if(!p.ok){notice=p.reason;return false;}
+        let textSerial=b.nextTextId??1;
+        const layer=copy(p.layer);layer.id="layer-"+b.nextLayerId;layer.name=p.name;
+        delete layer.linkGroupId; // independent copy, never joins source movement group
+        for(const mark of layer.content)if(mark.kind==="text")mark.id="text-"+textSerial++;
+        const entry={kind:"layer-duplicate",layer:copy(layer),index:p.index,clipBase:p.clip,selectedBefore:b.selectedLayerId,folderBefore:b.selectedFolderId??""};
+        if(!editLayers(record=>{
+            record.nextLayerId++;
+            if(textSerial!==(record.nextTextId??1))record.nextTextId=textSerial;
+            return replayDuplicateLayer(record,entry,false);
+        }))return false;
+        pushArtworkHistory(b.id,entry);notice="LAYER DUPLICATED // UNDO AVAILABLE";return true;
+    }
+    function replayDuplicateLayer(record,entry,reverse){
+        // Validate against a shallow pre-edit layer list, never overwrite
+        // another layer's clip relation or quietly admit duplicate text IDs.
+        const before=Object.assign({},record,{layers:layerList(record).slice()});
+        if(!replayPastedLayer(record,entry,reverse))return false;
+        if(!unchangedClipRelations(before,record)||!reverse&&entry.clipBase&&Folders.resolvedClip(record,entry.layer)!==entry.clipBase){notice="CLIP RELATION WOULD CHANGE";return false;}
+        const ids=[];for(const l of layerList(record))for(const m of l.content)if(m.kind==="text")ids.push(m.id);
+        if(new Set(ids).size!==ids.length||!duplicateLimits(record)){notice="DUPLICATE DOCUMENT LIMIT";return false;}
+        return true;
+    }
     function addRasterLayer(){return addTypedLayer("raster");}
     function addVectorLayer(){return addTypedLayer("vector");}
     function addCoverageLayer(bits){return addTypedLayer(bits===8?"coverage8":bits===1?"coverage1":"");}
@@ -1000,6 +1071,7 @@ QtObject{
         const entry=history.undo[history.undo.length-1];
         if(entry.kind==="layer-delete"){if(!editLayers(record=>{if(record.layers.some(l=>l.id===entry.layer.id))return false;if(Folders.folderLocked(record,entry.layer.folderId??"")||entry.layer.folderId&&!folders(record).some(f=>f.id===entry.layer.folderId))return false;record.layers.splice(Math.min(entry.index,record.layers.length),0,copy(entry.layer));record.selectedLayerId=entry.layer.id;record.selectedFolderId="";return true;}))return false;}
         else if(entry.kind==="folder-delete"){if(!editLayers(record=>replayFolderDelete(record,entry,true)))return false;}
+        else if(entry.kind==="layer-duplicate"){if(!editLayers(record=>replayDuplicateLayer(record,entry,true)))return false;}
         else if(entry.kind==="layer-add"){if(!editLayers(record=>replayPastedLayer(record,entry,true)))return false;}
         else if(entry.kind==="layer-move"){if(!editLayers(record=>replayLayerMove(record,entry,true)))return false;}
         else if(entry.kind==="layer-clip"){if(!editLayers(record=>replayLayerClip(record,entry,true)))return false;}
@@ -1021,6 +1093,7 @@ QtObject{
         const entry=history.redo[history.redo.length-1];
         if(entry.kind==="layer-delete"){if(!editLayers(record=>{const i=record.layers.findIndex(l=>l.id===entry.layer.id&&!Folders.locked(record,l)&&JSON.stringify(l)===JSON.stringify(entry.layer));if(i<0)return false;record.layers.splice(i,1);if(record.selectedLayerId===entry.layer.id)record.selectedLayerId=record.layers[Math.min(i,record.layers.length-1)]?.id??"";record.selectedFolderId="";return true;}))return false;}
         else if(entry.kind==="folder-delete"){if(!editLayers(record=>replayFolderDelete(record,entry,false)))return false;}
+        else if(entry.kind==="layer-duplicate"){if(!editLayers(record=>replayDuplicateLayer(record,entry,false)))return false;}
         else if(entry.kind==="layer-add"){if(!editLayers(record=>replayPastedLayer(record,entry,false)))return false;}
         else if(entry.kind==="layer-move"){if(!editLayers(record=>replayLayerMove(record,entry,false)))return false;}
         else if(entry.kind==="layer-clip"){if(!editLayers(record=>replayLayerClip(record,entry,false)))return false;}

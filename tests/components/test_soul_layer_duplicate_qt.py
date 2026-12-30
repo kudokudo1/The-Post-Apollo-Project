@@ -1,0 +1,107 @@
+"""Actual layer duplicate, metadata, clip/link independence and cold archive."""
+import os,tempfile,json
+from pathlib import Path
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+os.environ.setdefault("QT_QUICK_BACKEND","software")
+from PySide6.QtCore import QUrl,QEvent,Qt,QCoreApplication
+from PySide6.QtGui import QGuiApplication,QKeyEvent
+from PySide6.QtQuick import QQuickWindow
+from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtTest import QTest
+app=QGuiApplication([]);engine=QQmlApplicationEngine()
+with tempfile.TemporaryDirectory() as d:
+    # Bare Qt only lacks the unused Quickshell external process boundary.
+    # No renderer, document, keyboard or TextInput replacement.
+    q=Path(d)/"Quickshell";q.mkdir();(q/"qmldir").write_text("module Quickshell\nsingleton Quickshell 1.0 Quickshell.qml\n")
+    (q/"Quickshell.qml").write_text("pragma Singleton\nimport QtQuick\nQtObject {function shellPath(p){return p}}\n")
+    io=q/"Io";io.mkdir();(io/"qmldir").write_text("module Quickshell.Io\nProcess 1.0 Process.qml\nStdioCollector 1.0 StdioCollector.qml\n")
+    (io/"Process.qml").write_text("import QtQuick\nQtObject{property bool running:false;property bool stdinEnabled:false;property var command;property var stdout;signal started();signal exited(int code);onRunningChanged:if(running)throw 'unexpected process';function write(v){throw 'unexpected write'}}\n")
+    (io/"StdioCollector.qml").write_text("import QtQuick\nQtObject{property string text:''}\n")
+    # CPU location service is not exercised; keep it explicitly unavailable.
+    location=Path(d)/"qs"/"services"/"location";location.mkdir(parents=True)
+    (location/"qmldir").write_text("module qs.services.location\nsingleton PlaceRegistry 1.0 PlaceRegistry.qml\n")
+    (location/"PlaceRegistry.qml").write_text("pragma Singleton\nimport QtQuick\nQtObject{readonly property string storageState:'unavailable';readonly property var effectivePlace:null}\n")
+    engine.addImportPath(d)
+    engine.load(QUrl.fromLocalFile(str(Path(__file__).with_name("soul_layer_duplicate_harness.qml").resolve())))
+    assert engine.rootObjects();window=engine.rootObjects()[0];QTest.qWait(250)
+    def find(name):
+        items=[window.contentItem()]
+        while items:
+            i=items.pop()
+            if i.objectName()==name:return i
+            items.extend(i.childItems())
+        raise AssertionError(name)
+
+
+
+    from PySide6.QtCore import QPointF
+    def state():return json.loads(window.state())
+    def key(key,mods=Qt.ControlModifier):QTest.keyClick(window,key,mods);QTest.qWait(120)
+    view=find("soulWorkspaceViewport")
+    def wait_raster():
+        for _ in range(100):
+            if not view.property("rasterJob") and not view.property("sampleBinding"):break
+            QTest.qWait(40)
+        assert not view.property("rasterJob") and not view.property("sampleBinding"),state()
+    def duplicate():
+        b=find("soulPane6SecondRight_7");assert b.isVisible() and b.property("available"),state()
+        p=b.mapToScene(QPointF(b.width()/2,b.height()/2)).toPoint()
+        QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,p);QTest.qWait(140)
+    def layer(id):return next(l for l in state()["layers"] if l["id"]==id)
+    def raw(id):
+        assert window.rawSample(id)
+        for _ in range(100):
+            QTest.qWait(40)
+            if window.property("sampleBytes") is not None:break
+        value=window.property("sampleBytes")
+        assert value is not None,window.property("sampleError")
+        return value.toVariant() if hasattr(value,"toVariant") else value
+    assert window.prep();wait_raster();assert window.decorate(),state();QTest.qWait(150)
+    original=layer("layer-2");assert original["protectAlpha"] and original["clipBaseId"]=="layer-1" and original["linkGroupId"] and original["layerStyle"]["outline"]["enabled"] and original["mask"]["content"]
+    # Lock gating dims and cannot create.
+    assert window.lock("layer-2",True);QTest.qWait(100)
+    b=find("soulPane6SecondRight_7");assert not b.property("available")
+    p=b.mapToScene(QPointF(b.width()/2,b.height()/2)).toPoint()
+    QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,p);QTest.qWait(100);assert len(state()["layers"])==2
+    assert window.lock("layer-2",False);QTest.qWait(100)
+    before=state();original=layer("layer-2");pixels=raw("layer-2")
+    assert any(pixels[i]>0 for i in range(3,len(pixels),4))
+    duplicate();after=state();clone=layer(after["selected"])
+    assert clone["id"]!="layer-2" and clone["name"]==original["name"]+" copy" and "linkGroupId" not in clone
+    expected=dict(original);expected.pop("linkGroupId");expected.update(id=clone["id"],name=clone["name"])
+    assert clone==expected and after["clip"]==[None,"layer-1","layer-1"],after
+    assert raw(clone["id"])==pixels
+    icon=find("soulDuplicateLayerIcon");grab=icon.grabToImage();QTest.qWait(120);im=grab.image()
+    assert not im.isNull() and any(im.pixelColor(x,y).alpha()>100 for x in range(im.width()) for y in range(im.height()))
+    key(Qt.Key_Z);assert state()["layers"]==before["layers"] and state()["selected"]=="layer-2" and state()["nextId"]==after["nextId"]
+    key(Qt.Key_Z,Qt.ControlModifier|Qt.ShiftModifier);assert state()["layers"]==after["layers"] and state()["selected"]==clone["id"]
+    assert window.select("layer-2");QTest.qWait(100);duplicate()
+    assert layer(state()["selected"])["name"]==original["name"]+" copy 2"
+    key(Qt.Key_Z);assert state()["layers"]==after["layers"]
+    # Duplicate base after its contiguous dependents; never split or retarget.
+    assert window.select("layer-1");QTest.qWait(100);duplicate()
+    chain=state();assert chain["clip"]==[None,"layer-1","layer-1",None] and chain["layers"][-1]["id"]==chain["selected"],chain
+    key(Qt.Key_Z);assert state()["layers"]==after["layers"]
+    # Text is editable and unique at document level, not flattened.
+    assert window.vectorText();QTest.qWait(100)
+    first=layer(state()["selected"]);duplicate();second=layer(state()["selected"])
+    assert first["storageType"]==second["storageType"]=="vector"
+    mark=dict(first["content"][0]);mark["id"]=second["content"][0]["id"]
+    assert mark==second["content"][0] and first["content"][0]["id"]!=mark["id"]
+    # Coverage metadata and visibility survive; originals remain untouched.
+    assert window.coverage();wait_raster();assert window.tintHide();QTest.qWait(100)
+    coverage=layer(state()["selected"]);duplicate();copy_=layer(state()["selected"])
+    expected=dict(coverage,id=copy_["id"],name=copy_["name"])
+    assert copy_==expected and not copy_["visible"] and copy_["coverageTint"]=="#fa1234"
+    assert window.folder();QTest.qWait(100)
+    assert not find("soulPane6SecondRight_7").property("available")
+    assert window.select(copy_["id"]);QTest.qWait(100)
+    import subprocess,sys
+    with tempfile.TemporaryDirectory() as data:
+        env=dict(os.environ,XDG_DATA_HOME=data);script=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
+        def call(req):return json.loads(subprocess.run([sys.executable,"-B",str(script)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True).stdout)
+        snap=json.loads(window.snapshot());saved=call({"operation":"save","source":None,"document":snap})["entry"]
+        cold=call({"operation":"open","ref":saved["ref"]})["entry"]
+        assert cold["document"]==snap and window.reopen(json.dumps(cold))
+        assert layer(copy_["id"])==copy_ and layer(second["id"])==second and layer(clone["id"])==clone
+    print("SOUL_LAYER_DUPLICATE_NATIVE_PASS real button, exact pixels, raw metadata, distinct text/ink/link identity, safe clip chain, lock fade, Undo/Redo and cold archive")

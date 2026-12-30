@@ -76,7 +76,26 @@ with tempfile.TemporaryDirectory() as d:
     key(Qt.Key_I,Qt.NoModifier);assert pick(34,25)==expected
     key(Qt.Key_Z);assert len(state()["layers"])==2 and state()["selected"]=="layer-2"
     # Selected merge has exactly the same real bounded compositor.
-    assert window.layerMergeSelect("layer-1") and window.layerMergeSelect("layer-2")
+    # Normal click establishes a single active layer; Shift adds it and the
+    # clicked row to the exact existing merge set without changing the editing target.
+    def click_row(id,mods=Qt.NoModifier):
+        row=find("soulLayerEntry_"+id)
+        point=row.mapToScene(QPointF(row.width()/2,row.height()/2)).toPoint()
+        QTest.mouseClick(window,Qt.LeftButton,mods,point);QTest.qWait(90)
+    click_row("layer-2")
+    assert state()["mergeSelection"]==[] and state()["selected"]=="layer-2"
+    click_row("layer-1",Qt.ShiftModifier)
+    assert set(state()["mergeSelection"])=={"layer-1","layer-2"} and state()["selected"]=="layer-2",state()
+    assert find("soulLayerMergeMark_layer-1").isVisible() and find("soulLayerMergeMark_layer-2").isVisible()
+    click_row("layer-1",Qt.ShiftModifier)
+    assert len(state()["mergeSelection"])==2
+    click_row("layer-1",Qt.ControlModifier)
+    assert state()["mergeSelection"]==["layer-2"] and state()["selected"]=="layer-2"
+    click_row("layer-1")
+    assert state()["mergeSelection"]==[] and state()["selected"]=="layer-1"
+    click_row("layer-2")
+    click_row("layer-1",Qt.ShiftModifier)
+    assert set(state()["mergeSelection"])=={"layer-1","layer-2"} and state()["selected"]=="layer-2"
     key(Qt.Key_E,Qt.AltModifier|Qt.ShiftModifier);wait_merge()
     assert len(state()["layers"])==1 and state()["mergeSelection"]==[]
     key(Qt.Key_Z);assert len(state()["layers"])==2 and len(state()["mergeSelection"])==2
@@ -92,4 +111,4 @@ with tempfile.TemporaryDirectory() as d:
     key(Qt.Key_I,Qt.NoModifier);assert pick(34,25)==expected
     key(Qt.Key_I,Qt.NoModifier);assert pick(76,75).lower()=="#00ff00"
     key(Qt.Key_Z);assert len(state()["layers"])==3
-    print("SOUL_MERGE_HOTKEY_NATIVE_PASS exact overlap, visible lock refusal and completion, actual row click Ctrl-E, Shift-Alt-E selected and Ctrl-Shift-E group+hidden, undo")
+    print("SOUL_MERGE_HOTKEY_NATIVE_PASS exact overlap, visible lock refusal and completion, actual row click Ctrl-E, Shift-click additive idempotent, Ctrl-click toggle, plain click reset, Shift-Alt-E selected and Ctrl-Shift-E group+hidden, undo")

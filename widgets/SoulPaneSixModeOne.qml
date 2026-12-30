@@ -361,7 +361,7 @@ Item{
                             objectName:"soulFolderActive_"+folderEntry.folder.id;x:folderEntry.indent+folderEntry.small;width:folderEntry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:9
                             labelText:folderEntry.effectiveLocked?"":folderEntry.chosen?"✎﹏":"○";labelMaximumWidth:width-2
                             Accessible.name:"Select folder "+folderEntry.folder.name
-                            onTriggered:root.viewport.doc.selectFolder(folderEntry.folder.id)
+                            onTriggered:root.viewport.doc.chooseFolderRow(folderEntry.folder.id)
                         }
                         ModeButton{
                             objectName:"soulFolderExpand_"+folderEntry.folder.id;x:folderEntry.indent+folderEntry.small*2+1;width:14;height:parent.height;textOnly:true;bordered:false;labelText:folderEntry.folder.collapsed?"▸":"▾"
@@ -370,7 +370,7 @@ Item{
                         ModeButton{
                             id:folderNameplate;objectName:"soulFolderEntry_"+folderEntry.folder.id;property alias contextMenu:folderMenu
                             x:folderEntry.indent+folderEntry.small*2+16;width:Math.max(0,parent.width-x);height:parent.height;textOnly:true;bordered:false;customArtwork:true;labelText:"";selected:folderEntry.chosen;doubleClickEnabled:true
-                            onTriggered:root.viewport.doc.selectFolder(folderEntry.folder.id)
+                            onTriggered:root.viewport.doc.chooseFolderRow(folderEntry.folder.id)
                             onDoubleTriggered:{if(folderEntry.effectiveLocked)return;root.viewport.doc.selectFolder(folderEntry.folder.id);folderRename.text=folderEntry.folder.name;root.editingLayer=folderEntry.folder.id;Qt.callLater(()=>{folderRename.forceActiveFocus();folderRename.selectAll();});}
                             onWheel:e=>{const delta=e.angleDelta.y||e.pixelDelta.y;if(delta)root.viewport.doc.setFolderOpacity(folderEntry.folder.id,(folderEntry.folder.opacity??100)+(delta>0?1:-1));e.accepted=true;}
                             Column{anchors.fill:parent;anchors.margins:2
@@ -409,7 +409,7 @@ Item{
                 readonly property real tagLuma:tagColor.r*.299+tagColor.g*.587+tagColor.b*.114
                 readonly property color tagInk:tagged&&tagLuma>.52?Colors.black:Colors.white
                 readonly property color tagIdleInk:tagLuma<.16?Colors.white:tagLuma<.36?Qt.lighter(tagColor,2.5):tagColor
-                Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:entry.chosen?Colors.magenta:Colors.rose;opacity:.75;z:3}
+                Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:entry.chosen?Colors.magenta:layerEntry.mergeIncluded?Colors.cyan:Colors.rose;opacity:.75;z:3}
                 Rectangle{x:entry.indent;width:entry.small*2;height:parent.height;color:"transparent";border.width:entry.tagged?1:0;border.color:entry.tagColor;z:4}
                 Rectangle{x:entry.indent+entry.small;width:1;height:parent.height;color:entry.tagColor;opacity:.75;z:3}
                 Rectangle{x:entry.indent+entry.small*2;width:1;height:parent.height;color:Colors.rose;opacity:.75;z:3}
@@ -440,19 +440,19 @@ Item{
                     idlePrimaryColor:entry.tagged?entry.tagIdleInk:Colors.cyan
                     idleFillColor:entry.tagged?Qt.tint(Colors.black,Qt.alpha(entry.tagColor,.24)):Colors.black
                     Accessible.name:(entry.effectiveLocked?"Locked layer ":entry.chosen?"Active layer ":"Select layer ")+entry.modelData.name
-                    onTriggered:root.viewport?.doc.selectLayer(entry.modelData.id)
+                    onTriggered:root.viewport?.doc.chooseLayerRow(entry.modelData.id)
                 }
                 ModeButton{
                     id:layerEntry
                     objectName:"soulLayerEntry_"+entry.modelData.id
                     x:entry.indent+entry.small*2+1;width:Math.max(0,parent.width-x);height:parent.height
                     textOnly:true;customArtwork:true;labelText:"";bordered:false
-                    selected:entry.chosen
+                    selected:entry.chosen||mergeIncluded
                     Accessible.name:entry.modelData.name+" "+entry.modelData.opacity+" percent"
                     doubleClickEnabled:true
-                    onTriggered:root.viewport?.doc.selectLayer(entry.modelData.id)
+                    onTriggered:root.viewport?.doc.chooseLayerRow(entry.modelData.id)
                     onWheel:e=>{const delta=e.angleDelta.y||e.pixelDelta.y;if(delta)root.viewport?.doc.setLayerOpacity(entry.modelData.id,entry.modelData.opacity+(delta>0?1:-1));e.accepted=true;}
-                    DragHandler{id:layerDrag;target:null;enabled:!entry.effectiveLocked&&root.editingLayer!==entry.modelData.id;acceptedButtons:Qt.LeftButton;onActiveChanged:if(active){root.startLayerDrag(entry.modelData.id);root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));}onActiveTranslationChanged:if(active)root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));onGrabChanged:(transition,point)=>{if(transition===PointerDevice.CancelGrabExclusive)root.cancelLayerDrag();else if(transition===PointerDevice.UngrabExclusive)root.commitLayerDrag();}}
+                    DragHandler{id:layerDrag;target:null;enabled:!entry.effectiveLocked&&root.editingLayer!==entry.modelData.id;acceptedButtons:Qt.LeftButton;acceptedModifiers:Qt.NoModifier;onActiveChanged:if(active){root.startLayerDrag(entry.modelData.id);root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));}onActiveTranslationChanged:if(active)root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));onGrabChanged:(transition,point)=>{if(transition===PointerDevice.CancelGrabExclusive)root.cancelLayerDrag();else if(transition===PointerDevice.UngrabExclusive)root.commitLayerDrag();}}
                     onDoubleTriggered:{if(entry.effectiveLocked)return;root.viewport?.doc.selectLayer(entry.modelData.id);renameInput.text=entry.modelData.name;root.editingLayer=entry.modelData.id;Qt.callLater(()=>{renameInput.forceActiveFocus();renameInput.selectAll();});}
                     readonly property bool mergeIncluded:root.viewport?.doc.mergeSelectionIds.includes(entry.modelData.id)??false
                     GohuText{objectName:"soulLayerMaskMark_"+entry.modelData.id;anchors.right:parent.right;anchors.rightMargin:(layerEntry.mergeIncluded?12:2)+(entry.modelData.clipBaseId?14:0);anchors.top:parent.top;anchors.topMargin:2;visible:!!entry.modelData.mask;text:"◩";color:entry.modelData.mask?.enabled?Colors.rose:Colors.dark;font.pixelSize:9;z:3}
@@ -474,7 +474,18 @@ Item{
                         GohuText{objectName:"soulLayerName_"+entry.modelData.id;width:parent.width;height:layerEntry.nameLineHeight;text:root.editingLayer===entry.modelData.id?"":entry.modelData.name;font.pixelSize:layerEntry.namePixelSize;color:layerEntry.primaryColor;elide:Text.ElideRight}
                     }
                 }
-                MouseArea{anchors.fill:layerEntry;z:6;acceptedButtons:Qt.LeftButton;onPressed:mouse=>{mouse.accepted=(mouse.modifiers&Qt.ControlModifier)!==0};onClicked:root.viewport?.doc.toggleLayerMerge(entry.modelData.id)}
+                MouseArea{
+                    x:activeLayerButton.x;width:parent.width-x;height:parent.height;z:6;acceptedButtons:Qt.LeftButton
+                    property bool additive:false
+                    onPressed:mouse=>{
+                        additive=(mouse.modifiers&Qt.ShiftModifier)!==0;
+                        mouse.accepted=additive||(mouse.modifiers&Qt.ControlModifier)!==0;
+                    }
+                    onClicked:{
+                        if(additive)root.viewport?.doc.addLayerToSelection(entry.modelData.id);
+                        else root.viewport?.doc.toggleLayerMerge(entry.modelData.id);
+                    }
+                }
                 MouseArea{anchors.fill:parent;z:5;acceptedButtons:Qt.RightButton;onPressed:layerLockMenu.popup()}
                 Controls.Menu{id:layerLockMenu;objectName:"soulLayerLockMenu_"+entry.modelData.id;Controls.MenuItem{objectName:"soulLayerLockAction_"+entry.modelData.id;text:entry.modelData.locked?"Unlock layer":"Lock layer";onTriggered:root.viewport?.doc.setLayerLocked(entry.modelData.id,!entry.modelData.locked)}
                 Controls.MenuItem{objectName:"soulLayerMaskEdit_"+entry.modelData.id;text:entry.modelData.mask?"Edit layer mask":"Create layer mask";enabled:!entry.effectiveLocked;onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);if(!root.viewport.doc.maskEditing)root.viewport.doc.toggleLayerMask();}}

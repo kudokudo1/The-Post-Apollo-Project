@@ -257,6 +257,25 @@ QtObject{
         if(!record.layers){record.layers=layerList(record);record.selectedLayerId="layer-1";record.nextLayerId=2;delete record.content;}
         if(!edit(record))return false;if(!vectorLayersValid(record.layers)){notice="VECTOR LAYER REQUIRES EDITABLE PATHS OR TEXT // USE RASTER LAYER";return false;}if(!blendAllowed(record)){notice="BLENDED LAYER LIMIT // 16";return false;}recordTimelapseCheckpoint(record);boards=next;notice="";return true;
     }
+    // Additive pointer selection shares the existing board-local merge set.
+    // Keep exactly one active editing layer; never broadcast brush edits.
+    function addLayerToSelection(id){
+        if(!layerList(selectedBoard).some(l=>l.id===id))return false;
+        let active=selectedLayer(selectedBoard);
+        if(!active){if(!selectLayer(id))return false;active=selectedLayer(selectedBoard);}
+        const next=Object.assign({},mergeSelections),ids=mergeSelectionIds.slice();
+        if(active&&!ids.includes(active.id))ids.push(active.id);
+        if(!ids.includes(id))ids.push(id);
+        next[selectedId]=ids;mergeSelections=next;return true;
+    }
+    function chooseLayerRow(id){
+        if(!selectLayer(id))return false;
+        return clearLayerMerge();
+    }
+    function chooseFolderRow(id){
+        if(!selectFolder(id))return false;
+        return clearLayerMerge();
+    }
     function toggleLayerMerge(id){
         if(!layerList(selectedBoard).some(l=>l.id===id))return false;
         const next=Object.assign({},mergeSelections),ids=mergeSelectionIds.slice(),i=ids.indexOf(id);if(i>=0)ids.splice(i,1);else ids.push(id);next[selectedId]=ids;mergeSelections=next;return true;

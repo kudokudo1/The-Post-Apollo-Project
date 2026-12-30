@@ -45,7 +45,7 @@ ShellRoot{
    if(h.step===1){const gear=h.get("soulRailTool_settings"),tool=h.get("soulRailTool_artboard"),square=h.get("soulWorkspaceSquare");
       if(!h.require(d.boardIds.join(",")==="square-1"&&d.selectedBoard.size===120&&square.width===120&&square.height===120
         &&Math.abs(square.mapToItem(view,60,60).x-view.width/2)<2&&Math.abs(square.mapToItem(view,60,60).y-view.height/2)<2
-        &&gear&&tool&&tool.mapToItem(work,0,0).x>gear.mapToItem(work,0,0).x,"actual default centered square and adjacent artboard tool"))return;
+        &&gear&&tool&&tool.mapToItem(work,0,0).x<gear.mapToItem(work,0,0).x,"actual default centered square and adjacent artboard tool"))return;
       h.capture(h.get("soulWidgetFrame"),"soul-artboard-default");return;}
    if(h.step===2){if(h.click(h.get("soulRailTool_artboard")))h.step++;return;}
    if(h.step===3){if(!h.require(window.artboardOpen&&h.get("soulArtboardControls")&&view.visible&&h.click(h.get("soulArtboardNew")),"contextual controls with live workspace, native New"))return;h.step++;return;}

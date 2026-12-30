@@ -286,7 +286,7 @@ import QtQuick
 import "../../widgets/tasks"
 import qs.services.hub as Hub
 Window {
-    width: 620; height: 690; visible: true
+    width: 620; height: 930; visible: true
     property var ownerStore: Hub.ApolloHubNotesStore
     NotesRecoveryStatusSection {
         id: section
@@ -508,7 +508,7 @@ Window {
         preview=section.property("enrollmentPlan")
         preview=preview.toVariant() if hasattr(preview,"toVariant") else preview
         assert preview["label"]=="ENROLLMENT PLAN // REVIEW ONLY"
-        assert preview["retention"]=="PROPOSED RETENTION // APPEND ONLY; NO AUTOMATIC DELETE"
+        assert preview["retention"]=="RETENTION // APPEND ONLY; NO AUTOMATIC DELETE"
         assert not any(preview[k] for k in ("canEnroll","canCapture","canDelete","canRestore"))
         assert len(launches)==before_launches and files(data)==latest and files(good)==before
         plan_click();assert not plan_panel.isVisible()
@@ -552,8 +552,46 @@ Window {
         assert store.reloadFromDisk()
         drain_until(lambda:len(replies)==16 and capture_button.property("available"))
         assert dest_report()["label"]=="PC LOCAL // REVIEW CAPTURE SCOPE FIRST"
+        # Actual UI pointer → owner plan → separate confirmed marker/receipt.
+        capture_click()
+        drain_until(lambda:len(replies)==17 and not store.property("captureReviewBusy"))
+        picker_choices.append(good);dest_click()
+        drain_until(lambda:len(replies)==18 and not store.property("destinationReviewBusy"))
+        plan_click()
+        def click_enrollment(name):
+            QTest.qWait(150)
+            button=window.findChild(QQuickItem,name)
+            assert button is not None and button.isVisible() and button.property("available"), name
+            pos=button.mapToScene(QPointF(button.width()/2,button.height()/2))
+            QTest.mouseClick(window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,
+                             QPoint(round(pos.x()),round(pos.y())))
+            QTest.qWait(80)
+        click_enrollment("prepareExactNotesEnrollment")
+        drain_until(lambda:len(replies)==19 and not store.property("enrollmentBusy"))
+        assert replies[-1]["ok"] and requests[-1]["op"]=="pc_enrollment_prepare", replies[-1]
+        assert files(data)==latest and not list(good.iterdir())
+        click_enrollment("confirmExactNotesEnrollment")
+        drain_until(lambda:len(replies)==20 and not store.property("enrollmentBusy"))
+        assert replies[-1]["ok"] and replies[-1]["data"]["status"]=="ENROLLED",replies[-1]
+        assert requests[-1]["op"]=="pc_enrollment_confirm"
+        import pc_destination_enrollment as enrollment
+        assert set(files(data))-set(latest)=={enrollment.ATTEMPT,enrollment.RECEIPT}
+        assert set(files(good))=={enrollment.MARKER}
+        assert all(files(data)[k]==v for k,v in latest.items())
+        assert not store.property("canConfirmEnrollment")
+        # New subprocess, unchanged receipt and marker bytes.
+        enrolled=files(data);marked=files(good)
+        click_enrollment("checkNotesEnrollmentStatus")
+        drain_until(lambda:len(replies)==21 and not store.property("enrollmentBusy"))
+        assert replies[-1]["data"]["status"]=="ENROLLED"
+        assert files(data)==enrolled and files(good)==marked
+        (good/enrollment.MARKER).write_bytes(b"damaged marker")
+        click_enrollment("checkNotesEnrollmentStatus")
+        drain_until(lambda:len(replies)==22 and not store.property("enrollmentBusy"))
+        assert replies[-1]["data"]["status"]=="HOLD"
+        assert not store.property("canConfirmEnrollment") and files(data)==enrolled
     window.close()
     window.deleteLater()
     QTest.qWait(20)
 
-print("Native Notes recovery and capture scope pointer → actual singleton → exact writer CLI → sanitized labels; real asset, damage, stale source, exact PC chooser receipt, no-write enrollment plan preview, refusal/cancel/replacement, no artifact PASS")
+print("Native Notes recovery and capture scope pointer → actual singleton → exact writer CLI → sanitized labels; real asset, damage, stale source, exact PC chooser receipt, no-write enrollment plan preview, refusal/cancel/replacement, exact confirmed marker/receipt and restart HOLD PASS")

@@ -65,7 +65,7 @@ assert.equal(policy.destinationView(destination,true,false,false).canReviewEnrol
 assert.equal(policy.destinationView(destination,true,false,true).canEnroll,false);
 const plan=policy.enrollmentPlanView(destination);
 assert.equal(plan.available,true);
-assert.equal(plan.retention,"PROPOSED RETENTION // APPEND ONLY; NO AUTOMATIC DELETE");
+assert.equal(plan.retention,"RETENTION // APPEND ONLY; NO AUTOMATIC DELETE");
 for(const key of ["canEnroll","canCapture","canDelete","canRestore"])assert.equal(plan[key],false);
 assert.equal(policy.enrollmentPlanView({...destination,path:"bad"}).available,false);
 

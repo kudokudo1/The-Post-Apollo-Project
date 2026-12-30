@@ -139,6 +139,48 @@ Column {
         }
     }
     TaskGlowText {
+        objectName:"notesEnrollmentStatus"
+        width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10
+        wrapMode:Text.WordWrap
+        text:notesRecovery.notesStore?.enrollmentUnconfirmed?"PC CUSTODY // HOLD; CHECK STATUS"
+            :notesRecovery.notesStore?.enrollmentStatusEvidence?.status==="ENROLLED"
+                ?"PC CUSTODY // ENROLLED // "+notesRecovery.notesStore.enrollmentStatusEvidence.path+" // NO BACKUP SAVED"
+                :notesRecovery.notesStore?.enrollmentStatusEvidence?.status==="NOT_ENROLLED"?"PC CUSTODY // NOT ENROLLED"
+                :"PC CUSTODY // CHECK STATUS"
+    }
+    ActionButton {
+        objectName:"checkNotesEnrollmentStatus"
+        width:Math.min(parent.width,210);height:32;accentColor:Colors.cyan;labelPixelSize:10
+        label:"CHECK PC CUSTODY"
+        available:notesRecovery.notesStore?.canCheckRecoveryStatus===true
+        onLeftClicked:if(available)notesRecovery.notesStore.requestEnrollmentStatus()
+    }
+    ActionButton {
+        objectName:"prepareExactNotesEnrollment"
+        width:Math.min(parent.width,210);height:visible?32:0
+        visible:notesRecovery.enrollmentPlanOpen&&notesRecovery.notesStore?.canPrepareEnrollment===true
+        accentColor:Colors.orange;labelPixelSize:10
+        label:"PREPARE EXACT ENROLLMENT"
+        available:visible
+        onLeftClicked:if(available)notesRecovery.notesStore.requestEnrollmentPlan()
+    }
+    TaskGlowText {
+        width:parent.width;height:visible?implicitHeight:0;color:Colors.orange;font.pixelSize:10
+        wrapMode:Text.WordWrap
+        visible:notesRecovery.enrollmentPlanOpen&&notesRecovery.notesStore?.canConfirmEnrollment===true
+        text:visible?"Confirm one private marker + owner receipt in "+notesRecovery.notesStore.enrollmentPlanEvidence.plan.directory.path
+            +". Append only. No backup data, deletion, restore or NAS.":""
+    }
+    ActionButton {
+        objectName:"confirmExactNotesEnrollment"
+        width:Math.min(parent.width,210);height:visible?32:0
+        visible:notesRecovery.enrollmentPlanOpen&&notesRecovery.notesStore?.canConfirmEnrollment===true
+        accentColor:Colors.orange;labelPixelSize:10
+        label:"CONFIRM PC ENROLLMENT"
+        available:visible
+        onLeftClicked:if(available)notesRecovery.notesStore.confirmEnrollment()
+    }
+    TaskGlowText {
         width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10
         text:notesRecovery.destinationReport.nasLabel;wrapMode:Text.WordWrap
     }

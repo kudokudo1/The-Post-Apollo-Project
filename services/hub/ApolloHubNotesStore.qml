@@ -44,7 +44,7 @@ Scope {
     readonly property bool recoveryStatusBusy: recoveryStatusPendingHash!==""
     readonly property var recoveryStatus: recoveryStatusEvidence
     readonly property bool canCheckRecoveryStatus:
-        !authority.busy && !recoveryStatusBusy && !captureReviewBusy && !destinationReviewBusy
+        !authority.busy && !recoveryStatusBusy && !captureReviewBusy && !destinationReviewBusy && !enrollmentBusy
         && (storageState==="ready" || storageState==="empty")
         && /^(ABSENT|[0-9a-f]{64})$/.test(sourceHash)
     property string captureReviewPendingHash: ""
@@ -61,7 +61,43 @@ Scope {
     readonly property bool canChooseCaptureDestination:canCheckRecoveryStatus
         && RecoveryStatusPolicy.validCaptureReview(captureReviewEvidence)
         && captureReviewEvidence.captureScopeStatus==="JSON_ASSET_SCOPE_REVIEWED"
+    property string enrollmentPending:""
+    property var enrollmentPlanEvidence:null
+    property var enrollmentStatusEvidence:null
+    property bool enrollmentUnconfirmed:false
+    readonly property bool enrollmentBusy:enrollmentPending!==""
+    readonly property bool canPrepareEnrollment:canCheckRecoveryStatus
+        && RecoveryStatusPolicy.validDestinationReview(destinationEvidence,destinationEvidence?.path)
+        && destinationEvidence.destinationStatus==="PC_LOCAL_DIRECTORY_REVIEWED"
+        && !enrollmentUnconfirmed
+        && (enrollmentStatusEvidence===null||enrollmentStatusEvidence.status==="NOT_ENROLLED")
+    readonly property bool canConfirmEnrollment:canPrepareEnrollment&&enrollmentPlanEvidence!==null
+    function requestEnrollmentStatus() {
+        if(!canCheckRecoveryStatus)return false;
+        enrollmentPending="pc_enrollment_status";
+        if(!authority.request(enrollmentPending,sourceHash,null)) {enrollmentPending="";return false;}
+        return true;
+    }
+    function requestEnrollmentPlan() {
+        if(!canPrepareEnrollment)return false;
+        enrollmentPlanEvidence=null;
+        enrollmentPending="pc_enrollment_prepare";
+        const selected={path:destinationEvidence.path,directoryIdentity:destinationEvidence.directoryIdentity};
+        if(!authority.request(enrollmentPending,sourceHash,selected)) {enrollmentPending="";return false;}
+        return true;
+    }
+    function confirmEnrollment() {
+        if(!canConfirmEnrollment)return false;
+        const exact=enrollmentPlanEvidence;
+        enrollmentPlanEvidence=null;
+        enrollmentPending="pc_enrollment_confirm";
+        if(!authority.request(enrollmentPending,sourceHash,{plan:exact.plan,planSha256:exact.planSha256,expectedReceiptSha256:exact.expectedReceiptSha256,confirmed:true})) {
+            enrollmentPending="";enrollmentUnconfirmed=true;return false;
+        }
+        return true;
+    }
     function clearDestinationObservation() {
+        enrollmentPlanEvidence=null;
         destinationEvidence=null;
         destinationUnconfirmed=false;
     }
@@ -310,6 +346,24 @@ Scope {
         attachmentCandidateEnabled: notes.attachmentImportReady
         activationCandidateEnabled: notes.attachmentActivationReady
         onCompleted: function(operation,data,error) {
+            if(["pc_enrollment_prepare","pc_enrollment_confirm","pc_enrollment_status"].includes(operation)) {
+                if(notes.enrollmentPending!==operation)return;
+                notes.enrollmentPending="";
+                if(error!=="") {
+                    notes.enrollmentUnconfirmed=true;
+                    notes.enrollmentPlanEvidence=null;
+                    return;
+                }
+                if(operation==="pc_enrollment_prepare") {
+                    if(data.plan.sourceHash===notes.sourceHash&&data.plan.directory.path===notes.destinationEvidence?.path)
+                        notes.enrollmentPlanEvidence=data;
+                } else {
+                    notes.enrollmentStatusEvidence=data;
+                    notes.enrollmentUnconfirmed=data.status==="HOLD";
+                    notes.enrollmentPlanEvidence=null;
+                }
+                return;
+            }
             if (operation==="recovery_status") {
                 const reviewed=notes.recoveryStatusPendingHash;
                 notes.recoveryStatusPendingHash="";

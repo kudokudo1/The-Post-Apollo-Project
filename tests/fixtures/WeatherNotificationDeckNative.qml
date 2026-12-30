@@ -32,6 +32,8 @@ ShellRoot {
         property real pm10:28.4
         property string localObservationDateTime:""
         property real localObservationAnchorMs:0
+        property date forecastLastUpdated:lastUpdated
+        property var hourlyForecast:[]
         property var dailyForecast:[]
     }
     WeatherReportNotificationProducer{weatherService:weather}
@@ -52,21 +54,30 @@ ShellRoot {
         const left=condition.mapToItem(i,0,0),middle=temp.mapToItem(i,0,0),right=therm.mapToItem(i,0,0),air=wind.mapToItem(i,0,0);
         return art.candidate==="rain-light"&&temp.text==="71°F"&&aqi.text==="US AQI 87"&&temp.font.pixelSize>=22&&condition.width>=44&&therm.width>condition.width&&left.x<middle.x&&middle.x<right.x&&Math.abs(right.x-(middle.x+temp.width))<=1&&right.x+therm.width<=i.width+.1&&humid.text==="HUMID 66%"&&track.visible&&track.width>=48&&Math.abs(fill.width/(track.width-2)-.66)<.001&&air.y>left.y+condition.height&&air.x===left.x;
     }
+    function checkForecast(i){
+        const strip=h.e(i,"weatherNotificationForecastStrip"),first=h.e(i,"weatherNotificationForecast_0"),last=h.e(i,"weatherNotificationForecast_3"),art=h.e(i,"weatherForecastCondition_0");
+        return strip&&strip.visible&&first&&last&&art?.available&&first.modelData.time==="12:00"&&last.modelData.time==="21:00"&&h.e(i,"weatherForecastTemperature_0").text==="74°F"&&last.mapToItem(i,last.width,0).x<=i.width+.1;
+    }
     function capture(item,name,next){waiting=true;if(!item.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png");waiting=false;step=next;}))fail("actual capture denied "+name);}
     Timer{interval:300;repeat:true;running:true;onTriggered:{
         if(h.waiting)return;if(++h.ticks>160){h.fail("timeout");return;}
         const s=NotificationsService;if(!s.historyReady||!s.policyReady)return;
         if(h.step===0){if(h.ticks<10)return; // let the legacy module startup test card settle before our observation
-            s.normalTimeoutMs=30000;weather.ready=true;h.step++;return;}
+            s.normalTimeoutMs=30000;
+            const today=Qt.formatDateTime(new Date(),"yyyy-MM-dd");
+            weather.localObservationDateTime=today+" 10:15 AM";weather.localObservationAnchorMs=Date.now();weather.lastUpdated=new Date();
+            weather.dailyForecast=[{date:today,sunrise:"6:30 AM",sunset:"6:00 PM",moonPhase:"Full Moon"}];
+            weather.hourlyForecast=[{date:today,time:"900",tempF:60,weatherCode:"113"},{date:today,time:"1200",tempF:74,weatherCode:"113"},{date:today,time:"1500",tempF:76,weatherCode:"116"},{date:today,time:"1800",tempF:70,weatherCode:"296"},{date:today,time:"2100",tempF:63,weatherCode:"227"}];
+            weather.ready=true;h.step++;return;}
         if(h.step===1){
             const report=h.deck(popup,"popupWeatherDeck","weather"),history=h.deck(hub,"hubWeatherDeck","weather");
-            if(!report||!history||!h.check(report,"weather")||!h.check(history,"weather")){if(h.ticks%10===0)console.info("WEATHER_DECK_WAIT",!!report,!!history,report?.width,history?.width,report&&h.check(report,"weather"),history&&h.check(history,"weather"),s.notifications.count);return;}
+            if(!report||!history||!h.check(report,"weather")||!h.check(history,"weather")||!h.checkForecast(report)||!h.checkForecast(history)){if(h.ticks%10===0)console.info("WEATHER_DECK_WAIT",!!report,!!history,report?.width,history?.width,report&&h.check(report,"weather"),history&&h.check(history,"weather"),s.notifications.count);return;}
             const rows=[];for(let i=0;i<s.notifications.count;i++)if(s.notifications.get(i).sourceId==="weather-brief")rows.push(s.notifications.get(i));
             if(rows.length!==1||rows[0].metrics.weatherCode!==296||rows[0].metrics.temperatureF!==71){h.fail("typed actual producer receipt");return;}
             h.capture(report.parent.parent.parent,"weather-popup-normal",2);return;}
-        if(h.step===2){const i=h.deck(hub,"hubWeatherDeck","weather");if(!h.check(i,"weather")){h.fail("normal hub");return;}h.capture(i,"weather-hub-normal",3);return;}
+        if(h.step===2){const i=h.deck(hub,"hubWeatherDeck","weather");if(!h.check(i,"weather")||!h.checkForecast(i)){h.fail("normal hub");return;}h.capture(i,"weather-hub-normal",3);return;}
         if(h.step===3){hub.requestWindowWidth("compact");h.step++;return;}
-        if(h.step===4){const i=h.deck(hub,"hubWeatherDeck","weather");if(!h.check(i,"weather")||hub.width>520){h.fail("compact actual deck");return;}h.capture(i,"weather-hub-compact",5);return;}
+        if(h.step===4){const i=h.deck(hub,"hubWeatherDeck","weather");if(!h.check(i,"weather")||!h.checkForecast(i)||hub.width>520){h.fail("compact actual deck");return;}h.capture(i,"weather-hub-compact",5);return;}
         if(h.step===5){weather.aqi=170;h.step++;return;}
         if(h.step===6){const p=h.deck(popup,"popupWeatherDeck","aqi"),i=h.deck(hub,"hubWeatherDeck","aqi");if(!p||!i||!h.check(p,"aqi")||!h.check(i,"aqi"))return;
             h.capture(p.parent.parent.parent,"weather-aqi-popup",7);return;}
@@ -77,7 +88,7 @@ ShellRoot {
             const i=h.deck(popup,"popupWeatherDeck","weather");if(!i||i.snapshot.temperatureF!==65)return;
             const art=h.e(i,"weatherNotificationConditionArtwork"),therm=h.e(i,"weatherNotificationThermometer"),aqi=h.e(i,"weatherNotificationAqi");
             if(!therm?.available)return;
-            if(i.conditionState.label!=="UNKNOWN CONDITION"||art.available||aqi.text!=="US AQI --"||h.e(i,"weatherNotificationHumidityTrack").visible||h.e(i,"weatherNotificationHumidity").text!=="HUMID --"){h.fail("legacy missing observation code must not infer weather or AQI");return;}
+            if(h.e(i,"weatherNotificationForecastStrip").visible||i.conditionState.label!=="UNKNOWN CONDITION"||art.available||aqi.text!=="US AQI --"||h.e(i,"weatherNotificationHumidityTrack").visible||h.e(i,"weatherNotificationHumidity").text!=="HUMID --"){h.fail("legacy missing observation code must not infer weather or AQI");return;}
             console.info("WEATHER_DECK_PASS actual typed producer, popup/history, large shared condition/thermal/wind, compact, AQI transition and honest legacy fallback");Qt.quit();}
     }}
 }

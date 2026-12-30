@@ -11,6 +11,7 @@ Item {
     required property var snapshot
     property bool compact:false
     readonly property bool weather:snapshot?.kind==="weather"
+    readonly property var forecasts:weather?(snapshot.forecasts??[]):[]
     readonly property bool valid:weather||snapshot?.kind==="aqi"
     readonly property real iconSize:Math.max(38,Math.min(compact?54:66,width*.18))
     readonly property real groupHeight:Math.max(iconSize+4,compact?64:74)
@@ -96,6 +97,40 @@ Item {
                 GohuText{width:parent.width;visible:root.weather;text:root.weather?"PM2.5 "+root.readingText(root.snapshot.pm25,1,"")+"  /  PM10 "+root.readingText(root.snapshot.pm10,1," µg/m³"):"";font.pixelSize:9;color:Colors.cyan;elide:Text.ElideRight}
                 GohuText{width:parent.width;visible:root.weather;text:"AQI LAST AVAILABLE • SEPARATE OBSERVATION";font.pixelSize:8;color:Colors.cyan;elide:Text.ElideRight}
                 GohuText{width:parent.width;visible:root.valid&&!root.weather;text:"REVIEW WEATHER STATION FOR DETAILS";font.pixelSize:9;color:Colors.cyan;elide:Text.ElideRight}
+            }
+        }
+        Column{
+            objectName:"weatherNotificationForecastStrip"
+            visible:root.forecasts.length>0;width:parent.width;spacing:2
+            Rectangle{width:parent.width;height:1;color:Colors.cyan;opacity:.38}
+            GohuText{width:parent.width;text:"UPCOMING FORECAST • LOCAL TIME";font.pixelSize:9;color:Colors.cyan}
+            Row{
+                width:parent.width;spacing:3
+                Repeater{
+                    model:root.forecasts
+                    Rectangle{
+                        id:forecastCard
+                        required property var modelData
+                        required property int index
+                        objectName:"weatherNotificationForecast_"+index
+                        width:(root.width-Math.max(0,root.forecasts.length-1)*3)/Math.max(1,root.forecasts.length);height:59
+                        color:Colors.dark;border.width:1;border.color:Colors.rose
+                        readonly property var forecastState:modelData.weatherCode===null?({icon:"?",label:"UNKNOWN",color:"white"}):Dock.classify({ready:true,errorText:"",nowMs:1,weatherTimeMs:1,weatherCode:modelData.weatherCode,condition:"",aqiReady:false})
+                        readonly property var cycle:({solar:modelData.solar,moonPhase:modelData.moonPhase})
+                        readonly property string artworkMode:Cycle.artworkFor(forecastState,cycle)
+                        Column{
+                            anchors.fill:parent;anchors.margins:3;spacing:1
+                            GohuText{width:parent.width;horizontalAlignment:Text.AlignHCenter;text:modelData.date.slice(5)+" "+modelData.time;font.pixelSize:8;color:Colors.cyan;elide:Text.ElideRight}
+                            Item{
+                                anchors.horizontalCenter:parent.horizontalCenter;width:27;height:27
+                                WeatherCandidateArtwork{id:forecastArt;objectName:"weatherForecastCondition_"+index;anchors.fill:parent;conditionState:forecastCard.forecastState;reading:modelData;cycle:forecastCard.cycle;legacyMode:forecastCard.artworkMode}
+                                WeatherCelestialGlyph{anchors.fill:parent;visible:!forecastArt.available&&forecastCard.artworkMode!=="weather";mode:forecastCard.artworkMode;weatherKind:Cycle.nightKind(forecastCard.forecastState);solar:modelData.solar;moonPhase:modelData.moonPhase;ink:Colors.white}
+                                GohuText{anchors.centerIn:parent;visible:!forecastArt.available&&forecastCard.artworkMode==="weather";text:forecastCard.forecastState.icon;color:Colors.white;font.pixelSize:20}
+                            }
+                            GohuText{objectName:"weatherForecastTemperature_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;text:root.readingText(modelData.temperatureF,0,"°F");font.pixelSize:12;color:Colors.orange}
+                        }
+                    }
+                }
             }
         }
         GohuText{

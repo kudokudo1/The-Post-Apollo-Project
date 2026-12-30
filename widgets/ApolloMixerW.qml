@@ -15,6 +15,7 @@ import "ApolloSongGearCatalog.js" as Gear
 PanelWindow {
     id: mixer
     objectName: "apolloMixerWindow"
+    readonly property string displayName: "Malik’s Song // Apollo Mixer"
     property bool menuOpen: false
     property bool gearDrawerOpen: false
     property var cordLayouts: null
@@ -231,13 +232,13 @@ PanelWindow {
             wideGlowOpacity: 0.10
             managed: true
             tesseractResizeParent: true
-            widgetName: "Apollo Mixer"
-            widgetHeading: "APOLLO MIXER //"
+            widgetName: mixer.displayName
+            widgetHeading: mixer.displayName
             managedHeadingColor: Colors.magenta
             managedDividerColor: Colors.cyan
             tesseractResizeProgress: mixer.sizeTick
             tesseractResizeStops: ChassisSize.levels.map((level, index) => ({ tick: CustomSize.stops[index], label: level.toUpperCase() }))
-            soulExplanation: "Apollo Mixer is the standalone audio mixing panel. It adjusts the current default output and individual live playback streams."
+            soulExplanation: mixer.displayName + " is the standalone audio mixing panel. It adjusts the current default output and individual live playback streams."
             prismExplanation: "Cyan identifies the mixer chassis; magenta identifies its title. Cyan readouts show current output and stream volumes."
             onManagedResizeProgressRequested: tick => mixer.requestSizeTick(tick)
             onManagedCloseRequested: mixer.menuOpen = false

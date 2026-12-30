@@ -249,8 +249,8 @@ DockButton {
         else mixerLoader.active = true;
         return true;
     }
-    Accessible.name: "Volume and Apollo Mixer"
-    Accessible.description: "Left-click to open or close Apollo Mixer. Right-click to mute. Scroll to adjust volume."
+    Accessible.name: "Volume and Malik’s Song // Apollo Mixer"
+    Accessible.description: "Left-click to open or close Malik’s Song // Apollo Mixer. Right-click to mute. Scroll to adjust volume."
 
     onLeftClicked: {
         if (mixerWindow) mixerWindow.toggle();

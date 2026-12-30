@@ -380,6 +380,7 @@ Flickable{
     property real observedHeight:0
     property var resizeAnchor:null
     property string draggingBoard:""
+    readonly property var workspaceBackground:drawingTools?.workspaceBackground??({mode:"grid"})
     property bool displayGrid:false
     property int gridSpacing:16
     property bool pixelGrid:true
@@ -541,6 +542,11 @@ Flickable{
     GohuText{objectName:"soulMaskEditIndicator";parent:view;z:7;visible:view.doc.maskEditing;anchors.left:parent.left;anchors.top:parent.top;anchors.leftMargin:4;anchors.topMargin:view.doc.notice?18:4;width:Math.min(Math.max(0,(parent.width-12)/2),implicitWidth);elide:Text.ElideRight;text:"MASK EDIT // WHITE REVEALS · BLACK HIDES";color:Colors.yellow;font.pixelSize:9}
     GohuText{objectName:"soulTimelapseLiveIndicator";parent:view;z:7;visible:view.doc.timelapseState()!=="off";anchors.right:parent.right;anchors.top:parent.top;anchors.rightMargin:4;anchors.topMargin:astro.sampling?18:4;width:Math.min(Math.max(0,(parent.width-12)/2),implicitWidth);elide:Text.ElideRight;text:view.doc.timelapseState()==="paused-limit"?"TIMELAPSE PAUSED // LIMIT":"● TIMELAPSE "+view.doc.timelapseFrameCount()+" / "+view.doc.timelapseFrameLimit;color:view.doc.timelapseState()==="paused-limit"?Colors.yellow:Colors.rose;font.pixelSize:9}
     GohuText{parent:view;z:6;visible:astro.sampling;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:3;text:astro.notice+(astro.resolvedGuide&&Number.isFinite(astro.resolvedGuide.lat)?" • "+Number(astro.resolvedGuide.lat).toFixed(2)+", "+Number(astro.resolvedGuide.lon).toFixed(2):"");width:Math.min(parent.width-6,implicitWidth);elide:Text.ElideRight;font.pixelSize:9;color:Colors.white;opacity:.8}
+    GohuText{
+        objectName:"soulWorkspaceSkyNotice";parent:view;z:6;anchors.left:parent.left;anchors.bottom:parent.bottom;anchors.margins:4
+        visible:!!workspaceSky.item?.notice;width:Math.min(parent.width-8,implicitWidth);elide:Text.ElideRight
+        text:workspaceSky.item?.notice??"";font.pixelSize:9;color:Colors.cyan
+    }
     WheelHandler{
         id:zoomWheel;parent:view
         target:null;acceptedModifiers:Qt.KeyboardModifierMask
@@ -572,8 +578,19 @@ Flickable{
         parent:view;x:view.renderLeft;y:view.renderTop;width:view.renderWidth;height:view.renderHeight
         rotation:view.paintCamera.rotation;transformOrigin:Item.Center;clip:true
         objectName:"soulVirtualArtboardPaint"
+        Loader{
+            id:workspaceSky;objectName:"soulWorkspaceSkyLoader";anchors.fill:parent
+            active:view.visible&&view.workspaceBackground.mode!=="grid"
+            sourceComponent:SoulWorkspaceSky{
+                backgroundSpec:view.workspaceBackground;camera:view.paintCamera
+                renderLeft:view.renderLeft;renderTop:view.renderTop
+                documentWidth:view.doc.documentWidth;documentHeight:view.doc.documentHeight
+                board:view.doc.selectedBoard
+                boardWidth:board?view.doc.boardWidth(board):0;boardHeight:board?view.doc.boardHeight(board):0
+            }
+        }
         Repeater{
-            model:Math.min(80,Math.ceil(paintLayer.width/view.gridPixels)+3)
+            model:view.workspaceBackground.mode==="grid"?Math.min(80,Math.ceil(paintLayer.width/view.gridPixels)+3):0
             Rectangle{
                 required property int index
                 readonly property real gx:view.firstGridX+index*view.gridPixels
@@ -585,7 +602,7 @@ Flickable{
             }
         }
         Repeater{
-            model:Math.min(80,Math.ceil(paintLayer.height/view.gridPixels)+3)
+            model:view.workspaceBackground.mode==="grid"?Math.min(80,Math.ceil(paintLayer.height/view.gridPixels)+3):0
             Rectangle{
                 required property int index
                 readonly property real gy:view.firstGridY+index*view.gridPixels

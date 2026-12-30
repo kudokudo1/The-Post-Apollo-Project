@@ -1,0 +1,47 @@
+import QtQuick
+import "../components"
+import qs.services.location
+import "SoulAstroObserver.js" as Observer
+
+// Explicit workspace display choice, not the active canvas guide. Only the
+// Astro button action reads the already accepted local CPU++ location.
+Column{
+    id:root
+    objectName:"soulWorkspaceBackgroundSettings"
+    required property var draft
+    signal revealRequested(var item)
+    property string notice:""
+    spacing:3
+    GohuText{width:parent.width;text:"WORKSPACE BACKGROUND // OUTSIDE CANVAS";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
+    Grid{
+        id:choices;width:parent.width;columns:width<270?2:4;spacing:2
+        Repeater{
+            model:[{id:"grid",label:"GRID"},{id:"random",label:"RANDOM SKY"},{id:"fixed",label:"ASTRO FIXED"},{id:"live",label:"ASTRO LIVE"}]
+            SoulSettingsModeButton{
+                id:button
+                required property var modelData
+                objectName:"soulWorkspaceBackground_"+modelData.id
+                width:(choices.width-(choices.columns-1)*choices.spacing)/choices.columns;height:25
+                textOnly:true;labelFontSize:9;labelText:modelData.label;selected:root.draft.workspaceBackground.mode===modelData.id
+                activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                onActiveFocusChanged:if(activeFocus)root.revealRequested(button)
+                function choose(){
+                    const mode=modelData.id;
+                    if(mode==="grid"||mode==="random"){root.draft.setWorkspaceBackground({mode:mode});root.notice="";return;}
+                    if(mode==="live"){root.draft.setWorkspaceBackground({mode:"live",observer:"cpu"});root.notice="FOLLOWS ACCEPTED CPU++ LOCATION WHEN WORKSPACE VISIBLE";return;}
+                    const place=Observer.admittedPlace(PlaceRegistry.storageState,PlaceRegistry.effectivePlace);
+                    if(!place){root.notice="CPU++ LOCATION UNAVAILABLE // FIXED NOT CHANGED";return;}
+                    const guide=Observer.draftGuide("fixed",place,new Date().toISOString().slice(0,19));
+                    if(root.draft.setWorkspaceBackground(guide))root.notice="PINNED ACCEPTED CPU++ LOCATION AND UTC IN LOCAL WORKSPACE";
+                }
+                onTriggered:choose()
+                Keys.onReturnPressed:choose()
+                Keys.onSpacePressed:choose()
+            }
+        }
+    }
+    SelectableGohuText{
+        objectName:"soulWorkspaceBackgroundStatus";width:parent.width;wrapMode:Text.Wrap;font.pixelSize:9;color:Colors.cyan
+        text:root.notice|| (root.draft.workspaceBackground.mode==="fixed"?"FIXED LOCAL OBSERVER • "+root.draft.workspaceBackground.utc+" UTC":root.draft.workspaceBackground.mode==="live"?"LIVE CPU++ OBSERVER REFERENCE // NO COORDINATES COPIED":"GRID OR PROCEDURAL STARS; ASTRO FIXED PINS ACCEPTED CPU++ LOCATION AND UTC; LIVE FOLLOWS CPU++.")
+    }
+}

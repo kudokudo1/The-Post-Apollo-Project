@@ -9,6 +9,7 @@ Column{
     required property var doc
     spacing:3
     property bool draftOnly:false
+    property bool settingsBorders:false
     property string objectPrefix:"soulSkyGuide"
     property string mode:draftOnly?"random":doc?.selectedBoard?.skyGuide?.mode??"random"
     property string notice:""
@@ -66,9 +67,9 @@ Column{
         columns:panel.draftOnly&&width<280?2:4
         Repeater{
             model:[{id:"random",label:"RANDOM"},{id:"checker",label:"CHECKER"},{id:"fixed",label:"ASTRO FIXED"},{id:"live",label:"ASTRO LIVE"}]
-            ModeButton{
+            SoulSettingsModeButton{
                 required property var modelData
-                objectName:panel.objectPrefix+"Mode_"+modelData.id;width:(guideModes.width-(guideModes.columns-1)*guideModes.spacing)/guideModes.columns;height:24;textOnly:true;labelFontSize:9;bordered:panel.draftOnly
+                objectName:panel.objectPrefix+"Mode_"+modelData.id;width:(guideModes.width-(guideModes.columns-1)*guideModes.spacing)/guideModes.columns;height:24;textOnly:true;labelFontSize:9;bordered:panel.draftOnly||panel.settingsBorders;idleBorderGlowEnabled:panel.settingsBorders
                 labelText:modelData.label;selected:panel.mode===modelData.id
                 onTriggered:{panel.mode=modelData.id;if(["random","checker"].includes(panel.mode)&&!panel.draftOnly){panel.doc.setSkyGuide(panel.mode);panel.notice=panel.mode==="random"?"RANDOM GUIDE":"CHECKERBOARD GUIDE";}}
             }
@@ -77,8 +78,8 @@ Column{
     Grid{
         id:observerModes;width:parent.width;height:implicitHeight;spacing:2;visible:["fixed","live"].includes(panel.mode)
         columns:panel.draftOnly&&width<205?1:2
-        ModeButton{objectName:panel.objectPrefix+"Observer_manual";width:(observerModes.width-(observerModes.columns-1)*observerModes.spacing)/observerModes.columns;height:24;textOnly:true;bordered:panel.draftOnly;labelText:"MANUAL OBSERVER";labelFontSize:9;selected:panel.observer==="manual";onTriggered:{panel.observer="manual";panel.cpuRequested=false;panel.notice="";}}
-        ModeButton{objectName:panel.objectPrefix+"Observer_cpu";width:(observerModes.width-(observerModes.columns-1)*observerModes.spacing)/observerModes.columns;height:24;textOnly:true;bordered:panel.draftOnly;labelText:"USE CPU++ LOCATION";labelFontSize:9;selected:panel.observer==="cpu";onTriggered:{panel.observer="cpu";panel.cpuRequested=true;panel.notice="";}}
+        SoulSettingsModeButton{objectName:panel.objectPrefix+"Observer_manual";width:(observerModes.width-(observerModes.columns-1)*observerModes.spacing)/observerModes.columns;height:24;textOnly:true;bordered:panel.draftOnly||panel.settingsBorders;idleBorderGlowEnabled:panel.settingsBorders;labelText:"MANUAL OBSERVER";labelFontSize:9;selected:panel.observer==="manual";onTriggered:{panel.observer="manual";panel.cpuRequested=false;panel.notice="";}}
+        SoulSettingsModeButton{objectName:panel.objectPrefix+"Observer_cpu";width:(observerModes.width-(observerModes.columns-1)*observerModes.spacing)/observerModes.columns;height:24;textOnly:true;bordered:panel.draftOnly||panel.settingsBorders;idleBorderGlowEnabled:panel.settingsBorders;labelText:"USE CPU++ LOCATION";labelFontSize:9;selected:panel.observer==="cpu";onTriggered:{panel.observer="cpu";panel.cpuRequested=true;panel.notice="";}}
     }
     GuideLabel{
         objectName:panel.objectPrefix+"CpuLocationStatus";width:parent.width;visible:["fixed","live"].includes(panel.mode)&&panel.observer==="cpu"
@@ -113,7 +114,7 @@ Column{
     Row{
         width:parent.width;height:24;spacing:2;visible:!panel.draftOnly&&["fixed","live"].includes(panel.mode)
         GuideLabel{width:Math.max(0,parent.width-86);height:parent.height;text:panel.mode==="fixed"?"PIN SELECTED UTC":"UPDATE EVERY MINUTE";font.pixelSize:9;color:Colors.white;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
-        ModeButton{objectName:"soulSkyGuideApply";width:84;height:24;textOnly:true;labelText:"APPLY";labelFontSize:10
+        SoulSettingsModeButton{objectName:"soulSkyGuideApply";width:84;height:24;textOnly:true;bordered:panel.settingsBorders;idleBorderGlowEnabled:panel.settingsBorders;labelText:"APPLY";labelFontSize:10
             onTriggered:{
                 const value=panel.draftGuide();
                 if(!value||!panel.doc.setSkyGuide(value.mode,value.lat,value.lon,value.utc,value.observer??"manual"))panel.notice="INVALID OBSERVER";

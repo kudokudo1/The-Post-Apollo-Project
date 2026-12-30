@@ -5,6 +5,7 @@ Item {
     id:editor
     objectName:"soulHotkeysPage"
     required property var draft
+    property bool settingsBorders:false
     property string editingRow:""
     property var pendingShare:null
     property string captureNotice:""
@@ -92,10 +93,10 @@ Item {
                         id:actions
                         anchors.right:parent.right;spacing:3;height:25
                         y:entry.narrow?title.height+1:0
-                        ModeButton{
+                        SoulSettingsModeButton{
                             objectName:"soulHotkeyCapture_"+entry.modelData.id
                             width:entry.keyWidth;height:actions.height;textOnly:true
-                            bordered:false;labelFontSize:9
+                            bordered:editor.settingsBorders;idleBorderGlowEnabled:editor.settingsBorders;labelFontSize:9
                             labelText:editor.editingRow===entry.modelData.id?"PRESS KEYS":entry.modelData.chord
                             selected:editor.editingRow===entry.modelData.id
                             enabled:!entry.modelData.locked
@@ -104,9 +105,9 @@ Item {
                             onTriggered:editor.beginCapture(entry.modelData.id)
                             onActiveFocusChanged:if(activeFocus)list.reveal(entry)
                         }
-                        ModeButton{
+                        SoulSettingsModeButton{
                             objectName:"soulHotkeyReset_"+entry.modelData.id
-                            width:entry.resetWidth;height:actions.height;textOnly:true;bordered:false
+                            width:entry.resetWidth;height:actions.height;textOnly:true;bordered:editor.settingsBorders;idleBorderGlowEnabled:editor.settingsBorders
                             labelFontSize:8;labelText:entry.modelData.locked?"FIXED":"RESET"
                             enabled:!entry.modelData.locked&&entry.modelData.customized
                             activeFocusOnTab:enabled
@@ -145,21 +146,21 @@ Item {
         Row{
             width:parent.width;height:visible?25:0;spacing:3
             visible:editor.capturing
-            ModeButton{
+            SoulSettingsModeButton{
                 objectName:"soulHotkeyConfirmShare";width:(parent.width-3)/2;height:parent.height
-                textOnly:true;labelText:"SHARE / CYCLE";labelFontSize:9;bordered:false
+                textOnly:true;labelText:"SHARE / CYCLE";labelFontSize:9;bordered:editor.settingsBorders;idleBorderGlowEnabled:editor.settingsBorders
                 enabled:editor.pendingShare!==null
                 onTriggered:editor.acceptShare()
             }
-            ModeButton{
+            SoulSettingsModeButton{
                 objectName:"soulHotkeyCancel";width:(parent.width-3)/2;height:parent.height
-                textOnly:true;labelText:"CANCEL";labelFontSize:9;bordered:false
+                textOnly:true;labelText:"CANCEL";labelFontSize:9;bordered:editor.settingsBorders;idleBorderGlowEnabled:editor.settingsBorders
                 onTriggered:editor.cancelCapture()
             }
         }
-        ModeButton{
+        SoulSettingsModeButton{
             objectName:"soulHotkeysResetAll";width:parent.width;height:28
-            textOnly:true;bordered:false;labelText:"RESET ALL TO ORIGINAL";labelFontSize:10
+            textOnly:true;bordered:editor.settingsBorders;idleBorderGlowEnabled:editor.settingsBorders;labelText:"RESET ALL TO ORIGINAL";labelFontSize:10
             onTriggered:{editor.cancelCapture();editor.draft.resetAll();}
         }
     }

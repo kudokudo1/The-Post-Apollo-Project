@@ -51,10 +51,25 @@ function locks(value){
     }
     return result
 }
+// Workspace-only background spec. A live CPU++ source is a reference
+// (no coordinates copied). Fixed explicitly pins accepted coordinates/time.
+function background(value){
+    if(exact(value,["mode"])&&["grid","random"].includes(value.mode))return {mode:value.mode}
+    if(exact(value,["mode","observer"])&&value.mode==="live"&&value.observer==="cpu")return {mode:"live",observer:"cpu"}
+    if(!exact(value,["mode","observer","lat","lon","utc"])||value.mode!=="fixed"||value.observer!=="cpu"||
+       !Number.isFinite(value.lat)||!Number.isFinite(value.lon)||Math.abs(value.lat)>90||Math.abs(value.lon)>180||
+       typeof value.utc!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(value.utc))return null
+    var d=new Date(value.utc+"Z")
+    if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,19)!==value.utc)return null
+    return {mode:"fixed",observer:"cpu",lat:value.lat,lon:value.lon,utc:value.utc}
+}
 function normalize(value){
     // Earlier v1 records predate lock flags. Absence means all unlocked.
-    // New records admit exactly one optional field; no unknown data.
-    if(!(exact(value,keys)||exact(value,keys.concat(["boundaryLocks"])))||value.version!==VERSION)return null
+    // Earlier v1 records also predate workspace backgrounds. Admit only
+    // the two documented optional fields, with their own strict schemas.
+    if(!value||value.version!==VERSION||![keys,keys.concat(["boundaryLocks"]),keys.concat(["workspaceBackground"]),keys.concat(["boundaryLocks","workspaceBackground"])].some(k=>exact(value,k)))return null
+    var workspaceBackground=background(Object.prototype.hasOwnProperty.call(value,"workspaceBackground")?value.workspaceBackground:{mode:"grid"})
+    if(!workspaceBackground)return null
     var boundaryLocks=locks(Object.prototype.hasOwnProperty.call(value,"boundaryLocks")?value.boundaryLocks:{})
     if(!boundaryLocks)return null
     // Old v1 layouts may contain the now-retired redundant close tool in any
@@ -78,7 +93,7 @@ function normalize(value){
     if(!placements||!visibility||!extents||!panePlacements||!paneVisibility||!paneWeights||!paneExtents||!paneModes||!scrollbarModes)return null
     if(panes.reduce((sum,k)=>sum+paneWeights[k],0)!==3000)return null
     if(typeof value.hideSingleTab!=="boolean"||typeof value.autoHideTabs!=="boolean"||!["always","fade","overflow"].includes(value.pane6ListScrollbarMode))return null
-    return {version:VERSION,placements:placements,visibility:visibility,extents:extents,panePlacements:panePlacements,paneVisibility:paneVisibility,paneWeights:paneWeights,paneExtents:paneExtents,paneModes:paneModes,scrollbarModes:scrollbarModes,hideSingleTab:value.hideSingleTab,autoHideTabs:value.autoHideTabs,pane6ListScrollbarMode:value.pane6ListScrollbarMode,boundaryLocks:boundaryLocks}
+    return {version:VERSION,placements:placements,visibility:visibility,extents:extents,panePlacements:panePlacements,paneVisibility:paneVisibility,paneWeights:paneWeights,paneExtents:paneExtents,paneModes:paneModes,scrollbarModes:scrollbarModes,hideSingleTab:value.hideSingleTab,autoHideTabs:value.autoHideTabs,pane6ListScrollbarMode:value.pane6ListScrollbarMode,boundaryLocks:boundaryLocks,workspaceBackground:workspaceBackground}
 }
 function encode(value){
     var normalized=normalize(value)
@@ -90,4 +105,4 @@ function decode(text){
     if(typeof text!=="string"||text.length>MAX_TEXT||!text.trim())return null
     try{return normalize(JSON.parse(text))}catch(error){return null}
 }
-if(typeof module!=="undefined")module.exports={normalize,encode,decode,MAX_TEXT,railBoundaryKey,paneEndBoundaryKey,splitterBoundaryKey,validBoundaryKey}
+if(typeof module!=="undefined")module.exports={normalize,encode,decode,MAX_TEXT,background,railBoundaryKey,paneEndBoundaryKey,splitterBoundaryKey,validBoundaryKey}

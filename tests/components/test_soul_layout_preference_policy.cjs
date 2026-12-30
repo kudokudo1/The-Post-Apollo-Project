@@ -10,7 +10,7 @@ const defaults={
  paneWeights:{1:1000,2:500,3:250,4:250,5:250,6:750},
  paneExtents:{1:480,2:null,3:null,4:null,5:null,6:null},
  paneModes:{1:1,2:1,3:1,4:1,5:1,6:1},
- scrollbarModes:{vertical:'always',horizontal:'always'},hideSingleTab:false,autoHideTabs:false,pane6ListScrollbarMode:'overflow',boundaryLocks:{}
+ scrollbarModes:{vertical:'always',horizontal:'always'},hideSingleTab:false,autoHideTabs:false,pane6ListScrollbarMode:'overflow',boundaryLocks:{},workspaceBackground:{mode:'grid'}
 }
 const a=clone(defaults);a.extents['upper-2']=100;a.extents['left-inner']=180;a.visibility['right-outer']=false
 a.placements['upper-1']=['settings','artboard'];a.placements['right-inner']=['help','show-all'];a.placements['upper-2']=[]
@@ -85,3 +85,12 @@ assert.equal(p.normalize(customPane).visibility["upper-2"],true)
 const manuallyEnabled=clone(defaults);manuallyEnabled.visibility["upper-2"]=true
 assert.deepEqual(p.normalize(manuallyEnabled),manuallyEnabled)
 console.log("SOUL_LAYOUT_UPPER_TWO_PASS hide only obsolete default row; preserve custom populated and explicitly enabled empty rows")
+
+const beforeBackground=clone(defaults);delete beforeBackground.workspaceBackground;assert.deepEqual(p.normalize(beforeBackground),defaults)
+for(const mode of [{mode:'random'},{mode:'live',observer:'cpu'},{mode:'fixed',observer:'cpu',lat:12.345,lon:-54.321,utc:'2026-12-30T12:34:56'}]){
+ const d=clone(defaults);d.workspaceBackground=mode;assert.deepEqual(p.decode(p.encode(d)),d)
+}
+for(const value of [null,{mode:'live',observer:'cpu',lat:1},{mode:'random',uri:'external'},{mode:'fixed',observer:'cpu',lat:91,lon:0,utc:'2026-12-30T12:34:56'},{mode:'fixed',observer:'cpu',lat:0,lon:0,utc:'2026-02-30T00:00:00'}]){
+ const d=clone(defaults);d.workspaceBackground=value;assert.equal(p.normalize(d),null)
+}
+console.log('SOUL_WORKSPACE_BACKGROUND_POLICY_PASS backward-compatible typed local modes, no live coordinate copy, strict fixed UTC/observer')

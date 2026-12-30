@@ -60,23 +60,36 @@ Flickable{
         if(j.runs>32768||j.marks.length>doc.maxDocumentStrokes||JSON.stringify(j.marks).length>780000){cancelRaster(false);doc.notice="RASTER COMPLEXITY LIMIT // NO CHANGE";return false;}
         j.x+=w;if(j.x>=r.bounds.x+r.bounds.width){j.x=r.bounds.x;j.y+=h;}Qt.callLater(()=>{if(rasterJob===j)requestRasterTile(false);});return true;
     }
-    function cancelMerge(clearNotice=true){if(!mergeJob)return false;mergeJob=null;if(sampleBinding?.action==="merge-tile"){sampleBinding=null;if(sampler.busy)sampler.retire();}if(clearNotice)doc.notice="MERGE CANCELLED // NO CHANGE";return true;}
+    property string mergeFeedback:""
+    function showMergeFeedback(){mergeFeedback=doc.notice;mergeFeedbackTimer.restart();}
+    Timer{id:mergeFeedbackTimer;interval:5500;onTriggered:view.mergeFeedback=""}
+    function cancelMerge(clearNotice=true){
+        if(!mergeJob)return false;mergeJob=null;
+        if(sampleBinding?.action==="merge-tile"){sampleBinding=null;if(sampler.busy)sampler.retire();}
+        if(clearNotice){doc.notice="MERGE CANCELLED // NO CHANGE";showMergeFeedback();}
+        return true;
+    }
     function mergeLayers(mode){
-        cancelMerge(false);cancelHit();cancelTiledRegion();cancelBlend();cancelTransformCapture();if(sampler.busy){doc.notice="ARTWORK SAMPLE BUSY";return false;}
-        const r=doc.mergeReceipt(mode);if(!r)return false;const b=doc.selectedBoard;
+        // An accidental second press must not silently restart a valid tiled merge.
+        if(mergeJob)return true;
+        cancelHit();cancelTiledRegion();cancelBlend();cancelTransformCapture();
+        if(sampler.busy){doc.notice="ARTWORK SAMPLE BUSY // MERGE NOT STARTED";showMergeFeedback();return false;}
+        const r=doc.mergeReceipt(mode);
+        if(!r){if(!doc.notice)doc.notice="MERGE NOT AVAILABLE // NO CHANGE";showMergeFeedback();return false;}
+        const b=doc.selectedBoard;
         mergeJob={receipt:r,board:b,layers:doc.layerList(b).filter(l=>r.ids.includes(l.id)),x:0,y:0,marks:[],runs:0,tiles:0};return requestMergeTile();
     }
     function requestMergeTile(){
-        const j=mergeJob;if(!j||!doc.mergeSourceValid(j.receipt)){cancelMerge(false);doc.notice="MERGE SOURCE CHANGED // NO CHANGE";return false;}
-        const r=j.receipt;if(j.y>=r.height){mergeJob=null;return doc.commitMergedLayers(r,j.marks);}
+        const j=mergeJob;if(!j||!doc.mergeSourceValid(j.receipt)){cancelMerge(false);doc.notice="MERGE SOURCE CHANGED // NO CHANGE";showMergeFeedback();return false;}
+        const r=j.receipt;if(j.y>=r.height){mergeJob=null;const ok=doc.commitMergedLayers(r,j.marks);if(!ok&&!doc.notice)doc.notice="MERGE REFUSED // NO CHANGE";showMergeFeedback();return ok;}
         const t={x:j.x,y:j.y,width:Math.min(512,r.width-j.x),height:Math.min(512,r.height-j.y)},token=++sampleSequence;
         sampleBinding={action:"merge-tile",token:token,tile:t};doc.notice="MERGING ACTUAL PIXELS // TILE "+(j.tiles+1);
-        if(!sampler.start(token,j.board,j.layers,t.width,t.height,r.mode==="visible",t.x,t.y)){cancelMerge(false);doc.notice="MERGE SAMPLE REFUSED // NO CHANGE";return false;}return true;
+        if(!sampler.start(token,j.board,j.layers,t.width,t.height,r.mode==="visible",t.x,t.y)){cancelMerge(false);doc.notice="MERGE SAMPLE REFUSED // NO CHANGE";showMergeFeedback();return false;}return true;
     }
     function acceptMergeTile(t,rgba,w,h){
-        const j=mergeJob;if(!j||!doc.mergeSourceValid(j.receipt)||w!==t.width||h!==t.height){cancelMerge(false);doc.notice="MERGE SOURCE CHANGED // NO CHANGE";return false;}
-        const result=MergeTile.encode(rgba,w,h,t.x,t.y);if(!result.ok){cancelMerge(false);doc.notice=result.reason+" // NO CHANGE";return false;}
-        if(result.mark){j.marks.push(result.mark);j.runs+=result.mark.runs.length;if(j.runs>32768||j.marks.length>doc.maxDocumentStrokes||JSON.stringify(j.marks).length>780000){cancelMerge(false);doc.notice="MERGE RASTER COMPLEXITY LIMIT // NO CHANGE";return false;}}
+        const j=mergeJob;if(!j||!doc.mergeSourceValid(j.receipt)||w!==t.width||h!==t.height){cancelMerge(false);doc.notice="MERGE SOURCE CHANGED // NO CHANGE";showMergeFeedback();return false;}
+        const result=MergeTile.encode(rgba,w,h,t.x,t.y);if(!result.ok){cancelMerge(false);doc.notice=result.reason+" // NO CHANGE";showMergeFeedback();return false;}
+        if(result.mark){j.marks.push(result.mark);j.runs+=result.mark.runs.length;if(j.runs>32768||j.marks.length>doc.maxDocumentStrokes||JSON.stringify(j.marks).length>780000){cancelMerge(false);doc.notice="MERGE RASTER COMPLEXITY LIMIT // NO CHANGE";showMergeFeedback();return false;}}
         j.tiles++;j.x+=w;if(j.x>=j.receipt.width){j.x=0;j.y+=h;}Qt.callLater(()=>{if(mergeJob===j)requestMergeTile();});return true;
     }
     function cancelBlend(){doc.pendingBlend=null;if(sampleBinding?.action==="blend-brush"){sampleBinding=null;if(sampler.busy)sampler.retire();}}
@@ -293,9 +306,9 @@ Flickable{
             else if(receipt.action==="bucket")view.doc.bucket(rgba,w,h,receipt.x,receipt.y,view.drawingTools.colorDraft.selectedHex,receipt.opacity,view.drawingTools.colorDraft.selectedAlpha===0);
             else {const i=Sample.pixelIndex(receipt.tile,rgba,w,h);if(i<0){view.doc.notice="POINT SAMPLE RECEIPT MISMATCH";return;}if(view.drawingTools.colorDraft.sampleRgba(rgba[i],rgba[i+1],rgba[i+2],rgba[i+3]))view.drawingTools.finishTemporaryEyedropper();}
         }
-        onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){if(view.sampleBinding.rightSerial){view.sampleBinding=null;view.pumpRightEye();return;}const tiled=view.sampleBinding.action==="region-tile",hit=view.sampleBinding.action==="select-hit",merge=view.sampleBinding.action==="merge-tile",raster=view.sampleBinding.action==="raster-tile";view.sampleBinding=null;if(tiled)view.cancelTiledRegion();if(hit)view.cancelHit();if(merge)view.cancelMerge(false);if(raster)view.cancelRaster(false);view.doc.notice=reason;}}
+        onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){if(view.sampleBinding.rightSerial){view.sampleBinding=null;view.pumpRightEye();return;}const tiled=view.sampleBinding.action==="region-tile",hit=view.sampleBinding.action==="select-hit",merge=view.sampleBinding.action==="merge-tile",raster=view.sampleBinding.action==="raster-tile";view.sampleBinding=null;if(tiled)view.cancelTiledRegion();if(hit)view.cancelHit();if(merge)view.cancelMerge(false);if(raster)view.cancelRaster(false);view.doc.notice=reason;if(merge)view.showMergeFeedback();}}
     }
-    GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive||view.textActive||view.selectActive||view.doc.transformDraft||view.blendActive||view.mergeJob||view.rasterJob||view.sampleBinding?.action==="selection-capture")&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
+    GohuText{objectName:"soulArtworkOperationNotice";parent:view;z:7;visible:((view.mergeFeedback!==""&&view.mergeFeedback===view.doc.notice)||view.eyedropperActive||view.regionActive||view.textActive||view.selectActive||view.doc.transformDraft||view.blendActive||view.mergeJob||view.rasterJob||view.sampleBinding?.action==="selection-capture")&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
     readonly property bool handActive:drawingTools?.paneOneActiveButton==="3:6"
     readonly property bool blendActive:drawingTools?.paneOneActiveButton==="1:6"
     readonly property bool meshToolActive:drawingTools?.paneOneActiveButton==="1:7"

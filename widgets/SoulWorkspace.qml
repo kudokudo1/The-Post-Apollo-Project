@@ -84,11 +84,18 @@ Item {
             height:implicitHeight;doc:root.artboardDraft
             onTabActivated:id=>{if(root.editorOpen)root.editorRequested(false);}
         }
+        SoulStrokeFaderBand{
+            id:strokeBand;draft:root.draft
+            anchors.left:parent.left;anchors.top:tabBar.bottom;anchors.bottom:parent.bottom
+            anchors.topMargin:2;anchors.bottomMargin:horizontal.reservedExtent+2
+            width:Math.max(0,Math.min(36,central.width*.20))
+        }
         Item{
             id:contentArea
             objectName:"soulWorkspaceViewportArea"
             anchors.fill:parent;anchors.margins:2
             anchors.topMargin:tabBar.height+2
+            anchors.leftMargin:strokeBand.width+2
             anchors.rightMargin:vertical.reservedExtent+2
             anchors.bottomMargin:horizontal.reservedExtent+2
             clip:true

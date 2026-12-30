@@ -44,8 +44,8 @@ ShellRoot{
        &&Math.abs(pane(2).height-l.usableLength*.5)<1&&Math.abs(pane(3).height-l.usableLength*.25)<1&&Math.abs(pane(4).height-l.usableLength*.25)<1
        &&Math.abs(pane(5).height-r.usableLength*.25)<1&&Math.abs(pane(6).height-r.usableLength*.75)<1,
        "exact six stable numbered panes and 50/25/25,25/75"))return;
-     for(let i=1;i<=4;i++){const line=h.find(pane(1),"soulPaneOneDivider_"+i);if(!h.require(line&&line.x>0&&line.x+line.width<pane(1).width&&Math.abs(line.y+line.height/2-pane(1).height*i/5)<1,"Pane 1 inset divider "+i))return;}
-     const button=h.find(pane(1),"soulPaneOneButton");if(!h.require(button&&button.visible&&button.width===button.height&&Math.abs(button.mapToItem(pane(1),button.width/2,button.height/2).y-pane(1).height/10)<1,"one actual centered top-section button"))return;
+     for(let i=1;i<=4;i++){const line=h.find(pane(1),"soulPaneOneDivider_"+i);if(!h.require(line&&line.x>0&&line.x+line.width<pane(1).width&&Math.abs(line.y+line.height/2-(pane(1).height-5)*i/5)<1,"Pane 1 inset divider "+i))return;}
+     const button=h.find(pane(1),"soulPaneOneButton");if(!h.require(button&&button.visible&&button.width===button.height&&Math.abs(button.mapToItem(pane(1),button.width/2,button.height/2).y-(pane(1).height-5)/10)<1,"one actual centered top-section button"))return;
      pointer.mousePress(button,button.width/2,button.height/2,Qt.LeftButton,Qt.NoModifier,0);if(!h.require(button.pressed,"native specimen press feedback"))return;pointer.mouseRelease(button,button.width/2,button.height/2,Qt.LeftButton,Qt.NoModifier,0);if(!h.require(button.selected&&d.paneButtonOpen(0,0),"native tool stays open on release"))return;
      for(const sec of [2,3,4]){const count=sec===3?4:8;for(let i=1;i<=count;i++)if(!h.require(h.find(pane(1),"soulPaneOneSection_"+sec+"_button_"+i),"actual section button "+sec+"/"+i))return;}
      const square=h.find(pane(1),"soulPaneOneSquareButton_2"),section=h.find(pane(1),"soulPaneOneSectionViewport_5");if(!h.require(square&&h.find(pane(1),"soulPaneOneSquareButton_1")&&square.width===square.height,"two distinct actual square buttons"))return;

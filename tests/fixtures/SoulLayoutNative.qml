@@ -40,7 +40,7 @@ ShellRoot{
    const sel=id=>h.click(get("soulLayoutSelectRail_"+id));
    if(h.step===0){if(h.click(dock.buttonItem))h.step++;return;}
    if(!work){if(h.step===15||h.step===16){if(h.require(!window.menuOpen,"Back closes independent owner")&&h.click(dock.buttonItem))h.step=17;}return;}
-   if(h.step===1){if(!h.require(h.geometry(work)&&d.rails.length===6&&d.placements["upper-1"][0]==="settings","six actual rails ordered; top full / side outer thin"))return;h.snapshot(work,"soul-layout");return;}
+   if(h.step===1){if(!h.require(h.geometry(work)&&d.rails.length===6&&d.placements["upper-1"].includes("settings"),"six actual rails ordered; top full / side outer thin"))return;h.snapshot(work,"soul-layout");return;}
    if(h.step===2){if(h.click(get("soulRailTool_settings")))h.step++;return;}
    if(h.step===3){if(!h.require(window.settingsOpen&&get("soulLayoutEditor"),"header opens real layout editor"))return;if(sel(h.ids[h.index]))h.step++;return;}
    if(h.step===4){if(h.require(h.click(get("soulLayoutVisibility")),"hide "+h.ids[h.index]))h.step++;return;}

@@ -22,12 +22,30 @@ QtObject {
     readonly property var panes:[1,2,3,4,5,6]
     readonly property var paneOneCounts:[1,8,4,8,2]
     property string paneOneActiveButton:""
+    property var strokeByTool:({})
+    readonly property string activeStrokeKey:paneOneActiveButton||"workspace"
+    readonly property var activeStroke:strokeFor(activeStrokeKey)
+    function strokeFor(key){return strokeByTool[key]??{thickness:10,opacity:100};}
+    function setStroke(key,kind,value){
+        if(key!=="workspace"&&!/^([0-4]):([0-7])$/.test(key))return false;
+        if(key!=="workspace"){const parts=key.split(":").map(Number);if(!validPaneButton(parts[0],parts[1]))return false;}
+        if(!Number.isInteger(value)||!["thickness","opacity"].includes(kind)||value<0||value>(kind==="thickness"?200:100))return false;
+        const next=copy(strokeByTool),record=copy(strokeFor(key));record[kind]=value;next[key]=record;strokeByTool=next;return true;
+    }
     function validPaneButton(section,index){return Number.isInteger(section)&&Number.isInteger(index)&&section>=0&&section<paneOneCounts.length&&index>=0&&index<paneOneCounts[section];}
     function paneButtonOpen(section,index){return validPaneButton(section,index)&&paneOneActiveButton===section+":"+index;}
     function togglePaneButton(section,index){if(!validPaneButton(section,index))return false;const key=section+":"+index;paneOneActiveButton=paneOneActiveButton===key?"":key;return true;}
     property var panePlacements:defaultPanePlacements()
     property var paneVisibility:defaultPaneVisibility()
     property var paneWeights:defaultPaneWeights()
+    // Explicit independent axial sizes are logical pixels, not normalized
+    // weights. Pane 1 starts shorter, with real free rail space beneath it.
+    property var paneExtents:defaultPaneExtents()
+    function defaultPaneExtents(){return {1:480,2:null,3:null,4:null,5:null,6:null};}
+    function fixedPaneExtent(id){const v=paneExtents[id];return validPane(id)&&Number.isInteger(v)?v:null;}
+    function setPaneExtent(id,value){if(!validPane(id)||!Number.isInteger(value)||value<12||value>4096)return false;const next=copy(paneExtents);next[id]=value;paneExtents=next;return true;}
+    function freezeRailExtents(railId,lengths){const ids=visiblePanes(railId);if(!ids.length||!lengths||!ids.every(id=>Number.isFinite(lengths[id])&&lengths[id]>0))return false;const next=copy(paneExtents);for(const id of ids)next[id]=Math.max(12,Math.min(4096,Math.round(lengths[id])));paneExtents=next;return true;}
+    function resizeFixedPair(railId,first,second,a,b,delta){const ids=visiblePanes(railId),i=ids.indexOf(first);if(i<0||ids[i+1]!==second||!Number.isFinite(delta)||!Number.isInteger(a)||!Number.isInteger(b)||a<12||b<12||fixedPaneExtent(first)+fixedPaneExtent(second)!==a+b)return false;const next=copy(paneExtents),value=Math.max(12,Math.min(a+b-12,a+Math.round(delta)));next[first]=value;next[second]=a+b-value;paneExtents=next;return true;}
     function defaultPanePlacements(){return {"upper-1":[],"upper-2":[],"left-outer":[1],"left-inner":[2,3,4],"right-inner":[5,6],"right-outer":[]};}
     function defaultPaneVisibility(){const result={};for(const id of panes)result[id]=true;return result;}
     function defaultPaneWeights(){return {1:1000,2:500,3:250,4:250,5:250,6:750};}
@@ -65,7 +83,7 @@ QtObject {
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function rail(id){return rails.find(r=>r.id===id)??null;}
     function tool(id){return tools.find(t=>t.id===id)??null;}
-    function defaultPlacements(){return {"upper-1":["settings","artboard"],"upper-2":["back"],"left-outer":[],"left-inner":["workspace"],"right-inner":["show-all"],"right-outer":[]};}
+    function defaultPlacements(){return {"upper-1":["artboard","settings"],"upper-2":["back"],"left-outer":[],"left-inner":["workspace"],"right-inner":["show-all"],"right-outer":[]};}
     function defaultVisibility(){const result={};for(const r of rails)result[r.id]=true;return result;}
     function defaultExtents(){const result={};for(const r of rails)result[r.id]=r.initial;return result;}
     function visibleRail(id){return !!rail(id)&&visibility[id]===true;}
@@ -87,5 +105,5 @@ QtObject {
         const list=toolsFor(target),next=list.indexOf(id)+delta;
         return next>=0&&next<list.length&&moveTool(id,target,next);}
     function showAll(){visibility=defaultVisibility();}
-    function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};panePlacements=defaultPanePlacements();paneVisibility=defaultPaneVisibility();paneWeights=defaultPaneWeights();}
+    function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};panePlacements=defaultPanePlacements();paneVisibility=defaultPaneVisibility();paneWeights=defaultPaneWeights();paneExtents=defaultPaneExtents();}
 }

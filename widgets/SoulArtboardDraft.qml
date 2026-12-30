@@ -169,12 +169,13 @@ QtObject{
     function newSkySeed(){return Math.floor(Math.random()*2147483647)+1;}
     function validSkyGuide(value){
         if(value?.mode==="checker")return Object.keys(value).length===1;
-        if(!value||!["fixed","live"].includes(value.mode)||!Number.isFinite(value.lat)||!Number.isFinite(value.lon)||Math.abs(value.lat)>90||Math.abs(value.lon)>180||typeof value.utc!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(value.utc))return false;
+        if(value?.mode==="live"&&value.observer==="cpu")return Object.keys(value).length===2;
+        if(!value||!["fixed","live"].includes(value.mode)||Object.keys(value).length!==(value.observer==="cpu"&&value.mode==="fixed"?5:4)||("observer" in value&&!(value.mode==="fixed"&&value.observer==="cpu"))||!Number.isFinite(value.lat)||!Number.isFinite(value.lon)||Math.abs(value.lat)>90||Math.abs(value.lon)>180||typeof value.utc!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(value.utc))return false;
         const date=new Date(value.utc+"Z");return Number.isFinite(date.getTime())&&date.toISOString().slice(0,19)===value.utc;
     }
-    function setSkyGuide(mode,lat=0,lon=0,utc=""){
-        const b=selectedBoard;if(!b||!["random","fixed","live","checker"].includes(mode))return false;
-        const value=mode==="checker"?{mode:mode}:{mode:mode,lat:lat,lon:lon,utc:utc};
+    function setSkyGuide(mode,lat=0,lon=0,utc="",observer="manual"){
+        const b=selectedBoard;if(!b||!["random","fixed","live","checker"].includes(mode)||!["manual","cpu"].includes(observer))return false;
+        const value=mode==="checker"?{mode:mode}:observer==="cpu"&&mode==="live"?{mode:mode,observer:"cpu"}:observer==="cpu"&&mode==="fixed"?{mode:mode,observer:"cpu",lat:lat,lon:lon,utc:utc}:{mode:mode,lat:lat,lon:lon,utc:utc};
         if(mode!=="random"&&!validSkyGuide(value))return false;
         const next=copy(boards);if(mode==="random")delete next[b.id].skyGuide;else next[b.id].skyGuide=value;boards=next;return true;
     }

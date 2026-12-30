@@ -1,13 +1,18 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.services.location
+import "SoulAstroObserver.js" as Observer
 
 Item{
     id:root
     visible:false
     required property var guide
     required property bool sampling
-    readonly property string key:guide?JSON.stringify(guide):""
+    readonly property bool linked:guide?.mode==="live"&&guide.observer==="cpu"
+    readonly property var cpuPlace:linked&&sampling?Observer.admittedPlace(PlaceRegistry.storageState,PlaceRegistry.effectivePlace):null
+    readonly property var resolvedGuide:Observer.resolve(guide,cpuPlace)
+    readonly property string key:resolvedGuide?JSON.stringify(resolvedGuide):""
     property string receiptKey:""
     property var stars:[]
     property string notice:""
@@ -15,13 +20,15 @@ Item{
     property var pending:null
     function refresh(){
         if(!sampling||!guide||worker.running||pending)return;
+        if(!resolvedGuide){notice="CPU++ LOCATION UNAVAILABLE";return;}
         const utc=guide.mode==="live"?new Date().toISOString().slice(0,19):guide.utc;
-        pending={key:key,lat:guide.lat,lon:guide.lon,utc:utc};notice="SAMPLING LOCAL ASTROTERM";worker.running=true;
+        pending={key:key,lat:resolvedGuide.lat,lon:resolvedGuide.lon,utc:utc};notice="SAMPLING LOCAL ASTROTERM";worker.running=true;
     }
     onKeyChanged:{stars=[];receiptKey="";sampledUtc="";notice="";Qt.callLater(refresh);}
+    onGuideChanged:if(sampling)Qt.callLater(refresh);
     onSamplingChanged:if(sampling){if(receiptKey!==key||guide?.mode==="live")Qt.callLater(refresh);}
     readonly property bool liveTimerRunning:liveTimer.running
-    Timer{id:liveTimer;objectName:"soulAstroLiveTimer";interval:60000;repeat:true;running:root.sampling&&root.guide?.mode==="live";onTriggered:root.refresh()}
+    Timer{id:liveTimer;objectName:"soulAstroLiveTimer";interval:60000;repeat:true;running:root.sampling&&root.guide?.mode==="live"&&!!root.resolvedGuide;onTriggered:root.refresh()}
     Process{
         id:worker
         command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/soul/astroterm_preview.py")]

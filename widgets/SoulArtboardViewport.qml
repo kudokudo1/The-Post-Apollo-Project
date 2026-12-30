@@ -13,8 +13,30 @@ Flickable{
     readonly property string drawingTool:({"1:0":"pen","1:1":"pencil","1:2":"brush","1:3":"eraser","1:4":"spray","3:1":"line"})[drawingTools?.paneOneActiveButton]??""
     readonly property bool brushActive:drawingTool!==""
     readonly property bool selectActive:drawingTools?.paneOneActiveButton==="3:0"
+    readonly property bool eyedropperActive:drawingTools?.paneOneActiveButton==="3:7"
+    property int sampleSequence:0
+    property var sampleBinding:null
+    function sampleArtwork(host,p){
+        const b=doc.selectedBoard;if(!b||host.modelData!==b.id||sampler.busy)return false;
+        const q=strokeAt(host,p),w=doc.boardWidth(b),h=doc.boardHeight(b),x=Math.floor(q.x),y=Math.floor(q.y);
+        if(x<0||y<0||x>=w||y>=h)return false;
+        const token=++sampleSequence;
+        sampleBinding={token:token,boardId:b.id,signature:JSON.stringify(doc.layerList(b)),width:w,height:h,inkSignature:JSON.stringify([drawingTools.colorDraft.slots,drawingTools.colorDraft.activeSlot]),x:x,y:y,tool:drawingTools.paneOneActiveButton};
+        doc.notice="";if(!sampler.start(token,b,doc.layerList(b),w,h)){sampleBinding=null;doc.notice="ARTWORK SAMPLE LIMITED TO 512×512";return false;}return true;
+    }
+    SoulArtworkSampler{
+        id:sampler;parent:view
+        onCompleted:(token,rgba,w,h)=>{
+            const receipt=view.sampleBinding;view.sampleBinding=null;
+            if(!receipt||receipt.token!==token||view.doc.selectedId!==receipt.boardId||view.drawingTools.paneOneActiveButton!==receipt.tool||JSON.stringify(view.doc.layerList(view.doc.selectedBoard))!==receipt.signature||view.doc.boardWidth(view.doc.selectedBoard)!==receipt.width||view.doc.boardHeight(view.doc.selectedBoard)!==receipt.height||JSON.stringify([view.drawingTools.colorDraft.slots,view.drawingTools.colorDraft.activeSlot])!==receipt.inkSignature)return;
+            const i=(receipt.y*w+receipt.x)*4;
+            view.drawingTools.colorDraft.sampleRgba(rgba[i],rgba[i+1],rgba[i+2],rgba[i+3]);
+        }
+        onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){view.sampleBinding=null;view.doc.notice=reason;}}
+    }
+    GohuText{parent:view;z:7;visible:view.eyedropperActive&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
     readonly property bool handActive:drawingTools?.paneOneActiveButton==="3:6"
-    readonly property string pendingTool:({"1:5":"Effects","1:7":"Mesh Transform","2:0":"Lasso","2:1":"Wand","2:2":"Bucket","2:3":"Gradient","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector","3:7":"Eyedropper"})[drawingTools?.paneOneActiveButton]??""
+    readonly property string pendingTool:({"1:5":"Effects","1:7":"Mesh Transform","2:0":"Lasso","2:1":"Wand","2:2":"Bucket","2:3":"Gradient","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector"})[drawingTools?.paneOneActiveButton]??""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/zoom,(host.y-host.docTop+p.y)/zoom);}
     function startInk(host,p){if(drawingTool!=="eraser"&&drawingTools.colorDraft.selectedAlpha===0)return false;const q=strokeAt(host,p);cancelFlick();forceActiveFocus();return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,drawingTools.activeStroke.thickness,drawingTools.activeStroke.opacity,drawingTool);}
@@ -213,7 +235,7 @@ Flickable{
                         MouseArea{
                             id:grip
                             objectName:"soulArtboardGrip_"+boardHost.modelData
-                            anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true;enabled:!view.brushActive&&!view.handActive&&!view.selectActive&&view.pendingTool===""
+                            anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true;enabled:!view.brushActive&&!view.handActive&&!view.selectActive&&!view.eyedropperActive&&view.pendingTool===""
                             cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
                             property point start:Qt.point(0,0)
                             property point initial:Qt.point(0,0)
@@ -244,6 +266,10 @@ Flickable{
                             }
                             onActiveTranslationChanged:if(active&&drawing)view.addInk(boardHost,centroid.position)
                             onCanceled:{if(drawing)view.doc.cancelStroke();drawing=false;}
+                        }
+                        TapHandler{
+                            enabled:view.eyedropperActive;acceptedButtons:Qt.LeftButton;gesturePolicy:TapHandler.WithinBounds
+                            onTapped:eventPoint=>view.sampleArtwork(boardHost,eventPoint.position)
                         }
                         TapHandler{
                             enabled:view.selectActive;acceptedButtons:Qt.LeftButton;gesturePolicy:TapHandler.WithinBounds

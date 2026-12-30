@@ -12,7 +12,9 @@ Item{
     property string objectPrefix:"soulArtboard"
     property var pendingStroke:null
     clip:true
+    readonly property bool sampleReady:{for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i);if(!item||!item.renderReady)return false;}return true;}
     Repeater{
+        id:layerRepeater
         model:root.layers
         Item{
             id:layerHost
@@ -21,7 +23,9 @@ Item{
             anchors.fill:parent
             visible:modelData.visible
             opacity:modelData.opacity/100
+            readonly property bool renderReady:{if(!visible||opacity===0)return true;for(let i=0;i<images.count;i++){const item=images.itemAt(i);if(!item||item.status!==Image.Ready)return false;}return !strokePaint.active||strokePaint.item?.paintReady===true;}
             Repeater{
+                id:images
                 model:layerHost.modelData.content.filter(mark=>mark.kind==="image")
                 Image{
                     required property var modelData
@@ -45,6 +49,8 @@ Item{
                     objectName:root.objectPrefix+"StrokePaint_"+layerHost.modelData.id
                     anchors.fill:parent
                     renderTarget:Canvas.Image
+                    property bool paintReady:false
+                    onPainted:paintReady=true
                     readonly property var marks:strokePaint.marks
                     readonly property var preview:strokePaint.pending
                     readonly property real scale:root.zoom

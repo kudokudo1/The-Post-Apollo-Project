@@ -67,7 +67,10 @@ function normalize(value){
     // Earlier v1 records predate lock flags. Absence means all unlocked.
     // Earlier v1 records also predate workspace backgrounds. Admit only
     // the two documented optional fields, with their own strict schemas.
-    if(!value||value.version!==VERSION||![keys,keys.concat(["boundaryLocks"]),keys.concat(["workspaceBackground"]),keys.concat(["boundaryLocks","workspaceBackground"])].some(k=>exact(value,k)))return null
+    var variants=[keys];for(var optional of ["boundaryLocks","workspaceBackground","workspaceIssEnabled"])variants=variants.concat(variants.map(k=>k.concat([optional])))
+    if(!value||value.version!==VERSION||!variants.some(k=>exact(value,k)))return null
+    var workspaceIssEnabled=Object.prototype.hasOwnProperty.call(value,"workspaceIssEnabled")?value.workspaceIssEnabled:false
+    if(typeof workspaceIssEnabled!=="boolean")return null
     var workspaceBackground=background(Object.prototype.hasOwnProperty.call(value,"workspaceBackground")?value.workspaceBackground:{mode:"grid"})
     if(!workspaceBackground)return null
     var boundaryLocks=locks(Object.prototype.hasOwnProperty.call(value,"boundaryLocks")?value.boundaryLocks:{})
@@ -93,7 +96,7 @@ function normalize(value){
     if(!placements||!visibility||!extents||!panePlacements||!paneVisibility||!paneWeights||!paneExtents||!paneModes||!scrollbarModes)return null
     if(panes.reduce((sum,k)=>sum+paneWeights[k],0)!==3000)return null
     if(typeof value.hideSingleTab!=="boolean"||typeof value.autoHideTabs!=="boolean"||!["always","fade","overflow"].includes(value.pane6ListScrollbarMode))return null
-    return {version:VERSION,placements:placements,visibility:visibility,extents:extents,panePlacements:panePlacements,paneVisibility:paneVisibility,paneWeights:paneWeights,paneExtents:paneExtents,paneModes:paneModes,scrollbarModes:scrollbarModes,hideSingleTab:value.hideSingleTab,autoHideTabs:value.autoHideTabs,pane6ListScrollbarMode:value.pane6ListScrollbarMode,boundaryLocks:boundaryLocks,workspaceBackground:workspaceBackground}
+    return {version:VERSION,placements:placements,visibility:visibility,extents:extents,panePlacements:panePlacements,paneVisibility:paneVisibility,paneWeights:paneWeights,paneExtents:paneExtents,paneModes:paneModes,scrollbarModes:scrollbarModes,hideSingleTab:value.hideSingleTab,autoHideTabs:value.autoHideTabs,pane6ListScrollbarMode:value.pane6ListScrollbarMode,boundaryLocks:boundaryLocks,workspaceBackground:workspaceBackground,workspaceIssEnabled:workspaceIssEnabled}
 }
 function encode(value){
     var normalized=normalize(value)

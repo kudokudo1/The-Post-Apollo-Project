@@ -13,6 +13,17 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_optional_iss_guide_choice_round_trip(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            board={"version":1,"name":"ISS Guide","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"skyGuide":{"mode":"fixed","lat":-18,"lon":8,"utc":"2026-12-30T19:00:00"},"skyIss":True}
+            entry=call({"operation":"save","source":None,"document":board})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],board)
+            self.assertFalse(call({"operation":"save","source":None,"document":dict(board,skyIss="true")})["ok"])
+
     def test_linked_layer_groups_cold_reopen_and_dormant_singleton(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

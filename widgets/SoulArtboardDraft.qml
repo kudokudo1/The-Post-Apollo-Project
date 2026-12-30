@@ -257,6 +257,12 @@ QtObject{
     readonly property int maxStrokeLayers:8
     readonly property var selectedBoard:board(selectedId)
     function newSkySeed(){return Math.floor(Math.random()*2147483647)+1;}
+    property int issRetrySerial:0
+    function setSkyIss(enabled){
+        const b=selectedBoard;if(!b||typeof enabled!=="boolean"||enabled&&!["fixed","live"].includes(b.skyGuide?.mode))return false;
+        const next=copy(boards);if(enabled)next[b.id].skyIss=true;else delete next[b.id].skyIss;boards=next;return true;
+    }
+    function requestIssRetry(){if(!selectedBoard?.skyIss||!["fixed","live"].includes(selectedBoard.skyGuide?.mode))return false;issRetrySerial++;return true;}
     function validSkyGuide(value){
         if(value?.mode==="checker")return Object.keys(value).length===1;
         if(value?.mode==="live"&&value.observer==="cpu")return Object.keys(value).length===2;
@@ -1104,6 +1110,7 @@ QtObject{
         body.layers=copy(layerList(b));body.selectedLayerId=b.selectedLayerId??"layer-1";body.nextLayerId=b.nextLayerId??2;if(b.layerFolders){body.layerFolders=copy(b.layerFolders);body.nextLayerFolderId=b.nextLayerFolderId??1;body.selectedFolderId=b.selectedFolderId??"";}if(b.layerTags){body.layerTags=copy(b.layerTags);body.nextLayerTagId=b.nextLayerTagId??1;}
         if(Number.isInteger(b.skySeed))body.skySeed=b.skySeed;
         if(b.skyGuide)body.skyGuide=copy(b.skyGuide);
+        if(b.skyIss===true)body.skyIss=true;
         if(Number.isInteger(b.guideOpacity))body.guideOpacity=b.guideOpacity;
         if(Number.isInteger(b.nextTextId))body.nextTextId=b.nextTextId;
         if(Number.isInteger(b.nextLinkGroupId))body.nextLinkGroupId=b.nextLinkGroupId;
@@ -1129,6 +1136,7 @@ QtObject{
         next[id]={id:id,x:b.x,y:b.y,name:b.name,archiveRef:copy(entry.ref)};
         if(Number.isInteger(b.skySeed))next[id].skySeed=b.skySeed;
         if(b.skyGuide)next[id].skyGuide=copy(b.skyGuide);
+        if(b.skyIss===true)next[id].skyIss=true;
         if(Number.isInteger(b.guideOpacity))next[id].guideOpacity=b.guideOpacity;
         if(Number.isInteger(b.nextTextId))next[id].nextTextId=b.nextTextId;
         if(Number.isInteger(b.nextLinkGroupId))next[id].nextLinkGroupId=b.nextLinkGroupId;

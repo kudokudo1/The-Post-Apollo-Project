@@ -24,10 +24,10 @@ Item{
         let guide=null;
         if(background==="guide"){
             const mode=b.skyGuide??null,astro=mode&&["fixed","live"].includes(mode.mode);
-            if(astro&&(!view||view.guideReceiptKey!==JSON.stringify(mode)||!view.guideSampledUtc)){
+            if(astro&&(!view||view.guideReceiptKey!==(view.guideExpectedKey??JSON.stringify(mode))||!view.guideSampledUtc)){
                 notice="NO CURRENT ASTROTERM GUIDE RECEIPT // EXPORT REFUSED";return false;
             }
-            guide={seed:b.skySeed??0,mode:mode,stars:astro?view.guideStars:[],bodies:astro?view.guideBodies:[],coverage:b.guideOpacity??40};
+            guide={seed:b.skySeed??0,mode:mode,stars:astro?view.guideStars:[],bodies:astro?view.guideBodies:[],iss:astro?view.guideIss:null,coverage:b.guideOpacity??40};
         }
         request={board:JSON.parse(JSON.stringify(b)),layers:JSON.parse(JSON.stringify(doc.layerList(b))),guide:guide,
             header:{format:format,width:w,height:h,dpi:b.metadata?.dpi??96,paper:background==="paper"?(b.metadata?.paperColor??"#ffffff"):background==="guide"?String(Colors.black):null,name:doc.label(b.id)}};

@@ -87,6 +87,8 @@ def document(obj):
             try:dt.datetime.fromisoformat(guide["utc"])
             except ValueError:raise Refused("INVALID_UTC")
         common+=("skyGuide",)
+    if "skyIss" in obj:
+        need(type(obj["skyIss"]) is bool,"INVALID_ISS_TRACKER_SETTING");common+=("skyIss",)
     if "guideOpacity" in obj:
         # Every explicit value, including 100 (solid gray), is retained.
         # An absent legacy field remains absent; the shared viewer default is 40.

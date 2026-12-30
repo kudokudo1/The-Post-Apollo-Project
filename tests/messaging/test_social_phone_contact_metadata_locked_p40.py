@@ -117,7 +117,8 @@ class LockedContactMetadataTests(unittest.TestCase):
         self.assertIn('label: "MAKE CALL"', self.detail)
         self.assertIn('label: "REVIEW OUTGOING CALL"', self.pane)
         self.assertIn('label: "CONFIRM CALL"', self.pane)
-        self.assertIn("sendEnabled: false", self.pane)
+        self.assertIn("sendEnabled: phoneReply.canSend", self.pane)
+        self.assertIn("property var phoneReplyHost: null", self.pane)
         self.assertIn('handleStyle: "star"', self.detail)
 
 

@@ -115,7 +115,8 @@ class PhoneContactDetailsTests(unittest.TestCase):
             "phoneReadAdapter.conversations", "contact.primary",
         ):
             self.assertNotIn(forbidden, actions)
-        self.assertIn("sendEnabled: false", self.phone)
+        self.assertIn("sendEnabled: phoneReply.canSend", self.phone)
+        self.assertIn("property var phoneReplyHost: null", self.phone)
 
     def test_detail_panel_does_not_replace_existing_chat_feed_or_call_workspace(self):
         part = self.extract("PhoneContactDetail {", "// Informative, content-free status")

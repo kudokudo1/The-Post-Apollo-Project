@@ -52,7 +52,8 @@ class SocialPhoneProjectionContractTests(unittest.TestCase):
         self.assertIn("    ChatFeed {", pane)
         self.assertIn("phonePane.filteredPhoneConversations : []", pane)
         self.assertIn("phoneReadAdapter.messages : []", pane)
-        self.assertIn("sendEnabled: false", pane)
+        self.assertIn("sendEnabled: phoneReply.canSend", pane)
+        self.assertIn("property var phoneReplyHost: null", pane)
         self.assertNotIn("BlueFerrySocialProjection.py", pane)
         self.assertIn("Social phone link: NOT VERIFIED", pane)
 

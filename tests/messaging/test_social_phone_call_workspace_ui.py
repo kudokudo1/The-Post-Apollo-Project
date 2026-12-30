@@ -98,7 +98,7 @@ class CallWorkspaceUiTests(unittest.TestCase):
             '    ListView {',
             'id: phoneContactList',
             'id: phoneAddressBook',
-            'sendEnabled: false',
+            'sendEnabled: phoneReply.canSend', 'property var phoneReplyHost: null',
             'phonePane.filteredPhoneConversations : []',
             'phoneReadAdapter.messages : []',
             'emptyConversationLabel:',

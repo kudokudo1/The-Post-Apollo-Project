@@ -24,7 +24,8 @@ class HostReleaseGateBoundaryTests(unittest.TestCase):
         self.assertIn("phoneReadAdapter.conversations, messageSearchQuery", self.pane)
         self.assertIn("!personalApproved || personalNeedsExplicitReload", self.pane)
         self.assertIn("phoneReadAdapter.messages : []", self.pane)
-        self.assertIn("sendEnabled: false", self.pane)
+        self.assertIn("sendEnabled: phoneReply.canSend", self.pane)
+        self.assertIn("property var phoneReplyHost: null", self.pane)
         self.assertIn("Social phone link: NOT VERIFIED", self.pane)
 
     def test_model_cannot_grant_sender_or_service_permissions(self):

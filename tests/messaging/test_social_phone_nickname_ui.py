@@ -52,7 +52,8 @@ class PhoneNicknameUiTests(unittest.TestCase):
     def test_still_no_automatic_phone_pairing_or_private_content(self):
         self.assertIn("phonePane.filteredPhoneConversations : []", self.ui)
         self.assertIn("phoneReadAdapter.messages : []", self.ui)
-        self.assertIn("sendEnabled: false", self.ui)
+        self.assertIn("sendEnabled: phoneReply.canSend", self.ui)
+        self.assertIn("property var phoneReplyHost: null", self.ui)
         self.assertNotIn('bluetoothctl remove', self.ui)
         self.assertNotIn('bluetoothctl pair', self.ui)
         self.assertNotIn('LocalStorage', self.ui)

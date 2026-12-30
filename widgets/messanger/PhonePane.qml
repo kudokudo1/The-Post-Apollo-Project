@@ -16,6 +16,24 @@ Rectangle {
     clip: true
 
     property string selectedSection: "MESSAGES"
+    // Existing Personal read does not install this authenticated owner.
+    property var phoneReplyHost: null
+    PhoneAdapters.BlueFerryReplyView {
+        id: phoneReply
+        host: phonePane.phoneReplyHost
+        contextKey: phoneReadAdapter._contextKey
+        conversationId: phoneReadAdapter.selectedConversationId
+        readVisible: phonePane.visible && phonePane.selectedSection === "MESSAGES"
+                     && phonePane.personalApproved && !phonePane.personalNeedsExplicitReload
+                     && phonePane.personalReadStatus === "LOCAL_SNAPSHOT"
+    }
+    Connections {
+        target: phonePane.phoneReplyHost
+        ignoreUnknownSignals: true
+        function onReplyOutcome(operationId, contextKey, conversationId, state) {
+            phoneReply.acceptResult(operationId, contextKey, conversationId, state);
+        }
+    }
     // Search is a local, ephemeral filter of the already approved snapshot,
     // not an API call. Keep separate CONTACTS and MESSAGES queries.
     property string contactSearchQuery: ""
@@ -2803,7 +2821,17 @@ Rectangle {
                       ? phoneContactList.selectedConversation : null
         messages: phonePane.selectedSection === "MESSAGES"
                   ? phoneReadAdapter.messages : []
-        sendEnabled: false
+        // Read permission is not a send grant. Never enable the production
+        // composer until an authenticated Phone owner binds its exact reply port.
+        sendEnabled: phoneReply.canSend
+        scopeId: phoneReply.scope
+        sending: phoneReply.sending
+        sendError: phoneReply.status
+        sendSuccessSerial: phoneReply.successSerial
+        composerPlaceholder: phoneReply.canSend ? "MESSAGE..." : "REPLY LOCKED"
+        onSendRequested: function(conversationId, text) {
+            phoneReply.requestReply(conversationId, text);
+        }
         emptyConversationLabel: phonePane.selectedSection === "CALLS"
                                 ? "PHONE CALLS NOT LINKED"
                                 : phonePane.selectedSection === "CONTACTS"

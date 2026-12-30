@@ -26,7 +26,8 @@ class CallingSetupUiTests(unittest.TestCase):
         self.assertEqual(self.ui.count('id: connectPhoneAction'), 1)
         self.assertIn('    ContactList {', self.ui)
         self.assertIn('    ChatFeed {', self.ui)
-        self.assertIn('sendEnabled: false', self.ui)
+        self.assertIn('sendEnabled: phoneReply.canSend', self.ui)
+        self.assertIn("property var phoneReplyHost: null", self.ui)
         self.assertNotIn('FloatingWindow {', self.ui)
         self.assertNotIn('PanelWindow {', self.ui)
 

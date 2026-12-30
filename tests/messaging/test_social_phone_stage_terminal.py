@@ -81,7 +81,8 @@ class PhoneStageLayoutTests(unittest.TestCase):
         self.assertIn('visible: phonePane.selectedSection === "CALLS"', self.phone)
         self.assertIn('    ContactList {', self.phone)
         self.assertIn('    ChatFeed {', self.phone)
-        self.assertIn('sendEnabled: false', self.phone)
+        self.assertIn('sendEnabled: phoneReply.canSend', self.phone)
+        self.assertIn("property var phoneReplyHost: null", self.phone)
         self.assertIn('phonePane.filteredPhoneConversations : []', self.phone)
         self.assertIn('phoneReadAdapter.messages : []', self.phone)
 

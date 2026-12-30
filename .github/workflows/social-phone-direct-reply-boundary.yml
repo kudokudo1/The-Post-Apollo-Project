@@ -1,0 +1,23 @@
+name: Social PHONE direct reply boundary
+on:
+  pull_request:
+    paths:
+      - 'services/phone/BlueFerryHostReplyPort.py'
+      - 'services/phone/BlueFerryHostReadPort.py'
+      - 'services/messaging/adapters/BlueFerryReplyView.qml'
+      - 'widgets/messanger/PhonePane.qml'
+      - 'tests/phone/test_blueferry*reply*.py'
+      - '.github/workflows/social-phone-direct-reply-boundary.yml'
+permissions:
+  contents: read
+jobs:
+  reply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install PySide6==6.8.3
+      - run: python -B tests/phone/test_blueferry_host_reply_port.py
+      - run: QT_QPA_PLATFORM=offscreen python -B tests/phone/test_blueferry_reply_view_qt.py

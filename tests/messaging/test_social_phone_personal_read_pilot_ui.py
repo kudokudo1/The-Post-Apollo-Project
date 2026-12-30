@@ -50,7 +50,7 @@ class PersonalReadPilotUiContract(unittest.TestCase):
             'conversations: phonePane.selectedSection === "MESSAGES"',
             'phoneReadAdapter.loadMessages(',
             'messages: phonePane.selectedSection === "MESSAGES"',
-            'sendEnabled: false', 'contactCards',
+            'sendEnabled: phoneReply.canSend', 'property var phoneReplyHost: null', 'contactCards',
             'id: personalReadFeedback',
             'text: phonePane.personalReadMessage()',
         ):

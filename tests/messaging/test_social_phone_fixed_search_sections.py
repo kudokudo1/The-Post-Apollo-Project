@@ -57,7 +57,8 @@ class PhoneFixedSearchSections(unittest.TestCase):
             "openPersonalConsent(", "PhoneRememberedRead.py", "network",
         ):
             self.assertNotIn(forbidden, content)
-        self.assertIn("sendEnabled: false", self.pane)
+        self.assertIn("sendEnabled: phoneReply.canSend", self.pane)
+        self.assertIn("property var phoneReplyHost: null", self.pane)
         self.assertIn("conversations: phonePane.selectedSection", self.pane)
         self.assertIn("? phonePane.filteredPhoneConversations : []", self.pane)
         self.assertIn("model: phonePane.contactDirectoryRows", self.pane)

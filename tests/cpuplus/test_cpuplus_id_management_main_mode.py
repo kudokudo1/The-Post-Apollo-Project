@@ -29,7 +29,7 @@ class CpuPlusIdManagementMainModeContracts(unittest.TestCase):
                         "{ width: 1000, height: 834 }",
                         "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width",
                         "implicitHeight: sizeTick === 100",
-                        "id: modeRail", "height: 110",
+                        "id: modeRail", "height: 198",
                         "id: sharedInstrumentPane", "width: 390",
                         "id: targetPane", "width: 260",
                         "id: actuatorPane", "id: settingsLocationPane",
@@ -37,6 +37,15 @@ class CpuPlusIdManagementMainModeContracts(unittest.TestCase):
                         "id: settingsConnectionsOverview"):
             with self.subTest(snippet=snippet):
                 self.assertIn(snippet, CPU)
+        # Check the actual expanded shared rail, not an unrelated height
+        # literal elsewhere in the file. Fluoroscope and real mode row now
+        # share this chassis; preserve the original three work bays.
+        rail = CPU.split("id: modeRail", 1)[1].split("id: modeButtonRow", 1)[0]
+        self.assertIn("height: 198", rail)
+        self.assertIn("anchors.topMargin: 12", rail)
+        self.assertIn("id: cpuPlusFluoroscope", rail)
+        self.assertIn("height: 100", rail)
+        self.assertIn("height: 58", CPU.split("id: modeButtonRow", 1)[1].split("Repeater", 1)[0])
         self.assertIn("TimeSettings.cancelResync()", CPU)
         self.assertIn('selectedModeIndex === 6', CPU)
         self.assertIn('settingsSubMode === "CONNECTIONS"', CPU)

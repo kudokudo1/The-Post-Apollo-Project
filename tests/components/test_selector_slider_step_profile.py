@@ -21,8 +21,9 @@ assert 'readonly property bool horizontalStep: stepMode && (horizontalStepPresen
 assert 'visible: !slider.rangeMode && !slider.nativeHorizontalStep' in slider
 assert 'property bool compactVerticalStep: false' in slider
 assert 'readonly property bool externalStepReadout: horizontalStep || (stepMode && compactVerticalStep)' in slider
-assert 'topMargin: slider.externalStepReadout ? 8 : 38' in slider
-assert 'bottomMargin: slider.externalStepReadout ? 8 : 26' in slider
+assert 'property real compactVerticalRailInset: 8' in slider
+assert 'topMargin: slider.externalStepReadout ? slider.compactVerticalRailInset : 38' in slider
+assert 'bottomMargin: slider.externalStepReadout ? slider.compactVerticalRailInset : 26' in slider
 assert 'preventStealing: slider.horizontalStep' in slider
 assert 'if (!horizontalStep) { event.accepted = false; return; }' in slider
 assert 'property string selectorProfile: "index"' in slider

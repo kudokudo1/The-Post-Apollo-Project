@@ -79,7 +79,11 @@ class ClockVisualCalibrationTests(unittest.TestCase):
         self.assertIn("selectedContentGlowColor: Colors.magenta", ACTION)
         self.assertIn("idleSoftGlowColor: roleColor", ACTION)
         self.assertIn("pressedContentGlowColor: roleColor", ACTION)
-        self.assertIn("wideGlowEnabled: true", ACTION)
+        # Ordinary Clock retains the wide halo; explicitly compact CPU++
+        # Time controls use the shared wash-safe perimeter instead.
+        self.assertIn("property bool compactPerimeter: false", ACTION)
+        self.assertIn("wideGlowEnabled: !compactPerimeter", ACTION)
+        self.assertIn("washSafePerimeter: compactPerimeter || normalFace", ACTION)
         self.assertIn("semanticColor: Colors.yellow", TIMEW)
         self.assertIn("accentColor: semanticColor", RELOAD)
         self.assertIn("property color hoverSurfaceColor: Colors.orange", RELOAD)

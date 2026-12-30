@@ -21,12 +21,14 @@ Item {
     readonly property bool maySaveEffects:archiveReady&&effectsStudioActive&&effectsNameValid&&!effectsCollision&&!effectsDraft?.playing&&!!effectsDraft?.currentDocument
     function saveEffects(){if(!maySaveEffects)return false;return archiveOwner.save({operation:"save-asset",domain:"authoring-effects",displayName:effectsDraft.displayName,draft:effectsDraft.currentDocument,sourceRef:effectsDraft.sourceRef,expected:archiveOwner.snapshot.archiveReceipt});}
     Connections {target:pane.effectsDraft;function onSourceRefChanged(){if(pane.effectsStudioActive){const id=pane.effectsDraft.sourceRef?"effects-asset:"+pane.effectsDraft.sourceRef.id:"effects-studio";pane.previewSelections=Object.assign({},pane.previewSelections,{[pane.previewKey]:id});}}}
-    readonly property bool effectsStudioActive:(selectedModeId==="glow"||selectedModeId==="glitter")&&(selectedSourceId==="effects-studio"||selectedSourceId.startsWith("effects-asset:"))
+    readonly property bool effectsStudioActive:["sound","glow","glitter","wear"].includes(selectedModeId)&&(selectedSourceId==="effects-studio"||selectedSourceId.startsWith("effects-asset:"))
     readonly property bool largeStudio:studioActive||effectsStudioActive
     property var archiveOwner:null
     signal animationStudioRequested()
     signal animationOpenRequested(var ref,string action)
-    readonly property bool studioActive:selectedModeId==="animation"&&(selectedSourceId==="studio"||selectedSourceId.startsWith("animation-asset:"))
+    readonly property bool sourceAnimationActive:selectedModeId==="animation"&&(selectedSourceId.startsWith("sway-")||selectedSourceId==="weather-motion")
+    readonly property bool animationAuthoringActive:selectedModeId==="animation"&&(selectedSourceId==="studio"||selectedSourceId.startsWith("animation-asset:"))
+    readonly property bool studioActive:animationAuthoringActive||sourceAnimationActive
     readonly property var savedAnimations:archiveOwner?.snapshot?.assets?.["authoring-animation"]??[]
     readonly property var selectedAnimation:savedAnimations.find(e=>"animation-asset:"+e.id===selectedSourceId)??null
     readonly property bool archiveReady:!!archiveOwner&&!archiveOwner.busy&&!!archiveOwner.snapshot&&["ready","empty"].includes(archiveOwner.snapshot.userStatus)
@@ -34,12 +36,12 @@ Item {
     readonly property bool nameValid:!!animationDraft&&animationDraft.displayName.trim().length>0&&animationDraft.displayName.length<=96&&!/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(animationDraft.displayName)
     readonly property bool revise:!!animationDraft?.sourceRef&&animationDraft.displayName===animationDraft.sourceName
     readonly property bool nameCollision:!!animationDraft&&(["Animation Studio","SwayPX Default","SwayPX CRT","SwayPX Inherit","Weather module motion"].some(n=>nameKey(n)===nameKey(animationDraft.displayName))||savedAnimations.some(e=>nameKey(e.name)===nameKey(animationDraft.displayName)&&!(revise&&e.id===animationDraft.sourceRef.id)))
-    readonly property bool maySave:archiveReady&&studioActive&&nameValid&&!nameCollision&&!animationDraft?.playing&&!!animationDraft?.currentDocument
+    readonly property bool maySave:archiveReady&&animationAuthoringActive&&nameValid&&!nameCollision&&!animationDraft?.playing&&!!animationDraft?.currentDocument
     function saveAnimation(){if(!maySave)return false;return archiveOwner.save({operation:"save-asset",domain:"authoring-animation",displayName:animationDraft.displayName,draft:animationDraft.currentDocument,sourceRef:animationDraft.sourceRef,expected:archiveOwner.snapshot.archiveReceipt});}
     Connections {
         target:pane.animationDraft
         function onSourceRefChanged(){
-            if(pane.studioActive){
+            if(pane.animationAuthoringActive){
                 const id=pane.animationDraft.sourceRef?"animation-asset:"+pane.animationDraft.sourceRef.id:"studio";
                 pane.previewSelections=Object.assign({},pane.previewSelections,{[pane.previewKey]:id});
             }
@@ -54,7 +56,7 @@ Item {
 
     readonly property var sources: selectedModeId==="animation" ? [
         {id:"studio",name:"Animation Studio",source:"Local keyframe draft",detail:"Author bounded motion tracks; not assigned to events"}
-    ].concat(savedAnimations.map(e=>({id:"animation-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Animation",detail:"Explicit Load to open this exact revision"}))).concat([
+    ].concat(savedAnimations.map(e=>({id:"animation-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Animation",detail:"Direct clean load of exact revision"}))).concat([
         {id:"sway-default",name:"SwayPX Default",source:"SwayPX animation manager / transaction",detail:"Native cubic pop-in/out or geometry motion"},
         {id:"sway-crt",name:"SwayPX CRT",source:"SwayPX transaction / Post Apollo config",detail:"Native CRT Open/Close; Move/Resize use normal geometry"},
         {id:"sway-inherit",name:"SwayPX Inherit",source:"SwayPX global default / event style",detail:"Inherit global Default; not a separate native curve"},
@@ -62,7 +64,8 @@ Item {
     ]) : selectedModeId==="sound" ? [
         {id:"sound-hover",name:"Interface Hover",source:"H7 interface-hover.wav",detail:"Original local PCM 40ms // Hover only; no event assignment"},
         {id:"sound-press",name:"Interface Press",source:"H7 interface-press.wav",detail:"Original local PCM 72ms // Press only; no event assignment"}
-    ] : selectedModeId==="glow" ? [
+        ,{id:"effects-studio",name:"Effects Studio",source:"Local composed effects",detail:"Author and audition sound cues on shared timeline"}
+    ].concat(savedEffects.map(e=>({id:"effects-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Effects",detail:"Exact named effect layers; clock remains local"}))) : selectedModeId==="glow" ? [
         {id:"chassis",name:"Chassis halo",source:"WindowPanelFrame / VisualLanguage",detail:"Steady close + wide chassis lighting"},
         {id:"hash",name:"Text hash",source:"TextHashGlow / VisualLanguage",detail:"Intentional undersampled glyph glow"},
         {id:"prism-border",name:"Prism border",source:"PrismBorderGlow",detail:"Shared spectral perimeter"},
@@ -71,7 +74,7 @@ Item {
     ].concat(savedEffects.map(e=>({id:"effects-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Effects",detail:"Exact named effect layers; clock remains local"}))) : selectedModeId==="glitter" ? [
         {id:"hub-glint",name:"Apollo Hub glint",source:"ApolloHub H6",detail:"Actual Open ornament pulse // 110 + 300 ms"},
         {id:"effects-studio",name:"Effects Studio",source:"Local composed effects",detail:"Same composed effects draft; independent local preview"}
-    ].concat(savedEffects.map(e=>({id:"effects-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Effects",detail:"Exact named effect layers; clock remains local"}))) : []
+    ].concat(savedEffects.map(e=>({id:"effects-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Effects",detail:"Exact named effect layers; clock remains local"}))) : selectedModeId==="wear" ? [{id:"wear-study",name:"Wear Study",source:"Local deterministic material study",detail:"Manual exposure and recovery"},{id:"effects-studio",name:"Effects Studio",source:"Local composed effects",detail:"Timeline wear exposure and recovery"}].concat(savedEffects.map(e=>({id:"effects-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Effects",detail:"Exact named effect layers; clock remains local"}))) : []
     property var previewSelections:({})
     readonly property string previewKey:selectedModeId+"/"+selectedEffectEventId
     onPreviewKeyChanged:if(sampleLoader.item?.resetPreview)sampleLoader.item.resetPreview()
@@ -93,7 +96,7 @@ Item {
         return true;
     }
     property string pendingDirectEffectsId:""
-    onEffectsDraftChanged:if(effectsDraft&&pendingDirectEffectsId===selectedSourceId)tryDirectEffects()
+    onEffectsDraftChanged:{if(effectsDraft&&effectsStudioActive)effectsDraft.select(selectedModeId);if(effectsDraft&&pendingDirectEffectsId===selectedSourceId)tryDirectEffects()}
     function tryDirectEffects(){
         const id=pendingDirectEffectsId,d=effectsDraft;
         if(!id||!d||selectedSourceId!==id)return false;
@@ -108,14 +111,17 @@ Item {
         pendingDirectAnimationId=id.startsWith("animation-asset:")?id:"";
         pendingDirectEffectsId=id.startsWith("effects-asset:")?id:"";
         previewSelections=Object.assign({},previewSelections,{[previewKey]:id});
-        if(id==="studio"||id.startsWith("animation-asset:"))animationStudioRequested();
+        if(selectedModeId==="animation")animationStudioRequested();
         if(id==="effects-studio"||id.startsWith("effects-asset:"))effectsStudioRequested();
-        if(effectsDraft&&effectsStudioActive)effectsDraft.catalogTarget=id;
+        if(effectsDraft&&effectsStudioActive){effectsDraft.catalogTarget=id;effectsDraft.select(selectedModeId);}
         if(pendingDirectEffectsId&&effectsDraft)return tryDirectEffects();
         if(selectedModeId==="animation"&&animationDraft)animationDraft.catalogTarget=id;
         if(pendingDirectAnimationId&&animationDraft)return tryDirectAnimation();
         return true;
     }
+    onSelectedModeIdChanged:Qt.callLater(()=>{if(effectsStudioActive&&effectsDraft)effectsDraft.select(selectedModeId)})
+    function studioEntry(){if(selectedModeId==="animation")return chooseSource("studio");if(selectedModeId==="wear"&&effectsStudioActive)return chooseSource("wear-study");return chooseSource("effects-studio");}
+    function copySourceAnimation(){if(!sourceAnimationActive||!animationDraft?.copyFactory(selectedSourceId,selectedEffectEventId))return false;return chooseSource("studio");}
     readonly property string importNotice:selectedModeId==="sound"
         ?"H7 bundled tones only. No custom local audio import reader."
         :"Declarative effect-profile reader not admitted. No executable QML import."
@@ -126,7 +132,7 @@ Item {
         objectName: "creationStationEffectModeRail"
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.right: parent.right
+        anchors.right: studioButton.left;anchors.rightMargin:3
         height: Math.min(28, pane.height)
         contentWidth: Math.max(width, pane.modes.length*78 + row.spacing*(pane.modes.length-1))
         contentHeight: height
@@ -167,6 +173,12 @@ Item {
             }
         }
     }
+    ModeButton {
+        id:studioButton;objectName:"creationStationFxStudioEntry"
+        anchors.top:parent.top;anchors.right:parent.right;width:62;height:rail.height
+        textOnly:true;labelFontSize:10;labelText:pane.selectedModeId==="wear"&&pane.effectsStudioActive?"STUDY":"STUDIO"
+        selected:pane.largeStudio;onTriggered:pane.studioEntry()
+    }
     CreationStationEffectEventsRail {
         id:eventRail
         anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
@@ -191,13 +203,13 @@ Item {
             readonly property string eventId:pane.selectedEffectEventId
             Loader {
                 anchors.fill:parent
-                active:pane.selectedModeId==="wear"&&!!pane.wearDraft
+                active:pane.selectedModeId==="wear"&&!pane.effectsStudioActive&&!!pane.wearDraft
                 sourceComponent:CreationStationWearPane {
                     draft:pane.wearDraft;eventId:pane.selectedEffectEventId
                 }
             }
             Flickable {
-                visible:pane.selectedModeId!=="wear"
+                visible:pane.selectedModeId!=="wear"||pane.effectsStudioActive
                 id:work
                 objectName:"creationStationFxWorkspace"
                 anchors.fill:parent
@@ -227,7 +239,7 @@ Item {
                         Row {
                             id:animationNameRow
                             objectName:pane.effectsStudioActive?"creationStationEffectsNameRow":"creationStationAnimationNameRow"
-                            visible:pane.studioActive&&!!pane.animationDraft||pane.effectsStudioActive&&!!pane.effectsDraft
+                            visible:pane.animationAuthoringActive&&!!pane.animationDraft||pane.effectsStudioActive&&!!pane.effectsDraft
                             anchors.top:sourceTitle.bottom;anchors.topMargin:2
                             anchors.left:parent.left;anchors.right:parent.right
                             height:visible?28:0;spacing:4
@@ -287,7 +299,7 @@ Item {
                         CreationStationCatalogActions {
                             id:animationActions
                             objectName:pane.effectsStudioActive?"creationStationEffectsCatalogActions":"creationStationAnimationCatalogActions"
-                            visible:pane.largeStudio;anchors.left:parent.left;anchors.right:parent.right
+                            visible:pane.animationAuthoringActive||pane.effectsStudioActive;anchors.left:parent.left;anchors.right:parent.right
                             anchors.bottom:animationStatus.top;anchors.bottomMargin:2
                             actionPrefix:pane.effectsStudioActive?"creationStationEffectsCatalog":"creationStationAnimationCatalog"
                             fitLongCaptions:true
@@ -304,7 +316,7 @@ Item {
                         }
                         GohuText {
                             id:animationStatus
-                            visible:pane.largeStudio
+                            visible:pane.animationAuthoringActive||pane.effectsStudioActive
                             anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                             height:visible?23:0;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight
                             text:pane.archiveOwner?.busy?"WORKING…":!pane.archiveReady?"ARCHIVE UNAVAILABLE":(pane.effectsStudioActive?pane.effectsCollision:pane.nameCollision)?"NAME EXISTS":(pane.effectsStudioActive?pane.effectsDraft?.notice:pane.animationDraft?.notice)??"LOCAL DRAFT"
@@ -331,7 +343,7 @@ Item {
                         Loader {
                             anchors.fill:parent
                             active:pane.studioActive&&!!pane.animationDraft
-                            sourceComponent:CreationStationAnimationStudio {draft:pane.animationDraft}
+                            sourceComponent:CreationStationAnimationStudio {draft:pane.animationDraft;sourceId:pane.sourceAnimationActive?pane.selectedSourceId:"";eventId:pane.selectedEffectEventId;onCopyRequested:pane.copySourceAnimation()}
                         }
                         Loader {
                             anchors.fill:parent
@@ -361,59 +373,12 @@ Item {
                             Loader {
                                 id:sampleLoader
                                 anchors.fill:parent
-                                sourceComponent:pane.selectedSourceId.startsWith("sway-")?swaySample:
-                                    pane.selectedSourceId==="weather-motion"?weatherSample:
-                                    pane.selectedSourceId.startsWith("sound-")?soundSample:
+                                sourceComponent:pane.selectedSourceId.startsWith("sound-")?soundSample:
                                     pane.selectedSourceId==="chassis"?chassisSample:
                                     pane.selectedSourceId==="hash"?hashSample:
                                     pane.selectedSourceId==="prism-border"?prismBorderSample:
                                     pane.selectedSourceId==="prism-text"?prismTextSample:
                                     pane.selectedSourceId==="hub-glint"?hubSample:null
-                            }
-                            Component {
-                                id:swaySample
-                                CreationStationFxMotionPreview {
-                                    style:pane.selectedSourceId.slice(5)
-                                    eventId:pane.selectedEffectEventId
-                                }
-                            }
-                            Component {
-                                id:weatherSample
-                                Item {
-                                    function resetPreview(){sampleReading.tempF="48"}
-                                    QtObject {
-                                        id:sampleReading
-                                        property bool ready:true
-                                        property string errorText:""
-                                        property date lastUpdated:new Date()
-                                        property date aqiLastUpdated:new Date()
-                                        property string weatherCode:"0"
-                                        property string condition:"Clear"
-                                        property string windMph:"0"
-                                        property int uvIndex:0
-                                        property bool aqiReady:false
-                                        property string aqiErrorText:""
-                                        property int aqi:-1
-                                        property string localObservationDateTime:""
-                                        property real localObservationAnchorMs:0
-                                        property var dailyForecast:[]
-                                        property string tempF:"48"
-                                    }
-                                    Modules.Weather {
-                                        objectName:"creationStationFxWeatherSpecimen"
-                                        anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter
-                                        width:implicitWidth;height:implicitHeight
-                                        scale:Math.max(0,Math.min(1,(parent.width-48)/Math.max(1,width),parent.height/height))
-                                        transformOrigin:Item.Left
-                                        weatherService:sampleReading
-                                    }
-                                    ActionButton {
-                                        objectName:"creationStationFxWeatherPlay"
-                                        anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
-                                        width:46;height:22;label:"TEST";labelPixelSize:9
-                                        onTriggered:sampleReading.tempF=sampleReading.tempF==="48"?"82":"48"
-                                    }
-                                }
                             }
                             Component {
                                 id:soundSample
@@ -535,7 +500,7 @@ Item {
                             objectName:"creationStationFxImportStatus"
                             anchors.top:importTitle.bottom;anchors.topMargin:3
                             anchors.left:parent.left;anchors.right:parent.right
-                            text:pane.effectsStudioActive?"NAMED EFFECTS // Save layer recipe only. Linked clock and sound arm are session-only. "+pane.importNotice:pane.studioActive?"CUSTOM ANIMATION // named Save/Load only; Combine requires explicit timeline semantics. "+pane.importNotice:pane.importNotice
+                            text:pane.sourceAnimationActive?"SOURCE // Preview in Animation Studio. Source recipe preserved; edit copy only when exactly representable.":pane.effectsStudioActive?"NAMED EFFECTS // Save layer recipe only. Linked clock and sound arm are session-only. "+pane.importNotice:pane.studioActive?"CUSTOM ANIMATION // named Save/Load only; Combine requires explicit timeline semantics. "+pane.importNotice:pane.importNotice
                             color:Colors.cyan;font.pixelSize:10;wrapMode:Text.WordWrap
                         }
                     }

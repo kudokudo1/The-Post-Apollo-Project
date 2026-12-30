@@ -16,10 +16,12 @@ Item {
     readonly property real crtCollapseEnd:.8
     readonly property string resolvedStyle:style==="inherit"?"default":style
     property real progress:0
-    readonly property bool running:motion.running
+    property bool externalClock:false
+    property bool externalRunning:false
+    readonly property bool running:externalClock?externalRunning:motion.running
     function resetPreview(){motion.stop();progress=0;}
-    onStyleChanged:resetPreview()
-    onEventIdChanged:resetPreview()
+    onStyleChanged:if(!externalClock)resetPreview()
+    onEventIdChanged:if(!externalClock)resetPreview()
     function ease(p){const q=1-Math.max(0,Math.min(1,p));return 1-q*q*q;}
     function replay(){resetPreview();motion.start();}
     NumberAnimation {
@@ -28,7 +30,7 @@ Item {
     }
     Item {
         id:field
-        anchors.left:parent.left;anchors.right:play.left;anchors.rightMargin:6
+        anchors.left:parent.left;anchors.right:preview.externalClock?parent.right:play.left;anchors.rightMargin:preview.externalClock?0:6
         anchors.top:parent.top;anchors.bottom:parent.bottom
         clip:true
         readonly property real span:Math.max(0,width-8)
@@ -68,7 +70,8 @@ Item {
     }
     ActionButton {
         id:play
-        objectName:"creationStationFxMotionPlay"
+        visible:!preview.externalClock
+        objectName:preview.externalClock?"creationStationFxMotionInternalPlay":"creationStationFxMotionPlay"
         anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
         width:46;height:22;label:"PLAY";labelPixelSize:9
         onTriggered:preview.replay()

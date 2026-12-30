@@ -173,7 +173,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
         editor=find(sections,"creationStationEffectContent_"+mode)
         assert editor.property("modeId")==mode
         assert find(editor,"creationStationFxCatalog") and find(editor,"creationStationFxPreview") and find(editor,"creationStationFxImport")
-        assert find(editor,"creationStationFxCatalogList").property("count")=={"animation":5,"sound":2,"glow":5,"glitter":2}[mode]
+        assert find(editor,"creationStationFxCatalogList").property("count")=={"animation":5,"sound":3,"glow":5,"glitter":2}[mode]
         assert not sections.property("importAvailable")
         assert editor.property("eventId")==frame.property("selectedEffectEventId")
         assert editor.mapToScene(QPointF(0,0)).y()>=fx_rail.mapToScene(QPointF(0,fx_rail.height())).y()+8
@@ -252,7 +252,13 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     artwork=[r for r in rows if r["group"]=="artwork"]
     assert len(artwork)>=20
     for row in artwork:
-        assert QSvgRenderer(str(ROOT/"assets"/row["path"])).isValid(),row
+        if row.get("path"):
+            assert QSvgRenderer(str(ROOT/"assets"/row["path"])).isValid(),row
+        else:
+            # Actual native component specimens added by the visual inventory.
+            assert row.get("specimen") in ("bottles","toolbox","combi","thermal","volume","weather"),row
+            assert row.get("source") and (ROOT/row["source"]).is_file(),row
+            if row["specimen"]=="weather":assert row.get("expectedCandidate") and row.get("reading"),row
     assert icon_draft.property("selectedId")=="chair"
     assert art.property("previewReady")
     p=art.mapToScene(QPointF(0,0))

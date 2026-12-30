@@ -24,7 +24,7 @@ Column{
             model:[{id:"random",label:"RANDOM"},{id:"checker",label:"CHECKER"},{id:"fixed",label:"ASTRO FIXED"},{id:"live",label:"ASTRO LIVE"}]
             ModeButton{
                 required property var modelData
-                objectName:panel.objectPrefix+"Mode_"+modelData.id;width:(panel.width-6)/4;height:24;textOnly:true;labelFontSize:9
+                objectName:panel.objectPrefix+"Mode_"+modelData.id;width:(panel.width-6)/4;height:24;textOnly:true;labelFontSize:9;bordered:panel.draftOnly
                 labelText:modelData.label;selected:panel.mode===modelData.id
                 onTriggered:{panel.mode=modelData.id;if(["random","checker"].includes(panel.mode)&&!panel.draftOnly){panel.doc.setSkyGuide(panel.mode);panel.notice=panel.mode==="random"?"RANDOM GUIDE":"CHECKERBOARD GUIDE";}}
             }
@@ -33,17 +33,26 @@ Column{
     Row{
         width:parent.width;height:23;spacing:3;visible:["fixed","live"].includes(panel.mode)
         GohuText{width:30;height:parent.height;text:"LAT";font.pixelSize:10;color:Colors.cyan;verticalAlignment:Text.AlignVCenter}
-        TextInput{id:lat;objectName:panel.objectPrefix+"Latitude";width:Math.max(20,(parent.width-78)/2);height:parent.height;text:String(panel.current?.lat??0);color:Colors.white;font.pixelSize:11;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter
-            Rectangle{anchors.fill:parent;z:-1;color:Colors.black;border.color:Colors.orange;border.width:1}}
+        Item{
+            width:Math.max(20,(parent.width-78)/2);height:parent.height
+            Rectangle{objectName:panel.objectPrefix+"LatitudeFrame";anchors.fill:parent;color:Colors.black;border.color:Colors.orange;border.width:1}
+            TextInput{id:lat;objectName:panel.objectPrefix+"Latitude";anchors.fill:parent;anchors.margins:3;text:String(panel.current?.lat??0);color:Colors.white;font.pixelSize:11;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter}
+        }
         GohuText{width:33;height:parent.height;text:"LON";font.pixelSize:10;color:Colors.cyan;verticalAlignment:Text.AlignVCenter}
-        TextInput{id:lon;objectName:panel.objectPrefix+"Longitude";width:Math.max(20,(parent.width-78)/2);height:parent.height;text:String(panel.current?.lon??0);color:Colors.white;font.pixelSize:11;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter
-            Rectangle{anchors.fill:parent;z:-1;color:Colors.black;border.color:Colors.orange;border.width:1}}
+        Item{
+            width:Math.max(20,(parent.width-78)/2);height:parent.height
+            Rectangle{objectName:panel.objectPrefix+"LongitudeFrame";anchors.fill:parent;color:Colors.black;border.color:Colors.orange;border.width:1}
+            TextInput{id:lon;objectName:panel.objectPrefix+"Longitude";anchors.fill:parent;anchors.margins:3;text:String(panel.current?.lon??0);color:Colors.white;font.pixelSize:11;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter}
+        }
     }
     Row{
         width:parent.width;height:23;spacing:3;visible:panel.mode==="fixed"
         GohuText{width:30;height:parent.height;text:"UTC";font.pixelSize:10;color:Colors.cyan;verticalAlignment:Text.AlignVCenter}
-        TextInput{id:utcField;objectName:panel.objectPrefix+"Utc";width:Math.max(0,parent.width-33);height:parent.height;text:panel.current?.utc??new Date().toISOString().slice(0,19);color:Colors.white;font.pixelSize:10;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter;maximumLength:19
-            Rectangle{anchors.fill:parent;z:-1;color:Colors.black;border.color:Colors.orange;border.width:1}}
+        Item{
+            width:Math.max(0,parent.width-33);height:parent.height
+            Rectangle{objectName:panel.objectPrefix+"UtcFrame";anchors.fill:parent;color:Colors.black;border.color:Colors.orange;border.width:1}
+            TextInput{id:utcField;objectName:panel.objectPrefix+"Utc";anchors.fill:parent;anchors.margins:3;text:panel.current?.utc??new Date().toISOString().slice(0,19);color:Colors.white;font.pixelSize:10;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter;maximumLength:19}
+        }
     }
     Row{
         width:parent.width;height:24;spacing:2;visible:!panel.draftOnly&&["fixed","live"].includes(panel.mode)

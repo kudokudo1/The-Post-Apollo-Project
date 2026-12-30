@@ -9,6 +9,7 @@ Item{
     required property var archive
     property bool catalogVisible:false
     property bool saveAsPending:false
+    property bool newDialogOpen:false
     signal closeRequested()
     function createNamed(){if(saveAsPending){if(archive.saveSelected(true,newName.text)){saveAsPending=false;newName.text="";return true;}return false;}if(panel.canvas.spawnHere(newName.text)){newName.text="";return true;}return false;}
     Component.onCompleted:archive.refresh()
@@ -35,7 +36,7 @@ Item{
         onSaveRequested:panel.archive.saveSelected(false)
         onSaveAsRequested:{panel.saveAsPending=true;newName.text=panel.doc.label(panel.doc.selectedId);if(panel.compactDocumentMenu)panel.commandsVisible=false;newName.forceActiveFocus();newName.selectAll();}
         onCatalogRequested:{panel.catalogVisible=true;if(panel.compactDocumentMenu)panel.commandsVisible=false;panel.archive.refresh();}
-        onCreateRequested:{panel.saveAsPending=false;if(panel.compactDocumentMenu)panel.commandsVisible=false;panel.createNamed();}
+        onCreateRequested:{panel.saveAsPending=false;panel.newDialogOpen=true;}
         onClosePageRequested:if(panel.doc.selectedId)panel.doc.closeTab(panel.doc.selectedId)
     }
     Flickable{
@@ -56,7 +57,7 @@ Item{
             }
             Row{
                 width:parent.width;height:24;spacing:2
-                ModeButton{objectName:"soulArtboardNew";width:(parent.width-4)/3;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:panel.saveAsPending?"SAVE AS":"NEW";enabled:panel.saveAsPending?!panel.archive.busy:panel.doc.boardIds.length<panel.doc.maxBoards;onTriggered:panel.createNamed()}
+                ModeButton{objectName:"soulArtboardNew";width:(parent.width-4)/3;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:panel.saveAsPending?"SAVE AS":"QUICK NEW";enabled:panel.saveAsPending?!panel.archive.busy:panel.doc.boardIds.length<panel.doc.maxBoards;onTriggered:panel.createNamed()}
                 ModeButton{objectName:"soulArtboardDelete";width:(parent.width-4)/3;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"DELETE";enabled:!!panel.doc.selectedBoard;onTriggered:panel.doc.deleteSelected()}
                 ModeButton{objectName:"soulArtboardRestore";width:(parent.width-4)/3;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"RESTORE";enabled:!!panel.doc.deleted;onTriggered:panel.doc.restoreDeleted()}
             }
@@ -104,8 +105,12 @@ Item{
             }
             GohuText{width:parent.width;text:panel.doc.selectedId?panel.doc.label(panel.doc.selectedId)+" // "+panel.doc.selectedBoard.x+", "+panel.doc.selectedBoard.y:"NO SELECTION";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
             SoulNumberField{
-                fieldId:"square";sourceKey:panel.doc.selectedId;label:"SIZE";width:parent.width;value:panel.doc.selectedBoard?.size??8;minimum:8;maximum:panel.doc.maxWorld
-                enabled:!!panel.doc.selectedBoard;onValueRequested:value=>panel.doc.resizeSelected(value)
+                fieldId:"square";sourceKey:panel.doc.selectedId;label:panel.doc.selectedBoard?.metadata?"WIDTH":"SIZE";width:parent.width;value:panel.doc.boardWidth(panel.doc.selectedBoard)||8;minimum:8;maximum:panel.doc.maxWorld
+                enabled:!!panel.doc.selectedBoard;onValueRequested:value=>panel.doc.selectedBoard?.metadata?panel.doc.resizeSelectedDimensions(value,panel.doc.boardHeight(panel.doc.selectedBoard)):panel.doc.resizeSelected(value)
+            }
+            SoulNumberField{
+                fieldId:"canvas-height";sourceKey:panel.doc.selectedId;label:"HEIGHT";width:parent.width;value:panel.doc.boardHeight(panel.doc.selectedBoard)||8;minimum:8;maximum:panel.doc.maxWorld
+                visible:!!panel.doc.selectedBoard?.metadata;enabled:visible;onValueRequested:value=>panel.doc.resizeSelectedDimensions(panel.doc.boardWidth(panel.doc.selectedBoard),value)
             }
             SoulNumberField{
                 fieldId:"world-width";label:"WORLD W";width:parent.width;value:panel.doc.documentWidth;minimum:64;maximum:panel.doc.maxWorld
@@ -139,6 +144,10 @@ Item{
                 }
             }
         }
+    }
+    Loader{
+        anchors.fill:parent;z:100;active:panel.newDialogOpen
+        sourceComponent:SoulCanvasNewDialog{doc:panel.doc;canvas:panel.canvas;initialName:newName.text;onCanceled:panel.newDialogOpen=false;onCreated:{panel.newDialogOpen=false;newName.text="";}}
     }
     NeonScrollBar{id:bar;flickable:scroll.visible?scroll:null;geometryHost:panel;barAreaWidth:6;barHandleWidth:4;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}
 }

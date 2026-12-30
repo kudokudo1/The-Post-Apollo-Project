@@ -35,6 +35,12 @@ class CanvasArchiveTest(unittest.TestCase):
             self.assertEqual(len(call({"operation":"list"})["entries"]),2)
             bad=dict(doc,content=[{"type":"unknown"}])
             self.assertEqual(call({"operation":"save","source":None,"document":bad})["reason"],"CONTENT_NOT_SUPPORTED")
+            rect=dict(doc,version=2,width=2480,height=3508,worldWidth=8000,worldHeight=8000,metadata={"dpi":300,"unit":"in","colorExpression":"CMYK","project":3,"paperColor":"#f5e8d0"})
+            del rect["size"]
+            typed=call({"operation":"save","source":None,"document":rect})["entry"]
+            self.assertEqual(call({"operation":"open","ref":typed["ref"]})["entry"]["document"],rect)
+            for bad in (dict(rect,metadata=dict(rect["metadata"],dpi=0)),dict(rect,metadata=dict(rect["metadata"],paperColor="blue"))):
+                self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
             root=Path(td)/"post-apollo/soul/canvases"
             (root/("a"*32+".json")).symlink_to(root/(copy["ref"]["id"]+".json"))
             self.assertFalse(call({"operation":"list"})["ok"])

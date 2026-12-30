@@ -28,6 +28,9 @@ QtObject{
     readonly property var selectedBoard:board(selectedId)
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function board(id){return boards[id]??null;}
+    function boardWidth(b){return b?.width??b?.size??0;}
+    function boardHeight(b){return b?.height??b?.size??0;}
+    function validMetadata(m){return !!m&&Number.isInteger(m.dpi)&&m.dpi>=1&&m.dpi<=2400&&["RGB","CMYK","Grayscale"].includes(m.colorExpression)&&["px","in","cm"].includes(m.unit)&&Number.isInteger(m.project)&&m.project>=1&&m.project<=6&&(m.paperColor===null||typeof m.paperColor==="string"&&/^#[0-9a-fA-F]{6}$/.test(m.paperColor));}
     function label(id){const b=board(id);return b?.name??("Square "+id.slice(7));}
     function validName(value){return typeof value==="string"&&value.trim().length>0&&value.trim().length<=48&&!/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(value);}
     function rename(id,value){if(!board(id)||!validName(value)){notice="INVALID ARTBOARD NAME";return false;}const next=copy(boards);next[id].name=value.trim();boards=next;notice="";return true;}
@@ -60,8 +63,9 @@ QtObject{
     function exportSnapshot(id){
         const b=board(id);if(!b)return null;
         const cam=id===selectedId?{x:cameraX,y:cameraY,zoom:zoom}:cameras[cameraKey(id)]??{x:0,y:0,zoom:1};
-        return {version:1,name:label(id),x:b.x,y:b.y,size:b.size,worldWidth:documentWidth,worldHeight:documentHeight,
-            camera:{x:cam.x,y:cam.y,zoom:cam.zoom},content:[]};
+        const body={version:b.metadata?2:1,name:label(id),x:b.x,y:b.y,worldWidth:documentWidth,worldHeight:documentHeight,camera:{x:cam.x,y:cam.y,zoom:cam.zoom},content:[]};
+        if(b.metadata){body.width=boardWidth(b);body.height=boardHeight(b);body.metadata=copy(b.metadata);}else body.size=b.size;
+        return body;
     }
     function acceptArchived(id,ref){
         if(!board(id)||!ref||typeof ref.id!=="string")return false;
@@ -72,24 +76,26 @@ QtObject{
         const b=entry.document;
         const existing=boardIds.find(id=>board(id)?.archiveRef?.id===entry.ref.id);
         if(existing){if(closedIds.includes(existing))reopenTab(existing);else select(existing);notice="ALREADY OPEN // LOCAL EDITS RETAINED";return true;}
-        if(boardIds.length>=maxBoards||!validSize(b.size)||!validExtent(b.worldWidth)||!validExtent(b.worldHeight)||!validName(b.name))return false;
-        if(!growFor(b.x,b.y,b.size))return false;
+        const width=boardWidth(b),height=boardHeight(b);
+        if(boardIds.length>=maxBoards||!validSize(width)||!validSize(height)||!validExtent(b.worldWidth)||!validExtent(b.worldHeight)||!validName(b.name)||b.version===2&&!validMetadata(b.metadata))return false;
+        if(!growFor(b.x,b.y,width,height))return false;
         documentWidth=Math.max(documentWidth,b.worldWidth);documentHeight=Math.max(documentHeight,b.worldHeight);
         const id="square-"+nextId++,next=copy(boards);
-        next[id]={id:id,x:b.x,y:b.y,size:b.size,name:b.name,archiveRef:copy(entry.ref)};
+        next[id]={id:id,x:b.x,y:b.y,name:b.name,archiveRef:copy(entry.ref)};
+        if(b.version===2)Object.assign(next[id],{width:width,height:height,metadata:copy(b.metadata)});else next[id].size=b.size;
         const nextCameras=copy(cameras);nextCameras[cameraKey(id)]=copy(b.camera);cameras=nextCameras;
         boards=next;boardIds=boardIds.concat([id]);select(id);notice="OPENED LOCAL CANVAS";return true;
     }
     function setDocumentExtent(axis,value){
         if(!["width","height"].includes(axis)||!validExtent(value)){notice="INVALID DOCUMENT EXTENT";return false;}
-        if(boardIds.some(id=>{const b=board(id);return (axis==="width"?b.x:b.y)+b.size>value;})){
+        if(boardIds.some(id=>{const b=board(id);return (axis==="width"?b.x+boardWidth(b):b.y+boardHeight(b))>value;})){
             notice="EXTENT WOULD CLIP AN ARTBOARD";return false;
         }
         if(axis==="width")documentWidth=value;else documentHeight=value;notice="";return true;
     }
-    function growFor(x,y,size){
-        if(x<0||y<0||x+size>maxWorld||y+size>maxWorld)return false;
-        documentWidth=Math.max(documentWidth,x+size);documentHeight=Math.max(documentHeight,y+size);return true;
+    function growFor(x,y,width,height=width){
+        if(x<0||y<0||x+width>maxWorld||y+height>maxWorld)return false;
+        documentWidth=Math.max(documentWidth,x+width);documentHeight=Math.max(documentHeight,y+height);return true;
     }
     function spawn(cx,cy,size,name){
         if(name!==undefined&&name!==null&&String(name).trim()!==""&&!validName(name)){notice="INVALID ARTBOARD NAME";return false;}
@@ -99,15 +105,28 @@ QtObject{
         const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,size:size};if(typeof name==="string"&&name.trim())next[id].name=name.trim();
         boards=next;boardIds=boardIds.concat([id]);select(id);notice="";return true;
     }
+    function spawnCanvas(cx,cy,width,height,metadata,name){
+        if(boardIds.length>=maxBoards||!validSize(width)||!validSize(height)||!validMetadata(metadata)||!Number.isFinite(cx)||!Number.isFinite(cy)||name&&name.trim()&&!validName(name)){notice="INVALID CANVAS";return false;}
+        const x=Math.min(maxWorld-width,Math.max(0,Math.round(cx-width/2))),y=Math.min(maxWorld-height,Math.max(0,Math.round(cy-height/2)));
+        if(!growFor(x,y,width,height))return false;
+        const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,width:width,height:height,metadata:copy(metadata)};
+        if(typeof name==="string"&&name.trim())next[id].name=name.trim();boards=next;boardIds=boardIds.concat([id]);select(id);notice="";return true;
+    }
+    function resizeSelectedDimensions(width,height){
+        const b=selectedBoard;if(!b||!validSize(width)||!validSize(height))return false;
+        const x=Math.min(maxWorld-width,Math.max(0,Math.round(b.x+(boardWidth(b)-width)/2))),y=Math.min(maxWorld-height,Math.max(0,Math.round(b.y+(boardHeight(b)-height)/2)));
+        if(!growFor(x,y,width,height))return false;
+        const next=copy(boards);next[b.id]=Object.assign({},b,{x:x,y:y,width:width,height:height});
+        if(b.metadata){delete next[b.id].size;}else if(width===height){next[b.id].size=width;delete next[b.id].width;delete next[b.id].height;}
+        else {delete next[b.id].size;next[b.id].metadata={dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:null};}
+        boards=next;notice="";return true;
+    }
     function resizeSelected(size){
-        const b=selectedBoard;if(!b||!validSize(size)){notice="INVALID SQUARE SIZE";return false;}
-        const x=Math.min(maxWorld-size,Math.max(0,Math.round(b.x+(b.size-size)/2))),y=Math.min(maxWorld-size,Math.max(0,Math.round(b.y+(b.size-size)/2)));
-        if(!growFor(x,y,size))return false;
-        const next=copy(boards);next[b.id]=Object.assign({},b,{x:x,y:y,size:size});boards=next;notice="";return true;
+        return resizeSelectedDimensions(size,size);
     }
     function move(id,x,y){
         const b=board(id);if(!b||!Number.isFinite(x)||!Number.isFinite(y))return false;
-        x=Math.round(Math.max(0,Math.min(documentWidth-b.size,x)));y=Math.round(Math.max(0,Math.min(documentHeight-b.size,y)));
+        x=Math.round(Math.max(0,Math.min(documentWidth-boardWidth(b),x)));y=Math.round(Math.max(0,Math.min(documentHeight-boardHeight(b),y)));
         if(x===b.x&&y===b.y)return true;
         const next=copy(boards);next[id]=Object.assign({},b,{x:x,y:y});boards=next;return true;
     }
@@ -120,7 +139,7 @@ QtObject{
     }
     function restoreDeleted(){
         const receipt=deleted,b=receipt?.board;
-        if(!b||board(b.id)||boardIds.length>=maxBoards||!growFor(b.x,b.y,b.size))return false;
+        if(!b||board(b.id)||boardIds.length>=maxBoards||!growFor(b.x,b.y,boardWidth(b),boardHeight(b)))return false;
         const next=copy(boards),ids=boardIds.slice();next[b.id]=copy(b);ids.splice(Math.min(receipt.index,ids.length),0,b.id);
         boards=next;boardIds=ids;if(receipt.camera){const nextCameras=copy(cameras);nextCameras[cameraKey(b.id)]=receipt.camera;cameras=nextCameras;}select(b.id);deleted=null;notice="";return true;
     }

@@ -11,7 +11,8 @@ Scope {
     function request(widget, operation, args) {
         return Policy.dispatch(Policy.localBackend(registry ? registry.ownerFor("projector") : null,
                                                  registry ? registry.ownerFor("company") : null,
-                                                 registry ? registry.ownerFor("creation-station") : null),
+                                                 registry ? registry.ownerFor("creation-station") : null,
+                                                 registry ? registry.ownerFor("soul") : null),
                                widget, operation, args);
     }
 }

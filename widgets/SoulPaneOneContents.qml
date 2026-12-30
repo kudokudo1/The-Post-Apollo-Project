@@ -22,7 +22,7 @@ Item{
     function plan(width,height){
         const w=Math.max(0,Math.min(36,width-2*padding)),compact=w<26,offset=compact ? .25 : .40;
         let side=Math.max(0,Math.min(22,Math.floor((w-(compact?2:4))/(1+offset))));
-        function required(s){return s+Math.max(1,Math.round(s*offset))+2+Math.max(8,Math.floor(s*.42))+(compact?2:4)+2*verticalPadding;}
+        function required(s){const tight=compact||s<=16;return s+Math.max(1,Math.round(s*(tight ? .25 : .40)))+2+Math.max(8,Math.floor(s*.42))+(tight?2:4)+8;}
         const minCore=Packing.plan(draft.paneOneCounts.slice(0,4),width,0).height;
         while(side>16&&minCore+required(side)>height)side--;
         const swatchHeight=required(side);
@@ -63,7 +63,7 @@ Item{
                     Item{
                         id:sectionView
                         objectName:"soulPaneOneSectionViewport_"+(section.index+1)
-                        x:root.padding;y:root.verticalPadding;width:Math.max(0,section.width-2*x);height:Math.max(0,section.height-2*y)
+                        x:root.padding;y:section.passive?4:root.verticalPadding;width:Math.max(0,section.width-2*x);height:Math.max(0,section.height-2*y)
                         function reveal(item){const p=item.mapToItem(body,0,0);bodyView.contentY=Math.max(0,Math.min(bodyView.contentHeight-bodyView.height,p.y<bodyView.contentY?p.y:p.y+item.height>bodyView.contentY+bodyView.height?p.y+item.height-bodyView.height:bodyView.contentY));}
                         Item{
                             id:cells

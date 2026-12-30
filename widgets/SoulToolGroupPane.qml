@@ -6,6 +6,7 @@ Item{
     objectName:"soulToolGroupPane"
     required property var draft
     required property var doc
+    property var artworkViewport:null
     readonly property string key:draft.paneOneActiveButton
     readonly property bool region:["2:0","2:1","2:2","2:3"].includes(key)
     readonly property bool wand:key==="2:1"||key==="2:2"
@@ -59,6 +60,11 @@ Item{
                     Readback{text:"Opacity "+root.draft.activeStroke.opacity+"%"}
                     SelectorSlider{objectName:"soulToolGroupOpacity";width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:0;maximumValue:100;valueStep:1;currentValue:root.draft.activeStroke.opacity;onValueRequested:value=>root.draft.setStroke(root.key,"opacity",Math.round(value))}
                 }
+            }
+            Row{visible:!!root.artworkViewport&&(root.key==="3:0"||root.region);width:parent.width;spacing:2
+                ModeButton{objectName:"soulSelectionCopy";width:(parent.width-4)/3;height:22;textOnly:true;labelText:"Copy";enabled:!!root.doc.activeRegion?.pixels;onTriggered:root.artworkViewport.copySelection()}
+                ModeButton{objectName:"soulSelectionCut";width:(parent.width-4)/3;height:22;textOnly:true;labelText:"Cut";enabled:!!root.doc.activeRegion?.pixels;onTriggered:root.artworkViewport.cutSelection()}
+                ModeButton{objectName:"soulSelectionPaste";width:(parent.width-4)/3;height:22;textOnly:true;labelText:"Paste";enabled:!!root.doc.selectionClipboard;onTriggered:root.artworkViewport.pasteSelection()}
             }
             Loader{
                 width:parent.width;active:root.key==="3:2"

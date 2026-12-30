@@ -71,7 +71,7 @@ Item{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
                     active:pane.modelData===2&&stack.draft.paneMode(2)===1&&!!stack.navigatorViewport?.doc&&["1:0","1:1","1:2","1:3","1:4","1:5","1:6","1:7","2:0","2:1","2:2","2:3","3:0","3:1","3:2","3:3","3:4","3:5","3:6","3:7"].includes(stack.draft.paneOneActiveButton)
-                    sourceComponent:SoulToolGroupPane{draft:stack.draft;doc:stack.navigatorViewport.doc}
+                    sourceComponent:SoulToolGroupPane{draft:stack.draft;doc:stack.navigatorViewport.doc;artworkViewport:stack.navigatorViewport}
                 }
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom

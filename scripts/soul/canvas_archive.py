@@ -178,6 +178,8 @@ def document(obj):
                     stroke_record(mark,bw,bh);need(not image_count or mark.get("tool")!="eraser","IMAGE_ERASER_NOT_SUPPORTED");strokes+=1;points+=len(mark["points"]);has_stroke=True
                 elif mark.get("kind")=="region-fill":
                     region_record(mark);runs+=len(mark["runs"]);strokes+=1;has_stroke=True
+                elif mark.get("kind") in ("raster-patch","raster-cut"):
+                    raster_record(mark);need(mark["kind"]!="raster-cut" or not image_count,"IMAGE_CUT_NOT_SUPPORTED");runs+=len(mark["runs"]);strokes+=1;has_stroke=True
                 elif mark.get("kind")=="text":
                     text_record(mark);need(mark["id"] not in text_ids and int(mark["id"][5:])<next_text,"INVALID_TEXT_ID");text_ids.add(mark["id"]);text_chars+=len(mark["text"].encode("utf-16-le"))//2;strokes+=1;has_stroke=True
                 else:raise Refused("CONTENT_NOT_SUPPORTED")
@@ -189,6 +191,34 @@ def document(obj):
         need(obj["selectedLayerId"] in ids or obj["selectedLayerId"]=="" and not ids)
 
     return obj
+
+
+def raster_record(value):
+    kind=value.get("kind")
+    if kind=="raster-cut":
+        exact(value,("kind","width","height","runs"))
+        w=integer(value["width"],8,MAX_WORLD);h=integer(value["height"],8,MAX_WORLD)
+        runs=value["runs"];need(isinstance(runs,list) and 1<=len(runs)<=32768,"RASTER_CUT_LIMIT")
+        x0=w;y0=h;x1=0;y1=0;last_y=-1;last_end=-1;pixels=0
+        for run in runs:
+            exact(run,("x","y","w"));x=integer(run["x"],0,w-1);y=integer(run["y"],0,h-1);n=integer(run["w"],1,w)
+            need(x+n<=w and (y>last_y or y==last_y and x>last_end),"RASTER_CUT_RUN_ORDER")
+            last_y=y;last_end=x+n;x0=min(x0,x);y0=min(y0,y);x1=max(x1,x+n);y1=max(y1,y+1);pixels+=n
+        need(x1-x0<=512 and y1-y0<=512 and pixels<=262144,"RASTER_CUT_LIMIT")
+        return value
+    exact(value,("kind","x","y","width","height","runs"));need(kind=="raster-patch","RASTER_PATCH_INVALID")
+    w=integer(value["width"],1,512);h=integer(value["height"],1,512)
+    integer(value["x"],0,MAX_WORLD-w);integer(value["y"],0,MAX_WORLD-h)
+    runs=value["runs"];need(isinstance(runs,list) and 1<=len(runs)<=32768,"RASTER_PATCH_LIMIT")
+    last_y=-1;last_end=-1;last_rgba=None;pixels=0
+    for run in runs:
+        need(isinstance(run,list) and len(run)==7,"RASTER_PATCH_INVALID")
+        x=integer(run[0],0,w-1);y=integer(run[1],0,h-1);n=integer(run[2],1,w)
+        rgba=tuple(integer(v,0,255) for v in run[3:]);need(rgba[3]>0 and x+n<=w,"RASTER_PATCH_INVALID")
+        need(y>last_y or y==last_y and x>=last_end and not (x==last_end and rgba==last_rgba),"RASTER_PATCH_RUN_ORDER")
+        last_y=y;last_end=x+n;last_rgba=rgba;pixels+=n
+    need(pixels<=262144,"RASTER_PATCH_LIMIT")
+    return value
 
 
 def text_record(value):

@@ -52,7 +52,7 @@ Item{
             Loader{
                 id:strokePaint
                 anchors.fill:parent
-                readonly property var marks:layerHost.modelData.content.filter(mark=>mark.kind==="stroke"||mark.kind==="region-fill"||mark.kind==="text")
+                readonly property var marks:layerHost.modelData.content.filter(mark=>mark.kind==="stroke"||mark.kind==="region-fill"||mark.kind==="text"||mark.kind==="raster-patch"||mark.kind==="raster-cut")
                 readonly property var pending:root.pendingStroke?.boardId===root.board?.id&&root.pendingStroke?.layerId===layerHost.modelData.id?root.pendingStroke.mark:null
                 readonly property var gradient:root.pendingGradient?.boardId===root.board?.id&&root.pendingGradient?.layerId===layerHost.modelData.id&&Math.hypot(root.pendingGradient.end[0]-root.pendingGradient.start[0],root.pendingGradient.end[1]-root.pendingGradient.start[1])>=1?{kind:"region-fill",runs:root.pendingGradient.runs,paint:{kind:"gradient",colorA:root.pendingGradient.colorA,colorB:root.pendingGradient.colorB,opacity:root.pendingGradient.opacity,start:root.pendingGradient.start,end:root.pendingGradient.end}}:null
                 active:layerHost.visible&&layerHost.opacity>0&&(marks.length>0||pending!==null||gradient!==null)
@@ -161,7 +161,23 @@ Item{
                         for(let i=0;i<rows.length;i++)ctx.fillText(rows[i],tx,margin+i*lineHeight);
                         ctx.restore();
                     }
+                    function rasterCut(ctx,m){
+                        ctx.save();ctx.globalCompositeOperation="destination-out";ctx.globalAlpha=1;ctx.fillStyle="#000000";ctx.beginPath();
+                        for(const run of m.runs){const x=run.x*scale-panX,y=run.y*scale-panY,w=run.w*scale;if(x+w<0||x>width||y+scale<0||y>height)continue;ctx.rect(x,y,w,scale);}
+                        ctx.fill();ctx.restore();
+                    }
+                    function rasterPatch(ctx,m){
+                        ctx.save();ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
+                        for(const run of m.runs){
+                            const x=(m.x+run[0])*scale-panX,y=(m.y+run[1])*scale-panY,w=run[2]*scale;
+                            if(x+w<0||x>width||y+scale<0||y>height)continue;
+                            ctx.fillStyle="rgba("+run[3]+","+run[4]+","+run[5]+","+(run[6]/255)+")";ctx.fillRect(x,y,w,scale);
+                        }
+                        ctx.restore();
+                    }
                     function mark(ctx,m){
+                        if(m?.kind==="raster-cut"){rasterCut(ctx,m);return;}
+                        if(m?.kind==="raster-patch"){rasterPatch(ctx,m);return;}
                         if(m?.kind==="text"){textMark(ctx,m);return;}
                         if(m?.tool==="figure"){figure(ctx,m);return;}
                         if(m?.kind==="region-fill"){regionFill(ctx,m);return;}

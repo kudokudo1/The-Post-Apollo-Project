@@ -130,10 +130,15 @@ Item {
                     readonly property bool previewReady: status===Image.Ready
                     anchors.centerIn:parent
                     width:Math.max(0,Math.min(parent.width,parent.height,160));height:width
-                    visible:panel.draft.importedSelected||panel.draft.selectedRow?.group==="artwork"
+                    visible:panel.draft.importedSelected||panel.draft.selectedRow?.group==="artwork"&&!!panel.draft.selectedRow?.path
                     source:visible?panel.draft.previewSource:"";fillMode:Image.PreserveAspectFit
                     sourceSize:Qt.size(256,256);smooth:true;cache:false
                     Accessible.name:panel.draft.previewLabel+" icon preview"
+                }
+                Loader {
+                    anchors.fill:parent
+                    active:!panel.draft.importedSelected&&panel.draft.selectedRow?.group==="artwork"&&!!panel.draft.selectedRow?.specimen
+                    sourceComponent:CreationStationIconVisualSpecimen {row:panel.draft.selectedRow}
                 }
                 Text {
                     id:glyph
@@ -163,10 +168,10 @@ Item {
             }
             GohuText {
                 id:details;objectName:"creationStationIconIdentity"
-                anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;height:panel.draft.importedSelected||panel.draft.selectedRow?.group==="artwork"?31:Math.min(66,preview.height*.38)
+                anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;height:panel.draft.importedSelected||panel.draft.selectedRow?.group==="artwork"&&!panel.draft.selectedRow?.specimen?31:Math.min(66,preview.height*.38)
                 text:panel.draft.importedSelected&&panel.draft.importedIcon
                     ?"PNG // "+panel.draft.importedIcon.source.width+" × "+panel.draft.importedIcon.source.height+"\nSHA-256 "+panel.draft.importedIcon.source.sha256
-                    :panel.draft.selectedRow?.group==="artwork"?"BUNDLED SVG // "+(panel.draft.selectedRow?.path??"")
+                    :panel.draft.selectedRow?.group==="artwork"?(panel.draft.selectedRow?.specimen?panel.draft.selectedRow.description+"\n"+panel.draft.selectedRow.source:"BUNDLED SVG // "+(panel.draft.selectedRow?.path??""))
                     :panel.draft.selectedRow?.group==="animated"?(panel.draft.selectedRow.description+"\n"+panel.draft.selectedRow.source)
                     :("SOURCE "+panel.draft.selectedRow.source+"\n"+Array.from(glyph.text).map(c=>"U+"+c.codePointAt(0).toString(16).toUpperCase().padStart(4,"0")).join(" ")
                         +"\nSOURCE FONT "+(panel.draft.selectedRow.font||"Qt default")+" // PREVIEW "+glyphInfo.family

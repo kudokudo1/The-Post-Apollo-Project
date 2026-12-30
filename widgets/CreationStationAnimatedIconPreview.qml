@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "../modules" as Modules
 
 // A local, bounded visual rehearsal of existing artwork/state transitions.
 // No app or cursor backend, no system-setting writes, no real action dispatch.
@@ -12,7 +13,7 @@ Item {
     property bool started:false
     property date clockSample:new Date()
     property string familyOverride:""
-    readonly property bool running:clock.running
+    readonly property bool running:hubSpecimen?!!hubLoader.item?.ornamentGlintRunning:clock.running
     readonly property int pose:Math.floor(elapsed/33)%78
     // Rehearse the native pointer sequence: idle, hover/thumbs-up, press
     // feedback, idle. The App Control shot feedback is a 420ms pulse; the
@@ -20,6 +21,10 @@ Item {
     // uses the source blink intervals instead of its random idle scheduler.
     readonly property bool progressSpecimen:row?.specimen==="progress"
     readonly property bool networkSpecimen:row?.specimen==="network"
+    readonly property bool hubSpecimen:row?.specimen==="hub-glint"
+    readonly property bool cavaSpecimen:row?.specimen==="cava"
+    readonly property var cavaLevels:Array.from({length:20},(_,i)=>!started?0:
+        Math.max(0,Math.min(7,Math.round(3.5+2.1*Math.sin(i*.47+elapsed*.008)+1.4*Math.sin(i*.91-elapsed*.013)))))
     readonly property int eventState:!started?0:row.id==="animated-favorites"
         ? (elapsed<170||elapsed>=295&&elapsed<465?1:elapsed>=800&&elapsed<1220?2:0)
         :row.id==="animated-kitty"
@@ -31,35 +36,43 @@ Item {
         :["disconnected","weak","low","medium","strong","unknown","off"][Math.floor(elapsed/500)]
     readonly property int cycleLength:row.id==="animated-soul"?78*33
         :row.id==="animated-favorites"||row.id==="animated-kitty"?2000
-        :networkSpecimen?3500:progressSpecimen?2400:1500
+        :networkSpecimen?3500:progressSpecimen?2400:cavaSpecimen?2010:1500
     readonly property var clockAngles:{
         const seconds=clockSample.getSeconds(),minutes=clockSample.getMinutes()+seconds/60;
         return {hour:(clockSample.getHours()%12+minutes/60)*30,minute:minutes*6,second:seconds*6};
     }
     function toggle(){
         if(!row)return false;
+        if(hubSpecimen){
+            if(!hubLoader.item)return false;
+            if(hubLoader.item.ornamentGlintRunning)hubLoader.item.stopOrnamentGlint();
+            else {started=true;hubLoader.item.startOrnamentGlint();}
+            return true;
+        }
         if(!playing&&row.id==="animated-clock")clockSample=new Date();
         if(!playing)started=true;
         playing=!playing;return true;
     }
-    function reset(){playing=false;started=false;elapsed=0;clockSample=new Date();}
+    function reset(){playing=false;started=false;elapsed=0;clockSample=new Date();hubLoader.item?.stopOrnamentGlint();}
     function nextInterval(){
         if(row.id==="animated-clock")return 1000;
         if(row.id==="animated-soul")return 33;
         if(networkSpecimen)return 500;
         if(progressSpecimen)return 80;
+        if(cavaSpecimen)return 67;
+        if(hubSpecimen)return 410;
         const edges=row.id==="animated-favorites"?[170,295,465,800,1220,2000]
             :row.id==="animated-kitty"?[155,295,450,800,1220,2000]
             :row.id==="animated-hidden"?[165,300,465,1500]:[420,840,1500];
         return edges.find(v=>v>elapsed)-elapsed;
     }
     onRowChanged:reset()
-    onVisibleChanged:if(!visible)playing=false
+    onVisibleChanged:if(!visible){playing=false;hubLoader.item?.stopOrnamentGlint();}
     Timer {
         id:clock
         interval:preview.nextInterval()
         repeat:true
-        running:preview.playing&&preview.visible
+        running:preview.playing&&preview.visible&&!preview.hubSpecimen
         onTriggered:{
             if(preview.row.id==="animated-clock")preview.clockSample=new Date();
             else preview.elapsed=(preview.elapsed+interval)%preview.cycleLength;
@@ -119,6 +132,27 @@ Item {
                 activityMotionEnabled:preview.playing&&preview.visible
             }
         }
+        Loader {
+            id:hubLoader
+            anchors.centerIn:parent
+            active:preview.hubSpecimen
+            sourceComponent:Modules.ApolloHub {
+                objectName:"creationStationHubGlintSpecimen"
+                width:implicitWidth;height:implicitHeight
+                // The real visual source can emit its local toggle signal;
+                // this preview intentionally has no external receiver.
+                onOrnamentGlintRunningChanged:preview.playing=ornamentGlintRunning
+            }
+        }
+        Loader {
+            anchors.centerIn:parent
+            active:preview.cavaSpecimen
+            sourceComponent:CreationStationCavaSpecimen {
+                levels:preview.cavaLevels
+                appearance:preview.row.variant
+                scale:Math.min(1,viewport.width/implicitWidth)
+            }
+        }
         Text {
             id:stateGlyph
             objectName:"creationStationAnimatedStateGlyph"
@@ -141,8 +175,8 @@ Item {
             objectName:"creationStationIconAnimationPlay"
             width:(controls.width-controls.spacing)/2;height:parent.height
             textOnly:true;bordered:false;labelFontSize:9
-            labelText:preview.playing?"PAUSE":"PLAY";selected:preview.playing
-            Accessible.name:preview.playing?"Pause icon visual preview":"Play icon visual preview"
+            labelText:preview.playing?(preview.hubSpecimen?"STOP":"PAUSE"):"PLAY";selected:preview.playing
+            Accessible.name:preview.playing?(preview.hubSpecimen?"Stop ornament glint preview":"Pause icon visual preview"):"Play icon visual preview"
             activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
             onTriggered:preview.toggle();Keys.onReturnPressed:preview.toggle();Keys.onSpacePressed:preview.toggle()
         }

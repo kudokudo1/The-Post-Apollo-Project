@@ -461,9 +461,14 @@ jobs:
                           const mprisFace = faceKeys(deck);
                           if (!faceLayout(mprisFace) ||
                               !Object.values(mprisFace).concat([matches.LIBRARY, matches.SEARCH]).every(key =>
-                              isUnpowered(key) && !key.enabled) || !transportIsUnpowered() ||
+                              isUnpowered(key) && !key.pointerActive) || !transportIsUnpowered() ||
                               !unavailableSeekActions.every(transportIconIsEtchedWhenUnavailable)) {
-                              console.error("HIFI_UNPOWERED_MPRIS_FAIL");
+                              console.error("HIFI_UNPOWERED_MPRIS_FAIL", JSON.stringify({
+                                  geometry:faceLayout(mprisFace), transport:transportIsUnpowered(),
+                                  keys:Object.values(mprisFace).concat([matches.LIBRARY,matches.SEARCH]).map(k=>({
+                                      name:k.objectName, available:k.available, enabled:k.enabled,
+                                      pointer:k.pointerActive, unpowered:isUnpowered(k)}))
+                              }));
                               Qt.quit();
                               return;
                           }
@@ -506,21 +511,30 @@ jobs:
                           return;
                       }
                       stop(); // Check lower controls only after their Loader has mounted.
-                      const mute = named(deck.contentItem, "mediaDeckEmpressAudio_mute");
-                      const volume = named(deck.contentItem, "mpris-explicit-volume-slider");
-                      const chooser = named(deck.contentItem, "mpris-explicit-volume-choose");
-                      const player = named(deck.contentItem, "mpris-choose-player");
-                      if (!rail.visible || !mute || !volume || !chooser || !player ||
+                      // PX-9 monitor rail is now independent of Empress stream
+                      // gain. The actual gain owner lives in the lower hardware
+                      // and the browser source cap owns the player picker anchor.
+                      const gain = deck.empressStream;
+                      const source = named(deck.contentItem,"mediaDeckCatalogSourceKey");
+                      const mute = named(gain, "mediaDeckEmpressAudio_mute");
+                      const volume = named(gain, "mpris-explicit-volume-slider");
+                      const chooser = named(gain, "mpris-explicit-volume-choose");
+                      const player = named(gain, "mpris-choose-player");
+                      if (!rail.visible || !gain || !source || !mute || !volume || !chooser || !player ||
                           mute.available || volume.enabledSlider || chooser.available || player.available ||
+                          player.visible || gain.externalPlayerPickerAnchor !== source ||
+                          source.available !== gain.canOpenPlayerPicker ||
                           trackLabel.x + trackLabel.width > rail.x - 4 ||
                           rail.x + rail.width > rail.parent.width + 1 ||
-                          mute.x + mute.width + 4 !== volume.x || volume.x >= chooser.x || chooser.x >= player.x ||
+                          mute.x + mute.width + 4 !== volume.x || volume.x >= chooser.x ||
+                          Math.abs(chooser.x + chooser.width - gain.width) > 1 ||
                           named(rail, "mediaDeckEmpressAudio_mute") || named(rail, "mediaDeckEmpressAudio_volume")) {
                           console.error("HIFI_MPRIS_STREAM_RAIL_FAIL",
                               rail.visible, !!mute, !!volume, !!chooser, !!player,
                               mute?.available, volume?.enabledSlider, chooser?.available, player?.available,
                               trackLabel.x + trackLabel.width, rail.x, rail.width, rail.parent.width,
-                              mute?.x, mute?.width, volume?.x, chooser?.x, player?.x);
+                              mute?.x, mute?.width, volume?.x, chooser?.x, player?.x,
+                              gain?.width,player?.visible,source?.available,gain?.canOpenPlayerPicker);
                           Qt.quit();
                           return;
                       }

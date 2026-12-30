@@ -30,7 +30,28 @@ Item{
         contentWidth:width;contentHeight:body.implicitHeight;clip:true;boundsBehavior:Flickable.StopAtBounds
         Column{
             id:body;width:viewport.width;spacing:2
-            Readback{text:root.title;color:Colors.yellow}
+            Readback{text:root.doc.transformActive?"Selection Transform":root.title;color:Colors.yellow}
+            Row{visible:!!root.artworkViewport&&!!root.doc.activeRegion&&!root.doc.transformActive;width:parent.width;spacing:2
+                ModeButton{width:(parent.width-4)/3;height:22;textOnly:true;labelText:"Move";onTriggered:root.artworkViewport.moveSelection()}
+                ModeButton{width:(parent.width-4)/3;height:22;textOnly:true;labelText:"Scale";onTriggered:root.artworkViewport.scaleRotateSelection()}
+                ModeButton{width:(parent.width-4)/3;height:22;textOnly:true;labelText:"Free";onTriggered:root.artworkViewport.freeTransformSelection()}
+            }
+            Loader{width:parent.width;active:root.doc.transformActive
+                sourceComponent:Column{
+                    width:body.width;spacing:2
+                    Readback{text:"Drag to move · "+root.doc.transformDraft.dx+", "+root.doc.transformDraft.dy+" px"}
+                    Repeater{model:root.doc.transformDraft.mode==="free"?[{key:"sx",name:"Width %",lo:10,hi:400},{key:"sy",name:"Height %",lo:10,hi:400},{key:"angle",name:"Angle °",lo:-180,hi:180},{key:"shear",name:"Shear %",lo:-150,hi:150}]:root.doc.transformDraft.mode==="scale"?[{key:"sx",name:"Scale %",lo:10,hi:400},{key:"angle",name:"Angle °",lo:-180,hi:180}]:[]
+                        delegate:Column{required property var modelData;width:parent.width
+                            Readback{text:parent.modelData.name+" "+root.doc.transformDraft[parent.modelData.key]}
+                            SelectorSlider{objectName:"soulTransform_"+parent.modelData.key;width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:parent.modelData.lo;maximumValue:parent.modelData.hi;valueStep:1;currentValue:root.doc.transformDraft[parent.modelData.key];onValueRequested:value=>{const key=parent.modelData.key,k={};k[key]=Math.round(value);if(key==="sx"&&root.doc.transformDraft.mode==="scale")k.sy=k.sx;root.doc.updateTransform(k);}}
+                        }
+                    }
+                    Row{width:parent.width;spacing:2
+                        ModeButton{objectName:"soulTransformApply";width:(parent.width-2)/2;height:22;textOnly:true;labelText:"Apply";enabled:root.doc.transformDraft.marks.length>0;onTriggered:root.doc.applyTransform()}
+                        ModeButton{objectName:"soulTransformCancel";width:(parent.width-2)/2;height:22;textOnly:true;labelText:"Cancel";onTriggered:root.doc.cancelTransform()}
+                    }
+                }
+            }
             Readback{visible:["1:5","1:6","1:7"].includes(root.key);text:"Not yet available"}
             Readback{visible:root.key==="3:0";text:"Select vector layer hit"}
             Readback{visible:root.key==="3:6";text:"Drag to pan"}

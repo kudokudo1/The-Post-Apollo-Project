@@ -89,6 +89,9 @@ Item {
         else if(entry.action==="undoStroke")canvasViewport.undoEdit();
         else if(entry.action==="redoStroke")canvasViewport.redoEdit();
         else if(entry.action==="clearRegion")canvasViewport.deselectRegion();
+        else if(entry.action==="moveSelection")canvasViewport.moveSelection();
+        else if(entry.action==="scaleRotateSelection")canvasViewport.scaleRotateSelection();
+        else if(entry.action==="freeTransformSelection")canvasViewport.freeTransformSelection();
         else if(entry.action==="copySelection")canvasViewport.copySelection();
         else if(entry.action==="cutSelection")canvasViewport.cutSelection();
         else if(entry.action==="pasteSelection")canvasViewport.pasteSelection();

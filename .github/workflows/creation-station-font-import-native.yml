@@ -33,10 +33,32 @@ jobs:
           chown -R nobody "$work/home" "$work/runtime"
           for entry in widgets components assets services modules; do ln -s "$PWD/$entry" "$work/candidate/$entry"; done
           ln -s "$PWD/scripts/media" "$work/candidate/scripts/media"
-          for entry in creation_archive.py creation_catalog_read.py profile_store_candidate.py theme_catalog_candidate.py widget_look_contract.py canvas_form_contract.py loadout_contract.py bundled_loadout_contract.py; do
-            ln -s "$PWD/scripts/hologram/$entry" "$work/candidate/scripts/hologram/$entry"
+          # Mirror the actual checked-in helper module closure; the old fixed
+          # list missed new typed Archive contracts imported during read_font.
+          # Keep only the font picker itself as the disposable instrumented copy.
+          for source in "$PWD"/scripts/hologram/*.py; do
+            entry="${source##*/}"
+            [ "$entry" = creation_font_picker.py ] && continue
+            ln -s "$source" "$work/candidate/scripts/hologram/$entry"
           done
           python3 tests/hologram/prepare_font_import_native.py "$PWD" "$work"
+          python3 -B - "$work" <<'PY'
+          import hashlib, pathlib, sys
+          work=pathlib.Path(sys.argv[1])
+          sys.path.insert(0,str(work/"candidate/scripts/hologram"))
+          from creation_font_picker import read_font, inspect
+          raw=read_font(str(work/"selected.ttf"))
+          receipt=inspect(raw)
+          assert receipt["sha256"] == hashlib.sha256(raw).hexdigest()
+          assert receipt["size"] == len(raw) and "Post Apollo Synthetic Font Witness" in receipt["aliases"]
+          try:
+              inspect(read_font(str(work/"invalid.ttf")))
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("invalid synthetic font admitted")
+          print("FONT_FIXTURE_DEPENDENCIES_PASS")
+          PY
           cp tests/fixtures/CreationFontImportNative.qml "$work/candidate/shell.qml"
           printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
           install -m 755 "$(command -v sway)" "$work/sway-headless"

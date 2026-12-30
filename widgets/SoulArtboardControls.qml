@@ -6,8 +6,12 @@ Item{
     objectName:"soulArtboardControls"
     required property var doc
     required property var canvas
+    required property var archive
+    property bool catalogVisible:false
+    property bool saveAsPending:false
     signal closeRequested()
-    function createNamed(){if(panel.canvas.spawnHere(newName.text)){newName.text="";return true;}return false;}
+    function createNamed(){if(saveAsPending){if(archive.saveSelected(true,newName.text)){saveAsPending=false;newName.text="";return true;}return false;}if(panel.canvas.spawnHere(newName.text)){newName.text="";return true;}return false;}
+    Component.onCompleted:archive.refresh()
     readonly property bool compactDocumentMenu:width<330
     property bool commandsVisible:true
     clip:true
@@ -27,7 +31,11 @@ Item{
         height:Math.max(0,panel.height-y-4)
         visible:!panel.compactDocumentMenu||panel.commandsVisible
         canClose:!!panel.doc.selectedBoard
-        onCreateRequested:{if(panel.compactDocumentMenu)panel.commandsVisible=false;panel.createNamed();}
+        busy:panel.archive.busy
+        onSaveRequested:panel.archive.saveSelected(false)
+        onSaveAsRequested:{panel.saveAsPending=true;newName.text=panel.doc.label(panel.doc.selectedId);if(panel.compactDocumentMenu)panel.commandsVisible=false;newName.forceActiveFocus();newName.selectAll();}
+        onCatalogRequested:{panel.catalogVisible=true;if(panel.compactDocumentMenu)panel.commandsVisible=false;panel.archive.refresh();}
+        onCreateRequested:{panel.saveAsPending=false;if(panel.compactDocumentMenu)panel.commandsVisible=false;panel.createNamed();}
         onClosePageRequested:if(panel.doc.selectedId)panel.doc.closeTab(panel.doc.selectedId)
     }
     Flickable{
@@ -48,7 +56,7 @@ Item{
             }
             Row{
                 width:parent.width;height:24;spacing:2
-                ModeButton{objectName:"soulArtboardNew";width:(parent.width-4)/3;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"NEW";enabled:panel.doc.boardIds.length<panel.doc.maxBoards;onTriggered:panel.createNamed()}
+                ModeButton{objectName:"soulArtboardNew";width:(parent.width-4)/3;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:panel.saveAsPending?"SAVE AS":"NEW";enabled:panel.saveAsPending?!panel.archive.busy:panel.doc.boardIds.length<panel.doc.maxBoards;onTriggered:panel.createNamed()}
                 ModeButton{objectName:"soulArtboardDelete";width:(parent.width-4)/3;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"DELETE";enabled:!!panel.doc.selectedBoard;onTriggered:panel.doc.deleteSelected()}
                 ModeButton{objectName:"soulArtboardRestore";width:(parent.width-4)/3;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"RESTORE";enabled:!!panel.doc.deleted;onTriggered:panel.doc.restoreDeleted()}
             }
@@ -64,7 +72,24 @@ Item{
                     Keys.onReturnPressed:event=>{panel.createNamed();event.accepted=true;}
                     Keys.onEnterPressed:event=>{panel.createNamed();event.accepted=true;}
                 }
-                GohuText{anchors.fill:newName;visible:!newName.text&&!newName.activeFocus;text:"NEW NAME (OPTIONAL)";color:Colors.cyan;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
+                GohuText{anchors.fill:newName;visible:!newName.text&&!newName.activeFocus;text:panel.saveAsPending?"SAVE AS NAME":"NEW NAME (OPTIONAL)";color:Colors.cyan;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
+            }
+            GohuText{objectName:"soulCanvasArchiveNotice";width:parent.width;text:panel.archive.notice;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
+            Row{
+                width:parent.width;height:panel.catalogVisible?24:0;visible:panel.catalogVisible
+                GohuText{width:parent.width-42;height:parent.height;text:"LOCAL CANVAS LIBRARY";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
+                ModeButton{width:42;height:parent.height;textOnly:true;bordered:false;labelText:"BACK";onTriggered:panel.catalogVisible=false}
+            }
+            Repeater{
+                model:panel.catalogVisible?panel.archive.entries:[]
+                ModeButton{
+                    required property var modelData
+                    objectName:"soulCanvasOpenSaved_"+modelData.ref.id
+                    width:body.width;height:24;textOnly:true;bordered:false;labelFontSize:9
+                    labelText:modelData.name+" // R"+modelData.ref.revision
+                    interactive:!panel.archive.busy
+                    onTriggered:panel.archive.open(modelData.ref)
+                }
             }
             GohuText{width:parent.width;text:"CLOSED // "+panel.doc.closedIds.length;color:Colors.rose;font.pixelSize:10;visible:panel.doc.closedIds.length>0}
             Repeater{

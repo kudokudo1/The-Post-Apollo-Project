@@ -6,15 +6,19 @@ Item{
     objectName:"soulCanvasDocumentMenu"
     signal createRequested()
     signal closePageRequested()
+    signal saveRequested()
+    signal saveAsRequested()
+    signal catalogRequested()
+    property bool busy:false
     property bool canClose:false
     readonly property var rows:[
         {id:"new",label:"New",ready:true},
         {id:"new-clipboard",label:"Create New from Clipboard"},
         {id:"new-library",label:"Create New from Photo Library"},
-        {id:"open",label:"Open"},{id:"recent",label:"Recent",submenu:true},
+        {id:"open",label:"Open",ready:!root.busy},{id:"recent",label:"Recent",submenu:true,ready:!root.busy},
         {divider:true},
         {id:"close",label:"Close",ready:root.canClose},
-        {id:"save",label:"Save"},{id:"save-as",label:"Save As"},
+        {id:"save",label:"Save",ready:root.canClose&&!root.busy},{id:"save-as",label:"Save As",ready:root.canClose&&!root.busy},
         {id:"save-duplicate",label:"Save Duplicate",submenu:true},{id:"revert",label:"Revert"},
         {id:"export",label:"Export"},{id:"export-layer",label:"Export Single Layer",submenu:true},
         {id:"export-pages",label:"Export Multiple Pages",submenu:true},{id:"export-animation",label:"Export Animation",submenu:true},
@@ -55,7 +59,7 @@ Item{
                                 Accessible.name:labelText
                                 Accessible.description:interactive?"Canvas document command":"Unavailable: document workflow not connected"
                                 activeFocusOnTab:interactive
-                                onTriggered:if(interactive){if(commandRow.row.id==="new")root.createRequested();else if(commandRow.row.id==="close")root.closePageRequested();}
+                                onTriggered:if(interactive){if(commandRow.row.id==="new")root.createRequested();else if(commandRow.row.id==="close")root.closePageRequested();else if(commandRow.row.id==="save")root.saveRequested();else if(commandRow.row.id==="save-as")root.saveAsRequested();else if(commandRow.row.id==="open"||commandRow.row.id==="recent")root.catalogRequested();}
                             }
                             GohuText{
                                 objectName:"soulCanvasSubmenuArrow_"+commandRow.row.id

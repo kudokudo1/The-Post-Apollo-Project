@@ -15,6 +15,8 @@ PanelWindow {
     property bool helpOpen:false
     readonly property alias artboardDraft:artboardDraft
     SoulArtboardDraft{id:artboardDraft}
+    readonly property alias canvasArchive:canvasArchive
+    SoulCanvasArchiveReader{id:canvasArchive;doc:artboardDraft}
     readonly property alias layoutDraft:layoutDraft
     SoulLayoutDraft{id:layoutDraft}
     property color frameColor:Colors.white
@@ -124,7 +126,7 @@ PanelWindow {
         managedBody:Component{
             SoulWorkspace{
                 draft:layoutDraft;editorOpen:root.settingsOpen
-                artboardDraft:root.artboardDraft;artboardOpen:root.artboardOpen;helpOpen:root.helpOpen
+                artboardDraft:root.artboardDraft;canvasArchive:root.canvasArchive;artboardOpen:root.artboardOpen;helpOpen:root.helpOpen
                 onHelpRequested:on=>root.helpOpen=on
                 onArtboardRequested:on=>root.artboardOpen=on
                 onEditorRequested:on=>root.settingsOpen=on

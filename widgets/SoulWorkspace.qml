@@ -7,6 +7,7 @@ Item {
     required property var draft
     required property bool editorOpen
     required property var artboardDraft
+    required property var canvasArchive
     required property bool artboardOpen
     required property bool helpOpen
     signal helpRequested(bool on)
@@ -145,7 +146,7 @@ Item {
                 active:root.artboardOpen&&!root.editorOpen&&!root.helpOpen
                 z:10
                 sourceComponent:SoulArtboardControls{
-                    doc:root.artboardDraft;canvas:canvasViewport
+                    doc:root.artboardDraft;canvas:canvasViewport;archive:root.canvasArchive
                     onCloseRequested:root.artboardRequested(false)
                 }
             }

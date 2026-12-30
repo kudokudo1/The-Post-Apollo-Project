@@ -12,6 +12,8 @@ on:
       - "components/NotificationAttachmentStack.qml"
       - "components/NetworkSatelliteIcon.qml"
       - "services/notifications/NotificationAttachmentPreview.js"
+      - "services/notifications/YouTubeNotificationMedia.js"
+      - "tests/notifications/test_youtube_notification_media.py"
       - "services/notifications/NotificationNativeIcon.js"
       - "tests/notifications/test_notification_attachment_preview.py"
       - "services/notifications/NotificationsService.qml"
@@ -29,6 +31,8 @@ on:
       - "components/NotificationAttachmentStack.qml"
       - "components/NetworkSatelliteIcon.qml"
       - "services/notifications/NotificationAttachmentPreview.js"
+      - "services/notifications/YouTubeNotificationMedia.js"
+      - "tests/notifications/test_youtube_notification_media.py"
       - "services/notifications/NotificationNativeIcon.js"
       - "tests/notifications/test_notification_attachment_preview.py"
       - "services/notifications/NotificationsService.qml"
@@ -69,3 +73,6 @@ jobs:
 
       - name: Validate bounded reply focus and popup deadline coordination
         run: python3 tests/notifications/test_notification_reply_focus_hold.py
+
+      - name: Validate canonical YouTube video link and distinct source metadata
+        run: python3 tests/notifications/test_youtube_notification_media.py

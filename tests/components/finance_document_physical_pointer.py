@@ -148,6 +148,10 @@ for _ in range(900):
         elif row["kind"]=="key":
             assert os.environ.get("PA_RED_PHYSICAL_KEYBOARD") == "1"
             assert row["key"] in (30,46);ctrl(row["key"])
+        elif row["kind"]=="double":
+            assert row["button"]==272;motion(row["x"],row["y"])
+            for state in (1,0,1,0):
+                send(5,2,u(millis(),272,state));send(5,4);time.sleep(.04)
         elif row["kind"]=="click":
             assert row["button"] in (272,273);click(row["x"],row["y"],row["button"])
         else:

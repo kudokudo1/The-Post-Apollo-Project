@@ -1,4 +1,5 @@
 import QtQuick
+import "../../services/notifications/YouTubeNotificationMedia.js" as YouTubeMedia
 import "../../services/notifications/NotificationAttachmentPreview.js" as AttachmentPreview
 import "../../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 import Quickshell
@@ -1184,6 +1185,7 @@ PanelWindow {
                     "nativeImage": String(entry.image || ""),
                     "nativeImagePreview": String(entry.imagePreview || ""),
                     "attachmentPreviewJson":String(entry.attachmentPreviewJson||""),
+                    "youtubeMediaJson":String(entry.youtubeMediaJson||""),
                     "messagePresentation":entry.messagePresentation===true,
                     "messageAvatarProvided":entry.messageAvatarProvided===true,
                     "inlineReplyReceipt":String(entry.inlineReplyReceipt||""),
@@ -1413,6 +1415,8 @@ PanelWindow {
             return "native-default";
         // Internal Apollo event IDs resolve through the existing service,
         // which validates sourceId/eventType and emits a shell-only route.
+        if(NotificationsService.requestYoutubeVideoDestination(notificationId))return "youtube-video";
+        if(BrowserSiteIdentity.iconKindFor(websiteHost)==="youtube")return "video-unavailable";
         if (NotificationsService.requestApolloDestination(notificationId))
             return "apollo-view";
 
@@ -3149,6 +3153,7 @@ PanelWindow {
 
                     delegate: Item {
                         id: notificationEntry
+                        objectName:"notificationHistoryEntry"
 
                         required property int index
                         required property string notificationId
@@ -3161,6 +3166,9 @@ PanelWindow {
                         required property string nativeImage
                         required property string nativeImagePreview
                         required property string attachmentPreviewJson
+                        required property string youtubeMediaJson
+                        readonly property var youtubeMedia:YouTubeMedia.parse(youtubeMediaJson,websiteHost)
+                        readonly property bool youtubeUnavailable: BrowserSiteIdentity.iconKindFor(websiteHost)==="youtube"&&NotificationsService.externalActionsRevision>=0&&!NotificationsService.hasExternalDefaultAction(notificationId)&&!youtubeMedia?.videoUrl
                         readonly property bool photoOnly:AttachmentPreview.imageOnly(attachmentPreviewJson,message)
                         required property bool messagePresentation
                         required property bool messageAvatarProvided
@@ -3495,12 +3503,14 @@ PanelWindow {
 
                                 Image {
                                     id: nativeAppIconImage
+                                    objectName:"notificationHubArtwork"
 
                                     anchors.fill: parent
                                     anchors.margins: root.appIconInnerMargin
                                     fillMode: Image.PreserveAspectFit
                                     asynchronous: true
-                                    source: notificationEntry.messagePresentation&&!notificationEntry.messageAvatarProvided
+                                    source: notificationEntry.youtubeMedia?.creatorAvatarPng?"data:image/png;base64,"+notificationEntry.youtubeMedia.creatorAvatarPng
+                                        : notificationEntry.messagePresentation&&!notificationEntry.messageAvatarProvided
                                         ? "" : NotificationNativeIcon.historyImage(
                                         notificationEntry.website, notificationEntry.nativeImage,
                                         !!NotificationsService.liveExternalNotifications[notificationEntry.notificationId],
@@ -3769,6 +3779,7 @@ PanelWindow {
 
                             GlowText {
                                 id: notificationTitle
+                                objectName:"notificationHubTitle"
 
                                 anchors {
                                     top: appIconBox.bottom
@@ -3784,7 +3795,7 @@ PanelWindow {
 
                                 z: 1
 
-                                text: notificationEntry.title
+                                text: YouTubeMedia.titleFor(notificationEntry.youtubeMediaJson,notificationEntry.websiteHost,notificationEntry.title)
 
                                 pixelSize: root.notificationTitleFontSize
 
@@ -3803,8 +3814,9 @@ PanelWindow {
                                 anchors.rightMargin:root.cardContentMargin
                                 eventKey:notificationEntry.notificationId
                                 previewJson:notificationEntry.attachmentPreviewJson
+                                videoPng:notificationEntry.youtubeMedia?.videoThumbnailPng||""
                                 accentColor:notificationEntry.notificationColor
-                                visible:photoCount>0&&!notificationEntry.isReport&&!notificationEntry.isUpdateOffer
+                                visible:(photoCount>0||videoAvailable)&&!notificationEntry.isReport&&!notificationEntry.isUpdateOffer
                                 z:4
                             }
 
@@ -3828,7 +3840,7 @@ PanelWindow {
                                 z: 1
 
                                 objectName:"hubNotificationMessage"
-                                text: notificationEntry.message
+                                text: notificationEntry.message+(notificationEntry.youtubeUnavailable?"\nVIDEO LINK UNAVAILABLE":"")
                                 visible: !notificationEntry.isReport&&!notificationEntry.photoOnly
 
                                 pixelSize: root.notificationMessageFontSize

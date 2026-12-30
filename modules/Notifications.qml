@@ -1,4 +1,5 @@
 import QtQuick
+import "../services/notifications/YouTubeNotificationMedia.js" as YouTubeMedia
 import "../services/notifications/NotificationAttachmentPreview.js" as AttachmentPreview
 import Quickshell
 import Quickshell.Wayland
@@ -73,7 +74,7 @@ PanelWindow {
 
     visible: NotificationsService.activeNotifications.count > 0
 
-    readonly property bool topHasPreview: NotificationsService.notificationsRevision>=0&&NotificationsService.activeNotifications.count>0&&!!AttachmentPreview.parse(NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1).attachmentPreviewJson,"im.received")
+    readonly property bool topHasPreview: NotificationsService.notificationsRevision>=0&&NotificationsService.activeNotifications.count>0&&(!!AttachmentPreview.parse(NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1).attachmentPreviewJson,"im.received")||!!YouTubeMedia.parse(NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1).youtubeMediaJson,NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1).websiteHost)?.videoThumbnailPng)
 
     // New popups are pointer-click-through for their first 750ms, avoiding
     // immediate interception of a click in progress beneath their position.
@@ -182,6 +183,8 @@ PanelWindow {
                 required property string appIcon
                 required property string image
                 required property string attachmentPreviewJson
+                required property string youtubeMediaJson
+                readonly property var youtubeMedia:YouTubeMedia.parse(youtubeMediaJson,websiteHost)
                 readonly property bool photoOnly:AttachmentPreview.imageOnly(attachmentPreviewJson,message)
                 required property bool messagePresentation
                 required property bool messageAvatarProvided
@@ -373,13 +376,13 @@ PanelWindow {
                     enabled: (NotificationsService.externalActionsRevision >= 0
                         && NotificationsService.hasExternalDefaultAction(notificationCard.notificationId))
                         || (NotificationsService.notificationsRevision >= 0
-                            && NotificationsService.hasApolloDestination(notificationCard.notificationId))
+                            && (NotificationsService.hasApolloDestination(notificationCard.notificationId)||NotificationsService.hasYoutubeVideoDestination(notificationCard.notificationId)))
                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                     onClicked: {
                         if (!notificationCard.confirmOpenIntent("destination"))
                             return;
                         if (!NotificationsService.invokeExternalDefaultAction(
-                                notificationCard.notificationId))
+                                notificationCard.notificationId)&&!NotificationsService.requestYoutubeVideoDestination(notificationCard.notificationId))
                             NotificationsService.requestApolloDestination(
                                 notificationCard.notificationId);
                     }
@@ -417,6 +420,7 @@ PanelWindow {
 
                 Image {
                     id: notificationIcon
+                    objectName:"notificationPopupArtwork"
 
                     width: 42
                     height: 42
@@ -433,14 +437,17 @@ PanelWindow {
                     // Website artwork is local and deterministic, never the
                     // notification.image payload (which may be an attachment).
                     // Nonwebsite app notifications retain the original media.
-                    source: notificationCard.website !== ""
+                    property bool youtubeAvatarFailed:false
+                    source: notificationCard.youtubeMedia?.creatorAvatarPng&&!youtubeAvatarFailed?"data:image/png;base64,"+notificationCard.youtubeMedia.creatorAvatarPng
+                        : notificationCard.website !== ""
                         ? notificationsWindow.localSiteArtwork(notificationCard.websiteHost)
                         : nativeImageSource !== "" ? nativeImageSource
                         : notificationCard.messagePresentation ? ""
                         : notificationCard.appIcon !== "" ? Quickshell.iconPath(notificationCard.appIcon, true) : ""
 
                     property bool archiveAttempted: false
-                    onStatusChanged: if (status === Image.Ready) Qt.callLater(archiveVisibleArtwork)
+                    onStatusChanged:{if(status===Image.Ready)Qt.callLater(archiveVisibleArtwork);else if(status===Image.Error&&notificationCard.youtubeMedia?.creatorAvatarPng)youtubeAvatarFailed=true;}
+                    Connections{target:notificationCard;function onYoutubeMediaJsonChanged(){notificationIcon.youtubeAvatarFailed=false;}}
                     function archiveVisibleArtwork() {
                         const ns = nativeImageSource;
                         const id = notificationCard.notificationId;
@@ -512,6 +519,7 @@ PanelWindow {
                     anchors.rightMargin:12
                     eventKey:notificationCard.notificationId
                     previewJson:notificationCard.attachmentPreviewJson
+                    videoPng:notificationCard.youtubeMedia?.videoThumbnailPng||""
                     accentColor:notificationCard.organizationColor
                     z:4
                 }
@@ -566,7 +574,8 @@ PanelWindow {
                         width: parent.width
 
                         id:popupTitle
-                        text: notificationCard.title
+                        objectName:"notificationPopupTitle"
+                        text: YouTubeMedia.titleFor(notificationCard.youtubeMediaJson,notificationCard.websiteHost,notificationCard.title)
                         textFormat: Text.PlainText
 
                         color: Colors.orange
@@ -627,6 +636,7 @@ PanelWindow {
                         model: notificationCard.popupActions
                         delegate: Rectangle {
                             id: nativeActionButton
+                            objectName:"notificationNativeActionButton"
                             required property var modelData
                             readonly property bool explicitOpen:
                                 PopupInteraction.isExplicitOpenLabel(modelData.label)

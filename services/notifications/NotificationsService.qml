@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import "YouTubeNotificationMedia.js" as YouTubeMedia
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
@@ -968,6 +969,16 @@ Singleton {
         return invokeExternalAction(eventId, "default");
     }
 
+    function youtubeVideoDestinationFor(eventId){
+        const i=indexOfNotification(notifications,String(eventId||""));if(i<0)return "";
+        const entry=notifications.get(i);return YouTubeMedia.parse(entry.youtubeMediaJson,entry.websiteHost)?.videoUrl||"";
+    }
+    function hasYoutubeVideoDestination(eventId){return youtubeVideoDestinationFor(eventId)!=="";}
+    function requestYoutubeVideoDestination(eventId){
+        const url=youtubeVideoDestinationFor(eventId);if(!url)return false;
+        Quickshell.execDetached(["xdg-open",url]);return true;
+    }
+
     function expireExternalNotifications() {
         const now = Date.now();
         const ids = Object.keys(liveExternalNotifications);
@@ -1020,6 +1031,7 @@ Singleton {
             "image": notification.image || "",
             "imagePreview": NativeIcon.thumbnail(notification.imagePreview),
             "attachmentPreviewJson": AttachmentPreview.normalize(notification.attachmentPreviewJson,notification.category),
+            "youtubeMediaJson":YouTubeMedia.normalize(notification.youtubeMediaJson,notification.websiteHost),
             "messagePresentation":notification.messagePresentation===true||NativeIcon.isMessageDelivery(notification.category,notification.source,"",[]),
             "messageAvatarProvided":notification.messageAvatarProvided===true,
             "inlineReplyReceipt": ["handed-to-source","outcome-unknown"].includes(notification.inlineReplyReceipt)?notification.inlineReplyReceipt:"",
@@ -1208,7 +1220,7 @@ Singleton {
         }
 
         pruneHistory();
-        if(entry.attachmentPreviewJson)pruneHistoryAttachmentPreviews();
+        if(entry.attachmentPreviewJson||entry.youtubeMediaJson)pruneHistoryAttachmentPreviews();
 
         // Missing/invalid policies must never accidentally admit a popup.
         // Keep the history entry, then evaluate pending deliveries once the
@@ -1259,7 +1271,9 @@ Singleton {
             return false;
 
         for (const key in changes) {
-            if(key==="attachmentPreviewJson")
+            if(key==="youtubeMediaJson")
+                model.setProperty(index,key,YouTubeMedia.normalize(changes[key],changes.websiteHost||model.get(index).websiteHost));
+            else if(key==="attachmentPreviewJson")
                 model.setProperty(index,key,AttachmentPreview.normalize(changes[key],changes.category||model.get(index).category));
             else model.setProperty(index,key,changes[key]);
         }
@@ -1299,7 +1313,7 @@ Singleton {
         }
 
         if (historyUpdated) {
-            if(changes.attachmentPreviewJson)pruneHistoryAttachmentPreviews();
+            if(changes.attachmentPreviewJson||changes.youtubeMediaJson)pruneHistoryAttachmentPreviews();
             markNotificationsChanged();
             scheduleHistorySave();
         }
@@ -1406,6 +1420,7 @@ Singleton {
             "image": "",
             "imagePreview": NativeIcon.thumbnail(notification.imagePreview),
             "attachmentPreviewJson": AttachmentPreview.normalize(notification.attachmentPreviewJson,notification.category),
+            "youtubeMediaJson":YouTubeMedia.normalize(notification.youtubeMediaJson,notification.websiteHost),
             "messagePresentation":notification.messagePresentation===true||NativeIcon.isMessageDelivery(notification.category,notification.source,"",[]),
             "messageAvatarProvided":notification.messageAvatarProvided===true,
             "inlineReplyReceipt": ["handed-to-source","outcome-unknown"].includes(notification.inlineReplyReceipt)?notification.inlineReplyReceipt:"",
@@ -1463,7 +1478,8 @@ Singleton {
     function pruneHistoryAttachmentPreviews(){
         let retained=0;
         for(let i=notifications.count-1;i>=0;i--){
-            const entry=notifications.get(i),value=String(entry.attachmentPreviewJson||"");
+            const entry=notifications.get(i),value=String(entry.attachmentPreviewJson||""),youtube=String(entry.youtubeMediaJson||"");
+            if(youtube){if(retained+youtube.length>maxHistoryAttachmentPreviewChars)notifications.setProperty(i,"youtubeMediaJson",YouTubeMedia.metadataOnly(youtube,entry.websiteHost));else retained+=youtube.length;}
             if(!value)continue;
             if(retained+value.length>maxHistoryAttachmentPreviewChars)
                 notifications.setProperty(i,"attachmentPreviewJson",AttachmentPreview.countOnly(value,entry.category));

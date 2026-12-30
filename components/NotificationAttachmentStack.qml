@@ -7,6 +7,8 @@ Item {
     id:stack
     objectName:"notificationAttachmentStack"
     property string previewJson:""
+    property string videoPng:""
+    readonly property bool videoAvailable:Preview.png(videoPng)!==""
     property string eventKey:""
     property color accentColor:Colors.cyan
     readonly property var payload:Preview.parse(previewJson,"im.received")
@@ -18,9 +20,9 @@ Item {
     readonly property int visibleCards:Math.min(3,items.length)
     property var frontItem:null
     readonly property bool frontReady:items.length>0&&frontItem?.imageReady===true
-    width:82
+    width:videoAvailable?104:82
     height:76
-    visible:photoCount>0
+    visible:videoAvailable||photoCount>0
     property string documentSelectionRole:"exclude"
     function reset(){currentIndex=0;wheelCarry=0;}
     onEventKeyChanged:reset()
@@ -37,7 +39,7 @@ Item {
     }
     Repeater {
         id:cards
-        model:stack.visibleCards
+        model:stack.videoAvailable?0:stack.visibleCards
         onItemAdded:(index,item)=>{if(index===0)stack.frontItem=item;}
         onItemRemoved:(index,item)=>{if(index===0&&stack.frontItem===item)stack.frontItem=null;}
         delegate:Rectangle {
@@ -70,7 +72,7 @@ Item {
         height:42
         z:5
         text:"PREVIEW\nUNAVAILABLE"
-        visible:!stack.frontReady
+        visible:!stack.videoAvailable&&!stack.frontReady
         font.pixelSize:9
         color:Colors.white
         horizontalAlignment:Text.AlignHCenter
@@ -80,14 +82,21 @@ Item {
         anchors.bottom:parent.bottom
         width:parent.width
         height:14
+        visible:!stack.videoAvailable
         text:stack.frontReady?stack.currentPhoto+" / "+stack.photoCount:stack.photoCount+" "+(stack.photoCount===1?"PHOTO":"PHOTOS")
         font.pixelSize:9
         color:stack.accentColor
         horizontalAlignment:Text.AlignHCenter
     }
+    Rectangle {
+        objectName:"notificationVideoPreview";visible:stack.videoAvailable
+        width:104;height:60;color:Colors.black;border.width:1;border.color:stack.accentColor;radius:3
+        Image{id:videoImage;objectName:"notificationVideoThumbnail";anchors.fill:parent;anchors.margins:2;source:stack.videoAvailable?"data:image/png;base64,"+stack.videoPng:"";fillMode:Image.PreserveAspectFit;cache:false;asynchronous:true}
+        GohuText{anchors.centerIn:parent;text:"PREVIEW UNAVAILABLE";font.pixelSize:8;color:Colors.white;visible:stack.videoAvailable&&videoImage.status===Image.Error}
+    }
     WheelHandler {
         target:null
-        enabled:stack.visible&&stack.items.length>1
+        enabled:stack.visible&&!stack.videoAvailable&&stack.items.length>1
         acceptedDevices:PointerDevice.Mouse|PointerDevice.TouchPad
         onWheel:event=>{
             const delta=event.angleDelta.y || event.pixelDelta.y;

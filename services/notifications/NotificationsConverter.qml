@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import "YouTubeNotificationMedia.js" as YouTubeMedia
 import Quickshell
 import Quickshell.Services.Notifications
 import "BrowserSiteIdentity.js" as BrowserSiteIdentity
@@ -54,6 +55,7 @@ Singleton {
             "website": website.label,
             "websiteHost": website.host,
             "websiteIcon": website.icon,
+            "youtubeMediaJson": YouTubeMedia.normalize((notification.hints||{})["x-post-apollo-youtube-media-v1"],website.host),
             "context": { "notificationScope": scope },
             "title": notification.summary,
             "message": notification.body,

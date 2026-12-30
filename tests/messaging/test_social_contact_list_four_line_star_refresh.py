@@ -76,7 +76,7 @@ class ContactListFourLineStarRefreshTests(unittest.TestCase):
             "onStageHoleXChanged:", 1)[0]
         self.assertIn('selectedSection === "MESSAGES"', section)
         self.assertIn("loadPersonalSnapshot();", section)
-        self.assertIn("checkPersonalApproval(false, false);", section)
+        self.assertIn("checkPersonalApproval(!personalNeedsExplicitReload, false);", section)
         opened = self.phone.split("onVisibleChanged: {", 1)[1].split(
             "function callsWorkspaceMessage()", 1)[0]
         self.assertIn('selectedSection = "MESSAGES";', opened)

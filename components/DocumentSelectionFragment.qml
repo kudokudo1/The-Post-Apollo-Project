@@ -12,6 +12,30 @@ Item {
     property bool automatic:false
     property bool focusOnPlainTap:false
     property bool allowContextMenu:true
+    // Explicit private-reader-only inline rich adapter. The original Text
+    // retains links and hit custody; the disabled native document supplies
+    // only proved visible characters, caret geometry and selected paint.
+    property bool richInlineEnabled:false
+    property var richProbe:null
+    signal richLinkActivated(string link)
+    readonly property bool richInlineSupported: richInlineEnabled && !!richProbe && richProbe.proven
+    readonly property bool richPaintActive:richInlineSupported && selected && !!richProbe.editor.selectedText.length
+    function inlineCandidate(body,format){
+        if(typeof body!=="string"||!body.length||body.length>4096
+                || /[\x00-\x1f\u2028\u2029\u202a-\u202e\u2066-\u2069]/.test(body))return false;
+        if(format===Text.MarkdownText){
+            // No block layout, embedded HTML, resources or image parser.
+            return !/[<>]/.test(body)&&! /!\s*\[/.test(body)
+                && !/^\s*(?:#{1,6}\s|[-+*]\s|\d+[.)]\s|>|```|~~~|---|\*\*\*)/.test(body);
+        }
+        if(format===Text.RichText){
+            const plain=body.replace(/<\/?(?:b|strong|i|em|u|s|strike|code)>/gi,"")
+                .replace(/<a\s+href=(?:"https?:\/\/[^"<>\s]+"|'https?:\/\/[^'<>\s]+')>/gi,"")
+                .replace(/<\/a>/gi,"");
+            return !/[<>]/.test(plain);
+        }
+        return false;
+    }
     property bool metricRequested:false
     property var manualSource:null
     property int rangeStart:0
@@ -32,7 +56,7 @@ Item {
     readonly property bool safeElision: !!source && source.truncated
         && source.fontSizeMode===Text.FixedSize && source.lineCount===1
         && source.text===value && value.indexOf("<")<0 && source.elide!==Text.ElideNone
-    readonly property string renderedValue: safeElision ? elision.elidedText : value
+    readonly property string renderedValue: richInlineEnabled ? (richInlineSupported ? richProbe.plain : "") : safeElision ? elision.elidedText : value
     TextMetrics {
         id:elision
         text:fragment.safeElision ? fragment.value : ""
@@ -47,7 +71,7 @@ Item {
         && source.visible && source.enabled && source.width>0 && source.height>0
         && (!source.truncated || safeElision) && source.contentWidth<=source.width+1
         && source.contentHeight<=source.height+1 && renderedValue.length>0
-        && (source.textFormat===Text.PlainText || value.indexOf("<")<0)
+        && (richInlineEnabled ? richInlineSupported : (source.textFormat===Text.PlainText || value.indexOf("<")<0))
     readonly property bool hitVisible: admitted && visibleRect().height>0 && visibleRect().width>0
     // Clip against the actual active viewport. Partially visible paragraphs
     // can still be selected; Ctrl+A includes logical offscreen document
@@ -84,6 +108,7 @@ Item {
         if(registeredOwner)registeredOwner.remove(fragment);
     }
     onRenderedValueChanged: if (selected && owner) owner.clear()
+    onValueChanged: if (richInlineEnabled && selected && owner) owner.clear()
     onAdmittedChanged: if (!admitted && selected && owner) owner.clear()
     // Resizing a selected renderer invalidates the caret geometry. Scroll
     // changes are separately reported by the actual viewport owner.
@@ -94,19 +119,20 @@ Item {
     }
     // Use a genuine geometry match for partial endpoints; labels rendered
     // with fit/style or unproven spacing use whole visible fragment only.
-    readonly property bool precise: !!metric.item && metric.item.proven
-    readonly property var preciseEditor: precise ? metric.item.editor : null
+    readonly property bool precise:richInlineEnabled ? richInlineSupported : !!metric.item && metric.item.proven
+    readonly property var preciseEditor: precise ? (richInlineEnabled ? richProbe.editor : metric.item.editor) : null
     function offsetAt(p) {
         const local=source.mapFromItem(owner,p.x,p.y);
         if (precise) {
-            const q=metric.item.editor.mapFromItem(owner,p.x,p.y);
-            return metric.item.editor.positionAt(q.x,q.y);
+            const q=preciseEditor.mapFromItem(owner,p.x,p.y);
+            return preciseEditor.positionAt(q.x,q.y);
         }
         return local.x<source.width/2 ? 0 : renderedValue.length;
     }
     function reset() {
         selected=false; selectedText="";rangeStart=0;rangeEnd=0;
         if (metric.item) metric.item.editor.deselect();
+        if(richProbe)richProbe.editor.deselect();
         if(automatic)metricRequested=false;
     }
     function setRange(first,last) {
@@ -116,7 +142,7 @@ Item {
         selectedText=renderedValue.substring(first,last);
         selected=selectedText.length>0;
         if(automatic&&selected)metricRequested=true;
-        if (precise) metric.item.editor.select(first,last);
+        if (precise) preciseEditor.select(first,last);
     }
     // This fragment stays in the original content tree (including its
     // clipping and scrolling). A selection never paints hidden descendants.
@@ -128,7 +154,7 @@ Item {
         id: metric
         parent: fragment.source ?? fragment
         anchors.fill: parent
-        active: fragment.visible && !!fragment.source
+        active: !fragment.richInlineEnabled && fragment.visible && !!fragment.source
             && (!fragment.automatic||fragment.metricRequested||fragment.selected)
             && !fragment.source.truncated && fragment.source.fontSizeMode===Text.FixedSize
             && fragment.source.text===fragment.value
@@ -209,9 +235,15 @@ Item {
         acceptedDevices:PointerDevice.Mouse | PointerDevice.TouchPad
         gesturePolicy:TapHandler.DragThreshold
         onPressedChanged:if(pressed)fragment.prepareGeometry()
-        onTapped: {
+        onTapped: eventPoint => {
+            // The native Text remains the link hit-map even while its paint
+            // is replaced by the selected readonly document. Emit only on
+            // this stationary tap, never on a drag or selection extension.
+            const p=fragment.source.mapFromItem(fragment,eventPoint.position.x,eventPoint.position.y);
+            const link=fragment.richInlineSupported?fragment.source.linkAt(p.x,p.y):"";
             fragment.owner.clear();
             if (fragment.focusOnPlainTap||fragment.source===fragment.parent) fragment.owner.forceActiveFocus(Qt.MouseFocusReason);
+            if(link)fragment.richLinkActivated(link);
         }
     }
 }

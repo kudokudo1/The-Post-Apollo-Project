@@ -102,9 +102,9 @@ ShellRoot{
   case 94:
     if(!h.guard(list.contentY<h.scrollBefore,"actual wheel scroll remains"))return;
     if(!h.guard(!scope.selectedText.length&&scope.admitted().every(f=>f.hitVisible),"offscreen recycled rows not admitted"))return;
-    feed.messageTextFormat=Text.RichText;feed.richMessageActions=true;feed.messages=[{direction:"incoming",body:"<a href='https://example.invalid/synthetic'>Synthetic link</a>"}];h.waitUntil=h.ticks+4;h.phase=10;return;
+    feed.messageTextFormat=Text.RichText;feed.richMessageActions=true;feed.messages=[{direction:"incoming",body:"<span style='font-weight:normal'><a href='https://example.invalid/synthetic'>Synthetic link</a></span>"}];h.waitUntil=h.ticks+4;h.phase=10;return;
   case 10:{
-    if(!h.guard(!scope.active&&!scope.selectedText.length,"rich is intentionally not admitted"))return;
+    if(!h.guard(!scope.active&&!scope.selectedText.length,"unsupported rich styling intentionally not admitted"))return;
     const body=h.find(list,i=>i.objectName==="conversationMessageBody");
     if(body&&h.click(body,10,body.height/2))h.phase++;return;
   }

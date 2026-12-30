@@ -2,6 +2,8 @@ name: Creation Station independent native Tesseract geometry
 on:
   pull_request:
     paths:
+      - 'components/qmldir'
+      - 'components/DocumentSelection*.qml'
       - 'widgets/CreationStationW.qml'
       - 'widgets/CreationStationSurface.qml'
       - 'widgets/CreationStationCatalogReader.qml'

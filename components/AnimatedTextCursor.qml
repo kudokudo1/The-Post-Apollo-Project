@@ -5,6 +5,7 @@ import Qt5Compat.GraphicalEffects
 // TextEdit, outside the input's glow layer. Input must suppress the native cursor.
 Item {
     id: cursor
+    property string documentSelectionRole:"exclude"
     required property Item input
     // Explicit opt-in preserves the original single-line placement.
     property bool multiline: false

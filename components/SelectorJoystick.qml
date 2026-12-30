@@ -4,6 +4,7 @@ import QtQuick.Window
 
 Item {
     id: stick
+    property string documentSelectionRole:"exclude"
     property string legend: "TUNE"
     property int legendPixelSize: 10
     property Component legendFace: null

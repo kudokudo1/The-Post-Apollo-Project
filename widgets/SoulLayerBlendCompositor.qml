@@ -13,6 +13,8 @@ Item{
     property real sourceZoom:1
     property real sourceOffsetX:0
     property real sourceOffsetY:0
+    // Different board identity must never display the old completed frame.
+    property int sourceScope:0
     objectName:objectPrefix+"BlendCompositor"
     property int revision:0
     property int runningRevision:-1
@@ -39,12 +41,19 @@ Item{
     property int pixelHeight:0
     property int waitCount:0
     onSignatureChanged:schedule()
+    onSourceScopeChanged:retireScope()
     onSourcesReadyChanged:if(sourcesReady&&!ready)schedule()
     onWidthChanged:schedule();onHeightChanged:schedule()
     Component.onCompleted:schedule()
     function discardStaging(){
         if(stagingIndex<0)return;
         const slots=frames.slice();slots[stagingIndex]=null;stagingIndex=-1;frames=slots;
+    }
+    function retireScope(){
+        revision++;deadline.stop();releaseCapture();busy=false;runningRevision=-1;
+        queue=[];accumulator=null;groupStack=[];runningProjection=null;frames=[null,null];
+        frontIndex=0;stagingIndex=-1;outputRevision=-1;ready=false;error="";waitCount=0;
+        startTimer.restart();
     }
     function schedule(){revision++;discardStaging();ready=false;error="";waitCount=0;if(!busy)startTimer.restart();}
     function releaseCapture(){if(capture){scratch.unloadImage(capture.url);capture=null;}}
@@ -96,8 +105,15 @@ Item{
             const ctx=getContext("2d");ctx.reset();ctx.clearRect(0,0,width,height);ctx.drawImage(root.capture.url,0,0,width,height);
             const src=Array.from(ctx.getImageData(0,0,width,height).data);
             const current=root.queue[root.index];
-            if(!current||!Blend.compose(root.accumulator,src,current.mode,current.opacity)){Qt.callLater(()=>root.fail("BLEND SAMPLE INVALID"));return;}
-            Qt.callLater(()=>{root.deadlineStop();root.releaseCapture();root.index++;root.nextSource();});
+            const token=root.runningRevision;
+            if(!current||!Blend.compose(root.accumulator,src,current.mode,current.opacity)){
+                Qt.callLater(()=>{if(root.busy&&token===root.runningRevision){if(token===root.revision)root.fail("BLEND SAMPLE INVALID");else root.abandon();}});return;
+            }
+            Qt.callLater(()=>{
+                if(!root.busy||token!==root.runningRevision)return;
+                if(token!==root.revision){root.abandon();return;}
+                root.deadlineStop();root.releaseCapture();root.index++;root.nextSource();
+            });
         }
     }
     function deadlineStop(){deadline.stop();}

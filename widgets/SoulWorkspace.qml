@@ -1,6 +1,5 @@
 import QtQuick
 import "../components"
-import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 import "SoulShortcutPolicy.js" as Shortcuts
 
 Item {
@@ -19,14 +18,21 @@ Item {
     signal editorRequested(bool on)
     signal closeRequested()
     property bool penOpen:false
+    property bool chromeMenuOpen:false
     property bool viewOpen:false
     readonly property bool canvasScrollbars:draft.scrollbarMode("vertical")!=="off"||draft.scrollbarMode("horizontal")!=="off"
-    function closeView(){viewOpen=false;canvasViewport.forceActiveFocus();}
+    function closeView(){viewOpen=false;canvasFocusTimer.restart();}
     Component.onDestruction:if(draft?.penProfile)draft.penProfile.testMode=false
     function closePen(){penOpen=false;draft.penProfile.testMode=false;canvasViewport.forceActiveFocus();}
-    onEditorOpenChanged:if(editorOpen){if(penOpen)closePen();if(viewOpen)closeView();}
-    onArtboardOpenChanged:if(artboardOpen){if(penOpen)closePen();if(viewOpen)closeView();}
-    onHelpOpenChanged:if(helpOpen){if(penOpen)closePen();if(viewOpen)closeView();}
+    onEditorOpenChanged:{if(editorOpen){if(penOpen)closePen();if(viewOpen)closeView();}else canvasFocusTimer.restart()}
+    onArtboardOpenChanged:{if(artboardOpen){if(penOpen)closePen();if(viewOpen)closeView();}else canvasFocusTimer.restart()}
+    onHelpOpenChanged:{if(helpOpen){if(penOpen)closePen();if(viewOpen)closeView();}else canvasFocusTimer.restart()}
+    onVisibleChanged:if(visible)canvasFocusTimer.restart()
+    Component.onCompleted:canvasFocusTimer.restart()
+    Timer{
+        id:canvasFocusTimer;interval:0
+        onTriggered:if(root.visible&&canvasViewport.visible&&!root.editorOpen&&!root.artboardOpen&&!root.helpOpen&&!root.penOpen&&!root.viewOpen&&!root.chromeMenuOpen&&!Shortcuts.protectedEditorFocus(root.Window.window?.activeFocusItem))canvasViewport.forceActiveFocus()
+    }
     property string placingKind:""
     property var placingId:null
     property var placementPreview:null
@@ -62,10 +68,10 @@ Item {
         if(row.id===id)return true;
         return row.kind==="folder"?artboardDraft.selectFolder(row.id):artboardDraft.selectLayer(row.id);
     }
-    function routeToolShortcut(event){
+    function routeToolShortcut(event,fromPanel=false){
         const focusItem=root.Window.window?.activeFocusItem;
-        if(!root.visible||!canvasViewport.visible||root.editorOpen||root.artboardOpen||root.helpOpen||root.penOpen||root.viewOpen||root.placingKind||
-            !Shortcuts.within(focusItem,root)||MenuFocus.protectedFocus(focusItem)||
+        if(!root.visible||!canvasViewport.visible||root.editorOpen||root.artboardOpen||root.helpOpen||root.penOpen||root.viewOpen||root.chromeMenuOpen||root.placingKind||
+            (!fromPanel&&!Shortcuts.within(focusItem,root))||Shortcuts.protectedEditorFocus(focusItem)||
             artboardDraft.pendingStroke||canvasViewport.draggingBoard)
             return false;
         const entry=Shortcuts.binding(event.key,event.modifiers,draft.shortcutDraft?.overrides??{});
@@ -95,6 +101,7 @@ Item {
         else if(entry.action==="toggleTransparency"&&entry.kind==="ink")draft.colorDraft.toggleTransparency();
         else if(entry.kind==="layer"&&entry.action==="selectLayerAbove")selectLayerRow(-1);
         else if(entry.kind==="layer"&&entry.action==="selectLayerBelow")selectLayerRow(1);
+        else if(entry.action==="temporaryEyedropper")draft.beginTemporaryEyedropper();
         else if(entry.action==="rotateView")canvasViewport.rotateView();
         else if(entry.action==="undoStroke")canvasViewport.undoEdit();
         else if(entry.action==="redoStroke")canvasViewport.redoEdit();
@@ -115,6 +122,7 @@ Item {
         else return false;
         event.accepted=true;return true;
     }
+    function routePanelShortcut(event){return routeToolShortcut(event,true);}
     Keys.priority:Keys.AfterItem
     Keys.onPressed:event=>{if(root.viewOpen&&event.key===Qt.Key_Escape){root.closeView();event.accepted=true;}else if(root.penOpen&&event.key===Qt.Key_Escape){root.closePen();event.accepted=true;}else root.routeToolShortcut(event);}
 

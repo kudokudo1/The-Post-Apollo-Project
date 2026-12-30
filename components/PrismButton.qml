@@ -5,6 +5,7 @@ import "PrismArtwork.js" as Artwork
 // and its actual selected/open state; the artwork never opens a surface itself.
 ActionButton {
     id: root
+    documentSelectionRole:"exclude"
     objectName: "prismButton"
     implicitWidth: 44
     implicitHeight: 44

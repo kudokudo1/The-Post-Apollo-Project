@@ -5,6 +5,7 @@ import QtQuick.Window
 // the editor owns only text presentation, selection, scrolling and cursor.
 Flickable {
     id: prompt
+    property string documentSelectionRole:"exclude"
     // Keep the existing multiline TextEdit and text alias intact. Compact
     // clients opt into a real native TextInput, not a clipped TextEdit.
     property bool singleLine: false

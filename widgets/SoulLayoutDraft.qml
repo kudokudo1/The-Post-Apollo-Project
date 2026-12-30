@@ -64,6 +64,21 @@ QtObject {
     readonly property var panes:[1,2,3,4,5,6]
     readonly property var paneOneCounts:[1,8,4,8,2]
     property string paneOneActiveButton:""
+    // The I shortcut owns one temporary sample; ordinary button selection
+    // is persistent and explicitly retires that return intent.
+    property bool temporaryEyedropper:false
+    property string eyedropperReturnTool:""
+    function beginTemporaryEyedropper(){
+        if(paneOneActiveButton==="3:7")return true; // don't steal a persistent picker
+        const previous=paneOneActiveButton;
+        if(!togglePaneButton(3,7))return false;
+        eyedropperReturnTool=previous;temporaryEyedropper=true;return true;
+    }
+    function finishTemporaryEyedropper(){
+        if(!temporaryEyedropper||paneOneActiveButton!=="3:7")return false;
+        const previous=eyedropperReturnTool;temporaryEyedropper=false;eyedropperReturnTool="";
+        paneOneActiveButton=previous;return true;
+    }
     property var strokeByTool:({})
     readonly property var figureModes:[{id:"line",label:"Straight Line"},{id:"curve",label:"Curve"},{id:"polyline",label:"Polyline"},{id:"continuous-curve",label:"Continuous Curve"},{id:"bezier",label:"Bézier"},{id:"rectangle",label:"Rectangle"},{id:"ellipse",label:"Ellipse"},{id:"polygon",label:"Polygon"},{id:"star",label:"Star"}]
     property string stampShape:"star"
@@ -94,7 +109,7 @@ QtObject {
     }
     function validPaneButton(section,index){return Number.isInteger(section)&&Number.isInteger(index)&&section>=0&&section<paneOneCounts.length&&index>=0&&index<paneOneCounts[section];}
     function paneButtonOpen(section,index){return validPaneButton(section,index)&&paneOneActiveButton===section+":"+index;}
-    function togglePaneButton(section,index){if(!validPaneButton(section,index))return false;const key=section+":"+index;paneOneActiveButton=paneOneActiveButton===key?"":key;if(paneOneActiveButton&&paneVisible(2)&&paneMode(2)!==2&&["1:0","1:1","1:2","1:3","1:4","1:5","1:6","1:7","2:0","2:1","2:2","2:3","3:0","3:1","3:2","3:3","3:4","3:5","3:6","3:7"].includes(key))setPaneMode(2,1);return true;}
+    function togglePaneButton(section,index){if(!validPaneButton(section,index))return false;const key=section+":"+index;if(temporaryEyedropper){temporaryEyedropper=false;eyedropperReturnTool="";if(key==="3:7"&&paneOneActiveButton===key)return true;}paneOneActiveButton=paneOneActiveButton===key?"":key;if(paneOneActiveButton&&paneVisible(2)&&paneMode(2)!==2&&["1:0","1:1","1:2","1:3","1:4","1:5","1:6","1:7","2:0","2:1","2:2","2:3","3:0","3:1","3:2","3:3","3:4","3:5","3:6","3:7"].includes(key))setPaneMode(2,1);return true;}
     property var panePlacements:defaultPanePlacements()
     property var paneVisibility:defaultPaneVisibility()
     property int pane4Choice:1

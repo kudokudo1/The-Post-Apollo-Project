@@ -9,6 +9,8 @@ import "FinanceBankingImportPolicy.js" as BankingPolicy
 // No bank connection, bank balance, Actual mutation, storage, network or transfer writer.
 Item {
     id: banking
+    property string documentSelectionRole:selectedTool==="transfers"?"owned":"auto"
+    objectName:"financeBankingPane"
     property bool active: false
     property string selectedTool: "accounts" // accounts | transfers | import
     property int importSourceIndex: 0
@@ -233,6 +235,18 @@ Item {
         }
     }
 
+    // Transfer Help is an explicitly bounded reading surface. Account
+    // records, CSV editor/import, and actual input controls never register.
+    DocumentSelectionScope {
+        id:transferSelection
+        objectName:"bankingTransferDocumentSelection"
+        anchors.fill:parent
+        sessionEnabled:banking.active&&banking.visible&&banking.selectedTool==="transfers"
+        selectedTextDraftHandoff:selectionDraftEligible
+            &&typeof SelectedTextDraftRouter.notesDestination==="function"
+            &&typeof SelectedTextDraftRouter.cherryDestination==="function"
+            ? function(destination,text){return SelectedTextDraftRouter.request(destination,text);} : null
+    }
     Row {
         id: toolTabs
         anchors.top: parent.top
@@ -241,6 +255,9 @@ Item {
         anchors.right: parent.right
         spacing: 5
         ActionButton {
+            id:accountsTab
+            acceptedButtons:transferSelection.active?Qt.LeftButton:Qt.LeftButton|Qt.RightButton
+            DocumentSelectionFragment {owner:transferSelection;source:accountsTab.labelItem;value:accountsTab.label;sequence:0}
             width: (toolTabs.width-10)/3
             height: 31
             label: "ACCOUNTS"
@@ -250,6 +267,9 @@ Item {
             onLeftClicked: banking.selectedTool="accounts"
         }
         ActionButton {
+            id:transfersTab
+            acceptedButtons:transferSelection.active?Qt.LeftButton:Qt.LeftButton|Qt.RightButton
+            DocumentSelectionFragment {owner:transferSelection;source:transfersTab.labelItem;value:transfersTab.label;sequence:10}
             width: (toolTabs.width-10)/3
             height: 31
             label: "TRANSFERS"
@@ -259,6 +279,9 @@ Item {
             onLeftClicked: banking.selectedTool="transfers"
         }
         ActionButton {
+            id:importTab
+            acceptedButtons:transferSelection.active?Qt.LeftButton:Qt.LeftButton|Qt.RightButton
+            DocumentSelectionFragment {owner:transferSelection;source:importTab.labelItem;value:importTab.label;sequence:20}
             width: (toolTabs.width-10)/3
             height: 31
             label: "IMPORT"
@@ -269,8 +292,23 @@ Item {
         }
     }
 
+    Binding {
+        target:bankingScroll.flickable;property:"acceptedButtons"
+        value:Qt.NoButton;when:transferSelection.active
+        restoreMode:Binding.RestoreBindingOrValue
+    }
+    Connections {
+        target:bankingScroll.flickable
+        function onContentYChanged(){if(transferSelection.active)transferSelection.geometryEpoch++}
+    }
     NeonScrollPaneV2 {
         id: bankingScroll
+        WheelHandler {
+            parent:bankingScroll.flickable;target:null;blocking:true
+            acceptedDevices:PointerDevice.Mouse|PointerDevice.TouchPad
+            enabled:transferSelection.active
+            onWheel:event=>bankingScroll.scrollBar.handleWheel(event)
+        }
         anchors.top: toolTabs.bottom
         anchors.topMargin: 3
         anchors.left: parent.left
@@ -289,6 +327,8 @@ Item {
             spacing: 8
 
             GohuText {
+                id:bankingReadingHeading
+                DocumentSelectionFragment {owner:transferSelection;source:bankingReadingHeading;sequence:30;draftEligible:true}
                 width: parent.width
                 text: banking.selectedTool==="accounts"
                       ? "BANKING // ACCOUNT MANAGER"
@@ -300,6 +340,8 @@ Item {
                 wrapMode: Text.WordWrap
             }
             GohuText {
+                id:bankingReadingGuide
+                DocumentSelectionFragment {owner:transferSelection;source:bankingReadingGuide;sequence:40;draftEligible:true}
                 width: parent.width
                 text: "ONE-PERSON LOCAL WORKSPACE // NO CONNECTED ACCOUNTS // NO PAYMENTS"
                 font.pixelSize: 9
@@ -315,6 +357,7 @@ Item {
                 onReturnToTopRequested: bankingScroll.flickable.contentY=0
             }
             FinanceTransferGuidePane {
+                documentSelection:transferSelection;documentBase:100
                 width: parent.width
                 visible: banking.selectedTool==="transfers"
             }

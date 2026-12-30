@@ -5,6 +5,7 @@ import Qt5Compat.GraphicalEffects
 // One shared preview/pin state; consumers bind their existing popup visibility.
 ActionButton {
     id: root
+    documentSelectionRole:"exclude"
     implicitWidth: 28
     implicitHeight: 28
     width: implicitWidth

@@ -10,6 +10,7 @@ import QtQuick
 // surface becomes orange, intentionally distinct from the Close ×.
 ActionButton {
     id: reloadButton
+    documentSelectionRole:"exclude"
 
     property color semanticColor: Colors.yellow
     property color hoverSurfaceColor: Colors.orange

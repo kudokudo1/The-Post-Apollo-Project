@@ -42,7 +42,8 @@ Item{
     function requestDelete(){const l=selectedLayer;if(!l)return false;if(viewport.doc.layerLocked(board,l)){viewport.doc.notice="LAYER LOCKED";return false;}if(!l.content.length){const ok=viewport.doc.deleteLayer(l.id,false);if(ok)viewport.forceActiveFocus();return ok;}deleteCandidate={boardId:board.id,id:l.id,name:l.name};deleteDialog.open();return true;}
     readonly property var selectedLayer:viewport?.doc.selectedLayer(board)??null
     readonly property var selectedFolder:viewport?.doc.selectedFolder(board)??null
-    readonly property int currentOpacity:selectedFolder?(selectedFolder.opacity??100):guideOpacity
+    readonly property int currentOpacity:selectedFolder?(selectedFolder.opacity??100):selectedLayer?(selectedLayer.opacity??100):100
+    readonly property bool opacityTargetAvailable:!!(selectedFolder||selectedLayer)&&!targetLocked
     readonly property bool targetLocked:selectedFolder?viewport.doc.folderLocked(board,selectedFolder.id):selectedLayer?viewport.doc.layerLocked(board,selectedLayer):false
     readonly property var owner:viewport?.doc??null
     readonly property bool actionBusy:!!owner&&(!!owner.pendingStroke||!!owner.pendingRaster||!!owner.pendingGradient||!!owner.pendingBlend||!!owner.transformDraft||!!viewport?.mergeJob)
@@ -58,7 +59,7 @@ Item{
     readonly property var tags:viewport?.doc.tagList(board)??[]
     readonly property string selectedTag:selectedLayer?.tagId??"none"
     property string editingLayer:""
-    function setOpacity(value){return selectedFolder?viewport.doc.setFolderOpacity(selectedFolder.id,value):viewport?.doc.setGuideOpacity(value)??false;}
+    function setOpacity(value){if(!opacityTargetAvailable)return false;return selectedFolder?viewport.doc.setFolderOpacity(selectedFolder.id,value):viewport.doc.setLayerOpacity(selectedLayer.id,value); }
     clip:true
     component Choice:Controls.ComboBox{
         id:choice
@@ -141,9 +142,9 @@ Item{
             horizontalHandlePaintWidthScale:.45;showIndexReadout:false
             responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan
             minimumValue:0;maximumValue:100;valueStep:1;currentValue:root.currentOpacity
-            enabledSlider:!!root.board&&(!root.selectedFolder||!root.targetLocked);opacity:enabledSlider?1:.34
-            Accessible.name:root.selectedFolder?"Folder opacity":"Background guide opacity"
-            readonly property string targetKey:(root.board?.id??"")+"/"+(root.selectedFolder?.id??"")
+            enabledSlider:root.opacityTargetAvailable;opacity:enabledSlider?1:.34
+            Accessible.name:root.selectedFolder?"Folder opacity":"Layer opacity"
+            readonly property string targetKey:(root.board?.id??"")+"/"+(root.selectedFolder?.id??root.selectedLayer?.id??"")
             onTargetKeyChanged:if(stepGestureActive)cancelStepPreview()
             onValueRequested:value=>root.setOpacity(Math.round(value))
             horizontalTrackPaint:Component{
@@ -174,7 +175,7 @@ Item{
             objectName:"soulPane6OpacityReadback"
             anchors.right:arrows.left;anchors.rightMargin:1;anchors.verticalCenter:parent.verticalCenter
             width:root.inlineOpacity?24:Math.min(24,Math.max(16,opacityRow.width*.32));height:parent.height
-            text:root.board?root.currentOpacity+"%":"—";font.pixelSize:8;color:Colors.white;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter
+            text:root.selectedFolder||root.selectedLayer?root.currentOpacity+"%":"—";font.pixelSize:8;color:Colors.white;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter
             WheelHandler{
                 target:null;blocking:true;enabled:!!root.board&&(!root.selectedFolder||!root.targetLocked);acceptedModifiers:Qt.KeyboardModifierMask
                 onWheel:event=>{const delta=event.angleDelta.y||event.pixelDelta.y;if(delta)root.setOpacity(root.currentOpacity+(delta>0?1:-1));event.accepted=true;}
@@ -192,7 +193,7 @@ Item{
                     objectName:"soulPane6OpacityArrow_"+(index===0?"up":"down")
                     width:arrows.width;height:11;textOnly:true;bordered:false;labelFontSize:8;labelText:modelData
                     Accessible.name:index===0?"Increase Pane 6 opacity":"Decrease Pane 6 opacity"
-                    enabled:!!root.board&&(!root.selectedFolder||!root.targetLocked)&&(index===0?root.currentOpacity<100:root.currentOpacity>0);opacity:enabled?1:.34;onTriggered:root.setOpacity(root.currentOpacity+(index===0?1:-1))
+                    enabled:root.opacityTargetAvailable&&(index===0?root.currentOpacity<100:root.currentOpacity>0);opacity:enabled?1:.34;onTriggered:root.setOpacity(root.currentOpacity+(index===0?1:-1))
                 }
             }
         }

@@ -48,7 +48,7 @@ Item{
     onLayersChanged:syncLayerIds()
     onBoardChanged:syncLayerIds()
     readonly property var compositionBoard:isolatedLayer?null:board
-    readonly property bool blending:layers.some(l=>(isolatedLayer?l.visible:Folders.visible(compositionBoard,l))&&l.opacity>0&&((l.blendMode??"normal")!=="normal"||!isolatedLayer&&!!l.folderId||!isolatedLayer&&!!l.clipBaseId||!isolatedLayer&&l.mask?.enabled&&(l.mask.content.length>0||pendingStroke?.maskTarget&&pendingStroke.layerId===l.id)))
+    readonly property bool blending:layers.some(l=>(isolatedLayer?l.visible:Folders.visible(compositionBoard,l))&&l.opacity>0&&((l.blendMode??"normal")!=="normal"||!isolatedLayer&&!!l.folderId||!isolatedLayer&&!!l.clipBaseId||!isolatedLayer&&!!l.mask?.enabled&&(l.mask.content.length>0||pendingStroke?.maskTarget&&pendingStroke.layerId===l.id)))
     readonly property bool rawReady:{
         const revision=layerStructureRevision;
         if(!layerModelReady||layerRepeater.count!==layers.length)return false;
@@ -83,6 +83,17 @@ Item{
             }
             Component.onCompleted:syncImages()
             onModelDataChanged:syncImages()
+            readonly property bool rasterPixels:modelData.storageType==="raster"||modelData.content.length>0&&modelData.content.every(m=>["raster-patch","raster-cut","raster-keep"].includes(m.kind))
+            // The actual Raster backing store is sampled in canonical integer
+            // board pixels, not repainted as a zoom-dependent vector at release.
+            readonly property var rasterView:{
+                if(!rasterPixels||!Number.isFinite(root.zoom)||root.zoom<=0)return null;
+                const bw=root.board?.width??root.board?.size??0,bh=root.board?.height??root.board?.size??0;
+                const x=Math.max(0,Math.floor(root.offsetX/root.zoom)),y=Math.max(0,Math.floor(root.offsetY/root.zoom));
+                const right=Math.min(bw,Math.ceil((root.offsetX+width)/root.zoom)),bottom=Math.min(bh,Math.ceil((root.offsetY+height)/root.zoom));
+                const w=right-x,h=bottom-y;
+                return w>0&&h>0&&w<=8192&&h<=8192&&w*h<=4194304?{x:x,y:y,w:w,h:h}:null;
+            }
             readonly property bool imagesReady:{if(images.count!==imageMarks.length)return false;for(let i=0;i<images.count;i++){const item=images.itemAt(i);if(!item||item.status!==Image.Ready)return false;}return true;}
             readonly property alias maskSource:maskPaint.item
             readonly property bool renderReady:!visible||opacity===0||imagesReady&&!imageSettled.running&&(!strokePaint.active||strokePaint.item?.paintReady===true)&&(!maskPaint.active||maskPaint.item?.paintReady===true)
@@ -112,7 +123,7 @@ Item{
             Loader{
                 id:maskPaint;x:-width-2;y:0;width:layerHost.width;height:layerHost.height
                 readonly property var pending:root.pendingStroke?.maskTarget&&root.pendingStroke.boardId===root.board?.id&&root.pendingStroke.layerId===layerHost.modelData.id?root.pendingStroke.mark:null
-                active:!root.isolatedLayer&&layerHost.visible&&layerHost.opacity>0&&layerHost.modelData.mask?.enabled&&(layerHost.modelData.mask.content.length>0||pending!==null)
+                active:!root.isolatedLayer&&layerHost.visible&&layerHost.opacity>0&&!!layerHost.modelData.mask?.enabled&&(layerHost.modelData.mask.content.length>0||pending!==null)
                 sourceComponent:SoulArtworkPaintCanvas{
                     objectName:root.objectPrefix+"MaskPaint_"+layerHost.modelData.id;anchors.fill:parent
                     maskMode:true;marks:layerHost.modelData.mask?.content??[];preview:maskPaint.pending
@@ -121,7 +132,13 @@ Item{
             }
             Loader{
                 id:strokePaint
-                anchors.fill:parent
+                // Scene scale is separate from Canvas paint scale; the native
+                // source is exact 1:1 and the same texture is used while held
+                // and after the atomic raster tile commit.
+                x:layerHost.rasterView?layerHost.rasterView.x*root.zoom-root.offsetX:0
+                y:layerHost.rasterView?layerHost.rasterView.y*root.zoom-root.offsetY:0
+                width:layerHost.rasterView?.w??layerHost.width;height:layerHost.rasterView?.h??layerHost.height
+                scale:layerHost.rasterView?root.zoom:1;transformOrigin:Item.TopLeft
                 readonly property var marks:layerHost.modelData.content.filter(mark=>mark.kind==="stroke"||mark.kind==="region-fill"||mark.kind==="text"||mark.kind==="raster-patch"||mark.kind==="raster-cut"||mark.kind==="raster-keep")
                 readonly property var pending:!root.pendingStroke?.maskTarget&&root.pendingStroke?.boardId===root.board?.id&&root.pendingStroke?.layerId===layerHost.modelData.id?root.pendingStroke.mark:null
                 readonly property var gradient:root.pendingGradient?.boardId===root.board?.id&&root.pendingGradient?.layerId===layerHost.modelData.id&&Math.hypot(root.pendingGradient.end[0]-root.pendingGradient.start[0],root.pendingGradient.end[1]-root.pendingGradient.start[1])>=1?{kind:"region-fill",runs:root.pendingGradient.runs,paint:{kind:"gradient",colorA:root.pendingGradient.colorA,colorB:root.pendingGradient.colorB,opacity:root.pendingGradient.opacity,start:root.pendingGradient.start,end:root.pendingGradient.end}}:null
@@ -129,7 +146,7 @@ Item{
                 sourceComponent:SoulArtworkPaintCanvas{
                     objectName:root.objectPrefix+"StrokePaint_"+layerHost.modelData.id;anchors.fill:parent
                     marks:strokePaint.marks;preview:strokePaint.pending;gradientPreview:strokePaint.gradient
-                    scale:root.zoom;panX:root.offsetX;panY:root.offsetY;imagesReady:layerHost.imagesReady;imageRepeater:images
+                    scale:layerHost.rasterView?1:root.zoom;panX:layerHost.rasterView?.x??root.offsetX;panY:layerHost.rasterView?.y??root.offsetY;smooth:!layerHost.rasterView;imagesReady:layerHost.imagesReady;imageRepeater:images
                 }
             }
         }

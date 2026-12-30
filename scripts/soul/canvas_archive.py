@@ -180,7 +180,7 @@ def document(obj):
             for mark in records:
                 need(isinstance(mark,dict),"CONTENT_NOT_SUPPORTED")
                 if layer.get("storageType")=="raster":need(mark.get("kind") in ("raster-cut","raster-patch","raster-keep"),"RASTER_LAYER_REQUIRES_PIXELS")
-                if layer.get("storageType")=="vector":need(mark.get("kind")=="text" or mark.get("kind")=="stroke" and mark.get("tool")!="pixel" and "clip" not in mark,"VECTOR_LAYER_REQUIRES_PATHS_OR_TEXT")
+                if layer.get("storageType")=="vector":need(mark.get("kind")=="text" or mark.get("kind")=="stroke" and mark.get("tool")!="pixel" and "clip" not in mark and "gridEraser" not in mark,"VECTOR_LAYER_REQUIRES_PATHS_OR_TEXT")
                 if mark.get("kind")=="image":
                     need(obj["version"]==2 and image_count==0 and not has_stroke,"CONTENT_NOT_SUPPORTED")
                     image_record(mark);images+=1;image_count+=1
@@ -303,14 +303,18 @@ def stroke_record(value,w,h,mask=False):
     if value.get("tool")=="figure":fields+=("figure",)
     if value.get("tool")=="stamp":fields+=("stamp",)
     if "brush" in value:fields+=("brush",);need(value.get("tool")=="brush","INVALID_BRUSH_RECIPE");exact(value["brush"],("hardness","density"));integer(value["brush"]["hardness"],0,4);integer(value["brush"]["density"],1,100);need(value["brush"]!={"hardness":2,"density":100},"LEGACY_BRUSH_RECIPE")
+    if "gridEraser" in value:fields+=("gridEraser",);need(not mask and value["gridEraser"] is True and value.get("tool")=="eraser","INVALID_GRID_ERASER")
     if "erase" in value:fields+=("erase",);need(not mask and value["erase"] is True and value.get("tool")!="eraser","INVALID_TRANSPARENT_INK")
-    if "clip" in value:fields+=("clip",);need(mask or value.get("erase") is True or value.get("tool")=="pixel","INVALID_TRANSPARENT_CLIP");exact(value["clip"],("width","height","runs"));region_mask(value["clip"])
+    if "clip" in value:fields+=("clip",);exact(value["clip"],("width","height","runs"));region_mask(value["clip"])
     exact(value,fields)
     need(value.get("tool","pencil") in ("pen","pencil","brush","eraser","spray","line","figure","stamp","pixel"),"CONTENT_NOT_SUPPORTED")
     need(value["kind"]=="stroke" and isinstance(value["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",value["color"]))
     if mask:need(value["color"][1:3].lower()==value["color"][3:5].lower()==value["color"][5:7].lower(),"MASK_GRAYSCALE_REQUIRED")
     integer(value["width"],1,200);integer(value["opacity"],1,100)
     points=value["points"];need(isinstance(points,list) and 1<=len(points)<=MAX_STROKE_POINTS,"DRAWING_LIMIT")
+    if "gridEraser" in value:
+        for point in points:need(isinstance(point,list) and len(point)==2);finite(point[0],0,MAX_WORLD);finite(point[1],0,MAX_WORLD)
+        work=value["width"]+2+sum(math.ceil(abs(b[1]-a[1])+value["width"]+2) for a,b in zip(points,points[1:]));need(work<=2000000,"RASTER_ERASER_STROKE_LIMIT")
     if value.get("tool")=="pixel":
         integer(value["width"],1,3)
         need(all(isinstance(p,list) and len(p)==2 and all(type(v) is int for v in p) for p in points),"INVALID_PIXEL_COORDINATES")

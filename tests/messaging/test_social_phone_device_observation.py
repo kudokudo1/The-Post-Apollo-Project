@@ -42,7 +42,8 @@ class PhoneDeviceUiTests(unittest.TestCase):
     def test_no_private_content_or_forged_connection_claim(self):
         self.assertIn("phonePane.filteredPhoneConversations : []", self.ui)
         self.assertIn("phoneReadAdapter.messages : []", self.ui)
-        self.assertIn("sendEnabled: false", self.ui)
+        self.assertIn("sendEnabled: phoneReply.canSend", self.ui)
+        self.assertIn("property var phoneReplyHost: null", self.ui)
         self.assertNotIn('phonePane.deviceObservation.contentAccessEnabled = true', self.ui)
         self.assertNotIn("bluetoothctl remove", self.ui)
         self.assertNotIn("blueferry pair-setup", self.ui)

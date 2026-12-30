@@ -39,7 +39,8 @@ class SavedBlueFerryUiTests(unittest.TestCase):
         self.assertIn('next.trustedPhoneLink !== "UNVERIFIED"', self.ui)
         self.assertIn('next.contentAccessEnabled !== false', self.ui)
         self.assertIn('Social phone link: NOT VERIFIED', self.ui)
-        self.assertIn('sendEnabled: false', self.ui)
+        self.assertIn('sendEnabled: phoneReply.canSend', self.ui)
+        self.assertIn("property var phoneReplyHost: null", self.ui)
 
     def test_existing_config_offers_existing_client_instead_of_repeat_wizard(self):
         self.assertIn('? "OPEN IPHONE" : "SET UP IPHONE"', self.ui)

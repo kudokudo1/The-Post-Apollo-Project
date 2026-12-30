@@ -103,7 +103,8 @@ class ContactListFourLineStarRefreshTests(unittest.TestCase):
             "sendMessage(",
         ):
             self.assertNotIn(forbidden, action)
-        self.assertIn('sendEnabled: false', self.phone)
+        self.assertIn('sendEnabled: phoneReply.canSend', self.phone)
+        self.assertIn("property var phoneReplyHost: null", self.phone)
 
 
 if __name__ == "__main__":

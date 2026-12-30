@@ -36,7 +36,8 @@ class PhoneStorageUnlockUiContract(unittest.TestCase):
                 self.assertIn(item, self.pane)
         self.assertIn('id: setupOverlay', self.pane)
         self.assertIn('id: phoneContactList', self.pane)
-        self.assertIn('sendEnabled: false', self.pane)
+        self.assertIn('sendEnabled: phoneReply.canSend', self.pane)
+        self.assertIn("property var phoneReplyHost: null", self.pane)
         self.assertNotIn('storage-reset', self.pane)
 
     def test_status_is_safe_and_does_not_unlock_or_pair(self):

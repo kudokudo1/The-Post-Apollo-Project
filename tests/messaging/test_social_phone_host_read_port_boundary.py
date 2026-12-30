@@ -17,7 +17,8 @@ class SocialPhoneHostBoundaryTests(unittest.TestCase):
         self.assertIn('phoneReadAdapter.conversations, messageSearchQuery', pane)
         self.assertIn('!personalApproved || personalNeedsExplicitReload', pane)
         self.assertIn('phoneReadAdapter.messages : []', pane)
-        self.assertIn('sendEnabled: false', pane)
+        self.assertIn('sendEnabled: phoneReply.canSend', pane)
+        self.assertIn("property var phoneReplyHost: null", pane)
         self.assertIn('Social phone link: NOT VERIFIED', pane)
 
     def test_host_callbacks_and_release_barrier_are_explicitly_required(self):

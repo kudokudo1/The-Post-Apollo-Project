@@ -82,17 +82,10 @@ Item{
                 onPaint:{
                     const ctx=getContext("2d");
                     if(width<=0||height<=0)return;
-                    ctx.save();
-                    // Paint the real guide at compact scale. AstroTerm uses
-                    // the viewport's existing star receipt, not a second request.
+                    // Same mark-coverage progression as main and navigator.
+                    // AstroTerm uses the existing exact star receipt.
                     const span=Math.max(100,width),oy=mode&&mode.mode!=="checker"?(span-height)/2:0;
-                    Guide.paint(ctx,width,height,.40,seed,mode,stars,0,oy,span,span,6);
-                    const gradient=ctx.createLinearGradient(0,0,width,0);
-                    gradient.addColorStop(0,"rgba(0,0,0,0)");
-                    gradient.addColorStop(1,"rgba(0,0,0,1)");
-                    ctx.globalCompositeOperation="destination-in";
-                    ctx.fillStyle=gradient;ctx.fillRect(0,0,width,height);
-                    ctx.restore();
+                    Guide.paintTrack(ctx,width,height,.40,seed,mode,stars,0,oy,span,span,6);
                 }
             }
         }

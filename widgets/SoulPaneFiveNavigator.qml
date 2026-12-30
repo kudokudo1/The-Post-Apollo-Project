@@ -45,7 +45,9 @@ Item{
             Rectangle{objectName:"soulNavigatorPaper";anchors.fill:parent;visible:!!root.board?.metadata?.paperColor;color:root.board?.metadata?.paperColor??"transparent"}
             Canvas{
                 id:miniGuide;objectName:"soulNavigatorGuide";anchors.fill:parent
-                visible:!root.board?.metadata?.paperColor;opacity:(root.board?.guideOpacity??100)/100
+                visible:!root.board?.metadata?.paperColor
+                readonly property int guideCoverage:root.board?.guideOpacity??100
+                onGuideCoverageChanged:requestPaint()
                 readonly property var mode:root.board?.skyGuide??null
                 readonly property int seed:root.board?.skySeed??0
                 readonly property var stars:root.viewport?.guideStars??[]
@@ -57,7 +59,7 @@ Item{
                 onWidthChanged:requestPaint()
                 onHeightChanged:requestPaint()
                 renderTarget:Canvas.Image
-                onPaint:if(scale>0)Guide.paint(getContext("2d"),width,height,scale,seed,mode,stars,0,0,width,height,14)
+                onPaint:if(scale>0)Guide.paint(getContext("2d"),width,height,scale,seed,mode,stars,0,0,width,height,14,guideCoverage)
             }
             SoulArtboardLayerContent{
                 objectName:"soulNavigatorLayerContent";anchors.fill:parent;board:root.board

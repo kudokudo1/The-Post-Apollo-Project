@@ -1,6 +1,20 @@
 .pragma library
 // Shared viewport-only transparency guide paint. No document pixels or source requests.
-function paint(ctx,width,height,zoom,seed,astroGuide,astroStars,offsetX,offsetY,bw,bh,minTile){
+// Intensity is spatial coverage, not Canvas opacity. Stable original marks
+// grow/reveal at their original coordinates, then converge into neutral gray.
+var fullGray=104;
+function coverage(value){return Number.isFinite(value)?Math.max(0,Math.min(100,value)):100;}
+function paint(ctx,width,height,zoom,seed,astroGuide,astroStars,offsetX,offsetY,bw,bh,minTile,amount){
+    const u=coverage(amount)/100;
+    if(width<=0||height<=0||zoom<=0)return;
+    ctx.clearRect(0,0,width,height);
+    if(u===1){ctx.fillStyle="#686868";ctx.fillRect(0,0,width,height);return;}
+    const t=Math.max(0,Math.min(1,(u-.58)/.42)),gray=t*t*(3-2*t);
+    const density=.18+.82*Math.min(1,u/.72),growth=.65+1.15*u;
+    function shade(r,g,b,a){
+        const mix=v=>Math.round(v+(fullGray-v)*gray);
+        return "rgba("+mix(r)+","+mix(g)+","+mix(b)+","+(a+(1-a)*gray)+")";
+    }
     const stride=Math.max(1,Math.pow(2,Math.ceil(Math.log2(minTile/(22*zoom))))),tile=22*stride*zoom;
 function hash(x,y,salt){
     let v=Math.imul(x+137,374761393)^Math.imul(y+331,668265263)^Math.imul(salt+17,1274126177)^Math.imul(seed,1597334677);
@@ -36,15 +50,17 @@ function pixelRing(ctx,x,y,r,compass){
 }
 
 
-ctx.clearRect(0,0,width,height);
-ctx.fillStyle="rgba(20,16,31,0.36)";ctx.fillRect(0,0,width,height);
+ctx.fillStyle=shade(20,16,31,.36);ctx.fillRect(0,0,width,height);
 if(astroGuide?.mode==="checker"){
     const cell=Math.max(minTile===14?8:4,Math.min(64,16*stride*zoom));
     // Pattern anchored in logical artboard coordinates, never content pixels.
     const ix0=Math.floor(offsetX/cell),iy0=Math.floor(offsetY/cell);
     for(let iy=iy0;iy*cell-offsetY<height;iy++)for(let ix=ix0;ix*cell-offsetX<width;ix++){
-        ctx.fillStyle=(ix+iy)%2===0?"rgba(200,200,200,0.32)":"rgba(104,104,104,0.32)";
-        ctx.fillRect(ix*cell-offsetX,iy*cell-offsetY,cell,cell);
+        if(hash(ix,iy,51)>density)continue;
+        const size=cell*(.24+.76*Math.min(1,u/.76)),gap=(cell-size)/2;
+        const light=(ix+iy)%2===0?200:104;
+        ctx.fillStyle=shade(light,light,light,.55);
+        ctx.fillRect(ix*cell-offsetX+gap,iy*cell-offsetY+gap,size,size);
     }
     return;
 }
@@ -53,19 +69,23 @@ if(astroGuide){
     const span=Math.min(bw,bh),ox=(bw-span)/2-offsetX,oy=(bh-span)/2-offsetY;
     for(const p of astroStars){
         const x=ox+p[0]*span,y=oy+p[1]*span;
-        if(x<-14||y<-14||x>width+14||y>height+14||span<200&&p[2]<2)continue;
-        const r=Math.max(.8,Math.min(14,(1.1+p[2]*.75)*Math.max(.65,Math.min(2.2,zoom))));
-        ctx.fillStyle="rgba(222,211,245,"+(.27+p[2]*.09)+")";
+        // The receipt supplies every coordinate and magnitude. Coverage only
+        // selects a stable subset of these positions and increases mark area.
+        if(hash(Math.round(p[0]*1000000),Math.round(p[1]*1000000),52)>density)continue;
+        if(span<200&&p[2]<2&&u<.50)continue;
+        const r=Math.max(.8,Math.min(14,(1.1+p[2]*.75)*Math.max(.65,Math.min(2.2,zoom))))*growth;
+        if(x<-r-2||y<-r-2||x>width+r+2||y>height+r+2)continue;
+        ctx.fillStyle=shade(222,211,245,.27+p[2]*.09);
         if(p[2]>=3)curvedStar(ctx,x,y,r,p[2]===5);else if(p[2]===2)star(ctx,x,y,r,4,.26);else{ctx.beginPath();ctx.arc(x,y,r*.55,0,Math.PI*2);ctx.fill();}
     }
     return;
 }
 if(tile<=0)return;
-const x0=Math.floor(offsetX/tile)-1,y0=Math.floor(offsetY/tile)-1;
-for(let iy=y0;iy*tile-offsetY<height+tile;iy++){
-    for(let ix=x0;ix*tile-offsetX<width+tile;ix++){
+const margin=40,x0=Math.floor((offsetX-margin)/tile),y0=Math.floor((offsetY-margin)/tile);
+for(let iy=y0;iy*tile-offsetY<height+margin;iy++){
+    for(let ix=x0;ix*tile-offsetX<width+margin;ix++){
         const gx=ix*stride,gy=iy*stride;
-        if(gx<0||gy<0)continue;
+        if(gx<0||gy<0||hash(gx,gy,53)>density)continue;
         // At each LOD, distribute empty cells rather than permitting clusters.
         const blockX=Math.floor(ix/3),blockY=Math.floor(iy/3);
         if(ix%3===Math.floor(hash(blockX,blockY,31)*3)&&iy%3===Math.floor(hash(blockX,blockY,32)*3))continue;
@@ -76,8 +96,8 @@ for(let iy=y0;iy*tile-offsetY<height+tile;iy++){
         const rare=ix%7===2+Math.floor(hash(regionX,regionY,21)*3)&&iy%7===2+Math.floor(hash(regionX,regionY,22)*3);
         const kind=rare?8:choice<.34?0:choice<.47?1:choice<.56?2:choice<.65?3:choice<.74?4:choice<.82?5:choice<.90?6:7;
         const tiers=kind===0?[1.4,2.4,3.7,5.2,7.2,10.5]:kind===1?[2.7,4.4]:kind===8?[9.5,13.5,17.5]:[1.3,2.1,3.0];
-        const r=Math.max(1.0,Math.min(18,tiers[Math.min(tiers.length-1,Math.floor(Math.pow(size,kind===0?1.55:1)*tiers.length))]*Math.max(.65,Math.min(2.2,zoom))));
-        ctx.fillStyle="rgba(222,211,245,"+(.28+.35*hash(gx,gy,6))+")";
+        const r=Math.max(1.0,Math.min(18,tiers[Math.min(tiers.length-1,Math.floor(Math.pow(size,kind===0?1.55:1)*tiers.length))]*Math.max(.65,Math.min(2.2,zoom))))*growth;
+        ctx.fillStyle=shade(222,211,245,.28+.35*hash(gx,gy,6));
         ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=Math.max(.7,r*.18);
         if(kind===0){if(hash(gx,gy,7)<.28)curvedStar(ctx,x,y,r,hash(gx,gy,8)<.5);else star(ctx,x,y,r,4,.26);}
         else if(kind===8)curvedStar(ctx,x,y,r,hash(gx,gy,8)<.5);
@@ -92,4 +112,18 @@ for(let iy=y0;iy*tile-offsetY<height+tile;iy++){
         }
     }
 }
+}
+
+// Paint the same guide's left-to-right spatial coverage, not a mask over one
+// fixed pattern. A bounded number of clipped bands keeps work local.
+function paintTrack(ctx,width,height,zoom,seed,mode,stars,offsetX,offsetY,bw,bh,minTile){
+    ctx.clearRect(0,0,width,height);
+    const bands=Math.max(2,Math.min(32,Math.ceil(width)));
+    for(let i=0;i<bands;i++){
+        const left=Math.floor(i*width/bands),right=Math.floor((i+1)*width/bands);
+        if(right<=left)continue;
+        ctx.save();ctx.beginPath();ctx.rect(left,0,right-left,height);ctx.clip();
+        paint(ctx,width,height,zoom,seed,mode,stars,offsetX,offsetY,bw,bh,minTile,100*i/(bands-1));
+        ctx.restore();
+    }
 }

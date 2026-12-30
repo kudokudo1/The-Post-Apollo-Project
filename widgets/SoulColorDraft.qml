@@ -7,7 +7,7 @@ QtObject {
     id: ink
     objectName: "soulColorDraft"
     property var hsv: ({h:0,s:0,v:1})
-    property string pickerShape: "circle"
+    property string pickerShape: "star"
     readonly property real hue: hsv.h
     readonly property real saturation: hsv.s
     readonly property real brightness: hsv.v

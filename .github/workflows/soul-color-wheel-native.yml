@@ -55,7 +55,7 @@ jobs:
           from PIL import Image,ImageChops
           from pathlib import Path
           root=Path("soul-color-wheel-previews")
-          frames=[Image.open(root/("soul-color-"+name+".png")).convert("RGBA") for name in ("circle","star","square","triangle")]
+          frames=[Image.open(root/("soul-color-"+name+".png")).convert("RGBA") for name in ("star","square","triangle","circle")]
           assert all(im.size==frames[0].size and im.width>=100 for im in frames)
           assert all(len(set(im.getdata()))>100 for im in frames), "actual hue and SV field pixels"
           assert all(ImageChops.difference(a,b).convert("RGB").getbbox() for a,b in zip(frames,frames[1:])), "distinct real picker forms"

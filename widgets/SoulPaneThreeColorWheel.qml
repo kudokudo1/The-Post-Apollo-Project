@@ -37,7 +37,7 @@ Item {
         columns:root.columns;spacing:root.gap
         visible:root.showRail
         Repeater {
-            model:[{id:"circle",label:"Circle"},{id:"star",label:"Star"},{id:"square",label:"Square"},{id:"triangle",label:"Triangle"}]
+            model:[{id:"star",label:"Star"},{id:"square",label:"Square"},{id:"triangle",label:"Triangle"},{id:"circle",label:"Circle"}]
             ModeButton {
                 id: button
                 required property var modelData

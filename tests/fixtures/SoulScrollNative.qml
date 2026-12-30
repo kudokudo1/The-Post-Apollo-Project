@@ -11,6 +11,7 @@ ShellRoot{
  property bool waiting:false
  property real priorX:0
  property real priorY:0
+ property real priorZoom:1
  TestEvent{id:pointer}
  PanelWindow{
   screen:Quickshell.screens[0];anchors{bottom:true;right:true}
@@ -30,6 +31,15 @@ ShellRoot{
    return pointer.mouseClick(item,x??item.width/2,y??item.height/2,Qt.LeftButton,Qt.NoModifier,0);
  }
  function capture(item,name){h.waiting=true;item.grabToImage(img=>{if(!h.require(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png"),"capture "+name))return;h.waiting=false;h.step++;});}
+ function pan(view,axis){
+    const board=window.artboardDraft.selectedBoard;
+    const candidates=[[.15,.2],[.8,.2],[.15,.8],[.8,.8]];
+    let x=view.width*.15,y=view.height*.2;
+    for(const p of candidates){const q=view.logicalAt(view.width*p[0],view.height*p[1]);if(!board||q.x<board.x||q.x>board.x+(board.width??board.size)||q.y<board.y||q.y>board.y+(board.height??board.size)){x=view.width*p[0];y=view.height*p[1];break;}}
+    const current=axis==="vertical"?view.contentY:view.contentX,delta=current>40?55:-55;
+    const dx=axis==="horizontal"?delta:0,dy=axis==="vertical"?delta:0;
+    pointer.mousePress(view,x,y,Qt.LeftButton,Qt.NoModifier,0);pointer.mouseMove(view,x+dx*.45,y+dy*.45,0,Qt.LeftButton,Qt.NoModifier);pointer.mouseMove(view,x+dx,y+dy,0,Qt.LeftButton,Qt.NoModifier);pointer.mouseRelease(view,x+dx,y+dy,Qt.LeftButton,Qt.NoModifier,0);
+ }
  function drag(bar,dx,dy){const handle=bar.handleItem,px=handle.x+handle.width/2,py=handle.y+handle.height/2;
    pointer.mousePress(bar,px,py,Qt.LeftButton,Qt.NoModifier,0);
    pointer.mouseMove(bar,px+dx,py+dy,0,Qt.LeftButton,Qt.NoModifier);
@@ -77,18 +87,18 @@ ShellRoot{
       pointer.mouseMove(get("soulBackButton"),10,10,0,Qt.NoButton,Qt.NoModifier);h.step++;return;}
    if(h.step>=14&&h.step<=18){h.step++;return;}
    if(h.step===19){if(!h.require(!v.visible&&b.visible,"actual fade disappearance and always horizontal"))return;
-      pointer.mouseWheel(view,view.width/2,view.height/2,Qt.NoButton,Qt.NoModifier,0,-120,0);h.step++;return;}
-   if(h.step===20){if(!h.require(v.visible&&view.contentY>h.priorY,"actual native scroll activity reveals vertical"))return;
+      h.priorY=view.contentY;h.priorZoom=view.zoom;h.pan(view,"vertical");h.step++;return;}
+   if(h.step===20){if(!h.require(v.visible&&Math.abs(view.contentY-h.priorY)>1&&view.zoom===h.priorZoom,"actual native vertical pan reveals bar, no wheel zoom"))return;view.cancelFlick();
       if(h.click(get("soulSettingsRecoveryButton")))h.step++;return;}
    if(h.step===21){if(!h.require(window.settingsOpen,"recovery reopens same settings")||!h.click(get("soulScrollbarMode_vertical_always")))return;h.step++;return;}
    if(h.step===22){if(h.click(get("soulScrollbarMode_horizontal_fade")))h.step++;return;}
    if(h.step===23){if(!h.require(d.scrollbarMode("horizontal")==="fade"&&d.scrollbarMode("vertical")==="always","independent horizontal fade"))return;
       if(h.click(get("soulLayoutSelectRail_upper-1"))&&h.click(get("soulLayoutVisibility")))h.step++;return;}
    if(h.step===24){if(!h.require(d.visibleRail("upper-1")&&!get("soulSettingsRecoveryButton").visible&&h.click(get("soulRailTool_settings")),"top gear restored, recovery hidden"))return;h.step++;return;}
-   if(h.step===25){if(!h.require(!window.settingsOpen&&v.visible,"always vertical restored"))return;pointer.mouseMove(get("soulBackButton"),10,10,0,Qt.NoButton,Qt.NoModifier);h.step++;return;}
-   if(h.step>=26&&h.step<=30){h.step++;return;}
-   if(h.step===31){if(!h.require(!b.visible&&v.visible,"actual horizontal fades independently"))return;pointer.mouseWheel(view,view.width/2,view.height/2,Qt.NoButton,Qt.NoModifier,-120,0,0);h.step++;return;}
-   if(h.step===32){if(!h.require(b.visible,"native horizontal activity reveals bar"))return;console.info("SOUL_SCROLL_NATIVE_PASS endpoints=2 drag=2 wheel=2 switch=1 retained_pan=1 fade=2 gear=1 recovery=1 independent=1");Qt.quit();}
+   if(h.step===25){if(!h.require(!window.settingsOpen&&v.visible,"always vertical restored"))return;view.cancelFlick();get("soulBackButton").forceActiveFocus();pointer.mouseMove(b,b.width/2,b.height/2,0,Qt.NoButton,Qt.NoModifier);pointer.mouseMove(view,view.width*.25,view.height*.25,0,Qt.NoButton,Qt.NoModifier);pointer.mouseMove(get("soulBackButton"),10,10,0,Qt.NoButton,Qt.NoModifier);h.step++;return;}
+   if(h.step>=26&&h.step<=35){h.step++;return;}
+   if(h.step===36){if(!h.require(!b.visible&&v.visible,"actual horizontal fades independently"))return;h.priorX=view.contentX;h.priorZoom=view.zoom;h.pan(view,"horizontal");h.step++;return;}
+   if(h.step===37){if(!h.require(b.visible&&Math.abs(view.contentX-h.priorX)>1&&view.zoom===h.priorZoom,"native horizontal pan reveals bar, zoom unchanged"))return;console.info("SOUL_SCROLL_NATIVE_PASS endpoints=2 drag=2 wheel=2 switch=1 retained_pan=1 fade=2 empty_pan=2 gear=1 recovery=1 independent=1");Qt.quit();}
   }
  }
 }

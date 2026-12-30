@@ -219,7 +219,7 @@ Item {
             orientation:Qt.Vertical;placement:"right"
             boxTopInset:central.reservedTabHeight+2;boxBottomInset:horizontal.reservedExtent+2
             visibilityMode:root.draft.scrollbarMode("vertical")==="fade"?"reveal":"persistent"
-            revealMode:"combined";edgeInset:2
+            revealMode:"combined";rearmPaneHoverOnTargetChange:true;edgeInset:2
             railColor:Colors.orange;handleColor:Colors.rose;handleBorderColor:Colors.magenta
         }
         NeonScrollBar{
@@ -229,7 +229,7 @@ Item {
             orientation:Qt.Horizontal;placement:"bottom"
             boxLeftInset:2;boxRightEndInset:vertical.reservedExtent+2
             visibilityMode:root.draft.scrollbarMode("horizontal")==="fade"?"reveal":"persistent"
-            revealMode:"combined";edgeInset:2;horizontalWheelMode:"directional"
+            revealMode:"combined";rearmPaneHoverOnTargetChange:true;edgeInset:2;horizontalWheelMode:"directional"
             railColor:Colors.orange;handleColor:Colors.rose;handleBorderColor:Colors.magenta
         }
     }

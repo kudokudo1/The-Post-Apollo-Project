@@ -1780,13 +1780,20 @@ PanelWindow {
 
         // Network
 
-        Network {
-            id: sharedNetworkDock
+        Item {
+            width: sharedNetworkDock.implicitWidth
+            height: sharedNetworkDock.implicitHeight
+            Network {
+                id: sharedNetworkDock
+                anchors.fill: parent
+                networkWindow:sharedNetworkWindow
+            }
+            NetworkW {
+                id: sharedNetworkWindow
+                screen:shellRoot.screen
+                networkSource:sharedNetworkDock
+            }
         }
-
-        // Bluetooth
-
-        Bluetooth {}
 
         // CPU
 

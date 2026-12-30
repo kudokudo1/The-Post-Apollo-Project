@@ -1,0 +1,197 @@
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Bluetooth as Blue
+import "../components"
+import "../modules/NetworkReadPolicy.js" as ReadPolicy
+
+// Canonical Network window. All Wi-Fi/Ethernet observations and network
+// actions belong to the existing dock; this is their visible instrument.
+// BlueZ is observed only in its selected mode. Opening/switching/closing
+// never enables a radio, requests discovery, connects or disconnects.
+PanelWindow {
+    id: root
+    required property var networkSource
+    property var bluetoothSource:null // injected only for isolated fixtures
+    property bool menuOpen:false
+    property string selectedMode:"wifi"
+    property string actionNotice:""
+    readonly property var modes:[
+        {id:"bluetooth",label:"Bluetooth"},
+        {id:"wifi",label:"Wi-Fi"},
+        {id:"ethernet",label:"Ethernet"}
+    ]
+    readonly property var bluetoothOwner:menuOpen&&selectedMode==="bluetooth"?(bluetoothSource??Blue.Bluetooth):null
+    readonly property var adapter:bluetoothOwner?.defaultAdapter??null
+    readonly property var rows:!menuOpen?[]:selectedMode==="wifi"?(networkSource.wifiObservedNetworks??[]):selectedMode==="ethernet"?(networkSource.wiredObservedDevices??[]):(adapter?.devices?.values??[])
+    readonly property string currentLabel:selectedMode==="bluetooth"?"BLUETOOTH":selectedMode==="ethernet"?"ETHERNET":"WI-FI"
+    function selectMode(mode){
+        if(!modes.some(entry=>entry.id===mode))return false;
+        selectedMode=mode;actionNotice="";return true;
+    }
+    function toggleForMode(mode){
+        if(menuOpen){menuOpen=false;return;}
+        selectMode(mode);menuOpen=true;
+    }
+    function manageConnections(){
+        if(!menuOpen||selectedMode==="bluetooth")return false;
+        if(!networkSource.requestConnectionManager())return false;
+        actionNotice="CONNECTION EDITOR REQUESTED";return true;
+    }
+    function connectionAction(row){
+        if(!menuOpen||!row||!rows.includes(row))return false;
+        if(selectedMode==="wifi"){
+            if(!networkSource.requestWifiNetwork(row))return false;
+        }else if(selectedMode==="bluetooth"){
+            if(!adapter?.enabled||row.paired!==true||row.blocked===true||row.pairing===true)return false;
+            const method=row.connected===true?"disconnect":"connect";
+            if(typeof row[method]!=="function")return false;
+            row[method]();
+        }else return false;
+        actionNotice="REQUESTED // WAITING FOR DEVICE STATE";return true;
+    }
+    readonly property int gutter:12
+    implicitWidth:Math.min(688,Math.max(320,(screen?.width??1920)-24))
+    implicitHeight:Math.min(510,Math.max(300,(screen?.height??1080)-100))
+    anchors{top:true;right:true}
+    margins{top:72;right:12}
+    exclusiveZone:0
+    color:"transparent";surfaceFormat.opaque:false
+    visible:true;focusable:menuOpen
+    WlrLayershell.keyboardFocus:menuOpen?WlrKeyboardFocus.OnDemand:WlrKeyboardFocus.None
+    mask:Region{x:frame.x;y:frame.y;width:menuOpen?frame.width:0;height:menuOpen?frame.height:0}
+    WindowPanelFrame{
+        id:frame;objectName:"networkWindowFrame"
+        anchors.fill:parent;anchors.margins:root.gutter
+        visible:root.menuOpen;focus:root.menuOpen
+        fillColor:Colors.black;fillOpacity:.96;borderColor:Colors.cyan
+        managed:true;widgetName:"NETWORK";widgetHeading:"NETWORK // "+root.currentLabel
+        managedHeadingColor:Colors.cyan;managedDividerColor:Colors.magenta
+        soulExplanation:"Wi-Fi, Ethernet and Bluetooth local connection observations. Actions are explicit and scoped to the currently observed device."
+        prismExplanation:"Cyan identifies connection information; green identifies actual connected state. A missing receipt is unavailable, not a verified disconnection."
+        reloadSupported:false
+        onManagedCloseRequested:root.menuOpen=false
+        Keys.onEscapePressed:event=>{if(!frame.dismissMenus())root.menuOpen=false;event.accepted=true;}
+        managedBody:Component{
+            Row{
+                anchors.fill:parent;spacing:7
+                Column{
+                    id:modeRail;objectName:"networkModeRail"
+                    width:Math.max(72,Math.min(110,parent.width*.22));height:parent.height;spacing:4
+                    Repeater{
+                        model:root.modes
+                        ModeButton{
+                            required property var modelData
+                            objectName:"networkMode_"+modelData.id
+                            width:parent.width;height:36
+                            textOnly:true;labelText:modelData.label;labelFontSize:10;bordered:true
+                            selected:root.selectedMode===modelData.id
+                            activeFocusOnTab:true;keyboardActive:activeFocus;keyboardSelected:activeFocus&&selected
+                            Accessible.name:modelData.label
+                            onTriggered:root.selectMode(modelData.id)
+                            Keys.onReturnPressed:root.selectMode(modelData.id)
+                            Keys.onSpacePressed:root.selectMode(modelData.id)
+                        }
+                    }
+                }
+                Rectangle{width:1;height:parent.height;color:Colors.rose}
+                Item{
+                    id:detail
+                    width:Math.max(0,parent.width-modeRail.width-15);height:parent.height
+                    Column{
+                        id:summary;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;spacing:4
+                        GohuText{
+                            objectName:"networkModeHeading";width:parent.width;font.pixelSize:15;color:Colors.cyan
+                            text:root.currentLabel;elide:Text.ElideRight
+                        }
+                        GohuText{
+                            objectName:"networkModeStatus";width:parent.width;font.pixelSize:11;color:Colors.white
+                            text:root.selectedMode==="wifi"?
+                                (!root.networkSource.wifiObservedDevice?"NO WI-FI ADAPTER OBSERVED":!root.networkSource.wifiObservedEnabled?"WI-FI DISABLED":root.networkSource.wifiObservedActive?"CONNECTED // "+String(root.networkSource.wifiObservedActive.name||"UNKNOWN"):"NO ACTIVE WI-FI NETWORK"):
+                                root.selectedMode==="ethernet"?
+                                (root.networkSource.ethernetSampleKnown?(root.networkSource.ethernetObservedName?root.networkSource.ethernetObservedName+" // "+(root.networkSource.ethernetObservedConnected?"LINK UP":"LINK DOWN"):"NO WIRED INTERFACE OBSERVED"):"WIRED LINK SAMPLE UNAVAILABLE"):
+                                (!root.adapter?"NO BLUETOOTH ADAPTER OBSERVED":String(root.adapter.name||"BLUETOOTH")+" // "+(root.adapter.enabled?"ENABLED":"DISABLED"))
+                            elide:Text.ElideRight
+                        }
+                        GohuText{
+                            width:parent.width;font.pixelSize:10;color:Colors.cyan
+                            text:root.selectedMode==="wifi"?"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,!!root.networkSource.wifiObservedActive):root.selectedMode==="ethernet"?"LINK "+ReadPolicy.speedLabel(root.networkSource.ethernetObservedMbps,root.networkSource.ethernetSampleKnown&&root.networkSource.ethernetObservedConnected):"PAIRING / DISCOVERY NOT STARTED BY THIS VIEW"
+                            elide:Text.ElideRight
+                        }
+                        Rectangle{width:parent.width;height:1;color:Colors.cyan;opacity:.55}
+                    }
+                    Item{
+                        id:listHost
+                        anchors{left:parent.left;right:parent.right;top:summary.bottom;bottom:footer.top;topMargin:5;bottomMargin:5}
+                        ListView{
+                            id:devices;objectName:"networkDeviceList";anchors.fill:parent;anchors.rightMargin:rail.visible?rail.reservedExtent:0
+                            clip:true;spacing:3;boundsBehavior:Flickable.StopAtBounds
+                            model:root.rows
+                            delegate:Rectangle{
+                                id:entry
+                                required property var modelData
+                                required property int index
+                                objectName:"networkDeviceRow_"+index
+                                width:devices.width;height:42;color:Colors.dark;border.width:1;border.color:modelData.connected===true?Colors.omnitrix:Colors.rose
+                                readonly property bool wifi:root.selectedMode==="wifi"
+                                readonly property bool bt:root.selectedMode==="bluetooth"
+                                readonly property bool actionAvailable:wifi?
+                                    root.networkSource.wifiObservedEnabled&&(modelData.known===true||modelData.connected===true)&&modelData.stateChanging!==true:
+                                    bt&&root.adapter?.enabled&&modelData.paired===true&&modelData.blocked!==true&&modelData.pairing!==true
+                                Column{
+                                    anchors{left:parent.left;leftMargin:6;right:action.visible?action.left:parent.right;rightMargin:5;verticalCenter:parent.verticalCenter}
+                                    spacing:2
+                                    GohuText{width:parent.width;font.pixelSize:11;color:entry.modelData.connected===true?Colors.omnitrix:Colors.white;text:String(entry.modelData.name||"UNNAMED DEVICE");elide:Text.ElideRight}
+                                    GohuText{
+                                        width:parent.width;font.pixelSize:9;color:Colors.cyan
+                                        text:(entry.modelData.connected===true?"CONNECTED":entry.wifi?(entry.modelData.known===true?"SAVED":"PROFILE NOT SAVED"):entry.bt?(entry.modelData.paired===true?"PAIRED":"NOT PAIRED"):"NOT CONNECTED")
+                                            +(entry.wifi?"  •  SIGNAL "+(ReadPolicy.signalPercent(entry.modelData.signalStrength)>=0?ReadPolicy.signalPercent(entry.modelData.signalStrength)+"%":"--"):"")
+                                        elide:Text.ElideRight
+                                    }
+                                }
+                                ModeButton{
+                                    id:action;objectName:"networkDeviceAction_"+entry.index
+                                    anchors{right:parent.right;rightMargin:4;verticalCenter:parent.verticalCenter}
+                                    width:Math.min(96,parent.width*.42);height:28
+                                    visible:entry.wifi||entry.bt
+                                    interactive:entry.actionAvailable
+                                    opacity:interactive?1:.45
+                                    textOnly:true;bordered:true;labelFontSize:9
+                                    labelText:entry.modelData.connected===true?"DISCONNECT":"CONNECT"
+                                    activeFocusOnTab:visible&&interactive
+                                    Accessible.name:labelText+" "+String(entry.modelData.name||"device")
+                                    onTriggered:root.connectionAction(entry.modelData)
+                                    Keys.onReturnPressed:if(interactive)root.connectionAction(entry.modelData)
+                                    Keys.onSpacePressed:if(interactive)root.connectionAction(entry.modelData)
+                                }
+                            }
+                        }
+                        NeonScrollBar{id:rail;flickable:devices;geometryHost:listHost;accountForContentOrigin:true;visible:devices.contentHeight>devices.height}
+                        GohuText{
+                            anchors.fill:parent;visible:devices.count===0;verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.Wrap
+                            text:root.selectedMode==="wifi"?"NO OBSERVED NETWORKS\nMANAGE CONNECTIONS TO CONFIGURE A PROFILE":root.selectedMode==="ethernet"?"NO WIRED DEVICES REPORTED":"NO BLUETOOTH DEVICES REPORTED"
+                            font.pixelSize:10;color:Colors.white
+                        }
+                    }
+                    Column{
+                        id:footer;anchors{left:parent.left;right:parent.right;bottom:parent.bottom}
+                                    spacing:3
+                        GohuText{
+                            width:parent.width;text:root.actionNotice|| (root.selectedMode==="bluetooth"?"ONLY ALREADY-PAIRED DEVICES CAN CONNECT HERE.":"NEW OR UNSAVED NETWORKS USE THE EXISTING CONNECTION EDITOR.")
+                            font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap;elide:Text.ElideRight
+                        }
+                        ModeButton{
+                            objectName:"networkManageConnections"
+                            width:parent.width;height:30;visible:root.selectedMode!=="bluetooth"
+                            textOnly:true;bordered:true;labelText:"MANAGE CONNECTIONS";labelFontSize:10
+                            activeFocusOnTab:visible
+                            onTriggered:root.manageConnections()
+                            Keys.onReturnPressed:root.manageConnections()
+                            Keys.onSpacePressed:root.manageConnections()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

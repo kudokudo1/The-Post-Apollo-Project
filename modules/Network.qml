@@ -11,6 +11,34 @@ import "NetworkReadPolicy.js" as NetworkReadPolicy
 
 DockButton {
     id: networkDock
+    property var networkWindow:null
+    readonly property bool menuOpen:networkWindow?.menuOpen===true
+    open:menuOpen
+    readonly property var wifiObservedDevice:root.wifiDevice
+    readonly property var wifiObservedNetworks:root.wifiDevice?.networks?.values??[]
+    readonly property var wifiObservedActive:root.active
+    readonly property bool wifiObservedEnabled:root.wifiEnabled
+    readonly property var wiredObservedDevices:(Networking.devices?.values??[]).filter(device=>device&&device.type===DeviceType.Ethernet)
+    readonly property bool ethernetSampleKnown:root.ethernetSampleKnown
+    readonly property string ethernetObservedName:root.ethernetName
+    readonly property bool ethernetObservedConnected:root.ethernetConnected
+    readonly property real ethernetObservedMbps:Number(root.ethernetSpeed)||-1
+    function requestConnectionManager(){
+        // Preserve the preexisting local NetworkManager configuration tool
+        // behind an explicit action in the new shared instrument.
+        Quickshell.execDetached(["nm-connection-editor"]);
+        return true;
+    }
+    function requestWifiNetwork(network){
+        // Act only on the exact still-observed saved or active Wi-Fi object.
+        // Unlisted/unsaved profiles retain the existing editor workflow.
+        if(!menuOpen||!wifiObservedEnabled||!network||!wifiObservedNetworks.includes(network)
+            ||network.stateChanging===true||!(network.known===true||network.connected===true))return false;
+        const method=network.connected===true?"disconnect":"connect";
+        if(typeof network[method]!=="function")return false;
+        network[method]();
+        return true;
+    }
     // Semantic border // follows the live Wi-Fi tier color
     borderEnabled: true
     normalBorderColor: Colors.white
@@ -236,6 +264,7 @@ DockButton {
         property string ethernetName: ""
         property string ethernetSpeed: "0"
         property bool ethernetConnected: false
+        property bool ethernetSampleKnown:false
 
         readonly property bool signalWeak: root.wifiEnabled && !!root.active && root.signalKnown && root.signal < 0.25
 
@@ -308,12 +337,13 @@ DockButton {
         NetworkReadProbe {
             id: ethernetProcess
             onObservation: function(ok, payload, epoch) {
-                if (!ok || networkDock.networkPollPaused || !payload.trim()) return;
+                if (!ok || networkDock.networkPollPaused || !payload.trim()) { root.ethernetSampleKnown=false; return; }
                 const traceStartMs = networkDock.bgLagProbeEnabled ? Date.now() : 0;
                 try {
                     networkLinkProducer.observeDeviceResult(payload);
                     networkInternetHealthProducer.observeDeviceResult(payload);
                     const result = NetworkReadPolicy.ethernetStatus(payload);
+                    root.ethernetSampleKnown=true;
                     root.ethernetName = result.name;
                     root.ethernetConnected = result.connected;
                 } finally {
@@ -690,7 +720,7 @@ DockButton {
     // =============================================
 
     onLeftClicked: {
-        Quickshell.execDetached(["nm-connection-editor"]);
+        if(networkWindow)networkWindow.toggleForMode(root.ethernetMode?"ethernet":"wifi");
     }
 
     onRightClicked: {

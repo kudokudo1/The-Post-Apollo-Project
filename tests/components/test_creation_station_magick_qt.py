@@ -252,7 +252,13 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     artwork=[r for r in rows if r["group"]=="artwork"]
     assert len(artwork)>=20
     for row in artwork:
-        assert QSvgRenderer(str(ROOT/"assets"/row["path"])).isValid(),row
+        if row.get("path"):
+            assert QSvgRenderer(str(ROOT/"assets"/row["path"])).isValid(),row
+        else:
+            # Actual native component specimens added by the visual inventory.
+            assert row.get("specimen") in ("bottles","toolbox","combi","thermal","volume","weather"),row
+            assert row.get("source") and (ROOT/row["source"]).is_file(),row
+            if row["specimen"]=="weather":assert row.get("expectedCandidate") and row.get("reading"),row
     assert icon_draft.property("selectedId")=="chair"
     assert art.property("previewReady")
     p=art.mapToScene(QPointF(0,0))

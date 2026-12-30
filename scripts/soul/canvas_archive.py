@@ -163,8 +163,10 @@ def document(obj):
         ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0;text_ids=set();text_chars=0
         next_text=integer(obj.get("nextTextId",1),1,1000000000)
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask") if k in layer))
-            if "storageType" in layer:need(layer["storageType"] in ("raster","vector"),"INVALID_LAYER_STORAGE")
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint") if k in layer))
+            if "storageType" in layer:need(layer["storageType"] in ("raster","vector","coverage8","coverage1"),"INVALID_LAYER_STORAGE")
+            coverage=layer.get("storageType") in ("coverage8","coverage1")
+            need((coverage and isinstance(layer.get("coverageTint"),str) and re.fullmatch(r"#[0-9a-fA-F]{6}",layer["coverageTint"])) or (not coverage and "coverageTint" not in layer),"INVALID_COVERAGE_TINT")
             if "locked" in layer:need(type(layer["locked"]) is bool,"INVALID_LAYER_LOCK")
             if "clipBaseId" in layer:need(isinstance(layer["clipBaseId"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["clipBaseId"]) and layer["clipBaseId"]!=layer["id"] and int(layer["clipBaseId"][6:])<next_id,"INVALID_CLIP_BASE")
             if "folderId" in layer:need(isinstance(layer["folderId"],str) and layer["folderId"] in folder_ids,"INVALID_LAYER_FOLDER")
@@ -179,7 +181,7 @@ def document(obj):
             image_count=0;has_stroke=False
             for mark in records:
                 need(isinstance(mark,dict),"CONTENT_NOT_SUPPORTED")
-                if layer.get("storageType")=="raster":need(mark.get("kind") in ("raster-cut","raster-patch","raster-keep"),"RASTER_LAYER_REQUIRES_PIXELS")
+                if layer.get("storageType") in ("raster","coverage8","coverage1"):need(mark.get("kind") in ("raster-cut","raster-patch","raster-keep"),"RASTER_LAYER_REQUIRES_PIXELS")
                 if layer.get("storageType")=="vector":need(mark.get("kind")=="text" or mark.get("kind")=="stroke" and mark.get("tool")!="pixel" and "clip" not in mark and "gridEraser" not in mark,"VECTOR_LAYER_REQUIRES_PATHS_OR_TEXT")
                 if mark.get("kind")=="image":
                     need(obj["version"]==2 and image_count==0 and not has_stroke,"CONTENT_NOT_SUPPORTED")
@@ -189,7 +191,9 @@ def document(obj):
                 elif mark.get("kind")=="region-fill":
                     region_record(mark);runs+=len(mark["runs"]);strokes+=1;has_stroke=True
                 elif mark.get("kind") in ("raster-patch","raster-cut","raster-keep"):
-                    raster_record(mark);runs+=len(mark["runs"]);strokes+=1;has_stroke=True
+                    raster_record(mark)
+                    if coverage and mark["kind"]=="raster-patch":need(all(r[3:6]==[0,0,0] and (layer["storageType"]!="coverage1" or r[6]==255) for r in mark["runs"]),"INVALID_COVERAGE_PIXELS")
+                    runs+=len(mark["runs"]);strokes+=1;has_stroke=True
                 elif mark.get("kind")=="text":
                     text_record(mark);need(mark["id"] not in text_ids and int(mark["id"][5:])<next_text,"INVALID_TEXT_ID");text_ids.add(mark["id"]);text_chars+=len(mark["text"].encode("utf-16-le"))//2;strokes+=1;has_stroke=True
                 else:raise Refused("CONTENT_NOT_SUPPORTED")
@@ -226,7 +230,7 @@ def timelapse_record(record):
             exact(f,("id","parentId","opacity","blendMode"));need(isinstance(f["id"],str) and re.fullmatch(r"folder-[1-9][0-9]{0,8}",f["id"]),"INVALID_TIMELAPSE_FOLDER");max_folder=max(max_folder,int(f["id"][7:]));integer(f["opacity"],1,100)
             folders.append(dict(f,name="Folder",collapsed=False,visible=True))
         for layer in frame["layers"]:
-            exact(layer,("id","opacity","blendMode","folderId","refs")+tuple(k for k in ("clipBaseId","maskRefs") if k in layer));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
+            exact(layer,("id","opacity","blendMode","folderId","refs")+tuple(k for k in ("clipBaseId","maskRefs","storageType","coverageTint") if k in layer));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
             need(isinstance(layer["folderId"],str) and isinstance(layer["refs"],list) and 1<=len(layer["refs"])<=MAX_STROKES+1,"TIMELAPSE_LIMIT")
             content=[]
             for index in layer["refs"]:
@@ -235,6 +239,9 @@ def timelapse_record(record):
             value={"id":layer["id"],"name":"Layer","visible":True,"opacity":layer["opacity"],"blendMode":layer["blendMode"],"content":content}
             if layer["folderId"]:value["folderId"]=layer["folderId"]
             if "clipBaseId" in layer:value["clipBaseId"]=layer["clipBaseId"]
+            if "storageType" in layer or "coverageTint" in layer:
+                need(layer.get("storageType") in ("coverage8","coverage1") and "coverageTint" in layer,"INVALID_TIMELAPSE_COVERAGE")
+                value.update(storageType=layer["storageType"],coverageTint=layer["coverageTint"])
             if "maskRefs" in layer:
                 refs=layer["maskRefs"];need(isinstance(refs,list) and 1<=len(refs)<=128,"INVALID_TIMELAPSE_MASK")
                 content=[]

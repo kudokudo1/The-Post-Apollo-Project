@@ -1,3 +1,4 @@
+import "SoulCoverageLayerPolicy.js" as Coverage
 import QtQuick
 import "../components"
 import "SoulTransparencyPaint.js" as Guide
@@ -56,7 +57,7 @@ Flickable{
     }
     function acceptRasterTile(receipt,rgba,w,h){const j=rasterJob,t=receipt.tile;if(!j||!doc.rasterSourceValid(j.receipt)||w!==t.width||h!==t.height){cancelRaster(false);doc.notice="RASTER SOURCE CHANGED";return false;}
         if(!receipt.after){j.before=rgba;return requestRasterTile(true);}
-        const r=j.receipt,result=RasterMark.diff(j.before,rgba,w,h,t.x,t.y,r.width,r.height,r.selectionRuns);j.before=null;
+        const r=j.receipt,type=j.raw.storageType,result=RasterMark.diff(Coverage.normalizePixels(j.before,type),Coverage.normalizePixels(rgba,type),w,h,t.x,t.y,r.width,r.height,r.selectionRuns);j.before=null;
         if(!result.ok){cancelRaster(false);doc.notice=result.reason+" // NO CHANGE";return false;}
         for(const m of result.marks){j.marks.push(m);j.runs+=m.runs.length;}
         if(j.runs>32768||j.marks.length>doc.maxDocumentStrokes||JSON.stringify(j.marks).length>780000){cancelRaster(false);doc.notice="RASTER COMPLEXITY LIMIT // NO CHANGE";return false;}

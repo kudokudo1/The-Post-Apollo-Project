@@ -132,7 +132,7 @@ Item {
                             }
                             Keys.onReturnPressed:draft.selectRole(modelData)
                             Keys.onSpacePressed:draft.selectRole(modelData)
-                            onLeftClicked:draft.selectRole(modelData)
+                            onLeftClicked:{forceActiveFocus();draft.selectRole(modelData)}
                             onWheel:wheel=>swatchRail.handleWheel(wheel)
                             contentGlowEnabled:false
                             CreationStationColorSwatch {
@@ -392,7 +392,7 @@ Item {
                         width:24;height:parent.height
                         label:"←";labelPixelSize:12;accentColor:Colors.red
                         enabled:draft.canUndoEdit;opacity:enabled?1:.4
-                        Accessible.name:"Back: undo last Palette edit"
+                        Accessible.name:"Back: undo last Palette edit (Ctrl+Z)"
                         activeFocusOnTab:visible&&enabled;keyboardSelected:activeFocus
                         Keys.onReturnPressed:draft.undoEdit()
                         Keys.onSpacePressed:draft.undoEdit()
@@ -403,7 +403,7 @@ Item {
                         width:24;height:parent.height
                         label:"→";labelPixelSize:12;accentColor:Colors.green
                         enabled:draft.canRedoEdit;opacity:enabled?1:.4
-                        Accessible.name:"Forward: redo Palette edit"
+                        Accessible.name:"Forward: redo Palette edit (Alt+Z or Ctrl+Shift+Z)"
                         activeFocusOnTab:visible&&enabled;keyboardSelected:activeFocus
                         Keys.onReturnPressed:draft.redoEdit()
                         Keys.onSpacePressed:draft.redoEdit()

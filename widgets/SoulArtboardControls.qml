@@ -34,6 +34,8 @@ Item{
         canClose:!!panel.doc.selectedBoard
         busy:panel.archive.busy
         onSaveRequested:panel.archive.saveSelected(false)
+        onImportClipboardRequested:panel.archive.importPicture("clipboard",panel.canvas.logicalAt(panel.canvas.width/2,panel.canvas.height/2))
+        onImportPhotoRequested:panel.archive.importPicture("photo",panel.canvas.logicalAt(panel.canvas.width/2,panel.canvas.height/2))
         onSaveAsRequested:{panel.saveAsPending=true;newName.text=panel.doc.label(panel.doc.selectedId);if(panel.compactDocumentMenu)panel.commandsVisible=false;newName.forceActiveFocus();newName.selectAll();}
         onCatalogRequested:{panel.catalogVisible=true;if(panel.compactDocumentMenu)panel.commandsVisible=false;panel.archive.refresh();}
         onCreateRequested:{panel.saveAsPending=false;panel.newDialogOpen=true;}

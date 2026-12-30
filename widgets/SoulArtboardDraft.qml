@@ -63,7 +63,7 @@ QtObject{
     function exportSnapshot(id){
         const b=board(id);if(!b)return null;
         const cam=id===selectedId?{x:cameraX,y:cameraY,zoom:zoom}:cameras[cameraKey(id)]??{x:0,y:0,zoom:1};
-        const body={version:b.metadata?2:1,name:label(id),x:b.x,y:b.y,worldWidth:documentWidth,worldHeight:documentHeight,camera:{x:cam.x,y:cam.y,zoom:cam.zoom},content:[]};
+        const body={version:b.metadata?2:1,name:label(id),x:b.x,y:b.y,worldWidth:documentWidth,worldHeight:documentHeight,camera:{x:cam.x,y:cam.y,zoom:cam.zoom},content:copy(b.content??[])};
         if(b.metadata){body.width=boardWidth(b);body.height=boardHeight(b);body.metadata=copy(b.metadata);}else body.size=b.size;
         return body;
     }
@@ -71,7 +71,7 @@ QtObject{
         if(!board(id)||!ref||typeof ref.id!=="string")return false;
         const next=copy(boards);next[id].archiveRef=copy(ref);boards=next;return true;
     }
-    function openArchived(entry){
+    function openArchived(entry,assetSources={}){
         if(!entry?.ref||!entry?.document)return false;
         const b=entry.document;
         const existing=boardIds.find(id=>board(id)?.archiveRef?.id===entry.ref.id);
@@ -83,6 +83,7 @@ QtObject{
         const id="square-"+nextId++,next=copy(boards);
         next[id]={id:id,x:b.x,y:b.y,name:b.name,archiveRef:copy(entry.ref)};
         if(b.version===2)Object.assign(next[id],{width:width,height:height,metadata:copy(b.metadata)});else next[id].size=b.size;
+        if(b.content?.length)Object.assign(next[id],{content:copy(b.content),assetSources:copy(assetSources)});
         const nextCameras=copy(cameras);nextCameras[cameraKey(id)]=copy(b.camera);cameras=nextCameras;
         boards=next;boardIds=boardIds.concat([id]);select(id);notice="OPENED LOCAL CANVAS";return true;
     }
@@ -111,6 +112,12 @@ QtObject{
         if(!growFor(x,y,width,height))return false;
         const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,width:width,height:height,metadata:copy(metadata)};
         if(typeof name==="string"&&name.trim())next[id].name=name.trim();boards=next;boardIds=boardIds.concat([id]);select(id);notice="";return true;
+    }
+    function importImage(record,source,cx,cy,labelPrefix){
+        if(record?.kind!=="image"||typeof source!=="string"||!source.startsWith("file:")||!/^[a-f0-9]{64}$/.test(record.sha256)||!Number.isInteger(record.width)||!Number.isInteger(record.height)||record.width<1||record.height<1)return false;
+        const metadata={dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:null};
+        if(!spawnCanvas(cx,cy,Math.max(8,record.width),Math.max(8,record.height),metadata,labelPrefix+" "+nextId))return false;
+        const id=selectedId,next=copy(boards);next[id].content=[copy(record)];next[id].assetSources={};next[id].assetSources[record.sha256]=source;boards=next;notice="IMAGE IMPORTED";return true;
     }
     function resizeSelectedDimensions(width,height){
         const b=selectedBoard;if(!b||!validSize(width)||!validSize(height))return false;

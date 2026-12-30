@@ -9,12 +9,14 @@ Item{
     signal saveRequested()
     signal saveAsRequested()
     signal catalogRequested()
+    signal importClipboardRequested()
+    signal importPhotoRequested()
     property bool busy:false
     property bool canClose:false
     readonly property var rows:[
         {id:"new",label:"New",ready:true},
-        {id:"new-clipboard",label:"Create New from Clipboard"},
-        {id:"new-library",label:"Create New from Photo Library"},
+        {id:"new-clipboard",label:"Create New from Clipboard",ready:!root.busy},
+        {id:"new-library",label:"Create New from Photo Library",ready:!root.busy},
         {id:"open",label:"Open",ready:!root.busy},{id:"recent",label:"Recent",submenu:true,ready:!root.busy},
         {divider:true},
         {id:"close",label:"Close",ready:root.canClose},
@@ -59,7 +61,7 @@ Item{
                                 Accessible.name:labelText
                                 Accessible.description:interactive?"Canvas document command":"Unavailable: document workflow not connected"
                                 activeFocusOnTab:interactive
-                                onTriggered:if(interactive){if(commandRow.row.id==="new")root.createRequested();else if(commandRow.row.id==="close")root.closePageRequested();else if(commandRow.row.id==="save")root.saveRequested();else if(commandRow.row.id==="save-as")root.saveAsRequested();else if(commandRow.row.id==="open"||commandRow.row.id==="recent")root.catalogRequested();}
+                                onTriggered:if(interactive){if(commandRow.row.id==="new")root.createRequested();else if(commandRow.row.id==="close")root.closePageRequested();else if(commandRow.row.id==="save")root.saveRequested();else if(commandRow.row.id==="save-as")root.saveAsRequested();else if(commandRow.row.id==="open"||commandRow.row.id==="recent")root.catalogRequested();else if(commandRow.row.id==="new-clipboard")root.importClipboardRequested();else if(commandRow.row.id==="new-library")root.importPhotoRequested();}
                             }
                             GohuText{
                                 objectName:"soulCanvasSubmenuArrow_"+commandRow.row.id

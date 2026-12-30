@@ -5,11 +5,34 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import importlib.util
+import io
+from PIL import Image
 
 SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_image_asset_roundtrip_and_tamper(self):
+        spec=importlib.util.spec_from_file_location("canvas_archive",SCRIPT);owner=importlib.util.module_from_spec(spec);spec.loader.exec_module(owner)
+        with tempfile.TemporaryDirectory() as td:
+            old=os.environ.get("XDG_DATA_HOME");os.environ["XDG_DATA_HOME"]=td
+            try:
+                raw=io.BytesIO();Image.new("RGBA",(64,48),(12,34,56,128)).save(raw,"PNG")
+                imported=owner.admit_picture(raw.getvalue());self.assertTrue(imported["ok"])
+                rec=imported["image"];self.assertEqual((rec["width"],rec["height"]),(64,48))
+                doc={"version":2,"name":"Photo","x":0,"y":0,"width":64,"height":48,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"metadata":{"dpi":96,"unit":"px","colorExpression":"RGB","project":1,"paperColor":None},"content":[rec]}
+                entry=owner.run({"operation":"save","source":None,"document":doc})["entry"]
+                opened=owner.run({"operation":"open","ref":entry["ref"]});self.assertEqual(opened["entry"]["document"],doc);self.assertEqual(opened["assetSources"][rec["sha256"]],imported["source"])
+                path=owner.read_asset(owner.folder(False),rec)
+                with Image.open(path) as img:self.assertEqual(img.getpixel((4,4)),(12,34,56,128))
+                with self.assertRaises(owner.Refused):owner.read_asset(owner.folder(False),dict(rec,width=65))
+                path.write_bytes(b"bad")
+                with self.assertRaises(owner.Refused):owner.run({"operation":"open","ref":entry["ref"]})
+            finally:
+                if old is None:os.environ.pop("XDG_DATA_HOME",None)
+                else:os.environ["XDG_DATA_HOME"]=old
+
     def test_roundtrip_cas_copy_and_refusal(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

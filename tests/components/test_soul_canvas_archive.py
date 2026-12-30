@@ -13,6 +13,21 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_layer_mask_exact_and_strict_grayscale(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            mark={"kind":"stroke","tool":"pen","color":"#808080","width":10,"opacity":100,"points":[[15,15]],"clip":{"width":120,"height":120,"runs":[{"x":10,"y":10,"w":20}]}}
+            art={"kind":"stroke","tool":"pen","color":"#ff0000","width":20,"opacity":100,"points":[[15,15]]}
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"content":[art],"mask":{"version":1,"enabled":True,"content":[mark]}}
+            doc={"version":1,"name":"Layer Mask","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for invalid in (dict(mark,color="#ff0000"),dict(mark,erase=True),dict(mark,kind="image"),dict(mark,clip={"width":120,"height":120,"runs":[]})):
+                bad=dict(doc,layers=[dict(layer,mask={"version":1,"enabled":True,"content":[invalid]})]);self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
+
     def test_layer_clip_exact_stable_reference_and_refusal(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

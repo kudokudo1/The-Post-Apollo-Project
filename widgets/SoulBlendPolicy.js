@@ -100,3 +100,12 @@ function clipCompose(backdrop,source,mode,opacity=1){
         for(let c=0;c<3;c++){const b=backdrop[i+c]/255,s=source[i+c]/255;backdrop[i+c]=Math.round(255*clamp((1-a)*b+a*channel(b,s,mode)));}
     }return true;
 }
+
+// Native grayscale mask source is opaque; RGB channels agree. Multiply only
+// artwork alpha; never modify the durable straight color or backing paper.
+function applyMask(source,mask){
+    if(!source||!mask||source===mask||source.length<4||source.length%4!==0||source.length>maxPixels*4||!rangeValid(source,source.length)||!rangeValid(mask,source.length))return false;
+    for(let i=0;i<mask.length;i+=4)if(mask[i+3]!==255||mask[i]!==mask[i+1]||mask[i]!==mask[i+2])return false;
+    for(let i=0;i<source.length;i+=4){source[i+3]=Math.round(source[i+3]*mask[i]/255);if(!source[i+3])source[i]=source[i+1]=source[i+2]=0;}
+    return true;
+}

@@ -106,9 +106,9 @@ Flickable{
         const job=hitJob;if(!hitValid(job)){cancelHit();doc.notice="SELECT SOURCE CHANGED";return false;}
         if(job.index>=job.candidates.length){hitJob=null;doc.notice="NO ARTWORK AT POINT";return false;}
         const candidate=job.candidates[job.index],tile=job.tile,token=++sampleSequence;
-        const raw=Object.assign({},job.checkingClipBase?candidate.clipBase:candidate.layer,{visible:true,opacity:100,blendMode:"normal",folderId:""});
+        const raw=Object.assign({},job.checkingClipBase?candidate.clipBase:candidate.layer,{visible:true,opacity:100,blendMode:"normal",folderId:""});delete raw.clipBaseId;const masked=!!raw.mask?.enabled&&raw.mask.content.length>0;
         sampleBinding={action:"select-hit",token:token};doc.notice="CHECKING VISIBLE LAYER "+(job.index+1)+"/"+job.candidates.length;
-        if(!sampler.start(token,job.board,[raw],tile.width,tile.height,false,tile.x,tile.y)){cancelHit();doc.notice="SELECT SAMPLE REFUSED";return false;}return true;
+        if(!sampler.start(token,job.board,[raw],tile.width,tile.height,masked,tile.x,tile.y)){cancelHit();doc.notice="SELECT SAMPLE REFUSED";return false;}return true;
     }
     function acceptHit(rgba,w,h){
         const job=hitJob;if(!hitValid(job)){cancelHit();return false;}const tile=job.tile;
@@ -472,6 +472,7 @@ Flickable{
         }
     }
     SoulSkyGuideReader{id:astro;objectName:"soulAstroGuideReader";guide:["fixed","live"].includes(view.doc.selectedBoard?.skyGuide?.mode)?view.doc.selectedBoard.skyGuide:null;sampling:view.visible&&!!guide&&!view.doc.selectedBoard?.metadata?.paperColor}
+    GohuText{objectName:"soulMaskEditIndicator";parent:view;z:7;visible:view.doc.maskEditing;anchors.left:parent.left;anchors.top:parent.top;anchors.leftMargin:4;anchors.topMargin:view.doc.notice?18:4;width:Math.min(Math.max(0,(parent.width-12)/2),implicitWidth);elide:Text.ElideRight;text:"MASK EDIT // WHITE REVEALS · BLACK HIDES";color:Colors.yellow;font.pixelSize:9}
     GohuText{objectName:"soulTimelapseLiveIndicator";parent:view;z:7;visible:view.doc.timelapseState()!=="off";anchors.right:parent.right;anchors.top:parent.top;anchors.rightMargin:4;anchors.topMargin:astro.sampling?18:4;width:Math.min(Math.max(0,(parent.width-12)/2),implicitWidth);elide:Text.ElideRight;text:view.doc.timelapseState()==="paused-limit"?"TIMELAPSE PAUSED // LIMIT":"● TIMELAPSE "+view.doc.timelapseFrameCount()+" / "+view.doc.timelapseFrameLimit;color:view.doc.timelapseState()==="paused-limit"?Colors.yellow:Colors.rose;font.pixelSize:9}
     GohuText{parent:view;z:6;visible:astro.sampling;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:3;text:astro.notice+(astro.resolvedGuide&&Number.isFinite(astro.resolvedGuide.lat)?" • "+Number(astro.resolvedGuide.lat).toFixed(2)+", "+Number(astro.resolvedGuide.lon).toFixed(2):"");width:Math.min(parent.width-6,implicitWidth);elide:Text.ElideRight;font.pixelSize:9;color:Colors.white;opacity:.8}
     WheelHandler{

@@ -46,27 +46,27 @@ Item {
         else if(id==="show-all")draft.showAll();
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-1";draft:root.draft;x:0;y:0;width:root.width;height:root.upper1;visible:height>0
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-1";draft:root.draft;navigatorViewport:canvasViewport;x:0;y:0;width:root.width;height:root.upper1;visible:height>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-2";draft:root.draft;x:0;y:root.upper1+root.gapFor(root.upper1);width:root.width;height:root.upper2;visible:height>0
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-2";draft:root.draft;navigatorViewport:canvasViewport;x:0;y:root.upper1+root.gapFor(root.upper1);width:root.width;height:root.upper2;visible:height>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-outer";draft:root.draft;x:0;y:root.verticalStart;width:root.lo;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-outer";draft:root.draft;navigatorViewport:canvasViewport;x:0;y:root.verticalStart;width:root.lo;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-inner";draft:root.draft;x:root.lo+root.gapFor(root.lo);y:root.verticalStart;width:root.li;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-inner";draft:root.draft;navigatorViewport:canvasViewport;x:root.lo+root.gapFor(root.lo);y:root.verticalStart;width:root.li;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-outer";draft:root.draft;x:root.width-root.ro;y:root.verticalStart;width:root.ro;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-outer";draft:root.draft;navigatorViewport:canvasViewport;x:root.width-root.ro;y:root.verticalStart;width:root.ro;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-inner";draft:root.draft;x:root.width-root.ro-root.gapFor(root.ro)-root.ri;y:root.verticalStart;width:root.ri;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-inner";draft:root.draft;navigatorViewport:canvasViewport;x:root.width-root.ro-root.gapFor(root.ro)-root.ri;y:root.verticalStart;width:root.ri;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulRailBoundary{railId:"upper-1";workspace:root;horizontalRail:true;direction:1;x:0;y:root.upper1;width:root.width;height:root.gap;visible:root.upper1>0}

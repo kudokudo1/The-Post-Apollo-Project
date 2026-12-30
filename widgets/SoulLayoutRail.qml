@@ -7,6 +7,7 @@ Item {
     objectName:"soulRail_"+railId
     required property string railId
     required property var draft
+    property var navigatorViewport:null
     readonly property bool horizontal:draft.rail(railId).horizontal
     readonly property var toolIds:draft.toolsFor(railId)
     property var activeToolIds:[]
@@ -110,7 +111,7 @@ Item {
         sourceComponent:SoulRightOuterTools{}
     }
     SoulPaneStack{
-        railId:rail.railId;draft:rail.draft;horizontal:rail.horizontal
+        railId:rail.railId;draft:rail.draft;horizontal:rail.horizontal;navigatorViewport:rail.navigatorViewport
         x:rail.horizontal?rail.toolLength+rail.separation:0
         y:rail.horizontal?0:rail.paneStart
         width:rail.horizontal?Math.max(0,rail.width-x):rail.width

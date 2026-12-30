@@ -9,6 +9,7 @@ Item{
     required property string railId
     required property var draft
     required property bool horizontal
+    property var navigatorViewport:null
     readonly property var ids:draft.visiblePanes(railId)
     readonly property int splitterExtent:5
     readonly property real usableLength:Math.max(0,(horizontal?width:height)-Math.max(0,ids.length-1)*splitterExtent)
@@ -72,10 +73,16 @@ Item{
                     active:pane.modelData===4&&stack.draft.paneMode(4)===1
                     sourceComponent:SoulPaneFourModeOne{draft:stack.draft}
                 }
+                Loader{
+                    anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+                    anchors.top:modeHeader.bottom;anchors.margins:2
+                    active:pane.modelData===5&&stack.draft.paneMode(5)===1&&!!stack.navigatorViewport
+                    sourceComponent:SoulPaneFiveNavigator{viewport:stack.navigatorViewport}
+                }
                 GohuText{
                     objectName:"soulPane"+pane.modelData+"ModeStatus"
                     anchors.top:modeHeader.bottom;anchors.left:parent.left;anchors.right:parent.right
-                    anchors.margins:3;height:15;visible:paneContent.hasModes&&(pane.modelData!==1||stack.draft.paneMode(1)!==1)&&(pane.modelData!==4||stack.draft.paneMode(4)!==1)
+                    anchors.margins:3;height:15;visible:paneContent.hasModes&&(pane.modelData!==1||stack.draft.paneMode(1)!==1)&&(pane.modelData!==4||stack.draft.paneMode(4)!==1)&&(pane.modelData!==5||stack.draft.paneMode(5)!==1)
                     text:"MODE "+stack.draft.paneMode(pane.modelData);color:Colors.yellow;font.pixelSize:9;elide:Text.ElideRight
                 }
                 GohuText{

@@ -15,5 +15,7 @@ Window{
     function rebind(){return layout.shortcutDraft.rebind("undo",Qt.Key_H,Qt.ControlModifier);}
     function reset(){return layout.shortcutDraft.resetRow("undo");}
     function rebindRedo(){return layout.shortcutDraft.rebind("redo-primary",Qt.Key_J,Qt.ControlModifier);}
+    function rebindZoom(){return layout.shortcutDraft.rebind("zoom-in",Qt.Key_Q,Qt.ControlModifier);}
+    function resetZoom(){return layout.shortcutDraft.resetRow("zoom-in");}
     function resetRedo(){return layout.shortcutDraft.resetRow("redo-primary");}
 }

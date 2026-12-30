@@ -102,7 +102,8 @@ Item {
         else if(entry.kind==="layer"&&entry.action==="selectLayerAbove")selectLayerRow(-1);
         else if(entry.kind==="layer"&&entry.action==="selectLayerBelow")selectLayerRow(1);
         else if(entry.action==="temporaryEyedropper")draft.beginTemporaryEyedropper();
-        else if(entry.action==="rotateView")canvasViewport.rotateView();
+        else if(entry.action==="rotateView")canvasViewport.cameraCommand("rotate");
+        else if(["zoomIn","zoomOut","fitScreen","reset","zoom"].includes(entry.action))canvasViewport.cameraCommand(entry.action);
         else if(entry.action==="undoStroke")canvasViewport.undoEdit();
         else if(entry.action==="redoStroke")canvasViewport.redoEdit();
         else if(entry.action==="clearRegion")canvasViewport.deselectRegion();
@@ -122,9 +123,16 @@ Item {
         else return false;
         event.accepted=true;return true;
     }
+    function routeViewShortcut(event){
+        if(!viewOpen||Shortcuts.protectedEditorFocus(root.Window.window?.activeFocusItem))return false;
+        const entry=Shortcuts.binding(event.key,event.modifiers,draft.shortcutDraft.overrides);
+        if(!entry||entry.kind!=="view"||!["rotateView","zoomIn","zoomOut","fitScreen","reset","zoom"].includes(entry.action))return false;
+        if(!event.isAutoRepeat)canvasViewport.cameraCommand(entry.action==="rotateView"?"rotate":entry.action);
+        event.accepted=true;return true;
+    }
     function routePanelShortcut(event){return routeToolShortcut(event,true);}
     Keys.priority:Keys.AfterItem
-    Keys.onPressed:event=>{if(root.viewOpen&&event.key===Qt.Key_Escape){root.closeView();event.accepted=true;}else if(root.penOpen&&event.key===Qt.Key_Escape){root.closePen();event.accepted=true;}else root.routeToolShortcut(event);}
+    Keys.onPressed:event=>{if(root.viewOpen&&event.key===Qt.Key_Escape){root.closeView();event.accepted=true;}else if(root.penOpen&&event.key===Qt.Key_Escape){root.closePen();event.accepted=true;}else if(!root.routeViewShortcut(event))root.routeToolShortcut(event);}
 
     readonly property var placementRails:[dropTop1,dropTop2,dropLeftOuter,dropLeftInner,dropRightInner,dropRightOuter]
     function beginPlacement(kind,id){

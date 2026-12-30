@@ -57,6 +57,7 @@ ShellRoot{
    const central=get("soulCentralWorkspace"),area=get("soulWorkspaceViewportArea"),view=get("soulWorkspaceViewport"),v=get("soulWorkspaceVerticalBar"),b=get("soulWorkspaceHorizontalBar");
    if(h.step===2){
     if(!h.require(v.visible&&b.visible&&v.scrollable&&b.scrollable&&v.flickable===view&&b.flickable===view
+      &&v.starStyle&&b.starStyle&&v.customStarContour&&b.customStarContour&&v.handleStarPoints===4&&b.handleStarPoints===4&&v.handleStarCurved&&b.handleStarCurved&&v.handleItem.width===14&&v.handleItem.height===14&&b.handleItem.width===14&&b.handleItem.height===14
       &&v.visibilityMode==="persistent"&&b.visibilityMode==="persistent"&&v.x>=area.x+area.width&&b.y>=area.y+area.height&&v.y+v.height<=b.y
       &&view.contentWidth===960&&view.contentHeight===720&&get("soulWorkspaceSquare").width===120&&Math.abs(get("soulWorkspaceSquare").mapToItem(view,60,60).x-view.width/2)<2&&Math.abs(get("soulWorkspaceSquare").mapToItem(view,60,60).y-view.height/2)<2&&get("soulRailTool_settings").labelText==="⚙"&&!get("soulSettingsRecoveryButton"),"default actual bars, gutter, bounded workspace, gear on top "+JSON.stringify({
       visible:[v.visible,b.visible],scrollable:[v.scrollable,b.scrollable],mode:[v.visibilityMode,b.visibilityMode],
@@ -74,7 +75,7 @@ ShellRoot{
    if(h.step===7){if(!h.require(view.contentX>h.priorX&&view.contentY>h.priorY,"actual wheel on both axes "+view.contentX+","+view.contentY+" before "+h.priorX+","+h.priorY))return;
       h.priorX=view.contentX;h.priorY=view.contentY;if(h.click(get("soulRailTool_settings")))h.step++;return;}
    if(h.step===8){const settings=get("soulLayoutEditor");
-      if(!h.require(window.settingsOpen&&settings&&v.flickable===settings.scrollTarget&&b.flickable===settings.scrollTarget&&v.scrollable&&!b.scrollable&&b.visible,"settings scroll uses same real bars, horizontal inactive"))return;
+      if(!h.require(window.settingsOpen&&settings&&v.flickable===settings.scrollTarget&&b.flickable===settings.scrollTarget&&v.scrollable&&!b.scrollable&&b.visible&&!v.starStyle&&!b.starStyle,"settings scroll uses same real bars, horizontal inactive"))return;
       if(h.click(get("soulScrollbarMode_vertical_fade")))h.step++;return;}
    if(h.step===9){if(!h.require(d.scrollbarMode("vertical")==="fade"&&d.scrollbarMode("horizontal")==="always","independent vertical fade"))return;
       if(h.click(get("soulLayoutSelectRail_upper-1")))h.step++;return;}
@@ -98,7 +99,12 @@ ShellRoot{
    if(h.step===25){if(!h.require(!window.settingsOpen&&v.visible,"always vertical restored"))return;view.cancelFlick();get("managedHeaderClose").forceActiveFocus();pointer.mouseMove(b,b.width/2,b.height/2,0,Qt.NoButton,Qt.NoModifier);pointer.mouseMove(view,view.width*.25,view.height*.25,0,Qt.NoButton,Qt.NoModifier);pointer.mouseMove(get("managedHeaderClose"),10,10,0,Qt.NoButton,Qt.NoModifier);h.step++;return;}
    if(h.step>=26&&h.step<=35){h.step++;return;}
    if(h.step===36){if(!h.require(!b.visible&&v.visible,"actual horizontal fades independently"))return;h.priorX=view.contentX;h.priorZoom=view.zoom;h.pan(view,"horizontal");h.step++;return;}
-   if(h.step===37){if(!h.require(b.visible&&Math.abs(view.contentX-h.priorX)>1&&view.zoom===h.priorZoom,"native horizontal pan reveals bar, zoom unchanged"))return;console.info("SOUL_SCROLL_NATIVE_PASS endpoints=2 drag=2 wheel=2 switch=1 retained_pan=1 fade=2 empty_pan=2 gear=1 recovery=1 independent=1");Qt.quit();}
+   if(h.step===37){if(!h.require(b.visible&&Math.abs(view.contentX-h.priorX)>1&&view.zoom===h.priorZoom,"native horizontal pan reveals bar, zoom unchanged"))return;d.setScrollbarMode("horizontal","always");const a=window.artboardDraft;a.setDocumentExtent("width",8000);a.setDocumentExtent("height",8000);view.zoomCenter(.5);window.requestSizeTick(100);h.step++;return;}
+   if(h.step===38){if(!h.require(window.fullscreen&&v.starStyle&&b.starStyle&&v.scrollable&&b.scrollable&&v.handleItem.width===14&&b.handleItem.height===14,"full native fixed star after zoom and expanded document"))return;h.click(v,v.width/2,v.height-1);h.click(b,b.width-1,b.height/2);h.step++;return;}
+   if(h.step===39){if(!h.require(Math.abs(view.contentX-b.contentEnd)<1&&Math.abs(view.contentY-v.contentEnd)<1,"full endpoints after zoom"))return;window.requestSizeTick(0);h.step++;return;}
+   if(h.step===40){if(!h.require(window.sizeTick===0&&v.starStyle&&b.starStyle&&v.trackLength>=22&&b.trackLength>=22&&v.handleItem.width===14&&b.handleItem.height===14,"compact native fixed star and travel"))return;h.click(v,v.width/2,1);h.click(b,1,b.height/2);h.step++;return;}
+   if(h.step===41){if(!h.require(view.contentX===0&&view.contentY===0,"compact endpoints after changing range"))return;h.capture(get("soulWidgetFrame"),"soul-scroll-compact-stars");return;}
+   if(h.step===42){console.info("SOUL_SCROLL_NATIVE_PASS endpoints=6 drag=2 wheel=2 switch=1 retained_pan=1 fade=2 empty_pan=2 gear=1 recovery=1 independent=1 curved_stars=2 full_compact=2");Qt.quit();}
   }
  }
 }

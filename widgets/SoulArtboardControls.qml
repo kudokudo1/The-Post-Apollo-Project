@@ -12,6 +12,7 @@ Item{
     property bool saveAsPending:false
     property bool newDialogOpen:false
     property bool exportDialogOpen:false
+    property bool timelapseVideoDialogOpen:false
     signal closeRequested()
     function createNamed(){if(saveAsPending){if(archive.saveSelected(true,newName.text)){saveAsPending=false;newName.text="";return true;}return false;}if(panel.canvas.spawnHere(newName.text)){newName.text="";return true;}return false;}
     Component.onCompleted:archive.refresh()
@@ -34,6 +35,8 @@ Item{
         height:Math.max(0,panel.height-y-4)
         visible:!panel.compactDocumentMenu||panel.commandsVisible
         canClose:!!panel.doc.selectedBoard
+        canExportAnimation:panel.doc.timelapseFrameCount()>=2&&!panel.archive.timelapseVideo.busy
+        onTimelapseRequested:panel.timelapseVideoDialogOpen=true
         busy:panel.archive.busy
         onSaveRequested:panel.archive.saveSelected(false)
         onExportRequested:panel.exportDialogOpen=true
@@ -115,6 +118,7 @@ Item{
                 ModeButton{objectName:"soulTimelapseToggle";width:Math.max(72,parent.width*.53);height:parent.height;textOnly:true;labelFontSize:9;selected:panel.doc.timelapseState()!=="off";labelText:panel.doc.timelapseState()==="recording"?"STOP TIMELAPSE":panel.doc.timelapseState()==="paused-limit"?"STOP (LIMIT)":"START TIMELAPSE";onTriggered:panel.doc.setTimelapseEnabled(panel.doc.timelapseState()==="off")}
                 GohuText{objectName:"soulTimelapseStatus";width:Math.max(0,parent.width-parent.children[0].width-parent.spacing);height:parent.height;color:panel.doc.timelapseState()==="paused-limit"?Colors.orange:Colors.cyan;font.pixelSize:9;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;text:panel.doc.timelapseFrameCount()+"/"+panel.doc.timelapseFrameLimit+" · "+panel.doc.timelapseState().toUpperCase()}
             }
+            ModeButton{objectName:"soulTimelapseExport";width:parent.width;height:24;textOnly:true;labelText:"EXPORT TIMELAPSE MP4";enabled:panel.doc.timelapseFrameCount()>=2&&!panel.archive.timelapseVideo.busy;onTriggered:panel.timelapseVideoDialogOpen=true}
             GohuText{objectName:"soulTimelapseStorage";width:parent.width;visible:!!panel.doc.selectedBoard?.timelapse;color:Colors.cyan;font.pixelSize:9;elide:Text.ElideRight;text:Math.ceil(panel.doc.timelapseBytes()/1024)+" / "+Math.floor(panel.doc.timelapseByteLimit/1024)+" KiB · LOCAL ARTWORK ONLY"}
             SoulNumberField{
                 fieldId:"square";sourceKey:panel.doc.selectedId;label:panel.doc.selectedBoard?.metadata?"WIDTH":"SIZE";width:parent.width;value:panel.doc.boardWidth(panel.doc.selectedBoard)||8;minimum:8;maximum:panel.doc.maxWorld
@@ -170,6 +174,7 @@ Item{
         anchors.fill:parent;z:100;active:panel.newDialogOpen
         sourceComponent:SoulCanvasNewDialog{doc:panel.doc;canvas:panel.canvas;preferences:panel.newCanvasPreferences;initialName:newName.text;onCanceled:panel.newDialogOpen=false;onCreated:{panel.newDialogOpen=false;newName.text="";}}
     }
+    Loader{anchors.fill:parent;z:102;active:panel.timelapseVideoDialogOpen;sourceComponent:SoulTimelapseVideoDialog{doc:panel.doc;canvas:panel.canvas;video:panel.archive.timelapseVideo;onCloseRequested:panel.timelapseVideoDialogOpen=false}}
     Loader{anchors.fill:parent;z:101;active:panel.exportDialogOpen;sourceComponent:SoulCanvasExportDialog{doc:panel.doc;canvas:panel.canvas;exporter:panel.archive.exporter;onCloseRequested:panel.exportDialogOpen=false}}
     NeonScrollBar{id:bar;flickable:scroll.visible?scroll:null;geometryHost:panel;barAreaWidth:6;barHandleWidth:4;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}
 }

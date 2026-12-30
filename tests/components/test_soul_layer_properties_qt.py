@@ -72,6 +72,21 @@ with tempfile.TemporaryDirectory() as d:
     def key(k,mods=Qt.ControlModifier):
         find("soulWorkspaceViewport").forceActiveFocus();QTest.keyClick(window,k,mods);QTest.qWait(120)
     assert window.prep();QTest.qWait(120);before=state()
+    # Deliberate native Shift-click adds the other row while preserving primary.
+    row=find("soulLayerEntry_layer-1");point=row.mapToScene(QPointF(row.width()/2,row.height()/2)).toPoint()
+    QTest.mouseClick(window,Qt.LeftButton,Qt.ShiftModifier,point);QTest.qWait(100)
+    before=state();assert set(before["mergeSelection"])=={"layer-1","layer-2"} and before["selected"]=="layer-2"
+    # Every visible layer gear targets its own row without changing active ink or selection.
+    click("soulLayerGear_layer-1");assert find("soulLayerPropertyName").property("text")==before["layers"][0]["name"]
+    assert state()["selected"]==before["selected"]
+    model=find("soulLayerPropertyTag").property("model")
+    model=model.toVariant() if hasattr(model,"toVariant") else model
+    names=[r["id"] for r in model]
+    assert names[names.index("blue"):names.index("rose")+1]==["blue","purple","magenta","rose"] and "black" in names and "dark" not in names
+    fill("soulLayerPropertyName","Other layer");click("soulLayerPropertiesApply")
+    assert state()["layers"][0]["name"]=="Other layer" and state()["selected"]==before["selected"] and state()["mergeSelection"]==before["mergeSelection"]
+    key(Qt.Key_Z);assert state()["layers"]==before["layers"] and state()["selected"]==before["selected"]
+    click("soulLayerEntry_layer-2");assert not state()["mergeSelection"];before=state()
     open_props();fill("soulLayerPropertyName","Sketch");click("soulLayerPropertyDraft");click("soulLayerPropertiesCancel")
     assert state()["layers"]==before["layers"]
     open_props();fill("soulLayerPropertyName","Sketch");click("soulLayerPropertyDraft");click("soulLayerPropertiesApply")
@@ -109,4 +124,12 @@ with tempfile.TemporaryDirectory() as d:
     assert window.clippedTop();QTest.qWait(100)
     assert px(wait("editorBytes",lambda:window.editor()),60,60)==(0,0,255,255)
     assert px(bytes_export(),60,60)==(0,0,0,0) and px(bytes_export(),15,15)==(255,0,0,255)
+    # Folder exact target and atomic rename/opacity; no selection change.
+    assert window.addFolder();QTest.qWait(100);fid=state()["selectedFolder"]
+    assert window.select(state()["layers"][0]["id"]);QTest.qWait(100);f0=state()
+    click("soulFolderGear_"+fid);assert find("soulLayerPropertyName").isVisible() and not find("soulLayerPropertyDraft").isVisible()
+    fill("soulLayerPropertyName","Other folder");fill("soulLayerPropertyOpacity","65");click("soulLayerPropertiesApply")
+    assert state()["folders"][-1]["name"]=="Other folder" and state()["folders"][-1]["opacity"]==65 and state()["selected"]==f0["selected"]
+    key(Qt.Key_Z);assert state()["folders"]==f0["folders"]
+    key(Qt.Key_Z,Qt.ControlModifier|Qt.ShiftModifier);assert state()["folders"][-1]["opacity"]==65
     print("SOUL_LAYER_PROPERTIES_NATIVE_PASS actual gear, Cancel, atomic properties, Draft editor/export/video, coverage tint, halftone and adjustment type values, Undo/Redo, lock refusal, cold archive")

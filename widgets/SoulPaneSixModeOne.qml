@@ -26,8 +26,8 @@ Item{
     property alias layerPropertiesPopup:propertiesDialog
     SoulLayerPropertiesDialog{
         id:propertiesDialog;owner:root.owner;x:Math.min(0,root.width-width);y:30
-        onStyleRequested:(boardId,layerId)=>{const b=root.board,l=root.selectedLayer;if(b?.id===boardId&&l?.id===layerId)styleDialog.edit(b,l);}
-        onMaskRequested:(boardId,layerId)=>{if(root.board?.id===boardId&&root.selectedLayer?.id===layerId&&!root.owner.maskEditing)root.owner.toggleLayerMask();}
+        onStyleRequested:(boardId,layerId)=>{const b=root.board,l=root.layers.find(v=>v.id===layerId);if(b?.id===boardId&&l)styleDialog.edit(b,l);}
+        onMaskRequested:(boardId,layerId)=>{if(root.board?.id===boardId&&!root.owner.maskEditing&&root.owner.selectLayer(layerId))root.owner.toggleLayerMask();}
     }
     property alias halftonePopup:halftoneDialog
     SoulHalftoneDialog{id:halftoneDialog;owner:root.owner;x:Math.min(0,root.width-width);y:30}
@@ -497,6 +497,7 @@ Item{
                         readonly property real indent:Math.min(width*.16,(folder.depth??0)*5)
                         readonly property real small:Math.min(16,Math.max(8,(width-indent)*.22))
                         readonly property bool chosen:root.selectedFolder?.id===folder.id
+                        readonly property real gearWidth:Math.max(10,Math.min(20,Math.floor((width-indent-small*2-16)*.34)))
                         readonly property bool effectiveLocked:root.viewport.doc.folderLocked(root.board,folder.id)
                         Rectangle{anchors.fill:parent;color:Colors.dark;z:-1}
                         Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:folderEntry.chosen?Colors.magenta:Colors.rose;opacity:.75;z:3}
@@ -517,7 +518,7 @@ Item{
                         }
                         ModeButton{
                             id:folderNameplate;objectName:"soulFolderEntry_"+folderEntry.folder.id;property alias contextMenu:folderMenu
-                            x:folderEntry.indent+folderEntry.small*2+16;width:Math.max(0,parent.width-x);height:parent.height;textOnly:true;bordered:false;customArtwork:true;labelText:"";selected:folderEntry.chosen;doubleClickEnabled:true
+                            x:folderEntry.indent+folderEntry.small*2+16;width:Math.max(0,parent.width-x-folderEntry.gearWidth);height:parent.height;textOnly:true;bordered:false;customArtwork:true;labelText:"";selected:folderEntry.chosen;doubleClickEnabled:true
                             onTriggered:{root.viewport.doc.chooseFolderRow(folderEntry.folder.id);root.focusLayerList();}
                             onDoubleTriggered:{if(folderEntry.effectiveLocked)return;root.viewport.doc.selectFolder(folderEntry.folder.id);folderRename.text=folderEntry.folder.name;root.editingLayer=folderEntry.folder.id;Qt.callLater(()=>{folderRename.forceActiveFocus();folderRename.selectAll();});}
                             onWheel:e=>{const delta=e.angleDelta.y||e.pixelDelta.y;if(delta)root.viewport.doc.setFolderOpacity(folderEntry.folder.id,(folderEntry.folder.opacity??100)+(delta>0?1:-1));e.accepted=true;}
@@ -526,12 +527,21 @@ Item{
                                 GohuText{width:parent.width;height:11;text:root.editingLayer===folderEntry.folder.id?"":folderEntry.folder.name;font.pixelSize:9;color:folderNameplate.primaryColor;elide:Text.ElideRight}
                             }
                         }
+                        ModeButton{
+                            objectName:"soulFolderGear_"+folderEntry.folder.id;property var settingsMenu:propertiesDialog
+                            x:parent.width-width;width:folderEntry.gearWidth;height:parent.height;z:7
+                            visible:width>0&&root.editingLayer!==folderEntry.folder.id
+                            textOnly:true;bordered:true;borderThickness:1;labelText:"⚙";labelFontSize:Math.min(12,width-2)
+                            selected:propertiesDialog.visible&&propertiesDialog.folderMode&&propertiesDialog.targetLayer===folderEntry.folder.id
+                            idlePrimaryColor:Colors.yellow;Accessible.name:"Folder settings for "+folderEntry.folder.name
+                            onTriggered:propertiesDialog.editFolder(root.board,folderEntry.folder)
+                        }
                         MouseArea{anchors.fill:parent;acceptedButtons:Qt.RightButton;z:5;onPressed:folderMenu.popup()}
                         Controls.Menu{id:folderMenu
                             Controls.MenuItem{objectName:"soulFolderMoveLayer_"+folderEntry.folder.id;text:"Move active layer here";enabled:!!root.selectedLayer&&!root.targetLocked&&!folderEntry.effectiveLocked;onTriggered:root.viewport.doc.moveLayerToFolder(root.selectedLayer.id,folderEntry.folder.id)}
                             Controls.MenuItem{objectName:"soulFolderLockAction_"+folderEntry.folder.id;text:folderEntry.folder.locked?"Unlock folder":"Lock folder";enabled:root.owner.canToggleArtworkLock(root.board,null,folderEntry.folder);opacity:enabled?1:.34;onTriggered:root.viewport.doc.setFolderLocked(folderEntry.folder.id,!folderEntry.folder.locked)}
                         }
-                        TextInput{id:folderRename;objectName:"soulFolderRename_"+folderEntry.folder.id;x:folderNameplate.x+2;y:13;width:Math.max(0,parent.width-x-2);height:13;visible:root.editingLayer===folderEntry.folder.id;color:folderNameplate.primaryColor;font.pixelSize:9;clip:true;selectByMouse:true;maximumLength:48
+                        TextInput{id:folderRename;objectName:"soulFolderRename_"+folderEntry.folder.id;x:folderNameplate.x+2;y:13;width:Math.max(0,parent.width-x-folderEntry.gearWidth-2);height:13;visible:root.editingLayer===folderEntry.folder.id;color:folderNameplate.primaryColor;font.pixelSize:9;clip:true;selectByMouse:true;maximumLength:48
                             function commit(){if(root.viewport.doc.renameFolder(folderEntry.folder.id,text))root.editingLayer="";}
                             Keys.onReturnPressed:e=>{commit();e.accepted=true;}
                             Keys.onEnterPressed:e=>{commit();e.accepted=true;}
@@ -551,7 +561,7 @@ Item{
                 readonly property real small:Math.min(16,Math.max(8,(width-indent)*.22))
                 readonly property bool chosen:root.selectedLayer?.id===modelData.id
                 readonly property bool compact:width<100
-                readonly property real gearWidth:chosen?Math.max(10,Math.min(20,Math.floor((width-indent-small*2-1)*.34))):0
+                readonly property real gearWidth:Math.max(10,Math.min(20,Math.floor((width-indent-small*2-1)*.34)))
                 function beginLayerRename(){
                     if(effectiveLocked||root.actionBusy)return;
                     const id=modelData.id;
@@ -636,8 +646,8 @@ Item{
                     objectName:"soulLayerGear_"+entry.modelData.id
                     property var settingsMenu:propertiesDialog
                     x:parent.width-width;y:0;width:entry.gearWidth;height:entry.compact?Math.min(22,parent.height):parent.height
-                    z:7;visible:entry.chosen&&width>0&&root.editingLayer!==entry.modelData.id
-                    textOnly:true;bordered:false;labelText:"⚙";labelFontSize:Math.min(12,width-2)
+                    z:7;visible:width>0&&root.editingLayer!==entry.modelData.id
+                    textOnly:true;bordered:true;borderThickness:1;labelText:"⚙";labelFontSize:Math.min(12,width-2)
                     selected:propertiesDialog.visible&&propertiesDialog.targetLayer===entry.modelData.id
                     idlePrimaryColor:Colors.yellow
                     Accessible.name:"Layer settings for "+entry.modelData.name

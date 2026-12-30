@@ -14,6 +14,7 @@ Controls.Popup{
     property string targetBoard:""
     property string targetLayer:""
     property string layerKind:""
+    property bool folderMode:false
     property var expected:null
     property var tags:[]
     property bool coverage:false
@@ -23,9 +24,9 @@ Controls.Popup{
     property string notice:""
     property bool maskEnabled:false
     property bool maskExists:false
-    readonly property var selected:owner?.selectedLayer(owner.selectedBoard)??null
+    readonly property var selected:folderMode?owner?.folders(owner.selectedBoard).find(v=>v.id===targetLayer)??null:owner?.layerList(owner.selectedBoard).find(v=>v.id===targetLayer)??null
     readonly property bool targetMatches:owner?.selectedBoard?.id===targetBoard&&selected?.id===targetLayer
-    readonly property bool editable:targetMatches&&!owner.layerLocked(owner.selectedBoard,selected)&&!owner.pendingStroke&&!owner.pendingRaster&&!owner.pendingGradient&&!owner.pendingBlend&&!owner.transformDraft&&!owner.maskEditing
+    readonly property bool editable:targetMatches&&!(folderMode?owner.folderLocked(owner.selectedBoard,targetLayer):owner.layerLocked(owner.selectedBoard,selected))&&!owner.pendingStroke&&!owner.pendingRaster&&!owner.pendingGradient&&!owner.pendingBlend&&!owner.transformDraft&&!owner.maskEditing
     signal styleRequested(string boardId,string layerId)
     signal maskRequested(string boardId,string layerId)
     popupType:Controls.Popup.Item;focus:true
@@ -36,7 +37,7 @@ Controls.Popup{
     background:Rectangle{color:Colors.black;border.width:1;border.color:Colors.rose;PrismBorderGlow{anchors.fill:parent;compact:true;flameMode:true;strength:.65}}
     function edit(board,layer){
         if(!board||!layer)return false;
-        targetBoard=board.id;targetLayer=layer.id;expected=owner.layerPropertiesRecord(layer);
+        folderMode=false;targetBoard=board.id;targetLayer=layer.id;expected=owner.layerPropertiesRecord(layer);
         layerKind=owner.layerType(layer);coverage=owner.coverageLayer(layer);halftone=layer.storageType==="halftone";adjustment=owner.adjustmentLayer(layer);
         tags=owner.tagList(board);draftLayer=layer.draftLayer===true;maskExists=!!layer.mask;maskEnabled=!!layer.mask?.enabled;
         nameField.text=layer.name;opacityField.text=String(layer.opacity);
@@ -50,8 +51,15 @@ Controls.Popup{
         brightnessField.text=String(a.brightness);contrastField.text=String(a.contrast);hueField.text=String(a.hue);saturationField.text=String(a.saturation);
         notice="";form.contentY=0;open();return true;
     }
+    function editFolder(board,folder){
+        if(!board||!folder)return false;
+        folderMode=true;targetBoard=board.id;targetLayer=folder.id;expected=owner.folderPropertiesRecord(folder);
+        layerKind="Folder";coverage=false;halftone=false;adjustment=false;draftLayer=false;maskExists=false;tags=[];
+        nameField.text=folder.name;opacityField.text=String(folder.opacity??100);notice="";form.contentY=0;open();return true;
+    }
     function apply(){
         if(!editable){notice="LAYER CHANGED OR LOCKED";return false;}
+        if(folderMode){if(!nameField.text.trim()||!opacityField.valid||!owner.setFolderProperties(targetBoard,targetLayer,expected,{name:nameField.text,opacity:Number(opacityField.text)})){notice=owner.notice||"CHECK PROPERTY VALUES";return false;}close();return true;}
         const input={name:nameField.text,opacity:Number(opacityField.text),blendMode:adjustment?"normal":Blend.modes[blend.currentIndex]?.id,tagId:tags[tag.currentIndex]?.id,draftLayer:draftLayer};
         if(!nameField.text.trim()||!opacityField.valid||coverage&&!tintField.valid||halftone&&![spacingField,sizeField,angleField,originXField,originYField].every(v=>v.valid)||adjustment&&![brightnessField,contrastField,hueField,saturationField].every(v=>v.valid)){notice="CHECK PROPERTY VALUES";return false;}
         if(coverage)input.coverageTint=tintField.text;
@@ -91,17 +99,17 @@ Controls.Popup{
                     Field{id:nameField;caption:"Name";inputName:"soulLayerPropertyName";maximumLength:48}
                     Field{id:opacityField;caption:"Opacity %";inputName:"soulLayerPropertyOpacity";maximumLength:3;validator:IntValidator{bottom:0;top:100}}
                     Row{
-                        width:parent.width;height:24;visible:!panel.adjustment
+                        width:parent.width;height:24;visible:!panel.folderMode&&!panel.adjustment
                         GohuText{width:Math.min(90,parent.width*.4);height:parent.height;text:"Blend";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
                         SoulCanvasCombo{id:blend;objectName:"soulLayerPropertyBlend";width:parent.width-parent.children[0].width;height:24;model:Blend.modes;textRole:"label";enabled:panel.editable}
                     }
                     Row{
-                        width:parent.width;height:24
+                        width:parent.width;height:24;visible:!panel.folderMode
                         GohuText{width:Math.min(90,parent.width*.4);height:parent.height;text:"Tag";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
                         SoulCanvasCombo{id:tag;objectName:"soulLayerPropertyTag";width:parent.width-parent.children[0].width;height:24;model:panel.tags;textRole:"name";squareSwatches:true;starGroups:panel.tags.map(t=>[t.hex]);enabled:panel.editable}
                     }
-                    FormButton{objectName:"soulLayerPropertyDraft";width:parent.width;height:24;textOnly:true;bordered:true;labelText:"Draft Layer · "+(panel.draftLayer?"ON":"OFF");selected:panel.draftLayer;enabled:panel.editable;onTriggered:panel.draftLayer=!panel.draftLayer}
-                    GohuText{width:parent.width;height:24;text:"Draft remains visible here; excluded from artwork exports.";color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap}
+                    FormButton{objectName:"soulLayerPropertyDraft";visible:!panel.folderMode;width:parent.width;height:24;textOnly:true;bordered:true;labelText:"Draft Layer · "+(panel.draftLayer?"ON":"OFF");selected:panel.draftLayer;enabled:panel.editable;onTriggered:panel.draftLayer=!panel.draftLayer}
+                    GohuText{width:parent.width;height:24;visible:!panel.folderMode;text:"Draft remains visible here; excluded from artwork exports.";color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap}
                     Column{
                         width:parent.width;spacing:3;visible:panel.coverage
                         Field{id:tintField;caption:"Tint HEX";inputName:"soulLayerPropertyTint";maximumLength:7;validator:RegularExpressionValidator{regularExpression:/^#[0-9a-fA-F]{6}$/}}
@@ -126,11 +134,11 @@ Controls.Popup{
                         Field{id:saturationField;caption:"Saturation";inputName:"soulLayerPropertySaturation";maximumLength:4;validator:IntValidator{bottom:-100;top:100}}
                     }
                     FormButton{
-                        objectName:"soulLayerPropertyStyle";visible:!panel.adjustment;width:parent.width;height:24;textOnly:true;labelText:"Apply & open Layer Style";enabled:panel.editable
+                        objectName:"soulLayerPropertyStyle";visible:!panel.folderMode&&!panel.adjustment;width:parent.width;height:24;textOnly:true;labelText:"Apply & open Layer Style";enabled:panel.editable
                         onTriggered:{const b=panel.targetBoard,l=panel.targetLayer;if(panel.apply())panel.styleRequested(b,l);}
                     }
                     FormButton{
-                        objectName:"soulLayerPropertyMask";width:parent.width;height:24;textOnly:true;labelText:"Apply & "+(panel.maskExists?"edit":"create")+" mask";enabled:panel.editable
+                        objectName:"soulLayerPropertyMask";visible:!panel.folderMode;width:parent.width;height:24;textOnly:true;labelText:"Apply & "+(panel.maskExists?"edit":"create")+" mask";enabled:panel.editable
                         onTriggered:{const b=panel.targetBoard,l=panel.targetLayer;if(panel.apply())panel.maskRequested(b,l);}
                     }
                 }

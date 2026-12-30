@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "CreationStationScrollbarPolicy.js" as ScrollPolicy
 
 Item {
     id: pane
@@ -58,6 +59,21 @@ Item {
             plane==="icon"?c.foregroundColor:plane==="rim"?c.softGlowColor:c.contentGlowColor);
     }
 
+    readonly property var scrollbarSettings:stateDraft.scrollbar??({})
+    function scrollbarValue(key){return ScrollPolicy.value(scrollbarSettings,key);}
+    function setScrollbarParameter(key,value){
+        if(!ScrollPolicy.valid(key,value))return false;
+        const next=JSON.parse(JSON.stringify(stateDraft));
+        next.scrollbar=Object.assign({},next.scrollbar,{[key]:value});
+        if(ScrollPolicy.defaults[key]===value)delete next.scrollbar[key];
+        if(!Object.keys(next.scrollbar).length)delete next.scrollbar;
+        stateDraftRequested(next);return true;
+    }
+    function resetScrollbarSettings(){
+        const next=JSON.parse(JSON.stringify(stateDraft));delete next.scrollbar;
+        stateDraftRequested(next);
+        const sizes=Object.assign({},dimensions);delete sizes.scrollbar;dimensions=sizes;
+    }
     property var dimensions: ({})
     property int closeRequests: 0
     property int resizeLevel: 1
@@ -66,7 +82,7 @@ Item {
     property bool trashOpen: false
     property int trashRequests: 0
     function trashInk(state,plane,fallback) {return stateDraft.trash?.[state]?.[plane]??fallback;}
-    readonly property int previewDimension: dimensions[selectedFamily] ?? referenceDimension
+    readonly property int previewDimension: selectedFamily==="scrollbar"?scrollbarValue("barHandleWidth"):dimensions[selectedFamily] ?? referenceDimension
     readonly property int referenceDimension: selectedFamily==="close" ? 34
         : selectedFamily==="size" ? 34 : selectedFamily==="help" ? 32
         : selectedFamily==="mode" ? 78 : selectedFamily==="trash"?50:7
@@ -80,9 +96,11 @@ Item {
         const min=selectedFamily==="scrollbar"?3:selectedFamily==="mode"?48:24;
         const max=selectedFamily==="scrollbar"?14:selectedFamily==="mode"?144:64;
         const next=Math.min(max,Math.max(min,previewDimension+delta));
+        if(selectedFamily==="scrollbar"){setScrollbarParameter("barHandleWidth",next);return;}
         dimensions=Object.assign({},dimensions,{[selectedFamily]:next});
     }
     function resetDimension() {
+        if(selectedFamily==="scrollbar"){setScrollbarParameter("barHandleWidth",ScrollPolicy.defaults.barHandleWidth);return;}
         let next=Object.assign({},dimensions);
         delete next[selectedFamily];
         dimensions=next;
@@ -266,8 +284,44 @@ Item {
                             objectName:"creationStationUniversalScrollBar"
                             flickable:scrollContents
                             geometryHost:scrollPreview
-                            barHandleWidth:pane.dimensions.scrollbar ?? 7
-                            barAreaWidth:Math.max(10,barHandleWidth+3)
+                            barHandleWidth:pane.scrollbarValue("barHandleWidth")
+                            barAreaWidth:Math.max(10,barHandleWidth+3,railWidth+3)
+                            starAreaWidth:Math.max(16,starHandleSize+3,railWidth+3)
+                            railWidth:pane.scrollbarValue("railWidth")
+                            railRadius:pane.scrollbarValue("railRadius")
+                            railOpacity:pane.scrollbarValue("railOpacity")/100
+                            railBorderWidth:pane.scrollbarValue("railBorderWidth")
+                            railGlowEnabled:pane.scrollbarValue("railGlowEnabled")
+                            railColor:pane.scrollbarSettings.railColor??Colors.cyan
+                            railBorderColor:pane.scrollbarSettings.railBorderColor??railColor
+                            railGlowColor:pane.scrollbarSettings.railGlowColor??railColor
+                            handleStyle:pane.scrollbarValue("handleStyle")
+                            starSceneGraphRenderer:true
+                            barHandleRadius:pane.scrollbarValue("barHandleRadius")
+                            minimumHandleHeight:pane.scrollbarValue("minimumHandleHeight")
+                            maximumBarHandleHeight:pane.scrollbarValue("maximumBarHandleHeight")
+                            starHandleSize:pane.scrollbarValue("starHandleSize")
+                            handleOpacity:pane.scrollbarValue("handleOpacity")/100
+                            handleBorderWidth:pane.scrollbarValue("handleBorderWidth")
+                            handleGlowEnabled:pane.scrollbarValue("handleGlowEnabled")
+                            handleColor:pane.scrollbarSettings.handleColor??Colors.magenta
+                            handleBorderColor:pane.scrollbarSettings.handleBorderColor??handleColor
+                            pressedHandleColor:pane.scrollbarSettings.pressedHandleColor??handleColor
+                            boxTopInset:pane.scrollbarValue("boxTopInset")
+                            boxBottomInset:pane.scrollbarValue("boxBottomInset")
+                            trackClickMode:pane.scrollbarValue("trackClickMode")
+                            clickToJump:pane.scrollbarValue("clickToJump")
+                            interactive:pane.scrollbarValue("interactive")
+                            keyboardEnabled:pane.scrollbarValue("keyboardEnabled")
+                            wheelEnabled:pane.scrollbarValue("wheelEnabled")
+                            captureNestedPaneWheel:interactive&&wheelEnabled
+                            protectHandleDragFromAncestor:true
+                            preserveDragOffset:pane.scrollbarValue("preserveDragOffset")
+                            wheelStep:pane.scrollbarValue("wheelStep")
+                            useSystemScrollSensitivity:pane.scrollbarValue("useSystemScrollSensitivity")
+                            reverseWheelDirection:pane.scrollbarValue("reverseWheelDirection")
+                            interactionStyle:pane.scrollbarValue("interactionStyle")
+                            pressedHandleScale:pane.scrollbarValue("pressedHandleScale")/100
                         }
                     }
                 }
@@ -413,7 +467,7 @@ Item {
                         }
                     }
                     GohuText {
-                        text:pane.selectedFamily==="scrollbar"?"HANDLE WIDTH // "+pane.previewDimension+" px"
+                        text:pane.selectedFamily==="scrollbar"?"BAR HANDLE WIDTH // "+pane.previewDimension+" px"
                             :"WIDTH // "+pane.previewDimension+" px"
                         font.pixelSize:10;color:Colors.yellow
                     }
@@ -446,6 +500,13 @@ Item {
                         Keys.onSpacePressed:pane.resetDimension()
                         onTriggered:pane.resetDimension()
                         onWheel:wheel=>workRail.handleWheel(wheel)
+                    }
+                    CreationStationScrollbarControls {
+                        visible:pane.selectedFamily==="scrollbar"
+                        width:parent.width;settings:pane.scrollbarSettings
+                        paletteDraft:pane.paletteDraft;specimen:scrollBar
+                        onParameterRequested:(key,value)=>pane.setScrollbarParameter(key,value)
+                        onResetRequested:pane.resetScrollbarSettings()
                     }
                     Column {
                         objectName:"creationStationUniversalStateReadbackControls"

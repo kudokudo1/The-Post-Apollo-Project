@@ -68,4 +68,35 @@ nonempty state overrides explicitly block Widget Looks Save and are not
 silently omitted. Explicit loading of an admitted saved look resets these
 preview-only fields; it must eventually hydrate actual admitted control
 appearance from that selected look rather than imposing this specimen.
-Trash uses the exact current DockButton visual configuration from modules/Trash.qml: white glyph, Omnitrix glow, green rear chassis, and yellow/magenta Open reference. Its open state remains a reference outside the three authored pointer states. No destructive owner is instantiated. Scrollbar remains separate. No live widget applies.
+Trash uses the exact current DockButton visual configuration from modules/Trash.qml: white glyph, Omnitrix glow, green rear chassis, and yellow/magenta Open reference. Its open state remains a reference outside the three authored pointer states. No destructive owner is instantiated. Scrollbar remains separate from the three button pointer-state editors. No live widget applies.
+
+## Actual scrollbar mechanics
+
+Scrollbar now exposes the shared NeonScrollBar's real public settings in
+four local pages. Rail and handle are independently authored: rail width,
+radius, opacity, border, color and glow; handle bar/star shape, width,
+radius, min/max length, opacity, border, color and glow. The built-in star
+uses its existing five-point scene-graph renderer; radius is a property of
+the bar, not a simulated star corner. Width and handle length are separate:
+length is based on the actual local content extent with bounded minimum
+and optional maximum (zero = proportional/unbounded). The reserved gutter
+expands with the larger chosen rail or handle.
+
+Rules use the actual boxTopInset/boxBottomInset, trackClickMode, clickToJump,
+interactive, keyboardEnabled, wheelEnabled and preserveDragOffset properties.
+The scrollbar itself still maps the complete supported content range, with
+its existing exact endpoints, and keeps the local nested pane contained.
+Jump/Page are distinct; clickToJump only gates Jump, not Page. Direct
+Flickable content gestures remain separate from authoring the scrollbar.
+Feel exposes useSystemScrollSensitivity, wheelStep, reverseWheelDirection,
+interactionStyle, pressedHandleScale and pressedHandleColor. Press-specific
+color/scale only affect Distinct interaction; the wheel step only takes
+effect with system sensitivity disabled. Displayed opacity/scale percent
+values map to the real QML fractional properties.
+
+All settings are bounded typed property values, with labels naming the
+actual QML keys; no code injection, global component alteration, live
+Apply or persistent appearance claim. Session drafts survive mode switches,
+and nonempty overrides block composed Widget Look save; Reset Scrollbar
+Settings restores only this family. Real pointer, wheel, keyboard, drag,
+endpoint and rendered geometry tests exercise the actual shared component.

@@ -10,6 +10,9 @@ Item{
     required property bool sourcesReady
     required property string signature
     required property string objectPrefix
+    property real sourceZoom:1
+    property real sourceOffsetX:0
+    property real sourceOffsetY:0
     objectName:objectPrefix+"BlendCompositor"
     property int revision:0
     property int runningRevision:-1
@@ -23,7 +26,15 @@ Item{
     property bool consumed:false
     property var accumulator:null
     property var groupStack:[]
-    property var output:null
+    // Each completed viewport buffer owns its geometry. While fresh blend
+    // pixels are prepared, the last completed buffer is reprojected into
+    // current board-local coordinates, rather than stretched or displaced
+    // against the independently updated selection. Only the old completed
+    // buffer and one bounded staging buffer can exist.
+    property var frames:[null,null]
+    property int frontIndex:0
+    property int stagingIndex:-1
+    property var runningProjection:null
     property int pixelWidth:0
     property int pixelHeight:0
     property int waitCount:0
@@ -31,9 +42,13 @@ Item{
     onSourcesReadyChanged:if(sourcesReady&&!ready)schedule()
     onWidthChanged:schedule();onHeightChanged:schedule()
     Component.onCompleted:schedule()
-    function schedule(){revision++;ready=false;error="";waitCount=0;if(!busy)startTimer.restart();}
+    function discardStaging(){
+        if(stagingIndex<0)return;
+        const slots=frames.slice();slots[stagingIndex]=null;stagingIndex=-1;frames=slots;
+    }
+    function schedule(){revision++;discardStaging();ready=false;error="";waitCount=0;if(!busy)startTimer.restart();}
     function releaseCapture(){if(capture){scratch.unloadImage(capture.url);capture=null;}}
-    function fail(message){deadline.stop();releaseCapture();busy=false;ready=false;error=message;accumulator=null;groupStack=[];queue=[];}
+    function fail(message){deadline.stop();releaseCapture();discardStaging();busy=false;ready=false;error=message;accumulator=null;groupStack=[];queue=[];}
     function abandon(){deadline.stop();releaseCapture();busy=false;accumulator=null;groupStack=[];queue=[];startTimer.restart();}
     function start(){
         if(busy||width<=0||height<=0)return;
@@ -41,12 +56,15 @@ Item{
         const w=Math.ceil(width),h=Math.ceil(height);
         if(w*h>Blend.maxPixels||sources.filter(o=>o.kind==="layer"||!o.kind).length>16||(Folders.maxDepth(sources)+1)*w*h>Blend.maxPixels*2){fail("BLEND VIEWPORT / GROUP BUFFER LIMIT");return;}
         pixelWidth=w;pixelHeight=h;queue=sources.slice();index=0;
+        runningProjection={zoom:sourceZoom,x:sourceOffsetX,y:sourceOffsetY};
         accumulator=new Uint8Array(w*h*4);groupStack=[];runningRevision=revision;busy=true;nextSource();
     }
     function nextSource(){
         if(runningRevision!==revision){abandon();return;}
         if(index>=queue.length){
-            output=accumulator;outputRevision=runningRevision;accumulator=null;groupStack=[];queue=[];busy=false;display.requestPaint();return;
+            const next=1-frontIndex,slots=frames.slice();
+            slots[next]={revision:runningRevision,w:pixelWidth,h:pixelHeight,zoom:runningProjection.zoom,x:runningProjection.x,y:runningProjection.y,rgba:accumulator};
+            stagingIndex=next;accumulator=null;groupStack=[];queue=[];busy=false;frames=slots;return;
         }
         const q=queue[index],token=runningRevision;
         if(q.kind==="begin"){
@@ -83,24 +101,56 @@ Item{
         }
     }
     function deadlineStop(){deadline.stop();}
-    Canvas{
-        id:display;objectName:root.objectPrefix+"BlendPixels"
-        anchors.fill:parent;renderTarget:Canvas.Image
-        onPaint:{
-            const ctx=getContext("2d");ctx.reset();ctx.clearRect(0,0,width,height);
-            const rgba=root.output,w=root.pixelWidth,h=root.pixelHeight;if(!rgba||rgba.length!==w*h*4)return;
-            // Qt Software putImageData is not reliable. Paint exact source-over
-            // RGBA runs into a clean canvas, coalescing identical pixels per row.
-            for(let y=0;y<h;y++){
-                let x=0;
-                while(x<w){const i=(y*w+x)*4,a=rgba[i+3];if(!a){x++;continue;}
-                    const r=rgba[i],g=rgba[i+1],b=rgba[i+2],start=x;x++;
-                    while(x<w){const j=(y*w+x)*4;if(rgba[j]!==r||rgba[j+1]!==g||rgba[j+2]!==b||rgba[j+3]!==a)break;x++;}
-                    ctx.fillStyle="rgba("+r+","+g+","+b+","+(a/255)+")";ctx.fillRect(start,y,x-start,1);
+    function presented(index,rendered){
+        if(index!==stagingIndex||frames[index]?.revision!==rendered)return;
+        if(rendered!==revision||busy)return;
+        const old=frontIndex,slots=frames.slice();
+        outputRevision=rendered;frontIndex=index;stagingIndex=-1;slots[old]=null;frames=slots;ready=true;
+    }
+    Repeater{
+        model:2
+        Loader{
+            id:buffer
+            required property int index
+            readonly property var frame:root.frames[index]
+            readonly property bool front:index===root.frontIndex
+            readonly property real ratio:frame&&frame.zoom>0?root.sourceZoom/frame.zoom:1
+            active:!!frame
+            // Paint staging pixels out of the visible clip, then atomically
+            // switch to the fully painted buffer. Never present partial bytes.
+            x:front&&frame?frame.x*ratio-root.sourceOffsetX:-width-2
+            y:front&&frame?frame.y*ratio-root.sourceOffsetY:0
+            width:frame?.w??0;height:frame?.h??0
+            scale:front?ratio:1;transformOrigin:Item.TopLeft
+            opacity:front?1:0
+            sourceComponent:Canvas{
+                id:display
+                objectName:buffer.front?root.objectPrefix+"BlendPixels":root.objectPrefix+"BlendStaging"
+                anchors.fill:parent;renderTarget:Canvas.Image
+                readonly property var frame:buffer.frame
+                property int rendered:-1
+                onFrameChanged:requestPaint();onWidthChanged:requestPaint();onHeightChanged:requestPaint()
+                Component.onCompleted:requestPaint()
+                onPaint:{
+                    const ctx=getContext("2d");ctx.reset();ctx.clearRect(0,0,width,height);
+                    const f=frame;if(!f||f.rgba.length!==f.w*f.h*4)return;
+                    const rgba=f.rgba,w=f.w,h=f.h;
+                    // Qt Software putImageData is not reliable. Paint exact
+                    // source-over RGBA runs into the bounded backing store.
+                    for(let y=0;y<h;y++){
+                        let x=0;
+                        while(x<w){
+                            const i=(y*w+x)*4,a=rgba[i+3];if(!a){x++;continue;}
+                            const r=rgba[i],g=rgba[i+1],b=rgba[i+2],start=x;x++;
+                            while(x<w){const j=(y*w+x)*4;if(rgba[j]!==r||rgba[j+1]!==g||rgba[j+2]!==b||rgba[j+3]!==a)break;x++;}
+                            ctx.fillStyle="rgba("+r+","+g+","+b+","+(a/255)+")";ctx.fillRect(start,y,x-start,1);
+                        }
+                    }
+                    rendered=f.revision;
                 }
+                onPainted:root.presented(buffer.index,rendered)
             }
         }
-        onPainted:if(root.outputRevision===root.revision&&!root.busy)root.ready=true
     }
     Text{anchors.centerIn:parent;visible:root.error!=="";text:root.error;color:"#f2be4e";font.pixelSize:10}
 }

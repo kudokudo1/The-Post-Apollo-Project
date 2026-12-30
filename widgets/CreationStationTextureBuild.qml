@@ -6,6 +6,8 @@ Item {
     objectName: "creationStationTextureBuild"
     required property var draft
     required property var canvasDraft
+    property real compactCatalogHeight:0
+    readonly property alias compactCatalogSlot:catalogSlot
     property string previewTarget:""
     readonly property bool opticalSelected:draft.pattern==="caustics"
     readonly property bool paintSelected:draft.pattern==="paint"
@@ -57,9 +59,17 @@ Item {
                 height: Math.max(245,workspace.height)
                 inset: 6; fillColor: Colors.black; fillOpacity: .4
                 borderColor: Colors.white; borderOpacity: .35; borderWidth: 1
+                // The single persistent catalog may be visually seated here
+                // in compact mode. Only preview loses this space; the first
+                // pattern controls remain in the independently usable column.
+                Item {
+                    id:catalogSlot
+                    anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+                    height:pane.compactCatalogHeight
+                }
                 Row {
                     id: previewModeRow
-                    anchors.top:parent.top
+                    anchors.top:catalogSlot.bottom;anchors.topMargin:catalogSlot.height>0?4:0
                     anchors.left:parent.left;anchors.right:parent.right
                     height:24;spacing:4
                     Repeater {

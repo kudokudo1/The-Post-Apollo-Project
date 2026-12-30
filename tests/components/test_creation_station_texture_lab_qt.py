@@ -227,7 +227,11 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
             wheel(listing,120)
             assert abs(listing.property("contentX")-start)<2
             start=pattern.property("contentX")
-            wheel(find(build,"creationStationTexturePatternMode_grain"),-120)
+            grain=find(build,"creationStationTexturePatternMode_grain")
+            hit=grain.mapToScene(QPointF(grain.width()/2,grain.height()/2))
+            top=view.mapToScene(QPointF(0,0));bottom=view.mapToScene(QPointF(view.width(),view.height()))
+            assert top.x()<hit.x()<bottom.x() and top.y()<hit.y()<bottom.y(),("actual unoccluded pattern row",hit,top,bottom)
+            wheel(grain,-120)
             assert pattern.property("contentX")>start+1,"actual pattern row wheel"
         if width==860:
             # Force the actual 3D detail controls taller than compact viewport.

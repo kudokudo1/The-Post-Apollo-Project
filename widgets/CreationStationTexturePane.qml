@@ -12,6 +12,16 @@ Item {
     required property string selectedModeId
     signal modeRequested(string modeId)
     readonly property bool wideCatalog:width>=720
+    readonly property Item compactSlot:!wideCatalog ? buildLoader.item?.compactCatalogSlot ?? null : null
+    property real compactCatalogWidth:224
+    function rememberCompactCatalogWidth() {
+        if(compactSlot&&compactSlot.width>0)compactCatalogWidth=compactSlot.width;
+    }
+    onCompactSlotChanged:rememberCompactCatalogWidth()
+    Connections {
+        target:pane.compactSlot
+        function onWidthChanged(){pane.rememberCompactCatalogWidth()}
+    }
 
     Flickable {
         id: rail
@@ -69,9 +79,15 @@ Item {
         anchors.bottom: parent.bottom
         CreationStationMaterialCatalog {
             id:catalog
-            x:0;y:0
-            width:pane.wideCatalog?136:Math.max(0,importPanel.x-8)
-            height:pane.wideCatalog?sections.height:Math.min(implicitHeight,Math.max(0,sections.height-25))
+            // QObject custody stays with sections. The compact Build slot
+            // is only a visual parent; switching methods reseats this same
+            // list, never creating a second MaterialCatalog or resetting it.
+            parent:pane.compactSlot||sections
+            x:pane.wideCatalog||pane.compactSlot?0:10
+            y:pane.wideCatalog||pane.compactSlot?0:6
+            z:2
+            width:pane.wideCatalog?136:(pane.compactSlot?pane.compactSlot.width:pane.compactCatalogWidth)
+            height:pane.wideCatalog?sections.height:implicitHeight
             draft:pane.draft
             verticalCatalog:pane.wideCatalog
         }
@@ -85,7 +101,7 @@ Item {
             id:editorHost
             objectName:"creationStationTextureEditorHost"
             x:pane.wideCatalog?catalog.width+8:0
-            y:pane.wideCatalog?0:catalog.height+4
+            y:0
             width:Math.max(0,importPanel.x-8-x)
             height:Math.max(0,sections.height-y)
             Item {
@@ -94,9 +110,13 @@ Item {
                 readonly property string modeId:pane.selectedModeId
             }
             Loader {
+                id:buildLoader
                 anchors.fill:parent
                 active:pane.selectedModeId==="build"&&pane.draft!==null
-                sourceComponent:CreationStationTextureBuild {draft:pane.draft;canvasDraft:pane.canvasDraft}
+                sourceComponent:CreationStationTextureBuild {
+                    draft:pane.draft;canvasDraft:pane.canvasDraft
+                    compactCatalogHeight:pane.wideCatalog?0:catalog.implicitHeight
+                }
             }
         }
     }

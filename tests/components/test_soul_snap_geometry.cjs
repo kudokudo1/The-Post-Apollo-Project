@@ -17,3 +17,11 @@ assert.equal(S.calibrationValue(7,[[0,0],[.5,.5],[1,1]],100,100),null);assert.eq
 const perspective={mode:8,points:[[.1,.2],[.9,.2],[.5,.9]]},pc=S.begin(perspective,[50,50],100,100);const pp=S.project(pc,[72,34]);close((pp[0]-50)*(-30)-(pp[1]-50)*40,0);const pp2=S.project(pc,[10,90]);close((pp2[0]-50)*(-30)-(pp2[1]-50)*40,0);
 for(const s of [circle,arc,perspective])assert.ok(S.guideSegments(s,100,100,[0,0,100,100],2).length>0);
 console.log("SOUL_SNAP_CURVES_PERSPECTIVE_PASS");
+
+const room={mode:9,x:.5,y:.35},rh=S.begin(room,[40,70],100,100);assert.deepEqual(rh.point,[40,70]);assert.deepEqual(S.project(rh,[90,72]),[90,70]);
+const rv=S.begin(room,[40,70],100,100);assert.deepEqual(S.project(rv,[41,95]),[40,95]);
+const rr=S.begin(room,[60,70],100,100),rp2=S.project(rr,[50,35]);close(rp2[0],50);close(rp2[1],35);assert.deepEqual(rr.point,[60,70]);
+const floor=S.guideSegments(room,100,100,[0,0,100,100],2),rows=floor.filter(s=>Math.abs(s[0][1]-s[1][1])<1e-6).map(s=>s[0][1]).sort((a,b)=>a-b);
+assert.ok(rows.includes(35)&&rows.includes(100)&&rows.length>5);assert.ok(rows.at(-1)-rows.at(-2)>rows[2]-rows[1]);
+assert.ok(floor.length<256);assert.deepEqual(S.calibrate(9,23,42,100,100),{x:.23,y:.42});
+console.log("SOUL_ROOM_HORIZON_NATIVE_GEOMETRY_PASS");

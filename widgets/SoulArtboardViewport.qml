@@ -443,6 +443,7 @@ Flickable{
             if(q.mode===5)return (stage===0?"CLICK CIRCLE CENTER":"CLICK RADIUS / RING SPACING")+" · ESC CANCEL";
             if(q.mode===7)return "CLICK ARC POINT "+(stage+1)+" / 3"+(stage===2&&!q.ready?" · NON-COLLINEAR POINT REQUIRED":"")+" · ESC CANCEL";
             if(q.mode===8)return "CLICK VANISHING DOT "+(stage+1)+" / "+q.count+" · ESC CANCEL";
+            if(q.mode===9)return "CLICK ROOM HORIZON / VANISHING POINT · ESC CANCEL";
             return "MOVE GUIDES · LEFT CLICK LOCK · ESC CANCEL";
         }
         color:Colors.orange;font.pixelSize:10;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight

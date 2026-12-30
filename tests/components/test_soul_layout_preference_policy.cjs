@@ -120,8 +120,8 @@ const snapping=clone(defaults);snapping.snapRail.history=75;snapping.snapGrid.mo
 for(const mutate of [v=>v.snapGrid.mode=6,v=>v.snapGrid.parallel.angle=180,v=>v.snapGrid.hash.x=-.1,v=>v.snapGrid.radial.step=0,v=>v.snapRail.history=5,v=>v.snapGrid.fake=true]){const t=clone(snapping);mutate(t);assert.equal(p.normalize(t),null);}
 console.log("SOUL_SNAP_LAYOUT_POLICY_PASS one-time old default rail enable, explicit hidden preserved, exact typed dividers/grid config");
 
-const old4=asV5(defaults);old4.version=4;delete old4.snapGrid.circle;delete old4.snapGrid.arc;delete old4.snapGrid.perspective;old4.snapGrid.mode=4;const migrated4=p.normalize(old4);assert.equal(migrated4.version,6);assert.equal(migrated4.snapGrid.mode,4);assert.deepEqual(migrated4.snapGrid.radial,old4.snapGrid.radial);
-for(const mode of [5,7,8]){const t=clone(defaults);t.snapGrid.mode=mode;assert.deepEqual(p.decode(p.encode(t)),t);}
+const old4=asV5(defaults);old4.version=4;delete old4.snapGrid.circle;delete old4.snapGrid.arc;delete old4.snapGrid.perspective;delete old4.snapGrid.room;old4.snapGrid.mode=4;const migrated4=p.normalize(old4);assert.equal(migrated4.version,6);assert.equal(migrated4.snapGrid.mode,4);assert.deepEqual(migrated4.snapGrid.radial,old4.snapGrid.radial);
+for(const mode of [5,7,8,9]){const t=clone(defaults);t.snapGrid.mode=mode;assert.deepEqual(p.decode(p.encode(t)),t);}
 for(const points of [[[0,0],[.5,.5],[1,1]],[[0,0],[0,0],[1,1]]]){const t=clone(defaults);t.snapGrid.arc={points};assert.equal(p.normalize(t),null);}
 
 const prior5=asV5(defaults);assert.deepEqual(p.normalize(prior5),defaults);
@@ -142,3 +142,10 @@ for(const v of [{...snapping.snapRail,aa:59},{...snapping.snapRail,stabilizer:26
  const bad=clone(snapping);bad.snapRail=v;assert.equal(p.normalize(bad),null);
 }
 console.log("SOUL_SNAP_RAIL_NEW_DIVIDERS_PASS");
+
+const oldRoom=clone(snapping);oldRoom.snapGrid.mode=8;oldRoom.snapGrid.perspective={points:[[.13,.29],[.89,.31],[.5,.8]]};delete oldRoom.snapGrid.room;
+const roomMigration=p.normalize(oldRoom);assert.equal(roomMigration.snapGrid.mode,8);assert.deepEqual(roomMigration.snapGrid.perspective,oldRoom.snapGrid.perspective);assert.deepEqual(roomMigration.snapGrid.room,p.defaultSnapGrid().room);
+const malformedRoom=clone(defaults);malformedRoom.snapGrid.room={x:1.1,y:.35};assert.equal(p.normalize(malformedRoom),null);
+oldRoom.snapGrid.mode=9;assert.equal(p.normalize(oldRoom),null);
+const invalid4=clone(old4);invalid4.snapGrid.mode=9;assert.equal(p.normalize(invalid4),null);
+console.log("SOUL_ROOM_STABLE_PERSPECTIVE_MIGRATION_PASS");

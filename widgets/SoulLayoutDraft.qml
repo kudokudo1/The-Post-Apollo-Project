@@ -271,7 +271,7 @@ QtObject {
     property var snapGrid:LayoutPolicy.defaultSnapGrid()
     property var snapCalibration:null
     function resizeSnapDivision(key,value){const next=copy(snapRail);if(!Object.prototype.hasOwnProperty.call(next,key)||!Number.isFinite(value))return false;next[key]=Math.round(value);const admitted=LayoutPolicy.snapRail(next);if(!admitted)return false;snapRail=admitted;return true;}
-    function snapModeKey(mode){return ({2:"parallel",3:"hash",4:"radial",5:"circle",7:"arc",8:"perspective"})[mode]??"";}
+    function snapModeKey(mode){return ({2:"parallel",3:"hash",4:"radial",5:"circle",7:"arc",8:"perspective",9:"room"})[mode]??"";}
     // Selection never authors calibration. All mode geometries already live
     // independently in the versioned layout receipt; Off only changes mode.
     function selectSnapMode(mode){

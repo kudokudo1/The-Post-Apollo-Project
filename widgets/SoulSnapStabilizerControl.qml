@@ -18,6 +18,9 @@ Item {
     SoulCanvasCombo {
         id:combo;objectName:"soulSnapStabilizerPresets";anchors.fill:parent
         model:control.presets;currentIndex:control.presets.indexOf(control.value);minimumPopupWidth:65
+        // The actual numeric TextInput is the only visible value; do not
+        // render a second selected caption beneath its translucent chassis.
+        contentItem:Item{}
         onActivated:index=>{control.valueRequested(control.presets[index]);control.restore();}
         Accessible.name:"Stabilizer presets"
     }

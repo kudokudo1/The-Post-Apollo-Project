@@ -8,6 +8,7 @@ import "CreationStationPickerIcons.js" as PickerIcons
 Controls.ComboBox {
     id: box
     property var starGroups: []
+    property real minimumPopupWidth:starGroups.length>0?210:150
     font.family: "GohuFont 11 Nerd Font Mono"
     font.pixelSize:10
     leftPadding:4
@@ -99,7 +100,7 @@ Controls.ComboBox {
         id: menu
         objectName:box.objectName+"Popup"
         y:box.height
-        width:Math.max(1,Math.min(Math.max(box.starGroups.length>0?210:150,box.width),box.Window.width-10))
+        width:Math.max(1,Math.min(Math.max(box.minimumPopupWidth,box.width),box.Window.width-10))
         height:Math.max(1,Math.min(box.count*27+2*padding,190,box.Window.height-10))
         margins:5;padding:2
         closePolicy:Controls.Popup.CloseOnEscape|Controls.Popup.CloseOnPressOutside

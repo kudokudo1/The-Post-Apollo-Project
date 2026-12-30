@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import "../components"
+import "SoulCanvasNewPreferencePolicy.js" as Presets
 
 Item{
     id:root
@@ -29,8 +30,8 @@ Item{
     readonly property alias paperPopup:colorPopup
     signal canceled()
     signal created()
-    readonly property var paperNames:["Custom","A4 · 210×297 mm","US Letter · 8.5×11 in","JIS B4 · 257×364 mm","Tabloid · 11×17 in"]
-    readonly property var paperInches:[[0,0],[210/25.4,297/25.4],[8.5,11],[257/25.4,364/25.4],[11,17]]
+    readonly property var paperNames:Presets.presets.map(p=>p.label)
+    readonly property var paperShortNames:Presets.presets.map(p=>p.short)
     function factor(){return unit==="in"?dpi:unit==="cm"?dpi/2.54:1;}
     function display(value){return unit==="px"?String(value):String(Math.round(value/factor()*1000)/1000);}
     function setDimension(axis,text){
@@ -38,10 +39,19 @@ Item{
         if(axis==="width")pixelWidth=px;else pixelHeight=px;paperPreset=0;notice="";return true;
     }
     function applyPreset(index){
-        if(index<=0||index>=paperInches.length)return false;
-        pixelWidth=Math.round(paperInches[index][0]*dpi);pixelHeight=Math.round(paperInches[index][1]*dpi);paperPreset=index;notice="";return true;
+        if(index===0){paperPreset=0;notice="";return true;}
+        const size=Presets.presetDimensions(index,dpi);
+        if(!size){notice="PRESET SIZE OUT OF RANGE";return false;}
+        pixelWidth=size.width;pixelHeight=size.height;paperPreset=index;notice="";return true;
     }
-    function setDpi(value){const n=Number(value);if(!Number.isInteger(n)||n<1||n>2400){notice="INVALID DPI";return false;}dpi=n;paperPreset=0;notice="";return true;}
+    function setDpi(value){
+        const n=Number(value);
+        if(!Number.isInteger(n)||n<1||n>2400){notice="INVALID DPI";return false;}
+        const size=paperPreset?Presets.presetDimensions(paperPreset,n):null;
+        if(paperPreset&&!size){notice="PRESET SIZE OUT OF RANGE";return false;}
+        dpi=n;if(size){pixelWidth=size.width;pixelHeight=size.height;}
+        notice="";return true;
+    }
     function settingsRecord(guide){
         return {version:1,width:pixelWidth,height:pixelHeight,dpi:dpi,unit:unit,colorExpression:colorExpression,project:project,paperPreset:paperPreset,paperEnabled:paperEnabled,paperColor:paperColor,guideOpacity:guideOpacity,guide:guide};
     }
@@ -125,7 +135,7 @@ Item{
             Flow{
                 width:parent.width;height:implicitHeight;spacing:3
                 Label{width:50;height:25;text:"PRESET";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
-                Combo{objectName:"soulNewPreset";width:68;height:25;model:["Custom"]}
+                Combo{objectName:"soulNewPreset";width:Math.min(110,Math.max(68,parent.width-90));height:25;model:root.paperNames;minimumPopupWidth:255;displayText:root.paperShortNames[root.paperPreset];currentIndex:root.paperPreset;onActivated:index=>root.applyPreset(index)}
                 SaveButton{objectName:"soulNewPresetSave";width:26;height:25;available:false;opacity:.45;Accessible.description:"Preset storage not connected"}
                 ActionButton{objectName:"soulNewPresetTrash";width:26;height:25;label:"♻︎";labelPixelSize:15;available:false;opacity:.45;Accessible.description:"No saved preset to delete"}
                 Combo{
@@ -167,7 +177,7 @@ Item{
                                     Connections{target:root;function onPixelWidthChanged(){if(dim.modelData==="width"&&!dimInput.activeFocus)dimInput.text=root.display(root.pixelWidth);}function onPixelHeightChanged(){if(dim.modelData==="height"&&!dimInput.activeFocus)dimInput.text=root.display(root.pixelHeight);}function onDpiChanged(){dimInput.text=root.display(dim.modelData==="width"?root.pixelWidth:root.pixelHeight);}function onUnitChanged(){dimInput.text=root.display(dim.modelData==="width"?root.pixelWidth:root.pixelHeight);}}
                                 }
                             }
-                            Combo{objectName:"soulNewPaper_"+dim.modelData;width:Math.min(96,Math.max(58,parent.width-59-Math.max(45,Math.min(72,parent.width*.27))));height:25;model:root.paperNames;displayText:["Custom","A4","US Letter","JIS B4","Tabloid"][root.paperPreset];currentIndex:root.paperPreset;onActivated:index=>root.applyPreset(index)}
+                            Combo{objectName:"soulNewPaper_"+dim.modelData;width:Math.min(96,Math.max(58,parent.width-59-Math.max(45,Math.min(72,parent.width*.27))));height:25;model:root.paperNames;minimumPopupWidth:255;displayText:root.paperShortNames[root.paperPreset];currentIndex:root.paperPreset;onActivated:index=>root.applyPreset(index)}
                         }
                     }
                 }

@@ -73,8 +73,7 @@ ShellRoot {
                 const pane=h.find(s,"creationStationLookArchivePane");
                 if(!pane)return;
                 if(h.reopen) {
-                    if(!h.require(h.click(h.find(pane,"creationStationLookArchiveEntry_"+h.firstReceipt.id))&&
-                        h.click(h.find(pane,"creationStationLookArchiveLoad")),"native saved look load pointer"))return;
+                    if(!h.require(h.click(h.find(pane,"creationStationLookArchiveEntry_"+h.firstReceipt.id)),"native single saved look row pointer"))return;
                     h.step=20;break;
                 }
                 const input=h.find(pane,"creationStationLookArchiveName");

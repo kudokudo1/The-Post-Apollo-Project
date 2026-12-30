@@ -73,7 +73,7 @@ ShellRoot {
                 const list2=h.find(surface,"creationStationCatalogList");
                 if(!h.check(!!bottom&&list2.contentY>0&&draft.catalogTargetKey==="original"
                     &&p.mouseClick(bottom,bottom.width-4,bottom.height/2,Qt.LeftButton,Qt.NoModifier,0)
-                    &&draft.catalogTargetKey==="bundled:extra-23"&&draft.selectedCatalogKey==="original","actual final row right edge beside reserved track, no implicit load"))return;
+                    &&draft.catalogTargetKey==="bundled:extra-23"&&draft.selectedCatalogKey==="bundled:extra-23"&&draft.selectCatalogEntry("original"),"actual final row right edge direct load beside reserved track"))return;
                 break;
             case -9:
                 if(!h.check(h.click("creationStationPaletteCatalogNew")&&draft.draftDirty&&draft.sourceName==="New Palette", "actual New creates independent clean canonical draft"))return;
@@ -91,11 +91,11 @@ ShellRoot {
                     && !draft.hasSessionCatalogDraft&&draft.selectedCatalogKey==="original", "actual Discard removes transient draft"))return;
                 h.phase=-75;break;
             case -75:
-                if(!h.check(h.click("creationStationCatalogEntry_bundled:fixture")&&draft.catalogTargetKey==="bundled:fixture"
-                    && draft.selectedCatalogKey==="original", "explicit row selection without load"))return;
+                if(!h.check(h.click("creationStationPaletteCatalogAdd")&&h.click("creationStationCatalogEntry_bundled:fixture")&&draft.catalogTargetKey==="bundled:fixture"
+                    && draft.selectedCatalogKey==="original", "explicit Add arm then source row, no replacement"))return;
                 h.phase=-7;break;
             case -7:
-                if(!h.check(h.click("creationStationPaletteCatalogAdd")&&draft.customSwatches.length===2&&draft.draftDirty
+                if(!h.check(draft.customSwatches.length===2&&draft.draftDirty
                     &&draft.customSwatches[0].hex==="#102030"&&draft.customSwatches[0].origin.entrySha256==="b".repeat(64)
                     &&draft.sourceKind==="original"&&draft.undoEdit()&&draft.customSwatches.length===0
                     &&draft.redoEdit()&&draft.customSwatches.length===2,"actual Add, exact source identity, independent global undo/redo"))return;
@@ -160,7 +160,7 @@ ShellRoot {
                 break;
             case 5:
                 if(!h.check(h.click("creationStationRemoveSwatch")&&!draft.draftDirty
-                        && h.click("creationStationCatalogEntry_bundled:fixture")&&h.click("creationStationPaletteCatalogLoad"),"remove custom; choose and load imported palette"))return;
+                        && h.click("creationStationCatalogEntry_bundled:fixture"),"remove custom; choose and load imported palette"))return;
                 break;
             case 6:
                 if(!h.check(draft.selectedRole==="source-0"&&h.capture("imported","creationStationSwatchArt_source-0",true),"imported exact dark"))return;

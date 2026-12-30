@@ -228,6 +228,14 @@ ProjectorPanelFrame {
     readonly property var lookPalette: lookBaseline && paletteDraftLoader.item?.document ? paletteDraftLoader.item.document.palette : null
     readonly property var currentLookDocument: universalStateDirty ? null : LookPolicy.derive(lookBaseline, paletteDraftLoader.item?.document,
         canvasDraftLoader.item, fontDraftLoader.item, selectedFontFamily)
+    property string cleanLookFingerprint:""
+    function lookEditFingerprint(){
+        return JSON.stringify({look:currentLookDocument,form:canvasDraftLoader.item?.currentFormDocument,
+            material:textureDraftLoader.item?.currentMaterialDocument,typography:typographySessionLoader.item?.editStamp()});
+    }
+    readonly property bool directLookDirty:!!lookBaseline?lookEditFingerprint()!==cleanLookFingerprint:
+        !!(paletteDraftLoader.item?.draftDirty||paletteDraftLoader.item?.gestureBefore!==null
+            ||canvasDraftLoader.item?.formDirty||textureDraftLoader.item?.materialDirty||typographySessionLoader.item?.dirty||universalStateDirty)
     function clearLookTexture(canvas) {
         if (typeof canvas.clearTextureSnapshot==="function") return canvas.clearTextureSnapshot();
         if (typeof canvas.updateSelected==="function") return canvas.updateSelected({appliedTexture:null,textureEnabled:false})!==false;
@@ -256,6 +264,7 @@ ProjectorPanelFrame {
         font.endImportedPreview();font.bold=typography.bold;font.italic=typography.italic;selectedFontFamily=typography.family;
         universalStateDraft=({});
         lookBaseline=seed;lookSourceRef=null;lookSourceName="";
+        cleanLookFingerprint=lookEditFingerprint();
         lookNotice="ORIGINAL LOADED // COMPOSED DRAFT NOT ARCHIVED";
         return true;
     }
@@ -286,6 +295,7 @@ ProjectorPanelFrame {
         universalStateDraft=({});
         lookBaseline=LookPolicy.original();
         lookSourceRef=entry.ref;lookSourceName=entry.name;
+        cleanLookFingerprint=lookEditFingerprint();
         lookNotice="LOADED // "+entry.name+" R"+entry.ref.revision+" // NOT ACTIVE";
         return true;
     }
@@ -300,6 +310,7 @@ ProjectorPanelFrame {
         if (!LookPolicy.validSaved(entry) || !paletteDraftLoader.item.loadLookPalette(
                 entry.colorRef,entry.palette,entry.name,true)) return false;
         lookSourceRef=entry.ref;lookSourceName=entry.name;
+        cleanLookFingerprint=lookEditFingerprint();
         lookNotice="SAVED // "+entry.name+" R"+entry.ref.revision+" // NOT ACTIVE";
         return true;
     }
@@ -1028,6 +1039,7 @@ ProjectorPanelFrame {
                                 owner:surface.archiveOwner;draft:surface.currentLookDocument
                                 sourceRef:surface.lookSourceRef;sourceName:surface.lookSourceName
                                 blockedReason:surface.lookSaveBlock
+                                dirty:surface.directLookDirty
                                 notice:surface.lookNotice
                                 onLoadRequested:entry=>surface.loadSavedLook(entry)
                             }

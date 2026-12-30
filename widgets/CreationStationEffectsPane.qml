@@ -68,12 +68,29 @@ Item {
     onPreviewKeyChanged:if(sampleLoader.item?.resetPreview)sampleLoader.item.resetPreview()
     readonly property string selectedSourceId:previewSelections[previewKey]??""
     readonly property var selectedSource:sources.find(row=>row.id===selectedSourceId)||null
+    property string pendingDirectAnimationId:""
+    onAnimationDraftChanged:if(animationDraft&&pendingDirectAnimationId===selectedSourceId)tryDirectAnimation()
+    function tryDirectAnimation(){
+        const id=pendingDirectAnimationId,d=animationDraft;
+        if(!id||!d||selectedSourceId!==id)return false;
+        pendingDirectAnimationId="";
+        const entry=savedAnimations.find(e=>"animation-asset:"+e.id===id);
+        if(!entry||!archiveReady)return false;
+        d.catalogTarget=id;
+        if(d.dirty||d.playing||d.displayName!==d.sourceName){
+            d.notice="UNSAVED DRAFT // LOAD REFUSED";return false;
+        }
+        if(d.sourceRef?.sha256!==entry.ref.sha256)animationOpenRequested(entry.ref,"load");
+        return true;
+    }
     function chooseSource(id) {
         if(!sources.some(row=>row.id===id))return false;
+        pendingDirectAnimationId=id.startsWith("animation-asset:")?id:"";
+        previewSelections=Object.assign({},previewSelections,{[previewKey]:id});
         if(id==="studio"||id.startsWith("animation-asset:"))animationStudioRequested();
         if(id==="effects-studio")effectsStudioRequested();
         if(selectedModeId==="animation"&&animationDraft)animationDraft.catalogTarget=id;
-        previewSelections=Object.assign({},previewSelections,{[previewKey]:id});
+        if(pendingDirectAnimationId&&animationDraft)return tryDirectAnimation();
         return true;
     }
     readonly property string importNotice:selectedModeId==="sound"
@@ -256,11 +273,11 @@ Item {
                             discardCaption:"Discard & Load"
                             newAvailable:!!pane.animationDraft&&!pane.archiveOwner?.busy
                             addAvailable:false
-                            discardAvailable:pane.archiveReady&&!!pane.selectedAnimation&&!!pane.animationDraft?.dirty&&!pane.animationDraft?.playing
-                            loadAvailable:pane.archiveReady&&!!pane.selectedAnimation&&!pane.animationDraft?.dirty&&!pane.animationDraft?.playing
+                            discardAvailable:pane.archiveReady&&!!pane.selectedAnimation&&(pane.animationDraft?.dirty||pane.animationDraft?.displayName!==pane.animationDraft?.sourceName)&&!pane.animationDraft?.playing
+                            loadAvailable:pane.archiveReady&&!!pane.selectedAnimation&&!pane.animationDraft?.dirty&&!pane.animationDraft?.playing&&pane.animationDraft?.displayName===pane.animationDraft?.sourceName
                             onNewRequested:{pane.animationDraft.newDraft();pane.chooseSource("studio")}
                             onDiscardRequested:pane.animationOpenRequested(pane.selectedAnimation.ref,"discard-load")
-                            onLoadRequested:pane.animationOpenRequested(pane.selectedAnimation.ref,"load")
+                            onLoadRequested:pane.chooseSource("animation-asset:"+pane.selectedAnimation.id)
                         }
                         GohuText {
                             id:animationStatus

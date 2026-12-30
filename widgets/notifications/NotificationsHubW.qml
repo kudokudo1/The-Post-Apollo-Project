@@ -46,7 +46,6 @@ PanelWindow {
     property int pendingHistoryCapacity: 300
     readonly property bool historyCapacityDirty:
         pendingHistoryCapacity !== NotificationsService.maxHistoryEntries
-    readonly property real historyCapacityRatio: (pendingHistoryCapacity - 300) / 4700
 
     function reportBgRebuild(startedAtMs, scanned) {
         const now = Date.now();
@@ -280,23 +279,43 @@ PanelWindow {
 
     // Control Bay scroll speed operates on the HISTORY wheel viewport only.
     // Dragging the star scrollbar and keyboard card selection stay 1:1.
-    readonly property real historyScrollSpeedRatio:
-        (NotificationsService.scrollSpeedMultiplier - 0.5) / 6.5
-
-    function requestHistoryScrollSpeed(pointerX, railWidth) {
-        if (NotificationsService.scrollSpeedLocked || railWidth <= 0)
+    function requestHistoryScrollSpeed(value) {
+        if (NotificationsService.scrollSpeedLocked)
             return;
-        const ratio = Math.max(0, Math.min(1, Number(pointerX) / railWidth));
-        NotificationsService.setScrollSpeed(0.5 + ratio * 6.5);
+        NotificationsService.setScrollSpeed(value);
     }
 
-    function previewHistoryCapacity(pointerX, railWidth) {
-        if (railWidth <= 0 || !NotificationsService.historyReady
-                || NotificationsService.historyCapacityLocked)
+    function previewHistoryCapacity(value) {
+        if (!NotificationsService.historyReady || NotificationsService.historyCapacityLocked)
             return;
-        const ratio = Math.max(0, Math.min(1, Number(pointerX) / railWidth));
-        pendingHistoryCapacity =
-            NotificationsService.normalizeHistoryCapacity(300 + ratio * 4700);
+        pendingHistoryCapacity = NotificationsService.normalizeHistoryCapacity(value);
+    }
+
+    // Same faceted, brushed metal and emissive rail mechanism as PX-6;
+    // mount the actual STEP instrument horizontally rather than redraw it.
+    readonly property var controlBayFaderPlastic: {
+        const material=Colors.forestPlastic("post-apollo-black");
+        material.shallowSliderBevel=true;material.deeperInnerCornerFacets=true;
+        material.solidUnpowered=true;material.unpoweredGrayWash=.10;
+        return material;
+    }
+
+    component ControlBayFader: SelectorSlider {
+        anchors.centerIn: parent
+        width:Math.min(26,parent.height)
+        height:parent.width
+        rotation:90
+        horizontalStepPresentation:true
+        selectorProfile:"step"
+        slimVerticalTrack:true
+        quietVerticalGripLight:true
+        emissiveVerticalRail:true
+        insetMetalVerticalTrack:true
+        compactVerticalStep:true
+        compactVerticalRailInset:8
+        responsiveHardware:true
+        insetPlastic:root.controlBayFaderPlastic
+        showIndexReadout:false
     }
 
     // Post-Apollo semantic green.
@@ -2108,7 +2127,7 @@ PanelWindow {
                     GlowText {
                         width: 55
                         height: parent.height
-                        text: NotificationsService.scrollSpeedMultiplier.toFixed(1) + "×"
+                        text: (scrollSpeedFader.stepPreviewActive?scrollSpeedFader.pendingStepValue:NotificationsService.scrollSpeedMultiplier).toFixed(1) + "×"
                         pixelSize: 12
                         textColor: Colors.white
                         glowColor: Colors.cyan
@@ -2117,61 +2136,23 @@ PanelWindow {
 
                     Item {
                         id: historySpeedSlider
-                        width: Math.max(100, scrollSpeedControls.width
-                                        - 104 - 55 - 70
+                        width: Math.max(0, scrollSpeedControls.width - 104 - 55 - 70
                                         - scrollSpeedControls.spacing * 3)
                         height: parent.height
-
-                        Rectangle {
-                            id: scrollSpeedRail
-                            x: 8
-                            width: parent.width - 16
-                            anchors.verticalCenter: parent.verticalCenter
-                            height: 6
-                            color: Colors.black
-                            border.width: 1
-                            border.color: Colors.cyan
-                            radius: 2
-
-                            Rectangle {
-                                width: parent.width * root.historyScrollSpeedRatio
-                                height: parent.height
-                                color: Colors.magenta
-                                radius: 2
-                            }
-                        }
-
-                        Rectangle {
-                            id: scrollSpeedHandle
-                            width: 14
-                            height: 20
-                            radius: 3
-                            x: scrollSpeedRail.x + scrollSpeedRail.width
-                               * root.historyScrollSpeedRatio - width / 2
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: NotificationsService.scrollSpeedLocked
-                                   ? Colors.magenta : Colors.white
-                            border.width: 1
-                            border.color: Colors.magenta
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: !NotificationsService.scrollSpeedLocked
-                            cursorShape: Qt.PointingHandCursor
-                            onPressed: function(mouse) {
-                                root.requestHistoryScrollSpeed(
-                                    mouse.x - scrollSpeedRail.x, scrollSpeedRail.width);
-                            }
-                            onPositionChanged: function(mouse) {
-                                if (pressed)
-                                    root.requestHistoryScrollSpeed(
-                                        mouse.x - scrollSpeedRail.x, scrollSpeedRail.width);
-                            }
+                        ControlBayFader {
+                            id:scrollSpeedFader
+                            objectName:"notificationScrollSpeedFader"
+                            minimumValue:0.5;maximumValue:7;valueStep:0.1;valueDecimals:1
+                            currentValue:NotificationsService.scrollSpeedMultiplier
+                            enabledSlider:!NotificationsService.scrollSpeedLocked
+                            enabled:enabledSlider
+                            Accessible.name:"Notification history scroll speed"
+                            onValueRequested:value=>root.requestHistoryScrollSpeed(value)
                         }
                     }
 
                     MiniButton {
+                        objectName:"notificationScrollSpeedLock"
                         width: 70
                         height: 28
                         label: NotificationsService.scrollSpeedLocked ? "LOCKED" : "LOCK"
@@ -2210,7 +2191,7 @@ PanelWindow {
                     GlowText {
                         width: 55
                         height: parent.height
-                        text: String(root.pendingHistoryCapacity)
+                        text: String(historyLimitFader.stepPreviewActive?historyLimitFader.pendingStepValue:root.pendingHistoryCapacity)
                         pixelSize: 12
                         textColor: Colors.white
                         glowColor: Colors.cyan
@@ -2219,60 +2200,18 @@ PanelWindow {
 
                     Item {
                         id: historyCapacitySlider
-                        width: Math.max(100, historyCapacityControls.width
-                                        - 104 - 55 - 70
+                        width: Math.max(0, historyCapacityControls.width - 104 - 55 - 70
                                         - historyCapacityControls.spacing * 3)
                         height: parent.height
-
-                        Rectangle {
-                            id: historyCapacityRail
-                            x: 8
-                            width: parent.width - 16
-                            anchors.verticalCenter: parent.verticalCenter
-                            height: 6
-                            color: Colors.black
-                            border.width: 1
-                            border.color: Colors.cyan
-                            radius: 2
-
-                            Rectangle {
-                                width: parent.width * root.historyCapacityRatio
-                                height: parent.height
-                                color: Colors.magenta
-                                radius: 2
-                            }
-                        }
-
-                        Rectangle {
-                            width: 14
-                            height: 20
-                            radius: 3
-                            x: historyCapacityRail.x + historyCapacityRail.width
-                                * root.historyCapacityRatio - width / 2
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: NotificationsService.historyCapacityLocked
-                                ? Colors.magenta
-                                : root.historyCapacityDirty ? Colors.yellow : Colors.white
-                            border.width: 1
-                            border.color: Colors.magenta
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: NotificationsService.historyReady
-                                && !NotificationsService.historyCapacityLocked
-                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onPressed: function(mouse) {
-                                root.previewHistoryCapacity(
-                                    mouse.x - historyCapacityRail.x,
-                                    historyCapacityRail.width);
-                            }
-                            onPositionChanged: function(mouse) {
-                                if (pressed)
-                                    root.previewHistoryCapacity(
-                                        mouse.x - historyCapacityRail.x,
-                                        historyCapacityRail.width);
-                            }
+                        ControlBayFader {
+                            id:historyLimitFader
+                            objectName:"notificationHistoryLimitFader"
+                            minimumValue:300;maximumValue:5000;valueStep:100
+                            currentValue:root.pendingHistoryCapacity
+                            enabledSlider:NotificationsService.historyReady&&!NotificationsService.historyCapacityLocked
+                            enabled:enabledSlider
+                            Accessible.name:"Notification history capacity draft; Apply to save"
+                            onValueRequested:value=>root.previewHistoryCapacity(value)
                         }
                     }
 
@@ -2289,6 +2228,7 @@ PanelWindow {
 
                         MiniButton {
                             id: historyCapacityApplyButton
+                            objectName:"notificationHistoryCapacityApply"
                             width: 43
                             height: 28
                             label: root.historyCapacityDirty ? "APPLY" : "SAVED"
@@ -2310,6 +2250,7 @@ PanelWindow {
 
                         MiniButton {
                             id: historyCapacityLockButton
+                            objectName:"notificationHistoryCapacityLock"
                             width: 24
                             height: 28
                             label: NotificationsService.historyCapacityLocked

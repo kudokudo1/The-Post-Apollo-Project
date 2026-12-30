@@ -57,6 +57,29 @@ QtObject{
         if(!board(id)||!closedIds.includes(id))return false;
         closedIds=closedIds.filter(v=>v!==id);select(id);notice="";return true;
     }
+    function exportSnapshot(id){
+        const b=board(id);if(!b)return null;
+        const cam=id===selectedId?{x:cameraX,y:cameraY,zoom:zoom}:cameras[cameraKey(id)]??{x:0,y:0,zoom:1};
+        return {version:1,name:label(id),x:b.x,y:b.y,size:b.size,worldWidth:documentWidth,worldHeight:documentHeight,
+            camera:{x:cam.x,y:cam.y,zoom:cam.zoom},content:[]};
+    }
+    function acceptArchived(id,ref){
+        if(!board(id)||!ref||typeof ref.id!=="string")return false;
+        const next=copy(boards);next[id].archiveRef=copy(ref);boards=next;return true;
+    }
+    function openArchived(entry){
+        if(!entry?.ref||!entry?.document)return false;
+        const b=entry.document;
+        const existing=boardIds.find(id=>board(id)?.archiveRef?.id===entry.ref.id);
+        if(existing){if(closedIds.includes(existing))reopenTab(existing);else select(existing);notice="ALREADY OPEN // LOCAL EDITS RETAINED";return true;}
+        if(boardIds.length>=maxBoards||!validSize(b.size)||!validExtent(b.worldWidth)||!validExtent(b.worldHeight)||!validName(b.name))return false;
+        if(!growFor(b.x,b.y,b.size))return false;
+        documentWidth=Math.max(documentWidth,b.worldWidth);documentHeight=Math.max(documentHeight,b.worldHeight);
+        const id="square-"+nextId++,next=copy(boards);
+        next[id]={id:id,x:b.x,y:b.y,size:b.size,name:b.name,archiveRef:copy(entry.ref)};
+        const nextCameras=copy(cameras);nextCameras[cameraKey(id)]=copy(b.camera);cameras=nextCameras;
+        boards=next;boardIds=boardIds.concat([id]);select(id);notice="OPENED LOCAL CANVAS";return true;
+    }
     function setDocumentExtent(axis,value){
         if(!["width","height"].includes(axis)||!validExtent(value)){notice="INVALID DOCUMENT EXTENT";return false;}
         if(boardIds.some(id=>{const b=board(id);return (axis==="width"?b.x:b.y)+b.size>value;})){

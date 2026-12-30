@@ -98,6 +98,21 @@ class CanvasArchiveTest(unittest.TestCase):
             for invalid in (dict(mark,width=1000001),dict(mark,runs=[]),dict(mark,runs=[{"x":119,"y":0,"w":2}]),dict(mark,runs=[{"x":0,"y":0,"w":2},{"x":2,"y":0,"w":1}]),dict(mark,paint=dict(mark["paint"],end=[10,10]))):
                 bad=dict(doc,layers=[dict(layer,content=[invalid])]);self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
 
+    def test_custom_brush_dab_recipe_exact_and_bounded(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            mark={"kind":"stroke","tool":"brush","color":"#ff0000","width":20,"opacity":60,"points":[[10,10],[20,16]],"brush":{"hardness":4,"density":25}}
+            erase=dict(mark,erase=True)
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"content":[mark,erase]}
+            doc={"version":1,"name":"Brush Dab","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for invalid in (dict(mark,brush={"hardness":5,"density":25}),dict(mark,brush={"hardness":0,"density":0}),dict(mark,brush={"hardness":2,"density":100}),dict(mark,tool="pixel"),dict(mark,points=[[0,0],[1000000,0]])):
+                bad=dict(doc,layers=[dict(layer,content=[invalid])]);self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
+
     def test_pixel_brush_exact_integer_geometry(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

@@ -9,6 +9,7 @@ import "SoulSelectionTransform.js" as Selection
 import "SoulSelectionMesh.js" as Mesh
 import "SoulStampBrushPolicy.js" as Stamp
 import "SoulPixelBrushPolicy.js" as Pixel
+import "SoulBrushDabPolicy.js" as Brush
 import "SoulBlendBrushPolicy.js" as Smudge
 import "SoulTimelapsePolicy.js" as Timelapse
 
@@ -617,18 +618,20 @@ QtObject{
         if(!Number.isFinite(x)||!Number.isFinite(y))return null;
         return [Math.round(Math.max(0,Math.min(boardWidth(board),x))*100)/100,Math.round(Math.max(0,Math.min(boardHeight(board),y))*100)/100];
     }
-    function beginStroke(x,y,color,width,opacity,tool="pencil",figure=null,stamp=null,erase=false){
+    function beginStroke(x,y,color,width,opacity,tool="pencil",figure=null,stamp=null,erase=false,brush=null){
         if(pendingRaster)return false;
         const b=selectedBoard,l=selectedLayer(b);
         if(l&&Folders.locked(b,l)){notice="LAYER OR FOLDER LOCKED";return false;}if(pendingStroke||!b||!l||!Folders.visible(b,l)||!/^#[0-9a-fA-F]{6}$/.test(color)||!Number.isInteger(width)||width<1||width>200||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;
         if(!["pen","pencil","brush","eraser","spray","line","figure","stamp","pixel"].includes(tool)||tool==="pixel"&&width>3)return false;
         if(tool==="figure"&&!validFigure(figure))return false;
+        if(tool==="brush"&&brush!==null){if(!Brush.valid(brush)||brush.density===0){notice="BRUSH DENSITY ZERO // NO PIGMENT";return false;}if(Brush.legacy(brush))brush=null;}
         if(erase&&tool!=="eraser"&&!l.content.length&&!(tool==="figure"&&figure.fill&&figure.fillAlpha>0)){notice="NO PIGMENT ON SELECTED LAYER";return false;}
         if(tool==="stamp"){stamp=Object.assign({},stamp,{seed:newSkySeed(),inkAlpha:erase?255:stamp?.inkAlpha});if(!Stamp.valid(stamp))return false;}
         
         const stats=inkStats(b),point=tool==="pixel"?Pixel.snap(x,y,boardWidth(b),boardHeight(b)):strokePoint(x,y,b);
         if(!point||stats.points>=maxDocumentPoints||stats.strokes>=maxDocumentStrokes||stats.layers>=maxStrokeLayers&&!l.content.some(v=>v.kind!=="image")){notice="DRAWING LIMIT REACHED";return false;}
         const mark={kind:"stroke",tool:tool,color:color.toLowerCase(),width:width,opacity:opacity,points:[point]};if(tool==="figure")mark.figure=copy(figure);if(tool==="stamp")mark.stamp=copy(stamp);
+        if(tool==="brush"&&brush)mark.brush=copy(brush);
         if(erase&&tool!=="eraser")mark.erase=true;
         if((mark.erase||tool==="pixel")&&activeRegion){const runs=activeRegion.runs;if(!Sparse.validRuns(boardWidth(b),boardHeight(b),runs)||stats.runs+runs.length>32768){notice="INK SELECTION LIMIT";return false;}mark.clip={width:boardWidth(b),height:boardHeight(b),runs:copy(runs)};}
         pendingStroke={boardId:b.id,layerId:l.id,mark:mark,remaining:Math.min(maxStrokePoints,maxDocumentPoints-stats.points)};notice="";return true;
@@ -639,7 +642,7 @@ QtObject{
         const point=p.mark.tool==="pixel"?Pixel.snap(x,y,boardWidth(b),boardHeight(b)):strokePoint(x,y,b);if(!point)return false;
         const old=p.mark.points[p.mark.points.length-1];if(point[0]===old[0]&&point[1]===old[1])return true;
         const endpoints=p.mark.tool==="line"||p.mark.tool==="figure"&&!["polyline","continuous-curve"].includes(p.mark.figure.mode);if(p.mark.points.length>=p.remaining&&(!endpoints||p.mark.points.length<2)){notice="STROKE POINT LIMIT";return false;}
-        const next=copy(p);if(endpoints){if(next.mark.points.length===1)next.mark.points.push(point);else next.mark.points[1]=point;}else next.mark.points.push(point);if(next.mark.tool==="stamp"&&Stamp.count(next.mark.points,next.mark.width,next.mark.stamp)>Stamp.MAX_STAMPS){notice="STAMP COUNT LIMIT // RELEASE AND START ANOTHER STROKE";return false;}if(next.mark.tool==="pixel"&&Pixel.count(next.mark.points)>Pixel.MAX_CELLS){notice="PIXEL STROKE LIMIT // RELEASE AND START ANOTHER";return false;}pendingStroke=next;return true;
+        const next=copy(p);if(endpoints){if(next.mark.points.length===1)next.mark.points.push(point);else next.mark.points[1]=point;}else next.mark.points.push(point);if(next.mark.tool==="stamp"&&Stamp.count(next.mark.points,next.mark.width,next.mark.stamp)>Stamp.MAX_STAMPS){notice="STAMP COUNT LIMIT // RELEASE AND START ANOTHER STROKE";return false;}if(next.mark.brush&&!Brush.admit(next.mark.points,next.mark.width)){notice="BRUSH DAB LIMIT // RELEASE AND START ANOTHER";return false;}if(next.mark.tool==="pixel"&&Pixel.count(next.mark.points)>Pixel.MAX_CELLS){notice="PIXEL STROKE LIMIT // RELEASE AND START ANOTHER";return false;}pendingStroke=next;return true;
     }
     function cancelStroke(){const had=!!pendingStroke;pendingStroke=null;if(had&&timelapseState()==="recording"){const b=selectedBoard,next=copy(boards);recordTimelapseCheckpoint(next[b.id]);boards=next;}}
     function commitStroke(){

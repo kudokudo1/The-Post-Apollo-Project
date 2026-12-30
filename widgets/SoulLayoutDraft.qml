@@ -79,6 +79,12 @@ QtObject {
     }
     property var strokeByTool:({})
     readonly property var figureModes:[{id:"line",label:"Straight Line"},{id:"curve",label:"Curve"},{id:"polyline",label:"Polyline"},{id:"continuous-curve",label:"Continuous Curve"},{id:"bezier",label:"Bézier"},{id:"rectangle",label:"Rectangle"},{id:"ellipse",label:"Ellipse"},{id:"polygon",label:"Polygon"},{id:"star",label:"Star"}]
+    readonly property var brushHardnessLabels:["Soft","Soft-medium","Medium","Firm","Hard"]
+    property int brushHardness:2
+    property int brushDensity:100
+    function setBrushHardness(value){if(!Number.isInteger(value)||value<0||value>4)return false;brushHardness=value;return true;}
+    function setBrushDensity(value){if(!Number.isInteger(value)||value<0||value>100)return false;brushDensity=value;return true;}
+    function brushSettings(){return {hardness:brushHardness,density:brushDensity};}
     property string stampShape:"star"
     property int stampSpacing:80
     property int stampDensity:1

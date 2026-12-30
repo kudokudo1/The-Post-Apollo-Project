@@ -443,6 +443,8 @@ Item{
                     onWheel:e=>{const delta=e.angleDelta.y||e.pixelDelta.y;if(delta)root.viewport?.doc.setLayerOpacity(entry.modelData.id,entry.modelData.opacity+(delta>0?1:-1));e.accepted=true;}
                     DragHandler{id:layerDrag;target:null;enabled:!entry.effectiveLocked&&root.editingLayer!==entry.modelData.id;acceptedButtons:Qt.LeftButton;onActiveChanged:if(active){root.startLayerDrag(entry.modelData.id);root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));}onActiveTranslationChanged:if(active)root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));onGrabChanged:(transition,point)=>{if(transition===PointerDevice.CancelGrabExclusive)root.cancelLayerDrag();else if(transition===PointerDevice.UngrabExclusive)root.commitLayerDrag();}}
                     onDoubleTriggered:{if(entry.effectiveLocked)return;root.viewport?.doc.selectLayer(entry.modelData.id);renameInput.text=entry.modelData.name;root.editingLayer=entry.modelData.id;Qt.callLater(()=>{renameInput.forceActiveFocus();renameInput.selectAll();});}
+                    readonly property bool mergeIncluded:root.viewport?.doc.mergeSelectionIds.includes(entry.modelData.id)??false
+                    GohuText{objectName:"soulLayerMergeMark_"+entry.modelData.id;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:2;visible:layerEntry.mergeIncluded;text:"+";color:Colors.cyan;font.pixelSize:10;z:3}
                     readonly property bool compact:entry.width<100
                     readonly property real thumbnailSize:Math.max(0,Math.min(compact?21:24,compact?width-8:height-4))
                     readonly property int opacityLineHeight:11
@@ -459,9 +461,15 @@ Item{
                         GohuText{objectName:"soulLayerName_"+entry.modelData.id;width:parent.width;height:layerEntry.nameLineHeight;text:root.editingLayer===entry.modelData.id?"":entry.modelData.name;font.pixelSize:layerEntry.namePixelSize;color:layerEntry.primaryColor;elide:Text.ElideRight}
                     }
                 }
+                MouseArea{anchors.fill:layerEntry;z:6;acceptedButtons:Qt.LeftButton;onPressed:mouse=>{mouse.accepted=(mouse.modifiers&Qt.ControlModifier)!==0};onClicked:root.viewport?.doc.toggleLayerMerge(entry.modelData.id)}
                 MouseArea{anchors.fill:parent;z:5;acceptedButtons:Qt.RightButton;onPressed:layerLockMenu.popup()}
                 Controls.Menu{id:layerLockMenu;objectName:"soulLayerLockMenu_"+entry.modelData.id;Controls.MenuItem{objectName:"soulLayerLockAction_"+entry.modelData.id;text:entry.modelData.locked?"Unlock layer":"Lock layer";onTriggered:root.viewport?.doc.setLayerLocked(entry.modelData.id,!entry.modelData.locked)}
-                Controls.MenuItem{text:"Move to root";enabled:!!entry.modelData.folderId&&!entry.effectiveLocked;onTriggered:root.viewport.doc.moveLayerToFolder(entry.modelData.id,"")}}
+                Controls.MenuItem{text:"Move to root";enabled:!!entry.modelData.folderId&&!entry.effectiveLocked;onTriggered:root.viewport.doc.moveLayerToFolder(entry.modelData.id,"")}
+                Controls.MenuItem{objectName:"soulLayerMergeToggle_"+entry.modelData.id;text:layerEntry.mergeIncluded?"Remove from merge selection":"Include in merge selection";onTriggered:root.viewport.doc.toggleLayerMerge(entry.modelData.id)}
+                Controls.MenuItem{text:"Clear merge selection ("+root.viewport.doc.mergeSelectionIds.length+")";enabled:root.viewport.doc.mergeSelectionIds.length>0;onTriggered:root.viewport.doc.clearLayerMerge()}
+                Controls.MenuItem{text:"Merge below";onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);root.viewport.mergeLayers("below")}}
+                Controls.MenuItem{text:"Merge selected";enabled:root.viewport.doc.mergeSelectionIds.length>=2;onTriggered:root.viewport.mergeLayers("selected")}
+                Controls.MenuItem{text:"Merge visible";onTriggered:root.viewport.mergeLayers("visible")}}
                 TextInput{
                     id:renameInput
                     objectName:"soulLayerRename_"+entry.modelData.id

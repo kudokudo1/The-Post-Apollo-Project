@@ -101,6 +101,9 @@ Item {
         else if(entry.action==="freeTransformSelection")canvasViewport.freeTransformSelection();
         else if(entry.action==="copySelection")canvasViewport.copySelection();
         else if(entry.action==="cutSelection")canvasViewport.cutSelection();
+        else if(entry.action==="mergeBelow")canvasViewport.mergeLayers("below");
+        else if(entry.action==="mergeSelected")canvasViewport.mergeLayers("selected");
+        else if(entry.action==="mergeVisible")canvasViewport.mergeLayers("visible");
         else if(entry.action==="deleteOutsideSelection")canvasViewport.deleteOutsideSelection();
         else if(entry.action==="pasteSelection")canvasViewport.pasteSelection();
         else if(entry.action==="createFolderForSelectedLayer"&&typeof artboardDraft.createFolderForSelectedLayer==="function")artboardDraft.createFolderForSelectedLayer();

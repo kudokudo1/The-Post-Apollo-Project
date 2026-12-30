@@ -16,6 +16,9 @@ Column {
         canCheck, busy, !!notesStore && notesStore.recoveryStatusUnconfirmed === true)
 
     readonly property bool captureBusy: !!notesStore && notesStore.captureReviewBusy===true
+    property bool enrollmentPlanOpen:false
+    readonly property var enrollmentPlan:NotesRecoveryPolicy.enrollmentPlanView(notesStore?notesStore.captureDestination:null)
+    onEnrollmentPlanChanged:if(!enrollmentPlan.available)enrollmentPlanOpen=false
     readonly property bool destinationBusy:!!notesStore&&notesStore.destinationReviewBusy===true
     readonly property var destinationReport:NotesRecoveryPolicy.destinationView(
         notesStore?notesStore.captureDestination:null,!!notesStore&&notesStore.canChooseCaptureDestination===true,
@@ -110,6 +113,30 @@ Column {
         available:notesRecovery.destinationReport.canChoose
         onLeftClicked:if(notesRecovery.destinationReport.canChoose)
             notesRecovery.notesStore.requestCaptureDestination()
+    }
+    ActionButton {
+        objectName:"reviewNotesEnrollmentPlan"
+        width:Math.min(parent.width,210);height:visible?32:0
+        visible:notesRecovery.destinationReport.canReviewEnrollment
+        accentColor:Colors.orange;labelPixelSize:10
+        label:notesRecovery.enrollmentPlanOpen?"CLOSE ENROLLMENT PLAN":"REVIEW ENROLLMENT PLAN"
+        available:visible
+        onLeftClicked:if(available) notesRecovery.enrollmentPlanOpen=!notesRecovery.enrollmentPlanOpen
+    }
+    Column {
+        objectName:"notesEnrollmentPlanReview"
+        width:parent.width;spacing:3
+        visible:notesRecovery.enrollmentPlanOpen&&notesRecovery.enrollmentPlan.available
+        Repeater {
+            model:[notesRecovery.enrollmentPlan.label,notesRecovery.enrollmentPlan.marker,
+                   notesRecovery.enrollmentPlan.receipt,notesRecovery.enrollmentPlan.retention,
+                   notesRecovery.enrollmentPlan.boundary]
+            TaskGlowText {
+                required property string modelData
+                width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10
+                text:modelData;wrapMode:Text.WordWrap
+            }
+        }
     }
     TaskGlowText {
         width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10

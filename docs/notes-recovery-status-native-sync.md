@@ -145,3 +145,48 @@ unchanged. This selection does not enable actual capture: durable
 notebook identity, destination custody and retention policy must still be
 explicitly admitted before general production capture and recovery;
 independent NAS enrollment and complete history coverage remain separate.
+
+
+## Proposed PC destination enrollment and retention (developer rehearsal)
+
+After an exact PC directory review, **REVIEW ENROLLMENT PLAN** opens a local
+presentation of the proposed policy. It does not start a process or offer an
+enrollment/write action. The operator must separately decide whether to
+admit this policy: one immutable local notebook identity, one PC destination,
+one private custody marker in that folder and one exact owner-held receipt,
+retain all committed generations with no automatic deletion or overwrite.
+No actual user folder is enrolled by review or by opening the plan.
+
+The developer-only enrollment candidate reuses the existing disposable
+general capture owner and its fixed PC artifact role, reviewed source +
+asset snapshot, explicit immutable notebook identity and atomic primitive.
+It does not add a CLI or production destination writer. Prepare returns an
+exact plan bound to that notebook, reviewed source/asset snapshot and
+selected directory FD identity. The caller independently retains the plan
+and expected receipt digests. Explicit confirmation is required; the private
+marker is exclusively created via the pinned directory FD, fsynced and
+read back, then the owner-held exact receipt commits last. No capture bytes
+are in the marker. It contains random custody identifiers, a plan digest
+and retention policy, not note content, path or credentials. Existing marker
+or receipt refuses, and a partial marker is held without re-adoption,
+cleanup or overwrite. Replacement, changed source, changed identity, and
+unavailable or unsafe targets refuse. The existing read-only destination
+FD review also confirms the currently visible path's mount identity.
+
+Restart inspection independently verifies the retained owner receipt and
+exact marker, requiring the same device/inode/type; historical mount IDs
+are not treated as durable identity. A genuine device reassignment stays
+on HOLD, not automatic re-enrollment. Existing source edits and capture
+generation receipts remain separate. The candidate verifies two actual
+synthetic retained generations via the existing capture owner, with first
+generation and custody files unchanged and duplicate generation refused.
+The enrollment inspection grants no capture, restore or delete authority.
+
+The fixture deliberately only admits the existing fixed disposable PC
+role; arbitrary production selections remain review-only. This does not
+prove protected destination custody or authentication against a same-user
+malicious process. Actual local notebook/destination enrollment, stable
+device reassignment/recovery policy, secure long-term receipt trust and
+retention, full history scope, separate NAS enrollment and capture/restore
+authorization remain operator decisions. No production mutation is
+introduced.

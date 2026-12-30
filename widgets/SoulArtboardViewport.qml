@@ -38,7 +38,8 @@ Flickable{
         else centerSelected();
         viewportReady=true;
     }
-    function noteCamera(){if(viewportReady&&!syncingCamera&&doc.cameraReady){doc.cameraX=contentX/zoom;doc.cameraY=contentY/zoom;}}
+    function noteCamera(){if(viewportReady&&!syncingCamera&&!doc.switchingCamera&&doc.cameraReady){doc.cameraX=contentX/zoom;doc.cameraY=contentY/zoom;}}
+    Connections{target:view.doc;function onCameraRevisionChanged(){view.viewportReady=false;view.initialCenterPending=false;settleTimer.stop();Qt.callLater(view.activateCamera);}}
     onContentXChanged:noteCamera()
     onContentYChanged:noteCamera()
     function settleInitial(){if(!initialCenterPending||width<=0||height<=0)return;centerSelected();settleTimer.restart();}
@@ -117,7 +118,7 @@ Flickable{
                 readonly property real docTop:board?view.originScreenY+board.y*view.zoom-view.contentY:0
                 readonly property real docRight:docLeft+(board?.size??0)*view.zoom
                 readonly property real docBottom:docTop+(board?.size??0)*view.zoom
-                readonly property bool intersects:!!board&&docRight>0&&docBottom>0&&docLeft<view.width&&docTop<view.height
+                readonly property bool intersects:!!board&&view.doc.selectedId===modelData&&docRight>0&&docBottom>0&&docLeft<view.width&&docTop<view.height
                 readonly property bool selected:view.doc.selectedId===modelData
                 objectName:modelData==="square-1"?"soulWorkspaceSquare":"soulArtboard_"+modelData
                 x:Math.max(0,docLeft);y:Math.max(0,docTop)

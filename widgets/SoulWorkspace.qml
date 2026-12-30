@@ -79,10 +79,16 @@ Item {
         clip:true;activeFocusOnTab:true
         Rectangle{anchors.fill:parent;color:Colors.black;opacity:.30}
         PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:.48}
+        SoulArtboardTabs{
+            id:tabBar;anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+            height:implicitHeight;doc:root.artboardDraft
+            onTabActivated:id=>{if(root.editorOpen)root.editorRequested(false);}
+        }
         Item{
             id:contentArea
             objectName:"soulWorkspaceViewportArea"
             anchors.fill:parent;anchors.margins:2
+            anchors.topMargin:tabBar.height+2
             anchors.rightMargin:vertical.reservedExtent+2
             anchors.bottomMargin:horizontal.reservedExtent+2
             clip:true
@@ -121,7 +127,7 @@ Item {
             objectName:"soulWorkspaceVerticalBar"
             flickable:central.activeViewport;mountingParent:central;geometryHost:central
             orientation:Qt.Vertical;placement:"right"
-            boxTopInset:2;boxBottomInset:horizontal.reservedExtent+2
+            boxTopInset:tabBar.height+2;boxBottomInset:horizontal.reservedExtent+2
             visibilityMode:root.draft.scrollbarMode("vertical")==="fade"?"reveal":"persistent"
             revealMode:"combined";edgeInset:2
             railColor:Colors.orange;handleColor:Colors.rose;handleBorderColor:Colors.magenta

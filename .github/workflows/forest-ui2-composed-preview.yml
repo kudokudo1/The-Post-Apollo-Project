@@ -53,12 +53,12 @@ jobs:
           scene="$work/config/preview"
           mkdir -p "$scene/components" "$scene/widgets/forest/ui2"
           cp "$GITHUB_WORKSPACE/tests/forest/ui21c_composed_preview/shell.qml" "$scene/shell.qml"
-          for file in ConversationFeed.qml NeonScrollBar.qml SurfaceContourGeometry.js SafeDropShadow.qml Colors.qml; do
+          for file in ConversationFeed.qml NeonScrollBar.qml SurfaceContourGeometry.js SafeDropShadow.qml Colors.qml GohuText.qml DocumentSelectionScope.qml DocumentSelectionFragment.qml TextInteractionMenu.qml SpacedReadonlyText.qml; do
             cp "$GITHUB_WORKSPACE/components/$file" "$scene/components/$file"
             cmp "$GITHUB_WORKSPACE/components/$file" "$scene/components/$file"
           done
-          grep -E '^(singleton Colors|ConversationFeed|NeonScrollBar|SafeDropShadow) ' "$GITHUB_WORKSPACE/components/qmldir" > "$scene/components/qmldir"
-          test "$(wc -l < "$scene/components/qmldir")" -eq 4
+          grep -E '^(singleton Colors|ConversationFeed|NeonScrollBar|SafeDropShadow|GohuText|DocumentSelectionScope|DocumentSelectionFragment|TextInteractionMenu|SpacedReadonlyText) ' "$GITHUB_WORKSPACE/components/qmldir" > "$scene/components/qmldir"
+          test "$(wc -l < "$scene/components/qmldir")" -eq 9
           for file in PublicConversationFixture.qml PublicSessionDisplay.js PublicHistoryDisplay.js PublicHistoryViewState.qml PublicHistoryStatus.qml PublicRuntimeStatusView.qml PublicRuntimeStatusDisplay.js PublicRestorationReview.qml PublicDormantTaskSelector.qml PublicSeasonIndicator.qml; do
             cp "$GITHUB_WORKSPACE/widgets/forest/ui2/$file" "$scene/widgets/forest/ui2/$file"
             cmp "$GITHUB_WORKSPACE/widgets/forest/ui2/$file" "$scene/widgets/forest/ui2/$file"

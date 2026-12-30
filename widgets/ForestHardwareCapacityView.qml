@@ -8,6 +8,28 @@ import "../services/forest/ForestCapacityPolicy.js" as CapacityPolicy
 // This view does not change the shared P0 source for header/model LIVE badges.
 Item {
     id: hardware
+    // Only explanatory static copy may be sent to another unsaved draft.
+    // Owner-reported host/model/counter values remain local-copy only.
+    component CapacityValueText: SelectableGohuText {
+        id: reportText
+        textFormat: text.indexOf("<") >= 0 ? Text.AutoText : Text.PlainText
+        // The native read-only text editor may otherwise consume wheel
+        // events before this scroll viewport. Reuse its existing rail's
+        // canonical pixel/angle/containment behavior only on admitted text.
+        WheelHandler {
+            target: null
+            blocking: true
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            enabled: reportText.surfaceEditor !== null
+            onWheel: event => hardwareReportRail.handleWheel(event)
+        }
+    }
+    component CapacityGuideText: CapacityValueText {
+        selectedTextDraftHandoff: typeof SelectedTextDraftRouter.notesDestination === "function"
+            && typeof SelectedTextDraftRouter.cherryDestination === "function"
+            ? function(destination, text) { return SelectedTextDraftRouter.request(destination, text); }
+            : null
+    }
     // Selected Tree is a UI presentation choice, not a C5 access grant.
     property string selectedModelName: ""
     property bool checkEnabled: false
@@ -73,7 +95,7 @@ Item {
                 color: Colors.dark
                 border.width: 1
                 border.color: Colors.cyan
-                GohuText {
+                CapacityValueText {
                     anchors.left: parent.left
                     anchors.leftMargin: 7
                     anchors.right: checkButton.left
@@ -115,7 +137,7 @@ Item {
                 }
             }
 
-            GohuText {
+            CapacityValueText {
                 width: parent.width
                 text: "MODEL PREFLIGHT // " + (hardware.selectedModelName || "NONE SELECTED")
                 textFormat: Text.PlainText
@@ -129,7 +151,7 @@ Item {
                 color: Colors.dark
                 border.width: 1
                 border.color: Colors.cyan
-                GohuText {
+                CapacityValueText {
                     anchors.top: parent.top
                     anchors.topMargin: 8
                     anchors.left: parent.left
@@ -147,7 +169,7 @@ Item {
                     elide: Text.ElideRight
                     color: hardware.currentModelObservation ? Colors.green : Colors.orange
                 }
-                GohuText {
+                CapacityValueText {
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: 8
                     anchors.left: parent.left
@@ -165,7 +187,7 @@ Item {
                     color: Colors.cyan
                 }
             }
-            GohuText {
+            CapacityValueText {
                 width: parent.width
                 text: hardware.currentModelObservation
                     ? "P2C TAGS/PS CROSS-CHECK // MATCH (ONE RESPONSE)"
@@ -188,14 +210,14 @@ Item {
                     anchors.top: parent.top
                     anchors.margins: 6
                     spacing: 4
-                    GohuText {
+                    CapacityGuideText {
                         width: parent.width
                         text: "MODEL MEMORY // REPORTED VRAM SHARE"
                         font.pixelSize: 10
                         color: Colors.magenta
                         wrapMode: Text.WordWrap
                     }
-                    GohuText {
+                    CapacityValueText {
                         width: parent.width
                         text: hardware.memoryPlacement.state === "NOT_RESIDENT"
                             ? "NOT RESIDENT // NO SHARE"
@@ -224,14 +246,14 @@ Item {
                             color: Colors.cyan
                         }
                     }
-                    GohuText {
+                    CapacityGuideText {
                         width: parent.width
                         text: "CPU/GPU EXECUTION SHARE // UNKNOWN"
                         font.pixelSize: 9
                         color: Colors.orange
                         wrapMode: Text.WordWrap
                     }
-                    GohuText {
+                    CapacityGuideText {
                         width: parent.width
                         text: "MEMORY COUNTERS ONLY // NOT GPU UTILIZATION OR HOST RAM SHARE"
                         font.pixelSize: 9
@@ -253,14 +275,14 @@ Item {
                     anchors.top: parent.top
                     anchors.margins: 6
                     spacing: 4
-                    GohuText {
+                    CapacityGuideText {
                         width: parent.width
                         text: "CONTEXT // MEMORY OBSERVATIONS"
                         color: Colors.magenta
                         font.pixelSize: 10
                         wrapMode: Text.WordWrap
                     }
-                    GohuText {
+                    CapacityValueText {
                         width: parent.width
                         text: hardware.currentModelObservation
                             && capacity.data.model.contextTokens !== null
@@ -306,7 +328,7 @@ Item {
                     }
                     Repeater {
                         model: [hardware.observationA, hardware.observationB]
-                        delegate: GohuText {
+                        delegate: CapacityValueText {
                             required property var modelData
                             required property int index
                             width: sampleColumn.width
@@ -323,14 +345,14 @@ Item {
                             wrapMode: Text.WrapAnywhere
                         }
                     }
-                    GohuText {
+                    CapacityValueText {
                         width: parent.width
                         text: CapacityPolicy.observationComparison(hardware.observationA, hardware.observationB)
                         font.pixelSize: 9
                         color: Colors.orange
                         wrapMode: Text.WordWrap
                     }
-                    GohuText {
+                    CapacityGuideText {
                         width: parent.width
                         text: "HISTORICAL COUNTERS ONLY // NO PEAK OR MINIMUM REQUIREMENT"
                         font.pixelSize: 9
@@ -339,7 +361,7 @@ Item {
                     }
                 }
             }
-            GohuText {
+            CapacityGuideText {
                 width: parent.width
                 text: "MODEL MEMORY REQUIREMENTS UNCALIBRATED // BENCHMARK HOLD"
                 textFormat: Text.PlainText
@@ -348,7 +370,7 @@ Item {
                 elide: Text.ElideRight
             }
 
-            GohuText {
+            CapacityGuideText {
                 width: parent.width
                 text: "HOST // SYSTEM HINTS, NOT MODEL REQUIREMENTS"
                 textFormat: Text.PlainText
@@ -363,7 +385,7 @@ Item {
                 color: Colors.black
                 border.width: 1
                 border.color: Colors.cyan
-                GohuText {
+                CapacityValueText {
                     anchors.centerIn: parent
                     text: "MEM AVAILABLE // " + capacity.data.hostRam + " MiB"
                     textFormat: Text.PlainText
@@ -377,7 +399,7 @@ Item {
                 color: Colors.black
                 border.width: 1
                 border.color: Colors.cyan
-                GohuText {
+                CapacityValueText {
                     anchors.centerIn: parent
                     text: "CPU VISIBLE " + capacity.data.cpuVisible
                         + " // AFFINITY " + capacity.data.cpuAffinity
@@ -386,7 +408,7 @@ Item {
                     color: Colors.white
                 }
             }
-            GohuText {
+            CapacityValueText {
                 width: parent.width
                 text: "DRM GPU // " + capacity.data.gpuHint
                     + " (" + capacity.data.gpuCount + " COUNTER SETS)"
@@ -403,7 +425,7 @@ Item {
                     color: Colors.dark
                     border.width: 1
                     border.color: Colors.magenta
-                    GohuText {
+                    CapacityValueText {
                         anchors.top: parent.top
                         anchors.topMargin: 6
                         anchors.left: parent.left
@@ -418,7 +440,7 @@ Item {
                         color: Colors.white
                         elide: Text.ElideRight
                     }
-                    GohuText {
+                    CapacityValueText {
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 6
                         anchors.left: parent.left
@@ -440,7 +462,7 @@ Item {
             ForestResourceFitExample {
                 width: parent.width
             }
-            GohuText {
+            CapacityGuideText {
                 width: parent.width
                 text: "NO VERIFIED OLLAMA GPU MAPPING OR C5 PERMIT"
                 textFormat: Text.PlainText
@@ -448,7 +470,7 @@ Item {
                 color: Colors.orange
                 wrapMode: Text.WordWrap
             }
-            GohuText {
+            CapacityGuideText {
                 width: parent.width
                 text: "NO BENCHMARK / NO INFERENCE / CHECK AGAIN TO REFRESH"
                 textFormat: Text.PlainText

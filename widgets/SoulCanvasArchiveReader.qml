@@ -20,7 +20,8 @@ Item{
     Connections{
         target:archive.doc
         function onPrintStackRequested(r){
-            if(!archive.submit({operation:"edit-print-stack",layers:r.rows,id:r.id,action:r.action,value:r.value},r.boardId,"","",r.serial))archive.doc.cancelPrintStack(r.serial);
+            const request={operation:"edit-print-stack",layers:r.rows,id:r.id,action:r.action,value:r.value};if(r.rows[0].image.cmyk.version===3)request.previous=r.previous;
+            if(!archive.submit(request,r.boardId,"","",r.serial))archive.doc.cancelPrintStack(r.serial);
         }
     }
     function createPrint(width,height,metadata,name,point,transparent=false,tiled=false){

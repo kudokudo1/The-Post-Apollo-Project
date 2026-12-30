@@ -237,13 +237,16 @@ def document(obj):
         mark=print_marks[0];layers=obj["layers"]
         need(obj["version"]==2 and obj["metadata"]["colorExpression"]=="CMYK" and obj["metadata"]["dpi"]==mark["cmyk"]["dpi"] and obj["metadata"]["paperColor"] is None and not obj.get("layerFolders") and "timelapse" not in obj and (bw,bh)==(mark["width"],mark["height"]),"PRINT_CMYK_LAYER_REQUIRED")
         if "printComposite" in obj:
-            need(all(m["cmyk"]["version"]!=3 for m in print_marks),"PRINT_TILE_SINGLE_LAYER_ONLY")
             composite=image_record(obj["printComposite"])
-            need(len(layers)==len(print_marks) and len(layers)<=Print.MAX_STACK_LAYERS and bw*bh*len(layers)<=Print.MAX_STACK_SAMPLES and composite.get("cmyk",{}).get("version")==2,"PRINT_CMYK_STACK_LIMIT")
+            tiled=mark["cmyk"]["version"]==3
+            if tiled:
+                need(all(m["cmyk"]["version"]==3 and "stackSha256" not in m["cmyk"] for m in print_marks) and composite.get("cmyk",{}).get("version")==3 and "stackSha256" in composite["cmyk"],"PRINT_TILE_STACK_RECEIPT")
+            else:need(all(m["cmyk"]["version"]!=3 for m in print_marks) and composite.get("cmyk",{}).get("version")==2,"PRINT_CMYK_STACK_LIMIT")
+            need(len(layers)==len(print_marks) and len(layers)<=(Tiles.MAX_STACK_LAYERS if tiled else Print.MAX_STACK_LAYERS) and bw*bh*len(layers)<=(Tiles.MAX_STACK_PIXELS if tiled else Print.MAX_STACK_SAMPLES),"PRINT_CMYK_STACK_LIMIT")
             signature=lambda m:(m["width"],m["height"],m["cmyk"]["profileSha256"],m["cmyk"]["dpi"])
             need(signature(composite)==signature(mark) and all(signature(m)==signature(mark) for m in print_marks),"PRINT_CMYK_LAYER_PROFILE_OR_GEOMETRY")
         else:
-            need(len(layers)==1 and len(print_marks)==1 and layers[0]["visible"] and layers[0]["opacity"]==100,"PRINT_CMYK_FLAT_SEPARATIONS_ONLY")
+            need(len(layers)==1 and len(print_marks)==1 and layers[0]["visible"] and layers[0]["opacity"]==100 and "stackSha256" not in mark["cmyk"],"PRINT_CMYK_FLAT_SEPARATIONS_ONLY")
         for l in layers:
             need(len(l["content"])==1 and "cmyk" in l["content"][0] and l.get("blendMode","normal")=="normal" and not any(k in l for k in ("folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment","halftoneRecipe")) and not l.get("referenceLayer") and not l.get("draftLayer"),"PRINT_CMYK_UNSUPPORTED_LAYER")
     else:need("printComposite" not in obj,"PRINT_CMYK_LAYER_REQUIRED")
@@ -491,12 +494,13 @@ def image_record(value):
     need(w*h<=MAX_IMAGE_PIXELS,"IMAGE_PIXEL_LIMIT")
     if "cmyk" in value:
         q=value["cmyk"];need(type(q) is dict,"PRINT_CMYK_RECEIPT")
-        version=integer(q.get("version"),1,3);exact(q,("version","sourceSha256","profileSha256","profileName","dpi")+(("alphaSha256",) if version==2 else ("tileProofs",) if version==3 else ()))
+        version=integer(q.get("version"),1,3);exact(q,("version","sourceSha256","profileSha256","profileName","dpi")+(("alphaSha256",) if version==2 else ("tileProofs",)+(("stackSha256",) if "stackSha256" in q else ()) if version==3 else ()))
         if version==2:need(type(q["alphaSha256"]) is str and DIGEST.fullmatch(q["alphaSha256"]),"PRINT_CMYK_RECEIPT")
         integer(q["dpi"],1,2400)
         need(all(isinstance(q[k],str) and DIGEST.fullmatch(q[k]) for k in ("sourceSha256","profileSha256")) and isinstance(q["profileName"],str) and 1<=len(q["profileName"])<=96 and q["profileName"].isprintable(),"PRINT_CMYK_RECEIPT")
         if version==3:
             Tiles.geometry(w,h);need(value["sha256"]==q["sourceSha256"],"PRINT_TILE_RECEIPT")
+            if "stackSha256" in q:need(type(q["stackSha256"]) is str and DIGEST.fullmatch(q["stackSha256"]),"PRINT_TILE_STACK_RECEIPT")
             entries=q["tileProofs"];need(type(entries) is list and len(entries)==((w+255)//256)*((h+255)//256),"PRINT_TILE_RECEIPT")
             for i,t in enumerate(entries):
                 exact(t,("sha256","x","y","width","height"))
@@ -712,11 +716,17 @@ def print_stack_data(layers):
 def sources(root,doc):
     images=[image for layer in doc["layers"] for image in layer["content"] if image["kind"]=="image"] if "layers" in doc else list(doc["content"])
     if "printComposite" in doc:
-        c=doc["printComposite"];raw,png,alpha,dpi=print_stack_data([{"id":l["id"],"image":l["content"][0],"visible":l["visible"],"opacity":l["opacity"]} for l in doc["layers"]])
-        actual,icc=Print.decode(read_print_source(root,c),c["cmyk"]["profileSha256"])
-        expected,expected_icc=Print.decode(raw,c["cmyk"]["profileSha256"])
-        with actual,expected,Print.decode_alpha(read_print_alpha(root,c),actual.size) as aa,Print.decode_alpha(alpha,expected.size) as ea:
-            need(actual.size==expected.size and icc==expected_icc and actual.tobytes()==expected.tobytes() and aa.tobytes()==ea.tobytes(),"PRINT_CMYK_COMPOSITE_MISMATCH")
+        c=doc["printComposite"]
+        rows=[{"id":l["id"],"image":l["content"][0],"visible":l["visible"],"opacity":l["opacity"]} for l in doc["layers"]]
+        if c["cmyk"]["version"]==3:
+            store=Tiles.TileStore(asset_folder(root,False));inputs,paths=tile_stack_inputs(store,rows);receipt,_=store.open_image(c)
+            store.verify_stack(c["cmyk"]["stackSha256"],inputs,receipt)
+        else:
+            raw,png,alpha,dpi=print_stack_data(rows)
+            actual,icc=Print.decode(read_print_source(root,c),c["cmyk"]["profileSha256"])
+            expected,expected_icc=Print.decode(raw,c["cmyk"]["profileSha256"])
+            with actual,expected,Print.decode_alpha(read_print_alpha(root,c),actual.size) as aa,Print.decode_alpha(alpha,expected.size) as ea:
+                need(actual.size==expected.size and icc==expected_icc and actual.tobytes()==expected.tobytes() and aa.tobytes()==ea.tobytes(),"PRINT_CMYK_COMPOSITE_MISMATCH")
         images.append(c)
     if doc.get("timelapse"):images+= [m for m in doc["timelapse"]["marks"] if m["kind"]=="image"]
     paths={}
@@ -893,6 +903,75 @@ def patch_tiled_print(root,image,rect,ink,coverage=None):
     return tile_owner(root,apply)
 
 
+def tile_stack_inputs(store,rows):
+    need(type(rows) is list and 1<=len(rows)<=Tiles.MAX_STACK_LAYERS,"PRINT_TILE_STACK_LIMIT")
+    inputs=[];paths={}
+    for row in rows:
+        exact(row,("id","image","visible","opacity"));image=image_record(row["image"])
+        need(image.get("cmyk",{}).get("version")==3 and "stackSha256" not in image["cmyk"],"PRINT_TILE_STACK_SOURCE")
+        receipt,proofs=store.open_image(image);paths.update(proofs)
+        inputs.append({"id":row["id"],"receipt":receipt,"visible":row["visible"],"opacity":row["opacity"]})
+    store.stack_inputs(inputs)
+    return inputs,paths
+
+
+def edit_tiled_print_stack(root,req):
+    def apply(store):
+        rows=req["layers"];inputs,paths=tile_stack_inputs(store,rows)
+        previous=req.get("previous");previous_digest=None
+        if previous is not None:
+            previous=image_record(previous)
+            need(previous["cmyk"]["version"]==3 and "stackSha256" in previous["cmyk"],"PRINT_TILE_STACK_RECEIPT")
+            composite,_=store.open_image(previous);previous_digest=previous["cmyk"]["stackSha256"]
+            prior,_,_=store.stack_record(previous_digest,inputs)
+            need(prior["composite"]==composite,"PRINT_TILE_STACK_BASIS_CHANGED")
+        else:need(len(rows)==1 and rows[0]["visible"] and rows[0]["opacity"]==100,"PRINT_TILE_STACK_BASIS_CHANGED")
+        action,id,value=req["action"],req["id"],req["value"]
+        need(type(id) is str and re.fullmatch(r"layer-[1-9][0-9]{0,8}",id),"PRINT_TILE_STACK_LAYER")
+        selected=next((i for i,l in enumerate(rows) if l["id"]==id),None)
+        if action=="add":
+            need(selected is None and value is None and len(rows)<Tiles.MAX_STACK_LAYERS,"PRINT_TILE_STACK_LIMIT")
+            base=store.manifest(inputs[0]["receipt"])
+            need(base["width"]*base["height"]*(len(rows)+1)<=Tiles.MAX_STACK_PIXELS,"PRINT_TILE_STACK_LIMIT")
+            receipt=store.create(base["width"],base["height"],base["dpi"],store.profile(base))
+            image,newpaths=store.image_record(receipt);paths.update(newpaths)
+            rows=rows+[{"id":id,"image":image,"visible":True,"opacity":100}]
+            inputs=inputs+[{"id":id,"receipt":receipt,"visible":True,"opacity":100}]
+        else:
+            need(selected is not None,"PRINT_TILE_STACK_LAYER")
+            row=rows[selected];source=inputs[selected]
+            if action=="delete":
+                need(value is None and len(rows)>1,"PRINT_CMYK_LAST_LAYER")
+                rows=rows[:selected]+rows[selected+1:];inputs=inputs[:selected]+inputs[selected+1:]
+            elif action=="visible":
+                need(type(value) is bool,"PRINT_TILE_STACK_OPACITY");row["visible"]=source["visible"]=value
+            elif action=="opacity":row["opacity"]=source["opacity"]=integer(value,0,100)
+            elif action in ("patch","stroke"):
+                need(row["visible"],"PRINT_CMYK_LAYER_HIDDEN")
+                exact(value,("rect","ink")+(("coverage",) if action=="stroke" else ()))
+                rect=value["rect"];ink=value["ink"];old=source["receipt"]
+                if action=="patch" and rect==[0,0,old["width"],old["height"]]:
+                    m=store.manifest(old);receipt=store.create(old["width"],old["height"],old["dpi"],store.profile(m),ink,255)
+                else:
+                    need(type(rect) is list and len(rect)==4 and all(type(i) is int for i in rect) and 1<=rect[2]<=512 and 1<=rect[3]<=512,"PRINT_TILE_RECT")
+                    n=rect[2]*rect[3]
+                    if action=="stroke":
+                        encoded=value["coverage"];need(type(encoded) is str and len(encoded)==4*((n+2)//3),"PRINT_TILE_COVERAGE")
+                        try:coverage=base64.b64decode(encoded,validate=True)
+                        except (ValueError,binascii.Error):raise Refused("PRINT_TILE_COVERAGE") from None
+                    else:coverage=bytes([255])*n
+                    receipt=store.patch(old,rect,ink,coverage,ink is None)
+                image,newpaths=store.image_record(receipt);paths.update(newpaths);row["image"]=image;source["receipt"]=receipt
+            else:raise Refused("PRINT_TILE_STACK_ACTION")
+        receipt,digest=store.compose_stack(inputs,previous_digest)
+        image,newpaths=store.image_record(receipt,stack_digest=digest);paths.update(newpaths)
+        # Return only current source/composite proof paths, not historical
+        # source paths; retained history already owns its exact prior map.
+        wanted={v["sha256"] for mark in [r["image"] for r in rows]+[image] for v in mark["cmyk"]["tileProofs"]}
+        return {"ok":True,"layers":rows,"composite":image,"assetSources":{k:paths[k] for k in wanted}}
+    return tile_owner(root,apply)
+
+
 def run(req):
     need(isinstance(req, dict) and isinstance(req.get("operation"), str))
     op = req["operation"]
@@ -932,8 +1011,11 @@ def run(req):
         exact(req,("operation","layers"));raw,png,alpha,dpi=print_stack_data(req["layers"])
         return admit_print_pair(raw,png,dpi,alpha)
     if op=="edit-print-stack":
-        exact(req,("operation","layers","action","id","value"))
-        rows=req["layers"];print_stack_data(rows) # validates current exact records
+        exact(req,("operation","layers","action","id","value")+(("previous",) if "previous" in req else ()))
+        rows=req["layers"]
+        if type(rows) is list and rows and type(rows[0]) is dict and type(rows[0].get("image")) is dict and rows[0]["image"].get("cmyk",{}).get("version")==3:
+            root=folder(False);need(root is not None,"PRINT_TILE_STACK_SOURCE");return edit_tiled_print_stack(root,req)
+        need("previous" not in req,"PRINT_CMYK_STACK_ACTION");print_stack_data(rows) # validates current exact records
         action=req["action"];ident=req["id"];value=req["value"]
         need(type(ident) is str and re.fullmatch(r"layer-[1-9][0-9]{0,8}",ident),"PRINT_CMYK_LAYER_ID")
         selected=next((l for l in rows if l["id"]==ident),None)
@@ -1002,6 +1084,8 @@ def run(req):
         root=folder(False);image=image_record(req["image"]);need(root is not None and "cmyk" in image,"PRINT_CMYK_SOURCE_REQUIRED")
         if image["cmyk"]["version"]==3:
             store=Tiles.TileStore(asset_folder(root,False));receipt,_=store.open_image(image)
+            if "stackSha256" in image["cmyk"]:
+                stack_digest=image["cmyk"]["stackSha256"];entry,_,_=store.stack_record(stack_digest);store.verify_stack(stack_digest,entry["layers"],receipt)
             return {"ok":True,"name":store.export(receipt,choose_print_file(True,req["name"]),req.get("flatten",False))}
         read_asset(root,image);raw=read_print_source(root,image);q=image["cmyk"]
         if q["version"]==2:

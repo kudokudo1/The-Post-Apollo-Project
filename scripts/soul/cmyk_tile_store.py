@@ -23,6 +23,8 @@ MAX_PAGE_PIXELS=16_000_000
 MAX_SIDE=8192
 MAX_FILES=32768
 MAX_STORAGE=512*1024*1024
+MAX_STACK_LAYERS=8
+MAX_STACK_PIXELS=64_000_000
 MAX_MANIFEST=512*1024
 MAX_TILE_BYTES=TILE*TILE*5+4096
 DIGEST=re.compile(r"^[a-f0-9]{64}$")
@@ -72,7 +74,7 @@ class TileStore:
         need(stat.S_ISDIR(st.st_mode) and st.st_uid==os.getuid() and not st.st_mode&0o022,"UNSAFE_PRINT_TILE_STORAGE")
 
     def _path(self,digest,kind):
-        need(isinstance(digest,str) and DIGEST.fullmatch(digest) and kind in ("icc","tile","manifest","png"),"PRINT_TILE_ID")
+        need(isinstance(digest,str) and DIGEST.fullmatch(digest) and kind in ("icc","tile","manifest","png","stack"),"PRINT_TILE_ID")
         return self.root/(digest+"."+kind)
 
     def _read(self,digest,kind,limit):
@@ -99,7 +101,7 @@ class TileStore:
         need(len(entries)+len(pending)<=MAX_FILES and sum(p.lstat().st_size for p in entries)+sum(len(v) for v in pending.values())<=MAX_STORAGE,"PRINT_TILE_STORAGE_LIMIT")
         # Manifest is last in batch; interrupted immutable tiles are safe,
         # not a partially published source. Never overwrite any old revision.
-        for path,data in sorted(pending.items(),key=lambda p:p[0].suffix==".manifest"):
+        for path,data in sorted(pending.items(),key=lambda p:{"manifest":1,"stack":2}.get(p[0].suffix.lstrip("."),0)):
             fd,tmp=tempfile.mkstemp(prefix=".tile-",dir=self.root)
             try:
                 with os.fdopen(fd,"wb") as f:f.write(data);f.flush();os.fsync(f.fileno())
@@ -180,7 +182,91 @@ class TileStore:
         with Image.frombytes("CMYK",(tw,th),bytes(pixels)) as cmyk,Image.frombytes("L",(tw,th),raw[4::5]) as alpha:
             return Print.transparent_proof(cmyk,self.profile(m),alpha)
 
-    def image_record(self,receipt,admit=True):
+    def stack_inputs(self,rows):
+        need(type(rows) is list and 1<=len(rows)<=MAX_STACK_LAYERS,"PRINT_TILE_STACK_LIMIT")
+        manifests=[];ids=set();basis=None
+        for row in rows:
+            need(type(row) is dict and set(row)=={"id","receipt","visible","opacity"} and type(row["id"]) is str and re.fullmatch(r"layer-[1-9][0-9]{0,8}",row["id"]) and row["id"] not in ids,"PRINT_TILE_STACK_LAYER")
+            need(type(row["visible"]) is bool and type(row["opacity"]) is int and 0<=row["opacity"]<=100,"PRINT_TILE_STACK_OPACITY");ids.add(row["id"])
+            m=self.manifest(row["receipt"],verify=True)
+            sig=(m["width"],m["height"],m["dpi"],m["profileSha256"])
+            if basis is None:
+                basis=sig;need(m["width"]*m["height"]*len(rows)<=MAX_STACK_PIXELS,"PRINT_TILE_STACK_LIMIT")
+            need(sig==basis,"PRINT_TILE_STACK_PROFILE_OR_GEOMETRY")
+            manifests.append(m)
+        return manifests
+
+    @staticmethod
+    def tile_signature(rows,manifests,idx):
+        return tuple((m["tiles"][idx],r["opacity"]) for r,m in zip(rows,manifests) if r["visible"] and r["opacity"])
+
+    def compose_tile(self,rows,manifests,idx):
+        """Normal straight channel source-over; one tile working set."""
+        _,_,w,h=dimensions(manifests[0]["width"],manifests[0]["height"],idx)
+        accum=bytearray(w*h*5);populated=False
+        for row,m in zip(rows,manifests):
+            opacity=row["opacity"]
+            if not row["visible"] or not opacity:continue
+            raw=self.tile(m,idx);alpha=raw[4::5]
+            if not any(alpha):continue
+            if opacity==100 and min(alpha)==255:
+                accum[:]=raw;populated=True;continue
+            if not populated:
+                accum[:]=raw
+                if opacity!=100:accum[4::5]=bytes((v*opacity+50)//100 for v in alpha)
+                populated=True;continue
+            for j,a in enumerate(alpha):
+                s=(a*opacity+50)//100
+                if not s:continue
+                at=j*5;accum[at:at+5]=paint_pixel(bytes(accum[at:at+5]),s,raw[at:at+4],False)
+        return bytes(accum)
+
+    def stack_record(self,digest,expected_rows=None):
+        raw=self._read(digest,"stack",MAX_MANIFEST)
+        try:entry=json.loads(raw)
+        except (ValueError,UnicodeError):raise Print.Refused("PRINT_TILE_STACK_RECEIPT") from None
+        need(type(entry) is dict and set(entry)=={"version","layers","composite"} and type(entry["version"]) is int and entry["version"]==1 and canon(entry)==raw,"PRINT_TILE_STACK_RECEIPT")
+        if expected_rows is not None:need(entry["layers"]==expected_rows,"PRINT_TILE_STACK_BASIS_CHANGED")
+        matrices=self.stack_inputs(entry["layers"]);composite=self.manifest(entry["composite"],verify=True)
+        need((composite["width"],composite["height"],composite["dpi"],composite["profileSha256"])==tuple(matrices[0][k] for k in ("width","height","dpi","profileSha256")),"PRINT_TILE_STACK_PROFILE_OR_GEOMETRY")
+        return entry,matrices,composite
+
+    def compose_stack(self,rows,previous=None):
+        matrices=self.stack_inputs(rows);base=matrices[0]
+        previous_entry=previous_inputs=previous_result=None
+        if previous is not None:
+            previous_entry,previous_inputs,previous_result=self.stack_record(previous)
+            need(tuple(previous_result[k] for k in ("width","height","dpi","profileSha256"))==tuple(base[k] for k in ("width","height","dpi","profileSha256")),"PRINT_TILE_STACK_PROFILE_OR_GEOMETRY")
+        composite={k:base[k] for k in ("version","width","height","dpi","profileSha256","tileSize")};composite["tiles"]=[]
+        blobs=[];cache={}
+        for idx in range(len(base["tiles"])):
+            _,_,w,h=dimensions(base["width"],base["height"],idx);signature=self.tile_signature(rows,matrices,idx)
+            key=(w,h,signature)
+            if previous_entry is not None and signature==self.tile_signature(previous_entry["layers"],previous_inputs,idx):
+                output=previous_result["tiles"][idx]
+            elif key in cache:output=cache[key]
+            else:
+                blob=encode_tile(w,h,self.compose_tile(rows,matrices,idx));output=sha(blob);blobs.append(("tile",blob));cache[key]=output
+            composite["tiles"].append(output)
+        receipt=self._receipt(composite)
+        entry={"version":1,"layers":rows,"composite":receipt};stack_digest=sha(canon(entry))
+        self._admit(blobs+[("manifest",canon(composite)),("stack",canon(entry))])
+        return receipt,stack_digest
+
+    def verify_stack(self,digest,rows,receipt):
+        """Cold verification independently recomputes each unique input tile
+        arrangement and compares actual straight channel/alpha bytes."""
+        entry,matrices,composite=self.stack_record(digest,rows)
+        need(entry["composite"]==receipt,"PRINT_TILE_STACK_COMPOSITE_CHANGED")
+        checked=set()
+        for idx in range(len(composite["tiles"])):
+            _,_,w,h=dimensions(composite["width"],composite["height"],idx)
+            key=(w,h,self.tile_signature(rows,matrices,idx),composite["tiles"][idx])
+            if key not in checked:
+                need(self.compose_tile(rows,matrices,idx)==self.tile(composite,idx),"PRINT_TILE_STACK_COMPOSITE_MISMATCH")
+                checked.add(key)
+
+    def image_record(self,receipt,admit=True,stack_digest=None):
         """Exact manifest plus derived per-tile ICC proof receipts. No full
         page PNG is created or retained. Asset paths are owner-returned only."""
         from PIL import Image,ImageCms
@@ -201,6 +287,7 @@ class TileStore:
         else:
             for kind,png in blobs:self._read(sha(png),kind,len(png))
         record={"kind":"image","sha256":receipt["manifestSha256"],"width":m["width"],"height":m["height"],"cmyk":{"version":3,"sourceSha256":receipt["manifestSha256"],"profileSha256":m["profileSha256"],"profileName":Print.profile_label(icc),"dpi":m["dpi"],"tileProofs":tiles}}
+        if stack_digest is not None:record["cmyk"]["stackSha256"]=stack_digest
         return record,{v["sha256"]:self._path(v["sha256"],"png").as_uri() for v in tiles}
 
     def open_image(self,record):

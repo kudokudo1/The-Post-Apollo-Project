@@ -45,6 +45,7 @@ jobs:
       - run: python -B tests/components/test_soul_print_stack_qt.py
       - run: python -B tests/components/test_soul_cmyk_tiles.py
       - run: python -B tests/components/test_soul_print_tiled_qt.py
+      - run: python -B tests/components/test_soul_print_tiled_stack_qt.py
       - name: Real isolated local ICC/TIFF picker and cancellation
         run: |
           sudo apt-get install -y xvfb xauth python3-gi gir1.2-gtk-3.0 python3-pil

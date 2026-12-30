@@ -40,7 +40,6 @@ ShellRoot{
     if(h.step===7){if(view.sampleBinding)return;if(!h.check(d.colorDraft.selectedAlpha===0,"paper/guide excluded; actual blank artwork transparent"))return;
         for(let i=0;i<11;i++)view.rotateView();const b=a.selectedBoard;view.setPan(b.x+2478-view.width/(2*view.zoom),b.y+3506-view.height/(2*view.zoom));h.step=71;return;}
     if(h.step===71){if(!h.check(view.viewRotation===0&&h.pick(view,a.selectedBoard,2478,3506)&&sampler.request?.offsetX===2416&&sampler.request?.offsetY===3444,"actual board-edge point tile clamps to page"))return;h.step=72;return;}
-    if(h.step===72){if(view.sampleBinding)return;if(!h.check(d.colorDraft.selectedHex.toLowerCase()==="#00ff00","actual board-edge green"))return;if(!h.check(h.click(h.get("soulPaneOneSection_3_button_2"))&&view.wandActive,"actual Wand tool"))return;h.step=8;return;}
-    if(h.step===8){if(!h.check(h.pick(view,a.selectedBoard,2478,3506)&&!view.sampleBinding&&!a.activeRegion&&a.notice.includes("512"),"large-region flood explicit refusal, no partial mask"))return;console.warn("SOUL_POINT_PASS");Qt.quit();}
+    if(h.step===72){if(view.sampleBinding)return;if(!h.check(d.colorDraft.selectedHex.toLowerCase()==="#00ff00","actual board-edge green"))return;console.warn("SOUL_POINT_PASS");Qt.quit();}
  }}
 }

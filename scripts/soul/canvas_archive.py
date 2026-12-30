@@ -182,7 +182,7 @@ def document(obj):
                     text_record(mark);need(mark["id"] not in text_ids and int(mark["id"][5:])<next_text,"INVALID_TEXT_ID");text_ids.add(mark["id"]);text_chars+=len(mark["text"].encode("utf-16-le"))//2;strokes+=1;has_stroke=True
                 else:raise Refused("CONTENT_NOT_SUPPORTED")
             if has_stroke:stroke_layers+=1
-        need(strokes<=MAX_STROKES and points<=MAX_DOCUMENT_POINTS and runs<=20000 and text_chars<=32768 and stroke_layers<=MAX_STROKE_LAYERS,"DRAWING_LIMIT")
+        need(strokes<=MAX_STROKES and points<=MAX_DOCUMENT_POINTS and runs<=32768 and text_chars<=32768 and stroke_layers<=MAX_STROKE_LAYERS,"DRAWING_LIMIT")
         need(images<=32,"IMAGE_LAYER_LIMIT")
         if any(l["visible"] and l["opacity"] and l.get("blendMode","normal")!="normal" for l in layers):
             need(sum(bool(l["visible"] and l["opacity"] and l["content"]) for l in layers)<=16,"BLEND_LAYER_LIMIT")
@@ -235,13 +235,13 @@ def stroke_record(value,w,h):
 def region_record(value):
     exact(value,("kind","width","height","runs","paint"))
     need(value["kind"]=="region-fill","CONTENT_NOT_SUPPORTED")
-    w=integer(value["width"],1,512);h=integer(value["height"],1,512)
-    runs=value["runs"];need(isinstance(runs,list) and 1<=len(runs)<=8192,"REGION_LIMIT")
-    prior_y=-1;prior_end=-1
+    w=integer(value["width"],1,MAX_WORLD);h=integer(value["height"],1,MAX_WORLD)
+    runs=value["runs"];need(isinstance(runs,list) and 1<=len(runs)<=32768,"REGION_LIMIT")
+    prior_y=-1;prior_end=-1;pixels=0
     for run in runs:
         exact(run,("x","y","w"));x=integer(run["x"],0,w-1);y=integer(run["y"],0,h-1);n=integer(run["w"],1,w)
         need(x+n<=w and (y>prior_y or y==prior_y and x>prior_end),"REGION_RUN_ORDER")
-        prior_y=y;prior_end=x+n
+        prior_y=y;prior_end=x+n;pixels+=n;need(pixels<=16777216,"REGION_PIXEL_LIMIT")
     paint=value["paint"];need(isinstance(paint,dict),"CONTENT_NOT_SUPPORTED")
     def rgb(color):need(isinstance(color,str) and re.fullmatch(r"#[0-9a-fA-F]{6}",color),"CONTENT_NOT_SUPPORTED")
     if paint.get("kind")=="solid":

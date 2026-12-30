@@ -12,7 +12,7 @@ ShellRoot {
  property int ticks:0
  property int index:0
  property bool waiting:false
- property var shapes:["square","circle","triangle","star"]
+ property var shapes:["circle","star","square","triangle"]
  property string sourceState:""
  property string localState:""
  TestEvent{id:pointer}
@@ -37,11 +37,12 @@ ShellRoot {
      if(h.step===0){if(h.click(dock.buttonItem))h.step++;return;}
      const d=window.layoutDraft,c=d.colorDraft,p=h.get("soulPane3ColorWheel"),wheel=h.get("soulPane3HsvWheel"),rail=h.get("soulPane3PickerShapeRail");
      if(h.step===1){
-       if(!h.require(p&&wheel&&rail&&rail.visible&&rail.columns===2&&c.pickerShape==="star"&&c.selectedHex==="#FFFFFF","actual initial compact wheel and curved star"))return;
+       if(!h.require(p&&wheel&&rail&&rail.visible&&rail.columns===2&&c.pickerShape==="circle"&&c.selectedHex==="#FFFFFF","actual initial compact wheel and circle"))return;
        h.sourceState=h.source();d.setExtent("left-inner",170);d.setPaneExtent(3,260);h.step++;return;
      }
      if(h.step===2){
-       if(!h.require(rail.columns===4&&h.click(h.get("soulPane3PickerShape_"+h.shapes[h.index])),"actual wide shape selector "+h.shapes[h.index]))return;
+       const buttons=h.shapes.map(name=>h.get("soulPane3PickerShape_"+name));
+       if(!h.require(rail.columns===4&&buttons.every((b,i)=>b&&Math.abs(b.x-i*(b.width+rail.spacing))<.1)&&h.click(buttons[h.index]),"actual ordered wide shape selector "+h.shapes[h.index]))return;
        h.step++;return;
      }
      if(h.step===3){

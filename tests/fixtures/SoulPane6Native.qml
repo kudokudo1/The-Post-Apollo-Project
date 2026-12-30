@@ -1,0 +1,93 @@
+import QtQuick
+import QtTest
+import Quickshell
+import Quickshell.Wayland
+import "modules"
+import "widgets"
+ShellRoot{
+ id:h
+ property int step:0
+ property int ticks:0
+ property bool waiting:false
+ property var snapshot:null
+ property real oldTop:0
+ function names(){const n=["soulPaneOneButton"];for(const s of [2,3,4])for(let i=1;i<=(s===3?4:8);i++)n.push("soulPaneOneSection_"+s+"_button_"+i);n.push("soulPaneOneSquareButton_1","soulPaneOneSquareButton_2");return n;}
+ function visibleBoxes(){return names().map(n=>get(n)).filter(b=>b&&b.visible);}
+ function fullyVisible(){const v=get("soulPaneOneBodyViewport");return visibleBoxes().every(b=>{const p=b.mapToItem(v,0,0);return b.width>=16&&b.height>=16&&p.x>=-.1&&p.y>=-.1&&p.x+b.width<=v.width+.1&&p.y+b.height<=v.height+.1;});}
+ TestEvent{id:pointer}
+ PanelWindow{
+  screen:Quickshell.screens[0];anchors{bottom:true;right:true}
+  implicitWidth:70;implicitHeight:70;color:"transparent"
+  SoulDock{id:dock;menuOpen:window.menuOpen;onToggleRequested:window.toggle()}
+ }
+ SoulW{id:window;screen:Quickshell.screens[0]}
+ function find(item,name){if(!item)return null;if(item.objectName===name)return item;for(const c of item.children||[]){const m=find(c,name);if(m)return m;}return null;}
+ function get(name){return find(window.contentItem,name);}
+ function require(ok,label){if(!ok){console.error("SOUL_PANE6_FAIL",label);Qt.callLater(()=>Qt.exit(1));}return ok;}
+ function click(item,x,y){if(!item)return false;const view=get("soulLayoutEditorViewport");if(view&&(item.objectName.startsWith("soulLayout")||item.objectName.startsWith("soulTabs")))view.reveal(item);return pointer.mouseClick(item,x??item.width/2,y??item.height/2,Qt.LeftButton,Qt.NoModifier,0);}
+ function capture(item,name){h.waiting=true;item.grabToImage(img=>{if(!h.require(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png"),"capture "+name))return;h.waiting=false;h.step++;});}
+ Timer{
+  interval:250;repeat:true;running:true
+  onTriggered:{
+   if(++h.ticks>200){h.require(false,"timeout "+h.step);return;}
+   if(h.waiting||!dock.buttonItem.alternateArtworkReady)return;
+   if(h.step===0){if(h.click(dock.buttonItem))h.step++;return;}
+   const work=h.get("soulWorkspace"),d=window.layoutDraft,a=window.artboardDraft,tabBar=h.get("soulArtboardTabs"),area=h.get("soulWorkspaceViewportArea");
+   if(!work||!tabBar)return;
+   const pane=id=>h.get("soulNumberedPane_"+id),m=(id,n)=>h.get("soulPane"+id+"Mode_"+n);
+   if(h.step===1){
+      const left=h.get("soulPane6Choice_1"),right=h.get("soulPane6Choice_2"),slider=h.get("soulPane6OpacitySlider"),handle=h.get("soulPane6OpacityHandle");
+      if(!h.require(left&&right&&left.width<right.width&&left.y===right.y&&slider&&slider.from===0&&slider.to===100&&handle.width===6&&handle.height===10&&d.pane6Opacity===100&&d.activeStroke.opacity===100,"real asymmetric dropdown pair and independent rectangular handle opacity"))return;
+      if(!h.require(h.click(left)&&left.popup.visible,"first native dropdown opens"))return;
+      const opt=h.find(left.popup.contentItem,"soulPane6Choice_1Option_2");if(!h.require(opt&&h.click(opt)&&d.pane6Choices[0]===2&&d.pane6Choices[1]===1,"first choice isolated"))return;
+      if(h.click(right))h.step++;return;
+   }
+   if(h.step===2){
+      const right=h.get("soulPane6Choice_2"),opt=h.find(right.popup.contentItem,"soulPane6Choice_2Option_3");
+      if(!h.require(opt&&h.click(opt)&&d.pane6Choices[0]===2&&d.pane6Choices[1]===3,"second actual dropdown stays independent"))return;
+      const slider=h.get("soulPane6OpacitySlider");
+      if(h.click(slider,slider.width*.50,slider.height/2))h.step++;return;
+   }
+   if(h.step===3){
+      const v=d.pane6Opacity;if(!h.require(v>10&&v<90&&h.get("soulPane6OpacityReadback").text===v+"%"&&d.activeStroke.opacity===100,"actual slider and numeric readback independent of stroke opacity"))return;
+      const read=h.get("soulPane6OpacityReadback"),up=h.get("soulPane6OpacityArrow_up"),down=h.get("soulPane6OpacityArrow_down"),z=a.zoom;
+      if(!h.require(read.mapToItem(work,0,0).x>h.get("soulPane6OpacitySlider").mapToItem(work,0,0).x&&h.click(up)&&d.pane6Opacity===v+1&&h.click(down)&&d.pane6Opacity===v,"actual numeric right and both arrows"))return;
+      pointer.mouseWheel(read,read.width/2,read.height/2,Qt.NoButton,Qt.NoModifier,0,120,0);
+      if(!h.require(d.pane6Opacity===v+1&&a.zoom===z,"numeric wheel exact increment, no canvas zoom"))return;
+      for(let i=1;i<=5;i++)if(!h.require(h.get("soulPane6LowerButton_"+i)?.visible,"actual lower button "+i))return;
+      for(let i=3;i<=5;i++)if(!h.require(h.get("soulPane6Choice_"+i)?.visible,"actual lower dropdown "+i))return;
+      const choice=h.get("soulPane6Choice_5");if(!h.require(h.click(choice)&&choice.popup.visible&&h.click(h.find(choice.popup.contentItem,"soulPane6Choice_5Option_3"))&&d.pane6Choices[4]===3,"actual last dropdown independent"))return;
+      const solitary=h.get("soulPane6SecondLeft");if(!h.require(solitary&&solitary.visible,"separate second row left button"))return;
+      for(let i=1;i<=8;i++)if(!h.require(h.get("soulPane6SecondRight_"+i)?.visible,"second row right button "+i))return;
+      if(!h.require(h.get("soulPane6SecondRight_1").mapToItem(work,0,0).x>solitary.mapToItem(work,solitary.width,0).x,"right cluster separated from flush left"))return;
+      h.oldTop=d.pane6Opacity;if(h.click(m(6,3)))h.step++;return;
+   }
+   if(h.step===4){if(!h.require(!h.get("soulPane6ModeOne")&&d.paneMode(6)===3,"controls are scoped to actual Mode1"))return;if(h.click(m(6,1)))h.step++;return;}
+   if(h.step===5){h.step=50;h.capture(h.get("soulWidgetFrame"),"soul-pane6-compact");return;}
+   if(h.step===51){if(!h.require(d.pane6Opacity===h.oldTop&&d.pane6Choices.slice(0,2).join(",")==="2,3"&&h.get("soulPane6Choice_1").currentIndex===1&&h.get("soulPane6Choice_2").currentIndex===2,"mode return retains state"))return;
+      const list=h.get("soulPane6List"),bar=h.get("soulPane6ListScrollbar"),host=h.get("soulPane6ListHost");
+      if(!h.require(list&&host.overflow&&host.reserve&&bar&&bar.handleStyle==="star","actual overflow list and reserved Star gutter"))return;
+      h.snapshot=h.get("soulPane6Choice_1").mapToItem(work,0,0).y;
+      if(!h.require(h.click(bar,bar.width/2,bar.height-1)&&list.contentY>0,"native list scrollbar endpoint"))return;h.step=6;return;}
+   if(h.step===6){
+      const row=h.get("soulPane6ListItem_10");if(!h.require(row&&h.click(row)&&d.pane6SelectedItem===10&&h.get("soulPane6Choice_1").mapToItem(work,0,0).y===h.snapshot,"actual list row selected; pinned header does not scroll"))return;
+      d.setExtent("right-inner",220);h.step++;return;}
+   if(h.step===7){
+      const host=h.get("soulPane6ListHost"),list=h.get("soulPane6List");
+      if(!h.require(!host.overflow&&!host.reserve&&list.width===host.width,"overflow-only mode reclaims real width when fit"))return;
+      if(h.click(h.get("soulRailTool_settings")))h.step++;return;}
+   if(h.step===8){
+      const b=h.get("soulPane6ListScrollbarMode_always"),v=h.get("soulLayoutEditorViewport");v.reveal(b);if(h.click(b))h.step++;return;}
+   if(h.step===9){
+      const host=h.get("soulPane6ListHost"),list=h.get("soulPane6List"),bar=h.get("soulPane6ListScrollbar");
+      if(!h.require(d.pane6ListScrollbarMode==="always"&&host.reserve&&list.width<host.width&&bar.visibilityMode==="persistent","actual Settings always reserves persistent gutter"))return;
+      const b=h.get("soulPane6ListScrollbarMode_fade"),v=h.get("soulLayoutEditorViewport");v.reveal(b);if(h.click(b))h.step++;return;}
+   if(h.step===10){
+      const host=h.get("soulPane6ListHost"),bar=h.get("soulPane6ListScrollbar");
+      if(!h.require(d.pane6ListScrollbarMode==="fade"&&host.reserve&&bar.visibilityMode==="reveal","actual Settings fade reserves but reveals on interaction"))return;
+      if(h.click(h.get("soulRailTool_settings")))h.step++;return;}
+   if(h.step===11){h.capture(h.get("soulWidgetFrame"),"soul-pane6-controls");return;}
+   if(h.step===12){console.info("SOUL_PANE6_NATIVE_PASS dropdowns=5 opacity=1 arrows=2 wheel=1 lower_buttons=14 rectangular=1 mode_scope=1 retained=1 pinned_header=1 actual_list=1 scrollbar_modes=3 no_art_mutation=1");Qt.quit();}
+  }
+ }
+}

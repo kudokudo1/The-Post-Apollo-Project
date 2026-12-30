@@ -39,6 +39,14 @@ QtObject {
     property var panePlacements:defaultPanePlacements()
     property var paneVisibility:defaultPaneVisibility()
     property int pane4Choice:1
+    property var pane6Choices:[1,1,1,1,1]
+    property int pane6Opacity:100
+    property int pane6SelectedItem:0
+    property string pane6ListScrollbarMode:"overflow"
+    function setPane6ListItem(value){if(!Number.isInteger(value)||value<1||value>10)return false;pane6SelectedItem=value;return true;}
+    function setPane6ListScrollbarMode(value){if(!["always","fade","overflow"].includes(value))return false;pane6ListScrollbarMode=value;return true;}
+    function setPane6Choice(index,value){if(![0,1,2,3,4].includes(index)||![1,2,3].includes(value))return false;const next=pane6Choices.slice();next[index]=value;pane6Choices=next;return true;}
+    function setPane6Opacity(value){if(!Number.isFinite(value))return false;pane6Opacity=Math.round(Math.max(0,Math.min(100,value)));return true;}
     function setPane4Choice(choice){if(![1,2,3].includes(choice))return false;pane4Choice=choice;return true;}
     property var paneModes:({1:1,3:1,4:1,5:1,6:1})
     function paneModeCount(id){return [1,6].includes(id)?3:[3,4,5].includes(id)?2:0;}

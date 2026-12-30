@@ -9,6 +9,7 @@ on:
       - 'components/PromptComposerField.qml'
       - 'components/PromptCompactInput.qml'
       - 'components/ForestPromptComposerField.qml'
+      - 'components/ForestCassetteTransport.qml'
       - 'components/PromptComposerRow.qml'
       - 'components/PromptAttachmentIngress.qml'
       - 'tests/fixtures/CreationStationInputNative.qml'
@@ -68,4 +69,7 @@ jobs:
           assert a.size==b.size==c.size and ImageChops.difference(a,b).getbbox()
           assert not ImageChops.difference(b,c).getbbox(),"compact media bay pixels differed"
           print("INPUT_MEDIA_BAY_WIDE_COMPACT_PIXELS_MATCH")
+          a,b=[Image.open(p/(x+".png")).convert("RGB") for x in ("cherry-voice-idle","cherry-voice-active")]
+          assert a.size==b.size and ImageChops.difference(a,b).getbbox(),"actual voice deck pixels unchanged"
+          print("INPUT_VOICE_DECK_PIXELS_CHANGED")
           PY

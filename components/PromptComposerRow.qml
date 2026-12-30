@@ -6,6 +6,7 @@ import QtQuick.Effects
 Item {
     id: row
     property bool primaryVisible: true
+    property real primaryWidthOverride: 0
     readonly property bool mechanicalDeck: !!speechModeField && speechModeField.mechanicalDeck === true
     Rectangle {
         visible: row.mechanicalDeck
@@ -17,7 +18,7 @@ Item {
         border.color: row.mechanicalDeck ? row.speechModeField.plasticMaterial.edge : Colors.black
     }
     readonly property real primaryWidth: primaryVisible
-        ? Math.max(54, Math.min(86, Math.round(width * 0.21))) : 0
+        ? (primaryWidthOverride > 0 ? primaryWidthOverride : Math.max(54, Math.min(86, Math.round(width * 0.21)))) : 0
     property alias fieldGuide: fieldGuide
     property alias primaryGuide: primaryGuide
     // A shared status row outside the clipped prompt field. Callers pass

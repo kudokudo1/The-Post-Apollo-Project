@@ -26,8 +26,8 @@ Window {
     M.MusicCreationStationDock {id:musicDock;x:580;y:0}
     QtObject {
         id:registry
-        property var entries:[{widgetId:"test-actual",owner:liveFrame},
-            {widgetId:"test-optical",owner:optical},{widgetId:"not-mounted",owner:null},
+        property var entries:[{widgetId:"camera",owner:liveFrame},
+            {widgetId:"projector",owner:optical},{widgetId:"weather",owner:null},
             {widgetId:"creation-station",owner:surface}]
     }
     W.CreationStationSurface {

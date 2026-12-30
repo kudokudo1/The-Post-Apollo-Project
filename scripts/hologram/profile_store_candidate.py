@@ -19,6 +19,7 @@ import sys
 import widget_look_contract as look_contract
 import canvas_form_contract as form_contract
 import loadout_contract
+import bundled_loadout_contract as factory_catalog
 import unicodedata
 
 MAX_PACKAGE=16*1024
@@ -457,9 +458,8 @@ def refs(state):
 def get_package(root,state,ref):
     require(valid_ref(ref),"INVALID_REFERENCE")
     domain=ref["domain"]
-    if domain==LOADOUT_DOMAIN and ref["id"]==loadout_contract.FACTORY_ID:
-        require(ref==loadout_contract.factory_ref(sys.modules[__name__]),"UNKNOWN_ORIGINAL_REFERENCE")
-        return loadout_contract.factory_document(sys.modules[__name__])
+    if factory_catalog.builtin_ref(ref,sys.modules[__name__]):
+        return factory_catalog.resolve(ref,sys.modules[__name__])["document"]
     if ref["id"]==ORIGINAL:
         require(domain in BASE_DOMAINS,"UNKNOWN_ORIGINAL_REFERENCE")
         doc=seed_palette(ref["version"]) if domain=="colors" else original_appearance()
@@ -799,18 +799,22 @@ def publish_loadout(root,state,raw,request):
     require(keys(request,"operation","id","displayName","sourceRef","draft","expectedGeneration","expectedStateSha256"),"INVALID_REQUEST")
     cas(state,raw,request)
     ident,title,source=request["id"],request["displayName"],request["sourceRef"]
-    require(valid_id(ident) and ident not in (ORIGINAL,loadout_contract.FACTORY_ID) and valid_display_name(title),"INVALID_LOADOUT_NAME")
+    require(valid_id(ident) and ident!=ORIGINAL and valid_display_name(title),"INVALID_LOADOUT_NAME")
     draft=loadout_contract.normalize(request["draft"],sys.modules[__name__],False)
     loads=state["profiles"].get(LOADOUT_DOMAIN,{})
     history=loads.get(ident,[])
+    require(not factory_catalog.reserved_id(ident,sys.modules[__name__]) or bool(history),"IMMUTABLE_FACTORY")
     if source is not None:
         require(valid_ref(source,LOADOUT_DOMAIN),"INVALID_SOURCE_REFERENCE")
         old=loads.get(source["id"],[])
-        builtin=source["id"]==loadout_contract.FACTORY_ID
-        require((builtin and source==loadout_contract.factory_ref(sys.modules[__name__])) or (old and old[-1]==source),"STALE_SOURCE")
+        builtin=factory_catalog.builtin_ref(source,sys.modules[__name__])
+        require(builtin or (old and old[-1]==source),"STALE_SOURCE")
+        if builtin:
+            row=factory_catalog.resolve(source,sys.modules[__name__])
+            require(display_key(title)!=display_key(row["name"]),"IMMUTABLE_FACTORY")
         prior=get_package(root,state,source)
-        if draft["version"] in (1,2):
-            require(prior["version"] in (1,2),"INVALID_LOADOUT_ORIGIN")
+        if draft["version"]==1:require(prior["version"] in (1,2),"INVALID_LOADOUT_ORIGIN")
+        if draft["version"]==2:require(prior["version"] in (1,2,4),"INVALID_LOADOUT_ORIGIN")
         if draft["version"]==2:loadout_contract.validate_derivation(draft,prior,source,sys.modules[__name__])
         if draft["version"]==3:
             require(prior["version"]==3 and draft["derivedFrom"]==source,"INVALID_LOADOUT_ORIGIN")

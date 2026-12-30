@@ -33,7 +33,7 @@ jobs:
           chown -R nobody "$work/home" "$work/runtime"
           for entry in widgets components assets services modules; do ln -s "$PWD/$entry" "$work/candidate/$entry"; done
           ln -s "$PWD/scripts/media" "$work/candidate/scripts/media"
-          for entry in creation_archive.py creation_catalog_read.py profile_store_candidate.py theme_catalog_candidate.py widget_look_contract.py canvas_form_contract.py loadout_contract.py; do
+          for entry in creation_archive.py creation_catalog_read.py profile_store_candidate.py theme_catalog_candidate.py widget_look_contract.py canvas_form_contract.py loadout_contract.py bundled_loadout_contract.py; do
             ln -s "$PWD/scripts/hologram/$entry" "$work/candidate/scripts/hologram/$entry"
           done
           python3 tests/hologram/prepare_font_import_native.py "$PWD" "$work"

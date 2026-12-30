@@ -4,6 +4,9 @@ on:
     paths:
       - 'services/hologram/LoadoutCapture.js'
       - 'scripts/hologram/loadout_contract.py'
+      - 'scripts/hologram/bundled_loadout_contract.py'
+      - 'scripts/hologram/prepare_bundled_loadout_candidate.py'
+      - 'services/hologram/loadouts/**'
       - 'scripts/hologram/profile_store_candidate.py'
       - 'scripts/hologram/creation_archive.py'
       - 'scripts/hologram/creation_catalog_read.py'

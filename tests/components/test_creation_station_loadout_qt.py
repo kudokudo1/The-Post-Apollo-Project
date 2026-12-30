@@ -15,8 +15,8 @@ class Bridge(QObject):
     changed=Signal()
     published=Signal("QVariant","QVariant")
     loadoutOpened=Signal("QVariant")
-    def __init__(self,base):
-        super().__init__();self.base=base;self._snapshot=None;self._busy=False;self._notice="";self.last=None
+    def __init__(self,base,script=SCRIPT):
+        super().__init__();self.base=base;self._snapshot=None;self._busy=False;self._notice="";self.last=None;self.script=script
     @Property("QVariant",notify=changed)
     def snapshot(self):return self._snapshot
     @Property(bool,notify=changed)
@@ -32,7 +32,7 @@ class Bridge(QObject):
     def submit(self,request):
         if self._busy:return False
         self._busy=True;self._notice="";self.changed.emit()
-        p=QProcess(self);p.setProgram(sys.executable);p.setArguments(["-B",str(SCRIPT)])
+        p=QProcess(self);p.setProgram(sys.executable);p.setArguments(["-B",str(self.script)])
         env=QProcessEnvironment.systemEnvironment();env.insert("XDG_DATA_HOME",str(self.base));p.setProcessEnvironment(env)
         def started():p.write((json.dumps(request)+"\n").encode());p.closeWriteChannel()
         def finished(*_):
@@ -91,13 +91,13 @@ with tempfile.TemporaryDirectory(prefix="loadout-native-") as temp:
     assert bridge.last["ok"],bridge.last
     assert window.property("captures")==1
     doc=bridge.last["document"];assert doc["scope"]=="resolved-shared-appearance-v1"
-    actual=next(i for i in doc["widgets"] if i["id"]=="test-actual")["frames"][0]
+    actual=next(i for i in doc["widgets"] if i["id"]=="camera")["frames"][0]
     assert actual["fill"]["color"]=="#123456" and actual["border"]["color"]=="#654321" and actual["border"]["width"]==3
     assert actual["material"]["base"]=="#112233" and actual["heading"]["font"]["pixelSize"]==16
     assert actual["heading"]["font"]["resolvedFamily"]
-    opt=next(i for i in doc["widgets"] if i["id"]=="test-optical")["frames"][0]
+    opt=next(i for i in doc["widgets"] if i["id"]=="projector")["frames"][0]
     assert opt["optical"]["borderColor"]=="#1122EE" and opt["optical"]["outerStrength"]==1.6
-    assert next(i for i in doc["widgets"] if i["id"]=="not-mounted")["status"]=="not-mounted"
+    assert next(i for i in doc["widgets"] if i["id"]=="weather")["status"]=="not-mounted"
     mod=next(i for i in doc["modules"] if i["id"]=="projector")["recipe"]
     assert mod["paint"][0]["border"]=="#A1B2C3"
     assert "PRIVATE TEST HEADING OMITTED" not in json.dumps(doc)
@@ -116,7 +116,7 @@ with tempfile.TemporaryDirectory(prefix="loadout-native-") as temp:
     click(find(pane,"creationStationLoadoutSave"));wait(fresh);QTest.qWait(100)
     assert fresh.last["ok"] and fresh.last["published"]["revision"]==2
     assert window.property("captures")==2
-    revised=next(i for i in fresh.last["document"]["widgets"] if i["id"]=="test-actual")["frames"][0]
+    revised=next(i for i in fresh.last["document"]["widgets"] if i["id"]=="camera")["frames"][0]
     assert revised["border"]["width"]==5
     state=json.loads((store/"state.json").read_text())
     assert state["format"]==6 and state["activeAppearance"]["id"]=="original-post-apollo" and state["activeAppearance"]["revision"]==0
@@ -141,9 +141,9 @@ with tempfile.TemporaryDirectory(prefix="loadout-native-") as temp:
     assert surface.property("loadoutTarget") is not None
     for _ in range(10):
         target=variant(surface.property("loadoutTarget"))
-        if target["widgetId"]=="test-actual":break
+        if target["widgetId"]=="camera":break
         click(find(pane,"creationStationLoadoutTarget"))
-    assert target["widgetId"]=="test-actual"
+    assert target["widgetId"]=="camera"
     # Actual captured frame, not a synthetic preview, follows the selected
     # target. Mouse interaction reaches the same shared SelectorSlider.
     click(find(surface,"creationStationMode_surface"))
@@ -188,11 +188,11 @@ with tempfile.TemporaryDirectory(prefix="loadout-native-") as temp:
     assert fresh.last["published"]["revision"]==3
     assert derived["palette"]["blue"]==color and derived["shared"]==source_doc["shared"]
     assert derived["modules"]==source_doc["modules"] and derived["omissions"]==source_doc["omissions"]
-    edited=next(w for w in derived["widgets"] if w["id"]=="test-actual")["frames"][0]
+    edited=next(w for w in derived["widgets"] if w["id"]=="camera")["frames"][0]
     assert edited["heading"]["font"]["pixelSize"]==21
     assert edited["border"]["width"]==new_width and edited["halo"]["closeOpacity"]==glow
     assert len(fresh.last["snapshot"]["loadouts"])==1
-    assert next(w for w in derived["widgets"] if w["id"]=="test-optical")==next(w for w in source_doc["widgets"] if w["id"]=="test-optical")
+    assert next(w for w in derived["widgets"] if w["id"]=="projector")==next(w for w in source_doc["widgets"] if w["id"]=="projector")
     assert window.property("captures")==2 and not surface.property("loadoutDirty"),surface.property("loadoutNotice")
     assert find(window,"loadoutLiveFrame").property("borderWidth")==5
     # Explicit close and reopen from a fresh subprocess verifies version 2.
@@ -204,9 +204,9 @@ with tempfile.TemporaryDirectory(prefix="loadout-native-") as temp:
     pane=find(surface,"creationStationLoadoutPane")
     for _ in range(10):
         target=variant(surface.property("loadoutTarget"))
-        if target["widgetId"]=="test-actual":break
+        if target["widgetId"]=="camera":break
         click(find(pane,"creationStationLoadoutTarget"))
-    assert target["widgetId"]=="test-actual"
+    assert target["widgetId"]=="camera"
     assert find(surface,"creationStationFontDraft").property("size")==21
     assert not surface.property("loadoutDirty")
     # Save As retains durable source lineage without overwriting or recapturing.
@@ -228,7 +228,7 @@ with tempfile.TemporaryDirectory(prefix="loadout-native-") as temp:
         "edit":{"palette":source_doc["palette"],"headings":[]},"expected":snapshot["archiveReceipt"]})
     assert stale=={"ok":False,"reason":"STALE_SOURCE"},stale
     invalid=archive({"operation":"save-loadout-edit","displayName":"Invalid","sourceRef":copy and restart.last["published"],
-        "edit":{"palette":source_doc["palette"],"headings":[{"widgetId":"not-mounted","frameIndex":0,"font":{},"color":"#FFFFFF"}]},
+        "edit":{"palette":source_doc["palette"],"headings":[{"widgetId":"weather","frameIndex":0,"font":{},"color":"#FFFFFF"}]},
         "expected":snapshot["archiveReceipt"]})
     assert invalid=={"ok":False,"reason":"INVALID_LOADOUT_TARGET"},invalid
     sys.path.insert(0,str(SCRIPT.parent))
@@ -240,7 +240,7 @@ with tempfile.TemporaryDirectory(prefix="loadout-native-") as temp:
     pane=find(surface,"creationStationLoadoutPane");click(find(pane,"creationStationLoadoutEdit"))
     factory_base=Path(temp)/"factory";factory_base.mkdir()
     factory=Bridge(factory_base);window.setProperty("archiveOwner",factory);factory.read();wait(factory);QTest.qWait(100)
-    assert factory.snapshot["userStatus"]=="empty" and len(factory.snapshot["factoryLoadouts"])==1
+    assert factory.snapshot["userStatus"]=="empty" and any(row["id"]=="original-post-apollo-loadout" for row in factory.snapshot["factoryLoadouts"])
     assert not (factory_base/"post-apollo").exists()
     click(find(pane,"creationStationLoadoutEntry_original-post-apollo-loadout"));click(find(pane,"creationStationLoadoutEdit"));wait(factory);QTest.qWait(100)
     assert surface.property("factoryLoadout"),surface.property("loadoutNotice")
@@ -259,7 +259,7 @@ with tempfile.TemporaryDirectory(prefix="loadout-native-") as temp:
     variation=factory.last["document"];variation_ref=factory.last["published"]
     assert variation["sharedLook"]["sections"]["canvas"]["radius"]==14 and variation["derivedFrom"]==root_ref
     assert variation_ref["revision"]==1 and len(factory.snapshot["loadouts"])==1
-    assert factory.snapshot["factoryLoadouts"][0]["ref"]==root_ref
+    assert next(row for row in factory.snapshot["factoryLoadouts"] if row["id"]=="original-post-apollo-loadout")["ref"]==root_ref
     assert not surface.property("loadoutDirty"),surface.property("loadoutNotice")
     assert surface.selectWorkshopMode("surface");QTest.qWait(100)
     assert canvas.setRadius(18)
@@ -281,5 +281,84 @@ with tempfile.TemporaryDirectory(prefix="loadout-native-") as temp:
     click(find(pane,"creationStationLoadoutEntry_original-post-apollo-copy"));click(find(pane,"creationStationLoadoutEdit"));wait(factory_fresh);QTest.qWait(100)
     assert surface.property("factoryLoadout") and canvas.property("cornerRadius")==18
     assert not surface.property("loadoutDirty") and window.property("captures")==2
+    # Actual synthetic native appearance -> exact authorized export -> reviewed
+    # rich package -> staged bundled catalog -> same editor -> user draft/restart.
+    assert surface.selectWorkshopMode("saved");QTest.qWait(100)
+    pane=find(surface,"creationStationLoadoutPane");click(find(pane,"creationStationLoadoutEdit"))
+    import export_loadout_factory_candidate as exporter
+    import bundled_loadout_contract as bundle
+    from unittest.mock import patch
+    exported_capture=exporter.export(str(store),source)
+    assert exported_capture["sourceDocument"]==source_doc
+    assert set(w["id"] for w in source_doc["widgets"])=={"camera","projector","weather","creation-station"}
+    names=bundle.fonts_in(source_doc)
+    approved=bundle.prepare(exported_capture,"factory-loadout-native","Native Reviewed",1,names,True,owner_api)
+    for wrong in ([],names+["Unreviewed"]):
+        if wrong==names:continue
+        try:bundle.prepare(exported_capture,"factory-loadout-native","Native Reviewed",1,wrong,True,owner_api)
+        except owner_api.Rejected as exc:assert str(exc)=="PORTABLE_FONT_REVIEW_REQUIRED"
+        else:raise AssertionError("unreviewed fonts accepted")
+    try:bundle.prepare(exported_capture,"factory-loadout-native","Native Reviewed",1,names,False,owner_api)
+    except owner_api.Rejected as exc:assert str(exc)=="PUBLIC_APPEARANCE_REVIEW_REQUIRED"
+    else:raise AssertionError("review not required")
+    staged=Path(temp)/"bundled";staged.mkdir()
+    filename="factory-loadout-native-r1.json";payload=owner_api.encode(approved)
+    (staged/filename).write_bytes(payload)
+    manifest={"version":1,"defaultId":"factory-loadout-native","entries":[{"id":"factory-loadout-native","revision":1,
+        "file":filename,"sha256":owner_api.digest(payload)}]}
+    (staged/"catalog-v1.json").write_bytes(owner_api.encode(manifest))
+    with patch.object(bundle,"CATALOG",staged):
+        row=bundle.entries(owner_api)[0];assert row["default"] and row["ref"]["version"]==4
+        bundled=bundle.resolve(row["ref"],owner_api)["document"]
+        assert bundled["bundledSource"]["sourceRef"]==source
+        assert bundled["widgets"]==source_doc["widgets"] and bundled["modules"]==source_doc["modules"]
+        assert bundled["shared"]==source_doc["shared"] and bundled["omissions"]==source_doc["omissions"]
+        # A different exact factory revision is retained, not overwritten.
+        approved2=bundle.prepare(exporter.export(str(store),old),"factory-loadout-native","Native Reviewed",2,
+            bundle.fonts_in(derived),True,owner_api)
+        data2=owner_api.encode(approved2);filename2="factory-loadout-native-r2.json";(staged/filename2).write_bytes(data2)
+        manifest["entries"].append({"id":"factory-loadout-native","revision":2,"file":filename2,"sha256":owner_api.digest(data2)})
+        (staged/"catalog-v1.json").write_bytes(owner_api.encode(manifest))
+        latest=bundle.entries(owner_api)[0];assert latest["ref"]["revision"]==2
+        assert bundle.resolve(row["ref"],owner_api)["document"]==bundled
+        # Tampered bytes/path are refused rather than silently used.
+        (staged/filename).write_bytes(payload+b" ")
+        try:bundle.entries(owner_api)
+        except owner_api.Rejected as exc:assert str(exc)=="BUNDLED_LOADOUT_DIGEST_MISMATCH"
+        else:raise AssertionError("tampered package accepted")
+        (staged/filename).write_bytes(payload)
+    runner=Path(temp)/"factory_runner.py"
+    runner.write_text(f"""import sys
+from pathlib import Path
+sys.path.insert(0,{str(SCRIPT.parent)!r})
+import bundled_loadout_contract as b
+b.CATALOG=Path({str(staged)!r})
+import creation_archive as a
+sys.exit(a.main())
+""")
+    rich_base=Path(temp)/"rich-user";rich_base.mkdir()
+    rich=Bridge(rich_base,runner);window.setProperty("archiveOwner",rich);rich.read();wait(rich);QTest.qWait(150)
+    assert rich.snapshot["factoryLoadouts"][0]["id"]=="factory-loadout-native"
+    assert not (rich_base/"post-apollo").exists()
+    click(find(pane,"creationStationLoadoutEntry_factory-loadout-native"));click(find(pane,"creationStationLoadoutEdit"));wait(rich);QTest.qWait(130)
+    assert surface.property("loadoutActive") and not surface.property("factoryLoadout") and not surface.property("loadoutDirty")
+    assert surface.property("selectedModeId")=="palette" and not (rich_base/"post-apollo").exists()
+    palette=find(surface,"creationStationPaletteDraft");assert variant(palette.property("document"))["palette"]==derived["palette"]
+    assert palette.selectRole("red") and palette.editHsv(.71,.8,.9)
+    assert surface.selectWorkshopMode("saved");QTest.qWait(100)
+    pane=find(surface,"creationStationLoadoutPane")
+    assert find(pane,"creationStationLoadoutName").property("text")=="Native Reviewed Copy"
+    click(find(pane,"creationStationLoadoutSave"));wait(rich);QTest.qWait(130)
+    assert rich.last["ok"],rich.last
+    richdoc=rich.last["document"];richref=rich.last["published"]
+    assert richdoc["derivedFrom"]==latest["ref"] and richref["revision"]==1
+    assert richdoc["widgets"]==derived["widgets"] and richdoc["modules"]==derived["modules"] and richdoc["shared"]==derived["shared"]
+    assert len(rich.snapshot["loadouts"])==1 and rich.snapshot["factoryLoadouts"][0]["ref"]==latest["ref"]
+    assert not surface.property("loadoutDirty") and window.property("captures")==2
+    click(find(pane,"creationStationLoadoutEdit"))
+    restarted=Bridge(rich_base,runner);window.setProperty("archiveOwner",restarted);restarted.read();wait(restarted);QTest.qWait(100)
+    click(find(pane,"creationStationLoadoutEntry_native-reviewed-copy"));click(find(pane,"creationStationLoadoutEdit"));wait(restarted);QTest.qWait(100)
+    assert surface.property("loadoutActive") and variant(palette.property("document"))["palette"]==richdoc["palette"]
+    assert not surface.property("loadoutDirty")
     window.close()
 print("PASS: actual Qt running frame/dock override colors, shared tokens, partial inventory, no automatic capture, exact owner Save/restart/Inspect/revision, private title excluded, bound editor palette/font edits, derived revision/reopen, unchanged activation")

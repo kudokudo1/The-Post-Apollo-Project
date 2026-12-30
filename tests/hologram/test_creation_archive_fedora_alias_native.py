@@ -44,12 +44,13 @@ with tempfile.TemporaryDirectory(prefix="creation-fedora-alias-root-") as temp:
                 os.environ["XDG_DATA_HOME"]="/home/testuser/.local/share"
                 owner.SEEDS=Path("/services/hologram")
                 owner.look_contract.SEED=Path("/services/hologram/OriginalWidgetLook.json")
+                owner.factory_catalog.CATALOG=Path("/services/hologram/loadouts")
                 theme_catalog.CATALOG=Path("/services/hologram/catalog")
                 root=archive.root_path()
                 assert root=="/var/home/testuser/.local/share/post-apollo/hologram",root
                 before=archive.run({"operation":"read"})["snapshot"]
-                assert before["factoryStatus"]=="ready" and len(before["factoryLoadouts"])==1
-                assert before["factoryLoadouts"][0]["ref"]==owner.loadout_contract.factory_ref(owner)
+                assert before["factoryStatus"]=="ready" and before["factoryLoadouts"]==owner.factory_catalog.entries(owner)
+                assert next(r for r in before["factoryLoadouts"] if r["id"]=="original-post-apollo-loadout")["ref"]==owner.loadout_contract.factory_ref(owner)
                 if mode=="save":
                     assert before["userStatus"]=="empty" and not Path(root).exists()
                     # Operator's exact interrupted prefix: owner.lock only.

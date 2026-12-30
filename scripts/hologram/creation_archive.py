@@ -171,6 +171,7 @@ def resolve_target(state,domain,source,ident,title):
                       for ref in collection),"PRESET_NAME_EXISTS")
     occupied={ref["id"] for ref in collection}|{owner.ORIGINAL,owner.look_contract.ROOT}
     base=safe_slug(title)
+    if domain==owner.LOADOUT_DOMAIN and owner.factory_catalog.reserved_id(base,owner):base=("preset-"+base)[:64].rstrip("-")
     if base not in occupied:return base
     for index in range(2,132):
         suffix="-"+str(index)
@@ -369,17 +370,20 @@ def save_loadout(path,request):
     draft=None if editing or starter else owner.loadout_contract.normalize(request["draft"],owner,False)
     source=request["sourceRef"];expected=request["expected"]
     if editing or starter:owner.require(source is not None,"INVALID_LOADOUT_ORIGIN")
-    factory=type(source) is dict and source.get("id")==owner.loadout_contract.FACTORY_ID
-    if factory:owner.require(source==owner.loadout_contract.factory_ref(owner),"UNKNOWN_ORIGINAL_REFERENCE")
-    if factory:owner.require(starter,"INVALID_LOADOUT_ORIGIN")
-    if factory:owner.require(owner.display_key(title)!=owner.display_key(owner.loadout_contract.FACTORY_TITLE),"IMMUTABLE_FACTORY")
+    factory=owner.factory_catalog.builtin_ref(source,owner)
+    builtin=owner.factory_catalog.resolve(source,owner) if factory else None
+    if factory:
+        owner.require((starter and source["version"]==3) or (editing and source["version"]==4),"INVALID_LOADOUT_ORIGIN")
+        owner.require(owner.display_key(title)!=owner.display_key(builtin["name"]),"IMMUTABLE_FACTORY")
     owner.require(source is None or owner.valid_ref(source,owner.LOADOUT_DOMAIN),"INVALID_SOURCE_REFERENCE")
     owner.require(expected is None or (owner.keys(expected,"generation","stateSha256")
         and owner.integer(expected["generation"]) and owner.sha(expected["stateSha256"])),"INVALID_STATE_RECEIPT")
     exists=inspect_path(path)
     if expected is None:
         owner.require(source is None or factory,"STALE_STATE")
-        if factory:owner.loadout_contract.starter_edit(owner.loadout_contract.factory_document(owner),source,request["sharedLook"],owner)
+        if factory:
+            if starter:owner.loadout_contract.starter_edit(builtin["document"],source,request["sharedLook"],owner)
+            else:owner.loadout_contract.apply_edit(builtin["document"],source,request["edit"],owner)
         expected=initialize_empty(path,exists)
     else:owner.require(exists,"STALE_STATE")
     state=owner.run(path,{"operation":"state"})
@@ -388,10 +392,10 @@ def save_loadout(path,request):
         history=state["state"]["profiles"].get(owner.LOADOUT_DOMAIN,{}).get(source["id"],[])
         owner.require(history and history[-1]==source,"STALE_SOURCE")
     if editing:
-        original=owner.run(path,{"operation":"open","ref":source})["document"]
+        original=builtin["document"] if factory else owner.run(path,{"operation":"open","ref":source})["document"]
         draft=owner.loadout_contract.apply_edit(original,source,request["edit"],owner)
     if starter:
-        original=owner.loadout_contract.factory_document(owner) if factory else owner.run(path,{"operation":"open","ref":source})["document"]
+        original=builtin["document"] if factory else owner.run(path,{"operation":"open","ref":source})["document"]
         draft=owner.loadout_contract.starter_edit(original,source,request["sharedLook"],owner)
     ident=resolve_target(state["state"],owner.LOADOUT_DOMAIN,None if factory else source,None,title)
     out=owner.run(path,{"operation":"publish-loadout","id":ident,"displayName":title,"sourceRef":source,
@@ -403,9 +407,8 @@ def save_loadout(path,request):
 def open_loadout(path,request):
     owner.require(owner.keys(request,"operation","ref") and owner.valid_ref(request["ref"],owner.LOADOUT_DOMAIN),"INVALID_LOADOUT_REFERENCE")
     ref=request["ref"]
-    if ref["id"]==owner.loadout_contract.FACTORY_ID:
-        owner.require(ref==owner.loadout_contract.factory_ref(owner),"UNKNOWN_ORIGINAL_REFERENCE")
-        return {"ok":True,"entry":{**owner.loadout_contract.factory_entry(owner),"document":owner.loadout_contract.factory_document(owner)}}
+    if owner.factory_catalog.builtin_ref(ref,owner):
+        return {"ok":True,"entry":owner.factory_catalog.resolve(ref,owner)}
     owner.require(inspect_path(path),"ARCHIVE_STORAGE_MISSING")
     state=owner.run(path,{"operation":"state"})
     history=state["state"]["profiles"].get(owner.LOADOUT_DOMAIN,{}).get(ref["id"],[])

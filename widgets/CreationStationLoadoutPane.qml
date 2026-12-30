@@ -16,7 +16,7 @@ Item {
     property string notice:"PARTIAL LIVE APPEARANCE // NO APPLY"
     readonly property var selectedEntry:entries.find(entry=>entry.id===selectedId)??null
     readonly property bool validName:title.trim().length>0&&title.length<=96&&!/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(title)
-    readonly property bool maySave:ready&&validName&&(session.factoryLoadout?!!session.currentLookDocument&&!session.lookSaveBlock&&(!session.loadoutEntry?.bundled||title.trim().toLowerCase()!=="original post apollo"):session.loadoutActive?!!session.currentLoadoutEdit:!selectedEntry?.bundled&&typeof captureCurrent==="function")
+    readonly property bool maySave:ready&&validName&&(session.factoryLoadout?!!session.currentLookDocument&&!session.lookSaveBlock&&(!session.loadoutEntry?.bundled||title.trim().toLowerCase()!=="original post apollo"):session.loadoutActive?!!session.currentLoadoutEdit&&(!session.loadoutEntry?.bundled||pane.title.trim().toLowerCase()!==session.loadoutEntry?.name.toLowerCase()):!selectedEntry?.bundled&&typeof captureCurrent==="function")
     function select(entry){if(session.loadoutActive)return;selectedId=entry.id;title=entry.name;opened=null;notice="SELECTED // INSPECT, EDIT OR CAPTURE NEW REVISION"}
     function save(){
         if(!maySave)return false;
@@ -72,7 +72,7 @@ Item {
                 delegate:ActionButton {
                     required property var modelData
                     objectName:"creationStationLoadoutEntry_"+modelData.id
-                    width:list.width;height:24;contentPadding:6;label:modelData.name+(modelData.bundled?" // FACTORY":" // R"+modelData.ref.revision)
+                    width:list.width;height:24;contentPadding:6;label:modelData.name+(modelData.bundled?(modelData.default?" // FACTORY DEFAULT":" // FACTORY"):" // R"+modelData.ref.revision)
                     labelTextFormatter:value=>String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
                     labelPixelSize:10;labelHorizontalAlignment:Text.AlignLeft
                     selected:pane.selectedId===modelData.id;accentColor:Colors.blue

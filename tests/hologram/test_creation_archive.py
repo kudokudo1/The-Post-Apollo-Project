@@ -51,7 +51,7 @@ class ArchiveTests(unittest.TestCase):
             self.assertEqual(new["snapshot"]["userStatus"],"ready")
             self.assertEqual(len(new["snapshot"]["user"]),2)
         self.assertEqual(self.read()["factoryStatus"],"ready")
-        self.assertEqual(len(self.read()["factoryLoadouts"]),1)
+        self.assertTrue(any(row["id"]=="original-post-apollo-loadout" for row in self.read()["factoryLoadouts"]))
     def test_save_as_revision_and_stale_rejection(self):
         before=self.request()
         one=archive.run(before)

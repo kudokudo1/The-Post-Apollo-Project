@@ -26,7 +26,9 @@ function capture(board,record){
             var key=stable(mark),ref=lookup[key];if(ref===undefined){if(marks.length>=MAX_MARKS)return Object.assign({},record,{paused:true});ref=marks.length;lookup[key]=ref;marks.push(clone(mark));}
             refs.push(ref);
         }
-        const entry={id:layer.id,opacity:layer.opacity,blendMode:layer.blendMode??"normal",folderId:layer.folderId??"",refs:refs};if(clip)entry.clipBaseId=clip;layers.push(entry);
+        const entry={id:layer.id,opacity:layer.opacity,blendMode:layer.blendMode??"normal",folderId:layer.folderId??"",refs:refs};if(clip)entry.clipBaseId=clip;
+        if(layer.mask?.enabled&&layer.mask.content.length){const maskRefs=[];for(const mark of layer.mask.content){var key=stable(mark),ref=lookup[key];if(ref===undefined){if(marks.length>=MAX_MARKS)return Object.assign({},record,{paused:true});ref=marks.length;lookup[key]=ref;marks.push(clone(mark));}maskRefs.push(ref);}entry.maskRefs=maskRefs;}
+        layers.push(entry);
     }
     for(var f of board.layerFolders??[])if(needed[f.id])folders.push({id:f.id,parentId:f.parentId??"",opacity:f.opacity??100,blendMode:f.blendMode??"normal"});
     var frame={width:board.width??board.size,height:board.height??board.size,paperColor:board.metadata?.paperColor??null,layers:layers,folders:folders};
@@ -41,6 +43,6 @@ function materialize(record,index,assets={}){
     if(!record||!Number.isInteger(index)||index<0||index>=record.frames.length)return null;
     var f=record.frames[index],layers=[];
     for(var l of f.layers){var content=[];for(var ref of l.refs){if(!record.marks[ref])return null;content.push(clone(record.marks[ref]));}
-        var value={id:l.id,name:"Layer",visible:true,opacity:l.opacity,blendMode:l.blendMode,content:content};if(l.folderId)value.folderId=l.folderId;if(l.clipBaseId)value.clipBaseId=l.clipBaseId;layers.push(value);}
+        var value={id:l.id,name:"Layer",visible:true,opacity:l.opacity,blendMode:l.blendMode,content:content};if(l.folderId)value.folderId=l.folderId;if(l.clipBaseId)value.clipBaseId=l.clipBaseId;if(l.maskRefs){const mask=[];for(const ref of l.maskRefs){if(!record.marks[ref])return null;mask.push(clone(record.marks[ref]));}value.mask={version:1,enabled:true,content:mask};}layers.push(value);}
     return {id:"timelapse-frame-"+index,width:f.width,height:f.height,metadata:{paperColor:f.paperColor},layers:layers,layerFolders:f.folders.map(v=>({id:v.id,parentId:v.parentId,name:"Folder",collapsed:false,visible:true,opacity:v.opacity,blendMode:v.blendMode})),assetSources:assets};
 }

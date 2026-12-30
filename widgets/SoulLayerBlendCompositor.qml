@@ -25,6 +25,8 @@ Item{
     property var queue:[]
     property int index:0
     property var capture:null
+    property var rawSource:null
+    property string capturePhase:"artwork"
     property bool consumed:false
     property var accumulator:null
     property var groupStack:[]
@@ -51,14 +53,14 @@ Item{
     }
     function retireScope(){
         revision++;deadline.stop();releaseCapture();busy=false;runningRevision=-1;
-        queue=[];accumulator=null;groupStack=[];runningProjection=null;frames=[null,null];
+        queue=[];accumulator=null;rawSource=null;groupStack=[];runningProjection=null;frames=[null,null];
         frontIndex=0;stagingIndex=-1;outputRevision=-1;ready=false;error="";waitCount=0;
         startTimer.restart();
     }
     function schedule(){revision++;discardStaging();ready=false;error="";waitCount=0;if(!busy)startTimer.restart();}
     function releaseCapture(){if(capture){scratch.unloadImage(capture.url);capture=null;}}
-    function fail(message){deadline.stop();releaseCapture();discardStaging();busy=false;ready=false;error=message;accumulator=null;groupStack=[];queue=[];}
-    function abandon(){deadline.stop();releaseCapture();busy=false;accumulator=null;groupStack=[];queue=[];startTimer.restart();}
+    function fail(message){deadline.stop();releaseCapture();discardStaging();busy=false;ready=false;error=message;accumulator=null;rawSource=null;groupStack=[];queue=[];}
+    function abandon(){deadline.stop();releaseCapture();busy=false;accumulator=null;rawSource=null;groupStack=[];queue=[];startTimer.restart();}
     function start(){
         if(busy||width<=0||height<=0)return;
         if(!sourcesReady){if(++waitCount<80)startTimer.restart();else fail("BLEND SOURCE NOT READY");return;}
@@ -83,9 +85,12 @@ Item{
             const parent=groupStack.pop();if(!parent||parent.id!==q.id||!Blend.compose(parent.rgba,accumulator,q.mode,q.opacity)){fail("GROUP COMPOSITE INVALID");return;}
             accumulator=parent.rgba;index++;nextSource();return;
         }
-        if(!q.item){fail("BLEND SOURCE UNAVAILABLE");return;}
+        rawSource=null;captureItem(q.item,"artwork",token);
+    }
+    function captureItem(item,phase,token){
+        if(!item){fail("BLEND SOURCE UNAVAILABLE");return;}capturePhase=phase;
         deadline.restart();
-        if(!q.item.grabToImage(result=>{
+        if(!item.grabToImage(result=>{
             if(token!==runningRevision||!busy)return;
             if(token!==revision){abandon();return;}
             consumed=false;capture=result;scratch.loadImage(result.url);
@@ -103,9 +108,11 @@ Item{
             if(!root.busy||!root.capture||root.consumed||!isImageLoaded(root.capture.url))return;
             root.consumed=true;
             const ctx=getContext("2d");ctx.reset();ctx.clearRect(0,0,width,height);ctx.drawImage(root.capture.url,0,0,width,height);
-            const src=Array.from(ctx.getImageData(0,0,width,height).data);
+            let src=new Uint8Array(ctx.getImageData(0,0,width,height).data);
             const current=root.queue[root.index];
             const token=root.runningRevision;
+            if(current&&root.capturePhase==="artwork"&&current.maskItem){root.rawSource=src;Qt.callLater(()=>{if(!root.busy||token!==root.runningRevision)return;if(token!==root.revision){root.abandon();return;}root.deadlineStop();root.releaseCapture();root.captureItem(current.maskItem,"mask",token);});return;}
+            if(root.capturePhase==="mask"){if(!Blend.applyMask(root.rawSource,src)){Qt.callLater(()=>{if(root.busy&&token===root.runningRevision)root.fail("LAYER MASK SAMPLE INVALID");});return;}src=root.rawSource;root.rawSource=null;}
             if(!current||!(current.clipped?Blend.clipCompose(root.accumulator,src,current.mode,current.opacity):Blend.compose(root.accumulator,src,current.mode,current.opacity))){
                 Qt.callLater(()=>{if(root.busy&&token===root.runningRevision){if(token===root.revision)root.fail("BLEND SAMPLE INVALID");else root.abandon();}});return;
             }

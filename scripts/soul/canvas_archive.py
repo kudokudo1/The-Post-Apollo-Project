@@ -163,7 +163,7 @@ def document(obj):
         ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0;text_ids=set();text_chars=0
         next_text=integer(obj.get("nextTextId",1),1,1000000000)
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId") if k in layer))
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask") if k in layer))
             if "storageType" in layer:need(layer["storageType"] in ("raster","vector"),"INVALID_LAYER_STORAGE")
             if "locked" in layer:need(type(layer["locked"]) is bool,"INVALID_LAYER_LOCK")
             if "clipBaseId" in layer:need(isinstance(layer["clipBaseId"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["clipBaseId"]) and layer["clipBaseId"]!=layer["id"] and int(layer["clipBaseId"][6:])<next_id,"INVALID_CLIP_BASE")
@@ -193,10 +193,14 @@ def document(obj):
                 elif mark.get("kind")=="text":
                     text_record(mark);need(mark["id"] not in text_ids and int(mark["id"][5:])<next_text,"INVALID_TEXT_ID");text_ids.add(mark["id"]);text_chars+=len(mark["text"].encode("utf-16-le"))//2;strokes+=1;has_stroke=True
                 else:raise Refused("CONTENT_NOT_SUPPORTED")
+            if "mask" in layer:
+                mask=layer["mask"];exact(mask,("version","enabled","content"));need(type(mask["version"]) is int and mask["version"]==1 and type(mask["enabled"]) is bool and isinstance(mask["content"],list) and len(mask["content"])<=128,"INVALID_LAYER_MASK")
+                for mark in mask["content"]:
+                    need(isinstance(mark,dict) and mark.get("kind")=="stroke","MASK_STROKES_ONLY");stroke_record(mark,bw,bh,mask=True);strokes+=1;points+=len(mark["points"]);runs+=len(mark.get("clip",{}).get("runs",[]));has_stroke=True
             if has_stroke:stroke_layers+=1
         need(strokes<=MAX_STROKES and points<=MAX_DOCUMENT_POINTS and runs<=32768 and text_chars<=32768 and stroke_layers<=MAX_STROKE_LAYERS,"DRAWING_LIMIT")
         need(images<=32,"IMAGE_LAYER_LIMIT")
-        if any(l["visible"] and l["opacity"] and (l.get("blendMode","normal")!="normal" or "clipBaseId" in l) for l in layers):
+        if any(l["visible"] and l["opacity"] and (l.get("blendMode","normal")!="normal" or "clipBaseId" in l or l.get("mask",{}).get("enabled") and l["mask"]["content"]) for l in layers):
             need(sum(bool(l["visible"] and l["opacity"] and l["content"]) for l in layers)<=16,"BLEND_LAYER_LIMIT")
         need(obj["selectedLayerId"] in ids or obj["selectedLayerId"]=="" and not ids)
 
@@ -222,7 +226,7 @@ def timelapse_record(record):
             exact(f,("id","parentId","opacity","blendMode"));need(isinstance(f["id"],str) and re.fullmatch(r"folder-[1-9][0-9]{0,8}",f["id"]),"INVALID_TIMELAPSE_FOLDER");max_folder=max(max_folder,int(f["id"][7:]));integer(f["opacity"],1,100)
             folders.append(dict(f,name="Folder",collapsed=False,visible=True))
         for layer in frame["layers"]:
-            exact(layer,("id","opacity","blendMode","folderId","refs")+(("clipBaseId",) if "clipBaseId" in layer else ()));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
+            exact(layer,("id","opacity","blendMode","folderId","refs")+tuple(k for k in ("clipBaseId","maskRefs") if k in layer));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
             need(isinstance(layer["folderId"],str) and isinstance(layer["refs"],list) and 1<=len(layer["refs"])<=MAX_STROKES+1,"TIMELAPSE_LIMIT")
             content=[]
             for index in layer["refs"]:
@@ -231,6 +235,11 @@ def timelapse_record(record):
             value={"id":layer["id"],"name":"Layer","visible":True,"opacity":layer["opacity"],"blendMode":layer["blendMode"],"content":content}
             if layer["folderId"]:value["folderId"]=layer["folderId"]
             if "clipBaseId" in layer:value["clipBaseId"]=layer["clipBaseId"]
+            if "maskRefs" in layer:
+                refs=layer["maskRefs"];need(isinstance(refs,list) and 1<=len(refs)<=128,"INVALID_TIMELAPSE_MASK")
+                content=[]
+                for index in refs:integer(index,0,len(marks)-1);used.add(index);content.append(marks[index])
+                value["mask"]={"version":1,"enabled":True,"content":content}
             layers.append(value)
         sample={"version":2,"name":"Timelapse","x":0,"y":0,"width":w,"height":h,"worldWidth":max(64,w),"worldHeight":max(64,h),"camera":{"x":0,"y":0,"zoom":1},"metadata":{"dpi":96,"colorExpression":"RGB","unit":"px","project":1,"paperColor":paper},"content":[],"layers":layers,"selectedLayerId":layers[0]["id"] if layers else "","nextLayerId":max_layer+1,"nextTextId":max_text+1}
         if folders:sample.update(layerFolders=folders,nextLayerFolderId=max_folder+1,selectedFolderId="")
@@ -289,16 +298,17 @@ def text_record(value):
     return value
 
 
-def stroke_record(value,w,h):
+def stroke_record(value,w,h,mask=False):
     fields=("kind","color","width","opacity","points","tool") if "tool" in value else ("kind","color","width","opacity","points")
     if value.get("tool")=="figure":fields+=("figure",)
     if value.get("tool")=="stamp":fields+=("stamp",)
     if "brush" in value:fields+=("brush",);need(value.get("tool")=="brush","INVALID_BRUSH_RECIPE");exact(value["brush"],("hardness","density"));integer(value["brush"]["hardness"],0,4);integer(value["brush"]["density"],1,100);need(value["brush"]!={"hardness":2,"density":100},"LEGACY_BRUSH_RECIPE")
-    if "erase" in value:fields+=("erase",);need(value["erase"] is True and value.get("tool")!="eraser","INVALID_TRANSPARENT_INK")
-    if "clip" in value:fields+=("clip",);need(value.get("erase") is True or value.get("tool")=="pixel","INVALID_TRANSPARENT_CLIP");exact(value["clip"],("width","height","runs"));region_mask(value["clip"])
+    if "erase" in value:fields+=("erase",);need(not mask and value["erase"] is True and value.get("tool")!="eraser","INVALID_TRANSPARENT_INK")
+    if "clip" in value:fields+=("clip",);need(mask or value.get("erase") is True or value.get("tool")=="pixel","INVALID_TRANSPARENT_CLIP");exact(value["clip"],("width","height","runs"));region_mask(value["clip"])
     exact(value,fields)
     need(value.get("tool","pencil") in ("pen","pencil","brush","eraser","spray","line","figure","stamp","pixel"),"CONTENT_NOT_SUPPORTED")
     need(value["kind"]=="stroke" and isinstance(value["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",value["color"]))
+    if mask:need(value["color"][1:3].lower()==value["color"][3:5].lower()==value["color"][5:7].lower(),"MASK_GRAYSCALE_REQUIRED")
     integer(value["width"],1,200);integer(value["opacity"],1,100)
     points=value["points"];need(isinstance(points,list) and 1<=len(points)<=MAX_STROKE_POINTS,"DRAWING_LIMIT")
     if value.get("tool")=="pixel":
@@ -312,6 +322,8 @@ def stroke_record(value,w,h):
         need(len(points)>=2 and (f["mode"] in ("polyline","continuous-curve") or len(points)==2),"INVALID_FIGURE_POINTS")
         integer(f["sides"],3,64);integer(f["starPoints"],3,32);integer(f["inner"],10,95);integer(f["bendA"],-100,100);integer(f["bendB"],-100,100)
         integer(f["strokeAlpha"],0,255);integer(f["fillAlpha"],0,255);need(type(f["fill"]) is bool and (not f["fill"] or f["mode"] in ("rectangle","ellipse","polygon","star")) and isinstance(f["fillHex"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",f["fillHex"]),"INVALID_FIGURE_STYLE")
+    if mask and value.get("tool")=="figure":
+        fill=value["figure"]["fillHex"].lower();need(fill[1:3]==fill[3:5]==fill[5:7],"MASK_GRAYSCALE_REQUIRED")
     if "brush" in value:
         for point in points:
             need(isinstance(point,list) and len(point)==2);finite(point[0],0,MAX_WORLD);finite(point[1],0,MAX_WORLD)

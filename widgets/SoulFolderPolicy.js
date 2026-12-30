@@ -45,10 +45,10 @@ function build(board,sources){
             }
             branch=groups[f.id];
         }
-        branch.children.push({kind:"layer",id:layer.id,item:src.item,mode:layer.blendMode??"normal",opacity:layer.opacity/100,clipBaseId:base});
+        branch.children.push({kind:"layer",id:layer.id,item:src.item,maskItem:src.maskItem??null,mode:layer.blendMode??"normal",opacity:layer.opacity/100,clipBaseId:base});
     }
     const ops=[];
-    function layerOp(c,overrides={}){return Object.assign({kind:"layer",item:c.item,mode:c.mode,opacity:c.opacity},overrides);}
+    function layerOp(c,overrides={}){const op={kind:"layer",item:c.item,mode:c.mode,opacity:c.opacity};if(c.maskItem)op.maskItem=c.maskItem;return Object.assign(op,overrides);}
     function flatten(node,depth){
         for(let i=0;i<node.children.length;i++){
             const child=node.children[i];

@@ -13,7 +13,7 @@ QtObject {
         {id:"right-outer",label:"RIGHT OUTER",horizontal:false,min:22,max:38,initial:28}
     ]
     readonly property var tools:[
-        {id:"layout",label:"LAYOUT",short:"LAY"},
+        {id:"settings",label:"SETTINGS",short:"⚙",glyph:"⚙"},
         {id:"back",label:"BACK",short:"BACK"},
         {id:"workspace",label:"WORKSPACE",short:"WK"},
         {id:"show-all",label:"SHOW RAILS",short:"ALL"}
@@ -21,10 +21,14 @@ QtObject {
     property var placements:defaultPlacements()
     property var visibility:defaultVisibility()
     property var extents:defaultExtents()
+    property var scrollbarModes:({vertical:"always",horizontal:"always"})
+    function scrollbarMode(axis){return scrollbarModes[axis]??"always";}
+    function setScrollbarMode(axis,mode){if(!["vertical","horizontal"].includes(axis)||!["always","fade"].includes(mode))return false;const next=copy(scrollbarModes);next[axis]=mode;scrollbarModes=next;return true;}
+    readonly property bool settingsToolReachable:!!location("settings")&&visibleRail(location("settings"))
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function rail(id){return rails.find(r=>r.id===id)??null;}
     function tool(id){return tools.find(t=>t.id===id)??null;}
-    function defaultPlacements(){return {"upper-1":["layout"],"upper-2":["back"],"left-outer":[],"left-inner":["workspace"],"right-inner":["show-all"],"right-outer":[]};}
+    function defaultPlacements(){return {"upper-1":["settings"],"upper-2":["back"],"left-outer":[],"left-inner":["workspace"],"right-inner":["show-all"],"right-outer":[]};}
     function defaultVisibility(){const result={};for(const r of rails)result[r.id]=true;return result;}
     function defaultExtents(){const result={};for(const r of rails)result[r.id]=r.initial;return result;}
     function visibleRail(id){return !!rail(id)&&visibility[id]===true;}
@@ -46,5 +50,5 @@ QtObject {
         const list=toolsFor(target),next=list.indexOf(id)+delta;
         return next>=0&&next<list.length&&moveTool(id,target,next);}
     function showAll(){visibility=defaultVisibility();}
-    function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();}
+    function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};}
 }

@@ -1,0 +1,86 @@
+import QtQuick
+import QtTest
+import Quickshell
+import Quickshell.Wayland
+import "modules"
+import "widgets"
+ShellRoot{
+ id:h
+ property int step:0
+ property int ticks:0
+ property bool waiting:false
+ property real priorX:0
+ property real priorY:0
+ TestEvent{id:pointer}
+ PanelWindow{
+  screen:Quickshell.screens[0];anchors{bottom:true;right:true}
+  implicitWidth:70;implicitHeight:70;color:"transparent"
+  SoulDock{id:dock;menuOpen:window.menuOpen;onToggleRequested:window.toggle()}
+ }
+ SoulW{id:window;screen:Quickshell.screens[0];frameColor:dock.frameColor}
+ function find(item,name){if(!item)return null;if(item.objectName===name)return item;for(const c of item.children||[]){const m=find(c,name);if(m)return m;}return null;}
+ function require(ok,label){if(!ok){console.error("SOUL_SCROLL_FAIL",label);Qt.callLater(()=>Qt.exit(1));}return ok;}
+ function click(item,x,y){
+   if(!item)return false;
+   const view=find(window.contentItem,"soulLayoutEditorViewport");
+   if(view&&(item.objectName.startsWith("soulLayout")||item.objectName.startsWith("soulScrollbarMode")))view.reveal(item);
+   return pointer.mouseClick(item,x??item.width/2,y??item.height/2,Qt.LeftButton,Qt.NoModifier,0);
+ }
+ function capture(item,name){h.waiting=true;item.grabToImage(img=>{if(!h.require(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png"),"capture "+name))return;h.waiting=false;h.step++;});}
+ function drag(bar,dx,dy){const handle=bar.handleItem,px=handle.x+handle.width/2,py=handle.y+handle.height/2;
+   pointer.mousePress(bar,px,py,Qt.LeftButton,Qt.NoModifier,0);
+   pointer.mouseMove(bar,px+dx,py+dy,0,Qt.LeftButton,Qt.NoModifier);
+   pointer.mouseRelease(bar,px+dx,py+dy,Qt.LeftButton,Qt.NoModifier,0);}
+ Timer{
+  interval:250;repeat:true;running:true
+  onTriggered:{
+   if(++h.ticks>200){h.require(false,"timeout "+h.step);return;}
+   if(h.waiting||!dock.buttonItem.alternateArtworkReady)return;
+   const get=n=>h.find(window.contentItem,n);
+   const work=get("soulWorkspace"),d=window.layoutDraft;
+   if(h.step===0){h.capture(dock,"soul-diagonal-dock");return;}
+   if(h.step===1){if(h.click(dock.buttonItem))h.step++;return;}
+   if(!work)return;
+   const central=get("soulCentralWorkspace"),area=get("soulWorkspaceViewportArea"),view=get("soulWorkspaceViewport"),v=get("soulWorkspaceVerticalBar"),b=get("soulWorkspaceHorizontalBar");
+   if(h.step===2){
+    if(!h.require(v.visible&&b.visible&&v.scrollable&&b.scrollable&&v.flickable===view&&b.flickable===view
+      &&v.visibilityMode==="persistent"&&b.visibilityMode==="persistent"&&v.x>=area.x+area.width&&b.y>=area.y+area.height&&v.y+v.height<=b.y
+      &&view.contentWidth===960&&view.contentHeight===720&&get("soulWorkspaceSquare").width===120&&Math.abs(get("soulWorkspaceSquare").mapToItem(view,60,60).x-view.width/2)<2&&Math.abs(get("soulWorkspaceSquare").mapToItem(view,60,60).y-view.height/2)<2&&get("soulRailTool_settings").labelText==="⚙"&&!get("soulSettingsRecoveryButton").visible,"default actual bars, gutter, bounded workspace, gear on top"))return;
+    h.capture(get("soulWidgetFrame"),"soul-diagonal-workspace");return;
+   }
+   if(h.step===3){if(h.require(h.click(v,v.width/2,v.height-1)&&h.click(b,b.width-1,b.height/2),"actual end track pointers"))h.step++;return;}
+   if(h.step===4){if(!h.require(Math.abs(view.contentY-v.contentEnd)<1&&Math.abs(view.contentX-b.contentEnd)<1,"both endpoints"))return;h.click(v,v.width/2,1);h.click(b,1,b.height/2);h.step++;return;}
+   if(h.step===5){if(!h.require(view.contentX===0&&view.contentY===0,"both start endpoints"))return;h.drag(v,0,20);h.drag(b,20,0);h.step++;return;}
+   if(h.step===6){if(!h.require(view.contentX>0&&view.contentY>0&&Math.abs(v.handleItem.y-20)<2&&Math.abs(b.handleItem.x-20)<2,"actual two independent drags"))return;
+      h.priorX=view.contentX;h.priorY=view.contentY;pointer.mouseMove(v,v.width/2,v.height/2,0,Qt.NoButton,Qt.NoModifier);pointer.mouseWheel(v,v.width/2,v.height/2,Qt.NoButton,Qt.NoModifier,0,-120,80);pointer.mouseMove(b,b.width/2,b.height/2,0,Qt.NoButton,Qt.NoModifier);pointer.mouseWheel(b,b.width/2,b.height/2,Qt.NoButton,Qt.NoModifier,-120,0,80);h.step++;return;}
+   if(h.step===7){if(!h.require(view.contentX>h.priorX&&view.contentY>h.priorY,"actual wheel on both axes "+view.contentX+","+view.contentY+" before "+h.priorX+","+h.priorY))return;
+      h.priorX=view.contentX;h.priorY=view.contentY;if(h.click(get("soulRailTool_settings")))h.step++;return;}
+   if(h.step===8){const settings=get("soulLayoutEditor");
+      if(!h.require(window.settingsOpen&&settings&&v.flickable===settings.scrollTarget&&b.flickable===settings.scrollTarget&&v.scrollable&&!b.scrollable&&b.visible,"settings scroll uses same real bars, horizontal inactive"))return;
+      if(h.click(get("soulScrollbarMode_vertical_fade")))h.step++;return;}
+   if(h.step===9){if(!h.require(d.scrollbarMode("vertical")==="fade"&&d.scrollbarMode("horizontal")==="always","independent vertical fade"))return;
+      if(h.click(get("soulLayoutSelectRail_upper-1")))h.step++;return;}
+   if(h.step===10){if(h.click(get("soulLayoutVisibility")))h.step++;return;}
+   if(h.step===11){
+      if(!h.require(!d.visibleRail("upper-1")&&get("soulSettingsRecoveryButton").visible,"hidden top gear leaves actual recovery"))return;
+      h.capture(get("soulWidgetFrame"),"soul-settings");return;}
+   if(h.step===12){if(h.click(get("soulSettingsRecoveryButton")))h.step++;return;}
+   if(h.step===13){if(!h.require(!window.settingsOpen&&v.flickable===view&&b.flickable===view&&Math.abs(view.contentX-h.priorX)<1&&Math.abs(view.contentY-h.priorY)<1,"settings closes, workspace pan retained"))return;
+      pointer.mouseMove(get("soulBackButton"),10,10,0,Qt.NoButton,Qt.NoModifier);h.step++;return;}
+   if(h.step>=14&&h.step<=18){h.step++;return;}
+   if(h.step===19){if(!h.require(!v.visible&&b.visible,"actual fade disappearance and always horizontal"))return;
+      pointer.mouseWheel(view,view.width/2,view.height/2,Qt.NoButton,Qt.NoModifier,0,-120,0);h.step++;return;}
+   if(h.step===20){if(!h.require(v.visible&&view.contentY>h.priorY,"actual native scroll activity reveals vertical"))return;
+      if(h.click(get("soulSettingsRecoveryButton")))h.step++;return;}
+   if(h.step===21){if(!h.require(window.settingsOpen,"recovery reopens same settings")||!h.click(get("soulScrollbarMode_vertical_always")))return;h.step++;return;}
+   if(h.step===22){if(h.click(get("soulScrollbarMode_horizontal_fade")))h.step++;return;}
+   if(h.step===23){if(!h.require(d.scrollbarMode("horizontal")==="fade"&&d.scrollbarMode("vertical")==="always","independent horizontal fade"))return;
+      if(h.click(get("soulLayoutSelectRail_upper-1"))&&h.click(get("soulLayoutVisibility")))h.step++;return;}
+   if(h.step===24){if(!h.require(d.visibleRail("upper-1")&&!get("soulSettingsRecoveryButton").visible&&h.click(get("soulRailTool_settings")),"top gear restored, recovery hidden"))return;h.step++;return;}
+   if(h.step===25){if(!h.require(!window.settingsOpen&&v.visible,"always vertical restored"))return;pointer.mouseMove(get("soulBackButton"),10,10,0,Qt.NoButton,Qt.NoModifier);h.step++;return;}
+   if(h.step>=26&&h.step<=30){h.step++;return;}
+   if(h.step===31){if(!h.require(!b.visible&&v.visible,"actual horizontal fades independently"))return;pointer.mouseWheel(view,view.width/2,view.height/2,Qt.NoButton,Qt.NoModifier,-120,0,0);h.step++;return;}
+   if(h.step===32){if(!h.require(b.visible,"native horizontal activity reveals bar"))return;console.info("SOUL_SCROLL_NATIVE_PASS endpoints=2 drag=2 wheel=2 switch=1 retained_pan=1 fade=2 gear=1 recovery=1 independent=1");Qt.quit();}
+  }
+ }
+}

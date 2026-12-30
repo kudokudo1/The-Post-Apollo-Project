@@ -8,6 +8,7 @@ Item {
     required property var draft
     readonly property bool horizontal:draft.rail(railId).horizontal
     readonly property var toolIds:draft.toolsFor(railId)
+    property string activeToolId:""
     signal toolRequested(string id)
     clip:true
     Rectangle{anchors.fill:parent;color:Colors.dark;opacity:.68}
@@ -37,11 +38,12 @@ Item {
                     id:button
                     required property string modelData
                     objectName:"soulRailTool_"+modelData
-                    width:rail.horizontal?64:viewport.width
+                    width:rail.horizontal?(modelData==="settings"?28:64):viewport.width
                     height:rail.horizontal?viewport.height:24
                     visible:width>0&&height>0
-                    textOnly:true;labelFontSize:9
-                    labelText:rail.horizontal?rail.draft.tool(modelData).label:rail.draft.tool(modelData).short
+                    textOnly:true;labelFontSize:modelData==="settings"?16:9
+                    labelText:rail.draft.tool(modelData).glyph??(rail.horizontal?rail.draft.tool(modelData).label:rail.draft.tool(modelData).short)
+                    selected:rail.activeToolId===modelData
                     Accessible.name:rail.draft.tool(modelData).label
                     activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
                     onActiveFocusChanged:if(activeFocus)viewport.reveal(button)

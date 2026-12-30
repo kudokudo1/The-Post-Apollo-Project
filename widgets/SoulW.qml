@@ -9,7 +9,7 @@ PanelWindow {
     id:root
     objectName:"soulWindow"
     property bool menuOpen:false
-    property bool layoutEditorOpen:false
+    property bool settingsOpen:false
     readonly property alias layoutDraft:layoutDraft
     SoulLayoutDraft{id:layoutDraft}
     property color frameColor:Colors.white
@@ -18,7 +18,7 @@ PanelWindow {
     readonly property real outputWidth:screen?screen.width:1440
     readonly property real rightOffset:Math.max(0,Math.min(reservedRight,Math.max(0,outputWidth-340)))
     function toggle(){if(menuOpen)requestClose();else menuOpen=true;}
-    function requestClose(){menuOpen=false;layoutEditorOpen=false;}
+    function requestClose(){menuOpen=false;settingsOpen=false;}
     implicitWidth:Math.max(1,Math.min(580,outputWidth-rightOffset-12))
     implicitHeight:Math.max(1,Math.min(420,screen?screen.height-165:420))
     anchors{bottom:true;right:true}
@@ -62,12 +62,13 @@ PanelWindow {
             Row{
                 spacing:3
                 ActionButton{
-                    id:layoutKey;objectName:"soulLayoutButton"
-                    implicitWidth:58;implicitHeight:32;width:implicitWidth;height:implicitHeight
-                    label:"LAYOUT";accentColor:Colors.yellow;selected:root.layoutEditorOpen
+                    id:layoutKey;objectName:"soulSettingsRecoveryButton"
+                    implicitWidth:34;implicitHeight:32;width:implicitWidth;height:implicitHeight
+                    label:"⚙";accentColor:Colors.yellow;selected:root.settingsOpen
+                    visible:!layoutDraft.settingsToolReachable
                     acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                    Accessible.name:"Configure Soul rails"
-                    onLeftClicked:root.layoutEditorOpen=!root.layoutEditorOpen
+                    Accessible.name:"Open Soul Settings (recovery)"
+                    onLeftClicked:root.settingsOpen=!root.settingsOpen
                 }
                 ActionButton{
                     id:backKey;objectName:"soulBackButton"
@@ -81,8 +82,8 @@ PanelWindow {
         }
         managedBody:Component{
             SoulWorkspace{
-                draft:layoutDraft;editorOpen:root.layoutEditorOpen
-                onEditorRequested:on=>root.layoutEditorOpen=on
+                draft:layoutDraft;editorOpen:root.settingsOpen
+                onEditorRequested:on=>root.settingsOpen=on
                 onCloseRequested:root.requestClose()
             }
         }
@@ -92,6 +93,7 @@ PanelWindow {
         soulExplanation:"Soul is an independent Post Apollo instrument. Its local workspace rails and tool placements are configurable."
         prismExplanation:"The full static Soul artwork and flame spectrum identify this instrument."
         onManagedCloseRequested:root.requestClose()
-        Keys.onEscapePressed:event=>{if(!panel.dismissMenus()){if(root.layoutEditorOpen)root.layoutEditorOpen=false;else root.requestClose();}event.accepted=true;}
+        Keys.onPressed:event=>{if(event.key===Qt.Key_Comma&&event.modifiers===Qt.ControlModifier){root.settingsOpen=!root.settingsOpen;event.accepted=true;}}
+        Keys.onEscapePressed:event=>{if(!panel.dismissMenus()){if(root.settingsOpen)root.settingsOpen=false;else root.requestClose();}event.accepted=true;}
     }
 }

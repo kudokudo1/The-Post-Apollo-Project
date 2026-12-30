@@ -75,8 +75,8 @@ Item {
             const gradient=c.createLinearGradient(x,0,x+inkWidth,0)
             const recipe=Artwork.prismGeometry()
             if(halo.flameMode){
-                const stops=[0,.24,.48,.76,1];
-                for(let i=0;i<stops.length;i++)gradient.addColorStop(stops[i],halo.palette[i]);
+                const stops=[0,.08,.30,.49,.70,.87,.94,1],indices=[0,1,1,2,3,4,4,0];
+                for(let i=0;i<stops.length;i++)gradient.addColorStop(stops[i],halo.palette[indices[i]]);
             }else for (let i=0;i<recipe.spectrumStops.length;i++)
                 gradient.addColorStop(recipe.spectrumStops[i],halo.palette[recipe.spectrumIndices[i]])
             c.strokeStyle=halo.solidColorEnabled ? halo.solidColor : gradient

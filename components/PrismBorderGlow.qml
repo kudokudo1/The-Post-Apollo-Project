@@ -52,14 +52,13 @@ Item {
             const norm=1/(w*w)+1/(h*h)
             const g=halo.divider
                 ? c.createLinearGradient(p,0,p+w,0)
-                : halo.flameMode ? c.createLinearGradient(p,p,p,p+h)
                 : c.createLinearGradient(p,p+h,p+2/w/norm,p+h-2/h/norm)
             const recipe=Artwork.prismGeometry()
             if(halo.flameMode){
-                // Both top corners stay white; the sides descend through the
-                // same five semantic inks. The divider reads left to right.
-                const stops=[0,.24,.48,.76,1];
-                for(let i=0;i<stops.length;i++)g.addColorStop(stops[i],halo.palette[i]);
+                // The horizontal divider follows the flame's ink sequence.
+                // Frame edges use their own horizontal/vertical blends below.
+                const stops=[0,.08,.30,.49,.70,.87,.94,1], indices=[0,1,1,2,3,4,4,0];
+                for(let i=0;i<stops.length;i++)g.addColorStop(stops[i],halo.palette[indices[i]]);
             }else for (let i=0;i<recipe.spectrumStops.length;i++)
                 g.addColorStop(recipe.spectrumStops[i],halo.palette[recipe.spectrumIndices[i]])
             c.strokeStyle=g
@@ -78,6 +77,24 @@ Item {
                     c.moveTo(p,p+h/2)
                     c.lineTo(p+w,p+h/2)
                     c.stroke()
+                } else if(halo.flameMode) {
+                    // Follow the upright Soul artwork: yellow pools along
+                    // the base, orange in the middle, magenta/rose above.
+                    // The only two white endpoint accents are opposing
+                    // bottom-left and top-right; interpolations follow each
+                    // actual horizontal or vertical edge, never a diagonal.
+                    const x0=p+.5,y0=p+.5,x1=p+w-.5,y1=p+h-.5;
+                    function edge(ax,ay,bx,by,stops,indices){
+                        const grad=c.createLinearGradient(ax,ay,bx,by);
+                        for(let j=0;j<stops.length;j++)grad.addColorStop(stops[j],halo.palette[indices[j]]);
+                        c.strokeStyle=grad;c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.stroke();
+                    }
+                    c.lineCap="square";
+                    edge(x0,y1,x1,y1,[0,.08,.82,1],[0,1,1,1]);
+                    edge(x0,y0,x0,y1,[0,.25,.53,.88,1],[4,3,2,1,0]);
+                    edge(x1,y0,x1,y1,[0,.09,.30,.54,.90,1],[0,4,3,2,1,1]);
+                    edge(x0,y0,x1,y0,[0,.30,.75,.92,1],[4,3,4,4,0]);
+                    c.lineCap="butt";
                 } else {
                     c.strokeRect(p+.5,p+.5,Math.max(0,w-1),Math.max(0,h-1))
                 }

@@ -6,21 +6,23 @@ Item {
     objectName:"soulLayoutEditor"
     required property var draft
     property string selectedRail:"upper-1"
-    property string selectedTool:"layout"
+    property string selectedTool:"settings"
+    property bool externalScrollbars:false
+    readonly property alias scrollTarget:viewport
     signal doneRequested()
     readonly property var rail:draft.rail(selectedRail)
     readonly property string currentLocation:draft.location(selectedTool)
     Flickable{
         id:viewport
         objectName:"soulLayoutEditorViewport"
-        anchors.fill:parent;anchors.margins:4;anchors.rightMargin:bar.reservedExtent+4
+        anchors.fill:parent;anchors.margins:4;anchors.rightMargin:editor.externalScrollbars?4:bar.reservedExtent+4
         clip:true;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
         contentWidth:width;contentHeight:controls.implicitHeight
         function reveal(item){const p=item.mapToItem(viewport,0,0);
             contentY=Math.max(0,Math.min(contentHeight-height,contentY+(p.y<0?p.y:p.y+item.height>height?p.y+item.height-height:0)));}
         Column{
             id:controls;width:viewport.width;spacing:3
-            GohuText{width:parent.width;text:"SOUL LAYOUT // SESSION";font.pixelSize:12;color:Colors.white;elide:Text.ElideRight}
+            GohuText{width:parent.width;text:"SOUL SETTINGS // SESSION";font.pixelSize:12;color:Colors.white;elide:Text.ElideRight}
             Grid{
                 width:parent.width;columns:2;spacing:2
                 Repeater{
@@ -104,8 +106,35 @@ Item {
                 ModeButton{objectName:"soulLayoutShowAll";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"ALL RAILS";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.showAll();Keys.onReturnPressed:editor.draft.showAll();Keys.onSpacePressed:editor.draft.showAll()}
                 ModeButton{objectName:"soulLayoutReset";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"RESET LAYOUT";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.reset();Keys.onReturnPressed:editor.draft.reset();Keys.onSpacePressed:editor.draft.reset()}
             }
+            GohuText{width:parent.width;text:"WORKSPACE SCROLLBARS";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
+            Repeater{
+                model:["vertical","horizontal"]
+                Row{
+                    id:axisRow
+                    required property string modelData
+                    width:controls.width;height:24;spacing:2
+                    Repeater{
+                        model:["always","fade"]
+                        ModeButton{
+                            id:scrollMode
+                            required property string modelData
+                            objectName:"soulScrollbarMode_"+axisRow.modelData+"_"+modelData
+                            width:(controls.width-2)/2;height:parent.height
+                            textOnly:true;bordered:false;labelFontSize:9
+                            labelText:(axisRow.modelData==="vertical"?"V ":"H ")+modelData.toUpperCase()
+                            selected:editor.draft.scrollbarMode(axisRow.modelData)===modelData
+                            Accessible.name:axisRow.modelData+" scrollbar "+modelData
+                            activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                            onActiveFocusChanged:if(activeFocus)viewport.reveal(scrollMode)
+                            onTriggered:editor.draft.setScrollbarMode(axisRow.modelData,modelData)
+                            Keys.onReturnPressed:editor.draft.setScrollbarMode(axisRow.modelData,modelData)
+                            Keys.onSpacePressed:editor.draft.setScrollbarMode(axisRow.modelData,modelData)
+                        }
+                    }
+                }
+            }
             ModeButton{objectName:"soulLayoutDone";width:parent.width;height:23;textOnly:true;bordered:false;labelFontSize:9;labelText:"DONE";activeFocusOnTab:visible&&enabled;onTriggered:editor.doneRequested();Keys.onReturnPressed:editor.doneRequested();Keys.onSpacePressed:editor.doneRequested()}
         }
     }
-    NeonScrollBar{id:bar;flickable:viewport;geometryHost:editor;barAreaWidth:7;barHandleWidth:5;railWidth:2}
+    NeonScrollBar{id:bar;flickable:editor.externalScrollbars?null:viewport;geometryHost:editor;barAreaWidth:7;barHandleWidth:5;railWidth:2}
 }

@@ -20,7 +20,7 @@ ShellRoot{
  SoulW{id:window;screen:Quickshell.screens[0];frameColor:dock.frameColor}
  function find(item,name){if(!item)return null;if(item.objectName===name)return item;for(const c of item.children||[]){const m=find(c,name);if(m)return m;}return null;}
  function require(ok,label){if(!ok){console.error("SOUL_LAYOUT_FAIL",label);Qt.callLater(()=>Qt.exit(1));}return ok;}
- function click(item){if(!item)return false;const view=find(window.contentItem,"soulLayoutEditorViewport");if(view&&item.objectName.startsWith("soulLayout")&&item.objectName!=="soulLayoutButton"){
+ function click(item){if(!item)return false;const view=find(window.contentItem,"soulLayoutEditorViewport");if(view&&item.objectName.startsWith("soulLayout")&&item.objectName!=="soulRailTool_settings"){
       view.reveal(item);
    }return pointer.mouseClick(item,item.width/2,item.height/2,Qt.LeftButton,Qt.NoModifier,0);}
  function snapshot(item,name){h.waiting=true;item.grabToImage(img=>{if(!h.require(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png"),"capture "+name))return;h.waiting=false;h.step++;});}
@@ -40,9 +40,9 @@ ShellRoot{
    const sel=id=>h.click(get("soulLayoutSelectRail_"+id));
    if(h.step===0){if(h.click(dock.buttonItem))h.step++;return;}
    if(!work){if(h.step===15||h.step===16){if(h.require(!window.menuOpen,"Back closes independent owner")&&h.click(dock.buttonItem))h.step=17;}return;}
-   if(h.step===1){if(!h.require(h.geometry(work)&&d.rails.length===6&&d.placements["upper-1"][0]==="layout","six actual rails ordered; top full / side outer thin"))return;h.snapshot(work,"soul-layout");return;}
-   if(h.step===2){if(h.click(get("soulLayoutButton")))h.step++;return;}
-   if(h.step===3){if(!h.require(window.layoutEditorOpen&&get("soulLayoutEditor"),"header opens real layout editor"))return;if(sel(h.ids[h.index]))h.step++;return;}
+   if(h.step===1){if(!h.require(h.geometry(work)&&d.rails.length===6&&d.placements["upper-1"][0]==="settings","six actual rails ordered; top full / side outer thin"))return;h.snapshot(work,"soul-layout");return;}
+   if(h.step===2){if(h.click(get("soulRailTool_settings")))h.step++;return;}
+   if(h.step===3){if(!h.require(window.settingsOpen&&get("soulLayoutEditor"),"header opens real layout editor"))return;if(sel(h.ids[h.index]))h.step++;return;}
    if(h.step===4){if(h.require(h.click(get("soulLayoutVisibility")),"hide "+h.ids[h.index]))h.step++;return;}
    if(h.step===5){const id=h.ids[h.index],r=rail(id);
       if(!h.require(!d.visibleRail(id)&&!r.visible&&(d.rail(id).horizontal?r.height===0:r.width===0)
@@ -58,13 +58,13 @@ ShellRoot{
    if(h.step===10){if(h.click(get("soulLayoutPlaceTool")))h.step++;return;}
    if(h.step===11){if(!h.require(d.location("back")==="right-inner"&&d.toolsFor("upper-2").length===0&&d.toolsFor("right-inner").join(",")==="show-all,back","move actual Back unique"))return;if(h.click(get("soulLayoutToolEarlier")))h.step++;return;}
    if(h.step===12){if(!h.require(d.toolsFor("right-inner").join(",")==="back,show-all","actual reorder"))return;if(h.click(get("soulLayoutDone")))h.step++;return;}
-   if(h.step===13){if(!h.require(!window.layoutEditorOpen&&h.find(rail("right-inner"),"soulRailTool_back"),"placed real Back appears on rail"))return;h.snapshot(work,"soul-layout-moved");return;}
+   if(h.step===13){if(!h.require(!window.settingsOpen&&h.find(rail("right-inner"),"soulRailTool_back"),"placed real Back appears on rail"))return;h.snapshot(work,"soul-layout-moved");return;}
    if(h.step===14){if(h.click(h.find(rail("right-inner"),"soulRailTool_back")))h.step++;return;}
    if(h.step===15){if(h.require(!window.menuOpen,"new placement invokes actual back")&&h.click(dock.buttonItem))h.step=17;return;}
-   if(h.step===17){if(!h.require(window.menuOpen&&d.location("back")==="right-inner"&&d.extent("left-inner")===49,"session survives close/reopen"))return;if(h.click(get("soulLayoutButton")))h.step++;return;}
-   if(h.step===18){if(sel("left-outer")&&h.click(get("soulLayoutSelectTool_layout"))&&h.click(get("soulLayoutPlaceTool")))h.step++;return;}
-   if(h.step===19){if(!h.require(d.location("layout")==="left-outer"&&h.find(rail("left-outer"),"soulRailTool_layout"),"outer rail accepts actual tool"))return;if(h.click(get("soulLayoutRemoveTool")))h.step++;return;}
-   if(h.step===20){if(!h.require(d.location("layout")===""&&!h.find(rail("left-outer"),"soulRailTool_layout"),"remove actual placement"))return;if(sel("upper-1")&&h.click(get("soulLayoutVisibility")))h.step++;return;}
+   if(h.step===17){if(!h.require(window.menuOpen&&d.location("back")==="right-inner"&&d.extent("left-inner")===49,"session survives close/reopen"))return;if(h.click(get("soulRailTool_settings")))h.step++;return;}
+   if(h.step===18){if(sel("left-outer")&&h.click(get("soulLayoutSelectTool_settings"))&&h.click(get("soulLayoutPlaceTool")))h.step++;return;}
+   if(h.step===19){if(!h.require(d.location("settings")==="left-outer"&&h.find(rail("left-outer"),"soulRailTool_settings"),"outer rail accepts actual tool"))return;if(h.click(get("soulLayoutRemoveTool")))h.step++;return;}
+   if(h.step===20){if(!h.require(d.location("settings")===""&&!h.find(rail("left-outer"),"soulRailTool_settings"),"remove actual placement"))return;if(sel("upper-1")&&h.click(get("soulLayoutVisibility")))h.step++;return;}
    if(h.step===21){if(!h.require(!d.visibleRail("upper-1")&&h.click(h.find(rail("right-inner"),"soulRailTool_show-all")),"actual Show Rails tool"))return;h.step++;return;}
    if(h.step===22){if(!h.require(d.visibleRail("upper-1")&&h.click(get("soulLayoutReset")),"actual Reset"))return;h.step++;return;}
    if(h.step===23){if(!h.require(JSON.stringify(d.placements)===JSON.stringify(d.defaultPlacements())&&JSON.stringify(d.extents)===JSON.stringify(d.defaultExtents())&&h.geometry(work),"reset exact default"))return;h.snapshot(work,"soul-layout-editor");return;}

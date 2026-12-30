@@ -59,7 +59,7 @@ jobs:
           assert ImageChops.difference(original,editor).convert("RGB").getbbox()
           # The upper rail's top and bottom actually render the flame gradient.
           top=original.getpixel((1,0));warm=original.getpixel((1,12));rose=original.getpixel((1,25))
-          assert top[2]>top[0] and warm[0]>warm[1]>warm[2] and rose[0]>rose[1] and rose[2]>rose[1],(top,warm,rose)
+          assert top[0]>top[2]>top[1] and warm[0]>warm[1]>warm[2] and min(rose[:3])>150,(top,warm,rose)
           print("SOUL_LAYOUT_VISUAL_PASS")
           PY
       - uses: actions/upload-artifact@v4

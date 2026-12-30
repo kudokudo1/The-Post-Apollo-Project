@@ -160,6 +160,7 @@ Item{
                         readonly property bool checked:supported&&root.draft.softEdgeFor(root.draft.activeStrokeKey)
                         labelText:checked?"✓":"";selected:checked;interactive:supported;opacity:supported?1:.4
                         Accessible.name:"Soft Edge"+(supported?(checked?" enabled":" disabled"):" unavailable")
+                        Accessible.description:root.draft.activeStrokeKey==="pixel"?"Integer pixel core with a one-cell fractional-alpha fringe":"Feathered stroke edge; 1-bit remains binary"
                         activeFocusOnTab:supported;onTriggered:root.draft.setSoftEdge(root.draft.activeStrokeKey,!checked,root.selectedLayer)
                         Keys.onReturnPressed:if(supported)root.draft.setSoftEdge(root.draft.activeStrokeKey,!checked,root.selectedLayer)
                         Keys.onSpacePressed:if(supported)root.draft.setSoftEdge(root.draft.activeStrokeKey,!checked,root.selectedLayer)

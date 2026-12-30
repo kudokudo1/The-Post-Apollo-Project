@@ -11,10 +11,10 @@ Window{
  property var held:null
  property var metrics:[]
  property var tests:[
-  {id:"raw",tool:"pen",strength:0,soft:true,width:3},
-  {id:"medium",tool:"pen",strength:50,soft:true,width:3},
-  {id:"strong",tool:"pen",strength:100,soft:true,width:3},
-  {id:"straight",tool:"pen",strength:100,soft:true,width:3,straight:true},
+  {id:"raw",tool:"pen",strength:0,soft:false,width:3},
+  {id:"medium",tool:"pen",strength:50,soft:false,width:3},
+  {id:"strong",tool:"pen",strength:100,soft:false,width:3},
+  {id:"straight",tool:"pen",strength:100,soft:false,width:3,straight:true},
   {id:"pixel",tool:"pixel",strength:100,soft:false,width:1},
   {id:"soft",tool:"brush",strength:0,soft:true,width:15,brush:{hardness:1,density:100}},
   {id:"hard",tool:"brush",strength:0,soft:false,width:15,brush:{hardness:1,density:100}},

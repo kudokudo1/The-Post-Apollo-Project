@@ -13,6 +13,20 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_soft_edge_pen_pencil_eraser_pixel_exact_archive(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                return json.loads(subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True).stdout)
+            marks=[{"kind":"stroke","tool":tool,"color":"#ff0000","width":3,"opacity":100,"points":[[10,10],[20,20]],"softEdge":True} for tool in ("pen","pencil","eraser","pixel")]
+            layer={"id":"layer-1","name":"Soft","visible":True,"opacity":100,"content":marks}
+            board={"version":1,"name":"Soft edge","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            entry=call({"operation":"save","source":None,"document":board})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],board)
+            for change in ({"softEdge":False},{"softEdge":1},{"tool":"stamp"},{"tool":"brush"},{"tool":"pixel","points":[[0,0],[8192,0]]}):
+                bad=dict(board,layers=[dict(layer,content=[dict(marks[0],**change)])])
+                self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
+
     def test_stabilizer_and_soft_edge_exact_cold_reopen(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

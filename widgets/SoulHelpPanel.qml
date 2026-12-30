@@ -38,7 +38,7 @@ Item{
             id:body;width:scroll.width;spacing:6
             Repeater{
                 model:[
-                    {label:"WORKSPACE",body:"Drag empty workspace to pan, or drag either scrollbar. Wheel over the artwork zooms at the pointer; Ctrl + wheel does the same. Ctrl + Plus/Minus/0 changes zoom."},
+                    {label:"WORKSPACE",body:"Drag empty workspace to pan, or drag either scrollbar. Wheel over the artwork zooms at the pointer; Ctrl + wheel does the same. View offers camera controls; open HOTKEYS to inspect or change their current keyboard bindings."},
                     {label:"CANVAS MANAGER",body:"Use the framed star Canvas button to create an empty canvas, resize the selected canvas, set world bounds, or jump to coordinates. Close retains a canvas for reopening. Delete removes the selected canvas; Restore recovers the last deletion. Reset Number changes the next default name, not canvas identities. Each Canvas tab has its own retained view."},
                     {label:"SETTINGS",body:"Use ⚙ to hide, show and resize rails, move tools or numbered panes, control scrollbars, and choose when the artboard tab strip appears."},
                     {label:"PANES",body:"Drag rail boundaries for width/height. Drag between adjacent panes to redistribute their lengths; drag an individual end handle to leave free space. Pane modes retain their own local choice."},

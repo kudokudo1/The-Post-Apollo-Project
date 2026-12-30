@@ -31,6 +31,11 @@ function defaults(){
         make("distort","Mesh Transform",74,0,"view","meshTransformSelection",true),
         make("move","Move",75,0,"view","moveSelection",true),
         make("rotate-view","Rotate view",82,0,"view","rotateView",true),
+        make("zoom-in","Zoom in",43,Control,"view","zoomIn",true),
+        make("zoom-out","Zoom out",45,Control,"view","zoomOut",true),
+        make("zoom-fit","Fit to Screen",48,Control,"view","fitScreen",true),
+        make("zoom-reset","Reset Display",64,Control,"view","reset",true),
+        make("zoom-actual","Zoom 100%",48,Control|Alt,"view","zoom",true),
         make("swap-ink","Switch foreground / sub color",88,0,"ink","swapSlots",true),
         make("transparent-ink","Toggle transparent ink",67,0,"ink","toggleTransparency",true),
         make("select-layer-above","Select Layer Above",93,Alt,"layer","selectLayerAbove",true),
@@ -54,17 +59,23 @@ function defaults(){
         locked("help","Open Help",0x01000030,0,"F1"),
         locked("settings","Open Settings",44,Control,"Ctrl+,"),
         locked("close-panel","Close contextual panel",0x01000000,0,"Esc"),
-        locked("zoom-in","Zoom in",43,Control,"Ctrl++"),
-        locked("zoom-equal","Zoom in · alternate",61,Control,"Ctrl+="),
-        locked("zoom-out","Zoom out",45,Control,"Ctrl+-"),
-        locked("zoom-reset","Reset zoom",48,Control,"Ctrl+0"),
         locked("zoom-wheel","Pointer zoom",0,Control,"Ctrl+wheel"),
         locked("straight-brush-gesture","Straight brush stroke",0,Shift,"Shift+drag"),
         locked("brush-size-gesture","Drag brush size",0,Control|Alt,"Ctrl+Alt+drag")
     ]
 }
+function normalizeChord(key,modifiers){
+    // Qt may deliver a symbol, its unshifted physical key, or the shifted
+    // modifier. One canonical chord governs capture, collision and dispatch.
+    if(modifiers===Control||modifiers===(Control|Shift)){
+        if(key===43||key===61)return {key:43,modifiers:Control}
+        if(key===64||(key===50&&modifiers===(Control|Shift)))return {key:64,modifiers:Control}
+    }
+    return {key:key,modifiers:modifiers}
+}
 function chordLabel(key,modifiers){
-    var k=key===Delete?"Delete":(key>=48&&key<=57||key>=65&&key<=90||key===91||key===93||key===44||key===46)?String.fromCharCode(key):""
+    var c=normalizeChord(key,modifiers);key=c.key;modifiers=c.modifiers;
+    var k=key===Delete?"Delete":(key>=48&&key<=57||key>=65&&key<=90||key===91||key===93||key===44||key===46||key===43||key===45||key===64)?String.fromCharCode(key):""
     if(!k)return ""
     var prefix=[]
     if(modifiers&Control)prefix.push("Ctrl")
@@ -74,18 +85,19 @@ function chordLabel(key,modifiers){
 }
 function safeChord(key,modifiers){
     if(!Number.isInteger(key)||!Number.isInteger(modifiers))return false
-    if(![0,Shift,Control,Alt,Control|Shift,Shift|Alt].includes(modifiers))return false
+    var c=normalizeChord(key,modifiers);key=c.key;modifiers=c.modifiers;
+    if(![0,Shift,Control,Alt,Control|Shift,Shift|Alt].includes(modifiers)&&!(key===48&&modifiers===(Control|Alt)))return false
+    if([43,45,64].includes(key)&&modifiers!==Control)return false
     if(key===Delete&&modifiers!==Shift)return false
     if(!chordLabel(key,modifiers))return false
-    // Existing recovery and navigation bindings are protected. Ctrl+0 is
-    // reserved even though digits are otherwise allowed.
+    // Recovery chords stay protected; configurable navigation shares the ordinary collision policy.
     return !defaults().some(r=>r.locked&&r.key===key&&r.modifiers===modifiers)
 }
 function rows(overrides){
     var all=defaults().map(function(r){
         var v=overrides&&Object.prototype.hasOwnProperty.call(overrides,r.id)?overrides[r.id]:null
         var custom=!r.locked&&v&&safeChord(v.key,v.modifiers)
-        var k=custom?v.key:r.key,m=custom?v.modifiers:r.modifiers
+        var c=custom?normalizeChord(v.key,v.modifiers):{key:r.key,modifiers:r.modifiers},k=c.key,m=c.modifiers
         return Object.assign({},r,{defaultKey:r.key,defaultModifiers:r.modifiers,
             key:k,modifiers:m,chord:r.locked?r.display:chordLabel(k,m),
             customized:k!==r.key||m!==r.modifiers})
@@ -97,6 +109,7 @@ function rows(overrides){
     })
 }
 function preview(id,key,modifiers,overrides){
+    var c=normalizeChord(key,modifiers);key=c.key;modifiers=c.modifiers;
     var all=rows(overrides),row=all.find(r=>r.id===id)
     if(!row||row.locked)return {ok:false,reason:"RECOVERY / NAVIGATION KEY IS FIXED"}
     if(!safeChord(key,modifiers))return {ok:false,reason:"RESERVED OR UNSUPPORTED KEY"}
@@ -109,6 +122,7 @@ function preview(id,key,modifiers,overrides){
     return {ok:true,share:peers.length>0,chord:chordLabel(key,modifiers),peers:peers.map(r=>r.label),cycleOrder:candidate.cycleOrder}
 }
 function binding(key,modifiers,overrides){
+    var c=normalizeChord(key,modifiers);key=c.key;modifiers=c.modifiers;
     var matches=rows(overrides).filter(r=>!r.locked&&r.key===key&&r.modifiers===modifiers).sort((a,b)=>Number(a.customized)-Number(b.customized))
     if(!matches.length)return null
     var first=matches[0]
@@ -144,4 +158,4 @@ function within(item,owner) {
     while(node&&depth++<64){if(node===owner)return true;node=node.parent}
     return false
 }
-if(typeof module!=="undefined")module.exports={binding,allowsRepeat,nextTool,protectedEditorFocus,within,defaults,rows,preview,safeChord,chordLabel,Shift,Control,Alt,Delete}
+if(typeof module!=="undefined")module.exports={binding,allowsRepeat,nextTool,protectedEditorFocus,within,defaults,rows,preview,safeChord,chordLabel,normalizeChord,Shift,Control,Alt,Delete}

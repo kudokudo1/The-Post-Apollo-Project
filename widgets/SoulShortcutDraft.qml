@@ -12,6 +12,7 @@ QtObject {
     readonly property string settingsLifetime:"SESSION ONLY"
     function preview(id,key,modifiers){return Policy.preview(id,key,modifiers,overrides);}
     function rebind(id,key,modifiers,share=false){
+        const c=Policy.normalizeChord(key,modifiers);key=c.key;modifiers=c.modifiers;
         const plan=preview(id,key,modifiers);
         if(!plan.ok){notice=plan.reason;return false;}
         if(plan.unchanged){notice="UNCHANGED";return true;}

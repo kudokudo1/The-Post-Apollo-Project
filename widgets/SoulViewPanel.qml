@@ -9,6 +9,11 @@ Item{
     required property var workspace
     signal closeRequested()
     property bool gridSettings:false
+    readonly property var shortcutRows:workspace.draft.shortcutDraft.rows
+    function shortcutHint(id){
+        const ids={rotate:"rotate-view",zoomIn:"zoom-in",zoomOut:"zoom-out",zoom:"zoom-actual",fitScreen:"zoom-fit",reset:"zoom-reset"};
+        return shortcutRows.find(r=>r.id===ids[id])?.chord??"";
+    }
     clip:true
     Rectangle{anchors.fill:parent;color:Colors.black;opacity:.98}
     PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:1}
@@ -40,8 +45,9 @@ Item{
                             objectName:"soulView_"+parent.modelData.id
                             textOnly:true;labelFontSize:10;bordered:false
                             readonly property bool checkable:["scroll","selection","selectionLauncher","transform","text","object","grid","ruler","border","margin","safety"].includes(parent.modelData.id)
-                            labelText:(checkable?(selected?"✓  ":"□  "):"")+(parent.modelData.label===undefined?"":parent.modelData.id==="zoom"?("Zoom: "+Math.round(panel.viewport.zoom*100)+"%"):parent.modelData.label+(parent.modelData.unavailable?" // UNAVAILABLE":""))
-                            enabled:!parent.modelData.unavailable&&parent.modelData.id!=="zoom"
+                            readonly property string hotkeyHint:panel.shortcutHint(parent.modelData.id)
+                            labelText:(checkable?(selected?"✓  ":"□  "):"")+(parent.modelData.label===undefined?"":parent.modelData.id==="zoom"?("Zoom: "+Math.round(panel.viewport.zoom*100)+"%"):parent.modelData.label+(parent.modelData.unavailable?" // UNAVAILABLE":""))+(hotkeyHint?"   "+hotkeyHint:"")
+                            enabled:!parent.modelData.unavailable
                             selected:parent.modelData.id==="scroll"?panel.workspace.canvasScrollbars:parent.modelData.id==="selection"?panel.viewport.selectionBorderVisible:parent.modelData.id==="grid"?panel.viewport.displayGrid:parent.modelData.id==="border"?panel.viewport.canvasBorderVisible:parent.modelData.id==="gridSettings"?panel.gridSettings:false
                             activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
                             function activate(){

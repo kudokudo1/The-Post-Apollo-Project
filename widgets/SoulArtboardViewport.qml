@@ -2,6 +2,7 @@ import QtQuick
 import "../components"
 import "SoulTransparencyPaint.js" as Guide
 import "SoulViewGeometry.js" as ViewGeometry
+import "SoulShortcutPolicy.js" as Shortcuts
 import "SoulArtworkSamplePolicy.js" as Sample
 import "SoulSparseRegionPolicy.js" as Sparse
 import "SoulMergeTilePolicy.js" as MergeTile
@@ -446,6 +447,7 @@ Flickable{
         if(id==="rotate")return rotateView();
         if(id==="zoomIn")return zoomCenter(zoom*1.25);
         if(id==="zoomOut")return zoomCenter(zoom/1.25);
+        if(id==="zoom")return zoomCenter(1);
         if(id==="fitScreen"){fitDocument();setPan(doc.documentWidth/2-(width/2-originScreenX)/zoom,doc.documentHeight/2-(height/2-originScreenY)/zoom);return true;}
         if(id==="reset"){doc.cameraRotation=0;zoomCenter(1);centerSelected();publishPaintCamera(true);return true;}
         if(id==="fitNavigator"){const board=doc.selectedBoard;if(!board)return false;const b=ViewGeometry.bounds(doc.boardWidth(board),doc.boardHeight(board),viewRotation);zoomCenter(Math.min(width/b.width,height/b.height));centerSelected();return true;}
@@ -469,16 +471,17 @@ Flickable{
         if((doc.pendingBlend||sampleBinding?.action==="blend-brush")&&event.key===Qt.Key_Escape){view.cancelBlend();doc.notice="";event.accepted=true;return;}
         if(doc.transformDraft&&event.key===Qt.Key_Escape){view.cancelTransformCapture();event.accepted=true;return;}
         if(doc.transformDraft&&event.key===Qt.Key_Return){doc.applyTransform();event.accepted=true;return;}
-        if(view.toolShortcutHandler&&view.toolShortcutHandler(event))return;
-        if(!view.toolShortcutHandler&&event.modifiers===Qt.NoModifier&&event.key===Qt.Key_R){if(!event.isAutoRepeat)view.rotateView();event.accepted=true;return;}
+        if(view.toolShortcutHandler){view.toolShortcutHandler(event);return;}
+        const viewEntry=Shortcuts.binding(event.key,event.modifiers,{});
+        if(viewEntry?.kind==="view"&&["rotateView","zoomIn","zoomOut","fitScreen","reset","zoom"].includes(viewEntry.action)){
+            if(!event.isAutoRepeat)view.cameraCommand(viewEntry.action==="rotateView"?"rotate":viewEntry.action);
+            event.accepted=true;return;
+        }
         if(!view.toolShortcutHandler&&event.modifiers===(Qt.ControlModifier|Qt.ShiftModifier)&&event.key===Qt.Key_Z){view.redoEdit();event.accepted=true;return;}
         if(event.modifiers===Qt.ControlModifier){
             if(!view.toolShortcutHandler&&event.key===Qt.Key_Z){view.undoEdit();event.accepted=true;return;}
             if(!view.toolShortcutHandler&&event.key===Qt.Key_Y){view.redoEdit();event.accepted=true;return;}
             if(!view.toolShortcutHandler&&event.key===Qt.Key_D&&!doc.pendingStroke&&!view.draggingBoard){view.deselectRegion();event.accepted=true;return;}
-            if(event.key===Qt.Key_Plus||event.key===Qt.Key_Equal){view.zoomCenter(view.zoom*1.25);event.accepted=true;}
-            else if(event.key===Qt.Key_Minus){view.zoomCenter(view.zoom/1.25);event.accepted=true;}
-            else if(event.key===Qt.Key_0){view.zoomCenter(1);event.accepted=true;}
         }
     }
     SoulSkyGuideReader{id:astro;objectName:"soulAstroGuideReader";guide:["fixed","live"].includes(view.doc.selectedBoard?.skyGuide?.mode)?view.doc.selectedBoard.skyGuide:null;sampling:view.visible&&!!guide&&!view.doc.selectedBoard?.metadata?.paperColor}

@@ -13,6 +13,43 @@ Item {
     signal artboardRequested(bool on)
     signal editorRequested(bool on)
     signal closeRequested()
+    property string placingKind:""
+    property var placingId:null
+    property var placementPreview:null
+    readonly property var placementRails:[dropTop1,dropTop2,dropLeftOuter,dropLeftInner,dropRightInner,dropRightOuter]
+    function beginPlacement(kind,id){
+        if(placingKind||editorOpen||artboardOpen||helpOpen)return false;
+        if(kind==="pane"&&!draft.validPane(id)||kind==="tool"&&!draft.tool(id)||!["pane","tool"].includes(kind))return false;
+        placingKind=kind;placingId=id;placementPreview=null;return true;
+    }
+    function updatePlacement(point){
+        if(!placingKind)return false;
+        for(const rail of placementRails){
+            if(!rail.visible||rail.width<=0||rail.height<=0)continue;
+            const q=mapToItem(rail,point.x,point.y);
+            if(q.x<0||q.y<0||q.x>=rail.width||q.y>=rail.height)continue;
+            const plan=rail.proposed(placingKind,placingId,q);
+            if(!plan){placementPreview=null;return false;}
+            const xy=rail.mapToItem(root,plan.x,plan.y);
+            placementPreview=Object.assign({},plan,{x:xy.x,y:xy.y});
+            return true;
+        }
+        placementPreview=null;return false;
+    }
+    function cancelPlacement(){placingKind="";placingId=null;placementPreview=null;}
+    function finishPlacement(point){
+        updatePlacement(point);
+        const plan=placementPreview;cancelPlacement();
+        if(!plan)return false;
+        return plan.kind==="pane"?draft.movePane(plan.id,plan.railId,plan.index):draft.moveTool(plan.id,plan.railId,plan.index);
+    }
+    Rectangle{
+        objectName:"soulPlacementPreview"
+        z:1000;visible:root.placementPreview!==null
+        x:root.placementPreview?.x??0;y:root.placementPreview?.y??0
+        width:root.placementPreview?.width??0;height:root.placementPreview?.height??0
+        color:Colors.black;opacity:.15
+    }
     readonly property int gap:5
     function raw(id){return draft.visibleRail(id)?draft.extent(id):0;}
     function gapFor(size){return size>0?gap:0;}
@@ -46,27 +83,33 @@ Item {
         else if(id==="show-all")draft.showAll();
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-1";draft:root.draft;x:0;y:0;width:root.width;height:root.upper1;visible:height>0
+        id:dropTop1
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-1";draft:root.draft;placementHost:root;x:0;y:0;width:root.width;height:root.upper1;visible:height>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-2";draft:root.draft;x:0;y:root.upper1+root.gapFor(root.upper1);width:root.width;height:root.upper2;visible:height>0
+        id:dropTop2
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-2";draft:root.draft;placementHost:root;x:0;y:root.upper1+root.gapFor(root.upper1);width:root.width;height:root.upper2;visible:height>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-outer";draft:root.draft;x:0;y:root.verticalStart;width:root.lo;height:root.bodyHeight;visible:width>0
+        id:dropLeftOuter
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-outer";draft:root.draft;placementHost:root;x:0;y:root.verticalStart;width:root.lo;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-inner";draft:root.draft;x:root.lo+root.gapFor(root.lo);y:root.verticalStart;width:root.li;height:root.bodyHeight;visible:width>0
+        id:dropLeftInner
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-inner";draft:root.draft;placementHost:root;x:root.lo+root.gapFor(root.lo);y:root.verticalStart;width:root.li;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-outer";draft:root.draft;x:root.width-root.ro;y:root.verticalStart;width:root.ro;height:root.bodyHeight;visible:width>0
+        id:dropRightOuter
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-outer";draft:root.draft;placementHost:root;x:root.width-root.ro;y:root.verticalStart;width:root.ro;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-inner";draft:root.draft;x:root.width-root.ro-root.gapFor(root.ro)-root.ri;y:root.verticalStart;width:root.ri;height:root.bodyHeight;visible:width>0
+        id:dropRightInner
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-inner";draft:root.draft;placementHost:root;x:root.width-root.ro-root.gapFor(root.ro)-root.ri;y:root.verticalStart;width:root.ri;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulRailBoundary{railId:"upper-1";workspace:root;horizontalRail:true;direction:1;x:0;y:root.upper1;width:root.width;height:root.gap;visible:root.upper1>0}

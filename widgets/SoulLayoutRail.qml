@@ -1,24 +1,72 @@
 import QtQuick
 import "../components"
 import "SoulToolPacking.js" as Packing
+import "SoulRailGeometry.js" as Geometry
 
 Item {
     id:rail
     objectName:"soulRail_"+railId
     required property string railId
     required property var draft
+    property var placementHost:null
     readonly property bool horizontal:draft.rail(railId).horizontal
     readonly property var toolIds:draft.toolsFor(railId)
     property var activeToolIds:[]
     signal toolRequested(string id)
     readonly property bool hasPanes:draft.visiblePanes(railId).length>0
     readonly property bool hasSpecial:railId==="right-outer"&&!horizontal
-    readonly property real desiredToolLength:horizontal?toolIds.reduce((sum,id)=>sum+(rail.draft.tool(id).glyph?28:64)+2,0)+4:toolIds.length*26+4
-    readonly property real toolLength:toolIds.length===0?0:(hasPanes||hasSpecial)?Math.min(desiredToolLength,(horizontal?width:height)*.45):(horizontal?width:height)
-    readonly property int separation:(hasPanes||hasSpecial)&&toolLength>0?3:0
-    readonly property real specialStart:toolLength+separation
-    readonly property real specialLength:hasSpecial?Math.max(0,Math.min(240,(height-specialStart)*(hasPanes?.32:1))):0
-    readonly property real paneStart:specialStart+specialLength+(hasPanes&&specialLength>0?3:0)
+    readonly property var geometry:Geometry.railGeometry(horizontal,width,height,toolIds,draft.visiblePanes(railId),hasSpecial,id=>draft.tool(id))
+    readonly property real desiredToolLength:geometry.desired
+    readonly property real toolLength:geometry.toolLength
+    readonly property real separation:geometry.separation
+    readonly property real specialStart:geometry.specialStart
+    readonly property real specialLength:geometry.specialLength
+    readonly property real paneStart:geometry.paneStart
+    function proposed(kind,id,point){
+        const paneIds=draft.panePlacements[railId].filter(v=>kind!=="pane"||v!==id);
+        const tools=toolIds.filter(v=>kind!=="tool"||v!==id);
+        const visible=paneIds.filter(v=>draft.paneVisible(v));
+        let index=0;
+        if(kind==="pane"){
+            const axis=horizontal?point.x:point.y;
+            index=paneIds.length;
+            for(const existing of visible){
+                const i=stack.ids.indexOf(existing);
+                const center=(horizontal?stack.x:stack.y)+stack.startAt(i)+stack.lengthAt(i)/2;
+                if(axis<center){index=paneIds.indexOf(existing);break;}
+            }
+            paneIds.splice(index,0,id);
+        }else{
+            const axis=horizontal?point.x+viewport.contentX:point.y+viewport.contentY;
+            let pos=toolbar.inset;
+            index=tools.length;
+            for(let i=0;i<tools.length;i++){
+                const size=horizontal?(draft.tool(tools[i]).glyph?28:64):24;
+                if(axis<pos+size/2){index=i;break;}
+                pos+=size+2;
+            }
+            tools.splice(index,0,id);
+        }
+        const panes=paneIds.filter(v=>draft.paneVisible(v));
+        const g=Geometry.railGeometry(horizontal,width,height,tools,panes,hasSpecial,v=>draft.tool(v));
+        if(kind==="pane"){
+            const start=horizontal?g.toolLength+g.separation:g.paneStart;
+            const q=Geometry.paneGeometry(panes,Math.max(0,(horizontal?width:height)-start),v=>draft.fixedPaneExtent(v),v=>draft.weight(v));
+            const i=panes.indexOf(id),length=q.sizes[i];
+            if(!Number.isFinite(length)||length<12)return null;
+            return {kind:kind,id:id,railId:railId,index:index,x:horizontal?start+q.starts[i]:0,y:horizontal?0:start+q.starts[i],width:horizontal?length:width,height:horizontal?height:length};
+        }
+        const cross=horizontal?height:width,inset=cross<20?1:2;
+        const overflow=(horizontal?g.desired-6:tools.length*26-2)>g.toolLength-2*inset;
+        const gutter=overflow&&cross>=16+17+2*inset?17:0;
+        const available=cross-2*inset-gutter;
+        const offset=tools.slice(0,index).reduce((sum,v)=>sum+(horizontal?(draft.tool(v).glyph?28:64):24)+2,0);
+        const axisSize=horizontal?(draft.tool(id).glyph?28:64):24;
+        if(available<16||g.toolLength<axisSize+2*inset)return null;
+        const extent=horizontal?g.desired-6:tools.length*26-2;
+        const scroll=Math.max(0,Math.min(extent-(g.toolLength-2*inset),horizontal?viewport.contentX:viewport.contentY));
+        return {kind:kind,id:id,railId:railId,index:index,x:horizontal?inset+offset-scroll:inset,y:horizontal?inset:inset+offset-scroll,width:horizontal?axisSize:available,height:horizontal?available:axisSize};
+    }
     clip:true
     Rectangle{anchors.fill:parent;color:Colors.dark;opacity:.68}
     PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:.7}
@@ -62,6 +110,21 @@ Item {
                     height:rail.horizontal?viewport.height:24
                     active:width>=16&&height>=16
                     visible:rail.horizontal?Packing.complete(x,width,viewport.contentX,viewport.width):Packing.complete(y,height,viewport.contentY,viewport.height)
+                    DragHandler{
+                        id:toolDrag
+                        objectName:"soulRailPlacementDrag_"+key.modelData
+                        enabled:!!rail.placementHost;target:null
+                        acceptedButtons:Qt.LeftButton
+                        onActiveChanged:{
+                            if(active){
+                                if(rail.placementHost.beginPlacement("tool",key.modelData))
+                                    rail.placementHost.updatePlacement(key.mapToItem(rail.placementHost,centroid.position.x,centroid.position.y));
+                            }else if(rail.placementHost.placingKind==="tool"&&rail.placementHost.placingId===key.modelData)
+                                rail.placementHost.finishPlacement(key.mapToItem(rail.placementHost,centroid.position.x,centroid.position.y));
+                        }
+                        onActiveTranslationChanged:if(active)rail.placementHost.updatePlacement(key.mapToItem(rail.placementHost,centroid.position.x,centroid.position.y))
+                        onCanceled:if(rail.placementHost.placingKind==="tool")rail.placementHost.cancelPlacement()
+                    }
                     sourceComponent:modelData==="help"?helpButton:modeButton
                     Component{
                         id:modeButton
@@ -110,7 +173,8 @@ Item {
         sourceComponent:SoulRightOuterTools{}
     }
     SoulPaneStack{
-        railId:rail.railId;draft:rail.draft;horizontal:rail.horizontal
+        id:stack
+        railId:rail.railId;draft:rail.draft;horizontal:rail.horizontal;placementHost:rail.placementHost
         x:rail.horizontal?rail.toolLength+rail.separation:0
         y:rail.horizontal?0:rail.paneStart
         width:rail.horizontal?Math.max(0,rail.width-x):rail.width

@@ -27,6 +27,8 @@ on:
       - "tests/time/test_clock_settings_compact_contract.py"
       - "tests/time/test_clock_auto_event_triggers_contract.py"
       - "tests/time/test_clock_auto_check_dedup_contract.py"
+      - "tests/time/test_clock_login_sync.py"
+      - "widgets/TimeResyncAuthW.qml"
       - "shell.qml"
       - "tests/time/test_clock_resync_popup_contract.py"
       - ".github/workflows/clock-time-settings-contracts.yml"
@@ -50,6 +52,8 @@ on:
       - "tests/time/test_clock_settings_compact_contract.py"
       - "tests/time/test_clock_auto_event_triggers_contract.py"
       - "tests/time/test_clock_auto_check_dedup_contract.py"
+      - "tests/time/test_clock_login_sync.py"
+      - "widgets/TimeResyncAuthW.qml"
       - "shell.qml"
       - "tests/time/test_clock_resync_popup_contract.py"
       - ".github/workflows/clock-time-settings-contracts.yml"
@@ -69,7 +73,8 @@ jobs:
             tests/time/test_clock_settings_submodes_contract.py \
             tests/time/test_clock_settings_compact_contract.py \
             tests/time/test_clock_auto_event_triggers_contract.py \
-            tests/time/test_clock_auto_check_dedup_contract.py
+            tests/time/test_clock_auto_check_dedup_contract.py \
+            tests/time/test_clock_login_sync.py
       - name: Check bounded visual calibration policy
         run: |
           node <<'JS'

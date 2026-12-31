@@ -74,6 +74,7 @@ PanelWindow {
             if (isRegistered) {
                 TimeSettings.launchResyncAfterAgentReady(true);
                 TimeSettings.launchTimezoneAfterAgentReady(true);
+                TimeSettings.launchNtpAfterAgentReady(true);
                 MemoryOperation.agentReady();
             }
         }
@@ -91,6 +92,7 @@ PanelWindow {
             if (isRegistered) {
                 TimeSettings.launchResyncAfterAgentReady(true);
                 TimeSettings.launchTimezoneAfterAgentReady(true);
+                TimeSettings.launchNtpAfterAgentReady(true);
                 MemoryOperation.agentReady();
             }
         }
@@ -141,7 +143,9 @@ PanelWindow {
 
             GohuText {
                 width: parent.width
-                text: "SYSTEM // AUTHORIZATION"
+                text: TimeSettings.ntpWorking || TimeSettings.ntpAuthPending ? "SYSTEM // ENABLE NTP"
+                      : TimeSettings.loginSyncAuth && TimeSettings.resyncStatus === "working" ? "LOGIN // TIME SYNC"
+                      : "SYSTEM // AUTHORIZATION"
                 color: Colors.magenta
                 font.pixelSize: 15
             }

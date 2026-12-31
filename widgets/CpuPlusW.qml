@@ -1023,9 +1023,13 @@ PanelWindow {
     readonly property int fullWidthBudget: Math.max(1,
         (screen ? screen.width : 2560) - 2 - rcaFullscreenGutter)
     implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width
-    implicitHeight: sizeTick === 100
+    readonly property int chassisSurfaceHeight: sizeTick === 100
         ? Math.min(Math.max(1, screen ? screen.height : 1440), fullscreenHeightBudget)
         : normalSize.height
+    // Full instrument center sits on the existing 34px header plane. Its
+    // top exceeds the old surface by 9px; keep another 3px for the rim.
+    readonly property int instrumentTopReservation: Math.max(0, Math.ceil((100-34)/2-12-12+3))
+    implicitHeight: Math.min(Math.max(1,screen?.height??1440),chassisSurfaceHeight+instrumentTopReservation)
     readonly property var managedSizeIds: ["compact", "standard", "large", "fullscreen"]
     readonly property var sizeTicks: [0, 33, 67, 100]
     // Stay inside the regular viewport through 99%. FULL retains its
@@ -1106,7 +1110,7 @@ PanelWindow {
         id:placement
         widgetId:"cpu";geometryStore:cpuPlusWindow.geometryStore;outputScreen:cpuPlusWindow.screen;open:cpuPlusWindow.menuOpen
         movable:cpuPlusWindow.sizeTick!==100
-        footprint:({width:cpuPlusWindow.implicitWidth,height:cpuPlusWindow.implicitHeight})
+        footprint:({width:cpuPlusWindow.implicitWidth,height:cpuPlusWindow.chassisSurfaceHeight})
         usableArea:cpuPlusWindow.screen?({x:0,y:0,width:cpuPlusWindow.screen.width-cpuPlusWindow.rcaFullscreenGutter,height:Math.max(1,cpuPlusWindow.screen.height-(cpuPlusWindow.sizeTick===100?0:cpuPlusWindow.respectedDockTop))}):null
         useDockAnchor:cpuPlusWindow.sizeTick!==100;launcherOutput:cpuPlusWindow.launcherOutput;launcherFace:cpuPlusWindow.launcherFace
         defaultOrigin:Qt.point((cpuPlusWindow.screen?.width??2560)-cpuPlusWindow.chassisRightMargin-cpuPlusWindow.implicitWidth,-3)
@@ -1121,7 +1125,9 @@ PanelWindow {
     // Keep the established CPU++ right-edge position. Growing the chassis
     // now expands it leftward into the available DP-5 workspace.
     margins {
-        top: placement.top
+        // Negative local margin is harmless within the real top dock
+        // reservation; only clamp when the physical screen edge is reached.
+        top: Math.max(-cpuPlusWindow.rcaTopReservation, placement.top-cpuPlusWindow.instrumentTopReservation)
         right: Math.max(0,(screen?.width??2560)-implicitWidth-placement.left)
     }
 
@@ -1129,6 +1135,20 @@ PanelWindow {
     surfaceFormat.opaque: false
     focusable: !relationshipFocusModeActive || relationshipFocused
     visible: menuOpen
+    // The transparent top extension must not intercept the dock outside the
+    // instrument. Preserve the original surface input region below it.
+    mask: Region {
+        x:0; y:cpuPlusWindow.instrumentTopReservation
+        width:cpuPlusWindow.menuOpen?cpuPlusWindow.width:0
+        height:Math.max(0,cpuPlusWindow.height-y)
+        Region {
+            readonly property point origin:Qt.point(modeRail.x+cpuPlusFluoroscope.x,modeRail.y+cpuPlusFluoroscope.y)
+            x:Math.floor(origin.x); y:Math.max(0,Math.floor(origin.y))
+            width:cpuPlusWindow.menuOpen?Math.ceil(cpuPlusFluoroscope.width):0
+            height:Math.max(0,Math.ceil(Math.min(cpuPlusWindow.instrumentTopReservation-origin.y,cpuPlusFluoroscope.height)))
+            intersection:Intersection.Combine
+        }
+    }
 
     // ============================================================
     // OUTER CHASSIS GLOW
@@ -1141,7 +1161,9 @@ PanelWindow {
         anchors.fill: parent
         anchors.margins: 12
         // Fullscreen frame ends at screen.height-visualBottomGap.
-        // Top margin stays 12 so the original visual y9 never moves.
+        // Preserve the existing physical frame top by paying for overflow in
+        // the transparent surface margin, not the chassis.
+        anchors.topMargin: 12 + cpuPlusWindow.instrumentTopReservation
         anchors.bottomMargin: cpuPlusWindow.chassisBottomInset
 
         fillVisible: false
@@ -1165,8 +1187,9 @@ PanelWindow {
     Rectangle {
         id: modeRail
 
-        // Extra vertical room restores the header inset and separates the divider.
-        height: 198
+        // Restore canonical divider-to-body gap; the actual instrument has
+        // its own horizontal seat, not an old empty vertical rail reservation.
+        height: modeButtonRow.y + modeButtonRow.height + 8
 
         anchors.left: parent.left
         anchors.right: parent.right
@@ -1174,7 +1197,7 @@ PanelWindow {
 
         anchors.leftMargin: 12
         anchors.rightMargin: 12
-        anchors.topMargin: 12
+        anchors.topMargin: 12 + cpuPlusWindow.instrumentTopReservation
 
         // Swapped with the CPU++ native control panel.
         color: Colors.dark
@@ -1260,7 +1283,7 @@ PanelWindow {
             x: 0
             y: -8
             width: modeRail.width
-            height: cpuPlusWindow.height - 4 - cpuPlusWindow.chassisBottomInset
+            height: cpuPlusWindow.height - 4 - cpuPlusWindow.instrumentTopReservation - cpuPlusWindow.chassisBottomInset
             z: 20
             fillVisible: false
             borderVisible: false
@@ -1323,8 +1346,8 @@ PanelWindow {
         }
 
         // Header extras reserves one actual instrument width in its normal
-        // 34px control row. The unmodified F37+T7A artwork extends down into
-        // the already-reserved rail, not over neighboring header keys.
+        // 34px control row. The unchanged F37+T7A artwork centers on that
+        // plane and intentionally protrudes above the visible chassis.
         Item {
             id: cpuHeaderExtras
             objectName: "cpuHeaderFluoroscopeSeat"
@@ -1350,7 +1373,7 @@ PanelWindow {
                 return cpuHeaderExtras.mapToItem(modeRail,0,0);
             }
             x: seatOrigin.x
-            y: seatOrigin.y
+            y: seatOrigin.y + cpuHeaderExtras.height/2 - height/2
             width: cpuHeaderExtras.width
             height: width*100/186
             visible: cpuHeaderExtras.visible
@@ -1380,11 +1403,13 @@ PanelWindow {
 
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.bottom: parent.bottom
+            anchors.top: parent.top
 
             anchors.leftMargin: 8
-            anchors.rightMargin: 8
-            anchors.bottomMargin: 8
+            // The right header instrument overlaps this y band; give it a
+            // distinct horizontal column instead of lowering every mode.
+            anchors.rightMargin: Math.max(8, modeRail.width-cpuPlusFluoroscope.x+8)
+            anchors.topMargin: cpuChrome.y + cpuChrome.managedBodyTop
 
             height: 58
             spacing: 8
@@ -1567,7 +1592,7 @@ PanelWindow {
                         // source-attached glow as an independent child.
                         Item {
                             id: modeCaptionSlot
-                            width: modeCaption.implicitWidth
+                            width: Math.min(Math.max(0,modeButton.width-4),modeCaption.implicitWidth)
                             height: modeCaption.implicitHeight
                             anchors.horizontalCenter: parent.horizontalCenter
                             clip: false
@@ -1575,6 +1600,11 @@ PanelWindow {
                             QuietText {
                                 id: modeCaption
                                 anchors.centerIn: parent
+                                width: parent.width
+                                horizontalAlignment: Text.AlignHCenter
+                                elide: Text.ElideRight
+                                fontSizeMode: Text.HorizontalFit
+                                minimumPixelSize: 8
 
                                 text: modelData.displayName || modelData.name
                                 font.pixelSize: 10

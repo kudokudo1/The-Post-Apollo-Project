@@ -28,7 +28,7 @@ class CpuPlusIdEditorContracts(unittest.TestCase):
     def test_existing_three_column_geometry_and_main_mode_untouched(self):
         for snippet in ("property int sizeTick: 33",
                         "{ width: 1000, height: 834 }",
-                        "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width", "implicitHeight: sizeTick === 100",
+                        "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width", "readonly property int chassisSurfaceHeight: sizeTick === 100",
                         "width: 390", "width: 260",
                         "name: \"ID MANAGEMENT\"",
                         "id: idManagementOverviewPane",

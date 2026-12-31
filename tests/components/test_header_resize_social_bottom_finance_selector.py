@@ -72,7 +72,7 @@ for screen_width in (800, 1280, 1920, 2560, 3840):
     right = 1 + gutter
     assert screen_width - width - right == 1
     assert right - 1 == gutter
-assert "top: placement.top" in cpu
+assert "top: Math.max(-cpuPlusWindow.rcaTopReservation, placement.top-cpuPlusWindow.instrumentTopReservation)" in cpu
 assert "readonly property int chassisBottomInset:" in cpu
 assert "? Math.max(0, visualBottomGap - 3) : 12" in cpu
 for pane in ("background", "sharedInstrumentPane", "targetPane", "actuatorPane"):
@@ -81,7 +81,8 @@ for pane in ("background", "sharedInstrumentPane", "targetPane", "actuatorPane")
 assert cpu.count("anchors.bottomMargin: cpuPlusWindow.chassisBottomInset")==4
 assert "readonly property int fullscreenHeightBudget:" in cpu
 assert "visualBottomY + chassisBottomInset + 3" in cpu
-assert "implicitHeight: sizeTick === 100" in cpu
+assert "readonly property int chassisSurfaceHeight: sizeTick === 100" in cpu
+assert "chassisSurfaceHeight+instrumentTopReservation" in cpu
 assert "Math.min(Math.max(1, screen ? screen.height : 1440), fullscreenHeightBudget)" in cpu
 assert ": normalSize.height" in cpu
 assert "readonly property int panelHeight: sizeTick === 100 ? heightBudget : normalSize.height" in git

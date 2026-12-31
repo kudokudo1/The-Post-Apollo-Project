@@ -20,6 +20,25 @@ Item {
     readonly property string bluetoothName:ReadPolicy.savedBluetoothDeviceName(bluetoothAddress,observedBluetoothDevices)
     readonly property var selectedWifiSignal:!!selected&&selected.type==="wifi"&&selected.active===true&&observedWifiNetwork?.connected===true&&(observedWifiNetwork.nmSettings??[]).some(p=>String(p.uuid??"")===selected.id)?observedWifiNetwork.signalStrength:undefined
     property string currentTab:"general"
+    readonly property bool navigationTabs:!!selected&&!creatingHidden&&!trashMode
+    readonly property bool navigationList:list.visible
+    readonly property bool navigationSelection:navigationList&&navigationIndex>=0
+    property int navigationIndex:-1
+    function cycleNavigationTab(delta){
+        if(!navigationTabs||!tabRows.length)return;
+        const i=tabRows.findIndex(row=>row.id===currentTab);
+        currentTab=tabRows[(Math.max(0,i)+delta+tabRows.length)%tabRows.length].id;editScroll.contentY=0;
+    }
+    function moveNavigationList(delta){
+        if(!navigationList||!list.count)return;
+        navigationIndex=Math.max(0,Math.min(list.count-1,navigationIndex<0?(delta<0?list.count-1:0):navigationIndex+delta));
+        list.currentIndex=navigationIndex;list.positionViewAtIndex(navigationIndex,ListView.Contain);
+    }
+    function activateNavigationList(){
+        if(!navigationSelection||owner.busy||owner.outcomeUnknown)return;
+        const row=filteredProfiles()[navigationIndex];if(row)select(row);
+    }
+    onNavigationListChanged:navigationIndex=-1
     property var extraDraft:({})
     property bool vpnWanted:false
     property bool macsecUseEap:false
@@ -167,6 +186,7 @@ Item {
                 width:list.width;height:32;spacing:2
                 NetworkFavoriteButton{id:savedFavorite;objectName:"networkSavedFavorite_"+savedRow.index;favoriteStore:pane.favoriteStore;favoriteKey:pane.owner.profiles.filter(r=>r.id===savedRow.modelData.id).length===1?FavoritePolicy.profileKey(savedRow.modelData.id):"";motionActive:list.visible&&savedRow.y+savedRow.height>list.contentY&&savedRow.y<list.contentY+list.height}
                 ModeButton{objectName:"networkSavedProfile_"+savedRow.index;width:Math.max(0,parent.width-savedFavorite.width-parent.spacing-12);height:32;textOnly:true;bordered:true
+                    keyboardActive:pane.navigationIndex===savedRow.index;keyboardSelected:keyboardActive
                     labelText:savedRow.modelData.name+"  //  "+(savedRow.modelData.accessPoint?"HOTSPOT / ":"")+(savedRow.modelData.active?"ACTIVE":savedRow.modelData.security)
                     interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown;onTriggered:pane.select(savedRow.modelData)}
             }

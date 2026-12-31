@@ -14,11 +14,6 @@ ActionButton {
     acceptedButtons: Qt.LeftButton
     property bool useStandardActionFace: false
     redActionFace: !useStandardActionFace && !normalFace && Qt.colorEqual(accentColor, Colors.red)
-    // A destructive affordance keeps its ordinary face and actual state
-    // colors, but the red chassis halo must stay on its perimeter, not
-    // flood the dark idle face as a broad filled shadow.
-    washSafePerimeter: true
-    wideGlowEnabled: false
     // Preserve caller-owned two-step confirmation text (e.g. TASKS YES).
     property string confirmationLabel: ""
     label: confirmationLabel

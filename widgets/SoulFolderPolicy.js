@@ -82,3 +82,59 @@ function rows(board,layers){
     }
     visit("",0);return result;
 }
+
+// Group the exact selected hierarchy roots. Existing marks, settings and
+// folder subtrees are never copied or flattened. The new group occupies
+// the first selected member's compositing position (normal folder policy).
+function groupState(board){
+    return {layers:(board.layers??[]).map(l=>({id:l.id,parent:l.folderId??null})),
+            folders:(board.layerFolders??[]).map(f=>({id:f.id,parent:f.parentId??""}))};
+}
+function groupPlan(board,ids,serial){
+    const ls=board.layers??[],fs=board.layerFolders??[],fail=reason=>({ok:false,reason:reason});
+    if(fs.length>=64||!Number.isInteger(serial)||serial<1||serial>=1000000000)return fail("FOLDER LIMIT");
+    const id="folder-"+serial;if(fs.some(f=>f.id===id))return fail("FOLDER ID CHANGED");
+    const unfolded=Object.assign({},board,{layerFolders:fs.map(f=>Object.assign({},f,{collapsed:false}))});
+    const ordered=rows(unfolded,ls),selected=new Set(ids);
+    if(ids.some(v=>!ordered.some(r=>r.id===v)))return fail("SELECTION CHANGED");
+    const roots=ordered.filter(r=>selected.has(r.id)&&!(folderPath(board,r.kind==="folder"?r.parentId??"":r.folderId??"")??[]).some(f=>selected.has(f.id)));
+    const paths=roots.map(r=>folderPath(board,r.kind==="folder"?r.parentId??"":r.folderId??""));
+    if(paths.some(p=>!p))return fail("INVALID FOLDER PATH");
+    let parent="";
+    if(paths.length){for(let i=0;i<paths[0].length;i++){if(paths.every(p=>p[i]?.id===paths[0][i].id))parent=paths[0][i].id;else break;}}
+    if(folderLocked(board,parent))return fail("DESTINATION FOLDER LOCKED");
+    const movedFolders=fs.filter(f=>roots.some(r=>r.kind==="folder"&&(f.id===r.id||(folderPath(board,f.parentId??"")??[]).some(p=>p.id===r.id))));
+    const movedLayers=ls.filter(l=>roots.some(r=>r.kind==="layer"?l.id===r.id:(ancestors(board,l)??[]).some(f=>f.id===r.id)));
+    if(movedFolders.some(f=>folderLocked(board,f.id))||movedLayers.some(l=>locked(board,l)))return fail("SELECTED CONTENT OR FOLDER LOCKED");
+    if(movedLayers.some(l=>l.storageType==="perspective3d"))return fail("PERSPECTIVE SCENE GROUPING NOT SUPPORTED");
+    const folder={id:id,name:"Folder "+serial,parentId:parent,collapsed:false,visible:true,locked:false,opacity:100,blendMode:"normal"};
+    const rootIds=new Set(roots.map(r=>r.id)),newFolders=fs.map(f=>rootIds.has(f.id)?Object.assign({},f,{parentId:id}):f).concat([folder]);
+    let newLayers=ls.map(l=>rootIds.has(l.id)?Object.assign({},l,{folderId:id}):l);
+    // For mixed-parent selections the rendered tree may differ from raw
+    // storage order. Keep the selected items in their actual prior tree order.
+    if(paths.some(p=>(p[p.length-1]?.id??"")!==parent)){
+        const movedIds=new Set(movedLayers.map(l=>l.id)),selectedOrder=ordered.filter(r=>r.kind==="layer"&&movedIds.has(r.id)).map(r=>newLayers.find(l=>l.id===r.id));
+        const first=newLayers.findIndex(l=>movedIds.has(l.id));
+        newLayers=newLayers.filter(l=>!movedIds.has(l.id));if(first>=0)newLayers.splice(first,0,...selectedOrder);
+    }
+    const next=Object.assign({},board,{layers:newLayers,layerFolders:newFolders});
+    if(newFolders.some(f=>!folderPath(next,f.id))||newLayers.some(l=>!ancestors(next,l)))return fail("FOLDER DEPTH LIMIT");
+    if(ls.some(l=>l.clipBaseId&&resolvedClip(board,l)!==resolvedClip(next,newLayers.find(v=>v.id===l.id))))return fail("GROUP CLIPPING BASE AND DEPENDENTS TOGETHER");
+    if(ls.some(l=>l.linkGroupId&&ls.some(v=>v.id!==l.id&&v.linkGroupId===l.linkGroupId&&(l.folderId??"")===(v.folderId??"")&&(newLayers.find(n=>n.id===l.id).folderId??"")!==(newLayers.find(n=>n.id===v.id).folderId??""))))return fail("GROUP LINKED LAYERS TOGETHER");
+    return {ok:true,folder:folder,before:groupState(board),after:groupState(next),movedLayers:movedLayers.map(l=>l.id),movedFolders:movedFolders.map(f=>f.id)};
+}
+function replayGroup(board,entry,reverse){
+    const before=reverse?entry.after:entry.before,after=reverse?entry.before:entry.after;
+    if(JSON.stringify(groupState(board))!==JSON.stringify(before))return false;
+    const ls=board.layers??[],fs=board.layerFolders??[],g=fs.find(f=>f.id===entry.folder.id);
+    if(reverse&&(!g||JSON.stringify(g)!==JSON.stringify(entry.folder)||folderLocked(board,g.id)))return false;
+    if(folderLocked(board,entry.folder.parentId)||entry.movedLayers.some(id=>locked(board,ls.find(l=>l.id===id)))||entry.movedFolders.some(id=>folderLocked(board,id)))return false;
+    const layerMap=new Map(ls.map(l=>[l.id,l])),folderMap=new Map(fs.map(f=>[f.id,f]));
+    if(!reverse)folderMap.set(entry.folder.id,Object.assign({},entry.folder));
+    board.layers=after.layers.map(r=>{const l=layerMap.get(r.id);if(r.parent===null)delete l.folderId;else l.folderId=r.parent;return l;});
+    board.layerFolders=after.folders.map(r=>{const f=folderMap.get(r.id);f.parentId=r.parent;return f;});
+    board.nextLayerFolderId=Math.max(board.nextLayerFolderId??1,Number(entry.folder.id.slice(7))+1);
+    board.selectedLayerId=reverse?entry.selectedBefore:entry.selectedAfter;
+    board.selectedFolderId=reverse?entry.folderBefore:entry.folderAfter;
+    return true;
+}

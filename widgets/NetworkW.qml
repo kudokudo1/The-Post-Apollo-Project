@@ -373,7 +373,13 @@ PanelWindow {
         visible:root.menuOpen;focus:root.menuOpen
         fillColor:Colors.black;fillOpacity:.96;borderColor:Colors.cyan
         managed:true;widgetName:"NETWORK";widgetHeading:"NETWORK // "+root.currentLabel
-        managedHeadingColor:root.currentHeadingInk;managedHeadingPunctuationGlowColor:Colors.cyan;managedHeadingTextFormatter:title=>title.replace("//",'<font color="#ffffff">//</font>');managedDividerColor:Colors.magenta
+        managedHeadingColor:root.currentHeadingInk
+        // In Wi-Fi, the actual signal tier supplies ONE canonical hash glow
+        // for the whole title. White punctuation is face ink only; other
+        // network modes retain their previously independent cyan notation.
+        managedHeadingPunctuationGlowColor:root.selectedMode==="wifi"?"transparent":Colors.cyan
+        managedHeadingTextFormatter:title=>root.selectedMode==="wifi"?title.replace(/[#\/-]+/g,p=>'<font color="#ffffff">'+p+'</font>'):title.replace("//",'<font color="#ffffff">//</font>')
+        managedDividerColor:Colors.magenta
         soulExplanation:"Wi-Fi, Ethernet, Bluetooth and read-only additional bearer inventories. Actions are explicit and scoped to the currently observed device."
         prismExplanation:"Cyan identifies connection information; green identifies actual connected state. A missing receipt is unavailable, not a verified disconnection."
         reloadSupported:false

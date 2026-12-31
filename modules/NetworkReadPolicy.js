@@ -83,3 +83,37 @@ function wiredStatus(device) {
     if(device?.hasLink===true)return "CABLE DETECTED // NOT CONNECTED";
     return "LINK STATE UNAVAILABLE";
 }
+
+// Match only typed saved profile identity, not SSID or a displayed label.
+function profileContextMatches(profiles,mode,context) {
+    const rows=(profiles??[]).filter(r=>r&&r.type===mode);
+    if(!context)return rows;
+    if(Array.isArray(context.ids))return rows.filter(r=>context.ids.includes(r.id));
+    if(typeof context.address==="string"&&context.address.length)return rows.filter(r=>String(r.link?.deviceAddress??"").toUpperCase()===context.address.toUpperCase());
+    return [];
+}
+function exactProfileReceipt(a,b) {
+    return !!a&&!!b&&a.id===b.id&&a.path===b.path&&a.version===b.version&&a.owner===b.owner;
+}
+function observationInfo(mode,observation,target,adapter,active,linkMbps) {
+    if(!observation)return [];
+    const live=!!target, out=[];
+    if(mode==="wifi"){
+        const signal=signalPercent(observation.signalStrength);
+        out.push(["SIGNAL",signal>=0?signal+"%":"UNAVAILABLE"]);
+        out.push(["PROFILE",observation.known===true?"SAVED":"NOT SAVED"]);
+        if(live)out.push(["ADAPTER",safeObservedName(target.device?.name,"UNAVAILABLE")]);
+        if(live&&target===active)out.push(["RX LINK",speedLabel(linkMbps,target.connected===true)]);
+    }else if(mode==="ethernet"){
+        out.push(["LINK",wiredStatus(observation)]);
+        out.push(["SPEED",speedLabel(observation.linkSpeed,observation.hasLink===true)]);
+        if(observation.address)out.push(["ADDRESS",safeObservedName(observation.address)]);
+    }else if(mode==="bluetooth"){
+        out.push(["ADAPTER",safeObservedName(adapter?.name,"UNAVAILABLE")]);
+        out.push(["PAIRING",observation.paired===true?"PAIRED":"NOT PAIRED"]);
+        out.push(["STATE",observation.blocked===true?"BLOCKED":observation.connected===true?"CONNECTED":"NOT CONNECTED"]);
+        if(observation.address)out.push(["ADDRESS",safeObservedName(observation.address)]);
+        if(observation.batteryAvailable===true&&Number.isFinite(observation.battery))out.push(["BATTERY",Math.round(Math.max(0,Math.min(1,observation.battery))*100)+"%"]);
+    }
+    return out;
+}

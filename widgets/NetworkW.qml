@@ -29,6 +29,23 @@ PanelWindow {
     property string selectedMode:"wifi"
     property bool savedProfilesMode:false
     property var profileContext:null
+    property var infoRecord:null
+    property var infoTarget:null
+    property string infoMode:""
+    property var burnContext:null
+    property var burnCandidates:[]
+    property var burnCandidate:null
+    property var burnedReceipt:null
+    property string burnNotice:""
+    function clearBurn(){burnContext=null;burnCandidates=[];burnCandidate=null;burnNotice="";}
+    function clearInfo(){infoRecord=null;infoTarget=null;infoMode="";clearBurn();}
+    function isInfoSelected(record,target){return infoMode===selectedMode&&((!!target&&target===infoTarget)||infoRecord===record);}
+    function selectObservation(record,target,force=false){
+        if(!menuOpen||savedProfilesMode||!record)return false;
+        if(isInfoSelected(record,target)&&!force){clearInfo();return true;}
+        if(!isInfoSelected(record,target))clearBurn();
+        infoRecord=record;infoTarget=target;infoMode=selectedMode;return true;
+    }
     property var profileTransport:null // isolated fixture
     NetworkSavedProfileOwner{id:profiles;transport:root.profileTransport}
     
@@ -37,7 +54,7 @@ PanelWindow {
     property int viewEpoch:0
     property int editorRequestEpoch:-1
     property string editorRequestMode:""
-    onMenuOpenChanged:{viewEpoch++;if(!menuOpen){editorRequestEpoch=-1;savedProfilesMode=false;profileContext=null;}}
+    onMenuOpenChanged:{viewEpoch++;if(!menuOpen){editorRequestEpoch=-1;savedProfilesMode=false;profileContext=null;clearInfo();}}
     Connections{
         target:root.networkSource;ignoreUnknownSignals:true
         function onConnectionEditorSettled(ok,notice){
@@ -63,7 +80,7 @@ PanelWindow {
     readonly property string currentLabel:selectedMode==="bluetooth"?"BLUETOOTH":selectedMode==="ethernet"?"ETHERNET":"WI-FI"
     function selectMode(mode){
         if(!modes.some(entry=>entry.id===mode))return false;
-        savedProfilesMode=false;profileContext=null;selectedMode=mode;actionNotice=mode==="bluetooth"?"":networkSource.connectionEditorNotice??"";return true;
+        savedProfilesMode=false;profileContext=null;clearInfo();selectedMode=mode;actionNotice=mode==="bluetooth"?"":networkSource.connectionEditorNotice??"";return true;
     }
     function toggleForMode(mode){
         if(menuOpen){menuOpen=false;return;}
@@ -74,10 +91,50 @@ PanelWindow {
         return [...new Set((n?.nmSettings??[]).map(p=>String(p?.uuid??"")).filter(id=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)))];
     }
     function canOpenProfile(row){return !!row&&(selectedMode==="bluetooth"?typeof row.address==="string"&&row.address.length>0:profileIds(row).length>0);}
+    function contextFor(row){return selectedMode==="bluetooth"?{address:String(row.address).toUpperCase(),title:ReadPolicy.safeObservedName(row.name)}:{ids:profileIds(row),title:ReadPolicy.safeObservedName(row.name)};}
+    function targetObserved(row){return !!row&&(selectedMode==="wifi"&&wifiActions?wifiActions.validTarget(row):rows.includes(row));}
+    function burnReviewAvailable(target){return !!target&&targetObserved(target)&&canOpenProfile(target)&&!profiles.busy&&target.stateChanging!==true&&(wifiActions?.pendingTarget!==target||wifiActions?.needsPassword===true);}
+    function startBurn(record,target){
+        if(!menuOpen||savedProfilesMode||!burnReviewAvailable(target))return false;
+        if(wifiActions?.needsPassword)wifiActions.cancelPassword();
+        selectObservation(record,target,true);clearBurn();
+        burnContext=Object.assign({mode:selectedMode,target:target},contextFor(target));
+        burnNotice="READING EXACT SAVED PROFILE…";
+        if(!profiles.read(selectedMode)){burnNotice="PROFILE READ REFUSED";return false;}
+        return true;
+    }
+    function chooseBurn(profile){const exact=burnContext?burnCandidates.find(r=>ReadPolicy.exactProfileReceipt(r,profile)):null;if(exact){burnCandidate=exact;return true;}return false;}
+    function canConfirmBurn(){
+        const c=burnContext,r=burnCandidate;
+        if(!c||!r||!menuOpen||savedProfilesMode||c.mode!==selectedMode||c.target!==infoTarget||!burnReviewAvailable(c.target)||profiles.outcomeUnknown||r.active===true)return false;
+        return ReadPolicy.profileContextMatches(profiles.profiles,selectedMode,contextFor(c.target)).some(p=>ReadPolicy.exactProfileReceipt(p,r)&&p.active!==true);
+    }
+    function confirmBurn(){
+        if(!canConfirmBurn())return false;
+        burnedReceipt={id:burnCandidate.id,name:burnCandidate.name};burnNotice="FORGETTING EXACT SAVED PROFILE…";
+        if(!profiles.remove(burnCandidate)){burnedReceipt=null;burnNotice="PROFILE REMOVAL REFUSED";return false;}
+        return true;
+    }
+    Connections{
+        target:profiles
+        function onSettled(ok,result,action){
+            if(action==="delete"&&root.burnedReceipt){
+                const old=root.burnedReceipt;root.burnedReceipt=null;
+                if(ok&&result?.id===old.id){root.actionNotice="SAVED PROFILE FORGOTTEN // "+ReadPolicy.safeObservedName(old.name);root.clearBurn();}
+                else if(root.burnContext){root.burnNotice=profiles.notice;root.burnCandidate=null;}
+                return;
+            }
+            if(action!=="list"||!root.burnContext)return;
+            const c=root.burnContext;
+            if(!ok||c.mode!==root.selectedMode||c.target!==root.infoTarget||!root.targetObserved(c.target)){root.burnNotice=ok?"NETWORK NO LONGER OBSERVED":profiles.notice;root.burnCandidates=[];root.burnCandidate=null;return;}
+            root.burnCandidates=ReadPolicy.profileContextMatches(profiles.profiles,c.mode,c);
+            root.burnCandidate=root.burnCandidates.length===1?root.burnCandidates[0]:null;
+            root.burnNotice=root.burnCandidates.length?"FORGET SAVED PROFILE ONLY // CHOOSE EXACT PROFILE":"NO MATCHING SAVED PROFILE TO FORGET";
+        }
+    }
     function openProfileContext(row){
         if(!menuOpen||profiles.busy||!canOpenProfile(row))return false;
-        const ids=profileIds(row);
-        profileContext=selectedMode==="bluetooth"?{address:String(row.address).toUpperCase(),title:ReadPolicy.safeObservedName(row.name)}:{ids:ids,title:ReadPolicy.safeObservedName(row.name)};
+        clearBurn();profileContext=contextFor(row);
         if(wifiActions?.needsPassword)wifiActions.cancelPassword();
         savedProfilesMode=true;return true;
     }
@@ -270,7 +327,10 @@ PanelWindow {
                                 required property var modelData
                                 required property int index
                                 objectName:"networkDeviceRow_"+index
-                                width:devices.width;height:42+(passwordLoader.active?(passwordLoader.item?.implicitHeight??100):0);color:Colors.dark;border.width:1;border.color:entry.observation?.connected===true?Colors.omnitrix:Colors.rose
+                                width:devices.width;height:42+passwordHeight+infoHeight;color:Colors.dark;border.width:1;border.color:entry.infoSelected?Colors.magenta:rowFace.hovered?Colors.orange:entry.observation?.connected===true?Colors.omnitrix:Colors.rose
+                                readonly property real passwordHeight:passwordLoader.active?(passwordLoader.item?.implicitHeight??100):0
+                                readonly property real infoHeight:infoLoader.active?(infoLoader.item?.implicitHeight??0):0
+                                readonly property bool infoSelected:root.isInfoSelected(modelData,target)
                                 readonly property bool wifi:root.selectedMode==="wifi"
                                 readonly property bool bt:root.selectedMode==="bluetooth"
                                 readonly property bool wrapped:wifi&&!!root.wifiActions?.displayRows
@@ -279,20 +339,41 @@ PanelWindow {
                                 readonly property bool retained:wrapped&&modelData.retained===true
                                 readonly property bool enteringPassword:wifi&&root.wifiActions?.needsPassword===true&&root.wifiActions.pendingTarget===target
                                 function revealEditor(){if(enteringPassword)editorReveal.restart();}
+                                function revealInfo(){if(infoSelected&&!enteringPassword)infoReveal.restart();}
+                                Timer{id:infoReveal;interval:60;repeat:false;onTriggered:{
+                                    if(!entry.infoSelected||entry.enteringPassword)return;
+                                    devices.forceLayout();const low=entry.mapToItem(devices,0,0).y,high=low+entry.height;
+                                    if(entry.height>devices.height){if(low!==0)devices.contentY+=low;}
+                                    else if(high>devices.height)devices.contentY+=high-devices.height+3;
+                                    else if(low<0)devices.contentY+=low;
+                                }}
                                 Timer{id:editorReveal;interval:60;repeat:false;onTriggered:{
                                     if(!entry.enteringPassword)return;
                                     devices.forceLayout();
-                                    const low=entry.mapToItem(devices,0,0).y,high=low+entry.height;
+                                    const low=entry.mapToItem(devices,0,0).y,high=low+42+entry.passwordHeight;
                                     if(high>devices.height)devices.contentY+=high-devices.height+3;
                                     else if(low<0)devices.contentY+=low;
                                 }}
                                 onEnteringPasswordChanged:revealEditor()
-                                onHeightChanged:revealEditor()
+                                onHeightChanged:{revealEditor();revealInfo();}
+                                onInfoSelectedChanged:revealInfo()
                                 readonly property bool actionAvailable:wifi?
                                     (root.wifiActions?root.wifiActions.canRequest(target):root.networkSource.wifiObservedEnabled&&(modelData.known===true||modelData.connected===true)&&modelData.stateChanging!==true):
                                     bt&&root.adapterFor(modelData)?.enabled&&modelData.paired===true&&modelData.blocked!==true&&modelData.pairing!==true
+                                ModeButton{
+                                    id:rowFace;objectName:"networkDeviceSelect_"+entry.index;anchors{left:parent.left;right:parent.right;top:parent.top}
+                                    height:42
+                                    customArtwork:true;primaryGlowEnabled:false;labelGlowEnabled:false;bordered:true;selected:entry.infoSelected
+                                    idleFillColor:Colors.dark;hoveredFillColor:Qt.tint(Colors.dark,Qt.alpha(Colors.orange,.12));selectedFillColor:Qt.tint(Colors.dark,Qt.alpha(Colors.magenta,.20));idlePrimaryColor:entry.observation?.connected===true?Colors.omnitrix:Colors.rose
+                                    selectedPrimaryColor:Colors.magenta;hoverPrimaryColor:Colors.orange
+                                    activeFocusOnTab:true;keyboardActive:activeFocus;keyboardSelected:activeFocus&&selected
+                                    Accessible.name:"Connection information for "+ReadPolicy.safeObservedName(entry.observation?.name,"device")
+                                    onTriggered:root.selectObservation(entry.modelData,entry.target)
+                                    Keys.onReturnPressed:triggered();Keys.onSpacePressed:triggered()
+                                }
                                 Column{
-                                    anchors{left:parent.left;leftMargin:6;right:action.visible?action.left:gear.left;rightMargin:5;top:parent.top;topMargin:5}
+                                    property string documentSelectionRole:"control"
+                                    z:2;anchors{left:parent.left;leftMargin:6;right:action.visible?action.left:gear.left;rightMargin:5;top:parent.top;topMargin:5}
                                     spacing:2
                                     GohuText{objectName:"networkDeviceName_"+entry.index;width:parent.width;font.pixelSize:11;color:entry.observation.connected===true?Colors.omnitrix:Colors.white;text:ReadPolicy.safeObservedName(entry.observation.name);textFormat:Text.PlainText;elide:Text.ElideRight}
                                     GohuText{
@@ -306,7 +387,7 @@ PanelWindow {
                                     }
                                 }
                                 ModeButton{
-                                    id:action;objectName:"networkDeviceAction_"+entry.index
+                                    id:action;objectName:"networkDeviceAction_"+entry.index;z:3
                                     anchors{right:gear.left;rightMargin:3;top:parent.top;topMargin:7}
                                     width:Math.min(96,parent.width*.36);height:28
                                     visible:entry.wifi||entry.bt
@@ -321,8 +402,8 @@ PanelWindow {
                                     Keys.onSpacePressed:if(interactive)triggered()
                                 }
                                 ModeButton{
-                                    id:gear;objectName:"networkDeviceGear_"+entry.index
-                                    anchors{right:parent.right;rightMargin:4;top:parent.top;topMargin:7}
+                                    id:gear;objectName:"networkDeviceGear_"+entry.index;z:3
+                                    anchors{right:burn.left;rightMargin:3;top:parent.top;topMargin:7}
                                     width:28;height:28;textOnly:true;bordered:true;labelText:"⚙";labelFontSize:14
                                     idlePrimaryColor:Colors.yellow;selectedPrimaryColor:Colors.yellow
                                     interactive:root.canOpenProfile(entry.target)&&!profiles.busy
@@ -331,8 +412,45 @@ PanelWindow {
                                     Accessible.description:interactive?"Open exact saved NetworkManager profile":"No supported saved profile identity observed"
                                     onTriggered:root.openProfileContext(entry.target)
                                 }
+                                BurnButton{
+                                    id:burn;objectName:"networkDeviceBurn_"+entry.index;z:3
+                                    anchors{right:parent.right;rightMargin:4;top:parent.top;topMargin:7}
+                                    width:28;height:28;available:root.burnReviewAvailable(entry.target)
+                                    opacity:available?1:.4
+                                    Accessible.name:"Forget saved profile for "+ReadPolicy.safeObservedName(entry.observation?.name,"device")
+                                    Accessible.description:available?"Review and explicitly confirm removal of an exact saved profile":"No saved profile identity to forget"
+                                    onClicked:root.startBurn(entry.modelData,entry.target)
+                                }
                                 Loader{id:passwordLoader;anchors{left:parent.left;right:parent.right;top:parent.top;topMargin:42;leftMargin:5;rightMargin:5}
                                     active:entry.enteringPassword;sourceComponent:NetworkWifiPasswordPane{actionOwner:root.wifiActions}}
+                                Loader{
+                                    id:infoLoader;anchors{left:parent.left;right:parent.right;top:parent.top;topMargin:42+entry.passwordHeight;leftMargin:5;rightMargin:5}
+                                    active:entry.infoSelected
+                                    sourceComponent:Column{
+                                        width:infoLoader.width;spacing:4
+                                        GohuText{width:parent.width;text:entry.retained||!entry.target?"LAST OBSERVED // INFORMATION":"CONNECTION INFORMATION";font.pixelSize:10;color:Colors.magenta;wrapMode:Text.Wrap}
+                                        Repeater{
+                                            model:ReadPolicy.observationInfo(root.selectedMode,entry.observation,entry.target,entry.bt?root.adapterFor(entry.target):null,root.networkSource.wifiObservedActive,root.networkSource.observedWifiLinkMbps)
+                                            GohuText{required property var modelData;objectName:"networkInfoValue_"+entry.index+"_"+modelData[0];width:parent.width;text:modelData[0]+" // "+modelData[1];font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
+                                        }
+                                        GohuText{visible:entry.wifi;width:parent.width;text:"SECURITY // "+(root.wifiActions?.securityLabel(entry.observation)??"UNAVAILABLE");font.pixelSize:10;color:Colors.cyan;textFormat:Text.PlainText;wrapMode:Text.Wrap}
+                                        Column{
+                                            width:parent.width;spacing:3;visible:!!root.burnContext&&root.burnContext.target===entry.target
+                                            Rectangle{width:parent.width;height:1;color:Colors.rose}
+                                            GohuText{objectName:"networkBurnNotice";width:parent.width;text:root.burnNotice;font.pixelSize:10;color:Colors.yellow;wrapMode:Text.Wrap;textFormat:Text.PlainText}
+                                            Repeater{model:root.burnCandidates
+                                                ModeButton{required property var modelData;required property int index;objectName:"networkBurnProfile_"+index;width:parent.width;height:28;textOnly:true;bordered:true;labelText:ReadPolicy.safeObservedName(modelData.name)+(modelData.active?" // ACTIVE":"");labelFontSize:9;selected:ReadPolicy.exactProfileReceipt(root.burnCandidate,modelData);interactive:!profiles.busy;onTriggered:root.chooseBurn(modelData)}
+                                            }
+                                            GohuText{visible:root.burnCandidate?.active===true;width:parent.width;text:"DISCONNECT ACTIVE PROFILE, THEN REVIEW AGAIN.";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
+                                            Row{width:parent.width;height:30;spacing:4
+                                                ModeButton{objectName:"networkBurnCancel";width:(parent.width-8)/3;height:30;textOnly:true;bordered:true;labelText:"CANCEL";interactive:!profiles.busy;onTriggered:root.clearBurn()}
+                                                ModeButton{objectName:"networkBurnRefresh";width:(parent.width-8)/3;height:30;textOnly:true;bordered:true;labelText:"REVIEW";interactive:!profiles.busy;onTriggered:root.startBurn(entry.modelData,entry.target)}
+                                                BurnButton{objectName:"networkBurnConfirm";width:(parent.width-8)/3;height:30;confirmationLabel:"BURN PROFILE";available:root.canConfirmBurn();opacity:available?1:.42;onClicked:root.confirmBurn()}
+                                            }
+                                        }
+                                        Item{width:parent.width;height:2}
+                                    }
+                                }
                             }
                         }
                         Loader{
@@ -351,7 +469,7 @@ PanelWindow {
                                     spacing:3
                         GohuText{
                             objectName:"networkActionNotice"
-                            width:parent.width;text:root.actionNotice||(root.selectedMode==="wifi"&&root.wifiActions?.status?root.wifiActions.status:"")|| (root.selectedMode==="bluetooth"?"ONLY ALREADY-PAIRED DEVICES CAN CONNECT HERE.":"PERSONAL / OPEN WI-FI JOIN HERE. SAVED PROFILES AND ADVANCED CONNECTIONS BELOW.")
+                            width:parent.width;text:root.actionNotice||(root.selectedMode==="wifi"&&root.wifiActions?.status?root.wifiActions.status:"")|| (root.selectedMode==="bluetooth"?"ONLY ALREADY-PAIRED DEVICES CAN CONNECT HERE.":"SELECT A NETWORK FOR INFORMATION. CONNECT AND FORGET ARE SEPARATE ACTIONS.")
                             font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap;elide:Text.ElideRight
                         }
                         ModeButton{
@@ -359,18 +477,8 @@ PanelWindow {
                             width:parent.width;height:30;visible:root.selectedMode!=="bluetooth"&&!root.savedProfilesMode
                             textOnly:true;bordered:true;labelText:"SAVED PROFILES";labelFontSize:10
                             interactive:!profiles.busy&&!root.wifiActions?.needsPassword
-                            onTriggered:{root.profileContext=null;root.savedProfilesMode=true;}
-                            Keys.onReturnPressed:if(interactive){root.profileContext=null;root.savedProfilesMode=true;}
-                        }
-                        ModeButton{
-                            objectName:"networkManageConnections"
-                            width:parent.width;height:30;visible:root.selectedMode!=="bluetooth"
-                            textOnly:true;bordered:true;labelText:root.networkSource.connectionEditorBusy===true?"OPENING...":"ADVANCED CONNECTIONS";labelFontSize:10
-                            interactive:root.networkSource.connectionEditorBusy!==true
-                            activeFocusOnTab:visible
-                            onTriggered:root.manageConnections()
-                            Keys.onReturnPressed:root.manageConnections()
-                            Keys.onSpacePressed:root.manageConnections()
+                            onTriggered:{root.clearBurn();root.profileContext=null;root.savedProfilesMode=true;}
+                            Keys.onReturnPressed:if(interactive){root.clearBurn();root.profileContext=null;root.savedProfilesMode=true;}
                         }
                     }
                 }

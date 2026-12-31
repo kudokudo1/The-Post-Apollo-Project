@@ -63,12 +63,12 @@ ShellRoot{
             const b=h.get("networkMode_bluetooth"),f=h.get("networkMode_wifi"),e=h.get("networkMode_ethernet"),a=h.get("networkDeviceAction_0"),u=h.get("networkDeviceAction_1");
             if(!h.check(b&&f&&e&&a&&u&&b.y<f.y&&f.y<e.y&&f.selected&&a.interactive&&!u.interactive&&h.get("networkWindowFrame").managed,"ordered real vertical modes, saved network action and unsaved refusal"))return;
             if(!h.check(h.click(u)&&h.wifiCalls===0&&h.click(a)&&h.wifiCalls===1&&saved.connected,"explicit saved network action only mock owner"))return;
-            if(!h.check(h.click(h.get("networkManageConnections"))&&h.managerCalls===1,"explicit existing editor handoff mock only"))return;h.capture("network-wifi",2);return;}
+            if(!h.check(!h.get("networkManageConnections")&&h.managerCalls===0,"standalone advanced connection button removed"))return;h.capture("network-wifi",2);return;}
         if(h.step===2){
             if(!h.check(h.get("networkDeviceAction_0").labelText==="DISCONNECT"&&h.click(h.get("networkDeviceAction_0"))&&h.wifiCalls===2&&!saved.connected&&h.click(h.get("networkMode_bluetooth")),"Wi-Fi disconnect and Bluetooth mode pointer"))return;h.step++;return;}
         if(h.step===3){
             const a=h.get("networkDeviceAction_0"),u=h.get("networkDeviceAction_1");
-            if(!h.check(window.selectedMode==="bluetooth"&&h.get("networkMode_bluetooth").selected&&a.interactive&&!u.interactive&&!h.get("networkManageConnections").visible&&h.btConnectCalls===0,"Bluetooth observed pair only; mode switch has no side effects"))return;
+            if(!h.check(window.selectedMode==="bluetooth"&&h.get("networkMode_bluetooth").selected&&a.interactive&&!u.interactive&&!h.get("networkManageConnections")&&h.btConnectCalls===0,"Bluetooth observed pair only; mode switch has no side effects"))return;
             if(!h.check(h.click(a)&&h.btConnectCalls===1&&paired.connected,"explicit paired device connect synthetic only"))return;h.capture("network-bluetooth",4);return;}
         if(h.step===4){
             if(!h.check(h.click(h.get("networkDeviceAction_0"))&&h.btDisconnectCalls===1&&!paired.connected&&h.click(h.get("networkMode_ethernet")),"paired disconnect and Ethernet mode"))return;h.step++;return;}
@@ -76,12 +76,12 @@ ShellRoot{
             if(!h.check(window.selectedMode==="ethernet"&&h.get("networkModeStatus").text==="fictional-wired // LINK UP"&&h.get("networkDeviceList").count===1&&!h.get("networkDeviceAction_0").visible,"Ethernet real observed information without invented action"))return;
             source.ethernetSampleKnown=false;h.step++;return;}
         if(h.step===6){
-            if(!h.check(h.get("networkModeStatus").text==="WIRED LINK SAMPLE UNAVAILABLE"&&h.click(h.get("networkManageConnections"))&&h.managerCalls===2,"unknown wired observation and explicit manager"))return;
+            if(!h.check(h.get("networkModeStatus").text==="WIRED LINK SAMPLE UNAVAILABLE"&&!h.get("networkManageConnections")&&h.managerCalls===0,"unknown wired observation without redundant editor button"))return;
             h.waiting=true;if(!h.get("networkWindowFrame").grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/network-unified.png");h.waiting=false;h.step++;}))h.check(false,"native frame capture");return;}
         if(h.step===7){
             if(!h.check(h.click(h.get("managedHeaderClose"))&&!window.menuOpen,"standard actual PA header close"))return;
             pointer.mouseClick(dock,dock.width/2,dock.height/2,Qt.RightButton,Qt.NoModifier,0);
-            if(!h.check(h.click(dock)&&window.menuOpen&&window.selectedMode==="ethernet"&&h.managerCalls===2,"existing right-click dock toggles and opens Ethernet; no external launch"))return;
+            if(!h.check(h.click(dock)&&window.menuOpen&&window.selectedMode==="ethernet"&&h.managerCalls===0,"existing right-click dock toggles and opens Ethernet; no external launch"))return;
             console.info("NETWORK_UNIFIED_PASS");Qt.quit();}
     }}
 }

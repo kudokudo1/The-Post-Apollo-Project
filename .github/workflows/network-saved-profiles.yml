@@ -12,6 +12,9 @@ on:
       - 'tests/network/test_wifi_profile_wire.py'
       - 'tests/fixtures/NetworkSavedProfilesNative.qml'
       - 'tests/fixtures/NetworkProfileGearNative.qml'
+      - 'tests/fixtures/NetworkBurnInfoNative.qml'
+      - 'modules/NetworkReadPolicy.js'
+      - 'tests/network/test_network_read_policy.cjs'
       - '.github/workflows/network-saved-profiles.yml'
 permissions:
   contents: read
@@ -22,7 +25,7 @@ jobs:
     timeout-minutes: 8
     strategy:
       matrix:
-        mode: [saved, gear]
+        mode: [saved, gear, burn]
     steps:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
@@ -31,6 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: /usr/bin/python3 -B tests/network/test_wifi_profiles.py
       - run: /usr/bin/python3 -B tests/network/test_wifi_profile_wire.py
+      - run: node --test tests/network/test_network_read_policy.cjs
       - name: Actual native saved profile and contextual gear pointer coverage
         shell: bash
         env:
@@ -58,6 +62,8 @@ jobs:
           [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
           if [ "$PA_PROFILE_MODE" = gear ]; then
             source=NetworkProfileGearNative.qml; marker=NETWORK_PROFILE_GEAR
+          elif [ "$PA_PROFILE_MODE" = burn ]; then
+            source=NetworkBurnInfoNative.qml; marker=NETWORK_INFO_BURN
           else
             source=NetworkSavedProfilesNative.qml; marker=NETWORK_PROFILE_NATIVE
           fi

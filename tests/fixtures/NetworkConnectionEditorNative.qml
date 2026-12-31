@@ -25,12 +25,12 @@ ShellRoot{
     if(++h.ticks>100){h.check(false,"timeout");return;}
     if(h.step===0){mode.setText("fail");if(!h.check(h.click(dock)&&window.menuOpen,"actual launcher"))return;h.step++;return;}
     const b=h.get("networkManageConnections");
-    if(h.step===1){if(!b?.visible)return;if(!h.check(h.click(b)&&dock.connectionEditorBusy&&b.labelText==="OPENING..."&&!b.interactive,"native Manage shows pending and disables duplicate"))return;h.step++;return;}
-    if(h.step===2){if(dock.connectionEditorBusy)return;if(!h.check(h.calls===1&&window.menuOpen&&window.actionNotice.includes("EXITED (7)")&&b.interactive,"nonzero real stub exit shown, overlay stays open"))return;mode.setText("success");h.step++;return;}
-    if(h.step===3){if(!h.check(h.click(b)&&dock.connectionEditorBusy,"retry explicit"))return;h.step++;return;}
+    if(h.step===1){if(!h.check(!b&&window.manageConnections()&&dock.connectionEditorBusy&&!dock.requestConnectionManager(),"retained explicit manager owner starts and refuses duplicate without standalone button"))return;h.step++;return;}
+    if(h.step===2){if(dock.connectionEditorBusy)return;if(!h.check(h.calls===1&&window.menuOpen&&window.actionNotice.includes("EXITED (7)")&&!b,"nonzero real stub exit shown, overlay stays open"))return;mode.setText("success");h.step++;return;}
+    if(h.step===3){if(!h.check(window.manageConnections()&&dock.connectionEditorBusy,"retry explicit retained owner"))return;h.step++;return;}
     if(h.step===4){if(dock.connectionEditorBusy)return;if(!h.check(h.calls===2&&!window.menuOpen&&dock.connectionEditorNotice.includes("ACCEPTED"),"successful external handoff clears overlay only after receipt"))return;
        if(!h.check(h.click(dock)&&window.menuOpen&&window.actionNotice.includes("ACCEPTED"),"reopen retains honest receipt"))return;mode.setText("running");h.step++;return;}
-    if(h.step===5){if(!b?.visible)return;if(!h.check(h.click(b)&&dock.connectionEditorBusy,"long-lived editor request"))return;h.step++;return;}
+    if(h.step===5){if(!h.check(!b&&window.manageConnections()&&dock.connectionEditorBusy,"long-lived editor request through preserved owner"))return;h.step++;return;}
     if(h.step===6){if(dock.connectionEditorBusy)return;if(!h.check(h.calls===3&&!window.menuOpen&&dock.connectionEditorNotice.includes("PROCESS STARTED"),"running child receipt does not claim visible window"))return;console.info("NETWORK_EDITOR_NATIVE_PASS");Qt.quit();}
  }}
 }

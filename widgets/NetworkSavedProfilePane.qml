@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "../modules/NetworkReadPolicy.js" as ReadPolicy
 
 Item {
     id:pane
@@ -9,13 +10,8 @@ Item {
     property string currentTab:"general"
     property var extraDraft:({})
     property bool vpnWanted:false
-    readonly property var tabRows:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":"Bluetooth"},{id:"security",label:"Security"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4 Settings"},{id:"ipv6",label:"IPv6 Settings"}]
-    function filteredProfiles(){
-        let rows=owner.profiles.filter(r=>r.type===profileType);
-        if(context?.ids)return rows.filter(r=>context.ids.includes(r.id));
-        if(context?.address)return rows.filter(r=>String(r.link?.deviceAddress??"").toUpperCase()===context.address);
-        return rows;
-    }
+    readonly property var tabRows:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":"Bluetooth"},{id:"security",label:"Security"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"},{id:"ipv6",label:"IPv6"}]
+    function filteredProfiles(){return ReadPolicy.profileContextMatches(owner.profiles,profileType,context);}
     function option(group,key,fallback){return extraDraft[group]?.[key]??selected?.[group]?.[key]??fallback;}
     function patch(group,key,value){const next=Object.assign({},extraDraft), block=Object.assign({},next[group]??{});block[key]=value;next[group]=block;extraDraft=next;dirty=true;}
     function numeric(text,min,max){return /^-?\d+$/.test(String(text))&&Number.isSafeInteger(Number(text))&&Number(text)>=min&&Number(text)<=max?Number(text):null;}
@@ -87,10 +83,14 @@ Item {
         }
         GohuText{width:parent.width;text:pane.owner.notice;font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap;textFormat:Text.PlainText}
         GohuText{visible:!!pane.context;width:parent.width;text:"CONNECTION // "+(pane.context?.title??"");textFormat:Text.PlainText;font.pixelSize:11;color:Colors.white;elide:Text.ElideRight}
-        Flow{
-            width:parent.width;spacing:3;visible:!!pane.selected&&!pane.creatingHidden
+        Row{
+            id:profileModeStrip;objectName:"networkProfileModeStrip"
+            width:parent.width;spacing:2;visible:!!pane.selected&&!pane.creatingHidden
+            readonly property real room:Math.max(0,width-spacing*(pane.tabRows.length-1))
+            readonly property real totalWeight:pane.tabRows.reduce((n,r)=>n+r.label.length+3,0)
+            function widthFor(index){const sum=pane.tabRows.slice(0,index).reduce((n,r)=>n+r.label.length+3,0),next=sum+pane.tabRows[index].label.length+3;return Math.floor(room*next/totalWeight)-Math.floor(room*sum/totalWeight);}
             Repeater{model:pane.tabRows
-                ModeButton{required property var modelData;objectName:"networkProfileTab_"+modelData.id;width:Math.max(72,Math.floor((header.width-9)/4));height:26;textOnly:true;bordered:true;labelText:modelData.label;labelFontSize:9;selected:pane.currentTab===modelData.id;onTriggered:{pane.currentTab=modelData.id;editScroll.contentY=0;}}
+                ModeButton{required property var modelData;required property int index;objectName:"networkProfileTab_"+modelData.id;width:profileModeStrip.widthFor(index);height:27;textOnly:true;bordered:true;labelText:modelData.label;labelFontSize:Math.max(6,Math.min(10,Math.floor((width-6)/Math.max(1,modelData.label.length)*1.55)));selected:pane.currentTab===modelData.id;onTriggered:{pane.currentTab=modelData.id;editScroll.contentY=0;}}
             }
         }
     }

@@ -7,3 +7,4 @@ singleton ZellijScrollSettings 1.0 ZellijScrollSettings.qml
 singleton ScrollModeSettings 1.0 ScrollModeSettings.qml
 singleton CursorSettings 1.0 CursorSettings.qml
 singleton HardwareInventory 1.0 HardwareInventory.qml
+TabletMappingSettings 1.0 TabletMappingSettings.qml

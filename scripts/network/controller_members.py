@@ -48,7 +48,7 @@ def valid_mtu(n):return type(n) is int and 0<=n<=65535
 
 def add_port(parent,device,name,mtu,snapshots):
     uid,kind,_=parent_identity(parent)
-    require(kind in {"bridge","bond"} and valid_member_name(name) and valid_mtu(mtu),"INVALID CONTROLLER MEMBER DRAFT")
+    require(kind in {"bridge","bond","team"} and valid_member_name(name) and valid_mtu(mtu),"INVALID CONTROLLER MEMBER DRAFT")
     mac=device.get("permanentMac","");iface=device.get("name","")
     require(device.get("ready") is True and device.get("active") is False and type(iface) is str and re.fullmatch(r"[A-Za-z0-9_.:@-]{1,15}",iface) and type(mac) is str and re.fullmatch(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}",mac),"SELECT EXACT INACTIVE MANAGED ETHERNET DEVICE")
     # Existing relationship on this hardware/interface must be handled by the
@@ -59,7 +59,7 @@ def add_port(parent,device,name,mtu,snapshots):
         g=s.get("802-3-ethernet",{});raw=val(g,"mac-address",[])
         require(val(s.get("connection",{}),"interface-name")!=iface and (not isinstance(raw,(bytes,list,tuple)) or bytes(raw or [])!=bytes.fromhex(mac.replace(":",""))),"DEVICE ALREADY HAS A CONTROLLER PORT PROFILE")
     v=GLib.Variant;new=str(uuid.uuid4())
-    return {"connection":{"id":v("s",name),"uuid":v("s",new),"type":v("s","802-3-ethernet"),"interface-name":v("s",iface),"controller":v("s",uid),"master":v("s",uid),"port-type":v("s",kind),"slave-type":v("s",kind),"autoconnect":v("b",False)},"802-3-ethernet":{"mac-address":v("ay",bytes.fromhex(mac.replace(":",""))),"mtu":v("u",mtu)},**({"bridge-port":{}} if kind=="bridge" else {})}
+    return {"connection":{"id":v("s",name),"uuid":v("s",new),"type":v("s","802-3-ethernet"),"interface-name":v("s",iface),"controller":v("s",uid),"master":v("s",uid),"port-type":v("s",kind),"slave-type":v("s",kind),"autoconnect":v("b",False)},"802-3-ethernet":{"mac-address":v("ay",bytes.fromhex(mac.replace(":",""))),"mtu":v("u",mtu)},**({kind+"-port":{}} if kind in {"bridge","team"} else {})}
 
 def edit_port(s,draft):
     require(type(draft) is dict and set(draft)=={"name","mtu"} and valid_member_name(draft["name"]) and valid_mtu(draft["mtu"]),"INVALID PORT NAME OR MTU")
@@ -71,5 +71,5 @@ def detach_port(s):
     c=s["connection"]
     for k in ("controller","master","port-type","slave-type"):c.pop(k,None)
     c["autoconnect"]=GLib.Variant("b",False)
-    s.pop("bridge-port",None);s.pop("bond-port",None)
+    s.pop("bridge-port",None);s.pop("bond-port",None);s.pop("team-port",None)
     s.setdefault("ipv4",{"method":GLib.Variant("s","disabled")});s.setdefault("ipv6",{"method":GLib.Variant("s","disabled")})

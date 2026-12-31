@@ -9,6 +9,7 @@ import dsl_profile as dsl_link
 import virtual_link_profile as virtual_link
 import macsec_profile as macsec_link
 import mobile_profile as mobile_link
+import wireguard_profile as wg_link
 import json
 import re
 import sys
@@ -19,10 +20,12 @@ import os
 import pwd
 from urllib.parse import urlsplit
 from gi.repository import Gio, GLib
+import profile_creation as create_link
 import gi
 gi.require_version("NM", "1.0")
 from gi.repository import NM
 import bridge_profile as bridge_link
+import team_profile as team_link
 import controller_members as controller_link
 
 NM_NAME = "org.freedesktop.NetworkManager"
@@ -124,7 +127,7 @@ def password_editable(settings):
 
 # Gear returns an allowlisted, non-secret projection rather than the whole
 # GetSettings dictionary. Each section is independently patchable.
-PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband","pppoe":"dsl","bond":"bond","bridge":"bridge","ip-tunnel":"ip-tunnel","vlan":"vlan","macsec":"macsec","gsm":"mobile","cdma":"mobile"}
+PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband","pppoe":"dsl","bond":"bond","bridge":"bridge","ip-tunnel":"ip-tunnel","vlan":"vlan","macsec":"macsec","gsm":"mobile","cdma":"mobile","team":"team","wireguard":"wireguard"}
 # Passive inventory remains available independently; only PROFILE_TYPES admits versioned profile editing.
 EXTRA_PROFILE_TYPES={"infiniband":{"infiniband"},"mobile":{"gsm","cdma"},"dsl":{"pppoe","adsl"},
                      "bond":{"bond"},"bridge":{"bridge"},"ip-tunnel":{"ip-tunnel"},"macsec":{"macsec"},
@@ -297,10 +300,14 @@ def link_summary(settings):
         common.update(bond_link.summary(settings))
     elif kind=="bridge":
         common.update(bridge_link.summary(settings))
+    elif kind=="team":
+        common.update(team_link.summary(settings))
     elif kind in {"ip-tunnel","vlan"}:
         common.update(virtual_link.summary(settings))
     elif kind=="macsec":
         common.update(editableFields=[])
+    elif kind=="wireguard":
+        common.update(wg_link.summary(settings))
     else:
         common.update(deviceAddress=mac_read(group,"bdaddr"),networkType=value(group,"type","") or "",
                       editableFields=[])
@@ -788,6 +795,10 @@ def edit_link(settings,draft,wifi_devices=(),wired_devices=(),infiniband_devices
         try: bond_link.edit(settings,draft)
         except bond_link.BondRefused as e:raise Refused(str(e))
         return
+    if kind=="team":
+        try: team_link.edit(settings,draft)
+        except team_link.TeamRefused as e:raise Refused(str(e))
+        return
     if kind=="bridge":
         try: bridge_link.edit(settings,draft)
         except bridge_link.BridgeRefused as e:raise Refused(str(e))
@@ -795,6 +806,10 @@ def edit_link(settings,draft,wifi_devices=(),wired_devices=(),infiniband_devices
     if kind in {"ip-tunnel","vlan"}:
         try:virtual_link.edit(settings,draft,virtual_parents)
         except virtual_link.VirtualLinkRefused as e:raise Refused(str(e))
+        return
+    if kind=="wireguard":
+        try: wg_link.edit(settings,draft)
+        except wg_link.WireGuardRefused as exc:raise Refused(str(exc))
         return
     info=link_summary(settings)
     require(isinstance(draft,dict) and bool(draft) and set(draft)<=set(info["editableFields"]),"INAPPLICABLE OR ADVANCED LINK SETTINGS")
@@ -986,6 +1001,9 @@ def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_device
         if key in draft: edit_ip(settings,key,draft[key],family)
     if "general" in draft:edit_general(settings,draft["general"],vpn_ids,zones)
     if "link" in draft:edit_link(settings,draft["link"],wifi_devices=wifi_devices,wired_devices=wired_devices,infiniband_devices=infiniband_devices,virtual_parents=virtual_parents)
+    elif value(c,"type")=="wireguard":
+        try: wg_link.omit_secrets(settings)
+        except wg_link.WireGuardRefused as exc:raise Refused(str(exc))
     if "proxy" in draft:edit_proxy(settings,draft["proxy"])
     if "dcb" in draft:edit_dcb(settings,draft["dcb"])
     try:
@@ -1013,6 +1031,7 @@ def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_device
         if "password" in draft.get("dsl",{}):require(connection.verify_secrets(),"NETWORKMANAGER REJECTED PPPoE SECRET")
         if "cak" in draft.get("macsec",{}):require(connection.verify_secrets(),"NETWORKMANAGER REJECTED MACSEC CAK")
         if set(draft.get("mobile",{}))&{"password","pin"}:require(connection.verify_secrets(),"NETWORKMANAGER REJECTED MOBILE SECRET")
+        if value(c,"type")=="wireguard" and wg_link.has_replacement(draft.get("link",{})):require(connection.verify_secrets(),"NETWORKMANAGER REJECTED WIREGUARD SECRET")
     except GLib.Error:
         raise Refused("NETWORKMANAGER VALIDATION REFUSED")
     return variant
@@ -1298,7 +1317,7 @@ def quarantine_action(request,backend,paths,active,for_connect=False):
         uid=row["id"];receipt=receipts.get(uid)
         require(not row["active"] and path not in backend.active_paths(),"DISCONNECT ACTIVE PROFILE BEFORE TRASH ACTION")
         if action=="trash":
-            require(row["type"] not in {"bridge","bond"},"CONTROLLER TRASH REQUIRES ADVANCED RELATIONSHIP REVIEW")
+            require(row["type"] not in {"bridge","bond","team"},"CONTROLLER TRASH REQUIRES ADVANCED RELATIONSHIP REVIEW")
             require(not marker(settings) and not receipt,"PROFILE ALREADY IN TRASH OR RECEIPT CONFLICT")
             token=quarantine.nonce();original=row["autoconnect"];original_interface=value(settings["connection"],"interface-name")
             require(quarantine.valid_interface(original_interface),"PROFILE INTERFACE NOT SUPPORTED")
@@ -1440,7 +1459,7 @@ def wifi_connect_plan(request,backend,paths,active,receipts):
     return {"ok":True,"route":"restore" if chosen["trash"] else "activate","device":device["path"],"profile":chosen,
             "notice":"RESTORE EXACT TRASHED PROFILE FOR CONNECTION" if chosen["trash"] else "USE EXACT NON-TRASHED PROFILE"}
 
-CONTROLLER_TYPES={"bridge","bond"}
+CONTROLLER_TYPES={"bridge","bond","team"}
 
 def controller_snapshots(backend,paths,active):
     return [(path,*backend.read(path,active)) for path in paths]
@@ -1503,11 +1522,67 @@ def controller_action(request,backend,paths,active,receipts):
     except controller_link.MemberRefused as e:raise Refused(str(e))
     except GLib.Error:raise Refused("NETWORKMANAGER PORT ACTION OR VALIDATION REFUSED // REFRESH")
 
+def create_saved_profile(request,backend,paths,active):
+    kind=request.get("type")
+    prepare=request["action"]=="prepare-create"
+    try:
+        require(type(kind) is str and kind in create_link.BUILDERS,"PROFILE CREATION NOT AVAILABLE FOR THIS TYPE")
+        require(set(request)==({"action","type"} if prepare else {"action","type","owner","draft"}),"INVALID NEW PROFILE REQUEST")
+        if not prepare:require(request["owner"]==backend.owner,"PROFILE OWNER CHANGED // REFRESH")
+        snapshots=controller_snapshots(backend,paths,active)
+        rows=[settings for _,settings,_ in snapshots]
+        interfaces=getattr(backend,"interface_names",lambda:[])() if create_link.BUILDERS[kind][2] else []
+        wired=getattr(backend,"ethernet_devices",lambda:[])() if kind in CONTROLLER_TYPES or kind=="dsl" else []
+        ib=getattr(backend,"infiniband_devices",lambda:[])() if kind=="infiniband" else []
+        mobile=getattr(backend,"mobile_devices",lambda:[])() if kind=="mobile" else []
+        providers=mobile_link.provider_catalog() if kind=="mobile" and prepare else []
+        parents=virtual_parent_choices(backend,paths,active) if kind in {"ip-tunnel","vlan","macsec"} else []
+        vpn=unique_vpn_candidates([entry for data in rows if (entry:=vpn_candidate(data))])
+        zones=getattr(backend,"firewall_zones",lambda:[])()
+        if prepare:
+            settings=create_link.prepare(kind,rows,interfaces)
+            row=summarize(settings,0,"",False,backend.owner)
+            for key in ("id","path","version"):row.pop(key,None)
+            if kind in CONTROLLER_TYPES:row["members"]=[]
+            row["newDraft"]=True
+            return {"ok":True,"type":kind,"owner":backend.owner,"template":row,"devices":ib or wired or mobile,"parentChoices":parents,"mobileProviders":providers,"vpnProfiles":vpn,"firewallZones":zones,"notice":"NEW PROFILE DRAFT // NOT SAVED OR CONNECTED"}
+        settings,draft=create_link.from_draft(kind,request["draft"],rows,interfaces)
+        enterprise=draft.pop("enterprise",None)
+        if enterprise is not None:
+            require(kind=="macsec" and isinstance(enterprise,dict) and enterprise.get("enabled") is True,"802.1X CREATION NOT APPLICABLE")
+            macsec=draft.pop("macsec",{})
+            require(not ({"cak","ckn","mode"}&set(macsec)),"DO NOT MIX PSK AND EAP")
+            try:
+                def validate_parent(config,edit):
+                    virtual_link.validate_parent(config,edit,parents,{"802-3-ethernet","vlan","bond","bridge","team"},False)
+                macsec_link.stage_edit(settings,macsec,validate_parent)
+            except (macsec_link.MacsecRefused,virtual_link.VirtualLinkRefused) as exc:raise Refused(str(exc))
+            compile_enterprise(settings,enterprise)
+        variant=compile_edit(settings,draft,[r["id"] for r in vpn],zones,wired_devices=wired,infiniband_devices=ib,virtual_parents=parents,mobile_devices=mobile)
+        identifier=value(settings["connection"],"uuid")
+        candidate=NM.SimpleConnection.new_from_dbus(variant)
+        require(candidate.normalize()[0],"NETWORKMANAGER NEW PROFILE NORMALIZATION REFUSED")
+        expected=candidate.to_dbus(NM.ConnectionSerializationFlags.WITH_NON_SECRET)
+    except (Refused,create_link.CreationRefused,GLib.Error) as exc:
+        return {"ok":False,"notWritten":True,"notice":str(exc) if not isinstance(exc,GLib.Error) else "NETWORKMANAGER VALIDATION REFUSED"}
+    path=backend.add(variant)
+    active=backend.active_paths()
+    current,version=backend.read(path,active)
+    row=summarize(current,version,path,path in active,backend.owner)
+    require(row["id"]==identifier and row["type"]==kind and not row["active"] and not row["autoconnect"] and version>0,"NEW PROFILE READBACK UNKNOWN // REFRESH")
+    actual_connection=NM.SimpleConnection.new_from_dbus(encode(current))
+    require(actual_connection.normalize()[0],"NEW PROFILE READBACK UNKNOWN // REFRESH")
+    actual=actual_connection.to_dbus(NM.ConnectionSerializationFlags.WITH_NON_SECRET)
+    require(groups(actual)==groups(expected),"NEW PROFILE READBACK DIFFERS // REFRESH")
+    if kind in CONTROLLER_TYPES:row=controller_profile(current,version,path,backend,active)
+    return {"ok":True,"profile":row,"notice":"PROFILE SAVED // INACTIVE"}
+
 def execute(request, backend):
-    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","wifi-security","read-proxy","trash","restore","burn-trashed","check-wifi","plan-wifi-connect","restore-for-connect","list-trash","read-type","controller-member"},"INVALID REQUEST")
+    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","wifi-security","read-proxy","trash","restore","burn-trashed","check-wifi","plan-wifi-connect","restore-for-connect","list-trash","read-type","controller-member","read-team-config","prepare-create","create-profile"},"INVALID REQUEST")
     action=request["action"]
     paths=backend.paths()
     active=backend.active_paths()
+    if action in {"prepare-create","create-profile"}:return create_saved_profile(request,backend,paths,active)
     if action=="read-type":return extra_inventory(request,backend,paths,active)
     if action in {"trash","restore","burn-trashed","restore-for-connect"}:return quarantine_action(request,backend,paths,active,for_connect=action=="restore-for-connect")
     receipts=trash_rows(backend)
@@ -1579,13 +1654,17 @@ def execute(request, backend):
         require(row["id"]==identifier,"NEW PROFILE READBACK UNKNOWN // REFRESH")
         return {"ok":True,"profile":row,"notice":notice}
     keys={"action","path","id","version","owner"}
-    require(set(request)==keys|({"draft"} if action in {"edit","enterprise","wifi-security"} else {"device"} if action=="activate" else {"password"} if action=="password" else set() if action=="read-proxy" else {"confirmed"}),"INVALID PROFILE REQUEST")
+    require(set(request)==keys|({"draft"} if action in {"edit","enterprise","wifi-security"} else {"device"} if action=="activate" else {"password"} if action=="password" else set() if action in {"read-proxy","read-team-config"} else {"confirmed"}),"INVALID PROFILE REQUEST")
     path=request["path"]
     require(request["owner"]==backend.owner and path in paths,"PROFILE OWNER CHANGED // REFRESH")
     settings,version=backend.read(path,active)
     row=summarize(settings,version,path,path in active,backend.owner)
     require(row["id"]==request["id"] and str(version)==request["version"],"PROFILE CHANGED // REFRESH")
     require(not quarantine_state(settings,row,receipts.get(row["id"]),backend),"PROFILE IN TRASH // RESTORE FIRST")
+    if action=="read-team-config":
+        require(row["type"]=="team" and row["link"]["rawAvailable"],"TEAM JSON SOURCE UNAVAILABLE")
+        raw=team_link.config_source(settings)
+        return {"ok":True,"teamConfig":{**{k:row[k] for k in ("id","path","owner","version")},"raw":raw},"notice":"LOCAL TEAM JSON LOADED"}
     if action=="read-proxy":
         return {"ok":True,"proxyDetails":proxy_details(settings,row),"notice":"PAC SOURCE LOADED LOCALLY"}
     if action=="wifi-security":
@@ -1681,8 +1760,12 @@ def execute(request, backend):
     variant=compile_edit(settings,draft,vpn_ids,zones,wifi_devices=wifi_devices,wired_devices=wired_devices,infiniband_devices=ib_devices,virtual_parents=virtual_parents,mobile_devices=mobile_devices)
     expected_mobile=mobile_link.summary(settings) if "mobile" in draft else None
     expected_virtual=virtual_link.summary(settings) if virtual_edit else None
+    expected_team=team_link.summary(settings) if row["type"]=="team" and "link" in draft else None
+    expected_team_config=team_link.config_source(settings) if expected_team is not None else None
     expected_bridge=bridge_link.summary(settings) if row["type"]=="bridge" and "link" in draft else None
     expected_macsec=groups(NM.SimpleConnection.new_from_dbus(variant).to_dbus(NM.ConnectionSerializationFlags.WITH_NON_SECRET)) if "macsec" in draft else None
+    wg_edit=row["type"]=="wireguard" and "link" in draft
+    expected_wg=wg_link.summary(settings) if wg_edit else None
     expected_ib=ib_link.summary(settings) if ib_edit else None
     expected_bond=bond_link.summary(settings) if row["type"]=="bond" and "link" in draft else None
     expected_wired= wired_link.summary(settings) if wired_edit else None
@@ -1692,7 +1775,7 @@ def execute(request, backend):
     expected_ip={key:ip_summary(settings[key],family) for family in (4,6) if (key:="ipv"+str(family)) in draft}
     expected_dsl=dsl_link.summary(settings) if "dsl" in draft else None
     expected_ppp=dsl_link.ppp_summary(settings) if "ppp" in draft else None
-    if row["type"]=="macsec" or (isinstance(draft.get("dsl"),dict) and "password" in draft["dsl"]) or (isinstance(draft.get("mobile"),dict) and set(draft["mobile"])&{"password","pin"}):
+    if (wg_edit and wg_link.has_replacement(draft["link"])) or row["type"] in {"macsec","team"} or (isinstance(draft.get("dsl"),dict) and "password" in draft["dsl"]) or (isinstance(draft.get("mobile"),dict) and set(draft["mobile"])&{"password","pin"}):
         # NM GetSettings deliberately excludes secrets. Persist requested
         # replacement, then verify exact nonsecret state and changed receipt.
         backend.update_enterprise(path,version,variant)
@@ -1720,8 +1803,12 @@ def execute(request, backend):
             require(saved["mobile"]==expected_mobile,"MOBILE READBACK DIFFERS // REFRESH")
         elif key=="link" and wired_edit:
             require(saved["link"]==expected_wired and wired_link.raw_wake_password(current)==expected_wake_password,"ETHERNET READBACK DIFFERS // REFRESH")
+        elif key=="link" and expected_team is not None:
+            require(saved["link"]==expected_team and team_link.config_source(current)==expected_team_config,"TEAM READBACK DIFFERS // REFRESH")
         elif key=="link" and expected_bridge is not None:
             require(saved["link"]==expected_bridge,"BRIDGE READBACK DIFFERS // REFRESH")
+        elif key=="link" and wg_edit:
+            require(saved["link"]==expected_wg,"WIREGUARD READBACK DIFFERS // REFRESH")
         elif key=="link" and ib_edit:
             require(saved["link"]==expected_ib,"INFINIBAND READBACK DIFFERS // REFRESH")
         elif key=="link" and expected_bond is not None:
@@ -1750,7 +1837,7 @@ def main():
         require(len(line)<=MAX_PAC_FRAME and line.endswith(b"\n"),"INVALID REQUEST FRAME")
         request=json.loads(line)
         if len(line)>MAX_FRAME:
-            draft=request.get("draft") if isinstance(request,dict) and request.get("action")=="edit" else None
+            draft=request.get("draft") if isinstance(request,dict) and request.get("action") in {"edit","create-profile"} else None
             proxy=draft.get("proxy") if isinstance(draft,dict) else None
             require(isinstance(proxy,dict) and "pacScript" in proxy and valid_pac_text(proxy["pacScript"]),"INVALID REQUEST FRAME")
             # Strip the large field and prove every unrelated field still

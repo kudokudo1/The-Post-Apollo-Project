@@ -9,6 +9,7 @@ Column{
     property var draft:({})
     property var parentChoices:[]
     property bool admitted:true
+    property bool creating:false
     signal changed(var patch)
     spacing:5
     readonly property bool tunnel:profile?.type==="ip-tunnel"
@@ -39,9 +40,9 @@ Column{
     function macValid(v){return /^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/.test(v)&&!(parseInt(v.slice(0,2),16)&1)&&v!=="00:00:00:00:00:00"}
     readonly property bool valid:(!tunnel&&!vlan)||ifName(option("interfaceName"))&&Object.values(draft??{}).every(v=>v!==null)
         &&(!tunnel||(option("local")===""||plausibleIp(option("local")))&&plausibleIp(option("remote"))&&keyValid(option("inputKey"))&&keyValid(option("outputKey")))
-        &&(!vlan||clonePolicy!=="custom"||macValid(cloneValue))
+        &&(!vlan||!creating||!!option("parent"))&&(!vlan||clonePolicy!=="custom"||macValid(cloneValue))
     Field{objectName:"networkVirtualInterface";width:parent.width;caption:root.vlan?"VLAN INTERFACE NAME":"DEVICE NAME";value:String(root.option("interfaceName"));maxLength:15;editable:root.editable("interfaceName");onEdited:v=>root.patch("interfaceName",v)}
-    NetworkVirtualParentCombo{objectName:"networkVirtualParent";width:parent.width;profile:root.profile;choices:root.parentChoices;currentParent:String(root.option("parent"));compatibleTypes:root.vlan?root.vlanParents:root.tunnelParents;allowEmpty:true;admitted:root.editable("parent");caption:root.vlan?"PARENT INTERFACE":"PARENT DEVICE";onChosen:values=>root.changed(values)}
+    NetworkVirtualParentCombo{objectName:"networkVirtualParent";width:parent.width;profile:root.profile;choices:root.parentChoices;currentParent:String(root.option("parent"));compatibleTypes:root.vlan?root.vlanParents:root.tunnelParents;allowEmpty:!root.creating||!root.vlan;admitted:root.editable("parent");caption:root.vlan?"PARENT INTERFACE":"PARENT DEVICE";onChosen:values=>root.changed(values)}
     Column{visible:root.tunnel;width:parent.width;spacing:5
         NetworkHashText{width:parent.width;text:"MODE";font.pixelSize:10;color:Colors.cyan}
         SoulCanvasCombo{objectName:"networkTunnelMode";width:parent.width;height:28;implicitWidth:width;model:root.modes;textRole:"label";enabled:root.editable("mode");currentIndex:root.modes.findIndex(m=>m.id===root.mode);onActivated:i=>root.chooseMode(root.modes[i].id)}

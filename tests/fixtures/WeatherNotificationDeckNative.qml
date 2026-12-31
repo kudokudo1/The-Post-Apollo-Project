@@ -13,6 +13,17 @@ ShellRoot {
     property int step:0
     property int ticks:0
     property bool waiting:false
+    property var observedWeather:null
+    property int edgeHumidity:0
+    FloatingWindow {
+        implicitWidth:360
+        implicitHeight:460
+        visible:h.step>=9
+        Components.WeatherNotificationDeck {
+            id:edgeDeck;width:parent.width
+            snapshot:h.observedWeather?Object.assign({},h.observedWeather,{humidity:h.edgeHumidity}):null
+        }
+    }
     QtObject{
         id:weather
         property bool ready:false
@@ -65,7 +76,7 @@ ShellRoot {
         const currentCenter=currentHead.mapToItem(i,currentHead.width/2,0).x,feelsCenter=feelsHead.mapToItem(i,feelsHead.width/2,0).x;
         if(Math.abs(currentCenter-(left.x+middle.x+temp.width)/2)>1
            ||Math.abs(feelsCenter-(feelsPos.x+right.x+therm.width)/2)>1)return false;
-        return art.candidate==="rain-light"&&temp.documentSelectionValue==="71°F"&&temp.text.includes("<font color=")&&aqi.text==="US AQI 87"&&temp.font.pixelSize>=32&&condition.width>=44&&therm.width>condition.width&&left.x<middle.x&&Math.abs(feelsPos.y-middle.y)<=18&&feelsPos.x>middle.x+temp.width&&Math.abs(right.x-(feelsPos.x+feels.width))<=1&&therm.fahrenheit===69&&feels.documentSelectionValue==="69°F"&&feels.text.includes("<font color=")&&feels.color===therm.liquidColor&&right.x+therm.width<=i.width+.1&&humid.documentSelectionValue==="HUMIDITY 66%"&&humid.text.includes("<font color=")&&humid.font.pixelSize>=15&&e(i,"weatherNotificationFeelsLike").font.pixelSize>=15&&e(i,"weatherNotificationWind").font.pixelSize>=15&&track.color.a===0&&fill.x===3&&fill.y===3&&track.height===11&&track.visible&&track.width>=48&&Math.abs(fill.width/(track.width-6)-.66)<.001&&air.y>left.y+condition.height&&e(i,"weatherNotificationDetailGroup").y<air.y&&air.x===0;
+        return art.candidate==="rain-light"&&temp.documentSelectionValue==="71°F"&&temp.text.includes("<font color=")&&aqi.text==="US AQI 87"&&temp.font.pixelSize>=32&&condition.width>=44&&therm.width>condition.width&&left.x<middle.x&&Math.abs(feelsPos.y-middle.y)<=18&&feelsPos.x>middle.x+temp.width&&Math.abs(right.x-(feelsPos.x+feels.width))<=1&&therm.fahrenheit===69&&feels.documentSelectionValue==="69°F"&&feels.text.includes("<font color=")&&feels.color===therm.liquidColor&&right.x+therm.width<=i.width+.1&&humid.documentSelectionValue==="HUMIDITY 66%"&&humid.text.includes("<font color=")&&humid.font.pixelSize>=15&&e(i,"weatherNotificationFeelsLike").font.pixelSize>=15&&e(i,"weatherNotificationWind").font.pixelSize>=15&&track.color.a===0&&fill.color===Components.Colors.orange&&track.border.color===Components.Colors.cyan&&fill.x===3&&fill.y===3&&track.height===11&&track.visible&&track.width>=48&&Math.abs(fill.width/(track.width-6)-.66)<.001&&air.y>left.y+condition.height&&e(i,"weatherNotificationDetailGroup").y<air.y&&air.x===0;
     }
     function checkForecast(i){
         const strip=h.e(i,"weatherNotificationForecastStrip"),first=h.e(i,"weatherNotificationForecast_0"),last=h.e(i,"weatherNotificationForecast_3"),art=h.e(i,"weatherForecastCondition_0");
@@ -92,7 +103,7 @@ ShellRoot {
             if(report.mapToItem(report.parent.parent.parent,0,report.height).y>report.parent.parent.parent.height-12){h.fail("popup deck overflow");return;}
             const rows=[];for(let i=0;i<s.notifications.count;i++)if(s.notifications.get(i).sourceId==="weather-brief")rows.push(s.notifications.get(i));
             if(rows.length!==1||rows[0].metrics.weatherCode!==296||rows[0].metrics.temperatureF!==71){h.fail("typed actual producer receipt");return;}
-            h.capture(report.parent.parent.parent,"weather-popup-normal",2);return;}
+            h.observedWeather=report.snapshot;h.capture(report.parent.parent.parent,"weather-popup-normal",2);return;}
         if(h.step===2){const i=h.deck(hub,"hubWeatherDeck","weather");if(!h.check(i,"weather")||!h.checkForecast(i)){h.fail("normal hub");return;}h.capture(i,"weather-hub-normal",3);return;}
         if(h.step===3){hub.requestWindowWidth("compact");h.step++;return;}
         if(h.step===4){const i=h.deck(hub,"hubWeatherDeck","weather");if(!h.check(i,"weather")||!h.checkForecast(i)||hub.width>520){h.fail("compact actual deck");return;}h.capture(i,"weather-hub-compact",5);return;}
@@ -107,6 +118,14 @@ ShellRoot {
             const art=h.e(i,"weatherNotificationConditionArtwork"),therm=h.e(i,"weatherNotificationThermometer"),aqi=h.e(i,"weatherNotificationAqi");
             if(!therm?.available)return;
             if(h.e(i,"weatherNotificationForecastStrip").visible||i.conditionState.label!=="UNKNOWN CONDITION"||art.available||aqi.text!=="US AQI --"||h.e(i,"weatherNotificationHumidityTrack").visible||h.e(i,"weatherNotificationHumidity").documentSelectionValue!=="HUMIDITY --"){h.fail("legacy missing observation code must not infer weather or AQI");return;}
-            console.info("WEATHER_DECK_PASS actual typed producer, popup/history, large shared condition/thermal/wind, compact, AQI transition and honest legacy fallback");Qt.quit();}
+            h.step++;return;}
+        if(h.step===9||h.step===10){
+            const track=h.e(edgeDeck,"weatherNotificationHumidityTrack"),fill=h.e(edgeDeck,"weatherNotificationHumidityFill");
+            if(!track.visible||fill.color!==Components.Colors.orange||track.border.color!==Components.Colors.cyan
+               ||Math.abs(fill.width-(track.width-6)*h.edgeHumidity/100)>.001){h.fail("humidity edge geometry/color");return;}
+            h.capture(track,"weather-humidity-"+h.edgeHumidity,h.step===9?11:12);return;
+        }
+        if(h.step===11){h.edgeHumidity=100;h.step=10;return;}
+        if(h.step===12){console.info("WEATHER_DECK_PASS actual typed producer, popup/history, large shared condition/thermal/wind, compact, AQI transition, honest legacy fallback and zero/full native humidity");Qt.quit();}
     }}
 }

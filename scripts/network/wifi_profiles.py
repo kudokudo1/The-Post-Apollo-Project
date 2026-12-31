@@ -6,6 +6,7 @@ import ethernet_profile as wired_link
 import infiniband_profile as ib_link
 import bond_profile as bond_link
 import dsl_profile as dsl_link
+import virtual_link_profile as virtual_link
 import json
 import re
 import sys
@@ -121,7 +122,7 @@ def password_editable(settings):
 
 # Gear returns an allowlisted, non-secret projection rather than the whole
 # GetSettings dictionary. Each section is independently patchable.
-PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband","pppoe":"dsl","bond":"bond","bridge":"bridge"}
+PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband","pppoe":"dsl","bond":"bond","bridge":"bridge","ip-tunnel":"ip-tunnel","vlan":"vlan"}
 # Passive inventory remains available independently; only PROFILE_TYPES admits versioned profile editing.
 EXTRA_PROFILE_TYPES={"infiniband":{"infiniband"},"mobile":{"gsm","cdma"},"dsl":{"pppoe","adsl"},
                      "bond":{"bond"},"bridge":{"bridge"},"ip-tunnel":{"ip-tunnel"},"macsec":{"macsec"},
@@ -133,14 +134,14 @@ EXTRA_DEVICE_TYPES={"infiniband":int(NM.DeviceType.INFINIBAND),"mobile":int(NM.D
 def extra_inventory(request,backend,paths,active):
     require(set(request)=={"action","type"} and type(request["type"]) is str and request["type"] in EXTRA_PROFILE_TYPES,"INVALID BEARER INVENTORY REQUEST")
     kind=request["type"]; rows=[]; matched=set()
-    receipts=trash_rows(backend) if kind in {"infiniband","dsl","bond","bridge"} else {}
+    receipts=trash_rows(backend) if kind in PROFILE_TYPES.values() else {}
     for path in paths:
         settings,version=backend.read(path,active)
         c=settings.get("connection",{}); native=value(c,"type")
         if native not in EXTRA_PROFILE_TYPES[kind]:continue
         uid=value(c,"uuid")
         require(type(uid) is str and UUID.fullmatch(uid),"INVALID PROFILE ID")
-        if native in {"infiniband","pppoe","bond","bridge"} and quarantine_state(settings,summarize(settings,version,path,path in active,backend.owner),receipts.get(uid),backend):continue
+        if native in PROFILE_TYPES and quarantine_state(settings,summarize(settings,version,path,path in active,backend.owner),receipts.get(uid),backend):continue
         matched.add(path)
         rows.append({"id":uid,"name":label(value(c,"id","")),"nativeType":native,"active":path in active})
     devices=backend.extra_devices(kind,matched)
@@ -148,6 +149,19 @@ def extra_inventory(request,backend,paths,active):
     return {"ok":True,"type":kind,"devices":devices,"savedProfiles":rows,"notice":"READ-ONLY NETWORKMANAGER INVENTORY"}
 
 
+
+def virtual_parent_choices(backend,paths,active):
+    # Explicit Gear request only. Preserve identity and version, not settings
+    # or secrets. Hidden/quarantined profiles cannot be picked as parents.
+    out=list(getattr(backend,"virtual_parent_devices",lambda:[])())
+    receipts=trash_rows(backend)
+    for path in paths:
+        doc,version=backend.read(path,active)
+        c=doc.get("connection",{});uid=value(c,"uuid");kind=value(c,"type")
+        if type(uid) is not str or not UUID.fullmatch(uid) or kind not in virtual_link.TUNNEL_PARENTS:continue
+        if marker(doc) or uid in receipts:continue
+        out.append({"id":uid,"label":label(value(c,"id",""))+" // "+kind,"kind":"profile","path":path,"nativeType":kind,"version":str(version)})
+    return sorted(out,key=lambda r:(r["kind"],r["label"].casefold(),r["id"],r["path"]))
 
 def local_permission():
     return "user:"+pwd.getpwuid(os.getuid()).pw_name+":"
@@ -281,6 +295,8 @@ def link_summary(settings):
         common.update(bond_link.summary(settings))
     elif kind=="bridge":
         common.update(bridge_link.summary(settings))
+    elif kind in {"ip-tunnel","vlan"}:
+        common.update(virtual_link.summary(settings))
     else:
         common.update(deviceAddress=mac_read(group,"bdaddr"),networkType=value(group,"type","") or "",
                       editableFields=[])
@@ -738,7 +754,7 @@ def edit_general(settings,draft,vpn_ids,zones):
         require(exact_int(draft["autoconnectRetries"],-1,999),"INVALID AUTOCONNECT RETRIES")
         group["autoconnect-retries"]=GLib.Variant("i",draft["autoconnectRetries"])
 
-def edit_link(settings,draft,wifi_devices=(),wired_devices=(),infiniband_devices=()):
+def edit_link(settings,draft,wifi_devices=(),wired_devices=(),infiniband_devices=(),virtual_parents=()):
     kind=value(settings["connection"],"type")
     if kind=="802-11-wireless":return edit_wifi_link(settings,draft,wifi_devices)
     if kind=="802-3-ethernet":
@@ -756,6 +772,10 @@ def edit_link(settings,draft,wifi_devices=(),wired_devices=(),infiniband_devices
     if kind=="bridge":
         try: bridge_link.edit(settings,draft)
         except bridge_link.BridgeRefused as e:raise Refused(str(e))
+        return
+    if kind in {"ip-tunnel","vlan"}:
+        try:virtual_link.edit(settings,draft,virtual_parents)
+        except virtual_link.VirtualLinkRefused as e:raise Refused(str(e))
         return
     info=link_summary(settings)
     require(isinstance(draft,dict) and bool(draft) and set(draft)<=set(info["editableFields"]),"INAPPLICABLE OR ADVANCED LINK SETTINGS")
@@ -929,7 +949,7 @@ def edit_ip(settings, name, draft, family):
                 group[key]=GLib.Variant("i",draft[field])
 
 
-def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_devices=(),infiniband_devices=()):
+def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_devices=(),infiniband_devices=(),virtual_parents=()):
     require(isinstance(draft,dict) and set(draft)<={"name","autoconnect","priority","ipv4","ipv6","general","link","proxy","dcb","ipv4Options","ipv6Options","dsl","ppp"} and bool(draft),"INVALID PROFILE DRAFT")
     c=settings["connection"]
     if "name" in draft:
@@ -946,7 +966,7 @@ def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_device
         key="ipv"+str(family)
         if key in draft: edit_ip(settings,key,draft[key],family)
     if "general" in draft:edit_general(settings,draft["general"],vpn_ids,zones)
-    if "link" in draft:edit_link(settings,draft["link"],wifi_devices=wifi_devices,wired_devices=wired_devices,infiniband_devices=infiniband_devices)
+    if "link" in draft:edit_link(settings,draft["link"],wifi_devices=wifi_devices,wired_devices=wired_devices,infiniband_devices=infiniband_devices,virtual_parents=virtual_parents)
     if "proxy" in draft:edit_proxy(settings,draft["proxy"])
     if "dcb" in draft:edit_dcb(settings,draft["dcb"])
     try:
@@ -1070,6 +1090,23 @@ class Native:
             rows.append({"path":path,"name":name,"managed":bool(self.prop(path,iface,"Managed")),
                          "activated":self.prop(path,iface,"State")==int(NM.DeviceState.ACTIVATED)})
         return sorted(rows,key=lambda row:(row["name"].casefold(),row["path"]))
+    def virtual_parent_devices(self):
+        paths=self.call(ROOT,NM_NAME,"GetDevices",None,"(ao)").unpack()[0]
+        require(len(paths)<=64,"DEVICE INVENTORY LIMIT EXCEEDED")
+        native_types={int(NM.DeviceType.ETHERNET):"802-3-ethernet",int(NM.DeviceType.WIFI):"802-11-wireless",
+                      int(NM.DeviceType.INFINIBAND):"infiniband",int(NM.DeviceType.BOND):"bond",int(NM.DeviceType.BRIDGE):"bridge",
+                      int(NM.DeviceType.TEAM):"team",int(NM.DeviceType.VLAN):"vlan",int(NM.DeviceType.MACSEC):"macsec",
+                      int(NM.DeviceType.IP_TUNNEL):"ip-tunnel",int(NM.DeviceType.WIREGUARD):"wireguard",int(NM.DeviceType.TUN):"tun",
+                      int(NM.DeviceType.DUMMY):"dummy",int(NM.DeviceType.VETH):"veth",int(NM.DeviceType.PPP):"ppp",
+                      int(NM.DeviceType.MODEM):"modem",int(NM.DeviceType.BT):"bluetooth",int(NM.DeviceType.LOOPBACK):"loopback"}
+        rows=[]
+        for path in paths:
+            iface=NM_NAME+".Device";kind=native_types.get(self.prop(path,iface,"DeviceType"))
+            if not kind or not self.prop(path,iface,"Managed"):continue
+            name=self.prop(path,iface,"Interface")
+            if not virtual_link.ifname(name):continue
+            rows.append({"id":name,"label":name+" // "+kind,"kind":"device","path":path,"nativeType":kind,"version":""})
+        return rows
     def ethernet_devices(self):
         paths=self.call(ROOT,NM_NAME,"GetDevices",None,"(ao)").unpack()[0]
         require(len(paths)<=64,"DEVICE INVENTORY LIMIT EXCEEDED")
@@ -1468,6 +1505,7 @@ def execute(request, backend):
             keys=("id","path","owner","version","name","type","trashState","trashCanRestore","trashCanBurn")
             return {"ok":True,"trashedProfiles":[{k:r[k] for k in keys} for r in trashed],"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner}
         return {"ok":True,"profiles":profiles,"trashedProfiles":trashed,"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner,"devices":backend.devices() if action=="list" and request["type"]=="wifi" else getattr(backend,"ethernet_devices",lambda:[])() if action=="list" and request["type"] in {"ethernet","dsl",*CONTROLLER_TYPES} else getattr(backend,"infiniband_devices",lambda:[])() if action=="list" and request["type"]=="infiniband" else [],
+                "parentChoices":virtual_parent_choices(backend,paths,active) if action=="list" and request["type"] in {"ip-tunnel","vlan"} else [],
                 "vpnProfiles":unique_vpn_candidates(vpn_profiles),
                 "firewallZones":getattr(backend,"firewall_zones",lambda:[])()}
     if action=="create-hidden":
@@ -1586,7 +1624,10 @@ def execute(request, backend):
     if row["type"] in CONTROLLER_TYPES and isinstance(link,dict) and "interfaceName" in link:
         try: controller_link.controller_rename_guard(settings,link["interfaceName"],controller_snapshots(backend,paths,active))
         except controller_link.MemberRefused as e:raise Refused(str(e))
-    variant=compile_edit(settings,draft,vpn_ids,zones,wifi_devices=wifi_devices,wired_devices=wired_devices,infiniband_devices=ib_devices)
+    virtual_edit=row["type"] in {"ip-tunnel","vlan"} and "link" in draft
+    virtual_parents=virtual_parent_choices(backend,paths,active) if virtual_edit and isinstance(link,dict) and link.get("parent") else []
+    variant=compile_edit(settings,draft,vpn_ids,zones,wifi_devices=wifi_devices,wired_devices=wired_devices,infiniband_devices=ib_devices,virtual_parents=virtual_parents)
+    expected_virtual=virtual_link.summary(settings) if virtual_edit else None
     expected_bridge=bridge_link.summary(settings) if row["type"]=="bridge" and "link" in draft else None
     expected_ib=ib_link.summary(settings) if ib_edit else None
     expected_bond=bond_link.summary(settings) if row["type"]=="bond" and "link" in draft else None
@@ -1627,6 +1668,8 @@ def execute(request, backend):
         elif key=="link" and expected_bond is not None:
             require(saved["link"]==expected_bond,"BOND READBACK DIFFERS // REFRESH")
             require(value(current.get("bond",{}),"options",{})==value(settings.get("bond",{}),"options",{}),"BOND OPTIONS READBACK DIFFERS // REFRESH")
+        elif key=="link" and virtual_edit:
+            require(virtual_link.summary(current)==expected_virtual,"VIRTUAL LINK READBACK DIFFERS // REFRESH")
         elif key in {"general","link","ipv4Options","ipv6Options"}:
             actual=saved[key]
             for field,want in expected.items():

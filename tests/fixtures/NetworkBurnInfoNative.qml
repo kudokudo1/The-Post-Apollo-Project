@@ -73,7 +73,7 @@ ShellRoot{
         if(h.stage===111){if(!h.check(h.click(burn1)&&h.deletes.length===2&&h.deletes[1]===h.b&&h.connectionCalls===1&&h.records.length===1,"only intended previously active B removed after explicit disconnect and review"))return;h.stage=12;return;}
         if(h.stage===12){const u=get("networkDeviceBurn_2");if(!u)return;h.reveal(u);h.stage++;return;}
         if(h.stage===13){const u=get("networkDeviceBurn_2");if(!h.check(u&&!u.available&&h.click(u)&&h.reads===3&&h.deletes.length===2,"unsaved nearby network cannot burn, no fake disappearance"))return;h.reveal(burn0);h.stage=130;return;}
-        if(h.stage===130){if(burn0.burnState!=="idle")return;if(!h.check(h.click(burn0),"unique exact row first flame click"))return;h.stage=131;return;}
+        if(h.stage===130){if(!h.check(h.click(burn0),"unique exact row first flame click"))return;h.stage=131;return;}
         if(h.stage===131){if(!burn0.burnArmedState)return;if(!h.check(h.deletes.length===2&&!network.isInfoSelected(one,one)&&!get("networkBurnProfile_0"),"single exact profile arms visibly without separate review menu"))return;h.reveal(face0);h.stage=132;return;}
         if(h.stage===132){if(!h.check(pointer.mouseClick(face0,15,15,Qt.LeftButton,Qt.NoModifier,0)&&!burn0.burnArmedState&&h.deletes.length===2,"normal row selection cancels pending flame without deletion"))return;h.stage=14;return;}
         if(h.stage===14){if(!h.check(pointer.mouseDoubleClickSequence(face0,15,15,Qt.LeftButton,Qt.NoModifier,0),"real native double click"))return;h.stage++;return;}

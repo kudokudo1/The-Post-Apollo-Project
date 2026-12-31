@@ -8,6 +8,9 @@ Item{
     id:root
     property string phase:"idle"
     property bool reducedMotion:false
+    property real dispersal:0
+    property point dispersalOrigin:Qt.point(width/2,height/2)
+    onDispersalChanged:paint.requestPaint()
     // Playback time is visual only; owners still commit and acknowledge immediately.
     readonly property real playbackRate:.50
     readonly property int presentationDurationMs:reducedMotion?220:Math.ceil((.42+1.36)/playbackRate*1000)+160
@@ -37,12 +40,20 @@ Item{
             // Same authored EnergyProgressFace fire palette and cooled
             // releasedEmbers. Map horizontal source x→vertical y only.
             const palette=["#D34A18","#F48B1B","#FFD05A","#FFF3B0"];
+            // Displacement radiates away from the actual pointer in canvas
+            // coordinates, preserving the same authored fire/ember pixels.
+            const originX=root.dispersalOrigin.x-paint.x,originY=root.dispersalOrigin.y-paint.y;
+            function pushed(x,y){
+                const dx=x-originX,dy=y-originY,d=Math.max(.1,Math.hypot(dx,dy));
+                const reach=root.dispersal*Math.min(root.width,root.height)*.82;
+                return [x+dx/d*reach,y+dy/d*reach];
+            }
             c.save();c.globalAlpha=f.flame*.68;
             for(const cell of p.cells){
-                c.fillStyle=palette[cell.heat];c.fillRect(cx+cell.y*u*f.scale,cy+cell.x*u*f.scale,u*f.scale,u*f.scale);
+                const q=pushed(cx+cell.y*u*f.scale,cy+cell.x*u*f.scale);c.fillStyle=palette[cell.heat];c.fillRect(q[0],q[1],u*f.scale,u*f.scale);
             }
             c.restore();
-            for(const ember of root.embers){c.save();c.globalAlpha=ember.alpha*f.embers;c.fillStyle=palette[ember.heat];c.fillRect(cx+ember.y*u,cy+ember.x*u,u,u);c.restore();}
+            for(const ember of root.embers){c.save();c.globalAlpha=ember.alpha*f.embers;const q=pushed(cx+ember.y*u,cy+ember.x*u);c.fillStyle=palette[ember.heat];c.fillRect(q[0],q[1],u,u);c.restore();}
         }
     }
 }

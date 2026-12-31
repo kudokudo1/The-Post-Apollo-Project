@@ -1023,7 +1023,7 @@ PanelWindow {
     property var networkVisibleRows:[]
     property var networkBurnPending:null
     property var networkBurnButton:null
-    Timer{id:networkBurnRetire;interval:(trashLauncher.networkBurnButton?.successPresentationMs??220)+40;repeat:false;onTriggered:{trashLauncher.networkVisibleRows=networkBin.trashedProfiles;trashLauncher.networkBurnPending=null;trashLauncher.networkBurnButton=null;}}
+
     property string networkOutcome:""
     property bool networkLoaded:false
     function refreshNetworkTrash(){
@@ -1059,11 +1059,9 @@ PanelWindow {
             }else if(action==="burn-trashed"&&trashLauncher.networkBurnPending){
                 const receipt=trashLauncher.networkBurnPending,button=trashLauncher.networkBurnButton;
                 const verified=ok&&result?.id===receipt.id;
-                if(button)button.finishBurn(receipt.key,receipt.token,verified,notice);
-                // Retain only presentation until the canonical terminal Ash
-                // completes. The source row has already been removed.
-                if(verified&&button&&trashLauncher.menuOpen)networkBurnRetire.restart();
-                else{trashLauncher.networkVisibleRows=trashedProfiles;trashLauncher.networkBurnPending=null;trashLauncher.networkBurnButton=null;}
+                const presentation=verified&&button?networkTrashReceipt.capture(button):null;
+                if(button&&button.finishBurn(receipt.key,receipt.token,verified,notice)&&verified)networkTrashReceipt.showReceipt(presentation);
+                trashLauncher.networkVisibleRows=trashedProfiles;trashLauncher.networkBurnPending=null;trashLauncher.networkBurnButton=null;
             }else if(ok)trashLauncher.networkVisibleRows=trashedProfiles;
             trashLauncher.networkOutcome=notice;trashLauncher.networkArm=null;
         }
@@ -1229,7 +1227,7 @@ PanelWindow {
     onMenuOpenChanged: {
         if(menuOpen&&activeMode==="trash")Qt.callLater(()=>refreshNetworkTrash());
         if (!menuOpen) {
-            networkArm=null;networkLoaded=false;networkBurnRetire.stop();networkBurnPending=null;networkBurnButton=null;networkVisibleRows=[];
+            networkArm=null;networkLoaded=false;networkBurnPending=null;networkBurnButton=null;networkVisibleRows=[];
             // A committed capture must complete even if the user closes
             // the panel; only previews can be silently discarded.
             if (!snapshotBusy || snapshotPendingAction !== "capture")
@@ -2125,6 +2123,7 @@ PanelWindow {
                                     || hospitalBin.lastError || hospitalRestore.unresolvedOutcome ? 20 : 0)
                                  - (trashLauncher.trashViewFilter==="network"||!!trashLauncher.networkArm?20:0))
 
+                BurnReceiptLayer{id:networkTrashReceipt;objectName:"networkGlobalTrashBurnReceiptLayer";anchors.fill:parent;visible:trashLauncher.menuOpen;z:100}
                 ListView {
                     id: trashFileList
                     width: parent.width - 18
@@ -2193,7 +2192,7 @@ PanelWindow {
                                 onLeftClicked:trashLauncher.networkReview(trashEntry.modelData.record)
                             }
                             BurnButton{
-                                id:networkBurnGlyph;objectName:"trashNetworkBurn_"+String(trashEntry.modelData.record?.id??"")
+                                id:networkBurnGlyph;receiptVisualLayer:networkTrashReceipt;objectName:"trashNetworkBurn_"+String(trashEntry.modelData.record?.id??"")
                                 width:55;height:31;visible:trashEntry.modelData.entryType==="network"
                                 Accessible.name:"Permanently burn trashed Network profile"
                                 burnTargetKey:trashLauncher.networkBurnKey(trashEntry.modelData.record)

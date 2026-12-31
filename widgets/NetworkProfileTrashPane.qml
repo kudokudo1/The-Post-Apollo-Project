@@ -26,8 +26,10 @@ Item {
         function onSettled(ok,result,action){
             const p=root.pendingBurn;if(action!=="burn-trashed"||!p)return;
             const exact=ok&&result?.id===p.row.id;
-            p.button.finishBurn(p.key,p.token,exact,root.owner.notice);
-            if(!exact){root.pendingBurn=null;root.displayedRows=root.rows;}
+            const presentation=exact?receiptLayer.capture(p.button):null;
+            const settled=p.button.finishBurn(p.key,p.token,exact,root.owner.notice);
+            if(exact&&settled)receiptLayer.showReceipt(presentation);
+            root.pendingBurn=null;root.displayedRows=root.rows;
         }
     }
     Column{
@@ -49,12 +51,13 @@ Item {
                     NetworkHashText{width:parent.width;text:flame.burnState==="success"?"BURNED // EXACT RECEIPT":modelData.trashState;wrapMode:Text.Wrap;font.pixelSize:9;color:modelData.trashState.startsWith("TRASHED")?Colors.omnitrix:Colors.yellow;textFormat:Text.PlainText}
                     Row{width:parent.width;height:28;spacing:4
                         ActionButton{objectName:"networkTrashRestore_"+index;width:Math.max(60,parent.width-68);height:28;label:"RESTORE";accentColor:Colors.cyan;acceptedButtons:Qt.LeftButton;available:root.eligible(modelData,"restore");onClicked:root.restore(modelData)}
-                        BurnButton{id:flame;objectName:"networkTrashBurn_"+index;width:30;height:28;available:root.eligible(modelData,"burn")||root.pendingBurn?.button===flame;interactive:available&&!burnWorking&&burnState!=="success";burnTargetKey:root.keyFor(modelData);Accessible.name:"Permanently forget "+ReadPolicy.safeObservedName(modelData.name,"saved profile");onBurnCommitRequested:(key,token)=>root.commit(flame,modelData,key,token);onBurnStateChanged:if(burnState==="idle"&&root.pendingBurn?.button===flame){root.pendingBurn=null;root.displayedRows=root.rows}}
+                        BurnButton{id:flame;receiptVisualLayer:receiptLayer;objectName:"networkTrashBurn_"+index;width:30;height:28;available:root.eligible(modelData,"burn")||root.pendingBurn?.button===flame;interactive:available&&!burnWorking;burnTargetKey:root.keyFor(modelData);Accessible.name:"Permanently forget "+ReadPolicy.safeObservedName(modelData.name,"saved profile");onBurnCommitRequested:(key,token)=>root.commit(flame,modelData,key,token)}
                         ActionButton{visible:flame.burnArmedState;objectName:"networkTrashBurnCancel_"+index;width:30;height:28;label:"×";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onClicked:flame.cancelBurn()}
                     }
                 }
             }
         }
+        BurnReceiptLayer{id:receiptLayer;objectName:"networkProfileTrashBurnReceiptLayer";anchors.fill:parent;z:100}
         NeonScrollBar{id:bar;flickable:list;geometryHost:body;visible:list.contentHeight>list.height}
         NetworkHashText{anchors.centerIn:parent;visible:!root.displayedRows.length&&!root.owner.busy;text:"NO RECOVERABLE PROFILES IN TRASH";font.pixelSize:10;color:Colors.white}
     }

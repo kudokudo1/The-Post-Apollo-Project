@@ -24,7 +24,7 @@ Item {
     readonly property int visualGap:
         Math.min(52, 5 + Math.floor(verticalGrowth / 14))
     readonly property int syncGap:
-        Math.min(45, 3 + Math.floor(verticalGrowth / 16))
+        Math.min(40, 1 + Math.floor(verticalGrowth / 20))
     signal dockFormatRequested(bool use24)
 
     onSettingsSectionChanged: {
@@ -316,6 +316,7 @@ Item {
 
     Column {
         id: sync
+        objectName: "timeSyncSettingsContent"
         visible: compact.settingsSection === "sync"
         anchors.top: parent.top
         anchors.left: parent.left
@@ -345,13 +346,13 @@ Item {
         }
         Row {
             width: parent.width
-            height: 169
+            height: 155
             spacing: 6
             SelectorDial {
                 id: syncIntervalDial
                 readoutGlowEnabled: compact.textHashGlowActive && visible && interactive
                 width: 136
-                height: 160
+                height: 150
                 labelText: "INTERVAL"
                 selectorMode: "continuous"
                 minimumValue: 1
@@ -451,6 +452,52 @@ Item {
                     color: Colors.cyan
                 }
             }
+        }
+        Row {
+            width: parent.width
+            height: 30
+            spacing: 4
+            visible: true
+            TimeActionButton {
+                objectName: "timeLoginSyncToggle"
+                width: (parent.width - (TimeSettings.ntpConfirmRequired ? 2 : 1) * parent.spacing) / (TimeSettings.ntpConfirmRequired ? 3 : 2)
+                height: 29
+                label: TimeSettings.loginSyncEnabled ? "LOGIN SYNC ON" : "LOGIN SYNC OFF"
+                selected: TimeSettings.loginSyncEnabled
+                labelPixelSize: 9
+                actionRole: "sync"
+                available: TimeSettings.loginSyncCanEdit
+                onLeftClicked: TimeSettings.setLoginSync(!TimeSettings.loginSyncEnabled)
+            }
+            TimeActionButton {
+                objectName: "timeEnableSystemNtp"
+                width: (parent.width - (TimeSettings.ntpConfirmRequired ? 2 : 1) * parent.spacing) / (TimeSettings.ntpConfirmRequired ? 3 : 2)
+                height: 29
+                label: TimeSettings.ntpConfirmRequired ? "CONFIRM NTP" : TimeSettings.hostInfo.ntpEnabled === "yes" ? "SYSTEM NTP ON" : "ENABLE SYSTEM NTP"
+                labelPixelSize: 9
+                actionRole: "sync"
+                available: TimeSettings.hostInfo.ntpEnabled === "no" && !TimeSettings.referenceChecking && !TimeSettings.authSessionActive && !TimeSettings.externalSystemAuthBusy
+                onLeftClicked: if (TimeSettings.ntpConfirmRequired) TimeSettings.requestEnableNtp(); else TimeSettings.prepareEnableNtp();
+            }
+            TimeActionButton {
+                visible: TimeSettings.ntpConfirmRequired
+                width: (parent.width - 2 * parent.spacing) / 3
+                height: 29
+                label: "CANCEL"
+                labelPixelSize: 9
+                actionRole: "cancel"
+                onLeftClicked: TimeSettings.cancelEnableNtp()
+            }
+        }
+        TimeHashText {
+            objectName: "timeLoginSyncStatus"
+            width: parent.width
+            visible: true
+            height: 17
+            text: "LOGIN // " + (TimeSettings.ntpMessage || TimeSettings.loginSyncMessage)
+            font.pixelSize: 9
+            color: Colors.cyan
+            elide: Text.ElideRight
         }
         Row {
             id: autoEventTriggers
@@ -581,13 +628,14 @@ Item {
             color: Colors.orange
             text: TimeSettings.resyncConfirmRequired
                   ? "CONFIRMATION MAY CONTACT NTP SERVERS (IP VISIBLE) AND CHANGE LOG / FILE TIMES. POLKIT MAY PROMPT."
-                  : "AUTO MASTER CONTROLS RELOAD / CLOCK-OPEN CHECKS. NO AUTO HOST CORRECTION. RESYNC REQUIRES CONFIRMATION / POLKIT."
+                  : "AUTO CHECK NEVER SETS TIME. LOGIN SYNC REQUESTS CORRECTION ONCE PER LOGIN. SYSTEM NTP MAINTAINS TIME AUTOMATICALLY."
         }
     }
     // The ordinary pages never scroll. Full error/authorization messages are
     // still available on demand rather than being silently truncated.
     TimeActionButton {
         id: compactDetailsButton
+        objectName: "timeSyncDetailsButton"
         width: 86
         height: 27
         x: compact.width - width - 4
@@ -663,6 +711,8 @@ Item {
                             { label: "REFERENCE", value: TimeSettings.referenceMessage },
                             { label: "REFERENCE SOURCE", value: TimeSettings.referenceSource },
                             { label: "RESYNC", value: TimeSettings.resyncMessage },
+                            { label: "LOGIN SYNC", value: TimeSettings.loginSyncMessage },
+                            { label: "SYSTEM NTP", value: TimeSettings.ntpMessage },
                             { label: "RESYNC ERROR", value: TimeSettings.resyncErrorCode },
                             { label: "AUTH PATH", value: TimeSettings.resyncAuthPath },
                             { label: "POLKIT", value: TimeSettings.authFlowStage

@@ -1,0 +1,32 @@
+name: Network actual installed VPN manual editors
+on:
+  pull_request:
+    paths:
+      - 'scripts/network/vpn_editor.py'
+      - 'scripts/network/vpn_inventory.py'
+      - 'scripts/network/vpn_import*.py'
+      - 'scripts/network/wifi_profiles.py'
+      - 'widgets/NetworkW.qml'
+      - 'widgets/NetworkVpnEditorSession.qml'
+      - 'tests/network/test_vpn_manual_native.py'
+      - 'tests/network/prepare_vpn_manual_ui.py'
+      - 'tests/network/run_vpn_manual_private.sh'
+      - 'tests/fixtures/NetworkVpnManualNative.qml'
+      - '.github/workflows/network-vpn-manual-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 10
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-gobject NetworkManager-libnm gtk3 libnma openssl git NetworkManager-openconnect-gnome NetworkManager-openvpn-gnome NetworkManager-ssh-gnome NetworkManager-vpnc-gnome
+      - uses: actions/checkout@v4
+      - name: Actual native provider forms and exact private wire
+        run: bash tests/network/run_vpn_manual_private.sh providers
+      - name: Actual mounted Add and saved Gear
+        run: bash tests/network/run_vpn_manual_private.sh mounted

@@ -72,3 +72,43 @@ Native local Fedora tests:
   external CA/cert/key selection, review Cancel, re-open and explicit Save
   against a private NetworkManager bus. Cancel must create no material.
   All tests use fictional credentials, private XDG and isolated compositor.
+
+## Manual VPN configuration
+
+Select any of the ten supported VPN modes and choose **Add Network**. Post
+Apollo hosts the actual installed NetworkManager provider Gtk/libnma editor
+widget, not a generic connection-editor launcher or fake fields. The seven
+OpenConnect rails preselect their exact protocol, and the final native
+profile service/protocol is independently verified. OpenVPN, SSH and VPNC
+use their own installed provider editors. The Network layer temporarily
+withdraws while the provider dialog is open so the native Advanced and
+certificate/file dialogs can be used, then returns to the same rail.
+
+Enter the profile name and provider-native configuration. **Review** validates
+through that actual editor; **Save** is a separate explicit action. New
+profiles receive exact inactive UUID/current-user settings through the same
+Native.add owner as import. Supported manually selected OpenVPN material is
+copied into the same private UUID directory described above. Other provider
+native file references stay in their user-selected locations. No activation.
+
+An inactive exact saved profile on a supported VPN rail (or Last Used) gets
+its own Gear. The owner/path/UUID/version are revalidated when opened and
+before Save. Existing stored secrets are never requested, and the provider
+widget sees a secret-stripped projection. Only changed native nonsecret VPN
+fields and profile name are updated; unknown provider fields, configured
+secret flags, all other settings and UUID remain unchanged. The existing
+versioned Update2 owner uses disk + block-autoconnect + no-reapply. Stored
+secret replacement, secret-storage-policy changes, OpenVPN material
+replacement, executable wrappers and active profiles are deliberately
+refused in this first existing-profile scope. Use a separate approved
+credential replacement flow for those operations. No manual edit reads back
+stored secrets.
+
+Native local fixture (installed actual four providers, disposable source
+certificates, private XDG/NetworkManager bus and headless compositor):
+`bash tests/network/run_vpn_manual_private.sh providers` verifies all ten
+native provider forms, exact AddConnection2, typed protocol, and existing
+nonsecret Update2 with stale/partial-secret refusal.
+`bash tests/network/run_vpn_manual_private.sh mounted` verifies actual
+NetworkW GlobalProtect Gear Cancel/Edit/Save and OpenVPN Add/Review/Save.
+Both are development fixtures only; no tunnel is opened.

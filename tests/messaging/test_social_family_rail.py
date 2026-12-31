@@ -86,17 +86,16 @@ class SocialFamilyRailSource(unittest.TestCase):
         # Family expand/collapse is an organization filter, not selection
         # of the currently displayed app. Only its idle foreground/border/
         # content glow identity changes to orange while expanded.
-        family = SELECTOR.split("ActionButton {", 1)[1].split(
+        family = SELECTOR.split("RailFolderButton {", 1)[1].split(
             "onTriggered: SocialIdentityStore.toggleFamily(", 1
         )[0]
+        recipe = (ROOT / "components/RailFolderButton.qml").read_text()
         self.assertIn("visible: buttonContainer.isFamilyRow", family)
-        self.assertIn("buttonContainer.modelData.expanded ? \"▾ \" : \"▸ \"", family)
-        self.assertIn(
-            "accentColor: buttonContainer.modelData.expanded", family
-        )
-        self.assertIn("? Colors.orange : Colors.cyan", family)
-        self.assertNotIn("selected: buttonContainer.modelData.expanded", family)
-        self.assertNotIn("selectedFillColor:", family)
+        self.assertIn("expanded: buttonContainer.modelData.expanded", family)
+        self.assertIn('label:(expanded?"▾ ":"▸ ")+folderTitle', recipe)
+        self.assertIn("accentColor:expanded?Colors.orange:Colors.cyan", recipe)
+        self.assertNotIn("selected:", recipe)
+        self.assertNotIn("selectedFillColor:", recipe)
         self.assertIn("SocialIdentityStore.toggleFamily(", SELECTOR)
         self.assertEqual(SELECTOR.count("id: appButton"), 1)
 

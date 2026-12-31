@@ -1,11 +1,14 @@
 import QtQuick
 import "../components"
 import "../modules/NetworkReadPolicy.js" as ReadPolicy
+import "NetworkFavoritePolicy.js" as FavoritePolicy
+import qs.services.favorites
 
 Item {
     id:pane
     objectName:"networkSavedProfilePane"
     required property var owner
+    property var favoriteStore:FavoritesDefaultStore
     required property string profileType
     property var context:null
     property bool creatingProfile:false
@@ -159,14 +162,13 @@ Item {
         ListView{
             id:list;objectName:"networkSavedProfileList";anchors.fill:parent;anchors.rightMargin:listBar.reservedExtent
             visible:!pane.creatingProfile&&!pane.trashMode&&!pane.selected&&!pane.creatingHidden;clip:true;spacing:4;model:pane.filteredProfiles()
-            delegate:ModeButton{
-                required property var modelData
-                required property int index
-                objectName:"networkSavedProfile_"+index
-                width:list.width;height:32;textOnly:true;bordered:true
-                labelText:modelData.name+"  //  "+(modelData.active?"ACTIVE":modelData.security)
-                interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown
-                onTriggered:pane.select(modelData)
+            delegate:Row{
+                id:savedRow;required property var modelData;required property int index
+                width:list.width;height:32;spacing:4
+                NetworkFavoriteButton{objectName:"networkSavedFavorite_"+savedRow.index;favoriteStore:pane.favoriteStore;favoriteKey:pane.owner.profiles.filter(r=>r.id===savedRow.modelData.id).length===1?FavoritePolicy.profileKey(savedRow.modelData.id):"";motionActive:list.visible&&savedRow.y+savedRow.height>list.contentY&&savedRow.y<list.contentY+list.height}
+                ModeButton{objectName:"networkSavedProfile_"+savedRow.index;width:Math.max(0,parent.width-46);height:32;textOnly:true;bordered:true
+                    labelText:savedRow.modelData.name+"  //  "+(savedRow.modelData.accessPoint?"HOTSPOT / ":"")+(savedRow.modelData.active?"ACTIVE":savedRow.modelData.security)
+                    interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown;onTriggered:pane.select(savedRow.modelData)}
             }
         }
         NeonScrollBar{id:listBar;flickable:list;geometryHost:body;visible:list.visible&&list.contentHeight>list.height}
@@ -253,18 +255,19 @@ Item {
                     NetworkIpEditor{id:ip6;objectName:"networkProfileIpv6";width:parent.width;family:6;onEdited:{pane.touchedIp=Object.assign({},pane.touchedIp,{ipv6:true});pane.dirty=true} onRequiredChangedByUser:v=>pane.patch("ipv6Options","mayFail",!v);onRouteOptionsSaved:changes=>{for(const name of Object.keys(changes))pane.patch("ipv6Options",name,changes[name])}}
                     IpOptions{width:parent.width;group:"ipv6Options"}
                 }
-                NetworkHashText{visible:pane.selected?.type==="wifi"&&!pane.selected?.active;width:parent.width;text:"CONNECT ON ADAPTER";font.pixelSize:9;color:Colors.cyan}
+                NetworkHashText{visible:pane.selected?.accessPoint===true;width:parent.width;text:"START OR STOP IN HOTSPOT MODE";font.pixelSize:9;color:Colors.cyan}
+                NetworkHashText{visible:pane.selected?.type==="wifi"&&!pane.selected?.accessPoint&&!pane.selected?.active;width:parent.width;text:"CONNECT ON ADAPTER";font.pixelSize:9;color:Colors.cyan}
                 Repeater{
-                    model:pane.selected?.type==="wifi"&&!pane.selected?.active?pane.readyDevices:[]
+                    model:pane.selected?.type==="wifi"&&!pane.selected?.accessPoint&&!pane.selected?.active?pane.readyDevices:[]
                     ModeButton{required property var modelData;width:parent.width;height:27;textOnly:true;bordered:true;labelText:modelData.name+(modelData.active?" // CURRENTLY CONNECTED":"")
                         selected:pane.selectedDevice===modelData.path;onTriggered:{pane.selectedDevice=modelData.path;pane.confirmActivate=false}}
                 }
-                ModeButton{objectName:"networkProfileConnect";visible:pane.selected?.type==="wifi"&&!pane.selected?.active;width:parent.width;height:30;textOnly:true;bordered:true;
+                ModeButton{objectName:"networkProfileConnect";visible:pane.selected?.type==="wifi"&&!pane.selected?.accessPoint&&!pane.selected?.active;width:parent.width;height:30;textOnly:true;bordered:true;
                     labelText:pane.confirmActivate?"CONFIRM SWITCH TO THIS PROFILE":pane.activeTarget?.active?"SWITCH CONNECTION":"CONNECT SAVED PROFILE"
                     interactive:!!pane.activeTarget&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty;opacity:interactive?1:.45
                     onTriggered:if(pane.activeTarget.active&&!pane.confirmActivate)pane.confirmActivate=true;else pane.owner.activate(pane.selected,pane.selectedDevice)}
                 Row{
-                    width:parent.width;height:30;spacing:4;visible:pane.selected?.type==="wifi"&&pane.selected?.active===true
+                    width:parent.width;height:30;spacing:4;visible:pane.selected?.type==="wifi"&&!pane.selected?.accessPoint&&pane.selected?.active===true
                     NetworkConnectionSatelliteButton{
                         objectName:"networkProfileDisconnect";satelliteObjectName:"networkProfileDisconnectSatellite"
                         disconnecting:true;signalStrength:pane.selectedWifiSignal

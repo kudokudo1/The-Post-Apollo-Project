@@ -7,3 +7,15 @@ assert.equal(JSON.stringify(ops.map(x=>x.kind+":"+(x.item??x.id))),JSON.stringif
 assert.equal(c.maxDepth(ops),2);assert.equal(c.locked(board,layers[0]),false);assert.equal(c.locked(board,layers[2]),true);assert.equal(c.visible(board,layers[2]),true);
 board.layerFolders[0].visible=false;assert.equal(c.visible(board,layers[2]),false);assert.equal(c.build(board,src).length,1);
 console.log("GROUP POLICY PASS");
+
+// Exact hierarchy roots, stable selected order, and structural replay without
+// replacing any pigment records. A selected ancestor and descendant move once.
+const model={layers:[{id:"layer-1",content:[{x:1}],visible:true},{id:"layer-2",folderId:"folder-1",content:[{x:2}],visible:true},{id:"layer-3",content:[{x:3}],visible:true}],layerFolders:[{id:"folder-1",parentId:"",name:"F",visible:true,locked:false}],selectedLayerId:"layer-1",selectedFolderId:"folder-1",nextLayerFolderId:2};
+const p=c.groupPlan(model,["folder-1","layer-2","layer-1"],2);
+assert.equal(p.ok,true);assert.equal(p.folder.parentId,"");
+const prior=JSON.stringify(c.groupState(model)),marks=model.layers.map(l=>l.content),entry=Object.assign({},p,{selectedBefore:"layer-1",folderBefore:"folder-1",selectedAfter:"layer-1",folderAfter:"folder-2"});
+assert.equal(c.replayGroup(model,entry,false),true);assert.equal(model.layerFolders.find(f=>f.id==="folder-1").parentId,"folder-2");assert.equal(model.layers[1].folderId,"folder-1");assert.equal(model.layers[0].folderId,"folder-2");
+assert.ok(model.layers.every((l,i)=>l.content===marks[i]));assert.equal(c.replayGroup(model,entry,true),true);assert.equal(JSON.stringify(c.groupState(model)),prior);assert.equal(model.nextLayerFolderId,3);assert.equal(c.replayGroup(model,entry,false),true);
+assert.equal(c.groupPlan(model,[],3).ok,true);model.layers[1].locked=true;assert.equal(c.groupPlan(model,["folder-1"],3).ok,false);model.layers[1].locked=false;
+const clip={layers:[{id:"layer-1",visible:true},{id:"layer-2",visible:true,clipBaseId:"layer-1"}],layerFolders:[]};assert.equal(c.groupPlan(clip,["layer-1"],1).ok,false);assert.equal(c.groupPlan(clip,["layer-1","layer-2"],1).ok,true);
+console.log("GROUP SELECTED POLICY PASS");

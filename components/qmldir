@@ -49,6 +49,8 @@ NeonScrollPaneV2 1.0 NeonScrollPaneV2.qml
 DockButton 1.0 DockButton.qml
 DockPerimeterGlow 1.0 DockPerimeterGlow.qml
 ActionButton 1.0 ActionButton.qml
+RailFolderButton 1.0 RailFolderButton.qml
+FavoritesFaceMotion 1.0 FavoritesFaceMotion.qml
 MoldedBeanKeySurface 1.0 MoldedBeanKeySurface.qml
 InteriorStrokeGlow 1.0 InteriorStrokeGlow.qml
 SaveButton 1.0 SaveButton.qml
@@ -186,3 +188,7 @@ LockButton 1.0 LockButton.qml
 StarCheckIndicator 1.0 StarCheckIndicator.qml
 ApolloCheckBox 1.0 ApolloCheckBox.qml
 StarCheckModeButton 1.0 StarCheckModeButton.qml
+
+RailDragGesture 1.0 RailDragGesture.qml
+
+FavoriteEntryStar 1.0 FavoriteEntryStar.qml

@@ -582,10 +582,78 @@ Rectangle {
     // APP BUTTONS
     // ============================================================
 
+    // Rail drag is a transient pointer selection, never an app activation.
+    // Layout mutations are admitted only on a valid drop of the exact stored
+    // identity and layout. Settings arrows use the same placement owner.
+    readonly property bool railDragEnabled:identitySnapshot.writable&&!settingsOpen&&!phoneOpen&&!publisherOpen&&visible
+    property var railDrag:null
+    property var railDrop:null
+    property point railDragPoint:Qt.point(-1,-1)
+    onRailDragEnabledChanged:if(!railDragEnabled)cancelRailDrag()
+    function familyOf(row){
+        return row.kind==="family"?row.familyId:(identitySnapshot.appChoices||[]).find(a=>a.id===row.serviceId)?.familyId??"";
+    }
+    function beginRailDrag(row,point){
+        if(!railDragEnabled||!["app","family"].includes(row.kind))return false;
+        railDrag={kind:row.kind,id:row.kind==="family"?row.familyId:row.serviceId,family:familyOf(row),identity:identitySnapshot.activeId,signature:identitySnapshot.layoutSignature};
+        forceActiveFocus();updateRailDrag(point);return true;
+    }
+    function cancelRailDrag(){railDrag=null;railDrop=null;}
+    function updateRailDrag(point){
+        railDragPoint=point;railDrop=null;
+        if(!railDrag||point.x<0||point.x>appScroll.width||point.y<0||point.y>appScroll.height)return;
+        if(!railDragEnabled||railDrag.identity!==identitySnapshot.activeId||railDrag.signature!==identitySnapshot.layoutSignature){cancelRailDrag();return;}
+        // Use actual mounted geometry, including spacing and scroll offset.
+        for(let i=0;i<railRepeater.count;i++){
+            const item=railRepeater.itemAt(i);if(!item)continue;
+            const p=item.mapToItem(appScroll,0,0),row=item.modelData;
+            if(point.y<p.y-appColumn.spacing/2||point.y>p.y+item.height+appColumn.spacing/2)continue;
+            if(point.x<p.x-5||point.x>p.x+item.width+5||row.kind==="empty")return;
+            const family=familyOf(row);if(!family)return;
+            if(railDrag.kind==="family"){
+                if(family===railDrag.id)return;
+                const after=row.kind!=="family"||point.y>=p.y+item.height/2;
+                // A folder moves as a unit, with marker at the actual group edge.
+                let first=item,last=item;
+                for(let j=0;j<railRepeater.count;j++){const q=railRepeater.itemAt(j);if(q&&familyOf(q.modelData)===family){if(q.modelData.kind==="family")first=q;last=q;}}
+                const edge=(after?last:first).mapToItem(appScroll,0,after?last.height:0);
+                railDrop={family:family,anchor:family,after:after,x:edge.x,y:edge.y,width:item.width,height:2,into:false};
+            }else if(row.kind==="family"){
+                // Header is an explicit drop-into target, including collapsed
+                // and empty folders. Keep its collapse state unchanged.
+                railDrop={family:family,anchor:"",after:true,x:p.x,y:p.y,width:item.width,height:item.height,into:true};
+            }else{
+                if(row.serviceId===railDrag.id)return;
+                const after=point.y>=p.y+item.height/2;
+                railDrop={family:family,anchor:row.serviceId,after:after,x:p.x,y:p.y+(after?item.height:0),width:item.width,height:2,into:false};
+            }
+            return;
+        }
+    }
+    function finishRailDrag(point){
+        updateRailDrag(point);const source=railDrag,dest=railDrop;cancelRailDrag();
+        if(!source||!dest)return false;
+        return source.kind==="family"
+            ?SocialIdentityStore.placeFamily(source.id,dest.anchor,dest.after,source.identity,source.signature)
+            :SocialIdentityStore.placeApp(source.id,source.family,dest.family,dest.anchor,dest.after,source.identity,source.signature);
+    }
+    Keys.onEscapePressed:event=>{if(railDrag){cancelRailDrag();event.accepted=true;}}
+    Timer{
+        interval:45;repeat:true;running:!!appSelector.railDrag
+        onTriggered:{
+            const p=appSelector.railDragPoint;
+            if(p.x<0||p.x>appScroll.width||p.y<0||p.y>appScroll.height)return;
+            const edge=Math.min(30,appScroll.height/4),delta=p.y<edge?-12:p.y>appScroll.height-edge?12:0;
+            if(!delta)return;
+            const next=Math.max(0,Math.min(appScroll.contentHeight-appScroll.height,appScroll.contentY+delta));
+            if(next!==appScroll.contentY){appScroll.contentY=next;appSelector.updateRailDrag(p);}
+        }
+    }
+
     // Scroll within Social's existing fixed-height cyan selector frame.
     // Keyboard/Tab selection stays visible without changing activation rules.
     function ensureSelectedVisible() {
-        if (appScroll.height <= 0 || selectedIndex < 0) return;
+        if (railDrag || appScroll.height <= 0 || selectedIndex < 0) return;
         var rowTop = 10;
         var rowBottom = -1;
         for (var i = 0; i < railRows.length; i++) {
@@ -613,6 +681,8 @@ Rectangle {
 
     Flickable {
         id: appScroll
+        objectName:"socialRailViewport"
+        interactive:!appSelector.railDrag
         anchors {
             top: parent.top
             left: parent.left
@@ -641,6 +711,7 @@ Rectangle {
             spacing: 10
     
             Repeater {
+                id:railRepeater
                 model: appSelector.railRows
     
                 delegate: Item {
@@ -648,6 +719,7 @@ Rectangle {
     
                     required property var modelData
                     required property int index
+                    objectName:isFamilyRow?"socialRailFolder_"+modelData.familyId:isAppRow?"socialRailApp_"+modelData.serviceId:"socialRailEmpty"
                     readonly property bool isAppRow: modelData.kind === "app"
                     readonly property bool isFamilyRow: modelData.kind === "family"
                     readonly property var appData: isAppRow
@@ -657,20 +729,19 @@ Rectangle {
                     width: 90
                     height: isFamilyRow ? 42 : modelData.kind === "empty" ? 56 : 50
 
-                    ActionButton {
+                    RailDragGesture {
+                        enabled:appSelector.railDragEnabled&&(buttonContainer.isFamilyRow||buttonContainer.isAppRow)
+                        onBegan:point=>appSelector.beginRailDrag(buttonContainer.modelData,buttonContainer.mapToItem(appScroll,point.x,point.y))
+                        onMoved:point=>appSelector.updateRailDrag(buttonContainer.mapToItem(appScroll,point.x,point.y))
+                        onDropped:point=>appSelector.finishRailDrag(buttonContainer.mapToItem(appScroll,point.x,point.y))
+                        onAborted:appSelector.cancelRailDrag()
+                    }
+                    RailFolderButton {
                         anchors.fill: parent
                         visible: buttonContainer.isFamilyRow
                         interactive: visible && appSelector.identitySnapshot.writable
-                        label: (buttonContainer.modelData.expanded ? "▾ " : "▸ ")
-                               + buttonContainer.modelData.title
-                        labelPixelSize: 9
-                        labelMinimumPixelSize: 8
-                        contentPadding: 3
-                        // Expanded folder filters use orange foreground,
-                        // border and matching glows. Collapsed stays cyan.
-                        // Avoid selected=true: it introduces a yellow fill.
-                        accentColor: buttonContainer.modelData.expanded
-                                     ? Colors.orange : Colors.cyan
+                        folderTitle: buttonContainer.modelData.title??""
+                        expanded: buttonContainer.modelData.expanded===true
                         onTriggered: SocialIdentityStore.toggleFamily(
                             buttonContainer.modelData.familyId)
                     }
@@ -846,13 +917,14 @@ Rectangle {
                             // Hover may move the visual selector,
                             // but it does NOT activate/open an app.
                             onEntered: {
+                                if(appSelector.railDrag)return;
                                 appSelector.keyboardActive = false;
                                 appSelector.selectedIndex = buttonContainer.modelData.serviceIndex;
                             }
     
                             // The button itself owns activation.
                             onClicked: function (mouse) {
-                                if (mouse.button !== Qt.LeftButton
+                                if (appSelector.railDrag || mouse.button !== Qt.LeftButton
                                         || !appSelector.isAppVisible(buttonContainer.modelData.serviceIndex))
                                     return;
     
@@ -927,6 +999,15 @@ Rectangle {
                 }
             }
         }
+        Rectangle{
+            parent:appScroll;z:20;objectName:"socialRailDropIndicator"
+            visible:!!appSelector.railDrop
+            x:appSelector.railDrop?.x??0;y:appSelector.railDrop?.y??0
+            width:appSelector.railDrop?.width??0;height:appSelector.railDrop?.height??0
+            color:appSelector.railDrop?.into?Qt.rgba(Colors.magenta.r,Colors.magenta.g,Colors.magenta.b,.16):Colors.magenta
+            border.width:appSelector.railDrop?.into?1:0;border.color:Colors.magenta
+        }
+
     }
 
     // One cursor recipe for all editable settings fields. Text color and
@@ -2013,6 +2094,7 @@ Rectangle {
                             ActionButton {
                                 width: 28
                                 height: parent.height
+                                objectName:"socialManualFamilyUp_"+familyOptionRow.modelData.id
                                 label: "↑"
                                 accentColor: Colors.orange
                                 labelPixelSize: 13
@@ -2028,6 +2110,7 @@ Rectangle {
                             ActionButton {
                                 width: Math.max(1, familyOptionRow.width - 62)
                                 height: parent.height
+                                objectName:"socialManualFamilySelect_"+familyOptionRow.modelData.id
                                 label: familyOptionRow.modelData.title
                                 labelPixelSize: 9
                                 labelMinimumPixelSize: 8
@@ -2047,6 +2130,7 @@ Rectangle {
                             ActionButton {
                                 width: 28
                                 height: parent.height
+                                objectName:"socialManualFamilyDown_"+familyOptionRow.modelData.id
                                 label: "↓"
                                 accentColor: Colors.orange
                                 labelPixelSize: 13
@@ -2407,6 +2491,7 @@ Rectangle {
                             ActionButton {
                                 width: 28
                                 height: parent.height
+                                objectName:"socialManualAppUp_"+organizationAppRow.modelData.id
                                 label: "↑"
                                 accentColor: Colors.orange
                                 labelPixelSize: 13
@@ -2439,6 +2524,7 @@ Rectangle {
                             ActionButton {
                                 width: 28
                                 height: parent.height
+                                objectName:"socialManualAppDown_"+organizationAppRow.modelData.id
                                 label: "↓"
                                 accentColor: Colors.orange
                                 labelPixelSize: 13
@@ -2587,6 +2673,7 @@ Rectangle {
     // status/error text. Its click must never activate a provider app index.
     ActionButton {
         id: settingsFooter
+        objectName:"socialSettingsFooter"
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 6

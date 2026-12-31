@@ -152,3 +152,25 @@ assert.equal(sanitized.ok,true);
 assert.equal(JSON.stringify(sanitized.document).includes("NEVER_COPY_ME"),false);
 
 console.log("Social ordering and visibility: family, app, hidden, copies, safeguards PASS");
+
+// Direct and manual placements share one canonical exact anchored operation.
+const far=policy.placeFamily(doc,"family-3","family-1",false);
+assert.equal(far.ok,true);
+assert.equal(far.document.identities[0].layout.families.map(f=>f.id).join(","),"family-3,family-1,family-2");
+assert.equal(policy.placeFamily(doc,"family-1","family-2",false).reason,"NO_CHANGE");
+assert.equal(policy.placeFamily(doc,"family-1","bad",true).reason,"INVALID_ANCHOR");
+const cross=policy.placeApp(hidden.document,"x","family-1","family-2","discord",false);
+assert.equal(cross.ok,true);
+assert.equal(cross.document.identities[0].layout.families[1].appIds.join(","),"telegram,x,discord");
+assert.equal(cross.document.identities[0].layout.hiddenAppIds.join(","),"telegram");
+assert.equal(policy.view("ready",cross.document,"").appChoices.find(a=>a.id==="x").serviceIndex,3);
+assert.equal(policy.placeApp(cross.document,"x","family-1","family-2","discord",false).reason,"APP_NOT_IN_FAMILY");
+assert.equal(policy.placeApp(cross.document,"x","family-2","family-2","bad",false).reason,"INVALID_ANCHOR");
+const manual=policy.reorderApp(cross.document,"family-2","x",1);
+const drag=policy.placeApp(cross.document,"x","family-2","family-2","discord",true);
+assert.equal(JSON.stringify(manual.document),JSON.stringify(drag.document));
+const familyManual=policy.reorderFamily(doc,"family-2",-1);
+const familyDrag=policy.placeFamily(doc,"family-2","family-1",false);
+assert.equal(JSON.stringify(familyManual.document),JSON.stringify(familyDrag.document));
+assert.equal(policy.validate(cross.document).ok,true);
+console.log("Social anchored drag and manual placement exact equivalence PASS");

@@ -70,7 +70,7 @@ function defaults(){
         make("draw-region-border","Draw Selection Border",66,Control,"view","drawRegionBorder",true),
         make("delete-outside","Delete outside selection",Delete,Shift,"view","deleteOutsideSelection",true),
         make("raster-layer","New raster layer",78,Control|Shift,"command","addRasterLayer",true),
-        make("folder-layer","New folder and insert layer",71,Control,"command","createFolderForSelectedLayer",true),
+        make("folder-layer","New folder and group selected layers / folders",71,Control,"command","createFolderForSelectedLayer",true),
         make("clip-layer","Clip to layer below",71,Control|Alt,"command","toggleLayerClip",true),
         make("merge-below","Merge below",69,Control,"view","mergeBelow",true),
         make("merge-selected","Merge selected",69,Shift|Alt,"view","mergeSelected",true),

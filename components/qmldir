@@ -85,6 +85,7 @@ CameraImageViewer 1.0 CameraImageViewer.qml
 WeatherCelestialGlyph 1.0 WeatherCelestialGlyph.qml
 WeatherCandidateArtwork 1.0 WeatherCandidateArtwork.qml
 WeatherNotificationDeck 1.0 WeatherNotificationDeck.qml
+WeatherDataMeter 1.0 WeatherDataMeter.qml
 SystemNotificationDeck 1.0 SystemNotificationDeck.qml
 SurfaceFrame 1.0 SurfaceFrame.qml
 CutoutBackdrop 1.0 CutoutBackdrop.qml

@@ -19,7 +19,7 @@ test("W12 balances current/hourly and a readable compact daily strip",()=>{
   assert.match(combined,/font\.pixelSize: Math\.max\(50,conditionArt\.width\)/);
   assert.match(combined,/font\.pixelSize: Math\.max\(34,Math\.min\(56,parent\.height-2\)\)/);
   assert.match(combined,/id: hourlyRainMeter/);
-  assert.match(combined,/height: 8\s+color: Colors\.black/);
+  assert.match(combined,/height: 8\s+trackColor: Colors\.black/);
   assert.match(combined,/font\.pixelSize: Math\.min\(44,parent\.height\)/);
   assert.match(combined,/WeatherCelestialGlyph\s*\{/);
   assert.match(combined,/panel\.sky\.inspectedHourIndex=index/);

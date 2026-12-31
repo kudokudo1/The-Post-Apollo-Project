@@ -1,4 +1,5 @@
 import QtQuick
+import "WeatherForecastRailLayout.js" as ForecastRail
 import "../widgets/weather" as Weather
 import "../services/weather/WeatherDockPolicy.js" as Dock
 import "../services/weather/WeatherCyclePolicy.js" as Cycle
@@ -164,17 +165,12 @@ Item {
                 textFormat:Text.StyledText;text:root.weather?"HUMIDITY "+root.readingMarkup(root.snapshot.humidity,0,"%"):""
                 font.pixelSize:root.detailSize;color:Colors.cyan
             }
-            Rectangle{
+            WeatherDataMeter{
                 id:humidityTrack;objectName:"weatherNotificationHumidityTrack"
-                readonly property bool observed:root.weather&&typeof root.snapshot.humidity==="number"&&Number.isFinite(root.snapshot.humidity)&&root.snapshot.humidity>=0&&root.snapshot.humidity<=100
-                visible:observed;width:parent.width;height:11;color:"transparent";border.width:1;border.color:Colors.cyan
-                Rectangle{
-                    objectName:"weatherNotificationHumidityFill";x:3;y:3;height:Math.max(0,parent.height-6)
-                    width:humidityTrack.observed?Math.max(0,parent.width-6)*root.snapshot.humidity/100:0
-                    // StationSky and the combined Station panel use the
-                    // canonical orange meter fill with a cyan outer border.
-                    color:Colors.orange
-                }
+                readonly property bool observed:root.weather&&root.validHumidity(root.snapshot.humidity)
+                visible:observed;width:parent.width;height:11
+                fraction:observed?root.snapshot.humidity/100:0
+                fillObjectName:"weatherNotificationHumidityFill"
             }
         }
         Rectangle{visible:root.weather;width:parent.width;height:1;color:Colors.cyan;opacity:.38}
@@ -236,13 +232,17 @@ Item {
                 width:parent.width;spacing:3
                 Repeater{
                     model:root.forecasts
-                    Rectangle{
+                    Item{
                         id:forecastCard
                         required property var modelData
                         required property int index
                         objectName:"weatherNotificationForecast_"+index
-                        width:(root.width-Math.max(0,root.forecasts.length-1)*3)/Math.max(1,root.forecasts.length);height:(root.hasForecastAqi?96:88)+(root.hasForecastHumidity?10:0)
-                        color:Colors.dark;border.width:1;border.color:Colors.rose
+                        width:ForecastRail.cellWidth(root.width,3,Math.max(1,root.forecasts.length))
+                        height:(root.hasForecastAqi?108:98)+(root.hasForecastHumidity?10:0)
+                        Rectangle{
+                            objectName:"weatherForecastDivider_"+index;visible:index>0
+                            x:-2;y:2;width:1;height:Math.max(0,parent.height-4);color:Colors.cyan;opacity:.45
+                        }
                         readonly property var forecastState:modelData.weatherCode===null?({icon:"?",label:"UNKNOWN",color:"white"}):Dock.classify({ready:true,errorText:"",nowMs:1,weatherTimeMs:1,weatherCode:modelData.weatherCode,condition:modelData.condition,aqiReady:false})
                         readonly property var cycle:({solar:modelData.solar,moonPhase:modelData.moonPhase})
                         readonly property string artworkMode:Cycle.artworkFor(forecastState,cycle)
@@ -251,7 +251,7 @@ Item {
                             GohuText{objectName:"weatherForecastDate_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:WeatherData.forecastDateLabel(modelData.date);textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue,"",true);font.pixelSize:11;color:Colors.cyan;elide:Text.ElideRight}
                             GohuText{objectName:"weatherForecastTime_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:WeatherData.hourLabel(modelData.time,root.use24Hour);textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:11;fontSizeMode:Text.Fit;minimumPixelSize:8;color:Colors.cyan;elide:Text.ElideRight}
                             Item{
-                                anchors.horizontalCenter:parent.horizontalCenter;width:root.hasForecastAqi?25:27;height:width
+                                anchors.horizontalCenter:parent.horizontalCenter;width:Math.min(36,parent.width-2);height:width
                                 WeatherCandidateArtwork{id:forecastArt;objectName:"weatherForecastCondition_"+index;anchors.fill:parent;conditionState:forecastCard.forecastState;reading:modelData;cycle:forecastCard.cycle;legacyMode:forecastCard.artworkMode}
                                 WeatherCelestialGlyph{anchors.fill:parent;visible:!forecastArt.available&&forecastCard.artworkMode!=="weather";mode:forecastCard.artworkMode;weatherKind:Cycle.nightKind(forecastCard.forecastState);solar:modelData.solar;moonPhase:modelData.moonPhase;ink:Colors.white}
                                 GohuText{anchors.centerIn:parent;visible:!forecastArt.available&&forecastCard.artworkMode==="weather";text:forecastCard.forecastState.icon;color:Colors.white;font.pixelSize:20}
@@ -263,19 +263,14 @@ Item {
                                 font.pixelSize:10;color:root.aqiStatusInk(modelData.aqi);elide:Text.ElideRight
                             }
                         }
-                        Rectangle{
+                        WeatherDataMeter{
                             id:forecastHumidityTrack;objectName:"weatherForecastHumidityTrack_"+index
                             visible:root.validHumidity(modelData.humidity)
                             anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                             anchors.leftMargin:3;anchors.rightMargin:3;anchors.bottomMargin:3
-                            height:9;color:"transparent";border.width:1;border.color:Colors.cyan
+                            height:9;fraction:visible?modelData.humidity/100:0
+                            fillObjectName:"weatherForecastHumidityFill_"+index
                             Accessible.name:visible?"Humidity "+root.readingText(modelData.humidity,0,"%"):""
-                            Rectangle{
-                                objectName:"weatherForecastHumidityFill_"+index
-                                x:3;y:3;height:Math.max(0,parent.height-6)
-                                width:forecastHumidityTrack.visible?Math.max(0,parent.width-6)*modelData.humidity/100:0
-                                color:Colors.orange
-                            }
                         }
                     }
                 }

@@ -94,3 +94,18 @@ test("W14 precipitation labels reflect wttr sample time and daily peak, not arbi
  assert.doesNotMatch(terminal,/NEXT 6 HOURS|EACH FORECAST HOUR/);
  assert.doesNotMatch(overview,/PRECIPITATION CHANCE DURING EACH HOUR/);
 });
+
+test("one six-hour grid defines both daily boundaries and one inset meter",()=>{
+ const vm=require("node:vm"),layout={};
+ vm.runInNewContext(fs.readFileSync("components/WeatherForecastRailLayout.js","utf8").replace(/^\.pragma library\s*/m,""),layout);
+ for(const width of [333,440,520,601.5])for(const gap of [1,2,3]){
+    const hour=layout.cellWidth(width,gap,6),day=layout.dayWidth(width,gap);
+    assert.ok(Math.abs((day+gap)-2*(hour+gap))<1e-9);
+    assert.ok(Math.abs(2*(day+gap)-4*(hour+gap))<1e-9);
+ }
+ for(const name of ["StationWeatherInstrumentTerminal.qml","StationWeatherOverviewCompactInstrument.qml","StationWeatherCombinedPane.qml"]){
+    const source=read(name);assert.match(source,/ForecastRail\.dayWidth\(/);assert.match(source,/ForecastRail\.cellWidth\(/);assert.match(source,/WeatherDataMeter\s*\{/);
+ }
+ const meter=fs.readFileSync("components/WeatherDataMeter.qml","utf8");
+ assert.match(meter,/color: "transparent"/);assert.match(meter,/readonly property int inset: height>=9 \? 3 : 2/);assert.match(meter,/interiorWidth\*meter.normalizedFraction/);
+});

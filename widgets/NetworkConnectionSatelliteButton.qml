@@ -1,5 +1,4 @@
 import QtQuick
-import Qt5Compat.GraphicalEffects
 import QtQuick.Controls as Controls
 import "../components"
 import "../modules/NetworkReadPolicy.js" as ReadPolicy
@@ -31,16 +30,21 @@ ModeButton{
     perimeterGlowColor:disconnectHovered||enteringPassword?Colors.red:hoverPrimaryColor
     activeFocusOnTab:visible&&interactive
     Controls.ToolTip.visible:iconConnect&&hovered&&!pressed;Controls.ToolTip.delay:500;Controls.ToolTip.text:Accessible.name+" // "+Accessible.description
+    // Keep the actual glyph stable when a row switches between an icon
+    // and text action. A native layer.effect creates an internal
+    // ShaderEffectSource which Qt cannot safely drain with recycled rows.
+    // A pure RGB-preserving safe blur is a sibling, not a second crisp face.
+    ArtworkHashGlow{
+        objectName:"networkConnectionSatelliteHash"
+        anchors.fill:connectGlyph;z:-1;safeSource:connectGlyph
+        requestedVisible:action.iconConnect&&action.visible&&action.inViewport&&!action.pressed
+            &&GraphicsInfo.api!==GraphicsInfo.Software
+        radius:action.actualPending?VisualLanguage.modeIconSelectedRadius:action.hovered?VisualLanguage.modeIconHoverRadius:VisualLanguage.modeIconIdleRadius
+        samples:action.actualPending?VisualLanguage.modeIconSelectedSamples:action.hovered?VisualLanguage.modeIconHoverSamples:VisualLanguage.modeIconIdleSamples
+        opacity:action.actualPending?VisualLanguage.modeIconSelectedOpacity:action.hovered?VisualLanguage.modeIconHoverOpacity:VisualLanguage.modeIconIdleOpacity
+    }
     Loader{
-        id:connectGlyph;anchors.centerIn:parent;active:action.iconConnect
-        // A single untranslated source-local layer, never a separate sampled copy.
-        layer.enabled:active&&visible&&Window.window!==null&&GraphicsInfo.api!==GraphicsInfo.Software
-        layer.effect:DropShadow{
-            horizontalOffset:0;verticalOffset:0;transparentBorder:true
-            radius:action.actualPending?VisualLanguage.modeIconSelectedRadius:action.hovered?VisualLanguage.modeIconHoverRadius:VisualLanguage.modeIconIdleRadius
-            samples:action.actualPending?VisualLanguage.modeIconSelectedSamples:action.hovered?VisualLanguage.modeIconHoverSamples:VisualLanguage.modeIconIdleSamples
-            color:Qt.rgba(action.satelliteGlow.r,action.satelliteGlow.g,action.satelliteGlow.b,action.pressed?VisualLanguage.modeIconPressedOpacity:action.actualPending?VisualLanguage.modeIconSelectedOpacity:action.hovered?VisualLanguage.modeIconHoverOpacity:VisualLanguage.modeIconIdleOpacity)
-        }
+        id:connectGlyph;anchors.centerIn:parent;visible:action.iconConnect
         sourceComponent:NetworkSatelliteIcon{
             objectName:action.satelliteObjectName
             glyphSize:12;coreGlyphSize:14;slotSize:20;reserveStrongTier:true

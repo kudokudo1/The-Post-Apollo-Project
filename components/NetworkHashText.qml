@@ -52,11 +52,18 @@ Item {
         text:root.mixed?root.runs(false):root.renderedPlain
         documentSelectionValue:root.text
     }
+    // Once allocated, keep the mask host stable. Hiding or retiring a row
+    // disconnects its actual sampled source, rather than destroying the
+    // shader subtree during the same list geometry polish.
+    property bool glowAllocated:false
+    onGlowReadyChanged:if(glowReady)glowAllocated=true
+    Component.onCompleted:if(glowReady)glowAllocated=true
     Loader {
         anchors.fill:parent
         z:-1
-        active:root.glowReady
+        active:root.glowAllocated
         sourceComponent:TextHashInkMask {
+            glowActive:root.glowReady
             glyph:root.face
             markup:root.mixed?root.runs(true):root.renderedPlain
             ink:root.halo(root.color)

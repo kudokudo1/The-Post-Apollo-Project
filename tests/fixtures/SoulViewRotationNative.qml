@@ -106,7 +106,7 @@ ShellRoot{
                 if(archive.busy)return;
                 if(!h.require(d.selectedBoard.archiveRef?.id,"actual archive save rotation"))return;
                 h.savedRef=d.selectedBoard.archiveRef.id;
-                if(h.click("soulArtboardDelete"))h.step++;return;
+                const b=h.get("soulArtboardDelete");if(b?.available&&p.mouseClick(b,b.width/2,b.height/2,Qt.RightButton,Qt.NoModifier,0))h.step++;return;
             }
             if(h.step===13){
                 if(!h.require(d.cameraRotation===0&&!d.selectedBoard,"different/empty camera resets independent rotation"))return;

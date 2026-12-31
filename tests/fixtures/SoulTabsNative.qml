@@ -59,7 +59,7 @@ ShellRoot{
    if(h.step===11){const tab=h.get("soulArtboardTab_square-18"),scroll=h.get("soulArtboardTabScrollbar");if(!h.require(list.count===18&&list.contentWidth>list.width&&scroll.visible&&tab&&tab.selected&&tab.mapToItem(list,0,0).x>=-1&&tab.mapToItem(list,tab.width,0).x<=list.width+1,"overflow native tabs scrollbar and selected revealed"))return;h.snapshot(h.get("soulWidgetFrame"),"soul-artboard-tabs");return;}
    if(h.step===12){if(h.tab("square-1"))h.step++;return;}
    if(h.step===13){if(!h.require(h.same(h.camera(),h.camera1)&&h.get("soulArtboardTab_square-1").selected,"old camera survived 16 new tabs"))return;
-      if(h.click(h.get("soulArtboardDelete")))h.step++;return;}
+      const b=h.get("soulArtboardDelete");if(b?.available&&pointer.mouseClick(b,b.width/2,b.height/2,Qt.RightButton,Qt.NoModifier,0))h.step++;return;}
    if(h.step===14){if(!h.require(!d.board("square-1")&&list.count===17&&!d.selectedId,"delete selected tab only"))return;if(h.click(h.get("soulArtboardRestore")))h.step++;return;}
    if(h.step===15){if(!h.require(list.count===18&&d.selectedId==="square-1"&&h.same(h.camera(),h.camera1)&&h.get("soulArtboardTab_square-1").selected,"restore stable tab and exact camera"))return;
       h.snapshot(h.get("soulWidgetFrame"),"soul-artboard-restored-tab");return;}

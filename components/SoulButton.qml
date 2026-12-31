@@ -94,7 +94,7 @@ ActionButton {
         anchors.fill: soulArtwork
         safeSource: soulArtwork
         requestedVisible: root.visible && root.referenceArtworkVisible && soulArtwork.status === Image.Ready
-        stateOpacity: root.effectiveContentGlowOpacity
+        stateOpacity: Math.max(0.75,root.effectiveContentGlowOpacity)
         z: -1
     }
     Image {

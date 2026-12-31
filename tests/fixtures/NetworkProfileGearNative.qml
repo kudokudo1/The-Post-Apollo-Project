@@ -7,6 +7,7 @@ ShellRoot{
     property int stage:0
     property int ticks:0
     property int writes:0
+    property bool capturing:false
     property var lastDraft:null
     property string exactId:"01000000-0000-4000-8000-000000000001"
     property string otherId:"02000000-0000-4000-8000-000000000002"
@@ -54,10 +55,10 @@ ShellRoot{
     function tabsFit(){const strip=get("networkProfileModeStrip"),tabs=["general","link","security","dcb","proxy","ipv4","ipv6"].map(id=>get("networkProfileTab_"+id));return !!strip&&tabs.every(t=>t&&t.visible&&t.width>=23&&t.height>=26&&t.y===tabs[0].y&&t.x>=0&&t.x+t.width<=strip.width+0.1&&t.documentLabelItem.contentWidth<=t.width-2)&&tabs[5].labelText==="IPv4"&&tabs[6].labelText==="IPv6";}
     function fail(msg){console.error("NETWORK_PROFILE_GEAR_FAIL",stage,msg);Qt.exit(1)}
     Timer{interval:180;repeat:true;running:true;onTriggered:{
-        if(++h.ticks>120){h.fail("timeout");return}
+        if(h.capturing)return;if(++h.ticks>120){h.fail("timeout");return}
         const tab=id=>h.get("networkProfileTab_"+id);
         if(h.stage===0){const g=h.get("networkDeviceGear_0");if(!g)return;if(!g.interactive||!h.click(g)){h.fail("exact row gear pointer");return}h.stage++;return;}
-        if(h.stage===1){const name=h.get("networkProfileName");if(!name)return;if(name.text!=="Exact profile"||!h.tabsFit()||!tab("general")?.selected||!h.click(h.get("networkProfileAutoconnect"))){h.fail("exact UUID not same SSID and actual general tab");return}h.reveal(h.get("networkPriorityUp"));h.stage++;return;}
+        if(h.stage===1){const name=h.get("networkProfileName");if(!name)return;if(name.text!=="Exact profile"||!h.tabsFit()||!tab("general")?.selected||!h.click(h.get("networkProfileAutoconnect"))){h.fail("exact UUID not same SSID and actual general tab");return}h.reveal(h.get("networkPriorityUp"));h.capturing=true;h.get("networkWindowFrame").grabToImage(img=>{if(!img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/network-hash-gear.png")){h.fail("profile hash capture");return;}h.capturing=false;h.stage++;});return;}
         if(h.stage===2){if(!h.click(h.get("networkPriorityUp"))){h.fail("priority plus");return}h.reveal(h.get("networkProfileAllUsers"));h.stage++;return;}
         if(h.stage===3){if(!h.click(h.get("networkProfileAllUsers"))){h.fail("all users");return}h.reveal(h.get("networkProfileAutoVpn"));h.stage++;return;}
         if(h.stage===4){if(!h.click(h.get("networkProfileAutoVpn"))){h.fail("VPN toggle");return}h.reveal(h.get("networkProfileVpnCombo"));h.stage++;return;}

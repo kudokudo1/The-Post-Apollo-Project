@@ -75,7 +75,7 @@ Column {
     readonly property real flagW:Math.floor(room*.125)
     readonly property real priorityW:Math.floor(room*.15)
     readonly property real optionsW:Math.max(0,room-nameW-flagW*3-priorityW)
-    GohuText{
+    NetworkHashText{
         width:parent.width;visible:!root.applicable
         text:"DCB DOES NOT APPLY TO THIS LINK TYPE";color:Colors.cyan;font.pixelSize:10;wrapMode:Text.Wrap
     }
@@ -89,7 +89,7 @@ Column {
     Row{
         visible:root.applicable;width:parent.width;spacing:root.gap
         Repeater{model:[{label:"",w:root.nameW},{label:"Enable",w:root.flagW},{label:"Advertise",w:root.flagW},{label:"Willing",w:root.flagW},{label:"Priority",w:root.priorityW},{label:"Options",w:root.optionsW}]
-            GohuText{required property var modelData;width:modelData.w;height:18;text:modelData.label;font.pixelSize:Math.max(6,Math.min(9,Math.floor(width/Math.max(1,text.length)*1.5)));color:Colors.cyan;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
+            NetworkHashText{required property var modelData;width:modelData.w;height:18;text:modelData.label;font.pixelSize:Math.max(6,Math.min(9,Math.floor(width/Math.max(1,text.length)*1.5)));color:Colors.cyan;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
         }
     }
     Repeater{
@@ -97,30 +97,30 @@ Column {
         Row{
             id:line;required property var modelData
             objectName:"networkDcbRow_"+modelData.id;width:root.width;height:31;spacing:root.gap
-            GohuText{width:root.nameW;height:parent.height;text:line.modelData.title;color:root.masterChecked?Colors.white:Colors.cyan;font.pixelSize:9;wrapMode:Text.WordWrap;verticalAlignment:Text.AlignVCenter}
+            NetworkHashText{width:root.nameW;height:parent.height;text:line.modelData.title;color:root.masterChecked?Colors.white:Colors.cyan;font.pixelSize:9;wrapMode:Text.WordWrap;verticalAlignment:Text.AlignVCenter}
             Repeater{model:[{bit:1,label:"Enable"},{bit:2,label:"Advertise"},{bit:4,label:"Willing"}]
                 ModeButton{required property var modelData;width:root.flagW;height:26;anchors.verticalCenter:parent.verticalCenter;objectName:"networkDcbFlag_"+line.modelData.id+"_"+modelData.bit;textOnly:true;bordered:true;selected:(root.flags(line.modelData)&modelData.bit)!==0;labelText:selected?"[✓]":"[ ]";labelFontSize:9;interactive:root.masterChecked&&(modelData.bit===1||root.enabledRow(line.modelData));opacity:interactive?1:.4;Accessible.name:line.modelData.title+" "+modelData.label;onTriggered:root.setFlag(line.modelData,modelData.bit)}
             }
             Item{
                 width:root.priorityW;height:parent.height
                 SoulCanvasCombo{objectName:"networkDcbPriority_"+line.modelData.id;anchors{left:parent.left;right:parent.right;verticalCenter:parent.verticalCenter}height:26;implicitWidth:root.priorityW;visible:!!line.modelData.priority;enabled:root.enabledRow(line.modelData);model:root.priorityChoices;textRole:"label";currentIndex:root.priorityChoices.findIndex(v=>v.id===root.field(line.modelData.priority,-1));onActivated:i=>root.setPriority(line.modelData,root.priorityChoices[i].id)}
-                GohuText{anchors.fill:parent;visible:!line.modelData.priority;text:"—";font.pixelSize:10;color:Colors.cyan;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter}
+                NetworkHashText{anchors.fill:parent;visible:!line.modelData.priority;text:"—";font.pixelSize:10;color:Colors.cyan;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter}
             }
             Item{
                 width:root.optionsW;height:parent.height
                 SoulCanvasCombo{objectName:"networkDcbFcoeMode";anchors{left:parent.left;right:parent.right;verticalCenter:parent.verticalCenter}height:26;implicitWidth:root.optionsW;visible:line.modelData.options==="fcoe";enabled:root.enabledRow(line.modelData);model:[{id:"fabric",label:"Fabric"},{id:"vn2vn",label:"VN2VN"}];textRole:"label";currentIndex:root.field("app-fcoe-mode","fabric")==="vn2vn"?1:0;onActivated:i=>root.setFcoeMode(i===0?"fabric":"vn2vn")}
                 ModeButton{objectName:"networkDcbOptions_"+line.modelData.id;anchors{left:parent.left;right:parent.right;verticalCenter:parent.verticalCenter}height:26;visible:line.modelData.options==="flow"||line.modelData.options==="groups";textOnly:true;bordered:true;labelText:"Options";labelFontSize:9;selected:root.openOptions===line.modelData.id;interactive:root.enabledRow(line.modelData);opacity:interactive?1:.4;onTriggered:root.toggleOptions(line.modelData.id)}
-                GohuText{anchors.fill:parent;visible:!line.modelData.options;text:"—";font.pixelSize:10;color:Colors.cyan;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter}
+                NetworkHashText{anchors.fill:parent;visible:!line.modelData.options;text:"—";font.pixelSize:10;color:Colors.cyan;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter}
             }
         }
     }
     Column{
         width:parent.width;spacing:4;visible:root.masterChecked&&root.openOptions==="flow"&&root.enabledRow(root.rows[3])
         Rectangle{width:parent.width;height:1;color:Colors.rose}
-        GohuText{width:parent.width;text:"FLOW CONTROL // ENABLE PER PRIORITY";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
+        NetworkHashText{width:parent.width;text:"FLOW CONTROL // ENABLE PER PRIORITY";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
         Row{width:parent.width;spacing:2
             Repeater{model:8;Column{required property int index;width:Math.floor((parent.width-14)/8);spacing:2
-                GohuText{width:parent.width;text:String(index);font.pixelSize:10;color:Colors.cyan;horizontalAlignment:Text.AlignHCenter}
+                NetworkHashText{width:parent.width;text:String(index);font.pixelSize:10;color:Colors.cyan;horizontalAlignment:Text.AlignHCenter}
                 ModeButton{objectName:"networkDcbFlow_"+index;width:parent.width;height:28;textOnly:true;bordered:true;selected:root.array("priority-flow-control")[index]===1;labelText:selected?"[✓]":"[ ]";labelFontSize:9;onTriggered:root.setArray("priority-flow-control",index,selected?0:1)}
             }}
         }
@@ -128,28 +128,28 @@ Column {
     Column{
         width:parent.width;spacing:4;visible:root.masterChecked&&root.openOptions==="groups"&&root.enabledRow(root.rows[4])
         Rectangle{width:parent.width;height:1;color:Colors.rose}
-        GohuText{width:parent.width;text:"PRIORITY GROUPS // PER-PRIORITY CONFIGURATION";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
+        NetworkHashText{width:parent.width;text:"PRIORITY GROUPS // PER-PRIORITY CONFIGURATION";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
         Row{width:parent.width;spacing:2
-            Repeater{model:["Priority","Group","BW %","Strict","Class"];GohuText{required property string modelData;width:Math.floor((parent.width-8)/5);height:18;text:modelData;font.pixelSize:9;color:Colors.cyan;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter}}
+            Repeater{model:["Priority","Group","BW %","Strict","Class"];NetworkHashText{telemetry:true;required property string modelData;width:Math.floor((parent.width-8)/5);height:18;text:modelData;font.pixelSize:9;color:Colors.cyan;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter}}
         }
         Repeater{model:8
             Row{id:priorityRow;required property int index;width:parent.width;spacing:2;height:27
                 readonly property real cell:Math.floor((width-8)/5)
-                GohuText{width:priorityRow.cell;height:27;text:String(priorityRow.index);font.pixelSize:10;color:Colors.white;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter}
+                NetworkHashText{width:priorityRow.cell;height:27;text:String(priorityRow.index);font.pixelSize:10;color:Colors.white;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter}
                 SoulCanvasCombo{objectName:"networkDcbGroupId_"+priorityRow.index;width:priorityRow.cell;height:27;implicitWidth:priorityRow.cell;model:root.groupChoices;textRole:"label";currentIndex:root.groupChoices.findIndex(v=>v.id===root.array("priority-group-id")[priorityRow.index]);onActivated:i=>root.setArray("priority-group-id",priorityRow.index,root.groupChoices[i].id)}
                 DcbNumber{objectName:"networkDcbPriorityBandwidth_"+priorityRow.index;width:priorityRow.cell;value:root.array("priority-bandwidth")[priorityRow.index];onChanged:v=>root.setArray("priority-bandwidth",priorityRow.index,v)}
                 ModeButton{objectName:"networkDcbStrict_"+priorityRow.index;width:priorityRow.cell;height:27;textOnly:true;bordered:true;selected:root.array("priority-strict-bandwidth")[priorityRow.index]===1;labelText:selected?"[✓]":"[ ]";labelFontSize:9;onTriggered:root.setArray("priority-strict-bandwidth",priorityRow.index,selected?0:1)}
                 SoulCanvasCombo{objectName:"networkDcbTrafficClass_"+priorityRow.index;width:priorityRow.cell;height:27;implicitWidth:priorityRow.cell;model:root.trafficChoices;textRole:"label";currentIndex:root.array("priority-traffic-class")[priorityRow.index];onActivated:i=>root.setArray("priority-traffic-class",priorityRow.index,root.trafficChoices[i].id)}
             }
         }
-        GohuText{width:parent.width;text:"GROUP BANDWIDTH // "+root.groupTotal+" / 100%";font.pixelSize:10;color:root.groupTotal===100?Colors.omnitrix:Colors.yellow;wrapMode:Text.Wrap}
+        NetworkHashText{telemetry:true;width:parent.width;text:"GROUP BANDWIDTH // "+root.groupTotal+" / 100%";font.pixelSize:10;color:root.groupTotal===100?Colors.omnitrix:Colors.yellow;wrapMode:Text.Wrap}
         Row{width:parent.width;spacing:2
             Repeater{model:8;Column{required property int index;width:Math.floor((parent.width-14)/8);spacing:2
-                GohuText{width:parent.width;text:String(index);font.pixelSize:10;color:Colors.cyan;horizontalAlignment:Text.AlignHCenter}
+                NetworkHashText{width:parent.width;text:String(index);font.pixelSize:10;color:Colors.cyan;horizontalAlignment:Text.AlignHCenter}
                 DcbNumber{objectName:"networkDcbGroupBandwidth_"+index;width:parent.width;value:root.array("priority-group-bandwidth")[index];onChanged:v=>root.setArray("priority-group-bandwidth",index,v)}
             }}
         }
-        GohuText{visible:!root.valid;width:parent.width;text:"Allocate exactly 100% group bandwidth and 100% of priority shares for each assigned normal group before saving.";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
+        NetworkHashText{telemetry:true;visible:!root.valid;width:parent.width;text:"Allocate exactly 100% group bandwidth and 100% of priority shares for each assigned normal group before saving.";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
     }
     component DcbNumber: Rectangle{
         id:field;property var value:0;signal changed(var value)

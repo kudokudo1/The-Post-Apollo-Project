@@ -333,8 +333,8 @@ assert "anchor.gravity: Edges.Top" in tray
 assert "trayNativeMenu.open();" in tray
 assert "// Right-click function" not in tray
 assert "anchors.fill: parent\n        anchors.margins: 4" not in tray
-assert "bottom: 10" in trash
-assert "bottom: 10" in power
+assert "bottom: placement.custom?Math.max(0,trashLauncher.usableHeight-trashLauncher.implicitHeight-placement.top):10" in trash
+assert "bottom: placement.custom?Math.max(0,(screen?.height??290)-implicitHeight-placement.top):10" in power
 
 # Preserve exact Discord bridge, native activation and item repeater.
 # The ONE new Sway process is strictly a read-only get_tree snapshot,

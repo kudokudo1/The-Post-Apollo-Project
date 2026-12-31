@@ -31,6 +31,8 @@ PanelWindow {
     visible: !dockHost || menuOpen
 
     property bool menuOpen: false
+    property var geometryStore:null
+    readonly property alias placementOwner:placement
     // Lifecycle navigation is presentation-only until owner-specific
     // record adapters are approved. Only "trash" has destructive authority.
     property string activeMode: "trash"
@@ -956,7 +958,7 @@ PanelWindow {
         || burnUiStage !== ""
 
     function requestSizeTick(tick) {
-        if (!menuOpen || !ResizeCurve.validTick(tick) || tick === sizeTick)
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || !ResizeCurve.validTick(tick) || tick === sizeTick)
             return false;
         sizeTick = tick;
         return true;
@@ -1668,10 +1670,24 @@ PanelWindow {
 
     // Power edge math: 10px outer + 15px inner = 25px from left;
     // 10px window bottom + 10px button offset = 20px from bottom.
+    ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"trash";geometryStore:trashLauncher.geometryStore;outputScreen:trashLauncher.screen;open:trashLauncher.menuOpen
+        // The real dock remains externally hosted; never drag the standalone
+        // dock button, active burn confirmation, or an in-flight file receipt.
+        movable:!!trashLauncher.dockHost&&trashLauncher.sizeTick!==100&&!trashLauncher.burnWarning&&!trashLauncher.busy&&!trashLauncher.archiveBusy
+        retainPlacement:trashLauncher.sizeTick!==100
+        footprint:({width:trashLauncher.implicitWidth,height:trashLauncher.implicitHeight})
+        usableArea:trashLauncher.screen?({x:0,y:0,width:trashLauncher.usableWidth,height:trashLauncher.usableHeight}):null
+        defaultOrigin:Qt.point(10,trashLauncher.usableHeight-trashLauncher.implicitHeight-10)
+        allowedLevels:trashLauncher.chassisSizes
+        storedLevel:trashLauncher.chassisSizes[trashLauncher.sizeStops.findIndex(stop=>stop.tick===trashLauncher.sizeTick)]||""
+        restoreLevel:level=>{const i=trashLauncher.chassisSizes.indexOf(level);if(i<0)return false;trashLauncher.sizeTick=trashLauncher.sizeStops[i].tick;return true;}
+    }
     margins {
         top: 0
-        bottom: 10
-        left: 10
+        bottom: placement.custom?Math.max(0,trashLauncher.usableHeight-trashLauncher.implicitHeight-placement.top):10
+        left: placement.custom?placement.left:10
         right: 0
     }
 
@@ -1834,6 +1850,20 @@ PanelWindow {
             id: level, label: level.toUpperCase()
         }))
         onManagedSizeRequested: level => trashLauncher.requestChassisSize(level)
+        geometryReady:placement.ready
+        positionSupported:placement.movable
+        geometryOutputName:trashLauncher.screen?trashLauncher.screen.name:""
+        geometryOutput:placement.output;geometryArea:placement.usableArea;geometryFootprint:placement.footprint
+        managedTitlePosition:placement.titleMargins;managedTitleDragObjectName:"trashPositionDrag"
+        managedTitleDragSubmit:(operation,args)=>placement.submit(operation,args)
+        positionCustom:placement.custom;positionReadout:placement.custom?"CUSTOM":"DOCK DEFAULT"
+        lockSupported:true;positionLocked:placement.positionLocked;dimensionLocked:placement.dimensionLocked
+        onManagedPositionRequested:(output,x,y)=>placement.request(output,x,y)
+        onManagedPositionResetRequested:placement.reset()
+        onManagedLocksRequested:(position,dimensions)=>placement.locks(position,dimensions)
+        persistenceSupported:!!trashLauncher.geometryStore;persistenceAvailable:placement.saveAvailable
+        persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
+        onManagedGeometrySaveRequested:replace=>placement.save(replace)
         reloadSupported: true
         reloadAvailable: trashLauncher.menuOpen
                          && !trashLauncher.busy && !trashLauncher.archiveBusy

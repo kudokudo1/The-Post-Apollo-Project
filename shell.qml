@@ -2676,6 +2676,8 @@ PanelWindow {
     // the bottom-right. Both are independent masked PanelWindows.
     Trash {
         id: trashWindow
+        geometryStore:widgetGeometryStore
+        TesseractBackend.SpatialWidgetRegistration {registry:sharedWidgetRegistry;owner:trashWindow;widgetId:"trash";displayName:"TRASH++"}
         dockHost: bottomCenterTrayWindow.contentItem
         screen: shellRoot.bottomDockOutput
         // Trash owns the visible Cleanup page. Camera remains sole owner of
@@ -2992,6 +2994,7 @@ PanelWindow {
 
     Power {
         id: powerDockOwner
+        TesseractBackend.SpatialWidgetRegistration {registry:sharedWidgetRegistry;owner:powerDockOwner;widgetId:"power";displayName:"POWER"}
         dockHost: bottomCenterTrayWindow.contentItem
         screen: shellRoot.bottomDockOutput
     }

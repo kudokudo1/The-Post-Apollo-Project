@@ -66,7 +66,7 @@ jobs:
             if [ "$phase" = write ]; then
               preference="$(find "$work/data" -type f -name soul-workspace-layout-v1.json -print -quit)"
               [ -n "$preference" ]
-              python3 -c 'from pathlib import Path; import json,sys; p=Path(sys.argv[1]); a=json.loads(p.read_text()); a["placements"]["left-inner"].insert(0,"back"); p.write_text(json.dumps(a)+"\n")' "$preference"
+              python3 -c 'from pathlib import Path; import json,sys; p=Path(sys.argv[1]); a=json.loads(p.read_text()); a["placements"]["left-inner"].insert(0,"back"); a["placements"]["right-inner"].insert(0,"workspace"); p.write_text(json.dumps(a)+"\n")' "$preference"
             fi
           done
           preference="$(find "$work/data" -type f -name soul-workspace-layout-v1.json -print -quit)"
@@ -75,8 +75,8 @@ jobs:
           from pathlib import Path
           import json,sys
           a=json.loads(Path(sys.argv[1]).read_text())
-          assert a["version"]==6 and a["panePlacements"]["upper-2"]==[3] and a["paneModes"]["3"]==2
-          assert "back" not in [tool for rail in a["placements"].values() for tool in rail]
+          assert a["version"]==6 and a["panePlacements"]["upper-2"]==[] and a["paneModes"]["3"]==1
+          assert all(tool not in {"back","workspace"} for rail in a["placements"].values() for tool in rail)
           assert "artwork" not in a and "hotkeys" not in a and "document" not in a
           PY
           printf '{malformed\n' > "$preference"

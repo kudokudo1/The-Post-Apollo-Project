@@ -8,6 +8,7 @@ ShellRoot{
  property int ticks:0
  property bool busy:false
  property string copySources:""
+ property string rasterSource:""
  TestEvent{id:pointer}
  SoulArtboardDraft{id:doc}
  SoulLayoutDraft{id:layout}
@@ -73,11 +74,19 @@ ShellRoot{
        if(!h.check(ls.length===6&&copy.name==="Visible Composite"&&copy.storageType==="raster"&&JSON.stringify(ls.slice(0,-1))===h.copySources&&mix[0]>=126&&mix[0]<=129&&mix[2]>=126&&mix[2]<=129&&mix[3]===255&&hidden[3]===0,"visible copy exact sample alpha, all originals and hidden retained "+JSON.stringify(mix)))return;
        const raw=JSON.stringify(copy);
        if(!h.check(doc.undoEdit()&&JSON.stringify(doc.layerList(doc.selectedBoard))===h.copySources&&doc.redoEdit()&&JSON.stringify(doc.selectedLayer(doc.selectedBoard))===raw,"actual copy undo/redo unchanged originals"))return;
+       if(!h.check(doc.selectLayer("layer-4")&&doc.selectedLayer(doc.selectedBoard).opacity===50,"select actual translucent editable source"))return;
+       h.rasterSource=JSON.stringify(doc.selectedLayer(doc.selectedBoard));
+       if(!h.check(h.action("rasterize")&&v.mergeJob,"actual Rasterize pointer starts raw sample"))return;h.step++;return;}
+    if(h.step===11){if(v.mergeJob||v.sampleBinding)return;const layer=doc.selectedLayer(doc.selectedBoard),source=JSON.parse(h.rasterSource);
+       const normalized=Object.assign({},layer),original=Object.assign({},source);delete normalized.content;delete normalized.storageType;delete original.content;delete original.storageType;
+       if(!h.check(layer.id==="layer-4"&&layer.storageType==="raster"&&JSON.stringify(normalized)===JSON.stringify(original)&&layer.content.some(m=>m.runs.some(r=>r[3]===0&&r[4]===0&&r[5]===255&&r[6]===255)),"rasterize actual opaque blue raw pixels; 50 percent layer opacity remains separate"))return;
+       const raw=JSON.stringify(layer);
+       if(!h.check(doc.undoEdit()&&JSON.stringify(doc.selectedLayer(doc.selectedBoard))===h.rasterSource&&doc.redoEdit()&&JSON.stringify(doc.selectedLayer(doc.selectedBoard))===raw,"Rasterize Undo restores exact editable source, Redo restores exact pixels"))return;
        if(!h.check(h.click(h.get("soulLayerBack"))&&!work.layerOpen&&archive.saveSelected(false),"canonical close and actual project save"))return;h.step++;return;}
-    if(h.step===11){if(archive.busy)return;if(!h.check(doc.selectedBoard.archiveRef,"saved exact project"))return;console.info("SOUL_LAYER_MENU_NATIVE_PASS");Qt.quit();}
+    if(h.step===12){if(archive.busy)return;if(!h.check(doc.selectedBoard.archiveRef,"saved exact project"))return;console.info("SOUL_LAYER_MENU_NATIVE_PASS");Qt.quit();}
     if(h.step===20){if(archive.busy)return;if(!h.check(archive.entries.length===1&&archive.open(archive.entries[0].ref),"cold project open"))return;h.step++;return;}
     if(h.step===21){if(archive.busy)return;const ls=doc.layerList(doc.selectedBoard),ink=ls.find(l=>l.id==="layer-1")?.content;
-       if(!h.check(ls.length===6&&ls[0].locked===true&&ls[4].visible===false&&ls[5].name==="Visible Composite"&&ls[5].content.length>0&&doc.folders(doc.selectedBoard).length===0&&ink?.length===1&&ink[0].color.toLowerCase()==="#ff0000"&&ink[0].points.length===2,"cold exact ungrouped layer and pigment"))return;
+       if(!h.check(ls.length===6&&ls[0].locked===true&&ls[3].storageType==="raster"&&ls[3].opacity===50&&ls[4].visible===false&&ls[5].name==="Visible Composite"&&ls[5].content.length>0&&doc.folders(doc.selectedBoard).length===0&&ink?.length===1&&ink[0].color.toLowerCase()==="#ff0000"&&ink[0].points.length===2,"cold exact ungrouped layer and pigment"))return;
        console.info("SOUL_LAYER_MENU_NATIVE_PASS");Qt.quit();}
  }}
 }

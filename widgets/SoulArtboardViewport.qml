@@ -178,7 +178,9 @@ Flickable{
         const r=doc.mergeReceipt(mode);
         if(!r){if(!doc.notice)doc.notice="MERGE NOT AVAILABLE // NO CHANGE";showMergeFeedback();return false;}
         const b=doc.selectedBoard;
-        mergeJob={receipt:r,board:b,layers:doc.layerList(b).filter(l=>r.ids.includes(l.id)),x:0,y:0,marks:[],runs:0,tiles:0};return requestMergeTile();
+        const sources=doc.layerList(b).filter(l=>r.ids.includes(l.id));
+        const layers=r.mode==="rasterize"?sources.map(l=>Object.assign({},l,{visible:true,opacity:100,blendMode:"normal",folderId:""})):sources;
+        mergeJob={receipt:r,board:b,layers:layers,x:0,y:0,marks:[],runs:0,tiles:0};return requestMergeTile();
     }
     function requestMergeTile(){
         const j=mergeJob;if(!j||!doc.mergeSourceValid(j.receipt)){cancelMerge(false);doc.notice="MERGE SOURCE CHANGED // NO CHANGE";showMergeFeedback();return false;}

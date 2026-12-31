@@ -547,7 +547,13 @@ QtObject{
     function mergePlan(mode,layerId=null){
         function refuse(reason){return {ok:false,reason:reason};}
         if(maskEditing){return refuse("RETURN TO ARTWORK BEFORE MERGE / TRANSFER");}
-        const b=selectedBoard,l=layerId?layerList(b).find(v=>v.id===layerId):selectedLayer(b);if(!b||!["below","selected","visible","transfer","visible-copy"].includes(mode)||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft)return refuse("FINISH ACTIVE ARTWORK EDIT");
+        const b=selectedBoard,l=layerId?layerList(b).find(v=>v.id===layerId):selectedLayer(b);if(!b||!["below","selected","visible","transfer","visible-copy","rasterize"].includes(mode)||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft)return refuse("FINISH ACTIVE ARTWORK EDIT");
+        if(mode==="rasterize"){
+            const w=boardWidth(b),h=boardHeight(b);
+            if(!l||printMark(b)||rasterLayer(l)||PerspectiveLayer.isLayer(l)||Adjustment.isLayer(l)||coverageLayer(l)||Folders.locked(b,l))return refuse("SELECT AN UNLOCKED NON-RASTER ARTWORK LAYER");
+            if(w*h>16777216||Math.ceil(w/512)*Math.ceil(h/512)>128)return refuse("RASTERIZE PAGE SAMPLE LIMIT // NO CHANGE");
+            return {ok:true,mode:mode,width:w,height:h,ids:[l.id],folderId:l.folderId??""};
+        }
         const visibleCopy=mode==="visible-copy",fullVisible=mode==="visible"||visibleCopy;
         if(visibleCopy&&(printMark(b)||layerList(b).length>=128))return refuse("VISIBLE COPY REQUIRES RGB AND A FREE LAYER SLOT");
         if(mode==="selected"&&rowSelectionIds.some(id=>folders(b).some(f=>f.id===id)))return refuse("SELECT ARTWORK LAYERS ONLY FOR MERGE");
@@ -589,9 +595,14 @@ QtObject{
         let output=null;
         if(!editLayers(record=>{
             const before=record.layers,first=before.find(v=>v.id===r.ids[0]),at=Math.min.apply(null,r.ids.map(id=>before.findIndex(v=>v.id===id)));
-            if(!first||at<0||r.mode!=="transfer"&&record.nextLayerId>=1000000000||r.mode!=="visible-copy"&&r.ids.some(id=>Folders.locked(record,before.find(v=>v.id===id))))return false;
+            if(!first||at<0||r.mode!=="transfer"&&r.mode!=="rasterize"&&record.nextLayerId>=1000000000||r.mode!=="visible-copy"&&r.ids.some(id=>Folders.locked(record,before.find(v=>v.id===id))))return false;
             let layer;
-            if(r.mode==="transfer"){
+            if(r.mode==="rasterize"){
+                // Sampler captured only the raw layer at unit opacity, ignoring
+                // its presentation. Keep ID, visibility, opacity, mask, style,
+                // clip, group, and other properties without baking them twice.
+                first.content=copy(marks);first.storageType="raster";layer=first;
+            }else if(r.mode==="transfer"){
                 const upper=before.find(v=>v.id===r.ids[1]);
                 if(!upper||!upper.content.length||first.storageType==="vector")return false;
                 // Exact sampled alpha already includes the two layer opacities.
@@ -614,7 +625,7 @@ QtObject{
             if(stats.strokes>maxDocumentStrokes||stats.layers>maxStrokeLayers||stats.runs>32768||JSON.stringify(record.layers).length>780000){notice="MERGED ARTWORK DOCUMENT LIMIT // NO CHANGE";return false;}
             output=copy(layer);entry.after=copy(record.layers);entry.selectedAfter=layer.id;return true;
         }))return false;
-        clearLayerMerge();pushArtworkHistory(b.id,entry);notice=r.mode==="visible-copy"?"VISIBLE COMPOSITE COPIED // ORIGINALS RETAINED // UNDO AVAILABLE":r.mode==="transfer"?"TRANSFERRED TO LOWER LAYER // UNDO AVAILABLE":"MERGED "+r.ids.length+" LAYERS // UNDO AVAILABLE";return !!output;
+        clearLayerMerge();pushArtworkHistory(b.id,entry);notice=r.mode==="rasterize"?"LAYER RASTERIZED // ORIGINAL ID AND SETTINGS RETAINED // UNDO AVAILABLE":r.mode==="visible-copy"?"VISIBLE COMPOSITE COPIED // ORIGINALS RETAINED // UNDO AVAILABLE":r.mode==="transfer"?"TRANSFERRED TO LOWER LAYER // UNDO AVAILABLE":"MERGED "+r.ids.length+" LAYERS // UNDO AVAILABLE";return !!output;
     }
     function replayMerge(record,entry,reverse){
         if(JSON.stringify(folders(record))!==entry.foldersSignature||JSON.stringify(record.layers)!==JSON.stringify(reverse?entry.after:entry.before))return false;

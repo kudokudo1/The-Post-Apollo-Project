@@ -1,7 +1,7 @@
 import QtQuick
 import "../components"
 import "CreationStationColorMath.js" as ColorMath
-import "SoulPaneThreeControlStrip.js" as Strip
+
 
 // RGB and HSV are two views of exactly the same Soul-local front-slot ink.
 // No separate color, palette authority, or alpha range is introduced here.
@@ -12,6 +12,7 @@ Item {
     property var guideViewport:null
     property bool standaloneFooter:true
     clip:true
+    // Keep the existing standalone reader/editor API used by native callers.
     readonly property var rgb:ColorMath.rgb(draft.hue,draft.saturation,draft.brightness)
     function setChannel(key,value){return draft.setChannel(key,value);}
     function channelValue(key){return draft.channelValue(key);}
@@ -19,17 +20,15 @@ Item {
         if(key==="h")return ColorMath.hex(x,1,1);
         if(key==="s")return ColorMath.hex(draft.hue,x,draft.brightness);
         if(key==="v")return ColorMath.hex(draft.hue,draft.saturation,x);
-        const p={r:rgb.r,g:rgb.g,b:rgb.b};p[key]=x;
-        return Qt.rgba(p.r,p.g,p.b,1);
+        const p={r:rgb.r,g:rgb.g,b:rgb.b};p[key]=x;return Qt.rgba(p.r,p.g,p.b,1);
     }
-    readonly property real stripHeight:Strip.heightFor(height-footer.height)
     Flickable {
         id: workspace
         objectName:"soulPane3SliderWorkspace"
         anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
         anchors.rightMargin:rail.visible?rail.reservedExtent+2:0
-        anchors.bottom:hueStrip.top
-        anchors.bottomMargin:root.stripHeight>0?2:0
+        anchors.bottom:standaloneStrip.top
+        anchors.bottomMargin:standaloneStrip.visible?2:0
         clip:true;contentWidth:width;contentHeight:column.implicitHeight
         boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
         interactive:contentHeight>height
@@ -47,7 +46,7 @@ Item {
                     }
                     Repeater {
                         model:modelData.channels
-                        ChannelRow{}
+                        SoulP3ChannelRow{draft:root.draft;width:column.width}
                     }
                 }
             }
@@ -59,121 +58,11 @@ Item {
         x:workspace.x+workspace.width+2;y:workspace.y;height:workspace.height
         visible:workspace.contentHeight>workspace.height
     }
-    Item{
-        id:hueStrip;objectName:"soulPane3ControlStrip"
-        anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:footer.top
-        height:root.stripHeight;visible:height>0
-        ChannelRow{
-            id:hueRail;objectName:"soulPane3SliderRow_h"
-            anchors.fill:parent;hueStrip:true;modelData:{return {id:"h",label:"Hue",max:359};}
-        }
-    }
-    component ChannelRow: Item {
-        id:row
-        property bool hueStrip:false
-        required property var modelData
-        readonly property bool narrow:hueStrip||width<100
-        readonly property int value:root.channelValue(modelData.id)
-        property bool editingNumber:false
-        property string editFront:""
-        property string editActive:""
-        readonly property real numberWidth:Math.min(25,Math.max(0,width-(narrow?12:0)))
-        objectName:"soulPane3SliderRow_"+modelData.id
-        width:column.width;height:narrow?28:18
-        function beginNumber(){
-            editFront=root.draft.frontSlot;editActive=root.draft.activeSlot;editingNumber=true;
-        }
-        function cancelNumber(){editingNumber=false;}
-        function commitNumber(text){
-            if(editFront!==root.draft.frontSlot||editActive!==root.draft.activeSlot||!/^\d+$/.test(text)){cancelNumber();return;}
-            const next=Math.max(0,Math.min(modelData.max,Number(text)));
-            cancelNumber();
-            if(next!==value)root.setChannel(modelData.id,next);
-        }
-        // The hovered row owns this wheel event exclusively,
-        // including its label and numeric readout. Pointer
-        // drags remain the existing SelectorSlider behavior.
-        WheelHandler{
-            target:null;blocking:true
-            acceptedDevices:PointerDevice.Mouse|PointerDevice.TouchPad
-            onWheel:event=>{
-                const delta=event.angleDelta.y||event.angleDelta.x||event.pixelDelta.y||event.pixelDelta.x;
-                if(delta&&!row.editingNumber){
-                    const next=Math.max(0,Math.min(row.modelData.max,row.value+(delta>0?1:-1)));
-                    if(next!==row.value)root.setChannel(row.modelData.id,next);
-                }
-                event.accepted=true;
-            }
-        }
-        Connections{
-            target:root.draft
-            function onFrontSlotChanged(){if(row.editingNumber)row.cancelNumber();}
-            function onActiveSlotChanged(){if(row.editingNumber)row.cancelNumber();}
-        }
-        GohuText {
-            objectName:"soulPane3SliderLabel_"+row.modelData.id
-            x:0;y:0;width:row.hueStrip?Math.max(12,row.width-row.numberWidth-2):row.narrow?12:Math.min(52,row.width*.35);height:row.narrow?10:18
-            horizontalAlignment:Text.AlignLeft
-            text:row.hueStrip&&width>=22?"Hue":row.narrow?row.modelData.id.toUpperCase():row.modelData.label
-            color:Colors.white;font.pixelSize:9;elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter
-        }
-        Item {
-            id:numberBox
-            anchors.right:parent.right;y:0;width:row.numberWidth;height:row.narrow?10:18
-            GohuText {
-                objectName:"soulPane3SliderValue_"+row.modelData.id
-                anchors.fill:parent;visible:!row.editingNumber
-                text:String(row.value);color:Colors.white;font.pixelSize:9
-                horizontalAlignment:Text.AlignRight;verticalAlignment:Text.AlignVCenter
-            }
-            MouseArea{
-                anchors.fill:parent;visible:!row.editingNumber
-                acceptedButtons:Qt.LeftButton;cursorShape:Qt.IBeamCursor
-                onClicked:row.beginNumber()
-            }
-            Loader{
-                anchors.fill:parent;active:row.editingNumber
-                onLoaded:{item.text=String(row.value);item.forceActiveFocus();item.selectAll();}
-                sourceComponent:TextInput{
-                    id:number
-                    objectName:"soulPane3SliderInput_"+row.modelData.id
-                    clip:true;selectByMouse:true;activeFocusOnTab:true
-                    color:Colors.white;font.pixelSize:9
-                    selectionColor:Colors.magenta;selectedTextColor:Colors.black
-                    horizontalAlignment:Text.AlignRight;verticalAlignment:Text.AlignVCenter
-                    inputMethodHints:Qt.ImhDigitsOnly;maximumLength:6
-                    validator:RegularExpressionValidator{regularExpression:/^[0-9]{0,6}$/}
-                    Accessible.name:"Edit "+row.modelData.label+" value"
-                    Keys.onReturnPressed:event=>{row.commitNumber(text);event.accepted=true;}
-                    Keys.onEnterPressed:event=>{row.commitNumber(text);event.accepted=true;}
-                    Keys.onEscapePressed:event=>{row.cancelNumber();event.accepted=true;}
-                    onActiveFocusChanged:if(!activeFocus&&row.editingNumber)row.cancelNumber()
-                    Rectangle{anchors.fill:parent;z:-1;color:Colors.black;border.color:Colors.cyan;border.width:1}
-                }
-            }
-        }
-        SelectorSlider {
-            objectName:"soulPane3Slider_"+row.modelData.id
-            x:row.narrow?0:Math.min(52,row.width*.35)+2
-            y:row.narrow?11:0;width:Math.max(0,row.width-x-(row.narrow?0:row.numberWidth+2));height:row.hueStrip?Math.max(0,row.height-y):row.narrow?17:18
-            selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1
-            minimumValue:0;maximumValue:row.modelData.max;valueStep:1
-            currentValue:row.value;showIndexReadout:false
-            responsiveHardware:true;responsiveThumbMinLength:7
-            accentColor:Colors.cyan
-            horizontalTrackGradient:Gradient{
-                orientation:Gradient.Horizontal
-                GradientStop{position:0;color:root.channelInk(row.modelData.id,0)}
-                GradientStop{position:1/6;color:root.channelInk(row.modelData.id,1/6)}
-                GradientStop{position:2/6;color:root.channelInk(row.modelData.id,2/6)}
-                GradientStop{position:.5;color:root.channelInk(row.modelData.id,.5)}
-                GradientStop{position:4/6;color:root.channelInk(row.modelData.id,4/6)}
-                GradientStop{position:5/6;color:root.channelInk(row.modelData.id,5/6)}
-                GradientStop{position:1;color:root.channelInk(row.modelData.id,1)}
-            }
-            Accessible.name:row.modelData.label+" ink"
-            onValueRequested:value=>root.setChannel(row.modelData.id,value)
-        }
+    Loader {
+        id:standaloneStrip;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:footer.top
+        active:root.standaloneFooter;visible:active
+        sourceComponent:SoulPaneThreeControlStrip{draft:root.draft}
+        height:item?.implicitHeight??0
     }
     Loader{
         id:footer;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom

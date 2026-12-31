@@ -151,6 +151,7 @@ Flickable {
             item.accessibleName = Qt.binding(function(){return prompt.accessibleName;});
             item.accessibleDescription = Qt.binding(function(){return prompt.accessibleDescription;});
             item.captureEscape = true;
+            item.writingCaretObjectName="compactPromptCaret";
             prompt.syncCompact(prompt.text);
         }
     }
@@ -161,13 +162,6 @@ Flickable {
         function onEscapeRequested() {
             prompt.releaseInputFocus();
             prompt.editingEscape();
-        }
-    }
-    Loader {
-        active: prompt.singleLine && !!compactLoader.item
-        sourceComponent: AnimatedTextCursor {
-            objectName: "compactPromptCaret"
-            input: compactLoader.item
         }
     }
 }

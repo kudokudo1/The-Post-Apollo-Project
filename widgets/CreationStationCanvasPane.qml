@@ -503,7 +503,7 @@ Item {
                                         id:vectorColor;objectName:"creationStationVectorFill"
                                         anchors.fill:parent;anchors.margins:3
                                         text:pane.draft.vectorContour?.color??""
-                                        color:Colors.white;font.pixelSize:10;maximumLength:7;useNativeCaret:true
+                                        color:Colors.white;font.pixelSize:10;maximumLength:7;useNativeCaret:false
                                         accessibleName:"Imported vector fill color"
                                     }
                                 }

@@ -125,7 +125,7 @@ Item {
                             width:Math.max(1,parent.width-44);height:parent.height;fillColor:Colors.black;borderColor:Colors.cyan
                             PromptCompactInput {
                                 objectName:"creationStationTelemetryColor";anchors.fill:parent;anchors.margins:3
-                                text:pane.draft.style[pane.draft.selectedInk];color:Colors.white;maximumLength:7;useNativeCaret:true
+                                text:pane.draft.style[pane.draft.selectedInk];color:Colors.white;maximumLength:7;useNativeCaret:false
                                 verticalAlignment:TextInput.AlignVCenter;accessibleName:"Graph ink hex"
                                 onTextEdited:if(/^#[0-9a-fA-F]{6}$/.test(text))pane.draft.set(pane.draft.selectedInk,text)
                             }

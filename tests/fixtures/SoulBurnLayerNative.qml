@@ -38,7 +38,7 @@ ShellRoot{
         if(h.step===4){const del=h.get("soulPane6SecondRight_8");if(!h.check(h.click(del)&&del.burnState==="armed"&&doc.setLayerLocked(h.selectedId,true)&&!del.available&&del.burnState==="idle"&&h.click(del)&&h.click(del,Qt.RightButton)&&doc.layerList(doc.selectedBoard).length===2,"locking exact layer cancels arm"))return;
             if(!h.check(doc.setLayerLocked(h.selectedId,false)&&h.click(del)&&del.burnState==="armed","unlock permits fresh deliberate arm"))return;h.step++;return;}
         if(h.step===5){const del=h.get("soulPane6SecondRight_8");if(!h.check(h.click(del)&&del.burnState==="success"&&doc.layerList(doc.selectedBoard).length===1&&!pane.layerDeletePopup.visible&&doc.undoEdit()&&doc.selectedLayer(doc.selectedBoard).id===h.selectedId&&JSON.stringify(doc.selectedLayer(doc.selectedBoard).content)===h.savedInk,"second exact click receives genuine deletion receipt and undo preserved"))return;h.step++;return;}
-        if(h.step===6){const del=h.get("soulPane6SecondRight_8");if(del.burnState!=="idle")return;
+        if(h.step===6){const del=h.get("soulPane6SecondRight_8");if(!h.check(del.burnState==="success","new exact revised layer is actionable during prior success"))return;
             if(!h.check(h.click(del,Qt.RightButton)&&del.burnState==="success"&&doc.layerList(doc.selectedBoard).length===1&&!pane.layerDeletePopup.visible&&doc.undoEdit()&&doc.selectedLayer(doc.selectedBoard).id===h.selectedId&&JSON.stringify(doc.selectedLayer(doc.selectedBoard).content)===h.savedInk,"single right pointer exact owner deletion and Undo"))return;
             console.info("SOUL_BURN_LAYER_NATIVE_PASS");Qt.quit();}
     }}

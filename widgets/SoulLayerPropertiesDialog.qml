@@ -81,7 +81,7 @@ Controls.Popup{
         Rectangle{
             x:Math.min(90,parent.width*.4);width:parent.width-x;height:parent.height
             color:Colors.dark;border.width:1;border.color:input.activeFocus?Colors.yellow:Colors.rose
-            TextInput{id:input;objectName:field.inputName;anchors.fill:parent;anchors.margins:3;selectByMouse:true;clip:true;color:Colors.white;font.pixelSize:10;verticalAlignment:TextInput.AlignVCenter;enabled:panel.editable;maximumLength:48;Accessible.name:field.caption}
+            ApolloTextInput{id:input;objectName:field.inputName;anchors.fill:parent;anchors.margins:3;selectByMouse:true;clip:true;color:Colors.white;font.pixelSize:10;verticalAlignment:TextInput.AlignVCenter;enabled:panel.editable;maximumLength:48;Accessible.name:field.caption}
         }
     }
     component FormButton:ModeButton{onWheel:wheel=>scrollbar.handleWheel(wheel)}
@@ -149,7 +149,7 @@ Controls.Popup{
         Row{
             width:parent.width;height:24;spacing:3
             ModeButton{objectName:"soulLayerPropertiesApply";width:(parent.width-3)/2;height:24;textOnly:true;labelText:"APPLY";enabled:panel.editable;onTriggered:panel.apply()}
-            ModeButton{objectName:"soulLayerPropertiesCancel";width:(parent.width-3)/2;height:24;textOnly:true;labelText:"CANCEL";onTriggered:panel.close()}
+            SoulCancelButton{objectName:"soulLayerPropertiesCancel";width:(parent.width-3)/2;height:24;label:"CANCEL";onTriggered:panel.close()}
         }
     }
 }

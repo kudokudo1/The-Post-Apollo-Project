@@ -40,7 +40,7 @@ Item{
             GohuText{width:parent.width;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap;text:"Paper changes are retained. Working guide uses the current selected guide for consistency; historical camera and controls are excluded."}
             ModeButton{objectName:"soulTimelapseRenderVideo";width:parent.width;height:30;textOnly:true;labelText:"RENDER & SAVE MP4";interactive:!root.video.busy&&!doc.timelapsePending()&&doc.timelapseFrameCount()>=2&&(root.cropMode==="canvas"||!!doc.activeRegion?.bounds);onTriggered:root.video.start(root.canvas,root.cropMode,root.maxSide,root.fps,root.background)}
             GohuText{objectName:"soulTimelapseVideoNotice";width:parent.width;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap;text:root.video.notice}
-            ModeButton{objectName:"soulTimelapseVideoCancel";width:parent.width;height:24;textOnly:true;labelText:"CANCEL RENDER";visible:root.video.canCancel;onTriggered:root.video.cancel()}
+            SoulCancelButton{objectName:"soulTimelapseVideoCancel";width:parent.width;height:24;label:"CANCEL RENDER";visible:root.video.canCancel;onTriggered:root.video.cancel()}
             GohuText{width:parent.width;color:Colors.rose;font.pixelSize:9;wrapMode:Text.Wrap;text:"Silent local video. Existing files are never replaced. Canvas document remains unchanged."}
         }
     }

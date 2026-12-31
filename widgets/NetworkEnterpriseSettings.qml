@@ -160,7 +160,7 @@ Column {
         NetworkHashText{width:parent.width;text:f.caption;font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
         Row{width:parent.width;height:28;spacing:3
         Rectangle{width:parent.width-(f.fileKind?choose.width+3:0);height:28;color:Colors.black;border.width:1;border.color:input.activeFocus?Colors.magenta:Colors.rose
-            TextInput{id:input;objectName:f.objectName+"Input";anchors.fill:parent;anchors.margins:4;clip:true;color:Colors.white;font.pixelSize:11;enabled:root.ready;selectByMouse:!f.secret;maximumLength:f.maxLength;echoMode:f.secret&&!root.reveal?TextInput.Password:TextInput.Normal;inputMethodHints:f.secret?Qt.ImhHiddenText|Qt.ImhSensitiveData|Qt.ImhNoPredictiveText:Qt.ImhNone;Accessible.name:f.caption;onTextEdited:root.change()}
+            ApolloTextInput{id:input;objectName:f.objectName+"Input";anchors.fill:parent;anchors.margins:4;clip:true;color:Colors.white;font.pixelSize:11;enabled:root.ready;selectByMouse:!f.secret;maximumLength:f.maxLength;echoMode:f.secret&&!root.reveal?TextInput.Password:TextInput.Normal;inputMethodHints:f.secret?Qt.ImhHiddenText|Qt.ImhSensitiveData|Qt.ImhNoPredictiveText:Qt.ImhNone;Accessible.name:f.caption;onTextEdited:root.change()}
         }
         ModeButton{id:choose;objectName:f.objectName+"Choose";width:84;height:28;visible:!!f.fileKind;textOnly:true;bordered:true;labelText:root.fileTarget===f?"CHOOSING…":"CHOOSE FILE";labelFontSize:9;interactive:root.ready&&!root.choosingFile;opacity:interactive?1:.45;onTriggered:root.chooseFile(f,f.fileKind)}
         }

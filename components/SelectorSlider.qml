@@ -27,6 +27,10 @@ Rectangle {
     property Component verticalTrackPaint: null
     // Same opt-in surface for horizontal STEP owners; default remains unchanged.
     property Component horizontalTrackPaint: null
+    // Opt-in painted grip only. The existing logical thumb/hit area, detents
+    // and owner events remain unchanged for every consumer.
+    property Component horizontalHandleArtwork: null
+    readonly property color horizontalHandleArtworkInk: horizontalThumb.faceInk
     property color horizontalTickColor: railInk
     property color handleColor: Colors.white
     property bool facetedJoystickGrip: false
@@ -1619,6 +1623,7 @@ Rectangle {
             anchors.fill: horizontalThumb
             transform: Scale { origin.x: horizontalThumb.width / 2; xScale: Math.max(.2,Math.min(1,slider.horizontalHandlePaintWidthScale)) }
             active: slider.nativeHorizontalStep && slider.enabledSlider
+                && slider.horizontalHandleArtwork === null
                 && !slider.slimHorizontalMetalTrack && slider.handlePressedGlowColor.a > 0
             sourceComponent: RectangularShadow {
                 objectName: "selectorHorizontalHandleGlow"
@@ -1644,17 +1649,18 @@ Rectangle {
                     || (pointer.mouseX >= x && pointer.mouseX <= x + width
                         && pointer.mouseY >= y && pointer.mouseY <= y + height))
             readonly property bool hasHoverInk: gripHovered && !pointer.pressed && slider.horizontalHandleHoverGlowColor.a > 0
-            color: slider.slimHorizontalMetalTrack ? "transparent" : hasHoverInk ? slider.horizontalHandleHoverGlowColor
+            readonly property color faceInk: hasHoverInk ? slider.horizontalHandleHoverGlowColor
                 : slider.gripInk(gripHovered, pointer.pressed, slider.materialPigment(slider.handleColor), Colors.yellow)
-            border.width: slider.slimHorizontalMetalTrack ? 0 : 1
+            color: slider.slimHorizontalMetalTrack || slider.horizontalHandleArtwork !== null ? "transparent" : faceInk
+            border.width: slider.slimHorizontalMetalTrack || slider.horizontalHandleArtwork !== null ? 0 : 1
             border.color: hasHoverInk ? slider.horizontalHandleHoverGlowColor
                 : slider.gripInk(gripHovered, pointer.pressed, slider.materialPigment(slider.handleColor), Colors.orange)
             opacity: slider.slimHorizontalMetalTrack || slider.enabledSlider || slider.unpoweredMoldedSlider ? 1 : 0.65
-            gradient: !slider.slimHorizontalMetalTrack && slider.facetedJoystickGrip ? horizontalFinish : null
+            gradient: slider.horizontalHandleArtwork === null && !slider.slimHorizontalMetalTrack && slider.facetedJoystickGrip ? horizontalFinish : null
             Rectangle {
                 id: smallRoundGrip
                 objectName: "selectorHorizontalThinMetalGrip"
-                visible: slider.slimHorizontalMetalTrack
+                visible: slider.slimHorizontalMetalTrack && slider.horizontalHandleArtwork === null
                 anchors.centerIn: parent
                 width: Math.max(0,Math.min(7,parent.width-1,parent.height))
                 height: width
@@ -1676,8 +1682,14 @@ Rectangle {
                 opacity: slider.enabledSlider ? 1 : 0.55
                 pigment: horizontalThumb.color
             }
+            Loader {
+                objectName: "selectorCustomHorizontalHandleArtwork"
+                anchors.fill: parent
+                active: horizontalTrack.visible && slider.horizontalHandleArtwork !== null
+                sourceComponent: slider.horizontalHandleArtwork
+            }
             Row {
-                visible: !slider.slimHorizontalMetalTrack
+                visible: !slider.slimHorizontalMetalTrack && slider.horizontalHandleArtwork === null
                 anchors.centerIn: parent
                 spacing: 2
                 Repeater {

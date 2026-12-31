@@ -98,7 +98,7 @@ Item{
                     objectName:"soulArtboardDelete";width:(parent.width-4)/3;height:parent.height
                     burnTargetKey:panel.canvasBurnKey
                     available:panel.canvasBurnAvailable||burnWorking||burnTerminal
-                    interactive:panel.canvasBurnAvailable&&!burnWorking&&burnState!=="success"
+                    interactive:panel.canvasBurnAvailable&&!burnWorking
                     // The earlier RESTORE receipt is overwritten by another
                     // removal. Never bypass the deliberate warning in that case.
                     immediateBurnAllowed:!panel.doc.deleted
@@ -121,7 +121,7 @@ Item{
             Item{
                 width:parent.width;height:24
                 Rectangle{anchors.fill:parent;color:Colors.dark;border.color:newName.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-                TextInput{
+                ApolloTextInput{
                     id:newName;objectName:"soulArtboardNewName"
                     anchors.fill:parent;anchors.margins:2
                     color:Colors.white;font.pixelSize:10;verticalAlignment:TextInput.AlignVCenter

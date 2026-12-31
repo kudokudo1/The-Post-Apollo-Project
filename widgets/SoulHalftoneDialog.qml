@@ -48,7 +48,7 @@ Controls.Popup{
         GohuText{width:parent.width;height:15;text:root.notice||"BLACK=LARGER DOTS • WHITE=ERASE";font.pixelSize:9;color:root.notice?Colors.yellow:Colors.white;elide:Text.ElideRight}
         Row{width:parent.width;height:24;spacing:2
             ModeButton{objectName:"soulHalftoneApply";width:(parent.width-2)/2;height:24;textOnly:true;labelText:"APPLY";onTriggered:root.apply()}
-            ModeButton{objectName:"soulHalftoneCancel";width:(parent.width-2)/2;height:24;textOnly:true;labelText:"CANCEL";onTriggered:root.close()}
+            SoulCancelButton{objectName:"soulHalftoneCancel";width:(parent.width-2)/2;height:24;label:"CANCEL";onTriggered:root.close()}
         }
     }
 }

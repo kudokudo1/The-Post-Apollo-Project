@@ -117,6 +117,8 @@ ShellRoot {
            ||!pm25.text.endsWith("3 "+i.concentrationUnitMarkup())||!pm10.text.endsWith("4 "+i.concentrationUnitMarkup())
            ||i.concentrationUnitMarkup()!=="<font color='"+Components.Colors.green+"'>µg</font><font color='"+Components.Colors.white+"'>/</font><font color='"+Components.Colors.green+"'>m</font><font color='"+Components.Colors.white+"'>³</font>"||pm25.color!==Components.Colors.cyan||pm10.color!==Components.Colors.cyan)return false;
         const heading=e(i,"weatherNotificationAqiHeading"),badge=e(i,"weatherNotificationAqiBadge");
+        const provenance=e(i,"weatherNotificationAqiProvenance");
+        if(!provenance||!provenance.visible||provenance.lineCount!==1||provenance.truncated||provenance.contentWidth>provenance.width||provenance.documentSelectionValue!=="AQI LAST AVAILABLE // SEPARATE OBSERVATION")return false;
         const gas=e(i,"weatherNotificationGasColumn"),feelsGroup=e(i,"weatherNotificationFeelsLikeGroup");
         if(!heading||heading.text!=="US AQI"||heading.width!==badge.width||heading.font.pixelSize>=aqi.font.pixelSize
             ||Math.abs(humid.mapToItem(i,0,0).x-windWord.mapToItem(i,0,0).x)>.1
@@ -235,7 +237,7 @@ ShellRoot {
                 for(const k of [1,4,5])if(h.e(d,"weatherForecastAqi_"+k).visible){h.fail("unmatched AQI must not be inferred");return;}
                 const gasColumn=h.e(d,"weatherNotificationGasColumn");
                 const expected=["O₃ 41.2","NO₂ 8.1","CO 120.3","DUST 3.5"];
-                if(!gasColumn.visible||!expected.every((value,k)=>{const g=h.e(d,"weatherNotificationGas_"+k);return g.visible&&!g.truncated&&g.documentSelectionValue===value&&g.text.startsWith(d.gasIdentity(value.split(" ")[0]))&&g.color===Components.Colors.cyan;})){h.fail("actual current gas concentration column");return;}
+                if(!gasColumn.visible||!expected.every((value,k)=>{const g=h.e(d,"weatherNotificationGas_"+k);return g.visible&&!g.truncated&&g.documentSelectionValue===value&&g.text.startsWith(d.gasIdentity(value.split(" ")[0]))&&g.color===Components.Colors.green&&g.glowColor===Components.Colors.omnitrix;})){h.fail("actual current gas concentration column");return;}
                 const pm=h.e(d,"weatherNotificationPM25");
                 if(pm.mapToItem(d,pm.width,0).x>gasColumn.mapToItem(d,0,0).x||pm.truncated){h.fail("PM/gas gutter");return;}
             }
@@ -249,6 +251,13 @@ ShellRoot {
         if(h.step===28){
             const i=h.deck(hub,"hubWeatherDeck","weather"),glows=h.textGlows(i);
             const temp=h.e(i,"weatherNotificationTemperature"),pm=h.e(i,"weatherNotificationPM25"),gas=h.e(i,"weatherNotificationGas_0");
+            for(const deck of [i,h.deck(popup,"popupWeatherDeck","weather")]){
+                const wind=h.e(deck,"weatherNotificationWind"),humidity=h.e(deck,"weatherNotificationHumidity"),rain=h.e(deck,"weatherNotificationNextChance"),iconHash=h.e(deck,"weatherNotificationAirIconHash");
+                if(wind.glowColor!==Components.Colors.omnitrix||!wind.glowText.includes("color='"+Components.Colors.omnitrix+"'> mph")
+                   ||humidity.color!==Components.Colors.orange||humidity.glowColor!==Components.Colors.orange
+                   ||rain.color!==Components.Colors.blue||rain.glowColor!==Components.Colors.blue
+                   ||!iconHash||(GraphicsInfo.api!==GraphicsInfo.Software&&(!iconHash.active||iconHash.item?.resolvedGlowColor!==Components.Colors.omnitrix))){h.fail("semantic weather readout and artwork hash");return;}
+            }
             if(glows.length<35||!glows.every(g=>g.glowEnabled)||temp.glowText.indexOf("color='"+Components.Colors.orange+"'>°F")<0||
                 pm.glowText.indexOf("color='"+Components.Colors.omnitrix+"'>/")<0||pm.glowText.indexOf("color='"+Components.Colors.omnitrix+"'>³")<0||
                 gas.glowText.indexOf("color='"+Components.Colors.red+"'>O</font><font color='"+Components.Colors.red+"'>₃")<0) {h.fail("shared contextual red/green/orange halo wiring");return;}

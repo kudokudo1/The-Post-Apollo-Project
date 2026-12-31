@@ -24,7 +24,7 @@ Item{
                         GohuText{width:Math.max(1,parent.width-45);height:parent.height;text:parent.parent.modelData.label;color:Colors.white;font.pixelSize:10;elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter}
                         Rectangle{
                             width:43;height:parent.height;color:Colors.dark;border.width:1;border.color:numberInput.activeFocus?Colors.yellow:Colors.rose
-                            TextInput{
+                            ApolloTextInput{
                                 id:numberInput;objectName:"soulCameraField_"+parent.parent.parent.modelData.key;anchors.fill:parent;anchors.margins:2;color:Colors.cyan;font.pixelSize:10;verticalAlignment:TextInput.AlignVCenter;selectByMouse:true;enabled:panel.editable
                                 readonly property real actual:panel.record?.[parent.parent.parent.modelData.key]??0
                                 text:String(actual);validator:IntValidator{bottom:numberInput.parent.parent.parent.modelData.lo;top:numberInput.parent.parent.parent.modelData.hi}

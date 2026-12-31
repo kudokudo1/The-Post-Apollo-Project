@@ -175,7 +175,7 @@ Item {
                         PromptCompactInput {
                             objectName:"creationStationInputPlaceholder"
                             anchors.fill:parent;anchors.margins:4
-                            text:pane.cfg.placeholder;color:Colors.white;font.pixelSize:11;useNativeCaret:true
+                            text:pane.cfg.placeholder;color:Colors.white;font.pixelSize:11;useNativeCaret:false
                             verticalAlignment:TextInput.AlignVCenter;maximumLength:96;accessibleName:"Input placeholder"
                             onActiveFocusChanged:{if(activeFocus)pane.draft.beginHistoryGesture();else pane.draft.endHistoryGesture()}
                             onTextEdited:pane.draft.edit("placeholder",text,true)
@@ -305,7 +305,7 @@ Item {
                         PromptCompactInput {
                             objectName:"creationStationInputRoleLabel"
                             anchors.fill:parent;anchors.margins:4
-                            text:pane.selectedButtonStyle.label;color:Colors.white;font.pixelSize:11;useNativeCaret:true
+                            text:pane.selectedButtonStyle.label;color:Colors.white;font.pixelSize:11;useNativeCaret:false
                             verticalAlignment:TextInput.AlignVCenter;maximumLength:24;accessibleName:"Authored button label"
                             onActiveFocusChanged:{if(activeFocus)pane.draft.beginHistoryGesture();else pane.draft.endHistoryGesture()}
                             onTextEdited:pane.draft.editButton(pane.selectedButtonRole,"label",text,true)
@@ -407,7 +407,7 @@ Item {
                 text:pane.draft.text;verticalAlignment:TextInput.AlignVCenter
                 font.family:pane.cfg.fontFamily;font.pixelSize:pane.cfg.fontSize
                 color:pane.cfg.ink;selectionColor:pane.cfg.selection;selectedTextColor:pane.cfg.selectedInk
-                maximumLength:4096;localTextMenu:false;useNativeCaret:true
+                maximumLength:4096;localTextMenu:false;useNativeCaret:false
                 accessibleName:pane.draft.selectedFamily==="search"?"Local search specimen":"Local message specimen"
                 onTextEdited:if(!pane.draft.editText(text))text=pane.draft.text
                 onAccepted:pane.accepted()

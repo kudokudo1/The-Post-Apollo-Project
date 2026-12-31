@@ -66,7 +66,9 @@ PanelWindow {
     readonly property alias placementOwner:placement
     property var weatherReportOwner:null
     property var solarReportOwner:null
-    readonly property bool reportOwnersAvailable:!!weatherReportOwner||!!solarReportOwner
+    property var systemReportOwner:null
+    readonly property var reportKinds:[{kind:"weather",label:"WEATHER REPORT",available:!!weatherReportOwner},{kind:"solar",label:"SOLAR REPORT",available:!!solarReportOwner},{kind:"system",label:"SYSTEM REPORT",available:!!systemReportOwner}].filter(item=>item.available)
+    readonly property bool reportOwnersAvailable:reportKinds.length>0
     // Read-only update offers and explicit local reviewer. No update
     // credentials, shell snippets, or arbitrary notification actions.
     property var updatesController: null
@@ -2022,7 +2024,7 @@ PanelWindow {
                 anchors.leftMargin: root.controlBaySideMargin
                 anchors.rightMargin: root.controlBaySideMargin
 
-                height: root.controlBayHeight+(root.reportOwnersAvailable?76:0)
+                height: root.controlBayHeight+(root.reportOwnersAvailable?8+34*root.reportKinds.length:0)
 
                 color: "transparent"
 
@@ -2339,11 +2341,11 @@ PanelWindow {
                     anchors.right:parent.right;anchors.rightMargin:22
                     spacing:6
                     Repeater{
-                        model:[{kind:"weather",label:"WEATHER REPORT"},{kind:"solar",label:"SOLAR REPORT"}]
+                        model:root.reportKinds
                         Row{
                             id:reportRow;required property var modelData
-                            readonly property var owner:modelData.kind==="weather"?root.weatherReportOwner:root.solarReportOwner
-                            readonly property bool automatic:modelData.kind==="weather"?NotificationsService.weatherReportAuto:NotificationsService.solarReportAuto
+                            readonly property var owner:modelData.kind==="weather"?root.weatherReportOwner:modelData.kind==="solar"?root.solarReportOwner:root.systemReportOwner
+                            readonly property bool automatic:modelData.kind==="weather"?NotificationsService.weatherReportAuto:modelData.kind==="solar"?NotificationsService.solarReportAuto:NotificationsService.systemReportAuto
                             width:reportControls.width;height:28;spacing:6
                             GlowText{width:Math.min(122,reportRow.width*.30);height:parent.height;text:reportRow.modelData.label;pixelSize:10;textColor:Colors.cyan;glowColor:Colors.cyan;elideMode:Text.ElideRight}
                             MiniButton{

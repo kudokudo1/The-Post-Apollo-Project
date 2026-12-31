@@ -47,9 +47,11 @@ ShellRoot {
         property string magneticFieldTime:new Date().toISOString()
         property string solarFluxTime:new Date().toISOString()
     }
+    QtObject{id:systemTelemetry;signal refreshed();property string errorText:"";property var systemRows:[]}
+    CpuPlusSystemNotificationProducer{id:systemOwner;telemetry:systemTelemetry}
     WeatherReportNotificationProducer{id:wr;weatherService:weather}
     SolarReportNotificationProducer{id:sr;spaceService:space}
-    NotificationsHubW{id:hub;screen:Quickshell.screens[0];menuOpen:true;weatherReportOwner:wr;solarReportOwner:sr}
+    NotificationsHubW{id:hub;screen:Quickshell.screens[0];menuOpen:true;weatherReportOwner:wr;solarReportOwner:sr;systemReportOwner:systemOwner}
     function find(i,n){if(!i)return null;if(i.objectName===n)return i;for(const c of i.children||[]){const x=find(c,n);if(x)return x;}return null;}
     function get(n){return find(hub.contentItem,n);}
     function fail(text){console.error("REPORT_CONTROLS_FAIL",step,text);waiting=true;Qt.callLater(()=>Qt.exit(1));}
@@ -61,7 +63,7 @@ ShellRoot {
         if(h.waiting)return;if(++h.ticks>140){h.fail("timeout");return;}
         const s=NotificationsService;if(!s.historyReady||!s.policyReady)return;
         const wa=h.get("reportAutomatic_weather"),sa=h.get("reportAutomatic_solar"),wm=h.get("reportManual_weather"),sm=h.get("reportManual_solar"),bay=h.get("notificationReportControls");
-        if(!wa||!sa||!wm||!sm||!bay)return;
+        const sys=h.get("reportManual_system");if(!wa||!sa||!wm||!sm||!bay||!sys)return;
         if(h.phase==="read"){
             if(h.step===0){if(!h.check(!s.weatherReportAuto&&s.solarReportAuto&&h.entries().length===4,"actual persisted independent auto prefs and four report receipts"))return;weather.ready=true;space.ready=true;h.step++;return;}
             if(h.step===1){wr.maybePublish();sr.maybePublish();if(!h.check(h.entries().length===4,"cold restart never repeats daily or manual reports"))return;console.info("REPORT_CONTROLS_PASS read");Qt.quit();return;}
@@ -71,7 +73,7 @@ ShellRoot {
             weather.ready=true;space.ready=true;hub.requestWindowWidth("compact");h.step++;return;}
         if(h.step===1){
             if(!h.check(h.entries().length===0&&wm.enabled&&sm.enabled,"auto off, actual sources become ready, no automatic posting"))return;
-            const w=wm.mapToItem(bay,0,0),q=sm.mapToItem(bay,0,0);if(!h.check(w.x+wm.width<=bay.width&&q.x+sm.width<=bay.width&&q.y>w.y,"compact actual bay rows fit"))return;
+            const w=wm.mapToItem(bay,0,0),q=sm.mapToItem(bay,0,0),z=sys.mapToItem(bay,0,0);if(!h.check(w.x+wm.width<=bay.width&&q.x+sm.width<=bay.width&&z.x+sys.width<=bay.width&&z.y>q.y&&q.y>w.y&&!sys.enabled,"compact actual three bay rows fit; System unavailable honestly"))return;
             if(!h.check(h.click(wm)&&h.click(sm),"actual manual button pointer"))return;h.step++;return;}
         if(h.step===2){
             if(!h.check(h.entries().length===2&&h.count("weather-brief","manual")===1&&h.count("weather-space","manual")===1&&wr.manualStatus==="STORED"&&sr.manualStatus==="STORED","exactly one real manual report per source"))return;

@@ -32,6 +32,9 @@ Item{
     property int pixelWidth:120
     property int pixelHeight:120
     property int dpi:96
+    readonly property var dpiPresets:[72,96,150,300,600]
+    property bool dpiCustom:false
+    property var lastCustomDpi:null
     property int paperPreset:0
     property string unit:"px"
     property string colorExpression:"RGB"
@@ -62,20 +65,32 @@ Item{
         if(!size){notice="PRESET SIZE OUT OF RANGE";return false;}
         pixelWidth=size.width;pixelHeight=size.height;paperPreset=index;notice="";return true;
     }
-    function setDpi(value){
+    function setDpi(value){return applyDpi(value,dpiPresets.indexOf(Number(value))<0);}
+    function applyDpi(value,customChoice){
         const n=Number(value);
         if(!Number.isInteger(n)||n<1||n>2400){notice="INVALID DPI";return false;}
         const size=paperPreset?Presets.presetDimensions(paperPreset,n):null;
         if(paperPreset&&!size){notice="PRESET SIZE OUT OF RANGE";return false;}
         dpi=n;if(size){pixelWidth=size.width;pixelHeight=size.height;}
+        dpiCustom=customChoice;if(dpiCustom)lastCustomDpi=n;
         notice="";return true;
+    }
+    function selectDpiPreset(index){
+        if(!Number.isInteger(index)||index<0||index>dpiPresets.length)return false;
+        if(index===dpiPresets.length){
+            return applyDpi(lastCustomDpi??dpi,true);
+        }
+        return setDpi(dpiPresets[index]);
+    }
+    function editCustomDpi(value){
+        return dpiCustom&&applyDpi(value,true);
     }
     function settingsRecord(guide){
         return {version:1,width:pixelWidth,height:pixelHeight,dpi:dpi,unit:unit,colorExpression:colorExpression,project:project,paperPreset:paperPreset,paperEnabled:paperEnabled,paperColor:paperColor,guideOpacity:guideOpacity,guide:guide};
     }
     function restoreLast(){
         const prior=preferences?.lastConfirmed;if(!prior)return;
-        pixelWidth=prior.width;pixelHeight=prior.height;dpi=prior.dpi;unit=prior.unit;colorExpression=prior.colorExpression;
+        pixelWidth=prior.width;pixelHeight=prior.height;dpi=prior.dpi;dpiCustom=dpiPresets.indexOf(dpi)<0;lastCustomDpi=dpiCustom?dpi:null;unit=prior.unit;colorExpression=prior.colorExpression;
         project=prior.project;paperPreset=prior.paperPreset;paperEnabled=profilePrint?false:prior.paperEnabled;paperColor=prior.paperColor;guideOpacity=prior.guideOpacity;
         skyGuide.restoreDraftGuide(prior.guide);
         dpiInput.text=String(dpi);
@@ -210,14 +225,28 @@ Item{
             }
             Flow{
                 width:parent.width;height:implicitHeight;spacing:3
-                Label{width:76;height:25;text:"RESOLUTION";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
-                Item{
-                    width:50;height:25
-                    Rectangle{anchors.fill:parent;color:Colors.dark;border.color:Colors.rose;border.width:1}
-                    TextInput{id:dpiInput;objectName:"soulNewDpi";anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:10;text:String(root.dpi);selectByMouse:true;validator:IntValidator{bottom:1;top:2400}
-                        onEditingFinished:{root.setDpi(text);text=String(root.dpi);}}
+                Label{objectName:"soulNewResolutionLabel";width:Math.min(parent.width,Math.max(76,implicitWidth+2));height:25;text:"RESOLUTION (DPI)";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+                Combo{
+                    id:dpiCombo;objectName:"soulNewDpiPreset";width:74;height:25
+                    model:root.dpiPresets.map(String).concat(["Custom"])
+                    currentIndex:root.dpiCustom?root.dpiPresets.length:root.dpiPresets.indexOf(root.dpi)
+                    Accessible.name:"Resolution (DPI)"
+                    onActivated:index=>{
+                        if(!root.selectDpiPreset(index))currentIndex=Qt.binding(()=>root.dpiCustom?root.dpiPresets.length:root.dpiPresets.indexOf(root.dpi));
+                        dpiInput.text=String(root.dpi);
+                    }
                 }
-                Combo{objectName:"soulNewDpiPreset";width:58;height:25;model:["72","96","150","300","600"];currentIndex:[72,96,150,300,600].indexOf(root.dpi);onActivated:index=>{root.setDpi([72,96,150,300,600][index]);dpiInput.text=String(root.dpi);}}
+                Item{
+                    visible:root.dpiCustom;width:visible?50:0;height:visible?25:0
+                    Rectangle{anchors.fill:parent;color:Colors.dark;border.color:Colors.rose;border.width:1}
+                    TextInput{
+                        id:dpiInput;objectName:"soulNewDpi";anchors.fill:parent;anchors.margins:3
+                        color:Colors.white;font.pixelSize:10;text:String(root.dpi);selectByMouse:true;validator:IntValidator{bottom:1;top:2400}
+                        activeFocusOnTab:root.dpiCustom;Accessible.name:"Custom resolution (DPI)"
+                        onEditingFinished:{if(root.dpiCustom)root.editCustomDpi(text);text=String(root.dpi);}
+                        Connections{target:root;function onDpiChanged(){if(!dpiInput.activeFocus)dpiInput.text=String(root.dpi);}}
+                    }
+                }
             }
             Flow{
                 width:parent.width;height:implicitHeight;spacing:3

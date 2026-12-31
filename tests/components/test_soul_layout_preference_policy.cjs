@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),p=require('../../widgets/SoulLayoutPreferencePolicy.js')
 const clone=x=>JSON.parse(JSON.stringify(x))
 const defaults={
- version:6,
+ version:6,toolRows:p.defaultToolRows(),
  placements:{'upper-1':['artboard','settings','pen','help'],'upper-2':[],'left-outer':[],'left-inner':[],'right-inner':[],'right-outer':[]},
  visibility:{'upper-1':true,'upper-2':true,'left-outer':true,'left-inner':true,'right-inner':true,'right-outer':true},
  extents:{'upper-1':26,'upper-2':22,'left-outer':40,'left-inner':48,'right-inner':48,'right-outer':28},
@@ -196,3 +196,16 @@ const rigs=clone(defaults);rigs.snapGrid.mode=10;rigs.snapGrid.perspective3d={ac
 for(const mutate of [v=>v.snapGrid.perspective3d.activeId=9,v=>v.snapGrid.perspective3d.rigs[1].yaw=181,v=>Object.assign(v.snapGrid.perspective3d.rigs[1],{xy:false,xz:false,yz:false}),v=>v.snapGrid.perspective3d.rigs[1].id=1]){const t=clone(rigs);mutate(t);assert.equal(p.normalize(t),null);}
 console.log("SOUL_3D_PERSPECTIVE_POLICY_PASS");
 const classic=clone(rigs);classic.snapGrid.mode=11;assert.deepEqual(p.decode(p.encode(classic)),classic);
+
+const oldTools=clone(a);delete oldTools.toolRows;assert.deepEqual(p.normalize(oldTools).toolRows,p.defaultToolRows())
+const moved=clone(a);moved.toolRows=p.moveTool(moved.toolRows,"1:0",2,2);assert.equal(moved.toolRows[2][2],"1:0");assert.deepEqual(p.decode(p.encode(moved)),moved)
+assert.equal(p.moveTool(moved.toolRows,"fake",0,0),null)
+assert.equal(p.moveTool(moved.toolRows,"1:0",3,0),null)
+for(const v of [[[ "1:0" ],[],[]], [[],[],[]], [["fake"],[],[]]]){const bad=clone(a);bad.toolRows=v;assert.equal(p.normalize(bad),null)}
+const duplicate=clone(a);duplicate.toolRows[0][1]=duplicate.toolRows[0][0];assert.equal(p.normalize(duplicate),null)
+
+// Future inventory extension preserves the authored old order/locations.
+const future=p.defaultToolRows();future[1].splice(2,0,"future-tool");
+const upgraded=p.migrateToolRows(moved.toolRows,future,[p.defaultToolRows()]);
+assert(upgraded[1].includes("future-tool"));assert.deepEqual(upgraded.map(row=>row.filter(id=>id!=="future-tool")),moved.toolRows)
+assert.equal(p.migrateToolRows([[],[],[]],future,[p.defaultToolRows()]),null)

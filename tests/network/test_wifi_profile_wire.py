@@ -53,7 +53,7 @@ def serve():
             elif name=="GetSettings":out=GLib.Variant.new_tuple(p.encode(state["data"][path]))
             elif name=="Update2":
                 mapping=p.groups(args.get_child_value(0));flags=args.get_child_value(1).unpack();opts=args.get_child_value(2).unpack()
-                assert flags==65 and opts=={"version-id":state["version"][path]}
+                assert opts=={"version-id":state["version"][path]} and flags==(97 if path==ETHERNET and state["version"][path]>=106 else 65)
                 if path==ETHERNET:
                     assert p.value(mapping["802-3-ethernet"],"mtu")==1470
                     assert p.value(mapping["ipv4"],"dns-search")==["synthetic.test"]
@@ -77,6 +77,18 @@ def serve():
                         assert p.value(mapping["proxy"],"browser-only",False)==(version==104)
                     elif version==105:
                         assert not p.value(mapping["proxy"],"pac-script","") and p.value(mapping["proxy"],"method")==0
+                    elif version==106:
+                        g=mapping["802-1x"]
+                        assert p.value(g,"eap")==["peap"] and g["eap"].get_type_string()=="as"
+                        assert p.value(g,"identity")=="wire@example.test" and p.value(g,"phase2-auth")=="mschapv2"
+                        assert p.value(g,"domain-suffix-match")=="radius.example.test" and p.value(g,"system-ca-certs") is True
+                        assert g["password"].get_type_string()=="s" and g.pop("password").unpack()=="fixture-enterprise-secret"
+                    elif version==107:
+                        g=mapping["802-1x"]
+                        assert p.value(g,"eap")==["peap"] and p.value(g,"identity")=="wire-changed@example.test"
+                        assert "password" not in g and p.value(g,"domain-suffix-match")=="radius.example.test"
+                    elif version==108:
+                        assert "802-1x" not in mapping
                     else:raise AssertionError("unexpected Ethernet update")
                 elif "psk" in mapping.get("802-11-wireless-security",{}):
                     assert mapping["802-11-wireless-security"].pop("psk").unpack()=="fixture-correct"
@@ -191,7 +203,20 @@ def harness():
         assert not cli({"action":"list","type":"wifi","junk":"x"*70000})["ok"]
         result=cli({**request,"action":"edit","draft":{"proxy":{"method":0,"pacScript":""}}})
         assert result["ok"] and result["profile"]["version"]=="106" and not result["profile"]["proxy"]["pacScriptConfigured"]
-        print("NETWORK_PROFILE_WIRE_PASS // DCB and exact 1 MiB PAC source, NO_REAPPLY")
+        request={k:result["profile"][k] for k in ("id","version","owner","path")}
+        enterprise={"enabled":True,"method":"peap","identity":"wire@example.test","password":"fixture-enterprise-secret",
+            "systemCaCerts":True,"domainSuffixMatch":"radius.example.test","phase2Auth":"mschapv2","phase2Eap":""}
+        result=cli({**request,"action":"enterprise","draft":enterprise})
+        assert result["ok"] and result["profile"]["version"]=="107"
+        assert result["profile"]["securityDetails"]["enterprise"]["method"]=="peap" and "fixture-enterprise-secret" not in str(result)
+        assert not cli({**request,"action":"enterprise","draft":{"enabled":False,"confirmDisable":True}})["ok"]
+        request={k:result["profile"][k] for k in ("id","version","owner","path")}
+        result=cli({**request,"action":"enterprise","draft":{"enabled":True,"identity":"wire-changed@example.test"}})
+        assert result["ok"] and result["profile"]["version"]=="108" and result["profile"]["securityDetails"]["enterprise"]["identity"]=="wire-changed@example.test"
+        request={k:result["profile"][k] for k in ("id","version","owner","path")}
+        result=cli({**request,"action":"enterprise","draft":{"enabled":False,"confirmDisable":True}})
+        assert result["ok"] and result["profile"]["version"]=="109" and not result["profile"]["securityDetails"]["enterprise"]["enabled"]
+        print("NETWORK_PROFILE_WIRE_PASS // DCB, exact PAC source, enterprise typed stdin and explicit no-autoconnect/no-reapply")
     finally:
         if service:service.terminate();service.wait(timeout=3)
         daemon.terminate();daemon.wait(timeout=3)

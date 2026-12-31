@@ -33,6 +33,7 @@ Item {
     function readProxy(row){return !!row&&submit({action:"read-proxy",owner:row.owner,path:row.path,id:row.id,version:row.version})}
     function edit(row,draft){return submit({action:"edit",owner:row.owner,path:row.path,id:row.id,version:row.version,draft:draft})}
     function replacePassword(row,password){return submit({action:"password",owner:row.owner,path:row.path,id:row.id,version:row.version,password:password})}
+    function applyEnterprise(row,draft){return !!row&&!!draft&&submit({action:"enterprise",owner:row.owner,path:row.path,id:row.id,version:row.version,draft:draft})}
     function disconnect(row){return submit({action:"disconnect",owner:row.owner,path:row.path,id:row.id,version:row.version,confirmed:true})}
     function activate(row,device){return submit({action:"activate",owner:row.owner,path:row.path,id:row.id,version:row.version,device:device})}
     function createHidden(ssid,security,password,connect,device){return submit({action:"create-hidden",owner:ownerToken,device:device,ssid:ssid,security:security,password:password,connect:connect})}
@@ -42,6 +43,7 @@ Item {
         const request=pending
         deadline.stop();pending=null
         const ok=result?.ok===true&&(request.action!=="read-proxy"||(result.proxyDetails?.id===request.id&&result.proxyDetails?.version===request.version))
+            &&(request.action!=="enterprise"||(result.profile?.id===request.id&&result.profile?.owner===request.owner&&result.profile?.path===request.path&&typeof result.profile?.version==="string"&&result.profile.version!==request.version))
         notice=typeof result?.notice==="string"?result.notice:(ok?"SAVED PROFILES LOADED":"OUTCOME UNKNOWN // REFRESH")
         if(ok&&request.action==="list"&&Array.isArray(result.profiles)){
             profiles=result.profiles;devices=result.devices??[];vpnProfiles=result.vpnProfiles??[];firewallZones=result.firewallZones??[];ownerToken=result.owner??"";outcomeUnknown=false
@@ -49,7 +51,7 @@ Item {
             outcomeUnknown=false // source is a transient explicit result, never cached in profiles
         }else if(ok&&request.action==="create-hidden"&&typeof result.profile?.id==="string"){
             profiles=profiles.concat([result.profile])
-        }else if(ok&&["edit","activate","disconnect","password"].includes(request.action)&&result.profile?.id===request.id){
+        }else if(ok&&["edit","activate","disconnect","password","enterprise"].includes(request.action)&&result.profile?.id===request.id){
             profiles=profiles.map(row=>row.id===request.id?result.profile:row)
         }else if(ok&&request.action==="delete"&&result.id===request.id){
             profiles=profiles.filter(row=>row.id!==request.id)
@@ -69,6 +71,9 @@ Item {
             write(JSON.stringify(owner.pending)+"\n")
             if(["create-hidden","password"].includes(owner.pending.action)){
                 let clean=Object.assign({},owner.pending);delete clean.password;owner.pending=clean
+            }else if(owner.pending.action==="enterprise"){
+                let clean=Object.assign({},owner.pending);clean.draft=Object.assign({},clean.draft)
+                delete clean.draft.password;delete clean.draft.privateKeyPassword;owner.pending=clean
             }else if(owner.pending.action==="edit"&&owner.pending.draft?.proxy?.pacScript!==undefined){
                 let clean=Object.assign({},owner.pending);clean.draft=Object.assign({},clean.draft);clean.draft.proxy=Object.assign({},clean.draft.proxy);delete clean.draft.proxy.pacScript;owner.pending=clean
             }

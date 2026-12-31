@@ -32,6 +32,7 @@ Item{
     // Raw sampling for edits/clipboard intentionally excludes presentation.
     // A thumbnail is isolated but may explicitly display the layer style.
     property bool renderLayerStyles:!isolatedLayer
+    property bool renderLayerFill:!isolatedLayer
     // A document commit replaces layer records, not layer identity. Repeating
     // the entire object array destroyed every texture (including unchanged
     // image decoders) on a stroke release. Keep delegates keyed by board/layer
@@ -75,7 +76,7 @@ Item{
     Text{anchors.centerIn:parent;z:3;visible:root.styleFailure!=="";text:root.styleFailure;color:"#f2be4e";font.pixelSize:10}
     readonly property bool sampleReady:styleFailure===""&&(blending?blendLoader.item?.ready===true:rawReady)
     readonly property var blendSources:{const revision=layerStructureRevision;const list=[];for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i) ,l=renderLayers[i];if(item&&item.layerId===l?.id&&l.visible&&l.opacity>0&&(!isolatedLayer&&Adjustment.isLayer(l)||l.content.length>0||pendingStroke?.layerId===l.id||pendingGradient?.layerId===l.id))list.push({item:item,maskItem:!isolatedLayer?item.maskSource:null,layer:isolatedLayer?Object.assign({},l,{folderId:""}):l});}return Folders.build(compositionBoard,list)??[];}
-    readonly property string blendSignature:blending?JSON.stringify([width,height,zoom,offsetX,offsetY,board?.assetSources,compositionBoard?.layerFolders,renderLayers.map(l=>[l.id,l.visible,l.opacity,l.blendMode??"normal",l.folderId,l.clipBaseId,l.mask,l.layerStyle,l.adjustment,l.storageType,l.coverageTint,l.halftoneRecipe,l.content]),pendingStroke,pendingGradient]):""
+    readonly property string blendSignature:blending?JSON.stringify([width,height,zoom,offsetX,offsetY,board?.assetSources,compositionBoard?.layerFolders,renderLayers.map(l=>[l.id,l.visible,l.opacity,l.fill??100,l.blendMode??"normal",l.folderId,l.clipBaseId,l.mask,l.layerStyle,l.adjustment,l.storageType,l.coverageTint,l.halftoneRecipe,l.content]),pendingStroke,pendingGradient]):""
     Loader{id:blendLoader;anchors.fill:parent;active:root.blending;z:2;sourceComponent:SoulLayerBlendCompositor{sources:root.blendSources;sourcesReady:root.rawReady;signature:root.blendSignature;objectPrefix:root.objectPrefix;sourceZoom:root.zoom;sourceOffsetX:root.offsetX;sourceOffsetY:root.offsetY;sourceScope:root.boardScopeRevision}}
     Repeater{
         id:layerRepeater
@@ -181,6 +182,7 @@ Item{
                     marks:strokePaint.marks;preview:strokePaint.pending;queuedPreview:strokePaint.queued;gradientPreview:strokePaint.gradient
                     coverageType:Coverage.active(layerHost.modelData.storageType)?layerHost.modelData.storageType:"";coverageTint:layerHost.modelData.coverageTint??"#000000";halftoneRecipe:layerHost.modelData.halftoneRecipe??null;rawCoverage:root.rawCoverage
                     layerStyle:strokePaint.geometryRefused?null:strokePaint.resolvedStyle
+                    layerFill:root.renderLayerFill?(layerHost.modelData.fill??100):100
                     styleBoardWidth:root.board?.width??root.board?.size??0;styleBoardHeight:root.board?.height??root.board?.size??0
                     scale:strokePaint.paintScale;panX:(layerHost.rasterView?.x??root.offsetX)-strokePaint.margin;panY:(layerHost.rasterView?.y??root.offsetY)-strokePaint.margin;smooth:layerHost.modelData.storageType==="halftone"||!layerHost.rasterView;imagesReady:layerHost.imagesReady;imageRepeater:images
                 }

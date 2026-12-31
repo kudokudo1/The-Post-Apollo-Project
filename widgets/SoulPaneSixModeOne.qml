@@ -95,6 +95,8 @@ Item{
     readonly property var selectedLayer:viewport?.doc.selectedLayer(board)??null
     readonly property var selectedFolder:viewport?.doc.selectedFolder(board)??null
     readonly property int currentOpacity:selectedFolder?(selectedFolder.opacity??100):selectedLayer?(selectedLayer.opacity??100):100
+    readonly property int currentFill:selectedLayer?.fill??100
+    readonly property bool fillTargetAvailable:!selectedFolder&&!actionBusy&&(owner?.canSetLayerFill(selectedLayer)??false)
     readonly property bool printLayer:!!root.owner?.printMark(board)
     readonly property bool opacityTargetAvailable:!!(selectedFolder||selectedLayer)&&!targetLocked&&!actionBusy
     readonly property bool targetLocked:selectedFolder?viewport.doc.folderLocked(board,selectedFolder.id):selectedLayer?viewport.doc.layerLocked(board,selectedLayer):false
@@ -286,13 +288,20 @@ Item{
         readonly property int choiceMinimum:3*choiceCellMinimum+2*choiceGap
         readonly property int firstGroupWidth:116
         readonly property int sideThreshold:firstGroupWidth+choiceGap+choiceMinimum
+        function actionPlan(w){
+            const side=w>=170,fw=side?Math.max(86,w-102):w,aw=side?w-fw-2:w;
+            const fillHeight=fw>=86?24:38,actions=Packing.packing(4,aw,0,true,4);
+            const ah=actions?.height??10,amin=actions?actions.rows*18-2+10:10;
+            const y=side?0:fillHeight+2;
+            return {side:side,fillWidth:fw,fillHeight:fillHeight,actions:actions,actionY:y,actionWidth:aw,natural:Math.max(fillHeight,y+ah),minimum:Math.max(fillHeight,y+amin)};
+        }
         function plan(w,h){
             const side=w>=sideThreshold,firstW=side?firstGroupWidth:w,choiceW=side?w-firstW-choiceGap:w;
             const first=Packing.packing(5,firstW,0,true,5);
             const firstMin=first?first.rows*18-2+10:10,choice=25+(choiceW<choiceMinimum?5:0);
-            const actions=Packing.packing(4,w,0,true,4),actionsMin=actions?actions.rows*18-2+10:10;
+            const actions=actionPlan(w),actionsMin=actions.minimum;
             const minimum=(side?Math.max(firstMin,choice+4):firstMin+choice)+4+actionsMin;
-            const natural=(side?Math.max(first?first.height:10,choice+4):(first?first.height:10)+choice)+4+(actions?actions.height:10);
+            const natural=(side?Math.max(first?first.height:10,choice+4):(first?first.height:10)+choice)+4+actions.natural;
             const fraction=Math.max(0,Math.min(1,(h-minimum)/Math.max(1,natural-minimum)));
             return {minimum,natural,firstHeight:Math.floor(firstMin+((first?first.height:10)-firstMin)*fraction)};
         }
@@ -419,10 +428,19 @@ Item{
                 objectName:"soulPane6UpperLayerActions"
                 y:Math.max(lowerGrid.height,lowerChoices.y+lowerChoices.height)+4
                 width:lowerView.width
-                readonly property var fit:Packing.packing(4,width,0,true,4)
+                readonly property var plan:lowerHost.actionPlan(width)
+                readonly property var fit:plan.actions
                 readonly property real cell:fit?fit.cell:0
                 readonly property int columns:fit?fit.columns:1
-                height:fit?fit.height:10
+                height:plan.natural
+                SoulLayerFillControl{
+                    id:fillControl;objectName:"soulPane6FillControl"
+                    x:0;y:upperActions.plan.side?(upperActions.height-height)/2:0;width:upperActions.plan.fillWidth
+                    visible:width>=20&&Packing.complete(upperActions.y+y,height,lowerView.contentY,lowerView.height)
+                    value:root.currentFill;available:root.fillTargetAvailable
+                    targetKey:(root.board?.id??"")+"/"+(root.selectedLayer?.id??"")
+                    onValueRequested:value=>{if(root.fillTargetAvailable)root.owner.setLayerFill(root.selectedLayer.id,value);}
+                }
                 Repeater{
                     model:[3,4,6,8]
                     LayerAction{
@@ -431,7 +449,7 @@ Item{
                         slotIndex:modelData
                         width:upperActions.cell;height:width
                         x:upperActions.width-3-(Math.min(upperActions.columns,4-Math.floor(index/upperActions.columns)*upperActions.columns)*(width+2)-2)+(index%upperActions.columns)*(width+2)
-                        y:5+Math.floor(index/upperActions.columns)*(height+2)
+                        y:upperActions.plan.actionY+5+Math.floor(index/upperActions.columns)*(height+2)
                         visible:width>=16&&Packing.complete(upperActions.y+y,height,lowerView.contentY,lowerView.height)
                     }
                 }

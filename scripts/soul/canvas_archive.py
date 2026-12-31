@@ -179,7 +179,7 @@ def document(obj):
         next_text=integer(obj.get("nextTextId",1),1,1000000000)
         need(sum(isinstance(l,dict) and isinstance(l.get("rulerFrame"),dict) and l["rulerFrame"].get("snap") is True for l in layers)<=1,"MULTIPLE_RULER_FRAME_SNAP_TARGETS")
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment","halftoneRecipe","referenceLayer","draftLayer","perspective3d","rulerFrame") if k in layer))
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment","halftoneRecipe","referenceLayer","draftLayer","perspective3d","rulerFrame","fill") if k in layer))
             if "draftLayer" in layer:need(type(layer["draftLayer"]) is bool,"INVALID_DRAFT_LAYER")
             if "layerStyle" in layer:layer_style_record(layer["layerStyle"])
             if layer.get("storageType")=="adjustment":
@@ -212,6 +212,9 @@ def document(obj):
             integer(layer["opacity"],0,100)
             records=layer["content"]
             need(isinstance(records,list) and len(records)<=MAX_STROKES+1,"CONTENT_NOT_SUPPORTED")
+            if "fill" in layer:
+                integer(layer["fill"],0,100)
+                need(layer.get("storageType") not in ("adjustment","perspective3d","ruler-frame") and not any(isinstance(m,dict) and "cmyk" in m for m in records),"INVALID_LAYER_FILL")
             if "protectAlpha" in layer:
                 need(type(layer["protectAlpha"]) is bool and (not layer["protectAlpha"] or layer.get("storageType")=="raster" or ("storageType" not in layer and bool(records) and all(isinstance(m,dict) and m.get("kind") in ("raster-patch","raster-cut","raster-keep") for m in records))),"INVALID_PROTECT_ALPHA")
             if layer.get("storageType")=="file-object":
@@ -381,7 +384,7 @@ def timelapse_record(record,single=False):
             exact(f,("id","parentId","opacity","blendMode"));need(isinstance(f["id"],str) and re.fullmatch(r"folder-[1-9][0-9]{0,8}",f["id"]),"INVALID_TIMELAPSE_FOLDER");max_folder=max(max_folder,int(f["id"][7:]));integer(f["opacity"],1,100)
             folders.append(dict(f,name="Folder",collapsed=False,visible=True))
         for layer in frame["layers"]:
-            exact(layer,("id","opacity","blendMode","folderId","refs")+tuple(k for k in ("clipBaseId","maskRefs","storageType","coverageTint","layerStyle","adjustment","halftoneRecipe","draftLayer") if k in layer));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
+            exact(layer,("id","opacity","blendMode","folderId","refs")+tuple(k for k in ("clipBaseId","maskRefs","storageType","coverageTint","layerStyle","adjustment","halftoneRecipe","draftLayer","fill") if k in layer));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
             need(isinstance(layer["folderId"],str) and isinstance(layer["refs"],list) and (0 if layer.get("storageType")=="adjustment" else 1)<=len(layer["refs"])<=MAX_STROKES+1,"TIMELAPSE_LIMIT")
             content=[]
             for index in layer["refs"]:
@@ -390,6 +393,7 @@ def timelapse_record(record,single=False):
             value={"id":layer["id"],"name":"Layer","visible":True,"opacity":layer["opacity"],"blendMode":layer["blendMode"],"content":content}
             if layer["folderId"]:value["folderId"]=layer["folderId"]
             if "draftLayer" in layer:need(type(layer["draftLayer"]) is bool,"INVALID_DRAFT_LAYER");value["draftLayer"]=layer["draftLayer"]
+            if "fill" in layer:value["fill"]=integer(layer["fill"],0,100)
             if "clipBaseId" in layer:value["clipBaseId"]=layer["clipBaseId"]
             if "layerStyle" in layer:value["layerStyle"]=layer_style_record(layer["layerStyle"])
             if layer.get("storageType")=="adjustment":

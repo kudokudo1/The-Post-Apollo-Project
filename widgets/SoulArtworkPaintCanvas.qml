@@ -33,6 +33,8 @@ Canvas{
     property var imageRepeater:null
     property bool maskMode:false
     property var layerStyle:null
+    property int layerFill:100
+    onLayerFillChanged:invalidatePaint()
     property real styleBoardWidth:0
     property real styleBoardHeight:0
     property string styleFailure:""
@@ -311,7 +313,7 @@ Canvas{
             if(right<width)ctx.clearRect(Math.max(0,right),0,width-Math.max(0,right),height);
             if(bottom<height)ctx.clearRect(0,Math.max(0,bottom),width,height-Math.max(0,bottom));ctx.restore();
         }
-        if(!maskMode&&!Style.paint(ctx,layerStyle,width,height,scale,Outline)){styleFailure="LAYER STYLE RENDER LIMIT";paintReady=false;return;}
+        if(!maskMode&&!Style.paint(ctx,layerStyle,width,height,scale,Outline,layerFill)){styleFailure="LAYER STYLE RENDER LIMIT";paintReady=false;return;}
         styleFailure="";
         ctx.globalAlpha=1;renderedRevision=paintRevision;
     }

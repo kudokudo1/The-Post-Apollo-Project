@@ -632,7 +632,7 @@ QtObject{
                 if(!upper||!upper.content.length||first.storageType==="vector")return false;
                 // Exact sampled alpha already includes the two layer opacities.
                 // Preserve lower identity/name/tag and avoid applying opacity twice.
-                first.content=copy(marks);first.storageType="raster";first.opacity=100;
+                first.content=copy(marks);first.storageType="raster";first.opacity=100;delete first.fill;
                 upper.content=[];layer=upper;
             }else if(r.mode==="visible-copy"){
                 if(before.length>=128)return false;
@@ -880,13 +880,25 @@ QtObject{
     function rasterLayer(layer){const m=layer?.content??[];return coverageLayer(layer)||layer?.storageType==="raster"||m.length>0&&m.every(v=>["raster-patch","raster-cut","raster-keep"].includes(v.kind));}
     function layerType(layer){if(FileObject.isLayer(layer))return "File Object R"+layer.content[0].object.revision;if(RulerFrame.isLayer(layer))return layer.rulerFrame.kind==="frame"?"Frame Guide":"Ruler Guide";if(RgbaTile.mark(layer))return "Tiled Raster";if(layer?.content?.[0]?.cmyk)return "CMYK Print";if(PerspectiveLayer.isLayer(layer))return layer.perspective3d.role==="stage"?"3D Stage":layer.perspective3d.role==="plane"?"3D Plane":"3D Box";if(Adjustment.isLayer(layer))return "Adjustment";if(coverageLayer(layer))return layer.storageType==="halftone"?"Halftone":layer.storageType==="coverage8"?"8-bit":"1-bit";if(vectorLayer(layer))return "Vector";if(layer?.storageType==="raster")return "Raster";const marks=layer?.content??[];if(marks.length&&marks.every(m=>m.kind==="raster-patch"||m.kind==="raster-cut"||m.kind==="raster-keep"))return "Raster";if(marks.length&&marks.every(m=>m.kind==="text"))return "Text";if(!marks.length)return "Empty";if(marks.every(m=>m.kind==="image"))return "Image";if(marks.every(m=>m.kind==="stroke"))return "Vector";if(marks.every(m=>m.kind==="region-fill"))return "Fill";return "Artwork";}
     function setLayerVisible(id,value){if(printMark())return requestPrintStack("visible",id,value);return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||typeof value!=="boolean")return false;layer.visible=value;return true;});}
+    function layerFillSupported(l){return Style.fillSupported(l);}
+    function canSetLayerFill(l=selectedLayer(selectedBoard)){
+        const b=selectedBoard;return !!b&&Style.fillSupported(l)&&!printMark(b)&&!Folders.locked(b,l)&&!pendingStroke&&!pendingRaster&&!pendingPrint&&!pendingPrintStack&&!pendingLasso&&!pendingGradient&&!pendingBlend&&!transformDraft&&!maskEditing;
+    }
+    function setLayerFill(id,value){
+        const b=selectedBoard,l=layerList(b).find(v=>v.id===id);
+        if(!l||!canSetLayerFill(l)||!Number.isInteger(value)||value<0||value>100)return false;
+        if((l.fill??100)===value)return true;
+        const from=layerPropertiesRecord(l),to=copy(from);if(value===100)delete to.fill;else to.fill=value;
+        const entry={kind:"layer-properties",layerId:id,storageType:l.storageType??"",from:from,to:to};
+        if(!editLayers(r=>replayLayerProperties(r,entry,false)))return false;pushArtworkHistory(b.id,entry);notice="LAYER FILL UPDATED // UNDO AVAILABLE";return true;
+    }
     function setLayerOpacity(id,value){if(printMark())return requestPrintStack("opacity",id,Math.max(0,Math.min(100,Math.round(value))));return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||Folders.locked(b,layer)||!Number.isFinite(value))return false;layer.opacity=Math.max(0,Math.min(100,Math.round(value)));return true;});}
     function renameLayer(id,value){if(!validName(value))return false;return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||Folders.locked(b,layer))return false;layer.name=value.trim();return true;});}
     // Exact, type-aware local transaction for Layer Properties. Keep raw
     // property presence on replay so legacy optional fields are not invented.
     function layerPropertiesRecord(l){
         if(!l)return null;
-        const keys=["name","opacity","blendMode","tagId","draftLayer","coverageTint","halftoneRecipe","adjustment"],v={};
+        const keys=["name","opacity","fill","blendMode","tagId","draftLayer","coverageTint","halftoneRecipe","adjustment"],v={};
         for(const key of keys)if(Object.prototype.hasOwnProperty.call(l,key))v[key]=copy(l[key]);
         return v;
     }
@@ -895,6 +907,10 @@ QtObject{
         if((isGuideLayer(l)||Adjustment.isLayer(l))&&input.blendMode!=="normal")return null;
         const from=layerPropertiesRecord(l),to=copy(from);
         to.name=input.name.trim();to.opacity=input.opacity;
+        if(Object.prototype.hasOwnProperty.call(input,"fill")){
+            if(!Style.fillSupported(l)||!Number.isInteger(input.fill)||input.fill<0||input.fill>100)return null;
+            if((from.fill??100)!==input.fill){if(input.fill===100)delete to.fill;else to.fill=input.fill;}
+        }
         if((from.blendMode??"normal")!==input.blendMode)to.blendMode=input.blendMode;
         if((from.tagId??"none")!==input.tagId)to.tagId=input.tagId;
         if(!!from.draftLayer!==input.draftLayer){if(input.draftLayer)to.draftLayer=true;else delete to.draftLayer;}
@@ -914,7 +930,7 @@ QtObject{
         const l=record.layers.find(v=>v.id===entry.layerId),from=reverse?entry.to:entry.from,to=reverse?entry.from:entry.to;
         if(!l||Folders.locked(record,l)||(l.storageType??"")!==entry.storageType||Timelapse.stable(layerPropertiesRecord(l))!==Timelapse.stable(from))return false;
         if(to.tagId&&!tagList(record).some(t=>t.id===to.tagId))return false;
-        for(const key of ["name","opacity","blendMode","tagId","draftLayer","coverageTint","halftoneRecipe","adjustment"]){
+        for(const key of ["name","opacity","fill","blendMode","tagId","draftLayer","coverageTint","halftoneRecipe","adjustment"]){
             if(Object.prototype.hasOwnProperty.call(to,key))l[key]=copy(to[key]);else delete l[key];
         }
         return true;

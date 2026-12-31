@@ -32,6 +32,10 @@ ShellRoot{
   case 4:
     if(!d||!h.item("creationStationAnimationActor"))return;
     if(!h.check(d.recipe.tracks.x[0].value===-1000&&d.recipe.tracks.x[1].value===0&&!d.dirty,"actual editable Slide in Studio"))return;
+    const left=h.item("creationStationStarterPrevious"),right=h.item("creationStationStarterNext"),studio=h.item("creationStationAnimationStudio");
+    if(!h.check(left&&right&&studio&&left.direction==="left"&&right.direction==="right"&&left.label==="⮜"&&right.label==="⮞","canonical actual starter arrows"))return;
+    const index=studio.starterIndex;
+    if(!h.check(h.click("creationStationStarterNext")&&studio.starterIndex===(index+1)%Recipe.beginnerPresets.length&&h.click("creationStationStarterPrevious")&&studio.starterIndex===index,"real starter arrow pointer roundtrip"))return;
     h.before=h.item("creationStationAnimationActor").x;
     if(!h.check(d.scrub(500),"same transport scrub"))return;h.step++;return;
   case 5:

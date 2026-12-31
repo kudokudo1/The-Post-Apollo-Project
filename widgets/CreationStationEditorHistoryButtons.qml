@@ -7,18 +7,18 @@ Row {
     property string namePrefix:"creationStationEditor"
     spacing:3
     width:67;height:24
-    ActionButton {
+    ResizeButton {
         objectName:rail.namePrefix+"Undo"
-        width:32;height:rail.height;label:"←";labelPixelSize:12;accentColor:Colors.red
+        width:32;height:rail.height;direction:"left";decreaseAccentColor:Colors.red
         enabled:rail.owner?.canUndoEdit===true;opacity:enabled?1:.4
         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
         Accessible.name:"Undo last editor edit (Ctrl+Z)"
         activeFocusOnTab:visible&&enabled;keyboardSelected:activeFocus
         onLeftClicked:{forceActiveFocus();rail.owner.undoEdit()}
     }
-    ActionButton {
+    ResizeButton {
         objectName:rail.namePrefix+"Redo"
-        width:32;height:rail.height;label:"→";labelPixelSize:12;accentColor:Colors.green
+        width:32;height:rail.height;direction:"right";increaseAccentColor:Colors.green
         enabled:rail.owner?.canRedoEdit===true;opacity:enabled?1:.4
         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
         Accessible.name:"Redo last editor edit (Alt+Z or Ctrl+Shift+Z)"

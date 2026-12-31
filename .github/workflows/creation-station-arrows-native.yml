@@ -1,0 +1,24 @@
+name: Creation Station canonical arrow buttons
+on:
+  pull_request:
+    paths:
+      - 'widgets/CreationStationEditorHistoryButtons.qml'
+      - 'widgets/CreationStationPalettePane.qml'
+      - 'widgets/CreationStationAnimationStudio.qml'
+      - 'components/ResizeButton.qml'
+      - 'components/ActionButton.qml'
+      - 'tests/components/tst_creation_station_arrows.qml'
+      - '.github/workflows/creation-station-arrows-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    steps:
+      - run: dnf install -y --setopt=install_weak_deps=False git qt6-qtbase-gui qt6-qtdeclarative qt6-qtdeclarative-devel qt6-qtsvg qt6-qt5compat
+      - uses: actions/checkout@v4
+      - env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+        run: /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_creation_station_arrows.qml

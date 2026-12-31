@@ -171,7 +171,22 @@ Item {
                     rotation:visible?root.windBearing:0;anchors.verticalCenter:parent.verticalCenter
                     Accessible.name:root.weather?"Wind from "+root.snapshot.direction:""
                 }
-                GohuText{objectName:"weatherNotificationWind";documentSelectionValue:root.weather?"WIND "+root.snapshot.direction+" "+root.readingText(root.snapshot.wind,0," mph"):"";textFormat:Text.StyledText;text:root.weather?"<font color='"+Colors.green+"'>WIND</font> "+root.telemetryText(root.snapshot.direction+" ")+root.readingMarkup(root.snapshot.wind,0," mph"):"";font.pixelSize:root.detailSize;color:Colors.cyan}
+                Row{
+                    objectName:"weatherNotificationWindReadout";spacing:3
+                    Accessible.name:root.weather?"WIND "+root.snapshot.direction+" "+root.readingText(root.snapshot.wind,0," mph"):""
+                    SoulPopupText{
+                        id:windWord;objectName:"weatherNotificationWindWord"
+                        text:"WIND";font.pixelSize:root.detailSize;color:Colors.green
+                        glowColor:Colors.omnitrix;glowEnabled:root.weather
+                        layer.enabled:glowEnabled&&visible&&width>0&&height>0&&GraphicsInfo.api!==GraphicsInfo.Software
+                    }
+                    GohuText{
+                        objectName:"weatherNotificationWind"
+                        documentSelectionValue:root.weather?root.snapshot.direction+" "+root.readingText(root.snapshot.wind,0," mph"):""
+                        textFormat:Text.StyledText;text:root.weather?root.telemetryText(root.snapshot.direction+" ")+root.readingMarkup(root.snapshot.wind,0," mph"):""
+                        font.pixelSize:root.detailSize;color:Colors.cyan
+                    }
+                }
             }
         }
         Rectangle{visible:root.weather;width:parent.width;height:1;color:Colors.cyan;opacity:.38}

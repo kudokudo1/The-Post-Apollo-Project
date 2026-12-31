@@ -9,6 +9,7 @@ Rectangle {
     property color fillColor: Colors.orange
     property color borderColor: Colors.cyan
     property color trackColor: "transparent"
+    property color glowColor: "transparent"
     property string fillObjectName: ""
     readonly property real normalizedFraction: Number.isFinite(fraction) ? Math.max(0,Math.min(1,fraction)) : 0
     readonly property int inset: height>=9 ? 3 : 2
@@ -20,6 +21,28 @@ Rectangle {
     border.width: 1
     border.color: borderColor
 
+    // Optional semantic halo outside the frame only. Never tint the
+    // transparent inset or the exact measured fill. Geometry-only strokes
+    // are also visible in the software renderer.
+    Item {
+        objectName: "weatherDataMeterGlow"
+        visible: meter.glowColor.a>0 && meter.visible
+        anchors.fill: parent
+        z: -2
+        Repeater {
+            model: meter.glowColor.a>0?[0.20,0.10]:[]
+            delegate: Item {
+                required property int index
+                required property real modelData
+                anchors.fill: parent
+                readonly property int distance: index+1
+                Rectangle{x:-parent.distance;y:-parent.distance;width:parent.width+2*parent.distance;height:1;color:meter.glowColor;opacity:parent.modelData}
+                Rectangle{x:-parent.distance;y:parent.height+parent.distance-1;width:parent.width+2*parent.distance;height:1;color:meter.glowColor;opacity:parent.modelData}
+                Rectangle{x:-parent.distance;y:0;width:1;height:parent.height;color:meter.glowColor;opacity:parent.modelData}
+                Rectangle{x:parent.width+parent.distance-1;y:0;width:1;height:parent.height;color:meter.glowColor;opacity:parent.modelData}
+            }
+        }
+    }
     Rectangle {
         id: fill
         objectName: meter.fillObjectName

@@ -25,6 +25,7 @@ Rectangle {
     property color accentColor: Colors.cyan
     property color valueColor: Colors.white
     property color meterFillColor: accentColor
+    property color meterGlowColor:"transparent"
 
     property bool meterVisible: false
     property real meterValue: 0
@@ -83,6 +84,7 @@ Rectangle {
 
             fraction: Math.max(0, Math.min(1, card.meterValue))
             fillColor: card.meterFillColor
+            glowColor:card.meterGlowColor
         }
 
         QuietText {
@@ -172,6 +174,7 @@ Rectangle {
             borderColor: Colors.cyan
             fraction: Math.max(0,Math.min(1,card.meterValue))
             fillColor: card.meterFillColor
+            glowColor:card.meterGlowColor
         }
         GohuText {
             id: responsiveFooter

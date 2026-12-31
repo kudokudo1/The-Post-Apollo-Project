@@ -99,9 +99,10 @@ ShellRoot {
         const art=e(i,"weatherNotificationConditionArtwork"),therm=e(i,"weatherNotificationThermometer"),condition=e(i,"weatherNotificationCondition"),temp=e(i,"weatherNotificationTemperature");
         const humid=e(i,"weatherNotificationHumidity"),track=e(i,"weatherNotificationHumidityTrack"),fill=e(i,"weatherNotificationHumidityFill");
         if(!art?.available||!therm?.available||!temp||!humid||!track||!fill)return false;
-        const windReading=e(i,"weatherNotificationWind"),arrow=e(i,"weatherNotificationWindArrow");
+        const windReading=e(i,"weatherNotificationWind"),windWord=e(i,"weatherNotificationWindWord"),arrow=e(i,"weatherNotificationWindArrow");
         if(!arrow?.visible||arrow.rotation!==315||arrow.text!=="↑")return false;
-        if(aqi.color!==Components.Colors.green||e(i,"weatherNotificationAqiStatus").color!==Components.Colors.yellow||!windReading.text.startsWith("<font color='"+Components.Colors.green+"'>WIND</font>")||windReading.documentSelectionValue!=="WIND NW 12 mph"||windReading.color!==Components.Colors.cyan)return false;
+        if(!windWord.glowEnabled||windWord.glowColor!==Components.Colors.omnitrix)return false;
+        if(aqi.color!==Components.Colors.green||e(i,"weatherNotificationAqiStatus").color!==Components.Colors.yellow||windWord.text!=="WIND"||windWord.color!==Components.Colors.green||windReading.documentSelectionValue!=="NW 12 mph"||e(i,"weatherNotificationWindReadout").Accessible.name!=="WIND NW 12 mph"||windReading.color!==Components.Colors.cyan)return false;
         const pm25=e(i,"weatherNotificationPM25"),pm10=e(i,"weatherNotificationPM10");
         if(!pm25||!pm10||pm25.truncated||pm10.truncated
            ||pm25.documentSelectionValue!=="PM2.5  //  14.3 µg/m³"||pm10.documentSelectionValue!=="PM10   //  28.4 µg/m³"
@@ -112,7 +113,7 @@ ShellRoot {
         const heading=e(i,"weatherNotificationAqiHeading"),badge=e(i,"weatherNotificationAqiBadge");
         const gas=e(i,"weatherNotificationGasColumn"),feelsGroup=e(i,"weatherNotificationFeelsLikeGroup");
         if(!heading||heading.text!=="US AQI"||heading.width!==badge.width||heading.font.pixelSize>=aqi.font.pixelSize
-            ||Math.abs(humid.mapToItem(i,0,0).x-windReading.mapToItem(i,0,0).x)>.1
+            ||Math.abs(humid.mapToItem(i,0,0).x-windWord.mapToItem(i,0,0).x)>.1
             ||!humid.text.startsWith("<font color='"+Components.Colors.blue+"'>HUMIDITY</font>")
             ||humid.mapToItem(i,0,humid.height).y>track.mapToItem(i,0,0).y+.1
             ||track.mapToItem(i,0,track.height).y>windReading.mapToItem(i,0,0).y+.1

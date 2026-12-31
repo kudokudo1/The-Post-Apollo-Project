@@ -30,6 +30,7 @@ Rectangle {
     readonly property real hourlyHeight: Math.max(1,bandBudget-dailyHeight-currentHeight)
 
     readonly property var hourlyRows: WeatherDataPolicy.stationHourlyRows(sky?.hourlyForecast, !!sky?.weatherService?.forecastReady)
+    readonly property bool hasHourlyHumidity:hourlyRows.some(r=>ForecastRail.validPercent(r.humidity))
     readonly property var dailyRows: sky && sky.weatherService
         && sky.weatherService.forecastReady && sky.dailyForecast
         ? sky.dailyForecast : []
@@ -223,10 +224,10 @@ Rectangle {
                 Repeater {
                     id: currentMetricRepeater
                     model: [
-                        {label:"AIR QUALITY",key:"air"},
-                        {label:"HUMIDITY",key:"humidity"},
-                        {label:"WIND",key:"wind"},
-                        {label:"PRESSURE",key:"pressure"}
+                        {label:"AIR QUALITY",key:"air",accent:Colors.green},
+                        {label:"HUMIDITY",key:"humidity",accent:Colors.orange},
+                        {label:"WIND",key:"wind",accent:Colors.green},
+                        {label:"PRESSURE",key:"pressure",accent:Colors.blue}
                     ]
                     delegate: Item {
                         id: metric
@@ -255,13 +256,15 @@ Rectangle {
                             spacing: 3
 
                             QuietText {
+                                id:metricHeading
                                 width: parent.width
                                 height: 10
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                                 text: modelData.label
                                 font.pixelSize: 8
-                                color: Colors.cyan
+                                color: modelData.accent
+                                PrismTextGlow{labelItem:metricHeading;labelTextOverride:"WIND";solidColorEnabled:true;solidColor:Colors.omnitrix;z:-1;visible:metric.modelData.key==="wind"}
                                 elide: Text.ElideRight
                             }
                             Item {
@@ -332,9 +335,10 @@ Rectangle {
                                 width: parent.width
                                 height: visible ? 8 : 0
                                 trackColor: Colors.black
-                                borderColor: Colors.cyan
                                 fraction: metric.meterRatio
-                                fillColor: Colors.orange
+                                fillColor: metric.modelData.accent
+                                borderColor: metric.modelData.accent
+                                glowColor:metric.modelData.key==="wind"?Colors.omnitrix:"transparent"
                             }
                         }
                     }
@@ -397,6 +401,7 @@ Rectangle {
                         readonly property alias artworkItem: hourArtwork
                         readonly property alias rainCaptionItem: hourlyRainReading
                         readonly property alias rainMeter: hourlyRainMeter
+                        readonly property alias humidityMeter:hourlyHumidity
                         readonly property var entry: panel.hourlyRows[index] || ({})
                         readonly property var weatherState: panel.state(entry)
                         readonly property var solarCycle:
@@ -413,9 +418,9 @@ Rectangle {
                         // W13 // The time, glyph, rain label and meter travel
                         // together. The meter must never drift to card bottom.
                         readonly property real artHeight:
-                            Math.max(24,Math.min(56,hourCell.height-35))
+                            Math.max(24,Math.min(56,hourCell.height-35-(panel.hasHourlyHumidity?8:0)))
                         readonly property real instrumentHeight:
-                            11 + artHeight + 10 + 8 + 6
+                            11 + artHeight + 10 + 8 + 6+(panel.hasHourlyHumidity?8:0)
                         GohuText {
                             id: hourTime
                             objectName: "weather-w13-hour-centered-label"
@@ -463,7 +468,7 @@ Rectangle {
                             anchors.topMargin: 1
                             width: parent.width
                             height: 10
-                            text: panel.rainLabel(hourCell.entry.chanceRain)
+                            text: panel.rainLabel(hourCell.entry.chanceRain)+(panel.hasHourlyHumidity?" / "+(panel.chance(hourCell.entry.humidity)<0?"--":panel.chance(hourCell.entry.humidity)+"%"):"")
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                             font.pixelSize: 9
@@ -481,7 +486,15 @@ Rectangle {
                             trackColor: Colors.black
                             borderColor: Colors.cyan
                             fraction: panel.chanceRatio(hourCell.entry.chanceRain)
-                            fillColor: Colors.orange
+                            fillColor: Colors.blue
+                            visible:ForecastRail.validPercent(hourCell.entry.chanceRain)
+                        }
+                        WeatherDataMeter{
+                            id:hourlyHumidity;objectName:"weatherStationForecastHumidity_"+hourCell.index
+                            anchors.top:hourlyRainMeter.bottom;anchors.topMargin:1
+                            anchors.left:hourlyRainMeter.left;anchors.right:hourlyRainMeter.right
+                            height:6;visible:ForecastRail.validPercent(hourCell.entry.humidity)
+                            trackColor:Colors.black;fraction:panel.chanceRatio(hourCell.entry.humidity);fillColor:Colors.orange
                         }
                         TapHandler {
                             onTapped: {

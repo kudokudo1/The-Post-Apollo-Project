@@ -22,6 +22,8 @@ Rectangle {
             runtimeNowMs)
     readonly property bool airReady: Boolean(weatherService && weatherService.aqiReady)
     readonly property var hourlySamples: WeatherDataPolicy.stationHourlyRows(weatherService?.hourlyForecast, !!weatherService?.forecastReady)
+    readonly property bool hasHourlyHumidity:hourlySamples.some(r=>ForecastRail.validPercent(r.humidity))
+    readonly property int compactHumidityBudget:hasHourlyHumidity&&height<220?3:0
     readonly property var dailySamples: weatherService && weatherService.forecastReady
         && weatherService.dailyForecast ? weatherService.dailyForecast : []
     readonly property var observationCycle: WeatherCyclePolicy.atObservation(
@@ -95,14 +97,14 @@ Rectangle {
         return WeatherDataPolicy.windBearing(direction)??0;
     }
     readonly property var telemetry: [
-        {key:"aqi",label:"AIR QUALITY",color:Colors.magenta,
+        {key:"aqi",label:"AIR QUALITY",color:Colors.green,
          value:airReady ? reading(weatherService.aqi,"") : "--",
          valid:airReady, fraction:airReady ? ratio(weatherService.aqi,500) : 0},
-        {key:"humidity",label:"HUMIDITY",color:Colors.cyan,
+        {key:"humidity",label:"HUMIDITY",color:Colors.orange,
          value:currentReady ? reading(weatherService.humidity,"%") : "--",
          valid:currentReady,
          fraction:currentReady ? ratio(weatherService.humidity,100) : 0},
-        {key:"wind",label:"WIND // MPH",color:Colors.yellow,
+        {key:"wind",label:"WIND // MPH",color:Colors.green,
          value:currentReady ? reading(weatherService.windMph,"")+" "+
                    String(weatherService.windDirection||"") : "--",
          valid:currentReady,
@@ -134,7 +136,7 @@ Rectangle {
 
         Item {
             width: parent.width
-            height: 12
+            height: 12-(panel.compactHumidityBudget?1:0)
             GohuText {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
@@ -279,8 +281,10 @@ Rectangle {
                         GohuText {
                             anchors.left: parent.left
                             anchors.top: parent.top
+                            id:metricHeading
                             text: metric.modelData.label
                             color: metric.modelData.color
+                            PrismTextGlow{labelItem:metricHeading;labelTextOverride:"WIND";solidColorEnabled:true;solidColor:Colors.omnitrix;z:-1;visible:metric.modelData.key==="wind"}
                             font.pixelSize: metric.height<26 ? 7 : 8
                         }
                         Row {
@@ -298,6 +302,8 @@ Rectangle {
                                 text: "↑"
                                 font.pixelSize: metric.height<26 ? 8 : 11
                                 width: visible ? 10 : 0
+                                height:metric.height<26?9:Math.ceil(font.pixelSize*1.4)
+                                verticalAlignment:Text.AlignVCenter;fontSizeMode:metric.height<26?Text.Fit:Text.FixedSize;minimumPixelSize:6
                                 color: Colors.yellow
                                 rotation: panel.currentReady
                                    ? panel.windAngle(panel.weatherService.windDirection) : 0
@@ -307,6 +313,8 @@ Rectangle {
                                 font.pixelSize: metric.height<26 ? 8
                                     : (metric.modelData.key==="pressure" ? 8 : 11)
                                       + Math.min(3,panel.expansion * 0.02)
+                                height:metric.height<26?9:Math.ceil(font.pixelSize*1.4)
+                                verticalAlignment:Text.AlignVCenter;fontSizeMode:metric.height<26?Text.Fit:Text.FixedSize;minimumPixelSize:6
                                 color: Colors.white
                             }
                         }
@@ -328,6 +336,7 @@ Rectangle {
                             borderColor: metric.modelData.color
                             fraction: (metric.modelData.valid ? metric.modelData.fraction : 0)
                             fillColor: metric.modelData.color
+                            glowColor:metric.modelData.key==="wind"?Colors.omnitrix:"transparent"
                         }
                         GohuText {
                             visible: metric.modelData.key==="pressure"
@@ -353,7 +362,7 @@ Rectangle {
 
         Item {
             width: parent.width
-            height: 10
+            height: 10-(panel.compactHumidityBudget?1:0)
             GohuText {
                 anchors.left: parent.left
                 text: "NEXT 6 FORECAST TIMES"
@@ -362,7 +371,8 @@ Rectangle {
             }
             GohuText {
                 anchors.right: parent.right
-                text: "RAIN CHANCE // EACH PERIOD"
+                text: "RAIN CHANCE // EACH PERIOD"+(panel.hasHourlyHumidity?" + HUMIDITY":"")
+                width:parent.width*.58;horizontalAlignment:Text.AlignRight;fontSizeMode:Text.Fit;minimumPixelSize:6
                 font.pixelSize: 8
                 color: Colors.cyan
             }
@@ -373,7 +383,7 @@ Rectangle {
             objectName: "weather-w17-six-hour-timeline"
             width: parent.width
             height: 45 + panel.expansion - panel.anchoredExpansion * 0.67
-                    - Math.max(0,panel.compactDeficit-8)
+                    - Math.max(0,panel.compactDeficit-8)+panel.compactHumidityBudget
             spacing: 1
             Repeater {
                 id: hourRepeater
@@ -389,6 +399,7 @@ Rectangle {
                     width: ForecastRail.cellWidth(hourStrip.width,hourStrip.spacing,6)
                     height: hourStrip.height
                     readonly property alias rainMeter: hourMeter
+                    readonly property alias humidityMeter:hourHumidity
                     readonly property alias temperatureItem: hourTemperature
                     readonly property alias chanceItem: hourChance
                     Rectangle {
@@ -415,7 +426,7 @@ Rectangle {
                         objectName: "weather-w19-hourly-reading-stack"
                         width: parent.width
                         y: hour.height<45 ? 7
-                           : Math.max(8,8 + (hour.height-8-implicitHeight)/2)
+                           : Math.max(8,8 + (hour.height-8-implicitHeight-(panel.hasHourlyHumidity?3:0))/2)
                         spacing: hour.height>65 ? 2 : 0
                         Item {
                             id: hourIcon
@@ -423,8 +434,8 @@ Rectangle {
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: Math.max(1,Math.min(hour.width-2,
                                   hour.height-(hour.height<45 ? 7 : 8)
-                                  -hourTemperature.height-hourMeter.height-hourChance.height
-                                  -3*hourReadingStack.spacing))
+                                  -hourTemperature.height-hourMeter.height-hourChance.height-(panel.hasHourlyHumidity?11:0)
+                                  -(panel.hasHourlyHumidity?4:3)*hourReadingStack.spacing))
                             height: width
                             GohuText {
                                 anchors.centerIn: parent
@@ -462,23 +473,36 @@ Rectangle {
                             font.pixelSize: hour.height>65 ? 11 : 9
                             color: Colors.white
                         }
-                        WeatherDataMeter {
-                            id: hourMeter
-                            objectName: "weather-w17-hourly-rain-meter"
-                            width: Math.max(0,parent.width-6)
-                            height: hour.height>65 ? 6 : 5
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            trackColor: Colors.black
-                            borderColor: Colors.cyan
-                            fraction: panel.ratio(hour.entry.chanceRain,100)
-                            fillColor: Colors.orange
+                        Item{
+                            width:parent.width;height:hour.height>65?6:5
+                            WeatherDataMeter {
+                                id: hourMeter
+                                objectName: "weather-w17-hourly-rain-meter"
+                                width: Math.max(0,parent.width-6)
+                                height: hour.height>65 ? 6 : 5
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                trackColor: Colors.black
+                                borderColor: Colors.cyan
+                                fraction: panel.ratio(hour.entry.chanceRain,100)
+                                fillColor: Colors.blue
+                                visible:ForecastRail.validPercent(hour.entry.chanceRain)
+                            }
+                        }
+                        Item{
+                            width:parent.width;height:panel.hasHourlyHumidity?(hour.height>65?6:5):0;visible:panel.hasHourlyHumidity
+                            WeatherDataMeter{
+                                id:hourHumidity;objectName:"weatherStationForecastHumidity_"+hour.index
+                                width:Math.max(0,parent.width-6);height:parent.height;anchors.horizontalCenter:parent.horizontalCenter
+                                visible:ForecastRail.validPercent(hour.entry.humidity);trackColor:Colors.black
+                                fraction:panel.ratio(hour.entry.humidity,100);fillColor:Colors.orange
+                            }
                         }
                         GohuText {
                             id: hourChance
                             width: parent.width
                             height: hour.height>65 ? 10 : 8
                             horizontalAlignment: Text.AlignHCenter
-                            text: panel.percent(hour.entry.chanceRain)
+                            text: panel.percent(hour.entry.chanceRain)+(panel.hasHourlyHumidity?" / "+panel.percent(hour.entry.humidity):"")
                             font.pixelSize: hour.height>65 ? 8 : 7
                             color: Colors.cyan
                         }
@@ -495,7 +519,7 @@ Rectangle {
 
         Item {
             width: parent.width
-            height: 10
+            height: 10-(panel.compactHumidityBudget?1:0)
             GohuText {
                 anchors.left: parent.left
                 text: "THREE-DAY OUTLOOK"

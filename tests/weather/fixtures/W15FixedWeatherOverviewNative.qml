@@ -43,17 +43,17 @@ ShellRoot {
         property double uvIndex: 0
         property var hourlyForecast: [
             {date:"2026-11-11",time:"900",timeLabel:"9 AM",
-             tempF:56,condition:"Clear",weatherCode:0,chanceRain:5},
+             tempF:56,condition:"Clear",weatherCode:0,chanceRain:5,humidity:0},
             {date:"2026-11-11",time:"1200",timeLabel:"12 PM",
-             tempF:58,condition:"Cloudy",weatherCode:3,chanceRain:15},
+             tempF:58,condition:"Cloudy",weatherCode:3,chanceRain:15,humidity:66},
             {date:"2026-11-11",time:"1500",timeLabel:"3 PM",
-             tempF:60,condition:"Thunderstorm",weatherCode:95,chanceRain:40},
+             tempF:60,condition:"Thunderstorm",weatherCode:95,chanceRain:40,humidity:100},
             {date:"2026-11-11",time:"1800",timeLabel:"6 PM",
-             tempF:58,condition:"Cloudy",weatherCode:3,chanceRain:35},
+             tempF:58,condition:"Cloudy",weatherCode:3,chanceRain:35,humidity:-1},
             {date:"2026-11-11",time:"2100",timeLabel:"9 PM",
-             tempF:54,condition:"Rain",weatherCode:61,chanceRain:20},
+             tempF:54,condition:"Rain",weatherCode:61,chanceRain:20,humidity:45},
             {date:"2026-11-12",time:"0000",timeLabel:"12 AM",
-             tempF:49,condition:"Clear",weatherCode:0,chanceRain:0}
+             tempF:49,condition:"Clear",weatherCode:0,chanceRain:0,humidity:75}
         ]
         property var dailyForecast: [
             {date:"2026-11-11",maxTempF:64,minTempF:45,
@@ -192,14 +192,26 @@ ShellRoot {
             return "";
         }
         for(let i=0;i<6;i++) {
-            const problem=barBetween(instrument.hourRepeater.itemAt(i),
-                                     "HOUR_"+i);
+            const h=instrument.hourRepeater.itemAt(i),problem=barBetween(h,"HOUR_"+i);
             if(problem!=="")return problem;
+            const humidity=h.humidityMeter,rain=h.rainMeter,expected=i!==3;
+            if(!humidity||humidity.visible!==expected||String(rain.fillColor)!=="#5b5fd4"||String(humidity.fillColor)!=="#ed981a"
+                ||expected&&Math.abs(humidity.normalizedFraction-[0,.66,1,0,.45,.75][i])>.001
+                ||expected&&humidity.mapToItem(h,0,0).y<rain.mapToItem(h,0,rain.height).y-.1
+                ||expected&&h.height-humidity.mapToItem(h,0,humidity.height).y<3)return "DUAL_FORECAST_METERS_"+i;
+            if(h.height-h.chanceItem.mapToItem(h,0,h.chanceItem.height).y<1)return "FORECAST_BOTTOM_GAP_"+i+" "+(h.height-h.chanceItem.mapToItem(h,0,h.chanceItem.height).y)+" cell "+h.height;
         }
         for(let i=0;i<3;i++) {
             const problem=barBetween(instrument.dayRepeater.itemAt(i),
                                      "DAY_"+i);
             if(problem!=="")return problem;
+        }
+        for(let i=0;i<3;i++){
+            const metric=instrument.currentMeters.itemAt(i),m=metric.meter;
+            if(String(m.fillColor)!==["#9ece6a","#ed981a","#9ece6a"][i]||String(m.glowColor)!==(i===2?"#00f782":"#00000000"))
+                return "CURRENT_METRIC_SEMANTIC_INK_"+i;
+            if(metric.readoutRow.mapToItem(metric,0,metric.readoutRow.height).y>m.y+1)
+                return "CURRENT_METRIC_OVERLAP_"+i;
         }
         if(window.height>=500) {
             if(instrument.mainGlyph.width<95)

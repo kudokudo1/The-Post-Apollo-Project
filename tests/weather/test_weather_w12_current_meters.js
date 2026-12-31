@@ -46,7 +46,9 @@ test("W12 wind direction compass uses existing sixteen-direction policy",()=>{
   assert.match(src,/panel\.sky\.windAngle\(/);
   assert.match(src,/panel\.sky\.weatherService\.windDirection/);
   assert.match(sky,/function windAngle\(direction\)/);
-  assert.match(sky,/at \* 22\.5/);
+  assert.match(sky,/WeatherDataPolicy\.windBearing\(direction\)/);
+  const windPolicy=fs.readFileSync("services/weather/WeatherDataPolicy.js","utf8");
+  assert.match(windPolicy,/at<0\?null:at\*22\.5/);
   assert.doesNotMatch(src,/Process\s*\{|Timer\s*\{|FileView\s*\{|XMLHttpRequest|fetch\(/);
 });
 

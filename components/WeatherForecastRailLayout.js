@@ -15,3 +15,9 @@ function dayWidth(width,gap) {
 function dividerOffset(cellX, railX) {
     return Math.round(cellX+railX)-cellX-railX;
 }
+
+function validPercent(value) {
+    return value!==null && value!==undefined && typeof value!=="boolean"
+        && String(value).trim()!=="" && Number.isFinite(Number(value))
+        && Number(value)>=0 && Number(value)<=100;
+}

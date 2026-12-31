@@ -10,7 +10,10 @@ Window {
     readonly property var confirmed:memory.lastConfirmed
     readonly property var selectedBoard:documentOwner.selectedBoard
     Soul.SoulArtboardDraft{id:documentOwner}
-    Soul.SoulArtboardViewport{id:view;width:180;height:120;doc:documentOwner;visible:false}
+    Soul.SoulLayoutDraft{id:layout}
+    function chooseShape(shape){return layout.colorDraft.selectShape(shape);}
+    function inkSnapshot(){return JSON.stringify([layout.colorDraft.slots,layout.colorDraft.colorHistory,layout.colorDraft.activeSlot]);}
+    Soul.SoulArtboardViewport{id:view;width:180;height:120;doc:documentOwner;drawingTools:layout;visible:false}
     // Only a memory test adapter; actual FileView cold persistence has its
     // own real Quickshell workflow. Both use the exact same strict policy.
     QtObject{

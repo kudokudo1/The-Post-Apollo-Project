@@ -25,8 +25,8 @@ ShellRoot{
     function get(name){return find(dialog.item,name);}
     function check(ok,label){if(!ok){console.error("SOUL_NEW_DEFAULTS_FAIL",label);Qt.callLater(()=>Qt.exit(1));}return ok;}
     function click(name){const item=get(name);return item&&item.visible&&pointer.mouseClick(item,item.width/2,item.height/2,Qt.LeftButton,Qt.NoModifier,0);}
-    function expected(){const d=dialog.item,g=get("soulNewSkyGuide");return d&&d.pixelWidth===2480&&d.pixelHeight===3508&&d.dpi===300&&d.unit==="cm"&&d.colorExpression==="CMYK"&&d.project===5&&d.paperPreset===1&&d.paperEnabled&&d.paperColor==="#123456"&&d.guideOpacity===77&&g.mode==="fixed"&&get("soulNewSkyGuideLatitude").text==="40"&&get("soulNewSkyGuideLongitude").text==="-77"&&get("soulNewSkyGuideUtc").text==="2026-12-30T00:00:00"&&get("soulNewFileName").text==="";}
-    function fresh(){const d=dialog.item;return d&&d.pixelWidth===120&&d.pixelHeight===120&&d.dpi===96&&d.unit==="px"&&d.colorExpression==="RGB"&&d.project===1&&!d.paperEnabled&&d.paperColor==="#ffffff"&&d.guideOpacity===40&&get("soulNewSkyGuide").mode==="random"&&get("soulNewFileName").text==="";}
+    function expected(){const d=dialog.item,g=get("soulNewSkyGuide");return d&&d.pixelWidth===2480&&d.pixelHeight===3508&&d.dpi===300&&d.unit==="cm"&&d.colorExpression==="CMYK"&&d.project===5&&d.paperPreset===1&&d.paperEnabled&&d.paperColor==="#123456"&&JSON.stringify(d.paperHistory)===JSON.stringify(["#123456","#010107","#010106","#010105","#010104","#010103","#010102"])&&d.guideOpacity===77&&g.mode==="fixed"&&get("soulNewSkyGuideLatitude").text==="40"&&get("soulNewSkyGuideLongitude").text==="-77"&&get("soulNewSkyGuideUtc").text==="2026-12-30T00:00:00"&&get("soulNewFileName").text==="";}
+    function fresh(){const d=dialog.item;return d&&d.pixelWidth===120&&d.pixelHeight===120&&d.dpi===96&&d.unit==="px"&&d.colorExpression==="RGB"&&d.project===1&&!d.paperEnabled&&d.paperColor==="#ffffff"&&d.paperHistory.length===0&&d.guideOpacity===40&&get("soulNewSkyGuide").mode==="random"&&get("soulNewFileName").text==="";}
     function created(){const b=documentOwner.selectedBoard;return b.width===2480&&b.height===3508&&b.metadata.dpi===300&&b.metadata.unit==="cm"&&b.metadata.colorExpression==="CMYK"&&b.metadata.project===5&&b.metadata.paperColor==="#123456"&&b.guideOpacity===77&&b.skyGuide.mode==="fixed"&&b.skyGuide.lat===40&&b.skyGuide.lon===-77&&b.skyGuide.utc==="2026-12-30T00:00:00";}
     function done(){console.info("SOUL_NEW_DEFAULTS_PASS",phase);Qt.quit();}
     Timer{interval:180;repeat:true;running:true;onTriggered:{
@@ -44,7 +44,7 @@ ShellRoot{
                 if(h.click("soulNewOkay"))h.step=20;return;
             }
             if(!h.check(h.fresh(),"initial canonical defaults"))return;
-            const d=dialog.item;d.setDpi(300);d.applyPreset(1);d.unit="cm";d.colorExpression="CMYK";d.project=5;d.paperEnabled=true;d.paperColor="#123456";d.guideOpacity=77;
+            const d=dialog.item;d.setDpi(300);d.applyPreset(1);d.unit="cm";d.colorExpression="CMYK";d.project=5;d.paperEnabled=true;for(let i=1;i<=7;i++)d.commitPaperChoice("#01010"+i);d.commitPaperChoice("#123456");d.guideOpacity=77;
             get("soulNewSkyGuide").mode="fixed";get("soulNewSkyGuideLatitude").text="40";get("soulNewSkyGuideLongitude").text="-77";get("soulNewSkyGuideUtc").text="2026-12-30T00:00:00";
             get("soulNewFileName").text="Name not remembered";
             h.step++;return;
@@ -61,7 +61,7 @@ ShellRoot{
         if(h.step===3){
             if(!dialog.item)return;
             if(!h.check(h.expected(),"same process actual reopen exact last successful settings, no name"))return;
-            dialog.item.pixelWidth=999;dialog.item.unit="in";dialog.item.paperColor="#FFFFFF";dialog.item.guideOpacity=10;
+            dialog.item.pixelWidth=999;dialog.item.unit="in";dialog.item.commitPaperChoice("#ffffff");dialog.item.guideOpacity=10;
             if(h.click("soulNewCancel"))h.step++;return;
         }
         if(h.step===4){

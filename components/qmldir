@@ -179,3 +179,7 @@ NetworkHashText 1.0 NetworkHashText.qml
 TrashRecycleGlyph 1.0 TrashRecycleGlyph.qml
 TrashActionButton 1.0 TrashActionButton.qml
 LockButton 1.0 LockButton.qml
+
+StarCheckIndicator 1.0 StarCheckIndicator.qml
+ApolloCheckBox 1.0 ApolloCheckBox.qml
+StarCheckModeButton 1.0 StarCheckModeButton.qml

@@ -1,0 +1,69 @@
+name: Canonical star checkbox native
+on:
+  pull_request:
+    paths:
+      - 'components/StarCheck*.qml'
+      - 'components/ApolloCheckBox.qml'
+      - 'components/qmldir'
+      - 'widgets/CreationStationPickerIcons.js'
+      - 'tests/fixtures/StarCheckboxNative.qml'
+      - '.github/workflows/star-checkbox-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 12
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow git
+      - uses: actions/checkout@v4
+      - name: Exercise actual checkbox pointer and keyboard
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-star-checkbox-native.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache" "$PWD/star-checkbox-previews"
+          chmod 700 "$work/runtime"
+          cp tests/fixtures/StarCheckboxNative.qml "$fixture"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep .25
+          done
+          [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/star-checkbox-previews" QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
+          ! grep -q STAR_CHECKBOX_FAIL "$work/log"
+          grep -q "STAR_CHECKBOX_PASS checkbox native" "$work/log"
+          python3 -B - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          root=Path("star-checkbox-previews")
+          hollow=Image.open(root/"hollow.png").convert("RGBA")
+          solid=Image.open(root/"solid.png").convert("RGBA")
+          assert hollow.size==solid.size==(18,18)
+          assert hollow.getpixel((9,9))[3]==0 and solid.getpixel((9,9))==(255,128,0,255)
+          for p in ((0,0),(17,0),(0,17),(17,17)):
+              assert hollow.getpixel(p)[3]==solid.getpixel(p)[3]==0
+          assert sum(p[3]>0 for p in hollow.getdata())>20
+          print("STAR_CHECKBOX_PIXEL_PASS")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: star-checkbox-native
+          path: star-checkbox-previews/*.png
+          if-no-files-found: ignore

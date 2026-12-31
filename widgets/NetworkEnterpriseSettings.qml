@@ -134,10 +134,10 @@ Column {
     NetworkHashText {width:parent.width;visible:root.otherDraftDirty||root.confirmed||root.dirty;text:root.otherDraftDirty?"Save other profile changes first.":root.confirmed?(root.wanted?"Confirm replacement of this Wi-Fi profile's current security.":"Confirm removing 802.1X security from this exact profile."):root.notice||"Security changes apply only when explicitly saved. No existing password is displayed.";font.pixelSize:10;color:root.confirmed?Colors.yellow:Colors.cyan;wrapMode:Text.Wrap}
     ModeButton {objectName:"networkEnterpriseSave";width:parent.width;height:30;textOnly:true;bordered:true;visible:root.supported;labelText:root.confirmed?"CONFIRM SECURITY CHANGE":"SAVE 802.1X SECURITY";interactive:root.request()!==null;opacity:interactive?1:.45;onTriggered:root.save()}
     ModeButton {objectName:"networkEnterpriseDiscard";width:parent.width;height:27;textOnly:true;bordered:true;visible:root.dirty;labelText:"DISCARD SECURITY DRAFT";interactive:!root.owner.busy;onTriggered:root.reset()}
-    component Toggle:ModeButton {
+    component Toggle:StarCheckModeButton {
         property string caption:""
         property bool checked:false
-        height:28;textOnly:true;bordered:true;selected:checked;labelText:(checked?"[✓] ":"[ ] ")+caption;labelFontSize:10;enabled:root.ready;interactive:enabled;opacity:enabled?1:.45
+        height:28;textOnly:true;bordered:true;selected:checked;labelText:caption;labelFontSize:10;enabled:root.ready;interactive:enabled;opacity:enabled?1:.45
     }
     component Choice:Column {
         id:c

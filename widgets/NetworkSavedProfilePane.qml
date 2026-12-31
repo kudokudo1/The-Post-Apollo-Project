@@ -255,11 +255,11 @@ Item {
         }
         NeonScrollBar{id:editBar;flickable:editScroll;geometryHost:body;visible:editScroll.visible&&editScroll.contentHeight>editScroll.height}
     }
-    component ProfileToggle: ModeButton{
+    component ProfileToggle: StarCheckModeButton{
         property string caption:""
         property bool checked:false
         signal toggled()
-        height:28;textOnly:true;bordered:true;selected:checked;labelText:(checked?"[✓] ":"[ ] ")+caption;labelFontSize:10;interactive:enabled;opacity:enabled?1:.45
+        height:28;textOnly:true;bordered:true;selected:checked;labelText:caption;labelFontSize:10;interactive:enabled;opacity:enabled?1:.45
         onTriggered:toggled()
     }
     component ProfileChoice: Column{

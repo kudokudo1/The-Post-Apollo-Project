@@ -138,9 +138,13 @@ Item {
     property var managedTitlePosition: null
     property var managedTitleDragSubmit: null
     property string managedTitleDragObjectName: "managedPositionDrag"
-    readonly property bool managedTitleDragSupported: !!managedTitlePosition&&typeof managedTitleDragSubmit==="function"
+    property var managedNativeTitleMove:null
+    property bool managedNativeTitleMoveAvailable:false
+    readonly property bool managedPositionTitleDragSupported: !!managedTitlePosition&&typeof managedTitleDragSubmit==="function"
+    readonly property bool managedNativeTitleDragSupported: !managedPositionTitleDragSupported&&managedNativeTitleMoveAvailable&&typeof managedNativeTitleMove==="function"
+    readonly property bool managedTitleDragSupported:managedPositionTitleDragSupported||managedNativeTitleDragSupported
     function titleDragSnapshot(){
-        if(!managedTitleDragSupported||!managedTitleInteractionAvailable)return null;
+        if(!managedPositionTitleDragSupported||!managedTitleInteractionAvailable)return null;
         return TitleDrag.freeze(geometryOutputName,geometryOutput,geometryArea,geometryFootprint,managedTitlePosition);
     }
     function titleDragStillCurrent(captured){return TitleDrag.same(captured,titleDragSnapshot());}
@@ -148,6 +152,7 @@ Item {
         WidgetTitleDrag {
             objectName:panelFrame.managedTitleDragObjectName
             enabled:panelFrame.managedTitleInteractionAvailable&&panelFrame.managedTitleDragSupported
+            nativeMoveStarter:panelFrame.managedNativeTitleDragSupported?panelFrame.managedNativeTitleMove:null
             snapshotReader:()=>panelFrame.titleDragSnapshot()
             submitter:(operation,args)=>panelFrame.managedTitleDragSubmit(operation,args)
         }
@@ -238,6 +243,7 @@ Item {
                 identityComponent: panelFrame.managedHeaderIdentity
                 titleComponent: panelFrame.managedHeaderTitle
                 titleDragComponent: panelFrame.managedTitleDragSupported?panelFrame.managedTitleDragFactory:null
+                nativeTitleMoveSupported:panelFrame.managedNativeTitleDragSupported
                 headerTitleReserve: panelFrame.managedHeaderTitleReserve
                 headerAccessoryComponent: panelFrame.managedHeaderAccessory
                 headerAccessoryMinimum: panelFrame.managedHeaderAccessoryMinimum

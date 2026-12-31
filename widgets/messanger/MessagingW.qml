@@ -1100,6 +1100,7 @@ PanelWindow {
 
     FloatingWindow {
         id: socialWindow
+        objectName:"socialFloatingSurface"
 
         title: "QS_SOCIAL_MENU"
         screen: messagingWindow.screen
@@ -1149,6 +1150,7 @@ PanelWindow {
         }
     }
 
+    readonly property var nativeSocialSurface:socialWindow
     readonly property rect audioPatchFace: socialReady && sharedPositionReady && menuOpen
         ? Qt.rect(sharedPanelX - socialWindow.contentItem.Screen.virtualX,
             sharedPanelY - socialWindow.contentItem.Screen.virtualY, socialWindow.width, socialWindow.height)
@@ -1158,6 +1160,13 @@ PanelWindow {
     // GEOMETRY HELPERS
     // ============================================================
 
+    // Native local Social is a real compositor toplevel. Only its existing
+    // shared geometry observer may adopt the result of this native seat grab.
+    function requestNativeHeaderMove(){
+        if(!menuOpen||!messagingContent.nativeChromeActive||headerBusy||!socialReady||!sharedPositionReady||externalSelected)return false;
+        const nativeWindow=socialWindow.contentItem.Window.window;
+        return !!nativeWindow&&typeof nativeWindow.startSystemMove==="function"&&nativeWindow.startSystemMove()===true;
+    }
     function initializeSharedPosition() {
         if (!swayGeometryReady || sharedPositionReady)
             return;
@@ -1974,6 +1983,9 @@ PanelWindow {
         managed: true
         managedChrome.visible: nativeChromeActive || messagingWindow.externalHeaderVisible
         managedChrome.z: 20
+        managedTitleDragObjectName:"socialPositionDrag"
+        managedNativeTitleMoveAvailable:nativeChromeActive&&!messagingWindow.headerBusy&&messagingWindow.socialReady&&messagingWindow.sharedPositionReady
+        managedNativeTitleMove:()=>messagingWindow.requestNativeHeaderMove()
         widgetName: "Messaging"
         widgetHeading: "SOCIAL // " + (appSelector.publisherOpen ? "PUBLISHER"
             : messagingWindow.providerAccessSelected ? "PROVIDER ACCESS"

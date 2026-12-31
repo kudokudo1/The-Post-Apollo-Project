@@ -9,12 +9,20 @@ MouseArea {
     objectName: "managedPositionDrag"
     property var snapshotReader: null
     property var submitter: null
+    // Native floating windows must request a real compositor grab on press;
+    // never synthesize a layer-shell release placement for them.
+    property var nativeMoveStarter:null
     property var start: null
     property point pressPoint: Qt.point(0,0)
-    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    acceptedButtons:typeof nativeMoveStarter==="function"?Qt.LeftButton:(Qt.LeftButton | Qt.RightButton)
     preventStealing: true
     cursorShape:pressed&&pressedButtons===Qt.LeftButton?Qt.ClosedHandCursor:Qt.OpenHandCursor
     onPressed: mouse=>{
+        if(typeof nativeMoveStarter==="function"){
+            start=null;
+            if(mouse.button!==Qt.LeftButton||nativeMoveStarter()!==true)mouse.accepted=false;
+            return;
+        }
         const sample=typeof snapshotReader==="function"?snapshotReader():null;
         start=TitleDrag.valid(sample)?sample:null;pressPoint=Qt.point(mouse.x,mouse.y);
         if(!start)mouse.accepted=false;

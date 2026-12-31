@@ -78,6 +78,8 @@ PanelWindow {
     property var shellDisplaySettings: null
     property var swayDisplayControl: null
     TabletMappingSettings{id:tabletMappingSettings}
+    property var tabletPadOwner:null
+    property bool tabletPadMode:false
     TabletCalibrationWindow{id:tabletCalibrationWindow;owner:tabletMappingSettings}
     readonly property bool tabletCalibrationOpen:tabletCalibrationWindow.visible
     property string screenSettingsSubject: ""
@@ -2222,10 +2224,20 @@ PanelWindow {
 
         CpuPlusTabletSettingsPane {
             area: "output";owner:tabletMappingSettings
-            visible:cpuPlusWindow.menuOpen&&cpuPlusWindow.selectedModeIndex===6&&cpuPlusWindow.settingsSubMode==="TABLET"
+            padAvailable:!!cpuPlusWindow.tabletPadOwner
+            visible:!cpuPlusWindow.tabletPadMode&&cpuPlusWindow.menuOpen&&cpuPlusWindow.selectedModeIndex===6&&cpuPlusWindow.settingsSubMode==="TABLET"
             anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
             anchors.top:sharedStateHeader.bottom;anchors.margins:10
             onCalibrationRequested:tabletCalibrationWindow.open()
+            onPadRequested:cpuPlusWindow.tabletPadMode=true
+        }
+
+        CpuPlusTabletPadPane {
+            area:"controls";owner:cpuPlusWindow.tabletPadOwner
+            visible:!!owner&&cpuPlusWindow.tabletPadMode&&cpuPlusWindow.menuOpen&&cpuPlusWindow.selectedModeIndex===6&&cpuPlusWindow.settingsSubMode==="TABLET"
+            anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+            anchors.top:sharedStateHeader.bottom;anchors.margins:10
+            onBackRequested:cpuPlusWindow.tabletPadMode=false
         }
 
         // Mouse scroll factor lives in the left/overview bay. No scrollbar
@@ -2835,10 +2847,20 @@ PanelWindow {
 
         CpuPlusTabletSettingsPane {
             area: "devices";owner:tabletMappingSettings
-            visible:cpuPlusWindow.menuOpen&&cpuPlusWindow.selectedModeIndex===6&&cpuPlusWindow.settingsSubMode==="TABLET"
+            padAvailable:!!cpuPlusWindow.tabletPadOwner
+            visible:!cpuPlusWindow.tabletPadMode&&cpuPlusWindow.menuOpen&&cpuPlusWindow.selectedModeIndex===6&&cpuPlusWindow.settingsSubMode==="TABLET"
             anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
             anchors.top:targetSubModeStrip.bottom;anchors.margins:10
             onCalibrationRequested:tabletCalibrationWindow.open()
+            onPadRequested:cpuPlusWindow.tabletPadMode=true
+        }
+
+        CpuPlusTabletPadPane {
+            area:"devices";owner:cpuPlusWindow.tabletPadOwner
+            visible:!!owner&&cpuPlusWindow.tabletPadMode&&cpuPlusWindow.menuOpen&&cpuPlusWindow.selectedModeIndex===6&&cpuPlusWindow.settingsSubMode==="TABLET"
+            anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+            anchors.top:targetSubModeStrip.bottom;anchors.margins:10
+            onBackRequested:cpuPlusWindow.tabletPadMode=false
         }
 
         // Device list and live observed scroll factor use middle/select bay.
@@ -3628,10 +3650,20 @@ PanelWindow {
 
         CpuPlusTabletSettingsPane {
             area: "details";owner:tabletMappingSettings
-            visible:cpuPlusWindow.menuOpen&&cpuPlusWindow.selectedModeIndex===6&&cpuPlusWindow.settingsSubMode==="TABLET"
+            padAvailable:!!cpuPlusWindow.tabletPadOwner
+            visible:!cpuPlusWindow.tabletPadMode&&cpuPlusWindow.menuOpen&&cpuPlusWindow.selectedModeIndex===6&&cpuPlusWindow.settingsSubMode==="TABLET"
             anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
             anchors.top:actuatorHeader.bottom;anchors.margins:10
             onCalibrationRequested:tabletCalibrationWindow.open()
+            onPadRequested:cpuPlusWindow.tabletPadMode=true
+        }
+
+        CpuPlusTabletPadPane {
+            area:"profile";owner:cpuPlusWindow.tabletPadOwner
+            visible:!!owner&&cpuPlusWindow.tabletPadMode&&cpuPlusWindow.menuOpen&&cpuPlusWindow.selectedModeIndex===6&&cpuPlusWindow.settingsSubMode==="TABLET"
+            anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+            anchors.top:actuatorHeader.bottom;anchors.margins:10
+            onBackRequested:cpuPlusWindow.tabletPadMode=false
         }
 
         // All live Sway input mutations remain behind this exact-device

@@ -1,0 +1,21 @@
+name: Tablet pad owner and registered action policy
+on:
+  pull_request:
+    paths:
+      - 'services/input/TabletPad*'
+      - 'services/input/ControlMenuActionPolicy.js'
+      - 'widgets/cpuplus/CpuPlusTabletPadPane.qml'
+      - 'widgets/CpuPlusW.qml'
+      - 'shell.qml'
+      - 'tests/input/test_tablet_pad_bridge.py'
+      - 'tests/input/test_control_menu_action_policy.cjs'
+      - 'tests/navigation/test_super_widget_hotkeys.py'
+      - '.github/workflows/tablet-pad-owner-policy.yml'
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/input/test_tablet_pad_bridge.py && node tests/input/test_control_menu_action_policy.cjs && python3 tests/navigation/test_super_widget_hotkeys.py

@@ -40,8 +40,12 @@ ShellRoot {
      if(h.step===1){
        const f=h.get("soulPane3InkFooter"),r=h.get("soulPane3InkReadout");if(!h.require(f&&r&&Math.abs(r.y+r.height-f.height)<.1,"existing channel fields flush to footer bottom"))return;
        if(!h.require(p&&wheel&&rail&&rail.visible&&rail.columns===4&&c.pickerShape==="star"&&c.selectedHex==="#FFFFFF","actual initial compact wheel and curved star"))return;
-       h.sourceState=h.source();d.setExtent("left-inner",170);d.setPaneExtent(3,260);h.step++;return;
+       h.sourceState=h.source();
+       const compact=h.get("soulPane3CompactViewport");
+       if(compact.contentHeight>compact.height){const bar=h.get("soulPane3CompactScrollbar");if(!h.require(bar?.visible&&pointer.mouseWheel(compact,compact.width/2,compact.height/2,Qt.NoButton,Qt.NoModifier,0,-120,0),"actual short P3 overflow scroll"))return;h.step=110;return;}
+       d.setExtent("left-inner",170);d.setPaneExtent(3,260);h.step++;return;
      }
+     if(h.step===110){const compact=h.get("soulPane3CompactViewport");if(!h.require(compact.contentY>0,"short pane actually scrolls rather than clipping controls"))return;d.setExtent("left-inner",170);d.setPaneExtent(3,260);h.step=2;return;}
      if(h.step===2){
        const buttons=h.shapes.map(name=>h.get("soulPane3PickerShape_"+name));
        if(!h.require(rail.columns===4&&buttons.every((b,i)=>b&&Math.abs(b.x-i*(b.width+rail.spacing))<.1)&&h.click(buttons[h.index]),"actual ordered wide shape selector "+h.shapes[h.index]))return;
@@ -69,10 +73,21 @@ ShellRoot {
      }
      if(h.step===7){const strip=h.get("soulPane3ControlStrip"),pt=strip.mapToItem(window.contentItem,0,0),hue=h.get("soulPane3Slider_h");if(!h.require(!p&&h.ink()===h.localState&&JSON.stringify([pt.x,pt.y,strip.width,strip.height])===JSON.stringify(h.stripBefore)&&hue.horizontalLayout,"mode leaves color owner and identical horizontal bottom strip"))return;if(h.click(h.get("soulPane3Mode_1")))h.step++;return;}
      if(h.step===8){if(!h.require(p&&h.ink()===h.localState,"same local color restores"))return;d.setExtent("left-inner",48);d.setPaneExtent(3,170);h.step++;return;}
-     if(h.step===9){const f=h.get("soulPane3InkFooter"),r=h.get("soulPane3InkReadout");if(!h.require(f&&r&&Math.abs(r.y+r.height-f.height)<.1&&wheel.width>=10,"compact actual picker retains area above bottom readout"))return;if(!h.require(rail.columns===4&&rail.visible&&h.ink()===h.localState&&d.movePane(3,"right-inner",0),"compact color and actual relocation"))return;h.step++;return;}
-     if(h.step===10){if(!h.require(p&&h.ink()===h.localState&&h.source()===h.sourceState&&d.paneLocation(3)==="right-inner","relocation retains independent color and owner"))return;
+     if(h.step===9){
+       const front=h.get("soulPaneThreeSquareButton_1"),sub=h.get("soulPaneThreeSquareButton_2"),clear=h.get("soulPaneThreeTransparentInk");
+       const saved=c.slotHex("primary");
+       if(!h.require(front?.visible&&sub?.visible&&clear?.visible&&h.click(sub,sub.width-1,sub.height-1)&&c.frontSlot==="secondary"&&c.selectedHex===c.slotHex("secondary"),"actual compact sub ink"))return;
+       if(!h.require(h.click(clear)&&c.selectedAlpha===0&&c.frontSlot==="secondary"&&h.click(front,1,1)&&c.activeSlot==="primary"&&c.selectedHex===saved,"compact transparent and primary restore exact retained values"))return;
+const f=h.get("soulPane3InkFooter"),r=h.get("soulPane3InkReadout");if(!h.require(f&&r&&Math.abs(r.y+r.height-f.height)<.1&&wheel.width>=10,"compact actual picker retains area above bottom readout"))return;if(!h.require(rail.columns===4&&rail.visible&&h.ink()===h.localState&&h.click(h.get("soulPane3Mode_2")),"compact color and mode switch"))return;h.step++;return;}
+     if(h.step===10){
+       const front=h.get("soulPaneThreeSquareButton_1"),sub=h.get("soulPaneThreeSquareButton_2"),clear=h.get("soulPaneThreeTransparentInk");
+       if(!h.require(!p&&front?.visible&&sub?.visible&&clear?.visible&&h.click(sub,sub.width-1,sub.height-1)&&c.frontSlot==="secondary"&&h.click(clear)&&c.selectedAlpha===0&&h.click(front,1,1)&&c.activeSlot==="primary"&&h.click(h.get("soulPane3Mode_1")),"same compact Slider ink controls and transparency"))return;
+       h.step=101;return;
+     }
+     if(h.step===101){if(!h.require(p&&d.movePane(3,"right-inner",0),"actual compact relocation"))return;h.step=102;return;}
+     if(h.step===102){if(!h.require(p&&h.ink()===h.localState&&h.source()===h.sourceState&&d.paneLocation(3)==="right-inner","relocation retains independent color and owner"))return;
        h.capture(h.get("soulNumberedPane_3"),"soul-color-bottom-footer");return;}
-     if(h.step===11){console.info("SOUL_COLOR_WHEEL_NATIVE_PASS actual_hsv=1 shapes=4 ring=4 sv=4 compact=1 native_mode=1 relocation=1 isolated=1");Qt.quit();}
+     if(h.step===103){console.info("SOUL_COLOR_WHEEL_NATIVE_PASS actual_hsv=1 shapes=4 ring=4 sv=4 compact=1 native_mode=1 relocation=1 isolated=1");Qt.quit();}
    }
  }
 }

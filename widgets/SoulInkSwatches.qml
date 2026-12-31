@@ -8,20 +8,24 @@ Item{
     property var guideViewport:null
     property string prefix:"soulPaneOne"
     property int sideLimit:22
+    // P3 can place the same transparent ink next to the diagonal chips
+    // when its footer is constrained. P1 keeps its original vertical form.
+    property bool inlineClear:false
+    readonly property real inlineClearWidth:Math.max(8,Math.floor(width*.23))
     // Both swatches use one diagonal footprint; leave space for the
     // existing ActionButton perimeter halo, including narrow rails.
     readonly property bool compactPair:width<26||sideLimit<=16
     readonly property real overlapOffset:compactPair ? .25 : .40
-    readonly property real side:Math.max(0,Math.min(sideLimit,Math.floor((width-(compactPair?2:4))/(1+overlapOffset))))
+    readonly property real side:Math.max(0,Math.min(sideLimit,Math.floor((width-(inlineClear?inlineClearWidth+2:0)-(compactPair?2:4))/(1+overlapOffset))))
     readonly property real shift:Math.max(1,Math.round(side*overlapOffset))
     readonly property real pairWidth:side+shift
     readonly property real pairHeight:side+shift
     readonly property real barHeight:Math.max(8,Math.floor(side*.42))
-    implicitWidth:36;implicitHeight:pairHeight+2+barHeight+(compactPair?2:4)
+    implicitWidth:36;implicitHeight:inlineClear?Math.max(pairHeight,barHeight)+(compactPair?2:4):pairHeight+2+barHeight+(compactPair?2:4)
     Item{
         id:pair
         y:root.compactPair?1:2;width:root.pairWidth;height:root.pairHeight
-        anchors.horizontalCenter:parent.horizontalCenter
+        x:root.inlineClear?Math.max(0,(parent.width-root.pairWidth-root.inlineClearWidth-2)/2):(parent.width-width)/2
         Repeater{
             model:["primary","secondary"]
             ActionButton{
@@ -52,8 +56,9 @@ Item{
     ActionButton{
         id:clear
         objectName:root.prefix+"TransparentInk"
-        anchors.top:pair.bottom;anchors.topMargin:2;anchors.horizontalCenter:pair.horizontalCenter
-        width:pair.width;height:root.barHeight
+        x:root.inlineClear?pair.x+pair.width+2:pair.x
+        y:root.inlineClear?pair.y+(pair.height-height)/2:pair.y+pair.height+2
+        width:root.inlineClear?root.inlineClearWidth:pair.width;height:root.inlineClear?Math.max(root.barHeight,root.side):root.barHeight
         contentPadding:1;label:"";showLabel:false
         accentColor:Colors.white;selected:root.draft.activeSlot==="transparent"
         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"

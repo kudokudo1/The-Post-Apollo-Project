@@ -12,6 +12,7 @@ ShellRoot{
     property int ticks:0
     property bool waiting:false
     property real phaseWitness:-1
+    property int extraReads:0
     property int managerCalls:0
     property int wifiCalls:0
     property int btConnectCalls:0
@@ -48,7 +49,16 @@ ShellRoot{
         implicitWidth:250;implicitHeight:70
         Modules.Network{id:dock;networkWindow:window}
     }
-    NetworkW{id:window;screen:Quickshell.screens[0];networkSource:source;bluetoothSource:blue}
+    QtObject{id:inventory
+        function submit(req,done){
+            if(req.action!=="read-type"){done({ok:false,notice:"unexpected request"});return;}
+            h.extraReads++;
+            const devices=req.type==="infiniband"?[{path:"/fixture/ib",name:"fixture-ib",managed:true,activated:false}]:req.type==="mobile"?[{path:"/fixture/md",name:"fixture-modem",managed:true,activated:true}]:[];
+            const saved=req.type==="dsl"?[{id:"fixture-dsl",name:"Saved PPPoE",nativeType:"pppoe",active:false}]:[];
+            done({ok:true,type:req.type,devices:devices,savedProfiles:saved});
+        }
+    }
+    NetworkW{id:window;screen:Quickshell.screens[0];networkSource:source;bluetoothSource:blue;profileTransport:inventory}
     // Also qualify the exact production source binding without interacting
     // with native networks, Bluetooth hardware, or the external editor.
     NetworkW{id:production;screen:Quickshell.screens[0];networkSource:dock}
@@ -58,7 +68,7 @@ ShellRoot{
     function capture(name,next){waiting=true;if(!h.get("networkWindowFrame").grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png");waiting=false;step=next;}))h.check(false,"native frame capture");}
     function click(i){return !!i&&i.visible&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0);}
     Timer{interval:350;repeat:true;running:true;onTriggered:{
-        if(h.waiting)return;if(++h.ticks>55){h.check(false,"timeout");return;}
+        if(h.waiting)return;if(++h.ticks>55){h.check(false,"timeout "+JSON.stringify([window.selectedMode,window.extraType,h.extraReads,window.extraReceipt,window.extraNotice]));return;}
         if(h.step===0){
             if(!h.check(!window.menuOpen&&dock.networkPollPaused&&h.click(dock)&&window.menuOpen&&window.selectedMode==="wifi"&&h.managerCalls===0,"actual dock left opens Wi-Fi and never launches editor"))return;h.step++;return;}
         if(h.step===1){
@@ -89,6 +99,29 @@ ShellRoot{
             if(!h.check(h.click(h.get("managedHeaderClose"))&&!window.menuOpen,"standard actual PA header close"))return;
             pointer.mouseClick(dock,dock.width/2,dock.height/2,Qt.RightButton,Qt.NoModifier,0);
             if(!h.check(h.click(dock)&&window.menuOpen&&window.selectedMode==="ethernet"&&h.managerCalls===0,"existing right-click dock toggles and opens Ethernet; no external launch"))return;
+            h.step=8;return;}
+        if(h.step===8){
+            const names=["bluetooth","wifi","ethernet","infiniband","mobile","dsl"],buttons=names.map(id=>h.get("networkMode_"+id));
+            if(!h.check(buttons.every((b,i)=>b&&b.visible&&(i===0||b.y>buttons[i-1].y))&&buttons[4].labelText==="Mobile Bb"&&buttons[5].labelText==="DSL // PPPoE"&&h.click(buttons[3]),"six ordered selectors and actual InfiniBand pointer"))return;
+            h.step=9;return;
+        }
+        if(h.step===9){
+            const d=h.get("networkExtraDevice_0");if(!d)return;
+            if(!h.check(window.selectedMode==="infiniband"&&d.text==="fixture-ib // OBSERVED"&&!h.get("networkSavedProfiles").visible&&h.extraReads===1&&h.click(h.get("networkMode_mobile")),"exact InfiniBand observation, no edit affordance"))return;
+            h.step=10;return;
+        }
+        if(h.step===10){
+            const d=h.get("networkExtraDevice_0");if(!d||d.text!=="fixture-modem // ACTIVATED")return;
+            if(!h.check(window.selectedMode==="mobile"&&h.extraReads===2&&h.click(h.get("networkMode_dsl")),"actual modem receipt, DSL pointer"))return;
+            h.step=11;return;
+        }
+        if(h.step===11){
+            const p=h.get("networkExtraProfile_0");if(!p)return;
+            if(!h.check(window.selectedMode==="dsl"&&p.text==="Saved PPPoE // PPPOE // SAVED"&&h.get("networkModeStatus").text==="0 DEVICE(S) // 1 SAVED PROFILE(S)"&&h.extraReads===3&&h.click(h.get("networkExtraRefresh")),"real saved profile and no fabricated DSL hardware, explicit refresh"))return;
+            h.capture("network-dsl",12);return;
+        }
+        if(h.step===12){
+            if(!h.check(h.extraReads===4&&h.click(h.get("networkMode_wifi"))&&window.selectedMode==="wifi"&&!h.get("networkExtraTypeInventory").visible&&h.wifiCalls===2&&h.btConnectCalls===1&&h.btDisconnectCalls===1,"return legacy WiFi with no new connection actions"))return;
             console.info("NETWORK_UNIFIED_PASS");Qt.quit();}
     }}
 }

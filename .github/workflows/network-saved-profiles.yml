@@ -15,6 +15,7 @@ on:
       - 'tests/network/test_profile_quarantine_wire.py'
       - 'tests/network/test_wifi_profiles.py'
       - 'tests/network/test_wifi_profile_wire.py'
+      - 'tests/network/test_extra_bearer_inventory_wire.py'
       - 'tests/fixtures/NetworkSavedProfilesNative.qml'
       - 'tests/fixtures/NetworkProfileGearNative.qml'
       - 'tests/fixtures/NetworkBurnInfoNative.qml'
@@ -41,6 +42,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: /usr/bin/python3 -B tests/network/test_wifi_profiles.py
       - run: /usr/bin/python3 -B tests/network/test_wifi_profile_wire.py
+      - if: matrix.mode == 'gear'
+        run: /usr/bin/python3 -B tests/network/test_extra_bearer_inventory_wire.py
       - run: /usr/bin/python3 -B tests/network/test_profile_quarantine.py
       - run: /usr/bin/python3 -B tests/network/test_profile_quarantine_wire.py
       - run: node --test tests/network/test_network_read_policy.cjs

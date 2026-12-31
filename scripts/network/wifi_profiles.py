@@ -117,6 +117,25 @@ def password_editable(settings):
 # Gear returns an allowlisted, non-secret projection rather than the whole
 # GetSettings dictionary. Each section is independently patchable.
 PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth"}
+# Additional bearer types are inventory-only; never admit them to the existing
+# profile mutation/activation/quarantine routes just to expose a navigation row.
+EXTRA_PROFILE_TYPES={"infiniband":{"infiniband"},"mobile":{"gsm","cdma"},"dsl":{"pppoe","adsl"}}
+EXTRA_DEVICE_TYPES={"infiniband":int(NM.DeviceType.INFINIBAND),"mobile":int(NM.DeviceType.MODEM),"dsl":int(NM.DeviceType.ADSL)}
+def extra_inventory(request,backend,paths,active):
+    require(set(request)=={"action","type"} and type(request["type"]) is str and request["type"] in EXTRA_PROFILE_TYPES,"INVALID BEARER INVENTORY REQUEST")
+    kind=request["type"]; rows=[]; matched=set()
+    for path in paths:
+        settings,version=backend.read(path,active)
+        c=settings.get("connection",{}); native=value(c,"type")
+        if native not in EXTRA_PROFILE_TYPES[kind]:continue
+        uid=value(c,"uuid")
+        require(type(uid) is str and UUID.fullmatch(uid),"INVALID PROFILE ID")
+        matched.add(path)
+        rows.append({"id":uid,"name":label(value(c,"id","")),"nativeType":native,"active":path in active})
+    devices=backend.extra_devices(kind,matched)
+    rows.sort(key=lambda row:(not row["active"],row["name"].casefold(),row["id"]))
+    return {"ok":True,"type":kind,"devices":devices,"savedProfiles":rows,"notice":"READ-ONLY NETWORKMANAGER INVENTORY"}
+
 
 def local_permission():
     return "user:"+pwd.getpwuid(os.getuid()).pw_name+":"
@@ -997,6 +1016,24 @@ class Native:
                          "ready":bool(radio and managed),
                          "active":self.prop(path,iface,"ActiveConnection")!="/"})
         return rows
+    def extra_devices(self,kind,matching_paths):
+        paths=self.call(ROOT,NM_NAME,"GetDevices",None,"(ao)").unpack()[0]
+        require(len(paths)<=64,"DEVICE INVENTORY LIMIT EXCEEDED")
+        rows=[]
+        for path in paths:
+            iface=NM_NAME+".Device"
+            native=self.prop(path,iface,"DeviceType")
+            if native!=EXTRA_DEVICE_TYPES[kind]:
+                # Generic PPP can belong to mobile or another protocol.
+                # Only classify it as DSL when its observed active profile is
+                # explicitly an ADSL/PPPoE connection from this inventory.
+                if kind!="dsl" or native!=int(NM.DeviceType.PPP):continue
+                ac=self.prop(path,iface,"ActiveConnection")
+                if ac=="/" or self.prop(ac,NM_NAME+".Connection.Active","Connection") not in matching_paths:continue
+            name=label(self.prop(path,iface,"Interface"))
+            rows.append({"path":path,"name":name,"managed":bool(self.prop(path,iface,"Managed")),
+                         "activated":self.prop(path,iface,"State")==int(NM.DeviceState.ACTIVATED)})
+        return sorted(rows,key=lambda row:(row["name"].casefold(),row["path"]))
     def ethernet_devices(self):
         paths=self.call(ROOT,NM_NAME,"GetDevices",None,"(ao)").unpack()[0]
         require(len(paths)<=64,"DEVICE INVENTORY LIMIT EXCEEDED")
@@ -1266,10 +1303,11 @@ def wifi_connect_plan(request,backend,paths,active,receipts):
             "notice":"RESTORE EXACT TRASHED PROFILE FOR CONNECTION" if chosen["trash"] else "USE EXACT NON-TRASHED PROFILE"}
 
 def execute(request, backend):
-    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","wifi-security","read-proxy","trash","restore","burn-trashed","check-wifi","plan-wifi-connect","restore-for-connect","list-trash"},"INVALID REQUEST")
+    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","wifi-security","read-proxy","trash","restore","burn-trashed","check-wifi","plan-wifi-connect","restore-for-connect","list-trash","read-type"},"INVALID REQUEST")
     action=request["action"]
     paths=backend.paths()
     active=backend.active_paths()
+    if action=="read-type":return extra_inventory(request,backend,paths,active)
     if action in {"trash","restore","burn-trashed","restore-for-connect"}:return quarantine_action(request,backend,paths,active,for_connect=action=="restore-for-connect")
     receipts=trash_rows(backend)
     if action=="plan-wifi-connect":return wifi_connect_plan(request,backend,paths,active,receipts)

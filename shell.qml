@@ -285,6 +285,10 @@ PanelWindow {
     function openApolloNotificationRoute(destination) {
         const route = destination || {};
         const widget = String(route.widget || "");
+        if (widget === "camera" && route.view === "zoom"
+                && ["native","web"].includes(route.surface)) {
+            return cameraWindow.openZoomFromNavigation(route.surface);
+        }
         if (widget === "cpu") {
             if (route.view === "diagnostics") {
                 if (!CpuPlusDiagnostics.selectExactReport(route.reportKind, route.reportId, false)) return false;

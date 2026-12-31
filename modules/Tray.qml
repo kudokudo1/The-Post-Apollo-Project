@@ -7,6 +7,7 @@ import Quickshell.Io
 import "TrayDesktopVisibility.js" as DesktopVisibility
 import "TrayWindowReadJoin.js" as WindowReadJoin
 import qs.services.social
+import qs.services.camera
 import "../components"
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
@@ -177,6 +178,10 @@ Rectangle {
         const title = String(item.title || "").trim().toLowerCase();
         return id === "lutris" || id === "net.lutris.lutris"
                || id === "net_lutris_lutris" || title === "lutris";
+    }
+
+    function openZoomFromTray(item) {
+        return !!item && ZoomNavigationBridge.requestDesktop(item.id,"tray");
     }
 
     function openDiscordFromTray() {
@@ -476,7 +481,9 @@ Rectangle {
                             // fallback, not an untracked process launch.
                             const nativeMenuAvailable = trayButton.modelData.hasMenu
                                                         && trayButton.modelData.menu;
-                            if (trayButton.modelData.onlyMenu
+                            if (trayDock.openZoomFromTray(trayButton.modelData)) {
+                                // Zoom's exact installed identity opens Camera.
+                            } else if (trayButton.modelData.onlyMenu
                                     || (nativeMenuAvailable
                                         && trayDock.isLutrisTrayItem(trayButton.modelData))) {
                                 if (nativeMenuAvailable)

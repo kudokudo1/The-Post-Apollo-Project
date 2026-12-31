@@ -1,0 +1,2 @@
+module qs.services.camera
+singleton ZoomNavigationBridge 1.0 ZoomNavigationBridge.qml

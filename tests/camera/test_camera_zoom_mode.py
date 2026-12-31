@@ -17,7 +17,9 @@ class ZoomModeTests(unittest.TestCase):
         self.assertIn('function openZoomMode()', PANEL)
         entry = PANEL.split('function openZoomMode()', 1)[1].split(
             'function prepareZoomInstall(choice)', 1)[0]
-        self.assertIn('enterZoomWeb()', entry)
+        self.assertIn('return openZoomDirectly()', entry)
+        self.assertIn('function openZoomWebMode()', entry)
+        self.assertIn('zoomWebRealign.restart()', entry)
         self.assertNotIn('run("zoomEnter", ["zoom-enter"])', entry)
         self.assertIn('scripts/camera/ZoomWebHost.py', PANEL)
         self.assertIn('camera.openZoomMode();', PANEL)
@@ -39,7 +41,7 @@ class ZoomModeTests(unittest.TestCase):
         self.assertIn('run("zoomConnectivity", ["zoom-connectivity"])', PANEL)
         self.assertIn('zoomSetupVisible = payload.installed !== true;', PANEL)
         self.assertIn('zoomLaunchState = "NOT_INSTALLED"', PANEL)
-        # The normal mode entry launches the Zoom Web actor, not native Zoom.
+        # Explicit web alternative launches the Zoom Web actor; native is default.
         self.assertIn('zoomWebProcess.exec(zoomWebArgs("enter"))', PANEL)
 
     def test_missing_client_leaves_mode_open_and_never_spawns(self):

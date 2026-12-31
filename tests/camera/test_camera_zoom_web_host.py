@@ -40,7 +40,9 @@ class ZoomWebHostTests(unittest.TestCase):
         self.assertIn('function openZoomMode()', QML)
         entry = QML.split('function openZoomMode()',1)[1].split(
             'function prepareZoomInstall(choice)',1)[0]
-        self.assertIn('enterZoomWeb()',entry)
+        self.assertIn('return openZoomDirectly()',entry)
+        self.assertIn('function openZoomWebMode()',entry)
+        self.assertIn('zoomWebRealign.restart()',entry)
         self.assertNotIn('zoomEnter',entry)
         self.assertNotIn('zoomClientOpen',entry)
         self.assertIn('scripts/camera/ZoomWebHost.py',QML)
@@ -50,7 +52,7 @@ class ZoomWebHostTests(unittest.TestCase):
         self.assertIn('visible: camera.activeView === "zoom"',QML)
         self.assertIn('label: "↓ DOWNLOAD"',QML)
         self.assertIn('camera.hideZoomWeb();',QML)
-        self.assertIn('if (camera.activeView === "zoom")',QML)
+        self.assertIn('if (camera.activeView === "zoom" && (camera.zoomSurface==="web"',QML)
         self.assertNotIn('WebEngineView',QML)
 
     def test_zoom_browser_gets_full_real_content_area_not_legacy_footer(self):

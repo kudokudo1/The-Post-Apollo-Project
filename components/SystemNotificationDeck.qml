@@ -6,6 +6,20 @@ Item {
     objectName:"systemNotificationDeck"
     required property var snapshot
     property bool compact:false
+    // One selectable face and one canonical sampled mask per visible run.
+    // White labels/suffixes keep their face while inheriting the subject halo.
+    property bool glowEnabled:true
+    component SystemInk: GohuText {
+        id:face
+        property color haloInk:color
+        Loader {
+            objectName:"systemMetricHashMask"
+            anchors.fill:parent
+            z:-1
+            active:root.glowEnabled&&face.visible&&face.width>0&&face.height>0&&face.text.length>0&&GraphicsInfo.api!==GraphicsInfo.Software
+            sourceComponent:TextHashInkMask { glyph:face; markup:face.text; ink:face.haloInk }
+        }
+    }
     readonly property int rowHeight:compact?59:67
     readonly property int valueSize:compact?21:24
     readonly property int iconSize:compact?32:36
@@ -29,7 +43,7 @@ Item {
                         readonly property bool network:slot===5
                         objectName:"systemNotificationGroup_"+reading.category
                         width:(root.width-5)/2;height:root.rowHeight
-                        GohuText{
+                        SystemInk{
                             id:glyph;objectName:"systemNotificationIcon_"+parent.reading.category
                             text:ResourceRecipe.glyph(parent.reading.category,"")
                             color:parent.ink;font.pixelSize:root.iconSize
@@ -39,28 +53,28 @@ Item {
                         Column{
                             anchors.left:glyph.right;anchors.right:parent.right;anchors.leftMargin:3
                             anchors.verticalCenter:parent.verticalCenter;spacing:1
-                            GohuText{
+                            SystemInk{
                                 width:parent.width;objectName:"systemNotificationLabel_"+cell.reading.category
-                                text:cell.reading.label;color:Colors.white;font.pixelSize:root.compact?10:11;elide:Text.ElideRight
+                                text:cell.reading.label;color:Colors.white;haloInk:cell.ink;font.pixelSize:root.compact?10:11;elide:Text.ElideRight
                             }
                             Row{
                                 id:valueRow;visible:!cell.network;height:visible?root.valueSize+8:0;spacing:1
-                                GohuText{
+                                SystemInk{
                                     objectName:"systemNotificationValue_"+cell.reading.category
                                     text:cell.reading.value===null?"N/A":cell.reading.value.toFixed(1)
-                                    color:cell.reading.value===null?Colors.white:cell.ink;font.pixelSize:root.valueSize
+                                    color:cell.reading.value===null?Colors.white:cell.ink;haloInk:cell.ink;font.pixelSize:root.valueSize
                                 }
-                                GohuText{text:"%";visible:cell.reading.value!==null;color:Colors.white;font.pixelSize:12;anchors.verticalCenter:parent.verticalCenter}
+                                SystemInk{text:"%";visible:cell.reading.value!==null;color:Colors.white;haloInk:cell.ink;font.pixelSize:12;anchors.verticalCenter:parent.verticalCenter}
                             }
                             Column{
                                 id:netRows;visible:cell.network;height:visible?implicitHeight:0;spacing:1
-                                GohuText{visible:!root.snapshot?.network;objectName:cell.network?"systemNotificationNetworkUnavailable":"";text:"N/A";color:Colors.white;font.pixelSize:root.valueSize}
+                                SystemInk{visible:!root.snapshot?.network;objectName:cell.network?"systemNotificationNetworkUnavailable":"";text:"N/A";color:Colors.white;haloInk:cell.ink;font.pixelSize:root.valueSize}
                                 Repeater{
                                     model:cell.network&&root.snapshot?.network?[0,1,2]:[]
                                     Row{
                                         required property int modelData;spacing:2
-                                        GohuText{objectName:"systemNotificationNetworkValue_"+modelData;text:String(root.snapshot.network[modelData]);color:Colors.cyan;font.pixelSize:12}
-                                        GohuText{text:["UP","DOWN","OTHER"][modelData];color:Colors.white;font.pixelSize:12}
+                                        SystemInk{objectName:"systemNotificationNetworkValue_"+modelData;text:String(root.snapshot.network[modelData]);color:Colors.cyan;font.pixelSize:12}
+                                        SystemInk{text:["UP","DOWN","OTHER"][modelData];color:Colors.white;haloInk:cell.ink;font.pixelSize:12}
                                     }
                                 }
                             }
@@ -69,6 +83,6 @@ Item {
                 }
             }
         }
-        GohuText{width:parent.width;text:root.snapshot?.observedAt?"OBSERVED // "+root.snapshot.observedAt:"OBSERVATION TIME UNAVAILABLE";font.pixelSize:10;color:Colors.white;elide:Text.ElideRight}
+        SystemInk{width:parent.width;text:root.snapshot?.observedAt?"OBSERVED // "+root.snapshot.observedAt:"OBSERVATION TIME UNAVAILABLE";font.pixelSize:10;color:Colors.white;haloInk:Colors.cyan;elide:Text.ElideRight}
     }
 }

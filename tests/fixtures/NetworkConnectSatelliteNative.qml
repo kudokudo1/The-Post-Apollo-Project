@@ -14,6 +14,8 @@ ShellRoot{
     property real firstPulse:1
     property real mediumWidth:0
     property bool capturing:false
+    property var churnRow:null
+    property int churnCount:0
     function capture(item,name,next){capturing=true;item.grabToImage(img=>{if(!img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png")){h.check(false,"actual satellite raster capture");return;}capturing=false;h.stage=next;});}
     TestEvent{id:pointer}
     QtObject{id:backend;property bool wifiEnabled:true;property bool wifiHardwareEnabled:true}
@@ -63,7 +65,7 @@ ShellRoot{
         if(h.stage===112){const pt=btn.mapToItem(network.contentItem,btn.width/2,btn.height/2);pointer.mouseMove(network.contentItem,pt.x,pt.y,0,Qt.NoButton,Qt.NoModifier);h.stage=113;return;}
         if(h.stage===113){if(!h.check(btn.hovered&&Qt.colorEqual(btn.color,Components.Colors.yellow)&&Qt.colorEqual(btn.border.color,Components.Colors.orange)&&Qt.colorEqual(icon.foregroundOverride,Components.Colors.orange)&&Qt.colorEqual(btn.satelliteGlow,Components.Colors.orange)&&icon.marks.length===7,"Connect full yellow hover / orange measured satellite and rim"))return;h.capture(btn,"network-connect-hover",11);return;}
         if(h.stage===11){const row=get("networkDeviceSelect_0");if(!h.check(pointer.mouseClick(row,15,15,Qt.LeftButton,Qt.NoModifier,0)&&h.connects===0,"select row info does not connect"))return;h.stage=12;return;}
-        if(h.stage===12){const row=get("networkDeviceSelect_0"),detail=get("networkInfoValue_0_SIGNAL");if(!detail)return;if(!h.check(row.selected&&row.height>42&&row.height===row.parent.height&&Qt.colorEqual(row.color,Components.Colors.yellow)&&Qt.colorEqual(row.border.color,Components.Colors.magenta)&&Qt.colorEqual(get("networkDeviceStatus_0").color,Components.Colors.magenta)&&Qt.colorEqual(detail.color,Components.Colors.magenta),"complete expanded selected yellow/magenta including real information"))return;h.capture(row.parent,"network-row-selected",2);return;}
+        if(h.stage===12){const row=get("networkDeviceSelect_0"),detail=get("networkInfoValue_0_SIGNAL");if(!detail)return;if(!h.check(row.selected&&row.height>42&&row.height===row.parent.height&&get("networkDeviceDetailsDivider_0")?.visible&&get("networkDeviceDetailsDivider_0").y===41&&Qt.colorEqual(get("networkDeviceDetailsDivider_0").color,Components.Colors.magenta)&&Qt.colorEqual(row.color,Components.Colors.yellow)&&Qt.colorEqual(row.border.color,Components.Colors.magenta)&&Qt.colorEqual(get("networkDeviceStatus_0").color,Components.Colors.magenta)&&Qt.colorEqual(detail.color,Components.Colors.magenta),"complete expanded selected yellow/magenta including real information"))return;h.capture(row.parent,"network-row-selected",2);return;}
         if(h.stage===2){if(!h.check(h.click(btn)&&h.connects===1&&owner.pendingTarget===a&&icon.waiting&&icon.stateName==="strong","explicit compact satellite opens actual native action, measured tier remains while pending"))return;if(!h.check(icon.foregroundOverride.toString()==="#c74ec7"&&!btn.primaryGlowEnabled,"pending magenta single-source artwork"))return;h.firstPulse=icon.waitPulse;h.capture(icon,"satellite-pending-high",3);return;}
         if(h.stage===3){if(icon.waitPulse>.50)return;
             if(!h.check(icon.waiting&&icon.waitPulse<1&&icon.waitPulse>.3,"actual pending pulse changes rendered satellite opacity"))return;
@@ -76,7 +78,11 @@ ShellRoot{
         if(h.stage===400){const row=get("networkDeviceSelect_0");if(!h.check(row.selected&&Qt.colorEqual(row.border.color,Components.Colors.magenta)&&Qt.colorEqual(get("networkDeviceName_0").color,Components.Colors.magenta),"selected overrides changing connected tier"))return;if(!h.check(pointer.mouseClick(row,15,15,Qt.LeftButton,Qt.NoModifier,0),"deselect actual row"))return;const mode=get("networkMode_wifi");pointer.mouseMove(mode,mode.width/2,mode.height/2,0,Qt.NoButton,Qt.NoModifier);h.stage=40;return;}
         if(h.stage===40){const face=get("networkDeviceSelect_0"),name=get("networkDeviceName_0"),status=get("networkDeviceStatus_0");
             if(!h.check(icon.stateName==="low"&&icon.marks.length===3&&btn.width===h.mediumWidth&&!face.selected&&String(face.border.color)==="#ed981a"&&String(name.color)==="#ed981a"&&status.text==="CONNECTED"&&String(get("managedDefaultHeading").color)==="#ed981a","deselected connected lower tier restores dynamic identity"))return;
-            h.stage=41;return;}
+            const row=get("networkDeviceSelect_0");pointer.mouseMove(row,3,20,0,Qt.NoButton,Qt.NoModifier);h.stage=401;return;}
+        if(h.stage===401){const row=get("networkDeviceSelect_0");if(!h.check(row.hovered&&Qt.colorEqual(row.color,Components.Colors.yellow),"connected row hover before churn"))return;h.churnRow=row;h.churnCount=0;h.stage=402;return;}
+        if(h.stage===402){const row=get("networkDeviceSelect_0");if(!h.check(row===h.churnRow&&row.hovered&&!row.selected&&Qt.colorEqual(row.color,Components.Colors.yellow)&&Qt.colorEqual(row.border.color,Components.Colors.orange),"same stationary hover through refresh "+h.churnCount))return;
+            if(h.churnCount++<12){a.signalStrength=h.churnCount%2?.72:.34;source.wifiObservedNetworks=[a,b,c];owner.refreshRows();return;}
+            a.signalStrength=.34;h.stage=41;return;}
         if(h.stage===41){pointer.mouseMove(btn,btn.width/2,btn.height/2,0,Qt.NoButton,Qt.NoModifier);h.stage=42;return;}
         if(h.stage===42){if(!h.check(btn.disconnectHovered&&String(icon.foregroundOverride)==="#d16041"&&String(btn.border.color)==="#d16041"&&Qt.colorEqual(btn.color,Components.Colors.yellow)&&!icon.waiting,"actual pointer hover red, stable measured tier"))return;h.capture(btn,"satellite-disconnect-hover",43);return;}
         if(h.stage===43){if(!h.check(h.click(btn)&&h.disconnects===1&&!a.connected,"actual native disconnect click"))return;h.stage=44;return;}

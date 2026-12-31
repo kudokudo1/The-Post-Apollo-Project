@@ -392,10 +392,11 @@ Rectangle {
                     readonly property alias temperatureItem: hourTemperature
                     readonly property alias chanceItem: hourChance
                     Rectangle {
+                        objectName: "weather-forecast-divider"
                         visible: index>0
-                        x: 0
+                        x: ForecastRail.dividerOffset(parent.x,hourStrip.x)
                         y: 3
-                        width: 1
+                        width: 1.5
                         height: parent.height-5
                         color: Colors.cyan
                         opacity: 0.45
@@ -532,8 +533,10 @@ Rectangle {
                     readonly property alias temperatureItem: dayTemperature
                     readonly property alias chanceItem: dayChance
                     Rectangle {
+                        objectName: "weather-forecast-divider"
                         visible: index>0
-                        width: 1
+                        x: ForecastRail.dividerOffset(parent.x,dayStrip.x)
+                        width: 1.5
                         height: parent.height
                         color: Colors.magenta
                         opacity: 0.55

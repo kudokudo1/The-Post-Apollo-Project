@@ -34,19 +34,31 @@ ModeButton{
     // and text action. A native layer.effect creates an internal
     // ShaderEffectSource which Qt cannot safely drain with recycled rows.
     // A pure RGB-preserving safe blur is a sibling, not a second crisp face.
-    ArtworkHashGlow{
+    SafeGaussianBlur{
         objectName:"networkConnectionSatelliteHash"
-        anchors.fill:connectGlyph;z:-1;safeSource:connectGlyph
+        anchors.fill:connectGlyph;z:-1;safeSource:connectMask
+        transparentBorder:true
         requestedVisible:action.iconConnect&&action.visible&&action.inViewport&&!action.pressed
             &&GraphicsInfo.api!==GraphicsInfo.Software
         radius:action.actualPending?VisualLanguage.modeIconSelectedRadius:action.hovered?VisualLanguage.modeIconHoverRadius:VisualLanguage.modeIconIdleRadius
         samples:action.actualPending?VisualLanguage.modeIconSelectedSamples:action.hovered?VisualLanguage.modeIconHoverSamples:VisualLanguage.modeIconIdleSamples
         opacity:action.actualPending?VisualLanguage.modeIconSelectedOpacity:action.hovered?VisualLanguage.modeIconHoverOpacity:VisualLanguage.modeIconIdleOpacity
     }
+    Loader {
+        id:connectMask;objectName:"networkConnectionSatelliteMask";anchors.fill:connectGlyph;visible:false
+        sourceComponent:NetworkSatelliteIcon{
+            glyphSize:12;coreGlyphSize:14;slotSize:20;reserveStrongTier:true
+            stateName:ReadPolicy.signalTier(action.signalStrength)
+            mutedObservation:action.mutedObservation
+            opacity:connectGlyph.item?.waitPulse??1
+            overrideInk:true;foregroundOverride:action.satelliteGlow
+        }
+    }
     Loader{
         id:connectGlyph;anchors.centerIn:parent;visible:action.iconConnect
         sourceComponent:NetworkSatelliteIcon{
             objectName:action.satelliteObjectName
+            whiteWaves:true
             glyphSize:12;coreGlyphSize:14;slotSize:20;reserveStrongTier:true
             stateName:ReadPolicy.signalTier(action.signalStrength)
             mutedObservation:action.mutedObservation

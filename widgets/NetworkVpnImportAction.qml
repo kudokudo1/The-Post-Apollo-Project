@@ -63,6 +63,7 @@ Column {
         }
     }
     ModeButton {
+        id: importButton
         objectName: "networkImportSavedVpn"
         width: parent.width; height: 43
         labelText: "IMPORT SAVED\nVPN CONFIG"
@@ -70,12 +71,12 @@ Column {
         bordered: true
         enabled: root.available && !root.busy && !root.hold
         customArtwork: true
-        NetworkHashText {
-            anchors.centerIn: parent
-            text: "IMPORT SAVED\nVPN CONFIG"
-            font.pixelSize: 9
-            horizontalAlignment: Text.AlignHCenter
-            color: parent.labelColor
+        primaryGlowEnabled:false;labelGlowEnabled:false
+        idlePrimaryColor:Colors.blue
+        Item{
+            anchors.centerIn:parent;width:caption.implicitWidth;height:caption.implicitHeight
+            GohuText{id:caption;objectName:"networkImportSavedVpnLabel";anchors.fill:parent;text:importButton.labelText;font.pixelSize:9;horizontalAlignment:Text.AlignHCenter;color:importButton.primaryColor}
+            TextHashInkMask{objectName:"networkImportSavedVpnHash";anchors.fill:caption;z:-1;glyph:caption;markup:caption.text;ink:importButton.primaryGlowColor;glowActive:importButton.visible&&!importButton.pressed}
         }
         Accessible.name: "Import Saved VPN Configuration"
         onTriggered: root.begin()

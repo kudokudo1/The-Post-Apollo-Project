@@ -11,6 +11,7 @@ on:
       - 'tests/components/test_soul_new_canvas_preference_policy.cjs'
       - 'tests/components/*soul_new_canvas_defaults*'
       - 'tests/components/test_soul_new_canvas_preview_qt.py'
+      - 'tests/components/test_soul_new_canvas_paper_history_qt.py'
       - 'widgets/SoulCanvasDraftPreview.qml'
       - 'tests/fixtures/SoulCanvasNewDefaultsNative.qml'
       - '.github/workflows/soul-new-canvas-defaults-native.yml'
@@ -30,6 +31,7 @@ jobs:
           python -m pip install PySide6==6.10.1
       - run: python -B tests/components/test_soul_new_canvas_defaults_qt.py
       - run: python -B tests/components/test_soul_new_canvas_preview_qt.py
+      - run: python -B tests/components/test_soul_new_canvas_paper_history_qt.py
   native:
     runs-on: ubuntu-latest
     container: fedora:44
@@ -80,6 +82,7 @@ jobs:
           d=json.loads(Path(sys.argv[1]).read_text())
           assert d["version"]==1 and d["width"]==2480 and d["height"]==3508 and d["dpi"]==300 and d["guideOpacity"]==77
           assert d["guide"]["mode"]=="fixed" and d["paperColor"]=="#123456"
+          assert d["paperHistory"]==["#123456","#010107","#010106","#010105","#010104","#010103","#010102"]
           assert "name" not in d and "document" not in d and "artwork" not in d
           PY
           run_phase read

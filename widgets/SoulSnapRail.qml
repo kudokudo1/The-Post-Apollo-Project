@@ -34,13 +34,13 @@ Item{
                 width:root.draft.snapRail.history;height:groups.height;clip:true
                 Row{
                     anchors.left:parent.left;anchors.leftMargin:2;anchors.verticalCenter:parent.verticalCenter;spacing:2
-                    ResizeButton{
+                    HistoryStep{
                         objectName:"soulSnapUndo";direction:"left";width:root.side;height:width;labelPixelSize:Math.max(11,width-4)
                         decreaseAccentColor:Colors.red;available:!!root.viewport?.doc&&(!!root.viewport.doc.transformDraft||!!root.viewport.rasterJob||!!root.viewport.doc.nextHistoryEntry(true))
                         opacity:available?1:.38;Accessible.name:"Undo last canvas edit";activeFocusOnTab:available
                         onResizeRequested:root.viewport.undoEdit()
                     }
-                    ResizeButton{
+                    HistoryStep{
                         objectName:"soulSnapRedo";direction:"right";width:root.side;height:width;labelPixelSize:Math.max(11,width-4)
                         increaseAccentColor:Colors.green;available:!!root.viewport?.doc&&(!!root.viewport.doc.transformDraft||!!root.viewport.rasterJob||!!root.viewport.doc.nextHistoryEntry(false))
                         opacity:available?1:.38;Accessible.name:"Redo last canvas edit";activeFocusOnTab:available
@@ -61,7 +61,7 @@ Item{
                             ModeButton{
                                 id:button;required property int index;required property int modelData
                                 readonly property int mode:modelData
-                                readonly property string title:(["Off","Parallel lines","Hash grid","Diverging / radial lines","Concentric circles","Reserved 6","Arc through three points","Room / horizon perspective","Perspective vanishing grid"])[index]
+                                readonly property string title:(["Off","Parallel lines","Hash grid","Diverging / radial lines","Concentric circles","Reserved 6","Arc through three points","Room / horizon perspective","Point / perspective vanishing grid"])[index]
                                 objectName:"soulSnapMode_"+mode;width:root.side;height:width;bordered:true
                                 selected:root.selectedMode===mode;interactive:mode!==6;opacity:interactive?1:.32
                                 textOnly:true;labelFontSize:mode===1?Math.max(10,width-4):10;labelText:mode===1?"⏻":mode===6?String(mode):""
@@ -177,6 +177,12 @@ Item{
                 }
             }
         }
+    }
+    // Same quiet face and rim-only halo as adjacent mode tools. Directional
+    // red/green glyph identity remains, but never fills the backing itself.
+    component HistoryStep:ResizeButton{
+        washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false
+        pressedFillColor:Colors.magenta
     }
     component Divider:Item{
         id:divider

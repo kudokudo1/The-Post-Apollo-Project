@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'components/qmldir'
+      - 'components/WeatherForecastRailLayout.js'
+      - 'tests/weather/assert_forecast_divider_pixels.py'
       - 'components/WeatherCandidateArtwork.qml'
       - 'services/weather/WeatherCandidatePolicy.js'
       - 'services/weather/WeatherDataPolicy.js'
@@ -110,7 +112,7 @@ jobs:
           apt-get install -y --no-install-recommends \
             ca-certificates git quickshell qt6-qpa-plugins \
             qml6-module-qtquick-effects qml6-module-qtquick-dialogs \
-            qml6-module-qt5compat-graphicaleffects coreutils findutils
+            qml6-module-qt5compat-graphicaleffects coreutils findutils python3 python3-pil
       - uses: actions/checkout@v4
       - name: Native W15 original icons and center-aligned forecast at 520x300 and 440x275
         shell: bash
@@ -171,6 +173,8 @@ jobs:
           if grep -E 'W16_OVERVIEW_NATIVE_FAIL|Failed to load configuration|ReferenceError|TypeError|Cannot assign' "$work/native.log"; then
             exit 1
           fi
+      - name: Actual hourly and daily divider pixel witness
+        run: python3 tests/weather/assert_forecast_divider_pixels.py
       - name: Native W21 MAGICK Overview long-rail navigation and layout
         shell: bash
         run: |

@@ -11,6 +11,8 @@ ShellRoot {
  property int step:0
  property int ticks:0
  property bool busy:false
+ property real beforeCustom:0
+ property real beforeLauncher:0
  TestEvent{id:pointer}
  QtObject{id:cpuOwner;property bool menuOpen:false;function toggle(){menuOpen=!menuOpen}}
  QtObject{id:source
@@ -55,7 +57,9 @@ ShellRoot {
     if(h.step===6){if(!h.check(h.click(dock)&&window.menuOpen&&window.selectedMode==="ethernet","right-click selected wired remains actual mode"))return;cpuOwner.menuOpen=true;h.step++;return;}
     if(h.step===7){if(!h.check(h.paintOpen()&&same(wave.ink,Colors.magenta)&&same(h.get("networkEthernetPulse").color,Colors.magenta),"wired waveform/pulse/readout all selected"))return;console.info("NETWORK_WIRED_WIDTH",dock.width);h.capture(row,"network-ethernet-open",8);return;}
     if(h.step===8){const p=window.placementOwner,a=h.actualOrigin();if(!h.check(p.request(window.screen.name,Math.max(0,a.x-40),32),"existing custom position accepted"))return;h.step++;return;}
-    if(h.step===9){const p=window.placementOwner,old=p.left;row.spacing=20;if(!h.check(p.custom&&p.left===old&&p.top===Math.min(32,p.usableArea.height-p.footprint.height),"custom stays independent of moving dock"))return;if(!h.check(p.reset(),"explicit reset"))return;h.step++;return;}
+    if(h.step===9){const p=window.placementOwner;h.beforeCustom=p.left;h.beforeLauncher=window.launcherFace.x;row.spacing=20;h.step=91;return;}
+    if(h.step===91){const p=window.placementOwner;if(window.launcherFace.x===h.beforeLauncher)return; // layout must deliver the new actual launcher face before reset
+       if(!h.check(p.custom&&p.left===h.beforeCustom&&p.top===Math.min(32,p.usableArea.height-p.footprint.height),"custom stays independent of moving dock"))return;if(!h.check(p.reset(),"explicit reset from settled current launcher"))return;h.step=10;return;}
     if(h.step===10){const p=h.expected(),a=h.actualOrigin();if(!h.check(!window.placementOwner.custom&&a.x===p.x&&a.y===0,"reset follows current actual dock "+JSON.stringify(a)))return;console.info("NETWORK_DOCK_OPEN_NATIVE_PASS");Qt.quit();}
  }}
 }

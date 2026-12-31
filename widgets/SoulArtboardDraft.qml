@@ -1245,6 +1245,28 @@ QtObject{
         const histories=copy(strokeHistories),history=histories[b.id]??{undo:[],redo:[]};
         history.undo=history.undo.concat([{layerId:l.id,mark:copy(mark),sequence:++editSequence}]).slice(-64);history.redo=[];histories[b.id]=history;strokeHistories=histories;clearRegionRedos(b.id);wandWitness=null;return true;
     }
+    // Direct text creates one ordinary editable text record in its own
+    // layer, under the existing stable layer/text identities and history.
+    function editableTextHit(x,y,kind){
+        const b=selectedBoard;if(!b)return null;
+        for(const l of layerList(b).slice().reverse()){
+            if(!Folders.visible(b,l)||Folders.locked(b,l))continue;
+            const mark=l.content.slice().reverse().find(m=>m.tool===kind&&TextPolicy.hit(m,x,y));
+            if(mark)return {layerId:l.id,mark:copy(mark)};
+        }
+        return null;
+    }
+    function placeTextLayer(boardId,destinationId,x,y,recipe){
+        const b=selectedBoard,l=selectedLayer(b),stats=inkStats(b);
+        if(!b||b.id!==boardId||l?.id!==destinationId||maskEditing||printMark(b)||!canCreateArtworkLayer()||!TextPolicy.validRecipe(recipe)||recipe.tool!=="text"){notice="TEXT LAYER DESTINATION UNAVAILABLE OR EMPTY";return false;}
+        const p=strokePoint(x,y,b),serial=b.nextTextId??1,layerSerial=b.nextLayerId??2;
+        if(!p||serial>=1000000000||stats.strokes>=maxDocumentStrokes||stats.textChars+recipe.text.length>32768||stats.layers>=maxStrokeLayers){notice="TEXT DOCUMENT LIMIT";return false;}
+        const folder=b.selectedFolderId||(l?.folderId??""),mark=textRecord("text-"+serial,p[0],p[1],recipe);
+        const layer=newLayer(layerSerial,[mark]);layer.name="Text "+serial;if(folder)layer.folderId=folder;
+        const entry={kind:"layer-add",layer:copy(layer),index:layerList(b).length,selectedBefore:b.selectedLayerId??"layer-1",folderBefore:b.selectedFolderId??""};
+        if(!editLayers(record=>{if(Folders.folderLocked(record,folder)||record.nextLayerId!==layerSerial||(record.nextTextId??1)!==serial)return false;record.nextTextId=serial+1;record.nextLayerId++;record.layers=record.layers.concat([layer]);record.selectedLayerId=layer.id;record.selectedFolderId="";return true;}))return false;
+        pushArtworkHistory(b.id,entry);notice="EDITABLE TEXT LAYER CREATED";return true;
+    }
     function updateText(context,recipe){if(maskEditing){notice="RETURN TO ARTWORK BEFORE TEXT";return false;}
         const b=selectedBoard,l=selectedLayer(b);
         if(!b||!l||!context||context.boardId!==b.id||context.layerId!==l.id||Folders.locked(b,l)||!Folders.visible(b,l)||!TextPolicy.validRecipe(recipe)||pendingStroke||pendingGradient){notice="TEXT EDIT TARGET UNAVAILABLE";return false;}

@@ -8,3 +8,10 @@ function cellWidth(width,gap,columns) {
 function dayWidth(width,gap) {
     return cellWidth(width,gap,6)*2+gap;
 }
+
+// Thin translucent lines at fractional coordinates can vanish in Qt's
+// software scenegraph. Keep the shared boundary but align its paint to a
+// whole logical pixel. Both rows use the same global rail origin.
+function dividerOffset(cellX, railX) {
+    return Math.round(cellX+railX)-cellX-railX;
+}

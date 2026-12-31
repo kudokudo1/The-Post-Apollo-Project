@@ -6,7 +6,7 @@ c=S.begin({mode:2,angle:45,spacing:20},[45,55],100,100);assert.deepEqual(c.point
 let hash=S.begin({mode:3,x:.5,y:.5,spacing:20},[44,46],100,100);assert.deepEqual(hash.point,[50,50]);assert.deepEqual(S.project(hash,[48,90]),[50,90]);assert.deepEqual(S.project(hash,[79,80]),[50,80]);
 let radial=S.begin({mode:4,x:.5,y:.5,step:30},[50,50],100,100);const rp=S.project(radial,[70,60]);close((rp[1]-50)/(rp[0]-50),Math.tan(Math.PI/6));
 assert.deepEqual(S.project(null,[11.25,9.75]),[11.25,9.75]);assert.equal(S.begin({mode:1},[4,7],10,10),null);
-assert.deepEqual(S.calibrate(2,80,50,100,100,{spacing:32}),{angle:0,spacing:10});assert.deepEqual(S.calibrate(4,25,75,100,100,{step:30}),{x:.25,y:.75,step:30});assert.equal(S.calibrate(2,-1,0,100,100,{}),null);
+assert.deepEqual(S.calibrate(2,80,50,100,100,{spacing:32}),{angle:0,spacing:10});assert.deepEqual(S.calibrate(4,25,75,100,100,{step:30}),{x:.25,y:.75,step:30});assert.ok(S.calibrate(2,-1,0,100,100,{}));assert.equal(S.calibrate(2,-100000001,0,100,100,{}),null);
 assert.equal(S.guideSegments({mode:4,x:.5,y:.5,step:30},100,100,[0,0,100,100],1).length,12);
 assert.ok(S.guideSegments({mode:2,angle:90,spacing:4},1000000,1000000,[0,0,1000000,1000000],.01).length<=256);
 console.log("SOUL_SNAP_GEOMETRY_PASS actual calibrated line/ray projection, locked gesture, bounded visual geometry, Off identity");
@@ -25,3 +25,45 @@ const floor=S.guideSegments(room,100,100,[0,0,100,100],2),rows=floor.filter(s=>M
 assert.ok(rows.includes(35)&&rows.includes(100)&&rows.length>5);assert.ok(rows.at(-1)-rows.at(-2)>rows[2]-rows[1]);
 assert.ok(floor.length<256);assert.deepEqual(S.calibrate(9,23,42,100,100),{x:.23,y:.42});
 console.log("SOUL_ROOM_HORIZON_NATIVE_GEOMETRY_PASS");
+const guide=(mode,value)=>S.guideSegments({mode,...value},300,300,[0,0,300,300],1);
+const circleSaved={points:[[.5,.5],[.6,.5]]};
+const movingCenter=S.tentativeCalibration(5,[],[.35,.35],2,300,300,circleSaved);
+assert.deepEqual(movingCenter.points[0],[.35,.35]);assert.ok(guide(5,movingCenter).length>30);
+const movingRadius=S.tentativeCalibration(5,[[.35,.35]],[.55,.35],2,300,300,circleSaved);
+assert.deepEqual(movingRadius,S.calibrationValue(5,[[.35,.35],[.55,.35]],300,300));
+assert.notDeepEqual(guide(5,movingCenter),guide(5,movingRadius));
+const arcSaved={points:[[.25,.5],[.5,.25],[.75,.5]]};
+for(const [placed,hover] of [[[],[.2,.5]],[[[.2,.5]],[.5,.2]],[[[.2,.5],[.5,.2]],[.8,.5]]]){
+    const v=S.tentativeCalibration(7,placed,hover,3,300,300,arcSaved);
+    assert.ok(v&&guide(7,v).length>0);assert.deepEqual(v.points.slice(0,placed.length+1),placed.concat([hover]));
+}
+assert.equal(S.tentativeCalibration(7,[[.2,.5],[.5,.5]],[.8,.5],3,300,300,arcSaved),null);
+const manyPoints=[[.1,.1],[.9,.1],[.2,.6],[.8,.6],[.5,.5]];
+for(let i=0;i<manyPoints.length;i++){
+    const v=S.tentativeCalibration(8,manyPoints.slice(0,i),manyPoints[i],0,300,300,{points:[[.2,.2],[.8,.2]]});
+    assert.deepEqual(v.points,manyPoints.slice(0,i+1));assert.ok(guide(8,v).length>0);
+}
+assert.equal(S.distinctPerspectivePoint(manyPoints,[.1,.1],300,300),false);
+assert.ok(S.calibrationValue(8,[[.1,.5],[.5,.5],[.9,.5]],300,300)); // horizon points are legitimate
+const packed=Array.from({length:256},(_,i)=>[(i%16+1)/17,(Math.floor(i/16)+1)/17]);
+const crowded=S.calibrationValue(8,packed,300,300);assert.ok(crowded);
+assert.equal(S.distinctPerspectivePoint(packed,[0,0],300,300),false);
+const lines=guide(8,crowded);assert.ok(lines.length<=1024&&lines.length>=768);
+assert.ok(packed.every(p=>lines.some(s=>Math.hypot(s[0][0]-p[0]*300,s[0][1]-p[1]*300)<1e-5)));
+console.log("SOUL_SNAP_LIVE_PREVIEW_UNLIMITED_POINTS_PASS");
+assert.deepEqual(S.calibrationPoint(-50,120,100,100),[-.5,1.2]);
+for(const mode of [2,3,4,9])assert.ok(S.calibrate(mode,-50,40,100,100,{}));
+const offpageCircle={mode:5,points:[[-100,.5],[.5,.5]]};
+const clippedCircle=S.guideSegments(offpageCircle,300,300,[0,0,300,300],2);
+assert.ok(clippedCircle.length>0);
+assert.ok(clippedCircle.every(s=>s.every(p=>p.every(v=>Number.isFinite(v)&&v>=-1e-6&&v<=300+1e-6))));
+const offpageArc={mode:7,points:[[-.5,.6],[.5,.2],[1.5,.6]]};
+assert.ok(S.guideSegments(offpageArc,300,300,[0,0,300,300],1).length>0);
+const offpagePoint={mode:8,points:[[-.5,.5],[1.5,.5],[.5,-.5],[.5,1.5]]};
+assert.ok(S.guideSegments(offpagePoint,300,300,[0,0,300,300],1).length>0);
+const offpageRoom={mode:9,x:.5,y:-.25};
+assert.ok(S.guideSegments(offpageRoom,300,300,[0,0,300,300],1).length>0);
+const offpageStroke=S.begin(offpagePoint,[150,150],300,300);
+const offpageProjected=S.project(offpageStroke,[260,160]);assert.ok(offpageProjected.every(v=>v>=0&&v<=300));
+assert.equal(S.calibrationPoint(-100000001,0,100,100),null);
+console.log("SOUL_SNAP_OFFPAGE_LOGICAL_GEOMETRY_PASS");

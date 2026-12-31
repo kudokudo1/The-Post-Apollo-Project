@@ -210,7 +210,11 @@ assert network.count("layer.effect: DropShadow {") == 7  # six + Ethernet pulse
 assert network.count("color: networkDock.sampledGlowColor") == 6
 assert network.count("radius: networkDock.contentGlowRadius") == 6
 assert network.count("samples: networkDock.contentGlowSamples") == 6
-assert network.count("layer.enabled: networkDock.sourceLocalGlowAvailable") == 7
+assert network.count("layer.enabled: networkDock.idleLocalGlow") == 7
+assert "contentGlowEnabled: energized && sourceLocalGlowAvailable" in network
+assert "contentGlowSource: root" in network
+assert "trackArtworkGlowLocally: true" in network
+assert "readonly property bool idleLocalGlow: sourceLocalGlowAvailable && !energized" in network
 assert "GraphicsInfo.api !== GraphicsInfo.Software" in dock
 assert "opacity: networkDock.contentGlowOpacity" not in network
 assert "readonly property color sampledGlowColor: Qt.rgba(" in network

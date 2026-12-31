@@ -8,6 +8,7 @@ ShellRoot{
  property int stage:0;property int ticks:0;property int trashCount:0;property int restoreCount:0;property int burnCount:0
  readonly property string idA:"01000000-0000-4000-8000-000000000001"
  readonly property string idB:"02000000-0000-4000-8000-000000000002"
+ readonly property string idC:"03000000-0000-4000-8000-000000000003"
  readonly property var ip:({editable:true,method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false})
  property var records:[{id:idA,path:"/org/freedesktop/NetworkManager/Settings/1",version:"1",owner:":1.23",type:"wifi",name:"Exact A",ssid:"Fixture",active:false,autoconnect:true,priority:0,ipv4:ip,ipv6:ip},
  {id:idB,path:"/org/freedesktop/NetworkManager/Settings/2",version:"2",owner:":1.23",type:"wifi",name:"Exact B",ssid:"Fixture",active:false,autoconnect:false,priority:0,ipv4:ip,ipv6:ip}]
@@ -58,6 +59,14 @@ ShellRoot{
   if(h.stage===16){if(!h.check(h.click(get("networkProfilesBack")),"back from Trash"))return;h.stage++;return;}
   if(h.stage===17){if(!h.check(h.click(get("networkProfilesBack")),"back to nearby observations"))return;ap.nmSettings=[{uuid:h.idB}];h.stage++;return;}
   if(h.stage===18){const t=get("networkDeviceTrash_0");if(!t)return;if(!h.check(h.click(t),"single exact profile recycle click"))return;h.stage++;return;}
-  if(h.stage===19){if(h.trashCount!==3)return;if(!h.check(h.quarantined.length===1&&h.quarantined[0].id===h.idB&&h.records.length===0&&h.burnCount===1&&source.wifiObservedNetworks.includes(ap),"one explicit recoverable Trash click, no needless confirmation menu; physical AP remains"))return;console.info("NETWORK_PROFILE_TRASH_NATIVE_PASS");Qt.quit();}
+  if(h.stage===19){if(h.trashCount!==3)return;if(!h.check(h.quarantined.length===1&&h.quarantined[0].id===h.idB&&h.records.length===0&&h.burnCount===1&&source.wifiObservedNetworks.includes(ap),"one explicit recoverable Trash click, no needless confirmation menu; physical AP remains"))return;ap.nmSettings=[];ap.known=false;h.stage=20;return;}
+  if(h.stage===20){const b=get("networkDeviceBurn_0");if(!h.check(b&&b.available&&h.click(b)&&h.burnCount===1,"same dashboard flame remains available after exact Trash and native UUID disappears"))return;h.stage=21;return;}
+  if(h.stage===21){const b=get("networkDeviceBurn_0");if(!b.burnArmedState)return;if(!h.check(network.burnCandidate?.id===h.idB&&network.burnCandidate?.trashState==="TRASHED","fresh exact trashed receipt arms same flame"))return;h.stage=22;return;}
+  if(h.stage===22){h.stage=23;return;}
+  if(h.stage===23){const b=get("networkDeviceBurn_0");if(!h.check(h.click(b)&&h.burnCount===2&&h.quarantined.length===0&&h.records.length===0&&source.wifiObservedNetworks.includes(ap),"same dashboard flame burns exact quarantined profile only after deliberate second click"))return;h.records=[{id:h.idC,path:"/org/freedesktop/NetworkManager/Settings/3",version:"1",owner:":1.23",type:"wifi",name:"Exact C",ssid:"Fixture",active:false,autoconnect:true,priority:0,ipv4:h.ip,ipv6:h.ip}];ap.nmSettings=[{uuid:h.idC}];ap.known=true;h.stage=24;return;}
+  if(h.stage===24){const t=get("networkDeviceTrash_0");if(!h.check(t.available&&h.click(t),"another exact dashboard Trash"))return;h.stage=25;return;}
+  if(h.stage===25){if(h.trashCount!==4)return;ap.nmSettings=[];ap.known=false;h.stage=26;return;}
+  if(h.stage===26){const b=get("networkDeviceBurn_0");if(!h.check(b.available&&(b.acceptedButtons&Qt.RightButton)&&pointer.mouseClick(b,b.width/2,b.height/2,Qt.RightButton,Qt.NoModifier,0),"same flame accepts deliberate right click with exact trashed witness"))return;h.stage=27;return;}
+  if(h.stage===27){if(h.burnCount!==3)return;if(!h.check(h.quarantined.length===0&&h.records.length===0&&source.wifiObservedNetworks.includes(ap),"right click resolves and burns exact quarantined UUID only"))return;console.info("NETWORK_PROFILE_TRASH_NATIVE_PASS");Qt.quit();}
  }}
 }

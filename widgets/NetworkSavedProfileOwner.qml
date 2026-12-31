@@ -31,6 +31,14 @@ Item {
         else worker.running=true
         return true
     }
+    // A Connect helper may restore a row through the same native quarantine
+    // owner. Adopt only a verified exact prior cache receipt; this is not a
+    // writer or permission to activate the profile.
+    function observeRestored(previous,profile){
+        if(busy||!previous||!profile||profile.id!==previous.id||profile.path!==previous.path||profile.owner!==previous.owner||typeof profile.version!=="string"||profile.version===previous.version||profile.trashState)return false;
+        if(!trashedProfiles.some(r=>r.id===previous.id&&r.path===previous.path&&r.owner===previous.owner&&r.version===previous.version))return false;
+        trashedProfiles=trashedProfiles.filter(r=>r.id!==previous.id);profiles=profiles.filter(r=>r.id!==previous.id).concat([profile]);return true;
+    }
     function readTrash(){return submit({action:"list-trash"})}
     function read(type){return submit({action:"list",type:type})}
     function readProxy(row){return !!row&&submit({action:"read-proxy",owner:row.owner,path:row.path,id:row.id,version:row.version})}

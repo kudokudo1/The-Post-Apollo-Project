@@ -62,7 +62,8 @@ ShellRoot{
             h.reveal(choice);h.stage++;return;}
         if(h.stage===4){const selected=h.click(get("networkBurnProfile_1"));if(!h.check(selected&&network.burnCandidate?.id===h.a2&&h.deletes.length===0,"select exact second profile"))return;h.reveal(burn0);h.stage++;return;}
         if(h.stage===5){if(!burn0.burnArmedState)return;h.stage=51;return;}
-        if(h.stage===51){if(!burn0.burnArmedState)return;if(!h.check(h.click(burn0)&&h.deletes.length===1&&h.deletes[0]===h.a2&&h.records.some(r=>r.id===h.a)&&h.records.some(r=>r.id===h.b)&&source.wifiObservedNetworks.includes(one),"confirm forget exact profile only; observed physical network remains"))return;h.stage=6;return;}
+        if(h.stage===51){if(!burn0.burnArmedState)return;h.stage=52;return;}
+        if(h.stage===52){if(!burn0.burnArmedState)return;if(!h.check(h.click(burn0)&&h.deletes.length===1&&h.deletes[0]===h.a2&&h.records.some(r=>r.id===h.a)&&h.records.some(r=>r.id===h.b)&&source.wifiObservedNetworks.includes(one),"confirm forget exact profile only; observed physical network remains"))return;h.stage=6;return;}
         if(h.stage===6){if(!burn1)return;h.reveal(burn1);h.stage++;return;}
         if(h.stage===7){if(!h.check(h.click(burn1)&&h.reads===2&&network.burnCandidate?.id===h.b,"active row exact burn review"))return;h.stage++;return;}
         if(h.stage===8){if(!h.check(!burn1.burnArmedState&&h.deletes.length===1,"active profile must not burn"))return;
@@ -70,7 +71,8 @@ ShellRoot{
         if(h.stage===9){if(!h.check(h.click(get("networkDeviceAction_1"))&&h.connectionCalls===1&&!two.connected,"explicit separate disconnect only"))return;h.reveal(get("networkBurnRefresh"));h.stage++;return;}
         if(h.stage===10){if(!h.check(h.click(get("networkBurnRefresh"))&&h.reads===3&&network.burnCandidate?.version==="6"&&h.deletes.length===1,"fresh inactive receipt after disconnect"))return;h.reveal(burn1);h.stage++;return;}
         if(h.stage===11){if(!burn1.burnArmedState)return;h.stage=111;return;}
-        if(h.stage===111){if(!h.check(h.click(burn1)&&h.deletes.length===2&&h.deletes[1]===h.b&&h.connectionCalls===1&&h.records.length===1,"only intended previously active B removed after explicit disconnect and review"))return;h.stage=12;return;}
+        if(h.stage===111){h.stage=112;return;}
+        if(h.stage===112){if(!h.check(h.click(burn1)&&h.deletes.length===2&&h.deletes[1]===h.b&&h.connectionCalls===1&&h.records.length===1,"only intended previously active B removed after explicit disconnect and review"))return;h.stage=12;return;}
         if(h.stage===12){const u=get("networkDeviceBurn_2");if(!u)return;h.reveal(u);h.stage++;return;}
         if(h.stage===13){const u=get("networkDeviceBurn_2");if(!h.check(u&&!u.available&&h.click(u)&&h.reads===3&&h.deletes.length===2,"unsaved nearby network cannot burn, no fake disappearance"))return;h.reveal(burn0);h.stage=130;return;}
         if(h.stage===130){if(!h.check(h.click(burn0),"unique exact row first flame click"))return;h.stage=131;return;}

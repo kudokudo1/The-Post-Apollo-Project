@@ -131,12 +131,13 @@ test("unified launcher preserves one observer and exact current Wi-Fi action own
     const source=fs.readFileSync(path.join(root,"modules/NetworkWifiActions.qml"),"utf8");
     const a=source.indexOf("    function validTarget("),z=source.indexOf("    function finish(",a);
     const enums={Open:0,Owe:1,WpaPsk:2,Wpa2Psk:3,Sae:4,Wpa2Eap:5,Unknown:6};
-    const owner=new Function("NM",`let contextActive=true,radioEnabled=true,radioPending=false,pendingTarget=null;
+    const owner=new Function("NM",`let contextActive=true,radioEnabled=true,radioPending=false,pendingTarget=null,requireProfileAdmission=false;
       const isCachedLive=()=>false;
       const device={},other={};let networks=[];
+      ${source.slice(source.indexOf("    function securityKey("),source.indexOf("    function validAdmissionTarget("))}
       ${source.slice(a,z)}
       return {canRequest,device,other,setRows(v){networks=v},setContext(v){contextActive=v},
-        setEnabled(v){radioEnabled=v},setPending(v){pendingTarget=v},setRadioPending(v){radioPending=v}};`)({WifiSecurityType:enums});
+        setEnabled(v){radioEnabled=v},setAdmission(v){requireProfileAdmission=v},setPending(v){pendingTarget=v},setRadioPending(v){radioPending=v}};`)({WifiSecurityType:enums});
     const saved={device:owner.device,known:true,connected:false,stateChanging:false,connect(){},disconnect(){}};
     const open={...saved,known:false,security:enums.Open};
     const psk={...saved,known:false,security:enums.Wpa2Psk,connectWithPsk(){}};
@@ -146,13 +147,16 @@ test("unified launcher preserves one observer and exact current Wi-Fi action own
     owner.setRows([saved,open,psk,advanced,wrongDevice,noNativePsk]);
     assert.equal(owner.canRequest(saved),true);assert.equal(owner.canRequest(open),true);assert.equal(owner.canRequest(psk),true);
     for(const n of [advanced,wrongDevice,noNativePsk,{...saved}])assert.equal(owner.canRequest(n),false);
+    owner.setAdmission(true);assert.equal(owner.canRequest(advanced),true);owner.setAdmission(false);
     saved.stateChanging=true;assert.equal(owner.canRequest(saved),false);saved.stateChanging=false;
     owner.setContext(false);assert.equal(owner.canRequest(saved),false);owner.setContext(true);
     owner.setEnabled(false);assert.equal(owner.canRequest(saved),false);owner.setEnabled(true);
     owner.setPending(saved);assert.equal(owner.canRequest(saved),false);assert.equal(owner.canRequest(open),true);owner.setPending(null);
     owner.setRadioPending(true);assert.equal(owner.canRequest(saved),false);
     assert.match(source,/network\.connectWithPsk\(value\)/);
-    assert.doesNotMatch(source,/Process\s*\{|execDetached|console\.|FileView\s*\{/);
+    assert.equal((source.match(/\bProcess\s*\{/g)||[]).length,1);
+    assert.match(source,/command:\["\/usr\/bin\/python3","-B",Quickshell\.shellPath\("scripts\/network\/wifi_profiles\.py"\)\]/);
+    assert.doesNotMatch(source,/execDetached|console\.|FileView\s*\{/);
 });
 
 test("native carrier and per-adapter Bluetooth identity are retained",()=>{

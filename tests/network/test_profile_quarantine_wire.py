@@ -14,11 +14,12 @@ from test_wifi_profiles import p, profile, PATH, UUID
 from gi.repository import Gio, GLib
 
 SECRET="fixture-never-read-secret"
+ACTIVE="/org/freedesktop/NetworkManager/ActiveConnection/1"
 
 def serve():
     bus=Gio.bus_get_sync(Gio.BusType.SYSTEM,None)
     bus.call_sync("org.freedesktop.DBus","/org/freedesktop/DBus","org.freedesktop.DBus","RequestName",GLib.Variant("(su)",(p.NM_NAME,0)),GLib.VariantType.new("(u)"),Gio.DBusCallFlags.NONE,2000,None)
-    state={"settings":profile(),"version":42,"exists":True,"secret":SECRET}
+    state={"settings":profile(),"version":42,"exists":True,"secret":SECRET,"active":False}
     original=p.digest(state["settings"])
     def methods(conn,sender,path,interface,name,args,inv):
         try:
@@ -34,8 +35,13 @@ def serve():
                 if p.marker(data):
                     assert p.value(data["connection"],"interface-name").startswith("pa-trash-") and flags==97 and p.marker(data)["autoconnect"] is True and p.value(data["connection"],"autoconnect")==False
                 else:
-                    assert not p.value(data["connection"],"interface-name") and flags==65 and p.digest(data)==original and p.value(data["connection"],"autoconnect",True)
+                    assert not p.value(data["connection"],"interface-name") and flags==(97 if state["version"]==45 else 65) and p.digest(data)==original and p.value(data["connection"],"autoconnect",True)
                 state["settings"]=data;state["version"]+=1;out=GLib.Variant("(a{sv})",({},))
+            elif name=="ActivateConnection":
+                assert args.unpack()==(PATH,DEVICE,"/") and state["version"]==46 and not state["active"] and not p.marker(state["settings"])
+                state["active"]=True;out=GLib.Variant("(o)",(ACTIVE,))
+            elif name=="DeactivateConnection":
+                assert args.unpack()==(ACTIVE,) and state["active"];state["active"]=False;out=GLib.Variant("()",())
             elif name=="Delete":
                 assert state["exists"] and p.marker(state["settings"]) and state["secret"]==SECRET
                 state["exists"]=False;out=GLib.Variant("()",())
@@ -45,15 +51,18 @@ def serve():
             inv.return_dbus_error("org.freedesktop.NetworkManager.TestRefused","Synthetic wire assertion refused")
     def properties(conn,sender,path,interface,name):
         if name=="VersionId":return GLib.Variant("t",state["version"])
-        if name=="ActiveConnections":return GLib.Variant("ao",[])
+        if name=="ActiveConnections":return GLib.Variant("ao",[ACTIVE] if state["active"] else [])
         if name in {"WirelessEnabled","WirelessHardwareEnabled","Managed"}:return GLib.Variant("b",True)
         if name=="DeviceType":return GLib.Variant("u",2)
         if name=="Interface":return GLib.Variant("s","fixture")
-        if name=="ActiveConnection":return GLib.Variant("o","/")
+        if name=="ActiveConnection":return GLib.Variant("o",ACTIVE if state["active"] else "/")
+        if name=="Connection":return GLib.Variant("o",PATH)
+        if name=="State":return GLib.Variant("u",2 if state["active"] else 4)
     objects=[
-      (p.ROOT,iface(p.NM_NAME,method("GetDevices",(),("ao",)),prop("ActiveConnections","ao")+prop("WirelessEnabled","b")+prop("WirelessHardwareEnabled","b"))),
+      (p.ROOT,iface(p.NM_NAME,method("GetDevices",(),("ao",))+method("ActivateConnection",("o","o","o"),("o",))+method("DeactivateConnection",("o",)),prop("ActiveConnections","ao")+prop("WirelessEnabled","b")+prop("WirelessHardwareEnabled","b"))),
       (p.ROOT+"/Settings",iface(p.SETTINGS,method("ListConnections",(),("ao",)))),
       (DEVICE,iface(p.NM_NAME+".Device",props=prop("DeviceType","u")+prop("Managed","b")+prop("Interface","s")+prop("ActiveConnection","o"))),
+      (ACTIVE,iface(p.NM_NAME+".Connection.Active",props=prop("Connection","o")+prop("State","u"))),
       (PATH,iface(p.CONNECTION,method("GetSettings",(),("a{sa{sv}}",))+method("Update2",("a{sa{sv}}","u","a{sv}"),("a{sv}",))+method("Delete"),prop("VersionId","t")))]
     for path,info in objects:bus.register_object(path,info,methods,properties,None)
     print("READY",flush=True);GLib.MainLoop().run()
@@ -83,6 +92,15 @@ def harness():
             assert not cli({"action":"activate","device":DEVICE,**{k:trashed["profile"][k] for k in ("id","version","owner","path")}})["ok"]
             restore=action("restore",cold["trashedProfiles"][0]);assert restore["ok"] and restore["profile"]["version"]=="44" and restore["profile"]["autoconnect"]
             second=action("trash",inventory()["profiles"][0]);assert second["ok"]
+            plan=cli({"action":"plan-wifi-connect","ssid":"Synthetic lab","deviceName":"fixture","security":"personal","profileIds":[]})
+            assert plan["ok"] and plan["route"]=="restore" and plan["profile"]["id"]==UUID and plan["device"]==DEVICE
+            exact=action("restore-for-connect",plan["profile"])
+            assert exact["ok"] and exact["profile"]["version"]=="46" and not exact["profile"]["active"] and exact["profile"]["autoconnect"]
+            assert not inventory()["trashedProfiles"]
+            connected=cli({"action":"activate","device":plan["device"],**{k:exact["profile"][k] for k in ("id","version","owner","path")}})
+            assert connected["ok"] and connected["profile"]["active"] and connected["profile"]["id"]==UUID
+            disconnected=action("disconnect",connected["profile"]);assert disconnected["ok"] and not disconnected["profile"]["active"]
+            assert action("trash",disconnected["profile"])["ok"]
             assert action("burn-trashed",inventory()["trashedProfiles"][0])["ok"]
             assert not inventory()["profiles"] and not inventory()["trashedProfiles"]
             assert SECRET not in pathlib.Path(data,"post-apollo-network-trash","receipts-v1.json").read_text()

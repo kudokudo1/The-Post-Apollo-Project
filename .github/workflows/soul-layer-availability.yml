@@ -14,6 +14,7 @@ on:
       - 'widgets/SoulArtboardViewport.qml'
       - 'tests/components/*soul_layer_availability*'
       - 'tests/components/*soul_pane6_choice_row*'
+      - 'tests/components/*soul_pane6_list_padding*'
       - 'tests/components/test_soul_shortcut_policy.cjs'
       - '.github/workflows/soul-layer-availability.yml'
 permissions:
@@ -34,3 +35,4 @@ jobs:
       - run: node tests/components/test_soul_shortcut_policy.cjs
       - run: python -B tests/components/test_soul_layer_availability_qt.py
       - run: python -B tests/components/test_soul_pane6_choice_row_qt.py
+      - run: python -B tests/components/test_soul_pane6_list_padding_qt.py

@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import Quickshell
 import Quickshell.Wayland
+import qs.components as Components
 import "widgets/hub"
 import "widgets/tasks"
 import "services/projects"
@@ -10,6 +11,7 @@ ShellRoot {
     property int phase:0
     property int ticks:0
     property bool inTick:false
+    property bool capturing:false
     property double clickAt:0
     property bool originalDone:false
     property string secondId:""
@@ -35,7 +37,7 @@ ShellRoot {
         ApolloHubTodoMini {
             id:mini
             width:parent.width;height:320
-            todoStore:bridge;todoSnapshot:bridge.snapshot;taskScrollbarEnabled:true
+            todoStore:bridge;todoSnapshot:bridge.snapshot;taskScrollbarEnabled:true;fullSelectedTaskFace:true
             selectedTaskId:details.selectedTaskId
             onTaskSelected: taskId=>{details.chooseTask(taskId);if(details.selectedTaskId===taskId)frame.forceActiveFocus()}
         }
@@ -64,7 +66,7 @@ ShellRoot {
         onTriggered:{
             // TestEvent may pump the event loop; never reenter a pointer/key
             // phase while a larger delegate refresh is being dispatched.
-            if(root.inTick)return;
+            if(root.inTick||root.capturing)return;
             root.inTick=true;
             try {
             if(++root.ticks>900||bridge.failed){root.fail("timeout/writer "+root.phase+" "+bridge.snapshot.error);return;}
@@ -77,10 +79,14 @@ ShellRoot {
                 if(!root.click("taskSelect_t1"))return;
                 if(details.selectedTaskId!=="t1"||bridge.revision!==1||root.row("t1").done!==root.originalDone){root.fail("selection mutated completion or did not select");return;}
                 root.secondId=String(mini.entries.find(x=>x.id!=="t1").id);
-                root.phase=1;
+                const face=root.find(mini,"taskSelectedFace_t1"),outline=root.find(mini,"taskSelectedOutline_t1"),title=root.find(mini,"taskSelectionTitle_t1"),target=root.find(mini,"taskSelect_t1");
+                if(!face||!outline||!title||!target||face.color!==Components.Colors.yellow||face.radius!==0||outline.radius!==0||outline.border.color!==Components.Colors.magenta||outline.border.width!==1||outline.width!==face.width||face.width<=target.width||title.color!==Components.Colors.magenta){root.fail("actual whole selected face color and geometry");return;}
+                root.capturing=true;
+                if(!face.parent.grabToImage(img=>{if(!img.saveToFile(Quickshell.env("PA_TASK_CAPTURE_DIR")+"/selected-task-row.png")){root.fail("selected row capture");return;}root.capturing=false;root.phase=1;})){root.fail("selected row capture unavailable");return;}
+
             }else if(root.phase===1){
                 if(!root.click("taskSelect_"+root.secondId))return;
-                if(details.selectedTaskId!==root.secondId||bridge.revision!==1){root.fail("second selection");return;}
+                if(details.selectedTaskId!==root.secondId||bridge.revision!==1||root.find(mini,"taskSelectedFace_t1")||!root.find(mini,"taskSelectedFace_"+root.secondId)){root.fail("second selection and actual moving highlight");return;}
                 details.priorityDraft=details.priorityDraft==="urgent"?"high":"urgent";
                 if(!root.click("taskSelect_t1")||details.selectedTaskId!==root.secondId){root.fail("dirty detail discarded");return;}
                 details.resetDraft();

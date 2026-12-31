@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 from PIL import Image
 import xml.etree.ElementTree as ET
+import itertools
 
 def counts(path, bounds, predicate):
     im=Image.open(path).convert("RGB")
@@ -26,6 +27,17 @@ for name in ("weather-hub-normal.png","weather-hub-compact.png","weather-hub-com
     def aqi_moderate_ink(r,g,b): return abs(r-242)<=15 and abs(g-190)<=15 and abs(b-78)<=15
     assert counts(out/name,(0,90,min(60,w),145),aqi_moderate_ink)>4,(name,"wind label status")
     assert counts(out/name,(50,220,min(130,w),310),aqi_moderate_ink)>4,(name,"PM label status")
+    # Real PM underline is continuous across both colored label fragments.
+    bright=im.convert("RGB")
+    underline=[]
+    for y in range(230,min(315,h)):
+        xs=[x for x in range(55,min(140,w)) if max(bright.getpixel((x,y)))>110]
+        run=max((len(list(g)) for _,g in itertools.groupby(enumerate(xs),lambda z:z[0]-z[1])),default=0)
+        if run>=40:underline.append(y)
+    assert len(underline)>=2,(name,"joined PM label underlines")
+    def unit_green(r,g,b): return abs(r-158)<=15 and abs(g-206)<=15 and abs(b-106)<=15
+    assert counts(out/name,(180,235,min(240,w),305),unit_green)>6,(name,"green unit lettering")
+    assert counts(out/name,(0,90,17,130),aqi_moderate_ink)>3,(name,"direction arrow pixels")
     # Six actual distinct lower panels, each with its own warm forecast
     # temperature text. Their strip sits immediately above the receipt footer.
     for i in range(6):
@@ -52,4 +64,10 @@ for value in (0,100):
     assert h==11 and im.getpixel((0,h//2))==(85,207,202,255), (value,im.getpixel((0,h//2)))
     assert im.getpixel((1,h//2))[3]==0 and im.getpixel((w-2,h//2))[3]==0,value
     assert im.getpixel((w//2,h//2))==((237,152,26,255) if value==100 else (0,0,0,0)), (value,im.getpixel((w//2,h//2)))
+for value in (0,100):
+    im=Image.open(out/f"weather-forecast-humidity-{value}.png").convert("RGBA")
+    w,h=im.size
+    assert h==9 and im.getpixel((0,h//2))==(85,207,202,255),(value,im.size)
+    assert im.getpixel((1,h//2))[3]==0 and im.getpixel((w-2,h//2))[3]==0,value
+    assert im.getpixel((w//2,h//2))==((237,152,26,255) if value==100 else (0,0,0,0)),(value,im.getpixel((w//2,h//2)))
 print("WEATHER_NOTIFICATION_ACTUAL_PIXELS_PASS")

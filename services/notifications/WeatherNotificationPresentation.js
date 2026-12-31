@@ -22,7 +22,7 @@ function forecastRows(text,allowAirQuality=false) {
         const temp=number(row.temperatureF,-120,140),code=number(row.weatherCode,100,399,true);
         if(temp===null&&code===null)return [];
         prior=row.date+row.time;
-        out.push({date:row.date,time:row.time,condition:label(row.condition),temperatureF:temp,weatherCode:code,aqi:allowAirQuality?number(row.aqi,0,500):null,cloudCover:number(row.cloudCover,0,100),uvIndex:number(row.uvIndex,0,20),solar:choice(row.solar,["day","dawn","dusk","night"]),moonPhase:choice(row.moonPhase,["new","waxing-crescent","first-quarter","waxing-gibbous","full","waning-gibbous","last-quarter","waning-crescent"])});
+        out.push({date:row.date,time:row.time,condition:label(row.condition),temperatureF:temp,weatherCode:code,humidity:number(row.humidity,0,100),aqi:allowAirQuality?number(row.aqi,0,500):null,cloudCover:number(row.cloudCover,0,100),uvIndex:number(row.uvIndex,0,20),solar:choice(row.solar,["day","dawn","dusk","night"]),moonPhase:choice(row.moonPhase,["new","waxing-crescent","first-quarter","waxing-gibbous","full","waning-gibbous","last-quarter","waning-crescent"])});
     }
     return out;
 }
@@ -47,6 +47,7 @@ function describe(sourceId,category,context,metrics) {
             ozone:aqi===null||!validUtc(context.aqiObservedAtUtc)?null:number(metrics.ozone,0,1000000),
             nitrogenDioxide:aqi===null||!validUtc(context.aqiObservedAtUtc)?null:number(metrics.nitrogenDioxide,0,1000000),
             carbonMonoxide:aqi===null||!validUtc(context.aqiObservedAtUtc)?null:number(metrics.carbonMonoxide,0,1000000),
+            dust:aqi===null||!validUtc(context.aqiObservedAtUtc)?null:number(metrics.dust,0,1000000),
             observedAt:typeof context.observedAtUtc==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(context.observedAtUtc)?context.observedAtUtc:""};
     }
     if(sourceId==="weather-station"&&event==="aqi-unhealthy-transition"){

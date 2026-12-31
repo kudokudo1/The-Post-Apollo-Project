@@ -877,3 +877,5 @@ console.log("Weather data policy contracts: PASS");
 const fullAir=context.parseAirQualityHourlyForecast({time:Array.from({length:12},(_,i)=>"2026-12-31T"+String(i).padStart(2,"0")+":00"),us_aqi:Array.from({length:12},(_,i)=>i+10)},12);
 assert.equal(fullAir.length,12);assert.equal(fullAir[9].aqi,19);
 assert.equal(context.parseAirQualityForecast({time:fullAir.map(r=>r.time),us_aqi:fullAir.map(r=>r.aqi)},12).length,6);
+
+for(const [d,angle] of [["N",0],["NE",45],["E",90],["SE",135],["S",180],["SW",225],["W",270],["NW",315],["NNW",337.5],["",null],["--",null],["unknown",null]])assert.equal(context.windBearing(d),angle);

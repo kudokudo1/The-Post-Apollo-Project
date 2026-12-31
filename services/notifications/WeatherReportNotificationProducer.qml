@@ -70,7 +70,7 @@ Scope {
         if(previousIndex>=0&&record.aqi===null){
             const previous=NotificationsService.notifications.get(previousIndex),old=previous.metrics||{},ctx=previous.context||{};
             if(old.aqi!==null&&old.aqi!==undefined&&ctx.aqiObservedAtUtc){
-                record.aqi=old.aqi;record.aqiLabel=old.aqiLabel;record.pm25=old.pm25;record.pm10=old.pm10;record.ozone=old.ozone??null;record.nitrogenDioxide=old.nitrogenDioxide??null;record.carbonMonoxide=old.carbonMonoxide??null;record.aqiObservedAtUtc=ctx.aqiObservedAtUtc;
+                record.aqi=old.aqi;record.aqiLabel=old.aqiLabel;record.pm25=old.pm25;record.pm10=old.pm10;record.ozone=old.ozone??null;record.nitrogenDioxide=old.nitrogenDioxide??null;record.carbonMonoxide=old.carbonMonoxide??null;record.dust=old.dust??null;record.aqiObservedAtUtc=ctx.aqiObservedAtUtc;
             }
         }
         publishRecord(record,id,day,"automatic");
@@ -85,7 +85,7 @@ Scope {
         const forecastAir=WeatherReportPolicy.matchAirQualityForecast(weatherService,now,WeatherReportPolicy.forecastRows(weatherService,now));
         const forecasts=forecastAir.rows.map(row=>{
             const state=WeatherCyclePolicy.forecast(row.date,row.sourceTime,weatherService.dailyForecast);
-            return {date:row.date,time:row.time,condition:row.condition,temperatureF:row.temperatureF,weatherCode:row.weatherCode,cloudCover:row.cloudCover,uvIndex:row.uvIndex,solar:state.solar,moonPhase:state.moonPhase,aqi:row.aqi??null};
+            return {date:row.date,time:row.time,condition:row.condition,temperatureF:row.temperatureF,weatherCode:row.weatherCode,humidity:row.humidity,cloudCover:row.cloudCover,uvIndex:row.uvIndex,solar:state.solar,moonPhase:state.moonPhase,aqi:row.aqi??null};
         });
         const payload={
             "id": id,
@@ -112,7 +112,7 @@ Scope {
                 "aqiLabel": record.aqiLabel,
                 "pm25": record.pm25,
                 "pm10": record.pm10,
-                "ozone":record.ozone,"nitrogenDioxide":record.nitrogenDioxide,"carbonMonoxide":record.carbonMonoxide,
+                "ozone":record.ozone,"nitrogenDioxide":record.nitrogenDioxide,"carbonMonoxide":record.carbonMonoxide,"dust":record.dust,
                 "forecastJson": JSON.stringify(forecasts)
             },
             "context": {

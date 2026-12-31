@@ -91,10 +91,7 @@ Rectangle {
             ? "⚡︎" : (state.icon || "?");
     }
     function windAngle(direction) {
-        const dirs=["N","NNE","NE","ENE","E","ESE","SE","SSE",
-                    "S","SSW","SW","WSW","W","WNW","NW","NNW"];
-        const at=dirs.indexOf(String(direction||"").toUpperCase());
-        return at<0 ? 0 : at*22.5;
+        return WeatherDataPolicy.windBearing(direction)??0;
     }
     readonly property var telemetry: [
         {key:"aqi",label:"AIR QUALITY",color:Colors.magenta,

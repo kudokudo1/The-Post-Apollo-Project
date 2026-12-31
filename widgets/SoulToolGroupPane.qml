@@ -64,8 +64,10 @@ Item{
             Readback{visible:!root.slidersOnly&&root.key==="1:7"&&!root.doc.activeRegion;text:"Select artwork first"}
             Readback{visible:!root.slidersOnly&&root.key==="3:0";text:"Select visible artwork · topmost pixel"}
             Readback{visible:!root.slidersOnly&&root.key==="3:6";text:"Drag to pan"}
-            Readback{visible:!root.slidersOnly&&root.key==="3:7";text:"Visible artwork RGBA"}
-            Readback{visible:!root.slidersOnly&&root.key==="3:7";text:"Point sample · any page size"}
+            Loader{
+                width:parent.width;active:!root.slidersOnly&&root.key==="3:7"
+                sourceComponent:SoulDesktopEyedropper{width:body.width;draft:root.draft;doc:root.doc}
+            }
             Readback{visible:!root.slidersOnly&&root.region&&!!root.doc&&(root.doc.boardWidth(root.doc.selectedBoard)>512||root.doc.boardHeight(root.doc.selectedBoard)>512);text:"Bounded page selection / tiled flood";color:Colors.yellow}
             Loader{
                 width:parent.width;active:root.ink||root.key==="2:3"||root.key==="2:2"

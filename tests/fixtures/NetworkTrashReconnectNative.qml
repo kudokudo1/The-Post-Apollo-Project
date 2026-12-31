@@ -11,6 +11,7 @@ ShellRoot{
     property int plans:0
     property int restores:0
     property int restoreReceipts:0
+    property int credentialUpdates:0
     property int nativeA:0
     property int nativeB:0
     property var activations:[]
@@ -20,7 +21,7 @@ ShellRoot{
     property string idA:"01000000-0000-4000-8000-000000000001"
     property string idA2:"02000000-0000-4000-8000-000000000002"
     readonly property string devicePath:"/org/freedesktop/NetworkManager/Devices/7"
-    function row(id,version=1){return {id:id,path:"/org/freedesktop/NetworkManager/Settings/"+(id===idA?1:2),owner:":1.23",version:String(version),name:"Same saved profile",active:false,trash:true}}
+    function row(id,version=1){return {id:id,path:"/org/freedesktop/NetworkManager/Settings/"+(id===idA?1:2),owner:":1.23",version:String(version),name:"Same saved profile",active:false,trash:true,passwordEditable:true,security:"wpa-psk"}}
     function putTrash(version){rows=[];trashed=[row(idA,version)];a.connected=false;a.known=false;a.nmSettings=[]}
     function doneRestore(success=true){
         const p=pendingRestore;pendingRestore=null;if(!p)return false;
@@ -57,6 +58,7 @@ ShellRoot{
                 if(req.ssid!=="Fixture"||req.security!==(a.security===NM.WifiSecurityType.Sae?"sae":"personal")){h.check(false,"exact network observation");return;}
                 if(h.trashed.length>1){done({ok:true,route:"choose",device:h.devicePath,candidates:h.trashed,notice:"CHOOSE EXACT PROFILE"});return;}
                 if(h.trashed.length===1){done({ok:true,route:"restore",device:h.devicePath,profile:h.trashed[0]});return;}
+                if(h.rows.length===1&&b.connected){done({ok:true,route:"activate",device:h.devicePath,profile:h.rows[0]});return;}
                 done({ok:true,route:"native"});return;
             }
             const lookup=list=>list.find(r=>r.id===req.id&&r.path===req.path&&r.owner===req.owner&&r.version===req.version);
@@ -64,10 +66,16 @@ ShellRoot{
                 const exact=lookup(h.trashed);if(!exact||h.pendingRestore){h.check(false,"restore must use one exact candidate");return;}
                 h.restores++;h.pendingRestore={row:exact,callback:done};return;
             }
+            if(req.action==="password-for-connect"){
+                const exact=lookup(h.rows);
+                if(!exact||!b.connected||a.connected||req.password!=="fixture-correct"){h.check(false,"exact inactive credential update while incumbent remains");return;}
+                h.credentialUpdates++;const updated=Object.assign({},exact,{version:String(Number(exact.version)+1)});h.rows=[updated];
+                done({ok:true,profile:updated});return;
+            }
             if(req.action==="activate"&&req.device===h.devicePath){
                 const exact=lookup(h.rows);if(!exact||exact.active){h.check(false,"activate only exact restored UUID/version");return;}
                 h.activations=h.activations.concat([req.id]);const active=Object.assign({},exact,{active:true});h.rows=h.rows.map(r=>r.id===active.id?active:r);
-                a.connected=true;a.known=true;done({ok:true,profile:active,notice:"CONNECTED // EXACT PROFILE READBACK"});return;
+                a.connected=true;a.known=true;b.connected=false;done({ok:true,profile:active,notice:"CONNECTED // EXACT PROFILE READBACK"});return;
             }
             h.check(false,"unexpected mutation");
         }
@@ -100,6 +108,14 @@ ShellRoot{
         if(h.stage===14){if(owner.busy)return;if(!h.check(h.activations.length===2&&h.activations[1]===h.idA2&&h.trashed.length===1&&h.trashed[0].id===h.idA&&h.nativeA===0,"second exact saved profile only"))return;h.putTrash(11);h.reveal(action);h.stage++;return;}
         if(h.stage===15){if(!h.check(h.click(action),"final connect intent"))return;h.stage++;return;}
         if(h.stage===16){if(!h.pendingRestore)return;window.menuOpen=false;h.doneRestore();h.stage++;return;}
-        if(h.stage===17){if(owner.busy)return;if(!h.check(h.activations.length===2&&h.nativeA===0&&!a.connected&&h.rows[0].id===h.idA&&h.restoreReceipts===4,"closing menu cancels connection but exact completed restoration remains"))return;console.info("NETWORK_TRASH_RECONNECT_PASS");Qt.quit();}
+        if(h.stage===17){if(owner.busy)return;if(!h.check(h.activations.length===2&&h.nativeA===0&&!a.connected&&h.rows[0].id===h.idA&&h.restoreReceipts===4,"closing menu cancels connection but exact completed restoration remains"))return;window.menuOpen=true;b.connected=true;h.putTrash(14);h.stage++;return;}
+        if(h.stage===18){if(!action)return;h.reveal(action);if(!h.check(h.click(action),"Connect with incumbent active"))return;h.stage++;return;}
+        if(h.stage===19){if(!h.pendingRestore)return;h.doneRestore();h.stage++;return;}
+        if(h.stage===20){const field=get("networkWifiPassword"),saved=get("networkWifiUseSavedCredentials");if(!field||!saved)return;if(!h.check(owner.needsPassword&&b.connected&&!a.connected&&h.activations.length===2&&h.credentialUpdates===0,"restored exact profile does not activate before credential decision"))return;const cancel=get("networkWifiPasswordCancel");h.reveal(cancel);h.stage++;return;}
+        if(h.stage===21){const cancel=get("networkWifiPasswordCancel");if(!h.check(cancel&&h.click(cancel)&&b.connected&&!a.connected&&!owner.needsPassword&&h.activations.length===2,"cancel retains prior link and restored profile"))return;h.stage++;return;}
+        if(h.stage===22){if(!action)return;h.reveal(action);if(!h.check(h.click(action),"exact restored saved profile preflight again"))return;h.stage++;return;}
+        if(h.stage===23){const field=get("networkWifiPassword"),join=get("networkWifiPasswordJoin");if(!field||!join)return;if(!h.check(b.connected&&owner.canEnterPassword&&owner.validPassword("fixture-correct")&&!owner.validPassword("bad"),"actual WPA2 profile password validation despite SAE AP"))return;field.forceActiveFocus();field.insert(0,"fixture-correct");h.reveal(join);h.stage++;return;}
+        if(h.stage===24){const join=get("networkWifiPasswordJoin");if(!h.check(join&&h.click(join),"explicit typed credential submit"))return;h.stage++;return;}
+        if(h.stage===25){if(owner.busy)return;if(!h.check(h.credentialUpdates===1&&h.activations.length===3&&h.activations[2]===h.idA&&a.connected&&!b.connected&&h.nativeA===0,"one exact credential update then explicit activation"))return;console.info("NETWORK_TRASH_RECONNECT_PASS");Qt.quit();}
     }}
 }

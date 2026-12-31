@@ -6,7 +6,7 @@ import "widgets"
 ShellRoot{id:h
  property int ticks:0;property int phase:0;onPhaseChanged:console.info("CARET_PHASE",phase)
  property int commandCount:0;property int receivedNumber:0;property bool captured:false;property bool advancing:false
- QtObject{id:fakeWifi;property bool needsPassword:true;property var pendingTarget:({});function validPassword(v){return v.length>=8;}function securityLabel(v){return "FIXTURE";}function submitPassword(v){h.commandCount++;return true;}function cancelPassword(){return true;}}
+ QtObject{id:fakeWifi;property bool needsPassword:true;property bool canEnterPassword:true;property bool canUseSavedCredentials:false;property var pendingTarget:({});function validPassword(v){return v.length>=8;}function securityLabel(v){return "FIXTURE";}function submitPassword(v){h.commandCount++;return true;}function cancelPassword(){return true;}}
  TestEvent{id:pointer}
  Window{id:w;visible:true;width:560;height:440;color:Colors.black
   Column{anchors.fill:parent;spacing:10;visible:h.phase<9||h.phase===20

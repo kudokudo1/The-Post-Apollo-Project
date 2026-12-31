@@ -27,6 +27,11 @@ Scope {
     property var admissionContinuation:null
     property var admissionRequest:null
     property var admissionCandidate:null
+    property bool savedCredentialChoice:false
+    property bool admissionNoSecrets:false
+    property bool admissionDeviceActive:false
+    readonly property bool canUseSavedCredentials:needsPassword&&savedCredentialChoice
+    readonly property bool canEnterPassword:needsPassword&&personal(pendingTarget)&&(!admissionCandidate||admissionCandidate.passwordEditable===true)
     property var admissionChoices:[]
     property string admissionDevicePath:""
     property var enterpriseOffer:null
@@ -65,20 +70,25 @@ Scope {
             &&typeof row.path==="string"&&row.path.startsWith("/org/freedesktop/NetworkManager/Settings/")
             &&typeof row.version==="string"&&/^\d+$/.test(row.version);
     }
+    function scrubAdmissionRequest(request){
+        if(request?.action!=="connect-enterprise"&&request?.action!=="password-for-connect")return;
+        if(admissionRequest!==request)return;
+        const clean=Object.assign({},request);delete clean.enterprise;delete clean.password;admissionRequest=clean;
+    }
     function runAdmission(request,nextPhase){
         if(admissionInFlight||admissionWorker.running)return false;
-        phase=nextPhase;admissionRequest=request;admissionInFlight=true;
+        phase=nextPhase;admissionRequest=request;admissionInFlight=true;admissionNoSecrets=false;
         admissionOutputSeen=false;admissionExitSeen=false;admissionExitOk=false;admissionReply="";
         const epoch=admissionEpoch,serial=++admissionSerial;
         actionDeadline.restart();
-        if(admissionTransport){admissionTransport.submit(request,result=>owner.finishAdmission(result,epoch,serial));if(request.action==="connect-enterprise"&&admissionRequest===request){const clean=Object.assign({},request);delete clean.enterprise;admissionRequest=clean;}}
+        if(admissionTransport){admissionTransport.submit(request,result=>owner.finishAdmission(result,epoch,serial));scrubAdmissionRequest(request);}
         else admissionWorker.running=true;
         return true;
     }
     function beginAdmission(network,continuation=null){
         if(admissionInFlight||admissionWorker.running)return false;
         pendingDevice=device;pendingTarget=network;admissionContinuation=continuation;dispatchKind="";
-        admissionEpoch=intentEpoch;admissionChoices=[];admissionCandidate=null;admissionDevicePath="";
+        admissionEpoch=intentEpoch;admissionChoices=[];admissionCandidate=null;admissionDevicePath="";admissionDeviceActive=false;savedCredentialChoice=false;
         status="CHECKING SAVED PROFILE TRASH...";
         const ids=[...new Set((network.nmSettings??[]).map(p=>String(p?.uuid??"")).filter(x=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x)))];
         return runAdmission({action:"plan-wifi-connect",ssid:String(network.name??""),deviceName:String(device?.name??""),security:securityKey(network),profileIds:ids},continuation?"admission-password":"admission");
@@ -99,10 +109,33 @@ Scope {
         });
         return true;
     }
+    function switchingFromOther(network){
+        return admissionDeviceActive||(networks??[]).some(n=>n!==network&&n?.device===device&&n.connected===true);
+    }
+    function secured(network){return ["personal","sae","enterprise","legacy"].includes(securityKey(network));}
+    function openSavedDecision(row=null){
+        admissionCandidate=row;savedCredentialChoice=true;phase="password";dispatchKind="";
+        status="ENTER PASSWORD OR USE SAVED CREDENTIALS // CURRENT LINK NOT CHANGED";
+        return true;
+    }
+    function reviewExactCandidate(row){
+        if(row?.trash===true)return dispatchExactCandidate(row,true);
+        if(!validReceipt(row)||row.active===true||!validAdmissionTarget()||pendingTarget.connected===true||pendingTarget.stateChanging===true){finish("EXACT PROFILE NO LONGER READY // CHOOSE AGAIN");return false;}
+        if(switchingFromOther(pendingTarget)&&secured(pendingTarget))return openSavedDecision(row);
+        return dispatchExactCandidate(row,false);
+    }
+    function useSavedCredentials(){
+        const network=pendingTarget;
+        if(!canUseSavedCredentials||!validAdmissionTarget()||network.connected===true||network.stateChanging===true)return false;
+        savedCredentialChoice=false;
+        if(admissionCandidate)return dispatchExactCandidate(admissionCandidate,false);
+        if(network.known!==true){finish("SAVED CREDENTIALS NO LONGER OBSERVED // CHOOSE AGAIN");return false;}
+        return dispatchStart(network,true);
+    }
     function chooseAdmissionCandidate(row){
         if(phase!=="admission-choice"||!validAdmissionTarget())return false;
         const exact=admissionChoices.find(c=>exactReceipt(c,row));
-        return !!exact&&dispatchExactCandidate(exact,exact.trash===true);
+        return !!exact&&reviewExactCandidate(exact);
     }
     function cancelAdmission(message="CONNECTION INTENT CANCELED"){
         if(!admissionPending())return false;
@@ -135,17 +168,26 @@ Scope {
         if(phase==="admission-restore"){
             const before=admissionCandidate,row=result.profile;
             if(!validRestoreReceipt(before,row)){finish("RESTORE RECEIPT UNVERIFIED // CHOOSE AGAIN");return;}
+            reviewExactCandidate(row);return;
+        }
+        if(phase==="admission-password-update"){
+            const before=admissionCandidate,row=result.profile;
+            if(!validRestoreReceipt(before,row)){finish("PASSWORD UPDATE RECEIPT UNVERIFIED // CHOOSE AGAIN");return;}
             dispatchExactCandidate(row,false);return;
         }
         if(phase==="admission-activate"){
             const expected=admissionCandidate,row=result.profile;
             if(!validReceipt(row)||row.id!==expected?.id||row.owner!==expected.owner||row.path!==expected.path){finish("CONNECTION RECEIPT UNVERIFIED // REFRESH");return;}
+            if(row.active!==true&&row.passwordEditable===true&&personal(network)&&(admissionNoSecrets||String(result.notice??"").startsWith("ACTIVATION FAILED")||String(result.notice??"").startsWith("ACTIVATION ENDED"))){
+                admissionCandidate=row;savedCredentialChoice=false;phase="password";dispatchKind="";
+                status="SAVED CONNECTION FAILED // ENTER PASSWORD OR CANCEL";return;
+            }
             finish(result.notice??"EXACT PROFILE ACTIVATION REQUESTED",row.active===true);return;
         }
-        const next=admissionContinuation;admissionContinuation=null;
+        const next=admissionContinuation;admissionContinuation=null;admissionDeviceActive=result.deviceActive===true;
         if(result.route==="native"){
             if(next){phase="password";next();}
-            else dispatchStart(network);
+            else dispatchStart(network,false,result.savedKnown!==false);
             return;
         }
         // A password continuation was approved for the original native
@@ -156,7 +198,7 @@ Scope {
             admissionChoices=result.candidates;phase="admission-choice";status=result.notice??"CHOOSE EXACT SAVED PROFILE";actionDeadline.restart();return;
         }
         if((result.route==="restore"||result.route==="activate")&&validReceipt(result.profile)){
-            dispatchExactCandidate(result.profile,result.route==="restore");return;
+            reviewExactCandidate(result.profile);return;
         }
         finish("PROFILE PLAN UNVERIFIED // CHOOSE AGAIN");
     }
@@ -169,7 +211,7 @@ Scope {
         id:admissionWorker
         command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/wifi_profiles.py")]
         stdinEnabled:true
-        onStarted:if(owner.admissionInFlight&&owner.admissionRequest){if(owner.admissionRequest.action==="connect-enterprise"&&(owner.admissionEpoch!==owner.intentEpoch||!owner.validAdmissionTarget())){owner.finish("CONNECTION INTENT CANCELED // NO REQUEST SENT");return;}write(JSON.stringify(owner.admissionRequest)+"\n");if(owner.admissionRequest.action==="connect-enterprise"){const clean=Object.assign({},owner.admissionRequest);delete clean.enterprise;owner.admissionRequest=clean;}}
+        onStarted:if(owner.admissionInFlight&&owner.admissionRequest){if(owner.admissionEpoch!==owner.intentEpoch||!owner.validAdmissionTarget()){owner.finish("CONNECTION INTENT CANCELED // NO REQUEST SENT");return;}const request=owner.admissionRequest;write(JSON.stringify(request)+"\n");owner.scrubAdmissionRequest(request);}
         stdout:StdioCollector{onStreamFinished:{owner.admissionReply=text;owner.admissionOutputSeen=true;owner.settleAdmission()}}
         onExited:(code,status)=>{owner.admissionExitSeen=true;owner.admissionExitOk=code===0&&status===0;owner.settleAdmission()}
     }
@@ -271,7 +313,7 @@ Scope {
         actionDeadline.stop();
         const queued=queuedTarget,epoch=queuedEpoch,wasConnected=queuedWasConnected;
         queuedTarget=null;queuedEpoch=-1;queuedWasConnected=false;
-        admissionContinuation=null;admissionChoices=[];admissionCandidate=null;admissionDevicePath="";enterpriseOffer=null;admissionRequest=null;admissionInFlight=false;admissionSerial++;const checking=admissionPending();phase="idle";pendingTarget=null;pendingDevice=null;dispatchKind="";if(checking&&admissionWorker.running)admissionWorker.running=false;
+        admissionContinuation=null;admissionChoices=[];admissionCandidate=null;admissionDevicePath="";admissionDeviceActive=false;savedCredentialChoice=false;enterpriseOffer=null;admissionRequest=null;admissionInFlight=false;admissionSerial++;const checking=admissionPending();phase="idle";pendingTarget=null;pendingDevice=null;dispatchKind="";if(checking&&admissionWorker.running)admissionWorker.running=false;
         status=message;
         if(queued&&verified&&epoch===intentEpoch)Qt.callLater(()=>{
             if(epoch===intentEpoch&&contextActive){if(!validTarget(queued)||(queued.connected===true)!==wasConnected||!start(queued))status="QUEUED NETWORK NO LONGER READY // CHOOSE AGAIN";}
@@ -314,10 +356,14 @@ Scope {
         if(requireProfileAdmission&&network.connected!==true)return beginAdmission(network);
         return dispatchStart(network);
     }
-    function dispatchStart(network){
+    function dispatchStart(network,approvedSaved=false,observedSaved=true){
         if(!contextActive||!radioEnabled||!validTarget(network)||network.stateChanging===true){finish("NETWORK NO LONGER READY // CHOOSE AGAIN");return false;}
         pendingDevice=device;pendingTarget=network;
         const disconnecting=network.connected===true;
+        if(!disconnecting&&!approvedSaved&&switchingFromOther(network)&&secured(network)&&network.known===true){
+            if(observedSaved)return openSavedDecision();
+            if(personal(network)){phase="password";dispatchKind="";status="PASSWORD REQUIRED // CURRENT LINK NOT CHANGED";return true;}
+        }
         // Unknown secured networks must never start a native activation before
         // the user explicitly supplies credentials; existing link stays up.
         if(!disconnecting&&network.known!==true&&personal(network)){
@@ -336,16 +382,22 @@ Scope {
         return true;
     }
     function validPassword(value) {
-        if(!needsPassword||typeof value!=="string"||!personal(pendingTarget)||!validTarget(pendingTarget)
+        if(!canEnterPassword||typeof value!=="string"||!validTarget(pendingTarget)
             ||pendingTarget.stateChanging===true||!value.length||value.length>256)return false;
-        if(pendingTarget.security===NM.WifiSecurityType.Sae)
+        if(admissionCandidate?admissionCandidate.security==="sae":pendingTarget.security===NM.WifiSecurityType.Sae)
             return !/[\u0000\r\n]/.test(value); // SAE differs from WPA-PSK.
         return /^[\x20-\x7e]{8,63}$/.test(value)||/^[a-fA-F0-9]{64}$/.test(value);
     }
     function submitPassword(value) {
         const network=pendingTarget;
-        if(!contextActive||!radioEnabled||!validPassword(value)||pendingDevice!==device
-                ||typeof network?.connectWithPsk!=="function")return false;
+        if(!contextActive||!radioEnabled||!validPassword(value)||pendingDevice!==device)return false;
+        if(admissionCandidate){
+            const row=admissionCandidate;
+            if(!validReceipt(row)||!validAdmissionTarget()||row.active===true||admissionEpoch!==intentEpoch)return false;
+            savedCredentialChoice=false;status="SAVING EXACT PROFILE PASSWORD // CURRENT LINK NOT CHANGED";
+            return runAdmission({action:"password-for-connect",owner:row.owner,path:row.path,id:row.id,version:row.version,password:value},"admission-password-update");
+        }
+        if(typeof network?.connectWithPsk!=="function")return false;
         // Second check: a profile may have gone to Trash while the
         // password entry was open. The submitted value exists only in this
         // bounded lexical continuation (cleared on every outcome); never
@@ -370,11 +422,12 @@ Scope {
     }
     function failed(reason) {
         if(!pendingTarget)return;
+        if(phase==="admission-activate"&&reason===NM.ConnectionFailReason.NoSecrets){admissionNoSecrets=true;return;}
         if(queuedTarget){finish("PREVIOUS CONNECTION FAILED // SWITCHING",true);return;}
         if(reason===NM.ConnectionFailReason.NoSecrets&&phase==="connecting"
                 &&contextActive&&radioEnabled&&validTarget(pendingTarget)&&pendingDevice===device
                 &&personal(pendingTarget)&&typeof pendingTarget.connectWithPsk==="function"){
-            actionDeadline.stop();phase="password";dispatchKind="";status="PASSWORD REQUIRED OR REJECTED";return;
+            actionDeadline.stop();savedCredentialChoice=false;phase="password";dispatchKind="";status="PASSWORD REQUIRED OR REJECTED";return;
         }
         finish(reason===NM.ConnectionFailReason.NoSecrets?
             "CREDENTIALS REQUIRED // UNSUPPORTED PROFILE USES EDITOR":

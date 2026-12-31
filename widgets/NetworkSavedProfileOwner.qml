@@ -11,6 +11,11 @@ Item {
     property var trashedProfiles:[]
     property int trashMissingCount:0
     property var devices:[]
+    property var hotspotDevices:[]
+    property var hotspotProfiles:[]
+    property string hotspotOwner:""
+    property bool hotspotUnknown:true
+    property string hotspotNotice:""
     property var parentChoices:[]
     property var mobileProviders:[]
     property var vpnProfiles:[]
@@ -41,6 +46,11 @@ Item {
         if(!trashedProfiles.some(r=>r.id===previous.id&&r.path===previous.path&&r.owner===previous.owner&&r.version===previous.version))return false;
         trashedProfiles=trashedProfiles.filter(r=>r.id!==previous.id);profiles=profiles.filter(r=>r.id!==previous.id).concat([profile]);return true;
     }
+    function readHotspots(){return submit({action:"hotspot-list"})}
+    function hotspotIdentity(device){return {path:device.path,name:device.name,permanentMac:device.permanentMac}}
+    function createHotspot(device,ssid,password){return !hotspotUnknown&&!!device&&submit({action:"hotspot-create",owner:hotspotOwner,adapter:hotspotIdentity(device),ssid:ssid,security:"wpa-psk",password:password})}
+    function startHotspot(row,device){return !hotspotUnknown&&!!row&&!!device&&submit({action:"hotspot-start",owner:row.owner,id:row.id,path:row.path,version:row.version,adapter:hotspotIdentity(device)})}
+    function stopHotspot(row){return !hotspotUnknown&&!!row&&submit({action:"hotspot-stop",owner:row.owner,id:row.id,path:row.path,version:row.version,confirmed:true})}
     function readTrash(){return submit({action:"list-trash"})}
     function readType(type){return submit({action:"read-type",type:type})}
     function controllerMember(parent,operation,draft,member){if(!parent||!draft)return false;const r={action:"controller-member",owner:parent.owner,path:parent.path,id:parent.id,version:parent.version,operation:operation,draft:draft};if(operation!=="add"){if(!member)return false;r.member={owner:member.owner,path:member.path,id:member.id,version:member.version}}return submit(r);}
@@ -64,6 +74,21 @@ Item {
         if(!pending)return
         const request=pending
         deadline.stop();pending=null
+        if(request.action.startsWith("hotspot-")){
+            let ok=result?.ok===true&&Array.isArray(result.devices)
+            if(request.action==="hotspot-list"){
+                ok=ok&&Array.isArray(result.profiles)&&typeof result.owner==="string";
+                if(ok){hotspotProfiles=result.profiles;hotspotOwner=result.owner;}
+            }else{
+                const row=result?.profile;
+                ok=ok&&!!row&&row.owner===request.owner&&typeof row.id==="string"&&typeof row.path==="string"&&typeof row.version==="string"&&(request.action==="hotspot-create"?!row.active:row.id===request.id&&row.path===request.path);
+                if(ok)hotspotProfiles=hotspotProfiles.filter(r=>r.id!==row.id).concat([row]);
+            }
+            if(ok)hotspotDevices=result.devices;
+            hotspotUnknown=!ok;
+            hotspotNotice=typeof result?.notice==="string"?result.notice:"HOTSPOT OUTCOME UNKNOWN // REFRESH";
+            notice=hotspotNotice;settled(ok,result,request.action);return;
+        }
         const ok=result?.ok===true&&(request.action!=="read-proxy"||(result.proxyDetails?.id===request.id&&result.proxyDetails?.version===request.version))
             &&(request.action!=="read-type"||(result.type===request.type&&Array.isArray(result.devices)&&Array.isArray(result.savedProfiles)))
             &&(request.action!=="prepare-create"||(result.type===request.type&&result.template?.newDraft===true&&result.template.type===request.type&&typeof result.owner==="string"))
@@ -114,7 +139,7 @@ Item {
         stdinEnabled:true
         onStarted:if(owner.pending){
             write(JSON.stringify(owner.pending)+"\n")
-            if(["create-hidden","password"].includes(owner.pending.action)){
+            if(["create-hidden","password","hotspot-create"].includes(owner.pending.action)){
                 let clean=Object.assign({},owner.pending);delete clean.password;owner.pending=clean
             }else if(owner.pending.action==="wifi-security"){
                 let clean=Object.assign({},owner.pending);clean.draft=Object.assign({},clean.draft)

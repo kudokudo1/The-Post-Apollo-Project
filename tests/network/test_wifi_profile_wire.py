@@ -1,6 +1,8 @@
 """Actual Gio D-Bus wire to isolated synthetic NetworkManager service.
 This test starts its own session bus, never connects to the host system bus."""
 import os
+import json
+import hashlib
 import pathlib
 import select
 import subprocess
@@ -15,6 +17,9 @@ ACTIVE="/org/freedesktop/NetworkManager/ActiveConnection/1"
 NEW="/org/freedesktop/NetworkManager/Settings/24"
 ETHERNET="/org/freedesktop/NetworkManager/Settings/25"
 ETHERNET_ID="01000000-0000-4000-8000-000000000025"
+PAC_PREFIX='function FindProxyForURL(u,h){return "DIRECT";}\r\n// π '
+PAC_SOURCE=PAC_PREFIX+"x"*(p.MAX_PAC_SCRIPT-len(PAC_PREFIX.encode("utf-8")))
+PAC_DIGEST=hashlib.sha256(PAC_SOURCE.encode("utf-8")).hexdigest()
 DCB_FIXTURE={"enabled":True,"app-fcoe-flags":7,"app-fcoe-priority":3,"app-fcoe-mode":"vn2vn","app-iscsi-flags":3,"app-iscsi-priority":4,
              "app-fip-flags":5,"app-fip-priority":7,"priority-flow-control-flags":7,"priority-flow-control":[1,0,1,0,0,0,1,0],
              "priority-group-flags":1,"priority-group-id":[0,0,0,0,1,1,1,1],"priority-group-bandwidth":[60,40,0,0,0,0,0,0],
@@ -64,6 +69,14 @@ def serve():
                         assert p.value(mapping["dcb"],"priority-flow-control",[0]*8)==[0]*8
                         assert p.value(mapping["dcb"],"app-fcoe-flags")==7
                     elif version==102:assert "dcb" not in mapping
+                    elif version in (103,104):
+                        assert "dcb" not in mapping
+                        raw=p.value(mapping["proxy"],"pac-script")
+                        assert type(raw) is str and len(raw.encode("utf-8"))==p.MAX_PAC_SCRIPT and hashlib.sha256(raw.encode("utf-8")).hexdigest()==PAC_DIGEST
+                        assert p.value(mapping["proxy"],"method")==1
+                        assert p.value(mapping["proxy"],"browser-only",False)==(version==104)
+                    elif version==105:
+                        assert not p.value(mapping["proxy"],"pac-script","") and p.value(mapping["proxy"],"method")==0
                     else:raise AssertionError("unexpected Ethernet update")
                 elif "psk" in mapping.get("802-11-wireless-security",{}):
                     assert mapping["802-11-wireless-security"].pop("psk").unpack()=="fixture-correct"
@@ -160,7 +173,25 @@ def harness():
         request={k:saved[k] for k in ("id","version","owner","path")}
         saved=p.execute({**request,"action":"edit","draft":{"dcb":{"enabled":False}}},backend)["profile"]
         assert saved["version"]=="103" and not saved["dcb"]["enabled"]
-        print("NETWORK_PROFILE_WIRE_PASS // full DCB and master-off exact NO_REAPPLY wire")
+        # Actual long bounded JSON stdin and private Gio D-Bus transport.
+        request={k:saved[k] for k in ("id","version","owner","path")}
+        script=pathlib.Path(p.__file__)
+        def cli(req):
+            completed=subprocess.run([sys.executable,"-B",str(script)],input=json.dumps(req,ensure_ascii=False)+"\n",capture_output=True,text=True,env=os.environ,check=True,timeout=15)
+            return json.loads(completed.stdout)
+        result=cli({**request,"action":"edit","draft":{"proxy":{"method":1,"pacScript":PAC_SOURCE}}})
+        assert result["ok"] and result["profile"]["version"]=="104" and "FindProxyForURL" not in str(result)
+        request={k:result["profile"][k] for k in ("id","version","owner","path")}
+        assert cli({**request,"action":"read-proxy"})["proxyDetails"]["pacScript"]==PAC_SOURCE
+        result=cli({**request,"action":"edit","draft":{"proxy":{"browserOnly":True}}})
+        assert result["ok"] and result["profile"]["version"]=="105"
+        request={k:result["profile"][k] for k in ("id","version","owner","path")}
+        assert cli({**request,"action":"read-proxy"})["proxyDetails"]["pacScript"]==PAC_SOURCE
+        assert not cli({**request,"action":"edit","draft":{"proxy":{"pacScript":PAC_SOURCE+"x"}}})["ok"]
+        assert not cli({"action":"list","type":"wifi","junk":"x"*70000})["ok"]
+        result=cli({**request,"action":"edit","draft":{"proxy":{"method":0,"pacScript":""}}})
+        assert result["ok"] and result["profile"]["version"]=="106" and not result["profile"]["proxy"]["pacScriptConfigured"]
+        print("NETWORK_PROFILE_WIRE_PASS // DCB and exact 1 MiB PAC source, NO_REAPPLY")
     finally:
         if service:service.terminate();service.wait(timeout=3)
         daemon.terminate();daemon.wait(timeout=3)

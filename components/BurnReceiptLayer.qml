@@ -49,15 +49,15 @@ Item {
 
             Accessible.role:Accessible.StaticText
             Accessible.name:"Burn complete"
-            Rectangle{anchors.fill:parent;color:Colors.black;border.color:Colors.red;border.width:1;radius:3;opacity:.25+.75*ash.fireState.embers}
+            Rectangle{anchors.fill:parent;color:Colors.black;border.color:Colors.red;border.width:1;radius:3;visible:ghost.quiet||!ash.artworkReady;opacity:.25+.75*ash.fireState.embers}
             Item{
                 anchors.centerIn:parent;width:Math.max(1,Math.min(parent.width,parent.height)-4);height:width
+                visible:ghost.quiet||!ash.artworkReady
                 opacity:quiet?1:ash.fireState.flame
                 ArtworkHashGlow{anchors.fill:icon;z:-1;safeSource:icon;requestedVisible:icon.status===Image.Ready;stateOpacity:1}
                 Image{id:icon;anchors.fill:parent;source:"../assets/icons/burn.svg";fillMode:Image.PreserveAspectFit;sourceSize:Qt.size(Math.ceil(width),Math.ceil(height))}
             }
-            BurnAshFeedback{id:ash;anchors.fill:parent;phase:"success";reducedMotion:ghost.quiet;dispersal:ghost.dispersal;dispersalOrigin:ghost.scatterOrigin;z:4}
-            EnergyProgressFace{anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.margins:1;height:Math.max(3,Math.min(5,parent.height/6));phase:"success";progressMode:"indeterminate";variant:"default";caption:"";visualPlaybackRate:ash.playbackRate;reducedMotion:ghost.quiet;energyColor:Colors.orange;chassisColor:Colors.red;z:5}
+            BurnAshFeedback{id:ash;anchors.fill:parent;phase:"success";reducedMotion:ghost.quiet;receiptBody:true;dispersal:ghost.dispersal;dispersalOrigin:ghost.scatterOrigin;z:4}
             function dispelAt(p){
                 const local=mapFromItem(root,p.x,p.y);
                 if(scatter.running||local.x<0||local.y<0||local.x>width||local.y>height)return;

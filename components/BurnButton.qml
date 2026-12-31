@@ -142,21 +142,9 @@ ActionButton {
         anchors.fill:parent
         phase:burn.burnWorking?"running":burn.burnState==="success"?"success":burn.burnState==="failure"?"failure":"idle"
         reducedMotion:burn.reducedMotion
+        paintArtwork:!burn.showLabel
         visible:!burn.legacyOwnerConfirmation&&(burn.burnWorking||burn.burnTerminal)
         z:4
-    }
-    EnergyProgressFace {
-        objectName:"burnLoadBar"
-        parent:burn
-        anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
-        anchors.margins:1;height:Math.max(3,Math.min(5,parent.height/6))
-        phase:burn.burnWorking?"running":burn.burnState==="success"?"success":burn.burnState==="failure"?"failure":"idle"
-        progressMode:"indeterminate";variant:"default";caption:""
-        visualPlaybackRate:ash.playbackRate
-        reducedMotion:burn.reducedMotion
-        energyColor:Colors.orange;chassisColor:Colors.red
-        visible:ash.visible
-        z:5
     }
     Item {
         id: burnArtworkHost
@@ -164,7 +152,7 @@ ActionButton {
         anchors.centerIn: parent
         width: Math.max(1,Math.min(burn.width,burn.height)-4)
         height: width
-        visible: !burn.showLabel
+        visible: !burn.showLabel && !(burn.burnState==="success"&&ash.visible&&ash.artworkReady&&!burn.reducedMotion)
         ArtworkHashGlow {
             objectName: "burnArtworkHashGlow"
             anchors.fill: glyph

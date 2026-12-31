@@ -3193,7 +3193,13 @@ PanelWindow {
 
                     model: filteredNotifications
 
-                    reuseItems: true
+                    // Report and message cards own window-bound texture
+                    // sources, sampled halos, and reply-input holds. Qt can
+                    // drain a reusable delegate pool during geometry changes,
+                    // destroying those sources after window detachment.
+                    // Keep native viewport virtualization and paged projection,
+                    // but do not pool these graphics-owning delegates.
+                    reuseItems: false
 
                     // Qt's default wheel path does not provide a per-view
                     // speed property. Intercept wheel/trackpad deltas once,
@@ -3314,7 +3320,7 @@ PanelWindow {
                         readonly property var scopeOptions:
                             NotificationsService.scopeOptionsFor(notificationEntry.scopeEntry)
                         property int targetScopeIndex: 0
-                        // Delegates are recycled: scope must never leak from
+                        // Scope must never leak from
                         // one history record into a different notification.
                         property bool emailDeckOpen: false
                         readonly property bool isEmailCard: EmailNotificationActions.isEmail({

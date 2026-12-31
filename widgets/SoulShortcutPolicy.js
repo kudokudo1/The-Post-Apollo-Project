@@ -6,6 +6,21 @@ var Delete=0x01000007
 function tool(id,label,available){return {id:id,label:label,available:available}}
 function make(id,label,key,modifiers,kind,action,available){return {id:id,label:label,key:key,modifiers:modifiers,kind:kind,action:action,available:available,locked:false}}
 function locked(id,label,key,modifiers,display){return {id:id,label:label,key:key,modifiers:modifiers,kind:"reserved",action:"",available:true,locked:true,display:display}}
+// One shared visual order owns the rail, P menu and default numeric shortcuts.
+// IDs remain durable mode identities; number positions can change only here.
+function snapModes(){return [
+    {mode:1,label:"Off",title:"Off"},
+    {mode:2,label:"Parallel Lines",title:"Parallel lines"},
+    {mode:6,label:"Vanishing Point",title:"Vanishing point from two reference lines"},
+    {mode:4,label:"Diverging / Radial",title:"Diverging / radial lines"},
+    {mode:5,label:"Concentric Circles",title:"Concentric circles"},
+    {mode:3,label:"Hash Grid",title:"Hash grid"},
+    {mode:7,label:"Arc",title:"Arc through three points"},
+    {mode:9,label:"Room",title:"Room / horizon perspective"},
+    {mode:8,label:"Point",title:"Point / perspective vanishing grid"},
+    {mode:10,label:"Advanced 3D",title:"3D Perspective camera grid"},
+    {mode:11,label:"3D Perspective Layer",title:"3D Perspective layer"}
+].map((r,i)=>Object.assign({},r,{shortcut:"snap-mode-"+r.mode,key:i<9?49+i:i===9?48:0}));}
 function defaults(){
     return [
         make("pencil","Pencil",80,0,"tool","1:1",true),
@@ -60,6 +75,7 @@ function defaults(){
         make("merge-below","Merge below",69,Control,"view","mergeBelow",true),
         make("merge-selected","Merge selected",69,Shift|Alt,"view","mergeSelected",true),
         make("merge-visible","Merge visible",69,Control|Shift,"view","mergeVisible",true),
+        ...snapModes().filter(r=>r.key!==0).map(r=>make(r.shortcut,"Snap grid: "+r.label,r.key,Shift,"snap",String(r.mode),true)),
         locked("help","Open Help",0x01000030,0,"F1"),
         locked("settings","Open Settings",44,Control,"Ctrl+,"),
         locked("close-panel","Close contextual panel",0x01000000,0,"Esc"),
@@ -73,6 +89,10 @@ function defaults(){
 function normalizeChord(key,modifiers){
     // Qt may deliver a symbol, its unshifted physical key, or the shifted
     // modifier. One canonical chord governs capture, collision and dispatch.
+    // Shift+number-row can arrive as the shifted symbol under real Wayland.
+    // Normalize precisely the standard number-row symbols; plain punctuation
+    // and Ctrl/Alt navigation retain their pre-existing semantics.
+    if(modifiers===Shift){const symbols=[41,33,64,35,36,37,94,38,42,40],index=symbols.indexOf(key);if(index>=0)return {key:48+index,modifiers:Shift};}
     if(modifiers===Control||modifiers===(Control|Shift)){
         if(key===43||key===61)return {key:43,modifiers:Control}
         if(key===64||(key===50&&modifiers===(Control|Shift)))return {key:64,modifiers:Control}
@@ -134,7 +154,7 @@ function binding(key,modifiers,overrides){
     var first=matches[0]
     if(matches.every(r=>r.kind==="tool"))return {key:first.chord,kind:"tools",tools:matches.map(r=>tool(r.action,r.label,r.available))}
     if(matches.length!==1)return null // never invoke ambiguous command collisions
-    if(first.kind==="command"||first.kind==="view"||first.kind==="ink"||first.kind==="layer")return {key:first.chord,kind:first.kind,action:first.action,label:first.label}
+    if(first.kind==="command"||first.kind==="view"||first.kind==="ink"||first.kind==="layer"||first.kind==="snap")return {key:first.chord,kind:first.kind,action:first.action,label:first.label}
     return {key:first.chord,kind:"pending",label:first.label}
 }
 // Only actual Undo/Redo history actions admit native keyboard auto-repeat.
@@ -164,4 +184,4 @@ function within(item,owner) {
     while(node&&depth++<64){if(node===owner)return true;node=node.parent}
     return false
 }
-if(typeof module!=="undefined")module.exports={binding,allowsRepeat,nextTool,protectedEditorFocus,within,defaults,rows,preview,safeChord,chordLabel,normalizeChord,Shift,Control,Alt,Delete}
+if(typeof module!=="undefined")module.exports={binding,allowsRepeat,nextTool,protectedEditorFocus,within,defaults,rows,preview,safeChord,chordLabel,normalizeChord,snapModes,Shift,Control,Alt,Delete}

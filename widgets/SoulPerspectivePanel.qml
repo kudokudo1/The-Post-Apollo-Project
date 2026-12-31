@@ -1,5 +1,7 @@
 import QtQuick
 import "../components"
+import "SoulShortcutPolicy.js" as Shortcuts
+import QtQuick.Controls as Controls
 
 Item {
     id:panel;objectName:"soulPerspectivePanel"
@@ -18,19 +20,34 @@ Item {
             id:scroll;objectName:"soulPerspectiveScroll";anchors.fill:parent;anchors.rightMargin:bar.reservedExtent+2;clip:true
             contentWidth:width;contentHeight:column.implicitHeight;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
             Column {
-                id:column;width:scroll.width;spacing:4
+                id:column;width:scroll.width;spacing:3
+                Repeater{
+                    model:Shortcuts.snapModes()
+                    SoulSettingsModeButton{
+                        id:modeRow;required property var modelData;width:column.width;height:25
+                        objectName:"soulPerspectiveMode_"+modelData.mode
+                        readonly property string hotkeyHint:panel.draft.shortcutDraft.rows.find(r=>r.id===modelData.shortcut)?.chord??""
+                        selected:panel.draft.snapGrid.mode===modelData.mode;enabled:panel.editable
+                        textOnly:true;customArtwork:true;labelText:modelData.label;customPrimaryGlowSource:labelFace;customLabelGlowSource:hintFace;labelGlowColor:Colors.orange
+                        Accessible.name:modelData.title+(hotkeyHint?", "+hotkeyHint:"");activeFocusOnTab:enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                        Controls.ToolTip.visible:hovered&&!pressed;Controls.ToolTip.text:modelData.title+(hotkeyHint?" // "+hotkeyHint:"")
+                        onTriggered:panel.viewport.selectSnapMode(modelData.mode)
+                        Keys.onReturnPressed:panel.viewport.selectSnapMode(modelData.mode)
+                        Keys.onSpacePressed:panel.viewport.selectSnapMode(modelData.mode)
+                        onActiveFocusChanged:if(activeFocus)scroll.contentY=Math.max(0,Math.min(scroll.contentHeight-scroll.height,y<scroll.contentY?y:y+height>scroll.contentY+scroll.height?y+height-scroll.height:scroll.contentY))
+                        GohuText{id:labelFace;objectName:"soulPerspectiveModeLabel_"+modeRow.modelData.mode;anchors.left:parent.left;anchors.leftMargin:4;anchors.right:hintFace.left;anchors.rightMargin:4;anchors.verticalCenter:parent.verticalCenter;text:modeRow.modelData.label;font.pixelSize:10;color:modeRow.primaryColor;elide:Text.ElideRight}
+                        GohuText{id:hintFace;objectName:"soulPerspectiveModeHint_"+modeRow.modelData.mode;anchors.right:parent.right;anchors.rightMargin:4;anchors.verticalCenter:parent.verticalCenter;text:modeRow.hotkeyHint;font.pixelSize:10;color:modeRow.pressed?modeRow.pressedPrimaryColor:modeRow.selected?Colors.black:Colors.orange;visible:text.length>0}
+                    }
+                }
+                Rectangle{width:parent.width;height:1;color:Colors.orange;opacity:.65}
                 SoulSettingsModeButton {
-                    objectName:"soulPerspectiveLayerAdd";width:parent.width;height:26;textOnly:true;labelText:"ADD 3D PERSPECTIVE LAYER"
-                    enabled:panel.editable;onTriggered:{if(panel.viewport.doc.addPerspectiveLayer()){panel.draft.selectSnapMode(11);if(!panel.draft.paneButtonOpen(3,0))panel.draft.togglePaneButton(3,0);panel.closeRequested();}}
+                    objectName:"soulPerspectiveLayerAdd";width:parent.width;height:26;textOnly:true;labelText:"ADD PERSPECTIVE"
+                    enabled:panel.editable;onTriggered:{if(panel.viewport.doc.addPerspectiveLayer()){panel.viewport.selectSnapMode(11);if(!panel.draft.paneButtonOpen(3,0))panel.draft.togglePaneButton(3,0);panel.closeRequested();}}
                 }
                 SoulSettingsModeButton {
                     objectName:"soulPerspectiveEditCurrent";width:parent.width;height:26;textOnly:true;labelText:"EDIT SELECTED 3D LAYER"
                     enabled:panel.editable&&panel.viewport.doc.isPerspectiveLayer(panel.viewport.doc.selectedLayer(panel.viewport.doc.selectedBoard))
                     onTriggered:{if(panel.viewport.beginPerspectiveEdit(panel.viewport.doc.selectedLayer(panel.viewport.doc.selectedBoard).id))panel.closeRequested()}
-                }
-                SoulSettingsModeButton {
-                    objectName:"soulPerspectiveLayerSnap";width:parent.width;height:24;textOnly:true;labelText:"LAYER PERSPECTIVE SNAP";selected:panel.draft.snapGrid.mode===11
-                    enabled:panel.editable&&!!panel.viewport.doc.classicPerspectiveSpec();onTriggered:panel.draft.selectSnapMode(selected?1:11)
                 }
                 SoulSettingsModeButton {
                     objectName:"soulPerspectiveAdd";width:parent.width;height:26;textOnly:true;labelText:"ADD ADVANCED 3D GRID"
@@ -44,7 +61,7 @@ Item {
                 }
                 SoulSettingsModeButton {
                     objectName:"soulPerspectiveSnap";width:parent.width;height:24;textOnly:true;labelText:"3D GRID SNAP";selected:panel.draft.snapGrid.mode===10
-                    enabled:panel.editable;onTriggered:panel.draft.selectSnapMode(selected?1:10)
+                    enabled:panel.editable;onTriggered:panel.viewport.selectSnapMode(selected?1:10)
                 }
                 Row {
                     width:parent.width;spacing:2
@@ -72,7 +89,7 @@ Item {
                 }
                 SoulSettingsModeButton {
                     objectName:"soulPerspectivePlaceOrigin";width:parent.width;height:26;textOnly:true;labelText:"PLACE GRID ORIGIN"
-                    enabled:panel.editable;onTriggered:{if(panel.draft.selectSnapMode(10)&&panel.draft.armSnap(10,panel.viewport.doc.selectedId)){panel.viewport.cancelFlick();panel.closeRequested();}}
+                    enabled:panel.editable;onTriggered:{if(panel.viewport.selectSnapMode(10)&&panel.draft.armSnap(10,panel.viewport.doc.selectedId)){panel.viewport.cancelFlick();panel.closeRequested();}}
                 }
                 SoulSettingsModeButton {
                     objectName:"soulPerspectiveReset";width:parent.width;height:26;textOnly:true;labelText:"RESET SELECTED GRID";enabled:panel.editable

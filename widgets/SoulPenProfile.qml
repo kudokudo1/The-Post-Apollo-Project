@@ -1,4 +1,5 @@
 import QtQuick
+import "SoulPressureStroke.js" as Pressure
 
 // Local session only. No host/device configuration or raw key injection.
 QtObject {
@@ -7,6 +8,15 @@ QtObject {
     property int sensitivity:100
     property int curve:100
     property string pressureTarget:"width"
+    property int widthInfluence:100
+    property int opacityInfluence:100
+    function capture(point){
+        const d=point?.device;if(!pressureEnabled||!d||![PointerDevice.Stylus,PointerDevice.Airbrush].includes(d.type)||!(d.capabilities&PointerDevice.Pressure)||!Number.isFinite(point.pressure))return null;
+        const width=pressureTarget==="opacity"?0:widthInfluence,opacity=pressureTarget==="width"?0:opacityInfluence;
+        return width||opacity?{curve:curve,sensitivity:sensitivity,width:width,opacity:opacity}:null;
+    }
+    function sample(point,response){return Pressure.response(point?.pressure,response);}
+    function degree(p){return Pressure.response(p,{curve:curve,sensitivity:sensitivity,width:pressureTarget==="opacity"?0:widthInfluence,opacity:pressureTarget==="width"?0:opacityInfluence});}
     property string rightAction:"none"
     property string middleAction:"none"
     property bool testMode:false
@@ -63,7 +73,7 @@ QtObject {
     }
     readonly property var actions:["none","undo","redo","swap","hand","pencil"]
     function setAction(button,action){if(!actions.includes(action)||!["right","middle"].includes(button))return false;if(button==="right")rightAction=action;else middleAction=action;return true;}
-    function ratio(p){if(!Number.isFinite(p))return 1;return Math.max(.01,Math.min(1,Math.pow(Math.max(0,Math.min(1,p)),curve/100)*sensitivity/100));}
+    function ratio(p){if(!Number.isFinite(p))return 1;return Math.max(0,Math.min(1,Math.pow(Math.max(0,Math.min(1,p)),curve/100)*sensitivity/100));}
     function observe(point){
         const d=point?.device;if(!d||d.type!==PointerDevice.Stylus&&d.type!==PointerDevice.Airbrush)return false;
         recordDevice(d);
@@ -74,7 +84,7 @@ QtObject {
     }
     function stroke(base,point,step=1){
         if(!pressureEnabled||!point?.device||base.thickness<1||base.opacity<1||!(point.device.capabilities&PointerDevice.Pressure))return base;
-        const p=ratio(point.pressure);return {thickness:pressureTarget==="width"?Math.min(base.thickness,Math.max(1,Math.round(base.thickness*p/step)*step)):base.thickness,opacity:pressureTarget==="opacity"?Math.min(100,Math.max(1,Math.round(base.opacity*p))):base.opacity};
+        const p=degree(point.pressure);return {thickness:Math.min(base.thickness,Math.max(1,Math.round(base.thickness*p[0]/1000/step)*step)),opacity:Math.min(100,Math.max(0,Math.round(base.opacity*p[1]/1000)))};
     }
-    function reset(){pressureEnabled=false;sensitivity=100;curve=100;pressureTarget="width";rightAction="none";middleAction="none";devices=devices.map(d=>Object.assign({},d,{bindings:{}}));}
+    function reset(){pressureEnabled=false;sensitivity=100;curve=100;pressureTarget="width";widthInfluence=100;opacityInfluence=100;rightAction="none";middleAction="none";devices=devices.map(d=>Object.assign({},d,{bindings:{}}));}
 }

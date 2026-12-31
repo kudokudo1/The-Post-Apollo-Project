@@ -6,6 +6,7 @@ import "SoulTextPolicy.js" as TextPolicy
 import "SoulStampBrushPolicy.js" as Stamp
 import "SoulPixelBrushPolicy.js" as Pixel
 import "SoulBrushDabPolicy.js" as Brush
+import "SoulPressureStroke.js" as Pressure
 import "SoulLogicalStrokePolicy.js" as Logical
 import "SoulRasterEraserPolicy.js" as RasterEraser
 import "SoulLayerStylePolicy.js" as Style
@@ -23,6 +24,7 @@ Canvas{
     onPainted:if(renderedRevision===paintRevision)paintReady=true
     property var marks:[]
     property var preview:null
+    property var queuedPreview:[]
     property var gradientPreview:null
     property real scale:1
     property real panX:0
@@ -53,7 +55,7 @@ Canvas{
     // do not repaint untouched layers just because its JS
     // array identity changed. Preview and committed marks
     // share one exact visual recipe.
-    readonly property var paintMarks:marks.concat(preview?[preview]:[],gradientPreview?[gradientPreview]:[])
+    readonly property var paintMarks:marks.concat(preview?[preview]:[],queuedPreview,gradientPreview?[gradientPreview]:[])
     readonly property string paintSignature:JSON.stringify(paintMarks)
     onPaintSignatureChanged:invalidatePaint()
     onScaleChanged:invalidatePaint()
@@ -240,6 +242,12 @@ Canvas{
         if(m?.kind==="raster-keep"){rasterKeep(ctx,m);return;}
         if(m?.kind==="raster-patch"){rasterPatch(ctx,m);return;}
         if(m?.kind==="text"){textMark(ctx,m);return;}
+        if(m?.pressure){
+            ctx.globalCompositeOperation=Alpha.paintOp(m,!maskMode&&(m.tool==="eraser"||m.erase)?"destination-out":"source-over");ctx.fillStyle=m.color;
+            const hard=m.antialias===false||m.gridEraser===true,c=logicalClip();
+            if(hard)Pressure.render(m,1,c[0],c[1],c[2]-c[0],c[3]-c[1],(x,y,w,h,a)=>{ctx.globalAlpha=m.opacity/100*a/255;gridRect(ctx,x+c[0],y+c[1],w,h);},true);
+            else Pressure.render(m,scale,panX,panY,width,height,(x,y,w,h,a)=>{ctx.globalAlpha=m.opacity/100*a/255;ctx.fillRect(x,y,w,h);});return;
+        }
         if(m?.tool==="figure"){figure(ctx,m);return;}
         if(m?.tool==="pixel"){pixelBrush(ctx,m);return;}
         if(m?.tool==="eraser"&&m.gridEraser){gridEraser(ctx,m);return;}

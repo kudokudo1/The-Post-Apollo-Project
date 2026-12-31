@@ -11,6 +11,7 @@ import "SoulSparseRegionPolicy.js" as Sparse
 import "SoulMergeTilePolicy.js" as MergeTile
 import "SoulRasterMarkPolicy.js" as RasterMark
 import "SoulPrintDocumentPolicy.js" as PrintDoc
+import "SoulPressureStroke.js" as Pressure
 
 // Virtual document math only. Flickable owns the actual scroll ranges. The
 // paint layer contains only viewport-sized intersections and a bounded grid,
@@ -395,24 +396,27 @@ Flickable{
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/paintZoom,(host.y-host.docTop+p.y)/paintZoom);}
     property var snapStrokeContext:null
-    function startInk(host,p,penPoint=null,straight=false){
+    property var pressureResponse:null
+    function startInk(host,p,penPoint=null,straight=false,defer=false){
         if(rightEyeHeld||drawingTools?.snapCalibration)return false;
         const q=strokeAt(host,p);cancelFlick();forceActiveFocus();
-        const stroke=penPoint&&penProfile&&drawingTool!=="pixel"?penProfile.stroke(drawingTools.activeStroke,penPoint,drawingTools.brushSizeStep?.(drawingTools.activeStrokeKey)??1):drawingTools.activeStroke;
+        const stroke=drawingTools.activeStroke;
         const spec=drawingTool!=="pixel"&&drawingTool!=="figure"&&!(drawingTool==="line"&&drawingTools.measurementDraft.angleLock)?drawingTools.snapSpec?.(host.board.id):null;
         const context=Snap.begin(spec,[q.x,q.y],doc.boardWidth(host.board),doc.boardHeight(host.board));
         const point=context?.point??[q.x,q.y];
         const print=doc.printMark(doc.selectedBoard);if(print&&printArchive?.busy){doc.notice="PRINT STROKE OWNER BUSY";return false;}const intent=print&&drawingTools.colorDraft.selectedAlpha>0?drawingTools.colorDraft.cmykValues(doc.selectedId):null,printInk=intent?["c","m","y","k"].map(k=>Math.round(intent[k]*255/100)):null;
-        const started=doc.beginStroke(point[0],point[1],drawingTools.colorDraft.selectedHex,stroke.thickness,stroke.opacity,drawingTool,drawingTool==="figure"?drawingTools.figureSettings():null,drawingTool==="stamp"?drawingTools.stampSettings():null,drawingTools.colorDraft.selectedAlpha===0,drawingTool==="brush"?drawingTools.brushSettings():null,straight,drawingTools.antiAliasAvailable?.(drawingTools.activeStrokeKey,doc.selectedLayer(doc.selectedBoard))===true?drawingTools.antiAliasFor(drawingTools.activeStrokeKey):true,context===null&&drawingTools.stabilizerAvailable?.(drawingTools.activeStrokeKey)===true?drawingTools.stabilizerFor(drawingTools.activeStrokeKey):0,drawingTools.softEdgeAvailable?.(drawingTools.activeStrokeKey,doc.selectedLayer(doc.selectedBoard))===true?drawingTools.softEdgeFor(drawingTools.activeStrokeKey):null,printInk);
-        snapStrokeContext=started?context:null;return started;
+        const layer=doc.selectedLayer(doc.selectedBoard),response=!print&&layer?.storageType!=="coverage1"&&Pressure.supported(drawingTool)?penProfile?.capture(penPoint):null;
+        const pressure=response?penProfile.sample(penPoint,response):null;
+        const started=doc.beginStroke(point[0],point[1],drawingTools.colorDraft.selectedHex,stroke.thickness,stroke.opacity,drawingTool,drawingTool==="figure"?drawingTools.figureSettings():null,drawingTool==="stamp"?drawingTools.stampSettings():null,drawingTools.colorDraft.selectedAlpha===0,drawingTool==="brush"?drawingTools.brushSettings():null,straight,drawingTools.antiAliasAvailable?.(drawingTools.activeStrokeKey,doc.selectedLayer(doc.selectedBoard))===true?drawingTools.antiAliasFor(drawingTools.activeStrokeKey):true,context===null&&drawingTools.stabilizerAvailable?.(drawingTools.activeStrokeKey)===true?drawingTools.stabilizerFor(drawingTools.activeStrokeKey):0,drawingTools.softEdgeAvailable?.(drawingTools.activeStrokeKey,doc.selectedLayer(doc.selectedBoard))===true?drawingTools.softEdgeFor(drawingTools.activeStrokeKey):null,printInk,pressure,defer);
+        snapStrokeContext=started?context:null;pressureResponse=started?response:null;return started;
     }
-    function addInk(host,p){
-        const q=strokeAt(host,p),mark=doc.pendingStroke?.mark;
-        if(mark?.tool==="line"&&drawingTools.measurementDraft.angleLock){const endpoint=drawingTools.measurementDraft.constrained(mark.points[0],q.x,q.y,doc.boardWidth(host.board),doc.boardHeight(host.board));doc.appendStroke(endpoint[0],endpoint[1]);}
-        else{for(const point of Snap.projectPath(snapStrokeContext,[q.x,q.y]))doc.appendStroke(point[0],point[1]);}
+    function addInk(host,p,penPoint=null,defer=false){
+        const q=strokeAt(host,p),mark=(defer&&doc.deferredStroke?doc.deferredStroke:doc.pendingStroke)?.mark;
+        if(mark?.tool==="line"&&drawingTools.measurementDraft.angleLock){const endpoint=drawingTools.measurementDraft.constrained(mark.points[0],q.x,q.y,doc.boardWidth(host.board),doc.boardHeight(host.board));doc.appendStroke(endpoint[0],endpoint[1],null,defer);}
+        else{const projected=Snap.projectPath(snapStrokeContext,[q.x,q.y]),prior=mark?.pressure?.[mark.pressure.length-1],force=pressureResponse?penProfile.sample(penPoint,pressureResponse):null;for(let i=0;i<projected.length;i++){const point=projected[i],sample=prior&&force?Pressure.mix(prior,force,(i+1)/projected.length):null;doc.appendStroke(point[0],point[1],sample,defer);}}
     }
     Connections{target:view.doc
-        function onPendingStrokeChanged(){if(!view.doc.pendingStroke)view.snapStrokeContext=null;}
+        function onPendingStrokeChanged(){if(!view.doc.pendingStroke&&!view.doc.deferredStroke){view.snapStrokeContext=null;view.pressureResponse=null;}}
         function onSelectedIdChanged(){if(view.drawingTools?.snapCalibration?.boardId!==view.doc.selectedId)view.drawingTools?.cancelSnapCalibration?.();view.snapStrokeContext=null;}
     }
     // Capture calibration before any board grip, pan or drawing handler.
@@ -765,7 +769,7 @@ Flickable{
 
                         }
                         SoulArtboardLayerContent{
-                            anchors.fill:parent;board:boardHost.board;layers:view.doc.transformLayers(boardHost.board);pendingStroke:view.doc.pendingStroke;pendingGradient:view.doc.pendingGradient
+                            anchors.fill:parent;board:boardHost.board;layers:view.doc.transformLayers(boardHost.board);pendingStroke:view.doc.pendingStroke;queuedStrokes:view.doc.tabletStrokePreviews;pendingGradient:view.doc.pendingGradient
                             zoom:view.paintZoom;offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop
                         }
                         MouseArea{
@@ -806,6 +810,8 @@ Flickable{
                                 view.drawingTools.setStroke(sizeTool,"thickness",Math.max(1,Math.min(maximum,sizeOrigin+Math.round(p.x-sizeOriginX))));
                             }
                             onPressed:mouse=>{
+                                // Qt may synthesize a mouse event from the pen tip; the real tablet handler owns it.
+                                if(tabletInk.active||mouse.source===Qt.MouseEventSynthesizedByQt){mouse.accepted=false;return;}
                                 if((mouse.modifiers&(Qt.ControlModifier|Qt.AltModifier))===(Qt.ControlModifier|Qt.AltModifier)){
                                     view.cancelFlick();view.forceActiveFocus();sizing=true;view.brushSizingActive=true;sizeTool=view.drawingTools.activeStrokeKey;sizeOrigin=view.drawingTools.activeStroke.thickness;
                                     sizeOriginX=mapToItem(view,mouse.x,mouse.y).x;return;
@@ -816,22 +822,23 @@ Flickable{
                             onReleased:mouse=>{if(sizing){resizeAt(mouse);sizing=false;view.brushSizingActive=false;}else if(drawing){view.addInk(boardHost,Qt.point(mouse.x,mouse.y));view.doc.commitStroke();}drawing=false;}
                             onCanceled:{if(sizing){view.drawingTools.setStroke(sizeTool,"thickness",sizeOrigin);sizing=false;view.brushSizingActive=false;}if(drawing)view.doc.cancelStroke();drawing=false;}
                         }
-                        DragHandler{
-                            id:inkDrag
-                            objectName:"soulBrushDrag_"+boardHost.modelData
-                            enabled:!view.doc.transformActive&&(view.brushActive);target:null
-                            acceptedButtons:Qt.LeftButton
-                            acceptedDevices:PointerDevice.Stylus
-                            dragThreshold:0
-                            grabPermissions:PointerHandler.CanTakeOverFromAnything
-                            cursorShape:Qt.CrossCursor
+                        PointHandler{
+                            id:tabletInk;objectName:"soulBrushDrag_"+boardHost.modelData
+                            enabled:!view.doc.transformActive&&view.brushActive
+                            acceptedButtons:Qt.LeftButton;acceptedDevices:PointerDevice.Stylus|PointerDevice.Airbrush
                             property bool drawing:false
-                            onActiveChanged:{
-                                if(active){drawing=view.startInk(boardHost,centroid.pressPosition,centroid,(centroid.modifiers&Qt.ShiftModifier)!==0);if(drawing)view.addInk(boardHost,centroid.position);}
-                                else if(drawing)Qt.callLater(()=>{if(drawing&&!active){view.doc.commitStroke();drawing=false;}})
+                            property bool deferred:false
+                            property bool attempted:false
+                            function sample(){
+                                if(!active||!(point.pressedButtons&Qt.LeftButton))return;
+                                if(!attempted){attempted=true;deferred=!!view.doc.pendingRaster||view.doc.tabletStrokePreviews.length>0;drawing=view.startInk(boardHost,point.position,point,(point.modifiers&Qt.ShiftModifier)!==0,deferred);}
+                                else if(drawing)view.addInk(boardHost,point.position,point,deferred);
                             }
-                            onActiveTranslationChanged:if(active&&drawing)view.addInk(boardHost,centroid.position)
-                            onCanceled:{if(drawing)view.doc.cancelStroke();drawing=false;}
+                            function finish(cancelled){attempted=false;if(!drawing)return;drawing=false;if(deferred)view.doc.finishDeferredStroke(cancelled);else if(cancelled)view.doc.cancelStroke();else view.doc.commitStroke();deferred=false;}
+                            onPointChanged:sample()
+                            onActiveChanged:{if(active)sample();else if(!(point.pressedButtons&Qt.LeftButton))finish(false);}
+                            onGrabChanged:(transition,p)=>{if(transition===PointerDevice.CancelGrabPassive)finish(true);else if(transition===PointerDevice.UngrabPassive)finish(false);}
+                            onCanceled:finish(true)
                         }
                         TapHandler{
                             enabled:!view.doc.transformActive&&(view.eyedropperActive||view.wandActive||view.bucketActive);acceptedButtons:Qt.LeftButton;gesturePolicy:TapHandler.WithinBounds
@@ -932,13 +939,6 @@ Flickable{
                         TapHandler{
                             enabled:!view.doc.transformActive&&(view.selectActive);acceptedButtons:Qt.LeftButton;gesturePolicy:TapHandler.WithinBounds
                             onTapped:eventPoint=>{view.selectArtwork(boardHost,eventPoint.position);view.forceActiveFocus();}
-                        }
-                        TapHandler{
-                            enabled:!view.doc.transformActive&&(view.brushActive)
-                            acceptedButtons:Qt.LeftButton
-                            acceptedDevices:PointerDevice.Stylus
-                            gesturePolicy:TapHandler.WithinBounds
-                            onTapped:(eventPoint,button)=>{if(view.startInk(boardHost,eventPoint.position,eventPoint))view.doc.commitStroke();}
                         }
                     }
                 }

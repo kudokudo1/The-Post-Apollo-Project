@@ -20,6 +20,7 @@ import "SoulRasterEraserPolicy.js" as RasterEraser
 import "SoulBrushDabPolicy.js" as Brush
 import "SoulLogicalStrokePolicy.js" as Logical
 import "SoulStrokeStabilizer.js" as Stabilizer
+import "SoulPressureStroke.js" as Pressure
 import "SoulBlendBrushPolicy.js" as Smudge
 import "SoulTimelapsePolicy.js" as Timelapse
 
@@ -59,6 +60,10 @@ QtObject{
     signal printStackRequested(var receipt)
     property var pendingPrintStack:null
     property var pendingRaster:null
+    property var deferredStroke:null
+    property var deferredStrokes:[]
+    readonly property var tabletStrokePreviews:deferredStrokes.concat(deferredStroke?[deferredStroke]:[])
+    onPendingRasterChanged:if(!pendingRaster&&tabletStrokePreviews.length)Qt.callLater(drainTabletStrokes)
     signal rasterMarkRequested(var receipt)
     property var pendingBlend:null
     property var mergeSelections:({})
@@ -1165,13 +1170,14 @@ QtObject{
         return [Math.round(Math.max(0,Math.min(boardWidth(board),x))*100)/100,Math.round(Math.max(0,Math.min(boardHeight(board),y))*100)/100];
     }
     function validStrokeWidth(tool,width){return Number.isFinite(width)&&width>=1&&(tool==="pixel"?Number.isInteger(width)&&width<=3:["line","figure"].includes(tool)?Number.isInteger(width)&&width<=200:Number.isInteger(width*2)&&width<=1000);}
-    function beginStroke(x,y,color,width,opacity,tool="pencil",figure=null,stamp=null,erase=false,brush=null,straight=false,antialias=true,stabilizer=0,softEdge=null,printInk=null){
-        if(pendingRaster||pendingPrint||typeof antialias!=="boolean"||!Stabilizer.valid(stabilizer)||softEdge!==null&&typeof softEdge!=="boolean")return false;
+    function beginStroke(x,y,color,width,opacity,tool="pencil",figure=null,stamp=null,erase=false,brush=null,straight=false,antialias=true,stabilizer=0,softEdge=null,printInk=null,pressure=null,defer=false){
+        if((!defer&&(pendingRaster||tabletStrokePreviews.length))||pendingPrint||typeof antialias!=="boolean"||!Stabilizer.valid(stabilizer)||softEdge!==null&&typeof softEdge!=="boolean")return false;
         const b=selectedBoard,l=selectedLayer(b),printSource=printMark(b);
         const printErase=!!printSource&&(erase||tool==="eraser");
         if(printSource&&(!printEditable(b)||!(printErase?printSource.cmyk.version>=2&&["pen","pencil","brush","line","eraser"].includes(tool):PrintDoc.inkValid(printInk)&&["pen","pencil","brush","line"].includes(tool)))){notice="PROFILED CMYK // PEN, PENCIL, BRUSH, LINE; ERASE REQUIRES ALPHA";return false;}
         if(printSource)color="#ffffff";
-        if(l&&Folders.locked(b,l)){notice="LAYER OR FOLDER LOCKED";return false;}if(Adjustment.isLayer(l)&&!maskEditing){notice="SELECT A PAINTABLE LAYER OR EDIT MASK";return false;}if(pendingStroke||!b||!l||!Folders.visible(b,l)||!/^#[0-9a-fA-F]{6}$/.test(color)||!validStrokeWidth(tool,width)||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;
+        if(l&&Folders.locked(b,l)){notice="LAYER OR FOLDER LOCKED";return false;}if(Adjustment.isLayer(l)&&!maskEditing){notice="SELECT A PAINTABLE LAYER OR EDIT MASK";return false;}if((pendingStroke&&!defer)||!b||!l||!Folders.visible(b,l)||!/^#[0-9a-fA-F]{6}$/.test(color)||!validStrokeWidth(tool,width)||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;
+        if(defer&&(!rasterLayer(l)||maskEditing||deferredStroke||deferredStrokes.length>=8)){notice="TABLET CONTACT QUEUE FULL OR TARGET CHANGED";return false;}
         if(!["pen","pencil","brush","eraser","spray","line","figure","stamp","pixel"].includes(tool)||tool==="pixel"&&width>3)return false;
         if(!maskEditing&&vectorLayer(l)&&(tool==="pixel"||(erase||tool==="eraser")&&activeRegion)){notice="PIXEL BRUSH OR RASTER SELECTION MASK REQUIRES RASTER OR ARTWORK LAYER";return false;}
         if(!maskEditing&&l.protectAlpha&&(erase||tool==="eraser")){notice="PROTECT ALPHA // CAN NOT ERASE COVERAGE";return false;}
@@ -1199,16 +1205,32 @@ QtObject{
             mark.antialias=false;
         }
         if(erase&&tool!=="eraser")mark.erase=true;
+        if(pressure!==null){if(!Pressure.supported(tool)||l.storageType==="coverage1"||printSource||!Pressure.validSample(pressure)||!Pressure.admit(mark.points,width,[pressure])){notice="PRESSURE STROKE UNSUPPORTED OR LIMIT";return false;}mark.pressure=[pressure.slice()];}
         if((mark.erase||tool==="pixel"||tool==="eraser"||targetMask||rasterLayer(l)||!!printSource)&&activeRegion){const runs=activeRegion.runs;if(!Sparse.validRuns(boardWidth(b),boardHeight(b),runs)||stats.runs+runs.length>32768){notice="INK SELECTION LIMIT";return false;}mark.clip={width:boardWidth(b),height:boardHeight(b),runs:copy(runs)};}
-        const next={boardId:b.id,layerId:l.id,mark:mark,maskTarget:targetMask,straight:straight===true&&["pen","pencil","brush","eraser","spray","stamp","pixel"].includes(tool),remaining:Math.min(maxStrokePoints,maxDocumentPoints-stats.points)};if(printSource){next.printTarget=true;next.printInk=printErase?null:copy(printInk);next.printBasis=copy(printSource);}pendingStroke=next;notice="";return true;
+        const next={boardId:b.id,layerId:l.id,mark:mark,maskTarget:targetMask,straight:straight===true&&["pen","pencil","brush","eraser","spray","stamp","pixel"].includes(tool),remaining:Math.min(maxStrokePoints,maxDocumentPoints-stats.points)};if(printSource){next.printTarget=true;next.printInk=printErase?null:copy(printInk);next.printBasis=copy(printSource);}if(defer){next.deferred=true;next.selectionSignature=JSON.stringify(activeRegion);deferredStroke=next;}else pendingStroke=next;notice="";return true;
     }
     function validFigure(v){return !!v&&["curve","polyline","continuous-curve","bezier","rectangle","ellipse","polygon","star"].includes(v.mode)&&Number.isInteger(v.sides)&&v.sides>=3&&v.sides<=64&&Number.isInteger(v.starPoints)&&v.starPoints>=3&&v.starPoints<=32&&Number.isInteger(v.inner)&&v.inner>=10&&v.inner<=95&&[v.bendA,v.bendB].every(z=>Number.isInteger(z)&&z>=-100&&z<=100)&&[v.strokeAlpha,v.fillAlpha].every(z=>Number.isInteger(z)&&z>=0&&z<=255)&&typeof v.fill==="boolean"&&/^#[0-9a-fA-F]{6}$/.test(v.fillHex)&&(!v.fill||["rectangle","ellipse","polygon","star"].includes(v.mode));}
-    function appendStroke(x,y){
-        const p=pendingStroke,b=selectedBoard;if(!p||!b||p.boardId!==b.id||p.layerId!==selectedLayer(b)?.id)return false;
+    function appendStroke(x,y,pressure=null,defer=false){
+        const waiting=defer&&!!deferredStroke,p=waiting?deferredStroke:pendingStroke,b=selectedBoard;if(!p||!b||p.boardId!==b.id||p.layerId!==selectedLayer(b)?.id)return false;
         const point=p.mark.tool==="pixel"?Pixel.snap(x,y,boardWidth(b),boardHeight(b)):strokePoint(x,y,b);if(!point)return false;
-        const old=p.mark.points[p.mark.points.length-1];if(point[0]===old[0]&&point[1]===old[1])return true;
-        const endpoints=p.straight||p.mark.tool==="line"||p.mark.tool==="figure"&&!["polyline","continuous-curve"].includes(p.mark.figure.mode);if(p.mark.points.length>=p.remaining&&(!endpoints||p.mark.points.length<2)){notice="STROKE POINT LIMIT";return false;}
-        const next=copy(p);if(endpoints){if(next.mark.points.length===1)next.mark.points.push(point);else next.mark.points[1]=point;}else if(next.mark.stabilizer){const filtered=Stabilizer.advance(next.mark.points,point,next.mark.stabilizer,next.mark.width);if(!filtered)return false;next.mark.points=filtered;}else next.mark.points.push(point);if(next.mark.tool==="stamp"&&!Stamp.admit(next.mark.points,next.mark.width,next.mark.stamp)){notice="STAMP COUNT LIMIT // RELEASE AND START ANOTHER STROKE";return false;}if((next.mark.brush||next.mark.softEdge===false)&&!Brush.admit(next.mark.points,next.mark.width)){notice="BRUSH DAB LIMIT // RELEASE AND START ANOTHER";return false;}if(next.mark.gridEraser&&!RasterEraser.admit(next.mark.points,next.mark.width)){notice="RASTER ERASER STROKE LIMIT // RELEASE AND START ANOTHER";return false;}if(next.mark.gridEraser&&next.mark.softEdge===true&&!Logical.admit(next.mark.points,next.mark.width,"round")){notice="SOFT ERASER WORK LIMIT // RELEASE AND START ANOTHER";return false;}if(next.mark.antialias===false&&!["spray","stamp"].includes(next.mark.tool)&&!Logical.admit(next.mark.points,next.mark.width,next.mark.tool==="pen"?"square":"round")){notice="HARD STROKE WORK LIMIT // RELEASE AND START ANOTHER";return false;}if(next.mark.tool==="pixel"&&Pixel.count(next.mark.points)>(next.mark.softEdge===true?Pixel.MAX_SOFT_CELLS:Pixel.MAX_CELLS)){notice="PIXEL STROKE LIMIT // RELEASE AND START ANOTHER";return false;}pendingStroke=next;return true;
+        const old=p.mark.points[p.mark.points.length-1],samePoint=point[0]===old[0]&&point[1]===old[1];
+        const prior=p.mark.pressure?.[p.mark.pressure.length-1]??null,force=prior?(Pressure.validSample(pressure)?pressure:prior):null;
+        if(samePoint&&(!prior||force[0]===prior[0]&&force[1]===prior[1]))return true;
+        const endpoints=p.straight||p.mark.tool==="line"||p.mark.tool==="figure"&&!["polyline","continuous-curve"].includes(p.mark.figure.mode);if(waiting&&tabletStrokePreviews.reduce((n,v)=>n+v.mark.points.length,0)>=4096){notice="TABLET CONTACT QUEUE LIMIT";return false;}if(p.mark.points.length>=p.remaining&&(!endpoints||p.mark.points.length<2)){notice="STROKE POINT LIMIT";return false;}
+        const next=copy(p);if(endpoints){if(next.mark.points.length===1)next.mark.points.push(point);else next.mark.points[1]=point;}else if(next.mark.stabilizer&&!samePoint){const filtered=Stabilizer.advance(next.mark.points,point,next.mark.stabilizer,next.mark.width);if(!filtered)return false;next.mark.points=filtered;}else next.mark.points.push(point);if(prior){if(endpoints){if(next.mark.pressure.length===1)next.mark.pressure.push(force.slice());else next.mark.pressure[1]=force.slice();}else next.mark.pressure.push(force.slice());if(!Pressure.admit(next.mark.points,next.mark.width,next.mark.pressure)){notice="PRESSURE STROKE LIMIT // RELEASE AND START ANOTHER";return false;}}if(next.mark.tool==="stamp"&&!Stamp.admit(next.mark.points,next.mark.width,next.mark.stamp)){notice="STAMP COUNT LIMIT // RELEASE AND START ANOTHER STROKE";return false;}if((next.mark.brush||next.mark.softEdge===false)&&!Brush.admit(next.mark.points,next.mark.width)){notice="BRUSH DAB LIMIT // RELEASE AND START ANOTHER";return false;}if(next.mark.gridEraser&&!RasterEraser.admit(next.mark.points,next.mark.width)){notice="RASTER ERASER STROKE LIMIT // RELEASE AND START ANOTHER";return false;}if(next.mark.gridEraser&&next.mark.softEdge===true&&!Logical.admit(next.mark.points,next.mark.width,"round")){notice="SOFT ERASER WORK LIMIT // RELEASE AND START ANOTHER";return false;}if(next.mark.antialias===false&&!["spray","stamp"].includes(next.mark.tool)&&!Logical.admit(next.mark.points,next.mark.width,next.mark.tool==="pen"?"square":"round")){notice="HARD STROKE WORK LIMIT // RELEASE AND START ANOTHER";return false;}if(next.mark.tool==="pixel"&&Pixel.count(next.mark.points)>(next.mark.softEdge===true?Pixel.MAX_SOFT_CELLS:Pixel.MAX_CELLS)){notice="PIXEL STROKE LIMIT // RELEASE AND START ANOTHER";return false;}if(waiting)deferredStroke=next;else pendingStroke=next;return true;
+    }
+    function deferredTargetValid(p){const b=selectedBoard,l=selectedLayer(b);return !!p&&b?.id===p.boardId&&l?.id===p.layerId&&rasterLayer(l)&&!Folders.locked(b,l)&&Folders.visible(b,l)&&p.selectionSignature===JSON.stringify(activeRegion);}
+    function finishDeferredStroke(cancelled){
+        if(deferredStroke){const p=deferredStroke;if(!cancelled)deferredStrokes=deferredStrokes.concat([p]);deferredStroke=null;drainTabletStrokes();return true;}
+        if(pendingStroke?.deferred&&!pendingRaster){if(cancelled){cancelStroke();return true;}return commitStroke();}return false;
+    }
+    function drainTabletStrokes(){
+        if(pendingRaster||pendingStroke||pendingPrint)return false;
+        const finished=deferredStrokes.length>0,p=finished?deferredStrokes[0]:deferredStroke;if(!p)return false;
+        if(!deferredTargetValid(p)){deferredStrokes=[];deferredStroke=null;notice="QUEUED TABLET TARGET CHANGED // NO CHANGE";return false;}
+        // Promote atomically, then remove the duplicated preview before next paint.
+        pendingStroke=p;if(finished)deferredStrokes=deferredStrokes.slice(1);else deferredStroke=null;
+        if(finished){const ok=commitStroke();if(!ok){pendingStroke=null;Qt.callLater(drainTabletStrokes);}return ok;}return true;
     }
     function cancelStroke(){const had=!!pendingStroke;pendingStroke=null;if(had&&timelapseState()==="recording"){const b=selectedBoard,next=copy(boards);recordTimelapseCheckpoint(next[b.id]);boards=next;}}
     function commitStroke(){

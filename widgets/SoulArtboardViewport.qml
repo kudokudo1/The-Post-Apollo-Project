@@ -370,6 +370,7 @@ Flickable{
     function cancelRightEye(){rightEye=null;rightEyeFlash.stop();}
     function beginRightEye(p){
         const b=doc.selectedBoard,ink=drawingTools?.colorDraft,logical=logicalAt(p.x,p.y);
+        if(cameraToolActive||selectActive&&doc.isPerspectiveLayer(doc.selectedLayer(b)))return false;
         if(!b||!ink||cameraOrbit||sampler.busy||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||doc.transformActive||regionJob||draggingBoard||logical.x<b.x||logical.y<b.y||logical.x>=b.x+doc.boardWidth(b)||logical.y>=b.y+doc.boardHeight(b))return false;
         cancelRightEye();cancelFlick();forceActiveFocus();
         const color=ink.selectedHex;
@@ -539,42 +540,49 @@ Flickable{
     }
     readonly property var cameraReadback:cameraOrbit?.value??cameraTarget?.record??null
     function cameraReceiptValid(q){
-        const t=cameraTarget;return !!q&&!!t&&cameraToolActive&&t.editable&&t.kind===q.kind&&t.boardId===q.boardId&&t.stageId===q.stageId&&t.selectedId===q.selectedId&&Object.keys(q.expected).every(k=>q.expected[k]===t.record[k]);
+        const t=cameraTarget;return !!q&&!!t&&cameraToolActive&&t.editable&&t.kind===q.kind&&t.boardId===q.boardId&&t.stageId===q.stageId&&t.selectedId===q.selectedId&&Object.keys(Object.assign({},q.expected,t.record)).every(k=>q.expected[k]===t.record[k]);
     }
     function cameraReady(){return cameraToolActive&&!!cameraTarget?.editable&&!penTestActive&&!drawingTools.snapCalibration&&!doc.pendingStroke&&!doc.pendingRaster&&!doc.pendingLasso&&!doc.pendingGradient&&!doc.pendingBlend&&!doc.transformActive&&!draggingBoard&&!rightEyeHeld&&!regionJob&&!rasterJob&&!mergeJob&&!sampleBinding;}
-    function beginCameraOrbit(p){
+    function beginCameraOrbit(p,kind="orbit"){
         if(!cameraReady()||!middleInsideBoard(p.x,p.y))return false;
         cancelFlick();forceActiveFocus();if(!cameraReady())return false;const t=cameraTarget,expected=doc.copy(t.record);
-        cameraOrbit={kind:t.kind,boardId:t.boardId,selectedId:t.selectedId,stageId:t.stageId,expected:expected,value:expected,start:[p.x,p.y]};return true;
+        cameraOrbit={kind:t.kind,boardId:t.boardId,selectedId:t.selectedId,stageId:t.stageId,expected:expected,value:expected,start:[p.x,p.y],gesture:kind};return true;
     }
     function updateCameraOrbit(p){
         const q=cameraOrbit;if(!cameraReceiptValid(q)){cancelCameraOrbit();return false;}
         const next=doc.copy(q.expected),dx=p.x-q.start[0],dy=p.y-q.start[1];
-        next.yaw=((Math.round(q.expected.yaw+dx*.45)+180)%360+360)%360-180;
-        next.pitch=Math.max(-89,Math.min(89,Math.round(q.expected.pitch-dy*.45)));
+        if(q.gesture==="pan"){
+            if(Math.hypot(dx,dy)<.5){cameraOrbit=Object.assign({},q,{value:next});return true;}
+            const b=doc.selectedBoard,cam=Snap.perspectiveCamera(Object.assign({},q.expected,{objectScale:q.expected.scale??1}),doc.boardWidth(b),doc.boardHeight(b));if(!cam)return false;
+            const delta=ViewGeometry.delta(dx,dy,-viewRotation),factor=cam.distance/(cam.focal*zoom),bounded=n=>Math.max(-16,Math.min(16,Math.round(n*1000)/1000));
+            next.panRight=bounded((q.expected.panRight??0)-delta.x*factor);next.panUp=bounded((q.expected.panUp??0)+delta.y*factor);
+        }else{
+            next.yaw=((Math.round(q.expected.yaw+dx*.45)+180)%360+360)%360-180;
+            next.pitch=Math.max(-89,Math.min(89,Math.round(q.expected.pitch-dy*.45)));
+        }
         cameraOrbit=Object.assign({},q,{value:next});return true;
     }
     function cancelCameraOrbit(){if(!cameraOrbit)return false;cameraOrbit=null;return true;}
     function commitCamera(q){
         if(!cameraReceiptValid(q))return false;
-        if(Object.keys(q.expected).every(k=>q.expected[k]===q.value[k]))return true;
+        if(Object.keys(Object.assign({},q.expected,q.value)).every(k=>q.expected[k]===q.value[k]))return true;
         return q.kind==="scene"?doc.setPerspectiveCamera(q.boardId,q.selectedId,q.stageId,q.expected,q.value):drawingTools.setPerspectiveCameraRig(q.expected,q.value);
     }
     function finishCameraOrbit(p){if(!updateCameraOrbit(p))return false;const q=cameraOrbit;cameraOrbit=null;return commitCamera(q);}
     function setCameraToolValue(key,value){
-        if(!cameraReady()||cameraOrbit||!["yaw","pitch","roll","fov","distance"].includes(key)||!Number.isFinite(value))return false;
-        const t=cameraTarget,expected=doc.copy(t.record),next=doc.copy(expected);next[key]=Math.round(value);return commitCamera(Object.assign({},t,{expected:expected,value:next}));
+        if(!cameraReady()||cameraOrbit||!["yaw","pitch","roll","fov","distance","panRight","panUp"].includes(key)||!Number.isFinite(value))return false;
+        const t=cameraTarget,expected=doc.copy(t.record),next=doc.copy(expected);if(key.startsWith("pan")){next.panRight=next.panRight??0;next.panUp=next.panUp??0;next[key]=Math.round(value*1000)/1000;}else next[key]=Math.round(value);return commitCamera(Object.assign({},t,{expected:expected,value:next}));
     }
     function resetCameraTool(){
         if(!cameraReady()||cameraOrbit)return false;const t=cameraTarget,expected=doc.copy(t.record),next=doc.copy(expected);
-        const defaults=t.kind==="scene"?doc.defaultPerspectiveCameraPose():drawingTools.defaultPerspectiveCameraPose();for(const k of ["yaw","pitch","roll","fov","distance"])next[k]=defaults[k];
+        const defaults=t.kind==="scene"?doc.defaultPerspectiveCameraPose():drawingTools.defaultPerspectiveCameraPose();for(const k of ["yaw","pitch","roll","fov","distance"])next[k]=defaults[k];delete next.panRight;delete next.panUp;
         return commitCamera(Object.assign({},t,{expected:expected,value:next}));
     }
     MouseArea{
         objectName:"soulPerspectiveCameraOrbit";parent:view;anchors.fill:parent;z:21
         visible:view.cameraToolActive;enabled:visible&&!view.drawingTools?.snapCalibration
-        acceptedButtons:Qt.LeftButton;preventStealing:true;cursorShape:pressed&&view.cameraOrbit?Qt.ClosedHandCursor:Qt.OpenHandCursor
-        onPressed:m=>{if(!view.beginCameraOrbit(Qt.point(m.x,m.y))){if(view.middleInsideBoard(m.x,m.y)){m.accepted=true;view.doc.notice="CAMERA // SELECT AN UNLOCKED 3D SCENE OR ADVANCED GRID";}else m.accepted=false;}}
+        acceptedButtons:Qt.LeftButton|Qt.RightButton;preventStealing:true;cursorShape:pressed&&view.cameraOrbit?Qt.ClosedHandCursor:Qt.OpenHandCursor
+        onPressed:m=>{if(!view.beginCameraOrbit(Qt.point(m.x,m.y),m.button===Qt.RightButton?"pan":"orbit")){if(view.middleInsideBoard(m.x,m.y)){m.accepted=true;view.doc.notice="CAMERA // SELECT AN UNLOCKED 3D SCENE OR ADVANCED GRID";}else m.accepted=false;}}
         onPositionChanged:m=>{if(pressed&&view.cameraOrbit)view.updateCameraOrbit(Qt.point(m.x,m.y));}
         onReleased:m=>{if(view.cameraOrbit)view.finishCameraOrbit(Qt.point(m.x,m.y));}
         onCanceled:view.cancelCameraOrbit()
@@ -900,7 +908,11 @@ Flickable{
         acceptedDevices:PointerDevice.Mouse|PointerDevice.TouchPad
         onWheel:event=>{
             const delta=event.angleDelta.y||event.angleDelta.x||(event.pixelDelta.y||event.pixelDelta.x)*3;
-            if(delta!==0){const p=zoomWheel.parent.mapToItem(view,point.position.x,point.position.y);view.zoomAt(view.zoom*Math.pow(1.25,delta/120),p.x,p.y);}
+            if(delta!==0){const p=zoomWheel.parent.mapToItem(view,point.position.x,point.position.y);
+                if(view.cameraToolActive&&view.middleInsideBoard(p.x,p.y)){
+                    if(view.cameraReady()&&!view.cameraOrbit){const before=view.cameraReadback.distance,step=Math.max(1,Math.round(Math.abs(delta)/120));view.setCameraToolValue("distance",Math.max(2,Math.min(24,before-(delta>0?step:-step))));}
+                }else view.zoomAt(view.zoom*Math.pow(1.25,delta/120),p.x,p.y);
+            }
             event.accepted=true;
         }
     }

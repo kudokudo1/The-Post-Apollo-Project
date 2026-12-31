@@ -51,13 +51,14 @@ Item {
         height:Math.max(1,((root.geometry?.bounds[3]??0)-(root.geometry?.bounds[1]??0))*root.zoom)
         Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:Colors.white;enabled:false}
         MouseArea {
-            id:body;objectName:"soulPerspectiveLayerMove_"+root.guideLayer?.id;anchors.fill:parent;enabled:root.editable;acceptedButtons:Qt.LeftButton;preventStealing:true;cursorShape:Qt.SizeAllCursor
+            id:body;objectName:"soulPerspectiveLayerMove_"+root.guideLayer?.id;anchors.fill:parent;enabled:root.editable;acceptedButtons:Qt.LeftButton|Qt.RightButton;preventStealing:true;cursorShape:dragKind==="vertical"?Qt.SizeVerCursor:Qt.SizeAllCursor
             property point start
             property var original:null
-            onPressed:m=>{original=root.doc.copy(root.actual);start=mapToItem(root,m.x,m.y);root.pending=original;}
-            onPositionChanged:m=>{if(!original)return;const p=mapToItem(root,m.x,m.y);root.pending=Perspective.drag(original,original.role==="stage"?original:root.stageRecord,root.documentWidth,root.documentHeight,(p.x-start.x)/root.zoom,(p.y-start.y)/root.zoom,"move");}
-            onReleased:{const owner=root.doc,bid=root.board.id,lid=root.guideLayer?.id,from=original,to=root.pending;original=null;root.pending=null;if(from&&to)owner.setPerspectiveLayer(bid,lid,from,to);}
-            onCanceled:{original=null;root.pending=null;}
+            property string dragKind:"move"
+            onPressed:m=>{if(m.button===Qt.RightButton&&root.actual?.role==="stage"){m.accepted=false;return;}dragKind=m.button===Qt.RightButton?"vertical":"move";original=root.doc.copy(root.actual);start=mapToItem(root,m.x,m.y);root.pending=original;}
+            onPositionChanged:m=>{if(!original)return;const p=mapToItem(root,m.x,m.y);root.pending=Perspective.drag(original,original.role==="stage"?original:root.stageRecord,root.documentWidth,root.documentHeight,(p.x-start.x)/root.zoom,(p.y-start.y)/root.zoom,dragKind);}
+            onReleased:{const owner=root.doc,bid=root.board.id,lid=root.guideLayer?.id,from=original,to=root.pending;original=null;root.pending=null;dragKind="move";if(from&&to)owner.setPerspectiveLayer(bid,lid,from,to);}
+            onCanceled:{original=null;root.pending=null;dragKind="move";}
         }
         Repeater {
             model:[{id:"lt",x:0,y:0},{id:"t",x:.5,y:0},{id:"rt",x:1,y:0},{id:"l",x:0,y:.5},{id:"r",x:1,y:.5},{id:"lb",x:0,y:1},{id:"b",x:.5,y:1},{id:"rb",x:1,y:1}]

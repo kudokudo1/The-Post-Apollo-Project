@@ -88,7 +88,7 @@ function perspective3d(value){
     if(!exact(value,["activeId","nextId","rigs"])||!int(value.nextId,2,1000000)||!Array.isArray(value.rigs)||value.rigs.length<1||value.rigs.length>8)return null;
     const ids=[];
     for(const r of value.rigs){
-        if(!exact(r,["id","x","y","yaw","pitch","roll","fov","distance","xy","xz","yz"])||!int(r.id,1,value.nextId-1)||ids.includes(r.id)||![r.x,r.y].every(v=>Number.isFinite(v)&&Math.abs(v)<=MAX_SNAP_ANCHOR)||!int(r.yaw,-180,180)||!int(r.pitch,-89,89)||!int(r.roll,-180,180)||!int(r.fov,20,120)||!int(r.distance,2,24)||![r.xy,r.xz,r.yz].every(v=>typeof v==="boolean")||!(r.xy||r.xz||r.yz))return null;
+        if(!(exact(r,["id","x","y","yaw","pitch","roll","fov","distance","xy","xz","yz"])||exact(r,["id","x","y","yaw","pitch","roll","fov","distance","xy","xz","yz","panRight","panUp"])&&[r.panRight,r.panUp].every(v=>Number.isFinite(v)&&Math.abs(v)<=16))||!int(r.id,1,value.nextId-1)||ids.includes(r.id)||![r.x,r.y].every(v=>Number.isFinite(v)&&Math.abs(v)<=MAX_SNAP_ANCHOR)||!int(r.yaw,-180,180)||!int(r.pitch,-89,89)||!int(r.roll,-180,180)||!int(r.fov,20,120)||!int(r.distance,2,24)||![r.xy,r.xz,r.yz].every(v=>typeof v==="boolean")||!(r.xy||r.xz||r.yz))return null;
         ids.push(r.id);
     }
     if(!ids.includes(value.activeId))return null;

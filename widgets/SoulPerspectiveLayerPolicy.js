@@ -28,7 +28,7 @@ function primitiveOrigin(v){return v.role==="stage"?[0,0,0]:[v.x/50,v.y/50,v.z/5
 function worldPoint(v,p){const o=primitiveOrigin(v);return rotate(v,p).map((n,i)=>n+o[i]);}
 function valid(v){
     if(!v||v.version!==1)return false;
-    if(v.role==="stage")return exact(v,"version,role,x,y,scale,yaw,pitch,roll,fov,distance,width,depth,divX,divZ")&&between(v.x,-2,3)&&between(v.y,-2,3)&&between(v.scale,.05,2)&&integer(v.yaw,-180,180)&&integer(v.pitch,-89,89)&&integer(v.roll,-180,180)&&integer(v.fov,20,120)&&integer(v.distance,2,24)&&between(v.width,1,1000)&&between(v.depth,1,1000)&&integer(v.divX,1,64)&&integer(v.divZ,1,64);
+    if(v.role==="stage")return (exact(v,"version,role,x,y,scale,yaw,pitch,roll,fov,distance,width,depth,divX,divZ")||exact(v,"version,role,x,y,scale,yaw,pitch,roll,fov,distance,width,depth,divX,divZ,panRight,panUp")&&[v.panRight,v.panUp].every(n=>between(n,-16,16)))&&between(v.x,-2,3)&&between(v.y,-2,3)&&between(v.scale,.05,2)&&integer(v.yaw,-180,180)&&integer(v.pitch,-89,89)&&integer(v.roll,-180,180)&&integer(v.fov,20,120)&&integer(v.distance,2,24)&&between(v.width,1,1000)&&between(v.depth,1,1000)&&integer(v.divX,1,64)&&integer(v.divZ,1,64);
     if(v.role==="plane")return rotationKeys(v,"version,role,stageId,x,y,z,width,depth,divX,divZ")&&/^layer-[1-9][0-9]{0,8}$/.test(v.stageId)&&[v.x,v.y,v.z].every(n=>between(n,-1000,1000))&&[v.width,v.depth].every(n=>between(n,1,1000))&&integer(v.divX,1,64)&&integer(v.divZ,1,64);
     return v.role==="box"&&rotationKeys(v,"version,role,stageId,x,y,z,width,height,depth")&&/^layer-[1-9][0-9]{0,8}$/.test(v.stageId)&&[v.x,v.y,v.z].every(n=>between(n,-1000,1000))&&[v.width,v.height,v.depth].every(n=>between(n,1,1000));
 }
@@ -85,10 +85,22 @@ function drag(v,stageRecord,w,h,dx,dy,handle){
             // Exact screen ray intersects the object's true horizontal ground
             // plane. Translating in that plane is independent of page zoom.
             const c=Snap.perspectiveCamera(spec(stageRecord),w,h),world=[v.x/50,v.y/50,v.z/50],p=Snap.imagePoint(c,Snap.cameraPoint(c,world));
-            const eye=c.forward.map(q=>-q*c.distance);
+            const eye=c.eye;
             function onPlane(u){const a=(u[0]-c.center[0])/c.focal,b=-(u[1]-c.center[1])/c.focal,d=c.forward.map((q,i)=>q+c.right[i]*a+c.up[i]*b);if(Math.abs(d[1])<1e-7)return null;const t=(world[1]-eye[1])/d[1];return t>c.near?eye.map((q,i)=>q+t*d[i]):null;}
             const at=onPlane([p[0]+dx,p[1]+dy]);if(!at)return null;n.x=clamp(at[0]*50,-1000,1000);n.z=clamp(at[2]*50,-1000,1000);
         }
+    }else if(handle==="vertical"){
+        // Project the object's actual world-up line. Resolve the pointer
+        // movement onto that image line, then invert the perspective
+        // projection to obtain a true Y coordinate (not page translation).
+        if(v.role==="stage")return null;
+        const c=Snap.perspectiveCamera(spec(stageRecord),w,h),world=primitiveOrigin(v),P=Snap.cameraPoint(c,world);
+        if(P[2]<=c.near)return null;
+        const pixel=Snap.imagePoint(c,P),derivative=[c.focal*c.right[1]+(c.center[0]-pixel[0])*c.forward[1],-c.focal*c.up[1]+(c.center[1]-pixel[1])*c.forward[1]],norm=Math.hypot(...derivative);
+        if(norm<1e-8)return null;const D=derivative.map(n=>n/norm),along=dx*D[0]+dy*D[1],q=[pixel[0]+D[0]*along,pixel[1]+D[1]*along];
+        const a=[c.right[1],c.up[1],c.forward[1]],uv=[(q[0]-c.center[0])/c.focal,-(q[1]-c.center[1])/c.focal],den=[uv[0]*a[2]-a[0],uv[1]*a[2]-a[1]],k=Math.abs(den[0])>Math.abs(den[1])?0:1;
+        if(Math.abs(den[k])<1e-9)return null;const t=(P[k]-uv[k]*P[2])/den[k];if(P[2]+t*a[2]<=c.near)return null;
+        n.y=clamp(v.y+t*50,-1000,1000);
     }else {
         const g=geometry(v,stageRecord,w,h);if(!g)return null;const b=g.bounds,sx=handle.includes("l")?-1:handle.includes("r")?1:0,sy=handle.includes("t")?-1:handle.includes("b")?1:0;
         if(!sx&&!sy)return null;const bw=Math.max(1,b[2]-b[0]),bh=Math.max(1,b[3]-b[1]),ratio=((sx?sx*dx/bw:0)+(sy?sy*dy/bh:0))/(Math.abs(sx)+Math.abs(sy));

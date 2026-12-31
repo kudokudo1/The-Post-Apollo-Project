@@ -193,6 +193,8 @@ console.log("SOUL_VANISHING_GRID_POLICY_PASS");
 
 const prior3d=clone(defaults);delete prior3d.snapGrid.perspective3d;prior3d.snapGrid.mode=6;const migration3d=p.normalize(prior3d);assert.deepEqual(migration3d.snapGrid.vanish,prior3d.snapGrid.vanish);assert.deepEqual(migration3d.snapGrid.perspective3d,p.defaultPerspective3d());
 const rigs=clone(defaults);rigs.snapGrid.mode=10;rigs.snapGrid.perspective3d={activeId:2,nextId:3,rigs:[p.defaultPerspectiveRig(),{...p.defaultPerspectiveRig(2),yaw:-20,pitch:18,roll:60,fov:72,x:-.1,y:1.1,yz:true}]};assert.deepEqual(p.decode(p.encode(rigs)),rigs);
+const panned=clone(rigs);Object.assign(panned.snapGrid.perspective3d.rigs[1],{panRight:.75,panUp:-.5});assert.deepEqual(p.decode(p.encode(panned)),panned);
+for(const change of [r=>delete r.panUp,r=>r.panRight=17,r=>r.panUp="0"]){const t=clone(panned);change(t.snapGrid.perspective3d.rigs[1]);assert.equal(p.normalize(t),null);}
 for(const mutate of [v=>v.snapGrid.perspective3d.activeId=9,v=>v.snapGrid.perspective3d.rigs[1].yaw=181,v=>Object.assign(v.snapGrid.perspective3d.rigs[1],{xy:false,xz:false,yz:false}),v=>v.snapGrid.perspective3d.rigs[1].id=1]){const t=clone(rigs);mutate(t);assert.equal(p.normalize(t),null);}
 console.log("SOUL_3D_PERSPECTIVE_POLICY_PASS");
 const classic=clone(rigs);classic.snapGrid.mode=11;assert.deepEqual(p.decode(p.encode(classic)),classic);

@@ -69,7 +69,7 @@ Item {
                 model:root.selectedLayer?.perspective3d?.role==="box"?[]:[{key:"divX",caption:"X SIDE"},{key:"divZ",caption:"Y SIDE"}]
                 Field{required property var modelData;record:root.selectedLayer;key:modelData.key;caption:modelData.caption;minimum:1;maximum:64;editable:root.targetEditable;integral:true}
             }
-            GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.cyan;text:"Operation: drag the selected object or its handles on the canvas. Use Camera Tool to edit the shared camera; dimensions are independent."}
+            GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.cyan;text:"Operation: left drag along ground, right drag world height; handles resize. Use Camera Tool for the shared camera; dimensions are independent."}
             GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.yellow;visible:root.active&&!root.targetEditable;text:"SELECTED LAYER IS LOCKED"}
         }
     }

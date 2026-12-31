@@ -1,11 +1,14 @@
 import QtQuick
 import "../components"
+import "NetworkFavoritePolicy.js" as FavoritePolicy
+import qs.services.favorites
 
 // Explicit AP profile management; same NetworkSavedProfileOwner transport.
 // Open, Cancel and Save never switch or activate a real adapter.
 Item {
     id:pane
     required property var owner
+    property var favoriteStore:FavoritesDefaultStore
     signal editRequested(var row)
     property bool creating:false
     property string adapterPath:""
@@ -57,7 +60,8 @@ Item {
                 Rectangle{required property var modelData;required property int index;width:parent.width;height:entry.implicitHeight+10;color:Colors.dark;border.width:1;border.color:Colors.cyan
                     Column{id:entry;anchors{left:parent.left;right:parent.right;top:parent.top;margins:5} spacing:4
                         Row{width:parent.width;spacing:4
-                            NetworkHashText{width:Math.max(0,parent.width-32);literalText:true;text:entry.parent.modelData.ssid+" // "+entry.parent.modelData.state;font.pixelSize:12;color:entry.parent.modelData.state==="ACTIVE"?Colors.green:Colors.white;wrapMode:Text.Wrap}
+                            NetworkFavoriteButton{objectName:"networkHotspotFavorite_"+entry.parent.index;favoriteStore:pane.favoriteStore;favoriteKey:pane.owner.hotspotProfiles.filter(r=>r.id===entry.parent.modelData.id).length===1?FavoritePolicy.profileKey(entry.parent.modelData.id):"";motionActive:view.visible&&entry.parent.y+entry.parent.height>view.contentY&&entry.parent.y<view.contentY+view.height}
+                            NetworkHashText{width:Math.max(0,parent.width-78);literalText:true;text:entry.parent.modelData.ssid+" // "+entry.parent.modelData.state;font.pixelSize:12;color:entry.parent.modelData.state==="ACTIVE"?Colors.green:Colors.white;wrapMode:Text.Wrap}
                             ModeButton{objectName:"networkHotspotGear_"+entry.parent.index;width:28;height:28;textOnly:true;bordered:true;labelText:"⚙";interactive:pane.available&&!pane.creating;onTriggered:pane.editRequested(entry.parent.modelData)}
                         }
                         Repeater{model:modelData.active?[]:pane.owner.hotspotDevices.filter(d=>modelData.adapters.includes(d.path))

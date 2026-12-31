@@ -1,5 +1,6 @@
 import QtQuick
 import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
+import "../components/FavoritesFacePolicy.js" as FavoriteFace
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
@@ -308,9 +309,10 @@ AppControlPanel {
     }
 
     // FAVORITES rail-face state.
-    property bool favoritesFaceClickPulse: false
-    property bool favoritesFaceBlinking: false
-    property bool favoritesFaceDoubleBlinkPending: false
+    FavoritesFaceMotion{id:favoritesFaceMotion;active:appControlWindow.menuOpen;autoStart:false}
+    property alias favoritesFaceClickPulse: favoritesFaceMotion.clickPulse
+    property alias favoritesFaceBlinking: favoritesFaceMotion.blinking
+    property alias favoritesFaceDoubleBlinkPending: favoritesFaceMotion.doubleBlinkPending
 
     // KITTY prefix-face state.
     //
@@ -324,83 +326,7 @@ AppControlPanel {
     property bool hiddenFaceBlinking: false
     property bool hiddenFaceDoubleBlinkPending: false
 
-    function scheduleFavoritesFaceBlink() {
-        if (!menuOpen)
-            return;
-
-        favoritesFaceBlinkTimer.interval =
-            6500 + Math.floor(Math.random() * 6000);
-
-        favoritesFaceBlinkTimer.restart();
-    }
-
-    Timer {
-        id: favoritesFaceBlinkTimer
-
-        repeat: false
-
-        onTriggered: {
-            // Most blinks are single. Occasionally queue a second blink.
-            appControlWindow.favoritesFaceDoubleBlinkPending =
-                Math.random() < 0.38;
-
-            appControlWindow.favoritesFaceBlinking = true;
-            favoritesFaceBlinkEndTimer.restart();
-        }
-    }
-
-    Timer {
-        id: favoritesFaceBlinkEndTimer
-
-        interval: 170
-        repeat: false
-
-        onTriggered: {
-            appControlWindow.favoritesFaceBlinking = false;
-
-            if (appControlWindow.favoritesFaceDoubleBlinkPending) {
-                appControlWindow.favoritesFaceDoubleBlinkPending = false;
-                favoritesFaceSecondBlinkGapTimer.restart();
-            } else {
-                appControlWindow.scheduleFavoritesFaceBlink();
-            }
-        }
-    }
-
-    Timer {
-        id: favoritesFaceSecondBlinkGapTimer
-
-        interval: 125
-        repeat: false
-
-        onTriggered: {
-            appControlWindow.favoritesFaceBlinking = true;
-            favoritesFaceSecondBlinkEndTimer.restart();
-        }
-    }
-
-    Timer {
-        id: favoritesFaceSecondBlinkEndTimer
-
-        interval: 170
-        repeat: false
-
-        onTriggered: {
-            appControlWindow.favoritesFaceBlinking = false;
-            appControlWindow.scheduleFavoritesFaceBlink();
-        }
-    }
-
-    Timer {
-        id: favoritesFaceClickPulseTimer
-
-        interval: 420
-        repeat: false
-
-        onTriggered: {
-            appControlWindow.favoritesFaceClickPulse = false;
-        }
-    }
+    function scheduleFavoritesFaceBlink() { favoritesFaceMotion.schedule(); }
 
     function scheduleKittyFaceBlink() {
         if (!menuOpen)
@@ -12359,7 +12285,7 @@ AppControlPanel {
                     onTriggered: {
                         if (index === appControlWindow.favoritesModeIndex) {
                             appControlWindow.favoritesFaceClickPulse = true;
-                            favoritesFaceClickPulseTimer.restart();
+                            favoritesFaceMotion.pulse();
                         }
                         if (index === appControlWindow.killModeIndex)
                             appControlWindow.fireKillRailOnce();
@@ -12388,13 +12314,7 @@ AppControlPanel {
 
                                 text:
                                     index === appControlWindow.favoritesModeIndex
-                                    ? (modeButton.isHovered
-                                       || modeButton.isPressed
-                                       || appControlWindow.favoritesFaceClickPulse
-                                       ? "(˶ˆᗜˆ˵)"
-                                       : appControlWindow.favoritesFaceBlinking
-                                       ? "(˵-ᴗ-˵)"
-                                       : modelData.symbol)
+                                    ? FavoriteFace.face(modeButton.isHovered,modeButton.isPressed,appControlWindow.favoritesFaceClickPulse,appControlWindow.favoritesFaceBlinking)
                                     : index === appControlWindow.killModeIndex
                                     ? (modeButton.isPressed || appControlWindow.killRailFirePulse
                                        ? "(=ᗜ=)デ╾━ ๋࣭⭑"
@@ -14995,13 +14915,7 @@ AppControlPanel {
                                             height: parent.height
                                             verticalAlignment: Text.AlignVCenter
                                             text:
-                                                favoriteScopeButton.isHovered
-                                                || favoriteScopeButton.isPressed
-                                                || appControlWindow.favoritesFaceClickPulse
-                                                ? "(˶ˆᗜˆ˵)"
-                                                : appControlWindow.favoritesFaceBlinking
-                                                ? "(˵-ᴗ-˵)"
-                                                : "(˵✧ᴗ✧˵)"
+                                                FavoriteFace.face(favoriteScopeButton.isHovered,favoriteScopeButton.isPressed,appControlWindow.favoritesFaceClickPulse,appControlWindow.favoritesFaceBlinking)
                                             font.pixelSize: 13
                                             color: favoriteScopeButton.isPressed
                                                    ? Colors.black
@@ -15031,7 +14945,7 @@ AppControlPanel {
                                         if (favoriteScopeButton.modelData
                                                 === appControlWindow.favoritesScopeFavorites) {
                                             appControlWindow.favoritesFaceClickPulse = true;
-                                            favoritesFaceClickPulseTimer.restart();
+                                            favoritesFaceMotion.pulse();
                                         }
                                         appControlWindow.setFavoritesScopeMode(
                                             favoriteScopeButton.modelData
@@ -28264,11 +28178,7 @@ AppControlPanel {
             recentModeIndex = selectedModeIndex;
             lastMenuCloseMs = Date.now();
 
-            favoritesFaceBlinkTimer.stop();
-            favoritesFaceBlinkEndTimer.stop();
-            favoritesFaceSecondBlinkGapTimer.stop();
-            favoritesFaceSecondBlinkEndTimer.stop();
-            favoritesFaceClickPulseTimer.stop();
+            favoritesFaceMotion.reset();
 
             kittyFaceBlinkTimer.stop();
             kittyFaceBlinkEndTimer.stop();

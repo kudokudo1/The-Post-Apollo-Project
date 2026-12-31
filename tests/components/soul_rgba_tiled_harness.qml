@@ -19,10 +19,18 @@ Window{
         layout.setStroke(layout.activeStrokeKey,"opacity",100);
         view.zoomCenter(2);view.centerSelected();captured="";
     }
+    function setWidthPick(value){return layout.setStroke(layout.activeStrokeKey,"thickness",value);}
+    function fill(x,y,w,h){return art.commitRegion(Array.from({length:h},(_,i)=>({x:x,y:y+i,w:w})),{kind:"solid",color:"#112233",opacity:50});}
+    function cancel(){return view.cancelRaster();}
     function ink(r,g,b){return layout.colorDraft.sampleRgba(r,g,b,255);}
-    function finish(serial,value){return art.finishRgbaTileEdit(serial,JSON.parse(value));}
+    function finish(serial,step,value){return view.acceptRgbaTileOwnerResult(serial,step,JSON.parse(value));}
     function snapshot(){return JSON.stringify(art.exportSnapshot(art.selectedId));}
     function reopen(entry,paths){return art.openArchived(JSON.parse(entry),JSON.parse(paths));}
+    property bool exportDone:false
+    property string exportFailure:""
+    signal exportTile(var value)
+    Soul.SoulCanvasExportCapture{id:exporter;onTileReady:value=>root.exportTile(value);onCompleted:root.exportDone=true;onRefused:reason=>{root.exportFailure=reason;root.exportDone=true;}}
+    function exportNow(){exportDone=false;exportFailure="";const b=art.selectedBoard;return exporter.start(b,art.layerList(b),b.width,b.height,null);}
     function undo(){return view.undoEdit();}
     function redo(){return view.redoEdit();}
     Soul.SoulArtboardViewport{id:view;anchors.fill:parent;doc:art;drawingTools:layout;onRgbaRasterPixels:(r,b,m)=>root.captured=JSON.stringify({receipt:r,rgba:b,mask:m})}

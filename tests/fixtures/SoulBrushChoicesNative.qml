@@ -7,6 +7,14 @@ ShellRoot {
     property int step:0
     property int waitTicks:0
     property bool takeCapture:false
+    property var captureRow:null
+    property var captureChoices:null
+    Timer{id:afterHalo;interval:300;onTriggered:{
+        const dir=Quickshell.env("PA_MANIFEST_OUT");host.captureRow.grabToImage(img=>{
+            if(!host.check(img.saveToFile(dir+"/soul-brush-choice-no-halo.png"),"actual no halo row"))return;
+            host.captureChoices.specimenGlowEnabled=true;host.takeCapture=false;
+        });
+    }}
     TestEvent{id:pointer}
     SoulArtboardDraft{id:document}
     SoulLayoutDraft{id:layout}
@@ -44,7 +52,13 @@ ShellRoot {
                 host.takeCapture=true;
                 host.get("soulBrushChoices").grabToImage(img=>{
                     if(!host.check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/soul-p2-brush-choices.png"),"actual P2 swatches capture"))return;
-                    host.takeCapture=false;
+                    host.captureChoices=host.get("soulBrushChoices").item;host.captureRow=host.get("soulBrushChoice_1_2_hard_edge");
+                    const halo=host.get(host.captureRow.objectName+"_halo"),face=host.get(host.captureRow.objectName+"_face");
+                    if(!host.check(halo&&face&&halo.safeSource===face&&halo.parent===face.parent&&!host.captureRow.primaryGlowEnabled&&!host.captureRow.labelGlowEnabled,"one local brush face plus blur-only halo"))return;
+                    host.captureRow.grabToImage(rowImage=>{
+                        if(!host.check(rowImage.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/soul-brush-choice-with-halo.png"),"actual halo row"))return;
+                        host.captureChoices.specimenGlowEnabled=false;afterHalo.restart();
+                    });
                 });
             }
             return;}

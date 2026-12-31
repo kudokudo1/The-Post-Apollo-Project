@@ -8,6 +8,7 @@ Column {
     required property var draft
     required property var doc
     required property string toolKey
+    property bool specimenGlowEnabled:true
     readonly property var activeLayer: doc?.selectedLayer(doc.selectedBoard)??null
     readonly property string tool: ({"pixel":"pixel","1:0":"pen","1:1":"pencil","1:2":"brush","1:3":"eraser","1:4":"spray","1:5":"stamp"})[toolKey]??""
     readonly property var choices: {
@@ -32,8 +33,8 @@ Column {
     function choose(choice) {
         if(!available(choice))return false;
         if(choice.shape!==undefined){draft.stampShape=choice.shape;return true;}
-        if(choice.aa!==undefined)return draft.setAntiAlias(toolKey,choice.aa,layer);
-        if(!draft.setSoftEdge(toolKey,choice.soft,layer))return false;
+        if(choice.aa!==undefined)return draft.setAntiAlias(toolKey,choice.aa,activeLayer);
+        if(!draft.setSoftEdge(toolKey,choice.soft,activeLayer))return false;
         return choice.hardness===undefined || draft.setBrushHardness(choice.hardness);
     }
     // These small reference swatches use the actual artwork renderer, with
@@ -74,23 +75,39 @@ Column {
             Keys.onSpacePressed:if(interactive)root.choose(modelData)
             // The canonical ModeButton continues to own all idle/hover/
             // selected/pressed colors; the miniature ink follows its role.
-            customPrimaryGlowSource:swatch
-            customLabelGlowSource:caption
-            SoulArtworkPaintCanvas {
-                id:swatch
+            // One local crisp brush specimen, one blur-only HASH sibling.
+            // Never submit either face to ModeButton's detached DropShadow.
+            primaryGlowEnabled:false;labelGlowEnabled:false
+            customPrimaryGlowSource:null;customLabelGlowSource:null
+            Item {
+                id:swatchHost
                 anchors.left:parent.left;anchors.leftMargin:4
                 anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.margins:3
                 width:Math.max(0,Math.floor(parent.width*.46)-5)
-                marks:root.sample(button.modelData,width,height,button.primaryColor)
+                SoulArtworkPaintCanvas {
+                    id:swatch
+                    objectName:button.objectName+"_face"
+                    anchors.fill:parent
+                    marks:root.sample(button.modelData,width,height,button.primaryColor)
+                }
+                ArtworkHashGlow {
+                    objectName:button.objectName+"_halo"
+                    z:-1;anchors.fill:swatch
+                    safeSource:swatch
+                    requestedVisible:root.specimenGlowEnabled&&button.visible&&swatch.paintReady&&GraphicsInfo.api!==GraphicsInfo.Software
+                }
             }
-            GohuText {
-                id:caption
-                anchors.left:swatch.right;anchors.leftMargin:3
+            SoulMenuHashText {
+                objectName:button.objectName+"_caption"
+                anchors.left:swatchHost.right;anchors.leftMargin:3
                 anchors.right:parent.right;anchors.rightMargin:3
                 anchors.verticalCenter:parent.verticalCenter
+                height:implicitHeight
                 color:button.primaryColor;text:button.modelData.label
+                contextColor:button.primaryColor===Colors.white||button.primaryColor===Colors.black?button.primaryGlowColor:button.primaryColor===Colors.yellow?Colors.orange:button.primaryColor===Colors.green?Colors.omnitrix:button.primaryColor
+                glowEnabled:root.specimenGlowEnabled
                 font.pixelSize:9;elide:Text.ElideRight
-                documentSelectionRole:"action"
+                surfaceSelectable:false;surfaceRole:"control"
             }
         }
     }

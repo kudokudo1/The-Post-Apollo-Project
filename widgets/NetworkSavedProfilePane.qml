@@ -10,7 +10,7 @@ Item {
     property string currentTab:"general"
     property var extraDraft:({})
     property bool vpnWanted:false
-    readonly property var tabRows:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":"Bluetooth"},{id:"security",label:"Security"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"},{id:"ipv6",label:"IPv6"}]
+    readonly property var tabRows:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":"Bluetooth"},{id:"security",label:profileType==="bluetooth"?"Security":"802.1X"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"},{id:"ipv6",label:"IPv6"}]
     function filteredProfiles(){return ReadPolicy.profileContextMatches(owner.profiles,profileType,context);}
     function option(group,key,fallback){return extraDraft[group]?.[key]??selected?.[group]?.[key]??fallback;}
     function patch(group,key,value){const next=Object.assign({},extraDraft), block=Object.assign({},next[group]??{});block[key]=value;next[group]=block;extraDraft=next;dirty=true;}
@@ -277,4 +277,3 @@ Item {
         ModeButton{objectName:"networkIp"+ip.family+"AutoDns";width:parent.width;height:27;textOnly:true;bordered:true;interactive:ip.supported;opacity:interactive?1:.4;selected:ip.ignoreAutoDns;labelText:ip.ignoreAutoDns?"MANUAL DNS ONLY":"ALLOW AUTOMATIC DNS";onTriggered:{ip.ignoreAutoDns=!ip.ignoreAutoDns;ip.edited()}}
     }
 }
-

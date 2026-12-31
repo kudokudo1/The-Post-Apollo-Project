@@ -31,7 +31,7 @@ Item {
         GohuText{width:parent.width;text:"NetworkManager may save this password. No Post Apollo copy.";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
         Row{
             width:parent.width;height:26;spacing:4
-            ModeButton{objectName:"networkWifiPasswordCancel";width:(parent.width-4)/2;height:parent.height;textOnly:true;bordered:true;labelText:"CANCEL";onTriggered:pane.cancel()}
+            ActionButton{objectName:"networkWifiPasswordCancel";width:(parent.width-4)/2;height:parent.height;label:"CANCEL";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onTriggered:pane.cancel()}
             ModeButton{objectName:"networkWifiPasswordJoin";width:(parent.width-4)/2;height:parent.height;textOnly:true;bordered:true;labelText:"CONNECT";interactive:pane.ready;opacity:interactive?1:.45;onTriggered:pane.submit()}
         }
     }

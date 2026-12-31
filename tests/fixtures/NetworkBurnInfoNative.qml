@@ -30,7 +30,7 @@ ShellRoot{
     QtObject{
         id:transport
         function submit(r,done){
-            if(r.action==="list"){h.reads++;done({ok:true,owner:":1.23",profiles:h.records,devices:[]});return;}
+            if(r.action==="list"){h.reads++;done({ok:true,owner:":1.23",profiles:h.records.map(r=>Object.assign({autoconnect:true,priority:0,ipv4:{editable:true,method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false},ipv6:{editable:true,method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false}},r)),devices:[]});return;}
             const exact=h.records.find(x=>x.id===r.id&&x.path===r.path&&x.version===r.version&&x.owner===r.owner&&!x.active);
             if(r.action==="delete"&&r.confirmed&&exact){
                 h.deletes=h.deletes.concat([r.id]);h.records=h.records.filter(x=>x.id!==r.id);
@@ -71,6 +71,9 @@ ShellRoot{
         if(h.stage===10){if(!h.check(h.click(get("networkBurnRefresh"))&&h.reads===3&&network.burnCandidate?.version==="6"&&get("networkBurnConfirm").available,"fresh inactive receipt after disconnect"))return;h.reveal(get("networkBurnConfirm"));h.stage++;return;}
         if(h.stage===11){if(!h.check(h.click(get("networkBurnConfirm"))&&h.deletes.length===2&&h.deletes[1]===h.b&&h.connectionCalls===1&&h.records.length===1,"only intended previously active B removed after explicit disconnect and review"))return;h.stage++;return;}
         if(h.stage===12){const u=get("networkDeviceBurn_2");if(!u)return;h.reveal(u);h.stage++;return;}
-        if(h.stage===13){const u=get("networkDeviceBurn_2");if(!h.check(u&&!u.available&&h.click(u)&&h.reads===3&&h.deletes.length===2,"unsaved nearby network cannot burn, no fake disappearance"))return;console.info("NETWORK_INFO_BURN_PASS");Qt.quit();}
+        if(h.stage===13){const u=get("networkDeviceBurn_2");if(!h.check(u&&!u.available&&h.click(u)&&h.reads===3&&h.deletes.length===2,"unsaved nearby network cannot burn, no fake disappearance"))return;h.reveal(face0);h.stage++;return;}
+        if(h.stage===14){if(!h.check(pointer.mouseDoubleClickSequence(face0,15,15,Qt.LeftButton,Qt.NoModifier,0),"real native double click"))return;h.stage++;return;}
+        if(h.stage===15){if(!h.check(network.savedProfilesMode&&network.profileContext&&network.profileContext.ids.includes(h.a)&&!network.infoRecord&&h.connectionCalls===1&&h.deletes.length===2,"double click exact saved profile opens gear, no connection mutation or inline information"))return;
+            const tab=get("networkProfileTab_security");if(!tab)return;if(!h.check(tab.labelText==="802.1X","renamed real gear security tab"))return;console.info("NETWORK_INFO_BURN_PASS");Qt.quit();}
     }}
 }

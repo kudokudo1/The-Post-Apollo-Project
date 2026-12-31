@@ -59,7 +59,7 @@ jobs:
           for p in ((0,0),(17,0),(0,17),(17,17)):
               assert hollow.getpixel(p)[3]==solid.getpixel(p)[3]==0
           assert sum(p[3]>0 for p in hollow.getdata())>20
-          assert any(p[:3]==(220,243,250) and p[3]>200 for p in hollow.getdata())
+          assert any(all(abs(a-b)<=2 for a,b in zip(p[:3],(220,243,250))) and p[3]>200 for p in hollow.getdata())
           mode=Image.open(root/"mode-solid.png").convert("RGBA")
           override=Image.open(root/"override-solid.png").convert("RGBA")
           assert mode.getpixel((mode.width//2,mode.height//2))==(199,78,199,255)

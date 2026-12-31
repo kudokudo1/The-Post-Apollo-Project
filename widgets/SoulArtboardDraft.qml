@@ -11,6 +11,7 @@ import "../components"
 import "SoulRegionPolicy.js" as Region
 import "SoulSparseRegionPolicy.js" as Sparse
 import "SoulSelectionMenuPolicy.js" as SelectionMenu
+import "SoulLayerSelectionPolicy.js" as LayerSelection
 import "SoulBlendPolicy.js" as Blend
 import "SoulFolderPolicy.js" as Folders
 import "SoulTextPolicy.js" as TextPolicy
@@ -261,14 +262,18 @@ QtObject{
         const b=selectedBoard,l=selectedLayer(b),r=activeRegion;
         if(action==="highlight")return "";
         if(!b||!l)return "SELECT A LAYER FIRST";
-        if(pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||pendingPrint||transformDraft)return "FINISH CURRENT EDIT";
+        if(pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||pendingPrint||pendingPrintStack||transformDraft)return "FINISH CURRENT EDIT";
         if(action==="all"||action==="inverse"){
             if(boardWidth(b)*boardHeight(b)>Sparse.MAX_SELECTED_PIXELS||boardHeight(b)>Sparse.MAX_RUNS)return "SELECTION PAGE LIMIT";
             if(action==="inverse"&&!r)return "SELECT PIXELS FIRST";
             return "";
         }
         if(action==="deselect")return r?"":"NO ACTIVE SELECTION";
-        if(action==="opacity"||action==="brightness")return "LAYER SAMPLE NOT AVAILABLE YET";
+        if(action==="opacity"||action==="brightness"){
+            if(maskEditing)return "RETURN TO ARTWORK BEFORE LAYER SELECTION";
+            if(Adjustment.isLayer(l)||printMark(b))return "SELECT AN INDEPENDENT RGB OR COVERAGE ARTWORK LAYER";
+            return LayerSelection.capacity(boardWidth(b),boardHeight(b))?"":"LAYER SELECTION SAMPLE LIMIT";
+        }
         if(!r?.runs?.length)return "SELECT PIXELS FIRST";
         if(action==="expand"||action==="contract")return "";
         if(action==="transform"||action==="mesh")return clipboardCaptureFailure("transform");
@@ -279,6 +284,29 @@ QtObject{
             return "";
         }
         return "UNKNOWN SELECTION COMMAND";
+    }
+    function layerSelectionReceipt(action){
+        const why=selectionMenuReason(action);if(why){notice=why;return null;}
+        if(!["opacity","brightness"].includes(action))return null;
+        const b=selectedBoard,l=selectedLayer(b),source=copy(l);
+        // Select the layer's OWN rendered coverage, even when hidden: no
+        // parent/folder opacity, clipping base, backdrop, paper or guide.
+        source.visible=true;source.blendMode="normal";source.folderId="";
+        delete source.clipBaseId;
+        const board=Object.assign({},b,{layers:[source],layerFolders:[]});
+        delete board.printComposite;
+        return {mode:action,boardId:b.id,layerId:l.id,signature:regionSignature(b),
+            selectionSignature:JSON.stringify(activeRegion),w:boardWidth(b),h:boardHeight(b),board:board,layers:[source]};
+    }
+    function layerSelectionReceiptValid(receipt){
+        const b=selectedBoard,l=selectedLayer(b);
+        return !!receipt&&!!b&&!!l&&receipt.boardId===b.id&&receipt.layerId===l.id&&
+            receipt.signature===regionSignature(b)&&receipt.selectionSignature===JSON.stringify(activeRegion)&&
+            receipt.w===boardWidth(b)&&receipt.h===boardHeight(b)&&!selectionMenuReason(receipt.mode);
+    }
+    function acceptLayerSelection(receipt,result){
+        if(!layerSelectionReceiptValid(receipt)||!result?.ok){notice=result?.reason??"LAYER SELECTION SOURCE CHANGED // NO PARTIAL MASK";return false;}
+        cancelRegionScratch();return maskReceipt(result,"replace",[]);
     }
     function selectionMenuMask(action){
         const reason=selectionMenuReason(action);if(reason){notice=reason;return false;}

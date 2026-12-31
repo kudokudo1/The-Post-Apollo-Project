@@ -19,3 +19,18 @@ assert.ok(model.layers.every((l,i)=>l.content===marks[i]));assert.equal(c.replay
 assert.equal(c.groupPlan(model,[],3).ok,true);model.layers[1].locked=true;assert.equal(c.groupPlan(model,["folder-1"],3).ok,false);model.layers[1].locked=false;
 const clip={layers:[{id:"layer-1",visible:true},{id:"layer-2",visible:true,clipBaseId:"layer-1"}],layerFolders:[]};assert.equal(c.groupPlan(clip,["layer-1"],1).ok,false);assert.equal(c.groupPlan(clip,["layer-1","layer-2"],1).ok,true);
 console.log("GROUP SELECTED POLICY PASS");
+const nested={layers:[{id:"a",folderId:"f",content:[{x:1}],visible:true},{id:"b",content:[{x:2}],visible:true},{id:"c",folderId:"g",content:[{x:3}],visible:true}],layerFolders:[{id:"f",parentId:"",visible:true,opacity:100,blendMode:"normal"},{id:"g",parentId:"f",visible:true,opacity:100,blendMode:"normal"}],selectedLayerId:"a",selectedFolderId:"f"};
+const u0=JSON.stringify(c.groupState(nested)),originalMarks=new Map(nested.layers.map(l=>[l.id,l.content]));
+let u=c.ungroupPlan(nested,["f"]);
+assert.equal(u.ok,true);
+u=Object.assign(u,{selectedBefore:"a",folderBefore:"f",selectedAfter:"a",folderAfter:""});
+assert.equal(c.replayUngroup(nested,u,false),true);
+assert.equal(JSON.stringify(nested.layers.map(l=>l.id)),JSON.stringify(["a","c","b"]));
+assert.equal(nested.layerFolders.length,1);assert.equal(nested.layerFolders[0].parentId,"");assert.equal(nested.layers.find(l=>l.id==="c").folderId,"g");
+assert.ok(nested.layers.every(l=>l.content===originalMarks.get(l.id)));
+assert.equal(c.replayUngroup(nested,u,true),true);assert.equal(JSON.stringify(c.groupState(nested)),u0);
+const both=c.ungroupPlan(nested,["f","g"]);assert.equal(both.ok,true);assert.equal(both.after.folders.length,0);
+nested.layerFolders[0].opacity=50;assert.equal(c.ungroupPlan(nested,["f"]).ok,false);nested.layerFolders[0].opacity=100;
+nested.layers[2].locked=true;assert.equal(c.ungroupPlan(nested,["f"]).ok,false);nested.layers[2].locked=false;
+assert.equal(c.ungroupPlan(nested,[]).ok,false);
+console.log("UNGROUP SELECTED POLICY PASS");

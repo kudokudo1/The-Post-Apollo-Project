@@ -138,3 +138,47 @@ function replayGroup(board,entry,reverse){
     board.selectedFolderId=reverse?entry.folderBefore:entry.folderAfter;
     return true;
 }
+
+// Ungrouping is not deletion: remove only the chosen neutral containers,
+// preserving exact layer records, surviving subfolders and their UI order.
+function ungroupPlan(board,ids){
+    const ls=board.layers??[],fs=board.layerFolders??[],fail=reason=>({ok:false,reason:reason});
+    const selected=new Set(ids.filter(id=>fs.some(f=>f.id===id)));
+    if(!selected.size)return fail("SELECT ONE OR MORE LAYER FOLDERS");
+    const removed=fs.filter(f=>selected.has(f.id));
+    const affectedFolders=fs.filter(f=>(folderPath(board,f.id)??[]).some(p=>selected.has(p.id)));
+    const affectedLayers=ls.filter(l=>(ancestors(board,l)??[]).some(f=>selected.has(f.id)));
+    if(affectedFolders.some(f=>folderLocked(board,f.id))||affectedLayers.some(l=>locked(board,l)))return fail("FOLDER OR CONTENT LOCKED");
+    // A non-neutral isolation boundary can change compositing if removed.
+    // Preserve artwork rather than silently flatten or change its appearance.
+    if(affectedFolders.some(f=>(f.blendMode??"normal")!=="normal"||selected.has(f.id)&&(f.visible===false||(f.opacity??100)!==100))||
+       affectedLayers.some(l=>(l.blendMode??"normal")!=="normal"||l.storageType==="adjustment"||l.storageType==="perspective3d"))
+        return fail("UNGROUP REQUIRES NEUTRAL FOLDERS AND NORMAL ARTWORK");
+    function parent(id){while(selected.has(id))id=fs.find(f=>f.id===id).parentId??"";return id;}
+    const unfolded=Object.assign({},board,{layerFolders:fs.map(f=>Object.assign({},f,{collapsed:false}))});
+    const ordered=rows(unfolded,ls);
+    const layerMap=new Map(ls.map(l=>[l.id,l]));
+    const nextLayers=ordered.filter(r=>r.kind==="layer").map(r=>{const l=layerMap.get(r.id),p=parent(l.folderId??"");return p===(l.folderId??"")?l:Object.assign({},l,{folderId:p});});
+    const nextFolders=fs.filter(f=>!selected.has(f.id)).map(f=>Object.assign({},f,{parentId:parent(f.parentId??"")}));
+    const next=Object.assign({},board,{layers:nextLayers,layerFolders:nextFolders});
+    if(nextLayers.length!==ls.length||nextFolders.some(f=>!folderPath(next,f.id)))return fail("INVALID FOLDER STRUCTURE");
+    if(ls.some(l=>l.clipBaseId&&resolvedClip(board,l)!==resolvedClip(next,nextLayers.find(v=>v.id===l.id))))return fail("UNGROUP WOULD CHANGE CLIPPING");
+    if(ls.some(l=>l.linkGroupId&&ls.some(v=>v.id!==l.id&&v.linkGroupId===l.linkGroupId&&(l.folderId??"")===(v.folderId??"")&&(nextLayers.find(n=>n.id===l.id).folderId??"")!==(nextLayers.find(n=>n.id===v.id).folderId??""))))return fail("UNGROUP LINKED LAYERS TOGETHER");
+    return {ok:true,removed:removed,before:groupState(board),after:groupState(next),affectedLayers:affectedLayers.map(l=>l.id),affectedFolders:affectedFolders.map(f=>f.id),
+        folderAfter:parent(board.selectedFolderId??""),firstChild:affectedLayers[0]?.id??""};
+}
+function replayUngroup(board,entry,reverse){
+    const before=reverse?entry.after:entry.before,after=reverse?entry.before:entry.after;
+    if(JSON.stringify(groupState(board))!==JSON.stringify(before))return false;
+    const layers=board.layers??[],folders=board.layerFolders??[];
+    if(entry.affectedLayers.some(id=>locked(board,layers.find(l=>l.id===id)))||
+       entry.affectedFolders.some(id=>folders.some(f=>f.id===id)&&folderLocked(board,id)))return false;
+    if(!reverse&&entry.removed.some(f=>JSON.stringify(folders.find(v=>v.id===f.id))!==JSON.stringify(f)))return false;
+    const lm=new Map(layers.map(l=>[l.id,l])),fm=new Map(folders.map(f=>[f.id,f]));
+    if(reverse)for(const f of entry.removed)fm.set(f.id,Object.assign({},f));
+    board.layers=after.layers.map(r=>{const l=lm.get(r.id);if(r.parent===null)delete l.folderId;else l.folderId=r.parent;return l;});
+    board.layerFolders=after.folders.map(r=>{const f=fm.get(r.id);f.parentId=r.parent;return f;});
+    board.selectedLayerId=reverse?entry.selectedBefore:entry.selectedAfter;
+    board.selectedFolderId=reverse?entry.folderBefore:entry.folderAfter;
+    return true;
+}

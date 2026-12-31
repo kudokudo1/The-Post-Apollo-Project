@@ -183,7 +183,7 @@ QtObject{
     function redoEdit(){if(pendingPrint)return cancelPrintStroke();if(transformDraft)return cancelTransform();return replayHistoryEntry(false);}
     function historyLabel(entry,scope){
         if(scope)return entry.after?"Selection · "+entry.after.pixels+" px":"Deselect";
-        const labels={"layer-add":"Add layer","layer-duplicate":"Duplicate layer","layer-properties":"Layer properties","folder-properties":"Folder properties","layer-delete":"Delete layer","folder-delete":"Delete folder and contents","folder-group":"New folder and group selection","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-coverage-tint":"Coverage color","layer-reference":entry.on?"Reference layers on":"Reference layers off","halftone-recipe":"Halftone screen","layer-style":"Layer style","perspective-scene-add":"Add perspective stage and box","layer-perspective":"Transform perspective layer","layer-adjustment":"Edit adjustment","print-cmyk-edit":"CMYK separation edit","protect-alpha":entry.to?"Protect Alpha on":"Protect Alpha off","layer-link":entry.unlink?"Unlink layers":"Link layers","linked-move":"Move linked layers","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
+        const labels={"layer-add":"Add layer","layer-duplicate":"Duplicate layer","layer-properties":"Layer properties","folder-properties":"Folder properties","layer-delete":"Delete layer","folder-delete":"Delete folder and contents","folder-group":"New folder and group selection","folder-ungroup":"Ungroup layer folders","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-coverage-tint":"Coverage color","layer-reference":entry.on?"Reference layers on":"Reference layers off","halftone-recipe":"Halftone screen","layer-style":"Layer style","perspective-scene-add":"Add perspective stage and box","layer-perspective":"Transform perspective layer","layer-adjustment":"Edit adjustment","print-cmyk-edit":"CMYK separation edit","protect-alpha":entry.to?"Protect Alpha on":"Protect Alpha off","layer-link":entry.unlink?"Unlink layers":"Link layers","linked-move":"Move linked layers","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
         if(entry.kind==="print-cmyk-edit"&&entry.tool)return "CMYK "+entry.tool+" stroke";
         if(entry.kind==="print-stack")return "CMYK "+entry.action;
         if(entry.kind==="rgba-tile-edit")return "Tiled raster "+entry.tool;
@@ -649,6 +649,19 @@ QtObject{
             selectedAfter:b.selectedLayerId??"",folderAfter:active&&active.id.startsWith("layer-")? "":plan.folder.id,setBefore:copy(rowSelectionIds)},plan);
         if(!editLayers(record=>Folders.replayGroup(record,entry,false))){notice=notice||"GROUP SOURCE CHANGED";return false;}
         clearLayerMerge();pushArtworkHistory(b.id,entry);notice="FOLDER CREATED // UNDO AVAILABLE";return true;
+    }
+
+    function ungroupFoldersPlan(){
+        const b=selectedBoard;if(!b||printMark(b)||pendingPrintStack||pendingPrint||pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||transformDraft||maskEditing)return {ok:false,reason:"FINISH ACTIVE EDIT BEFORE UNGROUPING"};
+        const ids=rowSelectionIds.slice();if(b.selectedFolderId&&!ids.includes(b.selectedFolderId))ids.push(b.selectedFolderId);
+        return Folders.ungroupPlan(Object.assign({},b,{layers:layerList(b)}),ids);
+    }
+    function ungroupSelectedFolders(){
+        const b=selectedBoard,plan=ungroupFoldersPlan();if(!plan.ok){notice=plan.reason;return false;}
+        const entry=Object.assign({kind:"folder-ungroup",selectedBefore:b.selectedLayerId??"",folderBefore:b.selectedFolderId??"",
+            selectedAfter:plan.firstChild||b.selectedLayerId||"",setBefore:copy(rowSelectionIds)},plan);
+        if(!editLayers(record=>Folders.replayUngroup(record,entry,false))){notice=notice||"UNGROUP SOURCE CHANGED";return false;}
+        clearLayerMerge();pushArtworkHistory(b.id,entry);notice="FOLDERS UNGROUPED // CONTENT PRESERVED // UNDO AVAILABLE";return true;
     }
 
     function selectFolder(id){endPerspectiveEdit();leaveLayerMask();return editLayers(b=>{if(!folders(b).some(f=>f.id===id))return false;b.selectedFolderId=id;return true;});}
@@ -1535,6 +1548,7 @@ QtObject{
         if(entry.kind==="layer-delete"){if(!editLayers(record=>{if(record.layers.some(l=>l.id===entry.layer.id))return false;if(Folders.folderLocked(record,entry.layer.folderId??"")||entry.layer.folderId&&!folders(record).some(f=>f.id===entry.layer.folderId))return false;record.layers.splice(Math.min(entry.index,record.layers.length),0,copy(entry.layer));record.selectedLayerId=entry.layer.id;record.selectedFolderId="";return true;}))return false;}
         else if(entry.kind==="folder-delete"){if(!editLayers(record=>replayFolderDelete(record,entry,true)))return false;}
         else if(entry.kind==="folder-group"){if(!editLayers(record=>Folders.replayGroup(record,entry,true)))return false;const sets=Object.assign({},mergeSelections);sets[b.id]=copy(entry.setBefore);mergeSelections=sets;}
+        else if(entry.kind==="folder-ungroup"){if(!editLayers(record=>Folders.replayUngroup(record,entry,true)))return false;const sets=Object.assign({},mergeSelections);sets[b.id]=copy(entry.setBefore);mergeSelections=sets;}
         else if(entry.kind==="layer-properties"){if(!editLayers(record=>replayLayerProperties(record,entry,true)))return false;}
         else if(entry.kind==="folder-properties"){if(!editLayers(record=>replayFolderProperties(record,entry,true)))return false;}
         else if(entry.kind==="layer-duplicate"){if(!editLayers(record=>replayDuplicateLayer(record,entry,true)))return false;}
@@ -1568,6 +1582,7 @@ QtObject{
         if(entry.kind==="layer-delete"){if(!editLayers(record=>{const i=record.layers.findIndex(l=>l.id===entry.layer.id&&!Folders.locked(record,l)&&JSON.stringify(l)===JSON.stringify(entry.layer));if(i<0)return false;record.layers.splice(i,1);if(record.selectedLayerId===entry.layer.id)record.selectedLayerId=record.layers[Math.min(i,record.layers.length-1)]?.id??"";record.selectedFolderId="";return true;}))return false;}
         else if(entry.kind==="folder-delete"){if(!editLayers(record=>replayFolderDelete(record,entry,false)))return false;}
         else if(entry.kind==="folder-group"){if(!editLayers(record=>Folders.replayGroup(record,entry,false)))return false;clearLayerMerge();}
+        else if(entry.kind==="folder-ungroup"){if(!editLayers(record=>Folders.replayUngroup(record,entry,false)))return false;clearLayerMerge();}
         else if(entry.kind==="layer-properties"){if(!editLayers(record=>replayLayerProperties(record,entry,false)))return false;}
         else if(entry.kind==="folder-properties"){if(!editLayers(record=>replayFolderProperties(record,entry,false)))return false;}
         else if(entry.kind==="layer-duplicate"){if(!editLayers(record=>replayDuplicateLayer(record,entry,false)))return false;}

@@ -482,6 +482,11 @@ PanelWindow {
                             Keys.onSpacePressed:root.selectMode(modelData.id)
                         }
                     }
+                    NetworkVpnImportAction {
+                        width: parent.width
+                        available: root.menuOpen && !profiles.busy
+                        onSaved: if(root.extraType && !root.savedProfilesMode)extraRefreshTimer.restart()
+                    }
                     }
                     }
                     NeonScrollBar{id:modeScroll;objectName:"networkModeRailScrollbar";flickable:modeRailView;geometryHost:modeRail;visible:modeRailView.contentHeight>modeRailView.height}

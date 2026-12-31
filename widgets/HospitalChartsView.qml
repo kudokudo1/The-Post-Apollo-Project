@@ -978,15 +978,13 @@ Item {
                         onTriggered: chartService.refreshSuggestions()
                     }
 
-                    HospitalActionButton {
+                    BackDaggerButton {
                         height: Math.min(35, parent.height)
-                        compactIcon: "←"
                         width: 68
                         anchors.verticalCenter: parent.verticalCenter
-                        label: "BACK"
-                        accent: Colors.orange
-                        enabledAction: !chartService.suggestionWriting
-                        onTriggered: root.closeSuggestionPanel()
+                        Accessible.name: "BACK"
+                        available: !chartService.suggestionWriting
+                        onBackRequested: root.closeSuggestionPanel()
                     }
                 }
             }

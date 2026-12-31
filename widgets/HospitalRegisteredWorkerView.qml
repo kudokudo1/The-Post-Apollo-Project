@@ -464,13 +464,11 @@ Item {
             accent: Colors.cyan
             onTriggered: root.reload()
         }
-        HospitalActionButton {
+        BackDaggerButton {
             width: 76
             height: 27
-            label: "BACK"
-            compactIcon: "X"
-            accent: Colors.magenta
-            onTriggered: root.closeRequested()
+            Accessible.name: "BACK"
+            onBackRequested: root.closeRequested()
         }
     }
 
@@ -827,13 +825,11 @@ Item {
                     font.pixelSize: 9
                     wrapMode: Text.Wrap
                 }
-                HospitalActionButton {
+                BackDaggerButton {
                     width: parent.width
                     height: 28
-                    label: "BACK TO ROOM STATUS"
-                    compactIcon: "ROOM"
-                    accent: Colors.cyan
-                    onTriggered: root.viewMode = "continuity"
+                    Accessible.name: "BACK TO ROOM STATUS"
+                    onBackRequested: root.viewMode = "continuity"
                 }
             }
         }
@@ -1430,13 +1426,11 @@ Item {
                     color: Colors.blue
                     wrapMode: Text.Wrap
                 }
-                HospitalActionButton {
+                BackDaggerButton {
                     width: parent.width
                     height: 29
-                    label: "BACK TO CONNECTIONS"
-                    compactIcon: "LINK"
-                    accent: Colors.cyan
-                    onTriggered: {
+                    Accessible.name: "BACK TO CONNECTIONS"
+                    onBackRequested: {
                         if (!attachmentAction.running)
                             root.viewMode = "connections";
                     }

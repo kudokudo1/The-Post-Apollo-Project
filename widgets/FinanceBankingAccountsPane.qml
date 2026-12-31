@@ -1104,13 +1104,11 @@ Item {
             spacing: 7
             visible: manager.view==="provider"
             enabled: storageControls.ready
-            ActionButton {
+            BackDaggerButton {
                 width: parent.width
                 height: 28
-                label: "BACK TO ALL ACCOUNTS"
-                labelPixelSize: 9
-                accentColor: Colors.cyan
-                onLeftClicked: manager.view="overview"
+                Accessible.name: "BACK TO ALL ACCOUNTS"
+                onBackRequested: manager.view="overview"
             }
             FinanceBankingProviderPane {
                 id: providerMiniApp

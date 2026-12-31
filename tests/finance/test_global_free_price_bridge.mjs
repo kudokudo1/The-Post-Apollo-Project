@@ -164,7 +164,7 @@ assert.ok(service.includes('requestedIdentity!==identity.figi'));
 assert.ok(service.includes('Quickshell.shellPath("scripts/finance/read_global_eodhd_history.mjs")'));
 assert.ok(service.includes('if (!monitoring) clear();'));
 assert.equal((service.match(/reader.exec\(\[/g)||[]).length,2);
-assert.ok(pane.includes('label: "BACK TO SEARCH"'));
+assert.ok(pane.includes('Accessible.name: "BACK TO SEARCH"'));
 assert.ok(pane.includes('"FIND EODHD PRICE LISTINGS"'));
 assert.ok(pane.includes('"LOAD SELECTED DAILY HISTORY"'));
 assert.ok(pane.includes('priceFeed.chooseListing(modelData)'));

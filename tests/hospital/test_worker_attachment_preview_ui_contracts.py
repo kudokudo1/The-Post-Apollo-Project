@@ -39,7 +39,7 @@ check('function openAttachmentPreview()' in view
       "Existing CONNECTIONS screen opens a dedicated preview")
 check('label: "PREVIEW ATTACHMENT"' in view,
       "Operator has visible entry action")
-check('label: "BACK TO CONNECTIONS"' in view,
+check('Accessible.name: "BACK TO CONNECTIONS"' in view,
       "Operator can return without mutating anything")
 check('assignmentPreview.assignments' in view
       and 'root.previewAssignmentId' in view,

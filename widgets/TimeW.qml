@@ -6878,21 +6878,18 @@ PanelWindow {
                             width: parent.width
                             height: 35
                             spacing: 8
-                            ActionButton {
+                            BackDaggerButton {
                                 width: (parent.width - 8) / 2
                                 height: parent.height
-                                label: "BACK TO CAPTURE"
-                                labelPixelSize: 10
-                                accentColor: timew.semanticColor
+                                Accessible.name: "BACK TO CAPTURE"
                                 available: !timew.machineNotesDirty
                                            && !timew.machineSaveBridgeBusy
-                                onLeftClicked: {
+                                onBackRequested: {
                                     timew.machineNotesDiscard();
                                     timew.machineInvalidateV2Review();
                                     timew.machineStoredViewOpen = false;
                                 }
                                 interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
                             }
                             ActionButton {
                                 width: (parent.width - 8) / 2

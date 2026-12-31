@@ -63,7 +63,7 @@ assert 'StockModePolicy.stockItems()' not in pane and 'stocks.stockFeed.refresh(
 assert 'RETURN TO LEGACY STOCKS' not in pane
 assert 'stocks.openLoadedDay(' in pane and 'stocks.returnToRange()' in pane
 assert 'StockModePolicy.loadedGlobalDay(snapshot, dayDate)' in pane
-assert 'label: "BACK TO RANGE"' in pane
+assert 'Accessible.name: "BACK TO RANGE"' in pane
 assert 'id: backToRange' in pane
 assert 'label: "OPEN IN DAY"' in pane
 assert 'label: "DAY"' in pane and 'label: "RANGE"' in pane

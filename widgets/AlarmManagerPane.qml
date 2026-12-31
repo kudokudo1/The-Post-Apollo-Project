@@ -991,13 +991,11 @@ Item {
                     width: parent.width
                     height: 29
                     spacing: 4
-                    ActionButton {
+                    BackDaggerButton {
                         width: (libraryTools.width - 2 * libraryTools.spacing) / 3
                         height: parent.height
-                        label: "◀ BACK"
-                        labelPixelSize: 9
-                        accentColor: Colors.cyan
-                        onLeftClicked: pane.soundLibraryOpen = false
+                        Accessible.name: "BACK"
+                        onBackRequested: pane.soundLibraryOpen = false
                     }
                     ActionButton {
                         width: (libraryTools.width - 2 * libraryTools.spacing) / 3

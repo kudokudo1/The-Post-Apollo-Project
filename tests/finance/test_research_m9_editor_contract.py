@@ -43,7 +43,7 @@ for marker in (
     "visible: host.reviewOpen",
     "writeEnabled: false",
     "onLoadRequested: readService.load()",
-    'label: "BACK"',
+    'Accessible.name: "BACK"',
     'label: host.width < 430 ? "PREPARE" : "PREPARE UNSAVED"',
     "reviewActions.availableWidth * (host.scratchSelected",
     "reviewActions.availableWidth * (host.scratchSelected",

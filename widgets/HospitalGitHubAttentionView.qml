@@ -286,13 +286,12 @@ Rectangle {
                     }
                 }
 
-                HospitalActionButton {
+                BackDaggerButton {
                     height: Math.min(35, parent.height)
-                    compactIcon: "←"
                     width: 82
-                    label: "← SURGERY"
-                    enabledAction: !root.attentionProvider.busy
-                    onTriggered: root.closeRequested()
+                    Accessible.name: "BACK TO SURGERY"
+                    available: !root.attentionProvider.busy
+                    onBackRequested: root.closeRequested()
                 }
 
                 HospitalActionButton {

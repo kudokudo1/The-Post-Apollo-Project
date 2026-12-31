@@ -129,7 +129,9 @@ Item {
                 Rectangle{
                     objectName:"weatherNotificationHumidityFill";x:3;y:3;height:Math.max(0,parent.height-6)
                     width:humidityTrack.observed?Math.max(0,parent.width-6)*root.snapshot.humidity/100:0
-                    color:Colors.cyan
+                    // StationSky and the combined Station panel use the
+                    // canonical orange meter fill with a cyan outer border.
+                    color:Colors.orange
                 }
             }
         }

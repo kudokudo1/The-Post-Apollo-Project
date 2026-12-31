@@ -29,4 +29,12 @@ for name in ("weather-popup-normal.png","weather-aqi-popup.png"):
     if name=="weather-popup-normal.png":
         assert counts(out/name,(0,100,130,205),blue)>30,name
         assert counts(out/name,(w-190,105,w-12,205),warm)>6,name
+# Actual native meter endpoints: canonical Station orange inside, cyan
+# border, with the original transparent two-pixel gap even at 100%.
+for value in (0,100):
+    im=Image.open(out/f"weather-humidity-{value}.png").convert("RGBA")
+    w,h=im.size
+    assert h==11 and im.getpixel((0,h//2))==(85,207,202,255), (value,im.getpixel((0,h//2)))
+    assert im.getpixel((1,h//2))[3]==0 and im.getpixel((w-2,h//2))[3]==0,value
+    assert im.getpixel((w//2,h//2))==((237,152,26,255) if value==100 else (0,0,0,0)), (value,im.getpixel((w//2,h//2)))
 print("WEATHER_NOTIFICATION_ACTUAL_PIXELS_PASS")

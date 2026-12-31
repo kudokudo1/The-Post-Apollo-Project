@@ -47,6 +47,7 @@ function calibrationValue(mode,points,w,h){
         const d=distance(documentPoint(points[0],w,h),documentPoint(points[1],w,h));
         return Number.isFinite(d)&&d>=4?{points:points.map(p=>p.slice())}:null;
     }
+    if(mode===6&&points.length===4&&vanishingGeometry(points,w,h))return {points:points.map(p=>p.slice())};
     if(mode===7&&points.length===3&&circleFit(points,w,h))return {points:points.map(p=>p.slice())};
     if(mode===8&&points.length>=1&&points.length<=MAX_PERSPECTIVE_POINTS){
         if(!points.every(validAnchor))return null;
@@ -56,6 +57,28 @@ function calibrationValue(mode,points,w,h){
     }
     return null;
 }
+// Two independent reference segments, extended as infinite lines. The
+// intersection is affine-invariant in normalized page coordinates; parallel
+// or numerically unstable references are refused rather than invented.
+function vanishingGeometry(points,w,h){
+    if(!Array.isArray(points)||points.length!==4||!points.every(validAnchor)||!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return null;
+    const [a,b,c,d]=points,u=sub(b,a),v=sub(d,c),pp=points.map(p=>documentPoint(p,w,h));
+    const du=sub(pp[1],pp[0]),dv=sub(pp[3],pp[2]),lu=Math.hypot(...du),lv=Math.hypot(...dv);
+    if(lu<4||lv<4)return null;
+    const cross=(x,y)=>x[0]*y[1]-x[1]*y[0],det=cross(u,v);
+    if(Math.abs(det)>Math.max(1e-12,Math.hypot(...u)*Math.hypot(...v)*1e-7)){
+        const t=cross(sub(c,a),v)/det,intersection=pointOn(a,u,t);
+        if(validAnchor(intersection))return {kind:"finite",point:documentPoint(intersection,w,h)};
+    }
+    // Parallel references have a vanishing point at infinity, not an
+    // arbitrary distant finite point. Average aligned directions for the
+    // numerical near-parallel limit, preserving the two actual references.
+    const aDir=du.map(x=>x/lu),bDir=dv.map(x=>x/lv),sign=dot(aDir,bDir)<0?-1:1;
+    const sum=[aDir[0]+sign*bDir[0],aDir[1]+sign*bDir[1]],length=Math.hypot(...sum),direction=sum.map(x=>x/length),normal=[-direction[1],direction[0]];
+    const separation=Math.abs(dot(sub(pp[2],pp[0]),normal));
+    return {kind:"parallel",direction:direction,origin:pp[0],spacing:separation>=4?separation:32};
+}
+function vanishingIntersection(points,w,h){const g=vanishingGeometry(points,w,h);return g?.kind==="finite"?g.point:null;}
 // Curvilinear drawing construction: opposite vanishing poles define two
 // circle families; a fifth vanishing point adds the central straight rays.
 // The pole axes must cross (not be parallel); no physical lens parameters
@@ -92,6 +115,7 @@ function tentativeCalibration(mode,staged,hover,count,w,h,prior){
     if(!Array.isArray(staged))return null;
     const points=staged.concat(hover?[hover]:[]);
     if(mode===8)return calibrationValue(8,points.length?points:prior?.points,w,h);
+    if(mode===6)return {points:points.map(p=>p.slice())};
     if(![5,7].includes(mode))return null;
     if(points.length>=count)return calibrationValue(mode,points,w,h);
     const alternatives=[[.5,.5],[.25,.25],[.75,.25],[.75,.75],[.25,.75],[0,0],[1,0],[1,1],[0,1],[.5,0],[1,.5],[.5,1],[0,.5]];
@@ -190,7 +214,7 @@ function chooseCurved(ctx,p){
     ctx.line=best.line;ctx.curve=best.curve;ctx.t=best.t;return true;
 }
 function begin(spec,p,w,h){
-    if(!spec||![2,3,4,5,7,8,9].includes(spec.mode)||![p[0],p[1],w,h].every(Number.isFinite)||w<=0||h<=0)return null;
+    if(!spec||![2,3,4,5,6,7,8,9].includes(spec.mode)||![p[0],p[1],w,h].every(Number.isFinite)||w<=0||h<=0)return null;
     if([5,7].includes(spec.mode)){
         if(!calibrationValue(spec.mode,spec.points,w,h))return null;
         let curve;
@@ -200,6 +224,12 @@ function begin(spec,p,w,h){
         }else curve=circleFit(spec.points,w,h);
         const t=nearestAngle(curve,p,curve.start??0),point=curvePoint(curve.o,curve.r,t);
         return {mode:spec.mode,w:w,h:h,curve:curve,t:t,point:point};
+    }
+    if(spec.mode===6){
+        const g=vanishingGeometry(spec.points,w,h);
+        if(!g||p[0]<0||p[0]>w||p[1]<0||p[1]>h)return null;
+        if(g.kind==="parallel")return {mode:6,w:w,h:h,raw:p.slice(),point:p.slice(),line:line(p,g.direction,w,h)};
+        return {mode:6,w:w,h:h,raw:p.slice(),point:p.slice(),vanishing:[g.point],line:null};
     }
     if(spec.mode===9){
         if(!anchorCoordinate(spec.x)||!anchorCoordinate(spec.y))return null;
@@ -233,12 +263,12 @@ function project(ctx,p){
     if(ctx.curve){
         const t=nearestAngle(ctx.curve,p,ctx.t);ctx.t=t;return curvePoint(ctx.curve.o,ctx.curve.r,t);
     }
-    if([8,9].includes(ctx.mode)&&!ctx.line){
+    if([6,8,9].includes(ctx.mode)&&!ctx.line){
         const delta=sub(p,ctx.raw),length=Math.hypot(...delta);if(length<.5)return ctx.point.slice();
         let score=-1;
         if(ctx.mode===9){const axes=[[1,0],[0,1]];for(const d of axes){const fit=Math.abs(dot(d,delta)/length);if(fit>score){const l=line(ctx.raw,d,ctx.w,ctx.h);if(l){ctx.line=l;score=fit;}}}}
         for(const vp of ctx.vanishing){
-            const v=sub(vp,ctx.raw),norm=Math.hypot(...v);if(norm<.5)continue;
+            const v=sub(vp,ctx.raw),norm=Math.hypot(...v);if(norm<(ctx.mode===6?1e-8:.5)){if(ctx.mode===6){ctx.line=line(vp,delta.map(x=>x/length),ctx.w,ctx.h);score=1;}continue;}
             const d=v.map(n=>n/norm),fit=Math.abs(dot(d,delta)/length);
             if(fit>score){const l=line(ctx.raw,d,ctx.w,ctx.h);if(l){ctx.line=l;score=fit;}}
         }
@@ -266,7 +296,7 @@ function projectPath(ctx,p){
     return out;
 }
 function guideSegments(spec,w,h,rect,zoom){
-    if(!spec||![2,3,4,5,7,8,9].includes(spec.mode)||!Number.isFinite(zoom)||zoom<=0)return [];
+    if(!spec||![2,3,4,5,6,7,8,9].includes(spec.mode)||!Number.isFinite(zoom)||zoom<=0)return [];
     const clip=[clamp(rect[0],0,w),clamp(rect[1],0,h),clamp(rect[2],0,w),clamp(rect[3],0,h)];
     if(clip[0]>=clip[2]||clip[1]>=clip[3])return [];
     const origin=anchor(spec,w,h),out=[];
@@ -354,6 +384,32 @@ function guideSegments(spec,w,h,rect,zoom){
         }
         return out;
     }
+    if(spec.mode===6){
+        const points=spec.points??[];
+        if(!Array.isArray(points)||points.length>4||!points.every(validAnchor))return [];
+        const pp=points.map(p=>documentPoint(p,w,h)),g=vanishingGeometry(points,w,h),vp=g?.kind==="finite"?g.point:null;
+        if(g?.kind==="parallel"){
+            const d=g.direction,n=[-d[1],d[0]],corners=[[clip[0],clip[1]],[clip[2],clip[1]],[clip[0],clip[3]],[clip[2],clip[3]]].map(p=>dot(sub(p,g.origin),n));
+            const lo=Math.min(...corners),hi=Math.max(...corners),stride=Math.max(1,Math.ceil(8/(g.spacing*zoom)),Math.ceil((hi-lo)/g.spacing/110)),step=g.spacing*stride;
+            for(let k=Math.ceil(lo/step);k<=Math.floor(hi/step)&&out.length<256;k++){const o=pointOn(g.origin,n,k*step),b=lineBounds(o,d,clip);if(b)out.push([pointOn(o,d,b[0]),pointOn(o,d,b[1])]);}
+            return out;
+        }
+        // Before the fourth point, show only actual staged reference
+        // segments, not fabricated future anchors or a prior grid.
+        for(let i=0;i+1<pp.length;i+=2){
+            if(distance(pp[i],pp[i+1])<4)continue;
+            if(vp){
+                const d=sub(pp[i+1],pp[i]),b=lineBounds(pp[i],d,clip);
+                if(b)out.push([pointOn(pp[i],d,b[0]),pointOn(pp[i],d,b[1])]);
+            }else segment(pp[i],pp[i+1]);
+        }
+        if(!vp)return out;
+        for(let i=0;i<=12;i++){
+            const t=i/12;
+            for(const end of [[w*t,0],[w*t,h],[0,h*t],[w,h*t]])if(distance(vp,end)>.5)segment(vp,end);
+        }
+        return out;
+    }
     if([5,7,8].includes(spec.mode)){
         if(!calibrationValue(spec.mode,spec.points,w,h))return [];
         if(spec.mode===5){
@@ -390,4 +446,4 @@ function guideSegments(spec,w,h,rect,zoom){
     else for(let a=0;a<360;a+=spec.step)emit(origin,direction(a),true);
     return out;
 }
-if(typeof module!=="undefined")module.exports={calibrate,calibrationPoint,calibrationValue,curvedCalibrationValue,tentativeCalibration,tentativeCurvedCalibration,poleCurve,distinctPerspectivePoint,MAX_PERSPECTIVE_POINTS,MAX_ANCHOR,circleFit,begin,project,projectPath,guideSegments};
+if(typeof module!=="undefined")module.exports={vanishingGeometry,vanishingIntersection,calibrate,calibrationPoint,calibrationValue,curvedCalibrationValue,tentativeCalibration,tentativeCurvedCalibration,poleCurve,distinctPerspectivePoint,MAX_PERSPECTIVE_POINTS,MAX_ANCHOR,circleFit,begin,project,projectPath,guideSegments};

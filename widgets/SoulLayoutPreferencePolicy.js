@@ -83,7 +83,7 @@ function groups(value,placements,inventory=panes){
 }
 function defaultSnapRail(){return {history:56,bank:210,dropdown:96,aa:123,stabilizer:126};}
 function defaultSnapGrid(){return {mode:1,parallel:{angle:0,spacing:32},hash:{x:.5,y:.5,spacing:32},radial:{x:.5,y:.5,step:30},circle:{points:[[.5,.5],[.6,.5]]},arc:{points:[[.25,.5],[.5,.25],[.75,.5]]},perspective:{points:[[.1,.25],[.9,.25]]},room:{x:.5,y:.35},
-    perspectiveKind:"straight",curve4:{points:[[-.15,.5],[1.15,.5],[.5,-.15],[.5,1.15]]},curve5:{points:[[-.15,.5],[1.15,.5],[.5,-.15],[.5,1.15],[.5,.5]]}};}
+    vanish:{points:[[.15,.8],[.45,.3],[.85,.8],[.55,.3]]},perspectiveKind:"straight",curve4:{points:[[-.15,.5],[1.15,.5],[.5,-.15],[.5,1.15]]},curve5:{points:[[-.15,.5],[1.15,.5],[.5,-.15],[.5,1.15],[.5,.5]]}};}
 function snapRail(value){
     if(exact(value,["history","bank","dropdown"]))value=Object.assign(defaultSnapRail(),value);
     return map(value,["history","bank","dropdown","aa","stabilizer"],(v,k)=>k==="history"?int(v,40,180):k==="bank"?int(v,88,420):k==="aa"?int(v,60,220):k==="stabilizer"?int(v,90,260):int(v,48,220));
@@ -96,12 +96,17 @@ function snapGrid(value,legacy=false){
     // v5/v6 previously held six independent guides. Add only the new
     // Room default; old perspective remains stable ID 8 with its own dots.
     if(exact(value,["mode","parallel","hash","radial","circle","arc","perspective"])){
-        if(value.mode===9)return null;value=Object.assign(defaultSnapGrid(),value);
+        if(value.mode===9||value.mode===6)return null;value=Object.assign(defaultSnapGrid(),value);
     }
     // Current v6 straight-only receipts preserve every authored guide;
     // add separately saved curve families without renumbering any mode.
-    if(exact(value,["mode","parallel","hash","radial","circle","arc","perspective","room"]))
-        value=Object.assign(defaultSnapGrid(),value);
+    if(exact(value,["mode","parallel","hash","radial","circle","arc","perspective","room"])){
+        if(value.mode===6)return null;value=Object.assign(defaultSnapGrid(),value);
+    }
+    if(exact(value,["mode","parallel","hash","radial","circle","arc","perspective","room","perspectiveKind","curve4","curve5"])){
+        // Stable ID6 was reserved, so a prior receipt cannot select it.
+        if(value.mode===6)return null;value=Object.assign(defaultSnapGrid(),value);
+    }
     function points(v,allowed){return exact(v,["points"])&&Array.isArray(v.points)&&(typeof allowed==="number"?v.points.length>=1&&v.points.length<=allowed:allowed.includes(v.points.length))&&v.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&x>=-MAX_SNAP_ANCHOR&&x<=MAX_SNAP_ANCHOR))&&new Set(v.points.map(p=>p.join(","))).size===v.points.length;}
     function noncollinear(v){if(v.points.length!==3)return true;const [a,b,c]=v.points;return Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))>1e-7;}
 
@@ -110,12 +115,19 @@ function snapGrid(value,legacy=false){
         const [a,b,c,d]=v.points,u=[b[0]-a[0],b[1]-a[1]],q=[d[0]-c[0],d[1]-c[1]];
         return Math.abs(u[0]*q[1]-u[1]*q[0])>Math.max(1e-12,Math.hypot(...u)*Math.hypot(...q)*1e-9);
     }
+    function vanish(v){
+        if(!exact(v,["points"])||!Array.isArray(v.points)||v.points.length!==4||!v.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=MAX_SNAP_ANCHOR)))return false;
+        const [a,b,c,d]=v.points,u=[b[0]-a[0],b[1]-a[1]],q=[d[0]-c[0],d[1]-c[1]];
+        // Parallel/coincident reference lines are an intentional direction
+        // calibration (vanishing point at infinity), not a malformed record.
+        return Math.hypot(...u)>0&&Math.hypot(...q)>0;
+    }
     const unit=v=>Number.isFinite(v)&&v>=-MAX_SNAP_ANCHOR&&v<=MAX_SNAP_ANCHOR,space=v=>int(v,4,512);
-    if(!exact(value,["mode","parallel","hash","radial","circle","arc","perspective","room","perspectiveKind","curve4","curve5"])||![1,2,3,4,5,7,8,9].includes(value.mode)||
+    if(!exact(value,["mode","parallel","hash","radial","circle","arc","perspective","room","perspectiveKind","curve4","curve5","vanish"])||![1,2,3,4,5,6,7,8,9].includes(value.mode)||
        !exact(value.parallel,["angle","spacing"])||!int(value.parallel.angle,0,179)||!space(value.parallel.spacing)||
        !exact(value.hash,["x","y","spacing"])||!unit(value.hash.x)||!unit(value.hash.y)||!space(value.hash.spacing)||
-       !exact(value.radial,["x","y","step"])||!unit(value.radial.x)||!unit(value.radial.y)||![5,10,15,20,30,45,60,90].includes(value.radial.step)||!points(value.circle,[2])||!points(value.arc,[3])||!noncollinear(value.arc)||!points(value.perspective,MAX_PERSPECTIVE_POINTS)||!exact(value.room,["x","y"])||!unit(value.room.x)||!unit(value.room.y)||!["straight","four","five"].includes(value.perspectiveKind)||!crossing(value.curve4,4)||!crossing(value.curve5,5))return null;
-    return {mode:value.mode,parallel:{angle:value.parallel.angle,spacing:value.parallel.spacing},hash:{x:value.hash.x,y:value.hash.y,spacing:value.hash.spacing},radial:{x:value.radial.x,y:value.radial.y,step:value.radial.step},circle:{points:value.circle.points.map(p=>p.slice())},arc:{points:value.arc.points.map(p=>p.slice())},perspective:{points:value.perspective.points.map(p=>p.slice())},room:{x:value.room.x,y:value.room.y},perspectiveKind:value.perspectiveKind,curve4:{points:value.curve4.points.map(p=>p.slice())},curve5:{points:value.curve5.points.map(p=>p.slice())}};
+       !exact(value.radial,["x","y","step"])||!unit(value.radial.x)||!unit(value.radial.y)||![5,10,15,20,30,45,60,90].includes(value.radial.step)||!points(value.circle,[2])||!points(value.arc,[3])||!noncollinear(value.arc)||!points(value.perspective,MAX_PERSPECTIVE_POINTS)||!exact(value.room,["x","y"])||!unit(value.room.x)||!unit(value.room.y)||!["straight","four","five"].includes(value.perspectiveKind)||!vanish(value.vanish)||!crossing(value.curve4,4)||!crossing(value.curve5,5))return null;
+    return {mode:value.mode,parallel:{angle:value.parallel.angle,spacing:value.parallel.spacing},hash:{x:value.hash.x,y:value.hash.y,spacing:value.hash.spacing},radial:{x:value.radial.x,y:value.radial.y,step:value.radial.step},circle:{points:value.circle.points.map(p=>p.slice())},arc:{points:value.arc.points.map(p=>p.slice())},perspective:{points:value.perspective.points.map(p=>p.slice())},room:{x:value.room.x,y:value.room.y},vanish:{points:value.vanish.points.map(p=>p.slice())},perspectiveKind:value.perspectiveKind,curve4:{points:value.curve4.points.map(p=>p.slice())},curve5:{points:value.curve5.points.map(p=>p.slice())}};
 }
 function normalize(value){
     // Earlier v1 records predate lock flags. Absence means all unlocked.

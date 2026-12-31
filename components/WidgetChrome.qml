@@ -14,6 +14,7 @@ Item {
             font:root.titleComponent?null:{family:String(defaultHeading.font.family),resolvedFamily:String(loadoutHeadingFont.family),
                 pixelSize:defaultHeading.font.pixelSize,bold:defaultHeading.font.bold,italic:defaultHeading.font.italic}};
     }
+    property color headingPunctuationGlowColor:"transparent"
     property var headingTextFormatter: null
     property bool interiorGlowEnabled: false
     objectName: "managedWidgetChrome"
@@ -307,6 +308,7 @@ Item {
             WidgetHashText {
                 id: defaultHeading
                 ownerGlowActive: root.contextActive
+                punctuationGlowColor:root.headingPunctuationGlowColor
                 objectName: "managedDefaultHeading"
                 visible: !titleSlot.visible
                 width: root.responsiveHeader ? (root.responsiveAllocation ? root.responsiveAllocation.titleWidth : 0)

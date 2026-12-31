@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import Quickshell
+import qs.components as Components
 import "widgets"
 ShellRoot{
     id:h
@@ -58,7 +59,7 @@ ShellRoot{
         if(h.capturing)return;if(++h.ticks>120){h.fail("timeout");return}
         const tab=id=>h.get("networkProfileTab_"+id);
         if(h.stage===0){const g=h.get("networkDeviceGear_0");if(!g)return;if(!g.interactive||!h.click(g)){h.fail("exact row gear pointer");return}h.stage++;return;}
-        if(h.stage===1){const name=h.get("networkProfileName");if(!name)return;if(name.text!=="Exact profile"||!h.tabsFit()||!tab("general")?.selected||!h.click(h.get("networkProfileAutoconnect"))){h.fail("exact UUID not same SSID and actual general tab");return}h.reveal(h.get("networkPriorityUp"));h.capturing=true;h.get("networkWindowFrame").grabToImage(img=>{if(!img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/network-hash-gear.png")){h.fail("profile hash capture");return;}h.capturing=false;h.stage++;});return;}
+        if(h.stage===1){const name=h.get("networkProfileName");if(!name)return;const ssid=h.get("networkProfileSsidCaption");if(!ssid||ssid.face.documentSelectionValue!=="SSID // Same SSID"||!ssid.face.text.includes('<font color="'+String(Components.Colors.white)+'">//</font>')||ssid.runs(true)!=='<font color="'+String(Components.Colors.cyan)+'">SSID // Same SSID</font>'){h.fail("exact gear slash white and cyan hash");return;}if(name.text!=="Exact profile"||!h.tabsFit()||!tab("general")?.selected||!h.click(h.get("networkProfileAutoconnect"))){h.fail("exact UUID not same SSID and actual general tab");return}h.reveal(h.get("networkPriorityUp"));h.capturing=true;h.get("networkWindowFrame").grabToImage(img=>{if(!img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/network-hash-gear.png")){h.fail("profile hash capture");return;}h.capturing=false;h.stage++;});return;}
         if(h.stage===2){if(!h.click(h.get("networkPriorityUp"))){h.fail("priority plus");return}h.reveal(h.get("networkProfileAllUsers"));h.stage++;return;}
         if(h.stage===3){if(!h.click(h.get("networkProfileAllUsers"))){h.fail("all users");return}h.reveal(h.get("networkProfileAutoVpn"));h.stage++;return;}
         if(h.stage===4){if(!h.click(h.get("networkProfileAutoVpn"))){h.fail("VPN toggle");return}h.reveal(h.get("networkProfileVpnCombo"));h.stage++;return;}

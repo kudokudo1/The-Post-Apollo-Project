@@ -30,4 +30,6 @@ assert.ok(mixed.markup.includes(span("16", cyan)));
 assert.ok(mixed.markup.includes(span("Dec", magenta)));
 assert.ok(ink("+ " + span("NEXT", magenta)).markup.includes(span("+", magenta)));
 assert.ok(ink("DATE &amp; 2026").markup.includes(span("&amp;", cyan)));
-console.log("TimeW contextual punctuation halo: PASS");
+const forced=context.glowInk(context.styled("NETWORK // WI-FI"),magenta,palette,cyan);
+assert.equal(forced.mixed,true);assert.ok(forced.markup.includes(span("//",cyan)));assert.ok(forced.markup.includes(span("NETWORK",magenta)));
+console.log("TimeW contextual punctuation halo and Network explicit white-notation override: PASS");

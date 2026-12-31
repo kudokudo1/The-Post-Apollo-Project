@@ -45,7 +45,7 @@ Item {
                 width:list.width;height:rowContent.implicitHeight+8;color:Colors.dark;border.width:1;border.color:flame.burnArmedState||flame.burnWorking?Colors.red:Colors.green
                 Column{
                     id:rowContent;anchors{left:parent.left;right:parent.right;top:parent.top;margins:4} spacing:3
-                    NetworkHashText{width:parent.width;text:ReadPolicy.safeObservedName(modelData.name,"SAVED PROFILE");font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText;elide:Text.ElideRight}
+                    NetworkHashText{literalText:true;width:parent.width;text:ReadPolicy.safeObservedName(modelData.name,"SAVED PROFILE");font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText;elide:Text.ElideRight}
                     NetworkHashText{width:parent.width;text:flame.burnState==="success"?"BURNED // EXACT RECEIPT":modelData.trashState;wrapMode:Text.Wrap;font.pixelSize:9;color:modelData.trashState.startsWith("TRASHED")?Colors.omnitrix:Colors.yellow;textFormat:Text.PlainText}
                     Row{width:parent.width;height:28;spacing:4
                         ActionButton{objectName:"networkTrashRestore_"+index;width:Math.max(60,parent.width-68);height:28;label:"RESTORE";accentColor:Colors.cyan;acceptedButtons:Qt.LeftButton;available:root.eligible(modelData,"restore");onClicked:root.restore(modelData)}

@@ -24,6 +24,9 @@ on:
       - 'tests/network/check_connect_satellite_pulse.py'
       - 'components/NetworkSatelliteIcon.qml'
       - 'components/NetworkHashText.qml'
+      - 'components/NetworkTextInk.js'
+      - 'tests/network/test_network_text_ink.cjs'
+      - 'tests/network/check_network_text_ink_pixels.py'
       - 'components/TextHashInkMask.qml'
       - 'tests/fixtures/NetworkHashTextNative.qml'
       - 'tests/network/test_network_read_policy.cjs'
@@ -44,7 +47,7 @@ jobs:
           dnf copr enable -y errornointernet/quickshell
           dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow nodejs git
       - uses: actions/checkout@v4
-      - run: node --test tests/network/test_network_read_policy.cjs
+      - run: node --test tests/network/test_network_read_policy.cjs tests/network/test_network_text_ink.cjs
       - name: Actual native Wi-Fi pointer and satellite pulse coverage
         shell: bash
         env:
@@ -88,6 +91,7 @@ jobs:
           grep -q "${marker}_PASS" "$work/log"
           ! grep -q "${marker}_FAIL" "$work/log"
           if [[ "$PA_WIFI_MODE" == satellite* ]]; then /usr/bin/python3 -B tests/network/check_connect_satellite_pulse.py "$PWD/network-wifi-previews";fi
+          if [[ "$PA_WIFI_MODE" == hash* ]]; then /usr/bin/python3 -B tests/network/check_network_text_ink_pixels.py "$PWD/network-wifi-previews" "$backend";fi
           if [[ "$PA_WIFI_MODE" == controls* ]]; then /usr/bin/python3 -B tests/network/check_network_control_icons.py "$PWD/network-wifi-previews" "$backend";fi
           ! grep -q -e 'fixture-correct' -e 'fixture-wrong' -e 'synthetic-only' "$work/log"
       - uses: actions/upload-artifact@v4

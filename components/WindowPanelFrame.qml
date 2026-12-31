@@ -47,6 +47,7 @@ Item {
     property string widgetName: ""
     property string widgetHeading: widgetName + " //"
     property var managedHeadingTextFormatter: null
+    property color managedHeadingPunctuationGlowColor:"transparent"
     // Optional owner-supplied visual fragments; no additional action authority.
     property bool managedSpecialistHeaderOrder: false
     property bool managedStatusHeaderOrder: false
@@ -228,6 +229,7 @@ Item {
                 widgetName: panelFrame.widgetName
                 heading: panelFrame.widgetHeading
                 headingTextFormatter: panelFrame.managedHeadingTextFormatter
+                headingPunctuationGlowColor:panelFrame.managedHeadingPunctuationGlowColor
                 specialistHeaderOrder: panelFrame.managedSpecialistHeaderOrder
                 statusHeaderOrder: panelFrame.managedStatusHeaderOrder
                 headerStatusComponent: panelFrame.managedHeaderStatus

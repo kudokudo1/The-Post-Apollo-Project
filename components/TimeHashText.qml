@@ -7,6 +7,7 @@ import "TimePunctuation.js" as TimePunctuation
 Item {
     id: root
     property bool glowActive: false
+    property color punctuationGlowColor:"transparent"
     property string text: ""
     property int textFormat: Text.AutoText
     property alias color: glyph.color
@@ -41,12 +42,12 @@ Item {
     readonly property bool glowReady: glowActive && visible && glyph.text.length > 0
         && glyph.width > 0 && glyph.height > 0
     readonly property var glowLayout: glowReady && root.textFormat !== Text.MarkdownText
-        && TimePunctuation.hasColorRuns(root.text)
+        && (TimePunctuation.hasColorRuns(root.text)||punctuationGlowColor.a>0)
         ? TimePunctuation.glowInk(glyph.text, glyph.color, {
               [String(Colors.white)]: String(Colors.cyan),
               [String(Colors.yellow)]: String(Colors.orange),
               [String(Colors.green)]: String(Colors.omnitrix)
-          }) : null
+          }, punctuationGlowColor.a>0?String(punctuationGlowColor):null) : null
 
     Loader {
         active: root.glowReady && (!root.glowLayout || !root.glowLayout.mixed)

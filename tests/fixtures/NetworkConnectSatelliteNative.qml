@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import Quickshell
 import Quickshell.Networking as NM
+import qs.components as Components
 import "widgets"
 import "modules" as Modules
 ShellRoot{
@@ -30,7 +31,7 @@ ShellRoot{
         function disconnect(){h.disconnects++;connected=false}
     }
     readonly property var dev:device
-    N{id:a;name:"Fixture medium"}
+    N{id:a;name:"Fixture.medium//literal connected network name beyond row width"}
     N{id:b;name:"Fixture zero";signalStrength:0}
     N{id:c;name:"Fixture unknown";signalStrength:NaN}
     N{id:d;name:"Fixture last seen";signalStrength:.62;known:false}
@@ -52,7 +53,7 @@ ShellRoot{
             if(!h.check(btn.iconConnect&&btn.width<90&&icon.stateName==="medium"&&icon.marks.length===5&&icon.width===satellite(1).width&&btn.width===get("networkDeviceAction_1").width&&icon.foregroundOverride.toString()==="#55cfca"&&satellite(1).foregroundOverride.toString()==="#f2be4e"&&satellite(1).stateName==="weak"&&!satellite(1).mutedObservation&&satellite(2).stateName==="unknown"&&satellite(2).mutedObservation&&!satellite(2).waiting,"actual medium, measured zero and unknown distinguishable"))return;
             h.capture(btn,"satellite-medium-button",10);return;}
         if(h.stage===10){a.signalStrength=.34;a.connected=true;h.stage=100;return;}
-        if(h.stage===100){if(!h.check(btn.disconnecting&&!btn.hovered&&String(icon.foregroundOverride)==="#ed981a"&&btn.width===h.mediumWidth&&get("networkDeviceSignalValue_0").text==="34"&&get("networkDeviceRxLink_0").text.includes("144")&&String(get("managedDefaultHeading").color)==="#ed981a","connected idle measured tier; percentage before exact RX link"))return;h.capture(get("networkWindowFrame"),"network-hash-list",1001);return;}
+        if(h.stage===100){if(!h.check(btn.disconnecting&&!btn.hovered&&String(icon.foregroundOverride)==="#ed981a"&&btn.width===h.mediumWidth&&get("networkDeviceSignalValue_0").text==="34"&&get("networkDeviceRxLink_0").text.includes("144")&&String(get("managedDefaultHeading").color)==="#ed981a"&&(Quickshell.env("PA_EXPECT_RHI")!=="1"||get("managedDefaultHeading").glowLayout?.markup.includes('<font color="'+String(Components.Colors.cyan)+'">//</font>')),"connected idle measured tier; percentage before exact RX link"))return;const status=get("networkModeStatus"),literal=get("networkDeviceName_0");if(!h.check(status.face.documentSelectionValue===status.text&&(status.color===Components.Colors.white||status.face.text.includes('<font color="'+String(Components.Colors.white)+'">//</font>')),"actual connection separator"))return;if(!h.check(literal&&literal.renderedPlain.endsWith("…")&&literal.face.text.endsWith('<font color="'+String(Components.Colors.white)+'">…</font>')&&literal.face.documentSelectionValue===literal.text,"actual compact generated white ellipsis and unchanged identity"))return;h.capture(get("networkWindowFrame"),"network-hash-list",1001);return;}
         if(h.stage===1001){if(!h.check(get("networkDeviceSignalValue_0").face.documentSelectionValue==="34"&&get("networkDeviceSignalValue_0").halo(get("networkDeviceSignalValue_0").color)===get("networkDeviceSignalValue_0").color&&(Quickshell.env("PA_EXPECT_RHI")!=="1"||get("networkDeviceSignalValue_0").glowReady),"actual signal text hash exact data and renderer"))return;h.capture(btn,"satellite-disconnect-idle",101);return;}
         if(h.stage===101){a.connected=false;a.signalStrength=.82;h.stage=1;return;}
         if(h.stage===1){if(!h.check(icon.stateName==="strong"&&icon.marks.length===7&&btn.width===h.mediumWidth&&icon.parent.scale===1&&icon.width<=btn.width&&icon.foregroundOverride.toString()==="#c74ec7"&&h.connects===0,"actual dynamic strength tier and compact full mark bounds"))return;

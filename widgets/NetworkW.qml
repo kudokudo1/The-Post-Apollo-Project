@@ -259,7 +259,7 @@ PanelWindow {
         visible:root.menuOpen;focus:root.menuOpen
         fillColor:Colors.black;fillOpacity:.96;borderColor:Colors.cyan
         managed:true;widgetName:"NETWORK";widgetHeading:"NETWORK // "+root.currentLabel
-        managedHeadingColor:root.currentHeadingInk;managedHeadingTextFormatter:title=>title.replace("//",'<font color="#ffffff">//</font>');managedDividerColor:Colors.magenta
+        managedHeadingColor:root.currentHeadingInk;managedHeadingPunctuationGlowColor:Colors.cyan;managedHeadingTextFormatter:title=>title.replace("//",'<font color="#ffffff">//</font>');managedDividerColor:Colors.magenta
         soulExplanation:"Wi-Fi, Ethernet and Bluetooth local connection observations. Actions are explicit and scoped to the currently observed device."
         prismExplanation:"Cyan identifies connection information; green identifies actual connected state. A missing receipt is unavailable, not a verified disconnection."
         reloadSupported:false
@@ -317,7 +317,7 @@ PanelWindow {
                             text:root.currentLabel;elide:Text.ElideRight
                         }
                         NetworkHashText{
-                            objectName:"networkModeStatus";width:parent.width;font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText
+                            objectName:"networkModeStatus";literalValues:[root.networkSource.wifiObservedActive?ReadPolicy.safeObservedName(root.networkSource.wifiObservedActive.name,"UNKNOWN"):"",root.networkSource.ethernetObservedName??""].concat(root.bluetoothAdapters.map(a=>ReadPolicy.safeObservedName(a.name,"BLUETOOTH")));width:parent.width;font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText
                             text:root.selectedMode==="wifi"?
                                 (root.networkSource.networkObserverAvailable===false?"NETWORK OBSERVER UNAVAILABLE":!root.networkSource.wifiObservedDevice?"NO WI-FI ADAPTER OBSERVED":root.networkSource.wifiHardwareEnabled===false?"WI-FI HARDWARE BLOCKED":!root.networkSource.wifiObservedEnabled?"WI-FI DISABLED":root.networkSource.wifiObservedActive?"CONNECTED // "+ReadPolicy.safeObservedName(root.networkSource.wifiObservedActive.name,"UNKNOWN"):"NO ACTIVE WI-FI NETWORK"):
                                 root.selectedMode==="ethernet"?
@@ -439,7 +439,7 @@ PanelWindow {
                                     property string documentSelectionRole:"control"
                                     z:2;anchors{left:parent.left;leftMargin:6;right:cancelAction.visible?cancelAction.left:action.visible?action.left:gear.left;rightMargin:5;top:parent.top;topMargin:5}
                                     spacing:2
-                                    NetworkHashText{objectName:"networkDeviceName_"+entry.index;width:parent.width;font.pixelSize:11;color:entry.connectedWifi?entry.signalInk:entry.observation.connected===true?Colors.omnitrix:Colors.white;text:ReadPolicy.safeObservedName(entry.observation.name);textFormat:Text.PlainText;elide:Text.ElideRight}
+                                    NetworkHashText{objectName:"networkDeviceName_"+entry.index;literalText:true;width:parent.width;font.pixelSize:11;color:entry.connectedWifi?entry.signalInk:entry.observation.connected===true?Colors.omnitrix:Colors.white;text:ReadPolicy.safeObservedName(entry.observation.name);textFormat:Text.PlainText;elide:Text.ElideRight}
                                     Row{
                                         width:parent.width;spacing:0
                                         NetworkHashText{
@@ -455,7 +455,7 @@ PanelWindow {
                                         NetworkHashText{visible:entry.connectedWifi;width:implicitWidth;font.pixelSize:9;color:Colors.white;text:"  •  "}
                                         NetworkHashText{visible:entry.connectedWifi;objectName:"networkDeviceRxLink_"+entry.index;width:Math.max(0,parent.width-x);font.pixelSize:9;color:Colors.cyan;text:"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,entry.target===root.networkSource.wifiObservedActive);elide:Text.ElideRight}
                                         NetworkHashText{
-                                            visible:!entry.connectedWifi;telemetry:true;percentageColor:entry.signalInk;width:Math.max(0,parent.width-statusLabel.width);font.pixelSize:9;color:Colors.cyan;textFormat:Text.PlainText
+                                            visible:!entry.connectedWifi;literalValues:entry.bt?[ReadPolicy.safeObservedName(root.adapterFor(entry.modelData)?.name,"ADAPTER")]:[];telemetry:true;percentageColor:entry.signalInk;width:Math.max(0,parent.width-statusLabel.width);font.pixelSize:9;color:Colors.cyan;textFormat:Text.PlainText
                                             text:(entry.bt&&root.bluetoothAdapters.length>1?"  •  "+ReadPolicy.safeObservedName(root.adapterFor(entry.modelData)?.name,"ADAPTER"):"")
                                                 +(entry.wifi&&root.wifiActions?"  •  "+root.wifiActions.securityLabel(entry.observation):"")
                                                 +(entry.retained?"  •  LAST SEEN":"")
@@ -565,7 +565,7 @@ PanelWindow {
                                         NetworkHashText{width:parent.width;text:entry.retained||!entry.target?"LAST OBSERVED // INFORMATION":"CONNECTION INFORMATION";font.pixelSize:10;color:Colors.magenta;wrapMode:Text.Wrap}
                                         Repeater{
                                             model:ReadPolicy.observationInfo(root.selectedMode,entry.observation,entry.target,entry.bt?root.adapterFor(entry.target):null,root.networkSource.wifiObservedActive,root.networkSource.observedWifiLinkMbps)
-                                            NetworkHashText{required property var modelData;objectName:"networkInfoValue_"+entry.index+"_"+modelData[0];telemetry:modelData[0]==="SIGNAL";percentageColor:entry.signalInk;width:parent.width;text:modelData[0]+" // "+modelData[1];font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
+                                            NetworkHashText{required property var modelData;objectName:"networkInfoValue_"+entry.index+"_"+modelData[0];telemetry:modelData[0]==="SIGNAL";literalValues:modelData[0]==="SIGNAL"?[]:[modelData[1]];percentageColor:entry.signalInk;width:parent.width;text:modelData[0]+" // "+modelData[1];font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
                                         }
                                         NetworkHashText{visible:entry.wifi;width:parent.width;text:"SECURITY // "+(root.wifiActions?.securityLabel(entry.observation)??"UNAVAILABLE");font.pixelSize:10;color:Colors.cyan;textFormat:Text.PlainText;wrapMode:Text.Wrap}
                                         Column{

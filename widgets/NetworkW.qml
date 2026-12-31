@@ -440,17 +440,28 @@ PanelWindow {
                             width:parent.width;height:36
                             id:typeMode
                             customArtwork:true;labelText:modelData.label;labelFontSize:10;bordered:true
-                            customPrimaryGlowSource:typeIcon.item
+                            // TextHashGlow's DropShadow includes the crisp sampled image.
+                            // The type glyph already paints itself; use one local RGB blur
+                            // under it, never a second detached copy above the live artwork.
+                            primaryGlowEnabled:false
                             customLabelGlowSource:typeLabel
                             selected:root.selectedMode===modelData.id
                             Column{
                                 anchors.centerIn:parent;spacing:0
-                                Loader{
-                                    id:typeIcon;objectName:"networkTypeGlyph_"+typeMode.modelData.id
+                                Item{
                                     width:36;anchors.horizontalCenter:parent.horizontalCenter
-                                    visible:sourceComponent!==null
-                                    height:visible?19:0
-                                    sourceComponent:typeMode.modelData.id==="bluetooth"?btGlyph:typeMode.modelData.id==="wifi"?wifiGlyph:typeMode.modelData.id==="ethernet"?ethernetGlyph:null
+                                    visible:typeIcon.sourceComponent!==null;height:visible?19:0
+                                    Loader{
+                                        id:typeIcon;objectName:"networkTypeGlyph_"+typeMode.modelData.id
+                                        anchors.fill:parent
+                                        sourceComponent:typeMode.modelData.id==="bluetooth"?btGlyph:typeMode.modelData.id==="wifi"?wifiGlyph:typeMode.modelData.id==="ethernet"?ethernetGlyph:null
+                                    }
+                                    ArtworkHashGlow{
+                                        objectName:"networkTypeGlyphHash_"+typeMode.modelData.id
+                                        anchors.fill:typeIcon;safeSource:typeIcon;z:-1
+                                        requestedVisible:!!typeIcon.item&&typeIcon.visible&&root.menuOpen
+                                        stateOpacity:typeMode.pressed?.65:typeMode.selected?1:typeMode.hovered?.9:.7
+                                    }
                                 }
                                 GohuText{
                                     id:typeLabel;objectName:"networkTypeLabel_"+typeMode.modelData.id
@@ -458,8 +469,8 @@ PanelWindow {
                                     text:typeMode.labelText;font.pixelSize:10;color:typeMode.labelColor
                                 }
                             }
-                            Component{id:btGlyph;NetworkBluetoothGlyph{font.pixelSize:15;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;coreInk:Colors.blue;color:Colors.white}}
-                            Component{id:wifiGlyph;NetworkSatelliteIcon{stateName:"medium";slotSize:19;glyphSize:13;coreGlyphSize:15}}
+                            Component{id:btGlyph;NetworkBluetoothGlyph{font.pixelSize:15;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;coreInk:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.blue;color:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.white}}
+                            Component{id:wifiGlyph;NetworkSatelliteIcon{stateName:"medium";slotSize:19;glyphSize:13;coreGlyphSize:15;overrideInk:typeMode.pressed||typeMode.selected||typeMode.hovered;foregroundOverride:typeMode.primaryColor}}
                             // Type artwork is illustrative, never claims live carrier.
                             Component{id:ethernetGlyph;NetworkEthernetWave{connected:true;animate:root.menuOpen;ink:typeMode.primaryColor}}
                             activeFocusOnTab:true;keyboardActive:activeFocus;keyboardSelected:activeFocus&&selected

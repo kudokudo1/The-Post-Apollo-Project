@@ -66,7 +66,7 @@ ShellRoot {
  const back=h.get("networkProfilesBack"),up=h.get("networkPriorityUp"),down=h.get("networkPriorityDown")
  if(h.phase===0){if(!h.check(h.click(h.get("networkSavedProfiles")),"open list"))return;h.phase++;return}
  if(h.phase===1){const row=h.get("networkSavedProfile_0");if(!row)return;if(!h.check(h.click(row),"select real profile"))return;h.phase++;return}
- if(h.phase===2){if(!up||!down||!back)return;h.reveal(up);if(!h.check(Qt.colorEqual(up.accentColor,Colors.magenta)&&Qt.colorEqual(down.accentColor,Colors.yellow)&&Qt.colorEqual(back.accentColor,Colors.red)&&back.redActionFace&&up.washSafePerimeter&&down.washSafePerimeter,"canonical idle/interaction accents"))return;h.cap(up,"priority-up",3);return}
+ if(h.phase===2){if(!up||!down||!back)return;h.reveal(up);if(!h.check(Qt.colorEqual(up.accentColor,Colors.magenta)&&Qt.colorEqual(down.accentColor,Colors.yellow)&&Qt.colorEqual(back.accentColor,Colors.red)&&back.redActionFace&&up.washSafePerimeter&&down.washSafePerimeter&&up.label==="⮝"&&down.label==="⮟"&&up.glyphInkBounds.width>0&&down.glyphInkBounds.width>0&&up.sizeDelta===1&&down.sizeDelta===-1,"canonical arrows, optical ink, idle/interaction accents"))return;h.cap(up,"priority-up",3);return}
  if(h.phase===3){h.cap(down,"priority-down",4);return}
  if(h.phase===4){h.cap(back,"profile-back",5);return}
  if(h.phase===5){if(!h.check(h.click(up)&&h.click(up)&&h.click(down),"actual plus and minus pointer"))return;h.reveal(h.get("networkProfileSave"));h.phase++;return}

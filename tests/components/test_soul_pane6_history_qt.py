@@ -87,8 +87,10 @@ QtObject{
         QTest.qWait(150);image=result.image();assert not image.isNull()
         return sum(1 for y in range(image.height()) for x in range(image.width()) if image.pixelColor(x,y).name()=="#ff00ff" and image.pixelColor(x,y).alpha()>250)
     assert artwork_pixel()>0
+    assert find("soulPane6Mode_2").property("labelText")=="Memory"
     click("soulPane6Mode_2")
-    pane=find("soulPane6History");assert pane.isVisible()
+    pane=find("soulPane6History");assert pane.isVisible() and find("soulPane6MemoryHeading").property("text")=="MEMORY"
+    assert find("soulPane6Mode_2").property("selected")
     assert hist()["current"]==3 and len(hist()["rows"])==4,hist()
     assert hist()["rows"][1]["label"].startswith("Selection") and hist()["rows"][3]["label"]=="Fill selection"
     state(1);assert window.property("maskSnapshot")==first and window.property("marks")==0 and artwork_pixel()==0

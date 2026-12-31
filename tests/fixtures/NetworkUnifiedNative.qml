@@ -115,7 +115,7 @@ ShellRoot{
         }
         if(h.step===10){
             const d=h.get("networkExtraDevice_0");if(!d||d.text!=="fixture-modem // ACTIVATED")return;
-            if(!h.check(window.selectedMode==="mobile"&&h.extraReads===2&&h.click(h.get("networkMode_dsl")),"actual modem receipt, DSL pointer"))return;
+            if(!h.check(window.selectedMode==="mobile"&&h.get("networkSavedProfiles").visible&&h.extraReads===2&&h.click(h.get("networkMode_dsl")),"actual modem receipt, DSL pointer"))return;
             h.step=11;return;
         }
         if(h.step===11){

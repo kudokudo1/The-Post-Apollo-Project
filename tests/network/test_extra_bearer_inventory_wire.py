@@ -69,7 +69,7 @@ def run():
                 assert all(r["activated"]==(r["path"] in {DEVICES[1],DEVICES[3]}) for r in result["devices"])
             assert not cli({"action":"read-type","type":"wifi"})["ok"]
             assert not cli({"action":"read-type","type":"mobile","draft":{}})["ok"]
-            assert not cli({"action":"list","type":"mobile"})["ok"] # legacy mutation owner remains unaffected
+            assert cli({"action":"list","type":"mobile"})["ok"] # admitted GSM/CDMA editor, read-only other types unaffected
             for k in VIRTUAL:
                 assert cli({"action":"list","type":k})["ok"]==(k in p.PROFILE_TYPES.values())
             assert os.listdir(root)==[] # no trash receipt creation or local write

@@ -8,6 +8,7 @@ import bond_profile as bond_link
 import dsl_profile as dsl_link
 import virtual_link_profile as virtual_link
 import macsec_profile as macsec_link
+import mobile_profile as mobile_link
 import json
 import re
 import sys
@@ -123,7 +124,7 @@ def password_editable(settings):
 
 # Gear returns an allowlisted, non-secret projection rather than the whole
 # GetSettings dictionary. Each section is independently patchable.
-PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband","pppoe":"dsl","bond":"bond","bridge":"bridge","ip-tunnel":"ip-tunnel","vlan":"vlan","macsec":"macsec"}
+PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband","pppoe":"dsl","bond":"bond","bridge":"bridge","ip-tunnel":"ip-tunnel","vlan":"vlan","macsec":"macsec","gsm":"mobile","cdma":"mobile"}
 # Passive inventory remains available independently; only PROFILE_TYPES admits versioned profile editing.
 EXTRA_PROFILE_TYPES={"infiniband":{"infiniband"},"mobile":{"gsm","cdma"},"dsl":{"pppoe","adsl"},
                      "bond":{"bond"},"bridge":{"bridge"},"ip-tunnel":{"ip-tunnel"},"macsec":{"macsec"},
@@ -899,7 +900,7 @@ def summarize(settings, version, path, active, owner):
             "autoconnect":bool(value(c,"autoconnect",True)),"priority":int(value(c,"autoconnect-priority",0)),
             "ipv4":ip_summary(settings.get("ipv4",{}),4),"ipv6":ip_summary(settings.get("ipv6",{}),6),
             "general":general_summary(settings),"link":link_summary(settings),"securityDetails":security_summary(settings),
-            "proxy":proxy_summary(settings),"dcb":dcb_summary(settings),"ipv4Options":ip_options(settings,"ipv4"),"ipv6Options":ip_options(settings,"ipv6"),"dsl":dsl_link.summary(settings),"ppp":dsl_link.ppp_summary(settings),"macsec":macsec_link.summary(settings)}
+            "proxy":proxy_summary(settings),"dcb":dcb_summary(settings),"ipv4Options":ip_options(settings,"ipv4"),"ipv6Options":ip_options(settings,"ipv6"),"dsl":dsl_link.summary(settings),"ppp":dsl_link.ppp_summary(settings),"macsec":macsec_link.summary(settings),"mobile":mobile_link.summary(settings)}
 
 def edit_ip(settings, name, draft, family):
     base={"method","addresses","gateway","dns","ignoreAutoDns"}
@@ -967,8 +968,8 @@ def edit_ip(settings, name, draft, family):
                 group[key]=GLib.Variant("i",draft[field])
 
 
-def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_devices=(),infiniband_devices=(),virtual_parents=()):
-    require(isinstance(draft,dict) and set(draft)<={"name","autoconnect","priority","ipv4","ipv6","general","link","proxy","dcb","ipv4Options","ipv6Options","dsl","ppp","macsec"} and bool(draft),"INVALID PROFILE DRAFT")
+def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_devices=(),infiniband_devices=(),virtual_parents=(),mobile_devices=()):
+    require(isinstance(draft,dict) and set(draft)<={"name","autoconnect","priority","ipv4","ipv6","general","link","proxy","dcb","ipv4Options","ipv6Options","dsl","ppp","macsec","mobile"} and bool(draft),"INVALID PROFILE DRAFT")
     c=settings["connection"]
     if "name" in draft:
         name=draft["name"]
@@ -999,6 +1000,9 @@ def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_device
                 except virtual_link_profile.VirtualLinkRefused as exc:raise macsec_link.MacsecRefused(str(exc))
             macsec_link.stage_edit(settings,draft["macsec"],validate_parent)
         except macsec_link.MacsecRefused as exc:raise Refused(str(exc))
+    if "mobile" in draft:
+        try:mobile_link.edit(settings,draft["mobile"],mobile_devices)
+        except mobile_link.MobileRefused as e:raise Refused(str(e))
     for family in (4,6):
         key="ipv"+str(family)
         if key+"Options" in draft:edit_ip_options(settings,key,draft[key+"Options"])
@@ -1008,6 +1012,7 @@ def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_device
         require(connection.verify(),"NETWORKMANAGER VALIDATION REFUSED")
         if "password" in draft.get("dsl",{}):require(connection.verify_secrets(),"NETWORKMANAGER REJECTED PPPoE SECRET")
         if "cak" in draft.get("macsec",{}):require(connection.verify_secrets(),"NETWORKMANAGER REJECTED MACSEC CAK")
+        if set(draft.get("mobile",{}))&{"password","pin"}:require(connection.verify_secrets(),"NETWORKMANAGER REJECTED MOBILE SECRET")
     except GLib.Error:
         raise Refused("NETWORKMANAGER VALIDATION REFUSED")
     return variant
@@ -1117,6 +1122,22 @@ class Native:
             rows.append({"path":path,"name":name,"managed":bool(self.prop(path,iface,"Managed")),
                          "activated":self.prop(path,iface,"State")==int(NM.DeviceState.ACTIVATED)})
         return sorted(rows,key=lambda row:(row["name"].casefold(),row["path"]))
+    def mobile_devices(self):
+        paths=self.call(ROOT,NM_NAME,"GetDevices",None,"(ao)").unpack()[0]
+        require(len(paths)<=64,"DEVICE INVENTORY LIMIT EXCEEDED")
+        rows=[]
+        for path in paths:
+            iface=NM_NAME+".Device"
+            if self.prop(path,iface,"DeviceType")!=int(NM.DeviceType.MODEM):continue
+            try:
+                modem=iface+".Modem";ident=self.prop(path,modem,"DeviceId")
+                caps=self.prop(path,modem,"CurrentCapabilities")
+                if not caps:caps=self.prop(path,modem,"ModemCapabilities")
+                name=label(self.prop(path,iface,"Interface"))
+            except GLib.Error:continue
+            if not mobile_link.text_ok(ident,256) or not ident:continue
+            rows.append({"path":path,"name":name,"deviceId":ident,"ready":bool(self.prop(path,iface,"Managed")),"gsm":bool(caps&(4|8|64)),"cdma":bool(caps&2)})
+        return rows
     def virtual_parent_devices(self):
         paths=self.call(ROOT,NM_NAME,"GetDevices",None,"(ao)").unpack()[0]
         require(len(paths)<=64,"DEVICE INVENTORY LIMIT EXCEEDED")
@@ -1531,7 +1552,8 @@ def execute(request, backend):
             # not IP/security/enterprise metadata or unrelated VPN/firewall.
             keys=("id","path","owner","version","name","type","trashState","trashCanRestore","trashCanBurn")
             return {"ok":True,"trashedProfiles":[{k:r[k] for k in keys} for r in trashed],"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner}
-        return {"ok":True,"profiles":profiles,"trashedProfiles":trashed,"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner,"devices":backend.devices() if action=="list" and request["type"]=="wifi" else getattr(backend,"ethernet_devices",lambda:[])() if action=="list" and request["type"] in {"ethernet","dsl",*CONTROLLER_TYPES} else getattr(backend,"infiniband_devices",lambda:[])() if action=="list" and request["type"]=="infiniband" else [],
+        return {"ok":True,"profiles":profiles,"trashedProfiles":trashed,"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner,"devices":backend.devices() if action=="list" and request["type"]=="wifi" else getattr(backend,"ethernet_devices",lambda:[])() if action=="list" and request["type"] in {"ethernet","dsl",*CONTROLLER_TYPES} else getattr(backend,"infiniband_devices",lambda:[])() if action=="list" and request["type"]=="infiniband" else getattr(backend,"mobile_devices",lambda:[])() if action=="list" and request["type"]=="mobile" else [],
+                "mobileProviders":mobile_link.provider_catalog() if action=="list" and request["type"]=="mobile" else [],
                 "parentChoices":virtual_parent_choices(backend,paths,active) if action=="list" and request["type"] in {"ip-tunnel","vlan","macsec"} else [],
                 "vpnProfiles":unique_vpn_candidates(vpn_profiles),
                 "firewallZones":getattr(backend,"firewall_zones",lambda:[])()}
@@ -1655,7 +1677,9 @@ def execute(request, backend):
     virtual_edit=row["type"] in {"ip-tunnel","vlan"} and "link" in draft
     macsec_draft=draft.get("macsec",{})
     virtual_parents=virtual_parent_choices(backend,paths,active) if (virtual_edit and isinstance(link,dict) and link.get("parent")) or (isinstance(macsec_draft,dict) and "parent" in macsec_draft) else []
-    variant=compile_edit(settings,draft,vpn_ids,zones,wifi_devices=wifi_devices,wired_devices=wired_devices,infiniband_devices=ib_devices,virtual_parents=virtual_parents)
+    mobile_devices=getattr(backend,"mobile_devices",lambda:[])() if row["type"]=="mobile" and isinstance(draft.get("mobile"),dict) and draft["mobile"].get("deviceId") else []
+    variant=compile_edit(settings,draft,vpn_ids,zones,wifi_devices=wifi_devices,wired_devices=wired_devices,infiniband_devices=ib_devices,virtual_parents=virtual_parents,mobile_devices=mobile_devices)
+    expected_mobile=mobile_link.summary(settings) if "mobile" in draft else None
     expected_virtual=virtual_link.summary(settings) if virtual_edit else None
     expected_bridge=bridge_link.summary(settings) if row["type"]=="bridge" and "link" in draft else None
     expected_macsec=groups(NM.SimpleConnection.new_from_dbus(variant).to_dbus(NM.ConnectionSerializationFlags.WITH_NON_SECRET)) if "macsec" in draft else None
@@ -1668,7 +1692,7 @@ def execute(request, backend):
     expected_ip={key:ip_summary(settings[key],family) for family in (4,6) if (key:="ipv"+str(family)) in draft}
     expected_dsl=dsl_link.summary(settings) if "dsl" in draft else None
     expected_ppp=dsl_link.ppp_summary(settings) if "ppp" in draft else None
-    if row["type"]=="macsec" or isinstance(draft.get("dsl"),dict) and "password" in draft["dsl"]:
+    if row["type"]=="macsec" or (isinstance(draft.get("dsl"),dict) and "password" in draft["dsl"]) or (isinstance(draft.get("mobile"),dict) and set(draft["mobile"])&{"password","pin"}):
         # NM GetSettings deliberately excludes secrets. Persist requested
         # replacement, then verify exact nonsecret state and changed receipt.
         backend.update_enterprise(path,version,variant)
@@ -1692,6 +1716,8 @@ def execute(request, backend):
             require(saved["dsl"]==expected_dsl,"DSL READBACK DIFFERS // REFRESH")
         elif key=="ppp":
             require(saved["ppp"]==expected_ppp,"PPP READBACK DIFFERS // REFRESH")
+        elif key=="mobile":
+            require(saved["mobile"]==expected_mobile,"MOBILE READBACK DIFFERS // REFRESH")
         elif key=="link" and wired_edit:
             require(saved["link"]==expected_wired and wired_link.raw_wake_password(current)==expected_wake_password,"ETHERNET READBACK DIFFERS // REFRESH")
         elif key=="link" and expected_bridge is not None:

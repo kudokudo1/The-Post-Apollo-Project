@@ -12,6 +12,7 @@ Item {
     property int trashMissingCount:0
     property var devices:[]
     property var parentChoices:[]
+    property var mobileProviders:[]
     property var vpnProfiles:[]
     property var firewallZones:[]
     property string ownerToken:""
@@ -68,7 +69,7 @@ Item {
             &&(request.action!=="controller-member"||(result.profile?.id===request.id&&result.profile.owner===request.owner&&result.profile.path===request.path&&result.profile.version===request.version&&Array.isArray(result.profile.members)&&!!result.member?.id))
         notice=typeof result?.notice==="string"?result.notice:(ok?"SAVED PROFILES LOADED":"OUTCOME UNKNOWN // REFRESH")
         if(ok&&request.action==="list"&&Array.isArray(result.profiles)){
-            profiles=result.profiles;trashedProfiles=result.trashedProfiles??[];trashMissingCount=result.trashMissingCount??0;devices=result.devices??[];parentChoices=result.parentChoices??[];vpnProfiles=result.vpnProfiles??[];firewallZones=result.firewallZones??[];ownerToken=result.owner??"";outcomeUnknown=false
+            profiles=result.profiles;trashedProfiles=result.trashedProfiles??[];trashMissingCount=result.trashMissingCount??0;devices=result.devices??[];parentChoices=result.parentChoices??[];mobileProviders=result.mobileProviders??[];vpnProfiles=result.vpnProfiles??[];firewallZones=result.firewallZones??[];ownerToken=result.owner??"";outcomeUnknown=false
         }else if(ok&&request.action==="list-trash"&&Array.isArray(result.trashedProfiles)){
             trashedProfiles=result.trashedProfiles;trashMissingCount=result.trashMissingCount??0;ownerToken=result.owner??"";outcomeUnknown=false
         }else if(request.action==="read-type"){
@@ -111,12 +112,13 @@ Item {
             }else if(owner.pending.action==="enterprise"){
                 let clean=Object.assign({},owner.pending);clean.draft=Object.assign({},clean.draft)
                 delete clean.draft.password;delete clean.draft.privateKeyPassword;owner.pending=clean
-            }else if(owner.pending.action==="edit"&&(owner.pending.draft?.proxy?.pacScript!==undefined||owner.pending.draft?.link?.wakePassword!==undefined||owner.pending.draft?.dsl?.password!==undefined||owner.pending.draft?.macsec?.cak!==undefined)){
+            }else if(owner.pending.action==="edit"&&(owner.pending.draft?.proxy?.pacScript!==undefined||owner.pending.draft?.link?.wakePassword!==undefined||owner.pending.draft?.dsl?.password!==undefined||owner.pending.draft?.macsec?.cak!==undefined||owner.pending.draft?.mobile?.password!==undefined||owner.pending.draft?.mobile?.pin!==undefined)){
                 let clean=Object.assign({},owner.pending);clean.draft=Object.assign({},clean.draft);
                 if(clean.draft.proxy?.pacScript!==undefined){clean.draft.proxy=Object.assign({},clean.draft.proxy);delete clean.draft.proxy.pacScript}
                 if(clean.draft.link?.wakePassword!==undefined){clean.draft.link=Object.assign({},clean.draft.link);delete clean.draft.link.wakePassword}
                 if(clean.draft.dsl?.password!==undefined){clean.draft.dsl=Object.assign({},clean.draft.dsl);delete clean.draft.dsl.password}
                 if(clean.draft.macsec?.cak!==undefined){clean.draft.macsec=Object.assign({},clean.draft.macsec);delete clean.draft.macsec.cak}
+                if(clean.draft.mobile){clean.draft.mobile=Object.assign({},clean.draft.mobile);delete clean.draft.mobile.password;delete clean.draft.mobile.pin}
                 owner.pending=clean
             }
         }

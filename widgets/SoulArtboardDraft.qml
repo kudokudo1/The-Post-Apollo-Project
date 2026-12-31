@@ -427,13 +427,40 @@ QtObject{
     function setLayerLocked(id,on){if(typeof on!=="boolean")return false;if(on){if(pendingStroke?.layerId===id)cancelStroke();if(pendingGradient?.layerId===id)pendingGradient=null;}return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||Folders.folderLocked(b,layer.folderId??""))return false;layer.locked=on;return true;});}
     function layerList(b){return b?.layers??(b?[newLayer(1,b.content??[])]:[]);}
     function selectedLayer(b){if(b?.selectedFolderId)return null;return layerList(b).find(l=>l.id===(b?.selectedLayerId??"layer-1"))??null;}
+    property var timelapseDiskOwner:null
     function timelapseState(b=selectedBoard){return Timelapse.state(b?.timelapse);}
-    function timelapseFrameCount(b=selectedBoard){return b?.timelapse?.frames.length??0;}
-    function timelapseBytes(b=selectedBoard){return b?.timelapse?Timelapse.utf8(JSON.stringify(b.timelapse)):0;}
-    readonly property int timelapseFrameLimit:Timelapse.MAX_FRAMES
-    readonly property int timelapseByteLimit:Timelapse.MAX_BYTES
-    function recordTimelapseCheckpoint(b){if(b?.timelapse?.enabled&&!b.timelapse.paused)b.timelapse=Timelapse.capture(b,b.timelapse);}
+    function timelapseFrameCount(b=selectedBoard){return Timelapse.count(b?.timelapse);}
+    function timelapseBytes(b=selectedBoard){return b?.timelapse?.version===2?(timelapseDiskOwner?.bytesFor(b.id)??0):b?.timelapse?Timelapse.utf8(JSON.stringify(b.timelapse)):0;}
+    readonly property int timelapseFrameLimit:Timelapse.MAX_FRAMES // legacy v1 only
+    readonly property int timelapseByteLimit:Timelapse.MAX_BYTES // legacy v1 only
+    function timelapsePending(b=selectedBoard){return !!b&&!!timelapseDiskOwner?.pendingFor(b.id);}
+    function newTimelapse(){return timelapseDiskOwner?Timelapse.diskStart():Timelapse.start();}
+    function recordTimelapseCheckpoint(b,forceResume=false){
+        if(!b?.timelapse?.enabled||b.timelapse.paused)return false;
+        if(!timelapseDiskOwner){b.timelapse=Timelapse.capture(b,b.timelapse);return true;}
+        const checkpoint=Timelapse.checkpoint(b);
+        if(!checkpoint||!timelapseDiskOwner.enqueue(b.id,b.timelapse,checkpoint,forceResume)){
+            b.timelapse=Object.assign({},b.timelapse,{paused:true});
+            return false;
+        }
+        return true;
+    }
+    function acceptTimelapseReceipt(id,receipt,failed=false){
+        const b=board(id);if(!b?.timelapse)return false;
+        const before=b.timelapse;
+        if(receipt&&receipt.version===2){
+            if(before.version===2&&before.sessionId&&before.sessionId!==receipt.sessionId)return false;
+            if(before.version===2&&receipt.frameCount<before.frameCount)return false;
+        }
+        const next=Object.assign({},boards);
+        next[id]=Object.assign({},b,{timelapse:Object.assign({},receipt??before,{enabled:before.enabled,paused:before.paused||failed})});
+        boards=next;return true;
+    }
     function timelapseFrame(index,b=selectedBoard){return Timelapse.materialize(b?.timelapse,index,b?.assetSources??{});}
+    function requestTimelapseFrame(index,callback,b=selectedBoard){
+        if(b?.timelapse?.version===2)return !!timelapseDiskOwner?.readFrame(b.timelapse,index,callback);
+        const frame=timelapseFrame(index,b);if(!frame)return false;Qt.callLater(()=>callback(frame));return true;
+    }
     function recordTimelapsePreview(){
         const b=selectedBoard;if(timelapseState(b)!=="recording")return false;
         const p=pendingStroke,g=pendingGradient,render=copy(b);let mark=null,layerId="";
@@ -441,13 +468,15 @@ QtObject{
         else if(g?.boardId===b.id&&Math.hypot(g.end[0]-g.start[0],g.end[1]-g.start[1])>=1){mark={kind:"region-fill",width:boardWidth(b),height:boardHeight(b),runs:g.runs,paint:{kind:"gradient",colorA:g.colorA,colorB:g.colorB,opacity:g.opacity,start:g.start,end:g.end}};layerId=g.layerId;}
         if(!mark||mark.tool==="figure"&&mark.points.length<2)return false;
         const layer=render.layers.find(l=>l.id===layerId);if(!layer||Folders.locked(render,layer)||(coverageLayer(layer)||layer.protectAlpha)&&!p?.maskTarget)return false;if(p?.maskTarget){if(!layer.mask?.enabled)return false;layer.mask.content=layer.mask.content.concat([mark]);}else layer.content=layer.content.concat([mark]);
+        if(timelapseDiskOwner){const accepted=recordTimelapseCheckpoint(render);if(render.timelapse.paused){const next=Object.assign({},boards);next[b.id]=Object.assign({},b,{timelapse:render.timelapse});boards=next;}return accepted;}
         const record=Timelapse.capture(render,b.timelapse);if(record===b.timelapse)return false;const next=Object.assign({},boards);next[b.id]=Object.assign({},b,{timelapse:record});boards=next;return true;
     }
     function setTimelapseEnabled(on){
         const b=selectedBoard;if(printMark(b)){notice="PRINT CMYK // TIMELAPSE NOT YET SUPPORTED";return false;}if(!b||typeof on!=="boolean")return false;const next=copy(boards),r=next[b.id];
-        if(on&&r.timelapse?.paused){notice="TIMELAPSE LIMIT // PREVIOUS CHECKPOINTS RETAINED";return false;}
+        if(on&&r.timelapse?.paused&&!timelapseDiskOwner){notice="TIMELAPSE LIMIT // PREVIOUS CHECKPOINTS RETAINED";return false;}
+        if(on&&timelapsePending(b)){notice="WAIT FOR PENDING TIMELAPSE CHECKPOINTS";return false;}
         if(!on&&!r.timelapse)return true;
-        r.timelapse=Object.assign({},r.timelapse??Timelapse.start(),{enabled:on});if(on)recordTimelapseCheckpoint(r);boards=next;notice=on?(r.timelapse.paused?"TIMELAPSE LIMIT":"TIMELAPSE RECORDING ARTWORK"):"TIMELAPSE STOPPED // CHECKPOINTS RETAINED";return true;
+        r.timelapse=Object.assign({},r.timelapse??newTimelapse(),{enabled:on,paused:on&&timelapseDiskOwner?false:r.timelapse?.paused??false});if(on)recordTimelapseCheckpoint(r,!!timelapseDiskOwner);boards=next;notice=on?(r.timelapse.paused?"TIMELAPSE PAUSED // PREVIOUS CHECKPOINTS RETAINED":"TIMELAPSE RECORDING ARTWORK"):"TIMELAPSE STOPPED // CHECKPOINTS RETAINED";return true;
     }
     function printMark(b=selectedBoard){return PrintDoc.active(b)??PrintDoc.mark(b);}
     function printComposite(b=selectedBoard){return b?.printComposite??printMark(b);}
@@ -1497,7 +1526,7 @@ QtObject{
         closedIds=closedIds.filter(v=>v!==id);select(id);notice="";return true;
     }
     function exportSnapshot(id){
-        const b=board(id);if(!b)return null;
+        const b=board(id);if(!b||timelapsePending(b))return null;
         const cam=id===selectedId?cameraSnapshot():cameras[cameraKey(id)]??{x:0,y:0,zoom:1};
         const body={version:b.metadata?2:1,name:label(id),x:b.x,y:b.y,worldWidth:documentWidth,worldHeight:documentHeight,camera:{x:cam.x,y:cam.y,zoom:cam.zoom},content:[]};
         if(cam.rotation)body.camera.rotation=cam.rotation;
@@ -1508,7 +1537,7 @@ QtObject{
         if(Number.isInteger(b.guideOpacity))body.guideOpacity=b.guideOpacity;
         if(Number.isInteger(b.nextTextId))body.nextTextId=b.nextTextId;
         if(Number.isInteger(b.nextLinkGroupId))body.nextLinkGroupId=b.nextLinkGroupId;
-        if(b.timelapse)body.timelapse=copy(b.timelapse);
+        if(b.timelapse&&(b.timelapse.version!==2||b.timelapse.sessionId))body.timelapse=copy(b.timelapse);
         if(b.printComposite)body.printComposite=copy(b.printComposite);
         if(b.metadata){body.width=boardWidth(b);body.height=boardHeight(b);body.metadata=copy(b.metadata);}else body.size=b.size;
         return body;
@@ -1572,7 +1601,7 @@ QtObject{
         const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,width:width,height:height,metadata:copy(metadata),skySeed:skySeed??newSkySeed(),layers:[newLayer(1)],selectedLayerId:"layer-1",nextLayerId:2};
         if(skyGuide)next[id].skyGuide=copy(skyGuide);
         if(guideOpacity!==null)next[id].guideOpacity=guideOpacity;
-        if(recordTimelapse){next[id].timelapse=Timelapse.start();recordTimelapseCheckpoint(next[id]);}
+        if(recordTimelapse){next[id].timelapse=newTimelapse();recordTimelapseCheckpoint(next[id]);}
         assignCanvasName(next[id],name);boards=next;boardIds=boardIds.concat([id]);select(id);notice="";return true;
     }
     function createPrintCanvas(record,source,cx,cy,metadata,name){

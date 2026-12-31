@@ -42,6 +42,7 @@ sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
 import cmyk_print as Print
 import cmyk_tile_store as Tiles
 import rgba_tile_store as Rgba
+import timelapse_journal as Timeline
 
 
 class Refused(ValueError):
@@ -287,10 +288,12 @@ def layer_style_record(style):
     return style
 
 
-def timelapse_record(record):
+def timelapse_record(record,single=False):
+    if isinstance(record,dict) and record.get("version")==2 and not single:
+        return Timeline.ref(record)
     exact(record,("version","enabled","paused","marks","frames"))
     need(type(record["version"]) is int and record["version"]==1 and type(record["enabled"]) is bool and type(record["paused"]) is bool,"INVALID_TIMELAPSE")
-    need(isinstance(record["marks"],list) and len(record["marks"])<=2048 and isinstance(record["frames"],list) and len(record["frames"])<=512 and len(canon(record))<=128000,"TIMELAPSE_LIMIT")
+    need(isinstance(record["marks"],list) and len(record["marks"])<=(4096 if single else 2048) and isinstance(record["frames"],list) and len(record["frames"])<=(1 if single else 512) and len(canon(record))<=(Timeline.FRAME_BYTES if single else 128000),"TIMELAPSE_LIMIT")
     need(bool(record["frames"]) or record["paused"],"INVALID_TIMELAPSE_EMPTY")
     marks=record["marks"];need(all(isinstance(m,dict) for m in marks),"INVALID_TIMELAPSE_MARK");need(len({canon(m) for m in marks})==len(marks),"DUPLICATE_TIMELAPSE_MARK")
     used=set();prior=None
@@ -752,7 +755,11 @@ def sources(root,doc):
             with actual,expected,Print.decode_alpha(read_print_alpha(root,c),actual.size) as aa,Print.decode_alpha(alpha,expected.size) as ea:
                 need(actual.size==expected.size and icc==expected_icc and actual.tobytes()==expected.tobytes() and aa.tobytes()==ea.tobytes(),"PRINT_CMYK_COMPOSITE_MISMATCH")
         images.append(c)
-    if doc.get("timelapse"):images+= [m for m in doc["timelapse"]["marks"] if m["kind"] in ("image","rgba-tiled")]
+    if doc.get("timelapse",{}).get("version")==1:images+= [m for m in doc["timelapse"]["marks"] if m["kind"] in ("image","rgba-tiled")]
+    elif doc.get("timelapse",{}).get("version")==2:
+        # Validate this exact durable prefix. Historical frame assets are
+        # checked when admitted and on streaming frame read, not loaded all at once.
+        timeline_owner(root).status(doc["timelapse"])
     paths={}
     for image in images:
         if image["kind"]=="rgba-tiled":paths.update(Rgba.RgbaStore(asset_folder(root,False)).paths(image))
@@ -997,9 +1004,69 @@ def edit_tiled_print_stack(root,req):
     return tile_owner(root,apply)
 
 
+def timeline_assets(root,marks):
+    return sources(root,{"content":[m for m in marks if m["kind"] in ("image","rgba-tiled")]})
+
+def timeline_owner(root):
+    need(root is not None,"TIMELAPSE_STORAGE_MISSING")
+    return Timeline.Journal(root,lambda r:timelapse_record(r,single=True),lambda marks:timeline_assets(root,marks))
+
+def timeline_legacy_frame(legacy,index):
+    old=legacy["frames"][index]
+    frame=json.loads(canon(old));marks=[];lookup={}
+    for layer in frame["layers"]:
+        for key in ("refs","maskRefs"):
+            if key not in layer:continue
+            indexes=[]
+            for ref_index in layer[key]:
+                if ref_index not in lookup:
+                    lookup[ref_index]=len(marks);marks.append(legacy["marks"][ref_index])
+                indexes.append(lookup[ref_index])
+            layer[key]=indexes
+    return {"version":1,"enabled":True,"paused":False,"marks":marks,"frames":[frame]}
+
+def timeline_command(req):
+    op=req["operation"]
+    if op in ("timelapse-start","timelapse-append"):
+        root=folder(True)
+        lock=os.open(root/".lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+        try:
+            st=os.fstat(lock);need(stat.S_ISREG(st.st_mode) and st.st_uid==os.getuid(),"UNSAFE_STORAGE")
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            owner=timeline_owner(root)
+            if op=="timelapse-start":
+                exact(req,("operation","checkpoint")+(("legacy",) if "legacy" in req else ()))
+                legacy=req.get("legacy")
+                if legacy is not None:
+                    timelapse_record(legacy);need(legacy["version"]==1,"INVALID_TIMELAPSE_LEGACY")
+                owner.checkpoint(req["checkpoint"]) # validate before creating identity
+                current=owner.create()
+                try:
+                    if legacy is not None:
+                        for i in range(len(legacy["frames"])):current=owner.append(current,timeline_legacy_frame(legacy,i))
+                    current=owner.append(current,req["checkpoint"])
+                except (Refused,Timeline.Refused,OSError,ValueError) as exc:
+                    # No prior recording is replaced. The partially created
+                    # migration stays private and the original v1 remains valid.
+                    return {"ok":False,"reason":str(exc) if isinstance(exc,(Refused,Timeline.Refused)) else "TIMELAPSE_STORAGE_WRITE_FAILED","receipt":current if legacy is None else None}
+            else:
+                exact(req,("operation","receipt","checkpoint"))
+                current=owner.append(req["receipt"],req["checkpoint"])
+            return {"ok":True,"receipt":current,"storageBytes":owner.path(current["sessionId"]).stat().st_size}
+        finally:os.close(lock)
+    if op=="timelapse-status":
+        exact(req,("operation","receipt"))
+        owner=timeline_owner(folder(False));current=owner.status(req["receipt"]);return {"ok":True,"receipt":current,"storageBytes":owner.path(current["sessionId"]).stat().st_size}
+    if op=="timelapse-frame":
+        exact(req,("operation","receipt","index"))
+        root=folder(False);frame=timeline_owner(root).frame(req["receipt"],req["index"])
+        return {"ok":True,**frame,"assetSources":timeline_assets(root,frame["record"]["marks"])}
+    raise Refused("UNSUPPORTED_TIMELAPSE_OPERATION")
+
 def run(req):
     need(isinstance(req, dict) and isinstance(req.get("operation"), str))
     op = req["operation"]
+    if op.startswith("timelapse-"):return timeline_command(req)
     if op == "list":
         exact(req, ("operation",))
         return {"ok": True, "entries": listing(folder(False))}
@@ -1171,14 +1238,26 @@ def run(req):
         os.close(lock_fd)
 
 
-if __name__ == "__main__":
+def framed_result(raw,timeline_only=False):
     try:
-        raw = sys.stdin.buffer.readline(RGBA_REQUEST_LIMIT + 1)
-        need(len(raw) <= RGBA_REQUEST_LIMIT and raw.endswith(b"\n"))
-        request=json.loads(raw);need(len(raw)<=LIMIT or isinstance(request,dict) and request.get("operation")=="patch-rgba-tiled","REQUEST_LIMIT")
-        result = run(request)
-    except (Refused,Print.Refused) as exc:
-        result = {"ok": False, "reason": str(exc)}
-    except (OSError, ValueError, UnicodeError, OverflowError, ImportError, subprocess.TimeoutExpired, Warning):
-        result = {"ok": False, "reason": "UNAVAILABLE_OR_INVALID_ARCHIVE"}
-    print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
+        need(len(raw)<=RGBA_REQUEST_LIMIT and raw.endswith(b"\n"),"REQUEST_LIMIT")
+        request=json.loads(raw)
+        operation=request.get("operation","") if isinstance(request,dict) else ""
+        need(type(operation) is str,"INVALID_REQUEST")
+        need(not timeline_only or operation.startswith("timelapse-"),"UNSUPPORTED_TIMELAPSE_OPERATION")
+        need(len(raw)<=LIMIT or operation=="patch-rgba-tiled" or operation.startswith("timelapse-"),"REQUEST_LIMIT")
+        return run(request)
+    except (Refused,Print.Refused,Timeline.Refused) as exc:
+        return {"ok":False,"reason":str(exc)}
+    except (OSError, ValueError, UnicodeError, OverflowError, ImportError, subprocess.TimeoutExpired, Warning, Timeline.sqlite3.Error):
+        return {"ok":False,"reason":"UNAVAILABLE_OR_INVALID_ARCHIVE"}
+
+if __name__ == "__main__":
+    streaming=sys.argv[1:]==["--timelapse-stream"]
+    if len(sys.argv)>1 and not streaming:sys.exit(2)
+    while True:
+        raw=sys.stdin.buffer.readline(RGBA_REQUEST_LIMIT+1)
+        if not raw:break
+        result=framed_result(raw,streaming)
+        print(json.dumps(result,ensure_ascii=False,separators=(",",":")),flush=True)
+        if not streaming or len(raw)>RGBA_REQUEST_LIMIT or not raw.endswith(b"\n"):break

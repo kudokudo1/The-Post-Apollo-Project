@@ -96,7 +96,8 @@ ShellRoot{
   if(h.step===14){if(!h.inactive(a,v))return;if(h.request(a,true,0,0,100,100,[a.selectedLayer(a.selectedBoard)]))h.step++;return;}
   if(h.step===15){if(!h.sampleData)return;if(!h.check(h.alpha(25,24)===0&&Math.abs(h.alpha(20,15)-127)<=1,"white erases raw coverage only"))return;if(h.request(a))h.step++;return;}
   if(h.step===16){if(!h.sampleData)return;h.currentTone=Array.from(h.sampleData);if(!h.check(h.alpha(25,24)===0&&a.setTimelapseEnabled(true),"actual clear output and explicit synthetic timelapse"))return;
-    const frame=a.timelapseFrame(0);if(!h.check(frame.layers.some(l=>l.storageType==="halftone"&&l.halftoneRecipe.shape==="square"&&l.coverageTint==="#ff0000"),"actual timelapse recipe retained"))return;h.sampleData=null;if(proof.start(h.step,frame,frame.layers,100,100,true))h.step++;return;}
+    h.step=160;return;}
+  if(h.step===160){if(a.timelapsePending())return;h.step=161;if(!h.check(a.requestTimelapseFrame(0,frame=>{if(!h.check(frame?.layers.some(l=>l.storageType==="halftone"&&l.halftoneRecipe.shape==="square"&&l.coverageTint==="#ff0000"),"actual timelapse recipe retained"))return;h.sampleData=null;if(proof.start(16,frame,frame.layers,100,100,true))h.step=17;}),"read halftone disk frame"))return;return;}
   if(h.step===17){if(!h.sampleData)return;if(!h.check(h.same(h.currentTone,h.sampleData),"actual timelapse shared raster exact"))return;h.exportPixels=null;h.exportDone=false;if(exporter.start(a.selectedBoard,a.layerList(a.selectedBoard),100,100,null))h.step++;return;}
   if(h.step===18){if(!h.exportDone||!h.exportPixels)return;if(!h.check(h.same(h.currentTone,h.exportPixels),"actual Canvas export RGBA exact"))return;
     if(!h.check(d.colorDraft.selectHex("#606060"),"actual gray Pen ink"))return;v.centerSelected();v.zoomCenter(2.6);v.centerSelected();h.step=180;return;}

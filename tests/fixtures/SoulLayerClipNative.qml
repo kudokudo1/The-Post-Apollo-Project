@@ -66,8 +66,9 @@ ShellRoot{
         if(!h.check(a.moveLayerToFolder("layer-2","")&&!a.layerClipResolved(a.selectedBoard,h.layer(a,"layer-3"))&&!a.layerClipResolved(a.selectedBoard,h.layer(a,"layer-4")),"moved base crosses folder boundary, never retargets"))return;if(!h.sample(a))return;h.step++;return;}
     if(h.step===9){if(!h.pixels)return;if(!h.check(h.rgba(60,30)[3]===0&&h.rgba(47,30)[0]>250&&h.rgba(47,30)[3]>=126,"orphan clip suppressed, retained moved base visible"))return;
         if(!h.check(a.undoStroke()&&a.layerClipResolved(a.selectedBoard,h.layer(a,"layer-4"))==="layer-2"&&a.selectLayer("layer-4")&&a.setLayerLocked("layer-4",true)&&!a.toggleLayerClip()&&a.setLayerLocked("layer-4",false),"undo move recovers exact clip, locked clip toggle refuses"))return;
-        const record=a.timelapseFrame(a.timelapseFrameCount()-1);if(!h.check(record?.layers.some(l=>l.id==="layer-4"&&l.clipBaseId==="layer-2"),"timelapse shared actual clip metadata retained"))return;
-        h.exportDone=false;h.exportPixels=null;if(!h.check(exporter.start(a.selectedBoard,a.layerList(a.selectedBoard),100,100,null),"actual alpha export capture"))return;h.step++;return;}
+        h.step=90;return;}
+    if(h.step===90){if(a.timelapsePending())return;h.step=91;if(!h.check(a.requestTimelapseFrame(a.timelapseFrameCount()-1,record=>{if(!h.check(record?.layers.some(l=>l.id==="layer-4"&&l.clipBaseId==="layer-2"),"timelapse shared actual clip metadata retained"))return;
+        h.exportDone=false;h.exportPixels=null;if(!h.check(exporter.start(a.selectedBoard,a.layerList(a.selectedBoard),100,100,null),"actual alpha export capture"))return;h.step=10;}),"read clip disk checkpoint"))return;return;}
     if(h.step===10){if(!h.exportDone)return;const c=h.rgba(47,30,h.exportPixels),z=h.rgba(60,30,h.exportPixels);if(!h.check(c[1]>250&&c[3]>=62&&c[3]<=65&&z[3]===0,"actual alpha export capture exact clipping "+JSON.stringify([c,z])))return;
         a.setTimelapseEnabled(false);console.warn("SOUL_LAYER_CLIP_RECORDS",JSON.stringify({layers:a.layerList(a.selectedBoard),timelapse:a.selectedBoard.timelapse}));if(!h.check(archive.saveSelected(false),"save actual clip and timeline"))return;h.step++;return;}
     if(h.step===11){if(archive.busy)return;if(!h.check(a.selectedBoard.archiveRef,"archive ref"))return;h.capture(work,"soul-layer-clip",12);return;}

@@ -35,7 +35,7 @@ Item{
         height:Math.max(0,parent.height-y)
         visible:!panel.compactDocumentMenu||panel.commandsVisible
         canClose:!!panel.doc.selectedBoard
-        canExportAnimation:panel.doc.timelapseFrameCount()>=2&&!panel.archive.timelapseVideo.busy
+        canExportAnimation:panel.doc.timelapseFrameCount()>=2&&!panel.doc.timelapsePending()&&!panel.archive.timelapseVideo.busy
         onTimelapseRequested:panel.timelapseVideoDialogOpen=true
         busy:panel.archive.busy
         onSaveRequested:panel.archive.saveSelected(false)
@@ -119,11 +119,12 @@ Item{
             }
             Row{
                 width:parent.width;height:24;spacing:3;visible:!!panel.doc.selectedBoard&&!panel.printSource
-                SoulSettingsModeButton{objectName:"soulTimelapseToggle";width:Math.max(72,parent.width*.53);height:parent.height;textOnly:true;labelFontSize:9;selected:panel.doc.timelapseState()!=="off";labelText:panel.doc.timelapseState()==="recording"?"STOP TIMELAPSE":panel.doc.timelapseState()==="paused-limit"?"STOP (LIMIT)":"START TIMELAPSE";onTriggered:panel.doc.setTimelapseEnabled(panel.doc.timelapseState()==="off")}
-                GohuText{objectName:"soulTimelapseStatus";width:Math.max(0,parent.width-parent.children[0].width-parent.spacing);height:parent.height;color:panel.doc.timelapseState()==="paused-limit"?Colors.orange:Colors.cyan;font.pixelSize:9;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;text:panel.doc.timelapseFrameCount()+"/"+panel.doc.timelapseFrameLimit+" · "+panel.doc.timelapseState().toUpperCase()}
+                SoulSettingsModeButton{objectName:"soulTimelapseToggle";width:Math.max(72,parent.width*.53);height:parent.height;textOnly:true;labelFontSize:9;selected:panel.doc.timelapseState()!=="off";labelText:panel.doc.timelapseState()==="recording"?"STOP TIMELAPSE":panel.doc.timelapseState()==="paused-limit"?"RESUME TIMELAPSE":"START TIMELAPSE";onTriggered:panel.doc.setTimelapseEnabled(panel.doc.timelapseState()!=="recording")}
+                GohuText{objectName:"soulTimelapseStatus";width:Math.max(0,parent.width-parent.children[0].width-parent.spacing);height:parent.height;color:panel.doc.timelapseState()==="paused-limit"?Colors.orange:Colors.cyan;font.pixelSize:9;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;text:panel.doc.timelapseFrameCount()+" FRAMES · "+(panel.doc.timelapsePending()?"WRITING":panel.doc.timelapseState().toUpperCase())}
             }
-            SoulSettingsModeButton{objectName:"soulTimelapseExport";width:parent.width;height:24;textOnly:true;labelText:"EXPORT TIMELAPSE MP4";enabled:panel.doc.timelapseFrameCount()>=2&&!panel.archive.timelapseVideo.busy;onTriggered:panel.timelapseVideoDialogOpen=true}
-            GohuText{objectName:"soulTimelapseStorage";width:parent.width;visible:!!panel.doc.selectedBoard?.timelapse;color:Colors.cyan;font.pixelSize:9;elide:Text.ElideRight;text:Math.ceil(panel.doc.timelapseBytes()/1024)+" / "+Math.floor(panel.doc.timelapseByteLimit/1024)+" KiB · LOCAL ARTWORK ONLY"}
+            SoulSettingsModeButton{objectName:"soulTimelapseExport";width:parent.width;height:24;textOnly:true;labelText:"EXPORT TIMELAPSE MP4";enabled:panel.doc.timelapseFrameCount()>=2&&!panel.doc.timelapsePending()&&!panel.archive.timelapseVideo.busy;onTriggered:panel.timelapseVideoDialogOpen=true}
+            GohuText{width:parent.width;visible:!!text;color:Colors.orange;font.pixelSize:9;wrapMode:Text.Wrap;text:panel.doc.timelapseDiskOwner?.noticeFor(panel.doc.selectedId)??""}
+            GohuText{objectName:"soulTimelapseStorage";width:parent.width;visible:!!panel.doc.selectedBoard?.timelapse;color:Colors.cyan;font.pixelSize:9;elide:Text.ElideRight;text:panel.doc.selectedBoard?.timelapse?.version===2?"DISK-BACKED · LOCAL ARTWORK ONLY":Math.ceil(panel.doc.timelapseBytes()/1024)+" / "+Math.floor(panel.doc.timelapseByteLimit/1024)+" KiB · LEGACY RECORDING"}
             SoulNumberField{
                 fieldId:"square";sourceKey:panel.doc.selectedId;label:panel.doc.selectedBoard?.metadata?"WIDTH":"SIZE";width:parent.width;value:panel.doc.boardWidth(panel.doc.selectedBoard)||8;minimum:8;maximum:panel.doc.maxWorld
                 enabled:!!panel.doc.selectedBoard&&!panel.printSource;onValueRequested:value=>panel.doc.selectedBoard?.metadata?panel.doc.resizeSelectedDimensions(value,panel.doc.boardHeight(panel.doc.selectedBoard)):panel.doc.resizeSelected(value)

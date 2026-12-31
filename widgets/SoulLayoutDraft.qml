@@ -70,7 +70,7 @@ QtObject {
         {id:"workspace",label:"WORKSPACE",short:"WK"}
     ]
     readonly property var panes:[1,2,3,4,5,6,7,8]
-    readonly property var paneOneCounts:[1,8,4,8,2]
+    readonly property var paneOneCounts:[1,8,5,8,2]
     property string paneOneActiveButton:""
     // A widget opening deliberately chooses Pencil; it is not a tool click,
     // so an already-selected Pencil stays selected and no saved settings reset.
@@ -109,6 +109,13 @@ QtObject {
     property int stampJitter:0
     property bool stampFollowPath:false
     function stampSettings(){return {shape:stampShape,spacing:stampSpacing,density:stampDensity,scatter:stampScatter,rotation:stampRotation,jitter:stampJitter,followPath:stampFollowPath,inkAlpha:colorDraft.selectedAlpha};}
+    readonly property var selectionShapeModes:[{id:"rectangle",label:"Rectangle"},{id:"ellipse",label:"Ellipse"},{id:"triangle",label:"Triangle"},{id:"polygon",label:"Polygon"},{id:"star",label:"Star"}]
+    property string selectionShapeMode:"rectangle"
+    property int selectionShapeSides:5
+    property int selectionShapeStarPoints:5
+    property int selectionShapeInner:45
+    function setSelectionShapeMode(mode){if(!selectionShapeModes.some(v=>v.id===mode))return false;selectionShapeMode=mode;return true;}
+    function selectionShapeSettings(){return {mode:selectionShapeMode,sides:selectionShapeSides,starPoints:selectionShapeStarPoints,inner:selectionShapeInner};}
     property string figureMode:"line"
     property int figureSides:5
     property int figureStarPoints:5
@@ -163,6 +170,7 @@ QtObject {
         if(delta!==-1&&delta!==1)return false;
         function next(list,current){const i=list.indexOf(current);return i<0?list[0]:list[(i+delta+list.length)%list.length];}
         const active=paneOneActiveButton;
+        if(active==="2:4")return setSelectionShapeMode(next(selectionShapeModes.map(v=>v.id),selectionShapeMode));
         if(active==="3:1")return setFigureMode(next(figureModes.map(v=>v.id),figureMode));
         if(active==="1:5"){stampShape=next(stampShapes,stampShape);return true;}
         const family=[["1:1","1:0"],["3:2","3:3"],["3:4","3:5"]].find(v=>v.includes(active));
@@ -172,7 +180,7 @@ QtObject {
     }
     function validPaneButton(section,index){return Number.isInteger(section)&&Number.isInteger(index)&&section>=0&&section<paneOneCounts.length&&index>=0&&index<paneOneCounts[section];}
     function paneButtonOpen(section,index){return validPaneButton(section,index)&&paneOneActiveButton===section+":"+index;}
-    function togglePaneButton(section,index){if(!validPaneButton(section,index))return false;const key=section+":"+index;if(temporaryEyedropper){temporaryEyedropper=false;eyedropperReturnTool="";if(key==="3:7"&&paneOneActiveButton===key)return true;}paneOneActiveButton=paneOneActiveButton===key?"":key;if(paneOneActiveButton&&paneVisible(2)&&paneMode(2)!==2&&["1:0","1:1","1:2","1:3","1:4","1:5","1:6","1:7","2:0","2:1","2:2","2:3","3:0","3:1","3:2","3:3","3:4","3:5","3:6","3:7"].includes(key))setPaneMode(2,1);return true;}
+    function togglePaneButton(section,index){if(!validPaneButton(section,index))return false;const key=section+":"+index;if(temporaryEyedropper){temporaryEyedropper=false;eyedropperReturnTool="";if(key==="3:7"&&paneOneActiveButton===key)return true;}paneOneActiveButton=paneOneActiveButton===key?"":key;if(paneOneActiveButton&&paneVisible(2)&&paneMode(2)!==2&&["1:0","1:1","1:2","1:3","1:4","1:5","1:6","1:7","2:0","2:1","2:2","2:3","2:4","3:0","3:1","3:2","3:3","3:4","3:5","3:6","3:7"].includes(key))setPaneMode(2,1);return true;}
     property var panePlacements:defaultPanePlacements()
     property var paneGroupMembers:[]
     property var paneGroupSelections:({})

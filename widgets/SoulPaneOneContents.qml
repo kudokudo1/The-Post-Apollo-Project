@@ -14,8 +14,8 @@ Item{
     readonly property int minimumCell:16
     readonly property var visualCounts:draft.paneOneCounts.map((count,index)=>index===1?count+1:count)
     function pixelButton(section,index){return section===1&&index===3;}
-    function stableIndex(section,index){return section===1&&index>3?index-1:index;}
-    function toolName(section,index){if(pixelButton(section,index))return "Pixel Brush";index=stableIndex(section,index);return section===1?["Pen","Pencil","Brush","Eraser","Spray Paint","Effects","Blend","Mesh Transform"][index]??"":section===2?["Lasso","Wand","Bucket","Gradient"][index]??"":section===3?["Select","Figure","Text","Text Bubble","Protractor","Angle Selector","Hand","Eyedropper"][index]??"":"";}
+    function stableIndex(section,index){return section===2?(index===0?4:index-1):section===1&&index>3?index-1:index;}
+    function toolName(section,index){if(pixelButton(section,index))return "Pixel Brush";index=stableIndex(section,index);return section===1?["Pen","Pencil","Brush","Eraser","Spray Paint","Effects","Blend","Mesh Transform"][index]??"":section===2?["Lasso","Wand","Bucket","Gradient","Shape Selector"][index]??"":section===3?["Select","Figure","Text","Text Bubble","Protractor","Angle Selector","Hand","Eyedropper"][index]??"":"";}
 
     readonly property int maximumCell:22
     readonly property int spacing:2

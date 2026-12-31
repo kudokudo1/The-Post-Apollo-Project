@@ -248,9 +248,29 @@ QtObject{
         if(!combined.ok){notice=combined.reason;return false;}
         return recordRegion({boardId:b.id,layerId:l.id,width:w,height:h,runs:combined.runs,pixels:combined.pixels,bounds:combined.bounds});
     }
-    function beginLasso(x,y,addForGesture=false){const b=selectedBoard,l=selectedLayer(b);if(!b||!l||!validRegionDimensions(boardWidth(b),boardHeight(b))){notice="INVALID REGION BOARD";return false;}const p=strokePoint(x,y,b);if(!p)return false;wandWitness=null;pendingLasso={boardId:b.id,layerId:l.id,operation:addForGesture===true?"add":regionOperation,points:[p]};return true;}
-    function appendLasso(x,y){const b=selectedBoard,q=pendingLasso;if(!q||q.boardId!==b?.id||q.layerId!==selectedLayer(b)?.id)return false;const p=strokePoint(x,y,b);if(!p||q.points.length>=Region.MAX_VERTICES)return false;const last=q.points[q.points.length-1];if(Math.hypot(p[0]-last[0],p[1]-last[1])<.25)return true;const next=copy(q);next.points.push(p);pendingLasso=next;return true;}
-    function finishLasso(){const q=pendingLasso,b=selectedBoard;pendingLasso=null;if(!q||q.boardId!==b?.id||q.layerId!==selectedLayer(b)?.id)return false;return maskReceipt(Sparse.lasso(boardWidth(b),boardHeight(b),q.points),q.operation,activeRegion?.runs??[]);}
+    function beginLasso(x,y,addForGesture=false,operationOverride=""){
+        const b=selectedBoard,l=selectedLayer(b);if(!b||!l||!validRegionDimensions(boardWidth(b),boardHeight(b))){notice="INVALID REGION BOARD";return false;}
+        const p=strokePoint(x,y,b);if(!p)return false;
+        const operation=["replace","add","subtract","intersect"].includes(operationOverride)?operationOverride:addForGesture===true?"add":regionOperation;
+        wandWitness=null;pendingLasso={boardId:b.id,layerId:l.id,operation:operation,points:[p]};return true;
+    }
+    function beginShapeSelection(x,y,shape,operationOverride=""){
+        if(pendingLasso||pendingStroke||pendingRaster||pendingGradient||pendingPrint||transformActive||!Sparse.selectionShapeValid(shape))return false;
+        if(!beginLasso(x,y,false,operationOverride))return false;
+        const q=pendingLasso,p=q.points[0];pendingLasso=Object.assign({},q,{shape:copy(shape),start:p,end:p});return true;
+    }
+    function appendShapeSelection(x,y){
+        const b=selectedBoard,q=pendingLasso;if(!q?.shape||q.boardId!==b?.id||q.layerId!==selectedLayer(b)?.id)return false;
+        const p=strokePoint(x,y,b);if(!p)return false;
+        pendingLasso=Object.assign({},q,{end:p,points:Sparse.selectionShapeOutline(q.shape,q.start,p)});return true;
+    }
+    function appendLasso(x,y){const b=selectedBoard,q=pendingLasso;if(!q||q.shape||q.boardId!==b?.id||q.layerId!==selectedLayer(b)?.id)return false;const p=strokePoint(x,y,b);if(!p||q.points.length>=Region.MAX_VERTICES)return false;const last=q.points[q.points.length-1];if(Math.hypot(p[0]-last[0],p[1]-last[1])<.25)return true;const next=copy(q);next.points.push(p);pendingLasso=next;return true;}
+    function finishLasso(){
+        const q=pendingLasso,b=selectedBoard;pendingLasso=null;
+        if(!q||q.boardId!==b?.id||q.layerId!==selectedLayer(b)?.id)return false;
+        const w=boardWidth(b),h=boardHeight(b);
+        return maskReceipt(q.shape?Sparse.shapeSelection(w,h,q.shape,q.start,q.end):Sparse.lasso(w,h,q.points),q.operation,activeRegion?.runs??[]);
+    }
     function acceptWand(rgba,w,h,x,y){const b=selectedBoard,l=selectedLayer(b);if(!b||!l||w!==boardWidth(b)||h!==boardHeight(b))return false;wandWitness={boardId:b.id,layerId:l.id,signature:regionSignature(b),rgba:rgba,w:w,h:h,x:x,y:y,baseRuns:activeRegion?.runs??[]};return recomputeWand();}
     function recomputeWand(){const q=wandWitness,b=selectedBoard;if(!q||q.boardId!==b?.id||q.layerId!==selectedLayer(b)?.id||q.signature!==regionSignature(b)||q.w!==boardWidth(b)||q.h!==boardHeight(b))return false;
         if(q.tiled){tiledWandResampleRequested(q);return true;}

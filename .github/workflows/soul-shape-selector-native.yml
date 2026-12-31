@@ -1,0 +1,51 @@
+name: Soul Shape Selector native
+on:
+  pull_request:
+    paths:
+      - 'widgets/Soul*.qml'
+      - 'widgets/Soul*.js'
+      - 'tests/fixtures/SoulShapeSelectionNative.qml'
+      - 'tests/components/test_soul_shape_selection.cjs'
+      - '.github/workflows/soul-shape-selector-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 8
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg mesa-dri-drivers dbus-daemon python3 python3-pillow nodejs git
+      - uses: actions/checkout@v4
+      - run: node tests/components/test_soul_shape_selection.cjs
+      - name: Actual shape selector rail, pointer, preview pixels and history
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-soul-shape-selector.qml"
+          trap 'rm -f "$fixture"; rm -rf "$work"' EXIT
+          mkdir -p "$work"/{home,runtime,data,config,cache} "$PWD/shape-previews"
+          chmod 700 "$work/runtime"
+          cp tests/fixtures/SoulShapeSelectionNative.qml "$fixture"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" PA_MANIFEST_OUT="$PWD/shape-previews" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 DISPLAY= WAYLAND_DISPLAY= timeout 60s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
+          grep -q SOUL_SHAPE_SELECTION_NATIVE_PASS "$work/log"
+          python3 - "$work/log" "$PWD/shape-previews/shape-preview.png" <<'PY'
+          import json,sys
+          from pathlib import Path
+          from PIL import Image
+          line=next(l for l in Path(sys.argv[1]).read_text().splitlines() if "SOUL_SHAPE_PREVIEW_PIXELS " in l)
+          x,y,xx,yy=json.loads(line.split("SOUL_SHAPE_PREVIEW_PIXELS ",1)[1])
+          im=Image.open(sys.argv[2]).convert("RGBA")
+          inside=im.getpixel((round(x),round(y)));outside=im.getpixel((round(xx),round(yy)))
+          assert inside[0]>190 and inside[1]>140 and inside[3]>0 and outside[3]==0,(inside,outside)
+          print("SOUL_SHAPE_PREVIEW_RGBA_PASS",inside,outside)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soul-shape-preview
+          path: shape-previews/*.png

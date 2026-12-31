@@ -9,13 +9,13 @@ Item{
     required property var doc
     property var artworkViewport:null
     readonly property string key:draft.paneOneActiveButton
-    readonly property bool region:["2:0","2:1","2:2","2:3"].includes(key)
+    readonly property bool region:["2:0","2:1","2:2","2:3","2:4"].includes(key)
     readonly property bool wand:key==="2:1"||key==="2:2"
     readonly property var measurements:draft.measurementDraft
     readonly property var measurement:measurements.record(doc?.selectedId??"",key==="3:4"?"protractor":"angle")
-    readonly property bool numericTools:ink||wand||["2:3","3:2","3:3","3:5"].includes(key)||(doc.transformActive&&["scale","free"].includes(doc.transformDraft.mode))
+    readonly property bool numericTools:ink||wand||(key==="2:4"&&["polygon","star"].includes(draft.selectionShapeMode))||["2:3","3:2","3:3","3:5"].includes(key)||(doc.transformActive&&["scale","free"].includes(doc.transformDraft.mode))
     readonly property bool ink:["pixel","1:0","1:1","1:2","1:3","1:4","1:5","1:6","3:1"].includes(key)
-    readonly property string title:({"pixel":"Pixel Brush","1:0":"Pen","1:1":"Pencil","1:2":"Brush","1:3":"Eraser","1:4":"Spray Paint","2:0":"Lasso","2:1":"Wand","2:2":"Bucket","2:3":"Gradient","3:1":"Figure","1:5":"Effects","1:6":"Blend","1:7":"Mesh Transform","3:0":"Select","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector","3:6":"Hand","3:7":"Eyedropper"})[key]??"Tool Group"
+    readonly property string title:({"pixel":"Pixel Brush","1:0":"Pen","1:1":"Pencil","1:2":"Brush","1:3":"Eraser","1:4":"Spray Paint","2:0":"Lasso","2:1":"Wand","2:2":"Bucket","2:3":"Gradient","2:4":"Shape Selector","3:1":"Figure","1:5":"Effects","1:6":"Blend","1:7":"Mesh Transform","3:0":"Select","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector","3:6":"Hand","3:7":"Eyedropper"})[key]??"Tool Group"
     readonly property bool scroll:body.implicitHeight>height
     onKeyChanged:Qt.callLater(()=>{viewport.contentY=0;})
     onSlidersOnlyChanged:Qt.callLater(()=>{viewport.contentY=0;})
@@ -150,7 +150,16 @@ Item{
                     SelectorSlider{objectName:"soulWandTolerance";visible:root.slidersOnly&&root.wand;width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:0;maximumValue:255;valueStep:1;currentValue:root.doc.wandTolerance;onValueRequested:value=>root.doc.wandTolerance=Math.round(value)}
                     Choice{objectName:"soulRegionContiguous";visible:!root.slidersOnly&&root.key==="2:1";model:["Contiguous","Global"];currentIndex:root.doc.regionContiguous?0:1;onActivated:index=>root.doc.regionContiguous=index===0}
                     Choice{objectName:"soulRegionSampleMode";visible:!root.slidersOnly&&root.wand;model:["Active layer","Visible artwork","Reference layers"];currentIndex:["active","visible","reference"].indexOf(root.doc.regionSourceMode);onActivated:index=>root.doc.setRegionSampleMode(["active","visible","reference"][index])}
-                    Choice{objectName:"soulRegionOperation";visible:!root.slidersOnly&&(root.key==="2:1"||root.key==="2:0");model:["Replace","Add","Subtract","Intersect"];currentIndex:["replace","add","subtract","intersect"].indexOf(root.doc.regionOperation);onActivated:index=>root.doc.regionOperation=["replace","add","subtract","intersect"][index]}
+                    Readback{visible:!root.slidersOnly&&root.key==="2:4";text:"Selection shape"}
+                    Choice{objectName:"soulSelectionShapeMode";visible:!root.slidersOnly&&root.key==="2:4";model:root.draft.selectionShapeModes.map(v=>v.label);currentIndex:root.draft.selectionShapeModes.findIndex(v=>v.id===root.draft.selectionShapeMode);onActivated:index=>root.draft.setSelectionShapeMode(root.draft.selectionShapeModes[index].id)}
+                    Readback{visible:root.slidersOnly&&root.key==="2:4"&&root.draft.selectionShapeMode==="polygon";text:"Sides "+root.draft.selectionShapeSides}
+                    SelectorSlider{objectName:"soulSelectionShapeSides";visible:root.slidersOnly&&root.key==="2:4"&&root.draft.selectionShapeMode==="polygon";width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:3;maximumValue:64;valueStep:1;currentValue:root.draft.selectionShapeSides;onValueRequested:value=>root.draft.selectionShapeSides=Math.round(value)}
+                    Readback{visible:root.slidersOnly&&root.key==="2:4"&&root.draft.selectionShapeMode==="star";text:"Points "+root.draft.selectionShapeStarPoints}
+                    SelectorSlider{objectName:"soulSelectionShapeStarPoints";visible:root.slidersOnly&&root.key==="2:4"&&root.draft.selectionShapeMode==="star";width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:3;maximumValue:32;valueStep:1;currentValue:root.draft.selectionShapeStarPoints;onValueRequested:value=>root.draft.selectionShapeStarPoints=Math.round(value)}
+                    Readback{visible:root.slidersOnly&&root.key==="2:4"&&root.draft.selectionShapeMode==="star";text:"Inner "+root.draft.selectionShapeInner+"%"}
+                    SelectorSlider{objectName:"soulSelectionShapeInner";visible:root.slidersOnly&&root.key==="2:4"&&root.draft.selectionShapeMode==="star";width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:10;maximumValue:95;valueStep:1;currentValue:root.draft.selectionShapeInner;onValueRequested:value=>root.draft.selectionShapeInner=Math.round(value)}
+                    Choice{objectName:"soulRegionOperation";visible:!root.slidersOnly&&["2:0","2:1","2:4"].includes(root.key);model:["Replace","Add","Subtract","Intersect"];currentIndex:["replace","add","subtract","intersect"].indexOf(root.doc.regionOperation);onActivated:index=>root.doc.regionOperation=["replace","add","subtract","intersect"][index]}
+                    Readback{visible:!root.slidersOnly&&["2:0","2:4"].includes(root.key);text:"Shift add · Alt subtract · Shift+Alt intersect"}
                     Readback{visible:!root.slidersOnly;text:(root.doc.activeRegion?.pixels??0)+" px selected"}
                     ModeButton{visible:!root.slidersOnly;objectName:"soulClearRegion";width:parent.width;height:22;labelText:"Clear";textOnly:true;labelFontSize:9;onTriggered:root.doc.clearRegion()}
                 }

@@ -45,7 +45,7 @@ test("W10 current + air, all six hour samples, three days and inspector fit one 
  assert.match(combined,/WeatherCelestialGlyph\s*\{/);
  assert.match(combined,/panel\.sky\.inspectedHourIndex=index/);
  assert.match(combined,/panel\.sky\.inspectedHourMetrics/);
- assert.match(combined,/forecastReady && sky\.hourlyForecast/);
+ assert.match(combined,/WeatherDataPolicy\.stationHourlyRows\(sky\?\.hourlyForecast, !!sky\?\.weatherService\?\.forecastReady\)/);
  assert.match(combined,/forecastReady && sky\.dailyForecast/);
  assert.match(pane,/clip: true/);
  assert.match(sky,/interactive: sky\.weatherFocus === ""/);

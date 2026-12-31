@@ -1,5 +1,6 @@
 import QtQuick
 import "../../components"
+import "../../services/weather/WeatherDataPolicy.js" as WeatherDataPolicy
 import "../../services/weather/WeatherCyclePolicy.js" as WeatherCyclePolicy
 
 // W10 // One fixed WEATHER instrument combining the *existing* current/air,
@@ -27,9 +28,7 @@ Rectangle {
     readonly property real currentHeight: Math.max(69,Math.round((bandBudget-dailyHeight)*0.47))
     readonly property real hourlyHeight: Math.max(1,bandBudget-dailyHeight-currentHeight)
 
-    readonly property var hourlyRows: sky && sky.weatherService
-        && sky.weatherService.forecastReady && sky.hourlyForecast
-        ? sky.hourlyForecast : []
+    readonly property var hourlyRows: WeatherDataPolicy.stationHourlyRows(sky?.hourlyForecast, !!sky?.weatherService?.forecastReady)
     readonly property var dailyRows: sky && sky.weatherService
         && sky.weatherService.forecastReady && sky.dailyForecast
         ? sky.dailyForecast : []

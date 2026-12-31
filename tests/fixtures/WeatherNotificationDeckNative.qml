@@ -3,6 +3,8 @@ import Quickshell
 import qs.services.notifications
 import qs.components as Components
 import "services/hub/ApolloHubTimePolicy.js" as LocalTime
+import "services/weather/WeatherDataPolicy.js" as WeatherData
+import "widgets/weather" as Weather
 import "modules" as Modules
 import "widgets/notifications"
 ShellRoot {
@@ -14,11 +16,16 @@ ShellRoot {
     property int ticks:0
     property bool waiting:false
     property var observedWeather:null
+    property string initialReportId:""
+    property int initialReportRevision:0
+    Weather.StationWeatherOverviewCompactInstrument {
+        id:station;visible:false;width:600;height:164;weatherService:weather
+    }
     property int edgeHumidity:0
     FloatingWindow {
         implicitWidth:360
         implicitHeight:460
-        visible:h.step>=9
+        visible:h.step>=9&&h.step<=12
         Components.WeatherNotificationDeck {
             id:edgeDeck;width:parent.width
             snapshot:h.observedWeather?Object.assign({},h.observedWeather,{humidity:h.edgeHumidity}):null
@@ -44,7 +51,9 @@ ShellRoot {
         property real pm10:28.4
         property string localObservationDateTime:""
         property real localObservationAnchorMs:0
-        property date forecastLastUpdated:lastUpdated
+        property date forecastLastUpdated
+        property bool forecastReady:hourlyForecast.length>0
+        property string activeWeatherProvider:"WTTR"
         property var hourlyForecast:[]
         property var dailyForecast:[]
     }
@@ -79,8 +88,8 @@ ShellRoot {
         return art.candidate==="rain-light"&&temp.documentSelectionValue==="71°F"&&temp.text.includes("<font color=")&&aqi.text==="US AQI 87"&&temp.font.pixelSize>=32&&condition.width>=44&&therm.width>condition.width&&left.x<middle.x&&Math.abs(feelsPos.y-middle.y)<=18&&feelsPos.x>middle.x+temp.width&&Math.abs(right.x-(feelsPos.x+feels.width))<=1&&therm.fahrenheit===69&&feels.documentSelectionValue==="69°F"&&feels.text.includes("<font color=")&&feels.color===therm.liquidColor&&right.x+therm.width<=i.width+.1&&humid.documentSelectionValue==="HUMIDITY 66%"&&humid.text.includes("<font color=")&&humid.font.pixelSize>=15&&e(i,"weatherNotificationFeelsLike").font.pixelSize>=15&&e(i,"weatherNotificationWind").font.pixelSize>=15&&track.color.a===0&&fill.color===Components.Colors.orange&&track.border.color===Components.Colors.cyan&&fill.x===3&&fill.y===3&&track.height===11&&track.visible&&track.width>=48&&Math.abs(fill.width/(track.width-6)-.66)<.001&&air.y>left.y+condition.height&&e(i,"weatherNotificationDetailGroup").y<air.y&&air.x===0;
     }
     function checkForecast(i){
-        const strip=h.e(i,"weatherNotificationForecastStrip"),first=h.e(i,"weatherNotificationForecast_0"),last=h.e(i,"weatherNotificationForecast_3"),art=h.e(i,"weatherForecastCondition_0");
-        return strip&&strip.visible&&first&&last&&art?.available&&first.modelData.time==="12:00"&&last.modelData.time==="21:00"&&h.e(i,"weatherForecastTemperature_0").documentSelectionValue==="74°F"&&last.mapToItem(i,last.width,0).x<=i.width+.1;
+        const strip=h.e(i,"weatherNotificationForecastStrip"),first=h.e(i,"weatherNotificationForecast_0"),last=h.e(i,"weatherNotificationForecast_5"),art=h.e(i,"weatherForecastCondition_0");
+        return strip&&strip.visible&&first&&last&&art?.available&&first.modelData.time==="12:00"&&last.modelData.time==="03:00"&&i.snapshot.forecasts.length===station.hourlySamples.length&&i.snapshot.forecasts.every((r,k)=>r.date===station.hourlySamples[k].date&&r.temperatureF===station.hourlySamples[k].tempF)&&h.e(i,"weatherForecastTemperature_0").documentSelectionValue==="74°F"&&last.mapToItem(i,last.width,0).x<=i.width+.1;
     }
     function capture(item,name,next){waiting=true;if(!item.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png");waiting=false;step=next;}))fail("actual capture denied "+name);}
     Timer{interval:300;repeat:true;running:true;onTriggered:{
@@ -92,17 +101,31 @@ ShellRoot {
             if(zone==="Asia/Kathmandu"&&LocalTime.observedUtcLabel("2026-01-01T02:00:00Z")!=="2026-01-01 07:45 UTC+05:45"){h.fail("actual runtime local timezone formatter");return;}
              // let the legacy module startup test card settle before our observation
             s.normalTimeoutMs=30000;
-            const today=Qt.formatDateTime(new Date(),"yyyy-MM-dd");
-            weather.localObservationDateTime=today+" 10:15 AM";weather.localObservationAnchorMs=Date.now();weather.lastUpdated=new Date();
-            weather.dailyForecast=[{date:today,sunrise:"6:30 AM",sunset:"6:00 PM",moonPhase:"Full Moon"}];
-            weather.hourlyForecast=[{date:today,time:"900",tempF:60,weatherCode:"113"},{date:today,time:"1200",tempF:74,weatherCode:"113"},{date:today,time:"1500",tempF:76,weatherCode:"116"},{date:today,time:"1800",tempF:70,weatherCode:"296"},{date:today,time:"2100",tempF:63,weatherCode:"227"}];
-            weather.ready=true;h.step++;return;}
+            // Reproduce the observed live shape: no provider-local observation
+            // timestamp and a forecast that arrives after the daily report.
+            weather.localObservationDateTime="";weather.localObservationAnchorMs=0;weather.lastUpdated=new Date();
+            weather.ready=true;h.step=13;return;}
+        if(h.step===13){
+            const report=h.deck(popup,"popupWeatherDeck","weather");
+            if(!report||report.snapshot.forecasts.length!==0)return;
+            const saved=[];for(let k=0;k<s.notifications.count;k++)if(s.notifications.get(k).sourceId==="weather-brief")saved.push(s.notifications.get(k));
+            if(saved.length!==1)return;
+            h.initialReportId=saved[0].id;h.initialReportRevision=saved[0].eventRevision;
+            const today=Qt.formatDateTime(new Date(),"yyyy-MM-dd"), tomorrow=Qt.formatDateTime(new Date(Date.now()+86400000),"yyyy-MM-dd");
+            const astronomy=[{sunrise:"6:30 AM",sunset:"6:00 PM",moon_phase:"Full Moon"}];
+            const hour=(time,tempF,weatherCode)=>({time:String(time),tempF:String(tempF),weatherCode:String(weatherCode),weatherDesc:[{value:"Forecast"}]});
+            // Real raw wttr.in schema -> same production WeatherData parser
+            // that fills the actual Station owner. No report-only hand rows.
+            const payload={weather:[{date:today,astronomy,hourly:[hour(900,60,113),hour(1200,74,113),hour(1500,76,116),hour(1800,70,296),hour(2100,63,227)]},{date:tomorrow,astronomy,hourly:[hour(0,61,113),hour(300,59,113),hour(600,58,116)]}]};
+            const parsed=WeatherData.parseForecast(payload,{observation_time:"10:15 AM"},6);
+            weather.hourlyForecast=parsed.hourly;weather.dailyForecast=parsed.daily;weather.forecastLastUpdated=new Date();
+            h.step=1;return;}
         if(h.step===1){
             const report=h.deck(popup,"popupWeatherDeck","weather"),history=h.deck(hub,"hubWeatherDeck","weather");
             if(!report||!history||!h.check(report,"weather")||!h.check(history,"weather")||!h.checkForecast(report)||!h.checkForecast(history)){if(h.ticks%10===0)console.info("WEATHER_DECK_WAIT",!!report,!!history,report?.width,history?.width,report&&h.check(report,"weather"),history&&h.check(history,"weather"),s.notifications.count);return;}
             if(report.mapToItem(report.parent.parent.parent,0,report.height).y>report.parent.parent.parent.height-12){h.fail("popup deck overflow");return;}
             const rows=[];for(let i=0;i<s.notifications.count;i++)if(s.notifications.get(i).sourceId==="weather-brief")rows.push(s.notifications.get(i));
-            if(rows.length!==1||rows[0].metrics.weatherCode!==296||rows[0].metrics.temperatureF!==71){h.fail("typed actual producer receipt");return;}
+            if(rows.length!==1||rows[0].metrics.weatherCode!==296||rows[0].metrics.temperatureF!==71||rows[0].id!==h.initialReportId||rows[0].eventRevision<=h.initialReportRevision||JSON.parse(rows[0].metrics.forecastJson).length!==6||!rows[0].context.forecastObservedAtUtc){h.fail("typed actual producer receipt");return;}
             h.observedWeather=report.snapshot;h.capture(report.parent.parent.parent,"weather-popup-normal",2);return;}
         if(h.step===2){const i=h.deck(hub,"hubWeatherDeck","weather");if(!h.check(i,"weather")||!h.checkForecast(i)){h.fail("normal hub");return;}h.capture(i,"weather-hub-normal",3);return;}
         if(h.step===3){hub.requestWindowWidth("compact");h.step++;return;}

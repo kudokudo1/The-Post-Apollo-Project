@@ -17,10 +17,10 @@ for name in ("weather-hub-normal.png","weather-hub-compact.png"):
     assert counts(out/name,(0,0,min(72,w),88),blue)>30,name
     assert counts(out/name,(w-88,0,w,88),warm)>6,name
     assert counts(out/name,(0,88,min(72,w),h),green)>20,name
-    # Four actual distinct lower panels, each with its own warm forecast
+    # Six actual distinct lower panels, each with its own warm forecast
     # temperature text. Their strip sits immediately above the receipt footer.
-    for i in range(4):
-        x0=(i*w)//4;x1=((i+1)*w)//4
+    for i in range(6):
+        x0=(i*w)//6;x1=((i+1)*w)//6
         assert counts(out/name,(x0,h-52,x1,h-25),warm)>8,(name,i)
 for name in ("weather-popup-normal.png","weather-aqi-popup.png"):
     im=Image.open(out/name);w,h=im.size

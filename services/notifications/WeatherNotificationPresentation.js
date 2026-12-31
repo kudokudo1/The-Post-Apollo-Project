@@ -13,7 +13,7 @@ function choice(v,values) { return values.includes(v)?v:"unknown"; }
 function forecastRows(text) {
     if(typeof text!=="string"||text.length>2500)return [];
     let rows;try{rows=JSON.parse(text);}catch(_){return [];}
-    if(!Array.isArray(rows)||rows.length>4)return [];
+    if(!Array.isArray(rows)||rows.length>6)return [];
     const out=[];let prior="";
     for(const row of rows){
         if(!row||typeof row.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(row.date)||typeof row.time!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(row.time)||row.date+row.time<=prior)return [];

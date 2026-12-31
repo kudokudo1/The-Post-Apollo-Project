@@ -40,7 +40,7 @@ test("W14 communicates real date, hourly probability and observed versus forecas
  assert.match(terminal,/CURRENT OBSERVATION \/\/ LISTED TIMES & DAYS ARE FORECASTS/);
  assert.match(terminal,/inspectedHourIndex=index/);
  assert.match(terminal,/inspectedHourMetrics/);
- assert.match(terminal,/forecastReady && sky.hourlyForecast/);
+ assert.match(terminal,/WeatherDataPolicy\.stationHourlyRows\(sky\?\.hourlyForecast, !!sky\?\.weatherService\?\.forecastReady\)/);
  assert.match(terminal,/forecastReady && sky.dailyForecast/);
  assert.match(overview,/RAIN CHANCE FOR EACH LISTED PERIOD/);
  assert.match(overview,/RAIN CHANCE/);

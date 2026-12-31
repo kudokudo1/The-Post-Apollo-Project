@@ -81,7 +81,7 @@ Scope {
         const cycle = WeatherCyclePolicy.atObservation(
             Date.parse(record.observedAtUtc), weatherService.localObservationDateTime,
             weatherService.localObservationAnchorMs, weatherService.dailyForecast);
-        const forecasts=WeatherReportPolicy.forecastRows(weatherService,Date.parse(record.observedAtUtc),WeatherCyclePolicy.observationEpoch(weatherService.localObservationDateTime)).map(row=>{
+        const forecasts=WeatherReportPolicy.forecastRows(weatherService,Date.now()).map(row=>{
             const state=WeatherCyclePolicy.forecast(row.date,row.sourceTime,weatherService.dailyForecast);
             return {date:row.date,time:row.time,temperatureF:row.temperatureF,weatherCode:row.weatherCode,cloudCover:row.cloudCover,uvIndex:row.uvIndex,solar:state.solar,moonPhase:state.moonPhase};
         });
@@ -118,7 +118,8 @@ Scope {
                 "trigger": trigger,
                 "observedAtUtc": record.observedAtUtc,
                 "aqiObservedAtUtc":record.aqiObservedAtUtc,
-                "weatherSource": "wttr.in",
+                "weatherSource": WeatherReportPolicy.providerLabel(weatherService),
+                "forecastObservedAtUtc":forecasts.length?new Date(weatherService.forecastLastUpdated).toISOString():"",
                 "airQualitySource": record.aqi === null
                                    ? "" : "Open-Meteo",
                 "airQualityTiming": "last available AQI; separate observation"
@@ -132,8 +133,12 @@ Scope {
 
     Connections {
         target: producer.weatherService
+        ignoreUnknownSignals:true
         function onReadyChanged() { producer.queuePublish(); }
         function onLastUpdatedChanged() { producer.queuePublish(); }
+        function onForecastLastUpdatedChanged() { producer.queuePublish(); }
+        function onHourlyForecastChanged() { producer.queuePublish(); }
+        function onForecastReadyChanged() { producer.queuePublish(); }
         function onAqiReadyChanged() { producer.queuePublish(); }
         function onAqiChanged() { producer.queuePublish(); }
         function onAqiLastUpdatedChanged() { producer.queuePublish(); }

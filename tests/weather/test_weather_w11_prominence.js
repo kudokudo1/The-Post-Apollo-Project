@@ -23,7 +23,7 @@ test("W12 balances current/hourly and a readable compact daily strip",()=>{
   assert.match(combined,/font\.pixelSize: Math\.min\(44,parent\.height\)/);
   assert.match(combined,/WeatherCelestialGlyph\s*\{/);
   assert.match(combined,/panel\.sky\.inspectedHourIndex=index/);
-  assert.match(combined,/forecastReady && sky\.hourlyForecast/);
+  assert.match(combined,/WeatherDataPolicy\.stationHourlyRows\(sky\?\.hourlyForecast, !!sky\?\.weatherService\?\.forecastReady\)/);
   assert.match(combined,/forecastReady && sky\.dailyForecast/);
 });
 

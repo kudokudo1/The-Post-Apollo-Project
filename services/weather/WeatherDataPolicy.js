@@ -278,3 +278,11 @@ function parseAirQualityForecast(hourly, hours) {
     }
     return output;
 }
+
+
+// The Station renders up to six actual provider periods. The parser already
+// selects the current/following periods at receipt time. Do not impose a
+// second clock filter in another presentation surface.
+function stationHourlyRows(rows, ready) {
+    return ready === true && Array.isArray(rows) ? rows.slice(0,6) : [];
+}

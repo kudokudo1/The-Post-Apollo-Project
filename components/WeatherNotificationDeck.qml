@@ -24,10 +24,10 @@ Item {
     // The wind and PM values remain independent measurements; only their
     // related labels inherit the status accent.
     readonly property color aqiInk:({white:Colors.white,cyan:Colors.cyan,yellow:Colors.yellow,orange:Colors.orange,red:Colors.red})[Dock.aqiStatusColor(snapshot?.aqi)]
-    readonly property var reading:weather?({weatherCode:snapshot.weatherCode,cloudCover:snapshot.cloudCover,uvIndex:snapshot.uvIndex}):null
+    readonly property var reading:weather?({weatherCode:snapshot.weatherCode,condition:snapshot.condition==="UNKNOWN"?"":snapshot.condition,cloudCover:snapshot.cloudCover,uvIndex:snapshot.uvIndex}):null
     readonly property var cycle:weather?({solar:snapshot.solar,moonPhase:snapshot.moonPhase}):null
     readonly property var conditionState:weather&&snapshot.weatherCode!==null?Dock.classify({
-        ready:true,errorText:"",nowMs:1,weatherTimeMs:1,weatherCode:snapshot.weatherCode,condition:"",aqiReady:false
+        ready:true,errorText:"",nowMs:1,weatherTimeMs:1,weatherCode:snapshot.weatherCode,condition:root.reading?.condition??"",aqiReady:false
     }):({color:"white",icon:"?",label:"UNKNOWN CONDITION"})
     readonly property string conditionMode:weather?Cycle.artworkFor(conditionState,cycle):"weather"
     readonly property color conditionInk:({white:Colors.white,cyan:Colors.cyan,blue:Colors.blue,orange:Colors.orange,yellow:Colors.yellow,magenta:Colors.magenta,omnitrix:Colors.omnitrix,red:Colors.red})[conditionState.color]??Colors.white
@@ -196,7 +196,7 @@ Item {
                         objectName:"weatherNotificationForecast_"+index
                         width:(root.width-Math.max(0,root.forecasts.length-1)*3)/Math.max(1,root.forecasts.length);height:88
                         color:Colors.dark;border.width:1;border.color:Colors.rose
-                        readonly property var forecastState:modelData.weatherCode===null?({icon:"?",label:"UNKNOWN",color:"white"}):Dock.classify({ready:true,errorText:"",nowMs:1,weatherTimeMs:1,weatherCode:modelData.weatherCode,condition:"",aqiReady:false})
+                        readonly property var forecastState:modelData.weatherCode===null?({icon:"?",label:"UNKNOWN",color:"white"}):Dock.classify({ready:true,errorText:"",nowMs:1,weatherTimeMs:1,weatherCode:modelData.weatherCode,condition:modelData.condition,aqiReady:false})
                         readonly property var cycle:({solar:modelData.solar,moonPhase:modelData.moonPhase})
                         readonly property string artworkMode:Cycle.artworkFor(forecastState,cycle)
                         Column{

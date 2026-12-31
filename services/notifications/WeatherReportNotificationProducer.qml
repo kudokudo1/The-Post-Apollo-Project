@@ -83,7 +83,7 @@ Scope {
             weatherService.localObservationAnchorMs, weatherService.dailyForecast);
         const forecasts=WeatherReportPolicy.forecastRows(weatherService,Date.now()).map(row=>{
             const state=WeatherCyclePolicy.forecast(row.date,row.sourceTime,weatherService.dailyForecast);
-            return {date:row.date,time:row.time,temperatureF:row.temperatureF,weatherCode:row.weatherCode,cloudCover:row.cloudCover,uvIndex:row.uvIndex,solar:state.solar,moonPhase:state.moonPhase};
+            return {date:row.date,time:row.time,condition:row.condition,temperatureF:row.temperatureF,weatherCode:row.weatherCode,cloudCover:row.cloudCover,uvIndex:row.uvIndex,solar:state.solar,moonPhase:state.moonPhase};
         });
         const payload={
             "id": id,

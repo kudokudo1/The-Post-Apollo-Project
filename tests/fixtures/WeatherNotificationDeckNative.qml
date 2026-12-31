@@ -4,6 +4,7 @@ import qs.services.notifications
 import qs.components as Components
 import "services/hub/ApolloHubTimePolicy.js" as LocalTime
 import "services/weather/WeatherDataPolicy.js" as WeatherData
+import "services/weather/OpenMeteoFallbackPolicy.js" as Fallback
 import "widgets/weather" as Weather
 import "modules" as Modules
 import "widgets/notifications"
@@ -66,6 +67,12 @@ ShellRoot {
     function find(i,n){if(!i)return [];let out=i.objectName===n?[i]:[];for(const c of i.children||[])out=out.concat(find(c,n));return out;}
     function deck(root,name,kind){return find(root.contentItem,name).find(i=>i.visible&&i.item?.snapshot?.kind===kind)?.item??null;}
     function e(i,n){return find(i,n)[0]??null;}
+    function candidate(i){if(!i)return null;if(typeof i.candidate==="string"&&typeof i.foregroundAsset==="string")return i;for(const c of i.children||[]){const a=candidate(c);if(a)return a;}return null;}
+    function compareForecastArt(i,k,name){
+        const report=e(i,"weatherForecastCondition_"+k),source=candidate(station.hourRepeater.itemAt(k));
+        return !!report&&!!source&&report.candidate===name&&source.candidate===name&&report.foregroundAsset===source.foregroundAsset
+            &&(!name||(report.available&&source.available));
+    }
     function fail(s){console.error("WEATHER_DECK_FAIL",step,s);waiting=true;Qt.callLater(()=>Qt.exit(1));}
     function check(i,kind){
         const wind=e(i,"weatherNotificationAirIcon"),aqi=e(i,"weatherNotificationAqi");
@@ -127,16 +134,16 @@ ShellRoot {
             h.initialReportId=saved[0].id;h.initialReportRevision=saved[0].eventRevision;
             const today=Qt.formatDateTime(new Date(),"yyyy-MM-dd"), tomorrow=Qt.formatDateTime(new Date(Date.now()+86400000),"yyyy-MM-dd");
             const astronomy=[{sunrise:"6:30 AM",sunset:"6:00 PM",moon_phase:"Full Moon"}];
-            const hour=(time,tempF,weatherCode)=>({time:String(time),tempF:String(tempF),weatherCode:String(weatherCode),weatherDesc:[{value:"Forecast"}]});
+            const hour=(time,tempF,weatherCode,condition="Forecast")=>({time:String(time),tempF:String(tempF),weatherCode:String(weatherCode),weatherDesc:[{value:condition}]});
             // Real raw wttr.in schema -> same production WeatherData parser
             // that fills the actual Station owner. No report-only hand rows.
-            const payload={weather:[{date:today,astronomy,hourly:[hour(900,60,113),hour(1200,74,113),hour(1530,76,116),hour(1800,70,296),hour(2100,63,227)]},{date:tomorrow,astronomy,hourly:[hour(0,61,113),hour(300,59,113),hour(600,58,116)]}]};
+            const payload={weather:[{date:today,astronomy,hourly:[hour(900,60,113),hour(1200,74,113),hour(1530,76,116),hour(1800,70,338,"Heavy snow"),hour(2100,63,227,"Blowing snow")]},{date:tomorrow,astronomy,hourly:[hour(0,61,182,"Patchy sleet nearby"),hour(300,59,113),hour(600,58,116)]}]};
             const parsed=WeatherData.parseForecast(payload,{observation_time:"10:15 AM"},6);
             weather.hourlyForecast=parsed.hourly;weather.dailyForecast=parsed.daily;weather.forecastLastUpdated=new Date();
             h.step=1;return;}
         if(h.step===1){
             const report=h.deck(popup,"popupWeatherDeck","weather"),history=h.deck(hub,"hubWeatherDeck","weather");
-            if(!report||!history||!h.check(report,"weather")||!h.check(history,"weather")||!h.checkForecast(report)||!h.checkForecast(history)){if(h.ticks%10===0)console.info("WEATHER_DECK_WAIT",!!report,!!history,report?.width,history?.width,report&&h.check(report,"weather"),history&&h.check(history,"weather"),s.notifications.count);return;}
+            if(!report||!history||!h.check(report,"weather")||!h.check(history,"weather")||!h.checkForecast(report)||!h.checkForecast(history)||!h.compareForecastArt(report,2,"snow-heavy")||!h.compareForecastArt(report,3,"")||!h.compareForecastArt(report,4,"sleet")){if(h.ticks%10===0)console.info("WEATHER_DECK_WAIT",!!report,!!history,report?.width,history?.width,report&&h.check(report,"weather"),history&&h.check(history,"weather"),s.notifications.count);return;}
             if(report.mapToItem(report.parent.parent.parent,0,report.height).y>report.parent.parent.parent.height-12){h.fail("popup deck overflow");return;}
             const rows=[];for(let i=0;i<s.notifications.count;i++)if(s.notifications.get(i).sourceId==="weather-brief")rows.push(s.notifications.get(i));
             if(rows.length!==1||rows[0].metrics.weatherCode!==296||rows[0].metrics.temperatureF!==71||rows[0].id!==h.initialReportId||rows[0].eventRevision<=h.initialReportRevision||JSON.parse(rows[0].metrics.forecastJson).length!==6||!rows[0].context.forecastObservedAtUtc){h.fail("typed actual producer receipt");return;}
@@ -147,7 +154,22 @@ ShellRoot {
         if(h.step===14){clock.is24Hour=true;h.step=15;return;}
         if(h.step===15){const i=h.deck(hub,"hubWeatherDeck","weather"),p=h.deck(popup,"popupWeatherDeck","weather");
             if(!i?.use24Hour||!p?.use24Hour||!h.check(i,"weather")||!h.check(p,"weather")||!h.checkForecast(i)||!h.checkForecast(p)||h.e(i,"weatherForecastTime_1").documentSelectionValue!=="15:30 PM"||h.e(p,"weatherForecastTime_4").documentSelectionValue!=="00 AM") {h.fail("shared Clock toggle forecast/readout");return;}
-            h.capture(i,"weather-hub-compact-24h",5);return;}
+            h.capture(i,"weather-hub-compact-24h",16);return;}
+        if(h.step===16){
+            // Actual fallback provider code normalization collides with WWO:
+            // WMO 75 -> 230 Heavy snow; WMO 45 -> 143 Fog, not Blizzard/Mist.
+            const today=weather.hourlyForecast[0].date,tomorrow=weather.hourlyForecast[5].date;
+            const raw={current:{time:today+"T10:15",temperature_2m:71,weather_code:61},
+                hourly:{time:[today+"T12:00",today+"T15:30",today+"T18:00",today+"T21:00",tomorrow+"T00:00",tomorrow+"T03:00"],temperature_2m:[74,76,70,63,61,59],weather_code:[0,75,45,71,85,0]},
+                daily:{time:[today,tomorrow],sunrise:[today+"T06:30",tomorrow+"T06:30"],sunset:[today+"T18:00",tomorrow+"T18:00"]}};
+            const parsed=Fallback.parse(JSON.stringify(raw));if(!parsed.ok){h.fail("actual fallback parser");return;}
+            weather.activeWeatherProvider="OPEN_METEO";weather.hourlyForecast=parsed.hourly;weather.dailyForecast=parsed.daily;weather.forecastLastUpdated=new Date();
+            h.step=17;return;}
+        if(h.step===17){
+            const p=h.deck(popup,"popupWeatherDeck","weather"),i=h.deck(hub,"hubWeatherDeck","weather");
+            if(!p||!i||p.snapshot.forecasts[1]?.condition!=="Heavy snow")return;
+            if(!h.compareForecastArt(p,1,"snow-heavy")||!h.compareForecastArt(p,2,"fog")||!h.compareForecastArt(p,3,"")||!h.compareForecastArt(i,1,"snow-heavy")||!h.compareForecastArt(i,2,"fog")){h.fail("provider condition artwork differs from Station");return;}
+            h.capture(i,"weather-provider-condition-compact",5);return;}
         if(h.step===5){weather.aqi=170;h.step++;return;}
         if(h.step===6){const p=h.deck(popup,"popupWeatherDeck","aqi"),i=h.deck(hub,"hubWeatherDeck","aqi");if(!p||!i||!h.check(p,"aqi")||!h.check(i,"aqi"))return;
             h.capture(p.parent.parent.parent,"weather-aqi-popup",7);return;}

@@ -12,13 +12,12 @@ ROOT=Path(__file__).resolve().parents[1]
 if os.environ.get("POST_APOLLO_MEMORY_UI_SMOKE")!="CI_DISPOSABLE_ONLY":
     raise SystemExit("Disposable CI only")
 source=(ROOT/"widgets/CpuPlusW.qml").read_text()
-block=source.split("readonly property var systemSubModes: [",1)[1].split("]",1)[0]
-choices=[dict(name=n,key=k,symbol=s) for n,k,s in re.findall(r'\{ name: "([^"]+)", key: "([^"]+)", symbol: "([^"]+)" \}',block)]
-assert [x["key"] for x in choices]==["ALL","CPU","MEMORY","GPU","STORAGE","NETWORK","SWAP","PSU"]
+assert "systemSubModes: ResourceRecipe.categories()" in source
 scene=r'''import QtQuick
 import QtQuick.Window
 import Quickshell
 import "components"
+import "components/SystemResourceRecipe.js" as ResourceRecipe
 import "widgets/cpuplus"
 ShellRoot {
     id: root
@@ -30,7 +29,7 @@ ShellRoot {
         CpuPlusSystemTargetStrip {
             id: rail
             width: 140
-            choices: CHOICES
+            choices: ResourceRecipe.categories()
             onTargetRequested: function(key) { root.requests++; selectedKey=key; }
         }
     }
@@ -68,6 +67,7 @@ ShellRoot {
             }
             if (!root.check(!legacy.normalFace && legacy.color===Colors.yellow && legacy.softGlowEnabled
                 && legacy.perimeterGlowEnabled && legacy.washSafePerimeter,"legacy filled actions unchanged")) return;
+            if (!root.check(rail.choices.map(c=>c.key).join(",")==="ALL,CPU,MEMORY,GPU,STORAGE,NETWORK,SWAP,PSU","canonical ordered resource identities")) return;
             if (!root.check(rail.implicitHeight>=72,"wrapped layout")) return;
             for (const choice of rail.choices) {
                 const b=root.find(choice.key);
@@ -91,7 +91,7 @@ ShellRoot {
         }
     }
 }
-'''.replace("CHOICES",json.dumps(choices,ensure_ascii=False))
+'''
 with tempfile.TemporaryDirectory(prefix="cpu-system-target-") as folder:
     base=Path(folder); config=base/"scene"; config.mkdir()
     shutil.copytree(ROOT/"components",config/"components")

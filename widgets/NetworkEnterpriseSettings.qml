@@ -13,12 +13,16 @@ Column {
     // External Wi-Fi security selector owns the mode; Ethernet keeps its
     // existing 802.1X enable/disable control and exact transaction.
     property string wifiSecurityTarget:""
+    property bool macsecUseEap:false
+    signal cancelMacsecMode()
+    readonly property bool macsec:profile?.type==="macsec"
+    readonly property bool macsecModeChanged:macsec&&macsecUseEap&&profile?.macsec?.mode===0
     readonly property bool wifiOuter:wifiSecurityTarget!==""
     readonly property bool wifiEap:["wpa-eap","dynamic-wep"].includes(wifiSecurityTarget)
     readonly property bool wifiModeChanged:wifiOuter&&wifiSecurityTarget!==profile?.securityDetails?.wifi?.mode
     readonly property var e:profile?.securityDetails?.enterprise??null
-    readonly property bool originalEnabled:e?.enabled===true&&!wifiModeChanged
-    readonly property bool supported:wifiOuter?profile?.securityDetails?.wifi?.editable===true&&wifiEap:e?.editable===true
+    readonly property bool originalEnabled:e?.enabled===true&&!wifiModeChanged&&!macsecModeChanged
+    readonly property bool supported:wifiOuter?profile?.securityDetails?.wifi?.editable===true&&wifiEap:e?.editable===true&&(!macsec||profile?.macsec?.mode===1||macsecUseEap)
     readonly property bool ready:supported&&!owner.busy&&!owner.outcomeUnknown&&!otherDraftDirty
     property bool wanted:false
     property string method:""
@@ -57,13 +61,14 @@ Column {
         onExited:(code,status)=>{if(root.choosingFile){root.fileExitOk=code===0&&status===0;root.fileExited=true;root.finishFile()}}}
     function clearSecrets(){password.text="";keyPassword.text="";reveal=false;confirmed=false}
     function reset(){
-        cancelPicker();wanted=wifiOuter?wifiEap:originalEnabled;method=wifiModeChanged?"":e?.method??"";inner=e?.phase2Auth?"auth:"+e.phase2Auth:e?.phase2Eap?"eap:"+e.phase2Eap:"";
+        cancelPicker();wanted=macsec?(profile?.macsec?.mode===1||macsecUseEap):wifiOuter?wifiEap:originalEnabled;method=wifiModeChanged||macsecModeChanged?"":e?.method??"";inner=e?.phase2Auth?"auth:"+e.phase2Auth:e?.phase2Eap?"eap:"+e.phase2Eap:"";
         systemCa=e?.systemCaCerts===true;fastMode=e?.fastProvisioning==="0"?"0":"2";replacement="";
         username.text=e?.identity??"";anonymous.text=e?.anonymousIdentity??"";domain.text=e?.domainSuffixMatch??"";exactDomain.text=e?.domainMatch??"";
-        ca.text="";cert.text="";key.text="";pac.text="";clearSecrets();touched=wifiOuter&&wifiEap&&wifiModeChanged;notice="";
+        ca.text="";cert.text="";key.text="";pac.text="";clearSecrets();touched=macsecModeChanged||wifiOuter&&wifiEap&&wifiModeChanged;notice="";
     }
     onProfileChanged:Qt.callLater(reset)
     onWifiSecurityTargetChanged:Qt.callLater(reset)
+    onMacsecUseEapChanged:Qt.callLater(reset)
     onVisibleChanged:if(!visible){cancelPicker();clearSecrets()}
     Component.onDestruction:cancelPicker()
     Component.onCompleted:reset()
@@ -80,6 +85,7 @@ Column {
         if(!method||!methods.some(m=>m.id===method)||!username.text.trim())return null;
         let d={enabled:true,method:method,identity:username.text.trim()};
         if(wifi&&!originalEnabled)d.confirmReplaceSecurity=true;
+        if(macsecModeChanged){d.macsecUseEap=true;d.confirmReplaceSecurity=true;}
         if(method!=="tls"){
             if(!sameMethod&&!password.text.trim())return null;
             if(password.text.length)d.password=password.text;
@@ -111,16 +117,16 @@ Column {
         }
         return d
     }
-    readonly property bool needsConfirmation:(!wanted&&originalEnabled)||(wanted&&wifi&&!originalEnabled)
+    readonly property bool needsConfirmation:macsecModeChanged||(!wanted&&originalEnabled)||(wanted&&wifi&&!originalEnabled)
     function save(){
         const d=request();if(!d)return;
         if(needsConfirmation&&!confirmed){confirmed=true;return;}
         if((wifiOuter?owner.applyWifiSecurity(profile,{mode:wifiSecurityTarget,enterprise:d,confirmReplace:wifiModeChanged}):owner.applyEnterprise(profile,d))){clearSecrets();notice="SECURITY CHANGE SUBMITTED // AWAITING EXACT PROFILE READBACK";}
     }
     NetworkHashText {width:parent.width;visible:!root.supported;text:root.e?.reason||"802.1X editing is not supported for this profile. Existing settings are preserved.";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap;textFormat:Text.PlainText}
-    Toggle {visible:!root.wifiOuter;objectName:"networkEnterpriseMaster";width:parent.width;caption:"Use 802.1X security for this connection";checked:root.wanted;enabled:root.ready;onTriggered:{root.wanted=!root.wanted;root.clearSecrets();root.change()}}
+    Toggle {visible:!root.wifiOuter&&!root.macsec;objectName:"networkEnterpriseMaster";width:parent.width;caption:"Use 802.1X security for this connection";checked:root.wanted;enabled:root.ready;onTriggered:{root.wanted=!root.wanted;root.clearSecrets();root.change()}}
     Column {
-        width:parent.width;visible:root.wanted;spacing:5
+        width:parent.width;visible:root.wanted&&root.supported;spacing:5
         Choice {objectName:"networkEnterpriseMethod";width:parent.width;caption:"AUTHENTICATION";rows:root.methods;value:root.method;onChosen:v=>root.chooseMethod(v)}
         Field {id:username;objectName:"networkEnterpriseUsername";width:parent.width;caption:"USERNAME / IDENTITY";maxLength:256}
         Field {id:anonymous;objectName:"networkEnterpriseAnonymous";width:parent.width;visible:root.tunnel;caption:"ANONYMOUS IDENTITY (OPTIONAL)";maxLength:256}
@@ -138,9 +144,9 @@ Column {
     Choice {objectName:"networkEnterpriseReplacement";width:parent.width;visible:!root.wifiOuter&&!root.wanted&&root.originalEnabled&&root.wifi;caption:"REPLACEMENT WI-FI SECURITY";rows:[{id:"",label:"Select security"},{id:"open",label:"Open (no security)"},{id:"owe",label:"Enhanced open (OWE)"},{id:"wpa-psk",label:"WPA Personal"},{id:"sae",label:"WPA3 Personal"}];value:root.replacement;onChosen:v=>{root.replacement=v;root.clearSecrets();root.change()}}
     Field {id:password;objectName:"networkEnterprisePassword";width:parent.width;visible:(root.wanted&&root.method!==""&&root.method!=="tls")||(!root.wanted&&["wpa-psk","sae"].includes(root.replacement));caption:root.wanted&&root.sameMethod?"NEW PASSWORD (BLANK KEEPS SAVED)":"PASSWORD";secret:true;maxLength:1024}
     Toggle {objectName:"networkEnterpriseShowPassword";width:parent.width;visible:password.visible||keyPassword.visible;caption:"Show Password";checked:root.reveal;onTriggered:root.reveal=!root.reveal}
-    NetworkHashText {width:parent.width;visible:root.otherDraftDirty||root.confirmed||root.dirty;text:root.otherDraftDirty?"Save other profile changes first.":root.confirmed?(root.wanted?"Confirm replacement of this Wi-Fi profile's current security.":"Confirm removing 802.1X security from this exact profile."):root.notice||"Security changes apply only when explicitly saved. No existing password is displayed.";font.pixelSize:10;color:root.confirmed?Colors.yellow:Colors.cyan;wrapMode:Text.Wrap}
+    NetworkHashText {width:parent.width;visible:root.otherDraftDirty||root.confirmed||root.dirty;text:root.otherDraftDirty?"Save other profile changes first.":root.confirmed?(root.macsecModeChanged?"Confirm replacing this MACsec PSK with EAP.":root.wanted?"Confirm replacement of this Wi-Fi profile's current security.":"Confirm removing 802.1X security from this exact profile."):root.notice||"Security changes apply only when explicitly saved. No existing password is displayed.";font.pixelSize:10;color:root.confirmed?Colors.yellow:Colors.cyan;wrapMode:Text.Wrap}
     ModeButton {objectName:"networkEnterpriseSave";width:parent.width;height:30;textOnly:true;bordered:true;visible:root.supported;labelText:root.confirmed?"CONFIRM SECURITY CHANGE":root.wifiOuter?"SAVE WI-FI SECURITY":"SAVE 802.1X SECURITY";interactive:root.request()!==null;opacity:interactive?1:.45;onTriggered:root.save()}
-    ModeButton {objectName:"networkEnterpriseDiscard";width:parent.width;height:27;textOnly:true;bordered:true;visible:root.dirty;labelText:"DISCARD SECURITY DRAFT";interactive:!root.owner.busy;onTriggered:root.reset()}
+    ModeButton {objectName:"networkEnterpriseDiscard";width:parent.width;height:27;textOnly:true;bordered:true;visible:root.dirty;labelText:"DISCARD SECURITY DRAFT";interactive:!root.owner.busy;onTriggered:{if(root.macsecModeChanged)root.cancelMacsecMode();else root.reset();}}
     component Toggle:StarCheckModeButton {
         property string caption:""
         property bool checked:false

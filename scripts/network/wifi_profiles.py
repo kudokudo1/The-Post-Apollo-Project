@@ -7,6 +7,7 @@ import infiniband_profile as ib_link
 import bond_profile as bond_link
 import dsl_profile as dsl_link
 import virtual_link_profile as virtual_link
+import macsec_profile as macsec_link
 import json
 import re
 import sys
@@ -122,7 +123,7 @@ def password_editable(settings):
 
 # Gear returns an allowlisted, non-secret projection rather than the whole
 # GetSettings dictionary. Each section is independently patchable.
-PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband","pppoe":"dsl","bond":"bond","bridge":"bridge","ip-tunnel":"ip-tunnel","vlan":"vlan"}
+PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband","pppoe":"dsl","bond":"bond","bridge":"bridge","ip-tunnel":"ip-tunnel","vlan":"vlan","macsec":"macsec"}
 # Passive inventory remains available independently; only PROFILE_TYPES admits versioned profile editing.
 EXTRA_PROFILE_TYPES={"infiniband":{"infiniband"},"mobile":{"gsm","cdma"},"dsl":{"pppoe","adsl"},
                      "bond":{"bond"},"bridge":{"bridge"},"ip-tunnel":{"ip-tunnel"},"macsec":{"macsec"},
@@ -297,6 +298,8 @@ def link_summary(settings):
         common.update(bridge_link.summary(settings))
     elif kind in {"ip-tunnel","vlan"}:
         common.update(virtual_link.summary(settings))
+    elif kind=="macsec":
+        common.update(editableFields=[])
     else:
         common.update(deviceAddress=mac_read(group,"bdaddr"),networkType=value(group,"type","") or "",
                       editableFields=[])
@@ -355,10 +358,12 @@ EAP_SECRET_FIELDS={"password","password-raw","private-key-password","phase2-priv
                    "ca-cert-password","phase2-ca-cert-password","client-cert-password",
                    "phase2-client-cert-password","pin"}
 EAP_CREDENTIAL_GROUPS=PERSONAL_SETTINGS|{"802-3-ethernet","802-1x","dcb"}
+def eap_groups(settings):
+    return EAP_CREDENTIAL_GROUPS|{"macsec"} if value(settings.get("connection",{}),"type")=="macsec" else EAP_CREDENTIAL_GROUPS
 EAP_DRAFT_KEYS={"enabled","method","identity","anonymousIdentity","phase2Auth","phase2Eap",
     "systemCaCerts","domainSuffixMatch","caCertPath","clientCertPath","privateKeyPath",
     "privateKeyPassword","pacFile","fastProvisioning","password","confirmReplaceSecurity",
-    "confirmDisable","replacementSecurity"}
+    "confirmDisable","replacementSecurity","macsecUseEap","domainMatch"}
 
 def eap_text(raw, max_length=256, empty=False):
     return type(raw) is str and len(raw.encode("utf-8"))<=max_length and (empty or bool(raw.strip())) and not any(unicodedata.category(c) in {"Cc","Cf","Cs"} for c in raw)
@@ -417,7 +422,7 @@ def eap_cert_set(group,field,path,password=None):
 
 def eap_secret_allowed(settings,field):
     g=settings.get("802-1x",{})
-    if not set(settings)<=EAP_CREDENTIAL_GROUPS or value(g,field+"-flags",0)!=0:return False
+    if not set(settings)<=eap_groups(settings) or value(g,field+"-flags",0)!=0:return False
     if any(value(g,key+"-flags",0)!=0 for key in EAP_SECRET_FIELDS if key!=field):return False
     # Avoid credentials sharing a profile with another actual secret owner.
     if any(key in g for key in EAP_SECRET_FIELDS if key!=field):return False
@@ -428,8 +433,9 @@ def enterprise_summary(settings):
     kind=value(settings.get("connection",{}),"type")
     sec=settings.get("802-11-wireless-security",{})
     wifi=kind=="802-11-wireless"
-    applicable=kind in {"802-11-wireless","802-3-ethernet"}
-    methods=list(EAP_METHODS[1:] if wifi and value(sec,"key-mgmt","none")!="ieee8021x" else EAP_METHODS) if applicable else []
+    macsec=kind=="macsec"
+    applicable=kind in {"802-11-wireless","802-3-ethernet","macsec"}
+    methods=list(EAP_METHODS[1:] if macsec or wifi and value(sec,"key-mgmt","none")!="ieee8021x" else EAP_METHODS) if applicable else []
     g=settings.get("802-1x",{})
     enabled="802-1x" in settings
     configured=value(g,"eap",[])
@@ -437,6 +443,7 @@ def enterprise_summary(settings):
     key_mgmt=value(sec,"key-mgmt","none")
     reason=""
     if not applicable:reason="802.1X NOT APPLICABLE"
+    elif macsec and not macsec_link.summary(settings).get("modeEditable"):reason="MACSEC CREDENTIAL OWNER OR ADVANCED SETTINGS REQUIRE ADVANCED EDITOR"
     elif wifi and value(settings.get(kind,{}),"mode","infrastructure") not in {"","infrastructure"}:reason="ENTERPRISE WI-FI REQUIRES INFRASTRUCTURE MODE"
     elif enabled and (method not in methods or wifi and key_mgmt not in {"wpa-eap","ieee8021x"}):
         reason="MULTIPLE OR ADVANCED EAP MODES REQUIRE ADVANCED EDITOR"
@@ -485,7 +492,7 @@ def wifi_security_summary(settings):
     if mode=="unsupported":reason="ADVANCED OR STATIC WEP SECURITY REQUIRES ADVANCED EDITOR"
     elif value(settings.get("802-11-wireless",{}),"mode","infrastructure") not in {"","infrastructure"}:
         reason="WI-FI SECURITY EDITOR REQUIRES INFRASTRUCTURE MODE"
-    elif not set(settings)<=EAP_CREDENTIAL_GROUPS:reason="OTHER CREDENTIAL OWNERS REQUIRE ADVANCED EDITOR"
+    elif not set(settings)<=eap_groups(settings):reason="OTHER CREDENTIAL OWNERS REQUIRE ADVANCED EDITOR"
     elif any(value(sec,k,0)!=0 for k in WIFI_SECURITY_FLAGS) or any(value(settings.get("802-1x",{}),k+"-flags",0)!=0 for k in EAP_SECRET_FIELDS):
         reason="AGENT-OWNED OR NON-SYSTEM-SAVED SECRET REQUIRES ADVANCED EDITOR"
     elif mode in {"wpa-eap","dynamic-wep"} and not enterprise_summary(settings)["editable"]:
@@ -552,10 +559,10 @@ def security_summary(settings):
     c=settings["connection"]
     kind=value(c,"type")
     sec=settings.get("802-11-wireless-security",{})
-    return {"keyManagement":value(sec,"key-mgmt","none"),
+    return {"keyManagement":("macsec-eap" if macsec_link.mode(settings.get("macsec",{}))==1 else "macsec-psk") if kind=="macsec" else value(sec,"key-mgmt","none"),
             "passwordEditable":password_editable(settings),"enterpriseConfigured":"802-1x" in settings,
             "enterprise":enterprise_summary(settings),"wifi":wifi_security_summary(settings),
-            "applicable":kind in {"802-11-wireless","802-3-ethernet"}}
+            "applicable":kind in {"802-11-wireless","802-3-ethernet","macsec"}}
 
 def compile_enterprise(settings,draft,*,wifi_key_mgmt="wpa-eap"):
     require(isinstance(draft,dict) and set(draft)<=EAP_DRAFT_KEYS and type(draft.get("enabled")) is bool,
@@ -564,6 +571,13 @@ def compile_enterprise(settings,draft,*,wifi_key_mgmt="wpa-eap"):
     require(info["editable"],info["reason"] or "ENTERPRISE PROFILE IS NOT EDITABLE")
     kind=value(settings["connection"],"type")
     wifi=kind=="802-11-wireless"
+    if kind=="macsec":
+        require(draft["enabled"] is True,"MACSEC EAP REQUIRES 802.1X; CHOOSE PSK REPLACEMENT")
+        if macsec_link.mode(settings["macsec"])==0:
+            require(draft.get("macsecUseEap") is True and draft.get("confirmReplaceSecurity") is True,"CONFIRM MACSEC PSK TO EAP REPLACEMENT")
+            try:macsec_link.eap_transition(settings)
+            except macsec_link.MacsecRefused as exc:raise Refused(str(exc))
+    else:require("macsecUseEap" not in draft,"MACSEC MODE NOT APPLICABLE")
     previous=info["enabled"]
     old=settings.get("802-1x",{})
     require(not any(k in old for k in EAP_SECRET_FIELDS),"UNEXPECTED STORED SECRET IN SETTINGS // REFRESH")
@@ -574,7 +588,7 @@ def compile_enterprise(settings,draft,*,wifi_key_mgmt="wpa-eap"):
         if wifi:
             replacement=draft.get("replacementSecurity")
             require(replacement in {"open","owe","wpa-psk","sae"},"SELECT EXPLICIT REPLACEMENT WI-FI SECURITY")
-            require(set(settings)<=EAP_CREDENTIAL_GROUPS,"OTHER CREDENTIAL OWNERS REQUIRE ADVANCED EDITOR")
+            require(set(settings)<=eap_groups(settings),"OTHER CREDENTIAL OWNERS REQUIRE ADVANCED EDITOR")
             if replacement in {"wpa-psk","sae"}:valid_password(replacement,draft.get("password"))
             else:require("password" not in draft,"PASSWORD NOT USED FOR THIS SECURITY")
             if replacement=="open":settings.pop("802-11-wireless-security",None)
@@ -589,7 +603,7 @@ def compile_enterprise(settings,draft,*,wifi_key_mgmt="wpa-eap"):
         replacement=previous and method!=info["method"]
         if replacement or wifi and not previous:
             require(draft.get("confirmReplaceSecurity") is True,"CONFIRM REPLACING EXISTING SECURITY METHOD")
-            require(set(settings)<=EAP_CREDENTIAL_GROUPS,"OTHER CREDENTIAL OWNERS REQUIRE ADVANCED EDITOR")
+            require(set(settings)<=eap_groups(settings),"OTHER CREDENTIAL OWNERS REQUIRE ADVANCED EDITOR")
         if wifi and not previous:
             settings["802-11-wireless-security"]={"key-mgmt":GLib.Variant("s",wifi_key_mgmt)}
         # Only an explicitly approved method replacement removes old method
@@ -604,7 +618,7 @@ def compile_enterprise(settings,draft,*,wifi_key_mgmt="wpa-eap"):
                 else:g.pop(nm,None)
         require(eap_text(value(g,"identity","")),"ENTER EAP IDENTITY")
         certificate=method in EAP_CERT_METHODS
-        cert_inputs={"systemCaCerts","domainSuffixMatch","caCertPath","clientCertPath","privateKeyPath","privateKeyPassword"}
+        cert_inputs={"systemCaCerts","domainSuffixMatch","domainMatch","caCertPath","clientCertPath","privateKeyPath","privateKeyPassword"}
         require(certificate or not(set(draft)&cert_inputs),"CERTIFICATE SETTINGS NOT USED BY SELECTED EAP METHOD")
         if certificate:
             if "systemCaCerts" in draft:
@@ -614,6 +628,10 @@ def compile_enterprise(settings,draft,*,wifi_key_mgmt="wpa-eap"):
                 raw=draft["domainSuffixMatch"];require(eap_domain(raw,True),"INVALID SERVER DOMAIN SUFFIX")
                 if raw:g["domain-suffix-match"]=GLib.Variant("s",raw)
                 else:g.pop("domain-suffix-match",None)
+            if "domainMatch" in draft:
+                raw=draft["domainMatch"];require(eap_domain(raw,True),"INVALID SERVER DOMAIN")
+                if raw:g["domain-match"]=GLib.Variant("s",raw)
+                else:g.pop("domain-match",None)
             if "caCertPath" in draft:
                 if draft["caCertPath"]=="":g.pop("ca-cert",None)
                 else:eap_cert_set(g,"ca-cert",draft["caCertPath"])
@@ -881,7 +899,7 @@ def summarize(settings, version, path, active, owner):
             "autoconnect":bool(value(c,"autoconnect",True)),"priority":int(value(c,"autoconnect-priority",0)),
             "ipv4":ip_summary(settings.get("ipv4",{}),4),"ipv6":ip_summary(settings.get("ipv6",{}),6),
             "general":general_summary(settings),"link":link_summary(settings),"securityDetails":security_summary(settings),
-            "proxy":proxy_summary(settings),"dcb":dcb_summary(settings),"ipv4Options":ip_options(settings,"ipv4"),"ipv6Options":ip_options(settings,"ipv6"),"dsl":dsl_link.summary(settings),"ppp":dsl_link.ppp_summary(settings)}
+            "proxy":proxy_summary(settings),"dcb":dcb_summary(settings),"ipv4Options":ip_options(settings,"ipv4"),"ipv6Options":ip_options(settings,"ipv6"),"dsl":dsl_link.summary(settings),"ppp":dsl_link.ppp_summary(settings),"macsec":macsec_link.summary(settings)}
 
 def edit_ip(settings, name, draft, family):
     base={"method","addresses","gateway","dns","ignoreAutoDns"}
@@ -950,7 +968,7 @@ def edit_ip(settings, name, draft, family):
 
 
 def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_devices=(),infiniband_devices=(),virtual_parents=()):
-    require(isinstance(draft,dict) and set(draft)<={"name","autoconnect","priority","ipv4","ipv6","general","link","proxy","dcb","ipv4Options","ipv6Options","dsl","ppp"} and bool(draft),"INVALID PROFILE DRAFT")
+    require(isinstance(draft,dict) and set(draft)<={"name","autoconnect","priority","ipv4","ipv6","general","link","proxy","dcb","ipv4Options","ipv6Options","dsl","ppp","macsec"} and bool(draft),"INVALID PROFILE DRAFT")
     c=settings["connection"]
     if "name" in draft:
         name=draft["name"]
@@ -973,6 +991,14 @@ def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_device
         if "dsl" in draft:dsl_link.edit(settings,draft["dsl"],wired_devices)
         if "ppp" in draft:dsl_link.edit_ppp(settings,draft["ppp"])
     except dsl_link.DslRefused as exc:raise Refused(str(exc))
+    if "macsec" in draft:
+        try:
+            def validate_parent(config,edit):
+                import virtual_link_profile
+                try:virtual_link_profile.validate_parent(config,edit,virtual_parents,{"802-3-ethernet","vlan","bond","bridge","team"},False)
+                except virtual_link_profile.VirtualLinkRefused as exc:raise macsec_link.MacsecRefused(str(exc))
+            macsec_link.stage_edit(settings,draft["macsec"],validate_parent)
+        except macsec_link.MacsecRefused as exc:raise Refused(str(exc))
     for family in (4,6):
         key="ipv"+str(family)
         if key+"Options" in draft:edit_ip_options(settings,key,draft[key+"Options"])
@@ -981,6 +1007,7 @@ def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_device
         connection=NM.SimpleConnection.new_from_dbus(variant)
         require(connection.verify(),"NETWORKMANAGER VALIDATION REFUSED")
         if "password" in draft.get("dsl",{}):require(connection.verify_secrets(),"NETWORKMANAGER REJECTED PPPoE SECRET")
+        if "cak" in draft.get("macsec",{}):require(connection.verify_secrets(),"NETWORKMANAGER REJECTED MACSEC CAK")
     except GLib.Error:
         raise Refused("NETWORKMANAGER VALIDATION REFUSED")
     return variant
@@ -1505,7 +1532,7 @@ def execute(request, backend):
             keys=("id","path","owner","version","name","type","trashState","trashCanRestore","trashCanBurn")
             return {"ok":True,"trashedProfiles":[{k:r[k] for k in keys} for r in trashed],"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner}
         return {"ok":True,"profiles":profiles,"trashedProfiles":trashed,"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner,"devices":backend.devices() if action=="list" and request["type"]=="wifi" else getattr(backend,"ethernet_devices",lambda:[])() if action=="list" and request["type"] in {"ethernet","dsl",*CONTROLLER_TYPES} else getattr(backend,"infiniband_devices",lambda:[])() if action=="list" and request["type"]=="infiniband" else [],
-                "parentChoices":virtual_parent_choices(backend,paths,active) if action=="list" and request["type"] in {"ip-tunnel","vlan"} else [],
+                "parentChoices":virtual_parent_choices(backend,paths,active) if action=="list" and request["type"] in {"ip-tunnel","vlan","macsec"} else [],
                 "vpnProfiles":unique_vpn_candidates(vpn_profiles),
                 "firewallZones":getattr(backend,"firewall_zones",lambda:[])()}
     if action=="create-hidden":
@@ -1571,6 +1598,7 @@ def execute(request, backend):
         actual=actual_settings.get("802-1x",{})
         require(set(actual)==set(expected_group) and all(actual[key]==want for key,want in expected_group.items()),
                 "ENTERPRISE PROFILE READBACK DIFFERS // REFRESH")
+        if row["type"]=="macsec":require(actual_settings.get("macsec")==expected_settings.get("macsec"),"MACSEC EAP READBACK DIFFERS // REFRESH")
         return {"ok":True,"profile":saved,"notice":"ENTERPRISE PROFILE SAVED // NEXT MANUAL CONNECTION; STORED SECRETS NOT READ BACK"}
     if action=="password":
         variant=compile_password(settings,request["password"])
@@ -1625,10 +1653,12 @@ def execute(request, backend):
         try: controller_link.controller_rename_guard(settings,link["interfaceName"],controller_snapshots(backend,paths,active))
         except controller_link.MemberRefused as e:raise Refused(str(e))
     virtual_edit=row["type"] in {"ip-tunnel","vlan"} and "link" in draft
-    virtual_parents=virtual_parent_choices(backend,paths,active) if virtual_edit and isinstance(link,dict) and link.get("parent") else []
+    macsec_draft=draft.get("macsec",{})
+    virtual_parents=virtual_parent_choices(backend,paths,active) if (virtual_edit and isinstance(link,dict) and link.get("parent")) or (isinstance(macsec_draft,dict) and "parent" in macsec_draft) else []
     variant=compile_edit(settings,draft,vpn_ids,zones,wifi_devices=wifi_devices,wired_devices=wired_devices,infiniband_devices=ib_devices,virtual_parents=virtual_parents)
     expected_virtual=virtual_link.summary(settings) if virtual_edit else None
     expected_bridge=bridge_link.summary(settings) if row["type"]=="bridge" and "link" in draft else None
+    expected_macsec=groups(NM.SimpleConnection.new_from_dbus(variant).to_dbus(NM.ConnectionSerializationFlags.WITH_NON_SECRET)) if "macsec" in draft else None
     expected_ib=ib_link.summary(settings) if ib_edit else None
     expected_bond=bond_link.summary(settings) if row["type"]=="bond" and "link" in draft else None
     expected_wired= wired_link.summary(settings) if wired_edit else None
@@ -1638,7 +1668,7 @@ def execute(request, backend):
     expected_ip={key:ip_summary(settings[key],family) for family in (4,6) if (key:="ipv"+str(family)) in draft}
     expected_dsl=dsl_link.summary(settings) if "dsl" in draft else None
     expected_ppp=dsl_link.ppp_summary(settings) if "ppp" in draft else None
-    if isinstance(draft.get("dsl"),dict) and "password" in draft["dsl"]:
+    if row["type"]=="macsec" or isinstance(draft.get("dsl"),dict) and "password" in draft["dsl"]:
         # NM GetSettings deliberately excludes secrets. Persist requested
         # replacement, then verify exact nonsecret state and changed receipt.
         backend.update_enterprise(path,version,variant)
@@ -1655,6 +1685,9 @@ def execute(request, backend):
             require(saved["dcb"]==expected_dcb,"DCB READBACK DIFFERS // REFRESH")
         elif key=="proxy":
             require(proxy_raw_projection(current)==expected_proxy,"PROXY READBACK DIFFERS // REFRESH")
+        elif key=="macsec":
+            actual=groups(NM.SimpleConnection.new_from_dbus(encode(current)).to_dbus(NM.ConnectionSerializationFlags.WITH_NON_SECRET))
+            require(actual.get("macsec")==expected_macsec.get("macsec") and actual.get("802-1x")==expected_macsec.get("802-1x") and value(actual["connection"],"interface-name")==value(expected_macsec["connection"],"interface-name"),"MACSEC READBACK DIFFERS // REFRESH")
         elif key=="dsl":
             require(saved["dsl"]==expected_dsl,"DSL READBACK DIFFERS // REFRESH")
         elif key=="ppp":

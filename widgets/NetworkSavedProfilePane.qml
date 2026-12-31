@@ -164,9 +164,9 @@ Item {
             visible:!pane.creatingProfile&&!pane.trashMode&&!pane.selected&&!pane.creatingHidden;clip:true;spacing:4;model:pane.filteredProfiles()
             delegate:Row{
                 id:savedRow;required property var modelData;required property int index
-                width:list.width;height:32;spacing:4
-                NetworkFavoriteButton{objectName:"networkSavedFavorite_"+savedRow.index;favoriteStore:pane.favoriteStore;favoriteKey:pane.owner.profiles.filter(r=>r.id===savedRow.modelData.id).length===1?FavoritePolicy.profileKey(savedRow.modelData.id):"";motionActive:list.visible&&savedRow.y+savedRow.height>list.contentY&&savedRow.y<list.contentY+list.height}
-                ModeButton{objectName:"networkSavedProfile_"+savedRow.index;width:Math.max(0,parent.width-46);height:32;textOnly:true;bordered:true
+                width:list.width;height:32;spacing:2
+                NetworkFavoriteButton{id:savedFavorite;objectName:"networkSavedFavorite_"+savedRow.index;favoriteStore:pane.favoriteStore;favoriteKey:pane.owner.profiles.filter(r=>r.id===savedRow.modelData.id).length===1?FavoritePolicy.profileKey(savedRow.modelData.id):"";motionActive:list.visible&&savedRow.y+savedRow.height>list.contentY&&savedRow.y<list.contentY+list.height}
+                ModeButton{objectName:"networkSavedProfile_"+savedRow.index;width:Math.max(0,parent.width-savedFavorite.width-parent.spacing-12);height:32;textOnly:true;bordered:true
                     labelText:savedRow.modelData.name+"  //  "+(savedRow.modelData.accessPoint?"HOTSPOT / ":"")+(savedRow.modelData.active?"ACTIVE":savedRow.modelData.security)
                     interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown;onTriggered:pane.select(savedRow.modelData)}
             }

@@ -30,7 +30,8 @@ ShellRoot{
         if(!store.canEdit)return;
         if(h.cold){if(h.stage===0){const b=get("networkMode_last-used");if(!b)return;if(!h.check(store.storageState==="ready"&&store.favoriteKeys.length===2&&click(b),"cold existing favorites owner exact two entries"))return;h.stage=4;return;}}
         if(h.stage===0){const b=get("networkDeviceFavorite_0");if(!b)return;const g=find(b,"favoriteEntryStarGlyph");if(!g)return;
-            if(!h.check(!b.favorite&&b.interactive&&g.text==="✧"&&get("networkDeviceName_0").mapToItem(b,0,0).x>=b.width&&get("networkDeviceName_0").width>0&&h.click(b)&&b.favorite&&g.text==="✦"&&h.otherActions===0,"actual canonical hollow/filled star, saved UUID toggle only"))return;
+            b.parent.grabToImage(result=>result.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/network-star-row.png"));
+            if(!h.check(!b.favorite&&b.interactive&&g.text==="✧"&&b.x===1&&b.width===22&&b.height===30&&g.font.pixelSize===19&&get("networkDeviceName_0").mapToItem(b,0,0).x===24&&get("networkDeviceName_0").width>0&&h.click(b)&&b.favorite&&g.text==="✦"&&h.otherActions===0,"actual canonical hollow/filled star, saved UUID toggle only"))return;
             h.stage=1;return;}
         if(h.stage===1){const b=get("networkDeviceFavorite_1");if(!b)return;
             if(!h.check(b.interactive&&click(b)&&b.favorite&&store.favoriteKeys.length===2,"actual unsaved Wi-Fi logical favorite without activation"))return;
@@ -41,7 +42,8 @@ ShellRoot{
         if(h.stage===4){const hist=get("networkMemoryHistory"),fav=get("networkMemoryFavorites"),r=get("networkExtraProfile_0");if(!hist||!fav||!r)return;
             if(!h.check(hist.labelText==="History"&&fav.labelText==="Favorites"&&hist.selected&&r.text.includes("History fixture")&&r.text.includes("LAST USED")&&h.reads===1&&click(fav),"History exact activation vs Favorites explicit tab"))return;h.stage=5;return;}
         if(h.stage===5){const a=get("networkExtraProfile_0"),b=get("networkExtraProfile_1");if(!a||!b)return;
-            if(!h.check(window.favoritesMode&&get("networkMemoryFavorites").selected&&b.text.includes("Saved fixture")&&a.text.includes("Unsaved fixture")&&get("networkExtraProfileGear_1")&&!get("networkExtraProfileGear_0")&&h.reads===2&&h.otherActions===0,"Never-used saved favorite exact gear plus unsaved observation, no history inference"))return;
+            const star=get("networkExtraFavorite_1"),gear=get("networkExtraProfileGear_1");if(!star||!gear)return;
+            if(!h.check(star.width===22&&b.mapToItem(star,0,0).x===24&&b.mapToItem(gear,0,0).x+b.width<=0&&window.favoritesMode&&get("networkMemoryFavorites").selected&&b.text.includes("Saved fixture")&&a.text.includes("Unsaved fixture")&&get("networkExtraProfileGear_1")&&!get("networkExtraProfileGear_0")&&h.reads===2&&h.otherActions===0,"Never-used saved favorite exact gear plus unsaved observation, no history inference"))return;
             if(h.cold){if(!h.check(click(get("networkExtraFavorite_0")),"explicit remove favorite"))return;h.stage=6;return;}
             console.info("NETWORK_FAVORITES_PASS");Qt.quit();}
         if(h.stage===6){if(store.busy)return;if(!h.check(store.favoriteKeys.length===1&&window.displayExtraProfiles.length===1&&h.otherActions===0,"cold remove updates exact same favorites owner only"))return;console.info("NETWORK_FAVORITES_COLD_PASS");Qt.quit();}

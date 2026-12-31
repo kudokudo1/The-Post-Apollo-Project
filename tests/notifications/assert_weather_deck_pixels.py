@@ -16,16 +16,16 @@ out=Path(sys.argv[1])
 root=Path(__file__).resolve().parents[2]
 art=ET.parse(root/"BUILD/assets/weather/w1-candidates/wind.svg")
 glyph=next(e for e in art.iter() if e.get("id")=="original-glyph-1")
-assert glyph.get("fill").lower()=="#80db46", "wind glyph ink changed; update paired readout deliberately"
+assert glyph.get("fill").lower()=="#80db46", "recovered wind glyph itself must remain unchanged"
 
 for name in ("weather-hub-normal.png","weather-hub-compact.png","weather-hub-compact-24h.png"):
     im=Image.open(out/name);w,h=im.size
     assert counts(out/name,(0,0,min(72,w),88),blue)>30,name
     assert counts(out/name,(w-88,0,w,88),warm)>6,name
     assert counts(out/name,(0,88,min(72,w),h),green)>20,name
-    def wind_ink(r,g,b): return abs(r-128)<=15 and abs(g-219)<=15 and abs(b-70)<=15
-    assert counts(out/name,(0,90,min(60,w),145),wind_ink)>4,(name,"wind label")
-    assert counts(out/name,(50,220,min(130,w),310),wind_ink)>4,(name,"PM labels")
+    def aqi_moderate_ink(r,g,b): return abs(r-242)<=15 and abs(g-190)<=15 and abs(b-78)<=15
+    assert counts(out/name,(0,90,min(60,w),145),aqi_moderate_ink)>4,(name,"wind label status")
+    assert counts(out/name,(50,220,min(130,w),310),aqi_moderate_ink)>4,(name,"PM label status")
     # Six actual distinct lower panels, each with its own warm forecast
     # temperature text. Their strip sits immediately above the receipt footer.
     for i in range(6):

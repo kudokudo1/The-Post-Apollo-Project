@@ -9,6 +9,15 @@ function fresh(timestampMs, nowMs) {
            && now >= timestamp - 300000 && now - timestamp <= 3600000;
 }
 
+// EARTH / AIR's existing semantic AQI status palette. A report uses the
+// observed AQI category, never infers air status from wind or PM alone.
+function aqiStatusColor(value) {
+    if(value===null||value===undefined||String(value).trim()==="")return "white";
+    const reading=Number(value);
+    if(!isFinite(reading)||reading<0||reading>500)return "white";
+    return reading<=50?"cyan":reading<=100?"yellow":reading<=150?"orange":"red";
+}
+
 // The service reports Fahrenheit. Convert only for presentation, so the
 // alternate dock mode does not introduce another network fetch.
 function formatTemperature(fahrenheit, isFresh, useCelsius) {

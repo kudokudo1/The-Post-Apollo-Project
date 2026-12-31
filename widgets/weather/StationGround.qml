@@ -9,6 +9,7 @@ import "../../services/weather/CoopsCoastalPolicy.js" as CoastalPolicy
 import "StationGroundPollenPolicy.js" as PollenDetails
 import "StationGroundEnvironmentPolicy.js" as EnvironmentPolicy
 import "../../services/weather/WeatherRuntimePolicy.js" as RuntimePolicy
+import "../../services/weather/WeatherDockPolicy.js" as WeatherDockPolicy
 import "WeatherRelationshipPolicy.js" as RelationshipPolicy
 
 Rectangle {
@@ -680,16 +681,8 @@ Rectangle {
         Math.max(0, Math.min(1, carbonMonoxideAqiValue / 500))
 
     function aqiSeverityColor(value) {
-        const reading = Number(value);
-        if (!isFinite(reading) || reading < 0 || reading > 500)
-            return Colors.white;
-        if (reading <= 50)
-            return Colors.cyan;
-        if (reading <= 100)
-            return Colors.yellow;
-        if (reading <= 150)
-            return Colors.orange;
-        return Colors.red;
+        const tone=WeatherDockPolicy.aqiStatusColor(value);
+        return ({white:Colors.white,cyan:Colors.cyan,yellow:Colors.yellow,orange:Colors.orange,red:Colors.red})[tone];
     }
 
     readonly property color aqiColor: aqiReady

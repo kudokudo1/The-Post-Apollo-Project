@@ -22,7 +22,7 @@ function forecastRows(text,allowAirQuality=false) {
         const temp=number(row.temperatureF,-120,140),code=number(row.weatherCode,100,399,true);
         if(temp===null&&code===null)return [];
         prior=row.date+row.time;
-        out.push({date:row.date,time:row.time,condition:label(row.condition),temperatureF:temp,weatherCode:code,humidity:number(row.humidity,0,100),aqi:allowAirQuality?number(row.aqi,0,500):null,cloudCover:number(row.cloudCover,0,100),uvIndex:number(row.uvIndex,0,20),solar:choice(row.solar,["day","dawn","dusk","night"]),moonPhase:choice(row.moonPhase,["new","waxing-crescent","first-quarter","waxing-gibbous","full","waning-gibbous","last-quarter","waning-crescent"])});
+        out.push({date:row.date,time:row.time,condition:label(row.condition),temperatureF:temp,weatherCode:code,humidity:number(row.humidity,0,100),rainChance:number(row.rainChance,0,100),aqi:allowAirQuality?number(row.aqi,0,500):null,cloudCover:number(row.cloudCover,0,100),uvIndex:number(row.uvIndex,0,20),solar:choice(row.solar,["day","dawn","dusk","night"]),moonPhase:choice(row.moonPhase,["new","waxing-crescent","first-quarter","waxing-gibbous","full","waning-gibbous","last-quarter","waning-crescent"])});
     }
     return out;
 }

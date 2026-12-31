@@ -17,6 +17,7 @@ Item {
     readonly property bool weather:snapshot?.kind==="weather"
     readonly property var forecasts:weather?(snapshot.forecasts??[]):[]
     readonly property bool hasForecastAqi:forecasts.some(r=>r.aqi!==null&&r.aqi!==undefined)
+    readonly property bool hasForecastRainChance:forecasts.some(r=>validHumidity(r.rainChance))
     readonly property bool hasForecastHumidity:forecasts.some(r=>validHumidity(r.humidity))
     function validHumidity(value){return typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=100;}
     readonly property bool valid:weather||snapshot?.kind==="aqi"
@@ -24,9 +25,9 @@ Item {
     readonly property real groupHeight:Math.max(iconSize+4,weather?(compact?132:145):(compact?74:82),aqiReadouts.implicitHeight+6,gasColumn.visible?gasColumn.implicitHeight+6:0)
     readonly property real temperaturePairHeight:Math.max(iconSize,compact?64:72)
     readonly property int detailSize:compact?15:17
-    // Match Station EARTH / AIR's real AQI status, not the wind icon's ink.
-    // The wind and PM values remain independent measurements; only their
-    // related labels inherit the status accent.
+    // The AQI status alone reflects Station EARTH / AIR's real category.
+    // Wind and particulate labels use green; gas identities use red while
+    // their independent measured values retain cyan.
     readonly property color aqiInk:aqiStatusInk(snapshot?.aqi)
     function aqiStatusInk(value){return ({white:Colors.white,cyan:Colors.cyan,yellow:Colors.yellow,orange:Colors.orange,red:Colors.red})[Dock.aqiStatusColor(value)];}
     readonly property var gases:weather?[
@@ -66,7 +67,7 @@ Item {
         const label=type==="PM10"?"10":"2.5";
         // The underline joins the actual particulate-class label; the gap
         // and structural separator start only after that complete label.
-        return "<u><font color='"+aqiInk+"'>PM</font><font color='"+Colors.white+"'>"+label+"</font></u>"
+        return "<u><font color='"+Colors.green+"'>PM</font><font color='"+Colors.white+"'>"+label+"</font></u>"
             +(type==="PM10"?"&nbsp;":"")+"<font color='"+Colors.white+"'>&nbsp;&nbsp;//&nbsp;&nbsp;</font>"
             +telemetryText(readingText(value,1,""))+(value===null||value===undefined?"":" "+concentrationUnitMarkup());
     }
@@ -149,20 +150,10 @@ Item {
         Column{
             objectName:"weatherNotificationDetailGroup"
             visible:root.weather;width:parent.width;spacing:3
-            Row{
-                width:parent.width;spacing:4
-                GohuText{
-                    objectName:"weatherNotificationWindArrow";visible:root.windBearing!==null
-                    text:"↑";font.pixelSize:root.detailSize+2;color:root.aqiInk
-                    rotation:visible?root.windBearing:0;anchors.verticalCenter:parent.verticalCenter
-                    Accessible.name:root.weather?"Wind from "+root.snapshot.direction:""
-                }
-                GohuText{objectName:"weatherNotificationWind";documentSelectionValue:root.weather?"WIND "+root.snapshot.direction+" "+root.readingText(root.snapshot.wind,0," mph"):"";textFormat:Text.StyledText;text:root.weather?"<font color='"+root.aqiInk+"'>WIND</font> "+root.telemetryText(root.snapshot.direction+" ")+root.readingMarkup(root.snapshot.wind,0," mph"):"";font.pixelSize:root.detailSize;color:Colors.cyan}
-            }
             GohuText{
-                objectName:"weatherNotificationHumidity";width:parent.width
+                objectName:"weatherNotificationHumidity";x:directionArrow.visible?directionArrow.width+4:0;width:parent.width-x
                 documentSelectionValue:root.weather?"HUMIDITY "+root.readingText(root.snapshot.humidity,0,"%"):""
-                textFormat:Text.StyledText;text:root.weather?"HUMIDITY "+root.readingMarkup(root.snapshot.humidity,0,"%"):""
+                textFormat:Text.StyledText;text:root.weather?"<font color='"+Colors.blue+"'>HUMIDITY</font> "+root.readingMarkup(root.snapshot.humidity,0,"%"):""
                 font.pixelSize:root.detailSize;color:Colors.cyan
             }
             WeatherDataMeter{
@@ -172,19 +163,50 @@ Item {
                 fraction:observed?root.snapshot.humidity/100:0
                 fillObjectName:"weatherNotificationHumidityFill"
             }
+            Row{
+                width:parent.width;spacing:4
+                GohuText{
+                    id:directionArrow;objectName:"weatherNotificationWindArrow";visible:root.windBearing!==null
+                    text:"↑";font.pixelSize:root.detailSize+2;color:root.aqiInk
+                    rotation:visible?root.windBearing:0;anchors.verticalCenter:parent.verticalCenter
+                    Accessible.name:root.weather?"Wind from "+root.snapshot.direction:""
+                }
+                GohuText{objectName:"weatherNotificationWind";documentSelectionValue:root.weather?"WIND "+root.snapshot.direction+" "+root.readingText(root.snapshot.wind,0," mph"):"";textFormat:Text.StyledText;text:root.weather?"<font color='"+Colors.green+"'>WIND</font> "+root.telemetryText(root.snapshot.direction+" ")+root.readingMarkup(root.snapshot.wind,0," mph"):"";font.pixelSize:root.detailSize;color:Colors.cyan}
+            }
         }
         Rectangle{visible:root.weather;width:parent.width;height:1;color:Colors.cyan;opacity:.38}
         Item{
             width:parent.width;height:root.groupHeight;visible:root.valid
-            Image{
-                id:wind;objectName:"weatherNotificationAirIcon";anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter;width:root.iconSize;height:width
-                source:Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/wind.svg");sourceSize:Qt.size(144,128);fillMode:Image.PreserveAspectFit;asynchronous:true
-            }
             Column{
                 id:aqiReadouts
-                anchors.left:wind.right;anchors.leftMargin:5;anchors.right:root.hasGasReadings?gasColumn.left:parent.right;anchors.rightMargin:root.hasGasReadings?5:4;anchors.verticalCenter:parent.verticalCenter;spacing:1
-                GohuText{objectName:"weatherNotificationAqi";width:parent.width;text:root.valid?"US AQI "+root.readingText(root.snapshot.aqi,0,""):"";font.pixelSize:root.compact?25:29;color:root.aqiInk;elide:Text.ElideRight}
-                GohuText{objectName:"weatherNotificationAqiStatus";width:parent.width;text:root.valid?(root.snapshot.aqi===null?"AIR QUALITY UNAVAILABLE":root.snapshot.aqiLabel||"AIR QUALITY OBSERVED"):"";font.pixelSize:root.detailSize;color:root.aqiInk;elide:Text.ElideRight}
+                anchors.left:parent.left;anchors.right:root.hasGasReadings?gasColumn.left:parent.right;anchors.rightMargin:root.hasGasReadings?5:0;anchors.verticalCenter:parent.verticalCenter;spacing:1
+                Item{
+                    id:aqiBadge;objectName:"weatherNotificationAqiBadge"
+                    width:root.hasGasReadings?Math.min(parent.width,currentGroup.width):parent.width
+                    height:aqiHeading.implicitHeight+2+root.iconSize
+                    GohuText{
+                        id:aqiHeading;objectName:"weatherNotificationAqiHeading"
+                        width:parent.width;text:"US AQI";horizontalAlignment:Text.AlignHCenter
+                        font.pixelSize:root.compact?13:14;color:Colors.cyan
+                    }
+                    Item{
+                        anchors.top:aqiHeading.bottom;anchors.topMargin:2
+                        width:parent.width;height:root.iconSize
+                        Image{
+                            id:wind;objectName:"weatherNotificationAirIcon"
+                            width:root.iconSize;height:width;anchors.verticalCenter:parent.verticalCenter
+                            x:Math.max(0,(parent.width-width-3-aqiNumber.width)/2)
+                            source:Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/wind.svg");sourceSize:Qt.size(144,128);fillMode:Image.PreserveAspectFit;asynchronous:true
+                        }
+                        GohuText{
+                            id:aqiNumber;objectName:"weatherNotificationAqi"
+                            anchors.left:wind.right;anchors.leftMargin:3;anchors.verticalCenter:parent.verticalCenter
+                            text:root.valid?root.readingText(root.snapshot.aqi,0,""):"";font.pixelSize:root.compact?32:36
+                            color:root.snapshot?.aqi===null?Colors.white:Colors.green
+                        }
+                    }
+                }
+                GohuText{objectName:"weatherNotificationAqiStatus";width:aqiBadge.width;text:root.valid?(root.snapshot.aqi===null?"AIR QUALITY UNAVAILABLE":root.snapshot.aqiLabel||"AIR QUALITY OBSERVED"):"";font.pixelSize:root.detailSize;color:root.aqiInk;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight}
                 GohuText{
                     objectName:"weatherNotificationPM25";width:parent.width;visible:root.weather
                     documentSelectionValue:root.weather?root.pollutantReading("PM2.5",root.snapshot.pm25):""
@@ -205,11 +227,11 @@ Item {
             Column{
                 id:gasColumn;objectName:"weatherNotificationGasColumn"
                 visible:root.hasGasReadings
-                anchors.right:parent.right;anchors.rightMargin:4;anchors.verticalCenter:parent.verticalCenter
-                width:Math.max(82,Math.min(root.compact?104:116,parent.width*.29));spacing:2
+                x:feelsGroup.x+(feelsGroup.width-width)/2;anchors.verticalCenter:parent.verticalCenter
+                width:Math.max(90,Math.min(root.compact?118:140,parent.width*.34));spacing:2
                 GohuText{
                     width:parent.width;documentSelectionValue:"µg/m³";textFormat:Text.StyledText;text:root.concentrationUnitMarkup()
-                    font.pixelSize:root.compact?10:11;color:Colors.cyan
+                    font.pixelSize:root.compact?12:13;color:Colors.cyan
                 }
                 Repeater{
                     model:root.gases
@@ -217,8 +239,8 @@ Item {
                         required property var modelData;required property int index
                         objectName:"weatherNotificationGas_"+index;width:gasColumn.width
                         documentSelectionValue:modelData.name+" "+root.readingText(modelData.value,1,"")
-                        textFormat:Text.StyledText;text:"<font color='"+root.aqiInk+"'>"+modelData.name+"</font> "+root.telemetryText(root.readingText(modelData.value,1,""))
-                        font.pixelSize:root.compact?11:12;fontSizeMode:Text.Fit;minimumPixelSize:9;color:Colors.cyan;elide:Text.ElideRight
+                        textFormat:Text.StyledText;text:"<font color='"+Colors.red+"'>"+modelData.name+"</font> "+root.telemetryText(root.readingText(modelData.value,1,""))
+                        font.pixelSize:root.detailSize;fontSizeMode:Text.Fit;minimumPixelSize:12;color:Colors.cyan;elide:Text.ElideRight
                     }
                 }
             }
@@ -238,7 +260,7 @@ Item {
                         required property int index
                         objectName:"weatherNotificationForecast_"+index
                         width:ForecastRail.cellWidth(root.width,3,Math.max(1,root.forecasts.length))
-                        height:(root.hasForecastAqi?108:98)+(root.hasForecastHumidity?10:0)
+                        height:(root.hasForecastAqi?108:98)+(root.hasForecastHumidity?16:0)+(root.hasForecastRainChance?11:0)
                         Rectangle{
                             objectName:"weatherForecastDivider_"+index;visible:index>0
                             x:-2;y:2;width:1;height:Math.max(0,parent.height-4);color:Colors.cyan;opacity:.45
@@ -247,7 +269,7 @@ Item {
                         readonly property var cycle:({solar:modelData.solar,moonPhase:modelData.moonPhase})
                         readonly property string artworkMode:Cycle.artworkFor(forecastState,cycle)
                         Column{
-                            anchors.fill:parent;anchors.margins:3;anchors.bottomMargin:root.hasForecastHumidity?13:3;spacing:root.hasForecastAqi?0:1
+                            anchors.fill:parent;anchors.margins:3;spacing:root.hasForecastAqi?0:1
                             GohuText{objectName:"weatherForecastDate_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:WeatherData.forecastDateLabel(modelData.date);textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue,"",true);font.pixelSize:11;color:Colors.cyan;elide:Text.ElideRight}
                             GohuText{objectName:"weatherForecastTime_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:WeatherData.hourLabel(modelData.time,root.use24Hour);textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:11;fontSizeMode:Text.Fit;minimumPixelSize:8;color:Colors.cyan;elide:Text.ElideRight}
                             Item{
@@ -257,21 +279,37 @@ Item {
                                 GohuText{anchors.centerIn:parent;visible:!forecastArt.available&&forecastCard.artworkMode==="weather";text:forecastCard.forecastState.icon;color:Colors.white;font.pixelSize:20}
                             }
                             GohuText{objectName:"weatherForecastTemperature_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:root.readingText(modelData.temperatureF,0,"°F");textFormat:Text.StyledText;text:root.readingMarkup(modelData.temperatureF,0,"°F");font.pixelSize:16;color:Colors.orange}
+                            Item{
+                                width:parent.width;height:root.hasForecastRainChance?11:0
+                                visible:root.hasForecastRainChance
+                                WeatherDataMeter{
+                                    objectName:"weatherForecastRainTrack_"+index
+                                    visible:root.validHumidity(modelData.rainChance)
+                                    anchors.left:parent.left;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
+                                    height:9;fraction:visible?modelData.rainChance/100:0;fillColor:Colors.blue
+                                    fillObjectName:"weatherForecastRainFill_"+index
+                                    Accessible.name:visible?"Rain chance "+root.readingText(modelData.rainChance,0,"%"):""
+                                }
+                            }
+                            Item{
+                                width:parent.width;height:root.hasForecastHumidity?11:0
+                                visible:root.hasForecastHumidity
+                                WeatherDataMeter{
+                                    id:forecastHumidityTrack;objectName:"weatherForecastHumidityTrack_"+index
+                                    visible:root.validHumidity(modelData.humidity)
+                                    anchors.left:parent.left;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
+                                    height:9;fraction:visible?modelData.humidity/100:0
+                                    fillObjectName:"weatherForecastHumidityFill_"+index
+                                    Accessible.name:visible?"Humidity "+root.readingText(modelData.humidity,0,"%"):""
+                                }
+                            }
                             GohuText{
                                 objectName:"weatherForecastAqi_"+index;width:parent.width;visible:modelData.aqi!==null&&modelData.aqi!==undefined
                                 horizontalAlignment:Text.AlignHCenter;text:visible?"AQI "+root.readingText(modelData.aqi,0,""):""
                                 font.pixelSize:10;color:root.aqiStatusInk(modelData.aqi);elide:Text.ElideRight
                             }
                         }
-                        WeatherDataMeter{
-                            id:forecastHumidityTrack;objectName:"weatherForecastHumidityTrack_"+index
-                            visible:root.validHumidity(modelData.humidity)
-                            anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
-                            anchors.leftMargin:3;anchors.rightMargin:3;anchors.bottomMargin:3
-                            height:9;fraction:visible?modelData.humidity/100:0
-                            fillObjectName:"weatherForecastHumidityFill_"+index
-                            Accessible.name:visible?"Humidity "+root.readingText(modelData.humidity,0,"%"):""
-                        }
+
                     }
                 }
             }

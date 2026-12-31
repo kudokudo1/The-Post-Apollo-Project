@@ -91,7 +91,7 @@ PanelWindow {
         return SystemPresentation.describe(e.sourceId,e.category,e.context,e.metrics);
     }
     readonly property int systemExtraHeight:SystemPresentation.popupExtraHeight(topSystem)
-    readonly property int weatherExtraHeight: topWeather?.kind==="weather"?308+(topWeather.forecasts.length>0?122:0):topWeather?.kind==="aqi"?50:0
+    readonly property int weatherExtraHeight: topWeather?.kind==="weather"?340+(topWeather.forecasts.length>0?128+(topWeather.forecasts.some(r=>r.rainChance!==null&&r.rainChance!==undefined)?11:0):0):topWeather?.kind==="aqi"?80:0
 
     // New popups are pointer-click-through for their first 750ms, avoiding
     // immediate interception of a click in progress beneath their position.

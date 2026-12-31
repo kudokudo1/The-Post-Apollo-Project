@@ -85,7 +85,7 @@ Scope {
         const forecastAir=WeatherReportPolicy.matchAirQualityForecast(weatherService,now,WeatherReportPolicy.forecastRows(weatherService,now));
         const forecasts=forecastAir.rows.map(row=>{
             const state=WeatherCyclePolicy.forecast(row.date,row.sourceTime,weatherService.dailyForecast);
-            return {date:row.date,time:row.time,condition:row.condition,temperatureF:row.temperatureF,weatherCode:row.weatherCode,humidity:row.humidity,cloudCover:row.cloudCover,uvIndex:row.uvIndex,solar:state.solar,moonPhase:state.moonPhase,aqi:row.aqi??null};
+            return {date:row.date,time:row.time,condition:row.condition,temperatureF:row.temperatureF,weatherCode:row.weatherCode,humidity:row.humidity,rainChance:row.rainChance,cloudCover:row.cloudCover,uvIndex:row.uvIndex,solar:state.solar,moonPhase:state.moonPhase,aqi:row.aqi??null};
         });
         const payload={
             "id": id,

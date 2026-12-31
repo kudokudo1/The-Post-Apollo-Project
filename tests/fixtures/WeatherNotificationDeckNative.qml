@@ -95,20 +95,29 @@ ShellRoot {
     function check(i,kind){
         const wind=e(i,"weatherNotificationAirIcon"),aqi=e(i,"weatherNotificationAqi");
         if(!i||!wind||wind.status!==Image.Ready||!aqi)return false;
-        if(kind==="aqi")return aqi.text==="US AQI 170"&&wind.width>=38&&aqi.color===Components.Colors.red;
+        if(kind==="aqi")return aqi.text==="170"&&wind.width>=38&&aqi.color===Components.Colors.green&&e(i,"weatherNotificationAqiStatus").color===Components.Colors.red;
         const art=e(i,"weatherNotificationConditionArtwork"),therm=e(i,"weatherNotificationThermometer"),condition=e(i,"weatherNotificationCondition"),temp=e(i,"weatherNotificationTemperature");
         const humid=e(i,"weatherNotificationHumidity"),track=e(i,"weatherNotificationHumidityTrack"),fill=e(i,"weatherNotificationHumidityFill");
         if(!art?.available||!therm?.available||!temp||!humid||!track||!fill)return false;
         const windReading=e(i,"weatherNotificationWind"),arrow=e(i,"weatherNotificationWindArrow");
         if(!arrow?.visible||arrow.rotation!==315||arrow.text!=="↑")return false;
-        if(aqi.color!==Components.Colors.yellow||e(i,"weatherNotificationAqiStatus").color!==Components.Colors.yellow||!windReading.text.startsWith("<font color='"+Components.Colors.yellow+"'>WIND</font>")||windReading.documentSelectionValue!=="WIND NW 12 mph"||windReading.color!==Components.Colors.cyan)return false;
+        if(aqi.color!==Components.Colors.green||e(i,"weatherNotificationAqiStatus").color!==Components.Colors.yellow||!windReading.text.startsWith("<font color='"+Components.Colors.green+"'>WIND</font>")||windReading.documentSelectionValue!=="WIND NW 12 mph"||windReading.color!==Components.Colors.cyan)return false;
         const pm25=e(i,"weatherNotificationPM25"),pm10=e(i,"weatherNotificationPM10");
         if(!pm25||!pm10||pm25.truncated||pm10.truncated
            ||pm25.documentSelectionValue!=="PM2.5  //  14.3 µg/m³"||pm10.documentSelectionValue!=="PM10   //  28.4 µg/m³"
            ||!pm25.text.includes("2.5</font></u><font color='"+Components.Colors.white+"'>&nbsp;&nbsp;//&nbsp;&nbsp;</font>14")||!pm10.text.includes("10</font></u>&nbsp;<font color='"+Components.Colors.white+"'>&nbsp;&nbsp;//&nbsp;&nbsp;</font>28")
-           ||!pm25.text.startsWith("<u><font color='"+Components.Colors.yellow+"'>PM</font>")||!pm10.text.startsWith("<u><font color='"+Components.Colors.yellow+"'>PM</font>")
+           ||!pm25.text.startsWith("<u><font color='"+Components.Colors.green+"'>PM</font>")||!pm10.text.startsWith("<u><font color='"+Components.Colors.green+"'>PM</font>")
            ||!pm25.text.endsWith("3 "+i.concentrationUnitMarkup())||!pm10.text.endsWith("4 "+i.concentrationUnitMarkup())
            ||i.concentrationUnitMarkup()!=="<font color='"+Components.Colors.green+"'>µg</font><font color='"+Components.Colors.white+"'>/</font><font color='"+Components.Colors.green+"'>m</font><font color='"+Components.Colors.white+"'>³</font>"||pm25.color!==Components.Colors.cyan||pm10.color!==Components.Colors.cyan)return false;
+        const heading=e(i,"weatherNotificationAqiHeading"),badge=e(i,"weatherNotificationAqiBadge");
+        const gas=e(i,"weatherNotificationGasColumn"),feelsGroup=e(i,"weatherNotificationFeelsLikeGroup");
+        if(!heading||heading.text!=="US AQI"||heading.width!==badge.width||heading.font.pixelSize>=aqi.font.pixelSize
+            ||Math.abs(humid.mapToItem(i,0,0).x-windReading.mapToItem(i,0,0).x)>.1
+            ||!humid.text.startsWith("<font color='"+Components.Colors.blue+"'>HUMIDITY</font>")
+            ||humid.mapToItem(i,0,humid.height).y>track.mapToItem(i,0,0).y+.1
+            ||track.mapToItem(i,0,track.height).y>windReading.mapToItem(i,0,0).y+.1
+            ||(gas.visible&&(Math.abs(gas.mapToItem(i,gas.width/2,0).x-feelsGroup.mapToItem(i,feelsGroup.width/2,0).x)>.1
+              ||e(i,"weatherNotificationGas_0").font.pixelSize<15)))return false;
         const feels=e(i,"weatherNotificationFeelsLike"), left=condition.mapToItem(i,0,0),middle=temp.mapToItem(i,0,0),right=therm.mapToItem(i,0,0),air=wind.mapToItem(i,0,0);
         const feelsPos=feels.mapToItem(i,0,0), conditionText=e(i,"weatherNotificationConditionText");
         const labelPos=conditionText.mapToItem(i,0,0),band=e(i,"weatherNotificationTemperatureBand"),detail=e(i,"weatherNotificationDetailGroup");
@@ -122,7 +131,7 @@ ShellRoot {
         const currentCenter=currentHead.mapToItem(i,currentHead.width/2,0).x,feelsCenter=feelsHead.mapToItem(i,feelsHead.width/2,0).x;
         if(Math.abs(currentCenter-(left.x+middle.x+temp.width)/2)>1
            ||Math.abs(feelsCenter-(feelsPos.x+right.x+therm.width)/2)>1)return false;
-        return art.candidate==="rain-light"&&temp.documentSelectionValue==="71°F"&&temp.text.includes("<font color=")&&aqi.text==="US AQI 87"&&temp.font.pixelSize>=32&&condition.width>=44&&therm.width>condition.width&&left.x<middle.x&&Math.abs(feelsPos.y-middle.y)<=18&&feelsPos.x>middle.x+temp.width&&Math.abs(right.x-(feelsPos.x+feels.width))<=1&&therm.fahrenheit===69&&feels.documentSelectionValue==="69°F"&&feels.text.includes("<font color=")&&feels.color===therm.liquidColor&&right.x+therm.width<=i.width+.1&&humid.documentSelectionValue==="HUMIDITY 66%"&&humid.text.includes("<font color=")&&humid.font.pixelSize>=15&&e(i,"weatherNotificationFeelsLike").font.pixelSize>=15&&e(i,"weatherNotificationWind").font.pixelSize>=15&&track.color.a===0&&fill.color===Components.Colors.orange&&track.border.color===Components.Colors.cyan&&fill.x===3&&fill.y===3&&track.height===11&&track.visible&&track.width>=48&&Math.abs(fill.width/(track.width-6)-.66)<.001&&air.y>left.y+condition.height&&e(i,"weatherNotificationDetailGroup").y<air.y&&air.x===0;
+        return art.candidate==="rain-light"&&temp.documentSelectionValue==="71°F"&&temp.text.includes("<font color=")&&aqi.text==="87"&&temp.font.pixelSize>=32&&condition.width>=44&&therm.width>condition.width&&left.x<middle.x&&Math.abs(feelsPos.y-middle.y)<=18&&feelsPos.x>middle.x+temp.width&&Math.abs(right.x-(feelsPos.x+feels.width))<=1&&therm.fahrenheit===69&&feels.documentSelectionValue==="69°F"&&feels.text.includes("<font color=")&&feels.color===therm.liquidColor&&right.x+therm.width<=i.width+.1&&humid.documentSelectionValue==="HUMIDITY 66%"&&humid.text.includes("<font color=")&&humid.font.pixelSize>=15&&e(i,"weatherNotificationFeelsLike").font.pixelSize>=15&&e(i,"weatherNotificationWind").font.pixelSize>=15&&track.color.a===0&&fill.color===Components.Colors.orange&&track.border.color===Components.Colors.cyan&&fill.x===3&&fill.y===3&&track.height===11&&track.visible&&track.width>=48&&Math.abs(fill.width/(track.width-6)-.66)<.001&&air.y>left.y+condition.height&&e(i,"weatherNotificationDetailGroup").y<air.y&&air.x>=0;
     }
     function checkForecast(i){
         const strip=h.e(i,"weatherNotificationForecastStrip"),first=h.e(i,"weatherNotificationForecast_0"),last=h.e(i,"weatherNotificationForecast_5"),art=h.e(i,"weatherForecastCondition_0");
@@ -137,7 +146,17 @@ ShellRoot {
             if(track.visible!==expected||i.snapshot.forecasts[k].humidity!==(expected?observed:null))return false;
             if(expected&&(Math.abs(fill.width-(track.width-6)*observed/100)>.001||track.color.a!==0||track.border.color!==Components.Colors.cyan||fill.color!==Components.Colors.orange||fill.x!==3||fill.y!==3||track.mapToItem(card,0,track.height).y>card.height-1))return false;
             const a=e(i,"weatherForecastAqi_"+k);
-            if(expected&&a.visible&&a.mapToItem(card,0,a.height).y>track.mapToItem(card,0,0).y){console.info("FORECAST_AQI_OVERLAP",k,a.mapToItem(card,0,a.height).y,track.mapToItem(card,0,0).y,card.height);return false;}
+            const temp=e(i,"weatherForecastTemperature_"+k),rain=e(i,"weatherForecastRainTrack_"+k),rainFill=e(i,"weatherForecastRainFill_"+k);
+            const rainSample=station.hourlySamples[k].chanceRain,expectedRain=typeof rainSample==="number"&&rainSample>=0&&rainSample<=100;
+            if(!rain||!rainFill||rain.visible!==expectedRain||i.snapshot.forecasts[k].rainChance!==(expectedRain?rainSample:null))return false;
+            if(expectedRain&&(Math.abs(rainFill.width-rain.interiorWidth*rainSample/100)>.001||rainFill.color!==Components.Colors.blue||rainFill.x!==3||rainFill.y!==3
+                ||rain.mapToItem(card,0,0).y-temp.mapToItem(card,0,temp.height).y>4||card.height-rain.mapToItem(card,0,rain.height).y<5))return false;
+            if(expected){
+                const top=track.mapToItem(card,0,0).y,bottom=track.mapToItem(card,0,track.height).y;
+                const tempBottom=temp.mapToItem(card,0,temp.height).y;
+                if(top<tempBottom-.1||top-tempBottom>(i.hasForecastRainChance?16:4)||card.height-bottom<5||expectedRain&&top<rain.mapToItem(card,0,rain.height).y-.1)return false;
+                if(a.visible&&(a.mapToItem(card,0,0).y<bottom-.1||card.height-a.mapToItem(card,0,a.height).y<5)){console.info("FORECAST_AQI_OVERLAP",k,a.mapToItem(card,0,0).y,bottom,card.height);return false;}
+            }
         }
         return strip&&strip.visible&&first&&last&&art?.available&&first.modelData.time==="12:00"&&last.modelData.time==="03:00"&&i.snapshot.forecasts.length===station.hourlySamples.length&&i.snapshot.forecasts.every((r,k)=>r.date===station.hourlySamples[k].date&&r.temperatureF===station.hourlySamples[k].tempF)&&h.e(i,"weatherForecastTemperature_0").documentSelectionValue==="74°F"&&last.mapToItem(i,last.width,0).x<=i.width+.1;
     }
@@ -165,17 +184,17 @@ ShellRoot {
             h.initialReportId=saved[0].id;h.initialReportRevision=saved[0].eventRevision;
             const today=Qt.formatDateTime(new Date(),"yyyy-MM-dd"), tomorrow=Qt.formatDateTime(new Date(Date.now()+86400000),"yyyy-MM-dd");
             const astronomy=[{sunrise:"6:30 AM",sunset:"6:00 PM",moon_phase:"Full Moon"}];
-            const hour=(time,tempF,weatherCode,condition="Forecast",humidity)=>({time:String(time),tempF:String(tempF),weatherCode:String(weatherCode),weatherDesc:[{value:condition}],humidity});
+            const hour=(time,tempF,weatherCode,condition="Forecast",humidity,chanceofrain)=>({time:String(time),tempF:String(tempF),weatherCode:String(weatherCode),weatherDesc:[{value:condition}],humidity,chanceofrain});
             // Real raw wttr.in schema -> same production WeatherData parser
             // that fills the actual Station owner. No report-only hand rows.
-            const payload={weather:[{date:today,astronomy,hourly:[hour(900,60,113),hour(1200,74,113,"Forecast",0),hour(1530,76,116,"Forecast",66),hour(1800,70,338,"Heavy snow",100),hour(2100,63,227,"Blowing snow")]},{date:tomorrow,astronomy,hourly:[hour(0,61,182,"Patchy sleet nearby",45),hour(300,59,113,"Forecast",75),hour(600,58,116)]}]};
+            const payload={weather:[{date:today,astronomy,hourly:[hour(900,60,113),hour(1200,74,113,"Forecast",0,0),hour(1530,76,116,"Forecast",66,40),hour(1800,70,338,"Heavy snow",100,100),hour(2100,63,227,"Blowing snow")]},{date:tomorrow,astronomy,hourly:[hour(0,61,182,"Patchy sleet nearby",45,101),hour(300,59,113,"Forecast",75,30),hour(600,58,116)]}]};
             const parsed=WeatherData.parseForecast(payload,{observation_time:"10:15 AM"},6);
             weather.hourlyForecast=parsed.hourly;weather.dailyForecast=parsed.daily;weather.forecastLastUpdated=new Date();
             h.step=1;return;}
         if(h.step===1){
             const report=h.deck(popup,"popupWeatherDeck","weather"),history=h.deck(hub,"hubWeatherDeck","weather");
             if(!report||!history||!h.check(report,"weather")||!h.check(history,"weather")||!h.checkForecast(report)||!h.checkForecast(history)||!h.compareForecastArt(report,2,"snow-heavy")||!h.compareForecastArt(report,3,"")||!h.compareForecastArt(report,4,"sleet")){if(h.ticks%10===0)console.info("WEATHER_DECK_WAIT",!!report,!!history,report?.width,history?.width,report&&h.check(report,"weather"),history&&h.check(history,"weather"),s.notifications.count);return;}
-            if(report.mapToItem(report.parent.parent.parent,0,report.height).y>report.parent.parent.parent.height-12){h.fail("popup deck overflow");return;}
+            if(report.mapToItem(report.parent.parent.parent,0,report.height).y>report.parent.parent.parent.height-12){h.fail("popup deck overflow bottom="+report.mapToItem(report.parent.parent.parent,0,report.height).y+" parent="+report.parent.parent.parent.height+" group="+report.groupHeight);return;}
             const rows=[];for(let i=0;i<s.notifications.count;i++)if(s.notifications.get(i).sourceId==="weather-brief")rows.push(s.notifications.get(i));
             if(rows.length!==1||rows[0].metrics.weatherCode!==296||rows[0].metrics.temperatureF!==71||rows[0].id!==h.initialReportId||rows[0].eventRevision<=h.initialReportRevision||JSON.parse(rows[0].metrics.forecastJson).length!==6||!rows[0].context.forecastObservedAtUtc){h.fail("typed actual producer receipt");return;}
             h.observedWeather=report.snapshot;h.capture(report.parent.parent.parent,"weather-popup-normal",2);return;}
@@ -198,18 +217,20 @@ ShellRoot {
                 for(const k of [1,4,5])if(h.e(d,"weatherForecastAqi_"+k).visible){h.fail("unmatched AQI must not be inferred");return;}
                 const gasColumn=h.e(d,"weatherNotificationGasColumn");
                 const expected=["O₃ 41.2","NO₂ 8.1","CO 120.3","DUST 3.5"];
-                if(!gasColumn.visible||!expected.every((value,k)=>{const g=h.e(d,"weatherNotificationGas_"+k);return g.visible&&!g.truncated&&g.documentSelectionValue===value&&g.color===Components.Colors.cyan;})){h.fail("actual current gas concentration column");return;}
+                if(!gasColumn.visible||!expected.every((value,k)=>{const g=h.e(d,"weatherNotificationGas_"+k);return g.visible&&!g.truncated&&g.documentSelectionValue===value&&g.text.startsWith("<font color='"+Components.Colors.red+"'>"+value.split(" ")[0]+"</font>")&&g.color===Components.Colors.cyan;})){h.fail("actual current gas concentration column");return;}
                 const pm=h.e(d,"weatherNotificationPM25");
                 if(pm.mapToItem(d,pm.width,0).x>gasColumn.mapToItem(d,0,0).x||pm.truncated){h.fail("PM/gas gutter");return;}
             }
             const r=[];for(let k=0;k<s.notifications.count;k++)if(s.notifications.get(k).id===h.initialReportId)r.push(s.notifications.get(k));
             if(r.length!==1||r[0].eventRevision<=h.initialForecastRevision||!r[0].context.forecastAqiObservedAtUtc){h.fail("same rolling report AQI late availability");return;}
-            if(p.mapToItem(p.parent.parent.parent,0,p.height).y>p.parent.parent.parent.height-12){h.fail("expanded real forecast/gas popup overflow");return;}
+            if(p.mapToItem(p.parent.parent.parent,0,p.height).y>p.parent.parent.parent.height-12){h.fail("expanded real forecast/gas popup overflow bottom="+p.mapToItem(p.parent.parent.parent,0,p.height).y+" parent="+p.parent.parent.parent.height+" group="+p.groupHeight);return;}
             h.capture(p.parent.parent.parent,"weather-popup-normal",19);return;
         }
         if(h.step===19){const i=h.deck(hub,"hubWeatherDeck","weather");h.capture(i,"weather-hub-normal",20);return;}
         if(h.step===20){const i=h.deck(hub,"hubWeatherDeck","weather");h.capture(h.e(i,"weatherForecastHumidityTrack_0"),"weather-forecast-humidity-0",21);return;}
-        if(h.step===21){const i=h.deck(hub,"hubWeatherDeck","weather");h.capture(h.e(i,"weatherForecastHumidityTrack_2"),"weather-forecast-humidity-100",3);return;}
+        if(h.step===21){const i=h.deck(hub,"hubWeatherDeck","weather");h.capture(h.e(i,"weatherForecastHumidityTrack_2"),"weather-forecast-humidity-100",26);return;}
+        if(h.step===26){const i=h.deck(hub,"hubWeatherDeck","weather");h.capture(h.e(i,"weatherForecastRainTrack_0"),"weather-forecast-rain-0",27);return;}
+        if(h.step===27){const i=h.deck(hub,"hubWeatherDeck","weather");h.capture(h.e(i,"weatherForecastRainTrack_2"),"weather-forecast-rain-100",3);return;}
         if(h.step===3){hub.requestWindowWidth("compact");h.step++;return;}
         if(h.step===4){const i=h.deck(hub,"hubWeatherDeck","weather");if(!h.check(i,"weather")||!h.checkForecast(i)||hub.width>520){h.fail("compact actual deck check "+h.check(i,"weather")+" forecast "+h.checkForecast(i)+" width "+hub.width);return;}h.capture(i,"weather-hub-compact",14);return;}
         if(h.step===14){clock.is24Hour=true;h.step=15;return;}
@@ -221,7 +242,7 @@ ShellRoot {
             // WMO 75 -> 230 Heavy snow; WMO 45 -> 143 Fog, not Blizzard/Mist.
             const today=weather.hourlyForecast[0].date,tomorrow=weather.hourlyForecast[5].date;
             const raw={current:{time:today+"T10:15",temperature_2m:71,weather_code:61},
-                hourly:{time:[today+"T12:00",today+"T15:30",today+"T18:00",today+"T21:00",tomorrow+"T00:00",tomorrow+"T03:00"],temperature_2m:[74,76,70,63,61,59],relative_humidity_2m:[0,25,100,null,55,75],weather_code:[0,75,45,71,85,0]},
+                hourly:{time:[today+"T12:00",today+"T15:30",today+"T18:00",today+"T21:00",tomorrow+"T00:00",tomorrow+"T03:00"],temperature_2m:[74,76,70,63,61,59],relative_humidity_2m:[0,25,100,null,55,75],precipitation_probability:[0,35,100,null,101,30],weather_code:[0,75,45,71,85,0]},
                 daily:{time:[today,tomorrow],sunrise:[today+"T06:30",tomorrow+"T06:30"],sunset:[today+"T18:00",tomorrow+"T18:00"]}};
             const parsed=Fallback.parse(JSON.stringify(raw));if(!parsed.ok){h.fail("actual fallback parser");return;}
             weather.activeWeatherProvider="OPEN_METEO";weather.hourlyForecast=parsed.hourly;weather.dailyForecast=parsed.daily;weather.forecastLastUpdated=new Date();
@@ -229,7 +250,7 @@ ShellRoot {
         if(h.step===17){
             const p=h.deck(popup,"popupWeatherDeck","weather"),i=h.deck(hub,"hubWeatherDeck","weather");
             if(!p||!i||p.snapshot.forecasts[1]?.condition!=="Heavy snow")return;
-            if(!h.compareForecastArt(p,1,"snow-heavy")||!h.compareForecastArt(p,2,"fog")||!h.compareForecastArt(p,3,"")||!h.compareForecastArt(i,1,"snow-heavy")||!h.compareForecastArt(i,2,"fog")){h.fail("provider condition artwork differs from Station");return;}
+            if(!h.checkForecast(p)||!h.checkForecast(i)||!h.compareForecastArt(p,1,"snow-heavy")||!h.compareForecastArt(p,2,"fog")||!h.compareForecastArt(p,3,"")||!h.compareForecastArt(i,1,"snow-heavy")||!h.compareForecastArt(i,2,"fog")){h.fail("provider condition artwork differs from Station");return;}
             h.capture(i,"weather-provider-condition-compact",5);return;}
         if(h.step===5){weather.aqi=170;h.step++;return;}
         if(h.step===6){const p=h.deck(popup,"popupWeatherDeck","aqi"),i=h.deck(hub,"hubWeatherDeck","aqi");if(!p||!i||!h.check(p,"aqi")||!h.check(i,"aqi")){
@@ -258,7 +279,7 @@ ShellRoot {
             const i=h.deck(popup,"popupWeatherDeck","weather");if(!i||i.snapshot.temperatureF!==65)return;
             const art=h.e(i,"weatherNotificationConditionArtwork"),therm=h.e(i,"weatherNotificationThermometer"),aqi=h.e(i,"weatherNotificationAqi");
             if(!therm?.available)return;
-            if(h.e(i,"weatherNotificationForecastStrip").visible||i.conditionState.label!=="UNKNOWN CONDITION"||art.available||h.e(i,"weatherNotificationWindArrow").visible||h.e(i,"weatherNotificationGasColumn").visible||aqi.text!=="US AQI --"||aqi.color!==Components.Colors.white||h.e(i,"weatherNotificationHumidityTrack").visible||h.e(i,"weatherNotificationHumidity").documentSelectionValue!=="HUMIDITY --"){h.fail("legacy missing observation code must not infer weather or AQI");return;}
+            if(h.e(i,"weatherNotificationForecastStrip").visible||i.conditionState.label!=="UNKNOWN CONDITION"||art.available||h.e(i,"weatherNotificationWindArrow").visible||h.e(i,"weatherNotificationGasColumn").visible||aqi.text!=="--"||aqi.color!==Components.Colors.white||h.e(i,"weatherNotificationHumidityTrack").visible||h.e(i,"weatherNotificationHumidity").documentSelectionValue!=="HUMIDITY --"){h.fail("legacy missing observation code must not infer weather or AQI");return;}
             h.step++;return;}
         if(h.step===9||h.step===10){
             const track=h.e(edgeDeck,"weatherNotificationHumidityTrack"),fill=h.e(edgeDeck,"weatherNotificationHumidityFill");

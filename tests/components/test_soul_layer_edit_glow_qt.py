@@ -112,8 +112,9 @@ click(delete);assert window.property("layerCount")==2
 click(find("soulPane6LowerButton_4"));assert not window.property("selectedLocked")
 assert window.drawMark() and window.property("selectedMarkCount")==1
 click(delete);assert window.property("layerCount")==2
-confirm=find("soulConfirmDeleteLayer");click(confirm)
+assert delete.property("burnArmedState")
+QTest.qWait(300);click(delete)
 assert window.property("layerCount")==1
 assert window.undoDelete() and window.property("layerCount")==2 and window.property("selectedMarkCount")==1
-print("PASS: P6 actual compact/wide editing glyph aligned, layer selection, hover, fitted text, relocated Delete typed Vector slot2, lock, confirm and undo, all-row bordered gear real lock/unlock and Escape in compact/wide")
+print("PASS: P6 actual compact/wide editing glyph aligned, layer selection, hover, fitted text, relocated Delete typed Vector slot2, lock, deliberate second click and undo, all-row bordered gear real lock/unlock and Escape in compact/wide")
 

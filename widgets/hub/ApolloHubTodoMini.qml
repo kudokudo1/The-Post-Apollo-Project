@@ -601,6 +601,7 @@ Item {
                     }
                 }
                 BurnButton {
+                                    legacyOwnerConfirmation:true
                     objectName: "taskBurnButton_" + todoEntry.modelData.id
                     width: 26
                     height: parent.height

@@ -15,7 +15,7 @@ ShellRoot {
     TestEvent{id:pointer}
     Window{id:win;visible:true;width:440;height:170;color:"#16141e"
         Item{id:stage;anchors.centerIn:parent;width:400;height:120
-            Loader{id:mount;x:18;y:40;active:true;sourceComponent:BurnButton{width:44;height:44;onLeftClicked:h.burnClicks++}}
+            Loader{id:mount;x:18;y:40;active:true;sourceComponent:BurnButton{legacyOwnerConfirmation:true;width:44;height:44;onLeftClicked:h.burnClicks++}}
             ActionButton{id:ordinary;objectName:"fixtureTrashBurnAll";x:78;y:40;width:94;height:44;label:"BURN ALL";accentColor:Colors.red;destructive:true;onLeftClicked:h.ordinaryClicks++}
             TrashLifecycleActionDeck{id:deck;x:190;y:40;actionWidth:84;actionHeight:44;showBurn:true;burnCapable:true;ownerApproved:true;policyReviewed:true;protectedResource:false;retentionHold:false;ownerId:"synthetic";resourceId:"receipt";resourceRevision:"1";resourceRevisionKind:"store-counter";onBurnReviewRequested:(owner,id,rev)=>{if(owner==="synthetic"&&id==="receipt"&&rev==="1")h.reviewClicks++}}
             ActionButton{id:special;x:295;y:40;width:88;height:44;label:"SPECIAL";accentColor:Colors.red;wideGlowEnabled:true;washSafePerimeter:false;idleFillColor:Qt.tint(Colors.black,Qt.alpha(Colors.red,.4))}

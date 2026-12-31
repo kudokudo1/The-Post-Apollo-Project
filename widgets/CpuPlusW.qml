@@ -1,6 +1,7 @@
 import Quickshell
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 import QtQuick
+import qs.services.storage
 import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 import "../components/SystemResourceRecipe.js" as ResourceRecipe
 import "MediaDeckCordGeometry.js" as CordGeometry
@@ -682,6 +683,10 @@ PanelWindow {
         : selectedModeIndex===3
             ? (cpuFluoroscopeObservation.evidence ? Colors.resourceColor((selectedMonitorEntry() || {}).category || "SYSTEM") : Colors.white)
             : selectedModeIndex===2 && cpuFluoroscopeObservation.evidence ? monitorEntryAccent(selectedMonitorEntry()) : cpuHeaderColor
+    Connections {
+        target: StorageReclaim
+        function onRevisionChanged() { cpuPlusWindow.refreshSharedMonitors(); }
+    }
     function refreshCpuMenu() {
         refreshSharedMonitors();
         if(activeMemoryPane) activeMemoryPane.refresh();
@@ -3523,7 +3528,8 @@ PanelWindow {
                   ? (cpuPlusWindow.idManagementSection === "IDS"
                      ? "ID MANAGEMENT // DETAILS" : "LOCAL // EDIT")
                   : psuActuatorLoader.active ? "PSU // CALIBRATION"
-                  : cpuResourceDiagnosticsLoader.active ? cpuResourceDiagnosticsLoader.resourceSubject + " // DIAGNOSTICS"
+                  : cpuResourceDiagnosticsLoader.active ? cpuResourceDiagnosticsLoader.resourceSubject
+                      + (cpuResourceDiagnosticsLoader.item?.storageMode && cpuResourceDiagnosticsLoader.item.storageCapacityOpen ? " // CAPACITY" : " // DIAGNOSTICS")
                   : "CPU++ ACTUATORS"
 
             font.pixelSize: 12
@@ -3652,8 +3658,11 @@ PanelWindow {
                 readonly property var identity: cpuPlusWindow.hardwareNameplates
                     ? cpuPlusWindow.hardwareNameplates.recordFor(subjectKey) : null
                 readonly property bool supported: /^system:(cpu$|gpu:|disk:|net:)/.test(subjectKey)
+                readonly property bool storageMode: cpuResourceDiagnosticsLoader.resourceSubject === "STORAGE"
+                property bool storageCapacityOpen: true
                 property bool identityOpen: false
                 onSubjectKeyChanged: identityOpen = false
+                onStorageModeChanged: { storageCapacityOpen = true; StorageReclaim.disarm(); }
 
                 ActionButton {
                     id: identityTab
@@ -3663,18 +3672,64 @@ PanelWindow {
                     anchors.right: parent.right
                     width: 135
                     height: 28
-                    label: resourceBay.identityOpen ? "BACK TO DIAG" : "HARDWARE ID"
+                    label: resourceBay.identityOpen ? (resourceBay.storageMode && resourceBay.storageCapacityOpen ? "BACK TO CAP" : "BACK TO DIAG") : "HARDWARE ID"
                     onTriggered: resourceBay.identityOpen = !resourceBay.identityOpen
                 }
-                CpuPlusResourceDiagnosticsPane {
-                    subject: cpuResourceDiagnosticsLoader.resourceSubject
-                    forestCapacityReport: cpuPlusWindow.forestCapacityReport
+                Row {
+                    id: storageRail
+                    objectName: "cpuplusStorageMenuRail"
+                    visible: resourceBay.storageMode && !resourceBay.identityOpen
+                    anchors.left: parent.left
                     anchors.top: parent.top
-                    anchors.topMargin: identityTab.visible && resourceBay.width < 220 ? identityTab.height + 4 : 0
+                    anchors.topMargin: identityTab.visible && resourceBay.width < 240 ? identityTab.height + 4 : 0
+                    height: 28
+                    spacing: 4
+                    readonly property int columns: resourceBay.width >= 240 ? 6 : 3
+                    readonly property int buttonWidth: Math.max(1, Math.floor((resourceBay.width-(columns-1)*spacing)/columns))
+                    Repeater {
+                        model: ["CAP","DIAG"]
+                        delegate: ActionButton {
+                            required property string modelData
+                            objectName: "cpuplusStorageMode-"+modelData
+                            width: storageRail.buttonWidth
+                            height: 28
+                            label: modelData
+                            contentPadding: 2
+                            selected: resourceBay.storageCapacityOpen === (modelData==="CAP")
+                            acceptedButtons: Qt.LeftButton
+                            keyboardActivationSignal: "leftClicked"
+                            accentColor: Colors.cyan
+                            selectedForegroundColor: Colors.magenta
+                            selectedBorderColor: Colors.magenta
+                            contentGlowEnabled: true
+                            normalFace: true
+                            onLeftClicked: {
+                                StorageReclaim.disarm()
+                                resourceBay.storageCapacityOpen = modelData==="CAP"
+                            }
+                        }
+                    }
+                }
+                CpuPlusStorageReclaimPane {
+                    anchors.top: storageRail.bottom
+                    anchors.topMargin: 4
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    visible: !resourceBay.identityOpen
+                    selectedEntry: resourceBay.selectedEntry
+                    visible: resourceBay.storageMode && resourceBay.storageCapacityOpen && !resourceBay.identityOpen
+                }
+                CpuPlusResourceDiagnosticsPane {
+                    showModeRail: !resourceBay.storageMode
+                    subject: cpuResourceDiagnosticsLoader.resourceSubject
+                    forestCapacityReport: cpuPlusWindow.forestCapacityReport
+                    anchors.top: parent.top
+                    anchors.topMargin: resourceBay.storageMode ? storageRail.y + storageRail.height + 4
+                        : identityTab.visible && resourceBay.width < 220 ? identityTab.height + 4 : 0
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    visible: !resourceBay.identityOpen && (!resourceBay.storageMode || !resourceBay.storageCapacityOpen)
                 }
                 Loader {
                     active: resourceBay.identityOpen && resourceBay.supported

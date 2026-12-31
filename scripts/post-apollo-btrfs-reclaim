@@ -1,0 +1,190 @@
+#!/usr/bin/python3 -I
+"""Installed, one-shot Btrfs empty data group reclaim. No arbitrary filters."""
+import errno
+import fcntl
+import json
+import os
+import re
+import stat
+import struct
+import sys
+import uuid
+
+INSTALL = "/usr/libexec/post-apollo-btrfs-reclaim"
+POLICY = "/usr/share/polkit-1/actions/org.postapollo.storage.reclaim.policy"
+FS_INFO, DEV_INFO = 0x8400941f, 0xd000941e
+BALANCE_STATUS, BALANCE_START = 0x84009422, 0xc4009420
+SIZE, DATA, USAGE = 1024, 1, 2
+FSID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\Z")
+
+
+def trusted_file(path):
+    """No user-writable ancestor, symlink, or untrusted executable."""
+    while True:
+        try:
+            info = os.lstat(path)
+        except OSError:
+            return False
+        # Every ancestor must be a directory; file itself regular.
+        if info.st_uid != 0 or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
+            return False
+        if path == "/":
+            return stat.S_ISDIR(info.st_mode)
+        parent = os.path.dirname(path)
+        if path not in (INSTALL, POLICY) and not stat.S_ISDIR(info.st_mode):
+            return False
+        if path in (INSTALL, POLICY) and not stat.S_ISREG(info.st_mode):
+            return False
+        path = parent
+
+
+def installed():
+    return (os.path.abspath(__file__) == INSTALL and trusted_file(INSTALL)
+            and trusted_file(POLICY))
+
+
+def mount_id(fd):
+    with open("/proc/self/fdinfo/%d" % fd, encoding="ascii") as stream:
+        for line in stream:
+            if line.startswith("mnt_id:"):
+                return int(line.split()[1])
+    raise OSError("mount ID unavailable")
+
+
+def mounted(mount, mid):
+    with open("/proc/self/mountinfo", encoding="utf-8", errors="surrogateescape") as stream:
+        for line in stream:
+            head, sep, tail = line.partition(" - ")
+            fields, tail_fields = head.split(), tail.split()
+            if not sep or len(fields) < 6 or not tail_fields:
+                continue
+            target = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), fields[4])
+            if int(fields[0]) == mid and target == mount and tail_fields[0] == "btrfs":
+                return "rw" in fields[5].split(",")
+    return False
+
+
+def fs_identity(fd):
+    buf = bytearray(1024)
+    fcntl.ioctl(fd, FS_INFO, buf, True)
+    max_id, count, raw = struct.unpack_from("=QQ16s", buf)
+    return str(uuid.UUID(bytes=raw)), max_id, count
+
+
+def integer(path):
+    with open(path, encoding="ascii") as stream:
+        value = int(stream.read(80))
+    if value < 0:
+        raise ValueError("negative counter")
+    return value
+
+
+def unallocated(fd, fsid, max_id, count):
+    base = "/sys/fs/btrfs/" + fsid
+    ids = sorted(int(x) for x in os.listdir(base+"/devinfo") if x.isdigit())
+    if not 0 < count <= 64 or len(ids) != count or ids[-1] > max_id:
+        raise ValueError("unverified device inventory")
+    residual = 0
+    for devid in ids:
+        if integer(base+"/devinfo/%d/missing" % devid) != 0:
+            raise ValueError("missing device")
+        buf = bytearray(4096)
+        struct.pack_into("=Q", buf, 0, devid)
+        fcntl.ioctl(fd, DEV_INFO, buf, True)
+        got, _, used, total = struct.unpack_from("=Q16sQQ", buf)
+        if got != devid or not total or used > total:
+            raise ValueError("invalid device receipt")
+        residual += total-used
+    return residual
+
+
+def result(state, **values):
+    return {"version":1, "state":state, **values}
+
+
+def authorized_reclaim(mount, expected_fsid, expected_mid):
+    # Called only by the installed root-owned, narrowly scoped Polkit program.
+    # The opened mount FD remains pinned through status, action and readback.
+    # Neither path nor filter arguments are passed to an external shell/CLI.
+    if not FSID.fullmatch(expected_fsid) or not isinstance(expected_mid,int) or expected_mid <= 0:
+        return result("invalid-target")
+    if not mount.startswith("/") or len(mount) > 4096 or "\0" in mount or os.path.normpath(mount) != mount:
+        return result("invalid-target")
+    fd = None
+    started = False
+    try:
+        if not mounted(mount, expected_mid):
+            return result("stale-target")
+        fd = os.open(mount, os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+        actual, maximum, count = fs_identity(fd)
+        if actual != expected_fsid or mount_id(fd) != expected_mid or not mounted(mount, expected_mid):
+            return result("stale-target")
+        if os.fstatvfs(fd).f_flag & os.ST_RDONLY:
+            return result("read-only")
+        base = "/sys/fs/btrfs/" + actual
+        if integer(base+"/allocation/metadata/flags") != 4 or integer(base+"/allocation/data/flags") != 1:
+            return result("unsupported-allocation")
+        # The only idle kernel response is ENOTCONN. Success is an existing
+        # balance, including paused; permission/other errors are not idle.
+        try:
+            fcntl.ioctl(fd, BALANCE_STATUS, bytearray(SIZE), True)
+            return result("balance-already-exists")
+        except OSError as e:
+            if e.errno != errno.ENOTCONN:
+                return result("status-unavailable")
+        # A pre-existing device operation might also prevent balance safely.
+        with open(base+"/exclusive_operation", encoding="ascii") as stream:
+            if stream.read(80).strip() != "none":
+                return result("exclusive-operation-active")
+        before = unallocated(fd, actual, maximum, count)
+        # Exact kernel equivalent of btrfs balance start -dusage=0:
+        # btrfs_ioctl_balance_args.flags = DATA, data.usage = 0,
+        # data.flags = USAGE. Metadata/system remain all-zero. No resume,
+        # force, conversion, or other filters. Kernel serializes competing
+        # starts, and any error is returned without retry.
+        args = bytearray(SIZE)
+        struct.pack_into("=Q", args, 0, DATA)
+        struct.pack_into("=Q", args, 80, USAGE)
+        started = True
+        fcntl.ioctl(fd, BALANCE_START, args, True)
+        expected, considered, completed = struct.unpack_from("=QQQ", args, 424)
+        # Successful ioctl is not a proof of newly unallocated space:
+        # concurrent filesystem workloads can change allocation.
+        if fs_identity(fd) != (actual, maximum, count) or mount_id(fd) != expected_mid or not mounted(mount, expected_mid):
+            return result("readback-unavailable")
+        after = unallocated(fd, actual, maximum, count)
+        return result("completed", fsid=actual, mountId=expected_mid,
+                      beforeBytes=before, afterBytes=after,
+                      expectedGroups=expected, consideredGroups=considered,
+                      completedGroups=completed)
+    except OSError as e:
+        # Once issued, outcome can be ambiguous on an interrupted request.
+        # Never retry automatically or assert a failed operation did nothing.
+        if started:
+            return result("not-verified", error=int(e.errno or 0))
+        return result("preflight-unavailable", error=int(e.errno or 0))
+    except (ValueError, OverflowError):
+        return result("not-verified" if started else "preflight-unavailable")
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
+def main(argv):
+    if argv == ["probe"]:
+        return result("ready" if installed() else "helper-not-installed")
+    if len(argv) != 4 or argv[0] != "reclaim-empty-data":
+        return result("invalid-request")
+    if os.geteuid() != 0 or not installed():
+        return result("authorization-required")
+    try:
+        mid = int(argv[3])
+    except ValueError:
+        return result("invalid-target")
+    return authorized_reclaim(argv[1], argv[2], mid)
+
+
+if __name__ == "__main__":
+    receipt=main(sys.argv[1:])
+    print(json.dumps(receipt, separators=(",",":")),flush=True)
+    sys.exit(0 if receipt["state"] in ("ready","completed") else 1)

@@ -11,6 +11,7 @@ Item {
     objectName: "cpuplusResourceDiagnosticsPane"
     required property string subject
     property var forestCapacityReport: null
+    property bool showModeRail: true
     readonly property color subjectColor: Colors.resourceColor(subject)
     readonly property var instrumentKinds: Calibration.workshopSubjectKinds(subject)
     readonly property bool informationOpen: resourceInfoButton.informationOpen
@@ -24,6 +25,7 @@ Item {
         spacing: 4
         Row {
             objectName: "cpuplusResourceMenuRail"
+            visible: root.showModeRail
             width: parent.width
             height: 28
             ActionButton {

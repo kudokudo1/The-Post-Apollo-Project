@@ -6,6 +6,9 @@ on:
       - 'widgets/SoulPaneFourColorHistory.qml'
       - 'widgets/SoulPaneFourModeOne.qml'
       - 'widgets/SoulPaneThreeColor*.qml'
+      - 'widgets/SoulPaneThreeEditor.qml'
+      - 'widgets/SoulPaneThreeInkFooter.qml'
+      - 'tests/components/*soul_p3_footer*'
       - 'widgets/SoulWheelRgbInput.qml'
       - 'tests/components/*soul_wheel_channels*'
       - 'widgets/CreationStationColorWheel.qml'
@@ -28,3 +31,4 @@ jobs:
           python -m pip install PySide6==6.10.1
       - run: python -B tests/components/test_soul_color_history_qt.py
       - run: python -B tests/components/test_soul_wheel_channels_qt.py
+      - run: python -B tests/components/test_soul_p3_footer_qt.py

@@ -98,14 +98,8 @@ Item{
                     id:wheelLoader
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
-                    active:pane.activePaneId===3&&stack.draft.paneMode(3)===1
-                    sourceComponent:SoulPaneThreeColorWheel{draft:stack.draft.colorDraft;guideViewport:stack.navigatorViewport}
-                }
-                Loader{
-                    anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
-                    anchors.top:modeHeader.bottom;anchors.margins:2
-                    active:pane.activePaneId===3&&stack.draft.paneMode(3)===2
-                    sourceComponent:SoulPaneThreeColorSliders{draft:stack.draft.colorDraft}
+                    active:pane.activePaneId===3&&[1,2].includes(stack.draft.paneMode(3))
+                    sourceComponent:SoulPaneThreeEditor{draft:stack.draft.colorDraft;guideViewport:stack.navigatorViewport;mode:stack.draft.paneMode(3)}
                 }
                 Loader{
                     id:brushSizesLoader

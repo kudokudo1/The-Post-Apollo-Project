@@ -249,10 +249,14 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
 
         special = window.findChild(QObject, "deliberateBroadComparison")
         quiet = window.findChild(QObject, "quietComparison")
-        for item in (red, close, special):
-            assert item.property("washSafePerimeter") is False
-            assert not outline(item).property("active")
-            assert broad(item, "actionButtonBroadSoftGlow").property("visible")
+        assert red.property("washSafePerimeter") is True and outline(red).property("active")
+        assert not broad(red, "actionButtonBroadSoftGlow").property("visible")
+        assert not broad(red, "actionButtonBroadWideGlow").property("visible")
+        assert red.findChild(QObject,"actionButtonWashSafeFace").isVisible()
+        assert close.property("washSafePerimeter") is True and not outline(close).property("active")
+        assert not broad(close, "actionButtonBroadSoftGlow").property("visible")
+        assert special.property("washSafePerimeter") is False and not outline(special).property("active")
+        assert broad(special, "actionButtonBroadSoftGlow").property("visible")
         assert quiet.property("washSafePerimeter") is True
         assert not outline(quiet).property("active")
         assert not broad(quiet, "actionButtonBroadSoftGlow").property("visible")
@@ -268,8 +272,8 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
         assert abs(red.property("stateContentGlowOpacity") - .65) < .001
         assert color(red, "fillColor") == color(red, "hoverFillColor")
         assert color(red, "foregroundColor") == color(red, "hoverForegroundColor")
-        assert color(red, "foregroundColor") == color(red, "accentColor")
-        assert color(red, "foregroundColor") != color(red, "idleForegroundColor")
+        assert color(red, "foregroundColor") == color(red, "idleForegroundColor")
+        assert color(red, "foregroundColor") != color(red, "accentColor")
         assert color(red, "activeBorderColor") == color(red, "accentColor")
         QTest.mousePress(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(240,30))
         app.processEvents()

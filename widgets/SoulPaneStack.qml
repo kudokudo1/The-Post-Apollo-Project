@@ -91,8 +91,13 @@ Item{
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
-                    active:pane.activePaneId===2&&[1,2].includes(stack.draft.paneMode(2))&&!!stack.navigatorViewport?.doc&&(!!stack.navigatorViewport?.doc?.activeRegion||!!stack.navigatorViewport?.doc?.transformActive||["1:0","1:1","1:2","1:3","1:4","1:5","1:6","1:7","2:0","2:1","2:2","2:3","2:4","3:0","3:1","3:2","3:3","3:4","3:5","3:6","3:7"].includes(stack.draft.paneOneActiveButton))
+                    active:pane.activePaneId===2&&[1,2].includes(stack.draft.paneMode(2))&&!!stack.navigatorViewport?.doc&&!stack.navigatorViewport.doc.perspectiveEditing&&(!!stack.navigatorViewport?.doc?.activeRegion||!!stack.navigatorViewport?.doc?.transformActive||["1:0","1:1","1:2","1:3","1:4","1:5","1:6","1:7","2:0","2:1","2:2","2:3","2:4","3:0","3:1","3:2","3:3","3:4","3:5","3:6","3:7"].includes(stack.draft.paneOneActiveButton))
                     sourceComponent:SoulToolGroupPane{slidersOnly:stack.draft.paneMode(2)===2;draft:stack.draft;doc:stack.navigatorViewport.doc;artworkViewport:stack.navigatorViewport}
+                }
+                Loader {
+                    anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.top:modeHeader.bottom;anchors.margins:2
+                    active:pane.activePaneId===2&&!!stack.navigatorViewport?.doc?.perspectiveEditing
+                    sourceComponent:SoulPerspectiveLayerControls{viewport:stack.navigatorViewport}
                 }
                 Loader{
                     id:wheelLoader

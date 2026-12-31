@@ -12,7 +12,9 @@ Item {
     SoulMenuFrame{id:chrome;anchors.fill:parent;title:"PERSPECTIVE";backObjectName:"soulPerspectiveBack";onBackRequested:panel.closeRequested()}
     Item {
         parent:chrome.bodyHost;anchors.fill:parent
+        Loader{anchors.fill:parent;active:panel.viewport.doc.perspectiveEditing;sourceComponent:SoulPerspectiveLayerControls{viewport:panel.viewport;onDoneRequested:panel.closeRequested()}}
         Flickable {
+            visible:!panel.viewport.doc.perspectiveEditing;
             id:scroll;objectName:"soulPerspectiveScroll";anchors.fill:parent;anchors.rightMargin:bar.reservedExtent+2;clip:true
             contentWidth:width;contentHeight:column.implicitHeight;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
             Column {
@@ -20,6 +22,11 @@ Item {
                 SoulSettingsModeButton {
                     objectName:"soulPerspectiveLayerAdd";width:parent.width;height:26;textOnly:true;labelText:"ADD 3D PERSPECTIVE LAYER"
                     enabled:panel.editable;onTriggered:{if(panel.viewport.doc.addPerspectiveLayer()){panel.draft.selectSnapMode(11);if(!panel.draft.paneButtonOpen(3,0))panel.draft.togglePaneButton(3,0);panel.closeRequested();}}
+                }
+                SoulSettingsModeButton {
+                    objectName:"soulPerspectiveEditCurrent";width:parent.width;height:26;textOnly:true;labelText:"EDIT SELECTED 3D LAYER"
+                    enabled:panel.editable&&panel.viewport.doc.isPerspectiveLayer(panel.viewport.doc.selectedLayer(panel.viewport.doc.selectedBoard))
+                    onTriggered:{if(panel.viewport.beginPerspectiveEdit(panel.viewport.doc.selectedLayer(panel.viewport.doc.selectedBoard).id))panel.closeRequested()}
                 }
                 SoulSettingsModeButton {
                     objectName:"soulPerspectiveLayerSnap";width:parent.width;height:24;textOnly:true;labelText:"LAYER PERSPECTIVE SNAP";selected:panel.draft.snapGrid.mode===11
@@ -74,6 +81,6 @@ Item {
                 GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.cyan;text:"XYZ WORLD PLANES // ADJUST THE CAMERA; STROKES FOLLOW PROJECTED AXES. GRID ONLY, NOT ARTWORK."}
             }
         }
-        NeonScrollBar{id:bar;flickable:scroll;mountingParent:parent;geometryHost:parent;barAreaWidth:8;barHandleWidth:5;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}
+        NeonScrollBar{id:bar;visible:scroll.visible;flickable:scroll;mountingParent:parent;geometryHost:parent;barAreaWidth:8;barHandleWidth:5;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}
     }
 }

@@ -92,8 +92,15 @@ with tempfile.TemporaryDirectory() as tmp:
     hidden=accept_stack();assert pixels(hidden["composite"]).getpixel((20,10))==(100,20,30,40)
     assert win.undo();assert win.property("composite").toVariant()==half["composite"]
     assert win.redo();assert win.property("composite").toVariant()==hidden["composite"]
-    assert win.beginStack("delete","layer-2",None)
-    deleted=accept_stack();assert len(deleted["layers"])==1
+    win.setProperty("stackRequest","")
+    click("soulPane6SecondRight_8");burn=find("soulPane6SecondRight_8")
+    assert burn.property("burnArmedState") and not win.property("stackRequest")
+    QTest.qWait(300);click("soulPane6SecondRight_8")
+    assert burn.property("burnWorking") and win.property("stackRequest")
+    assert win.cancel();QTest.qWait(100);assert burn.property("burnState")=="failure" and len(win.property("stackLayers").toVariant())==2
+    win.setProperty("stackRequest","");click("soulPane6SecondRight_8");assert burn.property("burnArmedState")
+    QTest.qWait(300);click("soulPane6SecondRight_8");assert burn.property("burnWorking")
+    deleted=accept_stack();assert len(deleted["layers"])==1 and burn.property("burnState")=="success"
     assert win.undo();assert len(win.property("stackLayers").toVariant())==2
     doc=json.loads(win.snapshot())
     saved=call({"operation":"save","source":None,"document":doc});assert saved["ok"],saved

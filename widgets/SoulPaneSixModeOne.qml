@@ -78,11 +78,11 @@ Item{
     }
 
     // Arm the exact local layer revision or exact folder membership.
-    // Existing Delete keyboard/menu confirmation remains a separate route;
-    // CMYK uses asynchronous print-owner receipts and explicitly retains
-    // its existing protected confirmation until that receipt is wired.
+    // Existing keyboard confirmation remains a separate route; print
+    // actions wait for the actual validated and applied compositor receipt.
     property var burnCandidate:null
-    readonly property string layerBurnKey:deleteAvailable&&board&&!printLayer?
+    property var printBurnPending:null
+    readonly property string layerBurnKey:deleteAvailable&&board?
         JSON.stringify([board.id,selectedFolder?"folder":"layer",(selectedFolder??selectedLayer)?.id,owner.editSequence]):""
     function armLayerBurn(key){
         burnCandidate=null;
@@ -95,11 +95,20 @@ Item{
         const q=burnCandidate;burnCandidate=null;
         const valid=q&&q.key===key&&key===layerBurnKey&&deleteAvailable&&board===q.board
             &&(selectedFolder??selectedLayer)===q.target;
+        if(valid&&printLayer){
+            const expected=owner.printSerial+1;printBurnPending={serial:expected,button:button,key:key,token:token};
+            if(!owner.deleteLayer(q.target.id,true)&&printBurnPending){printBurnPending=null;button.finishBurn(key,token,false,owner.notice||"PRINT STACK REFUSED");}
+            return;
+        }
         const ok=!!valid&&(q.kind==="folder"
             ? owner.deleteFolder(q.target.id,true,q.signature):owner.deleteLayer(q.target.id,true));
         button.finishBurn(key,token,ok,ok?"":owner?.notice||"LAYER CHANGED OR LOCKED");
         if(ok)viewport.forceActiveFocus();
     }
+    Connections{target:root.owner;function onPrintStackResolved(serial,ok,reason){
+        const p=root.printBurnPending;if(!p||p.serial!==serial)return;root.printBurnPending=null;
+        if(p.button)p.button.finishBurn(p.key,p.token,ok,reason);if(ok)root.viewport.forceActiveFocus();
+    }}
     readonly property var selectedLayer:viewport?.doc.selectedLayer(board)??null
     readonly property var selectedFolder:viewport?.doc.selectedFolder(board)??null
     readonly property int currentOpacity:selectedFolder?(selectedFolder.opacity??100):selectedLayer?(selectedLayer.opacity??100):100
@@ -481,7 +490,6 @@ Item{
                 BurnButton{
                     id:layerBurn
                     objectName:"soulPane6SecondRight_8"
-                    legacyOwnerConfirmation:root.printLayer
                     burnTargetKey:root.layerBurnKey
                     readonly property int position:7
                     width:secondRow.cell;height:width
@@ -494,7 +502,6 @@ Item{
                     Accessible.description:burnNotice||(available?"Click twice to burn exact selected layer or folder":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":root.selectedFolder?root.folderDelete.reason:root.targetLocked?"Layer or folder locked":"Select an artwork layer")
                     Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:600
                     Controls.ToolTip.text:burnNotice||(available?Accessible.name:Accessible.description)
-                    onLeftClicked:if(legacyOwnerConfirmation)root.requestDelete()
                     onBurnArmed:key=>root.armLayerBurn(key)
                     onBurnCommitRequested:(key,token)=>root.commitLayerBurn(layerBurn,key,token)
                 }

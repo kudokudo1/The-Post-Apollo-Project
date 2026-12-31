@@ -1,9 +1,15 @@
 // Document-space ruler geometry. No visual-grid, artwork or camera ownership.
+// Logical reference points may live outside the document. One million
+// normalized page widths/heights is beyond the editable workspace range;
+// it bounds malformed receipts without imposing a page-edge restriction.
+var MAX_ANCHOR=1000000;
+function anchorCoordinate(x){return Number.isFinite(x)&&x>=-MAX_ANCHOR&&x<=MAX_ANCHOR;}
+function validAnchor(p){return Array.isArray(p)&&p.length===2&&p.every(anchorCoordinate);}
 function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
 function fixed(v){return Math.round(v*100000)/100000;}
 function angle(dx,dy){return (Math.round(Math.atan2(dy,dx)*180/Math.PI)%180+180)%180;}
 function calibrate(mode,x,y,w,h,prior){
-    if(![2,3,4,9].includes(mode)||![x,y,w,h].every(Number.isFinite)||w<=0||h<=0||x<0||y<0||x>w||y>h)return null;
+    if(![2,3,4,9].includes(mode)||!calibrationPoint(x,y,w,h))return null;
     const dx=x-w/2,dy=y-h/2,d=Math.hypot(dx,dy),spacing=d<2?(prior?.spacing??32):clamp(Math.round(d/3),4,512);
     if(mode===2)return {angle:d<2?(prior?.angle??0):angle(dx,dy),spacing:spacing};
     if(mode===3)return {x:fixed(x/w),y:fixed(y/h),spacing:spacing};
@@ -11,17 +17,18 @@ function calibrate(mode,x,y,w,h,prior){
     return {x:fixed(x/w),y:fixed(y/h),step:prior?.step??30};
 }
 function calibrationPoint(x,y,w,h){
-    return [x,y,w,h].every(Number.isFinite)&&w>0&&h>0&&x>=0&&x<=w&&y>=0&&y<=h?[fixed(x/w),fixed(y/h)]:null;
+    if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)return null;
+    const p=[fixed(x/w),fixed(y/h)];return validAnchor(p)?p:null;
 }
 function distance(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1]);}
 function documentPoint(p,w,h){return [p[0]*w,p[1]*h];}
 function circleFit(points,w,h){
-    if(!Array.isArray(points)||points.length!==3)return null;
+    if(!Array.isArray(points)||points.length!==3||!points.every(validAnchor))return null;
     const [a,b,c]=points.map(p=>documentPoint(p,w,h));
     const u=sub(b,a),v=sub(c,a),cross=u[0]*v[1]-u[1]*v[0],scale=Math.max(distance(a,b),distance(a,c),distance(b,c));
     if(!Number.isFinite(scale)||scale<2||Math.abs(cross)<Math.max(1e-6,scale*scale*.001))return null;
     const uu=dot(u,u),vv=dot(v,v),o=[a[0]+(uu*v[1]-vv*u[1])/(2*cross),a[1]+(u[0]*vv-v[0]*uu)/(2*cross)],r=distance(o,a);
-    if(!Number.isFinite(r)||r<1||r>Math.max(w,h)*100)return null;
+    if(!Number.isFinite(r)||r<1||r>Math.max(w,h)*MAX_ANCHOR)return null;
     const t=p=>Math.atan2(p[1]-o[1],p[0]-o[0]),start=t(a),middle=t(b),end=t(c),tau=2*Math.PI;
     const positive=x=>(x%tau+tau)%tau;
     const sweep=positive(middle-start)<=positive(end-start)?positive(end-start):positive(end-start)-tau;
@@ -32,17 +39,17 @@ function circleFit(points,w,h){
 var MAX_PERSPECTIVE_POINTS=256;
 function distinctPerspectivePoint(points,p,w,h){
     return Array.isArray(points)&&points.length<MAX_PERSPECTIVE_POINTS
-        &&Array.isArray(p)&&!points.some(q=>distance(documentPoint(q,w,h),documentPoint(p,w,h))<4);
+        &&validAnchor(p)&&!points.some(q=>distance(documentPoint(q,w,h),documentPoint(p,w,h))<4);
 }
 function calibrationValue(mode,points,w,h){
-    if(!Array.isArray(points)||![w,h].every(Number.isFinite)||w<=0||h<=0)return null;
+    if(!Array.isArray(points)||!points.every(validAnchor)||![w,h].every(Number.isFinite)||w<=0||h<=0)return null;
     if(mode===5&&points.length===2){
         const d=distance(documentPoint(points[0],w,h),documentPoint(points[1],w,h));
-        return d>=4&&d<=Math.max(w,h)*2?{points:points.map(p=>p.slice())}:null;
+        return Number.isFinite(d)&&d>=4?{points:points.map(p=>p.slice())}:null;
     }
     if(mode===7&&points.length===3&&circleFit(points,w,h))return {points:points.map(p=>p.slice())};
     if(mode===8&&points.length>=1&&points.length<=MAX_PERSPECTIVE_POINTS){
-        if(!points.every(p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&x>=0&&x<=1)))return null;
+        if(!points.every(validAnchor))return null;
         const pp=points.map(p=>documentPoint(p,w,h));
         if(pp.some((p,i)=>pp.some((q,j)=>j<i&&distance(p,q)<4)))return null;
         return {points:points.map(p=>p.slice())};
@@ -121,7 +128,7 @@ function begin(spec,p,w,h){
         return {mode:spec.mode,w:w,h:h,curve:curve,t:t,point:point};
     }
     if(spec.mode===9){
-        if(!Number.isFinite(spec.x)||!Number.isFinite(spec.y)||spec.x<0||spec.x>1||spec.y<0||spec.y>1)return null;
+        if(!anchorCoordinate(spec.x)||!anchorCoordinate(spec.y))return null;
         return {mode:9,w:w,h:h,raw:p.slice(),point:p.slice(),vanishing:[[spec.x*w,spec.y*h]],line:null};
     }
     if(spec.mode===8){
@@ -183,13 +190,39 @@ function guideSegments(spec,w,h,rect,zoom){
     const origin=anchor(spec,w,h),out=[];
     function segment(a,b){const d=sub(b,a),bounds=lineBounds(a,d,clip);if(!bounds)return;const low=Math.max(0,bounds[0]),high=Math.min(1,bounds[1]);if(low<=high&&out.length<1024)out.push([pointOn(a,d,low),pointOn(a,d,high)]);}
     function arc(o,r,start,sweep){
-        const count=Math.min(128,Math.max(12,Math.ceil(Math.abs(sweep)*Math.sqrt(Math.max(1,r*zoom)))));
-        let last=curvePoint(o,r,start);
-        for(let i=1;i<=count;i++){const q=curvePoint(o,r,start+sweep*i/count);segment(last,q);last=q;}
+        if(!Number.isFinite(r)||r<=0||!Number.isFinite(sweep)||Math.abs(sweep)<1e-12)return;
+        // Find exact angular intervals intersecting the current document
+        // viewport before tessellating. A huge circle centered off page can
+        // have only a tiny visible arc; sampling its entire circumference
+        // with a fixed segment count would miss that real curve entirely.
+        const tau=2*Math.PI,lo=Math.min(start,start+sweep),hi=Math.max(start,start+sweep),cuts=[0,1];
+        function cut(angle){
+            for(let k=Math.ceil((lo-angle)/tau);k<=Math.floor((hi-angle)/tau);k++){
+                const t=(angle+k*tau-start)/sweep;if(t>0&&t<1)cuts.push(t);
+            }
+        }
+        for(const x of [clip[0],clip[2]]){
+            const q=(x-o[0])/r;if(Math.abs(q)<=1){const a=Math.acos(clamp(q,-1,1));cut(a);cut(-a);}
+        }
+        for(const y of [clip[1],clip[3]]){
+            const q=(y-o[1])/r;if(Math.abs(q)<=1){const a=Math.asin(clamp(q,-1,1));cut(a);cut(Math.PI-a);}
+        }
+        cuts.sort((a,b)=>a-b);
+        const eps=Math.max(1e-7,r*Number.EPSILON*8);
+        for(let i=1;i<cuts.length&&out.length<1024;i++){
+            const from=cuts[i-1],to=cuts[i];if(to-from<=1e-14)continue;
+            const mid=curvePoint(o,r,start+sweep*(from+to)/2);
+            if(mid[0]<clip[0]-eps||mid[0]>clip[2]+eps||mid[1]<clip[1]-eps||mid[1]>clip[3]+eps)continue;
+            const count=Math.min(128,Math.max(12,Math.ceil(Math.abs(sweep*(to-from))*Math.sqrt(Math.max(1,r*zoom)))));
+            let last=curvePoint(o,r,start+sweep*from);
+            for(let j=1;j<=count&&out.length<1024;j++){
+                const q=curvePoint(o,r,start+sweep*(from+(to-from)*j/count));segment(last,q);last=q;
+            }
+        }
     }
     if(spec.mode===9){
         const o=[spec.x*w,spec.y*h];
-        if(!o.every(Number.isFinite)||o[0]<0||o[0]>w||o[1]<0||o[1]>h)return [];
+        if(!anchorCoordinate(spec.x)||!anchorCoordinate(spec.y)||!o.every(Number.isFinite))return [];
         // One-point room. Horizon through the authored vanishing dot.
         // Equal depths of a floor plane project into reciprocal spacing,
         // densest near the horizon. Bound visible lines, never screen-fake.
@@ -244,4 +277,4 @@ function guideSegments(spec,w,h,rect,zoom){
     else for(let a=0;a<360;a+=spec.step)emit(origin,direction(a),true);
     return out;
 }
-if(typeof module!=="undefined")module.exports={calibrate,calibrationPoint,calibrationValue,tentativeCalibration,distinctPerspectivePoint,MAX_PERSPECTIVE_POINTS,circleFit,begin,project,projectPath,guideSegments};
+if(typeof module!=="undefined")module.exports={calibrate,calibrationPoint,calibrationValue,tentativeCalibration,distinctPerspectivePoint,MAX_PERSPECTIVE_POINTS,MAX_ANCHOR,circleFit,begin,project,projectPath,guideSegments};

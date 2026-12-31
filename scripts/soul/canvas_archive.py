@@ -393,6 +393,7 @@ def stroke_record(value,w,h,mask=False):
     if value.get("tool")=="figure":fields+=("figure",)
     if value.get("tool")=="stamp":fields+=("stamp",)
     if "brush" in value:fields+=("brush",);need(value.get("tool")=="brush","INVALID_BRUSH_RECIPE");exact(value["brush"],("hardness","density"));integer(value["brush"]["hardness"],0,4);integer(value["brush"]["density"],1,100);need(value["brush"]!={"hardness":2,"density":100},"LEGACY_BRUSH_RECIPE")
+    if "pressure" in value:fields+=("pressure",);need(value.get("tool") in ("pen","pencil","brush","eraser"),"INVALID_PRESSURE_STROKE")
     if "stabilizer" in value:fields+=("stabilizer",);integer(value["stabilizer"],1,100);need(value.get("tool") in ("pen","pencil","brush","eraser","spray","stamp"),"INVALID_STABILIZER_STROKE")
     if "softEdge" in value:fields+=("softEdge",);need((value["softEdge"] is False and value.get("tool")=="brush") or (value["softEdge"] is True and value.get("tool") in ("pen","pencil","eraser","pixel")),"INVALID_SOFT_EDGE_STROKE")
     if "antialias" in value:fields+=("antialias",);need(value["antialias"] is False and value.get("tool") in ("pen","pencil","brush","eraser","spray","stamp","line") and "gridEraser" not in value,"INVALID_ANTIALIAS_STROKE")
@@ -410,6 +411,19 @@ def stroke_record(value,w,h,mask=False):
         finite(value["width"],1,1000);need(value["width"]*2==int(value["width"]*2),"INVALID_STROKE_WIDTH")
     integer(value["opacity"],1,100)
     points=value["points"];need(isinstance(points,list) and 1<=len(points)<=MAX_STROKE_POINTS,"DRAWING_LIMIT")
+    if "pressure" in value:
+        samples=value["pressure"];need(isinstance(samples,list) and len(samples)==len(points),"INVALID_PRESSURE_SAMPLES")
+        for point,sample in zip(points,samples):
+            need(isinstance(point,list) and len(point)==2 and isinstance(sample,list) and len(sample)==2,"INVALID_PRESSURE_SAMPLES")
+            finite(point[0],0,MAX_WORLD);finite(point[1],0,MAX_WORLD);integer(sample[0],0,1000);integer(sample[1],0,1000)
+        def pw(factor):return max(.5,value["width"]*factor/1000)
+        count=1;work=(pw(samples[0][0])+4)**2
+        for a,b,s0,s1 in zip(points,points[1:],samples,samples[1:]):
+            n=max(1,math.ceil(math.hypot(b[0]-a[0],b[1]-a[1])/max(.25,min(pw(s0[0]),pw(s1[0]))*.20)))
+            count+=n;need(count<=4096,"PRESSURE_STROKE_LIMIT")
+            for j in range(1,n+1):
+                work+=(pw(math.floor(s0[0]+(s1[0]-s0[0])*j/n+.5))+4)**2
+                need(work<=16000000,"PRESSURE_STROKE_LIMIT")
     if (value.get("antialias") is False and value.get("tool") not in ("spray","stamp")) or (value.get("gridEraser") is True and value.get("softEdge") is True):
         for point in points:need(isinstance(point,list) and len(point)==2);finite(point[0],0,MAX_WORLD);finite(point[1],0,MAX_WORLD)
         margin=math.ceil(value["width"]*(math.sqrt(2) if value.get("tool")=="pen" else 1)+4)

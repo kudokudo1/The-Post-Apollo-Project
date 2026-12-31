@@ -82,8 +82,8 @@ Item {
         anchors{left:parent.left;right:parent.right;top:parent.top;margins:5} spacing:4
         Row{
             width:parent.width;height:27;spacing:4
-            ModeButton{objectName:"networkProfilesBack";width:(parent.width-8-34)/2;height:parent.height;textOnly:true;bordered:true;
-                labelText:pane.creatingHidden?"CANCEL HIDDEN NETWORK":(pane.dirty||enterpriseSettings.dirty)?"BACK / DISCARD DRAFT":"BACK";interactive:!pane.owner.busy&&!pane.pendingDelete;onTriggered:{
+            ActionButton{objectName:"networkProfilesBack";width:(parent.width-8-34)/2;height:parent.height;accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;
+                label:pane.creatingHidden?"CANCEL HIDDEN NETWORK":(pane.dirty||enterpriseSettings.dirty)?"BACK / DISCARD DRAFT":"BACK";available:!pane.owner.busy&&!pane.pendingDelete;onTriggered:{
                     if(pane.trashMode){pane.trashMode=false;pane.refresh()}else if(pane.creatingHidden){pane.creatingHidden=false}else if(pane.selected&&!pane.context){pane.selected=null;pane.dirty=false;pane.clearDelete()}else pane.leave()
                 }}
             ModeButton{objectName:"networkProfilesRefresh";width:(parent.width-8-34)/2;height:parent.height;textOnly:true;bordered:true;
@@ -141,8 +141,8 @@ Item {
                     Row{
                         width:parent.width;spacing:3
                         ProfileField{id:priority;objectName:"networkProfilePriority";width:Math.max(40,parent.width-68);caption:"AUTOCONNECT PRIORITY (-999 … 999)";maximumLength:4;onEdited:pane.dirty=true}
-                        ModeButton{objectName:"networkPriorityDown";width:30;height:27;y:priority.height-height;textOnly:true;bordered:true;labelText:"−";onTriggered:{priority.text=String(Math.max(-999,(Number(priority.text)||0)-1));pane.dirty=true}}
-                        ModeButton{objectName:"networkPriorityUp";width:30;height:27;y:priority.height-height;textOnly:true;bordered:true;labelText:"+";onTriggered:{priority.text=String(Math.min(999,(Number(priority.text)||0)+1));pane.dirty=true}}
+                        ActionButton{objectName:"networkPriorityDown";width:30;height:27;y:priority.height-height;label:"−";labelPixelSize:13;contentPadding:3;accentColor:Colors.yellow;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onTriggered:{priority.text=String(Math.max(-999,(Number(priority.text)||0)-1));pane.dirty=true}}
+                        ActionButton{objectName:"networkPriorityUp";width:30;height:27;y:priority.height-height;label:"+";labelPixelSize:13;contentPadding:3;accentColor:Colors.magenta;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onTriggered:{priority.text=String(Math.min(999,(Number(priority.text)||0)+1));pane.dirty=true}}
                     }
                     ProfileToggle{objectName:"networkProfileAllUsers";width:parent.width;caption:"All users may connect";checked:pane.option("general","allUsers",false);enabled:pane.selected?.general?.allUsersEditable===true;onToggled:{pane.patch("general","allUsers",!checked);pane.patch("general","confirmAllUsers",true)}}
                     ProfileToggle{objectName:"networkProfileAutoVpn";width:parent.width;caption:"Automatically connect to VPN";checked:pane.vpnWanted;enabled:pane.selected?.general?.vpnEditable===true&&(pane.vpnChoices.length>1||checked);onToggled:{pane.vpnWanted=!pane.vpnWanted;if(!pane.vpnWanted){pane.patch("general","vpnId","");pane.patch("general","confirmVpn",true)}else pane.dirty=true;}}

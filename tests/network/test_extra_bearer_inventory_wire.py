@@ -70,7 +70,8 @@ def run():
             assert not cli({"action":"read-type","type":"wifi"})["ok"]
             assert not cli({"action":"read-type","type":"mobile","draft":{}})["ok"]
             assert not cli({"action":"list","type":"mobile"})["ok"] # legacy mutation owner remains unaffected
-            for k in VIRTUAL:assert not cli({"action":"list","type":k})["ok"]
+            for k in VIRTUAL:
+                assert cli({"action":"list","type":k})["ok"]==(k in p.PROFILE_TYPES.values())
             assert os.listdir(root)==[] # no trash receipt creation or local write
         print("NETWORK_EXTRA_BEARER_WIRE_PASS")
     finally:

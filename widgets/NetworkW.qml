@@ -82,9 +82,16 @@ PanelWindow {
         {id:"ethernet",label:"Ethernet"},
         {id:"infiniband",label:"InfiniBand"},
         {id:"mobile",label:"Mobile Bb"},
-        {id:"dsl",label:"DSL // PPPoE"}
+        {id:"dsl",label:"DSL // PPPoE"},
+        {id:"bond",label:"Bond"},
+        {id:"bridge",label:"Bridge"},
+        {id:"ip-tunnel",label:"IP Tunnel"},
+        {id:"macsec",label:"MACsec"},
+        {id:"team",label:"Team"},
+        {id:"vlan",label:"VLAN"},
+        {id:"wireguard",label:"WireGuard"}
     ]
-    readonly property bool extraType:["infiniband","mobile","dsl"].includes(selectedMode)
+    readonly property bool extraType:modes.some(m=>m.id===selectedMode)&&!["bluetooth","wifi","ethernet"].includes(selectedMode)
     readonly property bool extraProfileEditable:selectedMode==="infiniband"
     function canEditExtraProfile(row){return extraProfileEditable&&row?.nativeType==="infiniband"&&typeof row.id==="string"&&(extraReceipt?.savedProfiles??[]).filter(r=>r.id===row.id).length===1}
     function openExtraProfile(row){if(!menuOpen||savedProfilesMode||profiles.busy||!canEditExtraProfile(row))return false;profileContext={ids:[row.id],title:row.name};savedProfilesMode=true;return true}
@@ -376,7 +383,13 @@ PanelWindow {
         visible:root.menuOpen;focus:root.menuOpen
         fillColor:Colors.black;fillOpacity:.96;borderColor:Colors.cyan
         managed:true;widgetName:"NETWORK";widgetHeading:"NETWORK // "+root.currentLabel
-        managedHeadingColor:root.currentHeadingInk;managedHeadingPunctuationGlowColor:Colors.cyan;managedHeadingTextFormatter:title=>title.replace("//",'<font color="#ffffff">//</font>');managedDividerColor:Colors.magenta
+        managedHeadingColor:root.currentHeadingInk
+        // In Wi-Fi, the actual signal tier supplies ONE canonical hash glow
+        // for the whole title. White punctuation is face ink only; other
+        // network modes retain their previously independent cyan notation.
+        managedHeadingPunctuationGlowColor:root.selectedMode==="wifi"?"transparent":Colors.cyan
+        managedHeadingTextFormatter:title=>root.selectedMode==="wifi"?title.replace(/[#\/-]+/g,p=>'<font color="#ffffff">'+p+'</font>'):title.replace("//",'<font color="#ffffff">//</font>')
+        managedDividerColor:Colors.magenta
         soulExplanation:"Wi-Fi, Ethernet, Bluetooth and read-only additional bearer inventories. Actions are explicit and scoped to the currently observed device."
         prismExplanation:"Cyan identifies connection information; green identifies actual connected state. A missing receipt is unavailable, not a verified disconnection."
         reloadSupported:false
@@ -404,9 +417,20 @@ PanelWindow {
         managedBody:Component{
             Row{
                 anchors.fill:parent;spacing:7
-                Column{
+                Item{
                     id:modeRail;objectName:"networkModeRail"
-                    width:Math.max(72,Math.min(110,parent.width*.22));height:parent.height;spacing:4
+                    width:Math.max(72,Math.min(110,parent.width*.22))+(modeScroll.visible?modeScroll.reservedExtent:0);height:parent.height
+                    Flickable{
+                        id:modeRailView;objectName:"networkModeRailView";anchors.fill:parent
+                        anchors.rightMargin:modeScroll.visible?modeScroll.reservedExtent:0
+                        contentWidth:width;contentHeight:modeRailContent.implicitHeight;clip:true
+                        boundsBehavior:Flickable.StopAtBounds
+                        function reveal(button){
+                            if(button.y<contentY)contentY=button.y;
+                            else if(button.y+button.height>contentY+height)contentY=Math.min(Math.max(0,contentHeight-height),button.y+button.height-height);
+                        }
+                    Column{
+                    id:modeRailContent;width:modeRailView.width;spacing:4
                     Repeater{
                         model:root.modes
                         ModeButton{
@@ -440,10 +464,15 @@ PanelWindow {
                             activeFocusOnTab:true;keyboardActive:activeFocus;keyboardSelected:activeFocus&&selected
                             Accessible.name:modelData.label
                             onTriggered:root.selectMode(modelData.id)
+                            onWheel:event=>modeScroll.handleWheel(event)
+                            onActiveFocusChanged:if(activeFocus)modeRailView.reveal(typeMode)
                             Keys.onReturnPressed:root.selectMode(modelData.id)
                             Keys.onSpacePressed:root.selectMode(modelData.id)
                         }
                     }
+                    }
+                    }
+                    NeonScrollBar{id:modeScroll;objectName:"networkModeRailScrollbar";flickable:modeRailView;geometryHost:modeRail;visible:modeRailView.contentHeight>modeRailView.height}
                 }
                 Rectangle{width:1;height:parent.height;color:Colors.rose}
                 Item{

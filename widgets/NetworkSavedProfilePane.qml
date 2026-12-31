@@ -4,6 +4,7 @@ import "../modules/NetworkReadPolicy.js" as ReadPolicy
 
 Item {
     id:pane
+    objectName:"networkSavedProfilePane"
     required property var owner
     required property string profileType
     property var context:null
@@ -70,7 +71,7 @@ Item {
         selected=null;savedReceiptKey="";extraDraft={};dirty=false;clearDelete();creatingHidden=false;owner.read(profileType)
     }
     function draft(){
-        if(!extraValid())return null;
+        if(!extraValid()||ip4.routesOpen||ip6.routesOpen)return null;
         const n=Number(priority.text)
         if(!/^-?\d{1,3}$/.test(priority.text)||!Number.isInteger(n)||n< -999||n>999)return null
         let d={autoconnect:autoconnect,priority:n};if(profileName.text!==selected?.name)d.name=profileName.text
@@ -211,12 +212,12 @@ Item {
                 }
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="ipv4"
-                    NetworkIpEditor{id:ip4;objectName:"networkProfileIpv4";width:parent.width;family:4;onEdited:{pane.touchedIp=Object.assign({},pane.touchedIp,{ipv4:true});pane.dirty=true} onRequiredChangedByUser:v=>pane.patch("ipv4Options","mayFail",!v)}
+                    NetworkIpEditor{id:ip4;objectName:"networkProfileIpv4";width:parent.width;family:4;onEdited:{pane.touchedIp=Object.assign({},pane.touchedIp,{ipv4:true});pane.dirty=true} onRequiredChangedByUser:v=>pane.patch("ipv4Options","mayFail",!v);onRouteOptionsSaved:changes=>{for(const name of Object.keys(changes))pane.patch("ipv4Options",name,changes[name])}}
                     IpOptions{width:parent.width;group:"ipv4Options"}
                 }
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="ipv6"
-                    NetworkIpEditor{id:ip6;objectName:"networkProfileIpv6";width:parent.width;family:6;onEdited:{pane.touchedIp=Object.assign({},pane.touchedIp,{ipv6:true});pane.dirty=true} onRequiredChangedByUser:v=>pane.patch("ipv6Options","mayFail",!v)}
+                    NetworkIpEditor{id:ip6;objectName:"networkProfileIpv6";width:parent.width;family:6;onEdited:{pane.touchedIp=Object.assign({},pane.touchedIp,{ipv6:true});pane.dirty=true} onRequiredChangedByUser:v=>pane.patch("ipv6Options","mayFail",!v);onRouteOptionsSaved:changes=>{for(const name of Object.keys(changes))pane.patch("ipv6Options",name,changes[name])}}
                     IpOptions{width:parent.width;group:"ipv6Options"}
                 }
                 NetworkHashText{visible:pane.selected?.type==="wifi"&&!pane.selected?.active;width:parent.width;text:"CONNECT ON ADAPTER";font.pixelSize:9;color:Colors.cyan}
@@ -297,9 +298,6 @@ Item {
         id:options
         required property string group
         spacing:4
-        Repeater{model:[{id:"neverDefault",label:"Never use as default route"},{id:"ignoreAutoRoutes",label:"Ignore automatically supplied routes"}]
-            ProfileToggle{required property var modelData;width:parent.width;caption:modelData.label;checked:pane.option(options.group,modelData.id,false);enabled:pane.selected?.[options.group]?.editable===true;onToggled:pane.patch(options.group,modelData.id,!checked)}
-        }
         ProfileNumber{width:parent.width;caption:"ROUTE METRIC (-1 = automatic)";min:-1;max:4294967295;value:pane.option(options.group,"routeMetric",-1);enabled:pane.selected?.[options.group]?.editable===true;onEditedNumber:v=>pane.patch(options.group,"routeMetric",v)}
     }
     component ProfileField: Column{

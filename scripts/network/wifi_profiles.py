@@ -119,8 +119,13 @@ def password_editable(settings):
 # GetSettings dictionary. Each section is independently patchable.
 PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband"}
 # Passive inventory remains available independently; only PROFILE_TYPES admits versioned profile editing.
-EXTRA_PROFILE_TYPES={"infiniband":{"infiniband"},"mobile":{"gsm","cdma"},"dsl":{"pppoe","adsl"}}
-EXTRA_DEVICE_TYPES={"infiniband":int(NM.DeviceType.INFINIBAND),"mobile":int(NM.DeviceType.MODEM),"dsl":int(NM.DeviceType.ADSL)}
+EXTRA_PROFILE_TYPES={"infiniband":{"infiniband"},"mobile":{"gsm","cdma"},"dsl":{"pppoe","adsl"},
+                     "bond":{"bond"},"bridge":{"bridge"},"ip-tunnel":{"ip-tunnel"},"macsec":{"macsec"},
+                     "team":{"team"},"vlan":{"vlan"},"wireguard":{"wireguard"}}
+EXTRA_DEVICE_TYPES={"infiniband":int(NM.DeviceType.INFINIBAND),"mobile":int(NM.DeviceType.MODEM),"dsl":int(NM.DeviceType.ADSL),
+                    "bond":int(NM.DeviceType.BOND),"bridge":int(NM.DeviceType.BRIDGE),"ip-tunnel":int(NM.DeviceType.IP_TUNNEL),
+                    "macsec":int(NM.DeviceType.MACSEC),"team":int(NM.DeviceType.TEAM),"vlan":int(NM.DeviceType.VLAN),
+                    "wireguard":int(NM.DeviceType.WIREGUARD)}
 def extra_inventory(request,backend,paths,active):
     require(set(request)=={"action","type"} and type(request["type"]) is str and request["type"] in EXTRA_PROFILE_TYPES,"INVALID BEARER INVENTORY REQUEST")
     kind=request["type"]; rows=[]; matched=set()

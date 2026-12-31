@@ -16,12 +16,13 @@ Item {
     property string currentTab:"general"
     property var extraDraft:({})
     property bool vpnWanted:false
-    readonly property var tabRows:profileType==="dsl"?[{id:"general",label:"General"},{id:"dsl",label:"DSL"},{id:"ppp",label:"PPP Settings"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"}]:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":profileType==="infiniband"?"InfiniBand":profileType==="bridge"?"Bridge":profileType==="bond"?"Bond":profileType==="ip-tunnel"?"IP Tunnel":profileType==="vlan"?"VLAN":"Bluetooth"},{id:"security",label:profileType==="ethernet"?"802.1X":"Security"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"},{id:"ipv6",label:"IPv6"}].filter(row=>(profileType==="ethernet"||row.id!=="dcb")&&((profileType==="wifi"||profileType==="ethernet")||row.id!=="security"))
+    property bool macsecUseEap:false
+    readonly property var tabRows:profileType==="dsl"?[{id:"general",label:"General"},{id:"dsl",label:"DSL"},{id:"ppp",label:"PPP Settings"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"}]:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":profileType==="infiniband"?"InfiniBand":profileType==="bridge"?"Bridge":profileType==="bond"?"Bond":profileType==="ip-tunnel"?"IP Tunnel":profileType==="vlan"?"VLAN":profileType==="macsec"?"MACsec":"Bluetooth"},{id:"security",label:profileType==="ethernet"||profileType==="macsec"?"802.1X":"Security"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"},{id:"ipv6",label:"IPv6"}].filter(row=>(profileType==="ethernet"||row.id!=="dcb")&&((profileType==="wifi"||profileType==="ethernet"||profileType==="macsec")||row.id!=="security"))
     function filteredProfiles(){return ReadPolicy.profileContextMatches(owner.profiles,profileType,context);}
     function option(group,key,fallback){return extraDraft[group]?.[key]??selected?.[group]?.[key]??fallback;}
     function patch(group,key,value){const next=Object.assign({},extraDraft), block=Object.assign({},next[group]??{});block[key]=value;next[group]=block;extraDraft=next;dirty=true;}
     function numeric(text,min,max){return /^-?\d+$/.test(String(text))&&Number.isSafeInteger(Number(text))&&Number(text)>=min&&Number(text)<=max?Number(text):null;}
-    function extraValid(){return (!["ip-tunnel","vlan"].includes(profileType)||virtualSettings.valid)&&(profileType!=="dsl"||dslSettings.valid&&pppSettings.valid)&&(profileType!=="wifi"||wifiLink.valid)&&(profileType!=="ethernet"||ethernetSettings.valid)&&(profileType!=="ethernet"||dcbSettings.valid)&&(profileType!=="infiniband"||ibSettings.valid)&&(profileType!=="bond"||bondSettings.valid)&&(profileType!=="bridge"||bridgeSettings.valid)&&proxySettings.valid&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
+    function extraValid(){return (profileType!=="macsec"||macsecSettings.valid)&&(!["ip-tunnel","vlan"].includes(profileType)||virtualSettings.valid)&&(profileType!=="dsl"||dslSettings.valid&&pppSettings.valid)&&(profileType!=="wifi"||wifiLink.valid)&&(profileType!=="ethernet"||ethernetSettings.valid)&&(profileType!=="ethernet"||dcbSettings.valid)&&(profileType!=="infiniband"||ibSettings.valid)&&(profileType!=="bond"||bondSettings.valid)&&(profileType!=="bridge"||bridgeSettings.valid)&&proxySettings.valid&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
     function choices(current,rows){return rows.some(r=>r.id===current)?rows:rows.concat([{id:current,label:String(current)}]);}
     readonly property var observedVpns:(owner.vpnProfiles??[])
     readonly property string savedVpnId:selected?.general?.vpnId??""
@@ -62,13 +63,13 @@ Item {
     property var touchedIp:({ipv4:false,ipv6:false})
     signal leave()
     function select(row,resetTab=true){
-        selected=row;savedReceiptKey="";if(resetTab)currentTab="general";extraDraft={};vpnWanted=row.general?.vpnEnabled===true;profileName.text=row.name;autoconnect=row.autoconnect;priority.text=String(row.priority);
+        selected=row;macsecUseEap=false;savedReceiptKey="";if(resetTab)currentTab="general";extraDraft={};vpnWanted=row.general?.vpnEnabled===true;profileName.text=row.name;autoconnect=row.autoconnect;priority.text=String(row.priority);
         ip4.load(row.ipv4,row.ipv4Options);ip6.load(row.ipv6,row.ipv6Options)
         clearDelete();confirmActivate=false;confirmDisconnect=false;changingPassword=false;selectedDevice=readyDevices.length===1?readyDevices[0].path:"";dirty=false;touchedIp={ipv4:false,ipv6:false};editScroll.contentY=0
     }
     function refresh(){
         if(owner.busy)return
-        selected=null;savedReceiptKey="";extraDraft={};dirty=false;clearDelete();creatingHidden=false;owner.read(profileType)
+        selected=null;macsecUseEap=false;savedReceiptKey="";extraDraft={};dirty=false;clearDelete();creatingHidden=false;owner.read(profileType)
     }
     function draft(){
         if(!extraValid()||ip4.routesOpen||ip6.routesOpen)return null;
@@ -80,9 +81,10 @@ Item {
         for(const key of Object.keys(extraDraft))d[key]=extraDraft[key];
         if(profileType==="ethernet"&&ethernetSettings.passwordTouched)d.link=Object.assign({},d.link??{},ethernetSettings.passwordDraft());
         if(profileType==="dsl"&&dslSettings.passwordTouched)d.dsl=Object.assign({},d.dsl??{},dslSettings.passwordDraft());
+        if(profileType==="macsec"&&macsecSettings.passwordTouched)d.macsec=Object.assign({},d.macsec??{},macsecSettings.passwordDraft());
         return d
     }
-    function save(){const d=draft();if(!selected||!dirty||!d||owner.busy||owner.outcomeUnknown||pane.securityDirty||pendingSave)return;const row=selected;savedReceiptKey="";pendingSave={key:deleteKey(row),id:row.id,owner:row.owner,path:row.path,version:row.version};if(!owner.edit(row,d))pendingSave=null;else if(profileType==="ethernet")ethernetSettings.clearSecret();else if(profileType==="dsl")dslSettings.clearSecret();}
+    function save(){const d=draft();if(!selected||!dirty||!d||owner.busy||owner.outcomeUnknown||pane.securityDirty||pendingSave)return;const row=selected;savedReceiptKey="";pendingSave={key:deleteKey(row),id:row.id,owner:row.owner,path:row.path,version:row.version};if(!owner.edit(row,d))pendingSave=null;else if(profileType==="ethernet")ethernetSettings.clearSecret();else if(profileType==="dsl")dslSettings.clearSecret();else if(profileType==="macsec")macsecSettings.clearSecret();}
     Component.onCompleted:refresh()
     Connections{
         target:pane.owner
@@ -194,6 +196,9 @@ Item {
                     NetworkBridgeSettings{id:bridgeSettings;objectName:"networkBridgeSettings";visible:pane.profileType==="bridge";width:parent.width;profile:visible?pane.selected:null;owner:pane.owner;draft:pane.extraDraft.link??{};devices:pane.owner.devices;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown;parentDirty:pane.dirty;onChanged:patch=>{for(const key in patch)pane.patch("link",key,patch[key])}}
                     NetworkBondSettings{id:bondSettings;objectName:"networkBondSettings";visible:pane.profileType==="bond";width:parent.width;profile:pane.profileType==="bond"?pane.selected:null;owner:pane.owner;draft:pane.extraDraft.link??{};devices:pane.owner.devices;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown;parentDirty:pane.dirty;onChanged:patch=>{for(const key in patch)pane.patch("link",key,patch[key])}}
                     NetworkVirtualLinkSettings{id:virtualSettings;objectName:"networkVirtualLinkSettings";visible:["ip-tunnel","vlan"].includes(pane.profileType);width:parent.width;profile:visible?pane.selected:null;draft:pane.extraDraft.link??{};parentChoices:pane.owner.parentChoices;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown;onChanged:patch=>{for(const key in patch)pane.patch("link",key,patch[key])}}
+                    NetworkMacsecSettings{id:macsecSettings;objectName:"networkMacsecSettings";visible:pane.profileType==="macsec";width:parent.width;profile:pane.profileType==="macsec"?pane.selected:null;draft:pane.extraDraft.macsec??{};parentChoices:pane.owner.parentChoices??[];otherDraftDirty:pane.dirty||pane.securityDirty
+                        onChanged:patch=>{for(const key in patch)pane.patch("macsec",key,patch[key])};onPasswordModified:pane.dirty=true
+                        onChooseEap:{pane.macsecUseEap=true;pane.currentTab="security";editScroll.contentY=0}}
                     Column{visible:pane.profileType==="bluetooth";width:parent.width;spacing:4
                         NetworkHashText{width:parent.width;text:"DEVICE";font.pixelSize:9;color:Colors.cyan}
                         NetworkHashText{objectName:"networkBluetoothProfileDevice";width:parent.width;literalText:true;text:(pane.bluetoothName?pane.bluetoothName+" // ":"")+(pane.bluetoothAddress||"NO SAVED DEVICE IDENTIFIER");font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap;Accessible.name:"Saved Bluetooth device (read only)"}
@@ -201,10 +206,10 @@ Item {
                     NetworkHashText{visible:pane.profileType==="ethernet";width:parent.width;text:"Advanced hardware settings require the advanced connection editor.";font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
                 }
                 Column{
-                    width:parent.width;spacing:5;visible:(pane.profileType==="wifi"||pane.profileType==="ethernet")&&pane.currentTab==="security"
+                    width:parent.width;spacing:5;visible:(pane.profileType==="wifi"||pane.profileType==="ethernet"||pane.profileType==="macsec")&&pane.currentTab==="security"
                     NetworkHashText{width:parent.width;text:"SECURITY // "+(pane.selected?.securityDetails?.keyManagement??pane.selected?.security??"UNAVAILABLE");font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
                     NetworkWifiSecuritySettings{id:wifiSecurity;objectName:"networkWifiSecuritySettings";width:parent.width;visible:pane.profileType==="wifi";profile:pane.selected;owner:pane.owner;otherDraftDirty:pane.dirty}
-                    NetworkEnterpriseSettings{id:enterpriseSettings;objectName:"networkEnterpriseSettings";width:parent.width;visible:pane.profileType!=="wifi"||wifiSecurity.eap;profile:pane.selected;owner:pane.owner;otherDraftDirty:pane.dirty;wifiSecurityTarget:pane.profileType==="wifi"?(wifiSecurity.mode||"none"):""}
+                    NetworkEnterpriseSettings{id:enterpriseSettings;objectName:"networkEnterpriseSettings";width:parent.width;visible:pane.profileType!=="wifi"||wifiSecurity.eap;profile:pane.selected;owner:pane.owner;otherDraftDirty:pane.dirty;macsecUseEap:pane.macsecUseEap;onCancelMacsecMode:{pane.macsecUseEap=false;pane.currentTab="link";} wifiSecurityTarget:pane.profileType==="wifi"?(wifiSecurity.mode||"none"):""}
                 }
                 NetworkDslSettings{id:dslSettings;objectName:"networkDslSettings";width:parent.width;visible:pane.currentTab==="dsl";profile:pane.profileType==="dsl"?pane.selected:null;draft:pane.extraDraft.dsl??{};devices:pane.owner.devices
                     onChanged:changes=>{for(const k of Object.keys(changes))pane.patch("dsl",k,changes[k])};onPasswordModified:pane.dirty=true

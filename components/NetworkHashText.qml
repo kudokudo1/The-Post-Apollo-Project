@@ -10,6 +10,8 @@ Item {
     property string text: ""
     property int textFormat: Text.AutoText
     property bool telemetry: false
+    property bool speedNotation:false
+    property color notationGlowColor:"transparent"
     property bool hyphenNotation:false // only admitted UI punctuation, never arbitrary identity data
     property bool glowEnabled:true
     property bool literalText:false
@@ -39,7 +41,7 @@ Item {
     TextMetrics{id:natural;font:glyph.font;text:root.text}
     TextMetrics{id:metrics;font:glyph.font;text:root.text;elide:Text.ElideRight;elideWidth:root.width}
     readonly property string renderedPlain:measureRight&&width>0?metrics.elidedText:text
-    function layout(mask){return Ink.runs(text,renderedPlain,literalValues,literalText,telemetry,String(color),String(percentageColor),String(Colors.white),String(Colors.cyan),mask,hyphenNotation);}
+    function layout(mask){return Ink.runs(text,renderedPlain,literalValues,literalText,telemetry,String(color),String(percentageColor),String(Colors.white),String(Colors.cyan),mask,hyphenNotation,speedNotation,notationGlowColor.a>0?String(notationGlowColor):null);}
     function runs(mask){return layout(mask).markup;}
     readonly property bool mixed:layout(false).mixed
     readonly property bool glowReady: glowEnabled && visible && text.length>0 && width>0 && height>0

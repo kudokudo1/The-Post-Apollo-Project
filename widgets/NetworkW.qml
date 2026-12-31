@@ -246,7 +246,9 @@ PanelWindow {
     Component.onCompleted:{visibleRowsReady=true;syncVisibleRows()}
 
     readonly property string currentLabel:(modes.find(m=>m.id===selectedMode)?.label??"Wi-Fi").toUpperCase()
-    readonly property color currentHeadingInk:selectedMode==="wifi"?(networkSource.wifiObservedEnabled===true&&!!networkSource.wifiObservedActive?Colors[ReadPolicy.signalInkName(networkSource.wifiObservedActive.signalStrength)]:Colors.white):selectedMode==="ethernet"?(networkSource.ethernetObservedConnected===true?Colors.cyan:Colors.white):Colors.cyan
+    readonly property var wifiHeadingObservation:infoMode==="wifi"&&infoRecord?(infoTarget??infoRecord):networkSource.wifiObservedEnabled===true?networkSource.wifiObservedActive:null
+    readonly property color wifiHeadingInk:wifiHeadingObservation?.retained===true?Colors.white:wifiHeadingObservation?.connected===true||wifiHeadingObservation===networkSource.wifiObservedActive&&!!wifiHeadingObservation?Colors[ReadPolicy.signalInkName(wifiHeadingObservation.signalStrength)]:wifiHeadingObservation?.known===true?Colors.blue:Colors.white
+    readonly property color currentHeadingInk:selectedMode==="wifi"?wifiHeadingInk:selectedMode==="ethernet"?(networkSource.ethernetObservedConnected===true?Colors.cyan:Colors.white):Colors.cyan
     function selectMode(mode){
         if(mode!=="settings"&&!modes.some(entry=>entry.id===mode)||mode==="settings"&&profiles.busy)return false;
         savedProfilesMode=false;creationMode=false;profileContext=null;recentGearType="";clearInfo();selectedMode=mode;actionNotice=mode==="bluetooth"?"":networkSource.connectionEditorNotice??"";return true;
@@ -659,7 +661,7 @@ PanelWindow {
                             Rectangle{anchors{left:parent.left;right:parent.right;top:modeRailView.dropTarget?.side==="before"?parent.top:undefined;bottom:modeRailView.dropTarget?.side==="after"?parent.bottom:undefined}height:3;color:Colors.magenta;visible:modeRailView.dropTarget?.rowId===railRow.modelData.id&&railRow.modelData.kind==="mode";z:20}
                             Component{id:folderDelegate;RailFolderButton{id:folderButton;
                                 objectName:"networkFolder_"+railRow.modelData.id;folderTitle:railRow.modelData.label;expanded:railRow.modelData.expanded
-                                height:34;interactive:railPrefs.writable;activeFocusOnTab:true
+                                height:34;networkHash:true;interactive:railPrefs.writable;activeFocusOnTab:true
                                 Accessible.name:folderTitle+(expanded?", expanded":", collapsed")
                                 onTriggered:root.toggleRailFolder(railRow.modelData.id,!expanded)
                                 onWheel:event=>modeScroll.handleWheel(event)
@@ -679,7 +681,7 @@ PanelWindow {
                     }
                     }
                     }
-                    ModeButton{id:settingsButton;objectName:"networkMode_settings";anchors.bottom:parent.bottom;width:modeRailView.width;height:36;textOnly:true;bordered:true;labelText:"Settings";labelFontSize:10;selected:root.settingsMode;interactive:!profiles.busy;activeFocusOnTab:true;keyboardActive:activeFocus;onTriggered:root.selectMode("settings");Keys.onReturnPressed:root.selectMode("settings");Keys.onSpacePressed:root.selectMode("settings")}
+                    TypeMode{id:settingsButton;modelData:({id:"settings",label:"Settings"});scrollMember:false;anchors.bottom:parent.bottom;width:modeRailView.width;height:36;interactive:!profiles.busy}
                     component TypeMode:ModeButton{
                             required property var modelData
                             property bool scrollMember:true
@@ -687,6 +689,8 @@ PanelWindow {
                             width:parent.width;height:longVpn?Math.max(36,typeLabel.contentHeight+8):36
                             id:typeMode
                             readonly property bool longVpn:modelData.id.startsWith("vpn-")
+                            readonly property bool blueRadio:modelData.id==="bluetooth"||modelData.id==="hotspot"
+                            idlePrimaryColor:blueRadio?Colors.blue:Colors.cyan
                             customArtwork:true;labelText:modelData.label;labelFontSize:10;bordered:true
                             // TextHashGlow's DropShadow includes the crisp sampled image.
                             // The type glyph already paints itself; use one local RGB blur
@@ -705,11 +709,20 @@ PanelWindow {
                                         anchors.fill:parent
                                         sourceComponent:typeMode.modelData.id==="bluetooth"||typeMode.modelData.id==="hotspot"?btGlyph:typeMode.modelData.id==="wifi"?wifiGlyph:typeMode.modelData.id==="ethernet"?ethernetGlyph:null
                                     }
-                                    ArtworkHashGlow{
+                                    // The radio mask is hidden and paints the same exact geometry
+                                    // with one semantic halo ink; the live artwork remains single.
+                                    Loader {
+                                        id:radioMask;objectName:"networkTypeGlyphMask_"+typeMode.modelData.id
+                                        anchors.fill:typeIcon;visible:false
+                                        sourceComponent:typeMode.blueRadio?btMask:typeMode.modelData.id==="wifi"?wifiMask:null
+                                    }
+                                    SafeGaussianBlur{
                                         objectName:"networkTypeGlyphHash_"+typeMode.modelData.id
-                                        anchors.fill:typeIcon;safeSource:typeIcon;z:-1
+                                        anchors.fill:typeIcon;safeSource:radioMask.item?radioMask:typeIcon;z:-1
                                         requestedVisible:!!typeIcon.item&&typeIcon.visible&&root.menuOpen
-                                        stateOpacity:typeMode.pressed?.65:typeMode.selected?1:typeMode.hovered?.9:.7
+                                        radius:VisualLanguage.textHashRadius;samples:VisualLanguage.textHashSamples
+                                        opacity:VisualLanguage.textHashOpacity*(typeMode.pressed?.65:typeMode.selected?1:typeMode.hovered?.9:.7)
+                                        transparentBorder:true
                                     }
                                 }
                                 Item{
@@ -719,21 +732,22 @@ PanelWindow {
                                     GohuText{
                                         id:typeLabel;objectName:"networkTypeLabel_"+typeMode.modelData.id
                                         anchors.fill:parent;wrapMode:typeMode.longVpn?Text.Wrap:Text.NoWrap;horizontalAlignment:Text.AlignHCenter
-                                        text:typeMode.labelText;font.pixelSize:10;color:typeMode.labelColor
+                                        text:typeMode.labelText;font.pixelSize:10;color:typeMode.modelData.id==="settings"?typeMode.primaryColor:typeMode.labelColor
                                     }
                                     // Same single-source rule as the glyph. The live text
                                     // owns the crisp face; this sibling contributes blur only.
-                                    ArtworkHashGlow{
+                                    TextHashInkMask{
                                         objectName:"networkTypeLabelHash_"+typeMode.modelData.id
-                                        anchors.fill:typeLabel;safeSource:typeLabel;z:-1
-                                        requestedVisible:root.menuOpen&&typeLabel.visible&&!typeMode.pressed
-                                        radius:VisualLanguage.modeLabelGlowRadius;samples:VisualLanguage.modeLabelGlowSamples
-                                        opacity:typeMode.selected||typeMode.hovered?VisualLanguage.modeLabelGlowActiveOpacity:VisualLanguage.modeLabelGlowIdleOpacity
+                                        anchors.fill:typeLabel;glyph:typeLabel;z:-1
+                                        glowActive:root.menuOpen&&typeLabel.visible&&!typeMode.pressed
+                                        markup:typeLabel.text;ink:typeMode.primaryGlowColor
                                     }
                                 }
                             }
                             Component{id:btGlyph;NetworkBluetoothGlyph{hotspot:typeMode.modelData.id==="hotspot";font.pixelSize:15;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;coreInk:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.blue;color:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.white}}
-                            Component{id:wifiGlyph;NetworkSatelliteIcon{stateName:"medium";slotSize:19;glyphSize:13;coreGlyphSize:15;overrideInk:typeMode.pressed||typeMode.selected||typeMode.hovered;foregroundOverride:typeMode.primaryColor}}
+                            Component{id:btMask;NetworkBluetoothGlyph{hotspot:typeMode.modelData.id==="hotspot";font.pixelSize:15;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;coreInk:typeMode.primaryGlowColor;innerWaveInk:typeMode.primaryGlowColor;color:typeMode.primaryGlowColor}}
+                            Component{id:wifiMask;NetworkSatelliteIcon{stateName:"medium";slotSize:19;glyphSize:13;coreGlyphSize:15;overrideInk:true;foregroundOverride:typeMode.primaryGlowColor}}
+                            Component{id:wifiGlyph;NetworkSatelliteIcon{whiteWaves:true;stateName:"medium";slotSize:19;glyphSize:13;coreGlyphSize:15;overrideInk:typeMode.pressed||typeMode.selected||typeMode.hovered;foregroundOverride:typeMode.primaryColor}}
                             // Type artwork is illustrative, never claims live carrier.
                             Component{id:ethernetGlyph;NetworkEthernetWave{connected:true;animate:root.menuOpen;ink:typeMode.primaryColor}}
                             activeFocusOnTab:true;keyboardActive:activeFocus;keyboardSelected:activeFocus&&selected
@@ -761,7 +775,8 @@ PanelWindow {
                     Column{
                         id:summary;visible:!root.settingsMode;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;spacing:4
                         NetworkHashText{
-                            objectName:"networkModeHeading";width:parent.width;font.pixelSize:15;color:Colors.cyan
+                            objectName:"networkModeHeading";width:parent.width;font.pixelSize:15;color:root.selectedMode==="wifi"?root.currentHeadingInk:Colors.cyan
+                            notationGlowColor:root.selectedMode==="wifi"?(root.currentHeadingInk===Colors.white?Colors.cyan:root.currentHeadingInk):"transparent"
                             text:root.currentLabel;hyphenNotation:root.selectedMode==="wifi";elide:Text.ElideRight
                         }
                         NetworkHashText{
@@ -774,7 +789,7 @@ PanelWindow {
                             elide:Text.ElideRight
                         }
                         NetworkHashText{
-                            width:parent.width;font.pixelSize:10;color:Colors.cyan
+                            objectName:"networkModeLinkReadout";width:parent.width;font.pixelSize:10;color:Colors.cyan;speedNotation:root.selectedMode==="wifi"
                             text:root.favoritesMode?"LOCAL FAVORITES // NO AUTOMATIC CONNECT":root.hotspotMode?"SAVE INACTIVE // START EXPLICITLY":root.extraType?(root.lastUsedMode?"ACTUAL LAST ACTIVATION // NO AUTOMATIC CONNECT":root.extraProfileEditable||root.vpnMode?"SAVED PROFILE EDITING // NO LINK ACTIVATION":"READ-ONLY // NO CONNECT OR PROFILE EDIT"):root.selectedMode==="wifi"?"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,!!root.networkSource.wifiObservedActive):root.selectedMode==="ethernet"?"LINK "+ReadPolicy.speedLabel(root.networkSource.ethernetObservedMbps,root.networkSource.ethernetSampleKnown&&(root.networkSource.ethernetCarrierKnown===true?root.networkSource.ethernetObservedCarrier:root.networkSource.ethernetObservedConnected)):(root.bluetoothAdapters.some(a=>a.discovering===true)?"DISCOVERY ACTIVE // OBSERVING":"PASSIVE OBSERVATION // NO DISCOVERY REQUEST")
                             elide:Text.ElideRight
                         }
@@ -943,7 +958,7 @@ PanelWindow {
                                         NetworkHashText{glowEnabled:entry.inViewport;visible:entry.connectedWifi;objectName:"networkDeviceSignalValue_"+entry.index;width:implicitWidth;font.pixelSize:9;color:entry.bodyInk(entry.signalInk);text:entry.signalPercent>=0?String(entry.signalPercent):"--"}
                                         NetworkHashText{glowEnabled:entry.inViewport;visible:entry.connectedWifi&&entry.signalPercent>=0;width:implicitWidth;font.pixelSize:9;color:entry.bodyInk(Colors.white);text:"%"}
                                         NetworkHashText{glowEnabled:entry.inViewport;visible:entry.connectedWifi;width:implicitWidth;font.pixelSize:9;color:entry.bodyInk(Colors.white);text:"  •  "}
-                                        NetworkHashText{glowEnabled:entry.inViewport;visible:entry.connectedWifi;objectName:"networkDeviceRxLink_"+entry.index;width:Math.max(0,parent.width-x);font.pixelSize:9;color:entry.bodyInk(Colors.cyan);text:"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,entry.target===root.networkSource.wifiObservedActive);elide:Text.ElideRight}
+                                        NetworkHashText{glowEnabled:entry.inViewport;visible:entry.connectedWifi;objectName:"networkDeviceRxLink_"+entry.index;width:Math.max(0,parent.width-x);font.pixelSize:9;color:entry.bodyInk(Colors.cyan);speedNotation:true;text:"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,entry.target===root.networkSource.wifiObservedActive);elide:Text.ElideRight}
                                         NetworkHashText{glowEnabled:entry.inViewport;
                                             visible:!entry.connectedWifi;literalValues:entry.bt?[ReadPolicy.safeObservedName(root.adapterFor(entry.modelData)?.name,"ADAPTER")]:[];literalText:entry.emphasized;telemetry:!entry.emphasized;percentageColor:entry.bodyInk(entry.signalInk);width:Math.max(0,parent.width-statusLabel.width);font.pixelSize:9;color:entry.bodyInk(Colors.cyan);textFormat:Text.PlainText
                                             text:(entry.bt&&root.bluetoothAdapters.length>1?"  •  "+ReadPolicy.safeObservedName(root.adapterFor(entry.modelData)?.name,"ADAPTER"):"")

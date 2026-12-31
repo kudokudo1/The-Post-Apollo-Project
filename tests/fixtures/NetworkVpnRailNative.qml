@@ -40,7 +40,7 @@ ShellRoot{
         if(h.stage===1){if(!h.check(view.contentY>h.priorY&&view.width+bar.reservedExtent<=bar.geometryHost.width+.5,"actual wheel over first row and reserved gutter"))return;h.stage=2;return;}
         if(h.stage===2){
             const k=h.modeIds[h.index],b=get("networkMode_"+k),label=get("networkTypeLabel_"+k);
-            if(!h.check(b&&label&&label.text===h.labels[h.index]&&label.contentWidth<=b.width-5&&label.contentHeight+6<=b.height&&h.get("networkTypeLabelHash_"+k)?.safeSource===label&&h.get("networkTypeLabelHash_"+k).parent===label.parent&&h.get("networkTypeLabelHash_"+k).z<label.z&&!b.labelGlowEnabled&&b.labelGlowSource===null,"full wrapped caption contained, no shrink "+k+JSON.stringify([label?.contentWidth,label?.contentHeight,b?.width,b?.height])))return;
+            if(!h.check(b&&label&&label.text===h.labels[h.index]&&label.contentWidth<=b.width-5&&label.contentHeight+6<=b.height&&h.get("networkTypeLabelHash_"+k)?.glyph===label&&h.get("networkTypeLabelHash_"+k).maskItem.visible===false&&h.get("networkTypeLabelHash_"+k).ink===b.primaryGlowColor&&h.get("networkTypeLabelHash_"+k).parent===label.parent&&h.get("networkTypeLabelHash_"+k).z<label.z&&!b.labelGlowEnabled&&b.labelGlowSource===null,"full wrapped caption contained, no shrink "+k+JSON.stringify([label?.contentWidth,label?.contentHeight,b?.width,b?.height])))return;
             b.forceActiveFocus();
             if(!h.check(h.railY(b)>=view.contentY-.5&&h.railY(b)+b.height<=view.contentY+view.height+.5&&h.click(b),"actual focus reveal and pointer "+k))return;
             h.stage=3;return;

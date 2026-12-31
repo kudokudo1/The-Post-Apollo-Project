@@ -7,7 +7,7 @@ import QtQuick.Shapes
 Text {
     id: engraving
     property color coreInk: Colors.blue
-    readonly property color innerWaveInk: Colors.white
+    property color innerWaveInk: Colors.white
     property bool hotspot: false
     textFormat: Text.StyledText
     text: "(<font color='" + innerWaveInk + "'>˓</font><font color='"

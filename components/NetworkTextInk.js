@@ -19,9 +19,9 @@ function protectedRanges(raw,literals,literalText) {
     while((m=paths.exec(raw))!==null){var start=m.index;if(/^\s/.test(m[0]))start++;ranges.push({start:start,end:m.index+m[0].length});}
     return ranges;
 }
-function runs(raw,display,literals,literalText,telemetry,base,percentage,white,cyan,mask,hyphenNotation=false) {
+function runs(raw,display,literals,literalText,telemetry,base,percentage,white,cyan,mask,hyphenNotation=false,speedNotation=false,notationHalo=null) {
     var protectedList=protectedRanges(raw,literals,literalText),generated=display!==raw&&display.endsWith("…");
-    var mark=mask?cyan:white;
+    var mark=mask?(notationHalo||cyan):white;
     var bg=mask?halo(base,white,cyan):base,percent=mask?halo(percentage,white,cyan):percentage;
     function protectedAt(i){return protectedList.some(r=>i>=r.start&&i<r.end);}
     var out=[],start=0;
@@ -30,6 +30,8 @@ function runs(raw,display,literals,literalText,telemetry,base,percentage,white,c
     for(var i=0;i<display.length;){
         if(generated&&i===display.length-1){add("…",mark);i++;continue;}
         if(protectedAt(i)){add(display[i],bg);i++;continue;}
+        var speed=speedNotation?/^(?:\d+|--)(?= Mb\/s(?:$|[^A-Za-z]))/.exec(raw.slice(i)):null;
+        if(speed){var span=speed[0]+" Mb/s",count=0;while(count<span.length&&i+count<display.length&&display[i+count]===span[count]){add(span[count],count<speed[0].length?(mask?cyan:white):span[count]==="/"?mark:cyan);count++;}if(count){i+=count;continue;}}
         var number=telemetry?/^\d+(?:\.\d+)?(?=%)/.exec(display.slice(i)):null;
         if(number){for(var j=0;j<number[0].length;j++)add(number[0][j],number[0][j]==="."?mark:percent);i+=number[0].length;continue;}
         var ch=display[i];

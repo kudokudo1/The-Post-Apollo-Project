@@ -12,3 +12,7 @@ assert.equal(run('WI-FI').markup,`<font color="${base}">WI-FI</font>`);
 assert.equal(run('WI-FI',undefined,[],false,false,false,true).markup,`<font color="${base}">WI</font><font color="${white}">-</font><font color="${base}">FI</font>`);
 assert.equal(run('SSID // literal-wifi',undefined,['literal-wifi'],false,false,false,true).markup,`<font color="${base}">SSID </font><font color="${white}">//</font><font color="${base}"> literal-wifi</font>`);
 console.log('NETWORK_TEXT_INK_PASS UI dots/slashes/percent, raw identities/URLs and generated white ellipsis cyan halo');
+
+// Visible link estimate remains canonical raw Mb/s; only face ink changes.
+const speed=c.runs("RX LINK 144 Mb/s","RX LINK 144 Mb/s",[],false,false,"#55cfca","#55cfca","#ffffff","#55cfca",false,false,true);
+assert.equal(speed.markup,'<font color="#55cfca">RX LINK </font><font color="#ffffff">144</font><font color="#55cfca"> Mb</font><font color="#ffffff">/</font><font color="#55cfca">s</font>');

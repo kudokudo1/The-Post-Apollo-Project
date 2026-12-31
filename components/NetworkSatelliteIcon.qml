@@ -16,6 +16,7 @@ Item {
     // Dock consumers opt into their shared open-state ink without changing
     // the status palette of Media, Notification or authoring specimens.
     property bool overrideInk:false
+    property bool whiteWaves:false
     property color foregroundOverride:Colors.magenta
     // Optional row behavior: keep the measured tier while an actual request
     // pulses; stale/unknown observations are quiet and visibly muted.
@@ -73,7 +74,7 @@ Item {
                 height:outlined?icon.coreGlyphSize:implicitHeight
                 font.pixelSize:modelData===icon.coreGlyph?icon.coreGlyphSize:icon.glyphSize
                 anchors.verticalCenter:icon.coreGlyphSize!==icon.glyphSize?parent.verticalCenter:undefined
-                color:icon.overrideInk?icon.foregroundOverride:modelData===icon.coreGlyph?icon.satelliteInk:Colors.white
+                color:modelData!==icon.coreGlyph&&icon.whiteWaves?Colors.white:icon.overrideInk?icon.foregroundOverride:modelData===icon.coreGlyph?icon.satelliteInk:Colors.white
                 Canvas{
                     objectName:"networkOutlineStar"
                     anchors.fill:parent;visible:parent.outlined;antialiasing:true

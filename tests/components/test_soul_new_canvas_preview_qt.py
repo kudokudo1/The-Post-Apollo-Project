@@ -40,6 +40,37 @@ with tempfile.TemporaryDirectory() as t:
     form=find("soulNewCanvasFormHost")
     assert d.property("sideBySide") and frame.width()==frame.height()
     assert preview.mapToItem(d,QPointF(0,0)).x()>=form.x()+form.width()
+    def resolution_label():
+        label=find("soulNewResolutionLabel");dpi=find("soulNewDpi");preset=find("soulNewDpiPreset")
+        assert label.property("text")=="RESOLUTION (DPI)" and label.property("contentWidth")<=label.width()+.1
+        row=label.parentItem()
+        for item in (label,preset,dpi.parentItem()) if dpi.isVisible() else (label,preset):
+            pos=item.mapToItem(row,QPointF(0,0))
+            assert pos.x()>=0 and pos.x()+item.width()<=row.width()+.1
+        lp=label.mapToItem(row,QPointF(label.width(),0));ip=preset.mapToItem(row,QPointF(0,0))
+        assert ip.y()>lp.y() or ip.x()>=lp.x()+2
+    resolution_label()
+    assert not find("soulNewDpi").isVisible()
+    def choose_dpi(index):
+        click("soulNewDpiPreset")
+        QTest.keyClick(win,Qt.Key_Home)
+        for _ in range(index):QTest.keyClick(win,Qt.Key_Down)
+        QTest.qWait(100);click("soulNewDpiPresetOption_"+str(index))
+    choose_dpi(3);assert d.property("dpi")==300 and not find("soulNewDpi").isVisible()
+    choose_dpi(5);assert d.property("dpiCustom") and find("soulNewDpi").isVisible()
+    def edit_dpi(value):
+        click("soulNewDpi")
+        QTest.keyClick(win,Qt.Key_A,Qt.ControlModifier)
+        for digit in str(value):QTest.keyClick(win,Qt.Key(ord(digit)))
+        QTest.keyClick(win,Qt.Key_Return);QTest.qWait(100)
+    edit_dpi(300);assert d.property("dpi")==300 and d.property("dpiCustom")
+    edit_dpi(333);assert d.property("dpi")==333 and find("soulNewDpiPreset").property("currentIndex")==5
+    choose_dpi(1);assert d.property("dpi")==96 and not find("soulNewDpi").isVisible()
+    choose_dpi(5);assert d.property("dpi")==333 and find("soulNewDpi").isVisible()
+    for width in (430,320,220):
+        win.resize(width,820);QTest.qWait(100);resolution_label()
+    win.resize(620,820);QTest.qWait(100)
+    choose_dpi(3);assert d.property("dpi")==300 and not find("soulNewDpi").isVisible()
     assert d.setDpi(300) and d.applyPreset(1)
     d.setProperty("guideOpacity",100)
     QTest.qWait(300)
@@ -63,6 +94,7 @@ with tempfile.TemporaryDirectory() as t:
     for width in (430,320,220):
         win.resize(width,820);QTest.qWait(100)
         assert d.property("sideBySide")== (width>=360)
+        resolution_label()
         if width<360:
             assert preview.parentItem() is find("soulNewCanvasCompactPreviewHost")
         assert sheet.width()<=frame.width() and sheet.height()<=frame.height()
@@ -147,4 +179,11 @@ with tempfile.TemporaryDirectory() as t:
     d=find("soulCanvasNewDialog")
     assert d.property("paperPreset")==14 and d.property("unit")=="cm"
     assert d.applyPreset(0) and d.property("paperPreset")==0 and d.property("pixelWidth")==1181
+    choose_dpi(5);edit_dpi(377)
+    assert d.property("dpi")==377 and d.property("dpiCustom")
+    click("soulNewOkay")
+    assert win.property("selectedBoard").toVariant()["metadata"]["dpi"]==377
+    win.setProperty("opened",True);QTest.qWait(300);d=find("soulCanvasNewDialog")
+    assert d.property("dpi")==377 and d.property("dpiCustom") and find("soulNewDpi").isVisible()
+    print("PASS: actual single Resolution DPI dropdown, optional custom numeric input, restored custom DPI, no duplicate control")
     print("PASS: every requested preset native pointer/keyboard selectable, shared selector, aspect, fixed px vs physical DPI, confirmed roundtrip")

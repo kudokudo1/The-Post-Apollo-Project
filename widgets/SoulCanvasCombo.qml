@@ -8,6 +8,10 @@ import "CreationStationPickerIcons.js" as PickerIcons
 Controls.ComboBox {
     id: box
     property var starGroups: []
+    // Explicit Soul top-menu opt-in; Network and other existing callers stay unchanged.
+    property bool semanticMenuInk:false
+    property bool colorModelInk:false
+    property bool unitInk:false
     property bool squareSwatches: false
     property string optionPrefix:objectName+"Option_"
     property string optionIdRole:""
@@ -60,6 +64,7 @@ Controls.ComboBox {
         }
     }
     component InkLabel: Item {
+        id:inkLabel
         property string caption:""
         property var inks:[]
         property color ink:Colors.white
@@ -69,20 +74,23 @@ Controls.ComboBox {
             inks:parent.inks
             visible:inks.length>0 && parent.width>=42
         }
-        PrismTextGlow { labelItem:label; strength:.3;solidColorEnabled:true;solidColor:label.color }
+        PrismTextGlow { visible:!box.semanticMenuInk;labelItem:label; strength:.3;solidColorEnabled:true;solidColor:label.color }
         GohuText {
             id:label
+            visible:!box.semanticMenuInk
             anchors.left:stars.visible?stars.right:parent.left
             anchors.leftMargin:stars.visible?3:0
             anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
             height:parent.height;verticalAlignment:Text.AlignVCenter
             text:parent.caption;color:parent.ink;font.pixelSize:10;elide:Text.ElideRight
         }
+        Loader{active:box.semanticMenuInk;anchors.fill:label;sourceComponent:SoulMenuHashText{objectName:"soulComboSemanticInk";text:inkLabel.caption;color:inkLabel.ink;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;surfaceSelectable:false;modelInk:box.colorModelInk;unitLabel:box.unitInk}}
     }
     background: Rectangle {
         color:Colors.dark
         border.width:1
         border.color:box.popup.visible?Colors.magenta:box.hovered||box.activeFocus?Colors.yellow:Colors.rose
+        Loader{anchors.fill:parent;z:-1;active:box.semanticMenuInk;sourceComponent:HaloGlow{glowEnabled:box.visible;spread:VisualLanguage.modeCloseSpread/3;blur:2;baseOpacity:VisualLanguage.modeCloseActiveOpacity;glowStrength:.28;color:box.background.border.color}}
     }
     contentItem: InkLabel {
         caption:box.displayText

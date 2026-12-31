@@ -143,12 +143,11 @@ Item{
     clip:true
     Rectangle{anchors.fill:parent;color:Colors.black;opacity:.99}
     PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:1}
-    component Label:GohuText{
-        id:inkLabel
+    component Label:SoulMenuHashText{
         color:Colors.white
-        PrismTextGlow{labelItem:inkLabel;solidColorEnabled:true;solidColor:Colors.white;strength:.55;z:-1}
+        modelInk:true
     }
-    component Combo:SoulCanvasCombo{}
+    component Combo:SoulCanvasCombo{semanticMenuInk:true; colorModelInk:true; unitInk:true}
     Label{
         id:heading;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:5
         height:15;text:"PROJECTS";color:Colors.yellow;font.pixelSize:12
@@ -193,11 +192,11 @@ Item{
                 Label{width:75;height:parent.height;text:"FILE NAME";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
                 Item{
                     width:Math.max(0,parent.width-79);height:parent.height
-                    Rectangle{anchors.fill:parent;color:Colors.dark;border.color:fileName.activeFocus?Colors.yellow:Colors.rose;border.width:1}
+                    SoulMenuOutline{anchors.fill:parent;color:Colors.dark;border.color:fileName.activeFocus?Colors.yellow:Colors.rose;border.width:1}
                     ApolloTextInput{id:fileName;objectName:"soulNewFileName";anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:11;maximumLength:48;selectByMouse:true;clip:true;text:root.initialName;verticalAlignment:TextInput.AlignVCenter
                         Keys.onEscapePressed:event=>{if(!root.printPending)root.canceled();event.accepted=true;}
                     }
-                    Label{anchors.fill:fileName;visible:!fileName.text&&!fileName.activeFocus;text:root.doc.nextCanvasLabel;color:Colors.cyan;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+                    Label{anchors.fill:fileName;surfaceSelectable:false;surfaceRole:"control";visible:!fileName.text&&!fileName.activeFocus;text:root.doc.nextCanvasLabel;color:Colors.cyan;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
                 }
             }
             Flow{
@@ -233,7 +232,7 @@ Item{
                             Label{width:53;height:25;text:dim.modelData.toUpperCase();color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
                             Item{
                                 width:Math.max(45,Math.min(72,parent.width*.27));height:25
-                                Rectangle{anchors.fill:parent;color:Colors.dark;border.color:dimInput.activeFocus?Colors.yellow:Colors.rose;border.width:1}
+                                SoulMenuOutline{anchors.fill:parent;color:Colors.dark;border.color:dimInput.activeFocus?Colors.yellow:Colors.rose;border.width:1}
                                 ApolloTextInput{
                                     id:dimInput
                                     objectName:"soulNewDimension_"+dim.modelData
@@ -265,7 +264,7 @@ Item{
                 }
                 Item{
                     visible:root.dpiCustom;width:visible?50:0;height:visible?25:0
-                    Rectangle{anchors.fill:parent;color:Colors.dark;border.color:Colors.rose;border.width:1}
+                    SoulMenuOutline{anchors.fill:parent;color:Colors.dark;border.color:Colors.rose;border.width:1}
                     ApolloTextInput{
                         id:dpiInput;objectName:"soulNewDpi";anchors.fill:parent;anchors.margins:3
                         color:Colors.white;font.pixelSize:10;text:String(root.dpi);selectByMouse:true;validator:IntValidator{bottom:1;top:2400}
@@ -277,10 +276,10 @@ Item{
             }
             Flow{
                 width:parent.width;height:implicitHeight;spacing:3
-                Label{width:Math.min(132,parent.width);height:25;text:"BASIC COLOR EXPRESSION";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
+                Label{objectName:"soulNewBasicColorLabel";width:Math.min(132,parent.width);height:25;text:"BASIC COLOR EXPRESSION";colorWordInk:true;color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
                 Combo{objectName:"soulNewColorExpression";width:Math.min(100,parent.width);height:25;model:["RGB",root.archive?"CMYK (ICC print)":"CMYK (intent only)","Grayscale (intent only)"];starGroups:[[Colors.red,Colors.green,Colors.blue],[Colors.cyan,Colors.magenta,Colors.yellow],[Colors.white,"#808080",Colors.black]];currentIndex:["RGB","CMYK","Grayscale"].indexOf(root.colorExpression);onActivated:index=>{root.colorExpression=["RGB","CMYK","Grayscale"][index];if(root.profilePrint){root.paperEnabled=false;root.recordTimelapse=false;}}}
             }
-            Label{width:parent.width;text:root.profilePrint?(root.pixelWidth>8192||root.pixelHeight>8192||root.pixelWidth*root.pixelHeight>16000000?"PRINT LIMIT: 16M pixels, 8192px per side":"Actual CMYK separations • local ICC • "+(root.printTiled?"256px tiled Normal layers / 16M px":"Normal layers / 4M px")):root.colorExpression==="RGB"?"RGB display rendering":root.colorExpression+" metadata only • RGB preview";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
+            Label{objectName:"soulNewColorModelSummary";width:parent.width;text:root.profilePrint?(root.pixelWidth>8192||root.pixelHeight>8192||root.pixelWidth*root.pixelHeight>16000000?"PRINT LIMIT: 16M pixels, 8192px per side":"Actual CMYK separations • local ICC • "+(root.printTiled?"256px tiled Normal layers / 16M px":"Normal layers / 4M px")):root.colorExpression==="RGB"?"RGB display rendering":root.colorExpression+" metadata only • RGB preview";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
             ModeButton{objectName:"soulNewPrintAlpha";width:parent.width;height:26;visible:root.profilePrint;textOnly:true;bordered:true;selected:root.printTransparent;labelText:root.printTransparent?"CMYK + ALPHA":"OPAQUE CMYK";onTriggered:root.printTransparent=!root.printTransparent}
             ModeButton{objectName:"soulNewPrintTiled";width:parent.width;height:visible?26:0;visible:root.profilePrint&&root.pixelWidth*root.pixelHeight<=4194304;textOnly:true;bordered:true;selected:root.preferTiled;labelText:root.preferTiled?"TILED NORMAL LAYERS":"NORMAL LAYERS";onTriggered:root.preferTiled=!root.preferTiled}
             Item{width:parent.width;height:7}
@@ -289,7 +288,7 @@ Item{
                 ApolloCheckBox{
                     id:paperCheck;objectName:"soulNewPaperEnabled";width:Math.min(Math.max(105,implicitWidth),parent.width);height:25
                     text:"Paper Color";enabled:!root.profilePrint;checked:root.paperEnabled;onToggled:root.paperEnabled=checked
-                    contentItem:Label{text:paperCheck.text;color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;leftPadding:paperCheck.indicator.width+paperCheck.spacing;elide:Text.ElideRight}
+                    contentItem:Label{objectName:"soulNewPaperColorLabel";text:paperCheck.text;surfaceSelectable:false;colorWordInk:true;color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;leftPadding:paperCheck.indicator.width+paperCheck.spacing;elide:Text.ElideRight}
                     MouseArea{anchors.fill:parent;z:100;acceptedButtons:Qt.LeftButton;preventStealing:true;cursorShape:Qt.PointingHandCursor;onClicked:{paperCheck.forceActiveFocus();root.paperEnabled=!root.paperEnabled;}}
                 }
                 Row{
@@ -312,14 +311,14 @@ Item{
                 }
             }
             SoulSkyGuideSettings{id:skyGuide;objectName:"soulNewSkyGuide";width:parent.width;doc:root.doc;draftOnly:true;objectPrefix:"soulNewSkyGuide";onPreviewInputChanged:previewDebounce.restart()}
-            Label{width:parent.width;text:"GUIDE COVERAGE "+root.guideOpacity+"%";color:Colors.white;font.pixelSize:10}
+            Label{objectName:"soulNewGuideCoverageLabel";width:parent.width;text:"GUIDE COVERAGE "+root.guideOpacity+"%";color:Colors.white;font.pixelSize:10}
             SelectorSlider{
                 objectName:"soulNewGuideOpacity";width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1
                 horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan
                 minimumValue:0;maximumValue:100;valueStep:1;currentValue:root.guideOpacity;onValueRequested:value=>root.guideOpacity=Math.round(value)
             }
             Label{width:parent.width;visible:root.paperEnabled;text:"Paper color hides the transparency guide.";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
-            ApolloCheckBox{objectName:"soulNewTemplate";text:"Template (not connected)";enabled:false}
+            ApolloCheckBox{id:templateCheck;objectName:"soulNewTemplate";text:"Template (not connected)";enabled:false;contentItem:Label{text:templateCheck.text;surfaceSelectable:false;color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;leftPadding:templateCheck.indicator.width+templateCheck.spacing;elide:Text.ElideRight;opacity:.45}}
             Row{
                 width:parent.width;height:recordSwitch.height;spacing:5
                 Label{width:Math.max(0,parent.width-recordSwitch.width-54);height:parent.height;text:"Record Timelapse";font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
@@ -330,7 +329,7 @@ Item{
                     accessibleLabel:"Record this new canvas timelapse";topText:"ON";bottomText:"OFF"
                     onSelectionRequested:on=>root.recordTimelapse=on
                 }
-                Label{width:44;height:parent.height;text:!recordSwitch.available?"N/A":root.recordTimelapse?"ON":"OFF";font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+                Label{objectName:"soulNewTimelapseState";width:44;height:parent.height;text:!recordSwitch.available?"N/A":root.recordTimelapse?"ON":"OFF";color:!recordSwitch.available?Colors.white:root.recordTimelapse?Colors.green:Colors.red;contextColor:!recordSwitch.available?Colors.cyan:root.recordTimelapse?Colors.green:Colors.red;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
             }
             Label{width:parent.width;visible:!!root.preferences?.status&&(root.preferences.status.includes("NOT ")||root.preferences.status.includes("INVALID"));text:root.preferences?.status??"";color:Colors.orange;font.pixelSize:9;wrapMode:Text.Wrap}
             Label{width:parent.width;text:root.notice;color:Colors.orange;font.pixelSize:10;wrapMode:Text.Wrap}
@@ -355,13 +354,13 @@ Item{
         id:colorPopup;objectName:"soulNewPaperPopup"
         parent:root;x:Math.max(0,(root.width-width)/2);y:Math.max(0,(root.height-height)/2)
         width:Math.min(236,root.width-8);height:Math.min(root.height-8,paperForm.implicitHeight+2*padding)
-        background:Rectangle{color:Colors.black;border.color:Colors.rose;border.width:1}
+        background:SoulMenuOutline{color:Colors.black;border.color:Colors.rose;border.width:1}
         contentItem:Flickable{
             id:paperScroll;clip:true;contentWidth:width;contentHeight:paperForm.implicitHeight
             boundsBehavior:Flickable.StopAtBounds;interactive:contentHeight>height
             Column{
                 id:paperForm;width:paperScroll.width;spacing:5
-                Label{width:parent.width;text:"PAPER COLOR";color:Colors.yellow;font.pixelSize:11}
+                Label{width:parent.width;text:"PAPER COLOR";colorWordInk:true;color:Colors.yellow;font.pixelSize:11}
                 CreationStationColorWheel{
                     objectName:"soulNewPaperWheel";draft:paperDraft
                     anchors.horizontalCenter:parent.horizontalCenter
@@ -398,7 +397,7 @@ Item{
                         MouseArea{anchors.fill:parent;onClicked:paperDraft.selectHex(parent.modelData)}
                     }}
                 }
-                Label{width:parent.width;visible:root.paperHistory.length>0;text:"RECENT PAPER COLORS";color:Colors.white;font.pixelSize:9}
+                Label{width:parent.width;visible:root.paperHistory.length>0;text:"RECENT PAPER COLORS";colorWordInk:true;color:Colors.white;font.pixelSize:9}
                 Row{
                     width:parent.width;spacing:3;visible:root.paperHistory.length>0
                     Repeater{model:root.paperHistory;Rectangle{

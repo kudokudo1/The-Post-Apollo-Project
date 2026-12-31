@@ -41,8 +41,8 @@ Item{
                 Column{
                     required property var modelData
                     width:body.width;spacing:2
-                    SelectableGohuText{width:parent.width;text:modelData.label;color:Colors.yellow;font.pixelSize:11;wrapMode:Text.Wrap}
-                    SelectableGohuText{width:parent.width;text:modelData.body;color:Colors.white;font.pixelSize:10;wrapMode:Text.Wrap}
+                    SoulMenuHashText{width:parent.width;text:modelData.label;color:Colors.yellow;font.pixelSize:11;wrapMode:Text.Wrap}
+                    SoulMenuHashText{width:parent.width;text:modelData.body;color:Colors.white;contextColor:Colors.orange;font.pixelSize:10;wrapMode:Text.Wrap}
                 }
             }
         }

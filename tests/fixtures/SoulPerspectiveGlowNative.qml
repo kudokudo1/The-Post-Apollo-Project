@@ -15,7 +15,7 @@ ShellRoot{
  function click(b){return !!b&&b.visible&&pointer.mouseClick(b,b.width/2,b.height/2,Qt.LeftButton,Qt.NoModifier,0)}
  function reveal(i){const s=get("soulPerspectiveScroll");if(!i||!s)return false;const y=i.mapToItem(s.contentItem,0,0).y;s.contentY=Math.max(0,Math.min(s.contentHeight-s.height,y-4));const q=i.mapToItem(s,0,0);return q.y>=-1&&q.y+i.height<=s.height+1;}
  function capture(i,name,next){busy=true;i.grabToImage(img=>{if(!check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png"),"actual image capture"))return;busy=false;step=next;})}
- function aligned(row,face){const glow=face.parent.children.find(c=>c.safeSource===face&&c.sourceOrigin!==undefined);return glow&&glow.sourceAttached&&glow.sourceSharesGlowHost&&Math.abs(glow.x-face.x)<.1&&Math.abs(glow.y-face.y)<.1&&glow.width===face.width&&glow.height===face.height}
+ function aligned(row,face){const glow=face.inkMask;return !face.visible?face.text==="":face.glowReady&&glow&&glow.glyph===face.face&&glow.x===0&&glow.y===0&&glow.width===face.width&&glow.height===face.height&&glow.maskItem.baselineOffset===face.face.baselineOffset&&!row.primaryGlowEnabled&&!row.labelGlowEnabled}
  Timer{interval:220;repeat:true;running:true;onTriggered:{
     if(busy)return;if(++ticks>140){check(false,"timeout");return}
     const d=w.layoutDraft,a=w.artboardDraft,v=get("soulWorkspaceViewport"),catalog=Shortcuts.snapModes();if(!v||!w.layoutPreferences.loaded)return;
@@ -27,9 +27,9 @@ ShellRoot{
       if(!check(aligned(row,get("soulPerspectiveModeLabel_2"))&&aligned(row,get("soulPerspectiveModeHint_2")),"sampled face and both glow origins exactly aligned in one local parent"))return;
       capture(p,"perspective-single",2);return}
     if(step===2){const row=get("soulPerspectiveMode_2");capture(row,"perspective-row-hash-on",3);return}
-    if(step===3){const row=get("soulPerspectiveMode_2");row.primaryGlowEnabled=false;row.labelGlowEnabled=false;step++;return}
+    if(step===3){const row=get("soulPerspectiveMode_2");row.labelFaceItem.glowEnabled=false;row.hintFaceItem.glowEnabled=false;step++;return}
     if(step===4){capture(get("soulPerspectiveMode_2"),"perspective-row-hash-off",5);return}
-    if(step===5){const row=get("soulPerspectiveMode_2");row.primaryGlowEnabled=true;row.labelGlowEnabled=true;step++;return}
+    if(step===5){const row=get("soulPerspectiveMode_2");row.labelFaceItem.glowEnabled=true;row.hintFaceItem.glowEnabled=true;step++;return}
     if(step===6){const m=catalog[index],row=get("soulPerspectiveMode_"+m.mode),label=get("soulPerspectiveModeLabel_"+m.mode),hint=get("soulPerspectiveModeHint_"+m.mode);
       if(!check(row&&label&&hint&&reveal(row)&&aligned(row,label)&&aligned(row,hint)&&label.text===m.label&&hint.text===(m.key?"Shift+"+String.fromCharCode(m.key):""),"all exact labels and aligned HASH source "+m.label))return;
       if(!check(click(row)&&d.snapGrid.mode===m.mode&&row.selected,"actual mode pointer "+m.label))return;

@@ -27,8 +27,10 @@ SoulSettingsModeButton {
     readonly property real measuredLabelHeight:Math.max(25,labelFace.implicitHeight)
     readonly property alias labelFaceItem:labelFace
     readonly property alias hintFaceItem:hintFace
-    customPrimaryGlowSource:labelFace
-    customLabelGlowSource:hintFace
+    primaryGlowEnabled:false
+    labelGlowEnabled:false
+    customPrimaryGlowSource:null
+    customLabelGlowSource:null
     primaryGlowHost:labelFace.parent
     labelGlowHost:hintFace.parent
     labelGlowColor:Colors.orange
@@ -50,7 +52,7 @@ SoulSettingsModeButton {
         uncheckedColor:row.uncheckedColor
         checkedColor:row.checkedColor
     }
-    SelectableGohuText {
+    SoulMenuHashText{
         id:labelFace
         objectName:row.labelObjectName
         x:row.contentInset+(row.checkboxIndicator?row.indicatorSize+4:0)
@@ -60,13 +62,14 @@ SoulSettingsModeButton {
         text:row.labelText
         font.pixelSize:row.labelFontSize
         color:row.commandTitleColor
+        contextColor:row.commandTitleColor===Colors.black||row.commandTitleColor===Colors.white?row.primaryGlowColor:row.commandTitleColor===Colors.yellow?Colors.orange:row.commandTitleColor===Colors.green?Colors.omnitrix:row.commandTitleColor
         surfaceSelectable:row.selectableLabel
         surfaceRole:row.selectableLabel?"ordinary":"control"
         wrapMode:row.wrapLabel?Text.Wrap:Text.NoWrap
         elide:row.wrapLabel?Text.ElideNone:Text.ElideRight
         verticalAlignment:Text.AlignVCenter
     }
-    GohuText {
+    SoulMenuHashText{
         id:hintFace
         objectName:row.hintObjectName
         anchors.right:parent.right
@@ -75,6 +78,8 @@ SoulSettingsModeButton {
         text:row.hotkeyHint
         font.pixelSize:row.labelFontSize
         color:row.pressed?row.pressedPrimaryColor:row.selected?Colors.black:Colors.orange
+        contextColor:Colors.orange
+        surfaceSelectable:false
         visible:text.length>0
     }
 }

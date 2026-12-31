@@ -19,11 +19,10 @@ Item{
     readonly property int square:Math.max(0,Math.floor(width))
     implicitHeight:16+square+26
     readonly property real fitScale:Math.max(0,square-8)/Math.max(1,pixelWidth,pixelHeight)
-    GohuText{
+    SoulMenuHashText{
         id:title;objectName:"soulNewCanvasPreviewHeading";width:parent.width;height:16;text:"PREVIEW";color:Colors.white;font.pixelSize:11
-        PrismTextGlow{labelItem:title;solidColorEnabled:true;solidColor:Colors.white;strength:.65;z:-1}
     }
-    Rectangle{
+    SoulMenuOutline{
         id:frame;objectName:"soulNewCanvasPreviewSquare"
         y:title.height;width:root.square;height:width;color:Colors.black;border.width:1;border.color:Colors.rose;clip:true
         Item{
@@ -33,7 +32,7 @@ Item{
             Rectangle{objectName:"soulNewCanvasPreviewPaper";anchors.fill:parent;color:root.paperColor;visible:root.paperEnabled}
             Rectangle{
                 anchors.fill:parent;visible:!root.paperEnabled&&(root.guide===false||root.guidePending);color:Colors.dark
-                GohuText{anchors.fill:parent;anchors.margins:3;text:root.guidePending?"UPDATING":"UNAVAILABLE";color:Colors.white;font.pixelSize:9;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
+                SoulMenuHashText{anchors.fill:parent;anchors.margins:3;text:root.guidePending?"UPDATING":"UNAVAILABLE";color:Colors.white;font.pixelSize:9;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
             }
             Canvas{
                 objectName:"soulNewCanvasPreviewGuide"
@@ -56,12 +55,11 @@ Item{
         guide:root.guide&&root.guide!==false&&["fixed","live"].includes(root.guide.mode)?root.guide:null
         sampling:root.visible&&root.samplingAllowed&&!root.paperEnabled&&!!guide&&!root.guidePending
     }
-    GohuText{
+    SoulMenuHashText{
         id:readout;objectName:"soulNewCanvasPreviewReadout"
         anchors.top:frame.bottom;width:parent.width;height:12;text:root.pixelWidth+" × "+root.pixelHeight+" px";color:Colors.white;font.pixelSize:9;elide:Text.ElideRight
-        PrismTextGlow{labelItem:readout;solidColorEnabled:true;solidColor:Colors.white;strength:.55;z:-1}
     }
-    GohuText{
+    SoulMenuHashText{
         objectName:"soulNewCanvasPreviewStatus";anchors.top:readout.bottom;width:parent.width;height:14;font.pixelSize:9;elide:Text.ElideRight
         text:root.paperEnabled?"PAPER":root.guidePending?"UPDATING GUIDE":root.guide===false?"OBSERVER UNAVAILABLE":astro.guide?(astro.receiptKey===astro.key&&astro.receiptKey?"ASTROTERM • "+astro.sampledUtc+" UTC":astro.notice||"ASTROTERM PENDING"):root.guide?.mode==="checker"?"CHECKERBOARD GUIDE":"RANDOM GUIDE"
         color:root.guide===false?Colors.yellow:Colors.cyan

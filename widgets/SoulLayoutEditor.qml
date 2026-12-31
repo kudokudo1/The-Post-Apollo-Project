@@ -42,8 +42,8 @@ Item {
             contentY=Math.max(0,Math.min(contentHeight-height,contentY+(p.y<0?p.y:p.y+item.height>height?p.y+item.height-height:0)));}
         Column{
             id:controls;width:viewport.width;spacing:3
-            GohuText{width:parent.width;text:editor.layoutPreferences?"SOUL SETTINGS // WORKSPACE":"SOUL SETTINGS // SESSION";font.pixelSize:12;color:Colors.white;elide:Text.ElideRight}
-            SelectableGohuText{objectName:"soulLayoutPreferencesStatus";visible:!!editor.layoutPreferences;width:parent.width;text:editor.layoutPreferences?.statusText??"";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
+            SoulMenuHashText{width:parent.width;text:editor.layoutPreferences?"SOUL SETTINGS // WORKSPACE":"SOUL SETTINGS // SESSION";font.pixelSize:12;color:Colors.white;elide:Text.ElideRight}
+            SoulMenuHashText{objectName:"soulLayoutPreferencesStatus";visible:!!editor.layoutPreferences;width:parent.width;text:editor.layoutPreferences?.statusText??"";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
             SoulWorkspaceBackgroundSettings{width:parent.width;draft:editor.draft;onRevealRequested:item=>viewport.reveal(item)}
             SoulSkyGuideSettings{width:parent.width;doc:editor.canvasDoc;settingsBorders:true;visible:!!editor.canvasDoc?.selectedBoard}
             Grid{
@@ -85,7 +85,7 @@ Item {
                     enabled:editor.draft.extent(editor.selectedRail)>editor.rail.min
                     onTriggered:editor.draft.setExtent(editor.selectedRail,editor.draft.extent(editor.selectedRail)-1);Keys.onReturnPressed:editor.draft.setExtent(editor.selectedRail,editor.draft.extent(editor.selectedRail)-1);Keys.onSpacePressed:editor.draft.setExtent(editor.selectedRail,editor.draft.extent(editor.selectedRail)-1)
                 }
-                GohuText{width:Math.max(1,parent.width*.55-53);height:parent.height;text:editor.draft.extent(editor.selectedRail)+"px";color:Colors.cyan;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight}
+                SoulMenuHashText{objectName:"soulLayoutRailExtentLabel";width:Math.max(1,parent.width*.55-53);height:parent.height;text:editor.draft.extent(editor.selectedRail)+"px";color:Colors.cyan;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight}
                 SoulSettingsModeButton{
                     objectName:"soulLayoutExtentPlus";width:24;height:parent.height;textOnly:true;labelText:"+"
                     activeFocusOnTab:visible&&enabled
@@ -93,7 +93,7 @@ Item {
                     onTriggered:editor.draft.setExtent(editor.selectedRail,editor.draft.extent(editor.selectedRail)+1);Keys.onReturnPressed:editor.draft.setExtent(editor.selectedRail,editor.draft.extent(editor.selectedRail)+1);Keys.onSpacePressed:editor.draft.setExtent(editor.selectedRail,editor.draft.extent(editor.selectedRail)+1)
                 }
             }
-            GohuText{width:parent.width;text:"TOOLS // "+(editor.currentLocation?editor.draft.rail(editor.currentLocation).label:"UNASSIGNED");color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
+            SoulMenuHashText{width:parent.width;text:"TOOLS // "+(editor.currentLocation?editor.draft.rail(editor.currentLocation).label:"UNASSIGNED");color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
             Grid{
                 width:parent.width;columns:2;spacing:2
                 Repeater{
@@ -129,7 +129,7 @@ Item {
                 SoulSettingsModeButton{objectName:"soulLayoutShowAll";width:(parent.width-2)/2;height:parent.height;textOnly:true;labelFontSize:9;labelText:"ALL RAILS";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.showAll();Keys.onReturnPressed:editor.draft.showAll();Keys.onSpacePressed:editor.draft.showAll()}
                 SoulSettingsModeButton{objectName:"soulLayoutReset";width:(parent.width-2)/2;height:parent.height;textOnly:true;labelFontSize:9;labelText:"RESET LAYOUT";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.reset();Keys.onReturnPressed:editor.draft.reset();Keys.onSpacePressed:editor.draft.reset()}
             }
-            GohuText{width:parent.width;text:"PANES // "+(editor.paneRail?editor.draft.rail(editor.paneRail).label:"");font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
+            SoulMenuHashText{width:parent.width;text:"PANES // "+(editor.paneRail?editor.draft.rail(editor.paneRail).label:"");font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
             Grid{
                 width:parent.width;columns:3;spacing:2
                 Repeater{
@@ -177,10 +177,10 @@ Item {
                 SoulSettingsModeButton{objectName:"soulLayoutPaneLater";width:(parent.width-2)/2;height:parent.height;textOnly:true;labelFontSize:9;labelText:"PANE LATER";activeFocusOnTab:visible&&enabled;enabled:!!editor.paneRail&&editor.draft.paneSlots(editor.paneRail).indexOf(editor.draft.paneSlotId(editor.selectedPane))<editor.draft.paneSlots(editor.paneRail).length-1;onTriggered:editor.draft.reorderPane(editor.selectedPane,1);Keys.onReturnPressed:editor.draft.reorderPane(editor.selectedPane,1);Keys.onSpacePressed:editor.draft.reorderPane(editor.selectedPane,1)}
             }
             SoulSettingsModeButton{objectName:"soulLayoutUnstackPane";width:parent.width;height:23;visible:!!editor.draft.paneGroup(editor.selectedPane);textOnly:true;labelFontSize:9;labelText:"UNSTACK P"+editor.selectedPane;activeFocusOnTab:visible;onTriggered:editor.draft.unstackPane(editor.selectedPane);Keys.onReturnPressed:editor.draft.unstackPane(editor.selectedPane);Keys.onSpacePressed:editor.draft.unstackPane(editor.selectedPane)}
-            GohuText{width:parent.width;text:"ARTBOARD TAB STRIP";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
+            SoulMenuHashText{width:parent.width;text:"ARTBOARD TAB STRIP";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
             SoulSettingsModeButton{objectName:"soulTabsHideSingle";width:parent.width;height:23;textOnly:true;labelFontSize:9;labelText:"HIDE WITH ONE PAGE";selected:editor.draft.hideSingleTab;activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.setTabVisibility("single",!editor.draft.hideSingleTab);Keys.onReturnPressed:editor.draft.setTabVisibility("single",!editor.draft.hideSingleTab);Keys.onSpacePressed:editor.draft.setTabVisibility("single",!editor.draft.hideSingleTab)}
             SoulSettingsModeButton{objectName:"soulTabsAutoHide";width:parent.width;height:23;textOnly:true;labelFontSize:9;labelText:"AUTO-HIDE TABS";selected:editor.draft.autoHideTabs;activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.setTabVisibility("auto",!editor.draft.autoHideTabs);Keys.onReturnPressed:editor.draft.setTabVisibility("auto",!editor.draft.autoHideTabs);Keys.onSpacePressed:editor.draft.setTabVisibility("auto",!editor.draft.autoHideTabs)}
-            GohuText{width:parent.width;text:"WORKSPACE SCROLLBARS";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
+            SoulMenuHashText{width:parent.width;text:"WORKSPACE SCROLLBARS";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
             Repeater{
                 model:["vertical","horizontal"]
                 Row{
@@ -207,7 +207,7 @@ Item {
                     }
                 }
             }
-            GohuText{width:parent.width;text:"PANE 6 LIST SCROLLBAR";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
+            SoulMenuHashText{width:parent.width;text:"PANE 6 LIST SCROLLBAR";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
             Row{
                 width:controls.width;height:24;spacing:2
                 Repeater{
@@ -226,7 +226,7 @@ Item {
                     }
                 }
             }
-            GohuText{width:parent.width;text:"ALWAYS / fixed gutter • FADE / fixed gutter, reveal on interaction • OVERFLOW / gutter only when needed";color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap}
+            SoulMenuHashText{width:parent.width;text:"ALWAYS / fixed gutter • FADE / fixed gutter, reveal on interaction • OVERFLOW / gutter only when needed";color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap}
         }
     }
     NeonScrollBar{id:bar;objectName:"soulSettingsInternalBar";flickable:editor.externalScrollbars||editor.hotkeysMode?null:viewport;geometryHost:settingsBody;barAreaWidth:8;barHandleWidth:5;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}

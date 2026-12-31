@@ -49,8 +49,8 @@ Item {
                     enabled:panel.editable&&panel.viewport.doc.isPerspectiveLayer(panel.viewport.doc.selectedLayer(panel.viewport.doc.selectedBoard))
                     onTriggered:{if(panel.viewport.beginPerspectiveEdit(panel.viewport.doc.selectedLayer(panel.viewport.doc.selectedBoard).id))panel.closeRequested()}
                 }
-                GohuText{width:parent.width;height:16;text:"CLASSIC OBJECT SNAP TARGET";color:Colors.yellow;font.pixelSize:10}
-                SoulCanvasCombo{
+                SoulMenuHashText{width:parent.width;height:16;text:"CLASSIC OBJECT SNAP TARGET";color:Colors.yellow;font.pixelSize:10}
+                SoulCanvasCombo{semanticMenuInk:true;
                     id:classicTarget;objectName:"soulPerspectiveClassicTarget";width:parent.width;height:24;implicitWidth:140
                     readonly property var choices:panel.viewport.doc.classicPerspectiveTargetChoices(panel.viewport.doc.selectedBoard)
                     model:["Automatic","None"].concat(choices.map(l=>l.name))
@@ -59,13 +59,13 @@ Item {
                     Accessible.name:"Select classic perspective object to snap to"
                     onActivated:index=>{const id=index===0?"auto":index===1?"":choices[index-2]?.id;if(id!==undefined&&panel.viewport.doc.setClassicPerspectiveTarget(id))panel.viewport.selectSnapMode(11)}
                 }
-                GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:9;color:Colors.cyan;text:panel.viewport.doc.classicPerspectiveTarget()?.name??"NO VISIBLE SNAP TARGET"}
+                SoulMenuHashText{width:parent.width;literalText:true;wrapMode:Text.Wrap;font.pixelSize:9;color:Colors.cyan;text:panel.viewport.doc.classicPerspectiveTarget()?.name??"NO VISIBLE SNAP TARGET"}
                 SoulSettingsModeButton {
                     objectName:"soulPerspectiveAdd";width:parent.width;height:26;textOnly:true;labelText:"ADD ADVANCED 3D GRID"
                     enabled:panel.editable&&panel.rigs.rigs.length<8;opacity:enabled?1:.4
                     onTriggered:panel.draft.addPerspectiveRig()
                 }
-                SoulCanvasCombo{
+                SoulCanvasCombo{semanticMenuInk:true;
                     objectName:"soulPerspectiveRig";width:parent.width;height:24;implicitWidth:140;model:panel.rigs.rigs.map(r=>"3D PERSPECTIVE "+r.id)
                     currentIndex:panel.rigs.rigs.findIndex(r=>r.id===panel.rigs.activeId);onActivated:index=>panel.draft.selectPerspectiveRig(panel.rigs.rigs[index].id)
                     enabled:panel.editable;Accessible.name:"Select 3D perspective grid"
@@ -90,7 +90,7 @@ Item {
                     model:[{key:"yaw",label:"YAW",lo:-180,hi:180},{key:"pitch",label:"PITCH",lo:-89,hi:89},{key:"roll",label:"ROLL",lo:-180,hi:180},{key:"fov",label:"FIELD OF VIEW",lo:20,hi:120},{key:"distance",label:"CAMERA DISTANCE",lo:2,hi:24}]
                     Column {
                         required property var modelData;width:column.width;spacing:1
-                        GohuText{width:parent.width;font.pixelSize:10;color:Colors.cyan;text:parent.modelData.label+" // "+panel.rig[parent.modelData.key]+(parent.modelData.key==="distance"?"":"°")}
+                        SoulMenuHashText{width:parent.width;font.pixelSize:10;color:Colors.cyan;text:parent.modelData.label+" // "+panel.rig[parent.modelData.key]+(parent.modelData.key==="distance"?"":"°")}
                         SelectorSlider{
                             objectName:"soulPerspective_"+parent.modelData.key;width:parent.width;height:24;selectorProfile:"step";horizontalLayout:true;showIndexReadout:false;responsiveHardware:true
                             minimumValue:parent.modelData.lo;maximumValue:parent.modelData.hi;valueStep:1;currentValue:panel.rig[parent.modelData.key];enabled:panel.editable
@@ -106,7 +106,7 @@ Item {
                     objectName:"soulPerspectiveReset";width:parent.width;height:26;textOnly:true;labelText:"RESET SELECTED GRID";enabled:panel.editable
                     onTriggered:panel.draft.resetPerspectiveRig()
                 }
-                GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.cyan;text:"XYZ WORLD PLANES // ADJUST THE CAMERA; STROKES FOLLOW PROJECTED AXES. GRID ONLY, NOT ARTWORK."}
+                SoulMenuHashText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.cyan;text:"XYZ WORLD PLANES // ADJUST THE CAMERA; STROKES FOLLOW PROJECTED AXES. GRID ONLY, NOT ARTWORK."}
             }
         }
         NeonScrollBar{id:bar;visible:scroll.visible;flickable:scroll;mountingParent:parent;geometryHost:parent;barAreaWidth:8;barHandleWidth:5;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}

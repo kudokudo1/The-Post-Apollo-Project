@@ -96,7 +96,7 @@ Item {
             onTriggered:pane.creatingHidden=true
         }
         NetworkHashText{width:parent.width;text:pane.owner.notice;font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap;textFormat:Text.PlainText}
-        NetworkHashText{visible:!!pane.context;width:parent.width;text:"CONNECTION // "+(pane.context?.title??"");textFormat:Text.PlainText;font.pixelSize:11;color:Colors.white;elide:Text.ElideRight}
+        NetworkHashText{visible:!!pane.context;width:parent.width;literalValues:[pane.context?.title??""];text:"CONNECTION // "+(pane.context?.title??"");textFormat:Text.PlainText;font.pixelSize:11;color:Colors.white;elide:Text.ElideRight}
         Row{
             id:profileModeStrip;objectName:"networkProfileModeStrip"
             width:parent.width;spacing:2;visible:!!pane.selected&&!pane.creatingHidden
@@ -131,8 +131,8 @@ Item {
             visible:!pane.trashMode&&!!pane.selected&&!pane.creatingHidden;clip:true;contentWidth:width;contentHeight:editBody.implicitHeight;boundsBehavior:Flickable.StopAtBounds
             Column{
                 id:editBody;width:editScroll.width;spacing:5;enabled:!pane.pendingDelete
-                NetworkHashText{width:parent.width;text:pane.selected?.name??"";textFormat:Text.PlainText;elide:Text.ElideRight;font.pixelSize:13;color:Colors.white}
-                NetworkHashText{visible:pane.selected?.type==="wifi";width:parent.width;text:"SSID // "+(pane.selected?.ssid??"");textFormat:Text.PlainText;font.pixelSize:10;color:Colors.cyan;elide:Text.ElideRight}
+                NetworkHashText{width:parent.width;literalText:true;text:pane.selected?.name??"";textFormat:Text.PlainText;elide:Text.ElideRight;font.pixelSize:13;color:Colors.white}
+                NetworkHashText{objectName:"networkProfileSsidCaption";visible:pane.selected?.type==="wifi";width:parent.width;literalValues:[pane.selected?.ssid??""];text:"SSID // "+(pane.selected?.ssid??"");textFormat:Text.PlainText;font.pixelSize:10;color:Colors.cyan;elide:Text.ElideRight}
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="general"
                     ProfileField{id:profileName;objectName:"networkProfileName";width:parent.width;caption:"PROFILE NAME";maximumLength:128;onEdited:pane.dirty=true}
@@ -152,14 +152,14 @@ Item {
                 }
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="link"
-                    NetworkHashText{width:parent.width;text:"INTERFACE // "+(pane.selected?.link?.interfaceName||"ANY COMPATIBLE");font.pixelSize:10;color:Colors.cyan;textFormat:Text.PlainText;wrapMode:Text.Wrap}
-                    NetworkHashText{width:parent.width;visible:pane.profileType==="wifi";text:"SSID // "+(pane.selected?.ssid??"")+"\nMODE // "+(pane.selected?.link?.mode??"")+"\nBAND // "+(pane.selected?.link?.band||"AUTO")+"   CHANNEL // "+(pane.selected?.link?.channel||"AUTO")+"\nBSSID // "+(pane.selected?.link?.bssid||"ANY")+"\nMAC // "+(pane.selected?.link?.macAddress||"ANY");font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
+                    NetworkHashText{width:parent.width;literalValues:[pane.selected?.link?.interfaceName??""];text:"INTERFACE // "+(pane.selected?.link?.interfaceName||"ANY COMPATIBLE");font.pixelSize:10;color:Colors.cyan;textFormat:Text.PlainText;wrapMode:Text.Wrap}
+                    NetworkHashText{width:parent.width;visible:pane.profileType==="wifi";literalValues:[pane.selected?.ssid??"",pane.selected?.link?.bssid??"",pane.selected?.link?.macAddress??""];text:"SSID // "+(pane.selected?.ssid??"")+"\nMODE // "+(pane.selected?.link?.mode??"")+"\nBAND // "+(pane.selected?.link?.band||"AUTO")+"   CHANNEL // "+(pane.selected?.link?.channel||"AUTO")+"\nBSSID // "+(pane.selected?.link?.bssid||"ANY")+"\nMAC // "+(pane.selected?.link?.macAddress||"ANY");font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
                     ProfileToggle{visible:pane.profileType==="wifi";objectName:"networkProfileHidden";width:parent.width;caption:"Hidden network";checked:pane.option("link","hidden",false);enabled:pane.selected?.link?.editableFields?.includes("hidden")===true;onToggled:pane.patch("link","hidden",!checked)}
                     ProfileNumber{visible:pane.profileType!=="bluetooth";objectName:"networkProfileMtu";width:parent.width;caption:"MTU (0 = automatic)";value:pane.option("link","mtu",0);max:65535;enabled:pane.selected?.link?.editableFields?.includes("mtu")===true;onEditedNumber:v=>pane.patch("link","mtu",v)}
                     ProfileToggle{visible:pane.profileType==="ethernet";objectName:"networkProfileAutoNegotiate";width:parent.width;caption:"Auto negotiate";checked:pane.option("link","autoNegotiate",false);enabled:pane.selected?.link?.editableFields?.includes("autoNegotiate")===true;onToggled:pane.patch("link","autoNegotiate",!checked)}
                     ProfileNumber{visible:pane.profileType==="ethernet";objectName:"networkProfileSpeed";width:parent.width;caption:"LINK SPEED (Mb/s; 0 = automatic)";value:pane.option("link","speed",0);max:1000000;enabled:pane.selected?.link?.editableFields?.includes("speed")===true;onEditedNumber:v=>pane.patch("link","speed",v)}
                     ProfileChoice{visible:pane.profileType==="ethernet";objectName:"networkProfileDuplex";width:parent.width;caption:"DUPLEX";choices:[{id:"",label:"Automatic"},{id:"half",label:"Half"},{id:"full",label:"Full"}];value:pane.option("link","duplex","");enabled:pane.selected?.link?.editableFields?.includes("duplex")===true;onChosen:v=>pane.patch("link","duplex",v)}
-                    NetworkHashText{visible:pane.profileType==="bluetooth";width:parent.width;text:"DEVICE // "+(pane.selected?.link?.deviceAddress??"")+"\nNETWORK TYPE // "+(pane.selected?.link?.networkType??"")+"\nProfile identity is read-only here.";font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
+                    NetworkHashText{visible:pane.profileType==="bluetooth";width:parent.width;literalValues:[pane.selected?.link?.deviceAddress??""];text:"DEVICE // "+(pane.selected?.link?.deviceAddress??"")+"\nNETWORK TYPE // "+(pane.selected?.link?.networkType??"")+"\nProfile identity is read-only here.";font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
                     NetworkHashText{width:parent.width;text:"Link identity, band, channel and advanced hardware settings require the advanced connection editor.";font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
                 }
                 Column{

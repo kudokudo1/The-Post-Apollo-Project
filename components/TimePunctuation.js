@@ -42,7 +42,7 @@ function hasColorRuns(value) {
 
 // Build a separate ink mask for the glow. Keep the visible glyphs untouched,
 // including white punctuation, and preserve all non-color tag structure.
-function glowInk(value, base, palette) {
+function glowInk(value, base, palette, punctuationHalo) {
     var solid = String(base).toLowerCase();
     var stack = [solid];
     var parts = [];
@@ -109,8 +109,8 @@ function glowInk(value, base, palette) {
         if (right.kind === "ink") { tone = right.tone; distance = 0; }
         else if (right.kind === "break") { tone = ""; distance = 0; }
         else if (right.kind === "punctuation") {
-            right.tone = tone && (!right.left || distance < right.distance) ? tone
-                         : right.left || hue(solid);
+            right.tone = punctuationHalo || (tone && (!right.left || distance < right.distance) ? tone
+                         : right.left || hue(solid));
             distance++;
         } else if (right.kind === "space") distance++;
     }

@@ -164,13 +164,259 @@ def proxy_raw_projection(settings):
     g=settings.get("proxy",{})
     return (value(g,"method",0),bool(value(g,"browser-only",False)),value(g,"pac-url","") or "",value(g,"pac-script","") or "")
 
+# Bounded, settings-only EAP owner. Only the explicit enterprise action can
+# introduce or replace credentials. GetSettings is our non-secret readback;
+# never expose embedded keys, certificate bytes, token PINs or stored passwords.
+EAP_METHODS=("md5","tls","pwd","fast","ttls","peap")
+EAP_TUNNELS={"ttls","peap","fast"}
+EAP_CERT_METHODS=EAP_TUNNELS|{"tls"}
+EAP_PHASE2={
+    "ttls":{"auth":["pap","chap","mschap","mschapv2"],"eap":["md5","mschapv2","gtc"]},
+    "peap":{"auth":["mschapv2","gtc"],"eap":[]},
+    "fast":{"auth":["mschapv2","gtc"],"eap":[]},
+}
+EAP_SECRET_FIELDS={"password","password-raw","private-key-password","phase2-private-key-password",
+                   "ca-cert-password","phase2-ca-cert-password","client-cert-password",
+                   "phase2-client-cert-password","pin"}
+EAP_CREDENTIAL_GROUPS=PERSONAL_SETTINGS|{"802-3-ethernet","802-1x","dcb"}
+EAP_DRAFT_KEYS={"enabled","method","identity","anonymousIdentity","phase2Auth","phase2Eap",
+    "systemCaCerts","domainSuffixMatch","caCertPath","clientCertPath","privateKeyPath",
+    "privateKeyPassword","pacFile","fastProvisioning","password","confirmReplaceSecurity",
+    "confirmDisable","replacementSecurity"}
+
+def eap_text(raw, max_length=256, empty=False):
+    return type(raw) is str and len(raw.encode("utf-8"))<=max_length and (empty or bool(raw.strip())) and not any(unicodedata.category(c) in {"Cc","Cf","Cs"} for c in raw)
+
+def eap_domain(raw,empty=False):
+    if not eap_text(raw,1024,empty):return False
+    if not raw:return empty
+    return all(len(domain)<=253 and len(domain.split("."))>=2 and
+        all(re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?",part) for part in domain.split("."))
+        for domain in raw.split(";"))
+
+def eap_file_path(group,key):
+    raw=value(group,key,[])
+    if not isinstance(raw,(bytes,list,tuple)):return ""
+    try:
+        data=bytes(raw)
+        if not data.startswith(b"file://") or not data.endswith(b"\x00"):return ""
+        path=data[7:-1].decode("utf-8")
+        return path if os.path.isabs(path) and eap_text(path,4096) else ""
+    except (ValueError,TypeError,UnicodeError):return ""
+
+def eap_local_file(path):
+    require(eap_text(path,4096) and os.path.isabs(path),"SELECT AN EXACT LOCAL CERTIFICATE OR KEY FILE")
+    try:
+        path=os.path.realpath(path)
+        require(os.path.isfile(path) and 0<os.path.getsize(path)<=16*1024*1024 and eap_text(path,4096),
+                "LOCAL CERTIFICATE OR KEY FILE NOT AVAILABLE")
+        return path
+    except OSError:raise Refused("LOCAL CERTIFICATE OR KEY FILE NOT AVAILABLE")
+
+def eap_cert_set(group,field,path,password=None):
+    # Installed libnm verifies the explicitly chosen file's format and emits
+    # its exact typed path encoding. Never serialize private key bytes.
+    path=eap_local_file(path)
+    setting=NM.Setting8021x.new()
+    scheme=NM.Setting8021xCKScheme.PATH;fmt=NM.Setting8021xCKFormat.UNKNOWN
+    try:
+        if field=="private-key":
+            require(setting.set_private_key(path,password or "",scheme,fmt),"INVALID CLIENT PRIVATE KEY OR PASSWORD")
+        elif field=="client-cert":
+            require(setting.set_client_cert(path,scheme,fmt),"INVALID CLIENT CERTIFICATE")
+        else:
+            require(setting.set_ca_cert(path,scheme,fmt),"INVALID CA CERTIFICATE")
+    except (GLib.Error,TypeError,ValueError):raise Refused("CERTIFICATE OR KEY VALIDATION REFUSED")
+    data=setting.get_property(field)
+    require(isinstance(data,GLib.Bytes) and data.get_data().startswith(b"file://"),
+            "CERTIFICATE OR KEY PATH SCHEME REQUIRED")
+    group[field]=GLib.Variant("ay",data.get_data())
+    # PKCS#12 native setter may establish the client certificate as the same
+    # container. Preserve that exact native relationship if present.
+    if field=="private-key":
+        linked=setting.get_property("client-cert")
+        if isinstance(linked,GLib.Bytes) and linked.get_data():
+            require(linked.get_data().startswith(b"file://"),"CLIENT CERTIFICATE PATH SCHEME REQUIRED")
+            group["client-cert"]=GLib.Variant("ay",linked.get_data())
+
+def eap_secret_allowed(settings,field):
+    g=settings.get("802-1x",{})
+    if not set(settings)<=EAP_CREDENTIAL_GROUPS or value(g,field+"-flags",0)!=0:return False
+    if any(value(g,key+"-flags",0)!=0 for key in EAP_SECRET_FIELDS if key!=field):return False
+    # Avoid credentials sharing a profile with another actual secret owner.
+    if any(key in g for key in EAP_SECRET_FIELDS if key!=field):return False
+    if any(value(g,key,[]) for key in ("phase2-private-key","phase2-client-cert","phase2-ca-cert")):return False
+    return True
+
+def enterprise_summary(settings):
+    kind=value(settings.get("connection",{}),"type")
+    sec=settings.get("802-11-wireless-security",{})
+    wifi=kind=="802-11-wireless"
+    applicable=kind in {"802-11-wireless","802-3-ethernet"}
+    methods=list(EAP_METHODS[1:] if wifi else EAP_METHODS) if applicable else []
+    g=settings.get("802-1x",{})
+    enabled="802-1x" in settings
+    configured=value(g,"eap",[])
+    method=configured[0] if len(configured)==1 and type(configured[0]) is str else ""
+    key_mgmt=value(sec,"key-mgmt","none")
+    reason=""
+    if not applicable:reason="802.1X NOT APPLICABLE"
+    elif wifi and value(settings.get(kind,{}),"mode","infrastructure") not in {"","infrastructure"}:reason="ENTERPRISE WI-FI REQUIRES INFRASTRUCTURE MODE"
+    elif enabled and (method not in methods or wifi and key_mgmt!="wpa-eap"):
+        reason="MULTIPLE OR ADVANCED EAP MODES REQUIRE ADVANCED EDITOR"
+    elif enabled and any(value(g,k,[]) and not eap_file_path(g,k) for k in ("ca-cert","client-cert","private-key","phase2-client-cert","phase2-private-key","phase2-ca-cert")):
+        reason="EMBEDDED OR TOKEN CERTIFICATES REQUIRE ADVANCED EDITOR"
+    elif enabled and (value(g,"optional",False) or value(g,"phase1-auth-flags",0)&(8|32|64)):
+        reason="ADVANCED OPTIONAL AUTHENTICATION OR TLS TIME POLICY REQUIRES ADVANCED EDITOR"
+    elif enabled and method in EAP_TUNNELS:
+        options=EAP_PHASE2[method]
+        a=value(g,"phase2-auth","") or "";b=value(g,"phase2-autheap","") or ""
+        if (a and a not in options["auth"]) or (b and b not in options["eap"]) or (a and b):
+            reason="ADVANCED INNER AUTHENTICATION REQUIRES ADVANCED EDITOR"
+    elif enabled and method=="tls" and any(value(g,key,[]) for key in ("phase2-private-key","phase2-client-cert")):
+        reason="ADVANCED INNER CERTIFICATE REQUIRES ADVANCED EDITOR"
+    def read_text(key,maximum=256):
+        raw=value(g,key,"") or ""
+        return raw if eap_text(raw,maximum,True) else ""
+    return {"enabled":enabled,"editable":applicable and not bool(reason),"reason":reason,
+        "availableMethods":methods,"method":method,"identity":read_text("identity"),"anonymousIdentity":read_text("anonymous-identity"),
+        "phase2Auth":read_text("phase2-auth"),"phase2Eap":read_text("phase2-autheap"),"phase2Options":EAP_PHASE2,
+        "systemCaCerts":bool(value(g,"system-ca-certs",False)),
+        "domainSuffixMatch":read_text("domain-suffix-match",1024),"domainMatch":read_text("domain-match",1024),
+        "caCertConfigured":bool(value(g,"ca-cert",[]) or value(g,"ca-path","")),
+        "clientCertConfigured":bool(value(g,"client-cert",[])),"privateKeyConfigured":bool(value(g,"private-key",[])),
+        "pacConfigured":bool(value(g,"pac-file","")),"fastProvisioning":read_text("phase1-fast-provisioning"),
+        "passwordEditable":applicable and not bool(reason) and (not enabled or method!="tls" and eap_secret_allowed(settings,"password")),
+        "privateKeyPasswordEditable":applicable and not bool(reason) and (not enabled or method=="tls") and eap_secret_allowed(settings,"private-key-password")}
+
 def security_summary(settings):
     c=settings["connection"]
     kind=value(c,"type")
     sec=settings.get("802-11-wireless-security",{})
     return {"keyManagement":value(sec,"key-mgmt","none"),
             "passwordEditable":password_editable(settings),"enterpriseConfigured":"802-1x" in settings,
+            "enterprise":enterprise_summary(settings),
             "applicable":kind in {"802-11-wireless","802-3-ethernet"}}
+
+def compile_enterprise(settings,draft):
+    require(isinstance(draft,dict) and set(draft)<=EAP_DRAFT_KEYS and type(draft.get("enabled")) is bool,
+            "INVALID ENTERPRISE SECURITY DRAFT")
+    info=enterprise_summary(settings)
+    require(info["editable"],info["reason"] or "ENTERPRISE PROFILE IS NOT EDITABLE")
+    kind=value(settings["connection"],"type")
+    wifi=kind=="802-11-wireless"
+    previous=info["enabled"]
+    old=settings.get("802-1x",{})
+    require(not any(k in old for k in EAP_SECRET_FIELDS),"UNEXPECTED STORED SECRET IN SETTINGS // REFRESH")
+    if not draft["enabled"]:
+        require(previous and draft.get("confirmDisable") is True,"CONFIRM DISABLING EXISTING 802.1X")
+        require(set(draft)<={"enabled","confirmDisable","replacementSecurity","password"},"INVALID DISABLE DRAFT")
+        settings.pop("802-1x",None)
+        if wifi:
+            replacement=draft.get("replacementSecurity")
+            require(replacement in {"open","owe","wpa-psk","sae"},"SELECT EXPLICIT REPLACEMENT WI-FI SECURITY")
+            require(set(settings)<=EAP_CREDENTIAL_GROUPS,"OTHER CREDENTIAL OWNERS REQUIRE ADVANCED EDITOR")
+            if replacement in {"wpa-psk","sae"}:valid_password(replacement,draft.get("password"))
+            else:require("password" not in draft,"PASSWORD NOT USED FOR THIS SECURITY")
+            if replacement=="open":settings.pop("802-11-wireless-security",None)
+            else:
+                settings["802-11-wireless-security"]={"key-mgmt":GLib.Variant("s",replacement)}
+                if replacement in {"wpa-psk","sae"}:settings["802-11-wireless-security"]["psk"]=GLib.Variant("s",draft["password"])
+        else:require(set(draft)<={"enabled","confirmDisable"},"REPLACEMENT SECURITY NOT APPLICABLE TO ETHERNET")
+    else:
+        require("replacementSecurity" not in draft and "confirmDisable" not in draft,"INVALID ENABLE DRAFT")
+        method=draft.get("method",info["method"])
+        require(method in info["availableMethods"],"SELECT SUPPORTED EAP METHOD FOR THIS CONNECTION")
+        replacement=previous and method!=info["method"]
+        if replacement or wifi and not previous:
+            require(draft.get("confirmReplaceSecurity") is True,"CONFIRM REPLACING EXISTING SECURITY METHOD")
+            require(set(settings)<=EAP_CREDENTIAL_GROUPS,"OTHER CREDENTIAL OWNERS REQUIRE ADVANCED EDITOR")
+        if wifi and not previous:
+            settings["802-11-wireless-security"]={"key-mgmt":GLib.Variant("s","wpa-eap")}
+        # Only an explicitly approved method replacement removes old method
+        # settings. Same-method editing keeps every untouched existing property.
+        g={} if not previous or replacement else dict(old)
+        g["eap"]=GLib.Variant("as",[method])
+        settings["802-1x"]=g
+        for ui,nm in (("identity","identity"),("anonymousIdentity","anonymous-identity")):
+            if ui in draft:
+                raw=draft[ui];require(eap_text(raw,256,ui=="anonymousIdentity"),"INVALID EAP IDENTITY")
+                if raw:g[nm]=GLib.Variant("s",raw)
+                else:g.pop(nm,None)
+        require(eap_text(value(g,"identity","")),"ENTER EAP IDENTITY")
+        certificate=method in EAP_CERT_METHODS
+        cert_inputs={"systemCaCerts","domainSuffixMatch","caCertPath","clientCertPath","privateKeyPath","privateKeyPassword"}
+        require(certificate or not(set(draft)&cert_inputs),"CERTIFICATE SETTINGS NOT USED BY SELECTED EAP METHOD")
+        if certificate:
+            if "systemCaCerts" in draft:
+                require(type(draft["systemCaCerts"]) is bool,"INVALID SYSTEM CA TRUST")
+                g["system-ca-certs"]=GLib.Variant("b",draft["systemCaCerts"])
+            if "domainSuffixMatch" in draft:
+                raw=draft["domainSuffixMatch"];require(eap_domain(raw,True),"INVALID SERVER DOMAIN SUFFIX")
+                if raw:g["domain-suffix-match"]=GLib.Variant("s",raw)
+                else:g.pop("domain-suffix-match",None)
+            if "caCertPath" in draft:
+                if draft["caCertPath"]=="":g.pop("ca-cert",None)
+                else:eap_cert_set(g,"ca-cert",draft["caCertPath"])
+            require(value(g,"system-ca-certs",False) or bool(value(g,"ca-cert",[]) or value(g,"ca-path","")),
+                    "SERVER CA VALIDATION REQUIRED")
+            require(any(eap_domain(value(g,k,"")) for k in ("domain-match","domain-suffix-match")),
+                    "SERVER DOMAIN VALIDATION REQUIRED")
+        if method=="tls":
+            require("password" not in draft,"EAP TLS USES THE CLIENT KEY PASSWORD")
+            if "clientCertPath" in draft:eap_cert_set(g,"client-cert",draft["clientCertPath"])
+            if "privateKeyPassword" in draft:
+                require(eap_text(draft["privateKeyPassword"],1024,True) and eap_secret_allowed(settings,"private-key-password"),
+                        "PRIVATE KEY CREDENTIAL IS NOT SYSTEM-SAVED OR EDITABLE")
+            if "privateKeyPath" in draft:
+                require(not previous or replacement or "privateKeyPassword" in draft,
+                        "ENTER OR EXPLICITLY CLEAR PASSWORD FOR REPLACEMENT CLIENT KEY")
+                eap_cert_set(g,"private-key",draft["privateKeyPath"],draft.get("privateKeyPassword"))
+            elif "privateKeyPassword" in draft:
+                path=eap_file_path(g,"private-key")
+                require(bool(path),"SELECT EXACT CLIENT PRIVATE KEY")
+                eap_cert_set(g,"private-key",path,draft["privateKeyPassword"])
+            if "privateKeyPassword" in draft:g["private-key-password"]=GLib.Variant("s",draft["privateKeyPassword"])
+            require(bool(value(g,"client-cert",[]) and value(g,"private-key",[])),"SELECT CLIENT CERTIFICATE AND PRIVATE KEY")
+        else:
+            require(not(set(draft)&{"clientCertPath","privateKeyPath","privateKeyPassword"}),"CLIENT KEY NOT USED BY SELECTED EAP METHOD")
+            if "password" in draft:
+                require(eap_text(draft["password"],1024) and eap_secret_allowed(settings,"password"),"EAP PASSWORD IS NOT SYSTEM-SAVED OR EDITABLE")
+                g["password"]=GLib.Variant("s",draft["password"])
+            elif not previous or replacement:
+                raise Refused("ENTER NEW EAP PASSWORD")
+        if method in EAP_TUNNELS:
+            if "phase2Auth" in draft or "phase2Eap" in draft:
+                a=draft.get("phase2Auth","");b=draft.get("phase2Eap","")
+                require(type(a) is str and type(b) is str and not(a and b),"SELECT ONE INNER AUTHENTICATION METHOD")
+                for raw,key in ((a,"phase2-auth"),(b,"phase2-autheap")):
+                    if raw:g[key]=GLib.Variant("s",raw)
+                    else:g.pop(key,None)
+            a=value(g,"phase2-auth","") or "";b=value(g,"phase2-autheap","") or ""
+            supported=EAP_PHASE2[method]
+            require((a in supported["auth"] and not b) or (b in supported["eap"] and not a),"SELECT SUPPORTED INNER AUTHENTICATION METHOD")
+        else:require(not(set(draft)&{"phase2Auth","phase2Eap"}),"INNER AUTHENTICATION NOT USED")
+        if method=="fast":
+            if "fastProvisioning" in draft:
+                require(draft["fastProvisioning"] in {"0","2"},"ONLY AUTHENTICATED FAST PROVISIONING IS ALLOWED")
+                g["phase1-fast-provisioning"]=GLib.Variant("s",draft["fastProvisioning"])
+            if "pacFile" in draft:
+                path=eap_local_file(draft["pacFile"])
+                g["pac-file"]=GLib.Variant("s",path)
+            provision=value(g,"phase1-fast-provisioning","0") or "0"
+            require(provision in {"0","2"},"ONLY AUTHENTICATED FAST PROVISIONING IS ALLOWED")
+            # NetworkManager creates its own supplicant PAC blob when
+            # provisioning is enabled and no explicit file was selected.
+            require(provision=="2" or bool(value(g,"pac-file","")),"SELECT EXISTING FAST PAC OR AUTHENTICATED PROVISIONING")
+        else:require(not(set(draft)&{"fastProvisioning","pacFile"}),"FAST PROVISIONING NOT USED")
+    variant=encode(settings)
+    try:
+        connection=NM.SimpleConnection.new_from_dbus(variant)
+        require(connection.verify(),"NETWORKMANAGER ENTERPRISE VALIDATION REFUSED")
+        if "password" in draft or "privateKeyPassword" in draft:
+            require(connection.verify_secrets(),"NETWORKMANAGER ENTERPRISE CREDENTIAL VALIDATION REFUSED")
+    except GLib.Error:raise Refused("NETWORKMANAGER ENTERPRISE VALIDATION REFUSED")
+    return variant
 
 DCB_SCALARS={"app-fcoe-flags":("u",0,7,0),"app-fip-flags":("u",0,7,0),"app-iscsi-flags":("u",0,7,0),
              "app-fcoe-priority":("i",-1,7,-1),"app-fip-priority":("i",-1,7,-1),"app-iscsi-priority":("i",-1,7,-1),
@@ -541,11 +787,17 @@ class Native:
         args=GLib.Variant.new_tuple(settings,GLib.Variant("u",65),
                                     GLib.Variant("a{sv}",{"version-id":GLib.Variant("t",version)}))
         self.call(path,CONNECTION,"Update2",args,"(a{sv})",20000)
+    def update_enterprise(self,path,version,settings):
+        # Persist + block auto-connect + no reapply. Never activate as a
+        # side effect of an enterprise credential/security edit.
+        args=GLib.Variant.new_tuple(settings,GLib.Variant("u",97),
+                                    GLib.Variant("a{sv}",{"version-id":GLib.Variant("t",version)}))
+        self.call(path,CONNECTION,"Update2",args,"(a{sv})",20000)
     def delete(self,path):
         self.call(path,CONNECTION,"Delete",None,"()",20000)
 
 def execute(request, backend):
-    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","read-proxy"},"INVALID REQUEST")
+    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","read-proxy"},"INVALID REQUEST")
     action=request["action"]
     paths=backend.paths()
     active=backend.active_paths()
@@ -591,7 +843,7 @@ def execute(request, backend):
         require(row["id"]==identifier,"NEW PROFILE READBACK UNKNOWN // REFRESH")
         return {"ok":True,"profile":row,"notice":notice}
     keys={"action","path","id","version","owner"}
-    require(set(request)==keys|({"draft"} if action=="edit" else {"device"} if action=="activate" else {"password"} if action=="password" else set() if action=="read-proxy" else {"confirmed"}),"INVALID PROFILE REQUEST")
+    require(set(request)==keys|({"draft"} if action in {"edit","enterprise"} else {"device"} if action=="activate" else {"password"} if action=="password" else set() if action=="read-proxy" else {"confirmed"}),"INVALID PROFILE REQUEST")
     path=request["path"]
     require(request["owner"]==backend.owner and path in paths,"PROFILE OWNER CHANGED // REFRESH")
     settings,version=backend.read(path,active)
@@ -599,6 +851,26 @@ def execute(request, backend):
     require(row["id"]==request["id"] and str(version)==request["version"],"PROFILE CHANGED // REFRESH")
     if action=="read-proxy":
         return {"ok":True,"proxyDetails":proxy_details(settings,row),"notice":"PAC SOURCE LOADED LOCALLY"}
+    if action=="enterprise":
+        draft=request["draft"]
+        variant=compile_enterprise(settings,draft)
+        # libnm drops default-valued properties on D-Bus serialization.
+        # Canonicalize both sides without secrets for exact comparison.
+        expected_settings=groups(NM.SimpleConnection.new_from_dbus(variant).to_dbus(NM.ConnectionSerializationFlags.WITH_NON_SECRET))
+        expected=security_summary(expected_settings)
+        expected_group=expected_settings.get("802-1x",{})
+        backend.update_enterprise(path,version,variant)
+        current,new_version=backend.read(path,backend.active_paths())
+        saved=summarize(current,new_version,path,path in backend.active_paths(),backend.owner)
+        require(saved["id"]==row["id"] and new_version>version and saved["securityDetails"]==expected,
+                "ENTERPRISE PROFILE READBACK DIFFERS // REFRESH")
+        # Exact non-secret path/identity/authentication readback without
+        # printing sensitive values or requesting password verification.
+        actual_settings=groups(NM.SimpleConnection.new_from_dbus(encode(current)).to_dbus(NM.ConnectionSerializationFlags.WITH_NON_SECRET))
+        actual=actual_settings.get("802-1x",{})
+        require(set(actual)==set(expected_group) and all(actual[key]==want for key,want in expected_group.items()),
+                "ENTERPRISE PROFILE READBACK DIFFERS // REFRESH")
+        return {"ok":True,"profile":saved,"notice":"ENTERPRISE PROFILE SAVED // NEXT MANUAL CONNECTION; STORED SECRETS NOT READ BACK"}
     if action=="password":
         variant=compile_password(settings,request["password"])
         backend.update(path,version,variant)

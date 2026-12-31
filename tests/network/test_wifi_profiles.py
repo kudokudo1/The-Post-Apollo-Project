@@ -310,4 +310,121 @@ class Tests(unittest.TestCase):
         b.data["proxy"]["pac-script"]=v("s",maximal+"x")
         details=p.execute(b.request("read-proxy"),b)["proxyDetails"]
         self.assertTrue(details["pacScriptConfigured"]);self.assertFalse(details["pacScriptEditable"]);self.assertIsNone(details["pacScript"])
+class EnterpriseBackend(Backend):
+    def __init__(self,kind="802-3-ethernet"):
+        super().__init__();self.data=profile(kind);self.data["ipv4"]["dns-search"]=v("as",["fixture.test"])
+        self.secrets={}
+    def update_enterprise(self,path,version,settings):
+        self.calls.append(("enterprise",path,version));assert version==self.version
+        incoming=p.groups(settings)
+        # Simulate NM's non-secret GetSettings projection, preserving old
+        # system-owned secret only on a same-method non-secret update.
+        previous=p.value(self.data.get("802-1x",{}),"eap",[])
+        current=p.value(incoming.get("802-1x",{}),"eap",[])
+        if previous!=current:self.secrets={}
+        for field in p.EAP_SECRET_FIELDS:
+            if field in incoming.get("802-1x",{}):
+                self.secrets[field]=incoming["802-1x"].pop(field).unpack()
+        if "psk" in incoming.get("802-11-wireless-security",{}):
+            self.secrets["psk"]=incoming["802-11-wireless-security"].pop("psk").unpack()
+        self.data=incoming;self.version+=1
+
+class EnterpriseTests(unittest.TestCase):
+    def accepted(self,b,d):
+        result=p.execute(b.request("enterprise",draft=d),b)
+        self.assertTrue(result["ok"]);self.assertNotIn("fixture-new-secret",str(result))
+        self.assertNotIn("fixture-key-password",str(result))
+        self.assertEqual(p.value(b.data["ipv4"],"dns-search"),["fixture.test"])
+        self.assertTrue(NM.SimpleConnection.new_from_dbus(p.encode(b.data)).verify())
+        self.assertFalse(b.active)
+        return result["profile"]["securityDetails"]["enterprise"]
+    def test_password_eap_each_real_libnm(self):
+        for kind in ("802-3-ethernet","802-11-wireless"):
+            for method in ("md5","pwd","ttls","peap","fast"):
+                with self.subTest(kind=kind,method=method):
+                    b=EnterpriseBackend(kind)
+                    d={"enabled":True,"method":method,"identity":"fixture@example.test","password":"fixture-new-secret"}
+                    if kind=="802-11-wireless":d["confirmReplaceSecurity"]=True
+                    if method in p.EAP_TUNNELS:
+                        d.update(systemCaCerts=True,domainSuffixMatch="radius.example.test",phase2Auth="pap" if method=="ttls" else "mschapv2")
+                    if method=="fast":d["fastProvisioning"]="2"
+                    if method=="md5" and kind=="802-11-wireless":
+                        with self.assertRaises(p.Refused):p.execute(b.request("enterprise",draft=d),b)
+                        self.assertEqual(b.calls,[]);continue
+                    row=self.accepted(b,d)
+                    self.assertTrue(row["enabled"]);self.assertEqual(row["method"],method)
+                    self.assertEqual(b.secrets,{"password":"fixture-new-secret"})
+                    self.assertEqual(p.value(b.data["802-1x"],"eap"),[method])
+                    if kind=="802-11-wireless":self.assertEqual(p.value(b.data["802-11-wireless-security"],"key-mgmt"),"wpa-eap")
+                    # Same-method identity edit does not fetch or rewrite any secret.
+                    row=self.accepted(b,{"enabled":True,"identity":"another@example.test"})
+                    self.assertEqual(row["identity"],"another@example.test")
+                    self.assertEqual(b.secrets,{"password":"fixture-new-secret"})
+                    self.assertNotIn("password",b.data["802-1x"])
+    def test_tls_certificates_real_libnm(self):
+        import subprocess,tempfile
+        with tempfile.TemporaryDirectory(prefix="pa-fictional-eap-certs-") as work:
+            ca=pathlib.Path(work)/"certificate.pem";key=pathlib.Path(work)/"key.pem"
+            # Fresh fictional certificate/key, no host credentials and no network.
+            subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-keyout",str(key),"-out",str(ca),
+                "-passout","pass:fixture-key-password","-days","1","-subj","/CN=radius.example.test"],
+                stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=20)
+            for kind in ("802-3-ethernet","802-11-wireless"):
+                b=EnterpriseBackend(kind)
+                d={"enabled":True,"method":"tls","identity":"fixture@example.test",
+                    "caCertPath":str(ca),"domainSuffixMatch":"radius.example.test","clientCertPath":str(ca),
+                    "privateKeyPath":str(key),"privateKeyPassword":"fixture-key-password"}
+                if kind=="802-11-wireless":d["confirmReplaceSecurity"]=True
+                with self.assertRaises(p.Refused):p.execute(b.request("enterprise",draft={**d,"privateKeyPassword":"wrong"}),b)
+                self.assertEqual(b.calls,[])
+                row=self.accepted(b,d)
+                self.assertTrue(row["clientCertConfigured"] and row["privateKeyConfigured"] and row["caCertConfigured"])
+                self.assertNotIn(work,str(row));self.assertEqual(b.secrets,{"private-key-password":"fixture-key-password"})
+                for field,path in (("ca-cert",ca),("client-cert",ca),("private-key",key)):
+                    self.assertEqual(bytes(p.value(b.data["802-1x"],field)),b"file://"+str(path).encode()+b"\x00")
+                self.assertEqual(b.data["802-1x"]["private-key"].get_type_string(),"ay")
+                self.accepted(b,{"enabled":True,"identity":"changed@example.test"})
+                self.assertEqual(b.secrets["private-key-password"],"fixture-key-password")
+                with self.assertRaises(p.Refused):p.execute(b.request("enterprise",draft={"enabled":True,"privateKeyPath":str(key)}),b)
+                self.accepted(b,{"enabled":True,"privateKeyPath":str(key),"privateKeyPassword":"fixture-key-password"})
+                self.assertEqual(b.secrets["private-key-password"],"fixture-key-password")
+    def test_refuse_unsafe_methods_and_secret_ownership(self):
+        b=EnterpriseBackend("802-11-wireless")
+        d={"enabled":True,"method":"peap","identity":"fixture","password":"fixture-new-secret",
+           "systemCaCerts":True,"domainSuffixMatch":"radius.example.test","phase2Auth":"mschapv2"}
+        for bad in (d,{**d,"confirmReplaceSecurity":True,"systemCaCerts":False},
+                    {**d,"confirmReplaceSecurity":True,"domainSuffixMatch":""},
+                    {**d,"confirmReplaceSecurity":True,"phase2Eap":"tls"},
+                    {**d,"confirmReplaceSecurity":True,"method":"fast","fastProvisioning":"1"}):
+            with self.assertRaises(p.Refused):p.execute(b.request("enterprise",draft=bad),b)
+        self.assertEqual(b.calls,[])
+        self.accepted(b,{**d,"confirmReplaceSecurity":True})
+        b.data["802-1x"]["password-flags"]=v("u",1)
+        with self.assertRaises(p.Refused):p.execute(b.request("enterprise",draft={"enabled":True,"password":"fixture-new-secret"}),b)
+        b.data["802-1x"].pop("password-flags")
+        with self.assertRaises(p.Refused):p.execute(b.request("enterprise",draft={"enabled":False,"confirmDisable":True}),b)
+        with self.assertRaises(p.Refused):p.execute(b.request("enterprise",draft={"enabled":True,"method":"pwd","password":"fixture-new-secret"}),b)
+        self.assertEqual(len(b.calls),1)
+        # Explicit replacement does not silently create an open profile.
+        row=self.accepted(b,{"enabled":False,"confirmDisable":True,"replacementSecurity":"wpa-psk","password":"fixture-new-secret"})
+        self.assertFalse(row["enabled"]);self.assertEqual(p.value(b.data["802-11-wireless-security"],"key-mgmt"),"wpa-psk")
+    def test_advanced_profiles_do_not_export_or_rewrite_key_blobs(self):
+        b=EnterpriseBackend()
+        b.data["802-1x"]={"eap":v("as",["tls"]),"identity":v("s","fixture"),
+            "private-key":v("ay",b"fixture-never-export-key"),"client-cert":v("ay",b"fictional-cert")}
+        row=p.execute({"action":"list","type":"ethernet"},b)["profiles"][0]["securityDetails"]["enterprise"]
+        self.assertTrue(row["enabled"]);self.assertFalse(row["editable"]);self.assertTrue(row["privateKeyConfigured"])
+        self.assertNotIn("fixture-never-export-key",str(row))
+        with self.assertRaises(p.Refused):p.execute(b.request("enterprise",draft={"enabled":True,"identity":"new"}),b)
+        self.assertEqual(b.calls,[])
+    def test_stale_and_wired_disable(self):
+        b=EnterpriseBackend()
+        self.accepted(b,{"enabled":True,"method":"md5","identity":"fixture","password":"fixture-new-secret"})
+        stale=b.request("enterprise",draft={"enabled":True,"identity":"stale"})
+        self.accepted(b,{"enabled":True,"identity":"current"})
+        with self.assertRaises(p.Refused):p.execute(stale,b)
+        with self.assertRaises(p.Refused):p.execute(b.request("enterprise",draft={"enabled":False}),b)
+        self.assertFalse(self.accepted(b,{"enabled":False,"confirmDisable":True})["enabled"])
+        self.assertEqual(b.calls,[("enterprise",PATH,42),("enterprise",PATH,43),("enterprise",PATH,44)])
+
 if __name__=="__main__": unittest.main()

@@ -149,3 +149,9 @@ const malformedRoom=clone(defaults);malformedRoom.snapGrid.room={x:1.1,y:.35};as
 oldRoom.snapGrid.mode=9;assert.equal(p.normalize(oldRoom),null);
 const invalid4=clone(old4);invalid4.snapGrid.mode=9;assert.equal(p.normalize(invalid4),null);
 console.log("SOUL_ROOM_STABLE_PERSPECTIVE_MIGRATION_PASS");
+const manySnap=clone(defaults);manySnap.snapGrid.mode=8;
+manySnap.snapGrid.perspective.points=Array.from({length:p.MAX_PERSPECTIVE_POINTS},(_,i)=>[(i%16+1)/17,(Math.floor(i/16)+1)/17].map(v=>Math.round(v*100000)/100000));
+assert.deepEqual(p.decode(p.encode(manySnap)),manySnap);
+const oneSnap=clone(defaults);oneSnap.snapGrid.perspective.points=[[.5,.5]];assert.deepEqual(p.decode(p.encode(oneSnap)),oneSnap);
+const tooManySnap=clone(manySnap);tooManySnap.snapGrid.perspective.points.push([0,0]);assert.equal(p.encode(tooManySnap),null);
+console.log("SOUL_SNAP_UNLIMITED_POINT_LAYOUT_PASS");

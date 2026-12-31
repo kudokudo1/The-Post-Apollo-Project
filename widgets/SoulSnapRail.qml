@@ -61,7 +61,7 @@ Item{
                             ModeButton{
                                 id:button;required property int index;required property int modelData
                                 readonly property int mode:modelData
-                                readonly property string title:(["Off","Parallel lines","Hash grid","Diverging / radial lines","Concentric circles","Reserved 6","Arc through three points","Room / horizon perspective","Perspective vanishing grid"])[index]
+                                readonly property string title:(["Off","Parallel lines","Hash grid","Diverging / radial lines","Concentric circles","Reserved 6","Arc through three points","Room / horizon perspective","Point / perspective vanishing grid"])[index]
                                 objectName:"soulSnapMode_"+mode;width:root.side;height:width;bordered:true
                                 selected:root.selectedMode===mode;interactive:mode!==6;opacity:interactive?1:.32
                                 textOnly:true;labelFontSize:mode===1?Math.max(10,width-4):10;labelText:mode===1?"⏻":mode===6?String(mode):""

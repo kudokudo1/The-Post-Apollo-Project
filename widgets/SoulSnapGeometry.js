@@ -27,23 +27,50 @@ function circleFit(points,w,h){
     const sweep=positive(middle-start)<=positive(end-start)?positive(end-start):positive(end-start)-tau;
     return Math.abs(sweep)<1e-4?null:{o:o,r:r,start:start,sweep:sweep};
 }
+// Point mode has no count-driven completion. The safety bound fits the
+// existing 16 KiB layout receipt and keeps all points in the paint budget.
+var MAX_PERSPECTIVE_POINTS=256;
+function distinctPerspectivePoint(points,p,w,h){
+    return Array.isArray(points)&&points.length<MAX_PERSPECTIVE_POINTS
+        &&Array.isArray(p)&&!points.some(q=>distance(documentPoint(q,w,h),documentPoint(p,w,h))<4);
+}
 function calibrationValue(mode,points,w,h){
-    if(!Array.isArray(points))return null;
+    if(!Array.isArray(points)||![w,h].every(Number.isFinite)||w<=0||h<=0)return null;
     if(mode===5&&points.length===2){
         const d=distance(documentPoint(points[0],w,h),documentPoint(points[1],w,h));
         return d>=4&&d<=Math.max(w,h)*2?{points:points.map(p=>p.slice())}:null;
     }
     if(mode===7&&points.length===3&&circleFit(points,w,h))return {points:points.map(p=>p.slice())};
-    if(mode===8&&(points.length===2||points.length===3)){
+    if(mode===8&&points.length>=1&&points.length<=MAX_PERSPECTIVE_POINTS){
+        if(!points.every(p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&x>=0&&x<=1)))return null;
         const pp=points.map(p=>documentPoint(p,w,h));
         if(pp.some((p,i)=>pp.some((q,j)=>j<i&&distance(p,q)<4)))return null;
-        if(pp.length===3){
-            const u=sub(pp[1],pp[0]),v=sub(pp[2],pp[0]);
-            if(Math.abs(u[0]*v[1]-u[1]*v[0])<Math.max(1,Math.hypot(...u)*Math.hypot(...v)*.005))return null;
-        }
         return {points:points.map(p=>p.slice())};
     }
     return null;
+}
+// A provisional full geometry is display-only. Retain the user's staged
+// points, move the current hover anchor and fill only not-yet-placed circle
+// or arc anchors from the prior saved calibration (with bounded alternatives
+// when those positions would make a degenerate preview). Point mode needs no
+// invented anchors: each authored/hovered vanishing point is a valid guide.
+function tentativeCalibration(mode,staged,hover,count,w,h,prior){
+    if(!Array.isArray(staged))return null;
+    const points=staged.concat(hover?[hover]:[]);
+    if(mode===8)return calibrationValue(8,points.length?points:prior?.points,w,h);
+    if(![5,7].includes(mode))return null;
+    if(points.length>=count)return calibrationValue(mode,points,w,h);
+    const alternatives=[[.5,.5],[.25,.25],[.75,.25],[.75,.75],[.25,.75],[0,0],[1,0],[1,1],[0,1],[.5,0],[1,.5],[.5,1],[0,.5]];
+    function complete(current){
+        if(current.length===count)return calibrationValue(mode,current,w,h);
+        const saved=prior?.points?.[current.length],candidates=saved?[saved].concat(alternatives):alternatives;
+        for(const p of candidates){
+            const result=complete(current.concat([p]));
+            if(result)return result;
+        }
+        return null;
+    }
+    return complete(points);
 }
 function curvePoint(o,r,t){return [o[0]+r*Math.cos(t),o[1]+r*Math.sin(t)];}
 function nearestAngle(curve,p,last){
@@ -192,9 +219,13 @@ function guideSegments(spec,w,h,rect,zoom){
         }else if(spec.mode===7){
             const c=circleFit(spec.points,w,h);arc(c.o,c.r,c.start,c.sweep);
         }else{
+            // Share the existing 1024-segment paint budget across all
+            // authored vanishing points (not just the first few). At normal
+            // counts retain the established 13 perimeter samples per side.
+            const samples=Math.max(1,Math.min(13,Math.floor(1024/(4*spec.points.length))));
             for(const vp of spec.points.map(p=>documentPoint(p,w,h))){
-                for(let i=0;i<=12;i++){
-                    const t=i/12;
+                for(let i=0;i<samples;i++){
+                    const t=samples===1?.5:i/(samples-1);
                     for(const end of [[w*t,0],[w*t,h],[0,h*t],[w,h*t]])if(distance(vp,end)>.5)segment(vp,end);
                 }
             }
@@ -213,4 +244,4 @@ function guideSegments(spec,w,h,rect,zoom){
     else for(let a=0;a<360;a+=spec.step)emit(origin,direction(a),true);
     return out;
 }
-if(typeof module!=="undefined")module.exports={calibrate,calibrationPoint,calibrationValue,circleFit,begin,project,projectPath,guideSegments};
+if(typeof module!=="undefined")module.exports={calibrate,calibrationPoint,calibrationValue,tentativeCalibration,distinctPerspectivePoint,MAX_PERSPECTIVE_POINTS,circleFit,begin,project,projectPath,guideSegments};

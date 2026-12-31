@@ -2,6 +2,7 @@
 // tool actions, hotkeys, or operating-system geometry in this schema.
 var VERSION=6
 var MAX_TEXT=16384
+var MAX_PERSPECTIVE_POINTS=256
 var rails=["upper-1","upper-2","left-outer","left-inner","right-inner","right-outer"]
 var legacyPanes=["1","2","3","4","5","6"]
 var priorPanes=legacyPanes.concat(["7"])
@@ -95,14 +96,14 @@ function snapGrid(value,legacy=false){
     if(exact(value,["mode","parallel","hash","radial","circle","arc","perspective"])){
         if(value.mode===9)return null;value=Object.assign(defaultSnapGrid(),value);
     }
-    function points(v,allowed){return exact(v,["points"])&&Array.isArray(v.points)&&allowed.includes(v.points.length)&&v.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&x>=0&&x<=1))&&new Set(v.points.map(p=>p.join(","))).size===v.points.length;}
+    function points(v,allowed){return exact(v,["points"])&&Array.isArray(v.points)&&(typeof allowed==="number"?v.points.length>=1&&v.points.length<=allowed:allowed.includes(v.points.length))&&v.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&x>=0&&x<=1))&&new Set(v.points.map(p=>p.join(","))).size===v.points.length;}
     function noncollinear(v){if(v.points.length!==3)return true;const [a,b,c]=v.points;return Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))>1e-7;}
 
     const unit=v=>Number.isFinite(v)&&v>=0&&v<=1,space=v=>int(v,4,512);
     if(!exact(value,["mode","parallel","hash","radial","circle","arc","perspective","room"])||![1,2,3,4,5,7,8,9].includes(value.mode)||
        !exact(value.parallel,["angle","spacing"])||!int(value.parallel.angle,0,179)||!space(value.parallel.spacing)||
        !exact(value.hash,["x","y","spacing"])||!unit(value.hash.x)||!unit(value.hash.y)||!space(value.hash.spacing)||
-       !exact(value.radial,["x","y","step"])||!unit(value.radial.x)||!unit(value.radial.y)||![5,10,15,20,30,45,60,90].includes(value.radial.step)||!points(value.circle,[2])||!points(value.arc,[3])||!noncollinear(value.arc)||!points(value.perspective,[2,3])||!noncollinear(value.perspective)||!exact(value.room,["x","y"])||!unit(value.room.x)||!unit(value.room.y))return null;
+       !exact(value.radial,["x","y","step"])||!unit(value.radial.x)||!unit(value.radial.y)||![5,10,15,20,30,45,60,90].includes(value.radial.step)||!points(value.circle,[2])||!points(value.arc,[3])||!noncollinear(value.arc)||!points(value.perspective,MAX_PERSPECTIVE_POINTS)||!exact(value.room,["x","y"])||!unit(value.room.x)||!unit(value.room.y))return null;
     return {mode:value.mode,parallel:{angle:value.parallel.angle,spacing:value.parallel.spacing},hash:{x:value.hash.x,y:value.hash.y,spacing:value.hash.spacing},radial:{x:value.radial.x,y:value.radial.y,step:value.radial.step},circle:{points:value.circle.points.map(p=>p.slice())},arc:{points:value.arc.points.map(p=>p.slice())},perspective:{points:value.perspective.points.map(p=>p.slice())},room:{x:value.room.x,y:value.room.y}};
 }
 function normalize(value){
@@ -180,4 +181,4 @@ function decode(text){
     if(typeof text!=="string"||text.length>MAX_TEXT||!text.trim())return null
     try{return normalize(JSON.parse(text))}catch(error){return null}
 }
-if(typeof module!=="undefined")module.exports={normalize,encode,decode,MAX_TEXT,background,defaultSnapRail,defaultSnapGrid,snapRail,snapGrid,railBoundaryKey,paneEndBoundaryKey,splitterBoundaryKey,validBoundaryKey}
+if(typeof module!=="undefined")module.exports={normalize,encode,decode,MAX_TEXT,MAX_PERSPECTIVE_POINTS,background,defaultSnapRail,defaultSnapGrid,snapRail,snapGrid,railBoundaryKey,paneEndBoundaryKey,splitterBoundaryKey,validBoundaryKey}

@@ -158,7 +158,7 @@ Scope {
     property bool observedScannerEnabled:false
     function noteScannerChange(){
         const on=device?.scannerEnabled===true;
-        if(!on&&observedScannerEnabled){retentionBoundary=true;Qt.callLater(()=>retentionBoundary=false);}
+        if(!on&&observedScannerEnabled){retentionBoundary=true;retentionBoundaryTimer.restart();}
         observedScannerEnabled=on;refreshRows();
     }
     property int intentEpoch:0
@@ -201,7 +201,7 @@ Scope {
     property bool scanOwned:false
     property bool scanConfirmed:false
     readonly property bool scanActive:scanDevice!==null
-    readonly property bool scanAvailable:contextActive&&radioEnabled&&!radioPending&&!!device
+    readonly property bool scanAvailable:contextActive&&radioEnabled&&hardwareEnabled&&!radioPending&&!!device
         &&typeof device.scannerEnabled==="boolean"
     property string scanNotice:""
 
@@ -372,30 +372,38 @@ Scope {
             radioNotice=radioEnabled?"WI-FI ENABLED // DEVICE READBACK":"WI-FI DISABLED // DEVICE READBACK";
         }
     }
+    function confirmScan(){
+        if(!scanActive||scanDevice?.scannerEnabled!==true)return false;
+        // Quickshell's scanner is a continuous native request owner. The
+        // watchdog is only for readback admission, never a scan lifetime.
+        scanDeadline.stop();scanConfirmed=true;
+        scanNotice=scanOwned?"SCAN ENABLED // STOP TO END":"EXTERNAL SCANNER ACTIVE // OBSERVING";
+        return true;
+    }
     function requestScan() {
         if(!scanAvailable||scanActive)return false;
-        if(device.scannerEnabled===true){
-            scanNotice="SCANNER ALREADY ACTIVE // OBSERVING";return true;
-        }
-        scanDevice=device;scanOwned=true;scanConfirmed=false;
+        const alreadyScanning=device.scannerEnabled===true;
+        scanDevice=device;scanOwned=!alreadyScanning;scanConfirmed=false;
+        if(alreadyScanning)return confirmScan();
         scanNotice="SCAN REQUESTED // VERIFYING";scanDeadline.restart();
         try{scanDevice.scannerEnabled=true;}
         catch(_){stopScan("SCAN REQUEST REFUSED");return false;}
-        if(scanDevice?.scannerEnabled===true){scanConfirmed=true;scanNotice="SCAN ACTIVE // OBSERVING NETWORKS";}
+        confirmScan();
         return true;
     }
-    function stopScan(message=scanConfirmed?"SCAN WINDOW ENDED // OBSERVATIONS RETAINED":"SCAN STOPPED // NOT CONFIRMED") {
+    function stopScan(message=scanConfirmed?(scanOwned?"SCAN STOPPED // OBSERVATIONS RETAINED":"STOPPED OBSERVING // EXTERNAL SCANNER LEFT ACTIVE"):"SCAN STOPPED // NOT CONFIRMED") {
         const observed=scanDevice,owned=scanOwned;
-        scanDeadline.stop();scanOwned=false;scanDevice=null;scanConfirmed=false;
+        scanDeadline.stop();scanOwned=false;scanConfirmed=false;scanDevice=null;
         // Never switch another device's scanner off, nor a scanner which
-        // was already active before this explicit bounded request.
-        if(observed&&owned)try{retentionBoundary=true;observed.scannerEnabled=false;Qt.callLater(()=>retentionBoundary=false);}catch(_){}
+        // was already active before this explicit user-controlled session.
+        if(observed&&owned&&observed.scannerEnabled===true)try{if(observed===device)refreshRows();retentionBoundary=true;observed.scannerEnabled=false;retentionBoundaryTimer.restart();if(observed.scannerEnabled===true&&message)message="SCAN STOP NOT VERIFIED // DEVICE STILL ACTIVE";}catch(_){if(message)message="SCAN STOP NOT VERIFIED";}
         if(message)scanNotice=message;
     }
     onRadioEnabledChanged:{
         refreshRows();settleRadio();
         if(!radioEnabled){stopScan("");scanNotice="";if(pendingTarget){if(admissionPending())cancelAdmission("RADIO OFF // CONNECTION CANCELED");else finish("RADIO OFF // CONNECTION NOT VERIFIED");}}
     }
+    onHardwareEnabledChanged:if(!hardwareEnabled&&scanActive)stopScan("HARDWARE BLOCK // SCAN STOPPED");
     onContextActiveChanged:if(!contextActive){intentEpoch++;queuedTarget=null;queuedEpoch=-1;stopScan("");scanNotice="";if(needsPassword)cancelPassword();else if(admissionPending()){cancelAdmission("PROFILE ADMISSION CANCELED");}}
     onDeviceChanged:{
         refreshRows();
@@ -404,28 +412,26 @@ Scope {
     }
     onNetworksChanged:{refreshRows();if(pendingTarget&&!validTarget(pendingTarget)){if(admissionPending())cancelAdmission("NETWORK NO LONGER OBSERVED // CONNECTION CANCELED");else finish("NETWORK NO LONGER OBSERVED // RESULT UNVERIFIED");}}
     onPendingTargetChanged:if(!pendingTarget&&phase!=="idle"){if(admissionPending())cancelAdmission("NETWORK OBJECT RETIRED // CONNECTION CANCELED");else finish("NETWORK OBJECT RETIRED // RESULT UNVERIFIED")}
-    onScanDeviceChanged:if(!scanDevice&&scanOwned){scanDeadline.stop();scanOwned=false;scanConfirmed=false;scanNotice="SCAN TARGET RETIRED";}
+    onScanDeviceChanged:if(!scanDevice&&(scanOwned||scanConfirmed)){scanDeadline.stop();scanOwned=false;scanConfirmed=false;scanNotice="SCAN TARGET RETIRED";}
     Component.onDestruction:stopScan("")
 
     Timer{id:actionDeadline;interval:30000;repeat:false;onTriggered:owner.finish("CONNECTION RESULT NOT VERIFIED // NO AUTOMATIC RETRY")}
-    Timer{id:scanDeadline;interval:12000;repeat:false;onTriggered:owner.stopScan()}
+    Timer{id:scanDeadline;interval:12000;repeat:false;onTriggered:if(owner.scanActive&&!owner.scanConfirmed)owner.stopScan("SCAN ENABLE NOT VERIFIED // TRY AGAIN")}
+    Timer{id:retentionBoundaryTimer;interval:0;repeat:false;onTriggered:owner.retentionBoundary=false}
     Timer{id:radioDeadline;interval:8000;repeat:false;onTriggered:{owner.radioExpected=null;owner.radioNotice="RADIO RESULT NOT VERIFIED";}}
     Connections{
         target:owner.device
         ignoreUnknownSignals:true
         function onScannerEnabledChanged(){
             owner.noteScannerChange();
-            if(!owner.scanActive&&owner.scanNotice==="SCANNER ALREADY ACTIVE // OBSERVING"&&owner.device?.scannerEnabled!==true)
-                owner.scanNotice="SCANNER STOPPED // DEVICE READBACK";
         }
     }
     Connections{
         target:owner.scanDevice
         ignoreUnknownSignals:true
         function onScannerEnabledChanged(){
-            if(owner.scanDevice?.scannerEnabled===true){
-                owner.scanConfirmed=true;owner.scanNotice="SCAN ACTIVE // OBSERVING NETWORKS";
-            }else if(owner.scanConfirmed)owner.stopScan("SCANNER STOPPED // DEVICE READBACK");
+            if(owner.scanDevice?.scannerEnabled===true)owner.confirmScan();
+            else if(owner.scanConfirmed)owner.stopScan("SCANNER STOPPED // DEVICE READBACK");
         }
     }
     Connections{

@@ -12,6 +12,7 @@ ShellRoot {
     property bool waiting:false
     property int radioWrites:0
     property int scanWrites:0
+    property double scanStarted:0
     property int openCalls:0
     property int secureCalls:0
     property int pskCalls:0
@@ -119,15 +120,16 @@ ShellRoot {
     Timer{interval:180;repeat:true;running:true;onTriggered:{
         if(h.waiting)return;if(++h.ticks>210){h.check(false,"timeout");return;}
         if(h.step===0){if(!h.check(!window.menuOpen&&h.radioWrites===0&&h.scanWrites===0&&h.click(dock)&&window.menuOpen,"actual Wi-Fi launcher, no implicit scan or radio"))return;h.step++;return;}
-        if(h.step===1){if(!h.check(h.scanWrites===0&&!device.scannerEnabled&&h.click(h.get("networkWifiScan"))&&device.scannerEnabled&&owner.scanConfirmed&&h.scanWrites===1,"explicit actual bounded scan request"))return;
-            h.step=100;return;}
+        if(h.step===1){if(!h.check(h.scanWrites===0&&!device.scannerEnabled&&h.click(h.get("networkWifiScan"))&&device.scannerEnabled&&owner.scanConfirmed&&h.scanWrites===1,"explicit native scan request"))return;
+            h.scanStarted=Date.now();h.step=100;return;}
         if(h.step===100){
-            if(owner.scanActive)return;
-            if(!h.check(!device.scannerEnabled&&h.scanWrites===2&&owner.scanNotice.includes("WINDOW ENDED"),"actual 12-second scan lease expires without hidden scanning"))return;
+            if(Date.now()-h.scanStarted<13000)return;
+            if(!h.check(owner.scanActive&&device.scannerEnabled&&h.scanWrites===1&&h.get("networkWifiScan").labelText==="STOP SCAN","scan persists beyond old 12-second lease"))return;
+            if(!h.check(h.click(h.get("networkWifiScan"))&&!owner.scanActive&&!device.scannerEnabled&&h.scanWrites===2&&owner.scanNotice.includes("OBSERVATIONS RETAINED"),"actual explicit Stop Scan"))return;
             if(!h.check(h.click(h.get("networkWifiScan"))&&device.scannerEnabled&&h.scanWrites===3,"second explicit scan starts"))return;
             if(!h.check(h.click(h.get("networkMode_ethernet"))&&!device.scannerEnabled&&h.scanWrites===4&&h.click(h.get("networkMode_wifi"))&&h.scanWrites===4,"mode departure tears down only owned scanner"))return;h.step=2;return;}
         if(h.step===2){device.scannerEnabled=true;const before=h.scanWrites;
-            if(!h.check(h.click(h.get("networkWifiScan"))&&!owner.scanOwned&&h.click(h.get("networkMode_ethernet"))&&device.scannerEnabled&&h.scanWrites===before,"preexisting scanner never owned or stopped"))return;
+            if(!h.check(h.click(h.get("networkWifiScan"))&&owner.scanActive&&!owner.scanOwned&&h.click(h.get("networkWifiScan"))&&!owner.scanActive&&device.scannerEnabled&&h.scanWrites===before&&h.click(h.get("networkWifiScan"))&&h.click(h.get("networkMode_ethernet"))&&device.scannerEnabled&&h.scanWrites===before,"preexisting scanner never owned or stopped"))return;
             device.scannerEnabled=false;if(!h.click(h.get("networkMode_wifi")))return;h.step++;return;}
         if(h.step===3){backend.wifiHardwareEnabled=false;
             if(!h.check(!h.get("networkWifiRadio").available&&h.click(h.get("networkWifiRadio"))&&backend.wifiEnabled&&h.radioWrites===0,"hardware block refuses radio mutation"))return;
@@ -186,7 +188,7 @@ ShellRoot {
             if(!h.check(owner.pendingTarget===second&&!owner.needsPassword,"stale previous failure ignored"))return;
             second.connected=true;second.stateChanging=false;h.step=13;return;}
         if(h.step===13){if(!h.check(owner.phase==="idle"&&owner.status.includes("CONNECTED")&&h.slowCalls===1&&h.secondCalls===1,"latest activation settled without retry"))return;h.capture("network-wifi-native",11);return;}
-        if(h.step===11){if(!h.check(h.click(h.get("managedHeaderClose"))&&!window.menuOpen&&!device.scannerEnabled&&h.pskCalls===2,"actual close no implicit actions"))return;
+        if(h.step===11){if(!h.check(h.click(h.get("networkWifiScan"))&&owner.scanActive&&h.click(h.get("managedHeaderClose"))&&!window.menuOpen&&!device.scannerEnabled&&h.pskCalls===2,"actual close no implicit actions"))return;
             console.info("NETWORK_WIFI_NATIVE_PASS");Qt.quit();}
     }}
 }

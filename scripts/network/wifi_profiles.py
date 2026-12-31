@@ -5,6 +5,7 @@ import profile_quarantine as quarantine
 import ethernet_profile as wired_link
 import infiniband_profile as ib_link
 import dsl_profile as dsl_link
+import wireguard_profile as wg_link
 import json
 import re
 import sys
@@ -120,7 +121,7 @@ def password_editable(settings):
 
 # Gear returns an allowlisted, non-secret projection rather than the whole
 # GetSettings dictionary. Each section is independently patchable.
-PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband","pppoe":"dsl","bridge":"bridge"}
+PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband","pppoe":"dsl","bridge":"bridge","wireguard":"wireguard"}
 # Passive inventory remains available independently; only PROFILE_TYPES admits versioned profile editing.
 EXTRA_PROFILE_TYPES={"infiniband":{"infiniband"},"mobile":{"gsm","cdma"},"dsl":{"pppoe","adsl"},
                      "bond":{"bond"},"bridge":{"bridge"},"ip-tunnel":{"ip-tunnel"},"macsec":{"macsec"},
@@ -132,14 +133,14 @@ EXTRA_DEVICE_TYPES={"infiniband":int(NM.DeviceType.INFINIBAND),"mobile":int(NM.D
 def extra_inventory(request,backend,paths,active):
     require(set(request)=={"action","type"} and type(request["type"]) is str and request["type"] in EXTRA_PROFILE_TYPES,"INVALID BEARER INVENTORY REQUEST")
     kind=request["type"]; rows=[]; matched=set()
-    receipts=trash_rows(backend) if kind in {"infiniband","dsl","bridge"} else {}
+    receipts=trash_rows(backend) if kind in {"infiniband","dsl","bridge","wireguard"} else {}
     for path in paths:
         settings,version=backend.read(path,active)
         c=settings.get("connection",{}); native=value(c,"type")
         if native not in EXTRA_PROFILE_TYPES[kind]:continue
         uid=value(c,"uuid")
         require(type(uid) is str and UUID.fullmatch(uid),"INVALID PROFILE ID")
-        if native in {"infiniband","pppoe","bridge"} and quarantine_state(settings,summarize(settings,version,path,path in active,backend.owner),receipts.get(uid),backend):continue
+        if native in {"infiniband","pppoe","bridge","wireguard"} and quarantine_state(settings,summarize(settings,version,path,path in active,backend.owner),receipts.get(uid),backend):continue
         matched.add(path)
         rows.append({"id":uid,"name":label(value(c,"id","")),"nativeType":native,"active":path in active})
     devices=backend.extra_devices(kind,matched)
@@ -278,6 +279,8 @@ def link_summary(settings):
         common.update(ib_link.summary(settings))
     elif kind=="bridge":
         common.update(bridge_link.summary(settings))
+    elif kind=="wireguard":
+        common.update(wg_link.summary(settings))
     else:
         common.update(deviceAddress=mac_read(group,"bdaddr"),networkType=value(group,"type","") or "",
                       editableFields=[])
@@ -750,6 +753,10 @@ def edit_link(settings,draft,wifi_devices=(),wired_devices=(),infiniband_devices
         try: bridge_link.edit(settings,draft)
         except bridge_link.BridgeRefused as e:raise Refused(str(e))
         return
+    if kind=="wireguard":
+        try: wg_link.edit(settings,draft)
+        except wg_link.WireGuardRefused as exc:raise Refused(str(exc))
+        return
     info=link_summary(settings)
     require(isinstance(draft,dict) and bool(draft) and set(draft)<=set(info["editableFields"]),"INAPPLICABLE OR ADVANCED LINK SETTINGS")
     g=settings[kind]
@@ -940,6 +947,9 @@ def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_device
         if key in draft: edit_ip(settings,key,draft[key],family)
     if "general" in draft:edit_general(settings,draft["general"],vpn_ids,zones)
     if "link" in draft:edit_link(settings,draft["link"],wifi_devices=wifi_devices,wired_devices=wired_devices,infiniband_devices=infiniband_devices)
+    elif value(c,"type")=="wireguard":
+        try: wg_link.omit_secrets(settings)
+        except wg_link.WireGuardRefused as exc:raise Refused(str(exc))
     if "proxy" in draft:edit_proxy(settings,draft["proxy"])
     if "dcb" in draft:edit_dcb(settings,draft["dcb"])
     try:
@@ -954,6 +964,7 @@ def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_device
         connection=NM.SimpleConnection.new_from_dbus(variant)
         require(connection.verify(),"NETWORKMANAGER VALIDATION REFUSED")
         if "password" in draft.get("dsl",{}):require(connection.verify_secrets(),"NETWORKMANAGER REJECTED PPPoE SECRET")
+        if value(c,"type")=="wireguard" and wg_link.has_replacement(draft.get("link",{})):require(connection.verify_secrets(),"NETWORKMANAGER REJECTED WIREGUARD SECRET")
     except GLib.Error:
         raise Refused("NETWORKMANAGER VALIDATION REFUSED")
     return variant
@@ -1581,6 +1592,8 @@ def execute(request, backend):
         except controller_link.MemberRefused as e:raise Refused(str(e))
     variant=compile_edit(settings,draft,vpn_ids,zones,wifi_devices=wifi_devices,wired_devices=wired_devices,infiniband_devices=ib_devices)
     expected_bridge=bridge_link.summary(settings) if row["type"]=="bridge" and "link" in draft else None
+    wg_edit=row["type"]=="wireguard" and "link" in draft
+    expected_wg=wg_link.summary(settings) if wg_edit else None
     expected_ib=ib_link.summary(settings) if ib_edit else None
     expected_wired= wired_link.summary(settings) if wired_edit else None
     expected_wake_password= wired_link.raw_wake_password(settings) if wired_edit else None
@@ -1589,7 +1602,9 @@ def execute(request, backend):
     expected_ip={key:ip_summary(settings[key],family) for family in (4,6) if (key:="ipv"+str(family)) in draft}
     expected_dsl=dsl_link.summary(settings) if "dsl" in draft else None
     expected_ppp=dsl_link.ppp_summary(settings) if "ppp" in draft else None
-    if isinstance(draft.get("dsl"),dict) and "password" in draft["dsl"]:
+    if wg_edit and wg_link.has_replacement(draft["link"]):
+        backend.update_enterprise(path,version,variant)
+    elif isinstance(draft.get("dsl"),dict) and "password" in draft["dsl"]:
         # NM GetSettings deliberately excludes secrets. Persist requested
         # replacement, then verify exact nonsecret state and changed receipt.
         backend.update_enterprise(path,version,variant)
@@ -1614,6 +1629,8 @@ def execute(request, backend):
             require(saved["link"]==expected_wired and wired_link.raw_wake_password(current)==expected_wake_password,"ETHERNET READBACK DIFFERS // REFRESH")
         elif key=="link" and expected_bridge is not None:
             require(saved["link"]==expected_bridge,"BRIDGE READBACK DIFFERS // REFRESH")
+        elif key=="link" and wg_edit:
+            require(saved["link"]==expected_wg,"WIREGUARD READBACK DIFFERS // REFRESH")
         elif key=="link" and ib_edit:
             require(saved["link"]==expected_ib,"INFINIBAND READBACK DIFFERS // REFRESH")
         elif key in {"general","link","ipv4Options","ipv6Options"}:

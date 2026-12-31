@@ -16,12 +16,12 @@ Item {
     property string currentTab:"general"
     property var extraDraft:({})
     property bool vpnWanted:false
-    readonly property var tabRows:profileType==="dsl"?[{id:"general",label:"General"},{id:"dsl",label:"DSL"},{id:"ppp",label:"PPP Settings"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"}]:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":profileType==="infiniband"?"InfiniBand":profileType==="bridge"?"Bridge":profileType==="bond"?"Bond":"Bluetooth"},{id:"security",label:profileType==="ethernet"?"802.1X":"Security"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"},{id:"ipv6",label:"IPv6"}].filter(row=>(profileType==="ethernet"||row.id!=="dcb")&&((profileType==="wifi"||profileType==="ethernet")||row.id!=="security"))
+    readonly property var tabRows:profileType==="dsl"?[{id:"general",label:"General"},{id:"dsl",label:"DSL"},{id:"ppp",label:"PPP Settings"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"}]:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":profileType==="infiniband"?"InfiniBand":profileType==="bridge"?"Bridge":profileType==="bond"?"Bond":profileType==="wireguard"?"WireGuard":"Bluetooth"},{id:"security",label:profileType==="ethernet"?"802.1X":"Security"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"},{id:"ipv6",label:"IPv6"}].filter(row=>(profileType==="ethernet"||row.id!=="dcb")&&((profileType==="wifi"||profileType==="ethernet")||row.id!=="security"))
     function filteredProfiles(){return ReadPolicy.profileContextMatches(owner.profiles,profileType,context);}
     function option(group,key,fallback){return extraDraft[group]?.[key]??selected?.[group]?.[key]??fallback;}
     function patch(group,key,value){const next=Object.assign({},extraDraft), block=Object.assign({},next[group]??{});block[key]=value;next[group]=block;extraDraft=next;dirty=true;}
     function numeric(text,min,max){return /^-?\d+$/.test(String(text))&&Number.isSafeInteger(Number(text))&&Number(text)>=min&&Number(text)<=max?Number(text):null;}
-    function extraValid(){return (profileType!=="dsl"||dslSettings.valid&&pppSettings.valid)&&(profileType!=="wifi"||wifiLink.valid)&&(profileType!=="ethernet"||ethernetSettings.valid)&&(profileType!=="ethernet"||dcbSettings.valid)&&(profileType!=="infiniband"||ibSettings.valid)&&(profileType!=="bridge"||bridgeSettings.valid)&&proxySettings.valid&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
+    function extraValid(){return (profileType!=="dsl"||dslSettings.valid&&pppSettings.valid)&&(profileType!=="wifi"||wifiLink.valid)&&(profileType!=="ethernet"||ethernetSettings.valid)&&(profileType!=="ethernet"||dcbSettings.valid)&&(profileType!=="infiniband"||ibSettings.valid)&&(profileType!=="bridge"||bridgeSettings.valid)&&(profileType!=="wireguard"||wgSettings.valid)&&proxySettings.valid&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
     function choices(current,rows){return rows.some(r=>r.id===current)?rows:rows.concat([{id:current,label:String(current)}]);}
     readonly property var observedVpns:(owner.vpnProfiles??[])
     readonly property string savedVpnId:selected?.general?.vpnId??""
@@ -80,9 +80,10 @@ Item {
         for(const key of Object.keys(extraDraft))d[key]=extraDraft[key];
         if(profileType==="ethernet"&&ethernetSettings.passwordTouched)d.link=Object.assign({},d.link??{},ethernetSettings.passwordDraft());
         if(profileType==="dsl"&&dslSettings.passwordTouched)d.dsl=Object.assign({},d.dsl??{},dslSettings.passwordDraft());
+        if(profileType==="wireguard"&&wgSettings.touched)d.link=Object.assign({},d.link??{},wgSettings.linkDraft());
         return d
     }
-    function save(){const d=draft();if(!selected||!dirty||!d||owner.busy||owner.outcomeUnknown||pane.securityDirty||pendingSave)return;const row=selected;savedReceiptKey="";pendingSave={key:deleteKey(row),id:row.id,owner:row.owner,path:row.path,version:row.version};if(!owner.edit(row,d))pendingSave=null;else if(profileType==="ethernet")ethernetSettings.clearSecret();else if(profileType==="dsl")dslSettings.clearSecret();}
+    function save(){const d=draft();if(!selected||!dirty||!d||owner.busy||owner.outcomeUnknown||pane.securityDirty||pendingSave)return;const row=selected;savedReceiptKey="";pendingSave={key:deleteKey(row),id:row.id,owner:row.owner,path:row.path,version:row.version};if(!owner.edit(row,d))pendingSave=null;else if(profileType==="ethernet")ethernetSettings.clearSecret();else if(profileType==="dsl")dslSettings.clearSecret();else if(profileType==="wireguard")wgSettings.clearSecrets();}
     Component.onCompleted:refresh()
     Connections{
         target:pane.owner
@@ -190,6 +191,7 @@ Item {
                     NetworkWifiLinkSettings{id:wifiLink;objectName:"networkWifiLinkSettings";width:parent.width;visible:pane.profileType==="wifi"
                         profile:pane.selected;draft:pane.extraDraft.link??{};devices:pane.owner.devices;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown
                         onEdited:(key,value)=>pane.patch("link",key,value)}
+                    NetworkWireGuardSettings{id:wgSettings;objectName:"networkWireGuardSettings";visible:pane.profileType==="wireguard";width:parent.width;profile:pane.profileType==="wireguard"?pane.selected:null;draft:pane.extraDraft.link??{};admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown;onChanged:changes=>{for(const key in changes)pane.patch("link",key,changes[key])};onDraftModified:pane.dirty=true}
                     NetworkInfinibandSettings{id:ibSettings;objectName:"networkInfinibandSettings";visible:pane.profileType==="infiniband";width:parent.width;profile:visible?pane.selected:null;draft:pane.extraDraft.link??{};devices:pane.owner.devices;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown;onChanged:patch=>{for(const key in patch)pane.patch("link",key,patch[key])}}
                     NetworkBridgeSettings{id:bridgeSettings;objectName:"networkBridgeSettings";visible:pane.profileType==="bridge";width:parent.width;profile:visible?pane.selected:null;owner:pane.owner;draft:pane.extraDraft.link??{};devices:pane.owner.devices;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown;parentDirty:pane.dirty;onChanged:patch=>{for(const key in patch)pane.patch("link",key,patch[key])}}
                     Column{visible:pane.profileType==="bluetooth";width:parent.width;spacing:4

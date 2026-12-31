@@ -18,7 +18,9 @@ ShellRoot{
  // Exact dock source reference: plain Text and explicit text presentation.
  PanelWindow{
    screen:Quickshell.screens[0];anchors{bottom:true;left:true} implicitWidth:50;implicitHeight:50;visible:true
-   Text{id:reference;anchors.centerIn:parent;text:"♻︎";font.pixelSize:20;color:Colors.green}
+   TrashActionButton{id:compactProbe;visible:true;width:18;height:18;x:0;y:0}
+   TrashActionButton{id:normalProbe;visible:true;width:34;height:34;x:16;y:16}
+   Text{id:reference;anchors.centerIn:parent;text:"♻︎";font.pixelSize:20;color:Colors.white}
  }
  TestEvent{id:pointer}
  function find(i,n){if(!i)return null;if(i.objectName===n&&i.visible)return i;for(const x of i.children??[]){const v=find(x,n);if(v)return v;}return null}
@@ -29,8 +31,9 @@ ShellRoot{
  Timer{interval:180;repeat:true;running:true;onTriggered:{
   if(h.saving)return;if(++h.ticks>100){h.check(false,"timeout");return;}
   const radio=get("networkWifiRadio"),trash=get("networkDeviceTrash_0"),power=get("networkWifiPowerGlyph"),art=power?.parent,glyph=get("networkTrashRecycleGlyph")??trash?.labelItem,fix=Quickshell.env("PA_EXPECT_FIXED")==="1";
-  if(h.stage===0){if(!radio||!trash||!power)return;if(!h.check(radio.redActionFace&&radio.label==="OFF"&&power.font.pixelSize===20&&trash.available,"real OFF and recoverable Trash controls"))return;
-   if(fix&&!h.check(radio.contentGlowSource===null&&!radio.contentGlowEnabled&&trash.contentGlowSource===null&&!trash.contentGlowEnabled&&glyph.text==="♻︎"&&glyph.contentWidth>0&&glyph.contentHeight>0&&(Quickshell.env("PA_EXPECT_RHI")!=="1"||art.layer.enabled&&trash.hashGlow?.safeSource===glyph),"single native sources and actual Trash glyph fallback"))return;h.capture(radio,"radio-off-button",1);return;}
+  if(h.stage===0){if(!radio||!trash||!power)return;
+   if(!h.check([compactProbe,normalProbe].every(b=>Math.abs(b.hashGlow.safeSource.mapToItem(b,0,b.hashGlow.safeSource.height/2).y-b.height/2-2)<.6),"same 2px center offset at compact and normal sizes"))return;if(!h.check(radio.redActionFace&&radio.label==="OFF"&&power.font.pixelSize===20&&trash.available,"real OFF and recoverable Trash controls"))return;
+   if(fix&&!h.check(radio.contentGlowSource===null&&!radio.contentGlowEnabled&&trash.contentGlowSource===null&&!trash.contentGlowEnabled&&glyph.text==="♻︎"&&glyph.contentWidth>0&&glyph.contentHeight>0&&Math.abs(glyph.mapToItem(trash,0,glyph.height/2).y-trash.height/2-2)<.6&&Qt.colorEqual(glyph.color,Colors.white)&&(Quickshell.env("PA_EXPECT_RHI")!=="1"||art.layer.enabled&&trash.hashGlow?.safeSource===glyph),"single native sources and actual Trash glyph fallback"))return;h.capture(radio,"radio-off-button",1);return;}
   if(h.stage===1){h.capture(art,"radio-off-face",2);return;}
   if(h.stage===2){h.capture(trash,"trash-button",3);return;}
   if(h.stage===3){h.capture(glyph,"trash-face",4);return;}
@@ -39,7 +42,7 @@ ShellRoot{
   if(h.stage===47){h.capture(trash,"trash-off",48);return;}
   if(h.stage===48){trash.hashGlow.stateOpacity=Qt.binding(()=>trash.effectiveContentGlowOpacity);h.stage=41;return;}
   if(h.stage===41){pointer.mouseMove(trash,trash.width/2,trash.height/2,0,Qt.NoButton,Qt.NoModifier);h.stage=42;return;}
-  if(h.stage===42){if(!h.check(trash.hovered&&Qt.colorEqual(glyph.color,Colors.red)&&Qt.colorEqual(trash.activeBorderColor,Colors.red)&&Qt.colorEqual(trash.contentGlowColor,Colors.red),"real Trash hover red glyph/rim/hash"))return;h.capture(trash,"trash-hover",49);return;}
+  if(h.stage===42){if(!h.check(trash.hovered&&Qt.colorEqual(glyph.color,Colors.white)&&Qt.colorEqual(trash.activeBorderColor,Colors.red)&&Qt.colorEqual(trash.contentGlowColor,Colors.red),"real Trash hover white glyph with red rim/hash"))return;h.capture(trash,"trash-hover",49);return;}
   if(h.stage===49){trash.hashGlow.stateOpacity=0;h.stage=50;return;}
   if(h.stage===50){h.capture(trash,"trash-hover-off",51);return;}
   if(h.stage===51){trash.hashGlow.stateOpacity=Qt.binding(()=>trash.effectiveContentGlowOpacity);h.stage=43;return;}

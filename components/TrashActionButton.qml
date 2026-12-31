@@ -10,10 +10,10 @@ ActionButton {
     accentColor: Colors.green
     redActionFace: true
     redDismissPress: true
-    idleForegroundColor: Colors.green
-    hoverForegroundColor: Colors.red
-    selectedForegroundColor: Colors.red
-    keyboardSelectedForegroundColor: Colors.red
+    idleForegroundColor: Colors.white
+    hoverForegroundColor: Colors.white
+    selectedForegroundColor: Colors.white
+    keyboardSelectedForegroundColor: Colors.white
     idleBorderColor: Colors.green
     hoverBorderColor: Colors.red
     selectedBorderColor: Colors.red
@@ -42,19 +42,22 @@ ActionButton {
     contentGlowSource: null
     property alias artworkObjectName: glyph.objectName
     readonly property alias hashGlow: hash
-    ArtworkHashGlow {
+    TextHashGlow {
         id: hash
         objectName: "trashActionHashGlow"
-        anchors.fill: glyph
         z: 1
         safeSource: glyph
         requestedVisible: control.visible && control.available && glyph.GraphicsInfo.api!==GraphicsInfo.Software
-        stateOpacity: control.effectiveContentGlowOpacity
+        foregroundColor: glyph.color
+        preferredGlowColor: control.contentGlowColor
+        property real stateOpacity: control.effectiveContentGlowOpacity
+        opacity: stateOpacity
     }
     TrashRecycleGlyph {
         id: glyph
         objectName: "trashActionRecycleGlyph"
         anchors.centerIn: parent
+        anchors.verticalCenterOffset: 2
         z: 2
         font.pixelSize: Math.max(1,Math.round(Math.min(control.width,control.height)*35/50))
         color: control.foregroundColor

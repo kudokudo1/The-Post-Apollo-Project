@@ -80,6 +80,38 @@ PanelWindow {
     function adapterFor(row){return ReadPolicy.bluetoothAdapterFor(bluetoothAdapters,row)}
     readonly property var rows:!menuOpen?[]:selectedMode==="wifi"?(networkSource.wifiObservedNetworks??[]):selectedMode==="ethernet"?(networkSource.wiredObservedDevices??[]):bluetoothRows
     readonly property var wifiListRows:wifiActions?.displayRows??rows
+    // The owner may publish a fresh observation array on every scan callback.
+    // Replacing a ListView JS model destroys its delegates and loses their
+    // hover/grab state even if the exact native object did not change.
+    ListModel{id:visibleRows;dynamicRoles:true}
+    Component{id:rowRecordHolder;QtObject{property var record:null}}
+    property bool visibleRowsReady:false
+    property string visibleRowsMode:""
+    function sameVisibleRow(a,b){
+        if(a===b)return true;
+        if(!a||!b||selectedMode!=="wifi"||!wifiActions?.displayRows)return false;
+        if(a.native&&b.native)return a.native===b.native;
+        return !a.native&&!b.native&&a.retained===true&&b.retained===true&&a.name===b.name&&a.security===b.security;
+    }
+    function syncVisibleRows(){
+        if(!visibleRowsReady)return;
+        const incoming=selectedMode==="wifi"?wifiListRows:rows;
+        if(visibleRowsMode!==selectedMode){
+            while(visibleRows.count){const h=visibleRows.get(0).holder;visibleRows.remove(0);h.destroy();}
+            visibleRowsMode=selectedMode;
+        }
+        for(let i=0;i<incoming.length;i++){
+            const record=incoming[i];let j=i;
+            while(j<visibleRows.count&&!sameVisibleRow(visibleRows.get(j).holder.record,record))j++;
+            if(j===visibleRows.count)visibleRows.insert(i,{holder:rowRecordHolder.createObject(root,{record:record})});
+            else {if(j!==i)visibleRows.move(j,i,1);const holder=visibleRows.get(i).holder;if(holder.record!==record)holder.record=record;}
+        }
+        while(visibleRows.count>incoming.length){const j=visibleRows.count-1,h=visibleRows.get(j).holder;visibleRows.remove(j);h.destroy();}
+    }
+    onRowsChanged:syncVisibleRows()
+    onWifiListRowsChanged:syncVisibleRows()
+    Component.onCompleted:{visibleRowsReady=true;syncVisibleRows()}
+
     readonly property string currentLabel:selectedMode==="bluetooth"?"BLUETOOTH":selectedMode==="ethernet"?"ETHERNET":"WI-FI"
     readonly property color currentHeadingInk:selectedMode==="wifi"?(networkSource.wifiObservedEnabled===true&&!!networkSource.wifiObservedActive?Colors[ReadPolicy.signalInkName(networkSource.wifiObservedActive.signalStrength)]:Colors.white):selectedMode==="ethernet"?(networkSource.ethernetObservedConnected===true?Colors.cyan:Colors.white):Colors.cyan
     function selectMode(mode){
@@ -375,11 +407,12 @@ PanelWindow {
                         ListView{
                             id:devices;objectName:"networkDeviceList";anchors.fill:parent;anchors.rightMargin:rail.visible?rail.reservedExtent:0
                             clip:true;spacing:3;boundsBehavior:Flickable.StopAtBounds
-                            model:root.selectedMode==="wifi"?root.wifiListRows:root.rows
+                            model:visibleRows
                             visible:!root.savedProfilesMode
                             delegate:Rectangle{
                                 id:entry
-                                required property var modelData
+                                required property var holder
+                                readonly property var modelData:holder.record
                                 required property int index
                                 objectName:"networkDeviceRow_"+index
                                 width:devices.width;height:42+passwordHeight+infoHeight;color:rowFace.color;border.width:1;border.color:rowFace.border.color
@@ -555,6 +588,9 @@ PanelWindow {
                                     onBurnCommitRequested:(key,token)=>root.confirmBurn(burn,key,token)
                                     onBurnStateChanged:if(burnState==="idle"&&resolvedKey.length){resolvedKey="";if(root.burnContext?.button===burn)root.clearBurn()}
                                 }
+                                Rectangle{objectName:"networkDeviceDetailsDivider_"+entry.index;visible:entry.passwordHeight>0||entry.infoHeight>0;z:3
+                                    anchors{left:parent.left;right:parent.right;top:parent.top;topMargin:41;leftMargin:1;rightMargin:1}
+                                    height:1;color:rowFace.border.color}
                                 Loader{id:passwordLoader;anchors{left:parent.left;right:parent.right;top:parent.top;topMargin:42;leftMargin:5;rightMargin:5}
                                     active:entry.enteringPassword;sourceComponent:NetworkWifiPasswordPane{actionOwner:root.wifiActions}}
                                 Loader{

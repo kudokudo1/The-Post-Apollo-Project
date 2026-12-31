@@ -82,9 +82,16 @@ PanelWindow {
         {id:"ethernet",label:"Ethernet"},
         {id:"infiniband",label:"InfiniBand"},
         {id:"mobile",label:"Mobile Bb"},
-        {id:"dsl",label:"DSL // PPPoE"}
+        {id:"dsl",label:"DSL // PPPoE"},
+        {id:"bond",label:"Bond"},
+        {id:"bridge",label:"Bridge"},
+        {id:"ip-tunnel",label:"IP Tunnel"},
+        {id:"macsec",label:"MACsec"},
+        {id:"team",label:"Team"},
+        {id:"vlan",label:"VLAN"},
+        {id:"wireguard",label:"WireGuard"}
     ]
-    readonly property bool extraType:["infiniband","mobile","dsl"].includes(selectedMode)
+    readonly property bool extraType:modes.some(m=>m.id===selectedMode)&&!["bluetooth","wifi","ethernet"].includes(selectedMode)
     property var extraReceipt:null
     property string extraNotice:""
     property string pendingExtraType:""
@@ -401,9 +408,20 @@ PanelWindow {
         managedBody:Component{
             Row{
                 anchors.fill:parent;spacing:7
-                Column{
+                Item{
                     id:modeRail;objectName:"networkModeRail"
-                    width:Math.max(72,Math.min(110,parent.width*.22));height:parent.height;spacing:4
+                    width:Math.max(72,Math.min(110,parent.width*.22))+(modeScroll.visible?modeScroll.reservedExtent:0);height:parent.height
+                    Flickable{
+                        id:modeRailView;objectName:"networkModeRailView";anchors.fill:parent
+                        anchors.rightMargin:modeScroll.visible?modeScroll.reservedExtent:0
+                        contentWidth:width;contentHeight:modeRailContent.implicitHeight;clip:true
+                        boundsBehavior:Flickable.StopAtBounds
+                        function reveal(button){
+                            if(button.y<contentY)contentY=button.y;
+                            else if(button.y+button.height>contentY+height)contentY=Math.min(Math.max(0,contentHeight-height),button.y+button.height-height);
+                        }
+                    Column{
+                    id:modeRailContent;width:modeRailView.width;spacing:4
                     Repeater{
                         model:root.modes
                         ModeButton{
@@ -437,10 +455,15 @@ PanelWindow {
                             activeFocusOnTab:true;keyboardActive:activeFocus;keyboardSelected:activeFocus&&selected
                             Accessible.name:modelData.label
                             onTriggered:root.selectMode(modelData.id)
+                            onWheel:event=>modeScroll.handleWheel(event)
+                            onActiveFocusChanged:if(activeFocus)modeRailView.reveal(typeMode)
                             Keys.onReturnPressed:root.selectMode(modelData.id)
                             Keys.onSpacePressed:root.selectMode(modelData.id)
                         }
                     }
+                    }
+                    }
+                    NeonScrollBar{id:modeScroll;objectName:"networkModeRailScrollbar";flickable:modeRailView;geometryHost:modeRail;visible:modeRailView.contentHeight>modeRailView.height}
                 }
                 Rectangle{width:1;height:parent.height;color:Colors.rose}
                 Item{

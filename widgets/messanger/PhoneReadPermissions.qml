@@ -14,6 +14,9 @@ Column {
     readonly property var sendDecision: BrokerPolicy.decision({
         provider: "blueferry-phone", consumer: "social-phone", operation: "messages.send"
     })
+    readonly property var notificationSendDecision: BrokerPolicy.decision({
+        provider: "blueferry-phone", consumer: "notifications-phone", operation: "messages.send"
+    })
     spacing: 5
     Text {
         width: parent.width
@@ -65,7 +68,11 @@ Column {
     }
     Text {
         width: parent.width
-        text: "Send requires Universal Sign-In, the securely enrolled iPhone, and separate consent. iPhone chooses its SIM or messaging account. Read access does not grant sending or organization access."
+        objectName: "phoneNotificationSendReadiness"
+        text: "NOTIFICATION REPLY // " + (devicePermissions.notificationSendDecision.allowed
+                ? "OWNER REQUIRED" : "LOCKED")
+                + "\nUse the live notification's OPEN CONVERSATION action to reply in BlueFerry now."
+                + "\nInline reply needs the enrolled Personal iPhone, independent signed host custody, an exact provider conversation receipt and separate send approval. Pairing or read access alone cannot enable this. iPhone chooses its SIM or messaging account."
         color: Colors.white
         font.pixelSize: 10
         wrapMode: Text.WordWrap

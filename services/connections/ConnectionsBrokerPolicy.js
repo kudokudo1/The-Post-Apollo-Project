@@ -15,10 +15,10 @@ var PROVIDERS = {
     },
     "blueferry-phone": {
         title: "PHONE // BLUEFERRY",
-        kind: "paired-phone-line",
-        intendedConsumers: ["social-phone"],
+        kind: "enrolled-iphone-default-messaging-route",
+        intendedConsumers: ["social-phone","notifications-phone"],
         allowedOperations: ["messages.send"],
-        authentication: "universal-sign-in+verified-phone-line+explicit-send-consent"
+        authentication: "universal-sign-in+enrolled-default-handset-route+explicit-send-consent"
     },
     "proton-mail": {
         title: "PROTON MAIL",

@@ -2,7 +2,7 @@ import pathlib, sys, unittest
 from dataclasses import replace
 from unittest.mock import Mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "services/phone"))
-from BlueFerryHostReplyPort import OriginalReply, reply_for_trusted_host, BlueFerryReplySource
+from BlueFerryHostReplyPort import OriginalReply, reply_for_trusted_host, BlueFerryReplySource, resolve_notification_original
 
 PROFILE = "123e4567-e89b-42d3-a456-426614174000"
 OWNER = ":1.99"
@@ -58,6 +58,43 @@ class Tests(unittest.TestCase):
     def test_bad_receipt(self):
         self.source.send_direct.return_value="not a transfer receipt"
         self.assertEqual(self.go()["state"], "UNKNOWN")
+    def test_exact_notification_resolution_never_dispatches(self):
+        first=dict(handle="opaque-handle-001",body="fictional",timestamp="2026-01-01T12:00:00+00:00",
+                   outgoing=False,read=True)
+        self.source.threads.return_value[0]["messages"]=[first]
+        second=dict(self.source.threads.return_value[0],key="address:email:other@example.invalid",
+                    recipients=["other@example.invalid"],messages=[dict(first,handle="opaque-handle-002")])
+        rows=self.source.threads.return_value+[second]
+        def resolve(handle="opaque-handle-001", profile=PROFILE):
+            return resolve_notification_original(rows=rows, profile=profile, incoming_handle=handle,
+                operation_id=ORIGINAL.operation_id,body=ORIGINAL.body)
+        candidate=resolve()
+        self.assertEqual(candidate.incoming_handle,first["handle"])
+        self.assertEqual(candidate.original.recipient,RECIPIENT)
+        self.assertEqual(candidate.original.conversation,ORIGINAL.conversation)
+        self.assertEqual(candidate.original.line,"iphone-default-messaging-v1")
+        self.assertIsNone(resolve("Fixture"))
+        self.assertIsNone(resolve(profile="wrong-profile"))
+        # Same display name in both threads does not determine destination.
+        self.assertEqual(resolve("opaque-handle-002").original.recipient,"other@example.invalid")
+        # Duplicate, outgoing, and group or non-ready routes never resolve.
+        second["messages"]=[dict(first)]
+        self.assertIsNone(resolve())
+        second["messages"]=[]
+        first["outgoing"]=True
+        self.assertIsNone(resolve())
+        first["outgoing"]=False
+        rows[0]["is_group"]=True
+        self.assertIsNone(resolve())
+        rows[0]["is_group"]=False
+        rows[0]["reply_ready"]=False
+        self.assertIsNone(resolve())
+        rows[0]["reply_ready"]=True
+        rows[0]["recipients"]=[RECIPIENT,"other@example.invalid"]
+        self.assertIsNone(resolve())
+        self.source.send_direct.assert_not_called()
+        self.guard.assert_not_called()
+        self.reserve.assert_not_called()
     def test_provider_adapter_exact_existing_signature(self):
         # No real D-Bus. Exercise production transport method using fake iface.
         source=object.__new__(BlueFerryReplySource)

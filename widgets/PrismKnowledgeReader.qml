@@ -411,19 +411,14 @@ Item {
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
             }
-            ActionButton {
-                contentGlowEnabled: true
-                contentGlowIdleOpacity: 0.70
-                contentGlowHoverOpacity: 0.85
-                contentGlowRadius: 7
-                contentGlowSamples: 9
+            BackDaggerButton {
                 id: back
                 visible: !library.rules
                 width: 48
                 height: 32
-                label: "BACK"
-                acceptedButtons: Qt.LeftButton
-                onLeftClicked: library.backRequested()
+                objectName: "prismKnowledgeBack"
+                Accessible.name: "Back to Soul"
+                onBackRequested: library.backRequested()
             }
             SoulButton {
                 id: diagnosticSoul

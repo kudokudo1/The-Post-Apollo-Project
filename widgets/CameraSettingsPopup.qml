@@ -20,7 +20,7 @@ SoulPopup {
     Column{width:parent.width;spacing:4
         ModeButton{visible:settings.page==="main";objectName:"cameraSettingsPreferences";width:parent.width;height:28;textOnly:true;bordered:true;labelText:"PREFERENCES";onTriggered:settings.page="preferences"}
         ModeButton{visible:settings.page==="main";objectName:"cameraSettingsKeyboard";width:parent.width;height:28;textOnly:true;bordered:true;labelText:"KEYBOARD SHORTCUTS";onTriggered:settings.page="shortcuts"}
-        ModeButton{visible:settings.page!=="main";objectName:"cameraSettingsBack";width:parent.width;height:27;textOnly:true;bordered:true;labelText:"BACK";onTriggered:settings.page="main"}
+        BackDaggerButton{visible:settings.page!=="main";objectName:"cameraSettingsBack";width:parent.width;height:27;Accessible.name:"Back to Camera settings";onBackRequested:settings.page="main"}
         Column{visible:settings.page==="preferences";width:parent.width;spacing:4
             StarCheckModeButton{objectName:"cameraShutterSound";width:parent.width;height:28;textOnly:true;bordered:true;labelText:"SHUTTER SOUND";selected:cameraOwner.webcamShutterSound;onTriggered:cameraOwner.webcamShutterSound=!cameraOwner.webcamShutterSound}
             StarCheckModeButton{objectName:"cameraCompositionToggle";width:parent.width;height:28;textOnly:true;bordered:true;labelText:"COMPOSITION GUIDELINES";selected:cameraOwner.webcamGuideLines;onTriggered:cameraOwner.webcamGuideLines=!cameraOwner.webcamGuideLines}

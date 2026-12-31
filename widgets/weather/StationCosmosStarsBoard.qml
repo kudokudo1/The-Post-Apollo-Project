@@ -528,7 +528,7 @@ Item {
         onPlayRequested: starBoard.visualPlaying = !starBoard.visualPlaying
     }
 
-    ActionButton {
+    BackDaggerButton {
         objectName: "cosmos-c27-star-back"
         visible: starBoard.inspecting
         z: 6
@@ -536,9 +536,7 @@ Item {
         anchors.right: parent.right
         width: 100
         height: 19
-        contentPadding: 1
-        label: "BACK TO SKY"
-        labelPixelSize: 8
-        onClicked: starBoard.inspecting = false
+        Accessible.name: "Back to sky"
+        onBackRequested: starBoard.inspecting = false
     }
 }

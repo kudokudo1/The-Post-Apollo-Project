@@ -397,7 +397,7 @@ Item {
             eclipseBoard.expandedImageIndex === 0 ? 1 : 0
     }
 
-    ActionButton {
+    BackDaggerButton {
         objectName: "cosmos-c26-eclipse-back"
         visible: eclipseBoard.inspecting
         z: 6
@@ -405,9 +405,7 @@ Item {
         anchors.right: parent.right
         width: 100
         height: 19
-        contentPadding: 1
-        label: "BACK TO EVENTS"
-        labelPixelSize: 8
-        onClicked: eclipseBoard.inspecting = false
+        Accessible.name: "Back to events"
+        onBackRequested: eclipseBoard.inspecting = false
     }
 }

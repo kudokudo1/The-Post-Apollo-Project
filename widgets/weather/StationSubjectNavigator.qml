@@ -378,15 +378,14 @@ Rectangle {
 
     Item {
         id: navigationHeading
-        ActionButton {
+        BackDaggerButton {
             anchors.top: parent.top
             anchors.right: parent.right
             width: 110
             height: 28
-            label: "WORKSPACE"
-            labelPixelSize: 10
-            accentColor: Colors.cyan
-            onClicked: browser.returnToWorkspace()
+            objectName: "stationWorkspaceBack"
+            Accessible.name: "Back to workspace"
+            onBackRequested: browser.returnToWorkspace()
         }
 
         anchors.left: parent.left

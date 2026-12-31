@@ -1,0 +1,65 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// One explicit profile command at a time. No background scan or auto-retry.
+Item {
+    id:owner
+    property var transport:null // synthetic isolated fixture only
+    property var pending:null
+    property var profiles:[]
+    property string notice:""
+    property bool outcomeUnknown:false
+    property bool exited:false
+    property bool outputSeen:false
+    property bool exitOk:false
+    readonly property bool busy:pending!==null
+    signal settled(bool ok,var result,string action)
+    function submit(request) {
+        if(busy||worker.running||!request)return false
+        pending=JSON.parse(JSON.stringify(request))
+        notice="WAITING FOR NETWORKMANAGER..."
+        exited=false;outputSeen=false;exitOk=false
+        deadline.restart()
+        if(transport)transport.submit(pending,result=>owner.finish(result))
+        else worker.running=true
+        return true
+    }
+    function read(type){return submit({action:"list",type:type})}
+    function edit(row,draft){return submit({action:"edit",owner:row.owner,path:row.path,id:row.id,version:row.version,draft:draft})}
+    function remove(row){return submit({action:"delete",owner:row.owner,path:row.path,id:row.id,version:row.version,confirmed:true})}
+    function finish(result){
+        if(!pending)return
+        const request=pending
+        deadline.stop();pending=null
+        const ok=result?.ok===true
+        notice=typeof result?.notice==="string"?result.notice:(ok?"SAVED PROFILES LOADED":"OUTCOME UNKNOWN // REFRESH")
+        if(ok&&request.action==="list"&&Array.isArray(result.profiles)){
+            profiles=result.profiles;outcomeUnknown=false
+        }else if(ok&&request.action==="edit"&&result.profile?.id===request.id){
+            profiles=profiles.map(row=>row.id===request.id?result.profile:row)
+        }else if(ok&&request.action==="delete"&&result.id===request.id){
+            profiles=profiles.filter(row=>row.id!==request.id)
+        }else{
+            outcomeUnknown=true
+        }
+        settled(ok,result,request.action)
+    }
+    Timer{id:deadline;interval:30000;repeat:false;onTriggered:{
+        if(owner.pending){owner.finish({ok:false,notice:"NETWORKMANAGER RECEIPT TIMED OUT // REFRESH"});worker.running=false}
+    }}
+    Process{
+        id:worker
+        command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/wifi_profiles.py")]
+        stdinEnabled:true
+        onStarted:if(owner.pending)write(JSON.stringify(owner.pending)+"\n")
+        stdout:StdioCollector{id:reply;onStreamFinished:{owner.outputSeen=true;owner.settle()}}
+        onExited:(code,status)=>{owner.exited=true;owner.exitOk=code===0&&status===0;owner.settle()}
+    }
+    function settle(){
+        if(!exited||!outputSeen||!pending)return
+        let result=null
+        try{result=JSON.parse(reply.text)}catch(e){}
+        finish(exitOk?result:null)
+    }
+}

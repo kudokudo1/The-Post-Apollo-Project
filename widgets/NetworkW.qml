@@ -25,12 +25,16 @@ PanelWindow {
     readonly property real availableHeight:Math.max(1,(screen?.height??1080)-respectedTopReservation)
     readonly property alias placementOwner:placement
     property string selectedMode:"wifi"
+    property bool savedProfilesMode:false
+    property var profileTransport:null // isolated fixture
+    NetworkSavedProfileOwner{id:profiles;transport:root.profileTransport}
+    
     readonly property var wifiActions:networkSource.wifiActions??null
     property string actionNotice:""
     property int viewEpoch:0
     property int editorRequestEpoch:-1
     property string editorRequestMode:""
-    onMenuOpenChanged:{viewEpoch++;if(!menuOpen)editorRequestEpoch=-1;}
+    onMenuOpenChanged:{viewEpoch++;if(!menuOpen){editorRequestEpoch=-1;savedProfilesMode=false;}}
     Connections{
         target:root.networkSource;ignoreUnknownSignals:true
         function onConnectionEditorSettled(ok,notice){
@@ -52,7 +56,7 @@ PanelWindow {
     readonly property string currentLabel:selectedMode==="bluetooth"?"BLUETOOTH":selectedMode==="ethernet"?"ETHERNET":"WI-FI"
     function selectMode(mode){
         if(!modes.some(entry=>entry.id===mode))return false;
-        selectedMode=mode;actionNotice=mode==="bluetooth"?"":networkSource.connectionEditorNotice??"";return true;
+        savedProfilesMode=false;selectedMode=mode;actionNotice=mode==="bluetooth"?"":networkSource.connectionEditorNotice??"";return true;
     }
     function toggleForMode(mode){
         if(menuOpen){menuOpen=false;return;}
@@ -125,7 +129,7 @@ PanelWindow {
         onManagedGeometrySaveRequested:replace=>placement.save(replace)
         currentSize:"fixed";sizeOptions:[{id:"fixed",label:"FIXED"}]
         onManagedCloseRequested:root.menuOpen=false
-        Keys.onEscapePressed:event=>{if(root.wifiActions?.needsPassword)root.wifiActions.cancelPassword();else if(!frame.dismissMenus())root.menuOpen=false;event.accepted=true;}
+        Keys.onEscapePressed:event=>{if(root.wifiActions?.needsPassword)root.wifiActions.cancelPassword();else if(root.savedProfilesMode&&!profiles.busy)root.savedProfilesMode=false;else if(!frame.dismissMenus())root.menuOpen=false;event.accepted=true;}
         managedBody:Component{
             Row{
                 anchors.fill:parent;spacing:7
@@ -173,7 +177,7 @@ PanelWindow {
                             elide:Text.ElideRight
                         }
                         Row{
-                            width:parent.width;height:visible?28:0;visible:root.selectedMode==="wifi"&&!!root.wifiActions;spacing:4
+                            width:parent.width;height:visible?28:0;visible:!root.savedProfilesMode&&root.selectedMode==="wifi"&&!!root.wifiActions;spacing:4
                             ModeButton{
                                 objectName:"networkWifiScan";width:(parent.width-4)/2;height:parent.height;textOnly:true;bordered:true;labelFontSize:9
                                 labelText:root.wifiActions?.scanActive?"STOP SCAN":"SCAN NETWORKS"
@@ -188,7 +192,7 @@ PanelWindow {
                                 onTriggered:{root.actionNotice="";root.wifiActions.requestRadio(!root.wifiActions.radioEnabled)}
                             }
                         }
-                        GohuText{width:parent.width;visible:root.selectedMode==="wifi"&&!!root.wifiActions&&(!!root.wifiActions.scanNotice||!!root.wifiActions.radioNotice)
+                        GohuText{width:parent.width;visible:!root.savedProfilesMode&&root.selectedMode==="wifi"&&!!root.wifiActions&&(!!root.wifiActions.scanNotice||!!root.wifiActions.radioNotice)
                             text:[root.wifiActions?.scanNotice,root.wifiActions?.radioNotice].filter(s=>!!s).join(" // ");font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
                         Rectangle{width:parent.width;height:1;color:Colors.cyan;opacity:.55}
                     }
@@ -199,7 +203,7 @@ PanelWindow {
                             id:devices;objectName:"networkDeviceList";anchors.fill:parent;anchors.rightMargin:rail.visible?rail.reservedExtent:0
                             clip:true;spacing:3;boundsBehavior:Flickable.StopAtBounds
                             model:root.rows
-                            visible:!(root.selectedMode==="wifi"&&root.wifiActions?.needsPassword)
+                            visible:!root.savedProfilesMode&&!(root.selectedMode==="wifi"&&root.wifiActions?.needsPassword)
                             delegate:Rectangle{
                                 id:entry
                                 required property var modelData
@@ -242,8 +246,12 @@ PanelWindow {
                         }
                         Loader{
                             anchors.fill:parent
-                            active:root.selectedMode==="wifi"&&root.wifiActions?.needsPassword===true
+                            active:!root.savedProfilesMode&&root.selectedMode==="wifi"&&root.wifiActions?.needsPassword===true
                             sourceComponent:NetworkWifiPasswordPane{actionOwner:root.wifiActions}
+                        }
+                        Loader{
+                            anchors.fill:parent;active:root.menuOpen&&root.savedProfilesMode
+                            sourceComponent:NetworkSavedProfilePane{owner:profiles;profileType:root.selectedMode;onLeave:root.savedProfilesMode=false}
                         }
                         NeonScrollBar{id:rail;flickable:devices;geometryHost:listHost;accountForContentOrigin:true;visible:devices.visible&&devices.contentHeight>devices.height}
                         GohuText{
@@ -257,13 +265,21 @@ PanelWindow {
                                     spacing:3
                         GohuText{
                             objectName:"networkActionNotice"
-                            width:parent.width;text:root.actionNotice||(root.selectedMode==="wifi"&&root.wifiActions?.status?root.wifiActions.status:"")|| (root.selectedMode==="bluetooth"?"ONLY ALREADY-PAIRED DEVICES CAN CONNECT HERE.":"PERSONAL / OPEN WI-FI JOIN HERE. ADVANCED PROFILES USE MANAGE CONNECTIONS.")
+                            width:parent.width;text:root.actionNotice||(root.selectedMode==="wifi"&&root.wifiActions?.status?root.wifiActions.status:"")|| (root.selectedMode==="bluetooth"?"ONLY ALREADY-PAIRED DEVICES CAN CONNECT HERE.":"PERSONAL / OPEN WI-FI JOIN HERE. SAVED PROFILES AND ADVANCED CONNECTIONS BELOW.")
                             font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap;elide:Text.ElideRight
+                        }
+                        ModeButton{
+                            objectName:"networkSavedProfiles"
+                            width:parent.width;height:30;visible:root.selectedMode!=="bluetooth"&&!root.savedProfilesMode
+                            textOnly:true;bordered:true;labelText:"SAVED PROFILES";labelFontSize:10
+                            interactive:!profiles.busy&&!root.wifiActions?.needsPassword
+                            onTriggered:root.savedProfilesMode=true
+                            Keys.onReturnPressed:if(interactive)root.savedProfilesMode=true
                         }
                         ModeButton{
                             objectName:"networkManageConnections"
                             width:parent.width;height:30;visible:root.selectedMode!=="bluetooth"
-                            textOnly:true;bordered:true;labelText:root.networkSource.connectionEditorBusy===true?"OPENING...":"MANAGE CONNECTIONS";labelFontSize:10
+                            textOnly:true;bordered:true;labelText:root.networkSource.connectionEditorBusy===true?"OPENING...":"ADVANCED CONNECTIONS";labelFontSize:10
                             interactive:root.networkSource.connectionEditorBusy!==true
                             activeFocusOnTab:visible
                             onTriggered:root.manageConnections()

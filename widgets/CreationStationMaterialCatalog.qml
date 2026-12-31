@@ -110,7 +110,7 @@ SectionFrame {
                 text:catalog.draft.materialName
                 onActiveFocusChanged:{if(activeFocus)catalog.draft.beginHistoryGesture();else catalog.draft.endHistoryGesture()}
                 onTextEdited:catalog.draft.renameMaterial(text,true)
-                color:Colors.white;font.pixelSize:10;useNativeCaret:true;maximumLength:96
+                color:Colors.white;font.pixelSize:10;useNativeCaret:false;maximumLength:96
                 verticalAlignment:TextInput.AlignVCenter;accessibleName:"Material name"
             }
         }

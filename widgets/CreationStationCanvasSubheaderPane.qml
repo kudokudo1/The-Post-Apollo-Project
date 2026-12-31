@@ -115,7 +115,7 @@ Item {
                         anchors.fill:parent;anchors.margins:4
                         text:editor.selectedTitle
                         color:Colors.white;font.pixelSize:12
-                        useNativeCaret:true;maximumLength:64
+                        useNativeCaret:false;maximumLength:64
                         verticalAlignment:TextInput.AlignVCenter
                         accessibleName:"Subheader title, enter to set"
                         onAccepted:editor.commitTitle()

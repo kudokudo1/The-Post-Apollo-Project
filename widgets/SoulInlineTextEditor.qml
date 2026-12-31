@@ -15,7 +15,7 @@ Item{
     Rectangle{anchors.fill:parent;color:root.luminance<.35?"#f0eef2":Colors.black;opacity:.9;border.color:Colors.yellow;border.width:1}
     Flickable{
         id:scroll;anchors.fill:parent;anchors.margins:Math.max(2,2*root.zoom);clip:true;contentWidth:width;contentHeight:Math.max(height,editor.contentHeight);boundsBehavior:Flickable.StopAtBounds
-        TextEdit{
+        ApolloTextEdit{
             id:editor;objectName:"soulInlineTextInput";width:scroll.width;height:Math.max(scroll.height,contentHeight)
             Binding{target:editor;property:"text";value:root.fields.text;when:!editor.activeFocus;restoreMode:Binding.RestoreNone}
             textFormat:TextEdit.PlainText;wrapMode:TextEdit.Wrap;selectByMouse:true
@@ -32,7 +32,7 @@ Item{
     Row{
         anchors.top:parent.bottom;anchors.right:parent.right;spacing:2;height:22
         ModeButton{objectName:"soulInlineTextApply";width:32;height:parent.height;textOnly:true;bordered:true;labelText:"OK";interactive:!!root.fields.text.trim();onTriggered:root.commitRequested()}
-        ModeButton{objectName:"soulInlineTextCancel";width:24;height:parent.height;textOnly:true;bordered:true;labelText:"X";onTriggered:root.cancelRequested()}
+        SoulCancelButton{objectName:"soulInlineTextCancel";width:24;height:parent.height;label:"X";onTriggered:root.cancelRequested()}
     }
     Component.onCompleted:Qt.callLater(()=>{editor.forceActiveFocus();editor.cursorPosition=editor.text.length;})
 }

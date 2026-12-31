@@ -1,0 +1,26 @@
+name: Rapid exact Burn receipts and passive radial Ash
+on:
+  pull_request:
+    paths:
+      - 'components/Burn*.qml'
+      - 'components/EnergyFireMaterial.js'
+      - 'tests/components/tst_burn_bottom_up_erosion.qml'
+      - 'widgets/NetworkProfileTrashPane.qml'
+      - 'tests/components/tst_*burn_rapid_receipt.qml'
+      - '.github/workflows/burn-rapid-receipt-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    steps:
+      - run: dnf install -y --setopt=install_weak_deps=False git qt6-qtbase-gui qt6-qtdeclarative qt6-qtdeclarative-devel qt6-qtsvg qt6-qt5compat
+      - uses: actions/checkout@v4
+      - env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+        run: |
+          /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_burn_bottom_up_erosion.qml
+          /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_burn_rapid_receipt.qml
+          /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_network_burn_rapid_receipt.qml

@@ -75,7 +75,13 @@ Item {
     Connections{
         target:pane.owner
         function onSettled(ok,result,action){
-            if(action==="delete"&&pane.pendingDelete){const q=pane.pendingDelete,exact=ok&&result?.id===q.row.id;gearBurn.finishBurn(q.key,q.token,exact,pane.owner.notice);if(!exact)pane.pendingDelete=null;return;}
+            if(action==="delete"&&pane.pendingDelete){
+                const q=pane.pendingDelete,exact=ok&&result?.id===q.row.id;
+                const presentation=exact?gearReceipt.capture(gearBurn):null;
+                if(gearBurn.finishBurn(q.key,q.token,exact,pane.owner.notice)&&exact)gearReceipt.showReceipt(presentation);
+                if(exact)pane.finishDeleteDisplay();else pane.pendingDelete=null;
+                return;
+            }
             if(action==="edit"&&pane.pendingSave){
                 const q=pane.pendingSave,p=result?.profile;pane.pendingSave=null;
                 if(ok&&pane.deleteKey(pane.selected)===q.key&&p?.id===q.id&&p.owner===q.owner&&p.path===q.path&&typeof p.version==="string"&&p.version!==q.version){pane.select(p,false);pane.savedReceiptKey=pane.deleteKey(p);}
@@ -89,6 +95,7 @@ Item {
         }
     }
     Rectangle{anchors.fill:parent;color:Colors.dark;border.width:1;border.color:Colors.cyan}
+    BurnReceiptLayer{id:gearReceipt;anchors.fill:parent;z:100}
     Column{
         id:header
         anchors{left:parent.left;right:parent.right;top:parent.top;margins:5} spacing:4
@@ -234,12 +241,12 @@ Item {
                         available:pane.dirty&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.pendingSave&&pane.draft()!==null&&!enterpriseSettings.dirty
                         Accessible.name:saved?"Saved profile":"Save profile";onSaveRequested:pane.save()}
                     NetworkProfileTrashButton{objectName:"networkProfileTrash";width:32;height:30;available:!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty&&!pane.confirmDelete;onClicked:pane.owner.trash(pane.selected)}
-                    BurnButton{id:gearBurn;objectName:"networkProfileDelete";width:32;height:30
+                    BurnButton{id:gearBurn;receiptVisualLayer:gearReceipt;objectName:"networkProfileDelete";width:32;height:30
                         available:!!pane.pendingDelete||!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty
                         burnTargetKey:pane.pendingDelete?.key??pane.deleteKey(pane.selected);opacity:available?1:.45
                         Accessible.name:burnArmedState?"Confirm forget exact saved profile":"Forget saved profile"
                         onBurnCommitRequested:(key,token)=>pane.deleteClick(key,token)
-                        onBurnStateChanged:if(burnState==="idle"&&pane.pendingDelete)pane.finishDeleteDisplay()}
+                    }
                     NetworkHashText{width:Math.max(0,parent.width-108);height:parent.height;verticalAlignment:Text.AlignVCenter;visible:gearBurn.burnState!=="idle"||pane.selected?.active===true;text:pane.selected?.active?"DISCONNECT BEFORE FORGETTING":gearBurn.burnNotice;color:Colors.red;font.pixelSize:9;wrapMode:Text.Wrap}
                 }
                 ActionButton{objectName:"networkProfileDeleteCancel";visible:pane.confirmDelete;width:parent.width;height:28;label:"CANCEL";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onTriggered:pane.clearDelete()}
@@ -300,7 +307,7 @@ Item {
         NetworkHashText{visible:!field.headerStyle;width:parent.width;text:field.caption;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
         Rectangle{
             width:parent.width;height:field.headerStyle?23:27;color:field.headerStyle?"transparent":Colors.black;border.width:field.headerStyle?0:1;border.color:input.activeFocus?Colors.magenta:Colors.cyan
-            TextInput{id:input;objectName:field.objectName+"Input";anchors.fill:parent;anchors.margins:field.headerStyle?0:4;color:input.activeFocus&&field.headerStyle?Colors.magenta:Colors.white;font.pixelSize:field.headerStyle?13:11;font.underline:field.headerStyle;verticalAlignment:field.headerStyle?TextInput.AlignVCenter:TextInput.AlignTop;clip:true;selectByMouse:true;maximumLength:1024;Accessible.name:field.caption;onTextEdited:field.edited()}
+            ApolloTextInput{id:input;objectName:field.objectName+"Input";anchors.fill:parent;anchors.margins:field.headerStyle?0:4;color:input.activeFocus&&field.headerStyle?Colors.magenta:Colors.white;font.pixelSize:field.headerStyle?13:11;font.underline:field.headerStyle;verticalAlignment:field.headerStyle?TextInput.AlignVCenter:TextInput.AlignTop;clip:true;selectByMouse:true;maximumLength:1024;Accessible.name:field.caption;onTextEdited:field.edited()}
         }
     }
     component IpEditor: Column{

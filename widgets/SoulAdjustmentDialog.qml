@@ -34,7 +34,7 @@ Controls.Popup {
         GohuText{width:parent.width-83;height:parent.height;color:Colors.white;text:field.label;font.pixelSize:11;verticalAlignment:Text.AlignVCenter}
         Item{width:80;height:24
             Rectangle{anchors.fill:parent;color:Colors.dark;border.width:1;border.color:input.activeFocus?Colors.yellow:Colors.rose}
-            TextInput{id:input;objectName:field.fieldName;anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:11;selectByMouse:true;verticalAlignment:Text.AlignVCenter;validator:IntValidator{bottom:-field.limit;top:field.limit}
+            ApolloTextInput{id:input;objectName:field.fieldName;anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:11;selectByMouse:true;verticalAlignment:Text.AlignVCenter;validator:IntValidator{bottom:-field.limit;top:field.limit}
                 text:"0"
             }
         }
@@ -62,7 +62,7 @@ Controls.Popup {
         GohuText{text:root.notice;elide:Text.ElideRight;width:parent.width;height:15;font.pixelSize:9;color:Colors.yellow}
         Row{width:parent.width;height:24;spacing:3
             ModeButton{objectName:"soulAdjustmentApply";width:(parent.width-3)/2;height:24;textOnly:true;bordered:true;labelText:"APPLY";onTriggered:root.apply()}
-            ModeButton{objectName:"soulAdjustmentCancel";width:(parent.width-3)/2;height:24;textOnly:true;bordered:true;labelText:"CANCEL";onTriggered:root.close()}
+            SoulCancelButton{objectName:"soulAdjustmentCancel";width:(parent.width-3)/2;height:24;label:"CANCEL";onTriggered:root.close()}
         }
     }
 }

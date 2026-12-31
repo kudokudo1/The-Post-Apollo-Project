@@ -23,6 +23,7 @@ ActionButton {
     property bool legacyOwnerConfirmation: false
     property string burnTargetKey: ""
     property bool reducedMotion: false
+    property var receiptVisualLayer:null
     // Protected/ambiguous owner flows can explicitly refuse immediate Burn.
     property bool immediateBurnAllowed: true
     readonly property string burnState: lifecycle.state
@@ -46,6 +47,7 @@ ActionButton {
         property string notice:""
         property double armedAt:0
         property double lastImmediateAt:0
+        property string lastImmediateKey:""
         property int serial:0
     }
     selected: !legacyOwnerConfirmation && burnArmedState
@@ -67,8 +69,11 @@ ActionButton {
     }
     function activateBurn(immediate=false){
         if(legacyOwnerConfirmation||!visible||!available||!interactive||burnWorking||burnTargetKey.length===0)return false;
-        if(immediate&&(!immediateBurnAllowed||burnState==="success"||Date.now()-lifecycle.lastImmediateAt<250))return false;
         const exactKey=burnTargetKey;
+        // Success is a presentation, not an owner-wide cooldown. Still
+        // refuse the same completed receipt during its success animation.
+        if(burnState==="success"&&lifecycle.key===exactKey)return false;
+        if(immediate&&(!immediateBurnAllowed||(lifecycle.lastImmediateKey===exactKey&&Date.now()-lifecycle.lastImmediateAt<250)))return false;
         if(!burnArmedState){
             if(!armResolvedTarget(exactKey))return false;
             if(!immediate)return true;
@@ -78,7 +83,7 @@ ActionButton {
         if(!burnArmedState||!visible||!available||!interactive||lifecycle.key!==exactKey||burnTargetKey!==exactKey||(immediate&&!immediateBurnAllowed)){cancelBurn();return false;}
         // Left remains two deliberate clicks; right is one deliberate action.
         if(!immediate&&Date.now()-lifecycle.armedAt<250)return false;
-        if(immediate)lifecycle.lastImmediateAt=Date.now();
+        if(immediate){lifecycle.lastImmediateAt=Date.now();lifecycle.lastImmediateKey=exactKey;}
         armTimer.stop();lifecycle.token=String(++lifecycle.serial);lifecycle.notice="BURNING // WAITING FOR OWNER";lifecycle.state="working";
         workTimer.restart();burnCommitRequested(lifecycle.key,lifecycle.token);return true;
     }
@@ -95,7 +100,23 @@ ActionButton {
     onInteractiveChanged:if(!interactive&&burnArmedState)cancelBurn()
     onLegacyOwnerConfirmationChanged:if(legacyOwnerConfirmation&&!burnWorking)cancelBurn()
     Keys.onEscapePressed:event=>{if(!legacyOwnerConfirmation&&burnArmedState){cancelBurn();event.accepted=true;}}
-    Connections{target:burn;function onLeftClicked(){burn.activateBurn(false)}function onRightClicked(){burn.activateBurn(true)}}
+    Connections{target:burn
+        function onClicked(event){
+            if(burn.receiptVisualLayer)burn.receiptVisualLayer.dispelFrom(burn,event.x,event.y);
+            if(burn.burnState==="success"&&lifecycle.key!==burn.burnTargetKey){
+                // A shared fixed button replaces its own old result only
+                // when a new exact target is clicked. Keep the old Ash as a
+                // separate, non-interactive fading receipt.
+                localReceipts.active=true;
+                const layer=localReceipts.item;
+                if(layer&&layer.showReceipt(layer.capture(burn)))layer.dispelFrom(burn,event.x,event.y);
+            }
+        }
+        function onLeftClicked(){burn.activateBurn(false)}function onRightClicked(){burn.activateBurn(true)}}
+    Loader{
+        id:localReceipts;parent:burn;anchors.fill:parent;z:7;active:false
+        sourceComponent:BurnReceiptLayer{clip:false;onActiveCountChanged:if(activeCount===0)Qt.callLater(()=>{if(activeCount===0)localReceipts.active=false})}
+    }
     Timer{id:armTimer;interval:8000;onTriggered:if(burn.burnArmedState)burn.cancelBurn()}
     Timer{id:resultTimer;interval:burn.successPresentationMs;onTriggered:if(burn.burnState==="success")burn.cancelBurn()}
     Timer{id:workTimer;interval:30000;onTriggered:if(burn.burnWorking)burn.finishBurn(lifecycle.key,lifecycle.token,false,"OUTCOME UNKNOWN // RECHECK TARGET")}
@@ -121,21 +142,9 @@ ActionButton {
         anchors.fill:parent
         phase:burn.burnWorking?"running":burn.burnState==="success"?"success":burn.burnState==="failure"?"failure":"idle"
         reducedMotion:burn.reducedMotion
+        paintArtwork:!burn.showLabel
         visible:!burn.legacyOwnerConfirmation&&(burn.burnWorking||burn.burnTerminal)
         z:4
-    }
-    EnergyProgressFace {
-        objectName:"burnLoadBar"
-        parent:burn
-        anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
-        anchors.margins:1;height:Math.max(3,Math.min(5,parent.height/6))
-        phase:burn.burnWorking?"running":burn.burnState==="success"?"success":burn.burnState==="failure"?"failure":"idle"
-        progressMode:"indeterminate";variant:"default";caption:""
-        visualPlaybackRate:ash.playbackRate
-        reducedMotion:burn.reducedMotion
-        energyColor:Colors.orange;chassisColor:Colors.red
-        visible:ash.visible
-        z:5
     }
     Item {
         id: burnArtworkHost
@@ -143,7 +152,7 @@ ActionButton {
         anchors.centerIn: parent
         width: Math.max(1,Math.min(burn.width,burn.height)-4)
         height: width
-        visible: !burn.showLabel
+        visible: !burn.showLabel && !(burn.burnState==="success"&&ash.visible&&ash.artworkReady&&!burn.reducedMotion)
         ArtworkHashGlow {
             objectName: "burnArtworkHashGlow"
             anchors.fill: glyph

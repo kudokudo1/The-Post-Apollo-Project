@@ -152,6 +152,14 @@ for _ in range(900):
         elif row["kind"]=="key":
             assert os.environ.get("PA_RED_PHYSICAL_KEYBOARD") == "1"
             assert row["key"] in (30,46);ctrl(row["key"])
+        elif row["kind"]=="typing":
+            # Dedicated synthetic Hub search fixture uses the private
+            # compositor's real keymap, never a live window or clipboard.
+            assert os.environ.get("PA_RED_PHYSICAL_KEYBOARD") == "1"
+            assert 1 <= len(row["keys"]) <= 12 and all(k in (14,30,48,49) for k in row["keys"])
+            for key in row["keys"]:
+                send(8,1,u(millis(),key,1));time.sleep(.1)
+                send(8,1,u(millis(),key,0));time.sleep(.1)
         elif row["kind"]=="double":
             assert row["button"]==272;motion(row["x"],row["y"])
             for state in (1,0,1,0):

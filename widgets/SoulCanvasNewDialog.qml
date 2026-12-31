@@ -174,7 +174,7 @@ Item{
         }
         Item{width:Math.max(0,header.width-7*header.projectWidth-9*header.spacing-100);height:26;visible:width>0}
         ModeButton{objectName:"soulNewOkay";width:45;height:26;textOnly:true;bordered:true;labelText:"OK";enabled:!root.printPending;onTriggered:root.submit()}
-        ModeButton{objectName:"soulNewCancel";width:55;height:26;textOnly:true;bordered:true;labelText:"CANCEL";labelFontSize:9;enabled:!root.printPending;onTriggered:root.canceled()}
+        SoulCancelButton{objectName:"soulNewCancel";width:55;height:26;label:"CANCEL";labelPixelSize:9;available:!root.printPending;enabled:available;onTriggered:root.canceled()}
     }
     Item{
         id:formHost
@@ -194,7 +194,7 @@ Item{
                 Item{
                     width:Math.max(0,parent.width-79);height:parent.height
                     Rectangle{anchors.fill:parent;color:Colors.dark;border.color:fileName.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-                    TextInput{id:fileName;objectName:"soulNewFileName";anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:11;maximumLength:48;selectByMouse:true;clip:true;text:root.initialName;verticalAlignment:TextInput.AlignVCenter
+                    ApolloTextInput{id:fileName;objectName:"soulNewFileName";anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:11;maximumLength:48;selectByMouse:true;clip:true;text:root.initialName;verticalAlignment:TextInput.AlignVCenter
                         Keys.onEscapePressed:event=>{if(!root.printPending)root.canceled();event.accepted=true;}
                     }
                     Label{anchors.fill:fileName;visible:!fileName.text&&!fileName.activeFocus;text:root.doc.nextCanvasLabel;color:Colors.cyan;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
@@ -234,7 +234,7 @@ Item{
                             Item{
                                 width:Math.max(45,Math.min(72,parent.width*.27));height:25
                                 Rectangle{anchors.fill:parent;color:Colors.dark;border.color:dimInput.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-                                TextInput{
+                                ApolloTextInput{
                                     id:dimInput
                                     objectName:"soulNewDimension_"+dim.modelData
                                     anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:10;selectByMouse:true;clip:true
@@ -266,7 +266,7 @@ Item{
                 Item{
                     visible:root.dpiCustom;width:visible?50:0;height:visible?25:0
                     Rectangle{anchors.fill:parent;color:Colors.dark;border.color:Colors.rose;border.width:1}
-                    TextInput{
+                    ApolloTextInput{
                         id:dpiInput;objectName:"soulNewDpi";anchors.fill:parent;anchors.margins:3
                         color:Colors.white;font.pixelSize:10;text:String(root.dpi);selectByMouse:true;validator:IntValidator{bottom:1;top:2400}
                         activeFocusOnTab:root.dpiCustom;Accessible.name:"Custom resolution (DPI)"
@@ -382,7 +382,7 @@ Item{
                         color:paperDraft.selectedHex
                         border.color:hex.acceptableInput?Colors.white:Colors.orange;border.width:1
                     }
-                    TextInput{
+                    ApolloTextInput{
                         id:hex;objectName:"soulNewPaperHex";width:Math.max(0,parent.width-23);height:24
                         text:paperDraft.selectedHex;color:Colors.white;selectByMouse:true;maximumLength:7
                         validator:RegularExpressionValidator{regularExpression:/^#[0-9a-fA-F]{6}$/}
@@ -412,7 +412,7 @@ Item{
                 Row{
                     width:parent.width;spacing:3
                     ModeButton{objectName:"soulNewPaperApply";width:(parent.width-3)/2;height:22;textOnly:true;bordered:true;labelText:"OK";interactive:hex.acceptableInput;onTriggered:if(hex.acceptableInput&&root.commitPaperChoice(paperDraft.selectedHex))colorPopup.close();}
-                    ModeButton{objectName:"soulNewPaperCancel";width:(parent.width-3)/2;height:22;textOnly:true;bordered:true;labelText:"CANCEL";onTriggered:colorPopup.close()}
+                    SoulCancelButton{objectName:"soulNewPaperCancel";width:(parent.width-3)/2;height:22;label:"CANCEL";onTriggered:colorPopup.close()}
                 }
             }
         }

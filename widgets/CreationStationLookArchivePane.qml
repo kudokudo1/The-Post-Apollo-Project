@@ -103,7 +103,7 @@ Item {
                 objectName:"creationStationLookArchiveName"
                 anchors.fill:parent;anchors.margins:5
                 text:pane.presetName;onTextEdited:pane.presetName=text
-                color:Colors.white;font.pixelSize:12;useNativeCaret:true
+                color:Colors.white;font.pixelSize:12;useNativeCaret:false
                 maximumLength:96;verticalAlignment:TextInput.AlignVCenter;accessibleName:"Widget look name"
             }
         }

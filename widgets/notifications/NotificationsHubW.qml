@@ -1834,23 +1834,20 @@ PanelWindow {
                         transparentBorder: true
                     }
 
-                    GohuText {
-                        anchors {
-                            left: parent.left
-                            verticalCenter: parent.verticalCenter
-                        }
-
+                    Image {
+                        objectName: "notificationHubLocalSearchIcon"
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
                         anchors.leftMargin: 10
-
-                        text: "⌕"
-
-                        font.pixelSize: 15
-
-                        color: searchInput.activeFocus ? Colors.orange : Colors.cyan
+                        width: 18
+                        height: 18
+                        source: "../../assets/icons/local-search-microscope.svg"
+                        fillMode: Image.PreserveAspectFit
                     }
 
                     TextInput {
                         id: searchInput
+                        objectName: "notificationHubSearchInput"
 
                         anchors {
                             top: parent.top
@@ -3877,6 +3874,7 @@ PanelWindow {
                                     useStandardActionFace: true
                                     width: 29
                                     Accessible.name: "Delete stored notification"
+                                    receiptVisualLayer:notificationBurnReceiptLayer
                                     burnTargetKey:JSON.stringify([notificationEntry.notificationId,notificationEntry.eventRevision])
                                     onBurnCommitRequested:(key,token)=>{
                                         const exact=JSON.parse(key), presentation=notificationBurnReceiptLayer.capture(notificationBurn);

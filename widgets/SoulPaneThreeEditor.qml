@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "SoulPaneThreeControlStrip.js" as Strip
 Item{
     id:root
     required property var draft
@@ -8,9 +9,10 @@ Item{
     // An intentionally collapsed rail can be smaller than the controls
     // themselves. Keep every control in the same ordered, scrollable body
     // rather than hiding the ink selector or giving the picker negative size.
-    readonly property real minimumBody:Math.max(46,Math.min(90,root.width+24))
-    readonly property real requiredHeight:footer.implicitHeight+minimumBody
-    readonly property bool overflow:height<requiredHeight
+    readonly property real minimumBody:Math.max(42,Math.min(90,root.width))
+    readonly property real requiredHeight:footer.implicitHeight+controlStrip.implicitHeight+minimumBody
+    readonly property real ungutteredRequiredHeight:Strip.footerHeight(root.width,Math.max(root.height,48),footer.channelCount)+Strip.plan(root.width).height+minimumBody
+    readonly property bool overflow:height<ungutteredRequiredHeight
     readonly property var pickerHole:controls.item?.backdropHole??null
     readonly property var backdropHole:{
         if(!pickerHole)return null;
@@ -34,8 +36,12 @@ Item{
         Item{
             width:viewport.width;height:viewport.contentHeight
             Loader{
-                id:controls;anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:footer.top
+                id:controls;anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:controlStrip.top
                 sourceComponent:root.mode===1?wheelComponent:sliderComponent
+            }
+            SoulPaneThreeControlStrip{
+                id:controlStrip;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:footer.top
+                height:implicitHeight;draft:root.draft
             }
             SoulPaneThreeInkFooter{
                 id:footer;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom

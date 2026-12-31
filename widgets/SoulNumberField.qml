@@ -18,7 +18,7 @@ Row{
     GohuText{width:58;height:parent.height;text:field.label;color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
     Rectangle{
         width:Math.max(1,field.width-58-41-6);height:parent.height;color:Colors.black;border.width:1;border.color:input.activeFocus?Colors.yellow:Colors.rose
-        TextInput{
+        ApolloTextInput{
             id:input
             objectName:"soulArtboardInput_"+field.fieldId
             anchors.fill:parent;anchors.margins:3

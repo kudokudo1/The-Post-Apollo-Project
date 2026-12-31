@@ -30,7 +30,7 @@ Item{
             id:column;width:scroll.width;spacing:4
             NetworkHashText{width:parent.width;text:"HIDDEN WI-FI // EXACT NETWORK NAME";font.pixelSize:11;color:Colors.cyan}
             Rectangle{width:parent.width;height:29;color:Colors.black;border.width:1;border.color:ssid.activeFocus?Colors.magenta:Colors.cyan
-                TextInput{id:ssid;objectName:"networkHiddenSsid";anchors.fill:parent;anchors.margins:4;color:Colors.white;clip:true;maximumLength:32;selectByMouse:true;Accessible.name:"Hidden Wi-Fi network name";onTextEdited:pane.confirmSwitch=false}
+                ApolloTextInput{id:ssid;objectName:"networkHiddenSsid";anchors.fill:parent;anchors.margins:4;color:Colors.white;clip:true;maximumLength:32;selectByMouse:true;Accessible.name:"Hidden Wi-Fi network name";onTextEdited:pane.confirmSwitch=false}
             }
             NetworkHashText{width:parent.width;text:"SECURITY";font.pixelSize:10;color:Colors.cyan}
             Row{
@@ -43,7 +43,7 @@ Item{
             }
             NetworkHashText{visible:pane.protectedNetwork;width:parent.width;text:"PASSWORD // NETWORKMANAGER MAY SAVE IT";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
             Rectangle{visible:pane.protectedNetwork;width:parent.width;height:29;color:Colors.black;border.width:1;border.color:password.activeFocus?Colors.magenta:Colors.cyan
-                TextInput{id:password;objectName:"networkHiddenPassword";anchors.fill:parent;anchors.margins:4;color:Colors.white;clip:true;echoMode:TextInput.Password;maximumLength:256;selectByMouse:false;Accessible.name:"Hidden Wi-Fi password";
+                ApolloTextInput{id:password;objectName:"networkHiddenPassword";anchors.fill:parent;anchors.margins:4;color:Colors.white;clip:true;echoMode:TextInput.Password;maximumLength:256;selectByMouse:false;Accessible.name:"Hidden Wi-Fi password";
                     inputMethodHints:Qt.ImhHiddenText|Qt.ImhSensitiveData|Qt.ImhNoPredictiveText|Qt.ImhNoAutoUppercase;onTextEdited:pane.confirmSwitch=false}
             }
             NetworkHashText{width:parent.width;text:"CHOOSE WI-FI ADAPTER";font.pixelSize:9;color:Colors.cyan}

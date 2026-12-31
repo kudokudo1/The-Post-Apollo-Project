@@ -358,7 +358,7 @@ Item {
                                         else if(pane.nameHistoryOwner){pane.nameHistoryOwner.endHistoryGesture();pane.nameHistoryOwner=null;}
                                     }
                                     onTextEdited:if(pane.undoOwner)pane.undoOwner.rename(text)
-                                    color:Colors.white;font.pixelSize:11;useNativeCaret:true;maximumLength:96
+                                    color:Colors.white;font.pixelSize:11;useNativeCaret:false;maximumLength:96
                                     accessibleName:pane.effectsStudioActive?"Effects name":"Animation name"
                                 }
                             }

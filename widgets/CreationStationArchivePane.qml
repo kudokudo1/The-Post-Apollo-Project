@@ -145,7 +145,7 @@ Item {
                 text: pane.presetName
                 onTextEdited: { pane.presetName=text; pane.nameEdited=true; }
                 color: Colors.white; font.pixelSize: 12
-                useNativeCaret: true; maximumLength: 96
+                useNativeCaret:false; maximumLength: 96
                 verticalAlignment: TextInput.AlignVCenter
                 accessibleName: "Preset name"
             }

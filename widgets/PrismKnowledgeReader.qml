@@ -628,8 +628,9 @@ Item {
                 width: choices.width; height: 64
                 visible: library.referenceOpen
                 color: Colors.dark; border.color: Colors.magenta
-                TextInput {
+                ApolloTextInput {
                     id: referenceField
+                    objectName:"prismKnowledgeReferencePrompt"
                     anchors.fill: parent; anchors.margins: 4
                     color: Colors.white; font.family: "GohuFont 11 Nerd Font Mono"; font.pixelSize: 10
                     maximumLength: 401; selectByMouse: true; clip: true; enabled: !library.busy

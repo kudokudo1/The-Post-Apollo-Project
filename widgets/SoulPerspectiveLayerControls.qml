@@ -24,7 +24,7 @@ Item {
         GohuText{objectName:"soulPerspectiveFieldLabel_"+field.key;width:Math.min(95,parent.width*.52);height:parent.height;text:field.caption;verticalAlignment:Text.AlignVCenter;font.pixelSize:10;color:Colors.white;elide:Text.ElideRight}
         Rectangle {
             x:Math.min(95,parent.width*.52);width:parent.width-x;height:parent.height;color:Colors.black;border.width:1;border.color:input.activeFocus?Colors.yellow:Colors.rose
-            TextInput {
+            ApolloTextInput {
                 id:input;objectName:"soulPerspectiveField_"+field.key
                 anchors.fill:parent;anchors.margins:3;selectByMouse:true;clip:true;enabled:field.editable;font.pixelSize:10;color:Colors.white
                 text:field.value.toFixed(field.integral?0:1);verticalAlignment:TextInput.AlignVCenter;Accessible.name:field.caption

@@ -27,10 +27,10 @@ ShellRoot{
     function capture(name,next){h.phase=99;check(stage.grabToImage(img=>{if(check(img.saveToFile(outDir+"/"+name+".png"),"capture "+name))h.phase=next}),"grab")}
     Timer{interval:320;repeat:true;running:true;onTriggered:{
         if(++h.ticks>110){h.check(false,"timeout");return}
-        const ash=h.find(burn,"burnAshFeedback"),bar=h.find(burn,"burnLoadBar"),halo=h.find(burn,"burnArtworkHashGlow")
-        if(!ash||!bar||!halo)return
+        const ash=h.find(burn,"burnAshFeedback"),art=h.find(burn,"burnErodedArtwork"),halo=h.find(burn,"burnArtworkHashGlow")
+        if(!ash||!art||!halo)return
         if(h.phase===0){win.requestActivate();if(!win.active)return;
-            if(!h.check(burn.burnState==="idle"&&!ash.visible&&!bar.visible&&!burn.legacyOwnerConfirmation,"default two click idle"))return;
+            if(!h.check(burn.burnState==="idle"&&!ash.visible&&!art.visible&&!burn.legacyOwnerConfirmation,"default two click idle"))return;
             console.info("BURN_TWO_RENDERER",stage.GraphicsInfo.api);h.capture("burn-two-idle",1);return}
         if(h.phase===1){
             if(!h.check(h.click()&&burn.burnState==="armed"&&h.commits===0&&burn.armLight<.2&&halo.stateOpacity<1&&burn.selected,"first deliberate click lights original multicolor flame"))return;
@@ -43,7 +43,7 @@ ShellRoot{
             burn.forceActiveFocus();if(!h.check(pointer.keyClick(Qt.Key_Escape,Qt.NoModifier,0)&&burn.burnState==="idle"&&h.commits===0,"actual Escape no commit"))return;
             if(!h.check(h.click()&&burn.burnState==="armed","re-arm"))return;h.phase=20;return}
         if(h.phase===20){h.phase=3;return}
-        if(h.phase===3){if(!h.check(h.click()&&burn.burnWorking&&h.commits===1&&h.dispatchedKey==="owner:target:v2"&&ash.visible&&bar.visible,"second separately deliberate click emits exact owner request and pending Ash/bar "+[burn.burnState,h.commits,h.dispatchedKey,ash.visible,bar.visible]))return;h.phase++;return}
+        if(h.phase===3){if(!h.check(h.click()&&burn.burnWorking&&h.commits===1&&h.dispatchedKey==="owner:target:v2"&&ash.visible&&ash.burnedFraction===0,"second separately deliberate click emits exact owner request and pending Ash "+[burn.burnState,h.commits,h.dispatchedKey,ash.visible,ash.burnedFraction]))return;h.phase++;return}
         if(h.phase===4){
             if(!h.check(ash.elapsed>0&&ash.embers.length>0&&ash.embers.every(e=>e.x<0)&&!burn.finishBurn("wrong",h.dispatchedToken,true,"")&&burn.burnWorking&&h.click()&&h.commits===1,"upward canonical negative-x ember projection, stale receipt and duplicate click refused"))return;
             h.capture("burn-two-working",5);return}
@@ -53,12 +53,12 @@ ShellRoot{
             if(!h.check(h.click()&&burn.burnWorking&&h.commits===2,"second actual owner request"))return;
             if(!h.check(burn.finishBurn(h.dispatchedKey,h.dispatchedToken,true,"")&&burn.burnState==="success","exact verified success"))return;
             h.capture("burn-two-success",80);return}
-        if(h.phase===80){if(!h.check(bar.visualPlaybackRate===ash.playbackRate&&bar.displayedFraction<1,"actual known-result load fill paced, not instant"))return;h.phase=81;return}
-        if(h.phase===81){if(ash.elapsed<.75)return;if(!h.check(burn.burnState==="success"&&ash.active&&burn.successPresentationMs>=3500,"actual verified success presentation retained and cooling"))return;h.midEmberX=ash.embers.reduce((sum,e)=>sum+e.x,0)/ash.embers.length;h.capture("burn-two-success-mid",82);return}
-        if(h.phase===82){if(ash.elapsed<1.12)return;if(!h.check(burn.burnState==="success"&&ash.active&&ash.embers.reduce((sum,e)=>sum+e.x,0)/ash.embers.length<h.midEmberX,"after >2 seconds real embers continue travelling upward"))return;h.capture("burn-two-success-late",8);return}
+        if(h.phase===80){if(!h.check(ash.burnedFraction<1&&ash.frontY<burn.height,"verified upward erosion paced, not instant"))return;h.phase=81;return}
+        if(h.phase===81){if(ash.elapsed<1.6)return;if(!h.check(burn.burnState==="success"&&ash.active&&burn.successPresentationMs>=3500,"actual verified success presentation retained and cooling"))return;h.midEmberX=ash.embers.reduce((sum,e)=>sum+e.x,0)/ash.embers.length;h.capture("burn-two-success-mid",82);return}
+        if(h.phase===82){if(ash.elapsed<1.95)return;if(!h.check(burn.burnState==="success"&&ash.active&&ash.embers.reduce((sum,e)=>sum+e.x,0)/ash.embers.length<h.midEmberX,"after >2 seconds real embers continue travelling upward"))return;h.capture("burn-two-success-late",8);return}
         if(h.phase===8){if(burn.burnState!=="idle")return;
             burn.reducedMotion=true;if(!h.check(h.click()&&burn.burnState==="armed","reduced-motion still arms"))return;h.phase++;return}
-        if(h.phase===9){if(!h.check(h.click()&&burn.burnWorking&&h.commits===3&&ash.reducedMotion&&!ash.active&&bar.reducedMotion,"reduced motion refuses animation, still actual owner request"))return;
+        if(h.phase===9){if(!h.check(h.click()&&burn.burnWorking&&h.commits===3&&ash.reducedMotion&&!ash.active&&ash.burnedFraction===0,"reduced motion refuses animation, still actual owner request"))return;
             if(!h.check(burn.finishBurn(h.dispatchedKey,h.dispatchedToken,false,"CANCELED")&&burn.burnState==="failure","exact owner refusal"))return;
             h.phase++;return}
         if(h.phase===10){
@@ -68,10 +68,12 @@ ShellRoot{
             burn.immediateBurnAllowed=true;h.changeDuringArm=true;h.click(Qt.RightButton);if(!h.check(h.commits===3&&burn.burnState==="idle","owner changed target during right preflight"))return;
             h.changeDuringArm=false;burn.burnTargetKey="owner:target:v4";h.phase++;return}
         if(h.phase===11){
-            if(!h.check(h.click(Qt.RightButton)&&burn.burnWorking&&h.commits===4&&h.dispatchedKey==="owner:target:v4"&&ash.visible&&bar.visible,"one right pointer reaches exact owner and real Ash/pending bar"))return;
+            if(!h.check(h.click(Qt.RightButton)&&burn.burnWorking&&h.commits===4&&h.dispatchedKey==="owner:target:v4"&&ash.visible&&ash.burnedFraction===0,"one right pointer reaches exact owner and real pending Ash"))return;
             h.click(Qt.RightButton);if(!h.check(h.commits===4,"right duplicate while pending refused"))return;
             if(!h.check(burn.finishBurn(h.dispatchedKey,h.dispatchedToken,true,""),"right exact success receipt"))return;
-            h.click(Qt.RightButton);if(!h.check(h.commits===4,"right double-click cannot burn next row after success"))return;
+            h.click(Qt.RightButton);if(!h.check(h.commits===4,"same completed exact receipt cannot dispatch again"))return;
+            burn.burnTargetKey="owner:target:v5";
+            if(!h.check(h.click(Qt.RightButton)&&h.commits===5&&burn.burnWorking&&h.dispatchedKey==="owner:target:v5","distinct next target right-click immediately after verified success"))return;
             console.info("BURN_TWO_NATIVE_PASS");Qt.quit()}
     }}
 }

@@ -49,7 +49,7 @@ Item{
             doubleClickEnabled:true
             onDoubleTriggered:{renameInput.text=tabs.doc.label(tabRow.modelData);tabs.editingId=tabRow.modelData;Qt.callLater(()=>{renameInput.forceActiveFocus();renameInput.selectAll();});}
             }
-            TextInput{
+            ApolloTextInput{
                 id:renameInput
                 objectName:"soulArtboardTabRename_"+tabRow.modelData
                 x:6;width:tabRow.labelWidth-12;height:parent.height

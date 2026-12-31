@@ -53,7 +53,7 @@ ShellRoot{
   if(h.stage===12){const b=get("networkTrashBurn_0");if(!b)return;if(!h.check(h.click(b)&&b.burnArmedState&&h.burnCount===0,"Burn flame requires arm before irreversible action"))return;h.stage++;return;}
   if(h.stage===13){if(!h.check(h.click(get("networkTrashBurn_0"))&&h.burnCount===0,"rapid duplicate click cannot burn"))return;h.stage++;return;}
   if(h.stage===14){h.stage++;return;}
-  if(h.stage===15){const b=get("networkTrashBurn_0");if(!h.check(h.click(b)&&h.burnCount===1&&h.quarantined.length===0&&h.records[0].id===h.idB&&b.burnState==="success","deliberate same flame burns exact quarantined profile, pinned Ash success"))return;h.stage=150;return;}
+  if(h.stage===15){const b=get("networkTrashBurn_0");if(!h.check(h.click(b)&&h.burnCount===1&&h.quarantined.length===0&&h.records[0].id===h.idB&&get("networkProfileTrashBurnReceiptLayer")?.activeCount===1,"deliberate same flame burns exact quarantined profile, passive Ash success"))return;h.stage=150;return;}
   if(h.stage===150){if(get("networkTrashBurn_0"))return;h.stage=16;return;}
   if(h.stage===16){if(!h.check(h.click(get("networkProfilesBack")),"back from Trash"))return;h.stage++;return;}
   if(h.stage===17){if(!h.check(h.click(get("networkProfilesBack")),"back to nearby observations"))return;ap.nmSettings=[{uuid:h.idB}];h.stage++;return;}

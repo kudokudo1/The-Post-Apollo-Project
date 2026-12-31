@@ -93,13 +93,13 @@ Column{
         Item{
             width:Math.max(20,(parent.width-78)/2);height:parent.height
             Rectangle{objectName:panel.objectPrefix+"LatitudeFrame";anchors.fill:parent;color:Colors.black;border.color:Colors.orange;border.width:1}
-            TextInput{id:lat;objectName:panel.objectPrefix+"Latitude";onTextChanged:if(panel.draftOnly)panel.previewInputChanged();anchors.fill:parent;anchors.margins:3;text:String(panel.current?.lat??0);color:Colors.white;font.pixelSize:11;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter}
+            ApolloTextInput{id:lat;objectName:panel.objectPrefix+"Latitude";onTextChanged:if(panel.draftOnly)panel.previewInputChanged();anchors.fill:parent;anchors.margins:3;text:String(panel.current?.lat??0);color:Colors.white;font.pixelSize:11;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter}
         }
         GuideLabel{width:33;height:parent.height;text:"LON";font.pixelSize:10;color:Colors.cyan;verticalAlignment:Text.AlignVCenter}
         Item{
             width:Math.max(20,(parent.width-78)/2);height:parent.height
             Rectangle{objectName:panel.objectPrefix+"LongitudeFrame";anchors.fill:parent;color:Colors.black;border.color:Colors.orange;border.width:1}
-            TextInput{id:lon;objectName:panel.objectPrefix+"Longitude";onTextChanged:if(panel.draftOnly)panel.previewInputChanged();anchors.fill:parent;anchors.margins:3;text:String(panel.current?.lon??0);color:Colors.white;font.pixelSize:11;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter}
+            ApolloTextInput{id:lon;objectName:panel.objectPrefix+"Longitude";onTextChanged:if(panel.draftOnly)panel.previewInputChanged();anchors.fill:parent;anchors.margins:3;text:String(panel.current?.lon??0);color:Colors.white;font.pixelSize:11;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter}
         }
     }
     Row{
@@ -108,7 +108,7 @@ Column{
         Item{
             width:Math.max(0,parent.width-33);height:parent.height
             Rectangle{objectName:panel.objectPrefix+"UtcFrame";anchors.fill:parent;color:Colors.black;border.color:Colors.orange;border.width:1}
-            TextInput{id:utcField;objectName:panel.objectPrefix+"Utc";onTextChanged:if(panel.draftOnly)panel.previewInputChanged();anchors.fill:parent;anchors.margins:3;text:panel.current?.utc??new Date().toISOString().slice(0,19);color:Colors.white;font.pixelSize:10;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter;maximumLength:19}
+            ApolloTextInput{id:utcField;objectName:panel.objectPrefix+"Utc";onTextChanged:if(panel.draftOnly)panel.previewInputChanged();anchors.fill:parent;anchors.margins:3;text:panel.current?.utc??new Date().toISOString().slice(0,19);color:Colors.white;font.pixelSize:10;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter;maximumLength:19}
         }
     }
     Row{

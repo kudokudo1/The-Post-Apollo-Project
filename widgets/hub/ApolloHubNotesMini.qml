@@ -1044,6 +1044,7 @@ Item {
             }
             PromptCompactInput {
                 id: searchInput
+                externalWritingCaret: true
                 objectName: "notesCatalogQuery"
                 // The existing search owner accepts exact native query text.
                 // Do not apply name validation or multiline normalization.
@@ -1381,7 +1382,7 @@ Item {
                     objectName: "notesTitleInput"
                     // Keep the original raw title draft and owner validation.
                     rejectLineSeparators: false
-                    useNativeCaret: true
+                    useNativeCaret: false
                     captureEscape: true
                     localTextMenu: notesMini.fullNotebookMode
                     accessibleName: "Note title"
@@ -1770,7 +1771,7 @@ Item {
                     // Existing comma-separated parser owns whitespace, case,
                     // duplicate and control-character admission.
                     rejectLineSeparators: false
-                    useNativeCaret: true
+                    useNativeCaret: false
                     captureEscape: true
                     localTextMenu: notesMini.fullNotebookMode
                     accessibleName: "Note tags"
@@ -1847,6 +1848,7 @@ Item {
                     }
                     PromptCompactInput {
                         id: linkSearchInput
+                        externalWritingCaret: true
                         objectName: "notesRelationshipQuery"
                         rejectLineSeparators: false
                         captureEscape: true

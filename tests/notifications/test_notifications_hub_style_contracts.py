@@ -45,6 +45,8 @@ assert "flickable: dndManagerList" in hub
 assert "flickable: favoriteManagerList" in hub
 
 # The input text is magenta; only the insertion cursor is orange.
+assert 'objectName: "notificationHubLocalSearchIcon"' in hub
+assert 'source: "../../assets/icons/local-search-microscope.svg"' in hub
 search = hub.split("id: searchInput", 1)[1].split("// ===== FILTER STRIP", 1)[0]
 assert "color: Colors.magenta" in search
 assert re.search(r'cursorDelegate:\s*Rectangle\s*\{\s*width: 2\s+'

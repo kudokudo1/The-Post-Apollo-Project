@@ -45,11 +45,14 @@ ShellRoot{
         if(h.capturing)return;if(++h.ticks>110){h.check(false,"timeout");return;}
         const icon=satellite(0),btn=get("networkDeviceAction_0");
         if(h.stage===0){if(!icon||!satellite(1)||!satellite(2))return;h.mediumWidth=btn.width;
-            if(!h.check(btn.iconConnect&&btn.width<90&&icon.stateName==="medium"&&icon.marks.length===5&&satellite(1).stateName==="weak"&&!satellite(1).mutedObservation&&satellite(2).stateName==="unknown"&&satellite(2).mutedObservation&&!satellite(2).waiting,"actual medium, measured zero and unknown distinguishable"))return;
-            a.signalStrength=.82;h.stage++;return;}
-        if(h.stage===1){if(!h.check(icon.stateName==="strong"&&icon.marks.length===7&&btn.width<=76&&icon.width*icon.parent.scale<=btn.width&&h.connects===0,"actual dynamic strength tier and compact full mark bounds"))return;
-            const row=get("networkDeviceSelect_0");if(!h.check(pointer.mouseClick(row,15,15,Qt.LeftButton,Qt.NoModifier,0)&&h.connects===0,"select row info does not connect"))return;h.stage++;return;}
-        if(h.stage===2){if(!h.check(h.click(btn)&&h.connects===1&&owner.pendingTarget===a&&icon.waiting&&icon.stateName==="strong","explicit compact satellite opens actual native action, measured tier remains while pending"))return;h.firstPulse=icon.waitPulse;h.capture(icon,"satellite-pending-high",3);return;}
+            if(!h.check((Quickshell.env("PA_EXPECT_RHI")!=="1"||icon.parent.layer.enabled)&&btn.primaryGlowSource===null,"RHI one source local effect, no independently sampled glyph"))return;
+            if(!h.check(btn.iconConnect&&btn.width<90&&icon.stateName==="medium"&&icon.marks.length===5&&icon.width===satellite(1).width&&btn.width===get("networkDeviceAction_1").width&&icon.foregroundOverride.toString()==="#55cfca"&&satellite(1).foregroundOverride.toString()==="#f2be4e"&&satellite(1).stateName==="weak"&&!satellite(1).mutedObservation&&satellite(2).stateName==="unknown"&&satellite(2).mutedObservation&&!satellite(2).waiting,"actual medium, measured zero and unknown distinguishable"))return;
+            h.capture(btn,"satellite-medium-button",10);return;}
+        if(h.stage===10){a.signalStrength=.82;h.stage=1;return;}
+        if(h.stage===1){if(!h.check(icon.stateName==="strong"&&icon.marks.length===7&&btn.width===h.mediumWidth&&icon.parent.scale===1&&icon.width<=btn.width&&icon.foregroundOverride.toString()==="#c74ec7"&&h.connects===0,"actual dynamic strength tier and compact full mark bounds"))return;
+            h.capture(btn,"satellite-strong-button",11);return;}
+        if(h.stage===11){const row=get("networkDeviceSelect_0");if(!h.check(pointer.mouseClick(row,15,15,Qt.LeftButton,Qt.NoModifier,0)&&h.connects===0,"select row info does not connect"))return;h.stage=2;return;}
+        if(h.stage===2){if(!h.check(h.click(btn)&&h.connects===1&&owner.pendingTarget===a&&icon.waiting&&icon.stateName==="strong","explicit compact satellite opens actual native action, measured tier remains while pending"))return;if(!h.check(icon.foregroundOverride.toString()==="#c74ec7"&&!btn.primaryGlowEnabled,"pending magenta single-source artwork"))return;h.firstPulse=icon.waitPulse;h.capture(icon,"satellite-pending-high",3);return;}
         if(h.stage===3){if(icon.waitPulse>.50)return;
             if(!h.check(icon.waiting&&icon.waitPulse<1&&icon.waitPulse>.3,"actual pending pulse changes rendered satellite opacity"))return;
             h.capture(icon,"satellite-pending-low",31);return;}
@@ -61,3 +64,4 @@ ShellRoot{
             console.info("NETWORK_CONNECT_SATELLITE_PASS");Qt.quit();}
     }}
 }
+

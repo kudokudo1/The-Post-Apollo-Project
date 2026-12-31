@@ -326,16 +326,7 @@ DockButton {
             if (!root.active || !root.signalKnown)
                 return Colors.white;
 
-            if (root.signal < 0.25)
-                return Colors.yellow;
-
-            if (root.signal < 0.50)
-                return Colors.orange;
-
-            if (root.signal < 0.75)
-                return Colors.cyan;
-
-            return Colors.magenta;
+            return Colors[NetworkReadPolicy.signalInkName(root.active.signalStrength)];
         }
 
         property color networkGlowColor: {
@@ -754,3 +745,4 @@ DockButton {
     }
 
 }
+

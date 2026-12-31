@@ -120,4 +120,6 @@ function observationInfo(mode,observation,target,adapter,active,linkMbps) {
 
 // One tier policy shared by the dock and individual Wi-Fi rows. The dock
 // has always rounded native fractions to integer percent before thresholds.
+function signalInkName(strength){const tier=signalTier(strength);return tier==="weak"?"yellow":tier==="low"?"orange":tier==="medium"?"cyan":tier==="strong"?"magenta":"white";}
 function signalTier(strength){const n=signalPercent(strength);return n<0?"unknown":n<25?"weak":n<50?"low":n<75?"medium":"strong";}
+

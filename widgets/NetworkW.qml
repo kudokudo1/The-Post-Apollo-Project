@@ -1,4 +1,5 @@
 import QtQuick
+import Qt5Compat.GraphicalEffects
 import QtQuick.Controls as Controls
 import Quickshell
 import Quickshell.Wayland
@@ -394,12 +395,14 @@ PanelWindow {
                                     id:action;objectName:"networkDeviceAction_"+entry.index;z:3
                                     anchors{right:gear.left;rightMargin:3;top:parent.top;topMargin:7}
                                     readonly property bool iconConnect:entry.wifi&&!entry.enteringPassword&&entry.observation?.connected!==true
-                                    width:iconConnect?Math.max(30,Math.min(76,(connectGlyph.item?.implicitWidth??24)+8)):Math.min(96,parent.width*.36);height:28
+                                    width:iconConnect?Math.max(30,(connectGlyph.item?.implicitWidth??64)+8):Math.min(96,parent.width*.36);height:28
                                     visible:entry.wifi||entry.bt
                                     interactive:entry.enteringPassword||entry.actionAvailable
                                     opacity:interactive?1:.45
                                     textOnly:true;bordered:true;labelFontSize:9
-                                    customArtwork:iconConnect;customPrimaryGlowSource:iconConnect?connectGlyph.item:null
+                                    customArtwork:iconConnect;primaryGlowEnabled:!iconConnect
+                                    readonly property color signalInk: entry.retained||entry.signalPercent<0?Colors.white:Colors[ReadPolicy.signalInkName(entry.observation?.signalStrength)]
+                                    readonly property color satelliteGlow:entry.actualPending?Colors.magenta:signalInk
                                     labelText:entry.enteringPassword?"CANCEL":entry.observation.connected===true?"DISCONNECT":entry.target?.stateChanging?"WORKING...":"CONNECT"
                                     activeFocusOnTab:visible&&interactive
                                     Accessible.name:labelText+" "+ReadPolicy.safeObservedName(entry.observation.name,"device")
@@ -407,14 +410,21 @@ PanelWindow {
                                     Controls.ToolTip.visible:iconConnect&&hovered&&!pressed;Controls.ToolTip.delay:500;Controls.ToolTip.text:Accessible.name+" // "+Accessible.description
                                     Loader{
                                         id:connectGlyph;anchors.centerIn:parent;active:action.iconConnect
-                                        scale:Math.min(1,Math.max(1,action.width-6)/Math.max(1,width))
+                                        // A single untranslated source-local layer, never a separate sampled copy.
+                                        layer.enabled:active&&Window.window!==null&&GraphicsInfo.api!==GraphicsInfo.Software
+                                        layer.effect:DropShadow{
+                                            horizontalOffset:0;verticalOffset:0;transparentBorder:true
+                                            radius:entry.actualPending?VisualLanguage.modeIconSelectedRadius:action.hovered?VisualLanguage.modeIconHoverRadius:VisualLanguage.modeIconIdleRadius
+                                            samples:entry.actualPending?VisualLanguage.modeIconSelectedSamples:action.hovered?VisualLanguage.modeIconHoverSamples:VisualLanguage.modeIconIdleSamples
+                                            color:Qt.rgba(action.satelliteGlow.r,action.satelliteGlow.g,action.satelliteGlow.b,action.pressed?VisualLanguage.modeIconPressedOpacity:entry.actualPending?VisualLanguage.modeIconSelectedOpacity:action.hovered?VisualLanguage.modeIconHoverOpacity:VisualLanguage.modeIconIdleOpacity)
+                                        }
                                         sourceComponent:NetworkSatelliteIcon{
                                             objectName:"networkConnectSatellite_"+entry.index
-                                            glyphSize:12;coreGlyphSize:14;slotSize:20
+                                            glyphSize:12;coreGlyphSize:14;slotSize:20;reserveStrongTier:true
                                             stateName:ReadPolicy.signalTier(entry.observation?.signalStrength)
                                             mutedObservation:entry.retained||!entry.target||entry.signalPercent<0
                                             pendingPulse:entry.inViewport&&action.visible&&entry.actualPending&&!mutedObservation
-                                            overrideInk:action.pressed||action.hovered;foregroundOverride:action.primaryColor
+                                            overrideInk:true;foregroundOverride:action.pressed?Colors.black:entry.actualPending?Colors.magenta:action.signalInk
                                         }
                                     }
                                     onTriggered:if(entry.enteringPassword)root.wifiActions.cancelPassword();else if(entry.target)root.connectionAction(entry.target)
@@ -506,3 +516,4 @@ PanelWindow {
         }
     }
 }
+

@@ -58,7 +58,7 @@ Item {
     signal leave()
     function select(row,resetTab=true){
         selected=row;savedReceiptKey="";if(resetTab)currentTab="general";extraDraft={};vpnWanted=row.general?.vpnEnabled===true;profileName.text=row.name;autoconnect=row.autoconnect;priority.text=String(row.priority);
-        ip4.load(row.ipv4);ip6.load(row.ipv6)
+        ip4.load(row.ipv4,row.ipv4Options);ip6.load(row.ipv6,row.ipv6Options)
         clearDelete();confirmActivate=false;confirmDisconnect=false;changingPassword=false;selectedDevice=readyDevices.length===1?readyDevices[0].path:"";dirty=false;touchedIp={ipv4:false,ipv6:false};editScroll.contentY=0
     }
     function refresh(){
@@ -208,12 +208,12 @@ Item {
                 }
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="ipv4"
-                    IpEditor{id:ip4;objectName:"networkProfileIpv4";width:parent.width;family:4;onEdited:{pane.touchedIp=Object.assign({},pane.touchedIp,{ipv4:true});pane.dirty=true}}
+                    NetworkIpEditor{id:ip4;objectName:"networkProfileIpv4";width:parent.width;family:4;onEdited:{pane.touchedIp=Object.assign({},pane.touchedIp,{ipv4:true});pane.dirty=true} onRequiredChangedByUser:v=>pane.patch("ipv4Options","mayFail",!v)}
                     IpOptions{width:parent.width;group:"ipv4Options"}
                 }
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="ipv6"
-                    IpEditor{id:ip6;objectName:"networkProfileIpv6";width:parent.width;family:6;onEdited:{pane.touchedIp=Object.assign({},pane.touchedIp,{ipv6:true});pane.dirty=true}}
+                    NetworkIpEditor{id:ip6;objectName:"networkProfileIpv6";width:parent.width;family:6;onEdited:{pane.touchedIp=Object.assign({},pane.touchedIp,{ipv6:true});pane.dirty=true} onRequiredChangedByUser:v=>pane.patch("ipv6Options","mayFail",!v)}
                     IpOptions{width:parent.width;group:"ipv6Options"}
                 }
                 NetworkHashText{visible:pane.selected?.type==="wifi"&&!pane.selected?.active;width:parent.width;text:"CONNECT ON ADAPTER";font.pixelSize:9;color:Colors.cyan}
@@ -294,7 +294,7 @@ Item {
         id:options
         required property string group
         spacing:4
-        Repeater{model:[{id:"neverDefault",label:"Never use as default route"},{id:"mayFail",label:"May fail"},{id:"ignoreAutoRoutes",label:"Ignore automatically supplied routes"}]
+        Repeater{model:[{id:"neverDefault",label:"Never use as default route"},{id:"ignoreAutoRoutes",label:"Ignore automatically supplied routes"}]
             ProfileToggle{required property var modelData;width:parent.width;caption:modelData.label;checked:pane.option(options.group,modelData.id,false);enabled:pane.selected?.[options.group]?.editable===true;onToggled:pane.patch(options.group,modelData.id,!checked)}
         }
         ProfileNumber{width:parent.width;caption:"ROUTE METRIC (-1 = automatic)";min:-1;max:4294967295;value:pane.option(options.group,"routeMetric",-1);enabled:pane.selected?.[options.group]?.editable===true;onEditedNumber:v=>pane.patch(options.group,"routeMetric",v)}
@@ -314,27 +314,5 @@ Item {
             width:parent.width;height:field.headerStyle?23:27;color:field.headerStyle?"transparent":Colors.black;border.width:field.headerStyle?0:1;border.color:input.activeFocus?Colors.magenta:Colors.cyan
             ApolloTextInput{id:input;objectName:field.objectName+"Input";anchors.fill:parent;anchors.margins:field.headerStyle?0:4;color:input.activeFocus&&field.headerStyle?Colors.magenta:Colors.white;font.pixelSize:field.headerStyle?13:11;font.underline:field.headerStyle;verticalAlignment:field.headerStyle?TextInput.AlignVCenter:TextInput.AlignTop;clip:true;selectByMouse:true;maximumLength:1024;Accessible.name:field.caption;onTextEdited:field.edited()}
         }
-    }
-    component IpEditor: Column{
-        id:ip
-        required property int family
-        property bool supported:false
-        property string method:""
-        property bool ignoreAutoDns:false
-        readonly property var choices:family===4?["auto","manual","disabled"]:["auto","manual","disabled","link-local"]
-        signal edited()
-        function load(row){supported=row.editable;method=row.method;ignoreAutoDns=row.ignoreAutoDns;addresses.text=row.addresses.join(", ");gateway.text=row.gateway;dns.text=row.dns.join(", ");}
-        function draft(){return {method:method,addresses:addresses.text.split(",").map(s=>s.trim()).filter(s=>s.length),gateway:gateway.text.trim(),dns:dns.text.split(",").map(s=>s.trim()).filter(s=>s.length),ignoreAutoDns:ignoreAutoDns}}
-        spacing:3
-        NetworkHashText{width:parent.width;text:"IPv"+ip.family+" METHOD"+(ip.supported?"":" // ADVANCED METHOD READ-ONLY");font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
-        Row{
-            width:parent.width;height:27;spacing:3
-            Repeater{model:ip.choices;ModeButton{required property string modelData;objectName:"networkIp"+ip.family+"Method_"+modelData;width:(parent.width-3*(ip.choices.length-1))/ip.choices.length;height:parent.height;textOnly:true;bordered:true;labelText:modelData==="auto"?"AUTO":modelData==="manual"?"STATIC":modelData.toUpperCase();labelFontSize:9;selected:ip.method===modelData;interactive:ip.supported;opacity:interactive?1:.4;
-                onTriggered:{ip.method=modelData;if(modelData==="disabled"||modelData==="link-local"){addresses.text="";gateway.text="";dns.text="";ip.ignoreAutoDns=false}ip.edited()}}}
-        }
-        ProfileField{id:addresses;objectName:"networkIp"+ip.family+"Addresses";enabled:ip.supported;width:parent.width;caption:"ADDRESSES / PREFIX (COMMA-SEPARATED)";onEdited:ip.edited()}
-        ProfileField{id:gateway;objectName:"networkIp"+ip.family+"Gateway";enabled:ip.supported;width:parent.width;caption:"GATEWAY (OPTIONAL)";onEdited:ip.edited()}
-        ProfileField{id:dns;objectName:"networkIp"+ip.family+"Dns";enabled:ip.supported;width:parent.width;caption:"DNS SERVERS (COMMA-SEPARATED)";onEdited:ip.edited()}
-        ModeButton{objectName:"networkIp"+ip.family+"AutoDns";width:parent.width;height:27;textOnly:true;bordered:true;interactive:ip.supported;opacity:interactive?1:.4;selected:ip.ignoreAutoDns;labelText:ip.ignoreAutoDns?"MANUAL DNS ONLY":"ALLOW AUTOMATIC DNS";onTriggered:{ip.ignoreAutoDns=!ip.ignoreAutoDns;ip.edited()}}
     }
 }

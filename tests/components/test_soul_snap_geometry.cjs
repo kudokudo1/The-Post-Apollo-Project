@@ -67,3 +67,36 @@ const offpageStroke=S.begin(offpagePoint,[150,150],300,300);
 const offpageProjected=S.project(offpageStroke,[260,160]);assert.ok(offpageProjected.every(v=>v>=0&&v<=300));
 assert.equal(S.calibrationPoint(-100000001,0,100,100),null);
 console.log("SOUL_SNAP_OFFPAGE_LOGICAL_GEOMETRY_PASS");
+const poles=[[-.15,.5],[1.15,.5],[.5,-.15],[.5,1.15]],center=[.5,.5];
+const curvedFour={mode:8,kind:"four",points:poles},curvedFive={mode:8,kind:"five",points:[...poles,center]};
+for(const row of [curvedFour,curvedFive]){
+    assert.ok(S.curvedCalibrationValue(row.kind,row.points,300,300));
+    const segments=guide(8,row);
+    assert.ok(segments.length>150&&segments.length<=1024);
+    assert.ok(segments.every(s=>s.every(p=>p.every(v=>v>=-1e-6&&v<=300+1e-6))));
+    for(let n=0;n<row.points.length;n++){
+        const v=S.tentativeCurvedCalibration(row.kind,row.points.slice(0,n),row.points[n],300,300,{points:row.points});
+        assert.deepEqual(v,row.kind==="four"?{points:poles}:{points:[...poles,center]});
+    }
+}
+assert.equal(S.curvedCalibrationValue("four",[[0,0],[1,0],[0,.2],[1,.2]],300,300),null);
+assert.notDeepEqual(guide(8,curvedFour),guide(8,curvedFive));
+const raw=[100,90],docPoles=poles.map(p=>p.map(x=>x*300));
+for(const pair of [[docPoles[0],docPoles[1]],[docPoles[2],docPoles[3]]]){
+    const ref=S.poleCurve(pair[0],pair[1],raw,300,300).curve;
+    assert.ok(ref);
+    const t=Math.atan2(raw[1]-ref.o[1],raw[0]-ref.o[0]),target=[raw[0]-Math.sin(t)*45,raw[1]+Math.cos(t)*45];
+    const ctx=S.begin(curvedFour,raw,300,300),path=S.projectPath(ctx,target);
+    assert.ok(ctx.curve&&path.length>4);
+    close(ctx.curve.r,ref.r);
+    for(const p of path)close(Math.hypot(p[0]-ref.o[0],p[1]-ref.o[1]),ref.r);
+    // Both fixed vanishing poles lie on the actual selected circle.
+    for(const pole of pair)close(Math.hypot(pole[0]-ref.o[0],pole[1]-ref.o[1]),ref.r);
+}
+const straightMember=S.begin(curvedFour,[100,150],300,300);
+assert.deepEqual(S.project(straightMember,[180,150]),[180,150]);
+assert.ok(straightMember.line&&!straightMember.curve);
+const fiveCenter=S.begin(curvedFive,[90,110],300,300),centerEnd=S.project(fiveCenter,[135,140]);
+assert.ok(fiveCenter.line&&!fiveCenter.curve);
+close((centerEnd[0]-150)*40-(centerEnd[1]-150)*60,0);
+console.log("SOUL_SNAP_CURVED_FOUR_FIVE_GEOMETRY_PASS");

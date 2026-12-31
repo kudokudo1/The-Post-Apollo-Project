@@ -101,7 +101,7 @@ assert.equal(p.normalize({...tracking,workspaceIssEnabled:"true"}),null)
 console.log("SOUL_WORKSPACE_ISS_POLICY_PASS")
 
 // V1 migration: preserve exact existing pane placements/weights/extents; auto-show only untouched default inner-left.
-function asV5(v){const a=clone(v);a.version=5;for(const rail of Object.keys(a.panePlacements))a.panePlacements[rail]=a.panePlacements[rail].filter(x=>x!==8);for(const field of ["paneVisibility","paneWeights","paneExtents","paneModes"])delete a[field][8];return a;}
+function asV5(v){const a=clone(v);a.version=5;delete a.snapGrid.perspectiveKind;delete a.snapGrid.curve4;delete a.snapGrid.curve5;for(const rail of Object.keys(a.panePlacements))a.panePlacements[rail]=a.panePlacements[rail].filter(x=>x!==8);for(const field of ["paneVisibility","paneWeights","paneExtents","paneModes"])delete a[field][8];return a;}
 function asV1(v){const a=asV5(v);a.version=1;delete a.paneGroups;delete a.snapRail;delete a.snapGrid;for(const rail of Object.keys(a.panePlacements))a.panePlacements[rail]=a.panePlacements[rail].filter(x=>x!==7);for(const field of ["paneVisibility","paneWeights","paneExtents","paneModes"])delete a[field][7];return a;}
 assert.deepEqual(p.normalize(asV1(defaults)),defaults);assert.deepEqual(p.normalize(asV1(a)),a);
 const prior=asV1(defaults);prior.paneExtents[3]=150;prior.paneWeights[2]=450;prior.paneWeights[3]=300;const migrated=p.normalize(prior);assert.equal(migrated.paneVisibility[7],false);assert.equal(migrated.paneExtents[3],150);assert.equal(migrated.paneWeights[2],450);assert.deepEqual(migrated.panePlacements["left-inner"],[2,3,7,8,4]);assert.equal(migrated.paneVisibility[8],false);
@@ -126,7 +126,7 @@ for(const points of [[[0,0],[.5,.5],[1,1]],[[0,0],[0,0],[1,1]]]){const t=clone(d
 
 const prior5=asV5(defaults);assert.deepEqual(p.normalize(prior5),defaults);
 const custom5=asV5(a);custom5.paneGroups=[{members:[7,4],active:4}];custom5.boundaryLocks={"end:7":true,"split:4:7":true};
-const migration5=p.normalize(custom5);assert.deepEqual(migration5.panePlacements["left-inner"],[7,4,8,2]);assert.deepEqual(migration5.paneGroups,custom5.paneGroups);assert.equal(migration5.paneVisibility[8],false);assert.deepEqual(migration5.boundaryLocks,custom5.boundaryLocks);assert.deepEqual(migration5.snapGrid,custom5.snapGrid);
+const migration5=p.normalize(custom5);assert.deepEqual(migration5.panePlacements["left-inner"],[7,4,8,2]);assert.deepEqual(migration5.paneGroups,custom5.paneGroups);assert.equal(migration5.paneVisibility[8],false);assert.deepEqual(migration5.boundaryLocks,custom5.boundaryLocks);assert.deepEqual(migration5.snapGrid,Object.assign(p.defaultSnapGrid(),custom5.snapGrid));
 assert.equal(p.normalize({...prior5,boundaryLocks:{"end:8":true}}),null);
 const pane8=clone(defaults);pane8.paneGroups=[{members:[7,8],active:8}];pane8.boundaryLocks={"end:8":true,"split:7:8":true};pane8.paneExtents[8]=76;assert.deepEqual(p.decode(p.encode(pane8)),pane8);
 console.log("SOUL_PANE8_MIGRATION_PASS exact untouched v5 default, existing customized group preserved, new independent pane extent, lock and cold roundtrip");
@@ -143,7 +143,7 @@ for(const v of [{...snapping.snapRail,aa:59},{...snapping.snapRail,stabilizer:26
 }
 console.log("SOUL_SNAP_RAIL_NEW_DIVIDERS_PASS");
 
-const oldRoom=clone(snapping);oldRoom.snapGrid.mode=8;oldRoom.snapGrid.perspective={points:[[.13,.29],[.89,.31],[.5,.8]]};delete oldRoom.snapGrid.room;
+const oldRoom=clone(snapping);oldRoom.snapGrid.mode=8;oldRoom.snapGrid.perspective={points:[[.13,.29],[.89,.31],[.5,.8]]};delete oldRoom.snapGrid.room;delete oldRoom.snapGrid.perspectiveKind;delete oldRoom.snapGrid.curve4;delete oldRoom.snapGrid.curve5;
 const roomMigration=p.normalize(oldRoom);assert.equal(roomMigration.snapGrid.mode,8);assert.deepEqual(roomMigration.snapGrid.perspective,oldRoom.snapGrid.perspective);assert.deepEqual(roomMigration.snapGrid.room,p.defaultSnapGrid().room);
 const malformedRoom=clone(defaults);malformedRoom.snapGrid.room={x:1000001,y:.35};assert.equal(p.normalize(malformedRoom),null);
 oldRoom.snapGrid.mode=9;assert.equal(p.normalize(oldRoom),null);
@@ -162,3 +162,15 @@ offpageSnap.snapGrid.arc.points=[[-.5,.6],[.5,.2],[1.5,.6]];
 offpageSnap.snapGrid.perspective.points=[[-.5,.5],[1.5,.5],[.5,-.5],[.5,1.5]];
 assert.deepEqual(p.decode(p.encode(offpageSnap)),offpageSnap);
 console.log("SOUL_SNAP_OFFPAGE_PERSISTENCE_PASS");
+const previousStraight=clone(offpageSnap);
+for(const key of ["perspectiveKind","curve4","curve5"])delete previousStraight.snapGrid[key];
+const migratedStraight=p.decode(JSON.stringify(previousStraight));
+assert.deepEqual(migratedStraight.snapGrid.perspective,offpageSnap.snapGrid.perspective);
+assert.equal(migratedStraight.snapGrid.perspectiveKind,"straight");
+const curves=clone(defaults);curves.snapGrid.mode=8;curves.snapGrid.perspectiveKind="five";
+curves.snapGrid.curve4.points=[[-.2,.4],[1.2,.4],[.4,-.2],[.4,1.2]];
+curves.snapGrid.curve5.points=[[-.4,.6],[1.4,.6],[.6,-.4],[.6,1.4],[.6,.6]];
+assert.deepEqual(p.decode(p.encode(curves)),curves);
+const badCurves=clone(curves);badCurves.snapGrid.curve4.points=[[0,0],[1,0],[0,.2],[1,.2]];
+assert.equal(p.normalize(badCurves),null);
+console.log("SOUL_SNAP_CURVED_VARIANTS_PERSISTENCE_PASS");

@@ -56,6 +56,33 @@ function calibrationValue(mode,points,w,h){
     }
     return null;
 }
+// Curvilinear drawing construction: opposite vanishing poles define two
+// circle families; a fifth vanishing point adds the central straight rays.
+// The pole axes must cross (not be parallel); no physical lens parameters
+// are inferred from arbitrary user-authored pole coordinates.
+function curvedCalibrationValue(kind,points,w,h){
+    const count=kind==="four"?4:kind==="five"?5:0;
+    if(!count||points?.length!==count||!calibrationValue(8,points,w,h))return null;
+    const pp=points.map(p=>documentPoint(p,w,h)),u=sub(pp[1],pp[0]),v=sub(pp[3],pp[2]);
+    const cross=u[0]*v[1]-u[1]*v[0];
+    return Math.abs(cross)>Math.max(1e-8,Math.hypot(...u)*Math.hypot(...v)*1e-9)?{points:points.map(p=>p.slice())}:null;
+}
+function tentativeCurvedCalibration(kind,staged,hover,w,h,prior){
+    const count=kind==="four"?4:5,authored=staged.concat(hover?[hover]:[]);
+    if(authored.length>=count)return curvedCalibrationValue(kind,authored,w,h);
+    const defaults=[[-.15,.5],[1.15,.5],[.5,-.15],[.5,1.15],[.5,.5]];
+    const saved=prior?.points??defaults;
+    const candidate=authored.concat(saved.slice(authored.length,count));
+    let valid=curvedCalibrationValue(kind,candidate,w,h);if(valid)return valid;
+    const fallback=authored.concat(defaults.slice(authored.length,count));
+    valid=curvedCalibrationValue(kind,fallback,w,h);if(valid)return valid;
+    const alternatives=defaults.concat([[.1,.1],[.9,.1],[.9,.9],[.1,.9],[.25,.5],[.75,.5],[.5,.25],[.5,.75]]);
+    for(const base of [candidate,fallback])for(let i=authored.length;i<count;i++)for(const p of alternatives){
+        const next=base.slice();next[i]=p;
+        valid=curvedCalibrationValue(kind,next,w,h);if(valid)return valid;
+    }
+    return null;
+}
 // A provisional full geometry is display-only. Retain the user's staged
 // points, move the current hover anchor and fill only not-yet-placed circle
 // or arc anchors from the prior saved calibration (with bounded alternatives
@@ -115,6 +142,53 @@ function rayLine(o,p,step,w,h){
     const delta=sub(p,o),degrees=Math.atan2(delta[1],delta[0])*180/Math.PI,d=direction(Math.round(degrees/step)*step);
     return line(o,d,w,h,true);
 }
+function poleCurve(a,b,p,w,h){
+    const u=sub(b,a),length=Math.hypot(...u);
+    if(!Number.isFinite(length)||length<4||!p.every(Number.isFinite))return null;
+    const d=u.map(v=>v/length),n=[-d[1],d[0]],v=sub(p,a),x=dot(v,d),y=dot(v,n);
+    // The center axis is an exact straight member of the circle pencil.
+    // Numerical zero is measured in document units, not a broad art-space
+    // tolerance that would turn genuinely bowed lines into straight ones.
+    if(Math.abs(y)<=Math.max(1e-8,length*Number.EPSILON*8)){
+        const axis=line(a,d,w,h);return axis?{line:axis}:null;
+    }
+    const cy=(x*x+y*y-length*x)/(2*y),o=[a[0]+d[0]*length/2+n[0]*cy,a[1]+d[1]*length/2+n[1]*cy],r=Math.hypot(length/2,cy);
+    if(!Number.isFinite(r)||!o.every(Number.isFinite)||r<1||r>Math.max(w,h)*MAX_ANCHOR*100)return null;
+    const angle=q=>Math.atan2(q[1]-o[1],q[0]-o[0]),start=angle(a),middle=angle(p),end=angle(b),tau=2*Math.PI;
+    const positive=q=>(q%tau+tau)%tau,sweep=positive(middle-start)<=positive(end-start)?positive(end-start):positive(end-start)-tau;
+    if(Math.abs(sweep)<1e-12)return null;
+    return {curve:{o:o,r:r,start:start,sweep:sweep}};
+}
+function chooseCurved(ctx,p){
+    if(!ctx.curved||ctx.curve||ctx.line)return !!(ctx.curve||ctx.line);
+    const delta=sub(p,ctx.raw),length=Math.hypot(...delta);
+    if(length<.5)return false;
+    const motion=delta.map(x=>x/length);
+    let best=null,score=-1;
+    function admit(candidate){
+        if(!candidate)return;
+        let fit,t;
+        if(candidate.curve){t=nearestAngle(candidate.curve,ctx.raw,candidate.curve.start);fit=Math.abs(dot([-Math.sin(t),Math.cos(t)],motion));}
+        else fit=Math.abs(dot(candidate.line.d,motion));
+        if(fit>score+1e-10){score=fit;best={line:candidate.line??null,curve:candidate.curve??null,t:t};}
+    }
+    for(const pair of [[ctx.poles[0],ctx.poles[1]],[ctx.poles[2],ctx.poles[3]]]){
+        const onPole=distance(ctx.raw,pair[0])<1e-7||distance(ctx.raw,pair[1])<1e-7;
+        admit(poleCurve(pair[0],pair[1],onPole?p:ctx.raw,ctx.w,ctx.h));
+    }
+    if(ctx.poles.length===5){
+        const v=sub(ctx.raw,ctx.poles[4]),norm=Math.hypot(...v);
+        const radial=line(ctx.raw,norm>.5?v.map(x=>x/norm):motion,ctx.w,ctx.h);
+        if(radial){
+            // At the central point every outgoing direction is a legitimate
+            // radial line; prefer it on a tangent tie.
+            const fit=Math.abs(dot(radial.d,motion));
+            if(fit>=score-1e-10){best={line:radial,curve:null,t:undefined};score=fit;}
+        }
+    }
+    if(!best)return false;
+    ctx.line=best.line;ctx.curve=best.curve;ctx.t=best.t;return true;
+}
 function begin(spec,p,w,h){
     if(!spec||![2,3,4,5,7,8,9].includes(spec.mode)||![p[0],p[1],w,h].every(Number.isFinite)||w<=0||h<=0)return null;
     if([5,7].includes(spec.mode)){
@@ -132,6 +206,10 @@ function begin(spec,p,w,h){
         return {mode:9,w:w,h:h,raw:p.slice(),point:p.slice(),vanishing:[[spec.x*w,spec.y*h]],line:null};
     }
     if(spec.mode===8){
+        if(["four","five"].includes(spec.kind)){
+            if(!curvedCalibrationValue(spec.kind,spec.points,w,h)||p[0]<0||p[0]>w||p[1]<0||p[1]>h)return null;
+            return {mode:8,curved:true,w:w,h:h,raw:p.slice(),point:p.slice(),poles:spec.points.map(q=>documentPoint(q,w,h)),line:null,curve:null};
+        }
         if(!calibrationValue(8,spec.points,w,h))return null;
         return {mode:8,w:w,h:h,raw:p.slice(),point:p.slice(),vanishing:spec.points.map(q=>documentPoint(q,w,h)),line:null};
     }
@@ -151,6 +229,7 @@ function begin(spec,p,w,h){
 }
 function project(ctx,p){
     if(!ctx||!p.every(Number.isFinite))return p;
+    if(ctx.curved&&!chooseCurved(ctx,p))return ctx.point.slice();
     if(ctx.curve){
         const t=nearestAngle(ctx.curve,p,ctx.t);ctx.t=t;return curvePoint(ctx.curve.o,ctx.curve.r,t);
     }
@@ -173,14 +252,17 @@ function project(ctx,p){
     return ctx.line?projectLine(ctx.line,p):ctx.point.slice();
 }
 function projectPath(ctx,p){
+    if(ctx?.curved&&!chooseCurved(ctx,p))return [ctx.point.slice()];
     if(!ctx?.curve)return [project(ctx,p)];
     const before=ctx.t,end=project(ctx,p),after=ctx.t;
     const steps=Math.min(32,Math.max(1,Math.ceil(Math.abs(after-before)*Math.max(1,ctx.curve.r)/3)));
-    const out=[];
+    const out=[];let admitted=before;
     for(let i=1;i<=steps;i++){
-        const q=curvePoint(ctx.curve.o,ctx.curve.r,before+(after-before)*i/steps);
-        if(q[0]>=0&&q[1]>=0&&q[0]<=ctx.w&&q[1]<=ctx.h)out.push(q);
+        const at=before+(after-before)*i/steps,q=curvePoint(ctx.curve.o,ctx.curve.r,at);
+        if(q[0]>=0&&q[1]>=0&&q[0]<=ctx.w&&q[1]<=ctx.h){out.push(q);admitted=at;}
+        else if(ctx.curved)break; // never bridge an off-page arc with an on-page chord
     }
+    if(ctx.curved)ctx.t=admitted;
     return out;
 }
 function guideSegments(spec,w,h,rect,zoom){
@@ -189,7 +271,7 @@ function guideSegments(spec,w,h,rect,zoom){
     if(clip[0]>=clip[2]||clip[1]>=clip[3])return [];
     const origin=anchor(spec,w,h),out=[];
     function segment(a,b){const d=sub(b,a),bounds=lineBounds(a,d,clip);if(!bounds)return;const low=Math.max(0,bounds[0]),high=Math.min(1,bounds[1]);if(low<=high&&out.length<1024)out.push([pointOn(a,d,low),pointOn(a,d,high)]);}
-    function arc(o,r,start,sweep){
+    function arc(o,r,start,sweep,maxSegments){
         if(!Number.isFinite(r)||r<=0||!Number.isFinite(sweep)||Math.abs(sweep)<1e-12)return;
         // Find exact angular intervals intersecting the current document
         // viewport before tessellating. A huge circle centered off page can
@@ -208,12 +290,17 @@ function guideSegments(spec,w,h,rect,zoom){
             const q=(y-o[1])/r;if(Math.abs(q)<=1){const a=Math.asin(clamp(q,-1,1));cut(a);cut(Math.PI-a);}
         }
         cuts.sort((a,b)=>a-b);
-        const eps=Math.max(1e-7,r*Number.EPSILON*8);
-        for(let i=1;i<cuts.length&&out.length<1024;i++){
+        const eps=Math.max(1e-7,r*Number.EPSILON*8),spans=[];
+        for(let i=1;i<cuts.length;i++){
             const from=cuts[i-1],to=cuts[i];if(to-from<=1e-14)continue;
             const mid=curvePoint(o,r,start+sweep*(from+to)/2);
             if(mid[0]<clip[0]-eps||mid[0]>clip[2]+eps||mid[1]<clip[1]-eps||mid[1]>clip[3]+eps)continue;
-            const count=Math.min(128,Math.max(12,Math.ceil(Math.abs(sweep*(to-from))*Math.sqrt(Math.max(1,r*zoom)))));
+            spans.push([from,to]);
+        }
+        let remaining=maxSegments??1024;
+        for(let i=0;i<spans.length&&out.length<1024&&remaining>0;i++){
+            const [from,to]=spans[i],budget=maxSegments?Math.max(1,Math.floor(remaining/(spans.length-i))):128;
+            const count=Math.min(remaining,budget,Math.max(12,Math.ceil(Math.abs(sweep*(to-from))*Math.sqrt(Math.max(1,r*zoom)))));remaining-=count;
             let last=curvePoint(o,r,start+sweep*from);
             for(let j=1;j<=count&&out.length<1024;j++){
                 const q=curvePoint(o,r,start+sweep*(from+(to-from)*j/count));segment(last,q);last=q;
@@ -237,6 +324,32 @@ function guideSegments(spec,w,h,rect,zoom){
                 const y=o[1]+floor/(1+n*.25);
                 if((previous-y)*zoom<6)continue;
                 segment([0,y],[w,y]);previous=y;
+            }
+        }
+        return out;
+    }
+    if(spec.mode===8&&["four","five"].includes(spec.kind)){
+        const value=curvedCalibrationValue(spec.kind,spec.points,w,h);if(!value)return [];
+        const points=value.points.map(p=>documentPoint(p,w,h));
+        function poleFamily(a,b){
+            const u=sub(b,a),length=Math.hypot(...u),n=[-u[1]/length,u[0]/length],mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+            // Sample guide seeds against the entire page, never the moving
+            // viewport, so pan/zoom only clips/resamples the same curves.
+            const offsets=[[0,0],[w,0],[0,h],[w,h]].map(p=>dot(sub(p,mid),n));
+            const low=Math.min(...offsets),high=Math.max(...offsets),seeds=[];
+            for(let i=0;i<=8;i++)seeds.push(low+(high-low)*i/8);
+            if(!seeds.some(q=>Math.abs(q)<1e-8))seeds.push(0);
+            for(const offset of seeds){
+                const c=poleCurve(a,b,pointOn(mid,n,offset),w,h);if(!c)continue;
+                if(c.curve)arc(c.curve.o,c.curve.r,c.curve.start,c.curve.sweep,48);
+                else segment(pointOn(c.line.o,c.line.d,c.line.bounds[0]),pointOn(c.line.o,c.line.d,c.line.bounds[1]));
+            }
+        }
+        poleFamily(points[0],points[1]);poleFamily(points[2],points[3]);
+        if(points.length===5){
+            const vp=points[4];
+            for(let i=0;i<=12;i++){
+                const t=i/12;for(const end of [[w*t,0],[w*t,h],[0,h*t],[w,h*t]])if(distance(vp,end)>.5)segment(vp,end);
             }
         }
         return out;
@@ -277,4 +390,4 @@ function guideSegments(spec,w,h,rect,zoom){
     else for(let a=0;a<360;a+=spec.step)emit(origin,direction(a),true);
     return out;
 }
-if(typeof module!=="undefined")module.exports={calibrate,calibrationPoint,calibrationValue,tentativeCalibration,distinctPerspectivePoint,MAX_PERSPECTIVE_POINTS,MAX_ANCHOR,circleFit,begin,project,projectPath,guideSegments};
+if(typeof module!=="undefined")module.exports={calibrate,calibrationPoint,calibrationValue,curvedCalibrationValue,tentativeCalibration,tentativeCurvedCalibration,poleCurve,distinctPerspectivePoint,MAX_PERSPECTIVE_POINTS,MAX_ANCHOR,circleFit,begin,project,projectPath,guideSegments};

@@ -276,7 +276,16 @@ QtObject {
     property var snapGrid:LayoutPolicy.defaultSnapGrid()
     property var snapCalibration:null
     function resizeSnapDivision(key,value){const next=copy(snapRail);if(!Object.prototype.hasOwnProperty.call(next,key)||!Number.isFinite(value))return false;next[key]=Math.round(value);const admitted=LayoutPolicy.snapRail(next);if(!admitted)return false;snapRail=admitted;return true;}
-    function snapModeKey(mode){return ({2:"parallel",3:"hash",4:"radial",5:"circle",7:"arc",8:"perspective",9:"room"})[mode]??"";}
+    function snapModeKey(mode,kind=snapGrid.perspectiveKind){return mode===8?(kind==="four"?"curve4":kind==="five"?"curve5":"perspective"):({2:"parallel",3:"hash",4:"radial",5:"circle",7:"arc",9:"room"})[mode]??"";}
+    function selectSnapPerspectiveKind(kind){
+        if(snapGrid.mode!==8||!["straight","four","five"].includes(kind))return false;
+        if(kind===snapGrid.perspectiveKind)return true;
+        const armed=snapCalibration, next=copy(snapGrid);next.perspectiveKind=kind;
+        const admitted=LayoutPolicy.snapGrid(next);if(!admitted)return false;
+        snapCalibration=null;snapGrid=admitted;
+        if(armed&&armed.mode===8)return armSnap(8,armed.boardId);
+        return true;
+    }
     // Selection never authors calibration. All mode geometries already live
     // independently in the versioned layout receipt; Off only changes mode.
     function selectSnapMode(mode){
@@ -287,15 +296,24 @@ QtObject {
     }
     function armSnap(mode,boardId){
         const key=snapModeKey(mode);if(mode!==snapGrid.mode||!key||typeof boardId!=="string"||!boardId)return false;
-        const template=copy(snapGrid[key]);
-        snapCalibration={mode:mode,boardId:boardId,value:null,previewValue:template,template:template,ready:false,points:[],hover:null,count:mode===8?0:mode===7?3:mode===5?2:1};return true;
+        const template=copy(snapGrid[key]),kind=mode===8?snapGrid.perspectiveKind:"straight";
+        snapCalibration={mode:mode,kind:kind,boardId:boardId,value:null,previewValue:template,template:template,ready:false,points:[],hover:null,count:mode===8?(kind==="four"?4:kind==="five"?5:0):mode===7?3:mode===5?2:1};return true;
     }
     function updateSnapCalibration(boardId,x,y,w,h){
         const prior=snapCalibration;if(!prior||prior.boardId!==boardId)return false;
         const p=Snap.calibrationPoint(x,y,w,h);
         if(!p){
-            const preview=[5,7,8].includes(prior.mode)?Snap.tentativeCalibration(prior.mode,prior.points,null,prior.count,w,h,prior.template):prior.template;
+            const preview=prior.mode===8&&prior.kind!=="straight"?Snap.tentativeCurvedCalibration(prior.kind,prior.points,null,w,h,prior.template):
+                [5,7,8].includes(prior.mode)?Snap.tentativeCalibration(prior.mode,prior.points,null,prior.count,w,h,prior.template):prior.template;
             snapCalibration=Object.assign({},prior,{hover:null,value:null,previewValue:preview,ready:false});return false;
+        }
+        if(prior.mode===8&&prior.kind!=="straight"){
+            const points=prior.points.concat([p]),distinct=Snap.distinctPerspectivePoint(prior.points,p,w,h);
+            const value=Snap.curvedCalibrationValue(prior.kind,points,w,h);
+            const ready=distinct&&(points.length===prior.count?!!value:
+                points.length===4?!!Snap.curvedCalibrationValue("four",points,w,h):true);
+            const preview=Snap.tentativeCurvedCalibration(prior.kind,prior.points,p,w,h,prior.template);
+            snapCalibration=Object.assign({},prior,{hover:p,value:value,previewValue:preview,ready:ready});return ready;
         }
         if(prior.mode===8){
             const ready=Snap.distinctPerspectivePoint(prior.points,p,w,h);
@@ -313,28 +331,28 @@ QtObject {
         snapCalibration=Object.assign({},prior,{hover:p,value:v,previewValue:v,ready:!!v});return !!v;
     }
     function acceptSnapValue(q,value){
-        const next=copy(snapGrid);next.mode=q.mode;next[snapModeKey(q.mode)]=value;
+        const next=copy(snapGrid);next.mode=q.mode;next[snapModeKey(q.mode,q.kind)]=value;
         const v=LayoutPolicy.snapGrid(next);if(!v)return false;
         const receipt=snapshotLayout();receipt.snapGrid=v;if(!LayoutPolicy.encode(receipt))return false;
         snapGrid=v;snapCalibration=null;return true;
     }
     function commitSnapCalibration(boardId){
         const q=snapCalibration;if(!q||!q.ready||q.boardId!==boardId)return false;
-        if(q.mode===8||([5,7].includes(q.mode)&&q.points.length+1<q.count)){
+        if((q.mode===8&&q.kind==="straight")||([5,7,8].includes(q.mode)&&q.points.length+1<q.count)){
             snapCalibration=Object.assign({},q,{points:q.points.concat([q.hover]),hover:null,ready:false,value:null});return true;
         }
         if(!q.value)return false;
         return acceptSnapValue(q,q.value);
     }
     function finishSnapPerspective(boardId,w,h){
-        const q=snapCalibration;if(!q||q.mode!==8||q.boardId!==boardId||!q.hover)return false;
+        const q=snapCalibration;if(!q||q.mode!==8||q.kind!=="straight"||q.boardId!==boardId||!q.hover)return false;
         // The first release of a double click already staged its point.
         // Never append the second click, even if its sub-pixel location differs.
         const value=Snap.calibrationValue(8,q.points,w,h);
         return !!value&&acceptSnapValue(q,value);
     }
     function cancelSnapCalibration(){if(!snapCalibration)return false;snapCalibration=null;return true;}
-    function snapSpec(boardId,preview=false){const q=snapCalibration;if(preview&&q&&q.boardId===boardId)return Object.assign({mode:q.mode,calibrationPoints:q.points.concat(q.hover?[q.hover]:[])},q.previewValue??{});const key=snapModeKey(snapGrid.mode);return key?Object.assign({mode:snapGrid.mode},snapGrid[key]):null;}
+    function snapSpec(boardId,preview=false){const q=snapCalibration;if(preview&&q&&q.boardId===boardId)return Object.assign({mode:q.mode,kind:q.kind,calibrationPoints:q.points.concat(q.hover?[q.hover]:[])},q.previewValue??{});const key=snapModeKey(snapGrid.mode);return key?Object.assign({mode:snapGrid.mode,kind:snapGrid.mode===8?snapGrid.perspectiveKind:"straight"},snapGrid[key]):null;}
     property var placements:defaultPlacements()
     property var visibility:defaultVisibility()
     property var extents:defaultExtents()

@@ -14,6 +14,7 @@ import "../../services/notifications/NotificationGroupMedia.js" as GroupMedia
 import "../../services/notifications/WeatherNotificationPresentation.js" as WeatherPresentation
 import "../../services/notifications/EmailNotificationActions.js" as EmailNotificationActions
 import "../ApolloMixerSizePolicy.js" as CustomSize
+import ".." as Widgets
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
 
@@ -60,6 +61,8 @@ PanelWindow {
     }
 
     property bool menuOpen: false
+    property var geometryStore:null
+    readonly property alias placementOwner:placement
     property var weatherReportOwner:null
     property var solarReportOwner:null
     readonly property bool reportOwnersAvailable:!!weatherReportOwner||!!solarReportOwner
@@ -143,9 +146,11 @@ PanelWindow {
         return index >= 0 && requestWidthTick(CustomSize.stops[index]);
     }
     function requestWidthTick(tick) {
-        if (!menuOpen || !CustomSize.validTick(tick) || tick === widthTick) return false;
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || !CustomSize.validTick(tick) || tick === widthTick) return false;
+        const anchor=placement.custom&&!placement.positionLocked?margins.right:null;
         widthChosen = true;
         widthTick = tick;
+        if(anchor!==null&&placement.movable&&screen){const right=Math.min(anchor,Math.max(0,screen.width-implicitWidth));placement.request(screen.name,screen.width-implicitWidth-right,panelTopMargin);}
         if (widthSettingsReady && widthSettingsPath) widthSave.restart();
         return true;
     }
@@ -567,11 +572,22 @@ PanelWindow {
         right: true
     }
 
+    Widgets.ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"notifications";geometryStore:root.geometryStore;outputScreen:root.screen;open:root.menuOpen
+        movable:root.widthTick!==100&&root.widthSettingsReady
+        retainPlacement:root.widthTick!==100
+        footprint:({width:root.implicitWidth,height:root.height})
+        usableArea:root.screen?({x:0,y:root.panelTopMargin,width:root.screen.width,height:root.height}):null
+        defaultOrigin:Qt.point((root.screen?.width??2560)-root.implicitWidth-root.panelRightMargin,root.panelTopMargin)
+        // Existing notifications-hub-width.json remains sole width writer.
+        allowedLevels:["local-width-owner"];storedLevel:"local-width-owner";restoreLevel:level=>level==="local-width-owner"
+    }
     margins {
         top: root.panelTopMargin
         bottom: root.panelBottomMargin
         left: root.panelLeftMargin
-        right: root.panelRightMargin
+        right: placement.custom?Math.max(0,(root.screen?.width??0)-root.implicitWidth-placement.left):root.panelRightMargin
     }
 
     exclusiveZone: 0
@@ -1623,6 +1639,20 @@ PanelWindow {
                 onManagedResizeProgressRequested: tick => root.requestWidthTick(tick)
                 sizeOptions: root.managedWidthIds.map(level => ({ id: level, label: level.toUpperCase() }))
                 onManagedSizeRequested: level => root.requestWindowWidth(level)
+                geometryReady:placement.ready
+                positionSupported:placement.movable
+                geometryOutputName:root.screen?root.screen.name:""
+                geometryOutput:placement.output;geometryArea:placement.usableArea;geometryFootprint:placement.footprint
+                managedTitlePosition:placement.titleMargins;managedTitleDragObjectName:"notificationsPositionDrag"
+                managedTitleDragSubmit:(operation,args)=>placement.submit(operation,args)
+                positionCustom:placement.custom;positionReadout:placement.custom?"CUSTOM":"DOCK DEFAULT"
+                lockSupported:true;positionLocked:placement.positionLocked;dimensionLocked:placement.dimensionLocked
+                onManagedPositionRequested:(output,x,y)=>placement.request(output,x,y)
+                onManagedPositionResetRequested:placement.reset()
+                onManagedLocksRequested:(position,dimensions)=>placement.locks(position,dimensions)
+                persistenceSupported:!!root.geometryStore;persistenceAvailable:placement.saveAvailable
+                persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
+                onManagedGeometrySaveRequested:replace=>placement.save(replace)
                 managedCloseBlackBacking: true
                 managedCloseAccessibleName: "Close Notifications Hub"
                 onManagedCloseRequested: root.close()

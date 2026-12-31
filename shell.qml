@@ -1798,6 +1798,8 @@ PanelWindow {
             }
             NetworkW {
                 id: sharedNetworkWindow
+                geometryStore:widgetGeometryStore
+                TesseractBackend.SpatialWidgetRegistration {registry:sharedWidgetRegistry;owner:sharedNetworkWindow;widgetId:"network";displayName:"NETWORK"}
                 screen:shellRoot.screen
                 networkSource:sharedNetworkDock
             }
@@ -2076,6 +2078,7 @@ PanelWindow {
 
             NotificationsHubW {
                 id: notificationsHubWindow
+                geometryStore: widgetGeometryStore
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
                     owner: notificationsHubWindow

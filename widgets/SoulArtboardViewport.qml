@@ -5,6 +5,7 @@ import "../components"
 import "SoulTransparencyPaint.js" as Guide
 import "SoulViewGeometry.js" as ViewGeometry
 import "SoulSnapGeometry.js" as Snap
+import "CreationStationPickerIcons.js" as PickerIcons
 import "SoulShortcutPolicy.js" as Shortcuts
 import "SoulArtworkSamplePolicy.js" as Sample
 import "SoulSparseRegionPolicy.js" as Sparse
@@ -636,23 +637,33 @@ Flickable{
         readonly property var spec:board?view.snapSpec(board,true):null
         readonly property var points:{
             if(!spec)return [];
-            let points=spec.calibrationPoints??spec.points??(Number.isFinite(spec.x)&&Number.isFinite(spec.y)?[[spec.x,spec.y]]:[]);
+            let points=Snap.anchorPoints(spec).map(p=>({point:p,computed:false}));
             if(spec.mode===6&&board){
                 const w=view.doc.boardWidth(board),h=view.doc.boardHeight(board),vp=Snap.vanishingIntersection(spec.points,w,h);
-                if(vp)points=points.concat([[vp[0]/w,vp[1]/h]]);
+                if(vp)points=points.concat([{point:[vp[0]/w,vp[1]/h],computed:true}]);
             }
-            return points.filter(p=>p[0]<0||p[0]>1||p[1]<0||p[1]>1);
+            return points.filter(a=>a.point[0]<0||a.point[0]>1||a.point[1]<0||a.point[1]>1);
         }
         Repeater {
             model:snapOffpage.points
-            Rectangle {
+            Item {
+                id:anchor
                 required property var modelData
                 required property int index
                 objectName:"soulSnapOffpageAnchor_"+index
-                enabled:false;width:7;height:7;radius:width/2
-                color:view.drawingTools?.snapCalibration?Colors.orange:Colors.cyan
-                readonly property point screenPoint:snapOffpage.board?view.screenAt(snapOffpage.board.x+modelData[0]*view.doc.boardWidth(snapOffpage.board),snapOffpage.board.y+modelData[1]*view.doc.boardHeight(snapOffpage.board)):Qt.point(-100,-100)
+                enabled:false;width:modelData.computed?7:8;height:width
+                readonly property bool computed:modelData.computed
+                readonly property color color:computed?(view.drawingTools?.snapCalibration?Colors.orange:Colors.cyan):Colors.magenta
+                readonly property point screenPoint:snapOffpage.board?view.screenAt(snapOffpage.board.x+modelData.point[0]*view.doc.boardWidth(snapOffpage.board),snapOffpage.board.y+modelData.point[1]*view.doc.boardHeight(snapOffpage.board)):Qt.point(-100,-100)
                 x:screenPoint.x-width/2;y:screenPoint.y-height/2
+                // A calculated intersection is not a user-placed reference.
+                Rectangle{anchors.fill:parent;visible:anchor.computed;radius:width/2;color:anchor.color}
+                Canvas{
+                    anchors.fill:parent;visible:!anchor.computed;renderTarget:Canvas.Image
+                    onAvailableChanged:if(available)requestPaint()
+                    onWidthChanged:requestPaint();onHeightChanged:requestPaint()
+                    onPaint:{const c=getContext("2d");c.reset();c.clearRect(0,0,width,height);if(visible)PickerIcons.fillSolarStar(c,width/2,height/2,width/2,anchor.color)}
+                }
             }
         }
     }

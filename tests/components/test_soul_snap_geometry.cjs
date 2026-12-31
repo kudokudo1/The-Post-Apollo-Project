@@ -126,3 +126,10 @@ assert.equal(S.projectedSegment(cam,[0,0,-100],[1,0,-100],page),null);
 const d3=S.perspectiveDirections(rig3,300,300,[100,170]);assert.equal(d3.length,3);
 const sc3=S.begin({mode:10,...rig3},[100,170],300,300),axis3=d3[0],q3=S.project(sc3,[100+axis3[0]*50,170+axis3[1]*50+1]);close((q3[0]-100)*axis3[1]-(q3[1]-170)*axis3[0],0);assert.ok(S.perspectiveSegments({...rig3,x:-.1,y:1.1,distance:2},300,300,page).flat(2).every(Number.isFinite));
 console.log("SOUL_3D_PERSPECTIVE_GEOMETRY_PASS actual pinhole foreshortening, near clip, pose and axis snap");
+
+// Actual authored point set excludes generated provisional and derived intersections.
+assert.deepEqual(S.anchorPoints({mode:5,calibrationPoints:[[.2,.3]],points:[[.2,.3],[.6,.5]]}),[[.2,.3]]);
+assert.deepEqual(S.anchorPoints({mode:8,calibrationPoints:[],points:[[.5,.5]]}),[]);
+assert.deepEqual(S.anchorPoints({mode:4,x:-.2,y:.5}),[[-.2,.5]]);
+assert.deepEqual(S.anchorPoints({mode:2,angle:45,spacing:20}),[]);
+assert.deepEqual(S.anchorPoints({mode:6,points:[[0,0],[.2,.2],[1,0],[.8,.2]]}),[[0,0],[.2,.2],[1,0],[.8,.2]]);

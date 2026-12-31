@@ -16,7 +16,7 @@ ShellRoot{
             if(r.action!=="read-type"){h.fail("unexpected mutation or editor request "+r.action);return;}
             h.reads++;
             const k=r.type,i=h.modeIds.indexOf(k),plugin=i<7?"openconnect":i===7?"openvpn":i===8?"ssh":"vpnc",protocol=i<7?k.substring(4):"";
-            done({ok:true,type:k,devices:[],savedProfiles:[{id:"fixture-"+k,name:"Saved "+k,nativeType:plugin,active:i===2}],plugin:{plugin:plugin,protocol:protocol,installed:i!==8,protocolAvailable:i!==8&&i!==6,editorPresent:i!==8},unclassifiedCount:i<7?1:0});
+            done({ok:true,type:k,devices:[],savedProfiles:[{id:"fixture-"+k,name:"Saved "+k,nativeType:plugin,active:i===2,editable:i!==2&&i!==6&&i!==8,path:"/org/freedesktop/NetworkManager/Settings/"+String(i+1),owner:":1.23",version:"7"}],plugin:{plugin:plugin,protocol:protocol,installed:i!==8,protocolAvailable:i!==8&&i!==6,editorPresent:i!==8},unclassifiedCount:i<7?1:0});
         }
     }
     NetworkW{id:window;screen:Quickshell.screens[0];networkSource:source;profileTransport:fixture;menuOpen:true}
@@ -47,7 +47,7 @@ ShellRoot{
         if(h.stage===3){
             const k=h.modeIds[h.index],p=get("networkExtraProfile_0"),s=get("networkVpnPluginStatus");if(!p||!s||window.selectedMode!==k)return;
             const status=h.index===8?"PLUGIN NOT INSTALLED OR UNAVAILABLE":h.index===6?"PLUGIN INSTALLED // PROTOCOL UNAVAILABLE":"PLUGIN INSTALLED // ";
-            if(!h.check(s.text.startsWith(status)&&p.text.startsWith("Saved "+k+" // ")&&h.reads===h.index+1&&!get("networkExtraProfileGear_0")&&!get("networkSavedProfiles")&&get("networkModeStatus").text==="1 SAVED PROFILE(S)","actual typed plugin state and passive saved profile; no fake devices "+k))return;
+            if(!h.check(s.text.startsWith(status)&&p.text.startsWith("Saved "+k+" // ")&&h.reads===h.index+1&&!!get("networkExtraProfileGear_0")===(h.index!==2&&h.index!==6&&h.index!==8)&&get("networkAddProfile")?.interactive===(h.index!==6&&h.index!==8)&&!get("networkSavedProfiles")&&get("networkModeStatus").text==="1 SAVED PROFILE(S)","actual typed plugin state, admitted edit/add and no fake devices "+k))return;
             if(h.index===0||h.index===2||h.index===9){h.capturing=true;h.get("networkWindowFrame").grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/network-"+k+".png");h.capturing=false;h.stage=4;});return;}
             h.stage=4;return;
         }

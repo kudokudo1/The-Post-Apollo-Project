@@ -139,10 +139,12 @@ EXTRA_DEVICE_TYPES={"infiniband":int(NM.DeviceType.INFINIBAND),"mobile":int(NM.D
                     "wireguard":int(NM.DeviceType.WIREGUARD)}
 def vpn_profile_inventory(request,backend,paths,active):
     require(set(request)=={"action","type"} and type(request["type"]) is str and request["type"] in vpn_read.MODES,"INVALID VPN INVENTORY REQUEST")
-    mode=request["type"];rows=[];unclassified=0
+    mode=request["type"];rows=[];unclassified=0;receipts=trash_rows(backend);counts={}
     for path in paths:
         data,version=backend.read(path,active)
         c=data.get("connection",{})
+        uid=value(c,"uuid")
+        if isinstance(uid,str):counts[uid]=counts.get(uid,0)+1
         if value(c,"type")!="vpn":continue
         group=data.get("vpn",{})
         # Only service type and the plugin's exact protocol discriminator
@@ -153,10 +155,12 @@ def vpn_profile_inventory(request,backend,paths,active):
         if classified!=mode:continue
         uid=value(c,"uuid")
         require(type(uid) is str and UUID.fullmatch(uid),"INVALID VPN PROFILE ID")
-        rows.append({"id":uid,"name":label(value(c,"id","")),"nativeType":vpn_read.MODES[mode][0],"active":path in active})
+        if marker(data) or uid in receipts:continue
+        rows.append({"id":uid,"path":path,"owner":backend.owner,"version":str(version),"name":label(value(c,"id","")),"nativeType":vpn_read.MODES[mode][0],"active":path in active})
     rows.sort(key=lambda row:(not row["active"],row["name"].casefold(),row["id"]))
     capability=getattr(backend,"vpn_capability",vpn_read.capabilities)(mode)
-    return {"ok":True,"type":mode,"devices":[],"savedProfiles":rows,"plugin":capability,"unclassifiedCount":unclassified,"notice":"READ-ONLY VPN PROFILE INVENTORY"}
+    for row in rows:row["editable"]=not row["active"] and capability["editorPresent"] and capability["protocolAvailable"] and counts[row["id"]]==1
+    return {"ok":True,"type":mode,"devices":[],"savedProfiles":rows,"plugin":capability,"unclassifiedCount":unclassified,"notice":"NETWORKMANAGER VPN INVENTORY"}
 def last_used_inventory(request,backend,paths,active):
     require(set(request)=={"action","type"} and request["type"]=="last-used","INVALID LAST USED REQUEST")
     receipts=trash_rows(backend);rows=[];counts={};trash_excluded=0;no_time=0
@@ -181,7 +185,14 @@ def last_used_inventory(request,backend,paths,active):
                      "nativeType":native if native in PROFILE_TYPES or any(native in types for types in EXTRA_PROFILE_TYPES.values()) or native=="vpn" else "other",
                      "modeId":mode,"profileType":profile_type,"timestamp":stamp,"active":path in active})
     rows.sort(key=lambda row:(-row["timestamp"],row["id"],row["path"]))
-    for row in rows:row["editable"]=bool(row["profileType"] and counts[row["id"]]==1)
+    vpn_caps={}
+    for row in rows:
+        if row["modeId"] in vpn_read.MODES:
+            mode=row["modeId"]
+            if mode not in vpn_caps:vpn_caps[mode]=getattr(backend,"vpn_capability",vpn_read.capabilities)(mode)
+            caps=vpn_caps[mode]
+            row["editable"]=bool(not row["active"] and counts[row["id"]]==1 and caps["editorPresent"] and caps["protocolAvailable"])
+        else:row["editable"]=bool(row["profileType"] and counts[row["id"]]==1)
     return {"ok":True,"type":"last-used","devices":[],"savedProfiles":rows,"trashExcludedCount":trash_excluded,
             "unavailableTimeCount":no_time,"notice":"LAST USED // ACTUAL NETWORKMANAGER TIMESTAMP"}
 def extra_inventory(request,backend,paths,active):

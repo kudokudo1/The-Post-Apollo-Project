@@ -33,8 +33,11 @@ PanelWindow {
     property string selectedMode:"wifi"
     property bool savedProfilesMode:false
     property bool creationMode:false
-    readonly property bool creationSupported:["infiniband","mobile","dsl","bond","bridge","ip-tunnel","macsec","team","vlan","wireguard"].includes(selectedMode)
-    function openCreate(){if(!menuOpen||savedProfilesMode||profiles.busy||profiles.outcomeUnknown||!creationSupported)return false;clearBurn();clearInfo();profileContext=null;creationMode=true;savedProfilesMode=true;return true}
+    property bool vpnImportBusy:false
+    readonly property bool vpnEditorReady:vpnMode&&extraReceipt?.plugin?.protocolAvailable===true&&extraReceipt?.plugin?.editorPresent===true&&!vpnEditor.hold&&!vpnEditor.busy&&!vpnImportBusy
+    NetworkVpnEditorSession{id:vpnEditor;onSaved:mode=>{if(root.menuOpen&&root.extraType)extraRefreshTimer.restart()}}
+    readonly property bool creationSupported:vpnEditorReady||["infiniband","mobile","dsl","bond","bridge","ip-tunnel","macsec","team","vlan","wireguard"].includes(selectedMode)
+    function openCreate(){if(!menuOpen||savedProfilesMode||profiles.busy||profiles.outcomeUnknown||!creationSupported)return false;clearBurn();clearInfo();profileContext=null;if(vpnMode)return vpnEditor.begin(selectedMode,null);creationMode=true;savedProfilesMode=true;return true}
     property var profileContext:null
     property var infoRecord:null
     property var infoTarget:null
@@ -121,12 +124,17 @@ PanelWindow {
     readonly property bool extraType:modes.some(m=>m.id===selectedMode)&&!["bluetooth","wifi","ethernet"].includes(selectedMode)
     readonly property bool extraProfileEditable:["infiniband","dsl","bridge","bond","ip-tunnel","vlan","macsec","mobile","team","wireguard"].includes(selectedMode)
     function canEditExtraProfile(row){
+        if(vpnMode||lastUsedMode&&String(row?.modeId??"").startsWith("vpn-")){
+            return row?.editable===true&&!row.active&&!vpnEditor.busy&&!vpnEditor.hold&&!vpnImportBusy&&typeof row.path==="string"&&typeof row.owner==="string"&&typeof row.version==="string"&&(extraReceipt?.savedProfiles??[]).filter(r=>r.id===row.id).length===1;
+        }
         if(lastUsedMode)return row?.editable===true&&typeof row.profileType==="string"&&row.profileType.length>0&&typeof row.id==="string"&&typeof row.path==="string"&&typeof row.owner==="string"&&(extraReceipt?.savedProfiles??[]).filter(r=>r.id===row.id).length===1;
         return extraProfileEditable&&(selectedMode==="mobile"?["gsm","cdma"].includes(row?.nativeType):row?.nativeType===(selectedMode==="dsl"?"pppoe":selectedMode))&&typeof row.id==="string"&&(extraReceipt?.savedProfiles??[]).filter(r=>r.id===row.id).length===1;
     }
     function openExtraProfile(row){
         if(!menuOpen||savedProfilesMode||profiles.busy||!canEditExtraProfile(row))return false;
         clearBurn();
+        if(vpnMode||lastUsedMode&&String(row?.modeId??"").startsWith("vpn-"))
+            return vpnEditor.begin(vpnMode?selectedMode:row.modeId,{id:row.id,path:row.path,owner:row.owner,version:row.version});
         recentGearType=lastUsedMode?row.profileType:"";
         profileContext=lastUsedMode?{ids:[row.id],title:ReadPolicy.safeObservedName(row.name),receipt:{id:row.id,path:row.path,owner:row.owner}}:{ids:[row.id],title:ReadPolicy.safeObservedName(row.name)};
         savedProfilesMode=true;return true;
@@ -410,14 +418,14 @@ PanelWindow {
     }
     exclusiveZone:0
     color:"transparent";surfaceFormat.opaque:false
-    visible:true;focusable:menuOpen
-    WlrLayershell.keyboardFocus:menuOpen?WlrKeyboardFocus.OnDemand:WlrKeyboardFocus.None
-    mask:Region{x:frame.x;y:frame.y;width:menuOpen?frame.width:0;height:menuOpen?frame.height:0}
+    visible:true;focusable:menuOpen&&!vpnEditor.busy
+    WlrLayershell.keyboardFocus:menuOpen&&!vpnEditor.busy?WlrKeyboardFocus.OnDemand:WlrKeyboardFocus.None
+    mask:Region{x:frame.x;y:frame.y;width:menuOpen&&!vpnEditor.busy?frame.width:0;height:menuOpen&&!vpnEditor.busy?frame.height:0}
     WindowPanelFrame{
         id:frame;objectName:"networkWindowFrame"
         anchors.fill:parent;anchors.margins:root.gutter
         anchors.topMargin:root.frameTopInset;anchors.bottomMargin:root.bottomScreenGap
-        visible:root.menuOpen;focus:root.menuOpen
+        visible:root.menuOpen&&!vpnEditor.busy;focus:root.menuOpen&&!vpnEditor.busy
         fillColor:Colors.black;fillOpacity:.96;borderColor:Colors.cyan
         managed:true;widgetName:"NETWORK";widgetHeading:"NETWORK // "+root.currentLabel
         managedHeadingColor:root.currentHeadingInk
@@ -535,7 +543,9 @@ PanelWindow {
                     }
                     NetworkVpnImportAction {
                         width: parent.width
-                        available: root.menuOpen && !profiles.busy
+                        available: root.menuOpen && !profiles.busy && !vpnEditor.busy
+                        onBusyChanged:root.vpnImportBusy=busy
+                        Component.onDestruction:root.vpnImportBusy=false
                         onSaved: if(root.extraType && !root.savedProfilesMode)extraRefreshTimer.restart()
                     }
                     }
@@ -563,7 +573,7 @@ PanelWindow {
                         }
                         NetworkHashText{
                             width:parent.width;font.pixelSize:10;color:Colors.cyan
-                            text:root.extraType?(root.lastUsedMode?"ACTUAL LAST ACTIVATION // NO AUTOMATIC CONNECT":root.extraProfileEditable?"SAVED PROFILE EDITING // NO LINK ACTIVATION":"READ-ONLY // NO CONNECT OR PROFILE EDIT"):root.selectedMode==="wifi"?"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,!!root.networkSource.wifiObservedActive):root.selectedMode==="ethernet"?"LINK "+ReadPolicy.speedLabel(root.networkSource.ethernetObservedMbps,root.networkSource.ethernetSampleKnown&&(root.networkSource.ethernetCarrierKnown===true?root.networkSource.ethernetObservedCarrier:root.networkSource.ethernetObservedConnected)):(root.bluetoothAdapters.some(a=>a.discovering===true)?"DISCOVERY ACTIVE // OBSERVING":"PASSIVE OBSERVATION // NO DISCOVERY REQUEST")
+                            text:root.extraType?(root.lastUsedMode?"ACTUAL LAST ACTIVATION // NO AUTOMATIC CONNECT":root.extraProfileEditable||root.vpnMode?"SAVED PROFILE EDITING // NO LINK ACTIVATION":"READ-ONLY // NO CONNECT OR PROFILE EDIT"):root.selectedMode==="wifi"?"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,!!root.networkSource.wifiObservedActive):root.selectedMode==="ethernet"?"LINK "+ReadPolicy.speedLabel(root.networkSource.ethernetObservedMbps,root.networkSource.ethernetSampleKnown&&(root.networkSource.ethernetCarrierKnown===true?root.networkSource.ethernetObservedCarrier:root.networkSource.ethernetObservedConnected)):(root.bluetoothAdapters.some(a=>a.discovering===true)?"DISCOVERY ACTIVE // OBSERVING":"PASSIVE OBSERVATION // NO DISCOVERY REQUEST")
                             elide:Text.ElideRight
                         }
                         Row{
@@ -601,7 +611,7 @@ PanelWindow {
                                 onTriggered:{root.actionNotice="";root.wifiActions.requestRadio(!root.wifiActions.radioEnabled)}
                             }
                         }
-                        ModeButton{objectName:"networkAddProfile";width:parent.width;height:visible?28:0;visible:root.creationSupported&&!root.savedProfilesMode;textOnly:true;bordered:true;labelText:"ADD NETWORK";interactive:root.creationSupported&&!profiles.busy&&!profiles.outcomeUnknown;opacity:interactive?1:.45;onTriggered:root.openCreate()}
+                        ModeButton{objectName:"networkAddProfile";width:parent.width;height:visible?28:0;visible:(root.creationSupported||root.vpnMode)&&!root.savedProfilesMode;textOnly:true;bordered:true;labelText:"ADD NETWORK";interactive:root.creationSupported&&!profiles.busy&&!profiles.outcomeUnknown;opacity:interactive?1:.45;onTriggered:root.openCreate()}
                         NetworkHashText{width:parent.width;visible:!root.savedProfilesMode&&root.selectedMode==="wifi"&&!!root.wifiActions&&(!!root.wifiActions.scanNotice||!!root.wifiActions.radioNotice)
                             text:[root.wifiActions?.scanNotice,root.wifiActions?.radioNotice].filter(s=>!!s).join(" // ");font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
                         Rectangle{width:parent.width;height:1;color:Colors.cyan;opacity:.55}
@@ -837,6 +847,7 @@ PanelWindow {
                             id:extraView;objectName:"networkExtraTypeInventory";anchors.fill:parent;anchors.rightMargin:extraBar.visible?extraBar.reservedExtent:0
                             visible:root.extraType&&!root.savedProfilesMode;clip:true;contentWidth:width;contentHeight:extraRows.implicitHeight;boundsBehavior:Flickable.StopAtBounds
                             Column{id:extraRows;width:extraView.width;spacing:5
+                                NetworkHashText{objectName:"networkVpnEditorStatus";width:parent.width;visible:(root.vpnMode||root.lastUsedMode)&&vpnEditor.status.length>0;text:vpnEditor.status;font.pixelSize:10;color:vpnEditor.hold?Colors.orange:Colors.cyan;wrapMode:Text.Wrap}
                                 NetworkHashText{width:parent.width;visible:root.vpnMode;text:"NETWORKMANAGER VPN PLUGIN";font.pixelSize:10;color:Colors.cyan}
                                 NetworkHashText{objectName:"networkVpnPluginStatus";width:parent.width;visible:root.vpnMode&&!!root.extraReceipt;text:!root.extraReceipt?.plugin?.installed?"PLUGIN NOT INSTALLED OR UNAVAILABLE":!root.extraReceipt.plugin.protocolAvailable?"PLUGIN INSTALLED // PROTOCOL UNAVAILABLE":"PLUGIN INSTALLED // "+(root.extraReceipt.plugin.protocol||root.extraReceipt.plugin.plugin).toUpperCase()+" AVAILABLE";font.pixelSize:10;color:root.extraReceipt?.plugin?.protocolAvailable?Colors.white:Colors.yellow;wrapMode:Text.Wrap}
                                 NetworkHashText{width:parent.width;visible:root.vpnMode&&Number(root.extraReceipt?.unclassifiedCount??0)>0;text:String(root.extraReceipt?.unclassifiedCount??0)+" UNCLASSIFIED OPENCONNECT PROFILE(S) // NOT MISLABELED";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
@@ -874,7 +885,7 @@ PanelWindow {
                                     spacing:3
                         NetworkHashText{
                             objectName:"networkActionNotice"
-                            width:parent.width;text:root.extraType?(root.lastUsedMode?"ACTUAL USE HISTORY // GEAR WHERE SUPPORTED":root.extraProfileEditable?"PROFILE SETTINGS APPLY NEXT CONNECTION // NO ACTIVATION":"INVENTORY ONLY // NO CONNECTION CHANGES"):root.actionNotice||(root.selectedMode==="wifi"&&root.wifiActions?.status?root.wifiActions.status:"")|| (root.selectedMode==="bluetooth"?"ONLY ALREADY-PAIRED DEVICES CAN CONNECT HERE.":"SELECT A NETWORK FOR INFORMATION. CONNECT AND FORGET ARE SEPARATE ACTIONS.")
+                            width:parent.width;text:root.extraType?(root.lastUsedMode?"ACTUAL USE HISTORY // GEAR WHERE SUPPORTED":root.extraProfileEditable||root.vpnMode?"PROFILE SETTINGS APPLY NEXT CONNECTION // NO ACTIVATION":"INVENTORY ONLY // NO CONNECTION CHANGES"):root.actionNotice||(root.selectedMode==="wifi"&&root.wifiActions?.status?root.wifiActions.status:"")|| (root.selectedMode==="bluetooth"?"ONLY ALREADY-PAIRED DEVICES CAN CONNECT HERE.":"SELECT A NETWORK FOR INFORMATION. CONNECT AND FORGET ARE SEPARATE ACTIONS.")
                             font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap;elide:Text.ElideRight
                         }
                         ModeButton{objectName:"networkExtraRefresh";width:parent.width;height:30;visible:root.extraType&&!root.savedProfilesMode;textOnly:true;bordered:true;labelText:"REFRESH";labelFontSize:10;interactive:!profiles.busy;onTriggered:root.refreshExtraType()}

@@ -1,0 +1,63 @@
+import QtQuick
+import QtTest
+import Quickshell
+import Quickshell.Networking as NM
+import "widgets"
+import "modules" as Modules
+ShellRoot{
+    id:h
+    property int stage:0
+    property int ticks:0
+    property int connects:0
+    property real firstPulse:1
+    property real mediumWidth:0
+    property bool capturing:false
+    function capture(item,name,next){capturing=true;item.grabToImage(img=>{if(!img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png")){h.check(false,"actual satellite raster capture");return;}capturing=false;h.stage=next;});}
+    TestEvent{id:pointer}
+    QtObject{id:backend;property bool wifiEnabled:true;property bool wifiHardwareEnabled:true}
+    QtObject{id:device;property string name:"fixturewifi";property bool scannerEnabled:false;onScannerEnabledChanged:source.wifiObservedNetworks=scannerEnabled?[a,b,c,d]:[a,b,c]}
+    component N:QtObject{
+        required property string name
+        property var device:h.dev
+        property bool known:true
+        property bool connected:false
+        property bool stateChanging:false
+        property real signalStrength:.6
+        property int security:NM.WifiSecurityType.Open
+        signal connectionFailed(int reason)
+        function connect(){h.connects++;stateChanging=true}
+        function disconnect(){connected=false}
+    }
+    readonly property var dev:device
+    N{id:a;name:"Fixture medium"}
+    N{id:b;name:"Fixture zero";signalStrength:0}
+    N{id:c;name:"Fixture unknown";signalStrength:NaN}
+    N{id:d;name:"Fixture last seen";signalStrength:.62;known:false}
+    Modules.NetworkWifiActions{id:owner;backend:backend;device:device;networks:source.wifiObservedNetworks;contextActive:network.menuOpen&&network.selectedMode==="wifi"}
+    QtObject{id:source;property var wifiActions:owner;property var wifiObservedDevice:device;property var wifiObservedNetworks:[a,b,c,d];property bool wifiObservedEnabled:true;property var wifiObservedActive:a.connected?a:null;property real observedWifiLinkMbps:144;property var wiredObservedDevices:[];property bool ethernetSampleKnown:true;property bool ethernetObservedConnected:false;property string ethernetObservedName:"";property real ethernetObservedMbps:-1;function requestWifiNetwork(n){return owner.request(n)}}
+    NetworkW{id:network;screen:Quickshell.screens[0];networkSource:source;menuOpen:true}
+    function find(i,n){if(!i)return null;if(i.objectName===n&&i.visible)return i;for(const x of i.children??[]){const v=find(x,n);if(v)return v;}return null}
+    function get(n){return find(network.contentItem,n)}
+    function click(i){return !!i&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0)}
+    function check(ok,msg){if(!ok){console.error("NETWORK_CONNECT_SATELLITE_FAIL",stage,msg);Qt.exit(1)}return ok}
+    function satellite(index){return get("networkConnectSatellite_"+index)}
+    Timer{interval:150;repeat:true;running:true;onTriggered:{
+        if(h.capturing)return;if(++h.ticks>110){h.check(false,"timeout");return;}
+        const icon=satellite(0),btn=get("networkDeviceAction_0");
+        if(h.stage===0){if(!icon||!satellite(1)||!satellite(2))return;h.mediumWidth=btn.width;
+            if(!h.check(btn.iconConnect&&btn.width<90&&icon.stateName==="medium"&&icon.marks.length===5&&satellite(1).stateName==="weak"&&!satellite(1).mutedObservation&&satellite(2).stateName==="unknown"&&satellite(2).mutedObservation&&!satellite(2).waiting,"actual medium, measured zero and unknown distinguishable"))return;
+            a.signalStrength=.82;h.stage++;return;}
+        if(h.stage===1){if(!h.check(icon.stateName==="strong"&&icon.marks.length===7&&btn.width<=76&&icon.width*icon.parent.scale<=btn.width&&h.connects===0,"actual dynamic strength tier and compact full mark bounds"))return;
+            const row=get("networkDeviceSelect_0");if(!h.check(pointer.mouseClick(row,15,15,Qt.LeftButton,Qt.NoModifier,0)&&h.connects===0,"select row info does not connect"))return;h.stage++;return;}
+        if(h.stage===2){if(!h.check(h.click(btn)&&h.connects===1&&owner.pendingTarget===a&&icon.waiting&&icon.stateName==="strong","explicit compact satellite opens actual native action, measured tier remains while pending"))return;h.firstPulse=icon.waitPulse;h.capture(icon,"satellite-pending-high",3);return;}
+        if(h.stage===3){if(icon.waitPulse>.50)return;
+            if(!h.check(icon.waiting&&icon.waitPulse<1&&icon.waitPulse>.3,"actual pending pulse changes rendered satellite opacity"))return;
+            h.capture(icon,"satellite-pending-low",31);return;}
+        if(h.stage===31){a.connected=true;a.stateChanging=false;h.stage=4;return;}
+        if(h.stage===4){if(!h.check(!get("networkConnectSatellite_0")&&btn.labelText==="DISCONNECT"&&!btn.iconConnect&&owner.phase==="idle","connected keeps ordinary Disconnect; no pending animation"))return;
+            if(!h.check(h.click(get("networkWifiScan"))&&device.scannerEnabled,"explicit scan"))return;h.stage++;return;}
+        if(h.stage===5){if(!h.check(h.click(get("networkWifiScan"))&&!device.scannerEnabled,"explicit scan stop"))return;h.stage++;return;}
+        if(h.stage===6){const stale=satellite(3);if(!stale)return;if(!h.check(stale.stateName==="medium"&&stale.mutedObservation&&!stale.waiting&&owner.displayRows[3].retained===true,"last-seen strength muted and not animated"))return;
+            console.info("NETWORK_CONNECT_SATELLITE_PASS");Qt.quit();}
+    }}
+}

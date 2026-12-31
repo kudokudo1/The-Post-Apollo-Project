@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Bluetooth as Blue
@@ -337,6 +338,9 @@ PanelWindow {
                                 readonly property var target:wrapped?root.wifiActions.rowTarget(modelData):modelData
                                 readonly property var observation:target??modelData
                                 readonly property bool retained:wrapped&&modelData.retained===true
+                                readonly property bool inViewport:devices.visible&&y+42>devices.contentY&&y<devices.contentY+devices.height
+                                readonly property int signalPercent:ReadPolicy.signalPercent(observation?.signalStrength)
+                                readonly property bool actualPending:!!target&&(target.stateChanging===true||(root.wifiActions?.pendingTarget===target&&root.wifiActions.phase==="connecting"))
                                 readonly property bool enteringPassword:wifi&&root.wifiActions?.needsPassword===true&&root.wifiActions.pendingTarget===target
                                 function revealEditor(){if(enteringPassword)editorReveal.restart();}
                                 function revealInfo(){if(infoSelected&&!enteringPassword)infoReveal.restart();}
@@ -389,14 +393,30 @@ PanelWindow {
                                 ModeButton{
                                     id:action;objectName:"networkDeviceAction_"+entry.index;z:3
                                     anchors{right:gear.left;rightMargin:3;top:parent.top;topMargin:7}
-                                    width:Math.min(96,parent.width*.36);height:28
+                                    readonly property bool iconConnect:entry.wifi&&!entry.enteringPassword&&entry.observation?.connected!==true
+                                    width:iconConnect?Math.max(30,Math.min(76,(connectGlyph.item?.implicitWidth??24)+8)):Math.min(96,parent.width*.36);height:28
                                     visible:entry.wifi||entry.bt
                                     interactive:entry.enteringPassword||entry.actionAvailable
                                     opacity:interactive?1:.45
                                     textOnly:true;bordered:true;labelFontSize:9
+                                    customArtwork:iconConnect;customPrimaryGlowSource:iconConnect?connectGlyph.item:null
                                     labelText:entry.enteringPassword?"CANCEL":entry.observation.connected===true?"DISCONNECT":entry.target?.stateChanging?"WORKING...":"CONNECT"
                                     activeFocusOnTab:visible&&interactive
                                     Accessible.name:labelText+" "+ReadPolicy.safeObservedName(entry.observation.name,"device")
+                                    Accessible.description:iconConnect?(entry.retained?"Last observed signal ":entry.signalPercent<0?"Signal unavailable":"Current signal ")+(entry.signalPercent>=0?entry.signalPercent+"%":""):""
+                                    Controls.ToolTip.visible:iconConnect&&hovered&&!pressed;Controls.ToolTip.delay:500;Controls.ToolTip.text:Accessible.name+" // "+Accessible.description
+                                    Loader{
+                                        id:connectGlyph;anchors.centerIn:parent;active:action.iconConnect
+                                        scale:Math.min(1,Math.max(1,action.width-6)/Math.max(1,width))
+                                        sourceComponent:NetworkSatelliteIcon{
+                                            objectName:"networkConnectSatellite_"+entry.index
+                                            glyphSize:12;coreGlyphSize:14;slotSize:20
+                                            stateName:ReadPolicy.signalTier(entry.observation?.signalStrength)
+                                            mutedObservation:entry.retained||!entry.target||entry.signalPercent<0
+                                            pendingPulse:entry.inViewport&&action.visible&&entry.actualPending&&!mutedObservation
+                                            overrideInk:action.pressed||action.hovered;foregroundOverride:action.primaryColor
+                                        }
+                                    }
                                     onTriggered:if(entry.enteringPassword)root.wifiActions.cancelPassword();else if(entry.target)root.connectionAction(entry.target)
                                     Keys.onReturnPressed:if(interactive)triggered()
                                     Keys.onSpacePressed:if(interactive)triggered()

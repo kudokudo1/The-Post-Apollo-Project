@@ -180,3 +180,9 @@ test("profile review matches exact typed UUID/adapter identity; plain informatio
  const n={name:"nearby",signalStrength:.42,known:true,connected:true,password:"not-in-details",device:{name:"fixture0"}};
  const detail=JSON.stringify(policy.observationInfo("wifi",n,n,null,n,300));assert.ok(detail.includes("42%"));assert.ok(detail.includes("300 Mb/s"));assert.ok(!detail.includes("not-in-details"));
 });
+
+test("one rounded signal-tier policy for each measured AP and dock",()=>{
+ assert.equal(policy.signalTier(null),"unknown");assert.equal(policy.signalTier(-1),"unknown");
+ assert.equal(policy.signalTier(0),"weak");assert.equal(policy.signalTier(.244),"weak");assert.equal(policy.signalTier(.249),"low");
+ assert.equal(policy.signalTier(.495),"medium");assert.equal(policy.signalTier(.745),"strong");assert.equal(policy.signalTier(1),"strong");
+});

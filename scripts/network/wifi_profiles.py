@@ -163,7 +163,8 @@ def vpn_profile_inventory(request,backend,paths,active):
     for row in rows:row["editable"]=not row["active"] and capability["editorPresent"] and capability["protocolAvailable"] and counts[row["id"]]==1
     return {"ok":True,"type":mode,"devices":[],"savedProfiles":rows,"plugin":capability,"unclassifiedCount":unclassified,"notice":"NETWORKMANAGER VPN INVENTORY"}
 def last_used_inventory(request,backend,paths,active):
-    require(set(request)=={"action","type"} and request["type"]=="last-used","INVALID LAST USED REQUEST")
+    require(set(request)=={"action","type"} and request["type"] in {"last-used","favorites"},"INVALID MEMORY INVENTORY REQUEST")
+    history=request["type"]=="last-used"
     receipts=trash_rows(backend);rows=[];counts={};trash_excluded=0;no_time=0
     for path in paths:
         data,version=backend.read(path,active);c=data.get("connection",{})
@@ -176,30 +177,33 @@ def last_used_inventory(request,backend,paths,active):
             trash_excluded+=1;continue
         stamp=value(c,"timestamp",0)
         if type(stamp) is not int or not 0<stamp<=8640000000000:
-            no_time+=1;continue
+            no_time+=1
+            if history:continue
+            stamp=None
         profile_type=PROFILE_TYPES.get(native,"")
         mode=profile_type or next((kind for kind,types in EXTRA_PROFILE_TYPES.items() if native in types),"")
         if hotspot_link.is_ap(data,value):
-            mode="hotspot";profile_type=""
+            mode="hotspot";profile_type="" if history else "wifi"
         if native=="vpn":
             group=data.get("vpn",{})
             mode=vpn_read.mode_for(value(group,"service-type",""),value(group,"data",{})) or "vpn"
         rows.append({"id":uid,"path":path,"owner":backend.owner,"version":str(version),"name":label(value(c,"id","")),
                      "nativeType":native if native in PROFILE_TYPES or any(native in types for types in EXTRA_PROFILE_TYPES.values()) or native=="vpn" else "other",
                      "modeId":mode,"profileType":profile_type,"timestamp":stamp,"active":path in active})
-    rows.sort(key=lambda row:(-row["timestamp"],row["id"],row["path"]))
+    rows.sort(key=lambda row:(-(row["timestamp"] or 0),row["id"],row["path"]) if history else (row["name"].casefold(),row["id"],row["path"]))
     vpn_caps={}
     for row in rows:
+        row["favoriteEligible"]=counts[row["id"]]==1
         if row["modeId"] in vpn_read.MODES:
             mode=row["modeId"]
             if mode not in vpn_caps:vpn_caps[mode]=getattr(backend,"vpn_capability",vpn_read.capabilities)(mode)
             caps=vpn_caps[mode]
             row["editable"]=bool(not row["active"] and counts[row["id"]]==1 and caps["editorPresent"] and caps["protocolAvailable"])
         else:row["editable"]=bool(row["profileType"] and counts[row["id"]]==1)
-    return {"ok":True,"type":"last-used","devices":[],"savedProfiles":rows,"trashExcludedCount":trash_excluded,
-            "unavailableTimeCount":no_time,"notice":"LAST USED // ACTUAL NETWORKMANAGER TIMESTAMP"}
+    return {"ok":True,"type":request["type"],"devices":[],"savedProfiles":rows,"trashExcludedCount":trash_excluded,
+            "unavailableTimeCount":no_time,"notice":"LAST USED // ACTUAL NETWORKMANAGER TIMESTAMP" if history else "FAVORITES // CURRENT SAVED PROFILE IDENTITIES"}
 def extra_inventory(request,backend,paths,active):
-    if isinstance(request,dict) and request.get("type")=="last-used":return last_used_inventory(request,backend,paths,active)
+    if isinstance(request,dict) and request.get("type") in {"last-used","favorites"}:return last_used_inventory(request,backend,paths,active)
     if isinstance(request,dict) and isinstance(request.get("type"),str) and request["type"] in vpn_read.MODES:
         return vpn_profile_inventory(request,backend,paths,active)
     require(set(request)=={"action","type"} and type(request["type"]) is str and request["type"] in EXTRA_PROFILE_TYPES,"INVALID BEARER INVENTORY REQUEST")

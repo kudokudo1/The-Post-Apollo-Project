@@ -61,7 +61,13 @@ def run():
             assert rows[2]["modeId"]=="vpn-gp" and rows[2]["editable"]==bool(p.vpn_read.capabilities("vpn-gp")["editorPresent"] and p.vpn_read.capabilities("vpn-gp")["protocolAvailable"])
             assert rows[3]["active"] and rows[3]["editable"]
             assert not rows[4]["editable"] # duplicate UUID even though other timestamp unavailable
-            assert all(set(r)=={"id","path","owner","version","name","nativeType","modeId","profileType","timestamp","active","editable"} for r in rows)
+            assert all(set(r)=={"id","path","owner","version","name","nativeType","modeId","profileType","timestamp","active","editable","favoriteEligible"} for r in rows)
+            favorites=cli({"action":"read-type","type":"favorites"})
+            assert favorites["ok"] and favorites["type"]=="favorites" and len(favorites["savedProfiles"])==8
+            saved_rows=favorites["savedProfiles"]
+            assert next(r for r in saved_rows if r["id"]==uid(5))["timestamp"] is None
+            assert len([r for r in saved_rows if r["id"]==uid(4) and not r["favoriteEligible"]])==2
+            assert not any(r["id"] in {uid(6),uid(7)} for r in saved_rows)
             assert cli({"action":"read-type","type":"last-used"})["savedProfiles"]==rows
             assert not cli({"action":"read-type","type":"last-used","draft":{}})["ok"]
             assert not cli({"action":"list","type":"last-used"})["ok"]

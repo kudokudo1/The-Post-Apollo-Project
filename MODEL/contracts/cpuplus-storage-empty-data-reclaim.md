@@ -17,7 +17,7 @@ Polkit agent. That installed swap helper is not reusable for Btrfs. This lane
 shares the same agent and mutually exclusive system-auth coordinator; it does
 not introduce a new broker, password store, or a reusable grant.
 
-A separately authorized, reviewed Fedora RPM/Atomic layering package must
+The repository now contains the review-only [Fedora RPM build recipe](../../packaging/fedora/storage-reclaim/README.md) and a hosted isolated Silverblue kernel qualification. The resulting RPM is explicitly unsigned, not a deployable trust grant. A separately authorized, reviewed Fedora RPM/Atomic layering package must
 install exactly these artifacts from the reviewed release (not a mutable user
 checkout). Install locations, owners and modes:
 

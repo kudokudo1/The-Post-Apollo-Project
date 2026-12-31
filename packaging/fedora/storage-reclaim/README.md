@@ -1,0 +1,58 @@
+# CPU++ Storage Reclaim Fedora package
+
+This source package is part of Post Apollo, but it is **not** a release or
+automatic installation. The only package contents are the reviewed
+`scripts/post-apollo-btrfs-reclaim` helper, its one-shot Polkit policy and
+the repository license. No daemon, timer, boot service, post-install
+script, SELinux relaxation, or automatic balance is installed.
+
+## Review build (no root, no keys)
+
+Fedora 44 build dependencies: rpm-build, redhat-rpm-config, rpm2cpio,
+cpio, Python 3, diffutils, findutils and git. The build recipe reads the
+source revision's timestamp (or an explicit SOURCE_DATE_EPOCH), builds in
+an isolated temporary directory, verifies root:root mode declarations and
+byte-exact extracted payload with RPM metadata, and emits an **unsigned**
+RPM and SHA-256 manifest outside the checkout.
+
+The hosted review job builds the same input twice in Fedora 44 and compares
+the entire RPM, then exposes a short-retention artifact explicitly named
+UNSIGNED-REVIEW-ONLY. It never signs or installs on the runner.
+
+## Actual qualification
+
+The separate hosted KVM job boots a pinned official Fedora Silverblue 44
+ISO with networking disabled, stages the exact SHA-matched unsigned
+local RPM in a fresh disposable Atomic deployment, reboots, verifies
+root ownership and loaded one-shot policy under enforcing SELinux, then
+attaches and formats only a separate fresh 8 GiB virtual drive bearing
+the test serial. It tests the installed helper against the real Btrfs
+kernel, refuses stale/unauthorized/read-only/unmounted targets, compares
+independent physical allocation receipts and retained file checksums, and
+rolls back the local RPM across another boot. A kernel no-op (no empty
+groups) is reported as such, never as recovered space. The guest has no
+production release key or root trust enrollment. Direct authorized-root
+kernel execution and unauthenticated Polkit refusal in the disposable
+guest do not prove successful interactive desktop authentication.
+
+## Production availability
+
+1. Obtain a green exact-revision disposable package/VM qualification and
+   independent review of the root helper and Polkit boundary.
+2. Use an already authorized release signing identity and establish
+   expected trusted package provenance in the existing deployment process.
+   The unsigned fixture and its checksum are not production trust.
+3. With the operator's separate deployment authorization, stage the signed
+   local package in the normal Fedora Silverblue deployment transaction
+   (or normal Fedora package transaction on mutable Fedora). Verify the
+   transaction really contains this package, then boot/activate the
+   deployment with the operator's approval.
+4. Reopen CPU++ System > Storage > CAP. The ordinary unprivileged installed
+   helper probe checks the exact installed root-owned helper and policy;
+   only then can Reclaim Space be armed and explicitly authorized through
+   the existing system authentication agent.
+
+No workstation install, signer enrollment, reboot, or real reclaim is
+implied by a review build or VM test. See the governing
+`MODEL/contracts/cpuplus-storage-empty-data-reclaim.md` for operation
+scope and failure semantics.

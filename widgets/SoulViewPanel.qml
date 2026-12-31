@@ -62,7 +62,7 @@ Item{
                 }
                 Column{
                     width:parent.width;spacing:3;visible:panel.gridSettings
-                    GohuText{width:parent.width;wrapMode:Text.Wrap;text:"GRID SETTINGS // RULER UNAVAILABLE. Current spacing: "+panel.viewport.gridDisplayPitch+" document px. Dense zoom uses integer major divisions.";color:Colors.white;font.pixelSize:10}
+                    SoulMenuHashText{width:parent.width;wrapMode:Text.Wrap;text:"GRID SETTINGS // RULER UNAVAILABLE. Current spacing: "+panel.viewport.gridDisplayPitch+" document px. Dense zoom uses integer major divisions.";color:Colors.white;font.pixelSize:10}
                     SoulSettingsModeButton{objectName:"soulView_gridPixel";width:parent.width;height:26;textOnly:true;labelText:"PIXEL GRID";selected:panel.viewport.pixelGrid;onTriggered:panel.viewport.pixelGrid=true}
                     SoulSettingsModeButton{objectName:"soulView_gridLogical";width:parent.width;height:26;textOnly:true;labelText:"LOGICAL GRID";selected:!panel.viewport.pixelGrid;onTriggered:panel.viewport.pixelGrid=false}
                     Repeater{

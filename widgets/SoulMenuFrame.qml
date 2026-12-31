@@ -19,10 +19,10 @@ Item {
         id:header
         anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top
         anchors.margins:5;height:24;spacing:3
-        SelectableGohuText {
+        SoulMenuHashText{
             objectName:frame.headingObjectName
             width:Math.max(0,parent.width-back.width-parent.spacing);height:parent.height
-            text:frame.title;color:Colors.white;font.pixelSize:11
+            text:frame.title;color:Colors.white;contextColor:Colors.orange;font.pixelSize:11
             verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight
         }
         // The owner dismisses this menu, not its document or the whole
@@ -42,6 +42,7 @@ Item {
         anchors.top:header.bottom; anchors.topMargin:3
         anchors.left:header.left; anchors.right:header.right
         height:1;color:Colors.orange;opacity:.65
+        HaloGlow{anchors.fill:parent;z:-1;spread:1;blur:2;baseOpacity:.28;glowStrength:.35;color:Colors.orange}
     }
     Item {
         id:body

@@ -162,15 +162,34 @@ Item{
             border.width:menuAction.highlighted?1:0;border.color:Colors.yellow
         }
     }
-    readonly property bool inlineOpacity:width>=140
-    readonly property real tagChoiceWidth:inlineOpacity?24:Math.min(24,Math.floor(Math.max(0,width-2)*.40))
-    readonly property real blendChoiceWidth:inlineOpacity?Math.min(66,Math.max(48,Math.floor(width*.33))):Math.max(0,width-tagChoiceWidth-2)
+    readonly property bool inlineOpacity:body.width>=140
+    readonly property real tagChoiceWidth:inlineOpacity?24:Math.min(24,Math.floor(Math.max(0,body.width-2)*.40))
+    readonly property real blendChoiceWidth:inlineOpacity?Math.min(66,Math.max(48,Math.floor(body.width*.33))):Math.max(0,body.width-tagChoiceWidth-2)
+    // First reserve the complete upper and lower control bands. The list
+    // absorbs the available panel length; only when even the fixed bands
+    // and a minimal row viewport cannot fit does the whole body scroll.
+    function minimumBodyHeight(w){
+        const header=w>=140?24:52;
+        const bottom=Packing.packing(8,w,0,true,8)?.height??10;
+        return header+4+lowerHost.plan(w,0).natural+2+28+bottom;
+    }
+    readonly property bool bodyOverflow:height<minimumBodyHeight(width)
+    Flickable{
+        id:bodyScroll;objectName:"soulPane6BodyViewport"
+        anchors.fill:parent;anchors.rightMargin:root.bodyOverflow&&root.width>=55?bodyBar.reservedExtent:0
+        clip:true;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
+        contentWidth:width;contentHeight:Math.max(height,root.minimumBodyHeight(width));interactive:root.bodyOverflow
+        onHeightChanged:contentY=Math.max(0,Math.min(contentY,contentHeight-height))
+        onContentHeightChanged:contentY=Math.max(0,Math.min(contentY,contentHeight-height))
+        onInteractiveChanged:if(!interactive)contentY=0
+        Item{
+            id:body;width:bodyScroll.width;height:bodyScroll.contentHeight
     Row{
         id:choiceRow
         anchors.top:parent.top;anchors.left:parent.left
-        width:root.inlineOpacity?root.tagChoiceWidth+root.blendChoiceWidth+spacing:root.width
+        width:root.inlineOpacity?root.tagChoiceWidth+root.blendChoiceWidth+spacing:body.width
         height:24;spacing:2
-        visible:root.width>=30&&root.height>=24
+        visible:body.width>=30&&body.height>=24
         SoulCanvasCombo{
             id:tagChoice;objectName:"soulPane6Choice_1"
             property alias customTagPopup:customTag
@@ -194,8 +213,8 @@ Item{
         }
     }
     Controls.Popup{
-        id:customTag;objectName:"soulCustomLayerTagPopup";width:170;height:114
-        x:Math.max(0,Math.min(root.width-width,tagChoice.x));y:tagChoice.height+2
+        id:customTag;parent:root;objectName:"soulCustomLayerTagPopup";width:170;height:114
+        x:Math.max(0,Math.min(root.width-width,tagChoice.x));y:Math.max(0,tagChoice.mapToItem(root,0,tagChoice.height).y+2)
         background:Rectangle{color:Colors.dark;border.width:1;border.color:Colors.rose}
         Column{anchors.fill:parent;spacing:3
             GohuText{text:"NEW COLOR TAG";color:Colors.yellow;font.pixelSize:10;width:parent.width;height:16}
@@ -207,8 +226,8 @@ Item{
     Item{
         id:opacityRow
         x:root.inlineOpacity?choiceRow.width+2:0;y:root.inlineOpacity?0:choiceRow.height+4
-        width:Math.max(0,root.width-x)
-        height:24;visible:choiceRow.visible&&root.height>=y+height
+        width:Math.max(0,body.width-x)
+        height:24;visible:choiceRow.visible&&body.height>=y+height
         SelectorSlider{
             id:opacitySlider
             objectName:"soulPane6OpacitySlider"
@@ -277,7 +296,7 @@ Item{
     Item{
         id:lowerHost
         anchors.top:opacityRow.bottom;anchors.topMargin:4;anchors.left:parent.left;anchors.right:parent.right
-        height:Math.max(0,Math.min(bodyMinimum,footer.y-y-40))
+        height:bodyMinimum
         visible:opacityRow.visible&&height>=16;clip:true
         readonly property int choiceCellMinimum:24
         readonly property int choiceGap:2
@@ -448,9 +467,8 @@ Item{
         id:footer
         objectName:"soulPane6ActionFooter"
         anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
-        readonly property real availableHeight:Math.max(0,root.height-opacityRow.y-opacityRow.height-4)
         readonly property real naturalHeight:(Packing.packing(8,width,0,true,8)?.height??10)
-        height:Math.min(naturalHeight,Math.max(0,availableHeight-64))
+        height:naturalHeight
         visible:height>=16;clip:true
         Rectangle{anchors.fill:parent;color:Colors.dark;z:-1}
         Flickable{
@@ -556,7 +574,7 @@ Item{
         onLeftClicked:{if(slotIndex===0)root.viewport?.doc.addLayer();else if(slotIndex===1)root.viewport?.doc.addVectorLayer();else if(slotIndex===2)root.viewport?.doc.createFolder();else if(slotIndex===3)root.viewport?.mergeLayers("transfer");else if(slotIndex===4)root.viewport?.mergeLayers("below");else if(slotIndex===5)root.viewport?.doc.toggleLayerMask();else if(slotIndex===6)root.owner.duplicateLayer();else if(slotIndex===8)root.owner.toggleReferenceLayer();}
     }
     Controls.Popup{
-        id:deleteDialog;width:220;height:root.deleteCandidate?.kind==="folder"?126:100;x:Math.max(0,root.width-width);y:34
+        id:deleteDialog;parent:root;width:220;height:root.deleteCandidate?.kind==="folder"?126:100;x:Math.max(0,root.width-width);y:34
         background:Rectangle{color:Colors.dark;border.width:1;border.color:Colors.rose}
         Column{anchors.fill:parent;spacing:4
             GohuText{text:"DELETE "+(root.deleteCandidate?.name??"");color:Colors.yellow;font.pixelSize:10;width:parent.width;height:20;elide:Text.ElideRight}
@@ -567,7 +585,7 @@ Item{
             }
         }
     }
-    readonly property var backdropHole:listHost.visible?({x:listHost.x,y:listHost.y,width:listHost.width,height:listHost.height,ellipse:false}):null
+
     Item{
         id:listHost
         objectName:"soulPane6ListHost"
@@ -847,5 +865,16 @@ Item{
             revealMode:"combined"
             visible:listHost.mode!=="overflow"||listHost.overflow
         }
+    }
+        }
+    }
+    NeonScrollBar{
+        id:bodyBar;objectName:"soulPane6BodyScrollbar";flickable:root.bodyOverflow&&root.width>=55?bodyScroll:null;geometryHost:root
+        handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2
+        railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false
+    }
+    readonly property var backdropHole:{
+        const top=Math.max(0,listHost.y-bodyScroll.contentY),bottom=Math.min(height,listHost.y+listHost.height-bodyScroll.contentY);
+        return listHost.visible&&bottom>top?({x:listHost.x,y:top,width:listHost.width,height:bottom-top,ellipse:false}):null;
     }
 }

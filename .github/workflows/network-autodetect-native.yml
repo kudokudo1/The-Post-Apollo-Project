@@ -9,6 +9,7 @@ on:
       - 'tests/network/network_autodetect_bus.py'
       - 'tests/fixtures/NetworkAutoDetectNative.qml'
       - 'tests/fixtures/NetworkScanRetentionNative.qml'
+      - 'tests/fixtures/NetworkContinuousScanNative.qml'
       - 'modules/NetworkWifiActions.qml'
       - 'widgets/NetworkWifiPasswordPane.qml'
       - '.github/workflows/network-autodetect-native.yml'
@@ -21,7 +22,7 @@ jobs:
     timeout-minutes: 8
     strategy:
       matrix:
-        mode: [hardware, scan]
+        mode: [hardware, scan, continuous]
     steps:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
@@ -59,6 +60,9 @@ jobs:
           if [ "$PA_NATIVE_MODE" = scan ]; then
             export PA_PRIVATE_NETWORK_AP_FIXTURE=1
             source=NetworkScanRetentionNative.qml; marker=NETWORK_SCAN_RETAIN
+          elif [ "$PA_NATIVE_MODE" = continuous ]; then
+            export PA_PRIVATE_NETWORK_CONTINUOUS_FIXTURE=1
+            source=NetworkContinuousScanNative.qml; marker=NETWORK_CONTINUOUS_SCAN
           else
             source=NetworkAutoDetectNative.qml; marker=NETWORK_AUTODETECT
           fi
@@ -67,8 +71,20 @@ jobs:
           for i in {1..40}; do grep -q PRIVATE_NETWORK_BUS_READY "$work/bus.log" && break; sleep .1; done
           grep -q PRIVATE_NETWORK_BUS_READY "$work/bus.log" || { cat "$work/bus.log";exit 1; }
           cp "tests/fixtures/$source" "$fixture"
-          env POST_APOLLO_NETWORK_POLL_PAUSED=1 HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 60s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
+          env POST_APOLLO_NETWORK_POLL_PAUSED=1 HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 85s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
           grep -q "${marker}_PASS" "$work/log"
           ! grep -q "${marker}_FAIL" "$work/log"
           ! grep -q UNEXPECTED_ACTIVATION "$work/bus.log"
           if [ "$PA_NATIVE_MODE" = scan ]; then grep -q SCAN_REQUESTED "$work/bus.log"; fi
+
+          if [ "$PA_NATIVE_MODE" = continuous ]; then
+            python3 -B - "$work/bus.log" "$work/log" <<'PYTEST'
+          import re,sys
+          log=open(sys.argv[1]).read();fixture=open(sys.argv[2]).read()
+          stop=int(re.search(r"NETWORK_CONTINUOUS_STOP (\d+)",fixture).group(1))
+          times=[int(v) for v in re.findall(r"SCAN_WITNESS \d+ (\d+)",log)]
+          assert len(times)>=3 and all(t<=stop for t in times), (times,stop)
+          assert all(b-a>=8000 for a,b in zip(times,times[1:])), times
+          print("NETWORK_CONTINUOUS_REAL_REQUESTS_PASS", len(times))
+          PYTEST
+          fi

@@ -245,6 +245,14 @@ function projectedSegment(camera,a,b,rect){
     const lo=Math.max(0,bound[0]),hi=Math.min(1,bound[1]);
     return hi>lo?[pointOn(o,d,lo),pointOn(o,d,hi)]:null;
 }
+// A horizontal plane's vanishing line. Its equation is the condition
+// world direction Y=0 after inverse projection, not a fixed screen stripe.
+function perspectiveHorizon(c,w,h){
+    if(!c||!Number.isFinite(w)||!Number.isFinite(h))return null;
+    const A=c.right[1]/c.focal,B=-c.up[1]/c.focal,C=c.forward[1]-A*c.center[0]-B*c.center[1],norm=A*A+B*B;
+    if(norm<1e-18)return null;const o=[-C*A/norm,-C*B/norm],d=[-B,A],bounds=lineBounds(o,d,[0,0,w,h]);
+    return bounds?[pointOn(o,d,bounds[0]),pointOn(o,d,bounds[1])]:null;
+}
 function perspectiveAxes(rig){
     // Classic layer snap may provide an actual orthonormal object-local
     // basis. Advanced XYZ rigs retain their original world-axis controls.

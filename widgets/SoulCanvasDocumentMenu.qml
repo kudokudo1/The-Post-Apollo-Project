@@ -40,7 +40,7 @@ Item{
         contentWidth:width;contentHeight:content.implicitHeight;interactive:contentHeight>height
         Column{
             id:content;width:view.width;spacing:2
-            GohuText{width:parent.width;height:18;text:"CANVAS";color:Colors.yellow;font.pixelSize:12}
+            SoulMenuHashText{width:parent.width;height:18;text:"CANVAS";color:Colors.yellow;font.pixelSize:12}
             Repeater{
                 model:root.rows
                 Loader{
@@ -66,8 +66,9 @@ Item{
                                 activeFocusOnTab:interactive
                                 onTriggered:if(interactive){if(commandRow.row.id==="new")root.createRequested();else if(commandRow.row.id==="close")root.closePageRequested();else if(commandRow.row.id==="save")root.saveRequested();else if(commandRow.row.id==="save-as")root.saveAsRequested();else if(commandRow.row.id==="export")root.exportRequested();else if(commandRow.row.id==="export-animation")root.timelapseRequested();else if(commandRow.row.id==="open"||commandRow.row.id==="recent")root.catalogRequested();else if(commandRow.row.id==="new-clipboard")root.importClipboardRequested();else if(commandRow.row.id==="new-library")root.importPhotoRequested();}
                             }
-                            GohuText{
+                            SoulMenuHashText{
                                 objectName:"soulCanvasSubmenuArrow_"+commandRow.row.id
+                                surfaceSelectable:false;surfaceRole:"control"
                                 anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
                                 width:15;height:parent.height;visible:commandRow.row.submenu===true
                                 // Exact canonical right-facing directional glyph from ResizeButton.qml.
@@ -78,7 +79,7 @@ Item{
                     }
                 }
             }
-            GohuText{width:parent.width;text:"DIMMED // NOT CONNECTED";color:Colors.rose;font.pixelSize:8;wrapMode:Text.Wrap}
+            SoulMenuHashText{width:parent.width;text:"DIMMED // NOT CONNECTED";color:Colors.rose;font.pixelSize:8;wrapMode:Text.Wrap}
         }
     }
     NeonScrollBar{

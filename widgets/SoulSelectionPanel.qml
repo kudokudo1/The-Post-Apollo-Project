@@ -43,8 +43,8 @@ Item{
                         }
                     }
                 }
-                GohuText{width:parent.width;wrapMode:Text.Wrap;text:"EXPAND / CONTRACT / BORDER // 1 LOGICAL PIXEL PER ACTION";color:Colors.cyan;font.pixelSize:9}
-                GohuText{width:parent.width;wrapMode:Text.Wrap;text:panel.viewport.doc.notice||"LAYER SOURCE // OWN OPACITY & MASK; BINARY DARKNESS OR ALPHA, NO BACKDROP";color:Colors.yellow;font.pixelSize:10}
+                SoulMenuHashText{width:parent.width;wrapMode:Text.Wrap;text:"EXPAND / CONTRACT / BORDER // 1 LOGICAL PIXEL PER ACTION";color:Colors.cyan;font.pixelSize:9}
+                SoulMenuHashText{width:parent.width;wrapMode:Text.Wrap;text:panel.viewport.doc.notice||"LAYER SOURCE // OWN OPACITY & MASK; BINARY DARKNESS OR ALPHA, NO BACKDROP";color:Colors.yellow;font.pixelSize:10}
             }
         }
         NeonScrollBar{id:bar;flickable:scroll;mountingParent:parent;geometryHost:parent;barAreaWidth:8;barHandleWidth:5;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}

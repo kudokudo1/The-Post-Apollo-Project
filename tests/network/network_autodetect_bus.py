@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Private fake services for native Quickshell observers (never the host bus)."""
-import os, sys, dbus, dbus.service
+import os, sys, time, dbus, dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 assert os.environ.get("PA_PRIVATE_NETWORK_BUS")=="1"
@@ -72,7 +72,16 @@ base={D:{"Interface":"fixture0","IpInterface":"fixture0","DeviceType":u(1),"Inte
 base[W]={"Carrier":b(False),"Speed":u(0),"HwAddress":"00:11:22:33:44:55","PermHwAddress":"00:11:22:33:44:55"}
 class Wifi(Obj):
     @dbus.service.method(F,in_signature="a{sv}")
-    def RequestScan(self,options):print("SCAN_REQUESTED",flush=True)
+    def RequestScan(self,options):
+        print("SCAN_REQUESTED",flush=True)
+        if os.environ.get("PA_PRIVATE_NETWORK_CONTINUOUS_FIXTURE")=="1":
+            self.scan_count=getattr(self,"scan_count",0)+1
+            print("SCAN_WITNESS",self.scan_count,int(time.time()*1000),flush=True)
+            def completed():
+                self.change(F,LastScan=dbus.Int64(int(time.clock_gettime(time.CLOCK_BOOTTIME)*1000)))
+                if self.scan_count>=2 and len(self.props[F]["AccessPoints"])==1:add_refresh_ap()
+                if self.scan_count>=3:ap.change(FI,Strength=dbus.Byte(83))
+            after(250,completed)
     @dbus.service.method(F,out_signature="ao")
     def GetAccessPoints(self):return self.props[F]["AccessPoints"]
     @dbus.service.method(F,out_signature="ao")
@@ -94,6 +103,11 @@ def add_ap():
     global ap
     ap=Obj(nm,FP,{FI:{"Ssid":dbus.ByteArray(b"Fixture secured access point"),"HwAddress":"00:11:22:33:44:99","Flags":u(1),"WpaFlags":u(0),"RsnFlags":u(0x108),"Frequency":u(2412),"Mode":u(2),"MaxBitrate":u(54000),"Strength":dbus.Byte(64),"LastSeen":dbus.Int32(1)}})
     wifi.change(F,AccessPoints=arr([path(FP)]));wifi.AccessPointAdded(path(FP))
+def add_refresh_ap():
+    global ap2
+    p=N+"/AccessPoint/2"
+    ap2=Obj(nm,p,{FI:{"Ssid":dbus.ByteArray(b"Fixture refreshed access point"),"HwAddress":"00:11:22:33:44:AA","Flags":u(0),"WpaFlags":u(0),"RsnFlags":u(0),"Frequency":u(2437),"Mode":u(2),"MaxBitrate":u(54000),"Strength":dbus.Byte(58),"LastSeen":dbus.Int32(1)}})
+    wifi.change(F,AccessPoints=arr([*wifi.GetAccessPoints(),path(p)]));wifi.AccessPointAdded(path(p))
 def remove_ap():
     wifi.change(F,AccessPoints=arr());wifi.AccessPointRemoved(path(FP));ap.remove_from_connection()
 def remove_wifi():
@@ -117,7 +131,9 @@ def after(ms,fn):
     GLib.timeout_add(ms,lambda:(fn(),False)[1])
 # Initial enumeration of hardware without carrier; later real D-Bus signals.
 add_wire();add_bt();add_wifi()
-if os.environ.get("PA_PRIVATE_NETWORK_AP_FIXTURE")=="1":
+if os.environ.get("PA_PRIVATE_NETWORK_CONTINUOUS_FIXTURE")=="1":
+    add_ap()
+elif os.environ.get("PA_PRIVATE_NETWORK_AP_FIXTURE")=="1":
     add_ap()
     after(9000,remove_ap)
 else:

@@ -8,6 +8,9 @@ Item {
     required property var owner
     required property string profileType
     property var context:null
+    property bool creatingProfile:false
+    property bool pendingCreation:false
+    signal created(var row)
     property var observedWifiNetwork:null
     property var observedBluetoothDevices:[]
     readonly property string bluetoothAddress:String(selected?.link?.deviceAddress??"").toUpperCase()
@@ -16,12 +19,13 @@ Item {
     property string currentTab:"general"
     property var extraDraft:({})
     property bool vpnWanted:false
-    readonly property var tabRows:profileType==="dsl"?[{id:"general",label:"General"},{id:"dsl",label:"DSL"},{id:"ppp",label:"PPP Settings"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"}]:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":profileType==="infiniband"?"InfiniBand":profileType==="bridge"?"Bridge":profileType==="bond"?"Bond":"Bluetooth"},{id:"security",label:profileType==="ethernet"?"802.1X":"Security"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"},{id:"ipv6",label:"IPv6"}].filter(row=>(profileType==="ethernet"||row.id!=="dcb")&&((profileType==="wifi"||profileType==="ethernet")||row.id!=="security"))
+    property bool macsecUseEap:false
+    readonly property var tabRows:profileType==="dsl"?[{id:"general",label:"General"},{id:"dsl",label:"DSL"},{id:"ppp",label:"PPP Settings"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"}]:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":profileType==="infiniband"?"InfiniBand":profileType==="bridge"?"Bridge":profileType==="bond"?"Bond":profileType==="ip-tunnel"?"IP Tunnel":profileType==="vlan"?"VLAN":profileType==="macsec"?"MACsec":profileType==="mobile"?"Mobile Bb":profileType==="team"?"Team":profileType==="wireguard"?"WireGuard":"Bluetooth"},{id:"security",label:profileType==="ethernet"||profileType==="macsec"?"802.1X":"Security"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"},{id:"ipv6",label:"IPv6"}].filter(row=>(profileType==="ethernet"||row.id!=="dcb")&&((profileType==="wifi"||profileType==="ethernet"||profileType==="macsec")||row.id!=="security"))
     function filteredProfiles(){return ReadPolicy.profileContextMatches(owner.profiles,profileType,context);}
     function option(group,key,fallback){return extraDraft[group]?.[key]??selected?.[group]?.[key]??fallback;}
     function patch(group,key,value){const next=Object.assign({},extraDraft), block=Object.assign({},next[group]??{});block[key]=value;next[group]=block;extraDraft=next;dirty=true;}
     function numeric(text,min,max){return /^-?\d+$/.test(String(text))&&Number.isSafeInteger(Number(text))&&Number(text)>=min&&Number(text)<=max?Number(text):null;}
-    function extraValid(){return (profileType!=="dsl"||dslSettings.valid&&pppSettings.valid)&&(profileType!=="wifi"||wifiLink.valid)&&(profileType!=="ethernet"||ethernetSettings.valid)&&(profileType!=="ethernet"||dcbSettings.valid)&&(profileType!=="infiniband"||ibSettings.valid)&&(profileType!=="bridge"||bridgeSettings.valid)&&proxySettings.valid&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
+    function extraValid(){return (profileType!=="mobile"||mobileSettings.valid)&&(profileType!=="macsec"||macsecSettings.valid)&&(!["ip-tunnel","vlan"].includes(profileType)||virtualSettings.valid)&&(profileType!=="dsl"||dslSettings.valid&&pppSettings.valid)&&(profileType!=="wifi"||wifiLink.valid)&&(profileType!=="ethernet"||ethernetSettings.valid)&&(profileType!=="ethernet"||dcbSettings.valid)&&(profileType!=="infiniband"||ibSettings.valid)&&(profileType!=="bond"||bondSettings.valid)&&(profileType!=="bridge"||bridgeSettings.valid)&&(profileType!=="team"||teamSettings.valid)&&(profileType!=="wireguard"||wgSettings.valid)&&proxySettings.valid&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
     function choices(current,rows){return rows.some(r=>r.id===current)?rows:rows.concat([{id:current,label:String(current)}]);}
     readonly property var observedVpns:(owner.vpnProfiles??[])
     readonly property string savedVpnId:selected?.general?.vpnId??""
@@ -44,7 +48,7 @@ Item {
     function clearDelete(){gearBurn.cancelBurn()}
     function deleteClick(key,token){
         const row=selected;
-        if(!row||deleteKey(row)!==key||row.active||["bridge","bond"].includes(row.type)||owner.busy||owner.outcomeUnknown||dirty||pane.securityDirty||pendingDelete){gearBurn.finishBurn(key,token,false,"PROFILE RECEIPT CHANGED // REVIEW");return false;}
+        if(!row||deleteKey(row)!==key||row.active||["bridge","bond","team"].includes(row.type)||owner.busy||owner.outcomeUnknown||dirty||pane.securityDirty||pendingDelete){gearBurn.finishBurn(key,token,false,"PROFILE RECEIPT CHANGED // REVIEW");return false;}
         pendingDelete={row:row,key:key,token:token};
         if(!owner.remove(row)){pendingDelete=null;gearBurn.finishBurn(key,token,false,"BURN REFUSED");return false;}
         return true;
@@ -62,31 +66,41 @@ Item {
     property var touchedIp:({ipv4:false,ipv6:false})
     signal leave()
     function select(row,resetTab=true){
-        selected=row;savedReceiptKey="";if(resetTab)currentTab="general";extraDraft={};vpnWanted=row.general?.vpnEnabled===true;profileName.text=row.name;autoconnect=row.autoconnect;priority.text=String(row.priority);
+        selected=row;macsecUseEap=false;savedReceiptKey="";if(resetTab)currentTab="general";extraDraft={};vpnWanted=row.general?.vpnEnabled===true;profileName.text=row.name;autoconnect=row.autoconnect;priority.text=String(row.priority);
         ip4.load(row.ipv4,row.ipv4Options);ip6.load(row.ipv6,row.ipv6Options)
         clearDelete();confirmActivate=false;confirmDisconnect=false;changingPassword=false;selectedDevice=readyDevices.length===1?readyDevices[0].path:"";dirty=false;touchedIp={ipv4:false,ipv6:false};editScroll.contentY=0
     }
     function refresh(){
         if(owner.busy)return
-        selected=null;savedReceiptKey="";extraDraft={};dirty=false;clearDelete();creatingHidden=false;owner.read(profileType)
+        selected=null;macsecUseEap=false;savedReceiptKey="";extraDraft={};dirty=false;clearDelete();creatingHidden=false;if(creatingProfile)owner.prepareCreate(profileType);else owner.read(profileType)
     }
+    function clearDraftSecrets(){dslSettings.clearSecret();macsecSettings.clearSecret();mobileSettings.clearSecret();wgSettings.clearSecrets();enterpriseSettings.clearSecrets()}
     function draft(){
         if(!extraValid()||ip4.routesOpen||ip6.routesOpen)return null;
+        if(creatingProfile&&profileType==="macsec"&&macsecUseEap&&enterpriseSettings.request()===null)return null;
         const n=Number(priority.text)
         if(!/^-?\d{1,3}$/.test(priority.text)||!Number.isInteger(n)||n< -999||n>999)return null
-        let d={autoconnect:autoconnect,priority:n};if(profileName.text!==selected?.name)d.name=profileName.text
+        let d={autoconnect:autoconnect,priority:n};if(creatingProfile||profileName.text!==selected?.name)d.name=profileName.text
         if(touchedIp.ipv4)d.ipv4=ip4.draft()
         if(touchedIp.ipv6)d.ipv6=ip6.draft()
         for(const key of Object.keys(extraDraft))d[key]=extraDraft[key];
+        if(creatingProfile){d.autoconnect=false;if(["bond","bridge","team","ip-tunnel","vlan","wireguard"].includes(profileType))d.link=Object.assign({interfaceName:selected?.link?.interfaceName??""},d.link??{});
+            if(profileType==="macsec"){d.macsec=Object.assign({interfaceName:selected?.macsec?.interfaceName??""},d.macsec??{});if(macsecUseEap){delete d.macsec.mode;delete d.macsec.ckn;delete d.macsec.cak;d.enterprise=enterpriseSettings.request();}}
+            if(profileType==="mobile")d.mobile=Object.assign({technology:mobileSettings.technology},d.mobile??{});}
         if(profileType==="ethernet"&&ethernetSettings.passwordTouched)d.link=Object.assign({},d.link??{},ethernetSettings.passwordDraft());
         if(profileType==="dsl"&&dslSettings.passwordTouched)d.dsl=Object.assign({},d.dsl??{},dslSettings.passwordDraft());
+        if(profileType==="macsec"&&!macsecUseEap&&macsecSettings.passwordTouched)d.macsec=Object.assign({},d.macsec??{},macsecSettings.passwordDraft());
+        if(profileType==="mobile"&&mobileSettings.secretTouched)d.mobile=Object.assign({},d.mobile??{},mobileSettings.passwordDraft());
+        if(profileType==="wireguard"&&wgSettings.touched)d.link=Object.assign({},d.link??{},wgSettings.linkDraft());
         return d
     }
-    function save(){const d=draft();if(!selected||!dirty||!d||owner.busy||owner.outcomeUnknown||pane.securityDirty||pendingSave)return;const row=selected;savedReceiptKey="";pendingSave={key:deleteKey(row),id:row.id,owner:row.owner,path:row.path,version:row.version};if(!owner.edit(row,d))pendingSave=null;else if(profileType==="ethernet")ethernetSettings.clearSecret();else if(profileType==="dsl")dslSettings.clearSecret();}
+    function save(){const d=draft();if(!selected||!dirty||!d||owner.busy||owner.outcomeUnknown||(!creatingProfile&&pane.securityDirty)||pendingSave)return;const row=selected;savedReceiptKey="";if(creatingProfile){if(pendingCreation)return;pendingCreation=true;if(!owner.createProfile(profileType,d))pendingCreation=false;else clearDraftSecrets();return;}pendingSave={key:deleteKey(row),id:row.id,owner:row.owner,path:row.path,version:row.version};if(!owner.edit(row,d))pendingSave=null;else if(profileType==="ethernet")ethernetSettings.clearSecret();else if(profileType==="dsl")dslSettings.clearSecret();else if(profileType==="macsec")macsecSettings.clearSecret();else if(profileType==="mobile")mobileSettings.clearSecret();else if(profileType==="wireguard")wgSettings.clearSecrets();}
     Component.onCompleted:refresh()
     Connections{
         target:pane.owner
         function onSettled(ok,result,action){
+            if(action==="prepare-create"&&pane.creatingProfile){if(ok&&result?.template){pane.select(result.template);pane.dirty=true;}return;}
+            if(action==="create-profile"&&pane.pendingCreation){pane.pendingCreation=false;if(ok&&result?.profile){pane.select(result.profile,false);pane.savedReceiptKey=pane.deleteKey(result.profile);pane.created(result.profile);}return;}
             if(action==="delete"&&pane.pendingDelete){
                 const q=pane.pendingDelete,exact=ok&&result?.id===q.row.id;
                 const presentation=exact?gearReceipt.capture(gearBurn):null;
@@ -114,12 +128,12 @@ Item {
         Row{
             width:parent.width;height:27;spacing:4
             ActionButton{objectName:"networkProfilesBack";width:(parent.width-8-34)/2;height:parent.height;accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;
-                label:pane.creatingHidden?"CANCEL HIDDEN NETWORK":(pane.dirty||pane.securityDirty)?"BACK / DISCARD DRAFT":"BACK";available:!pane.owner.busy&&!pane.pendingDelete;onTriggered:{
-                    if(pane.trashMode){pane.trashMode=false;pane.refresh()}else if(pane.creatingHidden){pane.creatingHidden=false}else if(pane.selected&&!pane.context){pane.selected=null;pane.dirty=false;pane.clearDelete()}else pane.leave()
+                label:pane.creatingProfile?"CANCEL NEW PROFILE":pane.creatingHidden?"CANCEL HIDDEN NETWORK":(pane.dirty||pane.securityDirty)?"BACK / DISCARD DRAFT":"BACK";available:!pane.owner.busy&&!pane.pendingDelete;onTriggered:{
+                    if(pane.creatingProfile){pane.leave();}else if(pane.trashMode){pane.trashMode=false;pane.refresh()}else if(pane.creatingHidden){pane.creatingHidden=false}else if(pane.selected&&!pane.context){pane.selected=null;pane.dirty=false;pane.clearDelete()}else pane.leave()
                 }}
             ModeButton{objectName:"networkProfilesRefresh";width:(parent.width-8-34)/2;height:parent.height;textOnly:true;bordered:true;
                 labelText:(pane.dirty||pane.securityDirty)?"DISCARD / REFRESH":"REFRESH";interactive:!pane.owner.busy&&!pane.pendingDelete;onTriggered:pane.refresh()}
-            NetworkProfileTrashButton{objectName:"networkSavedProfileTrashMenu";width:34;height:parent.height;selected:pane.trashMode;available:!pane.owner.busy&&!pane.pendingDelete&&!pane.dirty&&!pane.securityDirty&&!pane.creatingHidden;Accessible.name:"Open recoverable network profile Trash";onClicked:{pane.trashMode=!pane.trashMode;pane.refresh()}}
+            NetworkProfileTrashButton{objectName:"networkSavedProfileTrashMenu";width:34;height:parent.height;selected:pane.trashMode;visible:!pane.creatingProfile;available:!pane.owner.busy&&!pane.pendingDelete&&!pane.dirty&&!pane.securityDirty&&!pane.creatingHidden;Accessible.name:"Open recoverable network profile Trash";onClicked:{pane.trashMode=!pane.trashMode;pane.refresh()}}
         }
         ModeButton{
             objectName:"networkNewHiddenProfile";visible:pane.profileType==="wifi"&&!pane.context&&!pane.selected&&!pane.creatingHidden
@@ -144,7 +158,7 @@ Item {
         anchors{top:header.bottom;topMargin:4;left:parent.left;right:parent.right;bottom:parent.bottom;margins:5}
         ListView{
             id:list;objectName:"networkSavedProfileList";anchors.fill:parent;anchors.rightMargin:listBar.reservedExtent
-            visible:!pane.trashMode&&!pane.selected&&!pane.creatingHidden;clip:true;spacing:4;model:pane.filteredProfiles()
+            visible:!pane.creatingProfile&&!pane.trashMode&&!pane.selected&&!pane.creatingHidden;clip:true;spacing:4;model:pane.filteredProfiles()
             delegate:ModeButton{
                 required property var modelData
                 required property int index
@@ -161,7 +175,7 @@ Item {
             id:editScroll;objectName:"networkProfileEditor";anchors.fill:parent;anchors.rightMargin:editBar.reservedExtent
             visible:!pane.trashMode&&!!pane.selected&&!pane.creatingHidden;clip:true;contentWidth:width;contentHeight:editBody.implicitHeight;boundsBehavior:Flickable.StopAtBounds
             Column{
-                id:editBody;width:editScroll.width;spacing:5;enabled:!pane.pendingDelete&&!pane.pendingSave
+                id:editBody;width:editScroll.width;spacing:5;enabled:!pane.pendingDelete&&!pane.pendingSave&&!pane.pendingCreation
                 NetworkHashText{visible:pane.profileType!=="wifi";width:parent.width;literalText:true;text:pane.selected?.name??"";textFormat:Text.PlainText;elide:Text.ElideRight;font.pixelSize:13;color:Colors.white}
                 ProfileField{id:wifiProfileName;objectName:"networkWifiProfileHeaderName";visible:pane.profileType==="wifi";width:parent.width;caption:"Profile name";maximumLength:128;headerStyle:true;onEdited:pane.dirty=true}
                 NetworkHashText{objectName:"networkProfileSsidCaption";visible:pane.selected?.type==="wifi";width:parent.width;literalValues:[pane.selected?.ssid??""];text:"SSID // "+(pane.selected?.ssid??"");textFormat:Text.PlainText;font.pixelSize:10;color:Colors.cyan;elide:Text.ElideRight}
@@ -169,7 +183,8 @@ Item {
                     width:parent.width;spacing:5;visible:pane.currentTab==="general"
                     ProfileField{id:otherProfileName;objectName:"networkProfileName";visible:pane.profileType!=="wifi";width:parent.width;caption:"PROFILE NAME";maximumLength:128;onEdited:pane.dirty=true}
                     NetworkHashText{width:parent.width;telemetry:true;text:(pane.selected?.active?"ACTIVE • CHANGES APPLY NEXT CONNECTION":"SAVED PROFILE")+(pane.selected?.hidden?" • HIDDEN SSID":"");font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
-                    ProfileToggle{objectName:"networkProfileAutoconnect";width:parent.width;caption:"Connect automatically";checked:pane.autoconnect;enabled:!pane.owner.busy;onToggled:{pane.autoconnect=!pane.autoconnect;pane.dirty=true}}
+                    ProfileToggle{objectName:"networkProfileAutoconnect";width:parent.width;caption:"Connect automatically";checked:pane.autoconnect;enabled:!pane.owner.busy&&!pane.creatingProfile;onToggled:{pane.autoconnect=!pane.autoconnect;pane.dirty=true}}
+                    NetworkHashText{visible:pane.creatingProfile;width:parent.width;text:"NEW PROFILE SAVES INACTIVE // AUTOCONNECT CAN BE SET AFTER CREATION";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
                     Row{
                         id:priorityRow
                         width:parent.width;spacing:3;enabled:pane.priorityAvailable;opacity:enabled?1:.45
@@ -190,8 +205,18 @@ Item {
                     NetworkWifiLinkSettings{id:wifiLink;objectName:"networkWifiLinkSettings";width:parent.width;visible:pane.profileType==="wifi"
                         profile:pane.selected;draft:pane.extraDraft.link??{};devices:pane.owner.devices;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown
                         onEdited:(key,value)=>pane.patch("link",key,value)}
+                    NetworkWireGuardSettings{id:wgSettings;objectName:"networkWireGuardSettings";visible:pane.profileType==="wireguard";width:parent.width;profile:pane.profileType==="wireguard"?pane.selected:null;draft:pane.extraDraft.link??{};creating:pane.creatingProfile;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown;onChanged:changes=>{for(const key in changes)pane.patch("link",key,changes[key])};onDraftModified:pane.dirty=true}
                     NetworkInfinibandSettings{id:ibSettings;objectName:"networkInfinibandSettings";visible:pane.profileType==="infiniband";width:parent.width;profile:visible?pane.selected:null;draft:pane.extraDraft.link??{};devices:pane.owner.devices;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown;onChanged:patch=>{for(const key in patch)pane.patch("link",key,patch[key])}}
                     NetworkBridgeSettings{id:bridgeSettings;objectName:"networkBridgeSettings";visible:pane.profileType==="bridge";width:parent.width;profile:visible?pane.selected:null;owner:pane.owner;draft:pane.extraDraft.link??{};devices:pane.owner.devices;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown;parentDirty:pane.dirty;onChanged:patch=>{for(const key in patch)pane.patch("link",key,patch[key])}}
+                    NetworkBondSettings{id:bondSettings;objectName:"networkBondSettings";visible:pane.profileType==="bond";width:parent.width;profile:pane.profileType==="bond"?pane.selected:null;owner:pane.owner;draft:pane.extraDraft.link??{};devices:pane.owner.devices;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown;parentDirty:pane.dirty;onChanged:patch=>{for(const key in patch)pane.patch("link",key,patch[key])}}
+                    NetworkVirtualLinkSettings{id:virtualSettings;objectName:"networkVirtualLinkSettings";visible:["ip-tunnel","vlan"].includes(pane.profileType);width:parent.width;profile:visible?pane.selected:null;draft:pane.extraDraft.link??{};parentChoices:pane.owner.parentChoices;creating:pane.creatingProfile;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown;onChanged:patch=>{for(const key in patch)pane.patch("link",key,patch[key])}}
+                    NetworkMacsecSettings{id:macsecSettings;objectName:"networkMacsecSettings";visible:pane.profileType==="macsec";width:parent.width;profile:pane.profileType==="macsec"?pane.selected:null;draft:pane.extraDraft.macsec??{};parentChoices:pane.owner.parentChoices??[];creating:pane.creatingProfile;newEap:pane.creatingProfile&&pane.macsecUseEap;otherDraftDirty:!pane.creatingProfile&&(pane.dirty||pane.securityDirty)
+                        onChanged:patch=>{if(pane.creatingProfile&&patch.mode===0){pane.macsecUseEap=false;delete patch.confirmReplaceSecurity;}for(const key in patch)pane.patch("macsec",key,patch[key])};onPasswordModified:pane.dirty=true
+                        onChooseEap:{macsecSettings.clearSecret();pane.macsecUseEap=true;pane.currentTab="security";editScroll.contentY=0}}
+                    NetworkMobileSettings{id:mobileSettings;objectName:"networkMobileSettings";width:parent.width;visible:pane.profileType==="mobile";profile:pane.profileType==="mobile"?pane.selected:null;draft:pane.extraDraft.mobile??{};creating:pane.creatingProfile;providers:pane.owner.mobileProviders;devices:pane.owner.devices;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown
+                        onChanged:changes=>{for(const key in changes)pane.patch("mobile",key,changes[key])};onReplaced:replacement=>{pane.extraDraft=Object.assign({},pane.extraDraft,{mobile:replacement});pane.dirty=true};onPasswordModified:pane.dirty=true
+                    }
+                    NetworkTeamSettings{id:teamSettings;objectName:"networkTeamSettings";visible:pane.profileType==="team";width:parent.width;profile:visible?pane.selected:null;owner:pane.owner;draft:pane.extraDraft.link??{};devices:pane.owner.devices;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown;parentDirty:pane.dirty;onChanged:patch=>{for(const key in patch)pane.patch("link",key,patch[key])}}
                     Column{visible:pane.profileType==="bluetooth";width:parent.width;spacing:4
                         NetworkHashText{width:parent.width;text:"DEVICE";font.pixelSize:9;color:Colors.cyan}
                         NetworkHashText{objectName:"networkBluetoothProfileDevice";width:parent.width;literalText:true;text:(pane.bluetoothName?pane.bluetoothName+" // ":"")+(pane.bluetoothAddress||"NO SAVED DEVICE IDENTIFIER");font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap;Accessible.name:"Saved Bluetooth device (read only)"}
@@ -199,10 +224,10 @@ Item {
                     NetworkHashText{visible:pane.profileType==="ethernet";width:parent.width;text:"Advanced hardware settings require the advanced connection editor.";font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
                 }
                 Column{
-                    width:parent.width;spacing:5;visible:(pane.profileType==="wifi"||pane.profileType==="ethernet")&&pane.currentTab==="security"
+                    width:parent.width;spacing:5;visible:(pane.profileType==="wifi"||pane.profileType==="ethernet"||pane.profileType==="macsec")&&pane.currentTab==="security"
                     NetworkHashText{width:parent.width;text:"SECURITY // "+(pane.selected?.securityDetails?.keyManagement??pane.selected?.security??"UNAVAILABLE");font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
                     NetworkWifiSecuritySettings{id:wifiSecurity;objectName:"networkWifiSecuritySettings";width:parent.width;visible:pane.profileType==="wifi";profile:pane.selected;owner:pane.owner;otherDraftDirty:pane.dirty}
-                    NetworkEnterpriseSettings{id:enterpriseSettings;objectName:"networkEnterpriseSettings";width:parent.width;visible:pane.profileType!=="wifi"||wifiSecurity.eap;profile:pane.selected;owner:pane.owner;otherDraftDirty:pane.dirty;wifiSecurityTarget:pane.profileType==="wifi"?(wifiSecurity.mode||"none"):""}
+                    NetworkEnterpriseSettings{id:enterpriseSettings;objectName:"networkEnterpriseSettings";width:parent.width;visible:pane.profileType!=="wifi"||wifiSecurity.eap;profile:pane.selected;owner:pane.owner;creating:pane.creatingProfile;otherDraftDirty:!pane.creatingProfile&&pane.dirty;macsecUseEap:pane.macsecUseEap;onCancelMacsecMode:{pane.macsecUseEap=false;pane.currentTab="link";} wifiSecurityTarget:pane.profileType==="wifi"?(wifiSecurity.mode||"none"):""}
                 }
                 NetworkDslSettings{id:dslSettings;objectName:"networkDslSettings";width:parent.width;visible:pane.currentTab==="dsl";profile:pane.profileType==="dsl"?pane.selected:null;draft:pane.extraDraft.dsl??{};devices:pane.owner.devices
                     onChanged:changes=>{for(const k of Object.keys(changes))pane.patch("dsl",k,changes[k])};onPasswordModified:pane.dirty=true
@@ -255,11 +280,11 @@ Item {
                     width:parent.width;height:30;spacing:4
                     SaveButton{objectName:"networkProfileSave";width:32;height:30
                         saved:!pane.dirty&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.pendingSave&&pane.savedReceiptKey!==""&&pane.savedReceiptKey===pane.deleteKey(pane.selected)
-                        available:pane.dirty&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.pendingSave&&pane.draft()!==null&&!pane.securityDirty
+                        available:pane.dirty&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.pendingSave&&pane.draft()!==null&&(pane.creatingProfile||!pane.securityDirty)
                         Accessible.name:saved?"Saved profile":"Save profile";onSaveRequested:pane.save()}
-                    NetworkProfileTrashButton{objectName:"networkProfileTrash";width:32;height:30;available:!!pane.selected&&!["bridge","bond"].includes(pane.selected.type)&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty&&!pane.confirmDelete;onClicked:pane.owner.trash(pane.selected)}
+                    NetworkProfileTrashButton{objectName:"networkProfileTrash";width:32;height:30;visible:!pane.creatingProfile;available:!!pane.selected&&!["bridge","bond","team"].includes(pane.selected.type)&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty&&!pane.confirmDelete;onClicked:pane.owner.trash(pane.selected)}
                     BurnButton{id:gearBurn;receiptVisualLayer:gearReceipt;objectName:"networkProfileDelete";width:32;height:30
-                        available:!!pane.pendingDelete||!!pane.selected&&!["bridge","bond"].includes(pane.selected.type)&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty
+                        visible:!pane.creatingProfile;available:!!pane.pendingDelete||!!pane.selected&&!["bridge","bond","team"].includes(pane.selected.type)&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty
                         burnTargetKey:pane.pendingDelete?.key??pane.deleteKey(pane.selected);opacity:available?1:.45
                         Accessible.name:burnArmedState?"Confirm forget exact saved profile":"Forget saved profile"
                         onBurnCommitRequested:(key,token)=>pane.deleteClick(key,token)

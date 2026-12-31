@@ -26,9 +26,48 @@ function rotate(v,p){
 function basis(v){return [[1,0,0],[0,1,0],[0,0,1]].map(p=>rotate(v,p));}
 function primitiveOrigin(v){return v.role==="stage"?[0,0,0]:[v.x/50,v.y/50,v.z/50];}
 function worldPoint(v,p){const o=primitiveOrigin(v);return rotate(v,p).map((n,i)=>n+o[i]);}
+const cameraKeys=["yaw","pitch","roll","fov","distance"];
+function validCameraPose(v){
+    if(!v||!cameraKeys.every(k=>k in v))return false;
+    const hasPan="panRight" in v||"panUp" in v;
+    return integer(v.yaw,-180,180)&&integer(v.pitch,-89,89)&&integer(v.roll,-180,180)&&integer(v.fov,20,120)&&integer(v.distance,2,24)&&(!hasPan||[v.panRight,v.panUp].every(n=>between(n,-16,16)));
+}
+function cameraPose(v){
+    const p={};for(const k of cameraKeys)p[k]=v[k];
+    if("panRight" in v){p.panRight=v.panRight;p.panUp=v.panUp;}
+    return p;
+}
+function withCameraPose(v,p){
+    const n=Object.assign({},v);delete n.panRight;delete n.panUp;return Object.assign(n,p);
+}
+function validViews(v){
+    if(!exact(v,"version,nextId,views")||v.version!==1||!integer(v.nextId,1,1000000)||!Array.isArray(v.views)||v.views.length>8)return false;
+    const seen=[];
+    for(const row of v.views){
+        if(!exact(row,"id,pose")||!integer(row.id,1,v.nextId-1)||seen.includes(row.id)||!validCameraPose(row.pose)||!exact(row.pose,cameraKeys.join(",")+("panRight" in row.pose||"panUp" in row.pose?",panRight,panUp":"")))return false;
+        seen.push(row.id);
+    }return true;
+}
+function cameraViewEdit(v,action,id){
+    if(!valid(v)||v.role!=="stage")return null;
+    const bank=v.cameraViews??{version:1,nextId:1,views:[]},next=JSON.parse(JSON.stringify(bank)),n=Object.assign({},v);
+    if(action==="add"){
+        if(next.views.length>=8||next.nextId>=1000000)return null;
+        id=next.nextId++;next.views.push({id,pose:cameraPose(v)});
+    }else{
+        const i=next.views.findIndex(r=>r.id===id);if(i<0)return null;
+        if(action==="update")next.views[i]={id,pose:cameraPose(v)};
+        else if(action==="remove")next.views.splice(i,1);
+        else if(action==="recall")return {id,value:withCameraPose(v,next.views[i].pose)};
+        else return null;
+    }n.cameraViews=next;return valid(n)?{id,value:n}:null;
+}
 function valid(v){
     if(!v||v.version!==1)return false;
-    if(v.role==="stage")return (exact(v,"version,role,x,y,scale,yaw,pitch,roll,fov,distance,width,depth,divX,divZ")||exact(v,"version,role,x,y,scale,yaw,pitch,roll,fov,distance,width,depth,divX,divZ,panRight,panUp")&&[v.panRight,v.panUp].every(n=>between(n,-16,16)))&&between(v.x,-2,3)&&between(v.y,-2,3)&&between(v.scale,.05,2)&&integer(v.yaw,-180,180)&&integer(v.pitch,-89,89)&&integer(v.roll,-180,180)&&integer(v.fov,20,120)&&integer(v.distance,2,24)&&between(v.width,1,1000)&&between(v.depth,1,1000)&&integer(v.divX,1,64)&&integer(v.divZ,1,64);
+    if(v.role==="stage"){
+        const suffix=("panRight" in v||"panUp" in v?",panRight,panUp":"")+("cameraViews" in v?",cameraViews":"");
+        return exact(v,"version,role,x,y,scale,yaw,pitch,roll,fov,distance,width,depth,divX,divZ"+suffix)&&validCameraPose(v)&&(!("cameraViews" in v)||validViews(v.cameraViews))&&between(v.x,-2,3)&&between(v.y,-2,3)&&between(v.scale,.05,2)&&between(v.width,1,1000)&&between(v.depth,1,1000)&&integer(v.divX,1,64)&&integer(v.divZ,1,64);
+    }
     if(v.role==="plane")return rotationKeys(v,"version,role,stageId,x,y,z,width,depth,divX,divZ")&&/^layer-[1-9][0-9]{0,8}$/.test(v.stageId)&&[v.x,v.y,v.z].every(n=>between(n,-1000,1000))&&[v.width,v.depth].every(n=>between(n,1,1000))&&integer(v.divX,1,64)&&integer(v.divZ,1,64);
     return v.role==="box"&&rotationKeys(v,"version,role,stageId,x,y,z,width,height,depth")&&/^layer-[1-9][0-9]{0,8}$/.test(v.stageId)&&[v.x,v.y,v.z].every(n=>between(n,-1000,1000))&&[v.width,v.height,v.depth].every(n=>between(n,1,1000));
 }
@@ -74,7 +113,7 @@ function geometry(v,stageRecord,w,h){
             const points=poly.map(p=>Snap.cameraPoint(c,p));if(points.length>=3&&points.every(p=>p[2]>c.near))contact=points.map(p=>Snap.imagePoint(c,p));
         }
     }
-    return {edges:edges,ground:ground,axes:axes,contact:contact,bounds:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]};
+    return {edges:edges,ground:ground,axes:axes,contact:contact,horizon:v.role==="stage"?Snap.perspectiveHorizon(c,w,h):null,bounds:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]};
 }
 // Hit the actual projected wire or convex primitive silhouette, never the
 // rectangular resize box. Stage is a grid reference: its empty cells do not

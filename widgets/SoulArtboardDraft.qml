@@ -997,12 +997,18 @@ QtObject{
     }
     // Camera belongs to the selected scene's Stage, not the viewport and
     // never a hidden substitute. Box/plane selection exact-links that Stage.
+    function editPerspectiveCameraView(action,id=0){
+        const b=selectedBoard,l=selectedLayer(b),stage=perspectiveStage(b,l);
+        if(!stage||!l||Folders.locked(b,l)||Folders.locked(b,stage)||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft)return 0;
+        const edit=PerspectiveLayer.cameraViewEdit(stage.perspective3d,action,id);
+        return edit&&commitPerspectiveLayer(b,stage,stage.perspective3d,edit.value)?edit.id:0;
+    }
     function defaultPerspectiveCameraPose(){return PerspectiveLayer.stage();}
     function setPerspectiveCamera(boardId,selectedId,stageId,expected,value){
         const b=selectedBoard,l=selectedLayer(b),stage=perspectiveStage(b,l);
         if(b?.id!==boardId||l?.id!==selectedId||stage?.id!==stageId||Folders.locked(b,l)||Folders.locked(b,stage)||!PerspectiveLayer.valid(value))return false;
         const allowed=["yaw","pitch","roll","fov","distance","panRight","panUp"];
-        if(Object.keys(Object.assign({},expected,value)).some(k=>!allowed.includes(k)&&expected[k]!==value[k]))return false;
+        if(Object.keys(Object.assign({},expected,value)).some(k=>!allowed.includes(k)&&Timelapse.stable(expected[k])!==Timelapse.stable(value[k])))return false;
         return commitPerspectiveLayer(b,stage,expected,value);
     }
     function isPerspectiveLayer(l){return PerspectiveLayer.isLayer(l);}

@@ -55,7 +55,7 @@ Column{
         return lat.text.trim()&&lon.text.trim()&&doc.validSkyGuide(value)?value:false;
     }
     Connections{target:panel.doc;function onSelectedIdChanged(){if(panel.draftOnly)return;panel.mode=panel.current?.mode??"random";panel.observer=panel.current?.observer==="cpu"?"cpu":"manual";panel.cpuRequested=false;lat.text=String(panel.current?.lat??0);lon.text=String(panel.current?.lon??0);utcField.text=panel.current?.utc??new Date().toISOString().slice(0,19);panel.notice="";}}
-    component GuideLabel:GohuText{id:ink;PrismTextGlow{labelItem:ink;solidColorEnabled:true;solidColor:Colors.white;strength:panel.draftOnly ? .55 : 0;visible:panel.draftOnly;z:-1}}
+    component GuideLabel:SoulMenuHashText{}
     GuideLabel{width:parent.width;text:panel.draftOnly?"TRANSPARENCY SKY":"TRANSPARENCY SKY // ACTIVE CANVAS";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
     Row{
         objectName:panel.objectPrefix+"DensityRow";width:parent.width;height:24;spacing:3;visible:!panel.draftOnly
@@ -92,13 +92,13 @@ Column{
         GuideLabel{width:30;height:parent.height;text:"LAT";font.pixelSize:10;color:Colors.cyan;verticalAlignment:Text.AlignVCenter}
         Item{
             width:Math.max(20,(parent.width-78)/2);height:parent.height
-            Rectangle{objectName:panel.objectPrefix+"LatitudeFrame";anchors.fill:parent;color:Colors.black;border.color:Colors.orange;border.width:1}
+            SoulMenuOutline{objectName:panel.objectPrefix+"LatitudeFrame";anchors.fill:parent;color:Colors.black;border.color:Colors.orange;border.width:1}
             ApolloTextInput{id:lat;objectName:panel.objectPrefix+"Latitude";onTextChanged:if(panel.draftOnly)panel.previewInputChanged();anchors.fill:parent;anchors.margins:3;text:String(panel.current?.lat??0);color:Colors.white;font.pixelSize:11;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter}
         }
         GuideLabel{width:33;height:parent.height;text:"LON";font.pixelSize:10;color:Colors.cyan;verticalAlignment:Text.AlignVCenter}
         Item{
             width:Math.max(20,(parent.width-78)/2);height:parent.height
-            Rectangle{objectName:panel.objectPrefix+"LongitudeFrame";anchors.fill:parent;color:Colors.black;border.color:Colors.orange;border.width:1}
+            SoulMenuOutline{objectName:panel.objectPrefix+"LongitudeFrame";anchors.fill:parent;color:Colors.black;border.color:Colors.orange;border.width:1}
             ApolloTextInput{id:lon;objectName:panel.objectPrefix+"Longitude";onTextChanged:if(panel.draftOnly)panel.previewInputChanged();anchors.fill:parent;anchors.margins:3;text:String(panel.current?.lon??0);color:Colors.white;font.pixelSize:11;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter}
         }
     }
@@ -107,7 +107,7 @@ Column{
         GuideLabel{width:30;height:parent.height;text:"UTC";font.pixelSize:10;color:Colors.cyan;verticalAlignment:Text.AlignVCenter}
         Item{
             width:Math.max(0,parent.width-33);height:parent.height
-            Rectangle{objectName:panel.objectPrefix+"UtcFrame";anchors.fill:parent;color:Colors.black;border.color:Colors.orange;border.width:1}
+            SoulMenuOutline{objectName:panel.objectPrefix+"UtcFrame";anchors.fill:parent;color:Colors.black;border.color:Colors.orange;border.width:1}
             ApolloTextInput{id:utcField;objectName:panel.objectPrefix+"Utc";onTextChanged:if(panel.draftOnly)panel.previewInputChanged();anchors.fill:parent;anchors.margins:3;text:panel.current?.utc??new Date().toISOString().slice(0,19);color:Colors.white;font.pixelSize:10;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter;maximumLength:19}
         }
     }

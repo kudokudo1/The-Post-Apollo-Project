@@ -30,6 +30,9 @@ PanelWindow {
     readonly property alias placementOwner:placement
     property string selectedMode:"wifi"
     property bool savedProfilesMode:false
+    property bool creationMode:false
+    readonly property bool creationSupported:["infiniband","mobile","dsl","bond","bridge","ip-tunnel","macsec","team","vlan","wireguard"].includes(selectedMode)
+    function openCreate(){if(!menuOpen||savedProfilesMode||profiles.busy||profiles.outcomeUnknown||!creationSupported)return false;clearBurn();clearInfo();profileContext=null;creationMode=true;savedProfilesMode=true;return true}
     property var profileContext:null
     property var infoRecord:null
     property var infoTarget:null
@@ -65,7 +68,7 @@ PanelWindow {
     property int viewEpoch:0
     property int editorRequestEpoch:-1
     property string editorRequestMode:""
-    onMenuOpenChanged:{viewEpoch++;if(!menuOpen){editorRequestEpoch=-1;savedProfilesMode=false;profileContext=null;extraReceipt=null;clearInfo();}else if(extraType)extraRefreshTimer.restart()}
+    onMenuOpenChanged:{viewEpoch++;if(!menuOpen){editorRequestEpoch=-1;savedProfilesMode=false;creationMode=false;profileContext=null;extraReceipt=null;clearInfo();}else if(extraType)extraRefreshTimer.restart()}
     Connections{
         target:root.networkSource;ignoreUnknownSignals:true
         function onConnectionEditorSettled(ok,notice){
@@ -103,8 +106,8 @@ PanelWindow {
     ]
     readonly property bool vpnMode:selectedMode.startsWith("vpn-")
     readonly property bool extraType:modes.some(m=>m.id===selectedMode)&&!["bluetooth","wifi","ethernet"].includes(selectedMode)
-    readonly property bool extraProfileEditable:["infiniband","dsl","bridge"].includes(selectedMode)
-    function canEditExtraProfile(row){return extraProfileEditable&&row?.nativeType===(selectedMode==="dsl"?"pppoe":selectedMode)&&typeof row.id==="string"&&(extraReceipt?.savedProfiles??[]).filter(r=>r.id===row.id).length===1}
+    readonly property bool extraProfileEditable:["infiniband","dsl","bridge","bond","ip-tunnel","vlan","macsec","mobile","team","wireguard"].includes(selectedMode)
+    function canEditExtraProfile(row){return extraProfileEditable&&(selectedMode==="mobile"?["gsm","cdma"].includes(row?.nativeType):row?.nativeType===(selectedMode==="dsl"?"pppoe":selectedMode))&&typeof row.id==="string"&&(extraReceipt?.savedProfiles??[]).filter(r=>r.id===row.id).length===1}
     function openExtraProfile(row){if(!menuOpen||savedProfilesMode||profiles.busy||!canEditExtraProfile(row))return false;clearBurn();profileContext={ids:[row.id],title:ReadPolicy.safeObservedName(row.name)};savedProfilesMode=true;return true}
     property var extraReceipt:null
     property string extraNotice:""
@@ -184,7 +187,7 @@ PanelWindow {
     readonly property color currentHeadingInk:selectedMode==="wifi"?(networkSource.wifiObservedEnabled===true&&!!networkSource.wifiObservedActive?Colors[ReadPolicy.signalInkName(networkSource.wifiObservedActive.signalStrength)]:Colors.white):selectedMode==="ethernet"?(networkSource.ethernetObservedConnected===true?Colors.cyan:Colors.white):Colors.cyan
     function selectMode(mode){
         if(!modes.some(entry=>entry.id===mode))return false;
-        savedProfilesMode=false;profileContext=null;clearInfo();selectedMode=mode;actionNotice=mode==="bluetooth"?"":networkSource.connectionEditorNotice??"";return true;
+        savedProfilesMode=false;creationMode=false;profileContext=null;clearInfo();selectedMode=mode;actionNotice=mode==="bluetooth"?"":networkSource.connectionEditorNotice??"";return true;
     }
     function toggleForMode(mode){
         if(menuOpen){menuOpen=false;return;}
@@ -425,7 +428,7 @@ PanelWindow {
         onManagedResizeProgressRequested:tick=>root.requestSizeTick(tick)
         onManagedSizeRequested:level=>root.requestChassisLevel(level)
         onManagedCloseRequested:root.menuOpen=false
-        Keys.onEscapePressed:event=>{if(root.wifiActions?.needsPassword)root.wifiActions.cancelPassword();else if(root.savedProfilesMode&&!profiles.busy)root.savedProfilesMode=false;else if(!frame.dismissMenus())root.menuOpen=false;event.accepted=true;}
+        Keys.onEscapePressed:event=>{if(root.wifiActions?.needsPassword)root.wifiActions.cancelPassword();else if(root.savedProfilesMode&&!profiles.busy){root.savedProfilesMode=false;root.creationMode=false;}else if(!frame.dismissMenus())root.menuOpen=false;event.accepted=true;}
         managedBody:Component{
             Row{
                 anchors.fill:parent;spacing:7
@@ -508,6 +511,11 @@ PanelWindow {
                             Keys.onSpacePressed:root.selectMode(modelData.id)
                         }
                     }
+                    NetworkVpnImportAction {
+                        width: parent.width
+                        available: root.menuOpen && !profiles.busy
+                        onSaved: if(root.extraType && !root.savedProfilesMode)extraRefreshTimer.restart()
+                    }
                     }
                     }
                     NeonScrollBar{id:modeScroll;objectName:"networkModeRailScrollbar";flickable:modeRailView;geometryHost:modeRail;visible:modeRailView.contentHeight>modeRailView.height}
@@ -571,6 +579,7 @@ PanelWindow {
                                 onTriggered:{root.actionNotice="";root.wifiActions.requestRadio(!root.wifiActions.radioEnabled)}
                             }
                         }
+                        ModeButton{objectName:"networkAddProfile";width:parent.width;height:visible?28:0;visible:root.creationSupported&&!root.savedProfilesMode;textOnly:true;bordered:true;labelText:"ADD NETWORK";interactive:root.creationSupported&&!profiles.busy&&!profiles.outcomeUnknown;opacity:interactive?1:.45;onTriggered:root.openCreate()}
                         NetworkHashText{width:parent.width;visible:!root.savedProfilesMode&&root.selectedMode==="wifi"&&!!root.wifiActions&&(!!root.wifiActions.scanNotice||!!root.wifiActions.radioNotice)
                             text:[root.wifiActions?.scanNotice,root.wifiActions?.radioNotice].filter(s=>!!s).join(" // ");font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
                         Rectangle{width:parent.width;height:1;color:Colors.cyan;opacity:.55}
@@ -828,7 +837,7 @@ PanelWindow {
                         NeonScrollBar{id:extraBar;flickable:extraView;geometryHost:listHost;visible:extraView.visible&&extraView.contentHeight>extraView.height}
                         Loader{
                             anchors.fill:parent;active:root.menuOpen&&root.savedProfilesMode&&(!root.extraType||root.extraProfileEditable)
-                            sourceComponent:NetworkSavedProfilePane{owner:profiles;profileType:root.selectedMode;context:root.profileContext;observedWifiNetwork:root.networkSource.wifiObservedActive;observedBluetoothDevices:root.bluetoothRows;onLeave:{root.savedProfilesMode=false;root.profileContext=null;if(root.extraProfileEditable)extraRefreshTimer.restart();}}
+                            sourceComponent:NetworkSavedProfilePane{owner:profiles;profileType:root.selectedMode;context:root.profileContext;creatingProfile:root.creationMode;onCreated:row=>{root.creationMode=false;root.profileContext={ids:[row.id],title:row.name}};observedWifiNetwork:root.networkSource.wifiObservedActive;observedBluetoothDevices:root.bluetoothRows;onLeave:{root.savedProfilesMode=false;root.creationMode=false;root.profileContext=null;if(root.extraProfileEditable)extraRefreshTimer.restart();}}
                         }
                         NeonScrollBar{id:rail;flickable:devices;geometryHost:listHost;accountForContentOrigin:true;visible:devices.visible&&devices.contentHeight>devices.height}
                         NetworkHashText{
@@ -860,3 +869,4 @@ PanelWindow {
         }
     }
 }
+

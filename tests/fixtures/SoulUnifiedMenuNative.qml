@@ -24,10 +24,10 @@ ShellRoot {
  function paneOpen(id){return click(get("soulRailTool_"+id))}
  function capture(i,name,next){waiting=true;i.grabToImage(img=>{if(!check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+(compact?"-compact":"-wide")+".png"),"actual capture"))return;waiting=false;step=next;})}
  function common(panel,row,expectHint=true){
-    const label=row.labelFaceItem,hint=row.hintFaceItem,g=label.parent.children.find(c=>c.safeSource===label&&c.sourceOrigin!==undefined);
+    const label=row.labelFaceItem,hint=row.hintFaceItem,g=label.inkMask;
     return panel.width===baselineW&&panel.height===baselineH&&row.height>=25&&row.contentInset===8&&label.x===8&&label.width>=0&&
            (!expectHint||(hint.visible&&hint.x+hint.width<=row.width-8+.1&&hint.x>=label.x+label.width))&&
-           g&&g.sourceSharesGlowHost&&Math.abs(g.x-label.x)<.1&&Math.abs(g.y-label.y)<.1
+           !row.primaryGlowEnabled&&!row.labelGlowEnabled&&label.face.x===0&&label.face.y===0&&(!label.glowReady||(g&&g.glyph===label.face&&g.x===0&&g.y===0&&g.width===label.width&&g.height===label.height))
  }
  function reveal(s,i){const p=i.mapToItem(s.contentItem,0,0);s.contentY=Math.max(0,Math.min(s.contentHeight-s.height,p.y-2));}
  Timer{interval:260;repeat:true;running:true;onTriggered:{

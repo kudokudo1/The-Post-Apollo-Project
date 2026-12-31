@@ -426,9 +426,6 @@ Flickable {
             spacing: 8
             text: row.label
             Accessible.name: row.label
-            accentColor: root.accentColor
-            uncheckedColor: root.accentColor
-            checkedColor: root.accentColor
             textColor: root.textColor
             contentItem: Text {
                 id: checklistLabel
@@ -449,7 +446,6 @@ Flickable {
                 wrapMode: Text.Wrap
                 verticalAlignment: Text.AlignVCenter
             }
-            background: null
             // Disable implicit control mutation; the source projection owns state.
             nextCheckState: function() { return row.checked ? Qt.Checked : Qt.Unchecked }
             onClicked: root.toggleRequested(parent.expectedBody,row.offset,!row.checked)

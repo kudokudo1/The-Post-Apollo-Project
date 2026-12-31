@@ -130,7 +130,7 @@ DOCK_MODULES = {
         "DockButton {",
         "implicitHeight: 50",
         "root.implicitWidth + 8",
-        "contentGlowEnabled: false",
+        "contentGlowEnabled: energized && sourceLocalGlowAvailable",
         "normalDockGlowColor: root.networkGlowColor",
     ),
     "modules/NotificationsHub.qml": (
@@ -349,7 +349,11 @@ assert network.count("samples: networkDock.contentGlowSamples") == 6
 assert "opacity: networkDock.contentGlowOpacity" not in network
 require(network, "networkDock.contentGlowColor.a * networkDock.contentGlowOpacity", "shadow-only alpha")
 require(network, "layer.effect: DropShadow", "Qt-managed historical icon layer")
-assert network.count("layer.enabled: networkDock.sourceLocalGlowAvailable") == 7
+assert network.count("layer.enabled: networkDock.idleLocalGlow") == 7
+assert "contentGlowEnabled: energized && sourceLocalGlowAvailable" in network
+assert "contentGlowSource: root" in network
+assert "trackArtworkGlowLocally: true" in network
+assert "readonly property bool idleLocalGlow: sourceLocalGlowAvailable && !energized" in network
 require(COMPONENT, "GraphicsInfo.api !== GraphicsInfo.Software", "software source remains visible")
 assert "source: networkIconRow" not in network
 assert "anchors.fill: networkIconRow" not in network

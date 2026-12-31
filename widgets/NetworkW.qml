@@ -246,7 +246,7 @@ PanelWindow {
     function showProfileReview(){const c=burnContext;if(!c)return;infoRecord=c.record;infoTarget=c.target;infoMode=c.mode;}
     function startBurn(record,target,operation="burn",button=null,immediate=false){
         if(!menuOpen||savedProfilesMode||!(operation==="trash"?trashReviewAvailable(target):burnReviewAvailable(target)))return false;
-        if(wifiActions?.needsPassword)wifiActions.cancelPassword();
+        if(wifiActions?.needsPassword)wifiActions.cancelPassword();else if(wifiActions?.needsEnterprise)wifiActions.cancelEnterprise();
         clearBurn();burnContext=Object.assign({mode:selectedMode,target:target,record:record,operation:operation,button:button,immediate:immediate===true},contextFor(target));
         burnNotice="READING EXACT SAVED PROFILE…";
         if(!profiles.read(selectedMode)){burnNotice="PROFILE READ REFUSED";actionNotice=burnNotice;clearBurn();return false;}
@@ -333,7 +333,7 @@ PanelWindow {
     function openProfileContext(row){
         if(!menuOpen||profiles.busy||!canOpenProfile(row))return false;
         clearBurn();profileContext=contextFor(row);
-        if(wifiActions?.needsPassword)wifiActions.cancelPassword();else if(wifiActions?.admissionPending?.())wifiActions.cancelAdmission("CONNECTION CANCELED // PROFILE EDITOR OPENED");
+        if(wifiActions?.needsPassword)wifiActions.cancelPassword();else if(wifiActions?.needsEnterprise)wifiActions.cancelEnterprise();else if(wifiActions?.admissionPending?.())wifiActions.cancelAdmission("CONNECTION CANCELED // PROFILE EDITOR OPENED");
         savedProfilesMode=true;return true;
     }
     function manageConnections(){
@@ -450,7 +450,7 @@ PanelWindow {
         onManagedResizeProgressRequested:tick=>root.requestSizeTick(tick)
         onManagedSizeRequested:level=>root.requestChassisLevel(level)
         onManagedCloseRequested:root.menuOpen=false
-        Keys.onEscapePressed:event=>{if(root.wifiActions?.needsPassword)root.wifiActions.cancelPassword();else if(root.savedProfilesMode&&!profiles.busy){root.savedProfilesMode=false;root.creationMode=false;if(root.lastUsedMode){root.profileContext=null;root.recentGearType="";extraRefreshTimer.restart();}}else if(!frame.dismissMenus())root.menuOpen=false;event.accepted=true;}
+        Keys.onEscapePressed:event=>{if(root.wifiActions?.needsPassword)root.wifiActions.cancelPassword();else if(root.wifiActions?.needsEnterprise)root.wifiActions.cancelEnterprise();else if(root.savedProfilesMode&&!profiles.busy){root.savedProfilesMode=false;root.creationMode=false;if(root.lastUsedMode){root.profileContext=null;root.recentGearType="";extraRefreshTimer.restart();}}else if(!frame.dismissMenus())root.menuOpen=false;event.accepted=true;}
         managedBody:Component{
             Row{
                 anchors.fill:parent;spacing:7
@@ -661,7 +661,8 @@ PanelWindow {
                                 readonly property bool connectedWifi:wifi&&!retained&&observation?.connected===true
                                 readonly property color signalInk:retained||signalPercent<0?Colors.white:Colors[ReadPolicy.signalInkName(observation?.signalStrength)]
                                 readonly property bool actualPending:!!target&&(target.stateChanging===true||(root.wifiActions?.pendingTarget===target&&root.wifiActions.phase==="connecting"))
-                                readonly property bool enteringPassword:!retiring&&wifi&&root.wifiActions?.needsPassword===true&&root.wifiActions.pendingTarget===target
+                                readonly property bool enteringEnterprise:!retiring&&wifi&&root.wifiActions?.needsEnterprise===true&&root.wifiActions.pendingTarget===target
+                                readonly property bool enteringPassword:!retiring&&wifi&&(root.wifiActions?.needsPassword===true||enteringEnterprise)&&root.wifiActions.pendingTarget===target
                                 function revealEditor(){if(enteringPassword)editorReveal.restart();}
                                 function revealInfo(){if(infoSelected&&!enteringPassword)infoReveal.restart();}
                                 Timer{id:infoReveal;interval:60;repeat:false;onTriggered:{
@@ -675,7 +676,8 @@ PanelWindow {
                                     if(!entry.enteringPassword)return;
                                     devices.forceLayout();
                                     const low=entry.mapToItem(devices,0,0).y,high=low+42+entry.passwordHeight;
-                                    if(high>devices.height)devices.contentY+=high-devices.height+3;
+                                    if(entry.enteringEnterprise&&entry.height>devices.height){if(low!==0)devices.contentY+=low;}
+                                    else if(high>devices.height)devices.contentY+=high-devices.height+3;
                                     else if(low<0)devices.contentY+=low;
                                 }}
                                 onEnteringPasswordChanged:revealEditor()
@@ -740,7 +742,7 @@ PanelWindow {
                                     labelText:entry.enteringPassword?"CANCEL":entry.observation?.connected===true?"DISCONNECT":entry.target?.stateChanging?"WORKING...":"CONNECT"
                                     Accessible.name:labelText+" "+ReadPolicy.safeObservedName(entry.observation?.name,"device")
                                     Accessible.description:iconConnect?(entry.retained?"Last observed signal ":entry.signalPercent<0?"Signal unavailable":"Current signal ")+(entry.signalPercent>=0?entry.signalPercent+"%":""):""
-                                    onTriggered:if(entry.enteringPassword)root.wifiActions.cancelPassword();else if(entry.target)root.connectionAction(entry.target)
+                                    onTriggered:if(entry.enteringPassword){if(entry.enteringEnterprise)root.wifiActions.cancelEnterprise();else root.wifiActions.cancelPassword();}else if(entry.target)root.connectionAction(entry.target)
                                 }
                                 ActionButton{
                                     id:cancelAction;objectName:"networkDeviceAction_"+entry.index;z:3
@@ -750,7 +752,7 @@ PanelWindow {
                                     washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false
                                     acceptedButtons:Qt.LeftButton;label:"CANCEL";labelPixelSize:9
                                     Accessible.name:"Cancel password for "+ReadPolicy.safeObservedName(entry.observation?.name,"device")
-                                    onTriggered:root.wifiActions.cancelPassword()
+                                    onTriggered:if(entry.enteringEnterprise)root.wifiActions.cancelEnterprise();else root.wifiActions.cancelPassword()
                                 }
                                 ModeButton{
                                     id:gear;objectName:"networkDeviceGear_"+entry.index;z:3
@@ -791,7 +793,9 @@ PanelWindow {
                                     anchors{left:parent.left;right:parent.right;top:parent.top;topMargin:41;leftMargin:1;rightMargin:1}
                                     height:1;color:rowFace.border.color}
                                 Loader{id:passwordLoader;anchors{left:parent.left;right:parent.right;top:parent.top;topMargin:42;leftMargin:5;rightMargin:5}
-                                    active:entry.enteringPassword;sourceComponent:NetworkWifiPasswordPane{actionOwner:root.wifiActions}}
+                                    active:entry.enteringPassword;sourceComponent:entry.enteringEnterprise?enterpriseEditor:passwordEditor}
+                                Component{id:enterpriseEditor;NetworkWifiEnterprisePane{actionOwner:root.wifiActions}}
+                                Component{id:passwordEditor;NetworkWifiPasswordPane{actionOwner:root.wifiActions}}
                                 Loader{
                                     id:infoLoader;anchors{left:parent.left;right:parent.right;top:parent.top;topMargin:42+entry.passwordHeight+entry.infoTopGap;leftMargin:5;rightMargin:5}
                                     active:entry.infoSelected
@@ -882,7 +886,7 @@ PanelWindow {
                             objectName:"networkSavedProfiles"
                             width:parent.width;height:30;visible:root.selectedMode!=="bluetooth"&&!root.savedProfilesMode&&(!root.extraType||root.extraProfileEditable)
                             textOnly:true;bordered:true;labelText:"SAVED PROFILES";labelFontSize:10
-                            interactive:!profiles.busy&&!root.wifiActions?.needsPassword
+                            interactive:!profiles.busy&&!root.wifiActions?.needsPassword&&!root.wifiActions?.needsEnterprise
                             onTriggered:{root.clearBurn();root.profileContext=null;root.savedProfilesMode=true;}
                             Keys.onReturnPressed:if(interactive){root.clearBurn();root.profileContext=null;root.savedProfilesMode=true;}
                         }

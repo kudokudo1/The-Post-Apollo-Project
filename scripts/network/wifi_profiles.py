@@ -1109,17 +1109,30 @@ def compile_password(settings,password):
         raise Refused("NETWORKMANAGER REJECTED CREDENTIAL UPDATE")
     return variant
 
-def hidden_profile(request):
-    ssid=request["ssid"]
-    security=request["security"]
-    password=request["password"]
+def new_wifi_groups(ssid,hidden,autoconnect):
     require(type(ssid) is str and 1<=len(ssid.encode("utf-8"))<=32 and not any(unicodedata.category(c) in {"Cc","Cf"} for c in ssid),"SSID MUST BE 1–32 UTF-8 BYTES")
-    require(security in {"open","wpa-psk","sae","owe"} and type(password) is str,"UNSUPPORTED HIDDEN SECURITY")
-    valid_password(security,password)
     identifier=str(uuid.uuid4())
-    groups={"connection":{"id":GLib.Variant("s",ssid),"uuid":GLib.Variant("s",identifier),"type":GLib.Variant("s","802-11-wireless"),"autoconnect":GLib.Variant("b",request["connect"])},
-            "802-11-wireless":{"ssid":GLib.Variant("ay",ssid.encode("utf-8")),"mode":GLib.Variant("s","infrastructure"),"hidden":GLib.Variant("b",True)},
-            "ipv4":{"method":GLib.Variant("s","auto")},"ipv6":{"method":GLib.Variant("s","auto")}}
+    return identifier,{"connection":{"id":GLib.Variant("s",ssid),"uuid":GLib.Variant("s",identifier),"type":GLib.Variant("s","802-11-wireless"),"autoconnect":GLib.Variant("b",autoconnect)},
+        "802-11-wireless":{"ssid":GLib.Variant("ay",ssid.encode("utf-8")),"mode":GLib.Variant("s","infrastructure"),"hidden":GLib.Variant("b",hidden)},
+        "ipv4":{"method":GLib.Variant("s","auto")},"ipv6":{"method":GLib.Variant("s","auto")}}
+
+def enterprise_template(owner):
+    _,data=new_wifi_groups("New enterprise Wi-Fi",False,False)
+    return summarize(data,0,"",False,owner)
+
+def new_enterprise_profile(ssid,hidden,autoconnect,draft):
+    require(isinstance(draft,dict) and draft.get("enabled") is True,"ENTER EAP SETTINGS")
+    identifier,data=new_wifi_groups(ssid,hidden,autoconnect)
+    return identifier,compile_enterprise(data,draft)
+
+def hidden_profile(request):
+    security=request["security"];password=request["password"]
+    if security=="wpa-eap":
+        require(password=="" and "enterprise" in request,"ENTER EAP SETTINGS")
+        return new_enterprise_profile(request["ssid"],True,False,request["enterprise"])
+    require("enterprise" not in request and security in {"open","wpa-psk","sae","owe"} and type(password) is str,"UNSUPPORTED HIDDEN SECURITY")
+    valid_password(security,password)
+    identifier,groups=new_wifi_groups(request["ssid"],True,request["connect"])
     if security!="open":
         groups["802-11-wireless-security"]={"key-mgmt":GLib.Variant("s",security)}
         if security in {"wpa-psk","sae"}:groups["802-11-wireless-security"]["psk"]=GLib.Variant("s",password)
@@ -1127,9 +1140,37 @@ def hidden_profile(request):
     try:
         connection=NM.SimpleConnection.new_from_dbus(variant)
         require(connection.verify() and connection.verify_secrets(),"NETWORKMANAGER REJECTED HIDDEN PROFILE")
-    except GLib.Error:
-        raise Refused("NETWORKMANAGER REJECTED HIDDEN PROFILE")
+    except GLib.Error:raise Refused("NETWORKMANAGER REJECTED HIDDEN PROFILE")
     return identifier,variant
+
+def enterprise_onboarding(request,backend,paths,active):
+    prepare=request["action"]=="prepare-enterprise"
+    keys={"action","ssid","deviceName","security"}
+    require(set(request)==(keys if prepare else keys|{"owner","device","ap","bssid","enterprise"}),"INVALID ENTERPRISE CONNECT REQUEST")
+    ssid=request["ssid"];name=request["deviceName"];security=request["security"]
+    require(security in {"wpa-eap","wpa2-eap"} and type(ssid) is str and ssid_text(ssid.encode("utf-8"))==ssid and wifi_interface(name),"UNSUPPORTED OR NONEXACT ENTERPRISE OBSERVATION")
+    devices=[d for d in backend.devices() if d["name"]==name and d["ready"]]
+    require(len(devices)==1,"OBSERVED WI-FI ADAPTER NO LONGER READY // CHOOSE AGAIN")
+    device=devices[0]["path"]
+    # Never create over an existing compatible saved or quarantined profile;
+    # the existing profile admission/Trash owner must handle those.
+    for path in paths:
+        data,_=backend.read(path,active)
+        if bytes(value(data.get("802-11-wireless",{}),"ssid",[]))==ssid.encode("utf-8") and wifi_connect_security(data,"enterprise"):
+            raise Refused("MATCHING ENTERPRISE PROFILE EXISTS // CHOOSE SAVED PROFILE")
+    aps=backend.enterprise_access_points(device,ssid,security)
+    require(bool(aps),"NO EXACT COMPATIBLE ENTERPRISE ACCESS POINT // SCAN AGAIN")
+    if prepare:return {"ok":True,"owner":backend.owner,"device":device,"accessPoints":aps,"template":enterprise_template(backend.owner),"notice":"ENTER EAP SECURITY // NOT CONNECTING"}
+    require(request["owner"]==backend.owner and request["device"]==device,"NETWORK OWNER OR ADAPTER CHANGED // CHOOSE AGAIN")
+    match=[ap for ap in aps if ap["path"]==request["ap"] and ap["bssid"]==request["bssid"]]
+    require(len(match)==1,"ENTERPRISE ACCESS POINT CHANGED // CHOOSE AGAIN")
+    identifier,settings=new_enterprise_profile(ssid,False,False,request["enterprise"])
+    path,activation=backend.add_activate(settings,device,match[0]["path"])
+    notice=backend.connection_state(activation)
+    current_active=backend.active_paths();data,version=backend.read(path,current_active)
+    row=summarize(data,version,path,path in current_active,backend.owner)
+    require(row["id"]==identifier and row["ssid"]==ssid and row["security"]=="wpa-eap","NEW PROFILE READBACK UNKNOWN // REFRESH")
+    return {"ok":True,"profile":row,"notice":notice}
 
 def check_device(backend,request):
     devices=backend.devices()
@@ -1267,8 +1308,21 @@ class Native:
     def add(self,settings):
         args=GLib.Variant.new_tuple(settings,GLib.Variant("u",33),GLib.Variant("a{sv}",{}))
         return self.call(ROOT+"/Settings",SETTINGS,"AddConnection2",args,"(oa{sv})",20000).unpack()[0]
-    def add_activate(self,settings,device):
-        args=GLib.Variant.new_tuple(settings,GLib.Variant("o",device),GLib.Variant("o","/"),GLib.Variant("a{sv}",{"persist":GLib.Variant("s","disk")}))
+    def enterprise_access_points(self,device,ssid,security):
+        iface=NM_NAME+".Device.Wireless";ap_iface=NM_NAME+".AccessPoint"
+        paths=self.call(device,iface,"GetAllAccessPoints",None,"(ao)").unpack()[0]
+        require(len(paths)<=512,"ACCESS POINT INVENTORY LIMIT EXCEEDED // SCAN AGAIN")
+        rows=[]
+        for path in paths:
+            try:
+                raw=self.prop(path,ap_iface,"Ssid");bssid=self.prop(path,ap_iface,"HwAddress");mode=self.prop(path,ap_iface,"Mode")
+                flags=self.prop(path,ap_iface,"RsnFlags" if security=="wpa2-eap" else "WpaFlags")
+            except GLib.Error:continue
+            if mode!=2 or bytes(raw)!=ssid.encode("utf-8") or not wifi_mac(bssid) or not flags&512 or flags&8192:continue
+            rows.append({"path":path,"bssid":bssid.upper()})
+        return sorted(rows,key=lambda r:(r["bssid"],r["path"]))
+    def add_activate(self,settings,device,specific="/"):
+        args=GLib.Variant.new_tuple(settings,GLib.Variant("o",device),GLib.Variant("o",specific),GLib.Variant("a{sv}",{"persist":GLib.Variant("s","disk")}))
         path,active,_=self.call(ROOT,NM_NAME,"AddAndActivateConnection2",args,"(ooa{sv})",20000).unpack()
         return path,active
     def activate(self,path,device):
@@ -1629,12 +1683,13 @@ def create_saved_profile(request,backend,paths,active):
     return {"ok":True,"profile":row,"notice":"PROFILE SAVED // INACTIVE"}
 
 def execute(request, backend):
-    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","wifi-security","read-proxy","trash","restore","burn-trashed","check-wifi","plan-wifi-connect","restore-for-connect","list-trash","read-type","controller-member","read-team-config","prepare-create","create-profile"},"INVALID REQUEST")
+    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","wifi-security","read-proxy","trash","restore","burn-trashed","check-wifi","plan-wifi-connect","restore-for-connect","list-trash","read-type","controller-member","read-team-config","prepare-create","create-profile","prepare-enterprise","connect-enterprise"},"INVALID REQUEST")
     action=request["action"]
     paths=backend.paths()
     active=backend.active_paths()
     if action in {"prepare-create","create-profile"}:return create_saved_profile(request,backend,paths,active)
     if action=="read-type":return extra_inventory(request,backend,paths,active)
+    if action in {"prepare-enterprise","connect-enterprise"}:return enterprise_onboarding(request,backend,paths,active)
     if action in {"trash","restore","burn-trashed","restore-for-connect"}:return quarantine_action(request,backend,paths,active,for_connect=action=="restore-for-connect")
     receipts=trash_rows(backend)
     if action=="controller-member":return controller_action(request,backend,paths,active,receipts)
@@ -1682,9 +1737,10 @@ def execute(request, backend):
                 "mobileProviders":mobile_link.provider_catalog() if action=="list" and request["type"]=="mobile" else [],
                 "parentChoices":virtual_parent_choices(backend,paths,active) if action=="list" and request["type"] in {"ip-tunnel","vlan","macsec"} else [],
                 "vpnProfiles":unique_vpn_candidates(vpn_profiles),
-                "firewallZones":getattr(backend,"firewall_zones",lambda:[])()}
+                "firewallZones":getattr(backend,"firewall_zones",lambda:[])(),
+                "enterpriseTemplate":enterprise_template(backend.owner) if action=="list" and request["type"]=="wifi" else None}
     if action=="create-hidden":
-        require(set(request)=={"action","owner","device","ssid","security","password","connect"} and type(request["connect"]) is bool,"INVALID HIDDEN REQUEST")
+        require(set(request)==({"action","owner","device","ssid","security","password","connect"}|({"enterprise"} if request.get("security")=="wpa-eap" else set())) and type(request["connect"]) is bool,"INVALID HIDDEN REQUEST")
         require(request["owner"]==backend.owner,"PROFILE OWNER CHANGED // REFRESH")
         device=check_device(backend,request) if request["connect"] else None
         identifier,settings=hidden_profile(request)
@@ -1692,7 +1748,7 @@ def execute(request, backend):
         for existing in paths:
             data,_=backend.read(existing,active)
             wifi=data.get("802-11-wireless",{})
-            if bytes(value(wifi,"ssid",[]))==request["ssid"].encode("utf-8") and value(data.get("802-11-wireless-security",{}),"key-mgmt","open")==request["security"]:
+            if bytes(value(wifi,"ssid",[]))==request["ssid"].encode("utf-8") and (value(data.get("802-11-wireless-security",{}),"key-mgmt","open")==request["security"] or request["security"]=="wpa-eap" and wifi_connect_security(data,"enterprise")):
                 raise Refused("MATCHING PROFILE EXISTS // SELECT SAVED PROFILE")
         if device:
             path,activation=backend.add_activate(settings,device)

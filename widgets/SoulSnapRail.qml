@@ -138,12 +138,12 @@ Item{
                         Item{id:aaCheckHost;anchors.fill:parent
                             SoulRailCheckmark{id:aaCheck;objectName:"aaCheck";anchors.centerIn:parent;width:Math.max(0,aa.width-5);height:width;checked:aa.checked;ink:aa.primaryColor}
                         }
-                        Accessible.name:"Anti-aliasing"+(supported?(checked?" enabled":" disabled"):" unavailable")
+                        Accessible.name:"Anti-Aliasing"+(supported?(checked?" enabled":" disabled"):" unavailable")
                         activeFocusOnTab:supported;onTriggered:root.draft.setAntiAlias(root.draft.activeStrokeKey,!checked,root.selectedLayer)
                         Keys.onReturnPressed:if(supported)root.draft.setAntiAlias(root.draft.activeStrokeKey,!checked,root.selectedLayer)
                         Keys.onSpacePressed:if(supported)root.draft.setAntiAlias(root.draft.activeStrokeKey,!checked,root.selectedLayer)
                     }
-                    GohuText{height:aa.height;text:"ANTI-ALIASING";font.pixelSize:9;color:Colors.cyan;opacity:aa.supported?1:.42;verticalAlignment:Text.AlignVCenter}
+                    GohuText{height:aa.height;text:"Anti-Aliasing";font.pixelSize:9;color:Colors.cyan;opacity:aa.supported?1:.42;verticalAlignment:Text.AlignVCenter}
                 }
             }
             Divider{division:"aa";low:60;high:220}
@@ -176,7 +176,7 @@ Item{
                         Keys.onReturnPressed:if(supported)root.draft.setSoftEdge(root.draft.activeStrokeKey,!checked,root.selectedLayer)
                         Keys.onSpacePressed:if(supported)root.draft.setSoftEdge(root.draft.activeStrokeKey,!checked,root.selectedLayer)
                     }
-                    GohuText{height:soft.height;text:"SOFT EDGE";font.pixelSize:9;color:Colors.cyan;opacity:soft.supported?1:.42;verticalAlignment:Text.AlignVCenter}
+                    GohuText{height:soft.height;text:"Soft Edge";font.pixelSize:9;color:Colors.cyan;opacity:soft.supported?1:.42;verticalAlignment:Text.AlignVCenter}
                 }
             }
         }

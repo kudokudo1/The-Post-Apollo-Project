@@ -13,6 +13,7 @@ on:
       - 'components/NeonScrollBar.qml'
       - 'components/SoulButton.qml'
       - 'tests/fixtures/SoulStampBrushNative.qml'
+      - 'tests/fixtures/SoulBrushChoicesNative.qml'
       - '.github/workflows/soul-stamp-brush-native.yml'
 permissions:
   contents: read
@@ -68,6 +69,10 @@ jobs:
           assert records(sys.argv[1])==records(sys.argv[2])
           print("SOUL_STAMP_COLD_RECORDS_PASS")
           PY
+          cp tests/fixtures/SoulBrushChoicesNative.qml "$fixture"
+          mkdir -p "$work/choices-data" "$work/choices-config" "$work/choices-cache"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/choices-data" XDG_CONFIG_HOME="$work/choices-config" XDG_CACHE_HOME="$work/choices-cache" PA_MANIFEST_OUT="$PWD/soul-stamp-brush-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log-choices"
+          grep -q SOUL_BRUSH_CHOICES_NATIVE_PASS "$work/log-choices"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

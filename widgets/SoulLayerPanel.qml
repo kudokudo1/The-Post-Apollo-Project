@@ -1,0 +1,132 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import "../components"
+
+Item{
+    id:panel
+    objectName:"soulLayerPanel"
+    required property var viewport
+    required property var workspace
+    signal closeRequested()
+    readonly property var doc:viewport.doc
+    readonly property var board:doc.selectedBoard
+    readonly property var activeLayer:doc.selectedLayer(board)
+    readonly property var folder:doc.selectedFolder(board)
+    readonly property bool busy:!!(doc.pendingPrintStack||doc.pendingPrint||doc.pendingStroke||doc.pendingRaster||doc.pendingLasso||doc.pendingGradient||doc.pendingBlend||doc.transformDraft||viewport.mergeJob)
+    readonly property bool printLayer:!!doc.printMark(board)
+    readonly property bool locked:folder?doc.folderLocked(board,folder.id):!!activeLayer&&doc.layerLocked(board,activeLayer)
+    readonly property var shortcutRows:workspace.draft.shortcutDraft.rows
+    property string submenu:""
+    property string feedback:""
+    readonly property var rows:[
+        {id:"new",label:"New Layer"},{id:"raster",label:"New Raster Layer",shortcut:"raster-layer"},
+        {id:"correction",label:"New Correction Layer"},{id:"folder",label:"New Layer Folder"},
+        {id:"group",label:"Create Folder and Insert Layer",shortcut:"folder-layer"},
+        {id:"ungroup",label:"Ungroup Layer Folders"},{id:"duplicate",label:"Duplicate Layer"},{id:"delete",label:"Delete Layer"},
+        {id:"line1"},{id:"mask",label:"Layer Mask"},{id:"ruler",label:"Ruler/Frame"},{id:"file",label:"File Object"},
+        {id:"settings",label:"Layer Settings"},{id:"selection",label:"Selection from Layer",children:[{id:"opacity",label:"Opacity"},{id:"brightness",label:"Brightness"}]},
+        {id:"rasterize",label:"Rasterize"},{id:"convert",label:"Convert Layer"},
+        {id:"line2"},{id:"transfer",label:"Transfer to Lower Layer"},{id:"below",label:"Merge with Layer Below",shortcut:"merge-below"},
+        {id:"selected",label:"Merge Selected Layers",shortcut:"merge-selected"},{id:"visible",label:"Merge Visible Layers",shortcut:"merge-visible"},
+        {id:"visible-copy",label:"Merge Visible to New Layer(s)"},{id:"flatten",label:"Flatten Image"},
+        {id:"line3"},{id:"order",label:"Layer Order",children:[{id:"top",label:"Move to Top"},{id:"up",label:"Move Up"},{id:"down",label:"Move Down"},{id:"bottom",label:"Move to Bottom"}]},
+        {id:"change",label:"Change Selected Layer",children:[{id:"above",label:"Select Layer Above",shortcut:"select-layer-above"},{id:"lower",label:"Select Layer Below",shortcut:"select-layer-below"}]}]
+    readonly property var visibleRows:{const result=[];for(const r of rows){result.push(r);if(r.id===submenu&&r.children)for(const c of r.children)result.push(Object.assign({child:true},c));}return result;}
+    function orderTarget(id){
+        if(!board||!activeLayer||locked||printLayer||doc.isPerspectiveLayer(activeLayer))return null;
+        const all=doc.layerList(board);
+        if(activeLayer.clipBaseId||all.some(l=>l.clipBaseId===activeLayer.id))return null;
+        // Match the actual displayed Pane 6 row order and Alt+bracket navigation.
+        const siblings=all.filter(l=>(l.folderId??"")===(activeLayer.folderId??"")),i=siblings.findIndex(l=>l.id===activeLayer.id);
+        const target={top:0,up:i-1,down:i+1,bottom:siblings.length-1}[id];
+        return target>=0&&target<siblings.length&&target!==i?{id:siblings[target].id,after:target>i}:null;
+    }
+    function reason(id){
+        if(["ungroup","ruler","file","rasterize","convert","visible-copy","flatten"].includes(id))return "NOT IMPLEMENTED";
+        if(["selection","order","change"].includes(id))return "";
+        if(!board)return "NO ACTIVE CANVAS";
+        if(busy)return "FINISH ACTIVE ARTWORK EDIT";
+        if(["new","raster","correction"].includes(id))return doc.canCreateArtworkLayer()&&(!printLayer||id==="new"||id==="raster")?"":"LAYER CREATION UNAVAILABLE";
+        if(["folder","group"].includes(id))return doc.canCreateArtworkFolder()?"":"FOLDER CREATION UNAVAILABLE";
+        if(id==="duplicate"){const p=doc.duplicateLayerPlan(board);return p.ok?"":p.reason;}
+        if(id==="delete"){if(folder){const p=doc.folderDeletePlan(folder.id);return p.ok?"":p.reason;}return activeLayer&&!locked&&doc.perspectiveDeleteAvailable(board,activeLayer)&&(!printLayer||doc.layerList(board).length>1)?"":"LAYER LOCKED OR UNAVAILABLE";}
+        if(id==="mask")return activeLayer&&!locked&&!printLayer&&!doc.isPerspectiveLayer(activeLayer)?"":"SELECT AN EDITABLE MASK-CAPABLE LAYER";
+        if(id==="settings")return activeLayer||folder?"":"SELECT A LAYER OR FOLDER";
+        if(id==="opacity"||id==="brightness")return viewport.selectionMenuReason(id);
+        if(["transfer","below","selected","visible"].includes(id)){const p=doc.mergePlan(id);return p.ok?"":p.reason;}
+        if(["top","up","down","bottom"].includes(id))return orderTarget(id)?"":"NO ELIGIBLE SIBLING IN THIS DIRECTION";
+        if(id==="above"||id==="lower")return doc.layerRows(board).length?"":"NO LAYER ROWS";
+        return "UNAVAILABLE";
+    }
+    function invokeCommand(id){
+        const why=reason(id);if(why){feedback=why;return false;}
+        if(["selection","order","change"].includes(id)){submenu=submenu===id?"":id;return true;}
+        feedback="";let ok=false;
+        if(id==="new")ok=doc.addLayer();
+        else if(id==="raster")ok=doc.addRasterLayer();
+        else if(id==="correction"){ok=doc.addAdjustmentLayer();if(ok)adjustmentDialog.edit(doc.selectedBoard,doc.selectedLayer(doc.selectedBoard));}
+        else if(id==="folder")ok=doc.createFolder();
+        else if(id==="group")ok=doc.createFolderForSelectedLayer();
+        else if(id==="duplicate")ok=doc.duplicateLayer();
+        else if(id==="delete")ok=deleteDialog.requestSelected();
+        else if(id==="mask"){ok=doc.toggleLayerMask();if(ok)closeRequested();}
+        else if(id==="settings"){
+            if(folder)ok=propertiesDialog.editFolder(board,folder);
+            else if(doc.isPerspectiveLayer(activeLayer)){ok=viewport.beginPerspectiveEdit(activeLayer.id);if(ok)closeRequested();}
+            else ok=propertiesDialog.edit(board,activeLayer);
+        }
+        else if(id==="opacity"||id==="brightness"){ok=viewport.selectionMenuAction(id);if(ok)closeRequested();}
+        else if(["transfer","below","selected","visible"].includes(id))ok=viewport.mergeLayers(id);
+        else if(["top","up","down","bottom"].includes(id)){const t=orderTarget(id);ok=!!t&&doc.moveLayerAt(activeLayer.id,activeLayer.folderId??"",t.id,t.after);}
+        else if(id==="above"||id==="lower")ok=workspace.selectLayerRow(id==="above"?-1:1);
+        if(!ok)feedback=doc.notice||"ACTION REFUSED";
+        return ok;
+    }
+    SoulLayerDeleteDialog{id:deleteDialog;objectName:"soulLayerMenuDeletePopup";owner:panel.doc;x:5;y:30}
+    SoulLayerStyleDialog{id:styleDialog;owner:panel.doc;x:5;y:30}
+    SoulAdjustmentDialog{id:adjustmentDialog;owner:panel.doc;x:5;y:30}
+    SoulLayerPropertiesDialog{
+        id:propertiesDialog;owner:panel.doc;x:5;y:30
+        onStyleRequested:(boardId,layerId)=>{const b=panel.board,l=panel.doc.layerList(b).find(v=>v.id===layerId);if(b?.id===boardId&&l)styleDialog.edit(b,l);}
+        onMaskRequested:(boardId,layerId)=>{if(panel.board?.id===boardId&&!panel.doc.maskEditing&&panel.doc.selectLayer(layerId)&&panel.doc.toggleLayerMask())panel.closeRequested();}
+    }
+    SoulMenuFrame{id:chrome;anchors.fill:parent;title:"LAYER";backObjectName:"soulLayerBack";onBackRequested:panel.closeRequested()}
+    Item{
+        parent:chrome.bodyHost;anchors.fill:parent
+        Flickable{
+            id:scroll;objectName:"soulLayerScroll";anchors.fill:parent;anchors.rightMargin:bar.reservedExtent+2;clip:true
+            contentWidth:width;contentHeight:column.implicitHeight;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
+            Column{
+                id:column;width:scroll.width;spacing:3
+                Repeater{
+                    model:panel.visibleRows
+                    Item{
+                        required property var modelData;width:column.width;height:modelData.id.startsWith("line")?7:25
+                        Rectangle{anchors.verticalCenter:parent.verticalCenter;width:parent.width;height:1;color:Colors.orange;opacity:.65;visible:parent.modelData.id.startsWith("line")}
+                        SoulMenuCommandRow{
+                            id:row;anchors.fill:parent;anchors.leftMargin:parent.modelData.child?10:0
+                            visible:!parent.modelData.id.startsWith("line");objectName:"soulLayer_"+parent.modelData.id;textOnly:true;labelFontSize:10
+                            readonly property string reason:visible?panel.reason(parent.modelData.id):""
+                            hotkeyHint:parent.modelData.children?(panel.submenu===parent.modelData.id?"▾":"▸"):(panel.shortcutRows.find(r=>r.id===parent.modelData.shortcut)?.chord??"")
+                            labelText:parent.modelData.label??""
+                            enabled:!reason;opacity:enabled?1:.45
+                            selected:parent.modelData.id===panel.submenu||parent.modelData.id==="mask"&&panel.doc.maskEditing
+                            Accessible.description:reason
+                            activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                            function activate(){panel.invokeCommand(parent.modelData.id)}
+                            onActiveFocusChanged:if(activeFocus){const y=parent.y;scroll.contentY=Math.max(0,Math.min(scroll.contentHeight-scroll.height,y<scroll.contentY?y:y+height>scroll.contentY+scroll.height?y+height-scroll.height:scroll.contentY));}
+                            onTriggered:activate()
+                            Keys.onReturnPressed:activate()
+                            Keys.onSpacePressed:activate()
+                        }
+                        HoverHandler{id:hint;enabled:row.visible&&!row.enabled}
+                        Controls.ToolTip.visible:hint.hovered
+                        Controls.ToolTip.text:row.reason
+                    }
+                }
+                SoulMenuHashText{width:parent.width;wrapMode:Text.Wrap;text:panel.feedback||panel.doc.notice||"DIMMED COMMANDS // UNAVAILABLE FOR THIS LAYER OR NOT YET IMPLEMENTED";color:Colors.yellow;font.pixelSize:10}
+            }
+        }
+        NeonScrollBar{id:bar;flickable:scroll;mountingParent:parent;geometryHost:parent;barAreaWidth:8;barHandleWidth:5;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}
+    }
+}

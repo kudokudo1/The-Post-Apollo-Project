@@ -23,20 +23,22 @@ Item {
     property bool viewOpen:false
     property bool selectionOpen:false
     property bool perspectiveOpen:false
+    property bool layerOpen:false
+    function closeLayer(){layerOpen=false;canvasFocusTimer.restart();return true;}
     function closePerspective(){perspectiveOpen=false;canvasFocusTimer.restart();return true;}
     function closeSelection(){selectionOpen=false;canvasFocusTimer.restart();return true;}
     readonly property bool canvasScrollbars:draft.scrollbarMode("vertical")!=="off"||draft.scrollbarMode("horizontal")!=="off"
     function closeView(){viewOpen=false;canvasFocusTimer.restart();}
     Component.onDestruction:if(draft?.penProfile)draft.penProfile.testMode=false
     function closePen(){penOpen=false;draft.penProfile.testMode=false;canvasViewport.forceActiveFocus();}
-    onEditorOpenChanged:{if(editorOpen){if(penOpen)closePen();if(viewOpen)closeView();if(selectionOpen)closeSelection();if(perspectiveOpen)closePerspective();}else canvasFocusTimer.restart()}
-    onArtboardOpenChanged:{if(artboardOpen){if(penOpen)closePen();if(viewOpen)closeView();if(selectionOpen)closeSelection();if(perspectiveOpen)closePerspective();}else canvasFocusTimer.restart()}
-    onHelpOpenChanged:{if(helpOpen){if(penOpen)closePen();if(viewOpen)closeView();if(selectionOpen)closeSelection();if(perspectiveOpen)closePerspective();}else canvasFocusTimer.restart()}
+    onEditorOpenChanged:{if(editorOpen){if(penOpen)closePen();if(viewOpen)closeView();if(selectionOpen)closeSelection();if(perspectiveOpen)closePerspective();if(layerOpen)closeLayer();}else canvasFocusTimer.restart()}
+    onArtboardOpenChanged:{if(artboardOpen){if(penOpen)closePen();if(viewOpen)closeView();if(selectionOpen)closeSelection();if(perspectiveOpen)closePerspective();if(layerOpen)closeLayer();}else canvasFocusTimer.restart()}
+    onHelpOpenChanged:{if(helpOpen){if(penOpen)closePen();if(viewOpen)closeView();if(selectionOpen)closeSelection();if(perspectiveOpen)closePerspective();if(layerOpen)closeLayer();}else canvasFocusTimer.restart()}
     onVisibleChanged:if(visible)canvasFocusTimer.restart()
     Component.onCompleted:canvasFocusTimer.restart()
     Timer{
         id:canvasFocusTimer;interval:0
-        onTriggered:if(root.visible&&canvasViewport.visible&&!root.editorOpen&&!root.artboardOpen&&!root.helpOpen&&!root.penOpen&&!root.viewOpen&&!root.selectionOpen&&!root.perspectiveOpen&&!root.chromeMenuOpen&&!Shortcuts.protectedEditorFocus(root.Window.window?.activeFocusItem))canvasViewport.forceActiveFocus()
+        onTriggered:if(root.visible&&canvasViewport.visible&&!root.editorOpen&&!root.artboardOpen&&!root.helpOpen&&!root.penOpen&&!root.viewOpen&&!root.selectionOpen&&!root.perspectiveOpen&&!root.layerOpen&&!root.chromeMenuOpen&&!Shortcuts.protectedEditorFocus(root.Window.window?.activeFocusItem))canvasViewport.forceActiveFocus()
     }
     property string placingKind:""
     property var placingId:null
@@ -81,7 +83,7 @@ Item {
         const focusItem=root.Window.window?.activeFocusItem;
         if(!root.visible||!canvasViewport.visible||(!fromPanel&&!Shortcuts.within(focusItem,root))||
             Shortcuts.protectedEditorFocus(focusItem)||root.artboardOpen||root.penOpen||root.viewOpen||root.selectionOpen||
-            root.perspectiveOpen||root.chromeMenuOpen||root.placingKind||draft.snapCalibration||artboardDraft.pendingStroke||
+            root.perspectiveOpen||root.layerOpen||root.chromeMenuOpen||root.placingKind||draft.snapCalibration||artboardDraft.pendingStroke||
             artboardDraft.pendingLasso||artboardDraft.pendingGradient||canvasViewport.draggingBoard||canvasViewport.brushSizingActive||!!canvasViewport.cameraOrbit)
             return false;
         if(event.isAutoRepeat){event.accepted=true;return true;}
@@ -100,7 +102,7 @@ Item {
     function routeToolShortcut(event,fromPanel=false){
         if(routeOpenHotkeys(event,fromPanel))return true;
         const focusItem=root.Window.window?.activeFocusItem;
-        if(!root.visible||!canvasViewport.visible||root.editorOpen||root.artboardOpen||root.helpOpen||root.penOpen||root.viewOpen||root.selectionOpen||root.perspectiveOpen||root.chromeMenuOpen||root.placingKind||
+        if(!root.visible||!canvasViewport.visible||root.editorOpen||root.artboardOpen||root.helpOpen||root.penOpen||root.viewOpen||root.selectionOpen||root.perspectiveOpen||root.layerOpen||root.chromeMenuOpen||root.placingKind||
             (!fromPanel&&!Shortcuts.within(focusItem,root))||Shortcuts.protectedEditorFocus(focusItem)||
             artboardDraft.pendingStroke||canvasViewport.draggingBoard||canvasViewport.brushSizingActive||!!canvasViewport.cameraOrbit)
             return false;
@@ -188,9 +190,17 @@ Item {
         if(ok&&(action==="transform"||action==="mesh"))closeSelection();
         return ok;
     }
-    function routePanelShortcut(event){return routeSelectionShortcut(event)||routePerspectiveShortcut(event)||routeToolShortcut(event,true);}
+    function routeLayerShortcut(event){
+        if(!layerOpen||!layerPanel.item||Shortcuts.protectedEditorFocus(root.Window.window?.activeFocusItem))return false;
+        const entry=Shortcuts.binding(event.key,event.modifiers,draft.shortcutDraft.overrides);
+        const action=entry?({addRasterLayer:"raster",createFolderForSelectedLayer:"group",mergeBelow:"below",mergeSelected:"selected",mergeVisible:"visible",selectLayerAbove:"above",selectLayerBelow:"lower"})[entry.action]:"";
+        if(!action)return false;
+        if(!event.isAutoRepeat)layerPanel.item.invokeCommand(action);
+        event.accepted=true;return true;
+    }
+    function routePanelShortcut(event){return routeLayerShortcut(event)||routeSelectionShortcut(event)||routePerspectiveShortcut(event)||routeToolShortcut(event,true);}
     Keys.priority:Keys.AfterItem
-    Keys.onPressed:event=>{if(root.draft.snapCalibration&&event.key===Qt.Key_Escape){root.draft.cancelSnapCalibration();event.accepted=true;}else if(root.perspectiveOpen&&event.key===Qt.Key_Escape){root.closePerspective();event.accepted=true;}else if(root.selectionOpen&&event.key===Qt.Key_Escape){root.closeSelection();event.accepted=true;}else if(root.viewOpen&&event.key===Qt.Key_Escape){root.closeView();event.accepted=true;}else if(root.penOpen&&event.key===Qt.Key_Escape){root.closePen();event.accepted=true;}else if(root.helpOpen&&event.key===Qt.Key_Escape){root.helpRequested(false);event.accepted=true;}else if(!root.routeSelectionShortcut(event)&&!root.routePerspectiveShortcut(event)&&!root.routeViewShortcut(event))root.routeToolShortcut(event);}
+    Keys.onPressed:event=>{if(root.draft.snapCalibration&&event.key===Qt.Key_Escape){root.draft.cancelSnapCalibration();event.accepted=true;}else if(root.layerOpen&&event.key===Qt.Key_Escape){root.closeLayer();event.accepted=true;}else if(root.perspectiveOpen&&event.key===Qt.Key_Escape){root.closePerspective();event.accepted=true;}else if(root.selectionOpen&&event.key===Qt.Key_Escape){root.closeSelection();event.accepted=true;}else if(root.viewOpen&&event.key===Qt.Key_Escape){root.closeView();event.accepted=true;}else if(root.penOpen&&event.key===Qt.Key_Escape){root.closePen();event.accepted=true;}else if(root.helpOpen&&event.key===Qt.Key_Escape){root.helpRequested(false);event.accepted=true;}else if(!root.routeLayerShortcut(event)&&!root.routeSelectionShortcut(event)&&!root.routePerspectiveShortcut(event)&&!root.routeViewShortcut(event))root.routeToolShortcut(event);}
 
     readonly property var placementRails:[dropTop1,dropTop2,dropLeftOuter,dropLeftInner,dropRightInner,dropRightOuter]
     function beginPlacement(kind,id){
@@ -255,7 +265,9 @@ Item {
         return draft.setExtent(id,Math.round(Math.max(rail.min,Math.min(cap,value))));
     }
     function invoke(id){
-        if(id==="selection"){if(selectionOpen)closeSelection();else{if(perspectiveOpen)closePerspective();if(penOpen)closePen();if(viewOpen)closeView();editorRequested(false);artboardRequested(false);helpRequested(false);selectionOpen=true;}}
+        if(id!=="layer"&&layerOpen)closeLayer();
+        if(id==="layer"){if(layerOpen)closeLayer();else{if(selectionOpen)closeSelection();if(perspectiveOpen)closePerspective();if(penOpen)closePen();if(viewOpen)closeView();editorRequested(false);artboardRequested(false);helpRequested(false);layerOpen=true;}}
+        else if(id==="selection"){if(selectionOpen)closeSelection();else{if(perspectiveOpen)closePerspective();if(penOpen)closePen();if(viewOpen)closeView();editorRequested(false);artboardRequested(false);helpRequested(false);selectionOpen=true;}}
         else if(id==="perspective"){if(perspectiveOpen)closePerspective();else{if(selectionOpen)closeSelection();if(penOpen)closePen();if(viewOpen)closeView();editorRequested(false);artboardRequested(false);helpRequested(false);perspectiveOpen=true;}}
         else if(id==="view"){if(selectionOpen)closeSelection();if(perspectiveOpen)closePerspective();if(viewOpen)closeView();else{if(penOpen)closePen();editorRequested(false);artboardRequested(false);helpRequested(false);viewOpen=true;}}
         else if(id==="pen"){if(selectionOpen)closeSelection();if(perspectiveOpen)closePerspective();if(viewOpen)closeView();if(penOpen)closePen();else{editorRequested(false);artboardRequested(false);helpRequested(false);penOpen=true;}}
@@ -275,32 +287,32 @@ Item {
     }
     SoulLayoutRail{
         id:dropTop1
-        activeToolIds:root.perspectiveOpen?["perspective"]:root.selectionOpen?["selection"]:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-1";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:0;width:root.width;height:root.upper1;visible:height>0
+        activeToolIds:root.layerOpen?["layer"]:root.perspectiveOpen?["perspective"]:root.selectionOpen?["selection"]:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-1";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:0;width:root.width;height:root.upper1;visible:height>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
         id:dropTop2
-        activeToolIds:root.perspectiveOpen?["perspective"]:root.selectionOpen?["selection"]:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-2";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:root.upper1+root.gapFor(root.upper1);width:root.width;height:root.upper2;visible:height>0
+        activeToolIds:root.layerOpen?["layer"]:root.perspectiveOpen?["perspective"]:root.selectionOpen?["selection"]:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-2";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:root.upper1+root.gapFor(root.upper1);width:root.width;height:root.upper2;visible:height>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
         id:dropLeftOuter
-        activeToolIds:root.perspectiveOpen?["perspective"]:root.selectionOpen?["selection"]:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-outer";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:root.verticalStart;width:root.lo;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.layerOpen?["layer"]:root.perspectiveOpen?["perspective"]:root.selectionOpen?["selection"]:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-outer";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:root.verticalStart;width:root.lo;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
         id:dropLeftInner
-        activeToolIds:root.perspectiveOpen?["perspective"]:root.selectionOpen?["selection"]:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-inner";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.lo+root.gapFor(root.lo);y:root.verticalStart;width:root.li;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.layerOpen?["layer"]:root.perspectiveOpen?["perspective"]:root.selectionOpen?["selection"]:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-inner";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.lo+root.gapFor(root.lo);y:root.verticalStart;width:root.li;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
         id:dropRightOuter
-        activeToolIds:root.perspectiveOpen?["perspective"]:root.selectionOpen?["selection"]:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-outer";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.width-root.ro;y:root.verticalStart;width:root.ro;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.layerOpen?["layer"]:root.perspectiveOpen?["perspective"]:root.selectionOpen?["selection"]:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-outer";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.width-root.ro;y:root.verticalStart;width:root.ro;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
         id:dropRightInner
-        activeToolIds:root.perspectiveOpen?["perspective"]:root.selectionOpen?["selection"]:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-inner";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.width-root.ro-root.gapFor(root.ro)-root.ri;y:root.verticalStart;width:root.ri;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.layerOpen?["layer"]:root.perspectiveOpen?["perspective"]:root.selectionOpen?["selection"]:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-inner";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.width-root.ro-root.gapFor(root.ro)-root.ri;y:root.verticalStart;width:root.ri;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulRailBoundary{railId:"upper-1";workspace:root;horizontalRail:true;direction:1;x:0;y:root.upper1;width:root.width;height:root.gap;visible:root.upper1>0}
@@ -376,9 +388,14 @@ Item {
                 anchors.fill:parent;visible:true
                 doc:root.artboardDraft;drawingTools:root.draft;printArchive:root.canvasArchive;toolShortcutHandler:root.routeToolShortcut
                 penTestActive:root.penOpen&&root.draft.penProfile.testMode
-                middleGestureAllowed:!root.editorOpen&&!root.artboardOpen&&!root.helpOpen&&!root.penOpen&&!root.viewOpen&&!root.selectionOpen&&!root.perspectiveOpen&&!root.chromeMenuOpen&&!root.placingKind
+                middleGestureAllowed:!root.editorOpen&&!root.artboardOpen&&!root.helpOpen&&!root.penOpen&&!root.viewOpen&&!root.selectionOpen&&!root.perspectiveOpen&&!root.layerOpen&&!root.chromeMenuOpen&&!root.placingKind
             }
             SoulPenTestOverlay{id:penTest;anchors.fill:canvasViewport;z:12;visible:root.penOpen&&testing;viewport:canvasViewport;profile:root.draft.penProfile}
+            Loader{
+                id:layerPanel;objectName:"soulLayerPanelLoader";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4
+                width:contentArea.menuWidth("ordinary");height:contentArea.menuHeight("ordinary");active:root.layerOpen;z:14
+                sourceComponent:SoulLayerPanel{viewport:canvasViewport;workspace:root;onCloseRequested:root.closeLayer()}
+            }
             Loader{
                 id:selectionPanel;objectName:"soulSelectionPanelLoader";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4
                 width:contentArea.menuWidth("ordinary");height:contentArea.menuHeight("ordinary");active:root.selectionOpen;z:14

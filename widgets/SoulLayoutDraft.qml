@@ -43,6 +43,7 @@ QtObject {
         if(!location("view")&&location("pen")){const next=copy(placements),rail=location("pen");next[rail].splice(next[rail].indexOf("pen")+1,0,"view");placements=next;}
         if(!location("selection")&&location("artboard")){const next=copy(placements),rail=location("artboard");next[rail].splice(next[rail].indexOf("artboard")+1,0,"selection");placements=next;}
         if(!location("perspective")&&location("selection")){const next=copy(placements),rail=location("selection");next[rail].splice(next[rail].indexOf("selection")+1,0,"perspective");placements=next;}
+        if(!location("layer")){const next=copy(placements),anchor=location("perspective")?"perspective":location("selection")?"selection":"artboard",rail=location(anchor)||"upper-1";next[rail].splice(Math.max(0,next[rail].indexOf(anchor)+1),0,"layer");placements=next;}
         visibility=v.visibility;extents=v.extents;
         panePlacements=v.panePlacements;paneVisibility=v.paneVisibility;paneWeights=v.paneWeights;
         paneExtents=v.paneExtents;paneModes=v.paneModes;paneGroupMembers=v.paneGroups.map(g=>g.members);const selections={};for(const g of v.paneGroups)selections[g.members[0]]=g.active;paneGroupSelections=selections;snapRail=v.snapRail;snapGrid=v.snapGrid;snapCalibration=null;scrollbarModes=v.scrollbarModes;
@@ -68,7 +69,8 @@ QtObject {
         {id:"help",label:"SOUL HELP",short:"SOUL",glyph:"soul"},
         {id:"artboard",label:"CANVAS",short:"□",glyph:"□"},
         {id:"selection",label:"SELECTION",short:"S",glyph:"S"},
-        {id:"perspective",label:"PERSPECTIVE",short:"P",glyph:"P"}
+        {id:"perspective",label:"PERSPECTIVE",short:"P",glyph:"P"},
+        {id:"layer",label:"LAYER",short:"L",glyph:"L"}
     ]
     readonly property var panes:[1,2,3,4,5,6,7,8]
     readonly property var paneOneCounts:[1,8,5,9,2]
@@ -426,7 +428,7 @@ QtObject {
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function rail(id){return rails.find(r=>r.id===id)??null;}
     function tool(id){return tools.find(t=>t.id===id)??null;}
-    function defaultPlacements(){return {"upper-1":["artboard","selection","perspective","settings","pen","view","help"],"upper-2":[],"left-outer":[],"left-inner":[],"right-inner":[],"right-outer":[]};}
+    function defaultPlacements(){return {"upper-1":["artboard","selection","perspective","layer","settings","pen","view","help"],"upper-2":[],"left-outer":[],"left-inner":[],"right-inner":[],"right-outer":[]};}
     function defaultVisibility(){const result={};for(const r of rails)result[r.id]=true;return result;}
     function defaultExtents(){const result={};for(const r of rails)result[r.id]=r.initial;return result;}
     function visibleRail(id){return !!rail(id)&&visibility[id]===true;}

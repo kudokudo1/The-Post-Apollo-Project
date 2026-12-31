@@ -19,7 +19,7 @@ Item{
     readonly property int guideOpacity:Guide.coverage(board?.guideOpacity)
     readonly property var layers:viewport?.doc.layerList(board)??[]
     readonly property var rows:viewport?.doc.layerRows(board)??[]
-    property var deleteCandidate:null
+    property alias deleteCandidate:deleteDialog.candidate
     property alias layerDeletePopup:deleteDialog
     readonly property bool layerStyleOpen:styleDialog.visible
     SoulLayerStyleDialog{id:styleDialog;owner:root.owner;x:Math.min(0,root.width-width);y:30}
@@ -57,25 +57,8 @@ Item{
 
     // Only a deliberate layer/folder selection gives the list Delete ownership.
     function focusLayerList(){list.forceActiveFocus(Qt.MouseFocusReason);}
-    function requestDelete(){
-        const l=selectedLayer,f=selectedFolder;
-        if(f){
-            const p=folderDelete;
-            if(!p.ok){owner.notice=p.reason;return false;}
-            if(!p.nonempty){const ok=owner.deleteFolder(f.id,false);if(ok)viewport.forceActiveFocus();return ok;}
-            deleteCandidate={kind:"folder",boardId:board.id,id:f.id,name:f.name,signature:owner.folderDeleteSignature(p),layerCount:p.layerRows.length,folderCount:p.folderRows.length-1};
-            deleteDialog.open();return true;
-        }
-        if(!l)return false;if(owner.layerLocked(board,l)){owner.notice="LAYER LOCKED";return false;}
-        if(!l.content.length){const ok=owner.deleteLayer(l.id,false);if(ok)viewport.forceActiveFocus();return ok;}
-        deleteCandidate={kind:"layer",boardId:board.id,id:l.id,name:l.name};deleteDialog.open();return true;
-    }
-    function confirmDelete(){
-        const q=deleteCandidate;if(!q||board?.id!==q.boardId)return false;
-        const ok=q.kind==="folder"?selectedFolder?.id===q.id&&owner.deleteFolder(q.id,true,q.signature):selectedLayer?.id===q.id&&owner.deleteLayer(q.id,true);
-        if(ok){deleteDialog.close();deleteCandidate=null;viewport.forceActiveFocus();}
-        return ok;
-    }
+    function requestDelete(){return deleteAvailable&&deleteDialog.requestSelected();}
+    function confirmDelete(){return deleteDialog.confirm();}
 
     // Arm the exact local layer revision or exact folder membership.
     // Existing keyboard confirmation remains a separate route; print
@@ -573,17 +556,9 @@ Item{
         }
         onLeftClicked:{if(slotIndex===0)root.viewport?.doc.addLayer();else if(slotIndex===1)root.viewport?.doc.addVectorLayer();else if(slotIndex===2)root.viewport?.doc.createFolder();else if(slotIndex===3)root.viewport?.mergeLayers("transfer");else if(slotIndex===4)root.viewport?.mergeLayers("below");else if(slotIndex===5)root.viewport?.doc.toggleLayerMask();else if(slotIndex===6)root.owner.duplicateLayer();else if(slotIndex===8)root.owner.toggleReferenceLayer();}
     }
-    Controls.Popup{
-        id:deleteDialog;parent:root;width:220;height:root.deleteCandidate?.kind==="folder"?126:100;x:Math.max(0,root.width-width);y:34
-        background:Rectangle{color:Colors.dark;border.width:1;border.color:Colors.rose}
-        Column{anchors.fill:parent;spacing:4
-            GohuText{text:"DELETE "+(root.deleteCandidate?.name??"");color:Colors.yellow;font.pixelSize:10;width:parent.width;height:20;elide:Text.ElideRight}
-            GohuText{text:root.deleteCandidate?.kind==="folder"?"Delete folder and "+root.deleteCandidate.layerCount+" layers, "+root.deleteCandidate.folderCount+" nested folders?\nUndo available this session":"Undo available this session";color:Colors.white;font.pixelSize:9;width:parent.width;height:root.deleteCandidate?.kind==="folder"?44:18;wrapMode:Text.Wrap}
-            Row{width:parent.width;spacing:3
-                ModeButton{objectName:"soulConfirmDeleteLayer";width:(parent.width-3)/2;height:22;textOnly:true;labelText:"DELETE";onTriggered:root.confirmDelete()}
-                SoulCancelButton{objectName:"soulCancelDeleteLayer";width:(parent.width-3)/2;height:22;label:"CANCEL";onTriggered:{deleteDialog.close();root.deleteCandidate=null;}}
-            }
-        }
+    SoulLayerDeleteDialog{
+        id:deleteDialog;parent:root;owner:root.owner;x:Math.max(0,root.width-width);y:34
+        onCommitted:root.viewport.forceActiveFocus()
     }
 
     Item{

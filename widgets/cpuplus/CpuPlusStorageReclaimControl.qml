@@ -38,11 +38,14 @@ Column {
         width: parent.width
         plainValue: control.target && StorageReclaim.feedback ? StorageReclaim.feedback
             : !StorageReclaim.checked ? "CHECKING INSTALLED STORAGE HELPER"
-            : !StorageReclaim.ready ? "STORAGE HELPER NOT INSTALLED // RECLAIM UNAVAILABLE"
+            : !StorageReclaim.ready ? "TRUSTED V2 STORAGE HELPER NOT INSTALLED // RECLAIM UNAVAILABLE"
             : !control.volumeKey ? "VOLUME IDENTITY UNAVAILABLE"
-            : control.armed ? "EMPTY DATA GROUPS ONLY // NO FILE DELETION"
-            : "EMPTY DATA GROUPS ONLY"
-        color: !StorageReclaim.ready ? Colors.orange : Colors.white
+            : control.armed ? "EMPTY DATA ONLY // CAN CONSUME ALLOCATION SPACE // NOT A RECOVERY TOOL"
+            : "EMPTY DATA BALANCE // SPACE GAIN NOT GUARANTEED"
+        color: control.target && StorageReclaim.capacityOutcome==="decreased" ? Colors.red
+            : control.target && StorageReclaim.capacityOutcome==="gained" ? Colors.green
+            : control.target && StorageReclaim.capacityOutcome==="refused" ? Colors.orange
+            : !StorageReclaim.ready ? Colors.orange : Colors.white
         font.pixelSize: 9
         wrapMode: Text.Wrap
     }

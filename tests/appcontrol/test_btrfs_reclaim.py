@@ -20,7 +20,7 @@ MID=71
 class Reclaim(unittest.TestCase):
     def scenario(self, *, mount_current=True, fsid=FSID, opened_mount=MID,
                  existing=False, status_error=None, exclusive="none", action_error=None,
-                 current_after=True, flags=4, before=1<<20, after=1<<30):
+                 current_after=True, flags=4, before=1<<20, after=1<<30, data_used=32768):
         calls=[]
         identity=(fsid,1,1)
         def ioctl(fd,request,args,mutate):
@@ -39,7 +39,11 @@ class Reclaim(unittest.TestCase):
             if action_error: raise OSError(action_error,"fixture")
             struct.pack_into("=QQQ",args,424,9,12,3)
         def integer(path):
-            return flags if path.endswith("/metadata/flags") else 1
+            if path.endswith("/metadata/flags"): return flags
+            if path.endswith("/data/bytes_used"):
+                if data_used is None: raise ValueError("missing data counter")
+                return data_used
+            return 1
         with patch.object(m,"mounted",side_effect=[mount_current,mount_current,current_after]) as mounted, \
              patch.object(m,"mount_id",return_value=opened_mount), \
              patch.object(m,"fs_identity",return_value=identity), \
@@ -55,8 +59,9 @@ class Reclaim(unittest.TestCase):
     def test_exact_reclaim_and_measured_receipt(self):
         result,calls=self.scenario()
         self.assertEqual(calls,[m.BALANCE_STATUS,m.BALANCE_START])
-        self.assertEqual(result,{"version":1,"state":"completed","fsid":FSID,"mountId":MID,
-                                "beforeBytes":1<<20,"afterBytes":1<<30,"expectedGroups":9,
+        self.assertEqual(result,{"version":2,"state":"completed","fsid":FSID,"mountId":MID,
+                                "beforeBytes":1<<20,"afterBytes":1<<30,"deltaBytes":(1<<30)-(1<<20),
+                                "capacityOutcome":"gained","dataUsedBytes":32768,"expectedGroups":9,
                                 "consideredGroups":12,"completedGroups":3})
     def test_stale_identity_and_remount_refuse(self):
         for kwargs in ({"mount_current":False},{"fsid":"00000000-0000-0000-0000-000000000000"},{"opened_mount":72}):
@@ -82,6 +87,22 @@ class Reclaim(unittest.TestCase):
         receipt,_=self.scenario(before=0,after=0)
         self.assertEqual(receipt["state"],"completed")
         self.assertEqual(receipt["beforeBytes"],receipt["afterBytes"])
+        self.assertEqual(receipt["capacityOutcome"],"no-change")
+        self.assertEqual(receipt["deltaBytes"],0)
+    def test_decreased_physical_unallocated_is_not_gain(self):
+        receipt,calls=self.scenario(before=8027897856,after=7163871232)
+        self.assertEqual(receipt["state"],"completed")
+        self.assertEqual(receipt["completedGroups"],3)
+        self.assertEqual(receipt["capacityOutcome"],"decreased")
+        self.assertEqual(receipt["deltaBytes"],-864026624)
+        self.assertEqual(calls.count(m.BALANCE_START),1)
+    def test_empty_pool_may_allocate_so_refuse_before_balance(self):
+        receipt,calls=self.scenario(data_used=0,before=8027897856)
+        self.assertEqual(receipt,{"version":2,"state":"empty-data-pool","dataUsedBytes":0,"unallocatedBytes":8027897856})
+        self.assertEqual(calls,[m.BALANCE_STATUS])
+        receipt,calls=self.scenario(data_used=None)
+        self.assertEqual(receipt["state"],"preflight-unavailable")
+        self.assertNotIn(m.BALANCE_START,calls)
     def test_no_arbitrary_filters_or_uninstalled_execution(self):
         with patch.object(m,"installed",return_value=False),patch.object(m,"authorized_reclaim") as run:
             self.assertEqual(m.main(["probe"])["state"],"helper-not-installed")

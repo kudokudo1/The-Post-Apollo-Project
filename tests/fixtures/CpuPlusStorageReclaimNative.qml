@@ -143,13 +143,26 @@ ShellRoot {
                 const count=telemetry.refreshes
                 StorageReclaim.targetFsid=root.vol.id
                 StorageReclaim.targetMountId=71
-                StorageReclaim.output=JSON.stringify({version:1,state:"completed",fsid:root.vol.id,mountId:71,beforeBytes:1048576,afterBytes:1073741824,expectedGroups:1,consideredGroups:1,completedGroups:1})
+                StorageReclaim.output=JSON.stringify({version:2,state:"completed",fsid:root.vol.id,mountId:71,beforeBytes:1048576,afterBytes:1073741824,deltaBytes:1072693248,capacityOutcome:"gained",dataUsedBytes:32768,expectedGroups:1,consideredGroups:1,completedGroups:1})
                 StorageReclaim.outputDone=true;StorageReclaim.exitDone=true;StorageReclaim.exitCode=0
                 StorageReclaim.finish()
-                if(!StorageReclaim.feedback.includes("1 MiB → 1 GiB")||telemetry.refreshes<=count){root.fail("readback refresh");return}
-                StorageReclaim.output=JSON.stringify({version:1,state:"completed",fsid:root.vol.id,mountId:72,beforeBytes:1,afterBytes:2,expectedGroups:1,consideredGroups:1,completedGroups:1})
+                if(!StorageReclaim.feedback.includes("1 MiB → 1 GiB")||StorageReclaim.capacityOutcome!=="gained"||!StorageReclaim.feedback.includes("GAINED")||telemetry.refreshes<=count){root.fail("readback refresh");return}
+                StorageReclaim.output=JSON.stringify({version:2,state:"completed",fsid:root.vol.id,mountId:71,beforeBytes:8027897856,afterBytes:7163871232,deltaBytes:-864026624,capacityOutcome:"decreased",dataUsedBytes:32768,expectedGroups:1,consideredGroups:3,completedGroups:1})
+                StorageReclaim.finish()
+                if(StorageReclaim.capacityOutcome!=="decreased"||!StorageReclaim.feedback.includes("DECREASED -824 MiB")||!StorageReclaim.feedback.includes("NO AUTOMATIC RETRY")||!Qt.colorEqual(state.color,Colors.red)){root.fail("negative delta warning");return}
+                StorageReclaim.output=JSON.stringify({version:2,state:"completed",fsid:root.vol.id,mountId:71,beforeBytes:7163871232,afterBytes:7163871232,deltaBytes:0,capacityOutcome:"no-change",dataUsedBytes:32768,expectedGroups:0,consideredGroups:3,completedGroups:0})
+                StorageReclaim.finish()
+                if(StorageReclaim.capacityOutcome!=="no-change"||!StorageReclaim.feedback.includes("NO UNALLOCATED SPACE GAINED")){root.fail("zero delta not a gain");return}
+                StorageReclaim.output=JSON.stringify({version:2,state:"completed",fsid:root.vol.id,mountId:71,beforeBytes:1,afterBytes:2,deltaBytes:-1,capacityOutcome:"decreased",dataUsedBytes:1,expectedGroups:1,consideredGroups:1,completedGroups:1})
+                StorageReclaim.finish()
+                if(!StorageReclaim.feedback.includes("NOT VERIFIED")){root.fail("forged delta receipt");return}
+                StorageReclaim.output=JSON.stringify({version:2,state:"completed",fsid:root.vol.id,mountId:72,beforeBytes:1,afterBytes:2,deltaBytes:1,capacityOutcome:"gained",dataUsedBytes:1,expectedGroups:1,consideredGroups:1,completedGroups:1})
                 StorageReclaim.finish()
                 if(!StorageReclaim.feedback.includes("NOT VERIFIED")){root.fail("stale receipt rejection");return}
+                StorageReclaim.output=JSON.stringify({version:2,state:"empty-data-pool",dataUsedBytes:0,unallocatedBytes:8027897856})
+                StorageReclaim.exitCode=1
+                StorageReclaim.finish()
+                if(StorageReclaim.capacityOutcome!=="refused"||!StorageReclaim.feedback.includes("NOT STARTED")){root.fail("zero data preflight refusal");return}
                 section.grabToImage(result=>result.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/reclaim.png"))
                 root.phase=7
             } else {

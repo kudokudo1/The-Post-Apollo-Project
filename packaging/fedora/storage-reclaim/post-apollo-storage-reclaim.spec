@@ -1,6 +1,6 @@
 Name:           post-apollo-storage-reclaim
 Version:        1.0.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Post Apollo one-shot empty Btrfs data-group reclaim helper
 License:        PolyForm-Noncommercial-1.0.0
 URL:            https://github.com/kudokudo1/The-Post-Apollo-Project

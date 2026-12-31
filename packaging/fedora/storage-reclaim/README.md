@@ -31,15 +31,20 @@ and formats only that fresh drive. The final rollback boot runs without
 the data fixture attached. It tests the installed helper against the real Btrfs
 kernel, refuses stale/unauthorized/read-only/unmounted targets, compares
 independent physical allocation receipts and retained file checksums, and
-rolls back the local RPM across another boot. A kernel no-op (no empty
-groups) is reported as such, never as recovered space. The guest has no
+rolls back the local RPM across another boot. V2 requires a positive measured physical-unallocated delta on an
+actually populated volume with a committed empty allocated data group;
+a no-op, decrease, disappearing group or absent group is reported as a
+blocked qualification, never as recovered space. The guest independently
+records data/metadata/system logical and physical used/total before and
+after, then checks retained data and rollback even if positive proof is
+absent. The guest has no
 production release key or root trust enrollment. Each boot has independent
 kernel/systemd and qualification serial channels, a pre-operation entry
 witness, an early no-entry watchdog, QEMU stderr and QMP screenshot/status
 diagnostics preserved outside VM cleanup as hosted artifacts. The first
 qualification attempt had an empty guest log after a successful installer;
 the improved witness distinguishes a boot failure from an entered test
-failure, and does not extend the original silent timeout. The successor reached the pending deployment, installed boot, root-owned package and actual policy, stale/unauthorized refusals, and the fresh Btrfs fixture. Its first helper invocation returned nonzero; the former guest swallowed the refusal receipt. The guest now records the full first-attempt result before abort, and logs read-only installed guard-stage witnesses (including exact mount ID/FSID, allocation flags, exclusive operation, balance status and device allocation). A refusal never triggers another balance. The next run showed a correct filesystem UUID, pinned mount ID, writable filesystem, valid allocation flags and device bytes, but `mounted-rw:false` and `stale-target`. Its shutdown console named the mount `/var/mnt/postapollo-storage-ci-volume`; the fixture had passed the Silverblue alias `/mnt/postapollo-storage-ci-volume`. The fixture now derives the literal decoded kernel mountinfo target by exact mount ID (same contract as the collector), records the requested/resolved paths and actual mount row, and proves the alias is refused. The production guard and helper bytes are unchanged. Direct authorized-root
+failure, and does not extend the original silent timeout. The successor reached the pending deployment, installed boot, root-owned package and actual policy, stale/unauthorized refusals, and the fresh Btrfs fixture. Its first helper invocation returned nonzero; the former guest swallowed the refusal receipt. The guest now records the full first-attempt result before abort, and logs read-only installed guard-stage witnesses (including exact mount ID/FSID, allocation flags, exclusive operation, balance status and device allocation). A refusal never triggers another balance. The next run showed a correct filesystem UUID, pinned mount ID, writable filesystem, valid allocation flags and device bytes, but `mounted-rw:false` and `stale-target`. Its shutdown console named the mount `/var/mnt/postapollo-storage-ci-volume`; the fixture had passed the Silverblue alias `/mnt/postapollo-storage-ci-volume`. The fixture now derives the literal decoded kernel mountinfo target by exact mount ID (same contract as the collector), records the requested/resolved paths and actual mount row, and proves the alias is refused. That fixture-only correction left the V1 production guard and helper bytes unchanged. Direct authorized-root
 kernel execution and unauthenticated Polkit refusal in the disposable
 guest do not prove successful interactive desktop authentication.
 
@@ -64,3 +69,36 @@ No workstation install, signer enrollment, reboot, or real reclaim is
 implied by a review build or VM test. See the governing
 `MODEL/contracts/cpuplus-storage-empty-data-reclaim.md` for operation
 scope and failure semantics.
+
+
+## Why V2 is deliberately narrower
+
+The earlier unsigned V1 disposable Linux 6.19.10 run `53051974975`
+proved one empty data group relocation completed, yet independently
+matched physical unallocated bytes **decreased by 824 MiB** (8,027,897,856
+to 7,163,871,232). The retained-data second operation completed zero
+groups and gained zero bytes. Linux's `btrfs_may_alloc_data_chunk`
+can force-allocate a replacement data chunk when its data-space
+`bytes_used` counter is zero, even in an empty-only balance. The
+exact per-class counters were not retained in V1.
+
+V2 (RPM release 2) reads the exact kernel data-space usage immediately
+before issuing any balance and refuses a zero data pool. It returns the
+measured counter and current unallocated bytes for that refusal. Every
+completed receipt now states signed before/after delta and capacity
+outcome separately from group count. The app strictly requires the V2
+installed helper and clearly warns red when unallocated bytes decrease.
+No automatic retry; no gain is guaranteed on populated filesystems,
+either. This is **not an exhausted-filesystem recovery tool**. A
+general low-headroom threshold has not been qualified and is not
+invented here. The user's already-wedged system must not be used as
+this experiment; do not install or run this helper there.
+
+The V2 disposable fixture first proves a fresh zero-data pool is refused,
+then uses one ordinary populated-file workload, inspects committed
+block-group items for real empty data allocation, and attempts the fixed
+operation at most once only if evidence exists. If cleaner behavior
+means no empty group persists, or completion produces no capacity gain,
+the run retains the actual class evidence, reports blocked qualification,
+and rolls back. There is no artificial forced allocation or cleaner
+disable to create a favorable result.

@@ -31,7 +31,7 @@ rpmbuild -bb \
 mapfile -t rpms < <(find "$scratch/RPMS" -type f -name 'post-apollo-storage-reclaim-*.noarch.rpm')
 [[ ${#rpms[@]} == 1 ]]
 rpmfile="${rpms[0]}"
-[[ "$(rpm -qp --qf '%{NAME} %{VERSION} %{ARCH}' "$rpmfile")" == 'post-apollo-storage-reclaim 1.0.0 noarch' ]]
+[[ "$(rpm -qp --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}' "$rpmfile")" == 'post-apollo-storage-reclaim 1.0.0 2.fc44 noarch' ]]
 [[ -z "$(rpm -qp --scripts "$rpmfile")" && -z "$(rpm -qp --triggers "$rpmfile")" ]]
 python3 - "$rpmfile" <<'PY'
 import subprocess,sys

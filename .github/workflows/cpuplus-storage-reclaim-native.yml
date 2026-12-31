@@ -13,6 +13,7 @@ on:
       - 'widgets/cpuplus/CpuPlusResourceDiagnosticsPane.qml'
       - 'shell.qml'
       - 'tests/appcontrol/test_btrfs_reclaim.py'
+      - 'tests/appcontrol/test_storage_reclaim_outcome.cjs'
       - 'tests/appcontrol/test_filesystem_metadata.py'
       - 'tests/appcontrol/run_storage_reclaim_native.sh'
       - 'tests/fixtures/CpuPlusStorageReclaimNative.qml'
@@ -35,5 +36,6 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           python3 -B tests/appcontrol/test_btrfs_reclaim.py
+          node --test tests/appcontrol/test_storage_reclaim_outcome.cjs
           python3 -B tests/appcontrol/test_filesystem_metadata.py
       - run: bash tests/appcontrol/run_storage_reclaim_native.sh ${{ matrix.backend }}

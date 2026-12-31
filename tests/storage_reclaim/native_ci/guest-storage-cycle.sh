@@ -35,7 +35,7 @@ initial)
   mount -o ro /dev/disk/by-label/PASTORCI "$seed" || fail "SEED_MISSING"
   (cd "$seed" && sha256sum -c --status storage-reclaim-rpm.sha256) || fail "RPM_DIGEST"
   rpmfile="$seed/post-apollo-storage-reclaim-unsigned.rpm"
-  [[ "$(rpm -qp --qf '%{NAME} %{VERSION} %{ARCH}' "$rpmfile")" == "$pkg 1.0.0 noarch" ]] || fail "PACKAGE_ID"
+  [[ "$(rpm -qp --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}' "$rpmfile")" == "$pkg 1.0.0 2.fc44 noarch" ]] || fail "PACKAGE_ID"
   [[ -z "$(rpm -qp --scripts "$rpmfile")" && -z "$(rpm -qp --triggers "$rpmfile")" ]] || fail "SCRIPTLETS"
   rpm -qpi "$rpmfile" | grep -F 'Signature   : (none)' || fail "UNEXPECTED_SIGNATURE_TEST_ONLY"
   install -m 0600 "$rpmfile" "$store/post-apollo-storage-reclaim-unsigned.rpm"
@@ -69,7 +69,7 @@ assert len(d)>=2 and s.get("transaction") is None
 head=d[0]
 assert head.get("booted") is False
 refs=head.get("requested-local-packages") or []
-assert any(isinstance(r,str) and re.fullmatch(r"(?:sha256:[a-fA-F0-9]{64}:)?post-apollo-storage-reclaim-1\.0\.0-1\.fc44\.noarch",r) for r in refs)
+assert any(isinstance(r,str) and re.fullmatch(r"(?:sha256:[a-fA-F0-9]{64}:)?post-apollo-storage-reclaim-1\.0\.0-2\.fc44\.noarch",r) for r in refs)
 PY
     then
       if [[ -s /run/pa-storage-worker-result ]]; then
@@ -95,11 +95,11 @@ installing) fail "UNAUTHORIZED_REBOOT_BEFORE_PENDING" ;;
 layer_pending)
   [[ "$(cat /proc/sys/kernel/random/boot_id)" != "$(cat "$store/initial-boot")" ]] || fail "NOT_REBOOTED"
   cat /proc/sys/kernel/random/boot_id >"$store/layer-boot"
-  [[ "$(rpm -q --qf '%{NAME} %{VERSION} %{ARCH}' "$pkg")" == "$pkg 1.0.0 noarch" ]] || fail "LAYER_ABSENT"
+  [[ "$(rpm -q --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}' "$pkg")" == "$pkg 1.0.0 2.fc44 noarch" ]] || fail "LAYER_ABSENT"
   verification="$(rpm -V --nomtime "$pkg")" || fail "INSTALLED_PAYLOAD_VERIFICATION"
   [[ -z "$verification" ]] || fail "INSTALLED_PAYLOAD_VERIFICATION"
   [[ "$(stat -c '%u %g %a' "$helper")" == "0 0 755" && "$(stat -c '%u %g %a' "$policy")" == "0 0 644" ]] || fail "ROOT_OWNED_PATHS"
-  [[ "$("$helper" probe)" == '{"version":1,"state":"ready"}' ]] || fail "INSTALLED_HELPER_PROBE"
+  [[ "$("$helper" probe)" == '{"version":2,"state":"ready"}' ]] || fail "INSTALLED_HELPER_PROBE"
   pkaction --action-id org.postapollo.storage.reclaim-empty-data --verbose >"$store/polkit-action"
   grep -Eq 'implicit any:[[:space:]]+no' "$store/polkit-action" || fail "POLKIT_ANY"
   grep -Eq 'implicit inactive:[[:space:]]+no' "$store/polkit-action" || fail "POLKIT_INACTIVE"
@@ -208,6 +208,7 @@ if fd is not None:
             fsid,max_id,count=identity
             base="/sys/fs/btrfs/"+fsid
             for name,rel in (("metadata-flags","allocation/metadata/flags"),("data-flags","allocation/data/flags"),
+                             ("data-used","allocation/data/bytes_used"),
                              ("exclusive-operation","exclusive_operation")):
                 def raw(rel=rel):
                     with open(base+"/"+rel,encoding="ascii") as stream:
@@ -235,48 +236,148 @@ if fd is not None:
         os.close(fd)
 GUARD_WITNESS
   }
+  # Direct kernel allocation-class counters distinguish data, metadata and
+  # system, logical versus physical. Never infer actual capacity from chunks
+  # processed. This witness is scoped to the pinned, single-device VM fixture.
+  allocation_classes() {
+    python3 - "$fsid" <<'CLASS_WITNESS'
+import json,sys
+base="/sys/fs/btrfs/"+sys.argv[1]+"/allocation/"
+keys=("flags","bytes_used","total_bytes","disk_used","disk_total")
+classes={}
+for name in ("data","metadata","system"):
+    values={}
+    for key in keys:
+        with open(base+name+"/"+key,encoding="ascii") as stream:
+            values[key]=int(stream.read(80).strip())
+    assert all(v>=0 for v in values.values())
+    assert values["bytes_used"]<=values["total_bytes"] and values["disk_used"]<=values["disk_total"]
+    classes[name]=values
+print(json.dumps(classes,sort_keys=True))
+CLASS_WITNESS
+  }
+  # Observe committed kernel block-group records using Btrfs's read-only
+  # inspect tool. The extent and optional block-group tree layouts differ
+  # by mkfs feature. An absent/unstable empty group is NOT a positive test.
+  observed_empty_groups() {
+    local tree
+    for tree in 2 11; do
+      if ! btrfs inspect-internal dump-tree -t "$tree" "$dev" >"$store/block-groups-$tree.txt" 2>"$store/block-groups-$tree.err"; then
+        echo "STORAGE_VM_GROUP_WITNESS // tree=$tree unavailable"
+        : >"$store/block-groups-$tree.txt"
+      fi
+    done
+    python3 - "$store/block-groups-2.txt" "$store/block-groups-11.txt" <<'GROUP_WITNESS'
+import json,re,sys
+groups={}
+pattern=re.compile(r"key \((\d+) BLOCK_GROUP_ITEM (\d+)\)[^\n]*\n\s*block group used (\d+) chunk_objectid \d+ flags ([^\n]+)")
+for filename in sys.argv[1:]:
+    with open(filename,encoding="utf-8",errors="replace") as stream:
+        for start,length,used,raw_flags in pattern.findall(stream.read()):
+            flags=[v.strip() for v in raw_flags.split("|")]
+            if "DATA" not in flags or "METADATA" in flags or "SYSTEM" in flags:
+                continue
+            start,length,used=map(int,(start,length,used))
+            assert 0<=used<=length and length>0
+            row={"start":start,"length":length,"used":used,"flags":raw_flags}
+            assert start not in groups or groups[start]==row,("inconsistent block group witnesses",groups.get(start),row)
+            groups[start]=row
+data=sorted(groups.values(),key=lambda r:r["start"])
+empty=[r for r in data if r["used"]==0]
+print("STORAGE_VM_GROUP_WITNESS // "+json.dumps({"dataGroups":data,"emptyDataGroups":empty},sort_keys=True),flush=True)
+sys.exit(0 if empty and any(r["used"]>0 for r in data) else 1)
+GROUP_WITNESS
+  }
   check_reclaim() {
-    local label="$1" before after result rc=0
-    # Independent btrfs-progs receipt. No data changes performed between
-    # these readbacks in this fixture; autonomous reclaim can be reported.
+    local label="$1" before after result rc=0 before_classes after_classes
     btrfs balance status "$fixture" | grep -F 'No balance found' || fail "BALANCE_PREEXISTS"
     before="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
+    before_classes="$(allocation_classes)" || fail "CLASS_READBACK_BEFORE"
+    echo "STORAGE_VM_CLASS_RECEIPT // $label before $before_classes"
     guard_witness "$label-before" || echo "STORAGE_VM_GUARD // witness script failed before $label"
     result="$("$helper" reclaim-empty-data "$fixture" "$fsid" "$mid" 2>&1)" || rc=$?
-    # Preserve the immutable first attempt's JSON (and any error output)
-    # before a nonzero exit aborts the guest. There is never a retry.
     printf 'STORAGE_VM_HELPER_RECEIPT // label=%s rc=%s %s\n' "$label" "$rc" "$result"
     if (( rc != 0 )); then
       guard_witness "$label-after-refusal" || echo "STORAGE_VM_GUARD // witness script failed after $label"
-      fail "REAL_KERNEL_RECLAIM_REFUSED_$label"
+      echo "STORAGE_VM_BLOCKED // REAL_KERNEL_RECLAIM_REFUSED_$label"
+      return 1
     fi
     after="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
+    after_classes="$(allocation_classes)" || fail "CLASS_READBACK_AFTER"
+    echo "STORAGE_VM_CLASS_RECEIPT // $label after $after_classes"
+    local capacity_rc=0
     printf '%s\n' "$result" | python3 -c '
 import json,sys
 r=json.load(sys.stdin)
-assert r["version"]==1 and r["state"]=="completed" and r["fsid"]==sys.argv[1] and r["mountId"]==int(sys.argv[2]),r
-assert all(type(r[k]) is int and r[k]>=0 for k in ("beforeBytes","afterBytes","expectedGroups","consideredGroups","completedGroups")),r
-assert r["completedGroups"]<=r["consideredGroups"],r
+assert r["version"]==2 and r["state"]=="completed" and r["fsid"]==sys.argv[1] and r["mountId"]==int(sys.argv[2]),r
+assert all(type(r[k]) is int and r[k]>=0 for k in ("beforeBytes","afterBytes","expectedGroups","consideredGroups","completedGroups","dataUsedBytes")),r
+assert r["completedGroups"]<=r["consideredGroups"] and r["dataUsedBytes"]>0,r
 before,after=int(sys.argv[3]),int(sys.argv[4])
 assert r["beforeBytes"]==before and r["afterBytes"]==after,("independent physical allocation drift",r,before,after)
-print("STORAGE_VM_RECEIPT // "+sys.argv[5]+" "+json.dumps({"helper":r,"independentBefore":before,"independentAfter":after},sort_keys=True))
-# Kernel no-op is valid if no empty groups remain. Do not claim bytes saved.
-print("STORAGE_VM_PASS // "+("REAL_EMPTY_GROUPS_RECLAIMED" if r["completedGroups"] else "REAL_KERNEL_NO_EMPTY_GROUPS"))
-' "$fsid" "$mid" "$before" "$after" "$label" || fail "REAL_KERNEL_RECEIPT_$label"
+classes_before,classes_after=json.loads(sys.argv[6]),json.loads(sys.argv[7])
+assert classes_before["data"]["bytes_used"]>0
+device_bytes=8589934592
+assert sum(c["disk_total"] for c in classes_before.values())==device_bytes-before,("class total before",classes_before,before)
+assert sum(c["disk_total"] for c in classes_after.values())==device_bytes-after,("class total after",classes_after,after)
+delta=after-before
+outcome="gained" if delta>0 else "decreased" if delta<0 else "no-change"
+assert r["deltaBytes"]==delta and r["capacityOutcome"]==outcome,r
+print("STORAGE_VM_RECEIPT // "+sys.argv[5]+" "+json.dumps({"helper":r,"independentBefore":before,"independentAfter":after,"classBefore":classes_before,"classAfter":classes_after},sort_keys=True))
+if r["completedGroups"]>0 and delta>0:
+    print("STORAGE_VM_PASS // REAL_POPULATED_EMPTY_ONLY_POSITIVE_CAPACITY")
+else:
+    print("STORAGE_VM_BLOCKED // POPULATED_BALANCE_DID_NOT_GAIN_SPACE outcome="+outcome+" groups="+str(r["completedGroups"]))
+    sys.exit(3)
+' "$fsid" "$mid" "$before" "$after" "$label" "$before_classes" "$after_classes" || capacity_rc=$?
     btrfs balance status "$fixture" | grep -F 'No balance found' || fail "BALANCE_REMAINS_ACTIVE"
+    if [[ "$capacity_rc" == 3 ]]; then return 1; fi
+    [[ "$capacity_rc" == 0 ]] || fail "REAL_KERNEL_RECEIPT_$label"
   }
-  # Fresh mkfs may still have an empty initial data group.
-  check_reclaim fresh
-  # Preserve real allocated file contents across empty-only reclaim.
+  # Fresh mkfs has zero data usage. Verify the V2 guard refuses BEFORE
+  # BALANCE_START and exposes the measured kernel counter and device bytes.
+  fresh_before="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
+  fresh_classes="$(allocation_classes)" || fail "FRESH_CLASSES_BEFORE"
+  echo "STORAGE_VM_CLASS_RECEIPT // fresh before $fresh_classes"
+  fresh_rc=0
+  fresh_result="$("$helper" reclaim-empty-data "$fixture" "$fsid" "$mid" 2>&1)" || fresh_rc=$?
+  printf 'STORAGE_VM_HELPER_RECEIPT // label=fresh rc=%s %s\n' "$fresh_rc" "$fresh_result"
+  [[ "$fresh_rc" != 0 ]] || fail "FRESH_ZERO_POOL_WAS_NOT_REFUSED"
+  fresh_after="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
+  fresh_after_classes="$(allocation_classes)" || fail "FRESH_CLASSES_AFTER"
+  echo "STORAGE_VM_CLASS_RECEIPT // fresh after $fresh_after_classes"
+  printf '%s\n' "$fresh_result" | python3 -c '
+import json,sys
+r=json.load(sys.stdin);before,after=int(sys.argv[1]),int(sys.argv[2])
+a,b=json.loads(sys.argv[3]),json.loads(sys.argv[4])
+assert r=={"version":2,"state":"empty-data-pool","dataUsedBytes":0,"unallocatedBytes":before},r
+assert a["data"]["bytes_used"]==0 and b["data"]["bytes_used"]==0 and before==after,(before,after,a,b)
+assert all(a[name]["disk_total"]==b[name]["disk_total"] for name in a),(a,b)
+print("STORAGE_VM_PASS // FRESH_ZERO_DATA_GUARD_REFUSED")
+' "$fresh_before" "$fresh_after" "$fresh_classes" "$fresh_after_classes" || fail "FRESH_ZERO_POOL_RECEIPT"
+  btrfs balance status "$fixture" | grep -F 'No balance found' || fail "FRESH_GUARD_BALANCE_ACTIVE"
+  # A retained real file and separately written then removed scratch files
+  # exercise ordinary Btrfs allocation. Do not force kernel chunk allocation
+  # or disable its background cleaner to manufacture an empty group.
   dd if=/dev/urandom of="$fixture/retained.bin" bs=1M count=32 status=none conv=fsync
   sha256sum "$fixture/retained.bin" >"$store/retained.sha256"
-  for n in 1 2 3; do dd if=/dev/zero of="$fixture/filler$n" bs=1M count=256 status=none conv=fsync; done
+  for n in 1 2 3; do dd if=/dev/zero of="$fixture/filler$n" bs=1M count=768 status=none conv=fsync; done
   rm -- "$fixture/filler1" "$fixture/filler2" "$fixture/filler3"
   btrfs filesystem sync "$fixture"
-  check_reclaim retained
+  populated_classes="$(allocation_classes)" || fail "POPULATED_CLASSES"
+  echo "STORAGE_VM_CLASS_RECEIPT // populated candidate $populated_classes"
+  if observed_empty_groups; then
+    # Exactly one attempt on an evidenced populated volume. No retry on
+    # refusal, no-op, negative delta or disappearance due to the cleaner.
+    if ! check_reclaim populated; then
+      echo "STORAGE_VM_BLOCKED // POSITIVE_CAPACITY_NOT_VERIFIED"
+    fi
+  else
+    echo "STORAGE_VM_BLOCKED // NO_VERIFIED_EMPTY_ALLOCATED_GROUP_IN_POPULATED_FIXTURE"
+  fi
   sha256sum -c --status "$store/retained.sha256" || fail "RETAINED_DATA_CHANGED"
   [[ -f "$fixture/retained.bin" && "$(find "$fixture" -maxdepth 1 -type f | wc -l)" == 1 ]] || fail "RETAINED_ARTIFACTS_CHANGED"
-  echo "STORAGE_VM_PASS // REAL_BTRFS_EMPTY_ONLY_AND_RETAINED_DATA_VERIFIED"
+  echo "STORAGE_VM_PASS // REAL_RETAINED_DATA_VERIFIED"
+  btrfs balance status "$fixture" | grep -F 'No balance found' || fail "BALANCE_STATE_UNVERIFIED"
   mount -o remount,ro "$fixture"
   nochange stale-target "$helper" reclaim-empty-data "$fixture" "$fsid" "$mid"
   umount "$fixture"

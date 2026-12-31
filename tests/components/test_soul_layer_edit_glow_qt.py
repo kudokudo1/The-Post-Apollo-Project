@@ -100,7 +100,8 @@ assert slot2.property("label")=="◇" and slot2.property("showLabel")
 assert find("soulPane6SecondRight_1").property("label")=="+" and find("soulPane6SecondRight_3").property("label")=="▰"
 assert not delete.property("showLabel") and delete.property("destructive")
 burn=find("burnGlyph",delete);assert burn.property("source").toString().endswith("/assets/icons/burn.svg") and burn.isVisible()
-assert delete.property("contentGlowSource") is find("burnArtworkHost",delete)
+assert delete.property("contentGlowSource") is None
+assert find("burnArtworkHashGlow",delete).property("safeSource") is burn
 assert window.property("layerCount")==2
 click(slot2);assert window.property("layerCount")==3 and window.property("selectedStorageType")=="vector"
 assert window.undoDelete() and window.property("layerCount")==2

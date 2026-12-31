@@ -30,7 +30,7 @@ ShellRoot{
         if(h.step===1){
             const del=h.get("soulPane6SecondRight_8"),glyph=h.find(del,"burnGlyph"),host=h.find(del,"burnArtworkHost"),mask=h.get("soulPane6SecondRight_6");
             if(!del||!glyph||!host||glyph.status!==Image.Ready||!mask)return;
-            if(!h.check(del.destructive&&!del.showLabel&&del.contentGlowSource===host&&String(glyph.source).endsWith("/assets/icons/burn.svg")&&del.width===mask.width&&del.height===mask.height,"canonical Burn SVG and existing exact slot geometry"))return;
+            if(!h.check(del.destructive&&!del.showLabel&&del.contentGlowSource===null&&h.find(del,"burnArtworkHashGlow")?.safeSource===glyph&&String(glyph.source).endsWith("/assets/icons/burn.svg")&&del.width===mask.width&&del.height===mask.height,"canonical Burn SVG and existing exact slot geometry"))return;
             h.step=10;
             if(!h.check(host.grabToImage(img=>{if(h.check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/burn-layer.png"),"native Burn raster"))h.step=2;}),"actual glyph capture"))return;return;}
         if(h.step===2){const del=h.get("soulPane6SecondRight_8");if(!h.check(h.click(del)&&pane.layerDeletePopup.visible&&doc.layerList(doc.selectedBoard).length===2,"nonempty layer requires existing confirmation"))return;h.step++;return;}

@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - "components/BurnButton.qml"
+      - "components/ArtworkHashGlow.qml"
+      - "tests/fixtures/BurnArtworkHashNative.qml"
+      - "tests/components/test_burn_hash_pixels.py"
       - "assets/icons/burn.svg"
       - "widgets/hub/ApolloHubTodoMini.qml"
       - "widgets/notifications/NotificationsHubW.qml"
@@ -43,3 +46,16 @@ jobs:
           for i in {1..60}; do socket="$(find "$work/runtime" -type s -name "wayland-*" -print -quit)";[ -z "$socket" ] || break;sleep .25;done
           [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
           env XDG_RUNTIME_DIR="$work/runtime" WAYLAND_DISPLAY="$(basename "$socket")" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 POST_APOLLO_R3M1_DISPOSABLE_CI=1 GITHUB_ACTIONS=true dbus-run-session python3 -B tests/tasks/native_burn_stored_delete.py
+
+          # Same private compositor: actual OpenGL RHI and software render
+          # of the same button artwork, with and without sampled hash glow.
+          mkdir -p "$work/rhi" "$work/software"
+          cp tests/fixtures/BurnArtworkHashNative.qml ci-burn-hash-artwork.qml
+          for backend in rhi software; do
+            extra=(); if [ "$backend" = software ]; then extra=(QT_QUICK_BACKEND=software); fi
+            env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/home/data" XDG_CONFIG_HOME="$work/home/config" XDG_CACHE_HOME="$work/home/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-real-bus" PA_MANIFEST_OUT="$work/$backend" WAYLAND_DISPLAY="$(basename "$socket")" QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 "${extra[@]}" timeout 30s dbus-run-session quickshell --no-color -p "$PWD/ci-burn-hash-artwork.qml" >"$work/$backend.log" 2>&1 || { cat "$work/$backend.log"; exit 1; }
+            cat "$work/$backend.log"
+            grep -q 'BURN_HASH_NATIVE_PASS' "$work/$backend.log" || exit 1
+            if [ "$backend" = rhi ]; then grep -q 'BURN_HASH_RENDERER 3' "$work/$backend.log"; else grep -q 'BURN_HASH_RENDERER 1' "$work/$backend.log"; fi
+          done
+          python3 tests/components/test_burn_hash_pixels.py "$work"

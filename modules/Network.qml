@@ -108,11 +108,15 @@ DockButton {
 
     // Modulate shadow COLOR alpha; the source layer never changes opacity.
     readonly property color sampledGlowColor: Qt.rgba(
-        root.networkGlowColor.r,
-        root.networkGlowColor.g,
-        root.networkGlowColor.b,
-        root.networkGlowColor.a * networkDock.contentGlowOpacity
+        networkDock.contentGlowColor.r,
+        networkDock.contentGlowColor.g,
+        networkDock.contentGlowColor.b,
+        networkDock.contentGlowColor.a * networkDock.contentGlowOpacity
     )
+
+    normalContentGlowColor: root.networkGlowColor
+    hoverContentGlowColor: normalContentGlowColor
+    pressedContentGlowColor: normalContentGlowColor
 
     normalDockGlowColor: root.networkGlowColor
     hoverDockGlowColor: root.networkGlowColor
@@ -447,6 +451,8 @@ DockButton {
 
                         anchors.fill: parent
                         readonly property bool linkAnimating: visible && root.ethernetMode && root.ethernetConnected
+                        readonly property color ink: networkDock.open ? networkDock.foregroundColor : Colors.white
+                        onInkChanged: if (visible) requestPaint()
 
                         property real phase: 0
 
@@ -487,7 +493,7 @@ DockButton {
                                     ctx.lineTo(x, y);
                             }
 
-                            ctx.strokeStyle = Colors.white;
+                            ctx.strokeStyle = ethernetWave.ink;
                             ctx.lineWidth = 1.5;
                             ctx.stroke();
                         }
@@ -508,6 +514,7 @@ DockButton {
 
                     Text {
                         id: ethernetPulse
+                        objectName: "networkEthernetPulse"
 
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
@@ -515,22 +522,25 @@ DockButton {
                         text: "•"
 
                         font.pixelSize: 8
-                        color: root.ethernetConnected ? Colors.cyan : Colors.white
+                        color: networkDock.open ? networkDock.foregroundColor : root.ethernetConnected ? Colors.cyan : Colors.white
                         opacity: root.ethernetConnected ? 1 : .38
 
-                        layer.enabled: true
+                        layer.enabled: networkDock.sourceLocalGlowAvailable
 
                         layer.effect: DropShadow {
                             horizontalOffset: 0
                             verticalOffset: 0
                             radius: 8
                             samples: 15
-                            color: Colors.cyan
+                            color: networkDock.open ? networkDock.contentGlowColor : Colors.cyan
                         }
                     }
                 }
 
                 NetworkSatelliteIcon {
+                    objectName: "networkDockSatellite"
+                    overrideInk: networkDock.open
+                    foregroundOverride: networkDock.foregroundColor
                     visible: !root.ethernetMode
                     slotSize: networkIconRow.iconSize
                     glyphSize: 18
@@ -542,7 +552,7 @@ DockButton {
             }
 
             // Historical, layout-local effect; no detached copies to ghost.
-            layer.enabled: true
+            layer.enabled: networkDock.sourceLocalGlowAvailable
             layer.effect: DropShadow {
                 // Qt provides this layer effect's source and geometry.
                 horizontalOffset: 0
@@ -567,14 +577,15 @@ DockButton {
 
             Text {
                 id: networkOpen
+                objectName: "networkReadoutOpen"
 
                 text: "("
 
                 font.pixelSize: 20
-                color: Colors.white
+                color: networkDock.open ? networkDock.foregroundColor : Colors.white
 
                 // Structural punctuation glows in its existing text slot.
-                layer.enabled: true
+                layer.enabled: networkDock.sourceLocalGlowAvailable
                 layer.effect: DropShadow {
                     horizontalOffset: 0
                     verticalOffset: 0
@@ -595,7 +606,7 @@ DockButton {
 
                 font.pixelSize: 20
 
-                color: root.networkColor
+                color: networkDock.open ? networkDock.foregroundColor : root.networkColor
 
                 Layout.preferredWidth: implicitWidth
                 Layout.minimumWidth: implicitWidth
@@ -603,7 +614,7 @@ DockButton {
 
                 elide: Text.ElideNone
 
-                layer.enabled: true
+                layer.enabled: networkDock.sourceLocalGlowAvailable
 
                 layer.effect: DropShadow {
                     horizontalOffset: 0
@@ -618,14 +629,15 @@ DockButton {
 
             Text {
                 id: networkClose
+                objectName: "networkReadoutClose"
 
                 text: ")"
 
                 font.pixelSize: 20
-                color: Colors.white
+                color: networkDock.open ? networkDock.foregroundColor : Colors.white
 
                 // Structural punctuation glows in its existing text slot.
-                layer.enabled: true
+                layer.enabled: networkDock.sourceLocalGlowAvailable
                 layer.effect: DropShadow {
                     horizontalOffset: 0
                     verticalOffset: 0
@@ -661,7 +673,7 @@ DockButton {
                         : root.signalKnown ? root.signalPercent + "%" : "--"
 
                     font.pixelSize: 15
-                    color: Colors.white
+                    color: networkDock.open ? networkDock.foregroundColor : Colors.white
 
                     // Fill the entire column.
                     Layout.fillWidth: true
@@ -669,7 +681,7 @@ DockButton {
                     // Center the actual text inside the column.
                     horizontalAlignment: Text.AlignHCenter
 
-                    layer.enabled: true
+                    layer.enabled: networkDock.sourceLocalGlowAvailable
 
                     layer.effect: DropShadow {
                         horizontalOffset: 0
@@ -691,7 +703,7 @@ DockButton {
                         : NetworkReadPolicy.speedLabel(root.linkSpeed,root.wifiEnabled && !!root.active)
 
                     font.pixelSize: 15
-                    color: Colors.white
+                    color: networkDock.open ? networkDock.foregroundColor : Colors.white
 
                     // Fill the entire column.
                     Layout.fillWidth: true
@@ -699,7 +711,7 @@ DockButton {
                     // Center the actual text inside the column.
                     horizontalAlignment: Text.AlignHCenter
 
-                    layer.enabled: true
+                    layer.enabled: networkDock.sourceLocalGlowAvailable
 
                     layer.effect: DropShadow {
                         horizontalOffset: 0

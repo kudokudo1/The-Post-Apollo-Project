@@ -208,21 +208,22 @@ assert network.count("layer.effect: DropShadow {") == 7  # six + Ethernet pulse
 assert network.count("color: networkDock.sampledGlowColor") == 6
 assert network.count("radius: networkDock.contentGlowRadius") == 6
 assert network.count("samples: networkDock.contentGlowSamples") == 6
-assert network.count("layer.enabled: true") == 7
+assert network.count("layer.enabled: networkDock.sourceLocalGlowAvailable") == 7
+assert "GraphicsInfo.api !== GraphicsInfo.Software" in dock
 assert "opacity: networkDock.contentGlowOpacity" not in network
 assert "readonly property color sampledGlowColor: Qt.rgba(" in network
-assert "root.networkGlowColor.a * networkDock.contentGlowOpacity" in network
+assert "networkDock.contentGlowColor.a * networkDock.contentGlowOpacity" in network
 assert 'layer.effect: DropShadow' in network  # Qt supplies the source texture
 assert 'source: networkIconRow' not in network
 assert 'anchors.fill: networkIconRow' not in network
-assert "color: root.ethernetConnected ? Colors.cyan : Colors.white" in network  # wired status pulse
+assert "color: networkDock.open ? networkDock.foregroundColor : root.ethernetConnected ? Colors.cyan : Colors.white" in network  # wired status pulse
 for item, expected in (
     ("networkOpen", '"("'),
     ("networkClose", '")"'),
 ):
     block = network[network.index(f"id: {item}"):][:540]
     assert f"text: {expected}" in block, item
-    assert "color: Colors.white" in block, item
+    assert "color: networkDock.open ? networkDock.foregroundColor : Colors.white" in block, item
     assert "layer.effect: DropShadow {" in block, item
 
 assert 'root.signalKnown ? root.signalPercent + "%" : "--"' in network

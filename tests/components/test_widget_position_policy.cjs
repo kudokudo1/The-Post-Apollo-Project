@@ -176,3 +176,15 @@ test("native Social title invokes its real compositor seat only in owned local c
     assert.match(snippet,/nativeWindow.startSystemMove\(\)===true/);
     assert.doesNotMatch(snippet,/swaymsg|Process|requestedPosition\s*=/);
 });
+
+test("top dock default follows actual launcher center and clamps whole footprint",()=>{
+    const a={x:0,y:0,width:1920,height:1010},f={width:688,height:510};
+    const find=(face,same=true)=>JSON.parse(JSON.stringify(policy.topDockOrigin(a,f,face,same)));
+    assert.deepEqual(find({x:1000,y:8,width:200,height:50}),{ok:true,x:756,y:0,clamped:false});
+    assert.deepEqual(find({x:10,y:8,width:120,height:50}),{ok:true,x:0,y:0,clamped:true});
+    assert.deepEqual(find({x:1780,y:8,width:100,height:50}),{ok:true,x:1232,y:0,clamped:true});
+    assert.equal(find({x:1000,y:8,width:200,height:50},false).x,1220);
+    assert.equal(find({x:-20,y:8,width:100,height:50}).x,0);
+    const small=policy.topDockOrigin({x:0,y:0,width:300,height:270},{width:300,height:270},{x:240,y:0,width:60,height:50},true);
+    assert.equal(small.x,0);assert.equal(small.y,0);assert.ok(small.ok);
+});

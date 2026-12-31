@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import Quickshell.Bluetooth as Blue
 import "../components"
 import "../modules/NetworkReadPolicy.js" as ReadPolicy
+import "WidgetPositionPolicy.js" as Position
 
 // Canonical Network window. All Wi-Fi/Ethernet observations and network
 // actions belong to the existing dock; this is their visible instrument.
@@ -15,6 +16,14 @@ PanelWindow {
     property var bluetoothSource:null // injected only for isolated fixtures
     property bool menuOpen:false
     property var geometryStore:null
+    property var launcherOutput:null
+    property rect launcherFace:Qt.rect(0,0,0,0)
+    property real dockTopReservation:0
+    readonly property bool sameLauncherOutput:!!screen&&!!launcherOutput&&!!screen.name&&screen.name===launcherOutput.name
+    // The compositor already reserves the dock. Our top margin is relative
+    // to that usable origin, not another copy of the bar height.
+    readonly property real respectedTopReservation:sameLauncherOutput&&exclusionMode!==ExclusionMode.Ignore?Math.max(0,Math.min(screen.height-1,dockTopReservation)):0
+    readonly property real availableHeight:Math.max(1,(screen?.height??1080)-respectedTopReservation)
     readonly property alias placementOwner:placement
     property string selectedMode:"wifi"
     property string actionNotice:""
@@ -53,20 +62,21 @@ PanelWindow {
         actionNotice="REQUESTED // WAITING FOR DEVICE STATE";return true;
     }
     readonly property int gutter:12
-    implicitWidth:Math.min(688,Math.max(320,(screen?.width??1920)-24))
-    implicitHeight:Math.min(510,Math.max(300,(screen?.height??1080)-100))
+    implicitWidth:Math.max(1,Math.min(688,Math.max(320,(screen?.width??1920)-24),screen?.width??1920))
+    implicitHeight:Math.max(1,Math.min(510,Math.max(300,availableHeight-30),availableHeight))
     ManagedTopLeftPlacement {
         id:placement
         widgetId:"network";geometryStore:root.geometryStore;outputScreen:root.screen;open:root.menuOpen
         footprint:({width:root.implicitWidth,height:root.implicitHeight})
-        usableArea:root.screen?({x:0,y:0,width:root.screen.width,height:root.screen.height}):null
-        defaultOrigin:Qt.point((root.screen?.width??1920)-root.implicitWidth-12,72)
+        usableArea:root.screen?({x:0,y:0,width:root.screen.width,height:root.availableHeight}):null
+        readonly property var dockDefault:Position.topDockOrigin(usableArea,footprint,root.launcherFace,root.sameLauncherOutput)
+        defaultOrigin:dockDefault.ok?Qt.point(dockDefault.x,dockDefault.y):Qt.point(0,0)
         allowedLevels:["fixed"];storedLevel:"fixed";restoreLevel:level=>level==="fixed"
     }
     anchors{top:true;right:true}
     margins {
         top:placement.top
-        right:placement.custom?Math.max(0,(root.screen?.width??1920)-root.implicitWidth-placement.left):12
+        right:Math.max(0,(root.screen?.width??1920)-root.implicitWidth-placement.left)
     }
     exclusiveZone:0
     color:"transparent";surfaceFormat.opaque:false

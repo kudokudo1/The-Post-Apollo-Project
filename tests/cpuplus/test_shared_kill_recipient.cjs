@@ -154,12 +154,14 @@ test("K5b: direct favorite adapters retain key formats and toggle semantics", ()
     assert.deepEqual(saved.favoriteTaskMetricKeys,[]);
 });
 
-test("master and per-action lock state is rendered with donor glyphs and exact-owner gating", () => {
+test("master and per-action lock state uses universal glyphs and exact-owner gating", () => {
     const lock = read("widgets/appcontrol/ProcessSafetyLock.qml");
-    assert.match(lock,/root\.stickyUnlocked \? "" : root\.unlocked \? "☍" : ""/);
+    assert.match(lock,/LockButton\s*\{[\s\S]*?locked: !root\.unlocked/);
+    assert.match(lock,/onLockRequested:[\s\S]*?toggleLock\(root\.taskItem, root\.actionKind, false\)/);
+    assert.match(lock,/onRightClicked:[\s\S]*?toggleLock\(root\.taskItem, root\.actionKind, true\)/);
     assert.match(lock,/acceptedButtons: Qt.LeftButton \| Qt.RightButton/);
     assert.doesNotMatch(lock,/enabled: root.isProtected && !root.masterUnlocked/);
-    assert.match(lock,/enabled: root.isProtected\s+&& root.controller.canChangeLock/);
+    assert.match(lock,/available: root.isProtected\s+&& root.controller.canChangeLock/);
     assert.match(recipient,/objectName: "cpuPlusProcessMasterLock"/);
     assert.match(recipient,/function canChangeLock\(row\)[\s\S]*?exactTargetAvailable[\s\S]*?!gate\.pending && !gate\.busy/);
     assert.match(recipient,/collectionSource\.lockModeForIdentity/);
@@ -390,7 +392,8 @@ test("P4h: stable instrument reserves and protected review guidance",()=>{
     assert.match(recipient,/id: instrumentTitle[\s\S]*?text: "KILL \/\/ TASK MANAGER"/);
     assert.match(recipient,/id: instrumentHeaderLine[\s\S]*?height: 2\s+color: Colors.red/);
     assert.match(recipient,/height: Math.max\(56, lockRail.reservedHeight/);
-    assert.match(recipient,/reservedHeight: 3 \* 23 \+ 3 \* spacing \+ 22/);
+    assert.match(recipient,/reservedHeight: killLockSlot.height \+ restartLockSlot.height \+ freezeLockSlot.height \+ lockHelpButton.height \+ 3 \* spacing/);
+    assert.match(recipient,/anchors.topMargin: processHelpButton.y \+ processHelpButton.height \+ spacing/);
     assert.doesNotMatch(recipient,/visible: lockRail.protectedTarget/);
     assert.match(recipient,/id: limitLockSlot[\s\S]*?height: 26\s+visible: !!workspace.currentTask/);
     assert.match(recipient,/name: "MASTER", ink: Colors.magenta/);

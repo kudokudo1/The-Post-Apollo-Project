@@ -77,7 +77,7 @@ Item {
         const focusItem=root.Window.window?.activeFocusItem;
         if(!root.visible||!canvasViewport.visible||root.editorOpen||root.artboardOpen||root.helpOpen||root.penOpen||root.viewOpen||root.selectionOpen||root.perspectiveOpen||root.chromeMenuOpen||root.placingKind||
             (!fromPanel&&!Shortcuts.within(focusItem,root))||Shortcuts.protectedEditorFocus(focusItem)||
-            artboardDraft.pendingStroke||canvasViewport.draggingBoard||canvasViewport.brushSizingActive)
+            artboardDraft.pendingStroke||canvasViewport.draggingBoard||canvasViewport.brushSizingActive||!!canvasViewport.cameraOrbit)
             return false;
         const entry=Shortcuts.binding(event.key,event.modifiers,draft.shortcutDraft?.overrides??{});
         if(!entry)return false;

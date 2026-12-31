@@ -5,6 +5,8 @@ on:
       - 'widgets/Soul*.qml'
       - 'widgets/SoulPerspectiveLayerPolicy.js'
       - 'widgets/SoulShortcutPolicy.js'
+      - 'widgets/SoulToolPacking.js'
+      - 'components/CameraGlyph.qml'
       - 'widgets/SoulSnapGeometry.js'
       - 'widgets/SoulFolderPolicy.js'
       - 'scripts/soul/canvas_archive.py'
@@ -13,6 +15,8 @@ on:
       - 'tests/fixtures/SoulPerspectiveLayerNative.qml'
       - 'tests/fixtures/SoulPerspectiveEditorNative.qml'
       - 'tests/fixtures/SoulPerspectiveModesNative.qml'
+      - 'tests/fixtures/SoulCameraToolNative.qml'
+      - 'tests/camera/test_camera_glyph_contract.py'
       - 'tests/components/test_soul_shortcut_policy.cjs'
       - 'tests/components/verify_soul_perspective_layer_pixels.py'
       - '.github/workflows/soul-perspective-layer-native.yml'
@@ -32,6 +36,7 @@ jobs:
       - run: |
           node --test tests/components/test_soul_perspective_layer.cjs tests/components/test_soul_shortcut_policy.cjs
           python3 -B tests/components/test_soul_canvas_archive.py
+          python3 -B tests/camera/test_camera_glyph_contract.py
       - name: Actual P menu creates P6 stage and box, Operation, Pencil and cold reopen
         shell: bash
         run: |
@@ -74,4 +79,11 @@ jobs:
           for phase in write read; do
             env SOUL_SNAP_PHASE="$phase" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/modes-data" XDG_CONFIG_HOME="$work/modes-config" XDG_CACHE_HOME="$work/modes-cache" XDG_STATE_HOME="$work/modes-state" PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/modes-$phase"
             grep -q "SOUL_PERSPECTIVE3D_PASS modes $phase" "$work/modes-$phase"
+          done
+
+          mkdir -p "$work/camera-data" "$work/camera-config" "$work/camera-cache" "$work/camera-state"
+          cp tests/fixtures/SoulCameraToolNative.qml "$fixture"
+          for phase in write read; do
+            env SOUL_SNAP_PHASE="$phase" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/camera-data" XDG_CONFIG_HOME="$work/camera-config" XDG_CACHE_HOME="$work/camera-cache" XDG_STATE_HOME="$work/camera-state" PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/camera-$phase"
+            grep -q "SOUL_PERSPECTIVE3D_PASS camera $phase" "$work/camera-$phase"
           done

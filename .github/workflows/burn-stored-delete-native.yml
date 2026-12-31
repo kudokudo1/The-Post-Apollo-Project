@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - "components/BurnButton.qml"
+      - "components/BurnReceiptLayer.qml"
+      - "components/BurnAshFeedback.qml"
       - "components/ArtworkHashGlow.qml"
       - "tests/fixtures/BurnArtworkHashNative.qml"
       - "tests/components/test_burn_hash_pixels.py"

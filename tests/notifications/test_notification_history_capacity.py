@@ -33,15 +33,19 @@ assert "pendingHistoryCapacity = NotificationsService.normalizeHistoryCapacity(v
 assert "minimumValue:300;maximumValue:5000;valueStep:100" in h
 assert 'objectName:"notificationHistoryLimitFader"' in h
 assert 'label:root.historyCapacityDirty?"APPLY":committed?"SAVED":"UNSAVED"' in h
-assert 'cardRotation:committed?180:0' in h
+assert 'saved:committed' in h
 assert 'NotificationsService.historyCapacityPersisted===root.pendingHistoryCapacity' in h
 assert "id: historyCapacityActions" in h
 assert "id: historyCapacityApplyButton" in h
 assert "id: historyCapacityLockButton" in h
-assert 'label: NotificationsService.historyCapacityLocked' in h
-assert '? "🔒︎" : "🗝"' in h
+assert "locked: NotificationsService.historyCapacityLocked" in h
+assert "LockButton {" in h
+lock = (ROOT / "components/LockButton.qml").read_text(encoding="utf-8")
+assert 'label:locked?"🔒︎":"🗝"' in lock
+assert "onLeftClicked:if(available&&enabled)lockRequested(!locked)" in lock
 assert "NotificationsService.toggleHistoryCapacityLock()" in h
-assert "enabled: NotificationsService.historyReady" in h
+assert "available: NotificationsService.historyReady" in h
+assert "&& !root.historyCapacityDirty" in h
 assert "!NotificationsService.historyCapacityLocked" in h
 assert "UNSAVED // APPLY BEFORE LOCKING" in h
 assert "width: 43" in h and "width: 24" in h

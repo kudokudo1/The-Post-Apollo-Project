@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import "../components"
 
 Item{
@@ -15,6 +16,35 @@ Item{
     property bool newDialogOpen:false
     property bool exportDialogOpen:false
     property bool timelapseVideoDialogOpen:false
+    // Bind the intent to the exact current session board and any old
+    // one-slot recovery receipt, without serializing a potentially huge canvas.
+    property int canvasBurnEpoch:0
+    property var canvasBurnCandidate:null
+    readonly property bool canvasBurnAvailable:!!doc.selectedBoard&&!archive.busy
+        &&!doc.pendingStroke&&!doc.pendingRaster&&!doc.pendingPrint&&!doc.pendingPrintStack
+        &&!doc.pendingLasso&&!doc.pendingGradient&&!doc.pendingBlend&&!doc.transformDraft
+        &&!doc.tabletStrokePreviews.length&&!doc.timelapsePending()&&!canvas.inlineText&&!canvas.mergeJob
+    readonly property string canvasBurnKey:canvasBurnAvailable?JSON.stringify([doc.selectedId,canvasBurnEpoch,doc.deleted?.board?.id??""]):""
+    Connections{
+        target:panel.doc
+        function onBoardsChanged(){panel.canvasBurnEpoch++}
+        function onSelectedIdChanged(){panel.canvasBurnEpoch++}
+        function onDeletedChanged(){panel.canvasBurnEpoch++}
+    }
+    function armCanvasBurn(key){
+        canvasBurnCandidate=key===canvasBurnKey&&canvasBurnAvailable
+            ?{key:key,id:doc.selectedId,epoch:canvasBurnEpoch,previousId:doc.deleted?.board?.id??""}:null;
+    }
+    function commitCanvasBurn(button,key,token){
+        const c=canvasBurnCandidate;canvasBurnCandidate=null;
+        if(!c||!canvasBurnAvailable||key!==canvasBurnKey||key!==c.key||doc.selectedId!==c.id
+            ||canvasBurnEpoch!==c.epoch||(doc.deleted?.board?.id??"")!==c.previousId){
+            button.finishBurn(key,token,false,"CANVAS CHANGED // REVIEW");return;
+        }
+        // Existing owner only removes the local board; its archive remains.
+        const ok=doc.deleteSelected()&&!doc.board(c.id)&&doc.deleted?.board?.id===c.id;
+        button.finishBurn(key,token,ok,ok?"":doc.notice||"CANVAS REMOVAL REFUSED");
+    }
     signal closeRequested()
     function createNamed(){if(saveAsPending){if(archive.saveSelected(true,newName.text)){saveAsPending=false;newName.text="";return true;}return false;}if(panel.canvas.spawnHere(newName.text)){newName.text="";return true;}return false;}
     Component.onCompleted:archive.refresh()
@@ -63,8 +93,30 @@ Item{
             Row{
                 width:parent.width;height:24;spacing:2
                 SoulSettingsModeButton{objectName:"soulArtboardNew";width:(parent.width-4)/3;height:parent.height;textOnly:true;labelFontSize:9;labelText:panel.saveAsPending?"SAVE AS":"QUICK NEW";enabled:panel.saveAsPending?!panel.archive.busy:panel.doc.boardIds.length<panel.doc.maxBoards;onTriggered:panel.createNamed()}
-                SoulSettingsModeButton{objectName:"soulArtboardDelete";width:(parent.width-4)/3;height:parent.height;textOnly:true;labelFontSize:9;labelText:"DELETE";enabled:!!panel.doc.selectedBoard;onTriggered:panel.doc.deleteSelected()}
+                BurnButton{
+                    id:canvasBurn
+                    objectName:"soulArtboardDelete";width:(parent.width-4)/3;height:parent.height
+                    burnTargetKey:panel.canvasBurnKey
+                    available:panel.canvasBurnAvailable||burnWorking||burnTerminal
+                    interactive:panel.canvasBurnAvailable&&!burnWorking&&burnState!=="success"
+                    // The earlier RESTORE receipt is overwritten by another
+                    // removal. Never bypass the deliberate warning in that case.
+                    immediateBurnAllowed:!panel.doc.deleted
+                    Accessible.name:"Burn selected local canvas"
+                    Accessible.description:panel.doc.deleted?"Left twice: replaces the previous restore slot. Saved archive is not deleted.":"Left twice or right once; local canvas can be restored. Saved archive is not deleted."
+                    Controls.ToolTip.visible:hovered
+                    Controls.ToolTip.text:burnNotice||Accessible.description
+                    onBurnArmed:key=>panel.armCanvasBurn(key)
+                    onBurnCommitRequested:(key,token)=>panel.commitCanvasBurn(canvasBurn,key,token)
+                }
                 SoulSettingsModeButton{objectName:"soulArtboardRestore";width:(parent.width-4)/3;height:parent.height;textOnly:true;labelFontSize:9;labelText:"RESTORE";enabled:!!panel.doc.deleted;onTriggered:panel.doc.restoreDeleted()}
+            }
+            GohuText{
+                objectName:"soulCanvasBurnRestoreWarning";width:parent.width
+                visible:canvasBurn.burnArmedState&&!!panel.doc.deleted
+                height:visible?implicitHeight:0
+                color:Colors.red;font.pixelSize:9;wrapMode:Text.Wrap
+                text:"PREVIOUS RESTORE SLOT WILL BE REPLACED // CLICK BURN AGAIN"
             }
             Item{
                 width:parent.width;height:24

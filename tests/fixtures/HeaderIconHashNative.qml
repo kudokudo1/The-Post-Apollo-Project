@@ -34,7 +34,12 @@ ShellRoot {
             console.info("HEADER_HASH_RENDERER",stage.GraphicsInfo.api);r.step=10
             r.check(stage.grabToImage(img=>{if(r.check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/header-idle.png"),"idle raster"))r.step=1}),"grab");return
         }
-        if(r.step===1){win.requestActivate();if(!win.active)return;if(!r.check(r.click(x)&&r.closes===1&&r.click(cross)&&r.crosses===1&&r.click(cube)&&r.resizes===1&&r.click(soul)&&soul.pinned,"actual independent close/cube/Soul actions"))return;r.step=2;return}
+        if(r.step===1){
+            x.contentGlowEnabled=false;cross.contentGlowEnabled=false;sh.stateOpacity=0;ch.stateOpacity=0;
+            r.step=11;return
+        }
+        if(r.step===11){r.step=10;r.check(stage.grabToImage(img=>{if(r.check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/header-off.png"),"off raster")){x.contentGlowEnabled=true;cross.contentGlowEnabled=true;sh.stateOpacity=Qt.binding(()=>Math.max(.75,soul.effectiveContentGlowOpacity));ch.stateOpacity=Qt.binding(()=>Math.max(.75,cube.effectiveContentGlowOpacity));r.step=12}}),"off grab");return}
+        if(r.step===12){win.requestActivate();if(!win.active)return;if(!r.check(r.click(x)&&r.closes===1&&r.click(cross)&&r.crosses===1&&r.click(cube)&&r.resizes===1&&r.click(soul)&&soul.pinned,"actual independent close/cube/Soul actions"))return;r.step=2;return}
         if(r.step===2){r.step=10;r.check(stage.grabToImage(img=>{if(r.check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/header-selected.png"),"selected raster")){console.info("HEADER_HASH_NATIVE_PASS");Qt.quit()}}),"selected grab")}
     }}
 }

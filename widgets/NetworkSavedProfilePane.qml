@@ -82,8 +82,8 @@ Item {
         anchors{left:parent.left;right:parent.right;top:parent.top;margins:5} spacing:4
         Row{
             width:parent.width;height:27;spacing:4
-            ModeButton{objectName:"networkProfilesBack";width:(parent.width-8-34)/2;height:parent.height;textOnly:true;bordered:true;
-                labelText:pane.creatingHidden?"CANCEL HIDDEN NETWORK":(pane.dirty||enterpriseSettings.dirty)?"BACK / DISCARD DRAFT":"BACK";interactive:!pane.owner.busy&&!pane.pendingDelete;onTriggered:{
+            ActionButton{objectName:"networkProfilesBack";width:(parent.width-8-34)/2;height:parent.height;accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;
+                label:pane.creatingHidden?"CANCEL HIDDEN NETWORK":(pane.dirty||enterpriseSettings.dirty)?"BACK / DISCARD DRAFT":"BACK";available:!pane.owner.busy&&!pane.pendingDelete;onTriggered:{
                     if(pane.trashMode){pane.trashMode=false;pane.refresh()}else if(pane.creatingHidden){pane.creatingHidden=false}else if(pane.selected&&!pane.context){pane.selected=null;pane.dirty=false;pane.clearDelete()}else pane.leave()
                 }}
             ModeButton{objectName:"networkProfilesRefresh";width:(parent.width-8-34)/2;height:parent.height;textOnly:true;bordered:true;
@@ -141,8 +141,8 @@ Item {
                     Row{
                         width:parent.width;spacing:3
                         ProfileField{id:priority;objectName:"networkProfilePriority";width:Math.max(40,parent.width-68);caption:"AUTOCONNECT PRIORITY (-999 … 999)";maximumLength:4;onEdited:pane.dirty=true}
-                        ModeButton{objectName:"networkPriorityDown";width:30;height:27;y:priority.height-height;textOnly:true;bordered:true;labelText:"−";onTriggered:{priority.text=String(Math.max(-999,(Number(priority.text)||0)-1));pane.dirty=true}}
-                        ModeButton{objectName:"networkPriorityUp";width:30;height:27;y:priority.height-height;textOnly:true;bordered:true;labelText:"+";onTriggered:{priority.text=String(Math.min(999,(Number(priority.text)||0)+1));pane.dirty=true}}
+                        ResizeButton{objectName:"networkPriorityDown";width:30;height:27;y:priority.height-height;direction:"down";decreaseAccentColor:Colors.yellow;increaseAccentColor:Colors.magenta;contentPadding:3;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;Accessible.name:"Decrease autoconnect priority";hoverForegroundColor:Colors.orange;hoverBorderColor:Colors.orange;selectedForegroundColor:Colors.orange;selectedBorderColor:Colors.orange;keyboardSelectedForegroundColor:Colors.orange;keyboardSelectedBorderColor:Colors.orange;onResizeRequested:{priority.text=String(Math.max(-999,(Number(priority.text)||0)-1));pane.dirty=true}}
+                        ResizeButton{objectName:"networkPriorityUp";width:30;height:27;y:priority.height-height;direction:"up";decreaseAccentColor:Colors.yellow;increaseAccentColor:Colors.magenta;contentPadding:3;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;Accessible.name:"Increase autoconnect priority";onResizeRequested:{priority.text=String(Math.min(999,(Number(priority.text)||0)+1));pane.dirty=true}}
                     }
                     ProfileToggle{objectName:"networkProfileAllUsers";width:parent.width;caption:"All users may connect";checked:pane.option("general","allUsers",false);enabled:pane.selected?.general?.allUsersEditable===true;onToggled:{pane.patch("general","allUsers",!checked);pane.patch("general","confirmAllUsers",true)}}
                     ProfileToggle{objectName:"networkProfileAutoVpn";width:parent.width;caption:"Automatically connect to VPN";checked:pane.vpnWanted;enabled:pane.selected?.general?.vpnEditable===true&&(pane.vpnChoices.length>1||checked);onToggled:{pane.vpnWanted=!pane.vpnWanted;if(!pane.vpnWanted){pane.patch("general","vpnId","");pane.patch("general","confirmVpn",true)}else pane.dirty=true;}}
@@ -208,13 +208,13 @@ Item {
                     onTriggered:if(pane.confirmDisconnect)pane.owner.disconnect(pane.selected);else pane.confirmDisconnect=true}
                 Row{
                     width:parent.width;height:30;spacing:4
+                    NetworkProfileTrashButton{objectName:"networkProfileTrash";width:32;height:30;available:!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty&&!pane.confirmDelete;onClicked:pane.owner.trash(pane.selected)}
                     BurnButton{id:gearBurn;objectName:"networkProfileDelete";width:32;height:30
                         available:!!pane.pendingDelete||!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty
                         burnTargetKey:pane.pendingDelete?.key??pane.deleteKey(pane.selected);opacity:available?1:.45
                         Accessible.name:burnArmedState?"Confirm forget exact saved profile":"Forget saved profile"
                         onBurnCommitRequested:(key,token)=>pane.deleteClick(key,token)
                         onBurnStateChanged:if(burnState==="idle"&&pane.pendingDelete)pane.finishDeleteDisplay()}
-                    NetworkProfileTrashButton{objectName:"networkProfileTrash";width:32;height:30;available:!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty&&!pane.confirmDelete;onClicked:pane.owner.trash(pane.selected)}
                     NetworkHashText{width:Math.max(0,parent.width-72);height:parent.height;verticalAlignment:Text.AlignVCenter;visible:gearBurn.burnState!=="idle"||pane.selected?.active===true;text:pane.selected?.active?"DISCONNECT BEFORE FORGETTING":gearBurn.burnNotice;color:Colors.red;font.pixelSize:9;wrapMode:Text.Wrap}
                 }
                 ActionButton{objectName:"networkProfileDeleteCancel";visible:pane.confirmDelete;width:parent.width;height:28;label:"CANCEL";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onTriggered:pane.clearDelete()}

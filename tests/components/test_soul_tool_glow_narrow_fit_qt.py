@@ -19,7 +19,7 @@ def find(name):
         if i.objectName()==name:return i
         pending.extend(i.childItems())
     raise AssertionError(name)
-names=["soulPaneOneButton"]+[f"soulPaneOneSection_{s}_button_{i}" for s,n in [(2,8),(3,4),(4,8)] for i in range(1,n+1)]
+names=["soulPaneOneButton"]+[f"soulPaneOneSection_{s}_button_{i}" for s,n in [(2,8),(3,5),(4,9)] for i in range(1,n+1)]+["soulPixelBrushButton"]
 for w,h in [(18,480),(22,480),(36,480),(39,540),(36,680),(39,780),(40,480),(48,480),(60,480)]:
     window.resize(300,h+36);window.setProperty("paneWidth",w);QTest.qWait(120)
     pane=find("soulPaneOneContents");v=find("soulPaneOneBodyViewport")
@@ -34,7 +34,7 @@ for w,h in [(18,480),(22,480),(36,480),(39,540),(36,680),(39,780),(40,480),(48,4
     if w<40:
         assert all(g["columns"]==1 and g["spacing"]==1 and g["verticalPadding"]==3 for g in core)
         available=h-plan["heights"][-1]
-        expected=min(w-2*max(0,min(3,(w-16)//2)),32,(available-4*6-17)//21)
+        expected=min(w-2*max(0,min(3,(w-16)//2)),32,(available-4*6-20)//24)
         assert core[1]["cell"]==expected,(w,h,expected,core)
         assert abs(plan["heights"][0]-core[0]["cell"]-6)<.1
         b1,b2=buttons[1:3]
@@ -44,7 +44,7 @@ for w,h in [(18,480),(22,480),(36,480),(39,540),(36,680),(39,780),(40,480),(48,4
         assert core[1]["columns"]>=2
     clear=find("soulPaneOneTransparentInk")
     assert clear.isVisible() and 0<=v.height()-clear.mapToItem(v,QPointF(0,clear.height())).y()<=12
-    target=buttons[-1]
+    target=find("soulPaneOneSection_4_button_8")
     QTest.mouseClick(window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,target.mapToScene(QPointF(target.width()/2,target.height()/2)).toPoint())
     QTest.qWait(60)
     assert target.property("selected")

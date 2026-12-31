@@ -116,6 +116,7 @@ SectionFrame {
         }
         SaveButton {
             objectName:"creationStationMaterialSave"
+            saved:verifiedArchive(catalog.owner,catalog.draft.materialSourceRef,catalog.saved,catalog.ready&&catalog.revise&&!catalog.draft.materialDirty&&!catalog.draft.playing&&!catalog.draft.importedTexture)
             width:37;height:parent.height;available:catalog.canSave;enabled:available;activeFocusOnTab:enabled
             onSaveRequested:catalog.saveMaterial()
         }

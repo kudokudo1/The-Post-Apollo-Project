@@ -57,6 +57,7 @@ Flickable{
     readonly property bool brushActive:drawingTool!==""
     property bool brushSizingActive:false
     readonly property bool selectActive:drawingTools?.paneOneActiveButton==="3:0"
+    readonly property bool cameraToolActive:drawingTools?.paneOneActiveButton==="3:8"
     readonly property bool lassoActive:drawingTools?.paneOneActiveButton==="2:0"
     readonly property bool shapeSelectorActive:drawingTools?.paneOneActiveButton==="2:4"
     readonly property bool wandActive:drawingTools?.paneOneActiveButton==="2:1"
@@ -358,17 +359,17 @@ Flickable{
         function onRegionContiguousChanged(){view.restartTiledControls();}
         function onRegionOperationChanged(){view.restartTiledControls();}
         function onRegionSourceModeChanged(){view.cancelTiledRegion(true);}
-        function onSelectedBoardChanged(){const q=view.doc.pendingLasso;if(q?.shape&&(q.boardId!==view.doc.selectedId||q.layerId!==view.doc.selectedLayer(view.doc.selectedBoard)?.id))view.doc.pendingLasso=null;if(view.inlineText&&!view.inlineTextCommitting&&view.doc.selectedLayer(view.doc.selectedBoard)?.id!==view.inlineText.layerId)view.cancelInlineText();}
-        function onSelectedIdChanged(){if(view.doc.pendingLasso?.shape)view.doc.pendingLasso=null;view.cancelInlineText();view.cancelLayerSelection(true);view.cancelRightEye();view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);view.cancelPrintCapture();}
+        function onSelectedBoardChanged(){if(view.cameraOrbit&&!view.cameraReceiptValid(view.cameraOrbit))view.cancelCameraOrbit();const q=view.doc.pendingLasso;if(q?.shape&&(q.boardId!==view.doc.selectedId||q.layerId!==view.doc.selectedLayer(view.doc.selectedBoard)?.id))view.doc.pendingLasso=null;if(view.inlineText&&!view.inlineTextCommitting&&view.doc.selectedLayer(view.doc.selectedBoard)?.id!==view.inlineText.layerId)view.cancelInlineText();}
+        function onSelectedIdChanged(){view.cancelCameraOrbit();if(view.doc.pendingLasso?.shape)view.doc.pendingLasso=null;view.cancelInlineText();view.cancelLayerSelection(true);view.cancelRightEye();view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);view.cancelPrintCapture();}
     }
-    Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){if(view.drawingTools.paneOneActiveButton!=="3:0")view.doc.endPerspectiveEdit();if(view.doc.pendingLasso?.shape)view.doc.pendingLasso=null;view.cancelInlineText();view.cancelRightEye();view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);view.cancelPrintCapture();if(view.drawingTools.paneOneActiveButton==="1:7")view.meshTransformSelection();}}
+    Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){view.cancelCameraOrbit();if(view.cameraToolActive)view.drawingTools.setPaneMode(2,1);if(view.drawingTools.paneOneActiveButton!=="3:0")view.doc.endPerspectiveEdit();if(view.doc.pendingLasso?.shape)view.doc.pendingLasso=null;view.cancelInlineText();view.cancelRightEye();view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);view.cancelPrintCapture();if(view.drawingTools.paneOneActiveButton==="1:7")view.meshTransformSelection();}}
     property var rightEye:null
     property int rightEyeSerial:0
     readonly property bool rightEyeHeld:!!rightEye&&!rightEye.released
     function cancelRightEye(){rightEye=null;rightEyeFlash.stop();}
     function beginRightEye(p){
         const b=doc.selectedBoard,ink=drawingTools?.colorDraft,logical=logicalAt(p.x,p.y);
-        if(!b||!ink||sampler.busy||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||doc.transformActive||regionJob||draggingBoard||logical.x<b.x||logical.y<b.y||logical.x>=b.x+doc.boardWidth(b)||logical.y>=b.y+doc.boardHeight(b))return false;
+        if(!b||!ink||cameraOrbit||sampler.busy||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||doc.transformActive||regionJob||draggingBoard||logical.x<b.x||logical.y<b.y||logical.x>=b.x+doc.boardWidth(b)||logical.y>=b.y+doc.boardHeight(b))return false;
         cancelRightEye();cancelFlick();forceActiveFocus();
         const color=ink.selectedHex;
         rightEye={serial:++rightEyeSerial,boardId:b.id,tool:drawingTools.paneOneActiveButton,original:[parseInt(color.slice(1,3),16),parseInt(color.slice(3,5),16),parseInt(color.slice(5,7),16),ink.selectedAlpha],sampled:null,queued:null,last:null,released:false,point:p};
@@ -427,7 +428,7 @@ Flickable{
     function middleGestureReady(){
         return middleGestureAllowed&&!penTestActive&&!!doc.selectedBoard&&!doc.transformDraft&&
             !doc.pendingStroke&&!doc.pendingRaster&&!doc.pendingLasso&&!doc.pendingGradient&&!doc.pendingBlend&&
-            !draggingBoard&&!brushSizingActive&&!rightEyeHeld&&!sampleBinding&&!regionJob&&!hitJob&&!mergeJob&&!rasterJob&&
+            !draggingBoard&&!brushSizingActive&&!cameraOrbit&&!rightEyeHeld&&!sampleBinding&&!regionJob&&!hitJob&&!mergeJob&&!rasterJob&&
             !sampler.busy&&!Shortcuts.protectedEditorFocus(view.Window.window?.activeFocusItem);
     }
     function middleInsideBoard(px,py){
@@ -524,10 +525,59 @@ Flickable{
     readonly property string pendingTool:""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/paintZoom,(host.y-host.docTop+p.y)/paintZoom);}
-    function selectSnapMode(mode){if(!drawingTools||!doc||doc.pendingStroke||doc.pendingGradient||doc.pendingLasso||doc.pendingRaster||doc.pendingBlend||doc.transformActive)return false;return drawingTools.selectSnapMode(mode);}
+    function selectSnapMode(mode){if(cameraOrbit)return false;if(!drawingTools||!doc||doc.pendingStroke||doc.pendingGradient||doc.pendingLasso||doc.pendingRaster||doc.pendingBlend||doc.transformActive)return false;return drawingTools.selectSnapMode(mode);}
     function beginPerspectiveEdit(id){if(!doc.beginPerspectiveEdit(id))return false;if(!drawingTools.paneButtonOpen(3,0))drawingTools.togglePaneButton(3,0);drawingTools.setPaneMode(2,1);cancelFlick();forceActiveFocus();return true;}
     function endPerspectiveEdit(){const ended=doc.endPerspectiveEdit();if(ended)forceActiveFocus();return ended;}
-    function snapSpec(board,preview=false){if(!board)return null;return drawingTools?.snapGrid.mode===11?doc.classicPerspectiveSpec(board):drawingTools?.snapSpec?.(board.id,preview)??null;}
+    function snapSpec(board,preview=false){if(!board)return null;if(preview&&cameraOrbit?.kind==="advanced"&&cameraOrbit.boardId===board.id)return Object.assign({mode:10},cameraOrbit.value);return drawingTools?.snapGrid.mode===11?doc.classicPerspectiveSpec(board):drawingTools?.snapSpec?.(board.id,preview)??null;}
+    property var cameraOrbit:null
+    readonly property var cameraTarget:{
+        const b=doc?.selectedBoard,l=doc?.selectedLayer(b),stage=doc?.perspectiveStage(b,l);
+        if(stage)return {kind:"scene",boardId:b.id,selectedId:l.id,stageId:stage.id,name:stage.name,editable:!doc.layerLocked(b,l)&&!doc.layerLocked(b,stage),record:stage.perspective3d};
+        const rig=drawingTools?.perspectiveRig;if(b&&drawingTools?.snapGrid.mode===10&&rig)return {kind:"advanced",boardId:b.id,stageId:String(rig.id),name:"Advanced 3D Grid "+rig.id,editable:true,record:rig};
+        return null;
+    }
+    readonly property var cameraReadback:cameraOrbit?.value??cameraTarget?.record??null
+    function cameraReceiptValid(q){
+        const t=cameraTarget;return !!q&&!!t&&cameraToolActive&&t.editable&&t.kind===q.kind&&t.boardId===q.boardId&&t.stageId===q.stageId&&t.selectedId===q.selectedId&&Object.keys(q.expected).every(k=>q.expected[k]===t.record[k]);
+    }
+    function cameraReady(){return cameraToolActive&&!!cameraTarget?.editable&&!penTestActive&&!drawingTools.snapCalibration&&!doc.pendingStroke&&!doc.pendingRaster&&!doc.pendingLasso&&!doc.pendingGradient&&!doc.pendingBlend&&!doc.transformActive&&!draggingBoard&&!rightEyeHeld&&!regionJob&&!rasterJob&&!mergeJob&&!sampleBinding;}
+    function beginCameraOrbit(p){
+        if(!cameraReady()||!middleInsideBoard(p.x,p.y))return false;
+        cancelFlick();forceActiveFocus();if(!cameraReady())return false;const t=cameraTarget,expected=doc.copy(t.record);
+        cameraOrbit={kind:t.kind,boardId:t.boardId,selectedId:t.selectedId,stageId:t.stageId,expected:expected,value:expected,start:[p.x,p.y]};return true;
+    }
+    function updateCameraOrbit(p){
+        const q=cameraOrbit;if(!cameraReceiptValid(q)){cancelCameraOrbit();return false;}
+        const next=doc.copy(q.expected),dx=p.x-q.start[0],dy=p.y-q.start[1];
+        next.yaw=((Math.round(q.expected.yaw+dx*.45)+180)%360+360)%360-180;
+        next.pitch=Math.max(-89,Math.min(89,Math.round(q.expected.pitch-dy*.45)));
+        cameraOrbit=Object.assign({},q,{value:next});return true;
+    }
+    function cancelCameraOrbit(){if(!cameraOrbit)return false;cameraOrbit=null;return true;}
+    function commitCamera(q){
+        if(!cameraReceiptValid(q))return false;
+        if(Object.keys(q.expected).every(k=>q.expected[k]===q.value[k]))return true;
+        return q.kind==="scene"?doc.setPerspectiveCamera(q.boardId,q.selectedId,q.stageId,q.expected,q.value):drawingTools.setPerspectiveCameraRig(q.expected,q.value);
+    }
+    function finishCameraOrbit(p){if(!updateCameraOrbit(p))return false;const q=cameraOrbit;cameraOrbit=null;return commitCamera(q);}
+    function setCameraToolValue(key,value){
+        if(!cameraReady()||cameraOrbit||!["yaw","pitch","roll","fov","distance"].includes(key)||!Number.isFinite(value))return false;
+        const t=cameraTarget,expected=doc.copy(t.record),next=doc.copy(expected);next[key]=Math.round(value);return commitCamera(Object.assign({},t,{expected:expected,value:next}));
+    }
+    function resetCameraTool(){
+        if(!cameraReady()||cameraOrbit)return false;const t=cameraTarget,expected=doc.copy(t.record),next=doc.copy(expected);
+        const defaults=t.kind==="scene"?doc.defaultPerspectiveCameraPose():drawingTools.defaultPerspectiveCameraPose();for(const k of ["yaw","pitch","roll","fov","distance"])next[k]=defaults[k];
+        return commitCamera(Object.assign({},t,{expected:expected,value:next}));
+    }
+    MouseArea{
+        objectName:"soulPerspectiveCameraOrbit";parent:view;anchors.fill:parent;z:21
+        visible:view.cameraToolActive;enabled:visible&&!view.drawingTools?.snapCalibration
+        acceptedButtons:Qt.LeftButton;preventStealing:true;cursorShape:pressed&&view.cameraOrbit?Qt.ClosedHandCursor:Qt.OpenHandCursor
+        onPressed:m=>{if(!view.beginCameraOrbit(Qt.point(m.x,m.y))){if(view.middleInsideBoard(m.x,m.y)){m.accepted=true;view.doc.notice="CAMERA // SELECT AN UNLOCKED 3D SCENE OR ADVANCED GRID";}else m.accepted=false;}}
+        onPositionChanged:m=>{if(pressed&&view.cameraOrbit)view.updateCameraOrbit(Qt.point(m.x,m.y));}
+        onReleased:m=>{if(view.cameraOrbit)view.finishCameraOrbit(Qt.point(m.x,m.y));}
+        onCanceled:view.cancelCameraOrbit()
+    }
     property var snapStrokeContext:null
     property var pressureResponse:null
     function startInk(host,p,penPoint=null,straight=false,defer=false){
@@ -711,7 +761,7 @@ Flickable{
     function logicalAt(px,py){const p=inverseScreen(px,py);return Qt.point((contentX+p.x-originScreenX)/zoom,(contentY+p.y-originScreenY)/zoom);}
     function screenAt(x,y){const p=ViewGeometry.rotateAround(x*zoom+originScreenX-contentX,y*zoom+originScreenY-contentY,width,height,viewRotation);return Qt.point(p.x,p.y);}
     function rotateView(){
-        if(draggingBoard||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||rotatedPan.pressed)return false;
+        if(cameraOrbit||draggingBoard||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||rotatedPan.pressed)return false;
         cancelFlick();doc.cameraRotation=ViewGeometry.normalized(viewRotation+30);publishPaintCamera(true);
         return true;
     }
@@ -738,7 +788,7 @@ Flickable{
     function activateCamera(){if(!componentReady||!visible)return;if(!doc.cameraReady){initialCenterPending=true;settleInitial();}else if(!viewportReady&&!initialCenterPending)restoreCamera();}
     Component.onCompleted:{observedWidth=width;observedHeight=height;componentReady=true;publishPaintCamera();Qt.callLater(activateCamera);}
     Component.onDestruction:viewportReady=false
-    onVisibleChanged:if(visible)Qt.callLater(activateCamera);else {cancelLayerSelection(true);cancelRightEye();cancelTiledRegion(true);if(doc){doc.cancelStroke();doc.pendingLasso=null;doc.pendingGradient=null;}}
+    onVisibleChanged:if(visible)Qt.callLater(activateCamera);else {cancelCameraOrbit();cancelLayerSelection(true);cancelRightEye();cancelTiledRegion(true);if(doc){doc.cancelStroke();doc.pendingLasso=null;doc.pendingGradient=null;}}
     function viewportSizeChanged(){
         if(componentReady&&visible&&viewportReady&&doc.cameraReady&&!doc.switchingCamera&&observedWidth>0&&observedHeight>0&&!resizeAnchor){
             const oldX=Math.max(0,(observedWidth-worldWidth)/2),oldY=Math.max(0,(observedHeight-worldHeight)/2);
@@ -760,7 +810,7 @@ Flickable{
         setPan(x-(width/2-originScreenX)/zoom,y-(height/2-originScreenY)/zoom);
     }
     function zoomAt(value,px,py){
-        if(draggingBoard||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||!Number.isFinite(value)||!Number.isFinite(px)||!Number.isFinite(py))return false;
+        if(cameraOrbit||draggingBoard||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||!Number.isFinite(value)||!Number.isFinite(px)||!Number.isFinite(py))return false;
         value=Math.max(doc.minZoom,Math.min(doc.maxZoom,value));if(value===zoom)return false;
         cancelFlick();const point=logicalAt(px,py),screen=inverseScreen(px,py);syncingCamera=true;doc.zoom=value;
         contentX=clamp(point.x*zoom+originScreenX-screen.x,contentWidth-width);
@@ -770,7 +820,7 @@ Flickable{
     function zoomCenter(value){return zoomAt(value,width/2,height/2);}
     function fitDocument(){const b=ViewGeometry.bounds(doc.documentWidth,doc.documentHeight,viewRotation);return zoomCenter(Math.min(width/b.width,height/b.height));}
     function cameraCommand(id){
-        if(draggingBoard||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||doc.transformActive||width<=0||height<=0)return false;
+        if(cameraOrbit||draggingBoard||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||doc.transformActive||width<=0||height<=0)return false;
         if(id==="rotate")return rotateView();
         if(id==="zoomIn")return zoomCenter(zoom*1.25);
         if(id==="zoomOut")return zoomCenter(zoom/1.25);
@@ -798,6 +848,7 @@ Flickable{
         return doc.clearRegion();
     }
     Keys.onPressed:event=>{
+        if(view.cameraOrbit&&event.key===Qt.Key_Escape){view.cancelCameraOrbit();event.accepted=true;return;}
         if(doc.perspectiveEditing&&event.key===Qt.Key_Escape){view.endPerspectiveEdit();event.accepted=true;return;}
         if(doc.pendingLasso&&event.key===Qt.Key_Escape){doc.pendingLasso=null;doc.notice="";event.accepted=true;return;}
         if(view.drawingTools?.snapCalibration&&event.key===Qt.Key_Escape){view.drawingTools.cancelSnapCalibration();event.accepted=true;return;}
@@ -969,7 +1020,7 @@ Flickable{
                         MouseArea{
                             id:grip
                             objectName:"soulArtboardGrip_"+boardHost.modelData
-                            anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true;enabled:!view.doc.transformActive&&!view.brushActive&&!view.handActive&&!view.selectActive&&!view.eyedropperActive&&!view.regionActive&&!view.measurementActive&&!view.textActive&&!view.blendActive&&!view.meshToolActive&&view.pendingTool===""
+                            anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true;enabled:!view.doc.transformActive&&!view.brushActive&&!view.handActive&&!view.cameraToolActive&&!view.selectActive&&!view.eyedropperActive&&!view.regionActive&&!view.measurementActive&&!view.textActive&&!view.blendActive&&!view.meshToolActive&&view.pendingTool===""
                             cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
                             property point start:Qt.point(0,0)
                             property point initial:Qt.point(0,0)
@@ -1113,7 +1164,7 @@ Flickable{
                             model:JSON.parse(boardHost.perspectiveLayerIds)
                             SoulPerspectiveLayerOverlay{
                                 required property string modelData;anchors.fill:parent;z:8;doc:view.doc;board:boardHost.board;guideLayer:boardHost.board?.layers?.find(l=>l.id===modelData)??null;zoom:view.paintZoom
-                                offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop;operation:view.selectActive&&!view.drawingTools?.snapCalibration;showAxes:view.doc.perspectiveEditing;scenePreview:boardHost.perspectivePreview;onStagePreview:value=>boardHost.perspectivePreview=value
+                                offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop;operation:view.selectActive&&!view.drawingTools?.snapCalibration;showAxes:view.doc.perspectiveEditing||view.cameraToolActive;scenePreview:view.cameraOrbit?.kind==="scene"&&view.cameraOrbit.boardId===boardHost.board.id?{id:view.cameraOrbit.stageId,value:view.cameraOrbit.value}:boardHost.perspectivePreview;onStagePreview:value=>boardHost.perspectivePreview=value
                             }
                         }
                         Loader{

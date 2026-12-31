@@ -364,6 +364,7 @@ Item {
                             }
                             SaveButton {
                                 objectName:pane.effectsStudioActive?"creationStationEffectsSave":"creationStationAnimationSave"
+                                saved:pane.effectsStudioActive?verifiedArchive(pane.archiveOwner,pane.effectsDraft?.sourceRef,pane.savedEffects,pane.archiveReady&&pane.effectsRevise&&!pane.effectsDraft?.dirty&&!pane.effectsDraft?.playing):verifiedArchive(pane.archiveOwner,pane.animationDraft?.sourceRef,pane.savedAnimations,pane.archiveReady&&pane.revise&&!pane.animationDraft?.dirty&&!pane.animationDraft?.playing)
                                 width:46;height:parent.height;available:pane.effectsStudioActive?pane.maySaveEffects:pane.maySave;enabled:available
                                 onSaveRequested:if(pane.effectsStudioActive)pane.saveEffects();else pane.saveAnimation()
                             }

@@ -21,7 +21,7 @@ Item {
         property bool editable:false
         readonly property real value:record?.perspective3d?.[key]??0
         width:parent.width;height:24
-        GohuText{width:Math.min(95,parent.width*.52);height:parent.height;text:field.caption;verticalAlignment:Text.AlignVCenter;font.pixelSize:10;color:Colors.white;elide:Text.ElideRight}
+        GohuText{objectName:"soulPerspectiveFieldLabel_"+field.key;width:Math.min(95,parent.width*.52);height:parent.height;text:field.caption;verticalAlignment:Text.AlignVCenter;font.pixelSize:10;color:Colors.white;elide:Text.ElideRight}
         Rectangle {
             x:Math.min(95,parent.width*.52);width:parent.width-x;height:parent.height;color:Colors.black;border.width:1;border.color:input.activeFocus?Colors.yellow:Colors.rose
             TextInput {
@@ -58,16 +58,12 @@ Item {
                 model:root.selectedLayer?.perspective3d?.role==="stage"?[]:[{key:"x",caption:"X POSITION"},{key:"y",caption:"Y POSITION"},{key:"z",caption:"Z POSITION"}]
                 Field{required property var modelData;record:root.selectedLayer;key:modelData.key;caption:modelData.caption;minimum:-1000;maximum:1000;editable:root.targetEditable}
             }
+            GohuText{width:parent.width;height:15;visible:root.selectedLayer?.perspective3d?.role!=="box";text:"PLANE-LOCAL DIVISIONS";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
             Repeater {
-                model:root.selectedLayer?.perspective3d?.role==="box"?[]:[{key:"divX",caption:"X DIVISIONS"},{key:"divZ",caption:"Z DIVISIONS"}]
+                model:root.selectedLayer?.perspective3d?.role==="box"?[]:[{key:"divX",caption:"X SIDE"},{key:"divZ",caption:"Y SIDE"}]
                 Field{required property var modelData;record:root.selectedLayer;key:modelData.key;caption:modelData.caption;minimum:1;maximum:64;editable:root.targetEditable;integral:true}
             }
-            GohuText{width:parent.width;height:15;text:"SHARED CAMERA";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
-            Repeater {
-                model:[{key:"yaw",caption:"YAW °",lo:-180,hi:180},{key:"pitch",caption:"PITCH °",lo:-89,hi:89},{key:"roll",caption:"ROLL °",lo:-180,hi:180},{key:"fov",caption:"FOV °",lo:20,hi:120},{key:"distance",caption:"DISTANCE",lo:2,hi:24}]
-                Field{required property var modelData;record:root.stage;key:modelData.key;caption:modelData.caption;minimum:modelData.lo;maximum:modelData.hi;editable:root.stageEditable;integral:true}
-            }
-            GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.cyan;text:"Operation: drag the selected object or its handles on the canvas. Camera is shared by this scene; dimensions are independent."}
+            GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.cyan;text:"Operation: drag the selected object or its handles on the canvas. Use Camera Tool to edit the shared camera; dimensions are independent."}
             GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.yellow;visible:root.active&&!root.targetEditable;text:"SELECTED LAYER IS LOCKED"}
         }
     }

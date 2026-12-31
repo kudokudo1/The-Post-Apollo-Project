@@ -79,6 +79,7 @@ Item{
         }
         SaveButton{
             objectName:"soulPane4TopButton_2"
+            saved:root.sets.savedReceipt
             width:root.actionCell;height:root.actionCell;visible:width>=6
             available:root.sets.maySave;enabled:available
             Accessible.name:"Save whole Color Set"

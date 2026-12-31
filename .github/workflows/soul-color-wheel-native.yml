@@ -2,6 +2,7 @@ name: Soul Pane 3 shared HSV color wheel native
 on:
   pull_request:
     paths:
+      - 'widgets/SoulPaneThreeControlStrip.js'
       - 'widgets/Soul*.qml'
       - 'components/NeonScrollBar.qml'
       - 'components/SoulButton.qml'

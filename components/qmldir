@@ -164,6 +164,7 @@ NotificationAttachmentStack 1.0 NotificationAttachmentStack.qml
 
 BurnButton 1.0 BurnButton.qml
 BurnAshFeedback 1.0 BurnAshFeedback.qml
+BurnReceiptLayer 1.0 BurnReceiptLayer.qml
 
 NotificationSemanticIcon 1.0 NotificationSemanticIcon.qml
 NotificationGroupAvatar 1.0 NotificationGroupAvatar.qml
@@ -175,3 +176,4 @@ TextHashInkMask 1.0 TextHashInkMask.qml
 NetworkHashText 1.0 NetworkHashText.qml
 TrashRecycleGlyph 1.0 TrashRecycleGlyph.qml
 TrashActionButton 1.0 TrashActionButton.qml
+LockButton 1.0 LockButton.qml

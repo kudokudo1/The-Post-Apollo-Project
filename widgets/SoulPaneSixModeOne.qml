@@ -310,36 +310,57 @@ Item{
                 readonly property int columns:fit?fit.columns:1
                 height:fit?fit.height:10
                 Repeater{
-                    model:5
+                    model:[0,1,2,4]
                     ActionButton{
                         id:upperAction
-                        required property int index
-                        objectName:"soulPane6LowerButton_"+(index+1)
+                        required property int modelData
+                        readonly property int actionIndex:modelData
+                        objectName:"soulPane6LowerButton_"+(actionIndex+1)
                         width:lowerGrid.cell;height:width
-                        x:(lowerGrid.width-(lowerGrid.columns*(width+2)-2))/2+(index%lowerGrid.columns)*(width+2)
-                        y:5+Math.floor(index/lowerGrid.columns)*(height+2)
+                        x:(lowerGrid.width-(lowerGrid.columns*(width+2)-2))/2+(actionIndex%lowerGrid.columns)*(width+2)
+                        y:5+Math.floor(actionIndex/lowerGrid.columns)*(height+2)
                         visible:width>=16&&Packing.complete(y,height,lowerView.contentY,lowerView.height)
-                        label:index===0?"↳":index===1?"α":index===2?"":index===3?(root.targetLocked?"":"☍"):"";showLabel:index===0||index===1||index===2||index===3;selected:index===0?!!root.selectedLayer?.clipBaseId:index===1?!!root.selectedLayer?.protectAlpha:index===2?!!root.linkPlan.unlink&&root.viewport.doc.layerLinked(root.board,root.selectedLayer):index===3?root.targetLocked:index===4?!!(root.selectedLayer?.layerStyle?.colorOverlay?.enabled||root.selectedLayer?.layerStyle?.outline?.enabled||root.selectedLayer?.layerStyle?.dropShadow?.enabled||root.selectedLayer?.layerStyle?.outerGlow?.enabled):false;accentColor:Colors.white
-                        available:index===0?root.clipAvailable:index===1?!!root.viewport?.doc.canProtectAlpha(root.selectedLayer):index===2?root.linkPlan.ok:index===3?root.lockAvailable:index===4?root.paintLayerEditable:true
-                        interactive:(index===0||index===1||index===2||index===3||index===4)&&available
-                        hoverWhenUnavailable:index===0||index===1||index===2||index===3||index===4
-                        Accessible.description:available?"":index===0?(root.targetLocked?"Layer or folder locked":root.selectedLayer?"No eligible lower sibling or active edit":"Select an artwork layer"):index===1?"Select an unlocked color Raster layer":index===2?root.linkPlan.reason??"Select linked layers":index===3?"No selectable target or inherited lock":index===4?"Select an unlocked artwork layer":""
+                        label:actionIndex===0?"↳":actionIndex===1?"α":actionIndex===2?"":"";showLabel:actionIndex===0||actionIndex===1||actionIndex===2;selected:actionIndex===0?!!root.selectedLayer?.clipBaseId:actionIndex===1?!!root.selectedLayer?.protectAlpha:actionIndex===2?!!root.linkPlan.unlink&&root.viewport.doc.layerLinked(root.board,root.selectedLayer):actionIndex===4?!!(root.selectedLayer?.layerStyle?.colorOverlay?.enabled||root.selectedLayer?.layerStyle?.outline?.enabled||root.selectedLayer?.layerStyle?.dropShadow?.enabled||root.selectedLayer?.layerStyle?.outerGlow?.enabled):false;accentColor:Colors.white
+                        available:actionIndex===0?root.clipAvailable:actionIndex===1?!!root.viewport?.doc.canProtectAlpha(root.selectedLayer):actionIndex===2?root.linkPlan.ok:actionIndex===4?root.paintLayerEditable:true
+                        interactive:(actionIndex===0||actionIndex===1||actionIndex===2||actionIndex===4)&&available
+                        hoverWhenUnavailable:actionIndex===0||actionIndex===1||actionIndex===2||actionIndex===4
+                        Accessible.description:available?"":actionIndex===0?(root.targetLocked?"Layer or folder locked":root.selectedLayer?"No eligible lower sibling or active edit":"Select an artwork layer"):actionIndex===1?"Select an unlocked color Raster layer":actionIndex===2?root.linkPlan.reason??"Select linked layers":actionIndex===4?"Select an unlocked artwork layer":""
                         Controls.ToolTip.visible:hovered&&!available&&Accessible.description!==""
                         Controls.ToolTip.delay:600;Controls.ToolTip.text:Accessible.description
                         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                        Accessible.name:index===0?root.selectedLayer?.clipBaseId?"Remove clipping to lower layer":"Clip to layer below":index===1?"Protect Alpha":index===2?(root.linkPlan.unlink?"Unlink layers":"Link layers"):index===3?"Lock or unlock selected layer":index===4?"Layer Style":"Unassigned Pane 6 button "+(index+1)
-                        contentGlowSource:index===4?styleStar:labelItem
-                        trackCustomGlowLocally:index===4
+                        Accessible.name:actionIndex===0?root.selectedLayer?.clipBaseId?"Remove clipping to lower layer":"Clip to layer below":actionIndex===1?"Protect Alpha":actionIndex===2?(root.linkPlan.unlink?"Unlink layers":"Link layers"):actionIndex===4?"Layer Style":"Unassigned Pane 6 button "+(actionIndex+1)
+                        contentGlowSource:actionIndex===4?styleStar:labelItem
+                        trackCustomGlowLocally:actionIndex===4
                         Canvas{
                             id:styleStar;objectName:"soulLayerStyleStar";anchors.centerIn:parent;width:parent.width*.66;height:width
-                            visible:upperAction.index===4;renderTarget:Canvas.Image
+                            visible:upperAction.actionIndex===4;renderTarget:Canvas.Image
                             onAvailableChanged:if(available)requestPaint()
                             onWidthChanged:requestPaint()
                             onPaint:{const c=getContext("2d");c.clearRect(0,0,width,height);PickerIcons.traceSolarStar(c,width/2,height/2,Math.min(width,height)*.45);c.fillStyle=Colors.white;c.fill();}
                         }
-                        onLeftClicked:if(index===0)root.viewport.doc.toggleLayerClip();else if(index===1)root.viewport.doc.toggleProtectAlpha();else if(index===2)root.viewport.doc.toggleLayerLink();else if(index===3){if(root.selectedFolder)root.viewport.doc.setFolderLocked(root.selectedFolder.id,!root.selectedFolder.locked);else if(root.selectedLayer)root.viewport.doc.setLayerLocked(root.selectedLayer.id,!root.selectedLayer.locked)}else if(index===4)styleDialog.edit(root.board,root.selectedLayer)
+                        onLeftClicked:if(actionIndex===0)root.viewport.doc.toggleLayerClip();else if(actionIndex===1)root.viewport.doc.toggleProtectAlpha();else if(actionIndex===2)root.viewport.doc.toggleLayerLink();else if(actionIndex===4)styleDialog.edit(root.board,root.selectedLayer)
                     }
                 }
+                LockButton{
+                    id:artworkLock;objectName:"soulPane6LowerButton_4"
+                    width:lowerGrid.cell;height:width
+                    x:(lowerGrid.width-(lowerGrid.columns*(width+2)-2))/2+(3%lowerGrid.columns)*(width+2)
+                    y:5+Math.floor(3/lowerGrid.columns)*(height+2)
+                    visible:width>=16&&Packing.complete(y,height,lowerView.contentY,lowerView.height)
+                    locked:root.targetLocked
+                    available:root.lockAvailable
+                    hoverWhenUnavailable:true
+                    Accessible.name:(locked?"Unlock":"Lock")+" selected layer or folder"
+                    Accessible.description:available?"":"No selectable target or inherited lock"
+                    Controls.ToolTip.visible:hovered&&!available&&Accessible.description!==""
+                    Controls.ToolTip.delay:600
+                    Controls.ToolTip.text:Accessible.description
+                    onLockRequested:requestedLocked=>{
+                        if(root.selectedFolder)root.viewport.doc.setFolderLocked(root.selectedFolder.id,requestedLocked)
+                        else if(root.selectedLayer)root.viewport.doc.setLayerLocked(root.selectedLayer.id,requestedLocked)
+                    }
+                }
+
             }
             Item{
                 id:lowerChoices

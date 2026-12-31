@@ -70,13 +70,14 @@ ActionButton {
     pressedContentGlowColor: Colors.red
     selectedContentGlowColor: Colors.red
     keyboardSelectedContentGlowColor: Colors.red
+    contentGlowBehindInk: true
     contentGlowRadius: VisualLanguage.textHashRadius
     contentGlowSamples: VisualLanguage.textHashSamples
-    contentGlowIdleOpacity: 0.34
-    contentGlowHoverOpacity: 0.72
+    contentGlowIdleOpacity: VisualLanguage.textHashOpacity
+    contentGlowHoverOpacity: VisualLanguage.textHashOpacity
     contentGlowPressedOpacity: 1.0
-    contentGlowSelectedOpacity: 0.72
-    contentGlowKeyboardSelectedOpacity: 0.72
+    contentGlowSelectedOpacity: VisualLanguage.textHashOpacity
+    contentGlowKeyboardSelectedOpacity: VisualLanguage.textHashOpacity
 
     // Finance soft perimeter halo. Red identity persists on hover/press.
     softGlowEnabled: false

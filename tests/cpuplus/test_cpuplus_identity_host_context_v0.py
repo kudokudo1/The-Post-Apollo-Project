@@ -24,7 +24,7 @@ class CpuPlusIdentityHostContextContracts(unittest.TestCase):
         for expected in (
             "property int sizeTick: 33",
             "{ width: 1000, height: 834 }",
-            "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width", "implicitHeight: sizeTick === 100",
+            "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width", "readonly property int chassisSurfaceHeight: sizeTick === 100",
             "id: modeRail",
             "id: sharedInstrumentPane", "width: 390",
             "id: targetPane", "width: 260",
@@ -35,7 +35,7 @@ class CpuPlusIdentityHostContextContracts(unittest.TestCase):
         ):
             self.assertIn(expected, CPU)
         rail = CPU.split("id: modeRail", 1)[1].split("anchors.left:", 1)[0]
-        self.assertIn("height: 198", rail)
+        self.assertIn("height: modeButtonRow.y + modeButtonRow.height + 8", rail)
         self.assertIn("CpuPlusIdVerifiedContextPane {", PANE)
         self.assertIn("id: verifiedHostContextPane", PANE)
         self.assertIn('activeMode: pane.area === "overview" && pane.visible', PANE)

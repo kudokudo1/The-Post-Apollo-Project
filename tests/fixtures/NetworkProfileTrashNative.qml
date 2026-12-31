@@ -48,7 +48,7 @@ ShellRoot{
   if(h.stage===7){if(!h.check(h.click(get("networkSavedProfileTrashMenu")),"leave Trash inventory"))return;h.stage++;return;}
   if(h.stage===8){const r=get("networkSavedProfile_1");if(!r)return;if(!h.check(h.click(r),"select exact restored profile in regular list"))return;h.stage++;return;}
   if(h.stage===9){const t=get("networkProfileTrash");if(!t)return;h.reveal(t);h.stage++;return;}
-  if(h.stage===10){if(!h.check(h.click(get("networkProfileTrash"))&&h.trashCount===2&&h.quarantined[0].id===h.idA&&h.records.length===1,"gear recycle quarantines exact restored profile again"))return;h.stage++;return;}
+  if(h.stage===10){const trash=get("networkProfileTrash"),burn=get("networkProfileDelete");if(!h.check(!!trash&&!!burn&&trash.parent===burn.parent&&trash.x+trash.width<=burn.x,"recoverable Trash physically left of permanent Burn"))return;if(!h.check(h.click(get("networkProfileTrash"))&&h.trashCount===2&&h.quarantined[0].id===h.idA&&h.records.length===1,"gear recycle quarantines exact restored profile again"))return;h.stage++;return;}
   if(h.stage===11){if(!h.check(h.click(get("networkSavedProfileTrashMenu")),"reopen actual Trash"))return;h.stage++;return;}
   if(h.stage===12){const b=get("networkTrashBurn_0");if(!b)return;if(!h.check(h.click(b)&&b.burnArmedState&&h.burnCount===0,"Burn flame requires arm before irreversible action"))return;h.stage++;return;}
   if(h.stage===13){if(!h.check(h.click(get("networkTrashBurn_0"))&&h.burnCount===0,"rapid duplicate click cannot burn"))return;h.stage++;return;}

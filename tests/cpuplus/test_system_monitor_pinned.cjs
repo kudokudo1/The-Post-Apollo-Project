@@ -164,20 +164,20 @@ assert.match(cpu,/id: selectedMonitorIdentityRole[\s\S]*?anchors.rightMargin: sy
     assert.match(frame,/headerTop: panelFrame\.managedHeaderTop/);
     assert.match(widget,/id: header[\s\S]*?y: root\.headerTop/);
     assert.match(widget,/y: header\.y \+ header\.height \+ root\.dividerTopGap/);
-    assert.match(modes,/anchors\.bottom: parent\.bottom/);
+    assert.match(modes,/anchors\.top: parent\.top/);
     const frameY = Number(chrome.match(/\by: (-?\d+)/)[1]);
     const headerTop = frameY + (12 - frameY);
     assert.equal(headerTop,12);
     const headerHeight = Number(widget.match(/height: root\.enlargedPlasticKeys \? 42 : (\d+)/)[1]);
     const dividerTopGap = Number(frame.match(/property int managedDividerTopGap: (\d+)/)[1]);
     const dividerHeight = Number(widget.match(/id: divider[\s\S]*?height: (\d+)/)[1]);
-    const railHeight = rail.match(/height: (\d+) \+ (\d+)/);
-    const modeTop = Number(railHeight[1]) + Number(railHeight[2])
-        - Number(modes.match(/anchors\.bottomMargin: (\d+)/)[1])
-        - Number(modes.match(/height: (\d+)/)[1]);
-    assert.ok(modeTop - (headerTop + headerHeight + dividerTopGap + dividerHeight) >= 3,
-        "managed divider must clear the CPU++ mode buttons");
-    assert.match(modes,/anchors\.leftMargin: 8\s*anchors\.rightMargin: 8/);
+    const bodyGap=Number(frame.match(/property int managedBodyGap: (\d+)/)[1]);
+    assert.equal(bodyGap,10);
+    assert.match(widget,/y: divider\.y \+ divider\.height \+ root\.bodyGap/);
+    assert.match(rail,/height: modeButtonRow.y \+ modeButtonRow.height \+ 8/);
+    assert.match(modes,/anchors\.topMargin: cpuChrome.y \+ cpuChrome.managedBodyTop/);
+    assert.match(modes,/anchors\.leftMargin: 8/);
+    assert.match(modes,/anchors\.rightMargin: Math.max\(8, modeRail.width-cpuPlusFluoroscope.x\+8\)/);
 }
 
 {

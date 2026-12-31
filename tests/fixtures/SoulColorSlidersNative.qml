@@ -63,7 +63,7 @@ ShellRoot {
                 const slider=h.get("soulPane3Slider_"+h.keys[h.index]);const old=slider.currentValue;
                 const f=old>slider.maximumValue*.5?.2:.8;
                 h.retained=String(old);
-                if(!h.require(h.keys[h.index]==="h"?h.click(slider,slider.width/2,slider.height*(1-f)):h.click(slider,slider.width*f,slider.height/2),"actual pointer "+h.keys[h.index]))return;
+                if(!h.require(h.click(slider,slider.width*f,slider.height/2),"actual pointer "+h.keys[h.index]))return;
                 h.step++;return;
             }
             if(h.step===5){

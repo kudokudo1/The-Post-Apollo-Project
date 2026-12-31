@@ -91,6 +91,7 @@ Item {
             }
             SaveButton {
                 objectName:"creationStationFormSave";width:46;height:parent.height
+                saved:verifiedArchive(pane.owner,pane.draft.formSourceRef,pane.saved,pane.ready&&pane.revise&&!pane.draft.formDirty)
                 available:pane.maySave;enabled:pane.maySave;activeFocusOnTab:enabled
                 onSaveRequested:pane.saveForm()
             }

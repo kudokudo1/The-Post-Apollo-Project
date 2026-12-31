@@ -120,6 +120,7 @@ Item {
             }
             SaveButton {
                 objectName:"creationStationLoadoutSave";width:46;height:parent.height;available:pane.maySave;enabled:available
+                saved:verifiedArchive(pane.owner,pane.session.loadoutEntry?.ref,pane.entries,pane.ready&&pane.session.loadoutActive&&!pane.session.loadoutEntry?.bundled&&!pane.session.loadoutDirty&&pane.title===pane.session.loadoutEntry?.name)
                 onSaveRequested:pane.save()
             }
             ModeButton {

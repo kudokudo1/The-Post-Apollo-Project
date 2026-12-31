@@ -8,6 +8,9 @@ Item{
     id:root
     property string phase:"idle"
     property bool reducedMotion:false
+    // Playback time is visual only; owners still commit and acknowledge immediately.
+    readonly property real playbackRate:.50
+    readonly property int presentationDurationMs:reducedMotion?220:Math.ceil((.42+1.36)/playbackRate*1000)+160
     property real elapsed:0
     property double startedAt:0
     readonly property var fireState:PixelFire.extinguish(phase,elapsed,reducedMotion,"ash-trail")
@@ -17,7 +20,7 @@ Item{
     onPhaseChanged:{elapsed=0;startedAt=Date.now();paint.requestPaint()}
     onVisibleChanged:paint.requestPaint()
     onReducedMotionChanged:paint.requestPaint()
-    Timer{interval:40;repeat:true;running:root.active;onTriggered:{root.elapsed=(Date.now()-root.startedAt)/1000;paint.requestPaint();}}
+    Timer{interval:40;repeat:true;running:root.active;onTriggered:{root.elapsed=(Date.now()-root.startedAt)/1000*root.playbackRate;paint.requestPaint();}}
     Canvas{
         id:paint
         objectName:"burnAshPixels"

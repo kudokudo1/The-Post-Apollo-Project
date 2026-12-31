@@ -534,6 +534,7 @@ PanelWindow {
                     mainModeContent.height * 0.55)
                 visible: root.menuOpen && !root.storageReviewNeeded && root.activeMode.id === "tasks"
                 taskScrollbarEnabled: true
+                fullSelectedTaskFace:true
                 // First Escape exits the prompt; the next reaches tasksFrame
                 // and closes this window. Never discard the unsaved add draft.
                 onEntryEscapeReleased: {

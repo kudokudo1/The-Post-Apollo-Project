@@ -1,0 +1,44 @@
+import QtQuick
+import QtTest
+import Quickshell
+import Quickshell.Wayland
+import "widgets"
+import "widgets/SoulSnapGeometry.js" as Snap
+ShellRoot{
+ id:h;property int step:0;property int ticks:0;property bool busy:false;property string boxId:"";property string stageId:"";property var initial:null;property var after:null;property var priorView:null;property var priorBox:null;property var start:null;property var beforeAdvanced:null;property string initialLines:""
+ TestEvent{id:pointer}
+ SoulW{id:w;screen:Quickshell.screens[0];menuOpen:true;WlrLayershell.keyboardFocus:WlrKeyboardFocus.Exclusive;TestEvent{id:keys}}
+ function find(item,name){if(!item)return null;if(item.objectName===name)return item;for(const c of item.children||[]){const q=find(c,name);if(q)return q;}return null;}
+ function get(name){return find(w.contentItem,name)}
+ function check(ok,why){if(!ok){console.error("SOUL_PERSPECTIVE3D_FAIL camera",step,why);busy=true;Qt.callLater(()=>Qt.exit(1));}return ok;}
+ function click(i){return !!i&&i.visible&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0)}
+ function same(a,b){return !!a&&!!b&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>a[k]===b[k]);}
+ function dragStart(v,dx,dy){const b=w.artboardDraft.selectedBoard;start=v.screenAt(b.x+170,b.y+180);pointer.mousePress(v,start.x,start.y,Qt.LeftButton,Qt.NoModifier,0);pointer.mouseMove(v,start.x+dx,start.y+dy,40,Qt.LeftButton,Qt.NoModifier);}
+ function dragEnd(v,dx,dy){pointer.mouseRelease(v,start.x+dx,start.y+dy,Qt.LeftButton,Qt.NoModifier,0);}
+ function capture(item,next){busy=true;item.grabToImage(i=>{if(!i.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/perspective-camera.png"))check(false,"native capture");else{busy=false;step=next;}})}
+ Timer{interval:250;repeat:true;running:true;onTriggered:{
+   if(h.busy)return;if(++h.ticks>170){h.check(false,"timeout");return;}
+   const a=w.artboardDraft,d=w.layoutDraft,v=get("soulWorkspaceViewport"),archive=w.canvasArchive;if(!v||!w.layoutPreferences.loaded)return;
+   if(Quickshell.env("SOUL_SNAP_PHASE")==="read"){
+      if(step===0){if(!archive.busy&&archive.refresh())step=20;return;}
+      if(step===20){if(archive.busy)return;if(!check(archive.entries.length===1&&archive.open(archive.entries[0].ref),"cold archive"))return;step++;return;}
+      if(step===21){if(archive.busy)return;const stage=a.layerList(a.selectedBoard).find(l=>l.perspective3d?.role==="stage");if(!check(stage?.perspective3d.yaw===35&&stage.perspective3d.pitch===-22&&stage.perspective3d.fov===55&&d.perspectiveRig.yaw!==35&&d.snapGrid.mode===10,"scene exact reset pose and independently authored advanced preference cold"))return;console.info("SOUL_PERSPECTIVE3D_PASS camera read");Qt.quit();return;}
+   }
+   if(step===0){a.resizeSelected(400);a.setLayerOpacity("layer-1",100);d.setExtent("left-outer",60);d.setExtent("left-inner",220);d.setPaneExtent(2,400);v.zoomCenter(.75);v.centerSelected();if(!check(a.addPerspectiveLayer()&&d.selectSnapMode(11),"actual two-layer scene"))return;boxId=a.selectedLayer(a.selectedBoard).id;stageId=a.selectedLayer(a.selectedBoard).perspective3d.stageId;initial=a.copy(a.perspectiveStage().perspective3d);priorBox=a.copy(a.selectedLayer(a.selectedBoard).perspective3d);priorView=a.cameraSnapshot();step++;return;}
+   if(step===1){const camera=get("soulPaneOneSection_4_button_9"),op=get("soulPaneOneSection_4_button_1");if(!camera||!op)return;camera.forceActiveFocus();if(!check(camera.mapToItem(op,0,0).y>1&&camera.mapToItem(get("soulPaneOneSection_3_button_5"),0,0).y< -1&&camera.Accessible.name==="Camera"&&click(camera),"actual stable Camera tool directly below Operation above Shape"))return;step++;return;}
+   if(step===2){const ctrl=get("soulPerspectiveCameraControls"),wire=get("soulPerspectiveLayerWire_"+boxId);if(!ctrl||!wire)return;if(!check(v.cameraToolActive&&d.paneOneActiveButton==="3:8"&&d.paneMode(2)===1&&v.cameraTarget.stageId===stageId&&!get("soulPerspectiveLayerControls")&&!get("soulPane2ModeStatus").visible,"actual Camera P2 context, exact selected Box linked Stage"))return;initialLines=JSON.stringify(wire.parent.geometry.edges);dragStart(v,44,28);step++;return;}
+   if(step===3){const wire=get("soulPerspectiveLayerWire_"+boxId);if(!check(v.cameraOrbit&&v.cameraOrbit.value.yaw!==initial.yaw&&v.cameraOrbit.value.pitch!==initial.pitch&&same(a.perspectiveStage().perspective3d,initial)&&get("soulCameraField_yaw").actual===v.cameraOrbit.value.yaw&&JSON.stringify(wire.parent.geometry.edges)!==initialLines,"live true scene orbit preview, no document mutation while held"))return;dragEnd(v,44,28);step++;return;}
+   if(step===4){after=a.copy(a.perspectiveStage().perspective3d);if(!check(!v.cameraOrbit&&after.yaw!==initial.yaw&&after.pitch!==initial.pitch&&same(a.selectedLayer(a.selectedBoard).perspective3d,priorBox)&&same(a.cameraSnapshot(),priorView)&&a.layerList(a.selectedBoard)[0].content.length===0,"atomic camera commit only, not viewport, artwork or object"))return;if(!check(a.undoEdit()&&same(a.perspectiveStage().perspective3d,initial)&&a.redoEdit()&&same(a.perspectiveStage().perspective3d,after),"one undo/redo exact full orbit"))return;dragStart(v,-35,-20);step++;return;}
+   if(step===5){if(!check(v.cameraOrbit,"second orbit active"))return;keys.keyClick(Qt.Key_Escape,0,0);if(!check(!v.cameraOrbit&&same(a.perspectiveStage().perspective3d,after),"Escape cancels actual held orbit"))return;dragEnd(v,-35,-20);if(!check(same(a.perspectiveStage().perspective3d,after)&&a.setLayerLocked(stageId,true),"release after cancel cannot mutate"))return;step++;return;}
+   if(step===6){dragStart(v,25,20);if(!check(!v.cameraOrbit&&same(a.perspectiveStage().perspective3d,after),"locked stage refuses camera orbit"))return;dragEnd(v,25,20);if(!check(a.setLayerLocked(stageId,false),"unlock stage"))return;step++;return;}
+   if(step===7){const slider=get("soulCameraSlider_fov"),scroll=get("soulCameraControlsScroll");if(!slider||!scroll)return;const p=slider.mapToItem(scroll.contentItem,0,0);scroll.contentY=Math.max(0,p.y-10);if(!check(pointer.mouseClick(slider,slider.width*.78,slider.height/2,Qt.LeftButton,Qt.NoModifier,0),"actual FOV slider pointer"))return;step++;return;}
+   if(step===8){if(!check(a.perspectiveStage().perspective3d.fov!==after.fov,"actual shared FOV changed"))return;get("soulCameraControlsScroll").contentY=0;capture(get("soulWidgetFrame"),9);return;}
+   if(step===9){if(!check(click(get("soulCameraResetPose"))&&same(a.perspectiveStage().perspective3d,initial),"Reset only camera pose exact"))return;if(!check(a.selectLayer("layer-1")&&v.selectSnapMode(11)&&d.togglePaneButton(1,1),"underlying artwork Pencil"))return;const b=a.selectedBoard,axis=Snap.perspectiveDirections(a.classicPerspectiveSpec(),a.boardWidth(b),a.boardHeight(b),[120,180])[0],p=v.screenAt(b.x+120,b.y+180),q=v.screenAt(b.x+120+axis[0]*55,b.y+180+axis[1]*55);pointer.mousePress(v,p.x,p.y,Qt.LeftButton,Qt.NoModifier,0);pointer.mouseMove(v,q.x,q.y,40,Qt.LeftButton,Qt.NoModifier);pointer.mouseRelease(v,q.x,q.y,Qt.LeftButton,Qt.NoModifier,0);step++;return;}
+   if(step===10){const m=a.selectedLayer(a.selectedBoard).content[0];if(!check(m?.points?.length>=2,"actual Pencil still draws after Camera"))return;const p=m.points[0],q=m.points[m.points.length-1],ds=Snap.perspectiveDirections(a.classicPerspectiveSpec(),a.boardWidth(a.selectedBoard),a.boardHeight(a.selectedBoard),p);if(!check(ds.some(axis=>Math.abs((q[0]-p[0])*axis[1]-(q[1]-p[1])*axis[0])<1),"actual current scene projection constrains Pencil"))return;beforeAdvanced=a.copy(d.perspectiveRig);if(!check(v.selectSnapMode(10)&&click(get("soulPaneOneSection_4_button_9")),"Camera uses actual advanced selected grid when no scene layer selected"))return;step++;return;}
+   if(step===11){if(!check(v.cameraTarget?.kind==="advanced","separate advanced target"))return;dragStart(v,24,18);step++;return;}
+   if(step===12){if(!check(v.cameraOrbit?.kind==="advanced"&&d.perspectiveRig.yaw===beforeAdvanced.yaw&&v.snapSpec(a.selectedBoard,true).yaw!==beforeAdvanced.yaw,"actual advanced grid preview no preference mutation"))return;dragEnd(v,24,18);step++;return;}
+   if(step===13){if(!check(d.perspectiveRig.yaw!==beforeAdvanced.yaw&&a.layerList(a.selectedBoard).find(l=>l.id===stageId).perspective3d.yaw===35,"advanced preference commits independent of scene"))return;if(!check(a.selectLayer(boxId),"select Box for archive"))return;a.setTimelapseEnabled(false);if(!check(archive.saveSelected(false),"archive scene"))return;step++;return;}
+   if(step===14){if(archive.busy)return;if(!check(a.selectedBoard.archiveRef,"document saved"))return;w.requestClose();step++;return;}
+   if(step===15){const p=w.layoutPreferences;if(p.saving)return;if(!check(!p.dirty&&p.confirmedText===d.layoutSnapshotText,"advanced workspace preference saved"))return;console.info("SOUL_PERSPECTIVE3D_PASS camera write");Qt.quit();}
+ }}
+}

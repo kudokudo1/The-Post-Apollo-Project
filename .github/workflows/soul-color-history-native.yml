@@ -2,6 +2,7 @@ name: Soul local recent ink history native
 on:
   pull_request:
     paths:
+      - 'widgets/SoulPaneThreeControlStrip.js'
       - 'widgets/SoulColorDraft.qml'
       - 'widgets/SoulPaneFourColorHistory.qml'
       - 'widgets/SoulPaneFourModeOne.qml'

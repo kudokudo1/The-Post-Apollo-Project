@@ -45,19 +45,29 @@ def raster(item):
     return image
 def check_mode(w,h):
     win.resizeWheel(w,h);win.mode(1);QTest.qWait(170)
-    before=(coordinates(footer),coordinates(hexitem),coordinates(find("soulPane3WheelChannelGroup")))
+    strip=find("soulPane3ControlStrip");wheel=find("soulPane3HsvWheel");rail=find("soulPane3PickerShapeRail")
+    before=(coordinates(footer),coordinates(hexitem),coordinates(find("soulPane3WheelChannelGroup")),coordinates(strip))
+    assert strip.isVisible() and rail.property("columns")==4 and rail.isVisible()
+    assert wheel.mapToScene(QPointF(0,wheel.height())).y()<=strip.mapToScene(QPointF(0,0)).y()+.1
+    assert abs(strip.mapToScene(QPointF(0,strip.height())).y()-footer.mapToScene(QPointF(0,0)).y())<.1
+    for j,shape in enumerate(("star","square","triangle","circle")):
+        button=find("soulPane3PickerShape_"+shape);assert button.isVisible() and abs(button.x()-j*(button.width()+rail.property("spacing")))<.1
+        assert abs(button.y())<.1 and button.width()>=10
+        click("soulPane3PickerShape_"+shape);assert button.property("selected")
     prior=raster(hexitem) if w==240 else None
     win.mode(2);QTest.qWait(170)
     assert find("soulPane3InkFooter") is footer and find("soulPane3SelectedHex") is hexitem
-    assert (coordinates(footer),coordinates(hexitem),coordinates(find("soulPane3WheelChannelGroup")))==before
+    assert (coordinates(footer),coordinates(hexitem),coordinates(find("soulPane3WheelChannelGroup")),coordinates(find("soulPane3ControlStrip")))==before
     assert hexitem.isVisible() and hexitem.property("text")==win.property("selectedHex")
     if prior is not None:
         after=raster(hexitem)
         assert prior==after and any(after.pixelColor(x,y).alpha()>0 for y in range(after.height()) for x in range(after.width()))
     hue=find("soulPane3Slider_h");slider=find("soulPane3SliderWorkspace")
-    assert not hue.property("horizontalLayout") and hue.height()>hue.width()
-    assert hue.mapToScene(QPointF(0,0)).x()>=slider.mapToScene(QPointF(slider.width(),0)).x()
-    assert hue.mapToScene(QPointF(0,hue.height())).y()<=footer.mapToScene(QPointF(0,0)).y()+.1
+    assert hue.property("horizontalLayout") and hue.width()>hue.height()
+    strip=find("soulPane3ControlStrip")
+    assert abs(hue.width()-strip.width())<.1
+    assert slider.mapToScene(QPointF(0,slider.height())).y()<=strip.mapToScene(QPointF(0,0)).y()+.1
+    assert abs(hue.mapToScene(QPointF(0,hue.height())).y()-footer.mapToScene(QPointF(0,0)).y())<.1
     return hue
 for w,h in ((240,300),(148,220),(100,220),(48,170)):check_mode(w,h)
 hue=check_mode(170,310)
@@ -66,15 +76,15 @@ def child(item,name):
     for c in item.childItems():
         result=child(c,name)
         if result is not None:return result
-gradient=child(hue,"selectorCustomVerticalTrackPaint");assert gradient and gradient.isVisible()
-paint=raster(gradient);colors=[paint.pixelColor(paint.width()//2,y) for y in range(paint.height())]
+gradient=child(hue,"selectorHorizontalSemanticTrack");assert gradient and gradient.isVisible()
+paint=raster(gradient);colors=[paint.pixelColor(x,paint.height()//2) for x in range(paint.width())]
 assert all(any(getattr(c,channel)()>180 and getattr(c,other)()<100 for c in colors) for channel,other in (("red","blue"),("green","red"),("blue","green")))
 before=hue.property("currentValue")
-point=hue.mapToScene(QPointF(hue.width()/2,hue.height()*.78 if before>179 else hue.height()*.22)).toPoint()
+point=hue.mapToScene(QPointF(hue.width()*.22 if before>179 else hue.width()*.78,hue.height()/2)).toPoint()
 QTest.mouseClick(win,Qt.LeftButton,Qt.NoModifier,point);QTest.qWait(150)
 assert abs(hue.property("currentValue")-before)>1,(before,hue.property("currentValue"))
 hue.forceActiveFocus();before=hue.property("currentValue")
-QTest.keyClick(win,Qt.Key_Up);QTest.qWait(100)
+QTest.keyClick(win,Qt.Key_Right);QTest.qWait(100)
 assert hue.property("currentValue")==min(359,before+1),(before,hue.property("currentValue"))
 edit("Rgb","g",127);assert win.property("selectedHex")[3:5]=="7F"
 coords=coordinates(hexitem)
@@ -88,4 +98,4 @@ assert win.createBoard("Grayscale");QTest.qWait(150)
 check_mode(100,220)
 edit("Gray","gray",127);assert win.property("selectedHex")=="#7F7F7F"
 win.mode(1);QTest.qWait(150);assert field("Gray","gray").property("text")=="127"
-print("SOUL_P3_FIXED_FOOTER_PASS persistent actual footer RGB/CMYK/gray edits, identical mode coordinates, compact/wide, right vertical Hue pointer and keys")
+print("SOUL_P3_FIXED_FOOTER_PASS persistent actual footer RGB/CMYK/gray edits, identical mode coordinates, compact/wide, same horizontal bottom strip, four shape buttons, Hue gradient pointer and keys")

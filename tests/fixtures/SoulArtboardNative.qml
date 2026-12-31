@@ -71,7 +71,7 @@ ShellRoot{
       if(h.click(h.get("soulArtboardNew")))h.step++;return;}
    if(h.step===12){if(!h.require(d.selectedId==="square-3"&&d.selectedBoard.x>500000&&d.selectedBoard.y>500000&&d.boardIds.length===3,"spawn actual board at distant visible center"))return;
       h.capture(h.get("soulWidgetFrame"),"soul-artboard-distant");return;}
-   if(h.step===13){h.witness=JSON.parse(JSON.stringify(d.selectedBoard));if(h.click(h.get("soulArtboardDelete")))h.step++;return;}
+   if(h.step===13){h.witness=JSON.parse(JSON.stringify(d.selectedBoard));const b=h.get("soulArtboardDelete");if(b?.available&&pointer.mouseClick(b,b.width/2,b.height/2,Qt.RightButton,Qt.NoModifier,0))h.step++;return;}
    if(h.step===14){if(!h.require(!d.board("square-3")&&d.board("square-1")&&d.board("square-2")&&!d.selectedId&&d.deleted,"delete selected only"))return;
       if(h.click(h.get("soulArtboardRestore")))h.step++;return;}
    if(h.step===15){if(!h.require(d.selectedId==="square-3"&&JSON.stringify(d.selectedBoard)===JSON.stringify(h.witness),"restore exact stable empty specimen"))return;

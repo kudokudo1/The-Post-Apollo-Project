@@ -170,8 +170,8 @@ test("one visual modal and one Burn workspace hold result until DONE",()=>{
     assert.match(qml,/function failBurnReceipt\(/);
     assert.match(qml,/burnUiStage = "clicked";/);
     assert.match(qml,/interval: 420/);
-    assert.match(qml,/selected: trashLauncher\.burnUiStage === "clicked"/);
-    assert.match(qml,/selectedBorderColor: Colors\.magenta/);
+    assert.match(qml,/selected: trashLauncher\.researchBurnClickArmed\s*\|\| trashLauncher\.burnUiStage === "clicked"/);
+    assert.match(qml,/selectedBorderColor: trashLauncher\.burnUiStage === "clicked" \? Colors\.magenta : Colors\.red/);
     assert.match(qml,/onLeftClicked: trashLauncher\.advanceResearchBurn\(\)/);
     assert.match(qml,/EnergyProgressBurnSequence\s*\{\s*id: researchBurnFace/);
     assert.match(qml,/visible: !researchBurnFace\.receiptReady/);

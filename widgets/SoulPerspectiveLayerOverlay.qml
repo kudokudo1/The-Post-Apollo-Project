@@ -24,7 +24,7 @@ Item {
     onPendingChanged:if(actual?.role==="stage")stagePreview(pending?{id:guideLayer?.id,value:pending}:null)
     readonly property var stageLayer:Perspective.stageFor(doc.layerList(board),guideLayer)
     readonly property bool stageVisible:!!stageLayer&&Folders.visible(board,stageLayer)&&stageLayer.opacity>0
-    readonly property var stageRecord:stageLayer?.id===guideLayer?.id?(pending??actual):scenePreview&&scenePreview.id===stageLayer?.id?scenePreview.value:stageLayer?.perspective3d
+    readonly property var stageRecord:scenePreview&&scenePreview.id===stageLayer?.id?scenePreview.value:stageLayer?.id===guideLayer?.id?(pending??actual):stageLayer?.perspective3d
     readonly property var geometry:Perspective.geometry(pending??actual,stageRecord,documentWidth,documentHeight)
     visible:!!guideLayer&&Folders.visible(board,guideLayer)&&opacity>0&&!!geometry
     opacity:((guideLayer?.opacity??0)/100)*(Folders.ancestors(board,guideLayer)??[]).reduce((a,f)=>a*f.opacity/100,1)

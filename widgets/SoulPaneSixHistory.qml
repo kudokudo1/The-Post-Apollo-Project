@@ -26,7 +26,7 @@ Item {
     clip:true
     Column {
         id:heading;anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;spacing:2
-        GohuText{width:parent.width;height:14;text:"EDIT HISTORY";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
+        GohuText{objectName:"soulPane6MemoryHeading";width:parent.width;height:14;text:"MEMORY";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
         GohuText{width:parent.width;height:13;text:"Session · retained edits";color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
         GohuText{width:parent.width;height:feedback?24:0;visible:!!feedback;text:feedback;color:Colors.yellow;font.pixelSize:9;wrapMode:Text.Wrap;elide:Text.ElideRight}
     }

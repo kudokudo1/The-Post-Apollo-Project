@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),p=require('../../widgets/SoulLayoutPr
 const clone=x=>JSON.parse(JSON.stringify(x))
 const defaults={
  version:6,
- placements:{'upper-1':['artboard','settings','pen','help'],'upper-2':[],'left-outer':[],'left-inner':['workspace'],'right-inner':[],'right-outer':[]},
+ placements:{'upper-1':['artboard','settings','pen','help'],'upper-2':[],'left-outer':[],'left-inner':[],'right-inner':[],'right-outer':[]},
  visibility:{'upper-1':true,'upper-2':true,'left-outer':true,'left-inner':true,'right-inner':true,'right-outer':true},
  extents:{'upper-1':26,'upper-2':22,'left-outer':40,'left-inner':48,'right-inner':48,'right-outer':28},
  panePlacements:{'upper-1':[],'upper-2':[],'left-outer':[1],'left-inner':[2,3,7,8,4],'right-inner':[5,6],'right-outer':[]},
@@ -75,6 +75,14 @@ for(const rail of Object.keys(a.placements)){
  assert.equal(p.normalize(duplicate),null)
 }
 console.log('SOUL_LAYOUT_RETIRED_BACK_PASS exact v1 legacy removal only, retained other ordered tools and all preference fields')
+for(const rail of Object.keys(a.placements)){
+ const old=clone(a);old.placements[rail].splice(1,0,'workspace')
+ assert.deepEqual(p.decode(JSON.stringify(old)),a)
+ assert.deepEqual(p.decode(p.encode(old)),a)
+ const duplicate=clone(old);duplicate.placements[rail].push('workspace')
+ assert.equal(p.normalize(duplicate),null)
+}
+console.log('SOUL_LAYOUT_RETIRED_WK_PASS exact saved legacy WK removed from any rail, existing placements preserved')
 
 const oldDefault=clone(defaults);oldDefault.visibility["upper-2"]=true;oldDefault.placements["upper-2"]=["back"]
 assert.deepEqual(p.normalize(oldDefault),defaults)

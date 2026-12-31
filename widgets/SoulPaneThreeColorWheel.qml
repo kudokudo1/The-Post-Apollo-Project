@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC
 import "../components"
 import "CreationStationPickerIcons.js" as PickerIcons
+import "SoulPaneThreeControlStrip.js" as Strip
 
 // Same actual Canvas hue/SV renderer, pointer geometry, curved solar star
 // and ModeButton vector treatment as Creation Station. Ink belongs to Soul.
@@ -14,16 +15,10 @@ Item {
     readonly property var backdropHole:wheel.visible?({x:0,y:wheel.y,width:root.width,height:wheel.height,ellipse:false}):null
     clip:true
     readonly property int gap:2
-    readonly property real buttonSize:Math.max(0,Math.min(24,(width-gap)/2))
-    readonly property int columns:width>=4*18+3*gap?4:2
-    readonly property int rows:Math.ceil(4/columns)
-    // The shared footer can leave a compact well. Reduce both shape rows
-    // together before suppressing the rail; retain at least a 12px wheel.
-    readonly property real actualCell:Math.max(0,Math.min(buttonSize,(width-(columns-1)*gap)/columns,
-        (height-footer.height-12-rows*gap)/rows))
-    readonly property real railHeight:Math.ceil(4/columns)*actualCell+(Math.ceil(4/columns)-1)*gap
-    readonly property bool showRail:actualCell>=8&&height+.01>=railHeight+12+footer.height
-    readonly property real footerHeight:footer.height+(showRail?railHeight+gap:0)
+    readonly property real stripHeight:Strip.heightFor(height-footer.height)
+    readonly property bool showRail:stripHeight>0
+    readonly property real actualCell:Strip.shapeCell(width,stripHeight,gap)
+    readonly property real footerHeight:footer.height+(showRail?stripHeight+gap:0)
 
     // The entire rectangular picker well, including the margins around
     // the wheel, sits at the same backing depth as the workspace.
@@ -44,13 +39,23 @@ Item {
         height:width
         visible:width>=10
     }
-    Grid {
-        id: shapes
-        objectName:"soulPane3PickerShapeRail"
-        anchors.bottom:footer.top;anchors.bottomMargin:root.gap
-        x:Math.max(0,(parent.width-width)/2)
-        columns:root.columns;spacing:root.gap
-        visible:root.showRail
+    Item {
+        id:strip
+        objectName:"soulPane3ControlStrip"
+        anchors.left:parent.left;anchors.right:parent.right
+        anchors.bottom:footer.top
+        height:root.stripHeight;visible:root.showRail
+        Flickable {
+            id:shapeView
+            anchors.fill:parent
+            contentWidth:Math.max(width,shapes.width);contentHeight:height
+            flickableDirection:Flickable.HorizontalFlick;boundsBehavior:Flickable.StopAtBounds
+            interactive:contentWidth>width;clip:interactive
+            Grid {
+                id:shapes
+                objectName:"soulPane3PickerShapeRail"
+                x:Math.max(0,(shapeView.width-width)/2);y:(shapeView.height-height)/2
+                columns:4;spacing:root.gap
         Repeater {
             model:[{id:"star",label:"Star"},{id:"square",label:"Square"},{id:"triangle",label:"Triangle"},{id:"circle",label:"Circle"}]
             ModeButton {
@@ -81,11 +86,14 @@ Item {
                 QQC.ToolTip.text:modelData.label
                 selected:root.draft.pickerShape===modelData.id
                 activeFocusOnTab:visible&&enabled
+                onActiveFocusChanged:if(activeFocus&&shapeView.interactive){if(x<shapeView.contentX)shapeView.contentX=x;else if(x+width>shapeView.contentX+shapeView.width)shapeView.contentX=x+width-shapeView.width;}
                 keyboardActive:activeFocus;keyboardSelected:activeFocus
                 Accessible.name:modelData.label+" HSV field"
                 onTriggered:root.draft.selectShape(modelData.id)
                 Keys.onReturnPressed:root.draft.selectShape(modelData.id)
                 Keys.onSpacePressed:root.draft.selectShape(modelData.id)
+            }
+        }
             }
         }
     }

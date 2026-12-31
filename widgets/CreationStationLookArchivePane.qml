@@ -88,6 +88,7 @@ Item {
         }
         SaveButton {
             id:save;objectName:"creationStationLookArchiveSave"
+            saved:verifiedArchive(pane.owner,pane.sourceRef,pane.saved,pane.ready&&pane.compatible&&pane.sameSource&&!pane.dirty)
             anchors.top:title.bottom;anchors.topMargin:4;anchors.right:parent.right
             width:46;height:32
             available:pane.maySave;enabled:pane.maySave

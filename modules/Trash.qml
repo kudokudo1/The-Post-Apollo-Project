@@ -14,6 +14,19 @@ import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 PanelWindow {
     id: trashLauncher
 
+    // File/managed-copy review remains owner-authorized (including bulk).
+    // Only the face is shared with ordinary two-click Burn; right-click
+    // never bypasses the exact review/receipt paths below.
+    component BurnReviewButton: BurnButton {
+        legacyOwnerConfirmation: true
+        immediateBurnAllowed: false
+        property string scopeCaption: "BURN"
+        Accessible.name: scopeCaption
+        ToolTip.visible: hovered && scopeCaption.length > 0
+        ToolTip.text: scopeCaption
+        ToolTip.delay: 350
+    }
+
     // Presentation only: a USB-C target is never an audio plug or a file action.
     readonly property var usbCPatchPort: {
         const pose = trashUsbC.poseIn(trashLauncher.contentItem,Qt.point(trashLauncher.margins.left,(trashLauncher.screen?.height ?? 0)-trashLauncher.margins.bottom-trashLauncher.height));
@@ -1010,7 +1023,7 @@ PanelWindow {
     property var networkVisibleRows:[]
     property var networkBurnPending:null
     property var networkBurnButton:null
-    Timer{id:networkBurnRetire;interval:2200;repeat:false;onTriggered:{trashLauncher.networkVisibleRows=networkBin.trashedProfiles;trashLauncher.networkBurnPending=null;trashLauncher.networkBurnButton=null;}}
+    Timer{id:networkBurnRetire;interval:(trashLauncher.networkBurnButton?.successPresentationMs??220)+40;repeat:false;onTriggered:{trashLauncher.networkVisibleRows=networkBin.trashedProfiles;trashLauncher.networkBurnPending=null;trashLauncher.networkBurnButton=null;}}
     property string networkOutcome:""
     property bool networkLoaded:false
     function refreshNetworkTrash(){
@@ -2263,15 +2276,13 @@ PanelWindow {
                                 }
                             }
 
-                            ActionButton {
+                            BurnReviewButton {
+                                objectName: "trashStoredBurn_" + trashEntry.modelData.entryType
                                 width: 55
                                 height: 31
                                 visible: ["file","record"].includes(trashEntry.modelData.entryType)
-                                label: trashEntry.modelData.entryType === "record"
+                                scopeCaption: trashEntry.modelData.entryType === "record"
                                        ? "BURN COPY" : "BURN"
-                                labelPixelSize: 9
-                                accentColor: Colors.red
-                                destructive: true
                                 available: !trashLauncher.busy
                                            && !trashLauncher.researchBusy
                                            && trashLauncher.researchBurnId === ""
@@ -2376,15 +2387,15 @@ PanelWindow {
                     color: Colors.cyan
                     font.pixelSize: 10
                     verticalAlignment: Text.AlignVCenter
-                    text: "RESTORE HERE // BURN IN ONE WORKSPACE"
+                    text: "RESTORE HERE // OPEN BURN WORKSPACE"
                 }
 
-                ActionButton {
+                BurnReviewButton {
+                    objectName: "trashOpenBurn"
                     width: 117
                     height: 32
-                    label: "OPEN BURN"
-                    labelPixelSize: 10
-                    accentColor: Colors.red
+                    scopeCaption: "OPEN BURN"
+                    destructive: false
                     available: !trashLauncher.busy && !trashLauncher.researchBusy
                     onLeftClicked: trashLauncher.setMode("burn")
                 }
@@ -2963,16 +2974,14 @@ PanelWindow {
                                             onLeftClicked: trashLauncher.requestSnapshot(modelData)
                                         }
 
-                                        ActionButton {
+                                        BurnReviewButton {
+                                            objectName: "trashArchiveBurnCopy"
                                             width: parent.width
                                             height: 29
                                             visible: (modelData.kind === "SAVED RESEARCH"
                                                       || modelData.kind === "SAVED EVENT")
                                                      && modelData.state === "trashed"
-                                            label: "BURN COPY"
-                                            labelPixelSize: 9
-                                            accentColor: Colors.red
-                                            destructive: true
+                                            scopeCaption: "BURN COPY"
                                             available: !trashLauncher.researchBusy
                                                        && trashLauncher.researchBurnId === ""
                                             onLeftClicked: trashLauncher.armResearchBurn(modelData)
@@ -3186,17 +3195,15 @@ PanelWindow {
                                         }
                                     }
 
-                                    ActionButton {
+                                    BurnReviewButton {
                                         id: burnCopyButton
+                                        objectName: "trashBurnList_" + modelData.entryType
                                         anchors.right: parent.right
                                         anchors.rightMargin: 6
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: 105
                                         height: 33
-                                        label: "BURN"
-                                        labelPixelSize: 10
-                                        accentColor: Colors.red
-                                        destructive: true
+                                        scopeCaption: modelData.entryType === "file" ? "BURN FILE" : "BURN COPY"
                                         available: !trashLauncher.busy
                                                    && !trashLauncher.researchBusy
                                                    && !trashLauncher.burnConfirmationOpen
@@ -3246,14 +3253,12 @@ PanelWindow {
                             // One Burn All control. Its scope comes from the
                             // selected filter; there is no combined backend
                             // that silently grants authority over both stores.
-                            ActionButton {
+                            BurnReviewButton {
                                 id: burnAllManagedCopiesButton
+                                objectName: "trashBurnAll"
                                 width: 143
                                 height: 32
-                                label: "BURN ALL"
-                                labelPixelSize: 10
-                                accentColor: Colors.red
-                                destructive: true
+                                scopeCaption: "BURN ALL"
                                 available: !trashLauncher.busy
                                            && !trashLauncher.researchBusy
                                            && !trashLauncher.burnConfirmationOpen
@@ -3438,38 +3443,30 @@ PanelWindow {
 
                         // Same confirmation control through both visual stages.
                         // Existing input and backend authorization remain here.
-                        ActionButton {
+                        BurnReviewButton {
                             id: confirmManagedResearchBurn
-                            anchors.fill: parent
-                            label: ""
-                            accentColor: Colors.red
-                            destructive: true
-
+                            objectName: "trashBurnFinalReview"
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 43
+                            height: 43
+                            scopeCaption: trashLauncher.researchBurnClickArmed
+                                ? "CLICK AGAIN // BURN" : "CLICK TO ARM"
+                            // The owner load/receipt remains separate from the
+                            // icon; an armed review uses the canonical glow.
+                            selected: trashLauncher.researchBurnClickArmed
+                                || trashLauncher.burnUiStage === "clicked"
+                            selectedBorderColor: trashLauncher.burnUiStage === "clicked" ? Colors.magenta : Colors.red
+                            // Preserve the final review's deliberately dark face
+                            // even while hovered; the actual flame and state halo
+                            // carry confirmation feedback without a yellow wash.
                             idleFillColor: Colors.black
                             hoverFillColor: Colors.black
                             pressedFillColor: Colors.black
                             selectedFillColor: Colors.black
                             keyboardSelectedFillColor: Colors.black
-
-                            idleBorderWidth: researchBurnFace.operationVisible ? 0 : 2
-                            hoverBorderWidth: researchBurnFace.operationVisible ? 0 : 2
-                            pressedBorderWidth: researchBurnFace.operationVisible ? 0 : 2
                             idleBorderColor: Colors.red
-                            hoverBorderColor: Colors.red
-                            pressedBorderColor: Colors.red
                             keyboardSelectedBorderColor: Colors.red
-
-                            // Opaque black in idle. A brief magenta halo marks
-                            // the committed click before irreversible backend IO.
-                            selected: trashLauncher.burnUiStage === "clicked"
-                            selectedBorderWidth: 2
-                            selectedBorderColor: Colors.magenta
-                            contentGlowEnabled: false
-                            softGlowEnabled: false
-                            wideGlowEnabled: trashLauncher.burnUiStage === "clicked"
-                            wideGlowSelectedOpacity: 0.36
-                            selectedWideGlowColor: Colors.magenta
-                            unavailableOpacity: 1.0
                             available: !trashLauncher.busy
                                        && !trashLauncher.researchBusy
                                        && trashLauncher.burnUiStage === ""
@@ -3479,10 +3476,15 @@ PanelWindow {
                                               === trashLauncher.researchRevision)
                             onLeftClicked: trashLauncher.advanceResearchBurn()
 
-                            EnergyProgressBurnSequence {
+                        }
+
+                        EnergyProgressBurnSequence {
                                 id: researchBurnFace
-                                anchors.fill: parent
-                                anchors.margins: 2
+                                anchors.left: confirmManagedResearchBurn.right
+                                anchors.leftMargin: 4
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
                                 clip: true
                                 armed: trashLauncher.researchBurnClickArmed
                                 armReady: trashLauncher.researchBurnLoadComplete
@@ -3498,12 +3500,12 @@ PanelWindow {
                                     : !trashLauncher.researchBurnLoadComplete
                                     ? "LOADING SAFETY..."
                                     : "CLICK AGAIN // BURN"
-                            }
                         }
                     }
 
                     ActionButton {
                         id: cancelManagedResearchBurn
+                        objectName: "trashBurnCancel"
                         width: 119
                         height: 43
                         label: "CANCEL // SAFE"

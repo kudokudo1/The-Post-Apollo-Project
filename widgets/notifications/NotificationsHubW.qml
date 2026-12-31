@@ -142,6 +142,8 @@ PanelWindow {
         }
     }
 
+    BurnReceiptLayer{id:notificationBurnReceiptLayer;objectName:"notificationBurnReceiptLayer";parent:root.contentItem;anchors.fill:parent;visible:root.menuOpen;z:1000}
+
     // ===== QUICK CONFIG =========================================
     // Keep the native hub right-anchored and full height; only its width
     // is tuned. The first three notches retain the old widths and default.
@@ -2326,33 +2328,32 @@ PanelWindow {
                             height: 28
                             readonly property bool committed:!root.historyCapacityDirty&&NotificationsService.historyCapacityPersisted===root.pendingHistoryCapacity
                             readonly property bool danger:root.pendingHistoryCapacity<NotificationsService.notifications.count
-                            cardRotation:committed?180:0
+                            saved:committed
                             label:root.historyCapacityDirty?"APPLY":committed?"SAVED":"UNSAVED"
                             Accessible.name:label+" notification history capacity"
-                            accentColor:danger?Colors.red:root.historyCapacityDirty?Colors.magenta:Colors.blue
+                            // The canonical SD owns upright/committed paint. The existing
+                            // explicit prune warning remains below this control.
                             available:root.historyCapacityDirty&&NotificationsService.historyReady&&!NotificationsService.historyCapacityLocked
                             enabled:available
-                            unavailableOpacity:0.65
+                            unavailableOpacity:saved?1:0.65
                             onSaveRequested:{
                                 if(enabled)NotificationsService.setMaxHistoryEntries(root.pendingHistoryCapacity);
                             }
                         }
 
-                        MiniButton {
+                        LockButton {
                             id: historyCapacityLockButton
                             objectName:"notificationHistoryCapacityLock"
                             width: 24
                             height: 28
-                            label: NotificationsService.historyCapacityLocked
-                                ? "🔒︎" : "🗝"
-                            labelPixelSize: 15
-                            active: NotificationsService.historyCapacityLocked
-                            activeColor: Colors.magenta
-                            enabled: NotificationsService.historyReady
+                            locked: NotificationsService.historyCapacityLocked
+                            available: NotificationsService.historyReady
                                 && !root.historyCapacityDirty
-                            opacity: enabled ? 1 : 0.55
-                            onTriggered: {
-                                if (enabled)
+                            enabled:available
+                            unavailableOpacity:0.55
+                            Accessible.name:(locked?"Unlock":"Lock")+" notification history capacity"
+                            onLockRequested:requestedLocked=>{
+                                if (enabled && requestedLocked!==NotificationsService.historyCapacityLocked)
                                     NotificationsService.toggleHistoryCapacityLock();
                             }
                         }
@@ -3877,9 +3878,10 @@ PanelWindow {
                                     Accessible.name: "Delete stored notification"
                                     burnTargetKey:JSON.stringify([notificationEntry.notificationId,notificationEntry.eventRevision])
                                     onBurnCommitRequested:(key,token)=>{
-                                        const exact=JSON.parse(key);
+                                        const exact=JSON.parse(key), presentation=notificationBurnReceiptLayer.capture(notificationBurn);
                                         const ok=root.dismissNotification(exact[0],exact[1]);
                                         notificationBurn.finishBurn(key,token,ok,ok?"":"NOTIFICATION CHANGED // RECHECK");
+                                        if(ok)notificationBurnReceiptLayer.showReceipt(presentation);
                                     }
                                 }
                             }

@@ -17,6 +17,9 @@ Item {
     // Enabled only by the standalone TASKS page; ApolloHub's mini tile
     // keeps its existing wheel-scrolling layout and no additional rail.
     property bool taskScrollbarEnabled: false
+    // The standalone TASKS surface owns the full selected-row treatment.
+    // Hub remains a compact ordinary checklist, without this selection face.
+    property bool fullSelectedTaskFace:false
     readonly property int taskGlowGutter: taskScrollbarEnabled ? 12 : 0
     readonly property Item entryInput: entryPrompt.editor
     property string editingTaskId: ""
@@ -26,6 +29,7 @@ Item {
     function finishPendingBurn(ok,reason){
         const receipt=pendingBurn;pendingBurn=null;
         if(receipt&&receipt.button)receipt.button.finishBurn(receipt.key,receipt.token,ok,reason);
+        if(receipt&&ok)burnReceiptLayer.showReceipt(receipt.presentation);
         if(receipt&&!ok)feedback=reason;
     }
     property string pendingWriteKind: ""
@@ -274,7 +278,7 @@ Item {
             return false;
         const current=entries.find(row=>String(row.id)===String(task.id));
         if(!current||taskBurnKey(current)!==key)return false;
-        pendingBurn={button:button,key:key,token:token,id:String(task.id)};
+        pendingBurn={button:button,key:key,token:token,id:String(task.id),presentation:burnReceiptLayer.capture(button)};
         if (ticketUiEnabled) {
             if (!requestSaveTicket("remove","removeTask",
                     {id:task.id,confirmed:true},
@@ -483,7 +487,15 @@ Item {
             readonly property bool displayedDone:
                 completionPending ? todoMini.pendingDoneValue : modelData.done === true
             readonly property bool selected: todoMini.selectedTaskId === modelData.id
+            readonly property bool fullRowSelected:todoMini.fullSelectedTaskFace&&selected
 
+            Rectangle {
+                objectName:"taskSelectedFace_"+todoEntry.modelData.id
+                anchors.fill:actions
+                visible:todoEntry.fullRowSelected
+                color:Colors.yellow
+                radius:0
+            }
             Row {
                 id: actions
                 anchors.fill: parent
@@ -529,13 +541,14 @@ Item {
                     Keys.onSpacePressed: event => { selectTask(); event.accepted = true; }
                     Rectangle {
                         anchors.fill: parent
-                        visible: todoEntry.selected || titleTarget.activeFocus
+                        visible: !todoEntry.fullRowSelected&&(todoEntry.selected || titleTarget.activeFocus)
                         color: Qt.rgba(Colors.magenta.r,Colors.magenta.g,Colors.magenta.b,0.10)
                         border.width: 1
                         border.color: Colors.magenta
                         radius: 3
                     }
                     TaskGlowText {
+                        objectName:"taskSelectionTitle_"+todoEntry.modelData.id
                         anchors.fill: parent
                         anchors.leftMargin: 3
                         anchors.rightMargin: 3
@@ -630,8 +643,19 @@ Item {
                     Connections{target:todoMini;function onConfirmDeleteIdChanged(){if(!todoEntry.awaitingDelete&&taskBurn.burnArmedState)taskBurn.cancelBurn()}}
                 }
             }
+            // A passive square outline survives the child's independent
+            // completion, rename and destructive Burn faces. It contributes
+            // no input target, so selection cannot mutate any task.
+            Rectangle {
+                objectName:"taskSelectedOutline_"+todoEntry.modelData.id
+                anchors.fill:actions;z:1
+                visible:todoEntry.fullRowSelected
+                color:"transparent";radius:0;border.width:1;border.color:Colors.magenta
+            }
         }
     }
+
+    BurnReceiptLayer{id:burnReceiptLayer;objectName:"hubBurnReceiptLayer";anchors.fill:parent;z:100}
 
     // Shared neon scrollbar belongs to the task-list viewport, not the
     // editor/header. It is mounted next to the ListView so row clipping and

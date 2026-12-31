@@ -975,6 +975,16 @@ QtObject{
         const keys=l.perspective3d.role==="stage"?["width","depth","divX","divZ","yaw","pitch","roll","fov","distance"]:l.perspective3d.role==="plane"?["width","depth","divX","divZ","x","y","z"]:["width","height","depth","x","y","z"];
         if(!keys.includes(key))return false;const next=copy(l.perspective3d);next[key]=value;return commitPerspectiveLayer(b,l,l.perspective3d,next);
     }
+    // Camera belongs to the selected scene's Stage, not the viewport and
+    // never a hidden substitute. Box/plane selection exact-links that Stage.
+    function defaultPerspectiveCameraPose(){return PerspectiveLayer.stage();}
+    function setPerspectiveCamera(boardId,selectedId,stageId,expected,value){
+        const b=selectedBoard,l=selectedLayer(b),stage=perspectiveStage(b,l);
+        if(b?.id!==boardId||l?.id!==selectedId||stage?.id!==stageId||Folders.locked(b,l)||Folders.locked(b,stage)||!PerspectiveLayer.valid(value))return false;
+        const allowed=["yaw","pitch","roll","fov","distance"];
+        if(Object.keys(expected).some(k=>!allowed.includes(k)&&expected[k]!==value[k]))return false;
+        return commitPerspectiveLayer(b,stage,expected,value);
+    }
     function isPerspectiveLayer(l){return PerspectiveLayer.isLayer(l);}
     function perspectiveDeleteAvailable(b,l){return !PerspectiveLayer.isLayer(l)||l.perspective3d.role!=="stage"||!layerList(b).some(v=>v.perspective3d?.stageId===l.id);}
     function classicPerspectiveSpec(b=selectedBoard){const layers=layerList(b),selected=selectedLayer(b),l=PerspectiveLayer.isLayer(selected)&&Folders.visible(b,selected)&&selected.opacity>0?selected:layers.slice().reverse().find(v=>PerspectiveLayer.isLayer(v)&&Folders.visible(b,v)&&v.opacity>0),stage=PerspectiveLayer.stageFor(layers,l);return stage?PerspectiveLayer.spec(stage.perspective3d):null;}

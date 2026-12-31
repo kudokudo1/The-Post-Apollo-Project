@@ -111,7 +111,7 @@ ActionButton {
             requestedVisible: root.visible && root.referenceArtworkVisible
                 && cubeArtwork.GraphicsInfo.api !== GraphicsInfo.Software
                 && cubeArtwork.status === Image.Ready
-            stateOpacity: root.effectiveContentGlowOpacity
+            stateOpacity: Math.max(0.75,root.effectiveContentGlowOpacity)
         }
         Image {
             objectName: "resizeCubeGlow"

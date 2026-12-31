@@ -8,6 +8,8 @@ ShellRoot {
     property int phase: 0
     property int ticks: 0
     property bool stress: false
+    property bool waitingCapture:false
+    Timer { id:captureDelay;interval:750;repeat:false;onTriggered:{root.waitingCapture=false;root.stress=true;} }
     property int churn: 0
     property double previous: 0
     property double maxGap: 0
@@ -71,7 +73,15 @@ ShellRoot {
         function readObservationHistory() { return history }
         function refresh() { refreshCalls++ }
     }
-    Component { id: cpu; CpuPlusW { screen: Quickshell.screens[0]; systemTelemetry: telemetry; fanControl: null } }
+    // Actual exclusive top dock on disposable headless output. Its gray
+    // rectangle allows the capture to verify the layer surface placement.
+    PanelWindow {
+        id:fixtureDock
+        screen:Quickshell.screens[0]
+        anchors.top:true;anchors.left:true;anchors.right:true
+        implicitHeight:70;exclusiveZone:70;visible:true;color:"#28313a"
+    }
+    Component { id: cpu; CpuPlusW { screen: Quickshell.screens[0]; launcherOutput:Quickshell.screens[0]; dockTopReservation:70; rcaTopReservation:70; systemTelemetry: telemetry; fanControl: null } }
     Component.onCompleted: {
         owner = cpu.createObject(root)
         owner.menuOpen = true
@@ -95,12 +105,20 @@ ShellRoot {
         const close=find(canvas,"managedHeaderClose"),reload=find(canvas,"managedHeaderReload");
         if(!dividerLeft||!dividerRight||!row||!close||!reload)return false;
         const railStart=row.mapToItem(canvas,0,0).y;
+        const railRight=row.mapToItem(canvas,row.width,0).x;
         const closeLeft=close.mapToItem(canvas,0,0).x;
+        const seatCenter=seat.mapToItem(canvas,0,seat.height/2).y;
+        const closeCenter=close.mapToItem(canvas,0,close.height/2).y;
+        const frameTop=f.parent.mapToItem(canvas,0,0).y;
+        const dividerBottom=dividerLeft.mapToItem(canvas,0,dividerLeft.height).y;
+        console.info("FLUOROSCOPE_PLANE "+JSON.stringify({instrumentY:origin.y,center:origin.y+f.height/2,headerCenter:seatCenter,closeCenter:closeCenter,frameTop:frameTop,dividerBottom:dividerBottom,navTop:railStart,navRight:railRight,seatLeft:origin.x,marginTop:owner.margins.top}));
         const dividerEnd=dividerLeft.mapToItem(canvas,dividerLeft.width,0).x;
         const dividerStart=dividerRight.mapToItem(canvas,0,0).x;
         return seat.objectName==="cpuHeaderFluoroscopeSeat"&&header.height===34&&slot.height===34
             && !reload.visible && f.width===186&&f.height===100
-            && origin.x>owner.width/2 && origin.y+f.height<=railStart
+            && origin.x>owner.width/2 && origin.y>=0 && origin.y<frameTop
+            && Math.abs(origin.y+f.height/2-seatCenter)<1 && Math.abs(seatCenter-closeCenter)<=1
+            && Math.abs(railStart-dividerBottom-10)<1 && railRight+7<=origin.x
             && origin.x+f.width<closeLeft && Math.abs(origin.x-dividerEnd)<1
             &&Math.abs(origin.x+f.width-dividerStart)<1;
     }
@@ -111,6 +129,7 @@ ShellRoot {
     Timer {
         interval: 350; running: !root.stress; repeat: true
         onTriggered: {
+            if(root.waitingCapture)return
             if(++root.ticks>60){root.check(false,"timeout");return}
             if(root.phase===15) {
                 const memory=root.find(root.owner.contentItem,"cpuplusMemoryActuatorLoader")
@@ -209,7 +228,11 @@ ShellRoot {
                 break
             case 14:
                 if(!root.check(root.checkSeat(f),"restored default header seat"))return
-                root.stress=true
+                if(Quickshell.env("PA_MANIFEST_OUT")) {
+                    root.waitingCapture=true
+                    console.info("FLUOROSCOPE_CAPTURE_READY")
+                    captureDelay.start()
+                }else root.stress=true
                 break
             }
         }

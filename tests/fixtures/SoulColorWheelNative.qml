@@ -15,6 +15,7 @@ ShellRoot {
  property var shapes:["star","square","triangle","circle"]
  property string sourceState:""
  property string localState:""
+ property var stripBefore:null
  TestEvent{id:pointer}
  PanelWindow {
    screen:Quickshell.screens[0];anchors{bottom:true;right:true}
@@ -38,7 +39,7 @@ ShellRoot {
      const d=window.layoutDraft,c=d.colorDraft,p=h.get("soulPane3ColorWheel"),wheel=h.get("soulPane3HsvWheel"),rail=h.get("soulPane3PickerShapeRail");
      if(h.step===1){
        const f=h.get("soulPane3InkFooter"),r=h.get("soulPane3InkReadout");if(!h.require(f&&r&&Math.abs(r.y+r.height-f.height)<.1,"existing channel fields flush to footer bottom"))return;
-       if(!h.require(p&&wheel&&rail&&rail.visible&&rail.columns===2&&c.pickerShape==="star"&&c.selectedHex==="#FFFFFF","actual initial compact wheel and curved star"))return;
+       if(!h.require(p&&wheel&&rail&&rail.visible&&rail.columns===4&&c.pickerShape==="star"&&c.selectedHex==="#FFFFFF","actual initial compact wheel and curved star"))return;
        h.sourceState=h.source();d.setExtent("left-inner",170);d.setPaneExtent(3,260);h.step++;return;
      }
      if(h.step===2){
@@ -64,11 +65,11 @@ ShellRoot {
      }
      if(h.step===6){
        h.index++;if(h.index<h.shapes.length){h.step=2;return;}
-       h.localState=h.ink();if(h.click(h.get("soulPane3Mode_2")))h.step++;return;
+       h.localState=h.ink();const strip=h.get("soulPane3ControlStrip"),pt=strip.mapToItem(window.contentItem,0,0);h.stripBefore=[pt.x,pt.y,strip.width,strip.height];if(h.click(h.get("soulPane3Mode_2")))h.step++;return;
      }
-     if(h.step===7){if(!h.require(!p&&h.ink()===h.localState,"independent mode leaves color owner"))return;if(h.click(h.get("soulPane3Mode_1")))h.step++;return;}
+     if(h.step===7){const strip=h.get("soulPane3ControlStrip"),pt=strip.mapToItem(window.contentItem,0,0),hue=h.get("soulPane3Slider_h");if(!h.require(!p&&h.ink()===h.localState&&JSON.stringify([pt.x,pt.y,strip.width,strip.height])===JSON.stringify(h.stripBefore)&&hue.horizontalLayout,"mode leaves color owner and identical horizontal bottom strip"))return;if(h.click(h.get("soulPane3Mode_1")))h.step++;return;}
      if(h.step===8){if(!h.require(p&&h.ink()===h.localState,"same local color restores"))return;d.setExtent("left-inner",48);d.setPaneExtent(3,170);h.step++;return;}
-     if(h.step===9){const f=h.get("soulPane3InkFooter"),r=h.get("soulPane3InkReadout");if(!h.require(f&&r&&Math.abs(r.y+r.height-f.height)<.1&&wheel.width>=10,"compact actual picker retains area above bottom readout"))return;if(!h.require(rail.columns===2&&rail.visible&&h.ink()===h.localState&&d.movePane(3,"right-inner",0),"compact color and actual relocation"))return;h.step++;return;}
+     if(h.step===9){const f=h.get("soulPane3InkFooter"),r=h.get("soulPane3InkReadout");if(!h.require(f&&r&&Math.abs(r.y+r.height-f.height)<.1&&wheel.width>=10,"compact actual picker retains area above bottom readout"))return;if(!h.require(rail.columns===4&&rail.visible&&h.ink()===h.localState&&d.movePane(3,"right-inner",0),"compact color and actual relocation"))return;h.step++;return;}
      if(h.step===10){if(!h.require(p&&h.ink()===h.localState&&h.source()===h.sourceState&&d.paneLocation(3)==="right-inner","relocation retains independent color and owner"))return;
        h.capture(h.get("soulNumberedPane_3"),"soul-color-bottom-footer");return;}
      if(h.step===11){console.info("SOUL_COLOR_WHEEL_NATIVE_PASS actual_hsv=1 shapes=4 ring=4 sv=4 compact=1 native_mode=1 relocation=1 isolated=1");Qt.quit();}

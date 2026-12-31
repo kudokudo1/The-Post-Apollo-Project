@@ -30,7 +30,7 @@ QtObject {
         boundaryLocks=next;return true;
     }
     function snapshotLayout(){
-        return {version:6,placements:copy(placements),visibility:copy(visibility),extents:copy(extents),
+        return {version:6,toolRows:copy(toolRows),placements:copy(placements),visibility:copy(visibility),extents:copy(extents),
             panePlacements:copy(panePlacements),paneVisibility:copy(paneVisibility),paneWeights:copy(paneWeights),
             paneExtents:copy(paneExtents),paneModes:copy(paneModes),paneGroups:copy(paneGroups),snapRail:copy(snapRail),snapGrid:copy(snapGrid),scrollbarModes:copy(scrollbarModes),
             hideSingleTab:hideSingleTab,autoHideTabs:autoHideTabs,pane6ListScrollbarMode:pane6ListScrollbarMode,boundaryLocks:copy(boundaryLocks),workspaceBackground:copy(workspaceBackground),workspaceIssEnabled:workspaceIssEnabled};
@@ -38,7 +38,7 @@ QtObject {
     function applyLayout(record){
         const v=LayoutPolicy.normalize(record);
         if(!v)return false; // validate whole record before any owner mutation
-        placements=v.placements;
+        toolRows=v.toolRows;placements=v.placements;
         if(!location("pen")&&location("settings")){const next=copy(placements),rail=location("settings");next[rail].splice(next[rail].indexOf("settings")+1,0,"pen");placements=next;}
         if(!location("view")&&location("pen")){const next=copy(placements),rail=location("pen");next[rail].splice(next[rail].indexOf("pen")+1,0,"view");placements=next;}
         if(!location("selection")&&location("artboard")){const next=copy(placements),rail=location("artboard");next[rail].splice(next[rail].indexOf("artboard")+1,0,"selection");placements=next;}
@@ -72,6 +72,8 @@ QtObject {
     ]
     readonly property var panes:[1,2,3,4,5,6,7,8]
     readonly property var paneOneCounts:[1,8,5,9,2]
+    property var toolRows:LayoutPolicy.defaultToolRows()
+    function movePaneOneTool(id,group,index){const next=LayoutPolicy.moveTool(toolRows,id,group,index);if(!next)return false;toolRows=next;return true;}
     property string paneOneActiveButton:""
     // A widget opening deliberately chooses Pencil; it is not a tool click,
     // so an already-selected Pencil stays selected and no saved settings reset.
@@ -441,5 +443,5 @@ QtObject {
         const list=toolsFor(target),next=list.indexOf(id)+delta;
         return next>=0&&next<list.length&&moveTool(id,target,next);}
     function showAll(){const next={};for(const r of rails)next[r.id]=true;visibility=next;}
-    function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};hideSingleTab=false;autoHideTabs=false;panePlacements=defaultPanePlacements();paneGroupMembers=[];paneGroupSelections={};paneVisibility=defaultPaneVisibility();paneWeights=defaultPaneWeights();paneExtents=defaultPaneExtents();paneModes={1:1,2:1,3:1,4:1,5:1,6:1,7:1,8:1};pane6ListScrollbarMode="overflow";boundaryLocks={};workspaceBackground={mode:"grid"};workspaceIssEnabled=false;snapRail=LayoutPolicy.defaultSnapRail();snapGrid=LayoutPolicy.defaultSnapGrid();snapCalibration=null;layoutResetRequested();}
+    function reset(){toolRows=LayoutPolicy.defaultToolRows();placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};hideSingleTab=false;autoHideTabs=false;panePlacements=defaultPanePlacements();paneGroupMembers=[];paneGroupSelections={};paneVisibility=defaultPaneVisibility();paneWeights=defaultPaneWeights();paneExtents=defaultPaneExtents();paneModes={1:1,2:1,3:1,4:1,5:1,6:1,7:1,8:1};pane6ListScrollbarMode="overflow";boundaryLocks={};workspaceBackground={mode:"grid"};workspaceIssEnabled=false;snapRail=LayoutPolicy.defaultSnapRail();snapGrid=LayoutPolicy.defaultSnapGrid();snapCalibration=null;layoutResetRequested();}
 }

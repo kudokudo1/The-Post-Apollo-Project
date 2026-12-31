@@ -144,14 +144,55 @@ function snapGrid(value,legacy=false){
        !exact(value.radial,["x","y","step"])||!unit(value.radial.x)||!unit(value.radial.y)||![5,10,15,20,30,45,60,90].includes(value.radial.step)||!points(value.circle,[2])||!points(value.arc,[3])||!noncollinear(value.arc)||!points(value.perspective,MAX_PERSPECTIVE_POINTS)||!exact(value.room,["x","y"])||!unit(value.room.x)||!unit(value.room.y)||!["straight","four","five"].includes(value.perspectiveKind)||!perspective3d(value.perspective3d)||!vanish(value.vanish)||!crossing(value.curve4,4)||!crossing(value.curve5,5))return null;
     return {mode:value.mode,parallel:{angle:value.parallel.angle,spacing:value.parallel.spacing},hash:{x:value.hash.x,y:value.hash.y,spacing:value.hash.spacing},radial:{x:value.radial.x,y:value.radial.y,step:value.radial.step},circle:{points:value.circle.points.map(p=>p.slice())},arc:{points:value.arc.points.map(p=>p.slice())},perspective:{points:value.perspective.points.map(p=>p.slice())},room:{x:value.room.x,y:value.room.y},perspective3d:perspective3d(value.perspective3d),vanish:{points:value.vanish.points.map(p=>p.slice())},perspectiveKind:value.perspectiveKind,curve4:{points:value.curve4.points.map(p=>p.slice())},curve5:{points:value.curve5.points.map(p=>p.slice())}};
 }
+// Stable authored tool IDs; layout may move them but never invent or omit them.
+function originalToolRows(){return [
+    ["1:0","1:1","1:2","pixel","1:5","1:3","1:4","2:2","2:3","1:6"],
+    ["3:0","3:8","2:4","2:0","2:1","1:7"],
+    ["3:1","3:2","3:3","3:4","3:5","3:6","3:7"]
+]}
+// Freeze the first persisted inventory; future tools can extend the default
+// and migrate this complete earlier inventory without rearranging user rows.
+function defaultToolRows(){return originalToolRows();}
+function flattenToolRows(rows){return rows.reduce((all,row)=>all.concat(row),[]);}
+function migrateToolRows(value,defaults,prior){
+    if(!Array.isArray(value)||value.length!==3||value.some(row=>!Array.isArray(row)))return null;
+    const known=flattenToolRows(defaults),seen=flattenToolRows(value);
+    if(new Set(seen).size!==seen.length||seen.some(id=>typeof id!=="string"||!known.includes(id)))return null;
+    const complete=inventory=>seen.length===inventory.length&&inventory.every(id=>seen.includes(id));
+    if(!complete(known)&&!prior.some(rows=>complete(flattenToolRows(rows))))return null;
+    const result=value.map(row=>row.slice());
+    // Insert newly introduced tools at their natural group near the previous
+    // default neighbor, without moving any already-authored tool.
+    defaults.forEach((row,group)=>row.forEach((id,index)=>{
+        if(seen.includes(id))return;
+        let at=0;
+        for(let i=index-1;i>=0;i--){
+            const previous=result[group].indexOf(row[i]);
+            if(previous>=0){at=previous+1;break;}
+        }
+        result[group].splice(at,0,id);
+    }));
+    return result;
+}
+function toolRows(value){return migrateToolRows(value,defaultToolRows(),[originalToolRows()]);}
+function moveTool(rows,id,group,index){
+    rows=toolRows(rows);
+    if(!rows||!Number.isInteger(group)||group<0||group>=3||!Number.isInteger(index)||index<0||index>rows[group].length||!flattenToolRows(rows).includes(id))return null;
+    const oldGroup=rows.findIndex(row=>row.includes(id)),oldIndex=rows[oldGroup].indexOf(id);
+    rows[oldGroup].splice(oldIndex,1);
+    if(oldGroup===group&&oldIndex<index)index--;
+    rows[group].splice(index,0,id);
+    return rows;
+}
 function normalize(value){
     // Earlier v1 records predate lock flags. Absence means all unlocked.
     // Earlier v1 records also predate workspace backgrounds. Admit only
     // the two documented optional fields, with their own strict schemas.
-    var variants=[keys];for(var optional of ["boundaryLocks","workspaceBackground","workspaceIssEnabled"])variants=variants.concat(variants.map(k=>k.concat([optional])))
+    var variants=[keys];for(var optional of ["boundaryLocks","workspaceBackground","workspaceIssEnabled","toolRows"])variants=variants.concat(variants.map(k=>k.concat([optional])))
     if(!value||![1,2,3,4,5,VERSION].includes(value.version))return null;
     const expected=value.version>=4?variants.map(k=>k.concat(["paneGroups","snapRail","snapGrid"])):value.version===3?variants.map(k=>k.concat(["paneGroups"])):variants;
     if(!expected.some(k=>exact(value,k)))return null;
+    const authoredTools=toolRows(Object.prototype.hasOwnProperty.call(value,"toolRows")?value.toolRows:defaultToolRows());if(!authoredTools)return null;
     var legacy=value.version===1, beforeEight=value.version<6, inventory=legacy?legacyPanes:beforeEight?priorPanes:panes
     var totalWeight=3000+(legacy?0:pane7Weight)+(beforeEight?0:pane8Weight)
     var workspaceIssEnabled=Object.prototype.hasOwnProperty.call(value,"workspaceIssEnabled")?value.workspaceIssEnabled:false
@@ -208,7 +249,7 @@ function normalize(value){
     // deliberately placed tools/panes, changed extents/locks and v4 visibility.
     if(value.version<4&&!visibility["upper-2"]&&!placements["upper-2"].length&&!panePlacements["upper-2"].length&&extents["upper-2"]===22&&!boundaryLocks["rail:upper-2"])visibility["upper-2"]=true;
     if(typeof value.hideSingleTab!=="boolean"||typeof value.autoHideTabs!=="boolean"||!["always","fade","overflow"].includes(value.pane6ListScrollbarMode))return null
-    return {version:VERSION,placements:placements,visibility:visibility,extents:extents,panePlacements:panePlacements,paneVisibility:paneVisibility,paneWeights:paneWeights,paneExtents:paneExtents,paneModes:paneModes,paneGroups:paneGroups,snapRail:railConfig,snapGrid:grid,scrollbarModes:scrollbarModes,hideSingleTab:value.hideSingleTab,autoHideTabs:value.autoHideTabs,pane6ListScrollbarMode:value.pane6ListScrollbarMode,boundaryLocks:boundaryLocks,workspaceBackground:workspaceBackground,workspaceIssEnabled:workspaceIssEnabled}
+    return {version:VERSION,toolRows:authoredTools,placements:placements,visibility:visibility,extents:extents,panePlacements:panePlacements,paneVisibility:paneVisibility,paneWeights:paneWeights,paneExtents:paneExtents,paneModes:paneModes,paneGroups:paneGroups,snapRail:railConfig,snapGrid:grid,scrollbarModes:scrollbarModes,hideSingleTab:value.hideSingleTab,autoHideTabs:value.autoHideTabs,pane6ListScrollbarMode:value.pane6ListScrollbarMode,boundaryLocks:boundaryLocks,workspaceBackground:workspaceBackground,workspaceIssEnabled:workspaceIssEnabled}
 }
 function encode(value){
     var normalized=normalize(value)
@@ -220,4 +261,4 @@ function decode(text){
     if(typeof text!=="string"||text.length>MAX_TEXT||!text.trim())return null
     try{return normalize(JSON.parse(text))}catch(error){return null}
 }
-if(typeof module!=="undefined")module.exports={perspective3d,defaultPerspective3d,defaultPerspectiveRig,normalize,encode,decode,MAX_TEXT,MAX_PERSPECTIVE_POINTS,MAX_SNAP_ANCHOR,background,defaultSnapRail,defaultSnapGrid,snapRail,snapGrid,railBoundaryKey,paneEndBoundaryKey,splitterBoundaryKey,validBoundaryKey}
+if(typeof module!=="undefined")module.exports={defaultToolRows,toolRows,moveTool,migrateToolRows,perspective3d,defaultPerspective3d,defaultPerspectiveRig,normalize,encode,decode,MAX_TEXT,MAX_PERSPECTIVE_POINTS,MAX_SNAP_ANCHOR,background,defaultSnapRail,defaultSnapGrid,snapRail,snapGrid,railBoundaryKey,paneEndBoundaryKey,splitterBoundaryKey,validBoundaryKey}

@@ -40,8 +40,7 @@ ModeButton {
             checked: root.selected
             uncheckedColor: root.uncheckedColor
             checkedColor: root.checkedColor
-            contrastPadding:.6
-            contrastColor: root.selected||root.hovered||root.pressed?Colors.black:"transparent"
+            edgePadding:.6
         }
         GohuText {
             id:labelFace

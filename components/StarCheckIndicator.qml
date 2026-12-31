@@ -9,16 +9,15 @@ Canvas {
     property color uncheckedColor: Colors.white
     property color checkedColor: Colors.magenta
     property real outlineWidth: 1.4
-    property color contrastColor: "transparent"
-    property real contrastPadding: contrastColor.a>0?.6:0
+    // Geometry inset only: the star has no separate black edge or backing.
+    property real edgePadding: 0
     implicitWidth: 18
     implicitHeight: 18
     onCheckedChanged: requestPaint()
     onUncheckedColorChanged: requestPaint()
     onCheckedColorChanged: requestPaint()
     onOutlineWidthChanged: requestPaint()
-    onContrastColorChanged: requestPaint()
-    onContrastPaddingChanged: requestPaint()
+    onEdgePaddingChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
     function traceStar(ctx, radius) {
@@ -37,16 +36,11 @@ Canvas {
     onPaint: {
         const ctx=getContext("2d");
         ctx.reset();
-        const halo=contrastColor.a>0?Math.max(0,contrastPadding):0;
-        const radius=Math.max(0,Math.min(width,height)/2-1-Math.max(0,contrastPadding));
+        const radius=Math.max(0,Math.min(width,height)/2-1-Math.max(0,edgePadding));
         if(radius<=0)return;
         // Fill the exact pointed silhouette rather than rounding its tips
         // with a thick stroke. A scaled cutout forms the hollow face.
         traceStar(ctx,radius);
-        if(halo){
-            ctx.strokeStyle=contrastColor;ctx.lineWidth=2*halo;
-            ctx.lineJoin="round";ctx.stroke();
-        }
         ctx.fillStyle=checked?checkedColor:uncheckedColor;
         ctx.fill();
         if(!checked){

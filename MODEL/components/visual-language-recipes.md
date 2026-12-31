@@ -105,7 +105,8 @@ the stationary completion cue. Close or cancellation never fabricates a burn.
 The shared checkbox indicator is a sharp concave four-point star. Unchecked
 uses a hollow white face; checked fills the entire star with
 `Colors.magenta` (#C74EC7). A deliberately supplied category ink may override
-that default. Label ink, hit targets, available/disabled logic and model-owned
+that default. The star face has no black contrast outline or backing,
+including on hovered/selected actions. Label ink, hit targets, available/disabled logic and model-owned
 checked state remain independent. `ApolloCheckBox`, `StarCheckModeButton` and
 the Soul menu command row share `StarCheckIndicator`. This is not the
 Anti-Aliasing/Soft Edge checkmark, solar picker, Favorite star or five-point

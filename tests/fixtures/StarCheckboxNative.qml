@@ -37,8 +37,9 @@ ShellRoot {
         if(step===31){custom.forceActiveFocus();pointer.keyClick(Qt.Key_Space,Qt.NoModifier,0);if(!check(!root.owner&&root.calls===2&&!bound.checked,"model-owned keyboard exactly once"))return;pointer.mouseClick(bound,50,14,Qt.LeftButton,Qt.NoModifier,0);if(!check(!bound.checked&&root.calls===3,"read-only model request preserved"))return;capture(explicitInk.indicator,"override-solid",32);return}
         if(step===32){const star=find(iconOnly,"apolloModeCheckIndicator");if(!check(star.width===17&&pointer.mouseClick(iconOnly,12,14,Qt.LeftButton,Qt.NoModifier,0)&&root.iconChecked,"compact icon-only checkbox actual noncollapsed target"))return;capture(star,"icon-solid",33);return}
         if(step===33){const star=find(clipped,"apolloModeCheckIndicator");if(!check(star.width===8&&star.checkedColor===Colors.magenta,"clipped mode retains semantic indicator"))return;capture(star,"clipped-solid",34);return}
-        if(step===34){pointer.mouseClick(soulCheck,70,12,Qt.LeftButton,Qt.NoModifier,0);if(!check(root.owner&&soulCheck.checkedColor===Colors.magenta,"Soul command checked state actual"))return;capture(soulCheck,"soul-solid",35);return}
-        if(step===35){capture(win.contentItem,"comparison",4);return}
+        if(step===34){pointer.mouseClick(soulCheck,70,12,Qt.LeftButton,Qt.NoModifier,0);if(!check(root.owner&&soulCheck.checkedColor===Colors.magenta,"Soul command checked state actual"))return;capture(find(soulCheck,"soulMenuCheckIndicator"),"soul-solid",35);return}
+        if(step===35){pointer.mouseClick(custom,70,14,Qt.LeftButton,Qt.NoModifier,0);if(!check(!root.owner&&custom.hovered,"unchecked hover actual"))return;capture(find(custom,"apolloModeCheckIndicator"),"mode-hover-hollow",36);return}
+        if(step===36){capture(win.contentItem,"comparison",4);return}
         if(step===4){console.info("STAR_CHECKBOX_PASS checkbox native");Qt.quit()}
     }finally{root.running=false}}}
 }

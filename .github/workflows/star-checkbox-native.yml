@@ -75,6 +75,12 @@ jobs:
           clipped=Image.open(root/"clipped-solid.png").convert("RGBA")
           r,g,b,a=clipped.getpixel((4,4))
           assert clipped.size==(8,8) and r>140 and abs(r-b)<=5 and g<90 and a>200
+          # No dark contrast stroke on any actual selected or hover surface.
+          for name in ("mode-solid","icon-solid","clipped-solid","soul-solid","mode-hover-hollow"):
+              face=Image.open(root/(name+".png")).convert("RGBA")
+              ink=(220,243,250) if name=="mode-hover-hollow" else (199,78,199)
+              assert all(a<=20 or all(abs(c-i)<=16 for c,i in zip((r,g,b),ink)) for r,g,b,a in face.getdata()),name
+              assert any(a>200 for r,g,b,a in face.getdata()),name
           print("STAR_CHECKBOX_PIXEL_PASS")
           PY
       - uses: actions/upload-artifact@v4

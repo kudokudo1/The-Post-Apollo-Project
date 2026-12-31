@@ -147,7 +147,7 @@ Item{
                 Item{
                     width:parent.width;height:18
                     Rectangle{anchors.fill:parent;color:Colors.dark;border.width:1;border.color:nameField.activeFocus?Colors.magenta:Colors.rose}
-                    TextInput{
+                    ApolloTextInput{
                         id:nameField;objectName:"soulColorSetName";anchors.fill:parent;anchors.margins:2
                         text:root.sets.name;maximumLength:48;color:Colors.white;font.pixelSize:9
                         readOnly:root.sets.saving;selectByMouse:true;clip:true;verticalAlignment:TextInput.AlignVCenter
@@ -190,7 +190,7 @@ Item{
                         Item{
                             width:parent.width;height:18;visible:!!root.sets.selectedColor
                             Rectangle{anchors.fill:parent;color:Colors.dark;border.width:1;border.color:colorName.activeFocus?Colors.magenta:Colors.rose}
-                            TextInput{id:colorName;objectName:"soulColorSetColorName";anchors.fill:parent;anchors.margins:2
+                            ApolloTextInput{id:colorName;objectName:"soulColorSetColorName";anchors.fill:parent;anchors.margins:2
                                 text:root.sets.selectedColor?.name??"";color:Colors.white;font.pixelSize:9;clip:true;maximumLength:48;selectByMouse:true
                                 Accessible.name:"Selected color name"
                                 property string editingId:""

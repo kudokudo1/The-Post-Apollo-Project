@@ -4,12 +4,11 @@ import QtQuick
 // Strict names reject separators; existing query or metadata owners may
 // admit original bytes without hidden TextEdit normalization. Callers own
 // their palette, native/decorative caret and submission.
-TextInput {
+ApolloTextInput {
     id: input
     property bool rejectLineSeparators: true
     property bool localTextMenu: false
     property bool captureEscape: false
-    property bool useNativeCaret: false
     property string accessibleName: ""
     property string accessibleDescription: ""
     signal escapeRequested()
@@ -17,11 +16,6 @@ TextInput {
     clip: true
     selectByMouse: true
     cursorVisible: activeFocus
-    cursorDelegate: useNativeCaret ? null : hiddenCursor
-    Component {
-        id: hiddenCursor
-        Item { width: 0; height: 0; visible: false; opacity: 0 }
-    }
     validator: rejectLineSeparators ? strictLineValidator : null
     RegularExpressionValidator {
         id: strictLineValidator

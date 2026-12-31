@@ -12,6 +12,8 @@ TimeHashText 1.0 TimeHashText.qml
 SystemSlashText 1.0 SystemSlashText.qml
 WidgetHashText 1.0 WidgetHashText.qml
 AnimatedTextCursor 1.0 AnimatedTextCursor.qml
+ApolloTextInput 1.0 ApolloTextInput.qml
+ApolloTextEdit 1.0 ApolloTextEdit.qml
 PromptTextEditor 1.0 PromptTextEditor.qml
 PromptCompactInput 1.0 PromptCompactInput.qml
 OutsideTextFocus 1.0 OutsideTextFocus.qml

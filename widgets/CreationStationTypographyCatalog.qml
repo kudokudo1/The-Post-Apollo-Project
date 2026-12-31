@@ -46,7 +46,7 @@ Item {
             width:Math.max(0,parent.width-43);height:parent.height;fillColor:Colors.black;borderColor:Colors.cyan;borderWidth:1
             PromptCompactInput {objectName:"creationStationTypographyName";anchors.fill:parent;anchors.margins:3
                 text:pane.title;onTextEdited:pane.title=text;color:Colors.white;font.pixelSize:11;maximumLength:96
-                useNativeCaret:true;verticalAlignment:TextInput.AlignVCenter;accessibleName:"Typography name"}
+                useNativeCaret:false;verticalAlignment:TextInput.AlignVCenter;accessibleName:"Typography name"}
         }
         SaveButton {objectName:"creationStationTypographySave";width:40;height:25;available:pane.maySave;enabled:available
             saved:verifiedArchive(pane.owner,pane.session.sourceRef,pane.saved,pane.ready&&pane.revise&&!pane.session.dirty&&!pane.session.pending&&!pane.session.bound)

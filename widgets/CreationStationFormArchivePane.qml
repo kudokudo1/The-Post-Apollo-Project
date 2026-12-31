@@ -85,7 +85,7 @@ Item {
                 PromptCompactInput {
                     objectName:"creationStationFormName";anchors.fill:parent;anchors.margins:4
                     text:pane.title;onTextEdited:pane.title=text
-                    color:Colors.white;font.pixelSize:12;useNativeCaret:true;maximumLength:96
+                    color:Colors.white;font.pixelSize:12;useNativeCaret:false;maximumLength:96
                     verticalAlignment:TextInput.AlignVCenter;accessibleName:"Form name"
                 }
             }

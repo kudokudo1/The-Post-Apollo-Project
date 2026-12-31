@@ -24,7 +24,7 @@ Column{
         width:parent.width;height:52
         Rectangle{anchors.fill:parent;color:Colors.black;border.width:1;border.color:editor.activeFocus?Colors.yellow:Colors.rose}
         Flickable{id:editScroll;anchors.fill:parent;anchors.margins:3;clip:true;contentWidth:width;contentHeight:Math.max(height,editor.contentHeight);boundsBehavior:Flickable.StopAtBounds
-            TextEdit{
+            ApolloTextEdit{
                 id:editor;objectName:"soulTextContentEditor"
                 width:editScroll.width;height:Math.max(editScroll.height,contentHeight)
                 textFormat:TextEdit.PlainText;wrapMode:TextEdit.WrapAnywhere;selectByMouse:true

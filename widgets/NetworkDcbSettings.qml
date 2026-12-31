@@ -156,6 +156,6 @@ Column {
         height:27;color:Colors.dark;border.width:1;border.color:input.activeFocus?Colors.magenta:Colors.rose
         onValueChanged:if(!input.activeFocus)input.text=value===null?"":String(value)
         Component.onCompleted:input.text=value===null?"":String(value)
-        TextInput{id:input;objectName:field.objectName+"Input";anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:10;verticalAlignment:TextInput.AlignVCenter;horizontalAlignment:TextInput.AlignHCenter;clip:true;maximumLength:3;inputMethodHints:Qt.ImhDigitsOnly;selectByMouse:true;onTextEdited:{const n=Number(text);field.changed(/^\d{1,3}$/.test(text)&&n>=0&&n<=100?n:null)}}
+        ApolloTextInput{id:input;objectName:field.objectName+"Input";anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:10;verticalAlignment:TextInput.AlignVCenter;horizontalAlignment:TextInput.AlignHCenter;clip:true;maximumLength:3;inputMethodHints:Qt.ImhDigitsOnly;selectByMouse:true;onTextEdited:{const n=Number(text);field.changed(/^\d{1,3}$/.test(text)&&n>=0&&n<=100?n:null)}}
     }
 }

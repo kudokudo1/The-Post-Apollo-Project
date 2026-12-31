@@ -19,7 +19,7 @@ Item {
         NetworkHashText{width:parent.width;text:"PASSWORD // "+pane.actionOwner.securityLabel(pane.actionOwner.pendingTarget);font.pixelSize:10;color:Colors.cyan;textFormat:Text.PlainText;elide:Text.ElideRight}
         Rectangle{
             width:parent.width;height:27;color:Colors.dark;border.width:1;border.color:password.activeFocus?Colors.magenta:Colors.cyan
-            TextInput{
+            ApolloTextInput{
                 id:password;objectName:"networkWifiPassword";anchors.fill:parent;anchors.margins:4;clip:true
                 color:Colors.white;font.pixelSize:12;verticalAlignment:TextInput.AlignVCenter;echoMode:TextInput.Password;maximumLength:256;selectByMouse:false
                 inputMethodHints:Qt.ImhHiddenText|Qt.ImhSensitiveData|Qt.ImhNoPredictiveText|Qt.ImhNoAutoUppercase

@@ -1003,6 +1003,58 @@ PanelWindow {
 
     // One visual Trash list. Files still use GIO and saved records still
     // use the isolated, revision-controlled managed-copy backend.
+    // Network records remain owned by the NetworkManager profile adapter.
+    // Never send these IDs to GIO, research storage or combined Burn.
+    property var networkProfileTransport:null
+    property var networkArm:null // reversible Restore only
+    property var networkVisibleRows:[]
+    property var networkBurnPending:null
+    property var networkBurnButton:null
+    Timer{id:networkBurnRetire;interval:2200;repeat:false;onTriggered:{trashLauncher.networkVisibleRows=networkBin.trashedProfiles;trashLauncher.networkBurnPending=null;trashLauncher.networkBurnButton=null;}}
+    property string networkOutcome:""
+    property bool networkLoaded:false
+    function refreshNetworkTrash(){
+        if(!menuOpen||activeMode!=="trash"||networkBin.busy||networkBurnPending)return false;
+        networkArm=null;return networkBin.readTrash();
+    }
+    function networkReview(row){
+        if(!menuOpen||activeMode!=="trash"||networkBin.busy||networkBin.outcomeUnknown||!networkLoaded||networkBurnPending||!row)return false;
+        const current=networkBin.trashedProfiles.find(r=>r.id===row.id&&r.owner===row.owner&&r.path===row.path&&r.version===row.version);
+        if(!current||current.trashCanRestore!==true)return false;
+        if(networkArm?.id===row.id&&networkArm?.version===row.version&&networkArm?.owner===row.owner){
+            networkArm=null;return networkBin.restore(current);
+        }
+        networkArm={id:row.id,version:row.version,owner:row.owner};
+        networkOutcome="REVIEW RESTORE // CLICK AGAIN TO CONFIRM";return true;
+    }
+    function networkBurnKey(row){return row?JSON.stringify([row.owner,row.path,row.id,row.version]):"";}
+    function networkCommitBurn(row,button,key,token){
+        if(!menuOpen||activeMode!=="trash"||networkBin.busy||networkBin.outcomeUnknown||!networkLoaded||networkBurnPending||key!==networkBurnKey(row)){
+            button.finishBurn(key,token,false,"PROFILE REVIEW EXPIRED // REFRESH");return false;
+        }
+        const current=networkBin.trashedProfiles.find(r=>networkBurnKey(r)===key);
+        if(!current||current.trashCanBurn!==true){button.finishBurn(key,token,false,"PROFILE CHANGED // REFRESH");return false;}
+        networkArm=null;networkBurnPending={key,token,id:row.id};networkBurnButton=button;
+        if(networkBin.burnTrashed(current))return true;
+        button.finishBurn(key,token,false,"PROFILE OWNER REFUSED");networkBurnPending=null;networkBurnButton=null;return false;
+    }
+    NetworkSavedProfileOwner{
+        id:networkBin;transport:trashLauncher.networkProfileTransport
+        onSettled:(ok,result,action)=>{
+            if(action==="list-trash"){
+                trashLauncher.networkLoaded=ok;trashLauncher.networkVisibleRows=trashedProfiles;
+            }else if(action==="burn-trashed"&&trashLauncher.networkBurnPending){
+                const receipt=trashLauncher.networkBurnPending,button=trashLauncher.networkBurnButton;
+                const verified=ok&&result?.id===receipt.id;
+                if(button)button.finishBurn(receipt.key,receipt.token,verified,notice);
+                // Retain only presentation until the canonical terminal Ash
+                // completes. The source row has already been removed.
+                if(verified&&button&&trashLauncher.menuOpen)networkBurnRetire.restart();
+                else{trashLauncher.networkVisibleRows=trashedProfiles;trashLauncher.networkBurnPending=null;trashLauncher.networkBurnButton=null;}
+            }else if(ok)trashLauncher.networkVisibleRows=trashedProfiles;
+            trashLauncher.networkOutcome=notice;trashLauncher.networkArm=null;
+        }
+    }
     property string trashViewFilter: "all"
 
     // Hospital is a source-owned record family, NOT a GIO file or copy.
@@ -1078,7 +1130,7 @@ PanelWindow {
         const needle = String(trashSearch.text || "").trim().toLowerCase();
         const copyRows = researchBinRows.filter(function(row) {
             if (trashViewFilter === "files"
-                    || trashViewFilter === "hospital") return false;
+                    || trashViewFilter === "hospital" || trashViewFilter === "network") return false;
             if (trashViewFilter === "events" && row.kind !== "SAVED EVENT")
                 return false;
             if (trashViewFilter === "research" && row.kind !== "SAVED RESEARCH")
@@ -1108,7 +1160,10 @@ PanelWindow {
                         roomId:String(row.roomId), revision:row.revision,
                         record:row};
             }) : [];
-        return fileRows.concat(copyRows).concat(hospitalRows);
+        const networkRows=["all","records","network"].includes(trashViewFilter)&&networkLoaded
+            ?networkVisibleRows.filter(row=>!needle||(String(row.name)+" "+String(row.type)+" NETWORK "+String(row.id)).toLowerCase().includes(needle))
+                .map(row=>({entryType:"network",name:row.name,originLabel:"NETWORK // "+row.type.toUpperCase()+" // "+row.trashState,record:row})):[];
+        return fileRows.concat(copyRows).concat(hospitalRows).concat(networkRows);
     }
 
     readonly property var filteredItems: items.filter(function(item) {
@@ -1159,7 +1214,9 @@ PanelWindow {
     }
 
     onMenuOpenChanged: {
+        if(menuOpen&&activeMode==="trash")Qt.callLater(()=>refreshNetworkTrash());
         if (!menuOpen) {
+            networkArm=null;networkLoaded=false;networkBurnRetire.stop();networkBurnPending=null;networkBurnButton=null;networkVisibleRows=[];
             // A committed capture must complete even if the user closes
             // the panel; only previews can be silently discarded.
             if (!snapshotBusy || snapshotPendingAction !== "capture")
@@ -1208,6 +1265,7 @@ PanelWindow {
         if (busy) return false;
         if (activeMode === "trash" && hospitalBin.active && !hospitalBin.busy)
             hospitalBin.refresh();
+        if(activeMode==="trash"&&passive!==true)refreshNetworkTrash();
         if (clearReceipt === true)
             receipt = "";
         // Passive polling never triggers destructive operations or overwrites
@@ -1440,10 +1498,10 @@ PanelWindow {
     }
 
     onActiveModeChanged: {
-        clearHospitalArm();
+        clearHospitalArm();networkArm=null;
         hospitalSelectedRoomId = "";
         if (menuOpen && activeMode === "trash")
-            Qt.callLater(function() { hospitalBin.refresh(); });
+            Qt.callLater(function() { hospitalBin.refresh();trashLauncher.refreshNetworkTrash(); });
     }
 
     IpcHandler {
@@ -1822,7 +1880,8 @@ PanelWindow {
 
         Keys.onPressed: function(event) {
             if (event.key === Qt.Key_Escape) {
-                if (trashLauncher.researchBurnId !== "")
+                if(trashLauncher.networkArm)trashLauncher.networkArm=null;
+                else if (trashLauncher.researchBurnId !== "")
                     trashLauncher.clearResearchBurn();
                 else if (trashLauncher.confirmMode !== "")
                     trashLauncher.clearConfirmation();
@@ -1944,14 +2003,14 @@ PanelWindow {
                     verticalAlignment: Text.AlignVCenter
                     text: "FILES " + trashLauncher.total
                           + " // COPIES " + trashLauncher.researchBinRows.length
-                          + " // HOSP " + (hospitalBin.loaded ? hospitalBin.rows.length : "?")
+                          + " // HOSP " + (hospitalBin.loaded ? hospitalBin.rows.length : "?")+" // NET "+(networkLoaded?networkBin.trashedProfiles.length:"?")
                 }
 
                 ActionButton {
                     width: 92
                     height: 23
                     label: "RECORD BIN " + (trashLauncher.researchBinRows.length
-                        + (hospitalBin.loaded ? hospitalBin.rows.length : 0))
+                        + (hospitalBin.loaded ? hospitalBin.rows.length : 0)+(networkLoaded?networkBin.trashedProfiles.length:0))
                     labelPixelSize: 9
                     accentColor: Colors.orange
                     available: !trashLauncher.researchBusy
@@ -1974,7 +2033,7 @@ PanelWindow {
                 visible: trashLauncher.activeMode === "trash"
                 width: parent.width
                 height: 33
-                placeholderText: "SEARCH TRASH // FILES, COPIES, HOSPITAL ROOMS"
+                placeholderText: "SEARCH TRASH // FILES, COPIES, HOSPITAL, NETWORK"
                 color: Colors.white
                 font.pixelSize: 11
                 placeholderTextColor: Colors.cyan
@@ -2001,11 +2060,12 @@ PanelWindow {
                         {id:"records", label:"RECORDS"},
                         {id:"events", label:"EVENTS"},
                         {id:"research", label:"RESEARCH"},
-                        {id:"hospital", label:"HOSP"}
+                        {id:"hospital", label:"HOSP"},{id:"network",label:"NET"}
                     ]
                     ActionButton {
                         required property var modelData
-                        width: (trashSourceFilters.width - 20) / 6
+                        objectName:"trashSourceFilter_"+modelData.id
+                        width: (trashSourceFilters.width - 24) / 7
                         height: 26
                         label: modelData.label
                         labelPixelSize: 9
@@ -2014,7 +2074,7 @@ PanelWindow {
                                      : modelData.id === "records"
                                      ? Colors.orange : Colors.magenta
                         selected: trashLauncher.trashViewFilter === modelData.id
-                        onLeftClicked: trashLauncher.trashViewFilter = modelData.id
+                        onLeftClicked:{trashLauncher.networkArm=null;trashLauncher.trashViewFilter=modelData.id}
                     }
                 }
             }
@@ -2036,6 +2096,12 @@ PanelWindow {
                 elide: Text.ElideMiddle
             }
 
+            GohuText{
+                width:parent.width;height:visible?20:0
+                visible:trashLauncher.activeMode==="trash"&&(trashLauncher.trashViewFilter==="network"||!!trashLauncher.networkArm)
+                text:networkBin.busy?"NETWORK TRASH // WORKING":(trashLauncher.networkOutcome||"NETWORK TRASH // SOURCE OWNER")+(networkBin.trashMissingCount?" // MISSING "+networkBin.trashMissingCount:"")
+                color:networkBin.outcomeUnknown?Colors.red:Colors.cyan;font.pixelSize:9;elide:Text.ElideMiddle
+            }
             Item {
                 id: trashListBox
                 visible: trashLauncher.activeMode === "trash"
@@ -2043,7 +2109,8 @@ PanelWindow {
                 height: Math.max(90, trashBody.height - 262
                                  - (trashLauncher.confirmMode === "item" ? 46 : 0)
                                  - (trashLauncher.hospitalSelectedRoomId
-                                    || hospitalBin.lastError || hospitalRestore.unresolvedOutcome ? 20 : 0))
+                                    || hospitalBin.lastError || hospitalRestore.unresolvedOutcome ? 20 : 0)
+                                 - (trashLauncher.trashViewFilter==="network"||!!trashLauncher.networkArm?20:0))
 
                 ListView {
                     id: trashFileList
@@ -2079,7 +2146,7 @@ PanelWindow {
                                 text: (trashEntry.modelData.entryType === "hospital"
                                        ? "[HOSPITAL] "
                                        : trashEntry.modelData.entryType === "record"
-                                       ? "[COPY] " : "[FILE] ")
+                                       ? "[COPY] " : trashEntry.modelData.entryType==="network"?"[NETWORK] ":"[FILE] ")
                                       + String(trashEntry.modelData.name || "UNNAMED")
                                 color: Colors.white
                                 font.pixelSize: 11
@@ -2104,6 +2171,23 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 5
 
+                            ActionButton{
+                                objectName:"trashNetworkRestore_"+String(trashEntry.modelData.record?.id??"")
+                                width:68;height:31;visible:trashEntry.modelData.entryType==="network"
+                                label:trashLauncher.networkArm?.id===trashEntry.modelData.record?.id?"CONFIRM":"RESTORE"
+                                labelPixelSize:9;accentColor:Colors.green
+                                available:!networkBin.busy&&!networkBin.outcomeUnknown&&!trashLauncher.networkBurnPending&&trashEntry.modelData.record?.trashCanRestore===true
+                                onLeftClicked:trashLauncher.networkReview(trashEntry.modelData.record)
+                            }
+                            BurnButton{
+                                id:networkBurnGlyph;objectName:"trashNetworkBurn_"+String(trashEntry.modelData.record?.id??"")
+                                width:55;height:31;visible:trashEntry.modelData.entryType==="network"
+                                Accessible.name:"Permanently burn trashed Network profile"
+                                burnTargetKey:trashLauncher.networkBurnKey(trashEntry.modelData.record)
+                                available:!networkBin.busy&&!networkBin.outcomeUnknown&&!trashLauncher.networkBurnPending&&trashEntry.modelData.record?.trashCanBurn===true
+                                onBurnArmed:key=>{trashLauncher.networkArm=null;trashLauncher.networkOutcome="BURN ARMED // CLICK AGAIN";}
+                                onBurnCommitRequested:(key,token)=>trashLauncher.networkCommitBurn(trashEntry.modelData.record,networkBurnGlyph,key,token)
+                            }
                             // The original managed-copy restore remains
                             // owned by its separate revision-checked backend.
                             ActionButton {
@@ -2182,7 +2266,7 @@ PanelWindow {
                             ActionButton {
                                 width: 55
                                 height: 31
-                                visible: trashEntry.modelData.entryType !== "hospital"
+                                visible: ["file","record"].includes(trashEntry.modelData.entryType)
                                 label: trashEntry.modelData.entryType === "record"
                                        ? "BURN COPY" : "BURN"
                                 labelPixelSize: 9
@@ -2220,8 +2304,9 @@ PanelWindow {
                     color: Colors.cyan
                     text: trashLauncher.total === 0
                           && trashLauncher.researchBinRows.length === 0
-                          && hospitalBin.loaded && hospitalBin.rows.length === 0
+                          && hospitalBin.loaded && hospitalBin.rows.length === 0 && networkLoaded && networkBin.trashedProfiles.length===0
                           ? "TRASH EMPTY // NOTHING TO RESTORE"
+                          : !networkLoaded&&trashLauncher.trashViewFilter==="network"?"NETWORK BIN // NOT VERIFIED"
                           : !hospitalBin.loaded && trashLauncher.trashViewFilter === "hospital"
                             ? "HOSPITAL BIN // NOT VERIFIED"
                             : "NO MATCHES // CHOOSE A SOURCE FILTER"

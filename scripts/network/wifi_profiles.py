@@ -974,6 +974,11 @@ def execute(request, backend):
             except GLib.Error:
                 raise Refused("PROFILE INVENTORY CHANGED OR UNAVAILABLE // REFRESH")
         profiles.sort(key=lambda row:(not row["active"],row["name"].casefold(),row["id"]))
+        if action=="list-trash":
+            # Global Trash needs only exact action identity and presentation,
+            # not IP/security/enterprise metadata or unrelated VPN/firewall.
+            keys=("id","path","owner","version","name","type","trashState","trashCanRestore","trashCanBurn")
+            return {"ok":True,"trashedProfiles":[{k:r[k] for k in keys} for r in trashed],"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner}
         return {"ok":True,"profiles":profiles,"trashedProfiles":trashed,"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner,"devices":backend.devices() if action=="list" and request["type"]=="wifi" else [],
                 "vpnProfiles":sorted(vpn_profiles,key=lambda row:(row["name"].casefold(),row["id"])),
                 "firewallZones":getattr(backend,"firewall_zones",lambda:[])()}

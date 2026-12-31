@@ -75,6 +75,8 @@ ShellRoot{
         if(h.stage===16){const g=h.get("networkDeviceGear_0");if(!g)return;if(!h.click(g)){h.fail("wired gear");return}h.stage++;return;}
         if(h.stage===17){if(!h.get("networkProfileName"))return;if(h.get("networkProfileName").text!=="Exact wired"||!h.click(tab("dcb"))){h.fail("exact wired profile and DCB tab");return}h.stage++;return;}
         if(h.stage===18){if(!tab("dcb").selected||!h.tabsFit()||!window.requestChassisLevel("expanded")){h.fail("DCB selection and compact single row");return}h.stage++;return;}
-        if(h.stage===19){if(window.width!==window.implicitWidth)return;if(!h.tabsFit()||!h.click(tab("ipv6"))||!tab("ipv6").selected){h.fail("expanded seven tabs single row and actual IPv6 pointer");return}console.info("NETWORK_PROFILE_GEAR_PASS");Qt.quit();}
+        if(h.stage===19){if(window.width!==window.implicitWidth)return;if(!h.tabsFit()||!h.click(tab("ipv6"))||!tab("ipv6").selected){h.fail("expanded seven tabs single row and actual IPv6 pointer");return}h.stage=20;return;}
+        if(h.stage===20){const a=h.get("networkIp6Addresses"),gw=h.get("networkIp6Gateway"),dns=h.get("networkIp6Dns"),auto=h.get("networkIp6Method_auto"),staticMode=h.get("networkIp6Method_manual");if(!a||!gw||!dns||!auto||!staticMode)return;if(!a.visible||!gw.visible||!dns.visible||!auto.selected||!h.click(staticMode)||!staticMode.selected){h.fail("IPv6 method and directly visible settings");return}if(!h.click(tab("ipv4"))){h.fail("IPv4 tab");return}h.stage++;return;}
+        if(h.stage===21){const a=h.get("networkIp4Addresses"),gw=h.get("networkIp4Gateway"),dns=h.get("networkIp4Dns"),auto=h.get("networkIp4Method_auto");if(!a||!gw||!dns||!auto)return;if(!a.visible||!gw.visible||!dns.visible||!auto.selected){h.fail("IPv4 direct settings without disclosure");return}console.info("NETWORK_PROFILE_GEAR_PASS");Qt.quit();}
     }}
 }

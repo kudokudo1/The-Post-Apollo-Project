@@ -49,18 +49,18 @@ with tempfile.TemporaryDirectory() as d:
     expected={"rotate":"R","zoomIn":"Ctrl++","zoomOut":"Ctrl+-","zoom":"Ctrl+Alt+0","fitScreen":"Ctrl+0","reset":"Ctrl+@"}
     for name,hint in expected.items():
         row=find("soulView_"+name)
-        assert row.property("hotkeyHint")==hint and row.property("labelText").endswith(hint),(name,row.property("labelText"))
-    # Actual rendered label, not independent overlay or recolored command.
+        assert row.property("hotkeyHint")==hint and row.property("hintFaceItem").property("text")==hint and not row.property("labelText").endswith(hint),(name,row.property("labelText"))
+    # Actual separate anchored label and hint faces, with one local HASH host.
     def assert_orange_hint(name,hint):
-        row=find("soulView_"+name);label=row.property("documentLabelItem")
-        assert row.property("labelText").endswith(hint)
-        markup=label.property("text").lower()
-        assert '<font color="#ed981a">'+hint.lower()+'</font>' in markup,markup
-        assert label.property("color").name()=="#55cfca",label.property("color").name()
-        p=label.mapToScene(QPointF(0,0));x,y=int(p.x()),int(p.y())
+        row=find("soulView_"+name);label=row.property("labelFaceItem");chord=row.property("hintFaceItem")
+        assert chord.property("text")==hint and label.property("text")==row.property("labelText")
+        assert row.property("primaryGlowHost")==label.parentItem() and row.property("labelGlowHost")==chord.parentItem()
+        assert label.property("color").name()=="#55cfca" and chord.property("color").name()=="#ed981a"
+        assert label.x()>=8 and chord.x()+chord.width()<=row.width()-8+.1
         img=window.grabWindow();orange=[];cyan=[]
-        for yy in range(max(0,y),min(img.height(),y+int(label.height())+1)):
-            for xx in range(max(0,x),min(img.width(),x+int(label.width())+1)):
+        p=row.mapToScene(QPointF(0,0));x,y=int(p.x()),int(p.y())
+        for yy in range(max(0,y+2),min(img.height(),y+int(row.height())-2)):
+            for xx in range(max(0,x+2),min(img.width(),x+int(row.width())-2)):
                 c=img.pixelColor(xx,yy)
                 if c.red()>140 and c.green()>65 and c.red()>c.green()*1.18 and c.green()>c.blue()*1.65:orange.append(xx)
                 if c.green()>110 and c.blue()>100 and c.red()<c.green()*.75:cyan.append(xx)

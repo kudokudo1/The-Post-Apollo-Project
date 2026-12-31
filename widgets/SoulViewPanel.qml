@@ -1,6 +1,5 @@
 import QtQuick
 import "../components"
-import "../components/TimePunctuation.js" as Typography
 
 // Session display only; no artwork, export, print, or external OS authority.
 Item{
@@ -19,10 +18,10 @@ Item{
     Item{
         id:body;parent:chrome.bodyHost;anchors.fill:parent
         Flickable{
-            id:scroll;anchors.fill:parent;anchors.rightMargin:bar.reservedExtent+2;clip:true
+            id:scroll;objectName:"soulViewScroll";anchors.fill:parent;anchors.rightMargin:bar.reservedExtent+2;clip:true
             contentWidth:width;contentHeight:column.implicitHeight;boundsBehavior:Flickable.StopAtBounds
             Column{
-                id:column;width:scroll.width;spacing:2
+                id:column;width:scroll.width;spacing:3
                 Repeater{
                     model:[
                         {id:"rotate",label:"Rotate"},{id:"zoomIn",label:"Zoom In"},{id:"zoomOut",label:"Zoom Out"},{id:"zoom",label:"Zoom %"},
@@ -32,23 +31,15 @@ Item{
                     ]
                     delegate:Item{
                         required property var modelData
-                        width:column.width;height:modelData.id.startsWith("line")?7:26
+                        width:column.width;height:modelData.id.startsWith("line")?7:25
                         Rectangle{anchors.verticalCenter:parent.verticalCenter;width:parent.width;height:1;color:Colors.orange;opacity:.65;visible:parent.modelData.id.startsWith("line")}
-                        SoulSettingsModeButton{
+                        SoulMenuCommandRow{
                             id:row;anchors.fill:parent;visible:!parent.modelData.id.startsWith("line")
                             objectName:"soulView_"+parent.modelData.id
                             textOnly:true;labelFontSize:10
                             readonly property bool checkable:["scroll","selection","selectionLauncher","transform","text","object","grid","ruler","border","margin","safety"].includes(parent.modelData.id)
-                            readonly property string hotkeyHint:panel.shortcutHint(parent.modelData.id)
-                            labelText:(checkable?(selected?"✓  ":"□  "):"")+(parent.modelData.label===undefined?"":parent.modelData.id==="zoom"?("Zoom: "+Math.round(panel.viewport.zoom*100)+"%"):parent.modelData.label+(parent.modelData.unavailable?" // UNAVAILABLE":""))+(hotkeyHint?"   "+hotkeyHint:"")
-                            // Preserve the canonical ModeButton label/glow and the
-                            // underlying plain value; tint only its key-chord run.
-                            labelTextFormatter:value=>{
-                                const text=String(value),hint=row.hotkeyHint;
-                                if(!hint||!text.endsWith(hint))return Typography.plain(text);
-                                const prefix=text.slice(0,-hint.length);
-                                return Typography.plain(prefix)+'<font color="'+String(row.pressed?row.pressedPrimaryColor:Colors.orange)+'">'+Typography.escapePart(hint)+'</font>';
-                            }
+                            hotkeyHint:panel.shortcutHint(parent.modelData.id)
+                            labelText:(checkable?(selected?"✓  ":"□  "):"")+(parent.modelData.label===undefined?"":parent.modelData.id==="zoom"?("Zoom: "+Math.round(panel.viewport.zoom*100)+"%"):parent.modelData.label+(parent.modelData.unavailable?" // UNAVAILABLE":""))
                             enabled:!parent.modelData.unavailable
                             selected:parent.modelData.id==="scroll"?panel.workspace.canvasScrollbars:parent.modelData.id==="selection"?panel.viewport.selectionBorderVisible:parent.modelData.id==="grid"?panel.viewport.displayGrid:parent.modelData.id==="border"?panel.viewport.canvasBorderVisible:parent.modelData.id==="gridSettings"?panel.gridSettings:false
                             activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus

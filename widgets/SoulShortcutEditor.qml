@@ -78,24 +78,30 @@ Item {
                     objectName:"soulHotkeyRow_"+modelData.id
                     width:rows.width
                     readonly property bool narrow:width<215
+                    readonly property int rowInset:8
                     readonly property real resetWidth:38
-                    readonly property real keyWidth:Math.min(104,Math.max(48,width-resetWidth-5))
-                    height:Math.max(title.height,actions.y+actions.height)+(status.visible?status.height+1:0)+4
-                    SelectableGohuText{
-                        id:title
-                        width:entry.narrow?parent.width:Math.max(1,parent.width-entry.keyWidth-entry.resetWidth-5)
-                        height:Math.max(25,implicitHeight)
-                        text:entry.modelData.label
-                        color:entry.modelData.available?Colors.white:Colors.yellow
-                        font.pixelSize:10;wrapMode:Text.Wrap;verticalAlignment:Text.AlignVCenter
+                    readonly property real keyWidth:Math.min(104,Math.max(48,width-2*rowInset-resetWidth-5))
+                    height:Math.max(chassis.measuredLabelHeight,actions.y+actions.height)+(status.visible?status.height+1:0)+6
+                    SoulMenuCommandRow{
+                        id:chassis
+                        objectName:"soulHotkeyChassis_"+entry.modelData.id
+                        anchors.fill:parent
+                        interactive:false
+                        bordered:editor.settingsBorders
+                        idleBorderGlowEnabled:editor.settingsBorders
+                        labelText:entry.modelData.label
+                        commandTitleColor:entry.modelData.available?primaryColor:Colors.yellow
+                        selectableLabel:true;wrapLabel:true;alignLabelTop:true
+                        trailingReservation:entry.narrow?0:entry.keyWidth+entry.resetWidth+5
                     }
                     Row{
                         id:actions
-                        anchors.right:parent.right;spacing:3;height:25
-                        y:entry.narrow?title.height+1:0
+                        anchors.right:parent.right;anchors.rightMargin:entry.rowInset;spacing:3;height:25
+                        y:entry.narrow?chassis.measuredLabelHeight+2:1
                         SoulSettingsModeButton{
                             objectName:"soulHotkeyCapture_"+entry.modelData.id
                             width:entry.keyWidth;height:actions.height;textOnly:true
+                            idlePrimaryColor:Colors.orange
                             bordered:editor.settingsBorders;idleBorderGlowEnabled:editor.settingsBorders;labelFontSize:9
                             labelText:editor.editingRow===entry.modelData.id?"PRESS KEYS":entry.modelData.chord
                             selected:editor.editingRow===entry.modelData.id
@@ -118,14 +124,13 @@ Item {
                     }
                     SelectableGohuText{
                         id:status
-                        y:Math.max(title.height,actions.y+actions.height)+1
-                        width:parent.width
+                        y:Math.max(chassis.measuredLabelHeight,actions.y+actions.height)+1
+                        x:entry.rowInset;width:Math.max(1,parent.width-2*entry.rowInset)
                         visible:text.length>0
                         text:(entry.modelData.available?"":"UNAVAILABLE")+(entry.modelData.cycle?(entry.modelData.available?"":" · ")+"CYCLE "+entry.modelData.cycleOrder.join(" → "):"")
                         color:entry.modelData.available?Colors.cyan:Colors.yellow
                         font.pixelSize:8;wrapMode:Text.Wrap
                     }
-                    Rectangle{anchors.bottom:parent.bottom;width:parent.width;height:1;color:Colors.orange;opacity:.22}
                 }
             }
         }

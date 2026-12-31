@@ -23,27 +23,20 @@ Item {
                 id:column;width:scroll.width;spacing:3
                 Repeater{
                     model:Shortcuts.snapModes()
-                    SoulSettingsModeButton{
+                    SoulMenuCommandRow{
                         id:modeRow;required property var modelData;width:column.width;height:25
                         objectName:"soulPerspectiveMode_"+modelData.mode
-                        readonly property string hotkeyHint:panel.draft.shortcutDraft.rows.find(r=>r.id===modelData.shortcut)?.chord??""
+                        hotkeyHint:panel.draft.shortcutDraft.rows.find(r=>r.id===modelData.shortcut)?.chord??""
                         selected:panel.draft.snapGrid.mode===modelData.mode;enabled:panel.editable
-                        textOnly:true;customArtwork:true;labelText:modelData.label
-                        customPrimaryGlowSource:labelFace;customLabelGlowSource:hintFace;labelGlowColor:Colors.orange
-                        // The anchored faces and their sampled HASH effects
-                        // must share the same independent local parent. A
-                        // cross-parent mapToItem projection taken before row
-                        // layout finishes leaves a visibly detached duplicate.
-                        primaryGlowHost:labelFace.parent
-                        labelGlowHost:hintFace.parent
+                        labelText:modelData.label
+                        labelObjectName:"soulPerspectiveModeLabel_"+modelData.mode
+                        hintObjectName:"soulPerspectiveModeHint_"+modelData.mode
                         Accessible.name:modelData.title+(hotkeyHint?", "+hotkeyHint:"");activeFocusOnTab:enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
                         Controls.ToolTip.visible:hovered&&!pressed;Controls.ToolTip.text:modelData.title+(hotkeyHint?" // "+hotkeyHint:"")
                         onTriggered:panel.viewport.selectSnapMode(modelData.mode)
                         Keys.onReturnPressed:panel.viewport.selectSnapMode(modelData.mode)
                         Keys.onSpacePressed:panel.viewport.selectSnapMode(modelData.mode)
                         onActiveFocusChanged:if(activeFocus)scroll.contentY=Math.max(0,Math.min(scroll.contentHeight-scroll.height,y<scroll.contentY?y:y+height>scroll.contentY+scroll.height?y+height-scroll.height:scroll.contentY))
-                        GohuText{id:labelFace;objectName:"soulPerspectiveModeLabel_"+modeRow.modelData.mode;anchors.left:parent.left;anchors.leftMargin:4;anchors.right:hintFace.left;anchors.rightMargin:4;anchors.verticalCenter:parent.verticalCenter;text:modeRow.modelData.label;font.pixelSize:10;color:modeRow.primaryColor;elide:Text.ElideRight}
-                        GohuText{id:hintFace;objectName:"soulPerspectiveModeHint_"+modeRow.modelData.mode;anchors.right:parent.right;anchors.rightMargin:4;anchors.verticalCenter:parent.verticalCenter;text:modeRow.hotkeyHint;font.pixelSize:10;color:modeRow.pressed?modeRow.pressedPrimaryColor:modeRow.selected?Colors.black:Colors.orange;visible:text.length>0}
                     }
                 }
                 Rectangle{width:parent.width;height:1;color:Colors.orange;opacity:.65}

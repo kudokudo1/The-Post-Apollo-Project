@@ -9,6 +9,7 @@ on:
       - 'widgets/NetworkWifiPasswordPane.qml'
       - 'widgets/NetworkProfileTrashButton.qml'
       - 'components/TrashRecycleGlyph.qml'
+      - 'components/TrashActionButton.qml'
       - 'modules/Trash.qml'
       - 'tests/fixtures/NetworkControlIconsNative.qml'
       - 'tests/network/check_network_control_icons.py'
@@ -87,7 +88,7 @@ jobs:
           grep -q "${marker}_PASS" "$work/log"
           ! grep -q "${marker}_FAIL" "$work/log"
           if [[ "$PA_WIFI_MODE" == satellite* ]]; then /usr/bin/python3 -B tests/network/check_connect_satellite_pulse.py "$PWD/network-wifi-previews";fi
-          if [[ "$PA_WIFI_MODE" == controls* ]]; then /usr/bin/python3 -B tests/network/check_network_control_icons.py "$PWD/network-wifi-previews";fi
+          if [[ "$PA_WIFI_MODE" == controls* ]]; then /usr/bin/python3 -B tests/network/check_network_control_icons.py "$PWD/network-wifi-previews" "$backend";fi
           ! grep -q -e 'fixture-correct' -e 'fixture-wrong' -e 'synthetic-only' "$work/log"
       - uses: actions/upload-artifact@v4
         if: always()

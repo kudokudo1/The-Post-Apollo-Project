@@ -3,6 +3,7 @@ import QtTest
 import Quickshell
 import Quickshell.Networking as NM
 import "widgets"
+import "components"
 import "modules" as Modules
 ShellRoot{
  id:h
@@ -17,7 +18,7 @@ ShellRoot{
  // Exact dock source reference: plain Text and explicit text presentation.
  PanelWindow{
    screen:Quickshell.screens[0];anchors{bottom:true;left:true} implicitWidth:50;implicitHeight:50;visible:true
-   Text{id:reference;anchors.centerIn:parent;text:"♻︎";font.pixelSize:20;color:"#dcf3fa"}
+   Text{id:reference;anchors.centerIn:parent;text:"♻︎";font.pixelSize:20;color:Colors.green}
  }
  TestEvent{id:pointer}
  function find(i,n){if(!i)return null;if(i.objectName===n&&i.visible)return i;for(const x of i.children??[]){const v=find(x,n);if(v)return v;}return null}
@@ -29,11 +30,22 @@ ShellRoot{
   if(h.saving)return;if(++h.ticks>100){h.check(false,"timeout");return;}
   const radio=get("networkWifiRadio"),trash=get("networkDeviceTrash_0"),power=get("networkWifiPowerGlyph"),art=power?.parent,glyph=get("networkTrashRecycleGlyph")??trash?.labelItem,fix=Quickshell.env("PA_EXPECT_FIXED")==="1";
   if(h.stage===0){if(!radio||!trash||!power)return;if(!h.check(radio.redActionFace&&radio.label==="OFF"&&power.font.pixelSize===20&&trash.available,"real OFF and recoverable Trash controls"))return;
-   if(fix&&!h.check(radio.contentGlowSource===null&&!radio.contentGlowEnabled&&trash.contentGlowSource===null&&!trash.contentGlowEnabled&&glyph.text==="♻︎"&&glyph.contentWidth>0&&glyph.contentHeight>0&&(Quickshell.env("PA_EXPECT_RHI")!=="1"||art.layer.enabled&&glyph.layer.enabled),"single native sources and actual Trash glyph fallback"))return;h.capture(radio,"radio-off-button",1);return;}
+   if(fix&&!h.check(radio.contentGlowSource===null&&!radio.contentGlowEnabled&&trash.contentGlowSource===null&&!trash.contentGlowEnabled&&glyph.text==="♻︎"&&glyph.contentWidth>0&&glyph.contentHeight>0&&(Quickshell.env("PA_EXPECT_RHI")!=="1"||art.layer.enabled&&trash.hashGlow?.safeSource===glyph),"single native sources and actual Trash glyph fallback"))return;h.capture(radio,"radio-off-button",1);return;}
   if(h.stage===1){h.capture(art,"radio-off-face",2);return;}
   if(h.stage===2){h.capture(trash,"trash-button",3);return;}
   if(h.stage===3){h.capture(glyph,"trash-face",4);return;}
-  if(h.stage===4){h.capture(reference,"trash-dock-reference",5);return;}
+  if(h.stage===4){h.capture(reference,"trash-dock-reference",46);return;}
+  if(h.stage===46){trash.hashGlow.stateOpacity=0;h.stage=47;return;}
+  if(h.stage===47){h.capture(trash,"trash-off",48);return;}
+  if(h.stage===48){trash.hashGlow.stateOpacity=Qt.binding(()=>trash.effectiveContentGlowOpacity);h.stage=41;return;}
+  if(h.stage===41){pointer.mouseMove(trash,trash.width/2,trash.height/2,0,Qt.NoButton,Qt.NoModifier);h.stage=42;return;}
+  if(h.stage===42){if(!h.check(trash.hovered&&Qt.colorEqual(glyph.color,Colors.red)&&Qt.colorEqual(trash.activeBorderColor,Colors.red)&&Qt.colorEqual(trash.contentGlowColor,Colors.red),"real Trash hover red glyph/rim/hash"))return;h.capture(trash,"trash-hover",49);return;}
+  if(h.stage===49){trash.hashGlow.stateOpacity=0;h.stage=50;return;}
+  if(h.stage===50){h.capture(trash,"trash-hover-off",51);return;}
+  if(h.stage===51){trash.hashGlow.stateOpacity=Qt.binding(()=>trash.effectiveContentGlowOpacity);h.stage=43;return;}
+  if(h.stage===43){if(!h.check(pointer.mousePress(trash,trash.width/2,trash.height/2,Qt.LeftButton,Qt.NoModifier,0),"real Trash press"))return;h.stage=44;return;}
+  if(h.stage===44){if(!h.check(trash.pressed&&Qt.colorEqual(trash.fillColor,Colors.magenta)&&Qt.colorEqual(glyph.color,Colors.black),"standard nondestructive red press"))return;h.capture(trash,"trash-press",45);return;}
+  if(h.stage===45){pointer.mouseRelease(trash,-4,-4,Qt.LeftButton,Qt.NoModifier,0);h.stage=5;return;}
   if(h.stage===5){if(!h.check(h.click(radio)&&!backend.wifiEnabled&&h.writes===1&&radio.label==="ON","actual radio OFF pointer"))return;h.stage++;return;}
   if(h.stage===6){h.capture(radio,"radio-on-button",7);return;}
   if(h.stage===7){if(!h.check(h.click(radio)&&backend.wifiEnabled&&h.writes===2&&radio.label==="OFF","actual radio ON pointer"))return;h.stage++;return;}

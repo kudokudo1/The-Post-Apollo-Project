@@ -97,7 +97,7 @@ Item{
             property var imageMarks:[]
             property string imageSignature:""
             function syncImages(){
-                let marks=[];for(const mark of modelData.content){if(mark.kind==="image")marks=marks.concat(mark.cmyk?.version===3?mark.cmyk.tileProofs:[mark]);}
+                let marks=[];for(const mark of modelData.content){if(mark.kind==="rgba-tiled")marks=marks.concat(mark.tiles);else if(mark.kind==="image")marks=marks.concat(mark.cmyk?.version===3?mark.cmyk.tileProofs:[mark]);}
                 const signature=JSON.stringify(marks);
                 if(signature!==imageSignature){imageSignature=signature;imageMarks=marks;}
             }

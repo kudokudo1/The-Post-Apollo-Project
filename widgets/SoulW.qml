@@ -51,7 +51,7 @@ PanelWindow {
     property bool helpOpen:false
     property Item workspaceBody:null
     readonly property alias artboardDraft:artboardDraft
-    SoulArtboardDraft{id:artboardDraft}
+    SoulArtboardDraft{id:artboardDraft;rgbaTileEnabled:true}
     readonly property alias canvasArchive:canvasArchive
     SoulCanvasArchiveReader{id:canvasArchive;doc:artboardDraft}
     readonly property alias layoutDraft:layoutDraft

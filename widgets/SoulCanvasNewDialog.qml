@@ -107,7 +107,22 @@ Item{
         skyGuide.restoreDraftGuide(prior.guide);
         dpiInput.text=String(dpi);
     }
-    Component.onCompleted:{restoreLast();previewDebounce.restart();}
+    // FileView can finish after an already-open New dialog has mounted.
+    // Hydrate exactly once, before accepting any user edit; later saves
+    // or changes in the owner must not replace this active draft.
+    property bool formMounted:false
+    property bool settingsHydrated:false
+    enabled:settingsHydrated
+    function hydrateSettings(){
+        if(!formMounted||settingsHydrated||preferences&&!preferences.loaded)return;
+        restoreLast();settingsHydrated=true;previewDebounce.restart();
+    }
+    Component.onCompleted:{formMounted=true;hydrateSettings();}
+    Connections{
+        target:root.preferences
+        ignoreUnknownSignals:true
+        function onLoadedChanged(){root.hydrateSettings();}
+    }
     function submit(){
         if(printPending)return false;
         if(recordTimelapse&&!recordSwitch.available){notice="TIMELAPSE RECORDER NOT AVAILABLE";return false;}

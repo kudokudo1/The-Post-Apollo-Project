@@ -24,8 +24,12 @@ Item{
     readonly property int channelGap:width<160?1:2
     readonly property real minimumChannels:channelCount*minimumChannelWidth+(channelCount-1)*channelGap
     readonly property real hexDesired:width<148?42:50
-    readonly property real swatchHeight:availableHeight>=100?inkSwatches.implicitHeight:0
-    readonly property bool sharedFooter:width>=38+hexDesired+gap+minimumChannels&&swatchHeight>0
+    readonly property bool swatchesFitBesideFields:width>=38+hexDesired+gap+minimumChannels
+    // Duplicate foreground/background chips remain in P1. At constrained
+    // P3 heights prefer the actual picker and bottom editable fields to
+    // a second tall chip stack. Wider panes retain the existing chips.
+    readonly property real swatchHeight:availableHeight>=(swatchesFitBesideFields?100:150)?inkSwatches.implicitHeight:0
+    readonly property bool sharedFooter:swatchesFitBesideFields&&swatchHeight>0
     readonly property int footerInset:sharedFooter?38:0
     readonly property bool showFooter:width>=18&&availableHeight>=48
     visible:showFooter
@@ -33,7 +37,7 @@ Item{
     Flow {
         id:readout
         objectName:"soulPane3InkReadout"
-        anchors.top:parent.top
+        anchors.bottom:parent.bottom
         x:root.footerInset
         width:Math.max(0,parent.width-root.footerInset);height:implicitHeight;spacing:root.gap
         visible:root.showFooter
@@ -104,7 +108,9 @@ Item{
     }
     SoulInkSwatches{
         id:inkSwatches
-        anchors.left:parent.left;anchors.bottom:parent.bottom;width:Math.min(parent.width,36);height:implicitHeight
+        anchors.left:parent.left
+        anchors.bottom:root.sharedFooter?parent.bottom:readout.top
+        width:Math.min(parent.width,36);height:implicitHeight
         visible:root.swatchHeight>0;draft:root.draft;prefix:root.swatchPrefix;guideViewport:root.guideViewport
     }
 }

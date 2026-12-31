@@ -617,6 +617,7 @@ Flickable{
                 return "CLICK "+names[stage]+" · "+(stage+1)+"/"+q.count+(!q.ready&&stage>=3&&q.hover?" · VALID DISTINCT CROSSING AXES REQUIRED":"")+" · ESC CANCEL";
             }
             if(q.mode===8)return stage>=Snap.MAX_PERSPECTIVE_POINTS?"POINT LIMIT · DOUBLE CLICK FINISH · ESC CANCEL":"CLICK VANISHING POINT "+(stage+1)+" · DOUBLE CLICK FINISH · ESC CANCEL";
+            if(q.mode===10)return "CLICK 3D GRID ORIGIN · ESC CANCEL";
             if(q.mode===9)return "CLICK ROOM HORIZON / VANISHING POINT · ESC CANCEL";
             return "MOVE GUIDES · LEFT CLICK LOCK · ESC CANCEL";
         }
@@ -733,7 +734,7 @@ Flickable{
     function activateCamera(){if(!componentReady||!visible)return;if(!doc.cameraReady){initialCenterPending=true;settleInitial();}else if(!viewportReady&&!initialCenterPending)restoreCamera();}
     Component.onCompleted:{observedWidth=width;observedHeight=height;componentReady=true;publishPaintCamera();Qt.callLater(activateCamera);}
     Component.onDestruction:viewportReady=false
-    onVisibleChanged:if(visible)Qt.callLater(activateCamera);else {cancelLayerSelection(true);cancelRightEye();cancelTiledRegion(true);doc.cancelStroke();doc.pendingLasso=null;doc.pendingGradient=null;}
+    onVisibleChanged:if(visible)Qt.callLater(activateCamera);else {cancelLayerSelection(true);cancelRightEye();cancelTiledRegion(true);if(doc){doc.cancelStroke();doc.pendingLasso=null;doc.pendingGradient=null;}}
     function viewportSizeChanged(){
         if(componentReady&&visible&&viewportReady&&doc.cameraReady&&!doc.switchingCamera&&observedWidth>0&&observedHeight>0&&!resizeAnchor){
             const oldX=Math.max(0,(observedWidth-worldWidth)/2),oldY=Math.max(0,(observedHeight-worldHeight)/2);

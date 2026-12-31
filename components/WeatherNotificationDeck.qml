@@ -1,5 +1,6 @@
 import QtQuick
 import "WeatherForecastRailLayout.js" as ForecastRail
+import "NotificationTimeInk.js" as TimeInk
 import "../widgets/weather" as Weather
 import "../services/weather/WeatherDockPolicy.js" as Dock
 import "../services/weather/WeatherCyclePolicy.js" as Cycle
@@ -69,13 +70,28 @@ Item {
         // A single shaped run: no spaces between these unit glyphs.
         return "<font color='"+Colors.green+"'>µg</font><font color='"+Colors.white+"'>/</font><font color='"+Colors.green+"'>m</font><font color='"+Colors.white+"'>³</font>";
     }
-    function pollutantMarkup(type,value) {
-        const label=type==="PM10"?"10":"2.5";
+    function pollutantLabelMarkup(type) {
+        const label=type==="PM10"?"<font color='"+Colors.green+"'>10</font>":"<font color='"+Colors.green+"'>2</font><font color='"+Colors.white+"'>.</font><font color='"+Colors.green+"'>5</font>";
         // The underline joins the actual particulate-class label; the gap
         // and structural separator start only after that complete label.
-        return "<u><font color='"+Colors.green+"'>PM</font><font color='"+Colors.green+"'>"+label+"</font></u>"
+        return "<font color='"+Colors.green+"'>PM</font>"+label;
+    }
+    function pollutantMarkup(type,value){
+        return pollutantLabelMarkup(type)
             +(type==="PM10"?"&nbsp;":"")+"<font color='"+Colors.white+"'>&nbsp;&nbsp;//&nbsp;&nbsp;</font>"
             +telemetryText(readingText(value,1,""))+(value===null||value===undefined?"":" "+concentrationUnitMarkup());
+    }
+    function pollutantHalo(label,value,markup,caption) {
+        const prefix=pollutantLabelMarkup(label), body=markup.slice(prefix.length).replace(concentrationUnitMarkup(),"");
+        return "<u>"+caption.haloMarkup(prefix,Colors.omnitrix)+"</u>"+caption.haloMarkup(body)
+             +(value===null||value===undefined?"":caption.haloMarkup(concentrationUnitMarkup(),Colors.omnitrix));
+    }
+    function forecastTimeMarkup(value,mask=false){
+        return TimeInk.periodMarkup(value,root.use24Hour,Colors.white,Colors.cyan,Colors.orange,mask)??telemetryText(value);
+    }
+    function gasIdentity(name){
+        if(name==="O₃"||name==="NO₂")return "<font color='"+Colors.red+"'>"+name.slice(0,-1)+"</font><font color='"+Colors.white+"'>"+name.slice(-1)+"</font>";
+        return "<font color='"+Colors.red+"'>"+name+"</font>";
     }
     Column{
         id:groups;width:root.width;spacing:4
@@ -148,7 +164,7 @@ Item {
                     }
                     Weather.WeatherThermalArtwork{
                         id:thermometer;objectName:"weatherNotificationThermometer";anchors.left:feelsTemp.right;anchors.verticalCenter:parent.verticalCenter
-                        width:root.iconSize*1.28;height:width;fahrenheit:root.snapshot?.feelsLikeF??null;fresh:root.weather
+                        width:root.iconSize*1.28;height:width;fahrenheit:root.snapshot?.feelsLikeF??null;fresh:root.weather;reportGlow:true
                     }
                 }
             }
@@ -157,12 +173,15 @@ Item {
             objectName:"weatherNotificationDetailGroup"
             visible:root.weather;width:parent.width;spacing:3
             WeatherReportText{
-                objectName:"weatherNotificationNextChance";visible:root.nextForecast!==null;width:parent.width
+                id:nextChanceCaption;objectName:"weatherNotificationNextChance";visible:root.nextForecast!==null;width:parent.width
                 documentSelectionValue:visible?"NEXT "+root.nextChanceLabel+" "+root.readingText(root.nextForecast.rainChance,0,"%")+" // "+root.nextChancePeriod:""
-                textFormat:Text.StyledText;text:visible?"<font color='"+Colors.blue+"'>NEXT "+root.nextChanceLabel+"</font> "+root.readingMarkup(root.nextForecast.rainChance,0,"%")+root.telemetryText(" // "+root.nextChancePeriod,"",true):""
+                readonly property string periodLead:visible?"<font color='"+Colors.blue+"'>NEXT "+root.nextChanceLabel+"</font> "+root.readingMarkup(root.nextForecast.rainChance,0,"%")+root.telemetryText(" // "+WeatherData.forecastDateLabel(root.nextForecast.date)+" ","",true):""
+                textFormat:Text.StyledText;text:visible?periodLead+root.forecastTimeMarkup(WeatherData.hourLabel(root.nextForecast.time,root.use24Hour)):""
+                glowText:visible?haloMarkup(periodLead)+root.forecastTimeMarkup(WeatherData.hourLabel(root.nextForecast.time,root.use24Hour),true):""
                 color:Colors.cyan;font.pixelSize:root.detailSize;fontSizeMode:Text.Fit;minimumPixelSize:11;elide:Text.ElideRight
             }
             WeatherDataMeter{
+                fillHashGlow:true
                 id:nextChanceTrack;objectName:"weatherNotificationNextChanceTrack"
                 visible:root.nextChanceObserved;width:parent.width;height:11
                 fraction:visible?root.nextForecast.rainChance/100:0
@@ -171,10 +190,11 @@ Item {
             WeatherReportText{
                 objectName:"weatherNotificationHumidity";x:directionArrow.visible?directionArrow.width+4:0;width:parent.width-x
                 documentSelectionValue:root.weather?"HUMIDITY "+root.readingText(root.snapshot.humidity,0,"%"):""
-                textFormat:Text.StyledText;text:root.weather?"<font color='"+Colors.blue+"'>HUMIDITY</font> "+root.readingMarkup(root.snapshot.humidity,0,"%"):""
+                textFormat:Text.StyledText;text:root.weather?"<font color='"+Colors.orange+"'>HUMIDITY</font> "+root.readingMarkup(root.snapshot.humidity,0,"%"):""
                 font.pixelSize:root.detailSize;color:Colors.cyan
             }
             WeatherDataMeter{
+                fillHashGlow:true
                 id:humidityTrack;objectName:"weatherNotificationHumidityTrack"
                 readonly property bool observed:root.weather&&root.validHumidity(root.snapshot.humidity)
                 visible:observed;width:parent.width;height:11
@@ -185,7 +205,7 @@ Item {
                 width:parent.width;spacing:4
                 WeatherReportText{
                     id:directionArrow;objectName:"weatherNotificationWindArrow";visible:root.windBearing!==null
-                    text:"↑";font.pixelSize:root.detailSize+2;color:root.aqiInk
+                    text:"↑";font.pixelSize:root.detailSize+2;color:Colors.white;glowColor:Colors.omnitrix
                     rotation:visible?root.windBearing:0;anchors.verticalCenter:parent.verticalCenter
                     Accessible.name:root.weather?"Wind from "+root.snapshot.direction:""
                 }
@@ -198,9 +218,11 @@ Item {
                         glowColor:Colors.omnitrix;glowEnabled:root.weather
                     }
                     WeatherReportText{
-                        objectName:"weatherNotificationWind"
+                        id:windReading;objectName:"weatherNotificationWind"
                         documentSelectionValue:root.weather?root.snapshot.direction+" "+root.readingText(root.snapshot.wind,0," mph"):""
                         textFormat:Text.StyledText;text:root.weather?root.telemetryText(root.snapshot.direction+" ")+root.readingMarkup(root.snapshot.wind,0," mph"):""
+                        glowText: haloMarkup(text.replace(/<font color='#[0-9a-fA-F]{6}'> mph<\/font>$/,""))
+                            +((root.snapshot?.wind===null||root.snapshot?.wind===undefined)?"":"<font color='"+Colors.omnitrix+"'> mph</font>")
                         font.pixelSize:root.detailSize;color:Colors.cyan
                     }
                 }
@@ -240,17 +262,17 @@ Item {
                 }
                 WeatherReportText{objectName:"weatherNotificationAqiStatus";width:aqiBadge.width;text:root.valid?(root.snapshot.aqi===null?"AIR QUALITY UNAVAILABLE":root.snapshot.aqiLabel||"AIR QUALITY OBSERVED"):"";font.pixelSize:root.detailSize;color:root.aqiInk;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight}
                 WeatherReportText{
-                    objectName:"weatherNotificationPM25";width:parent.width;visible:root.weather
+                    id:pm25Caption;objectName:"weatherNotificationPM25";underlinePrefix:"PM2.5";z:1;width:parent.width;visible:root.weather
                     documentSelectionValue:root.weather?root.pollutantReading("PM2.5",root.snapshot.pm25):""
                     textFormat:Text.StyledText;text:root.weather?root.pollutantMarkup("PM2.5",root.snapshot.pm25):""
-                    glowText:haloMarkup(text.replace(root.concentrationUnitMarkup(),""))+((root.snapshot?.pm25===null||root.snapshot?.pm25===undefined)?"":haloMarkup(root.concentrationUnitMarkup(),Colors.omnitrix))
+                    glowText:root.weather?root.pollutantHalo("PM2.5",root.snapshot.pm25,text,pm25Caption):""
                     font.pixelSize:root.detailSize;fontSizeMode:root.hasGasReadings?Text.Fit:Text.FixedSize;minimumPixelSize:12;color:Colors.cyan;elide:Text.ElideRight
                 }
                 WeatherReportText{
-                    objectName:"weatherNotificationPM10";width:parent.width;visible:root.weather
+                    id:pm10Caption;objectName:"weatherNotificationPM10";underlinePrefix:"PM10";z:1;width:parent.width;visible:root.weather
                     documentSelectionValue:root.weather?root.pollutantReading("PM10",root.snapshot.pm10):""
                     textFormat:Text.StyledText;text:root.weather?root.pollutantMarkup("PM10",root.snapshot.pm10):""
-                    glowText:haloMarkup(text.replace(root.concentrationUnitMarkup(),""))+((root.snapshot?.pm10===null||root.snapshot?.pm10===undefined)?"":haloMarkup(root.concentrationUnitMarkup(),Colors.omnitrix))
+                    glowText:root.weather?root.pollutantHalo("PM10",root.snapshot.pm10,text,pm10Caption):""
                     font.pixelSize:root.detailSize;fontSizeMode:root.hasGasReadings?Text.Fit:Text.FixedSize;minimumPixelSize:12;color:Colors.cyan;elide:Text.ElideRight
                 }
                 WeatherReportText{width:parent.width;visible:root.weather;documentSelectionValue:"AQI LAST AVAILABLE // SEPARATE OBSERVATION";textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:root.compact?10:11;color:Colors.cyan;wrapMode:Text.WordWrap}
@@ -272,9 +294,10 @@ Item {
                     model:root.gases
                     WeatherReportText{
                         required property var modelData;required property int index
-                        objectName:"weatherNotificationGas_"+index;width:gasColumn.width
+                        id:gasCaption;objectName:"weatherNotificationGas_"+index;width:gasColumn.width
                         documentSelectionValue:modelData.name+" "+root.readingText(modelData.value,1,"")
-                        textFormat:Text.StyledText;text:"<font color='"+Colors.red+"'>"+modelData.name+"</font> "+root.telemetryText(root.readingText(modelData.value,1,""))
+                        textFormat:Text.StyledText;text:root.gasIdentity(modelData.name)+" "+root.telemetryText(root.readingText(modelData.value,1,""))
+                        glowText:haloMarkup(root.gasIdentity(modelData.name),Colors.red)+" "+haloMarkup(root.telemetryText(root.readingText(modelData.value,1,"")))
                         font.pixelSize:root.detailSize;fontSizeMode:Text.Fit;minimumPixelSize:12;color:Colors.cyan;elide:Text.ElideRight
                     }
                 }
@@ -306,7 +329,7 @@ Item {
                         Column{
                             anchors.fill:parent;anchors.margins:3;spacing:root.hasForecastAqi?0:1
                             WeatherReportText{objectName:"weatherForecastDate_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:WeatherData.forecastDateLabel(modelData.date);textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue,"",true);font.pixelSize:11;color:Colors.cyan;elide:Text.ElideRight}
-                            WeatherReportText{objectName:"weatherForecastTime_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:WeatherData.hourLabel(modelData.time,root.use24Hour);textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:11;fontSizeMode:Text.Fit;minimumPixelSize:8;color:Colors.cyan;elide:Text.ElideRight}
+                            WeatherReportText{objectName:"weatherForecastTime_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:WeatherData.hourLabel(modelData.time,root.use24Hour);textFormat:Text.StyledText;text:root.forecastTimeMarkup(documentSelectionValue);glowText:root.forecastTimeMarkup(documentSelectionValue,true);font.pixelSize:11;fontSizeMode:Text.Fit;minimumPixelSize:8;color:root.use24Hour?Colors.orange:Colors.cyan;elide:Text.ElideRight}
                             Item{
                                 anchors.horizontalCenter:parent.horizontalCenter;width:Math.min(36,parent.width-2);height:width
                                 WeatherCandidateArtwork{id:forecastArt;objectName:"weatherForecastCondition_"+index;anchors.fill:parent;conditionState:forecastCard.forecastState;reading:modelData;cycle:forecastCard.cycle;legacyMode:forecastCard.artworkMode}
@@ -318,6 +341,7 @@ Item {
                                 width:parent.width;height:root.hasForecastRainChance?11:0
                                 visible:root.hasForecastRainChance
                                 WeatherDataMeter{
+                                    fillHashGlow:true
                                     objectName:"weatherForecastRainTrack_"+index
                                     visible:root.validHumidity(modelData.rainChance)
                                     anchors.left:parent.left;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
@@ -330,6 +354,7 @@ Item {
                                 width:parent.width;height:root.hasForecastHumidity?11:0
                                 visible:root.hasForecastHumidity
                                 WeatherDataMeter{
+                                    fillHashGlow:true
                                     id:forecastHumidityTrack;objectName:"weatherForecastHumidityTrack_"+index
                                     visible:root.validHumidity(modelData.humidity)
                                     anchors.left:parent.left;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter

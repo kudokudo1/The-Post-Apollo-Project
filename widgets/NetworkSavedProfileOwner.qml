@@ -8,6 +8,8 @@ Item {
     property var transport:null // synthetic isolated fixture only
     property var pending:null
     property var profiles:[]
+    property var trashedProfiles:[]
+    property int trashMissingCount:0
     property var devices:[]
     property var vpnProfiles:[]
     property var firewallZones:[]
@@ -29,6 +31,7 @@ Item {
         else worker.running=true
         return true
     }
+    function readTrash(){return submit({action:"list-trash"})}
     function read(type){return submit({action:"list",type:type})}
     function readProxy(row){return !!row&&submit({action:"read-proxy",owner:row.owner,path:row.path,id:row.id,version:row.version})}
     function edit(row,draft){return submit({action:"edit",owner:row.owner,path:row.path,id:row.id,version:row.version,draft:draft})}
@@ -37,6 +40,9 @@ Item {
     function disconnect(row){return submit({action:"disconnect",owner:row.owner,path:row.path,id:row.id,version:row.version,confirmed:true})}
     function activate(row,device){return submit({action:"activate",owner:row.owner,path:row.path,id:row.id,version:row.version,device:device})}
     function createHidden(ssid,security,password,connect,device){return submit({action:"create-hidden",owner:ownerToken,device:device,ssid:ssid,security:security,password:password,connect:connect})}
+    function trash(row){return !!row&&submit({action:"trash",owner:row.owner,path:row.path,id:row.id,version:row.version,confirmed:true})}
+    function restore(row){return !!row&&submit({action:"restore",owner:row.owner,path:row.path,id:row.id,version:row.version,confirmed:true})}
+    function burnTrashed(row){return !!row&&submit({action:"burn-trashed",owner:row.owner,path:row.path,id:row.id,version:row.version,confirmed:true})}
     function remove(row){return submit({action:"delete",owner:row.owner,path:row.path,id:row.id,version:row.version,confirmed:true})}
     function finish(result){
         if(!pending)return
@@ -44,15 +50,25 @@ Item {
         deadline.stop();pending=null
         const ok=result?.ok===true&&(request.action!=="read-proxy"||(result.proxyDetails?.id===request.id&&result.proxyDetails?.version===request.version))
             &&(request.action!=="enterprise"||(result.profile?.id===request.id&&result.profile?.owner===request.owner&&result.profile?.path===request.path&&typeof result.profile?.version==="string"&&result.profile.version!==request.version))
+            &&(!["trash","restore"].includes(request.action)||(result.profile?.id===request.id&&result.profile?.owner===request.owner&&result.profile?.path===request.path&&typeof result.profile?.version==="string"&&(result.profile.version!==request.version||request.action==="restore"&&result.reconciled===true)&&(request.action==="trash"?result.profile.trashState==="TRASHED":!result.profile.trashState)))
+            &&(request.action!=="burn-trashed"||result.id===request.id)
         notice=typeof result?.notice==="string"?result.notice:(ok?"SAVED PROFILES LOADED":"OUTCOME UNKNOWN // REFRESH")
         if(ok&&request.action==="list"&&Array.isArray(result.profiles)){
-            profiles=result.profiles;devices=result.devices??[];vpnProfiles=result.vpnProfiles??[];firewallZones=result.firewallZones??[];ownerToken=result.owner??"";outcomeUnknown=false
+            profiles=result.profiles;trashedProfiles=result.trashedProfiles??[];trashMissingCount=result.trashMissingCount??0;devices=result.devices??[];vpnProfiles=result.vpnProfiles??[];firewallZones=result.firewallZones??[];ownerToken=result.owner??"";outcomeUnknown=false
+        }else if(ok&&request.action==="list-trash"&&Array.isArray(result.trashedProfiles)){
+            trashedProfiles=result.trashedProfiles;trashMissingCount=result.trashMissingCount??0;ownerToken=result.owner??"";outcomeUnknown=false
         }else if(ok&&request.action==="read-proxy"){
             outcomeUnknown=false // source is a transient explicit result, never cached in profiles
         }else if(ok&&request.action==="create-hidden"&&typeof result.profile?.id==="string"){
             profiles=profiles.concat([result.profile])
         }else if(ok&&["edit","activate","disconnect","password","enterprise"].includes(request.action)&&result.profile?.id===request.id){
             profiles=profiles.map(row=>row.id===request.id?result.profile:row)
+        }else if(ok&&request.action==="trash"&&result.profile?.id===request.id&&result.profile?.trashState==="TRASHED"){
+            profiles=profiles.filter(row=>row.id!==request.id);trashedProfiles=trashedProfiles.filter(row=>row.id!==request.id).concat([result.profile]);outcomeUnknown=false
+        }else if(ok&&request.action==="restore"&&result.profile?.id===request.id&&!result.profile?.trashState){
+            trashedProfiles=trashedProfiles.filter(row=>row.id!==request.id);profiles=profiles.filter(row=>row.id!==request.id).concat([result.profile]);outcomeUnknown=false
+        }else if(ok&&request.action==="burn-trashed"&&result.id===request.id){
+            trashedProfiles=trashedProfiles.filter(row=>row.id!==request.id);outcomeUnknown=false
         }else if(ok&&request.action==="delete"&&result.id===request.id){
             profiles=profiles.filter(row=>row.id!==request.id)
         }else{

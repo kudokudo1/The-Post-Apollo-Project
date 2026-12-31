@@ -10,6 +10,7 @@ Rectangle {
     property color borderColor: Colors.cyan
     property color trackColor: "transparent"
     property color glowColor: "transparent"
+    property bool fillHashGlow:false
     property string fillObjectName: ""
     readonly property real normalizedFraction: Number.isFinite(fraction) ? Math.max(0,Math.min(1,fraction)) : 0
     readonly property int inset: height>=9 ? 3 : 2
@@ -41,6 +42,16 @@ Rectangle {
                 Rectangle{x:-parent.distance;y:0;width:1;height:parent.height;color:meter.glowColor;opacity:parent.modelData}
                 Rectangle{x:parent.width+parent.distance-1;y:0;width:1;height:parent.height;color:meter.glowColor;opacity:parent.modelData}
             }
+        }
+    }
+    // A fill-only hash is clipped to the interior; the surrounding inset
+    // remains transparent and no halo appears for a zero reading.
+    Item {
+        x:meter.inset;y:meter.inset;width:meter.interiorWidth;height:meter.interiorHeight;clip:true;z:-.5
+        Loader{
+            width:fill.width;height:fill.height
+            active:meter.fillHashGlow && meter.visible && fill.width>0 && fill.height>0 && GraphicsInfo.api!==GraphicsInfo.Software
+            sourceComponent:ArtworkHashGlow { safeSource:fill }
         }
     }
     Rectangle {

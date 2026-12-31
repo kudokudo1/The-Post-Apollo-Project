@@ -7,6 +7,18 @@ GohuText {
     id:root
     property bool glowEnabled:true
     property color glowColor:halo(color)
+    property string underlinePrefix:""
+    // Keep the label glyphs shaped normally. A distinct white underline
+    // uses the same actual fitted font metrics; the mask owns its glow.
+    FontMetrics {id:underlineMetrics;font.family:root.font.family;font.pixelSize:root.fontInfo.pixelSize>0?root.fontInfo.pixelSize:root.font.pixelSize; font.weight:root.font.weight}
+    TextMetrics {id:underlineWidth;font:underlineMetrics.font;text:root.underlinePrefix}
+    Rectangle {
+        objectName:"weatherReportNotationUnderline"
+        visible:root.underlinePrefix.length>0&&root.visible
+        width:Math.min(root.width,underlineWidth.advanceWidth);height:1
+        x:0;y:Math.round(root.baselineOffset+underlineMetrics.underlinePosition)
+        color:Colors.white
+    }
     property string glowText: textFormat===Text.StyledText ? haloMarkup(text) : text
     function halo(ink) {
         return ink===Colors.white?Colors.cyan:ink===Colors.green?Colors.omnitrix:ink===Colors.yellow?Colors.orange:ink;

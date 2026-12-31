@@ -22,7 +22,11 @@ Item {
     property var selected:null
     readonly property var profileName:profileType==="wifi"?wifiProfileName:otherProfileName
     property bool autoconnect:true
+    readonly property bool priorityAvailable:!!selected&&autoconnect&&!owner.busy&&!owner.outcomeUnknown&&!pendingDelete
     property var pendingDelete:null
+    property var pendingSave:null
+    property string savedReceiptKey:""
+    onDirtyChanged:if(dirty)savedReceiptKey=""
     readonly property bool confirmDelete:gearBurn.burnArmedState
     function deleteKey(row){return row?JSON.stringify([row.owner,row.path,row.id,row.version]):""}
     function clearDelete(){gearBurn.cancelBurn()}
@@ -46,13 +50,13 @@ Item {
     property var touchedIp:({ipv4:false,ipv6:false})
     signal leave()
     function select(row,resetTab=true){
-        selected=row;if(resetTab)currentTab="general";extraDraft={};vpnWanted=row.general?.vpnEnabled===true;profileName.text=row.name;autoconnect=row.autoconnect;priority.text=String(row.priority);
+        selected=row;savedReceiptKey="";if(resetTab)currentTab="general";extraDraft={};vpnWanted=row.general?.vpnEnabled===true;profileName.text=row.name;autoconnect=row.autoconnect;priority.text=String(row.priority);
         ip4.load(row.ipv4);ip6.load(row.ipv6)
         clearDelete();confirmActivate=false;confirmDisconnect=false;changingPassword=false;selectedDevice=readyDevices.length===1?readyDevices[0].path:"";dirty=false;touchedIp={ipv4:false,ipv6:false};editScroll.contentY=0
     }
     function refresh(){
         if(owner.busy)return
-        selected=null;extraDraft={};dirty=false;clearDelete();creatingHidden=false;owner.read(profileType)
+        selected=null;savedReceiptKey="";extraDraft={};dirty=false;clearDelete();creatingHidden=false;owner.read(profileType)
     }
     function draft(){
         if(!extraValid())return null;
@@ -64,12 +68,17 @@ Item {
         for(const key of Object.keys(extraDraft))d[key]=extraDraft[key];
         return d
     }
-    function save(){const d=draft();if(selected&&d&&!owner.busy&&!owner.outcomeUnknown)owner.edit(selected,d)}
+    function save(){const d=draft();if(!selected||!dirty||!d||owner.busy||owner.outcomeUnknown||enterpriseSettings.dirty||pendingSave)return;const row=selected;savedReceiptKey="";pendingSave={key:deleteKey(row),id:row.id,owner:row.owner,path:row.path,version:row.version};if(!owner.edit(row,d))pendingSave=null;}
     Component.onCompleted:refresh()
     Connections{
         target:pane.owner
         function onSettled(ok,result,action){
             if(action==="delete"&&pane.pendingDelete){const q=pane.pendingDelete,exact=ok&&result?.id===q.row.id;gearBurn.finishBurn(q.key,q.token,exact,pane.owner.notice);if(!exact)pane.pendingDelete=null;return;}
+            if(action==="edit"&&pane.pendingSave){
+                const q=pane.pendingSave,p=result?.profile;pane.pendingSave=null;
+                if(ok&&pane.deleteKey(pane.selected)===q.key&&p?.id===q.id&&p.owner===q.owner&&p.path===q.path&&typeof p.version==="string"&&p.version!==q.version){pane.select(p,false);pane.savedReceiptKey=pane.deleteKey(p);}
+                return;
+            }
             if(!ok)return
             if(action==="list"&&pane.context&&!pane.trashMode){const rows=pane.filteredProfiles();const active=rows.filter(r=>r.active);if(rows.length===1)pane.select(rows[0]);else if(active.length===1)pane.select(active[0]);}
             else if(action==="create-hidden"&&result.profile){pane.creatingHidden=false;pane.select(result.profile)}
@@ -131,7 +140,7 @@ Item {
             id:editScroll;objectName:"networkProfileEditor";anchors.fill:parent;anchors.rightMargin:editBar.reservedExtent
             visible:!pane.trashMode&&!!pane.selected&&!pane.creatingHidden;clip:true;contentWidth:width;contentHeight:editBody.implicitHeight;boundsBehavior:Flickable.StopAtBounds
             Column{
-                id:editBody;width:editScroll.width;spacing:5;enabled:!pane.pendingDelete
+                id:editBody;width:editScroll.width;spacing:5;enabled:!pane.pendingDelete&&!pane.pendingSave
                 NetworkHashText{visible:pane.profileType!=="wifi";width:parent.width;literalText:true;text:pane.selected?.name??"";textFormat:Text.PlainText;elide:Text.ElideRight;font.pixelSize:13;color:Colors.white}
                 ProfileField{id:wifiProfileName;objectName:"networkWifiProfileHeaderName";visible:pane.profileType==="wifi";width:parent.width;caption:"Profile name";maximumLength:128;headerStyle:true;onEdited:pane.dirty=true}
                 NetworkHashText{objectName:"networkProfileSsidCaption";visible:pane.selected?.type==="wifi";width:parent.width;literalValues:[pane.selected?.ssid??""];text:"SSID // "+(pane.selected?.ssid??"");textFormat:Text.PlainText;font.pixelSize:10;color:Colors.cyan;elide:Text.ElideRight}
@@ -141,10 +150,11 @@ Item {
                     NetworkHashText{width:parent.width;telemetry:true;text:(pane.selected?.active?"ACTIVE • CHANGES APPLY NEXT CONNECTION":"SAVED PROFILE")+(pane.selected?.hidden?" • HIDDEN SSID":"");font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
                     ProfileToggle{objectName:"networkProfileAutoconnect";width:parent.width;caption:"Connect automatically";checked:pane.autoconnect;enabled:!pane.owner.busy;onToggled:{pane.autoconnect=!pane.autoconnect;pane.dirty=true}}
                     Row{
-                        width:parent.width;spacing:3
+                        id:priorityRow
+                        width:parent.width;spacing:3;enabled:pane.priorityAvailable;opacity:enabled?1:.45
                         ProfileField{id:priority;objectName:"networkProfilePriority";width:Math.max(40,parent.width-68);caption:"AUTOCONNECT PRIORITY (-999 … 999)";maximumLength:4;onEdited:pane.dirty=true}
-                        ResizeButton{objectName:"networkPriorityDown";width:30;height:27;y:priority.height-height;direction:"down";decreaseAccentColor:Colors.yellow;increaseAccentColor:Colors.magenta;contentPadding:3;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;Accessible.name:"Decrease autoconnect priority";hoverForegroundColor:Colors.orange;hoverBorderColor:Colors.orange;selectedForegroundColor:Colors.orange;selectedBorderColor:Colors.orange;keyboardSelectedForegroundColor:Colors.orange;keyboardSelectedBorderColor:Colors.orange;onResizeRequested:{priority.text=String(Math.max(-999,(Number(priority.text)||0)-1));pane.dirty=true}}
-                        ResizeButton{objectName:"networkPriorityUp";width:30;height:27;y:priority.height-height;direction:"up";decreaseAccentColor:Colors.yellow;increaseAccentColor:Colors.magenta;contentPadding:3;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;Accessible.name:"Increase autoconnect priority";onResizeRequested:{priority.text=String(Math.min(999,(Number(priority.text)||0)+1));pane.dirty=true}}
+                        ResizeButton{objectName:"networkPriorityDown";available:pane.priorityAvailable;width:30;height:27;y:priority.height-height;direction:"down";decreaseAccentColor:Colors.yellow;increaseAccentColor:Colors.magenta;contentPadding:3;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;Accessible.name:"Decrease autoconnect priority";hoverForegroundColor:Colors.orange;hoverBorderColor:Colors.orange;selectedForegroundColor:Colors.orange;selectedBorderColor:Colors.orange;keyboardSelectedForegroundColor:Colors.orange;keyboardSelectedBorderColor:Colors.orange;onResizeRequested:{if(!pane.priorityAvailable)return;priority.text=String(Math.max(-999,(Number(priority.text)||0)-1));pane.dirty=true}}
+                        ResizeButton{objectName:"networkPriorityUp";available:pane.priorityAvailable;width:30;height:27;y:priority.height-height;direction:"up";decreaseAccentColor:Colors.yellow;increaseAccentColor:Colors.magenta;contentPadding:3;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;Accessible.name:"Increase autoconnect priority";onResizeRequested:{if(!pane.priorityAvailable)return;priority.text=String(Math.min(999,(Number(priority.text)||0)+1));pane.dirty=true}}
                     }
                     ProfileToggle{objectName:"networkProfileAllUsers";width:parent.width;caption:"All users may connect";checked:pane.option("general","allUsers",false);enabled:pane.selected?.general?.allUsersEditable===true;onToggled:{pane.patch("general","allUsers",!checked);pane.patch("general","confirmAllUsers",true)}}
                     ProfileToggle{objectName:"networkProfileAutoVpn";width:parent.width;caption:"Automatically connect to VPN";checked:pane.vpnWanted;enabled:pane.selected?.general?.vpnEditable===true&&(pane.vpnChoices.length>1||checked);onToggled:{pane.vpnWanted=!pane.vpnWanted;if(!pane.vpnWanted){pane.patch("general","vpnId","");pane.patch("general","confirmVpn",true)}else pane.dirty=true;}}
@@ -192,8 +202,6 @@ Item {
                     IpEditor{id:ip6;objectName:"networkProfileIpv6";width:parent.width;family:6;onEdited:{pane.touchedIp=Object.assign({},pane.touchedIp,{ipv6:true});pane.dirty=true}}
                     IpOptions{width:parent.width;group:"ipv6Options"}
                 }
-                ModeButton{objectName:"networkProfileSave";width:parent.width;height:30;textOnly:true;bordered:true;labelText:"SAVE PROFILE";
-                    interactive:pane.dirty&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&pane.draft()!==null&&!enterpriseSettings.dirty;opacity:interactive?1:.45;onTriggered:pane.save()}
                 NetworkHashText{visible:pane.selected?.type==="wifi"&&!pane.selected?.active;width:parent.width;text:"CONNECT ON ADAPTER";font.pixelSize:9;color:Colors.cyan}
                 Repeater{
                     model:pane.selected?.type==="wifi"&&!pane.selected?.active?pane.readyDevices:[]
@@ -210,6 +218,10 @@ Item {
                     onTriggered:if(pane.confirmDisconnect)pane.owner.disconnect(pane.selected);else pane.confirmDisconnect=true}
                 Row{
                     width:parent.width;height:30;spacing:4
+                    SaveButton{objectName:"networkProfileSave";width:32;height:30
+                        saved:!pane.dirty&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.pendingSave&&pane.savedReceiptKey!==""&&pane.savedReceiptKey===pane.deleteKey(pane.selected)
+                        available:pane.dirty&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.pendingSave&&pane.draft()!==null&&!enterpriseSettings.dirty
+                        Accessible.name:saved?"Saved profile":"Save profile";onSaveRequested:pane.save()}
                     NetworkProfileTrashButton{objectName:"networkProfileTrash";width:32;height:30;available:!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty&&!pane.confirmDelete;onClicked:pane.owner.trash(pane.selected)}
                     BurnButton{id:gearBurn;objectName:"networkProfileDelete";width:32;height:30
                         available:!!pane.pendingDelete||!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty
@@ -217,7 +229,7 @@ Item {
                         Accessible.name:burnArmedState?"Confirm forget exact saved profile":"Forget saved profile"
                         onBurnCommitRequested:(key,token)=>pane.deleteClick(key,token)
                         onBurnStateChanged:if(burnState==="idle"&&pane.pendingDelete)pane.finishDeleteDisplay()}
-                    NetworkHashText{width:Math.max(0,parent.width-72);height:parent.height;verticalAlignment:Text.AlignVCenter;visible:gearBurn.burnState!=="idle"||pane.selected?.active===true;text:pane.selected?.active?"DISCONNECT BEFORE FORGETTING":gearBurn.burnNotice;color:Colors.red;font.pixelSize:9;wrapMode:Text.Wrap}
+                    NetworkHashText{width:Math.max(0,parent.width-108);height:parent.height;verticalAlignment:Text.AlignVCenter;visible:gearBurn.burnState!=="idle"||pane.selected?.active===true;text:pane.selected?.active?"DISCONNECT BEFORE FORGETTING":gearBurn.burnNotice;color:Colors.red;font.pixelSize:9;wrapMode:Text.Wrap}
                 }
                 ActionButton{objectName:"networkProfileDeleteCancel";visible:pane.confirmDelete;width:parent.width;height:28;label:"CANCEL";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onTriggered:pane.clearDelete()}
 

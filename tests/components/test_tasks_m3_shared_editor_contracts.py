@@ -155,8 +155,8 @@ for method in ("addTask(", "renameTask(", "setTaskDone(", "removeTask("):
 assert "todoStore.removeTask(task.id, true)" in EDITOR
 assert 'confirmDeleteId === modelData.id' in EDITOR
 # The task-row destructive control uses the canonical Burn artwork,
-# with the original guarded YES/NO confirmation flow unchanged.
-assert 'confirmationLabel: todoEntry.awaitingDelete ? "YES" : ""' in EDITOR
+# with the guarded canonical same-icon two-click and owner receipt.
+assert "onBurnCommitRequested:" in EDITOR and "finishPendingBurn(" in EDITOR
 assert "BurnButton {" in EDITOR
 assert 'label: todoEntry.awaitingDelete ? "NO" : "⊹\\u200A࣪✎˖"' in EDITOR
 assert 'labelPixelSize: todoEntry.awaitingDelete ? 10 : 12' in EDITOR
@@ -174,11 +174,11 @@ assert 'width: Math.max(24, actions.width - 23 - 32 - 26' in EDITOR
 assert 'width: 32' in EDITOR
 assert 'width: 26' in EDITOR
 assert 'height: parent.height' in EDITOR
-assert 'confirmationLabel: todoEntry.awaitingDelete ? "YES" : ""' in EDITOR
+assert "onBurnCommitRequested:" in EDITOR and "finishPendingBurn(" in EDITOR
 assert "destructive: true" in (ROOT / "components/BurnButton.qml").read_text()
 assert "accentColor: Colors.red" in (ROOT / "components/BurnButton.qml").read_text()
-assert 'todoMini.requestDelete(todoEntry.modelData);' in EDITOR
-assert 'todoMini.confirmDelete(todoEntry.modelData);' in EDITOR
+assert 'onBurnArmed:key=>todoMini.requestDelete(todoEntry.modelData)' in EDITOR
+assert 'todoMini.confirmDelete(todoEntry.modelData,taskBurn,key,token)' in EDITOR
 assert 'label: todoEntry.awaitingDelete ? "YES" : "DEL"' not in EDITOR
 assert "onTodoSnapshotChanged:" in EDITOR
 assert 'storeState === "saving"' in EDITOR

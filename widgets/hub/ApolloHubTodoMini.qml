@@ -22,6 +22,12 @@ Item {
     property string editingTaskId: ""
     property string savedAddDraft: ""
     property string confirmDeleteId: ""
+    property var pendingBurn: null
+    function finishPendingBurn(ok,reason){
+        const receipt=pendingBurn;pendingBurn=null;
+        if(receipt&&receipt.button)receipt.button.finishBurn(receipt.key,receipt.token,ok,reason);
+        if(receipt&&!ok)feedback=reason;
+    }
     property string pendingWriteKind: ""
     // Selection is owned by the standalone details pane; the compact tile
     // does not independently select or overwrite a dirty detail draft.
@@ -109,17 +115,21 @@ Item {
                 entryInput.text = savedAddDraft;
                 savedAddDraft = "";
             }
-            if (pendingWriteKind === "remove")
+            if (pendingWriteKind === "remove") {
+                const absent=pendingBurn && !(todoSnapshot.items||[]).some(row=>String(row.id)===pendingBurn.id);
+                finishPendingBurn(!!absent,absent?"":"REMOVAL NOT VERIFIED");
                 confirmDeleteId = "";
+            }
             const doneConfirmed = pendingWriteKind !== "done"
                 || (todoSnapshot.items || []).some(row =>
                     String(row.id) === pendingDoneId && row.done === pendingDoneValue);
             pendingDoneId = "";
             pendingWriteKind = "";
-            feedback = doneConfirmed ? "" : "COMPLETION NOT VERIFIED";
+            if(!feedback.length||!doneConfirmed)feedback = doneConfirmed ? "" : "COMPLETION NOT VERIFIED";
         } else if (observedState === "error" || observedState === "unsupported") {
             // Keep unsaved input and any confirmation on disk failure.
             // The retained authoritative row replaces speculative feedback.
+            if(pendingWriteKind==="remove")finishPendingBurn(false,"SAVE NOT VERIFIED // RECHECK TASK");
             pendingDoneId = "";
             pendingWriteKind = "";
         }
@@ -160,13 +170,14 @@ Item {
                 entryInput.text = savedAddDraft;
                 savedAddDraft = "";
             }
-            if (kind === "remove") confirmDeleteId = "";
+            if (kind === "remove") {finishPendingBurn(!!pendingBurn&&!(todoSnapshot.items||[]).some(row=>String(row.id)===pendingBurn.id),"REMOVAL NOT VERIFIED");confirmDeleteId = "";}
             pendingWriteKind = "";
             feedback = "";
         } else if (result.effect === "KEEP_DRAFT_FINAL") {
             // Failed/uncertain result must never erase text or delete choice.
             pendingWriteKind = "";
             feedback = "SAVE NOT VERIFIED // DRAFT KEPT";
+            if(pendingBurn)finishPendingBurn(false,feedback);
         }
     }
 
@@ -257,22 +268,27 @@ Item {
         feedback = "";
     }
 
-    function confirmDelete(task) {
-        if (!writable || !task || confirmDeleteId !== task.id)
-            return;
+    function taskBurnKey(task){return task?JSON.stringify([String(task.id),String(task.title||""),task.done===true,String(task.projectId||""),String(task.updatedAt||""),String(task.revision||"")]):"";}
+    function confirmDelete(task,button,key,token) {
+        if (!writable || !task || confirmDeleteId !== String(task.id) || !button || key!==button.burnTargetKey)
+            return false;
+        const current=entries.find(row=>String(row.id)===String(task.id));
+        if(!current||taskBurnKey(current)!==key)return false;
+        pendingBurn={button:button,key:key,token:token,id:String(task.id)};
         if (ticketUiEnabled) {
             if (!requestSaveTicket("remove","removeTask",
                     {id:task.id,confirmed:true},
                     {taskId:task.id,deleteConfirmed:true}))
-                feedback = "TICKET NOT ADMITTED // DRAFT KEPT";
-            return;
+                {feedback = "TICKET NOT ADMITTED // DRAFT KEPT";finishPendingBurn(false,feedback);return false;}
+            return true;
         }
         pendingWriteKind = "remove";
         // Backend refuses deletion without this explicit confirmed=true.
         if (!todoStore.removeTask(task.id, true)) {
             pendingWriteKind = "";
-            feedback = "ACTION REJECTED";
+            feedback = "ACTION REJECTED";finishPendingBurn(false,feedback);return false;
         }
+        return true;
     }
 
     // One right-hand control rail: RELOAD directly over ADD/SAVE, equal
@@ -528,8 +544,7 @@ Item {
                         color: todoEntry.selected ? Colors.magenta : Colors.white
                         opacity: todoEntry.displayedDone && !todoEntry.selected ? 0.6 : 1.0
                         elide: Text.ElideRight
-                        text: todoEntry.awaitingDelete
-                              ? "DELETE THIS TASK?" : todoEntry.modelData.title
+                        text: todoEntry.modelData.title
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -601,21 +616,18 @@ Item {
                     }
                 }
                 BurnButton {
-                                    legacyOwnerConfirmation:true
+                                    id:taskBurn
                     objectName: "taskBurnButton_" + todoEntry.modelData.id
                     width: 26
                     height: parent.height
                     trackLabelGlowLocally: true
-                    softGlowEnabled: false
-                    confirmationLabel: todoEntry.awaitingDelete ? "YES" : ""
-                    Accessible.name: todoEntry.awaitingDelete ? "Confirm task deletion" : "Delete task"
-                    available: todoMini.writable
-                    onLeftClicked: {
-                        if (todoEntry.awaitingDelete)
-                            todoMini.confirmDelete(todoEntry.modelData);
-                        else
-                            todoMini.requestDelete(todoEntry.modelData);
-                    }
+                    burnTargetKey:todoMini.taskBurnKey(todoEntry.modelData)
+                    Accessible.name:"Delete task"
+                    available:todoMini.writable
+                    onBurnArmed:key=>todoMini.requestDelete(todoEntry.modelData)
+                    onBurnCommitRequested:(key,token)=>{if(!todoMini.confirmDelete(todoEntry.modelData,taskBurn,key,token))taskBurn.finishBurn(key,token,false,"TASK CHANGED // RECHECK")}
+                    onBurnStateChanged:if(burnState==="idle"&&todoEntry.awaitingDelete)todoMini.confirmDeleteId=""
+                    Connections{target:todoMini;function onConfirmDeleteIdChanged(){if(!todoEntry.awaitingDelete&&taskBurn.burnArmedState)taskBurn.cancelBurn()}}
                 }
             }
         }

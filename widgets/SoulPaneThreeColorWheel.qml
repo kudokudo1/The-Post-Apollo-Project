@@ -13,7 +13,7 @@ Item {
     readonly property var activeBoard:guideViewport?.doc?.selectedBoard??null
     readonly property bool cmyk:activeBoard?.metadata?.colorExpression==="CMYK"
     readonly property string boardScope:activeBoard?.id??""
-    readonly property var backdropHole:wheel.visible?({x:wheel.x,y:wheel.y,width:wheel.width,height:wheel.height,ellipse:true}):null
+    readonly property var backdropHole:wheel.visible?({x:0,y:wheel.y,width:root.width,height:wheel.height,ellipse:false}):null
     clip:true
     readonly property int gap:2
     readonly property real buttonSize:Math.max(0,Math.min(24,(width-gap)/2))
@@ -28,13 +28,12 @@ Item {
     readonly property int footerInset:sharedFooter?38:0
     readonly property real footerHeight:Math.max(0,sharedFooter?Math.max(swatchHeight,(showRail?railHeight+gap:0)+readoutHeight+(showReadout?1:0)):(showRail?railHeight+gap:0)+readoutHeight+(showReadout?1:0)+swatchHeight)
 
-    // A light translucent well belongs only to Soul's wheel. It leaves
-    // the desktop/chassis visible through all unpainted picker space.
-    Rectangle {
+    // The entire rectangular picker well, including the margins around
+    // the wheel, sits at the same backing depth as the workspace.
+    SoulWorkspaceRecess {
         objectName:"soulPane3WheelWell"
-        anchors.fill:wheel
-        radius:width/2
-        color:Qt.alpha(Colors.white,.08)
+        anchors.left:parent.left;anchors.right:parent.right;anchors.top:wheel.top
+        height:wheel.height
         visible:wheel.visible
         enabled:false
     }

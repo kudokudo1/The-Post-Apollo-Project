@@ -36,19 +36,20 @@ ShellRoot{
         const button=h.get("soulLayoutPaneVisibility"),v=h.get("soulLayoutEditorViewport");v.reveal(button);
         if(!h.check(button.labelText==="SHOW PANE"&&h.click(button)&&d.paneVisible(8)&&d.fixedPaneExtent(3)===210,"actual P8 SHOW PANE preserves custom P3"))return;
         w.settingsOpen=false;h.step++;return;}
-      if(h.step===3){
+      if(h.step===3||h.step===6){
         const wheel=h.get("soulPane3HsvWheel"),list=h.get("soulPane6ListBackground"),well=h.get("soulPane3WheelWell");
         if(!wheel||!list||!well)return;
-        if(!h.check(frame.fillCutouts.length===2&&frame.fillCutouts.some(v=>v.ellipse)&&frame.fillCutouts.some(v=>!v.ellipse)&&h.get("soulPane7BrushSizes")&&h.get("soulPane8BrushPreview"),"actual active wells and both recovered panes "+JSON.stringify(frame.fillCutouts)))return;
-        const gap=h.position(wheel,wheel.centerX+wheel.outerRadius*.765,wheel.centerY,frame),empty=h.position(list,list.width/2,list.height-8,frame),normal=h.position(h.get("soulNumberedPane_3"),2,2,frame);
-        console.info("SOUL_BACKDROP_SAMPLES",JSON.stringify({wheel:gap,list:empty,normal:normal}));
-        h.capture(frame,"soul-pane-backdrop");return;
+        if(!h.check(frame.fillCutouts.length===0&&w.workspaceBody.backdropCutouts.length===2&&w.workspaceBody.backdropCutouts.every(v=>!v.ellipse)&&well.width===wheel.parent.width&&well.height===wheel.height&&h.get("soulPane7BrushSizes")&&h.get("soulPane8BrushPreview"),"actual active wells and both recovered panes "+JSON.stringify(frame.fillCutouts)))return;
+        const gap=h.position(well,2,2,frame),far=h.position(well,well.width-3,2,frame),empty=h.position(list,list.width/2,list.height-8,frame),normal=h.position(h.get("soulNumberedPane_3"),2,2,frame),workspace=h.position(h.get("soulCentralWorkspaceBacking"),60,100,frame);
+        console.info("SOUL_BACKDROP_SAMPLES",JSON.stringify({wheel:gap,wheelFar:far,list:empty,normal:normal,workspace:workspace}));
+        h.capture(frame,h.step===3?"soul-pane-backdrop":"soul-pane-backdrop-compact");return;
       }
-      if(h.step===4){
-        h.capture(frame.fillSource,"soul-pane-base-fill");return;
+      if(h.step===4||h.step===7){
+        h.capture(frame.fillSource,h.step===4?"soul-pane-base-fill":"soul-pane-base-fill-compact");return;
       }
-      if(h.step===5){d.setPaneMode(3,2);d.setPaneMode(6,2);h.step++;return;}
-      if(h.step===6){if(!h.check(frame.fillCutouts.length===0,"switching active modes removes stale cutouts"))return;
+      if(h.step===5){d.setExtent("left-inner",120);d.setExtent("right-inner",155);d.setPaneExtent(3,175);h.step++;return;}
+      if(h.step===8){d.setPaneMode(3,2);d.setPaneMode(6,2);h.step++;return;}
+      if(h.step===9){if(!h.check(w.workspaceBody.backdropCutouts.length===0,"switching active modes removes stale cutouts"))return;
         console.info("SOUL_BACKDROP_PASS");Qt.quit();}
     }}
 }

@@ -465,7 +465,7 @@ Item{
         readonly property string mode:root.draft.pane6ListScrollbarMode
         readonly property bool overflow:list.contentHeight>list.height+.1
         readonly property bool reserve:mode!=="overflow"||overflow
-        Rectangle{objectName:"soulPane6ListBackground";anchors.fill:parent;color:Qt.alpha(Colors.dark,.42);z:-1}
+        SoulWorkspaceRecess{objectName:"soulPane6ListBackground";anchors.fill:parent;z:-1}
         Rectangle{objectName:"soulPane6ListTopDivider";anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;height:1;color:Colors.rose;z:9}
         Rectangle{objectName:"soulPane6ListBottomDivider";anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;height:1;color:Colors.rose;z:9}
         ListView{

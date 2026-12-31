@@ -151,15 +151,8 @@ PanelWindow {
         flameSpectrum:true
         fillColor:Colors.black
         fillOpacity:.95
-        fillCutouts:{
-            const workspace=root.workspaceBody;
-            if(!workspace||!panel.managedBodyHost)return [];
-            // Read layout geometry explicitly so the mapping also updates on
-            // pane/rail resize and managed body header/geometry changes.
-            const geometry=[workspace.width,workspace.height,panel.width,panel.height,panel.managedBodyTop,panel.managedBodyHost.x,panel.managedBodyHost.y];
-            const offset=workspace.mapToItem(panel.contentItem,0,0);
-            return (workspace.backdropCutouts??[]).map(hole=>({x:hole.x+offset.x,y:hole.y+offset.y,width:hole.width,height:hole.height,ellipse:hole.ellipse}));
-        }
+        // Recesses cut the local rail and pane sheets only. The central
+        // workspace and those wells share this ordinary outer backing.
         borderColor:root.frameColor
         clipContent:true
         managed:true

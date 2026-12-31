@@ -617,6 +617,7 @@ Flickable{
                 return "CLICK "+names[stage]+" · "+(stage+1)+"/"+q.count+(!q.ready&&stage>=3&&q.hover?" · VALID DISTINCT CROSSING AXES REQUIRED":"")+" · ESC CANCEL";
             }
             if(q.mode===8)return stage>=Snap.MAX_PERSPECTIVE_POINTS?"POINT LIMIT · DOUBLE CLICK FINISH · ESC CANCEL":"CLICK VANISHING POINT "+(stage+1)+" · DOUBLE CLICK FINISH · ESC CANCEL";
+            if(q.mode===10)return "CLICK 3D GRID ORIGIN · ESC CANCEL";
             if(q.mode===9)return "CLICK ROOM HORIZON / VANISHING POINT · ESC CANCEL";
             return "MOVE GUIDES · LEFT CLICK LOCK · ESC CANCEL";
         }

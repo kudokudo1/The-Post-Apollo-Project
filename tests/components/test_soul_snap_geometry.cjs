@@ -117,3 +117,12 @@ assert.equal(S.vanishingGeometry([[.1,.2],[.5,.4],[.5,.4],[.1,.2]],300,300).kind
 assert.equal(S.vanishingGeometry([[.1,.2],[.1,.2],[.5,.4],[.1,.2]],300,300),null);
 assert.equal(S.vanishingGeometry([[.1,.2],[.5,.4],[.15,.7],[.55,.9000000001]],300,300).kind,"parallel");
 console.log("SOUL_VANISHING_GRID_EXACT_GEOMETRY_PASS");
+
+const rig3={id:1,x:.5,y:.5,yaw:35,pitch:-25,roll:0,fov:55,distance:8,xy:true,xz:true,yz:true},page=[0,0,300,300];
+const cam=S.perspectiveCamera(rig3,300,300),a3=S.cameraPoint(cam,[0,0,0]),b3=S.cameraPoint(cam,[2,0,0]),c3=S.cameraPoint(cam,[4,0,0]);
+assert.deepEqual(S.imagePoint(cam,a3),[150,150]);const pa=S.imagePoint(cam,a3),pb=S.imagePoint(cam,b3),pc3=S.imagePoint(cam,c3);assert.ok(Math.hypot(pc3[0]-pb[0],pc3[1]-pb[1])<Math.hypot(pb[0]-pa[0],pb[1]-pa[1]),"perspective depth foreshortening");
+const grid=S.perspectiveSegments(rig3,300,300,page);assert.ok(grid.length>35&&grid.length<=78&&grid.flat(2).every(Number.isFinite));assert.notDeepEqual(grid,S.perspectiveSegments({...rig3,yaw:-45,roll:20},300,300,page));assert.notDeepEqual(grid,S.perspectiveSegments({...rig3,fov:90},300,300,page));
+assert.equal(S.projectedSegment(cam,[0,0,-100],[1,0,-100],page),null);
+const d3=S.perspectiveDirections(rig3,300,300,[100,170]);assert.equal(d3.length,3);
+const sc3=S.begin({mode:10,...rig3},[100,170],300,300),axis3=d3[0],q3=S.project(sc3,[100+axis3[0]*50,170+axis3[1]*50+1]);close((q3[0]-100)*axis3[1]-(q3[1]-170)*axis3[0],0);assert.ok(S.perspectiveSegments({...rig3,x:-.1,y:1.1,distance:2},300,300,page).flat(2).every(Number.isFinite));
+console.log("SOUL_3D_PERSPECTIVE_GEOMETRY_PASS actual pinhole foreshortening, near clip, pose and axis snap");

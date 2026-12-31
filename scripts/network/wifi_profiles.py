@@ -130,14 +130,14 @@ EXTRA_DEVICE_TYPES={"infiniband":int(NM.DeviceType.INFINIBAND),"mobile":int(NM.D
 def extra_inventory(request,backend,paths,active):
     require(set(request)=={"action","type"} and type(request["type"]) is str and request["type"] in EXTRA_PROFILE_TYPES,"INVALID BEARER INVENTORY REQUEST")
     kind=request["type"]; rows=[]; matched=set()
-    receipts=trash_rows(backend) if kind=="infiniband" else {}
+    receipts=trash_rows(backend) if kind in {"infiniband","dsl"} else {}
     for path in paths:
         settings,version=backend.read(path,active)
         c=settings.get("connection",{}); native=value(c,"type")
         if native not in EXTRA_PROFILE_TYPES[kind]:continue
         uid=value(c,"uuid")
         require(type(uid) is str and UUID.fullmatch(uid),"INVALID PROFILE ID")
-        if kind=="infiniband" and quarantine_state(settings,summarize(settings,version,path,path in active,backend.owner),receipts.get(uid),backend):continue
+        if native in {"infiniband","pppoe"} and quarantine_state(settings,summarize(settings,version,path,path in active,backend.owner),receipts.get(uid),backend):continue
         matched.add(path)
         rows.append({"id":uid,"name":label(value(c,"id","")),"nativeType":native,"active":path in active})
     devices=backend.extra_devices(kind,matched)

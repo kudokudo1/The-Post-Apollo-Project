@@ -34,13 +34,13 @@ Item{
                 width:root.draft.snapRail.history;height:groups.height;clip:true
                 Row{
                     anchors.left:parent.left;anchors.leftMargin:2;anchors.verticalCenter:parent.verticalCenter;spacing:2
-                    ResizeButton{
+                    HistoryStep{
                         objectName:"soulSnapUndo";direction:"left";width:root.side;height:width;labelPixelSize:Math.max(11,width-4)
                         decreaseAccentColor:Colors.red;available:!!root.viewport?.doc&&(!!root.viewport.doc.transformDraft||!!root.viewport.rasterJob||!!root.viewport.doc.nextHistoryEntry(true))
                         opacity:available?1:.38;Accessible.name:"Undo last canvas edit";activeFocusOnTab:available
                         onResizeRequested:root.viewport.undoEdit()
                     }
-                    ResizeButton{
+                    HistoryStep{
                         objectName:"soulSnapRedo";direction:"right";width:root.side;height:width;labelPixelSize:Math.max(11,width-4)
                         increaseAccentColor:Colors.green;available:!!root.viewport?.doc&&(!!root.viewport.doc.transformDraft||!!root.viewport.rasterJob||!!root.viewport.doc.nextHistoryEntry(false))
                         opacity:available?1:.38;Accessible.name:"Redo last canvas edit";activeFocusOnTab:available
@@ -177,6 +177,12 @@ Item{
                 }
             }
         }
+    }
+    // Same quiet face and rim-only halo as adjacent mode tools. Directional
+    // red/green glyph identity remains, but never fills the backing itself.
+    component HistoryStep:ResizeButton{
+        washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false
+        pressedFillColor:Colors.magenta
     }
     component Divider:Item{
         id:divider

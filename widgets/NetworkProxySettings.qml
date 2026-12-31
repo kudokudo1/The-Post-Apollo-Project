@@ -138,24 +138,24 @@ Column {
     Column{width:parent.width;spacing:3;visible:root.confirmDisable
         NetworkHashText{width:parent.width;text:"Disabling proxy clears saved PAC URL and script. Confirm the local draft change; Save is still required.";font.pixelSize:10;color:Colors.yellow;wrapMode:Text.Wrap}
         Row{width:parent.width;height:28;spacing:4
-            ModeButton{objectName:"networkProxyDisableCancel";width:(parent.width-4)/2;height:28;textOnly:true;bordered:true;labelText:"CANCEL";onTriggered:root.confirmDisable=false}
-            ModeButton{objectName:"networkProxyDisableConfirm";width:(parent.width-4)/2;height:28;textOnly:true;bordered:true;labelText:"CLEAR PAC / NONE";onTriggered:root.clearForNone()}
+            NetworkSettingsModeButton{objectName:"networkProxyDisableCancel";width:(parent.width-4)/2;height:28;textOnly:true;bordered:true;labelText:"CANCEL";onTriggered:root.confirmDisable=false}
+            NetworkSettingsModeButton{objectName:"networkProxyDisableConfirm";width:(parent.width-4)/2;height:28;textOnly:true;bordered:true;labelText:"CLEAR PAC / NONE";onTriggered:root.clearForNone()}
         }
     }
     Column{objectName:"networkProxyPacDetails";width:parent.width;spacing:5;visible:root.showPacDetails
     StarCheckModeButton{objectName:"networkProfileProxyBrowser";width:parent.width;height:28;textOnly:true;bordered:true;selected:root.option("browserOnly",false)===true;labelText:"Browser only";interactive:root.supported;opacity:interactive?1:.45;onTriggered:root.patch({browserOnly:!selected})}
     NetworkHashText{width:parent.width;text:"PAC URL (HTTP / HTTPS)";font.pixelSize:9;color:Colors.cyan}
-    ModeButton{objectName:"networkPacReplaceUrl";visible:root.supported&&!root.urlEditable;width:parent.width;height:27;textOnly:true;bordered:true;labelText:"REPLACE UNDISPLAYABLE SAVED URL";onTriggered:{root.urlReplace=true;url.forceActiveFocus()}}
+    NetworkSettingsModeButton{objectName:"networkPacReplaceUrl";visible:root.supported&&!root.urlEditable;width:parent.width;height:27;textOnly:true;bordered:true;labelText:"REPLACE UNDISPLAYABLE SAVED URL";onTriggered:{root.urlReplace=true;url.forceActiveFocus()}}
     Rectangle{width:parent.width;height:28;color:Colors.black;border.width:1;border.color:url.activeFocus?Colors.magenta:Colors.rose
         ApolloTextInput{id:url;objectName:"networkProfilePacUrlInput";anchors.fill:parent;anchors.margins:4;color:Colors.white;font.pixelSize:11;clip:true;maximumLength:1024;selectByMouse:true;enabled:root.urlEditable;Accessible.name:"PAC URL";onTextEdited:root.editUrl(text)}
     }
     NetworkHashText{width:parent.width;visible:root.method===0&&root.supported;text:"Typing a URL or script selects Automatic in the draft.";font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
     Row{width:parent.width;height:28;spacing:4
         NetworkHashText{width:Math.max(0,parent.width-importButton.width-4);height:parent.height;text:"PAC SCRIPT";font.pixelSize:10;color:Colors.cyan;verticalAlignment:Text.AlignVCenter}
-        ModeButton{id:importButton;objectName:"networkPacImport";width:Math.min(170,parent.width*.63);height:parent.height;textOnly:true;bordered:true;labelText:root.pickerPending?"CHOOSING…":"IMPORT SCRIPT FROM FILE";labelFontSize:9;interactive:root.scriptEditable&&!root.pickerPending&&!root.owner.busy;opacity:interactive?1:.45;onTriggered:root.requestImport()}
+        NetworkSettingsModeButton{id:importButton;objectName:"networkPacImport";width:Math.min(170,parent.width*.63);height:parent.height;textOnly:true;bordered:true;labelText:root.pickerPending?"CHOOSING…":"IMPORT SCRIPT FROM FILE";preferredLabelFontSize:9;interactive:root.scriptEditable&&!root.pickerPending&&!root.owner.busy;opacity:interactive?1:.45;onTriggered:root.requestImport()}
     }
-    ModeButton{objectName:"networkPacReplaceScript";visible:root.supported&&!root.scriptEditable;width:parent.width;height:27;textOnly:true;bordered:true;labelText:"REPLACE UNAVAILABLE SAVED SCRIPT";onTriggered:{root.scriptReplace=true;root.applyText("");script.forceActiveFocus();}}
-    ModeButton{objectName:"networkPacLoadScript";visible:root.scriptEditable&&root.hasExistingScript&&!root.scriptReady;width:parent.width;height:27;textOnly:true;bordered:true;labelText:root.readingReceipt?"READING SAVED SOURCE…":"LOAD SAVED PAC SOURCE";interactive:!root.owner.busy&&!root.readingReceipt;onTriggered:root.ensureLoaded()}
+    NetworkSettingsModeButton{objectName:"networkPacReplaceScript";visible:root.supported&&!root.scriptEditable;width:parent.width;height:27;textOnly:true;bordered:true;labelText:"REPLACE UNAVAILABLE SAVED SCRIPT";onTriggered:{root.scriptReplace=true;root.applyText("");script.forceActiveFocus();}}
+    NetworkSettingsModeButton{objectName:"networkPacLoadScript";visible:root.scriptEditable&&root.hasExistingScript&&!root.scriptReady;width:parent.width;height:27;textOnly:true;bordered:true;labelText:root.readingReceipt?"READING SAVED SOURCE…":"LOAD SAVED PAC SOURCE";interactive:!root.owner.busy&&!root.readingReceipt;onTriggered:root.ensureLoaded()}
     Rectangle{
         width:parent.width;height:Math.max(140,Math.min(220,parent.width*.62));color:Colors.black;border.width:1;border.color:script.activeFocus?Colors.magenta:Colors.rose
         Flickable{

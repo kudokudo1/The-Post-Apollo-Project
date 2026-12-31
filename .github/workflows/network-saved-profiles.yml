@@ -4,6 +4,7 @@ on:
     paths:
       - 'widgets/NetworkW.qml'
       - 'widgets/NetworkSavedProfileOwner.qml'
+      - 'widgets/NetworkSettingsModeButton.qml'
       - 'widgets/NetworkSavedProfilePane.qml'
       - 'widgets/NetworkDslSettings.qml'
       - 'widgets/NetworkPppSettings.qml'

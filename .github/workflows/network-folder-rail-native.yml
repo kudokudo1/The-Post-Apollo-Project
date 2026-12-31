@@ -8,6 +8,7 @@ on:
       - 'widgets/messanger/AppSelector.qml'
       - 'scripts/network/wifi_profiles.py'
       - 'widgets/NetworkSavedProfileOwner.qml'
+      - 'widgets/NetworkSettingsModeButton.qml'
       - 'widgets/NetworkSavedProfilePane.qml'
       - 'widgets/NetworkW.qml'
       - 'tests/network/test_network_rail_policy.cjs'

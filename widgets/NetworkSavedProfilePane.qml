@@ -157,7 +157,7 @@ Item {
                 label:(pane.dirty||pane.securityDirty)?"DISCARD / REFRESH":"REFRESH";available:!pane.owner.busy&&!pane.pendingDelete;onTriggered:pane.refresh()}
             NetworkProfileTrashButton{objectName:"networkSavedProfileTrashMenu";width:34;height:parent.height;selected:pane.trashMode;visible:!pane.creatingProfile;available:!pane.owner.busy&&!pane.pendingDelete&&!pane.dirty&&!pane.securityDirty&&!pane.creatingHidden;Accessible.name:"Open recoverable network profile Trash";onClicked:{pane.trashMode=!pane.trashMode;pane.refresh()}}
         }
-        ModeButton{
+        NetworkSettingsModeButton{
             objectName:"networkNewHiddenProfile";visible:pane.profileType==="wifi"&&!pane.context&&!pane.selected&&!pane.creatingHidden
             width:parent.width;height:30;textOnly:true;bordered:true;labelText:"ADD HIDDEN WI-FI";interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!!pane.owner.ownerToken
             onTriggered:pane.creatingHidden=true
@@ -171,7 +171,7 @@ Item {
             readonly property real totalWeight:pane.tabRows.reduce((n,r)=>n+r.label.length+3,0)
             function widthFor(index){const sum=pane.tabRows.slice(0,index).reduce((n,r)=>n+r.label.length+3,0),next=sum+pane.tabRows[index].label.length+3;return Math.floor(room*next/totalWeight)-Math.floor(room*sum/totalWeight);}
             Repeater{model:pane.tabRows
-                ModeButton{required property var modelData;required property int index;objectName:"networkProfileTab_"+modelData.id;width:profileModeStrip.widthFor(index);height:27;textOnly:true;bordered:true;labelText:modelData.label;labelFontSize:Math.max(6,Math.min(10,Math.floor((width-6)/Math.max(1,modelData.label.length)*1.55)));selected:pane.currentTab===modelData.id;onTriggered:{pane.currentTab=modelData.id;editScroll.contentY=0;}}
+                NetworkSettingsModeButton{required property var modelData;required property int index;objectName:"networkProfileTab_"+modelData.id;width:profileModeStrip.widthFor(index);height:27;textOnly:true;bordered:true;labelText:modelData.label;preferredLabelFontSize:10;minimumLabelFontSize:6;labelSidePadding:3;selected:pane.currentTab===modelData.id;onTriggered:{pane.currentTab=modelData.id;editScroll.contentY=0;}}
             }
         }
     }
@@ -185,7 +185,7 @@ Item {
                 id:savedRow;required property var modelData;required property int index
                 width:list.width;height:32;spacing:2
                 NetworkFavoriteButton{id:savedFavorite;objectName:"networkSavedFavorite_"+savedRow.index;favoriteStore:pane.favoriteStore;favoriteKey:pane.owner.profiles.filter(r=>r.id===savedRow.modelData.id).length===1?FavoritePolicy.profileKey(savedRow.modelData.id):"";motionActive:list.visible&&savedRow.y+savedRow.height>list.contentY&&savedRow.y<list.contentY+list.height}
-                ModeButton{objectName:"networkSavedProfile_"+savedRow.index;width:Math.max(0,parent.width-savedFavorite.width-parent.spacing-12);height:32;textOnly:true;bordered:true
+                NetworkSettingsModeButton{objectName:"networkSavedProfile_"+savedRow.index;width:Math.max(0,parent.width-savedFavorite.width-parent.spacing-12);height:32;textOnly:true;bordered:true
                     keyboardActive:pane.navigationIndex===savedRow.index;keyboardSelected:keyboardActive
                     labelText:savedRow.modelData.name+"  //  "+(savedRow.modelData.accessPoint?"HOTSPOT / ":"")+(savedRow.modelData.active?"ACTIVE":savedRow.modelData.security)
                     interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown;onTriggered:pane.select(savedRow.modelData)}
@@ -279,10 +279,10 @@ Item {
                 NetworkHashText{visible:pane.selected?.type==="wifi"&&!pane.selected?.accessPoint&&!pane.selected?.active;width:parent.width;text:"CONNECT ON ADAPTER";font.pixelSize:9;color:Colors.cyan}
                 Repeater{
                     model:pane.selected?.type==="wifi"&&!pane.selected?.accessPoint&&!pane.selected?.active?pane.readyDevices:[]
-                    ModeButton{required property var modelData;width:parent.width;height:27;textOnly:true;bordered:true;labelText:modelData.name+(modelData.active?" // CURRENTLY CONNECTED":"")
+                    NetworkSettingsModeButton{required property var modelData;width:parent.width;height:27;textOnly:true;bordered:true;labelText:modelData.name+(modelData.active?" // CURRENTLY CONNECTED":"")
                         selected:pane.selectedDevice===modelData.path;onTriggered:{pane.selectedDevice=modelData.path;pane.confirmActivate=false}}
                 }
-                ModeButton{objectName:"networkProfileConnect";visible:pane.selected?.type==="wifi"&&!pane.selected?.accessPoint&&!pane.selected?.active;width:parent.width;height:30;textOnly:true;bordered:true;
+                NetworkSettingsModeButton{objectName:"networkProfileConnect";visible:pane.selected?.type==="wifi"&&!pane.selected?.accessPoint&&!pane.selected?.active;width:parent.width;height:30;textOnly:true;bordered:true;
                     labelText:pane.confirmActivate?"CONFIRM SWITCH TO THIS PROFILE":pane.activeTarget?.active?"SWITCH CONNECTION":"CONNECT SAVED PROFILE"
                     interactive:!!pane.activeTarget&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty;opacity:interactive?1:.45
                     onTriggered:if(pane.activeTarget.active&&!pane.confirmActivate)pane.confirmActivate=true;else pane.owner.activate(pane.selected,pane.selectedDevice)}

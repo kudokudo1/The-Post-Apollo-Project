@@ -15,6 +15,16 @@ const source = fs.readFileSync(
 const context = {};
 vm.runInNewContext(source, context);
 
+assert.equal(context.hourLabel("0000",false),"12 AM");
+assert.equal(context.hourLabel("0000",true),"00 AM");
+assert.equal(context.hourLabel("1200",false),"12 PM");
+assert.equal(context.hourLabel("1200",true),"12 PM");
+assert.equal(context.hourLabel("1530",false),"3:30 PM");
+assert.equal(context.hourLabel("15:30",true),"15:30 PM");
+assert.equal(context.hourLabel("0015",false),"12:15 AM");
+assert.equal(context.hourLabel("0015",true),"00:15 AM");
+assert.equal(context.hourLabel("2460",true),"--");
+assert.equal(context.forecastDateLabel("2027-01-01"),"01/01");
 for (const name of [
     "currentAtmosphere",
     "parseForecast",

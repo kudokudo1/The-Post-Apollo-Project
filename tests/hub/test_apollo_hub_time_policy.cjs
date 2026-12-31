@@ -109,13 +109,18 @@ if (process.env.TZ === "Pacific/Chatham") {
 for(const bad of [null,"","2026-02-30T12:00:00Z","2026-01-01T12:00:00+01:00"])
     assert.equal(p.observedUtcLabel(bad),"TIME UNAVAILABLE");
 if(process.env.TZ==="America/New_York"){
-    assert.equal(p.observedUtcLabel("2026-01-01T02:00:00Z"),"2025-12-31 21:00 UTC-05:00");
-    assert.equal(p.observedUtcLabel("2026-07-01T02:00:00.000Z"),"2026-06-30 22:00 UTC-04:00");
-    assert.equal(p.observedUtcLabel("2026-11-01T05:30:00Z"),"2026-11-01 01:30 UTC-04:00");
-    assert.equal(p.observedUtcLabel("2026-11-01T06:30:00Z"),"2026-11-01 01:30 UTC-05:00");
+    assert.equal(p.observedUtcLabel("2026-01-01T02:00:00Z"),"12/31/2025 21:00 PM UTC-05:00");
+    assert.equal(p.observedUtcLabel("2026-07-01T02:00:00.000Z"),"06/30/2026 22:00 PM UTC-04:00");
+    assert.equal(p.observedUtcLabel("2026-11-01T05:30:00Z"),"11/01/2026 01:30 AM UTC-04:00");
+    assert.equal(p.observedUtcLabel("2026-11-01T06:30:00Z"),"11/01/2026 01:30 AM UTC-05:00");
 }
-if(process.env.TZ==="UTC")assert.equal(p.observedUtcLabel("2026-01-01T02:00:00Z"),"2026-01-01 02:00 UTC+00:00");
-if(process.env.TZ==="Asia/Kathmandu")assert.equal(p.observedUtcLabel("2026-01-01T02:00:00Z"),"2026-01-01 07:45 UTC+05:45");
+if(process.env.TZ==="UTC"){
+    assert.equal(p.observedUtcLabel("2026-01-01T00:00:00Z",false),"01/01/2026 12:00 AM UTC+00:00");
+    assert.equal(p.observedUtcLabel("2026-01-01T12:00:00Z",false),"01/01/2026 12:00 PM UTC+00:00");
+    assert.equal(p.observedUtcLabel("2026-01-01T23:59:00Z",false),"01/01/2026 11:59 PM UTC+00:00");
+    assert.equal(p.observedUtcLabel("2026-01-01T02:00:00Z"),"01/01/2026 02:00 AM UTC+00:00");
+}
+if(process.env.TZ==="Asia/Kathmandu")assert.equal(p.observedUtcLabel("2026-01-01T02:00:00Z"),"01/01/2026 07:45 AM UTC+05:45");
 
 // Snapshot carries no mutable Date instance, timers, IANA guesses, or actions.
 const serialized=JSON.stringify(t24);

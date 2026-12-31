@@ -18,7 +18,7 @@ art=ET.parse(root/"BUILD/assets/weather/w1-candidates/wind.svg")
 glyph=next(e for e in art.iter() if e.get("id")=="original-glyph-1")
 assert glyph.get("fill").lower()=="#80db46", "wind glyph ink changed; update paired readout deliberately"
 
-for name in ("weather-hub-normal.png","weather-hub-compact.png"):
+for name in ("weather-hub-normal.png","weather-hub-compact.png","weather-hub-compact-24h.png"):
     im=Image.open(out/name);w,h=im.size
     assert counts(out/name,(0,0,min(72,w),88),blue)>30,name
     assert counts(out/name,(w-88,0,w,88),warm)>6,name

@@ -2,6 +2,7 @@ import QtQuick
 import "../widgets/weather" as Weather
 import "../services/weather/WeatherDockPolicy.js" as Dock
 import "../services/weather/WeatherCyclePolicy.js" as Cycle
+import "../services/weather/WeatherDataPolicy.js" as WeatherData
 import "../services/hub/ApolloHubTimePolicy.js" as LocalTime
 
 // Shared historical observation presentation. No service instance or clock
@@ -11,6 +12,7 @@ Item {
     objectName:"weatherNotificationDeck"
     required property var snapshot
     property bool compact:false
+    property bool use24Hour:false
     readonly property bool weather:snapshot?.kind==="weather"
     readonly property var forecasts:weather?(snapshot.forecasts??[]):[]
     readonly property bool valid:weather||snapshot?.kind==="aqi"
@@ -33,10 +35,10 @@ Item {
     function readingText(v,digits,suffix){return v===null||v===undefined?"--":Number(v).toFixed(digits)+suffix;}
     // Keep one shaped run and the exact plain copy value. Only structural
     // punctuation and units are neutral; the owning text color is semantic.
-    function telemetryText(value, suffix){
+    function telemetryText(value, suffix, notationSlash){
         const safe=String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
         const neutral=part=>"<font color='"+Colors.white+"'>"+part+"</font>";
-        return safe.replace(/(?:\/\/|[.:•%])/g,neutral)+(suffix?neutral(suffix):"");
+        return safe.replace(notationSlash?/(?:\/\/|[\/.:•%])/g:/(?:\/\/|[.:•%])/g,neutral)+(suffix?neutral(suffix):"");
     }
     function readingMarkup(v,digits,suffix){return telemetryText(readingText(v,digits,""),v===null||v===undefined?"":suffix);}
     // Keep pollutant identity separate from its measured concentration.
@@ -198,8 +200,8 @@ Item {
                         readonly property string artworkMode:Cycle.artworkFor(forecastState,cycle)
                         Column{
                             anchors.fill:parent;anchors.margins:3;spacing:1
-                            GohuText{width:parent.width;horizontalAlignment:Text.AlignHCenter;text:modelData.date.slice(5);font.pixelSize:11;color:Colors.cyan;elide:Text.ElideRight}
-                            GohuText{width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:modelData.time;textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:11;color:Colors.cyan;elide:Text.ElideRight}
+                            GohuText{objectName:"weatherForecastDate_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:WeatherData.forecastDateLabel(modelData.date);textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue,"",true);font.pixelSize:11;color:Colors.cyan;elide:Text.ElideRight}
+                            GohuText{objectName:"weatherForecastTime_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:WeatherData.hourLabel(modelData.time,root.use24Hour);textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:11;fontSizeMode:Text.Fit;minimumPixelSize:8;color:Colors.cyan;elide:Text.ElideRight}
                             Item{
                                 anchors.horizontalCenter:parent.horizontalCenter;width:27;height:27
                                 WeatherCandidateArtwork{id:forecastArt;objectName:"weatherForecastCondition_"+index;anchors.fill:parent;conditionState:forecastCard.forecastState;reading:modelData;cycle:forecastCard.cycle;legacyMode:forecastCard.artworkMode}
@@ -218,8 +220,8 @@ Item {
         }
         GohuText{
             objectName:"weatherNotificationObservationMetadata";width:parent.width;visible:root.weather
-            documentSelectionValue:root.weather?"OBSERVED "+LocalTime.observedUtcLabel(root.snapshot.observedAt)+" // WEATHER OBSERVATION":""
-            textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue)
+            documentSelectionValue:root.weather?"OBSERVED "+LocalTime.observedUtcLabel(root.snapshot.observedAt,root.use24Hour)+" // WEATHER OBSERVATION":""
+            textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue,"",true)
             font.pixelSize:root.compact?10:11;color:Colors.cyan;wrapMode:Text.WordWrap
         }
     }

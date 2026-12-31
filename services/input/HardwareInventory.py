@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read-only input hardware inventory. No event capture or device mutation."""
 import json
+import struct
 from pathlib import Path
 
 def read(path):
@@ -19,6 +20,44 @@ def properties(path):
 
 def ancestor(path, predicate):
     return next((p for p in (path, *path.parents) if predicate(p)), None)
+
+def bitmap_codes(value):
+    """Kernel sysfs prints native unsigned-long words, high word first."""
+    try:
+        words = value.split()
+        bits = struct.calcsize("L") * 8
+        mask = sum(int(word, 16) << (index * bits)
+                   for index, word in enumerate(reversed(words)))
+        return {i for i in range(min(mask.bit_length(), 1024)) if mask & (1 << i)}
+    except (TypeError, ValueError):
+        return set()
+
+def tablet_controls(endpoint):
+    caps = set(endpoint["capabilities"])
+    if not caps & {"tablet", "tablet_pad"}:
+        return []
+    masks = endpoint["kernel_capabilities"]
+    keys, absolute, relative = (bitmap_codes(masks[k]) for k in ("key", "abs", "rel"))
+    controls = []
+    # These are capability IDs, not claimed physical positions or observed presses.
+    if "tablet" in caps:
+        for code, name in [(0x14b, "BTN_STYLUS"), (0x14c, "BTN_STYLUS2"), (0x149, "BTN_STYLUS3")]:
+            if code in keys:
+                controls.append({"kind":"pen-button", "code":code, "label":name})
+    if "tablet_pad" in caps:
+        for code in range(0x100, 0x10a):
+            if code in keys:
+                controls.append({"kind":"pad-button", "code":code, "label":"BTN_"+str(code-0x100)})
+        for code in range(0x2c0, 0x2e8):
+            if code in keys:
+                controls.append({"kind":"pad-button", "code":code, "label":"BTN_TRIGGER_HAPPY"+str(code-0x2c0+1)})
+        for code, name in [(0x03,"ABS_RX"),(0x04,"ABS_RY"),(0x06,"ABS_THROTTLE"),(0x08,"ABS_WHEEL")]:
+            if code in absolute:
+                controls.append({"kind":"pad-axis","code":code,"label":name})
+        for code, name in [(0x06,"REL_HWHEEL"),(0x08,"REL_WHEEL"),(0x0b,"REL_WHEEL_HI_RES"),(0x0c,"REL_HWHEEL_HI_RES")]:
+            if code in relative:
+                controls.append({"kind":"pad-axis","code":code,"label":name})
+    return controls
 
 def inventory(root=Path("/sys/class/input"), udev=Path("/run/udev/data")):
     groups = {}
@@ -66,6 +105,8 @@ def inventory(root=Path("/sys/class/input"), udev=Path("/run/udev/data")):
         if not group["name"]:
             group["name"] = endpoints[0]["name"]
         caps = {c for e in endpoints for c in e["capabilities"]}
+        for endpoint in endpoints:
+            endpoint["tablet_controls"] = tablet_controls(endpoint)
         names = " ".join([group["name"]] + [e["name"] for e in endpoints]).lower()
         categories = set()
         if group["transport"] == "virtual":
@@ -75,6 +116,8 @@ def inventory(root=Path("/sys/class/input"), udev=Path("/run/udev/data")):
                 categories.add("pointer-capable")
             if "keyboard" in caps:
                 categories.add("keyboard-capable")
+            if caps & {"tablet", "tablet_pad"}:
+                categories.add("tablet-capable")
             if any(t in names for t in ("microphone", "headphone", "headset", "hd-audio", "hda ", "pc speaker", "nari essential")):
                 categories.add("audio-candidate")
             if group["transport"] == "usb":

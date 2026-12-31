@@ -47,12 +47,12 @@ test("first use enables existing recorder only; routes exact existing actions",(
     assert.doesNotMatch(cpu,/id: cpuPlusScanDiagnosticsButton/);
     assert.match(cpu,/reloadSupported: false/);
     assert.match(cpu,/managedHeaderExtrasItem: cpuHeaderExtras/);
-    assert.match(cpu,/cpuHeaderExtras.mapToItem\(modeRail,0,0\)/);
+    assert.match(cpu,/cpuHeaderExtras.mapToItem\(cpuPlusWindow.contentItem,0,0\)/);
     assert.match(cpu,/width: cpuHeaderExtras.width\s+height: width\*100\/186/);
-    assert.match(cpu,/y: seatOrigin.y \+ cpuHeaderExtras.height\/2 - height\/2/);
+    assert.match(cpu,/y:headerButtonBottom-paintedBottom/);
     assert.match(cpu,/height: modeButtonRow.y \+ modeButtonRow.height \+ 8/);
     assert.match(cpu,/anchors.topMargin: cpuChrome.y \+ cpuChrome.managedBodyTop/);
-    assert.match(cpu,/anchors.rightMargin: Math.max\(8, modeRail.width-cpuPlusFluoroscope.x\+8\)/);
+    assert.match(cpu,/anchors.rightMargin: 8/);
 });
 
 test("calibrated selected observed thermal, fan and rate traces",()=>{

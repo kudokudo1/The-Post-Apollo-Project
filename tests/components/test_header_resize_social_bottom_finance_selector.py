@@ -136,8 +136,8 @@ assert "managedHeaderExtrasItem: cpuHeaderExtras" in cpu_header
 assert "id: cpuPlusScanDiagnosticsButton" not in cpu_header
 assert 'objectName: "cpuHeaderFluoroscopeSeat"' in cpu_header
 assert "reloadSupported: false" in cpu_header
-assert "cpuHeaderDividerBeforeInstrument" in cpu_header
-assert "cpuHeaderDividerAfterInstrument" in cpu_header
+assert "managedDividerColor: Colors.cyan" in cpu_header
+assert "headerButtonBottom-paintedBottom" in cpu
 assert "onManagedReloadRequested: cpuPlusWindow.refreshCpuMenu()" in cpu_header
 assert "onManagedCloseRequested: cpuPlusWindow.close()" in cpu_header
 assert "onManagedSizeRequested: level => cpuPlusWindow.requestWindowSize(level)" in cpu_header

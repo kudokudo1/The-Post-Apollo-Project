@@ -6,6 +6,10 @@ Item {
     id: root
     implicitWidth: 186
     implicitHeight: 100
+    // The lower telemetry border is y=84.6 in the 186×100 design
+    // (translate +10, border at 59+15, half 1.2px stroke). Align the
+    // visible face, not the 15px transparent viewBox tail below it.
+    readonly property real paintedBottom: Math.ceil(84.6)*height/100
 
     property color semanticColor: "#55CFCA"
     property color signalColor: semanticColor

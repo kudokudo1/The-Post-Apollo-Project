@@ -68,3 +68,17 @@ canonical managed divider/body gap and 58px mode row rather than the former
 span and does not cross into the right-hand instrument seat. Native exclusive
 dock tests verify the shared center (within 1px rounding), exact 10px divider
 to navigation gap, and 8px horizontal clearance at all three widths.
+
+### Painted-bottom alignment correction
+
+The previous center alignment is superseded. The 186×100 design contains a
+15px transparent viewBox tail below the lower telemetry rail. The shared
+Fluoroscope now exposes its real painted bottom (85px at full design scale)
+and CPU++ binds that edge to the mounted adjacent header close key's actual
+bottom. The 32px local transparent reservation is offset against the real
+exclusive dock; actual physical frame remains y79 under the 70px fixture
+dock. At a physical screen edge, the surface clamps safely. The instrument
+is mounted directly in the full local surface for its real cuff pointers.
+Since its painted extent ends above the ordinary cyan divider, the divider
+and seven navigation buttons regain their full width and canonical 10px body
+gap. No shared header dimensions, artwork, owner actions, or renderer changed.

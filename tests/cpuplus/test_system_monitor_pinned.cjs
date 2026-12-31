@@ -177,7 +177,7 @@ assert.match(cpu,/id: selectedMonitorIdentityRole[\s\S]*?anchors.rightMargin: sy
     assert.match(rail,/height: modeButtonRow.y \+ modeButtonRow.height \+ 8/);
     assert.match(modes,/anchors\.topMargin: cpuChrome.y \+ cpuChrome.managedBodyTop/);
     assert.match(modes,/anchors\.leftMargin: 8/);
-    assert.match(modes,/anchors\.rightMargin: Math.max\(8, modeRail.width-cpuPlusFluoroscope.x\+8\)/);
+    assert.match(modes,/anchors\.rightMargin: 8/);
 }
 
 {

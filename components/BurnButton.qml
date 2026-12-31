@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 
 // Presentation only: a stored-data deletion affordance, never a window
 // close, popup dismissal, or direct writer. Caller retains its exact guard.
@@ -14,11 +15,73 @@ ActionButton {
     acceptedButtons: Qt.LeftButton
     property bool useStandardActionFace: false
     redActionFace: !useStandardActionFace && !normalFace && Qt.colorEqual(accentColor, Colors.red)
-    // A destructive affordance keeps its ordinary face and actual state
-    // colors, but the red chassis halo must stay on its perimeter, not
-    // flood the dark idle face as a broad filled shadow.
-    washSafePerimeter: true
-    wideGlowEnabled: false
+    // Ordinary Burn uses two deliberate activations on the same exact
+    // target. This is local presentation/intent only: the caller still
+    // owns selection, authorization, validation, execution and receipts.
+    // Explicit legacy binding is only for existing owner-managed flows
+    // until they are migrated, not a default one-click permission.
+    property bool legacyOwnerConfirmation: false
+    property string burnTargetKey: ""
+    property bool reducedMotion: false
+    readonly property string burnState: lifecycle.state
+    readonly property string burnNotice: lifecycle.notice
+    readonly property bool burnArmedState: burnState === "armed"
+    readonly property bool burnWorking: burnState === "working"
+    readonly property bool burnTerminal: burnState === "success" || burnState === "failure"
+    signal burnArmed(string key)
+    signal burnCommitRequested(string key, string token)
+    QtObject {
+        id:lifecycle
+        property string state:"idle"
+        property string key:""
+        property string token:""
+        property string notice:""
+        property double armedAt:0
+        property int serial:0
+    }
+    selected: !legacyOwnerConfirmation && burnArmedState
+    contentGlowSelectedOpacity: 1
+    softGlowSelectedOpacity: .86
+    selectedSoftGlowColor: Colors.red
+    selectedBorderColor: Colors.red
+    selectedFillColor: Colors.black
+    keyboardActivationSignal:"leftClicked"
+
+    function armResolvedTarget(key){
+        if(legacyOwnerConfirmation||!visible||!available||!interactive||burnWorking||key.length===0||key!==burnTargetKey)return false;
+        resultTimer.stop();lifecycle.key=key;lifecycle.token="";lifecycle.armedAt=Date.now();
+        lifecycle.notice="BURN ARMED // CLICK AGAIN";lifecycle.state="armed";armTimer.restart();burnArmed(key);return true;
+    }
+    function cancelBurn(){
+        if(burnWorking)return false;
+        armTimer.stop();resultTimer.stop();lifecycle.key="";lifecycle.token="";lifecycle.notice="";lifecycle.state="idle";return true;
+    }
+    function activateBurn(){
+        if(legacyOwnerConfirmation||!visible||!available||!interactive||burnWorking||burnTargetKey.length===0)return false;
+        if(!burnArmedState)return armResolvedTarget(burnTargetKey);
+        if(lifecycle.key!==burnTargetKey){cancelBurn();return false;}
+        // A native double click or held key is not two deliberate commits.
+        if(Date.now()-lifecycle.armedAt<250)return false;
+        armTimer.stop();lifecycle.token=String(++lifecycle.serial);lifecycle.notice="BURNING // WAITING FOR OWNER";lifecycle.state="working";
+        workTimer.restart();burnCommitRequested(lifecycle.key,lifecycle.token);return true;
+    }
+    function finishBurn(key,token,ok,reason=""){
+        if(!burnWorking||lifecycle.key!==key||lifecycle.token!==token||typeof ok!=="boolean")return false;
+        workTimer.stop();lifecycle.state=ok?"success":"failure";
+        lifecycle.notice=ok?"BURN COMPLETE":(typeof reason==="string"&&reason.length?reason.slice(0,240):"BURN REFUSED");
+        if(ok)resultTimer.restart();
+        return true;
+    }
+    onBurnTargetKeyChanged:if(burnArmedState||burnState==="failure")cancelBurn()
+    onVisibleChanged:if(!visible&&!burnWorking)cancelBurn()
+    onAvailableChanged:if(!available&&burnArmedState)cancelBurn()
+    onInteractiveChanged:if(!interactive&&burnArmedState)cancelBurn()
+    onLegacyOwnerConfirmationChanged:if(legacyOwnerConfirmation&&!burnWorking)cancelBurn()
+    Keys.onEscapePressed:event=>{if(!legacyOwnerConfirmation&&burnArmedState){cancelBurn();event.accepted=true;}}
+    Connections{target:burn;function onLeftClicked(){burn.activateBurn()}}
+    Timer{id:armTimer;interval:8000;onTriggered:if(burn.burnArmedState)burn.cancelBurn()}
+    Timer{id:resultTimer;interval:2200;onTriggered:if(burn.burnState==="success")burn.cancelBurn()}
+    Timer{id:workTimer;interval:30000;onTriggered:if(burn.burnWorking)burn.finishBurn(lifecycle.key,lifecycle.token,false,"OUTCOME UNKNOWN // RECHECK TARGET")}
     // Preserve caller-owned two-step confirmation text (e.g. TASKS YES).
     property string confirmationLabel: ""
     label: confirmationLabel
@@ -26,10 +89,36 @@ ActionButton {
     labelPixelSize: 10
     contentPadding: 2
     Accessible.name: showLabel ? "Confirm deletion" : "Delete stored item"
+    Accessible.description:legacyOwnerConfirmation?"":burnNotice
+    Controls.ToolTip.visible: !legacyOwnerConfirmation && hovered && burnNotice.length>0
+    Controls.ToolTip.text: burnNotice
+    Controls.ToolTip.delay: 350
 
     // Confirmation text retains the ordinary ActionButton glow. The flame
     // instead uses the actual multicolor HASH mask, never the flat red tint.
     contentGlowSource: showLabel ? labelItem : null
+    BurnAshFeedback {
+        id:ash
+        objectName:"burnAshFeedback"
+        parent:burn
+        anchors.fill:parent
+        phase:burn.burnWorking?"running":burn.burnState==="success"?"success":burn.burnState==="failure"?"failure":"idle"
+        reducedMotion:burn.reducedMotion
+        visible:!burn.legacyOwnerConfirmation&&(burn.burnWorking||burn.burnTerminal)
+        z:4
+    }
+    EnergyProgressFace {
+        objectName:"burnLoadBar"
+        parent:burn
+        anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+        anchors.margins:1;height:Math.max(3,Math.min(5,parent.height/6))
+        phase:burn.burnWorking?"running":burn.burnState==="success"?"success":burn.burnState==="failure"?"failure":"idle"
+        progressMode:"indeterminate";variant:"default";caption:""
+        reducedMotion:burn.reducedMotion
+        energyColor:Colors.orange;chassisColor:Colors.red
+        visible:ash.visible
+        z:5
+    }
     Item {
         id: burnArtworkHost
         objectName: "burnArtworkHost"
@@ -44,7 +133,7 @@ ActionButton {
             safeSource: glyph
             requestedVisible: burn.visible && !burn.showLabel && burn.contentGlowEnabled
                 && glyph.status === Image.Ready
-            stateOpacity: burn.effectiveContentGlowOpacity
+            stateOpacity: burn.burnArmedState ? 1 : burn.effectiveContentGlowOpacity
         }
         Image {
             id: glyph

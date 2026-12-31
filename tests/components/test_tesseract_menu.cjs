@@ -66,7 +66,7 @@ test("nested menus load lazily, manage their immediate owner and share a scrolla
     assert.doesNotMatch(m,/root.height >= 360/);
     assert.match(file("components/WidgetChrome.qml"),/if \(!delta \|\| sizeIndex < 0\) return false/);
     assert.match(s,/selectedFillColor: root.headerManagementEnabled \? Colors.black : Colors.yellow/);
-    assert.match(s,/wideGlowEnabled: !root.headerManagementEnabled && redActionFace/);
+    assert.match(s,/washSafePerimeter: true\s+wideGlowEnabled: false/);
     assert.match(m,/child.sizeOptions = Qt.binding\(\(\) => root.surfaceSizes\)/);
     assert.match(m,/child.currentSize = Qt.binding\(\(\) => root.surfaceSizes\[root.sizeLevel\].id\)/);
     const nestedOwner=m.slice(m.indexOf("target: nestedLoader.item"),m.indexOf("id: viewportHost"));

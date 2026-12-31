@@ -21,17 +21,10 @@ Item{
         confirmId=id;confirmSetId=sets.selectedId;confirmAction=kind;
     }
     function closeConfirmation(){confirmAction="";confirmId="";confirmSetId="";}
-    function requestColorBurn(){
-        if(!colorBurnAvailable)return;
-        // Reuse exact stored color identity and the existing explicit
-        // confirmation, not the active brush ink or a History entry.
-        gearOpen=true;gearMode="colors";
-        requestRemove("color",sets.selectedColorId);
-        Qt.callLater(()=>{
-            if(confirmAction!=="color")return;
-            const pt=confirmationRow.mapToItem(scroll.contentItem,0,0);
-            scroll.contentY=Math.max(scroll.originY,Math.min(scroll.originY+Math.max(0,scroll.contentHeight-scroll.height),pt.y-4));
-        });
+    readonly property string colorBurnKey:colorBurnAvailable?JSON.stringify([sets.selectedId,sets.selectedColor.id,sets.selectedColor.hex,sets.selectedColor.alpha,sets.selectedColor.name]):""
+    function commitColorBurn(button,key,token){
+        const ok=colorBurnAvailable&&key===colorBurnKey&&sets.removeColor(sets.selectedColorId);
+        button.finishBurn(key,token,ok,ok?"":sets.notice||"COLOR CHANGED OR UNAVAILABLE");
     }
     function updateDrop(cell,point){
         const p=cell.mapToItem(swatches,point.x,point.y),stepX=cell.width+swatches.spacing,stepY=cell.height+swatches.spacing;
@@ -116,16 +109,19 @@ Item{
             Accessible.name:"Pane 4 mode 1 Corner unassigned button 2"
         }
         BurnButton{
+            id:colorBurn
             objectName:"soulPane4CornerButton_3"
+            burnTargetKey:root.colorBurnKey
             width:root.actionCell;height:width
             useStandardActionFace:true
             available:root.colorBurnAvailable;interactive:available
             Accessible.name:"Remove selected color from Color Set"
-            Accessible.description:"Review and confirm removing only the selected stored color; save the set to persist."
+            Accessible.description:burnNotice||"Click twice to remove only the selected stored color; save the set to persist."
             activeFocusOnTab:visible&&available
             keyboardActivationSignal:"leftClicked"
-            Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:500;Controls.ToolTip.text:"Burn selected color"
-            onLeftClicked:root.requestColorBurn()
+            Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:500;Controls.ToolTip.text:burnNotice||"Burn selected color"
+            onBurnArmed:key=>root.closeConfirmation()
+            onBurnCommitRequested:(key,token)=>root.commitColorBurn(colorBurn,key,token)
         }
     }
     Item{

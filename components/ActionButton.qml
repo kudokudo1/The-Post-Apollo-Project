@@ -150,10 +150,10 @@ Rectangle {
     // Opt in by action, never by the label or exterior hue.
     property bool redDismissPress: mediaBackHardware
     readonly property bool redDismissHeld: redDismissPress && !destructive && available && pressed
-    // Ordinary actions sample an outline, never a filled shadow surface.
-    // Red actions and explicitly wide/composite recipes retain their original
-    // broad halos by default. Specialized callers may explicitly opt out.
-    property bool washSafePerimeter: normalFace || (!redActionFace && !wideGlowEnabled)
+    // Ordinary actions, including the red exit/destructive family, sample
+    // an outline rather than a filled shadow. A deliberate wide/composite
+    // recipe can opt out explicitly; the hue itself never opts into wash.
+    property bool washSafePerimeter: normalFace || !wideGlowEnabled
     property bool perimeterGlowEnabled: normalFace || (washSafePerimeter && softGlowEnabled)
     property real perimeterGlowOpacity: effectiveSoftGlowOpacity
 
@@ -169,7 +169,7 @@ Rectangle {
 
     property color idleForegroundColor: mediaBackHardware ? mediaBackLegendInk
         : redActionFace ? Colors.white : accentColor
-    property color hoverForegroundColor: Qt.colorEqual(accentColor, Colors.red) ? Colors.red : Colors.orange
+    property color hoverForegroundColor: redActionFace ? Colors.white : Qt.colorEqual(accentColor, Colors.red) ? Colors.red : Colors.orange
     property color pressedForegroundColor: Colors.black
     property color selectedForegroundColor: redActionFace ? Colors.red : Colors.magenta
     property color keyboardSelectedForegroundColor: hoverForegroundColor
@@ -269,7 +269,7 @@ Rectangle {
 
     // Optional second halo for richer descendants such as GitW's local
     // ActionButton. Disabled by default so compact controls stay lightweight.
-    property bool wideGlowEnabled: redActionFace
+    property bool wideGlowEnabled: false
     property real wideGlowSpread: 10
 
     property color idleWideGlowColor: idleSoftGlowColor
@@ -508,6 +508,26 @@ Rectangle {
             return dx*dx + dy*dy <= radius*radius;
         }
     }
+    // A second *opaque face* above rear illumination (not a new border
+    // or fill policy), like DockButton's proven rearGlowFace. Qt can
+    // composite even a silhouette shadow into the root Rectangle when
+    // delegates hide/remount. Keep the root API and state paint exact,
+    // excluding molded, translucent and explicitly special designs.
+    Rectangle {
+        id: washSafeFace
+        objectName: "actionButtonWashSafeFace"
+        parent: actionButton
+        anchors.fill: parent
+        z: 0
+        visible: actionButton.washSafePerimeter && actionButton.perimeterGlowEnabled
+            && !actionButton.plasticFace && !actionButton.beanMoldedFace
+            && actionButton.color.a === 1
+        color: actionButton.color
+        radius: actionButton.radius
+        border.width: actionButton.border.width
+        border.color: actionButton.border.color
+    }
+
     Loader {
         id: beanSurface
         parent: actionButton

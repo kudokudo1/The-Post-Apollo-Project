@@ -17,6 +17,7 @@ ShellRoot {
             id: stage
             width: 120; height: 100; anchors.centerIn: parent
             BurnButton {
+                legacyOwnerConfirmation:true
                 id: burn
                 anchors.centerIn: parent
                 width: 44; height: 44

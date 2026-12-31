@@ -7,10 +7,19 @@ on:
       - 'modules/NetworkReadPolicy.js'
       - 'widgets/NetworkW.qml'
       - 'widgets/NetworkWifiPasswordPane.qml'
+      - 'widgets/NetworkSavedProfileOwner.qml'
+      - 'widgets/NetworkSavedProfilePane.qml'
+      - 'widgets/NetworkProfileTrashButton.qml'
+      - 'widgets/NetworkProfileTrashPane.qml'
+      - 'components/BurnButton.qml'
+      - 'tests/fixtures/NetworkProfileTrashNative.qml'
       - 'tests/fixtures/NetworkWifiNative.qml'
       - 'tests/fixtures/NetworkConnectSatelliteNative.qml'
       - 'tests/network/check_connect_satellite_pulse.py'
       - 'components/NetworkSatelliteIcon.qml'
+      - 'components/NetworkHashText.qml'
+      - 'components/TextHashInkMask.qml'
+      - 'tests/fixtures/NetworkHashTextNative.qml'
       - 'tests/network/test_network_read_policy.cjs'
       - '.github/workflows/network-wifi-native.yml'
 permissions:
@@ -22,7 +31,7 @@ jobs:
     timeout-minutes: 8
     strategy:
       matrix:
-        mode: [wifi, satellite, satellite-rhi]
+        mode: [wifi, satellite, satellite-rhi, hash, hash-rhi, trash, trash-rhi]
     steps:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
@@ -55,18 +64,22 @@ jobs:
             sleep .25
           done
           [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
-          if [ "$PA_WIFI_MODE" != wifi ]; then
+          if [[ "$PA_WIFI_MODE" == hash* ]]; then
+            source=NetworkHashTextNative.qml; marker=NETWORK_HASH
+          elif [[ "$PA_WIFI_MODE" == trash* ]]; then
+            source=NetworkProfileTrashNative.qml; marker=NETWORK_PROFILE_TRASH_NATIVE
+          elif [ "$PA_WIFI_MODE" != wifi ]; then
             source=NetworkConnectSatelliteNative.qml; marker=NETWORK_CONNECT_SATELLITE
           else
             source=NetworkWifiNative.qml; marker=NETWORK_WIFI_NATIVE
           fi
           cp "tests/fixtures/$source" "$fixture"
           backend=software; expect_rhi=0
-          if [ "$PA_WIFI_MODE" = satellite-rhi ]; then backend=rhi; expect_rhi=1;fi
+          if [[ "$PA_WIFI_MODE" == *-rhi ]]; then backend=rhi; expect_rhi=1;fi
           env POST_APOLLO_NETWORK_POLL_PAUSED=1 HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/network-wifi-previews" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND="$backend" PA_EXPECT_RHI="$expect_rhi" LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 60s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
           grep -q "${marker}_PASS" "$work/log"
           ! grep -q "${marker}_FAIL" "$work/log"
-          if [ "$PA_WIFI_MODE" != wifi ]; then /usr/bin/python3 -B tests/network/check_connect_satellite_pulse.py "$PWD/network-wifi-previews";fi
+          if [[ "$PA_WIFI_MODE" == satellite* ]]; then /usr/bin/python3 -B tests/network/check_connect_satellite_pulse.py "$PWD/network-wifi-previews";fi
           ! grep -q -e 'fixture-correct' -e 'fixture-wrong' -e 'synthetic-only' "$work/log"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -74,4 +87,3 @@ jobs:
           name: network-wifi-native-${{ matrix.mode }}
           path: network-wifi-previews/*.png
           if-no-files-found: ignore
-

@@ -1,7 +1,6 @@
 module qs.components
 
 AppControlPanel 1.0 AppControlPanel.qml
-
 singleton Colors 1.0 Colors.qml
 singleton GohuFont 1.0 GohuFont.qml
 GohuText 1.0 GohuText.qml
@@ -33,7 +32,6 @@ SelectorDial 1.0 SelectorDial.qml
 SelectorJoystick 1.0 SelectorJoystick.qml
 InstrumentChassis 1.0 InstrumentChassis.qml
 AutomotiveDial 1.0 AutomotiveDial.qml
-
 BranchMap 1.0 BranchMap.qml
 IndexRail 1.0 IndexRail.qml
 SelectorSlider 1.0 SelectorSlider.qml
@@ -41,7 +39,6 @@ SelectorRangeSurface 1.0 SelectorRangeSurface.qml
 ModeActuator 1.0 ModeActuator.qml
 ModeButton 1.0 ModeButton.qml
 ShellDisplaySettings 1.0 ShellDisplaySettings.qml
-
 NeonScrollBar 1.0 NeonScrollBar.qml
 NeonScrollPaneV2 1.0 NeonScrollPaneV2.qml
 DockButton 1.0 DockButton.qml
@@ -103,7 +100,6 @@ WidgetLifecycleTiming 1.0 WidgetLifecycleTiming.qml
 AppControlColdHost 1.0 AppControlColdHost.qml
 KeyboardOwnershipCoordinator 1.0 KeyboardOwnershipCoordinator.qml
 WidgetContentKeyboardNavigator 1.0 WidgetContentKeyboardNavigator.qml
-
 # Named visual-language effect and text recipes.
 singleton VisualLanguage 1.0 VisualLanguage.qml
 HaloGlow 1.0 HaloGlow.qml
@@ -119,7 +115,6 @@ EnergyProgressFace 1.0 EnergyProgressFace.qml
 EnergyPressureField 1.0 EnergyPressureField.qml
 EnergyProgressBurnSequence 1.0 EnergyProgressBurnSequence.qml
 CursorSettingsPane 1.0 CursorSettingsPane.qml
-
 # CRT receiver hardware, extracted with original provenance.
 PlasticGrain 1.0 PlasticGrain.qml
 PlasticTopDeck 1.0 PlasticTopDeck.qml
@@ -140,33 +135,24 @@ MediaCassetteTransport 1.0 MediaCassetteTransport.qml
 MediaCassetteDoor 1.0 MediaCassetteDoor.qml
 MediaCassetteFixedSurround 1.0 MediaCassetteFixedSurround.qml
 MediaCassetteBay 1.0 MediaCassetteBay.qml
-
 MediaFormatIcon 1.0 MediaFormatIcon.qml
 LocalFileMediaArtwork 1.0 LocalFileMediaArtwork.qml
 MediaDiscUndersideLip 1.0 MediaDiscUndersideLip.qml
 MediaDiscCoverPrint 1.0 MediaDiscCoverPrint.qml
-
 singleton ApolloSongCordMotionClock 1.0 ApolloSongCordMotionClock.qml
-
 Fluoroscope 1.0 Fluoroscope.qml
-
 singleton ApolloSongInlineAdapterCustody 1.0 ApolloSongInlineAdapterCustody.qml
-
 NetworkSatelliteIcon 1.0 NetworkSatelliteIcon.qml
-
 singleton SelectedTextDraftRouter 1.0 SelectedTextDraftRouter.qml
-
 ActionButtonEventFx 1.0 ActionButtonEventFx.qml
-
 DocumentSelectionScope 1.0 DocumentSelectionScope.qml
 DocumentSelectionFragment 1.0 DocumentSelectionFragment.qml
 NotificationAttachmentStack 1.0 NotificationAttachmentStack.qml
-
 BurnButton 1.0 BurnButton.qml
-
 NotificationSemanticIcon 1.0 NotificationSemanticIcon.qml
 NotificationGroupAvatar 1.0 NotificationGroupAvatar.qml
 WidgetTitleDrag 1.0 WidgetTitleDrag.qml
-
 WeatherReportText 1.0 WeatherReportText.qml
 TextHashInkMask 1.0 TextHashInkMask.qml
+NetworkHashText 1.0 NetworkHashText.qml
+BurnAshFeedback 1.0 BurnAshFeedback.qml

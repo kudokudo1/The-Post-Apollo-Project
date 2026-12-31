@@ -3865,6 +3865,7 @@ PanelWindow {
                                 }
 
                                 BurnButton {
+                                    legacyOwnerConfirmation:true
                                     // Stored card deletion, not popup/window close or app-wide CLEAR ALL.
                                     objectName: "dismissNotificationButton"
                                     useStandardActionFace: true

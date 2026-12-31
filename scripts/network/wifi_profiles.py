@@ -1,5 +1,7 @@
 """Bounded native NetworkManager profile adapter. No secret retrieval or shell."""
 import ipaddress
+import hashlib
+import profile_quarantine as quarantine
 import json
 import re
 import sys
@@ -714,6 +716,9 @@ def check_device(backend,request):
 class Native:
     def __init__(self):
         self.bus=Gio.bus_get_sync(Gio.BusType.SYSTEM,None)
+        self.trash_store=quarantine.Store()
+        self.bus_id=self.bus.call_sync("org.freedesktop.DBus","/org/freedesktop/DBus","org.freedesktop.DBus","GetId",
+            None,GLib.VariantType.new("(s)"),Gio.DBusCallFlags.NO_AUTO_START,2000,None).unpack()[0]
         self.owner=self.bus.call_sync("org.freedesktop.DBus","/org/freedesktop/DBus","org.freedesktop.DBus","GetNameOwner",
             GLib.Variant("(s)",(NM_NAME,)),GLib.VariantType.new("(s)"),Gio.DBusCallFlags.NO_AUTO_START,2000,None).unpack()[0]
     def call(self,path,iface,method,args=None,result=None,timeout=2500):
@@ -725,6 +730,10 @@ class Native:
         rows=self.call(ROOT+"/Settings",SETTINGS,"ListConnections",None,"(ao)").unpack()[0]
         require(len(rows)<=MAX_ROWS,"PROFILE LIMIT EXCEEDED // USE ADVANCED EDITOR")
         return rows
+    def interface_names(self):
+        paths=self.call(ROOT,NM_NAME,"GetDevices",None,"(ao)").unpack()[0]
+        require(len(paths)<=64,"DEVICE INVENTORY LIMIT EXCEEDED")
+        return {self.prop(path,NM_NAME+".Device","Interface") for path in paths}
     def devices(self):
         radio=self.prop(ROOT,NM_NAME,"WirelessEnabled") and self.prop(ROOT,NM_NAME,"WirelessHardwareEnabled")
         paths=self.call(ROOT,NM_NAME,"GetDevices",None,"(ao)").unpack()[0]
@@ -796,14 +805,157 @@ class Native:
     def delete(self,path):
         self.call(path,CONNECTION,"Delete",None,"()",20000)
 
+def marker(settings):
+    return quarantine.parse_marker(value(settings.get("user",{}),"data",{}).get(quarantine.MARKER))
+
+def set_marker(settings,content):
+    user=settings.setdefault("user",{});data=dict(value(user,"data",{}))
+    if content is None:data.pop(quarantine.MARKER,None)
+    else:data[quarantine.MARKER]=content
+    if data:user["data"]=GLib.Variant("a{ss}",data)
+    else:user.pop("data",None)
+    if not user:settings.pop("user",None)
+
+def nonsecret(settings):
+    return groups(NM.SimpleConnection.new_from_dbus(encode(settings)).to_dbus(NM.ConnectionSerializationFlags.WITH_NON_SECRET))
+
+def digest(settings):
+    clean=nonsecret(settings)
+    # Full exact canonical nonsecret state, including user marker, excludes
+    # no editable field. Hash only, never retain settings or values.
+    raw=json.dumps([[g,[[k,v.get_type_string(),v.print_(True)] for k,v in sorted(values.items())]] for g,values in sorted(clean.items())],ensure_ascii=True,separators=(",",":"))
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+def trash_rows(backend):
+    store=getattr(backend,"trash_store",None)
+    return store.load() if store else {}
+
+def quarantine_state(settings,row,receipt,backend):
+    m=marker(settings)
+    if not m and not receipt:return ""
+    if not m and receipt and receipt["phase"] in {"pending","restoring"} and not row["active"] and digest(settings)==receipt["originalDigest"]:
+        same=receipt["owner"]==backend.owner and receipt["bus"]==getattr(backend,"bus_id","")
+        if same and (receipt["phase"]=="restoring" or receipt["version"]==row["version"]):return "RESTORE PENDING // EXACT ORIGINAL"
+    if not m or not receipt or m.get("invalid") or m.get("token")!=receipt["token"] or m.get("autoconnect")!=receipt["autoconnect"] or m.get("interface")!=receipt["interface"]:return "RECEIPT CONFLICT // REVIEW"
+    if row["active"] or row["autoconnect"] or value(settings["connection"],"interface-name")!=receipt["quarantineInterface"] or digest(settings)!=receipt["digest"]:return "PROFILE CHANGED // REVIEW"
+    if receipt["phase"]=="pending":return "TRASHED // PENDING RECEIPT VERIFIED"
+    if receipt["phase"]!="trashed":return "OPERATION INCOMPLETE // REVIEW"
+    same=receipt["owner"]==backend.owner and receipt["bus"]==getattr(backend,"bus_id","")
+    if same and (receipt["version"]!=row["version"] or receipt["path"]!=row["path"]):return "PROFILE VERSION CHANGED // REVIEW"
+    return "TRASHED" if same else "TRASHED // OWNER RESTARTED; EXACT MARKER VERIFIED"
+
+def quarantine_action(request,backend,paths,active):
+    store=getattr(backend,"trash_store",None)
+    require(store is not None,"NETWORK TRASH OWNER UNAVAILABLE")
+    action=request["action"];keys={"action","path","id","version","owner","confirmed"}
+    require(set(request)==keys and request["confirmed"] is True,"CONFIRM EXACT PROFILE TRASH ACTION")
+    with store.locked() as receipts:
+        path=request["path"]
+        require(request["owner"]==backend.owner and path in paths,"PROFILE OWNER CHANGED // REFRESH")
+        settings,version=backend.read(path,active)
+        row=summarize(settings,version,path,path in backend.active_paths(),backend.owner)
+        require(row["id"]==request["id"] and row["version"]==request["version"],"PROFILE CHANGED // REFRESH")
+        uid=row["id"];receipt=receipts.get(uid)
+        require(not row["active"] and path not in backend.active_paths(),"DISCONNECT ACTIVE PROFILE BEFORE TRASH ACTION")
+        if action=="trash":
+            require(not marker(settings) and not receipt,"PROFILE ALREADY IN TRASH OR RECEIPT CONFLICT")
+            token=quarantine.nonce();original=row["autoconnect"];original_interface=value(settings["connection"],"interface-name")
+            require(quarantine.valid_interface(original_interface),"PROFILE INTERFACE NOT SUPPORTED")
+            sentinel="pa-trash-"+token[:6]
+            require(sentinel not in backend.interface_names(),"QUARANTINE INTERFACE COLLISION // RETRY")
+            updated=nonsecret(settings);updated["connection"]["autoconnect"]=GLib.Variant("b",False)
+            updated["connection"]["interface-name"]=GLib.Variant("s",sentinel)
+            set_marker(updated,quarantine.marker_text(token,original,original_interface))
+            require(NM.SimpleConnection.new_from_dbus(encode(updated)).verify(),"PROFILE QUARANTINE NOT SUPPORTED")
+            expected=digest(updated)
+            receipt={"id":uid,"path":path,"owner":backend.owner,"bus":backend.bus_id,"token":token,"autoconnect":original,"interface":original_interface,"quarantineInterface":sentinel,"digest":expected,"originalDigest":digest(settings),"version":str(version),"phase":"pending"}
+            receipts[uid]=receipt;store.save(receipts)
+            # No secrets retrieved or supplied. Exact CAS + block autoconnect;
+            # marker and autoconnect=false commit in the same NM transaction.
+            try:backend.update_enterprise(path,version,encode(updated))
+            except Exception:
+                # A definite unchanged readback can safely remove the pending
+                # receipt. Otherwise retain fail-closed review state.
+                try:
+                    actual,ver=backend.read(path,backend.active_paths())
+                    if ver==version and not marker(actual) and digest(actual)==digest(settings):
+                        receipts.pop(uid);store.save(receipts)
+                except Exception:pass
+                raise
+            actual,ver=backend.read(path,backend.active_paths())
+            saved=summarize(actual,ver,path,path in backend.active_paths(),backend.owner)
+            require(saved["id"]==uid and not saved["active"] and not saved["autoconnect"] and ver>version and digest(actual)==expected and marker(actual).get("token")==token,"TRASH RECEIPT INCOMPLETE // REVIEW; PROFILE NOT DELETED")
+            receipt["version"]=str(ver);receipt["phase"]="trashed";store.save(receipts)
+            return {"ok":True,"profile":dict(saved,trashState="TRASHED",trashCanRestore=True,trashCanBurn=True),"notice":"PROFILE MOVED TO TRASH // RECOVERABLE; SECRETS NOT READ"}
+        # Explicit restore can reconcile a helper interruption after an
+        # exact no-op pending write or after an exact completed restoration.
+        if action=="restore" and receipt and not marker(settings) and digest(settings)==receipt["originalDigest"] and receipt["phase"] in {"pending","restoring"}:
+            same=receipt["owner"]==backend.owner and receipt["bus"]==backend.bus_id
+            require(same and (receipt["phase"]=="restoring" or receipt["version"]==str(version)),"INTERRUPTED RECEIPT OWNER CHANGED // REVIEW")
+            receipts.pop(uid);store.save(receipts)
+            return {"ok":True,"profile":row,"reconciled":True,"notice":"INTERRUPTED TRASH RECEIPT RECONCILED // EXACT ORIGINAL PROFILE"}
+        state=quarantine_state(settings,row,receipt,backend)
+        require(state.startswith("TRASHED"),state or "PROFILE NOT IN TRASH")
+        if receipt["phase"]=="pending":
+            receipt.update(phase="trashed",version=str(version),owner=backend.owner,bus=backend.bus_id,path=path);store.save(receipts)
+        if action=="burn-trashed":
+            # Exact reviewed fresh row + marker digest. NM Delete has no CAS;
+            # check version again immediately before irreversible dispatch.
+            receipt["phase"]="burning";store.save(receipts)
+            actual,ver=backend.read(path,backend.active_paths())
+            require(ver==version and digest(actual)==receipt["digest"] and path not in backend.active_paths(),"PROFILE CHANGED BEFORE BURN // REVIEW")
+            try:
+                backend.delete(path)
+                require(path not in backend.paths(),"BURN RECEIPT UNCONFIRMED // REVIEW")
+            except Exception:
+                # Only a proved unchanged profile can return to Trash; no
+                # automatic retry of the irreversible request.
+                try:
+                    actual,ver=backend.read(path,backend.active_paths())
+                    if path in backend.paths() and ver==version and digest(actual)==receipt["digest"]:
+                        receipt["phase"]="trashed";store.save(receipts)
+                except Exception:pass
+                raise
+            receipts.pop(uid);store.save(receipts)
+            return {"ok":True,"id":uid,"notice":"TRASHED PROFILE BURNED // NETWORKMANAGER READBACK"}
+        updated=nonsecret(settings);updated["connection"]["autoconnect"]=GLib.Variant("b",receipt["autoconnect"]);set_marker(updated,None)
+        if receipt["interface"] is None:updated["connection"].pop("interface-name",None)
+        else:updated["connection"]["interface-name"]=GLib.Variant("s",receipt["interface"])
+        expected=digest(updated)
+        require(expected==receipt["originalDigest"],"ORIGINAL PROFILE DIGEST DIFFERS // REVIEW")
+        receipt["phase"]="restoring";store.save(receipts)
+        try:backend.update(path,version,encode(updated))
+        except Exception:
+            try:
+                actual,ver=backend.read(path,backend.active_paths())
+                if ver==version and digest(actual)==receipt["digest"]:
+                    receipt["phase"]="trashed";store.save(receipts)
+            except Exception:pass
+            raise
+        actual,ver=backend.read(path,backend.active_paths());saved=summarize(actual,ver,path,path in backend.active_paths(),backend.owner)
+        require(saved["id"]==uid and ver>version and not marker(actual) and digest(actual)==expected and saved["autoconnect"]==receipt["autoconnect"],"RESTORE RECEIPT INCOMPLETE // REVIEW")
+        receipts.pop(uid);store.save(receipts)
+        return {"ok":True,"profile":saved,"notice":"PROFILE RESTORED // ORIGINAL AUTOCONNECT; SECRETS NOT READ"}
+
 def execute(request, backend):
-    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","read-proxy"},"INVALID REQUEST")
+    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","read-proxy","trash","restore","burn-trashed","check-wifi","list-trash"},"INVALID REQUEST")
     action=request["action"]
     paths=backend.paths()
     active=backend.active_paths()
-    if action=="list":
-        require(set(request)=={"action","type"} and request["type"] in set(PROFILE_TYPES.values()),"INVALID INVENTORY REQUEST")
-        profiles=[];vpn_profiles=[]
+    if action in {"trash","restore","burn-trashed"}:return quarantine_action(request,backend,paths,active)
+    receipts=trash_rows(backend)
+    if action=="check-wifi":
+        require(set(request)=={"action","ssid"} and type(request["ssid"]) is str and 0<len(request["ssid"])<=256,"INVALID WI-FI ADMISSION")
+        for path in paths:
+            data,ver=backend.read(path,active);c=data.get("connection",{})
+            if value(c,"type")!="802-11-wireless":continue
+            row=summarize(data,ver,path,path in active,backend.owner)
+            if row["ssid"]==label(request["ssid"]) and quarantine_state(data,row,receipts.get(row["id"]),backend):
+                return {"ok":False,"notice":"MATCHING PROFILE IN TRASH // RESTORE OR CHOOSE EXACT NON-TRASHED SAVED PROFILE"}
+        return {"ok":True,"notice":"WI-FI PROFILE ADMITTED"}
+    if action in {"list","list-trash"}:
+        require((action=="list-trash" and set(request)=={"action"}) or set(request)=={"action","type"} and request["type"] in set(PROFILE_TYPES.values()),"INVALID INVENTORY REQUEST")
+        profiles=[];vpn_profiles=[];trashed=[];seen=set()
         for path in paths:
             try:
                 settings,version=backend.read(path,active)
@@ -814,11 +966,15 @@ def execute(request, backend):
                     continue
                 if value(c,"type") not in PROFILE_TYPES:continue
                 row=summarize(settings,version,path,path in active,backend.owner)
-                if row["type"]==request["type"]: profiles.append(row)
+                seen.add(row["id"])
+                state=quarantine_state(settings,row,receipts.get(row["id"]),backend)
+                if action=="list-trash" or row["type"]==request["type"]:
+                    if state:trashed.append(dict(row,trashState=state,trashCanRestore=state.startswith(("TRASHED","RESTORE PENDING")),trashCanBurn=state.startswith("TRASHED")))
+                    elif action=="list":profiles.append(row)
             except GLib.Error:
                 raise Refused("PROFILE INVENTORY CHANGED OR UNAVAILABLE // REFRESH")
         profiles.sort(key=lambda row:(not row["active"],row["name"].casefold(),row["id"]))
-        return {"ok":True,"profiles":profiles,"owner":backend.owner,"devices":backend.devices() if request["type"]=="wifi" else [],
+        return {"ok":True,"profiles":profiles,"trashedProfiles":trashed,"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner,"devices":backend.devices() if action=="list" and request["type"]=="wifi" else [],
                 "vpnProfiles":sorted(vpn_profiles,key=lambda row:(row["name"].casefold(),row["id"])),
                 "firewallZones":getattr(backend,"firewall_zones",lambda:[])()}
     if action=="create-hidden":
@@ -849,6 +1005,7 @@ def execute(request, backend):
     settings,version=backend.read(path,active)
     row=summarize(settings,version,path,path in active,backend.owner)
     require(row["id"]==request["id"] and str(version)==request["version"],"PROFILE CHANGED // REFRESH")
+    require(not quarantine_state(settings,row,receipts.get(row["id"]),backend),"PROFILE IN TRASH // RESTORE FIRST")
     if action=="read-proxy":
         return {"ok":True,"proxyDetails":proxy_details(settings,row),"notice":"PAC SOURCE LOADED LOCALLY"}
     if action=="enterprise":
@@ -952,8 +1109,8 @@ def main():
             rest=dict(request,draft=dict(draft,proxy={k:v for k,v in proxy.items() if k!="pacScript"}))
             require(len(json.dumps(rest,ensure_ascii=False,separators=(",",":")).encode("utf-8"))+1<=MAX_FRAME,"INVALID REQUEST FRAME")
         result=execute(request,Native())
-    except Refused as e: result={"ok":False,"notice":str(e)}
-    except (GLib.Error, ValueError, TypeError, KeyError, AttributeError):
+    except (Refused,quarantine.QuarantineError) as e: result={"ok":False,"notice":str(e)}
+    except (GLib.Error, ValueError, TypeError, KeyError, AttributeError, OSError):
         result={"ok":False,"notice":"NETWORKMANAGER REQUEST REFUSED OR OUTCOME UNKNOWN // REFRESH"}
     print(json.dumps(result,ensure_ascii=True,separators=(",",":")))
 

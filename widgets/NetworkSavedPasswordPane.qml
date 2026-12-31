@@ -8,7 +8,7 @@ Column{
     property string documentSelectionRole:"exclude"
     signal submitRequested(string secret)
     spacing:4
-    GohuText{width:parent.width;text:"NEW PERSONAL PASSWORD // OLD PASSWORD NEVER READ";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
+    NetworkHashText{width:parent.width;text:"NEW PERSONAL PASSWORD // OLD PASSWORD NEVER READ";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
     Rectangle{width:parent.width;height:28;color:Colors.black;border.width:1;border.color:password.activeFocus?Colors.magenta:Colors.cyan
         TextInput{id:password;objectName:"networkSavedNewPassword";anchors.fill:parent;anchors.margins:4;color:Colors.white;clip:true;echoMode:TextInput.Password;maximumLength:256;selectByMouse:false;Accessible.name:"New saved Wi-Fi password";
             inputMethodHints:Qt.ImhHiddenText|Qt.ImhSensitiveData|Qt.ImhNoPredictiveText|Qt.ImhNoAutoUppercase}

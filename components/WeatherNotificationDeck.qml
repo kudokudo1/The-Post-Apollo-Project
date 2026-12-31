@@ -18,6 +18,12 @@ Item {
     readonly property var forecasts:weather?(snapshot.forecasts??[]):[]
     readonly property bool hasForecastAqi:forecasts.some(r=>r.aqi!==null&&r.aqi!==undefined)
     readonly property bool hasForecastRainChance:forecasts.some(r=>validHumidity(r.rainChance))
+    // There is no observed-current probability in the Weather receipt. Use
+    // the first captured forecast period exactly, never a later nonmissing row.
+    readonly property var nextForecast:forecasts.length?forecasts[0]:null
+    readonly property bool nextChanceObserved:validHumidity(nextForecast?.rainChance)
+    readonly property string nextChanceLabel:snapshot?.forecastChanceLabel??"RAIN / PRECIP CHANCE"
+    readonly property string nextChancePeriod:nextForecast?WeatherData.forecastDateLabel(nextForecast.date)+" "+WeatherData.hourLabel(nextForecast.time,use24Hour):""
     readonly property bool hasForecastHumidity:forecasts.some(r=>validHumidity(r.humidity))
     function validHumidity(value){return typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=100;}
     readonly property bool valid:weather||snapshot?.kind==="aqi"
@@ -150,6 +156,18 @@ Item {
         Column{
             objectName:"weatherNotificationDetailGroup"
             visible:root.weather;width:parent.width;spacing:3
+            WeatherReportText{
+                objectName:"weatherNotificationNextChance";visible:root.nextForecast!==null;width:parent.width
+                documentSelectionValue:visible?"NEXT "+root.nextChanceLabel+" "+root.readingText(root.nextForecast.rainChance,0,"%")+" // "+root.nextChancePeriod:""
+                textFormat:Text.StyledText;text:visible?"<font color='"+Colors.blue+"'>NEXT "+root.nextChanceLabel+"</font> "+root.readingMarkup(root.nextForecast.rainChance,0,"%")+root.telemetryText(" // "+root.nextChancePeriod,"",true):""
+                color:Colors.cyan;font.pixelSize:root.detailSize;fontSizeMode:Text.Fit;minimumPixelSize:11;elide:Text.ElideRight
+            }
+            WeatherDataMeter{
+                id:nextChanceTrack;objectName:"weatherNotificationNextChanceTrack"
+                visible:root.nextChanceObserved;width:parent.width;height:11
+                fraction:visible?root.nextForecast.rainChance/100:0
+                fillColor:Colors.blue;fillObjectName:"weatherNotificationNextChanceFill"
+            }
             WeatherReportText{
                 objectName:"weatherNotificationHumidity";x:directionArrow.visible?directionArrow.width+4:0;width:parent.width-x
                 documentSelectionValue:root.weather?"HUMIDITY "+root.readingText(root.snapshot.humidity,0,"%"):""

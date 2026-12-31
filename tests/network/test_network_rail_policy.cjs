@@ -15,4 +15,7 @@ assert.equal(run('(()=>{const d=edit(defaults(),"expand","hardware",false);retur
 assert.equal(run('(()=>{const d=edit(defaults(),"expand","hardware",false);return visibleRows(d,IDS.map(id=>({id,label:id})),"hardware").some(r=>r.id==="wifi")})()'),true);
 assert.equal(run('(()=>{const d=edit(defaults(),"remove","virtual","hardware");return d.folders[0].modeIds.length})()'),13);
 assert.equal(run('(()=>{const d=edit(defaults(),"add","","Lab"),e=edit(d,"rename","folder-1","New Lab"),r=edit(e,"reorder-folder","folder-1",-1),m=edit(r,"move","virtual","wireguard","folder-1");return parse(JSON.stringify(m)).folders[2].modeIds[0]})()'),"wireguard");
+assert.equal(run('edit(defaults(),"drop-mode","hardware","wifi",{folderId:"hardware",anchor:"wifi",side:"before"})'),null);
+assert.equal(run('(()=>{const d=edit(defaults(),"drop-mode","hardware","wifi",{folderId:"virtual",anchor:"vlan",side:"before"});return d.folders[1].modeIds.join(",")})()'),"bond,bridge,ip-tunnel,macsec,team,wifi,vlan,wireguard");
+assert.equal(run('(()=>{const d=edit(defaults(),"drop-mode","hardware","wifi",{folderId:"hardware",anchor:"dsl",side:"after"});return d.folders[0].modeIds.at(-1)})()'),"wifi");
 console.info("NETWORK_RAIL_POLICY_PASS");

@@ -42,6 +42,15 @@ function edit(doc,op,id,value,extra){
     else if(op==="rename"){if(!unique(value)||f.name===title(value))return null;f.name=title(value);}
     else if(op==="reorder-folder"){const a=fs.indexOf(f),b=a+value;if(![-1,1].includes(value)||b<0||b>=fs.length)return null;fs.splice(b,0,fs.splice(a,1)[0]);}
     else if(op==="move"){const target=fs.find(x=>x.id===extra),a=f.modeIds.indexOf(value);if(!target||target===f||a<0)return null;target.modeIds.push(f.modeIds.splice(a,1)[0]);}
+    else if(op==="drop-mode"){
+        if(!keys(extra,["folderId","anchor","side"])||!["before","after","append"].includes(extra.side)||typeof extra.anchor!=="string")return null;
+        const target=fs.find(x=>x.id===extra.folderId),index=f.modeIds.indexOf(value);
+        if(!target||index<0||extra.anchor===value||extra.side!=="append"&&!target.modeIds.includes(extra.anchor)||extra.side==="append"&&extra.anchor!=="")return null;
+        f.modeIds.splice(index,1);
+        const at=extra.side==="append"?target.modeIds.length:target.modeIds.indexOf(extra.anchor)+(extra.side==="after"?1:0);
+        target.modeIds.splice(at,0,value);
+        if(JSON.stringify(d)===JSON.stringify(doc))return null;
+    }
     else if(op==="reorder-mode"){const a=f.modeIds.indexOf(value),b=a+extra;if(a<0||![-1,1].includes(extra)||b<0||b>=f.modeIds.length)return null;f.modeIds.splice(b,0,f.modeIds.splice(a,1)[0]);}
     else if(op==="remove"){if(fs.length===1)return null;const target=fs.find(x=>x.id===value);if(f.modeIds.length&&(!target||target===f)||!f.modeIds.length&&value!=="")return null;if(target)target.modeIds=target.modeIds.concat(f.modeIds);fs.splice(fs.indexOf(f),1);}
     else return null;

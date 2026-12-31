@@ -501,6 +501,38 @@ PanelWindow {
                         anchors.rightMargin:modeScroll.visible?modeScroll.reservedExtent:0
                         contentWidth:width;contentHeight:modeRailContent.implicitHeight;clip:true
                         boundsBehavior:Flickable.StopAtBounds
+                        property string dragMode:""
+                        property string suppressMode:""
+                        property var dragDocument:null
+                        property point dragPoint:Qt.point(-1,-1)
+                        property var dropTarget:null
+                        function targetAt(point){
+                            if(point.x<0||point.x>width||point.y<0||point.y>height)return null;
+                            const y=mapToItem(contentItem,point.x,point.y).y;
+                            for(let i=0;i<railRepeater.count;i++){
+                                const item=railRepeater.itemAt(i);if(!item||y<item.y-2||y>item.y+item.height+2)continue;
+                                const r=item.modelData;if(r.kind==="folder")return {rowId:r.id,folderId:r.id,anchor:"",side:"append"};
+                                const id=r.id==="hotspot"?"wifi":r.id;
+                                if(id===dragMode||!RailPolicy.IDS.includes(id))return null;
+                                const folder=RailPolicy.folderFor(railPrefs.document,id);if(!folder)return null;
+                                return {rowId:r.id,folderId:folder,anchor:id,side:r.id==="hotspot"||y>=item.y+item.height/2?"after":"before"};
+                            }
+                            return null;
+                        }
+                        function beginDrag(id,point){if(!root.menuOpen||!railPrefs.writable||!RailPolicy.IDS.includes(id))return;dragMode=id;suppressMode=id;dragDocument=railPrefs.document;updateDrag(point);}
+                        function updateDrag(point){if(!dragMode)return;dragPoint=point;dropTarget=targetAt(point);}
+                        function cancelDrag(){const id=dragMode;dragMode="";dragDocument=null;dropTarget=null;dragPoint=Qt.point(-1,-1);if(id)suppressClear.restart();}
+                        function finishDrag(point){
+                            if(!dragMode)return;const id=dragMode,target=targetAt(point),doc=dragDocument,from=RailPolicy.folderFor(doc,id);cancelDrag();
+                            if(!target||doc!==railPrefs.document||!root.menuOpen||!railPrefs.writable)return;
+                            railPrefs.edit("drop-mode",from,id,{folderId:target.folderId,anchor:target.anchor,side:target.side});
+                        }
+                        Timer{id:suppressClear;interval:0;repeat:false;onTriggered:if(!modeRailView.dragMode)modeRailView.suppressMode=""}
+                        Timer{interval:45;repeat:true;running:!!modeRailView.dragMode;onTriggered:{
+                            const p=modeRailView.dragPoint;if(p.x<0||p.x>modeRailView.width||p.y<0||p.y>modeRailView.height)return;
+                            const delta=p.y<24?-14:p.y>modeRailView.height-24?14:0;
+                            if(delta){modeRailView.contentY=Math.max(0,Math.min(Math.max(0,modeRailView.contentHeight-modeRailView.height),modeRailView.contentY+delta));modeRailView.updateDrag(p);}
+                        }}
                         function reveal(button){
                             const y=button.mapToItem(contentItem,0,0).y;
                             if(y<contentY)contentY=y;
@@ -508,13 +540,15 @@ PanelWindow {
                         }
                     Column{
                     id:modeRailContent;width:modeRailView.width;spacing:4
-                    Repeater{
+                    Repeater{id:railRepeater
                         model:root.railRows
                         Loader{
                             id:railRow
                             required property var modelData
                             width:parent.width
                             sourceComponent:modelData.kind==="folder"?folderDelegate:modeDelegate
+                            Rectangle{anchors.fill:parent;visible:modeRailView.dropTarget?.rowId===railRow.modelData.id&&railRow.modelData.kind==="folder";color:"transparent";border.width:2;border.color:Colors.magenta;z:20}
+                            Rectangle{anchors{left:parent.left;right:parent.right;top:modeRailView.dropTarget?.side==="before"?parent.top:undefined;bottom:modeRailView.dropTarget?.side==="after"?parent.bottom:undefined}height:3;color:Colors.magenta;visible:modeRailView.dropTarget?.rowId===railRow.modelData.id&&railRow.modelData.kind==="mode";z:20}
                             Component{id:folderDelegate;RailFolderButton{id:folderButton;
                                 objectName:"networkFolder_"+railRow.modelData.id;folderTitle:railRow.modelData.label;expanded:railRow.modelData.expanded
                                 height:34;interactive:railPrefs.writable;activeFocusOnTab:true
@@ -594,12 +628,19 @@ PanelWindow {
                             // Type artwork is illustrative, never claims live carrier.
                             Component{id:ethernetGlyph;NetworkEthernetWave{connected:true;animate:root.menuOpen;ink:typeMode.primaryColor}}
                             activeFocusOnTab:true;keyboardActive:activeFocus;keyboardSelected:activeFocus&&selected
+                            RailDragGesture{
+                                enabled:typeMode.scrollMember&&railPrefs.writable&&RailPolicy.IDS.includes(typeMode.modelData.id)
+                                onBegan:point=>modeRailView.beginDrag(typeMode.modelData.id,typeMode.mapToItem(modeRailView,point.x,point.y))
+                                onMoved:point=>modeRailView.updateDrag(typeMode.mapToItem(modeRailView,point.x,point.y))
+                                onDropped:point=>modeRailView.finishDrag(typeMode.mapToItem(modeRailView,point.x,point.y))
+                                onAborted:modeRailView.cancelDrag()
+                            }
                             Accessible.name:modelData.label
-                            onTriggered:root.selectMode(modelData.id)
+                            onTriggered:if(modeRailView.suppressMode!==modelData.id&&!modeRailView.dragMode)root.selectMode(modelData.id)
                             onWheel:event=>modeScroll.handleWheel(event)
                             onActiveFocusChanged:if(activeFocus&&scrollMember)modeRailView.reveal(typeMode)
-                            Keys.onReturnPressed:root.selectMode(modelData.id)
-                            Keys.onSpacePressed:root.selectMode(modelData.id)
+                            Keys.onReturnPressed:if(!modeRailView.dragMode)root.selectMode(modelData.id)
+                            Keys.onSpacePressed:if(!modeRailView.dragMode)root.selectMode(modelData.id)
                         }
                     NeonScrollBar{id:modeScroll;objectName:"networkModeRailScrollbar";flickable:modeRailView;geometryHost:modeRail;rightInset:Math.round(edgeInset/2);visible:modeRailView.contentHeight>modeRailView.height}
                 }

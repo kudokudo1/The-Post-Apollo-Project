@@ -75,7 +75,7 @@ ShellRoot{
    if(h.step===7){if(!h.require(view.contentX>h.priorX&&view.contentY>h.priorY,"actual wheel on both axes "+view.contentX+","+view.contentY+" before "+h.priorX+","+h.priorY))return;
       h.priorX=view.contentX;h.priorY=view.contentY;if(h.click(get("soulRailTool_settings")))h.step++;return;}
    if(h.step===8){const settings=get("soulLayoutEditor");
-      if(!h.require(window.settingsOpen&&settings&&v.flickable===settings.scrollTarget&&b.flickable===settings.scrollTarget&&v.scrollable&&!b.scrollable&&b.visible&&!v.starStyle&&!b.starStyle,"settings scroll uses same real bars, horizontal inactive"))return;
+      if(!h.require(window.settingsOpen&&settings&&v.flickable===view&&b.flickable===view&&v.scrollable&&b.scrollable&&v.starStyle&&b.starStyle&&get("soulSettingsInternalBar")?.flickable===settings.scrollTarget&&get("soulSettingsInternalBar").scrollable,"settings owns its actual internal scroll viewport; workspace stays camera-only"))return;
       if(h.click(get("soulScrollbarMode_vertical_fade")))h.step++;return;}
    if(h.step===9){if(!h.require(d.scrollbarMode("vertical")==="fade"&&d.scrollbarMode("horizontal")==="always","independent vertical fade"))return;
       if(h.click(get("soulLayoutSelectRail_upper-1")))h.step++;return;}

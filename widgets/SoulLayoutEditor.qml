@@ -17,14 +17,17 @@ Item {
     signal doneRequested()
     readonly property var rail:draft.rail(selectedRail)
     readonly property string currentLocation:draft.location(selectedTool)
+    SoulMenuFrame{id:chrome;anchors.fill:parent;title:"SETTINGS";backObjectName:"soulLayoutDone";onBackRequested:editor.doneRequested()}
+    Item {
+      id:settingsBody;parent:chrome.bodyHost;anchors.fill:parent
     Row{
-        id:settingsModes;anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:4
+        id:settingsModes;anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
         height:26;spacing:3
         SoulSettingsModeButton{objectName:"soulSettingsWorkspaceMode";width:(parent.width-3)/2;height:parent.height;textOnly:true;labelText:"WORKSPACE";selected:!editor.hotkeysMode;onTriggered:editor.hotkeysMode=false}
         SoulSettingsModeButton{objectName:"soulSettingsHotkeysMode";width:(parent.width-3)/2;height:parent.height;textOnly:true;labelText:"HOTKEYS";selected:editor.hotkeysMode;onTriggered:editor.hotkeysMode=true}
     }
     Loader{
-        objectName:"soulSettingsHotkeysLoader";anchors.top:settingsModes.bottom;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.margins:4
+        objectName:"soulSettingsHotkeysLoader";anchors.top:settingsModes.bottom;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.topMargin:4
         active:editor.hotkeysMode
         sourceComponent:SoulShortcutEditor{draft:editor.draft.shortcutDraft;settingsBorders:true}
     }
@@ -32,7 +35,7 @@ Item {
         id:viewport
         visible:!editor.hotkeysMode;enabled:visible
         objectName:"soulLayoutEditorViewport"
-        anchors.top:settingsModes.bottom;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.margins:4;anchors.rightMargin:editor.externalScrollbars?4:bar.reservedExtent+4
+        anchors.top:settingsModes.bottom;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.topMargin:4;anchors.rightMargin:editor.externalScrollbars?0:bar.reservedExtent+2
         clip:true;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
         contentWidth:width;contentHeight:controls.implicitHeight
         function reveal(item){const p=item.mapToItem(viewport,0,0);
@@ -224,8 +227,8 @@ Item {
                 }
             }
             GohuText{width:parent.width;text:"ALWAYS / fixed gutter • FADE / fixed gutter, reveal on interaction • OVERFLOW / gutter only when needed";color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap}
-            SoulSettingsModeButton{objectName:"soulLayoutDone";width:parent.width;height:23;textOnly:true;labelFontSize:9;labelText:"DONE";activeFocusOnTab:visible&&enabled;onTriggered:editor.doneRequested();Keys.onReturnPressed:editor.doneRequested();Keys.onSpacePressed:editor.doneRequested()}
         }
     }
-    NeonScrollBar{id:bar;flickable:editor.externalScrollbars||editor.hotkeysMode?null:viewport;geometryHost:editor;barAreaWidth:7;barHandleWidth:5;railWidth:2}
+    NeonScrollBar{id:bar;objectName:"soulSettingsInternalBar";flickable:editor.externalScrollbars||editor.hotkeysMode?null:viewport;geometryHost:settingsBody;barAreaWidth:8;barHandleWidth:5;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}
+    }
 }

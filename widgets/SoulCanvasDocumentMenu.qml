@@ -55,11 +55,11 @@ Item{
                             property var row:parent.modelData
                             width:parent.width;height:parent.height
                             opacity:row.ready===true?1:.45
-                            ModeButton{
+                            SoulSettingsModeButton{
                                 objectName:"soulCanvasCommand_"+commandRow.row.id
                                 anchors.left:parent.left;anchors.top:parent.top;anchors.bottom:parent.bottom
                                 width:parent.width-(commandRow.row.submenu?15:0)
-                                textOnly:true;bordered:false;labelFontSize:9;labelText:commandRow.row.label
+                                textOnly:true;labelFontSize:9;labelText:commandRow.row.label
                                 interactive:commandRow.row.ready===true
                                 Accessible.name:labelText
                                 Accessible.description:interactive?"Canvas document command":"Unavailable: document workflow not connected"

@@ -1,14 +1,16 @@
 .pragma library
 .import "SoulSnapGeometry.js" as Snap
 function isLayer(l){return l?.storageType==="perspective3d";}
-function stage(){return {version:1,role:"stage",x:.5,y:.56,scale:.55,yaw:35,pitch:22,roll:0,fov:55,distance:5,width:364,depth:273,divX:8,divZ:6};}
+function stage(){return {version:1,role:"stage",x:.5,y:.56,scale:.55,yaw:35,pitch:-22,roll:0,fov:55,distance:5,width:364,depth:273,divX:8,divZ:6};}
 function box(stageId){return {version:1,role:"box",stageId:stageId,x:0,y:0,z:0,width:100,height:100,depth:100};}
+function plane(stageId){return {version:1,role:"plane",stageId:stageId,x:0,y:0,z:0,width:180,depth:180,divX:6,divZ:6};}
 function between(v,lo,hi){return Number.isFinite(v)&&v>=lo&&v<=hi;}
 function integer(v,lo,hi){return Number.isInteger(v)&&between(v,lo,hi);}
 function exact(v,keys){return !!v&&Object.keys(v).sort().join(",")===keys.split(",").sort().join(",");}
 function valid(v){
     if(!v||v.version!==1)return false;
     if(v.role==="stage")return exact(v,"version,role,x,y,scale,yaw,pitch,roll,fov,distance,width,depth,divX,divZ")&&between(v.x,-2,3)&&between(v.y,-2,3)&&between(v.scale,.05,2)&&integer(v.yaw,-180,180)&&integer(v.pitch,-89,89)&&integer(v.roll,-180,180)&&integer(v.fov,20,120)&&integer(v.distance,2,24)&&between(v.width,1,1000)&&between(v.depth,1,1000)&&integer(v.divX,1,64)&&integer(v.divZ,1,64);
+    if(v.role==="plane")return exact(v,"version,role,stageId,x,y,z,width,depth,divX,divZ")&&/^layer-[1-9][0-9]{0,8}$/.test(v.stageId)&&[v.x,v.y,v.z].every(n=>between(n,-1000,1000))&&[v.width,v.depth].every(n=>between(n,1,1000))&&integer(v.divX,1,64)&&integer(v.divZ,1,64);
     return v.role==="box"&&exact(v,"version,role,stageId,x,y,z,width,height,depth")&&/^layer-[1-9][0-9]{0,8}$/.test(v.stageId)&&[v.x,v.y,v.z].every(n=>between(n,-1000,1000))&&[v.width,v.height,v.depth].every(n=>between(n,1,1000));
 }
 function validLayer(l){if(!isLayer(l))return !("perspective3d" in l);return valid(l.perspective3d)&&Array.isArray(l.content)&&l.content.length===0&&(l.blendMode??"normal")==="normal"&&!l.protectAlpha&&!l.referenceLayer&&!["clipBaseId","mask","layerStyle","linkGroupId","coverageTint","halftoneRecipe","adjustment"].some(k=>k in l);}
@@ -19,16 +21,24 @@ function geometry(v,stageRecord,w,h){
     const s=spec(stageRecord),c=s&&Snap.perspectiveCamera(s,w,h);if(!c||!valid(v))return null;
     const rect=[-w*10,-h*10,w*10,h*10],edges=[],ground=[];
     function edge(a,b,arr){const p=Snap.projectedSegment(c,a,b,rect);if(p)arr.push(p);}
-    if(v.role==="stage"){
-        const x=v.width/100,z=v.depth/100;
-        for(let i=0;i<=v.divX;i++){const q=-x+2*x*i/v.divX;edge([q,0,-z],[q,0,z],ground);}
-        for(let i=0;i<=v.divZ;i++){const q=-z+2*z*i/v.divZ;edge([-x,0,q],[x,0,q],ground);}
+    if(v.role==="stage"||v.role==="plane"){
+        const x=v.width/100,z=v.depth/100,cx=v.role==="stage"?0:v.x/50,cy=v.role==="stage"?0:v.y/50,cz=v.role==="stage"?0:v.z/50;
+        for(let i=0;i<=v.divX;i++){const q=-x+2*x*i/v.divX;edge([cx+q,cy,cz-z],[cx+q,cy,cz+z],ground);}
+        for(let i=0;i<=v.divZ;i++){const q=-z+2*z*i/v.divZ;edge([cx-x,cy,cz+q],[cx+x,cy,cz+q],ground);}
     }else{
         const lo=[(v.x-v.width/2)/50,v.y/50,(v.z-v.depth/2)/50],hi=[(v.x+v.width/2)/50,(v.y+v.height)/50,(v.z+v.depth/2)/50];
         for(let a=0;a<3;a++){const other=[0,1,2].filter(x=>x!==a);for(const b of [0,1])for(const d of [0,1]){let p=lo.slice(),q=lo.slice();q[a]=hi[a];p[other[0]]=q[other[0]]=b?hi[other[0]]:lo[other[0]];p[other[1]]=q[other[1]]=d?hi[other[1]]:lo[other[1]];edge(p,q,edges);}}
     }
     const lines=edges.length?edges:ground;if(!lines.length)return null;const all=[].concat(...lines),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
-    return {edges:edges,ground:ground,bounds:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]};
+    const origin=v.role==="stage"?[0,0,0]:[v.x/50,v.y/50,v.z/50],axisLength=Math.max(.3,Math.min(2,(v.width??100)/70)),axes=[];
+    for(let i=0;i<3;i++){const end=origin.slice();end[i]+=axisLength;const seg=Snap.projectedSegment(c,origin,end,rect);if(seg)axes.push({label:["X","Y","Z"][i],segment:seg});}
+    let contact=[];
+    if(v.role==="box"&&Math.abs(v.y)<1e-7){
+        // Intersect its actual floor footprint with the real stage rectangle.
+        const x0=Math.max(-stageRecord.width/100,(v.x-v.width/2)/50),x1=Math.min(stageRecord.width/100,(v.x+v.width/2)/50),z0=Math.max(-stageRecord.depth/100,(v.z-v.depth/2)/50),z1=Math.min(stageRecord.depth/100,(v.z+v.depth/2)/50);
+        if(x1>x0&&z1>z0){const points=[[x0,0,z0],[x1,0,z0],[x1,0,z1],[x0,0,z1]].map(p=>Snap.cameraPoint(c,p));if(points.every(p=>p[2]>c.near))contact=points.map(p=>Snap.imagePoint(c,p));}
+    }
+    return {edges:edges,ground:ground,axes:axes,contact:contact,bounds:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]};
 }
 function drag(v,stageRecord,w,h,dx,dy,handle){
     if(!valid(v)||!valid(stageRecord)||![w,h,dx,dy].every(Number.isFinite)||w<=0||h<=0)return null;
@@ -47,7 +57,7 @@ function drag(v,stageRecord,w,h,dx,dy,handle){
         const g=geometry(v,stageRecord,w,h);if(!g)return null;const b=g.bounds,sx=handle.includes("l")?-1:handle.includes("r")?1:0,sy=handle.includes("t")?-1:handle.includes("b")?1:0;
         if(!sx&&!sy)return null;const bw=Math.max(1,b[2]-b[0]),bh=Math.max(1,b[3]-b[1]),ratio=((sx?sx*dx/bw:0)+(sy?sy*dy/bh:0))/(Math.abs(sx)+Math.abs(sy));
         if(v.role==="stage")n.scale=clamp(v.scale*(1+ratio),.05,2);
-        else for(const key of ["width","height","depth"])n[key]=clamp(v[key]*(1+ratio),1,1000);
+        else for(const key of v.role==="plane"?["width","depth"]:["width","height","depth"])n[key]=clamp(v[key]*(1+ratio),1,1000);
     }
     return valid(n)?n:null;
 }

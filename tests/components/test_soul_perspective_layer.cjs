@@ -2,9 +2,9 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
 const load=(name,ctx)=>vm.runInContext(fs.readFileSync(path.join(__dirname,"../../widgets",name),"utf8").replace(/^\.(pragma|import).*$/gm,""),ctx);
 const snap=vm.createContext({});load("SoulSnapGeometry.js",snap);
 const p=vm.createContext({Snap:snap});load("SoulPerspectiveLayerPolicy.js",p);
-const stage=p.stage(),box=p.box("layer-1"),layers=[{id:"layer-1",storageType:"perspective3d",content:[],perspective3d:stage},{id:"layer-2",storageType:"perspective3d",content:[],perspective3d:box}];
-assert(p.validBoard(layers));assert(!p.validBoard([layers[1]]));assert(!p.validBoard([layers[0],{...layers[1],content:[{}]}]));
-const g=p.geometry(box,stage,400,320);assert.equal(g.edges.length,12);assert.equal(p.geometry(stage,stage,400,320).ground.length,16);
+const stage=p.stage(),box=p.box("layer-1"),plane=p.plane("layer-1"),layers=[{id:"layer-1",storageType:"perspective3d",content:[],perspective3d:stage},{id:"layer-2",storageType:"perspective3d",content:[],perspective3d:box}];
+assert(p.validBoard(layers));assert.equal(stage.pitch,-22);assert(p.validBoard(layers.concat([{id:"layer-3",storageType:"perspective3d",content:[],perspective3d:plane}])));assert.equal(p.geometry(plane,stage,400,320).ground.length,14);assert(!p.validBoard([layers[1]]));assert(!p.validBoard([layers[0],{...layers[1],content:[{}]}]));
+const g=p.geometry(box,stage,400,320);assert.equal(g.edges.length,12);assert.equal(g.axes.length,3);assert.equal(g.contact.length,4);assert.equal(p.geometry({...box,y:1},stage,400,320).contact.length,0);assert.equal(p.geometry({...box,x:1000},stage,400,320).contact.length,0);assert.equal(p.geometry(stage,stage,400,320).ground.length,16);
 const moved=p.drag(box,stage,400,320,20,14,"move");assert(moved.x!==0&&moved.z!==0);assert.equal(moved.width,100);
 const enlarged=p.drag(box,stage,400,320,20,14,"rb");assert(enlarged.width>100&&enlarged.height>100&&enlarged.depth>100);
 const shifted=p.drag(stage,stage,400,320,20,14,"move");assert.equal(shifted.x,.55);assert.notDeepEqual(p.geometry(box,shifted,400,320).edges,g.edges);

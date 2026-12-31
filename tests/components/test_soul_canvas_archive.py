@@ -133,10 +133,11 @@ class CanvasArchiveTest(unittest.TestCase):
                 return json.loads(subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True).stdout)
             stage=dict(id="layer-1",name="Stage",visible=True,opacity=75,content=[],storageType="perspective3d",perspective3d=dict(version=1,role="stage",x=.5,y=.56,scale=.55,yaw=35,pitch=22,roll=0,fov=55,distance=5,width=364,depth=273,divX=8,divZ=6))
             box=dict(id="layer-2",name="Box",visible=False,opacity=40,content=[],storageType="perspective3d",perspective3d=dict(version=1,role="box",stageId="layer-1",x=0,y=0,z=0,width=100,height=100,depth=100))
-            doc=dict(version=1,name="Perspective",x=20,y=30,size=120,worldWidth=960,worldHeight=720,camera=dict(x=0,y=0,zoom=1),content=[],layers=[stage,box],selectedLayerId="layer-2",nextLayerId=3)
+            plane=dict(id="layer-3",name="Plane",visible=True,opacity=60,content=[],storageType="perspective3d",perspective3d=dict(version=1,role="plane",stageId="layer-1",x=20,y=0,z=0,width=140,depth=120,divX=9,divZ=5))
+            doc=dict(version=1,name="Perspective",x=20,y=30,size=120,worldWidth=960,worldHeight=720,camera=dict(x=0,y=0,zoom=1),content=[],layers=[stage,box,plane],selectedLayerId="layer-2",nextLayerId=4)
             entry=call(dict(operation="save",source=None,document=doc))["entry"]
             self.assertEqual(call(dict(operation="open",ref=entry["ref"]))["entry"]["document"],doc)
-            for ls in ([box],[stage,dict(box,perspective3d=dict(box["perspective3d"],stageId="layer-2"))],[dict(stage,perspective3d=dict(stage["perspective3d"],divX=65)),box],[stage,dict(box,protectAlpha=True)],[stage,dict(box,perspective3d=dict(box["perspective3d"],width=0))]):
+            for ls in ([box],[box,plane],[stage,box,dict(plane,perspective3d=dict(plane["perspective3d"],stageId="layer-2"))],[stage,dict(box,perspective3d=dict(box["perspective3d"],stageId="layer-2"))],[dict(stage,perspective3d=dict(stage["perspective3d"],divX=65)),box],[stage,dict(box,protectAlpha=True)],[stage,dict(box,perspective3d=dict(box["perspective3d"],width=0))]):
                 self.assertFalse(call(dict(operation="save",source=None,document=dict(doc,layers=ls)))["ok"])
 
     def test_adjustment_layer_durable_and_strict(self):

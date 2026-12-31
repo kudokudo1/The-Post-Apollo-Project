@@ -10,6 +10,8 @@ on:
       - 'tests/components/test_soul_canvas_archive.py'
       - 'tests/components/test_soul_perspective_layer.cjs'
       - 'tests/fixtures/SoulPerspectiveLayerNative.qml'
+      - 'tests/fixtures/SoulPerspectiveEditorNative.qml'
+      - 'tests/components/verify_soul_perspective_layer_pixels.py'
       - '.github/workflows/soul-perspective-layer-native.yml'
 permissions:
   contents: read
@@ -17,7 +19,7 @@ jobs:
   native:
     runs-on: ubuntu-latest
     container: fedora:44
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
@@ -55,3 +57,11 @@ jobs:
             env SOUL_SNAP_PHASE="$phase" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" XDG_STATE_HOME="$work/state" PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log-$phase"
             grep -q "SOUL_PERSPECTIVE3D_PASS layer $phase" "$work/log-$phase"
           done
+
+          mkdir -p "$work/editor-data" "$work/editor-config" "$work/editor-cache" "$work/editor-state"
+          cp tests/fixtures/SoulPerspectiveEditorNative.qml "$fixture"
+          for phase in write read; do
+            env SOUL_SNAP_PHASE="$phase" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/editor-data" XDG_CONFIG_HOME="$work/editor-config" XDG_CACHE_HOME="$work/editor-cache" XDG_STATE_HOME="$work/editor-state" PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/editor-$phase"
+            grep -q "SOUL_PERSPECTIVE3D_PASS editor $phase" "$work/editor-$phase"
+          done
+          python3 tests/components/verify_soul_perspective_layer_pixels.py "$work/out"

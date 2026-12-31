@@ -361,7 +361,7 @@ Flickable{
         function onSelectedBoardChanged(){const q=view.doc.pendingLasso;if(q?.shape&&(q.boardId!==view.doc.selectedId||q.layerId!==view.doc.selectedLayer(view.doc.selectedBoard)?.id))view.doc.pendingLasso=null;if(view.inlineText&&!view.inlineTextCommitting&&view.doc.selectedLayer(view.doc.selectedBoard)?.id!==view.inlineText.layerId)view.cancelInlineText();}
         function onSelectedIdChanged(){if(view.doc.pendingLasso?.shape)view.doc.pendingLasso=null;view.cancelInlineText();view.cancelLayerSelection(true);view.cancelRightEye();view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);view.cancelPrintCapture();}
     }
-    Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){if(view.doc.pendingLasso?.shape)view.doc.pendingLasso=null;view.cancelInlineText();view.cancelRightEye();view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);view.cancelPrintCapture();if(view.drawingTools.paneOneActiveButton==="1:7")view.meshTransformSelection();}}
+    Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){if(view.drawingTools.paneOneActiveButton!=="3:0")view.doc.endPerspectiveEdit();if(view.doc.pendingLasso?.shape)view.doc.pendingLasso=null;view.cancelInlineText();view.cancelRightEye();view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);view.cancelPrintCapture();if(view.drawingTools.paneOneActiveButton==="1:7")view.meshTransformSelection();}}
     property var rightEye:null
     property int rightEyeSerial:0
     readonly property bool rightEyeHeld:!!rightEye&&!rightEye.released
@@ -524,6 +524,8 @@ Flickable{
     readonly property string pendingTool:""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/paintZoom,(host.y-host.docTop+p.y)/paintZoom);}
+    function beginPerspectiveEdit(id){if(!doc.beginPerspectiveEdit(id))return false;if(!drawingTools.paneButtonOpen(3,0))drawingTools.togglePaneButton(3,0);drawingTools.setPaneMode(2,1);cancelFlick();forceActiveFocus();return true;}
+    function endPerspectiveEdit(){const ended=doc.endPerspectiveEdit();if(ended)forceActiveFocus();return ended;}
     function snapSpec(board,preview=false){if(!board)return null;return drawingTools?.snapGrid.mode===11?doc.classicPerspectiveSpec(board):drawingTools?.snapSpec?.(board.id,preview)??null;}
     property var snapStrokeContext:null
     property var pressureResponse:null
@@ -795,6 +797,7 @@ Flickable{
         return doc.clearRegion();
     }
     Keys.onPressed:event=>{
+        if(doc.perspectiveEditing&&event.key===Qt.Key_Escape){view.endPerspectiveEdit();event.accepted=true;return;}
         if(doc.pendingLasso&&event.key===Qt.Key_Escape){doc.pendingLasso=null;doc.notice="";event.accepted=true;return;}
         if(view.drawingTools?.snapCalibration&&event.key===Qt.Key_Escape){view.drawingTools.cancelSnapCalibration();event.accepted=true;return;}
         if((doc.pendingPrint||doc.pendingPrintStack)&&event.key===Qt.Key_Escape){view.cancelPrintCapture();event.accepted=true;return;}
@@ -898,6 +901,7 @@ Flickable{
             Item{
                 id:boardHost
                 property var perspectivePreview:null
+                readonly property string perspectiveLayerIds:JSON.stringify(board?.layers?.filter(l=>view.doc.isPerspectiveLayer(l)).map(l=>l.id)??[])
                 required property string modelData
                 readonly property var board:view.doc.board(modelData)
                 readonly property real docLeft:board?view.paintCamera.ox+board.x*view.paintZoom-view.paintCamera.x-paintLayer.x:0
@@ -1105,10 +1109,10 @@ Flickable{
                             zoom:view.paintZoom;panX:boardHost.x-boardHost.docLeft;panY:boardHost.y-boardHost.docTop
                         }
                         Repeater {
-                            model:boardHost.board?.layers?.filter(l=>view.doc.isPerspectiveLayer(l))??[]
+                            model:JSON.parse(boardHost.perspectiveLayerIds)
                             SoulPerspectiveLayerOverlay{
-                                required property var modelData;anchors.fill:parent;z:8;doc:view.doc;board:boardHost.board;guideLayer:modelData;zoom:view.paintZoom
-                                offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop;operation:view.selectActive&&!view.drawingTools?.snapCalibration;scenePreview:boardHost.perspectivePreview;onStagePreview:value=>boardHost.perspectivePreview=value
+                                required property string modelData;anchors.fill:parent;z:8;doc:view.doc;board:boardHost.board;guideLayer:boardHost.board?.layers?.find(l=>l.id===modelData)??null;zoom:view.paintZoom
+                                offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop;operation:view.selectActive&&!view.drawingTools?.snapCalibration;showAxes:view.doc.perspectiveEditing;scenePreview:boardHost.perspectivePreview;onStagePreview:value=>boardHost.perspectivePreview=value
                             }
                         }
                         Loader{

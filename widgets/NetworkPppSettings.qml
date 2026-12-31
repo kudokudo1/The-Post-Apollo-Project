@@ -10,9 +10,15 @@ Column{
     spacing:5
     property int rememberedInterval:30
     property int rememberedFailure:3
+    property bool remembered128:false
+    property bool rememberedStateful:false
     readonly property bool echoEnabled:Number(option("lcp-echo-interval",0))>0
     function resetEcho(){rememberedInterval=Number(profile?.ppp?.fields?.["lcp-echo-interval"]??0)||30;rememberedFailure=Number(profile?.ppp?.fields?.["lcp-echo-failure"]??0)||3}
-    onProfileChanged:resetEcho()
+    onProfileChanged:{resetEcho();remembered128=!!profile?.ppp?.fields?.["require-mppe-128"];rememberedStateful=!!profile?.ppp?.fields?.["mppe-stateful"]}
+    function toggleMppe(){
+        if(option("require-mppe")){remembered128=!!option("require-mppe-128");rememberedStateful=!!option("mppe-stateful");changed({"require-mppe":false,"require-mppe-128":false,"mppe-stateful":false})}
+        else changed({"require-mppe":true,"require-mppe-128":remembered128,"mppe-stateful":rememberedStateful})
+    }
     function toggleEcho(){
         if(echoEnabled){rememberedInterval=Number(option("lcp-echo-interval",0))||30;rememberedFailure=Number(option("lcp-echo-failure",0));changed({"lcp-echo-interval":0,"lcp-echo-failure":0})}
         else changed({"lcp-echo-interval":rememberedInterval,"lcp-echo-failure":rememberedFailure})
@@ -27,7 +33,7 @@ Column{
         StarCheckModeButton{required property var modelData;width:parent.width;height:27;objectName:"networkPpp_"+modelData.key;bordered:true;labelText:modelData.label;selected:!root.option(modelData.key);interactive:root.supported;onTriggered:root.patch(modelData.key,selected)}
     }
     NetworkHashText{width:parent.width;text:"COMPRESSION";font.pixelSize:10;color:Colors.cyan}
-    StarCheckModeButton{objectName:"networkPpp_require-mppe";width:parent.width;height:27;bordered:true;labelText:"Use point-to-point encryption (MPPE)";labelFontSize:9;selected:root.option("require-mppe");interactive:root.supported;onTriggered:root.changed(selected?{"require-mppe":false,"require-mppe-128":false,"mppe-stateful":false}:{"require-mppe":true})}
+    StarCheckModeButton{objectName:"networkPpp_require-mppe";width:parent.width;height:27;bordered:true;labelText:"Use point-to-point encryption (MPPE)";labelFontSize:9;selected:root.option("require-mppe");interactive:root.supported;onTriggered:root.toggleMppe()}
     StarCheckModeButton{objectName:"networkPpp_require-mppe-128";x:14;width:parent.width-x;height:27;bordered:true;labelText:"Require 128-bit encryption";selected:root.option("require-mppe-128");interactive:root.supported&&root.option("require-mppe");onTriggered:root.patch("require-mppe-128",!selected)}
     StarCheckModeButton{objectName:"networkPpp_mppe-stateful";x:14;width:parent.width-x;height:27;bordered:true;labelText:"Use stateful MPPE";selected:root.option("mppe-stateful");interactive:root.supported&&root.option("require-mppe");onTriggered:root.patch("mppe-stateful",!selected)}
     Repeater{model:[{key:"nobsdcomp",label:"Allow BSD data compression"},{key:"nodeflate",label:"Allow Deflate data compression"},{key:"no-vj-comp",label:"Use TCP header compression"}]

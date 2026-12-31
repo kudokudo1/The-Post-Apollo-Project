@@ -73,7 +73,32 @@ Item {
         if(row.id===id)return true;
         return row.kind==="folder"?artboardDraft.selectFolder(row.id):artboardDraft.selectLayer(row.id);
     }
+    // The editable Open Hotkeys action leads to the same existing Help
+    // owner. It never mounts a second editor or captures text-field input.
+    function routeOpenHotkeys(event,fromPanel=false){
+        const entry=Shortcuts.binding(event.key,event.modifiers,draft.shortcutDraft?.overrides??{});
+        if(!entry||entry.kind!=="menu"||entry.action!=="openHotkeys")return false;
+        const focusItem=root.Window.window?.activeFocusItem;
+        if(!root.visible||!canvasViewport.visible||(!fromPanel&&!Shortcuts.within(focusItem,root))||
+            Shortcuts.protectedEditorFocus(focusItem)||root.artboardOpen||root.penOpen||root.viewOpen||root.selectionOpen||
+            root.perspectiveOpen||root.chromeMenuOpen||root.placingKind||draft.snapCalibration||artboardDraft.pendingStroke||
+            artboardDraft.pendingLasso||artboardDraft.pendingGradient||canvasViewport.draggingBoard||canvasViewport.brushSizingActive||!!canvasViewport.cameraOrbit)
+            return false;
+        if(event.isAutoRepeat){event.accepted=true;return true;}
+        shortcutCycleKey="";
+        if(root.editorOpen){
+            // Stay in the existing Settings owner when already editing settings.
+            if(settings.item)settings.item.hotkeysMode=true;else return false;
+        }else{
+            hotkeysRequested=true;
+            root.helpRequested(true);
+            if(helpPanel.item){helpPanel.item.page="hotkeys";hotkeysRequested=false;}
+        }
+        event.accepted=true;return true;
+    }
+    property bool hotkeysRequested:false
     function routeToolShortcut(event,fromPanel=false){
+        if(routeOpenHotkeys(event,fromPanel))return true;
         const focusItem=root.Window.window?.activeFocusItem;
         if(!root.visible||!canvasViewport.visible||root.editorOpen||root.artboardOpen||root.helpOpen||root.penOpen||root.viewOpen||root.selectionOpen||root.perspectiveOpen||root.chromeMenuOpen||root.placingKind||
             (!fromPanel&&!Shortcuts.within(focusItem,root))||Shortcuts.protectedEditorFocus(focusItem)||
@@ -165,7 +190,7 @@ Item {
     }
     function routePanelShortcut(event){return routeSelectionShortcut(event)||routePerspectiveShortcut(event)||routeToolShortcut(event,true);}
     Keys.priority:Keys.AfterItem
-    Keys.onPressed:event=>{if(root.draft.snapCalibration&&event.key===Qt.Key_Escape){root.draft.cancelSnapCalibration();event.accepted=true;}else if(root.perspectiveOpen&&event.key===Qt.Key_Escape){root.closePerspective();event.accepted=true;}else if(root.selectionOpen&&event.key===Qt.Key_Escape){root.closeSelection();event.accepted=true;}else if(root.viewOpen&&event.key===Qt.Key_Escape){root.closeView();event.accepted=true;}else if(root.penOpen&&event.key===Qt.Key_Escape){root.closePen();event.accepted=true;}else if(!root.routeSelectionShortcut(event)&&!root.routePerspectiveShortcut(event)&&!root.routeViewShortcut(event))root.routeToolShortcut(event);}
+    Keys.onPressed:event=>{if(root.draft.snapCalibration&&event.key===Qt.Key_Escape){root.draft.cancelSnapCalibration();event.accepted=true;}else if(root.perspectiveOpen&&event.key===Qt.Key_Escape){root.closePerspective();event.accepted=true;}else if(root.selectionOpen&&event.key===Qt.Key_Escape){root.closeSelection();event.accepted=true;}else if(root.viewOpen&&event.key===Qt.Key_Escape){root.closeView();event.accepted=true;}else if(root.penOpen&&event.key===Qt.Key_Escape){root.closePen();event.accepted=true;}else if(root.helpOpen&&event.key===Qt.Key_Escape){root.helpRequested(false);event.accepted=true;}else if(!root.routeSelectionShortcut(event)&&!root.routePerspectiveShortcut(event)&&!root.routeViewShortcut(event))root.routeToolShortcut(event);}
 
     readonly property var placementRails:[dropTop1,dropTop2,dropLeftOuter,dropLeftInner,dropRightInner,dropRightOuter]
     function beginPlacement(kind,id){
@@ -394,6 +419,7 @@ Item {
                 anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4
                 width:contentArea.menuWidth("ordinary");height:contentArea.menuHeight("ordinary")
                 active:root.helpOpen&&!root.editorOpen;z:11
+                onLoaded:if(root.hotkeysRequested){item.page="hotkeys";root.hotkeysRequested=false;}
                 sourceComponent:SoulHelpPanel{shortcutDraft:root.draft.shortcutDraft;onCloseRequested:root.helpRequested(false)}
             }
             Loader{

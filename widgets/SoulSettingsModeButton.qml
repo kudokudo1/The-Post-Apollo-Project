@@ -9,7 +9,8 @@ ModeButton{
     id:button
     bordered:true
     borderThickness:1
-    labelTextFormatter:label=>Ink.layout(label,label,String(primaryColor),String(primaryGlowColor),({white:String(Colors.white),cyan:String(Colors.cyan),yellow:String(Colors.yellow),orange:String(Colors.orange),green:String(Colors.green),omnitrix:String(Colors.omnitrix),red:String(Colors.red),blue:String(Colors.blue),magenta:String(Colors.magenta)}),false,[],false,false,false).face
+    property bool shortcutOperator:false
+    labelTextFormatter:label=>Ink.layout(label,label,String(primaryColor),String(primaryGlowColor),({white:String(Colors.white),cyan:String(Colors.cyan),yellow:String(Colors.yellow),orange:String(Colors.orange),green:String(Colors.green),omnitrix:String(Colors.omnitrix),red:String(Colors.red),blue:String(Colors.blue),magenta:String(Colors.magenta)}),false,[],false,false,false,button.shortcutOperator).face
     property bool idleBorderGlowEnabled:true
     HaloGlow{
         objectName:"soulSettingsIdleBorderHalo"

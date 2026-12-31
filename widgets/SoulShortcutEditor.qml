@@ -102,6 +102,9 @@ Item {
                             objectName:"soulHotkeyCapture_"+entry.modelData.id
                             width:entry.keyWidth;height:actions.height;textOnly:true
                             idlePrimaryColor:Colors.orange
+                            shortcutOperator:editor.editingRow!==entry.modelData.id&&
+                                ["zoom-in","zoom-out"].includes(entry.modelData.id)&&
+                                ["+","-"].includes(entry.modelData.chord.slice(-1))
                             bordered:editor.settingsBorders;idleBorderGlowEnabled:editor.settingsBorders;labelFontSize:9
                             labelText:editor.editingRow===entry.modelData.id?"PRESS KEYS":entry.modelData.chord
                             selected:editor.editingRow===entry.modelData.id

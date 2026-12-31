@@ -10,7 +10,7 @@ function halo(ink,context,palette){
     if(equal(ink,palette.green))return palette.omnitrix;
     return ink;
 }
-function layout(raw,display,base,context,palette,modelInk,literalValues,literalText,unitsStandalone,colorWordInk){
+function layout(raw,display,base,context,palette,modelInk,literalValues,literalText,unitsStandalone,colorWordInk,shortcutOperator=false){
     raw=String(raw??"");display=String(display??raw);const values=literalValues??[];const protectedRanges=[];
     for(const value of values){const s=String(value??"");if(!s)continue;let at=0;while((at=raw.indexOf(s,at))>=0){protectedRanges.push([at,at+s.length]);at+=s.length;}}
     const protectedAt=i=>literalText===true||protectedRanges.some(r=>i>=r[0]&&i<r[1]);
@@ -23,6 +23,11 @@ function layout(raw,display,base,context,palette,modelInk,literalValues,literalT
     for(let i=0;i<display.length;){
         if(generated&&i===display.length-1){add("…",palette.white,contextInk);i++;continue;}
         if(protectedAt(i)){add(display[i],base,contextInk);i++;continue;}
+        // On an actual Zoom chord, only the terminal operator is a key.
+        // Preceding "+" punctuation still joins modifiers in white.
+        if(shortcutOperator&&i===display.length-1&&i===raw.length-1&&["+","-","−"].includes(display[i])){
+            add(display[i]==="-"?"−":display[i],palette.orange,palette.orange);i++;continue;
+        }
         const word=/^[A-Za-z]+/.exec(display.slice(i));
         if(word){const token=word[0],end=i+token.length,previous=display.slice(0,i),leading=i===0||!/[A-Za-z]/.test(display[i-1]);
             if((modelInk||colorWordInk&&["COLOR","COLORS"].includes(token.toUpperCase()))&&leading&&modelColors[token.toUpperCase()]&&![...token].some((_,n)=>protectedAt(i+n))){const colors=modelColors[token.toUpperCase()];for(let n=0;n<token.length;n++)add(token[n],colors[n],colors[n]);i=end;continue;}

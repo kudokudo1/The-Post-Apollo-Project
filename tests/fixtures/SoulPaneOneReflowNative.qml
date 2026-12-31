@@ -54,7 +54,7 @@ ShellRoot {
                     if(!h.require(Math.abs(div.y+div.height/2-group.y-group.height)<.1,"divider follows section "+i))return;
                 }
                 if(c.name!=="overflow"&&c.name!=="compact-short"){
-                    const final=h.get("soulPaneOneSection_5"),clear=h.get("soulPaneOneTransparentInk"),camera=h.get("soulPaneOneSection_4_button_9"),operation=h.get("soulPaneOneSection_4_button_1");if(!h.require(camera.mapToItem(operation,0,0).y< -1,"Camera row above Operation "+c.name))return;
+                    const final=h.get("soulPaneOneSection_5"),clear=h.get("soulPaneOneTransparentInk"),camera=h.get("soulPaneOneSection_4_button_9"),operation=h.get("soulPaneOneSection_4_button_1"),figure=h.get("soulPaneOneSection_4_button_2"),shape=h.get("soulPaneOneSection_3_button_5");if(!h.require(operation.mapToItem(camera,0,0).y< -1&&camera.mapToItem(shape,0,0).y< -1,"Operation then Camera lead middle rail "+c.name))return;
                     if(!h.require(!b.needsScroll&&boxes.length===26&&(!bar||!bar.scrollable)&&Math.abs(final.y+final.height-v.height)<.1&&clear&&clear.visible,"fit-first all 26 and footer at bottom "+c.name+" details "+JSON.stringify({scroll:b.needsScroll,boxes:boxes.length,bar:bar?.scrollable,final:final.y+final.height,vh:v.height,clear:clear?.visible,groups:b.layoutPlan.groups,missing:names().filter(n=>!get(n)?.visible)})))return;
                     const bottom=clear.mapToItem(v,0,clear.height).y;
                     if(!h.require(v.height-bottom<=12&&v.height-bottom>=0,"transparent cap follows bottom "+c.name+" "+[v.height,bottom]))return;

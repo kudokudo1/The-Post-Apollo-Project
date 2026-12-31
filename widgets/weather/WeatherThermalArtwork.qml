@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import "../../components" as Components
 import "../../services/weather/WeatherThermalArtworkPolicy.js" as Thermal
 import "../../services/weather/WeatherDockPolicy.js" as Dock
 
@@ -9,6 +10,9 @@ Item {
     id: artwork
     property var fahrenheit: null
     property bool fresh: false
+    property bool reportGlow: false
+    readonly property bool reportGlowReady: reportGlow && available && visible && GraphicsInfo.api !== GraphicsInfo.Software
+    readonly property color reportHaloColor: liquidColor
     property string variant: "thermometer-preview"
     readonly property var temperature: Dock.temperatureState(fahrenheit, fresh)
     readonly property bool supported: ["thermometer-preview", "heat", "heat-extreme",
@@ -34,6 +38,11 @@ Item {
         height: 128
         anchors.centerIn: parent
         scale: Math.min(artwork.width / width, artwork.height / height)
+        Loader {
+            anchors.fill:back;z:-1
+            active:artwork.reportGlowReady
+            sourceComponent:Components.ArtworkHashGlow { safeSource:back }
+        }
         Image {
             id: back
             anchors.fill: parent
@@ -66,6 +75,13 @@ Item {
                         PathSvg { path: Thermal.fullLiquidPath() }
                     }
                 }
+            }
+        }
+        Loader {
+            anchors.fill:front;z:-1
+            active:artwork.reportGlowReady && artwork.temperature.valid
+            sourceComponent:Components.TextHashGlow {
+                safeSource:front;foregroundColor:Components.Colors.white;preferredGlowColor:artwork.reportHaloColor
             }
         }
         Image {

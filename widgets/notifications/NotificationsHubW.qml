@@ -2328,13 +2328,14 @@ PanelWindow {
                             height: 28
                             readonly property bool committed:!root.historyCapacityDirty&&NotificationsService.historyCapacityPersisted===root.pendingHistoryCapacity
                             readonly property bool danger:root.pendingHistoryCapacity<NotificationsService.notifications.count
-                            cardRotation:committed?180:0
+                            saved:committed
                             label:root.historyCapacityDirty?"APPLY":committed?"SAVED":"UNSAVED"
                             Accessible.name:label+" notification history capacity"
-                            accentColor:danger?Colors.red:root.historyCapacityDirty?Colors.magenta:Colors.blue
+                            // The canonical SD owns upright/committed paint. The existing
+                            // explicit prune warning remains below this control.
                             available:root.historyCapacityDirty&&NotificationsService.historyReady&&!NotificationsService.historyCapacityLocked
                             enabled:available
-                            unavailableOpacity:0.65
+                            unavailableOpacity:saved?1:0.65
                             onSaveRequested:{
                                 if(enabled)NotificationsService.setMaxHistoryEntries(root.pendingHistoryCapacity);
                             }

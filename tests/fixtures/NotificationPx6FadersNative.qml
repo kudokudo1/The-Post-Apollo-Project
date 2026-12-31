@@ -3,6 +3,7 @@ import QtTest
 import Quickshell
 import Quickshell.Wayland
 import qs.services.notifications
+import qs.components as Components
 import "widgets/notifications"
 ShellRoot{
     id:h
@@ -45,7 +46,7 @@ ShellRoot{
             if(!h.check(limit.stepPreviewActive&&limit.pendingStepValue===5000&&s.maxHistoryEntries===300&&hub.pendingHistoryCapacity===300,"capacity hold cannot prune or commit"))return;
             h.release(limit,true);h.step++;return;}
         if(h.step===6){
-            if(!h.check(apply.cardRotation===0&&!apply.committed,"actual upright SD before Apply"))return;
+            if(!h.check(apply.cardRotation===0&&!apply.committed&&apply.activeBorderColor===Components.Colors.blue,"actual upright SD before Apply and canonical blue border"))return;
             waiting=true;if(!apply.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/notification-history-sd-apply.png");waiting=false;step=61;})){h.check(false,"SD apply capture");}return;}
         if(h.step===61){
             if(!h.check(hub.pendingHistoryCapacity===5000&&s.maxHistoryEntries===300&&apply.enabled&&!capacityLock.enabled&&apply.cardRotation===0&&!apply.committed&&h.click(apply)&&s.maxHistoryEntries===5000&&apply.cardRotation===0&&!apply.committed,"actual apply is distinct; dirty cannot lock"))return;
@@ -68,7 +69,7 @@ ShellRoot{
         if(h.step===11){
             if(!h.check(s.maxHistoryEntries===4900&&hub.pendingHistoryCapacity===4900,"locked history refuses pointer"))return;
             if(s.historyStatus!=="saved"||s.historyCapacityPersisted!==4900){if(!h.check(!apply.committed&&apply.cardRotation===0,"pending save remains upright"))return;return;}
-            if(!h.check(apply.committed&&apply.cardRotation===180&&h.find(apply,"saveButtonCardArtwork").rotation===180,"actual saved receipt flips canonical SD only after acknowledged persistence"))return;
+            if(!h.check(apply.committed&&apply.cardRotation===180&&apply.fillColor===Components.Colors.yellow&&h.find(apply,"saveButtonCardArtwork").rotation===180,"actual saved receipt flips canonical SD only after acknowledged persistence"))return;
             waiting=true;if(!apply.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/notification-history-sd-saved.png");waiting=false;step=111;})){h.check(false,"SD saved capture");}return;}
         if(h.step===111){waiting=true;if(!apply.parent.parent.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/notification-px6-faders.png");waiting=false;step=12;})){h.check(false,"real fader row capture");}return;}
         if(h.step===12){console.info("NOTIFICATION_PX6_PASS write");Qt.quit();}

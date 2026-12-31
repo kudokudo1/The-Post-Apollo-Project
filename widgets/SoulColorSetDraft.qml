@@ -14,6 +14,8 @@ QtObject{
     readonly property var selectedColor:colors.find(c=>c.id===selectedColorId)??null
     property bool ready:false
     property bool saving:false
+    property bool persisted:false
+    readonly property bool savedReceipt:ready&&persisted&&!saving&&!dirty
     property string notice:""
     readonly property var selected:working.sets.find(s=>s.id===selectedId)??null
     readonly property var candidate:Policy.save(working,selectedId,name,colors,nextColorId)
@@ -28,7 +30,7 @@ QtObject{
     }
     function restore(value){
         const valid=Policy.normalize(value);if(!valid)return false;
-        record=valid;working=JSON.parse(JSON.stringify(valid));return activate(working.sets[0].id);
+        record=valid;working=JSON.parse(JSON.stringify(valid));persisted=true;return activate(working.sets[0].id);
     }
     function syncActive(){
         const c=candidate;
@@ -110,7 +112,7 @@ QtObject{
         if(!saving||!s)return false;
         const keepColor=selectedColorId;record=valid;working=JSON.parse(JSON.stringify(valid));activate(s.id);
         if(colors.some(c=>c.id===keepColor))selectedColorId=keepColor;
-        saving=false;notice="COLOR SET SAVED";return true;
+        saving=false;persisted=true;notice="COLOR SET SAVED";return true;
     }
-    function refuseSave(reason){saving=false;notice=reason;return false;}
+    function refuseSave(reason){saving=false;persisted=false;notice=reason;return false;}
 }

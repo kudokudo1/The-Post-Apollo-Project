@@ -49,6 +49,7 @@ Item {
                 useNativeCaret:true;verticalAlignment:TextInput.AlignVCenter;accessibleName:"Typography name"}
         }
         SaveButton {objectName:"creationStationTypographySave";width:40;height:25;available:pane.maySave;enabled:available
+            saved:verifiedArchive(pane.owner,pane.session.sourceRef,pane.saved,pane.ready&&pane.revise&&!pane.session.dirty&&!pane.session.pending&&!pane.session.bound)
             activeFocusOnTab:enabled;onSaveRequested:pane.save()}
     }
     ListView {

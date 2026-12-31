@@ -170,3 +170,4 @@ WidgetTitleDrag 1.0 WidgetTitleDrag.qml
 
 WeatherReportText 1.0 WeatherReportText.qml
 TextHashInkMask 1.0 TextHashInkMask.qml
+NetworkHashText 1.0 NetworkHashText.qml

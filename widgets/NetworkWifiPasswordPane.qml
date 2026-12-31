@@ -16,7 +16,7 @@ Item {
     Rectangle{anchors.fill:parent;color:Colors.black;border.width:1;border.color:Colors.cyan}
     Column{
         id:body;anchors{left:parent.left;right:parent.right;top:parent.top;margins:5}spacing:4
-        GohuText{width:parent.width;text:"PASSWORD // "+pane.actionOwner.securityLabel(pane.actionOwner.pendingTarget);font.pixelSize:10;color:Colors.cyan;textFormat:Text.PlainText;elide:Text.ElideRight}
+        NetworkHashText{width:parent.width;text:"PASSWORD // "+pane.actionOwner.securityLabel(pane.actionOwner.pendingTarget);font.pixelSize:10;color:Colors.cyan;textFormat:Text.PlainText;elide:Text.ElideRight}
         Rectangle{
             width:parent.width;height:27;color:Colors.dark;border.width:1;border.color:password.activeFocus?Colors.magenta:Colors.cyan
             TextInput{
@@ -28,7 +28,7 @@ Item {
                 Keys.onEscapePressed:event=>{pane.cancel();event.accepted=true;}
             }
         }
-        GohuText{width:parent.width;text:"NetworkManager may save this password. No Post Apollo copy.";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
+        NetworkHashText{width:parent.width;text:"NetworkManager may save this password. No Post Apollo copy.";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
         Row{
             width:parent.width;height:26;spacing:4
             ActionButton{objectName:"networkWifiPasswordCancel";width:(parent.width-4)/2;height:parent.height;label:"CANCEL";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onTriggered:pane.cancel()}

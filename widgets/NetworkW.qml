@@ -286,11 +286,11 @@ PanelWindow {
                     width:Math.max(0,parent.width-modeRail.width-15);height:parent.height
                     Column{
                         id:summary;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;spacing:4
-                        GohuText{
+                        NetworkHashText{
                             objectName:"networkModeHeading";width:parent.width;font.pixelSize:15;color:Colors.cyan
                             text:root.currentLabel;elide:Text.ElideRight
                         }
-                        GohuText{
+                        NetworkHashText{
                             objectName:"networkModeStatus";width:parent.width;font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText
                             text:root.selectedMode==="wifi"?
                                 (root.networkSource.networkObserverAvailable===false?"NETWORK OBSERVER UNAVAILABLE":!root.networkSource.wifiObservedDevice?"NO WI-FI ADAPTER OBSERVED":root.networkSource.wifiHardwareEnabled===false?"WI-FI HARDWARE BLOCKED":!root.networkSource.wifiObservedEnabled?"WI-FI DISABLED":root.networkSource.wifiObservedActive?"CONNECTED // "+ReadPolicy.safeObservedName(root.networkSource.wifiObservedActive.name,"UNKNOWN"):"NO ACTIVE WI-FI NETWORK"):
@@ -299,7 +299,7 @@ PanelWindow {
                                 (!root.bluetoothAdapters.length?"NO BLUETOOTH ADAPTER OBSERVED":root.bluetoothAdapters.map(a=>ReadPolicy.safeObservedName(a.name,"BLUETOOTH")+" // "+(a.enabled?"ENABLED":"DISABLED")).join(" | "))
                             elide:Text.ElideRight
                         }
-                        GohuText{
+                        NetworkHashText{
                             width:parent.width;font.pixelSize:10;color:Colors.cyan
                             text:root.selectedMode==="wifi"?"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,!!root.networkSource.wifiObservedActive):root.selectedMode==="ethernet"?"LINK "+ReadPolicy.speedLabel(root.networkSource.ethernetObservedMbps,root.networkSource.ethernetSampleKnown&&(root.networkSource.ethernetCarrierKnown===true?root.networkSource.ethernetObservedCarrier:root.networkSource.ethernetObservedConnected)):(root.bluetoothAdapters.some(a=>a.discovering===true)?"DISCOVERY ACTIVE // OBSERVING":"PASSIVE OBSERVATION // NO DISCOVERY REQUEST")
                             elide:Text.ElideRight
@@ -332,7 +332,7 @@ PanelWindow {
                                 onTriggered:{root.actionNotice="";root.wifiActions.requestRadio(!root.wifiActions.radioEnabled)}
                             }
                         }
-                        GohuText{width:parent.width;visible:!root.savedProfilesMode&&root.selectedMode==="wifi"&&!!root.wifiActions&&(!!root.wifiActions.scanNotice||!!root.wifiActions.radioNotice)
+                        NetworkHashText{width:parent.width;visible:!root.savedProfilesMode&&root.selectedMode==="wifi"&&!!root.wifiActions&&(!!root.wifiActions.scanNotice||!!root.wifiActions.radioNotice)
                             text:[root.wifiActions?.scanNotice,root.wifiActions?.radioNotice].filter(s=>!!s).join(" // ");font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
                         Rectangle{width:parent.width;height:1;color:Colors.cyan;opacity:.55}
                     }
@@ -406,23 +406,23 @@ PanelWindow {
                                     property string documentSelectionRole:"control"
                                     z:2;anchors{left:parent.left;leftMargin:6;right:cancelAction.visible?cancelAction.left:action.visible?action.left:gear.left;rightMargin:5;top:parent.top;topMargin:5}
                                     spacing:2
-                                    GohuText{objectName:"networkDeviceName_"+entry.index;width:parent.width;font.pixelSize:11;color:entry.connectedWifi?entry.signalInk:entry.observation.connected===true?Colors.omnitrix:Colors.white;text:ReadPolicy.safeObservedName(entry.observation.name);textFormat:Text.PlainText;elide:Text.ElideRight}
+                                    NetworkHashText{objectName:"networkDeviceName_"+entry.index;width:parent.width;font.pixelSize:11;color:entry.connectedWifi?entry.signalInk:entry.observation.connected===true?Colors.omnitrix:Colors.white;text:ReadPolicy.safeObservedName(entry.observation.name);textFormat:Text.PlainText;elide:Text.ElideRight}
                                     Row{
                                         width:parent.width;spacing:0
-                                        GohuText{
+                                        NetworkHashText{
                                             id:statusLabel;objectName:"networkDeviceStatus_"+entry.index
                                             width:Math.min(implicitWidth,parent.width);font.pixelSize:9
                                             color:entry.observation.connected===true?Colors.cyan:entry.wifi&&entry.observation.known===true?Colors.blue:Colors.cyan
                                             text:entry.observation.connected===true?"CONNECTED":entry.wifi?(entry.observation.known===true?"SAVED":"PROFILE NOT SAVED"):entry.bt?(entry.modelData.paired===true?"PAIRED":"NOT PAIRED"):ReadPolicy.wiredStatus(entry.modelData)
                                             textFormat:Text.PlainText;elide:Text.ElideRight
                                         }
-                                        GohuText{visible:entry.connectedWifi;width:implicitWidth;font.pixelSize:9;color:Colors.white;text:"  •  "}
-                                        GohuText{visible:entry.connectedWifi;objectName:"networkDeviceSignalValue_"+entry.index;width:implicitWidth;font.pixelSize:9;color:entry.signalInk;text:entry.signalPercent>=0?String(entry.signalPercent):"--"}
-                                        GohuText{visible:entry.connectedWifi&&entry.signalPercent>=0;width:implicitWidth;font.pixelSize:9;color:Colors.white;text:"%"}
-                                        GohuText{visible:entry.connectedWifi;width:implicitWidth;font.pixelSize:9;color:Colors.white;text:"  •  "}
-                                        GohuText{visible:entry.connectedWifi;objectName:"networkDeviceRxLink_"+entry.index;width:Math.max(0,parent.width-x);font.pixelSize:9;color:Colors.cyan;text:"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,entry.target===root.networkSource.wifiObservedActive);elide:Text.ElideRight}
-                                        GohuText{
-                                            visible:!entry.connectedWifi;width:Math.max(0,parent.width-statusLabel.width);font.pixelSize:9;color:Colors.cyan;textFormat:Text.PlainText
+                                        NetworkHashText{visible:entry.connectedWifi;width:implicitWidth;font.pixelSize:9;color:Colors.white;text:"  •  "}
+                                        NetworkHashText{visible:entry.connectedWifi;objectName:"networkDeviceSignalValue_"+entry.index;width:implicitWidth;font.pixelSize:9;color:entry.signalInk;text:entry.signalPercent>=0?String(entry.signalPercent):"--"}
+                                        NetworkHashText{visible:entry.connectedWifi&&entry.signalPercent>=0;width:implicitWidth;font.pixelSize:9;color:Colors.white;text:"%"}
+                                        NetworkHashText{visible:entry.connectedWifi;width:implicitWidth;font.pixelSize:9;color:Colors.white;text:"  •  "}
+                                        NetworkHashText{visible:entry.connectedWifi;objectName:"networkDeviceRxLink_"+entry.index;width:Math.max(0,parent.width-x);font.pixelSize:9;color:Colors.cyan;text:"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,entry.target===root.networkSource.wifiObservedActive);elide:Text.ElideRight}
+                                        NetworkHashText{
+                                            visible:!entry.connectedWifi;telemetry:true;percentageColor:entry.signalInk;width:Math.max(0,parent.width-statusLabel.width);font.pixelSize:9;color:Colors.cyan;textFormat:Text.PlainText
                                             text:(entry.bt&&root.bluetoothAdapters.length>1?"  •  "+ReadPolicy.safeObservedName(root.adapterFor(entry.modelData)?.name,"ADAPTER"):"")
                                                 +(entry.wifi&&root.wifiActions?"  •  "+root.wifiActions.securityLabel(entry.observation):"")
                                                 +(entry.retained?"  •  LAST SEEN":"")
@@ -516,20 +516,20 @@ PanelWindow {
                                     active:entry.infoSelected
                                     sourceComponent:Column{
                                         width:infoLoader.width;spacing:4
-                                        GohuText{width:parent.width;text:entry.retained||!entry.target?"LAST OBSERVED // INFORMATION":"CONNECTION INFORMATION";font.pixelSize:10;color:Colors.magenta;wrapMode:Text.Wrap}
+                                        NetworkHashText{width:parent.width;text:entry.retained||!entry.target?"LAST OBSERVED // INFORMATION":"CONNECTION INFORMATION";font.pixelSize:10;color:Colors.magenta;wrapMode:Text.Wrap}
                                         Repeater{
                                             model:ReadPolicy.observationInfo(root.selectedMode,entry.observation,entry.target,entry.bt?root.adapterFor(entry.target):null,root.networkSource.wifiObservedActive,root.networkSource.observedWifiLinkMbps)
-                                            GohuText{required property var modelData;objectName:"networkInfoValue_"+entry.index+"_"+modelData[0];width:parent.width;text:modelData[0]+" // "+modelData[1];font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
+                                            NetworkHashText{required property var modelData;objectName:"networkInfoValue_"+entry.index+"_"+modelData[0];telemetry:modelData[0]==="SIGNAL";percentageColor:entry.signalInk;width:parent.width;text:modelData[0]+" // "+modelData[1];font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
                                         }
-                                        GohuText{visible:entry.wifi;width:parent.width;text:"SECURITY // "+(root.wifiActions?.securityLabel(entry.observation)??"UNAVAILABLE");font.pixelSize:10;color:Colors.cyan;textFormat:Text.PlainText;wrapMode:Text.Wrap}
+                                        NetworkHashText{visible:entry.wifi;width:parent.width;text:"SECURITY // "+(root.wifiActions?.securityLabel(entry.observation)??"UNAVAILABLE");font.pixelSize:10;color:Colors.cyan;textFormat:Text.PlainText;wrapMode:Text.Wrap}
                                         Column{
                                             width:parent.width;spacing:3;visible:!!root.burnContext&&root.burnContext.target===entry.target
                                             Rectangle{width:parent.width;height:1;color:Colors.rose}
-                                            GohuText{objectName:"networkBurnNotice";width:parent.width;text:root.burnNotice;font.pixelSize:10;color:Colors.yellow;wrapMode:Text.Wrap;textFormat:Text.PlainText}
+                                            NetworkHashText{objectName:"networkBurnNotice";width:parent.width;text:root.burnNotice;font.pixelSize:10;color:Colors.yellow;wrapMode:Text.Wrap;textFormat:Text.PlainText}
                                             Repeater{model:root.burnCandidates
                                                 ModeButton{required property var modelData;required property int index;objectName:"networkBurnProfile_"+index;width:parent.width;height:28;textOnly:true;bordered:true;labelText:ReadPolicy.safeObservedName(modelData.name)+(modelData.active?" // ACTIVE":"");labelFontSize:9;selected:ReadPolicy.exactProfileReceipt(root.burnCandidate,modelData);interactive:!profiles.busy;onTriggered:root.chooseBurn(modelData)}
                                             }
-                                            GohuText{visible:root.burnCandidate?.active===true;width:parent.width;text:"DISCONNECT ACTIVE PROFILE, THEN REVIEW AGAIN.";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
+                                            NetworkHashText{visible:root.burnCandidate?.active===true;width:parent.width;text:"DISCONNECT ACTIVE PROFILE, THEN REVIEW AGAIN.";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
                                             Row{width:parent.width;height:30;spacing:4
                                                 ActionButton{objectName:"networkBurnCancel";width:(parent.width-8)/3;height:30;label:"CANCEL";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;available:!profiles.busy;onTriggered:root.clearBurn()}
                                                 ModeButton{objectName:"networkBurnRefresh";width:(parent.width-8)/3;height:30;textOnly:true;bordered:true;labelText:"REVIEW";interactive:!profiles.busy;onTriggered:root.startBurn(entry.modelData,entry.target)}
@@ -546,7 +546,7 @@ PanelWindow {
                             sourceComponent:NetworkSavedProfilePane{owner:profiles;profileType:root.selectedMode;context:root.profileContext;onLeave:{root.savedProfilesMode=false;root.profileContext=null;}}
                         }
                         NeonScrollBar{id:rail;flickable:devices;geometryHost:listHost;accountForContentOrigin:true;visible:devices.visible&&devices.contentHeight>devices.height}
-                        GohuText{
+                        NetworkHashText{
                             anchors.fill:parent;visible:devices.visible&&devices.count===0;verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.Wrap
                             text:root.selectedMode==="wifi"?"NO OBSERVED NETWORKS\nSCAN TO DISCOVER NEARBY WI-FI":root.selectedMode==="ethernet"?"NO WIRED DEVICES REPORTED":"NO BLUETOOTH DEVICES REPORTED"
                             font.pixelSize:10;color:Colors.white
@@ -555,7 +555,7 @@ PanelWindow {
                     Column{
                         id:footer;anchors{left:parent.left;right:parent.right;bottom:parent.bottom}
                                     spacing:3
-                        GohuText{
+                        NetworkHashText{
                             objectName:"networkActionNotice"
                             width:parent.width;text:root.actionNotice||(root.selectedMode==="wifi"&&root.wifiActions?.status?root.wifiActions.status:"")|| (root.selectedMode==="bluetooth"?"ONLY ALREADY-PAIRED DEVICES CAN CONNECT HERE.":"SELECT A NETWORK FOR INFORMATION. CONNECT AND FORGET ARE SEPARATE ACTIONS.")
                             font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap;elide:Text.ElideRight

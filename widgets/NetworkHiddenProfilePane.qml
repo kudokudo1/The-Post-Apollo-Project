@@ -28,11 +28,11 @@ Item{
         boundsBehavior:Flickable.StopAtBounds
         Column{
             id:column;width:scroll.width;spacing:4
-            GohuText{width:parent.width;text:"HIDDEN WI-FI // EXACT NETWORK NAME";font.pixelSize:11;color:Colors.cyan}
+            NetworkHashText{width:parent.width;text:"HIDDEN WI-FI // EXACT NETWORK NAME";font.pixelSize:11;color:Colors.cyan}
             Rectangle{width:parent.width;height:29;color:Colors.black;border.width:1;border.color:ssid.activeFocus?Colors.magenta:Colors.cyan
                 TextInput{id:ssid;objectName:"networkHiddenSsid";anchors.fill:parent;anchors.margins:4;color:Colors.white;clip:true;maximumLength:32;selectByMouse:true;Accessible.name:"Hidden Wi-Fi network name";onTextEdited:pane.confirmSwitch=false}
             }
-            GohuText{width:parent.width;text:"SECURITY";font.pixelSize:10;color:Colors.cyan}
+            NetworkHashText{width:parent.width;text:"SECURITY";font.pixelSize:10;color:Colors.cyan}
             Row{
                 width:parent.width;height:27;spacing:3
                 Repeater{
@@ -41,12 +41,12 @@ Item{
                         onTriggered:{pane.security=modelData.id;password.clear();pane.confirmSwitch=false}}
                 }
             }
-            GohuText{visible:pane.protectedNetwork;width:parent.width;text:"PASSWORD // NETWORKMANAGER MAY SAVE IT";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
+            NetworkHashText{visible:pane.protectedNetwork;width:parent.width;text:"PASSWORD // NETWORKMANAGER MAY SAVE IT";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
             Rectangle{visible:pane.protectedNetwork;width:parent.width;height:29;color:Colors.black;border.width:1;border.color:password.activeFocus?Colors.magenta:Colors.cyan
                 TextInput{id:password;objectName:"networkHiddenPassword";anchors.fill:parent;anchors.margins:4;color:Colors.white;clip:true;echoMode:TextInput.Password;maximumLength:256;selectByMouse:false;Accessible.name:"Hidden Wi-Fi password";
                     inputMethodHints:Qt.ImhHiddenText|Qt.ImhSensitiveData|Qt.ImhNoPredictiveText|Qt.ImhNoAutoUppercase;onTextEdited:pane.confirmSwitch=false}
             }
-            GohuText{width:parent.width;text:"CHOOSE WI-FI ADAPTER";font.pixelSize:9;color:Colors.cyan}
+            NetworkHashText{width:parent.width;text:"CHOOSE WI-FI ADAPTER";font.pixelSize:9;color:Colors.cyan}
             Repeater{model:pane.readyDevices;ModeButton{required property var modelData;width:parent.width;height:27;textOnly:true;bordered:true;labelText:modelData.name+(modelData.active?" // CURRENT CONNECTION":"");selected:pane.device===modelData.path;onTriggered:{pane.device=modelData.path;pane.confirmSwitch=false}}}
             ModeButton{objectName:"networkHiddenSave";width:parent.width;height:29;textOnly:true;bordered:true;labelText:"SAVE PROFILE ONLY";interactive:pane.valid&&!pane.owner.busy&&!pane.owner.outcomeUnknown;opacity:interactive?1:.45;onTriggered:pane.submit(false)}
             ModeButton{objectName:"networkHiddenConnect";width:parent.width;height:29;textOnly:true;bordered:true;labelText:pane.confirmSwitch?"CONFIRM SWITCH TO HIDDEN NETWORK":"SAVE & CONNECT";interactive:pane.valid&&!!pane.target&&!pane.owner.busy&&!pane.owner.outcomeUnknown;opacity:interactive?1:.45;onTriggered:pane.submit(true)}

@@ -25,7 +25,7 @@ function siblings(board,parent){
 // A folder is a boundary; hidden/empty layers still occupy their true position.
 function clipTarget(board,layer){
     if(!board||!layer)return null;const list=siblings(board,layer.folderId??""),index=list.findIndex(v=>v.kind==="layer"&&v.data.id===layer.id),chain=[];
-    for(let i=index-1;i>=0;i--){const e=list[i];if(e.kind!=="layer")return null;const l=e.data;if(l.storageType==="perspective3d")continue;if(l.storageType==="adjustment")return null;if(l.clipBaseId)chain.push(l.clipBaseId);else return chain.every(id=>id===l.id)?l.id:null;}
+    for(let i=index-1;i>=0;i--){const e=list[i];if(e.kind!=="layer")return null;const l=e.data;if(l.storageType==="perspective3d"||l.storageType==="ruler-frame")continue;if(l.storageType==="adjustment")return null;if(l.clipBaseId)chain.push(l.clipBaseId);else return chain.every(id=>id===l.id)?l.id:null;}
     return null;
 }
 function resolvedClip(board,layer){return layer?.clipBaseId&&clipTarget(board,layer)===layer.clipBaseId?layer.clipBaseId:null;}
@@ -34,7 +34,7 @@ function build(board,sources){
     const available=new Set(sources.filter(src=>visible(board,src.layer)&&src.layer.opacity!==0&&(ancestors(board,src.layer)??[]).every(f=>f.opacity!==0)).map(src=>src.layer.id));
     for(const src of sources){
         const layer=src.layer;
-        if(!visible(board,layer)||layer.opacity===0)continue;
+        if(!visible(board,layer)||layer.opacity===0||layer.storageType==="ruler-frame"||layer.storageType==="perspective3d")continue;
         const base=board&&layer.clipBaseId?resolvedClip(board,layer):null;if(board&&layer.clipBaseId&&(!base||!available.has(base)))continue;
         const path=ancestors(board,layer);if(!path)return null;if(path.some(f=>f.opacity===0))continue;
         let branch=tree;

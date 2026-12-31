@@ -20,6 +20,7 @@ Controls.Popup{
     property bool coverage:false
     property bool halftone:false
     property bool adjustment:false
+    readonly property bool rulerFrame:owner?.isRulerFrame(selected)??false
     property bool draftLayer:false
     property string notice:""
     property bool maskEnabled:false
@@ -99,7 +100,7 @@ Controls.Popup{
                     Field{id:nameField;caption:"Name";inputName:"soulLayerPropertyName";maximumLength:48}
                     Field{id:opacityField;caption:"Opacity %";inputName:"soulLayerPropertyOpacity";maximumLength:3;validator:IntValidator{bottom:0;top:100}}
                     Row{
-                        width:parent.width;height:24;visible:!panel.folderMode&&!panel.adjustment
+                        width:parent.width;height:24;visible:!panel.folderMode&&!panel.adjustment&&!panel.rulerFrame
                         GohuText{width:Math.min(90,parent.width*.4);height:parent.height;text:"Blend";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
                         SoulCanvasCombo{id:blend;objectName:"soulLayerPropertyBlend";width:parent.width-parent.children[0].width;height:24;model:Blend.modes;textRole:"label";enabled:panel.editable}
                     }
@@ -108,8 +109,8 @@ Controls.Popup{
                         GohuText{width:Math.min(90,parent.width*.4);height:parent.height;text:"Tag";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
                         SoulCanvasCombo{id:tag;objectName:"soulLayerPropertyTag";width:parent.width-parent.children[0].width;height:24;model:panel.tags;textRole:"name";squareSwatches:true;starGroups:panel.tags.map(t=>[t.hex]);enabled:panel.editable}
                     }
-                    FormButton{objectName:"soulLayerPropertyDraft";visible:!panel.folderMode;width:parent.width;height:24;textOnly:true;bordered:true;labelText:"Draft Layer · "+(panel.draftLayer?"ON":"OFF");selected:panel.draftLayer;enabled:panel.editable;onTriggered:panel.draftLayer=!panel.draftLayer}
-                    GohuText{width:parent.width;height:24;visible:!panel.folderMode;text:"Draft remains visible here; excluded from artwork exports.";color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap}
+                    FormButton{objectName:"soulLayerPropertyDraft";visible:!panel.folderMode&&!panel.rulerFrame;width:parent.width;height:24;textOnly:true;bordered:true;labelText:"Draft Layer · "+(panel.draftLayer?"ON":"OFF");selected:panel.draftLayer;enabled:panel.editable;onTriggered:panel.draftLayer=!panel.draftLayer}
+                    GohuText{width:parent.width;height:24;visible:!panel.folderMode&&!panel.rulerFrame;text:"Draft remains visible here; excluded from artwork exports.";color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap}
                     Column{
                         width:parent.width;spacing:3;visible:panel.coverage
                         Field{id:tintField;caption:"Tint HEX";inputName:"soulLayerPropertyTint";maximumLength:7;validator:RegularExpressionValidator{regularExpression:/^#[0-9a-fA-F]{6}$/}}
@@ -134,11 +135,11 @@ Controls.Popup{
                         Field{id:saturationField;caption:"Saturation";inputName:"soulLayerPropertySaturation";maximumLength:4;validator:IntValidator{bottom:-100;top:100}}
                     }
                     FormButton{
-                        objectName:"soulLayerPropertyStyle";visible:!panel.folderMode&&!panel.adjustment;width:parent.width;height:24;textOnly:true;labelText:"Apply & open Layer Style";enabled:panel.editable
+                        objectName:"soulLayerPropertyStyle";visible:!panel.folderMode&&!panel.adjustment&&!panel.rulerFrame;width:parent.width;height:24;textOnly:true;labelText:"Apply & open Layer Style";enabled:panel.editable
                         onTriggered:{const b=panel.targetBoard,l=panel.targetLayer;if(panel.apply())panel.styleRequested(b,l);}
                     }
                     FormButton{
-                        objectName:"soulLayerPropertyMask";visible:!panel.folderMode;width:parent.width;height:24;textOnly:true;labelText:"Apply & "+(panel.maskExists?"edit":"create")+" mask";enabled:panel.editable
+                        objectName:"soulLayerPropertyMask";visible:!panel.folderMode&&!panel.rulerFrame;width:parent.width;height:24;textOnly:true;labelText:"Apply & "+(panel.maskExists?"edit":"create")+" mask";enabled:panel.editable
                         onTriggered:{const b=panel.targetBoard,l=panel.targetLayer;if(panel.apply())panel.maskRequested(b,l);}
                     }
                 }

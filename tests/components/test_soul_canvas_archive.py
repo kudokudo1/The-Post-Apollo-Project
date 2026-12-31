@@ -13,6 +13,21 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_ruler_frame_guides_exact_cold_and_malformed_refusal(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                return json.loads(subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True).stdout)
+            ruler={"version":1,"kind":"ruler","points":[[-12,20],[90,23]],"snap":True}
+            frame={"version":1,"kind":"frame","points":[[8,8],[90,70]],"snap":False}
+            a={"id":"layer-1","name":"Ruler","visible":True,"opacity":100,"storageType":"ruler-frame","content":[],"rulerFrame":ruler}
+            b={"id":"layer-2","name":"Frame","visible":True,"opacity":80,"storageType":"ruler-frame","content":[],"rulerFrame":frame}
+            board={"version":1,"name":"Guide","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[a,b],"selectedLayerId":"layer-2","nextLayerId":3}
+            saved=call({"operation":"save","source":None,"document":board})["entry"]
+            self.assertEqual(call({"operation":"open","ref":saved["ref"]})["entry"]["document"],board)
+            for invalid in (dict(b,rulerFrame=dict(frame,snap=True)),dict(b,rulerFrame=dict(frame,points=[[1,1],[1,5]])),dict(b,rulerFrame=dict(frame,points=[[True,1],[7,5]])),dict(b,mask={"version":1,"enabled":True,"content":[]})):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(board,layers=[a,invalid])})["ok"])
+
     def test_soft_edge_pen_pencil_eraser_pixel_exact_archive(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

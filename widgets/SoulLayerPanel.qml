@@ -23,7 +23,7 @@ Item{
         {id:"correction",label:"New Correction Layer"},{id:"folder",label:"New Layer Folder"},
         {id:"group",label:"Create Folder and Insert Layer",shortcut:"folder-layer"},
         {id:"ungroup",label:"Ungroup Layer Folders"},{id:"duplicate",label:"Duplicate Layer"},{id:"delete",label:"Delete Layer"},
-        {id:"line1"},{id:"mask",label:"Layer Mask"},{id:"ruler",label:"Ruler/Frame"},{id:"file",label:"File Object"},
+        {id:"line1"},{id:"mask",label:"Layer Mask"},{id:"ruler",label:"Ruler/Frame",children:[{id:"ruler-new",label:"New Ruler Guide"},{id:"frame-new",label:"New Frame Guide"},{id:"guide-snap",label:"Snap to Selected Guide"},{id:"guide-edit",label:"Edit Guide / Operation Tool"}]},{id:"file",label:"File Object"},
         {id:"settings",label:"Layer Settings"},{id:"selection",label:"Selection from Layer",children:[{id:"opacity",label:"Opacity"},{id:"brightness",label:"Brightness"}]},
         {id:"rasterize",label:"Rasterize"},{id:"convert",label:"Convert Layer",children:[{id:"convert-raster",label:"Raster (color)"},{id:"convert-vector",label:"Vector (editable paths/text only)"},{id:"convert-8",label:"8-bit (ink coverage)"},{id:"convert-1",label:"1-bit (threshold coverage)"},{id:"convert-halftone",label:"Halftone (screened coverage)"}]},
         {id:"line2"},{id:"transfer",label:"Transfer to Lower Layer"},{id:"below",label:"Merge with Layer Below",shortcut:"merge-below"},
@@ -42,8 +42,8 @@ Item{
         return target>=0&&target<siblings.length&&target!==i?{id:siblings[target].id,after:target>i}:null;
     }
     function reason(id){
-        if(["ruler","file"].includes(id))return "NOT IMPLEMENTED";
-        if(["selection","order","change","convert"].includes(id))return "";
+        if(["file"].includes(id))return "NOT IMPLEMENTED";
+        if(["selection","order","change","convert","ruler"].includes(id))return "";
         if(!board)return "NO ACTIVE CANVAS";
         if(busy)return "FINISH ACTIVE ARTWORK EDIT";
         if(["new","raster","correction"].includes(id))return doc.canCreateArtworkLayer()&&(!printLayer||id==="new"||id==="raster")?"":"LAYER CREATION UNAVAILABLE";
@@ -51,7 +51,9 @@ Item{
         if(id==="ungroup"){const p=doc.ungroupFoldersPlan();return p.ok?"":p.reason;}
         if(id==="duplicate"){const p=doc.duplicateLayerPlan(board);return p.ok?"":p.reason;}
         if(id==="delete"){if(folder){const p=doc.folderDeletePlan(folder.id);return p.ok?"":p.reason;}return activeLayer&&!locked&&doc.perspectiveDeleteAvailable(board,activeLayer)&&(!printLayer||doc.layerList(board).length>1)?"":"LAYER LOCKED OR UNAVAILABLE";}
-        if(id==="mask")return activeLayer&&!locked&&!printLayer&&!doc.isPerspectiveLayer(activeLayer)?"":"SELECT AN EDITABLE MASK-CAPABLE LAYER";
+        if(id==="ruler-new"||id==="frame-new")return !printLayer&&doc.canCreateArtworkLayer()?"":"GUIDE CREATION UNAVAILABLE";
+        if(id==="guide-snap"||id==="guide-edit")return doc.isRulerFrame(activeLayer)&&(id==="guide-snap"||!locked)?"":"SELECT AN ELIGIBLE RULER OR FRAME GUIDE";
+        if(id==="mask")return activeLayer&&!locked&&!printLayer&&!doc.isGuideLayer(activeLayer)?"":"SELECT AN EDITABLE MASK-CAPABLE LAYER";
         if(id==="flatten"){const p=doc.mergePlan("flatten-alpha");return p.ok?"":p.reason;}
         if(id==="settings")return activeLayer||folder?"":"SELECT A LAYER OR FOLDER";
         if(id==="opacity"||id==="brightness")return viewport.selectionMenuReason(id);
@@ -62,7 +64,7 @@ Item{
     }
     function invokeCommand(id){
         const why=reason(id);if(why){feedback=why;return false;}
-        if(["selection","order","change","convert"].includes(id)){submenu=submenu===id?"":id;return true;}
+        if(["selection","order","change","convert","ruler"].includes(id)){submenu=submenu===id?"":id;return true;}
         feedback="";let ok=false;
         if(id==="new")ok=doc.addLayer();
         else if(id==="raster")ok=doc.addRasterLayer();
@@ -73,6 +75,9 @@ Item{
         else if(id==="duplicate")ok=doc.duplicateLayer();
         else if(id==="delete")ok=deleteDialog.requestSelected();
         else if(id==="flatten")ok=flattenDialog.review();
+        else if(id==="ruler-new"||id==="frame-new"){ok=doc.addRulerFrame(id==="ruler-new"?"ruler":"frame");if(ok){if(!workspace.draft.paneButtonOpen(3,0))workspace.draft.togglePaneButton(3,0);closeRequested();}}
+        else if(id==="guide-snap")ok=doc.toggleRulerFrameSnap();
+        else if(id==="guide-edit"){if(!workspace.draft.paneButtonOpen(3,0))workspace.draft.togglePaneButton(3,0);ok=true;closeRequested();}
         else if(id==="mask"){ok=doc.toggleLayerMask();if(ok)closeRequested();}
         else if(id==="settings"){
             if(folder)ok=propertiesDialog.editFolder(board,folder);
@@ -144,7 +149,8 @@ Item{
                             hotkeyHint:parent.modelData.children?(panel.submenu===parent.modelData.id?"▾":"▸"):(panel.shortcutRows.find(r=>r.id===parent.modelData.shortcut)?.chord??"")
                             labelText:parent.modelData.label??""
                             enabled:!reason;opacity:enabled?1:.45
-                            selected:parent.modelData.id===panel.submenu||parent.modelData.id==="mask"&&panel.doc.maskEditing
+                            checkboxIndicator:parent.modelData.id==="guide-snap"
+                            selected:parent.modelData.id===panel.submenu||parent.modelData.id==="mask"&&panel.doc.maskEditing||parent.modelData.id==="guide-snap"&&panel.activeLayer?.rulerFrame?.snap===true
                             Accessible.description:reason
                             activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
                             function activate(){panel.invokeCommand(parent.modelData.id)}

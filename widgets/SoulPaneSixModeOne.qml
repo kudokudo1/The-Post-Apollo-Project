@@ -39,7 +39,7 @@ Item{
     function updateLayerDrag(point){
         dropLayer=null;if(!dragLayer||dragLayer.boardId!==board?.id||point.x<0||point.x>list.width||point.y<0||point.y>list.height)return;
         const item=list.itemAt(point.x,point.y+list.contentY);
-        if(!item){if(point.y+list.contentY>=list.contentHeight-1)dropLayer={folderId:"",anchorId:"",after:true,y:Math.max(0,Math.min(list.height-3,list.contentHeight-list.contentY-2)),height:3};return;}
+        if(!item){const end=list.originY+list.contentHeight-(list.footerItem?.height??0);if(point.y+list.contentY>=end-1)dropLayer={folderId:"",anchorId:"",after:true,y:Math.max(0,Math.min(list.height-3,end-list.contentY-2)),height:3};return;}
         const row=item.modelData,at=point.y+list.contentY-item.y;
         if(row.id===dragLayer.id)return;
         const y=item.y-list.contentY;
@@ -511,6 +511,10 @@ Item{
             objectName:"soulPane6List"
             anchors.fill:parent;anchors.topMargin:1;anchors.bottomMargin:1;anchors.rightMargin:listHost.reserve?listBar.reservedExtent:0
             clip:true;spacing:2;boundsBehavior:Flickable.StopAtBounds
+            // Inline spacers are part of contentExtent, not viewport margins:
+            // they scroll away and the existing scrollbar sees exact range.
+            header:Item{objectName:"soulPane6ListTopPadding";width:list.width;height:list.count?list.spacing:0}
+            footer:Item{objectName:"soulPane6ListBottomPadding";width:list.width;height:list.count?list.spacing:0}
             interactive:listHost.overflow
             Keys.priority:Keys.BeforeItem
             Keys.onPressed:event=>{

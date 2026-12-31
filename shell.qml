@@ -1993,6 +1993,9 @@ PanelWindow {
             wireRevealEnabled: true
             onWireRevealRequested: shellRoot.cordsVisible = !shellRoot.cordsVisible
             mixerOutput: shellRoot.preferredShellOutput
+            mixerLauncherOutput:shellRoot.screen
+            mixerLauncherFace:shellRoot.widgetLauncherFace(sharedVolumeDock,shellRoot,false)
+            mixerDockTopReservation:shellRoot.topDockReservation
             mixerNotificationsReference: notificationsHubWindow
             mixerGeometryStore: widgetGeometryStore
         }

@@ -10,6 +10,9 @@ on:
       - 'components/NeonScrollBar.qml'
       - 'components/SoulButton.qml'
       - 'tests/fixtures/SoulLayerActionsNative.qml'
+      - 'tests/fixtures/SoulBurnLayerNative.qml'
+      - 'components/BurnButton.qml'
+      - 'assets/icons/burn.svg'
       - '.github/workflows/soul-layer-actions-native.yml'
 permissions:
   contents: read
@@ -69,6 +72,18 @@ jobs:
           assert sparse.tobytes()!=gray.tobytes()
           assert gray.getpixel((gray.width//2,gray.height//2))[:3]==(104,104,104)
           print("SOUL_LAYER_THUMBNAILS_NATIVE_PIXELS_PASS")
+          PY
+          mkdir -p "$work"/{burn-data,burn-config,burn-cache}
+          cp tests/fixtures/SoulBurnLayerNative.qml "$fixture"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/burn-data" XDG_CONFIG_HOME="$work/burn-config" XDG_CACHE_HOME="$work/burn-cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-real-bus" PA_MANIFEST_OUT="$PWD/soul-layer-actions-previews" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 DISPLAY= WAYLAND_DISPLAY= timeout 45s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/burn-log"
+          grep -q SOUL_BURN_LAYER_NATIVE_PASS "$work/burn-log"
+          python3 - "$PWD/soul-layer-actions-previews/burn-layer.png" <<'PY'
+          from PIL import Image
+          import sys
+          p=list(Image.open(sys.argv[1]).convert("RGBA").getdata())
+          assert any(r>180 and g>65 and r>g+25 and g>b and a>100 for r,g,b,a in p)
+          assert any(r>180 and g>200 and b>200 and a>100 for r,g,b,a in p)
+          print("SOUL_BURN_GLYPH_RGBA_PASS")
           PY
       - uses: actions/upload-artifact@v4
         if: always()

@@ -2,6 +2,7 @@ import Quickshell
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 import QtQuick
 import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
+import "../components/SystemResourceRecipe.js" as ResourceRecipe
 import "MediaDeckCordGeometry.js" as CordGeometry
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
@@ -367,16 +368,7 @@ PanelWindow {
         { name: "FAN", key: 1, symbol: "✇" }
     ]
 
-    readonly property var systemSubModes: [
-        { name: "ALL", key: "ALL", symbol: "🖳" },
-        { name: "CPU", key: "CPU", symbol: "" },
-        { name: "MEM", key: "MEMORY", symbol: "" },
-        { name: "GPU", key: "GPU", symbol: "󰢮" },
-        { name: "DISK", key: "STORAGE", symbol: "" },
-        { name: "NET", key: "NETWORK", symbol: "🛰" },
-        { name: "SWAP", key: "SWAP", symbol: "⇄" },
-        { name: "PSU", key: "PSU", symbol: "⚡" }
-    ]
+    readonly property var systemSubModes: ResourceRecipe.categories()
 
     // SETTINGS categories do not own SYSTEM monitor filters.
     // Both surfaces consume existing single-owner services, never new writers.
@@ -817,15 +809,7 @@ PanelWindow {
             return entry.sensorKind === "fan" ? "【✇】" : "₊˚⊹🌡 ๋࣭⭑";
 
         if (entry._systemRecord) {
-            const category = String(entry.category || "").toUpperCase();
-            if (category === "CPU") return "";
-            if (category === "MEMORY") return "";
-            if (category === "GPU") return "󰢮";
-            if (category === "STORAGE") return "";
-            if (category === "NETWORK") return "🛰";
-            if (category === "SWAP") return "⇄";
-            if (category === "PSU") return "⚡";
-            return "🖳";
+            return ResourceRecipe.glyph(entry.category, entry.drmKind);
         }
 
         return "";

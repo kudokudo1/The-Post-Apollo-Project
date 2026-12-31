@@ -13,6 +13,7 @@ import "../../services/notifications/BrowserSiteIdentity.js" as BrowserSiteIdent
 import "../../services/notifications/NotificationNativeIcon.js" as NotificationNativeIcon
 import "../../services/notifications/NotificationGroupMedia.js" as GroupMedia
 import "../../services/notifications/WeatherNotificationPresentation.js" as WeatherPresentation
+import "../../services/notifications/SystemNotificationPresentation.js" as SystemPresentation
 import "../../services/notifications/EmailNotificationActions.js" as EmailNotificationActions
 import "../ApolloMixerSizePolicy.js" as CustomSize
 import ".." as Widgets
@@ -1118,6 +1119,8 @@ PanelWindow {
         const context = entry.context || {};
         const eventType = String(context.eventType || "");
         const sourceId = String(entry.sourceId || "").toLowerCase();
+        if (SystemPresentation.describe(sourceId,entry.category,context,entry.metrics))
+            return "system";
         if (eventType === "solar-daily-report" && sourceId === "weather-space")
             return "solar";
         if (eventType === "weather-daily-report" && sourceId === "weather-brief")
@@ -1144,6 +1147,7 @@ PanelWindow {
     function reportDetailsFor(entry, kind) {
         const m = entry.metrics || {};
         const ctx = entry.context || {};
+        if (kind === "system") return String(entry.message||"");
         if (kind === "solar") {
             const stamps = ctx.observationTimesUtc || {};
             return [
@@ -1262,6 +1266,7 @@ PanelWindow {
                     "updatedAt": Number(entry.updatedAt || 0),
                     "reportKind": reportKind,
                     "weatherDataJson": JSON.stringify(WeatherPresentation.describe(entry.sourceId,entry.category,entry.context,entry.metrics)),
+                    "systemDataJson": JSON.stringify(SystemPresentation.describe(entry.sourceId,entry.category,entry.context,entry.metrics)),
                     "reportDetails": root.reportDetailsFor(entry, reportKind),
                     "updateKind": entry.sourceId === "apollo-update-monitor"
                                   ? String((entry.context || {}).updateKind || "") : "",
@@ -3258,6 +3263,8 @@ PanelWindow {
                         required property string reportKind
                         required property string weatherDataJson
                         readonly property var weatherSnapshot:JSON.parse(weatherDataJson||"null")
+                        required property string systemDataJson
+                        readonly property var systemSnapshot:JSON.parse(systemDataJson||"null")
                         required property string reportDetails
                         required property string updateKind
                         required property string updateToken
@@ -3392,6 +3399,7 @@ PanelWindow {
                             root.cardHeight,
                             hubAttachments.visible?hubAttachments.y+hubAttachments.height+root.cardContentMargin+32:0,
                             hubWeather.visible?hubWeather.y+hubWeather.height+root.cardContentMargin+32:0,
+                            hubSystem.visible?hubSystem.y+hubSystem.height+root.cardContentMargin+32:0,
                             notificationMessage.y + notificationMessage.height
                             + root.cardContentMargin + 4
                             + (notificationEntry.isUpdateOffer ? 32 : 0)
@@ -3401,7 +3409,8 @@ PanelWindow {
                             root.reportCardHeight,
                             reportText.visible?reportText.y + reportText.contentHeight
                             + root.cardContentMargin + 2:0,
-                            hubWeather.visible?hubWeather.y+hubWeather.height+root.cardContentMargin+12:0
+                            hubWeather.visible?hubWeather.y+hubWeather.height+root.cardContentMargin+12:0,
+                            hubSystem.visible?hubSystem.y+hubSystem.height+root.cardContentMargin+12:0
                         )
 
                         width: historyList.width
@@ -3922,7 +3931,7 @@ PanelWindow {
 
                                 objectName:"hubNotificationMessage"
                                 text: notificationEntry.message+(notificationEntry.youtubeUnavailable?"\nVIDEO LINK UNAVAILABLE":"")
-                                visible: !notificationEntry.isReport&&!notificationEntry.photoOnly&&!hubWeather.active
+                                visible: !notificationEntry.isReport&&!notificationEntry.photoOnly&&!hubWeather.active&&!hubSystem.active
 
                                 pixelSize: root.notificationMessageFontSize
 
@@ -3989,6 +3998,13 @@ PanelWindow {
                                 anchors.leftMargin:root.cardContentMargin+8;anchors.rightMargin:root.cardContentMargin+8
                                 sourceComponent:WeatherNotificationDeck{snapshot:notificationEntry.weatherSnapshot;compact:false}
                             }
+                            Loader {
+                                id:hubSystem;objectName:"hubSystemDeck";active:!!notificationEntry.systemSnapshot
+                                visible:active;anchors.top:notificationEntry.isReport?reportDivider.bottom:notificationTitle.bottom
+                                anchors.topMargin:7;anchors.left:parent.left;anchors.right:parent.right
+                                anchors.leftMargin:root.cardContentMargin+8;anchors.rightMargin:root.cardContentMargin+8
+                                sourceComponent:SystemNotificationDeck{snapshot:notificationEntry.systemSnapshot;compact:false}
+                            }
                             // ===== MULTILINE REPORT DECK ===========
                             // Short app messages stay compact; longer history
                             // messages and report decks expand to fit their text.
@@ -4010,7 +4026,7 @@ PanelWindow {
 
                             GohuText {
                                 id: reportText
-                                visible: notificationEntry.isReport&&!hubWeather.active
+                                visible: notificationEntry.isReport&&!hubWeather.active&&!hubSystem.active
                                 anchors {
                                     top: reportDivider.bottom
                                     bottom: parent.bottom

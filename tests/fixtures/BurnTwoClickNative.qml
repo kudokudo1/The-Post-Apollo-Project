@@ -9,18 +9,20 @@ ShellRoot{
     property int commits:0
     property string dispatchedKey:""
     property string dispatchedToken:""
+    property bool changeDuringArm:false
     property string outDir:Quickshell.env("PA_MANIFEST_OUT")
     TestEvent{id:pointer}
     Window{id:win;visible:true;width:220;height:180;color:"#171717"
         Item{id:stage;anchors.centerIn:parent;width:130;height:150
             BurnButton{id:burn;anchors.centerIn:parent;width:44;height:44;burnTargetKey:"owner:target:v1";activeFocusOnTab:true
+                onBurnArmed:key=>{if(h.changeDuringArm)burn.burnTargetKey="owner:changed-during-arm"}
                 onBurnCommitRequested:(key,token)=>{h.commits++;h.dispatchedKey=key;h.dispatchedToken=token}
             }
         }
     }
     function find(i,n){if(i.objectName===n)return i;for(const c of i.children){const a=find(c,n);if(a)return a}return null}
     function check(ok,msg){if(!ok){console.error("BURN_TWO_FAIL",phase,msg);Qt.callLater(()=>Qt.exit(1))}return ok}
-    function click(){return pointer.mouseClick(burn,burn.width/2,burn.height/2,Qt.LeftButton,Qt.NoModifier,0)}
+    function click(button=Qt.LeftButton){return pointer.mouseClick(burn,burn.width/2,burn.height/2,button,Qt.NoModifier,0)}
     function capture(name,next){h.phase=99;check(stage.grabToImage(img=>{if(check(img.saveToFile(outDir+"/"+name+".png"),"capture "+name))h.phase=next}),"grab")}
     Timer{interval:320;repeat:true;running:true;onTriggered:{
         if(++h.ticks>110){h.check(false,"timeout");return}
@@ -51,6 +53,18 @@ ShellRoot{
             burn.reducedMotion=true;if(!h.check(h.click()&&burn.burnState==="armed","reduced-motion still arms"))return;h.phase++;return}
         if(h.phase===9){if(!h.check(h.click()&&burn.burnWorking&&h.commits===3&&ash.reducedMotion&&!ash.active&&bar.reducedMotion,"reduced motion refuses animation, still actual owner request"))return;
             if(!h.check(burn.finishBurn(h.dispatchedKey,h.dispatchedToken,false,"CANCELED")&&burn.burnState==="failure","exact owner refusal"))return;
+            h.phase++;return}
+        if(h.phase===10){
+            burn.reducedMotion=false;burn.burnTargetKey="";h.click(Qt.RightButton);if(!h.check(h.commits===3,"unknown target right refused"))return;
+            burn.burnTargetKey="owner:target:v3";burn.available=false;h.click(Qt.RightButton);if(!h.check(h.commits===3,"disabled right refused"))return;
+            burn.available=true;burn.immediateBurnAllowed=false;h.click(Qt.RightButton);if(!h.check(h.commits===3&&burn.burnState==="idle","protected immediate refused"))return;
+            burn.immediateBurnAllowed=true;h.changeDuringArm=true;h.click(Qt.RightButton);if(!h.check(h.commits===3&&burn.burnState==="idle","owner changed target during right preflight"))return;
+            h.changeDuringArm=false;burn.burnTargetKey="owner:target:v4";h.phase++;return}
+        if(h.phase===11){
+            if(!h.check(h.click(Qt.RightButton)&&burn.burnWorking&&h.commits===4&&h.dispatchedKey==="owner:target:v4"&&ash.visible&&bar.visible,"one right pointer reaches exact owner and real Ash/pending bar"))return;
+            h.click(Qt.RightButton);if(!h.check(h.commits===4,"right duplicate while pending refused"))return;
+            if(!h.check(burn.finishBurn(h.dispatchedKey,h.dispatchedToken,true,""),"right exact success receipt"))return;
+            h.click(Qt.RightButton);if(!h.check(h.commits===4,"right double-click cannot burn next row after success"))return;
             console.info("BURN_TWO_NATIVE_PASS");Qt.quit()}
     }}
 }

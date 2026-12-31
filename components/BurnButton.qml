@@ -12,7 +12,7 @@ ActionButton {
     height: width * 16 / 17
     destructive: true
     accentColor: Colors.red
-    acceptedButtons: Qt.LeftButton
+    acceptedButtons: legacyOwnerConfirmation ? Qt.LeftButton : Qt.LeftButton | Qt.RightButton
     property bool useStandardActionFace: false
     redActionFace: !useStandardActionFace && !normalFace && Qt.colorEqual(accentColor, Colors.red)
     // Ordinary Burn uses two deliberate activations on the same exact
@@ -23,6 +23,8 @@ ActionButton {
     property bool legacyOwnerConfirmation: false
     property string burnTargetKey: ""
     property bool reducedMotion: false
+    // Protected/ambiguous owner flows can explicitly refuse immediate Burn.
+    property bool immediateBurnAllowed: true
     readonly property string burnState: lifecycle.state
     readonly property string burnNotice: lifecycle.notice
     readonly property bool burnArmedState: burnState === "armed"
@@ -37,6 +39,7 @@ ActionButton {
         property string token:""
         property string notice:""
         property double armedAt:0
+        property double lastImmediateAt:0
         property int serial:0
     }
     selected: !legacyOwnerConfirmation && burnArmedState
@@ -56,12 +59,20 @@ ActionButton {
         if(burnWorking)return false;
         armTimer.stop();resultTimer.stop();lifecycle.key="";lifecycle.token="";lifecycle.notice="";lifecycle.state="idle";return true;
     }
-    function activateBurn(){
+    function activateBurn(immediate=false){
         if(legacyOwnerConfirmation||!visible||!available||!interactive||burnWorking||burnTargetKey.length===0)return false;
-        if(!burnArmedState)return armResolvedTarget(burnTargetKey);
-        if(lifecycle.key!==burnTargetKey){cancelBurn();return false;}
-        // A native double click or held key is not two deliberate commits.
-        if(Date.now()-lifecycle.armedAt<250)return false;
+        if(immediate&&(!immediateBurnAllowed||burnState==="success"||Date.now()-lifecycle.lastImmediateAt<250))return false;
+        const exactKey=burnTargetKey;
+        if(!burnArmedState){
+            if(!armResolvedTarget(exactKey))return false;
+            if(!immediate)return true;
+        }
+        // The synchronous owner preflight captures the exact target even for
+        // right-click. If that preflight changes eligibility/identity, refuse.
+        if(!burnArmedState||!visible||!available||!interactive||lifecycle.key!==exactKey||burnTargetKey!==exactKey||(immediate&&!immediateBurnAllowed)){cancelBurn();return false;}
+        // Left remains two deliberate clicks; right is one deliberate action.
+        if(!immediate&&Date.now()-lifecycle.armedAt<250)return false;
+        if(immediate)lifecycle.lastImmediateAt=Date.now();
         armTimer.stop();lifecycle.token=String(++lifecycle.serial);lifecycle.notice="BURNING // WAITING FOR OWNER";lifecycle.state="working";
         workTimer.restart();burnCommitRequested(lifecycle.key,lifecycle.token);return true;
     }
@@ -78,7 +89,7 @@ ActionButton {
     onInteractiveChanged:if(!interactive&&burnArmedState)cancelBurn()
     onLegacyOwnerConfirmationChanged:if(legacyOwnerConfirmation&&!burnWorking)cancelBurn()
     Keys.onEscapePressed:event=>{if(!legacyOwnerConfirmation&&burnArmedState){cancelBurn();event.accepted=true;}}
-    Connections{target:burn;function onLeftClicked(){burn.activateBurn()}}
+    Connections{target:burn;function onLeftClicked(){burn.activateBurn(false)}function onRightClicked(){burn.activateBurn(true)}}
     Timer{id:armTimer;interval:8000;onTriggered:if(burn.burnArmedState)burn.cancelBurn()}
     Timer{id:resultTimer;interval:2200;onTriggered:if(burn.burnState==="success")burn.cancelBurn()}
     Timer{id:workTimer;interval:30000;onTriggered:if(burn.burnWorking)burn.finishBurn(lifecycle.key,lifecycle.token,false,"OUTCOME UNKNOWN // RECHECK TARGET")}

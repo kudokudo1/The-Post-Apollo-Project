@@ -497,9 +497,9 @@ Item{
                     visible:width>=16&&Packing.complete(y,height,footerView.contentY,footerView.height)
                     useStandardActionFace:true
                     available:root.deleteAvailable;interactive:available;hoverWhenUnavailable:true
-                    acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
+                    keyboardActivationSignal:"leftClicked"
                     Accessible.name:root.selectedFolder?"Delete selected folder and contents":"Delete selected layer"
-                    Accessible.description:burnNotice||(available?"Click twice to burn exact selected layer or folder":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":root.selectedFolder?root.folderDelete.reason:root.targetLocked?"Layer or folder locked":"Select an artwork layer")
+                    Accessible.description:burnNotice||(available?"Left twice or right once to burn exact selected layer or folder":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":root.selectedFolder?root.folderDelete.reason:root.targetLocked?"Layer or folder locked":"Select an artwork layer")
                     Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:600
                     Controls.ToolTip.text:burnNotice||(available?Accessible.name:Accessible.description)
                     onBurnArmed:key=>root.armLayerBurn(key)

@@ -499,10 +499,11 @@ Item{
                         readonly property real indent:Math.min(width*.16,(folder.depth??0)*5)
                         readonly property real small:Math.min(16,Math.max(8,(width-indent)*.22))
                         readonly property bool chosen:root.selectedFolder?.id===folder.id
+                        readonly property color rowOutline:chosen?Colors.magenta:Colors.rose
                         readonly property real gearWidth:Math.max(10,Math.min(20,Math.floor((width-indent-small*2-16)*.34)))
                         readonly property bool effectiveLocked:root.viewport.doc.folderLocked(root.board,folder.id)
                         Rectangle{anchors.fill:parent;color:Colors.dark;z:-1}
-                        Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:folderEntry.chosen?Colors.magenta:Colors.rose;opacity:.75;z:3}
+                        Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:folderEntry.rowOutline;opacity:.75;z:3}
                         ModeButton{
                             objectName:"soulFolderVisibility_"+folderEntry.folder.id;x:folderEntry.indent;width:folderEntry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:10
                             labelText:folderEntry.folder.visible!==false?"◉":"○";selected:folderEntry.folder.visible!==false
@@ -534,8 +535,11 @@ Item{
                             x:parent.width-width;width:folderEntry.gearWidth;height:parent.height;z:7
                             visible:width>0&&root.editingLayer!==folderEntry.folder.id
                             textOnly:true;bordered:true;borderThickness:1;labelText:"⚙";labelFontSize:Math.min(12,width-2)
-                            selected:propertiesDialog.visible&&propertiesDialog.folderMode&&propertiesDialog.targetLayer===folderEntry.folder.id
-                            idlePrimaryColor:Colors.yellow;Accessible.name:"Folder settings for "+folderEntry.folder.name
+                            selected:folderEntry.chosen
+                            idlePrimaryColor:Colors.yellow;selectedPrimaryColor:Colors.yellow
+                            selectedFillColor:Qt.tint(Colors.black,Qt.alpha(folderEntry.rowOutline,.24))
+                            perimeterGlowColor:selected?folderEntry.rowOutline:hoverPrimaryColor
+                            border.color:folderEntry.rowOutline;Accessible.name:"Folder settings for "+folderEntry.folder.name
                             onTriggered:propertiesDialog.editFolder(root.board,folderEntry.folder)
                         }
                         MouseArea{anchors.fill:parent;acceptedButtons:Qt.RightButton;z:5;onPressed:folderMenu.popup()}
@@ -562,6 +566,7 @@ Item{
                 readonly property real indent:Math.min(width*.16,(modelData.depth??0)*5)
                 readonly property real small:Math.min(16,Math.max(8,(width-indent)*.22))
                 readonly property bool chosen:root.selectedLayer?.id===modelData.id
+                readonly property color rowOutline:chosen?Colors.magenta:layerEntry.mergeIncluded?Colors.cyan:Colors.rose
                 readonly property bool compact:width<100
                 readonly property real gearWidth:Math.max(10,Math.min(20,Math.floor((width-indent-small*2-1)*.34)))
                 function beginLayerRename(){
@@ -578,10 +583,10 @@ Item{
                 readonly property color tagInk:tagged&&tagLuma>.52?Colors.black:Colors.white
                 readonly property color tagIdleInk:tagLuma<.16?Colors.white:tagLuma<.36?Qt.lighter(tagColor,2.5):tagColor
                 Rectangle{anchors.fill:parent;color:Colors.dark;z:-1}
-                Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:entry.chosen?Colors.magenta:layerEntry.mergeIncluded?Colors.cyan:Colors.rose;opacity:.75;z:3}
+                Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:entry.rowOutline;opacity:.75;z:3}
                 Rectangle{x:entry.indent;width:entry.small*2;height:parent.height;color:"transparent";border.width:entry.tagged?1:0;border.color:entry.tagColor;z:4}
-                Rectangle{x:entry.indent+entry.small;width:1;height:parent.height;color:entry.tagColor;opacity:.75;z:3}
-                Rectangle{x:entry.indent+entry.small*2;width:1;height:parent.height;color:Colors.rose;opacity:.75;z:3}
+                Rectangle{x:entry.indent+entry.small;width:1;height:parent.height;color:entry.tagged?entry.tagColor:entry.rowOutline;opacity:.75;z:3}
+                Rectangle{x:entry.indent+entry.small*2;width:1;height:parent.height;color:entry.rowOutline;opacity:.75;z:3}
                 ModeButton{
                     objectName:"soulLayerVisibility_"+entry.modelData.id
                     x:entry.indent;width:entry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:10;labelText:entry.modelData.visible?"◉":"○"
@@ -650,8 +655,11 @@ Item{
                     x:parent.width-width;y:0;width:entry.gearWidth;height:entry.compact?Math.min(22,parent.height):parent.height
                     z:7;visible:width>0&&root.editingLayer!==entry.modelData.id
                     textOnly:true;bordered:true;borderThickness:1;labelText:"⚙";labelFontSize:Math.min(12,width-2)
-                    selected:propertiesDialog.visible&&propertiesDialog.targetLayer===entry.modelData.id
-                    idlePrimaryColor:Colors.yellow
+                    selected:entry.chosen||layerEntry.mergeIncluded
+                    idlePrimaryColor:Colors.yellow;selectedPrimaryColor:Colors.yellow
+                    selectedFillColor:Qt.tint(Colors.black,Qt.alpha(entry.rowOutline,.24))
+                    perimeterGlowColor:selected?entry.rowOutline:hoverPrimaryColor
+                    border.color:entry.rowOutline
                     Accessible.name:"Layer settings for "+entry.modelData.name
                     onTriggered:propertiesDialog.edit(root.board,entry.modelData)
                 }

@@ -445,10 +445,10 @@ Item {
                         Keys.onSpacePressed:draft.resetSelectedSwatch()
                         onTriggered:draft.resetSelectedSwatch()
                     }
-                    ActionButton {
+                    ResizeButton {
                         objectName:"creationStationUndoSwatch"
                         width:24;height:parent.height
-                        label:"←";labelPixelSize:12;accentColor:Colors.red
+                        direction:"left";decreaseAccentColor:Colors.red
                         enabled:draft.canUndoEdit;opacity:enabled?1:.4
                         Accessible.name:"Back: undo last Palette edit (Ctrl+Z)"
                         activeFocusOnTab:visible&&enabled;keyboardSelected:activeFocus
@@ -456,10 +456,10 @@ Item {
                         Keys.onSpacePressed:draft.undoEdit()
                         onTriggered:draft.undoEdit()
                     }
-                    ActionButton {
+                    ResizeButton {
                         objectName:"creationStationRedoSwatch"
                         width:24;height:parent.height
-                        label:"→";labelPixelSize:12;accentColor:Colors.green
+                        direction:"right";increaseAccentColor:Colors.green
                         enabled:draft.canRedoEdit;opacity:enabled?1:.4
                         Accessible.name:"Forward: redo Palette edit (Alt+Z or Ctrl+Shift+Z)"
                         activeFocusOnTab:visible&&enabled;keyboardSelected:activeFocus
@@ -506,23 +506,33 @@ Item {
                             Accessible.name:modelData+" draft color"
                             onValueRequested:value=>pane.setChannel(index,value)
                         }
+                        ActionButton {
+                            objectName:"creationStationChannel_"+channelRow.index+"_reset"
+                            x:48;width:19;height:channelRow.height
+                            label:"⟳";labelPixelSize:10;accentColor:Colors.white
+                            enabled:draft.canResetChannel(channelRow.index)
+                            opacity:enabled?1:.4
+                            Accessible.name:"Reset "+pane.channels[channelRow.index]
+                            activeFocusOnTab:visible&&enabled;keyboardSelected:activeFocus
+                            Keys.onReturnPressed:draft.resetChannel(channelRow.index)
+                            Keys.onSpacePressed:draft.resetChannel(channelRow.index)
+                            onTriggered:draft.resetChannel(channelRow.index)
+                        }
                         Repeater {
-                            model:[{key:"reset",label:"⟳"},{key:"undo",label:"←"},{key:"redo",label:"→"}]
-                            ActionButton {
-                                required property var modelData
-                                objectName:"creationStationChannel_"+channelRow.index+"_"+modelData.key
-                                x:modelData.key==="reset"?48:modelData.key==="undo"?69:channelRow.width-51
+                            model:["undo","redo"]
+                            ResizeButton {
+                                required property string modelData
+                                objectName:"creationStationChannel_"+channelRow.index+"_"+modelData
+                                x:modelData==="undo"?69:channelRow.width-51
                                 width:19;height:channelRow.height
-                                label:modelData.label;labelPixelSize:10
-                                accentColor:modelData.key==="undo"?Colors.red:modelData.key==="redo"?Colors.green:Colors.white
-                                enabled:modelData.key==="reset"?draft.canResetChannel(channelRow.index)
-                                    :modelData.key==="undo"?draft.canUndoChannel(channelRow.index):draft.canRedoChannel(channelRow.index)
+                                direction:modelData==="undo"?"left":"right"
+                                decreaseAccentColor:Colors.red;increaseAccentColor:Colors.green
+                                enabled:modelData==="undo"?draft.canUndoChannel(channelRow.index):draft.canRedoChannel(channelRow.index)
                                 opacity:enabled?1:.4
-                                Accessible.name:(modelData.key==="reset"?"Reset ":modelData.key==="undo"?"Undo ":"Redo ")+pane.channels[channelRow.index]
+                                Accessible.name:(modelData==="undo"?"Undo ":"Redo ")+pane.channels[channelRow.index]
                                 activeFocusOnTab:visible&&enabled;keyboardSelected:activeFocus
                                 function run() {
-                                    if(modelData.key==="reset") draft.resetChannel(channelRow.index);
-                                    else if(modelData.key==="undo") draft.undoChannel(channelRow.index);
+                                    if(modelData==="undo") draft.undoChannel(channelRow.index);
                                     else draft.redoChannel(channelRow.index);
                                 }
                                 Keys.onReturnPressed:run()

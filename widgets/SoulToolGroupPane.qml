@@ -15,7 +15,7 @@ Item{
     readonly property var measurement:measurements.record(doc?.selectedId??"",key==="3:4"?"protractor":"angle")
     readonly property bool numericTools:ink||wand||(key==="2:4"&&["polygon","star"].includes(draft.selectionShapeMode))||["2:3","3:2","3:3","3:5"].includes(key)||(doc.transformActive&&["scale","free"].includes(doc.transformDraft.mode))
     readonly property bool ink:["pixel","1:0","1:1","1:2","1:3","1:4","1:5","1:6","3:1"].includes(key)
-    readonly property string title:({"pixel":"Pixel Brush","1:0":"Pen","1:1":"Pencil","1:2":"Brush","1:3":"Eraser","1:4":"Spray Paint","2:0":"Lasso","2:1":"Wand","2:2":"Bucket","2:3":"Gradient","2:4":"Shape Selector","3:1":"Figure","1:5":"Effects","1:6":"Blend","1:7":"Mesh Transform","3:0":"Select","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector","3:6":"Hand","3:7":"Eyedropper"})[key]??"Tool Group"
+    readonly property string title:({"pixel":"Pixel Brush","1:0":"Pen","1:1":"Pencil","1:2":"Brush","1:3":"Eraser","1:4":"Spray Paint","2:0":"Lasso","2:1":"Magick Wand","2:2":"Bucket","2:3":"Gradient","2:4":"Shape Selector","3:1":"Figure","1:5":"Magick FX","1:6":"Blend","1:7":"Mesh Transform","3:0":"Select","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector","3:6":"Hand","3:7":"Eyedropper"})[key]??"Tool Group"
     readonly property bool scroll:body.implicitHeight>height
     onKeyChanged:Qt.callLater(()=>{viewport.contentY=0;})
     onSlidersOnlyChanged:Qt.callLater(()=>{viewport.contentY=0;})
@@ -36,6 +36,13 @@ Item{
             Readback{text:root.doc.transformActive?(root.doc.transformDraft.linked?"Linked Layer Move":root.doc.transformDraft.mode==="mesh"?"Mesh Transform":"Selection Transform"):root.title;color:Colors.yellow}
             Readback{visible:!root.slidersOnly&&root.key==="pixel";text:"Grid-snapped square pixels · no antialiasing"}
             Readback{visible:root.slidersOnly&&!root.numericTools;text:"No sliders for this tool"}
+            Loader {
+                objectName:root.key==="1:5"?"soulStampShape":"soulBrushChoices"
+                width:parent.width
+                active:!root.slidersOnly&&!root.doc.transformActive&&["pixel","1:0","1:1","1:2","1:3","1:4","1:5"].includes(root.key)
+                visible:active
+                sourceComponent:SoulBrushChoicePane{width:body.width;draft:root.draft;doc:root.doc;toolKey:root.key}
+            }
             Row{visible:!root.slidersOnly&&!!root.artworkViewport&&(!!root.doc.activeRegion||root.doc.linkedLayerCount>1)&&!root.doc.transformActive;width:parent.width;spacing:2
                 ModeButton{visible:!root.slidersOnly;width:(parent.width-4)/3;height:22;textOnly:true;labelText:"Move";onTriggered:root.artworkViewport.moveSelection()}
                 ModeButton{visible:!root.slidersOnly;width:(parent.width-4)/3;height:22;textOnly:true;labelText:"Scale";enabled:root.doc.linkedLayerCount<2;Accessible.description:enabled?"":"Linked groups currently support whole-layer Move only";onTriggered:root.artworkViewport.scaleRotateSelection()}
@@ -73,8 +80,6 @@ Item{
                 width:parent.width;active:root.ink||root.key==="2:3"||root.key==="2:2"
                 sourceComponent:Column{
                     width:body.width;spacing:1
-                    Readback{visible:!root.slidersOnly&&root.key==="1:5";text:"Stamp shape"}
-                    Choice{objectName:"soulStampShape";visible:!root.slidersOnly&&root.key==="1:5";model:root.draft.stampShapes;currentIndex:model.indexOf(root.draft.stampShape);onActivated:index=>root.draft.stampShape=model[index]}
                     Repeater{model:root.slidersOnly&&root.key==="1:5"?[{name:"Spacing %",key:"stampSpacing",lo:10,hi:200},{name:"Density",key:"stampDensity",lo:1,hi:4},{name:"Scatter %",key:"stampScatter",lo:0,hi:100},{name:"Rotation °",key:"stampRotation",lo:-180,hi:180},{name:"Jitter °",key:"stampJitter",lo:0,hi:180}]:[]
                         delegate:Column{required property var modelData;width:parent.width
                             Readback{text:parent.modelData.name+" "+root.draft[parent.modelData.key]}

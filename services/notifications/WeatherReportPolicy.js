@@ -1,4 +1,6 @@
 .pragma library
+.import "../weather/WeatherDataPolicy.js" as WeatherDataPolicy
+.import "../weather/WeatherRuntimePolicy.js" as WeatherRuntimePolicy
 
 // Report current observed conditions and a bounded snapshot of the existing
 // location-local hourly forecast. Never invent missing values.
@@ -46,28 +48,32 @@ function snapshot(weather, nowMs) {
         aqiObservedAtUtc: aqi===null||!weather.aqiLastUpdated||!Number.isFinite(new Date(weather.aqiLastUpdated).getTime())?"":new Date(weather.aqiLastUpdated).toISOString()
     };
 }
-// The observation epoch is a provider-local civil clock encoded as UTC only
-// for arithmetic, not a real UTC forecast timestamp.
-function forecastRows(weather,observedMs,localEpoch) {
-    const received=new Date(weather.forecastLastUpdated).getTime();
-    const anchor=Number(weather.localObservationAnchorMs);
-    if(!Array.isArray(weather.hourlyForecast)||!Number.isFinite(received)||Math.abs(received-observedMs)>45*60000
-        ||!Number.isFinite(localEpoch)||!Number.isFinite(anchor)||anchor<=0||observedMs<anchor-300000||observedMs-anchor>3600000)return [];
-    const after=localEpoch+Math.max(0,observedMs-anchor),rows=[],seen={};
-    for (const item of weather.hourlyForecast.slice(0,24)) {
+// Current WeatherService already owns location and source selection. The
+// Station's actual six provider periods are valid without a local observation
+// clock (e.g. a fallback/cache payload). Take only recent admitted source data;
+// never infer dates/times or attach arbitrary live values to archived cards.
+function forecastRows(weather,nowMs) {
+    const received=new Date(weather?.forecastLastUpdated).getTime();
+    const fresh=WeatherRuntimePolicy.sourceSpec("weather-forecast").freshMs;
+    if(!Number.isFinite(received)||received<=0||!Number.isFinite(nowMs)||received>nowMs+10*60000||nowMs-received>fresh)return [];
+    const rows=[];let prior="";
+    for (const item of WeatherDataPolicy.stationHourlyRows(weather?.hourlyForecast,weather?.forecastReady===true)) {
         if(!item||typeof item.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(item.date))continue;
         const clock=String(item.time??"").trim();if(!/^\d{1,4}$/.test(clock))continue;
         const hhmm=Number(clock),hour=Math.floor(hhmm/100),minute=hhmm%100;
         if(hour>23||minute>59)continue;
         const time=String(hour).padStart(2,"0")+":"+String(minute).padStart(2,"0");
         const epoch=Date.parse(item.date+"T"+time+":00Z");
-        if(!Number.isFinite(epoch)||new Date(epoch).toISOString().slice(0,10)!==item.date||epoch<=after||epoch-after>48*3600000||seen[epoch])continue;
+        if(!Number.isFinite(epoch)||new Date(epoch).toISOString().slice(0,10)!==item.date||item.date+time<=prior)continue;
         const temp=numberInRange(item.tempF,-120,140),code=numberInRange(item.weatherCode,100,399);
-        if(temp===null&&code===null)continue;
-        seen[epoch]=true;rows.push({date:item.date,time:time,sourceTime:clock,temperatureF:temp,weatherCode:Number.isInteger(code)?code:null,cloudCover:numberInRange(item.cloudCover,0,100),uvIndex:numberInRange(item.uvIndex,0,20)});
+        if(temp===null&&!Number.isInteger(code))continue;
+        prior=item.date+time;rows.push({date:item.date,time:time,sourceTime:clock,temperatureF:temp,weatherCode:Number.isInteger(code)?code:null,cloudCover:numberInRange(item.cloudCover,0,100),uvIndex:numberInRange(item.uvIndex,0,20)});
     }
-    rows.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
-    return rows.slice(0,4);
+    return rows;
+}
+function providerLabel(weather) {
+    const p=weather?.activeWeatherProvider==="CACHE"?weather.cachedWeatherProvider:weather?.activeWeatherProvider;
+    return p==="WTTR"?"wttr.in":p==="OPEN_METEO"?"Open-Meteo":"Weather Station";
 }
 function summary(record) {
     let msg = Math.round(record.temperatureF) + "°F";

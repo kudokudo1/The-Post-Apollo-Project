@@ -1,5 +1,6 @@
 import QtQuick
 import "../../components"
+import "../../services/weather/WeatherDataPolicy.js" as WeatherDataPolicy
 import "../../services/weather/WeatherDockPolicy.js" as WeatherDockPolicy
 import "../../services/weather/WeatherCyclePolicy.js" as WeatherCyclePolicy
 
@@ -19,8 +20,7 @@ Rectangle {
             weatherService.lastUpdated ? weatherService.lastUpdated.getTime() : 0,
             runtimeNowMs)
     readonly property bool airReady: Boolean(weatherService && weatherService.aqiReady)
-    readonly property var hourlySamples: weatherService && weatherService.forecastReady
-        && weatherService.hourlyForecast ? weatherService.hourlyForecast : []
+    readonly property var hourlySamples: WeatherDataPolicy.stationHourlyRows(weatherService?.hourlyForecast, !!weatherService?.forecastReady)
     readonly property var dailySamples: weatherService && weatherService.forecastReady
         && weatherService.dailyForecast ? weatherService.dailyForecast : []
     readonly property var observationCycle: WeatherCyclePolicy.atObservation(

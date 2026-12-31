@@ -24,7 +24,8 @@ assert '"id": id' in src
 assert 'function historyContains(id)' in src # manual receipt remains distinct
 assert "NotificationsService.historyReady" in src
 assert '"eventType": "weather-daily-report"' in src
-assert '"weatherSource": "wttr.in"' in src
+assert '"weatherSource": WeatherReportPolicy.providerLabel(weatherService)' in src
+assert 'onForecastLastUpdatedChanged' in src and 'onHourlyForecastChanged' in src
 assert '"airQualitySource": record.aqi === null' in src
 assert 'if(trigger==="automatic")return NotificationsService.upsertWeatherReport(payload)' in src
 assert 'NotificationsService.pushRich(payload)' in src
@@ -40,8 +41,9 @@ for forbidden in ['Process {', 'Quickshell.execDetached', 'weatherService.refres
 NODE = r"""
 const fs=require('fs'), vm=require('vm'), assert=require('assert');
 const content=fs.readFileSync(process.argv[1],'utf8')
-    .replace(/^\s*\.pragma library\s*$/m,'');
-const ctx={Date, Number, String, isFinite, Math};
+    .replace(/^\s*\.pragma library\s*$/m,'').replace(/^\.import .*$/gm,'');
+const dep=(name)=>{const p=require('path').join(require('path').dirname(process.argv[1]),'../weather',name+'.js');const c={};vm.runInNewContext(fs.readFileSync(p,'utf8').replace(/^\s*\.pragma library\s*$/m,''),c);return c;};
+const ctx={Date, Number, String, isFinite, Math,WeatherDataPolicy:dep('WeatherDataPolicy'),WeatherRuntimePolicy:dep('WeatherRuntimePolicy')};
 vm.runInNewContext(content,ctx,{filename:'WeatherReportPolicy.js'});
 const now=Date.parse('2026-10-16T12:00:00Z');
 const weather={
@@ -69,7 +71,7 @@ assert.strictEqual(ctx.snapshot({...weather,lastUpdated:
     new Date('2026-10-16T09:00:00Z')},now),null);
 assert.strictEqual(ctx.snapshot({...weather,lastUpdated:
     new Date('2026-10-16T13:00:00Z')},now),null);
-const forecast={...weather,forecastLastUpdated:new Date(now),localObservationAnchorMs:now,hourlyForecast:[
+const forecast={...weather,forecastReady:true,forecastLastUpdated:new Date(now),localObservationDateTime:"",hourlyForecast:[
  {date:'2026-10-16',time:'0900',tempF:60,weatherCode:'113'},
  {date:'2026-10-16',time:'1200',tempF:69,weatherCode:'113'},
  {date:'2026-10-16',time:'1500',tempF:74,weatherCode:'116'},
@@ -77,10 +79,13 @@ const forecast={...weather,forecastLastUpdated:new Date(now),localObservationAnc
  {date:'2026-10-16',time:'2100',tempF:65,weatherCode:'113'},
  {date:'2026-10-17',time:'0000',tempF:60,weatherCode:'227'},
  {date:'2026-10-17',time:'0300',tempF:59,weatherCode:'113'}]};
-const forecasts=ctx.forecastRows(forecast,now,Date.parse('2026-10-16T12:15:00Z'));
-assert.equal(forecasts.length,4);assert.equal(forecasts[0].time,'15:00');assert.equal(forecasts[1].temperatureF,null);assert.equal(forecasts[3].date,'2026-10-17');
-assert.equal(ctx.forecastRows({...forecast,forecastLastUpdated:new Date(now-3600000)},now,Date.parse('2026-10-16T12:15:00Z')).length,0);
-assert.equal(ctx.forecastRows(forecast,now,NaN).length,0);
+const forecasts=ctx.forecastRows(forecast,now);
+assert.equal(forecasts.length,6);assert.equal(forecasts[0].time,'09:00');assert.equal(forecasts[3].temperatureF,null);assert.equal(forecasts[5].date,'2026-10-17');
+assert.equal(ctx.forecastRows({...forecast,forecastLastUpdated:new Date(now-4*3600000)},now).length,0);
+assert.equal(ctx.forecastRows({...forecast,forecastReady:false},now).length,0);
+assert.equal(ctx.forecastRows({...forecast,forecastLastUpdated:new Date(NaN)},now).length,0);
+assert.equal(ctx.providerLabel({activeWeatherProvider:'OPEN_METEO'}),'Open-Meteo');
+assert.equal(ctx.providerLabel({activeWeatherProvider:'CACHE',cachedWeatherProvider:'WTTR'}),'wttr.in');
 const noAqi=ctx.snapshot({...weather,aqiReady:false},now);
 assert(noAqi !== null && noAqi.aqi === null && noAqi.pm25 === null);
 assert(ctx.summary(noAqi).includes('AIR QUALITY UNAVAILABLE'));

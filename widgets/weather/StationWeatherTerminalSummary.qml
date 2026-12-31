@@ -1,5 +1,6 @@
 import QtQuick
 import "../../components"
+import "../../services/weather/WeatherDataPolicy.js" as WeatherDataPolicy
 
 // W8 // One read-only weather terminal instrument shared by the complete
 // WEATHER workspace and its OVERVIEW. It never owns providers, timers, or
@@ -24,9 +25,7 @@ Rectangle {
     readonly property bool airReady:
         Boolean(weatherService && weatherService.aqiReady)
     readonly property var hourlySamples:
-        forecastReady && weatherService.hourlyForecast
-        && typeof weatherService.hourlyForecast.length === "number"
-        ? weatherService.hourlyForecast : []
+        WeatherDataPolicy.stationHourlyRows(weatherService?.hourlyForecast, forecastReady)
     readonly property var dailySamples:
         forecastReady && weatherService.dailyForecast
         && typeof weatherService.dailyForecast.length === "number"

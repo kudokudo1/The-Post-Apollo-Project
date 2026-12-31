@@ -156,7 +156,7 @@ Item {
             objectName:"weatherNotificationForecastStrip"
             visible:root.forecasts.length>0;width:parent.width;spacing:2
             Rectangle{width:parent.width;height:1;color:Colors.cyan;opacity:.38}
-            GohuText{width:parent.width;documentSelectionValue:"UPCOMING FORECAST // LOCAL TIME";textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:root.compact?12:14;color:Colors.cyan}
+            GohuText{width:parent.width;documentSelectionValue:"STATION FORECAST // LOCAL TIME";textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:root.compact?12:14;color:Colors.cyan}
             Row{
                 width:parent.width;spacing:3
                 Repeater{
@@ -186,6 +186,10 @@ Item {
                     }
                 }
             }
+        }
+        GohuText{
+            objectName:"weatherNotificationForecastUnavailable";width:parent.width;visible:root.weather&&!root.forecasts.length
+            text:"STATION FORECAST NOT CAPTURED";font.pixelSize:root.compact?10:11;color:Colors.cyan
         }
         GohuText{
             objectName:"weatherNotificationObservationMetadata";width:parent.width;visible:root.weather

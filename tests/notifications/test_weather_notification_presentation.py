@@ -12,6 +12,9 @@ const future=[{date:'2026-12-30',time:'15:00',temperatureF:74,weatherCode:116,so
 assert.equal(c.describe('weather-brief','internal',e,{...m,forecastJson:JSON.stringify(future)}).forecasts[0].temperatureF,74);
 assert.equal(c.describe('weather-brief','internal',e,{...m,forecastJson:'invalid'}).forecasts.length,0);
 assert.equal(c.describe('weather-brief','internal',e,{...m,forecastJson:JSON.stringify([{...future[0],time:'90:00'}])}).forecasts.length,0);
+const six=Array.from({length:6},(_,i)=>({...future[0],time:String(i+10)+":00"}));
+assert.equal(c.describe('weather-brief','internal',e,{...m,forecastJson:JSON.stringify(six)}).forecasts.length,6);
+assert.equal(c.describe('weather-brief','internal',e,{...m,forecastJson:JSON.stringify([...six,{...six[0],time:"16:00"}])}).forecasts.length,0);
 const legacy=c.describe('weather-brief','internal',e,{...m,weatherCode:undefined,condition:'Sunny & thunderstorms'});assert.equal(legacy.weatherCode,null);assert.equal(legacy.temperatureF,71);
 const noaqi=c.describe('weather-brief','internal',e,{...m,aqi:-1});assert.equal(noaqi.aqi,null);assert.equal(noaqi.pm25,null);
 assert.equal(c.describe('weather-brief','generic',e,m),null);assert.equal(c.describe('other','internal',e,m),null);assert.equal(c.describe('weather-brief','internal',{eventType:'other'},m),null);

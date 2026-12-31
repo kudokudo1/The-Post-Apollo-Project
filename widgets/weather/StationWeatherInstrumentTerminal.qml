@@ -1,5 +1,6 @@
 import QtQuick
 import "../../components"
+import "../../services/weather/WeatherDataPolicy.js" as WeatherDataPolicy
 import "../../services/weather/WeatherCyclePolicy.js" as WeatherCyclePolicy
 
 // W14 // WEATHER presentation-only instrument deck.
@@ -14,9 +15,7 @@ Rectangle {
 
     readonly property bool currentReady: Boolean(sky && sky.weatherReady)
     readonly property bool airReady: Boolean(sky && sky.aqiReady)
-    readonly property var hourlyRows: sky && sky.weatherService &&
-        sky.weatherService.forecastReady && sky.hourlyForecast
-        ? sky.hourlyForecast : []
+    readonly property var hourlyRows: WeatherDataPolicy.stationHourlyRows(sky?.hourlyForecast, !!sky?.weatherService?.forecastReady)
     readonly property var dailyRows: sky && sky.weatherService &&
         sky.weatherService.forecastReady && sky.dailyForecast
         ? sky.dailyForecast : []

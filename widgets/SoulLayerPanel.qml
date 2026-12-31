@@ -42,12 +42,13 @@ Item{
         return target>=0&&target<siblings.length&&target!==i?{id:siblings[target].id,after:target>i}:null;
     }
     function reason(id){
-        if(["ungroup","ruler","file","rasterize","convert","visible-copy","flatten"].includes(id))return "NOT IMPLEMENTED";
+        if(["ruler","file","rasterize","convert","visible-copy","flatten"].includes(id))return "NOT IMPLEMENTED";
         if(["selection","order","change"].includes(id))return "";
         if(!board)return "NO ACTIVE CANVAS";
         if(busy)return "FINISH ACTIVE ARTWORK EDIT";
         if(["new","raster","correction"].includes(id))return doc.canCreateArtworkLayer()&&(!printLayer||id==="new"||id==="raster")?"":"LAYER CREATION UNAVAILABLE";
         if(["folder","group"].includes(id))return doc.canCreateArtworkFolder()?"":"FOLDER CREATION UNAVAILABLE";
+        if(id==="ungroup"){const p=doc.ungroupFoldersPlan();return p.ok?"":p.reason;}
         if(id==="duplicate"){const p=doc.duplicateLayerPlan(board);return p.ok?"":p.reason;}
         if(id==="delete"){if(folder){const p=doc.folderDeletePlan(folder.id);return p.ok?"":p.reason;}return activeLayer&&!locked&&doc.perspectiveDeleteAvailable(board,activeLayer)&&(!printLayer||doc.layerList(board).length>1)?"":"LAYER LOCKED OR UNAVAILABLE";}
         if(id==="mask")return activeLayer&&!locked&&!printLayer&&!doc.isPerspectiveLayer(activeLayer)?"":"SELECT AN EDITABLE MASK-CAPABLE LAYER";
@@ -67,6 +68,7 @@ Item{
         else if(id==="correction"){ok=doc.addAdjustmentLayer();if(ok)adjustmentDialog.edit(doc.selectedBoard,doc.selectedLayer(doc.selectedBoard));}
         else if(id==="folder")ok=doc.createFolder();
         else if(id==="group")ok=doc.createFolderForSelectedLayer();
+        else if(id==="ungroup")ok=doc.ungroupSelectedFolders();
         else if(id==="duplicate")ok=doc.duplicateLayer();
         else if(id==="delete")ok=deleteDialog.requestSelected();
         else if(id==="mask"){ok=doc.toggleLayerMask();if(ok)closeRequested();}

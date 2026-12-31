@@ -57,9 +57,9 @@ test("acquisition budget and existing consumers", () => {
     assert.ok(!qml.includes('"bash"'));
     assert.ok(!qml.includes("wifiEnabledProcess"));
     assert.ok(!qml.includes("wifiSignalProcess"));
-    assert.equal((qml.match(/\.request\(\[/g) || []).length, 3);
+    assert.equal((qml.match(/\.request\(\[/g) || []).length, 2);
     for (const token of ["if (pending || (worker && worker.running))", "!exitSeen || !outputSeen",
-        "epoch !== root.wifiEpoch", "epoch !== root.ethernetEpoch",
+        "epoch !== root.wifiEpoch", "DeviceType.Wired", "ethernetDevice?.hasLink", "ethernetDevice?.linkSpeed",
         "networkLinkProducer.observeDeviceResult(payload)",
         "networkInternetHealthProducer.observeDeviceResult(payload)",
         'Quickshell.shellPath("scripts/network/connection_editor_launch.py")',
@@ -152,4 +152,16 @@ test("unified launcher preserves one observer and exact current Wi-Fi action own
     owner.setRadioPending(true);assert.equal(owner.canRequest(saved),false);
     assert.match(source,/network\.connectWithPsk\(value\)/);
     assert.doesNotMatch(source,/Process\s*\{|execDetached|console\.|FileView\s*\{/);
+});
+
+test("native carrier and per-adapter Bluetooth identity are retained",()=>{
+  const idle={connected:false,hasLink:false},carrier={connected:false,hasLink:true},active={connected:true,hasLink:true};
+  assert.equal(policy.preferredWiredDevice([idle,carrier]),carrier);
+  assert.equal(policy.preferredWiredDevice([carrier,active]),active);
+  assert.equal(policy.wiredStatus(idle),"CABLE UNPLUGGED");
+  assert.equal(policy.wiredStatus(carrier),"CABLE DETECTED // NOT CONNECTED");
+  const a={devices:{values:[{name:"same"}]}},b={devices:{values:[{name:"same"}]}};
+  const rows=policy.bluetoothDevices([a,b]);assert.equal(rows.length,2);
+  assert.equal(policy.bluetoothAdapterFor([a,b],rows[1]),b);
+  assert.equal(policy.bluetoothAdapterFor([a],rows[1]),null);
 });

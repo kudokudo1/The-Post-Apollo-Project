@@ -56,3 +56,30 @@ function safeObservedName(value, fallback="UNNAMED DEVICE") {
     const name=typeof value==="string"?value:"";
     return name.length?name.slice(0,256).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,"\ufffd"):fallback;
 }
+
+// Connected first; otherwise a physically present carrier before an unplugged port.
+function preferredWiredDevice(devices) {
+    const candidates=(devices??[]).filter(device=>!!device);
+    return candidates.find(device=>device.connected===true&&device.hasLink!==false)
+        ||candidates.find(device=>device.hasLink===true)||candidates[0]||null;
+}
+function bluetoothAdapters(owner) {
+    if(!owner)return [];
+    const adapters=owner.adapters?.values??[];
+    return adapters.length?adapters:(owner.defaultAdapter?[owner.defaultAdapter]:[]);
+}
+function bluetoothDevices(adapters) {
+    const rows=[];
+    for(const adapter of adapters??[])for(const device of adapter?.devices?.values??[])
+        if(device&&!rows.includes(device))rows.push(device);
+    return rows;
+}
+function bluetoothAdapterFor(adapters,device) {
+    return (adapters??[]).find(adapter=>(adapter?.devices?.values??[]).includes(device))??null;
+}
+function wiredStatus(device) {
+    if(device?.hasLink===false)return "CABLE UNPLUGGED";
+    if(device?.connected===true)return "LINK UP";
+    if(device?.hasLink===true)return "CABLE DETECTED // NOT CONNECTED";
+    return "LINK STATE UNAVAILABLE";
+}

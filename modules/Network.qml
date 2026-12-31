@@ -15,11 +15,15 @@ DockButton {
     readonly property bool menuOpen:networkWindow?.menuOpen===true
     open:menuOpen
     readonly property var wifiObservedDevice:root.wifiDevice
-    readonly property var wifiObservedNetworks:root.wifiDevice?.networks?.values??[]
+    readonly property var wifiObservedNetworks:root.wifiEnabled?(root.wifiDevice?.networks?.values??[]):[]
+    readonly property bool wifiHardwareEnabled:Networking.wifiHardwareEnabled===true
+    readonly property bool networkObserverAvailable:Networking.backend===NetworkBackendType.NetworkManager
     readonly property var wifiObservedActive:root.active
     readonly property bool wifiObservedEnabled:root.wifiEnabled
-    readonly property var wiredObservedDevices:(Networking.devices?.values??[]).filter(device=>device&&device.type===DeviceType.Ethernet)
+    readonly property var wiredObservedDevices:(Networking.devices?.values??[]).filter(device=>device&&device.type===DeviceType.Wired)
     readonly property bool ethernetSampleKnown:root.ethernetSampleKnown
+    readonly property bool ethernetObservedCarrier:root.ethernetCarrier
+    readonly property bool ethernetCarrierKnown:root.ethernetCarrierKnown
     readonly property string ethernetObservedName:root.ethernetName
     readonly property bool ethernetObservedConnected:root.ethernetConnected
     readonly property real ethernetObservedMbps:Number(root.ethernetSpeed)||-1
@@ -297,14 +301,13 @@ DockButton {
         readonly property bool wifiEnabled: Networking.wifiEnabled === true
         property bool ethernetMode: false
 
-        property var ethernetDevice: NetworkReadPolicy.preferredDevice(Networking.devices?.values,DeviceType.Ethernet)
-
-        property var ethernetActive: ethernetDevice?.networks?.values?.find(n => n.connected === true) ?? null
-
-        property string ethernetName: ""
-        property string ethernetSpeed: "0"
-        property bool ethernetConnected: false
-        property bool ethernetSampleKnown:false
+        property var ethernetDevice: NetworkReadPolicy.preferredWiredDevice(networkDock.wiredObservedDevices)
+        property string ethernetName: ethernetDevice?.name??""
+        property real ethernetSpeed: ethernetCarrier ? Number(ethernetDevice?.linkSpeed)||0 : 0
+        property bool ethernetConnected: ethernetDevice?.connected===true
+        property bool ethernetCarrierKnown: typeof ethernetDevice?.hasLink==="boolean"
+        property bool ethernetCarrier: ethernetDevice?.hasLink===true
+        property bool ethernetSampleKnown: networkDock.networkObserverAvailable||!!ethernetDevice
 
         readonly property bool signalWeak: root.wifiEnabled && !!root.active && root.signalKnown && root.signal < 0.25
 
@@ -353,7 +356,6 @@ DockButton {
 
         readonly property string wifiInterface: wifiDevice ? String(wifiDevice.name || "") : ""
         property int wifiEpoch: 0
-        property int ethernetEpoch: 0
 
         function invalidateWifiSpeed() {
             wifiEpoch += 1;
@@ -362,14 +364,6 @@ DockButton {
         onWifiInterfaceChanged: invalidateWifiSpeed()
         onActiveChanged: invalidateWifiSpeed()
         onWifiEnabledChanged: invalidateWifiSpeed()
-        onEthernetNameChanged: {
-            ethernetEpoch += 1;
-            ethernetSpeed = "0";
-        }
-        onEthernetConnectedChanged: {
-            ethernetEpoch += 1;
-            ethernetSpeed = "0";
-        }
 
         // Preserve the existing notification producers' raw device-status
         // contract, including uncertain and multi-device states. Do not
@@ -377,15 +371,11 @@ DockButton {
         NetworkReadProbe {
             id: ethernetProcess
             onObservation: function(ok, payload, epoch) {
-                if (!ok || networkDock.networkPollPaused || !payload.trim()) { root.ethernetSampleKnown=false; return; }
+                if (!ok || networkDock.networkPollPaused || !payload.trim()) return;
                 const traceStartMs = networkDock.bgLagProbeEnabled ? Date.now() : 0;
                 try {
                     networkLinkProducer.observeDeviceResult(payload);
                     networkInternetHealthProducer.observeDeviceResult(payload);
-                    const result = NetworkReadPolicy.ethernetStatus(payload);
-                    root.ethernetSampleKnown=true;
-                    root.ethernetName = result.name;
-                    root.ethernetConnected = result.connected;
                 } finally {
                     if (traceStartMs)
                         networkDock.reportBgCallback("device-and-notification-producers", traceStartMs);
@@ -399,15 +389,6 @@ DockButton {
                 if (epoch !== root.wifiEpoch || networkDock.networkPollPaused
                         || !root.wifiEnabled || !root.active) return;
                 root.linkSpeed = ok ? NetworkReadPolicy.wifiRxMbps(payload) : "0";
-            }
-        }
-
-        NetworkReadProbe {
-            id: ethernetSpeedProcess
-            onObservation: function(ok, payload, epoch) {
-                if (epoch !== root.ethernetEpoch || networkDock.networkPollPaused
-                        || !root.ethernetConnected) return;
-                root.ethernetSpeed = ok ? NetworkReadPolicy.ethernetMbps(payload) : "0";
             }
         }
 
@@ -427,8 +408,6 @@ DockButton {
                 "DEVICE,TYPE,STATE,CONNECTION", "device"], 0);
             if (root.wifiEnabled && root.active && NetworkReadPolicy.validInterface(root.wifiInterface))
                 wifiLinkProcess.request(["iw", "dev", root.wifiInterface, "link"], root.wifiEpoch);
-            if (root.ethernetConnected && NetworkReadPolicy.validInterface(root.ethernetName))
-                ethernetSpeedProcess.request(["ethtool", root.ethernetName], root.ethernetEpoch);
             if (startedAtMs)
                 networkDock.reportBgCallback("poll-dispatch", startedAtMs);
         }
@@ -735,7 +714,7 @@ DockButton {
                     objectName: "networkSelectedLinkSpeed"
 
                     text: root.ethernetMode
-                        ? NetworkReadPolicy.speedLabel(root.ethernetSpeed,root.ethernetConnected)
+                        ? NetworkReadPolicy.speedLabel(root.ethernetSpeed,root.ethernetCarrier)
                         : NetworkReadPolicy.speedLabel(root.linkSpeed,root.wifiEnabled && !!root.active)
 
                     font.pixelSize: 15

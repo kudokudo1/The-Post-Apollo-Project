@@ -30,9 +30,9 @@ assert "if (traceStartMs)" in media
 assert "interval: 2000" in network
 assert "Networking.wifiEnabled === true" in network
 assert "root.active.signalStrength" in network
-for client in ("wifiLinkProcess", "ethernetProcess", "ethernetSpeedProcess"):
+for client in ("wifiLinkProcess", "ethernetProcess"):
     assert f"{client}.request([" in network
-assert network.count(".request([") == 3
+assert network.count(".request([") == 2
 assert "networkLinkProducer.observeDeviceResult(payload);" in network
 assert "networkInternetHealthProducer.observeDeviceResult(payload);" in network
 assert "network poll-gap=" in network
@@ -44,7 +44,7 @@ assert "readonly property bool networkPollPaused:" in network
 assert "running: !networkDock.networkPollPaused" in network
 assert "if (networkDock.networkPollPaused) return;" in network
 assert "network module polling PAUSED" in network
-assert network.count("NetworkReadProbe {") == 3
+assert network.count("NetworkReadProbe {") == 2
 assert network.count("Process {") == 1  # Shared worker factory, one per probe.
 assert "if (pending || (worker && worker.running)) return false;" in network
 for forbidden in ("nmcli radio wifi off", "nmcli networking off",

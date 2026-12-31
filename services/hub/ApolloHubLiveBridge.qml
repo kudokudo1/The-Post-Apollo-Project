@@ -120,14 +120,14 @@ Scope {
     readonly property var wifiNetworkDevice:
         NetworkReadPolicy.preferredDevice(networkDevices,DeviceType.Wifi)
     readonly property var ethernetNetworkDevice:
-        NetworkReadPolicy.preferredDevice(networkDevices,DeviceType.Ethernet)
+        NetworkReadPolicy.preferredWiredDevice(networkDevices.filter(device=>device?.type===DeviceType.Wired))
     readonly property var activeWifiNetwork:
         wifiNetworkDevice && wifiNetworkDevice.networks
         ? wifiNetworkDevice.networks.values.find(function(network) {
             return network && network.connected === true;
         }) || null : null
     readonly property var networkSnapshot: NetworkPolicy.snapshot({
-        devicesKnown: !!Networking.devices,
+        devicesKnown: Networking.backend===NetworkBackendType.NetworkManager,
         wifiPresent: wifiNetworkDevice !== null,
         wifiConnected: Networking.wifiEnabled === true && wifiNetworkDevice !== null
                        && (wifiNetworkDevice.connected === true

@@ -1,0 +1,86 @@
+name: CPU++ Storage guarded RPM and disposable Silverblue kernel qualification
+on:
+  pull_request:
+    paths:
+      - 'scripts/post-apollo-btrfs-reclaim'
+      - 'config/polkit/org.postapollo.storage.reclaim.policy'
+      - 'packaging/fedora/storage-reclaim/**'
+      - 'tests/storage_reclaim/native_ci/**'
+      - '.github/workflows/cpuplus-storage-reclaim-package-native.yml'
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  review-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build unsigned RPM twice, verify payload and reproducibility
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$GITHUB_ACTOR" = kudokudo1
+          epoch="$(git log -1 --format=%ct -- scripts/post-apollo-btrfs-reclaim config/polkit/org.postapollo.storage.reclaim.policy LICENSE.md packaging/fedora/storage-reclaim)"
+          mkdir -p "$RUNNER_TEMP/storage-rpm"
+          docker run --rm --env SOURCE_DATE_EPOCH="$epoch" \
+            --mount "type=bind,src=$PWD,dst=/src,readonly" \
+            --mount "type=bind,src=$RUNNER_TEMP/storage-rpm,dst=/artifacts" \
+            fedora:44 /usr/bin/bash -c '
+              set -Eeuo pipefail
+              dnf -y --setopt=gpgcheck=1 --setopt=install_weak_deps=False install rpm-build redhat-rpm-config cpio python3 findutils diffutils
+              bash /src/packaging/fedora/storage-reclaim/build-review-rpm.sh /artifacts/first
+              bash /src/packaging/fedora/storage-reclaim/build-review-rpm.sh /artifacts/second
+              cmp /artifacts/first/post-apollo-storage-reclaim-unsigned.rpm /artifacts/second/post-apollo-storage-reclaim-unsigned.rpm
+              rpm -qpi /artifacts/first/post-apollo-storage-reclaim-unsigned.rpm | grep -F "Signature   : (none)"
+              echo STORAGE_RPM_REPRODUCIBLE_UNSIGNED_PASS
+            '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: storage-reclaim-UNSIGNED-REVIEW-ONLY
+          path: ${{ runner.temp }}/storage-rpm/first/
+          retention-days: 7
+  disposable-kernel-vm:
+    needs: review-package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      POST_APOLLO_STORAGE_VM_CI_ONLY: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: storage-reclaim-UNSIGNED-REVIEW-ONLY
+          path: ${{ runner.temp }}/storage-rpm
+      - name: Verify dedicated hosted KVM and source
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$GITHUB_ACTOR" = kudokudo1
+          test -c /dev/kvm || { echo STORAGE_VM_BLOCKED_NO_KVM; exit 78; }
+          sudo chmod a+rw /dev/kvm
+          bash -n tests/storage_reclaim/native_ci/run-silverblue-storage.sh
+          bash -n tests/storage_reclaim/native_ci/guest-storage-cycle.sh
+          python3 -B tests/appcontrol/test_btrfs_reclaim.py
+      - name: Official offline Silverblue RPM layering, real empty-only Btrfs test and rollback
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          timeout --signal=TERM --kill-after=20s 5700s \
+            docker run --rm --device=/dev/kvm \
+              --env GITHUB_ACTIONS=true --env RUNNER_ENVIRONMENT=github-hosted \
+              --env GITHUB_ACTOR="$GITHUB_ACTOR" --env POST_APOLLO_STORAGE_VM_CI_ONLY=1 \
+              --mount "type=bind,src=$PWD,dst=/src,readonly" \
+              --mount "type=bind,src=$RUNNER_TEMP/storage-rpm,dst=/input/rpm,readonly" \
+              fedora:44 /usr/bin/bash -c '
+                set -Eeuo pipefail
+                dnf -y --setopt=gpgcheck=1 --setopt=install_weak_deps=False install curl qemu-system-x86 qemu-img xorriso genisoimage
+                bash /src/tests/storage_reclaim/native_ci/run-silverblue-storage.sh /input/rpm
+              '

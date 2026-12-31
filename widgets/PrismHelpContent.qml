@@ -202,12 +202,12 @@ Item {
                 visible: !help.showLocations && !help.showWidgets && !!help.selectedGuide
                 spacing: 12
 
-                ActionButton {
+                BackDaggerButton {
                     width: parent.width
                     height: 30
-                    label: "BACK // ATLAS"
-                    acceptedButtons: Qt.LeftButton
-                    onLeftClicked: help.backGuide()
+                    objectName: "prismAtlasBack"
+                    Accessible.name: "Back to Atlas"
+                    onBackRequested: help.backGuide()
                 }
                 AtlasGuideText {
                     width: parent.width

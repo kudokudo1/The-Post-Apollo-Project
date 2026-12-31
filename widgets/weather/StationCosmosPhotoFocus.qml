@@ -81,15 +81,12 @@ Rectangle {
             anchors.margins: 3
             spacing: 4
 
-            ActionButton {
+            BackDaggerButton {
                 objectName: "cosmos-c33-photo-back"
                 width: 60
                 height: 19
-                label: "BACK"
-                labelPixelSize: 9
-                contentPadding: 0
-                accentColor: Colors.magenta
-                onClicked: photoFocus.closeRequested()
+                Accessible.name: "Back from photo focus"
+                onBackRequested: photoFocus.closeRequested()
             }
             GohuText {
                 width: Math.max(1,parent.width-60-4

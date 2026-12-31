@@ -85,15 +85,12 @@ Rectangle {
             width: parent.width
             height: 20
             spacing: 4
-            ActionButton {
+            BackDaggerButton {
                 objectName: "cosmos-c36-solar-movie-close"
                 width: 43
                 height: parent.height
-                label: "BACK"
-                labelPixelSize: 8
-                contentPadding: 0
-                accentColor: Colors.magenta
-                onClicked: movie.closeRequested()
+                Accessible.name: "Back from solar movie"
+                onBackRequested: movie.closeRequested()
             }
             GohuText {
                 width: Math.max(1,header.width-(sendComposite.visible ? 144 : 94))

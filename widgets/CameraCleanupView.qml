@@ -265,13 +265,12 @@ Column {
                         text: "QUEUED FILES // " + camera.batchPaths.length
                               + "/500"
                     }
-                    ActionButton {
+                    BackDaggerButton {
                         width: 111
                         height: 28
-                        label: "BACK TO MODE"
-                        labelPixelSize: 9
-                        accentColor: Colors.cyan
-                        onLeftClicked: camera.cleanupToggleQueue()
+                        objectName: "cameraCleanupModeBack"
+                        Accessible.name: "Back to cleanup mode"
+                        onBackRequested: camera.cleanupToggleQueue()
                     }
                 }
                 GohuText {
@@ -1927,13 +1926,12 @@ Column {
                                     camera.huntSpeedEvery,
                                     camera.huntRound + 1).toFixed(2) + "X SPEED"
                         }
-                        ActionButton {
+                        BackDaggerButton {
                             width: parent.width
                             height: 34
-                            label: "BACK TO PAUSE"
-                            labelPixelSize: 11
-                            accentColor: Colors.magenta
-                            onLeftClicked: camera.huntToggleSettings()
+                            objectName: "cameraHuntPauseBack"
+                            Accessible.name: "Back to pause"
+                            onBackRequested: camera.huntToggleSettings()
                         }
                         GohuText {
                             width: parent.width

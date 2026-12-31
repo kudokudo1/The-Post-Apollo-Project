@@ -114,9 +114,9 @@ path=surface("APP CONTROL > KILL > SELECT PROCESS")
 drag(path,"APP CONTROL > KILL > SELECT PROCESS")
 popup=menu(path);choose(popup,8)
 assert window.property("cherryCalls")==1 and window.property("selected")=="APP CONTROL > KILL > SELECT PROCESS"
-press(action("BACK // ATLAS"))
+press(next(i for i in window.findChildren(QObject,"prismAtlasBack") if i.property("visible")))
 assert help_item.property("guideKey")=="AppControlW"
-press(action("BACK // ATLAS"))
+press(next(i for i in window.findChildren(QObject,"prismAtlasBack") if i.property("visible")))
 assert help_item.property("guideKey")==""
 assert len(active())==initial
 print("Actual guide/related-feature/back navigation, exact route and hidden detail teardown PASS")

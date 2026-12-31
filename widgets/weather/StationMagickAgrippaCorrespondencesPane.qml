@@ -56,13 +56,12 @@ Rectangle {
             width: parent.width
             height: 24
             spacing: 5
-            ActionButton {
+            BackDaggerButton {
                 width: 56
                 height: 23
-                label: "BACK"
-                labelPixelSize: 9
-                accentColor: Colors.magenta
-                onClicked: catalogue.backRequested()
+                objectName: "stationAgrippaBack"
+                Accessible.name: "Back to lenses"
+                onBackRequested: catalogue.backRequested()
             }
             GohuText {
                 width: Math.max(15,parent.width-56-7-124-10)

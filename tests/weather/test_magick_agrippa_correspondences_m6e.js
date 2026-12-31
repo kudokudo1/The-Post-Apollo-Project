@@ -150,7 +150,7 @@ test("M6e panel has real WHEEL/MATRIX selection, chapter and reference-only safe
     assert.match(pane,/Agrippa\.matrixCell\(diagram\.width,diagram\.height,/);
     assert.match(pane,/label: "WHEEL"/);
     assert.match(pane,/label: "MATRIX"/);
-    assert.match(pane,/label: "BACK"/);
+    assert.match(pane,/BackDaggerButton\s*\{[\s\S]*?objectName: "stationAgrippaBack"/);
     assert.match(pane,/catalogue\.backRequested\(\)/);
     assert.match(pane,/catalogue\.citation/);
     assert.match(pane,/HISTORICAL ATTRIBUTIONS \/\/ NOT MEDICAL OR CAUSAL CLAIMS/);

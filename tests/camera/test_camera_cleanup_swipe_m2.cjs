@@ -174,7 +174,7 @@ test("Batch lives in Cleanup, Gallery remains a viewing surface", () => {
     assert.match(cleanup, /camera\.huntScopeScale/);
     assert.match(cleanup, /unscopedWidth \* camera\.huntScopeScale/);
     assert.match(cleanup, /id: huntSettingsOverlay/);
-    assert.match(cleanup, /label: "BACK TO PAUSE"/);
+    assert.match(cleanup, /BackDaggerButton\s*\{[\s\S]*?objectName: "cameraHuntPauseBack"[\s\S]*?onBackRequested: camera\.huntToggleSettings\(\)/);
     assert.match(cleanup, /id: huntPauseContents/);
     assert.match(cleanup, /visible: camera\.huntPauseMenuOpen/);
     assert.match(cleanup, /label: "SETTINGS"/);

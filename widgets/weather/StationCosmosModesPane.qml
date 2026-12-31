@@ -637,15 +637,12 @@ Rectangle {
                         color: Colors.magenta
                         elide: Text.ElideRight
                     }
-                    ActionButton {
+                    BackDaggerButton {
                         objectName: "cosmos-c39-close-sky-details"
                         width: 101
                         height: 22
-                        label: "BACK TO PLANETS"
-                        labelPixelSize: 8
-                        contentPadding: 0
-                        accentColor: Colors.cyan
-                        onClicked: cosmosModePane.skyDetailsExpanded = false
+                        Accessible.name: "Back to planets"
+                        onBackRequested: cosmosModePane.skyDetailsExpanded = false
                     }
                 }
                 Loader {

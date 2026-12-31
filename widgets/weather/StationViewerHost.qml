@@ -39,12 +39,12 @@ Rectangle {
             height: 36
             spacing: 10
 
-            ActionButton {
+            BackDaggerButton {
                 width: 100
                 height: 34
-                label: "◂  BACK"
-                labelPixelSize: 12
-                onClicked: stationViewer.backRequested()
+                objectName: "stationViewerBack"
+                Accessible.name: "Back to news"
+                onBackRequested: stationViewer.backRequested()
             }
 
             GohuText {

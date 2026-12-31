@@ -80,7 +80,7 @@ assert.doesNotMatch(discovery, /onClicked:\s*\{\s*if \(modelData\.url/);
 assert.match(discovery, /visible: !stationDiscovery\.viewerOpen/);
 assert.match(viewer, /signal backRequested\(\)/);
 assert.match(viewer, /signal locateRequested\(\)/);
-assert.match(viewer, /label: "◂  BACK"/);
+assert.match(viewer, /BackDaggerButton\s*\{[\s\S]*?objectName: "stationViewerBack"[\s\S]*?onBackRequested: stationViewer\.backRequested\(\)/);
 assert.match(viewer, /"LOCATE MENTIONS"/);
 assert.match(viewer, /MENTIONED LOCATIONS \/\/ /);
 assert.match(viewer, /MENTIONED PLACES ONLY \/\/ NOT VERIFIED EVENT LOCATION/);

@@ -548,9 +548,16 @@ Flickable{
         const rig=drawingTools?.perspectiveRig;if(b&&drawingTools?.snapGrid.mode===10&&rig)return {kind:"advanced",boardId:b.id,stageId:String(rig.id),name:"Advanced 3D Grid "+rig.id,editable:true,record:rig};
         return null;
     }
+    // Scene-only visibility of the already composed artwork. This is
+    // presentation, never a layer visibility edit or export setting.
+    property bool sceneArtworkVisible:true
+    readonly property bool sceneEditActive:!!doc.perspectiveEditing||cameraToolActive&&cameraTarget?.kind==="scene"
+    onSceneEditActiveChanged:if(!sceneEditActive)sceneArtworkVisible=true
+    function toggleSceneArtwork(){if(!sceneEditActive)return false;sceneArtworkVisible=!sceneArtworkVisible;return true}
+    function editCameraView(action,id=0){return cameraReady()&&!cameraOrbit&&cameraTarget?.kind==="scene"?doc.editPerspectiveCameraView(action,id):0}
     readonly property var cameraReadback:cameraOrbit?.value??cameraTarget?.record??null
     function cameraReceiptValid(q){
-        const t=cameraTarget;return !!q&&!!t&&cameraToolActive&&t.editable&&t.kind===q.kind&&t.boardId===q.boardId&&t.stageId===q.stageId&&t.selectedId===q.selectedId&&Object.keys(Object.assign({},q.expected,t.record)).every(k=>q.expected[k]===t.record[k]);
+        const t=cameraTarget;return !!q&&!!t&&cameraToolActive&&t.editable&&t.kind===q.kind&&t.boardId===q.boardId&&t.stageId===q.stageId&&t.selectedId===q.selectedId&&Object.keys(Object.assign({},q.expected,t.record)).every(k=>JSON.stringify(q.expected[k])===JSON.stringify(t.record[k]));
     }
     function cameraReady(){return cameraToolActive&&!!cameraTarget?.editable&&!penTestActive&&!drawingTools.snapCalibration&&!doc.pendingStroke&&!doc.pendingRaster&&!doc.pendingLasso&&!doc.pendingGradient&&!doc.pendingBlend&&!doc.transformActive&&!draggingBoard&&!rightEyeHeld&&!regionJob&&!rasterJob&&!mergeJob&&!sampleBinding;}
     function beginCameraOrbit(p,kind="orbit"){
@@ -575,7 +582,7 @@ Flickable{
     function cancelCameraOrbit(){if(!cameraOrbit)return false;cameraOrbit=null;return true;}
     function commitCamera(q){
         if(!cameraReceiptValid(q))return false;
-        if(Object.keys(Object.assign({},q.expected,q.value)).every(k=>q.expected[k]===q.value[k]))return true;
+        if(Object.keys(Object.assign({},q.expected,q.value)).every(k=>JSON.stringify(q.expected[k])===JSON.stringify(q.value[k])))return true;
         return q.kind==="scene"?doc.setPerspectiveCamera(q.boardId,q.selectedId,q.stageId,q.expected,q.value):drawingTools.setPerspectiveCameraRig(q.expected,q.value);
     }
     function finishCameraOrbit(p){if(!updateCameraOrbit(p))return false;const q=cameraOrbit;cameraOrbit=null;return commitCamera(q);}
@@ -628,14 +635,22 @@ Flickable{
         enabled:!!view.drawingTools?.snapCalibration;visible:enabled
         hoverEnabled:true;acceptedButtons:Qt.LeftButton;preventStealing:true;cursorShape:Qt.CrossCursor
         property bool pressAdmitted:false
+        property string pressedTarget:""
         function update(x,y){
             const b=view.doc.selectedBoard;if(!b)return false;
             const p=view.logicalAt(x,y);
+            if(view.drawingTools.snapCalibration?.mode===11){
+                const target=view.middleInsideBoard(x,y)?view.doc.pickPerspectiveLayer(b,[p.x-b.x,p.y-b.y],5/Math.max(.05,view.zoom),true):null;
+                return view.drawingTools.updateClassicSnapTarget(b.id,target?.id??"");
+            }
             return view.drawingTools.updateSnapCalibration(b.id,p.x-b.x,p.y-b.y,view.doc.boardWidth(b),view.doc.boardHeight(b));
         }
         onPositionChanged:mouse=>update(mouse.x,mouse.y)
-        onPressed:mouse=>{view.cancelFlick();view.forceActiveFocus();pressAdmitted=update(mouse.x,mouse.y);mouse.accepted=true;}
-        onReleased:mouse=>{const admitted=update(mouse.x,mouse.y);if(pressAdmitted&&admitted)view.drawingTools.commitSnapCalibration(view.doc.selectedId);pressAdmitted=false;mouse.accepted=true;}
+        onPressed:mouse=>{view.cancelFlick();view.forceActiveFocus();pressAdmitted=update(mouse.x,mouse.y);pressedTarget=view.drawingTools.snapCalibration?.mode===11?view.drawingTools.snapCalibration.value??"":"";mouse.accepted=true;}
+        onReleased:mouse=>{const admitted=update(mouse.x,mouse.y),q=view.drawingTools.snapCalibration;
+            if(pressAdmitted&&admitted){if(q?.mode===11){if(q.value===pressedTarget&&view.doc.setClassicPerspectiveTarget(q.value))view.drawingTools.cancelSnapCalibration();}else view.drawingTools.commitSnapCalibration(view.doc.selectedId);}
+            pressAdmitted=false;pressedTarget="";mouse.accepted=true;}
+
         onDoubleClicked:mouse=>{
             const board=view.doc.selectedBoard;
             if((view.drawingTools?.snapCalibration?.mode!==8||view.drawingTools.snapCalibration.kind!=="straight")||!board){mouse.accepted=false;return;}
@@ -643,7 +658,7 @@ Flickable{
             view.drawingTools.finishSnapPerspective(board.id,view.doc.boardWidth(board),view.doc.boardHeight(board));
             mouse.accepted=true;
         }
-        onCanceled:pressAdmitted=false
+        onCanceled:{pressAdmitted=false;pressedTarget="";}
         onWheel:wheel=>{wheel.accepted=true;}
     }
     // The page Canvas clips all guide lines and artwork. Off-page reference
@@ -701,6 +716,7 @@ Flickable{
             }
             if(q.mode===8)return stage>=Snap.MAX_PERSPECTIVE_POINTS?"POINT LIMIT · DOUBLE CLICK FINISH · ESC CANCEL":"CLICK VANISHING POINT "+(stage+1)+" · DOUBLE CLICK FINISH · ESC CANCEL";
             if(q.mode===10)return "CLICK 3D GRID ORIGIN · ESC CANCEL";
+            if(q.mode===11){const l=view.doc.classicPerspectiveTargetChoices().find(l=>l.id===q.value);return "CLICK 3D SNAP OBJECT"+(l?" · "+l.name:"")+" · ESC CANCEL";}
             if(q.mode===9)return "CLICK ROOM HORIZON / VANISHING POINT · ESC CANCEL";
             return "MOVE GUIDES · LEFT CLICK LOCK · ESC CANCEL";
         }
@@ -1047,6 +1063,8 @@ Flickable{
 
                         }
                         SoulArtboardLayerContent{
+                            objectName:"soulSceneArtworkComposite_"+boardHost.modelData
+                            visible:!boardHost.selected||!view.sceneEditActive||view.sceneArtworkVisible
                             anchors.fill:parent;board:boardHost.board;layers:view.doc.transformLayers(boardHost.board);pendingStroke:view.doc.pendingStroke;queuedStrokes:view.doc.tabletStrokePreviews;pendingGradient:view.doc.pendingGradient
                             zoom:view.paintZoom;offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop
                         }
@@ -1197,7 +1215,7 @@ Flickable{
                             model:JSON.parse(boardHost.perspectiveLayerIds)
                             SoulPerspectiveLayerOverlay{
                                 required property string modelData;anchors.fill:parent;z:8;doc:view.doc;board:boardHost.board;guideLayer:boardHost.board?.layers?.find(l=>l.id===modelData)??null;zoom:view.paintZoom
-                                offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop;operation:view.selectActive&&!view.drawingTools?.snapCalibration;showAxes:view.doc.perspectiveEditing||view.cameraToolActive;scenePreview:view.cameraOrbit?.kind==="scene"&&view.cameraOrbit.boardId===boardHost.board.id?{id:view.cameraOrbit.stageId,value:view.cameraOrbit.value}:boardHost.perspectivePreview;onStagePreview:value=>boardHost.perspectivePreview=value;onPickRequested:value=>view.pickSceneObject(boardHost.board,[value.x,value.y],true)
+                                offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop;operation:view.selectActive&&!view.drawingTools?.snapCalibration;showAxes:view.doc.perspectiveEditing||view.cameraToolActive;snapTargetHover:view.drawingTools?.snapCalibration?.mode===11&&view.drawingTools.snapCalibration.value===guideLayer?.id;scenePreview:view.cameraOrbit?.kind==="scene"&&view.cameraOrbit.boardId===boardHost.board.id?{id:view.cameraOrbit.stageId,value:view.cameraOrbit.value}:boardHost.perspectivePreview;onStagePreview:value=>boardHost.perspectivePreview=value;onPickRequested:value=>view.pickSceneObject(boardHost.board,[value.x,value.y],true)
                             }
                         }
                         Loader{

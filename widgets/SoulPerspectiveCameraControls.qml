@@ -6,6 +6,11 @@ Item{
     readonly property var target:viewport.cameraTarget
     readonly property bool editable:!!target?.editable&&!viewport.cameraOrbit
     readonly property var record:viewport.cameraReadback
+    readonly property string stageId:target?.kind==="scene"?target.stageId:""
+    property int selectedViewId:0
+    onStageIdChanged:selectedViewId=0
+    readonly property var savedViews:stageId?target.record.cameraViews?.views??[]:[]
+    readonly property int activeSavedView:savedViews.some(v=>v.id===selectedViewId)?selectedViewId:savedViews[0]?.id??0
     Flickable{
         id:scroll;objectName:"soulCameraControlsScroll";anchors.fill:parent;anchors.rightMargin:bar.reservedExtent+2;clip:true
         contentWidth:width;contentHeight:column.implicitHeight;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
@@ -15,6 +20,24 @@ Item{
             GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.cyan;text:panel.target?.name??"Select a 3D layer or Advanced 3D grid"}
             GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:9;color:Colors.white;visible:!!panel.target;text:"Left drag: orbit. Right drag: camera pan. Wheel: camera dolly. Canvas zoom and object positions stay unchanged."}
             ModeButton{objectName:"soulCameraResetPose";width:parent.width;height:24;textOnly:true;labelText:"RESET POSE";bordered:true;enabled:panel.editable;opacity:enabled?1:.35;onTriggered:panel.viewport.resetCameraTool()}
+            Column{
+                width:parent.width;spacing:3;visible:panel.stageId!==""
+                StarCheckModeButton{objectName:"soulCameraShowArtwork";width:parent.width;height:24;labelText:"SHOW ARTWORK";selected:panel.viewport.sceneArtworkVisible;onTriggered:panel.viewport.toggleSceneArtwork()}
+                GohuText{width:parent.width;height:15;text:"SAVED CAMERA VIEWS";font.pixelSize:10;color:Colors.yellow}
+                SoulCanvasCombo{id:views;objectName:"soulCameraSavedViews";width:parent.width;height:24;implicitWidth:100
+                    model:panel.savedViews.map(v=>"VIEW "+v.id)
+                    currentIndex:panel.savedViews.findIndex(v=>v.id===panel.activeSavedView)
+                    enabled:panel.savedViews.length>0;Accessible.name:"Saved scene camera poses"
+                    onActivated:i=>panel.selectedViewId=panel.savedViews[i]?.id??0}
+                Row{width:parent.width;spacing:3
+                    ModeButton{objectName:"soulCameraSaveView";width:(parent.width-3)/2;height:24;textOnly:true;bordered:true;labelText:"ADD VIEW";enabled:panel.editable&&panel.savedViews.length<8;opacity:enabled?1:.4;onTriggered:{const id=panel.viewport.editCameraView("add");if(id)panel.selectedViewId=id}}
+                    ModeButton{objectName:"soulCameraUpdateView";width:(parent.width-3)/2;height:24;textOnly:true;bordered:true;labelText:"UPDATE";enabled:panel.editable&&panel.activeSavedView>0;opacity:enabled?1:.4;onTriggered:panel.viewport.editCameraView("update",panel.activeSavedView)}
+                }
+                Row{width:parent.width;spacing:3
+                    ModeButton{objectName:"soulCameraRecallView";width:(parent.width-3)/2;height:24;textOnly:true;bordered:true;labelText:"RECALL";enabled:panel.editable&&panel.activeSavedView>0;opacity:enabled?1:.4;onTriggered:panel.viewport.editCameraView("recall",panel.activeSavedView)}
+                    ModeButton{objectName:"soulCameraRemoveView";width:(parent.width-3)/2;height:24;textOnly:true;bordered:true;labelText:"REMOVE";enabled:panel.editable&&panel.activeSavedView>0;opacity:enabled?1:.4;onTriggered:{if(panel.viewport.editCameraView("remove",panel.activeSavedView))panel.selectedViewId=0}}
+                }
+            }
             Repeater{
                 model:[{key:"yaw",label:"YAW",lo:-180,hi:180},{key:"pitch",label:"PITCH",lo:-89,hi:89},{key:"roll",label:"ROLL",lo:-180,hi:180},{key:"fov",label:"FIELD OF VIEW",lo:20,hi:120},{key:"distance",label:"DISTANCE",lo:2,hi:24},{key:"panRight",label:"PAN RIGHT",lo:-16,hi:16,step:.25},{key:"panUp",label:"PAN UP",lo:-16,hi:16,step:.25}]
                 Column{

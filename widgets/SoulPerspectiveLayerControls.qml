@@ -48,6 +48,7 @@ Item {
                 ModeButton{objectName:"soulPerspectiveAddBox";width:(parent.width-2)/2;height:24;labelText:"+ BOX";textOnly:true;bordered:true;enabled:root.stageEditable&&root.targetEditable;opacity:enabled?1:.4;onTriggered:root.doc.addPerspectivePrimitive("box")}
                 ModeButton{objectName:"soulPerspectiveAddPlane";width:(parent.width-2)/2;height:24;labelText:"+ PLANE";textOnly:true;bordered:true;enabled:root.stageEditable&&root.targetEditable;opacity:enabled?1:.4;onTriggered:root.doc.addPerspectivePrimitive("plane")}
             }
+            StarCheckModeButton{objectName:"soulPerspectiveShowArtwork";width:parent.width;height:24;labelText:"SHOW ARTWORK";selected:root.viewport.sceneArtworkVisible;onTriggered:root.viewport.toggleSceneArtwork()}
             ModeButton{objectName:"soulPerspectiveSceneDone";width:parent.width;height:24;labelText:"DONE";textOnly:true;bordered:true;onTriggered:{root.viewport.endPerspectiveEdit();root.doneRequested()}}
             GohuText{width:parent.width;height:15;text:"DIMENSIONS (CM)";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
             Repeater {

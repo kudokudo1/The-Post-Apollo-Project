@@ -586,6 +586,7 @@ PanelWindow {
                             primaryGlowEnabled:false
                             labelGlowEnabled:false
                             selected:root.selectedMode===modelData.id
+                            heldHoverPaint:modeDrag.held&&modeRailView.dragMode===modelData.id
                             Column{
                                 anchors.centerIn:parent;spacing:0;width:typeMode.longVpn?parent.width-6:implicitWidth
                                 Item{
@@ -629,6 +630,7 @@ PanelWindow {
                             Component{id:ethernetGlyph;NetworkEthernetWave{connected:true;animate:root.menuOpen;ink:typeMode.primaryColor}}
                             activeFocusOnTab:true;keyboardActive:activeFocus;keyboardSelected:activeFocus&&selected
                             RailDragGesture{
+                                id:modeDrag
                                 enabled:typeMode.scrollMember&&railPrefs.writable&&RailPolicy.IDS.includes(typeMode.modelData.id)
                                 onBegan:point=>modeRailView.beginDrag(typeMode.modelData.id,typeMode.mapToItem(modeRailView,point.x,point.y))
                                 onMoved:point=>modeRailView.updateDrag(typeMode.mapToItem(modeRailView,point.x,point.y))

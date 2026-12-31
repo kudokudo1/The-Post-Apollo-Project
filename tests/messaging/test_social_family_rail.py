@@ -58,8 +58,8 @@ class SocialFamilyRailSource(unittest.TestCase):
             "readonly property bool isOpenStyled: isActive || isBackgroundOpen",
             app,
         )
-        self.assertIn("border.width: appButton.isOpenStyled ? 1 : 0", app)
-        self.assertIn("border.color: Colors.magenta", app)
+        self.assertIn("border.width: appButton.heldHoverPaint || appButton.isOpenStyled ? 1 : 0", app)
+        self.assertIn("border.color: appButton.heldHoverPaint ? Colors.orange : Colors.magenta", app)
         halo = app.split("// OPEN-APP MAGENTA BORDER HALO", 1)[1].split(
             "// CLOCK-STYLE CLOSE GLOW", 1
         )[0]
@@ -71,14 +71,14 @@ class SocialFamilyRailSource(unittest.TestCase):
         # New glow is stronger than the yellow close/wide planes but
         # remains behind the app rectangle, preserving visible yellow fill.
         self.assertIn("z: -0.5", halo)
-        self.assertIn("color: appButton.isActive ? Colors.yellow", app)
-        self.assertIn("opacity: appButton.isActive ? 0.55", app)
+        self.assertIn("color: appButton.heldHoverPaint ? Colors.yellow : appButton.isActive ? Colors.yellow", app)
+        self.assertIn("opacity: appButton.heldHoverPaint ? 0.50 : appButton.isActive ? 0.55", app)
         self.assertIn("opacity: appButton.isActive ? 0.12", app)
         self.assertIn("appButton.isBackgroundOpen ? Colors.dark", app)
         self.assertIn("appButton.isBackgroundOpen ? 0.0", app)
-        self.assertIn("color: appButton.isOpenStyled ? Colors.magenta", app)
+        self.assertIn("color:appButton.heldHoverPaint?Colors.orange:appButton.isOpenStyled?Colors.magenta", app)
         self.assertIn(
-            "color: appButton.isOpenStyled ? Colors.magenta : Colors.orange",
+            "anchors.fill:appText;safeSource:appText;z:-1",
             app,
         )
 

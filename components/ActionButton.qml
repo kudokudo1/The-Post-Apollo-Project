@@ -36,6 +36,8 @@ Rectangle {
     property bool keyboardNavTarget: true
     property string keyboardActivationSignal: ""
     property bool suppressHover: false
+    // An owner-admitted external drag keeps normal hover paint only.
+    property bool heldHoverPaint: false
     property bool hoverWhenUnavailable: false
     property bool destructive: false
 
@@ -292,7 +294,7 @@ Rectangle {
 
     readonly property bool hovered:
         !suppressHover
-        && mouse.containsMouse
+        && (heldHoverPaint || mouse.containsMouse)
         && (available || hoverWhenUnavailable)
 
     // Host-owned press paint only; it never triggers an action by itself.
@@ -323,7 +325,7 @@ Rectangle {
         : selected
         ? selectedFillColor
         : hovered
-        ? (pointerSecondaryHovered ? secondaryHoverFillColor : hoverFillColor)
+        ? (pointerSecondaryHovered && !heldHoverPaint ? secondaryHoverFillColor : hoverFillColor)
         : idleFillColor)
 
     readonly property color foregroundColor: authoredPaint("icon",

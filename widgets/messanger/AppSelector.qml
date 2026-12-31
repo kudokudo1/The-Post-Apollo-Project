@@ -729,7 +729,9 @@ Rectangle {
                     width: 90
                     height: isFamilyRow ? 42 : modelData.kind === "empty" ? 56 : 50
 
+                    readonly property bool heldHoverPaint: railGesture.held&&appSelector.railDrag?.id===(isFamilyRow?modelData.familyId:modelData.serviceId)&&!!appSelector.railDrag
                     RailDragGesture {
+                        id:railGesture
                         enabled:appSelector.railDragEnabled&&(buttonContainer.isFamilyRow||buttonContainer.isAppRow)
                         onBegan:point=>appSelector.beginRailDrag(buttonContainer.modelData,buttonContainer.mapToItem(appScroll,point.x,point.y))
                         onMoved:point=>appSelector.updateRailDrag(buttonContainer.mapToItem(appScroll,point.x,point.y))
@@ -739,6 +741,8 @@ Rectangle {
                     RailFolderButton {
                         anchors.fill: parent
                         visible: buttonContainer.isFamilyRow
+                        objectName:"socialRailFolderFace_"+(buttonContainer.modelData.familyId??"")
+                        heldHoverPaint:buttonContainer.heldHoverPaint
                         interactive: visible && appSelector.identitySnapshot.writable
                         folderTitle: buttonContainer.modelData.title??""
                         expanded: buttonContainer.modelData.expanded===true
@@ -759,6 +763,8 @@ Rectangle {
 
                     Rectangle {
                         id: appButton
+                        objectName:"socialRailAppFace_"+(buttonContainer.modelData.serviceId??"")
+                        readonly property bool heldHoverPaint:buttonContainer.heldHoverPaint
                         visible: buttonContainer.isAppRow
     
                         anchors.fill: parent
@@ -768,8 +774,8 @@ Rectangle {
     
                         // Outline is independent of yellow active fill and
                         // has no effect on hover/keyboard preview.
-                        border.width: appButton.isOpenStyled ? 1 : 0
-                        border.color: Colors.magenta
+                        border.width: appButton.heldHoverPaint || appButton.isOpenStyled ? 1 : 0
+                        border.color: appButton.heldHoverPaint ? Colors.orange : Colors.magenta
 
                         property bool isSelected: appSelector.selectedIndex === buttonContainer.modelData.serviceIndex
                         property bool isActive: appSelector.activeAppIndex === buttonContainer.modelData.serviceIndex
@@ -778,7 +784,7 @@ Rectangle {
                                 buttonContainer.modelData.serviceId) !== -1
                         readonly property bool isOpenStyled: isActive || isBackgroundOpen
     
-                        property bool isHovered: !appSelector.keyboardActive && appMouse.containsMouse
+                        property bool isHovered: heldHoverPaint || (!appSelector.keyboardActive && appMouse.containsMouse)
     
                         property bool isPressed: appMouse.pressed
     
@@ -788,7 +794,7 @@ Rectangle {
     
                         // The displayed app alone gets yellow fill. Hover, keyboard
                         // preview and background-open providers stay dark.
-                        color: appButton.isActive ? Colors.yellow
+                        color: appButton.heldHoverPaint ? Colors.yellow : appButton.isActive ? Colors.yellow
                              : appButton.isBackgroundOpen ? Colors.dark
                              : appButton.isPressed ? Colors.magenta
                              : Colors.dark
@@ -845,7 +851,7 @@ Rectangle {
                                     radius: 8
                                     samples: 12
     
-                                    color: appButton.isOpenStyled ? Colors.magenta
+                                    color: appButton.heldHoverPaint ? Colors.orange : appButton.isOpenStyled ? Colors.magenta
                                            : appButton.isPressed ? Colors.magenta
                                            : (appButton.isHovered || appButton.isSelected) ? Colors.orange
                                            : Colors.cyan
@@ -861,39 +867,27 @@ Rectangle {
                             // APP NAME
                             // ========================================
     
-                            Text {
-                                id: appText
-    
-                                anchors.verticalCenter: parent.verticalCenter
-    
-                                text: buttonContainer.appData.name
-    
-                                font.family: "GohuFont 11 Nerd Font Mono"
-    
-                                font.pixelSize: buttonContainer.appData.name === "TRUTH SOCIAL" ? 9 : buttonContainer.appData.icon !== "" ? 10 : 11
-    
-                                // Magenta foreground always carries matching magenta
-                                // sampled text glow, active or background-open.
-                                color: appButton.isOpenStyled ? Colors.magenta
-                                       : appButton.isPressed ? Colors.black
-                                       : (appButton.isHovered || appButton.isSelected) ? Colors.orange
-                                       : Colors.cyan
-    
-                                layer.enabled: appButton.isOpenStyled
-                                               || appButton.isSelected || appButton.isHovered
-    
-                                layer.effect: DropShadow {
-                                    color: appButton.isOpenStyled ? Colors.magenta : Colors.orange
-    
-                                    opacity: 1.0
-    
-                                    horizontalOffset: 0
-                                    verticalOffset: 0
-    
-                                    radius: 30
-                                    samples: 60
-    
-                                    transparentBorder: true
+                            // The crisp label stays on its own real text plane.
+                            // A layer.effect replaced this face on software and
+                            // left the held/hovered entry visibly blank.
+                            Item {
+                                width:appText.implicitWidth;height:appText.implicitHeight
+                                anchors.verticalCenter:parent.verticalCenter
+                                Text {
+                                    id:appText
+                                    objectName:"socialRailAppLabel_"+(buttonContainer.modelData.serviceId??"")
+                                    anchors.fill:parent
+                                    text:buttonContainer.appData.name
+                                    font.family:"GohuFont 11 Nerd Font Mono"
+                                    font.pixelSize:buttonContainer.appData.name==="TRUTH SOCIAL"?9:buttonContainer.appData.icon!==""?10:11
+                                    color:appButton.heldHoverPaint?Colors.orange:appButton.isOpenStyled?Colors.magenta
+                                        :appButton.isPressed?Colors.black:(appButton.isHovered||appButton.isSelected)?Colors.orange:Colors.cyan
+                                }
+                                ArtworkHashGlow {
+                                    anchors.fill:appText;safeSource:appText;z:-1
+                                    requestedVisible:GraphicsInfo.api!==GraphicsInfo.Software&&!appButton.isPressed
+                                        &&(appButton.isOpenStyled||appButton.isSelected||appButton.isHovered)
+                                    stateOpacity:1
                                 }
                             }
                         }
@@ -959,13 +953,13 @@ Rectangle {
     
                             spread: 3
     
-                            color: appButton.isActive ? Colors.yellow
+                            color: appButton.heldHoverPaint ? Colors.orange : appButton.isActive ? Colors.yellow
                                    : appButton.isBackgroundOpen ? Colors.magenta
                                    : appButton.isPressed ? Colors.magenta
                                    : (appButton.isHovered || appButton.isSelected) ? Colors.orange
                                    : Colors.cyan
     
-                            opacity: appButton.isActive ? 0.55
+                            opacity: appButton.heldHoverPaint ? 0.50 : appButton.isActive ? 0.55
                                      : appButton.isBackgroundOpen ? 0.0
                                      : appButton.isPressed ? 0.60
                                      : (appButton.isHovered || appButton.isSelected) ? 0.50 : 0.0
@@ -982,7 +976,7 @@ Rectangle {
     
                             spread: 10
     
-                            color: appButton.isActive ? Colors.yellow
+                            color: appButton.heldHoverPaint ? Colors.orange : appButton.isActive ? Colors.yellow
                                    : appButton.isBackgroundOpen ? Colors.magenta
                                    : appButton.isPressed ? Colors.magenta
                                    : (appButton.isHovered || appButton.isSelected) ? Colors.orange

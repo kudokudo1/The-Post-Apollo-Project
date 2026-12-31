@@ -27,6 +27,8 @@ AppControlW {
     screen: shellBindings.output
     geometryStore: shellBindings.geometryStore??null
     initialOpenMode: shellBindings.earlyMode
+    openSystemSettings: typeof shellBindings.openSystemSettings === "function"
+        ? function() { return shellBindings.openSystemSettings(); } : null
     systemTelemetry: shellBindings.telemetry
     hardwareNameplates: shellBindings.nameplates
     fanControl: shellBindings.fan

@@ -34,6 +34,8 @@ AppControlPanel {
     required property var systemTelemetry
     property var hardwareNameplates: null
     required property var fanControl
+    // Injected by the existing shell mount; standalone launchers keep normal behavior.
+    property var openSystemSettings: null
 
     FileService {
         id: fileService
@@ -7039,6 +7041,15 @@ AppControlPanel {
 
         console.log("AppControl: launching", appEntry.name);
 
+        const desktopId = String(appEntry.id || "").trim().toLowerCase()
+            .replace(/\.desktop$/, "");
+        if (desktopId === "org.gnome.settings"
+                && typeof openSystemSettings === "function"
+                && openSystemSettings() === true) {
+            menuOpen = false;
+            return;
+        }
+
         if (!launchApplicationWithTabProvider(appEntry))
             appEntry.execute();
 
@@ -12998,6 +13009,7 @@ AppControlPanel {
 
             TextInput {
                 id: searchInput
+                objectName: "appControlSearchInput"
 
                 // Fixed to the divider instead of flowing under the title.
                 // Mode/header glyph metrics can no longer move this row.
@@ -20835,6 +20847,7 @@ AppControlPanel {
 
                 ActionButton {
                     id: launchAction
+                    objectName: "appControlLaunchAction"
 
                     width: parent.width - 10
                     height: 38

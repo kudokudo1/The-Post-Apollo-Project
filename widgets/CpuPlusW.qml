@@ -442,6 +442,13 @@ PanelWindow {
             refreshSharedMonitors();
     }
 
+    function openSettings() {
+        selectMode(6);
+        if (!menuOpen)
+            open();
+        return menuOpen && selectedModeIndex === 6;
+    }
+
     function close() {
         menuOpen = false;
         favoritesFaceBlinkTimer.stop();

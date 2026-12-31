@@ -18,7 +18,7 @@ SoulSettingsModeButton {
     property bool checkboxIndicator:false
     property real indicatorSize:16
     property color uncheckedColor:Colors.white
-    property color checkedColor:uncheckedColor
+    property color checkedColor:Colors.magenta
     property real trailingReservation:0
     property bool selectableLabel:false
     property bool wrapLabel:false

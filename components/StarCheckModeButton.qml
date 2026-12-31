@@ -8,7 +8,7 @@ ModeButton {
     customArtwork: true
     property real indicatorSize: 17
     property color uncheckedColor: Colors.white
-    property color checkedColor: uncheckedColor
+    property color checkedColor: Colors.magenta
     Accessible.role: Accessible.CheckBox
     Accessible.name: labelText
     Accessible.checked: selected

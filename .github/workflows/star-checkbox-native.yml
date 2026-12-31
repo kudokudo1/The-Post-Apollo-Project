@@ -5,7 +5,7 @@ on:
       - 'components/StarCheck*.qml'
       - 'components/ApolloCheckBox.qml'
       - 'components/qmldir'
-      - 'widgets/CreationStationPickerIcons.js'
+      - 'widgets/SoulMenuCommandRow.qml'
       - 'tests/fixtures/StarCheckboxNative.qml'
       - '.github/workflows/star-checkbox-native.yml'
 permissions:
@@ -55,16 +55,26 @@ jobs:
           hollow=Image.open(root/"hollow.png").convert("RGBA")
           solid=Image.open(root/"solid.png").convert("RGBA")
           assert hollow.size==solid.size==(18,18)
-          assert hollow.getpixel((9,9))[3]==0 and solid.getpixel((9,9))==(220,243,250,255)
+          assert hollow.getpixel((9,9))[3]==0 and solid.getpixel((9,9))==(199,78,199,255)
           for p in ((0,0),(17,0),(0,17),(17,17)):
               assert hollow.getpixel(p)[3]==solid.getpixel(p)[3]==0
           assert sum(p[3]>0 for p in hollow.getdata())>20
+          assert any(all(abs(a-b)<=2 for a,b in zip(p[:3],(220,243,250))) and p[3]>200 for p in hollow.getdata())
           mode=Image.open(root/"mode-solid.png").convert("RGBA")
           override=Image.open(root/"override-solid.png").convert("RGBA")
-          assert mode.getpixel((mode.width//2,mode.height//2))==(220,243,250,255)
+          assert mode.getpixel((mode.width//2,mode.height//2))==(199,78,199,255)
           assert override.getpixel((9,9))==(255,128,0,255)
           icon=Image.open(root/"icon-solid.png").convert("RGBA")
-          assert icon.size==(17,17) and icon.getpixel((8,8))==(220,243,250,255)
+          assert icon.size==(17,17) and icon.getpixel((8,8))==(199,78,199,255)
+          # A real four-point concave face: center and cardinal rays are
+          # filled, diagonal valleys and all corner pixels empty.
+          for p in ((9,3),(3,9),(14,9),(9,14)):
+              assert solid.getpixel(p)[3]>0,p
+          for p in ((4,4),(13,4),(4,13),(13,13)):
+              assert solid.getpixel(p)[3]==0,p
+          clipped=Image.open(root/"clipped-solid.png").convert("RGBA")
+          r,g,b,a=clipped.getpixel((4,4))
+          assert clipped.size==(8,8) and r>140 and abs(r-b)<=5 and g<90 and a>200
           print("STAR_CHECKBOX_PIXEL_PASS")
           PY
       - uses: actions/upload-artifact@v4

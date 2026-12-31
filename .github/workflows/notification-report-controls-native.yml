@@ -11,6 +11,12 @@ on:
       - 'widgets/notifications/NotificationsHubW.qml'
       - 'tests/fixtures/NotificationReportControlsNative.qml'
       - 'tests/fixtures/NotificationPx6FadersNative.qml'
+      - 'tests/fixtures/NotificationClockTimeNative.qml'
+      - 'tests/notifications/test_notification_clock_ink.cjs'
+      - 'tests/notifications/check_history_sd_pixels.py'
+      - 'components/NotificationTimeText.qml'
+      - 'components/NotificationTimeInk.js'
+      - 'components/SaveButton.qml'
       - 'components/SelectorSlider.qml'
       - 'tests/notifications/test_notification_scroll_speed.py'
       - 'tests/notifications/test_notification_history_capacity.py'
@@ -37,6 +43,7 @@ jobs:
           python3 tests/notifications/test_notification_website_scope.py
           python3 tests/notifications/test_notification_scroll_speed.py
           python3 tests/notifications/test_notification_history_capacity.py
+          TZ=America/New_York node tests/notifications/test_notification_clock_ink.cjs
       - name: Explicit manual current observations, automatic daily dedup, cold durable policy
         shell: bash
         run: |
@@ -71,9 +78,14 @@ jobs:
             env PA_REPORT_PHASE="$phase" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data-faders" XDG_CONFIG_HOME="$work/config-faders" XDG_CACHE_HOME="$work/cache-faders" PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 65s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/faders-$phase.log"
             grep -q "NOTIFICATION_PX6_PASS $phase" "$work/faders-$phase.log"
           done
+          python3 tests/notifications/check_history_sd_pixels.py "$work/out"
           cp tests/fixtures/SystemReportControlsNative.qml "$fixture"
           mkdir -p "$work/data-system" "$work/config-system" "$work/cache-system"
           for phase in write read; do
             env PA_REPORT_PHASE="$phase" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data-system" XDG_CONFIG_HOME="$work/config-system" XDG_CACHE_HOME="$work/cache-system" PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 65s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/system-$phase.log"
             grep -q "SYSTEM_REPORT_CONTROLS_NATIVE_PASS $phase" "$work/system-$phase.log"
           done
+          cp tests/fixtures/NotificationClockTimeNative.qml "$fixture"
+          mkdir -p "$work/data-clock" "$work/config-clock" "$work/cache-clock"
+          env TZ=America/New_York HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data-clock" XDG_CONFIG_HOME="$work/config-clock" XDG_CACHE_HOME="$work/cache-clock" PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 65s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/clock.log"
+          grep -q "NOTIFICATION_CLOCK_PASS" "$work/clock.log"

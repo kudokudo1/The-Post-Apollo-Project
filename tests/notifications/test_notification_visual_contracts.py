@@ -116,7 +116,7 @@ for needle, message in (
     ("function eventTimestamp(createdAt, updatedAt)", "popup time formatter"),
     ("required property double createdAt", "popup receipt timestamp role"),
     ("required property double updatedAt", "popup update timestamp role"),
-    ("text: notificationsWindow.eventTimestamp(notificationCard.createdAt, notificationCard.updatedAt)", "popup timestamp line"),
+    ("rawText: notificationsWindow.eventTimestamp(notificationCard.createdAt, notificationCard.updatedAt)", "popup timestamp line"),
 ):
     require(POPUP, needle, message)
 

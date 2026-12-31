@@ -1,10 +1,12 @@
 import QtQuick
+import "../services/hub/ApolloHubTimePolicy.js" as LocalTime
 import "SystemResourceRecipe.js" as ResourceRecipe
 // Immutable observation readout. Same glyph and subject ink as CPU++ SYSTEM.
 Item {
     id:root
     objectName:"systemNotificationDeck"
     required property var snapshot
+    property bool use24Hour:false
     property bool compact:false
     // One selectable face and one canonical sampled mask per visible run.
     // White labels/suffixes keep their face while inheriting the subject halo.
@@ -83,6 +85,6 @@ Item {
                 }
             }
         }
-        SystemInk{width:parent.width;text:root.snapshot?.observedAt?"OBSERVED // "+root.snapshot.observedAt:"OBSERVATION TIME UNAVAILABLE";font.pixelSize:10;color:Colors.white;haloInk:Colors.cyan;elide:Text.ElideRight}
+        NotificationTimeText{objectName:"systemNotificationObservedTime";width:parent.width;glowEnabled:root.glowEnabled;use24Hour:root.use24Hour;rawText:root.snapshot?.observedAt?"OBSERVED // "+LocalTime.observedUtcLabel(root.snapshot.observedAt,root.use24Hour):"OBSERVATION TIME UNAVAILABLE";font.pixelSize:10;color:Colors.white;elide:Text.ElideRight}
     }
 }

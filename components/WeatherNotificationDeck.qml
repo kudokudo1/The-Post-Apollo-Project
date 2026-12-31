@@ -381,7 +381,8 @@ Item {
         WeatherReportText{
             objectName:"weatherNotificationObservationMetadata";width:parent.width;visible:root.weather
             documentSelectionValue:root.weather?"OBSERVED "+LocalTime.observedUtcLabel(root.snapshot.observedAt,root.use24Hour)+" // WEATHER OBSERVATION":""
-            textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue,"",true)
+            textFormat:Text.StyledText;text:TimeInk.timestampMarkup(documentSelectionValue,root.use24Hour,Colors.white,Colors.cyan,Colors.orange,false)
+            glowText:TimeInk.timestampMarkup(documentSelectionValue,root.use24Hour,Colors.white,Colors.cyan,Colors.orange,true)
             font.pixelSize:root.compact?10:11;color:Colors.cyan;wrapMode:Text.WordWrap
         }
     }

@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const p=vm.createContext({Date,Number});vm.runInContext(fs.readFileSync('components/NotificationTimeInk.js','utf8').replace(/^\.pragma library\s*/,''),p);
+const white='#dcf3fa',cyan='#55cfca',orange='#ed981a';
+const at=Date.parse('2026-07-01T02:30:00Z'),later=Date.parse('2026-07-01T03:15:00Z');
+assert.equal(p.eventLabel(at,later,false),'06/30/26  11:15 PM');
+assert.equal(p.eventLabel(at,later,true),'06/30/26  23:15 PM');
+assert.equal(p.eventLabel(at,0,true,false),'06/30 22:30 PM');
+assert.equal(p.eventLabel(0,0,true),'TIME UNKNOWN');
+assert.equal(p.periodMarkup('9 AM',false,white,cyan,orange,false),`<font color='${white}'>9</font> <font color='${cyan}'>AM</font>`);
+assert.equal(p.periodMarkup('00 AM',true,white,cyan,orange,true),`<font color='${orange}'>00</font> <font color='${orange}'>AM</font>`);
+assert.equal(p.timestampMarkup('OBSERVED 06/30/2026 23:15 PM UTC-04:00',true,white,cyan,orange,false),`OBSERVED 06/30/2026 <font color='${white}'>23:15</font> <font color='${orange}'>PM</font> UTC-04:00`);
+assert.equal(p.timestampMarkup('5 minutes ago <literal>',true,white,cyan,orange,false),'5 minutes ago &lt;literal&gt;');
+console.log('Notification Clock exact local DST, 12/24 suffix, immutable plain values, unknown and non-clock strings PASS');

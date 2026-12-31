@@ -71,7 +71,9 @@ ShellRoot{
             if(!h.check(h.click(Qt.RightButton)&&burn.burnWorking&&h.commits===4&&h.dispatchedKey==="owner:target:v4"&&ash.visible&&bar.visible,"one right pointer reaches exact owner and real Ash/pending bar"))return;
             h.click(Qt.RightButton);if(!h.check(h.commits===4,"right duplicate while pending refused"))return;
             if(!h.check(burn.finishBurn(h.dispatchedKey,h.dispatchedToken,true,""),"right exact success receipt"))return;
-            h.click(Qt.RightButton);if(!h.check(h.commits===4,"right double-click cannot burn next row after success"))return;
+            h.click(Qt.RightButton);if(!h.check(h.commits===4,"same completed exact receipt cannot dispatch again"))return;
+            burn.burnTargetKey="owner:target:v5";
+            if(!h.check(h.click(Qt.RightButton)&&h.commits===5&&burn.burnWorking&&h.dispatchedKey==="owner:target:v5","distinct next target right-click immediately after verified success"))return;
             console.info("BURN_TWO_NATIVE_PASS");Qt.quit()}
     }}
 }

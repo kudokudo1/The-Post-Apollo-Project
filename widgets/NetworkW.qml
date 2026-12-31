@@ -49,6 +49,7 @@ PanelWindow {
         if(!isInfoSelected(record,target))clearBurn();
         infoRecord=record;infoTarget=target;infoMode=selectedMode;return true;
     }
+    BurnReceiptLayer{id:inlineBurnReceipt;objectName:"networkInlineBurnReceiptLayer";parent:root.contentItem;anchors.fill:parent;visible:root.menuOpen;z:1000}
     property var profileTransport:null // isolated fixture
     NetworkSavedProfileOwner{id:profiles;transport:root.profileTransport}
     
@@ -154,7 +155,13 @@ PanelWindow {
             if(["delete","trash"].includes(action)&&root.burnedReceipt){
                 const old=root.burnedReceipt;root.burnedReceipt=null;
                 const exact=ok&&(action==="delete"?result?.id===old.id:result?.profile?.id===old.id&&result?.profile?.trashState==="TRASHED");
-                if(old.button)old.button.finishBurn(old.key,old.token,exact,profiles.notice);
+                if(old.button){
+                    const presentation=exact?inlineBurnReceipt.capture(old.button):null;
+                    if(old.button.finishBurn(old.key,old.token,exact,profiles.notice)&&exact){
+                        inlineBurnReceipt.showReceipt(presentation);
+                        old.button.resolvedKey="";
+                    }
+                }
                 if(exact){root.actionNotice=(action==="trash"?"SAVED PROFILE IN RECOVERABLE TRASH // ":"SAVED PROFILE FORGOTTEN // ")+ReadPolicy.safeObservedName(old.name);root.clearBurn();}
                 else if(root.burnContext){root.burnNotice=profiles.notice;root.burnCandidate=null;}
                 return;
@@ -541,13 +548,13 @@ PanelWindow {
                                     onClicked:root.trashButtonPressed(entry.modelData,entry.target)
                                 }
                                 BurnButton{
-                                    id:burn;objectName:"networkDeviceBurn_"+entry.index;z:3
+                                    id:burn;receiptVisualLayer:inlineBurnReceipt;objectName:"networkDeviceBurn_"+entry.index;z:3
                                     anchors{right:parent.right;rightMargin:4;top:parent.top;topMargin:7}
                                     width:28;height:28;available:root.burnReviewAvailable(entry.target)||burnWorking||burnTerminal
                                     property string resolvedKey:""
                                     legacyOwnerConfirmation:resolvedKey.length===0
                                     burnTargetKey:resolvedKey
-                                    interactive:available&&!burnWorking&&burnState!=="success"
+                                    interactive:root.burnReviewAvailable(entry.target)&&!burnWorking
                                     opacity:available?1:.4
                                     Accessible.name:"Forget saved profile for "+ReadPolicy.safeObservedName(entry.observation?.name,"device")
                                     Accessible.description:available?"Review and explicitly confirm removal of an exact saved profile":"No saved profile identity to forget"

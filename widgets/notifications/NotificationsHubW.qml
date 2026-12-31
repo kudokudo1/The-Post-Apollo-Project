@@ -3876,6 +3876,7 @@ PanelWindow {
                                     useStandardActionFace: true
                                     width: 29
                                     Accessible.name: "Delete stored notification"
+                                    receiptVisualLayer:notificationBurnReceiptLayer
                                     burnTargetKey:JSON.stringify([notificationEntry.notificationId,notificationEntry.eventRevision])
                                     onBurnCommitRequested:(key,token)=>{
                                         const exact=JSON.parse(key), presentation=notificationBurnReceiptLayer.capture(notificationBurn);

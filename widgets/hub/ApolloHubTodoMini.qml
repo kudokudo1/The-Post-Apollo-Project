@@ -634,6 +634,7 @@ Item {
                     width: 26
                     height: parent.height
                     trackLabelGlowLocally: true
+                    receiptVisualLayer:burnReceiptLayer
                     burnTargetKey:todoMini.taskBurnKey(todoEntry.modelData)
                     Accessible.name:"Delete task"
                     available:todoMini.writable

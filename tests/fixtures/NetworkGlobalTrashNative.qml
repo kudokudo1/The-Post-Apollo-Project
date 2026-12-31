@@ -47,9 +47,9 @@ ShellRoot{
             if(!h.check(button.activateBurn()===false&&h.burns===0,"rapid activation cannot commit"))return;
             button.cancelBurn();if(!h.check(!button.burnArmedState&&h.burns===0,"canonical cancel leaves row"))return;h.step++;return;}
           if(h.step===4){const button=h.get("trashNetworkBurn_"+h.idB);if(!h.check(h.click(button)&&button.burnArmedState&&h.burns===0,"re-arm same flame"))return;h.step++;return;}
-          if(h.step===5){const button=h.get("trashNetworkBurn_"+h.idB);if(!h.check(h.click(button)&&h.burns===1&&h.remaining.length===1&&button.burnState==="success"&&h.find(button,"burnAshFeedback")&&panel.trashDisplayRows.length===2,"exact actual Burn receipt and terminal Ash retained burns="+h.burns+" rows="+panel.trashDisplayRows.length+" state="+button.burnState+" pending="+JSON.stringify(panel.networkBurnPending)))return;h.step++;return;}
-          if(h.step===6){if(panel.trashDisplayRows.length>1)return;if(!h.check(h.burns===1&&h.restores===1&&panel.trashDisplayRows[0].record.id===h.idC,"terminal retires only verified burned row"))return;
-              const button=h.get("trashNetworkBurn_"+h.idC);if(!h.check(h.click(button)&&button.burnArmedState,"third exact source row arms"))return;h.step++;return;}
+          if(h.step===5){const button=h.get("trashNetworkBurn_"+h.idB);if(!h.check(h.click(button)&&h.burns===1&&h.remaining.length===1&&h.get("networkGlobalTrashBurnReceiptLayer")?.activeCount===1&&panel.trashDisplayRows.length===1&&!panel.networkBurnPending,"exact receipt, passive Ash and immediate next row"))return;h.step++;return;}
+          if(h.step===6){if(!h.check(h.burns===1&&h.restores===1&&panel.trashDisplayRows[0].record.id===h.idC,"retires only verified burned row"))return;
+              const button=h.get("trashNetworkBurn_"+h.idC);if(!h.check(h.click(button)&&button.burnArmedState&&h.get("networkGlobalTrashBurnReceiptLayer")?.activeCount===1,"next exact row arms while prior Ash still active"))return;h.step++;return;}
           if(h.step===7){const button=h.get("trashNetworkBurn_"+h.idC);if(!h.check(h.click(button)&&button.burnState==="failure"&&h.burns===1&&panel.trashDisplayRows.length===1&&h.remaining[0].id===h.idC,"owner refusal leaves actual row and failure state"))return;console.info("NETWORK_TRASH_NATIVE_PASS");Qt.quit();}
 
         }finally{h.executing=false;}

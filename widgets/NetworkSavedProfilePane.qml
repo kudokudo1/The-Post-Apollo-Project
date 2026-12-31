@@ -10,7 +10,7 @@ Item {
     property string currentTab:"general"
     property var extraDraft:({})
     property bool vpnWanted:false
-    readonly property var tabRows:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":"Bluetooth"},{id:"security",label:"Security"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"},{id:"ipv6",label:"IPv6"}]
+    readonly property var tabRows:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":"Bluetooth"},{id:"security",label:profileType==="bluetooth"?"Security":"802.1X"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"},{id:"ipv6",label:"IPv6"}]
     function filteredProfiles(){return ReadPolicy.profileContextMatches(owner.profiles,profileType,context);}
     function option(group,key,fallback){return extraDraft[group]?.[key]??selected?.[group]?.[key]??fallback;}
     function patch(group,key,value){const next=Object.assign({},extraDraft), block=Object.assign({},next[group]??{});block[key]=value;next[group]=block;extraDraft=next;dirty=true;}
@@ -21,7 +21,16 @@ Item {
     readonly property var zoneChoices:choices(option("general","zone",""),[{id:"",label:"Default"}].concat((owner.firewallZones??[]).map(z=>({id:z,label:z}))))
     property var selected:null
     property bool autoconnect:true
-    property bool confirmDelete:false
+    property var armedDelete:null
+    property double armedDeleteAt:0
+    readonly property bool confirmDelete:ReadPolicy.exactProfileReceipt(armedDelete,selected)
+    function clearDelete(){armedDelete=null;armedDeleteAt=0;}
+    function deleteClick(){
+        if(!selected||selected.active||owner.busy||owner.outcomeUnknown||dirty||enterpriseSettings.dirty)return false;
+        if(!confirmDelete){armedDelete={id:selected.id,path:selected.path,version:selected.version,owner:selected.owner};armedDeleteAt=Date.now();return true;}
+        if(Date.now()-armedDeleteAt<400)return false;
+        const row=selected;clearDelete();return owner.remove(row);
+    }
     property bool creatingHidden:false
     property string selectedDevice:""
     property bool confirmActivate:false
@@ -35,11 +44,11 @@ Item {
     function select(row,resetTab=true){
         selected=row;if(resetTab)currentTab="general";extraDraft={};vpnWanted=row.general?.vpnEnabled===true;profileName.text=row.name;autoconnect=row.autoconnect;priority.text=String(row.priority);
         ip4.load(row.ipv4);ip6.load(row.ipv6)
-        confirmDelete=false;confirmActivate=false;confirmDisconnect=false;changingPassword=false;selectedDevice=readyDevices.length===1?readyDevices[0].path:"";dirty=false;touchedIp={ipv4:false,ipv6:false};editScroll.contentY=0
+        clearDelete();confirmActivate=false;confirmDisconnect=false;changingPassword=false;selectedDevice=readyDevices.length===1?readyDevices[0].path:"";dirty=false;touchedIp={ipv4:false,ipv6:false};editScroll.contentY=0
     }
     function refresh(){
         if(owner.busy)return
-        selected=null;extraDraft={};dirty=false;confirmDelete=false;creatingHidden=false;owner.read(profileType)
+        selected=null;extraDraft={};dirty=false;clearDelete();creatingHidden=false;owner.read(profileType)
     }
     function draft(){
         if(!extraValid())return null;
@@ -60,7 +69,7 @@ Item {
             if(action==="list"&&pane.context){const rows=pane.filteredProfiles();const active=rows.filter(r=>r.active);if(rows.length===1)pane.select(rows[0]);else if(active.length===1)pane.select(active[0]);}
             else if(action==="create-hidden"&&result.profile){pane.creatingHidden=false;pane.select(result.profile)}
             else if(["edit","activate","disconnect","password","enterprise"].includes(action)&&result.profile?.id===pane.selected?.id)pane.select(result.profile,false)
-            else if(action==="delete"&&result.id===pane.selected?.id){pane.selected=null;pane.confirmDelete=false;pane.dirty=false}
+            else if(action==="delete"&&result.id===pane.selected?.id){pane.selected=null;pane.clearDelete();pane.dirty=false}
         }
     }
     Rectangle{anchors.fill:parent;color:Colors.dark;border.width:1;border.color:Colors.cyan}
@@ -71,7 +80,7 @@ Item {
             width:parent.width;height:27;spacing:4
             ModeButton{objectName:"networkProfilesBack";width:(parent.width-8)/2;height:parent.height;textOnly:true;bordered:true;
                 labelText:pane.creatingHidden?"CANCEL HIDDEN NETWORK":(pane.dirty||enterpriseSettings.dirty)?"BACK / DISCARD DRAFT":"BACK";interactive:!pane.owner.busy;onTriggered:{
-                    if(pane.creatingHidden){pane.creatingHidden=false}else if(pane.selected&&!pane.context){pane.selected=null;pane.dirty=false;pane.confirmDelete=false}else pane.leave()
+                    if(pane.creatingHidden){pane.creatingHidden=false}else if(pane.selected&&!pane.context){pane.selected=null;pane.dirty=false;pane.clearDelete()}else pane.leave()
                 }}
             ModeButton{objectName:"networkProfilesRefresh";width:(parent.width-8)/2;height:parent.height;textOnly:true;bordered:true;
                 labelText:(pane.dirty||enterpriseSettings.dirty)?"DISCARD / REFRESH":"REFRESH";interactive:!pane.owner.busy;onTriggered:pane.refresh()}
@@ -81,8 +90,8 @@ Item {
             width:parent.width;height:30;textOnly:true;bordered:true;labelText:"ADD HIDDEN WI-FI";interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!!pane.owner.ownerToken
             onTriggered:pane.creatingHidden=true
         }
-        GohuText{width:parent.width;text:pane.owner.notice;font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap;textFormat:Text.PlainText}
-        GohuText{visible:!!pane.context;width:parent.width;text:"CONNECTION // "+(pane.context?.title??"");textFormat:Text.PlainText;font.pixelSize:11;color:Colors.white;elide:Text.ElideRight}
+        NetworkHashText{width:parent.width;text:pane.owner.notice;font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap;textFormat:Text.PlainText}
+        NetworkHashText{visible:!!pane.context;width:parent.width;text:"CONNECTION // "+(pane.context?.title??"");textFormat:Text.PlainText;font.pixelSize:11;color:Colors.white;elide:Text.ElideRight}
         Row{
             id:profileModeStrip;objectName:"networkProfileModeStrip"
             width:parent.width;spacing:2;visible:!!pane.selected&&!pane.creatingHidden
@@ -111,18 +120,18 @@ Item {
             }
         }
         NeonScrollBar{id:listBar;flickable:list;geometryHost:body;visible:list.visible&&list.contentHeight>list.height}
-        GohuText{anchors.centerIn:parent;visible:list.visible&&list.count===0&&!pane.owner.busy;text:pane.context?"NO MATCHING SAVED NETWORK PROFILE":"NO SAVED PROFILES";color:Colors.white;font.pixelSize:11}
+        NetworkHashText{anchors.centerIn:parent;visible:list.visible&&list.count===0&&!pane.owner.busy;text:pane.context?"NO MATCHING SAVED NETWORK PROFILE":"NO SAVED PROFILES";color:Colors.white;font.pixelSize:11}
         Flickable{
             id:editScroll;objectName:"networkProfileEditor";anchors.fill:parent;anchors.rightMargin:editBar.reservedExtent
             visible:!!pane.selected&&!pane.creatingHidden;clip:true;contentWidth:width;contentHeight:editBody.implicitHeight;boundsBehavior:Flickable.StopAtBounds
             Column{
                 id:editBody;width:editScroll.width;spacing:5
-                GohuText{width:parent.width;text:pane.selected?.name??"";textFormat:Text.PlainText;elide:Text.ElideRight;font.pixelSize:13;color:Colors.white}
-                GohuText{visible:pane.selected?.type==="wifi";width:parent.width;text:"SSID // "+(pane.selected?.ssid??"");textFormat:Text.PlainText;font.pixelSize:10;color:Colors.cyan;elide:Text.ElideRight}
+                NetworkHashText{width:parent.width;text:pane.selected?.name??"";textFormat:Text.PlainText;elide:Text.ElideRight;font.pixelSize:13;color:Colors.white}
+                NetworkHashText{visible:pane.selected?.type==="wifi";width:parent.width;text:"SSID // "+(pane.selected?.ssid??"");textFormat:Text.PlainText;font.pixelSize:10;color:Colors.cyan;elide:Text.ElideRight}
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="general"
                     ProfileField{id:profileName;objectName:"networkProfileName";width:parent.width;caption:"PROFILE NAME";maximumLength:128;onEdited:pane.dirty=true}
-                    GohuText{width:parent.width;text:(pane.selected?.active?"ACTIVE • CHANGES APPLY NEXT CONNECTION":"SAVED PROFILE")+(pane.selected?.hidden?" • HIDDEN SSID":"");font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
+                    NetworkHashText{width:parent.width;telemetry:true;text:(pane.selected?.active?"ACTIVE • CHANGES APPLY NEXT CONNECTION":"SAVED PROFILE")+(pane.selected?.hidden?" • HIDDEN SSID":"");font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
                     ProfileToggle{objectName:"networkProfileAutoconnect";width:parent.width;caption:"Connect automatically";checked:pane.autoconnect;enabled:!pane.owner.busy;onToggled:{pane.autoconnect=!pane.autoconnect;pane.dirty=true}}
                     Row{
                         width:parent.width;spacing:3
@@ -138,19 +147,19 @@ Item {
                 }
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="link"
-                    GohuText{width:parent.width;text:"INTERFACE // "+(pane.selected?.link?.interfaceName||"ANY COMPATIBLE");font.pixelSize:10;color:Colors.cyan;textFormat:Text.PlainText;wrapMode:Text.Wrap}
-                    GohuText{width:parent.width;visible:pane.profileType==="wifi";text:"SSID // "+(pane.selected?.ssid??"")+"\nMODE // "+(pane.selected?.link?.mode??"")+"\nBAND // "+(pane.selected?.link?.band||"AUTO")+"   CHANNEL // "+(pane.selected?.link?.channel||"AUTO")+"\nBSSID // "+(pane.selected?.link?.bssid||"ANY")+"\nMAC // "+(pane.selected?.link?.macAddress||"ANY");font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
+                    NetworkHashText{width:parent.width;text:"INTERFACE // "+(pane.selected?.link?.interfaceName||"ANY COMPATIBLE");font.pixelSize:10;color:Colors.cyan;textFormat:Text.PlainText;wrapMode:Text.Wrap}
+                    NetworkHashText{width:parent.width;visible:pane.profileType==="wifi";text:"SSID // "+(pane.selected?.ssid??"")+"\nMODE // "+(pane.selected?.link?.mode??"")+"\nBAND // "+(pane.selected?.link?.band||"AUTO")+"   CHANNEL // "+(pane.selected?.link?.channel||"AUTO")+"\nBSSID // "+(pane.selected?.link?.bssid||"ANY")+"\nMAC // "+(pane.selected?.link?.macAddress||"ANY");font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
                     ProfileToggle{visible:pane.profileType==="wifi";objectName:"networkProfileHidden";width:parent.width;caption:"Hidden network";checked:pane.option("link","hidden",false);enabled:pane.selected?.link?.editableFields?.includes("hidden")===true;onToggled:pane.patch("link","hidden",!checked)}
                     ProfileNumber{visible:pane.profileType!=="bluetooth";objectName:"networkProfileMtu";width:parent.width;caption:"MTU (0 = automatic)";value:pane.option("link","mtu",0);max:65535;enabled:pane.selected?.link?.editableFields?.includes("mtu")===true;onEditedNumber:v=>pane.patch("link","mtu",v)}
                     ProfileToggle{visible:pane.profileType==="ethernet";objectName:"networkProfileAutoNegotiate";width:parent.width;caption:"Auto negotiate";checked:pane.option("link","autoNegotiate",false);enabled:pane.selected?.link?.editableFields?.includes("autoNegotiate")===true;onToggled:pane.patch("link","autoNegotiate",!checked)}
                     ProfileNumber{visible:pane.profileType==="ethernet";objectName:"networkProfileSpeed";width:parent.width;caption:"LINK SPEED (Mb/s; 0 = automatic)";value:pane.option("link","speed",0);max:1000000;enabled:pane.selected?.link?.editableFields?.includes("speed")===true;onEditedNumber:v=>pane.patch("link","speed",v)}
                     ProfileChoice{visible:pane.profileType==="ethernet";objectName:"networkProfileDuplex";width:parent.width;caption:"DUPLEX";choices:[{id:"",label:"Automatic"},{id:"half",label:"Half"},{id:"full",label:"Full"}];value:pane.option("link","duplex","");enabled:pane.selected?.link?.editableFields?.includes("duplex")===true;onChosen:v=>pane.patch("link","duplex",v)}
-                    GohuText{visible:pane.profileType==="bluetooth";width:parent.width;text:"DEVICE // "+(pane.selected?.link?.deviceAddress??"")+"\nNETWORK TYPE // "+(pane.selected?.link?.networkType??"")+"\nProfile identity is read-only here.";font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
-                    GohuText{width:parent.width;text:"Link identity, band, channel and advanced hardware settings require the advanced connection editor.";font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
+                    NetworkHashText{visible:pane.profileType==="bluetooth";width:parent.width;text:"DEVICE // "+(pane.selected?.link?.deviceAddress??"")+"\nNETWORK TYPE // "+(pane.selected?.link?.networkType??"")+"\nProfile identity is read-only here.";font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
+                    NetworkHashText{width:parent.width;text:"Link identity, band, channel and advanced hardware settings require the advanced connection editor.";font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
                 }
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="security"
-                    GohuText{width:parent.width;text:"SECURITY // "+(pane.selected?.securityDetails?.keyManagement??pane.selected?.security??"UNAVAILABLE");font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
+                    NetworkHashText{width:parent.width;text:"SECURITY // "+(pane.selected?.securityDetails?.keyManagement??pane.selected?.security??"UNAVAILABLE");font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
                     NetworkEnterpriseSettings{id:enterpriseSettings;objectName:"networkEnterpriseSettings";width:parent.width;profile:pane.selected;owner:pane.owner;otherDraftDirty:pane.dirty}
                     ModeButton{objectName:"networkProfilePassword";visible:pane.selected?.passwordEditable===true;width:parent.width;height:30;textOnly:true;bordered:true;
                         labelText:pane.changingPassword?"CANCEL PASSWORD CHANGE":"REPLACE SAVED PASSWORD";interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty;onTriggered:pane.changingPassword=!pane.changingPassword}
@@ -178,7 +187,7 @@ Item {
                 }
                 ModeButton{objectName:"networkProfileSave";width:parent.width;height:30;textOnly:true;bordered:true;labelText:"SAVE PROFILE";
                     interactive:pane.dirty&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&pane.draft()!==null&&!enterpriseSettings.dirty;opacity:interactive?1:.45;onTriggered:pane.save()}
-                GohuText{visible:pane.selected?.type==="wifi"&&!pane.selected?.active;width:parent.width;text:"CONNECT ON ADAPTER";font.pixelSize:9;color:Colors.cyan}
+                NetworkHashText{visible:pane.selected?.type==="wifi"&&!pane.selected?.active;width:parent.width;text:"CONNECT ON ADAPTER";font.pixelSize:9;color:Colors.cyan}
                 Repeater{
                     model:pane.selected?.type==="wifi"&&!pane.selected?.active?pane.readyDevices:[]
                     ModeButton{required property var modelData;width:parent.width;height:27;textOnly:true;bordered:true;labelText:modelData.name+(modelData.active?" // CURRENTLY CONNECTED":"")
@@ -192,11 +201,17 @@ Item {
                     labelText:pane.confirmDisconnect?"CONFIRM DISCONNECT THIS PROFILE":"DISCONNECT SAVED PROFILE";
                     interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty;opacity:interactive?1:.45
                     onTriggered:if(pane.confirmDisconnect)pane.owner.disconnect(pane.selected);else pane.confirmDisconnect=true}
-                ModeButton{objectName:"networkProfileDelete";width:parent.width;height:30;textOnly:true;bordered:true;
-                    labelText:pane.selected?.active?"DISCONNECT BEFORE DELETE":pane.confirmDelete?"CONFIRM DELETE EXACT PROFILE":"DELETE SAVED PROFILE";
-                    interactive:!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown;opacity:interactive?1:.45;
-                    onTriggered:if(pane.confirmDelete)pane.owner.remove(pane.selected);else pane.confirmDelete=true}
-                ModeButton{visible:pane.confirmDelete;width:parent.width;height:28;textOnly:true;bordered:true;labelText:"CANCEL DELETE";onTriggered:pane.confirmDelete=false}
+                Row{
+                    width:parent.width;height:30;spacing:4
+                    BurnButton{objectName:"networkProfileDelete";width:32;height:30
+                        available:!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty
+                        selected:pane.confirmDelete;opacity:available?1:.45
+                        Accessible.name:pane.confirmDelete?"Confirm forget exact saved profile":"Forget saved profile"
+                        onClicked:pane.deleteClick()}
+                    NetworkHashText{width:Math.max(0,parent.width-36);height:parent.height;verticalAlignment:Text.AlignVCenter;visible:pane.confirmDelete||pane.selected?.active===true;text:pane.selected?.active?"DISCONNECT BEFORE FORGETTING":"CLICK SAME FLAME AGAIN TO FORGET PROFILE";color:Colors.red;font.pixelSize:9;wrapMode:Text.Wrap}
+                }
+                ActionButton{objectName:"networkProfileDeleteCancel";visible:pane.confirmDelete;width:parent.width;height:28;label:"CANCEL";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onTriggered:pane.clearDelete()}
+
             }
         }
         Loader{anchors.fill:parent;active:pane.creatingHidden
@@ -218,7 +233,7 @@ Item {
         property var value:null
         signal chosen(var value)
         spacing:2
-        GohuText{width:parent.width;text:choice.caption;font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
+        NetworkHashText{width:parent.width;text:choice.caption;font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
         SoulCanvasCombo{width:parent.width;height:27;implicitWidth:Math.max(1,choice.width);implicitHeight:27;objectName:choice.objectName+"Combo";model:choice.choices;textRole:"label";currentIndex:choice.choices.findIndex(x=>x.id===choice.value);enabled:choice.enabled;onActivated:i=>choice.chosen(choice.choices[i].id)}
     }
     component ProfileNumber: ProfileField{
@@ -248,7 +263,7 @@ Item {
         onInitialValueChanged:if(!input.activeFocus)input.text=initialValue
         signal edited()
         spacing:2
-        GohuText{width:parent.width;text:field.caption;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
+        NetworkHashText{width:parent.width;text:field.caption;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
         Rectangle{
             width:parent.width;height:27;color:Colors.black;border.width:1;border.color:input.activeFocus?Colors.magenta:Colors.cyan
             TextInput{id:input;objectName:field.objectName+"Input";anchors.fill:parent;anchors.margins:4;color:Colors.white;font.pixelSize:11;clip:true;selectByMouse:true;maximumLength:1024;Accessible.name:field.caption;onTextEdited:field.edited()}
@@ -265,7 +280,7 @@ Item {
         function load(row){supported=row.editable;method=row.method;ignoreAutoDns=row.ignoreAutoDns;addresses.text=row.addresses.join(", ");gateway.text=row.gateway;dns.text=row.dns.join(", ");}
         function draft(){return {method:method,addresses:addresses.text.split(",").map(s=>s.trim()).filter(s=>s.length),gateway:gateway.text.trim(),dns:dns.text.split(",").map(s=>s.trim()).filter(s=>s.length),ignoreAutoDns:ignoreAutoDns}}
         spacing:3
-        GohuText{width:parent.width;text:"IPv"+ip.family+" METHOD"+(ip.supported?"":" // ADVANCED METHOD READ-ONLY");font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
+        NetworkHashText{width:parent.width;text:"IPv"+ip.family+" METHOD"+(ip.supported?"":" // ADVANCED METHOD READ-ONLY");font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
         Row{
             width:parent.width;height:27;spacing:3
             Repeater{model:ip.choices;ModeButton{required property string modelData;objectName:"networkIp"+ip.family+"Method_"+modelData;width:(parent.width-3*(ip.choices.length-1))/ip.choices.length;height:parent.height;textOnly:true;bordered:true;labelText:modelData==="auto"?"AUTO":modelData==="manual"?"STATIC":modelData.toUpperCase();labelFontSize:9;selected:ip.method===modelData;interactive:ip.supported;opacity:interactive?1:.4;
@@ -277,4 +292,3 @@ Item {
         ModeButton{objectName:"networkIp"+ip.family+"AutoDns";width:parent.width;height:27;textOnly:true;bordered:true;interactive:ip.supported;opacity:interactive?1:.4;selected:ip.ignoreAutoDns;labelText:ip.ignoreAutoDns?"MANUAL DNS ONLY":"ALLOW AUTOMATIC DNS";onTriggered:{ip.ignoreAutoDns=!ip.ignoreAutoDns;ip.edited()}}
     }
 }
-

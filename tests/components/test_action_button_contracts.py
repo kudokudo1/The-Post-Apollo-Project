@@ -111,7 +111,7 @@ for needle, message in (
     ("readonly property bool pressed:", "press state contract"),
     ("property Item contentGlowSource:", "exact content glow targeting"),
     ("property real softGlowMargin: 0", "lossless halo-margin preservation"),
-    ("property bool wideGlowEnabled: redActionFace", "red-action wide halo default"),
+    ("property bool wideGlowEnabled: false", "ordinary actions never implicitly enable broad halo"),
     ("signal triggered(var mouseEvent)", "primary action signal"),
     ("signal leftClicked(var mouseEvent)", "left-click signal"),
     ("signal rightClicked(var mouseEvent)", "right-click signal"),
@@ -793,7 +793,7 @@ print("Temperature fan action family: PASS // four guarded shared actions")
 for needle in (
     "property bool redActionFace: !normalFace && Qt.colorEqual(accentColor, Colors.red)",
     "property color idleForegroundColor: mediaBackHardware ? mediaBackLegendInk\n        : redActionFace ? Colors.white : accentColor",
-    "property color hoverForegroundColor: Qt.colorEqual(accentColor, Colors.red) ? Colors.red : Colors.orange",
+    "property color hoverForegroundColor: redActionFace ? Colors.white : Qt.colorEqual(accentColor, Colors.red) ? Colors.red : Colors.orange",
     "property color selectedForegroundColor: redActionFace ? Colors.red : Colors.magenta",
     "property color selectedFillColor: redActionFace ? Colors.black : Colors.yellow",
     "property color hoverBorderColor: redActionFace ? Colors.red : Colors.orange",
@@ -836,12 +836,14 @@ assert "Timer {" not in COMPONENT, "no artificial release flash"
 
 # Wash protection is a rendering policy, not a selection or fill policy.
 for needle in (
-    "property bool washSafePerimeter: normalFace || (!redActionFace && !wideGlowEnabled)",
+    "property bool washSafePerimeter: normalFace || !wideGlowEnabled",
     "property bool perimeterGlowEnabled: normalFace || (washSafePerimeter && softGlowEnabled)",
     "property real perimeterGlowOpacity: effectiveSoftGlowOpacity",
     "active: !actionButton.plasticFace && !actionButton.beanMoldedFace && actionButton.washSafePerimeter && actionButton.perimeterGlowEnabled",
     "!actionButton.plasticFace && !actionButton.beanMoldedFace && !actionButton.washSafePerimeter && actionButton.softGlowEnabled",
     "!actionButton.plasticFace && !actionButton.beanMoldedFace && !actionButton.washSafePerimeter && actionButton.wideGlowEnabled",
+    'objectName: "actionButtonWashSafeFace"',
+    "&& actionButton.color.a === 1",
     "shadowColor: actionButton.softGlowColor",
     "property color pressedForegroundColor: Colors.black",
 ):

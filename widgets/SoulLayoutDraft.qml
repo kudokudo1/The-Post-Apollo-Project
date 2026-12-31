@@ -42,6 +42,7 @@ QtObject {
         if(!location("pen")&&location("settings")){const next=copy(placements),rail=location("settings");next[rail].splice(next[rail].indexOf("settings")+1,0,"pen");placements=next;}
         if(!location("view")&&location("pen")){const next=copy(placements),rail=location("pen");next[rail].splice(next[rail].indexOf("pen")+1,0,"view");placements=next;}
         if(!location("selection")&&location("artboard")){const next=copy(placements),rail=location("artboard");next[rail].splice(next[rail].indexOf("artboard")+1,0,"selection");placements=next;}
+        if(!location("perspective")&&location("selection")){const next=copy(placements),rail=location("selection");next[rail].splice(next[rail].indexOf("selection")+1,0,"perspective");placements=next;}
         visibility=v.visibility;extents=v.extents;
         panePlacements=v.panePlacements;paneVisibility=v.paneVisibility;paneWeights=v.paneWeights;
         paneExtents=v.paneExtents;paneModes=v.paneModes;paneGroupMembers=v.paneGroups.map(g=>g.members);const selections={};for(const g of v.paneGroups)selections[g.members[0]]=g.active;paneGroupSelections=selections;snapRail=v.snapRail;snapGrid=v.snapGrid;snapCalibration=null;scrollbarModes=v.scrollbarModes;
@@ -67,6 +68,7 @@ QtObject {
         {id:"help",label:"SOUL HELP",short:"SOUL",glyph:"soul"},
         {id:"artboard",label:"CANVAS",short:"□",glyph:"□"},
         {id:"selection",label:"SELECTION",short:"S",glyph:"S"},
+        {id:"perspective",label:"PERSPECTIVE",short:"P",glyph:"P"},
         {id:"workspace",label:"WORKSPACE",short:"WK"}
     ]
     readonly property var panes:[1,2,3,4,5,6,7,8]
@@ -284,7 +286,30 @@ QtObject {
     property var snapGrid:LayoutPolicy.defaultSnapGrid()
     property var snapCalibration:null
     function resizeSnapDivision(key,value){const next=copy(snapRail);if(!Object.prototype.hasOwnProperty.call(next,key)||!Number.isFinite(value))return false;next[key]=Math.round(value);const admitted=LayoutPolicy.snapRail(next);if(!admitted)return false;snapRail=admitted;return true;}
-    function snapModeKey(mode,kind=snapGrid.perspectiveKind){return mode===8?(kind==="four"?"curve4":kind==="five"?"curve5":"perspective"):({2:"parallel",3:"hash",4:"radial",5:"circle",6:"vanish",7:"arc",9:"room"})[mode]??"";}
+    function snapModeKey(mode,kind=snapGrid.perspectiveKind){return mode===8?(kind==="four"?"curve4":kind==="five"?"curve5":"perspective"):({2:"parallel",3:"hash",4:"radial",5:"circle",6:"vanish",7:"arc",9:"room",10:"perspective3d"})[mode]??"";}
+    readonly property var perspectiveRig:snapGrid.perspective3d.rigs.find(r=>r.id===snapGrid.perspective3d.activeId)
+    function setPerspective3d(value,select=true){
+        const next=copy(snapGrid);next.perspective3d=value;if(select)next.mode=10;
+        const valid=LayoutPolicy.snapGrid(next);if(!valid)return false;
+        const receipt=snapshotLayout();receipt.snapGrid=valid;if(!LayoutPolicy.encode(receipt))return false;
+        snapCalibration=null;snapGrid=valid;return true;
+    }
+    function addPerspectiveRig(){
+        const next=copy(snapGrid.perspective3d);if(next.rigs.length>=8||next.nextId>=1000000)return false;
+        const id=next.nextId++;next.rigs.push(LayoutPolicy.defaultPerspectiveRig(id));next.activeId=id;return setPerspective3d(next);
+    }
+    function selectPerspectiveRig(id){
+        const next=copy(snapGrid.perspective3d);if(!next.rigs.some(r=>r.id===id))return false;next.activeId=id;return setPerspective3d(next);
+    }
+    function setPerspectiveParameter(key,value){
+        const next=copy(snapGrid.perspective3d),rig=next.rigs.find(r=>r.id===next.activeId);
+        if(!rig||!["x","y","yaw","pitch","roll","fov","distance","xy","xz","yz"].includes(key))return false;
+        rig[key]=value;return setPerspective3d(next);
+    }
+    function resetPerspectiveRig(){
+        const next=copy(snapGrid.perspective3d),i=next.rigs.findIndex(r=>r.id===next.activeId);
+        if(i<0)return false;next.rigs[i]=LayoutPolicy.defaultPerspectiveRig(next.activeId);return setPerspective3d(next);
+    }
     function selectSnapPerspectiveKind(kind){
         if(snapGrid.mode!==8||!["straight","four","five"].includes(kind))return false;
         if(kind===snapGrid.perspectiveKind)return true;
@@ -304,7 +329,7 @@ QtObject {
     }
     function armSnap(mode,boardId){
         const key=snapModeKey(mode);if(mode!==snapGrid.mode||!key||typeof boardId!=="string"||!boardId)return false;
-        const template=copy(snapGrid[key]),kind=mode===8?snapGrid.perspectiveKind:"straight";
+        const template=copy(mode===10?perspectiveRig:snapGrid[key]),kind=mode===8?snapGrid.perspectiveKind:"straight";
         snapCalibration={mode:mode,kind:kind,boardId:boardId,value:null,previewValue:mode===6?{points:[]}:template,template:template,ready:false,points:[],hover:null,count:mode===8?(kind==="four"?4:kind==="five"?5:0):mode===6?4:mode===7?3:mode===5?2:1};return true;
     }
     function updateSnapCalibration(boardId,x,y,w,h){
@@ -314,6 +339,10 @@ QtObject {
             const preview=prior.mode===8&&prior.kind!=="straight"?Snap.tentativeCurvedCalibration(prior.kind,prior.points,null,w,h,prior.template):
                 [5,6,7,8].includes(prior.mode)?Snap.tentativeCalibration(prior.mode,prior.points,null,prior.count,w,h,prior.template):prior.template;
             snapCalibration=Object.assign({},prior,{hover:null,value:null,previewValue:preview,ready:false});return false;
+        }
+        if(prior.mode===10){
+            const v=Object.assign({},prior.template,{x:p[0],y:p[1]});
+            snapCalibration=Object.assign({},prior,{hover:p,value:v,previewValue:v,ready:true});return true;
         }
         if(prior.mode===8&&prior.kind!=="straight"){
             const points=prior.points.concat([p]),distinct=Snap.distinctPerspectivePoint(prior.points,p,w,h);
@@ -339,6 +368,9 @@ QtObject {
         snapCalibration=Object.assign({},prior,{hover:p,value:v,previewValue:v,ready:!!v});return !!v;
     }
     function acceptSnapValue(q,value){
+        if(q.mode===10){
+            const n=copy(snapGrid.perspective3d),i=n.rigs.findIndex(r=>r.id===value.id);if(i<0)return false;n.rigs[i]=value;return setPerspective3d(n);
+        }
         const next=copy(snapGrid);next.mode=q.mode;next[snapModeKey(q.mode,q.kind)]=value;
         const v=LayoutPolicy.snapGrid(next);if(!v)return false;
         const receipt=snapshotLayout();receipt.snapGrid=v;if(!LayoutPolicy.encode(receipt))return false;
@@ -360,7 +392,7 @@ QtObject {
         return !!value&&acceptSnapValue(q,value);
     }
     function cancelSnapCalibration(){if(!snapCalibration)return false;snapCalibration=null;return true;}
-    function snapSpec(boardId,preview=false){const q=snapCalibration;if(preview&&q&&q.boardId===boardId)return Object.assign({mode:q.mode,kind:q.kind,calibrationPoints:q.points.concat(q.hover?[q.hover]:[])},q.previewValue??{});const key=snapModeKey(snapGrid.mode);return key?Object.assign({mode:snapGrid.mode,kind:snapGrid.mode===8?snapGrid.perspectiveKind:"straight"},snapGrid[key]):null;}
+    function snapSpec(boardId,preview=false){const q=snapCalibration;if(preview&&q&&q.boardId===boardId)return Object.assign({mode:q.mode,kind:q.kind,calibrationPoints:q.points.concat(q.hover?[q.hover]:[])},q.previewValue??{});if(snapGrid.mode===10)return Object.assign({mode:10},perspectiveRig);const key=snapModeKey(snapGrid.mode);return key?Object.assign({mode:snapGrid.mode,kind:snapGrid.mode===8?snapGrid.perspectiveKind:"straight"},snapGrid[key]):null;}
     property var placements:defaultPlacements()
     property var visibility:defaultVisibility()
     property var extents:defaultExtents()
@@ -381,7 +413,7 @@ QtObject {
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function rail(id){return rails.find(r=>r.id===id)??null;}
     function tool(id){return tools.find(t=>t.id===id)??null;}
-    function defaultPlacements(){return {"upper-1":["artboard","selection","settings","pen","view","help"],"upper-2":[],"left-outer":[],"left-inner":["workspace"],"right-inner":[],"right-outer":[]};}
+    function defaultPlacements(){return {"upper-1":["artboard","selection","perspective","settings","pen","view","help"],"upper-2":[],"left-outer":[],"left-inner":["workspace"],"right-inner":[],"right-outer":[]};}
     function defaultVisibility(){const result={};for(const r of rails)result[r.id]=true;return result;}
     function defaultExtents(){const result={};for(const r of rails)result[r.id]=r.initial;return result;}
     function visibleRail(id){return !!rail(id)&&visibility[id]===true;}

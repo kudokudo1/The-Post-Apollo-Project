@@ -72,9 +72,10 @@ for width in (106,220):
     for edge in [[(x,0) for x in range(gi.width())],[(x,gi.height()-1) for x in range(gi.width())],[(0,y) for y in range(gi.height())],[(gi.width()-1,y) for y in range(gi.height())]]:
         assert any(gi.pixelColor(x,y).alpha()>100 and gi.pixelColor(x,y).lightness()>35 for x,y in edge)
 
-    click(gear);assert gear.property("selected")
+    menu=gear.property("settingsMenu");assert menu is not None
+    click(gear);assert menu.property("visible") and gear.property("selected")
     assert find("soulLayerPropertyName").property("text").startswith("An intentionally long")
-    QTest.keyClick(window,Qt.Key_Escape);QTest.qWait(120);assert not gear.property("selected")
+    QTest.keyClick(window,Qt.Key_Escape);QTest.qWait(120);assert not menu.property("visible") and gear.property("selected")  # retain chosen layer
     def context(id):
         row=find("soulLayerEntry_"+id);point=row.mapToScene(QPointF(row.width()/2,row.height()/2)).toPoint()
         QTest.mouseClick(window,Qt.RightButton,Qt.NoModifier,point);QTest.qWait(100)

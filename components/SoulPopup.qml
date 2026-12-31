@@ -232,8 +232,8 @@ Rectangle {
                 id: close
                 // Tesseract close retains its white-on-black idle face but
                 // uses the perimeter-only halo, not the broad red wash.
-                washSafePerimeter: root.headerManagementEnabled || normalFace || (!redActionFace && !wideGlowEnabled)
-                wideGlowEnabled: !root.headerManagementEnabled && redActionFace
+                washSafePerimeter: true
+                wideGlowEnabled: false
                 objectName: root.closeObjectName
                 visible: !root.trayBackOwnsClose
                 enabled: visible

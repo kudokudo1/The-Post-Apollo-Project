@@ -603,9 +603,14 @@ layers. A transparent outline samples only its stroke, stays behind
 the face, follows the existing perimeter color/strength and unloads
 when hidden or unavailable. No forced-black interaction fill.
 
-Red actions, Close X and deliberate wide/composite recipes retain their
-established palette and broad halos. Specialized callers can explicitly
-opt out of the outline policy or override individual state colors.
+Operator correction (2026-12-31): ordinary red actions also default to
+wash-safe perimeter; red semantic identity never opts into a broad filled
+shadow. Deliberate wide/composite recipes retain their explicit opt-in and
+state paints. The canonical X has its own explicit red HASH/Prism rim.
+The shared ordinary opaque face is painted above rear illumination, following
+DockButton's established face protection; molded/translucent and explicit
+special-face designs keep their own renderer. Specialized callers can
+explicitly opt out of the outline policy or override individual state colors.
 Existing explicit no-glow bindings remain respected. Do not use the
 wash policy to disable intentional hover/open fill, or add a timer.
 Existing locally authored fill overrides (e.g. Favorites++) require

@@ -19,8 +19,8 @@ Item{
             id:body;width:view.width;spacing:5
             Row{
                 width:parent.width;height:25
-                GohuText{width:parent.width-54;height:parent.height;verticalAlignment:Text.AlignVCenter;text:"EXPORT TIMELAPSE // MP4";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
-                ModeButton{objectName:"soulTimelapseVideoBack";width:54;height:parent.height;textOnly:true;labelText:"BACK";onTriggered:root.closeRequested()}
+                GohuText{width:parent.width-exitButton.width;height:parent.height;verticalAlignment:Text.AlignVCenter;text:"EXPORT TIMELAPSE // MP4";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
+                CrossCloseButton{id:exitButton;objectName:"soulTimelapseVideoBack";height:parent.height;width:height*17/16;activeFocusOnTab:true;keyboardSelected:activeFocus;onCloseRequested:root.closeRequested();Keys.onReturnPressed:e=>{root.closeRequested();e.accepted=true};Keys.onSpacePressed:e=>{root.closeRequested();e.accepted=true}}
             }
             GohuText{width:parent.width;text:doc.label(doc.selectedId)+" // "+doc.timelapseFrameCount()+" actual artwork checkpoints";color:Colors.white;font.pixelSize:10;wrapMode:Text.Wrap}
             GohuText{width:parent.width;text:"Source · Canvas only";color:Colors.yellow;font.pixelSize:10}

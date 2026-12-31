@@ -14,6 +14,7 @@ Scope{
     property bool writable:false
     property string status:""
     property string pending:""
+    property string acknowledgedText:""
     readonly property bool saving:pending!==""
     function validGuide(value){return doc.validSkyGuide(value);}
     function confirm(value){
@@ -21,7 +22,9 @@ Scope{
         if(!normalized)return false;
         lastConfirmed=normalized;
         if(!loaded||!writable||saving){status="LAST CANVAS SETTINGS // NOT SAVED";return false;}
-        pending=Policy.encode(normalized,root.validGuide);
+        const encoded=Policy.encode(normalized,root.validGuide);
+        if(acknowledgedText!==""&&encoded===acknowledgedText){status="LAST CANVAS SETTINGS SAVED";return true;}
+        pending=encoded;
         file.setText(pending);
         return !saving&&status==="LAST CANVAS SETTINGS SAVED";
     }
@@ -31,7 +34,7 @@ Scope{
         onLoaded:{
             if(root.loaded)return;
             const record=Policy.decode(file.text(),root.validGuide);
-            if(record){root.lastConfirmed=record;root.status="LAST CANVAS SETTINGS RESTORED";}
+            if(record){root.lastConfirmed=record;root.acknowledgedText=Policy.encode(record,root.validGuide);root.status="LAST CANVAS SETTINGS RESTORED";}
             else root.status="INVALID LAST CANVAS SETTINGS // DEFAULTS";
             root.writable=true;root.loaded=true;
         }
@@ -40,7 +43,7 @@ Scope{
             root.writable=error===FileViewError.FileNotFound;root.loaded=true;
             root.status=root.writable?"":"LAST CANVAS SETTINGS // NOT READABLE";
         }
-        onSaved:{if(root.saving){root.pending="";root.status="LAST CANVAS SETTINGS SAVED";}}
+        onSaved:{if(root.saving){root.acknowledgedText=root.pending;root.pending="";root.status="LAST CANVAS SETTINGS SAVED";}}
         onSaveFailed:{if(root.saving){root.pending="";root.status="LAST CANVAS SETTINGS // NOT SAVED";}}
     }
 }

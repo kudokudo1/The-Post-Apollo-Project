@@ -4,6 +4,7 @@ import hashlib
 import profile_quarantine as quarantine
 import ethernet_profile as wired_link
 import infiniband_profile as ib_link
+import bond_profile as bond_link
 import dsl_profile as dsl_link
 import json
 import re
@@ -120,7 +121,7 @@ def password_editable(settings):
 
 # Gear returns an allowlisted, non-secret projection rather than the whole
 # GetSettings dictionary. Each section is independently patchable.
-PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband","pppoe":"dsl","bridge":"bridge"}
+PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband","pppoe":"dsl","bond":"bond","bridge":"bridge"}
 # Passive inventory remains available independently; only PROFILE_TYPES admits versioned profile editing.
 EXTRA_PROFILE_TYPES={"infiniband":{"infiniband"},"mobile":{"gsm","cdma"},"dsl":{"pppoe","adsl"},
                      "bond":{"bond"},"bridge":{"bridge"},"ip-tunnel":{"ip-tunnel"},"macsec":{"macsec"},
@@ -132,14 +133,14 @@ EXTRA_DEVICE_TYPES={"infiniband":int(NM.DeviceType.INFINIBAND),"mobile":int(NM.D
 def extra_inventory(request,backend,paths,active):
     require(set(request)=={"action","type"} and type(request["type"]) is str and request["type"] in EXTRA_PROFILE_TYPES,"INVALID BEARER INVENTORY REQUEST")
     kind=request["type"]; rows=[]; matched=set()
-    receipts=trash_rows(backend) if kind in {"infiniband","dsl","bridge"} else {}
+    receipts=trash_rows(backend) if kind in {"infiniband","dsl","bond","bridge"} else {}
     for path in paths:
         settings,version=backend.read(path,active)
         c=settings.get("connection",{}); native=value(c,"type")
         if native not in EXTRA_PROFILE_TYPES[kind]:continue
         uid=value(c,"uuid")
         require(type(uid) is str and UUID.fullmatch(uid),"INVALID PROFILE ID")
-        if native in {"infiniband","pppoe","bridge"} and quarantine_state(settings,summarize(settings,version,path,path in active,backend.owner),receipts.get(uid),backend):continue
+        if native in {"infiniband","pppoe","bond","bridge"} and quarantine_state(settings,summarize(settings,version,path,path in active,backend.owner),receipts.get(uid),backend):continue
         matched.add(path)
         rows.append({"id":uid,"name":label(value(c,"id","")),"nativeType":native,"active":path in active})
     devices=backend.extra_devices(kind,matched)
@@ -276,6 +277,8 @@ def link_summary(settings):
         common.update(wired_link.summary(settings))
     elif kind=="infiniband":
         common.update(ib_link.summary(settings))
+    elif kind=="bond":
+        common.update(bond_link.summary(settings))
     elif kind=="bridge":
         common.update(bridge_link.summary(settings))
     else:
@@ -745,6 +748,10 @@ def edit_link(settings,draft,wifi_devices=(),wired_devices=(),infiniband_devices
     if kind=="infiniband":
         try: ib_link.edit(settings,draft,infiniband_devices)
         except ib_link.InfinibandRefused as e:raise Refused(str(e))
+        return
+    if kind=="bond":
+        try: bond_link.edit(settings,draft)
+        except bond_link.BondRefused as e:raise Refused(str(e))
         return
     if kind=="bridge":
         try: bridge_link.edit(settings,draft)
@@ -1582,6 +1589,7 @@ def execute(request, backend):
     variant=compile_edit(settings,draft,vpn_ids,zones,wifi_devices=wifi_devices,wired_devices=wired_devices,infiniband_devices=ib_devices)
     expected_bridge=bridge_link.summary(settings) if row["type"]=="bridge" and "link" in draft else None
     expected_ib=ib_link.summary(settings) if ib_edit else None
+    expected_bond=bond_link.summary(settings) if row["type"]=="bond" and "link" in draft else None
     expected_wired= wired_link.summary(settings) if wired_edit else None
     expected_wake_password= wired_link.raw_wake_password(settings) if wired_edit else None
     expected_dcb=dcb_summary(settings) if "dcb" in draft else None
@@ -1616,6 +1624,9 @@ def execute(request, backend):
             require(saved["link"]==expected_bridge,"BRIDGE READBACK DIFFERS // REFRESH")
         elif key=="link" and ib_edit:
             require(saved["link"]==expected_ib,"INFINIBAND READBACK DIFFERS // REFRESH")
+        elif key=="link" and expected_bond is not None:
+            require(saved["link"]==expected_bond,"BOND READBACK DIFFERS // REFRESH")
+            require(value(current.get("bond",{}),"options",{})==value(settings.get("bond",{}),"options",{}),"BOND OPTIONS READBACK DIFFERS // REFRESH")
         elif key in {"general","link","ipv4Options","ipv6Options"}:
             actual=saved[key]
             for field,want in expected.items():

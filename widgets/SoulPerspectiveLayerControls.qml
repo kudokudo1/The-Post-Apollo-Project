@@ -21,7 +21,7 @@ Item {
         property bool editable:false
         readonly property real value:record?.perspective3d?.[key]??0
         width:parent.width;height:24
-        GohuText{width:Math.min(95,parent.width*.52);height:parent.height;text:field.caption;verticalAlignment:Text.AlignVCenter;font.pixelSize:10;color:Colors.white;elide:Text.ElideRight}
+        GohuText{objectName:"soulPerspectiveFieldLabel_"+field.key;width:Math.min(95,parent.width*.52);height:parent.height;text:field.caption;verticalAlignment:Text.AlignVCenter;font.pixelSize:10;color:Colors.white;elide:Text.ElideRight}
         Rectangle {
             x:Math.min(95,parent.width*.52);width:parent.width-x;height:parent.height;color:Colors.black;border.width:1;border.color:input.activeFocus?Colors.yellow:Colors.rose
             TextInput {
@@ -58,8 +58,9 @@ Item {
                 model:root.selectedLayer?.perspective3d?.role==="stage"?[]:[{key:"x",caption:"X POSITION"},{key:"y",caption:"Y POSITION"},{key:"z",caption:"Z POSITION"}]
                 Field{required property var modelData;record:root.selectedLayer;key:modelData.key;caption:modelData.caption;minimum:-1000;maximum:1000;editable:root.targetEditable}
             }
+            GohuText{width:parent.width;height:15;visible:root.selectedLayer?.perspective3d?.role!=="box";text:"PLANE-LOCAL DIVISIONS";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
             Repeater {
-                model:root.selectedLayer?.perspective3d?.role==="box"?[]:[{key:"divX",caption:"X DIVISIONS"},{key:"divZ",caption:"Z DIVISIONS"}]
+                model:root.selectedLayer?.perspective3d?.role==="box"?[]:[{key:"divX",caption:"X SIDE"},{key:"divZ",caption:"Y SIDE"}]
                 Field{required property var modelData;record:root.selectedLayer;key:modelData.key;caption:modelData.caption;minimum:1;maximum:64;editable:root.targetEditable;integral:true}
             }
             GohuText{width:parent.width;height:15;text:"SHARED CAMERA";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}

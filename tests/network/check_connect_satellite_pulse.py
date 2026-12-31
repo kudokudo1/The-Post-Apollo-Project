@@ -53,3 +53,23 @@ for filename, ink in (("network-row-hover.png",orange),("network-row-selected.pn
     if ink==magenta:
         assert row.height>42
 print("NETWORK_FULL_ROW_PALETTE_PIXELS_PASS")
+
+# Actual managed heading, same face and placement across dynamic signal tiers.
+# In particular the white slash and hyphen must NOT introduce a cyan halo.
+heading_orange=Image.open(p/"network-heading-orange.png").convert("RGBA")
+heading_magenta=Image.open(p/"network-heading-magenta.png").convert("RGBA")
+assert heading_orange.size==heading_magenta.size
+
+def heading_counts(im):
+    pixels=list(im.getdata())
+    white={i for i,(r,g,b,a) in enumerate(pixels) if a>200 and min(r,g,b)>235}
+    orange_halo=sum(12<a<205 and r>g+15 and g>b+10 for r,g,b,a in pixels)
+    magenta_halo=sum(12<a<205 and r>g+15 and b>g+15 for r,g,b,a in pixels)
+    return white,orange_halo,magenta_halo
+hw1,ho1,hm1=heading_counts(heading_orange)
+hw2,ho2,hm2=heading_counts(heading_magenta)
+assert len(hw1 & hw2)>0, (len(hw1),len(hw2))
+assert ho1>100 and hm2>100 and ho1>hm1*10 and hm2>ho2*10,(ho1,hm1,ho2,hm2)
+if len(sys.argv)>2 and sys.argv[2]=="rhi":
+    assert min(ho1,hm2)>1000,"actual sampled halo pixels, not only face antialiasing"
+print("NETWORK_HEADING_SIGNAL_HASH_PIXELS_PASS",len(hw1 & hw2),ho1,hm2)

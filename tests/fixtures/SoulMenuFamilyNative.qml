@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 import "modules"
 import "widgets"
+import "components"
 ShellRoot{
  id:h
  property int phase:0
@@ -39,24 +40,36 @@ ShellRoot{
    const m=h.menus[h.index],area=h.get("soulWorkspaceViewportArea"),viewport=h.get("soulWorkspaceViewport");
    if(h.phase===2){h.snapshot=h.docState();if(h.click(h.get("soulRailTool_"+m.tool)))h.phase=3;return;}
    if(h.phase===3){const panel=h.get(m.panel),back=h.get(m.back);if(!panel||!back)return;
+     // Last menu's X is at the same physical point. Move the real pointer
+     // to the heading before measuring the next button's idle state.
+     const pos=panel.mapToItem(window.contentItem,8,10);
+     pointer.mouseMove(window.contentItem,pos.x,pos.y,0,Qt.NoButton,Qt.NoModifier);
+     h.phase=31;return;}
+   if(h.phase===31){const panel=h.get(m.panel),back=h.get(m.back);if(!panel||!back)return;
      const frame=h.find(panel,"soulMenuFrame"),body=h.find(panel,"soulMenuBody"),at=panel.mapToItem(area,0,0),b=back.mapToItem(panel,0,0);
      const size=[panel.width,panel.height];
      if(h.index===0)h.ordinarySize=size;
-     if(!h.check(frame&&body&&back.bordered&&back.borderThickness===1&&back.idleBorderGlowEnabled&&back.labelText==="BACK"
-       &&back.width===45&&back.height===24&&b.x>=0&&b.y>=0&&b.x+back.width<=panel.width&&b.y+back.height<body.y
+     if(!h.check(frame&&body&&back.label==="\u0F12\uFE0E"&&!back.destructive&&back.accentColor===Colors.red
+       &&back.contentGlowColor===Colors.red&&h.find(back,"closePrismRim")
+       &&back.idleBorderWidth===1&&back.width===24*17/16&&back.height===24
+       &&back.fillColor===Colors.black&&back.foregroundColor===Colors.white&&b.x>=0&&b.y>=0&&b.x+back.width<=panel.width&&b.y+back.height<body.y
        &&at.x===4&&at.y===4&&size[0]===h.ordinarySize[0]&&size[1]===h.ordinarySize[1]
        &&panel.width<=area.width-8&&panel.height<=area.height-8&&viewport.visible
        &&h.get("soulWorkspaceVerticalBar").flickable===viewport,"ordinary frame/back/gutter "+m.tool+" "+JSON.stringify({size,at,body:[body?.x,body?.y,body?.width,body?.height],area:[area.width,area.height]})))return;
      if(!h.check(h.docState()===h.snapshot,"menu opening preserves artwork/camera "+m.tool))return;
-     h.capture(panel,(h.sizeIndex===0?"compact-":"wide-")+m.tool);return;}
+     h.phase=3;h.capture(panel,(h.sizeIndex===0?"compact-":"wide-")+m.tool);return;}
    if(h.phase===4){
      const back=h.get(m.back);
      if(!back)return;
      if(m.tool==="settings"){const scroll=h.get("soulLayoutEditorViewport"),bar=h.get("soulSettingsInternalBar");if(!h.check(bar&&bar.flickable===scroll&&scroll.height>0,"independent settings scroll"))return;scroll.contentY=Math.max(0,scroll.contentHeight-scroll.height);if(!h.check(back.visible&&back.mapToItem(h.get(m.panel),0,0).y===5,"fixed Back after scroll"))return;}
-     if(h.sizeIndex===1){back.forceActiveFocus();if(!h.check(back.activeFocus&&pointer.keyClick(Qt.Key_Return,Qt.NoModifier,0),"actual keyboard Back "+m.tool))return;}
-     else if(!h.check(h.click(back),"actual pointer Back "+m.tool))return;
-     h.phase=5;return;
+     if(h.sizeIndex===1){back.forceActiveFocus();if(!h.check(back.activeFocus&&pointer.keyClick(Qt.Key_Return,Qt.NoModifier,0),"actual keyboard X "+m.tool))return;h.phase=5;return;}
+     const pos=back.mapToItem(window.contentItem,back.width/2,back.height/2);
+     pointer.mouseMove(window.contentItem,pos.x,pos.y,0,Qt.NoButton,Qt.NoModifier);h.phase=6;return;
    }
+   if(h.phase===6){const back=h.get(m.back);if(!h.check(back?.hovered&&back.fillColor===Colors.yellow&&back.contentGlowColor===Colors.red&&!back.destructive,"actual hovered canonical X "+m.tool))return;h.capture(h.get(m.panel),"compact-hover-"+m.tool);return;}
+   if(h.phase===7){const back=h.get(m.back);if(!h.check(pointer.mousePress(back,back.width/2,back.height/2,Qt.LeftButton,Qt.NoModifier,0),"actual press "+m.tool))return;h.phase=8;return;}
+   if(h.phase===8){const back=h.get(m.back);if(!h.check(back?.pressed&&back.fillColor===Colors.magenta&&back.foregroundColor===Colors.black&&!back.destructive,"actual pressed canonical X "+m.tool))return;h.capture(h.get(m.panel),"compact-pressed-"+m.tool);return;}
+   if(h.phase===9){const back=h.get(m.back);if(!h.check(pointer.mouseRelease(back,back.width/2,back.height/2,Qt.LeftButton,Qt.NoModifier,0),"actual release "+m.tool))return;h.phase=5;return;}
    if(h.phase===5){if(!h.check(!h.get(m.panel)&&window.menuOpen&&h.docState()===h.snapshot,"back closes only menu without document changes "+m.tool))return;
      if(++h.index<h.menus.length){h.phase=2;return;}
      if(++h.sizeIndex<2){h.index=0;h.phase=1;return;}

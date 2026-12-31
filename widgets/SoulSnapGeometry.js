@@ -213,8 +213,61 @@ function chooseCurved(ctx,p){
     if(!best)return false;
     ctx.line=best.line;ctx.curve=best.curve;ctx.t=best.t;return true;
 }
+// True pinhole camera in XYZ world units. The canvas is the image plane,
+// not the camera; rotating/zooming Soul's view never changes this camera.
+function perspectiveCamera(rig,w,h){
+    if(!rig||![w,h,rig.x,rig.y,rig.yaw,rig.pitch,rig.roll,rig.fov,rig.distance].every(Number.isFinite)||w<=0||h<=0||rig.fov<20||rig.fov>120||rig.distance<2||rig.distance>24)return null;
+    const rad=Math.PI/180,y=rig.yaw*rad,p=rig.pitch*rad,r=rig.roll*rad,cy=Math.cos(y),sy=Math.sin(y),cp=Math.cos(p),sp=Math.sin(p);
+    const forward=[sy*cp,sp,cy*cp],right=[cy,0,-sy],up=[-sy*sp,cp,-cy*sp],c=Math.cos(r),t=Math.sin(r);
+    return {forward,right:right.map((v,i)=>v*c+up[i]*t),up:up.map((v,i)=>v*c-right[i]*t),distance:rig.distance,near:.1,focal:Math.min(w,h)*.5/Math.tan(rig.fov*rad/2),center:[rig.x*w,rig.y*h]};
+}
+function dot3(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+function cameraPoint(camera,world){return [dot3(world,camera.right),dot3(world,camera.up),dot3(world,camera.forward)+camera.distance];}
+function imagePoint(c,p){return [c.center[0]+c.focal*p[0]/p[2],c.center[1]-c.focal*p[1]/p[2]];}
+function projectedSegment(camera,a,b,rect){
+    let A=cameraPoint(camera,a),B=cameraPoint(camera,b);
+    if(A[2]<camera.near&&B[2]<camera.near)return null;
+    function near(P,Q){const t=(camera.near-P[2])/(Q[2]-P[2]);return P.map((v,i)=>v+(Q[i]-v)*t);}
+    if(A[2]<camera.near)A=near(A,B);else if(B[2]<camera.near)B=near(B,A);
+    const o=imagePoint(camera,A),end=imagePoint(camera,B),d=sub(end,o),bound=lineBounds(o,d,rect);
+    if(!bound||!o.concat(end).every(Number.isFinite))return null;
+    const lo=Math.max(0,bound[0]),hi=Math.min(1,bound[1]);
+    return hi>lo?[pointOn(o,d,lo),pointOn(o,d,hi)]:null;
+}
+function perspectiveAxes(rig){
+    const axes=[];
+    if(rig.xy||rig.xz)axes.push([1,0,0]);
+    if(rig.xy||rig.yz)axes.push([0,1,0]);
+    if(rig.xz||rig.yz)axes.push([0,0,1]);
+    return axes;
+}
+function perspectiveDirections(rig,w,h,p){
+    const c=perspectiveCamera(rig,w,h);if(!c)return [];
+    return perspectiveAxes(rig).map(axis=>{
+        const z=dot3(axis,c.forward),dx=c.focal*dot3(axis,c.right)+(c.center[0]-p[0])*z,dy=-c.focal*dot3(axis,c.up)+(c.center[1]-p[1])*z,l=Math.hypot(dx,dy);
+        return l>1e-8?[dx/l,dy/l]:null;
+    }).filter(Boolean);
+}
+function perspectiveSegments(rig,w,h,rect){
+    const c=perspectiveCamera(rig,w,h);if(!c)return [];
+    const out=[],planes=[[rig.xy,0,1],[rig.xz,0,2],[rig.yz,1,2]],extent=6;
+    for(const [on,a,b] of planes)if(on){
+        for(let k=-extent;k<=extent;k++){
+            for(const [u,v] of [[a,b],[b,a]]){
+                const A=[0,0,0],B=[0,0,0];A[u]=k;B[u]=k;A[v]=-extent;B[v]=extent;
+                const s=projectedSegment(c,A,B,rect);if(s)out.push(s);
+            }
+        }
+    }
+    return out;
+}
 function begin(spec,p,w,h){
-    if(!spec||![2,3,4,5,6,7,8,9].includes(spec.mode)||![p[0],p[1],w,h].every(Number.isFinite)||w<=0||h<=0)return null;
+    if(!spec||![2,3,4,5,6,7,8,9,10].includes(spec.mode)||![p[0],p[1],w,h].every(Number.isFinite)||w<=0||h<=0)return null;
+    if(spec.mode===10){
+        const directions=perspectiveDirections(spec,w,h,p);
+        if(!directions.length||p[0]<0||p[0]>w||p[1]<0||p[1]>h)return null;
+        return {mode:10,w,h,raw:p.slice(),point:p.slice(),directions,line:null};
+    }
     if([5,7].includes(spec.mode)){
         if(!calibrationValue(spec.mode,spec.points,w,h))return null;
         let curve;
@@ -263,6 +316,11 @@ function project(ctx,p){
     if(ctx.curve){
         const t=nearestAngle(ctx.curve,p,ctx.t);ctx.t=t;return curvePoint(ctx.curve.o,ctx.curve.r,t);
     }
+    if(ctx.mode===10&&!ctx.line){
+        const delta=sub(p,ctx.raw),length=Math.hypot(...delta);if(length<.5)return ctx.point.slice();
+        let score=-1;for(const d of ctx.directions){const fit=Math.abs(dot(d,delta)/length);if(fit>score){const l=line(ctx.raw,d,ctx.w,ctx.h);if(l){ctx.line=l;score=fit;}}}
+        return ctx.line?projectLine(ctx.line,p):ctx.point.slice();
+    }
     if([6,8,9].includes(ctx.mode)&&!ctx.line){
         const delta=sub(p,ctx.raw),length=Math.hypot(...delta);if(length<.5)return ctx.point.slice();
         let score=-1;
@@ -296,9 +354,10 @@ function projectPath(ctx,p){
     return out;
 }
 function guideSegments(spec,w,h,rect,zoom){
-    if(!spec||![2,3,4,5,6,7,8,9].includes(spec.mode)||!Number.isFinite(zoom)||zoom<=0)return [];
+    if(!spec||![2,3,4,5,6,7,8,9,10].includes(spec.mode)||!Number.isFinite(zoom)||zoom<=0)return [];
     const clip=[clamp(rect[0],0,w),clamp(rect[1],0,h),clamp(rect[2],0,w),clamp(rect[3],0,h)];
     if(clip[0]>=clip[2]||clip[1]>=clip[3])return [];
+    if(spec.mode===10)return perspectiveSegments(spec,w,h,clip);
     const origin=anchor(spec,w,h),out=[];
     function segment(a,b){const d=sub(b,a),bounds=lineBounds(a,d,clip);if(!bounds)return;const low=Math.max(0,bounds[0]),high=Math.min(1,bounds[1]);if(low<=high&&out.length<1024)out.push([pointOn(a,d,low),pointOn(a,d,high)]);}
     function arc(o,r,start,sweep,maxSegments){
@@ -446,4 +505,4 @@ function guideSegments(spec,w,h,rect,zoom){
     else for(let a=0;a<360;a+=spec.step)emit(origin,direction(a),true);
     return out;
 }
-if(typeof module!=="undefined")module.exports={vanishingGeometry,vanishingIntersection,calibrate,calibrationPoint,calibrationValue,curvedCalibrationValue,tentativeCalibration,tentativeCurvedCalibration,poleCurve,distinctPerspectivePoint,MAX_PERSPECTIVE_POINTS,MAX_ANCHOR,circleFit,begin,project,projectPath,guideSegments};
+if(typeof module!=="undefined")module.exports={perspectiveCamera,cameraPoint,imagePoint,projectedSegment,perspectiveDirections,perspectiveSegments,vanishingGeometry,vanishingIntersection,calibrate,calibrationPoint,calibrationValue,curvedCalibrationValue,tentativeCalibration,tentativeCurvedCalibration,poleCurve,distinctPerspectivePoint,MAX_PERSPECTIVE_POINTS,MAX_ANCHOR,circleFit,begin,project,projectPath,guideSegments};

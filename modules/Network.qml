@@ -67,6 +67,7 @@ DockButton {
     readonly property alias wifiActions:wifiOwner
     NetworkWifiActions {
         id:wifiOwner
+        requireProfileAdmission:true
         backend:Networking
         device:networkDock.wifiObservedDevice
         networks:networkDock.wifiObservedNetworks

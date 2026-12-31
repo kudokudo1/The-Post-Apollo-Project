@@ -16,9 +16,13 @@ Item {
     readonly property int gap:2
     readonly property real buttonSize:Math.max(0,Math.min(24,(width-gap)/2))
     readonly property int columns:width>=4*18+3*gap?4:2
-    readonly property real actualCell:Math.max(0,Math.min(buttonSize,(width-(columns-1)*gap)/columns))
+    readonly property int rows:Math.ceil(4/columns)
+    // The shared footer can leave a compact well. Reduce both shape rows
+    // together before suppressing the rail; retain at least a 12px wheel.
+    readonly property real actualCell:Math.max(0,Math.min(buttonSize,(width-(columns-1)*gap)/columns,
+        (height-footer.height-12-rows*gap)/rows))
     readonly property real railHeight:Math.ceil(4/columns)*actualCell+(Math.ceil(4/columns)-1)*gap
-    readonly property bool showRail:actualCell>=8&&height>=railHeight+12+footer.height
+    readonly property bool showRail:actualCell>=8&&height+.01>=railHeight+12+footer.height
     readonly property real footerHeight:footer.height+(showRail?railHeight+gap:0)
 
     // The entire rectangular picker well, including the margins around

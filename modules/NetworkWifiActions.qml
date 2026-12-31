@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Networking as NM
+import Quickshell.Io
 
 // Local physical Wi-Fi bearer adapter. No route grants, identity authority,
 // profile editor subprocess or credential store is created here. The observed
@@ -11,6 +12,51 @@ Scope {
     property var device:null
     property var networks:[]
     property bool contextActive:false
+    // Production enables this; isolated fixtures may inject a synthetic
+    // explicit result. Only the SSID observation is sent, never credentials.
+    property bool requireProfileAdmission:false
+    property var admissionTransport:null
+    property int admissionEpoch:-1
+    property bool admissionOutputSeen:false
+    property bool admissionExitSeen:false
+    property bool admissionExitOk:false
+    property string admissionReply:""
+    property var admissionContinuation:null
+    function admissionPending(){return phase==="admission"||phase==="admission-password";}
+    function beginAdmission(network,continuation=null){
+        if(admissionWorker.running)return false;
+        pendingDevice=device;pendingTarget=network;admissionContinuation=continuation;phase=continuation?"admission-password":"admission";dispatchKind="";
+        admissionEpoch=intentEpoch;admissionOutputSeen=false;admissionExitSeen=false;admissionExitOk=false;admissionReply="";
+        status="CHECKING SAVED PROFILE TRASH...";
+        actionDeadline.restart();
+        const request={action:"check-wifi",ssid:String(network.name??"")},epoch=admissionEpoch;
+        if(admissionTransport)admissionTransport.submit(request,result=>owner.finishAdmission(result,epoch));
+        else admissionWorker.running=true;
+        return true;
+    }
+    function finishAdmission(result,epoch){
+        if(!admissionPending()||epoch!==admissionEpoch||epoch!==intentEpoch)return;
+        const network=pendingTarget;
+        if(!contextActive||!radioEnabled||pendingDevice!==device||!validTarget(network)){finish("NETWORK NO LONGER OBSERVED // CHOOSE AGAIN");return;}
+        if(result?.ok!==true){finish(result?.notice??"PROFILE ADMISSION UNAVAILABLE // REFRESH");return;}
+        actionDeadline.stop();
+        const next=admissionContinuation;admissionContinuation=null;
+        if(next){phase="password";next();}
+        else dispatchStart(network);
+    }
+    function settleAdmission(){
+        if(!admissionExitSeen||!admissionOutputSeen)return;
+        let result=null;try{result=JSON.parse(admissionReply)}catch(_){}
+        finishAdmission(admissionExitOk?result:null,admissionEpoch);
+    }
+    Process{
+        id:admissionWorker
+        command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/wifi_profiles.py")]
+        stdinEnabled:true
+        onStarted:if(owner.admissionPending())write(JSON.stringify({action:"check-wifi",ssid:String(owner.pendingTarget?.name??"")})+"\n")
+        stdout:StdioCollector{onStreamFinished:{owner.admissionReply=text;owner.admissionOutputSeen=true;owner.settleAdmission()}}
+        onExited:(code,status)=>{owner.admissionExitSeen=true;owner.admissionExitOk=code===0&&status===0;owner.settleAdmission()}
+    }
     // Native objects cease being listed when scanning stops; keep only a bounded
     // in-memory observation record, never a secret or a name-based action target.
     property var displayRows:[]
@@ -108,7 +154,7 @@ Scope {
         actionDeadline.stop();
         const queued=queuedTarget,epoch=queuedEpoch;
         queuedTarget=null;queuedEpoch=-1;
-        phase="idle";pendingTarget=null;pendingDevice=null;dispatchKind="";
+        admissionContinuation=null;const checking=admissionPending();phase="idle";pendingTarget=null;pendingDevice=null;dispatchKind="";if(checking&&admissionWorker.running)admissionWorker.running=false;
         status=message;
         if(queued&&verified&&epoch===intentEpoch)Qt.callLater(()=>{
             if(epoch===intentEpoch&&contextActive){if(!validTarget(queued)||!start(queued))status="QUEUED NETWORK NO LONGER READY // CHOOSE AGAIN";}
@@ -129,7 +175,7 @@ Scope {
         }
     }
     function request(network) {
-        if(!canRequest(network))return false;
+        if(!canRequest(network)||admissionPending())return false;
         intentEpoch++;
         // Updating an existing profile PSK is an asynchronous write followed
         // by activation in Quickshell; do not race another activation with it.
@@ -144,6 +190,11 @@ Scope {
     }
     function start(network){
         if(!contextActive||!radioEnabled||!validTarget(network)||network.stateChanging===true)return false;
+        if(requireProfileAdmission&&network.connected!==true)return beginAdmission(network);
+        return dispatchStart(network);
+    }
+    function dispatchStart(network){
+        if(!contextActive||!radioEnabled||!validTarget(network)||network.stateChanging===true){finish("NETWORK NO LONGER READY // CHOOSE AGAIN");return false;}
         pendingDevice=device;pendingTarget=network;
         const disconnecting=network.connected===true;
         // Unknown secured networks must never start a native activation before
@@ -172,8 +223,17 @@ Scope {
         const network=pendingTarget;
         if(!contextActive||!radioEnabled||!validPassword(value)||pendingDevice!==device
                 ||typeof network?.connectWithPsk!=="function")return false;
-        // No property, console, process arguments, files, or clipboard copy.
-        // This lexical value is handed only to the native NM adapter.
+        // Second check: a profile may have gone to Trash while the
+        // password entry was open. The submitted value exists only in this
+        // bounded lexical continuation (cleared on every outcome); never
+        // in the helper request, stdout, files, clipboard or a string property.
+        if(requireProfileAdmission)return beginAdmission(network,()=>owner.dispatchPassword(value));
+        return dispatchPassword(value);
+    }
+    function dispatchPassword(value){
+        const network=pendingTarget;
+        if(!contextActive||!radioEnabled||!validPassword(value)||pendingDevice!==device||typeof network?.connectWithPsk!=="function"){finish("PASSWORD REQUEST NO LONGER READY");return false;}
+        // Hand the lexical value only to the native NM adapter.
         phase="connecting";dispatchKind=network.known===true?"profile-psk":"activation-psk";status="REQUESTED // WAITING FOR DEVICE STATE";
         actionDeadline.restart();
         try {network.connectWithPsk(value);}
@@ -237,7 +297,7 @@ Scope {
         refreshRows();settleRadio();
         if(!radioEnabled){stopScan("");scanNotice="";if(pendingTarget)finish("RADIO OFF // CONNECTION NOT VERIFIED");}
     }
-    onContextActiveChanged:if(!contextActive){intentEpoch++;queuedTarget=null;queuedEpoch=-1;stopScan("");scanNotice="";if(needsPassword)cancelPassword();}
+    onContextActiveChanged:if(!contextActive){intentEpoch++;queuedTarget=null;queuedEpoch=-1;stopScan("");scanNotice="";if(needsPassword)cancelPassword();else if(admissionPending()){finish("PROFILE ADMISSION CANCELED");}}
     onDeviceChanged:{
         refreshRows();
         if(scanDevice&&scanDevice!==device)stopScan("SCAN TARGET CHANGED");

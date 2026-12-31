@@ -10,6 +10,7 @@ ShellRoot{
  property int step:0
  property int ticks:0
  property bool waiting:false
+ readonly property bool expectHash:Quickshell.env("PA_SYSTEM_HASH_RHI")==="1"
  QtObject{id:telemetry;signal refreshed();property string errorText:"";property var systemRows:[]}
  CpuPlusSystemNotificationProducer{id:producer;telemetry:telemetry}
  Modules.Notifications{id:popup;screen:Quickshell.screens[0]}
@@ -42,10 +43,24 @@ ShellRoot{
      h.capture(p.parent.parent.parent,"system-popup",2);return;}
    if(h.step===2){h.capture(i,"system-hub-wide",3);return;}
    if(h.step===3){hub.requestWindowWidth("compact");h.step++;return;}
-   if(h.step===4){if(!h.check(i)||hub.width>520){h.fail("compact deck");return;}h.capture(i,"system-hub-compact",5);return;}
-   if(h.step===5){
+   if(h.step===4){if(!h.check(i)||hub.width>520){h.fail("compact deck");return;}
+     for(const surface of [p,i]){
+       const masks=h.find(surface,"systemMetricHashMask").filter(m=>m.active);
+       if(h.expectHash?masks.length<20||masks.some(m=>!m.item):masks.length!==0){h.fail("hash mask lifetime "+masks.length);return;}
+       for(const id of ["CPU","MEMORY","SWAP","GPU","STORAGE","NETWORK"]){
+         const ic=h.e(surface,"systemNotificationIcon_"+id), label=h.e(surface,"systemNotificationLabel_"+id);
+         if(ic.haloInk!==ic.color||label.haloInk!==ic.color||label.documentSelectionValue!==label.text||ic.documentSelectionValue!==ic.text){h.fail("exact semantic face "+id);return;}
+       }
+     }
+     h.capture(i,"system-hub-compact",5);return;}
+   if(h.step===5){h.capture(p,"system-popup-deck",7);return;}
+   if(h.step===7){p.glowEnabled=false;i.glowEnabled=false;h.step++;return;}
+   if(h.step===8){if(!h.check(p)||!h.check(i)||h.find(p,"systemMetricHashMask").some(m=>m.active)||h.find(i,"systemMetricHashMask").some(m=>m.active)){h.fail("hash off exact faces");return;}h.capture(p,"system-popup-deck-nohash",9);return;}
+   if(h.step===9){h.capture(i,"system-hub-compact-nohash",10);return;}
+   if(h.step===10){p.glowEnabled=true;i.glowEnabled=true;h.step=11;return;}
+   if(h.step===11){
      s.pushRich({id:"system-legacy-unavailable",source:"CPU++",sourceId:"cpu-plus-system",category:"internal",severity:"normal",title:"CPU++ // SYSTEM REPORT",message:"Missing values",metrics:{cpuPercent:null,networkUp:0,networkDown:0,networkUnknown:0},context:{eventType:"system-observation-report"}});
      h.step++;return;}
-   if(h.step===6){if(!p||p.snapshot.rows[0].value!==null)return;if(p.snapshot.network!==null||!e(p,"systemNotificationNetworkUnavailable")?.visible||e(p,"systemNotificationValue_CPU").text!=="N/A"){h.fail("truthful unavailable");return;}console.info("SYSTEM_DECK_NATIVE_PASS actual typed report popup and wide/compact Hub, unavailable and role glyphs");Qt.quit();}
+   if(h.step===12){if(!p||p.snapshot.rows[0].value!==null)return;if(p.snapshot.network!==null||!e(p,"systemNotificationNetworkUnavailable")?.visible||e(p,"systemNotificationValue_CPU").text!=="N/A"){h.fail("truthful unavailable");return;}console.info("SYSTEM_DECK_NATIVE_PASS actual typed report popup and wide/compact Hub, unavailable and role glyphs");Qt.quit();}
  }}
 }

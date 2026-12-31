@@ -966,6 +966,23 @@ QtObject{
     function beginPerspectiveEdit(id){const b=selectedBoard,l=layerList(b).find(v=>v.id===id);if(!b||!PerspectiveLayer.isLayer(l)||pendingStroke||pendingRaster||pendingGradient||transformDraft||!selectLayer(id))return false;perspectiveEditBoardId=b.id;return true;}
     function endPerspectiveEdit(){if(!perspectiveEditBoardId)return false;perspectiveEditBoardId="";return true;}
     onSelectedIdChanged: perspectiveEditBoardId=""
+    function pickPerspectiveLayer(b,point,tolerance,interior){
+        const layers=layerList(b);if(!b)return null;
+        // The real stack order is authoritative. Ignore hidden or fully
+        // transparent reference geometry, including invisible ancestors.
+        for(const l of layers.slice().reverse()){
+            if(!PerspectiveLayer.isLayer(l)||!Folders.visible(b,l)||l.opacity<=0||Folders.ancestors(b,l).some(f=>f.opacity<=0))continue;
+            const stage=PerspectiveLayer.stageFor(layers,l);if(!stage)continue;
+            const g=PerspectiveLayer.geometry(l.perspective3d,stage.perspective3d,boardWidth(b),boardHeight(b));
+            if(PerspectiveLayer.hitGeometry(g,point,tolerance,interior&&l.perspective3d.role!=="stage"))return l;
+        }return null;
+    }
+    function groundPerspectiveObject(){
+        const b=selectedBoard,l=selectedLayer(b),stage=perspectiveStage(b,l);
+        if(!perspectiveEditing||!stage||!l||Folders.locked(b,l))return false;
+        const n=PerspectiveLayer.ground(l.perspective3d);if(!n)return false;
+        return commitPerspectiveLayer(b,l,l.perspective3d,n);
+    }
     function perspectiveStage(b=selectedBoard,l=selectedLayer(b)){return PerspectiveLayer.stageFor(layerList(b),l);}
     function addPerspectivePrimitive(role){
         const b=selectedBoard,stage=perspectiveStage(b),l=selectedLayer(b);if(!perspectiveEditing||!stage||!l||!["box","plane"].includes(role)||Folders.locked(b,stage)||Folders.locked(b,l)||layerList(b).length>=128||b.nextLayerId>=1000000000)return false;

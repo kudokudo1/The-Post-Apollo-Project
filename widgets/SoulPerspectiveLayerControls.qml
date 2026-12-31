@@ -63,6 +63,7 @@ Item {
                 model:root.selectedLayer?.perspective3d?.role==="stage"?[]:[{key:"rotationX",caption:"ROTATE X"},{key:"rotationY",caption:"ROTATE Y"},{key:"rotationZ",caption:"ROTATE Z"}]
                 Field{required property var modelData;record:root.selectedLayer;key:modelData.key;caption:modelData.caption;minimum:-180;maximum:180;editable:root.targetEditable}
             }
+            ModeButton{objectName:"soulPerspectiveGroundObject";width:parent.width;height:24;visible:root.selectedLayer?.perspective3d?.role!=="stage";textOnly:true;bordered:true;labelText:"GROUND OBJECT";enabled:root.targetEditable;opacity:enabled?1:.45;onTriggered:root.doc.groundPerspectiveObject()}
             ModeButton{objectName:"soulPerspectiveUseSnapTarget";width:parent.width;height:24;textOnly:true;bordered:true;labelText:selected?"CLASSIC SNAP TARGET":"USE AS SNAP TARGET";selected:root.doc.selectedBoard?.classicPerspectiveTargetId===root.selectedLayer?.id;enabled:root.active;onTriggered:{if(root.doc.setClassicPerspectiveTarget(root.selectedLayer.id))root.viewport.selectSnapMode(11)}}
             GohuText{width:parent.width;height:15;visible:root.selectedLayer?.perspective3d?.role!=="box";text:"PLANE-LOCAL DIVISIONS";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
             Repeater {

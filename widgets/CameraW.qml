@@ -27,7 +27,7 @@ PanelWindow {
     property bool busy: false
     property string pendingAction: ""
     property string activeView: "capture"
-    property string feedback: "OPEN CAMERA // SELFIE, CAPTURE, GALLERY, OR ZOOM"
+    property string feedback: "OPEN CAMERA // SELFIE, CAPTURE, GALLERY, ZOOM, MAGICK, OR MACHINE"
     property var statusReport: null
     property var galleryFiles: []
     property int galleryTotal: 0
@@ -48,16 +48,21 @@ PanelWindow {
     property bool webcamRecordAudio:false
     property var cameraTestTransport:null // isolated fixture only
     property var previewTestTransport:null // isolated fixture only
+    readonly property var cameraModeEntries: [
+        {id:"capture",label:"SELFIE"}, {id:"webcam",label:"CAPTURE"},
+        {id:"gallery",label:"GALLERY"}, {id:"zoom",label:"ZOOM"},
+        {id:"magick",label:"MAGICK"}, {id:"machine",label:"MACHINE"}
+    ]
     property string galleryReturnMode:"capture"
     readonly property bool cameraSettingsOpen:cameraSettings.open
     readonly property bool webcamCountdownArmed:!!webcamPaneLoader.item?.intent
     function openCameraSettings(page="main"){if(!menuOpen||zoomWebVisualHeld)return false;cameraSettings.page=page;cameraSettings.open=true;return true;}
     function closeCameraSettings(){cameraSettings.open=false;}
-    onActiveViewChanged:{if(["capture","webcam","zoom"].includes(activeView))galleryReturnMode=activeView;if(cameraSettingsOpen)closeCameraSettings();}
+    onActiveViewChanged:{if(cameraModeEntries.some(entry=>entry.id===activeView&&entry.id!=="gallery"))galleryReturnMode=activeView;if(cameraSettingsOpen)closeCameraSettings();}
     readonly property bool cameraShortcutAvailable:menuOpen&&!nativeRegionSelecting&&!zoomWebVisualHeld&&!MenuFocus.protectedFocus(camera.activeFocusItem)&&!cameraSettingsOpen&&!(webcamPaneLoader.item?.settingsOpen??false)
     readonly property bool webcamShortcutAvailable:cameraShortcutAvailable&&activeView==="webcam"&&!!webcamPaneLoader.item
     function selectCameraView(id){
-        if(!menuOpen||(busy&&pendingAction!=="status")||!["capture","webcam","gallery","zoom"].includes(id))return false;
+        if(!menuOpen||(busy&&pendingAction!=="status")||!cameraModeEntries.some(entry=>entry.id===id))return false;
         if(id!=="zoom"){
             zoomNativeOpenQueued=false;zoomInstallChoice="";
             if (camera.activeView === "zoom" && (camera.zoomSurface==="web" || camera.zoomWebBusy || camera.zoomWebVisualHeld || zoomFollowProcess.running))
@@ -79,7 +84,7 @@ PanelWindow {
         return true;
     }
     function cycleCameraMode(direction){
-        const modes=["capture","webcam","gallery","zoom"];
+        const modes=cameraModeEntries.map(entry=>entry.id);
         return selectCameraView(modes[(Math.max(0,modes.indexOf(activeView))+direction+modes.length)%modes.length]);
     }
     function toggleGallery(){return activeView==="gallery"?selectCameraView(galleryReturnMode):selectCameraView("gallery");}
@@ -2222,7 +2227,7 @@ PanelWindow {
         managed: true
         widgetName: "CAMERA"
         widgetHeading: (camera.activeView === "zoom" ? "CAMERA // ZOOM " + (camera.zoomSurface === "web" ? "WEB" : "APP")
-                        : "CAMERA // CAPTURE + LIBRARY")
+                        : camera.activeView === "magick" ? "CAMERA // MAGICK" : camera.activeView === "machine" ? "CAMERA // MACHINE" : "CAMERA // CAPTURE + LIBRARY")
                        + " [" + camera.chassisLevel.toUpperCase() + "]"
         managedHeadingColor: Colors.magenta
         managedDividerColor: Colors.cyan
@@ -2932,20 +2937,15 @@ PanelWindow {
                 spacing: 8
 
                 Repeater {
-                    model: [
-                        {id: "capture", label: "SELFIE"},
-                        {id: "webcam", label: "CAPTURE"},
-                        {id: "gallery", label: "GALLERY"},
-                        {id: "zoom", label: "ZOOM"}
-                    ]
+                    model: camera.cameraModeEntries
                     ActionButton {
                         objectName: "cameraMode_" + modelData.id
-                        width: (cameraModes.width - 3 * cameraModes.spacing) / 4
+                        width: Math.max(1,(cameraModes.width - (camera.cameraModeEntries.length-1)*cameraModes.spacing) / camera.cameraModeEntries.length)
                         height: 34
                         label: modelData.label
                         Accessible.description: modelData.id === "zoom" ? "Left click opens the installed Zoom app; right click opens Zoom web." : ""
                         onRightClicked: if (modelData.id === "zoom") camera.openZoomWebMode();
-                        labelPixelSize: 12
+                        labelPixelSize: Math.min(12,Math.max(7,(width-6)/Math.max(1,label.length)*1.6))
                         accentColor: Colors.white
                         selected: camera.activeView === modelData.id
                         selectedFillColor: Colors.yellow
@@ -3112,6 +3112,20 @@ PanelWindow {
                     anchors.fill:parent
                     active:camera.menuOpen&&camera.activeView==="webcam"
                     sourceComponent:CameraWebcamPane{cameraOwner:camera}
+                }
+
+                Loader {
+                    id:magickPaneLoader
+                    anchors.fill:parent
+                    active:camera.menuOpen&&camera.activeView==="magick"
+                    sourceComponent:CameraMagickPane{}
+                }
+
+                Loader {
+                    id:machinePaneLoader
+                    anchors.fill:parent
+                    active:camera.menuOpen&&camera.activeView==="machine"
+                    sourceComponent:CameraMachinePane{}
                 }
 
                 Row {

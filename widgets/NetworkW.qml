@@ -85,6 +85,9 @@ PanelWindow {
         {id:"dsl",label:"DSL // PPPoE"}
     ]
     readonly property bool extraType:["infiniband","mobile","dsl"].includes(selectedMode)
+    readonly property bool extraProfileEditable:selectedMode==="infiniband"
+    function canEditExtraProfile(row){return extraProfileEditable&&row?.nativeType==="infiniband"&&typeof row.id==="string"&&(extraReceipt?.savedProfiles??[]).filter(r=>r.id===row.id).length===1}
+    function openExtraProfile(row){if(!menuOpen||savedProfilesMode||profiles.busy||!canEditExtraProfile(row))return false;profileContext={ids:[row.id],title:row.name};savedProfilesMode=true;return true}
     property var extraReceipt:null
     property string extraNotice:""
     property string pendingExtraType:""
@@ -463,7 +466,7 @@ PanelWindow {
                         }
                         NetworkHashText{
                             width:parent.width;font.pixelSize:10;color:Colors.cyan
-                            text:root.extraType?"READ-ONLY // NO CONNECT OR PROFILE EDIT":root.selectedMode==="wifi"?"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,!!root.networkSource.wifiObservedActive):root.selectedMode==="ethernet"?"LINK "+ReadPolicy.speedLabel(root.networkSource.ethernetObservedMbps,root.networkSource.ethernetSampleKnown&&(root.networkSource.ethernetCarrierKnown===true?root.networkSource.ethernetObservedCarrier:root.networkSource.ethernetObservedConnected)):(root.bluetoothAdapters.some(a=>a.discovering===true)?"DISCOVERY ACTIVE // OBSERVING":"PASSIVE OBSERVATION // NO DISCOVERY REQUEST")
+                            text:root.extraType?(root.extraProfileEditable?"SAVED PROFILE EDITING // NO LINK ACTIVATION":"READ-ONLY // NO CONNECT OR PROFILE EDIT"):root.selectedMode==="wifi"?"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,!!root.networkSource.wifiObservedActive):root.selectedMode==="ethernet"?"LINK "+ReadPolicy.speedLabel(root.networkSource.ethernetObservedMbps,root.networkSource.ethernetSampleKnown&&(root.networkSource.ethernetCarrierKnown===true?root.networkSource.ethernetObservedCarrier:root.networkSource.ethernetObservedConnected)):(root.bluetoothAdapters.some(a=>a.discovering===true)?"DISCOVERY ACTIVE // OBSERVING":"PASSIVE OBSERVATION // NO DISCOVERY REQUEST")
                             elide:Text.ElideRight
                         }
                         Row{
@@ -734,7 +737,7 @@ PanelWindow {
                         }
                         Flickable{
                             id:extraView;objectName:"networkExtraTypeInventory";anchors.fill:parent;anchors.rightMargin:extraBar.visible?extraBar.reservedExtent:0
-                            visible:root.extraType;clip:true;contentWidth:width;contentHeight:extraRows.implicitHeight;boundsBehavior:Flickable.StopAtBounds
+                            visible:root.extraType&&!root.savedProfilesMode;clip:true;contentWidth:width;contentHeight:extraRows.implicitHeight;boundsBehavior:Flickable.StopAtBounds
                             Column{id:extraRows;width:extraView.width;spacing:5
                                 NetworkHashText{width:parent.width;text:"OBSERVED DEVICES";font.pixelSize:10;color:Colors.cyan}
                                 NetworkHashText{width:parent.width;visible:!!root.extraReceipt&&!root.extraReceipt.devices.length;text:"NO MATCHING HARDWARE OBSERVED";font.pixelSize:10;color:Colors.white}
@@ -744,14 +747,17 @@ PanelWindow {
                                 NetworkHashText{width:parent.width;text:"SAVED PROFILES";font.pixelSize:10;color:Colors.cyan}
                                 NetworkHashText{width:parent.width;visible:!!root.extraReceipt&&!root.extraReceipt.savedProfiles.length;text:"NO MATCHING SAVED PROFILES";font.pixelSize:10;color:Colors.white}
                                 Repeater{model:root.extraReceipt?.savedProfiles??[]
-                                    NetworkHashText{required property var modelData;required property int index;objectName:"networkExtraProfile_"+index;width:parent.width;literalText:true;text:modelData.name+" // "+modelData.nativeType.toUpperCase()+" // "+(modelData.active?"ACTIVE CONNECTION":"SAVED");font.pixelSize:11;color:Colors.white;wrapMode:Text.Wrap;textFormat:Text.PlainText}
+                                    Row{required property var modelData;required property int index;width:parent.width;spacing:4
+                                        NetworkHashText{objectName:"networkExtraProfile_"+parent.index;width:Math.max(40,parent.width-(gear.visible?gear.width+4:0));literalText:true;text:parent.modelData.name+" // "+parent.modelData.nativeType.toUpperCase()+" // "+(parent.modelData.active?"ACTIVE CONNECTION":"SAVED");font.pixelSize:11;color:Colors.white;wrapMode:Text.Wrap;textFormat:Text.PlainText}
+                                        ModeButton{id:gear;objectName:"networkExtraProfileGear_"+parent.index;width:28;height:28;visible:root.canEditExtraProfile(parent.modelData);interactive:visible&&!profiles.busy;textOnly:true;bordered:true;labelText:"⚙";labelFontSize:14;idlePrimaryColor:Colors.yellow;Accessible.name:"Edit exact saved profile "+parent.modelData.name;onTriggered:root.openExtraProfile(parent.modelData)}
+                                    }
                                 }
                             }
                         }
                         NeonScrollBar{id:extraBar;flickable:extraView;geometryHost:listHost;visible:extraView.visible&&extraView.contentHeight>extraView.height}
                         Loader{
-                            anchors.fill:parent;active:root.menuOpen&&root.savedProfilesMode&&!root.extraType
-                            sourceComponent:NetworkSavedProfilePane{owner:profiles;profileType:root.selectedMode;context:root.profileContext;observedWifiNetwork:root.networkSource.wifiObservedActive;observedBluetoothDevices:root.bluetoothRows;onLeave:{root.savedProfilesMode=false;root.profileContext=null;}}
+                            anchors.fill:parent;active:root.menuOpen&&root.savedProfilesMode&&(!root.extraType||root.extraProfileEditable)
+                            sourceComponent:NetworkSavedProfilePane{owner:profiles;profileType:root.selectedMode;context:root.profileContext;observedWifiNetwork:root.networkSource.wifiObservedActive;observedBluetoothDevices:root.bluetoothRows;onLeave:{root.savedProfilesMode=false;root.profileContext=null;if(root.extraProfileEditable)Qt.callLater(()=>root.refreshExtraType());}}
                         }
                         NeonScrollBar{id:rail;flickable:devices;geometryHost:listHost;accountForContentOrigin:true;visible:devices.visible&&devices.contentHeight>devices.height}
                         NetworkHashText{
@@ -765,13 +771,13 @@ PanelWindow {
                                     spacing:3
                         NetworkHashText{
                             objectName:"networkActionNotice"
-                            width:parent.width;text:root.extraType?"INVENTORY ONLY // NO CONNECTION CHANGES":root.actionNotice||(root.selectedMode==="wifi"&&root.wifiActions?.status?root.wifiActions.status:"")|| (root.selectedMode==="bluetooth"?"ONLY ALREADY-PAIRED DEVICES CAN CONNECT HERE.":"SELECT A NETWORK FOR INFORMATION. CONNECT AND FORGET ARE SEPARATE ACTIONS.")
+                            width:parent.width;text:root.extraType?(root.extraProfileEditable?"PROFILE SETTINGS APPLY NEXT CONNECTION // NO ACTIVATION":"INVENTORY ONLY // NO CONNECTION CHANGES"):root.actionNotice||(root.selectedMode==="wifi"&&root.wifiActions?.status?root.wifiActions.status:"")|| (root.selectedMode==="bluetooth"?"ONLY ALREADY-PAIRED DEVICES CAN CONNECT HERE.":"SELECT A NETWORK FOR INFORMATION. CONNECT AND FORGET ARE SEPARATE ACTIONS.")
                             font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap;elide:Text.ElideRight
                         }
-                        ModeButton{objectName:"networkExtraRefresh";width:parent.width;height:30;visible:root.extraType;textOnly:true;bordered:true;labelText:"REFRESH";labelFontSize:10;interactive:!profiles.busy;onTriggered:root.refreshExtraType()}
+                        ModeButton{objectName:"networkExtraRefresh";width:parent.width;height:30;visible:root.extraType&&!root.savedProfilesMode;textOnly:true;bordered:true;labelText:"REFRESH";labelFontSize:10;interactive:!profiles.busy;onTriggered:root.refreshExtraType()}
                         ModeButton{
                             objectName:"networkSavedProfiles"
-                            width:parent.width;height:30;visible:root.selectedMode!=="bluetooth"&&!root.savedProfilesMode&&!root.extraType
+                            width:parent.width;height:30;visible:root.selectedMode!=="bluetooth"&&!root.savedProfilesMode&&(!root.extraType||root.extraProfileEditable)
                             textOnly:true;bordered:true;labelText:"SAVED PROFILES";labelFontSize:10
                             interactive:!profiles.busy&&!root.wifiActions?.needsPassword
                             onTriggered:{root.clearBurn();root.profileContext=null;root.savedProfilesMode=true;}

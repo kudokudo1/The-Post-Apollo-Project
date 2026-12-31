@@ -107,7 +107,7 @@ ShellRoot{
         }
         if(h.step===9){
             const d=h.get("networkExtraDevice_0");if(!d)return;
-            if(!h.check(window.selectedMode==="infiniband"&&d.text==="fixture-ib // OBSERVED"&&!h.get("networkSavedProfiles").visible&&h.extraReads===1&&h.click(h.get("networkMode_mobile")),"exact InfiniBand observation, no edit affordance"))return;
+            if(!h.check(window.selectedMode==="infiniband"&&d.text==="fixture-ib // OBSERVED"&&h.get("networkSavedProfiles").visible&&h.extraReads===1&&h.click(h.get("networkMode_mobile")),"exact InfiniBand observation, saved profile gear available"))return;
             h.step=10;return;
         }
         if(h.step===10){

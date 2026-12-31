@@ -25,6 +25,7 @@ PanelWindow {
     readonly property real availableHeight:Math.max(1,(screen?.height??1080)-respectedTopReservation)
     readonly property alias placementOwner:placement
     property string selectedMode:"wifi"
+    readonly property var wifiActions:networkSource.wifiActions??null
     property string actionNotice:""
     property int viewEpoch:0
     property int editorRequestEpoch:-1
@@ -67,6 +68,7 @@ PanelWindow {
         if(!menuOpen||!row||!rows.includes(row))return false;
         if(selectedMode==="wifi"){
             if(!networkSource.requestWifiNetwork(row))return false;
+            if(wifiActions){actionNotice="";return true;}
         }else if(selectedMode==="bluetooth"){
             if(!adapter?.enabled||row.paired!==true||row.blocked===true||row.pairing===true)return false;
             const method=row.connected===true?"disconnect":"connect";
@@ -123,7 +125,7 @@ PanelWindow {
         onManagedGeometrySaveRequested:replace=>placement.save(replace)
         currentSize:"fixed";sizeOptions:[{id:"fixed",label:"FIXED"}]
         onManagedCloseRequested:root.menuOpen=false
-        Keys.onEscapePressed:event=>{if(!frame.dismissMenus())root.menuOpen=false;event.accepted=true;}
+        Keys.onEscapePressed:event=>{if(root.wifiActions?.needsPassword)root.wifiActions.cancelPassword();else if(!frame.dismissMenus())root.menuOpen=false;event.accepted=true;}
         managedBody:Component{
             Row{
                 anchors.fill:parent;spacing:7
@@ -157,12 +159,12 @@ PanelWindow {
                             text:root.currentLabel;elide:Text.ElideRight
                         }
                         GohuText{
-                            objectName:"networkModeStatus";width:parent.width;font.pixelSize:11;color:Colors.white
+                            objectName:"networkModeStatus";width:parent.width;font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText
                             text:root.selectedMode==="wifi"?
-                                (!root.networkSource.wifiObservedDevice?"NO WI-FI ADAPTER OBSERVED":!root.networkSource.wifiObservedEnabled?"WI-FI DISABLED":root.networkSource.wifiObservedActive?"CONNECTED // "+String(root.networkSource.wifiObservedActive.name||"UNKNOWN"):"NO ACTIVE WI-FI NETWORK"):
+                                (!root.networkSource.wifiObservedDevice?"NO WI-FI ADAPTER OBSERVED":!root.networkSource.wifiObservedEnabled?"WI-FI DISABLED":root.networkSource.wifiObservedActive?"CONNECTED // "+ReadPolicy.safeObservedName(root.networkSource.wifiObservedActive.name,"UNKNOWN"):"NO ACTIVE WI-FI NETWORK"):
                                 root.selectedMode==="ethernet"?
                                 (root.networkSource.ethernetSampleKnown?(root.networkSource.ethernetObservedName?root.networkSource.ethernetObservedName+" // "+(root.networkSource.ethernetObservedConnected?"LINK UP":"LINK DOWN"):"NO WIRED INTERFACE OBSERVED"):"WIRED LINK SAMPLE UNAVAILABLE"):
-                                (!root.adapter?"NO BLUETOOTH ADAPTER OBSERVED":String(root.adapter.name||"BLUETOOTH")+" // "+(root.adapter.enabled?"ENABLED":"DISABLED"))
+                                (!root.adapter?"NO BLUETOOTH ADAPTER OBSERVED":ReadPolicy.safeObservedName(root.adapter.name,"BLUETOOTH")+" // "+(root.adapter.enabled?"ENABLED":"DISABLED"))
                             elide:Text.ElideRight
                         }
                         GohuText{
@@ -170,6 +172,24 @@ PanelWindow {
                             text:root.selectedMode==="wifi"?"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,!!root.networkSource.wifiObservedActive):root.selectedMode==="ethernet"?"LINK "+ReadPolicy.speedLabel(root.networkSource.ethernetObservedMbps,root.networkSource.ethernetSampleKnown&&root.networkSource.ethernetObservedConnected):"PAIRING / DISCOVERY NOT STARTED BY THIS VIEW"
                             elide:Text.ElideRight
                         }
+                        Row{
+                            width:parent.width;height:visible?28:0;visible:root.selectedMode==="wifi"&&!!root.wifiActions;spacing:4
+                            ModeButton{
+                                objectName:"networkWifiScan";width:(parent.width-4)/2;height:parent.height;textOnly:true;bordered:true;labelFontSize:9
+                                labelText:root.wifiActions?.scanActive?"STOP SCAN":"SCAN NETWORKS"
+                                interactive:root.wifiActions?.scanActive||root.wifiActions?.scanAvailable===true
+                                opacity:interactive?1:.45;selected:root.wifiActions?.scanActive===true
+                                onTriggered:{root.actionNotice="";if(root.wifiActions.scanActive)root.wifiActions.stopScan();else root.wifiActions.requestScan()}
+                            }
+                            ModeButton{
+                                objectName:"networkWifiRadio";width:(parent.width-4)/2;height:parent.height;textOnly:true;bordered:true;labelFontSize:9
+                                labelText:root.wifiActions?.hardwareEnabled?(root.wifiActions.radioEnabled?"TURN WI-FI OFF":"TURN WI-FI ON"):"WI-FI HARDWARE BLOCKED"
+                                interactive:root.wifiActions?.radioAvailable===true;opacity:interactive?1:.45
+                                onTriggered:{root.actionNotice="";root.wifiActions.requestRadio(!root.wifiActions.radioEnabled)}
+                            }
+                        }
+                        GohuText{width:parent.width;visible:root.selectedMode==="wifi"&&!!root.wifiActions&&(!!root.wifiActions.scanNotice||!!root.wifiActions.radioNotice)
+                            text:[root.wifiActions?.scanNotice,root.wifiActions?.radioNotice].filter(s=>!!s).join(" // ");font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
                         Rectangle{width:parent.width;height:1;color:Colors.cyan;opacity:.55}
                     }
                     Item{
@@ -179,6 +199,7 @@ PanelWindow {
                             id:devices;objectName:"networkDeviceList";anchors.fill:parent;anchors.rightMargin:rail.visible?rail.reservedExtent:0
                             clip:true;spacing:3;boundsBehavior:Flickable.StopAtBounds
                             model:root.rows
+                            visible:!(root.selectedMode==="wifi"&&root.wifiActions?.needsPassword)
                             delegate:Rectangle{
                                 id:entry
                                 required property var modelData
@@ -188,15 +209,16 @@ PanelWindow {
                                 readonly property bool wifi:root.selectedMode==="wifi"
                                 readonly property bool bt:root.selectedMode==="bluetooth"
                                 readonly property bool actionAvailable:wifi?
-                                    root.networkSource.wifiObservedEnabled&&(modelData.known===true||modelData.connected===true)&&modelData.stateChanging!==true:
+                                    (root.wifiActions?root.wifiActions.canRequest(modelData):root.networkSource.wifiObservedEnabled&&(modelData.known===true||modelData.connected===true)&&modelData.stateChanging!==true):
                                     bt&&root.adapter?.enabled&&modelData.paired===true&&modelData.blocked!==true&&modelData.pairing!==true
                                 Column{
                                     anchors{left:parent.left;leftMargin:6;right:action.visible?action.left:parent.right;rightMargin:5;verticalCenter:parent.verticalCenter}
                                     spacing:2
-                                    GohuText{width:parent.width;font.pixelSize:11;color:entry.modelData.connected===true?Colors.omnitrix:Colors.white;text:String(entry.modelData.name||"UNNAMED DEVICE");elide:Text.ElideRight}
+                                    GohuText{objectName:"networkDeviceName_"+entry.index;width:parent.width;font.pixelSize:11;color:entry.modelData.connected===true?Colors.omnitrix:Colors.white;text:ReadPolicy.safeObservedName(entry.modelData.name);textFormat:Text.PlainText;elide:Text.ElideRight}
                                     GohuText{
                                         width:parent.width;font.pixelSize:9;color:Colors.cyan
                                         text:(entry.modelData.connected===true?"CONNECTED":entry.wifi?(entry.modelData.known===true?"SAVED":"PROFILE NOT SAVED"):entry.bt?(entry.modelData.paired===true?"PAIRED":"NOT PAIRED"):"NOT CONNECTED")
+                                            +(entry.wifi&&root.wifiActions?"  •  "+root.wifiActions.securityLabel(entry.modelData):"")
                                             +(entry.wifi?"  •  SIGNAL "+(ReadPolicy.signalPercent(entry.modelData.signalStrength)>=0?ReadPolicy.signalPercent(entry.modelData.signalStrength)+"%":"--"):"")
                                         elide:Text.ElideRight
                                     }
@@ -211,17 +233,22 @@ PanelWindow {
                                     textOnly:true;bordered:true;labelFontSize:9
                                     labelText:entry.modelData.connected===true?"DISCONNECT":"CONNECT"
                                     activeFocusOnTab:visible&&interactive
-                                    Accessible.name:labelText+" "+String(entry.modelData.name||"device")
+                                    Accessible.name:labelText+" "+ReadPolicy.safeObservedName(entry.modelData.name,"device")
                                     onTriggered:root.connectionAction(entry.modelData)
                                     Keys.onReturnPressed:if(interactive)root.connectionAction(entry.modelData)
                                     Keys.onSpacePressed:if(interactive)root.connectionAction(entry.modelData)
                                 }
                             }
                         }
-                        NeonScrollBar{id:rail;flickable:devices;geometryHost:listHost;accountForContentOrigin:true;visible:devices.contentHeight>devices.height}
+                        Loader{
+                            anchors.fill:parent
+                            active:root.selectedMode==="wifi"&&root.wifiActions?.needsPassword===true
+                            sourceComponent:NetworkWifiPasswordPane{actionOwner:root.wifiActions}
+                        }
+                        NeonScrollBar{id:rail;flickable:devices;geometryHost:listHost;accountForContentOrigin:true;visible:devices.visible&&devices.contentHeight>devices.height}
                         GohuText{
-                            anchors.fill:parent;visible:devices.count===0;verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.Wrap
-                            text:root.selectedMode==="wifi"?"NO OBSERVED NETWORKS\nMANAGE CONNECTIONS TO CONFIGURE A PROFILE":root.selectedMode==="ethernet"?"NO WIRED DEVICES REPORTED":"NO BLUETOOTH DEVICES REPORTED"
+                            anchors.fill:parent;visible:devices.visible&&devices.count===0;verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.Wrap
+                            text:root.selectedMode==="wifi"?"NO OBSERVED NETWORKS\nSCAN TO DISCOVER NEARBY WI-FI":root.selectedMode==="ethernet"?"NO WIRED DEVICES REPORTED":"NO BLUETOOTH DEVICES REPORTED"
                             font.pixelSize:10;color:Colors.white
                         }
                     }
@@ -230,7 +257,7 @@ PanelWindow {
                                     spacing:3
                         GohuText{
                             objectName:"networkActionNotice"
-                            width:parent.width;text:root.actionNotice|| (root.selectedMode==="bluetooth"?"ONLY ALREADY-PAIRED DEVICES CAN CONNECT HERE.":"NEW OR UNSAVED NETWORKS USE THE EXISTING CONNECTION EDITOR.")
+                            width:parent.width;text:root.actionNotice||(root.selectedMode==="wifi"&&root.wifiActions?.status?root.wifiActions.status:"")|| (root.selectedMode==="bluetooth"?"ONLY ALREADY-PAIRED DEVICES CAN CONNECT HERE.":"PERSONAL / OPEN WI-FI JOIN HERE. ADVANCED PROFILES USE MANAGE CONNECTIONS.")
                             font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap;elide:Text.ElideRight
                         }
                         ModeButton{

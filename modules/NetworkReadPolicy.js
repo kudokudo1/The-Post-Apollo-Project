@@ -49,3 +49,10 @@ function preferredDevice(devices,type) {
         !!device.networks?.values?.some(network=>network && network.connected===true))
         || candidates[0] || null;
 }
+
+// Nearby names are external data, not rich text or directional controls.
+// Never normalize the actual identity used by NetworkManager actions.
+function safeObservedName(value, fallback="UNNAMED DEVICE") {
+    const name=typeof value==="string"?value:"";
+    return name.length?name.slice(0,256).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,"\ufffd"):fallback;
+}

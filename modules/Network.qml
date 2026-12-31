@@ -60,16 +60,15 @@ DockButton {
         stdout:StdioCollector{onStreamFinished:{networkDock.editorReceipt=text;networkDock.editorOutputSeen=true;networkDock.settleConnectionEditor();}}
         onExited:(code,status)=>{networkDock.editorExitOk=code===0&&status===0;networkDock.editorExitSeen=true;networkDock.settleConnectionEditor();}
     }
-    function requestWifiNetwork(network){
-        // Act only on the exact still-observed saved or active Wi-Fi object.
-        // Unlisted/unsaved profiles retain the existing editor workflow.
-        if(!menuOpen||!wifiObservedEnabled||!network||!wifiObservedNetworks.includes(network)
-            ||network.stateChanging===true||!(network.known===true||network.connected===true))return false;
-        const method=network.connected===true?"disconnect":"connect";
-        if(typeof network[method]!=="function")return false;
-        network[method]();
-        return true;
+    readonly property alias wifiActions:wifiOwner
+    NetworkWifiActions {
+        id:wifiOwner
+        backend:Networking
+        device:networkDock.wifiObservedDevice
+        networks:networkDock.wifiObservedNetworks
+        contextActive:networkDock.menuOpen&&networkDock.networkWindow?.selectedMode==="wifi"
     }
+    function requestWifiNetwork(network){return wifiOwner.request(network)}
     // Semantic border // follows the live Wi-Fi tier color
     borderEnabled: true
     normalBorderColor: Colors.white

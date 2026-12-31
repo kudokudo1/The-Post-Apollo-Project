@@ -117,7 +117,7 @@ console.log("SOUL_PANE_GROUP_POLICY_PASS exact contiguous same-rail member ident
 const v3=asV5(defaults);v3.version=3;delete v3.snapRail;delete v3.snapGrid;v3.visibility["upper-2"]=false;assert.deepEqual(p.normalize(v3),defaults);
 const customHidden=clone(v3);customHidden.extents["upper-2"]=40;assert.equal(p.normalize(customHidden).visibility["upper-2"],false);const savedHidden=clone(defaults);savedHidden.visibility["upper-2"]=false;assert.deepEqual(p.normalize(savedHidden),savedHidden);
 const snapping=clone(defaults);snapping.snapRail.history=75;snapping.snapGrid.mode=2;snapping.snapGrid.parallel={angle:45,spacing:22};assert.deepEqual(p.decode(p.encode(snapping)),snapping);
-for(const mutate of [v=>v.snapGrid.mode=11,v=>v.snapGrid.parallel.angle=180,v=>v.snapGrid.hash.x=-1000001,v=>v.snapGrid.radial.step=0,v=>v.snapRail.history=5,v=>v.snapGrid.fake=true]){const t=clone(snapping);mutate(t);assert.equal(p.normalize(t),null);}
+for(const mutate of [v=>v.snapGrid.mode=12,v=>v.snapGrid.parallel.angle=180,v=>v.snapGrid.hash.x=-1000001,v=>v.snapGrid.radial.step=0,v=>v.snapRail.history=5,v=>v.snapGrid.fake=true]){const t=clone(snapping);mutate(t);assert.equal(p.normalize(t),null);}
 console.log("SOUL_SNAP_LAYOUT_POLICY_PASS one-time old default rail enable, explicit hidden preserved, exact typed dividers/grid config");
 
 const old4=asV5(defaults);old4.version=4;delete old4.snapGrid.circle;delete old4.snapGrid.arc;delete old4.snapGrid.perspective;delete old4.snapGrid.room;old4.snapGrid.mode=4;const migrated4=p.normalize(old4);assert.equal(migrated4.version,6);assert.equal(migrated4.snapGrid.mode,4);assert.deepEqual(migrated4.snapGrid.radial,old4.snapGrid.radial);
@@ -187,3 +187,4 @@ const prior3d=clone(defaults);delete prior3d.snapGrid.perspective3d;prior3d.snap
 const rigs=clone(defaults);rigs.snapGrid.mode=10;rigs.snapGrid.perspective3d={activeId:2,nextId:3,rigs:[p.defaultPerspectiveRig(),{...p.defaultPerspectiveRig(2),yaw:-20,pitch:18,roll:60,fov:72,x:-.1,y:1.1,yz:true}]};assert.deepEqual(p.decode(p.encode(rigs)),rigs);
 for(const mutate of [v=>v.snapGrid.perspective3d.activeId=9,v=>v.snapGrid.perspective3d.rigs[1].yaw=181,v=>Object.assign(v.snapGrid.perspective3d.rigs[1],{xy:false,xz:false,yz:false}),v=>v.snapGrid.perspective3d.rigs[1].id=1]){const t=clone(rigs);mutate(t);assert.equal(p.normalize(t),null);}
 console.log("SOUL_3D_PERSPECTIVE_POLICY_PASS");
+const classic=clone(rigs);classic.snapGrid.mode=11;assert.deepEqual(p.decode(p.encode(classic)),classic);

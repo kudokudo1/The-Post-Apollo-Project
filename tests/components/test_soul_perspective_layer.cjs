@@ -1,0 +1,12 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const load=(name,ctx)=>vm.runInContext(fs.readFileSync(path.join(__dirname,"../../widgets",name),"utf8").replace(/^\.(pragma|import).*$/gm,""),ctx);
+const snap=vm.createContext({});load("SoulSnapGeometry.js",snap);
+const p=vm.createContext({Snap:snap});load("SoulPerspectiveLayerPolicy.js",p);
+const stage=p.stage(),box=p.box("layer-1"),layers=[{id:"layer-1",storageType:"perspective3d",content:[],perspective3d:stage},{id:"layer-2",storageType:"perspective3d",content:[],perspective3d:box}];
+assert(p.validBoard(layers));assert(!p.validBoard([layers[1]]));assert(!p.validBoard([layers[0],{...layers[1],content:[{}]}]));
+const g=p.geometry(box,stage,400,320);assert.equal(g.edges.length,12);assert.equal(p.geometry(stage,stage,400,320).ground.length,16);
+const moved=p.drag(box,stage,400,320,20,14,"move");assert(moved.x!==0&&moved.z!==0);assert.equal(moved.width,100);
+const enlarged=p.drag(box,stage,400,320,20,14,"rb");assert(enlarged.width>100&&enlarged.height>100&&enlarged.depth>100);
+const shifted=p.drag(stage,stage,400,320,20,14,"move");assert.equal(shifted.x,.55);assert.notDeepEqual(p.geometry(box,shifted,400,320).edges,g.edges);
+assert.equal(p.geometry(stage,{...stage,yaw:400},400,320),null);
+console.log("SOUL_PERSPECTIVE_LAYER_POLICY_PASS");

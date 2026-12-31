@@ -8,11 +8,11 @@ on:
       - 'widgets/NetworkSavedProfileOwner.qml'
       - 'tests/network/test_bridge_profile.py'
       - 'scripts/network/wifi_profiles.py'
-      - 'widgets/NetworkInfinibandSettings.qml'
+      - 'widgets/NetworkBridgeSettings.qml'
       - 'widgets/NetworkSavedProfilePane.qml'
       - 'widgets/NetworkW.qml'
       - 'tests/network/test_bridge_profile_wire.py'
-      - 'tests/fixtures/NetworkInfinibandSettingsNative.qml'
+      - 'tests/fixtures/NetworkBridgeSettingsNative.qml'
       - '.github/workflows/network-bridge-settings-native.yml'
 permissions:
   contents: read
@@ -55,6 +55,6 @@ jobs:
             sleep .25
           done
           [ -n "$socket" ] || { cat "$work/sway.log"; exit 1; }
-          cp tests/fixtures/NetworkInfinibandSettingsNative.qml "$fixture"
+          cp tests/fixtures/NetworkBridgeSettingsNative.qml "$fixture"
           env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" POST_APOLLO_NETWORK_POLL_PAUSED=1 PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=${{ matrix.backend }} LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 65s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/native.log"
           grep -q NETWORK_BRIDGE_UI_PASS "$work/native.log"

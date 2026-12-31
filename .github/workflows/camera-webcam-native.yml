@@ -5,6 +5,8 @@ on:
       - 'scripts/camera/**'
       - 'widgets/CameraW.qml'
       - 'widgets/CameraWebcamPane.qml'
+      - 'widgets/CameraMagickPane.qml'
+      - 'widgets/CameraMachinePane.qml'
       - 'widgets/CameraSettingsPopup.qml'
       - 'components/SoulPopup.qml'
       - 'tests/camera/**'

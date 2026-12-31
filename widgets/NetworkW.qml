@@ -11,6 +11,8 @@ import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 import "../services/hub/ApolloHubTimePolicy.js" as LocalTime
 import "NetworkRailPolicy.js" as RailPolicy
 import "NetworkFavoritePolicy.js" as FavoritePolicy
+import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
+import "../components/WidgetContentSpatialPolicy.js" as Spatial
 import qs.services.favorites
 
 // Canonical Network window. All Wi-Fi/Ethernet observations and network
@@ -451,6 +453,31 @@ PanelWindow {
     visible:true;focusable:menuOpen&&!vpnEditor.busy
     WlrLayershell.keyboardFocus:menuOpen&&!vpnEditor.busy?WlrKeyboardFocus.OnDemand:WlrKeyboardFocus.None
     mask:Region{x:frame.x;y:frame.y;width:menuOpen&&!vpnEditor.busy?frame.width:0;height:menuOpen&&!vpnEditor.busy?frame.height:0}
+    // Syntagma: Tab main modes, Shift/Ctrl horizontal submodes,
+    // bare arrows/HJKL content. This is window-local and never steals
+    // native text, selector, drag or contextual-menu ownership.
+    property var keyboardBody:null
+    readonly property bool standardNavigationAvailable:menuOpen&&!vpnEditor.busy&&!frame.managedContextualMenuOpen&&!frame.managedManagementOpen
+        && !!keyboardBody && !!frame.Window.window?.activeFocusItem
+        && !MenuFocus.protectedFocus(frame.Window.window.activeFocusItem)
+        && !wifiActions?.needsPassword && !wifiActions?.needsEnterprise
+    // Window-local shortcuts claim Tab before generic Qt focus traversal.
+    Shortcut{sequence:"Tab";context:Qt.WindowShortcut;enabled:root.standardNavigationAvailable;onActivated:root.keyboardBody.cycleMain(1)}
+    Shortcut{sequence:"Shift+Tab";context:Qt.WindowShortcut;enabled:root.standardNavigationAvailable;onActivated:root.keyboardBody.cycleMain(-1)}
+    function handleStandardKey(key,modifiers){
+        if(!standardNavigationAvailable)return false;
+        if(key===Qt.Key_Backtab&&(modifiers===Qt.NoModifier||modifiers===Qt.ShiftModifier)||key===Qt.Key_Tab&&modifiers===Qt.ShiftModifier){keyboardBody.cycleMain(-1);return true;}
+        if(key===Qt.Key_Tab&&modifiers===Qt.NoModifier){keyboardBody.cycleMain(1);return true;}
+        if(key===Qt.Key_Left||key===Qt.Key_Right){
+            if(modifiers===Qt.ShiftModifier&&keyboardBody.topTabs){keyboardBody.cycleSub(key===Qt.Key_Left?-1:1,true);return true;}
+            if(modifiers===Qt.ControlModifier&&keyboardBody.bottomTabs){keyboardBody.cycleSub(key===Qt.Key_Left?-1:1,false);return true;}
+        }
+        if(modifiers!==Qt.NoModifier)return false;
+        if((key===Qt.Key_Return||key===Qt.Key_Enter)&&keyboardBody.canActivate){keyboardBody.activateCursor();return true;}
+        const direction=Spatial.directionForKey(key);
+        if(direction&&keyboardBody.canMove){keyboardBody.moveKey(direction[0],direction[1]);return true;}
+        return false;
+    }
     WindowPanelFrame{
         id:frame;objectName:"networkWindowFrame"
         anchors.fill:parent;anchors.margins:root.gutter
@@ -488,10 +515,91 @@ PanelWindow {
         onManagedResizeProgressRequested:tick=>root.requestSizeTick(tick)
         onManagedSizeRequested:level=>root.requestChassisLevel(level)
         onManagedCloseRequested:root.menuOpen=false
+        Keys.onPressed:event=>{if(root.handleStandardKey(event.key,event.modifiers))event.accepted=true}
         Keys.onEscapePressed:event=>{if(root.wifiActions?.needsPassword)root.wifiActions.cancelPassword();else if(root.wifiActions?.needsEnterprise)root.wifiActions.cancelEnterprise();else if(root.savedProfilesMode&&!profiles.busy){root.savedProfilesMode=false;root.creationMode=false;if(root.lastUsedMode){root.profileContext=null;root.recentGearType="";extraRefreshTimer.restart();}}else if(!frame.dismissMenus())root.menuOpen=false;event.accepted=true;}
         managedBody:Component{
             Row{
+                id:keyboardBody;objectName:"networkKeyboardBody"
                 anchors.fill:parent;spacing:7
+                Component.onCompleted:root.keyboardBody=keyboardBody
+                Component.onDestruction:if(root.keyboardBody===keyboardBody)root.keyboardBody=null
+                property string zone:"content"
+                property string railCursor:""
+                property int deviceCursor:-1
+                property var deviceCursorHolder:null
+                property int extraCursor:-1
+                readonly property bool topTabs:root.lastUsedMode&&!root.savedProfilesMode||!!savedPaneLoader.item?.navigationTabs
+                readonly property bool bottomTabs:false // Network currently has no bottom submode rail.
+                readonly property bool canMove:zone==="rail"||devices.visible||extraView.visible||!!savedPaneLoader.item?.navigationList
+                readonly property bool canActivate:zone==="rail"&&!!railCursor||devices.visible&&deviceCursor>=0||extraView.visible&&extraCursor>=0||!!savedPaneLoader.item?.navigationSelection
+                function resetCursor(){zone="content";railCursor="";deviceCursor=-1;deviceCursorHolder=null;extraCursor=-1;frame.forceActiveFocus();}
+                Connections{target:root;function onSelectedModeChanged(){keyboardBody.resetCursor()}function onSavedProfilesModeChanged(){keyboardBody.resetCursor()}function onMemoryTabChanged(){keyboardBody.extraCursor=-1;}}
+                function actualRail(){return [{id:"last-used",kind:"mode",item:memoryButton}].concat(root.railRows.map((row,i)=>({id:row.id,kind:row.kind,item:railRepeater.itemAt(i)?.item})),[{id:"settings",kind:"mode",item:settingsButton}]).filter(r=>r.item?.visible);}
+                function cycleMain(delta){
+                    const rows=actualRail().filter(r=>r.kind==="mode"),i=rows.findIndex(r=>r.id===root.selectedMode);
+                    if(!rows.length)return;
+                    const r=rows[(Math.max(0,i)+delta+rows.length)%rows.length];
+                    if(root.selectMode(r.id)){resetCursor();if(r.id!=="last-used"&&r.id!=="settings")modeRailView.reveal(r.item);}
+                }
+                function cycleSub(delta,top){
+                    if(!top)return;
+                    if(savedPaneLoader.item?.navigationTabs){savedPaneLoader.item.cycleNavigationTab(delta);return;}
+                    if(root.lastUsedMode&&!root.savedProfilesMode)root.setMemoryTab(root.memoryTab==="history"?"favorites":"history");
+                }
+                function findNamed(node,name){if(!node)return null;if(node.objectName===name&&node.visible)return node;for(const child of node.children??[]){const item=findNamed(child,name);if(item)return item;}return null;}
+                function focusRail(id){
+                    const r=actualRail().find(row=>row.id===id);if(!r)return false;
+                    zone="rail";railCursor=id;deviceCursor=-1;deviceCursorHolder=null;extraCursor=-1;
+                    if(id!=="last-used"&&id!=="settings")modeRailView.reveal(r.item);
+                    r.item.forceActiveFocus();return true;
+                }
+                function resolveDeviceCursor(){
+                    if(!deviceCursorHolder)return -1;
+                    for(let i=0;i<visibleRows.count;i++)if(visibleRows.get(i).holder===deviceCursorHolder&&!deviceCursorHolder.retiring)return i;
+                    deviceCursor=-1;deviceCursorHolder=null;return -1;
+                }
+                function focusDevice(index){
+                    if(!devices.visible||!devices.count)return;
+                    zone="content";deviceCursor=Math.max(0,Math.min(devices.count-1,index));
+                    frame.forceActiveFocus();devices.currentIndex=deviceCursor;devices.positionViewAtIndex(deviceCursor,ListView.Contain);
+                    const receipt=visibleRows.get(deviceCursor)?.holder;deviceCursorHolder=receipt;
+                    Qt.callLater(()=>{if(zone!=="content"||!devices.visible||deviceCursor<0||deviceCursor>=visibleRows.count||visibleRows.get(deviceCursor)?.holder!==receipt||receipt?.retiring)return;
+                        devices.itemAtIndex(deviceCursor)?.keyboardFace?.forceActiveFocus();});
+                }
+                function focusExtra(index){
+                    const rows=root.displayExtraProfiles;if(!extraView.visible||!rows.length)return;
+                    zone="content";extraCursor=Math.max(0,Math.min(rows.length-1,index));
+                    const item=findNamed(extraView,"networkExtraProfile_"+extraCursor);if(!item)return;
+                    const y=item.mapToItem(extraView.contentItem,0,0).y;
+                    extraView.contentY=Math.max(0,Math.min(Math.max(0,extraView.contentHeight-extraView.height),y<extraView.contentY?y:y+item.height>extraView.contentY+extraView.height?y+item.height-extraView.height:extraView.contentY));
+                    frame.forceActiveFocus();
+                }
+                function moveKey(dx,dy){
+                    if(zone==="rail"){
+                        if(dx>0){zone="content";railCursor="";frame.forceActiveFocus();if(devices.visible)focusDevice(0);else if(extraView.visible)focusExtra(0);else savedPaneLoader.item?.moveNavigationList(1);return;}
+                        if(dx<0){const r=actualRail().find(x=>x.id===railCursor&&x.kind==="folder");if(r?.item.expanded)root.toggleRailFolder(r.id,false);return;}
+                        const rows=actualRail(),i=rows.findIndex(r=>r.id===railCursor);if(rows.length)focusRail(rows[Math.max(0,Math.min(rows.length-1,i+dy))].id);return;
+                    }
+                    if(dx<0){focusRail(root.selectedMode);return;}
+                    if(devices.visible&&dy!==0){const i=resolveDeviceCursor();focusDevice(i<0?(dy<0?devices.count-1:0):i+dy);return;}
+                    if(extraView.visible&&dy!==0){focusExtra(extraCursor<0?(dy<0?root.displayExtraProfiles.length-1:0):extraCursor+dy);return;}
+                    if(savedPaneLoader.item?.navigationList&&dy!==0)savedPaneLoader.item.moveNavigationList(dy);
+                }
+                function activateCursor(){
+                    if(zone==="rail"){
+                        const r=actualRail().find(x=>x.id===railCursor);if(!r)return;
+                        if(r.kind==="folder"){root.toggleRailFolder(r.id,!r.item.expanded);Qt.callLater(()=>focusRail(r.id));}
+                        else if(root.selectMode(r.id))resetCursor();return;
+                    }
+                    if(devices.visible&&deviceCursor>=0&&deviceCursor<devices.count){
+                        const i=resolveDeviceCursor(),item=i>=0?devices.itemAtIndex(i):null;if(item&&!item.retiring&&item.holder===deviceCursorHolder&&item.keyboardFace?.activeFocus)root.selectObservation(item.modelData,item.target);return;
+                    }
+                    if(extraView.visible&&extraCursor>=0){
+                        const row=root.displayExtraProfiles[extraCursor];if(row&&!root.vpnMode&&!String(row.modeId??"").startsWith("vpn-")&&root.canEditExtraProfile(row))root.openExtraProfile(row);return;
+                    }
+                    savedPaneLoader.item?.activateNavigationList();
+                }
+
                 Item{
                     id:modeRail;objectName:"networkModeRail"
                     width:Math.max(72,Math.min(110,parent.width*.22))+(modeScroll.visible?modeScroll.reservedExtent:0);height:parent.height
@@ -556,7 +664,7 @@ PanelWindow {
                                 onTriggered:root.toggleRailFolder(railRow.modelData.id,!expanded)
                                 onWheel:event=>modeScroll.handleWheel(event)
                                 onActiveFocusChanged:if(activeFocus)modeRailView.reveal(folderButton)
-                                Keys.onReturnPressed:root.toggleRailFolder(railRow.modelData.id,!expanded)
+                                Keys.onReturnPressed:event=>{if(root.handleStandardKey(event.key,event.modifiers))event.accepted=true;else root.toggleRailFolder(railRow.modelData.id,!expanded)}
                                 Keys.onSpacePressed:root.toggleRailFolder(railRow.modelData.id,!expanded)
                             }}
                             Component{id:modeDelegate;TypeMode{modelData:railRow.modelData}}
@@ -719,7 +827,7 @@ PanelWindow {
                         anchors{left:parent.left;right:parent.right;top:summary.bottom;bottom:footer.top;topMargin:5;bottomMargin:5}
                         ListView{
                             id:devices;objectName:"networkDeviceList";anchors.fill:parent;anchors.rightMargin:rail.visible?rail.reservedExtent:0
-                            clip:true;spacing:3;boundsBehavior:Flickable.StopAtBounds
+                            clip:true;spacing:3;boundsBehavior:Flickable.StopAtBounds;keyNavigationEnabled:false
                             // Qt 6.11 can drain the reusable descriptor pool during a
                             // geometry polish while inner sampled effects still hold
                             // window-owned textures. Keep bounded visible delegates,
@@ -755,6 +863,7 @@ PanelWindow {
                                 required property int index
                                 objectName:"networkDeviceRow_"+index
                                 width:devices.width;height:42+passwordHeight+infoTopGap+infoHeight;color:rowFace.color;border.width:1;border.color:rowFace.border.color
+                                readonly property alias keyboardFace:rowFace
                                 readonly property bool emphasized:rowFace.pressed||rowFace.selected||rowFace.hovered
                                 function bodyInk(idle){return emphasized?rowFace.primaryColor:idle}
                                 readonly property real passwordHeight:passwordLoader.active?(passwordLoader.item?.implicitHeight??100):0
@@ -806,12 +915,14 @@ PanelWindow {
                                     idleFillColor:Colors.dark;idlePrimaryColor:entry.connectedWifi?entry.signalInk:entry.observation?.connected===true?Colors.omnitrix:entry.inactiveSavedWifi?Colors.blue:Colors.rose
                                     // Ordinary ModeButton owns the complete face, including the expanded information.
                                     // Connected strength is the idle rim/name identity, never an interaction-state override.
-                                    activeFocusOnTab:true;keyboardActive:activeFocus&&!pointerInside;keyboardSelected:activeFocus&&selected
+                                    activeFocusOnTab:true;keyboardActive:activeFocus&&(keyboardBody.deviceCursor===entry.index||!pointerInside);keyboardSelected:activeFocus&&(keyboardBody.deviceCursor===entry.index||selected)
                                     Accessible.name:"Connection information for "+ReadPolicy.safeObservedName(entry.observation?.name,"device")
                                     doubleClickEnabled:entry.wifi&&root.canOpenProfile(entry.target)&&!profiles.busy
-                                    onTriggered:root.selectObservation(entry.modelData,entry.target)
+                                    onTriggered:{keyboardBody.zone="content";keyboardBody.deviceCursor=entry.index;keyboardBody.deviceCursorHolder=entry.holder;root.selectObservation(entry.modelData,entry.target)}
                                     onDoubleTriggered:if(doubleClickEnabled&&root.openProfileContext(entry.target))root.clearInfo()
-                                    Keys.onReturnPressed:triggered();Keys.onSpacePressed:triggered()
+                                    Keys.onPressed:event=>{if(root.handleStandardKey(event.key,event.modifiers))event.accepted=true}
+                                    Keys.onReturnPressed:event=>{if(root.handleStandardKey(event.key,event.modifiers))event.accepted=true;else triggered()}
+                                    Keys.onSpacePressed:triggered()
                                 }
                                 NetworkFavoriteButton{id:favoriteButton;objectName:"networkDeviceFavorite_"+entry.index;z:3;anchors{left:parent.left;leftMargin:1;top:parent.top;topMargin:7} favoriteStore:root.favoriteStore;favoriteKey:entry.retiring?"":root.observationFavoriteKey(entry.target,entry.holder?.mode??"");motionActive:entry.inViewport&&!entry.retiring}
                                 Column{
@@ -976,7 +1087,8 @@ PanelWindow {
                                 Repeater{model:root.displayExtraProfiles
                                     Row{id:extraProfileRow;required property var modelData;required property int index;width:parent.width;spacing:2
                                         NetworkFavoriteButton{id:extraProfileFavorite;objectName:"networkExtraFavorite_"+extraProfileRow.index;favoriteStore:root.favoriteStore;favoriteKey:extraProfileRow.modelData.favoriteKey??root.profileFavoriteKey(extraProfileRow.modelData,root.extraReceipt?.savedProfiles);motionActive:extraView.visible&&extraProfileRow.y+extraProfileRow.height>extraView.contentY&&extraProfileRow.y<extraView.contentY+extraView.height}
-                                        NetworkHashText{objectName:"networkExtraProfile_"+parent.index;width:Math.max(0,parent.width-extraProfileFavorite.width-parent.spacing-12-(gear.visible?gear.width+parent.spacing:0));literalText:true;text:parent.modelData.name+(parent.modelData.unavailable?" // NOT CURRENTLY AVAILABLE":parent.modelData.observation?" // "+(parent.modelData.observed?"OBSERVED":"NOT CHECKED / NOT OBSERVED")+(parent.modelData.security?" // "+parent.modelData.security.toUpperCase():""):" // "+(root.lastUsedMode?root.recentTypeLabel(parent.modelData):parent.modelData.nativeType.toUpperCase())+" // "+(parent.modelData.active?"ACTIVE CONNECTION":"SAVED")+(root.lastUsedMode&&!root.favoritesMode?"\nLAST USED // "+root.recentTime(parent.modelData.timestamp):""));font.pixelSize:11;color:Colors.white;wrapMode:Text.Wrap;textFormat:Text.PlainText}
+                                        NetworkHashText{id:extraProfileLabel;objectName:"networkExtraProfile_"+parent.index;width:Math.max(0,parent.width-extraProfileFavorite.width-parent.spacing-12-(gear.visible?gear.width+parent.spacing:0));literalText:true;text:parent.modelData.name+(parent.modelData.unavailable?" // NOT CURRENTLY AVAILABLE":parent.modelData.observation?" // "+(parent.modelData.observed?"OBSERVED":"NOT CHECKED / NOT OBSERVED")+(parent.modelData.security?" // "+parent.modelData.security.toUpperCase():""):" // "+(root.lastUsedMode?root.recentTypeLabel(parent.modelData):parent.modelData.nativeType.toUpperCase())+" // "+(parent.modelData.active?"ACTIVE CONNECTION":"SAVED")+(root.lastUsedMode&&!root.favoritesMode?"\nLAST USED // "+root.recentTime(parent.modelData.timestamp):""));font.pixelSize:11;color:Colors.white;wrapMode:Text.Wrap;textFormat:Text.PlainText
+                                            Rectangle{anchors.fill:parent;visible:keyboardBody.zone==="content"&&keyboardBody.extraCursor===extraProfileRow.index;color:"transparent";border.width:1;border.color:Colors.orange;z:-1}}
                                         ModeButton{id:gear;objectName:"networkExtraProfileGear_"+parent.index;width:28;height:28;visible:root.canEditExtraProfile(parent.modelData);interactive:visible&&!profiles.busy;textOnly:true;bordered:true;labelText:"⚙";labelFontSize:14;idlePrimaryColor:Colors.yellow;Accessible.name:"Edit exact saved profile "+parent.modelData.name;onTriggered:root.openExtraProfile(parent.modelData)}
                                     }
                                 }
@@ -984,6 +1096,7 @@ PanelWindow {
                         }
                         NeonScrollBar{id:extraBar;objectName:"networkExtraScrollbar";flickable:extraView;geometryHost:listHost;geometryMode:"viewport";viewportHasEndpointClearance:true;x:extraView.x+extraView.width+(reservedExtent-width)/2;visible:extraView.visible&&extraView.contentHeight>extraView.height}
                         Loader{
+                            id:savedPaneLoader
                             anchors.fill:parent;active:root.menuOpen&&root.savedProfilesMode&&(!root.extraType||root.extraProfileEditable||root.lastUsedMode&&!!root.recentGearType)
                             sourceComponent:NetworkSavedProfilePane{owner:profiles;favoriteStore:root.favoriteStore;profileType:root.currentGearProfileType;context:root.profileContext;creatingProfile:root.creationMode;onCreated:row=>{root.creationMode=false;root.profileContext={ids:[row.id],title:row.name}};observedWifiNetwork:root.networkSource.wifiObservedActive;observedBluetoothDevices:root.bluetoothRows;onLeave:{root.savedProfilesMode=false;root.creationMode=false;root.profileContext=null;root.recentGearType="";if(root.extraProfileEditable||root.lastUsedMode)extraRefreshTimer.restart();}}
                         }

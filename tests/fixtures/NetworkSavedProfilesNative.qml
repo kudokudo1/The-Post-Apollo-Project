@@ -20,9 +20,9 @@ ShellRoot {
  if(r.action==="list"){h.lists++;done({ok:true,profiles:h.profile?[h.profile]:[],owner:":1.23",devices:[{path:"/org/freedesktop/NetworkManager/Devices/7",name:"fixture",ready:true,active:true}]});return}
  if(r.action==="create-hidden"){
  h.hiddenCreates++;h.secretWitness=r.password==="fixture-correct"&&r.ssid==="Hidden fixture"&&r.security==="wpa-psk"&&r.connect===true&&r.owner===":1.23"&&r.device==="/org/freedesktop/NetworkManager/Devices/7";
- h.profile={id:"02000000-0000-4000-8000-000000000002",version:"1",owner:":1.23",path:"/org/freedesktop/NetworkManager/Settings/42",name:"Hidden fixture",type:"wifi",ssid:"Hidden fixture",security:"wpa-psk",active:true,hidden:true,passwordEditable:true,autoconnect:true,priority:0,ipv4:{method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false,editable:true},ipv6:{method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false,editable:true}};
+ h.profile={id:"02000000-0000-4000-8000-000000000002",version:"1",owner:":1.23",path:"/org/freedesktop/NetworkManager/Settings/42",name:"Hidden fixture",type:"wifi",ssid:"Hidden fixture",security:"wpa-psk",active:true,hidden:true,passwordEditable:true,securityDetails:{wifi:{mode:"wpa-psk",editable:true,identity:""}},autoconnect:true,priority:0,ipv4:{method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false,editable:true},ipv6:{method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false,editable:true}};
  done({ok:true,profile:h.profile,notice:"CONNECTED // NETWORKMANAGER READBACK"});return}
- if(r.action==="password"&&r.id===h.profile.id&&r.version===h.profile.version&&r.password==="fixture-change"){
+ if(r.action==="wifi-security"&&r.id===h.profile.id&&r.version===h.profile.version&&r.draft.mode==="wpa-psk"&&r.draft.password==="fixture-change"){
  h.replacements++;h.profile=Object.assign({},h.profile,{version:"2"});done({ok:true,profile:h.profile,notice:"PASSWORD ACCEPTED"});return}
  if(r.action==="disconnect"&&r.id===h.profile.id&&r.version===h.profile.version&&r.confirmed){
  h.disconnects++;h.profile=Object.assign({},h.profile,{active:false});done({ok:true,profile:h.profile,notice:"DISCONNECTED"});return}
@@ -64,8 +64,9 @@ ShellRoot {
  if(h.phase===2){if(!h.check(h.click(h.get("networkProfileAutoconnect")),"real autoconnect click"))return;h.reveal(h.get("networkProfileSave"));h.phase++;return}
  if(h.phase===3){if(!h.check(h.click(h.get("networkProfileSave"))&&h.saves===1&&!h.profile.autoconnect&&h.profile.version==="43","exact versioned save receipt"))return;h.reveal(h.get("networkProfileDelete"));h.phase++;return}
  if(h.phase===4){if(!h.check(h.click(h.get("networkProfileDelete"))&&h.deletes===0,"first delete only confirms"))return;h.phase++;return}
- if(h.phase===5){if(!h.check(h.get("networkProfileDelete").labelText.includes("CONFIRM")&&h.click(h.get("networkProfileDelete"))&&h.deletes===1&&!h.profile,"second deliberate delete settles exact ID"))return;h.phase++;return}
- if(h.phase===6){if(!h.check(!h.get("networkProfileEditor")&&h.click(h.get("networkNewHiddenProfile")),"new hidden network after delete"))return;h.phase++;return}
+ if(h.phase===5){h.phase=51;return}
+ if(h.phase===51){if(!h.check(h.get("networkProfileDelete").burnArmedState&&h.click(h.get("networkProfileDelete"))&&h.deletes===1&&!h.profile,"second deliberate delete settles exact ID"))return;h.phase=6;return}
+ if(h.phase===6){if(h.get("networkProfileEditor"))return;if(!h.check(h.click(h.get("networkNewHiddenProfile")),"new hidden network after delete"))return;h.phase++;return}
  if(h.phase===7){
  const ssid=h.get("networkHiddenSsid"),password=h.get("networkHiddenPassword");if(!ssid||!password)return;
  ssid.forceActiveFocus();ssid.insert(0,"Hidden fixture");password.forceActiveFocus();password.insert(0,"fixture-correct");
@@ -74,11 +75,11 @@ ShellRoot {
  if(h.phase===8){if(!h.check(h.click(h.get("networkHiddenConnect"))&&h.hiddenCreates===0&&h.get("networkHiddenConnect").labelText.includes("CONFIRM"),"active device switch requires explicit second click"))return;h.phase++;return}
  if(h.phase===9){if(!h.check(h.click(h.get("networkHiddenConnect"))&&h.hiddenCreates===1&&h.secretWitness&&h.profile.active,"exact hidden profile credential and activation receipt"))return;h.phase++;return}
  if(h.phase===10){if(!h.check(!h.get("networkHiddenPassword"),"credential pane retired after save"))return;if(!h.check(h.click(h.get("networkProfileTab_security")),"Security tab pointer"))return;h.phase=1000;return}
- if(h.phase===1000){h.reveal(h.get("networkProfilePassword"));h.phase=11;return}
- if(h.phase===11){if(!h.check(h.click(h.get("networkProfilePassword")),"replace saved password button"))return;h.phase++;return}
- if(h.phase===12){const password=h.get("networkSavedNewPassword");if(!password)return;password.forceActiveFocus();password.insert(0,"fixture-change");h.reveal(h.get("networkSavedPasswordApply"));h.phase++;return}
- if(h.phase===13){if(!h.check(h.click(h.get("networkSavedPasswordApply"))&&h.replacements===1&&h.profile.version==="2","saved password typed receipt"))return;h.phase++;return}
- if(h.phase===14){if(!h.check(!h.get("networkSavedNewPassword"),"saved password field retired"))return;h.reveal(h.get("networkProfileDisconnect"));h.phase++;return}
+ if(h.phase===1000){const password=h.get("networkWifiSecurityPassword");if(!password)return;h.reveal(password);h.phase=11;return}
+ if(h.phase===11){const password=h.get("networkWifiSecurityPassword");if(!password)return;password.forceActiveFocus();password.insert(0,"fixture-change");if(!h.check(password.echoMode===TextInput.Password&&password.passwordCharacter==="✦"&&!h.get("networkProfileTab_dcb"),"real personal star-masked password and Wi-Fi tabs"))return;h.reveal(h.get("networkWifiSecurityShowPassword"));h.phase++;return}
+ if(h.phase===12){const password=h.get("networkWifiSecurityPassword");if(!h.check(h.click(h.get("networkWifiSecurityShowPassword"))&&password.echoMode===TextInput.Normal,"explicit show password"))return;h.reveal(h.get("networkWifiSecuritySave"));h.phase++;return}
+ if(h.phase===13){if(!h.check(h.click(h.get("networkWifiSecuritySave"))&&h.replacements===1&&h.profile.version==="2","saved password typed receipt"))return;h.phase++;return}
+ if(h.phase===14){if(!h.check(h.get("networkWifiSecurityPassword").text===""&&h.get("networkWifiSecurityPassword").echoMode===TextInput.Password,"saved password cleared and remasked"))return;h.reveal(h.get("networkProfileDisconnect"));h.phase++;return}
  if(h.phase===15){if(!h.check(h.click(h.get("networkProfileDisconnect"))&&h.disconnects===0,"disconnect confirms"))return;h.phase++;return}
  if(h.phase===16){if(!h.check(h.click(h.get("networkProfileDisconnect"))&&h.disconnects===1&&!h.profile.active,"exact saved disconnect"))return;h.phase++;return}
  if(h.phase===17){if(!h.check(h.click(h.get("networkProfilesBack")),"return to saved list"))return;h.phase++;return}

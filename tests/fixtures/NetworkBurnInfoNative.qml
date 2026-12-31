@@ -78,7 +78,7 @@ ShellRoot{
         if(h.stage===132){if(!h.check(pointer.mouseClick(face0,15,15,Qt.LeftButton,Qt.NoModifier,0)&&!burn0.burnArmedState&&h.deletes.length===2,"normal row selection cancels pending flame without deletion"))return;h.stage=14;return;}
         if(h.stage===14){if(!h.check(pointer.mouseDoubleClickSequence(face0,15,15,Qt.LeftButton,Qt.NoModifier,0),"real native double click"))return;h.stage++;return;}
         if(h.stage===15){if(!h.check(network.savedProfilesMode&&network.profileContext&&network.profileContext.ids.includes(h.a)&&!network.infoRecord&&h.connectionCalls===1&&h.deletes.length===2,"double click exact saved profile opens gear, no connection mutation or inline information"))return;
-            const tab=get("networkProfileTab_security");if(!tab)return;if(!h.check(tab.labelText==="802.1X","renamed real gear security tab"))return;h.reveal(get("networkProfileDelete"));h.stage++;return;}
+            const tab=get("networkProfileTab_security");if(!tab)return;if(!h.check(tab.labelText==="Security"&&!get("networkProfileTab_dcb"),"Wi-Fi Security label and no DCB"))return;h.reveal(get("networkProfileDelete"));h.stage++;return;}
         if(h.stage===16){const del=get("networkProfileDelete");if(!h.check(del&&del.showLabel===false&&h.click(del)&&h.deletes.length===2&&del.burnArmedState,"gear flame first click arms exact profile"))return;h.reveal(get("networkProfileDeleteCancel"));h.stage++;return;}
         if(h.stage===17){h.reveal(get("networkProfileDeleteCancel"));h.stage=171;return;}
         if(h.stage===171){if(!h.check(h.click(get("networkProfileDeleteCancel"))&&!get("networkProfileDelete").burnArmedState&&h.deletes.length===2,"Cancel disarms without deletion"))return;h.reveal(get("networkProfileDelete"));h.stage=18;return;}

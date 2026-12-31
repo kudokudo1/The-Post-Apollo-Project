@@ -21,7 +21,7 @@ Item {
             width:parent.width;height:27;color:Colors.dark;border.width:1;border.color:password.activeFocus?Colors.magenta:Colors.cyan
             ApolloTextInput{
                 id:password;objectName:"networkWifiPassword";anchors.fill:parent;anchors.margins:4;clip:true
-                color:Colors.white;font.pixelSize:12;verticalAlignment:TextInput.AlignVCenter;echoMode:TextInput.Password;maximumLength:256;selectByMouse:false
+                color:Colors.white;font.pixelSize:12;verticalAlignment:TextInput.AlignVCenter;echoMode:TextInput.Password;passwordCharacter:"✦";passwordMaskDelay:0;maximumLength:256;selectByMouse:false
                 inputMethodHints:Qt.ImhHiddenText|Qt.ImhSensitiveData|Qt.ImhNoPredictiveText|Qt.ImhNoAutoUppercase
                 Accessible.name:"Wi-Fi password"
                 Keys.onReturnPressed:event=>{if(pane.ready)pane.submit();event.accepted=true;}

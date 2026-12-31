@@ -984,8 +984,8 @@ QtObject{
     function setPerspectiveCamera(boardId,selectedId,stageId,expected,value){
         const b=selectedBoard,l=selectedLayer(b),stage=perspectiveStage(b,l);
         if(b?.id!==boardId||l?.id!==selectedId||stage?.id!==stageId||Folders.locked(b,l)||Folders.locked(b,stage)||!PerspectiveLayer.valid(value))return false;
-        const allowed=["yaw","pitch","roll","fov","distance"];
-        if(Object.keys(expected).some(k=>!allowed.includes(k)&&expected[k]!==value[k]))return false;
+        const allowed=["yaw","pitch","roll","fov","distance","panRight","panUp"];
+        if(Object.keys(Object.assign({},expected,value)).some(k=>!allowed.includes(k)&&expected[k]!==value[k]))return false;
         return commitPerspectiveLayer(b,stage,expected,value);
     }
     function isPerspectiveLayer(l){return PerspectiveLayer.isLayer(l);}

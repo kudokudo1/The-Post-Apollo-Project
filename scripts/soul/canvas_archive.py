@@ -280,7 +280,10 @@ def perspective_layer_record(value):
         for key in optional:
             n=value.get(key);need(type(n) in (int,float) and -180<=n<=180,"INVALID_PERSPECTIVE_ROTATION")
     if value.get("role")=="stage":
-        exact(value,("version","role","x","y","scale","yaw","pitch","roll","fov","distance","width","depth","divX","divZ"))
+        pan=("panRight","panUp") if "panRight" in value or "panUp" in value else ()
+        exact(value,("version","role","x","y","scale","yaw","pitch","roll","fov","distance","width","depth","divX","divZ")+pan)
+        for k in pan:
+            n=value[k];need(type(n) in (int,float) and -16<=n<=16,"INVALID_CAMERA_PAN")
         ranges=(("x",-2,3),("y",-2,3),("scale",.05,2),("width",1,1000),("depth",1,1000))
         for key,lo,hi in (("yaw",-180,180),("pitch",-89,89),("roll",-180,180),("fov",20,120),("distance",2,24),("divX",1,64),("divZ",1,64)):integer(value[key],lo,hi)
     elif value.get("role")=="plane":

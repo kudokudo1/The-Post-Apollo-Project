@@ -298,8 +298,8 @@ QtObject {
     function defaultPerspectiveCameraPose(){return LayoutPolicy.defaultPerspectiveRig();}
     function setPerspectiveCameraRig(expected,value){
         if(snapGrid.mode!==10||!perspectiveRig||perspectiveRig.id!==expected?.id||Object.keys(perspectiveRig).some(k=>perspectiveRig[k]!==expected[k]))return false;
-        const allowed=["yaw","pitch","roll","fov","distance"];
-        if(Object.keys(expected).some(k=>!allowed.includes(k)&&expected[k]!==value[k]))return false;
+        const allowed=["yaw","pitch","roll","fov","distance","panRight","panUp"];
+        if(Object.keys(Object.assign({},expected,value)).some(k=>!allowed.includes(k)&&expected[k]!==value[k]))return false;
         const next=copy(snapGrid.perspective3d),i=next.rigs.findIndex(r=>r.id===expected.id);if(i<0)return false;next.rigs[i]=value;return setPerspective3d(next,false);
     }
     function addPerspectiveRig(){

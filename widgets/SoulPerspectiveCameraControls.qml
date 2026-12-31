@@ -13,10 +13,10 @@ Item{
             id:column;width:scroll.width;spacing:3
             GohuText{width:parent.width;height:16;text:"CAMERA";font.pixelSize:11;color:Colors.yellow;elide:Text.ElideRight}
             GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.cyan;text:panel.target?.name??"Select a 3D layer or Advanced 3D grid"}
-            GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:9;color:Colors.white;visible:!!panel.target;text:"Drag inside canvas to orbit the scene. No canvas pan, object resize or painting."}
+            GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:9;color:Colors.white;visible:!!panel.target;text:"Left drag: orbit. Right drag: camera pan. Wheel: camera dolly. Canvas zoom and object positions stay unchanged."}
             ModeButton{objectName:"soulCameraResetPose";width:parent.width;height:24;textOnly:true;labelText:"RESET POSE";bordered:true;enabled:panel.editable;opacity:enabled?1:.35;onTriggered:panel.viewport.resetCameraTool()}
             Repeater{
-                model:[{key:"yaw",label:"YAW",lo:-180,hi:180},{key:"pitch",label:"PITCH",lo:-89,hi:89},{key:"roll",label:"ROLL",lo:-180,hi:180},{key:"fov",label:"FIELD OF VIEW",lo:20,hi:120},{key:"distance",label:"DISTANCE",lo:2,hi:24}]
+                model:[{key:"yaw",label:"YAW",lo:-180,hi:180},{key:"pitch",label:"PITCH",lo:-89,hi:89},{key:"roll",label:"ROLL",lo:-180,hi:180},{key:"fov",label:"FIELD OF VIEW",lo:20,hi:120},{key:"distance",label:"DISTANCE",lo:2,hi:24},{key:"panRight",label:"PAN RIGHT",lo:-16,hi:16,step:.25},{key:"panUp",label:"PAN UP",lo:-16,hi:16,step:.25}]
                 Column{
                     required property var modelData;width:column.width;spacing:1;visible:!!panel.target
                     Row{
@@ -27,7 +27,7 @@ Item{
                             ApolloTextInput{
                                 id:numberInput;objectName:"soulCameraField_"+parent.parent.parent.modelData.key;anchors.fill:parent;anchors.margins:2;color:Colors.cyan;font.pixelSize:10;verticalAlignment:TextInput.AlignVCenter;selectByMouse:true;enabled:panel.editable
                                 readonly property real actual:panel.record?.[parent.parent.parent.modelData.key]??0
-                                text:String(actual);validator:IntValidator{bottom:numberInput.parent.parent.parent.modelData.lo;top:numberInput.parent.parent.parent.modelData.hi}
+                                text:String(actual);validator:DoubleValidator{bottom:numberInput.parent.parent.parent.modelData.lo;top:numberInput.parent.parent.parent.modelData.hi;decimals:numberInput.parent.parent.parent.modelData.step?3:0;notation:DoubleValidator.StandardNotation}
                                 onActualChanged:if(!activeFocus)text=String(actual)
                                 onEditingFinished:{const n=Number(text),k=parent.parent.parent.modelData.key,ok=acceptableInput&&text.trim()!=="";text=String(actual);if(ok)panel.viewport.setCameraToolValue(k,n);text=String(actual);}
                                 Accessible.name:parent.parent.parent.modelData.label
@@ -36,7 +36,7 @@ Item{
                     }
                     SelectorSlider{
                         objectName:"soulCameraSlider_"+parent.modelData.key;width:parent.width;height:24;selectorProfile:"step";horizontalLayout:true;showIndexReadout:false;responsiveHardware:true
-                        minimumValue:parent.modelData.lo;maximumValue:parent.modelData.hi;valueStep:1;currentValue:panel.record?.[parent.modelData.key]??0;enabled:panel.editable
+                        minimumValue:parent.modelData.lo;maximumValue:parent.modelData.hi;valueStep:parent.modelData.step??1;currentValue:panel.record?.[parent.modelData.key]??0;enabled:panel.editable
                         onValueRequested:value=>panel.viewport.setCameraToolValue(parent.modelData.key,value)
                     }
                 }

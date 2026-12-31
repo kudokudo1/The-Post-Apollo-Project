@@ -17,6 +17,7 @@ on:
       - 'tests/fixtures/SoulPerspectiveRotationNative.qml'
       - 'tests/fixtures/SoulPerspectiveModesNative.qml'
       - 'tests/fixtures/SoulCameraToolNative.qml'
+      - 'tests/fixtures/SoulPerspectiveGesturesNative.qml'
       - 'tests/camera/test_camera_glyph_contract.py'
       - 'tests/components/test_soul_shortcut_policy.cjs'
       - 'tests/components/verify_soul_perspective_layer_pixels.py'
@@ -27,7 +28,7 @@ jobs:
   native:
     runs-on: ubuntu-latest
     container: fedora:44
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
@@ -35,7 +36,7 @@ jobs:
           dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow python3-gobject gtk3 wl-clipboard git nodejs
       - uses: actions/checkout@v4
       - run: |
-          node --test tests/components/test_soul_perspective_layer.cjs tests/components/test_soul_shortcut_policy.cjs
+          node --test tests/components/test_soul_perspective_layer.cjs tests/components/test_soul_shortcut_policy.cjs tests/components/test_soul_layout_preference_policy.cjs
           python3 -B tests/components/test_soul_canvas_archive.py
           python3 -B tests/camera/test_camera_glyph_contract.py
       - name: Actual P menu creates P6 stage and box, Operation, Pencil and cold reopen
@@ -105,3 +106,10 @@ jobs:
           assert a.size==b.size and ImageChops.difference(a.getchannel("A"),b.getchannel("A")).getbbox(), "rotated plane actual projected raster differs"
           assert sum(p[3]>0 for p in b.getdata())>30
           PYTEST
+
+          mkdir -p "$work/gestures-data" "$work/gestures-config" "$work/gestures-cache" "$work/gestures-state"
+          cp tests/fixtures/SoulPerspectiveGesturesNative.qml "$fixture"
+          for phase in write read; do
+            env SOUL_SNAP_PHASE="$phase" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/gestures-data" XDG_CONFIG_HOME="$work/gestures-config" XDG_CACHE_HOME="$work/gestures-cache" XDG_STATE_HOME="$work/gestures-state" PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 90s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/gestures-$phase"
+            grep -q "SOUL_PERSPECTIVE3D_PASS gestures $phase" "$work/gestures-$phase"
+          done

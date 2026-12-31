@@ -10,6 +10,7 @@ ShellRoot {
     property int step:0
     property int ticks:0
     property bool waiting:false
+    property bool executing:false
     property string preview:""
     TestEvent{id:pointer}
     SoulW{id:w;screen:Quickshell.screens[0];menuOpen:true;WlrLayershell.keyboardFocus:WlrKeyboardFocus.Exclusive}
@@ -25,7 +26,10 @@ ShellRoot {
     function dotVisible(){const dot=get("soulSnapOffpageAnchor_0"),host=get("soulSnapOffpageOverlay");return !!dot&&dot.visible&&dot.x>=0&&dot.y>=0&&dot.x+dot.width<host.width&&dot.y+dot.height<host.height}
     function capture(name,next){waiting=true;get("soulSnapGuide").grabToImage(i=>{if(!i.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png"))return h.check(false,"capture");waiting=false;step=next})}
     Timer{interval:180;repeat:true;running:true;onTriggered:{
-      if(h.waiting)return;if(++h.ticks>220){h.check(false,"timeout");return}
+      // QtTest pointer helpers process events while running; never let
+      // another timer tick re-enter a multi-click stage and skip its capture.
+      if(h.waiting||h.executing)return;h.executing=true;
+      try { if(++h.ticks>220){h.check(false,"timeout");return}
       const d=w.layoutDraft,a=w.artboardDraft,v=h.get("soulWorkspaceViewport"),p=w.layoutPreferences;
       if(h.step===18){if(p.saving)return;if(!h.check(!p.dirty&&p.confirmedText===d.layoutSnapshotText,"cold receipt saved"))return;console.info("SOUL_SNAP_OFFPAGE_PASS write");Qt.quit();return}
       if(!p.loaded||!v||!h.get("soulSnapRail"))return;
@@ -52,5 +56,6 @@ ShellRoot {
       if(h.step===15){h.doubleLock(v,650,850);h.step++;return}
       if(h.step===16){if(!h.check(!d.snapCalibration&&d.snapGrid.perspective.points.length===4&&JSON.stringify(h.geometry())===h.preview&&h.dotVisible(),"four offpage points saved with exact real guide"))return;if(!h.check(a.selectedLayer(a.selectedBoard).content.length===0,"offpage calibration never draws ink"))return;h.step++;return}
       if(h.step===17){w.requestClose();h.step++;return}
+      } finally { h.executing=false; }
     }}
 }

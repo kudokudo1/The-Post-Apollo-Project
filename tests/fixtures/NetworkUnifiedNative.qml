@@ -51,6 +51,11 @@ ShellRoot{
         implicitWidth:250;implicitHeight:70
         Modules.Network{id:dock;networkWindow:window}
     }
+    PanelWindow{
+        screen:Quickshell.screens[0];anchors{top:true;right:true}
+        implicitWidth:100;implicitHeight:70
+        Modules.Bluetooth{id:bluetoothDock}
+    }
     QtObject{id:inventory
         function submit(req,done){
             if(req.action!=="read-type"){done({ok:false,notice:"unexpected request"});return;}
@@ -73,14 +78,18 @@ ShellRoot{
     Timer{interval:350;repeat:true;running:true;onTriggered:{
         if(h.waiting)return;if(++h.ticks>55){h.check(false,"timeout "+JSON.stringify([window.selectedMode,window.extraType,h.extraReads,window.extraReceipt,window.extraNotice]));return;}
         if(h.step===0){
+            const dockArt=h.find(bluetoothDock,"bluetoothDockEngraving");
+            if(!h.check(dockArt&&bluetoothDock.contentGlowSource===dockArt&&h.find(dockArt,"networkBluetoothRune").visible&&!dockArt.hotspot&&Qt.colorEqual(dockArt.innerWaveInk,Components.Colors.white)&&Qt.colorEqual(dockArt.coreInk,Components.Colors.blue),"actual Bluetooth dock shared rune and sampled engraving"))return;
+            bluetoothDock.grabToImage(img=>img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/bluetooth-dock-rune.png"));
             if(!h.check(!window.menuOpen&&dock.networkPollPaused&&h.click(dock)&&window.menuOpen&&window.selectedMode==="wifi"&&h.managerCalls===0,"actual dock left opens Wi-Fi and never launches editor"))return;h.step++;return;}
         if(h.step===1){
             const b=h.get("networkMode_bluetooth"),f=h.get("networkMode_wifi"),e=h.get("networkMode_ethernet"),a=h.get("networkDeviceAction_0"),u=h.get("networkDeviceAction_1");
             if(!h.check(b&&f&&e&&a&&u&&h.railY(b)<h.railY(f)&&h.railY(f)<h.railY(e)&&f.selected&&a.interactive&&!u.interactive&&h.get("networkWindowFrame").managed,"ordered real vertical modes, saved network action and unsaved refusal"))return;
             const bluetooth=h.get("networkTypeGlyph_bluetooth"),wifi=h.get("networkTypeGlyph_wifi"),eth=h.get("networkTypeGlyph_ethernet");
-            if(!h.check(bluetooth?.item&&wifi?.item&&eth?.item&&bluetooth.item.text.includes("˓✟˒")&&Qt.colorEqual(bluetooth.item.coreInk,Components.Colors.blue)&&wifi.item.stateName==="medium"&&wifi.item.marks.length===5&&Qt.colorEqual(wifi.item.satelliteInk,Components.Colors.magenta)&&eth.item.linkAnimating,"canonical Bluetooth, selected magenta medium satellite, running Ethernet artwork"))return;
-            for(const id of ["bluetooth","wifi","ethernet"]){const glyph=h.get("networkTypeGlyph_"+id),hash=h.get("networkTypeGlyphHash_"+id),button=h.get("networkMode_"+id);if(!h.check(hash&&hash.safeSource===glyph&&hash.parent===glyph.parent&&hash.z<glyph.z&&hash.width===glyph.width&&hash.height===glyph.height&&button.primaryGlowSource===null&&!button.primaryGlowEnabled,"one live glyph and colocated pure blur "+id))return;}
-            for(const id of ["bluetooth","wifi","ethernet"]){const label=h.get("networkTypeLabel_"+id),glyph=h.get("networkTypeGlyph_"+id),button=h.get("networkMode_"+id);const gp=glyph.mapToItem(button,0,0),lp=label?.mapToItem(button,0,0),hash=h.get("networkTypeLabelHash_"+id);if(!h.check(label&&Qt.colorEqual(label.color,Components.Colors.white)&&gp.y+glyph.height<=lp.y+.1&&lp.y+label.height<=button.height+.1&&label.implicitWidth<=button.width&&hash?.safeSource===label&&hash.parent===label.parent&&hash.z<label.z&&hash.width===label.width&&hash.height===label.height&&button.labelGlowSource===null&&!button.labelGlowEnabled,"white single-source label with contained glyph "+id))return;}
+            if(!h.check(bluetooth?.item&&wifi?.item&&eth?.item&&!bluetooth.item.hotspot&&h.find(bluetooth.item,"networkBluetoothRune").visible&&Qt.colorEqual(bluetooth.item.innerWaveInk,Components.Colors.white)&&Qt.colorEqual(bluetooth.item.coreInk,Components.Colors.blue)&&wifi.item.stateName==="medium"&&wifi.item.marks.length===5&&Qt.colorEqual(wifi.item.satelliteInk,Components.Colors.magenta)&&eth.item.linkAnimating,"canonical Bluetooth, selected magenta medium satellite, running Ethernet artwork"))return;
+            for(const id of ["bluetooth","wifi","hotspot","ethernet"]){const glyph=h.get("networkTypeGlyph_"+id),hash=h.get("networkTypeGlyphHash_"+id),button=h.get("networkMode_"+id);if(!h.check(hash&&hash.safeSource===glyph&&hash.parent===glyph.parent&&hash.z<glyph.z&&hash.width===glyph.width&&hash.height===glyph.height&&button.primaryGlowSource===null&&!button.primaryGlowEnabled,"one live glyph and colocated pure blur "+id))return;}
+            for(const id of ["bluetooth","wifi","hotspot","ethernet"]){const label=h.get("networkTypeLabel_"+id),glyph=h.get("networkTypeGlyph_"+id),button=h.get("networkMode_"+id);const gp=glyph.mapToItem(button,0,0),lp=label?.mapToItem(button,0,0),hash=h.get("networkTypeLabelHash_"+id);if(!h.check(label&&Qt.colorEqual(label.color,Components.Colors.white)&&gp.y+glyph.height<=lp.y+.1&&lp.y+label.height<=button.height+.1&&label.implicitWidth<=button.width&&hash?.safeSource===label&&hash.parent===label.parent&&hash.z<label.z&&hash.width===label.width&&hash.height===label.height&&button.labelGlowSource===null&&!button.labelGlowEnabled,"white single-source label with contained glyph "+id))return;}
+            const hotspot=h.get("networkTypeGlyph_hotspot");if(!h.check(hotspot?.item?.hotspot&&hotspot.item.text.includes("✟")&&!h.find(hotspot.item,"networkBluetoothRune").visible&&Qt.colorEqual(hotspot.item.innerWaveInk,Components.Colors.white)&&Qt.colorEqual(hotspot.item.coreInk,Components.Colors.blue),"Hotspot retains original cross, both inner waves white"))return;
             const heading=h.get("networkModeHeading");
             if(!h.check(heading&&heading.text==="WI-FI"&&heading.face.documentSelectionValue==="WI-FI"&&heading.runs(false)==='<font color="'+String(Components.Colors.cyan)+'">WI</font><font color="'+String(Components.Colors.white)+'">-</font><font color="'+String(Components.Colors.cyan)+'">FI</font>'&&heading.runs(true)==='<font color="'+String(Components.Colors.cyan)+'">WI-FI</font>',"inline Wi-Fi white hyphen and cyan-only hash"))return;
             h.phaseWitness=eth.item.phase;

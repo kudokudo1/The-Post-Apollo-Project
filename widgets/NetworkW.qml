@@ -595,7 +595,7 @@ PanelWindow {
                                     Loader{
                                         id:typeIcon;objectName:"networkTypeGlyph_"+typeMode.modelData.id
                                         anchors.fill:parent
-                                        sourceComponent:typeMode.modelData.id==="bluetooth"?btGlyph:typeMode.modelData.id==="wifi"?wifiGlyph:typeMode.modelData.id==="ethernet"?ethernetGlyph:null
+                                        sourceComponent:typeMode.modelData.id==="bluetooth"||typeMode.modelData.id==="hotspot"?btGlyph:typeMode.modelData.id==="wifi"?wifiGlyph:typeMode.modelData.id==="ethernet"?ethernetGlyph:null
                                     }
                                     ArtworkHashGlow{
                                         objectName:"networkTypeGlyphHash_"+typeMode.modelData.id
@@ -624,7 +624,7 @@ PanelWindow {
                                     }
                                 }
                             }
-                            Component{id:btGlyph;NetworkBluetoothGlyph{font.pixelSize:15;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;coreInk:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.blue;color:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.white}}
+                            Component{id:btGlyph;NetworkBluetoothGlyph{hotspot:typeMode.modelData.id==="hotspot";font.pixelSize:15;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;coreInk:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.blue;color:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.white}}
                             Component{id:wifiGlyph;NetworkSatelliteIcon{stateName:"medium";slotSize:19;glyphSize:13;coreGlyphSize:15;overrideInk:typeMode.pressed||typeMode.selected||typeMode.hovered;foregroundOverride:typeMode.primaryColor}}
                             // Type artwork is illustrative, never claims live carrier.
                             Component{id:ethernetGlyph;NetworkEthernetWave{connected:true;animate:root.menuOpen;ink:typeMode.primaryColor}}

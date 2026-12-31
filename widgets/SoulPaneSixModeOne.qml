@@ -443,17 +443,32 @@ Item{
                     onLeftClicked:if(root.owner.addHalftoneLayer())halftoneDialog.edit(root.owner.selectedBoard,root.owner.selectedLayer(root.owner.selectedBoard))
                 }
                 Repeater{
-                    model:[0,1,2,5,7]
+                    model:[0,1,2,5]
                     LayerAction{
                         required property int index
                         required property int modelData
                         slotIndex:modelData
                         width:secondRow.cell;height:width
-                        readonly property int position:slotIndex===7?7:slotIndex===5?6:slotIndex===2?5:slotIndex
-                        x:slotIndex===7?secondRow.width-width-3:3+(position%secondRow.columns)*(width+2)
+                        readonly property int position:slotIndex===5?6:slotIndex===2?5:slotIndex
+                        x:3+(position%secondRow.columns)*(width+2)
                         y:5+Math.floor(position/secondRow.columns)*(height+2)
                         visible:width>=16&&Packing.complete(y,height,footerView.contentY,footerView.height)
                     }
+                }
+                BurnButton{
+                    objectName:"soulPane6SecondRight_8"
+                    readonly property int position:7
+                    width:secondRow.cell;height:width
+                    x:secondRow.width-width-3;y:5+Math.floor(position/secondRow.columns)*(height+2)
+                    visible:width>=16&&Packing.complete(y,height,footerView.contentY,footerView.height)
+                    useStandardActionFace:true
+                    available:root.deleteAvailable;interactive:available;hoverWhenUnavailable:true
+                    acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
+                    Accessible.name:root.selectedFolder?"Delete selected folder and contents":"Delete selected layer"
+                    Accessible.description:available?"":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":root.selectedFolder?root.folderDelete.reason:root.targetLocked?"Layer or folder locked":"Select an artwork layer"
+                    Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:600
+                    Controls.ToolTip.text:available?Accessible.name:Accessible.description
+                    onLeftClicked:root.requestDelete()
                 }
             }
         }
@@ -463,24 +478,24 @@ Item{
         required property int slotIndex
         objectName:slotIndex===8?"soulLayerReferenceAction":"soulPane6SecondRight_"+(slotIndex+1)
         id:layerAction
-        label:slotIndex===0?"+":slotIndex===1?"◇":slotIndex===7?"−":slotIndex===2?"▰":slotIndex===5?"◩":slotIndex===8?"⚑":"";showLabel:slotIndex===0||slotIndex===1||slotIndex===2||slotIndex===5||slotIndex===7||slotIndex===8;accentColor:Colors.white
+        label:slotIndex===0?"+":slotIndex===1?"◇":slotIndex===2?"▰":slotIndex===5?"◩":slotIndex===8?"⚑":"";showLabel:slotIndex===0||slotIndex===1||slotIndex===2||slotIndex===5||slotIndex===8;accentColor:Colors.white
         selected:slotIndex===8?root.referencePlan.on===true:slotIndex===5&&root.viewport?.doc.maskEditing
-        available:slotIndex===0?root.addAvailable:slotIndex===1?root.addAvailable&&!root.printLayer:slotIndex===2?root.folderAvailable:slotIndex===3?!root.actionBusy&&!root.printLayer&&root.transferPlan.ok:slotIndex===4?!root.actionBusy&&!root.printLayer&&root.combinePlan.ok:slotIndex===5?root.maskAvailable:slotIndex===6?root.duplicateAvailable:slotIndex===7?root.deleteAvailable:slotIndex===8?!root.actionBusy&&!root.printLayer&&root.referencePlan.ok:true
+        available:slotIndex===0?root.addAvailable:slotIndex===1?root.addAvailable&&!root.printLayer:slotIndex===2?root.folderAvailable:slotIndex===3?!root.actionBusy&&!root.printLayer&&root.transferPlan.ok:slotIndex===4?!root.actionBusy&&!root.printLayer&&root.combinePlan.ok:slotIndex===5?root.maskAvailable:slotIndex===6?root.duplicateAvailable:slotIndex===8?!root.actionBusy&&!root.printLayer&&root.referencePlan.ok:true
         interactive:available
         hoverWhenUnavailable:true
-        Accessible.description:available?"":slotIndex===8?root.referencePlan.reason??"Select unlocked artwork":slotIndex===3?root.transferPlan.reason??"Finish active artwork edit":slotIndex===4?root.combinePlan.reason??"Finish active artwork edit":slotIndex===6?root.duplicatePlan.reason??"Finish active artwork edit":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":slotIndex===0||slotIndex===1||slotIndex===2?"Destination folder locked or layer limit":slotIndex===7&&root.selectedFolder?root.folderDelete.reason:root.targetLocked?"Layer or folder locked":"Select an artwork layer"
+        Accessible.description:available?"":slotIndex===8?root.referencePlan.reason??"Select unlocked artwork":slotIndex===3?root.transferPlan.reason??"Finish active artwork edit":slotIndex===4?root.combinePlan.reason??"Finish active artwork edit":slotIndex===6?root.duplicatePlan.reason??"Finish active artwork edit":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":slotIndex===0||slotIndex===1||slotIndex===2?"Destination folder locked or layer limit":root.targetLocked?"Layer or folder locked":"Select an artwork layer"
         Controls.ToolTip.visible:hovered&&(slotIndex===6||slotIndex===8||!available&&Accessible.description!=="")
         Controls.ToolTip.delay:600;Controls.ToolTip.text:available?Accessible.name:Accessible.description
         contentGlowEnabled:slotIndex!==3&&slotIndex!==4&&slotIndex!==6
         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-        Accessible.name:slotIndex===0?"Create layer":slotIndex===1?"Create vector layer":slotIndex===7?(root.selectedFolder?"Delete selected folder and contents":"Delete selected layer"):slotIndex===2?"Create folder":slotIndex===3?"Transfer to lower layer":slotIndex===4?"Combine to layer below":slotIndex===5?(root.viewport?.doc.maskEditing?"Return to artwork":root.selectedLayer?.mask?"Edit layer mask":"Create layer mask"):slotIndex===6?"Duplicate selected layer":slotIndex===8?(root.referencePlan.on?"Remove reference role":"Set reference layer"):"Unassigned Pane 6 second-row right button "+(slotIndex+1)
+        Accessible.name:slotIndex===0?"Create layer":slotIndex===1?"Create vector layer":slotIndex===2?"Create folder":slotIndex===3?"Transfer to lower layer":slotIndex===4?"Combine to layer below":slotIndex===5?(root.viewport?.doc.maskEditing?"Return to artwork":root.selectedLayer?.mask?"Edit layer mask":"Create layer mask"):slotIndex===6?"Duplicate selected layer":slotIndex===8?(root.referencePlan.on?"Remove reference role":"Set reference layer"):"Unassigned Pane 6 second-row right button "+(slotIndex+1)
         SoulLayerActionIcon{
             objectName:slotIndex===3?"soulLayerTransferIcon":slotIndex===4?"soulLayerCombineIcon":slotIndex===6?"soulDuplicateLayerIcon":""
             visible:slotIndex===3||slotIndex===4||slotIndex===6;anchors.centerIn:parent
             width:Math.max(0,Math.min(layerAction.artworkFaceWidth-2,18));height:width
             kind:slotIndex===3?"transfer":slotIndex===4?"combine":"duplicate";ink:layerAction.foregroundColor
         }
-        onLeftClicked:{if(slotIndex===0)root.viewport?.doc.addLayer();else if(slotIndex===1)root.viewport?.doc.addVectorLayer();else if(slotIndex===7)root.requestDelete();else if(slotIndex===2)root.viewport?.doc.createFolder();else if(slotIndex===3)root.viewport?.mergeLayers("transfer");else if(slotIndex===4)root.viewport?.mergeLayers("below");else if(slotIndex===5)root.viewport?.doc.toggleLayerMask();else if(slotIndex===6)root.owner.duplicateLayer();else if(slotIndex===8)root.owner.toggleReferenceLayer();}
+        onLeftClicked:{if(slotIndex===0)root.viewport?.doc.addLayer();else if(slotIndex===1)root.viewport?.doc.addVectorLayer();else if(slotIndex===2)root.viewport?.doc.createFolder();else if(slotIndex===3)root.viewport?.mergeLayers("transfer");else if(slotIndex===4)root.viewport?.mergeLayers("below");else if(slotIndex===5)root.viewport?.doc.toggleLayerMask();else if(slotIndex===6)root.owner.duplicateLayer();else if(slotIndex===8)root.owner.toggleReferenceLayer();}
     }
     Controls.Popup{
         id:deleteDialog;width:220;height:root.deleteCandidate?.kind==="folder"?126:100;x:Math.max(0,root.width-width);y:34

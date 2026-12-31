@@ -19,6 +19,7 @@ Item {
     property color foregroundOverride:Colors.magenta
     // Optional row behavior: keep the measured tier while an actual request
     // pulses; stale/unknown observations are quiet and visibly muted.
+    property bool reserveStrongTier:false
     property bool pendingPulse:false
     property bool mutedObservation:false
     readonly property bool off: stateName==="off"
@@ -37,7 +38,7 @@ Item {
         NumberAnimation { to:1; duration:480; easing.type:Easing.InOutSine }
         onRunningChanged: if(!running)icon.waitPulse=1
     }
-    implicitWidth: off?Math.max(slotSize,offlineStar.implicitWidth+4):wide?waveRow.implicitWidth:slotSize
+    implicitWidth: reserveStrongTier?Math.max(slotSize,strongMeasure.implicitWidth):off?Math.max(slotSize,offlineStar.implicitWidth+4):wide?waveRow.implicitWidth:slotSize
     implicitHeight: slotSize
     Text {
         id: offlineStar
@@ -47,6 +48,13 @@ Item {
         text:"° ๋࣭ ⭑⋆.°"
         font.pixelSize: Math.round(icon.glyphSize*15/18)
         color: icon.overrideInk?icon.foregroundOverride:Colors.white
+    }
+    Row {
+        id: strongMeasure
+        visible:false;spacing:icon.markSpacing
+        Repeater{model:["(","﹙","˓",icon.coreGlyph,"˒","﹚",")"]
+            Text{required property string modelData;text:modelData;font.pixelSize:modelData===icon.coreGlyph?icon.coreGlyphSize:icon.glyphSize;width:modelData===icon.coreGlyph&&icon.coreOutlineStar?icon.coreGlyphSize:implicitWidth}
+        }
     }
     Row {
         id: waveRow
@@ -79,3 +87,4 @@ Item {
         }
     }
 }
+

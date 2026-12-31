@@ -75,8 +75,11 @@ ActionButton {
     perimeterGlowEnabled: false
     softGlowEnabled: false
     wideGlowEnabled: false
+    contentGlowBehindInk: true
     contentGlowRadius: VisualLanguage.textHashRadius
     contentGlowSamples: VisualLanguage.textHashSamples
+    contentGlowIdleOpacity: VisualLanguage.textHashOpacity
+    contentGlowHoverOpacity: VisualLanguage.textHashOpacity
     idleContentGlowColor: Colors.red
     hoverContentGlowColor: Colors.red
     selectedContentGlowColor: Colors.red

@@ -218,6 +218,8 @@ Rectangle {
     // Content glow. A single-label button glows its label by default. Rich
     // actions can point this at a specific artwork item or the whole content.
     property bool contentGlowEnabled: true
+    // Keep exact foreground above a strong glyph-only HASH sample.
+    property bool contentGlowBehindInk: false
     // A verified button may keep its artwork lit while a read-only recheck
     // temporarily locks interaction. Other unavailable molded keys stay dark.
     property bool keepVerifiedMoldedGlow: false
@@ -920,6 +922,7 @@ Rectangle {
         SafeDropShadow {
             id: contentGlow
             objectName: "buttonSampledArtworkGlow"
+            z: actionButton.contentGlowBehindInk ? -1 : 0
 
             function translatedSourceOrigin(source) {
                 let item=source, x=0, y=0;

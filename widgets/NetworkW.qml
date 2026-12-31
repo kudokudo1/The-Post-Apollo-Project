@@ -26,6 +26,7 @@ PanelWindow {
     readonly property alias placementOwner:placement
     property string selectedMode:"wifi"
     property bool savedProfilesMode:false
+    property var profileContext:null
     property var profileTransport:null // isolated fixture
     NetworkSavedProfileOwner{id:profiles;transport:root.profileTransport}
     
@@ -34,7 +35,7 @@ PanelWindow {
     property int viewEpoch:0
     property int editorRequestEpoch:-1
     property string editorRequestMode:""
-    onMenuOpenChanged:{viewEpoch++;if(!menuOpen){editorRequestEpoch=-1;savedProfilesMode=false;}}
+    onMenuOpenChanged:{viewEpoch++;if(!menuOpen){editorRequestEpoch=-1;savedProfilesMode=false;profileContext=null;}}
     Connections{
         target:root.networkSource;ignoreUnknownSignals:true
         function onConnectionEditorSettled(ok,notice){
@@ -60,11 +61,23 @@ PanelWindow {
     readonly property string currentLabel:selectedMode==="bluetooth"?"BLUETOOTH":selectedMode==="ethernet"?"ETHERNET":"WI-FI"
     function selectMode(mode){
         if(!modes.some(entry=>entry.id===mode))return false;
-        savedProfilesMode=false;selectedMode=mode;actionNotice=mode==="bluetooth"?"":networkSource.connectionEditorNotice??"";return true;
+        savedProfilesMode=false;profileContext=null;selectedMode=mode;actionNotice=mode==="bluetooth"?"":networkSource.connectionEditorNotice??"";return true;
     }
     function toggleForMode(mode){
         if(menuOpen){menuOpen=false;return;}
         selectMode(mode);menuOpen=true;
+    }
+    function profileIds(row){
+        const n=selectedMode==="ethernet"?row?.network:row;
+        return [...new Set((n?.nmSettings??[]).map(p=>String(p?.uuid??"")).filter(id=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)))];
+    }
+    function canOpenProfile(row){return !!row&&(selectedMode==="bluetooth"?typeof row.address==="string"&&row.address.length>0:profileIds(row).length>0);}
+    function openProfileContext(row){
+        if(!menuOpen||profiles.busy||!canOpenProfile(row))return false;
+        const ids=profileIds(row);
+        profileContext=selectedMode==="bluetooth"?{address:String(row.address).toUpperCase(),title:ReadPolicy.safeObservedName(row.name)}:{ids:ids,title:ReadPolicy.safeObservedName(row.name)};
+        if(wifiActions?.needsPassword)wifiActions.cancelPassword();
+        savedProfilesMode=true;return true;
     }
     function manageConnections(){
         if(!menuOpen||selectedMode==="bluetooth")return false;
@@ -236,7 +249,7 @@ PanelWindow {
                                     (root.wifiActions?root.wifiActions.canRequest(target):root.networkSource.wifiObservedEnabled&&(modelData.known===true||modelData.connected===true)&&modelData.stateChanging!==true):
                                     bt&&root.adapterFor(modelData)?.enabled&&modelData.paired===true&&modelData.blocked!==true&&modelData.pairing!==true
                                 Column{
-                                    anchors{left:parent.left;leftMargin:6;right:action.visible?action.left:parent.right;rightMargin:5;top:parent.top;topMargin:5}
+                                    anchors{left:parent.left;leftMargin:6;right:action.visible?action.left:gear.left;rightMargin:5;top:parent.top;topMargin:5}
                                     spacing:2
                                     GohuText{objectName:"networkDeviceName_"+entry.index;width:parent.width;font.pixelSize:11;color:entry.observation.connected===true?Colors.omnitrix:Colors.white;text:ReadPolicy.safeObservedName(entry.observation.name);textFormat:Text.PlainText;elide:Text.ElideRight}
                                     GohuText{
@@ -251,8 +264,8 @@ PanelWindow {
                                 }
                                 ModeButton{
                                     id:action;objectName:"networkDeviceAction_"+entry.index
-                                    anchors{right:parent.right;rightMargin:4;top:parent.top;topMargin:7}
-                                    width:Math.min(96,parent.width*.42);height:28
+                                    anchors{right:gear.left;rightMargin:3;top:parent.top;topMargin:7}
+                                    width:Math.min(96,parent.width*.36);height:28
                                     visible:entry.wifi||entry.bt
                                     interactive:entry.enteringPassword||entry.actionAvailable
                                     opacity:interactive?1:.45
@@ -264,13 +277,24 @@ PanelWindow {
                                     Keys.onReturnPressed:if(interactive)triggered()
                                     Keys.onSpacePressed:if(interactive)triggered()
                                 }
+                                ModeButton{
+                                    id:gear;objectName:"networkDeviceGear_"+entry.index
+                                    anchors{right:parent.right;rightMargin:4;top:parent.top;topMargin:7}
+                                    width:28;height:28;textOnly:true;bordered:true;labelText:"⚙";labelFontSize:14
+                                    idlePrimaryColor:Colors.yellow;selectedPrimaryColor:Colors.yellow
+                                    interactive:root.canOpenProfile(entry.target)&&!profiles.busy
+                                    opacity:interactive?1:.4
+                                    Accessible.name:"Connection settings for "+ReadPolicy.safeObservedName(entry.observation?.name,"device")
+                                    Accessible.description:interactive?"Open exact saved NetworkManager profile":"No supported saved profile identity observed"
+                                    onTriggered:root.openProfileContext(entry.target)
+                                }
                                 Loader{id:passwordLoader;anchors{left:parent.left;right:parent.right;top:parent.top;topMargin:42;leftMargin:5;rightMargin:5}
                                     active:entry.enteringPassword;sourceComponent:NetworkWifiPasswordPane{actionOwner:root.wifiActions}}
                             }
                         }
                         Loader{
                             anchors.fill:parent;active:root.menuOpen&&root.savedProfilesMode
-                            sourceComponent:NetworkSavedProfilePane{owner:profiles;profileType:root.selectedMode;onLeave:root.savedProfilesMode=false}
+                            sourceComponent:NetworkSavedProfilePane{owner:profiles;profileType:root.selectedMode;context:root.profileContext;onLeave:{root.savedProfilesMode=false;root.profileContext=null;}}
                         }
                         NeonScrollBar{id:rail;flickable:devices;geometryHost:listHost;accountForContentOrigin:true;visible:devices.visible&&devices.contentHeight>devices.height}
                         GohuText{
@@ -292,8 +316,8 @@ PanelWindow {
                             width:parent.width;height:30;visible:root.selectedMode!=="bluetooth"&&!root.savedProfilesMode
                             textOnly:true;bordered:true;labelText:"SAVED PROFILES";labelFontSize:10
                             interactive:!profiles.busy&&!root.wifiActions?.needsPassword
-                            onTriggered:root.savedProfilesMode=true
-                            Keys.onReturnPressed:if(interactive)root.savedProfilesMode=true
+                            onTriggered:{root.profileContext=null;root.savedProfilesMode=true;}
+                            Keys.onReturnPressed:if(interactive){root.profileContext=null;root.savedProfilesMode=true;}
                         }
                         ModeButton{
                             objectName:"networkManageConnections"

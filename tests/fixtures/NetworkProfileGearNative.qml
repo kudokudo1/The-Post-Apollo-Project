@@ -1,0 +1,78 @@
+import QtQuick
+import QtTest
+import Quickshell
+import "widgets"
+ShellRoot{
+    id:h
+    property int stage:0
+    property int ticks:0
+    property int writes:0
+    property var lastDraft:null
+    property string exactId:"01000000-0000-4000-8000-000000000001"
+    property string otherId:"02000000-0000-4000-8000-000000000002"
+    property string vpnId:"03000000-0000-4000-8000-000000000003"
+    property string wiredId:"04000000-0000-4000-8000-000000000004"
+    property var ip:({method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false,editable:true})
+    property var ipo:({editable:true,neverDefault:false,mayFail:true,ignoreAutoRoutes:false,routeMetric:-1})
+    property var profile:({id:exactId,version:"42",owner:":1.23",path:"/org/freedesktop/NetworkManager/Settings/23",name:"Exact profile",type:"wifi",ssid:"Same SSID",security:"wpa-psk",passwordEditable:true,active:true,hidden:false,autoconnect:true,priority:0,
+        general:{allUsers:false,allUsersEditable:true,vpnEnabled:false,vpnId:"",vpnEditable:true,zone:"",metered:0},
+        link:{mode:"infrastructure",band:"",channel:0,bssid:"",macAddress:"",hidden:false,mtu:0,editableFields:["hidden","mtu"]},
+        securityDetails:{keyManagement:"wpa-psk",passwordEditable:true,enterpriseConfigured:false,applicable:true},
+        proxy:{method:0,browserOnly:false,pacUrl:"",editable:true},dcb:{applicable:false,editable:false},ipv4:ip,ipv6:ip,ipv4Options:ipo,ipv6Options:ipo})
+    property var wireProfile:({id:wiredId,version:"10",owner:":1.23",path:"/org/freedesktop/NetworkManager/Settings/24",name:"Exact wired",type:"ethernet",ssid:"",security:"none",active:true,autoconnect:true,priority:0,general:{allUsers:true,allUsersEditable:true,vpnEnabled:false,vpnId:"",vpnEditable:true,zone:"",metered:0},
+        link:{mtu:0,autoNegotiate:true,speed:0,duplex:"",editableFields:["mtu","autoNegotiate","speed","duplex"]},
+        securityDetails:{keyManagement:"none",enterpriseConfigured:false,applicable:true},proxy:{method:0,browserOnly:false,pacUrl:"",editable:true},dcb:{applicable:true,editable:true,configured:false,fields:{"app-fcoe-flags":0,"app-fip-flags":0,"app-iscsi-flags":0,"app-fcoe-priority":-1,"app-fip-priority":-1,"app-iscsi-priority":-1,"priority-flow-control-flags":0,"priority-group-flags":0,"app-fcoe-mode":"fabric"}},ipv4:ip,ipv6:ip,ipv4Options:ipo,ipv6Options:ipo})
+    QtObject{id:wifi;property string name:"Same SSID";property bool known:true;property bool connected:true;property bool stateChanging:false;property real signalStrength:.75;property var nmSettings:[{uuid:h.exactId}]}
+    QtObject{id:wireNetwork;property var nmSettings:[{uuid:h.wiredId}]}
+    QtObject{id:wire;property string name:"fixture0";property bool connected:true;property bool hasLink:true;property var network:wireNetwork}
+    QtObject{
+        id:source;property var wifiActions:null;property var wifiObservedDevice:({name:"fixturewifi"});property var wifiObservedNetworks:[wifi];property bool wifiObservedEnabled:true;property var wifiObservedActive:wifi;property real observedWifiLinkMbps:144;property var wiredObservedDevices:[wire];property bool ethernetSampleKnown:true;property bool ethernetObservedConnected:true;property string ethernetObservedName:"fixture0";property real ethernetObservedMbps:1000;property bool connectionEditorBusy:false;property string connectionEditorNotice:""
+        function requestConnectionManager(){return false}
+    }
+    QtObject{
+        id:fixture
+        function submit(r,done){
+            if(r.action==="list"){
+                const same=Object.assign({},h.profile,{id:h.otherId,name:"WRONG SAME SSID",path:"/org/freedesktop/NetworkManager/Settings/25",active:false});
+                done({ok:true,owner:":1.23",profiles:r.type==="ethernet"?[h.wireProfile]:[same,h.profile],vpnProfiles:[{id:h.vpnId,name:"Fixture VPN"}],firewallZones:["home","public"],devices:[]});return
+            }
+            if(r.action==="edit"&&r.id===h.exactId&&r.owner===":1.23"&&r.path===h.profile.path&&r.version===h.profile.version){
+                h.lastDraft=r.draft;h.writes++;
+                const next=Object.assign({},h.profile,r.draft,{version:"43"});for(const g of ["general","link","proxy","ipv4Options","ipv6Options"])if(r.draft[g])next[g]=Object.assign({},h.profile[g],r.draft[g]);
+                h.profile=next;done({ok:true,profile:next,notice:"SAVED EXACT PROFILE"});return
+            }
+            done({ok:false,notice:"REFUSED"})
+        }
+    }
+    NetworkW{id:window;screen:Quickshell.screens[0];networkSource:source;profileTransport:fixture;menuOpen:true}
+    TestEvent{id:pointer}
+    function find(i,n){if(!i)return null;if(i.objectName===n&&i.visible)return i;for(const x of i.children??[]){const r=find(x,n);if(r)return r;}return null}
+    function get(n){return find(window.contentItem,n)}
+    function option(comboName,i){const c=get(comboName);if(!c)return null;const name=comboName+"Option_"+i;return find(c.popup?.contentItem,name)??find(c.popup?.contentItem?.contentItem,name)??get(name)}
+    function click(i){return !!i&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0)}
+    function reveal(i){const sc=get("networkProfileEditor");if(!sc||!i)return false;const pos=i.mapToItem(sc.contentItem,0,0);sc.contentY=Math.max(0,Math.min(sc.contentHeight-sc.height,pos.y-sc.height/2));return true}
+    function fail(msg){console.error("NETWORK_PROFILE_GEAR_FAIL",stage,msg);Qt.exit(1)}
+    Timer{interval:180;repeat:true;running:true;onTriggered:{
+        if(++h.ticks>120){h.fail("timeout");return}
+        const tab=id=>h.get("networkProfileTab_"+id);
+        if(h.stage===0){const g=h.get("networkDeviceGear_0");if(!g)return;if(!g.interactive||!h.click(g)){h.fail("exact row gear pointer");return}h.stage++;return;}
+        if(h.stage===1){const name=h.get("networkProfileName");if(!name)return;if(name.text!=="Exact profile"||!tab("general")?.selected||!h.click(h.get("networkProfileAutoconnect"))){h.fail("exact UUID not same SSID and actual general tab");return}h.reveal(h.get("networkPriorityUp"));h.stage++;return;}
+        if(h.stage===2){if(!h.click(h.get("networkPriorityUp"))){h.fail("priority plus");return}h.reveal(h.get("networkProfileAllUsers"));h.stage++;return;}
+        if(h.stage===3){if(!h.click(h.get("networkProfileAllUsers"))){h.fail("all users");return}h.reveal(h.get("networkProfileAutoVpn"));h.stage++;return;}
+        if(h.stage===4){if(!h.click(h.get("networkProfileAutoVpn"))){h.fail("VPN toggle");return}h.reveal(h.get("networkProfileVpnCombo"));h.stage++;return;}
+        if(h.stage===5){const c=h.get("networkProfileVpnCombo");if(!h.click(c)){h.fail("VPN dropdown");return}h.stage++;return;}
+        if(h.stage===6){const row=h.option("networkProfileVpnCombo",1);if(!row)return;if(!h.click(row)){h.fail("actual VPN row");return}h.reveal(h.get("networkProfileFirewallCombo"));h.stage++;return;}
+        if(h.stage===7){if(!h.click(h.get("networkProfileFirewallCombo"))){h.fail("zone dropdown");return}h.stage++;return;}
+        if(h.stage===8){const row=h.option("networkProfileFirewallCombo",1);if(!row)return;if(!h.click(row)){h.fail("actual firewall zone");return}h.reveal(h.get("networkProfileMeteredCombo"));h.stage++;return;}
+        if(h.stage===9){if(!h.click(h.get("networkProfileMeteredCombo"))){h.fail("metered dropdown");return}h.stage++;return;}
+        if(h.stage===10){const row=h.option("networkProfileMeteredCombo",1);if(!row)return;if(!h.click(row)){h.fail("actual metered Yes");return}if(!h.click(tab("proxy"))){h.fail("proxy tab");return}h.stage++;return;}
+        if(h.stage===11){if(!h.click(h.get("networkProfileProxyMethodCombo"))){h.fail("proxy method dropdown");return}h.stage++;return;}
+        if(h.stage===12){const row=h.option("networkProfileProxyMethodCombo",1);if(!row)return;if(!h.click(row)){h.fail("automatic PAC");return}h.stage++;return;}
+        if(h.stage===13){const field=h.get("networkProfilePacUrlInput");if(!field)return;field.forceActiveFocus();field.insert(0,"https://example.invalid/proxy.pac");h.reveal(h.get("networkProfileSave"));h.stage++;return;}
+        if(h.stage===14){if(!h.click(h.get("networkProfileSave"))||h.writes!==1){h.fail("exact versioned save");return}const d=h.lastDraft;if(d.autoconnect!==false||d.priority!==1||d.general?.allUsers!==true||d.general?.vpnId!==h.vpnId||d.general?.zone!=="home"||d.general?.metered!==1||d.proxy?.method!==1||d.proxy?.pacUrl!=="https://example.invalid/proxy.pac"){h.fail("typed draft readback mismatch "+JSON.stringify(d));return}h.stage++;return;}
+        if(h.stage===15){if(!tab("proxy")?.selected||!h.click(h.get("networkProfilesBack"))||window.savedProfilesMode){h.fail("back to source list");return}if(!h.click(h.get("networkMode_ethernet"))){h.fail("Ethernet mode");return}h.stage++;return;}
+        if(h.stage===16){const g=h.get("networkDeviceGear_0");if(!g)return;if(!h.click(g)){h.fail("wired gear");return}h.stage++;return;}
+        if(h.stage===17){if(!h.get("networkProfileName"))return;if(h.get("networkProfileName").text!=="Exact wired"||!h.click(tab("dcb"))){h.fail("exact wired profile and DCB tab");return}h.stage++;return;}
+        if(h.stage===18){if(!tab("dcb").selected){h.fail("DCB selection");return}console.info("NETWORK_PROFILE_GEAR_PASS");Qt.quit();}
+    }}
+}

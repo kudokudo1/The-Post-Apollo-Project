@@ -73,7 +73,8 @@ ShellRoot {
  const scroll=h.get("networkHiddenScroll"),button=h.get("networkHiddenConnect"),pt=button.mapToItem(scroll.contentItem,0,0);scroll.contentY=Math.max(0,Math.min(scroll.contentHeight-scroll.height,pt.y-scroll.height/2));h.phase++;return}
  if(h.phase===8){if(!h.check(h.click(h.get("networkHiddenConnect"))&&h.hiddenCreates===0&&h.get("networkHiddenConnect").labelText.includes("CONFIRM"),"active device switch requires explicit second click"))return;h.phase++;return}
  if(h.phase===9){if(!h.check(h.click(h.get("networkHiddenConnect"))&&h.hiddenCreates===1&&h.secretWitness&&h.profile.active,"exact hidden profile credential and activation receipt"))return;h.phase++;return}
- if(h.phase===10){if(!h.check(!h.get("networkHiddenPassword"),"credential pane retired after save"))return;h.reveal(h.get("networkProfilePassword"));h.phase++;return}
+ if(h.phase===10){if(!h.check(!h.get("networkHiddenPassword"),"credential pane retired after save"))return;if(!h.check(h.click(h.get("networkProfileTab_security")),"Security tab pointer"))return;h.phase=1000;return}
+ if(h.phase===1000){h.reveal(h.get("networkProfilePassword"));h.phase=11;return}
  if(h.phase===11){if(!h.check(h.click(h.get("networkProfilePassword")),"replace saved password button"))return;h.phase++;return}
  if(h.phase===12){const password=h.get("networkSavedNewPassword");if(!password)return;password.forceActiveFocus();password.insert(0,"fixture-change");h.reveal(h.get("networkSavedPasswordApply"));h.phase++;return}
  if(h.phase===13){if(!h.check(h.click(h.get("networkSavedPasswordApply"))&&h.replacements===1&&h.profile.version==="2","saved password typed receipt"))return;h.phase++;return}

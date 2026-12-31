@@ -15,7 +15,8 @@ def profile(kind="802-11-wireless"):
     if kind=="802-11-wireless":
         result["802-11-wireless"]={"ssid":v("ay",b"Synthetic lab"),"mode":v("s","infrastructure"),"hidden":v("b",True)}
         result["802-11-wireless-security"]={"key-mgmt":v("s","wpa-psk")}
-    else: result["802-3-ethernet"]={}
+    elif kind=="802-3-ethernet": result["802-3-ethernet"]={}
+    elif kind=="bluetooth": result["bluetooth"]={"bdaddr":v("ay",bytes([2,1,2,3,4,5])),"type":v("s","panu")}
     return result
 
 class Backend:
@@ -115,4 +116,88 @@ class Tests(unittest.TestCase):
         b=self.backend;b.data=profile("802-3-ethernet")
         self.assertEqual(len(p.execute({"action":"list","type":"ethernet"},b)["profiles"]),1)
         self.assertTrue(p.execute(b.request("edit",draft={"priority":8}),b)["ok"])
+    def test_general_permissions_zone_and_metered(self):
+        b=self.backend
+        b.firewall_zones=lambda:["home","work"]
+        c=b.data["connection"]
+        c["permissions"]=v("as",[p.local_permission()])
+        old=b.request("edit",draft={"general":{"allUsers":True}})
+        with self.assertRaises(p.Refused):p.execute(old,b)
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"general":{"zone":"home"}}),b)
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"general":{"zone":"forged","confirmZone":True}}),b)
+        result=p.execute(b.request("edit",draft={"general":{"allUsers":True,"confirmAllUsers":True,"zone":"home","confirmZone":True,"metered":1,"autoconnectRetries":3}}),b)["profile"]
+        self.assertEqual(result["general"],{"allUsers":True,"allUsersEditable":True,"vpnEnabled":False,"vpnId":"","vpnEditable":True,"vpnCount":0,"zone":"home","metered":1,"autoconnectRetries":3})
+        self.assertEqual(b.data["connection"]["metered"].get_type_string(),"i")
+        p.execute(b.request("edit",draft={"general":{"allUsers":False,"zone":"","confirmZone":True,"metered":2}}),b)
+        self.assertEqual(p.value(b.data["connection"],"permissions"),[p.local_permission()])
+        self.assertNotIn("zone",b.data["connection"])
+        b.data["connection"]["permissions"]=v("as",["user:synthetic-other:",p.local_permission()])
+        b.data["connection"]["secondaries"]=v("as",["01000000-0000-4000-8000-000000000002","01000000-0000-4000-8000-000000000003"])
+        before=p.encode(b.data)
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"general":{"allUsers":True,"confirmAllUsers":True}}),b)
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"general":{"vpnId":""}}),b)
+        self.assertEqual(before,p.encode(b.data))
+        p.execute(b.request("edit",draft={"general":{"metered":0}}),b)
+        self.assertEqual(p.value(b.data["connection"],"permissions"),["user:synthetic-other:",p.local_permission()])
+        self.assertEqual(len(p.value(b.data["connection"],"secondaries")),2)
+
+    def test_saved_vpn_inventory_and_exact_secondary(self):
+        b=self.backend
+        vpn_path="/org/freedesktop/NetworkManager/Settings/99"
+        vpn_id="01000000-0000-4000-8000-000000000099"
+        original_read=b.read
+        b.paths=lambda:[PATH,vpn_path]
+        b.read=lambda path,active: ({"connection":{"id":v("s","Synthetic VPN"),"uuid":v("s",vpn_id),"type":v("s","vpn")}},1) if path==vpn_path else original_read(path,active)
+        inventory=p.execute({"action":"list","type":"wifi"},b)
+        self.assertEqual(inventory["vpnProfiles"],[{"id":vpn_id,"name":"Synthetic VPN"}])
+        self.assertEqual(len(inventory["profiles"]),1)
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"general":{"vpnId":vpn_id}}),b)
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"general":{"vpnId":"01000000-0000-4000-8000-000000000123","confirmVpn":True}}),b)
+        saved=p.execute(b.request("edit",draft={"general":{"vpnId":vpn_id,"confirmVpn":True}}),b)["profile"]
+        self.assertEqual(saved["general"]["vpnId"],vpn_id)
+        self.assertTrue(saved["general"]["vpnEnabled"])
+        self.assertFalse(p.execute(b.request("edit",draft={"general":{"vpnId":""}}),b)["profile"]["general"]["vpnEnabled"])
+
+    def test_type_proxy_and_ip_options_preserve_other_properties(self):
+        b=self.backend
+        b.data["ipv4"]["dns-search"]=v("as",["example.test"])
+        b.data["802-11-wireless"]["band"]=v("s","a")
+        saved=p.execute(b.request("edit",draft={"link":{"hidden":False,"mtu":1400},"proxy":{"method":1,"browserOnly":True,"pacUrl":"https://example.test/proxy.pac"},"ipv4Options":{"neverDefault":True,"routeMetric":44}}),b)["profile"]
+        self.assertEqual(saved["link"]["mtu"],1400)
+        self.assertFalse(saved["hidden"])
+        self.assertEqual(saved["link"]["band"],"a")
+        self.assertEqual(saved["proxy"]["pacUrl"],"https://example.test/proxy.pac")
+        self.assertTrue(saved["ipv4Options"]["neverDefault"])
+        self.assertEqual(saved["ipv4Options"]["routeMetric"],44)
+        self.assertEqual(p.value(b.data["ipv4"],"dns-search"),["example.test"])
+        self.assertEqual(p.value(b.data["802-11-wireless-security"],"key-mgmt"),"wpa-psk")
+        self.assertNotIn("psk",b.data["802-11-wireless-security"])
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"proxy":{"pacUrl":"https://user:pass@example.test/private"}}),b)
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"link":{"speed":100}}),b)
+        b.data["proxy"]["pac-script"]=v("s","function FindProxyForURL(url,host){return 'DIRECT';}")
+        read=p.execute({"action":"list","type":"wifi"},b)["profiles"][0]
+        self.assertFalse(read["proxy"]["editable"])
+        self.assertTrue(read["proxy"]["pacScriptConfigured"])
+        self.assertNotIn("FindProxyForURL",str(read))
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"proxy":{"method":0}}),b)
+        p.execute(b.request("edit",draft={"priority":22}),b)
+        self.assertIn("FindProxyForURL",p.value(b.data["proxy"],"pac-script"))
+
+    def test_ethernet_dcb_and_bluetooth(self):
+        b=self.backend;b.data=profile("802-3-ethernet")
+        saved=p.execute(b.request("edit",draft={"link":{"mtu":1500,"autoNegotiate":True},"dcb":{"app-fcoe-flags":1,"app-fcoe-priority":3}}),b)["profile"]
+        self.assertEqual(saved["link"]["mtu"],1500)
+        self.assertTrue(saved["link"]["autoNegotiate"])
+        self.assertTrue(saved["dcb"]["configured"])
+        self.assertEqual(saved["dcb"]["fields"]["app-fcoe-priority"],3)
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"dcb":{"priority-group-id":[8]*8}}),b)
+        b.data=profile("bluetooth")
+        row=p.execute({"action":"list","type":"bluetooth"},b)["profiles"][0]
+        self.assertEqual(row["link"]["deviceAddress"],"02:01:02:03:04:05")
+        self.assertEqual(row["link"]["networkType"],"panu")
+        self.assertFalse(row["dcb"]["applicable"])
+        self.assertFalse(row["securityDetails"]["applicable"])
+        self.assertTrue(p.execute(b.request("edit",draft={"general":{"metered":1}}),b)["ok"])
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"dcb":{"app-fcoe-flags":1}}),b)
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"link":{"mtu":1400}}),b)
 if __name__=="__main__": unittest.main()

@@ -38,7 +38,7 @@ ShellRoot{
    if(h.phase===0){if(h.click(dock.buttonItem)){h.phase=1;}return;}
    if(h.phase===1){if(!window.menuOpen||!h.get("soulWorkspace"))return;window.requestSizeTick(h.sizeIndex===0?0:100);h.phase=2;return;}
    const m=h.menus[h.index],area=h.get("soulWorkspaceViewportArea"),viewport=h.get("soulWorkspaceViewport");
-   if(h.phase===2){h.snapshot=h.docState();if(h.click(h.get("soulRailTool_"+m.tool)))h.phase=3;return;}
+   if(h.phase===2){if(!h.check(!h.get("soulRailTool_workspace"),"retired WK absent in actual toolbar"))return;h.snapshot=h.docState();if(h.click(h.get("soulRailTool_"+m.tool)))h.phase=3;return;}
    if(h.phase===3){const panel=h.get(m.panel),back=h.get(m.back);if(!panel||!back)return;
      // Last menu's X is at the same physical point. Move the real pointer
      // to the heading before measuring the next button's idle state.
@@ -73,7 +73,10 @@ ShellRoot{
    if(h.phase===5){if(!h.check(!h.get(m.panel)&&window.menuOpen&&h.docState()===h.snapshot,"back closes only menu without document changes "+m.tool))return;
      if(++h.index<h.menus.length){h.phase=2;return;}
      if(++h.sizeIndex<2){h.index=0;h.phase=1;return;}
-     console.info("SOUL_MENU_FAMILY_NATIVE_PASS all six ordinary menus match, actual pointer + keyboard Back, independent scroll, compact/wide");Qt.quit();}
+     h.phase=10;return;}
+   if(h.phase===10){h.snapshot=h.docState();if(h.click(h.get("soulRailTool_selection")))h.phase=11;return;}
+   if(h.phase===11){const back=h.get("soulSelectionBack");if(!back)return;back.forceActiveFocus();if(!h.check(pointer.keyClick(Qt.Key_Escape,Qt.NoModifier,0),"actual Selection Escape without WK"))return;h.phase=12;return;}
+   if(h.phase===12){if(!h.check(!h.get("soulSelectionPanel")&&window.menuOpen&&h.docState()===h.snapshot&&viewport.activeFocus,"Escape closes selection and restores canvas focus"))return;console.info("SOUL_MENU_FAMILY_NATIVE_PASS all six ordinary menus match, actual pointer + keyboard X, Escape canvas return, independent scroll, compact/wide");Qt.quit();}
   }
  }
 }

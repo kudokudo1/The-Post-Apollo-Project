@@ -55,7 +55,7 @@ ShellRoot{
             }
             if(h.phase===1){
                 if(!window.menuOpen||!h.get("soulWorkspace"))return;
-                if(!h.check(!d.location("back")&&!d.tool("back")&&!h.get("soulRailTool_back"),"retired legacy Back never mounts"))return;
+                if(!h.check(!d.location("back")&&!d.tool("back")&&!h.get("soulRailTool_back")&&!d.location("workspace")&&!d.tool("workspace")&&!h.get("soulRailTool_workspace")&&h.get("soulRail_left-inner").toolLength===0&&h.get("soulRail_left-inner").paneStart===0,"retired legacy Back and WK never mount or reserve a gap"))return;
                 if(h.mode==="write"){
                     if(!h.check(h.configure(d)&&d.layoutSnapshotText===h.expectedText&&p.dirty,"actual owner edits mark exact workspace layout dirty"))return;
                     h.phase++;return;

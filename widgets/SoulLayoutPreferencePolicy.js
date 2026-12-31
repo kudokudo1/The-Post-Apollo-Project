@@ -10,7 +10,7 @@ var priorPanes=legacyPanes.concat(["7"])
 var panes=priorPanes.concat(["8"])
 var pane7Weight=200
 var pane8Weight=160
-var tools=["settings","pen","view","help","artboard","selection","perspective","workspace"]
+var tools=["settings","pen","view","help","artboard","selection","perspective"]
 var keys=["version","placements","visibility","extents","panePlacements","paneVisibility","paneWeights","paneExtents","paneModes","scrollbarModes","hideSingleTab","autoHideTabs","pane6ListScrollbarMode"]
 function exact(o,names){
     return !!o&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).length===names.length&&names.every(k=>Object.prototype.hasOwnProperty.call(o,k))
@@ -160,11 +160,12 @@ function normalize(value){
     if(!workspaceBackground)return null
     var boundaryLocks=locks(Object.prototype.hasOwnProperty.call(value,"boundaryLocks")?value.boundaryLocks:{},inventory)
     if(!boundaryLocks)return null
-    // Old v1 layouts may contain the now-retired redundant close tool in any
-    // rail. Validate the exact old inventory first (including uniqueness), then
-    // remove ONLY the known retired Back and Show Rails IDs. All other placements/order stay intact.
-    var placements=ordered(value.placements,tools.concat(["back","show-all"]),false,false)
-    if(placements)for(var rail of rails)placements[rail]=placements[rail].filter(id=>id!=="back"&&id!=="show-all")
+    // Exact known obsolete toolbar controls may appear in any saved rail.
+    // Validate uniqueness against the full legacy inventory first; remove
+    // only retired Back, Show Rails and WK, preserving user placement order.
+    var retiredTools=["back","show-all","workspace"]
+    var placements=ordered(value.placements,tools.concat(retiredTools),false,false)
+    if(placements)for(var rail of rails)placements[rail]=placements[rail].filter(id=>!retiredTools.includes(id))
     var visibility=map(value.visibility,rails,v=>typeof v==="boolean")
     var extents=map(value.extents,rails,(v,k)=>int(v,18,k.startsWith("upper-")?180:240))
     var panePlacements=ordered(value.panePlacements,inventory,true,true)

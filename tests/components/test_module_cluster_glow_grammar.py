@@ -27,6 +27,7 @@ assert "property color openFillColor: Colors.yellow" in dock
 # The icon is ONE text item, not multiple Row-positioned glyph fragments.
 # Decorative text foreground follows the DockButton state: white when closed,
 # magenta on open. Preserve the original single-line shaping and glow source.
+shared_bluetooth = (ROOT / "components/NetworkBluetoothGlyph.qml").read_text()
 for name, glow_source, glyphs in (
     ("Applauncher", "appmenuIcon", ("-⋆", "♱", "⋆-")),
     ("NotificationsHub", "text", ("-⋆", "🗒", "⋆-")),
@@ -36,9 +37,9 @@ for name, glow_source, glyphs in (
 ):
     qml = module(name)
     assert f"contentGlowSource: {glow_source}" in qml, name
-    assert qml.count("textFormat: Text.StyledText") == 1, name
+    assert (shared_bluetooth if name=="Bluetooth" else qml).count("textFormat: Text.StyledText") == 1, name
     assert "anchors.centerIn: parent" in qml, name
-    assert "<font color='" in qml, name
+    assert "<font color='" in qml or name=="Bluetooth", name
     state_foreground = {
         "Applauncher": "appmenuRoot.foregroundColor",
         "NotificationsHub": "dock.foregroundColor",
@@ -55,7 +56,7 @@ for name, glow_source, glyphs in (
             # Bluetooth's resting radio mark has a blue core, but the
             # surrounding parentheses and all interaction foregrounds follow
             # the original shared state. One cyan sampled halo remains.
-            assert '" + bluetoothDock.glyphCoreColor + "' in qml
+            assert "coreInk: bluetoothDock.glyphCoreColor" in qml
             assert "glyphCoreColor: energized ? foregroundColor : Colors.blue" in qml
             assert "normalContentGlowColor: Colors.cyan" in qml
             assert "hoverContentGlowColor: Colors.orange" in qml
@@ -64,7 +65,7 @@ for name, glow_source, glyphs in (
         else:
             assert f'" + {state_foreground} + "' in qml, name
     for glyph in glyphs:
-        assert glyph in qml, (name, glyph)
+        assert glyph in (shared_bluetooth if name=="Bluetooth" else qml), (name, glyph)
     assert "SafeDropShadow {" not in qml, name
 
 for name in ("Applauncher", "NotificationsHub", "Calendar", "Bluetooth"):
@@ -77,7 +78,7 @@ assert "anchors.centerIn: parent" in bluetooth
 assert "anchors.verticalCenterOffset: -2" in bluetooth
 assert "contentGlowSource: bluetoothText" in bluetooth
 assert "Row {" not in bluetooth
-assert bluetooth.count("textFormat: Text.StyledText") == 1
+assert shared_bluetooth.count("textFormat: Text.StyledText") == 1
 
 assert module("Git").count("Row {") == 1, "Git retains one compound branch/cat layout"
 assert 'text: "≽<font color=\'" + dock.foregroundColor + "\'>(</font>•⩊•マ≼"' in module("Git")
@@ -235,14 +236,15 @@ for item, expected in (
 assert 'root.signalKnown ? root.signalPercent + "%" : "--"' in network
 assert 'root.ethernetMode ? (root.ethernetConnected ? "LINK" : "DOWN")' in network
 assert "NetworkReadPolicy.speedLabel(root.linkSpeed,root.wifiEnabled && !!root.active)" in network
-assert "NetworkReadPolicy.speedLabel(root.ethernetSpeed,root.ethernetConnected)" in network
+assert "NetworkReadPolicy.speedLabel(root.ethernetSpeed,root.ethernetCarrier)" in network
 assert "Layout.preferredWidth: 65" in network
 assert "Layout.alignment: Qt.AlignVCenter" in network
 assert "root.networkColor" in network
 assert "property color networkGlowColor:" in network
 assert 'command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/connection_editor_launch.py")]' in network
 assert "root.ethernetMode = !root.ethernetMode" in network
-assert "root.signalWeak" in network and "root.signalStrong" in network
+assert "NetworkReadPolicy.signalTier(root.active.signalStrength)" in network
+assert "stateName===\"medium\"" in (ROOT / "components/NetworkSatelliteIcon.qml").read_text()
 dock_source = (ROOT / "components/DockButton.qml").read_text(encoding="utf-8")
 assert "readonly property real contentGlowRadius:" in dock_source
 assert "readonly property int contentGlowSamples:" in dock_source

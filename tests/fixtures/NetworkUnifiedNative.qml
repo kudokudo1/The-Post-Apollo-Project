@@ -4,12 +4,14 @@ import Quickshell
 import Quickshell.Wayland
 import "widgets"
 import "modules" as Modules
+import "components" as Components
 
 ShellRoot{
     id:h
     property int step:0
     property int ticks:0
     property bool waiting:false
+    property real phaseWitness:-1
     property int managerCalls:0
     property int wifiCalls:0
     property int btConnectCalls:0
@@ -62,9 +64,14 @@ ShellRoot{
         if(h.step===1){
             const b=h.get("networkMode_bluetooth"),f=h.get("networkMode_wifi"),e=h.get("networkMode_ethernet"),a=h.get("networkDeviceAction_0"),u=h.get("networkDeviceAction_1");
             if(!h.check(b&&f&&e&&a&&u&&b.y<f.y&&f.y<e.y&&f.selected&&a.interactive&&!u.interactive&&h.get("networkWindowFrame").managed,"ordered real vertical modes, saved network action and unsaved refusal"))return;
+            const bluetooth=h.get("networkTypeGlyph_bluetooth"),wifi=h.get("networkTypeGlyph_wifi"),eth=h.get("networkTypeGlyph_ethernet");
+            if(!h.check(bluetooth?.item&&wifi?.item&&eth?.item&&bluetooth.item.text.includes("˓✟˒")&&Qt.colorEqual(bluetooth.item.coreInk,Components.Colors.blue)&&wifi.item.stateName==="medium"&&wifi.item.marks.length===5&&eth.item.linkAnimating,"canonical Bluetooth, medium satellite, running Ethernet artwork"))return;
+            for(const id of ["bluetooth","wifi","ethernet"]){const label=h.get("networkTypeLabel_"+id),glyph=h.get("networkTypeGlyph_"+id),button=h.get("networkMode_"+id);if(!h.check(label&&Qt.colorEqual(label.color,Components.Colors.white)&&glyph.y+glyph.height<=label.y&&label.y+label.height<=button.height&&label.implicitWidth<=button.width,"white label with contained glyph "+id))return;}
+            h.phaseWitness=eth.item.phase;
             if(!h.check(h.click(u)&&h.wifiCalls===0&&h.click(a)&&h.wifiCalls===1&&saved.connected,"explicit saved network action only mock owner"))return;
             if(!h.check(!h.get("networkManageConnections")&&h.managerCalls===0,"standalone advanced connection button removed"))return;h.capture("network-wifi",2);return;}
         if(h.step===2){
+            if(!h.check(h.get("networkTypeGlyph_ethernet").item.phase!==h.phaseWitness,"Ethernet real visual phase advances while rail visible"))return;
             if(!h.check(h.get("networkDeviceAction_0").labelText==="DISCONNECT"&&h.click(h.get("networkDeviceAction_0"))&&h.wifiCalls===2&&!saved.connected&&h.click(h.get("networkMode_bluetooth")),"Wi-Fi disconnect and Bluetooth mode pointer"))return;h.step++;return;}
         if(h.step===3){
             const a=h.get("networkDeviceAction_0"),u=h.get("networkDeviceAction_1");

@@ -29,14 +29,13 @@ DockButton {
     contentGlowSource: bluetoothText
 
     // Styled text preserves the exact original centered line geometry.
-    Text {
+    NetworkBluetoothGlyph {
         id: bluetoothText
         anchors.centerIn: parent
         // The glyph's optical center sits below its font box center.
         // Lift only this original text item; DockButton's sampled glow follows.
         anchors.verticalCenterOffset: -2
-        textFormat: Text.StyledText
-        text: "(<font color='" + bluetoothDock.glyphCoreColor + "'>˓✟˒</font>)"
+        coreInk: bluetoothDock.glyphCoreColor
         font.pixelSize: 20
         // The parentheses inherit normal/hover/pressed/open foreground state.
         color: bluetoothDock.foregroundColor

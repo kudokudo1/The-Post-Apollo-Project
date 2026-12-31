@@ -156,6 +156,8 @@ Fluoroscope 1.0 Fluoroscope.qml
 singleton ApolloSongInlineAdapterCustody 1.0 ApolloSongInlineAdapterCustody.qml
 
 NetworkSatelliteIcon 1.0 NetworkSatelliteIcon.qml
+NetworkEthernetWave 1.0 NetworkEthernetWave.qml
+NetworkBluetoothGlyph 1.0 NetworkBluetoothGlyph.qml
 
 singleton SelectedTextDraftRouter 1.0 SelectedTextDraftRouter.qml
 

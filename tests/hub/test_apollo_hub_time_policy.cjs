@@ -106,6 +106,17 @@ if (process.env.TZ === "Pacific/Chatham") {
     assert.equal(t24.utcOffsetLabel,"UTC+13:45");
 }
 
+for(const bad of [null,"","2026-02-30T12:00:00Z","2026-01-01T12:00:00+01:00"])
+    assert.equal(p.observedUtcLabel(bad),"TIME UNAVAILABLE");
+if(process.env.TZ==="America/New_York"){
+    assert.equal(p.observedUtcLabel("2026-01-01T02:00:00Z"),"2025-12-31 21:00 UTC-05:00");
+    assert.equal(p.observedUtcLabel("2026-07-01T02:00:00.000Z"),"2026-06-30 22:00 UTC-04:00");
+    assert.equal(p.observedUtcLabel("2026-11-01T05:30:00Z"),"2026-11-01 01:30 UTC-04:00");
+    assert.equal(p.observedUtcLabel("2026-11-01T06:30:00Z"),"2026-11-01 01:30 UTC-05:00");
+}
+if(process.env.TZ==="UTC")assert.equal(p.observedUtcLabel("2026-01-01T02:00:00Z"),"2026-01-01 02:00 UTC+00:00");
+if(process.env.TZ==="Asia/Kathmandu")assert.equal(p.observedUtcLabel("2026-01-01T02:00:00Z"),"2026-01-01 07:45 UTC+05:45");
+
 // Snapshot carries no mutable Date instance, timers, IANA guesses, or actions.
 const serialized=JSON.stringify(t24);
 for(const forbidden of ["setTime", "execute", "process", "timer",

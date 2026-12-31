@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.services.notifications
 import qs.components as Components
+import "services/hub/ApolloHubTimePolicy.js" as LocalTime
 import "modules" as Modules
 import "widgets/notifications"
 ShellRoot {
@@ -52,18 +53,33 @@ ShellRoot {
         const humid=e(i,"weatherNotificationHumidity"),track=e(i,"weatherNotificationHumidityTrack"),fill=e(i,"weatherNotificationHumidityFill");
         if(!art?.available||!therm?.available||!temp||!humid||!track||!fill)return false;
         const feels=e(i,"weatherNotificationFeelsLike"), left=condition.mapToItem(i,0,0),middle=temp.mapToItem(i,0,0),right=therm.mapToItem(i,0,0),air=wind.mapToItem(i,0,0);
-        const feelsPos=feels.mapToItem(i,0,0);
-        return art.candidate==="rain-light"&&temp.text==="71°F"&&aqi.text==="US AQI 87"&&temp.font.pixelSize>=32&&condition.width>=44&&therm.width>condition.width&&left.x<middle.x&&Math.abs(feelsPos.y-middle.y)<=18&&feelsPos.x>middle.x+temp.width&&Math.abs(right.x-(feelsPos.x+feels.width))<=1&&therm.fahrenheit===69&&feels.text==="69°F"&&feels.color===therm.liquidColor&&right.x+therm.width<=i.width+.1&&humid.text==="HUMIDITY 66%"&&humid.font.pixelSize>=15&&e(i,"weatherNotificationFeelsLike").font.pixelSize>=15&&e(i,"weatherNotificationWind").font.pixelSize>=15&&track.color.a===0&&fill.x===3&&fill.y===3&&track.height===11&&track.visible&&track.width>=48&&Math.abs(fill.width/(track.width-6)-.66)<.001&&air.y>left.y+condition.height&&e(i,"weatherNotificationDetailGroup").y<air.y&&air.x===left.x;
+        const feelsPos=feels.mapToItem(i,0,0), conditionText=e(i,"weatherNotificationConditionText");
+        const labelPos=conditionText.mapToItem(i,0,0),band=e(i,"weatherNotificationTemperatureBand"),detail=e(i,"weatherNotificationDetailGroup");
+        const gap=detail.mapToItem(i,0,0).y-band.mapToItem(i,0,band.height).y;
+        const metadata=e(i,"weatherNotificationObservationMetadata");
+        if(!metadata.documentSelectionValue.includes(LocalTime.observedUtcLabel(i.snapshot.observedAt))||!metadata.visible||metadata.truncated||metadata.contentWidth>metadata.width+1||metadata.font.pixelSize>11||!metadata.documentSelectionValue.includes(" // WEATHER OBSERVATION")||!metadata.text.includes("<font color="))return false;
+        if(Math.abs(feelsPos.y-middle.y)>1||Math.abs(left.y+condition.height/2-right.y-therm.height/2)>1
+           ||labelPos.x!==middle.x||Math.abs(labelPos.y+conditionText.height+1-middle.y)>1||gap<0||gap>5
+           ||band.height>94)return false;
+        const currentHead=e(i,"weatherNotificationCurrentHeading"),feelsHead=e(i,"weatherNotificationFeelsHeading");
+        const currentCenter=currentHead.mapToItem(i,currentHead.width/2,0).x,feelsCenter=feelsHead.mapToItem(i,feelsHead.width/2,0).x;
+        if(Math.abs(currentCenter-(left.x+middle.x+temp.width)/2)>1
+           ||Math.abs(feelsCenter-(feelsPos.x+right.x+therm.width)/2)>1)return false;
+        return art.candidate==="rain-light"&&temp.documentSelectionValue==="71°F"&&temp.text.includes("<font color=")&&aqi.text==="US AQI 87"&&temp.font.pixelSize>=32&&condition.width>=44&&therm.width>condition.width&&left.x<middle.x&&Math.abs(feelsPos.y-middle.y)<=18&&feelsPos.x>middle.x+temp.width&&Math.abs(right.x-(feelsPos.x+feels.width))<=1&&therm.fahrenheit===69&&feels.documentSelectionValue==="69°F"&&feels.text.includes("<font color=")&&feels.color===therm.liquidColor&&right.x+therm.width<=i.width+.1&&humid.documentSelectionValue==="HUMIDITY 66%"&&humid.text.includes("<font color=")&&humid.font.pixelSize>=15&&e(i,"weatherNotificationFeelsLike").font.pixelSize>=15&&e(i,"weatherNotificationWind").font.pixelSize>=15&&track.color.a===0&&fill.x===3&&fill.y===3&&track.height===11&&track.visible&&track.width>=48&&Math.abs(fill.width/(track.width-6)-.66)<.001&&air.y>left.y+condition.height&&e(i,"weatherNotificationDetailGroup").y<air.y&&air.x===0;
     }
     function checkForecast(i){
         const strip=h.e(i,"weatherNotificationForecastStrip"),first=h.e(i,"weatherNotificationForecast_0"),last=h.e(i,"weatherNotificationForecast_3"),art=h.e(i,"weatherForecastCondition_0");
-        return strip&&strip.visible&&first&&last&&art?.available&&first.modelData.time==="12:00"&&last.modelData.time==="21:00"&&h.e(i,"weatherForecastTemperature_0").text==="74°F"&&last.mapToItem(i,last.width,0).x<=i.width+.1;
+        return strip&&strip.visible&&first&&last&&art?.available&&first.modelData.time==="12:00"&&last.modelData.time==="21:00"&&h.e(i,"weatherForecastTemperature_0").documentSelectionValue==="74°F"&&last.mapToItem(i,last.width,0).x<=i.width+.1;
     }
     function capture(item,name,next){waiting=true;if(!item.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png");waiting=false;step=next;}))fail("actual capture denied "+name);}
     Timer{interval:300;repeat:true;running:true;onTriggered:{
         if(h.waiting)return;if(++h.ticks>160){h.fail("timeout");return;}
         const s=NotificationsService;if(!s.historyReady||!s.policyReady)return;
-        if(h.step===0){if(h.ticks<10)return; // let the legacy module startup test card settle before our observation
+        if(h.step===0){if(h.ticks<10)return;
+            const zone=Quickshell.env("TZ");
+            if(zone==="America/New_York"&&(LocalTime.observedUtcLabel("2026-01-01T02:00:00Z")!=="2025-12-31 21:00 UTC-05:00"||LocalTime.observedUtcLabel("2026-07-01T02:00:00Z")!=="2026-06-30 22:00 UTC-04:00")){h.fail("actual runtime local DST formatter");return;}
+            if(zone==="Asia/Kathmandu"&&LocalTime.observedUtcLabel("2026-01-01T02:00:00Z")!=="2026-01-01 07:45 UTC+05:45"){h.fail("actual runtime local timezone formatter");return;}
+             // let the legacy module startup test card settle before our observation
             s.normalTimeoutMs=30000;
             const today=Qt.formatDateTime(new Date(),"yyyy-MM-dd");
             weather.localObservationDateTime=today+" 10:15 AM";weather.localObservationAnchorMs=Date.now();weather.lastUpdated=new Date();
@@ -90,7 +106,7 @@ ShellRoot {
             const i=h.deck(popup,"popupWeatherDeck","weather");if(!i||i.snapshot.temperatureF!==65)return;
             const art=h.e(i,"weatherNotificationConditionArtwork"),therm=h.e(i,"weatherNotificationThermometer"),aqi=h.e(i,"weatherNotificationAqi");
             if(!therm?.available)return;
-            if(h.e(i,"weatherNotificationForecastStrip").visible||i.conditionState.label!=="UNKNOWN CONDITION"||art.available||aqi.text!=="US AQI --"||h.e(i,"weatherNotificationHumidityTrack").visible||h.e(i,"weatherNotificationHumidity").text!=="HUMIDITY --"){h.fail("legacy missing observation code must not infer weather or AQI");return;}
+            if(h.e(i,"weatherNotificationForecastStrip").visible||i.conditionState.label!=="UNKNOWN CONDITION"||art.available||aqi.text!=="US AQI --"||h.e(i,"weatherNotificationHumidityTrack").visible||h.e(i,"weatherNotificationHumidity").documentSelectionValue!=="HUMIDITY --"){h.fail("legacy missing observation code must not infer weather or AQI");return;}
             console.info("WEATHER_DECK_PASS actual typed producer, popup/history, large shared condition/thermal/wind, compact, AQI transition and honest legacy fallback");Qt.quit();}
     }}
 }

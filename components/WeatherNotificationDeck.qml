@@ -2,6 +2,7 @@ import QtQuick
 import "../widgets/weather" as Weather
 import "../services/weather/WeatherDockPolicy.js" as Dock
 import "../services/weather/WeatherCyclePolicy.js" as Cycle
+import "../services/hub/ApolloHubTimePolicy.js" as LocalTime
 
 // Shared historical observation presentation. No service instance or clock
 // here: the card's immutable typed values are the only display inputs.
@@ -15,7 +16,7 @@ Item {
     readonly property bool valid:weather||snapshot?.kind==="aqi"
     readonly property real iconSize:Math.max(38,Math.min(compact?54:66,width*.18))
     readonly property real groupHeight:Math.max(iconSize+4,weather?(compact?132:145):(compact?74:82))
-    readonly property real temperatureGroupHeight:Math.max(compact?122:137,iconSize*1.28+52)
+    readonly property real temperaturePairHeight:Math.max(iconSize,compact?64:72)
     readonly property int detailSize:compact?15:17
     readonly property var reading:weather?({weatherCode:snapshot.weatherCode,cloudCover:snapshot.cloudCover,uvIndex:snapshot.uvIndex}):null
     readonly property var cycle:weather?({solar:snapshot.solar,moonPhase:snapshot.moonPhase}):null
@@ -27,22 +28,35 @@ Item {
     implicitHeight:root.valid?groups.implicitHeight:0
     height:implicitHeight
     function readingText(v,digits,suffix){return v===null||v===undefined?"--":Number(v).toFixed(digits)+suffix;}
+    // Keep one shaped run and the exact plain copy value. Only structural
+    // punctuation and units are neutral; the owning text color is semantic.
+    function telemetryText(value, suffix){
+        const safe=String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+        const neutral=part=>"<font color='"+Colors.white+"'>"+part+"</font>";
+        return safe.replace(/(?:\/\/|[.:•%])/g,neutral)+(suffix?neutral(suffix):"");
+    }
+    function readingMarkup(v,digits,suffix){return telemetryText(readingText(v,digits,""),v===null||v===undefined?"":suffix);}
     Column{
         id:groups;width:root.width;spacing:4
         Item{
-            visible:root.weather;width:parent.width;height:root.temperatureGroupHeight
-            // Both quantities have their own semantic group. The current
-            // temperature follows condition art; thermal art follows feels like.
-            Column{
+            id:temperatureBand;objectName:"weatherNotificationTemperatureBand"
+            visible:root.weather;width:parent.width
+            height:currentHeading.implicitHeight+2+root.temperaturePairHeight
+            // One shared height and temperature centerline for both readings.
+            // The observed condition is above the actual temperature, not
+            // an extra row separating this band from the wind/humidity.
+            Item{
                 id:currentGroup;objectName:"weatherNotificationCurrentGroup"
-                anchors.left:parent.left;anchors.top:parent.top;anchors.topMargin:4
-                width:(parent.width-12)/2;spacing:2
-                GohuText{width:parent.width;text:"CURRENT CONDITIONS";font.pixelSize:root.compact?13:14;color:Colors.cyan;elide:Text.ElideRight}
-                Row{
-                    objectName:"weatherNotificationTemperaturePair";spacing:3
+                anchors.left:parent.left;anchors.top:parent.top;anchors.bottom:parent.bottom
+                width:(parent.width-12)/2
+                GohuText{id:currentHeading;objectName:"weatherNotificationCurrentHeading";width:parent.width;horizontalAlignment:Text.AlignHCenter;text:"CURRENT CONDITIONS";font.pixelSize:root.compact?13:14;color:Colors.cyan;elide:Text.ElideRight}
+                Item{
+                    id:currentPair;objectName:"weatherNotificationTemperaturePair"
+                    anchors.top:currentHeading.bottom;anchors.topMargin:2;width:parent.width;height:root.temperaturePairHeight
                     Item{
                         id:conditionIcon;objectName:"weatherNotificationCondition"
                         width:root.iconSize;height:width;anchors.verticalCenter:parent.verticalCenter
+                        x:Math.max(0,(parent.width-width-3-currentTemp.width)/2)
                         WeatherCandidateArtwork{
                             id:art;objectName:"weatherNotificationConditionArtwork";anchors.fill:parent;conditionState:root.conditionState
                             reading:root.reading;cycle:root.cycle;legacyMode:root.conditionMode
@@ -58,27 +72,41 @@ Item {
                         }
                     }
                     GohuText{
-                        objectName:"weatherNotificationTemperature";anchors.verticalCenter:parent.verticalCenter
-                        text:root.weather?root.readingText(root.snapshot.temperatureF,0,"°F"):""
+                        id:currentTemp;objectName:"weatherNotificationTemperature"
+                        anchors.left:conditionIcon.right;anchors.leftMargin:3
+                        anchors.verticalCenter:parent.verticalCenter;anchors.verticalCenterOffset:8
+                        documentSelectionValue:root.weather?root.readingText(root.snapshot.temperatureF,0,"°F"):""
+                        textFormat:Text.StyledText;text:root.weather?root.readingMarkup(root.snapshot.temperatureF,0,"°F"):""
                         font.pixelSize:root.compact?32:36;color:Colors.orange
                     }
-                }
-                GohuText{objectName:"weatherNotificationConditionText";width:parent.width;text:root.weather?root.snapshot.condition.toUpperCase():"";font.pixelSize:root.detailSize;color:Colors.white;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight}
-            }
-            Column{
-                id:feelsGroup;objectName:"weatherNotificationFeelsLikeGroup"
-                anchors.right:parent.right;anchors.top:parent.top;anchors.topMargin:4
-                width:(parent.width-12)/2;spacing:2
-                GohuText{width:parent.width;text:"FEELS LIKE";font.pixelSize:root.compact?13:14;color:Colors.cyan}
-                Row{
-                    objectName:"weatherNotificationFeelsLikePair";spacing:0
                     GohuText{
-                        objectName:"weatherNotificationFeelsLike";anchors.verticalCenter:parent.verticalCenter
-                        text:root.weather?root.readingText(root.snapshot.feelsLikeF,0,"°F"):""
+                        objectName:"weatherNotificationConditionText"
+                        anchors.left:currentTemp.left;anchors.right:parent.right
+                        anchors.bottom:currentTemp.top;anchors.bottomMargin:1
+                        text:root.weather?root.snapshot.condition.toUpperCase():""
+                        font.pixelSize:root.detailSize;color:Colors.white;fontSizeMode:Text.Fit;minimumPixelSize:11;elide:Text.ElideRight
+                    }
+                }
+            }
+            Item{
+                id:feelsGroup;objectName:"weatherNotificationFeelsLikeGroup"
+                anchors.right:parent.right;anchors.top:parent.top;anchors.bottom:parent.bottom
+                width:currentGroup.width
+                GohuText{objectName:"weatherNotificationFeelsHeading";width:parent.width;horizontalAlignment:Text.AlignHCenter;text:"FEELS LIKE";font.pixelSize:root.compact?13:14;color:Colors.cyan}
+                Item{
+                    objectName:"weatherNotificationFeelsLikePair"
+                    anchors.top:parent.top;anchors.topMargin:currentHeading.implicitHeight+2
+                    width:parent.width;height:root.temperaturePairHeight
+                    GohuText{
+                        id:feelsTemp;objectName:"weatherNotificationFeelsLike"
+                        x:Math.max(0,(parent.width-width-thermometer.width)/2)
+                        anchors.verticalCenter:parent.verticalCenter;anchors.verticalCenterOffset:8
+                        documentSelectionValue:root.weather?root.readingText(root.snapshot.feelsLikeF,0,"°F"):""
+                        textFormat:Text.StyledText;text:root.weather?root.readingMarkup(root.snapshot.feelsLikeF,0,"°F"):""
                         font.pixelSize:root.compact?32:36;color:thermometer.liquidColor
                     }
                     Weather.WeatherThermalArtwork{
-                        id:thermometer;objectName:"weatherNotificationThermometer";anchors.verticalCenter:parent.verticalCenter
+                        id:thermometer;objectName:"weatherNotificationThermometer";anchors.left:feelsTemp.right;anchors.verticalCenter:parent.verticalCenter
                         width:root.iconSize*1.28;height:width;fahrenheit:root.snapshot?.feelsLikeF??null;fresh:root.weather
                     }
                 }
@@ -87,10 +115,11 @@ Item {
         Column{
             objectName:"weatherNotificationDetailGroup"
             visible:root.weather;width:parent.width;spacing:3
-            GohuText{objectName:"weatherNotificationWind";width:parent.width;text:root.weather?"WIND "+root.snapshot.direction+" "+root.readingText(root.snapshot.wind,0," mph"):"";font.pixelSize:root.detailSize;color:Colors.cyan}
+            GohuText{objectName:"weatherNotificationWind";width:parent.width;documentSelectionValue:root.weather?"WIND "+root.snapshot.direction+" "+root.readingText(root.snapshot.wind,0," mph"):"";textFormat:Text.StyledText;text:root.weather?root.telemetryText("WIND "+root.snapshot.direction+" ")+root.readingMarkup(root.snapshot.wind,0," mph"):"";font.pixelSize:root.detailSize;color:Colors.cyan}
             GohuText{
                 objectName:"weatherNotificationHumidity";width:parent.width
-                text:root.weather?"HUMIDITY "+root.readingText(root.snapshot.humidity,0,"%"):""
+                documentSelectionValue:root.weather?"HUMIDITY "+root.readingText(root.snapshot.humidity,0,"%"):""
+                textFormat:Text.StyledText;text:root.weather?"HUMIDITY "+root.readingMarkup(root.snapshot.humidity,0,"%"):""
                 font.pixelSize:root.detailSize;color:Colors.cyan
             }
             Rectangle{
@@ -115,9 +144,9 @@ Item {
                 anchors.left:wind.right;anchors.leftMargin:5;anchors.right:parent.right;anchors.rightMargin:4;anchors.verticalCenter:parent.verticalCenter;spacing:1
                 GohuText{objectName:"weatherNotificationAqi";width:parent.width;text:root.valid?"US AQI "+root.readingText(root.snapshot.aqi,0,""):"";font.pixelSize:root.compact?25:29;color:Colors.orange;elide:Text.ElideRight}
                 GohuText{width:parent.width;text:root.valid?(root.snapshot.aqi===null?"AIR QUALITY UNAVAILABLE":root.snapshot.aqiLabel||"AIR QUALITY OBSERVED"):"";font.pixelSize:root.detailSize;color:Colors.white;elide:Text.ElideRight}
-                GohuText{width:parent.width;visible:root.weather;text:root.weather?"PM2.5 "+root.readingText(root.snapshot.pm25,1," µg/m³"):"";font.pixelSize:root.detailSize;color:Colors.cyan;elide:Text.ElideRight}
-                GohuText{width:parent.width;visible:root.weather;text:root.weather?"PM10 "+root.readingText(root.snapshot.pm10,1," µg/m³"):"";font.pixelSize:root.detailSize;color:Colors.cyan;elide:Text.ElideRight}
-                GohuText{width:parent.width;visible:root.weather;text:"AQI LAST AVAILABLE • SEPARATE OBSERVATION";font.pixelSize:root.compact?11:13;color:Colors.cyan;elide:Text.ElideRight}
+                GohuText{width:parent.width;visible:root.weather;documentSelectionValue:root.weather?"PM2.5 "+root.readingText(root.snapshot.pm25,1," µg/m³"):"";textFormat:Text.StyledText;text:root.weather?root.telemetryText("PM2.5 ")+root.readingMarkup(root.snapshot.pm25,1," µg/m³"):"";font.pixelSize:root.detailSize;color:Colors.cyan;elide:Text.ElideRight}
+                GohuText{width:parent.width;visible:root.weather;documentSelectionValue:root.weather?"PM10 "+root.readingText(root.snapshot.pm10,1," µg/m³"):"";textFormat:Text.StyledText;text:root.weather?root.telemetryText("PM10 ")+root.readingMarkup(root.snapshot.pm10,1," µg/m³"):"";font.pixelSize:root.detailSize;color:Colors.cyan;elide:Text.ElideRight}
+                GohuText{width:parent.width;visible:root.weather;documentSelectionValue:"AQI LAST AVAILABLE // SEPARATE OBSERVATION";textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:root.compact?10:11;color:Colors.cyan;wrapMode:Text.WordWrap}
                 GohuText{width:parent.width;visible:root.valid&&!root.weather;text:"REVIEW WEATHER STATION FOR DETAILS";font.pixelSize:root.detailSize;color:Colors.cyan;elide:Text.ElideRight}
             }
         }
@@ -125,7 +154,7 @@ Item {
             objectName:"weatherNotificationForecastStrip"
             visible:root.forecasts.length>0;width:parent.width;spacing:2
             Rectangle{width:parent.width;height:1;color:Colors.cyan;opacity:.38}
-            GohuText{width:parent.width;text:"UPCOMING FORECAST • LOCAL TIME";font.pixelSize:root.compact?12:14;color:Colors.cyan}
+            GohuText{width:parent.width;documentSelectionValue:"UPCOMING FORECAST // LOCAL TIME";textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:root.compact?12:14;color:Colors.cyan}
             Row{
                 width:parent.width;spacing:3
                 Repeater{
@@ -143,23 +172,24 @@ Item {
                         Column{
                             anchors.fill:parent;anchors.margins:3;spacing:1
                             GohuText{width:parent.width;horizontalAlignment:Text.AlignHCenter;text:modelData.date.slice(5);font.pixelSize:11;color:Colors.cyan;elide:Text.ElideRight}
-                            GohuText{width:parent.width;horizontalAlignment:Text.AlignHCenter;text:modelData.time;font.pixelSize:11;color:Colors.cyan;elide:Text.ElideRight}
+                            GohuText{width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:modelData.time;textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:11;color:Colors.cyan;elide:Text.ElideRight}
                             Item{
                                 anchors.horizontalCenter:parent.horizontalCenter;width:27;height:27
                                 WeatherCandidateArtwork{id:forecastArt;objectName:"weatherForecastCondition_"+index;anchors.fill:parent;conditionState:forecastCard.forecastState;reading:modelData;cycle:forecastCard.cycle;legacyMode:forecastCard.artworkMode}
                                 WeatherCelestialGlyph{anchors.fill:parent;visible:!forecastArt.available&&forecastCard.artworkMode!=="weather";mode:forecastCard.artworkMode;weatherKind:Cycle.nightKind(forecastCard.forecastState);solar:modelData.solar;moonPhase:modelData.moonPhase;ink:Colors.white}
                                 GohuText{anchors.centerIn:parent;visible:!forecastArt.available&&forecastCard.artworkMode==="weather";text:forecastCard.forecastState.icon;color:Colors.white;font.pixelSize:20}
                             }
-                            GohuText{objectName:"weatherForecastTemperature_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;text:root.readingText(modelData.temperatureF,0,"°F");font.pixelSize:16;color:Colors.orange}
+                            GohuText{objectName:"weatherForecastTemperature_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:root.readingText(modelData.temperatureF,0,"°F");textFormat:Text.StyledText;text:root.readingMarkup(modelData.temperatureF,0,"°F");font.pixelSize:16;color:Colors.orange}
                         }
                     }
                 }
             }
         }
         GohuText{
-            width:parent.width;visible:root.weather&&!root.compact
-            text:root.weather?"OBSERVED "+(root.snapshot.observedAt?root.snapshot.observedAt.slice(0,16).replace("T"," ")+" UTC":"TIME UNAVAILABLE")+"  •  WEATHER OBSERVATION":""
-            font.pixelSize:root.detailSize;color:Colors.cyan;elide:Text.ElideRight
+            objectName:"weatherNotificationObservationMetadata";width:parent.width;visible:root.weather
+            documentSelectionValue:root.weather?"OBSERVED "+LocalTime.observedUtcLabel(root.snapshot.observedAt)+" // WEATHER OBSERVATION":""
+            textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue)
+            font.pixelSize:root.compact?10:11;color:Colors.cyan;wrapMode:Text.WordWrap
         }
     }
 }

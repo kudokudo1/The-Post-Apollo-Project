@@ -84,3 +84,19 @@ function snapshot(epochMs, use24Hour) {
         utcOffsetLabel: offsetLabel
     };
 }
+
+// Historical observations use the same real local civil zone as Clock/CPU++,
+// but never Clock's display-only calibration. The offset is at the recorded
+// instant (including DST), not the current offset; the stored UTC is untouched.
+function observedUtcLabel(utc) {
+    if (typeof utc !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(utc))
+        return "TIME UNAVAILABLE";
+    var instant = new Date(utc);
+    if (!isFinite(instant.getTime()) || instant.toISOString() !==
+        (utc.length === 20 ? utc.slice(0,-1)+".000Z" : utc))
+        return "TIME UNAVAILABLE";
+    var reading = snapshot(instant.getTime(), true);
+    return reading.state === "ready"
+        ? reading.localDate+" "+reading.time24.slice(0,5)+" "+reading.utcOffsetLabel
+        : "TIME UNAVAILABLE";
+}

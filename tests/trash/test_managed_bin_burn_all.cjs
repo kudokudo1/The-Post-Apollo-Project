@@ -152,6 +152,8 @@ test("unified Burn screen uses the shared arm and burn presentation",()=>{
  assert.match(sequence,/fireMode: "burn-away"/);
  assert.match(sequence,/caption: sequence\.verifiedResult \? "VERIFIED \/\/ FINISHING"/);
  assert.doesNotMatch(sequence,/\b(?:confirmBurn|confirmResearchBurn|advanceResearchBurn)\s*\(/);
- assert.match(qml,/idleFillColor: Colors\.black/);
- assert.match(qml,/selectedBorderColor: Colors\.magenta/);
+ assert.match(qml,/component BurnReviewButton: BurnButton/);
+ assert.match(qml,/legacyOwnerConfirmation: true/);
+ assert.match(qml,/immediateBurnAllowed: false/);
+ assert.match(qml,/selectedBorderColor: trashLauncher\.burnUiStage === "clicked" \? Colors\.magenta : Colors\.red/);
 });

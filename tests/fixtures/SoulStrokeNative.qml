@@ -48,7 +48,7 @@ ShellRoot{
         "real initial artboard, independent pane1 gap, central faders and exact stacked PX6 geometry with guide paint only on opacity"))return;
      h.capture(h.get("soulWidgetFrame"),"soul-faders-default");return;}
    if(h.step===2){if(h.click(h.get("soulRailTool_artboard")))h.step++;return;}
-   if(h.step===3){if(h.click(h.get("soulArtboardDelete")))h.step++;return;}
+   if(h.step===3){const b=h.get("soulArtboardDelete");if(b?.available&&pointer.mouseClick(b,b.width/2,b.height/2,Qt.RightButton,Qt.NoModifier,0))h.step++;return;}
    if(h.step===4){if(!h.require(a.boardIds.length===0&&h.get("soulArtboardTabList").count===0&&!a.selectedId,"actual zero boards zero tabs no auto-create"))return;if(h.click(h.get("soulArtboardRestore")))h.step++;return;}
    if(h.step===5){if(!h.require(a.boardIds.length===1&&a.selectedId==="square-1"&&h.get("soulArtboardTabList").count===1,"restore exact real tab"))return;if(h.click(h.get("soulArtboardControlsClose")))h.step++;return;}
    if(h.step===6){h.snapshot={pane2:pane(2).height,pane3:pane(3).height,pane4:pane(4).height,board:JSON.stringify(a.boards)};h.drag(h.get("soulPaneEnd_1"),0,-70);h.step++;return;}

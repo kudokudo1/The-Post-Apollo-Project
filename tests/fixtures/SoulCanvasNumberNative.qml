@@ -36,7 +36,7 @@ ShellRoot{
         });
     }
     Timer{
-        interval:250;repeat:true;running:true
+        interval:320;repeat:true;running:true
         onTriggered:{
             if(++h.ticks>160){h.require(false,"timeout "+h.step);return;}
             if(h.waiting||!dock.buttonItem.alternateArtworkReady)return;
@@ -57,7 +57,9 @@ ShellRoot{
             }
             if(h.step===5){
                 if(!h.require(d.selectedId==="square-3"&&d.label("square-3")==="Canvas 3","next actual default"))return;
-                if(h.click("soulArtboardDelete"))h.step++;return;
+                const b=get("soulArtboardDelete");if(!b?.available)return;if(!h.require(h.click("soulArtboardDelete")&&b.burnArmedState&&d.board("square-3"),"first left arms exact local canvas"))return;h.step=51;return;
+            }
+            if(h.step===51){if(h.click("soulArtboardDelete"))h.step=6;return;
             }
             if(h.step===6){
                 if(!h.require(!d.board("square-3")&&!d.closedIds.includes("square-3")&&!d.openBoardIds.includes("square-3")&&d.deleted.board.id==="square-3"&&d.nextId===4&&d.nextCanvasLabel==="Canvas 4","delete removes active/reopen queues, separate restore receipt"))return;
@@ -89,7 +91,11 @@ ShellRoot{
                 if(archive.busy)return;
                 if(!h.require(d.selectedBoard.archiveRef?.id&&archive.entries.some(e=>e.ref.id===d.selectedBoard.archiveRef.id&&e.name==="My Canvas"),"actual archived custom name and stable ref"))return;
                 h.keptArchive=d.selectedBoard.archiveRef.id;
-                if(h.click("soulArtboardDelete"))h.step++;return;
+                const b=get("soulArtboardDelete");if(!b?.available)return;
+                if(!h.require(!b.immediateBurnAllowed&&pointer.mouseClick(b,b.width/2,b.height/2,Qt.RightButton,Qt.NoModifier,0)&&d.board("square-4")&&d.deleted.board.id==="square-3","right does not replace earlier restore slot"))return;
+                if(!h.require(h.click("soulArtboardDelete")&&b.burnArmedState&&get("soulCanvasBurnRestoreWarning").visible&&d.board("square-4"),"first left warns about prior restore slot"))return;h.step=141;return;
+            }
+            if(h.step===141){if(h.click("soulArtboardDelete"))h.step=15;return;
             }
             if(h.step===15){
                 if(!h.require(!d.board("square-4")&&!d.closedIds.includes("square-4")&&archive.entries.some(e=>e.ref.id===h.keptArchive),"delete local canvas leaves durable archive"))return;

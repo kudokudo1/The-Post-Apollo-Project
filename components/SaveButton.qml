@@ -9,23 +9,39 @@ ActionButton {
     width: implicitWidth
     height: implicitHeight
     showLabel: false
-    property real cardRotation:0
+    // Only the caller owning a verified durable receipt can set saved.
+    // Momentary writes, draft-only additions and unacknowledged writes stay upright.
+    property bool saved:false
+    readonly property real cardRotation:saved?180:0
     acceptedButtons: Qt.LeftButton
     keyboardActivationSignal: "leftClicked"
 
     Accessible.role: Accessible.Button
-    Accessible.name: "Save"
+    Accessible.name: saved?"Saved":"Save"
     Accessible.onPressAction: {
         if (root.enabled && root.available && root.interactive)
             root.leftClicked(null)
     }
 
     accentColor: Colors.blue
+    idleBorderColor:Colors.blue
+    idleFillColor:saved?Colors.yellow:Colors.black
+    unavailableOpacity:saved?1:.34
+    // Archive consumers can prove the clean draft matches one exact durable
+    // revision, not just its name or selected row. Unknown/failed owner
+    // outcomes never claim Saved. No new writer or operation is introduced.
+    function verifiedArchive(owner,ref,entries,clean) {
+        if(!clean||!owner||owner.busy||!ref||!Array.isArray(entries))return false;
+        const notice=String(owner.notice??"");
+        if(notice!==""&&!notice.startsWith("SAVED // ")&&notice!=="UNCHANGED // ALREADY SAVED")return false;
+        if(typeof ref.id!=="string"||!ref.id||typeof ref.domain!=="string"||!ref.domain||!Number.isSafeInteger(ref.version)||ref.version<1||!Number.isSafeInteger(ref.revision)||ref.revision<1||typeof ref.sha256!=="string"||!(/^[0-9a-f]{64}$/).test(ref.sha256))return false;
+        return entries.some(entry=>entry.ref&&["id","domain","version","revision","sha256"].every(key=>entry.ref[key]===ref[key]));
+    }
     // Keep the multicolor SVG legible in every button state.
-    hoverFillColor: Colors.dark
+    hoverFillColor: saved?Colors.yellow:Colors.dark
     pressedFillColor: Colors.dark
-    selectedFillColor: Colors.dark
-    keyboardSelectedFillColor: Colors.dark
+    selectedFillColor: saved?Colors.yellow:Colors.dark
+    keyboardSelectedFillColor: saved?Colors.yellow:Colors.dark
     contentGlowEnabled: false
 
     signal saveRequested()

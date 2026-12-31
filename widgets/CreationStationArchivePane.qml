@@ -126,6 +126,7 @@ Item {
         }
         SaveButton {
             id: saveButton
+            saved:verifiedArchive(pane.owner,pane.authoring?pane.draft.authoringRef:pane.draft.sourceReceipt,pane.saved,pane.ready&&pane.compatible&&pane.sameSource&&!pane.draft.draftDirty)
             objectName: "creationStationArchiveSave"
             anchors.top: title.bottom; anchors.topMargin: 5; anchors.right: parent.right
             width: 46; height: 32

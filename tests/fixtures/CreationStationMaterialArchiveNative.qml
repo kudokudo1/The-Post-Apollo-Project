@@ -75,16 +75,16 @@ ShellRoot {
             }
             case 6:
                 if(!h.require(!d.materialDirty&&d.materialSourceRef?.revision===1
-                    &&reader.snapshot.assets["authoring-material"][0].name===h.title,"owner readback "+reader.notice))return;
+                    &&reader.snapshot.assets["authoring-material"][0].name===h.title&&h.find(catalog,"creationStationMaterialSave").saved&&h.find(catalog,"creationStationMaterialSave").cardRotation===180,"owner readback "+reader.notice))return;
                 console.info("MATERIAL_ARCHIVE_SAVE_PASS");Qt.quit();return;
             case 10:
                 if(h.require(d.materialSourceRef?.revision===1,"single row pointer cold Load"))h.step++;
                 return;
             case 11:
-                if(!h.require(d.materialSourceRef?.revision===1&&!d.materialDirty&&d.pattern==="aluminum"&&d.selectedTint?.mode==="linked"&&d.selectedTint?.swatchId==="dark"&&d.selectedTint.brightness===12&&d.selectedTint.variation===8&&d.recipe.layers[0].oxidation===537&&d.recipe.layers[0].pixelArt,"exact reopened recipe"))return;
+                if(!h.require(d.materialSourceRef?.revision===1&&!d.materialDirty&&d.pattern==="aluminum"&&d.selectedTint?.mode==="linked"&&d.selectedTint?.swatchId==="dark"&&d.selectedTint.brightness===12&&d.selectedTint.variation===8&&d.recipe.layers[0].oxidation===537&&d.recipe.layers[0].pixelArt&&h.find(catalog,"creationStationMaterialSave").saved,"exact reopened recipe and saved receipt"))return;
                 h.capture(h.find(s,"creationStationTextureSpecimen"),"reopened-material");return;
             case 12:
-                if(!h.require(d.selectLayer("layer-1")&&d.setParameter("oxidation",805)&&h.click(h.find(catalog,"creationStationMaterialSave")),"revision actual Save"))return;
+                if(!h.require(d.selectLayer("layer-1")&&d.setParameter("oxidation",805)&&!h.find(catalog,"creationStationMaterialSave").saved&&h.click(h.find(catalog,"creationStationMaterialSave")),"revision actual Save"))return;
                 h.step++;return;
             case 13:
                 if(!h.require(d.materialSourceRef?.revision===2&&!d.materialDirty&&reader.snapshot.assets["authoring-material"].length===1,"same identity revision"))return;

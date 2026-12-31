@@ -33,7 +33,7 @@ assert "pendingHistoryCapacity = NotificationsService.normalizeHistoryCapacity(v
 assert "minimumValue:300;maximumValue:5000;valueStep:100" in h
 assert 'objectName:"notificationHistoryLimitFader"' in h
 assert 'label:root.historyCapacityDirty?"APPLY":committed?"SAVED":"UNSAVED"' in h
-assert 'cardRotation:committed?180:0' in h
+assert 'saved:committed' in h
 assert 'NotificationsService.historyCapacityPersisted===root.pendingHistoryCapacity' in h
 assert "id: historyCapacityActions" in h
 assert "id: historyCapacityApplyButton" in h

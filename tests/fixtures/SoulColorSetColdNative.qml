@@ -10,7 +10,7 @@ ShellRoot{
     property string phase:Quickshell.env("SOUL_COLOR_SET_PHASE")
     TestEvent{id:pointer}
     PanelWindow{
-        screen:Quickshell.screens[0];anchors{top:true;left:true};implicitWidth:180;implicitHeight:240
+        screen:Quickshell.screens[0];anchors{top:true;left:true} implicitWidth:180;implicitHeight:240
         SoulLayoutDraft{id:draft}
         SoulColorSetStore{id:storage;draft:draft.colorSetDraft}
         SoulPaneFourModeOne{id:pane;anchors.fill:parent;draft:draft;historyMode:h.phase==="write"}
@@ -43,11 +43,15 @@ ShellRoot{
                 h.step++;return;
             }
             if(s.saving)return;
-            if(!h.check(!s.dirty&&s.notice==="COLOR SET SAVED"&&s.record.sets[1].name==="Studio","actual durable receipt"))return;
+            if(!h.check(!s.dirty&&s.notice==="COLOR SET SAVED"&&s.record.sets[1].name==="Studio"&&find(pane,"soulPane4TopButton_2").saved&&!find(pane,"soulPane4CornerButton_1").saved,"actual durable receipt"))return;
             console.info("SOUL_COLOR_SET_PATH",storage.path);console.info("SOUL_COLOR_SET_COLD_PASS write");Qt.quit();return;
         }
         if(h.phase==="read"){
-            if(!h.check(s.selectedId==="set-2"&&s.colors.length===1&&s.colors[0].hex==="#123456"&&s.working.sets.length===2&&s.selectSet("set-1")&&s.name==="Studio"&&s.colors.length===3&&s.colors[0].hex==="#0000FF"&&s.colors[1].hex==="#FF0000"&&s.colors[1].name==="Red"&&s.colors[1].id==="ink-1"&&s.colors[2].alpha===0&&!s.dirty,"cold exact reordered sets, IDs, names, colors, alpha"))return;
+            if(h.step===0){
+            if(!h.check(s.selectedId==="set-2"&&s.colors.length===1&&s.colors[0].hex==="#123456"&&s.working.sets.length===2&&s.selectSet("set-1")&&s.name==="Studio"&&s.colors.length===3&&s.colors[0].hex==="#0000FF"&&s.colors[1].hex==="#FF0000"&&s.colors[1].name==="Red"&&s.colors[1].id==="ink-1"&&s.colors[2].alpha===0&&!s.dirty&&find(pane,"soulPane4TopButton_2").saved&&!find(pane,"soulPane4CornerButton_1").saved,"cold exact reordered sets, IDs, names, colors, alpha"))return;
+            h.step=1;return;}
+            // The actual Repeater and scroll geometry settle before native
+            // pointer input after changing the selected catalog set.
             if(!h.check(h.click("soulColorSetSwatch_0")&&i.selectedHex==="#0000FF"&&i.selectedAlpha===255,"actual saved color recall")||!h.check(h.click("soulColorSetSwatch_2")&&i.selectedAlpha===0,"actual transparent recall"))return;
             if(!h.check(s.selectSet("set-2")&&s.colors.length===1,"separate set scope")||!h.check(s.addColor("#987654",255)&&s.selectSet("set-1")&&s.selectSet("set-2")&&s.colors.length===2&&s.dirty&&s.cancelEdits(true)&&s.colors.length===1,"dirty navigation retains draft; explicit discard restores confirmed catalog"))return;
             console.info("SOUL_COLOR_SET_COLD_PASS read");Qt.quit();

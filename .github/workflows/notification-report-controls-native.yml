@@ -17,6 +17,7 @@ on:
       - 'components/NotificationTimeText.qml'
       - 'components/NotificationTimeInk.js'
       - 'components/SaveButton.qml'
+      - 'tests/fixtures/SharedSaveCardStateNative.qml'
       - 'components/SelectorSlider.qml'
       - 'tests/notifications/test_notification_scroll_speed.py'
       - 'tests/notifications/test_notification_history_capacity.py'
@@ -89,3 +90,9 @@ jobs:
           mkdir -p "$work/data-clock" "$work/config-clock" "$work/cache-clock"
           env TZ=America/New_York HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data-clock" XDG_CONFIG_HOME="$work/config-clock" XDG_CACHE_HOME="$work/cache-clock" PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 65s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/clock.log"
           grep -q "NOTIFICATION_CLOCK_PASS" "$work/clock.log"
+          cp tests/fixtures/SharedSaveCardStateNative.qml "$fixture"
+          mkdir -p "$work/data-sd" "$work/config-sd" "$work/cache-sd"
+          for backend in software rhi; do
+            env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data-sd" XDG_CONFIG_HOME="$work/config-sd" XDG_CACHE_HOME="$work/cache-sd" PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND="$backend" LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 30s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/sd-$backend.log"
+            grep -q "SHARED_SAVE_STATE_PASS" "$work/sd-$backend.log"
+          done

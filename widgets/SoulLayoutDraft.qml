@@ -284,7 +284,7 @@ QtObject {
     property var snapGrid:LayoutPolicy.defaultSnapGrid()
     property var snapCalibration:null
     function resizeSnapDivision(key,value){const next=copy(snapRail);if(!Object.prototype.hasOwnProperty.call(next,key)||!Number.isFinite(value))return false;next[key]=Math.round(value);const admitted=LayoutPolicy.snapRail(next);if(!admitted)return false;snapRail=admitted;return true;}
-    function snapModeKey(mode,kind=snapGrid.perspectiveKind){return mode===8?(kind==="four"?"curve4":kind==="five"?"curve5":"perspective"):({2:"parallel",3:"hash",4:"radial",5:"circle",7:"arc",9:"room"})[mode]??"";}
+    function snapModeKey(mode,kind=snapGrid.perspectiveKind){return mode===8?(kind==="four"?"curve4":kind==="five"?"curve5":"perspective"):({2:"parallel",3:"hash",4:"radial",5:"circle",6:"vanish",7:"arc",9:"room"})[mode]??"";}
     function selectSnapPerspectiveKind(kind){
         if(snapGrid.mode!==8||!["straight","four","five"].includes(kind))return false;
         if(kind===snapGrid.perspectiveKind)return true;
@@ -305,14 +305,14 @@ QtObject {
     function armSnap(mode,boardId){
         const key=snapModeKey(mode);if(mode!==snapGrid.mode||!key||typeof boardId!=="string"||!boardId)return false;
         const template=copy(snapGrid[key]),kind=mode===8?snapGrid.perspectiveKind:"straight";
-        snapCalibration={mode:mode,kind:kind,boardId:boardId,value:null,previewValue:template,template:template,ready:false,points:[],hover:null,count:mode===8?(kind==="four"?4:kind==="five"?5:0):mode===7?3:mode===5?2:1};return true;
+        snapCalibration={mode:mode,kind:kind,boardId:boardId,value:null,previewValue:mode===6?{points:[]}:template,template:template,ready:false,points:[],hover:null,count:mode===8?(kind==="four"?4:kind==="five"?5:0):mode===6?4:mode===7?3:mode===5?2:1};return true;
     }
     function updateSnapCalibration(boardId,x,y,w,h){
         const prior=snapCalibration;if(!prior||prior.boardId!==boardId)return false;
         const p=Snap.calibrationPoint(x,y,w,h);
         if(!p){
             const preview=prior.mode===8&&prior.kind!=="straight"?Snap.tentativeCurvedCalibration(prior.kind,prior.points,null,w,h,prior.template):
-                [5,7,8].includes(prior.mode)?Snap.tentativeCalibration(prior.mode,prior.points,null,prior.count,w,h,prior.template):prior.template;
+                [5,6,7,8].includes(prior.mode)?Snap.tentativeCalibration(prior.mode,prior.points,null,prior.count,w,h,prior.template):prior.template;
             snapCalibration=Object.assign({},prior,{hover:null,value:null,previewValue:preview,ready:false});return false;
         }
         if(prior.mode===8&&prior.kind!=="straight"){
@@ -328,9 +328,9 @@ QtObject {
             const preview=Snap.tentativeCalibration(8,prior.points,ready?p:null,0,w,h,prior.template);
             snapCalibration=Object.assign({},prior,{hover:p,value:null,previewValue:preview,ready:ready});return ready;
         }
-        if([5,7].includes(prior.mode)){
+        if([5,6,7].includes(prior.mode)){
             const points=prior.points.concat([p]),value=Snap.calibrationValue(prior.mode,points,w,h);
-            const distinct=!prior.points.some(q=>q[0]===p[0]&&q[1]===p[1]);
+            const distinct=prior.mode===6?(points.length%2===1||Math.hypot((p[0]-prior.points[prior.points.length-1][0])*w,(p[1]-prior.points[prior.points.length-1][1])*h)>=4):!prior.points.some(q=>q[0]===p[0]&&q[1]===p[1]);
             const ready=points.length<prior.count?distinct:!!value;
             const preview=Snap.tentativeCalibration(prior.mode,prior.points,p,prior.count,w,h,prior.template);
             snapCalibration=Object.assign({},prior,{hover:p,value:value,previewValue:preview,ready:ready});return ready;
@@ -346,7 +346,7 @@ QtObject {
     }
     function commitSnapCalibration(boardId){
         const q=snapCalibration;if(!q||!q.ready||q.boardId!==boardId)return false;
-        if((q.mode===8&&q.kind==="straight")||([5,7,8].includes(q.mode)&&q.points.length+1<q.count)){
+        if((q.mode===8&&q.kind==="straight")||([5,6,7,8].includes(q.mode)&&q.points.length+1<q.count)){
             snapCalibration=Object.assign({},q,{points:q.points.concat([q.hover]),hover:null,ready:false,value:null});return true;
         }
         if(!q.value)return false;

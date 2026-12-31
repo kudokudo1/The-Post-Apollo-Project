@@ -580,7 +580,15 @@ Flickable{
         id:snapOffpage;objectName:"soulSnapOffpageOverlay";parent:view;anchors.fill:parent;z:21;enabled:false;clip:true
         readonly property var board:view.doc.selectedBoard
         readonly property var spec:board?view.drawingTools?.snapSpec?.(board.id,true)??null:null
-        readonly property var points:!spec?[]:(spec.calibrationPoints??spec.points??(Number.isFinite(spec.x)&&Number.isFinite(spec.y)?[[spec.x,spec.y]]:[])).filter(p=>p[0]<0||p[0]>1||p[1]<0||p[1]>1)
+        readonly property var points:{
+            if(!spec)return [];
+            let points=spec.calibrationPoints??spec.points??(Number.isFinite(spec.x)&&Number.isFinite(spec.y)?[[spec.x,spec.y]]:[]);
+            if(spec.mode===6&&board){
+                const w=view.doc.boardWidth(board),h=view.doc.boardHeight(board),vp=Snap.vanishingIntersection(spec.points,w,h);
+                if(vp)points=points.concat([[vp[0]/w,vp[1]/h]]);
+            }
+            return points.filter(p=>p[0]<0||p[0]>1||p[1]<0||p[1]>1);
+        }
         Repeater {
             model:snapOffpage.points
             Rectangle {
@@ -602,6 +610,7 @@ Flickable{
             if(!q)return "";
             const stage=q.points?.length??0;
             if(q.mode===5)return (stage===0?"CLICK CIRCLE CENTER":"CLICK RADIUS / RING SPACING")+" · ESC CANCEL";
+            if(q.mode===6)return "CLICK "+["FIRST LINE START","FIRST LINE END","SECOND LINE START","SECOND LINE END"][stage]+" · "+(stage+1)+"/4"+(stage===3&&!q.ready&&q.hover?" · DISTINCT LINE END REQUIRED":"")+" · ESC CANCEL";
             if(q.mode===7)return "CLICK ARC POINT "+(stage+1)+" / 3"+(stage===2&&!q.ready?" · NON-COLLINEAR POINT REQUIRED":"")+" · ESC CANCEL";
             if(q.mode===8&&q.kind!=="straight"){
                 const names=["LEFT POLE","RIGHT POLE","TOP POLE","BOTTOM POLE","CENTER VANISHING POINT"];

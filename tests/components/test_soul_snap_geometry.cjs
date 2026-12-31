@@ -100,3 +100,20 @@ const fiveCenter=S.begin(curvedFive,[90,110],300,300),centerEnd=S.project(fiveCe
 assert.ok(fiveCenter.line&&!fiveCenter.curve);
 close((centerEnd[0]-150)*40-(centerEnd[1]-150)*60,0);
 console.log("SOUL_SNAP_CURVED_FOUR_FIVE_GEOMETRY_PASS");
+
+const vanRef={mode:6,points:[[-.2,.8],[.1,.2],[1.2,.8],[.9,.2]]},vg=S.vanishingGeometry(vanRef.points,300,300);
+assert.equal(vg.kind,"finite");close(vg.point[0],150);close(vg.point[1],-180);
+const partial=S.guideSegments({mode:6,points:vanRef.points.slice(0,2)},300,300,[0,0,300,300],1);assert.equal(partial.length,1);
+assert.equal(S.guideSegments({mode:6,points:vanRef.points.slice(0,3)},300,300,[0,0,300,300],1).length,1);
+const fan=S.guideSegments(vanRef,300,300,[0,0,300,300],1);assert.ok(fan.length>20);
+for(const [a,b] of fan)close((a[0]-vg.point[0])*(b[1]-vg.point[1])-(a[1]-vg.point[1])*(b[0]-vg.point[0]),0);
+const vctx=S.begin(vanRef,[100,180],300,300),vpoint=S.project(vctx,[180,130]);
+close((vpoint[0]-vg.point[0])*(180-vg.point[1])-(vpoint[1]-vg.point[1])*(100-vg.point[0]),0);
+const parallelRef={mode:6,points:[[.1,.2],[.5,.4],[.15,.7],[.55,.9]]};
+const pg=S.vanishingGeometry(parallelRef.points,300,300);assert.equal(pg.kind,"parallel");
+const pl=S.begin(parallelRef,[100,150],300,300),end=S.project(pl,[190,290]);close((end[1]-150)*2,end[0]-100);
+for(const [a,b] of S.guideSegments(parallelRef,300,300,[0,0,300,300],1))close((b[1]-a[1])*2,b[0]-a[0]);
+assert.equal(S.vanishingGeometry([[.1,.2],[.5,.4],[.5,.4],[.1,.2]],300,300).kind,"parallel");
+assert.equal(S.vanishingGeometry([[.1,.2],[.1,.2],[.5,.4],[.1,.2]],300,300),null);
+assert.equal(S.vanishingGeometry([[.1,.2],[.5,.4],[.15,.7],[.55,.9000000001]],300,300).kind,"parallel");
+console.log("SOUL_VANISHING_GRID_EXACT_GEOMETRY_PASS");

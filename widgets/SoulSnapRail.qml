@@ -57,15 +57,15 @@ Item{
                     Row{
                         id:buttons;anchors.verticalCenter:parent.verticalCenter;spacing:2
                         Repeater{
-                            model:[1,2,3,4,5,6,7,9,8]
+                            model:[1,2,6,4,5,3,7,9,8]
                             ModeButton{
                                 id:button;required property int index;required property int modelData
                                 readonly property int mode:modelData
-                                readonly property string title:(["Off","Parallel lines","Hash grid","Diverging / radial lines","Concentric circles","Reserved 6","Arc through three points","Room / horizon perspective","Point / perspective vanishing grid"])[index]
+                                readonly property string title:(["Off","Parallel lines","Vanishing point from two reference lines","Diverging / radial lines","Concentric circles","Hash grid","Arc through three points","Room / horizon perspective","Point / perspective vanishing grid"])[index]
                                 objectName:"soulSnapMode_"+mode;width:root.side;height:width;bordered:true
-                                selected:root.selectedMode===mode;interactive:mode!==6;opacity:interactive?1:.32
-                                textOnly:true;labelFontSize:mode===1?Math.max(10,width-4):10;labelText:mode===1?"⏻":mode===6?String(mode):""
-                                customArtwork:mode>=2&&mode!==6;customPrimaryGlowSource:symbol;primaryGlowHost:button.customArtwork?symbolSlot:null
+                                selected:root.selectedMode===mode;interactive:true;opacity:1
+                                textOnly:true;labelFontSize:mode===1?Math.max(10,width-4):10;labelText:mode===1?"⏻":""
+                                customArtwork:mode>=2;customPrimaryGlowSource:symbol;primaryGlowHost:button.customArtwork?symbolSlot:null
                                 Accessible.name:title;activeFocusOnTab:interactive&&visible;keyboardActive:activeFocus;keyboardSelected:activeFocus
                                 Controls.ToolTip.visible:hovered&&!pressed;Controls.ToolTip.text:title
                                 Item{id:symbolSlot;anchors.fill:parent
@@ -78,6 +78,7 @@ Item{
                                         c.strokeStyle=ink;c.lineWidth=1.3;c.beginPath();
                                         if(button.mode===2){for(let y of [.2,.5,.8]){c.moveTo(1,height*y);c.lineTo(width-1,height*y);}}
                                         else if(button.mode===3){for(let p of [.25,.5,.75]){c.moveTo(width*p,1);c.lineTo(width*p,height-1);c.moveTo(1,height*p);c.lineTo(width-1,height*p);}}
+                                        else if(button.mode===6){for(const x of [.08,.32,.68,.92]){c.moveTo(width*.5,height*.18);c.lineTo(width*x,height*.93);}c.moveTo(width*.5-1,height*.18);c.lineTo(width*.5+1,height*.18);}
                                         else if(button.mode===5){for(const r of [.12,.27,.43]){c.moveTo(width/2+width*r,height/2);c.arc(width/2,height/2,width*r,0,Math.PI*2);}}
                                         else if(button.mode===7){c.moveTo(1,height*.8);c.quadraticCurveTo(width/2,-height*.6,width-1,height*.8);}
                                         else if(button.mode===9){c.moveTo(1,height*.27);c.lineTo(width-1,height*.27);for(const x of [.04,.25,.5,.75,.96]){c.moveTo(width/2,height*.27);c.lineTo(width*x,height-1);}for(const y of [.48,.64,.8]){c.moveTo(1,height*y);c.lineTo(width-1,height*y);}}

@@ -19,7 +19,7 @@ function protectedRanges(raw,literals,literalText) {
     while((m=paths.exec(raw))!==null){var start=m.index;if(/^\s/.test(m[0]))start++;ranges.push({start:start,end:m.index+m[0].length});}
     return ranges;
 }
-function runs(raw,display,literals,literalText,telemetry,base,percentage,white,cyan,mask) {
+function runs(raw,display,literals,literalText,telemetry,base,percentage,white,cyan,mask,hyphenNotation=false) {
     var protectedList=protectedRanges(raw,literals,literalText),generated=display!==raw&&display.endsWith("…");
     var mark=mask?cyan:white;
     var bg=mask?halo(base,white,cyan):base,percent=mask?halo(percentage,white,cyan):percentage;
@@ -33,7 +33,7 @@ function runs(raw,display,literals,literalText,telemetry,base,percentage,white,c
         var number=telemetry?/^\d+(?:\.\d+)?(?=%)/.exec(display.slice(i)):null;
         if(number){for(var j=0;j<number[0].length;j++)add(number[0][j],number[0][j]==="."?mark:percent);i+=number[0].length;continue;}
         var ch=display[i];
-        add(ch,/[\/\.·•…%]/.test(ch)?mark:bg);i++;
+        add(ch,(/[\/\.·•…%]/.test(ch)||(hyphenNotation&&ch==="-"))?mark:bg);i++;
     }
     return {mixed:out.some(r=>r.ink!==bg),markup:out.map(r=>'<font color="'+r.ink+'">'+escape(r.value)+'</font>').join("")};
 }

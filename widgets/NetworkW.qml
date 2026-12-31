@@ -92,8 +92,19 @@ PanelWindow {
         {id:"macsec",label:"MACsec"},
         {id:"team",label:"Team"},
         {id:"vlan",label:"VLAN"},
-        {id:"wireguard",label:"WireGuard"}
+        {id:"wireguard",label:"WireGuard"},
+        {id:"vpn-anyconnect",label:"Cisco AnyConnect / OpenConnect"},
+        {id:"vpn-nc",label:"Juniper Network Connect"},
+        {id:"vpn-gp",label:"Palo Alto Networks GlobalProtect"},
+        {id:"vpn-pulse",label:"Pulse Connect Secure"},
+        {id:"vpn-f5",label:"F5 BIG-IP SSL VPN"},
+        {id:"vpn-fortinet",label:"Fortinet SSL VPN"},
+        {id:"vpn-array",label:"Array SSL VPN"},
+        {id:"vpn-openvpn",label:"OpenVPN"},
+        {id:"vpn-ssh",label:"SSH VPN"},
+        {id:"vpn-vpnc",label:"Cisco Compatible VPN (vpnc)"}
     ]
+    readonly property bool vpnMode:selectedMode.startsWith("vpn-")
     readonly property bool extraType:modes.some(m=>m.id===selectedMode)&&!["bluetooth","wifi","ethernet"].includes(selectedMode)
     readonly property bool extraProfileEditable:["infiniband","dsl","bridge","bond","ip-tunnel","vlan","macsec","mobile","team","wireguard"].includes(selectedMode)
     function canEditExtraProfile(row){return extraProfileEditable&&(selectedMode==="mobile"?["gsm","cdma"].includes(row?.nativeType):row?.nativeType===(selectedMode==="dsl"?"pppoe":selectedMode))&&typeof row.id==="string"&&(extraReceipt?.savedProfiles??[]).filter(r=>r.id===row.id).length===1}
@@ -440,17 +451,18 @@ PanelWindow {
                         ModeButton{
                             required property var modelData
                             objectName:"networkMode_"+modelData.id
-                            width:parent.width;height:36
+                            width:parent.width;height:longVpn?Math.max(36,typeLabel.contentHeight+8):36
                             id:typeMode
+                            readonly property bool longVpn:modelData.id.startsWith("vpn-")
                             customArtwork:true;labelText:modelData.label;labelFontSize:10;bordered:true
                             // TextHashGlow's DropShadow includes the crisp sampled image.
                             // The type glyph already paints itself; use one local RGB blur
                             // under it, never a second detached copy above the live artwork.
                             primaryGlowEnabled:false
-                            customLabelGlowSource:typeLabel
+                            labelGlowEnabled:false
                             selected:root.selectedMode===modelData.id
                             Column{
-                                anchors.centerIn:parent;spacing:0
+                                anchors.centerIn:parent;spacing:0;width:typeMode.longVpn?parent.width-6:implicitWidth
                                 Item{
                                     width:36;anchors.horizontalCenter:parent.horizontalCenter
                                     visible:typeIcon.sourceComponent!==null;height:visible?19:0
@@ -466,10 +478,24 @@ PanelWindow {
                                         stateOpacity:typeMode.pressed?.65:typeMode.selected?1:typeMode.hovered?.9:.7
                                     }
                                 }
-                                GohuText{
-                                    id:typeLabel;objectName:"networkTypeLabel_"+typeMode.modelData.id
-                                    anchors.horizontalCenter:parent.horizontalCenter;height:13
-                                    text:typeMode.labelText;font.pixelSize:10;color:typeMode.labelColor
+                                Item{
+                                    width:typeMode.longVpn?parent.width:typeLabel.implicitWidth
+                                    height:typeMode.longVpn?typeLabel.contentHeight:13
+                                    anchors.horizontalCenter:parent.horizontalCenter
+                                    GohuText{
+                                        id:typeLabel;objectName:"networkTypeLabel_"+typeMode.modelData.id
+                                        anchors.fill:parent;wrapMode:typeMode.longVpn?Text.Wrap:Text.NoWrap;horizontalAlignment:Text.AlignHCenter
+                                        text:typeMode.labelText;font.pixelSize:10;color:typeMode.labelColor
+                                    }
+                                    // Same single-source rule as the glyph. The live text
+                                    // owns the crisp face; this sibling contributes blur only.
+                                    ArtworkHashGlow{
+                                        objectName:"networkTypeLabelHash_"+typeMode.modelData.id
+                                        anchors.fill:typeLabel;safeSource:typeLabel;z:-1
+                                        requestedVisible:root.menuOpen&&typeLabel.visible&&!typeMode.pressed
+                                        radius:VisualLanguage.modeLabelGlowRadius;samples:VisualLanguage.modeLabelGlowSamples
+                                        opacity:typeMode.selected||typeMode.hovered?VisualLanguage.modeLabelGlowActiveOpacity:VisualLanguage.modeLabelGlowIdleOpacity
+                                    }
                                 }
                             }
                             Component{id:btGlyph;NetworkBluetoothGlyph{font.pixelSize:15;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;coreInk:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.blue;color:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.white}}
@@ -502,11 +528,11 @@ PanelWindow {
                         id:summary;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;spacing:4
                         NetworkHashText{
                             objectName:"networkModeHeading";width:parent.width;font.pixelSize:15;color:Colors.cyan
-                            text:root.currentLabel;elide:Text.ElideRight
+                            text:root.currentLabel;hyphenNotation:root.selectedMode==="wifi";elide:Text.ElideRight
                         }
                         NetworkHashText{
                             objectName:"networkModeStatus";literalValues:[root.networkSource.wifiObservedActive?ReadPolicy.safeObservedName(root.networkSource.wifiObservedActive.name,"UNKNOWN"):"",root.networkSource.ethernetObservedName??""].concat(root.bluetoothAdapters.map(a=>ReadPolicy.safeObservedName(a.name,"BLUETOOTH")));width:parent.width;font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText
-                            text:root.extraType?(root.extraReceipt?(root.extraReceipt.devices.length+" DEVICE(S) // "+root.extraReceipt.savedProfiles.length+" SAVED PROFILE(S)"):(root.extraNotice||"INVENTORY NOT LOADED")):root.selectedMode==="wifi"?
+                            text:root.extraType?(root.extraReceipt?((root.vpnMode?"":root.extraReceipt.devices.length+" DEVICE(S) // ")+root.extraReceipt.savedProfiles.length+" SAVED PROFILE(S)"):(root.extraNotice||"INVENTORY NOT LOADED")):root.selectedMode==="wifi"?
                                 (root.networkSource.networkObserverAvailable===false?"NETWORK OBSERVER UNAVAILABLE":!root.networkSource.wifiObservedDevice?"NO WI-FI ADAPTER OBSERVED":root.networkSource.wifiHardwareEnabled===false?"WI-FI HARDWARE BLOCKED":!root.networkSource.wifiObservedEnabled?"WI-FI DISABLED":root.networkSource.wifiObservedActive?"CONNECTED // "+ReadPolicy.safeObservedName(root.networkSource.wifiObservedActive.name,"UNKNOWN"):"NO ACTIVE WI-FI NETWORK"):
                                 root.selectedMode==="ethernet"?
                                 (root.networkSource.ethernetSampleKnown?(root.networkSource.ethernetObservedName?root.networkSource.ethernetObservedName+" // "+(root.networkSource.ethernetCarrierKnown===true?ReadPolicy.wiredStatus({hasLink:root.networkSource.ethernetObservedCarrier,connected:root.networkSource.ethernetObservedConnected}):(root.networkSource.ethernetObservedConnected?"LINK UP":"LINK DOWN")):"NO WIRED INTERFACE OBSERVED"):"WIRED LINK SAMPLE UNAVAILABLE"):
@@ -789,8 +815,12 @@ PanelWindow {
                             id:extraView;objectName:"networkExtraTypeInventory";anchors.fill:parent;anchors.rightMargin:extraBar.visible?extraBar.reservedExtent:0
                             visible:root.extraType&&!root.savedProfilesMode;clip:true;contentWidth:width;contentHeight:extraRows.implicitHeight;boundsBehavior:Flickable.StopAtBounds
                             Column{id:extraRows;width:extraView.width;spacing:5
-                                NetworkHashText{width:parent.width;text:"OBSERVED DEVICES";font.pixelSize:10;color:Colors.cyan}
-                                NetworkHashText{width:parent.width;visible:!!root.extraReceipt&&!root.extraReceipt.devices.length;text:"NO MATCHING HARDWARE OBSERVED";font.pixelSize:10;color:Colors.white}
+                                NetworkHashText{width:parent.width;visible:root.vpnMode;text:"NETWORKMANAGER VPN PLUGIN";font.pixelSize:10;color:Colors.cyan}
+                                NetworkHashText{objectName:"networkVpnPluginStatus";width:parent.width;visible:root.vpnMode&&!!root.extraReceipt;text:!root.extraReceipt?.plugin?.installed?"PLUGIN NOT INSTALLED OR UNAVAILABLE":!root.extraReceipt.plugin.protocolAvailable?"PLUGIN INSTALLED // PROTOCOL UNAVAILABLE":"PLUGIN INSTALLED // "+(root.extraReceipt.plugin.protocol||root.extraReceipt.plugin.plugin).toUpperCase()+" AVAILABLE";font.pixelSize:10;color:root.extraReceipt?.plugin?.protocolAvailable?Colors.white:Colors.yellow;wrapMode:Text.Wrap}
+                                NetworkHashText{width:parent.width;visible:root.vpnMode&&Number(root.extraReceipt?.unclassifiedCount??0)>0;text:String(root.extraReceipt?.unclassifiedCount??0)+" UNCLASSIFIED OPENCONNECT PROFILE(S) // NOT MISLABELED";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
+                                NetworkHashText{width:parent.width;visible:root.vpnMode&&!!root.extraReceipt?.plugin?.installed;text:root.extraReceipt?.plugin?.editorPresent===true?"EDITOR PLUGIN FILE PRESENT":"EDITOR PLUGIN FILE UNAVAILABLE";font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
+                                NetworkHashText{width:parent.width;visible:!root.vpnMode;text:"OBSERVED DEVICES";font.pixelSize:10;color:Colors.cyan}
+                                NetworkHashText{width:parent.width;visible:!root.vpnMode&&!!root.extraReceipt&&!root.extraReceipt.devices.length;text:"NO MATCHING HARDWARE OBSERVED";font.pixelSize:10;color:Colors.white}
                                 Repeater{model:root.extraReceipt?.devices??[]
                                     NetworkHashText{required property var modelData;required property int index;objectName:"networkExtraDevice_"+index;width:parent.width;literalText:true;text:modelData.name+" // "+(modelData.activated?"ACTIVATED":modelData.managed?"OBSERVED":"UNMANAGED");font.pixelSize:11;color:Colors.white;wrapMode:Text.Wrap;textFormat:Text.PlainText}
                                 }

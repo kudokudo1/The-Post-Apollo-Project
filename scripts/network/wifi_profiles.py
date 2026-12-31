@@ -6,6 +6,7 @@ import ethernet_profile as wired_link
 import infiniband_profile as ib_link
 import bond_profile as bond_link
 import dsl_profile as dsl_link
+import vpn_inventory as vpn_read
 import virtual_link_profile as virtual_link
 import macsec_profile as macsec_link
 import mobile_profile as mobile_link
@@ -136,7 +137,29 @@ EXTRA_DEVICE_TYPES={"infiniband":int(NM.DeviceType.INFINIBAND),"mobile":int(NM.D
                     "bond":int(NM.DeviceType.BOND),"bridge":int(NM.DeviceType.BRIDGE),"ip-tunnel":int(NM.DeviceType.IP_TUNNEL),
                     "macsec":int(NM.DeviceType.MACSEC),"team":int(NM.DeviceType.TEAM),"vlan":int(NM.DeviceType.VLAN),
                     "wireguard":int(NM.DeviceType.WIREGUARD)}
+def vpn_profile_inventory(request,backend,paths,active):
+    require(set(request)=={"action","type"} and type(request["type"]) is str and request["type"] in vpn_read.MODES,"INVALID VPN INVENTORY REQUEST")
+    mode=request["type"];rows=[];unclassified=0
+    for path in paths:
+        data,version=backend.read(path,active)
+        c=data.get("connection",{})
+        if value(c,"type")!="vpn":continue
+        group=data.get("vpn",{})
+        # Only service type and the plugin's exact protocol discriminator
+        # are projected. Never expose VPN data dictionaries or secret fields.
+        service=value(group,"service-type","")
+        classified=vpn_read.mode_for(service,value(group,"data",{}))
+        if service==vpn_read.PREFIX+"openconnect" and classified is None and vpn_read.MODES[mode][0]=="openconnect":unclassified+=1
+        if classified!=mode:continue
+        uid=value(c,"uuid")
+        require(type(uid) is str and UUID.fullmatch(uid),"INVALID VPN PROFILE ID")
+        rows.append({"id":uid,"name":label(value(c,"id","")),"nativeType":vpn_read.MODES[mode][0],"active":path in active})
+    rows.sort(key=lambda row:(not row["active"],row["name"].casefold(),row["id"]))
+    capability=getattr(backend,"vpn_capability",vpn_read.capabilities)(mode)
+    return {"ok":True,"type":mode,"devices":[],"savedProfiles":rows,"plugin":capability,"unclassifiedCount":unclassified,"notice":"READ-ONLY VPN PROFILE INVENTORY"}
 def extra_inventory(request,backend,paths,active):
+    if isinstance(request,dict) and isinstance(request.get("type"),str) and request["type"] in vpn_read.MODES:
+        return vpn_profile_inventory(request,backend,paths,active)
     require(set(request)=={"action","type"} and type(request["type"]) is str and request["type"] in EXTRA_PROFILE_TYPES,"INVALID BEARER INVENTORY REQUEST")
     kind=request["type"]; rows=[]; matched=set()
     receipts=trash_rows(backend) if kind in PROFILE_TYPES.values() else {}

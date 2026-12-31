@@ -42,7 +42,7 @@ Item{
         return target>=0&&target<siblings.length&&target!==i?{id:siblings[target].id,after:target>i}:null;
     }
     function reason(id){
-        if(["ruler","file","rasterize","convert","visible-copy","flatten"].includes(id))return "NOT IMPLEMENTED";
+        if(["ruler","file","rasterize","convert","flatten"].includes(id))return "NOT IMPLEMENTED";
         if(["selection","order","change"].includes(id))return "";
         if(!board)return "NO ACTIVE CANVAS";
         if(busy)return "FINISH ACTIVE ARTWORK EDIT";
@@ -54,7 +54,7 @@ Item{
         if(id==="mask")return activeLayer&&!locked&&!printLayer&&!doc.isPerspectiveLayer(activeLayer)?"":"SELECT AN EDITABLE MASK-CAPABLE LAYER";
         if(id==="settings")return activeLayer||folder?"":"SELECT A LAYER OR FOLDER";
         if(id==="opacity"||id==="brightness")return viewport.selectionMenuReason(id);
-        if(["transfer","below","selected","visible"].includes(id)){const p=doc.mergePlan(id);return p.ok?"":p.reason;}
+        if(["transfer","below","selected","visible","visible-copy"].includes(id)){const p=doc.mergePlan(id);return p.ok?"":p.reason;}
         if(["top","up","down","bottom"].includes(id))return orderTarget(id)?"":"NO ELIGIBLE SIBLING IN THIS DIRECTION";
         if(id==="above"||id==="lower")return doc.layerRows(board).length?"":"NO LAYER ROWS";
         return "UNAVAILABLE";
@@ -78,7 +78,7 @@ Item{
             else ok=propertiesDialog.edit(board,activeLayer);
         }
         else if(id==="opacity"||id==="brightness"){ok=viewport.selectionMenuAction(id);if(ok)closeRequested();}
-        else if(["transfer","below","selected","visible"].includes(id))ok=viewport.mergeLayers(id);
+        else if(["transfer","below","selected","visible","visible-copy"].includes(id))ok=viewport.mergeLayers(id);
         else if(["top","up","down","bottom"].includes(id)){const t=orderTarget(id);ok=!!t&&doc.moveLayerAt(activeLayer.id,activeLayer.folderId??"",t.id,t.after);}
         else if(id==="above"||id==="lower")ok=workspace.selectLayerRow(id==="above"?-1:1);
         if(!ok)feedback=doc.notice||"ACTION REFUSED";

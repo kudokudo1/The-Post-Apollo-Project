@@ -185,7 +185,7 @@ Flickable{
         const r=j.receipt;if(j.y>=r.height){mergeJob=null;const ok=doc.commitMergedLayers(r,j.marks);if(!ok&&!doc.notice)doc.notice="MERGE REFUSED // NO CHANGE";showMergeFeedback();return ok;}
         const t={x:j.x,y:j.y,width:Math.min(512,r.width-j.x),height:Math.min(512,r.height-j.y)},token=++sampleSequence;
         sampleBinding={action:"merge-tile",token:token,tile:t};doc.notice="MERGING ACTUAL PIXELS // TILE "+(j.tiles+1);
-        if(!sampler.start(token,j.board,j.layers,t.width,t.height,r.mode==="visible",t.x,t.y)){cancelMerge(false);doc.notice="MERGE SAMPLE REFUSED // NO CHANGE";showMergeFeedback();return false;}return true;
+        if(!sampler.start(token,j.board,j.layers,t.width,t.height,(r.mode==="visible"||r.mode==="visible-copy"),t.x,t.y)){cancelMerge(false);doc.notice="MERGE SAMPLE REFUSED // NO CHANGE";showMergeFeedback();return false;}return true;
     }
     function acceptMergeTile(t,rgba,w,h){
         const j=mergeJob;if(!j||!doc.mergeSourceValid(j.receipt)||w!==t.width||h!==t.height){cancelMerge(false);doc.notice="MERGE SOURCE CHANGED // NO CHANGE";showMergeFeedback();return false;}

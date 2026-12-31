@@ -547,13 +547,15 @@ QtObject{
     function mergePlan(mode,layerId=null){
         function refuse(reason){return {ok:false,reason:reason};}
         if(maskEditing){return refuse("RETURN TO ARTWORK BEFORE MERGE / TRANSFER");}
-        const b=selectedBoard,l=layerId?layerList(b).find(v=>v.id===layerId):selectedLayer(b);if(!b||!["below","selected","visible","transfer"].includes(mode)||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft)return refuse("FINISH ACTIVE ARTWORK EDIT");
+        const b=selectedBoard,l=layerId?layerList(b).find(v=>v.id===layerId):selectedLayer(b);if(!b||!["below","selected","visible","transfer","visible-copy"].includes(mode)||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft)return refuse("FINISH ACTIVE ARTWORK EDIT");
+        const visibleCopy=mode==="visible-copy",fullVisible=mode==="visible"||visibleCopy;
+        if(visibleCopy&&(printMark(b)||layerList(b).length>=128))return refuse("VISIBLE COPY REQUIRES RGB AND A FREE LAYER SLOT");
         if(mode==="selected"&&rowSelectionIds.some(id=>folders(b).some(f=>f.id===id)))return refuse("SELECT ARTWORK LAYERS ONLY FOR MERGE");
         if(mode!=="transfer"&&b.nextLayerId>=1000000000)return refuse("LAYER ID LIMIT // NO CHANGE");
         const w=boardWidth(b),h=boardHeight(b),layers=layerList(b);if(layers.some(v=>Adjustment.isLayer(v))){return refuse("ADJUSTMENT LAYERS // MERGE NOT YET SUPPORTED");}if(w*h>16777216||Math.ceil(w/512)*Math.ceil(h/512)>128){return refuse("MERGE PAGE SAMPLE LIMIT // NO PARTIAL MERGE");}
         const ops=Folders.build(b,layers.filter(v=>!PerspectiveLayer.isLayer(v)).map(v=>({layer:v,item:v.id})))??[],order=ops.filter(v=>v.kind==="layer").map(v=>v.item);
         let ids=[],folderId="";
-        if(mode==="visible")ids=order.slice();
+        if(fullVisible)ids=order.slice();
         else{
             if(!l){return refuse("SELECT AN ARTWORK LAYER");}
             if(mode==="below"||mode==="transfer"){const i=order.indexOf(l.id);if(i<=0){return refuse("NO VISIBLE LAYER BELOW");}ids=[order[i-1],l.id];}
@@ -568,12 +570,12 @@ QtObject{
         // Partial flattening cannot safely alter an alpha base or clipped
         // member while its other dependents remain. Full visible merge is
         // separately composed by the actual renderer.
-        if(mode!=="visible"&&layers.some(v=>ids.includes(v.id)&&(v.clipBaseId||!!v.mask?.content.length)||v.clipBaseId&&ids.includes(v.clipBaseId))){return refuse("CLIPPED OR MASKED LAYERS REQUIRE FULL VISIBLE MERGE // NO CHANGE");}
-        if(mode!=="visible"&&layers.some(v=>ids.includes(v.id)&&Style.active(v.layerStyle)))return refuse("STYLED LAYERS REQUIRE FULL VISIBLE MERGE // NO CHANGE");
+        if(!fullVisible&&layers.some(v=>ids.includes(v.id)&&(v.clipBaseId||!!v.mask?.content.length)||v.clipBaseId&&ids.includes(v.clipBaseId))){return refuse("CLIPPED OR MASKED LAYERS REQUIRE FULL VISIBLE MERGE // NO CHANGE");}
+        if(!fullVisible&&layers.some(v=>ids.includes(v.id)&&Style.active(v.layerStyle)))return refuse("STYLED LAYERS REQUIRE FULL VISIBLE MERGE // NO CHANGE");
         if(mode==="transfer"&&ids.some(id=>layers.find(v=>v.id===id)?.protectAlpha))return refuse("PROTECT ALPHA // TRANSFER REFUSED");
         if(mode==="transfer"&&ids.some(id=>coverageLayer(layers.find(v=>v.id===id))))return refuse("TRANSFER COVERAGE LAYERS AS COLOR RASTER VIA MERGE INSTEAD");
         if(mode==="transfer"&&(!l.content.length||layers.find(v=>v.id===ids[0])?.storageType==="vector")){return refuse("TRANSFER REQUIRES SOURCE INK AND RASTER-CAPABLE LOWER LAYER");}
-        if(ids.length<2||ids.some(id=>Folders.locked(b,layers.find(v=>v.id===id)))){return refuse("TWO UNLOCKED VISIBLE LAYERS REQUIRED");}
+        if(visibleCopy?ids.length===0:ids.length<2||ids.some(id=>Folders.locked(b,layers.find(v=>v.id===id)))){return refuse(visibleCopy?"NO VISIBLE ARTWORK TO COPY":"TWO UNLOCKED VISIBLE LAYERS REQUIRED");}
         return {ok:true,mode:mode,width:w,height:h,ids:ids,folderId:folderId};
     }
     function mergeReceipt(mode){
@@ -587,7 +589,7 @@ QtObject{
         let output=null;
         if(!editLayers(record=>{
             const before=record.layers,first=before.find(v=>v.id===r.ids[0]),at=Math.min.apply(null,r.ids.map(id=>before.findIndex(v=>v.id===id)));
-            if(!first||at<0||r.mode!=="transfer"&&record.nextLayerId>=1000000000||r.ids.some(id=>Folders.locked(record,before.find(v=>v.id===id))))return false;
+            if(!first||at<0||r.mode!=="transfer"&&record.nextLayerId>=1000000000||r.mode!=="visible-copy"&&r.ids.some(id=>Folders.locked(record,before.find(v=>v.id===id))))return false;
             let layer;
             if(r.mode==="transfer"){
                 const upper=before.find(v=>v.id===r.ids[1]);
@@ -596,6 +598,12 @@ QtObject{
                 // Preserve lower identity/name/tag and avoid applying opacity twice.
                 first.content=copy(marks);first.storageType="raster";first.opacity=100;
                 upper.content=[];layer=upper;
+            }else if(r.mode==="visible-copy"){
+                if(before.length>=128)return false;
+                layer=newLayer(record.nextLayerId++,copy(marks));layer.storageType="raster";layer.name="Visible Composite";
+                // Copy only: retain every source, lock, group, mask and hidden
+                // layer byte-for-byte. A new top-level raster is independent.
+                record.layers=before.concat([layer]);
             }else{
                 layer=newLayer(record.nextLayerId++,copy(marks));layer.storageType="raster";layer.name=r.mode==="visible"?"Merged Visible":first.name;
                 if(r.folderId)layer.folderId=r.folderId;if(r.mode!=="visible"&&first.tagId)layer.tagId=first.tagId;
@@ -606,7 +614,7 @@ QtObject{
             if(stats.strokes>maxDocumentStrokes||stats.layers>maxStrokeLayers||stats.runs>32768||JSON.stringify(record.layers).length>780000){notice="MERGED ARTWORK DOCUMENT LIMIT // NO CHANGE";return false;}
             output=copy(layer);entry.after=copy(record.layers);entry.selectedAfter=layer.id;return true;
         }))return false;
-        clearLayerMerge();pushArtworkHistory(b.id,entry);notice=r.mode==="transfer"?"TRANSFERRED TO LOWER LAYER // UNDO AVAILABLE":"MERGED "+r.ids.length+" LAYERS // UNDO AVAILABLE";return !!output;
+        clearLayerMerge();pushArtworkHistory(b.id,entry);notice=r.mode==="visible-copy"?"VISIBLE COMPOSITE COPIED // ORIGINALS RETAINED // UNDO AVAILABLE":r.mode==="transfer"?"TRANSFERRED TO LOWER LAYER // UNDO AVAILABLE":"MERGED "+r.ids.length+" LAYERS // UNDO AVAILABLE";return !!output;
     }
     function replayMerge(record,entry,reverse){
         if(JSON.stringify(folders(record))!==entry.foldersSignature||JSON.stringify(record.layers)!==JSON.stringify(reverse?entry.after:entry.before))return false;

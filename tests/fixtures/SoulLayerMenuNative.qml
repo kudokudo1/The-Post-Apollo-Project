@@ -7,6 +7,7 @@ ShellRoot{
  property int step:0
  property int ticks:0
  property bool busy:false
+ property string copySources:""
  TestEvent{id:pointer}
  SoulArtboardDraft{id:doc}
  SoulLayoutDraft{id:layout}
@@ -62,11 +63,21 @@ ShellRoot{
        if(!h.check(scroll.contentHeight>scroll.height&&r&&!r.enabled&&h.get("soulLayerBack").visible,"compact bounded scroll and truthful disabled conversion"))return;
        h.capture(menu,"layer-menu-compact",9);return;}
     if(h.step===9){if(!h.check(doc.selectFolder(doc.folders(doc.selectedBoard)[0].id)&&h.action("ungroup")&&doc.folders(doc.selectedBoard).length===0,"final ungroup actual pointer"))return;
+       if(!h.check(doc.addLayer()&&doc.commitRegion([{x:12,y:12,w:12},{x:17,y:17,w:4}],{kind:"solid",color:"#0000ff",opacity:100})&&doc.setLayerOpacity(doc.selectedLayer(doc.selectedBoard).id,50),"actual translucent blue source"))return;
+       if(!h.check(doc.addLayer()&&doc.commitRegion([{x:40,y:40,w:4}],{kind:"solid",color:"#00ff00",opacity:100})&&doc.setLayerVisible(doc.selectedLayer(doc.selectedBoard).id,false)&&doc.setLayerLocked("layer-1",true),"hidden source and locked original"))return;
+       h.copySources=JSON.stringify(doc.layerList(doc.selectedBoard));
+       if(!h.check(h.action("visible-copy")&&v.mergeJob,"actual non-destructive visible copy starts sampler"))return;h.step++;return;}
+    if(h.step===10){if(v.mergeJob||v.sampleBinding)return;const ls=doc.layerList(doc.selectedBoard),copy=doc.selectedLayer(doc.selectedBoard);
+       function pixel(x,y){for(const m of copy.content)for(const r of m.runs??[])if(m.y+r[1]===y&&m.x+r[0]<=x&&x<m.x+r[0]+r[2])return r.slice(3);return [0,0,0,0];}
+       const mix=pixel(18,17),hidden=pixel(41,40);
+       if(!h.check(ls.length===6&&copy.name==="Visible Composite"&&copy.storageType==="raster"&&JSON.stringify(ls.slice(0,-1))===h.copySources&&mix[0]>=126&&mix[0]<=129&&mix[2]>=126&&mix[2]<=129&&mix[3]===255&&hidden[3]===0,"visible copy exact sample alpha, all originals and hidden retained "+JSON.stringify(mix)))return;
+       const raw=JSON.stringify(copy);
+       if(!h.check(doc.undoEdit()&&JSON.stringify(doc.layerList(doc.selectedBoard))===h.copySources&&doc.redoEdit()&&JSON.stringify(doc.selectedLayer(doc.selectedBoard))===raw,"actual copy undo/redo unchanged originals"))return;
        if(!h.check(h.click(h.get("soulLayerBack"))&&!work.layerOpen&&archive.saveSelected(false),"canonical close and actual project save"))return;h.step++;return;}
-    if(h.step===10){if(archive.busy)return;if(!h.check(doc.selectedBoard.archiveRef,"saved exact project"))return;console.info("SOUL_LAYER_MENU_NATIVE_PASS");Qt.quit();}
+    if(h.step===11){if(archive.busy)return;if(!h.check(doc.selectedBoard.archiveRef,"saved exact project"))return;console.info("SOUL_LAYER_MENU_NATIVE_PASS");Qt.quit();}
     if(h.step===20){if(archive.busy)return;if(!h.check(archive.entries.length===1&&archive.open(archive.entries[0].ref),"cold project open"))return;h.step++;return;}
     if(h.step===21){if(archive.busy)return;const ls=doc.layerList(doc.selectedBoard),ink=ls.find(l=>l.id==="layer-1")?.content;
-       if(!h.check(ls.length===3&&doc.folders(doc.selectedBoard).length===0&&ink?.length===1&&ink[0].color.toLowerCase()==="#ff0000"&&ink[0].points.length===2,"cold exact ungrouped layer and pigment"))return;
+       if(!h.check(ls.length===6&&ls[0].locked===true&&ls[4].visible===false&&ls[5].name==="Visible Composite"&&ls[5].content.length>0&&doc.folders(doc.selectedBoard).length===0&&ink?.length===1&&ink[0].color.toLowerCase()==="#ff0000"&&ink[0].points.length===2,"cold exact ungrouped layer and pigment"))return;
        console.info("SOUL_LAYER_MENU_NATIVE_PASS");Qt.quit();}
  }}
 }

@@ -55,13 +55,14 @@ Item {
     NeonScrollBar {
         id:rail;objectName:"soulPane3SliderScrollbar"
         flickable:workspace;orientation:Qt.Vertical;preserveDragOffset:true;captureNestedPaneWheel:false
+        handleStyle:"star";starSceneGraphRenderer:true;starAreaWidth:12;starHandleSize:10
         x:workspace.x+workspace.width+2;y:workspace.y;height:workspace.height
         visible:workspace.contentHeight>workspace.height
     }
     Loader {
         id:standaloneStrip;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:footer.top
         active:root.standaloneFooter;visible:active
-        sourceComponent:SoulPaneThreeControlStrip{draft:root.draft}
+        sourceComponent:SoulPaneThreeControlStrip{draft:root.draft;mode:2}
         height:item?.implicitHeight??0
     }
     Loader{

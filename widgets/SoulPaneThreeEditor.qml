@@ -17,6 +17,9 @@ Item{
     readonly property real requiredHeight:footer.implicitHeight+controlStrip.implicitHeight+minimumBody
     readonly property real ungutteredRequiredHeight:Strip.footerHeight(root.width,Math.max(root.height,48),footer.channelCount)+Strip.plan(root.width).height+minimumBody
     readonly property bool overflow:height<ungutteredRequiredHeight
+    function scrollVertical(delta){
+        if(overflow&&delta)viewport.contentY=Math.max(0,Math.min(viewport.contentHeight-viewport.height,viewport.contentY+(delta<0?1:-1)*24));
+    }
     readonly property var pickerHole:controls.item?.backdropHole??null
     readonly property var backdropHole:{
         if(!pickerHole)return null;
@@ -37,7 +40,7 @@ Item{
         onInteractiveChanged:if(!interactive)contentY=0
         WheelHandler{
             target:null;enabled:root.overflow;blocking:true
-            onWheel:event=>{const dy=event.angleDelta.y||event.pixelDelta.y;if(dy)viewport.contentY=Math.max(0,Math.min(viewport.contentHeight-viewport.height,viewport.contentY+(dy<0?1:-1)*24));event.accepted=true;}
+            onWheel:event=>{const dy=event.angleDelta.y||event.pixelDelta.y;root.scrollVertical(dy);event.accepted=true;}
         }
         Item{
             width:viewport.width;height:viewport.contentHeight
@@ -47,7 +50,8 @@ Item{
             }
             SoulPaneThreeControlStrip{
                 id:controlStrip;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:footer.top
-                height:implicitHeight;draft:root.draft
+                height:implicitHeight;draft:root.draft;mode:root.mode;verticalOverflow:root.overflow
+                onVerticalWheelRequested:delta=>root.scrollVertical(delta)
             }
             SoulPaneThreeInkFooter{
                 id:footer;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
@@ -59,6 +63,7 @@ Item{
     NeonScrollBar{
         id:rail;objectName:"soulPane3CompactScrollbar";flickable:root.overflow?viewport:null;geometryHost:root
         orientation:Qt.Vertical;boxLeftInset:0;boxRightEndInset:0;edgeInset:0
+        handleStyle:root.mode===2?"star":"bar";starSceneGraphRenderer:true;starAreaWidth:10;starHandleSize:9;
         barAreaWidth:5;barHandleWidth:3;railWidth:1;railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false
     }
     Component{id:wheelComponent;SoulPaneThreeColorWheel{draft:root.draft;guideViewport:root.guideViewport;standaloneFooter:false}}

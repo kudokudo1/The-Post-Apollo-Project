@@ -28,26 +28,24 @@ ShellRoot{
    if(step===0){w.requestActivate();if(!w.active)return;ink.selectHex("#123456");step++;return}
    if(step===1){const s=sizes[sizeIndex];pane.width=s.w;pane.height=s.h;pane.mode=1;shapeIndex=0;step++;return}
    const strip=get("soulPane3ControlStrip"),footer=get("soulPane3InkFooter"),hex=get("soulPane3SelectedHex"),hue=get("soulPane3Slider_h"),rail=get("soulPane3PickerShapeRail")
-   if(!strip||!footer||!hex||!hue||!rail)return;
+   if(!strip||!footer||!hex)return;
    if(step===2){
-      const wheel=get("soulPane3HsvWheel"),thumb=find(hue,"selectorHorizontalThumb"),star=find(hue,"soulP3StarHandle");
+      const wheel=get("soulPane3HsvWheel");
       if(!check(Math.abs(Strip.footerHeight(footer.width,Math.max(pane.height,48),footer.channelCount)-footer.implicitHeight)<.1,"exact measured footer geometry "+[footer.width,footer.implicitHeight,Strip.footerHeight(footer.width,Math.max(pane.height,48),footer.channelCount)]))return;
-      if(!check(wheel&&rail.columns===4&&thumb&&star&&hue.horizontalLayout&&star.width===thumb.width&&star.height===thumb.height&&thumb.color.a===0,"real wheel plus single canonical star Hue grip"))return;
+      if(!check(wheel&&rail?.columns===4&&!hue,"real Wheel owns only the four shape buttons"))return;
       if(!check(wheel.mapToItem(pane,0,wheel.height).y<=strip.mapToItem(pane,0,0).y+.1&&Math.abs(strip.mapToItem(pane,0,strip.height).y-footer.mapToItem(pane,0,0).y)<.1,"same compact bottom control band above pinned readout"))return;
-      if(!check(strip.inline?(hue.mapToItem(strip,0,0).x>=rail.width-1&&strip.height===24):(hue.mapToItem(strip,0,0).y>=rail.height&&strip.height<=44),"actual width-adaptive compact placement"))return;
-      originalFooter=footer;originalStrip=strip;footerAt=footer.mapToItem(pane,0,0);hexAt=hex.mapToItem(pane,0,0);hueAt=hue.mapToItem(pane,0,0);
+      if(!check(strip.height===24&&get("soulPane3ShapeViewport").width===strip.width&&Math.abs(rail.width-Math.max(strip.width,46))<.15,"full-width shape rail in fixed band"))return;
+      originalFooter=footer;originalStrip=strip;footerAt=footer.mapToItem(pane,0,0);hexAt=hex.mapToItem(pane,0,0);hueAt=strip.mapToItem(pane,0,0);
       step++;return;
    }
    if(step===3){const id=shapes[shapeIndex],b=get("soulPane3PickerShape_"+id);if(!check(click(b)&&ink.pickerShape===id&&b.selected,"actual shape pointer "+id))return;
       shapeIndex++;if(shapeIndex===shapes.length)step++;return;}
-   if(step===4){if(!check(click(hue,hue.width*.77,hue.height/2),"actual Hue pointer in Wheel"))return;oldValue=hue.currentValue;
-      if(sizeIndex===0){waiting=true;find(hue,"soulP3StarHandle").grabToImage(img=>{if(!check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/p3-star-hue.png"),"native exact Hue solar handle pixels"))return;waiting=false;capture("p3-wheel-"+sizes[sizeIndex].w,5);});return}
-      capture("p3-wheel-"+sizes[sizeIndex].w,5);return;}
+   if(step===4){oldValue=ink.channelValue("h");capture("p3-wheel-"+sizes[sizeIndex].w,5);return;}
    if(step===5){pane.mode=2;step++;return;}
    if(step===6){const sliders=get("soulPane3SliderWorkspace"),red=get("soulPane3Slider_r");if(!sliders||!red)return;
-      if(!check(originalFooter===footer&&originalStrip===strip&&same(footerAt,footer.mapToItem(pane,0,0))&&same(hexAt,hex.mapToItem(pane,0,0))&&same(hueAt,hue.mapToItem(pane,0,0))&&hue.currentValue===oldValue,"exact same persistent strip, Hue and footer geometry across mode"))return;
+      if(!check(originalFooter===footer&&originalStrip===strip&&same(footerAt,footer.mapToItem(pane,0,0))&&same(hexAt,hex.mapToItem(pane,0,0))&&same(hueAt,strip.mapToItem(pane,0,0))&&hue?.currentValue===oldValue&&!rail&&hue.width===strip.width&&strip.height===24,"same persistent strip/footer and full-width Slider-only Hue"))return;
       for(const key of ["s","v","r","g","b","h"]){const c=get("soulPane3Slider_"+key);if(!check(c&&find(c,"soulP3StarHandle")&&find(c,"selectorHorizontalThumb").color.a===0,"real star grip in Slider channel "+key))return;}
-      if(!check(click(hue,hue.width*.22,hue.height/2)&&Math.abs(hue.currentValue-oldValue)>1,"same actual Hue pointer in Slider"))return;
+      if(!check(click(hue,hue.width*(oldValue>179?.22:.78),hue.height/2)&&Math.abs(hue.currentValue-oldValue)>1,"actual full-width Hue pointer in Slider"))return;
       hue.forceActiveFocus();oldValue=hue.currentValue;pointer.keyClick(Qt.Key_Right,Qt.NoModifier,0);
       if(!check(hue.currentValue===Math.min(359,oldValue+1),"actual slider keyboard detent"))return;
       if(sizeIndex===0){
@@ -57,7 +55,8 @@ ShellRoot{
          if(!check(red.currentValue===before&&red.stepPreviewActive,"actual star drag previews without committing"))return;
          pointer.mouseRelease(red,target,from.y,Qt.LeftButton,Qt.NoModifier,0);
          if(!check(red.currentValue!==before,"actual released star drag updates same color owner"))return;
-         waiting=true;find(red,"soulP3StarHandle").grabToImage(img=>{if(!check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/p3-star-red.png"),"native red solar handle pixels"))return;waiting=false;capture("p3-slider-"+sizes[sizeIndex].w,7);});return;
+         waiting=true;find(hue,"soulP3StarHandle").grabToImage(img=>{if(!check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/p3-star-hue.png"),"native Hue four-point solar handle pixels"))return;
+         find(red,"soulP3StarHandle").grabToImage(img2=>{if(!check(img2.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/p3-star-red.png"),"native red solar handle pixels"))return;waiting=false;capture("p3-slider-"+sizes[sizeIndex].w,7);});});return;
       }
       capture("p3-slider-"+sizes[sizeIndex].w,7);return;}
    if(step===7){sizeIndex++;if(sizeIndex<sizes.length){step=1;return;}
@@ -72,10 +71,18 @@ ShellRoot{
       if(!check(!pane.overflow&&wheel&&Math.abs(v.contentY)<.1&&Math.abs(footer.mapToItem(pane,0,footer.height).y-pane.height)<.1&&wheel.mapToItem(pane,0,0).y===0&&wheel.mapToItem(pane,0,wheel.height).y<=strip.mapToItem(pane,0,0).y+.1,"resize reserves real top picker and bottom footer "+[pane.width,pane.height,pane.overflow,footer.height,strip.height]))return;
       if(!check(click(get("soulPane3PickerShape_star"))&&ink.pickerShape==="star","footer control remains hit-testable before minimum"))return;
       pane.mode=2;step=11;return;}
-   if(step===11){const v=get("soulPane3CompactViewport");if(!check(!pane.overflow&&get("soulPane3SliderWorkspace")&&Math.abs(footer.mapToItem(pane,0,footer.height).y-pane.height)<.1,"Slider keeps identical pinned bottom through resize"))return;
+   if(step===11){const v=get("soulPane3CompactViewport"),body=get("soulPane3SliderWorkspace"),bar=get("soulPane3SliderScrollbar");if(!check(!pane.overflow&&body&&!rail&&hue&&Math.abs(footer.mapToItem(pane,0,footer.height).y-pane.height)<.1,"Slider keeps identical pinned bottom through resize"))return;
+      if(shrinkIndex===0){if(!check(bar?.visible&&bar.starStyle&&bar.starSceneGraphRenderer&&bar.handleItem&&bar.starSvgPath(10,10).split(" L ").length===10,"actual five-point inner Slider scrollbar"))return;
+          const before=body.contentY,selected=ink.selectedHex;
+          if(!check(click(bar,bar.width/2,bar.height-1)&&body.contentY>before&&ink.selectedHex===selected,"actual inner star scrollbar travel does not change ink"))return;
+          const mark=bar.handleItem.item.children.find(c=>c.visible&&String(c).includes("Shape"));if(!check(!!mark,"actual five-point scene graph mark"))return;
+          waiting=true;mark.grabToImage(img=>{if(!check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/p3-scroll-five-star.png"),"actual five-point scrollbar pixels"))return;waiting=false;shrinkIndex++;step=9;});return;}
       shrinkIndex++;if(shrinkIndex<shrinkSizes.length){step=9;return;}pane.mode=1;pane.width=148;pane.height=45;step=12;return;}
-   if(step===12){const v=get("soulPane3CompactViewport");if(!check(pane.overflow&&v.contentHeight>v.height,"true fixed band shortage scrolls"))return;const bar=get("soulPane3CompactScrollbar");if(!check(bar&&click(bar,bar.width/2,bar.height-1),"actual compact scrollbar endpoint"))return;step=13;return;}
+   if(step===12){const v=get("soulPane3CompactViewport");if(!check(pane.overflow&&v.contentHeight>v.height,"true fixed band shortage scrolls"))return;const bar=get("soulPane3CompactScrollbar");if(!check(bar&&!bar.starStyle&&click(bar,bar.width/2,bar.height-1),"Wheel retains actual ordinary compact scrollbar endpoint"))return;step=13;return;}
    if(step===13){if(!check(Math.abs(footer.mapToItem(pane,0,footer.height).y-pane.height)<.1,"end of actual overflow reveals complete bottom edge"))return;pane.height=180;step=14;return;}
-   if(step===14){const v=get("soulPane3CompactViewport");if(!check(!pane.overflow&&v.contentY===0&&Math.abs(footer.mapToItem(pane,0,footer.height).y-pane.height)<.1,"grow clears stale scroll and restaples footer"))return;waiting=true;console.info("SOUL_PERSPECTIVE3D_PASS p3 footer write");Qt.quit()}
+   if(step===14){const v=get("soulPane3CompactViewport");if(!check(!pane.overflow&&v.contentY===0&&Math.abs(footer.mapToItem(pane,0,footer.height).y-pane.height)<.1,"grow clears stale scroll and restaples footer"))return;pane.mode=2;pane.height=45;step=15;return;}
+   if(step===15){const v=get("soulPane3CompactViewport"),bar=get("soulPane3CompactScrollbar");if(!check(pane.overflow&&bar?.visible&&bar.starStyle&&bar.starSceneGraphRenderer&&click(bar,bar.width/2,bar.height-1),"true short Slider overflow five-point outer rail"))return;step=16;return;}
+   if(step===16){if(!check(Math.abs(footer.mapToItem(pane,0,footer.height).y-pane.height)<.1,"outer star reaches pinned footer"))return;pane.height=180;step=17;return;}
+   if(step===17){const v=get("soulPane3CompactViewport");if(!check(!pane.overflow&&v.contentY===0&&hue&&hue.width===strip.width&&!rail,"Slider restores full-width pinned control band"))return;waiting=true;console.info("SOUL_PERSPECTIVE3D_PASS p3 footer write");Qt.quit()}
  }}
 }

@@ -1,12 +1,8 @@
-// Shared actual shape/Hue footer packing, independent of picker mode.
+// One fixed mode-specific control band: four wheel controls fill the width;
+// Slider owns one full-width Hue channel. No two-row packing.
 function plan(width,gap=2) {
-    const w=Math.max(0,width), minCell=10, normalCell=18, minHue=48;
-    const inline=w>=4*14+3*gap+gap+minHue;
-    const cell=inline?Math.max(14,Math.min(normalCell,Math.floor((w-minHue-4*gap)/4)))
-        :Math.max(minCell,Math.min(normalCell,(w-3*gap)/4));
-    const shapeWidth=inline?4*cell+3*gap:w;
-    const rowHeight=inline?24:Math.max(18,Math.ceil(cell));
-    return {inline,cell,shapeWidth,rowHeight,height:inline?rowHeight:rowHeight+gap+24};
+    const w=Math.max(0,width),cell=Math.max(10,(w-3*gap)/4);
+    return {cell,shapeWidth:w,rowHeight:24,height:24};
 }
 // Existing pure helper API retained for adjacent source consumers.
 function heightFor(available){return Math.max(0,Math.min(24,Math.floor(available-14)))>=18?Math.max(0,Math.min(24,Math.floor(available-14))):0;}

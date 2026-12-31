@@ -35,7 +35,7 @@ Item {
     Loader {
         id:standaloneStrip;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:footer.top
         active:root.standaloneFooter;visible:active
-        sourceComponent:SoulPaneThreeControlStrip{draft:root.draft}
+        sourceComponent:SoulPaneThreeControlStrip{draft:root.draft;mode:1}
         height:item?.implicitHeight??0
     }
     Loader{

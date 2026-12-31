@@ -45,7 +45,9 @@ ShellRoot {
        if(compact.contentHeight>compact.height){const bar=h.get("soulPane3CompactScrollbar");if(!h.require(bar?.visible&&pointer.mouseWheel(compact,compact.width/2,compact.height/2,Qt.NoButton,Qt.NoModifier,0,-120,0),"actual short P3 overflow scroll"))return;h.step=110;return;}
        d.setExtent("left-inner",170);d.setPaneExtent(3,260);h.step++;return;
      }
-     if(h.step===110){const compact=h.get("soulPane3CompactViewport");if(!h.require(compact.contentY>0,"short pane actually scrolls rather than clipping controls"))return;d.setExtent("left-inner",170);d.setPaneExtent(3,260);h.step=2;return;}
+     if(h.step===110){const compact=h.get("soulPane3CompactViewport");if(!h.require(compact.contentY>0,"short pane actually scrolls rather than clipping controls"))return;const shapes=h.get("soulPane3ShapeViewport");
+       if(shapes?.horizontalOverflow){const b=h.get("soulPane3PickerShape_square"),before=shapes.contentX;if(!h.require(pointer.mouseWheel(b,b.width/2,b.height/2,Qt.NoButton,Qt.NoModifier,-120,0,0)&&shapes.contentX>before,"actual horizontal shape wheel remains independent during vertical overflow"))return;}
+       d.setExtent("left-inner",170);d.setPaneExtent(3,260);h.step=2;return;}
      if(h.step===2){
        const buttons=h.shapes.map(name=>h.get("soulPane3PickerShape_"+name));
        if(!h.require(rail.columns===4&&buttons.every((b,i)=>b&&Math.abs(b.x-i*(b.width+rail.spacing))<.1)&&h.click(buttons[h.index]),"actual ordered wide shape selector "+h.shapes[h.index]))return;
@@ -71,7 +73,7 @@ ShellRoot {
        h.index++;if(h.index<h.shapes.length){h.step=2;return;}
        h.localState=h.ink();const strip=h.get("soulPane3ControlStrip"),pt=strip.mapToItem(window.contentItem,0,0);h.stripBefore=[pt.x,pt.y,strip.width,strip.height];if(h.click(h.get("soulPane3Mode_2")))h.step++;return;
      }
-     if(h.step===7){const strip=h.get("soulPane3ControlStrip"),pt=strip.mapToItem(window.contentItem,0,0),hue=h.get("soulPane3Slider_h");if(!h.require(!p&&h.ink()===h.localState&&JSON.stringify([pt.x,pt.y,strip.width,strip.height])===JSON.stringify(h.stripBefore)&&hue.horizontalLayout,"mode leaves color owner and identical horizontal bottom strip"))return;if(h.click(h.get("soulPane3Mode_1")))h.step++;return;}
+     if(h.step===7){const strip=h.get("soulPane3ControlStrip"),pt=strip.mapToItem(window.contentItem,0,0),hue=h.get("soulPane3Slider_h");if(!h.require(!p&&h.ink()===h.localState&&JSON.stringify([pt.x,pt.y,strip.width,strip.height])===JSON.stringify(h.stripBefore)&&hue.horizontalLayout&&hue.width===strip.width&&!rail,"mode leaves color owner and identical horizontal bottom strip with Slider-only Hue"))return;if(h.click(h.get("soulPane3Mode_1")))h.step++;return;}
      if(h.step===8){if(!h.require(p&&h.ink()===h.localState,"same local color restores"))return;d.setExtent("left-inner",48);d.setPaneExtent(3,170);h.step++;return;}
      if(h.step===9){
        const front=h.get("soulPaneThreeSquareButton_1"),sub=h.get("soulPaneThreeSquareButton_2"),clear=h.get("soulPaneThreeTransparentInk");

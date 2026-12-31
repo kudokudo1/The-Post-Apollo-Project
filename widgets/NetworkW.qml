@@ -689,7 +689,7 @@ PanelWindow {
                         }
                         Loader{
                             anchors.fill:parent;active:root.menuOpen&&root.savedProfilesMode
-                            sourceComponent:NetworkSavedProfilePane{owner:profiles;profileType:root.selectedMode;context:root.profileContext;observedWifiNetwork:root.networkSource.wifiObservedActive;onLeave:{root.savedProfilesMode=false;root.profileContext=null;}}
+                            sourceComponent:NetworkSavedProfilePane{owner:profiles;profileType:root.selectedMode;context:root.profileContext;observedWifiNetwork:root.networkSource.wifiObservedActive;observedBluetoothDevices:root.bluetoothRows;onLeave:{root.savedProfilesMode=false;root.profileContext=null;}}
                         }
                         NeonScrollBar{id:rail;flickable:devices;geometryHost:listHost;accountForContentOrigin:true;visible:devices.visible&&devices.contentHeight>devices.height}
                         NetworkHashText{

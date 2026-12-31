@@ -32,6 +32,9 @@ Column {
     function has(key){return Object.prototype.hasOwnProperty.call(draft??{},key)}
     function option(key,fallback){return has(key)?draft[key]:(profile?.proxy?.[key]??fallback)}
     readonly property int method:Number(option("method",0))
+    readonly property bool bluetooth:profile?.type==="bluetooth"
+    readonly property bool showPacDetails:!bluetooth||method===1
+    onShowPacDetailsChanged:if(ready&&showPacDetails&&visible)Qt.callLater(()=>ensureLoaded())
     readonly property bool urlEditable:supported&&(profile?.proxy?.pacUrlEditable!==false||urlReplace)
     readonly property bool scriptEditable:supported&&(profile?.proxy?.pacScriptEditable!==false||scriptReplace)
     readonly property bool hasExistingScript:profile?.proxy?.pacScriptConfigured===true
@@ -66,7 +69,7 @@ Column {
     onProfileChanged:if(ready)Qt.callLater(()=>reset())
     onVisibleChanged:if(ready&&visible)Qt.callLater(()=>ensureLoaded())
     function ensureLoaded(){
-        if(!visible||!profile||!supported||!hasExistingScript||has("pacScript")||scriptReplace||profile.proxy?.pacScriptEditable===false||same(loadedReceipt,receipt(profile))||readingReceipt||owner.busy)return false;
+        if(!visible||!showPacDetails||!profile||!supported||!hasExistingScript||has("pacScript")||scriptReplace||profile.proxy?.pacScriptEditable===false||same(loadedReceipt,receipt(profile))||readingReceipt||owner.busy)return false;
         readingReceipt=receipt(profile);notice="READING SAVED PAC SOURCE…";
         if(!owner.readProxy(profile)){readingReceipt=null;notice="PAC SOURCE READ REFUSED";return false;}
         return true;
@@ -131,7 +134,7 @@ Column {
     Component.onDestruction:{if(picker.running)picker.running=false;pickerOutput="";lastAccepted="";}
     NetworkHashText{width:parent.width;visible:!root.supported;text:"PROXY METHOD NOT SUPPORTED HERE // EXISTING SETTINGS PRESERVED";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
     NetworkHashText{width:parent.width;text:"PROXY METHOD";font.pixelSize:9;color:Colors.cyan}
-    SoulCanvasCombo{objectName:"networkProfileProxyMethodCombo";width:parent.width;height:27;implicitWidth:parent.width;model:[{id:0,label:"None"},{id:1,label:"Automatic (PAC)"}];textRole:"label";enabled:root.supported;currentIndex:root.method===1?1:root.method===0?0:-1;onActivated:i=>root.selectMethod(i===1?1:0)}
+    SoulCanvasCombo{objectName:"networkProfileProxyMethodCombo";width:parent.width;height:27;implicitWidth:parent.width;model:[{id:0,label:"None"},{id:1,label:root.bluetooth?"Automatic":"Automatic (PAC)"}];textRole:"label";enabled:root.supported;currentIndex:root.method===1?1:root.method===0?0:-1;onActivated:i=>root.selectMethod(i===1?1:0)}
     Column{width:parent.width;spacing:3;visible:root.confirmDisable
         NetworkHashText{width:parent.width;text:"Disabling proxy clears saved PAC URL and script. Confirm the local draft change; Save is still required.";font.pixelSize:10;color:Colors.yellow;wrapMode:Text.Wrap}
         Row{width:parent.width;height:28;spacing:4
@@ -139,6 +142,7 @@ Column {
             ModeButton{objectName:"networkProxyDisableConfirm";width:(parent.width-4)/2;height:28;textOnly:true;bordered:true;labelText:"CLEAR PAC / NONE";onTriggered:root.clearForNone()}
         }
     }
+    Column{objectName:"networkProxyPacDetails";width:parent.width;spacing:5;visible:root.showPacDetails
     StarCheckModeButton{objectName:"networkProfileProxyBrowser";width:parent.width;height:28;textOnly:true;bordered:true;selected:root.option("browserOnly",false)===true;labelText:"Browser only";interactive:root.supported;opacity:interactive?1:.45;onTriggered:root.patch({browserOnly:!selected})}
     NetworkHashText{width:parent.width;text:"PAC URL (HTTP / HTTPS)";font.pixelSize:9;color:Colors.cyan}
     ModeButton{objectName:"networkPacReplaceUrl";visible:root.supported&&!root.urlEditable;width:parent.width;height:27;textOnly:true;bordered:true;labelText:"REPLACE UNDISPLAYABLE SAVED URL";onTriggered:{root.urlReplace=true;url.forceActiveFocus()}}
@@ -163,4 +167,5 @@ Column {
         NeonScrollBar{id:bar;flickable:sourceView;geometryHost:parent;visible:sourceView.contentHeight>sourceView.height;barAreaWidth:8;barHandleWidth:5;railWidth:2;railColor:Colors.cyan;handleColor:Colors.rose}
     }
     NetworkHashText{width:parent.width;text:!root.valid?"PAC draft needs a valid HTTP(S) URL and FindProxyForURL in nonempty script.":(root.notice||"TEXT ONLY // 1 MiB UTF-8 MAX // SAVE EXPLICITLY");font.pixelSize:9;color:root.valid?Colors.cyan:Colors.yellow;wrapMode:Text.Wrap;textFormat:Text.PlainText}
+    }
 }

@@ -279,7 +279,14 @@ class Tests(unittest.TestCase):
         self.assertEqual(row["link"]["networkType"],"panu")
         self.assertFalse(row["dcb"]["applicable"])
         self.assertFalse(row["securityDetails"]["applicable"])
+        original_link=dict(b.data["bluetooth"])
+        b.data["proxy"]={"method":v("i",1),"pac-url":v("s","https://example.invalid/fixture.pac")}
         self.assertTrue(p.execute(b.request("edit",draft={"general":{"metered":1}}),b)["ok"])
+        self.assertEqual(b.data["bluetooth"],original_link)
+        self.assertEqual(p.value(b.data["proxy"],"pac-url"),"https://example.invalid/fixture.pac")
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"proxy":{"method":0}}),b)
+        self.assertTrue(p.execute(b.request("edit",draft={"proxy":{"method":0,"pacUrl":"","pacScript":""}}),b)["ok"])
+        self.assertEqual(b.data["bluetooth"],original_link)
         with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"dcb":{"app-fcoe-flags":1}}),b)
         with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"link":{"mtu":1400}}),b)
     def test_full_dcb_master_rows_native_and_reset(self):

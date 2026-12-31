@@ -31,6 +31,14 @@ ShellRoot{
     property var wireProfile:({id:wiredId,version:"10",owner:":1.23",path:"/org/freedesktop/NetworkManager/Settings/24",name:"Exact wired",type:"ethernet",ssid:"",security:"none",active:true,autoconnect:true,priority:0,general:{allUsers:true,allUsersEditable:true,vpnEnabled:false,vpnId:"",vpnEditable:true,zone:"",metered:0},
         link:{mtu:0,autoNegotiate:true,speed:0,duplex:"",editableFields:["mtu","autoNegotiate","speed","duplex"]},
         securityDetails:{keyManagement:"none",enterpriseConfigured:false,applicable:true},proxy:{method:0,browserOnly:false,pacUrl:"",editable:true},dcb:{applicable:true,editable:true,configured:false,fields:{"app-fcoe-flags":0,"app-fip-flags":0,"app-iscsi-flags":0,"app-fcoe-priority":-1,"app-fip-priority":-1,"app-iscsi-priority":-1,"priority-flow-control-flags":0,"priority-group-flags":0,"app-fcoe-mode":"fabric"}},ipv4:ip,ipv6:ip,ipv4Options:ipo,ipv6Options:ipo})
+    property string btId:"05000000-0000-4000-8000-000000000005"
+    property var btProfile:({id:btId,version:"5",owner:":1.23",path:"/org/freedesktop/NetworkManager/Settings/26",name:"Exact Bluetooth",type:"bluetooth",active:false,autoconnect:true,priority:3,
+        general:wireProfile.general,link:{type:"bluetooth",deviceAddress:"02:01:02:03:04:05",networkType:"panu",interfaceName:"preserved-fixture",editableFields:[]},securityDetails:{applicable:false},dcb:{applicable:false,editable:false},
+        proxy:{method:0,browserOnly:false,pacUrl:"",editable:true},ipv4:ip,ipv6:ip,ipv4Options:ipo,ipv6Options:ipo})
+    QtObject{id:bt;property string name:"Paired Fixture";property string address:"02:01:02:03:04:05";property bool paired:true;property bool blocked:false;property bool pairing:false;property bool connected:false}
+    QtObject{id:wrongBt;property string name:"Wrong Fixture";property string address:"02:01:02:03:04:06";property bool paired:true;property bool blocked:false;property bool pairing:false;property bool connected:false}
+    QtObject{id:btAdapter;property string name:"Fixture adapter";property bool enabled:true;property var devices:({values:[bt,wrongBt]})}
+    QtObject{id:blue;property var defaultAdapter:btAdapter}
     QtObject{id:wifi;property string name:"Same SSID";property bool known:true;property bool connected:true;property bool stateChanging:false;property real signalStrength:.75;property var nmSettings:[{uuid:h.exactId}]}
     QtObject{id:wireNetwork;property var nmSettings:[{uuid:h.wiredId}]}
     QtObject{id:wire;property string name:"fixture0";property bool connected:true;property bool hasLink:true;property var network:wireNetwork}
@@ -43,7 +51,7 @@ ShellRoot{
         function submit(r,done){
             if(r.action==="list"){
                 const same=Object.assign({},h.profile,{id:h.otherId,name:"WRONG SAME SSID",path:"/org/freedesktop/NetworkManager/Settings/25",active:false});
-                done({ok:true,owner:":1.23",profiles:r.type==="ethernet"?[h.wireProfile]:[same,h.profile],vpnProfiles:h.listVpns?[{id:h.otherVpnId,name:"Fixture VPN"},{id:h.vpnId,name:"Fixture VPN"}]:[],firewallZones:["home","public"],devices:[]});return
+                done({ok:true,owner:":1.23",profiles:r.type==="ethernet"?[h.wireProfile]:r.type==="bluetooth"?[h.btProfile]:[same,h.profile],vpnProfiles:h.listVpns?[{id:h.otherVpnId,name:"Fixture VPN"},{id:h.vpnId,name:"Fixture VPN"}]:[],firewallZones:["home","public"],devices:[]});return
             }
             if(r.action==="edit"&&r.id===h.exactId&&r.owner===":1.23"&&r.path===h.profile.path&&r.version===h.profile.version){
                 h.lastDraft=r.draft;h.writes++;
@@ -54,14 +62,14 @@ ShellRoot{
             done({ok:false,notice:"REFUSED"})
         }
     }
-    NetworkW{id:window;screen:Quickshell.screens[0];networkSource:source;profileTransport:fixture;menuOpen:true}
+    NetworkW{id:window;screen:Quickshell.screens[0];networkSource:source;profileTransport:fixture;bluetoothSource:blue;menuOpen:true}
     TestEvent{id:pointer}
     function find(i,n){if(!i)return null;if(i.objectName===n&&i.visible)return i;for(const x of i.children??[]){const r=find(x,n);if(r)return r;}return null}
     function get(n){return find(window.contentItem,n)}
     function option(comboName,i){const c=get(comboName);if(!c)return null;const name=comboName+"Option_"+i;return find(c.popup?.contentItem,name)??find(c.popup?.contentItem?.contentItem,name)??get(name)}
     function click(i){return !!i&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0)}
     function reveal(i){const sc=get("networkProfileEditor");if(!sc||!i)return false;const pos=i.mapToItem(sc.contentItem,0,0);sc.contentY=Math.max(0,Math.min(sc.contentHeight-sc.height,pos.y-sc.height/2));return true}
-    function tabsFit(){const strip=get("networkProfileModeStrip"),wifi=get("networkProfileTab_link")?.labelText==="Wi-Fi",ids=wifi?["general","link","security","proxy","ipv4","ipv6"]:["general","link","security","dcb","proxy","ipv4","ipv6"],tabs=ids.map(id=>get("networkProfileTab_"+id));return !!strip&&(!wifi||!get("networkProfileTab_dcb"))&&tabs[2]?.labelText===(wifi?"Security":"802.1X")&&tabs.every(t=>t&&t.visible&&t.width>=23&&t.height>=26&&t.y===tabs[0].y&&t.x>=0&&t.x+t.width<=strip.width+0.1&&t.documentLabelItem.contentWidth<=t.width-2)&&tabs[tabs.length-2].labelText==="IPv4"&&tabs[tabs.length-1].labelText==="IPv6";}
+    function tabsFit(){const strip=get("networkProfileModeStrip"),type=get("networkProfileTab_link")?.labelText,wifi=type==="Wi-Fi",bt=type==="Bluetooth",ids=bt?["general","link","proxy","ipv4","ipv6"]:wifi?["general","link","security","proxy","ipv4","ipv6"]:["general","link","security","dcb","proxy","ipv4","ipv6"],tabs=ids.map(id=>get("networkProfileTab_"+id));return !!strip&&(!(wifi||bt)||!get("networkProfileTab_dcb"))&&(!bt?tabs[2]?.labelText===(wifi?"Security":"802.1X"):!get("networkProfileTab_security"))&&tabs.every(t=>t&&t.visible&&t.width>=23&&t.height>=26&&t.y===tabs[0].y&&t.x>=0&&t.x+t.width<=strip.width+0.1&&t.documentLabelItem.contentWidth<=t.width-2)&&tabs[tabs.length-2].labelText==="IPv4"&&tabs[tabs.length-1].labelText==="IPv6";}
     function fail(msg){console.error("NETWORK_PROFILE_GEAR_FAIL",stage,msg);Qt.exit(1)}
     Timer{interval:180;repeat:true;running:true;onTriggered:{
         if(h.capturing)return;if(++h.ticks>120){h.fail("timeout");return}
@@ -113,7 +121,14 @@ ShellRoot{
         if(h.stage===2141){h.reveal(h.get("networkIp6Route_0_destInput"));h.stage=215;return;}
         if(h.stage===215){const r=h.get("networkIp6Route_0_destInput");if(!r||!h.click(r)||!r.activeFocus){const ed=h.get("networkProfileIpv6");function collect(o){let names=[o.objectName];for(const c of o.children??[])names=names.concat(collect(c));return names};h.fail("route destination actual entry "+JSON.stringify([!!r,ed?.draft(),ed&&collect(ed).filter(n=>n.includes("Route"))]));return;}r.insert(0,"2");if(r.text!=="2"||h.get("networkProfileIpv6").draft().routes[0].dest!=="2"){h.fail("actual route typing "+JSON.stringify([r.text,h.get("networkProfileIpv6").draft()]));return;}h.reveal(h.get("networkIp6DeleteRoute"));h.stage=216;return;}
         if(h.stage===216){if(!h.click(h.get("networkIp6DeleteRoute"))){h.fail("delete route");return;}const ed=h.get("networkProfileIpv6"),d=ed.draft();if(d.method!=="manual"||d.routes.length!==0||d.privacy!==2||d.addrGenMode!==1){h.fail("actual IPv6 draft "+JSON.stringify(d));return;}if(!h.click(tab("ipv4"))){h.fail("IPv4 tab");return;}h.stage=21;return;}
-        if(h.stage===21){const a=h.get("networkIp4Addresses"),gw=h.get("networkIp4GatewayCell_0"),dns=h.get("networkIp4Dns"),method=h.get("networkIp4MethodCombo");if(!a||!gw||!dns||!method)return;if(!a.visible||!gw.visible||!dns.visible||method.currentIndex!==0){h.fail("IPv4 direct settings without disclosure");return;}console.info("NETWORK_PROFILE_GEAR_PASS");Qt.quit();}
+        if(h.stage===21){const a=h.get("networkIp4Addresses"),gw=h.get("networkIp4GatewayCell_0"),dns=h.get("networkIp4Dns"),method=h.get("networkIp4MethodCombo");if(!a||!gw||!dns||!method)return;if(!a.visible||!gw.visible||!dns.visible||method.currentIndex!==0){h.fail("IPv4 direct settings without disclosure");return;}if(!h.click(h.get("networkProfilesBack"))||!h.click(h.get("networkMode_bluetooth"))){h.fail("Bluetooth mode pointer");return;}h.stage=22;return;}
+        if(h.stage===22){const g=h.get("networkDeviceGear_0");if(!g)return;if(!g.interactive||!h.click(g)){h.fail("Bluetooth exact row gear");return;}h.stage=23;return;}
+        if(h.stage===23){if(!h.get("networkProfileName"))return;if(h.get("networkProfileName").text!=="Exact Bluetooth"||!h.tabsFit()||!tab("general")?.selected||!h.get("networkProfileAllUsers")||!h.get("networkProfileAutoVpn")||!h.click(tab("link"))){h.fail("Bluetooth exact five tabs and shared General");return;}h.stage=24;return;}
+        if(h.stage===24){const d=h.get("networkBluetoothProfileDevice");if(!d)return;if(d.text!=="Paired Fixture // 02:01:02:03:04:05"||h.get("networkEthernetSettings")||h.get("networkWifiLinkSettings")||h.writes!==1){h.fail("exact saved Bluetooth device without irrelevant controls "+d.text);return;}bt.paired=false;h.stage=25;return;}
+        if(h.stage===25){const d=h.get("networkBluetoothProfileDevice");if(d?.text!=="02:01:02:03:04:05"||!h.click(tab("proxy"))){h.fail("unobserved paired name not invented");return;}h.stage=26;return;}
+        if(h.stage===26){const c=h.get("networkProfileProxyMethodCombo");if(!c)return;if(c.model.length!==2||c.model[0].label!=="None"||c.model[1].label!=="Automatic"||h.get("networkProxyPacDetails")||!h.click(c)){h.fail("Bluetooth compact None");return;}h.stage=27;return;}
+        if(h.stage===27){const row=h.option("networkProfileProxyMethodCombo",1);if(!row)return;if(!h.click(row)){h.fail("Bluetooth Automatic pointer");return;}h.stage=28;return;}
+        if(h.stage===28){if(!h.get("networkProfilePacUrlInput")||!h.get("networkProfilePacScript")||!h.get("networkProfileProxyBrowser")||!h.click(tab("ipv4"))||!h.get("networkProfileIpv4")||!h.click(tab("ipv6"))||!h.get("networkProfileIpv6")||h.writes!==1){h.fail("Bluetooth real PAC and both IP settings, draft only");return;}console.info("NETWORK_PROFILE_GEAR_PASS");Qt.quit();}
 
     }}
 }

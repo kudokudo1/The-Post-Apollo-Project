@@ -15,7 +15,7 @@ Item {
     function option(group,key,fallback){return extraDraft[group]?.[key]??selected?.[group]?.[key]??fallback;}
     function patch(group,key,value){const next=Object.assign({},extraDraft), block=Object.assign({},next[group]??{});block[key]=value;next[group]=block;extraDraft=next;dirty=true;}
     function numeric(text,min,max){return /^-?\d+$/.test(String(text))&&Number.isSafeInteger(Number(text))&&Number(text)>=min&&Number(text)<=max?Number(text):null;}
-    function extraValid(){return dcbSettings.valid&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
+    function extraValid(){return dcbSettings.valid&&proxySettings.valid&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
     function choices(current,rows){return rows.some(r=>r.id===current)?rows:rows.concat([{id:current,label:String(current)}]);}
     readonly property var vpnChoices:choices(option("general","vpnId",""),[{id:"",label:"Select saved VPN"}].concat((owner.vpnProfiles??[]).map(r=>({id:r.id,label:r.name}))))
     readonly property var zoneChoices:choices(option("general","zone",""),[{id:"",label:"Default"}].concat((owner.firewallZones??[]).map(z=>({id:z,label:z}))))
@@ -162,12 +162,9 @@ Item {
                     id:dcbSettings;objectName:"networkDcbSettings";width:parent.width;visible:pane.currentTab==="dcb";record:pane.selected?.dcb??null;draft:pane.extraDraft.dcb??{}
                     onEdited:replacement=>{const next=Object.assign({},pane.extraDraft);next.dcb=replacement;pane.extraDraft=next;pane.dirty=true;}
                 }
-                Column{
-                    width:parent.width;spacing:5;visible:pane.currentTab==="proxy"
-                    GohuText{width:parent.width;visible:pane.selected?.proxy?.editable!==true;text:"Advanced/PAC script configuration is preserved. Use advanced editor.";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
-                    ProfileChoice{objectName:"networkProfileProxyMethod";width:parent.width;caption:"PROXY METHOD";choices:[{id:0,label:"None"},{id:1,label:"Automatic (PAC)"}];value:pane.option("proxy","method",0);enabled:pane.selected?.proxy?.editable===true;onChosen:v=>{pane.patch("proxy","method",v);if(v===0)pane.patch("proxy","pacUrl","");}}
-                    ProfileToggle{objectName:"networkProfileProxyBrowser";width:parent.width;caption:"Browser only";checked:pane.option("proxy","browserOnly",false);enabled:pane.selected?.proxy?.editable===true;onToggled:pane.patch("proxy","browserOnly",!checked)}
-                    ProfileField{objectName:"networkProfilePacUrl";width:parent.width;caption:"PAC URL (HTTP / HTTPS)";maximumLength:1024;enabled:pane.selected?.proxy?.editable===true&&pane.option("proxy","method",0)===1;initialValue:pane.option("proxy","pacUrl","");onEdited:pane.patch("proxy","pacUrl",text)}
+                NetworkProxySettings{
+                    id:proxySettings;objectName:"networkProxySettings";width:parent.width;visible:pane.currentTab==="proxy";owner:pane.owner;profile:pane.selected;draft:pane.extraDraft.proxy??{}
+                    onEdited:replacement=>{const next=Object.assign({},pane.extraDraft);next.proxy=replacement;pane.extraDraft=next;pane.dirty=true;}
                 }
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="ipv4"

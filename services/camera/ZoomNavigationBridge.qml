@@ -8,8 +8,9 @@ import "ZoomIdentityPolicy.js" as Identity
 Singleton {
     id: bridge
     signal activationRequested(string surface,string source)
+    function matchesDesktop(id) { return Identity.desktopId(id); }
     function requestDesktop(id,source) {
-        if (!Identity.desktopId(id) || !["tray","launcher","notification"].includes(source))
+        if (!matchesDesktop(id) || !["tray","launcher","notification"].includes(source))
             return false;
         activationRequested("native",source);
         return true;

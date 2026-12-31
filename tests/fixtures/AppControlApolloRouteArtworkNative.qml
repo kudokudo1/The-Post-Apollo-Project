@@ -1,0 +1,76 @@
+import QtQuick
+import QtTest
+import Quickshell
+import qs.services.camera
+import "widgets"
+import "components"
+import "services/tesseract" as Spatial
+ShellRoot {
+    id:h
+    property int step:0
+    property int ticks:0
+    property int settingsRequests:0
+    property int cameraRequests:0
+    property int zoomRequests:0
+    property bool acceptSettings:false
+    property bool waiting:false
+    Spatial.WidgetGeometryStore{id:store}
+    AppControlW {
+        id:app;screen:Quickshell.screens[0];geometryStore:store;systemTelemetry:null;fanControl:null;menuOpen:true
+        openSystemSettings:()=>{h.settingsRequests++;return h.acceptSettings;}
+        openCamera:()=>{h.cameraRequests++;return true;}
+    }
+    Connections {
+        target:ZoomNavigationBridge
+        function onActivationRequested(surface,source) {
+            if(h.check(surface==="native"&&source==="launcher","exact native Zoom bridge"))h.zoomRequests++;
+        }
+    }
+    TestEvent{id:pointer}
+    function find(i,n,visibleOnly=true){if(!i)return null;if(i.objectName===n&&(!visibleOnly||i.visible))return i;for(const c of i.children??[]){const r=find(c,n,visibleOnly);if(r)return r;}return null}
+    function get(n,visibleOnly=true){return find(app.contentItem,n,visibleOnly)}
+    function check(ok,why){if(!ok){console.error("APOLLO_ROUTE_ARTWORK_FAIL",step,why);waiting=true;Qt.callLater(()=>Qt.exit(1));}return ok}
+    function click(i){return !!i&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0)}
+    function search(name){const box=get("appControlSearchInput");if(!box)return false;box.text=name;return true;}
+    function selected(id){const e=app.selectedResult();if(e&&String(e.id||"").toLowerCase().replace(/\.desktop$/,"")===id)return true;if(app.resultCount()>0)app.selectedResultIndex=0;return false;}
+    function verify(route){
+        const row=get("appControlAppSourceLabel"),detail=get("appControlDetailAppIcon"),icon=get("appControlSelectorAppIcon"),action=get("appControlLaunchAction"),caption=get("appControlApolloCaption"),star=get("appControlApolloLaunchStar"),suffix=get("appControlApolloLaunchText");
+        if(!row||!detail||!icon||!action||!caption||!star||!suffix||detail.status!==Image.Ready||icon.status!==Image.Ready||star.status!==Image.Ready)return false;
+        const wanted=app.apolloStarSource(Colors.white);
+        return check(app.apolloLaunchRoute(app.selectedResult())===route&&row.text==="APOLLO"&&action.targetIsApollo&&suffix.text.includes("APOLLO")
+            &&suffix.text.includes("๋࣭⭑")&&caption.children.some(c=>c.text==="⌯")
+            &&String(detail.source)===wanted&&String(icon.source)===wanted
+            &&String(star.source)===app.apolloStarSource(get("appControlLaunchPlainCaption",false).color)
+            &&!get("appControlLaunchPlainCaption"),"route-specific shared artwork, caption and unchanged surrounding decoration");
+    }
+    function capture(i,name,next){waiting=true;i.grabToImage(img=>{if(!check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png"),"capture"))return;waiting=false;step=next;});}
+    Timer{interval:230;repeat:true;running:true;onTriggered:{
+        if(h.waiting)return;if(++h.ticks>160){h.check(false,"timeout");return;}
+        if(step===0){if(h.search("PA Apollo Settings"))step++;return;}
+        if(step===1){if(!h.selected("org.gnome.settings")||!h.verify("settings"))return;h.capture(h.get("appControlDetailAppIcon"),"apollo-detail-star",2);return;}
+        if(step===2){h.capture(h.get("appControlSelectorAppIcon"),"apollo-selector-star",3);return;}
+        if(step===3){app.appLaunchMode=app.appLaunchToolbox;step++;return;}
+        if(step===4){
+            const row=h.get("appControlAppSourceLabel"),action=h.get("appControlLaunchAction"),plain=h.get("appControlLaunchPlainCaption");
+            if(!row||!action||!plain)return;
+            if(!h.check(!app.apolloLaunchRoute(app.selectedResult())&&!action.targetIsApollo&&row.text==="NORMAL"&&plain.text.includes("LAUNCH"),"explicit alternate execution keeps original presentation"))return;
+            app.appLaunchMode=app.appLaunchNormal;step++;return;
+        }
+        if(step===5){if(!h.verify("settings"))return;h.capture(h.get("appControlApolloLaunchStar"),"apollo-launch-star",6);return;}
+        if(step===6){if(!h.check(h.click(h.get("appControlLaunchAction"))&&h.settingsRequests===1&&app.menuOpen,"refused owner never falls through"))return;h.acceptSettings=true;step++;return;}
+        if(step===7){if(!h.check(h.click(h.get("appControlLaunchAction"))&&h.settingsRequests===2&&!app.menuOpen,"actual Settings redirect"))return;app.menuOpen=true;step++;return;}
+        if(step===8){if(h.search("PA Apollo Camera"))step++;return;}
+        if(step===9){if(!h.selected("org.gnome.snapshot")||!h.verify("camera"))return;if(!h.check(h.click(h.get("appControlLaunchAction"))&&h.cameraRequests===1&&!app.menuOpen,"actual Camera redirect"))return;app.menuOpen=true;step++;return;}
+        if(step===10){if(h.search("PA Apollo Zoom"))step++;return;}
+        if(step===11){if(!h.selected("us.zoom.zoom")||!h.verify("zoom"))return;if(!h.check(h.click(h.get("appControlLaunchAction"))&&h.zoomRequests===1&&!app.menuOpen,"actual Zoom bridge"))return;app.menuOpen=true;step++;return;}
+        if(step===12){if(h.search("PA External Camera"))step++;return;}
+        if(step===13){
+            if(!h.selected("org.example.externalcamera"))return;
+            const row=h.get("appControlAppSourceLabel"),detail=h.get("appControlDetailAppIcon"),action=h.get("appControlLaunchAction"),plain=h.get("appControlLaunchPlainCaption");
+            if(!row||!detail||!action||!plain||detail.status!==Image.Ready)return;
+            if(!h.check(!app.apolloLaunchRoute(app.selectedResult())&&row.text==="FLATPAK"&&action.targetIsFlatpak&&!action.targetIsApollo&&plain.text.includes("✉︎")&&String(detail.source)!==app.apolloStarSource(Colors.white),"unrelated Flatpak retains envelope and app icon"))return;
+            h.capture(detail,"ordinary-detail-icon",14);return;
+        }
+        console.info("APOLLO_ROUTE_ARTWORK_PASS exact Settings Camera Zoom, alternate and unrelated Flatpak; native canonical SVGs");Qt.quit();
+    }}
+}

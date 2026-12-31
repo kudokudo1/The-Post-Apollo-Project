@@ -10,7 +10,7 @@ ShellRoot{
     property string path:"/org/freedesktop/NetworkManager/Settings/1"
     property var savedRow:({id:uid,name:"Saved fixture",owner:":1.23",path:path,version:"1",nativeType:"802-11-wireless",modeId:"wifi",profileType:"wifi",active:false,editable:true,favoriteEligible:true,timestamp:null})
     property var historyRow:({id:"01000000-0000-4000-8000-000000000002",name:"History fixture",owner:":1.23",path:"/org/freedesktop/NetworkManager/Settings/2",version:"1",nativeType:"802-3-ethernet",modeId:"ethernet",profileType:"ethernet",active:true,editable:true,favoriteEligible:true,timestamp:1760000000})
-    property double blinkStarted:0
+    property double flashStarted:0
     QtObject{id:saved;property string name:"Saved fixture";property bool known:true;property bool connected:false;property bool stateChanging:false;property real signalStrength:.7;property var nmSettings:[{uuid:h.uid}]}
     QtObject{id:unsaved;property string name:"Unsaved fixture";property bool known:false;property bool connected:false;property bool stateChanging:false;property real signalStrength:.4;property var nmSettings:[]}
     QtObject{id:third;property string name:"Unhovered fixture";property bool known:false;property bool connected:false;property bool stateChanging:false;property real signalStrength:.5;property var nmSettings:[]}
@@ -29,13 +29,14 @@ ShellRoot{
         const store=FavoritesDefaultStore;
         if(!store.canEdit)return;
         if(h.cold){if(h.stage===0){const b=get("networkMode_last-used");if(!b)return;if(!h.check(store.storageState==="ready"&&store.favoriteKeys.length===2&&click(b),"cold existing favorites owner exact two entries"))return;h.stage=4;return;}}
-        if(h.stage===0){const b=get("networkDeviceFavorite_0");if(!b)return;const g=find(b,"networkFavoriteFace");if(!g)return;
-            if(!h.check(!b.favorite&&b.interactive&&g.text==="(˵✧ᴗ✧˵)"&&get("networkDeviceName_0").mapToItem(b,0,0).x>=b.width&&get("networkDeviceName_0").width>0&&h.click(b)&&b.favorite&&g.text==="(˶ˆᗜˆ˵)"&&h.otherActions===0,"actual canonical idle/happy face, saved UUID toggle only"))return;
+        if(h.stage===0){const b=get("networkDeviceFavorite_0");if(!b)return;const g=find(b,"favoriteEntryStarGlyph");if(!g)return;
+            if(!h.check(!b.favorite&&b.interactive&&g.text==="✧"&&get("networkDeviceName_0").mapToItem(b,0,0).x>=b.width&&get("networkDeviceName_0").width>0&&h.click(b)&&b.favorite&&g.text==="✦"&&h.otherActions===0,"actual canonical hollow/filled star, saved UUID toggle only"))return;
             h.stage=1;return;}
         if(h.stage===1){const b=get("networkDeviceFavorite_1");if(!b)return;
             if(!h.check(b.interactive&&click(b)&&b.favorite&&store.favoriteKeys.length===2,"actual unsaved Wi-Fi logical favorite without activation"))return;
-            const m=get("networkMode_last-used");pointer.mouseMove(m,m.width/2,m.height/2,0,Qt.NoButton,Qt.NoModifier);h.blinkStarted=Date.now();h.stage=2;return;}
-        if(h.stage===2){const b=get("networkDeviceFavorite_2"),g=find(b,"networkFavoriteFace"),m=find(b,"networkFavoriteMotion");if(g?.text==="(˵-ᴗ-˵)"&&m?.blinking&&!b.hovered){h.stage=3;return;}if(Date.now()-h.blinkStarted>14500){h.fail("actual unhovered canonical timed blink not observed "+JSON.stringify([b?.motionActive,m?.active,b?.hovered,g?.text]));return;}return;}
+            const third=get("networkDeviceFavorite_2");if(!h.check(click(third)&&third.favorite&&click(third)&&!third.favorite&&third.removalFlash,"actual removal flash from AppControl entry star"))return;
+            h.flashStarted=Date.now();h.stage=2;return;}
+        if(h.stage===2){const b=get("networkDeviceFavorite_2"),g=find(b,"favoriteEntryStarGlyph");if(!b.removalFlash&&g?.text==="✧"){h.stage=3;return;}if(Date.now()-h.flashStarted>1500){h.fail("removal flash did not retire");return;}return;}
         if(h.stage===3){if(store.busy)return;if(!h.check(store.savedRevision>=2&&click(get("networkMode_last-used"))&&h.otherActions===0,"durable exact membership and Memory pointer"))return;h.stage=4;return;}
         if(h.stage===4){const hist=get("networkMemoryHistory"),fav=get("networkMemoryFavorites"),r=get("networkExtraProfile_0");if(!hist||!fav||!r)return;
             if(!h.check(hist.labelText==="History"&&fav.labelText==="Favorites"&&hist.selected&&r.text.includes("History fixture")&&r.text.includes("LAST USED")&&h.reads===1&&click(fav),"History exact activation vs Favorites explicit tab"))return;h.stage=5;return;}

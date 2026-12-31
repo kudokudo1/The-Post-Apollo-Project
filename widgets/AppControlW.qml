@@ -14527,35 +14527,22 @@ AppControlPanel {
                     }
                 }
 
-                Item {
+                FavoriteEntryStar {
                     id: favoriteStarButton
-
-                    width: 30
-                    height: 30
+                    objectName: "appControlResultFavoriteStar_" + resultDelegate.index
 
                     anchors.right: parent.right
                     anchors.rightMargin: 6
                     anchors.verticalCenter: parent.verticalCenter
 
-                    visible:
-                        appControlWindow.selectedModeIndex
-                        !== appControlWindow.windowsModeIndex
-
+                    visible: appControlWindow.selectedModeIndex !== appControlWindow.windowsModeIndex
                     z: 500
-
-                    readonly property bool favorite:
-                        appControlWindow.isFavoriteItem(
-                            modelData,
-                            appControlWindow.selectedModeIndex
-                        )
-
-                    readonly property bool hovered:
-                        favoriteStarMouse.containsMouse
-
-                    // Normal unfavorited state is the original generic gray.
-                    // Removing a favorite gives a brief black/red confirmation
-                    // flash, then returns to gray automatically.
-                    property bool removalFlash: false
+                    favorite: appControlWindow.isFavoriteItem(modelData,appControlWindow.selectedModeIndex)
+                    colorReady: appColorReady
+                    forceFavoriteInk: (sourceItem && sourceItem._hiddenCommand === true)
+                                      || appControlWindow.selectedModeIndex === appControlWindow.runModeIndex
+                    favoriteInk: forceFavoriteInk ? Colors.magenta : appStarColor
+                    favoriteGlowInk: forceFavoriteInk ? Colors.magenta : appStarGlowColor
 
                     readonly property var resolvedAppGlow:
                         selectorAppIconBox.visible
@@ -14601,129 +14588,16 @@ AppControlPanel {
                         ? Colors.cyan
                         : appStarColor
 
-                    Timer {
-                        id: removalFlashTimer
-
-                        interval: 240
-                        repeat: false
-
-                        onTriggered: {
-                            favoriteStarButton.removalFlash = false;
-                        }
+                    onPointerEntered: {
+                        appControlWindow.keyboardActive = false;
+                        appControlWindow.modeRailFocused = false;
+                        appControlWindow.detailFocused = false;
+                        appControlWindow.hoveredResultIndex = resultDelegate.index;
+                        appControlWindow.selectedResultIndex = resultDelegate.index;
                     }
-
-                    GohuText {
-                        id: favoriteStarGlyph
-
-                        anchors.centerIn: parent
-
-                        text: favoriteStarButton.favorite ? "✦" : "✧"
-
-                        font.pixelSize: 19
-
-                        color:
-                               favoriteStarButton.favorite
-                               && favoriteStarButton.sourceItem
-                               && favoriteStarButton.sourceItem._hiddenCommand
-                                  === true
-                               ? Colors.magenta
-                               : favoriteStarButton.favorite
-                                 && appControlWindow.selectedModeIndex
-                                    === appControlWindow.runModeIndex
-                               ? Colors.magenta
-                               : favoriteStarButton.favorite
-                                 && favoriteStarButton.appColorReady
-                               ? favoriteStarButton.appStarColor
-                               : favoriteStarButton.removalFlash
-                               ? Colors.black
-                               : Colors.white
-
-                        opacity: favoriteStarButton.favorite
-                                 && favoriteStarButton.appColorReady
-                                 ? 1.0
-                                 : favoriteStarButton.removalFlash
-                                 ? 1.0
-                                 : 0.62
-                    }
-
-                    SafeDropShadow {
-                        anchors.fill: favoriteStarGlyph
-                        safeSource: favoriteStarGlyph
-
-                        horizontalOffset: 0
-                        verticalOffset: 0
-
-                        radius: favoriteStarButton.favorite
-                                ? 8
-                                : favoriteStarButton.removalFlash
-                                ? 8
-                                : 5
-                        samples: 5
-
-                        opacity: favoriteStarButton.favorite
-                                 && favoriteStarButton.appColorReady
-                                 ? 0.58
-                                 : favoriteStarButton.removalFlash
-                                 ? 0.72
-                                 : (favoriteStarButton.hovered ? 0.20 : 0.08)
-
-                        color:
-                               favoriteStarButton.favorite
-                               && favoriteStarButton.sourceItem
-                               && favoriteStarButton.sourceItem._hiddenCommand
-                                  === true
-                               ? Colors.magenta
-                               : favoriteStarButton.favorite
-                                 && appControlWindow.selectedModeIndex
-                                    === appControlWindow.runModeIndex
-                               ? Colors.magenta
-                               : favoriteStarButton.favorite
-                                 && favoriteStarButton.appColorReady
-                               ? favoriteStarButton.appStarGlowColor
-                               : favoriteStarButton.removalFlash
-                               ? Colors.red
-                               : Colors.white
-
-                        transparentBorder: true
-                    }
-
-                    MouseArea {
-                        id: favoriteStarMouse
-
-                        anchors.fill: parent
-
-                        hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton
-                        preventStealing: true
-
-                        onEntered: {
-                            appControlWindow.keyboardActive = false;
-                            appControlWindow.modeRailFocused = false;
-                            appControlWindow.detailFocused = false;
-                            appControlWindow.hoveredResultIndex =
-                                resultDelegate.index;
-                            appControlWindow.selectedResultIndex =
-                                resultDelegate.index;
-                        }
-
-                        onClicked: function(mouse) {
-                            mouse.accepted = true;
-
-                            appControlWindow.selectedResultIndex =
-                                resultDelegate.index;
-
-                            const wasFavorite = favoriteStarButton.favorite;
-
-                            appControlWindow.toggleFavorite(
-                                modelData,
-                                appControlWindow.selectedModeIndex
-                            );
-
-                            if (wasFavorite) {
-                                favoriteStarButton.removalFlash = true;
-                                removalFlashTimer.restart();
-                            }
-                        }
+                    onToggleRequested: {
+                        appControlWindow.selectedResultIndex = resultDelegate.index;
+                        appControlWindow.toggleFavorite(modelData,appControlWindow.selectedModeIndex);
                     }
                 }
 

@@ -55,27 +55,26 @@ assert SHELL.count('target: "controlMenus"') == 1
 handler = SHELL.split('target: "controlMenus"', 1)[1].split(
     "// ===== SERVICES", 1)[0]
 routes = {
-    "todo": "tasksWindow.toggle();",
-    "finance": "financeWidgetHost.toggle();",
-    "notifications": "notificationsHubWindow.toggle();",
-    "apolloHub": "apolloHubWindow.toggle();",
-    "clock": "timewWindow.toggle();",
-    "weatherStation": "weatherStationWindow.toggle();",
-    "media": "sharedMediaDock.toggleDeck();",
+    "todo": "tasksWindow.toggle()",
+    "finance": "financeWidgetHost.toggle()",
+    "notifications": "notificationsHubWindow.toggle()",
+    "apolloHub": "apolloHubWindow.toggle()",
+    "clock": "timewWindow.toggle()",
+    "weatherStation": "weatherStationWindow.toggle()",
+    "media": "sharedMediaDock.toggleDeck()",
+    "git": "gitHost.toggle()",
+    "hospital": "hospitalWindow.toggle()",
 }
+router = SHELL.split("function routeControlMenu(action)",1)[1].split("TabletPadOwner",1)[0]
 for method, call in routes.items():
-    assert f"function {method}(): void" in handler, method
-    assert call in handler, (method, call)
-assert "function social(): void" in handler
-assert "Qt.callLater(function()" in handler
-assert "messagingWindow.menuOpen = !messagingWindow.menuOpen;" in handler
-# Existing Git/Hospital IPC methods are still intact.
-assert "function git(): void" in handler
-assert "function hospital(): void" in handler
-assert "gitHost.toggle();" in handler
-assert "hospitalWindow.toggle();" in handler
-assert "sharedMediaDock.deckOpen =" not in handler
-
+    assert f'function {method}(): void {{ shellRoot.routeControlMenu("{method}"); }}' in handler, method
+    assert call in router, (method, call)
+assert 'function social(): void { shellRoot.routeControlMenu("social"); }' in handler
+assert "Qt.callLater(function()" in router
+assert "messagingWindow.menuOpen=!messagingWindow.menuOpen;" in router
+assert "ControlMenuPolicy.dispatch(action" in router
+assert "onActionRequested:action=>shellRoot.routeControlMenu(action)" in SHELL
+assert "sharedMediaDock.deckOpen =" not in router
 # Media's owner must calculate initial placement for keyboard and click.
 # Escape closing through the parent retains the existing QML binding.
 assert MEDIA.count("function toggleDeck()") == 1

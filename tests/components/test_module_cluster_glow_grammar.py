@@ -128,14 +128,16 @@ assert 'id: volumebarPercent' not in volume
 assert ("root.vol.toString() + \"<font color='\" + (volumebarDock.open" in volume
         and "? volumebarDock.openForegroundColor : Colors.white) + \"'>%</font>\"" in volume)
 assert 'text: "⊹˖"' not in volume
-assert 'return "<font color=\'" + Colors.white + "\'>⊹˖(</font>ᴗ˳ᴗ' in volume
+assert 'return "<font color=\'" + volumebarDock.ornamentInk + "\'>⊹˖(</font>ᴗ˳ᴗ' in volume
 assert "open: !!mixerWindow && mixerWindow.menuOpen" in volume
 assert "openFillColor: Colors.yellow" in volume
 assert "openForegroundColor: Colors.magenta" in volume
 assert "openGlowColor: Colors.magenta" in volume
 assert volume.count("volumebarDock.open ? volumebarDock.foregroundColor") == 2
 assert volume.count("volumebarDock.open ? volumebarDock.contentGlowColor") == 2
-assert "color: root.ready && root.muted ? Colors.white" in volume
+assert "color: volumebarDock.open ? volumebarDock.foregroundColor" in volume
+assert ": root.ready && root.muted ? Colors.white" in volume
+assert "readonly property color ornamentInk:open?foregroundColor:Colors.white" in volume
 assert ": !root.ready ? Colors.blue : root.volumeColor" in volume
 assert "if (mixerWindow) mixerWindow.toggle();" in volume
 assert volume.count("opacity: volumebarDock.pressed ? 1.0 : volumebarDock.hovered ? 0.95 : 0.75") == 2
@@ -208,21 +210,22 @@ assert network.count("layer.effect: DropShadow {") == 7  # six + Ethernet pulse
 assert network.count("color: networkDock.sampledGlowColor") == 6
 assert network.count("radius: networkDock.contentGlowRadius") == 6
 assert network.count("samples: networkDock.contentGlowSamples") == 6
-assert network.count("layer.enabled: true") == 7
+assert network.count("layer.enabled: networkDock.sourceLocalGlowAvailable") == 7
+assert "GraphicsInfo.api !== GraphicsInfo.Software" in dock
 assert "opacity: networkDock.contentGlowOpacity" not in network
 assert "readonly property color sampledGlowColor: Qt.rgba(" in network
-assert "root.networkGlowColor.a * networkDock.contentGlowOpacity" in network
+assert "networkDock.contentGlowColor.a * networkDock.contentGlowOpacity" in network
 assert 'layer.effect: DropShadow' in network  # Qt supplies the source texture
 assert 'source: networkIconRow' not in network
 assert 'anchors.fill: networkIconRow' not in network
-assert "color: root.ethernetConnected ? Colors.cyan : Colors.white" in network  # wired status pulse
+assert "color: networkDock.open ? networkDock.foregroundColor : root.ethernetConnected ? Colors.cyan : Colors.white" in network  # wired status pulse
 for item, expected in (
     ("networkOpen", '"("'),
     ("networkClose", '")"'),
 ):
     block = network[network.index(f"id: {item}"):][:540]
     assert f"text: {expected}" in block, item
-    assert "color: Colors.white" in block, item
+    assert "color: networkDock.open ? networkDock.foregroundColor : Colors.white" in block, item
     assert "layer.effect: DropShadow {" in block, item
 
 assert 'root.signalKnown ? root.signalPercent + "%" : "--"' in network
@@ -233,7 +236,7 @@ assert "Layout.preferredWidth: 65" in network
 assert "Layout.alignment: Qt.AlignVCenter" in network
 assert "root.networkColor" in network
 assert "property color networkGlowColor:" in network
-assert 'Quickshell.execDetached(["nm-connection-editor"])' in network
+assert 'command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/connection_editor_launch.py")]' in network
 assert "root.ethernetMode = !root.ethernetMode" in network
 assert "root.signalWeak" in network and "root.signalStrong" in network
 dock_source = (ROOT / "components/DockButton.qml").read_text(encoding="utf-8")

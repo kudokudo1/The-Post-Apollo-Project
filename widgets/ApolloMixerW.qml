@@ -18,6 +18,10 @@ PanelWindow {
     readonly property string displayName: "Malik’s Song // Apollo Mixer"
     property bool menuOpen: false
     property var geometryStore:null
+    property var launcherOutput:null
+    property rect launcherFace:Qt.rect(0,0,0,0)
+    property real dockTopReservation:0
+    readonly property real respectedDockTop:screen&&launcherOutput&&screen.name===launcherOutput.name?Math.max(0,dockTopReservation):0
     readonly property alias placementOwner:placement
     property bool gearDrawerOpen: false
     property var cordLayouts: null
@@ -97,14 +101,15 @@ PanelWindow {
         return { width: Math.max(1, Math.min(frame.width, viewportWidth - right - socketLeftGutter)),
             height: frame.height, right: right };
     })
-    readonly property var chassisFrame: CustomSize.frameAt(sizeTick, sizeKnots)
+    readonly property var rawChassisFrame:CustomSize.frameAt(sizeTick,sizeKnots)
+    readonly property var chassisFrame:sizeTick===100?rawChassisFrame:({width:rawChassisFrame.width,height:Math.max(1,Math.min(rawChassisFrame.height,viewportHeight-respectedDockTop-chassisTopInset-10)),right:rawChassisFrame.right})
     property var sizeBeforeDrag: null
     property bool restorePending: true
     property bool choseSize: false
     property bool resizeKeyHeld: false
     readonly property var resizePadding: CustomSize.padding(chassisFrame, viewportWidth,
         viewportHeight, chassisTopInset)
-    // Right/top of the layer surface stay at the physical output corner.
+    // During explicit perimeter resizing, retain the actual right/top edge.
     // The inactive transparent tail on the right is never an input target.
     readonly property real resizeHitWidth: resizePadding.left + chassisFrame.width + resizePadding.right
     readonly property real resizeInsideX: Math.min(CustomSize.insideReach, chassisFrame.width / 2)
@@ -152,7 +157,7 @@ PanelWindow {
         if (!menuOpen || !placement.ready || placement.dimensionLocked || !resizeKeyHeld || sizeBeforeDrag || (!xSign && !ySign)) return false;
         sizeBeforeDrag = {rightDistance: rightDistance, topDistance: topDistance,
                           surfaceWidth: scope.width, xSign: xSign, ySign: ySign, tick: sizeTick,
-                          anchor:placement.custom&&!placement.positionLocked?{right:margins.right,top:margins.top}:null};
+                          anchor:(placement.custom||placement.dockDefault?.ok)&&!placement.positionLocked?{right:margins.right,top:margins.top}:null};
         return true;
     }
     function previewResize(rightDistance, topDistance) {
@@ -197,7 +202,8 @@ PanelWindow {
         movable:mixer.sizeTick!==100&&!mixer.restorePending
         retainPlacement:mixer.sizeTick!==100
         footprint:({width:mixer.implicitWidth,height:mixer.implicitHeight})
-        usableArea:mixer.screen?({x:0,y:0,width:mixer.viewportWidth,height:mixer.viewportHeight}):null
+        usableArea:mixer.screen?({x:0,y:0,width:mixer.viewportWidth,height:Math.max(1,mixer.viewportHeight-(mixer.sizeTick===100?0:mixer.respectedDockTop))}):null
+        useDockAnchor:mixer.sizeTick!==100;launcherOutput:mixer.launcherOutput;launcherFace:mixer.launcherFace
         defaultOrigin:Qt.point(mixer.viewportWidth-mixer.implicitWidth,0)
         // The existing apollo-mixer-size.json owner remains sole size writer.
         allowedLevels:["local-size-owner"];storedLevel:"local-size-owner"
@@ -205,9 +211,9 @@ PanelWindow {
     }
     anchors { top: true; right: true }
     margins {
-        top:placement.custom?(mixer.sizeBeforeDrag?.anchor?.top??placement.top):0
-        right:placement.custom?Math.min(Math.max(0,mixer.viewportWidth-mixer.implicitWidth),
-                mixer.sizeBeforeDrag?.anchor?.right??Math.max(0,mixer.viewportWidth-mixer.implicitWidth-placement.left)):0
+        top:mixer.sizeBeforeDrag?.anchor?.top??placement.top
+        right:Math.min(Math.max(0,mixer.viewportWidth-mixer.implicitWidth),
+                mixer.sizeBeforeDrag?.anchor?.right??Math.max(0,mixer.viewportWidth-mixer.implicitWidth-placement.left))
     }
     implicitWidth: chassisFrame.width + resizePadding.left + chassisFrame.right
     implicitHeight: chassisTopInset + chassisFrame.height + resizePadding.bottom

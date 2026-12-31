@@ -9,7 +9,7 @@ SOURCE = (ROOT / "widgets/CpuPlusW.qml").read_text(encoding="utf-8")
 class InputCategoryNavigation(unittest.TestCase):
     def test_existing_and_new_settings_routes(self):
         for key in ("LOCATION", "TIME", "CONNECTIONS",
-                    "KEYBOARD", "MOUSE", "ACCESSIBILITY", "LIGHTING", "AUDIO", "SCREENS"):
+                    "KEYBOARD", "MOUSE", "TABLET", "ACCESSIBILITY", "LIGHTING", "AUDIO", "SCREENS"):
             self.assertIn('key: "' + key + '"', SOURCE)
         self.assertIn('function selectSettingsSubMode(key)', SOURCE)
         self.assertIn('cpuPlusWindow.selectSettingsSubMode(modelData.key)', SOURCE)
@@ -41,7 +41,7 @@ class InputCategoryNavigation(unittest.TestCase):
     def test_settings_icons_do_not_depend_on_sampled_font_glyphs(self):
         icon = (ROOT / "widgets/cpuplus/CpuPlusSettingsCategoryIcon.qml").read_text(encoding="utf-8")
         for key in ("LOCATION", "TIME", "CONNECTIONS", "KEYBOARD",
-                    "MOUSE", "ACCESSIBILITY", "LIGHTING", "AUDIO", "SCREENS"):
+                    "MOUSE", "TABLET", "ACCESSIBILITY", "LIGHTING", "AUDIO", "SCREENS"):
             self.assertIn(key + ': "M', icon)
         self.assertIn("PathSvg", icon)
         self.assertIn("anchors.centerIn: parent", icon)

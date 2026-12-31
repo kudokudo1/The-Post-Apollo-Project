@@ -130,7 +130,11 @@ Item{
                         id:aa;objectName:"soulSnapAntialias";width:root.side;height:width;textOnly:true;bordered:true;labelFontSize:10
                         readonly property bool supported:typeof root.draft.antiAliasAvailable==="function"&&root.draft.antiAliasAvailable(root.draft.activeStrokeKey,root.selectedLayer)
                         readonly property bool checked:supported&&root.draft.antiAliasFor(root.draft.activeStrokeKey)
-                        labelText:checked?"✓":"";selected:checked;interactive:supported;opacity:supported?1:.4
+                        labelText:"";selected:checked;interactive:supported;opacity:supported?1:.4
+                        customArtwork:true;customPrimaryGlowSource:aaCheck;primaryGlowHost:aaCheckHost
+                        Item{id:aaCheckHost;anchors.fill:parent
+                            SoulRailCheckmark{id:aaCheck;objectName:"aaCheck";anchors.centerIn:parent;width:Math.max(0,aa.width-5);height:width;checked:aa.checked;ink:aa.primaryColor}
+                        }
                         Accessible.name:"Anti-aliasing"+(supported?(checked?" enabled":" disabled"):" unavailable")
                         activeFocusOnTab:supported;onTriggered:root.draft.setAntiAlias(root.draft.activeStrokeKey,!checked,root.selectedLayer)
                         Keys.onReturnPressed:if(supported)root.draft.setAntiAlias(root.draft.activeStrokeKey,!checked,root.selectedLayer)
@@ -158,7 +162,11 @@ Item{
                         id:soft;objectName:"soulSnapSoftEdge";width:root.side;height:width;textOnly:true;bordered:true;labelFontSize:10
                         readonly property bool supported:typeof root.draft.softEdgeAvailable==="function"&&root.draft.softEdgeAvailable(root.draft.activeStrokeKey,root.selectedLayer)
                         readonly property bool checked:supported&&root.draft.softEdgeFor(root.draft.activeStrokeKey)
-                        labelText:checked?"✓":"";selected:checked;interactive:supported;opacity:supported?1:.4
+                        labelText:"";selected:checked;interactive:supported;opacity:supported?1:.4
+                        customArtwork:true;customPrimaryGlowSource:softCheck;primaryGlowHost:softCheckHost
+                        Item{id:softCheckHost;anchors.fill:parent
+                            SoulRailCheckmark{id:softCheck;objectName:"softCheck";anchors.centerIn:parent;width:Math.max(0,soft.width-5);height:width;checked:soft.checked;ink:soft.primaryColor}
+                        }
                         Accessible.name:"Soft Edge"+(supported?(checked?" enabled":" disabled"):" unavailable")
                         Accessible.description:root.draft.activeStrokeKey==="pixel"?"Integer pixel core with a one-cell fractional-alpha fringe":"Feathered stroke edge; 1-bit remains binary"
                         activeFocusOnTab:supported;onTriggered:root.draft.setSoftEdge(root.draft.activeStrokeKey,!checked,root.selectedLayer)

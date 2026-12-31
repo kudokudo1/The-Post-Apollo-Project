@@ -62,7 +62,8 @@ test("acquisition budget and existing consumers", () => {
         "epoch !== root.wifiEpoch", "epoch !== root.ethernetEpoch",
         "networkLinkProducer.observeDeviceResult(payload)",
         "networkInternetHealthProducer.observeDeviceResult(payload)",
-        'Quickshell.execDetached(["nm-connection-editor"])',
+        'Quickshell.shellPath("scripts/network/connection_editor_launch.py")',
+        "networkDock.settleConnectionEditor()",
         "POST_APOLLO_NETWORK_POLL_PAUSED", "observedWifiLinkMbps"])
         assert.ok(qml.includes(token), token);
 });
@@ -115,18 +116,40 @@ test("watchdog runs only during pending acquisition; no new poll cadence",()=>{
 });
 
 
-test("unified launcher preserves one observer and explicit current saved Wi-Fi action boundary",()=>{
+test("nearby Wi-Fi labels remain plain external data",()=>{
+    assert.equal(policy.safeObservedName("literal <b>name</b>\u202e"),"literal <b>name</b>\ufffd");
+    assert.equal(policy.safeObservedName("  SSID  "),"  SSID  ");
+    assert.equal(policy.safeObservedName(""),"UNNAMED DEVICE");
+    assert.equal(policy.safeObservedName("x".repeat(1000)).length,256);
+});
+test("unified launcher preserves one observer and exact current Wi-Fi action owner",()=>{
     const shell=fs.readFileSync(path.join(root,"shell.qml"),"utf8");
     assert.equal((shell.match(/\bNetwork\s*\{/g)||[]).length,1);
     assert.equal((shell.match(/\bNetworkW\s*\{/g)||[]).length,1);
     assert.doesNotMatch(shell,/\bBluetooth\s*\{\s*\}/);
-    const start=qml.indexOf("    function requestWifiNetwork("),end=qml.indexOf("    // Semantic border",start);
-    const owner=new Function(`let menuOpen=true,wifiObservedEnabled=true,wifiObservedNetworks=[];
-${qml.slice(start,end)}
-return {requestWifiNetwork,setRows(rows){wifiObservedNetworks=rows},setOpen(v){menuOpen=v},setEnabled(v){wifiObservedEnabled=v}};`)();
-    let calls=0;const saved={known:true,connected:false,stateChanging:false,connect(){calls++},disconnect(){calls++}},unsaved={known:false,connected:false,connect(){calls++}};
-    owner.setRows([saved,unsaved]);assert.equal(owner.requestWifiNetwork(unsaved),false);assert.equal(owner.requestWifiNetwork({...saved}),false);
-    assert.equal(owner.requestWifiNetwork(saved),true);assert.equal(calls,1);
-    saved.connected=true;assert.equal(owner.requestWifiNetwork(saved),true);assert.equal(calls,2);
-    owner.setOpen(false);assert.equal(owner.requestWifiNetwork(saved),false);owner.setOpen(true);owner.setEnabled(false);assert.equal(owner.requestWifiNetwork(saved),false);assert.equal(calls,2);
+    assert.match(qml,/function requestWifiNetwork\(network\)\{return wifiOwner.request\(network\)\}/);
+    const source=fs.readFileSync(path.join(root,"modules/NetworkWifiActions.qml"),"utf8");
+    const a=source.indexOf("    function validTarget("),z=source.indexOf("    function finish(",a);
+    const enums={Open:0,Owe:1,WpaPsk:2,Wpa2Psk:3,Sae:4,Wpa2Eap:5,Unknown:6};
+    const owner=new Function("NM",`let contextActive=true,radioEnabled=true,radioPending=false,busy=false;
+      const device={},other={};let networks=[];
+      ${source.slice(a,z)}
+      return {canRequest,device,other,setRows(v){networks=v},setContext(v){contextActive=v},
+        setEnabled(v){radioEnabled=v},setBusy(v){busy=v},setRadioPending(v){radioPending=v}};`)({WifiSecurityType:enums});
+    const saved={device:owner.device,known:true,connected:false,stateChanging:false,connect(){},disconnect(){}};
+    const open={...saved,known:false,security:enums.Open};
+    const psk={...saved,known:false,security:enums.Wpa2Psk,connectWithPsk(){}};
+    const advanced={...saved,known:false,security:enums.Wpa2Eap};
+    const wrongDevice={...saved,device:owner.other};
+    const noNativePsk={...psk,connectWithPsk:null};
+    owner.setRows([saved,open,psk,advanced,wrongDevice,noNativePsk]);
+    assert.equal(owner.canRequest(saved),true);assert.equal(owner.canRequest(open),true);assert.equal(owner.canRequest(psk),true);
+    for(const n of [advanced,wrongDevice,noNativePsk,{...saved}])assert.equal(owner.canRequest(n),false);
+    saved.stateChanging=true;assert.equal(owner.canRequest(saved),false);saved.stateChanging=false;
+    owner.setContext(false);assert.equal(owner.canRequest(saved),false);owner.setContext(true);
+    owner.setEnabled(false);assert.equal(owner.canRequest(saved),false);owner.setEnabled(true);
+    owner.setBusy(true);assert.equal(owner.canRequest(saved),false);owner.setBusy(false);
+    owner.setRadioPending(true);assert.equal(owner.canRequest(saved),false);
+    assert.match(source,/network\.connectWithPsk\(value\)/);
+    assert.doesNotMatch(source,/Process\s*\{|execDetached|console\.|FileView\s*\{/);
 });

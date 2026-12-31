@@ -11,6 +11,7 @@ import "appcontrol"
 import "cpuplus"
 import "cpuplus/CpuPlusFluoroscopePolicy.js" as FluoroscopePolicy
 import qs.services.location
+import qs.services.input
 import qs.services.time
 import qs.services.favorites
 import qs.services.notifications
@@ -76,10 +77,19 @@ PanelWindow {
     // Shell owns display preference and persistence; CPU++ only presents it.
     property var shellDisplaySettings: null
     property var swayDisplayControl: null
+    TabletMappingSettings{id:tabletMappingSettings}
+    property var tabletPadOwner:null
+    property bool tabletPadMode:false
+    TabletCalibrationWindow{id:tabletCalibrationWindow;owner:tabletMappingSettings}
+    readonly property bool tabletCalibrationOpen:tabletCalibrationWindow.visible
     property string screenSettingsSubject: ""
 
     property bool menuOpen: false
     property var geometryStore:null
+    property var launcherOutput:null
+    property rect launcherFace:Qt.rect(0,0,0,0)
+    property real dockTopReservation:0
+    readonly property real respectedDockTop:screen&&launcherOutput&&screen.name===launcherOutput.name?Math.max(0,dockTopReservation):0
     readonly property alias placementOwner:placement
     property bool relationshipFocusModeActive: false
     property bool relationshipFocused: false
@@ -330,6 +340,7 @@ PanelWindow {
     // A prepared resync is an explicit, view-scoped confirmation request.
     // Closing or leaving this CPU++ TIME surface must not leave it armed.
     onMenuOpenChanged: {
+        if(!menuOpen)tabletCalibrationWindow.close();
         // Refresh age semantics immediately when the indicator becomes
         // visible, not only on the next 60s display timer.
         if (menuOpen)
@@ -377,6 +388,7 @@ PanelWindow {
         // MOUSE, ACCESSIBILITY and LIGHTING remain read-only placeholders.
         { name: "KEYBOARD", key: "KEYBOARD", symbol: "⌨" },
         { name: "MOUSE", key: "MOUSE", symbol: "🖱" },
+        { name: "TABLET", key: "TABLET", symbol: "▱" },
         { name: "ACCESSIBILITY", key: "ACCESSIBILITY", symbol: "♿" },
         { name: "LIGHTING", key: "LIGHTING", symbol: "✦" },
         { name: "SOUND", key: "AUDIO", symbol: "♫" },
@@ -385,12 +397,14 @@ PanelWindow {
     readonly property bool settingsInputPreviewSelected:
         settingsSubMode === "KEYBOARD"
         || settingsSubMode === "MOUSE"
+        || settingsSubMode === "TABLET"
         || settingsSubMode === "ACCESSIBILITY"
         || settingsSubMode === "LIGHTING"
         || settingsSubMode === "AUDIO"
         || settingsSubMode === "SCREENS"
     readonly property string settingsInputPreviewTitle:
         settingsSubMode === "MOUSE" ? "MOUSE & TOUCHPAD"
+        : settingsSubMode === "TABLET" ? "TABLET / PEN"
         : settingsSubMode === "AUDIO" ? "SOUND"
         : settingsSubMode === "SCREENS" ? "SCREENS"
         : settingsSubMode === "LIGHTING" ? "LIGHTING / RGB"
@@ -467,6 +481,7 @@ PanelWindow {
     }
 
     function selectMode(index) {
+        if(index!==6)tabletCalibrationWindow.close();
         selectedModeIndex = Math.max(
             0,
             Math.min(modes.length - 1, Number(index || 0))
@@ -729,6 +744,7 @@ PanelWindow {
         }))
             return;
         settingsSubMode = next;
+        if(next==="TABLET")tabletMappingSettings.refresh();else tabletCalibrationWindow.close();
     }
 
     function selectedMonitorIndex() {
@@ -1019,7 +1035,7 @@ PanelWindow {
     readonly property int fullscreenHeightBudget:
         Math.max(1, visualBottomY + chassisBottomInset + 3)
     readonly property int normalWidthBudget: Math.max(1, (screen ? screen.width : 2560) - 220)
-    readonly property int heightBudget: Math.max(1, (screen ? screen.height : 1440) - 12)
+    readonly property int heightBudget: Math.max(1, (screen ? screen.height : 1440) - respectedDockTop - 12)
     readonly property int fullWidthBudget: Math.max(1,
         (screen ? screen.width : 2560) - 2 - rcaFullscreenGutter)
     implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width
@@ -1107,7 +1123,8 @@ PanelWindow {
         widgetId:"cpu";geometryStore:cpuPlusWindow.geometryStore;outputScreen:cpuPlusWindow.screen;open:cpuPlusWindow.menuOpen
         movable:cpuPlusWindow.sizeTick!==100
         footprint:({width:cpuPlusWindow.implicitWidth,height:cpuPlusWindow.implicitHeight})
-        usableArea:cpuPlusWindow.screen?({x:0,y:0,width:cpuPlusWindow.screen.width-cpuPlusWindow.rcaFullscreenGutter,height:cpuPlusWindow.screen.height}):null
+        usableArea:cpuPlusWindow.screen?({x:0,y:0,width:cpuPlusWindow.screen.width-cpuPlusWindow.rcaFullscreenGutter,height:Math.max(1,cpuPlusWindow.screen.height-(cpuPlusWindow.sizeTick===100?0:cpuPlusWindow.respectedDockTop))}):null
+        useDockAnchor:cpuPlusWindow.sizeTick!==100;launcherOutput:cpuPlusWindow.launcherOutput;launcherFace:cpuPlusWindow.launcherFace
         defaultOrigin:Qt.point((cpuPlusWindow.screen?.width??2560)-cpuPlusWindow.chassisRightMargin-cpuPlusWindow.implicitWidth,-3)
         storedLevel:cpuPlusWindow.sizeTick===0?"compact":cpuPlusWindow.sizeTick===33?"expanded":cpuPlusWindow.sizeTick===67?"large":""
         restoreLevel:level=>{cpuPlusWindow.sizeTick=level==="compact"?0:level==="expanded"?33:67;return true;}
@@ -1120,8 +1137,8 @@ PanelWindow {
     // Keep the established CPU++ right-edge position. Growing the chassis
     // now expands it leftward into the available DP-5 workspace.
     margins {
-        top: placement.custom?placement.top:-3
-        right: placement.custom?Math.max(0,(screen?.width??0)-implicitWidth-placement.left):chassisRightMargin
+        top: placement.top
+        right: Math.max(0,(screen?.width??2560)-implicitWidth-placement.left)
     }
 
     color: "transparent"
@@ -2205,6 +2222,24 @@ PanelWindow {
             anchors.bottomMargin: 9
         }
 
+        CpuPlusTabletSettingsPane {
+            area: "output";owner:tabletMappingSettings
+            padAvailable:!!cpuPlusWindow.tabletPadOwner
+            visible:!cpuPlusWindow.tabletPadMode&&cpuPlusWindow.menuOpen&&cpuPlusWindow.selectedModeIndex===6&&cpuPlusWindow.settingsSubMode==="TABLET"
+            anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+            anchors.top:sharedStateHeader.bottom;anchors.margins:10
+            onCalibrationRequested:tabletCalibrationWindow.open()
+            onPadRequested:cpuPlusWindow.tabletPadMode=true
+        }
+
+        CpuPlusTabletPadPane {
+            area:"controls";owner:cpuPlusWindow.tabletPadOwner
+            visible:!!owner&&cpuPlusWindow.tabletPadMode&&cpuPlusWindow.menuOpen&&cpuPlusWindow.selectedModeIndex===6&&cpuPlusWindow.settingsSubMode==="TABLET"
+            anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+            anchors.top:sharedStateHeader.bottom;anchors.margins:10
+            onBackRequested:cpuPlusWindow.tabletPadMode=false
+        }
+
         // Mouse scroll factor lives in the left/overview bay. No scrollbar
         // host or unrelated Settings mode changes are introduced here.
         CpuPlusSettingsSoundPane {
@@ -2765,6 +2800,7 @@ PanelWindow {
                      && cpuPlusWindow.settingsInputPreviewSelected
                      && cpuPlusWindow.settingsSubMode !== "KEYBOARD"
                      && cpuPlusWindow.settingsSubMode !== "MOUSE"
+                     && cpuPlusWindow.settingsSubMode !== "TABLET"
                      && cpuPlusWindow.settingsSubMode !== "AUDIO"
                      && cpuPlusWindow.settingsSubMode !== "SCREENS"
             anchors.horizontalCenter: parent.horizontalCenter
@@ -2780,6 +2816,7 @@ PanelWindow {
                      && cpuPlusWindow.settingsInputPreviewSelected
                      && cpuPlusWindow.settingsSubMode !== "KEYBOARD"
                      && cpuPlusWindow.settingsSubMode !== "MOUSE"
+                     && cpuPlusWindow.settingsSubMode !== "TABLET"
                      && cpuPlusWindow.settingsSubMode !== "AUDIO"
                      && cpuPlusWindow.settingsSubMode !== "SCREENS"
             anchors.horizontalCenter: parent.horizontalCenter
@@ -2806,6 +2843,24 @@ PanelWindow {
             anchors.rightMargin: 10
             anchors.topMargin: 9
             anchors.bottomMargin: 10
+        }
+
+        CpuPlusTabletSettingsPane {
+            area: "devices";owner:tabletMappingSettings
+            padAvailable:!!cpuPlusWindow.tabletPadOwner
+            visible:!cpuPlusWindow.tabletPadMode&&cpuPlusWindow.menuOpen&&cpuPlusWindow.selectedModeIndex===6&&cpuPlusWindow.settingsSubMode==="TABLET"
+            anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+            anchors.top:targetSubModeStrip.bottom;anchors.margins:10
+            onCalibrationRequested:tabletCalibrationWindow.open()
+            onPadRequested:cpuPlusWindow.tabletPadMode=true
+        }
+
+        CpuPlusTabletPadPane {
+            area:"devices";owner:cpuPlusWindow.tabletPadOwner
+            visible:!!owner&&cpuPlusWindow.tabletPadMode&&cpuPlusWindow.menuOpen&&cpuPlusWindow.selectedModeIndex===6&&cpuPlusWindow.settingsSubMode==="TABLET"
+            anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+            anchors.top:targetSubModeStrip.bottom;anchors.margins:10
+            onBackRequested:cpuPlusWindow.tabletPadMode=false
         }
 
         // Device list and live observed scroll factor use middle/select bay.
@@ -3591,6 +3646,24 @@ PanelWindow {
                     }
                 }
             }
+        }
+
+        CpuPlusTabletSettingsPane {
+            area: "details";owner:tabletMappingSettings
+            padAvailable:!!cpuPlusWindow.tabletPadOwner
+            visible:!cpuPlusWindow.tabletPadMode&&cpuPlusWindow.menuOpen&&cpuPlusWindow.selectedModeIndex===6&&cpuPlusWindow.settingsSubMode==="TABLET"
+            anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+            anchors.top:actuatorHeader.bottom;anchors.margins:10
+            onCalibrationRequested:tabletCalibrationWindow.open()
+            onPadRequested:cpuPlusWindow.tabletPadMode=true
+        }
+
+        CpuPlusTabletPadPane {
+            area:"profile";owner:cpuPlusWindow.tabletPadOwner
+            visible:!!owner&&cpuPlusWindow.tabletPadMode&&cpuPlusWindow.menuOpen&&cpuPlusWindow.selectedModeIndex===6&&cpuPlusWindow.settingsSubMode==="TABLET"
+            anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+            anchors.top:actuatorHeader.bottom;anchors.margins:10
+            onBackRequested:cpuPlusWindow.tabletPadMode=false
         }
 
         // All live Sway input mutations remain behind this exact-device

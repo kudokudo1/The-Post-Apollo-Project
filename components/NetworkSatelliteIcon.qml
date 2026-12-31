@@ -13,12 +13,16 @@ Item {
     property real coreGlyphSize:glyphSize
     property bool coreOutlineStar:false
     property real markSpacing:0
+    // Dock consumers opt into their shared open-state ink without changing
+    // the status palette of Media, Notification or authoring specimens.
+    property bool overrideInk:false
+    property color foregroundOverride:Colors.magenta
     readonly property bool off: stateName==="off"
     readonly property bool wide: ["low","medium","strong"].includes(stateName)
     readonly property var marks: stateName==="strong"?["(","﹙","˓",coreGlyph,"˒","﹚",")"]
         : stateName==="medium"?["(","˓",coreGlyph,"˒",")"]
         : stateName==="low"?["˓",coreGlyph,"˒"] : [coreGlyph]
-    readonly property color satelliteInk: stateName==="pending"?Colors.yellow
+    readonly property color satelliteInk: overrideInk?foregroundOverride:stateName==="pending"?Colors.yellow
         : stateName==="disconnected"||stateName==="offline"?Colors.white:Colors.cyan
     property real waitPulse:1
     readonly property bool waiting: visible && stateName==="pending"
@@ -38,7 +42,7 @@ Item {
         visible: icon.off
         text:"° ๋࣭ ⭑⋆.°"
         font.pixelSize: Math.round(icon.glyphSize*15/18)
-        color: Colors.white
+        color: icon.overrideInk?icon.foregroundOverride:Colors.white
     }
     Row {
         id: waveRow
@@ -57,7 +61,7 @@ Item {
                 height:outlined?icon.coreGlyphSize:implicitHeight
                 font.pixelSize:modelData===icon.coreGlyph?icon.coreGlyphSize:icon.glyphSize
                 anchors.verticalCenter:icon.coreGlyphSize!==icon.glyphSize?parent.verticalCenter:undefined
-                color:modelData===icon.coreGlyph?icon.satelliteInk:Colors.white
+                color:icon.overrideInk?icon.foregroundOverride:modelData===icon.coreGlyph?icon.satelliteInk:Colors.white
                 Canvas{
                     objectName:"networkOutlineStar"
                     anchors.fill:parent;visible:parent.outlined;antialiasing:true

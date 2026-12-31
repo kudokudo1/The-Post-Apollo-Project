@@ -3,8 +3,8 @@ import os
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
-from PySide6.QtCore import QUrl,QPointF,Qt,QCoreApplication,QEvent
-from PySide6.QtGui import QGuiApplication,QKeyEvent
+from PySide6.QtCore import QUrl,QPoint,QPointF,Qt,QCoreApplication,QEvent
+from PySide6.QtGui import QGuiApplication,QKeyEvent,QWheelEvent
 from PySide6.QtQuick import QQuickWindow,QQuickItem
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtTest import QTest
@@ -62,16 +62,46 @@ assert field("Cmyk","m").property("text")=="30"
 assert win.choose("#123456");QTest.qWait(80);assert field("Cmyk","k").property("text")!="50"
 assert win.selectSlot("secondary")
 edit("Cmyk","k",40);assert win.slotHex("primary")=="#123456"
-win.resizeWheel(48,170);QTest.qWait(120)
+def channel_group(prefix,keys,w,h,inline=False):
+    win.resizeWheel(w,h);QTest.qWait(160)
+    panel=find("soulPane3ColorWheel");group=find("soulPane3WheelChannelGroup");view=find("soulPane3WheelChannelScroll")
+    row=find("soulPane3WheelChannels");boxes=[find(f"soulPane3Wheel{prefix}Box_{k}") for k in keys]
+    assert all(abs(b.y()-boxes[0].y())<.01 for b in boxes),[b.y() for b in boxes]
+    assert all(boxes[i+1].x()>=boxes[i].x()+boxes[i].width() for i in range(len(boxes)-1))
+    assert row.width()==view.property("contentWidth") and row.width()>=sum(b.width() for b in boxes)
+    gp=group.mapToItem(panel,QPointF(0,0));assert gp.x()>=0 and gp.y()>=0 and gp.x()+group.width()<=panel.width()+.1 and gp.y()+group.height()<=panel.height()+.1
+    if inline:
+        hx=find("soulPane3SelectedHex");hp=hx.mapToItem(panel,QPointF(hx.width(),0))
+        assert gp.x()>=hp.x() and abs(gp.y()-hp.y())<1,(w,hp,gp)
+        assert not group.property("overflow")
+    for k in keys:
+        f=field(prefix,k);assert f.property("contentWidth")<=f.width()+.1,(w,k,f.property("contentWidth"),f.width())
+    return group,view
+def wheel_scroll(view,direction):
+    p=view.mapToScene(QPointF(view.width()/2,view.height()/2))
+    event=QWheelEvent(p,p,QPoint(0,0),QPoint(0,direction*120),Qt.NoButton,Qt.NoModifier,Qt.ScrollPhase.NoScrollPhase,False)
+    QCoreApplication.sendEvent(win,event);QTest.qWait(70)
+assert win.changeBoard(rgb_id)
+channel_group("Rgb","rgb",100,220,True)
+channel_group("Rgb","rgb",148,220,True)
+channel_group("Rgb","rgb",80,200)
+assert win.changeBoard(cmyk_id)
+channel_group("Cmyk","cmyk",120,220,True)
+channel_group("Cmyk","cmyk",168,220,True)
+channel_group("Cmyk","cmyk",80,200)
+group,view=channel_group("Cmyk","cmyk",48,170)
+assert group.property("overflow") and view.property("contentWidth")>view.width()
 wheel=find("soulPane3HsvWheel");assert wheel.width()>=10 and wheel.isVisible(),wheel.width()
-panel=find("soulPane3ColorWheel")
-for k in ("c","m","y","k"):
-    i=field("Cmyk",k);p=i.mapToItem(panel,QPointF(0,0))
-    assert i.isVisible() and p.x()>=0 and p.y()>=0 and p.x()+i.width()<=panel.width()+.1 and p.y()+i.height()<=panel.height()+.1,(k,p,i.width(),i.height(),panel.width(),panel.height())
-    assert i.property("contentWidth")<=i.width()+.1,(k,i.property("contentWidth"),i.width())
+before=view.property("contentX")
+for _ in range(4):wheel_scroll(view,-1)
+assert view.property("contentX")>before and abs(view.property("contentX")-(view.property("contentWidth")-view.width()))<1
 edit("Cmyk","k",100);assert win.property("selectedHex")=="#000000"
-win.resizeWheel(18,210);QTest.qWait(80)
-for k in ("c","m","y","k"):
-    i=field("Cmyk",k);p=i.mapToItem(panel,QPointF(0,0))
-    assert i.isVisible() and p.y()+i.height()<=panel.height()+.1 and i.property("contentWidth")<=i.width()+.1,(k,p,i.width(),i.height(),panel.width(),panel.height())
-print("SOUL_WHEEL_CHANNELS_NATIVE_PASS bottom RGB/CMYK, shared slider, cancel/slot isolation, retained CMYK intent, actual canvas switch and compact controls")
+group,view=channel_group("Cmyk","cmyk",18,210)
+assert group.property("overflow")
+for _ in range(5):wheel_scroll(view,1)
+assert view.property("contentX")==0
+edit("Cmyk","c",50)
+for _ in range(5):wheel_scroll(view,-1)
+assert abs(view.property("contentX")-(view.property("contentWidth")-view.width()))<1
+edit("Cmyk","k",100)
+print("SOUL_WHEEL_CHANNELS_NATIVE_PASS one atomic RGB/CMYK row, compact inline hex, whole group wrap/overflow scroll, shared ink and native typing")

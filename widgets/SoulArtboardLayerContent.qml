@@ -25,6 +25,7 @@ Item{
     property int sourceLimit:8192
     property string objectPrefix:"soulArtboard"
     property var pendingStroke:null
+    property var queuedStrokes:[]
     property var pendingGradient:null
     clip:true
     property bool isolatedLayer:false
@@ -172,11 +173,12 @@ Item{
                 scale:layerHost.rasterView?root.zoom:1;transformOrigin:Item.TopLeft
                 readonly property var marks:layerHost.modelData.content.filter(mark=>mark.kind==="stroke"||mark.kind==="region-fill"||mark.kind==="text"||mark.kind==="raster-patch"||mark.kind==="raster-cut"||mark.kind==="raster-keep")
                 readonly property var pending:!root.pendingStroke?.printTarget&&!root.pendingStroke?.maskTarget&&root.pendingStroke?.boardId===root.board?.id&&root.pendingStroke?.layerId===layerHost.modelData.id?root.pendingStroke.mark:null
+                readonly property var queued:root.queuedStrokes.filter(q=>q.boardId===root.board?.id&&q.layerId===layerHost.modelData.id).map(q=>q.mark)
                 readonly property var gradient:root.pendingGradient?.boardId===root.board?.id&&root.pendingGradient?.layerId===layerHost.modelData.id&&Math.hypot(root.pendingGradient.end[0]-root.pendingGradient.start[0],root.pendingGradient.end[1]-root.pendingGradient.start[1])>=1?{kind:"region-fill",protectAlpha:root.pendingGradient.protectAlpha===true,runs:root.pendingGradient.runs,paint:{kind:"gradient",colorA:root.pendingGradient.colorA,colorB:root.pendingGradient.colorB,opacity:root.pendingGradient.opacity,start:root.pendingGradient.start,end:root.pendingGradient.end}}:null
-                active:layerHost.visible&&layerHost.opacity>0&&(images.count>0||marks.length>0||pending!==null||gradient!==null)
+                active:layerHost.visible&&layerHost.opacity>0&&(images.count>0||marks.length>0||pending!==null||queued.length>0||gradient!==null)
                 sourceComponent:SoulArtworkPaintCanvas{
                     objectName:root.objectPrefix+"StrokePaint_"+layerHost.modelData.id;anchors.fill:parent
-                    marks:strokePaint.marks;preview:strokePaint.pending;gradientPreview:strokePaint.gradient
+                    marks:strokePaint.marks;preview:strokePaint.pending;queuedPreview:strokePaint.queued;gradientPreview:strokePaint.gradient
                     coverageType:Coverage.active(layerHost.modelData.storageType)?layerHost.modelData.storageType:"";coverageTint:layerHost.modelData.coverageTint??"#000000";halftoneRecipe:layerHost.modelData.halftoneRecipe??null;rawCoverage:root.rawCoverage
                     layerStyle:strokePaint.geometryRefused?null:strokePaint.resolvedStyle
                     styleBoardWidth:root.board?.width??root.board?.size??0;styleBoardHeight:root.board?.height??root.board?.size??0

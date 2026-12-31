@@ -116,6 +116,10 @@ Rectangle {
     readonly property bool hovered: interactive && mouse.containsMouse
     readonly property bool pressed: interactive && mouse.pressed
     readonly property bool energized: open || pressed || hovered
+    // Qt shader layers replace their source. On the software scene graph
+    // they can render nothing; keep the original source visible instead.
+    // Opt-in for specialized source-local artwork, never a detached copy.
+    readonly property bool sourceLocalGlowAvailable: Window.window !== null && GraphicsInfo.api !== GraphicsInfo.Software
 
     readonly property color foregroundColor: open
                                              ? openForegroundColor

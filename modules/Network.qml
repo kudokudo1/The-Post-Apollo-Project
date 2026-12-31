@@ -23,22 +23,52 @@ DockButton {
     readonly property string ethernetObservedName:root.ethernetName
     readonly property bool ethernetObservedConnected:root.ethernetConnected
     readonly property real ethernetObservedMbps:Number(root.ethernetSpeed)||-1
+    property bool connectionEditorBusy:false
+    property string connectionEditorNotice:""
+    property bool editorExitSeen:false
+    property bool editorOutputSeen:false
+    property bool editorExitOk:false
+    property string editorReceipt:""
+    signal connectionEditorSettled(bool ok,string notice)
     function requestConnectionManager(){
-        // Preserve the preexisting local NetworkManager configuration tool
-        // behind an explicit action in the new shared instrument.
-        Quickshell.execDetached(["nm-connection-editor"]);
-        return true;
+        if(!menuOpen||connectionEditorBusy||editorWorker.running)return false;
+        connectionEditorBusy=true;editorExitSeen=false;editorOutputSeen=false;editorExitOk=false;editorReceipt="";
+        connectionEditorNotice="OPENING CONNECTION EDITOR...";
+        editorDeadline.restart();editorWorker.running=true;return true;
     }
-    function requestWifiNetwork(network){
-        // Act only on the exact still-observed saved or active Wi-Fi object.
-        // Unlisted/unsaved profiles retain the existing editor workflow.
-        if(!menuOpen||!wifiObservedEnabled||!network||!wifiObservedNetworks.includes(network)
-            ||network.stateChanging===true||!(network.known===true||network.connected===true))return false;
-        const method=network.connected===true?"disconnect":"connect";
-        if(typeof network[method]!=="function")return false;
-        network[method]();
-        return true;
+    function finishConnectionEditor(ok,notice){
+        if(!connectionEditorBusy)return;
+        editorDeadline.stop();connectionEditorBusy=false;connectionEditorNotice=notice;
+        connectionEditorSettled(ok,notice);
     }
+    function settleConnectionEditor(){
+        if(!connectionEditorBusy||!editorExitSeen||!editorOutputSeen)return;
+        let r=null;try{r=JSON.parse(editorReceipt);}catch(e){}
+        if(!editorExitOk||!r||typeof r.ok!=="boolean"){finishConnectionEditor(false,"CONNECTION EDITOR // LAUNCH RECEIPT UNAVAILABLE");return;}
+        if(r.ok&&r.state==="started"){finishConnectionEditor(true,"CONNECTION EDITOR PROCESS STARTED // CHECK DESKTOP");return;}
+        if(r.ok&&r.state==="handed-off"){finishConnectionEditor(true,"CONNECTION EDITOR ACCEPTED // CHECK DESKTOP");return;}
+        if(!r.ok&&r.state==="missing"){finishConnectionEditor(false,"CONNECTION EDITOR NOT INSTALLED");return;}
+        if(!r.ok&&r.state==="failed"&&Number.isInteger(r.exitCode)){finishConnectionEditor(false,"CONNECTION EDITOR EXITED ("+r.exitCode+") // NOT OPENED");return;}
+        finishConnectionEditor(false,"CONNECTION EDITOR COULD NOT START");
+    }
+    Timer{id:editorDeadline;interval:3000;repeat:false;onTriggered:{
+        if(networkDock.connectionEditorBusy){editorWorker.running=false;networkDock.finishConnectionEditor(false,"CONNECTION EDITOR // RECEIPT TIMED OUT; CHECK DESKTOP");}
+    }}
+    Process{
+        id:editorWorker
+        command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/connection_editor_launch.py")]
+        stdout:StdioCollector{onStreamFinished:{networkDock.editorReceipt=text;networkDock.editorOutputSeen=true;networkDock.settleConnectionEditor();}}
+        onExited:(code,status)=>{networkDock.editorExitOk=code===0&&status===0;networkDock.editorExitSeen=true;networkDock.settleConnectionEditor();}
+    }
+    readonly property alias wifiActions:wifiOwner
+    NetworkWifiActions {
+        id:wifiOwner
+        backend:Networking
+        device:networkDock.wifiObservedDevice
+        networks:networkDock.wifiObservedNetworks
+        contextActive:networkDock.menuOpen&&networkDock.networkWindow?.selectedMode==="wifi"
+    }
+    function requestWifiNetwork(network){return wifiOwner.request(network)}
     // Semantic border // follows the live Wi-Fi tier color
     borderEnabled: true
     normalBorderColor: Colors.white
@@ -108,11 +138,15 @@ DockButton {
 
     // Modulate shadow COLOR alpha; the source layer never changes opacity.
     readonly property color sampledGlowColor: Qt.rgba(
-        root.networkGlowColor.r,
-        root.networkGlowColor.g,
-        root.networkGlowColor.b,
-        root.networkGlowColor.a * networkDock.contentGlowOpacity
+        networkDock.contentGlowColor.r,
+        networkDock.contentGlowColor.g,
+        networkDock.contentGlowColor.b,
+        networkDock.contentGlowColor.a * networkDock.contentGlowOpacity
     )
+
+    normalContentGlowColor: root.networkGlowColor
+    hoverContentGlowColor: normalContentGlowColor
+    pressedContentGlowColor: normalContentGlowColor
 
     normalDockGlowColor: root.networkGlowColor
     hoverDockGlowColor: root.networkGlowColor
@@ -447,6 +481,8 @@ DockButton {
 
                         anchors.fill: parent
                         readonly property bool linkAnimating: visible && root.ethernetMode && root.ethernetConnected
+                        readonly property color ink: networkDock.open ? networkDock.foregroundColor : Colors.white
+                        onInkChanged: if (visible) requestPaint()
 
                         property real phase: 0
 
@@ -487,7 +523,7 @@ DockButton {
                                     ctx.lineTo(x, y);
                             }
 
-                            ctx.strokeStyle = Colors.white;
+                            ctx.strokeStyle = ethernetWave.ink;
                             ctx.lineWidth = 1.5;
                             ctx.stroke();
                         }
@@ -508,6 +544,7 @@ DockButton {
 
                     Text {
                         id: ethernetPulse
+                        objectName: "networkEthernetPulse"
 
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
@@ -515,22 +552,25 @@ DockButton {
                         text: "•"
 
                         font.pixelSize: 8
-                        color: root.ethernetConnected ? Colors.cyan : Colors.white
+                        color: networkDock.open ? networkDock.foregroundColor : root.ethernetConnected ? Colors.cyan : Colors.white
                         opacity: root.ethernetConnected ? 1 : .38
 
-                        layer.enabled: true
+                        layer.enabled: networkDock.sourceLocalGlowAvailable
 
                         layer.effect: DropShadow {
                             horizontalOffset: 0
                             verticalOffset: 0
                             radius: 8
                             samples: 15
-                            color: Colors.cyan
+                            color: networkDock.open ? networkDock.contentGlowColor : Colors.cyan
                         }
                     }
                 }
 
                 NetworkSatelliteIcon {
+                    objectName: "networkDockSatellite"
+                    overrideInk: networkDock.open
+                    foregroundOverride: networkDock.foregroundColor
                     visible: !root.ethernetMode
                     slotSize: networkIconRow.iconSize
                     glyphSize: 18
@@ -542,7 +582,7 @@ DockButton {
             }
 
             // Historical, layout-local effect; no detached copies to ghost.
-            layer.enabled: true
+            layer.enabled: networkDock.sourceLocalGlowAvailable
             layer.effect: DropShadow {
                 // Qt provides this layer effect's source and geometry.
                 horizontalOffset: 0
@@ -567,14 +607,15 @@ DockButton {
 
             Text {
                 id: networkOpen
+                objectName: "networkReadoutOpen"
 
                 text: "("
 
                 font.pixelSize: 20
-                color: Colors.white
+                color: networkDock.open ? networkDock.foregroundColor : Colors.white
 
                 // Structural punctuation glows in its existing text slot.
-                layer.enabled: true
+                layer.enabled: networkDock.sourceLocalGlowAvailable
                 layer.effect: DropShadow {
                     horizontalOffset: 0
                     verticalOffset: 0
@@ -595,7 +636,7 @@ DockButton {
 
                 font.pixelSize: 20
 
-                color: root.networkColor
+                color: networkDock.open ? networkDock.foregroundColor : root.networkColor
 
                 Layout.preferredWidth: implicitWidth
                 Layout.minimumWidth: implicitWidth
@@ -603,7 +644,7 @@ DockButton {
 
                 elide: Text.ElideNone
 
-                layer.enabled: true
+                layer.enabled: networkDock.sourceLocalGlowAvailable
 
                 layer.effect: DropShadow {
                     horizontalOffset: 0
@@ -618,14 +659,15 @@ DockButton {
 
             Text {
                 id: networkClose
+                objectName: "networkReadoutClose"
 
                 text: ")"
 
                 font.pixelSize: 20
-                color: Colors.white
+                color: networkDock.open ? networkDock.foregroundColor : Colors.white
 
                 // Structural punctuation glows in its existing text slot.
-                layer.enabled: true
+                layer.enabled: networkDock.sourceLocalGlowAvailable
                 layer.effect: DropShadow {
                     horizontalOffset: 0
                     verticalOffset: 0
@@ -661,7 +703,7 @@ DockButton {
                         : root.signalKnown ? root.signalPercent + "%" : "--"
 
                     font.pixelSize: 15
-                    color: Colors.white
+                    color: networkDock.open ? networkDock.foregroundColor : Colors.white
 
                     // Fill the entire column.
                     Layout.fillWidth: true
@@ -669,7 +711,7 @@ DockButton {
                     // Center the actual text inside the column.
                     horizontalAlignment: Text.AlignHCenter
 
-                    layer.enabled: true
+                    layer.enabled: networkDock.sourceLocalGlowAvailable
 
                     layer.effect: DropShadow {
                         horizontalOffset: 0
@@ -691,7 +733,7 @@ DockButton {
                         : NetworkReadPolicy.speedLabel(root.linkSpeed,root.wifiEnabled && !!root.active)
 
                     font.pixelSize: 15
-                    color: Colors.white
+                    color: networkDock.open ? networkDock.foregroundColor : Colors.white
 
                     // Fill the entire column.
                     Layout.fillWidth: true
@@ -699,7 +741,7 @@ DockButton {
                     // Center the actual text inside the column.
                     horizontalAlignment: Text.AlignHCenter
 
-                    layer.enabled: true
+                    layer.enabled: networkDock.sourceLocalGlowAvailable
 
                     layer.effect: DropShadow {
                         horizontalOffset: 0

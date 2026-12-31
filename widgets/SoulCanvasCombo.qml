@@ -12,7 +12,9 @@ Controls.ComboBox {
     property string optionPrefix:objectName+"Option_"
     property string optionIdRole:""
     property int optionIndexOffset:0
-    property int indicatorWidth:12
+    property int indicatorWidth:16
+    // Respect compact callers while preserving actual arrow ink and label budget.
+    readonly property real actualIndicatorWidth:Math.max(1,Math.min(width*.43,Math.max(14,indicatorWidth)))
     function optionCaption(value){return textRole&&typeof value==="object"?String(value[textRole]??""):String(value);}
     function optionName(index,value){return optionPrefix+(optionIdRole&&typeof value==="object"?String(value[optionIdRole]):index+optionIndexOffset);}
     // A real complete chassis input surface, above decorative Text/Canvas.
@@ -28,7 +30,7 @@ Controls.ComboBox {
     font.family: "GohuFont 11 Nerd Font Mono"
     font.pixelSize:10
     leftPadding:4
-    rightPadding:14
+    rightPadding:actualIndicatorWidth+4
     topPadding:0
     bottomPadding:0
     function starsAt(index) { return starGroups[index] || []; }
@@ -87,11 +89,10 @@ Controls.ComboBox {
         inks:box.starsAt(box.currentIndex)
         ink:Colors.white
     }
-    indicator: GohuText {
-        x:box.width-width-2;y:0;width:box.indicatorWidth;height:box.height
-        text:box.popup.visible?"▴":"▾"
-        color:box.popup.visible?Colors.magenta:Colors.yellow
-        font.pixelSize:11;verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignHCenter
+    indicator: SoulDropdownArrow {
+        x:box.width-width-2;y:0;width:box.actualIndicatorWidth;height:box.height
+        expanded:box.popup.visible
+        ink:box.popup.visible?Colors.magenta:Colors.yellow
     }
     delegate: Controls.ItemDelegate {
         id:row

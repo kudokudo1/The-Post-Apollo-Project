@@ -387,8 +387,28 @@ PanelWindow {
                             required property var modelData
                             objectName:"networkMode_"+modelData.id
                             width:parent.width;height:36
-                            textOnly:true;labelText:modelData.label;labelFontSize:10;bordered:true
+                            id:typeMode
+                            customArtwork:true;labelText:modelData.label;labelFontSize:10;bordered:true
+                            customPrimaryGlowSource:typeIcon.item
+                            customLabelGlowSource:typeLabel
                             selected:root.selectedMode===modelData.id
+                            Column{
+                                anchors.centerIn:parent;spacing:0
+                                Loader{
+                                    id:typeIcon;objectName:"networkTypeGlyph_"+typeMode.modelData.id
+                                    width:36;height:19;anchors.horizontalCenter:parent.horizontalCenter
+                                    sourceComponent:typeMode.modelData.id==="bluetooth"?btGlyph:typeMode.modelData.id==="wifi"?wifiGlyph:ethernetGlyph
+                                }
+                                GohuText{
+                                    id:typeLabel;objectName:"networkTypeLabel_"+typeMode.modelData.id
+                                    anchors.horizontalCenter:parent.horizontalCenter;height:13
+                                    text:typeMode.labelText;font.pixelSize:10;color:typeMode.labelColor
+                                }
+                            }
+                            Component{id:btGlyph;NetworkBluetoothGlyph{font.pixelSize:15;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;coreInk:Colors.blue;color:Colors.white}}
+                            Component{id:wifiGlyph;NetworkSatelliteIcon{stateName:"medium";slotSize:19;glyphSize:13;coreGlyphSize:15}}
+                            // Type artwork is illustrative, never claims live carrier.
+                            Component{id:ethernetGlyph;NetworkEthernetWave{connected:true;animate:root.menuOpen;ink:typeMode.primaryColor}}
                             activeFocusOnTab:true;keyboardActive:activeFocus;keyboardSelected:activeFocus&&selected
                             Accessible.name:modelData.label
                             onTriggered:root.selectMode(modelData.id)

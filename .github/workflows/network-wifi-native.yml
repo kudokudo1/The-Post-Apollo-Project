@@ -7,6 +7,12 @@ on:
       - 'modules/NetworkReadPolicy.js'
       - 'widgets/NetworkW.qml'
       - 'widgets/NetworkWifiPasswordPane.qml'
+      - 'widgets/NetworkSavedProfileOwner.qml'
+      - 'widgets/NetworkSavedProfilePane.qml'
+      - 'widgets/NetworkProfileTrashButton.qml'
+      - 'widgets/NetworkProfileTrashPane.qml'
+      - 'components/BurnButton.qml'
+      - 'tests/fixtures/NetworkProfileTrashNative.qml'
       - 'tests/fixtures/NetworkWifiNative.qml'
       - 'tests/fixtures/NetworkConnectSatelliteNative.qml'
       - 'tests/network/check_connect_satellite_pulse.py'
@@ -25,7 +31,7 @@ jobs:
     timeout-minutes: 8
     strategy:
       matrix:
-        mode: [wifi, satellite, satellite-rhi, hash, hash-rhi]
+        mode: [wifi, satellite, satellite-rhi, hash, hash-rhi, trash, trash-rhi]
     steps:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
@@ -60,6 +66,8 @@ jobs:
           [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
           if [[ "$PA_WIFI_MODE" == hash* ]]; then
             source=NetworkHashTextNative.qml; marker=NETWORK_HASH
+          elif [[ "$PA_WIFI_MODE" == trash* ]]; then
+            source=NetworkProfileTrashNative.qml; marker=NETWORK_PROFILE_TRASH_NATIVE
           elif [ "$PA_WIFI_MODE" != wifi ]; then
             source=NetworkConnectSatelliteNative.qml; marker=NETWORK_CONNECT_SATELLITE
           else
@@ -79,4 +87,3 @@ jobs:
           name: network-wifi-native-${{ matrix.mode }}
           path: network-wifi-previews/*.png
           if-no-files-found: ignore
-

@@ -40,7 +40,7 @@ PanelWindow {
     property var burnedReceipt:null
     property string burnNotice:""
     property double burnArmedAt:0
-    function clearBurn(){burnContext=null;burnCandidates=[];burnCandidate=null;burnNotice="";burnArmedAt=0;}
+    function clearBurn(){const button=burnContext?.button;burnContext=null;burnCandidates=[];burnCandidate=null;burnNotice="";burnArmedAt=0;if(button&&!button.burnWorking&&!button.burnTerminal){button.cancelBurn();button.resolvedKey="";}}
     function clearInfo(){infoRecord=null;infoTarget=null;infoMode="";clearBurn();}
     function isInfoSelected(record,target){return infoMode===selectedMode&&((!!target&&target===infoTarget)||infoRecord===record);}
     function selectObservation(record,target,force=false){
@@ -81,6 +81,7 @@ PanelWindow {
     readonly property var rows:!menuOpen?[]:selectedMode==="wifi"?(networkSource.wifiObservedNetworks??[]):selectedMode==="ethernet"?(networkSource.wiredObservedDevices??[]):bluetoothRows
     readonly property var wifiListRows:wifiActions?.displayRows??rows
     readonly property string currentLabel:selectedMode==="bluetooth"?"BLUETOOTH":selectedMode==="ethernet"?"ETHERNET":"WI-FI"
+    readonly property color currentHeadingInk:selectedMode==="wifi"?(networkSource.wifiObservedEnabled===true&&!!networkSource.wifiObservedActive?Colors[ReadPolicy.signalInkName(networkSource.wifiObservedActive.signalStrength)]:Colors.white):selectedMode==="ethernet"?(networkSource.ethernetObservedConnected===true?Colors.cyan:Colors.white):Colors.cyan
     function selectMode(mode){
         if(!modes.some(entry=>entry.id===mode))return false;
         savedProfilesMode=false;profileContext=null;clearInfo();selectedMode=mode;actionNotice=mode==="bluetooth"?"":networkSource.connectionEditorNotice??"";return true;
@@ -97,50 +98,75 @@ PanelWindow {
     function contextFor(row){return selectedMode==="bluetooth"?{address:String(row.address).toUpperCase(),title:ReadPolicy.safeObservedName(row.name)}:{ids:profileIds(row),title:ReadPolicy.safeObservedName(row.name)};}
     function targetObserved(row){return !!row&&(selectedMode==="wifi"&&wifiActions?wifiActions.validTarget(row):rows.includes(row));}
     function burnReviewAvailable(target){return !!target&&targetObserved(target)&&canOpenProfile(target)&&!profiles.busy&&target.stateChanging!==true&&(wifiActions?.pendingTarget!==target||wifiActions?.needsPassword===true);}
-    function startBurn(record,target){
+    function receiptKey(row){return row?JSON.stringify([row.owner,row.path,row.id,row.version]):""}
+    function showProfileReview(){const c=burnContext;if(!c)return;infoRecord=c.record;infoTarget=c.target;infoMode=c.mode;}
+    function startBurn(record,target,operation="burn",button=null){
         if(!menuOpen||savedProfilesMode||!burnReviewAvailable(target))return false;
         if(wifiActions?.needsPassword)wifiActions.cancelPassword();
-        selectObservation(record,target,true);clearBurn();
-        burnContext=Object.assign({mode:selectedMode,target:target},contextFor(target));
+        clearBurn();burnContext=Object.assign({mode:selectedMode,target:target,record:record,operation:operation,button:button},contextFor(target));
         burnNotice="READING EXACT SAVED PROFILE…";
-        if(!profiles.read(selectedMode)){burnNotice="PROFILE READ REFUSED";return false;}
+        if(!profiles.read(selectedMode)){burnNotice="PROFILE READ REFUSED";actionNotice=burnNotice;clearBurn();return false;}
         return true;
     }
-    function chooseBurn(profile){const exact=burnContext?burnCandidates.find(r=>ReadPolicy.exactProfileReceipt(r,profile)):null;if(exact){burnCandidate=exact;burnArmedAt=Date.now();burnNotice=exact.active?"DISCONNECT ACTIVE PROFILE FIRST":"CLICK SAME FLAME AGAIN TO FORGET EXACT PROFILE";return true;}return false;}
-    function burnButtonPressed(record,target){
-        if(!burnContext||burnContext.target!==target||burnContext.mode!==selectedMode)return startBurn(record,target);
+    function armBurnCandidate(){
+        const c=burnContext,row=burnCandidate;if(!c||c.operation!=="burn"||!c.button||!row||row.active||!canConfirmBurn())return false;
+        const button=c.button,key=receiptKey(row);button.resolvedKey=key;
+        Qt.callLater(()=>{if(burnContext?.button!==button||receiptKey(burnCandidate)!==key||!canConfirmBurn()){button.resolvedKey="";return;}if(!button.armResolvedTarget(key)){button.resolvedKey="";burnNotice="PROFILE ARM REFUSED // REVIEW";actionNotice=burnNotice;}});
+        return true;
+    }
+    function chooseBurn(profile){
+        const exact=burnContext?burnCandidates.find(r=>ReadPolicy.exactProfileReceipt(r,profile)):null;if(!exact)return false;
+        if(burnContext.button?.burnArmedState){burnContext.button.resolvedKey="";burnContext.button.cancelBurn();}
+        burnCandidate=exact;burnNotice=exact.active?"DISCONNECT ACTIVE PROFILE FIRST":burnContext.operation==="trash"?"CLICK RECYCLE AGAIN TO MOVE EXACT PROFILE TO TRASH":"CLICK SAME FLAME AGAIN TO FORGET EXACT PROFILE";
+        if(!exact.active&&burnContext.operation==="burn")armBurnCandidate();return true;
+    }
+    function burnButtonPressed(record,target,button){
+        // Discovery only. A known exact candidate is armed by the shared
+        // BurnButton, whose second deliberate activation owns the token.
+        return startBurn(record,target,"burn",button);
+    }
+    function trashButtonPressed(record,target){
+        if(!burnContext||burnContext.target!==target||burnContext.mode!==selectedMode||burnContext.operation!=="trash")return startBurn(record,target,"trash");
         if(!burnCandidate){burnNotice="CHOOSE EXACT SAVED PROFILE FIRST";return false;}
-        if(burnCandidate.active){burnNotice="DISCONNECT ACTIVE PROFILE, THEN REVIEW AGAIN";return false;}
-        if(Date.now()-burnArmedAt<400)return false; // accidental double-click is not a confirmation
-        if(!canConfirmBurn()){burnNotice="PROFILE OR CONNECTION CHANGED // REFRESH REVIEW";return false;}
-        return confirmBurn();
+        if(burnCandidate.active){burnNotice="DISCONNECT ACTIVE PROFILE FIRST";return false;}
+        return confirmTrash();
     }
     function canConfirmBurn(){
         const c=burnContext,r=burnCandidate;
-        if(!c||!r||!menuOpen||savedProfilesMode||c.mode!==selectedMode||c.target!==infoTarget||!burnReviewAvailable(c.target)||profiles.outcomeUnknown||r.active===true)return false;
+        if(!c||!r||!menuOpen||savedProfilesMode||c.mode!==selectedMode||!targetObserved(c.target)||!burnReviewAvailable(c.target)||profiles.outcomeUnknown||r.active===true)return false;
         return ReadPolicy.profileContextMatches(profiles.profiles,selectedMode,contextFor(c.target)).some(p=>ReadPolicy.exactProfileReceipt(p,r)&&p.active!==true);
     }
-    function confirmBurn(){
-        if(!canConfirmBurn())return false;
-        burnedReceipt={id:burnCandidate.id,name:burnCandidate.name};burnNotice="FORGETTING EXACT SAVED PROFILE…";
-        if(!profiles.remove(burnCandidate)){burnedReceipt=null;burnNotice="PROFILE REMOVAL REFUSED";return false;}
+    function confirmBurn(button,key,token){
+        if(!canConfirmBurn()||burnContext.operation!=="burn"||burnContext.button!==button||receiptKey(burnCandidate)!==key){button.finishBurn(key,token,false,"PROFILE RECEIPT CHANGED // REVIEW");return false;}
+        burnedReceipt={id:burnCandidate.id,name:burnCandidate.name,operation:"burn",button:button,key:key,token:token};burnNotice="FORGETTING EXACT SAVED PROFILE…";
+        if(!profiles.remove(burnCandidate)){burnedReceipt=null;button.finishBurn(key,token,false,"PROFILE REMOVAL REFUSED");return false;}
+        return true;
+    }
+    function confirmTrash(){
+        if(!canConfirmBurn()||burnContext.operation!=="trash")return false;
+        burnedReceipt={id:burnCandidate.id,name:burnCandidate.name,operation:"trash"};burnNotice="MOVING EXACT PROFILE TO RECOVERABLE TRASH…";
+        if(!profiles.trash(burnCandidate)){burnedReceipt=null;burnNotice="PROFILE TRASH REFUSED // REVIEW";return false;}
         return true;
     }
     Connections{
         target:profiles
         function onSettled(ok,result,action){
-            if(action==="delete"&&root.burnedReceipt){
+            if(["delete","trash"].includes(action)&&root.burnedReceipt){
                 const old=root.burnedReceipt;root.burnedReceipt=null;
-                if(ok&&result?.id===old.id){root.actionNotice="SAVED PROFILE FORGOTTEN // "+ReadPolicy.safeObservedName(old.name);root.clearBurn();}
+                const exact=ok&&(action==="delete"?result?.id===old.id:result?.profile?.id===old.id&&result?.profile?.trashState==="TRASHED");
+                if(old.button)old.button.finishBurn(old.key,old.token,exact,profiles.notice);
+                if(exact){root.actionNotice=(action==="trash"?"SAVED PROFILE IN RECOVERABLE TRASH // ":"SAVED PROFILE FORGOTTEN // ")+ReadPolicy.safeObservedName(old.name);root.clearBurn();}
                 else if(root.burnContext){root.burnNotice=profiles.notice;root.burnCandidate=null;}
                 return;
             }
             if(action!=="list"||!root.burnContext)return;
             const c=root.burnContext;
-            if(!ok||c.mode!==root.selectedMode||c.target!==root.infoTarget||!root.targetObserved(c.target)){root.burnNotice=ok?"NETWORK NO LONGER OBSERVED":profiles.notice;root.burnCandidates=[];root.burnCandidate=null;return;}
+            if(!ok||c.mode!==root.selectedMode||!root.targetObserved(c.target)){root.burnNotice=ok?"NETWORK NO LONGER OBSERVED":profiles.notice;root.burnCandidates=[];root.burnCandidate=null;return;}
             root.burnCandidates=ReadPolicy.profileContextMatches(profiles.profiles,c.mode,c);
-            root.burnCandidate=root.burnCandidates.length===1?root.burnCandidates[0]:null;root.burnArmedAt=root.burnCandidate?Date.now():0;
-            root.burnNotice=root.burnCandidate?(root.burnCandidate.active?"DISCONNECT ACTIVE PROFILE FIRST":"CLICK SAME FLAME AGAIN TO FORGET EXACT PROFILE"):root.burnCandidates.length?"CHOOSE EXACT SAVED PROFILE":"NO MATCHING SAVED PROFILE TO FORGET";
+            root.burnCandidate=root.burnCandidates.length===1?root.burnCandidates[0]:null;
+            root.burnNotice=root.burnCandidate?(root.burnCandidate.active?"DISCONNECT ACTIVE PROFILE FIRST":c.operation==="trash"?"MOVING EXACT PROFILE TO TRASH":"CLICK SAME FLAME AGAIN TO FORGET EXACT PROFILE"):root.burnCandidates.length?"CHOOSE EXACT SAVED PROFILE":"NO MATCHING SAVED PROFILE";
+            if(c.operation==="trash"&&root.burnCandidate&&!root.burnCandidate.active){const reviewed=root.burnCandidate;Qt.callLater(()=>{if(root.burnContext?.operation==="trash"&&root.burnContext?.target===c.target&&ReadPolicy.exactProfileReceipt(root.burnCandidate,reviewed))root.confirmTrash();});}
+            else if(c.operation==="burn"&&root.burnCandidate&&!root.burnCandidate.active)root.armBurnCandidate();else root.showProfileReview();
         }
     }
     function openProfileContext(row){
@@ -233,7 +259,7 @@ PanelWindow {
         visible:root.menuOpen;focus:root.menuOpen
         fillColor:Colors.black;fillOpacity:.96;borderColor:Colors.cyan
         managed:true;widgetName:"NETWORK";widgetHeading:"NETWORK // "+root.currentLabel
-        managedHeadingColor:Colors.cyan;managedDividerColor:Colors.magenta
+        managedHeadingColor:root.currentHeadingInk;managedHeadingTextFormatter:title=>title.replace("//",'<font color="#ffffff">//</font>');managedDividerColor:Colors.magenta
         soulExplanation:"Wi-Fi, Ethernet and Bluetooth local connection observations. Actions are explicit and scoped to the currently observed device."
         prismExplanation:"Cyan identifies connection information; green identifies actual connected state. A missing receipt is unavailable, not a verified disconnection."
         reloadSupported:false
@@ -490,7 +516,7 @@ PanelWindow {
                                 }
                                 ModeButton{
                                     id:gear;objectName:"networkDeviceGear_"+entry.index;z:3
-                                    anchors{right:burn.left;rightMargin:3;top:parent.top;topMargin:7}
+                                    anchors{right:trashAction.left;rightMargin:3;top:parent.top;topMargin:7}
                                     width:28;height:28;textOnly:true;bordered:true;labelText:"⚙";labelFontSize:14
                                     idlePrimaryColor:Colors.yellow;selectedPrimaryColor:Colors.yellow
                                     interactive:root.canOpenProfile(entry.target)&&!profiles.busy
@@ -499,15 +525,28 @@ PanelWindow {
                                     Accessible.description:interactive?"Open exact saved NetworkManager profile":"No supported saved profile identity observed"
                                     onTriggered:root.openProfileContext(entry.target)
                                 }
-                                BurnButton{legacyOwnerConfirmation:true;
+                                NetworkProfileTrashButton{
+                                    id:trashAction;objectName:"networkDeviceTrash_"+entry.index;z:3
+                                    anchors{right:burn.left;rightMargin:3;top:parent.top;topMargin:7}
+                                    width:28;height:28;available:root.burnReviewAvailable(entry.target);unavailableOpacity:.4
+                                    selected:root.burnContext?.target===entry.target&&root.burnContext?.operation==="trash"
+                                    Accessible.name:"Move saved profile to Trash for "+ReadPolicy.safeObservedName(entry.observation?.name,"device")
+                                    onClicked:root.trashButtonPressed(entry.modelData,entry.target)
+                                }
+                                BurnButton{
                                     id:burn;objectName:"networkDeviceBurn_"+entry.index;z:3
                                     anchors{right:parent.right;rightMargin:4;top:parent.top;topMargin:7}
-                                    width:28;height:28;available:root.burnReviewAvailable(entry.target)
-                                    selected:root.burnContext?.target===entry.target&&root.canConfirmBurn()
+                                    width:28;height:28;available:root.burnReviewAvailable(entry.target)||burnWorking||burnTerminal
+                                    property string resolvedKey:""
+                                    legacyOwnerConfirmation:resolvedKey.length===0
+                                    burnTargetKey:resolvedKey
+                                    interactive:available&&!burnWorking&&burnState!=="success"
                                     opacity:available?1:.4
                                     Accessible.name:"Forget saved profile for "+ReadPolicy.safeObservedName(entry.observation?.name,"device")
                                     Accessible.description:available?"Review and explicitly confirm removal of an exact saved profile":"No saved profile identity to forget"
-                                    onClicked:root.burnButtonPressed(entry.modelData,entry.target)
+                                    onClicked:if(legacyOwnerConfirmation)root.burnButtonPressed(entry.modelData,entry.target,burn)
+                                    onBurnCommitRequested:(key,token)=>root.confirmBurn(burn,key,token)
+                                    onBurnStateChanged:if(burnState==="idle"&&resolvedKey.length){resolvedKey="";if(root.burnContext?.button===burn)root.clearBurn()}
                                 }
                                 Loader{id:passwordLoader;anchors{left:parent.left;right:parent.right;top:parent.top;topMargin:42;leftMargin:5;rightMargin:5}
                                     active:entry.enteringPassword;sourceComponent:NetworkWifiPasswordPane{actionOwner:root.wifiActions}}
@@ -532,8 +571,9 @@ PanelWindow {
                                             NetworkHashText{visible:root.burnCandidate?.active===true;width:parent.width;text:"DISCONNECT ACTIVE PROFILE, THEN REVIEW AGAIN.";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
                                             Row{width:parent.width;height:30;spacing:4
                                                 ActionButton{objectName:"networkBurnCancel";width:(parent.width-8)/3;height:30;label:"CANCEL";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;available:!profiles.busy;onTriggered:root.clearBurn()}
-                                                ModeButton{objectName:"networkBurnRefresh";width:(parent.width-8)/3;height:30;textOnly:true;bordered:true;labelText:"REVIEW";interactive:!profiles.busy;onTriggered:root.startBurn(entry.modelData,entry.target)}
-                                                BurnButton{legacyOwnerConfirmation:true;objectName:"networkBurnConfirm";width:(parent.width-8)/3;height:30;Accessible.name:"Confirm forget exact saved profile";available:root.canConfirmBurn();opacity:available?1:.42;onClicked:root.confirmBurn()}
+                                                ModeButton{objectName:"networkBurnRefresh";width:(parent.width-8)/3;height:30;textOnly:true;bordered:true;labelText:"REVIEW";interactive:!profiles.busy;onTriggered:root.startBurn(entry.modelData,entry.target,root.burnContext?.operation??"burn",burn)}
+                                                NetworkHashText{visible:root.burnContext?.operation==="burn";width:(parent.width-8)/3;height:30;verticalAlignment:Text.AlignVCenter;text:"SAME FLAME";font.pixelSize:9;color:Colors.red;wrapMode:Text.Wrap}
+                                                NetworkProfileTrashButton{objectName:"networkTrashConfirm";visible:root.burnContext?.operation==="trash";width:(parent.width-8)/3;height:30;available:root.canConfirmBurn();onClicked:root.confirmTrash()}
                                             }
                                         }
                                         Item{width:parent.width;height:2}

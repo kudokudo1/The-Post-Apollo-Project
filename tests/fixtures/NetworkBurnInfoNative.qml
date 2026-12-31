@@ -57,28 +57,31 @@ ShellRoot{
         if(h.stage===2){const info=get("networkInfoValue_0_SIGNAL");if(!info)return;
             if(!h.check(face0.selected&&String(face0.border.color)===String(Colors.magenta)&&info.text==="SIGNAL // 42%"&&h.connectionCalls===0&&h.reads===0&&h.deletes.length===0,"selected magenta information exact signal, no mutation"))return;
             if(!h.check(h.click(burn0)&&h.reads===1&&h.deletes.length===0,"first real Burn only reads exact saved candidates"))return;h.stage++;return;}
-        if(h.stage===3){const choice=get("networkBurnProfile_1"),confirm=get("networkBurnConfirm");if(!choice||!confirm)return;
-            if(!h.check(!confirm.available&&network.burnCandidates.length===2&&!network.burnCandidates.some(r=>r.id===h.b),"two exact candidates only; no SSID guess or automatic delete"))return;
+        if(h.stage===3){const choice=get("networkBurnProfile_1");if(!choice)return;
+            if(!h.check(!burn0.burnArmedState&&network.burnCandidates.length===2&&!network.burnCandidates.some(r=>r.id===h.b),"two exact candidates only; no SSID guess or automatic delete"))return;
             h.reveal(choice);h.stage++;return;}
-        if(h.stage===4){const selected=h.click(get("networkBurnProfile_1"));if(!h.check(selected&&network.burnCandidate?.id===h.a2&&get("networkBurnConfirm").available,"select exact second profile"))return;h.reveal(burn0);h.stage++;return;}
-        if(h.stage===5){if(!h.check(h.click(burn0)&&h.deletes.length===0,"rapid early review click cannot commit"))return;h.stage=51;return;}
-        if(h.stage===51){if(Date.now()-network.burnArmedAt<400)return;if(!h.check(h.click(burn0)&&h.deletes.length===1&&h.deletes[0]===h.a2&&h.records.some(r=>r.id===h.a)&&h.records.some(r=>r.id===h.b)&&source.wifiObservedNetworks.includes(one),"confirm forget exact profile only; observed physical network remains"))return;h.stage=6;return;}
+        if(h.stage===4){const selected=h.click(get("networkBurnProfile_1"));if(!h.check(selected&&network.burnCandidate?.id===h.a2&&h.deletes.length===0,"select exact second profile"))return;h.reveal(burn0);h.stage++;return;}
+        if(h.stage===5){if(!burn0.burnArmedState)return;h.stage=51;return;}
+        if(h.stage===51){if(!burn0.burnArmedState)return;if(!h.check(h.click(burn0)&&h.deletes.length===1&&h.deletes[0]===h.a2&&h.records.some(r=>r.id===h.a)&&h.records.some(r=>r.id===h.b)&&source.wifiObservedNetworks.includes(one),"confirm forget exact profile only; observed physical network remains"))return;h.stage=6;return;}
         if(h.stage===6){if(!burn1)return;h.reveal(burn1);h.stage++;return;}
         if(h.stage===7){if(!h.check(h.click(burn1)&&h.reads===2&&network.burnCandidate?.id===h.b,"active row exact burn review"))return;h.stage++;return;}
-        if(h.stage===8){const confirm=get("networkBurnConfirm");if(!confirm)return;
-            if(!h.check(!confirm.available&&h.deletes.length===1,"active profile must not burn"))return;
+        if(h.stage===8){if(!h.check(!burn1.burnArmedState&&h.deletes.length===1,"active profile must not burn"))return;
             h.reveal(get("networkDeviceAction_1"));h.stage++;return;}
         if(h.stage===9){if(!h.check(h.click(get("networkDeviceAction_1"))&&h.connectionCalls===1&&!two.connected,"explicit separate disconnect only"))return;h.reveal(get("networkBurnRefresh"));h.stage++;return;}
-        if(h.stage===10){if(!h.check(h.click(get("networkBurnRefresh"))&&h.reads===3&&network.burnCandidate?.version==="6"&&get("networkBurnConfirm").available,"fresh inactive receipt after disconnect"))return;h.reveal(get("networkBurnConfirm"));h.stage++;return;}
-        if(h.stage===11){if(!h.check(h.click(get("networkBurnConfirm"))&&h.deletes.length===2&&h.deletes[1]===h.b&&h.connectionCalls===1&&h.records.length===1,"only intended previously active B removed after explicit disconnect and review"))return;h.stage++;return;}
+        if(h.stage===10){if(!h.check(h.click(get("networkBurnRefresh"))&&h.reads===3&&network.burnCandidate?.version==="6"&&h.deletes.length===1,"fresh inactive receipt after disconnect"))return;h.reveal(burn1);h.stage++;return;}
+        if(h.stage===11){if(!burn1.burnArmedState)return;h.stage=111;return;}
+        if(h.stage===111){if(!h.check(h.click(burn1)&&h.deletes.length===2&&h.deletes[1]===h.b&&h.connectionCalls===1&&h.records.length===1,"only intended previously active B removed after explicit disconnect and review"))return;h.stage=12;return;}
         if(h.stage===12){const u=get("networkDeviceBurn_2");if(!u)return;h.reveal(u);h.stage++;return;}
-        if(h.stage===13){const u=get("networkDeviceBurn_2");if(!h.check(u&&!u.available&&h.click(u)&&h.reads===3&&h.deletes.length===2,"unsaved nearby network cannot burn, no fake disappearance"))return;h.reveal(face0);h.stage++;return;}
+        if(h.stage===13){const u=get("networkDeviceBurn_2");if(!h.check(u&&!u.available&&h.click(u)&&h.reads===3&&h.deletes.length===2,"unsaved nearby network cannot burn, no fake disappearance"))return;h.reveal(burn0);h.stage=130;return;}
+        if(h.stage===130){if(burn0.burnState!=="idle")return;if(!h.check(h.click(burn0),"unique exact row first flame click"))return;h.stage=131;return;}
+        if(h.stage===131){if(!burn0.burnArmedState)return;if(!h.check(h.deletes.length===2&&!network.isInfoSelected(one,one)&&!get("networkBurnProfile_0"),"single exact profile arms visibly without separate review menu"))return;h.reveal(face0);h.stage=132;return;}
+        if(h.stage===132){if(!h.check(pointer.mouseClick(face0,15,15,Qt.LeftButton,Qt.NoModifier,0)&&!burn0.burnArmedState&&h.deletes.length===2,"normal row selection cancels pending flame without deletion"))return;h.stage=14;return;}
         if(h.stage===14){if(!h.check(pointer.mouseDoubleClickSequence(face0,15,15,Qt.LeftButton,Qt.NoModifier,0),"real native double click"))return;h.stage++;return;}
         if(h.stage===15){if(!h.check(network.savedProfilesMode&&network.profileContext&&network.profileContext.ids.includes(h.a)&&!network.infoRecord&&h.connectionCalls===1&&h.deletes.length===2,"double click exact saved profile opens gear, no connection mutation or inline information"))return;
             const tab=get("networkProfileTab_security");if(!tab)return;if(!h.check(tab.labelText==="802.1X","renamed real gear security tab"))return;h.reveal(get("networkProfileDelete"));h.stage++;return;}
-        if(h.stage===16){const del=get("networkProfileDelete");if(!h.check(del&&del.showLabel===false&&h.click(del)&&h.deletes.length===2&&del.selected,"gear flame first click arms exact profile"))return;h.reveal(get("networkProfileDeleteCancel"));h.stage++;return;}
+        if(h.stage===16){const del=get("networkProfileDelete");if(!h.check(del&&del.showLabel===false&&h.click(del)&&h.deletes.length===2&&del.burnArmedState,"gear flame first click arms exact profile"))return;h.reveal(get("networkProfileDeleteCancel"));h.stage++;return;}
         if(h.stage===17){h.reveal(get("networkProfileDeleteCancel"));h.stage=171;return;}
-        if(h.stage===171){if(!h.check(h.click(get("networkProfileDeleteCancel"))&&!get("networkProfileDelete").selected&&h.deletes.length===2,"Cancel disarms without deletion"))return;h.reveal(get("networkProfileDelete"));h.stage=18;return;}
+        if(h.stage===171){if(!h.check(h.click(get("networkProfileDeleteCancel"))&&!get("networkProfileDelete").burnArmedState&&h.deletes.length===2,"Cancel disarms without deletion"))return;h.reveal(get("networkProfileDelete"));h.stage=18;return;}
         if(h.stage===18){if(!h.check(h.click(get("networkProfileDelete"))&&h.deletes.length===2,"second review arms again"))return;h.stage++;return;}
         if(h.stage===19){if(!h.check(h.click(get("networkProfileDelete"))&&h.deletes.length===2,"rapid second click refuses"))return;h.stage++;return;}
         if(h.stage===20){h.stage=21;return;}

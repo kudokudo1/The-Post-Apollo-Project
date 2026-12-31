@@ -8,6 +8,7 @@ import Quickshell.I3
 import Quickshell.Io
 import "../components"
 import "MediaDeckJackDimensions.js" as JackDimensions
+import "CreationStationPickerIcons.js" as ApolloStar
 import "../services/system"
 import "../services/kill" as KillBackend
 import "../services/kill/ProcessPurpose.js" as ProcessPurpose
@@ -6168,11 +6169,49 @@ AppControlPanel {
                || joined.indexOf("flatpak --") !== -1;
     }
 
-    function appSourceLabel(entry) {
+    // Resolve the primary route without launching anything. Toolbox and
+    // Bottle modes stay external; only exact redirected DesktopEntry IDs
+    // are Apollo. This same policy feeds the row, detail and activation.
+    function apolloLaunchRoute(entry) {
+        const source = favoriteSourceItem(entry) || entry;
+        if (!source || source._hiddenCommand)
+            return "";
+        if (selectedModeIndex === appsModeIndex
+                && (appLaunchMode === appLaunchToolbox || appLaunchMode === appLaunchBottle))
+            return "";
+        if (ZoomNavigationBridge.matchesDesktop(source.id))
+            return "zoom";
+        const desktopId = String(source.id || "").trim().toLowerCase().replace(/\.desktop$/, "");
+        if (desktopId === "org.gnome.settings" && typeof openSystemSettings === "function")
+            return "settings";
+        if (desktopId === "org.gnome.snapshot" && typeof openCamera === "function")
+            return "camera";
+        return "";
+    }
+
+    function appPackagingSourceLabel(entry) {
         if (entry && entry._hiddenCommand)
             return "HIDDEN";
-
         return appEntryIsFlatpak(entry) ? "FLATPAK" : "NORMAL";
+    }
+
+    function appSourceLabel(entry) {
+        return apolloLaunchRoute(entry) ? "APOLLO" : appPackagingSourceLabel(entry);
+    }
+
+    function apolloStarSource(ink) {
+        // Use the canonical existing four-point solar core SVG, not a
+        // platform icon-theme lookup or an invented substitute glyph.
+        return "data:image/svg+xml;base64," + Qt.btoa(ApolloStar.svg("star", String(ink)));
+    }
+
+    readonly property string apolloAppArtwork: apolloStarSource(Colors.white)
+
+    function appRouteIconSource(entry) {
+        // Original live-window/tab artwork stays native. Only application
+        // entries whose primary activation targets an Apollo owner are marked.
+        return apolloLaunchRoute(entry)
+            ? apolloAppArtwork : appIconSource(entry);
     }
 
     function appEntryHasLaunchCommand(entry) {
@@ -6968,30 +7007,26 @@ AppControlPanel {
             return;
         }
 
-        if (ZoomNavigationBridge.requestDesktop(appEntry.id,"launcher")) {
-            menuOpen = false;
+        const route = apolloLaunchRoute(appEntry);
+        if (route === "zoom") {
+            if (ZoomNavigationBridge.requestDesktop(appEntry.id,"launcher"))
+                menuOpen = false;
             return;
         }
-        console.log("AppControl: launching", appEntry.name);
-
-        const desktopId = String(appEntry.id || "").trim().toLowerCase()
-            .replace(/\.desktop$/, "");
-        if (desktopId === "org.gnome.settings"
-                && typeof openSystemSettings === "function"
-                && openSystemSettings() === true) {
-            menuOpen = false;
+        if (route === "settings") {
+            if (openSystemSettings() === true)
+                menuOpen = false;
+            // A branded Apollo action must never silently fall through to
+            // the external application if its owner temporarily refuses.
             return;
         }
-
-        if (desktopId === "org.gnome.snapshot"
-                && typeof openCamera === "function") {
+        if (route === "camera") {
             if (openCamera() === true)
                 menuOpen = false;
-            // A temporarily unavailable in-house Camera is not permission
-            // to launch GNOME Camera unexpectedly.
             return;
         }
 
+        console.log("AppControl: launching", appEntry.name);
         if (!launchApplicationWithTabProvider(appEntry))
             appEntry.execute();
 
@@ -7142,7 +7177,8 @@ AppControlPanel {
                      + (entry.genericName || "") + " "
                      + (entry.comment || "") + " "
                      + (entry.keywords || "") + " "
-                     + appControlWindow.appSourceLabel(entry)).toLowerCase();
+                     + appControlWindow.appSourceLabel(entry) + " "
+                     + appControlWindow.appPackagingSourceLabel(entry)).toLowerCase();
 
                 return haystack.indexOf(query) !== -1;
             });
@@ -13693,6 +13729,7 @@ AppControlPanel {
 
                         Image {
                             id: selectorAppIcon
+                            objectName: "appControlSelectorAppIcon"
 
                             anchors.fill: parent
                             z: 20
@@ -13703,7 +13740,7 @@ AppControlPanel {
                                     modelData,
                                     appControlWindow.selectedModeIndex
                                 )
-                                ? appControlWindow.appIconSource(modelData)
+                                ? appControlWindow.appRouteIconSource(modelData)
                                 : appControlWindow.resultIsTab(
                                       modelData,
                                       appControlWindow.selectedModeIndex
@@ -14083,22 +14120,25 @@ AppControlPanel {
                                     originalSource;
 
                                 const finishedSource = sampleSource;
+                                const sampler = selectorIconColorSampler;
+                                const owner = selectorAppIconBox;
 
                                 Qt.callLater(function() {
-                                    if (selectorIconColorSampler.Window.window !== null
+                                    if (!sampler || !owner || owner.Window.window === null
+                                            || typeof owner.scheduleResample !== "function")
+                                        return;
+                                    if (sampler.Window.window !== null
                                             && finishedSource
-                                            && selectorIconColorSampler.isImageLoaded(
+                                            && sampler.isImageLoaded(
                                                    finishedSource
                                                )) {
-                                        selectorIconColorSampler.unloadImage(
-                                            finishedSource
-                                        );
+                                        sampler.unloadImage(finishedSource);
                                     }
 
-                                    selectorIconColorSampler.sampleSource = "";
-                                    selectorAppIconBox.iconGrabResult = null;
-                                    selectorAppIconBox.samplingSource = "";
-                                    selectorAppIconBox.scheduleResample();
+                                    sampler.sampleSource = "";
+                                    owner.iconGrabResult = null;
+                                    owner.samplingSource = "";
+                                    owner.scheduleResample();
                                 });
                             }
                         }
@@ -14497,6 +14537,7 @@ AppControlPanel {
 
                                                 GohuText {
                             id: resultAppSourceSubName
+                            objectName: "appControlAppSourceLabel"
 
                             visible: resultNameGlowBox.showingAppSource
 
@@ -14515,6 +14556,8 @@ AppControlPanel {
                             color:
                                 resultButton.isUnavailableApp
                                 ? Colors.white
+                                : appControlWindow.apolloLaunchRoute(modelData)
+                                ? Colors.cyan
                                 : appControlWindow.appEntryIsFlatpak(modelData)
                                 ? Colors.magenta
                                 : Colors.cyan
@@ -18973,6 +19016,7 @@ AppControlPanel {
 
                                     Image {
                                         id: selectedAppIcon
+                                        objectName: "appControlDetailAppIcon"
 
                                         anchors.fill: parent
                                         z: 20
@@ -18980,7 +19024,7 @@ AppControlPanel {
 
                                         source:
                                             selectedAppIdentity.showingApp
-                                            ? appControlWindow.appIconSource(
+                                            ? appControlWindow.appRouteIconSource(
                                                   selectedAppIdentity.currentResult
                                               )
                                             : selectedAppIdentity.showingWindow
@@ -20716,6 +20760,9 @@ AppControlPanel {
                         sourceResult
                         && appControlWindow.appEntryIsFlatpak(sourceResult)
 
+                    readonly property bool targetIsApollo:
+                        !!appControlWindow.apolloLaunchRoute(sourceResult)
+                    Accessible.name: targetIsApollo ? "Apollo" : targetIsFlatpak ? "Flatpak" : "Launch"
                     available: canLaunch
                     suppressHover: appControlWindow.keyboardActive
                     selected: appControlWindow.detailFocused
@@ -20765,6 +20812,8 @@ AppControlPanel {
 
                     GohuText {
                         id: launchActionText
+                        objectName: "appControlLaunchPlainCaption"
+                        visible: !launchAction.targetIsApollo
 
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
@@ -20788,9 +20837,47 @@ AppControlPanel {
                                : Colors.cyan
                     }
 
+                    // Keep the exact ornamental prefix/suffix and the
+                    // existing action hue/halo. Only the middle mark and
+                    // primary caption become the canonical Apollo artwork.
+                    Row {
+                        id: apolloLaunchCaption
+                        objectName: "appControlApolloCaption"
+                        visible: launchAction.targetIsApollo
+                        anchors.left: parent.left
+                        anchors.leftMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 0
+                        GohuText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "⌯"
+                            font.pixelSize: 13
+                            color: launchActionText.color
+                        }
+                        Image {
+                            objectName: "appControlApolloLaunchStar"
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 13
+                            height: 13
+                            source: apolloLaunchCaption.visible
+                                    ? appControlWindow.apolloStarSource(launchActionText.color) : ""
+                            sourceSize.width: 52
+                            sourceSize.height: 52
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                        }
+                        GohuText {
+                            objectName: "appControlApolloLaunchText"
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: launchAction.canLaunch ? " ๋࣭⭑ APOLLO" : " ๋࣭⭑ APOLLO  [UNAVAILABLE]"
+                            font.pixelSize: 13
+                            color: launchActionText.color
+                        }
+                    }
+
                     SafeDropShadow {
-                        anchors.fill: launchActionText
-                        safeSource: launchActionText
+                        anchors.fill: launchAction.targetIsApollo ? apolloLaunchCaption : launchActionText
+                        safeSource: launchAction.targetIsApollo ? apolloLaunchCaption : launchActionText
 
                         horizontalOffset: 0
                         verticalOffset: 0

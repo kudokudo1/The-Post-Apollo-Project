@@ -60,7 +60,7 @@ def serve():
             elif name=="GetSettings":out=GLib.Variant.new_tuple(p.encode(state["data"][path]))
             elif name=="Update2":
                 mapping=p.groups(args.get_child_value(0));flags=args.get_child_value(1).unpack();opts=args.get_child_value(2).unpack()
-                assert opts=={"version-id":state["version"][path]} and flags==(97 if path==ETHERNET and state["version"][path]>=106 else 65)
+                assert opts=={"version-id":state["version"][path]} and flags==(97 if path==NEW or path==ETHERNET and state["version"][path]>=106 else 65)
                 if path==ETHERNET:
                     assert p.value(mapping["802-3-ethernet"],"mtu")==1470
                     assert p.value(mapping["ipv4"],"dns-search")==["synthetic.test"]
@@ -97,6 +97,15 @@ def serve():
                     elif version==108:
                         assert "802-1x" not in mapping
                     else:raise AssertionError("unexpected Ethernet update")
+                elif path==NEW:
+                    sec=mapping.get(p.WIFI_SEC_GROUP,{})
+                    version=state["version"][path]
+                    expected={1:"none",2:"owe",3:"leap",4:"dynamic-wep",5:"wpa-eap",6:"wpa-psk",7:"sae"}[version]
+                    assert p.wifi_security_summary(mapping)["mode"]==expected
+                    for group,field in ((p.WIFI_SEC_GROUP,"psk"),(p.WIFI_SEC_GROUP,"leap-password"),("802-1x","password")):
+                        if field in mapping.get(group,{}):
+                            assert mapping[group].pop(field).unpack()=="fixture-wire-new-secret"
+                    assert p.value(mapping["802-11-wireless"],"ssid")==list(b"Hidden fixture")
                 elif "psk" in mapping.get("802-11-wireless-security",{}):
                     assert mapping["802-11-wireless-security"].pop("psk").unpack()=="fixture-correct"
                 elif path==PATH and 43<=state["version"][path]<=45:
@@ -211,6 +220,17 @@ def harness():
         assert "fixture-correct" not in str(result)
         request={k:result["profile"][k] for k in ("id","version","owner","path")}
         assert not p.execute({**request,"action":"disconnect","confirmed":True},backend)["profile"]["active"]
+        for draft in ({"mode":"none","confirmReplace":True},{"mode":"owe","confirmReplace":True},
+                      {"mode":"leap","identity":"fixture-user","password":"fixture-wire-new-secret","confirmReplace":True},
+                      {"mode":"dynamic-wep","confirmReplace":True,"enterprise":{"enabled":True,"method":"md5","identity":"fixture","password":"fixture-wire-new-secret"}},
+                      {"mode":"wpa-eap","confirmReplace":True,"enterprise":{"enabled":True,"method":"pwd","identity":"fixture","password":"fixture-wire-new-secret"}},
+                      {"mode":"wpa-psk","password":"fixture-wire-new-secret","confirmReplace":True},
+                      {"mode":"sae","password":"fixture-wire-new-secret","confirmReplace":True}):
+            secured=p.execute({**request,"action":"wifi-security","draft":draft},backend)
+            assert secured["profile"]["securityDetails"]["wifi"]["mode"]==draft["mode"] and not secured["profile"]["active"]
+            assert "fixture-wire-new-secret" not in str(secured)
+            request={k:secured["profile"][k] for k in ("id","version","owner","path")}
+
         eth=p.execute({"action":"list","type":"ethernet"},backend)["profiles"][0]
         assert eth["id"]==ETHERNET_ID and not eth["dcb"]["enabled"]
         request={k:eth[k] for k in ("id","version","owner","path")}

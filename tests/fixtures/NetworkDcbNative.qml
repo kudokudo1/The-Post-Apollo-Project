@@ -43,7 +43,7 @@ ShellRoot{
         if(++h.ticks>160){h.check(false,"timeout");return;}
         const master=get("networkDcbMaster"),save=get("networkProfileSave");
         if(h.stage===0){const gear=get("networkDeviceGear_0");if(!gear)return;if(!h.check(h.click(gear),"actual Ethernet gear"))return;h.stage++;return;}
-        if(h.stage===1){const tab=get("networkProfileTab_dcb");if(!tab)return;if(!h.check(h.click(tab),"actual DCB tab"))return;h.stage++;return;}
+        if(h.stage===1){const tab=get("networkProfileTab_dcb");if(!tab)return;if(!h.check(h.get("networkProfileTab_security").labelText==="802.1X"&&h.click(tab),"Ethernet retains 802.1X and actual DCB tab"))return;h.stage++;return;}
         if(h.stage===2){if(!master)return;
             const enable=get("networkDcbFlag_fcoe_1"),advertise=get("networkDcbFlag_fcoe_2"),will=get("networkDcbFlag_fcoe_4");
             if(!h.check(!master.selected&&!enable.interactive&&!advertise.interactive&&!will.interactive&&h.click(master)&&master.selected&&enable.interactive&&!advertise.interactive,"real master and flag dependencies"))return;

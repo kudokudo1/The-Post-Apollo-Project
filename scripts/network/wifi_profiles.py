@@ -353,7 +353,7 @@ def enterprise_summary(settings):
     sec=settings.get("802-11-wireless-security",{})
     wifi=kind=="802-11-wireless"
     applicable=kind in {"802-11-wireless","802-3-ethernet"}
-    methods=list(EAP_METHODS[1:] if wifi else EAP_METHODS) if applicable else []
+    methods=list(EAP_METHODS[1:] if wifi and value(sec,"key-mgmt","none")!="ieee8021x" else EAP_METHODS) if applicable else []
     g=settings.get("802-1x",{})
     enabled="802-1x" in settings
     configured=value(g,"eap",[])
@@ -362,7 +362,7 @@ def enterprise_summary(settings):
     reason=""
     if not applicable:reason="802.1X NOT APPLICABLE"
     elif wifi and value(settings.get(kind,{}),"mode","infrastructure") not in {"","infrastructure"}:reason="ENTERPRISE WI-FI REQUIRES INFRASTRUCTURE MODE"
-    elif enabled and (method not in methods or wifi and key_mgmt!="wpa-eap"):
+    elif enabled and (method not in methods or wifi and key_mgmt not in {"wpa-eap","ieee8021x"}):
         reason="MULTIPLE OR ADVANCED EAP MODES REQUIRE ADVANCED EDITOR"
     elif enabled and any(value(g,k,[]) and not eap_file_path(g,k) for k in ("ca-cert","client-cert","private-key","phase2-client-cert","phase2-private-key","phase2-ca-cert")):
         reason="EMBEDDED OR TOKEN CERTIFICATES REQUIRE ADVANCED EDITOR"
@@ -389,16 +389,99 @@ def enterprise_summary(settings):
         "passwordEditable":applicable and not bool(reason) and (not enabled or method!="tls" and eap_secret_allowed(settings,"password")),
         "privateKeyPasswordEditable":applicable and not bool(reason) and (not enabled or method=="tls") and eap_secret_allowed(settings,"private-key-password")}
 
+WIFI_SECURITY_MODES=("none","leap","dynamic-wep","wpa-psk","wpa-eap","sae","owe")
+WIFI_SEC_GROUP="802-11-wireless-security"
+WIFI_SECRET_FIELDS={"psk","leap-password","wep-key0","wep-key1","wep-key2","wep-key3"}
+WIFI_SECURITY_FLAGS={"psk-flags","leap-password-flags","wep-key-flags"}
+WIFI_REPLACEMENT_FIELDS={"key-mgmt","auth-alg","proto","pairwise","group","pmf","wps-method",
+                         "leap-username"}|WIFI_SECURITY_FLAGS
+
+def wifi_security_summary(settings):
+    if value(settings.get("connection",{}),"type")!="802-11-wireless":return None
+    sec=settings.get(WIFI_SEC_GROUP,{})
+    key=value(sec,"key-mgmt","none")
+    auth=value(sec,"auth-alg","")
+    mode=("none" if not sec and "802-1x" not in settings else
+          "leap" if key=="ieee8021x" and auth=="leap" and "802-1x" not in settings else
+          "dynamic-wep" if key=="ieee8021x" and "802-1x" in settings and auth!="leap" else
+          key if key in {"wpa-psk","sae","owe","wpa-eap"} and ("802-1x" in settings)==(key=="wpa-eap") else "unsupported")
+    reason=""
+    if mode=="unsupported":reason="ADVANCED OR STATIC WEP SECURITY REQUIRES ADVANCED EDITOR"
+    elif value(settings.get("802-11-wireless",{}),"mode","infrastructure") not in {"","infrastructure"}:
+        reason="WI-FI SECURITY EDITOR REQUIRES INFRASTRUCTURE MODE"
+    elif not set(settings)<=EAP_CREDENTIAL_GROUPS:reason="OTHER CREDENTIAL OWNERS REQUIRE ADVANCED EDITOR"
+    elif any(value(sec,k,0)!=0 for k in WIFI_SECURITY_FLAGS) or any(value(settings.get("802-1x",{}),k+"-flags",0)!=0 for k in EAP_SECRET_FIELDS):
+        reason="AGENT-OWNED OR NON-SYSTEM-SAVED SECRET REQUIRES ADVANCED EDITOR"
+    elif mode in {"wpa-eap","dynamic-wep"} and not enterprise_summary(settings)["editable"]:
+        reason=enterprise_summary(settings)["reason"]
+    identity=value(sec,"leap-username","") if mode=="leap" else ""
+    return {"mode":mode,"editable":not bool(reason),"reason":reason,
+            "identity":identity if eap_text(identity,256,True) else ""}
+
+def compile_wifi_security(settings,draft):
+    require(isinstance(draft,dict) and set(draft)<={"mode","identity","password","enterprise","confirmReplace"} and draft.get("mode") in WIFI_SECURITY_MODES,
+            "INVALID WI-FI SECURITY DRAFT")
+    info=wifi_security_summary(settings)
+    require(info is not None and info["editable"],(info or {}).get("reason") or "WI-FI SECURITY NOT EDITABLE")
+    mode=draft["mode"];changed=mode!=info["mode"]
+    require(not changed or draft.get("confirmReplace") is True,"CONFIRM REPLACING THIS PROFILE SECURITY")
+    old=settings.get(WIFI_SEC_GROUP,{})
+    require(not any(k in old for k in WIFI_SECRET_FIELDS) and not any(k in settings.get("802-1x",{}) for k in EAP_SECRET_FIELDS),
+            "UNEXPECTED STORED SECRET IN SETTINGS // REFRESH")
+    if changed:
+        require(set(old)<=WIFI_REPLACEMENT_FIELDS,"ADVANCED WI-FI SECURITY SETTINGS REQUIRE ADVANCED EDITOR")
+        settings.pop(WIFI_SEC_GROUP,None)
+        settings.pop("802-1x",None)
+    if mode in {"wpa-eap","dynamic-wep"}:
+        require(set(draft)<={"mode","enterprise","confirmReplace"} and isinstance(draft.get("enterprise"),dict),"ENTER EAP SETTINGS")
+        key="wpa-eap" if mode=="wpa-eap" else "ieee8021x"
+        if changed:settings[WIFI_SEC_GROUP]={"key-mgmt":GLib.Variant("s",key)}
+        e=dict(draft["enterprise"])
+        require(e.get("enabled") is True,"ENTER EAP SETTINGS")
+        if changed:e["confirmReplaceSecurity"]=True
+        return compile_enterprise(settings,e,wifi_key_mgmt=key)
+    require("enterprise" not in draft,"EAP SETTINGS NOT USED")
+    if mode=="none":
+        require(not(set(draft)&{"identity","password"}),"PASSWORD NOT USED FOR OPEN SECURITY")
+        settings.pop(WIFI_SEC_GROUP,None)
+    elif mode=="leap":
+        g=settings.setdefault(WIFI_SEC_GROUP,{})
+        g["key-mgmt"]=GLib.Variant("s","ieee8021x");g["auth-alg"]=GLib.Variant("s","leap")
+        if "identity" in draft:
+            require(eap_text(draft["identity"]),"ENTER LEAP USERNAME")
+            g["leap-username"]=GLib.Variant("s",draft["identity"])
+        require(eap_text(value(g,"leap-username","")),"ENTER LEAP USERNAME")
+        if "password" in draft:
+            require(eap_text(draft["password"],1024),"ENTER LEAP PASSWORD")
+            g["leap-password"]=GLib.Variant("s",draft["password"])
+        else:require(not changed,"ENTER NEW LEAP PASSWORD")
+    else:
+        require("identity" not in draft,"USERNAME NOT USED")
+        g=settings.setdefault(WIFI_SEC_GROUP,{})
+        g["key-mgmt"]=GLib.Variant("s",mode)
+        if mode in {"wpa-psk","sae"}:
+            if "password" in draft:
+                valid_password(mode,draft["password"]);g["psk"]=GLib.Variant("s",draft["password"])
+            else:require(not changed,"ENTER NEW WI-FI PASSWORD")
+        else:require("password" not in draft,"PASSWORD NOT USED FOR ENHANCED OPEN")
+    variant=encode(settings)
+    try:
+        connection=NM.SimpleConnection.new_from_dbus(variant)
+        require(connection.verify() and ("password" not in draft or connection.verify_secrets()),"NETWORKMANAGER SECURITY VALIDATION REFUSED")
+    except GLib.Error:raise Refused("NETWORKMANAGER SECURITY VALIDATION REFUSED")
+    return variant
+
+
 def security_summary(settings):
     c=settings["connection"]
     kind=value(c,"type")
     sec=settings.get("802-11-wireless-security",{})
     return {"keyManagement":value(sec,"key-mgmt","none"),
             "passwordEditable":password_editable(settings),"enterpriseConfigured":"802-1x" in settings,
-            "enterprise":enterprise_summary(settings),
+            "enterprise":enterprise_summary(settings),"wifi":wifi_security_summary(settings),
             "applicable":kind in {"802-11-wireless","802-3-ethernet"}}
 
-def compile_enterprise(settings,draft):
+def compile_enterprise(settings,draft,*,wifi_key_mgmt="wpa-eap"):
     require(isinstance(draft,dict) and set(draft)<=EAP_DRAFT_KEYS and type(draft.get("enabled")) is bool,
             "INVALID ENTERPRISE SECURITY DRAFT")
     info=enterprise_summary(settings)
@@ -432,7 +515,7 @@ def compile_enterprise(settings,draft):
             require(draft.get("confirmReplaceSecurity") is True,"CONFIRM REPLACING EXISTING SECURITY METHOD")
             require(set(settings)<=EAP_CREDENTIAL_GROUPS,"OTHER CREDENTIAL OWNERS REQUIRE ADVANCED EDITOR")
         if wifi and not previous:
-            settings["802-11-wireless-security"]={"key-mgmt":GLib.Variant("s","wpa-eap")}
+            settings["802-11-wireless-security"]={"key-mgmt":GLib.Variant("s",wifi_key_mgmt)}
         # Only an explicitly approved method replacement removes old method
         # settings. Same-method editing keeps every untouched existing property.
         g={} if not previous or replacement else dict(old)
@@ -1042,7 +1125,7 @@ def quarantine_action(request,backend,paths,active):
         return {"ok":True,"profile":saved,"notice":"PROFILE RESTORED // ORIGINAL AUTOCONNECT; SECRETS NOT READ"}
 
 def execute(request, backend):
-    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","read-proxy","trash","restore","burn-trashed","check-wifi","list-trash"},"INVALID REQUEST")
+    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","wifi-security","read-proxy","trash","restore","burn-trashed","check-wifi","list-trash"},"INVALID REQUEST")
     action=request["action"]
     paths=backend.paths()
     active=backend.active_paths()
@@ -1108,7 +1191,7 @@ def execute(request, backend):
         require(row["id"]==identifier,"NEW PROFILE READBACK UNKNOWN // REFRESH")
         return {"ok":True,"profile":row,"notice":notice}
     keys={"action","path","id","version","owner"}
-    require(set(request)==keys|({"draft"} if action in {"edit","enterprise"} else {"device"} if action=="activate" else {"password"} if action=="password" else set() if action=="read-proxy" else {"confirmed"}),"INVALID PROFILE REQUEST")
+    require(set(request)==keys|({"draft"} if action in {"edit","enterprise","wifi-security"} else {"device"} if action=="activate" else {"password"} if action=="password" else set() if action=="read-proxy" else {"confirmed"}),"INVALID PROFILE REQUEST")
     path=request["path"]
     require(request["owner"]==backend.owner and path in paths,"PROFILE OWNER CHANGED // REFRESH")
     settings,version=backend.read(path,active)
@@ -1117,6 +1200,19 @@ def execute(request, backend):
     require(not quarantine_state(settings,row,receipts.get(row["id"]),backend),"PROFILE IN TRASH // RESTORE FIRST")
     if action=="read-proxy":
         return {"ok":True,"proxyDetails":proxy_details(settings,row),"notice":"PAC SOURCE LOADED LOCALLY"}
+    if action=="wifi-security":
+        variant=compile_wifi_security(settings,request["draft"])
+        expected_settings=groups(NM.SimpleConnection.new_from_dbus(variant).to_dbus(NM.ConnectionSerializationFlags.WITH_NON_SECRET))
+        expected=security_summary(expected_settings)
+        backend.update_enterprise(path,version,variant)
+        current,new_version=backend.read(path,backend.active_paths())
+        saved=summarize(current,new_version,path,path in backend.active_paths(),backend.owner)
+        actual_settings=groups(NM.SimpleConnection.new_from_dbus(encode(current)).to_dbus(NM.ConnectionSerializationFlags.WITH_NON_SECRET))
+        require(saved["id"]==row["id"] and new_version>version and saved["securityDetails"]==expected,
+                "WI-FI SECURITY READBACK DIFFERS // REFRESH")
+        for group in (WIFI_SEC_GROUP,"802-1x"):
+            require(actual_settings.get(group,{})==expected_settings.get(group,{}),"WI-FI SECURITY READBACK DIFFERS // REFRESH")
+        return {"ok":True,"profile":saved,"notice":"WI-FI SECURITY SAVED // NEXT MANUAL CONNECTION; SECRET NOT READ BACK"}
     if action=="enterprise":
         draft=request["draft"]
         variant=compile_enterprise(settings,draft)

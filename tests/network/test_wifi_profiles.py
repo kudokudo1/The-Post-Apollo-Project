@@ -380,6 +380,46 @@ class EnterpriseBackend(Backend):
             self.secrets["psk"]=incoming["802-11-wireless-security"].pop("psk").unpack()
         self.data=incoming;self.version+=1
 
+class WifiSecurityTests(unittest.TestCase):
+    def test_all_exact_real_libnm_modes_and_replacements(self):
+        b=EnterpriseBackend("802-11-wireless")
+        # Exact isolated Update2 witness removes secrets from its readback.
+        original=b.update_enterprise
+        def update(path,version,variant):
+            incoming=p.groups(variant)
+            sec=incoming.get(p.WIFI_SEC_GROUP,{})
+            if "leap-password" in sec:
+                self.assertEqual(sec["leap-password"].unpack(),"fixture-new-secret")
+                sec.pop("leap-password")
+                variant=p.encode(incoming)
+            original(path,version,variant)
+        b.update_enterprise=update
+        for draft in (
+            {"mode":"none","confirmReplace":True},
+            {"mode":"owe","confirmReplace":True},
+            {"mode":"leap","confirmReplace":True,"identity":"fixture-user","password":"fixture-new-secret"},
+            {"mode":"dynamic-wep","confirmReplace":True,"enterprise":{"enabled":True,"method":"md5","identity":"fixture-user","password":"fixture-new-secret"}},
+            {"mode":"wpa-eap","confirmReplace":True,"enterprise":{"enabled":True,"method":"pwd","identity":"fixture-user","password":"fixture-new-secret"}},
+            {"mode":"wpa-psk","confirmReplace":True,"password":"fixture-new-secret"},
+            {"mode":"sae","confirmReplace":True,"password":"fixture-new-secret"},
+        ):
+            stale=b.request("wifi-security",draft=draft)
+            result=p.execute(stale,b)
+            self.assertEqual(result["profile"]["securityDetails"]["wifi"]["mode"],draft["mode"])
+            self.assertNotIn("fixture-new-secret",str(result))
+            self.assertEqual(p.value(b.data["ipv4"],"dns-search"),["fixture.test"])
+            self.assertFalse(b.active)
+            with self.assertRaises(p.Refused):p.execute(stale,b)
+        self.assertEqual(len(b.calls),7)
+    def test_refuses_downgrade_without_confirmation_and_agent_owned(self):
+        b=EnterpriseBackend("802-11-wireless")
+        for draft in ({"mode":"none"},{"mode":"owe","confirmReplace":True,"password":"unused"},{"mode":"sae","confirmReplace":True}):
+            with self.assertRaises(p.Refused):p.execute(b.request("wifi-security",draft=draft),b)
+        b.data[p.WIFI_SEC_GROUP]["psk-flags"]=v("u",1)
+        self.assertFalse(p.wifi_security_summary(b.data)["editable"])
+        with self.assertRaises(p.Refused):p.execute(b.request("wifi-security",draft={"mode":"none","confirmReplace":True}),b)
+        self.assertEqual(b.calls,[])
+
 class EnterpriseTests(unittest.TestCase):
     def accepted(self,b,d):
         result=p.execute(b.request("enterprise",draft=d),b)

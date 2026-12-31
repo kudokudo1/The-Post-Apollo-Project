@@ -4,6 +4,7 @@ on:
     paths:
       - 'widgets/NetworkEnterpriseSettings.qml'
       - 'widgets/NetworkSavedProfilePane.qml'
+      - 'widgets/NetworkWifiSecuritySettings.qml'
       - 'widgets/NetworkSavedProfileOwner.qml'
       - 'scripts/network/enterprise_file_picker.py'
       - 'scripts/network/wifi_profiles.py'

@@ -10,7 +10,7 @@ Item {
     property string currentTab:"general"
     property var extraDraft:({})
     property bool vpnWanted:false
-    readonly property var tabRows:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":"Bluetooth"},{id:"security",label:profileType==="bluetooth"?"Security":"802.1X"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"},{id:"ipv6",label:"IPv6"}]
+    readonly property var tabRows:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":"Bluetooth"},{id:"security",label:profileType==="ethernet"?"802.1X":"Security"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"},{id:"ipv6",label:"IPv6"}].filter(row=>profileType!=="wifi"||row.id!=="dcb")
     function filteredProfiles(){return ReadPolicy.profileContextMatches(owner.profiles,profileType,context);}
     function option(group,key,fallback){return extraDraft[group]?.[key]??selected?.[group]?.[key]??fallback;}
     function patch(group,key,value){const next=Object.assign({},extraDraft), block=Object.assign({},next[group]??{});block[key]=value;next[group]=block;extraDraft=next;dirty=true;}
@@ -24,6 +24,7 @@ Item {
     readonly property bool vpnAvailable:vpnEditable&&observedVpns.length>0&&!owner.busy&&!owner.outcomeUnknown
     readonly property var vpnChoices:choices(option("general","vpnId",""),[{id:"",label:"Select saved VPN"}].concat(observedVpns.map(r=>({id:r.id,label:r.name+(observedVpns.filter(v=>v.name===r.name).length>1?" // "+r.id.slice(-8):"")}))))
     readonly property var zoneChoices:choices(option("general","zone",""),[{id:"",label:"Default"}].concat((owner.firewallZones??[]).map(z=>({id:z,label:z}))))
+    readonly property bool securityDirty:enterpriseSettings.dirty||wifiSecurity.dirty
     property var selected:null
     readonly property var profileName:profileType==="wifi"?wifiProfileName:otherProfileName
     property bool autoconnect:true
@@ -37,7 +38,7 @@ Item {
     function clearDelete(){gearBurn.cancelBurn()}
     function deleteClick(key,token){
         const row=selected;
-        if(!row||deleteKey(row)!==key||row.active||owner.busy||owner.outcomeUnknown||dirty||enterpriseSettings.dirty||pendingDelete){gearBurn.finishBurn(key,token,false,"PROFILE RECEIPT CHANGED // REVIEW");return false;}
+        if(!row||deleteKey(row)!==key||row.active||owner.busy||owner.outcomeUnknown||dirty||pane.securityDirty||pendingDelete){gearBurn.finishBurn(key,token,false,"PROFILE RECEIPT CHANGED // REVIEW");return false;}
         pendingDelete={row:row,key:key,token:token};
         if(!owner.remove(row)){pendingDelete=null;gearBurn.finishBurn(key,token,false,"BURN REFUSED");return false;}
         return true;
@@ -73,7 +74,7 @@ Item {
         for(const key of Object.keys(extraDraft))d[key]=extraDraft[key];
         return d
     }
-    function save(){const d=draft();if(!selected||!dirty||!d||owner.busy||owner.outcomeUnknown||enterpriseSettings.dirty||pendingSave)return;const row=selected;savedReceiptKey="";pendingSave={key:deleteKey(row),id:row.id,owner:row.owner,path:row.path,version:row.version};if(!owner.edit(row,d))pendingSave=null;}
+    function save(){const d=draft();if(!selected||!dirty||!d||owner.busy||owner.outcomeUnknown||pane.securityDirty||pendingSave)return;const row=selected;savedReceiptKey="";pendingSave={key:deleteKey(row),id:row.id,owner:row.owner,path:row.path,version:row.version};if(!owner.edit(row,d))pendingSave=null;}
     Component.onCompleted:refresh()
     Connections{
         target:pane.owner
@@ -93,7 +94,7 @@ Item {
             if(!ok)return
             if(action==="list"&&pane.context&&!pane.trashMode){const rows=pane.filteredProfiles();const active=rows.filter(r=>r.active);if(rows.length===1)pane.select(rows[0]);else if(active.length===1)pane.select(active[0]);}
             else if(action==="create-hidden"&&result.profile){pane.creatingHidden=false;pane.select(result.profile)}
-            else if(["edit","activate","disconnect","password","enterprise"].includes(action)&&result.profile?.id===pane.selected?.id)pane.select(result.profile,false)
+            else if(["edit","activate","disconnect","password","enterprise","wifi-security"].includes(action)&&result.profile?.id===pane.selected?.id)pane.select(result.profile,false)
             else if((action==="delete"&&result.id===pane.selected?.id)||(action==="trash"&&result.profile?.id===pane.selected?.id)){pane.selected=null;pane.clearDelete();pane.dirty=false}
         }
     }
@@ -105,12 +106,12 @@ Item {
         Row{
             width:parent.width;height:27;spacing:4
             ActionButton{objectName:"networkProfilesBack";width:(parent.width-8-34)/2;height:parent.height;accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;
-                label:pane.creatingHidden?"CANCEL HIDDEN NETWORK":(pane.dirty||enterpriseSettings.dirty)?"BACK / DISCARD DRAFT":"BACK";available:!pane.owner.busy&&!pane.pendingDelete;onTriggered:{
+                label:pane.creatingHidden?"CANCEL HIDDEN NETWORK":(pane.dirty||pane.securityDirty)?"BACK / DISCARD DRAFT":"BACK";available:!pane.owner.busy&&!pane.pendingDelete;onTriggered:{
                     if(pane.trashMode){pane.trashMode=false;pane.refresh()}else if(pane.creatingHidden){pane.creatingHidden=false}else if(pane.selected&&!pane.context){pane.selected=null;pane.dirty=false;pane.clearDelete()}else pane.leave()
                 }}
             ModeButton{objectName:"networkProfilesRefresh";width:(parent.width-8-34)/2;height:parent.height;textOnly:true;bordered:true;
-                labelText:(pane.dirty||enterpriseSettings.dirty)?"DISCARD / REFRESH":"REFRESH";interactive:!pane.owner.busy&&!pane.pendingDelete;onTriggered:pane.refresh()}
-            NetworkProfileTrashButton{objectName:"networkSavedProfileTrashMenu";width:34;height:parent.height;selected:pane.trashMode;available:!pane.owner.busy&&!pane.pendingDelete&&!pane.dirty&&!enterpriseSettings.dirty&&!pane.creatingHidden;Accessible.name:"Open recoverable network profile Trash";onClicked:{pane.trashMode=!pane.trashMode;pane.refresh()}}
+                labelText:(pane.dirty||pane.securityDirty)?"DISCARD / REFRESH":"REFRESH";interactive:!pane.owner.busy&&!pane.pendingDelete;onTriggered:pane.refresh()}
+            NetworkProfileTrashButton{objectName:"networkSavedProfileTrashMenu";width:34;height:parent.height;selected:pane.trashMode;available:!pane.owner.busy&&!pane.pendingDelete&&!pane.dirty&&!pane.securityDirty&&!pane.creatingHidden;Accessible.name:"Open recoverable network profile Trash";onClicked:{pane.trashMode=!pane.trashMode;pane.refresh()}}
         }
         ModeButton{
             objectName:"networkNewHiddenProfile";visible:pane.profileType==="wifi"&&!pane.context&&!pane.selected&&!pane.creatingHidden
@@ -191,12 +192,8 @@ Item {
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="security"
                     NetworkHashText{width:parent.width;text:"SECURITY // "+(pane.selected?.securityDetails?.keyManagement??pane.selected?.security??"UNAVAILABLE");font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
-                    NetworkEnterpriseSettings{id:enterpriseSettings;objectName:"networkEnterpriseSettings";width:parent.width;profile:pane.selected;owner:pane.owner;otherDraftDirty:pane.dirty}
-                    ModeButton{objectName:"networkProfilePassword";visible:pane.selected?.passwordEditable===true;width:parent.width;height:30;textOnly:true;bordered:true;
-                        labelText:pane.changingPassword?"CANCEL PASSWORD CHANGE":"REPLACE SAVED PASSWORD";interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty;onTriggered:pane.changingPassword=!pane.changingPassword}
-                    Loader{width:parent.width;height:item?.implicitHeight??0;active:pane.changingPassword&&pane.selected?.passwordEditable===true&&parent.visible
-                        sourceComponent:NetworkSavedPasswordPane{owner:pane.owner;profile:pane.selected;onSubmitRequested:secret=>pane.owner.replacePassword(pane.selected,secret)}
-                    }
+                    NetworkWifiSecuritySettings{id:wifiSecurity;objectName:"networkWifiSecuritySettings";width:parent.width;visible:pane.profileType==="wifi";profile:pane.selected;owner:pane.owner;otherDraftDirty:pane.dirty}
+                    NetworkEnterpriseSettings{id:enterpriseSettings;objectName:"networkEnterpriseSettings";width:parent.width;visible:pane.profileType!=="wifi"||wifiSecurity.eap;profile:pane.selected;owner:pane.owner;otherDraftDirty:pane.dirty;wifiSecurityTarget:pane.profileType==="wifi"?(wifiSecurity.mode||"none"):""}
                 }
                 NetworkDcbSettings{
                     id:dcbSettings;objectName:"networkDcbSettings";width:parent.width;visible:pane.currentTab==="dcb";record:pane.selected?.dcb??null;draft:pane.extraDraft.dcb??{}
@@ -224,21 +221,21 @@ Item {
                 }
                 ModeButton{objectName:"networkProfileConnect";visible:pane.selected?.type==="wifi"&&!pane.selected?.active;width:parent.width;height:30;textOnly:true;bordered:true;
                     labelText:pane.confirmActivate?"CONFIRM SWITCH TO THIS PROFILE":pane.activeTarget?.active?"SWITCH CONNECTION":"CONNECT SAVED PROFILE"
-                    interactive:!!pane.activeTarget&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty;opacity:interactive?1:.45
+                    interactive:!!pane.activeTarget&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty;opacity:interactive?1:.45
                     onTriggered:if(pane.activeTarget.active&&!pane.confirmActivate)pane.confirmActivate=true;else pane.owner.activate(pane.selected,pane.selectedDevice)}
                 ModeButton{objectName:"networkProfileDisconnect";visible:pane.selected?.type==="wifi"&&pane.selected?.active===true;width:parent.width;height:30;textOnly:true;bordered:true;
                     labelText:pane.confirmDisconnect?"CONFIRM DISCONNECT THIS PROFILE":"DISCONNECT SAVED PROFILE";
-                    interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty;opacity:interactive?1:.45
+                    interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty;opacity:interactive?1:.45
                     onTriggered:if(pane.confirmDisconnect)pane.owner.disconnect(pane.selected);else pane.confirmDisconnect=true}
                 Row{
                     width:parent.width;height:30;spacing:4
                     SaveButton{objectName:"networkProfileSave";width:32;height:30
                         saved:!pane.dirty&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.pendingSave&&pane.savedReceiptKey!==""&&pane.savedReceiptKey===pane.deleteKey(pane.selected)
-                        available:pane.dirty&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.pendingSave&&pane.draft()!==null&&!enterpriseSettings.dirty
+                        available:pane.dirty&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.pendingSave&&pane.draft()!==null&&!pane.securityDirty
                         Accessible.name:saved?"Saved profile":"Save profile";onSaveRequested:pane.save()}
-                    NetworkProfileTrashButton{objectName:"networkProfileTrash";width:32;height:30;available:!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty&&!pane.confirmDelete;onClicked:pane.owner.trash(pane.selected)}
+                    NetworkProfileTrashButton{objectName:"networkProfileTrash";width:32;height:30;available:!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty&&!pane.confirmDelete;onClicked:pane.owner.trash(pane.selected)}
                     BurnButton{id:gearBurn;receiptVisualLayer:gearReceipt;objectName:"networkProfileDelete";width:32;height:30
-                        available:!!pane.pendingDelete||!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty
+                        available:!!pane.pendingDelete||!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty
                         burnTargetKey:pane.pendingDelete?.key??pane.deleteKey(pane.selected);opacity:available?1:.45
                         Accessible.name:burnArmedState?"Confirm forget exact saved profile":"Forget saved profile"
                         onBurnCommitRequested:(key,token)=>pane.deleteClick(key,token)

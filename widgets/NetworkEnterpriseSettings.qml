@@ -10,9 +10,15 @@ Column {
     required property var profile
     required property var owner
     property bool otherDraftDirty:false
+    // External Wi-Fi security selector owns the mode; Ethernet keeps its
+    // existing 802.1X enable/disable control and exact transaction.
+    property string wifiSecurityTarget:""
+    readonly property bool wifiOuter:wifiSecurityTarget!==""
+    readonly property bool wifiEap:["wpa-eap","dynamic-wep"].includes(wifiSecurityTarget)
+    readonly property bool wifiModeChanged:wifiOuter&&wifiSecurityTarget!==profile?.securityDetails?.wifi?.mode
     readonly property var e:profile?.securityDetails?.enterprise??null
-    readonly property bool originalEnabled:e?.enabled===true
-    readonly property bool supported:e?.editable===true
+    readonly property bool originalEnabled:e?.enabled===true&&!wifiModeChanged
+    readonly property bool supported:wifiOuter?profile?.securityDetails?.wifi?.editable===true&&wifiEap:e?.editable===true
     readonly property bool ready:supported&&!owner.busy&&!owner.outcomeUnknown&&!otherDraftDirty
     property bool wanted:false
     property string method:""
@@ -32,14 +38,14 @@ Column {
     property bool fileOutputSeen:false
     property bool fileExitOk:false
     readonly property bool choosingFile:!!fileTarget
-    readonly property bool dirty:touched
+    readonly property bool dirty:touched&&(!wifiOuter||wifiEap)
     readonly property bool sameMethod:originalEnabled&&method===e?.method
     readonly property bool tunnel:["ttls","peap","fast"].includes(method)
     readonly property bool trust:method==="tls"||tunnel
     readonly property bool wifi:profile?.type==="wifi"
     readonly property var methods:[{id:"",label:"Select authentication"}].concat([
         {id:"md5",label:"MD5"},{id:"tls",label:"TLS"},{id:"pwd",label:"PWD"},{id:"fast",label:"FAST"},{id:"ttls",label:"Tunneled TLS (TTLS)"},{id:"peap",label:"Protected EAP (PEAP)"}
-    ].filter(m=>e?.availableMethods?.includes(m.id)))
+    ].filter(m=>(wifiSecurityTarget!=="wpa-eap"||m.id!=="md5")&&(e?.availableMethods?.includes(m.id)||wifiSecurityTarget==="dynamic-wep"&&m.id==="md5")))
     readonly property var innerRows:[{id:"",label:"Select inner authentication"}].concat((e?.phase2Options?.[method]?.auth??[]).map(v=>({id:"auth:"+v,label:v.toUpperCase()})),(e?.phase2Options?.[method]?.eap??[]).map(v=>({id:"eap:"+v,label:"EAP "+v.toUpperCase()})))
     spacing:5
     function cancelPicker(){fileTarget=null;fileReceipt=null;fileOutput="";fileDeadline.stop();if(filePicker.running)filePicker.running=false}
@@ -51,12 +57,13 @@ Column {
         onExited:(code,status)=>{if(root.choosingFile){root.fileExitOk=code===0&&status===0;root.fileExited=true;root.finishFile()}}}
     function clearSecrets(){password.text="";keyPassword.text="";reveal=false;confirmed=false}
     function reset(){
-        cancelPicker();wanted=originalEnabled;method=e?.method??"";inner=e?.phase2Auth?"auth:"+e.phase2Auth:e?.phase2Eap?"eap:"+e.phase2Eap:"";
+        cancelPicker();wanted=wifiOuter?wifiEap:originalEnabled;method=wifiModeChanged?"":e?.method??"";inner=e?.phase2Auth?"auth:"+e.phase2Auth:e?.phase2Eap?"eap:"+e.phase2Eap:"";
         systemCa=e?.systemCaCerts===true;fastMode=e?.fastProvisioning==="0"?"0":"2";replacement="";
         username.text=e?.identity??"";anonymous.text=e?.anonymousIdentity??"";domain.text=e?.domainSuffixMatch??"";exactDomain.text=e?.domainMatch??"";
-        ca.text="";cert.text="";key.text="";pac.text="";clearSecrets();touched=false;notice="";
+        ca.text="";cert.text="";key.text="";pac.text="";clearSecrets();touched=wifiOuter&&wifiEap&&wifiModeChanged;notice="";
     }
     onProfileChanged:Qt.callLater(reset)
+    onWifiSecurityTargetChanged:Qt.callLater(reset)
     onVisibleChanged:if(!visible){cancelPicker();clearSecrets()}
     Component.onDestruction:cancelPicker()
     Component.onCompleted:reset()
@@ -108,10 +115,10 @@ Column {
     function save(){
         const d=request();if(!d)return;
         if(needsConfirmation&&!confirmed){confirmed=true;return;}
-        if(owner.applyEnterprise(profile,d)){clearSecrets();notice="SECURITY CHANGE SUBMITTED // AWAITING EXACT PROFILE READBACK";}
+        if((wifiOuter?owner.applyWifiSecurity(profile,{mode:wifiSecurityTarget,enterprise:d,confirmReplace:wifiModeChanged}):owner.applyEnterprise(profile,d))){clearSecrets();notice="SECURITY CHANGE SUBMITTED // AWAITING EXACT PROFILE READBACK";}
     }
     NetworkHashText {width:parent.width;visible:!root.supported;text:root.e?.reason||"802.1X editing is not supported for this profile. Existing settings are preserved.";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap;textFormat:Text.PlainText}
-    Toggle {objectName:"networkEnterpriseMaster";width:parent.width;caption:"Use 802.1X security for this connection";checked:root.wanted;enabled:root.ready;onTriggered:{root.wanted=!root.wanted;root.clearSecrets();root.change()}}
+    Toggle {visible:!root.wifiOuter;objectName:"networkEnterpriseMaster";width:parent.width;caption:"Use 802.1X security for this connection";checked:root.wanted;enabled:root.ready;onTriggered:{root.wanted=!root.wanted;root.clearSecrets();root.change()}}
     Column {
         width:parent.width;visible:root.wanted;spacing:5
         Choice {objectName:"networkEnterpriseMethod";width:parent.width;caption:"AUTHENTICATION";rows:root.methods;value:root.method;onChosen:v=>root.chooseMethod(v)}
@@ -128,11 +135,11 @@ Column {
         Choice {objectName:"networkEnterpriseFast";width:parent.width;visible:root.method==="fast";caption:"FAST PROVISIONING";rows:[{id:"0",label:"Existing PAC file"},{id:"2",label:"Authenticated provisioning"}];value:root.fastMode;onChosen:v=>{root.fastMode=v;root.change()}}
         Field {id:pac;fileKind:"pac";objectName:"networkEnterpriseFastPac";width:parent.width;visible:root.method==="fast"&&root.fastMode==="0";caption:"PAC FILE // LOCAL PATH"+(root.sameMethod&&root.e?.pacConfigured?" (SAVED; BLANK KEEPS)":"");maxLength:4096}
     }
-    Choice {objectName:"networkEnterpriseReplacement";width:parent.width;visible:!root.wanted&&root.originalEnabled&&root.wifi;caption:"REPLACEMENT WI-FI SECURITY";rows:[{id:"",label:"Select security"},{id:"open",label:"Open (no security)"},{id:"owe",label:"Enhanced open (OWE)"},{id:"wpa-psk",label:"WPA Personal"},{id:"sae",label:"WPA3 Personal"}];value:root.replacement;onChosen:v=>{root.replacement=v;root.clearSecrets();root.change()}}
+    Choice {objectName:"networkEnterpriseReplacement";width:parent.width;visible:!root.wifiOuter&&!root.wanted&&root.originalEnabled&&root.wifi;caption:"REPLACEMENT WI-FI SECURITY";rows:[{id:"",label:"Select security"},{id:"open",label:"Open (no security)"},{id:"owe",label:"Enhanced open (OWE)"},{id:"wpa-psk",label:"WPA Personal"},{id:"sae",label:"WPA3 Personal"}];value:root.replacement;onChosen:v=>{root.replacement=v;root.clearSecrets();root.change()}}
     Field {id:password;objectName:"networkEnterprisePassword";width:parent.width;visible:(root.wanted&&root.method!==""&&root.method!=="tls")||(!root.wanted&&["wpa-psk","sae"].includes(root.replacement));caption:root.wanted&&root.sameMethod?"NEW PASSWORD (BLANK KEEPS SAVED)":"PASSWORD";secret:true;maxLength:1024}
     Toggle {objectName:"networkEnterpriseShowPassword";width:parent.width;visible:password.visible||keyPassword.visible;caption:"Show Password";checked:root.reveal;onTriggered:root.reveal=!root.reveal}
     NetworkHashText {width:parent.width;visible:root.otherDraftDirty||root.confirmed||root.dirty;text:root.otherDraftDirty?"Save other profile changes first.":root.confirmed?(root.wanted?"Confirm replacement of this Wi-Fi profile's current security.":"Confirm removing 802.1X security from this exact profile."):root.notice||"Security changes apply only when explicitly saved. No existing password is displayed.";font.pixelSize:10;color:root.confirmed?Colors.yellow:Colors.cyan;wrapMode:Text.Wrap}
-    ModeButton {objectName:"networkEnterpriseSave";width:parent.width;height:30;textOnly:true;bordered:true;visible:root.supported;labelText:root.confirmed?"CONFIRM SECURITY CHANGE":"SAVE 802.1X SECURITY";interactive:root.request()!==null;opacity:interactive?1:.45;onTriggered:root.save()}
+    ModeButton {objectName:"networkEnterpriseSave";width:parent.width;height:30;textOnly:true;bordered:true;visible:root.supported;labelText:root.confirmed?"CONFIRM SECURITY CHANGE":root.wifiOuter?"SAVE WI-FI SECURITY":"SAVE 802.1X SECURITY";interactive:root.request()!==null;opacity:interactive?1:.45;onTriggered:root.save()}
     ModeButton {objectName:"networkEnterpriseDiscard";width:parent.width;height:27;textOnly:true;bordered:true;visible:root.dirty;labelText:"DISCARD SECURITY DRAFT";interactive:!root.owner.busy;onTriggered:root.reset()}
     component Toggle:ModeButton {
         property string caption:""
@@ -160,7 +167,7 @@ Column {
         NetworkHashText{width:parent.width;text:f.caption;font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
         Row{width:parent.width;height:28;spacing:3
         Rectangle{width:parent.width-(f.fileKind?choose.width+3:0);height:28;color:Colors.black;border.width:1;border.color:input.activeFocus?Colors.magenta:Colors.rose
-            ApolloTextInput{id:input;objectName:f.objectName+"Input";anchors.fill:parent;anchors.margins:4;clip:true;color:Colors.white;font.pixelSize:11;enabled:root.ready;selectByMouse:!f.secret;maximumLength:f.maxLength;echoMode:f.secret&&!root.reveal?TextInput.Password:TextInput.Normal;inputMethodHints:f.secret?Qt.ImhHiddenText|Qt.ImhSensitiveData|Qt.ImhNoPredictiveText:Qt.ImhNone;Accessible.name:f.caption;onTextEdited:root.change()}
+            ApolloTextInput{id:input;objectName:f.objectName+"Input";anchors.fill:parent;anchors.margins:4;clip:true;color:Colors.white;font.pixelSize:11;enabled:root.ready;selectByMouse:!f.secret;maximumLength:f.maxLength;echoMode:f.secret&&!root.reveal?TextInput.Password:TextInput.Normal;passwordCharacter:"✦";passwordMaskDelay:0;inputMethodHints:f.secret?Qt.ImhHiddenText|Qt.ImhSensitiveData|Qt.ImhNoPredictiveText:Qt.ImhNone;Accessible.name:f.caption;onTextEdited:root.change()}
         }
         ModeButton{id:choose;objectName:f.objectName+"Choose";width:84;height:28;visible:!!f.fileKind;textOnly:true;bordered:true;labelText:root.fileTarget===f?"CHOOSING…":"CHOOSE FILE";labelFontSize:9;interactive:root.ready&&!root.choosingFile;opacity:interactive?1:.45;onTriggered:root.chooseFile(f,f.fileKind)}
         }

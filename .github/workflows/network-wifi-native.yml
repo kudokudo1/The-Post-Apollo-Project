@@ -7,6 +7,11 @@ on:
       - 'modules/NetworkReadPolicy.js'
       - 'widgets/NetworkW.qml'
       - 'widgets/NetworkWifiPasswordPane.qml'
+      - 'widgets/NetworkProfileTrashButton.qml'
+      - 'components/TrashRecycleGlyph.qml'
+      - 'modules/Trash.qml'
+      - 'tests/fixtures/NetworkControlIconsNative.qml'
+      - 'tests/network/check_network_control_icons.py'
       - 'widgets/NetworkSavedProfileOwner.qml'
       - 'widgets/NetworkSavedProfilePane.qml'
       - 'widgets/NetworkProfileTrashButton.qml'
@@ -31,7 +36,7 @@ jobs:
     timeout-minutes: 8
     strategy:
       matrix:
-        mode: [wifi, satellite, satellite-rhi, hash, hash-rhi, trash, trash-rhi]
+        mode: [wifi, satellite, satellite-rhi, hash, hash-rhi, trash, trash-rhi, controls, controls-rhi]
     steps:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
@@ -66,6 +71,8 @@ jobs:
           [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
           if [[ "$PA_WIFI_MODE" == hash* ]]; then
             source=NetworkHashTextNative.qml; marker=NETWORK_HASH
+          elif [[ "$PA_WIFI_MODE" == controls* ]]; then
+            source=NetworkControlIconsNative.qml; marker=NETWORK_CONTROL_ICONS
           elif [[ "$PA_WIFI_MODE" == trash* ]]; then
             source=NetworkProfileTrashNative.qml; marker=NETWORK_PROFILE_TRASH_NATIVE
           elif [ "$PA_WIFI_MODE" != wifi ]; then
@@ -76,10 +83,11 @@ jobs:
           cp "tests/fixtures/$source" "$fixture"
           backend=software; expect_rhi=0
           if [[ "$PA_WIFI_MODE" == *-rhi ]]; then backend=rhi; expect_rhi=1;fi
-          env POST_APOLLO_NETWORK_POLL_PAUSED=1 HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/network-wifi-previews" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND="$backend" PA_EXPECT_RHI="$expect_rhi" LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 60s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
+          env POST_APOLLO_NETWORK_POLL_PAUSED=1 HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/network-wifi-previews" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND="$backend" PA_EXPECT_RHI="$expect_rhi" PA_EXPECT_FIXED=1 LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 60s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
           grep -q "${marker}_PASS" "$work/log"
           ! grep -q "${marker}_FAIL" "$work/log"
           if [[ "$PA_WIFI_MODE" == satellite* ]]; then /usr/bin/python3 -B tests/network/check_connect_satellite_pulse.py "$PWD/network-wifi-previews";fi
+          if [[ "$PA_WIFI_MODE" == controls* ]]; then /usr/bin/python3 -B tests/network/check_network_control_icons.py "$PWD/network-wifi-previews";fi
           ! grep -q -e 'fixture-correct' -e 'fixture-wrong' -e 'synthetic-only' "$work/log"
       - uses: actions/upload-artifact@v4
         if: always()

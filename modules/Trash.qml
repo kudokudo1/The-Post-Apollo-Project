@@ -1822,7 +1822,7 @@ PanelWindow {
             // interaction state, instead of painting a detached silhouette.
             contentGlowSource: trashGlyph
 
-            Text {
+            TrashRecycleGlyph {
                 id: trashGlyph
                 anchors.centerIn: parent
                 // Text-presentation variation keeps the glyph monochrome.

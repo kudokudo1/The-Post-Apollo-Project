@@ -350,10 +350,17 @@ PanelWindow {
                                 label:root.wifiActions?.hardwareEnabled?(redAction?"OFF":"ON"):"BLOCKED"
                                 Accessible.name:root.wifiActions?.radioEnabled?"Turn Wi-Fi off":"Turn Wi-Fi on"
                                 available:root.wifiActions?.radioAvailable===true;unavailableOpacity:.45
-                                contentGlowSource:radioArtwork
-                                Row{id:radioArtwork;anchors.centerIn:parent;spacing:4
+                                // The whole glyph/legend row owns exactly one rendered source, not an independent sampled copy.
+                                contentGlowEnabled:false;contentGlowSource:null
+                                Row{id:radioArtwork;objectName:"networkWifiRadioArtwork";anchors.centerIn:parent;spacing:4
+                                    layer.enabled:visible&&Window.window!==null&&GraphicsInfo.api!==GraphicsInfo.Software
+                                    layer.effect:DropShadow{
+                                        horizontalOffset:0;verticalOffset:0;transparentBorder:true
+                                        radius:radio.contentGlowRadius;samples:radio.contentGlowSamples
+                                        color:Qt.rgba(radio.contentGlowColor.r,radio.contentGlowColor.g,radio.contentGlowColor.b,radio.contentGlowColor.a*radio.effectiveContentGlowOpacity)
+                                    }
                                     GohuText{objectName:"networkWifiPowerGlyph";visible:root.wifiActions?.hardwareEnabled===true;text:"⏻";font.pixelSize:20;color:radio.foregroundColor}
-                                    GohuText{anchors.verticalCenter:parent.verticalCenter;text:radio.label;font.pixelSize:9;color:radio.foregroundColor}
+                                    GohuText{objectName:"networkWifiRadioLegend";anchors.verticalCenter:parent.verticalCenter;text:radio.label;font.pixelSize:9;color:radio.foregroundColor}
                                 }
                                 onTriggered:{root.actionNotice="";root.wifiActions.requestRadio(!root.wifiActions.radioEnabled)}
                             }

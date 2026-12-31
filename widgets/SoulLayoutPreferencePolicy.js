@@ -8,7 +8,7 @@ var priorPanes=legacyPanes.concat(["7"])
 var panes=priorPanes.concat(["8"])
 var pane7Weight=200
 var pane8Weight=160
-var tools=["settings","pen","view","help","artboard","workspace"]
+var tools=["settings","pen","view","help","artboard","selection","workspace"]
 var keys=["version","placements","visibility","extents","panePlacements","paneVisibility","paneWeights","paneExtents","paneModes","scrollbarModes","hideSingleTab","autoHideTabs","pane6ListScrollbarMode"]
 function exact(o,names){
     return !!o&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).length===names.length&&names.every(k=>Object.prototype.hasOwnProperty.call(o,k))

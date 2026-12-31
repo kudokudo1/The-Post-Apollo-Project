@@ -64,7 +64,7 @@ else:
 assert window.restoreLegacyBack();QTest.qWait(100)
 record=json.loads(window.property("currentLayout"))
 assert record["placements"]["upper-2"]==["help"]
-assert record["placements"]["upper-1"]==["artboard","settings","pen"]
+assert record["placements"]["upper-1"]==["artboard","selection","settings","pen","view"]
 try:
     find("soulRailTool_back")
 except AssertionError:

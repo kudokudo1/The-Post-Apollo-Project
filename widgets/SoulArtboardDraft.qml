@@ -10,6 +10,7 @@ import "SoulRgbaTilePolicy.js" as RgbaTile
 import "../components"
 import "SoulRegionPolicy.js" as Region
 import "SoulSparseRegionPolicy.js" as Sparse
+import "SoulSelectionMenuPolicy.js" as SelectionMenu
 import "SoulBlendPolicy.js" as Blend
 import "SoulFolderPolicy.js" as Folders
 import "SoulTextPolicy.js" as TextPolicy
@@ -256,6 +257,45 @@ QtObject{
         return maskReceipt(result,regionOperation,q.baseRuns);
     }
     function acceptTiledWand(result,witness){const b=selectedBoard,l=selectedLayer(b);if(!b||!l||!witness||witness.boardId!==b.id||witness.layerId!==l.id||witness.signature!==regionSignature(b)||witness.w!==boardWidth(b)||witness.h!==boardHeight(b))return false;if(!result.ok){notice=result.reason;return false;}wandWitness=Object.assign({},witness,{tiled:true});return maskReceipt(result,witness.operation,witness.baseRuns??[]);}
+    function selectionMenuReason(action){
+        const b=selectedBoard,l=selectedLayer(b),r=activeRegion;
+        if(action==="highlight")return "";
+        if(!b||!l)return "SELECT A LAYER FIRST";
+        if(pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||pendingPrint||transformDraft)return "FINISH CURRENT EDIT";
+        if(action==="all"||action==="inverse"){
+            if(boardWidth(b)*boardHeight(b)>Sparse.MAX_SELECTED_PIXELS||boardHeight(b)>Sparse.MAX_RUNS)return "SELECTION PAGE LIMIT";
+            if(action==="inverse"&&!r)return "SELECT PIXELS FIRST";
+            return "";
+        }
+        if(action==="deselect")return r?"":"NO ACTIVE SELECTION";
+        if(action==="opacity"||action==="brightness")return "LAYER SAMPLE NOT AVAILABLE YET";
+        if(!r?.runs?.length)return "SELECT PIXELS FIRST";
+        if(action==="expand"||action==="contract")return "";
+        if(action==="transform"||action==="mesh")return clipboardCaptureFailure("transform");
+        if(action==="border"){
+            if(maskEditing)return "RETURN TO ARTWORK";
+            if(Adjustment.isLayer(l)||vectorLayer(l)||printMark())return "SELECT A PAINTABLE RGB OR COVERAGE LAYER";
+            if(!Folders.visible(b,l)||Folders.locked(b,l))return "LAYER HIDDEN OR LOCKED";
+            return "";
+        }
+        return "UNKNOWN SELECTION COMMAND";
+    }
+    function selectionMenuMask(action){
+        const reason=selectionMenuReason(action);if(reason){notice=reason;return false;}
+        const b=selectedBoard,w=boardWidth(b),h=boardHeight(b),r=activeRegion;
+        cancelRegionScratch();
+        if(action==="deselect")return clearRegion();
+        const result=action==="all"?SelectionMenu.all(w,h):action==="inverse"?SelectionMenu.inverse(w,h,r.runs):
+            SelectionMenu.step(w,h,r.runs,action==="expand");
+        return maskReceipt(result,"replace",[]);
+    }
+    function drawSelectionBorder(color,opacity,erase=false){
+        const reason=selectionMenuReason("border");if(reason){notice=reason;return false;}
+        if(!/^#[0-9a-fA-F]{6}$/.test(color)||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;
+        const b=selectedBoard,r=activeRegion,result=SelectionMenu.border(boardWidth(b),boardHeight(b),r.runs);
+        if(!result.ok){notice=result.reason;return false;}
+        return commitRegion(result.runs,erase?{kind:"erase",opacity}:{kind:"solid",color:color.toLowerCase(),opacity});
+    }
     function wholeMask(b){const w=boardWidth(b),h=boardHeight(b);if(!validRegionDimensions(w,h)||w*h>16777216||h>32768)return null;return Array.from({length:h},(_,y)=>({x:0,y:y,w:w}));}
     function commitRegion(runs,paint){
         if(maskEditing){notice="MASK EDITING // USE A DRAWING BRUSH OR RETURN TO ARTWORK";return false;}
@@ -904,19 +944,24 @@ QtObject{
         const histories=copy(strokeHistories),h=histories[b.id]??{undo:[],redo:[]};entry.sequence=++editSequence;h.undo=h.undo.concat([entry]).slice(-64);h.redo=[];
         while(h.undo.length>1&&JSON.stringify(h.undo).length>2097152)h.undo.shift();histories[b.id]=h;strokeHistories=histories;clearRegionRedos(b.id);cancelRegionScratch();notice="LAYER DELETED // UNDO AVAILABLE";return true;
     }
-    function clipboardCaptureReceipt(action){
-        if(maskEditing){notice="RETURN TO ARTWORK BEFORE CLIPBOARD OR TRANSFORM";return null;}
+    function clipboardCaptureFailure(action){
+        if(maskEditing){return "RETURN TO ARTWORK BEFORE CLIPBOARD OR TRANSFORM";}
         const b=selectedBoard,l=selectedLayer(b),region=activeRegion;
-        if(RgbaTile.mark(l)&&action!=="copy"){notice="TILED RASTER // CUT AND TRANSFORM NOT YET SUPPORTED";return null;}
-        if(!["copy","cut","transform"].includes(action)||!b||!l||!region?.bounds||!region.runs.length){notice="SELECT ARTWORK FIRST";return null;}
-        if(!Folders.visible(b,l)){notice="SHOW ACTIVE LAYER FIRST";return null;}
-        if(action==="transform"&&layerLinked(b,l)){notice="LINKED LAYERS // WHOLE-LAYER MOVE ONLY; UNLINK TO TRANSFORM REGION";return null;}
-        if(action!=="copy"&&l.protectAlpha){notice="PROTECT ALPHA // CUT/TRANSFORM REFUSED";return null;}
-        if(action!=="copy"&&coverageLayer(l)){notice="COVERAGE TRANSFORM/CUT NOT YET SUPPORTED";return null;}
-        if(action!=="copy"&&vectorLayer(l)){notice="PIXEL CUT/TRANSFORM REQUIRES RASTER OR ARTWORK LAYER";return null;}
-        if(action!=="copy"&&Folders.locked(b,l)){notice="LAYER OR FOLDER LOCKED";return null;}
+        if(RgbaTile.mark(l)&&action!=="copy"){return "TILED RASTER // CUT AND TRANSFORM NOT YET SUPPORTED";}
+        if(!["copy","cut","transform"].includes(action)||!b||!l||!region?.bounds||!region.runs.length){return "SELECT ARTWORK FIRST";}
+        if(!Folders.visible(b,l)){return "SHOW ACTIVE LAYER FIRST";}
+        if(action==="transform"&&layerLinked(b,l)){return "LINKED LAYERS // WHOLE-LAYER MOVE ONLY; UNLINK TO TRANSFORM REGION";}
+        if(action!=="copy"&&l.protectAlpha){return "PROTECT ALPHA // CUT/TRANSFORM REFUSED";}
+        if(action!=="copy"&&coverageLayer(l)){return "COVERAGE TRANSFORM/CUT NOT YET SUPPORTED";}
+        if(action!=="copy"&&vectorLayer(l)){return "PIXEL CUT/TRANSFORM REQUIRES RASTER OR ARTWORK LAYER";}
+        if(action!=="copy"&&Folders.locked(b,l)){return "LAYER OR FOLDER LOCKED";}
         const bounds=region.bounds;
-        if(bounds.w>512||bounds.h>512||bounds.w*bounds.h>262144){notice="CLIPBOARD PATCH LIMIT // 512×512 SELECTION BOUNDS";return null;}
+        if(bounds.w>512||bounds.h>512||bounds.w*bounds.h>262144){return "CLIPBOARD PATCH LIMIT // 512×512 SELECTION BOUNDS";}
+        return "";
+    }
+    function clipboardCaptureReceipt(action){
+        const reason=clipboardCaptureFailure(action);if(reason){notice=reason;return null;}
+        const b=selectedBoard,l=selectedLayer(b),region=activeRegion,bounds=region.bounds;
         return {action:action,boardId:b.id,layerId:l.id,signature:regionSignature(b),width:boardWidth(b),height:boardHeight(b),
             selectionSignature:JSON.stringify(region),bounds:copy(bounds),runs:copy(region.runs)};
     }

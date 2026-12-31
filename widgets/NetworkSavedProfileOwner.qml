@@ -43,6 +43,7 @@ Item {
     function readType(type){return submit({action:"read-type",type:type})}
     function controllerMember(parent,operation,draft,member){if(!parent||!draft)return false;const r={action:"controller-member",owner:parent.owner,path:parent.path,id:parent.id,version:parent.version,operation:operation,draft:draft};if(operation!=="add"){if(!member)return false;r.member={owner:member.owner,path:member.path,id:member.id,version:member.version}}return submit(r);}
     function read(type){return submit({action:"list",type:type})}
+    function readTeamConfig(row){return !!row&&submit({action:"read-team-config",owner:row.owner,path:row.path,id:row.id,version:row.version})}
     function readProxy(row){return !!row&&submit({action:"read-proxy",owner:row.owner,path:row.path,id:row.id,version:row.version})}
     function edit(row,draft){return submit({action:"edit",owner:row.owner,path:row.path,id:row.id,version:row.version,draft:draft})}
     function replacePassword(row,password){return submit({action:"password",owner:row.owner,path:row.path,id:row.id,version:row.version,password:password})}
@@ -64,6 +65,7 @@ Item {
             &&(!["enterprise","wifi-security"].includes(request.action)||(result.profile?.id===request.id&&result.profile?.owner===request.owner&&result.profile?.path===request.path&&typeof result.profile?.version==="string"&&result.profile.version!==request.version))
             &&(!["trash","restore"].includes(request.action)||(result.profile?.id===request.id&&result.profile?.owner===request.owner&&result.profile?.path===request.path&&typeof result.profile?.version==="string"&&(result.profile.version!==request.version||request.action==="restore"&&result.reconciled===true)&&(request.action==="trash"?result.profile.trashState==="TRASHED":!result.profile.trashState)))
             &&(request.action!=="burn-trashed"||result.id===request.id)
+            &&(request.action!=="read-team-config"||(result.teamConfig?.id===request.id&&result.teamConfig?.owner===request.owner&&result.teamConfig?.path===request.path&&result.teamConfig?.version===request.version&&typeof result.teamConfig.raw==="string"))
             &&(request.action!=="controller-member"||(result.profile?.id===request.id&&result.profile.owner===request.owner&&result.profile.path===request.path&&result.profile.version===request.version&&Array.isArray(result.profile.members)&&!!result.member?.id))
         notice=typeof result?.notice==="string"?result.notice:(ok?"SAVED PROFILES LOADED":"OUTCOME UNKNOWN // REFRESH")
         if(ok&&request.action==="list"&&Array.isArray(result.profiles)){
@@ -72,7 +74,7 @@ Item {
             trashedProfiles=result.trashedProfiles;trashMissingCount=result.trashMissingCount??0;ownerToken=result.owner??"";outcomeUnknown=false
         }else if(request.action==="read-type"){
             // Passive inventory must not affect an existing mutation receipt or cache.
-        }else if(ok&&request.action==="read-proxy"){
+        }else if(ok&&["read-proxy","read-team-config"].includes(request.action)){
             outcomeUnknown=false // source is a transient explicit result, never cached in profiles
         }else if(ok&&request.action==="create-hidden"&&typeof result.profile?.id==="string"){
             profiles=profiles.concat([result.profile])

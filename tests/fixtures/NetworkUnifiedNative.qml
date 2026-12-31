@@ -147,7 +147,7 @@ ShellRoot{
         if(h.step===16){
             const k=h.virtualModes[h.virtualIndex],d=h.get("networkExtraDevice_0"),p=h.get("networkExtraProfile_0");
             if(window.selectedMode!==k||d?.text!=="fixture-"+k+" // OBSERVED"||p?.text!=="Saved "+k+" // "+k.toUpperCase()+" // SAVED")return;
-            if(!h.check(h.extraReads===5+h.virtualIndex&&!h.get("networkSavedProfiles").visible,"exact passive virtual inventory "+k))return;
+            if(!h.check(h.extraReads===5+h.virtualIndex&&h.get("networkSavedProfiles").visible===["bridge","team"].includes(k),"exact virtual inventory and applicable editor availability "+k))return;
             if(++h.virtualIndex<h.virtualModes.length){h.step=15;return;}
             h.capture("network-wireguard",17);return;
         }

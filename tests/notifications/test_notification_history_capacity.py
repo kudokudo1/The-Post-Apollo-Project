@@ -79,7 +79,10 @@ const asModel = (arr) => ({
   get(i) { return this.data[i]; },
   remove(i, n) { this.data.splice(i, n === undefined ? 1 : n); },
   clear() { this.data = []; },
-  append(entry) { this.data.push(entry); }
+  append(entry) { this.data.push(entry); },
+  insert(i,entry) {this.data.splice(i,0,entry);},
+  move(from,to,n) {this.data.splice(to,0,...this.data.splice(from,n));},
+  setProperty(i,key,value) {this.data[i][key]=value;}
 });
 const retained = asModel(Array.from({length: 1350}, (_, i) => ({id:String(i)})));
 const RollingPolicy={};vm.runInNewContext(fs.readFileSync(process.argv[3],"utf8").replace(/^\s*\.pragma library\s*$/m,""),RollingPolicy);
@@ -136,12 +139,14 @@ const instrumented = {
 const rendered = asModel([]);
 const WeatherPresentation={};vm.runInNewContext(fs.readFileSync(process.argv[4],"utf8").replace(/^\s*\.pragma library\s*$/m,""),WeatherPresentation);
 const HistoryProjection={};vm.runInNewContext(fs.readFileSync(process.argv[5],"utf8").replace(/^\s*\.pragma library\s*$/m,""),HistoryProjection);
-const projected = {WeatherPresentation,HistoryProjection,
+const SystemPresentation={};vm.runInNewContext(fs.readFileSync(process.argv[6],"utf8").replace(/^\s*\.pragma library\s*$/m,""),SystemPresentation);
+const projected = {WeatherPresentation,HistoryProjection,SystemPresentation,
+  historyList:{contentY:0,originY:0,moving:false,forceLayout(){},positionViewAtBeginning(){}},scrollBarArea:{pointerInteractionActive:false},ListView:{Beginning:0},listKeyboardSelectionActive:false,
   Math, Number, JSON, Date, Array, String, console,
   bgLagProbeEnabled:false, filteredNotifications:rendered,
   filteredRows:[], filterScanRows:[], filterScanIndex:0,
   filterBuildInProgress:false, filterVisibleTarget:0,
-  filterPageSize:100, activeFilter:'all',searchQuery:'',renderedFilterScope:'',sameScopeScan:false,pendingHistoryRows:null,scanRevision:-1,
+  filterPageSize:100, filterRequestedCapacity:100, activeFilter:'all',searchQuery:'',renderedFilterScope:'',sameScopeScan:false,pendingHistoryRows:null,scanRevision:-1,
   filteredScanTimer:{ start(){}, stop(){} },
   filteredRenderTimer:{ start(){}, stop(){} },
   NotificationsService:{notifications:instrumented,notificationsRevision:1},
@@ -153,7 +158,7 @@ const projected = {WeatherPresentation,HistoryProjection,
 };
 projected.root = projected;
 vm.runInNewContext(['rebuildFilteredNotifications','scanFilteredNotificationsChunk',
-  'appendNextFilteredPage','appendFilteredPageBatch']
+  'appendNextFilteredPage','appendFilteredPageBatch','commitPendingHistoryProjection']
   .map(n => extract(hub, n)).join('\n'), projected);
 projected.rebuildFilteredNotifications();
 let chunks = 0;
@@ -173,13 +178,24 @@ while (rendered.count < projected.filterVisibleTarget) {
   assert(rendered.count - before <= 24, 'bounded render batches');
 }
 assert.strictEqual(rendered.count, 100);
+assert.strictEqual(projected.filterRequestedCapacity,100);
 assert.strictEqual(rendered.get(0).notificationId, '1249', 'newest first');
 projected.appendNextFilteredPage();
 while (rendered.count < projected.filterVisibleTarget)
   projected.appendFilteredPageBatch();
 assert.strictEqual(rendered.count, 200);
+assert.strictEqual(projected.filterRequestedCapacity,200);
 assert.strictEqual(projected.filteredRows.length, 1250);
+// The explicitly requested 200-card budget must survive a partial result
+// set and automatically admit further same-scope deliveries without More.
+const all=history.data.slice();
+function refreshWith(n){history.data=all.slice(0,n);projected.NotificationsService.notificationsRevision++;projected.rebuildFilteredNotifications();while(projected.filterBuildInProgress)projected.scanFilteredNotificationsChunk();}
+refreshWith(150);assert.strictEqual(rendered.count,150);assert.strictEqual(projected.filterRequestedCapacity,200);
+refreshWith(175);assert.strictEqual(rendered.count,175);assert.strictEqual(projected.filterRequestedCapacity,200);
+refreshWith(250);assert.strictEqual(rendered.count,200);assert.strictEqual(projected.filterRequestedCapacity,200);
+// An actual new query intentionally resets the requested page budget.
+projected.searchQuery='other';projected.rebuildFilteredNotifications();while(projected.filterBuildInProgress)projected.scanFilteredNotificationsChunk();while(rendered.count<projected.filterVisibleTarget)projected.appendFilteredPageBatch();assert.strictEqual(rendered.count,100);assert.strictEqual(projected.filterRequestedCapacity,100);
 console.log('Synthetic 1250-item scan / 100-item paging / capacity persistence: PASS');
 """
-subprocess.run(["node", "-e", NODE, str(SERVICE), str(HUB),str(SERVICE.with_name("NotificationRollingPolicy.js")),str(SERVICE.with_name("WeatherNotificationPresentation.js")),str(SERVICE.with_name("NotificationHistoryProjection.js"))], check=True)
+subprocess.run(["node", "-e", NODE, str(SERVICE), str(HUB),str(SERVICE.with_name("NotificationRollingPolicy.js")),str(SERVICE.with_name("WeatherNotificationPresentation.js")),str(SERVICE.with_name("NotificationHistoryProjection.js")),str(SERVICE.with_name("SystemNotificationPresentation.js"))], check=True)
 print("Notifications history capacity and paging contracts: PASS")

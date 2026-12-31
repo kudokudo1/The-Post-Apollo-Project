@@ -9,11 +9,17 @@ ShellRoot {
  property int saves:0
  property int deletes:0
  property int lists:0
+ property int hiddenCreates:0
+ property bool secretWitness:false
  property var profile:({id:"01000000-0000-4000-8000-000000000001",version:"42",owner:":1.23",path:"/org/freedesktop/NetworkManager/Settings/23",name:"Synthetic Wi-Fi",type:"wifi",ssid:"Fictional",security:"wpa-psk",active:false,hidden:true,autoconnect:true,priority:0,ipv4:{method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false,editable:true},ipv6:{method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false,editable:true}})
  QtObject{
  id:fixture
  function submit(r,done){
- if(r.action==="list"){h.lists++;done({ok:true,profiles:h.profile?[h.profile]:[]});return}
+ if(r.action==="list"){h.lists++;done({ok:true,profiles:h.profile?[h.profile]:[],owner:":1.23",devices:[{path:"/org/freedesktop/NetworkManager/Devices/7",name:"fixture",ready:true,active:true}]});return}
+ if(r.action==="create-hidden"){
+ h.hiddenCreates++;h.secretWitness=r.password==="fixture-correct"&&r.ssid==="Hidden fixture"&&r.security==="wpa-psk"&&r.connect===true&&r.owner===":1.23"&&r.device==="/org/freedesktop/NetworkManager/Devices/7";
+ h.profile={id:"02000000-0000-4000-8000-000000000002",version:"1",owner:":1.23",path:"/org/freedesktop/NetworkManager/Settings/42",name:"Hidden fixture",type:"wifi",ssid:"Hidden fixture",security:"wpa-psk",active:true,hidden:true,autoconnect:true,priority:0,ipv4:{method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false,editable:true},ipv6:{method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false,editable:true}};
+ done({ok:true,profile:h.profile,notice:"CONNECTED // NETWORKMANAGER READBACK"});return}
  if(r.action==="edit"){
  if(r.id!==h.profile.id||r.version!==h.profile.version||r.owner!==h.profile.owner||r.path!==h.profile.path){done({ok:false,notice:"STALE"});return}
  h.saves++;h.profile=Object.assign({},h.profile,r.draft,{version:"43"});done({ok:true,notice:"SAVED PROFILE",profile:h.profile});return}
@@ -53,6 +59,15 @@ ShellRoot {
  if(h.phase===3){if(!h.check(h.click(h.get("networkProfileSave"))&&h.saves===1&&!h.profile.autoconnect&&h.profile.version==="43","exact versioned save receipt"))return;h.reveal(h.get("networkProfileDelete"));h.phase++;return}
  if(h.phase===4){if(!h.check(h.click(h.get("networkProfileDelete"))&&h.deletes===0,"first delete only confirms"))return;h.phase++;return}
  if(h.phase===5){if(!h.check(h.get("networkProfileDelete").labelText.includes("CONFIRM")&&h.click(h.get("networkProfileDelete"))&&h.deletes===1&&!h.profile,"second deliberate delete settles exact ID"))return;h.phase++;return}
- if(h.phase===6){if(!h.check(!h.get("networkProfileEditor")&&h.click(h.get("networkProfilesBack"))&&!window.savedProfilesMode,"back to native observed list"))return;console.info("NETWORK_PROFILE_NATIVE_PASS");Qt.quit()}
+ if(h.phase===6){if(!h.check(!h.get("networkProfileEditor")&&h.click(h.get("networkNewHiddenProfile")),"new hidden network after delete"))return;h.phase++;return}
+ if(h.phase===7){
+ const ssid=h.get("networkHiddenSsid"),password=h.get("networkHiddenPassword");if(!ssid||!password)return;
+ ssid.forceActiveFocus();ssid.insert(0,"Hidden fixture");password.forceActiveFocus();password.insert(0,"fixture-correct");
+ if(!h.check(password.echoMode===TextInput.Password&&h.get("networkHiddenConnect").interactive,"native hidden password masked"))return;
+ const scroll=h.get("networkHiddenScroll"),button=h.get("networkHiddenConnect"),pt=button.mapToItem(scroll.contentItem,0,0);scroll.contentY=Math.max(0,Math.min(scroll.contentHeight-scroll.height,pt.y-scroll.height/2));h.phase++;return}
+ if(h.phase===8){if(!h.check(h.click(h.get("networkHiddenConnect"))&&h.hiddenCreates===0&&h.get("networkHiddenConnect").labelText.includes("CONFIRM"),"active device switch requires explicit second click"))return;h.phase++;return}
+ if(h.phase===9){if(!h.check(h.click(h.get("networkHiddenConnect"))&&h.hiddenCreates===1&&h.secretWitness&&h.profile.active,"exact hidden profile credential and activation receipt"))return;h.phase++;return}
+ if(h.phase===10){if(!h.check(!h.get("networkHiddenPassword")&&h.click(h.get("networkProfilesBack")),"credential pane retired after save"))return;h.phase++;return}
+ if(h.phase===11){if(!h.check(h.click(h.get("networkProfilesBack"))&&!window.savedProfilesMode,"back to native observed list"))return;console.info("NETWORK_PROFILE_NATIVE_PASS");Qt.quit()}
  }}
 }

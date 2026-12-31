@@ -4,6 +4,8 @@ import json
 import re
 import sys
 import unicodedata
+import uuid
+import time
 from gi.repository import Gio, GLib
 import gi
 gi.require_version("NM", "1.0")
@@ -117,8 +119,12 @@ def edit_ip(settings, name, draft, family):
     group["ignore-auto-dns"]=GLib.Variant("b",draft["ignoreAutoDns"])
 
 def compile_edit(settings,draft):
-    require(isinstance(draft,dict) and set(draft)<={"autoconnect","priority","ipv4","ipv6"} and bool(draft),"INVALID PROFILE DRAFT")
+    require(isinstance(draft,dict) and set(draft)<={"name","autoconnect","priority","ipv4","ipv6"} and bool(draft),"INVALID PROFILE DRAFT")
     c=settings["connection"]
+    if "name" in draft:
+        name=draft["name"]
+        require(type(name) is str and name.strip() and len(name)<=128 and label(name)==name,"INVALID PROFILE NAME")
+        c["id"]=GLib.Variant("s",name)
     if "autoconnect" in draft:
         require(type(draft["autoconnect"]) is bool,"INVALID AUTOCONNECT")
         c["autoconnect"]=GLib.Variant("b",draft["autoconnect"])
@@ -135,6 +141,39 @@ def compile_edit(settings,draft):
         raise Refused("NETWORKMANAGER VALIDATION REFUSED")
     return variant
 
+def hidden_profile(request):
+    ssid=request["ssid"]
+    security=request["security"]
+    password=request["password"]
+    require(type(ssid) is str and 1<=len(ssid.encode("utf-8"))<=32 and not any(unicodedata.category(c) in {"Cc","Cf"} for c in ssid),"SSID MUST BE 1–32 UTF-8 BYTES")
+    require(security in {"open","wpa-psk","sae","owe"} and type(password) is str,"UNSUPPORTED HIDDEN SECURITY")
+    if security=="wpa-psk":
+        require((8<=len(password)<=63 and all(32<=ord(c)<=126 for c in password)) or bool(re.fullmatch(r"[0-9a-fA-F]{64}",password)),"WPA2 PASSWORD MUST BE 8–63 ASCII CHARACTERS OR 64 HEX")
+    elif security=="sae":
+        require(1<=len(password.encode("utf-8"))<=256 and not any(unicodedata.category(c) in {"Cc"} for c in password),"INVALID WPA3 PASSWORD")
+    else:
+        require(password=="","PASSWORD NOT USED FOR THIS SECURITY")
+    identifier=str(uuid.uuid4())
+    groups={"connection":{"id":GLib.Variant("s",ssid),"uuid":GLib.Variant("s",identifier),"type":GLib.Variant("s","802-11-wireless"),"autoconnect":GLib.Variant("b",request["connect"])},
+            "802-11-wireless":{"ssid":GLib.Variant("ay",ssid.encode("utf-8")),"mode":GLib.Variant("s","infrastructure"),"hidden":GLib.Variant("b",True)},
+            "ipv4":{"method":GLib.Variant("s","auto")},"ipv6":{"method":GLib.Variant("s","auto")}}
+    if security!="open":
+        groups["802-11-wireless-security"]={"key-mgmt":GLib.Variant("s",security)}
+        if security in {"wpa-psk","sae"}:groups["802-11-wireless-security"]["psk"]=GLib.Variant("s",password)
+    variant=encode(groups)
+    try:
+        connection=NM.SimpleConnection.new_from_dbus(variant)
+        require(connection.verify() and connection.verify_secrets(),"NETWORKMANAGER REJECTED HIDDEN PROFILE")
+    except GLib.Error:
+        raise Refused("NETWORKMANAGER REJECTED HIDDEN PROFILE")
+    return identifier,variant
+
+def check_device(backend,request):
+    devices=backend.devices()
+    require(request["owner"]==backend.owner and any(row["path"]==request["device"] and row["ready"] for row in devices),"WI-FI ADAPTER CHANGED, DISABLED OR UNAVAILABLE // REFRESH")
+    return request["device"]
+
+
 class Native:
     def __init__(self):
         self.bus=Gio.bus_get_sync(Gio.BusType.SYSTEM,None)
@@ -149,6 +188,38 @@ class Native:
         rows=self.call(ROOT+"/Settings",SETTINGS,"ListConnections",None,"(ao)").unpack()[0]
         require(len(rows)<=MAX_ROWS,"PROFILE LIMIT EXCEEDED // USE ADVANCED EDITOR")
         return rows
+    def devices(self):
+        radio=self.prop(ROOT,NM_NAME,"WirelessEnabled") and self.prop(ROOT,NM_NAME,"WirelessHardwareEnabled")
+        paths=self.call(ROOT,NM_NAME,"GetDevices",None,"(ao)").unpack()[0]
+        require(len(paths)<=64,"DEVICE INVENTORY LIMIT EXCEEDED")
+        rows=[]
+        for path in paths:
+            iface=NM_NAME+".Device"
+            if self.prop(path,iface,"DeviceType")!=2:continue
+            rows.append({"path":path,"name":label(self.prop(path,iface,"Interface")),
+                         "ready":bool(radio and self.prop(path,iface,"Managed")),
+                         "active":self.prop(path,iface,"ActiveConnection")!="/"})
+        return rows
+    def add(self,settings):
+        args=GLib.Variant.new_tuple(settings,GLib.Variant("u",33),GLib.Variant("a{sv}",{}))
+        return self.call(ROOT+"/Settings",SETTINGS,"AddConnection2",args,"(oa{sv})",20000).unpack()[0]
+    def add_activate(self,settings,device):
+        args=GLib.Variant.new_tuple(settings,GLib.Variant("o",device),GLib.Variant("o","/"),GLib.Variant("a{sv}",{"persist":GLib.Variant("s","disk")}))
+        path,active,_=self.call(ROOT,NM_NAME,"AddAndActivateConnection2",args,"(ooa{sv})",20000).unpack()
+        return path,active
+    def activate(self,path,device):
+        return self.call(ROOT,NM_NAME,"ActivateConnection",GLib.Variant("(ooo)",(path,device,"/")),"(o)",20000).unpack()[0]
+    def connection_state(self,path):
+        # Activation receipt is not connection success. Bound observation; do
+        # not automatically retry, disconnect or alter another active profile.
+        until=time.monotonic()+7
+        while time.monotonic()<until:
+            try: state=self.prop(path,NM_NAME+".Connection.Active","State")
+            except GLib.Error:return "ACTIVATION ENDED // REFRESH"
+            if state==2:return "CONNECTED // NETWORKMANAGER READBACK"
+            if state in {3,4}:return "ACTIVATION FAILED OR DISCONNECTED // REFRESH"
+            time.sleep(.2)
+        return "ACTIVATION REQUESTED // CHECK CONNECTION STATUS"
     def active_paths(self):
         return {self.prop(path,NM_NAME+".Connection.Active","Connection") for path in self.prop(ROOT,NM_NAME,"ActiveConnections")}
     def read(self,path,active):
@@ -165,7 +236,7 @@ class Native:
         self.call(path,CONNECTION,"Delete",None,"()",20000)
 
 def execute(request, backend):
-    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete"},"INVALID REQUEST")
+    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate"},"INVALID REQUEST")
     action=request["action"]
     paths=backend.paths()
     active=backend.active_paths()
@@ -181,14 +252,45 @@ def execute(request, backend):
             except GLib.Error:
                 raise Refused("PROFILE INVENTORY CHANGED OR UNAVAILABLE // REFRESH")
         profiles.sort(key=lambda row:(not row["active"],row["name"].casefold(),row["id"]))
-        return {"ok":True,"profiles":profiles}
+        return {"ok":True,"profiles":profiles,"owner":backend.owner,"devices":backend.devices() if request["type"]=="wifi" else []}
+    if action=="create-hidden":
+        require(set(request)=={"action","owner","device","ssid","security","password","connect"} and type(request["connect"]) is bool,"INVALID HIDDEN REQUEST")
+        require(request["owner"]==backend.owner,"PROFILE OWNER CHANGED // REFRESH")
+        device=check_device(backend,request) if request["connect"] else None
+        identifier,settings=hidden_profile(request)
+        # Avoid accidental second profile for an already saved hidden SSID.
+        for existing in paths:
+            data,_=backend.read(existing,active)
+            wifi=data.get("802-11-wireless",{})
+            if bytes(value(wifi,"ssid",[]))==request["ssid"].encode("utf-8") and value(data.get("802-11-wireless-security",{}),"key-mgmt","open")==request["security"]:
+                raise Refused("MATCHING PROFILE EXISTS // SELECT SAVED PROFILE")
+        if device:
+            path,activation=backend.add_activate(settings,device)
+            notice=backend.connection_state(activation)
+        else:
+            path=backend.add(settings)
+            notice="HIDDEN PROFILE SAVED // NOT CONNECTED"
+        data,version=backend.read(path,backend.active_paths())
+        row=summarize(data,version,path,path in backend.active_paths(),backend.owner)
+        require(row["id"]==identifier,"NEW PROFILE READBACK UNKNOWN // REFRESH")
+        return {"ok":True,"profile":row,"notice":notice}
     keys={"action","path","id","version","owner"}
-    require(set(request)==keys|({"draft"} if action=="edit" else {"confirmed"}),"INVALID PROFILE REQUEST")
+    require(set(request)==keys|({"draft"} if action=="edit" else {"device"} if action=="activate" else {"confirmed"}),"INVALID PROFILE REQUEST")
     path=request["path"]
     require(request["owner"]==backend.owner and path in paths,"PROFILE OWNER CHANGED // REFRESH")
     settings,version=backend.read(path,active)
     row=summarize(settings,version,path,path in active,backend.owner)
     require(row["id"]==request["id"] and str(version)==request["version"],"PROFILE CHANGED // REFRESH")
+    if action=="activate":
+        require(row["type"]=="wifi","USE ETHERNET DEVICE SETTINGS FOR ACTIVATION")
+        require(not row["active"],"PROFILE ALREADY ACTIVE")
+        device=check_device(backend,request)
+        activation=backend.activate(path,device)
+        notice=backend.connection_state(activation)
+        current,new_version=backend.read(path,backend.active_paths())
+        saved=summarize(current,new_version,path,path in backend.active_paths(),backend.owner)
+        require(saved["id"]==row["id"],"ACTIVATION READBACK UNKNOWN // REFRESH")
+        return {"ok":True,"profile":saved,"notice":notice}
     if action=="delete":
         require(request["confirmed"] is True,"CONFIRM EXACT PROFILE DELETE")
         require(path not in backend.active_paths(),"DISCONNECT ACTIVE PROFILE BEFORE DELETE")
@@ -201,7 +303,7 @@ def execute(request, backend):
     saved=summarize(current,new_version,path,path in backend.active_paths(),backend.owner)
     require(saved["id"]==row["id"],"PROFILE READBACK UNKNOWN // REFRESH")
     for key,expected in request["draft"].items():
-        if key in {"autoconnect","priority"}: require(saved[key]==expected,"PROFILE READBACK DIFFERS // REFRESH")
+        if key in {"name","autoconnect","priority"}: require(saved[key]==expected,"PROFILE READBACK DIFFERS // REFRESH")
         else:
             require(saved[key]["method"]==expected["method"] and saved[key]["ignoreAutoDns"]==expected["ignoreAutoDns"],"IP READBACK DIFFERS // REFRESH")
             require([str(ipaddress.ip_interface(x)) for x in saved[key]["addresses"]]==[str(ipaddress.ip_interface(x)) for x in expected["addresses"]],"ADDRESS READBACK DIFFERS // REFRESH")

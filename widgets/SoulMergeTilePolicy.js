@@ -31,3 +31,12 @@ function coveragePixels(rgba,w,h,sourceCoverage,binary){
     }
     return Array.from(out);
 }
+
+// Straight RGBA over an explicit opaque paper, never the editor guide.
+function flattenPixels(rgba,w,h,paper){
+    if(!Region.dimensions(w,h)||!Region.validBytes(rgba,w*h*4)||!/^#[0-9A-Fa-f]{6}$/.test(paper))return [];
+    var color=[parseInt(paper.slice(1,3),16),parseInt(paper.slice(3,5),16),parseInt(paper.slice(5,7),16)];
+    var out=new Uint8ClampedArray(rgba.length);
+    for(var i=0;i<rgba.length;i+=4){var a=rgba[i+3];for(var c=0;c<3;c++)out[i+c]=Math.round((rgba[i+c]*a+color[c]*(255-a))/255);out[i+3]=255;}
+    return Array.from(out);
+}

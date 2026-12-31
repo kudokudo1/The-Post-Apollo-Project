@@ -9,6 +9,8 @@ ShellRoot{
  property bool busy:false
  property string copySources:""
  property string rasterSource:""
+ property string flattenSources:""
+ property string flattenFolders:""
  TestEvent{id:pointer}
  SoulArtboardDraft{id:doc}
  SoulLayoutDraft{id:layout}
@@ -60,7 +62,7 @@ ShellRoot{
        if(!h.check(h.click(cancel)&&h.click(h.get("soulRailTool_selection"))&&!work.layerOpen&&work.selectionOpen,"real properties cancel and menu exclusivity"))return;
        window.width=650;window.height=440;h.step++;return;}
     if(h.step===7){if(!h.check(h.click(h.get("soulRailTool_layer")),"compact L open"))return;h.step++;return;}
-    if(h.step===8){if(!menu)return;const scroll=h.get("soulLayerScroll"),r=h.reveal("flatten");
+    if(h.step===8){if(!menu)return;const scroll=h.get("soulLayerScroll"),r=h.reveal("ruler");
        if(!h.check(scroll.contentHeight>scroll.height&&r&&!r.enabled&&h.get("soulLayerBack").visible,"compact bounded scroll and truthful disabled conversion"))return;
        h.capture(menu,"layer-menu-compact",9);return;}
     if(h.step===9){if(!h.check(doc.selectFolder(doc.folders(doc.selectedBoard)[0].id)&&h.action("ungroup")&&doc.folders(doc.selectedBoard).length===0,"final ungroup actual pointer"))return;
@@ -97,11 +99,25 @@ ShellRoot{
     if(h.step===16){if(v.mergeJob||v.sampleBinding)return;const l=doc.selectedLayer(doc.selectedBoard);
        if(!h.check(l.storageType==="raster"&&!l.halftoneRecipe&&!l.coverageTint&&l.content.length>0,"actual screened raster pixels and valid type"))return;
        if(!h.check(doc.setLayerLocked("layer-1",false)&&doc.selectLayer("layer-1")&&h.action("convert-vector")&&doc.selectedLayer(doc.selectedBoard).storageType==="vector"&&doc.selectedLayer(doc.selectedBoard).content[0].kind==="stroke"&&doc.setLayerLocked("layer-1",true),"true vector conversion retains existing editable paths"))return;
+       if(!h.check(!h.reveal("flatten").enabled&&doc.setLayerLocked("layer-1",false)&&doc.createFolderForSelectedLayer(),"Flatten locked refusal then actual unlocked group"))return;
+       h.flattenSources=JSON.stringify(doc.layerList(doc.selectedBoard));h.flattenFolders=JSON.stringify(doc.folders(doc.selectedBoard));
+       if(!h.check(h.action("flatten"),"actual reviewed Flatten"))return;h.step++;return;}
+    if(h.step===17){const cancel=h.find(window.contentItem,"soulFlattenCancel");
+       if(!h.check(cancel&&h.click(cancel)&&JSON.stringify(doc.layerList(doc.selectedBoard))===h.flattenSources&&h.action("flatten"),"cancel exact Flatten review, then reopen"))return;h.step++;return;}
+    if(h.step===18){const b=h.find(window.contentItem,"soulFlattenAlpha");if(!h.check(b&&h.click(b)&&v.mergeJob,"actual alpha Flatten commit"))return;h.step++;return;}
+    if(h.step===19){if(v.mergeJob||v.sampleBinding)return;const l=doc.selectedLayer(doc.selectedBoard);
+       if(!h.check(doc.layerList(doc.selectedBoard).length===1&&doc.folders(doc.selectedBoard).length===0&&l.name==="Flattened Image"&&l.content.length>0&&l.content.reduce((n,m)=>n+m.runs.reduce((q,r)=>q+r[2],0),0)<4096,"alpha flatten actual sparse artwork and all sources removed"))return;
+       if(!h.check(doc.undoEdit()&&JSON.stringify(doc.layerList(doc.selectedBoard))===h.flattenSources&&JSON.stringify(doc.folders(doc.selectedBoard))===h.flattenFolders&&doc.redoEdit()&&doc.layerList(doc.selectedBoard).length===1&&doc.undoEdit()&&h.action("flatten"),"one Undo/Redo restores every original and folder; choose paper"))return;
+       h.step=30;return;}
+    if(h.step===30){const b=h.find(window.contentItem,"soulFlattenPaper");if(!h.check(b&&h.click(b)&&v.mergeJob,"actual paper Flatten commit"))return;h.step++;return;}
+    if(h.step===31){if(v.mergeJob||v.sampleBinding)return;const l=doc.selectedLayer(doc.selectedBoard);
+       const n=l.content.reduce((n,m)=>n+m.runs.reduce((q,r)=>q+r[2],0),0);
+       if(!h.check(doc.layerList(doc.selectedBoard).length===1&&l.content.every(m=>m.runs.every(r=>r[6]===255))&&n===4096&&l.content.some(m=>m.runs.some(r=>r[3]===255&&r[4]===255&&r[5]===255)),"paper flatten fills exact logical page opaque white; no transparency guide"))return;
        if(!h.check(h.click(h.get("soulLayerBack"))&&!work.layerOpen&&archive.saveSelected(false),"canonical close and actual project save"))return;h.step++;return;}
-    if(h.step===17){if(archive.busy)return;if(!h.check(doc.selectedBoard.archiveRef,"saved exact project"))return;console.info("SOUL_LAYER_MENU_NATIVE_PASS");Qt.quit();}
+    if(h.step===32){if(archive.busy)return;if(!h.check(doc.selectedBoard.archiveRef,"saved exact project"))return;console.info("SOUL_LAYER_MENU_NATIVE_PASS");Qt.quit();}
     if(h.step===20){if(archive.busy)return;if(!h.check(archive.entries.length===1&&archive.open(archive.entries[0].ref),"cold project open"))return;h.step++;return;}
-    if(h.step===21){if(archive.busy)return;const ls=doc.layerList(doc.selectedBoard),ink=ls.find(l=>l.id==="layer-1")?.content;
-       if(!h.check(ls.length===6&&ls[0].locked===true&&ls[0].storageType==="vector"&&ls[3].storageType==="raster"&&ls[3].opacity===50&&ls[4].visible===false&&ls[5].name==="Visible Composite"&&ls[5].content.length>0&&doc.folders(doc.selectedBoard).length===0&&ink?.length===1&&ink[0].color.toLowerCase()==="#ff0000"&&ink[0].points.length===2,"cold exact ungrouped layer and pigment"))return;
+    if(h.step===21){if(archive.busy)return;const ls=doc.layerList(doc.selectedBoard);
+       if(!h.check(ls.length===1&&ls[0].name==="Flattened Image"&&ls[0].storageType==="raster"&&ls[0].content.every(m=>m.runs.every(r=>r[6]===255))&&ls[0].content.reduce((n,m)=>n+m.runs.reduce((q,r)=>q+r[2],0),0)===4096&&doc.folders(doc.selectedBoard).length===0,"cold exact flattened opaque artwork"))return;
        console.info("SOUL_LAYER_MENU_NATIVE_PASS");Qt.quit();}
  }}
 }

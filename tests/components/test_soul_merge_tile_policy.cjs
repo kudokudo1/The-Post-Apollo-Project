@@ -15,3 +15,8 @@ assert.deepEqual(flat(M.coveragePixels(rgba,4,1,false,true)),[0,0,0,255,0,0,0,0,
 assert.deepEqual(flat(M.coveragePixels(rgba,4,1,true,false)),[0,0,0,128,0,0,0,255,0,0,0,255,0,0,0,0]);
 assert.deepEqual(flat(M.coveragePixels([0],1,1,false,false)),[]);
 console.log("SOUL_COVERAGE_CONVERSION_POLICY_PASS exact alpha/darkness, binary threshold and existing coverage");
+
+assert.deepEqual(flat(M.flattenPixels([255,0,0,128,0,0,0,0],2,1,"#ffffff")),[255,127,127,255,255,255,255,255]);
+assert.deepEqual(flat(M.flattenPixels([0,0,255,255],1,1,"#abcdef")),[0,0,255,255]);
+assert.deepEqual(flat(M.flattenPixels([0,0,255,255],1,1,"#oops")),[]);
+console.log("SOUL_FLATTEN_PAPER_POLICY_PASS real straight-alpha composite on explicit opaque paper");

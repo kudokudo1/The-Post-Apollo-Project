@@ -42,7 +42,7 @@ Item{
         return target>=0&&target<siblings.length&&target!==i?{id:siblings[target].id,after:target>i}:null;
     }
     function reason(id){
-        if(["ruler","file","flatten"].includes(id))return "NOT IMPLEMENTED";
+        if(["ruler","file"].includes(id))return "NOT IMPLEMENTED";
         if(["selection","order","change","convert"].includes(id))return "";
         if(!board)return "NO ACTIVE CANVAS";
         if(busy)return "FINISH ACTIVE ARTWORK EDIT";
@@ -52,6 +52,7 @@ Item{
         if(id==="duplicate"){const p=doc.duplicateLayerPlan(board);return p.ok?"":p.reason;}
         if(id==="delete"){if(folder){const p=doc.folderDeletePlan(folder.id);return p.ok?"":p.reason;}return activeLayer&&!locked&&doc.perspectiveDeleteAvailable(board,activeLayer)&&(!printLayer||doc.layerList(board).length>1)?"":"LAYER LOCKED OR UNAVAILABLE";}
         if(id==="mask")return activeLayer&&!locked&&!printLayer&&!doc.isPerspectiveLayer(activeLayer)?"":"SELECT AN EDITABLE MASK-CAPABLE LAYER";
+        if(id==="flatten"){const p=doc.mergePlan("flatten-alpha");return p.ok?"":p.reason;}
         if(id==="settings")return activeLayer||folder?"":"SELECT A LAYER OR FOLDER";
         if(id==="opacity"||id==="brightness")return viewport.selectionMenuReason(id);
         if(["transfer","below","selected","visible","visible-copy","rasterize","convert-raster","convert-vector","convert-8","convert-1","convert-halftone"].includes(id)){const p=doc.mergePlan(id);return p.ok?"":p.reason;}
@@ -71,6 +72,7 @@ Item{
         else if(id==="ungroup")ok=doc.ungroupSelectedFolders();
         else if(id==="duplicate")ok=doc.duplicateLayer();
         else if(id==="delete")ok=deleteDialog.requestSelected();
+        else if(id==="flatten")ok=flattenDialog.review();
         else if(id==="mask"){ok=doc.toggleLayerMask();if(ok)closeRequested();}
         else if(id==="settings"){
             if(folder)ok=propertiesDialog.editFolder(board,folder);
@@ -83,6 +85,36 @@ Item{
         else if(id==="above"||id==="lower")ok=workspace.selectLayerRow(id==="above"?-1:1);
         if(!ok)feedback=doc.notice||"ACTION REFUSED";
         return ok;
+    }
+    Controls.Popup{
+        id:flattenDialog;objectName:"soulFlattenReview";x:5;y:30
+        width:Math.min(300,Math.max(180,panel.width-10));height:176;focus:true
+        popupType:Controls.Popup.Item
+        property var alphaReceipt:null
+        property var paperReceipt:null
+        property int sourceCount:0
+        property int hiddenCount:0
+        property int folderCount:0
+        function review(){
+            alphaReceipt=doc.mergeReceipt("flatten-alpha");paperReceipt=doc.mergeReceipt("flatten-paper");
+            if(!alphaReceipt||!paperReceipt)return false;
+            sourceCount=doc.layerList(board).length;hiddenCount=sourceCount-alphaReceipt.ids.length;folderCount=doc.folders(board).length;
+            open();return true;
+        }
+        function commit(receipt){
+            if(!receipt)return false;
+            if(!viewport.mergeLayers(receipt.mode,receipt)){panel.feedback=doc.notice;return false;}
+            close();return true;
+        }
+        onClosed:{alphaReceipt=null;paperReceipt=null;}
+        background:Rectangle{color:Colors.black;border.width:1;border.color:Colors.rose;PrismBorderGlow{anchors.fill:parent;compact:true;flameMode:true;strength:.65}}
+        Column{anchors.fill:parent;spacing:4
+            SoulMenuHashText{width:parent.width;text:"FLATTEN IMAGE";color:Colors.yellow;font.pixelSize:10}
+            SoulMenuHashText{width:parent.width;wrapMode:Text.Wrap;text:"Replace "+flattenDialog.sourceCount+" source layers ("+flattenDialog.hiddenCount+" not in the visible composite) and "+flattenDialog.folderCount+" folders with one raster. All original layers removed; Undo available this session. Never bakes the editor guide.";color:Colors.white;font.pixelSize:9}
+            SoulMenuCommandRow{objectName:"soulFlattenAlpha";width:parent.width;height:25;labelText:"Flatten / Keep Alpha";onTriggered:flattenDialog.commit(flattenDialog.alphaReceipt)}
+            SoulMenuCommandRow{objectName:"soulFlattenPaper";width:parent.width;height:25;labelText:"Flatten / Opaque "+(flattenDialog.paperReceipt?.paper??"");onTriggered:flattenDialog.commit(flattenDialog.paperReceipt)}
+            SoulCancelButton{objectName:"soulFlattenCancel";width:parent.width;height:22;label:"CANCEL";onTriggered:flattenDialog.close()}
+        }
     }
     SoulLayerDeleteDialog{id:deleteDialog;objectName:"soulLayerMenuDeletePopup";owner:panel.doc;x:5;y:30}
     SoulLayerStyleDialog{id:styleDialog;owner:panel.doc;x:5;y:30}

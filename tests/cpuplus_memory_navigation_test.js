@@ -448,7 +448,7 @@ assert.match(pane,/readonly property int detailMeterHeight: Math.max\(12, Math.r
 assert.doesNotMatch(pane,/spacing: root.capDetailsActive \? 3 : 5|height: root.capDetailsActive \? 34 : 40|height: root.capDetailsActive \? 22 : 25/);
 assert.match(pane,/showRefresh: !root.headerRefreshAvailable/);
 assert.match(cpuWindowM9,/managedReloadAccessibleName: "Refresh CPU\+\+ observations"/);
-assert.match(cpuWindowM9,/reloadSupported: true/);
+assert.match(cpuWindowM9,/reloadSupported: false/);
 assert.match(cpuWindowM9,/reloadAvailable: cpuPlusWindow\.menuOpen && \(!cpuPlusWindow\.activeMemoryPane \|\| !cpuPlusWindow\.activeMemoryPane\.refreshBusy\)/);
 assert.match(cpuWindowM9,/onManagedReloadRequested: cpuPlusWindow\.refreshCpuMenu\(\)/);
 assert.match(cpuWindowM9,/if\(activeMemoryPane\) activeMemoryPane.refresh\(\)/);
@@ -475,7 +475,10 @@ const frameM11f=fs.readFileSync(path.join(__dirname,"../components/WindowPanelFr
 assert.match(chromeM11f,/ReloadButton \{[\s\S]*?id: reload[\s\S]*?onReloadRequested: root\.reloadRequested\(\)/);
 assert.match(frameM11f,/onReloadRequested: panelFrame\.managedReloadRequested\(\)/);
 assert.doesNotMatch(cpuWindowM9,/ReloadButton \{\s+id: cpuPlusReloadButton/);
-assert.match(cpuWindowM9,/DiagnosticsDockButton \{\s+id: cpuPlusScanDiagnosticsButton/);
+assert.doesNotMatch(cpuWindowM9,/DiagnosticsDockButton \{\s+id: cpuPlusScanDiagnosticsButton/);
+assert.match(cpuWindowM9,/reloadSupported: false/);
+assert.match(cpuWindowM9,/onDiagnosticRequested:[\s\S]*?activeMemoryPane.scanDiagnosticsOpen = !cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen/);
+assert.match(cpuWindowM9,/onRefreshRequested: cpuPlusWindow.refreshCpuMenu\(\)/);
 console.log("CPU++ M11f source scan reports and retained display PASS");
 
 assert.match(pane,/objectName: "cpuplusScanFrequencySlider"[\s\S]*?rotation: 90[\s\S]*?handleGlowColor: Colors.white/);

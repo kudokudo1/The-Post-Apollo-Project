@@ -132,7 +132,11 @@ assert "onManagedSizeRequested: level => root.requestWindowSize(level)" in git
 cpu_header=cpu.split("id: cpuChrome",1)[1].split("id: cpuPlusFluoroscope",1)[0]
 assert "managed: true" in cpu_header
 assert "managedHeaderExtrasItem: cpuHeaderExtras" in cpu_header
-assert "id: cpuPlusScanDiagnosticsButton" in cpu_header
+assert "id: cpuPlusScanDiagnosticsButton" not in cpu_header
+assert 'objectName: "cpuHeaderFluoroscopeSeat"' in cpu_header
+assert "reloadSupported: false" in cpu_header
+assert "cpuHeaderDividerBeforeInstrument" in cpu_header
+assert "cpuHeaderDividerAfterInstrument" in cpu_header
 assert "onManagedReloadRequested: cpuPlusWindow.refreshCpuMenu()" in cpu_header
 assert "onManagedCloseRequested: cpuPlusWindow.close()" in cpu_header
 assert "onManagedSizeRequested: level => cpuPlusWindow.requestWindowSize(level)" in cpu_header

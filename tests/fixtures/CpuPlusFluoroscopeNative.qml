@@ -55,6 +55,25 @@ ShellRoot {
         }
         return null
     }
+    function checkSeat(f) {
+        const seat=find(owner.contentItem,"cpuHeaderFluoroscopeSeat"), slot=seat?.parent, header=slot?.parent;
+        if(!seat||!slot||!header)return false;
+        const canvas=owner.contentItem, origin=f.mapToItem(canvas,0,0);
+        const dividerLeft=find(canvas,"cpuHeaderDividerBeforeInstrument");
+        const dividerRight=find(canvas,"cpuHeaderDividerAfterInstrument");
+        const row=find(canvas,"cpuPlusModeButtons");
+        const close=find(canvas,"managedHeaderClose"),reload=find(canvas,"managedHeaderReload");
+        if(!dividerLeft||!dividerRight||!row||!close||!reload)return false;
+        const railStart=row.mapToItem(canvas,0,0).y;
+        const closeLeft=close.mapToItem(canvas,0,0).x;
+        const dividerEnd=dividerLeft.mapToItem(canvas,dividerLeft.width,0).x;
+        const dividerStart=dividerRight.mapToItem(canvas,0,0).x;
+        return seat.objectName==="cpuHeaderFluoroscopeSeat"&&header.height===34&&slot.height===34
+            && !reload.visible && f.width===186&&f.height===100
+            && origin.x>owner.width/2 && origin.y+f.height<=railStart
+            && origin.x+f.width<closeLeft && Math.abs(origin.x-dividerEnd)<1
+            &&Math.abs(origin.x+f.width-dividerStart)<1;
+    }
     function check(ok,why) {
         if(!ok){ console.error("CPU_FLUOROSCOPE_FAIL "+why); Qt.callLater(()=>Qt.exit(1)) }
         return ok
@@ -69,7 +88,7 @@ ShellRoot {
             if(!f || !f.visible) return
             switch(root.phase++) {
             case 0:
-                if(!root.check(f.width===186 && f.height===100 && f.railText==="CPU // 37%" && !f.canTrace &&
+                if(!root.check(root.checkSeat(f) && f.width===186 && f.height===100 && f.railText==="CPU // 37%" && !f.canTrace &&
                     !f.diagnosticEnabled && f.refreshEnabled && telemetry.configureCalls===0 &&
                     telemetry.refreshCalls===0,"mounted CPU, busy history owner remains untouched")) return
                 telemetry.loading=false; telemetry.refreshed(); telemetry.monitorSettlement=null
@@ -121,6 +140,18 @@ ShellRoot {
                 break
             case 11:
                 if(!root.check(f.diagnosticsOpen && root.owner.activeMemoryPane.scanDiagnosticsOpen,"actual existing memory diagnostics toggle"))return
+                root.owner.sizeTick=0
+                break
+            case 12:
+                if(!root.check(root.checkSeat(f),"actual compact header seat"))return
+                root.owner.sizeTick=67
+                break
+            case 13:
+                if(!root.check(root.checkSeat(f),"actual wide header seat"))return
+                root.owner.sizeTick=33
+                break
+            case 14:
+                if(!root.check(root.checkSeat(f),"restored default header seat"))return
                 console.info("CPU_FLUOROSCOPE_NATIVE_PASS")
                 Qt.callLater(()=>Qt.exit(0))
                 break

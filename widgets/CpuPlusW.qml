@@ -1273,7 +1273,19 @@ PanelWindow {
             // Keep the frame origin for menus. Apply the standard 12 px
             // header inset relative to the orange rail, not this offset frame.
             managedHeaderTop: 12 - y
-            managedDividerColor: Colors.cyan
+            // The full-size instrument occupies its own former DIAG/Reload
+            // header seat. Leave the ordinary divider's y/height unchanged,
+            // omitting only the span physically occupied by the instrument.
+            managedDividerColor: Qt.alpha(Colors.cyan, 0)
+            managedDividerDecoration: Component {
+                Item {
+                    id: cpuDivider
+                    readonly property real seatLeft: cpuHeaderExtras.parent ? cpuHeaderExtras.parent.x : width
+                    readonly property real seatRight: Math.min(width, seatLeft + cpuHeaderExtras.width)
+                    Rectangle { objectName: "cpuHeaderDividerBeforeInstrument"; width: Math.max(0, cpuDivider.seatLeft); height: parent.height; color: Colors.cyan }
+                    Rectangle { objectName: "cpuHeaderDividerAfterInstrument"; x: cpuDivider.seatRight; width: Math.max(0, parent.width-x); height: parent.height; color: Colors.cyan }
+                }
+            }
             managedCloseAccessibleName: "Close CPU++ window"
             managedCloseBlackBacking: true
             soulExplanation: "Observe resources, inspect processes and use explicit owner-controlled actuators. Header refresh reads observations."
@@ -1300,42 +1312,50 @@ PanelWindow {
             persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
             onManagedGeometrySaveRequested:replace=>placement.save(replace)
             onManagedCloseRequested: cpuPlusWindow.close()
-            reloadSupported: true
+            // The orange instrument cuff is the same owner-controlled
+            // refresh path. Retain availability and the signal contract;
+            // the duplicate header Reload key is no longer mounted visibly.
+            reloadSupported: false
             reloadAvailable: cpuPlusWindow.menuOpen && (!cpuPlusWindow.activeMemoryPane || !cpuPlusWindow.activeMemoryPane.refreshBusy)
             managedReloadAccessibleName: "Refresh CPU++ observations"
             onManagedReloadRequested: cpuPlusWindow.refreshCpuMenu()
             managedHeaderExtrasItem: cpuHeaderExtras
         }
 
-        Row {
+        // Header extras reserves one actual instrument width in its normal
+        // 34px control row. The unmodified F37+T7A artwork extends down into
+        // the already-reserved rail, not over neighboring header keys.
+        Item {
             id: cpuHeaderExtras
+            objectName: "cpuHeaderFluoroscopeSeat"
             parent: cpuChrome.managedHeaderExtrasHost
-            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+            anchors.top: parent ? parent.top : undefined
+            implicitWidth: Math.min(186, Math.max(64, cpuChrome.width - 190))
             width: implicitWidth
-            height: 34
-            spacing: 5
-            DiagnosticsDockButton {
-                id: cpuPlusScanDiagnosticsButton
-                anchors.verticalCenter: parent.verticalCenter
-                washSafePerimeter: true
-                perimeterGlowEnabled: available
-                perimeterGlowOpacity: available ? 0.48 : 0
-                available: !!cpuPlusWindow.activeMemoryPane
-                diagnosticsOpen: !!cpuPlusWindow.activeMemoryPane && cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen
-                onToggleRequested: if(cpuPlusWindow.activeMemoryPane)cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen=!cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen
-            }
+            height: parent ? parent.height : 34
+            visible: !!parent
         }
 
-        // Dedicated F37+T7A seat under the ordinary shared header. Keeping
-        // full design scale gives the 8px telemetry rail its intended legibility.
-        // Independent header DIAG and Reload remain accessible in this pilot.
         Fluoroscope {
             id: cpuPlusFluoroscope
             objectName: "cpuPlusFluoroscope"
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 46
-            width: 186
-            height: 100
+            // Anchor to the reserved header seat, but keep actual pointer
+            // hit testing in the much taller local rail (outside 34px).
+            readonly property point seatOrigin: {
+                const slot=cpuHeaderExtras.parent;
+                if (!slot) return Qt.point(0,0);
+                // Track actual Row placement, owner width and frame offset.
+                const placementRevision=slot.x+slot.y+(slot.parent?.x??0)+(slot.parent?.y??0)
+                    +cpuChrome.x+cpuChrome.y+modeRail.width;
+                return cpuHeaderExtras.mapToItem(modeRail,0,0);
+            }
+            x: seatOrigin.x
+            y: seatOrigin.y
+            width: cpuHeaderExtras.width
+            height: width*100/186
+            visible: cpuHeaderExtras.visible
+            // Normal contextual popup surfaces retain input priority.
+            z: cpuChrome.managedContextualMenuOpen ? 19 : 21
             powered: cpuPlusWindow.menuOpen
             semanticColor: cpuPlusWindow.cpuFluoroscopeSemanticColor
             signalColor: cpuPlusWindow.cpuFluoroscopeSignalColor
@@ -1356,6 +1376,7 @@ PanelWindow {
 
         Row {
             id: modeButtonRow
+            objectName: "cpuPlusModeButtons"
 
             anchors.left: parent.left
             anchors.right: parent.right

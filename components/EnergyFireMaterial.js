@@ -41,21 +41,39 @@ function drawAsh(c,x,y,w,h,edge,hot) {
     }
     c.restore();
 }
+// Canonical jagged surviving-material contour. Shared by the original
+// horizontal loading bar and the rotated Burn artwork mask.
+function remainingProfile() {
+    return [[0,1],[.27,.55],[.49,0],[.64,.62],[.83,.20],[1,1]];
+}
+function remainingIntrusion(transverse,remaining,height) {
+    const q=Math.max(0,Math.min(1,transverse));
+    const profile=remainingProfile();
+    for(let i=1;i<profile.length;i++){
+        const a=profile[i-1],b=profile[i];
+        if(q<=b[0])return Math.min(remaining,height*.24)*(a[1]+(b[1]-a[1])*(q-a[0])/(b[0]-a[0]));
+    }
+    return 0;
+}
+function traceRemaining(c,x,y,w,h,edge) {
+    const remaining=Math.max(0,x+w-edge);
+    if(remaining<=0||h<=0)return false;
+    const n=Math.min(remaining,h*.24),profile=remainingProfile();
+    c.beginPath();
+    c.moveTo(edge+n,y); c.lineTo(x+w,y);
+    c.lineTo(x+w,y+h); c.lineTo(edge+n,y+h);
+    for(let i=profile.length-2;i>0;i--)c.lineTo(edge+n*profile[i][1],y+h*profile[i][0]);
+    c.closePath();
+    return true;
+}
+
 // Render only the remaining solid chassis. The left region is genuinely
 // transparent except for small stationary burnt fragments near the cut.
 function drawRemaining(c,x,y,w,h,edge,hot,border,inset,remainingAsh) {
     const remaining=Math.max(0,x+w-edge);
     if(remaining>0 && h>0) {
-        const n=Math.min(remaining,h*.24);
         c.save();
-        c.beginPath();
-        c.moveTo(edge+n,y); c.lineTo(x+w,y);
-        c.lineTo(x+w,y+h); c.lineTo(edge+n,y+h);
-        c.lineTo(edge+n*.20,y+h*.83);
-        c.lineTo(edge+n*.62,y+h*.64);
-        c.lineTo(edge,y+h*.49);
-        c.lineTo(edge+n*.55,y+h*.27);
-        c.closePath();
+        traceRemaining(c,x,y,w,h,edge);
         const g=c.createLinearGradient(0,y,0,y+h);
         g.addColorStop(0,"#26212b"); g.addColorStop(.5,"#3b323c"); g.addColorStop(1,"#16121b");
         const pad=Math.max(0,Number.isFinite(inset)?inset:0);

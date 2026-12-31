@@ -8,6 +8,7 @@ import "SoulSnapGeometry.js" as Snap
 import "SoulShortcutPolicy.js" as Shortcuts
 import "SoulArtworkSamplePolicy.js" as Sample
 import "SoulSparseRegionPolicy.js" as Sparse
+import "SoulLayerSelectionPolicy.js" as LayerSelection
 import "SoulMergeTilePolicy.js" as MergeTile
 import "SoulRasterMarkPolicy.js" as RasterMark
 import "SoulPrintDocumentPolicy.js" as PrintDoc
@@ -216,6 +217,7 @@ Flickable{
         job.index++;Qt.callLater(()=>{if(hitJob===job)requestHit();});return true;
     }
     function requestClipboard(action,mode=""){
+        if(layerSelectionJob){doc.notice="LAYER SELECTION SAMPLE BUSY";return false;}
         if(regionJob)cancelTiledRegion();if(sampler.busy){doc.notice="ARTWORK SAMPLE BUSY";return false;}
         const receipt=doc.clipboardCaptureReceipt(action);if(!receipt)return false;if(action==="transform")receipt.mode=mode;
         const b=doc.selectedBoard,l=doc.selectedLayer(b),tile=receipt.bounds,token=++sampleSequence;
@@ -225,15 +227,53 @@ Flickable{
     }
     function beginSelectionTransform(mode){if(doc.transformDraft)doc.cancelTransform();if(drawingTools)drawingTools.setPaneMode(2,1);if(doc.linkedLayerCount>1){if(mode==="move")return doc.beginLinkedMove();doc.notice="LINKED LAYERS // WHOLE-LAYER MOVE ONLY; UNLINK TO TRANSFORM REGION";return false;}return requestClipboard("transform",mode);}
     property bool highlightSelectionOutside:false
+    property var layerSelectionJob:null
+    function cancelLayerSelection(clearNotice=false){
+        const j=layerSelectionJob;if(!j)return false;
+        LayerSelection.cancel(j.policy);layerSelectionJob=null;
+        if(sampleBinding?.action==="layer-selection-tile"){sampleBinding=null;if(sampler.busy)sampler.retire();}
+        if(clearNotice)doc.notice="";return true;
+    }
+    function startLayerSelection(mode){
+        if(sampler.busy||sampleBinding)return false;
+        const receipt=doc.layerSelectionReceipt(mode);if(!receipt)return false;
+        const policy=LayerSelection.start(receipt.w,receipt.h,mode);
+        if(policy.state!=="sampling"){doc.notice=policy.reason;return false;}
+        layerSelectionJob={receipt,policy};return requestLayerSelectionTile();
+    }
+    function requestLayerSelectionTile(){
+        const active=layerSelectionJob;if(!active)return false;
+        if(!doc.layerSelectionReceiptValid(active.receipt)){cancelLayerSelection();doc.notice="LAYER SELECTION SOURCE CHANGED // NO PARTIAL MASK";return false;}
+        if(active.policy.state==="complete"){
+            const result=LayerSelection.result(active.policy),receipt=active.receipt;layerSelectionJob=null;
+            return doc.acceptLayerSelection(receipt,result);
+        }
+        const tile=LayerSelection.next(active.policy);if(!tile){cancelLayerSelection();doc.notice="LAYER SELECTION TILE REFUSED";return false;}
+        const token=++sampleSequence;sampleBinding={action:"layer-selection-tile",token,tile};
+        doc.notice="SELECTING FROM LAYER // "+(active.policy.tiles+1)+" TILES";
+        if(!sampler.start(token,active.receipt.board,active.receipt.layers,tile.width,tile.height,true,tile.x,tile.y)){
+            cancelLayerSelection();doc.notice="LAYER SELECTION SAMPLE REFUSED";return false;
+        }
+        return true;
+    }
+    function acceptLayerSelectionTile(binding,rgba,w,h){
+        const active=layerSelectionJob;
+        if(!active||!doc.layerSelectionReceiptValid(active.receipt)){cancelLayerSelection();doc.notice="LAYER SELECTION SOURCE CHANGED // NO PARTIAL MASK";return false;}
+        if(w!==binding.tile.width||h!==binding.tile.height||!LayerSelection.accept(active.policy,binding.tile,rgba)){
+            const why=active.policy.reason??"LAYER SELECTION SAMPLE MISMATCH";cancelLayerSelection();doc.notice=why;return false;
+        }
+        Qt.callLater(()=>{if(layerSelectionJob===active)requestLayerSelectionTile();});return true;
+    }
     function selectionMenuReason(action){
-        if(action==="highlight")return "";
-        if(sampler.busy||sampleBinding||regionJob||hitJob||rasterJob||mergeJob)return "ARTWORK SAMPLE BUSY";
+        if(action==="highlight"||action==="deselect"&&layerSelectionJob)return "";
+        if(sampler.busy||sampleBinding||layerSelectionJob||regionJob||hitJob||rasterJob||mergeJob)return "ARTWORK SAMPLE BUSY";
         return doc.selectionMenuReason(action);
     }
     function selectionMenuAction(action){
         if(action==="highlight"){highlightSelectionOutside=!highlightSelectionOutside;return true;}
         if(action==="deselect")return deselectRegion();
         const why=selectionMenuReason(action);if(why){doc.notice=why;return false;}
+        if(action==="opacity"||action==="brightness")return startLayerSelection(action);
         if(action==="transform")return scaleRotateSelection();
         if(action==="mesh")return meshTransformSelection();
         if(action==="border")return doc.drawSelectionBorder(drawingTools.colorDraft.selectedHex,drawingTools.activeStroke.opacity,drawingTools.colorDraft.selectedAlpha===0);
@@ -318,7 +358,7 @@ Flickable{
         function onRegionOperationChanged(){view.restartTiledControls();}
         function onRegionSourceModeChanged(){view.cancelTiledRegion(true);}
         function onSelectedBoardChanged(){if(view.inlineText&&!view.inlineTextCommitting&&view.doc.selectedLayer(view.doc.selectedBoard)?.id!==view.inlineText.layerId)view.cancelInlineText();}
-        function onSelectedIdChanged(){view.cancelInlineText();view.cancelRightEye();view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);view.cancelPrintCapture();}
+        function onSelectedIdChanged(){view.cancelInlineText();view.cancelLayerSelection(true);view.cancelRightEye();view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);view.cancelPrintCapture();}
     }
     Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){view.cancelInlineText();view.cancelRightEye();view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);view.cancelPrintCapture();if(view.drawingTools.paneOneActiveButton==="1:7")view.meshTransformSelection();}}
     property var rightEye:null
@@ -460,6 +500,7 @@ Flickable{
                 if(i>=0)view.rightEye=Object.assign({},state,{sampled:rgba.slice(i,i+4)});
                 view.pumpRightEye();return;
             }
+            if(receipt?.action==="layer-selection-tile"&&receipt.token===token){view.acceptLayerSelectionTile(receipt,rgba,w,h);return;}
             if(receipt?.action==="region-tile"&&receipt.token===token){view.acceptRegionTile(receipt,rgba,w,h);return;}
             if(receipt?.action==="print-coverage"&&receipt.token===token){view.acceptPrintCoverage(receipt.receipt,rgba,w,h);return;}
             if(receipt?.action==="raster-tile"&&receipt.token===token){view.acceptRasterTile(receipt,rgba,w,h);return;}
@@ -473,7 +514,7 @@ Flickable{
             else if(receipt.action==="bucket")view.doc.bucket(rgba,w,h,receipt.x,receipt.y,view.drawingTools.colorDraft.selectedHex,receipt.opacity,view.drawingTools.colorDraft.selectedAlpha===0);
             else {const i=Sample.pixelIndex(receipt.tile,rgba,w,h);if(i<0){view.doc.notice="POINT SAMPLE RECEIPT MISMATCH";return;}if(view.drawingTools.colorDraft.sampleRgba(rgba[i],rgba[i+1],rgba[i+2],rgba[i+3]))view.drawingTools.finishTemporaryEyedropper();}
         }
-        onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){if(view.sampleBinding.rightSerial){view.sampleBinding=null;view.pumpRightEye();return;}const tiled=view.sampleBinding.action==="region-tile",hit=view.sampleBinding.action==="select-hit",merge=view.sampleBinding.action==="merge-tile",raster=view.sampleBinding.action==="raster-tile",print=view.sampleBinding.action==="print-coverage";view.sampleBinding=null;if(print)view.doc.cancelPrintStroke();if(tiled)view.cancelTiledRegion();if(hit)view.cancelHit();if(merge)view.cancelMerge(false);if(raster)view.cancelRaster(false);view.doc.notice=reason;if(merge)view.showMergeFeedback();}}
+        onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){if(view.sampleBinding.rightSerial){view.sampleBinding=null;view.pumpRightEye();return;}const layerSelection=view.sampleBinding.action==="layer-selection-tile",tiled=view.sampleBinding.action==="region-tile",hit=view.sampleBinding.action==="select-hit",merge=view.sampleBinding.action==="merge-tile",raster=view.sampleBinding.action==="raster-tile",print=view.sampleBinding.action==="print-coverage";view.sampleBinding=null;if(layerSelection)view.cancelLayerSelection();if(print)view.doc.cancelPrintStroke();if(tiled)view.cancelTiledRegion();if(hit)view.cancelHit();if(merge)view.cancelMerge(false);if(raster)view.cancelRaster(false);view.doc.notice=reason;if(merge)view.showMergeFeedback();}}
     }
     GohuText{objectName:"soulArtworkOperationNotice";parent:view;z:7;visible:((view.mergeFeedback!==""&&view.mergeFeedback===view.doc.notice)||(/^PIXEL .+ REQUIRES RASTER OR ARTWORK LAYER$/.test(view.doc.notice)&&view.drawingTools?.paneOneActiveButton)||view.eyedropperActive||view.regionActive||view.textActive||view.selectActive||view.doc.transformDraft||view.blendActive||view.mergeJob||view.rasterJob||view.doc.pendingPrint||!!view.doc.printMark()||view.sampleBinding?.action==="selection-capture")&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
     readonly property bool handActive:drawingTools?.paneOneActiveButton==="3:6"
@@ -682,7 +723,7 @@ Flickable{
     function activateCamera(){if(!componentReady||!visible)return;if(!doc.cameraReady){initialCenterPending=true;settleInitial();}else if(!viewportReady&&!initialCenterPending)restoreCamera();}
     Component.onCompleted:{observedWidth=width;observedHeight=height;componentReady=true;publishPaintCamera();Qt.callLater(activateCamera);}
     Component.onDestruction:viewportReady=false
-    onVisibleChanged:if(visible)Qt.callLater(activateCamera);else {cancelRightEye();cancelTiledRegion(true);doc.cancelStroke();doc.pendingLasso=null;doc.pendingGradient=null;}
+    onVisibleChanged:if(visible)Qt.callLater(activateCamera);else {cancelLayerSelection(true);cancelRightEye();cancelTiledRegion(true);doc.cancelStroke();doc.pendingLasso=null;doc.pendingGradient=null;}
     function viewportSizeChanged(){
         if(componentReady&&visible&&viewportReady&&doc.cameraReady&&!doc.switchingCamera&&observedWidth>0&&observedHeight>0&&!resizeAnchor){
             const oldX=Math.max(0,(observedWidth-worldWidth)/2),oldY=Math.max(0,(observedHeight-worldHeight)/2);
@@ -727,11 +768,11 @@ Flickable{
     function spawnHere(name){const p=logicalAt(width/2,height/2);return doc.spawn(p.x,p.y,120,name);}
     function createCanvas(width,height,metadata,name,skyGuide=null,guideOpacity=null,recordTimelapse=false,skySeed=null){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide,guideOpacity,recordTimelapse,skySeed);}
     function jumpHistory(boardId,key,receipt){if(rasterJob||doc.pendingRaster||doc.pendingPrint)return false;sampleBinding=null;return doc.jumpHistory(boardId,key,receipt);}
-    function undoEdit(){if(inlineText)return cancelInlineText();if(doc.pendingPrint||doc.pendingPrintStack)return cancelPrintCapture();if(rasterJob||doc.pendingRaster)return cancelRaster();sampleBinding=null;return doc.undoEdit();}
-    function redoEdit(){if(inlineText)return cancelInlineText();if(doc.pendingPrint||doc.pendingPrintStack)return cancelPrintCapture();if(rasterJob||doc.pendingRaster)return cancelRaster();sampleBinding=null;return doc.redoEdit();}
+    function undoEdit(){cancelLayerSelection();if(inlineText)return cancelInlineText();if(doc.pendingPrint||doc.pendingPrintStack)return cancelPrintCapture();if(rasterJob||doc.pendingRaster)return cancelRaster();sampleBinding=null;return doc.undoEdit();}
+    function redoEdit(){cancelLayerSelection();if(inlineText)return cancelInlineText();if(doc.pendingPrint||doc.pendingPrintStack)return cancelPrintCapture();if(rasterJob||doc.pendingRaster)return cancelRaster();sampleBinding=null;return doc.redoEdit();}
     function cancelTransformCapture(){if(sampleBinding?.action==="selection-capture"&&sampleBinding.receipt?.action==="transform"){sampleBinding=null;if(sampler.busy)sampler.retire();}return doc.cancelTransform();}
     function deselectRegion(){
-        cancelTransformCapture();
+        cancelLayerSelection();cancelTransformCapture();
         // A previously requested asynchronous Wand sample must not resurrect
         // the selection after an explicit clear. No document content changes.
         cancelTiledRegion();sampleBinding=null;

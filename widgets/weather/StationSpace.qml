@@ -712,24 +712,18 @@ Rectangle {
                     color: space.kpColor
                 }
 
-                Rectangle {
+                WeatherDataMeter {
                     id: kpTrack
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     anchors.margins: 12
                     height: 9
-                    color: Colors.black
-                    border.width: 1
-                    border.color: space.meterBorderColor
+                    trackColor: Colors.black
+                    borderColor: space.meterBorderColor
 
-                    Rectangle {
-                        x: 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: (parent.width - 4) * space.kpMeter
-                        height: parent.height - 4
-                        color: space.meterFillColor
-                    }
+                    fraction: space.kpMeter
+                    fillColor: space.meterFillColor
                 }
             }
 
@@ -753,20 +747,14 @@ Rectangle {
                         color: space.solarWindColor
                     }
 
-                    Rectangle {
+                    WeatherDataMeter {
                         width: parent.width - 10
                         height: 9
-                        color: Colors.black
-                        border.width: 1
-                        border.color: space.meterBorderColor
+                        trackColor: Colors.black
+                        borderColor: space.meterBorderColor
 
-                        Rectangle {
-                            x: 2
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: (parent.width - 4) * space.solarWindMeter
-                            height: parent.height - 4
-                            color: space.meterFillColor
-                        }
+                        fraction: space.solarWindMeter
+                        fillColor: space.meterFillColor
                     }
 
                     QuietText {
@@ -790,20 +778,14 @@ Rectangle {
                         color: space.bzColor
                     }
 
-                    Rectangle {
+                    WeatherDataMeter {
                         width: parent.width - 10
                         height: 9
-                        color: Colors.black
-                        border.width: 1
-                        border.color: space.meterBorderColor
+                        trackColor: Colors.black
+                        borderColor: space.meterBorderColor
 
-                        Rectangle {
-                            x: 2
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: (parent.width - 4) * space.bzMeter
-                            height: parent.height - 4
-                            color: space.meterFillColor
-                        }
+                        fraction: space.bzMeter
+                        fillColor: space.meterFillColor
                     }
 
                     GohuText {
@@ -830,20 +812,14 @@ Rectangle {
                         color: Colors.white
                     }
 
-                    Rectangle {
+                    WeatherDataMeter {
                         width: parent.width - 10
                         height: 9
-                        color: Colors.black
-                        border.width: 1
-                        border.color: space.meterBorderColor
+                        trackColor: Colors.black
+                        borderColor: space.meterBorderColor
 
-                        Rectangle {
-                            x: 2
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: (parent.width - 4) * space.solarFluxMeter
-                            height: parent.height - 4
-                            color: space.meterFillColor
-                        }
+                        fraction: space.solarFluxMeter
+                        fillColor: space.meterFillColor
                     }
 
                     QuietText {
@@ -1549,20 +1525,14 @@ Rectangle {
                     color: Colors.white
                 }
 
-                Rectangle {
+                WeatherDataMeter {
                     width: 158
                     height: 9
-                    color: Colors.black
-                    border.width: 1
-                    border.color: space.meterBorderColor
+                    trackColor: Colors.black
+                    borderColor: space.meterBorderColor
 
-                    Rectangle {
-                        x: 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: (parent.width - 4) * space.btMeter
-                        height: parent.height - 4
-                        color: space.meterFillColor
-                    }
+                    fraction: space.btMeter
+                    fillColor: space.meterFillColor
                 }
 
                 QuietText {
@@ -1892,25 +1862,17 @@ Rectangle {
                                ? Colors.magenta : Colors.white
                     }
 
-                    Rectangle {
+                    WeatherDataMeter {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         anchors.margins: 10
                         height: 8
-                        color: Colors.black
-                        border.width: 1
-                        border.color: space.meterBorderColor
+                        trackColor: Colors.black
+                        borderColor: space.meterBorderColor
 
-                        Rectangle {
-                            x: 2
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: (parent.width - 4)
-                                   * (auroraService.ready
-                                      ? auroraService.northPeak / 100 : 0)
-                            height: parent.height - 4
-                            color: space.meterFillColor
-                        }
+                        fraction: (auroraService.ready ? auroraService.northPeak / 100 : 0)
+                        fillColor: space.meterFillColor
                     }
                 }
 
@@ -1940,25 +1902,17 @@ Rectangle {
                                ? Colors.magenta : Colors.white
                     }
 
-                    Rectangle {
+                    WeatherDataMeter {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         anchors.margins: 10
                         height: 8
-                        color: Colors.black
-                        border.width: 1
-                        border.color: space.meterBorderColor
+                        trackColor: Colors.black
+                        borderColor: space.meterBorderColor
 
-                        Rectangle {
-                            x: 2
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: (parent.width - 4)
-                                   * (auroraService.ready
-                                      ? auroraService.southPeak / 100 : 0)
-                            height: parent.height - 4
-                            color: space.meterFillColor
-                        }
+                        fraction: (auroraService.ready ? auroraService.southPeak / 100 : 0)
+                        fillColor: space.meterFillColor
                     }
                 }
 
@@ -2175,28 +2129,17 @@ Rectangle {
                         color: Colors.white
                     }
 
-                    Rectangle {
+                    WeatherDataMeter {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         anchors.margins: 10
                         height: 8
-                        color: Colors.black
-                        border.width: 1
-                        border.color: space.meterBorderColor
+                        trackColor: Colors.black
+                        borderColor: space.meterBorderColor
 
-                        Rectangle {
-                            x: 2
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: (parent.width - 4)
-                                   * (xrayService.ready
-                                      ? Math.max(0, Math.min(1,
-                                          (Math.log(xrayService.fluxLong)
-                                           / Math.LN10 + 9) / 5))
-                                      : 0)
-                            height: parent.height - 4
-                            color: space.meterFillColor
-                        }
+                        fraction: (xrayService.ready ? Math.max(0, Math.min(1, (Math.log(xrayService.fluxLong) / Math.LN10 + 9) / 5)) : 0)
+                        fillColor: space.meterFillColor
                     }
                 }
 

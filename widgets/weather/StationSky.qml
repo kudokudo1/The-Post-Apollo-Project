@@ -838,20 +838,14 @@ Rectangle {
                     color: Colors.white
                 }
 
-                Rectangle {
+                WeatherDataMeter {
                     width: 115
                     height: 8
-                    color: Colors.black
-                    border.width: 1
-                    border.color: sky.meterBorderColor
+                    trackColor: Colors.black
+                    borderColor: sky.meterBorderColor
 
-                    Rectangle {
-                        x: 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: (parent.width - 4) * sky.temperatureMeter
-                        height: parent.height - 4
-                        color: sky.meterFillColor
-                    }
+                    fraction: sky.temperatureMeter
+                    fillColor: sky.meterFillColor
                 }
             }
 
@@ -973,20 +967,14 @@ Rectangle {
                     color: Colors.white
                 }
 
-                Rectangle {
+                WeatherDataMeter {
                     width: 88
                     height: 8
-                    color: Colors.black
-                    border.width: 1
-                    border.color: sky.meterBorderColor
+                    trackColor: Colors.black
+                    borderColor: sky.meterBorderColor
 
-                    Rectangle {
-                        x: 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: (parent.width - 4) * sky.aqiMeter
-                        height: parent.height - 4
-                        color: sky.meterFillColor
-                    }
+                    fraction: sky.aqiMeter
+                    fillColor: sky.meterFillColor
                 }
             }
 
@@ -1006,20 +994,14 @@ Rectangle {
                     color: Colors.white
                 }
 
-                Rectangle {
+                WeatherDataMeter {
                     width: 86
                     height: 8
-                    color: Colors.black
-                    border.width: 1
-                    border.color: sky.meterBorderColor
+                    trackColor: Colors.black
+                    borderColor: sky.meterBorderColor
 
-                    Rectangle {
-                        x: 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: (parent.width - 4) * sky.humidityMeter
-                        height: parent.height - 4
-                        color: sky.meterFillColor
-                    }
+                    fraction: sky.humidityMeter
+                    fillColor: sky.meterFillColor
                 }
             }
 
@@ -1053,20 +1035,14 @@ Rectangle {
                         color: Colors.white
                     }
 
-                    Rectangle {
+                    WeatherDataMeter {
                         width: 110
                         height: 8
-                        color: Colors.black
-                        border.width: 1
-                        border.color: sky.meterBorderColor
+                        trackColor: Colors.black
+                        borderColor: sky.meterBorderColor
 
-                        Rectangle {
-                            x: 2
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: (parent.width - 4) * sky.windMeter
-                            height: parent.height - 4
-                            color: sky.meterFillColor
-                        }
+                        fraction: sky.windMeter
+                        fillColor: sky.meterFillColor
                     }
                 }
             }
@@ -1135,20 +1111,14 @@ Rectangle {
                     color: Colors.white
                 }
 
-                Rectangle {
+                WeatherDataMeter {
                     width: 115
                     height: 8
-                    color: Colors.black
-                    border.width: 1
-                    border.color: sky.meterBorderColor
+                    trackColor: Colors.black
+                    borderColor: sky.meterBorderColor
 
-                    Rectangle {
-                        x: 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: (parent.width - 4) * sky.cloudCoverMeter
-                        height: parent.height - 4
-                        color: sky.meterFillColor
-                    }
+                    fraction: sky.cloudCoverMeter
+                    fillColor: sky.meterFillColor
                 }
             }
 
@@ -1192,20 +1162,14 @@ Rectangle {
                                ? Colors.yellow : Colors.cyan
                 }
 
-                Rectangle {
+                WeatherDataMeter {
                     width: 105
                     height: 8
-                    color: Colors.black
-                    border.width: 1
-                    border.color: sky.meterBorderColor
+                    trackColor: Colors.black
+                    borderColor: sky.meterBorderColor
 
-                    Rectangle {
-                        x: 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: (parent.width - 4) * sky.uvMeter
-                        height: parent.height - 4
-                        color: sky.meterFillColor
-                    }
+                    fraction: sky.uvMeter
+                    fillColor: sky.meterFillColor
                 }
             }
         }
@@ -3338,26 +3302,17 @@ Rectangle {
                                 font.pixelSize: 9
                             }
 
-                            Rectangle {
+                            WeatherDataMeter {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: Math.max(20, parent.width
                                                - hourlyRainLabel.implicitWidth
                                                - parent.spacing)
                                 height: 6
-                                color: Colors.black
-                                border.width: 1
-                                border.color: sky.meterBorderColor
+                                trackColor: Colors.black
+                                borderColor: sky.meterBorderColor
 
-                                Rectangle {
-                                    x: 2
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: (parent.width - 4)
-                                           * sky.chanceMeter(
-                                               modelData.chanceRain
-                                           )
-                                    height: parent.height - 4
-                                    color: sky.meterFillColor
-                                }
+                                fraction: sky.chanceMeter( modelData.chanceRain )
+                                fillColor: sky.meterFillColor
                             }
                         }
 
@@ -3560,24 +3515,15 @@ Rectangle {
                                     font.pixelSize: 10
                                 }
 
-                                Rectangle {
+                                WeatherDataMeter {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 120
                                     height: 6
-                                    color: Colors.black
-                                    border.width: 1
-                                    border.color: sky.meterBorderColor
+                                    trackColor: Colors.black
+                                    borderColor: sky.meterBorderColor
 
-                                    Rectangle {
-                                        x: 2
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: (parent.width - 4)
-                                               * sky.chanceMeter(
-                                                   modelData.chanceRain
-                                               )
-                                        height: parent.height - 4
-                                        color: sky.meterFillColor
-                                    }
+                                    fraction: sky.chanceMeter( modelData.chanceRain )
+                                    fillColor: sky.meterFillColor
                                 }
                             }
 

@@ -282,7 +282,7 @@ assert.ok(homeSource.includes('"spaceStale": spaceStale'));
 assert.ok(!homeSource.includes("FAVORITES // RELEVANT // AUTO"));
 
 assert.match(homeCardSource, /border\.color:\s*Colors\.cyan/);
-assert.match(homeCardSource, /border\.color:\s*Colors\.cyan[\s\S]*?meterFillColor/);
+assert.match(homeCardSource, /borderColor:\s*Colors\.cyan[\s\S]*?meterFillColor/);
 assert.match(homePolicySource, /function chooseRelevant\(input\)/);
 assert.match(homePolicySource, /function rankRelevant\(input, previousIds, limit\)/);
 assert.match(homePolicySource, /function activeAbove\(/);
@@ -692,7 +692,7 @@ for (const spec of meterSpecs) {
         assert.ok(spec.source.includes(scale), name + " real telemetry scale");
         assert.ok(
             spec.source.includes(
-                "width: (parent.width - 4) * " +
+                "fraction: " +
                 (spec.source === groundSource ? "ground."
                  : spec.source === skySource ? "sky." : "space.") +
                 name + "Meter"
@@ -716,9 +716,9 @@ for (const spec of meterSpecs) {
     );
 
     const borderBinding =
-        "border.color: " + spec.objectName + ".meterBorderColor";
+        "borderColor: " + spec.objectName + ".meterBorderColor";
     const fillBinding =
-        "color: " + spec.objectName + ".meterFillColor";
+        "fillColor: " + spec.objectName + ".meterFillColor";
 
     assert.ok(
         spec.source.split(borderBinding).length - 1 >=
@@ -744,11 +744,11 @@ assert.ok(
     "hourly and daily rain chance meters"
 );
 assert.ok(
-    skySource.split("border.color: sky.meterBorderColor").length - 1 >= 8,
+    skySource.split("borderColor: sky.meterBorderColor").length - 1 >= 8,
     "all SKY meter exteriors use cyan"
 );
 assert.ok(
-    skySource.split("color: sky.meterFillColor").length - 1 >= 8,
+    skySource.split("fillColor: sky.meterFillColor").length - 1 >= 8,
     "all SKY meter interiors use orange"
 );
 

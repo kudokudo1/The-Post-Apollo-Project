@@ -73,23 +73,16 @@ Rectangle {
             visible: text.length > 0
         }
 
-        Rectangle {
+        WeatherDataMeter {
             width: parent.width
             height: 7
             visible: card.meterVisible
 
-            color: Colors.black
-            border.width: 1
-            border.color: Colors.cyan
+            trackColor: Colors.black
+            borderColor: Colors.cyan
 
-            Rectangle {
-                x: 2
-                anchors.verticalCenter: parent.verticalCenter
-                width: (parent.width - 4)
-                       * Math.max(0, Math.min(1, card.meterValue))
-                height: parent.height - 4
-                color: card.meterFillColor
-            }
+            fraction: Math.max(0, Math.min(1, card.meterValue))
+            fillColor: card.meterFillColor
         }
 
         QuietText {
@@ -168,23 +161,17 @@ Rectangle {
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
-        Rectangle {
+        WeatherDataMeter {
             id: responsiveMeter
             x: 0
             y: responsiveContents.textBudget
             width: parent.width
             height: 7
             visible: card.meterVisible
-            color: Colors.black
-            border.width: 1
-            border.color: Colors.cyan
-            Rectangle {
-                x: 2
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(0,parent.width-4) * Math.max(0,Math.min(1,card.meterValue))
-                height: parent.height-4
-                color: card.meterFillColor
-            }
+            trackColor: Colors.black
+            borderColor: Colors.cyan
+            fraction: Math.max(0,Math.min(1,card.meterValue))
+            fillColor: card.meterFillColor
         }
         GohuText {
             id: responsiveFooter

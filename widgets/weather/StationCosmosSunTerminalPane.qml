@@ -628,20 +628,14 @@ Rectangle {
                                         font.pixelSize: observation.textSize
                                         elide: Text.ElideRight
                                     }
-                                    Item {
+                                    WeatherDataMeter {
+                                        objectName: "cosmos-observation-meter-"+modelData.name
                                         width: parent.width
                                         height: observation.roomy ? 9 : 5
-                                        Rectangle {
-                                            anchors.fill: parent
-                                            color: Colors.black
-                                            border.width: 1
-                                            border.color: Colors.blue
-                                        }
-                                        Rectangle {
-                                            height: parent.height
-                                            width: parent.width*modelData.frac
-                                            color: modelData.tint
-                                        }
+                                        trackColor: Colors.black
+                                        borderColor: Colors.blue
+                                        fraction: modelData.frac
+                                        fillColor: modelData.tint
                                     }
                                 }
                             }

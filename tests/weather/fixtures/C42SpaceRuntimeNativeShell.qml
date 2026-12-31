@@ -142,7 +142,7 @@ ShellRoot {
                    || !root.find(hub,"cosmos-c42-runtime-rows").visible)
                     return root.fail("RETURN_TO_DASHBOARD_LOST_RUNTIME");
                 root.done=true;
-                console.log("C42_NATIVE_PASS // FOUR_METRICS_ELEVEN_RUNTIME_ROWS_REPORT_DIRECTORY");
+                console.info("C42_NATIVE_PASS // FOUR_METRICS_ELEVEN_RUNTIME_ROWS_REPORT_DIRECTORY");
                 Qt.quit();
             }
         }

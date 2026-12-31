@@ -313,7 +313,10 @@ test("C36 native media decoder is lazy and an optional QtMultimedia import canno
   assert.match(pane,/onLoaded: \{[\s\S]*?item\.mediaUrl = movie\.mediaUrl/);
   assert.match(pane,/QTMULTIMEDIA UNAVAILABLE/);
   assert.match(pane,/PRESS PLAY \/\/ NASA SDO TIME-LAPSE/);
-  assert.match(pane,/onVisibleChanged: \{\s*if \(!visible\) playbackRequested = false/);
+  const teardown=pane.match(/onVisibleChanged: \{([^}]*?)\}/);
+  assert.ok(teardown,"visibility teardown");
+  assert.match(teardown[1],/if \(!visible\) playbackRequested = false/);
+  assert.match(teardown[1],/if \(!visible\) compositeSendArmed = false/);
   assert.match(pane,/objectName: "cosmos-c36-sdo-channel-controls"/);
   assert.match(pane,/objectName: "cosmos-c36-bounded-video-bay"/);
   assert.match(pane,/objectName: "cosmos-c36-solar-play-pause"/);
@@ -324,11 +327,12 @@ test("C36 native media decoder is lazy and an optional QtMultimedia import canno
   assert.match(decoder,/objectName: "cosmos-c36-qt-video-decoder"/);
   assert.match(decoder,/objectName: "cosmos-c36-native-video-output"/);
   assert.match(decoder,/objectName: "cosmos-c36-native-media-player"/);
-  assert.match(decoder,/videoOutput: videoOutput/);
+  assert.match(decoder,/videoOutput: decoder\.sendingComposite \? decoder\.compositePictureOutput\.output : videoOutput/);
+  assert.match(decoder,/readonly property bool sendingComposite:[^\n]*\n\s*&& hasVideo && !!compositePictureOutput/);
   assert.match(decoder,/audioOutput: AudioOutput \{ muted: true \}/);
   assert.match(decoder,/fillMode: VideoOutput\.PreserveAspectFit/);
   assert.match(decoder,/loops: MediaPlayer\.Infinite/);
-  assert.match(decoder,/Component\.onDestruction: player\.stop\(\)/);
+  assert.match(decoder,/Component\.onDestruction: \{\s*previousCompositeReceiver\?\.presentFrom\(decoder,false\);\s*player\.stop\(\);\s*\}/);
   assert.match(decoder,/function seekFraction\(fraction\)/);
   assert.match(decoder,/onErrorOccurred: function\(error, description\)/);
   for(const component of [pane,decoder]){

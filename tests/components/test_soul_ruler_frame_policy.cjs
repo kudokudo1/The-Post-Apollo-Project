@@ -1,0 +1,14 @@
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+const G={};vm.createContext(G);vm.runInContext(fs.readFileSync("widgets/SoulRulerFramePolicy.js","utf8").replace(".pragma library",""),G);
+const flat=x=>JSON.parse(JSON.stringify(x));
+let r={version:1,kind:"ruler",points:[[-10,10],[50,10]],snap:true};
+let c=G.context(r,[80,20],64,64);
+assert.deepEqual(flat(c.point),[50,10]);assert.deepEqual(flat(c.line.bounds),[10,60]);
+const frame={version:1,kind:"frame",points:[[5,5],[50,45]],snap:true};
+assert.equal(G.segments(frame).length,4);assert.deepEqual(flat(G.context(frame,[30,8],64,64).point),[30,5]);
+assert.equal(G.pointEdit(frame,1,5,40),null);
+const guide={storageType:"ruler-frame",content:[],rulerFrame:r};
+assert.equal(G.validBoard([guide]),true);assert.equal(G.validBoard([guide,guide]),false);
+assert.equal(G.validBoard([{...guide,content:[{kind:"stroke"}]}]),false);
+assert.equal(G.validBoard([{...guide,mask:{}}]),false);
+console.log("SOUL_RULER_FRAME_POLICY_PASS actual finite segment bounds, nearest edge, no pigment and sole active target");

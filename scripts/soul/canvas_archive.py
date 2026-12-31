@@ -177,8 +177,9 @@ def document(obj):
             need(isinstance(obj["selectedFolderId"],str) and obj["selectedFolderId"] in folder_ids,"INVALID_SELECTED_FOLDER")
         ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0;text_ids=set();text_chars=0
         next_text=integer(obj.get("nextTextId",1),1,1000000000)
+        need(sum(isinstance(l,dict) and isinstance(l.get("rulerFrame"),dict) and l["rulerFrame"].get("snap") is True for l in layers)<=1,"MULTIPLE_RULER_FRAME_SNAP_TARGETS")
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment","halftoneRecipe","referenceLayer","draftLayer","perspective3d") if k in layer))
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment","halftoneRecipe","referenceLayer","draftLayer","perspective3d","rulerFrame") if k in layer))
             if "draftLayer" in layer:need(type(layer["draftLayer"]) is bool,"INVALID_DRAFT_LAYER")
             if "layerStyle" in layer:layer_style_record(layer["layerStyle"])
             if layer.get("storageType")=="adjustment":
@@ -189,7 +190,11 @@ def document(obj):
                 perspective_layer_record(layer.get("perspective3d"))
                 need(layer["content"]==[] and layer.get("blendMode","normal")=="normal" and not layer.get("protectAlpha") and not layer.get("referenceLayer") and not any(k in layer for k in ("clipBaseId","mask","layerStyle","linkGroupId","coverageTint","halftoneRecipe","adjustment")),"INVALID_PERSPECTIVE_LAYER")
             else:need("perspective3d" not in layer,"INVALID_PERSPECTIVE_LAYER")
-            if "storageType" in layer:need(layer["storageType"] in ("raster","vector","coverage8","coverage1","halftone","adjustment","perspective3d"),"INVALID_LAYER_STORAGE")
+            if layer.get("storageType")=="ruler-frame":
+                ruler_frame_record(layer.get("rulerFrame"))
+                need(layer["content"]==[] and layer.get("blendMode","normal")=="normal" and not layer.get("protectAlpha") and not layer.get("referenceLayer") and not any(k in layer for k in ("clipBaseId","mask","layerStyle","linkGroupId","coverageTint","halftoneRecipe","adjustment","perspective3d")),"INVALID_RULER_FRAME_LAYER")
+            else:need("rulerFrame" not in layer,"INVALID_RULER_FRAME_LAYER")
+            if "storageType" in layer:need(layer["storageType"] in ("raster","vector","coverage8","coverage1","halftone","adjustment","perspective3d","ruler-frame"),"INVALID_LAYER_STORAGE")
             coverage=layer.get("storageType") in ("coverage8","coverage1","halftone")
             need((coverage and isinstance(layer.get("coverageTint"),str) and re.fullmatch(r"#[0-9a-fA-F]{6}",layer["coverageTint"])) or (not coverage and "coverageTint" not in layer),"INVALID_COVERAGE_TINT")
             if layer.get("storageType")=="halftone":halftone_record(layer.get("halftoneRecipe"))
@@ -286,6 +291,18 @@ def perspective_camera_views(bank):
         for k,lo,hi in (("yaw",-180,180),("pitch",-89,89),("roll",-180,180),("fov",20,120),("distance",2,24)):integer(pose[k],lo,hi)
         for k in pan:
             n=pose[k];need(type(n) in (int,float) and -16<=n<=16,"INVALID_CAMERA_VIEW_PAN")
+
+def ruler_frame_record(value):
+    exact(value,("version","kind","points","snap"))
+    need(type(value["version"]) is int and value["version"]==1 and value["kind"] in ("ruler","frame") and type(value["snap"]) is bool,"INVALID_RULER_FRAME")
+    points=value["points"];need(isinstance(points,list) and len(points)==2,"INVALID_RULER_FRAME")
+    for p in points:
+        need(isinstance(p,list) and len(p)==2,"INVALID_RULER_FRAME")
+        for coordinate in p:finite(coordinate,-1000000,1000000)
+    dx=points[1][0]-points[0][0];dy=points[1][1]-points[0][1]
+    need((dx*dx+dy*dy>=4 if value["kind"]=="ruler" else abs(dx)>=2 and abs(dy)>=2),"INVALID_RULER_FRAME")
+    return value
+
 
 def perspective_layer_record(value):
     need(isinstance(value,dict) and type(value.get("version")) is int and value["version"]==1,"INVALID_PERSPECTIVE_LAYER")

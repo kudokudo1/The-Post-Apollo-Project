@@ -13,6 +13,8 @@ on:
       - 'tests/fixtures/NetworkSavedProfilesNative.qml'
       - 'tests/fixtures/NetworkProfileGearNative.qml'
       - 'tests/fixtures/NetworkBurnInfoNative.qml'
+      - 'tests/fixtures/NetworkDcbNative.qml'
+      - 'widgets/NetworkDcbSettings.qml'
       - 'modules/NetworkReadPolicy.js'
       - 'tests/network/test_network_read_policy.cjs'
       - '.github/workflows/network-saved-profiles.yml'
@@ -25,7 +27,7 @@ jobs:
     timeout-minutes: 8
     strategy:
       matrix:
-        mode: [saved, gear, burn]
+        mode: [saved, gear, burn, dcb]
     steps:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
@@ -64,6 +66,8 @@ jobs:
             source=NetworkProfileGearNative.qml; marker=NETWORK_PROFILE_GEAR
           elif [ "$PA_PROFILE_MODE" = burn ]; then
             source=NetworkBurnInfoNative.qml; marker=NETWORK_INFO_BURN
+          elif [ "$PA_PROFILE_MODE" = dcb ]; then
+            source=NetworkDcbNative.qml; marker=NETWORK_DCB_NATIVE
           else
             source=NetworkSavedProfilesNative.qml; marker=NETWORK_PROFILE_NATIVE
           fi

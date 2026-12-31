@@ -15,7 +15,7 @@ Item {
     function option(group,key,fallback){return extraDraft[group]?.[key]??selected?.[group]?.[key]??fallback;}
     function patch(group,key,value){const next=Object.assign({},extraDraft), block=Object.assign({},next[group]??{});block[key]=value;next[group]=block;extraDraft=next;dirty=true;}
     function numeric(text,min,max){return /^-?\d+$/.test(String(text))&&Number.isSafeInteger(Number(text))&&Number(text)>=min&&Number(text)<=max?Number(text):null;}
-    function extraValid(){return Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
+    function extraValid(){return dcbSettings.valid&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
     function choices(current,rows){return rows.some(r=>r.id===current)?rows:rows.concat([{id:current,label:String(current)}]);}
     readonly property var vpnChoices:choices(option("general","vpnId",""),[{id:"",label:"Select saved VPN"}].concat((owner.vpnProfiles??[]).map(r=>({id:r.id,label:r.name}))))
     readonly property var zoneChoices:choices(option("general","zone",""),[{id:"",label:"Default"}].concat((owner.firewallZones??[]).map(z=>({id:z,label:z}))))
@@ -158,16 +158,9 @@ Item {
                         sourceComponent:NetworkSavedPasswordPane{owner:pane.owner;profile:pane.selected;onSubmitRequested:secret=>pane.owner.replacePassword(pane.selected,secret)}
                     }
                 }
-                Column{
-                    width:parent.width;spacing:5;visible:pane.currentTab==="dcb"
-                    GohuText{width:parent.width;text:pane.selected?.dcb?.applicable?"DATA CENTER BRIDGING // ETHERNET":"DCB DOES NOT APPLY TO THIS LINK TYPE";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
-                    Repeater{model:pane.selected?.dcb?.editable?["app-fcoe-flags","app-fip-flags","app-iscsi-flags","app-fcoe-priority","app-fip-priority","app-iscsi-priority","priority-flow-control-flags","priority-group-flags"]:[]
-                        ProfileNumber{required property string modelData;width:parent.width;caption:modelData.toUpperCase();min:modelData.endsWith("priority")?-1:0;max:7;value:pane.extraDraft.dcb?.[modelData]??pane.selected.dcb.fields[modelData];onEditedNumber:v=>pane.patch("dcb",modelData,v)}
-                    }
-                    Repeater{model:pane.selected?.dcb?.editable?["priority-bandwidth","priority-flow-control","priority-group-bandwidth","priority-group-id","priority-strict-bandwidth","priority-traffic-class"]:[]
-                        ProfileField{required property string modelData;width:parent.width;caption:modelData.toUpperCase()+" (8 comma-separated values)";maximumLength:63;initialValue:(pane.extraDraft.dcb?.[modelData]??pane.selected.dcb.fields[modelData]??[]).join(", ");onEdited:{const values=text.split(",").map(x=>x.trim());const max=modelData.endsWith("bandwidth")&&!modelData.includes("strict")?100:modelData==="priority-group-id"?15:modelData==="priority-traffic-class"?7:1;const parsed=values.map(v=>pane.numeric(v,0,max));pane.patch("dcb",modelData,parsed.length===8&&parsed.every(v=>v!==null)&&(modelData!=="priority-group-id"||parsed.every(v=>v<=7||v===15))?parsed:null)}}
-                    }
-                    ProfileChoice{visible:pane.selected?.dcb?.editable===true;width:parent.width;caption:"FCOE MODE";choices:[{id:"fabric",label:"Fabric"},{id:"vn2vn",label:"VN2VN"}];value:pane.extraDraft.dcb?.["app-fcoe-mode"]??pane.selected?.dcb?.fields?.["app-fcoe-mode"]??"fabric";onChosen:v=>pane.patch("dcb","app-fcoe-mode",v)}
+                NetworkDcbSettings{
+                    id:dcbSettings;objectName:"networkDcbSettings";width:parent.width;visible:pane.currentTab==="dcb";record:pane.selected?.dcb??null;draft:pane.extraDraft.dcb??{}
+                    onEdited:replacement=>{const next=Object.assign({},pane.extraDraft);next.dcb=replacement;pane.extraDraft=next;pane.dirty=true;}
                 }
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="proxy"
@@ -270,21 +263,20 @@ Item {
         property bool supported:false
         property string method:""
         property bool ignoreAutoDns:false
-        property bool expanded:false
         readonly property var choices:family===4?["auto","manual","disabled"]:["auto","manual","disabled","link-local"]
         signal edited()
-        function load(row){supported=row.editable;method=row.method;ignoreAutoDns=row.ignoreAutoDns;addresses.text=row.addresses.join(", ");gateway.text=row.gateway;dns.text=row.dns.join(", ");expanded=false}
+        function load(row){supported=row.editable;method=row.method;ignoreAutoDns=row.ignoreAutoDns;addresses.text=row.addresses.join(", ");gateway.text=row.gateway;dns.text=row.dns.join(", ");}
         function draft(){return {method:method,addresses:addresses.text.split(",").map(s=>s.trim()).filter(s=>s.length),gateway:gateway.text.trim(),dns:dns.text.split(",").map(s=>s.trim()).filter(s=>s.length),ignoreAutoDns:ignoreAutoDns}}
         spacing:3
-        ModeButton{width:parent.width;height:28;textOnly:true;bordered:true;selected:ip.expanded;labelText:"IPv"+ip.family+" // "+ip.method.toUpperCase()+(ip.supported?"":" (ADVANCED EDITOR)");interactive:ip.supported;onTriggered:ip.expanded=!ip.expanded}
+        GohuText{width:parent.width;text:"IPv"+ip.family+" METHOD"+(ip.supported?"":" // ADVANCED METHOD READ-ONLY");font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
         Row{
-            width:parent.width;height:visible?27:0;visible:ip.expanded;spacing:3
-            Repeater{model:ip.choices;ModeButton{required property string modelData;width:(parent.width-3*(ip.choices.length-1))/ip.choices.length;height:parent.height;textOnly:true;bordered:true;labelText:modelData==="auto"?"AUTO":modelData==="manual"?"STATIC":modelData.toUpperCase();labelFontSize:9;selected:ip.method===modelData;
+            width:parent.width;height:27;spacing:3
+            Repeater{model:ip.choices;ModeButton{required property string modelData;objectName:"networkIp"+ip.family+"Method_"+modelData;width:(parent.width-3*(ip.choices.length-1))/ip.choices.length;height:parent.height;textOnly:true;bordered:true;labelText:modelData==="auto"?"AUTO":modelData==="manual"?"STATIC":modelData.toUpperCase();labelFontSize:9;selected:ip.method===modelData;interactive:ip.supported;opacity:interactive?1:.4;
                 onTriggered:{ip.method=modelData;if(modelData==="disabled"||modelData==="link-local"){addresses.text="";gateway.text="";dns.text="";ip.ignoreAutoDns=false}ip.edited()}}}
         }
-        ProfileField{id:addresses;visible:ip.expanded;width:parent.width;caption:"ADDRESSES / PREFIX (COMMA-SEPARATED)";onEdited:ip.edited()}
-        ProfileField{id:gateway;visible:ip.expanded;width:parent.width;caption:"GATEWAY (OPTIONAL)";onEdited:ip.edited()}
-        ProfileField{id:dns;visible:ip.expanded;width:parent.width;caption:"DNS SERVERS (COMMA-SEPARATED)";onEdited:ip.edited()}
-        ModeButton{visible:ip.expanded;width:parent.width;height:27;textOnly:true;bordered:true;selected:ip.ignoreAutoDns;labelText:ip.ignoreAutoDns?"MANUAL DNS ONLY":"ALLOW AUTOMATIC DNS";onTriggered:{ip.ignoreAutoDns=!ip.ignoreAutoDns;ip.edited()}}
+        ProfileField{id:addresses;objectName:"networkIp"+ip.family+"Addresses";enabled:ip.supported;width:parent.width;caption:"ADDRESSES / PREFIX (COMMA-SEPARATED)";onEdited:ip.edited()}
+        ProfileField{id:gateway;objectName:"networkIp"+ip.family+"Gateway";enabled:ip.supported;width:parent.width;caption:"GATEWAY (OPTIONAL)";onEdited:ip.edited()}
+        ProfileField{id:dns;objectName:"networkIp"+ip.family+"Dns";enabled:ip.supported;width:parent.width;caption:"DNS SERVERS (COMMA-SEPARATED)";onEdited:ip.edited()}
+        ModeButton{objectName:"networkIp"+ip.family+"AutoDns";width:parent.width;height:27;textOnly:true;bordered:true;interactive:ip.supported;opacity:interactive?1:.4;selected:ip.ignoreAutoDns;labelText:ip.ignoreAutoDns?"MANUAL DNS ONLY":"ALLOW AUTOMATIC DNS";onTriggered:{ip.ignoreAutoDns=!ip.ignoreAutoDns;ip.edited()}}
     }
 }

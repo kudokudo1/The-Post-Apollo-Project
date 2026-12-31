@@ -157,7 +157,35 @@ def vpn_profile_inventory(request,backend,paths,active):
     rows.sort(key=lambda row:(not row["active"],row["name"].casefold(),row["id"]))
     capability=getattr(backend,"vpn_capability",vpn_read.capabilities)(mode)
     return {"ok":True,"type":mode,"devices":[],"savedProfiles":rows,"plugin":capability,"unclassifiedCount":unclassified,"notice":"READ-ONLY VPN PROFILE INVENTORY"}
+def last_used_inventory(request,backend,paths,active):
+    require(set(request)=={"action","type"} and request["type"]=="last-used","INVALID LAST USED REQUEST")
+    receipts=trash_rows(backend);rows=[];counts={};trash_excluded=0;no_time=0
+    for path in paths:
+        data,version=backend.read(path,active);c=data.get("connection",{})
+        uid=value(c,"uuid");native=value(c,"type")
+        if not isinstance(uid,str) or not UUID.fullmatch(uid):continue
+        counts[uid]=counts.get(uid,0)+1
+        # Any quarantine marker/receipt (even conflict) is never an ordinary
+        # recent. No restore, state repair or activation on inventory reads.
+        if marker(data) or uid in receipts:
+            trash_excluded+=1;continue
+        stamp=value(c,"timestamp",0)
+        if type(stamp) is not int or not 0<stamp<=8640000000000:
+            no_time+=1;continue
+        profile_type=PROFILE_TYPES.get(native,"")
+        mode=profile_type or next((kind for kind,types in EXTRA_PROFILE_TYPES.items() if native in types),"")
+        if native=="vpn":
+            group=data.get("vpn",{})
+            mode=vpn_read.mode_for(value(group,"service-type",""),value(group,"data",{})) or "vpn"
+        rows.append({"id":uid,"path":path,"owner":backend.owner,"version":str(version),"name":label(value(c,"id","")),
+                     "nativeType":native if native in PROFILE_TYPES or any(native in types for types in EXTRA_PROFILE_TYPES.values()) or native=="vpn" else "other",
+                     "modeId":mode,"profileType":profile_type,"timestamp":stamp,"active":path in active})
+    rows.sort(key=lambda row:(-row["timestamp"],row["id"],row["path"]))
+    for row in rows:row["editable"]=bool(row["profileType"] and counts[row["id"]]==1)
+    return {"ok":True,"type":"last-used","devices":[],"savedProfiles":rows,"trashExcludedCount":trash_excluded,
+            "unavailableTimeCount":no_time,"notice":"LAST USED // ACTUAL NETWORKMANAGER TIMESTAMP"}
 def extra_inventory(request,backend,paths,active):
+    if isinstance(request,dict) and request.get("type")=="last-used":return last_used_inventory(request,backend,paths,active)
     if isinstance(request,dict) and isinstance(request.get("type"),str) and request["type"] in vpn_read.MODES:
         return vpn_profile_inventory(request,backend,paths,active)
     require(set(request)=={"action","type"} and type(request["type"]) is str and request["type"] in EXTRA_PROFILE_TYPES,"INVALID BEARER INVENTORY REQUEST")

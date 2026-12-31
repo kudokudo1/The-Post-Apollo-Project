@@ -1788,6 +1788,7 @@ PanelWindow {
                 TesseractBackend.SpatialWidgetRegistration {registry:sharedWidgetRegistry;owner:sharedNetworkWindow;widgetId:"network";displayName:"NETWORK"}
                 screen:shellRoot.screen
                 networkSource:sharedNetworkDock
+                use24Hour:clockDock.is24Hour
                 launcherOutput:shellRoot.screen
                 launcherFace:shellRoot.widgetLauncherFace(sharedNetworkDock,shellRoot,false)
                 dockTopReservation:shellRoot.topDockReservation

@@ -5,6 +5,7 @@ on:
       - 'components/Burn*.qml'
       - 'components/EnergyFireMaterial.js'
       - 'tests/components/tst_burn_bottom_up_erosion.qml'
+      - 'tests/components/tst_burn_scroll_receipt.qml'
       - 'widgets/NetworkProfileTrashPane.qml'
       - 'tests/components/tst_*burn_rapid_receipt.qml'
       - '.github/workflows/burn-rapid-receipt-native.yml'
@@ -23,4 +24,5 @@ jobs:
         run: |
           /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_burn_bottom_up_erosion.qml
           /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_burn_rapid_receipt.qml
+          /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_burn_scroll_receipt.qml
           /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_network_burn_rapid_receipt.qml

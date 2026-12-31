@@ -42,5 +42,34 @@ Item {
             compare(owner.calls,["fixture-a","fixture-b"]);verify(pane.pendingBurn)
             owner.acknowledge("fixture-b");compare(pane.pendingBurn,null);compare(pane.displayedRows.length,0)
         }
+        function test_scroll_deleted_network_profile_receipt(){
+            owner.calls=[];
+            owner.trashedProfiles=Array.from({length:12},(_,i)=>({id:"scroll-"+i,path:"/fixture/"+i,owner:":1.23",version:"1",type:"wifi",name:"Scroll "+i,active:false,trashCanBurn:true,trashCanRestore:true,trashState:"TRASHED"}));
+            const layer=findChild(pane,"networkProfileTrashBurnReceiptLayer")
+            layer.clearReceipts()
+            const list=findChild(pane,"networkTrashProfileList")
+            tryVerify(()=>list.contentHeight>list.height&&list.itemAtIndex(2));wait(100)
+            let burn=findChild(list.itemAtIndex(2),"networkTrashBurn_2")
+            verify(burn);mouseClick(burn,15,14,Qt.RightButton)
+            compare(owner.calls,["scroll-2"])
+            owner.acknowledge("scroll-2")
+            compare(layer.activeCount,1)
+            const ghost=findChild(layer,"burnReceiptGhost_"+layer.serial)
+            verify(ghost);compare(ghost.parent.anchorItem,list.contentItem)
+            wait(100)
+            const oldY=list.contentY,oldGhost=ghost.mapToItem(root,0,0).y
+            mouseWheel(list,80,list.height-18,0,-120,Qt.NoButton,Qt.NoModifier,0)
+            tryVerify(()=>list.contentY>oldY+1,1400)
+            tryVerify(()=>Math.abs(ghost.mapToItem(root,0,0).y-(oldGhost-(list.contentY-oldY)))<1.5,500)
+            list.cancelFlick();list.contentY=oldY+15;wait(50)
+            const next=findChild(list.itemAtIndex(2),"networkTrashBurn_2")
+            verify(next)
+            const p=next.mapToItem(root,15,14),local=ghost.mapFromItem(root,p.x,p.y)
+            mouseClick(next,15,14,Qt.RightButton)
+            compare(owner.calls,["scroll-2","scroll-3"])
+            compare(ghost.scatterOrigin,local)
+            owner.acknowledge("scroll-3");compare(pane.pendingBurn,null)
+            tryVerify(()=>layer.activeCount<=1,800)
+        }
     }
 }

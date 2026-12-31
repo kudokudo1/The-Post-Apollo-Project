@@ -36,3 +36,12 @@ for(let i=0;i<exactSizes.length;i++){
 assert.equal(p.presetDimensions(14,1),null)
 assert.equal(p.presetDimensions(18,96),null)
 console.log("SOUL_NEW_CANVAS_PRESETS_POLICY_PASS append-only stable IDs, physical postcard, immutable pixel dimensions, exact receipts")
+
+const old={...d};delete old.paperHistory
+assert.deepEqual(p.normalize(old,validate),d)
+const colors=["#123456","#000000","#ffffff","#112233","#abcdef","#112244","#111111"]
+assert.deepEqual(p.decode(p.encode({...d,paperHistory:colors},validate),validate).paperHistory,colors)
+for(const bad of [[...colors,"#222222"],["#ABCDEF","#abcdef"],["red"],null]){
+ assert.equal(p.normalize({...d,paperHistory:bad},validate),null)
+}
+console.log("SOUL_PAPER_HISTORY_POLICY_PASS legacy compatibility, exact bounded distinct seven colors")

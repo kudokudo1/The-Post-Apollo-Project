@@ -40,6 +40,18 @@ Item{
     property string colorExpression:"RGB"
     property bool paperEnabled:false
     property string paperColor:"#ffffff"
+    property var paperHistory:[]
+    // A private draft reuses the actual wheel/ink math, never the drawing
+    // ink owner, its history, selected slot or document.
+    SoulColorDraft{
+        id:paperDraft
+        pickerShape:root.canvas?.drawingTools?.colorDraft?.pickerShape??"star"
+    }
+    function commitPaperChoice(value){
+        if(typeof value!=="string"||!/^#[0-9a-fA-F]{6}$/.test(value))return false;
+        const hex=value.toLowerCase();
+        paperColor=hex;paperHistory=[hex].concat(paperHistory.filter(c=>c!==hex)).slice(0,7);return true;
+    }
     property int guideOpacity:40
     property bool recordTimelapse:false
     readonly property int previewSeed:doc?.newSkySeed()??1
@@ -86,12 +98,12 @@ Item{
         return dpiCustom&&applyDpi(value,true);
     }
     function settingsRecord(guide){
-        return {version:1,width:pixelWidth,height:pixelHeight,dpi:dpi,unit:unit,colorExpression:colorExpression,project:project,paperPreset:paperPreset,paperEnabled:paperEnabled,paperColor:paperColor,guideOpacity:guideOpacity,guide:guide};
+        return {version:1,width:pixelWidth,height:pixelHeight,dpi:dpi,unit:unit,colorExpression:colorExpression,project:project,paperPreset:paperPreset,paperEnabled:paperEnabled,paperColor:paperColor,guideOpacity:guideOpacity,guide:guide,paperHistory:paperHistory.slice()};
     }
     function restoreLast(){
         const prior=preferences?.lastConfirmed;if(!prior)return;
         pixelWidth=prior.width;pixelHeight=prior.height;dpi=prior.dpi;dpiCustom=dpiPresets.indexOf(dpi)<0;lastCustomDpi=dpiCustom?dpi:null;unit=prior.unit;colorExpression=prior.colorExpression;
-        project=prior.project;paperPreset=prior.paperPreset;paperEnabled=profilePrint?false:prior.paperEnabled;paperColor=prior.paperColor;guideOpacity=prior.guideOpacity;
+        project=prior.project;paperPreset=prior.paperPreset;paperEnabled=profilePrint?false:prior.paperEnabled;paperColor=prior.paperColor;paperHistory=(prior.paperHistory??[]).slice();guideOpacity=prior.guideOpacity;
         skyGuide.restoreDraftGuide(prior.guide);
         dpiInput.text=String(dpi);
     }
@@ -327,31 +339,68 @@ Item{
     Controls.Popup{
         id:colorPopup;objectName:"soulNewPaperPopup"
         parent:root;x:Math.max(0,(root.width-width)/2);y:Math.max(0,(root.height-height)/2)
-        width:Math.min(220,root.width-8);height:112
+        width:Math.min(236,root.width-8);height:Math.min(root.height-8,paperForm.implicitHeight+2*padding)
         background:Rectangle{color:Colors.black;border.color:Colors.rose;border.width:1}
-        contentItem:Column{
-            spacing:5
-            Label{width:parent.width;text:"PAPER COLOR";color:Colors.yellow;font.pixelSize:11}
-            Row{
-                width:parent.width;spacing:3
-                Repeater{model:["#ffffff","#000000","#f5e8d0","#4676a7","#a64d79"];Rectangle{required property string modelData;objectName:"soulNewPaperPreset_"+modelData.slice(1);width:24;height:24;color:modelData;border.color:Colors.white;border.width:1;MouseArea{anchors.fill:parent;onClicked:hex.text=parent.modelData}}}
-            }
-            Row{
-                width:parent.width;height:24;spacing:5
-                Rectangle{
-                    objectName:"soulNewPaperDraftColorPreview"
-                    width:18;height:18;anchors.verticalCenter:parent.verticalCenter
-                    color:hex.acceptableInput?hex.text:root.paperColor
-                    border.color:hex.acceptableInput?Colors.white:Colors.orange;border.width:1
+        contentItem:Flickable{
+            id:paperScroll;clip:true;contentWidth:width;contentHeight:paperForm.implicitHeight
+            boundsBehavior:Flickable.StopAtBounds;interactive:contentHeight>height
+            Column{
+                id:paperForm;width:paperScroll.width;spacing:5
+                Label{width:parent.width;text:"PAPER COLOR";color:Colors.yellow;font.pixelSize:11}
+                CreationStationColorWheel{
+                    objectName:"soulNewPaperWheel";draft:paperDraft
+                    anchors.horizontalCenter:parent.horizontalCenter
+                    width:Math.min(parent.width,150,Math.max(60,root.height-235));height:width
                 }
-                TextInput{id:hex;objectName:"soulNewPaperHex";width:Math.max(0,parent.width-23);height:24;text:root.paperColor;color:Colors.white;selectByMouse:true;maximumLength:7;validator:RegularExpressionValidator{regularExpression:/^#[0-9a-fA-F]{6}$/}}
-            }
-            Row{
-                width:parent.width;spacing:3
-                ModeButton{objectName:"soulNewPaperApply";width:(parent.width-3)/2;height:22;textOnly:true;bordered:true;labelText:"OK";onTriggered:if(hex.acceptableInput){root.paperColor=hex.text;colorPopup.close();}}
-                ModeButton{width:(parent.width-3)/2;height:22;textOnly:true;bordered:true;labelText:"CANCEL";onTriggered:colorPopup.close()}
+                Row{
+                    width:parent.width;height:24;spacing:2
+                    Repeater{model:["r","g","b"];SoulWheelRgbInput{
+                        required property string modelData;channel:modelData;draft:paperDraft
+                        namePrefixOverride:"soulNewPaperRgb";width:(parent.width-4)/3;height:parent.height
+                    }}
+                }
+                Row{
+                    width:parent.width;height:24;spacing:5
+                    Rectangle{
+                        objectName:"soulNewPaperDraftColorPreview"
+                        width:18;height:18;anchors.verticalCenter:parent.verticalCenter
+                        color:paperDraft.selectedHex
+                        border.color:hex.acceptableInput?Colors.white:Colors.orange;border.width:1
+                    }
+                    TextInput{
+                        id:hex;objectName:"soulNewPaperHex";width:Math.max(0,parent.width-23);height:24
+                        text:paperDraft.selectedHex;color:Colors.white;selectByMouse:true;maximumLength:7
+                        validator:RegularExpressionValidator{regularExpression:/^#[0-9a-fA-F]{6}$/}
+                        onTextChanged:if(acceptableInput&&text.toUpperCase()!==paperDraft.selectedHex)paperDraft.selectHex(text)
+                        Connections{target:paperDraft;function onSelectedHexChanged(){if(hex.text.toUpperCase()!==paperDraft.selectedHex)hex.text=paperDraft.selectedHex;}}
+                    }
+                }
+                Row{
+                    width:parent.width;spacing:3
+                    Repeater{model:["#ffffff","#000000","#f5e8d0","#4676a7","#a64d79"];Rectangle{
+                        required property string modelData;objectName:"soulNewPaperPreset_"+modelData.slice(1)
+                        width:Math.min(24,(parent.width-12)/5);height:width;color:modelData;border.color:Colors.white;border.width:1
+                        MouseArea{anchors.fill:parent;onClicked:paperDraft.selectHex(parent.modelData)}
+                    }}
+                }
+                Label{width:parent.width;visible:root.paperHistory.length>0;text:"RECENT PAPER COLORS";color:Colors.white;font.pixelSize:9}
+                Row{
+                    width:parent.width;spacing:3;visible:root.paperHistory.length>0
+                    Repeater{model:root.paperHistory;Rectangle{
+                        required property string modelData;required property int index
+                        objectName:"soulNewPaperRecent_"+index;width:Math.min(25,(parent.width-18)/7);height:width
+                        color:modelData;border.color:Colors.white;border.width:1
+                        Accessible.name:"Recent paper color "+modelData
+                        MouseArea{anchors.fill:parent;onClicked:paperDraft.selectHex(parent.modelData)}
+                    }}
+                }
+                Row{
+                    width:parent.width;spacing:3
+                    ModeButton{objectName:"soulNewPaperApply";width:(parent.width-3)/2;height:22;textOnly:true;bordered:true;labelText:"OK";interactive:hex.acceptableInput;onTriggered:if(hex.acceptableInput&&root.commitPaperChoice(paperDraft.selectedHex))colorPopup.close();}
+                    ModeButton{objectName:"soulNewPaperCancel";width:(parent.width-3)/2;height:22;textOnly:true;bordered:true;labelText:"CANCEL";onTriggered:colorPopup.close()}
+                }
             }
         }
-        onOpened:hex.text=root.paperColor
+        onOpened:{paperDraft.selectHex(root.paperColor);paperDraft.colorHistory=[];hex.text=paperDraft.selectedHex;paperScroll.contentY=0;}
     }
 }

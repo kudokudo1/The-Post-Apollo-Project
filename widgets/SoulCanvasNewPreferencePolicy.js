@@ -30,9 +30,10 @@ function presetDimensions(id,dpi){
     return int(width,8,1000000)&&int(height,8,1000000)?{width,height}:null
 }
 var fields=["version","width","height","dpi","unit","colorExpression","project","paperPreset","paperEnabled","paperColor","guideOpacity","guide"]
+var historyFields=fields.concat(["paperHistory"])
 function exact(value,names){return !!value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length===names.length&&names.every(k=>Object.prototype.hasOwnProperty.call(value,k))}
 function int(v,min,max){return Number.isInteger(v)&&v>=min&&v<=max}
-function defaults(){return {version:VERSION,width:120,height:120,dpi:96,unit:"px",colorExpression:"RGB",project:1,paperPreset:0,paperEnabled:false,paperColor:"#ffffff",guideOpacity:40,guide:null}}
+function defaults(){return {version:VERSION,width:120,height:120,dpi:96,unit:"px",colorExpression:"RGB",project:1,paperPreset:0,paperEnabled:false,paperColor:"#ffffff",guideOpacity:40,guide:null,paperHistory:[]}}
 function validUtc(value){if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(value))return false;const d=new Date(value+"Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,19)===value;}
 function guideShape(value){
     if(value===null)return true
@@ -43,12 +44,14 @@ function guideShape(value){
     return manual&&Number.isFinite(value.lat)&&Math.abs(value.lat)<=90&&Number.isFinite(value.lon)&&Math.abs(value.lon)<=180&&validUtc(value.utc)
 }
 function normalize(value,validGuide){
-    if(!exact(value,fields)||value.version!==VERSION||
+    if(!(exact(value,fields)||exact(value,historyFields))||value.version!==VERSION||
         !int(value.width,8,1000000)||!int(value.height,8,1000000)||!int(value.dpi,1,2400)||
         !["px","in","cm"].includes(value.unit)||!["RGB","CMYK","Grayscale"].includes(value.colorExpression)||
         !int(value.project,1,6)||!int(value.paperPreset,0,presets.length-1)||typeof value.paperEnabled!=="boolean"||
         typeof value.paperColor!=="string"||!/^#[0-9a-fA-F]{6}$/.test(value.paperColor)||!int(value.guideOpacity,0,100)||
         !guideShape(value.guide)||(value.guide!==null&&value.guide.observer!=="cpu"&&(typeof validGuide!=="function"||!validGuide(value.guide))))return null
+    const history=Object.prototype.hasOwnProperty.call(value,"paperHistory")?value.paperHistory:[]
+    if(!Array.isArray(history)||history.length>7||history.some(c=>typeof c!=="string"||!/^#[0-9a-fA-F]{6}$/.test(c))||new Set(history.map(c=>c.toLowerCase())).size!==history.length)return null
     // A known preset receipt must correspond to its actual dimensions and DPI;
     // custom edits retain paperPreset 0 instead of claiming another paper.
     const size=presetDimensions(value.paperPreset,value.dpi)
@@ -56,6 +59,7 @@ function normalize(value,validGuide){
     var result={}
     for(var key of fields)result[key]=value[key]
     result.paperColor=value.paperColor.toLowerCase()
+    result.paperHistory=history.map(c=>c.toLowerCase())
     result.guide=value.guide===null?null:JSON.parse(JSON.stringify(value.guide))
     return result
 }

@@ -50,21 +50,20 @@ ShellRoot {
             }
             if(h.step===101){if(h.click(h.get("soulPane3Mode_2")))h.step=2;return;}
             if(h.step===2){
-                if(!h.require(p&&w&&c.activeSlot==="primary"&&h.get("soulPane3SliderHex").text===c.selectedHex,"Mode2 owns same initial color "+[!!p,!!w,c.activeSlot,c.selectedHex,h.get("soulPane3SliderHex")?.text,d.paneMode(3)]))return;
+                if(!h.require(p&&w&&c.activeSlot==="primary"&&h.get("soulPane3SelectedHex").text===c.selectedHex,"Mode2 owns same initial color "+[!!p,!!w,c.activeSlot,c.selectedHex,h.get("soulPane3SelectedHex")?.text,d.paneMode(3)]))return;
                 h.step++;return;
             }
             if(h.step===3){
                 const slider=h.get("soulPane3Slider_"+h.keys[h.index]);
                 if(!h.require(slider&&slider.width>=15,"real shared rail "+h.keys[h.index]))return;
-                const y=slider.mapToItem(w.contentItem,0,0).y;
-                w.contentY=Math.max(0,Math.min(w.contentHeight-w.height,y-w.height/2));
+                if(h.keys[h.index]!=="h"){const y=slider.mapToItem(w.contentItem,0,0).y;w.contentY=Math.max(0,Math.min(w.contentHeight-w.height,y-w.height/2));}
                 h.step++;return;
             }
             if(h.step===4){
                 const slider=h.get("soulPane3Slider_"+h.keys[h.index]);const old=slider.currentValue;
                 const f=old>slider.maximumValue*.5?.2:.8;
                 h.retained=String(old);
-                if(!h.require(h.click(slider,slider.width*f,slider.height/2),"actual pointer "+h.keys[h.index]))return;
+                if(!h.require(h.keys[h.index]==="h"?h.click(slider,slider.width/2,slider.height*(1-f)):h.click(slider,slider.width*f,slider.height/2),"actual pointer "+h.keys[h.index]))return;
                 h.step++;return;
             }
             if(h.step===5){
@@ -81,7 +80,7 @@ ShellRoot {
                 // The new canonical diagonal chips overlap. The back chip
                 // is selected by the exposed lower-right corner, not the
                 // centre covered by the current front chip.
-                const secondary=h.get("soulPaneThreeSlidersSquareButton_2");
+                const secondary=h.get("soulPaneThreeSquareButton_2");
                 if(!h.require(secondary&&h.click(secondary,secondary.width-2,secondary.height-2),"actual exposed secondary selection"))return;
                 h.step=7;return;
             }
@@ -96,11 +95,11 @@ ShellRoot {
             }
             if(h.step===8){
                 if(!h.require(c.slotHex("primary")===h.primaryBefore&&c.slotHex("secondary")!==h.secondaryBefore,"independent second ink"))return;
-                if(!h.require(h.click(h.get("soulPaneThreeSlidersTransparentInk")),"actual transparent selection"))return;
+                if(!h.require(h.click(h.get("soulPaneThreeTransparentInk")),"actual transparent selection"))return;
                 h.step++;return;
             }
             if(h.step===9){
-                if(!h.require(c.selectedAlpha===0&&c.activeSlot==="transparent"&&h.get("soulPane3SliderHex").text==="TRANSPARENT","transparent retained front, no fake alpha"))return;
+                if(!h.require(c.selectedAlpha===0&&c.activeSlot==="transparent"&&h.get("soulPane3SelectedHex").text==="TRANSPARENT","transparent retained front, no fake alpha"))return;
                 const slider=h.get("soulPane3Slider_v");
                 if(!h.require(h.click(slider,slider.width*.3,slider.height/2),"transparent resumes retained secondary on edit"))return;
                 h.step++;return;
@@ -117,7 +116,7 @@ ShellRoot {
                 h.step++;return;
             }
             if(h.step===12){
-                if(!h.require(p&&h.get("soulPane3SliderHex").text===h.retained&&h.source()===h.sourceBefore,"same color after remount"))return;
+                if(!h.require(p&&h.get("soulPane3SelectedHex").text===h.retained&&h.source()===h.sourceBefore,"same color after remount"))return;
                 d.setExtent("left-inner",48);d.setPaneExtent(3,170);h.step++;return;
             }
             if(h.step===13){

@@ -1459,22 +1459,26 @@ PanelWindow {
     // Dismiss is notification-specific.
     // Favorite / snooze / DND are app-wide.
 
-    function dismissNotification(notificationId) {
+    function dismissNotification(notificationId, expectedRevision) {
         var eventId = String(notificationId || "");
 
         if (eventId === "")
-            return;
+            return false;
+        var exact=false;
 
         for (var historyIndex = NotificationsService.notifications.count - 1; historyIndex >= 0; historyIndex--) {
             var entry = NotificationsService.notifications.get(historyIndex);
 
             if (String(entry.id || "") === eventId) {
+                if(Number(entry.eventRevision||0)!==expectedRevision)return false;
+                exact=true;
                 NotificationsService.rememberRollingDismissal(entry);
                 NotificationsService.notifications.remove(historyIndex);
                 break;
             }
         }
 
+        if(!exact)return false;
         for (var i = NotificationsService.activeNotifications.count - 1; i >= 0; i--) {
             var active = NotificationsService.activeNotifications.get(i);
 
@@ -1484,6 +1488,7 @@ PanelWindow {
 
         NotificationsService.markNotificationsChanged();
         NotificationsService.scheduleHistorySave();
+        return NotificationsService.indexOfNotification(NotificationsService.notifications,eventId)<0;
     }
 
     function requestClearAllForApp(appKey, source) {
@@ -3865,14 +3870,18 @@ PanelWindow {
                                 }
 
                                 BurnButton {
-                                    legacyOwnerConfirmation:true
+                                    id:notificationBurn
                                     // Stored card deletion, not popup/window close or app-wide CLEAR ALL.
                                     objectName: "dismissNotificationButton"
                                     useStandardActionFace: true
                                     width: 29
                                     Accessible.name: "Delete stored notification"
-                                    onLeftClicked:
-                                        root.dismissNotification(notificationEntry.notificationId)
+                                    burnTargetKey:JSON.stringify([notificationEntry.notificationId,notificationEntry.eventRevision])
+                                    onBurnCommitRequested:(key,token)=>{
+                                        const exact=JSON.parse(key);
+                                        const ok=root.dismissNotification(exact[0],exact[1]);
+                                        notificationBurn.finishBurn(key,token,ok,ok?"":"NOTIFICATION CHANGED // RECHECK");
+                                    }
                                 }
                             }
 

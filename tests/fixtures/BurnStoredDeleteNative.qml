@@ -34,9 +34,9 @@ ShellRoot{
     function row(id,active=false){const s=NotificationsService,m=active?s.activeNotifications:s.notifications;return s.indexOfNotification(m,id)>=0}
     function click(item,button=Qt.LeftButton){if(!item||!item.visible)return false;pointer.mouseClick(item,item.width/2,item.height/2,button,Qt.NoModifier,0);return true;}
     Component.onCompleted:{if(!bridge.start())fail("real fixture writer refused")}
-    Timer{interval:250;repeat:true;running:true;onTriggered:{
+    Timer{interval:320;repeat:true;running:true;onTriggered:{
         const s=NotificationsService;
-        if(++r.ticks>120){r.fail("timeout step "+r.step);return;}
+        if(++r.ticks>85){r.fail("timeout step "+r.step+" bridge="+bridge.revision+" store="+mini.storeState+" pending="+mini.pendingWriteKind+" status="+mini.feedback+" history="+s.historyStatus);return;}
         if(bridge.failed){r.fail("writer failure step "+r.step+" "+bridge.snapshot.error);return;}
         if(r.step===0&&bridge.ready&&s.historyReady&&s.policyReady){
             r.original=JSON.parse(JSON.stringify(bridge.snapshot.items));if(!r.original.some(x=>x.id==="t1")){r.fail("target absent");return;}
@@ -53,6 +53,10 @@ ShellRoot{
             const glyph=b?find(b,"burnGlyph"):null;if(!b||!glyph||glyph.status!==Image.Ready)return;
             if(!b.destructive||b.Accessible.name!=="Delete stored notification"){r.fail("semantics");return;}
             if(!r.captured){r.captured=true;b.grabToImage(g=>{g.saveToFile(Quickshell.env("BURN_PREVIEW_DIR")+"/notification-burn.png");});return;}
+            if(!click(b))return;if(!b.burnArmedState||!row("burn-b")){r.fail("first notification click mutated history");return;}r.step=34;
+        }else if(r.step===34){
+            const b=find(hub.contentItem,"dismissNotificationButton","burn-b");
+            if(!b||!b.burnArmedState||!row("burn-b")){r.fail("notification arm missing");return;}
             if(!click(b))return;r.step=4;
         }else if(r.step===4){
             if(row("burn-b")||row("burn-b",true))return;
@@ -66,9 +70,9 @@ ShellRoot{
             if(!r.taskCaptured){b.grabToImage(g=>{r.taskCaptured=g.saveToFile(Quickshell.env("BURN_PREVIEW_DIR")+"/task-burn.png");});return;}
             if(!click(b))return;r.step=6;
         }else if(r.step===6){
-            const b=find(mini,"taskBurnButton_t1");if(!b||b.label!=="YES")return;
+            const b=find(mini,"taskBurnButton_t1");if(!b||!b.burnArmedState||b.showLabel)return;
             if(bridge.revision!==1||bridge.snapshot.items.length!==r.original.length){r.fail("first click wrote task");return;}
-            if(!click(b))return;r.step=7;
+            if(!click(b))return;if(b.burnState==="failure"){r.fail("task owner refused exact deliberate commit");return;}r.step=7;
         }else if(r.step===7&&bridge.ready&&bridge.revision===2){
             if(bridge.snapshot.items.some(x=>x.id==="t1")||JSON.stringify(bridge.snapshot.items)!==JSON.stringify(r.original.filter(x=>x.id!=="t1"))){r.fail("wrong task target");return;}
             if(s.historyStatus!=="saved")return;

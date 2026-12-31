@@ -182,6 +182,9 @@ Scope {
 
     // Forecast points ride along with the existing AQI request.
     property var airQualityForecast: []
+    // Full actual hourly samples from the same forecast_hours=12 response.
+    // No extra request; older cache receipts may contain six samples only.
+    property var airQualityHourlyForecast: []
     readonly property bool airQualityForecastReady:
         airQualityForecast.some(function(entry) { return entry.aqi >= 0; })
 
@@ -446,6 +449,8 @@ Scope {
                 airQualityForecast =
                     Array.isArray(p.airQualityForecast)
                     ? p.airQualityForecast.slice() : [];
+                airQualityHourlyForecast = Array.isArray(p.airQualityHourlyForecast)
+                    ? p.airQualityHourlyForecast.slice() : [];
                 aqiLastUpdated = new Date(saved.receivedAtMs);
                 aqiErrorText = "";
                 aqiReady = true;
@@ -551,6 +556,8 @@ Scope {
                 airQualityForecast =
                     Array.isArray(p.airQualityForecast)
                     ? p.airQualityForecast.slice() : [];
+                airQualityHourlyForecast = Array.isArray(p.airQualityHourlyForecast)
+                    ? p.airQualityHourlyForecast.slice() : [];
                 aqiLastUpdated = new Date(saved.receivedAtMs);
                 aqiReady = true;
                 aqiErrorText = "";
@@ -612,7 +619,8 @@ Scope {
             airQualityUtcOffsetMinutes:airQualityUtcOffsetMinutes,
             airQualityTimezone:airQualityTimezone,
             airQualityTimezoneAbbreviation:airQualityTimezoneAbbreviation,
-            airQualityForecast:airQualityForecast
+            airQualityForecast:airQualityForecast,
+            airQualityHourlyForecast:airQualityHourlyForecast
         });
     }
 
@@ -722,7 +730,8 @@ Scope {
             "airQualityTimezone": airQualityTimezone,
             "airQualityTimezoneAbbreviation":
                 airQualityTimezoneAbbreviation,
-            "airQualityForecast": airQualityForecast
+            "airQualityForecast": airQualityForecast,
+            "airQualityHourlyForecast": airQualityHourlyForecast
         });
     }
 
@@ -831,6 +840,7 @@ Scope {
         providerLatitude = "";
         providerLongitude = "";
         airQualityForecast = [];
+        airQualityHourlyForecast = [];
         aqi = -1;
         aqiLabel = "UNKNOWN";
         ozoneAqi = -1;
@@ -1090,6 +1100,8 @@ Scope {
             airQualitySourceTime = parsed.time;
             airQualityForecast =
                 WeatherDataPolicy.parseAirQualityForecast(root.hourly, 12);
+            airQualityHourlyForecast =
+                WeatherDataPolicy.parseAirQualityHourlyForecast(root.hourly,12);
 
             aqiLabel = describeAqi(aqi);
 

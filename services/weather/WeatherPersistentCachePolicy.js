@@ -609,7 +609,8 @@ function normalizePayload(sourceId, payload) {
             airQualityTimezoneAbbreviation:
                 safeText(source.airQualityTimezoneAbbreviation, 24),
             airQualityForecast:
-                boundedArray(source.airQualityForecast, 6)
+                boundedArray(source.airQualityForecast, 6),
+            airQualityHourlyForecast:boundedArray(source.airQualityHourlyForecast,12)
         };
     }
 

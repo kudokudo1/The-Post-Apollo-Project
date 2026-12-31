@@ -10,7 +10,7 @@ function label(v,max=80) {
     return typeof v==="string"?v.replace(/[\x00-\x1f\x7f]/g," ").slice(0,max):"";
 }
 function choice(v,values) { return values.includes(v)?v:"unknown"; }
-function forecastRows(text) {
+function forecastRows(text,allowAirQuality=false) {
     if(typeof text!=="string"||text.length>2500)return [];
     let rows;try{rows=JSON.parse(text);}catch(_){return [];}
     if(!Array.isArray(rows)||rows.length>6)return [];
@@ -22,9 +22,12 @@ function forecastRows(text) {
         const temp=number(row.temperatureF,-120,140),code=number(row.weatherCode,100,399,true);
         if(temp===null&&code===null)return [];
         prior=row.date+row.time;
-        out.push({date:row.date,time:row.time,condition:label(row.condition),temperatureF:temp,weatherCode:code,cloudCover:number(row.cloudCover,0,100),uvIndex:number(row.uvIndex,0,20),solar:choice(row.solar,["day","dawn","dusk","night"]),moonPhase:choice(row.moonPhase,["new","waxing-crescent","first-quarter","waxing-gibbous","full","waning-gibbous","last-quarter","waning-crescent"])});
+        out.push({date:row.date,time:row.time,condition:label(row.condition),temperatureF:temp,weatherCode:code,aqi:allowAirQuality?number(row.aqi,0,500):null,cloudCover:number(row.cloudCover,0,100),uvIndex:number(row.uvIndex,0,20),solar:choice(row.solar,["day","dawn","dusk","night"]),moonPhase:choice(row.moonPhase,["new","waxing-crescent","first-quarter","waxing-gibbous","full","waning-gibbous","last-quarter","waning-crescent"])});
     }
     return out;
+}
+function validUtc(value){
+    return typeof value==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(value)&&Number.isFinite(Date.parse(value));
 }
 function describe(sourceId,category,context,metrics) {
     if(category!=="internal"||!context||!metrics)return null;
@@ -38,9 +41,12 @@ function describe(sourceId,category,context,metrics) {
             cloudCover:number(metrics.cloudCover,0,100),uvIndex:number(metrics.uvIndex,0,20),
             solar:choice(metrics.solar,["day","dawn","dusk","night"]),
             moonPhase:choice(metrics.moonPhase,["new","waxing-crescent","first-quarter","waxing-gibbous","full","waning-gibbous","last-quarter","waning-crescent"]),
-            forecasts:forecastRows(metrics.forecastJson),humidity:number(metrics.humidityPercent,0,100),wind:number(metrics.windMph,0,300),
+            forecasts:forecastRows(metrics.forecastJson,validUtc(context.forecastAqiObservedAtUtc)),humidity:number(metrics.humidityPercent,0,100),wind:number(metrics.windMph,0,300),
             direction:label(metrics.windDirection,12),aqi:aqi,aqiLabel:aqi===null?"":label(metrics.aqiLabel,40),
             pm25:aqi===null?null:number(metrics.pm25,0,2000),pm10:aqi===null?null:number(metrics.pm10,0,3000),
+            ozone:aqi===null||!validUtc(context.aqiObservedAtUtc)?null:number(metrics.ozone,0,1000000),
+            nitrogenDioxide:aqi===null||!validUtc(context.aqiObservedAtUtc)?null:number(metrics.nitrogenDioxide,0,1000000),
+            carbonMonoxide:aqi===null||!validUtc(context.aqiObservedAtUtc)?null:number(metrics.carbonMonoxide,0,1000000),
             observedAt:typeof context.observedAtUtc==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(context.observedAtUtc)?context.observedAtUtc:""};
     }
     if(sourceId==="weather-station"&&event==="aqi-unhealthy-transition"){

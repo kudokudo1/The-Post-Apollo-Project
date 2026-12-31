@@ -70,7 +70,7 @@ Scope {
         if(previousIndex>=0&&record.aqi===null){
             const previous=NotificationsService.notifications.get(previousIndex),old=previous.metrics||{},ctx=previous.context||{};
             if(old.aqi!==null&&old.aqi!==undefined&&ctx.aqiObservedAtUtc){
-                record.aqi=old.aqi;record.aqiLabel=old.aqiLabel;record.pm25=old.pm25;record.pm10=old.pm10;record.aqiObservedAtUtc=ctx.aqiObservedAtUtc;
+                record.aqi=old.aqi;record.aqiLabel=old.aqiLabel;record.pm25=old.pm25;record.pm10=old.pm10;record.ozone=old.ozone??null;record.nitrogenDioxide=old.nitrogenDioxide??null;record.carbonMonoxide=old.carbonMonoxide??null;record.aqiObservedAtUtc=ctx.aqiObservedAtUtc;
             }
         }
         publishRecord(record,id,day,"automatic");
@@ -81,9 +81,11 @@ Scope {
         const cycle = WeatherCyclePolicy.atObservation(
             Date.parse(record.observedAtUtc), weatherService.localObservationDateTime,
             weatherService.localObservationAnchorMs, weatherService.dailyForecast);
-        const forecasts=WeatherReportPolicy.forecastRows(weatherService,Date.now()).map(row=>{
+        const now=Date.now();
+        const forecastAir=WeatherReportPolicy.matchAirQualityForecast(weatherService,now,WeatherReportPolicy.forecastRows(weatherService,now));
+        const forecasts=forecastAir.rows.map(row=>{
             const state=WeatherCyclePolicy.forecast(row.date,row.sourceTime,weatherService.dailyForecast);
-            return {date:row.date,time:row.time,condition:row.condition,temperatureF:row.temperatureF,weatherCode:row.weatherCode,cloudCover:row.cloudCover,uvIndex:row.uvIndex,solar:state.solar,moonPhase:state.moonPhase};
+            return {date:row.date,time:row.time,condition:row.condition,temperatureF:row.temperatureF,weatherCode:row.weatherCode,cloudCover:row.cloudCover,uvIndex:row.uvIndex,solar:state.solar,moonPhase:state.moonPhase,aqi:row.aqi??null};
         });
         const payload={
             "id": id,
@@ -110,6 +112,7 @@ Scope {
                 "aqiLabel": record.aqiLabel,
                 "pm25": record.pm25,
                 "pm10": record.pm10,
+                "ozone":record.ozone,"nitrogenDioxide":record.nitrogenDioxide,"carbonMonoxide":record.carbonMonoxide,
                 "forecastJson": JSON.stringify(forecasts)
             },
             "context": {
@@ -120,6 +123,7 @@ Scope {
                 "aqiObservedAtUtc":record.aqiObservedAtUtc,
                 "weatherSource": WeatherReportPolicy.providerLabel(weatherService),
                 "forecastObservedAtUtc":forecasts.length?new Date(weatherService.forecastLastUpdated).toISOString():"",
+                "forecastAqiObservedAtUtc":forecastAir.observedAtUtc,
                 "airQualitySource": record.aqi === null
                                    ? "" : "Open-Meteo",
                 "airQualityTiming": "last available AQI; separate observation"
@@ -142,6 +146,8 @@ Scope {
         function onAqiReadyChanged() { producer.queuePublish(); }
         function onAqiChanged() { producer.queuePublish(); }
         function onAqiLastUpdatedChanged() { producer.queuePublish(); }
+        function onAirQualityHourlyForecastChanged() { producer.queuePublish(); }
+        function onAirQualityForecastChanged() { producer.queuePublish(); }
     }
 
     Connections {

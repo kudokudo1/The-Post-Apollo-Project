@@ -15,15 +15,21 @@ Item {
     property bool use24Hour:false
     readonly property bool weather:snapshot?.kind==="weather"
     readonly property var forecasts:weather?(snapshot.forecasts??[]):[]
+    readonly property bool hasForecastAqi:forecasts.some(r=>r.aqi!==null&&r.aqi!==undefined)
     readonly property bool valid:weather||snapshot?.kind==="aqi"
     readonly property real iconSize:Math.max(38,Math.min(compact?54:66,width*.18))
-    readonly property real groupHeight:Math.max(iconSize+4,weather?(compact?132:145):(compact?74:82))
+    readonly property real groupHeight:Math.max(iconSize+4,weather?(compact?132:145):(compact?74:82),aqiReadouts.implicitHeight+6)
     readonly property real temperaturePairHeight:Math.max(iconSize,compact?64:72)
     readonly property int detailSize:compact?15:17
     // Match Station EARTH / AIR's real AQI status, not the wind icon's ink.
     // The wind and PM values remain independent measurements; only their
     // related labels inherit the status accent.
-    readonly property color aqiInk:({white:Colors.white,cyan:Colors.cyan,yellow:Colors.yellow,orange:Colors.orange,red:Colors.red})[Dock.aqiStatusColor(snapshot?.aqi)]
+    readonly property color aqiInk:aqiStatusInk(snapshot?.aqi)
+    function aqiStatusInk(value){return ({white:Colors.white,cyan:Colors.cyan,yellow:Colors.yellow,orange:Colors.orange,red:Colors.red})[Dock.aqiStatusColor(value)];}
+    readonly property var gases:weather?[
+        {name:"O₃",value:snapshot.ozone},{name:"NO₂",value:snapshot.nitrogenDioxide},{name:"CO",value:snapshot.carbonMonoxide}
+    ].filter(r=>typeof r.value==="number"&&Number.isFinite(r.value)):[]
+    readonly property string gasText:gases.length?gases.map(r=>r.name+" "+readingText(r.value,1,"")).join(" // ")+" µg/m³":""
     readonly property var reading:weather?({weatherCode:snapshot.weatherCode,condition:snapshot.condition==="UNKNOWN"?"":snapshot.condition,cloudCover:snapshot.cloudCover,uvIndex:snapshot.uvIndex}):null
     readonly property var cycle:weather?({solar:snapshot.solar,moonPhase:snapshot.moonPhase}):null
     readonly property var conditionState:weather&&snapshot.weatherCode!==null?Dock.classify({
@@ -161,6 +167,7 @@ Item {
                 source:Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/wind.svg");sourceSize:Qt.size(144,128);fillMode:Image.PreserveAspectFit;asynchronous:true
             }
             Column{
+                id:aqiReadouts
                 anchors.left:wind.right;anchors.leftMargin:5;anchors.right:parent.right;anchors.rightMargin:4;anchors.verticalCenter:parent.verticalCenter;spacing:1
                 GohuText{objectName:"weatherNotificationAqi";width:parent.width;text:root.valid?"US AQI "+root.readingText(root.snapshot.aqi,0,""):"";font.pixelSize:root.compact?25:29;color:root.aqiInk;elide:Text.ElideRight}
                 GohuText{objectName:"weatherNotificationAqiStatus";width:parent.width;text:root.valid?(root.snapshot.aqi===null?"AIR QUALITY UNAVAILABLE":root.snapshot.aqiLabel||"AIR QUALITY OBSERVED"):"";font.pixelSize:root.detailSize;color:root.aqiInk;elide:Text.ElideRight}
@@ -175,6 +182,11 @@ Item {
                     documentSelectionValue:root.weather?root.pollutantReading("PM10",root.snapshot.pm10):""
                     textFormat:Text.StyledText;text:root.weather?root.pollutantMarkup("PM10",root.snapshot.pm10):""
                     font.pixelSize:root.detailSize;color:Colors.cyan;elide:Text.ElideRight
+                }
+                GohuText{
+                    objectName:"weatherNotificationGasReadings";width:parent.width;visible:root.gases.length>0
+                    documentSelectionValue:root.gasText;textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue)
+                    font.pixelSize:root.compact?11:12;color:Colors.cyan;wrapMode:Text.WordWrap
                 }
                 GohuText{width:parent.width;visible:root.weather;documentSelectionValue:"AQI LAST AVAILABLE // SEPARATE OBSERVATION";textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:root.compact?10:11;color:Colors.cyan;wrapMode:Text.WordWrap}
                 GohuText{width:parent.width;visible:root.valid&&!root.weather;text:"REVIEW WEATHER STATION FOR DETAILS";font.pixelSize:root.detailSize;color:Colors.cyan;elide:Text.ElideRight}
@@ -194,22 +206,27 @@ Item {
                         required property var modelData
                         required property int index
                         objectName:"weatherNotificationForecast_"+index
-                        width:(root.width-Math.max(0,root.forecasts.length-1)*3)/Math.max(1,root.forecasts.length);height:88
+                        width:(root.width-Math.max(0,root.forecasts.length-1)*3)/Math.max(1,root.forecasts.length);height:root.hasForecastAqi?96:88
                         color:Colors.dark;border.width:1;border.color:Colors.rose
                         readonly property var forecastState:modelData.weatherCode===null?({icon:"?",label:"UNKNOWN",color:"white"}):Dock.classify({ready:true,errorText:"",nowMs:1,weatherTimeMs:1,weatherCode:modelData.weatherCode,condition:modelData.condition,aqiReady:false})
                         readonly property var cycle:({solar:modelData.solar,moonPhase:modelData.moonPhase})
                         readonly property string artworkMode:Cycle.artworkFor(forecastState,cycle)
                         Column{
-                            anchors.fill:parent;anchors.margins:3;spacing:1
+                            anchors.fill:parent;anchors.margins:3;spacing:root.hasForecastAqi?0:1
                             GohuText{objectName:"weatherForecastDate_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:WeatherData.forecastDateLabel(modelData.date);textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue,"",true);font.pixelSize:11;color:Colors.cyan;elide:Text.ElideRight}
                             GohuText{objectName:"weatherForecastTime_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:WeatherData.hourLabel(modelData.time,root.use24Hour);textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:11;fontSizeMode:Text.Fit;minimumPixelSize:8;color:Colors.cyan;elide:Text.ElideRight}
                             Item{
-                                anchors.horizontalCenter:parent.horizontalCenter;width:27;height:27
+                                anchors.horizontalCenter:parent.horizontalCenter;width:root.hasForecastAqi?25:27;height:width
                                 WeatherCandidateArtwork{id:forecastArt;objectName:"weatherForecastCondition_"+index;anchors.fill:parent;conditionState:forecastCard.forecastState;reading:modelData;cycle:forecastCard.cycle;legacyMode:forecastCard.artworkMode}
                                 WeatherCelestialGlyph{anchors.fill:parent;visible:!forecastArt.available&&forecastCard.artworkMode!=="weather";mode:forecastCard.artworkMode;weatherKind:Cycle.nightKind(forecastCard.forecastState);solar:modelData.solar;moonPhase:modelData.moonPhase;ink:Colors.white}
                                 GohuText{anchors.centerIn:parent;visible:!forecastArt.available&&forecastCard.artworkMode==="weather";text:forecastCard.forecastState.icon;color:Colors.white;font.pixelSize:20}
                             }
                             GohuText{objectName:"weatherForecastTemperature_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:root.readingText(modelData.temperatureF,0,"°F");textFormat:Text.StyledText;text:root.readingMarkup(modelData.temperatureF,0,"°F");font.pixelSize:16;color:Colors.orange}
+                            GohuText{
+                                objectName:"weatherForecastAqi_"+index;width:parent.width;visible:modelData.aqi!==null&&modelData.aqi!==undefined
+                                horizontalAlignment:Text.AlignHCenter;text:visible?"AQI "+root.readingText(modelData.aqi,0,""):""
+                                font.pixelSize:10;color:root.aqiStatusInk(modelData.aqi);elide:Text.ElideRight
+                            }
                         }
                     }
                 }

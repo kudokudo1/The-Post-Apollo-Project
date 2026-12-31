@@ -19,6 +19,7 @@ ShellRoot {
     property var observedWeather:null
     property string initialReportId:""
     property int initialReportRevision:0
+    property int initialForecastRevision:0
     Weather.StationWeatherOverviewCompactInstrument {
         id:station;visible:false;width:600;height:164;weatherService:weather
     }
@@ -51,6 +52,13 @@ ShellRoot {
         property string aqiLabel:"MODERATE"
         property real pm25:14.3
         property real pm10:28.4
+        property real ozone:-1
+        property real nitrogenDioxide:-1
+        property real carbonMonoxide:-1
+        property date aqiLastUpdated
+        property string airQualityTimezone:"Fixture/Zone"
+        property var airQualityForecast:[]
+        property var airQualityHourlyForecast:[]
         property string localObservationDateTime:""
         property real localObservationAnchorMs:0
         property date forecastLastUpdated
@@ -125,6 +133,8 @@ ShellRoot {
             // Reproduce the observed live shape: no provider-local observation
             // timestamp and a forecast that arrives after the daily report.
             weather.localObservationDateTime="";weather.localObservationAnchorMs=0;weather.lastUpdated=new Date();
+            const air=WeatherData.parseAirQuality({ozone:41.2,nitrogen_dioxide:8.1,carbon_monoxide:120.3});
+            weather.ozone=air.ozone;weather.nitrogenDioxide=air.nitrogenDioxide;weather.carbonMonoxide=air.carbonMonoxide;weather.aqiLastUpdated=new Date();
             weather.ready=true;h.step=13;return;}
         if(h.step===13){
             const report=h.deck(popup,"popupWeatherDeck","weather");
@@ -148,7 +158,31 @@ ShellRoot {
             const rows=[];for(let i=0;i<s.notifications.count;i++)if(s.notifications.get(i).sourceId==="weather-brief")rows.push(s.notifications.get(i));
             if(rows.length!==1||rows[0].metrics.weatherCode!==296||rows[0].metrics.temperatureF!==71||rows[0].id!==h.initialReportId||rows[0].eventRevision<=h.initialReportRevision||JSON.parse(rows[0].metrics.forecastJson).length!==6||!rows[0].context.forecastObservedAtUtc){h.fail("typed actual producer receipt");return;}
             h.observedWeather=report.snapshot;h.capture(report.parent.parent.parent,"weather-popup-normal",2);return;}
-        if(h.step===2){const i=h.deck(hub,"hubWeatherDeck","weather");if(!h.check(i,"weather")||!h.checkForecast(i)){h.fail("normal hub");return;}h.capture(i,"weather-hub-normal",3);return;}
+        if(h.step===2){
+            const i=h.deck(hub,"hubWeatherDeck","weather");if(!h.check(i,"weather")||!h.checkForecast(i)||h.e(i,"weatherForecastAqi_0").visible){h.fail("initial report before AQI outlook");return;}
+            for(let k=0;k<s.notifications.count;k++)if(s.notifications.get(k).id===h.initialReportId)h.initialForecastRevision=s.notifications.get(k).eventRevision;
+            const date=weather.hourlyForecast[0].date;
+            const raw={time:Array.from({length:12},(_,k)=>date+"T"+String(k+12).padStart(2,"0")+":00"),us_aqi:[45,58,60,62,65,70,120,130,150,171,180,190]};
+            weather.airQualityForecast=WeatherData.parseAirQualityForecast(raw,12);weather.airQualityHourlyForecast=WeatherData.parseAirQualityHourlyForecast(raw,12);weather.aqiLastUpdated=new Date();
+            h.step=18;return;
+        }
+        if(h.step===18){
+            const i=h.deck(hub,"hubWeatherDeck","weather"),p=h.deck(popup,"popupWeatherDeck","weather");
+            if(!i||!p||i.snapshot.forecasts[3]?.aqi!==171||p.snapshot.forecasts[3]?.aqi!==171)return;
+            for(const d of [i,p]){
+                for(const [k,value,tone] of [[0,45,Components.Colors.cyan],[2,120,Components.Colors.orange],[3,171,Components.Colors.red]]){
+                    const a=h.e(d,"weatherForecastAqi_"+k),card=h.e(d,"weatherNotificationForecast_"+k);
+                    if(!a.visible||a.text!=="AQI "+value||a.color!==tone||a.truncated||a.mapToItem(card,0,a.height).y>card.height-1){h.fail("exact compact AQI card fit/color "+k+" visible="+a.visible+" value="+a.text+" expected="+value+" color="+a.color+" expected color="+tone+" truncated="+a.truncated+" bottom="+a.mapToItem(card,0,a.height).y+" height="+card.height);return;}
+                }
+                for(const k of [1,4,5])if(h.e(d,"weatherForecastAqi_"+k).visible){h.fail("unmatched AQI must not be inferred");return;}
+                const gases=h.e(d,"weatherNotificationGasReadings");
+                if(!gases.visible||gases.truncated||gases.documentSelectionValue!=="O₃ 41.2 // NO₂ 8.1 // CO 120.3 µg/m³"){h.fail("actual current gas concentration");return;}
+            }
+            const r=[];for(let k=0;k<s.notifications.count;k++)if(s.notifications.get(k).id===h.initialReportId)r.push(s.notifications.get(k));
+            if(r.length!==1||r[0].eventRevision<=h.initialForecastRevision||!r[0].context.forecastAqiObservedAtUtc){h.fail("same rolling report AQI late availability");return;}
+            h.capture(p.parent.parent.parent,"weather-popup-normal",19);return;
+        }
+        if(h.step===19){const i=h.deck(hub,"hubWeatherDeck","weather");h.capture(i,"weather-hub-normal",3);return;}
         if(h.step===3){hub.requestWindowWidth("compact");h.step++;return;}
         if(h.step===4){const i=h.deck(hub,"hubWeatherDeck","weather");if(!h.check(i,"weather")||!h.checkForecast(i)||hub.width>520){h.fail("compact actual deck");return;}h.capture(i,"weather-hub-compact",14);return;}
         if(h.step===14){clock.is24Hour=true;h.step=15;return;}

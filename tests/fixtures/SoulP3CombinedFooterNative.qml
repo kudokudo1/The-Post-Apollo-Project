@@ -7,6 +7,7 @@ ShellRoot{
  id:h;property int step:0;property int ticks:0;property int sizeIndex:0;property int shapeIndex:0;property bool waiting:false
  property var sizes:[{w:240,h:300},{w:148,h:220},{w:100,h:220},{w:48,h:170}]
  property var shapes:["star","square","triangle","circle"]
+ property int shrinkIndex:0;property var shrinkSizes:[{w:240,h:140},{w:240,h:92},{w:148,h:100},{w:100,h:112}]
  property var originalFooter:null;property var originalStrip:null;property point footerAt;property point hexAt;property point hueAt;property real oldValue:0
  TestEvent{id:pointer}
  SoulColorDraft{id:ink}
@@ -65,6 +66,16 @@ ShellRoot{
       if(!check(primary&&secondary&&clear&&click(secondary,secondary.width-2,secondary.height-2)&&ink.activeSlot==="secondary","real secondary swatch pointer"))return;
       if(!check(click(clear)&&ink.selectedAlpha===0&&hex.text==="TRANSPARENT","actual transparent button remains"))return;
       if(!check(click(primary,2,2)&&ink.activeSlot==="primary"&&ink.selectedAlpha===255,"real primary restore"))return;
-      waiting=true;console.info("SOUL_PERSPECTIVE3D_PASS p3 footer write");Qt.quit()}
+      step=9;return;}
+   if(step===9){const s=shrinkSizes[shrinkIndex];pane.mode=1;pane.width=s.w;pane.height=s.h;step=10;return;}
+   if(step===10){const wheel=get("soulPane3HsvWheel"),v=get("soulPane3CompactViewport");
+      if(!check(!pane.overflow&&wheel&&Math.abs(v.contentY)<.1&&Math.abs(footer.mapToItem(pane,0,footer.height).y-pane.height)<.1&&wheel.mapToItem(pane,0,0).y===0&&wheel.mapToItem(pane,0,wheel.height).y<=strip.mapToItem(pane,0,0).y+.1,"resize reserves real top picker and bottom footer "+[pane.width,pane.height,pane.overflow,footer.height,strip.height]))return;
+      if(!check(click(get("soulPane3PickerShape_star"))&&ink.pickerShape==="star","footer control remains hit-testable before minimum"))return;
+      pane.mode=2;step=11;return;}
+   if(step===11){const v=get("soulPane3CompactViewport");if(!check(!pane.overflow&&get("soulPane3SliderWorkspace")&&Math.abs(footer.mapToItem(pane,0,footer.height).y-pane.height)<.1,"Slider keeps identical pinned bottom through resize"))return;
+      shrinkIndex++;if(shrinkIndex<shrinkSizes.length){step=9;return;}pane.mode=1;pane.width=148;pane.height=45;step=12;return;}
+   if(step===12){const v=get("soulPane3CompactViewport");if(!check(pane.overflow&&v.contentHeight>v.height,"true fixed band shortage scrolls"))return;const bar=get("soulPane3CompactScrollbar");if(!check(bar&&click(bar,bar.width/2,bar.height-1),"actual compact scrollbar endpoint"))return;step=13;return;}
+   if(step===13){if(!check(Math.abs(footer.mapToItem(pane,0,footer.height).y-pane.height)<.1,"end of actual overflow reveals complete bottom edge"))return;pane.height=180;step=14;return;}
+   if(step===14){const v=get("soulPane3CompactViewport");if(!check(!pane.overflow&&v.contentY===0&&Math.abs(footer.mapToItem(pane,0,footer.height).y-pane.height)<.1,"grow clears stale scroll and restaples footer"))return;waiting=true;console.info("SOUL_PERSPECTIVE3D_PASS p3 footer write");Qt.quit()}
  }}
 }

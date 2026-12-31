@@ -9,7 +9,11 @@ Item{
     // An intentionally collapsed rail can be smaller than the controls
     // themselves. Keep every control in the same ordered, scrollable body
     // rather than hiding the ink selector or giving the picker negative size.
-    readonly property real minimumBody:Math.max(42,Math.min(90,root.width))
+    // The picker flexes first; the footer never leaves the bottom edge
+    // just to preserve a preferred wheel diameter. Below the smallest real
+    // picker/slider viewport, keep the complete ordered body reachable.
+    readonly property real minimumBody:Math.min(24,Math.max(10,root.width))
+    clip:true
     readonly property real requiredHeight:footer.implicitHeight+controlStrip.implicitHeight+minimumBody
     readonly property real ungutteredRequiredHeight:Strip.footerHeight(root.width,Math.max(root.height,48),footer.channelCount)+Strip.plan(root.width).height+minimumBody
     readonly property bool overflow:height<ungutteredRequiredHeight
@@ -29,6 +33,8 @@ Item{
         boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
         interactive:root.overflow;clip:root.overflow
         onContentHeightChanged:contentY=Math.max(0,Math.min(contentY,contentHeight-height))
+        onHeightChanged:contentY=Math.max(0,Math.min(contentY,contentHeight-height))
+        onInteractiveChanged:if(!interactive)contentY=0
         WheelHandler{
             target:null;enabled:root.overflow;blocking:true
             onWheel:event=>{const dy=event.angleDelta.y||event.pixelDelta.y;if(dy)viewport.contentY=Math.max(0,Math.min(viewport.contentHeight-viewport.height,viewport.contentY+(dy<0?1:-1)*24));event.accepted=true;}

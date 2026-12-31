@@ -30,7 +30,8 @@ Item{
                             objectName:"soulSelection_"+parent.modelData.id;textOnly:true;labelFontSize:10
                             readonly property string reason:visible?panel.viewport.selectionMenuReason(parent.modelData.id):""
                             hotkeyHint:panel.shortcutRows.find(r=>r.id===parent.modelData.shortcut)?.chord??""
-                            labelText:(parent.modelData.id==="highlight"?(selected?"✓  ":"□  "):"")+(parent.modelData.label??"")
+                            checkboxIndicator:parent.modelData.id==="highlight"
+                            labelText:parent.modelData.label??""
                             enabled:!reason;opacity:enabled?1:.45
                             selected:parent.modelData.id==="highlight"&&panel.viewport.highlightSelectionOutside
                             activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus

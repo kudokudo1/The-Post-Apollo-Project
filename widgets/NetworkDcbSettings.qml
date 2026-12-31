@@ -79,9 +79,9 @@ Column {
         width:parent.width;visible:!root.applicable
         text:"DCB DOES NOT APPLY TO THIS LINK TYPE";color:Colors.cyan;font.pixelSize:10;wrapMode:Text.Wrap
     }
-    ModeButton{
+    StarCheckModeButton{
         objectName:"networkDcbMaster";visible:root.applicable;width:parent.width;height:30;textOnly:true;bordered:true
-        selected:root.masterChecked;labelText:(selected?"[✓] ":"[ ] ")+"Use Data Center Bridging (DCB) for this connection"
+        selected:root.masterChecked;labelText:"Use Data Center Bridging (DCB) for this connection"
         labelFontSize:Math.max(7,Math.min(10,Math.floor(width/29)));labelMaximumWidth:Math.max(1,width-6)
         Accessible.name:"Use Data Center Bridging (DCB) for this connection"
         onTriggered:root.setMaster(!selected)
@@ -99,7 +99,7 @@ Column {
             objectName:"networkDcbRow_"+modelData.id;width:root.width;height:31;spacing:root.gap
             NetworkHashText{width:root.nameW;height:parent.height;text:line.modelData.title;color:root.masterChecked?Colors.white:Colors.cyan;font.pixelSize:9;wrapMode:Text.WordWrap;verticalAlignment:Text.AlignVCenter}
             Repeater{model:[{bit:1,label:"Enable"},{bit:2,label:"Advertise"},{bit:4,label:"Willing"}]
-                ModeButton{required property var modelData;width:root.flagW;height:26;anchors.verticalCenter:parent.verticalCenter;objectName:"networkDcbFlag_"+line.modelData.id+"_"+modelData.bit;textOnly:true;bordered:true;selected:(root.flags(line.modelData)&modelData.bit)!==0;labelText:selected?"[✓]":"[ ]";labelFontSize:9;interactive:root.masterChecked&&(modelData.bit===1||root.enabledRow(line.modelData));opacity:interactive?1:.4;Accessible.name:line.modelData.title+" "+modelData.label;onTriggered:root.setFlag(line.modelData,modelData.bit)}
+                StarCheckModeButton{required property var modelData;width:root.flagW;height:26;anchors.verticalCenter:parent.verticalCenter;objectName:"networkDcbFlag_"+line.modelData.id+"_"+modelData.bit;textOnly:true;bordered:true;selected:(root.flags(line.modelData)&modelData.bit)!==0;labelText:"";labelFontSize:9;interactive:root.masterChecked&&(modelData.bit===1||root.enabledRow(line.modelData));opacity:interactive?1:.4;Accessible.name:line.modelData.title+" "+modelData.label;onTriggered:root.setFlag(line.modelData,modelData.bit)}
             }
             Item{
                 width:root.priorityW;height:parent.height
@@ -121,7 +121,7 @@ Column {
         Row{width:parent.width;spacing:2
             Repeater{model:8;Column{required property int index;width:Math.floor((parent.width-14)/8);spacing:2
                 NetworkHashText{width:parent.width;text:String(index);font.pixelSize:10;color:Colors.cyan;horizontalAlignment:Text.AlignHCenter}
-                ModeButton{objectName:"networkDcbFlow_"+index;width:parent.width;height:28;textOnly:true;bordered:true;selected:root.array("priority-flow-control")[index]===1;labelText:selected?"[✓]":"[ ]";labelFontSize:9;onTriggered:root.setArray("priority-flow-control",index,selected?0:1)}
+                StarCheckModeButton{objectName:"networkDcbFlow_"+index;width:parent.width;height:28;textOnly:true;bordered:true;selected:root.array("priority-flow-control")[index]===1;labelText:"";labelFontSize:9;onTriggered:root.setArray("priority-flow-control",index,selected?0:1)}
             }}
         }
     }
@@ -138,7 +138,7 @@ Column {
                 NetworkHashText{width:priorityRow.cell;height:27;text:String(priorityRow.index);font.pixelSize:10;color:Colors.white;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter}
                 SoulCanvasCombo{objectName:"networkDcbGroupId_"+priorityRow.index;width:priorityRow.cell;height:27;implicitWidth:priorityRow.cell;model:root.groupChoices;textRole:"label";currentIndex:root.groupChoices.findIndex(v=>v.id===root.array("priority-group-id")[priorityRow.index]);onActivated:i=>root.setArray("priority-group-id",priorityRow.index,root.groupChoices[i].id)}
                 DcbNumber{objectName:"networkDcbPriorityBandwidth_"+priorityRow.index;width:priorityRow.cell;value:root.array("priority-bandwidth")[priorityRow.index];onChanged:v=>root.setArray("priority-bandwidth",priorityRow.index,v)}
-                ModeButton{objectName:"networkDcbStrict_"+priorityRow.index;width:priorityRow.cell;height:27;textOnly:true;bordered:true;selected:root.array("priority-strict-bandwidth")[priorityRow.index]===1;labelText:selected?"[✓]":"[ ]";labelFontSize:9;onTriggered:root.setArray("priority-strict-bandwidth",priorityRow.index,selected?0:1)}
+                StarCheckModeButton{objectName:"networkDcbStrict_"+priorityRow.index;width:priorityRow.cell;height:27;textOnly:true;bordered:true;selected:root.array("priority-strict-bandwidth")[priorityRow.index]===1;labelText:"";labelFontSize:9;onTriggered:root.setArray("priority-strict-bandwidth",priorityRow.index,selected?0:1)}
                 SoulCanvasCombo{objectName:"networkDcbTrafficClass_"+priorityRow.index;width:priorityRow.cell;height:27;implicitWidth:priorityRow.cell;model:root.trafficChoices;textRole:"label";currentIndex:root.array("priority-traffic-class")[priorityRow.index];onActivated:i=>root.setArray("priority-traffic-class",priorityRow.index,root.trafficChoices[i].id)}
             }
         }

@@ -504,52 +504,21 @@ PanelWindow {
                                         }
                                     }
                                 }
-                                ModeButton{
+                                NetworkConnectionSatelliteButton{
                                     id:action;objectName:"networkDeviceAction_"+entry.index;z:3
                                     anchors{right:gear.left;rightMargin:3;top:parent.top;topMargin:7}
-                                    readonly property bool iconConnect:entry.wifi&&!entry.enteringPassword
-                                    readonly property bool disconnecting:iconConnect&&entry.connectedWifi
-                                    readonly property bool disconnectHovered:disconnecting&&hovered
-                                    width:iconConnect?Math.max(30,(connectGlyph.item?.implicitWidth??64)+8):Math.min(96,parent.width*.36);height:28
+                                    iconConnect:entry.wifi&&!entry.enteringPassword
+                                    disconnecting:iconConnect&&entry.connectedWifi
+                                    enteringPassword:entry.enteringPassword;actualPending:entry.actualPending;inViewport:entry.inViewport
+                                    signalStrength:entry.observation?.signalStrength;signalStale:entry.retained
+                                    mutedObservation:entry.retained||!entry.target||entry.signalPercent<0
+                                    satelliteObjectName:"networkConnectSatellite_"+entry.index
                                     visible:(entry.wifi||entry.bt)&&!entry.enteringPassword
-                                    interactive:entry.actionAvailable
-                                    opacity:interactive?1:.45
-                                    textOnly:true;bordered:true;labelFontSize:9
-                                    customArtwork:iconConnect;primaryGlowEnabled:!iconConnect
-                                    readonly property color signalInk:entry.signalInk
-                                    readonly property color satelliteGlow:disconnectHovered?Colors.red:!disconnecting&&entry.actualPending?Colors.magenta:hovered?Colors.orange:signalInk
-                                    idlePrimaryColor:entry.enteringPassword?Colors.red:Colors.cyan
-                                    hoverPrimaryColor:disconnectHovered||entry.enteringPassword?Colors.red:!disconnecting&&entry.actualPending?Colors.magenta:Colors.orange
-                                    hoveredFillColor:entry.enteringPassword?Colors.black:Colors.yellow
-                                    pressedFillColor:entry.enteringPassword?Colors.red:Colors.magenta
-                                    perimeterGlowColor:disconnectHovered||entry.enteringPassword?Colors.red:hoverPrimaryColor
+                                    interactive:entry.actionAvailable;opacity:interactive?1:.45
                                     labelText:entry.enteringPassword?"CANCEL":entry.observation.connected===true?"DISCONNECT":entry.target?.stateChanging?"WORKING...":"CONNECT"
-                                    activeFocusOnTab:visible&&interactive
                                     Accessible.name:labelText+" "+ReadPolicy.safeObservedName(entry.observation.name,"device")
                                     Accessible.description:iconConnect?(entry.retained?"Last observed signal ":entry.signalPercent<0?"Signal unavailable":"Current signal ")+(entry.signalPercent>=0?entry.signalPercent+"%":""):""
-                                    Controls.ToolTip.visible:iconConnect&&hovered&&!pressed;Controls.ToolTip.delay:500;Controls.ToolTip.text:Accessible.name+" // "+Accessible.description
-                                    Loader{
-                                        id:connectGlyph;anchors.centerIn:parent;active:action.iconConnect
-                                        // A single untranslated source-local layer, never a separate sampled copy.
-                                        layer.enabled:active&&Window.window!==null&&GraphicsInfo.api!==GraphicsInfo.Software
-                                        layer.effect:DropShadow{
-                                            horizontalOffset:0;verticalOffset:0;transparentBorder:true
-                                            radius:entry.actualPending?VisualLanguage.modeIconSelectedRadius:action.hovered?VisualLanguage.modeIconHoverRadius:VisualLanguage.modeIconIdleRadius
-                                            samples:entry.actualPending?VisualLanguage.modeIconSelectedSamples:action.hovered?VisualLanguage.modeIconHoverSamples:VisualLanguage.modeIconIdleSamples
-                                            color:Qt.rgba(action.satelliteGlow.r,action.satelliteGlow.g,action.satelliteGlow.b,action.pressed?VisualLanguage.modeIconPressedOpacity:entry.actualPending?VisualLanguage.modeIconSelectedOpacity:action.hovered?VisualLanguage.modeIconHoverOpacity:VisualLanguage.modeIconIdleOpacity)
-                                        }
-                                        sourceComponent:NetworkSatelliteIcon{
-                                            objectName:"networkConnectSatellite_"+entry.index
-                                            glyphSize:12;coreGlyphSize:14;slotSize:20;reserveStrongTier:true
-                                            stateName:ReadPolicy.signalTier(entry.observation?.signalStrength)
-                                            mutedObservation:entry.retained||!entry.target||entry.signalPercent<0
-                                            pendingPulse:entry.inViewport&&action.visible&&!action.disconnecting&&entry.actualPending&&!mutedObservation
-                                            overrideInk:true;foregroundOverride:action.pressed?Colors.black:action.satelliteGlow
-                                        }
-                                    }
                                     onTriggered:if(entry.enteringPassword)root.wifiActions.cancelPassword();else if(entry.target)root.connectionAction(entry.target)
-                                    Keys.onReturnPressed:if(interactive)triggered()
-                                    Keys.onSpacePressed:if(interactive)triggered()
                                 }
                                 ActionButton{
                                     id:cancelAction;objectName:"networkDeviceAction_"+entry.index;z:3
@@ -633,7 +602,7 @@ PanelWindow {
                         }
                         Loader{
                             anchors.fill:parent;active:root.menuOpen&&root.savedProfilesMode
-                            sourceComponent:NetworkSavedProfilePane{owner:profiles;profileType:root.selectedMode;context:root.profileContext;onLeave:{root.savedProfilesMode=false;root.profileContext=null;}}
+                            sourceComponent:NetworkSavedProfilePane{owner:profiles;profileType:root.selectedMode;context:root.profileContext;observedWifiNetwork:root.networkSource.wifiObservedActive;onLeave:{root.savedProfilesMode=false;root.profileContext=null;}}
                         }
                         NeonScrollBar{id:rail;flickable:devices;geometryHost:listHost;accountForContentOrigin:true;visible:devices.visible&&devices.contentHeight>devices.height}
                         NetworkHashText{

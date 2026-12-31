@@ -15,6 +15,10 @@ SoulSettingsModeButton {
     property string labelObjectName:"soulMenuCommandLabel"
     property string hintObjectName:"soulMenuCommandHint"
     property real contentInset:8
+    property bool checkboxIndicator:false
+    property real indicatorSize:16
+    property color uncheckedColor:commandTitleColor
+    property color checkedColor:commandTitleColor
     property real trailingReservation:0
     property bool selectableLabel:false
     property bool wrapLabel:false
@@ -28,16 +32,28 @@ SoulSettingsModeButton {
     primaryGlowHost:labelFace.parent
     labelGlowHost:hintFace.parent
     labelGlowColor:Colors.orange
+    Accessible.role:checkboxIndicator?Accessible.CheckBox:Accessible.Button
+    Accessible.checkable:checkboxIndicator
+    Accessible.checked:checkboxIndicator&&selected
     Accessible.name:labelText+(hotkeyHint?", "+hotkeyHint:"")
     Controls.ToolTip.visible:interactive&&hovered&&!pressed&&labelFace.truncated
     Controls.ToolTip.text:labelText+(hotkeyHint?" // "+hotkeyHint:"")
     activeFocusOnTab:interactive&&enabled
     keyboardActive:activeFocus
     keyboardSelected:activeFocus
+    StarCheckIndicator {
+        visible:row.checkboxIndicator
+        x:row.contentInset
+        anchors.verticalCenter:parent.verticalCenter
+        width:row.indicatorSize;height:width
+        checked:row.selected
+        uncheckedColor:row.uncheckedColor
+        checkedColor:row.checkedColor
+    }
     SelectableGohuText {
         id:labelFace
         objectName:row.labelObjectName
-        x:row.contentInset
+        x:row.contentInset+(row.checkboxIndicator?row.indicatorSize+4:0)
         width:Math.max(0,(row.trailingReservation>0?parent.width-row.trailingReservation-row.contentInset:hintFace.x-4)-x)
         height:row.wrapLabel?row.measuredLabelHeight:implicitHeight
         y:row.alignLabelTop?0:Math.max(0,(parent.height-height)/2)

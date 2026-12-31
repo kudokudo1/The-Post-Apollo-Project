@@ -2,6 +2,7 @@
 import ipaddress
 import hashlib
 import profile_quarantine as quarantine
+import ethernet_profile as wired_link
 import json
 import re
 import sys
@@ -52,6 +53,31 @@ def value(group, key, default=None):
 def encode(settings):
     return GLib.Variant("a{sa{sv}}", settings)
 
+def ip_methods(family):
+    return {"auto","manual","disabled","link-local","shared"} | ({"dhcp","ignore"} if family==6 else set())
+
+def ip_route_summary(group, family):
+    raw=value(group,"route-data",[])
+    editable=isinstance(raw,list) and len(raw)<=16 and ("route-data" in group or not value(group,"routes",[]))
+    rows=[]
+    for r in raw[:16]:
+        if not isinstance(r,dict) or not {"dest","prefix"}<=set(r):
+            editable=False;continue
+        if not set(r)<={"dest","prefix","next-hop","metric"}: editable=False
+        try:
+            dest=ipaddress.ip_network(f"{r['dest']}/{r['prefix']}",strict=False)
+            hop=ipaddress.ip_address(r["next-hop"]) if r.get("next-hop") else None
+            if dest.version!=family or (hop and hop.version!=family): editable=False
+            rows.append({"dest":str(dest.network_address),"prefix":str(dest.prefixlen),"nextHop":str(hop) if hop else "","metric":str(r.get("metric",-1))})
+        except (TypeError,ValueError): editable=False
+    return rows,bool(editable)
+
+def ip_extra_summary(group,family):
+    routes,route_editable=ip_route_summary(group,family)
+    return {"dnsSearch":value(group,"dns-search",[]),"dhcpId":value(group,"dhcp-client-id" if family==4 else "dhcp-duid","") or "",
+            "routes":routes,"routesEditable":route_editable,
+            **({"privacy":value(group,"ip6-privacy",-1),"addrGenMode":value(group,"addr-gen-mode",3)} if family==6 else {})}
+
 def ip_summary(group, family):
     method = value(group, "method", "")
     addresses = value(group, "address-data", [])
@@ -67,7 +93,7 @@ def ip_summary(group, family):
                 dns = []
                 break
     # Nontrivial address attributes must not be flattened by this editor.
-    editable = method in ({"auto","manual","disabled"} if family==4 else {"auto","manual","disabled","link-local"})
+    editable = method in ip_methods(family)
     editable = editable and isinstance(addresses,list) and len(addresses)<=16
     editable = editable and all(set(row)=={"address","prefix"} for row in addresses)
     editable = editable and isinstance(dns,list) and len(dns)<=16
@@ -78,7 +104,7 @@ def ip_summary(group, family):
         editable = False
     return {"method":method, "addresses":[str(r.get("address",""))+"/"+str(r.get("prefix","")) for r in addresses[:16]],
             "gateway":str(value(group,"gateway","") or ""), "dns":[str(v) for v in dns[:16]],
-            "ignoreAutoDns":bool(value(group,"ignore-auto-dns",False)), "editable":bool(editable)}
+            "ignoreAutoDns":bool(value(group,"ignore-auto-dns",False)), "editable":bool(editable), **ip_extra_summary(group,family)}
 
 # Only personal Wi-Fi whose non-secret settings are understood. A credential
 # update contains a secret, unlike ordinary Update2, and must not accidentally
@@ -217,10 +243,7 @@ def link_summary(settings):
     if kind=="802-11-wireless":
         common.update(wifi_link_summary(settings))
     elif kind=="802-3-ethernet":
-        common.update(mtu=value(group,"mtu",0),autoNegotiate=value(group,"auto-negotiate",False),
-                      speed=value(group,"speed",0),duplex=value(group,"duplex","") or "",
-                      macAddress=mac_read(group,"mac-address"),
-                      editableFields=["mtu","autoNegotiate","speed","duplex"] if kind in settings else [])
+        common.update(wired_link.summary(settings))
     else:
         common.update(deviceAddress=mac_read(group,"bdaddr"),networkType=value(group,"type","") or "",
                       editableFields=[])
@@ -678,9 +701,13 @@ def edit_general(settings,draft,vpn_ids,zones):
         require(exact_int(draft["autoconnectRetries"],-1,999),"INVALID AUTOCONNECT RETRIES")
         group["autoconnect-retries"]=GLib.Variant("i",draft["autoconnectRetries"])
 
-def edit_link(settings,draft,wifi_devices=()):
+def edit_link(settings,draft,wifi_devices=(),wired_devices=()):
     kind=value(settings["connection"],"type")
     if kind=="802-11-wireless":return edit_wifi_link(settings,draft,wifi_devices)
+    if kind=="802-3-ethernet":
+        try: wired_link.edit(settings,draft,wired_devices)
+        except wired_link.EthernetRefused as e:raise Refused(str(e))
+        return
     info=link_summary(settings)
     require(isinstance(draft,dict) and bool(draft) and set(draft)<=set(info["editableFields"]),"INAPPLICABLE OR ADVANCED LINK SETTINGS")
     g=settings[kind]
@@ -788,11 +815,13 @@ def summarize(settings, version, path, active, owner):
             "proxy":proxy_summary(settings),"dcb":dcb_summary(settings),"ipv4Options":ip_options(settings,"ipv4"),"ipv6Options":ip_options(settings,"ipv6")}
 
 def edit_ip(settings, name, draft, family):
-    require(isinstance(draft,dict) and set(draft)=={"method","addresses","gateway","dns","ignoreAutoDns"}, "INVALID IP DRAFT")
+    base={"method","addresses","gateway","dns","ignoreAutoDns"}
+    optional={"dnsSearch","dhcpId","routes"} | ({"privacy","addrGenMode"} if family==6 else set())
+    require(isinstance(draft,dict) and base<=set(draft)<=base|optional, "INVALID IP DRAFT")
     require(name in settings and ip_summary(settings[name],family)["editable"], "ADVANCED IP SETTINGS REQUIRE ADVANCED EDITOR")
     group=settings[name]
     method=draft["method"]
-    require(method in ({"auto","manual","disabled"} if family==4 else {"auto","manual","disabled","link-local"}), "INVALID IP METHOD")
+    require(method in ip_methods(family), "INVALID IP METHOD")
     require(type(draft["ignoreAutoDns"]) is bool and type(draft["addresses"]) is list and type(draft["dns"]) is list, "INVALID IP VALUES")
     require(len(draft["addresses"])<=16 and len(draft["dns"])<=16, "TOO MANY IP VALUES")
     require(all(type(x) is str and len(x)<=128 for x in draft["addresses"]+draft["dns"]) and type(draft["gateway"]) is str and len(draft["gateway"])<=128,"INVALID IP VALUE")
@@ -804,7 +833,7 @@ def edit_ip(settings, name, draft, family):
         raise Refused("INVALID ADDRESS, PREFIX, GATEWAY OR DNS")
     require(all(x.version==family for x in ips+dns) and (gateway is None or gateway.version==family),"WRONG IP FAMILY")
     require(method!="manual" or bool(ips),"STATIC METHOD NEEDS AN ADDRESS")
-    require(method not in {"disabled","link-local"} or (not ips and not dns and gateway is None and not draft["ignoreAutoDns"]), "CLEAR IP VALUES WHEN DISABLED/LINK-LOCAL")
+    require(method not in {"disabled","link-local","ignore"} or (not ips and not dns and gateway is None and not draft["ignoreAutoDns"]), "CLEAR IP VALUES WHEN DISABLED/LINK-LOCAL")
     group["method"]=GLib.Variant("s",method)
     group["address-data"]=GLib.Variant("aa{sv}",[{"address":GLib.Variant("s",str(x.ip)),"prefix":GLib.Variant("u",x.network.prefixlen)} for x in ips])
     # NetworkManager's modern typed string DNS/address representation; do
@@ -815,8 +844,43 @@ def edit_ip(settings, name, draft, family):
     if gateway: group["gateway"]=GLib.Variant("s",str(gateway))
     else: group.pop("gateway",None)
     group["ignore-auto-dns"]=GLib.Variant("b",draft["ignoreAutoDns"])
+    if "dnsSearch" in draft:
+        search=draft["dnsSearch"]
+        require(isinstance(search,list) and len(search)<=16 and all(type(x) is str and 0<len(x)<=253 and not any(c.isspace() or unicodedata.category(c) in {"Cc","Cf"} for c in x) for x in search),"INVALID DNS SEARCH DOMAINS")
+        group["dns-search"]=GLib.Variant("as",search)
+    if "dhcpId" in draft:
+        identifier=draft["dhcpId"]
+        require(type(identifier) is str and len(identifier)<=256 and label(identifier)==identifier,"INVALID DHCP IDENTIFIER")
+        key="dhcp-client-id" if family==4 else "dhcp-duid"
+        if identifier:group[key]=GLib.Variant("s",identifier)
+        else:group.pop(key,None)
+    if "routes" in draft:
+        require(ip_route_summary(group,family)[1],"ADVANCED ROUTE ATTRIBUTES PRESERVED // READ ONLY")
+        routes=draft["routes"]
+        require(isinstance(routes,list) and len(routes)<=16,"TOO MANY ROUTES")
+        records=[]
+        for row in routes:
+            require(isinstance(row,dict) and set(row)=={"dest","prefix","nextHop","metric"} and all(type(v) is str and len(v)<=128 for v in row.values()),"INVALID ROUTE")
+            try:
+                network=ipaddress.ip_network(row["dest"]+"/"+row["prefix"],strict=False)
+                hop=ipaddress.ip_address(row["nextHop"]) if row["nextHop"] else None
+                metric=int(row["metric"]) if row["metric"] else -1
+            except (ValueError,TypeError):raise Refused("INVALID ROUTE DESTINATION, PREFIX, GATEWAY OR METRIC")
+            require(network.version==family and (hop is None or hop.version==family) and -1<=metric<=4294967295,"INVALID ROUTE FAMILY OR METRIC")
+            rec={"dest":GLib.Variant("s",str(network.network_address)),"prefix":GLib.Variant("u",network.prefixlen)}
+            if hop:rec["next-hop"]=GLib.Variant("s",str(hop))
+            if metric>=0:rec["metric"]=GLib.Variant("u",metric)
+            records.append(rec)
+        group.pop("routes",None)
+        group["route-data"]=GLib.Variant("aa{sv}",records)
+    if family==6:
+        for field,key,choices in (("privacy","ip6-privacy",{-1,0,1,2}),("addrGenMode","addr-gen-mode",{0,1,2,3})):
+            if field in draft:
+                require(type(draft[field]) is int and draft[field] in choices,"INVALID IPV6 MODE")
+                group[key]=GLib.Variant("i",draft[field])
 
-def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=()):
+
+def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_devices=()):
     require(isinstance(draft,dict) and set(draft)<={"name","autoconnect","priority","ipv4","ipv6","general","link","proxy","dcb","ipv4Options","ipv6Options"} and bool(draft),"INVALID PROFILE DRAFT")
     c=settings["connection"]
     if "name" in draft:
@@ -833,7 +897,7 @@ def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=()):
         key="ipv"+str(family)
         if key in draft: edit_ip(settings,key,draft[key],family)
     if "general" in draft:edit_general(settings,draft["general"],vpn_ids,zones)
-    if "link" in draft:edit_link(settings,draft["link"],wifi_devices)
+    if "link" in draft:edit_link(settings,draft["link"],wifi_devices=wifi_devices,wired_devices=wired_devices)
     if "proxy" in draft:edit_proxy(settings,draft["proxy"])
     if "dcb" in draft:edit_dcb(settings,draft["dcb"])
     for family in (4,6):
@@ -932,6 +996,21 @@ class Native:
                          "managed":managed,"permanentMac":permanent.upper() if wifi_mac(permanent) else "",
                          "ready":bool(radio and managed),
                          "active":self.prop(path,iface,"ActiveConnection")!="/"})
+        return rows
+    def ethernet_devices(self):
+        paths=self.call(ROOT,NM_NAME,"GetDevices",None,"(ao)").unpack()[0]
+        require(len(paths)<=64,"DEVICE INVENTORY LIMIT EXCEEDED")
+        rows=[]
+        for path in paths:
+            iface=NM_NAME+".Device"
+            if self.prop(path,iface,"DeviceType")!=1:continue
+            name=self.prop(path,iface,"Interface")
+            if type(name) is not str or name!=label(name):continue
+            try:permanent=self.prop(path,NM_NAME+".Device.Wired","PermHwAddress")
+            except GLib.Error:permanent=""
+            rows.append({"path":path,"name":name,"ready":bool(self.prop(path,iface,"Managed")),
+                         "active":self.prop(path,iface,"ActiveConnection")!="/",
+                         "permanentMac":wired_link.canonical_mac(permanent,True) or ""})
         return rows
     def firewall_zones(self):
         # Explicit inventory only; never starts firewalld or changes zones.
@@ -1166,7 +1245,7 @@ def execute(request, backend):
             # not IP/security/enterprise metadata or unrelated VPN/firewall.
             keys=("id","path","owner","version","name","type","trashState","trashCanRestore","trashCanBurn")
             return {"ok":True,"trashedProfiles":[{k:r[k] for k in keys} for r in trashed],"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner}
-        return {"ok":True,"profiles":profiles,"trashedProfiles":trashed,"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner,"devices":backend.devices() if action=="list" and request["type"]=="wifi" else [],
+        return {"ok":True,"profiles":profiles,"trashedProfiles":trashed,"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner,"devices":backend.devices() if action=="list" and request["type"]=="wifi" else getattr(backend,"ethernet_devices",lambda:[])() if action=="list" and request["type"]=="ethernet" else [],
                 "vpnProfiles":unique_vpn_candidates(vpn_profiles),
                 "firewallZones":getattr(backend,"firewall_zones",lambda:[])()}
     if action=="create-hidden":
@@ -1277,9 +1356,14 @@ def execute(request, backend):
     zones=getattr(backend,"firewall_zones",lambda:[])() if isinstance(general,dict) and "zone" in general else []
     link=draft.get("link",{}) if isinstance(draft,dict) else {}
     wifi_devices=backend.devices() if row["type"]=="wifi" and isinstance(link,dict) and "interfaceName" in link and link["interfaceName"] else ()
-    variant=compile_edit(settings,draft,vpn_ids,zones,wifi_devices=wifi_devices)
+    wired_edit=row["type"]=="ethernet" and "link" in draft
+    wired_devices=getattr(backend,"ethernet_devices",lambda:[])() if wired_edit and isinstance(link,dict) and "interfaceName" in link else []
+    variant=compile_edit(settings,draft,vpn_ids,zones,wifi_devices=wifi_devices,wired_devices=wired_devices)
+    expected_wired= wired_link.summary(settings) if wired_edit else None
+    expected_wake_password= wired_link.raw_wake_password(settings) if wired_edit else None
     expected_dcb=dcb_summary(settings) if "dcb" in draft else None
     expected_proxy=proxy_raw_projection(settings) if "proxy" in draft else None
+    expected_ip={key:ip_summary(settings[key],family) for family in (4,6) if (key:="ipv"+str(family)) in draft}
     backend.update(path,version,variant)
     current,new_version=backend.read(path,backend.active_paths())
     saved=summarize(current,new_version,path,path in backend.active_paths(),backend.owner)
@@ -1292,6 +1376,8 @@ def execute(request, backend):
             require(saved["dcb"]==expected_dcb,"DCB READBACK DIFFERS // REFRESH")
         elif key=="proxy":
             require(proxy_raw_projection(current)==expected_proxy,"PROXY READBACK DIFFERS // REFRESH")
+        elif key=="link" and wired_edit:
+            require(saved["link"]==expected_wired and wired_link.raw_wake_password(current)==expected_wake_password,"ETHERNET READBACK DIFFERS // REFRESH")
         elif key in {"general","link","ipv4Options","ipv6Options"}:
             actual=saved[key]
             for field,want in expected.items():
@@ -1303,6 +1389,8 @@ def execute(request, backend):
             require([str(ipaddress.ip_interface(x)) for x in saved[key]["addresses"]]==[str(ipaddress.ip_interface(x)) for x in expected["addresses"]],"ADDRESS READBACK DIFFERS // REFRESH")
             require([str(ipaddress.ip_address(x)) for x in saved[key]["dns"]]==[str(ipaddress.ip_address(x)) for x in expected["dns"]],"DNS READBACK DIFFERS // REFRESH")
             require((str(ipaddress.ip_address(saved[key]["gateway"])) if saved[key]["gateway"] else "")==(str(ipaddress.ip_address(expected["gateway"])) if expected["gateway"] else ""),"GATEWAY READBACK DIFFERS // REFRESH")
+            for field in {"dnsSearch","dhcpId","routes","privacy","addrGenMode"} & set(expected):
+                require(saved[key].get(field)==expected_ip[key].get(field),"IP ADVANCED READBACK DIFFERS // REFRESH")
     return {"ok":True,"notice":"SAVED PROFILE // NEXT CONNECTION USES SETTINGS","profile":saved}
 
 def main():

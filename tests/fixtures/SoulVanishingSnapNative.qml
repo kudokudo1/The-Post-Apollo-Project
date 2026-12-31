@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import Quickshell
 import Quickshell.Wayland
+import qs.components as Components
 import "widgets"
 import "widgets/SoulSnapGeometry.js" as Snap
 ShellRoot {
@@ -46,7 +47,8 @@ ShellRoot {
       if(h.step===3){if(!h.check(d.snapCalibration.points.length===1&&h.geometry().length===1,"second hover actual first reference segment"))return;h.lock(v,520,650);h.move(v,850,780);h.step++;return}
       if(h.step===4){if(!h.check(d.snapCalibration.points.length===2&&h.geometry().length===1&&JSON.stringify(d.snapGrid.vanish)===h.prior,"third independent point, first line retained"))return;h.lock(v,850,780);h.move(v,780,650);h.step++;return}
       if(h.step===5){const q=d.snapCalibration,g=Snap.vanishingGeometry(q.previewValue.points,300,300);
-          if(!h.check(q.points.length===3&&g.kind==="finite"&&g.point[1]<0&&h.geometry().length>20&&h.marks(a).length===0,"fourth hover exact offpage derived fan"))return;h.preview=JSON.stringify(h.geometry());h.capture("snap-vanishing-finite",6);return}
+          const host=h.get("soulSnapOffpageOverlay"),derivedIndex=host.points.findIndex(p=>p.computed),derived=h.get("soulSnapOffpageAnchor_"+derivedIndex);
+          if(!h.check(derivedIndex>=0&&derived?.computed&&Qt.colorEqual(derived.color,Components.Colors.orange)&&q.points.length===3&&g.kind==="finite"&&g.point[1]<0&&h.geometry().length>20&&h.marks(a).length===0,"fourth hover exact offpage derived fan"))return;h.preview=JSON.stringify(h.geometry());h.capture("snap-vanishing-finite",6);return}
       if(h.step===6){h.lock(v,780,650);h.step++;return}
       if(h.step===7){if(!h.check(!d.snapCalibration&&JSON.stringify(h.geometry())===h.preview&&h.savedOthers(d)===h.before,"finite commit exact preview and other calibrations untouched"))return;h.prior=JSON.stringify(d.snapGrid.vanish);h.draw(v,610,660,650,600);h.step++;return}
       if(h.step===8){const mark=h.marks(a)[0],vp=Snap.vanishingIntersection(d.snapGrid.vanish.points,300,300),start=mark?.points[0];

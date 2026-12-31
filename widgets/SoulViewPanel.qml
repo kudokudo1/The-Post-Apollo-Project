@@ -39,7 +39,8 @@ Item{
                             textOnly:true;labelFontSize:10
                             readonly property bool checkable:["scroll","selection","selectionLauncher","transform","text","object","grid","ruler","border","margin","safety"].includes(parent.modelData.id)
                             hotkeyHint:panel.shortcutHint(parent.modelData.id)
-                            labelText:(checkable?(selected?"✓  ":"□  "):"")+(parent.modelData.label===undefined?"":parent.modelData.id==="zoom"?("Zoom: "+Math.round(panel.viewport.zoom*100)+"%"):parent.modelData.label+(parent.modelData.unavailable?" // UNAVAILABLE":""))
+                            checkboxIndicator:checkable
+                            labelText:(parent.modelData.label===undefined?"":parent.modelData.id==="zoom"?("Zoom: "+Math.round(panel.viewport.zoom*100)+"%"):parent.modelData.label+(parent.modelData.unavailable?" // UNAVAILABLE":""))
                             enabled:!parent.modelData.unavailable
                             selected:parent.modelData.id==="scroll"?panel.workspace.canvasScrollbars:parent.modelData.id==="selection"?panel.viewport.selectionBorderVisible:parent.modelData.id==="grid"?panel.viewport.displayGrid:parent.modelData.id==="border"?panel.viewport.canvasBorderVisible:parent.modelData.id==="gridSettings"?panel.gridSettings:false
                             activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus

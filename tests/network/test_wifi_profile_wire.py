@@ -60,10 +60,10 @@ def serve():
             elif name=="GetSettings":out=GLib.Variant.new_tuple(p.encode(state["data"][path]))
             elif name=="Update2":
                 mapping=p.groups(args.get_child_value(0));flags=args.get_child_value(1).unpack();opts=args.get_child_value(2).unpack()
-                assert opts=={"version-id":state["version"][path]} and flags==(97 if path==NEW or path==ETHERNET and state["version"][path]>=106 else 65)
+                assert opts=={"version-id":state["version"][path]} and flags==(97 if path==NEW or path==ETHERNET and 106<=state["version"][path]<=108 else 65)
                 if path==ETHERNET:
                     assert p.value(mapping["802-3-ethernet"],"mtu")==1470
-                    assert p.value(mapping["ipv4"],"dns-search")==["synthetic.test"]
+                    assert p.value(mapping["ipv4"],"dns-search")==(["lab.example","test.example"] if state["version"][path]==109 else ["synthetic.test"])
                     version=state["version"][path]
                     if version==100:
                         assert set(mapping["dcb"])==set(DCB_FIXTURE)-{"enabled"}
@@ -96,6 +96,16 @@ def serve():
                         assert "password" not in g and p.value(g,"domain-suffix-match")=="radius.example.test"
                     elif version==108:
                         assert "802-1x" not in mapping
+                    elif version==109:
+                        for fam in (4,6):
+                            g=mapping[f"ipv{fam}"]
+                            assert g["address-data"].get_type_string()=="aa{sv}" and len(p.value(g,"address-data"))==2
+                            assert g["route-data"].get_type_string()=="aa{sv}" and len(p.value(g,"route-data"))==1
+                            assert g["dns-data"].get_type_string()=="as" and g["dns-search"].get_type_string()=="as"
+                            assert p.value(g,"may-fail") is False
+                        assert mapping["ipv6"]["ip6-privacy"].get_type_string()=="i" and p.value(mapping["ipv6"],"ip6-privacy")==2
+                        assert mapping["ipv6"]["addr-gen-mode"].get_type_string()=="i" and p.value(mapping["ipv6"],"addr-gen-mode")==1
+                        assert p.value(mapping["ipv4"],"dhcp-client-id")=="fixture-client" and p.value(mapping["ipv6"],"dhcp-duid")=="stable-uuid"
                     else:raise AssertionError("unexpected Ethernet update")
                 elif path==NEW:
                     sec=mapping.get(p.WIFI_SEC_GROUP,{})
@@ -274,6 +284,13 @@ def harness():
         request={k:result["profile"][k] for k in ("id","version","owner","path")}
         result=cli({**request,"action":"enterprise","draft":{"enabled":False,"confirmDisable":True}})
         assert result["ok"] and result["profile"]["version"]=="109" and not result["profile"]["securityDetails"]["enterprise"]["enabled"]
+        request={k:result["profile"][k] for k in ("id","version","owner","path")}
+        ip4={"method":"manual","addresses":["192.0.2.9/255.255.255.0","198.51.100.5/24"],"gateway":"192.0.2.1","dns":["192.0.2.53"],"dnsSearch":["lab.example","test.example"],"ignoreAutoDns":True,"dhcpId":"fixture-client","routes":[{"dest":"203.0.113.0","prefix":"24","nextHop":"192.0.2.1","metric":"40"}]}
+        ip6={"method":"manual","addresses":["2001:db8::5/64","2001:db8:1::2/64"],"gateway":"2001:db8::1","dns":["2001:db8::53"],"dnsSearch":["lab.example"],"ignoreAutoDns":True,"dhcpId":"stable-uuid","routes":[{"dest":"2001:db8:2::","prefix":"64","nextHop":"2001:db8::1","metric":"40"}],"privacy":2,"addrGenMode":1}
+        result=cli({**request,"action":"edit","draft":{"ipv4":ip4,"ipv6":ip6,"ipv4Options":{"mayFail":False},"ipv6Options":{"mayFail":False}}})
+        assert result["ok"] and result["profile"]["version"]=="110",result
+        assert result["profile"]["ipv4"]["addresses"]==["192.0.2.9/24","198.51.100.5/24"]
+        assert result["profile"]["ipv6"]["routes"]==ip6["routes"] and result["profile"]["ipv6"]["privacy"]==2
         print("NETWORK_PROFILE_WIRE_PASS // DCB, exact PAC source, enterprise typed stdin and explicit no-autoconnect/no-reapply")
     finally:
         if service:service.terminate();service.wait(timeout=3)

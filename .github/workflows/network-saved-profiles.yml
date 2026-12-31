@@ -6,6 +6,7 @@ on:
       - 'widgets/NetworkSavedProfileOwner.qml'
       - 'widgets/NetworkSavedProfilePane.qml'
       - 'widgets/NetworkWifiSecuritySettings.qml'
+      - 'widgets/NetworkIpEditor.qml'
       - 'widgets/NetworkHiddenProfilePane.qml'
       - 'widgets/NetworkSavedPasswordPane.qml'
       - 'scripts/network/wifi_profiles.py'

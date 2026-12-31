@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import Quickshell
 import Quickshell.Wayland
+import qs.components as Components
 import "widgets"
 import "widgets/SoulSnapGeometry.js" as Snap
 ShellRoot {
@@ -58,7 +59,7 @@ ShellRoot {
             h.preview=JSON.stringify(lines);h.lock(v,680,630);h.step=3;return;
         }
         if(h.step===3){
-            if(!h.check(!d.snapCalibration&&JSON.stringify(h.geometry())===h.preview,"single preview exactly equals committed guide"))return;
+            if(!h.check(!d.snapCalibration&&JSON.stringify(h.geometry())===h.preview&&Qt.colorEqual(h.get("soulSnapGuide").anchorInk,Components.Colors.magenta)&&Snap.anchorPoints(h.get("soulSnapGuide").spec).length===(h.modes[h.modeIndex]===2?0:1),"single preview equals committed guide and real stored origin"))return;
             h.modeIndex++;h.step=1;return;
         }
         if(h.step===5){if(!h.check(h.arm(d,5),"circle star"))return;h.saved=JSON.stringify(d.snapGrid);h.move(v,620,630);h.step++;return}
@@ -74,8 +75,10 @@ ShellRoot {
         }
         if(h.step===9){h.lock(v,675,630);h.step++;return}
         if(h.step===10){
-            if(!h.check(!d.snapCalibration&&JSON.stringify(h.geometry())===h.preview,"circle preview exactly equals commit"))return;
-            h.saved=JSON.stringify(d.snapGrid);h.click(h.get("soulSnapReservedStar"));h.move(v,680,680);keys.keyClick(Qt.Key_Escape,Qt.NoModifier,0);h.step++;return;
+            if(!h.check(!d.snapCalibration&&JSON.stringify(h.geometry())===h.preview&&Snap.anchorPoints(h.get("soulSnapGuide").spec).length===2,"circle preview exactly equals commit with magenta anchors"))return;h.capture("snap-circle-committed",100);return;
+        }
+        if(h.step===100){
+            h.saved=JSON.stringify(d.snapGrid);h.click(h.get("soulSnapReservedStar"));h.move(v,680,680);keys.keyClick(Qt.Key_Escape,Qt.NoModifier,0);h.step=11;return;
         }
         if(h.step===11){
             if(!h.check(!d.snapCalibration&&JSON.stringify(d.snapGrid)===h.saved,"Escape restores saved circle"))return;

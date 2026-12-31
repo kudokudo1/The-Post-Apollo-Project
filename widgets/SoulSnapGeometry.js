@@ -16,6 +16,15 @@ function calibrate(mode,x,y,w,h,prior){
     if(mode===9)return {x:fixed(x/w),y:fixed(y/h)};
     return {x:fixed(x/w),y:fixed(y/h),step:prior?.step??30};
 }
+// Only actual staged points (including the pointer candidate) are marked
+// during calibration, not the provisional geometry's completion anchors.
+// A committed origin or explicit control points remain in document space.
+function anchorPoints(spec){
+    if(!spec)return [];
+    const source=Array.isArray(spec.calibrationPoints)?spec.calibrationPoints:Array.isArray(spec.points)?spec.points:
+        Number.isFinite(spec.x)&&Number.isFinite(spec.y)?[[spec.x,spec.y]]:[];
+    return source.filter(validAnchor);
+}
 function calibrationPoint(x,y,w,h){
     if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)return null;
     const p=[fixed(x/w),fixed(y/h)];return validAnchor(p)?p:null;
@@ -505,4 +514,4 @@ function guideSegments(spec,w,h,rect,zoom){
     else for(let a=0;a<360;a+=spec.step)emit(origin,direction(a),true);
     return out;
 }
-if(typeof module!=="undefined")module.exports={perspectiveCamera,cameraPoint,imagePoint,projectedSegment,perspectiveDirections,perspectiveSegments,vanishingGeometry,vanishingIntersection,calibrate,calibrationPoint,calibrationValue,curvedCalibrationValue,tentativeCalibration,tentativeCurvedCalibration,poleCurve,distinctPerspectivePoint,MAX_PERSPECTIVE_POINTS,MAX_ANCHOR,circleFit,begin,project,projectPath,guideSegments};
+if(typeof module!=="undefined")module.exports={anchorPoints,perspectiveCamera,cameraPoint,imagePoint,projectedSegment,perspectiveDirections,perspectiveSegments,vanishingGeometry,vanishingIntersection,calibrate,calibrationPoint,calibrationValue,curvedCalibrationValue,tentativeCalibration,tentativeCurvedCalibration,poleCurve,distinctPerspectivePoint,MAX_PERSPECTIVE_POINTS,MAX_ANCHOR,circleFit,begin,project,projectPath,guideSegments};

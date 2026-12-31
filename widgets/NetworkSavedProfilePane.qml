@@ -7,6 +7,8 @@ Item {
     required property var owner
     required property string profileType
     property var context:null
+    property var observedWifiNetwork:null
+    readonly property var selectedWifiSignal:!!selected&&selected.type==="wifi"&&selected.active===true&&observedWifiNetwork?.connected===true&&(observedWifiNetwork.nmSettings??[]).some(p=>String(p.uuid??"")===selected.id)?observedWifiNetwork.signalStrength:undefined
     property string currentTab:"general"
     property var extraDraft:({})
     property bool vpnWanted:false
@@ -15,7 +17,7 @@ Item {
     function option(group,key,fallback){return extraDraft[group]?.[key]??selected?.[group]?.[key]??fallback;}
     function patch(group,key,value){const next=Object.assign({},extraDraft), block=Object.assign({},next[group]??{});block[key]=value;next[group]=block;extraDraft=next;dirty=true;}
     function numeric(text,min,max){return /^-?\d+$/.test(String(text))&&Number.isSafeInteger(Number(text))&&Number(text)>=min&&Number(text)<=max?Number(text):null;}
-    function extraValid(){return (profileType!=="wifi"||wifiLink.valid)&&dcbSettings.valid&&proxySettings.valid&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
+    function extraValid(){return (profileType!=="wifi"||wifiLink.valid)&&(profileType!=="ethernet"||ethernetSettings.valid)&&dcbSettings.valid&&proxySettings.valid&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
     function choices(current,rows){return rows.some(r=>r.id===current)?rows:rows.concat([{id:current,label:String(current)}]);}
     readonly property var observedVpns:(owner.vpnProfiles??[])
     readonly property string savedVpnId:selected?.general?.vpnId??""
@@ -57,7 +59,7 @@ Item {
     signal leave()
     function select(row,resetTab=true){
         selected=row;savedReceiptKey="";if(resetTab)currentTab="general";extraDraft={};vpnWanted=row.general?.vpnEnabled===true;profileName.text=row.name;autoconnect=row.autoconnect;priority.text=String(row.priority);
-        ip4.load(row.ipv4);ip6.load(row.ipv6)
+        ip4.load(row.ipv4,row.ipv4Options);ip6.load(row.ipv6,row.ipv6Options)
         clearDelete();confirmActivate=false;confirmDisconnect=false;changingPassword=false;selectedDevice=readyDevices.length===1?readyDevices[0].path:"";dirty=false;touchedIp={ipv4:false,ipv6:false};editScroll.contentY=0
     }
     function refresh(){
@@ -72,9 +74,10 @@ Item {
         if(touchedIp.ipv4)d.ipv4=ip4.draft()
         if(touchedIp.ipv6)d.ipv6=ip6.draft()
         for(const key of Object.keys(extraDraft))d[key]=extraDraft[key];
+        if(profileType==="ethernet"&&ethernetSettings.passwordTouched)d.link=Object.assign({},d.link??{},ethernetSettings.passwordDraft());
         return d
     }
-    function save(){const d=draft();if(!selected||!dirty||!d||owner.busy||owner.outcomeUnknown||pane.securityDirty||pendingSave)return;const row=selected;savedReceiptKey="";pendingSave={key:deleteKey(row),id:row.id,owner:row.owner,path:row.path,version:row.version};if(!owner.edit(row,d))pendingSave=null;}
+    function save(){const d=draft();if(!selected||!dirty||!d||owner.busy||owner.outcomeUnknown||pane.securityDirty||pendingSave)return;const row=selected;savedReceiptKey="";pendingSave={key:deleteKey(row),id:row.id,owner:row.owner,path:row.path,version:row.version};if(!owner.edit(row,d))pendingSave=null;else if(profileType==="ethernet")ethernetSettings.clearSecret();}
     Component.onCompleted:refresh()
     Connections{
         target:pane.owner
@@ -178,14 +181,11 @@ Item {
                 }
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="link"
+                    NetworkEthernetSettings{id:ethernetSettings;objectName:"networkEthernetSettings";visible:pane.profileType==="ethernet";width:parent.width;profile:pane.profileType==="ethernet"?pane.selected:null;draft:pane.extraDraft.link??{};devices:pane.owner.devices;onChanged:patch=>{for(const key in patch)pane.patch("link",key,patch[key])};onPasswordModified:pane.dirty=true}
                     NetworkWifiLinkSettings{id:wifiLink;objectName:"networkWifiLinkSettings";width:parent.width;visible:pane.profileType==="wifi"
                         profile:pane.selected;draft:pane.extraDraft.link??{};devices:pane.owner.devices;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown
                         onEdited:(key,value)=>pane.patch("link",key,value)}
-                    NetworkHashText{visible:pane.profileType!=="wifi";width:parent.width;literalValues:[pane.selected?.link?.interfaceName??""];text:"INTERFACE // "+(pane.selected?.link?.interfaceName||"ANY COMPATIBLE");font.pixelSize:10;color:Colors.cyan;textFormat:Text.PlainText;wrapMode:Text.Wrap}
-                    ProfileNumber{visible:pane.profileType==="ethernet";objectName:"networkProfileMtu";width:parent.width;caption:"MTU (0 = automatic)";value:pane.option("link","mtu",0);max:65535;enabled:pane.selected?.link?.editableFields?.includes("mtu")===true;onEditedNumber:v=>pane.patch("link","mtu",v)}
-                    ProfileToggle{visible:pane.profileType==="ethernet";objectName:"networkProfileAutoNegotiate";width:parent.width;caption:"Auto negotiate";checked:pane.option("link","autoNegotiate",false);enabled:pane.selected?.link?.editableFields?.includes("autoNegotiate")===true;onToggled:pane.patch("link","autoNegotiate",!checked)}
-                    ProfileNumber{visible:pane.profileType==="ethernet";objectName:"networkProfileSpeed";width:parent.width;caption:"LINK SPEED (Mb/s; 0 = automatic)";value:pane.option("link","speed",0);max:1000000;enabled:pane.selected?.link?.editableFields?.includes("speed")===true;onEditedNumber:v=>pane.patch("link","speed",v)}
-                    ProfileChoice{visible:pane.profileType==="ethernet";objectName:"networkProfileDuplex";width:parent.width;caption:"DUPLEX";choices:[{id:"",label:"Automatic"},{id:"half",label:"Half"},{id:"full",label:"Full"}];value:pane.option("link","duplex","");enabled:pane.selected?.link?.editableFields?.includes("duplex")===true;onChosen:v=>pane.patch("link","duplex",v)}
+                    NetworkHashText{visible:pane.profileType==="bluetooth";width:parent.width;literalValues:[pane.selected?.link?.interfaceName??""];text:"INTERFACE // "+(pane.selected?.link?.interfaceName||"ANY COMPATIBLE");font.pixelSize:10;color:Colors.cyan;textFormat:Text.PlainText;wrapMode:Text.Wrap}
                     NetworkHashText{visible:pane.profileType==="bluetooth";width:parent.width;literalValues:[pane.selected?.link?.deviceAddress??""];text:"DEVICE // "+(pane.selected?.link?.deviceAddress??"")+"\nNETWORK TYPE // "+(pane.selected?.link?.networkType??"")+"\nProfile identity is read-only here.";font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
                     NetworkHashText{visible:pane.profileType!=="wifi";width:parent.width;text:"Advanced hardware settings require the advanced connection editor.";font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
                 }
@@ -205,12 +205,12 @@ Item {
                 }
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="ipv4"
-                    IpEditor{id:ip4;objectName:"networkProfileIpv4";width:parent.width;family:4;onEdited:{pane.touchedIp=Object.assign({},pane.touchedIp,{ipv4:true});pane.dirty=true}}
+                    NetworkIpEditor{id:ip4;objectName:"networkProfileIpv4";width:parent.width;family:4;onEdited:{pane.touchedIp=Object.assign({},pane.touchedIp,{ipv4:true});pane.dirty=true} onRequiredChangedByUser:v=>pane.patch("ipv4Options","mayFail",!v)}
                     IpOptions{width:parent.width;group:"ipv4Options"}
                 }
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="ipv6"
-                    IpEditor{id:ip6;objectName:"networkProfileIpv6";width:parent.width;family:6;onEdited:{pane.touchedIp=Object.assign({},pane.touchedIp,{ipv6:true});pane.dirty=true}}
+                    NetworkIpEditor{id:ip6;objectName:"networkProfileIpv6";width:parent.width;family:6;onEdited:{pane.touchedIp=Object.assign({},pane.touchedIp,{ipv6:true});pane.dirty=true} onRequiredChangedByUser:v=>pane.patch("ipv6Options","mayFail",!v)}
                     IpOptions{width:parent.width;group:"ipv6Options"}
                 }
                 NetworkHashText{visible:pane.selected?.type==="wifi"&&!pane.selected?.active;width:parent.width;text:"CONNECT ON ADAPTER";font.pixelSize:9;color:Colors.cyan}
@@ -223,10 +223,19 @@ Item {
                     labelText:pane.confirmActivate?"CONFIRM SWITCH TO THIS PROFILE":pane.activeTarget?.active?"SWITCH CONNECTION":"CONNECT SAVED PROFILE"
                     interactive:!!pane.activeTarget&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty;opacity:interactive?1:.45
                     onTriggered:if(pane.activeTarget.active&&!pane.confirmActivate)pane.confirmActivate=true;else pane.owner.activate(pane.selected,pane.selectedDevice)}
-                ModeButton{objectName:"networkProfileDisconnect";visible:pane.selected?.type==="wifi"&&pane.selected?.active===true;width:parent.width;height:30;textOnly:true;bordered:true;
-                    labelText:pane.confirmDisconnect?"CONFIRM DISCONNECT THIS PROFILE":"DISCONNECT SAVED PROFILE";
-                    interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty;opacity:interactive?1:.45
-                    onTriggered:if(pane.confirmDisconnect)pane.owner.disconnect(pane.selected);else pane.confirmDisconnect=true}
+                Row{
+                    width:parent.width;height:30;spacing:4;visible:pane.selected?.type==="wifi"&&pane.selected?.active===true
+                    NetworkConnectionSatelliteButton{
+                        objectName:"networkProfileDisconnect";satelliteObjectName:"networkProfileDisconnectSatellite"
+                        disconnecting:true;signalStrength:pane.selectedWifiSignal
+                        labelText:pane.confirmDisconnect?"CONFIRM DISCONNECT THIS PROFILE":"DISCONNECT SAVED PROFILE"
+                        interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty;opacity:interactive?1:.45
+                        Accessible.name:labelText
+                        Accessible.description:signalPercent<0?"Signal unavailable":"Current signal "+signalPercent+"%"
+                        onTriggered:if(pane.confirmDisconnect)pane.owner.disconnect(pane.selected);else pane.confirmDisconnect=true
+                    }
+                    NetworkHashText{width:Math.max(0,parent.width-parent.children[0].width-parent.spacing);height:parent.height;verticalAlignment:Text.AlignVCenter;wrapMode:Text.Wrap;font.pixelSize:9;color:pane.confirmDisconnect?Colors.red:Colors.cyan;text:pane.confirmDisconnect?"CONFIRM DISCONNECT THIS PROFILE":"DISCONNECT SAVED PROFILE"}
+                }
                 Row{
                     width:parent.width;height:30;spacing:4
                     SaveButton{objectName:"networkProfileSave";width:32;height:30
@@ -252,11 +261,11 @@ Item {
         }
         NeonScrollBar{id:editBar;flickable:editScroll;geometryHost:body;visible:editScroll.visible&&editScroll.contentHeight>editScroll.height}
     }
-    component ProfileToggle: ModeButton{
+    component ProfileToggle: StarCheckModeButton{
         property string caption:""
         property bool checked:false
         signal toggled()
-        height:28;textOnly:true;bordered:true;selected:checked;labelText:(checked?"[✓] ":"[ ] ")+caption;labelFontSize:10;interactive:enabled;opacity:enabled?1:.45
+        height:28;textOnly:true;bordered:true;selected:checked;labelText:caption;labelFontSize:10;interactive:enabled;opacity:enabled?1:.45
         onTriggered:toggled()
     }
     component ProfileChoice: Column{
@@ -282,7 +291,7 @@ Item {
         id:options
         required property string group
         spacing:4
-        Repeater{model:[{id:"neverDefault",label:"Never use as default route"},{id:"mayFail",label:"May fail"},{id:"ignoreAutoRoutes",label:"Ignore automatically supplied routes"}]
+        Repeater{model:[{id:"neverDefault",label:"Never use as default route"},{id:"ignoreAutoRoutes",label:"Ignore automatically supplied routes"}]
             ProfileToggle{required property var modelData;width:parent.width;caption:modelData.label;checked:pane.option(options.group,modelData.id,false);enabled:pane.selected?.[options.group]?.editable===true;onToggled:pane.patch(options.group,modelData.id,!checked)}
         }
         ProfileNumber{width:parent.width;caption:"ROUTE METRIC (-1 = automatic)";min:-1;max:4294967295;value:pane.option(options.group,"routeMetric",-1);enabled:pane.selected?.[options.group]?.editable===true;onEditedNumber:v=>pane.patch(options.group,"routeMetric",v)}
@@ -302,27 +311,5 @@ Item {
             width:parent.width;height:field.headerStyle?23:27;color:field.headerStyle?"transparent":Colors.black;border.width:field.headerStyle?0:1;border.color:input.activeFocus?Colors.magenta:Colors.cyan
             ApolloTextInput{id:input;objectName:field.objectName+"Input";anchors.fill:parent;anchors.margins:field.headerStyle?0:4;color:input.activeFocus&&field.headerStyle?Colors.magenta:Colors.white;font.pixelSize:field.headerStyle?13:11;font.underline:field.headerStyle;verticalAlignment:field.headerStyle?TextInput.AlignVCenter:TextInput.AlignTop;clip:true;selectByMouse:true;maximumLength:1024;Accessible.name:field.caption;onTextEdited:field.edited()}
         }
-    }
-    component IpEditor: Column{
-        id:ip
-        required property int family
-        property bool supported:false
-        property string method:""
-        property bool ignoreAutoDns:false
-        readonly property var choices:family===4?["auto","manual","disabled"]:["auto","manual","disabled","link-local"]
-        signal edited()
-        function load(row){supported=row.editable;method=row.method;ignoreAutoDns=row.ignoreAutoDns;addresses.text=row.addresses.join(", ");gateway.text=row.gateway;dns.text=row.dns.join(", ");}
-        function draft(){return {method:method,addresses:addresses.text.split(",").map(s=>s.trim()).filter(s=>s.length),gateway:gateway.text.trim(),dns:dns.text.split(",").map(s=>s.trim()).filter(s=>s.length),ignoreAutoDns:ignoreAutoDns}}
-        spacing:3
-        NetworkHashText{width:parent.width;text:"IPv"+ip.family+" METHOD"+(ip.supported?"":" // ADVANCED METHOD READ-ONLY");font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
-        Row{
-            width:parent.width;height:27;spacing:3
-            Repeater{model:ip.choices;ModeButton{required property string modelData;objectName:"networkIp"+ip.family+"Method_"+modelData;width:(parent.width-3*(ip.choices.length-1))/ip.choices.length;height:parent.height;textOnly:true;bordered:true;labelText:modelData==="auto"?"AUTO":modelData==="manual"?"STATIC":modelData.toUpperCase();labelFontSize:9;selected:ip.method===modelData;interactive:ip.supported;opacity:interactive?1:.4;
-                onTriggered:{ip.method=modelData;if(modelData==="disabled"||modelData==="link-local"){addresses.text="";gateway.text="";dns.text="";ip.ignoreAutoDns=false}ip.edited()}}}
-        }
-        ProfileField{id:addresses;objectName:"networkIp"+ip.family+"Addresses";enabled:ip.supported;width:parent.width;caption:"ADDRESSES / PREFIX (COMMA-SEPARATED)";onEdited:ip.edited()}
-        ProfileField{id:gateway;objectName:"networkIp"+ip.family+"Gateway";enabled:ip.supported;width:parent.width;caption:"GATEWAY (OPTIONAL)";onEdited:ip.edited()}
-        ProfileField{id:dns;objectName:"networkIp"+ip.family+"Dns";enabled:ip.supported;width:parent.width;caption:"DNS SERVERS (COMMA-SEPARATED)";onEdited:ip.edited()}
-        ModeButton{objectName:"networkIp"+ip.family+"AutoDns";width:parent.width;height:27;textOnly:true;bordered:true;interactive:ip.supported;opacity:interactive?1:.4;selected:ip.ignoreAutoDns;labelText:ip.ignoreAutoDns?"MANUAL DNS ONLY":"ALLOW AUTOMATIC DNS";onTriggered:{ip.ignoreAutoDns=!ip.ignoreAutoDns;ip.edited()}}
     }
 }

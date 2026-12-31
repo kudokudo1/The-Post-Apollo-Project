@@ -66,6 +66,37 @@ class Tests(unittest.TestCase):
         self.assertEqual(result["ipv4"]["addresses"],["192.0.2.9/24"])
         self.assertEqual(result["ipv6"]["dns"],["2001:db8::53"])
         self.assertTrue(NM.SimpleConnection.new_from_dbus(p.encode(b.data)).verify())
+    def test_full_ip_tables_routes_and_privacy(self):
+        b=self.backend
+        b.data["ipv4"]["dhcp-timeout"]=v("i",75)
+        def base(family):
+            return {"method":"manual","addresses":["192.0.2.9/255.255.255.0","198.51.100.5/24"] if family==4 else ["2001:db8::5/64","2001:db8:1::2/64"],
+                    "gateway":"192.0.2.1" if family==4 else "2001:db8::1","dns":["192.0.2.53","198.51.100.53"] if family==4 else ["2001:db8::53"],
+                    "ignoreAutoDns":True,"dnsSearch":["lab.example","test.example"],
+                    "routes":[{"dest":"203.0.113.0" if family==4 else "2001:db8:2::","prefix":"24" if family==4 else "64","nextHop":"192.0.2.1" if family==4 else "2001:db8::1","metric":"40"}]}
+        d4=base(4);d4["dhcpId"]="fixture-client"
+        d6=base(6);d6.update(dhcpId="stable-uuid",privacy=2,addrGenMode=1)
+        d={"ipv4":d4,"ipv6":d6,"ipv4Options":{"mayFail":False},"ipv6Options":{"mayFail":False}}
+        saved=p.execute(b.request("edit",draft=d),b)["profile"]
+        self.assertEqual(saved["ipv4"]["addresses"],["192.0.2.9/24","198.51.100.5/24"])
+        self.assertEqual(saved["ipv4"]["routes"],d4["routes"])
+        self.assertEqual(saved["ipv6"]["routes"],d6["routes"])
+        self.assertEqual(saved["ipv6"]["privacy"],2)
+        self.assertEqual(saved["ipv6"]["addrGenMode"],1)
+        self.assertFalse(saved["ipv4Options"]["mayFail"])
+        self.assertEqual(saved["ipv6"]["dhcpId"],"stable-uuid")
+        self.assertEqual(p.value(b.data["ipv4"],"dhcp-timeout"),75)
+        self.assertTrue(NM.SimpleConnection.new_from_dbus(p.encode(b.data)).verify())
+        # Advanced per-route attributes must never be flattened by an
+        # unrelated IP edit or an unsupported route-table replacement.
+        attrs=p.value(b.data["ipv4"],"route-data")
+        raw=[{"dest":v("s",attrs[0]["dest"]),"prefix":v("u",24),"next-hop":v("s","192.0.2.1"),"metric":v("u",40),"table":v("u",100)}]
+        b.data["ipv4"]["route-data"]=v("aa{sv}",raw)
+        d4.pop("routes")
+        p.execute(b.request("edit",draft={"ipv4":d4}),b)
+        self.assertEqual(p.value(b.data["ipv4"],"route-data")[0]["table"],100)
+        d4["routes"]=[]
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"ipv4":d4}),b)
     def test_stale_and_active_delete(self):
         b=self.backend;req=b.request("delete",confirmed=True);b.version+=1
         with self.assertRaises(p.Refused): p.execute(req,b)

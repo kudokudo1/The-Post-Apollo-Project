@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "SoulSnapGeometry.js" as Snap
+import "CreationStationPickerIcons.js" as PickerIcons
 
 // View-only guide layer, bounded to the visible canvas intersection.
 Canvas{
@@ -13,6 +14,8 @@ Canvas{
     required property real offsetX
     required property real offsetY
     required property bool calibrating
+    readonly property color anchorInk:Colors.magenta
+    readonly property real anchorRadius:4
     renderTarget:Canvas.Image;enabled:false
     onSpecChanged:requestPaint();onDocumentWidthChanged:requestPaint();onDocumentHeightChanged:requestPaint()
     onZoomChanged:requestPaint();onOffsetXChanged:requestPaint();onOffsetYChanged:requestPaint();onCalibratingChanged:requestPaint()
@@ -29,9 +32,11 @@ Canvas{
         c.stroke();
         const vp=spec.mode===6?Snap.vanishingIntersection(spec.points,documentWidth,documentHeight):null;
         if(vp){const x=vp[0]*zoom-offsetX,y=vp[1]*zoom-offsetY;if(x>=-5&&y>=-5&&x<=width+5&&y<=height+5){c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.stroke();}}
-        const points=[9,10].includes(spec.mode)&&Number.isFinite(spec.x)&&Number.isFinite(spec.y)?[[spec.x,spec.y]]:spec.calibrationPoints??spec.points??[];
-        c.strokeStyle=calibrating?Colors.orange:Colors.cyan;c.fillStyle=calibrating?Colors.orange:Colors.cyan;
-        for(const p of points){const x=p[0]*documentWidth*zoom-offsetX,y=p[1]*documentHeight*zoom-offsetY;if(x<-4||y<-4||x>width+4||y>height+4)continue;c.beginPath();c.arc(x,y,3,0,Math.PI*2);c.fill();}
+        for(const p of Snap.anchorPoints(spec)){
+            const x=p[0]*documentWidth*zoom-offsetX,y=p[1]*documentHeight*zoom-offsetY;
+            if(x<-anchorRadius||y<-anchorRadius||x>width+anchorRadius||y>height+anchorRadius)continue;
+            PickerIcons.fillSolarStar(c,x,y,anchorRadius,anchorInk);
+        }
 
     }
 }

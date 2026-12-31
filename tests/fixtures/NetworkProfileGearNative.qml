@@ -2,12 +2,15 @@ import QtQuick
 import QtTest
 import Quickshell
 import qs.components as Components
+import "modules/NetworkReadPolicy.js" as ReadPolicy
 import "widgets"
 ShellRoot{
     id:h
     property int stage:0
     property int ticks:0
     property int writes:0
+    property int disconnects:0
+    property real dashboardDisconnectWidth:0
     property bool capturing:false
     property var lastDraft:null
     property bool deferSave:false
@@ -47,6 +50,7 @@ ShellRoot{
                 const next=Object.assign({},h.profile,r.draft,{version:"43"});for(const g of ["general","link","proxy","ipv4Options","ipv6Options"])if(r.draft[g])next[g]=Object.assign({},h.profile[g],r.draft[g]);if(r.draft.general?.vpnId!==undefined)next.general.vpnEnabled=!!r.draft.general.vpnId;
                 if(h.deferSave){h.finishSave=()=>{h.profile=next;done({ok:true,profile:next,notice:"SAVED EXACT PROFILE"});};return;}h.profile=next;done({ok:true,profile:next,notice:"SAVED EXACT PROFILE"});return
             }
+            if(r.action==="disconnect"&&r.confirmed===true&&r.id===h.exactId&&r.owner===h.profile.owner&&r.path===h.profile.path&&r.version===h.profile.version&&h.profile.active){h.disconnects++;h.profile=Object.assign({},h.profile,{active:false});wifi.connected=false;done({ok:true,profile:h.profile,notice:"PROFILE NO LONGER ACTIVE"});return;}
             done({ok:false,notice:"REFUSED"})
         }
     }
@@ -62,7 +66,7 @@ ShellRoot{
     Timer{interval:180;repeat:true;running:true;onTriggered:{
         if(h.capturing)return;if(++h.ticks>120){h.fail("timeout");return}
         const tab=id=>h.get("networkProfileTab_"+id);
-        if(h.stage===0){const g=h.get("networkDeviceGear_0");if(!g)return;if(!g.interactive||!h.click(g)){h.fail("exact row gear pointer");return}h.stage=90;return;}
+        if(h.stage===0){const g=h.get("networkDeviceGear_0");if(!g)return;h.dashboardDisconnectWidth=h.get("networkDeviceAction_0")?.width??0;if(!g.interactive||!h.click(g)){h.fail("exact row gear pointer");return}h.stage=90;return;}
         if(h.stage===90){const toggle=h.get("networkProfileAutoVpn"),notice=h.get("networkVpnAvailabilityNotice");if(!toggle||!notice)return;if(toggle.interactive||toggle.selected||!notice.text.includes("NO SAVED NETWORKMANAGER VPN PROFILES")||h.writes!==0){h.fail("no VPN honest unavailable state");return;}h.listVpns=true;if(!h.click(h.get("networkProfilesRefresh"))){h.fail("refresh saved VPN inventory");return;}h.stage=91;return;}
         if(h.stage===91){const toggle=h.get("networkProfileAutoVpn");if(!toggle)return;if(!toggle.interactive||toggle.selected||h.get("networkVpnAvailabilityNotice")||h.writes!==0){h.fail("real saved VPNs enable option without write");return;}h.stage=1;return;}
         if(h.stage===1){const name=h.get("networkWifiProfileHeaderName");if(!name)return;if(h.get("networkProfileName")){h.fail("redundant Wi-Fi Profile Name field remains visible");return;}const ssid=h.get("networkProfileSsidCaption");if(!ssid||ssid.face.documentSelectionValue!=="SSID // Same SSID"||!ssid.face.text.includes('<font color="'+String(Components.Colors.white)+'">//</font>')||ssid.runs(true)!=='<font color="'+String(Components.Colors.cyan)+'">SSID // Same SSID</font>'){h.fail("exact gear slash white and cyan hash");return;}const field=h.get("networkWifiProfileHeaderNameInput");if(!field||!field.font.underline||!h.click(field)||!field.activeFocus){h.fail("editable underlined title pointer");return;}field.selectAll();field.remove(field.selectionStart,field.selectionEnd);field.insert(0,"wifi");h.stage=101;return;}
@@ -83,12 +87,33 @@ ShellRoot{
         if(h.stage===13){const field=h.get("networkProfilePacUrlInput");if(!field)return;field.forceActiveFocus();field.insert(0,"https://example.invalid/proxy.pac");h.reveal(h.get("networkProfileSave"));h.stage++;return;}
         if(h.stage===14){const sd=h.get("networkProfileSave");if(!sd.available||sd.saved||sd.cardRotation!==0||!Qt.colorEqual(sd.idleBorderColor,Components.Colors.blue)){h.fail("upright blue SD Save before acknowledgement");return;}h.deferSave=true;if(!h.click(sd)||h.writes!==1||sd.saved||sd.cardRotation!==0||sd.available||!h.finishSave){h.fail("pending save stays upright and unavailable");return;}h.stage=140;return;}
         if(h.stage===140){const sd=h.get("networkProfileSave");h.finishSave();h.finishSave=null;h.deferSave=false;if(!sd.saved||sd.cardRotation!==180||!Qt.colorEqual(sd.idleFillColor,Components.Colors.yellow)||sd.available){h.fail("exact acknowledged yellow inverted Save");return;}const d=h.lastDraft;if(d.name!=="wifi"||h.profile.name!=="wifi"||d.autoconnect!==false||d.priority!==1||d.general?.allUsers!==true||d.general?.vpnId!==h.vpnId||!h.profile.general.vpnEnabled||d.general?.zone!=="home"||d.general?.metered!==1||d.proxy?.method!==1||d.proxy?.pacUrl!=="https://example.invalid/proxy.pac"){h.fail("typed draft readback mismatch "+JSON.stringify(d));return}h.stage=15;return;}
-        if(h.stage===15){if(!tab("proxy")?.selected||!h.click(h.get("networkProfilesBack"))||window.savedProfilesMode){h.fail("back to source list");return}if(!h.click(h.get("networkMode_ethernet"))){h.fail("Ethernet mode");return}h.stage++;return;}
+        if(h.stage===15){const button=h.get("networkProfileDisconnect"),icon=h.get("networkProfileDisconnectSatellite");if(!button||!icon)return;if(!tab("proxy")?.selected||button.width!==h.dashboardDisconnectWidth||icon.stateName!==ReadPolicy.signalTier(wifi.signalStrength)||icon.mutedObservation||!Qt.colorEqual(icon.foregroundOverride,Components.Colors[ReadPolicy.signalInkName(wifi.signalStrength)])||h.disconnects!==0){h.fail("exact dashboard satellite and admitted current active signal");return}h.reveal(button);h.stage=151;return;}
+        if(h.stage===151){const button=h.get("networkProfileDisconnect");pointer.mouseMove(button,button.width/2,button.height/2,0,Qt.NoButton,Qt.NoModifier);h.stage=152;return;}
+        if(h.stage===152){const button=h.get("networkProfileDisconnect"),icon=h.get("networkProfileDisconnectSatellite");if(!button.disconnectHovered||!Qt.colorEqual(icon.foregroundOverride,Components.Colors.red)||!Qt.colorEqual(button.color,Components.Colors.yellow)||!h.click(button)||h.disconnects!==0||button.labelText!=="CONFIRM DISCONNECT THIS PROFILE"){h.fail("real hover and first click only confirms exact saved profile");return}h.stage=153;return;}
+        if(h.stage===153){if(!h.click(h.get("networkProfileDisconnect"))||h.disconnects!==1||h.profile.active||h.get("networkProfileDisconnect")){h.fail("second click settles exact disconnected profile");return}h.stage=154;return;}
+        if(h.stage===154){if(!tab("proxy")?.selected||!h.click(h.get("networkProfilesBack"))||window.savedProfilesMode){h.fail("back to source list");return}if(!h.click(h.get("networkMode_ethernet"))){h.fail("Ethernet mode");return}h.stage=16;return;}
         if(h.stage===16){const g=h.get("networkDeviceGear_0");if(!g)return;if(!h.click(g)){h.fail("wired gear");return}h.stage++;return;}
         if(h.stage===17){if(!h.get("networkProfileName"))return;if(h.get("networkProfileName").text!=="Exact wired"||!h.click(tab("dcb"))){h.fail("exact wired profile and DCB tab");return}h.stage++;return;}
         if(h.stage===18){if(!tab("dcb").selected||!h.tabsFit()||!window.requestChassisLevel("expanded")){h.fail("DCB selection and compact single row");return}h.stage++;return;}
         if(h.stage===19){if(window.width!==window.implicitWidth)return;if(!h.tabsFit()||!h.click(tab("ipv6"))||!tab("ipv6").selected){h.fail("expanded seven tabs single row and actual IPv6 pointer");return}h.stage=20;return;}
-        if(h.stage===20){const a=h.get("networkIp6Addresses"),gw=h.get("networkIp6Gateway"),dns=h.get("networkIp6Dns"),auto=h.get("networkIp6Method_auto"),staticMode=h.get("networkIp6Method_manual");if(!a||!gw||!dns||!auto||!staticMode)return;if(!a.visible||!gw.visible||!dns.visible||!auto.selected||!h.click(staticMode)||!staticMode.selected){h.fail("IPv6 method and directly visible settings");return}if(!h.click(tab("ipv4"))){h.fail("IPv4 tab");return}h.stage++;return;}
-        if(h.stage===21){const a=h.get("networkIp4Addresses"),gw=h.get("networkIp4Gateway"),dns=h.get("networkIp4Dns"),auto=h.get("networkIp4Method_auto");if(!a||!gw||!dns||!auto)return;if(!a.visible||!gw.visible||!dns.visible||!auto.selected){h.fail("IPv4 direct settings without disclosure");return}console.info("NETWORK_PROFILE_GEAR_PASS");Qt.quit();}
+        if(h.stage===20){const a=h.get("networkIp6Addresses"),gw=h.get("networkIp6GatewayCell_0"),dns=h.get("networkIp6Dns"),method=h.get("networkIp6MethodCombo");if(!a||!gw||!dns||!method)return;if(!a.visible||!gw.visible||!dns.visible||method.currentIndex!==0||!h.click(method)){h.fail("IPv6 dropdown and direct table");return;}h.stage=203;return;}
+        if(h.stage===203){const row=h.option("networkIp6MethodCombo",1);if(!row)return;if(!h.click(row)){h.fail("IPv6 manual actual dropdown");return;}h.reveal(h.get("networkIp6AddAddress"));h.stage=204;return;}
+        if(h.stage===204){const add=h.get("networkIp6AddAddress");if(!add||!h.click(add)){h.fail("add address row");return;}h.stage=205;return;}
+        if(h.stage===205){const a=h.get("networkIp6Address_1Input");if(!a)return;h.reveal(a);h.stage=206;return;}
+        if(h.stage===206){const a=h.get("networkIp6Address_1Input");if(!h.click(a)||!a.activeFocus){h.fail("editable added row");return;}a.insert(0,"2");if(a.text!=="2"||h.get("networkProfileIpv6").draft().addresses[0]!=="2/"){h.fail("actual address typing "+JSON.stringify([a.text,h.get("networkProfileIpv6").draft()]));return;}h.reveal(h.get("networkIp6DeleteAddress"));h.stage=207;return;}
+        if(h.stage===207){if(!h.click(h.get("networkIp6DeleteAddress"))||h.get("networkIp6Address_1Input")){h.fail("delete selected row");return;}h.reveal(h.get("networkIp6Required"));h.stage=208;return;}
+        if(h.stage===208){const need=h.get("networkIp6Required");if(!h.click(need)||!need.selected){h.fail("require IPv6 addressing");return;}h.reveal(h.get("networkIp6Privacy"));h.stage=209;return;}
+        if(h.stage===209){if(!h.click(h.get("networkIp6Privacy"))){h.fail("privacy menu");return;}h.stage=210;return;}
+        if(h.stage===210){const row=h.option("networkIp6Privacy",3);if(!row)return;if(!h.click(row)){h.fail("prefer temporary addresses");return;}h.reveal(h.get("networkIp6Generation"));h.stage=211;return;}
+        if(h.stage===211){if(!h.click(h.get("networkIp6Generation"))){h.fail("generation menu");return;}h.stage=212;return;}
+        if(h.stage===212){const row=h.option("networkIp6Generation",1);if(!row)return;if(!h.click(row)){h.fail("stable privacy mode");return;}h.reveal(h.get("networkIp6Routes"));h.stage=213;return;}
+        if(h.stage===213){if(!h.click(h.get("networkIp6Routes"))){h.fail("open routes");return;}h.stage=2131;return;}
+        if(h.stage===2131){h.reveal(h.get("networkIp6AddRoute"));h.stage=214;return;}
+        if(h.stage===214){if(!h.click(h.get("networkIp6AddRoute"))){h.fail("add route");return;}h.stage=2141;return;}
+        if(h.stage===2141){h.reveal(h.get("networkIp6Route_0_destInput"));h.stage=215;return;}
+        if(h.stage===215){const r=h.get("networkIp6Route_0_destInput");if(!r||!h.click(r)||!r.activeFocus){const ed=h.get("networkProfileIpv6");function collect(o){let names=[o.objectName];for(const c of o.children??[])names=names.concat(collect(c));return names};h.fail("route destination actual entry "+JSON.stringify([!!r,ed?.draft(),ed&&collect(ed).filter(n=>n.includes("Route"))]));return;}r.insert(0,"2");if(r.text!=="2"||h.get("networkProfileIpv6").draft().routes[0].dest!=="2"){h.fail("actual route typing "+JSON.stringify([r.text,h.get("networkProfileIpv6").draft()]));return;}h.reveal(h.get("networkIp6DeleteRoute"));h.stage=216;return;}
+        if(h.stage===216){if(!h.click(h.get("networkIp6DeleteRoute"))){h.fail("delete route");return;}const ed=h.get("networkProfileIpv6"),d=ed.draft();if(d.method!=="manual"||d.routes.length!==0||d.privacy!==2||d.addrGenMode!==1){h.fail("actual IPv6 draft "+JSON.stringify(d));return;}if(!h.click(tab("ipv4"))){h.fail("IPv4 tab");return;}h.stage=21;return;}
+        if(h.stage===21){const a=h.get("networkIp4Addresses"),gw=h.get("networkIp4GatewayCell_0"),dns=h.get("networkIp4Dns"),method=h.get("networkIp4MethodCombo");if(!a||!gw||!dns||!method)return;if(!a.visible||!gw.visible||!dns.visible||method.currentIndex!==0){h.fail("IPv4 direct settings without disclosure");return;}console.info("NETWORK_PROFILE_GEAR_PASS");Qt.quit();}
+
     }}
 }

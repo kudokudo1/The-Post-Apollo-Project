@@ -514,7 +514,17 @@ Item {
                     trackLabelGlowLocally: true
                     softGlowEnabled: false
                     labelPixelSize: 12
-                    label: todoEntry.displayedDone ? "✓" : "□"
+                    label: ""
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.checkable: true
+                    Accessible.checked: todoEntry.displayedDone
+                    StarCheckIndicator {
+                        anchors.centerIn: parent
+                        width: 17; height: width
+                        checked: todoEntry.displayedDone
+                        uncheckedColor: parent.accentColor
+                        checkedColor: parent.accentColor
+                    }
                     accentColor: todoEntry.completionPending ? Colors.yellow
                         : (todoEntry.displayedDone ? Colors.magenta : Colors.cyan)
                     Accessible.name: todoEntry.completionPending ? "Completion pending confirmation"

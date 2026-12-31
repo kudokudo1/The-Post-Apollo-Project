@@ -35,3 +35,22 @@ exact existing diagnostic and refresh handlers and availability gates; the
 central display remains observation-only. The full-size instrument now sits
 in the taller local pointer surface so both cuffs remain clickable. Native
 verification covers default, compact, and large geometry and both actions.
+
+### SYSTEM mode progressive instantiation
+
+The CPU++ system/memory transition can synchronously construct two sizeable
+local actuator/diagnostic panes as the subject changes. Native headless churn
+at b75e89aba, with a synthetic telemetry owner and 100ms heartbeat, measured
+380ms and 383ms for two particular mode/submode setter sequences (steps 3 and
+10), and a maximum heartbeat gap of 1092ms in the instrumented baseline run.
+Qt asynchronous incubation of those two existing loaders reduced the same
+setter sequences to 52ms and 38ms in the matched candidate run. Overall
+heartbeat maxima varied between runs (649–948ms in candidate runs), so this
+is not evidence that all event-loop stutters have disappeared. Current-main
+native verification after the Fluoroscope relocation completed 24 transitions
+with a 798ms maximum gap and 37ms/38ms for the two setter sequences. Both
+loaders keep their original view-scoped `active` condition, so departure/close
+releases or cancels the pane, and controls become visible when Ready. The
+fixture also verifies both are released on close, reopened correctly, and the
+Fluoroscope cuffs remain functional. No persistent freeze or restart was
+reproduced, and no live telemetry or host controls were modified.

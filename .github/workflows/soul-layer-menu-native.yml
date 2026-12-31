@@ -6,6 +6,8 @@ on:
       - 'widgets/SoulLayerDeleteDialog.qml'
       - 'widgets/SoulPaneSixModeOne.qml'
       - 'widgets/SoulArtboardDraft.qml'
+      - 'widgets/SoulMergeTilePolicy.js'
+      - 'tests/components/test_soul_merge_tile_policy.cjs'
       - 'widgets/SoulFolderPolicy.js'
       - 'tests/components/test_soul_folder_policy.cjs'
       - 'widgets/SoulWorkspace.qml'
@@ -28,6 +30,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           node tests/components/test_soul_folder_policy.cjs
+          node tests/components/test_soul_merge_tile_policy.cjs
           node tests/components/test_soul_selection_menu_policy.cjs
           node tests/components/test_soul_layer_selection_policy.cjs
           node tests/components/test_soul_layout_preference_policy.cjs

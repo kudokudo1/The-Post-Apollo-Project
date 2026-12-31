@@ -471,7 +471,7 @@ Flickable{
         onReleased:mouse=>{const admitted=update(mouse.x,mouse.y);if(pressAdmitted&&admitted)view.drawingTools.commitSnapCalibration(view.doc.selectedId);pressAdmitted=false;mouse.accepted=true;}
         onDoubleClicked:mouse=>{
             const board=view.doc.selectedBoard;
-            if(view.drawingTools?.snapCalibration?.mode!==8||!board){mouse.accepted=false;return;}
+            if((view.drawingTools?.snapCalibration?.mode!==8||view.drawingTools.snapCalibration.kind!=="straight")||!board){mouse.accepted=false;return;}
             update(mouse.x,mouse.y);pressAdmitted=false;
             view.drawingTools.finishSnapPerspective(board.id,view.doc.boardWidth(board),view.doc.boardHeight(board));
             mouse.accepted=true;
@@ -509,11 +509,31 @@ Flickable{
             const stage=q.points?.length??0;
             if(q.mode===5)return (stage===0?"CLICK CIRCLE CENTER":"CLICK RADIUS / RING SPACING")+" · ESC CANCEL";
             if(q.mode===7)return "CLICK ARC POINT "+(stage+1)+" / 3"+(stage===2&&!q.ready?" · NON-COLLINEAR POINT REQUIRED":"")+" · ESC CANCEL";
+            if(q.mode===8&&q.kind!=="straight"){
+                const names=["LEFT POLE","RIGHT POLE","TOP POLE","BOTTOM POLE","CENTER VANISHING POINT"];
+                return "CLICK "+names[stage]+" · "+(stage+1)+"/"+q.count+(!q.ready&&stage>=3&&q.hover?" · VALID DISTINCT CROSSING AXES REQUIRED":"")+" · ESC CANCEL";
+            }
             if(q.mode===8)return stage>=Snap.MAX_PERSPECTIVE_POINTS?"POINT LIMIT · DOUBLE CLICK FINISH · ESC CANCEL":"CLICK VANISHING POINT "+(stage+1)+" · DOUBLE CLICK FINISH · ESC CANCEL";
             if(q.mode===9)return "CLICK ROOM HORIZON / VANISHING POINT · ESC CANCEL";
             return "MOVE GUIDES · LEFT CLICK LOCK · ESC CANCEL";
         }
         color:Colors.orange;font.pixelSize:10;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight
+    }
+    // Perspective variants share the stable Point slot. Selecting a variant
+    // never overwrites another saved calibration; star remains the only
+    // calibration entry point and Escape discards staged coordinates.
+    Row {
+        parent:view;z:24;anchors.horizontalCenter:parent.horizontalCenter;anchors.top:parent.top;anchors.topMargin:22;spacing:3
+        visible:view.drawingTools?.snapCalibration?.mode===8
+        Repeater {
+            model:[{id:"straight",label:"POINT",name:"Straight vanishing points"},{id:"four",label:"4 CURVE",name:"Four-point curvilinear perspective"},{id:"five",label:"5 CURVE",name:"Five-point curvilinear perspective"}]
+            ModeButton {
+                required property var modelData
+                objectName:"soulSnapPerspectiveKind_"+modelData.id;width:72;height:22;textOnly:true;bordered:true
+                labelText:modelData.label;labelFontSize:9;Accessible.name:modelData.name;selected:view.drawingTools?.snapGrid.perspectiveKind===modelData.id
+                onTriggered:view.drawingTools.selectSnapPerspectiveKind(modelData.id)
+            }
+        }
     }
     property bool syncingCamera:false
     property bool viewportReady:false

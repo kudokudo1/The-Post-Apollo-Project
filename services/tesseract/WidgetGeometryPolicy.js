@@ -12,7 +12,8 @@ function levelsFor(widgetId) {
     if(widgetId==="trash")return ["compact","medium","large","full"];
     if(widgetId==="appcontrol")return ["standard","large","wider","max"];
     if(widgetId==="weather")return ["compact","medium","large","fullscreen"];
-    if(widgetId==="network")return ["fixed"];
+    // Network formerly stored fixed; accept it only for backward-compatible readback.
+    if(widgetId==="network")return ["fixed","compact","expanded","tall","large","fullscreen"];
     if(widgetId==="notifications")return ["local-width-owner"];
     if(widgetId==="shelf")return ["compact","medium","expanded","full"];
     if(widgetId==="music-creation-station")return ["fixed"];

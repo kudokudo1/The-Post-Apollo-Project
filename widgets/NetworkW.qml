@@ -4,6 +4,8 @@ import Quickshell.Wayland
 import Quickshell.Bluetooth as Blue
 import "../components"
 import "../modules/NetworkReadPolicy.js" as ReadPolicy
+import "FinanceChassisPolicy.js" as FinanceChassisPolicy
+import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 
 // Canonical Network window. All Wi-Fi/Ethernet observations and network
 // actions belong to the existing dock; this is their visible instrument.
@@ -98,17 +100,53 @@ PanelWindow {
         }else return false;
         actionNotice="REQUESTED // WAITING FOR DEVICE STATE";return true;
     }
+    // Use Finance's actual presentation ladder and physical frame insets,
+    // without importing its data, placement owner or keyboard authority.
+    property string chassisLevel:"compact"
+    property int customSizeTick:-1
+    readonly property var sizeTicks:[0,25,50,75,100]
+    readonly property int sizeTick:customSizeTick>=0?customSizeTick:sizeTicks[Math.max(0,FinanceChassisPolicy.financeLevels.indexOf(chassisLevel))]
     readonly property int gutter:12
-    implicitWidth:Math.max(1,Math.min(688,Math.max(320,(screen?.width??1920)-24),screen?.width??1920))
-    implicitHeight:Math.max(1,Math.min(510,Math.max(300,availableHeight-30),availableHeight))
+    readonly property int frameTopInset:9
+    readonly property int bottomScreenGap:8
+    function chassisForLevel(level){
+        return FinanceChassisPolicy.frame(level,screen?.width??456,availableHeight,gutter,frameTopInset,bottomScreenGap,"finance");
+    }
+    readonly property var sizeStops:["CMPCT","EXP","TALL","LARGE","FULL"].map((label,index)=>{
+        const size=chassisForLevel(FinanceChassisPolicy.financeLevels[index]);
+        return {tick:sizeTicks[index],label:label,width:size.width,height:size.height};
+    })
+    readonly property var chassisFrame:(customSizeTick>=0?ResizeCurve.sample(customSizeTick,sizeStops):null)||chassisForLevel(chassisLevel)
+    readonly property int frameWidth:chassisFrame.width
+    readonly property int frameHeight:chassisFrame.height
+    function requestChassisLevel(level){
+        if(!menuOpen||!placement.ready||placement.dimensionLocked||!FinanceChassisPolicy.financeLevels.includes(level)
+                ||(level===chassisLevel&&customSizeTick<0))return false;
+        chassisLevel=level;customSizeTick=-1;return true;
+    }
+    function requestSizeTick(tick){
+        if(!menuOpen||!placement.ready||placement.dimensionLocked||!ResizeCurve.validTick(tick)||tick===sizeTick)return false;
+        const index=sizeTicks.indexOf(tick);
+        if(index>=0)return requestChassisLevel(FinanceChassisPolicy.financeLevels[index]);
+        chassisLevel=tick>75?"large":tick>50?"tall":tick>25?"expanded":"compact";
+        customSizeTick=tick;return true;
+    }
+    implicitWidth:Math.min(screen?.width??456,frameWidth+gutter*2)
+    implicitHeight:Math.min(availableHeight,frameHeight+frameTopInset+bottomScreenGap)
     ManagedTopLeftPlacement {
         id:placement
         widgetId:"network";geometryStore:root.geometryStore;outputScreen:root.screen;open:root.menuOpen
+        movable:root.chassisLevel!=="fullscreen"
         footprint:({width:root.implicitWidth,height:root.implicitHeight})
         usableArea:root.screen?({x:0,y:0,width:root.screen.width,height:root.availableHeight}):null
-        useDockAnchor:true;launcherOutput:root.launcherOutput;launcherFace:root.launcherFace
-        defaultOrigin:Qt.point(Math.max(0,(root.screen?.width??1920)-root.implicitWidth-12),0)
-        allowedLevels:["fixed"];storedLevel:"fixed";restoreLevel:level=>level==="fixed"
+        useDockAnchor:root.chassisLevel!=="fullscreen";launcherOutput:root.launcherOutput;launcherFace:root.launcherFace
+        defaultOrigin:Qt.point(root.chassisLevel==="fullscreen"?0:Math.max(0,(root.screen?.width??456)-root.implicitWidth-root.gutter),0)
+        allowedLevels:FinanceChassisPolicy.financeLevels
+        storedLevel:root.customSizeTick<0?root.chassisLevel:""
+        // Earlier Network records used a fixed size. Retain their independent
+        // requested position and locks; interpret their old fixed size as
+        // Finance Compact until an explicit canonical preset save.
+        restoreLevel:level=>{if(level!=="fixed"&&!FinanceChassisPolicy.financeLevels.includes(level))return false;root.chassisLevel=level==="fixed"?"compact":level;root.customSizeTick=-1;return true;}
     }
     anchors{top:true;right:true}
     margins {
@@ -123,6 +161,7 @@ PanelWindow {
     WindowPanelFrame{
         id:frame;objectName:"networkWindowFrame"
         anchors.fill:parent;anchors.margins:root.gutter
+        anchors.topMargin:root.frameTopInset;anchors.bottomMargin:root.bottomScreenGap
         visible:root.menuOpen;focus:root.menuOpen
         fillColor:Colors.black;fillOpacity:.96;borderColor:Colors.cyan
         managed:true;widgetName:"NETWORK";widgetHeading:"NETWORK // "+root.currentLabel
@@ -144,7 +183,11 @@ PanelWindow {
         persistenceSupported:!!root.geometryStore;persistenceAvailable:placement.saveAvailable
         persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
         onManagedGeometrySaveRequested:replace=>placement.save(replace)
-        currentSize:"fixed";sizeOptions:[{id:"fixed",label:"FIXED"}]
+        currentSize:root.chassisLevel
+        sizeOptions:FinanceChassisPolicy.financeLevels.map(level=>({id:level,label:level==="fullscreen"?"FULL":level.toUpperCase()}))
+        tesseractResizeParent:true;tesseractResizeProgress:root.sizeTick;tesseractResizeStops:root.sizeStops
+        onManagedResizeProgressRequested:tick=>root.requestSizeTick(tick)
+        onManagedSizeRequested:level=>root.requestChassisLevel(level)
         onManagedCloseRequested:root.menuOpen=false
         Keys.onEscapePressed:event=>{if(root.wifiActions?.needsPassword)root.wifiActions.cancelPassword();else if(root.savedProfilesMode&&!profiles.busy)root.savedProfilesMode=false;else if(!frame.dismissMenus())root.menuOpen=false;event.accepted=true;}
         managedBody:Component{

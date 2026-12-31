@@ -3,6 +3,7 @@
 var VERSION=6
 var MAX_TEXT=16384
 var MAX_PERSPECTIVE_POINTS=256
+var MAX_SNAP_ANCHOR=1000000
 var rails=["upper-1","upper-2","left-outer","left-inner","right-inner","right-outer"]
 var legacyPanes=["1","2","3","4","5","6"]
 var priorPanes=legacyPanes.concat(["7"])
@@ -96,10 +97,10 @@ function snapGrid(value,legacy=false){
     if(exact(value,["mode","parallel","hash","radial","circle","arc","perspective"])){
         if(value.mode===9)return null;value=Object.assign(defaultSnapGrid(),value);
     }
-    function points(v,allowed){return exact(v,["points"])&&Array.isArray(v.points)&&(typeof allowed==="number"?v.points.length>=1&&v.points.length<=allowed:allowed.includes(v.points.length))&&v.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&x>=0&&x<=1))&&new Set(v.points.map(p=>p.join(","))).size===v.points.length;}
+    function points(v,allowed){return exact(v,["points"])&&Array.isArray(v.points)&&(typeof allowed==="number"?v.points.length>=1&&v.points.length<=allowed:allowed.includes(v.points.length))&&v.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&x>=-MAX_SNAP_ANCHOR&&x<=MAX_SNAP_ANCHOR))&&new Set(v.points.map(p=>p.join(","))).size===v.points.length;}
     function noncollinear(v){if(v.points.length!==3)return true;const [a,b,c]=v.points;return Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))>1e-7;}
 
-    const unit=v=>Number.isFinite(v)&&v>=0&&v<=1,space=v=>int(v,4,512);
+    const unit=v=>Number.isFinite(v)&&v>=-MAX_SNAP_ANCHOR&&v<=MAX_SNAP_ANCHOR,space=v=>int(v,4,512);
     if(!exact(value,["mode","parallel","hash","radial","circle","arc","perspective","room"])||![1,2,3,4,5,7,8,9].includes(value.mode)||
        !exact(value.parallel,["angle","spacing"])||!int(value.parallel.angle,0,179)||!space(value.parallel.spacing)||
        !exact(value.hash,["x","y","spacing"])||!unit(value.hash.x)||!unit(value.hash.y)||!space(value.hash.spacing)||
@@ -181,4 +182,4 @@ function decode(text){
     if(typeof text!=="string"||text.length>MAX_TEXT||!text.trim())return null
     try{return normalize(JSON.parse(text))}catch(error){return null}
 }
-if(typeof module!=="undefined")module.exports={normalize,encode,decode,MAX_TEXT,MAX_PERSPECTIVE_POINTS,background,defaultSnapRail,defaultSnapGrid,snapRail,snapGrid,railBoundaryKey,paneEndBoundaryKey,splitterBoundaryKey,validBoundaryKey}
+if(typeof module!=="undefined")module.exports={normalize,encode,decode,MAX_TEXT,MAX_PERSPECTIVE_POINTS,MAX_SNAP_ANCHOR,background,defaultSnapRail,defaultSnapGrid,snapRail,snapGrid,railBoundaryKey,paneEndBoundaryKey,splitterBoundaryKey,validBoundaryKey}

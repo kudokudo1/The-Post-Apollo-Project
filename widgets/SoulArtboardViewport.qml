@@ -479,6 +479,27 @@ Flickable{
         onCanceled:pressAdmitted=false
         onWheel:wheel=>{wheel.accepted=true;}
     }
+    // The page Canvas clips all guide lines and artwork. Off-page reference
+    // dots alone are drawn in viewport coordinates, so the user can place
+    // real logical anchors in the workspace margins and find them on zoom.
+    Item {
+        id:snapOffpage;objectName:"soulSnapOffpageOverlay";parent:view;anchors.fill:parent;z:21;enabled:false;clip:true
+        readonly property var board:view.doc.selectedBoard
+        readonly property var spec:board?view.drawingTools?.snapSpec?.(board.id,true)??null:null
+        readonly property var points:!spec?[]:(spec.calibrationPoints??spec.points??(Number.isFinite(spec.x)&&Number.isFinite(spec.y)?[[spec.x,spec.y]]:[])).filter(p=>p[0]<0||p[0]>1||p[1]<0||p[1]>1)
+        Repeater {
+            model:snapOffpage.points
+            Rectangle {
+                required property var modelData
+                required property int index
+                objectName:"soulSnapOffpageAnchor_"+index
+                enabled:false;width:7;height:7;radius:width/2
+                color:view.drawingTools?.snapCalibration?Colors.orange:Colors.cyan
+                readonly property point screenPoint:snapOffpage.board?view.screenAt(snapOffpage.board.x+modelData[0]*view.doc.boardWidth(snapOffpage.board),snapOffpage.board.y+modelData[1]*view.doc.boardHeight(snapOffpage.board)):Qt.point(-100,-100)
+                x:screenPoint.x-width/2;y:screenPoint.y-height/2
+            }
+        }
+    }
     GohuText{
         objectName:"soulSnapCalibrationCue";parent:view;z:23;visible:!!view.drawingTools?.snapCalibration
         anchors.horizontalCenter:parent.horizontalCenter;anchors.top:parent.top;anchors.topMargin:5

@@ -720,7 +720,11 @@ PanelWindow {
                         ListView{
                             id:devices;objectName:"networkDeviceList";anchors.fill:parent;anchors.rightMargin:rail.visible?rail.reservedExtent:0
                             clip:true;spacing:3;boundsBehavior:Flickable.StopAtBounds
-                            reuseItems:true;cacheBuffer:256
+                            // Qt 6.11 can drain the reusable descriptor pool during a
+                            // geometry polish while inner sampled effects still hold
+                            // window-owned textures. Keep bounded visible delegates,
+                            // but never put these effect-rich rows into that pool.
+                            reuseItems:false;cacheBuffer:64
                             model:visibleRows
                             visible:!root.savedProfilesMode&&!root.extraType&&!root.hotspotMode
                             delegate:Rectangle{
@@ -764,7 +768,7 @@ PanelWindow {
                                 readonly property var target:retiring?null:wrapped?root.wifiActions.rowTarget(modelData):modelData
                                 readonly property var observation:target??modelData
                                 readonly property bool retained:wrapped&&modelData?.retained===true
-                                readonly property bool inViewport:devices.visible&&y+42>devices.contentY&&y<devices.contentY+devices.height
+                                readonly property bool inViewport:!retiring&&devices.visible&&y+height>devices.contentY&&y<devices.contentY+devices.height
                                 readonly property int signalPercent:ReadPolicy.signalPercent(observation?.signalStrength)
                                 readonly property bool connectedWifi:wifi&&!retained&&observation?.connected===true
                                 readonly property color signalInk:retained||signalPercent<0?Colors.white:Colors[ReadPolicy.signalInkName(observation?.signalStrength)]
@@ -812,22 +816,22 @@ PanelWindow {
                                     property string documentSelectionRole:"control"
                                     z:2;anchors{left:favoriteButton.right;leftMargin:2;right:cancelAction.visible?cancelAction.left:action.visible?action.left:gear.left;rightMargin:5;top:parent.top;topMargin:5}
                                     spacing:2
-                                    NetworkHashText{objectName:"networkDeviceName_"+entry.index;literalText:true;width:parent.width;font.pixelSize:11;color:entry.bodyInk(entry.connectedWifi?entry.signalInk:entry.observation?.connected===true?Colors.omnitrix:Colors.white);text:ReadPolicy.safeObservedName(entry.observation?.name);textFormat:Text.PlainText;elide:Text.ElideRight}
+                                    NetworkHashText{glowEnabled:entry.inViewport;objectName:"networkDeviceName_"+entry.index;literalText:true;width:parent.width;font.pixelSize:11;color:entry.bodyInk(entry.connectedWifi?entry.signalInk:entry.observation?.connected===true?Colors.omnitrix:Colors.white);text:ReadPolicy.safeObservedName(entry.observation?.name);textFormat:Text.PlainText;elide:Text.ElideRight}
                                     Row{
                                         width:parent.width;spacing:0
-                                        NetworkHashText{
+                                        NetworkHashText{glowEnabled:entry.inViewport;
                                             id:statusLabel;objectName:"networkDeviceStatus_"+entry.index
                                             width:Math.min(implicitWidth,parent.width);font.pixelSize:9
                                             color:entry.bodyInk(entry.observation?.connected===true?Colors.cyan:entry.wifi&&entry.observation?.known===true?Colors.blue:Colors.cyan)
                                             text:entry.observation?.connected===true?"CONNECTED":entry.wifi?(entry.observation?.known===true?"SAVED":"PROFILE NOT SAVED"):entry.bt?(entry.modelData?.paired===true?"PAIRED":"NOT PAIRED"):ReadPolicy.wiredStatus(entry.modelData)
                                             textFormat:Text.PlainText;elide:Text.ElideRight
                                         }
-                                        NetworkHashText{visible:entry.connectedWifi;width:implicitWidth;font.pixelSize:9;color:entry.bodyInk(Colors.white);text:"  •  "}
-                                        NetworkHashText{visible:entry.connectedWifi;objectName:"networkDeviceSignalValue_"+entry.index;width:implicitWidth;font.pixelSize:9;color:entry.bodyInk(entry.signalInk);text:entry.signalPercent>=0?String(entry.signalPercent):"--"}
-                                        NetworkHashText{visible:entry.connectedWifi&&entry.signalPercent>=0;width:implicitWidth;font.pixelSize:9;color:entry.bodyInk(Colors.white);text:"%"}
-                                        NetworkHashText{visible:entry.connectedWifi;width:implicitWidth;font.pixelSize:9;color:entry.bodyInk(Colors.white);text:"  •  "}
-                                        NetworkHashText{visible:entry.connectedWifi;objectName:"networkDeviceRxLink_"+entry.index;width:Math.max(0,parent.width-x);font.pixelSize:9;color:entry.bodyInk(Colors.cyan);text:"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,entry.target===root.networkSource.wifiObservedActive);elide:Text.ElideRight}
-                                        NetworkHashText{
+                                        NetworkHashText{glowEnabled:entry.inViewport;visible:entry.connectedWifi;width:implicitWidth;font.pixelSize:9;color:entry.bodyInk(Colors.white);text:"  •  "}
+                                        NetworkHashText{glowEnabled:entry.inViewport;visible:entry.connectedWifi;objectName:"networkDeviceSignalValue_"+entry.index;width:implicitWidth;font.pixelSize:9;color:entry.bodyInk(entry.signalInk);text:entry.signalPercent>=0?String(entry.signalPercent):"--"}
+                                        NetworkHashText{glowEnabled:entry.inViewport;visible:entry.connectedWifi&&entry.signalPercent>=0;width:implicitWidth;font.pixelSize:9;color:entry.bodyInk(Colors.white);text:"%"}
+                                        NetworkHashText{glowEnabled:entry.inViewport;visible:entry.connectedWifi;width:implicitWidth;font.pixelSize:9;color:entry.bodyInk(Colors.white);text:"  •  "}
+                                        NetworkHashText{glowEnabled:entry.inViewport;visible:entry.connectedWifi;objectName:"networkDeviceRxLink_"+entry.index;width:Math.max(0,parent.width-x);font.pixelSize:9;color:entry.bodyInk(Colors.cyan);text:"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,entry.target===root.networkSource.wifiObservedActive);elide:Text.ElideRight}
+                                        NetworkHashText{glowEnabled:entry.inViewport;
                                             visible:!entry.connectedWifi;literalValues:entry.bt?[ReadPolicy.safeObservedName(root.adapterFor(entry.modelData)?.name,"ADAPTER")]:[];literalText:entry.emphasized;telemetry:!entry.emphasized;percentageColor:entry.bodyInk(entry.signalInk);width:Math.max(0,parent.width-statusLabel.width);font.pixelSize:9;color:entry.bodyInk(Colors.cyan);textFormat:Text.PlainText
                                             text:(entry.bt&&root.bluetoothAdapters.length>1?"  •  "+ReadPolicy.safeObservedName(root.adapterFor(entry.modelData)?.name,"ADAPTER"):"")
                                                 +(entry.wifi&&root.wifiActions&&entry.observation?"  •  "+root.wifiActions.securityLabel(entry.observation):"")

@@ -8,6 +8,7 @@ Item {
     required property string markup
     required property color ink
     property bool forceMarkup:false
+    property bool glowActive:true
     readonly property alias maskItem:mask
     GohuText {
         id:mask
@@ -34,7 +35,7 @@ Item {
     SafeGaussianBlur {
         anchors.fill:mask
         safeSource:mask
-        requestedVisible:root.visible
+        requestedVisible:root.visible&&root.glowActive
         radius:VisualLanguage.textHashRadius
         samples:VisualLanguage.textHashSamples
         opacity:VisualLanguage.textHashOpacity

@@ -58,7 +58,7 @@ const weather={
     ready:true, tempF:'71', feelsLikeF:'69', condition:'Partly cloudy',
     humidity:'66', windMph:'12', windDirection:'NW',
     aqiReady:true, aqi:87, aqiLabel:'MODERATE', pm25:14.3, pm10:28.4,
-    lastUpdated:new Date('2026-10-16T11:48:00Z'),aqiLastUpdated:new Date('2026-10-16T11:50:00Z'),ozone:40.1,nitrogenDioxide:8.2,carbonMonoxide:120.3
+    lastUpdated:new Date('2026-10-16T11:48:00Z'),aqiLastUpdated:new Date('2026-10-16T11:50:00Z'),ozone:40.1,nitrogenDioxide:8.2,carbonMonoxide:120.3,dust:3.5
 };
 assert.strictEqual(ctx.localDayKey(new Date(2026,9,16,9)),'2026-10-16');
 const record=ctx.snapshot(weather,now);
@@ -69,7 +69,7 @@ assert.strictEqual(record.humidityPercent,66);
 assert.strictEqual(record.windMph,12);
 assert.strictEqual(record.aqi,87);
 assert.strictEqual(record.pm25,14.3);
-assert.strictEqual(record.ozone,40.1);assert.strictEqual(record.nitrogenDioxide,8.2);assert.strictEqual(record.carbonMonoxide,120.3);
+assert.strictEqual(record.ozone,40.1);assert.strictEqual(record.nitrogenDioxide,8.2);assert.strictEqual(record.carbonMonoxide,120.3);assert.strictEqual(record.dust,3.5);
 const summary=ctx.summary(record);
 for(const token of ['71°F','FEELS 69°F','Partly cloudy',
     'WIND NW 12 MPH','HUMIDITY 66%','AIR QUALITY 87 MODERATE'])
@@ -81,15 +81,15 @@ assert.strictEqual(ctx.snapshot({...weather,lastUpdated:
 assert.strictEqual(ctx.snapshot({...weather,lastUpdated:
     new Date('2026-10-16T13:00:00Z')},now),null);
 const forecast={...weather,forecastReady:true,forecastLastUpdated:new Date(now),localObservationDateTime:"",hourlyForecast:[
- {date:'2026-10-16',time:'0900',tempF:60,weatherCode:'113'},
- {date:'2026-10-16',time:'1200',tempF:69,weatherCode:'113'},
- {date:'2026-10-16',time:'1500',tempF:74,weatherCode:'116'},
+ {date:'2026-10-16',time:'0900',tempF:60,weatherCode:'113',humidity:'0'},
+ {date:'2026-10-16',time:'1200',tempF:69,weatherCode:'113',humidity:100},
+ {date:'2026-10-16',time:'1500',tempF:74,weatherCode:'116',humidity:-1},
  {date:'2026-10-16',time:'1800',tempF:-999,weatherCode:'230',condition:'Heavy snow'},
  {date:'2026-10-16',time:'2100',tempF:65,weatherCode:'113'},
  {date:'2026-10-17',time:'0000',tempF:60,weatherCode:'227'},
  {date:'2026-10-17',time:'0300',tempF:59,weatherCode:'113'}]};
 const forecasts=ctx.forecastRows(forecast,now);
-assert.equal(forecasts.length,6);assert.equal(forecasts[0].time,'09:00');assert.equal(forecasts[3].temperatureF,null);assert.equal(forecasts[3].condition,'Heavy snow');assert.equal(forecasts[5].date,'2026-10-17');
+assert.equal(forecasts.length,6);assert.equal(forecasts[0].humidity,0);assert.equal(forecasts[1].humidity,100);assert.equal(forecasts[2].humidity,null);assert.equal(forecasts[0].time,'09:00');assert.equal(forecasts[3].temperatureF,null);assert.equal(forecasts[3].condition,'Heavy snow');assert.equal(forecasts[5].date,'2026-10-17');
 assert.equal(ctx.forecastRows({...forecast,forecastLastUpdated:new Date(now-4*3600000)},now).length,0);
 assert.equal(ctx.forecastRows({...forecast,forecastReady:false},now).length,0);
 assert.equal(ctx.forecastRows({...forecast,forecastLastUpdated:new Date(NaN)},now).length,0);

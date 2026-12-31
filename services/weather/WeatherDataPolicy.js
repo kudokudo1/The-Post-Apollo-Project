@@ -304,3 +304,12 @@ function parseAirQualityForecastRows(hourly, hours, step) {
 function stationHourlyRows(rows, ready) {
     return ready === true && Array.isArray(rows) ? rows.slice(0,6) : [];
 }
+
+
+// Existing Station north-up, clockwise compass bearing. The arrow indicates
+// the reported source direction (NW is 315°), not an invented travel vector.
+function windBearing(direction) {
+    const dirs=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+    const at=dirs.indexOf(String(direction||"").trim().toUpperCase());
+    return at<0?null:at*22.5;
+}

@@ -4,6 +4,7 @@ import "StationWeatherSubjectPanelPolicy.js" as SubjectPanelPolicy
 import "StationCosmosSubjectPanelPolicy.js" as CosmosPanelPolicy
 import "../../services/weather" as WeatherServices
 import "../../services/weather/WeatherDockPolicy.js" as WeatherDockPolicy
+import "../../services/weather/WeatherDataPolicy.js" as WeatherDataPolicy
 import "../../services/weather/WeatherCyclePolicy.js" as WeatherCyclePolicy
 import "StationSkyHourlyPolicy.js" as HourlyDetails
 import "StationSkyTwilightPolicy.js" as TwilightPolicy
@@ -591,12 +592,7 @@ Rectangle {
         : { icon: "?", color: "white" }
 
     function windAngle(direction) {
-        const directions = [
-            "N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
-            "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"
-        ];
-        const at = directions.indexOf(String(direction || "").toUpperCase());
-        return at < 0 ? 0 : at * 22.5;
+        return WeatherDataPolicy.windBearing(direction)??0;
     }
 
     readonly property color meterBorderColor: Colors.cyan

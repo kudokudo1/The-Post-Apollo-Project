@@ -55,6 +55,7 @@ ShellRoot {
         property real ozone:-1
         property real nitrogenDioxide:-1
         property real carbonMonoxide:-1
+        property real dust:-1
         property date aqiLastUpdated
         property string airQualityTimezone:"Fixture/Zone"
         property var airQualityForecast:[]
@@ -89,14 +90,16 @@ ShellRoot {
         const art=e(i,"weatherNotificationConditionArtwork"),therm=e(i,"weatherNotificationThermometer"),condition=e(i,"weatherNotificationCondition"),temp=e(i,"weatherNotificationTemperature");
         const humid=e(i,"weatherNotificationHumidity"),track=e(i,"weatherNotificationHumidityTrack"),fill=e(i,"weatherNotificationHumidityFill");
         if(!art?.available||!therm?.available||!temp||!humid||!track||!fill)return false;
-        const windReading=e(i,"weatherNotificationWind");
+        const windReading=e(i,"weatherNotificationWind"),arrow=e(i,"weatherNotificationWindArrow");
+        if(!arrow?.visible||arrow.rotation!==315||arrow.text!=="↑")return false;
         if(aqi.color!==Components.Colors.yellow||e(i,"weatherNotificationAqiStatus").color!==Components.Colors.yellow||!windReading.text.startsWith("<font color='"+Components.Colors.yellow+"'>WIND</font>")||windReading.documentSelectionValue!=="WIND NW 12 mph"||windReading.color!==Components.Colors.cyan)return false;
         const pm25=e(i,"weatherNotificationPM25"),pm10=e(i,"weatherNotificationPM10");
         if(!pm25||!pm10||pm25.truncated||pm10.truncated
-           ||pm25.documentSelectionValue!=="PM  2.5  //  14.3 µg/m³"||pm10.documentSelectionValue!=="PM  10   //  28.4 µg/m³"
-           ||!pm25.text.includes("&nbsp;&nbsp;2.5&nbsp;&nbsp;//&nbsp;&nbsp;</font>14")||!pm10.text.includes("&nbsp;&nbsp;10&nbsp;&nbsp;&nbsp;//&nbsp;&nbsp;</font>28")
-           ||!pm25.text.startsWith("<font color='"+Components.Colors.yellow+"'>PM</font>")||!pm10.text.startsWith("<font color='"+Components.Colors.yellow+"'>PM</font>")
-           ||!pm25.text.endsWith("3 µg/m³")||!pm10.text.endsWith("4 µg/m³")||pm25.color!==Components.Colors.cyan||pm10.color!==Components.Colors.cyan)return false;
+           ||pm25.documentSelectionValue!=="PM2.5  //  14.3 µg/m³"||pm10.documentSelectionValue!=="PM10   //  28.4 µg/m³"
+           ||!pm25.text.includes("2.5</font></u><font color='"+Components.Colors.white+"'>&nbsp;&nbsp;//&nbsp;&nbsp;</font>14")||!pm10.text.includes("10</font></u>&nbsp;<font color='"+Components.Colors.white+"'>&nbsp;&nbsp;//&nbsp;&nbsp;</font>28")
+           ||!pm25.text.startsWith("<u><font color='"+Components.Colors.yellow+"'>PM</font>")||!pm10.text.startsWith("<u><font color='"+Components.Colors.yellow+"'>PM</font>")
+           ||!pm25.text.endsWith("3 "+i.concentrationUnitMarkup())||!pm10.text.endsWith("4 "+i.concentrationUnitMarkup())
+           ||i.concentrationUnitMarkup()!=="<font color='"+Components.Colors.green+"'>µg</font><font color='"+Components.Colors.white+"'>/</font><font color='"+Components.Colors.green+"'>m</font><font color='"+Components.Colors.white+"'>³</font>"||pm25.color!==Components.Colors.cyan||pm10.color!==Components.Colors.cyan)return false;
         const feels=e(i,"weatherNotificationFeelsLike"), left=condition.mapToItem(i,0,0),middle=temp.mapToItem(i,0,0),right=therm.mapToItem(i,0,0),air=wind.mapToItem(i,0,0);
         const feelsPos=feels.mapToItem(i,0,0), conditionText=e(i,"weatherNotificationConditionText");
         const labelPos=conditionText.mapToItem(i,0,0),band=e(i,"weatherNotificationTemperatureBand"),detail=e(i,"weatherNotificationDetailGroup");
@@ -118,6 +121,15 @@ ShellRoot {
         const dates=[0,1,2,3,4,5].map(k=>e(i,"weatherForecastDate_"+k));
         if(times.some((t,k)=>!t||t.truncated||t.documentSelectionValue!==WeatherData.hourLabel(i.snapshot.forecasts[k].time,i.use24Hour))
            ||dates.some((d,k)=>!d||d.truncated||d.documentSelectionValue!==WeatherData.forecastDateLabel(i.snapshot.forecasts[k].date)))return false;
+        for(let k=0;k<6;k++){
+            const card=e(i,"weatherNotificationForecast_"+k),track=e(i,"weatherForecastHumidityTrack_"+k),fill=e(i,"weatherForecastHumidityFill_"+k);
+            if(!card||!track||!fill)return false;
+            const observed=station.hourlySamples[k].humidity,expected=typeof observed==="number"&&observed>=0&&observed<=100;
+            if(track.visible!==expected||i.snapshot.forecasts[k].humidity!==(expected?observed:null))return false;
+            if(expected&&(Math.abs(fill.width-(track.width-6)*observed/100)>.001||track.color.a!==0||track.border.color!==Components.Colors.cyan||fill.color!==Components.Colors.orange||fill.x!==3||fill.y!==3||track.mapToItem(card,0,track.height).y>card.height-1))return false;
+            const a=e(i,"weatherForecastAqi_"+k);
+            if(expected&&a.visible&&a.mapToItem(card,0,a.height).y>track.mapToItem(card,0,0).y)return false;
+        }
         return strip&&strip.visible&&first&&last&&art?.available&&first.modelData.time==="12:00"&&last.modelData.time==="03:00"&&i.snapshot.forecasts.length===station.hourlySamples.length&&i.snapshot.forecasts.every((r,k)=>r.date===station.hourlySamples[k].date&&r.temperatureF===station.hourlySamples[k].tempF)&&h.e(i,"weatherForecastTemperature_0").documentSelectionValue==="74°F"&&last.mapToItem(i,last.width,0).x<=i.width+.1;
     }
     function capture(item,name,next){waiting=true;if(!item.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png");waiting=false;step=next;}))fail("actual capture denied "+name);}
@@ -133,8 +145,8 @@ ShellRoot {
             // Reproduce the observed live shape: no provider-local observation
             // timestamp and a forecast that arrives after the daily report.
             weather.localObservationDateTime="";weather.localObservationAnchorMs=0;weather.lastUpdated=new Date();
-            const air=WeatherData.parseAirQuality({ozone:41.2,nitrogen_dioxide:8.1,carbon_monoxide:120.3});
-            weather.ozone=air.ozone;weather.nitrogenDioxide=air.nitrogenDioxide;weather.carbonMonoxide=air.carbonMonoxide;weather.aqiLastUpdated=new Date();
+            const air=WeatherData.parseAirQuality({ozone:41.2,nitrogen_dioxide:8.1,carbon_monoxide:120.3,dust:3.5});
+            weather.ozone=air.ozone;weather.nitrogenDioxide=air.nitrogenDioxide;weather.carbonMonoxide=air.carbonMonoxide;weather.dust=air.dust;weather.aqiLastUpdated=new Date();
             weather.ready=true;h.step=13;return;}
         if(h.step===13){
             const report=h.deck(popup,"popupWeatherDeck","weather");
@@ -144,10 +156,10 @@ ShellRoot {
             h.initialReportId=saved[0].id;h.initialReportRevision=saved[0].eventRevision;
             const today=Qt.formatDateTime(new Date(),"yyyy-MM-dd"), tomorrow=Qt.formatDateTime(new Date(Date.now()+86400000),"yyyy-MM-dd");
             const astronomy=[{sunrise:"6:30 AM",sunset:"6:00 PM",moon_phase:"Full Moon"}];
-            const hour=(time,tempF,weatherCode,condition="Forecast")=>({time:String(time),tempF:String(tempF),weatherCode:String(weatherCode),weatherDesc:[{value:condition}]});
+            const hour=(time,tempF,weatherCode,condition="Forecast",humidity)=>({time:String(time),tempF:String(tempF),weatherCode:String(weatherCode),weatherDesc:[{value:condition}],humidity});
             // Real raw wttr.in schema -> same production WeatherData parser
             // that fills the actual Station owner. No report-only hand rows.
-            const payload={weather:[{date:today,astronomy,hourly:[hour(900,60,113),hour(1200,74,113),hour(1530,76,116),hour(1800,70,338,"Heavy snow"),hour(2100,63,227,"Blowing snow")]},{date:tomorrow,astronomy,hourly:[hour(0,61,182,"Patchy sleet nearby"),hour(300,59,113),hour(600,58,116)]}]};
+            const payload={weather:[{date:today,astronomy,hourly:[hour(900,60,113),hour(1200,74,113,"Forecast",0),hour(1530,76,116,"Forecast",66),hour(1800,70,338,"Heavy snow",100),hour(2100,63,227,"Blowing snow")]},{date:tomorrow,astronomy,hourly:[hour(0,61,182,"Patchy sleet nearby",45),hour(300,59,113,"Forecast",75),hour(600,58,116)]}]};
             const parsed=WeatherData.parseForecast(payload,{observation_time:"10:15 AM"},6);
             weather.hourlyForecast=parsed.hourly;weather.dailyForecast=parsed.daily;weather.forecastLastUpdated=new Date();
             h.step=1;return;}
@@ -175,14 +187,20 @@ ShellRoot {
                     if(!a.visible||a.text!=="AQI "+value||a.color!==tone||a.truncated||a.mapToItem(card,0,a.height).y>card.height-1){h.fail("exact compact AQI card fit/color "+k+" visible="+a.visible+" value="+a.text+" expected="+value+" color="+a.color+" expected color="+tone+" truncated="+a.truncated+" bottom="+a.mapToItem(card,0,a.height).y+" height="+card.height);return;}
                 }
                 for(const k of [1,4,5])if(h.e(d,"weatherForecastAqi_"+k).visible){h.fail("unmatched AQI must not be inferred");return;}
-                const gases=h.e(d,"weatherNotificationGasReadings");
-                if(!gases.visible||gases.truncated||gases.documentSelectionValue!=="O₃ 41.2 // NO₂ 8.1 // CO 120.3 µg/m³"){h.fail("actual current gas concentration");return;}
+                const gasColumn=h.e(d,"weatherNotificationGasColumn");
+                const expected=["O₃ 41.2","NO₂ 8.1","CO 120.3","DUST 3.5"];
+                if(!gasColumn.visible||!expected.every((value,k)=>{const g=h.e(d,"weatherNotificationGas_"+k);return g.visible&&!g.truncated&&g.documentSelectionValue===value&&g.color===Components.Colors.cyan;})){h.fail("actual current gas concentration column");return;}
+                const pm=h.e(d,"weatherNotificationPM25");
+                if(pm.mapToItem(d,pm.width,0).x>gasColumn.mapToItem(d,0,0).x||pm.truncated){h.fail("PM/gas gutter");return;}
             }
             const r=[];for(let k=0;k<s.notifications.count;k++)if(s.notifications.get(k).id===h.initialReportId)r.push(s.notifications.get(k));
             if(r.length!==1||r[0].eventRevision<=h.initialForecastRevision||!r[0].context.forecastAqiObservedAtUtc){h.fail("same rolling report AQI late availability");return;}
+            if(p.mapToItem(p.parent.parent.parent,0,p.height).y>p.parent.parent.parent.height-12){h.fail("expanded real forecast/gas popup overflow");return;}
             h.capture(p.parent.parent.parent,"weather-popup-normal",19);return;
         }
-        if(h.step===19){const i=h.deck(hub,"hubWeatherDeck","weather");h.capture(i,"weather-hub-normal",3);return;}
+        if(h.step===19){const i=h.deck(hub,"hubWeatherDeck","weather");h.capture(i,"weather-hub-normal",20);return;}
+        if(h.step===20){const i=h.deck(hub,"hubWeatherDeck","weather");h.capture(h.e(i,"weatherForecastHumidityTrack_0"),"weather-forecast-humidity-0",21);return;}
+        if(h.step===21){const i=h.deck(hub,"hubWeatherDeck","weather");h.capture(h.e(i,"weatherForecastHumidityTrack_2"),"weather-forecast-humidity-100",3);return;}
         if(h.step===3){hub.requestWindowWidth("compact");h.step++;return;}
         if(h.step===4){const i=h.deck(hub,"hubWeatherDeck","weather");if(!h.check(i,"weather")||!h.checkForecast(i)||hub.width>520){h.fail("compact actual deck");return;}h.capture(i,"weather-hub-compact",14);return;}
         if(h.step===14){clock.is24Hour=true;h.step=15;return;}
@@ -194,7 +212,7 @@ ShellRoot {
             // WMO 75 -> 230 Heavy snow; WMO 45 -> 143 Fog, not Blizzard/Mist.
             const today=weather.hourlyForecast[0].date,tomorrow=weather.hourlyForecast[5].date;
             const raw={current:{time:today+"T10:15",temperature_2m:71,weather_code:61},
-                hourly:{time:[today+"T12:00",today+"T15:30",today+"T18:00",today+"T21:00",tomorrow+"T00:00",tomorrow+"T03:00"],temperature_2m:[74,76,70,63,61,59],weather_code:[0,75,45,71,85,0]},
+                hourly:{time:[today+"T12:00",today+"T15:30",today+"T18:00",today+"T21:00",tomorrow+"T00:00",tomorrow+"T03:00"],temperature_2m:[74,76,70,63,61,59],relative_humidity_2m:[0,25,100,null,55,75],weather_code:[0,75,45,71,85,0]},
                 daily:{time:[today,tomorrow],sunrise:[today+"T06:30",tomorrow+"T06:30"],sunset:[today+"T18:00",tomorrow+"T18:00"]}};
             const parsed=Fallback.parse(JSON.stringify(raw));if(!parsed.ok){h.fail("actual fallback parser");return;}
             weather.activeWeatherProvider="OPEN_METEO";weather.hourlyForecast=parsed.hourly;weather.dailyForecast=parsed.daily;weather.forecastLastUpdated=new Date();
@@ -205,7 +223,24 @@ ShellRoot {
             if(!h.compareForecastArt(p,1,"snow-heavy")||!h.compareForecastArt(p,2,"fog")||!h.compareForecastArt(p,3,"")||!h.compareForecastArt(i,1,"snow-heavy")||!h.compareForecastArt(i,2,"fog")){h.fail("provider condition artwork differs from Station");return;}
             h.capture(i,"weather-provider-condition-compact",5);return;}
         if(h.step===5){weather.aqi=170;h.step++;return;}
-        if(h.step===6){const p=h.deck(popup,"popupWeatherDeck","aqi"),i=h.deck(hub,"hubWeatherDeck","aqi");if(!p||!i||!h.check(p,"aqi")||!h.check(i,"aqi"))return;
+        if(h.step===6){const p=h.deck(popup,"popupWeatherDeck","aqi"),i=h.deck(hub,"hubWeatherDeck","aqi");if(!p||!i||!h.check(p,"aqi")||!h.check(i,"aqi")){
+                // The actual history projection preserves the previous
+                // scrolled card when new events arrive. Navigate to the top
+                // of its native virtual ListView to inspect the new AQI card.
+                const viewport=h.e(hub.contentItem,"notificationHistoryViewport");
+                if(p&&!i&&viewport?.model){
+                    // The actual MORE HISTORY control owns explicit page
+                    // admission. New results can be below the loaded page.
+                    if(viewport.model.count<hub.filteredRows.length)hub.appendNextFilteredPage();
+                    for(let k=0;k<viewport.model.count;k++){
+                        const row=viewport.model.get(k);
+                        if(row.sourceId==="weather-station"&&row.eventType==="aqi-unhealthy-transition"){
+                            viewport.positionViewAtIndex(k,ListView.Beginning);break;
+                        }
+                    }
+                }
+                return;
+            }
             h.capture(p.parent.parent.parent,"weather-aqi-popup",7);return;}
         if(h.step===7){
             s.pushRich({id:"synthetic-legacy-weather",source:"WEATHER REPORT",sourceId:"weather-brief",category:"internal",severity:"normal",title:"LEGACY WEATHER",message:"No typed condition code",metrics:{temperatureF:65,condition:"Sunny",aqi:null},context:{eventType:"weather-daily-report"}});
@@ -214,7 +249,7 @@ ShellRoot {
             const i=h.deck(popup,"popupWeatherDeck","weather");if(!i||i.snapshot.temperatureF!==65)return;
             const art=h.e(i,"weatherNotificationConditionArtwork"),therm=h.e(i,"weatherNotificationThermometer"),aqi=h.e(i,"weatherNotificationAqi");
             if(!therm?.available)return;
-            if(h.e(i,"weatherNotificationForecastStrip").visible||i.conditionState.label!=="UNKNOWN CONDITION"||art.available||aqi.text!=="US AQI --"||aqi.color!==Components.Colors.white||h.e(i,"weatherNotificationHumidityTrack").visible||h.e(i,"weatherNotificationHumidity").documentSelectionValue!=="HUMIDITY --"){h.fail("legacy missing observation code must not infer weather or AQI");return;}
+            if(h.e(i,"weatherNotificationForecastStrip").visible||i.conditionState.label!=="UNKNOWN CONDITION"||art.available||h.e(i,"weatherNotificationWindArrow").visible||h.e(i,"weatherNotificationGasColumn").visible||aqi.text!=="US AQI --"||aqi.color!==Components.Colors.white||h.e(i,"weatherNotificationHumidityTrack").visible||h.e(i,"weatherNotificationHumidity").documentSelectionValue!=="HUMIDITY --"){h.fail("legacy missing observation code must not infer weather or AQI");return;}
             h.step++;return;}
         if(h.step===9||h.step===10){
             const track=h.e(edgeDeck,"weatherNotificationHumidityTrack"),fill=h.e(edgeDeck,"weatherNotificationHumidityFill");

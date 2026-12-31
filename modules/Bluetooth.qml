@@ -31,6 +31,7 @@ DockButton {
     // Styled text preserves the exact original centered line geometry.
     NetworkBluetoothGlyph {
         id: bluetoothText
+        objectName: "bluetoothDockEngraving"
         anchors.centerIn: parent
         // The glyph's optical center sits below its font box center.
         // Lift only this original text item; DockButton's sampled glow follows.

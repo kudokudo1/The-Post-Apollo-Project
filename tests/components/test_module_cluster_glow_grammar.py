@@ -32,7 +32,7 @@ for name, glow_source, glyphs in (
     ("Applauncher", "appmenuIcon", ("-⋆", "♱", "⋆-")),
     ("NotificationsHub", "text", ("-⋆", "🗒", "⋆-")),
     ("Calendar", "calendarText", (" ⌯⌲ ", "🗓", " ⋆˙⟡ ")),
-    ("Bluetooth", "bluetoothText", ("(", "˓✟˒", ")")),
+    ("Bluetooth", "bluetoothText", ("(", "˓", "✟", "˒", ")")),
     ("Git", "gitMark", ("≽", "(", "•⩊•マ≼")),
 ):
     qml = module(name)
@@ -79,6 +79,10 @@ assert "anchors.verticalCenterOffset: -2" in bluetooth
 assert "contentGlowSource: bluetoothText" in bluetooth
 assert "Row {" not in bluetooth
 assert shared_bluetooth.count("textFormat: Text.StyledText") == 1
+assert 'readonly property color innerWaveInk: Colors.white' in shared_bluetooth
+assert 'visible: !engraving.hotspot' in shared_bluetooth
+assert '(hotspot ? coreInk : "#00000000")' in shared_bluetooth
+assert 'strokeColor: engraving.coreInk' in shared_bluetooth
 
 assert module("Git").count("Row {") == 1, "Git retains one compound branch/cat layout"
 assert 'text: "≽<font color=\'" + dock.foregroundColor + "\'>(</font>•⩊•マ≼"' in module("Git")

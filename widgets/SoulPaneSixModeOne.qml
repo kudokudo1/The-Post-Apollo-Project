@@ -199,8 +199,8 @@ Item{
         background:Rectangle{color:Colors.dark;border.width:1;border.color:Colors.rose}
         Column{anchors.fill:parent;spacing:3
             GohuText{text:"NEW COLOR TAG";color:Colors.yellow;font.pixelSize:10;width:parent.width;height:16}
-            TextInput{id:tagName;objectName:"soulCustomLayerTagName";width:parent.width;height:22;maximumLength:48;color:Colors.white;selectByMouse:true;font.pixelSize:10;Rectangle{anchors.fill:parent;z:-1;color:Colors.black;border.width:1;border.color:Colors.rose}}
-            TextInput{id:tagHex;objectName:"soulCustomLayerTagHex";width:parent.width;height:22;maximumLength:7;color:Colors.white;selectByMouse:true;font.pixelSize:10;Rectangle{anchors.fill:parent;z:-1;color:/^#[0-9a-fA-F]{6}$/.test(tagHex.text)?tagHex.text:Colors.black;border.width:1;border.color:Colors.rose;opacity:.35}}
+            ApolloTextInput{id:tagName;objectName:"soulCustomLayerTagName";width:parent.width;height:22;maximumLength:48;color:Colors.white;selectByMouse:true;font.pixelSize:10;Rectangle{anchors.fill:parent;z:-1;color:Colors.black;border.width:1;border.color:Colors.rose}}
+            ApolloTextInput{id:tagHex;objectName:"soulCustomLayerTagHex";width:parent.width;height:22;maximumLength:7;color:Colors.white;selectByMouse:true;font.pixelSize:10;Rectangle{anchors.fill:parent;z:-1;color:/^#[0-9a-fA-F]{6}$/.test(tagHex.text)?tagHex.text:Colors.black;border.width:1;border.color:Colors.rose;opacity:.35}}
             ModeButton{objectName:"soulCustomLayerTagSave";width:parent.width;height:22;textOnly:true;labelText:"SAVE TAG";onTriggered:if(root.viewport.doc.createLayerTag(tagName.text,tagHex.text))customTag.close()}
         }
     }
@@ -662,7 +662,7 @@ Item{
                             Controls.MenuItem{objectName:"soulFolderMoveLayer_"+folderEntry.folder.id;text:"Move active layer here";enabled:!!root.selectedLayer&&!root.targetLocked&&!folderEntry.effectiveLocked;onTriggered:root.viewport.doc.moveLayerToFolder(root.selectedLayer.id,folderEntry.folder.id)}
                             Controls.MenuItem{objectName:"soulFolderLockAction_"+folderEntry.folder.id;text:folderEntry.folder.locked?"Unlock folder":"Lock folder";enabled:root.owner.canToggleArtworkLock(root.board,null,folderEntry.folder);opacity:enabled?1:.34;onTriggered:root.viewport.doc.setFolderLocked(folderEntry.folder.id,!folderEntry.folder.locked)}
                         }
-                        TextInput{id:folderRename;objectName:"soulFolderRename_"+folderEntry.folder.id;x:folderNameplate.x+2;y:13;width:Math.max(0,parent.width-x-folderEntry.gearWidth-2);height:13;visible:root.editingLayer===folderEntry.folder.id;color:folderNameplate.primaryColor;font.pixelSize:9;clip:true;selectByMouse:true;maximumLength:48
+                        ApolloTextInput{id:folderRename;objectName:"soulFolderRename_"+folderEntry.folder.id;x:folderNameplate.x+2;y:13;width:Math.max(0,parent.width-x-folderEntry.gearWidth-2);height:13;visible:root.editingLayer===folderEntry.folder.id;color:folderNameplate.primaryColor;font.pixelSize:9;clip:true;selectByMouse:true;maximumLength:48
                             function commit(){if(root.viewport.doc.renameFolder(folderEntry.folder.id,text))root.editingLayer="";}
                             Keys.onReturnPressed:e=>{commit();e.accepted=true;}
                             Keys.onEnterPressed:e=>{commit();e.accepted=true;}
@@ -814,7 +814,7 @@ Item{
                 LayerMenuAction{text:"Merge below";enabled:!root.actionBusy&&!root.printLayer&&root.owner.mergePlan("below",entry.modelData.id).ok;opacity:enabled?1:.34;onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);root.viewport.mergeLayers("below")}}
                 LayerMenuAction{text:"Merge selected";enabled:!root.actionBusy&&!root.printLayer&&root.owner.mergePlan("selected").ok;opacity:enabled?1:.34;onTriggered:root.viewport.mergeLayers("selected")}
                 LayerMenuAction{text:"Merge visible";enabled:!root.actionBusy&&!root.printLayer&&root.owner.mergePlan("visible").ok;opacity:enabled?1:.34;onTriggered:root.viewport.mergeLayers("visible")}}
-                TextInput{
+                ApolloTextInput{
                     id:renameInput
                     objectName:"soulLayerRename_"+entry.modelData.id
                     x:layerEntry.x+(layerEntry.compact?2:layerEntry.thumbnailSize+(entry.tagged?10:4));y:(layerEntry.compact?layerEntry.thumbnailSize+2:2)+layerEntry.opacityLineHeight;width:Math.max(0,layerEntry.x+layerEntry.width-x-2);height:layerEntry.nameLineHeight

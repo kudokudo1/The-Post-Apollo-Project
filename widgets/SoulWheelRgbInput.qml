@@ -37,7 +37,7 @@ Rectangle {
         horizontalAlignment:root.stacked?Text.AlignHCenter:Text.AlignLeft
         font.pixelSize:8;text:root.grayscale?"G":root.channel.toUpperCase();color:Colors.white;verticalAlignment:Text.AlignVCenter
     }
-    TextInput{
+    ApolloTextInput{
         id:input
         objectName:root.namePrefix+"Input_"+root.channel
         anchors.left:parent.left;anchors.leftMargin:root.stacked?1:8;anchors.right:parent.right;anchors.rightMargin:1

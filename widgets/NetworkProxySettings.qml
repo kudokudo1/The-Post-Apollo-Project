@@ -143,7 +143,7 @@ Column {
     NetworkHashText{width:parent.width;text:"PAC URL (HTTP / HTTPS)";font.pixelSize:9;color:Colors.cyan}
     ModeButton{objectName:"networkPacReplaceUrl";visible:root.supported&&!root.urlEditable;width:parent.width;height:27;textOnly:true;bordered:true;labelText:"REPLACE UNDISPLAYABLE SAVED URL";onTriggered:{root.urlReplace=true;url.forceActiveFocus()}}
     Rectangle{width:parent.width;height:28;color:Colors.black;border.width:1;border.color:url.activeFocus?Colors.magenta:Colors.rose
-        TextInput{id:url;objectName:"networkProfilePacUrlInput";anchors.fill:parent;anchors.margins:4;color:Colors.white;font.pixelSize:11;clip:true;maximumLength:1024;selectByMouse:true;enabled:root.urlEditable;Accessible.name:"PAC URL";onTextEdited:root.editUrl(text)}
+        ApolloTextInput{id:url;objectName:"networkProfilePacUrlInput";anchors.fill:parent;anchors.margins:4;color:Colors.white;font.pixelSize:11;clip:true;maximumLength:1024;selectByMouse:true;enabled:root.urlEditable;Accessible.name:"PAC URL";onTextEdited:root.editUrl(text)}
     }
     NetworkHashText{width:parent.width;visible:root.method===0&&root.supported;text:"Typing a URL or script selects Automatic in the draft.";font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
     Row{width:parent.width;height:28;spacing:4
@@ -157,7 +157,7 @@ Column {
         Flickable{
             id:sourceView;anchors.fill:parent;anchors.margins:5;anchors.rightMargin:5+(bar.visible?bar.reservedExtent:0);clip:true;boundsBehavior:Flickable.StopAtBounds
             contentWidth:width;contentHeight:Math.max(height,script.contentHeight+6)
-            TextEdit{id:script;objectName:"networkProfilePacScript";width:sourceView.width;height:Math.max(sourceView.height,contentHeight+6);color:Colors.white;font.family:"GohuFont 11 Nerd Font Mono";font.pixelSize:11;textFormat:TextEdit.PlainText;wrapMode:TextEdit.WrapAnywhere;selectByMouse:true;readOnly:!root.scriptReady||root.owner.busy
+            ApolloTextEdit{id:script;objectName:"networkProfilePacScript";width:sourceView.width;height:Math.max(sourceView.height,contentHeight+6);color:Colors.white;font.family:"GohuFont 11 Nerd Font Mono";font.pixelSize:11;textFormat:TextEdit.PlainText;wrapMode:TextEdit.WrapAnywhere;selectByMouse:true;readOnly:!root.scriptReady||root.owner.busy
                 Accessible.name:"PAC script source";onTextChanged:root.editScript(text)}
         }
         NeonScrollBar{id:bar;flickable:sourceView;geometryHost:parent;visible:sourceView.contentHeight>sourceView.height;barAreaWidth:8;barHandleWidth:5;railWidth:2;railColor:Colors.cyan;handleColor:Colors.rose}

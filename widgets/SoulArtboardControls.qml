@@ -121,7 +121,7 @@ Item{
             Item{
                 width:parent.width;height:24
                 Rectangle{anchors.fill:parent;color:Colors.dark;border.color:newName.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-                TextInput{
+                ApolloTextInput{
                     id:newName;objectName:"soulArtboardNewName"
                     anchors.fill:parent;anchors.margins:2
                     color:Colors.white;font.pixelSize:10;verticalAlignment:TextInput.AlignVCenter

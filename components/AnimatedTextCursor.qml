@@ -9,6 +9,12 @@ Item {
     required property Item input
     // Explicit opt-in preserves the original single-line placement.
     property bool multiline: false
+    // Small native fields may fit the exact same glyphs to their line.
+    property int glyphPixelSize: 17
+    // Qt already places a native cursor delegate at its exact insertion
+    // rectangle. Fit the decorative hand inside clipped/right-aligned tiny
+    // fields rather than losing every glyph beyond the right edge.
+    property bool nativeDelegatePlacement: false
     // The decorative cursor should not reserve horizontal
     // space in the input. These properties only drive the
     // idle star blink.
@@ -70,11 +76,17 @@ Item {
 
     // Match the real insertion point instead of trailing behind
     // it. The native bar itself is suppressed above.
-    x: cursor.input.x + cursor.input.cursorRectangle.x - 1
-    y: cursor.input.y + (cursor.multiline ? cursor.input.cursorRectangle.y : 3)
+    transformOrigin: Item.TopLeft
+    scale: nativeDelegatePlacement ? Math.min(1,Math.max(0,cursor.input.width)/Math.max(1,width)) : 1
+    x: nativeDelegatePlacement
+        ? Math.max(-cursor.input.cursorRectangle.x,Math.min(-1,cursor.input.width-cursor.input.cursorRectangle.x-width*scale))
+        : cursor.input.x + cursor.input.cursorRectangle.x - 1
+    y: nativeDelegatePlacement ? (cursor.input.cursorRectangle.height-height*scale)/2
+        : cursor.input.y + (cursor.multiline ? cursor.input.cursorRectangle.y : 3)
 
     width: typingCursorVisual.implicitWidth
-    height: cursor.multiline ? cursor.input.cursorRectangle.height : cursor.input.height
+    height: nativeDelegatePlacement ? cursor.input.cursorRectangle.height
+        : (cursor.multiline ? cursor.input.cursorRectangle.height : cursor.input.height)
 
     z: 50
 
@@ -91,7 +103,7 @@ Item {
 
             text: "݁˖"
 
-            font.pixelSize: 17
+            font.pixelSize: cursor.glyphPixelSize
             color: Colors.orange
 
             opacity: cursor.typingRecently
@@ -114,7 +126,7 @@ Item {
 
                 text: "✍︎"
 
-                font.pixelSize: 17
+                font.pixelSize: cursor.glyphPixelSize
                 color: Colors.orange
             }
 
@@ -129,7 +141,7 @@ Item {
 
                 text: "✍︎๋"
 
-                font.pixelSize: 17
+                font.pixelSize: cursor.glyphPixelSize
                 color: Colors.orange
 
                 opacity: cursor.typingRecently
@@ -153,7 +165,7 @@ Item {
 
                 text: "✍︎࣭"
 
-                font.pixelSize: 17
+                font.pixelSize: cursor.glyphPixelSize
                 color: Colors.orange
 
                 opacity: cursor.typingRecently
@@ -173,7 +185,7 @@ Item {
 
             text: "⭑"
 
-            font.pixelSize: 17
+            font.pixelSize: cursor.glyphPixelSize
             color: Colors.orange
 
             opacity: cursor.typingRecently
@@ -194,7 +206,7 @@ Item {
 
             text: "₊ "
 
-            font.pixelSize: 17
+            font.pixelSize: cursor.glyphPixelSize
             color: Colors.orange
 
             opacity: cursor.typingRecently

@@ -262,8 +262,9 @@ for name in ("searchInput","linkSearchInput"):
     query=editor.split(f"id: {name}",1)[1].split("AnimatedTextCursor",1)[0]
     assert "rejectLineSeparators: false" in query
     assert "selectionColor: Colors.yellow" in query
-assert "cursorDelegate: useNativeCaret ? null : hiddenCursor" in compact
-assert "Item { width: 0; height: 0; visible: false; opacity: 0 }" in compact
+assert "ApolloTextInput {" in compact
+assert "cursorDelegate: useNativeCaret ? null : externalWritingCaret ? hiddenCursor : writingCursor" in (ROOT/"components/ApolloTextInput.qml").read_text()
+assert "Item { width: 0; height: 0; visible: false; opacity: 0 }" in (ROOT/"components/ApolloTextInput.qml").read_text()
 assert "validator: rejectLineSeparators ? strictLineValidator : null" in compact
 # TASKS entry now uses the exact same native cursor through the compact
 # shared prompt, without a redundant sibling cursor.
@@ -271,7 +272,8 @@ assert "readonly property Item entryInput: entryPrompt.editor" in todo
 assert "singleLine: true" in todo and "selectionColor: Colors.yellow" in todo
 assert "AnimatedTextCursor { input: entryInput }" not in todo
 prompt=(ROOT/"components/PromptTextEditor.qml").read_text()
-assert "input: compactLoader.item" in prompt
+assert 'item.writingCaretObjectName="compactPromptCaret"' in prompt
+assert "input: compactLoader.item" not in prompt
 assert "cursorDelegate: Item { width: 0; height: 0; visible: false }" in prompt
 for filename, actions in (
     ("TaskProjectsPane.qml",("ADD","OPEN")),

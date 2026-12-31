@@ -61,7 +61,7 @@ Controls.Popup {
             Rectangle{width:23;height:parent.height;color:ink.acceptableInput?ink.text:Colors.dark;border.color:Colors.white;border.width:1}
             Item{width:parent.width-26;height:parent.height
                 Rectangle{anchors.fill:parent;color:Colors.dark;border.color:ink.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-                TextInput{id:ink;objectName:fields.prefix+"Color";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:7;validator:RegularExpressionValidator{regularExpression:/^#[0-9a-fA-F]{6}$/}}
+                ApolloTextInput{id:ink;objectName:fields.prefix+"Color";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:7;validator:RegularExpressionValidator{regularExpression:/^#[0-9a-fA-F]{6}$/}}
             }
         }
         Row{
@@ -69,12 +69,12 @@ Controls.Popup {
             GohuText{width:43;height:parent.height;text:"BLUR px";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
             Item{width:36;height:parent.height
                 Rectangle{anchors.fill:parent;color:Colors.dark;border.color:size.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-                TextInput{id:size;objectName:fields.prefix+"Size";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:2;validator:IntValidator{bottom:1;top:32}}
+                ApolloTextInput{id:size;objectName:fields.prefix+"Size";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:2;validator:IntValidator{bottom:1;top:32}}
             }
             GohuText{width:55;height:parent.height;text:"OPACITY";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
             Item{width:39;height:parent.height
                 Rectangle{anchors.fill:parent;color:Colors.dark;border.color:strength.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-                TextInput{id:strength;objectName:fields.prefix+"Opacity";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:3;validator:IntValidator{bottom:0;top:100}}
+                ApolloTextInput{id:strength;objectName:fields.prefix+"Opacity";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:3;validator:IntValidator{bottom:0;top:100}}
             }
             GohuText{width:10;height:parent.height;text:"%";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
         }
@@ -83,12 +83,12 @@ Controls.Popup {
             GohuText{width:43;height:parent.height;text:"X px";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
             Item{width:42;height:parent.height
                 Rectangle{anchors.fill:parent;color:Colors.dark;border.color:dx.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-                TextInput{id:dx;objectName:fields.prefix+"X";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:3;validator:IntValidator{bottom:-32;top:32}}
+                ApolloTextInput{id:dx;objectName:fields.prefix+"X";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:3;validator:IntValidator{bottom:-32;top:32}}
             }
             GohuText{width:43;height:parent.height;text:"Y px";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
             Item{width:42;height:parent.height
                 Rectangle{anchors.fill:parent;color:Colors.dark;border.color:dy.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-                TextInput{id:dy;objectName:fields.prefix+"Y";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:3;validator:IntValidator{bottom:-32;top:32}}
+                ApolloTextInput{id:dy;objectName:fields.prefix+"Y";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:3;validator:IntValidator{bottom:-32;top:32}}
             }
         }
     }
@@ -117,7 +117,7 @@ Controls.Popup {
             Rectangle{width:23;height:parent.height;color:colorInput.acceptableInput?colorInput.text:Colors.dark;border.color:Colors.white;border.width:1}
             Item{width:parent.width-26;height:parent.height
                 Rectangle{anchors.fill:parent;color:Colors.dark;border.color:colorInput.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-                TextInput{id:colorInput;objectName:"soulLayerStyleColor";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:7;validator:RegularExpressionValidator{regularExpression:/^#[0-9a-fA-F]{6}$/}}
+                ApolloTextInput{id:colorInput;objectName:"soulLayerStyleColor";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:7;validator:RegularExpressionValidator{regularExpression:/^#[0-9a-fA-F]{6}$/}}
             }
         }
         Row{
@@ -136,7 +136,7 @@ Controls.Popup {
             GohuText{width:55;height:parent.height;text:"OPACITY";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
             Item{width:40;height:parent.height
                 Rectangle{anchors.fill:parent;color:Colors.dark;border.color:opacityInput.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-                TextInput{id:opacityInput;objectName:"soulLayerStyleOpacity";anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;selectByMouse:true;maximumLength:3;validator:IntValidator{bottom:0;top:100}}
+                ApolloTextInput{id:opacityInput;objectName:"soulLayerStyleOpacity";anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;selectByMouse:true;maximumLength:3;validator:IntValidator{bottom:0;top:100}}
             }
             GohuText{width:10;height:parent.height;text:"%";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
             FormButton{objectName:"soulLayerStyleOpacityDown";width:23;height:parent.height;textOnly:true;bordered:true;labelText:"−";onTriggered:opacityInput.text=String(Math.max(0,Number(opacityInput.text)-10))}
@@ -149,7 +149,7 @@ Controls.Popup {
             Rectangle{width:23;height:parent.height;color:outlineColor.acceptableInput?outlineColor.text:Colors.dark;border.color:Colors.white;border.width:1}
             Item{width:parent.width-26;height:parent.height
                 Rectangle{anchors.fill:parent;color:Colors.dark;border.color:outlineColor.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-                TextInput{id:outlineColor;objectName:"soulLayerStyleOutlineColor";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:7;validator:RegularExpressionValidator{regularExpression:/^#[0-9a-fA-F]{6}$/}}
+                ApolloTextInput{id:outlineColor;objectName:"soulLayerStyleOutlineColor";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:7;validator:RegularExpressionValidator{regularExpression:/^#[0-9a-fA-F]{6}$/}}
             }
         }
         Row{
@@ -157,12 +157,12 @@ Controls.Popup {
             GohuText{width:43;height:parent.height;text:"SIZE px";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
             Item{width:36;height:parent.height
                 Rectangle{anchors.fill:parent;color:Colors.dark;border.color:outlineSize.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-                TextInput{id:outlineSize;objectName:"soulLayerStyleOutlineSize";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:2;validator:IntValidator{bottom:1;top:32}}
+                ApolloTextInput{id:outlineSize;objectName:"soulLayerStyleOutlineSize";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:2;validator:IntValidator{bottom:1;top:32}}
             }
             GohuText{width:55;height:parent.height;text:"OPACITY";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
             Item{width:39;height:parent.height
                 Rectangle{anchors.fill:parent;color:Colors.dark;border.color:outlineOpacity.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-                TextInput{id:outlineOpacity;objectName:"soulLayerStyleOutlineOpacity";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:3;validator:IntValidator{bottom:0;top:100}}
+                ApolloTextInput{id:outlineOpacity;objectName:"soulLayerStyleOutlineOpacity";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:3;validator:IntValidator{bottom:0;top:100}}
             }
             GohuText{width:10;height:parent.height;text:"%";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
         }

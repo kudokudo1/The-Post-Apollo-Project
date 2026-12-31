@@ -160,7 +160,7 @@ Item {
                 fillColor:Colors.black;borderColor:Colors.cyan
                 PromptCompactInput {
                     objectName:"creationStationEffectsColor";anchors.fill:parent;anchors.margins:3
-                    text:studio.selected.color??"";color:Colors.white;maximumLength:7;useNativeCaret:true
+                    text:studio.selected.color??"";color:Colors.white;maximumLength:7;useNativeCaret:false
                     verticalAlignment:TextInput.AlignVCenter;accessibleName:"Effect color hex"
                     onTextEdited:if(/^#[0-9a-fA-F]{6}$/.test(text))studio.draft.edit(studio.draft.selectedEffect,"color",text)
                 }

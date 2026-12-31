@@ -219,7 +219,7 @@ function perspectiveCamera(rig,w,h){
     if(!rig||![w,h,rig.x,rig.y,rig.yaw,rig.pitch,rig.roll,rig.fov,rig.distance].every(Number.isFinite)||w<=0||h<=0||rig.fov<20||rig.fov>120||rig.distance<2||rig.distance>24)return null;
     const rad=Math.PI/180,y=rig.yaw*rad,p=rig.pitch*rad,r=rig.roll*rad,cy=Math.cos(y),sy=Math.sin(y),cp=Math.cos(p),sp=Math.sin(p);
     const forward=[sy*cp,sp,cy*cp],right=[cy,0,-sy],up=[-sy*sp,cp,-cy*sp],c=Math.cos(r),t=Math.sin(r);
-    return {forward,right:right.map((v,i)=>v*c+up[i]*t),up:up.map((v,i)=>v*c-right[i]*t),distance:rig.distance,near:.1,focal:Math.min(w,h)*.5/Math.tan(rig.fov*rad/2),center:[rig.x*w,rig.y*h]};
+    return {forward,right:right.map((v,i)=>v*c+up[i]*t),up:up.map((v,i)=>v*c-right[i]*t),distance:rig.distance,near:.1,focal:Math.min(w,h)*.5*(rig.objectScale??1)/Math.tan(rig.fov*rad/2),center:[rig.x*w,rig.y*h]};
 }
 function dot3(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
 function cameraPoint(camera,world){return [dot3(world,camera.right),dot3(world,camera.up),dot3(world,camera.forward)+camera.distance];}

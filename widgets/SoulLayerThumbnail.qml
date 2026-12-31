@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "SoulTransparencyPaint.js" as Guide
+import "SoulPerspectiveLayerPolicy.js" as Perspective
 Item{
     id:root
     required property var board
@@ -24,6 +25,12 @@ Item{
             readonly property var stars:root.stars
             onWidthChanged:requestPaint();onHeightChanged:requestPaint();onModeChanged:requestPaint();onSeedChanged:requestPaint();onCoverageChanged:requestPaint();onStarsChanged:requestPaint()
             onPaint:if(root.fit>0)Guide.paint(getContext("2d"),width,height,root.fit,seed,mode,stars,0,0,width,height,6,coverage)
+        }
+        Canvas {
+            anchors.fill:parent;visible:Perspective.isLayer(root.layerRecord);enabled:false
+            readonly property var geometry:visible?Perspective.geometry(root.layerRecord.perspective3d,Perspective.stageFor(root.board.layers??[],root.layerRecord)?.perspective3d,root.bw,root.bh):null
+            onGeometryChanged:requestPaint();onWidthChanged:requestPaint();onHeightChanged:requestPaint()
+            onPaint:{const c=getContext("2d");c.reset();c.clearRect(0,0,width,height);if(!geometry)return;c.strokeStyle=Colors.omnitrix;c.lineWidth=1;c.beginPath();for(const s of geometry.edges.concat(geometry.ground)){c.moveTo(s[0][0]*root.fit,s[0][1]*root.fit);c.lineTo(s[1][0]*root.fit,s[1][1]*root.fit);}c.stroke();}
         }
         SoulArtboardLayerContent{
             objectPrefix:root.prefix;anchors.fill:parent

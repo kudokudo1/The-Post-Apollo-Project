@@ -524,13 +524,14 @@ Flickable{
     readonly property string pendingTool:""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/paintZoom,(host.y-host.docTop+p.y)/paintZoom);}
+    function snapSpec(board,preview=false){if(!board)return null;return drawingTools?.snapGrid.mode===11?doc.classicPerspectiveSpec(board):drawingTools?.snapSpec?.(board.id,preview)??null;}
     property var snapStrokeContext:null
     property var pressureResponse:null
     function startInk(host,p,penPoint=null,straight=false,defer=false){
         if(rightEyeHeld||drawingTools?.snapCalibration)return false;
         const q=strokeAt(host,p);cancelFlick();forceActiveFocus();
         const stroke=drawingTools.activeStroke;
-        const spec=drawingTool!=="pixel"&&drawingTool!=="figure"&&!(drawingTool==="line"&&drawingTools.measurementDraft.angleLock)?drawingTools.snapSpec?.(host.board.id):null;
+        const spec=drawingTool!=="pixel"&&drawingTool!=="figure"&&!(drawingTool==="line"&&drawingTools.measurementDraft.angleLock)?snapSpec(host.board,false):null;
         const context=Snap.begin(spec,[q.x,q.y],doc.boardWidth(host.board),doc.boardHeight(host.board));
         const point=context?.point??[q.x,q.y];
         const print=doc.printMark(doc.selectedBoard);if(print&&printArchive?.busy){doc.notice="PRINT STROKE OWNER BUSY";return false;}const intent=print&&drawingTools.colorDraft.selectedAlpha>0?drawingTools.colorDraft.cmykValues(doc.selectedId):null,printInk=intent?["c","m","y","k"].map(k=>Math.round(intent[k]*255/100)):null;
@@ -579,7 +580,7 @@ Flickable{
     Item {
         id:snapOffpage;objectName:"soulSnapOffpageOverlay";parent:view;anchors.fill:parent;z:21;enabled:false;clip:true
         readonly property var board:view.doc.selectedBoard
-        readonly property var spec:board?view.drawingTools?.snapSpec?.(board.id,true)??null:null
+        readonly property var spec:board?view.snapSpec(board,true):null
         readonly property var points:{
             if(!spec)return [];
             let points=spec.calibrationPoints??spec.points??(Number.isFinite(spec.x)&&Number.isFinite(spec.y)?[[spec.x,spec.y]]:[]);
@@ -896,6 +897,7 @@ Flickable{
             model:view.doc.boardIds
             Item{
                 id:boardHost
+                property var perspectivePreview:null
                 required property string modelData
                 readonly property var board:view.doc.board(modelData)
                 readonly property real docLeft:board?view.paintCamera.ox+board.x*view.paintZoom-view.paintCamera.x-paintLayer.x:0
@@ -1102,10 +1104,17 @@ Flickable{
                             gradient:boardHost.selected?view.doc.pendingGradient:null
                             zoom:view.paintZoom;panX:boardHost.x-boardHost.docLeft;panY:boardHost.y-boardHost.docTop
                         }
+                        Repeater {
+                            model:boardHost.board?.layers?.filter(l=>view.doc.isPerspectiveLayer(l))??[]
+                            SoulPerspectiveLayerOverlay{
+                                required property var modelData;anchors.fill:parent;z:8;doc:view.doc;board:boardHost.board;guideLayer:modelData;zoom:view.paintZoom
+                                offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop;operation:view.selectActive&&!view.drawingTools?.snapCalibration;scenePreview:boardHost.perspectivePreview;onStagePreview:value=>boardHost.perspectivePreview=value
+                            }
+                        }
                         Loader{
                             id:snapGuideLoader;objectName:"soulSnapGuideLoader";anchors.fill:parent;z:6;enabled:false
-                            readonly property var spec:boardHost.selected?view.drawingTools?.snapSpec?.(boardHost.board.id,true)??null:null
-                            active:!!spec&&boardHost.selected
+                            readonly property var spec:boardHost.selected?view.snapSpec(boardHost.board,true):null
+                            active:!!spec&&boardHost.selected&&view.drawingTools?.snapGrid.mode!==11
                             sourceComponent:SoulSnapGuide{spec:snapGuideLoader.spec;documentWidth:view.doc.boardWidth(boardHost.board);documentHeight:view.doc.boardHeight(boardHost.board);zoom:view.paintZoom;offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop;calibrating:!!view.drawingTools?.snapCalibration}
                         }
                         Canvas{

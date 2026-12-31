@@ -177,14 +177,18 @@ def document(obj):
         ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0;text_ids=set();text_chars=0
         next_text=integer(obj.get("nextTextId",1),1,1000000000)
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment","halftoneRecipe","referenceLayer","draftLayer") if k in layer))
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment","halftoneRecipe","referenceLayer","draftLayer","perspective3d") if k in layer))
             if "draftLayer" in layer:need(type(layer["draftLayer"]) is bool,"INVALID_DRAFT_LAYER")
             if "layerStyle" in layer:layer_style_record(layer["layerStyle"])
             if layer.get("storageType")=="adjustment":
                 adjustment_record(layer.get("adjustment"))
                 need(layer["content"]==[] and layer.get("blendMode","normal")=="normal" and not any(k in layer for k in ("clipBaseId","protectAlpha","layerStyle","linkGroupId","coverageTint","halftoneRecipe")),"INVALID_ADJUSTMENT_LAYER")
             else:need("adjustment" not in layer,"INVALID_ADJUSTMENT_LAYER")
-            if "storageType" in layer:need(layer["storageType"] in ("raster","vector","coverage8","coverage1","halftone","adjustment"),"INVALID_LAYER_STORAGE")
+            if layer.get("storageType")=="perspective3d":
+                perspective_layer_record(layer.get("perspective3d"))
+                need(layer["content"]==[] and layer.get("blendMode","normal")=="normal" and not layer.get("protectAlpha") and not layer.get("referenceLayer") and not any(k in layer for k in ("clipBaseId","mask","layerStyle","linkGroupId","coverageTint","halftoneRecipe","adjustment")),"INVALID_PERSPECTIVE_LAYER")
+            else:need("perspective3d" not in layer,"INVALID_PERSPECTIVE_LAYER")
+            if "storageType" in layer:need(layer["storageType"] in ("raster","vector","coverage8","coverage1","halftone","adjustment","perspective3d"),"INVALID_LAYER_STORAGE")
             coverage=layer.get("storageType") in ("coverage8","coverage1","halftone")
             need((coverage and isinstance(layer.get("coverageTint"),str) and re.fullmatch(r"#[0-9a-fA-F]{6}",layer["coverageTint"])) or (not coverage and "coverageTint" not in layer),"INVALID_COVERAGE_TINT")
             if layer.get("storageType")=="halftone":halftone_record(layer.get("halftoneRecipe"))
@@ -231,6 +235,8 @@ def document(obj):
                 for mark in mask["content"]:
                     need(isinstance(mark,dict) and mark.get("kind")=="stroke","MASK_STROKES_ONLY");stroke_record(mark,bw,bh,mask=True);strokes+=1;points+=len(mark["points"]);runs+=len(mark.get("clip",{}).get("runs",[]));has_stroke=True
             if has_stroke:stroke_layers+=1
+        stages={l["id"] for l in layers if l.get("perspective3d",{}).get("role")=="stage"}
+        need(all(l["perspective3d"]["stageId"] in stages for l in layers if l.get("perspective3d",{}).get("role")=="box"),"ORPHAN_PERSPECTIVE_BOX")
         need(strokes<=MAX_STROKES and points<=MAX_DOCUMENT_POINTS and runs<=32768 and text_chars<=32768 and stroke_layers<=MAX_STROKE_LAYERS,"DRAWING_LIMIT")
         need(images<=32,"IMAGE_LAYER_LIMIT")
         tiled=[l for l in layers if any(m.get("kind")=="rgba-tiled" for m in l["content"])]
@@ -261,6 +267,20 @@ def document(obj):
     if "timelapse" in obj:timelapse_record(obj["timelapse"])
     return obj
 
+
+def perspective_layer_record(value):
+    need(isinstance(value,dict) and type(value.get("version")) is int and value["version"]==1,"INVALID_PERSPECTIVE_LAYER")
+    if value.get("role")=="stage":
+        exact(value,("version","role","x","y","scale","yaw","pitch","roll","fov","distance","width","depth","divX","divZ"))
+        ranges=(("x",-2,3),("y",-2,3),("scale",.05,2),("width",1,1000),("depth",1,1000))
+        for key,lo,hi in (("yaw",-180,180),("pitch",-89,89),("roll",-180,180),("fov",20,120),("distance",2,24),("divX",1,64),("divZ",1,64)):integer(value[key],lo,hi)
+    else:
+        exact(value,("version","role","stageId","x","y","z","width","height","depth"))
+        need(value["role"]=="box" and isinstance(value["stageId"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",value["stageId"]),"INVALID_PERSPECTIVE_LAYER")
+        ranges=(("x",-1000,1000),("y",-1000,1000),("z",-1000,1000),("width",1,1000),("height",1,1000),("depth",1,1000))
+    for key,lo,hi in ranges:
+        n=value[key];need(type(n) in (int,float) and lo<=n<=hi,"INVALID_PERSPECTIVE_LAYER")
+    return value
 
 def adjustment_record(value):
     exact(value,("version","brightness","contrast","hue","saturation"))

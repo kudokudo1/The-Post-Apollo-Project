@@ -18,7 +18,15 @@ Item {
             Column {
                 id:column;width:scroll.width;spacing:4
                 SoulSettingsModeButton {
-                    objectName:"soulPerspectiveAdd";width:parent.width;height:26;textOnly:true;labelText:"ADD 3D PERSPECTIVE"
+                    objectName:"soulPerspectiveLayerAdd";width:parent.width;height:26;textOnly:true;labelText:"ADD 3D PERSPECTIVE LAYER"
+                    enabled:panel.editable;onTriggered:{if(panel.viewport.doc.addPerspectiveLayer()){panel.draft.selectSnapMode(11);if(!panel.draft.paneButtonOpen(3,0))panel.draft.togglePaneButton(3,0);panel.closeRequested();}}
+                }
+                SoulSettingsModeButton {
+                    objectName:"soulPerspectiveLayerSnap";width:parent.width;height:24;textOnly:true;labelText:"LAYER PERSPECTIVE SNAP";selected:panel.draft.snapGrid.mode===11
+                    enabled:panel.editable&&!!panel.viewport.doc.classicPerspectiveSpec();onTriggered:panel.draft.selectSnapMode(selected?1:11)
+                }
+                SoulSettingsModeButton {
+                    objectName:"soulPerspectiveAdd";width:parent.width;height:26;textOnly:true;labelText:"ADD ADVANCED 3D GRID"
                     enabled:panel.editable&&panel.rigs.rigs.length<8;opacity:enabled?1:.4
                     onTriggered:panel.draft.addPerspectiveRig()
                 }

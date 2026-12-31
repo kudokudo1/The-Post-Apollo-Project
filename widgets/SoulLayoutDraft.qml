@@ -322,7 +322,7 @@ QtObject {
     // Selection never authors calibration. All mode geometries already live
     // independently in the versioned layout receipt; Off only changes mode.
     function selectSnapMode(mode){
-        if(mode!==1&&!snapModeKey(mode))return false;
+        if(mode!==1&&mode!==11&&!snapModeKey(mode))return false;
         const next=copy(snapGrid);next.mode=mode;
         const accepted=LayoutPolicy.snapGrid(next);if(!accepted)return false;
         snapCalibration=null;snapGrid=accepted;return true;
@@ -392,7 +392,7 @@ QtObject {
         return !!value&&acceptSnapValue(q,value);
     }
     function cancelSnapCalibration(){if(!snapCalibration)return false;snapCalibration=null;return true;}
-    function snapSpec(boardId,preview=false){const q=snapCalibration;if(preview&&q&&q.boardId===boardId)return Object.assign({mode:q.mode,kind:q.kind,calibrationPoints:q.points.concat(q.hover?[q.hover]:[])},q.previewValue??{});if(snapGrid.mode===10)return Object.assign({mode:10},perspectiveRig);const key=snapModeKey(snapGrid.mode);return key?Object.assign({mode:snapGrid.mode,kind:snapGrid.mode===8?snapGrid.perspectiveKind:"straight"},snapGrid[key]):null;}
+    function snapSpec(boardId,preview=false){const q=snapCalibration;if(preview&&q&&q.boardId===boardId)return Object.assign({mode:q.mode,kind:q.kind,calibrationPoints:q.points.concat(q.hover?[q.hover]:[])},q.previewValue??{});if(snapGrid.mode===11)return null;if(snapGrid.mode===10)return Object.assign({mode:10},perspectiveRig);const key=snapModeKey(snapGrid.mode);return key?Object.assign({mode:snapGrid.mode,kind:snapGrid.mode===8?snapGrid.perspectiveKind:"straight"},snapGrid[key]):null;}
     property var placements:defaultPlacements()
     property var visibility:defaultVisibility()
     property var extents:defaultExtents()

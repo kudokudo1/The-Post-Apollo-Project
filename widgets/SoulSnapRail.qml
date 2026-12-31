@@ -15,7 +15,7 @@ Item{
     readonly property int selectedMode:draft.snapGrid.mode
     readonly property var selectedLayer:viewport?.doc.selectedLayer(viewport.doc.selectedBoard)??null
     clip:true
-    readonly property bool calibrationAvailable:selectedMode!==1&&!!viewport?.doc.selectedBoard&&!viewport.doc.pendingStroke&&!viewport.doc.pendingGradient&&!viewport.doc.transformActive
+    readonly property bool calibrationAvailable:selectedMode!==1&&selectedMode!==11&&!!viewport?.doc.selectedBoard&&!viewport.doc.pendingStroke&&!viewport.doc.pendingGradient&&!viewport.doc.transformActive
     function choose(mode){
         const doc=viewport?.doc;if(doc&&(doc.pendingStroke||doc.pendingGradient||doc.transformActive))return false;
         return draft.selectSnapMode(mode);
@@ -57,11 +57,11 @@ Item{
                     Row{
                         id:buttons;anchors.verticalCenter:parent.verticalCenter;spacing:2
                         Repeater{
-                            model:[1,2,6,4,5,3,7,9,8,10]
+                            model:[1,2,6,4,5,3,7,9,8,10,11]
                             ModeButton{
                                 id:button;required property int index;required property int modelData
                                 readonly property int mode:modelData
-                                readonly property string title:(["Off","Parallel lines","Vanishing point from two reference lines","Diverging / radial lines","Concentric circles","Hash grid","Arc through three points","Room / horizon perspective","Point / perspective vanishing grid","3D Perspective camera grid"])[index]
+                                readonly property string title:(["Off","Parallel lines","Vanishing point from two reference lines","Diverging / radial lines","Concentric circles","Hash grid","Arc through three points","Room / horizon perspective","Point / perspective vanishing grid","3D Perspective camera grid","3D Perspective layer"])[index]
                                 objectName:"soulSnapMode_"+mode;width:root.side;height:width;bordered:true
                                 selected:root.selectedMode===mode;interactive:true;opacity:1
                                 textOnly:true;labelFontSize:mode===1?Math.max(10,width-4):10;labelText:mode===1?"⏻":""
@@ -81,6 +81,7 @@ Item{
                                         else if(button.mode===6){for(const x of [.08,.32,.68,.92]){c.moveTo(width*.5,height*.18);c.lineTo(width*x,height*.93);}c.moveTo(width*.5-1,height*.18);c.lineTo(width*.5+1,height*.18);}
                                         else if(button.mode===5){for(const r of [.12,.27,.43]){c.moveTo(width/2+width*r,height/2);c.arc(width/2,height/2,width*r,0,Math.PI*2);}}
                                         else if(button.mode===7){c.moveTo(1,height*.8);c.quadraticCurveTo(width/2,-height*.6,width-1,height*.8);}
+                                        else if(button.mode===11){c.strokeRect(width*.15,height*.28,width*.50,height*.55);c.strokeRect(width*.35,height*.12,width*.50,height*.55);for(const p of [[.15,.28],[.65,.28],[.15,.83],[.65,.83]]){c.moveTo(width*p[0],height*p[1]);c.lineTo(width*(p[0]+.2),height*(p[1]-.16));}}
                                         else if(button.mode===10){const cx=width*.48,cy=height*.4;c.moveTo(cx,cy);c.lineTo(width*.12,height*.16);c.moveTo(cx,cy);c.lineTo(width*.9,height*.18);c.moveTo(cx,cy);c.lineTo(cx,height*.95);c.moveTo(width*.12,height*.16);c.lineTo(width*.12,height*.62);c.lineTo(cx,height*.95);c.lineTo(width*.9,height*.62);c.lineTo(width*.9,height*.18);}
                                         else if(button.mode===9){c.moveTo(1,height*.27);c.lineTo(width-1,height*.27);for(const x of [.04,.25,.5,.75,.96]){c.moveTo(width/2,height*.27);c.lineTo(width*x,height-1);}for(const y of [.48,.64,.8]){c.moveTo(1,height*y);c.lineTo(width-1,height*y);}}
                                         else if(button.mode===8){for(const x of [.1,.9])for(const q of [.2,.5,.8]){c.moveTo(x*width,height*.15);c.lineTo(width*q,height-1);}c.moveTo(1,height*.15);c.lineTo(width-1,height*.15);}

@@ -29,10 +29,12 @@ def serve():
     bus=Gio.bus_get_sync(Gio.BusType.SYSTEM,None)
     # Explicit private address inherited from the harness.
     bus.call_sync("org.freedesktop.DBus","/org/freedesktop/DBus","org.freedesktop.DBus","RequestName",GLib.Variant("(su)",(p.NM_NAME,0)),GLib.VariantType.new("(u)"),Gio.DBusCallFlags.NONE,2000,None)
+    bus.call_sync("org.freedesktop.DBus","/org/freedesktop/DBus","org.freedesktop.DBus","RequestName",GLib.Variant("(su)",("org.fedoraproject.FirewallD1",0)),GLib.VariantType.new("(u)"),Gio.DBusCallFlags.NONE,2000,None)
     state={"paths":[PATH],"data":{PATH:profile()},"version":{PATH:42},"active":[]}
     def methods(conn,sender,path,interface,name,args,inv):
         try:
-            if name=="ListConnections": out=GLib.Variant("(ao)",(state["paths"],))
+            if name=="getZones":out=GLib.Variant("(as)",(["home","work"],))
+            elif name=="ListConnections": out=GLib.Variant("(ao)",(state["paths"],))
             elif name=="GetDevices":out=GLib.Variant("(ao)",([DEVICE],))
             elif name=="GetSettings":out=GLib.Variant.new_tuple(p.encode(state["data"][path]))
             elif name=="Update2":
@@ -40,7 +42,14 @@ def serve():
                 assert flags==65 and opts=={"version-id":state["version"][path]}
                 if "psk" in mapping.get("802-11-wireless-security",{}):
                     assert mapping["802-11-wireless-security"].pop("psk").unpack()=="fixture-correct"
-                else: assert state["version"][path]==42
+                else:
+                    assert state["version"][path]==42
+                    assert p.value(mapping["connection"],"zone")=="home"
+                    assert mapping["connection"]["metered"].get_type_string()=="i" and p.value(mapping["connection"],"metered")==2
+                    assert p.value(mapping["connection"],"permissions")==[p.local_permission()]
+                    assert p.value(mapping["proxy"],"pac-url")=="https://example.test/proxy.pac"
+                    assert p.value(mapping["802-11-wireless"],"mtu")==1450
+                    assert p.value(mapping["802-11-wireless-security"],"key-mgmt")=="wpa-psk" and "psk" not in mapping["802-11-wireless-security"]
                 state["data"][path]=mapping;state["version"][path]+=1
                 out=GLib.Variant("(a{sv})",({},))
             elif name=="DeactivateConnection":
@@ -71,6 +80,7 @@ def serve():
         if name=="Connection":return GLib.Variant("o",NEW)
         return None
     objects=[
+       ("/org/fedoraproject/FirewallD1",iface("org.fedoraproject.FirewallD1.zone",method("getZones",(),("as",)))),
        (p.ROOT,iface(p.NM_NAME,method("GetDevices",(),("ao",))+method("DeactivateConnection",("o",))+method("AddAndActivateConnection2",("a{sa{sv}}","o","o","a{sv}"),("o","o","a{sv}")),prop("ActiveConnections","ao")+prop("WirelessEnabled","b")+prop("WirelessHardwareEnabled","b"))),
        (p.ROOT+"/Settings",iface(p.SETTINGS,method("ListConnections",(),("ao",)))),
        (DEVICE,iface(p.NM_NAME+".Device",props=prop("DeviceType","u")+prop("Managed","b")+prop("Interface","s")+prop("ActiveConnection","o"))),
@@ -94,10 +104,12 @@ def harness():
         assert select.select([service.stdout],[],[],5)[0] and service.stdout.readline().strip()=="READY"
         backend=p.Native()
         inventory=p.execute({"action":"list","type":"wifi"},backend)
-        row=inventory["profiles"][0];assert row["id"]==UUID and inventory["devices"][0]["ready"]
+        row=inventory["profiles"][0];assert row["id"]==UUID and inventory["devices"][0]["ready"] and inventory["firewallZones"]==["home","work"]
         request={k:row[k] for k in ("id","version","owner","path")}
-        saved=p.execute({**request,"action":"edit","draft":{"priority":19}},backend)["profile"]
-        assert saved["priority"]==19 and saved["version"]=="43"
+        saved=p.execute({**request,"action":"edit","draft":{"priority":19,
+            "general":{"allUsers":False,"zone":"home","confirmZone":True,"metered":2},
+            "link":{"mtu":1450},"proxy":{"method":1,"pacUrl":"https://example.test/proxy.pac"}}},backend)["profile"]
+        assert saved["priority"]==19 and saved["version"]=="43" and saved["general"]["zone"]=="home" and not saved["general"]["allUsers"] and saved["general"]["metered"]==2
         try:p.execute({**request,"action":"delete","confirmed":True},backend)
         except p.Refused:pass
         else:raise AssertionError("stale deletion accepted")

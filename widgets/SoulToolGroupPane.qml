@@ -61,7 +61,7 @@ Item{
                     }
                     Row{visible:!root.slidersOnly;width:parent.width;spacing:2
                         ModeButton{visible:!root.slidersOnly;objectName:"soulTransformApply";width:(parent.width-2)/2;height:22;textOnly:true;labelText:"Apply";enabled:root.doc.transformDraft.marks.length>0;onTriggered:root.doc.applyTransform()}
-                        ModeButton{visible:!root.slidersOnly;objectName:"soulTransformCancel";width:(parent.width-2)/2;height:22;textOnly:true;labelText:"Cancel";onTriggered:root.doc.cancelTransform()}
+                        SoulCancelButton{visible:!root.slidersOnly;objectName:"soulTransformCancel";width:(parent.width-2)/2;height:22;label:"Cancel";onTriggered:root.doc.cancelTransform()}
                     }
                 }
             }

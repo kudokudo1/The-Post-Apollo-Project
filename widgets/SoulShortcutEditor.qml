@@ -152,9 +152,9 @@ Item {
                 enabled:editor.pendingShare!==null
                 onTriggered:editor.acceptShare()
             }
-            SoulSettingsModeButton{
+            SoulCancelButton{
                 objectName:"soulHotkeyCancel";width:(parent.width-3)/2;height:parent.height
-                textOnly:true;labelText:"CANCEL";labelFontSize:9;bordered:editor.settingsBorders;idleBorderGlowEnabled:editor.settingsBorders
+                label:"CANCEL";labelPixelSize:9
                 onTriggered:editor.cancelCapture()
             }
         }

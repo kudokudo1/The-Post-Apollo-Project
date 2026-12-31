@@ -12,7 +12,7 @@ ShellRoot {
  function find(item,name){if(!item)return null;if(item.objectName===name)return item;for(const c of item.children||[]){const x=find(c,name);if(x)return x;}return null;}
  function fail(msg){console.error("FINANCE_PHYSICAL_FAIL",msg);Qt.exit(1);}
  function record(i){const t=Date.now()-50000+i*100;return {id:"scroll-fixture-"+i,source:"Synthetic Hub",sourceId:"synthetic-hub",category:"im.received",title:"Card "+i,message:("Different notification body and wrapping words ").repeat(1+i%7),createdAt:t,updatedAt:t,eventRevision:1};}
- function wheel(view){const q=view.mapToItem(hub.contentItem,view.width/2,view.height/2);console.info("FINANCE_POINTER_READY "+JSON.stringify({serial:++serial,kind:"wheel",x:Math.round(1920-hub.implicitWidth-hub.margins.right+q.x),y:Math.round(hub.margins.top+q.y),delta:-120,steps:3}));r.waitUntil=ticks+6;}
+ function wheel(view){const q=view.mapToItem(hub.contentItem,view.width/2,view.height/2);console.info("FINANCE_POINTER_READY "+JSON.stringify({serial:++serial,kind:"wheel",x:Math.round(1920-hub.implicitWidth-hub.margins.right+q.x),y:Math.round(hub.margins.top+q.y),delta:120,steps:3}));r.waitUntil=ticks+6;}
  function stable(view){const a=P.capture(view,view.model);return a.id===r.anchor.id&&Math.abs(a.offset-r.anchor.offset)<=2;}
  function ready(view){return !hub.filterBuildInProgress&&!hub.pendingHistoryRows&&view.count===hub.filterVisibleTarget;}
  Timer{interval:250;repeat:true;running:true;onTriggered:{
@@ -21,7 +21,7 @@ ShellRoot {
     const s=NotificationsService,v=r.find(hub.contentItem,"notificationHistoryViewport");if(!s.historyReady||!s.policyReady||!v)return;
     if(r.phase===0){for(let i=0;i<32;i++)s.pushConverted(r.record(i));hub.menuOpen=true;r.phase++;return;}
     if(r.phase===1){if(!ready(v)||v.count!==32)return;r.wheel(v);r.phase++;return;}
-    if(r.phase===2){r.anchor=P.capture(v,v.model);if(r.anchor.top||!r.anchor.id){r.fail("physical wheel did not move");return;}r.sameDelegate=v.itemAtIndex(r.anchor.index);hub.rebuildFilteredNotifications();r.phase++;r.waitUntil=r.ticks+5;return;}
+    if(r.phase===2){r.anchor=P.capture(v,v.model);console.info("SCROLL_STATE",v.contentY,v.originY,v.contentHeight,v.height,JSON.stringify(r.anchor));if(r.anchor.top||!r.anchor.id){r.fail("physical wheel did not move");return;}r.sameDelegate=v.itemAtIndex(r.anchor.index);hub.rebuildFilteredNotifications();r.phase++;r.waitUntil=r.ticks+5;return;}
     if(!ready(v))return;
     if(r.phase===3){if(!r.stable(v)||v.itemAtIndex(P.capture(v,v.model).index)!==r.sameDelegate){r.fail("no-op refresh reset viewport/delegate");return;}s.updateNotification("scroll-fixture-31",{message:"Updated same event ".repeat(35),eventRevision:2});r.phase++;r.waitUntil=r.ticks+4;return;}
     if(r.phase===4){if(!r.stable(v)){r.fail("same-ID revision changed anchor "+JSON.stringify(P.capture(v,v.model)));return;}const n=r.record(99);n.createdAt=Date.now()+2000;n.updatedAt=n.createdAt;s.pushConverted(n);r.phase++;r.waitUntil=r.ticks+4;return;}

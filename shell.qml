@@ -1138,6 +1138,13 @@ PanelWindow {
                     shellRoot.requestControlKeyboard("cpu", "appcontrol-settings");
                     return true;
                 }
+                function openCamera() {
+                    if (!cameraWindow.openWebcamFromNavigation())
+                        return false;
+                    if (trashWindow.menuOpen && trashWindow.activeMode === "cleanup")
+                        trashWindow.menuOpen = false;
+                    return true;
+                }
                 function opening(stage, sequence, elapsedMs, timestampMs) {
                     CpuPlusDiagnostics.recordOpening(stage, sequence, elapsedMs, timestampMs);
                     if (universalLifecycle.measures("appcontrol"))

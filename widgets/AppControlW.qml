@@ -38,6 +38,7 @@ AppControlPanel {
     required property var fanControl
     // Injected by the existing shell mount; standalone launchers keep normal behavior.
     property var openSystemSettings: null
+    property var openCamera: null
 
     FileService {
         id: fileService
@@ -6978,6 +6979,15 @@ AppControlPanel {
                 && typeof openSystemSettings === "function"
                 && openSystemSettings() === true) {
             menuOpen = false;
+            return;
+        }
+
+        if (desktopId === "org.gnome.snapshot"
+                && typeof openCamera === "function") {
+            if (openCamera() === true)
+                menuOpen = false;
+            // A temporarily unavailable in-house Camera is not permission
+            // to launch GNOME Camera unexpectedly.
             return;
         }
 

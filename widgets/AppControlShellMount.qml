@@ -29,6 +29,8 @@ AppControlW {
     initialOpenMode: shellBindings.earlyMode
     openSystemSettings: typeof shellBindings.openSystemSettings === "function"
         ? function() { return shellBindings.openSystemSettings(); } : null
+    openCamera: typeof shellBindings.openCamera === "function"
+        ? function() { return shellBindings.openCamera(); } : null
     systemTelemetry: shellBindings.telemetry
     hardwareNameplates: shellBindings.nameplates
     fanControl: shellBindings.fan

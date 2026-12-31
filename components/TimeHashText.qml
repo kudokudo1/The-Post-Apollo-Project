@@ -17,6 +17,7 @@ Item {
     property alias wrapMode: glyph.wrapMode
     property alias horizontalAlignment: glyph.horizontalAlignment
     property alias verticalAlignment: glyph.verticalAlignment
+    readonly property alias face: glyph
     readonly property alias contentWidth: glyph.contentWidth
     readonly property alias contentHeight: glyph.contentHeight
     implicitWidth: glyph.implicitWidth
@@ -64,31 +65,10 @@ Item {
         anchors.fill: parent
         z: -1
         active: root.glowReady && !!root.glowLayout && root.glowLayout.mixed
-        sourceComponent: Item {
-            GohuText {
-                id: glowInkSource
-                anchors.fill: parent
-                visible: false
-                text: root.glowLayout ? root.glowLayout.markup : ""
-                textFormat: glyph.textFormat
-                font: glyph.font
-                fontSizeMode: glyph.fontSizeMode
-                minimumPixelSize: glyph.minimumPixelSize
-                elide: glyph.elide
-                wrapMode: glyph.wrapMode
-                horizontalAlignment: glyph.horizontalAlignment
-                verticalAlignment: glyph.verticalAlignment
-            }
-            // Like SafeDropShadow, detach during window teardown. The
-            // precolored mask keeps each hue; only the blurred copy shows.
-            GaussianBlur {
-                anchors.fill: glowInkSource
-                source: glowInkSource.Window.window !== null ? glowInkSource : null
-                radius: VisualLanguage.textHashRadius
-                samples: VisualLanguage.textHashSamples
-                opacity: VisualLanguage.textHashOpacity
-                transparentBorder: true
-            }
+        sourceComponent: TextHashInkMask {
+            glyph: root.face
+            markup: root.glowLayout ? root.glowLayout.markup : ""
+            ink: root.face.color
         }
     }
 }

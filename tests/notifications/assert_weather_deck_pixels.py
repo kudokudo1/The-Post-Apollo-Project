@@ -100,3 +100,28 @@ for index,height,inset,fill in [(0,5,2,(158,206,106,255)),(1,8,2,(237,152,26,255
     assert im.getpixel((inset+1,h//2))==((27,6,35,255) if index==0 else fill)
     assert im.getpixel((w-inset-2,h//2))==(fill if index==2 else (27,6,35,255))
 print("WEATHER_NOTIFICATION_ACTUAL_PIXELS_PASS")
+
+# The same actual history card, exact immutable data and layout, with only the
+# sampled halo disabled. Compare alpha rather than unpremultiplied RGB in
+# transparent grabs: a low-alpha colored glow appears bright in raw RGB.
+on=Image.open(out/"weather-hub-normal.png").convert("RGBA")
+off=Image.open(out/"weather-hub-no-glow.png").convert("RGBA")
+assert on.size==off.size
+if "--rhi" in sys.argv:
+    w,h=on.size
+    for y0,y1 in [(0,22),(36,77),(99,124),(140,164),(178,260),(286,339),(h-105,h-10)]:
+        # Nearby alpha, not a repeated shifted face or a solid effect rectangle.
+        halo=[on.getpixel((x,y))[3] for y in range(y0,min(y1,h)) for x in range(w)
+              if off.getpixel((x,y))[3]==0 and on.getpixel((x,y))[3]>0]
+        assert len(halo)>15 and max(halo)<200,(y0,y1,len(halo),max(halo,default=0))
+    # Qt text antialiases subpixels; adjacent glyph halos can lightly tint
+    # edge pixels of a neighboring row. All solid pixels stay within their
+    # original ink tolerance and the white notation cores remain exact.
+    solid=[(a,b) for a,b in zip(on.getdata(),off.getdata()) if b[3]==255]
+    assert sum(max(abs(x-y) for x,y in zip(a,b))<=15 for a,b in solid)/len(solid)>.99
+    white=[(a,b) for a,b in solid if b[:3]==(220,243,250)]
+    assert len(white)>40 and all(a==b for a,b in white),"white notation face changed"
+    print("WEATHER_REPORT_SHARED_HASH_GLOW_RHI_PASS")
+else:
+    assert on.tobytes()==off.tobytes(),"software fallback must preserve identical glyphs"
+    print("WEATHER_REPORT_SOFTWARE_FACE_PASS")

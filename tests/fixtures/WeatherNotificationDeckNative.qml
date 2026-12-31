@@ -161,6 +161,11 @@ ShellRoot {
         }
         return strip&&strip.visible&&first&&last&&art?.available&&first.modelData.time==="12:00"&&last.modelData.time==="03:00"&&i.snapshot.forecasts.length===station.hourlySamples.length&&i.snapshot.forecasts.every((r,k)=>r.date===station.hourlySamples[k].date&&r.temperatureF===station.hourlySamples[k].tempF)&&h.e(i,"weatherForecastTemperature_0").documentSelectionValue==="74°F"&&last.mapToItem(i,last.width,0).x<=i.width+.1;
     }
+    function textGlows(item){
+        let out=typeof item.glowText==="string"&&typeof item.documentSelectionValue==="string"?[item]:[];
+        for(const child of item.children||[])out=out.concat(textGlows(child));
+        return out;
+    }
     function capture(item,name,next){waiting=true;if(!item.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png");waiting=false;step=next;}))fail("actual capture denied "+name);}
     Timer{interval:300;repeat:true;running:true;onTriggered:{
         if(h.waiting)return;if(++h.ticks>160){h.fail("timeout");return;}
@@ -227,7 +232,17 @@ ShellRoot {
             if(p.mapToItem(p.parent.parent.parent,0,p.height).y>p.parent.parent.parent.height-12){h.fail("expanded real forecast/gas popup overflow bottom="+p.mapToItem(p.parent.parent.parent,0,p.height).y+" parent="+p.parent.parent.parent.height+" group="+p.groupHeight);return;}
             h.capture(p.parent.parent.parent,"weather-popup-normal",19);return;
         }
-        if(h.step===19){const i=h.deck(hub,"hubWeatherDeck","weather");h.capture(i,"weather-hub-normal",20);return;}
+        if(h.step===19){const i=h.deck(hub,"hubWeatherDeck","weather");h.capture(i,"weather-hub-normal",28);return;}
+        if(h.step===28){
+            const i=h.deck(hub,"hubWeatherDeck","weather"),glows=h.textGlows(i);
+            const temp=h.e(i,"weatherNotificationTemperature"),pm=h.e(i,"weatherNotificationPM25"),gas=h.e(i,"weatherNotificationGas_0");
+            if(glows.length<35||!glows.every(g=>g.glowEnabled)||temp.glowText.indexOf("color='"+Components.Colors.orange+"'>°F")<0||
+                pm.glowText.indexOf("color='"+Components.Colors.omnitrix+"'>/")<0||pm.glowText.indexOf("color='"+Components.Colors.omnitrix+"'>³")<0||
+                gas.glowText.indexOf("color='"+Components.Colors.red+"'>O₃")<0) {h.fail("shared contextual red/green/orange halo wiring");return;}
+            glows.forEach(g=>g.glowEnabled=false);h.step=29;return;
+        }
+        if(h.step===29){const i=h.deck(hub,"hubWeatherDeck","weather");h.capture(i,"weather-hub-no-glow",30);return;}
+        if(h.step===30){const i=h.deck(hub,"hubWeatherDeck","weather");h.textGlows(i).forEach(g=>g.glowEnabled=true);h.step=20;return;}
         if(h.step===20){const i=h.deck(hub,"hubWeatherDeck","weather");h.capture(h.e(i,"weatherForecastHumidityTrack_0"),"weather-forecast-humidity-0",21);return;}
         if(h.step===21){const i=h.deck(hub,"hubWeatherDeck","weather");h.capture(h.e(i,"weatherForecastHumidityTrack_2"),"weather-forecast-humidity-100",26);return;}
         if(h.step===26){const i=h.deck(hub,"hubWeatherDeck","weather");h.capture(h.e(i,"weatherForecastRainTrack_0"),"weather-forecast-rain-0",27);return;}

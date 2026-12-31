@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "CreationStationColorMath.js" as ColorMath
+import "SoulPaneThreeControlStrip.js" as Strip
 
 // RGB and HSV are two views of exactly the same Soul-local front-slot ink.
 // No separate color, palette authority, or alpha range is introduced here.
@@ -21,14 +22,14 @@ Item {
         const p={r:rgb.r,g:rgb.g,b:rgb.b};p[key]=x;
         return Qt.rgba(p.r,p.g,p.b,1);
     }
-    readonly property real hueWidth:Math.min(34,Math.max(12,Math.floor(width*.24)))
+    readonly property real stripHeight:Strip.heightFor(height-footer.height)
     Flickable {
         id: workspace
         objectName:"soulPane3SliderWorkspace"
         anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
-        anchors.rightMargin:root.hueWidth+3+(rail.visible?rail.reservedExtent+2:0)
-        anchors.bottom:footer.visible?footer.top:parent.bottom
-        anchors.bottomMargin:footer.visible?2:0
+        anchors.rightMargin:rail.visible?rail.reservedExtent+2:0
+        anchors.bottom:hueStrip.top
+        anchors.bottomMargin:root.stripHeight>0?2:0
         clip:true;contentWidth:width;contentHeight:column.implicitHeight
         boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
         interactive:contentHeight>height
@@ -58,22 +59,25 @@ Item {
         x:workspace.x+workspace.width+2;y:workspace.y;height:workspace.height
         visible:workspace.contentHeight>workspace.height
     }
-    ChannelRow{
-        id:hueRail;objectName:"soulPane3SliderRow_h"
-        verticalHue:true;modelData:{return {id:"h",label:"Hue",max:359};}
-        anchors.right:parent.right;anchors.top:parent.top;anchors.bottom:workspace.bottom
-        width:root.hueWidth
+    Item{
+        id:hueStrip;objectName:"soulPane3ControlStrip"
+        anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:footer.top
+        height:root.stripHeight;visible:height>0
+        ChannelRow{
+            id:hueRail;objectName:"soulPane3SliderRow_h"
+            anchors.fill:parent;hueStrip:true;modelData:{return {id:"h",label:"Hue",max:359};}
+        }
     }
     component ChannelRow: Item {
         id:row
-        property bool verticalHue:false
+        property bool hueStrip:false
         required property var modelData
-        readonly property bool narrow:verticalHue||width<100
+        readonly property bool narrow:hueStrip||width<100
         readonly property int value:root.channelValue(modelData.id)
         property bool editingNumber:false
         property string editFront:""
         property string editActive:""
-        readonly property real numberWidth:verticalHue?width:Math.min(25,Math.max(0,width-(narrow?12:0)))
+        readonly property real numberWidth:Math.min(25,Math.max(0,width-(narrow?12:0)))
         objectName:"soulPane3SliderRow_"+modelData.id
         width:column.width;height:narrow?28:18
         function beginNumber(){
@@ -108,14 +112,14 @@ Item {
         }
         GohuText {
             objectName:"soulPane3SliderLabel_"+row.modelData.id
-            x:0;y:0;width:row.verticalHue?row.width:row.narrow?12:Math.min(52,row.width*.35);height:row.narrow?10:18
-            horizontalAlignment:row.verticalHue?Text.AlignHCenter:Text.AlignLeft
-            text:row.verticalHue&&width>=22?"Hue":row.narrow?row.modelData.id.toUpperCase():row.modelData.label
+            x:0;y:0;width:row.hueStrip?Math.max(12,row.width-row.numberWidth-2):row.narrow?12:Math.min(52,row.width*.35);height:row.narrow?10:18
+            horizontalAlignment:Text.AlignLeft
+            text:row.hueStrip&&width>=22?"Hue":row.narrow?row.modelData.id.toUpperCase():row.modelData.label
             color:Colors.white;font.pixelSize:9;elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter
         }
         Item {
             id:numberBox
-            anchors.right:parent.right;y:row.verticalHue?11:0;width:row.numberWidth;height:row.narrow?10:18
+            anchors.right:parent.right;y:0;width:row.numberWidth;height:row.narrow?10:18
             GohuText {
                 objectName:"soulPane3SliderValue_"+row.modelData.id
                 anchors.fill:parent;visible:!row.editingNumber
@@ -151,8 +155,8 @@ Item {
         SelectorSlider {
             objectName:"soulPane3Slider_"+row.modelData.id
             x:row.narrow?0:Math.min(52,row.width*.35)+2
-            y:row.verticalHue?23:row.narrow?11:0;width:Math.max(0,row.width-x-(row.narrow?0:row.numberWidth+2));height:row.verticalHue?Math.max(0,row.height-y):row.narrow?17:18
-            selectorProfile:"step";horizontalLayout:!row.verticalHue;horizontalTrackInset:1
+            y:row.narrow?11:0;width:Math.max(0,row.width-x-(row.narrow?0:row.numberWidth+2));height:row.hueStrip?Math.max(0,row.height-y):row.narrow?17:18
+            selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1
             minimumValue:0;maximumValue:row.modelData.max;valueStep:1
             currentValue:row.value;showIndexReadout:false
             responsiveHardware:true;responsiveThumbMinLength:7
@@ -167,16 +171,6 @@ Item {
                 GradientStop{position:5/6;color:root.channelInk(row.modelData.id,5/6)}
                 GradientStop{position:1;color:root.channelInk(row.modelData.id,1)}
             }
-            verticalTrackPaint:row.verticalHue?huePaint:null
-            Component{id:huePaint;Rectangle{anchors.fill:parent;radius:2;gradient:Gradient{
-                GradientStop{position:0;color:root.channelInk("h",1)}
-                GradientStop{position:1/6;color:root.channelInk("h",5/6)}
-                GradientStop{position:2/6;color:root.channelInk("h",4/6)}
-                GradientStop{position:.5;color:root.channelInk("h",.5)}
-                GradientStop{position:4/6;color:root.channelInk("h",2/6)}
-                GradientStop{position:5/6;color:root.channelInk("h",1/6)}
-                GradientStop{position:1;color:root.channelInk("h",0)}
-            }}}
             Accessible.name:row.modelData.label+" ink"
             onValueRequested:value=>root.setChannel(row.modelData.id,value)
         }

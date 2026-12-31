@@ -85,6 +85,7 @@ PanelWindow {
         {id:"last-used",label:"Last Used"},
         {id:"bluetooth",label:"Bluetooth"},
         {id:"wifi",label:"Wi-Fi"},
+        {id:"hotspot",label:"Hotspot"},
         {id:"ethernet",label:"Ethernet"},
         {id:"infiniband",label:"InfiniBand"},
         {id:"mobile",label:"Mobile Bb"},
@@ -107,10 +108,11 @@ PanelWindow {
         {id:"vpn-ssh",label:"SSH VPN"},
         {id:"vpn-vpnc",label:"Cisco Compatible VPN (vpnc)"}
     ]
+    readonly property bool hotspotMode:selectedMode==="hotspot"
     readonly property bool vpnMode:selectedMode.startsWith("vpn-")
     readonly property bool lastUsedMode:selectedMode==="last-used"
     property string recentGearType:""
-    readonly property string currentGearProfileType:lastUsedMode?recentGearType:selectedMode
+    readonly property string currentGearProfileType:hotspotMode?"wifi":lastUsedMode?recentGearType:selectedMode
     function recentTime(seconds){
         if(typeof seconds!=="number"||!Number.isSafeInteger(seconds)||seconds<=0)return "TIME UNAVAILABLE";
         const reading=LocalTime.snapshot(seconds*1000,use24Hour);
@@ -118,7 +120,7 @@ PanelWindow {
     }
     function recentTypeLabel(row){return modes.find(m=>m.id===row?.modeId)?.label??(row?.modeId==="vpn"?"VPN":"Other connection")}
 
-    readonly property bool extraType:modes.some(m=>m.id===selectedMode)&&!["bluetooth","wifi","ethernet"].includes(selectedMode)
+    readonly property bool extraType:modes.some(m=>m.id===selectedMode)&&!["bluetooth","wifi","hotspot","ethernet"].includes(selectedMode)
     readonly property bool extraProfileEditable:["infiniband","dsl","bridge","bond","ip-tunnel","vlan","macsec","mobile","team","wireguard"].includes(selectedMode)
     function canEditExtraProfile(row){
         if(lastUsedMode)return row?.editable===true&&typeof row.profileType==="string"&&row.profileType.length>0&&typeof row.id==="string"&&typeof row.path==="string"&&typeof row.owner==="string"&&(extraReceipt?.savedProfiles??[]).filter(r=>r.id===row.id).length===1;
@@ -231,12 +233,12 @@ PanelWindow {
             kind==="legacy"?["none","ieee8021x"].includes(r.security):false;
         // Exact observed UUID or exact textual SSID + security match, only for
         // inventory rows already admitted by the recoverable Trash owner.
-        return (profiles.trashedProfiles??[]).filter(r=>r.type==="wifi"&&(ids.includes(r.id)||dashboardTrashWitnesses.some(w=>w.target===target&&ReadPolicy.exactProfileReceipt(w.row,r))||(r.link?.ssidEditable===true&&r.link.ssid===target.name&&key(r))));
+        return (profiles.trashedProfiles??[]).filter(r=>r.type==="wifi"&&!r.accessPoint&&(ids.includes(r.id)||dashboardTrashWitnesses.some(w=>w.target===target&&ReadPolicy.exactProfileReceipt(w.row,r))||(r.link?.ssidEditable===true&&r.link.ssid===target.name&&key(r))));
     }
     function burnReviewAvailable(target){return !!target&&targetObserved(target)&&(canOpenProfile(target)||trashedMatches(target).some(r=>r.trashCanBurn===true))&&!profiles.busy&&target.stateChanging!==true&&(wifiActions?.pendingTarget!==target||wifiActions?.needsPassword===true);}
     function trashReviewAvailable(target){return burnReviewAvailable(target)&&canOpenProfile(target)&&(selectedMode!=="wifi"||profileIds(target).some(id=>!(profiles.trashedProfiles??[]).some(r=>r.id===id)));}
     function candidateRows(target,operation){
-        const live=ReadPolicy.profileContextMatches(profiles.profiles,selectedMode,contextFor(target));
+        const live=ReadPolicy.profileContextMatches(profiles.profiles,selectedMode,contextFor(target)).filter(r=>!r.accessPoint);
         return operation==="burn"?live.concat(trashedMatches(target)):live;
     }
     function exactTrashAssociation(target,row){return profileIds(target).includes(row.id)||dashboardTrashWitnesses.some(w=>w.target===target&&ReadPolicy.exactProfileReceipt(w.row,row));}
@@ -554,7 +556,7 @@ PanelWindow {
                         }
                         NetworkHashText{
                             objectName:"networkModeStatus";literalValues:[root.networkSource.wifiObservedActive?ReadPolicy.safeObservedName(root.networkSource.wifiObservedActive.name,"UNKNOWN"):"",root.networkSource.ethernetObservedName??""].concat(root.bluetoothAdapters.map(a=>ReadPolicy.safeObservedName(a.name,"BLUETOOTH")));width:parent.width;font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText
-                            text:root.extraType?(root.extraReceipt?((root.vpnMode||root.lastUsedMode?"":root.extraReceipt.devices.length+" DEVICE(S) // ")+root.extraReceipt.savedProfiles.length+" SAVED PROFILE(S)"):(root.extraNotice||"INVENTORY NOT LOADED")):root.selectedMode==="wifi"?
+                            text:root.hotspotMode?"WI-FI ACCESS POINT // SHARED IPv4":root.extraType?(root.extraReceipt?((root.vpnMode||root.lastUsedMode?"":root.extraReceipt.devices.length+" DEVICE(S) // ")+root.extraReceipt.savedProfiles.length+" SAVED PROFILE(S)"):(root.extraNotice||"INVENTORY NOT LOADED")):root.selectedMode==="wifi"?
                                 (root.networkSource.networkObserverAvailable===false?"NETWORK OBSERVER UNAVAILABLE":!root.networkSource.wifiObservedDevice?"NO WI-FI ADAPTER OBSERVED":root.networkSource.wifiHardwareEnabled===false?"WI-FI HARDWARE BLOCKED":!root.networkSource.wifiObservedEnabled?"WI-FI DISABLED":root.networkSource.wifiObservedActive?"CONNECTED // "+ReadPolicy.safeObservedName(root.networkSource.wifiObservedActive.name,"UNKNOWN"):"NO ACTIVE WI-FI NETWORK"):
                                 root.selectedMode==="ethernet"?
                                 (root.networkSource.ethernetSampleKnown?(root.networkSource.ethernetObservedName?root.networkSource.ethernetObservedName+" // "+(root.networkSource.ethernetCarrierKnown===true?ReadPolicy.wiredStatus({hasLink:root.networkSource.ethernetObservedCarrier,connected:root.networkSource.ethernetObservedConnected}):(root.networkSource.ethernetObservedConnected?"LINK UP":"LINK DOWN")):"NO WIRED INTERFACE OBSERVED"):"WIRED LINK SAMPLE UNAVAILABLE"):
@@ -563,7 +565,7 @@ PanelWindow {
                         }
                         NetworkHashText{
                             width:parent.width;font.pixelSize:10;color:Colors.cyan
-                            text:root.extraType?(root.lastUsedMode?"ACTUAL LAST ACTIVATION // NO AUTOMATIC CONNECT":root.extraProfileEditable?"SAVED PROFILE EDITING // NO LINK ACTIVATION":"READ-ONLY // NO CONNECT OR PROFILE EDIT"):root.selectedMode==="wifi"?"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,!!root.networkSource.wifiObservedActive):root.selectedMode==="ethernet"?"LINK "+ReadPolicy.speedLabel(root.networkSource.ethernetObservedMbps,root.networkSource.ethernetSampleKnown&&(root.networkSource.ethernetCarrierKnown===true?root.networkSource.ethernetObservedCarrier:root.networkSource.ethernetObservedConnected)):(root.bluetoothAdapters.some(a=>a.discovering===true)?"DISCOVERY ACTIVE // OBSERVING":"PASSIVE OBSERVATION // NO DISCOVERY REQUEST")
+                            text:root.hotspotMode?"SAVE INACTIVE // START EXPLICITLY":root.extraType?(root.lastUsedMode?"ACTUAL LAST ACTIVATION // NO AUTOMATIC CONNECT":root.extraProfileEditable?"SAVED PROFILE EDITING // NO LINK ACTIVATION":"READ-ONLY // NO CONNECT OR PROFILE EDIT"):root.selectedMode==="wifi"?"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,!!root.networkSource.wifiObservedActive):root.selectedMode==="ethernet"?"LINK "+ReadPolicy.speedLabel(root.networkSource.ethernetObservedMbps,root.networkSource.ethernetSampleKnown&&(root.networkSource.ethernetCarrierKnown===true?root.networkSource.ethernetObservedCarrier:root.networkSource.ethernetObservedConnected)):(root.bluetoothAdapters.some(a=>a.discovering===true)?"DISCOVERY ACTIVE // OBSERVING":"PASSIVE OBSERVATION // NO DISCOVERY REQUEST")
                             elide:Text.ElideRight
                         }
                         Row{
@@ -614,7 +616,7 @@ PanelWindow {
                             clip:true;spacing:3;boundsBehavior:Flickable.StopAtBounds
                             reuseItems:true;cacheBuffer:256
                             model:visibleRows
-                            visible:!root.savedProfilesMode&&!root.extraType
+                            visible:!root.savedProfilesMode&&!root.extraType&&!root.hotspotMode
                             delegate:Rectangle{
                                 id:entry
                                 required property var holder
@@ -833,6 +835,7 @@ PanelWindow {
                                 }
                             }
                         }
+                        Loader{anchors.fill:parent;active:root.menuOpen&&root.hotspotMode&&!root.savedProfilesMode;sourceComponent:NetworkHotspotPane{owner:profiles;onEditRequested:row=>{root.profileContext={ids:[row.id],title:row.name,receipt:{id:row.id,path:row.path,owner:row.owner}};root.savedProfilesMode=true}}}
                         Flickable{
                             id:extraView;objectName:"networkExtraTypeInventory";anchors.fill:parent;anchors.rightMargin:extraBar.visible?extraBar.reservedExtent:0
                             visible:root.extraType&&!root.savedProfilesMode;clip:true;contentWidth:width;contentHeight:extraRows.implicitHeight;boundsBehavior:Flickable.StopAtBounds
@@ -874,13 +877,13 @@ PanelWindow {
                                     spacing:3
                         NetworkHashText{
                             objectName:"networkActionNotice"
-                            width:parent.width;text:root.extraType?(root.lastUsedMode?"ACTUAL USE HISTORY // GEAR WHERE SUPPORTED":root.extraProfileEditable?"PROFILE SETTINGS APPLY NEXT CONNECTION // NO ACTIVATION":"INVENTORY ONLY // NO CONNECTION CHANGES"):root.actionNotice||(root.selectedMode==="wifi"&&root.wifiActions?.status?root.wifiActions.status:"")|| (root.selectedMode==="bluetooth"?"ONLY ALREADY-PAIRED DEVICES CAN CONNECT HERE.":"SELECT A NETWORK FOR INFORMATION. CONNECT AND FORGET ARE SEPARATE ACTIONS.")
+                            width:parent.width;visible:!root.hotspotMode;text:root.extraType?(root.lastUsedMode?"ACTUAL USE HISTORY // GEAR WHERE SUPPORTED":root.extraProfileEditable?"PROFILE SETTINGS APPLY NEXT CONNECTION // NO ACTIVATION":"INVENTORY ONLY // NO CONNECTION CHANGES"):root.actionNotice||(root.selectedMode==="wifi"&&root.wifiActions?.status?root.wifiActions.status:"")|| (root.selectedMode==="bluetooth"?"ONLY ALREADY-PAIRED DEVICES CAN CONNECT HERE.":"SELECT A NETWORK FOR INFORMATION. CONNECT AND FORGET ARE SEPARATE ACTIONS.")
                             font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap;elide:Text.ElideRight
                         }
                         ModeButton{objectName:"networkExtraRefresh";width:parent.width;height:30;visible:root.extraType&&!root.savedProfilesMode;textOnly:true;bordered:true;labelText:"REFRESH";labelFontSize:10;interactive:!profiles.busy;onTriggered:root.refreshExtraType()}
                         ModeButton{
                             objectName:"networkSavedProfiles"
-                            width:parent.width;height:30;visible:root.selectedMode!=="bluetooth"&&!root.savedProfilesMode&&(!root.extraType||root.extraProfileEditable)
+                            width:parent.width;height:30;visible:root.selectedMode!=="bluetooth"&&!root.hotspotMode&&!root.savedProfilesMode&&(!root.extraType||root.extraProfileEditable)
                             textOnly:true;bordered:true;labelText:"SAVED PROFILES";labelFontSize:10
                             interactive:!profiles.busy&&!root.wifiActions?.needsPassword
                             onTriggered:{root.clearBurn();root.profileContext=null;root.savedProfilesMode=true;}

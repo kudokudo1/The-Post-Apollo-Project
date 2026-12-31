@@ -22,6 +22,7 @@ import pwd
 from urllib.parse import urlsplit
 from gi.repository import Gio, GLib
 import profile_creation as create_link
+import hotspot_profile as hotspot_link
 import gi
 gi.require_version("NM", "1.0")
 from gi.repository import NM
@@ -174,6 +175,8 @@ def last_used_inventory(request,backend,paths,active):
             no_time+=1;continue
         profile_type=PROFILE_TYPES.get(native,"")
         mode=profile_type or next((kind for kind,types in EXTRA_PROFILE_TYPES.items() if native in types),"")
+        if hotspot_link.is_ap(data,value):
+            mode="hotspot";profile_type=""
         if native=="vpn":
             group=data.get("vpn",{})
             mode=vpn_read.mode_for(value(group,"service-type",""),value(group,"data",{})) or "vpn"
@@ -962,7 +965,7 @@ def summarize(settings, version, path, active, owner):
     key=value(settings.get("802-11-wireless-security",{}),"key-mgmt","none")
     return {"id":uid,"version":str(version),"path":path,"owner":owner,"name":label(value(c,"id","")),
             "type":PROFILE_TYPES[kind],"ssid":ssid,"security":label(key),
-            "hidden":bool(value(wifi,"hidden",False)),"active":active,"passwordEditable":password_editable(settings),
+            "accessPoint":hotspot_link.is_ap(settings,value),"hidden":bool(value(wifi,"hidden",False)),"active":active,"passwordEditable":password_editable(settings),
             "autoconnect":bool(value(c,"autoconnect",True)),"priority":int(value(c,"autoconnect-priority",0)),
             "ipv4":ip_summary(settings.get("ipv4",{}),4),"ipv6":ip_summary(settings.get("ipv6",{}),6),
             "general":general_summary(settings),"link":link_summary(settings),"securityDetails":security_summary(settings),
@@ -1169,7 +1172,11 @@ class Native:
             managed=bool(self.prop(path,iface,"Managed"))
             try:permanent=self.prop(path,iface+".Wireless","PermHwAddress")
             except GLib.Error:permanent=""
+            try: caps=int(self.prop(path,iface+".Wireless","WirelessCapabilities"))
+            except GLib.Error:caps=0
+            required=int(NM.DeviceWifiCapabilities.AP|NM.DeviceWifiCapabilities.RSN|NM.DeviceWifiCapabilities.CIPHER_CCMP)
             rows.append({"path":path,"name":label(self.prop(path,iface,"Interface")),
+                         "hotspotCapable":caps&required==required,
                          "managed":managed,"permanentMac":permanent.upper() if wifi_mac(permanent) else "",
                          "ready":bool(radio and managed),
                          "active":self.prop(path,iface,"ActiveConnection")!="/"})
@@ -1284,6 +1291,11 @@ class Native:
             if state in {3,4}:return "ACTIVATION FAILED OR DISCONNECTED // REFRESH"
             time.sleep(.2)
         return "ACTIVATION REQUESTED // CHECK CONNECTION STATUS"
+    def hotspot_state(self,path):
+        matches=[a for a in self.prop(ROOT,NM_NAME,"ActiveConnections") if self.prop(a,NM_NAME+".Connection.Active","Connection")==path]
+        if len(matches)!=1:return "STATUS UNAVAILABLE"
+        state=self.prop(matches[0],NM_NAME+".Connection.Active","State")
+        return {1:"STARTING",2:"ACTIVE",3:"STOPPING",4:"STOPPED"}.get(state,"STATUS UNAVAILABLE")
     def active_paths(self):
         return {self.prop(path,NM_NAME+".Connection.Active","Connection") for path in self.prop(ROOT,NM_NAME,"ActiveConnections")}
     def disconnect(self,path):
@@ -1478,7 +1490,7 @@ def wifi_connect_plan(request,backend,paths,active,receipts):
         data,ver=backend.read(path,active)
         if value(data.get("connection",{}),"type")!="802-11-wireless":continue
         wifi=data.get("802-11-wireless",{})
-        if bytes(value(wifi,"ssid",[]))!=raw:continue
+        if hotspot_link.is_ap(data,value) or bytes(value(wifi,"ssid",[]))!=raw:continue
         row=summarize(data,ver,path,path in active,backend.owner)
         receipt=receipts.get(row["id"]);state=quarantine_state(data,row,receipt,backend)
         if state:matching_trash=True
@@ -1628,8 +1640,61 @@ def create_saved_profile(request,backend,paths,active):
     if kind in CONTROLLER_TYPES:row=controller_profile(current,version,path,backend,active)
     return {"ok":True,"profile":row,"notice":"PROFILE SAVED // INACTIVE"}
 
+def hotspot_action(request,backend,paths,active,receipts):
+    action=request["action"]
+    devices=backend.devices()
+    # Device receipt deliberately omits configuration and secrets.
+    def project(data,version,path,active):
+        row=summarize(data,version,path,path in active,backend.owner)
+        adapters=[d for d in devices if d.get("hotspotCapable") and hotspot_link.startable(data,d,value,mac_read)]
+        return {**{k:row[k] for k in ("id","version","owner","path","name","ssid","active","security")},
+                "adapters":[d["path"] for d in adapters],"state":backend.hotspot_state(path) if path in active else "INACTIVE"}
+    if action=="hotspot-list":
+        require(set(request)=={"action"},"INVALID HOTSPOT INVENTORY")
+        rows=[]
+        for path in paths:
+            data,version=backend.read(path,active)
+            if not hotspot_link.is_ap(data,value):continue
+            row=summarize(data,version,path,path in active,backend.owner)
+            if not quarantine_state(data,row,receipts.get(row["id"]),backend):rows.append(project(data,version,path,active))
+        return {"ok":True,"owner":backend.owner,"devices":devices,"profiles":rows,"notice":"HOTSPOT INVENTORY // NO CONNECTION CHANGES"}
+    require(request.get("owner")==backend.owner,"HOTSPOT OWNER CHANGED // REFRESH")
+    if action=="hotspot-create":
+        require(set(request)=={"action","owner","adapter","ssid","security","password"},"INVALID HOTSPOT DRAFT")
+        device=hotspot_link.admit_adapter(request["adapter"],devices,require)
+        data=hotspot_link.build(request,device,require,ssid_text,valid_password)
+        variant=encode(data)
+        candidate=NM.SimpleConnection.new_from_dbus(variant)
+        require(candidate.normalize()[0] and candidate.verify() and candidate.verify_secrets(),"NETWORKMANAGER REJECTED SECURE HOTSPOT")
+        expected=groups(candidate.to_dbus(NM.ConnectionSerializationFlags.WITH_NON_SECRET))
+        path=backend.add(variant)
+        active=backend.active_paths();current,version=backend.read(path,active)
+        actual=NM.SimpleConnection.new_from_dbus(encode(current))
+        require(actual.normalize()[0] and groups(actual.to_dbus(NM.ConnectionSerializationFlags.WITH_NON_SECRET))==expected and path not in active and version>0,"HOTSPOT SAVE READBACK UNKNOWN // REFRESH")
+        return {"ok":True,"profile":project(current,version,path,active),"devices":backend.devices(),"notice":"HOTSPOT SAVED // INACTIVE; START SEPARATELY"}
+    keys={"action","owner","path","id","version"}
+    require(set(request)==keys|({"adapter"} if action=="hotspot-start" else {"confirmed"}),"INVALID HOTSPOT ACTION")
+    path=request["path"]
+    require(path in paths,"HOTSPOT PROFILE NOT OBSERVED // REFRESH")
+    data,version=backend.read(path,active)
+    row=summarize(data,version,path,path in active,backend.owner)
+    require(hotspot_link.is_ap(data,value) and row["id"]==request["id"] and str(version)==request["version"] and not quarantine_state(data,row,receipts.get(row["id"]),backend),"HOTSPOT PROFILE CHANGED OR TRASHED // REFRESH")
+    if action=="hotspot-start":
+        require(path not in active,"HOTSPOT ALREADY ACTIVE OR STARTING")
+        device=hotspot_link.admit_adapter(request["adapter"],devices,require,idle=True)
+        require(hotspot_link.startable(data,device,value,mac_read),"SECURE HOTSPOT OR ADAPTER BINDING CHANGED // REVIEW")
+        receipt=backend.activate(path,device["path"])
+        backend.connection_state(receipt)
+    else:
+        require(request["confirmed"] is True and path in active,"CONFIRM EXACT ACTIVE HOTSPOT STOP")
+        backend.disconnect(path)
+    active=backend.active_paths();current,new_version=backend.read(path,active)
+    require(value(current["connection"],"uuid")==row["id"] and hotspot_link.is_ap(current,value),"HOTSPOT ACTION READBACK UNKNOWN // REFRESH")
+    result=project(current,new_version,path,active)
+    return {"ok":True,"profile":result,"devices":backend.devices(),"notice":"HOTSPOT // "+result["state"]}
+
 def execute(request, backend):
-    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","wifi-security","read-proxy","trash","restore","burn-trashed","check-wifi","plan-wifi-connect","restore-for-connect","list-trash","read-type","controller-member","read-team-config","prepare-create","create-profile"},"INVALID REQUEST")
+    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","wifi-security","read-proxy","trash","restore","burn-trashed","check-wifi","plan-wifi-connect","restore-for-connect","list-trash","read-type","controller-member","read-team-config","prepare-create","create-profile","hotspot-list","hotspot-create","hotspot-start","hotspot-stop"},"INVALID REQUEST")
     action=request["action"]
     paths=backend.paths()
     active=backend.active_paths()
@@ -1637,6 +1702,7 @@ def execute(request, backend):
     if action=="read-type":return extra_inventory(request,backend,paths,active)
     if action in {"trash","restore","burn-trashed","restore-for-connect"}:return quarantine_action(request,backend,paths,active,for_connect=action=="restore-for-connect")
     receipts=trash_rows(backend)
+    if action.startswith("hotspot-"):return hotspot_action(request,backend,paths,active,receipts)
     if action=="controller-member":return controller_action(request,backend,paths,active,receipts)
     if action=="plan-wifi-connect":return wifi_connect_plan(request,backend,paths,active,receipts)
     if action=="check-wifi":
@@ -1645,7 +1711,7 @@ def execute(request, backend):
             data,ver=backend.read(path,active);c=data.get("connection",{})
             if value(c,"type")!="802-11-wireless":continue
             row=summarize(data,ver,path,path in active,backend.owner)
-            if row["ssid"]==label(request["ssid"]) and quarantine_state(data,row,receipts.get(row["id"]),backend):
+            if not row["accessPoint"] and row["ssid"]==label(request["ssid"]) and quarantine_state(data,row,receipts.get(row["id"]),backend):
                 return {"ok":False,"notice":"MATCHING PROFILE IN TRASH // RESTORE OR CHOOSE EXACT NON-TRASHED SAVED PROFILE"}
         return {"ok":True,"notice":"WI-FI PROFILE ADMITTED"}
     if action in {"list","list-trash"}:
@@ -1767,7 +1833,7 @@ def execute(request, backend):
         require(saved["id"]==row["id"],"DISCONNECT READBACK UNKNOWN // REFRESH")
         return {"ok":True,"profile":saved,"notice":notice}
     if action=="activate":
-        require(row["type"]=="wifi","USE ETHERNET DEVICE SETTINGS FOR ACTIVATION")
+        require(row["type"]=="wifi" and not row["accessPoint"],"USE HOTSPOT MODE FOR ACCESS POINT ACTIVATION")
         require(not row["active"],"PROFILE ALREADY ACTIVE")
         device=check_device(backend,request)
         activation=backend.activate(path,device)

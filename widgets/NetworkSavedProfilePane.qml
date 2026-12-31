@@ -164,7 +164,7 @@ Item {
                 required property int index
                 objectName:"networkSavedProfile_"+index
                 width:list.width;height:32;textOnly:true;bordered:true
-                labelText:modelData.name+"  //  "+(modelData.active?"ACTIVE":modelData.security)
+                labelText:modelData.name+"  //  "+(modelData.accessPoint?"HOTSPOT / ":"")+(modelData.active?"ACTIVE":modelData.security)
                 interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown
                 onTriggered:pane.select(modelData)
             }
@@ -253,18 +253,19 @@ Item {
                     NetworkIpEditor{id:ip6;objectName:"networkProfileIpv6";width:parent.width;family:6;onEdited:{pane.touchedIp=Object.assign({},pane.touchedIp,{ipv6:true});pane.dirty=true} onRequiredChangedByUser:v=>pane.patch("ipv6Options","mayFail",!v);onRouteOptionsSaved:changes=>{for(const name of Object.keys(changes))pane.patch("ipv6Options",name,changes[name])}}
                     IpOptions{width:parent.width;group:"ipv6Options"}
                 }
-                NetworkHashText{visible:pane.selected?.type==="wifi"&&!pane.selected?.active;width:parent.width;text:"CONNECT ON ADAPTER";font.pixelSize:9;color:Colors.cyan}
+                NetworkHashText{visible:pane.selected?.accessPoint===true;width:parent.width;text:"START OR STOP IN HOTSPOT MODE";font.pixelSize:9;color:Colors.cyan}
+                NetworkHashText{visible:pane.selected?.type==="wifi"&&!pane.selected?.accessPoint&&!pane.selected?.active;width:parent.width;text:"CONNECT ON ADAPTER";font.pixelSize:9;color:Colors.cyan}
                 Repeater{
-                    model:pane.selected?.type==="wifi"&&!pane.selected?.active?pane.readyDevices:[]
+                    model:pane.selected?.type==="wifi"&&!pane.selected?.accessPoint&&!pane.selected?.active?pane.readyDevices:[]
                     ModeButton{required property var modelData;width:parent.width;height:27;textOnly:true;bordered:true;labelText:modelData.name+(modelData.active?" // CURRENTLY CONNECTED":"")
                         selected:pane.selectedDevice===modelData.path;onTriggered:{pane.selectedDevice=modelData.path;pane.confirmActivate=false}}
                 }
-                ModeButton{objectName:"networkProfileConnect";visible:pane.selected?.type==="wifi"&&!pane.selected?.active;width:parent.width;height:30;textOnly:true;bordered:true;
+                ModeButton{objectName:"networkProfileConnect";visible:pane.selected?.type==="wifi"&&!pane.selected?.accessPoint&&!pane.selected?.active;width:parent.width;height:30;textOnly:true;bordered:true;
                     labelText:pane.confirmActivate?"CONFIRM SWITCH TO THIS PROFILE":pane.activeTarget?.active?"SWITCH CONNECTION":"CONNECT SAVED PROFILE"
                     interactive:!!pane.activeTarget&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty;opacity:interactive?1:.45
                     onTriggered:if(pane.activeTarget.active&&!pane.confirmActivate)pane.confirmActivate=true;else pane.owner.activate(pane.selected,pane.selectedDevice)}
                 Row{
-                    width:parent.width;height:30;spacing:4;visible:pane.selected?.type==="wifi"&&pane.selected?.active===true
+                    width:parent.width;height:30;spacing:4;visible:pane.selected?.type==="wifi"&&!pane.selected?.accessPoint&&pane.selected?.active===true
                     NetworkConnectionSatelliteButton{
                         objectName:"networkProfileDisconnect";satelliteObjectName:"networkProfileDisconnectSatellite"
                         disconnecting:true;signalStrength:pane.selectedWifiSignal

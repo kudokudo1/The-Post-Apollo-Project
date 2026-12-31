@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Clock time status and guarded, one-shot chrony resync request.
 
-Never changes NTP enablement, timezone, RTC mode, persistent chrony config,
+Only the explicit NTP/zone actions change their respective OS settings.
+Never changes RTC mode, persistent chrony config,
 or display calibration. A resync is NOT a proof of accurate time.
 No shell=True, untrusted executable paths, or user-supplied commands.
 """
@@ -355,8 +356,146 @@ def set_timezone(zone):
                   timezone=zone)
 
 
+def login_identity():
+    """Only a real, unlocked, active local graphical logind session."""
+    import re, hashlib
+    session = os.environ.get("XDG_SESSION_ID", "")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", session):
+        return None
+    try:
+        proc = subprocess.run(["loginctl", "show-session", session,
+            "--property=Id", "--property=User", "--property=Type",
+            "--property=Class", "--property=Active", "--property=Remote",
+            "--property=LockedHint", "--property=State", "--property=TimestampMonotonic"],
+            capture_output=True, text=True, timeout=TIMEOUT, check=False)
+        if proc.returncode:
+            return None
+        props = dict(line.split("=", 1) for line in proc.stdout.splitlines() if "=" in line)
+        if not (props.get("Id") == session and props.get("User") == str(os.getuid())
+                and props.get("Type") in ("wayland", "x11") and props.get("Class") == "user"
+                and props.get("Active") == "yes" and props.get("Remote") == "no"
+                and props.get("LockedHint") == "no" and props.get("State") == "active"
+                and re.fullmatch(r"[1-9][0-9]*", props.get("TimestampMonotonic", ""))):
+            return None
+        with open("/proc/sys/kernel/random/boot_id", encoding="ascii") as f:
+            boot = f.read(64).strip()
+        if not re.fullmatch(r"[a-f0-9-]{36}", boot):
+            return None
+        return hashlib.sha256((boot+"|"+session+"|"+props["TimestampMonotonic"]).encode()).hexdigest()
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+
+
+def login_runtime_directory():
+    import stat
+    path = "/run/user/" + str(os.getuid())
+    info = os.lstat(path)
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise OSError("unsafe session runtime directory")
+    return path
+
+
+def claim_login(identity, phase):
+    """Atomic claim survives QML reload, Quickshell restart and concurrent instances."""
+    path = os.path.join(login_runtime_directory(), "post-apollo-time-login-"+identity+"-"+phase)
+    return os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+
+
+def finish_login_claim(fd, state):
+    with os.fdopen(fd, "w", encoding="ascii") as f:
+        f.write(state)
+
+
+def login_claim_status(identity, phase):
+    path = os.path.join(login_runtime_directory(), "post-apollo-time-login-"+identity+"-"+phase)
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, encoding="ascii") as f:
+        return f.read(64)
+
+
+def login_sync(enabled):
+    identity = login_identity()
+    if not identity:
+        return result("unavailable", "NO ACTIVE UNLOCKED LOCAL LOGIN // NO CORRECTION")
+    try:
+        fd = claim_login(identity, "startup")
+    except FileExistsError:
+        return result("handled", "LOGIN ALREADY HANDLED // NO REPEAT ON RELOAD")
+    except OSError:
+        return result("unavailable", "LOGIN RECEIPT UNAVAILABLE // NO CORRECTION")
+    if not enabled:
+        finish_login_claim(fd, "off")
+        return result("off", "LOGIN SYNC OFF // SETTING APPLIES NEXT LOGIN")
+    props = system_properties()
+    try:
+        service = subprocess.run(["systemctl", "is-active", "chronyd.service"],
+            capture_output=True, text=True, timeout=TIMEOUT, check=False)
+        state = service.stdout.strip()
+        if service.returncode == 0 and state == "active":
+            # Ordinary, nonprivileged command only. Never launch pkexec from
+            # this background process. Daemon normally corrects continuously.
+            if os.path.isfile(CHRONYC):
+                burst = subprocess.run([CHRONYC, "burst", "4/4"],
+                    capture_output=True, text=True, timeout=TIMEOUT, check=False)
+                if burst.returncode == 0:
+                    finish_login_claim(fd, "requested")
+                    return result("requested", "LOGIN CHRONY SAMPLES REQUESTED // VERIFYING")
+            if props.get("NTP") == "yes":
+                finish_login_claim(fd, "service")
+                return result("service-managed", "SYSTEM NTP ACTIVE // CHRONY MAINTAINS TIME")
+        elif state not in ("inactive", "failed"):
+            finish_login_claim(fd, "unknown")
+            return result("unavailable", "CHRONY STATE UNKNOWN // NO CORRECTION")
+        if not os.path.isfile(PKEXEC) or not any(os.path.isfile(p) for p in CHRONYD_PATHS):
+            finish_login_claim(fd, "unavailable")
+            return result("unavailable", "CHRONY OR POLKIT UNAVAILABLE // ENABLE SYSTEM NTP OR CHECK MANUALLY")
+        finish_login_claim(fd, "auth-required")
+        return result("auth-required", "LOGIN CORRECTION NEEDS VISIBLE AUTHORIZATION")
+    except (OSError, subprocess.TimeoutExpired):
+        finish_login_claim(fd, "unavailable")
+        return result("unavailable", "LOGIN CHRONY REQUEST UNAVAILABLE // CHECK MANUALLY")
+
+
+def login_resync():
+    """Foreground native auth path only; revalidate unlocked session and one-shot receipt."""
+    identity = login_identity()
+    if not identity:
+        return result("unavailable", "LOGIN NO LONGER ACTIVE / UNLOCKED // NO CORRECTION")
+    try:
+        if login_claim_status(identity, "startup") != "auth-required":
+            return result("unavailable", "NO LOGIN CORRECTION RECEIPT")
+        fd = claim_login(identity, "authorization")
+        finish_login_claim(fd, "consumed")
+    except OSError:
+        return result("unavailable", "LOGIN AUTHORIZATION ALREADY HANDLED // NO REPEAT")
+    return resync()
+
+
+def enable_system_ntp():
+    """Explicit UI action only. timedated owns service enablement and authorization."""
+    props = system_properties()
+    if props.get("NTP") == "yes":
+        return result("unchanged", "SYSTEM NTP ALREADY ENABLED")
+    try:
+        operation = subprocess.run(["timedatectl", "set-ntp", "true"],
+            capture_output=True, text=True, timeout=60, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return result("failed", "SYSTEM NTP ENABLEMENT UNAVAILABLE")
+    if operation.returncode:
+        return result("failed", "SYSTEM NTP ENABLEMENT REFUSED // CHECK POLKIT / SERVICE")
+    if system_properties().get("NTP") != "yes":
+        return result("failed", "SYSTEM NTP ENABLEMENT NOT VERIFIED")
+    return result("completed", "SYSTEM NTP ENABLED // WAITING FOR DAEMON REFERENCE")
+
+
 def main():
-    if len(sys.argv) < 2 or (sys.argv[1] == "set-timezone" and len(sys.argv) != 3) or (sys.argv[1] != "set-timezone" and (len(sys.argv) != 2 or sys.argv[1] not in ("status", "resync", "diagnose", "measure"))):
+    if len(sys.argv) == 3 and sys.argv[1] == "login-sync" and sys.argv[2] in ("on", "off"):
+        data = login_sync(sys.argv[2] == "on")
+    elif sys.argv[1:] == ["login-resync"]:
+        data = login_resync()
+    elif sys.argv[1:] == ["enable-ntp"]:
+        data = enable_system_ntp()
+    elif len(sys.argv) < 2 or (sys.argv[1] == "set-timezone" and len(sys.argv) != 3) or (sys.argv[1] != "set-timezone" and (len(sys.argv) != 2 or sys.argv[1] not in ("status", "resync", "diagnose", "measure"))):
         data = result("invalid", "EXPECTED STATUS OR RESYNC")
     elif sys.argv[1] == "status":
         data = status()

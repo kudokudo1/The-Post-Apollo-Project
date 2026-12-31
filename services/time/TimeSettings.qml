@@ -62,6 +62,95 @@ Scope {
         autoCheckStorageState === "ready" || autoCheckStorageState === "empty"
         || autoCheckStorageState === "saving"
 
+    // Independent, opt-in system correction on a real graphical login.
+    // The runtime claim is held by TimeHostControl, not a QML reload flag.
+    readonly property string loginSyncPath: Quickshell.dataDir + "/time-login-sync-v1.json"
+    property bool loginSyncEnabled: false
+    property bool loginSyncReady: false
+    property bool loginSyncPendingSave: false
+    property bool loginSyncTarget: false
+    property bool loginSyncStartupHandled: false
+    property bool loginSyncStartupComplete: false
+    property string loginSyncReceivedStatus: ""
+    property bool loginSyncOutputSeen: false
+    property bool loginSyncExitSeen: false
+    property bool loginSyncExitOk: false
+    readonly property bool ntpWorking: ntpProcess.running
+    property string loginSyncMessage: "LOGIN SYNC OFF"
+    property bool loginSyncAuth: false
+        property bool ntpAuthPending: false
+    property bool ntpConfirmRequired: false
+    property string ntpMessage: ""
+    readonly property bool loginSyncCanEdit: loginSyncReady && !loginSyncPendingSave
+    function setLoginSync(enabled) {
+        if (!loginSyncCanEdit || typeof enabled !== "boolean") return;
+        ntpMessage = "";
+        loginSyncTarget = enabled;
+        loginSyncPendingSave = true;
+        loginSyncFile.setText(JSON.stringify({version:1, enabled:enabled}) + "\n");
+    }
+    function startLoginSync() {
+        if (loginSyncStartupHandled || !loginSyncReady) return;
+        loginSyncStartupHandled = true;
+        loginSyncMessage = loginSyncEnabled ? "CHECKING LOGIN SYNC..." : "LOGIN SYNC OFF";
+        loginSyncProcess.exec(["python3","-B","-I",
+            Quickshell.shellPath("services/time/TimeHostControl.py"),
+            "login-sync",loginSyncEnabled ? "on" : "off"]);
+    }
+    function completeLoginProcess() {
+        if (!loginSyncOutputSeen || !loginSyncExitSeen || loginSyncStartupComplete) return;
+        loginSyncStartupComplete=true;
+        if (!loginSyncExitOk) loginSyncMessage="LOGIN CHECK FAILED";
+        else if (loginSyncReceivedStatus==="auth-required") admitLoginAuthorization();
+        else if (["requested","service-managed"].includes(loginSyncReceivedStatus)) {
+            refreshHostStatus();
+            checkTimeAccuracy();
+        }
+        completeLoginStartup();
+    }
+    function completeLoginStartup() {
+        loginSyncStartupComplete=true;
+        if (autoCheckReloadHandled) {
+            maybeAutoCheckTime("reload");
+            maybeAutoCheckTime();
+        }
+    }
+    function admitLoginAuthorization() {
+        if (!loginSyncEnabled || referenceChecking || externalSystemAuthBusy || authSessionActive
+                || resyncProcess.running || resyncAuthPending || resyncConfirmRequired) {
+            loginSyncMessage = "LOGIN AUTH BUSY // USE RESYNC OR ENABLE SYSTEM NTP";
+            return;
+        }
+        loginSyncAuth = true;
+        resyncConfirmRequired = true;
+        requestResync();
+    }
+    function prepareEnableNtp() {
+        if (referenceChecking || externalSystemAuthBusy || authSessionActive || hostInfo.ntpEnabled !== "no") return;
+        ntpConfirmRequired = true;
+        ntpMessage = "CONFIRM ENABLE SYSTEM NTP";
+    }
+    function cancelEnableNtp() { ntpConfirmRequired = false; ntpMessage = "NTP CHANGE CANCELLED"; }
+    function requestEnableNtp() {
+        if (!ntpConfirmRequired || referenceChecking || externalSystemAuthBusy || authSessionActive
+                || hostInfo.ntpEnabled !== "no") return;
+        ntpConfirmRequired = false;
+        authSessionActive = true;
+        authFlowStage = "WAITING FOR AUTHENTICATION REQUEST";
+        authActionId = "";
+        ntpAuthPending = true;
+        ntpMessage = "PREPARING SYSTEM NTP AUTHORIZATION...";
+        authRegistrationFallback.restart();
+    }
+    function launchNtpAfterAgentReady(nativeRegistered) {
+        if (!ntpAuthPending || ntpProcess.running || !authSessionActive) return;
+        authRegistrationFallback.stop();
+        ntpAuthPending = false;
+        ntpMessage = "AUTHENTICATE TO ENABLE SYSTEM NTP...";
+        ntpProcess.exec(["python3","-B","-I",
+            Quickshell.shellPath("services/time/TimeHostControl.py"),"enable-ntp"]);
+    }
+
     readonly property int displayOffsetMs:
         queuedDocument !== null ? Number(queuedDocument.displayOffsetMs)
         : pendingDocument !== null ? Number(pendingDocument.displayOffsetMs)
@@ -201,7 +290,7 @@ Scope {
     }
 
     function checkTimeAccuracy() {
-        if (referenceChecking || authSessionActive)
+        if (referenceChecking || authSessionActive || !loginSyncStartupComplete)
             return false;
         referenceChecking = true;
         referenceStatus = "checking";
@@ -547,6 +636,7 @@ Scope {
         if (externalSystemAuthBusy || resyncProcess.running || authSessionActive || resyncAuthPending
                 || resyncStatus === "working")
             return;
+        loginSyncAuth = false;
         resyncConfirmRequired = true;
         resyncStatus = "confirm";
         resyncMessage = "CONFIRM ONE-SHOT HOST TIME CORRECTION BELOW";
@@ -590,6 +680,13 @@ Scope {
         if (!resyncAuthPending || resyncProcess.running)
             return;
         authRegistrationFallback.stop();
+        if (loginSyncAuth && nativeRegistered !== true) {
+            loginSyncAuth = false; resyncAuthPending = false; authSessionActive = false;
+            resyncStatus = "unavailable";
+            loginSyncMessage = "LOGIN AUTH WINDOW UNAVAILABLE // ENABLE SYSTEM NTP OR RESYNC MANUALLY";
+            resyncMessage = loginSyncMessage;
+            return;
+        }
         resyncAuthPath = nativeRegistered === true
             ? "NATIVE POLKIT AGENT REGISTERED"
             : "EXISTING SESSION AGENT FALLBACK (UNVERIFIED)";
@@ -601,7 +698,7 @@ Scope {
         resyncMessage = "AUTHENTICATE TO REQUEST ONE-SHOT TIME CORRECTION...";
         resyncProcess.exec([
             "python3", "-B", "-I",
-            Quickshell.shellPath("services/time/TimeHostControl.py"), "resync"
+            Quickshell.shellPath("services/time/TimeHostControl.py"), loginSyncAuth ? "login-resync" : "resync"
         ]);
     }
 
@@ -616,6 +713,7 @@ Scope {
         onTriggered: {
             timeSettings.launchResyncAfterAgentReady(false);
             timeSettings.launchTimezoneAfterAgentReady(false);
+            timeSettings.launchNtpAfterAgentReady(false);
         }
     }
 
@@ -800,6 +898,74 @@ Scope {
             timeSettings.worldFavoriteState = "error";
             timeSettings.worldFavoriteError = "FAVORITES_SAVE_FAILED";
             timeSettings.worldFavoriteMessage = "FAVORITES NOT SAVED // CHECK STORAGE";
+        }
+    }
+
+    FileView {
+        id: loginSyncFile
+        path: timeSettings.loginSyncPath
+        atomicWrites: true
+        blockWrites: false
+        watchChanges: false
+        printErrors: false
+        onLoaded: {
+            if (timeSettings.loginSyncPendingSave) return;
+            try {
+                const doc=JSON.parse(loginSyncFile.text());
+                if (doc.version !== 1 || typeof doc.enabled !== "boolean") throw Error("invalid");
+                timeSettings.loginSyncEnabled=doc.enabled;
+                timeSettings.loginSyncReady=true;
+                Qt.callLater(timeSettings.startLoginSync);
+            } catch (e) { timeSettings.loginSyncMessage="LOGIN SYNC SETTINGS INVALID"; timeSettings.completeLoginStartup(); }
+        }
+        onLoadFailed: function(error) {
+            if (error === FileViewError.FileNotFound) {
+                timeSettings.loginSyncReady=true;
+                Qt.callLater(timeSettings.startLoginSync);
+            } else { timeSettings.loginSyncMessage="LOGIN SYNC SETTINGS UNAVAILABLE"; timeSettings.completeLoginStartup(); }
+        }
+        onSaved: {
+            if (!timeSettings.loginSyncPendingSave) return;
+            timeSettings.loginSyncPendingSave=false;
+            timeSettings.loginSyncEnabled=timeSettings.loginSyncTarget;
+            timeSettings.loginSyncMessage=timeSettings.loginSyncEnabled ? "LOGIN SYNC ON // NEXT LOGIN" : "LOGIN SYNC OFF";
+        }
+        onSaveFailed: {
+            timeSettings.loginSyncPendingSave=false;
+            timeSettings.loginSyncMessage="LOGIN SYNC SETTING NOT SAVED";
+        }
+    }
+    Process {
+        id: loginSyncProcess
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const output=JSON.parse(this.text);
+                    timeSettings.loginSyncMessage=String(output.message || "LOGIN RESULT UNAVAILABLE");
+                    timeSettings.loginSyncReceivedStatus=String(output.status || "");
+                } catch(e) { timeSettings.loginSyncMessage="LOGIN RESPONSE INVALID"; }
+                timeSettings.loginSyncOutputSeen=true;
+                timeSettings.completeLoginProcess();
+            }
+        }
+        onExited: function(code, status) {
+            timeSettings.loginSyncExitOk=code===0;
+            timeSettings.loginSyncExitSeen=true;
+            timeSettings.completeLoginProcess();
+        }
+    }
+    Process {
+        id: ntpProcess
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { timeSettings.ntpMessage=String(JSON.parse(this.text).message || "NTP RESULT UNAVAILABLE"); }
+                catch(e) { timeSettings.ntpMessage="NTP RESPONSE INVALID"; }
+            }
+        }
+        onExited: function(code, status) {
+            timeSettings.authSessionActive=false;
+            if (code!==0) timeSettings.ntpMessage="NTP ENABLE PROCESS FAILED";
+            timeSettings.refreshHostStatus();
         }
     }
 
@@ -1036,6 +1202,7 @@ Scope {
                         String(value.message || "NO RESYNC RESULT");
                     timeSettings.resyncErrorCode =
                         String(value.errorCode || "");
+                    if (timeSettings.loginSyncAuth) timeSettings.loginSyncMessage = timeSettings.resyncMessage;
                     timeSettings.postResyncVerificationPending =
                         value.status === "completed"
                         || value.status === "requested";
@@ -1059,6 +1226,7 @@ Scope {
                 timeSettings.postResyncVerificationPending = false;
                 timeSettings.resyncStatus = "failed";
                 timeSettings.resyncMessage = "RESYNC PROCESS FAILED";
+                if (timeSettings.loginSyncAuth) timeSettings.loginSyncMessage = timeSettings.resyncMessage;
             }
             // Collector/exited callbacks may arrive in either order. A single
             // pending flag ensures both completed and requested paths get

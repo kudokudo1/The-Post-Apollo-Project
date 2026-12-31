@@ -7,6 +7,8 @@ on:
       - 'components/SystemResourceRecipe.js'
       - 'widgets/CpuPlusW.qml'
       - 'components/SystemNotificationDeck.qml'
+      - 'components/TextHashInkMask.qml'
+      - 'components/VisualLanguage.qml'
       - 'components/qmldir'
       - 'modules/Notifications.qml'
       - 'widgets/notifications/NotificationsHubW.qml'
@@ -14,11 +16,15 @@ on:
       - 'tests/cpuplus_system_target_native.py'
       - 'tests/notifications/test_system_notification_semantics.cjs'
       - 'tests/fixtures/SystemNotificationDeckNative.qml'
+      - 'tests/notifications/test_system_report_hash_pixels.py'
       - '.github/workflows/system-notification-deck-native.yml'
 permissions:
   contents: read
 jobs:
   native:
+    strategy:
+      matrix:
+        renderer: [software, rhi]
     runs-on: ubuntu-latest
     container: fedora:44
     timeout-minutes: 6
@@ -55,8 +61,14 @@ jobs:
             sleep .25
           done
           [ -n "$socket" ] || { cat "$work/sway.log"; exit 1; }
-          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 65s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/native.log"
+          if [ "${{ matrix.renderer }}" = rhi ]; then
+            render=(QSG_RHI_BACKEND=opengl PA_SYSTEM_HASH_RHI=1)
+          else
+            render=(QT_QUICK_BACKEND=software PA_SYSTEM_HASH_RHI=0)
+          fi
+          env "${render[@]}" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$work/out" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" QT_QPA_PLATFORM=wayland LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 65s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/native.log"
           grep -q SYSTEM_DECK_NATIVE_PASS "$work/native.log"
           test -s "$work/out/system-popup.png"
           test -s "$work/out/system-hub-wide.png"
           test -s "$work/out/system-hub-compact.png"
+          python3 tests/notifications/test_system_report_hash_pixels.py "$work/out" "${{ matrix.renderer }}"

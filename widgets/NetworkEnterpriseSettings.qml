@@ -110,7 +110,7 @@ Column {
         if(needsConfirmation&&!confirmed){confirmed=true;return;}
         if(owner.applyEnterprise(profile,d)){clearSecrets();notice="SECURITY CHANGE SUBMITTED // AWAITING EXACT PROFILE READBACK";}
     }
-    GohuText {width:parent.width;visible:!root.supported;text:root.e?.reason||"802.1X editing is not supported for this profile. Existing settings are preserved.";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap;textFormat:Text.PlainText}
+    NetworkHashText {width:parent.width;visible:!root.supported;text:root.e?.reason||"802.1X editing is not supported for this profile. Existing settings are preserved.";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap;textFormat:Text.PlainText}
     Toggle {objectName:"networkEnterpriseMaster";width:parent.width;caption:"Use 802.1X security for this connection";checked:root.wanted;enabled:root.ready;onTriggered:{root.wanted=!root.wanted;root.clearSecrets();root.change()}}
     Column {
         width:parent.width;visible:root.wanted;spacing:5
@@ -131,7 +131,7 @@ Column {
     Choice {objectName:"networkEnterpriseReplacement";width:parent.width;visible:!root.wanted&&root.originalEnabled&&root.wifi;caption:"REPLACEMENT WI-FI SECURITY";rows:[{id:"",label:"Select security"},{id:"open",label:"Open (no security)"},{id:"owe",label:"Enhanced open (OWE)"},{id:"wpa-psk",label:"WPA Personal"},{id:"sae",label:"WPA3 Personal"}];value:root.replacement;onChosen:v=>{root.replacement=v;root.clearSecrets();root.change()}}
     Field {id:password;objectName:"networkEnterprisePassword";width:parent.width;visible:(root.wanted&&root.method!==""&&root.method!=="tls")||(!root.wanted&&["wpa-psk","sae"].includes(root.replacement));caption:root.wanted&&root.sameMethod?"NEW PASSWORD (BLANK KEEPS SAVED)":"PASSWORD";secret:true;maxLength:1024}
     Toggle {objectName:"networkEnterpriseShowPassword";width:parent.width;visible:password.visible||keyPassword.visible;caption:"Show Password";checked:root.reveal;onTriggered:root.reveal=!root.reveal}
-    GohuText {width:parent.width;visible:root.otherDraftDirty||root.confirmed||root.dirty;text:root.otherDraftDirty?"Save other profile changes first.":root.confirmed?(root.wanted?"Confirm replacement of this Wi-Fi profile's current security.":"Confirm removing 802.1X security from this exact profile."):root.notice||"Security changes apply only when explicitly saved. No existing password is displayed.";font.pixelSize:10;color:root.confirmed?Colors.yellow:Colors.cyan;wrapMode:Text.Wrap}
+    NetworkHashText {width:parent.width;visible:root.otherDraftDirty||root.confirmed||root.dirty;text:root.otherDraftDirty?"Save other profile changes first.":root.confirmed?(root.wanted?"Confirm replacement of this Wi-Fi profile's current security.":"Confirm removing 802.1X security from this exact profile."):root.notice||"Security changes apply only when explicitly saved. No existing password is displayed.";font.pixelSize:10;color:root.confirmed?Colors.yellow:Colors.cyan;wrapMode:Text.Wrap}
     ModeButton {objectName:"networkEnterpriseSave";width:parent.width;height:30;textOnly:true;bordered:true;visible:root.supported;labelText:root.confirmed?"CONFIRM SECURITY CHANGE":"SAVE 802.1X SECURITY";interactive:root.request()!==null;opacity:interactive?1:.45;onTriggered:root.save()}
     ModeButton {objectName:"networkEnterpriseDiscard";width:parent.width;height:27;textOnly:true;bordered:true;visible:root.dirty;labelText:"DISCARD SECURITY DRAFT";interactive:!root.owner.busy;onTriggered:root.reset()}
     component Toggle:ModeButton {
@@ -146,7 +146,7 @@ Column {
         property string value:""
         signal chosen(string value)
         spacing:2
-        GohuText{width:parent.width;text:c.caption;font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
+        NetworkHashText{width:parent.width;text:c.caption;font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
         SoulCanvasCombo{objectName:c.objectName+"Combo";width:parent.width;height:27;implicitWidth:parent.width;model:c.rows;textRole:"label";enabled:root.ready;currentIndex:c.rows.findIndex(r=>r.id===c.value);onActivated:i=>c.chosen(c.rows[i].id)}
     }
     component Field:Column {
@@ -157,7 +157,7 @@ Column {
         property string fileKind:""
         property int maxLength:1024
         spacing:2
-        GohuText{width:parent.width;text:f.caption;font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
+        NetworkHashText{width:parent.width;text:f.caption;font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
         Row{width:parent.width;height:28;spacing:3
         Rectangle{width:parent.width-(f.fileKind?choose.width+3:0);height:28;color:Colors.black;border.width:1;border.color:input.activeFocus?Colors.magenta:Colors.rose
             TextInput{id:input;objectName:f.objectName+"Input";anchors.fill:parent;anchors.margins:4;clip:true;color:Colors.white;font.pixelSize:11;enabled:root.ready;selectByMouse:!f.secret;maximumLength:f.maxLength;echoMode:f.secret&&!root.reveal?TextInput.Password:TextInput.Normal;inputMethodHints:f.secret?Qt.ImhHiddenText|Qt.ImhSensitiveData|Qt.ImhNoPredictiveText:Qt.ImhNone;Accessible.name:f.caption;onTextEdited:root.change()}

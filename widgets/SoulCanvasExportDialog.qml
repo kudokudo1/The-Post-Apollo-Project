@@ -18,8 +18,8 @@ Item{
             id:body;width:view.width;spacing:5
             Row{
                 width:parent.width;height:25
-                GohuText{width:parent.width-54;height:parent.height;verticalAlignment:Text.AlignVCenter;text:"EXPORT CANVAS";color:Colors.yellow;font.pixelSize:11}
-                ModeButton{objectName:"soulExportBack";width:54;height:parent.height;textOnly:true;labelText:"BACK";onTriggered:root.closeRequested()}
+                GohuText{width:parent.width-exitButton.width;height:parent.height;verticalAlignment:Text.AlignVCenter;text:"EXPORT CANVAS";color:Colors.yellow;font.pixelSize:11}
+                CrossCloseButton{id:exitButton;objectName:"soulExportBack";height:parent.height;width:height*17/16;activeFocusOnTab:true;keyboardSelected:activeFocus;onCloseRequested:root.closeRequested();Keys.onReturnPressed:e=>{root.closeRequested();e.accepted=true};Keys.onSpacePressed:e=>{root.closeRequested();e.accepted=true}}
             }
             GohuText{width:parent.width;text:doc.label(doc.selectedId)+" // "+doc.boardWidth(doc.selectedBoard)+" × "+doc.boardHeight(doc.selectedBoard)+" px";color:Colors.white;font.pixelSize:10;wrapMode:Text.Wrap}
             ModeButton{objectName:"soulExportPrintTiff";width:parent.width;height:30;visible:root.printCanvas&&!!root.archive;textOnly:true;labelText:doc.printComposite(doc.selectedBoard)?.cmyk?.version>=2?"EXPORT CMYK + ALPHA TIFF":"EXPORT SEPARATED CMYK TIFF";enabled:visible&&!root.archive.busy;onTriggered:root.archive.exportPrint()}

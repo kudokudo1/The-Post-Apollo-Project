@@ -11,6 +11,8 @@ on:
       - 'tests/fixtures/SoulSnapOffpageNative.qml'
       - 'tests/fixtures/SoulCurvilinearSnapNative.qml'
       - 'tests/fixtures/SoulVanishingSnapNative.qml'
+      - 'tests/fixtures/SoulPerspective3dNative.qml'
+      - 'tests/components/verify_soul_perspective3d_pixels.py'
       - 'tests/components/verify_soul_vanishing_pixels.py'
       - 'tests/components/verify_soul_curvilinear_pixels.py'
       - 'tests/components/verify_soul_snap_offpage_pixels.py'
@@ -73,7 +75,7 @@ jobs:
           from pathlib import Path
           import json,sys
           a=json.loads(Path(sys.argv[1]).read_text())
-          assert a["version"]==6 and a["panePlacements"]["upper-2"]==[] and a["paneModes"]["3"]==1
+          assert a["version"]==6 and a["panePlacements"]["upper-2"]==[3] and a["paneModes"]["3"]==2
           assert "back" not in [tool for rail in a["placements"].values() for tool in rail]
           assert "artwork" not in a and "hotkeys" not in a and "document" not in a
           PY
@@ -131,3 +133,10 @@ jobs:
             grep -q "SOUL_VANISHING_PASS $phase" "$work/snap-vanish-$phase"
           done
           python3 tests/components/verify_soul_vanishing_pixels.py "$PWD/soul-layout-preferences-previews"
+          mkdir -p "$work/snap-3d-data" "$work/snap-3d-config" "$work/snap-3d-cache"
+          cp tests/fixtures/SoulPerspective3dNative.qml "$fixture"
+          for phase in write read; do
+            env SOUL_SNAP_PHASE="$phase" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/snap-3d-data" XDG_CONFIG_HOME="$work/snap-3d-config" XDG_CACHE_HOME="$work/snap-3d-cache" PA_MANIFEST_OUT="$PWD/soul-layout-preferences-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/snap-3d-$phase"
+            grep -q "SOUL_PERSPECTIVE3D_PASS $phase" "$work/snap-3d-$phase"
+          done
+          python3 tests/components/verify_soul_perspective3d_pixels.py "$PWD/soul-layout-preferences-previews"

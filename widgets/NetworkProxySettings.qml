@@ -129,25 +129,25 @@ Column {
     }
     Component.onCompleted:{ready=true;reset()}
     Component.onDestruction:{if(picker.running)picker.running=false;pickerOutput="";lastAccepted="";}
-    GohuText{width:parent.width;visible:!root.supported;text:"PROXY METHOD NOT SUPPORTED HERE // EXISTING SETTINGS PRESERVED";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
-    GohuText{width:parent.width;text:"PROXY METHOD";font.pixelSize:9;color:Colors.cyan}
+    NetworkHashText{width:parent.width;visible:!root.supported;text:"PROXY METHOD NOT SUPPORTED HERE // EXISTING SETTINGS PRESERVED";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
+    NetworkHashText{width:parent.width;text:"PROXY METHOD";font.pixelSize:9;color:Colors.cyan}
     SoulCanvasCombo{objectName:"networkProfileProxyMethodCombo";width:parent.width;height:27;implicitWidth:parent.width;model:[{id:0,label:"None"},{id:1,label:"Automatic (PAC)"}];textRole:"label";enabled:root.supported;currentIndex:root.method===1?1:root.method===0?0:-1;onActivated:i=>root.selectMethod(i===1?1:0)}
     Column{width:parent.width;spacing:3;visible:root.confirmDisable
-        GohuText{width:parent.width;text:"Disabling proxy clears saved PAC URL and script. Confirm the local draft change; Save is still required.";font.pixelSize:10;color:Colors.yellow;wrapMode:Text.Wrap}
+        NetworkHashText{width:parent.width;text:"Disabling proxy clears saved PAC URL and script. Confirm the local draft change; Save is still required.";font.pixelSize:10;color:Colors.yellow;wrapMode:Text.Wrap}
         Row{width:parent.width;height:28;spacing:4
             ModeButton{objectName:"networkProxyDisableCancel";width:(parent.width-4)/2;height:28;textOnly:true;bordered:true;labelText:"CANCEL";onTriggered:root.confirmDisable=false}
             ModeButton{objectName:"networkProxyDisableConfirm";width:(parent.width-4)/2;height:28;textOnly:true;bordered:true;labelText:"CLEAR PAC / NONE";onTriggered:root.clearForNone()}
         }
     }
     ModeButton{objectName:"networkProfileProxyBrowser";width:parent.width;height:28;textOnly:true;bordered:true;selected:root.option("browserOnly",false)===true;labelText:(selected?"[✓] ":"[ ] ")+"Browser only";interactive:root.supported;opacity:interactive?1:.45;onTriggered:root.patch({browserOnly:!selected})}
-    GohuText{width:parent.width;text:"PAC URL (HTTP / HTTPS)";font.pixelSize:9;color:Colors.cyan}
+    NetworkHashText{width:parent.width;text:"PAC URL (HTTP / HTTPS)";font.pixelSize:9;color:Colors.cyan}
     ModeButton{objectName:"networkPacReplaceUrl";visible:root.supported&&!root.urlEditable;width:parent.width;height:27;textOnly:true;bordered:true;labelText:"REPLACE UNDISPLAYABLE SAVED URL";onTriggered:{root.urlReplace=true;url.forceActiveFocus()}}
     Rectangle{width:parent.width;height:28;color:Colors.black;border.width:1;border.color:url.activeFocus?Colors.magenta:Colors.rose
         TextInput{id:url;objectName:"networkProfilePacUrlInput";anchors.fill:parent;anchors.margins:4;color:Colors.white;font.pixelSize:11;clip:true;maximumLength:1024;selectByMouse:true;enabled:root.urlEditable;Accessible.name:"PAC URL";onTextEdited:root.editUrl(text)}
     }
-    GohuText{width:parent.width;visible:root.method===0&&root.supported;text:"Typing a URL or script selects Automatic in the draft.";font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
+    NetworkHashText{width:parent.width;visible:root.method===0&&root.supported;text:"Typing a URL or script selects Automatic in the draft.";font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
     Row{width:parent.width;height:28;spacing:4
-        GohuText{width:Math.max(0,parent.width-importButton.width-4);height:parent.height;text:"PAC SCRIPT";font.pixelSize:10;color:Colors.cyan;verticalAlignment:Text.AlignVCenter}
+        NetworkHashText{width:Math.max(0,parent.width-importButton.width-4);height:parent.height;text:"PAC SCRIPT";font.pixelSize:10;color:Colors.cyan;verticalAlignment:Text.AlignVCenter}
         ModeButton{id:importButton;objectName:"networkPacImport";width:Math.min(170,parent.width*.63);height:parent.height;textOnly:true;bordered:true;labelText:root.pickerPending?"CHOOSING…":"IMPORT SCRIPT FROM FILE";labelFontSize:9;interactive:root.scriptEditable&&!root.pickerPending&&!root.owner.busy;opacity:interactive?1:.45;onTriggered:root.requestImport()}
     }
     ModeButton{objectName:"networkPacReplaceScript";visible:root.supported&&!root.scriptEditable;width:parent.width;height:27;textOnly:true;bordered:true;labelText:"REPLACE UNAVAILABLE SAVED SCRIPT";onTriggered:{root.scriptReplace=true;root.applyText("");script.forceActiveFocus();}}
@@ -162,5 +162,5 @@ Column {
         }
         NeonScrollBar{id:bar;flickable:sourceView;geometryHost:parent;visible:sourceView.contentHeight>sourceView.height;barAreaWidth:8;barHandleWidth:5;railWidth:2;railColor:Colors.cyan;handleColor:Colors.rose}
     }
-    GohuText{width:parent.width;text:!root.valid?"PAC draft needs a valid HTTP(S) URL and FindProxyForURL in nonempty script.":(root.notice||"TEXT ONLY // 1 MiB UTF-8 MAX // SAVE EXPLICITLY");font.pixelSize:9;color:root.valid?Colors.cyan:Colors.yellow;wrapMode:Text.Wrap;textFormat:Text.PlainText}
+    NetworkHashText{width:parent.width;text:!root.valid?"PAC draft needs a valid HTTP(S) URL and FindProxyForURL in nonempty script.":(root.notice||"TEXT ONLY // 1 MiB UTF-8 MAX // SAVE EXPLICITLY");font.pixelSize:9;color:root.valid?Colors.cyan:Colors.yellow;wrapMode:Text.Wrap;textFormat:Text.PlainText}
 }

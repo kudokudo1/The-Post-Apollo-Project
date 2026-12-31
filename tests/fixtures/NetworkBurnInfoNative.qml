@@ -30,7 +30,7 @@ ShellRoot{
     QtObject{
         id:transport
         function submit(r,done){
-            if(r.action==="list"){h.reads++;done({ok:true,owner:":1.23",profiles:h.records,devices:[]});return;}
+            if(r.action==="list"){h.reads++;done({ok:true,owner:":1.23",profiles:h.records.map(r=>Object.assign({autoconnect:true,priority:0,ipv4:{editable:true,method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false},ipv6:{editable:true,method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false}},r)),devices:[]});return;}
             const exact=h.records.find(x=>x.id===r.id&&x.path===r.path&&x.version===r.version&&x.owner===r.owner&&!x.active);
             if(r.action==="delete"&&r.confirmed&&exact){
                 h.deletes=h.deletes.concat([r.id]);h.records=h.records.filter(x=>x.id!==r.id);
@@ -46,7 +46,7 @@ ShellRoot{
     function get(n){return find(network.contentItem,n)}
     function click(i){return !!i&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0)}
     function check(ok,why){if(!ok){console.error("NETWORK_INFO_BURN_FAIL",stage,why);Qt.exit(1)}return ok}
-    function reveal(i){const list=get("networkDeviceList");if(!i||!list)return false;const pt=i.mapToItem(list.contentItem,0,0);list.contentY=Math.max(list.originY,Math.min(list.originY+Math.max(0,list.contentHeight-list.height),pt.y-list.height/2));return true}
+    function reveal(i){const list=get("networkProfileEditor")??get("networkDeviceList");if(!i||!list)return false;const pt=i.mapToItem(list.contentItem,0,0);list.contentY=Math.max(list.originY,Math.min(list.originY+Math.max(0,list.contentHeight-list.height),pt.y-list.height/2));return true}
     Timer{interval:200;repeat:true;running:true;onTriggered:{
         if(++h.ticks>120){h.check(false,"timeout");return;}
         const face0=get("networkDeviceSelect_0"),face1=get("networkDeviceSelect_1"),burn0=get("networkDeviceBurn_0"),burn1=get("networkDeviceBurn_1");
@@ -60,8 +60,9 @@ ShellRoot{
         if(h.stage===3){const choice=get("networkBurnProfile_1"),confirm=get("networkBurnConfirm");if(!choice||!confirm)return;
             if(!h.check(!confirm.available&&network.burnCandidates.length===2&&!network.burnCandidates.some(r=>r.id===h.b),"two exact candidates only; no SSID guess or automatic delete"))return;
             h.reveal(choice);h.stage++;return;}
-        if(h.stage===4){const selected=h.click(get("networkBurnProfile_1"));if(!h.check(selected&&network.burnCandidate?.id===h.a2&&get("networkBurnConfirm").available,"select exact second profile"))return;h.reveal(get("networkBurnConfirm"));h.stage++;return;}
-        if(h.stage===5){if(!h.check(h.click(get("networkBurnConfirm"))&&h.deletes.length===1&&h.deletes[0]===h.a2&&h.records.some(r=>r.id===h.a)&&h.records.some(r=>r.id===h.b)&&source.wifiObservedNetworks.includes(one),"confirm forget exact profile only; observed physical network remains"))return;h.stage++;return;}
+        if(h.stage===4){const selected=h.click(get("networkBurnProfile_1"));if(!h.check(selected&&network.burnCandidate?.id===h.a2&&get("networkBurnConfirm").available,"select exact second profile"))return;h.reveal(burn0);h.stage++;return;}
+        if(h.stage===5){if(!h.check(h.click(burn0)&&h.deletes.length===0,"rapid early review click cannot commit"))return;h.stage=51;return;}
+        if(h.stage===51){if(Date.now()-network.burnArmedAt<400)return;if(!h.check(h.click(burn0)&&h.deletes.length===1&&h.deletes[0]===h.a2&&h.records.some(r=>r.id===h.a)&&h.records.some(r=>r.id===h.b)&&source.wifiObservedNetworks.includes(one),"confirm forget exact profile only; observed physical network remains"))return;h.stage=6;return;}
         if(h.stage===6){if(!burn1)return;h.reveal(burn1);h.stage++;return;}
         if(h.stage===7){if(!h.check(h.click(burn1)&&h.reads===2&&network.burnCandidate?.id===h.b,"active row exact burn review"))return;h.stage++;return;}
         if(h.stage===8){const confirm=get("networkBurnConfirm");if(!confirm)return;
@@ -71,6 +72,16 @@ ShellRoot{
         if(h.stage===10){if(!h.check(h.click(get("networkBurnRefresh"))&&h.reads===3&&network.burnCandidate?.version==="6"&&get("networkBurnConfirm").available,"fresh inactive receipt after disconnect"))return;h.reveal(get("networkBurnConfirm"));h.stage++;return;}
         if(h.stage===11){if(!h.check(h.click(get("networkBurnConfirm"))&&h.deletes.length===2&&h.deletes[1]===h.b&&h.connectionCalls===1&&h.records.length===1,"only intended previously active B removed after explicit disconnect and review"))return;h.stage++;return;}
         if(h.stage===12){const u=get("networkDeviceBurn_2");if(!u)return;h.reveal(u);h.stage++;return;}
-        if(h.stage===13){const u=get("networkDeviceBurn_2");if(!h.check(u&&!u.available&&h.click(u)&&h.reads===3&&h.deletes.length===2,"unsaved nearby network cannot burn, no fake disappearance"))return;console.info("NETWORK_INFO_BURN_PASS");Qt.quit();}
+        if(h.stage===13){const u=get("networkDeviceBurn_2");if(!h.check(u&&!u.available&&h.click(u)&&h.reads===3&&h.deletes.length===2,"unsaved nearby network cannot burn, no fake disappearance"))return;h.reveal(face0);h.stage++;return;}
+        if(h.stage===14){if(!h.check(pointer.mouseDoubleClickSequence(face0,15,15,Qt.LeftButton,Qt.NoModifier,0),"real native double click"))return;h.stage++;return;}
+        if(h.stage===15){if(!h.check(network.savedProfilesMode&&network.profileContext&&network.profileContext.ids.includes(h.a)&&!network.infoRecord&&h.connectionCalls===1&&h.deletes.length===2,"double click exact saved profile opens gear, no connection mutation or inline information"))return;
+            const tab=get("networkProfileTab_security");if(!tab)return;if(!h.check(tab.labelText==="802.1X","renamed real gear security tab"))return;h.reveal(get("networkProfileDelete"));h.stage++;return;}
+        if(h.stage===16){const del=get("networkProfileDelete");if(!h.check(del&&del.showLabel===false&&h.click(del)&&h.deletes.length===2&&del.selected,"gear flame first click arms exact profile"))return;h.reveal(get("networkProfileDeleteCancel"));h.stage++;return;}
+        if(h.stage===17){h.reveal(get("networkProfileDeleteCancel"));h.stage=171;return;}
+        if(h.stage===171){if(!h.check(h.click(get("networkProfileDeleteCancel"))&&!get("networkProfileDelete").selected&&h.deletes.length===2,"Cancel disarms without deletion"))return;h.reveal(get("networkProfileDelete"));h.stage=18;return;}
+        if(h.stage===18){if(!h.check(h.click(get("networkProfileDelete"))&&h.deletes.length===2,"second review arms again"))return;h.stage++;return;}
+        if(h.stage===19){if(!h.check(h.click(get("networkProfileDelete"))&&h.deletes.length===2,"rapid second click refuses"))return;h.stage++;return;}
+        if(h.stage===20){h.stage=21;return;}
+        if(h.stage===21){if(!h.check(h.click(get("networkProfileDelete"))&&h.deletes.length===3&&h.deletes[2]===h.a&&h.records.length===0,"deliberate same gear flame confirms exact remaining profile"))return;console.info("NETWORK_INFO_BURN_PASS");Qt.quit();}
     }}
 }

@@ -116,7 +116,7 @@ Item{
             useStandardActionFace:true
             available:root.colorBurnAvailable;interactive:available
             Accessible.name:"Remove selected color from Color Set"
-            Accessible.description:burnNotice||"Click twice to remove only the selected stored color; save the set to persist."
+            Accessible.description:burnNotice||"Left twice or right once to remove only the selected stored color; save the set to persist."
             activeFocusOnTab:visible&&available
             keyboardActivationSignal:"leftClicked"
             Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:500;Controls.ToolTip.text:burnNotice||"Burn selected color"

@@ -117,5 +117,10 @@ assert delete.property("burnArmedState")
 QTest.qWait(300);click(delete)
 assert window.property("layerCount")==1
 assert window.undoDelete() and window.property("layerCount")==2 and window.property("selectedMarkCount")==1
+QTest.qWait(2350)
+point=delete.mapToScene(QPointF(delete.width()/2,delete.height()/2)).toPoint()
+QTest.mouseClick(window,Qt.RightButton,Qt.NoModifier,point);QTest.qWait(120)
+assert window.property("layerCount")==1 and delete.property("burnState")=="success"
+assert window.undoDelete() and window.property("layerCount")==2 and window.property("selectedMarkCount")==1
 print("PASS: P6 actual compact/wide editing glyph aligned, layer selection, hover, fitted text, relocated Delete typed Vector slot2, lock, deliberate second click and undo, all-row bordered gear real lock/unlock and Escape in compact/wide")
 

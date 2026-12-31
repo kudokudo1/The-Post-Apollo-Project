@@ -18,7 +18,7 @@ ShellRoot{
     function find(i,n){if(!i)return null;if(i.objectName===n&&i.visible)return i;for(const c of i.children??[]){const q=find(c,n);if(q)return q;}return null;}
     function get(n){return find(work,n);}
     function check(ok,label){if(!ok){console.error("SOUL_BURN_LAYER_FAIL",step,label,doc.notice);Qt.callLater(()=>Qt.exit(1));}return ok;}
-    function click(i){return !!i&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0);}
+    function click(i,button=Qt.LeftButton){return !!i&&pointer.mouseClick(i,i.width/2,i.height/2,button,Qt.NoModifier,0);}
     Timer{interval:320;repeat:true;running:true;onTriggered:{
         if(++h.ticks>100){h.check(false,"timeout");return;}
         const pane=h.get("soulPane6ModeOne");if(!pane)return;
@@ -35,8 +35,11 @@ ShellRoot{
             if(!h.check(host.grabToImage(img=>{if(h.check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/burn-layer.png"),"native Burn raster"))h.step=2;}),"actual glyph capture"))return;return;}
         if(h.step===2){const del=h.get("soulPane6SecondRight_8");if(!h.check(h.click(del)&&del.burnState==="armed"&&!pane.layerDeletePopup.visible&&doc.layerList(doc.selectedBoard).length===2,"first exact click arms in place, no delete or popup"))return;h.step++;return;}
         if(h.step===3){const del=h.get("soulPane6SecondRight_8");del.forceActiveFocus();if(!h.check(pointer.keyClick(Qt.Key_Escape,Qt.NoModifier,0)&&del.burnState==="idle"&&doc.layerList(doc.selectedBoard).length===2,"actual Escape cancels without deletion"))return;h.step++;return;}
-        if(h.step===4){const del=h.get("soulPane6SecondRight_8");if(!h.check(h.click(del)&&del.burnState==="armed"&&doc.setLayerLocked(h.selectedId,true)&&!del.available&&del.burnState==="idle"&&h.click(del)&&doc.layerList(doc.selectedBoard).length===2,"locking exact layer cancels arm"))return;
+        if(h.step===4){const del=h.get("soulPane6SecondRight_8");if(!h.check(h.click(del)&&del.burnState==="armed"&&doc.setLayerLocked(h.selectedId,true)&&!del.available&&del.burnState==="idle"&&h.click(del)&&h.click(del,Qt.RightButton)&&doc.layerList(doc.selectedBoard).length===2,"locking exact layer cancels arm"))return;
             if(!h.check(doc.setLayerLocked(h.selectedId,false)&&h.click(del)&&del.burnState==="armed","unlock permits fresh deliberate arm"))return;h.step++;return;}
-        if(h.step===5){const del=h.get("soulPane6SecondRight_8");if(!h.check(h.click(del)&&del.burnState==="success"&&doc.layerList(doc.selectedBoard).length===1&&!pane.layerDeletePopup.visible&&doc.undoEdit()&&doc.selectedLayer(doc.selectedBoard).id===h.selectedId&&JSON.stringify(doc.selectedLayer(doc.selectedBoard).content)===h.savedInk,"second exact click receives genuine deletion receipt and undo preserved"))return;console.info("SOUL_BURN_LAYER_NATIVE_PASS");Qt.quit();}
+        if(h.step===5){const del=h.get("soulPane6SecondRight_8");if(!h.check(h.click(del)&&del.burnState==="success"&&doc.layerList(doc.selectedBoard).length===1&&!pane.layerDeletePopup.visible&&doc.undoEdit()&&doc.selectedLayer(doc.selectedBoard).id===h.selectedId&&JSON.stringify(doc.selectedLayer(doc.selectedBoard).content)===h.savedInk,"second exact click receives genuine deletion receipt and undo preserved"))return;h.step++;return;}
+        if(h.step===6){const del=h.get("soulPane6SecondRight_8");if(del.burnState!=="idle")return;
+            if(!h.check(h.click(del,Qt.RightButton)&&del.burnState==="success"&&doc.layerList(doc.selectedBoard).length===1&&!pane.layerDeletePopup.visible&&doc.undoEdit()&&doc.selectedLayer(doc.selectedBoard).id===h.selectedId&&JSON.stringify(doc.selectedLayer(doc.selectedBoard).content)===h.savedInk,"single right pointer exact owner deletion and Undo"))return;
+            console.info("SOUL_BURN_LAYER_NATIVE_PASS");Qt.quit();}
     }}
 }

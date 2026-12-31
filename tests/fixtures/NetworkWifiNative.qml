@@ -120,9 +120,9 @@ ShellRoot {
             if(!h.check(h.click(h.get("networkWifiScan"))&&!owner.scanOwned&&h.click(h.get("networkMode_ethernet"))&&device.scannerEnabled&&h.scanWrites===before,"preexisting scanner never owned or stopped"))return;
             device.scannerEnabled=false;if(!h.click(h.get("networkMode_wifi")))return;h.step++;return;}
         if(h.step===3){backend.wifiHardwareEnabled=false;
-            if(!h.check(!h.get("networkWifiRadio").interactive&&h.click(h.get("networkWifiRadio"))&&backend.wifiEnabled&&h.radioWrites===0,"hardware block refuses radio mutation"))return;
+            if(!h.check(!h.get("networkWifiRadio").available&&h.click(h.get("networkWifiRadio"))&&backend.wifiEnabled&&h.radioWrites===0,"hardware block refuses radio mutation"))return;
             backend.wifiHardwareEnabled=true;
-            if(!h.check(h.click(h.get("networkWifiRadio"))&&!backend.wifiEnabled&&h.radioWrites===1&&owner.radioNotice.includes("READBACK"),"actual scoped radio off + readback"))return;
+            if(!h.check(h.get("networkWifiRadio").redActionFace&&h.get("networkWifiPowerGlyph").font.pixelSize===20&&String(h.get("networkWifiRadio").idleForegroundColor)==="#dcf3fa"&&String(h.get("networkWifiRadio").hoverFillColor)==="#f2be4e"&&String(h.get("networkWifiRadio").hoverForegroundColor)==="#dcf3fa"&&String(h.get("networkWifiRadio").hoverBorderColor)==="#d16041"&&h.click(h.get("networkWifiRadio"))&&!backend.wifiEnabled&&h.radioWrites===1&&owner.radioNotice.includes("READBACK"),"actual scoped radio off + readback"))return;
             if(!h.check(h.click(h.get("networkWifiRadio"))&&backend.wifiEnabled&&h.radioWrites===2,"actual radio on + readback"))return;h.step++;return;}
         if(h.step===4){const advanced=h.get("networkDeviceAction_3");
             if(!h.check(advanced&&!advanced.interactive&&h.get("networkDeviceName_3").textFormat===Text.PlainText&&h.get("networkDeviceName_3").text==="Fictional <b>enterprise</b>\ufffd"&&h.click(advanced)&&h.invalidCalls===0,"unsaved enterprise remains editor-only"))return;
@@ -145,7 +145,7 @@ ShellRoot {
         if(h.step===8){if(!secure.connected)return;if(!h.check(!h.get("networkWifiPassword")&&secure.known&&owner.status.includes("SAVED PROFILE"),"authoritative connection/profile readback clears secret UI"))return;
             if(!h.check(h.click(h.get("networkDeviceAction_2"))&&h.savedCalls===1,"existing saved profile missing key uses native prompt"))return;h.step++;return;}
         if(h.step===9){const field=h.get("networkWifiPassword");if(!field)return;h.enter(field,"synthetic-only");
-            const cancel=h.get("networkWifiPasswordCancel"),list=h.get("networkDeviceList"),pos=cancel?.mapToItem(list,0,0);if(!h.check(pos&&pos.y>=0&&pos.y+cancel.height<=list.height&&h.click(cancel)&&!owner.needsPassword&&h.pskCalls===2,"fully reachable inline password Cancel clears without submission"))return;
+            const cancel=h.get("networkWifiPasswordCancel"),list=h.get("networkDeviceList"),pos=cancel?.mapToItem(list,0,0);if(!h.check(cancel.redActionFace&&!cancel.destructive&&String(cancel.hoverForegroundColor)==="#dcf3fa"&&String(cancel.hoverBorderColor)==="#d16041"&&pos&&pos.y>=0&&pos.y+cancel.height<=list.height&&h.click(cancel)&&!owner.needsPassword&&h.pskCalls===2,"fully reachable inline password Cancel clears without submission"))return;
             h.step=90;return;}
         if(h.step===90){if(h.get("networkWifiPassword"))return;
             if(!h.check(h.click(h.get("networkDeviceAction_2"))&&h.savedCalls===2,"new explicit saved-profile request after cancel"))return;h.step=91;return;}

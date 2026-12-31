@@ -9,6 +9,7 @@ ShellRoot{
     property int stage:0
     property int ticks:0
     property int connects:0
+    property int disconnects:0
     property real firstPulse:1
     property real mediumWidth:0
     property bool capturing:false
@@ -26,7 +27,7 @@ ShellRoot{
         property int security:NM.WifiSecurityType.Open
         signal connectionFailed(int reason)
         function connect(){h.connects++;stateChanging=true}
-        function disconnect(){connected=false}
+        function disconnect(){h.disconnects++;connected=false}
     }
     readonly property var dev:device
     N{id:a;name:"Fixture medium"}
@@ -45,10 +46,13 @@ ShellRoot{
         if(h.capturing)return;if(++h.ticks>110){h.check(false,"timeout");return;}
         const icon=satellite(0),btn=get("networkDeviceAction_0");
         if(h.stage===0){if(!icon||!satellite(1)||!satellite(2))return;h.mediumWidth=btn.width;
+            if(!h.check(get("networkDeviceStatus_0").text==="SAVED"&&String(get("networkDeviceStatus_0").color)==="#5b5fd4","Saved status blue"))return;
             if(!h.check((Quickshell.env("PA_EXPECT_RHI")!=="1"||icon.parent.layer.enabled)&&btn.primaryGlowSource===null,"RHI one source local effect, no independently sampled glyph"))return;
             if(!h.check(btn.iconConnect&&btn.width<90&&icon.stateName==="medium"&&icon.marks.length===5&&icon.width===satellite(1).width&&btn.width===get("networkDeviceAction_1").width&&icon.foregroundOverride.toString()==="#55cfca"&&satellite(1).foregroundOverride.toString()==="#f2be4e"&&satellite(1).stateName==="weak"&&!satellite(1).mutedObservation&&satellite(2).stateName==="unknown"&&satellite(2).mutedObservation&&!satellite(2).waiting,"actual medium, measured zero and unknown distinguishable"))return;
             h.capture(btn,"satellite-medium-button",10);return;}
-        if(h.stage===10){a.signalStrength=.82;h.stage=1;return;}
+        if(h.stage===10){a.signalStrength=.34;a.connected=true;h.stage=100;return;}
+        if(h.stage===100){if(!h.check(btn.disconnecting&&!btn.hovered&&String(icon.foregroundOverride)==="#ed981a"&&btn.width===h.mediumWidth&&get("networkDeviceSignalValue_0").text==="34"&&get("networkDeviceRxLink_0").text.includes("144"),"connected idle measured tier; percentage before exact RX link"))return;h.capture(btn,"satellite-disconnect-idle",101);return;}
+        if(h.stage===101){a.connected=false;a.signalStrength=.82;h.stage=1;return;}
         if(h.stage===1){if(!h.check(icon.stateName==="strong"&&icon.marks.length===7&&btn.width===h.mediumWidth&&icon.parent.scale===1&&icon.width<=btn.width&&icon.foregroundOverride.toString()==="#c74ec7"&&h.connects===0,"actual dynamic strength tier and compact full mark bounds"))return;
             h.capture(btn,"satellite-strong-button",11);return;}
         if(h.stage===11){const row=get("networkDeviceSelect_0");if(!h.check(pointer.mouseClick(row,15,15,Qt.LeftButton,Qt.NoModifier,0)&&h.connects===0,"select row info does not connect"))return;h.stage=2;return;}
@@ -57,11 +61,18 @@ ShellRoot{
             if(!h.check(icon.waiting&&icon.waitPulse<1&&icon.waitPulse>.3,"actual pending pulse changes rendered satellite opacity"))return;
             h.capture(icon,"satellite-pending-low",31);return;}
         if(h.stage===31){a.connected=true;a.stateChanging=false;h.stage=4;return;}
-        if(h.stage===4){if(!h.check(!get("networkConnectSatellite_0")&&btn.labelText==="DISCONNECT"&&!btn.iconConnect&&owner.phase==="idle","connected keeps ordinary Disconnect; no pending animation"))return;
-            if(!h.check(h.click(get("networkWifiScan"))&&device.scannerEnabled,"explicit scan"))return;h.stage++;return;}
+        if(h.stage===4){
+            const face=get("networkDeviceSelect_0"),name=get("networkDeviceName_0"),status=get("networkDeviceStatus_0");
+            if(!h.check(!!icon&&btn.labelText==="DISCONNECT"&&btn.disconnecting&&btn.width===h.mediumWidth&&owner.phase==="idle"&&!icon.waiting&&String(name.color)==="#c74ec7"&&String(face.border.color)==="#c74ec7"&&String(status.color)==="#55cfca"&&status.text==="CONNECTED","connected satellite and cyan status, measured strong border/name"))return;
+            a.signalStrength=.34;h.stage=40;return;}
+        if(h.stage===40){const face=get("networkDeviceSelect_0"),name=get("networkDeviceName_0"),status=get("networkDeviceStatus_0");
+            if(!h.check(icon.stateName==="low"&&icon.marks.length===3&&btn.width===h.mediumWidth&&String(face.border.color)==="#ed981a"&&String(name.color)==="#ed981a"&&String(status.color)==="#55cfca"&&String(face.color)==="#16051f","connected lower measured tier and dark backing"))return;
+            if(!h.check(btn.disconnectHovered&&String(icon.foregroundOverride)==="#d16041"&&String(btn.border.color)==="#d16041"&&!icon.waiting,"actual pointer hover red, stable measured tier"))return;h.capture(btn,"satellite-disconnect-hover",43);return;}
+        if(h.stage===43){if(!h.check(h.click(btn)&&h.disconnects===1&&!a.connected,"actual native disconnect click"))return;h.stage=44;return;}
+        if(h.stage===44){if(!h.check(btn.labelText==="CONNECT"&&btn.width===h.mediumWidth&&!btn.disconnecting,"fixed footprint restored connect"))return;
+            if(!h.check(h.click(get("networkWifiScan"))&&device.scannerEnabled,"explicit scan"))return;h.stage=5;return;}
         if(h.stage===5){if(!h.check(h.click(get("networkWifiScan"))&&!device.scannerEnabled,"explicit scan stop"))return;h.stage++;return;}
         if(h.stage===6){const stale=satellite(3);if(!stale)return;if(!h.check(stale.stateName==="medium"&&stale.mutedObservation&&!stale.waiting&&owner.displayRows[3].retained===true,"last-seen strength muted and not animated"))return;
             console.info("NETWORK_CONNECT_SATELLITE_PASS");Qt.quit();}
     }}
 }
-

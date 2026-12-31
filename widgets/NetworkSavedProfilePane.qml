@@ -20,6 +20,7 @@ Item {
     readonly property var vpnChoices:choices(option("general","vpnId",""),[{id:"",label:"Select saved VPN"}].concat((owner.vpnProfiles??[]).map(r=>({id:r.id,label:r.name}))))
     readonly property var zoneChoices:choices(option("general","zone",""),[{id:"",label:"Default"}].concat((owner.firewallZones??[]).map(z=>({id:z,label:z}))))
     property var selected:null
+    readonly property var profileName:profileType==="wifi"?wifiProfileName:otherProfileName
     property bool autoconnect:true
     property var pendingDelete:null
     readonly property bool confirmDelete:gearBurn.burnArmedState
@@ -131,11 +132,12 @@ Item {
             visible:!pane.trashMode&&!!pane.selected&&!pane.creatingHidden;clip:true;contentWidth:width;contentHeight:editBody.implicitHeight;boundsBehavior:Flickable.StopAtBounds
             Column{
                 id:editBody;width:editScroll.width;spacing:5;enabled:!pane.pendingDelete
-                NetworkHashText{width:parent.width;literalText:true;text:pane.selected?.name??"";textFormat:Text.PlainText;elide:Text.ElideRight;font.pixelSize:13;color:Colors.white}
+                NetworkHashText{visible:pane.profileType!=="wifi";width:parent.width;literalText:true;text:pane.selected?.name??"";textFormat:Text.PlainText;elide:Text.ElideRight;font.pixelSize:13;color:Colors.white}
+                ProfileField{id:wifiProfileName;objectName:"networkWifiProfileHeaderName";visible:pane.profileType==="wifi";width:parent.width;caption:"Profile name";maximumLength:128;headerStyle:true;onEdited:pane.dirty=true}
                 NetworkHashText{objectName:"networkProfileSsidCaption";visible:pane.selected?.type==="wifi";width:parent.width;literalValues:[pane.selected?.ssid??""];text:"SSID // "+(pane.selected?.ssid??"");textFormat:Text.PlainText;font.pixelSize:10;color:Colors.cyan;elide:Text.ElideRight}
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="general"
-                    ProfileField{id:profileName;objectName:"networkProfileName";width:parent.width;caption:"PROFILE NAME";maximumLength:128;onEdited:pane.dirty=true}
+                    ProfileField{id:otherProfileName;objectName:"networkProfileName";visible:pane.profileType!=="wifi";width:parent.width;caption:"PROFILE NAME";maximumLength:128;onEdited:pane.dirty=true}
                     NetworkHashText{width:parent.width;telemetry:true;text:(pane.selected?.active?"ACTIVE • CHANGES APPLY NEXT CONNECTION":"SAVED PROFILE")+(pane.selected?.hidden?" • HIDDEN SSID":"");font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
                     ProfileToggle{objectName:"networkProfileAutoconnect";width:parent.width;caption:"Connect automatically";checked:pane.autoconnect;enabled:!pane.owner.busy;onToggled:{pane.autoconnect=!pane.autoconnect;pane.dirty=true}}
                     Row{
@@ -268,13 +270,14 @@ Item {
         property alias text:input.text
         property alias maximumLength:input.maximumLength
         property string initialValue:""
+        property bool headerStyle:false
         onInitialValueChanged:if(!input.activeFocus)input.text=initialValue
         signal edited()
         spacing:2
-        NetworkHashText{width:parent.width;text:field.caption;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
+        NetworkHashText{visible:!field.headerStyle;width:parent.width;text:field.caption;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
         Rectangle{
-            width:parent.width;height:27;color:Colors.black;border.width:1;border.color:input.activeFocus?Colors.magenta:Colors.cyan
-            TextInput{id:input;objectName:field.objectName+"Input";anchors.fill:parent;anchors.margins:4;color:Colors.white;font.pixelSize:11;clip:true;selectByMouse:true;maximumLength:1024;Accessible.name:field.caption;onTextEdited:field.edited()}
+            width:parent.width;height:field.headerStyle?23:27;color:field.headerStyle?"transparent":Colors.black;border.width:field.headerStyle?0:1;border.color:input.activeFocus?Colors.magenta:Colors.cyan
+            TextInput{id:input;objectName:field.objectName+"Input";anchors.fill:parent;anchors.margins:field.headerStyle?0:4;color:input.activeFocus&&field.headerStyle?Colors.magenta:Colors.white;font.pixelSize:field.headerStyle?13:11;font.underline:field.headerStyle;verticalAlignment:field.headerStyle?TextInput.AlignVCenter:TextInput.AlignTop;clip:true;selectByMouse:true;maximumLength:1024;Accessible.name:field.caption;onTextEdited:field.edited()}
         }
     }
     component IpEditor: Column{

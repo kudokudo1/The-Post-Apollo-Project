@@ -32,12 +32,12 @@ ShellRoot{
     function find(i,n){if(!i)return null;if(i.objectName===n&&i.visible)return i;for(const x of i.children??[]){const r=find(x,n);if(r)return r;}return null}
     function get(n){return find(window.contentItem,n)}
     function reveal(i){const sc=get("networkHotspotScroll");if(!sc||!i)return;const p=i.mapToItem(sc.contentItem,0,0);sc.contentY=Math.max(0,Math.min(sc.contentHeight-sc.height,p.y-sc.height/2));}
-    function click(i){if(!i)return false;reveal(i);return pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0)}
+    function click(i){if(!i)return false;if(i.objectName.startsWith("networkMode_")){const rail=get("networkModeRailView");if(rail)rail.reveal(i);}else reveal(i);return pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0)}
     function edit(i,t){if(!click(i))return false;i.forceActiveFocus();i.remove(0,i.text.length);i.insert(0,t);return true;}
     function check(ok,msg){if(!ok){console.error("NETWORK_HOTSPOT_FAIL",stage,msg);Qt.exit(1);}return ok}
     Timer{interval:240;repeat:true;running:true;onTriggered:{
         if(++h.ticks>70){h.check(false,"timeout");return;}
-        if(h.stage===0){const mode=get("networkMode_hotspot"),wifi=get("networkMode_wifi"),eth=get("networkMode_ethernet");if(!mode||!wifi||!eth)return;if(!h.check(wifi.y<mode.y&&mode.y<eth.y&&h.click(mode),"exact rail order and pointer"))return;h.stage++;return;}
+        if(h.stage===0){const mode=get("networkMode_hotspot"),wifi=get("networkMode_wifi"),eth=get("networkMode_ethernet");if(!mode||!wifi||!eth)return;if(!h.check(wifi.mapToItem(window.contentItem,0,0).y<mode.mapToItem(window.contentItem,0,0).y&&mode.mapToItem(window.contentItem,0,0).y<eth.mapToItem(window.contentItem,0,0).y&&h.click(mode),"exact rail order and pointer"))return;h.stage++;return;}
         if(h.stage===1){const add=get("networkHotspotAdd");if(!add)return;if(!h.check(window.selectedMode==="hotspot"&&h.reads===1&&h.creates===0&&h.starts===0&&h.click(add),"passive mount then add"))return;h.stage++;return;}
         if(h.stage===2){const a=get("networkHotspotAdapter_0");if(!a)return;if(!h.check(!get("networkHotspotAdapter_1")&&h.click(a)&&h.edit(get("networkHotspotSsid"),"Fixture AP")&&h.edit(get("networkHotspotPassword"),"fixture-only")&&h.click(get("networkHotspotCancel")),"capability choice, masked draft and cancel"))return;h.stage++;return;}
         if(h.stage===3){const a=get("networkHotspotAdd");if(!a)return;if(!h.check(h.creates===0&&h.starts===0&&h.click(a),"cancel no write or activation"))return;h.stage++;return;}

@@ -2,6 +2,7 @@
 import ipaddress
 import hashlib
 import profile_quarantine as quarantine
+import ethernet_profile as wired_link
 import json
 import re
 import sys
@@ -135,10 +136,7 @@ def link_summary(settings):
                       bssid=mac_read(group,"bssid"),macAddress=mac_read(group,"mac-address"),
                       ssidEditable=False,editableFields=["hidden","mtu"] if kind in settings else [])
     elif kind=="802-3-ethernet":
-        common.update(mtu=value(group,"mtu",0),autoNegotiate=value(group,"auto-negotiate",False),
-                      speed=value(group,"speed",0),duplex=value(group,"duplex","") or "",
-                      macAddress=mac_read(group,"mac-address"),
-                      editableFields=["mtu","autoNegotiate","speed","duplex"] if kind in settings else [])
+        common.update(wired_link.summary(settings))
     else:
         common.update(deviceAddress=mac_read(group,"bdaddr"),networkType=value(group,"type","") or "",
                       editableFields=[])
@@ -513,8 +511,12 @@ def edit_general(settings,draft,vpn_ids,zones):
         require(exact_int(draft["autoconnectRetries"],-1,999),"INVALID AUTOCONNECT RETRIES")
         group["autoconnect-retries"]=GLib.Variant("i",draft["autoconnectRetries"])
 
-def edit_link(settings,draft):
+def edit_link(settings,draft,wired_devices=()):
     kind=value(settings["connection"],"type")
+    if kind=="802-3-ethernet":
+        try: wired_link.edit(settings,draft,wired_devices)
+        except wired_link.EthernetRefused as e:raise Refused(str(e))
+        return
     info=link_summary(settings)
     require(isinstance(draft,dict) and bool(draft) and set(draft)<=set(info["editableFields"]),"INAPPLICABLE OR ADVANCED LINK SETTINGS")
     g=settings[kind]
@@ -650,7 +652,7 @@ def edit_ip(settings, name, draft, family):
     else: group.pop("gateway",None)
     group["ignore-auto-dns"]=GLib.Variant("b",draft["ignoreAutoDns"])
 
-def compile_edit(settings,draft,vpn_ids=(),zones=()):
+def compile_edit(settings,draft,vpn_ids=(),zones=(),wired_devices=()):
     require(isinstance(draft,dict) and set(draft)<={"name","autoconnect","priority","ipv4","ipv6","general","link","proxy","dcb","ipv4Options","ipv6Options"} and bool(draft),"INVALID PROFILE DRAFT")
     c=settings["connection"]
     if "name" in draft:
@@ -667,7 +669,7 @@ def compile_edit(settings,draft,vpn_ids=(),zones=()):
         key="ipv"+str(family)
         if key in draft: edit_ip(settings,key,draft[key],family)
     if "general" in draft:edit_general(settings,draft["general"],vpn_ids,zones)
-    if "link" in draft:edit_link(settings,draft["link"])
+    if "link" in draft:edit_link(settings,draft["link"],wired_devices=wired_devices)
     if "proxy" in draft:edit_proxy(settings,draft["proxy"])
     if "dcb" in draft:edit_dcb(settings,draft["dcb"])
     for family in (4,6):
@@ -762,6 +764,21 @@ class Native:
             rows.append({"path":path,"name":label(self.prop(path,iface,"Interface")),
                          "ready":bool(radio and self.prop(path,iface,"Managed")),
                          "active":self.prop(path,iface,"ActiveConnection")!="/"})
+        return rows
+    def ethernet_devices(self):
+        paths=self.call(ROOT,NM_NAME,"GetDevices",None,"(ao)").unpack()[0]
+        require(len(paths)<=64,"DEVICE INVENTORY LIMIT EXCEEDED")
+        rows=[]
+        for path in paths:
+            iface=NM_NAME+".Device"
+            if self.prop(path,iface,"DeviceType")!=1:continue
+            name=self.prop(path,iface,"Interface")
+            if type(name) is not str or name!=label(name):continue
+            try:permanent=self.prop(path,NM_NAME+".Device.Wired","PermHwAddress")
+            except GLib.Error:permanent=""
+            rows.append({"path":path,"name":name,"ready":bool(self.prop(path,iface,"Managed")),
+                         "active":self.prop(path,iface,"ActiveConnection")!="/",
+                         "permanentMac":wired_link.canonical_mac(permanent,True) or ""})
         return rows
     def firewall_zones(self):
         # Explicit inventory only; never starts firewalld or changes zones.
@@ -996,7 +1013,7 @@ def execute(request, backend):
             # not IP/security/enterprise metadata or unrelated VPN/firewall.
             keys=("id","path","owner","version","name","type","trashState","trashCanRestore","trashCanBurn")
             return {"ok":True,"trashedProfiles":[{k:r[k] for k in keys} for r in trashed],"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner}
-        return {"ok":True,"profiles":profiles,"trashedProfiles":trashed,"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner,"devices":backend.devices() if action=="list" and request["type"]=="wifi" else [],
+        return {"ok":True,"profiles":profiles,"trashedProfiles":trashed,"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner,"devices":backend.devices() if action=="list" and request["type"]=="wifi" else getattr(backend,"ethernet_devices",lambda:[])() if action=="list" and request["type"]=="ethernet" else [],
                 "vpnProfiles":unique_vpn_candidates(vpn_profiles),
                 "firewallZones":getattr(backend,"firewall_zones",lambda:[])()}
     if action=="create-hidden":
@@ -1092,7 +1109,11 @@ def execute(request, backend):
             if candidate:candidates.append(candidate)
         vpn_ids=[r["id"] for r in unique_vpn_candidates(candidates)]
     zones=getattr(backend,"firewall_zones",lambda:[])() if isinstance(general,dict) and "zone" in general else []
-    variant=compile_edit(settings,draft,vpn_ids,zones)
+    wired_edit=row["type"]=="ethernet" and "link" in draft
+    wired_devices=getattr(backend,"ethernet_devices",lambda:[])() if wired_edit and "interfaceName" in draft["link"] else []
+    variant=compile_edit(settings,draft,vpn_ids,zones,wired_devices=wired_devices)
+    expected_wired= wired_link.summary(settings) if wired_edit else None
+    expected_wake_password= wired_link.raw_wake_password(settings) if wired_edit else None
     expected_dcb=dcb_summary(settings) if "dcb" in draft else None
     expected_proxy=proxy_raw_projection(settings) if "proxy" in draft else None
     backend.update(path,version,variant)
@@ -1107,6 +1128,8 @@ def execute(request, backend):
             require(saved["dcb"]==expected_dcb,"DCB READBACK DIFFERS // REFRESH")
         elif key=="proxy":
             require(proxy_raw_projection(current)==expected_proxy,"PROXY READBACK DIFFERS // REFRESH")
+        elif key=="link" and wired_edit:
+            require(saved["link"]==expected_wired and wired_link.raw_wake_password(current)==expected_wake_password,"ETHERNET READBACK DIFFERS // REFRESH")
         elif key in {"general","link","ipv4Options","ipv6Options"}:
             actual=saved[key]
             for field,want in expected.items():

@@ -43,6 +43,8 @@ for (const [temp, color] of [
     assert.equal(state.color, color, "color at " + temp);
     assert.ok(state.level >= 0 && state.level <= 1, "clamped at " + temp);
 }
+for(const [value,ink] of [[0,"cyan"],[50,"cyan"],[51,"yellow"],[100,"yellow"],[101,"orange"],[150,"orange"],[151,"red"],[500,"red"],[-1,"white"],[501,"white"],[null,"white"],["","white"]])
+    assert.equal(context.aqiStatusColor(value),ink);
 assert.equal(context.temperatureState("32", true).level,
              (32 + 20) / 130);
 assert.equal(context.temperatureState("0", true).level,

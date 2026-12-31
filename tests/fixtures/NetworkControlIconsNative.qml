@@ -42,14 +42,16 @@ ShellRoot{
   if(h.stage===47){h.capture(trash,"trash-off",48);return;}
   if(h.stage===48){trash.hashGlow.stateOpacity=Qt.binding(()=>trash.effectiveContentGlowOpacity);h.stage=41;return;}
   if(h.stage===41){pointer.mouseMove(trash,trash.width/2,trash.height/2,0,Qt.NoButton,Qt.NoModifier);h.stage=42;return;}
-  if(h.stage===42){if(!h.check(trash.hovered&&Qt.colorEqual(glyph.color,Colors.white)&&Qt.colorEqual(trash.activeBorderColor,Colors.red)&&Qt.colorEqual(trash.contentGlowColor,Colors.red),"real Trash hover white glyph with red rim/hash"))return;h.capture(trash,"trash-hover",49);return;}
+  if(h.stage===42){if(!h.check(trash.hovered&&Qt.colorEqual(glyph.color,Colors.red)&&Qt.colorEqual(trash.fillColor,Colors.yellow)&&Qt.colorEqual(trash.activeBorderColor,Colors.red)&&Qt.colorEqual(trash.contentGlowColor,Colors.red)&&Qt.colorEqual(trash.hashGlow.resolvedGlowColor,Colors.red),"real Trash hover red glyph/rim/hash on unchanged yellow face"))return;h.capture(trash,"trash-hover",421);return;}
+  if(h.stage===421){h.capture(glyph,"trash-hover-face",49);return;}
   if(h.stage===49){trash.hashGlow.stateOpacity=0;h.stage=50;return;}
   if(h.stage===50){h.capture(trash,"trash-hover-off",51);return;}
   if(h.stage===51){trash.hashGlow.stateOpacity=Qt.binding(()=>trash.effectiveContentGlowOpacity);h.stage=43;return;}
   if(h.stage===43){if(!h.check(pointer.mousePress(trash,trash.width/2,trash.height/2,Qt.LeftButton,Qt.NoModifier,0),"real Trash press"))return;h.stage=44;return;}
   if(h.stage===44){if(!h.check(trash.pressed&&Qt.colorEqual(trash.fillColor,Colors.magenta)&&Qt.colorEqual(glyph.color,Colors.black),"standard nondestructive red press"))return;h.capture(trash,"trash-press",45);return;}
-  if(h.stage===45){pointer.mouseRelease(trash,-4,-4,Qt.LeftButton,Qt.NoModifier,0);h.stage=5;return;}
-  if(h.stage===5){if(!h.check(h.click(radio)&&!backend.wifiEnabled&&h.writes===1&&radio.label==="ON","actual radio OFF pointer"))return;h.stage++;return;}
+  if(h.stage===45){pointer.mouseMove(radio,radio.width/2,radio.height/2,20,Qt.LeftButton,Qt.NoModifier);h.stage=451;return;}
+  if(h.stage===451){pointer.mouseRelease(radio,radio.width/2,radio.height/2,Qt.LeftButton,Qt.NoModifier,0);h.stage=5;return;}
+  if(h.stage===5){if(!h.check(!trash.pressed&&window.burnContext===null,"cancelled Trash press opens no review "+JSON.stringify([trash.pressed,!!window.burnContext])))return;if(!h.check(h.click(radio)&&!backend.wifiEnabled&&h.writes===1&&radio.label==="ON","actual radio OFF pointer"))return;h.stage++;return;}
   if(h.stage===6){h.capture(radio,"radio-on-button",7);return;}
   if(h.stage===7){if(!h.check(h.click(radio)&&backend.wifiEnabled&&h.writes===2&&radio.label==="OFF","actual radio ON pointer"))return;h.stage++;return;}
   if(h.stage===8){h.capture(radio,"radio-off-after-toggle",9);return;}

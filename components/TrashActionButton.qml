@@ -1,8 +1,9 @@
 import QtQuick
 
 // Recoverable Trash action, never a permanent Burn and never a dock launcher.
-// One canonical glyph and sampled HASH: the dark resting cap is independent
-// of the green/red identity. Interaction signals belong to the actual owner.
+// One canonical glyph and sampled HASH: white resting artwork/green light,
+// red hover artwork/red light. Preserve the shared yellow hover and magenta
+// press face. Interaction signals belong to the actual owner.
 ActionButton {
     id: control
     label: "Trash"
@@ -11,7 +12,7 @@ ActionButton {
     redActionFace: true
     redDismissPress: true
     idleForegroundColor: Colors.white
-    hoverForegroundColor: Colors.white
+    hoverForegroundColor: Colors.red
     selectedForegroundColor: Colors.white
     keyboardSelectedForegroundColor: Colors.white
     idleBorderColor: Colors.green

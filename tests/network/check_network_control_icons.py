@@ -16,11 +16,24 @@ assert hover.size==press.size==button.size
 def white_count(im):
     return sum(min(c[:3])>155 and max(c[:3])-min(c[:3])<85 for c in im.crop((5,5,23,23)).getdata())
 assert white_count(button)>15, "actual white idle glyph"
-assert white_count(hover)>15, "actual white hover glyph"
+# The hover artwork itself must be red, not merely the surrounding rim.
+# Capture the native Text separately: same alpha silhouette, different ink.
+red=(209,96,65);green=(158,206,106);yellow=(242,190,78)
+hover_face=read("trash-hover-face")
+assert hover_face.size==glyph.size
+def near(pixel,target,tolerance=12):
+    return max(abs(pixel[i]-target[i]) for i in range(3))<=tolerance
+assert sum(c[3]>100 and near(c,red) for c in hover_face.getdata())>15, "red native glyph pixels"
+assert abs(sum(hover_face.getchannel("A").getdata())-sum(glyph.getchannel("A").getdata()))<1000,"same recycle silhouette"
+assert sum(near(c,red,20) for c in hover.crop((5,5,23,23)).getdata())>15, "visible red hover glyph"
+assert white_count(hover)<5, "no white hover artwork remains"
+assert sum(near(button.getpixel((x,0)),green) for x in range(button.width))>=24,"actual green idle rim"
+assert sum(near(hover.getpixel((x,0)),red) for x in range(hover.width))>=24,"actual red hover rim"
+assert near(hover.getpixel((4,4)),yellow,22), "unchanged standard yellow hover face"
 assert max(button.getpixel((4,4))[:3])<100, "dark idle face"
 assert hover.tobytes()!=press.tobytes()
 # Isolate the actual sampled glyph HASH from the independently colored rim
-# and face. On yellow hover red light reduces the green channel relative to red.
+# and face. Native hover red light reduces the green channel relative to red.
 if len(sys.argv)>2 and sys.argv[2]=="rhi":
     for on,off,channel in ((button,read("trash-off"),1),(hover,read("trash-hover-off"),0)):
         deltas=[tuple(x-y for x,y in zip(on.getpixel((i,j)),off.getpixel((i,j))))

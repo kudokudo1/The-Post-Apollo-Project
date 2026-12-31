@@ -26,7 +26,7 @@ Item {
     }
     Rectangle {
         anchors.left:parent.left;anchors.leftMargin:1;anchors.top:parent.top;anchors.topMargin:1;anchors.bottom:parent.bottom;anchors.bottomMargin:1
-        width:Math.max(0,parent.width-combo.indicatorWidth-4);z:2;color:Colors.dark
+        width:Math.max(0,parent.width-combo.actualIndicatorWidth-4);z:2;color:Colors.dark
         TextInput {
             id:entry;objectName:"soulSnapStabilizerValue";anchors.fill:parent;anchors.margins:1
             text:String(control.value);font.family:"GohuFont 11 Nerd Font Mono";font.pixelSize:10;color:Colors.white

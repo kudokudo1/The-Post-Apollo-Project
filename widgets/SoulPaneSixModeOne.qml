@@ -632,7 +632,8 @@ Item{
                         readonly property real indent:Math.min(width*.16,(folder.depth??0)*5)
                         readonly property real small:Math.min(16,Math.max(8,(width-indent)*.22))
                         readonly property bool chosen:root.selectedFolder?.id===folder.id
-                        readonly property color rowOutline:chosen?Colors.magenta:Colors.rose
+                        readonly property bool included:root.owner.rowSelectionIds.includes(folder.id)
+                        readonly property color rowOutline:chosen?Colors.magenta:included?Colors.cyan:Colors.rose
                         readonly property real gearWidth:Math.max(10,Math.min(20,Math.floor((width-indent-small*2-16)*.34)))
                         readonly property bool effectiveLocked:root.viewport.doc.folderLocked(root.board,folder.id)
                         Rectangle{anchors.fill:parent;color:Colors.dark;z:-1}
@@ -654,7 +655,7 @@ Item{
                         }
                         ModeButton{
                             id:folderNameplate;objectName:"soulFolderEntry_"+folderEntry.folder.id;property alias contextMenu:folderMenu
-                            x:folderEntry.indent+folderEntry.small*2+16;width:Math.max(0,parent.width-x-folderEntry.gearWidth);height:parent.height;textOnly:true;bordered:false;customArtwork:true;labelText:"";selected:folderEntry.chosen;doubleClickEnabled:true
+                            x:folderEntry.indent+folderEntry.small*2+16;width:Math.max(0,parent.width-x-folderEntry.gearWidth);height:parent.height;textOnly:true;bordered:false;customArtwork:true;labelText:"";selected:folderEntry.chosen||folderEntry.included;doubleClickEnabled:true
                             onTriggered:{root.viewport.doc.chooseFolderRow(folderEntry.folder.id);root.focusLayerList();}
                             onDoubleTriggered:{if(folderEntry.effectiveLocked)return;root.viewport.doc.selectFolder(folderEntry.folder.id);folderRename.text=folderEntry.folder.name;root.editingLayer=folderEntry.folder.id;Qt.callLater(()=>{folderRename.forceActiveFocus();folderRename.selectAll();});}
                             onWheel:e=>{const delta=e.angleDelta.y||e.pixelDelta.y;if(delta)root.viewport.doc.setFolderOpacity(folderEntry.folder.id,(folderEntry.folder.opacity??100)+(delta>0?1:-1));e.accepted=true;}
@@ -674,6 +675,12 @@ Item{
                             perimeterGlowColor:selected?folderEntry.rowOutline:hoverPrimaryColor
                             border.color:folderEntry.rowOutline;Accessible.name:"Folder settings for "+folderEntry.folder.name
                             onTriggered:propertiesDialog.editFolder(root.board,folderEntry.folder)
+                        }
+                        MouseArea{
+                            x:folderEntry.indent+folderEntry.small;width:Math.max(0,parent.width-x-folderEntry.gearWidth);height:parent.height;z:6
+                            acceptedButtons:Qt.LeftButton;property bool additive:false
+                            onPressed:mouse=>{additive=(mouse.modifiers&Qt.ShiftModifier)!==0;mouse.accepted=additive||(mouse.modifiers&Qt.ControlModifier)!==0;}
+                            onClicked:{if(additive)root.owner.addRowToSelection(folderEntry.folder.id);else root.owner.toggleRowSelection(folderEntry.folder.id);root.focusLayerList();}
                         }
                         MouseArea{anchors.fill:parent;acceptedButtons:Qt.RightButton;z:5;onPressed:folderMenu.popup()}
                         Controls.Menu{id:folderMenu

@@ -133,7 +133,7 @@ Item {
         else if(entry.action==="mergeVisible")canvasViewport.mergeLayers("visible");
         else if(entry.action==="deleteOutsideSelection")canvasViewport.deleteOutsideSelection();
         else if(entry.action==="pasteSelection")canvasViewport.pasteSelection();
-        else if(entry.action==="createFolderForSelectedLayer"&&typeof artboardDraft.createFolderForSelectedLayer==="function")artboardDraft.createFolderForSelectedLayer();
+        else if(entry.action==="createFolderForSelectedLayer"&&typeof artboardDraft.createFolderForSelectedLayer==="function"){event.accepted=true;artboardDraft.createFolderForSelectedLayer();return true;}
         else return false;
         event.accepted=true;return true;
     }

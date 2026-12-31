@@ -34,7 +34,7 @@ Item {
     readonly property int detailSize:compact?15:17
     // The AQI status alone reflects Station EARTH / AIR's real category.
     // Wind and particulate labels use green; gas identities use red while
-    // their independent measured values retain cyan.
+    // their independent measured values use green with Omnitrix hash glow.
     readonly property color aqiInk:aqiStatusInk(snapshot?.aqi)
     function aqiStatusInk(value){return ({white:Colors.white,cyan:Colors.cyan,yellow:Colors.yellow,orange:Colors.orange,red:Colors.red})[Dock.aqiStatusColor(value)];}
     readonly property var gases:weather?[
@@ -178,7 +178,7 @@ Item {
                 readonly property string periodLead:visible?"<font color='"+Colors.blue+"'>NEXT "+root.nextChanceLabel+"</font> "+root.readingMarkup(root.nextForecast.rainChance,0,"%")+root.telemetryText(" // "+WeatherData.forecastDateLabel(root.nextForecast.date)+" ","",true):""
                 textFormat:Text.StyledText;text:visible?periodLead+root.forecastTimeMarkup(WeatherData.hourLabel(root.nextForecast.time,root.use24Hour)):""
                 glowText:visible?haloMarkup(periodLead)+root.forecastTimeMarkup(WeatherData.hourLabel(root.nextForecast.time,root.use24Hour),true):""
-                color:Colors.cyan;font.pixelSize:root.detailSize;fontSizeMode:Text.Fit;minimumPixelSize:11;elide:Text.ElideRight
+                color:nextChanceTrack.fillColor;font.pixelSize:root.detailSize;fontSizeMode:Text.Fit;minimumPixelSize:11;elide:Text.ElideRight
             }
             WeatherDataMeter{
                 fillHashGlow:true
@@ -191,7 +191,7 @@ Item {
                 objectName:"weatherNotificationHumidity";x:directionArrow.visible?directionArrow.width+4:0;width:parent.width-x
                 documentSelectionValue:root.weather?"HUMIDITY "+root.readingText(root.snapshot.humidity,0,"%"):""
                 textFormat:Text.StyledText;text:root.weather?"<font color='"+Colors.orange+"'>HUMIDITY</font> "+root.readingMarkup(root.snapshot.humidity,0,"%"):""
-                font.pixelSize:root.detailSize;color:Colors.cyan
+                font.pixelSize:root.detailSize;color:humidityTrack.fillColor
             }
             WeatherDataMeter{
                 fillHashGlow:true
@@ -221,8 +221,10 @@ Item {
                         id:windReading;objectName:"weatherNotificationWind"
                         documentSelectionValue:root.weather?root.snapshot.direction+" "+root.readingText(root.snapshot.wind,0," mph"):""
                         textFormat:Text.StyledText;text:root.weather?root.telemetryText(root.snapshot.direction+" ")+root.readingMarkup(root.snapshot.wind,0," mph"):""
-                        glowText: haloMarkup(text.replace(/<font color='#[0-9a-fA-F]{6}'> mph<\/font>$/,""))
-                            +((root.snapshot?.wind===null||root.snapshot?.wind===undefined)?"":"<font color='"+Colors.omnitrix+"'> mph</font>")
+                        // Preserve cyan numeric ink and white unit; the entire
+                        // wind readout emits the established Wind halo.
+                        glowColor:Colors.omnitrix
+                        glowText:haloMarkup(text,Colors.omnitrix)
                         font.pixelSize:root.detailSize;color:Colors.cyan
                     }
                 }
@@ -246,6 +248,14 @@ Item {
                     Item{
                         anchors.top:aqiHeading.bottom;anchors.topMargin:2
                         width:parent.width;height:root.iconSize
+                        Loader {
+                            objectName:"weatherNotificationAirIconHash"
+                            anchors.fill:wind;z:-1
+                            active:wind.status===Image.Ready&&wind.visible&&GraphicsInfo.api!==GraphicsInfo.Software
+                            sourceComponent:TextHashGlow {
+                                safeSource:wind;foregroundColor:Colors.green;preferredGlowColor:Colors.omnitrix
+                            }
+                        }
                         Image{
                             id:wind;objectName:"weatherNotificationAirIcon"
                             width:root.iconSize;height:width;anchors.verticalCenter:parent.verticalCenter
@@ -275,7 +285,6 @@ Item {
                     glowText:root.weather?root.pollutantHalo("PM10",root.snapshot.pm10,text,pm10Caption):""
                     font.pixelSize:root.detailSize;fontSizeMode:root.hasGasReadings?Text.Fit:Text.FixedSize;minimumPixelSize:12;color:Colors.cyan;elide:Text.ElideRight
                 }
-                WeatherReportText{width:parent.width;visible:root.weather;documentSelectionValue:"AQI LAST AVAILABLE // SEPARATE OBSERVATION";textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:root.compact?10:11;color:Colors.cyan;wrapMode:Text.WordWrap}
                 WeatherReportText{width:parent.width;visible:root.valid&&!root.weather;text:"REVIEW WEATHER STATION FOR DETAILS";font.pixelSize:root.detailSize;color:Colors.cyan;elide:Text.ElideRight}
             }
             // Existing current gas concentrations, not another condition icon.
@@ -298,10 +307,21 @@ Item {
                         documentSelectionValue:modelData.name+" "+root.readingText(modelData.value,1,"")
                         textFormat:Text.StyledText;text:root.gasIdentity(modelData.name)+" "+root.telemetryText(root.readingText(modelData.value,1,""))
                         glowText:haloMarkup(root.gasIdentity(modelData.name),Colors.red)+" "+haloMarkup(root.telemetryText(root.readingText(modelData.value,1,"")))
-                        font.pixelSize:root.detailSize;fontSizeMode:Text.Fit;minimumPixelSize:12;color:Colors.cyan;elide:Text.ElideRight
+                        font.pixelSize:root.detailSize;fontSizeMode:Text.Fit;minimumPixelSize:12;color:Colors.green;elide:Text.ElideRight
                     }
                 }
             }
+        }
+        // AQI is a distinct observation, not synchronized with the weather
+        // timestamp. Give provenance the full deck width instead of wrapping
+        // the final word inside the narrow particulate-only column.
+        WeatherReportText {
+            objectName:"weatherNotificationAqiProvenance"
+            width:parent.width;visible:root.weather
+            documentSelectionValue:"AQI LAST AVAILABLE // SEPARATE OBSERVATION"
+            textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue)
+            font.pixelSize:root.compact?10:11;fontSizeMode:Text.HorizontalFit;minimumPixelSize:8
+            color:Colors.cyan;wrapMode:Text.NoWrap
         }
         Column{
             objectName:"weatherNotificationForecastStrip"

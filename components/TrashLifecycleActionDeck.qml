@@ -73,12 +73,11 @@ Row {
     signal restoreReviewRequested(string ownerId, string resourceId, string expectedRevision)
     signal burnReviewRequested(string ownerId, string resourceId, string expectedRevision)
 
-    ActionButton {
+    TrashActionButton {
         visible: lifecycleDeck.showTrash
         width: lifecycleDeck.actionWidth
         height: lifecycleDeck.actionHeight
         label: "TRASH"
-        accentColor: Colors.magenta
         acceptedButtons: Qt.LeftButton
         available: lifecycleDeck.canReviewTrash
         interactive: available

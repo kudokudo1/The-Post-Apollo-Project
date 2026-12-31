@@ -70,8 +70,8 @@ ActionButton {
     pressedContentGlowColor: Colors.red
     selectedContentGlowColor: Colors.red
     keyboardSelectedContentGlowColor: Colors.red
-    contentGlowRadius: 7
-    contentGlowSamples: 7
+    contentGlowRadius: VisualLanguage.textHashRadius
+    contentGlowSamples: VisualLanguage.textHashSamples
     contentGlowIdleOpacity: 0.34
     contentGlowHoverOpacity: 0.72
     contentGlowPressedOpacity: 1.0
@@ -79,7 +79,8 @@ ActionButton {
     contentGlowKeyboardSelectedOpacity: 0.72
 
     // Finance soft perimeter halo. Red identity persists on hover/press.
-    softGlowEnabled: true
+    softGlowEnabled: false
+    perimeterGlowEnabled: false
     softGlowSpread: 3
     softGlowMargin: 0
     idleSoftGlowColor: Colors.red
@@ -94,7 +95,7 @@ ActionButton {
     softGlowKeyboardSelectedOpacity: 0.70
 
     // Finance wide perimeter halo, always on while the button is visible.
-    wideGlowEnabled: true
+    wideGlowEnabled: false
     wideGlowSpread: 10
     idleWideGlowColor: Colors.red
     hoverWideGlowColor: Colors.red
@@ -106,6 +107,15 @@ ActionButton {
     wideGlowPressedOpacity: 1.0
     wideGlowSelectedOpacity: 0.32
     wideGlowKeyboardSelectedOpacity: 0.32
+
+    PrismBorderGlow {
+        parent: closeButton
+        anchors.fill: parent
+        objectName: "closePrismRim"
+        solidMode: true; solidColor: Colors.red; compact: true
+        strength: closeButton.available ? (closeButton.hovered || closeButton.pressed ? 1.5 : 1) : .35
+        z: 2
+    }
 
     // A close request is not authority to destroy records or kill processes.
     signal closeRequested()

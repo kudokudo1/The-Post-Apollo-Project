@@ -9,6 +9,11 @@ Item {
     property bool divider: false
     // Soul uses the same perimeter renderer with a distinct optical palette.
     property bool flameMode: false
+    // Header controls can reuse precisely the same perimeter falloff with
+    // their own semantic colors, without touching existing Prism callers.
+    property bool solidMode: false
+    property color solidColor: Colors.red
+    property bool cubeMode: false
     // Dock-only tighter edge profile; all existing menu callers retain the original.
     property bool compact: false
     // Rear dock profile: stronger exterior falloff within the 10px gutter.
@@ -36,6 +41,9 @@ Item {
             function onStrengthChanged() { raster.requestPaint() }
             function onPaletteChanged() { raster.requestPaint() }
             function onFlameModeChanged() { raster.requestPaint() }
+            function onSolidModeChanged() { raster.requestPaint() }
+            function onSolidColorChanged() { raster.requestPaint() }
+            function onCubeModeChanged() { raster.requestPaint() }
             function onDividerChanged() { raster.requestPaint() }
             function onCompactChanged() { raster.requestPaint() }
             function onRearDockChanged() { raster.requestPaint() }
@@ -54,7 +62,12 @@ Item {
                 ? c.createLinearGradient(p,0,p+w,0)
                 : c.createLinearGradient(p,p+h,p+2/w/norm,p+h-2/h/norm)
             const recipe=Artwork.prismGeometry()
-            if(halo.flameMode){
+            if(halo.solidMode) {
+                g.addColorStop(0,halo.solidColor);g.addColorStop(1,halo.solidColor)
+            } else if(halo.cubeMode) {
+                g.addColorStop(0,Colors.yellow);g.addColorStop(.32,Colors.cyan);
+                g.addColorStop(.65,Colors.magenta);g.addColorStop(1,Colors.cyan)
+            } else if(halo.flameMode){
                 // The horizontal divider follows the flame's ink sequence.
                 // Frame edges use their own horizontal/vertical blends below.
                 const stops=[0,.08,.30,.49,.70,.87,.94,1], indices=[0,1,1,2,3,4,4,0];

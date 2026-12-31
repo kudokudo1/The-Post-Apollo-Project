@@ -27,7 +27,7 @@ assert 'active: panelFrame.managed' in frame
 assert 'onCloseRequested: panelFrame.managedCloseRequested()' in frame
 assert 'onManagedCloseRequested: root.menuOpen = false' in ui
 assert 'softGlowIdleOpacity: 0.48' in close_component
-assert 'wideGlowEnabled: true' in close_component
+assert 'wideGlowEnabled: false' in close_component and 'PrismBorderGlow {' in close_component
 assert 'idleWideGlowColor: Colors.red' in close_component
 assert 'root.moneyText(modelData.amountCents)' in ui
 assert 'modelData.date + "  " + modelData.description' in ui

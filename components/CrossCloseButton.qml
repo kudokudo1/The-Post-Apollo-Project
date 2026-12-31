@@ -72,18 +72,30 @@ ActionButton {
 
     // The sampled artwork is the cross itself. Keep its red light on the
     // glyph; only keyboard focus retains the normal outer focus indicator.
-    perimeterGlowEnabled: (!useStandardActionFace || cursorPrimaryNotActivated)
-        && (normalFace || (washSafePerimeter && softGlowEnabled))
-    idleContentGlowColor: useStandardActionFace ? Colors.red : accentColor
-    hoverContentGlowColor: useStandardActionFace || redActionFace ? Colors.red : Colors.orange
-    selectedContentGlowColor: useStandardActionFace || redActionFace ? Colors.red : Colors.magenta
-    keyboardSelectedContentGlowColor: useStandardActionFace || redActionFace ? Colors.red : Colors.orange
+    perimeterGlowEnabled: false
+    softGlowEnabled: false
+    wideGlowEnabled: false
+    contentGlowRadius: VisualLanguage.textHashRadius
+    contentGlowSamples: VisualLanguage.textHashSamples
+    idleContentGlowColor: Colors.red
+    hoverContentGlowColor: Colors.red
+    selectedContentGlowColor: Colors.red
+    keyboardSelectedContentGlowColor: Colors.red
 
     pressedFillColor: Colors.magenta
     pressedBorderColor: useStandardActionFace ? Colors.magenta : Colors.black
     pressedContentGlowColor: Colors.red
     pressedSoftGlowColor: Colors.red
     pressedWideGlowColor: Colors.red
+
+    PrismBorderGlow {
+        parent: crossCloseButton
+        anchors.fill: parent
+        objectName: "closePrismRim"
+        solidMode: true; solidColor: Colors.red; compact: true
+        strength: crossCloseButton.available ? (crossCloseButton.hovered || crossCloseButton.pressed ? 1.5 : 1) : .35
+        z: 2
+    }
 
     // A close request is not authority to destroy records or kill processes.
     signal closeRequested()

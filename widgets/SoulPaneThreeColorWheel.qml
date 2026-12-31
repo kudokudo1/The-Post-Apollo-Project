@@ -22,9 +22,16 @@ Item {
     readonly property real railHeight:Math.ceil(4/columns)*actualCell+(Math.ceil(4/columns)-1)*gap
     readonly property bool showRail:actualCell>=8&&height>=railHeight+12
     readonly property bool showReadout:width>=18&&height>=railHeight+48
-    readonly property real readoutHeight:showReadout?readout.childrenRect.height:0
+    readonly property real readoutHeight:showReadout?readout.implicitHeight:0
     readonly property real swatchHeight:height>=70?inkSwatches.implicitHeight:0
-    readonly property bool sharedFooter:width>=100&&swatchHeight>0
+    readonly property int channelCount:cmyk?4:3
+    readonly property int minimumChannelWidth:18
+    readonly property int channelGap:width<160?1:2
+    readonly property real minimumChannels:channelCount*minimumChannelWidth+(channelCount-1)*channelGap
+    readonly property real hexDesired:root.draft.selectedAlpha===0?76:width<148?42:50
+    // Do not reserve a swatch column if its reservation would break the
+    // hex/channel row. The swatches remain directly below the whole footer.
+    readonly property bool sharedFooter:width>=38+hexDesired+gap+minimumChannels&&swatchHeight>0
     readonly property int footerInset:sharedFooter?38:0
     readonly property real footerHeight:Math.max(0,sharedFooter?Math.max(swatchHeight,(showRail?railHeight+gap:0)+readoutHeight+(showReadout?1:0)):(showRail?railHeight+gap:0)+readoutHeight+(showReadout?1:0)+swatchHeight)
 
@@ -97,31 +104,70 @@ Item {
         objectName:"soulPane3InkReadout"
         anchors.top:root.showRail?shapes.bottom:wheel.bottom;anchors.topMargin:1
         x:root.footerInset
-        width:Math.max(0,parent.width-root.footerInset);height:root.readoutHeight;spacing:2
+        width:Math.max(0,parent.width-root.footerInset);height:root.readoutHeight;spacing:root.gap
         visible:root.showReadout
-        // On the normal width the RGB boxes sit immediately right of the
-        // hex. On skinny rails the same fields wrap instead of clipping.
+        readonly property real hexWidth:Math.min(width,root.hexDesired)
+        readonly property bool inlineChannels:width>=hexWidth+spacing+root.minimumChannels
+        readonly property real cellWidth:Math.max(root.minimumChannelWidth,Math.min(32,Math.floor(((inlineChannels?width-hexWidth-spacing:width)-(root.channelCount-1)*root.channelGap)/root.channelCount)))
+        readonly property real fieldHeight:cellWidth<22?23:14
+        readonly property real channelsWidth:root.channelCount*cellWidth+(root.channelCount-1)*root.channelGap
+        // Hex and all channels are the only two flow items. A whole channel
+        // group may move below hex, but individual channels never wrap.
         Row{
-            width:Math.min(readout.width,root.draft.selectedAlpha===0?76:50);height:14;spacing:2
+            width:readout.hexWidth;height:readout.inlineChannels?readout.fieldHeight:14;spacing:width<50?1:2
             Rectangle {
                 objectName:"soulPane3SelectedColor"
-                width:10;height:10;anchors.verticalCenter:parent.verticalCenter
+                width:parent.width<50?8:10;height:width;anchors.verticalCenter:parent.verticalCenter
                 color:root.draft.selectedColor;border.width:1;border.color:Colors.white
             }
             GohuText {
                 objectName:"soulPane3SelectedHex"
-                width:Math.max(0,parent.width-12);height:parent.height
-                text:root.draft.selectedAlpha===0?"TRANSPARENT":root.draft.selectedHex;color:Colors.white;font.pixelSize:9
+                width:Math.max(0,parent.width-parent.children[0].width-parent.spacing);height:parent.height
+                text:root.draft.selectedAlpha===0?"TRANSPARENT":root.draft.selectedHex;color:Colors.white;font.pixelSize:parent.width<50?8:9
                 elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter
             }
         }
-        Repeater{
-            model:root.cmyk?["c","m","y","k"]:["r","g","b"]
-            SoulWheelRgbInput{
-                required property string modelData
-                channel:modelData;draft:root.draft;cmyk:root.cmyk;boardScope:root.boardScope
-                width:Math.min(readout.width,readout.width<58?Math.max(18,Math.floor((readout.width-2)/2)):Math.max(28,Math.min(32,Math.floor((readout.width-50-(root.cmyk?8:6))/(root.cmyk?4:3)))))
-                height:width<22?23:14
+        Item{
+            id:channelGroup
+            objectName:"soulPane3WheelChannelGroup"
+            width:Math.min(readout.width,readout.channelsWidth)
+            height:readout.fieldHeight+(overflow?channelScroll.reservedExtent:0)
+            readonly property bool overflow:readout.channelsWidth>width+.1
+            Flickable{
+                id:channelView
+                objectName:"soulPane3WheelChannelScroll"
+                anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;height:readout.fieldHeight
+                contentWidth:readout.channelsWidth;contentHeight:height
+                clip:true;flickableDirection:Flickable.HorizontalFlick;boundsBehavior:Flickable.StopAtBounds;interactive:channelGroup.overflow
+                function reveal(x,w){
+                    if(x<contentX)contentX=x;
+                    else if(x+w>contentX+width)contentX=Math.min(contentWidth-width,x+w-width);
+                }
+                onContentWidthChanged:contentX=Math.max(0,Math.min(contentX,contentWidth-width))
+                onWidthChanged:contentX=Math.max(0,Math.min(contentX,contentWidth-width))
+                WheelHandler{
+                    target:null;enabled:channelGroup.overflow;blocking:true
+                    onWheel:event=>{const d=event.angleDelta.x||event.angleDelta.y||event.pixelDelta.x||event.pixelDelta.y;if(d)channelView.contentX=Math.max(0,Math.min(channelView.contentWidth-channelView.width,channelView.contentX+(d<0?1:-1)*(readout.cellWidth+root.channelGap)));event.accepted=true;}
+                }
+                Row{
+                    objectName:"soulPane3WheelChannels"
+                    width:readout.channelsWidth;height:readout.fieldHeight;spacing:root.channelGap
+                    Repeater{
+                        model:root.cmyk?["c","m","y","k"]:["r","g","b"]
+                        SoulWheelRgbInput{
+                            required property string modelData
+                            channel:modelData;draft:root.draft;cmyk:root.cmyk;boardScope:root.boardScope
+                            width:readout.cellWidth;height:readout.fieldHeight
+                            onEditingChanged:if(editing)channelView.reveal(x,width)
+                        }
+                    }
+                }
+            }
+            NeonScrollBar{
+                id:channelScroll;objectName:"soulPane3WheelChannelScrollbar"
+                flickable:channelGroup.overflow?channelView:null;geometryHost:channelGroup
+                orientation:Qt.Horizontal;boxLeftInset:0;boxRightEndInset:0;edgeInset:0
+                barAreaWidth:5;barHandleWidth:3;railWidth:1;railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false
             }
         }
     }

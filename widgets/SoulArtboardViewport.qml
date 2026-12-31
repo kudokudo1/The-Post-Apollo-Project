@@ -1012,6 +1012,7 @@ Flickable{
                 property var perspectivePreview:null
                 readonly property string perspectiveLayerIds:JSON.stringify(board?.layers?.filter(l=>view.doc.isPerspectiveLayer(l)).map(l=>l.id)??[])
                 readonly property string rulerFrameIds:JSON.stringify(board?.layers?.filter(l=>view.doc.isRulerFrame(l)).map(l=>l.id)??[])
+                readonly property string fileObjectIds:JSON.stringify(board?.layers?.filter(l=>view.doc.isFileObject(l)).map(l=>l.id)??[])
                 required property string modelData
                 readonly property var board:view.doc.board(modelData)
                 readonly property real docLeft:board?view.paintCamera.ox+board.x*view.paintZoom-view.paintCamera.x-paintLayer.x:0
@@ -1231,6 +1232,13 @@ Flickable{
                             model:JSON.parse(boardHost.rulerFrameIds)
                             SoulRulerFrameOverlay{
                                 required property string modelData;anchors.fill:parent;z:8;doc:view.doc;board:boardHost.board;guideLayer:boardHost.board?.layers?.find(l=>l.id===modelData)??null;zoom:view.paintZoom
+                                offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop;operation:view.selectActive&&!view.drawingTools?.snapCalibration
+                            }
+                        }
+                        Repeater{
+                            model:JSON.parse(boardHost.fileObjectIds)
+                            SoulFileObjectOverlay{
+                                required property string modelData;anchors.fill:parent;z:8;doc:view.doc;board:boardHost.board;objectLayer:boardHost.board?.layers?.find(l=>l.id===modelData)??null;zoom:view.paintZoom
                                 offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop;operation:view.selectActive&&!view.drawingTools?.snapCalibration
                             }
                         }

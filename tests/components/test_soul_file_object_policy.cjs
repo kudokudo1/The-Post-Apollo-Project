@@ -1,0 +1,14 @@
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+const G={};vm.createContext(G);vm.runInContext(fs.readFileSync("widgets/SoulFileObjectPolicy.js","utf8").replace(".pragma library",""),G);
+const flat=x=>JSON.parse(JSON.stringify(x)),source={kind:"image",sha256:"a".repeat(64),width:16,height:8};
+const image=G.initial(source,64,48);assert.deepEqual(flat(image.object),{version:1,revision:1,x:24,y:20,width:16,height:8});
+const next=G.replaceSource({...source,sha256:"b".repeat(64),width:8,height:4},image);
+assert.equal(next.object.revision,2);assert.equal(next.object.width,16);assert.equal(next.width,8);
+assert.equal(G.replaceSource(source,image),image);
+assert.equal(G.drag(image,"move",100,100,64,48).x,48);
+assert.equal(G.drag(image,"size",100,100,64,48).width,40);
+const layer={storageType:"file-object",content:[next]};assert.equal(G.validBoard([layer]),true);
+assert.equal(G.validBoard([{...layer,storageType:"raster"}]),false);
+assert.equal(G.validBoard([{...layer,content:[next,next]}]),false);
+assert.equal(G.validBoard([{...layer,linkGroupId:"link-1"}]),false);
+console.log("SOUL_FILE_OBJECT_POLICY_PASS managed immutable digest, revision, bounded geometry, strict type");

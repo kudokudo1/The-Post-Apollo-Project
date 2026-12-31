@@ -144,7 +144,7 @@ def document(obj):
     need(isinstance(content,list) and len(content)<=1,"CONTENT_NOT_SUPPORTED")
     if content:
         need(obj["version"]==2,"CONTENT_NOT_SUPPORTED")
-        image_record(content[0])
+        image_record(content[0]);need("object" not in content[0],"INVALID_FILE_OBJECT_LAYER")
     if "layers" in obj:
         need(not content,"AMBIGUOUS_LAYER_CONTENT")
         layers=obj["layers"];need(isinstance(layers,list) and len(layers)<=128,"LAYER_LIMIT")
@@ -194,7 +194,7 @@ def document(obj):
                 ruler_frame_record(layer.get("rulerFrame"))
                 need(layer["content"]==[] and layer.get("blendMode","normal")=="normal" and not layer.get("protectAlpha") and not layer.get("referenceLayer") and not any(k in layer for k in ("clipBaseId","mask","layerStyle","linkGroupId","coverageTint","halftoneRecipe","adjustment","perspective3d")),"INVALID_RULER_FRAME_LAYER")
             else:need("rulerFrame" not in layer,"INVALID_RULER_FRAME_LAYER")
-            if "storageType" in layer:need(layer["storageType"] in ("raster","vector","coverage8","coverage1","halftone","adjustment","perspective3d","ruler-frame"),"INVALID_LAYER_STORAGE")
+            if "storageType" in layer:need(layer["storageType"] in ("raster","vector","coverage8","coverage1","halftone","adjustment","perspective3d","ruler-frame","file-object"),"INVALID_LAYER_STORAGE")
             coverage=layer.get("storageType") in ("coverage8","coverage1","halftone")
             need((coverage and isinstance(layer.get("coverageTint"),str) and re.fullmatch(r"#[0-9a-fA-F]{6}",layer["coverageTint"])) or (not coverage and "coverageTint" not in layer),"INVALID_COVERAGE_TINT")
             if layer.get("storageType")=="halftone":halftone_record(layer.get("halftoneRecipe"))
@@ -214,6 +214,9 @@ def document(obj):
             need(isinstance(records,list) and len(records)<=MAX_STROKES+1,"CONTENT_NOT_SUPPORTED")
             if "protectAlpha" in layer:
                 need(type(layer["protectAlpha"]) is bool and (not layer["protectAlpha"] or layer.get("storageType")=="raster" or ("storageType" not in layer and bool(records) and all(isinstance(m,dict) and m.get("kind") in ("raster-patch","raster-cut","raster-keep") for m in records))),"INVALID_PROTECT_ALPHA")
+            if layer.get("storageType")=="file-object":
+                need(obj["version"]==2 and len(records)==1 and isinstance(records[0],dict) and records[0].get("kind")=="image" and "object" in records[0] and "cmyk" not in records[0] and not layer.get("protectAlpha") and "linkGroupId" not in layer,"INVALID_FILE_OBJECT_LAYER")
+            else:need(not any(isinstance(m,dict) and "object" in m for m in records),"INVALID_FILE_OBJECT_LAYER")
             image_count=0;has_stroke=False
             for mark in records:
                 need(isinstance(mark,dict),"CONTENT_NOT_SUPPORTED")
@@ -394,6 +397,9 @@ def timelapse_record(record,single=False):
             elif layer.get("storageType")=="raster":
                 need("coverageTint" not in layer and "halftoneRecipe" not in layer,"INVALID_TIMELAPSE_RASTER")
                 value["storageType"]="raster"
+            elif layer.get("storageType")=="file-object":
+                need("coverageTint" not in layer and "halftoneRecipe" not in layer,"INVALID_TIMELAPSE_FILE_OBJECT")
+                value["storageType"]="file-object"
             elif "storageType" in layer or "coverageTint" in layer or "halftoneRecipe" in layer:
                 need(layer.get("storageType") in ("coverage8","coverage1","halftone") and "coverageTint" in layer,"INVALID_TIMELAPSE_COVERAGE")
                 value.update(storageType=layer["storageType"],coverageTint=layer["coverageTint"])
@@ -584,11 +590,17 @@ def region_record(value):
 
 
 def image_record(value):
-    need(isinstance(value,dict) and set(value) in ({"kind","sha256","width","height"},{"kind","sha256","width","height","cmyk"}),"CONTENT_NOT_SUPPORTED")
+    need(isinstance(value,dict) and set(value) in ({"kind","sha256","width","height"},{"kind","sha256","width","height","cmyk"},{"kind","sha256","width","height","object"}),"CONTENT_NOT_SUPPORTED")
     need(value["kind"]=="image" and isinstance(value["sha256"],str) and DIGEST.fullmatch(value["sha256"]),"CONTENT_NOT_SUPPORTED")
     w=integer(value["width"],1,8192)
     h=integer(value["height"],1,8192)
     need(w*h<=MAX_IMAGE_PIXELS,"IMAGE_PIXEL_LIMIT")
+    if "object" in value:
+        o=value["object"];exact(o,("version","revision","x","y","width","height"))
+        need(type(o["version"]) is int and o["version"]==1,"INVALID_FILE_OBJECT")
+        integer(o["revision"],1,1000000000);integer(o["x"],0,MAX_WORLD);integer(o["y"],0,MAX_WORLD)
+        integer(o["width"],1,MAX_WORLD);integer(o["height"],1,MAX_WORLD)
+        need(o["x"]+o["width"]<=MAX_WORLD and o["y"]+o["height"]<=MAX_WORLD,"INVALID_FILE_OBJECT")
     if "cmyk" in value:
         q=value["cmyk"];need(type(q) is dict,"PRINT_CMYK_RECEIPT")
         version=integer(q.get("version"),1,3);exact(q,("version","sourceSha256","profileSha256","profileName","dpi")+(("alphaSha256",) if version==2 else ("tileProofs",)+(("stackSha256",) if "stackSha256" in q else ()) if version==3 else ()))
@@ -869,7 +881,7 @@ def clipboard_bytes():
     return bounded_process(["/usr/bin/wl-paste","--no-newline","--type",mime],MAX_IMAGE_BYTES)
 
 
-def chosen_photo_bytes():
+def chosen_photo_bytes(title="Choose a local Canvas photo"):
     os.environ.setdefault("GIO_USE_VFS","local")
     sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"hologram"))
     import creation_picture_picker as picker
@@ -879,7 +891,7 @@ def chosen_photo_bytes():
     gi.require_version("Gtk","3.0")
     from gi.repository import Gtk
     need(Gtk.init_check([])[0],"PHOTO_PICKER_UNAVAILABLE")
-    path=picker.choose(Gtk,title="Choose a local Canvas photo")
+    path=picker.choose(Gtk,title=title)
     need(path is not None,"PHOTO_SELECTION_CANCELLED")
     return owner.read_picture(path)
 
@@ -1144,9 +1156,9 @@ def run(req):
         exact(req, ("operation", "ref"))
         root=folder(False);entry=get(root,req["ref"])
         return {"ok":True,"entry":entry,"assetSources":sources(root,entry["document"])}
-    if op in ("import-clipboard","import-photo"):
+    if op in ("import-clipboard","import-photo","import-file-object-clipboard","import-file-object-photo"):
         exact(req,("operation",))
-        return admit_picture(clipboard_bytes() if op=="import-clipboard" else chosen_photo_bytes())
+        return admit_picture(clipboard_bytes() if op in ("import-clipboard","import-file-object-clipboard") else chosen_photo_bytes("Choose a local File Object source" if op=="import-file-object-photo" else "Choose a local Canvas photo"))
     if op=="patch-rgba-tiled":
         exact(req,("operation","basis","width","height","rect","rgba")+(("mask",) if "mask" in req else ()))
         w,h=req["width"],req["height"];Tiles.geometry(w,h)

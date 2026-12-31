@@ -13,6 +13,29 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_file_object_managed_asset_placement_and_strict_archive(self):
+        spec=importlib.util.spec_from_file_location("canvas_archive",SCRIPT);owner=importlib.util.module_from_spec(spec);spec.loader.exec_module(owner)
+        with tempfile.TemporaryDirectory() as td:
+            old=os.environ.get("XDG_DATA_HOME");os.environ["XDG_DATA_HOME"]=td
+            try:
+                raw=io.BytesIO();Image.new("RGBA",(16,8),(14,32,255,128)).save(raw,"PNG")
+                imported=owner.admit_picture(raw.getvalue());rect={"version":1,"revision":2,"x":9,"y":12,"width":32,"height":16}
+                mark=dict(imported["image"],object=rect)
+                layer={"id":"layer-1","name":"File Object","visible":True,"opacity":50,"storageType":"file-object","content":[mark]}
+                board={"version":2,"name":"Managed source","x":0,"y":0,"width":64,"height":48,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"metadata":{"dpi":96,"unit":"px","colorExpression":"RGB","project":1,"paperColor":None},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+                saved=owner.run({"operation":"save","source":None,"document":board})["entry"]
+                opened=owner.run({"operation":"open","ref":saved["ref"]});self.assertEqual(opened["entry"]["document"],board);self.assertEqual(opened["assetSources"][mark["sha256"]],imported["source"])
+                frame={"width":64,"height":48,"paperColor":None,"layers":[{"id":"layer-1","opacity":50,"blendMode":"normal","folderId":"","refs":[0],"storageType":"file-object"}],"folders":[]}
+                timeline={"version":1,"enabled":True,"paused":False,"frames":[frame],"marks":[mark]}
+                owner.timelapse_record(timeline)
+                for invalid in (dict(layer,storageType="vector"),dict(layer,content=[mark,mark]),dict(layer,content=[dict(mark,object=dict(rect,revision=0))]),dict(layer,content=[dict(mark,object=dict(rect,x=1000000))]),dict(layer,content=[dict(mark,object=dict(rect,width=1.5))]),dict(layer,linkGroupId="link-1")):
+                    with self.assertRaises(owner.Refused):owner.run({"operation":"save","source":None,"document":dict(board,layers=[invalid])})
+                path=owner.read_asset(owner.folder(False),mark);path.write_bytes(b"bad")
+                with self.assertRaises(owner.Refused):owner.run({"operation":"open","ref":saved["ref"]})
+            finally:
+                if old is None:os.environ.pop("XDG_DATA_HOME",None)
+                else:os.environ["XDG_DATA_HOME"]=old
+
     def test_ruler_frame_guides_exact_cold_and_malformed_refusal(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

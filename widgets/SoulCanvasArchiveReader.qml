@@ -18,6 +18,7 @@ Item{
     readonly property bool busy:pending!==null
     property string notice:""
     property var importPoint:null
+    property var fileObjectRequest:null
     property var printRequest:null
     signal printCreated(bool ok)
     signal rgbaTilePatched(int serial,int step,var result)
@@ -64,6 +65,13 @@ Item{
         if(overrideName){if(!doc.validName(overrideName))return false;value.name=overrideName.trim();}
         return submit({operation:"save",source:asNew?null:board.archiveRef??null,document:value},id,asNew&&overrideName?original:"",asNew&&overrideName?value.name:"");
     }
+    function importFileObject(mode,sourceKind){
+        if(busy||!["clipboard","photo"].includes(sourceKind))return false;
+        const receipt=doc.fileObjectReceipt(mode);if(!receipt)return false;
+        fileObjectRequest=receipt;
+        if(submit({operation:"import-file-object-"+sourceKind},receipt.boardId))return true;
+        fileObjectRequest=null;return false;
+    }
     function importPicture(kind,point){if(!["clipboard","photo"].includes(kind)||!point||busy)return false;importPoint=Qt.point(point.x,point.y);if(submit({operation:"import-"+kind}))return true;importPoint=null;return false;}
     function open(ref){return !!ref&&submit({operation:"open",ref:ref});}
     Process{
@@ -75,7 +83,7 @@ Item{
         onExited:code=>{
             const submitted=archive.pending;archive.pending=null;
             let result=null;try{result=JSON.parse(reply.text);}catch(error){}
-            if(code!==0||!result?.ok){archive.importPoint=null;archive.notice=result?.reason??"ARCHIVE OUTCOME UNKNOWN";if(submitted.request.operation==="patch-rgba-tiled")archive.rgbaTilePatched(submitted.printSerial,submitted.rgbaStep,null);if(submitted.request.operation==="edit-print-stack")archive.doc.cancelPrintStack(submitted.printSerial,archive.notice);if(submitted.request.operation==="stroke-print-cmyk"&&archive.doc.pendingPrint?.serial===submitted.printSerial)archive.doc.cancelPrintStroke();if(submitted.request.operation==="create-print-cmyk"){archive.printRequest=null;archive.printCreated(false);}return;}
+            if(code!==0||!result?.ok){archive.importPoint=null;archive.fileObjectRequest=null;archive.notice=result?.reason??"ARCHIVE OUTCOME UNKNOWN";if(submitted.request.operation==="patch-rgba-tiled")archive.rgbaTilePatched(submitted.printSerial,submitted.rgbaStep,null);if(submitted.request.operation==="edit-print-stack")archive.doc.cancelPrintStack(submitted.printSerial,archive.notice);if(submitted.request.operation==="stroke-print-cmyk"&&archive.doc.pendingPrint?.serial===submitted.printSerial)archive.doc.cancelPrintStroke();if(submitted.request.operation==="create-print-cmyk"){archive.printRequest=null;archive.printCreated(false);}return;}
             if(Array.isArray(result.entries))archive.entries=result.entries;
             if(submitted.request.operation==="save"){
                 if(!archive.doc.acceptArchived(submitted.boardId,result.entry.ref)){archive.notice="SAVED TO LIBRARY // BOARD CLOSED";return;}
@@ -97,6 +105,9 @@ Item{
                 archive.notice=archive.doc.finishPrintStroke(submitted.printSerial,submitted.boardId,submitted.request.image,result.image,result.assetSources??result.source)?"CMYK BRUSH SEPARATIONS UPDATED":"PRINT STROKE CANCELLED OR SOURCE CHANGED";
             }else if(submitted.request.operation==="export-print-cmyk"){
                 archive.notice="EXPORTED CMYK TIFF // "+result.name;
+            }else if(["import-file-object-clipboard","import-file-object-photo"].includes(submitted.request.operation)){
+                const q=archive.fileObjectRequest;archive.fileObjectRequest=null;
+                archive.notice=q&&archive.doc.acceptFileObject(q,result.image,result.source)?archive.doc.notice:"FILE OBJECT SOURCE REFUSED // NO DOCUMENT CHANGE";
             }else if(["import-clipboard","import-photo"].includes(submitted.request.operation)){
                 const point=archive.importPoint;archive.importPoint=null;
                 archive.notice=point&&archive.doc.importImage(result.image,result.source,point.x,point.y,submitted.request.operation==="import-clipboard"?"Clipboard":"Photo")?"IMAGE IMPORTED":"IMPORT REFUSED";

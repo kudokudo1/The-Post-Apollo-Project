@@ -92,8 +92,8 @@ PanelWindow {
         {id:"wireguard",label:"WireGuard"}
     ]
     readonly property bool extraType:modes.some(m=>m.id===selectedMode)&&!["bluetooth","wifi","ethernet"].includes(selectedMode)
-    readonly property bool extraProfileEditable:["infiniband","dsl","bridge","bond","ip-tunnel","vlan","macsec"].includes(selectedMode)
-    function canEditExtraProfile(row){return extraProfileEditable&&row?.nativeType===(selectedMode==="dsl"?"pppoe":selectedMode)&&typeof row.id==="string"&&(extraReceipt?.savedProfiles??[]).filter(r=>r.id===row.id).length===1}
+    readonly property bool extraProfileEditable:["infiniband","dsl","bridge","bond","ip-tunnel","vlan","macsec","mobile"].includes(selectedMode)
+    function canEditExtraProfile(row){return extraProfileEditable&&(selectedMode==="mobile"?["gsm","cdma"].includes(row?.nativeType):row?.nativeType===(selectedMode==="dsl"?"pppoe":selectedMode))&&typeof row.id==="string"&&(extraReceipt?.savedProfiles??[]).filter(r=>r.id===row.id).length===1}
     function openExtraProfile(row){if(!menuOpen||savedProfilesMode||profiles.busy||!canEditExtraProfile(row))return false;clearBurn();profileContext={ids:[row.id],title:ReadPolicy.safeObservedName(row.name)};savedProfilesMode=true;return true}
     property var extraReceipt:null
     property string extraNotice:""

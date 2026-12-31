@@ -16,12 +16,12 @@ Item {
     property string currentTab:"general"
     property var extraDraft:({})
     property bool vpnWanted:false
-    readonly property var tabRows:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":profileType==="infiniband"?"InfiniBand":"Bluetooth"},{id:"security",label:profileType==="ethernet"?"802.1X":"Security"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"},{id:"ipv6",label:"IPv6"}].filter(row=>(profileType==="ethernet"||row.id!=="dcb")&&((profileType==="wifi"||profileType==="ethernet")||row.id!=="security"))
+    readonly property var tabRows:profileType==="dsl"?[{id:"general",label:"General"},{id:"dsl",label:"DSL"},{id:"ppp",label:"PPP Settings"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"}]:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":profileType==="infiniband"?"InfiniBand":"Bluetooth"},{id:"security",label:profileType==="ethernet"?"802.1X":"Security"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"},{id:"ipv6",label:"IPv6"}].filter(row=>(profileType==="ethernet"||row.id!=="dcb")&&((profileType==="wifi"||profileType==="ethernet")||row.id!=="security"))
     function filteredProfiles(){return ReadPolicy.profileContextMatches(owner.profiles,profileType,context);}
     function option(group,key,fallback){return extraDraft[group]?.[key]??selected?.[group]?.[key]??fallback;}
     function patch(group,key,value){const next=Object.assign({},extraDraft), block=Object.assign({},next[group]??{});block[key]=value;next[group]=block;extraDraft=next;dirty=true;}
     function numeric(text,min,max){return /^-?\d+$/.test(String(text))&&Number.isSafeInteger(Number(text))&&Number(text)>=min&&Number(text)<=max?Number(text):null;}
-    function extraValid(){return (profileType!=="wifi"||wifiLink.valid)&&(profileType!=="ethernet"||ethernetSettings.valid)&&(profileType!=="ethernet"||dcbSettings.valid)&&(profileType!=="infiniband"||ibSettings.valid)&&proxySettings.valid&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
+    function extraValid(){return (profileType!=="dsl"||dslSettings.valid&&pppSettings.valid)&&(profileType!=="wifi"||wifiLink.valid)&&(profileType!=="ethernet"||ethernetSettings.valid)&&(profileType!=="ethernet"||dcbSettings.valid)&&(profileType!=="infiniband"||ibSettings.valid)&&proxySettings.valid&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
     function choices(current,rows){return rows.some(r=>r.id===current)?rows:rows.concat([{id:current,label:String(current)}]);}
     readonly property var observedVpns:(owner.vpnProfiles??[])
     readonly property string savedVpnId:selected?.general?.vpnId??""
@@ -79,9 +79,10 @@ Item {
         if(touchedIp.ipv6)d.ipv6=ip6.draft()
         for(const key of Object.keys(extraDraft))d[key]=extraDraft[key];
         if(profileType==="ethernet"&&ethernetSettings.passwordTouched)d.link=Object.assign({},d.link??{},ethernetSettings.passwordDraft());
+        if(profileType==="dsl"&&dslSettings.passwordTouched)d.dsl=Object.assign({},d.dsl??{},dslSettings.passwordDraft());
         return d
     }
-    function save(){const d=draft();if(!selected||!dirty||!d||owner.busy||owner.outcomeUnknown||pane.securityDirty||pendingSave)return;const row=selected;savedReceiptKey="";pendingSave={key:deleteKey(row),id:row.id,owner:row.owner,path:row.path,version:row.version};if(!owner.edit(row,d))pendingSave=null;else if(profileType==="ethernet")ethernetSettings.clearSecret();}
+    function save(){const d=draft();if(!selected||!dirty||!d||owner.busy||owner.outcomeUnknown||pane.securityDirty||pendingSave)return;const row=selected;savedReceiptKey="";pendingSave={key:deleteKey(row),id:row.id,owner:row.owner,path:row.path,version:row.version};if(!owner.edit(row,d))pendingSave=null;else if(profileType==="ethernet")ethernetSettings.clearSecret();else if(profileType==="dsl")dslSettings.clearSecret();}
     Component.onCompleted:refresh()
     Connections{
         target:pane.owner
@@ -201,6 +202,12 @@ Item {
                     NetworkHashText{width:parent.width;text:"SECURITY // "+(pane.selected?.securityDetails?.keyManagement??pane.selected?.security??"UNAVAILABLE");font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
                     NetworkWifiSecuritySettings{id:wifiSecurity;objectName:"networkWifiSecuritySettings";width:parent.width;visible:pane.profileType==="wifi";profile:pane.selected;owner:pane.owner;otherDraftDirty:pane.dirty}
                     NetworkEnterpriseSettings{id:enterpriseSettings;objectName:"networkEnterpriseSettings";width:parent.width;visible:pane.profileType!=="wifi"||wifiSecurity.eap;profile:pane.selected;owner:pane.owner;otherDraftDirty:pane.dirty;wifiSecurityTarget:pane.profileType==="wifi"?(wifiSecurity.mode||"none"):""}
+                }
+                NetworkDslSettings{id:dslSettings;objectName:"networkDslSettings";width:parent.width;visible:pane.currentTab==="dsl";profile:pane.profileType==="dsl"?pane.selected:null;draft:pane.extraDraft.dsl??{};devices:pane.owner.devices
+                    onChanged:changes=>{for(const k of Object.keys(changes))pane.patch("dsl",k,changes[k])};onPasswordModified:pane.dirty=true
+                }
+                NetworkPppSettings{id:pppSettings;objectName:"networkPppSettings";width:parent.width;visible:pane.currentTab==="ppp";profile:pane.profileType==="dsl"?pane.selected:null;draft:pane.extraDraft.ppp??{}
+                    onChanged:changes=>{for(const k of Object.keys(changes))pane.patch("ppp",k,changes[k])}
                 }
                 NetworkDcbSettings{
                     id:dcbSettings;objectName:"networkDcbSettings";width:parent.width;visible:pane.profileType==="ethernet"&&pane.currentTab==="dcb";record:pane.selected?.dcb??null;draft:pane.extraDraft.dcb??{}

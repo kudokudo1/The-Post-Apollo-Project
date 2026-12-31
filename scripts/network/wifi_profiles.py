@@ -156,14 +156,37 @@ DCB_SCALARS={"app-fcoe-flags":("u",0,7,0),"app-fip-flags":("u",0,7,0),"app-iscsi
              "priority-flow-control-flags":("u",0,7,0),"priority-group-flags":("u",0,7,0)}
 DCB_ARRAYS={"priority-bandwidth":100,"priority-flow-control":1,"priority-group-bandwidth":100,
             "priority-group-id":15,"priority-strict-bandwidth":1,"priority-traffic-class":7}
+DCB_ROW_DEPENDENTS={
+    "app-fcoe-flags":("app-fcoe-priority",),
+    "app-iscsi-flags":("app-iscsi-priority",),
+    "app-fip-flags":("app-fip-priority",),
+    "priority-flow-control-flags":("priority-flow-control",),
+    "priority-group-flags":("priority-group-id","priority-group-bandwidth","priority-bandwidth","priority-strict-bandwidth","priority-traffic-class")
+}
+DCB_PROPERTY_NAMES=set(DCB_SCALARS)|set(DCB_ARRAYS)|{"app-fcoe-mode"}
+DCB_FLAGS={0,1,3,5,7} # libnm requires Enable for Advertise/Willing
+
+def dcb_default(key):
+    if key in DCB_SCALARS:return DCB_SCALARS[key][3]
+    if key in DCB_ARRAYS:return [0]*8
+    return "fabric"
+
+def dcb_field_valid(key,val):
+    if key in DCB_SCALARS:
+        _,lo,hi,_=DCB_SCALARS[key]
+        return exact_int(val,lo,hi) and (key not in DCB_ROW_DEPENDENTS or val in DCB_FLAGS)
+    if key in DCB_ARRAYS:
+        return type(val) is list and len(val)==8 and all(exact_int(i,0,DCB_ARRAYS[key]) for i in val) and (key!="priority-group-id" or all(i<=7 or i==15 for i in val))
+    return key=="app-fcoe-mode" and type(val) is str and val in {"fabric","vn2vn"}
 
 def dcb_summary(settings):
     applicable=value(settings["connection"],"type")=="802-3-ethernet"
     g=settings.get("dcb",{})
-    fields={key:value(g,key,record[3]) for key,record in DCB_SCALARS.items()}
-    fields.update({key:value(g,key,[]) for key in DCB_ARRAYS})
-    fields["app-fcoe-mode"]=value(g,"app-fcoe-mode","fabric") or "fabric"
-    return {"applicable":applicable,"configured":"dcb" in settings,"editable":applicable,"fields":fields}
+    fields={key:value(g,key,dcb_default(key)) for key in sorted(DCB_PROPERTY_NAMES)}
+    fields["app-fcoe-mode"]=fields["app-fcoe-mode"] or "fabric"
+    configured="dcb" in settings
+    return {"applicable":applicable,"configured":configured,"enabled":configured,
+            "editable":applicable and all(dcb_field_valid(key,val) for key,val in fields.items()),"fields":fields}
 
 IP_OPTION_FIELDS={"neverDefault":("never-default","b",False),"mayFail":("may-fail","b",True),
                   "ignoreAutoRoutes":("ignore-auto-routes","b",False),"routeMetric":("route-metric","x",-1)}
@@ -236,20 +259,43 @@ def edit_proxy(settings,draft):
     else:g.pop("pac-url",None)
 
 def edit_dcb(settings,draft):
-    require(dcb_summary(settings)["applicable"] and isinstance(draft,dict) and bool(draft) and set(draft)<=set(DCB_SCALARS)|set(DCB_ARRAYS)|{"app-fcoe-mode"},"DCB ONLY APPLIES TO ETHERNET")
+    before=dcb_summary(settings)
+    require(before["applicable"] and isinstance(draft,dict) and bool(draft) and set(draft)<=DCB_PROPERTY_NAMES|{"enabled"},"DCB ONLY APPLIES TO ETHERNET")
+    require("enabled" not in draft or type(draft["enabled"]) is bool,"INVALID DCB MASTER SWITCH")
+    if draft.get("enabled") is False:
+        require(set(draft)=={"enabled"},"DISABLE DCB WITHOUT OTHER DCB EDITS")
+        # Explicit master off removes only the DCB setting as nm-connection-editor.
+        settings.pop("dcb",None)
+        return
+    require(before["editable"],"ADVANCED DCB SETTINGS REQUIRE ADVANCED EDITOR")
     g=settings.setdefault("dcb",{})
     for key,val in draft.items():
-        if key in DCB_SCALARS:
-            signature,lo,hi,_=DCB_SCALARS[key]
-            require(exact_int(val,lo,hi),"INVALID DCB FLAG OR PRIORITY")
-            g[key]=GLib.Variant(signature,val)
-        elif key in DCB_ARRAYS:
-            require(type(val) is list and len(val)==8 and all(exact_int(i,0,DCB_ARRAYS[key]) for i in val),"INVALID DCB PRIORITY ARRAY")
-            require(key!="priority-group-id" or all(i<=7 or i==15 for i in val),"INVALID DCB GROUP ID")
-            g[key]=GLib.Variant("au",val)
-        else:
-            require(val in {"fabric","vn2vn"},"INVALID DCB FCOE MODE")
-            g[key]=GLib.Variant("s",val)
+        if key=="enabled":continue
+        require(dcb_field_valid(key,val),"INVALID DCB FLAG, PRIORITY OR EIGHT-ELEMENT ARRAY")
+        signature=DCB_SCALARS[key][0] if key in DCB_SCALARS else "au" if key in DCB_ARRAYS else "s"
+        g[key]=GLib.Variant(signature,val)
+    # Native verification rejects non-default disabled-row arrays/priorities.
+    # An explicit row-off request resets only those dependent values; unknown
+    # and every unrelated row are retained. Contradictory supplied edits refuse.
+    for flags,dependents in DCB_ROW_DEPENDENTS.items():
+        if flags in draft and draft[flags]==0:
+            for field in dependents:
+                default=dcb_default(field)
+                require(field not in draft or draft[field]==default,"CLEAR DCB ROW OPTIONS WHEN DISABLED")
+                if field not in draft:g.pop(field,None)
+    fields=dcb_summary(settings)["fields"]
+    for flags,dependents in DCB_ROW_DEPENDENTS.items():
+        if flags in draft or any(k in draft for k in dependents):
+            require(fields[flags]&1 or all(fields[k]==dcb_default(k) for k in dependents),"DCB ROW OPTIONS REQUIRE ENABLE")
+    pg="priority-group-flags"
+    if fields[pg]&1 and (pg in draft or any(k in draft for k in DCB_ROW_DEPENDENTS[pg])):
+        require(sum(fields["priority-group-bandwidth"])==100,"DCB GROUP BANDWIDTH MUST TOTAL 100")
+        # NM's published priority-group semantics: each assigned normal
+        # group's user priority shares total 100. ID15 is unrestricted.
+        groups=fields["priority-group-id"];shares=fields["priority-bandwidth"]
+        require(all(sum(shares[i] for i,gid in enumerate(groups) if gid==group)==100 for group in set(groups)-{15}),"EACH ASSIGNED DCB PRIORITY GROUP MUST TOTAL 100")
+    # The caller verifies the entire resulting NM connection with installed
+    # libnm before Update2. No NIC traffic control or active connection reapply.
 
 def edit_ip_options(settings,key,draft):
     require(key in settings and isinstance(draft,dict) and bool(draft) and set(draft)<=set(IP_OPTION_FIELDS),"INVALID IP OPTIONS")
@@ -559,14 +605,19 @@ def execute(request, backend):
             if value(c,"type")=="vpn":vpn_ids.append(value(c,"uuid"))
     zones=getattr(backend,"firewall_zones",lambda:[])() if isinstance(general,dict) and "zone" in general else []
     variant=compile_edit(settings,draft,vpn_ids,zones)
+    expected_dcb=dcb_summary(settings) if "dcb" in draft else None
     backend.update(path,version,variant)
     current,new_version=backend.read(path,backend.active_paths())
     saved=summarize(current,new_version,path,path in backend.active_paths(),backend.owner)
     require(saved["id"]==row["id"] and new_version>version,"PROFILE READBACK UNKNOWN // REFRESH")
     for key,expected in request["draft"].items():
         if key in {"name","autoconnect","priority"}: require(saved[key]==expected,"PROFILE READBACK DIFFERS // REFRESH")
-        elif key in {"general","link","proxy","ipv4Options","ipv6Options","dcb"}:
-            actual=saved[key]["fields"] if key=="dcb" else saved[key]
+        elif key=="dcb":
+            # Include implicitly reset dependent values and still-unmodified
+            # known fields, not just the checkbox the operator clicked.
+            require(saved["dcb"]==expected_dcb,"DCB READBACK DIFFERS // REFRESH")
+        elif key in {"general","link","proxy","ipv4Options","ipv6Options"}:
+            actual=saved[key]
             for field,want in expected.items():
                 if key=="general" and field in {"confirmAllUsers","confirmVpn","confirmZone"}:continue
                 require(actual.get(field)==want,"GEAR SETTINGS READBACK DIFFERS // REFRESH")

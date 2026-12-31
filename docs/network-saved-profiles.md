@@ -92,3 +92,27 @@ edited projection. The native manager controls whether particular settings
 also affect an active connection (e.g. metered); the adapter does not actively
 reapply or reconnect. Reference:
 <https://networkmanager.dev/docs/api/latest/nm-settings-dbus.html>.
+
+### DCB master and five independently configured rows
+
+For Ethernet, the master `dcb.enabled` reports actual presence of the native
+DCB setting. `{dcb:{enabled:true}}` creates the native default setting;
+`{dcb:{enabled:false}}` removes that setting only, preserving all other
+connection settings. The existing `configured` alias remains compatible.
+
+Five rows use native flag masks 0 (off), 1 (Enable), 3 (+Advertise), 5
+(+Willing), or 7 (all). Installed libnm refuses Advertise/Willing without
+Enable. FCoE/iSCSI/FIP priorities are -1 default or 0–7; FCoE controller mode
+is fabric or vn2vn. PFC has eight 0/1 priority values. Priority Groups has
+eight group IDs (0–7 or unrestricted 15), group bandwidth percentages totaling
+100, per-priority shares totaling 100 per assigned normal group, eight strict
+0/1 values, and eight traffic classes 0–7. Unconfigured array defaults are
+eight zeros; enabling PG requires a real bandwidth configuration.
+
+An explicit row-off clears only the dependent app priority or priority
+arrays that libnm requires to be default when disabled. Contradictory edits
+are refused. Other rows and unknown properties stay untouched; changing the
+master off is the explicit exception that removes the full DCB setting.
+Exact complete known DCB readback witnesses reset and untouched fields.
+This modifies the saved NM profile only, not the active NIC/DCB hardware.
+Reference: <https://networkmanager.dev/docs/api/latest/settings-dcb.html>.

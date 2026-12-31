@@ -200,4 +200,64 @@ class Tests(unittest.TestCase):
         self.assertTrue(p.execute(b.request("edit",draft={"general":{"metered":1}}),b)["ok"])
         with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"dcb":{"app-fcoe-flags":1}}),b)
         with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"link":{"mtu":1400}}),b)
+    def test_full_dcb_master_rows_native_and_reset(self):
+        b=self.backend;b.data=profile("802-3-ethernet")
+        b.data["802-3-ethernet"]["mtu"]=v("u",1470)
+        b.data["ipv4"]["dns-search"]=v("as",["synthetic.test"])
+        row=p.execute({"action":"list","type":"ethernet"},b)["profiles"][0]["dcb"]
+        self.assertFalse(row["enabled"])
+        self.assertEqual(row["fields"]["priority-flow-control"],[0]*8)
+        self.assertEqual(row["fields"]["app-iscsi-priority"],-1)
+        row=p.execute(b.request("edit",draft={"dcb":{"enabled":True}}),b)["profile"]["dcb"]
+        self.assertTrue(row["enabled"])
+        data={"app-fcoe-flags":7,"app-fcoe-priority":3,"app-fcoe-mode":"vn2vn","app-iscsi-flags":3,"app-iscsi-priority":5,
+              "app-fip-flags":5,"app-fip-priority":6,"priority-flow-control-flags":7,"priority-flow-control":[1,0,1,0,0,1,0,1],
+              "priority-group-flags":3,"priority-group-id":[0,0,0,0,1,1,1,1],"priority-group-bandwidth":[60,40,0,0,0,0,0,0],
+              "priority-bandwidth":[25]*8,"priority-strict-bandwidth":[0,0,1,0,0,0,0,1],"priority-traffic-class":[0,1,2,3,4,5,6,7]}
+        row=p.execute(b.request("edit",draft={"dcb":data}),b)["profile"]["dcb"]
+        self.assertEqual(row["fields"],data)
+        c=NM.SimpleConnection.new_from_dbus(p.encode(b.data))
+        self.assertTrue(c.verify());native=c.get_setting_dcb()
+        self.assertEqual(int(native.get_app_fcoe_flags()),7)
+        self.assertEqual(native.get_app_iscsi_priority(),5)
+        self.assertEqual([native.get_priority_group_id(i) for i in range(8)],data["priority-group-id"])
+        self.assertEqual([native.get_priority_group_bandwidth(i) for i in range(8)],data["priority-group-bandwidth"])
+        self.assertEqual([native.get_priority_bandwidth(i) for i in range(8)],data["priority-bandwidth"])
+        self.assertEqual([int(native.get_priority_flow_control(i)) for i in range(8)],data["priority-flow-control"])
+        self.assertEqual([native.get_priority_traffic_class(i) for i in range(8)],data["priority-traffic-class"])
+        # Row-off clears only dependent values required by libnm.
+        row=p.execute(b.request("edit",draft={"dcb":{"app-iscsi-flags":0,"priority-flow-control-flags":0}}),b)["profile"]["dcb"]
+        self.assertEqual(row["fields"]["app-iscsi-priority"],-1)
+        self.assertEqual(row["fields"]["priority-flow-control"],[0]*8)
+        self.assertEqual(row["fields"]["app-fcoe-mode"],"vn2vn")
+        self.assertEqual(row["fields"]["priority-group-bandwidth"],data["priority-group-bandwidth"])
+        row=p.execute(b.request("edit",draft={"dcb":{"priority-group-flags":0}}),b)["profile"]["dcb"]
+        for key in p.DCB_ROW_DEPENDENTS["priority-group-flags"]:self.assertEqual(row["fields"][key],[0]*8)
+        self.assertEqual(row["fields"]["app-fip-priority"],6)
+        self.assertTrue(NM.SimpleConnection.new_from_dbus(p.encode(b.data)).verify())
+        row=p.execute(b.request("edit",draft={"dcb":{"enabled":False}}),b)["profile"]["dcb"]
+        self.assertFalse(row["enabled"]);self.assertNotIn("dcb",b.data)
+        self.assertEqual(p.value(b.data["802-3-ethernet"],"mtu"),1470)
+        self.assertEqual(p.value(b.data["ipv4"],"dns-search"),["synthetic.test"])
+
+    def test_dcb_malformed_and_mismatched_readback(self):
+        b=self.backend;b.data=profile("802-3-ethernet")
+        drafts=({"enabled":False,"app-fcoe-flags":1},{"enabled":1},{"app-fcoe-flags":2},{"app-fcoe-flags":4},
+                {"app-fcoe-priority":3},{"app-fip-flags":1,"app-fip-priority":8},
+                {"app-fip-flags":0,"app-fip-priority":2},{"priority-flow-control-flags":1,"priority-flow-control":[1]*7},
+                {"priority-flow-control-flags":1,"priority-flow-control":[True]*8},{"priority-flow-control":[1]*8},
+                {"priority-group-flags":1},{"priority-group-flags":1,"priority-group-bandwidth":[100,0,0,0,0,0,0,0],"priority-bandwidth":[25,0,0,0,0,0,0,0]},
+                {"priority-group-id":[8]*8},{"app-fcoe-mode":"unknown"})
+        for d in drafts:
+            with self.subTest(d=d),self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"dcb":d}),b)
+        self.assertEqual(b.calls,[]);self.assertNotIn("dcb",b.data)
+        # Exact readback must witness the entire DCB projection including
+        # implicit dependent resets, even if the accepted version advanced.
+        p.execute(b.request("edit",draft={"dcb":{"app-fcoe-flags":1,"app-fcoe-priority":3}}),b)
+        update=b.update
+        def invalid_readback(path,version,settings):
+            update(path,version,settings)
+            b.data["dcb"]["app-fcoe-priority"]=v("i",3)
+        b.update=invalid_readback
+        with self.assertRaisesRegex(p.Refused,"DCB READBACK"):p.execute(b.request("edit",draft={"dcb":{"app-fcoe-flags":0}}),b)
 if __name__=="__main__": unittest.main()

@@ -1,0 +1,28 @@
+name: Soul lossless RGB tiled raster native
+on:
+  pull_request:
+    paths:
+      - 'scripts/soul/rgba_tile_store.py'
+      - 'scripts/soul/cmyk_tile_store.py'
+      - 'scripts/soul/canvas_archive.py'
+      - 'widgets/Soul*.qml'
+      - 'widgets/Soul*.js'
+      - 'tests/components/*soul_rgba_tile*'
+      - '.github/workflows/soul-rgba-tiled-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0 libdbus-1-3
+          python -m pip install PySide6==6.10.1 pillow
+      - run: python -B tests/components/test_soul_rgba_tiles.py
+      - run: python -B tests/components/test_soul_rgba_tiled_qt.py

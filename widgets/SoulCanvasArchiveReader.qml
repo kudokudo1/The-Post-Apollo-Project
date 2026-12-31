@@ -24,6 +24,7 @@ Item{
             if(!archive.submit(request,r.boardId,"","",r.serial))archive.doc.cancelPrintStack(r.serial);
         }
     }
+    function patchRgbaTile(r,rgba,mask){if(busy||doc.pendingRaster?.rgbaSerial!==r.rgbaSerial||!doc.rasterSourceValid(r)||typeof rgba!=="string")return false;const b=r.bounds;return submit({operation:"patch-rgba-tiled",basis:r.rgbaBasis,width:r.width,height:r.height,rect:[b.x,b.y,b.width,b.height],rgba:rgba,mask:mask},r.boardId,"","",r.rgbaSerial);}
     function createPrint(width,height,metadata,name,point,transparent=false,tiled=false){
         if(busy||!point||!Number.isInteger(width)||!Number.isInteger(height)||width<8||height<8||width>8192||height>8192||width*height>(tiled?16000000:4194304)||metadata?.colorExpression!=="CMYK"||metadata?.paperColor!==null||!doc.validMetadata(metadata)||name.trim()&&!doc.validName(name))return false;
         printRequest={metadata:doc.copy(metadata),name:name,point:Qt.point(point.x,point.y)};
@@ -55,7 +56,7 @@ Item{
     function refresh(){return submit({operation:"list"});}
     function saveSelected(asNew,overrideName=""){
         const id=doc.selectedId,board=doc.selectedBoard,value=doc.exportSnapshot(id),original=doc.label(id);
-        if(!board||!value||doc.pendingPrint||doc.pendingPrintStack)return false;
+        if(!board||!value||doc.pendingPrint||doc.pendingPrintStack||doc.pendingRaster)return false;
         if(overrideName){if(!doc.validName(overrideName))return false;value.name=overrideName.trim();}
         return submit({operation:"save",source:asNew?null:board.archiveRef??null,document:value},id,asNew&&overrideName?original:"",asNew&&overrideName?value.name:"");
     }
@@ -70,7 +71,7 @@ Item{
         onExited:code=>{
             const submitted=archive.pending;archive.pending=null;
             let result=null;try{result=JSON.parse(reply.text);}catch(error){}
-            if(code!==0||!result?.ok){archive.importPoint=null;archive.notice=result?.reason??"ARCHIVE OUTCOME UNKNOWN";if(submitted.request.operation==="edit-print-stack")archive.doc.cancelPrintStack(submitted.printSerial);if(submitted.request.operation==="stroke-print-cmyk"&&archive.doc.pendingPrint?.serial===submitted.printSerial)archive.doc.cancelPrintStroke();if(submitted.request.operation==="create-print-cmyk"){archive.printRequest=null;archive.printCreated(false);}return;}
+            if(code!==0||!result?.ok){archive.importPoint=null;archive.notice=result?.reason??"ARCHIVE OUTCOME UNKNOWN";if(submitted.request.operation==="patch-rgba-tiled"&&archive.doc.pendingRaster?.rgbaSerial===submitted.printSerial)archive.doc.cancelRasterMark();if(submitted.request.operation==="edit-print-stack")archive.doc.cancelPrintStack(submitted.printSerial);if(submitted.request.operation==="stroke-print-cmyk"&&archive.doc.pendingPrint?.serial===submitted.printSerial)archive.doc.cancelPrintStroke();if(submitted.request.operation==="create-print-cmyk"){archive.printRequest=null;archive.printCreated(false);}return;}
             if(Array.isArray(result.entries))archive.entries=result.entries;
             if(submitted.request.operation==="save"){
                 if(!archive.doc.acceptArchived(submitted.boardId,result.entry.ref)){archive.notice="SAVED TO LIBRARY // BOARD CLOSED";return;}
@@ -82,6 +83,8 @@ Item{
                 const q=archive.printRequest;archive.printRequest=null;
                 const ok=!!q&&archive.doc.createPrintCanvas(result.image,result.assetSources??result.source,q.point.x,q.point.y,q.metadata,q.name);
                 archive.notice=ok?"ICC CMYK PRINT CANVAS // PROFILED PROOF":"PRINT CANVAS REFUSED";archive.printCreated(ok);
+            }else if(submitted.request.operation==="patch-rgba-tiled"){
+                archive.notice=archive.doc.finishRgbaTileEdit(submitted.printSerial,result)?"RGBA TILES UPDATED":"RGBA TILE CHANGED // NO DOCUMENT EDIT";
             }else if(submitted.request.operation==="edit-print-stack"){
                 archive.notice=archive.doc.finishPrintStack(submitted.printSerial,result)?"CMYK STACK UPDATED":"PRINT STACK CHANGED // NO DOCUMENT EDIT";
             }else if(submitted.request.operation==="patch-print-cmyk"){

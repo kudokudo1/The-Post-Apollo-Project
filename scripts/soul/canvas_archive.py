@@ -21,6 +21,7 @@ import time
 import uuid
 
 LIMIT = 1_048_576
+RGBA_REQUEST_LIMIT = 2*1024*1024
 MAX_STROKES = 256
 MAX_STROKE_POINTS = 2048
 MAX_DOCUMENT_POINTS = 20000
@@ -40,6 +41,7 @@ DIGEST = re.compile(r"[a-f0-9]{64}\Z")
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
 import cmyk_print as Print
 import cmyk_tile_store as Tiles
+import rgba_tile_store as Rgba
 
 
 class Refused(ValueError):
@@ -204,11 +206,14 @@ def document(obj):
             image_count=0;has_stroke=False
             for mark in records:
                 need(isinstance(mark,dict),"CONTENT_NOT_SUPPORTED")
-                if layer.get("storageType") in ("raster","coverage8","coverage1","halftone"):need(mark.get("kind") in ("raster-cut","raster-patch","raster-keep"),"RASTER_LAYER_REQUIRES_PIXELS")
+                if layer.get("storageType") in ("raster","coverage8","coverage1","halftone"):need(mark.get("kind") in ("raster-cut","raster-patch","raster-keep") or layer.get("storageType")=="raster" and mark.get("kind")=="rgba-tiled","RASTER_LAYER_REQUIRES_PIXELS")
                 if layer.get("storageType")=="vector":need(mark.get("kind")=="text" or mark.get("kind")=="stroke" and mark.get("tool")!="pixel" and "clip" not in mark and "gridEraser" not in mark,"VECTOR_LAYER_REQUIRES_PATHS_OR_TEXT")
                 if mark.get("kind")=="image":
                     need(obj["version"]==2 and image_count==0 and not has_stroke,"CONTENT_NOT_SUPPORTED")
                     image_record(mark);images+=1;image_count+=1
+                elif mark.get("kind")=="rgba-tiled":
+                    need(obj["version"]==2 and obj["metadata"]["colorExpression"]=="RGB" and layer.get("storageType")=="raster" and len(records)==1 and (bw,bh)==(mark.get("width"),mark.get("height")),"RGBA_TILE_LAYER_REQUIRED")
+                    Rgba.validate_mark(mark)
                 elif mark.get("kind")=="stroke":
                     stroke_record(mark,bw,bh);strokes+=1;points+=len(mark["points"]);runs+=len(mark.get("clip",{}).get("runs",[]));has_stroke=True
                 elif mark.get("kind")=="region-fill":
@@ -227,6 +232,8 @@ def document(obj):
             if has_stroke:stroke_layers+=1
         need(strokes<=MAX_STROKES and points<=MAX_DOCUMENT_POINTS and runs<=32768 and text_chars<=32768 and stroke_layers<=MAX_STROKE_LAYERS,"DRAWING_LIMIT")
         need(images<=32,"IMAGE_LAYER_LIMIT")
+        tiled=[l for l in layers if any(m.get("kind")=="rgba-tiled" for m in l["content"])]
+        need(len(tiled)<=Rgba.MAX_LAYERS and bw*bh*len(tiled)<=Rgba.MAX_BOARD_PIXELS,"RGBA_TILE_BOARD_LIMIT")
         if any(l["visible"] and l["opacity"] and (l.get("blendMode","normal")!="normal" or "clipBaseId" in l or l.get("mask",{}).get("enabled") and l["mask"]["content"]) for l in layers):
             need(sum(bool(l["visible"] and l["opacity"] and l["content"]) for l in layers)<=16,"BLEND_LAYER_LIMIT")
         need(obj["selectedLayerId"] in ids or obj["selectedLayerId"]=="" and not ids)
@@ -311,6 +318,9 @@ def timelapse_record(record):
             if "layerStyle" in layer:value["layerStyle"]=layer_style_record(layer["layerStyle"])
             if layer.get("storageType")=="adjustment":
                 value.update(storageType="adjustment",adjustment=adjustment_record(layer.get("adjustment")));need("coverageTint" not in layer and "halftoneRecipe" not in layer,"INVALID_ADJUSTMENT_LAYER")
+            elif layer.get("storageType")=="raster":
+                need("coverageTint" not in layer and "halftoneRecipe" not in layer,"INVALID_TIMELAPSE_RASTER")
+                value["storageType"]="raster"
             elif "storageType" in layer or "coverageTint" in layer or "halftoneRecipe" in layer:
                 need(layer.get("storageType") in ("coverage8","coverage1","halftone") and "coverageTint" in layer,"INVALID_TIMELAPSE_COVERAGE")
                 value.update(storageType=layer["storageType"],coverageTint=layer["coverageTint"])
@@ -728,7 +738,7 @@ def print_stack_data(layers):
 
 
 def sources(root,doc):
-    images=[image for layer in doc["layers"] for image in layer["content"] if image["kind"]=="image"] if "layers" in doc else list(doc["content"])
+    images=[image for layer in doc["layers"] for image in layer["content"] if image["kind"] in ("image","rgba-tiled")] if "layers" in doc else list(doc["content"])
     if "printComposite" in doc:
         c=doc["printComposite"]
         rows=[{"id":l["id"],"image":l["content"][0],"visible":l["visible"],"opacity":l["opacity"]} for l in doc["layers"]]
@@ -742,10 +752,11 @@ def sources(root,doc):
             with actual,expected,Print.decode_alpha(read_print_alpha(root,c),actual.size) as aa,Print.decode_alpha(alpha,expected.size) as ea:
                 need(actual.size==expected.size and icc==expected_icc and actual.tobytes()==expected.tobytes() and aa.tobytes()==ea.tobytes(),"PRINT_CMYK_COMPOSITE_MISMATCH")
         images.append(c)
-    if doc.get("timelapse"):images+= [m for m in doc["timelapse"]["marks"] if m["kind"]=="image"]
+    if doc.get("timelapse"):images+= [m for m in doc["timelapse"]["marks"] if m["kind"] in ("image","rgba-tiled")]
     paths={}
     for image in images:
-        if image.get("cmyk",{}).get("version")==3:
+        if image["kind"]=="rgba-tiled":paths.update(Rgba.RgbaStore(asset_folder(root,False)).paths(image))
+        elif image.get("cmyk",{}).get("version")==3:
             _,proofs=Tiles.TileStore(asset_folder(root,False)).open_image(image);paths.update(proofs)
         else:paths[image["sha256"]]=read_asset(root,image).as_uri()
     return paths
@@ -883,7 +894,7 @@ def atomic(root, path, payload):
             os.unlink(temp)
 
 
-def tile_owner(root,action,create=False):
+def tile_owner(root,action,create=False,store_type=Tiles.TileStore):
     """Use the existing archive lock and guarded asset hierarchy, never a
     second writer. The sole callback returns immutable manifest/proof data."""
     assets=asset_folder(root,create)
@@ -891,7 +902,7 @@ def tile_owner(root,action,create=False):
     try:
         st=os.fstat(lock);need(stat.S_ISREG(st.st_mode) and st.st_uid==os.getuid(),"UNSAFE_STORAGE")
         fcntl.flock(lock,fcntl.LOCK_EX)
-        return action(Tiles.TileStore(assets,create))
+        return action(store_type(assets,create))
     finally:os.close(lock)
 
 
@@ -999,6 +1010,26 @@ def run(req):
     if op in ("import-clipboard","import-photo"):
         exact(req,("operation",))
         return admit_picture(clipboard_bytes() if op=="import-clipboard" else chosen_photo_bytes())
+    if op=="patch-rgba-tiled":
+        exact(req,("operation","basis","width","height","rect","rgba")+(("mask",) if "mask" in req else ()))
+        w,h=req["width"],req["height"];Tiles.geometry(w,h)
+        rect=req["rect"];need(type(rect) is list and len(rect)==4 and all(type(v) is int for v in rect) and 1<=rect[2]<=Rgba.MAX_PATCH and 1<=rect[3]<=Rgba.MAX_PATCH,"RGBA_TILE_RECT")
+        encoded=req["rgba"];n=rect[2]*rect[3]*4;need(type(encoded) is str and len(encoded)==4*((n+2)//3),"RGBA_TILE_PIXELS")
+        try:rgba=base64.b64decode(encoded,validate=True)
+        except (ValueError,binascii.Error):raise Refused("RGBA_TILE_PIXELS") from None
+        mask=None
+        if "mask" in req:
+            encoded_mask=req["mask"];need(type(encoded_mask) is str and len(encoded_mask)==4*((n//4+2)//3),"RGBA_TILE_MASK")
+            try:mask=base64.b64decode(encoded_mask,validate=True)
+            except (ValueError,binascii.Error):raise Refused("RGBA_TILE_MASK") from None
+        basis=req["basis"]
+        if basis is not None:
+            Rgba.validate_mark(basis);need((basis["width"],basis["height"])==(w,h),"RGBA_TILE_GEOMETRY")
+        def apply(store):
+            initial=store.create(w,h) if basis is None else basis
+            mark=store.patch(initial,rect,rgba,mask)
+            return {"ok":True,"mark":mark,"assetSources":store.paths(mark)}
+        return tile_owner(folder(True),apply,True,Rgba.RgbaStore)
     if op=="create-print-cmyk":
         exact(req,("operation","width","height","dpi","ink")+(("transparent",) if "transparent" in req else ())+(("tiled",) if "tiled" in req else ()))
         need(type(req.get("transparent",False)) is bool,"PRINT_CMYK_ALPHA_REQUIRED")
@@ -1142,9 +1173,10 @@ def run(req):
 
 if __name__ == "__main__":
     try:
-        raw = sys.stdin.buffer.readline(LIMIT + 1)
-        need(len(raw) <= LIMIT and raw.endswith(b"\n"))
-        result = run(json.loads(raw))
+        raw = sys.stdin.buffer.readline(RGBA_REQUEST_LIMIT + 1)
+        need(len(raw) <= RGBA_REQUEST_LIMIT and raw.endswith(b"\n"))
+        request=json.loads(raw);need(len(raw)<=LIMIT or isinstance(request,dict) and request.get("operation")=="patch-rgba-tiled","REQUEST_LIMIT")
+        result = run(request)
     except (Refused,Print.Refused) as exc:
         result = {"ok": False, "reason": str(exc)}
     except (OSError, ValueError, UnicodeError, OverflowError, ImportError, subprocess.TimeoutExpired, Warning):

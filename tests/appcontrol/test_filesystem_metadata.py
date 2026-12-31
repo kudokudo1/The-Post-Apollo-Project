@@ -27,6 +27,7 @@ class StorageMetadata(unittest.TestCase):
     def sample(self, *, taken=497329111040, metadata_flags=4, missing=False, ioctl_fail=False):
         readings = {
             "/proc/self/mountinfo": mountinfo,
+            "/proc/self/fdinfo/42":"mnt_id:\t20",
             base+"/allocation/metadata/bytes_used":"12878659584",
             base+"/allocation/metadata/total_bytes":"13421772800",
             base+"/allocation/metadata/flags":str(metadata_flags),
@@ -56,6 +57,7 @@ class StorageMetadata(unittest.TestCase):
     def test_exact_logical_physical_and_deduplication(self):
         [v] = self.sample()
         self.assertEqual(v["mount"],"/var")
+        self.assertEqual(v["mountId"],20)
         self.assertEqual(v["devices"],["nvme0n1","nvme0n1p3"])
         self.assertEqual(v["state"],"available")
         self.assertEqual(v["usedBytes"],12878659584)

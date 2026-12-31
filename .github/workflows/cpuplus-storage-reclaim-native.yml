@@ -1,0 +1,39 @@
+name: CPU++ Storage reclaim guarded native
+on:
+  pull_request:
+    paths:
+      - 'scripts/post-apollo-btrfs-reclaim'
+      - 'config/polkit/org.postapollo.storage.reclaim.policy'
+      - 'services/storage/**'
+      - 'services/system/SystemTelemetry.qml'
+      - 'services/memory/MemoryOperation.qml'
+      - 'widgets/TimeResyncAuthW.qml'
+      - 'widgets/CpuPlusW.qml'
+      - 'widgets/cpuplus/CpuPlusStorageReclaim*.qml'
+      - 'widgets/cpuplus/CpuPlusResourceDiagnosticsPane.qml'
+      - 'shell.qml'
+      - 'tests/appcontrol/test_btrfs_reclaim.py'
+      - 'tests/appcontrol/test_filesystem_metadata.py'
+      - 'tests/appcontrol/run_storage_reclaim_native.sh'
+      - 'tests/fixtures/CpuPlusStorageReclaimNative.qml'
+      - '.github/workflows/cpuplus-storage-reclaim-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        backend: [software, rhi]
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 nodejs wl-clipboard git
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -B tests/appcontrol/test_btrfs_reclaim.py
+          python3 -B tests/appcontrol/test_filesystem_metadata.py
+      - run: bash tests/appcontrol/run_storage_reclaim_native.sh ${{ matrix.backend }}

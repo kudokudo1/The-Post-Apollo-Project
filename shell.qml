@@ -23,6 +23,7 @@ import qs.services.hub
 import qs.services.location
 import qs.services.time
 import qs.services.memory
+import qs.services.storage
 import qs.services.input
 import "services/input/ControlMenuActionPolicy.js" as ControlMenuPolicy
 import qs.services.diagnostics
@@ -150,6 +151,7 @@ PanelWindow {
                 || TimeSettings.resyncAuthPending
                 || TimeSettings.timezoneAuthPending
                 || MemoryOperation.busy
+                || StorageReclaim.busy
         source: Quickshell.shellPath("widgets/TimeResyncAuthW.qml")
     }
 

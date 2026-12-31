@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import Quickshell.Services.Polkit
 import qs.services.time
 import qs.services.memory
+import qs.services.storage
 import "../components"
 
 // Temporary, native Polkit UI used only while Clock/CPU++ resync is pending.
@@ -76,6 +77,7 @@ PanelWindow {
                 TimeSettings.launchTimezoneAfterAgentReady(true);
                 TimeSettings.launchNtpAfterAgentReady(true);
                 MemoryOperation.agentReady();
+                StorageReclaim.agentReady();
             }
         }
         onFlowChanged: {
@@ -94,6 +96,7 @@ PanelWindow {
                 TimeSettings.launchTimezoneAfterAgentReady(true);
                 TimeSettings.launchNtpAfterAgentReady(true);
                 MemoryOperation.agentReady();
+                StorageReclaim.agentReady();
             }
         }
     }
@@ -103,6 +106,13 @@ PanelWindow {
         function onWaitingChanged() {
             if (MemoryOperation.waiting && authAgent.isRegistered)
                 MemoryOperation.agentReady();
+        }
+    }
+    Connections {
+        target: StorageReclaim
+        function onWaitingChanged() {
+            if (StorageReclaim.waiting && authAgent.isRegistered)
+                StorageReclaim.agentReady();
         }
     }
 

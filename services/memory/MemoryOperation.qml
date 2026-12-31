@@ -21,7 +21,7 @@ Scope {
     readonly property string helperPath: "/usr/local/sbin/post-apollo-memory-add-swap"
 
     function request(action, size) {
-        if (busy || TimeSettings.authSessionActive || TimeSettings.resyncAuthPending
+        if (busy || TimeSettings.externalSystemAuthBusy || TimeSettings.authSessionActive || TimeSettings.resyncAuthPending
                 || TimeSettings.timezoneAuthPending) {
             feedback = "AN AUTHORIZATION REQUEST IS ALREADY ACTIVE";
             return;

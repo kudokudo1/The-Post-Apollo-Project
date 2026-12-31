@@ -1,0 +1,2 @@
+module qs.services.storage
+singleton StorageReclaim 1.0 StorageReclaim.qml

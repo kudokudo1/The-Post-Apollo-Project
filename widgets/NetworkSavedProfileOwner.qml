@@ -9,6 +9,8 @@ Item {
     property var pending:null
     property var profiles:[]
     property var devices:[]
+    property var vpnProfiles:[]
+    property var firewallZones:[]
     property string ownerToken:""
     property string notice:""
     property bool outcomeUnknown:false
@@ -41,7 +43,7 @@ Item {
         const ok=result?.ok===true
         notice=typeof result?.notice==="string"?result.notice:(ok?"SAVED PROFILES LOADED":"OUTCOME UNKNOWN // REFRESH")
         if(ok&&request.action==="list"&&Array.isArray(result.profiles)){
-            profiles=result.profiles;devices=result.devices??[];ownerToken=result.owner??"";outcomeUnknown=false
+            profiles=result.profiles;devices=result.devices??[];vpnProfiles=result.vpnProfiles??[];firewallZones=result.firewallZones??[];ownerToken=result.owner??"";outcomeUnknown=false
         }else if(ok&&request.action==="create-hidden"&&typeof result.profile?.id==="string"){
             profiles=profiles.concat([result.profile])
         }else if(ok&&["edit","activate","disconnect","password"].includes(request.action)&&result.profile?.id===request.id){

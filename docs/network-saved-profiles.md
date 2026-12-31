@@ -48,3 +48,47 @@ active Wi-Fi profile can be disconnected via a second explicit click. The
 exact corresponding active connection object must be unique; the adapter
 reports actual profile absence or continued activation, never auto-retries
 or toggles the radio.
+
+## Profile gear sections (bounded backend)
+
+The same explicit list/edit owner exposes General, link-type, Security, DCB,
+Proxy and IPv4/IPv6 fields. It reads saved Bluetooth network **profiles** (PAN
+or DUN), not all paired Bluetooth devices. Bluetooth pairing/activation remains
+outside this settings adapter. Existing Wi-Fi activation is unchanged.
+An inventory is one explicit request; no additional polling. The typed
+nonsecret projection does not return credentials or PAC scripts.
+
+- General: existing name, autoconnect and priority; current-user-only/all-user
+  visibility, metered enum, auto-connect retries, firewall zone, and automatic
+  saved VPN UUID. Multi-user ACLs and multiple secondary VPNs are read-only
+  here; unrelated values remain unchanged. Explicit draft confirmation is
+  required before widening a current-user ACL, changing firewall zone, or
+  enabling a different automatic VPN. The OS remains the permission authority.
+  Firewall zones are read from the installed firewalld runtime owner without
+  auto-start, plus the UI's Default (empty value) and current stored value.
+  When unavailable, do not invent installed zones. VPN entries are exact saved
+  VPN UUIDs, not display-name guesses; their secrets are never read.
+- Link: Wi-Fi hidden and MTU; Ethernet MTU/autonegotiation/speed/duplex; exact
+  current Wi-Fi band/channel/mode, MAC and BSSID, and Bluetooth address/type
+  remain read-only in this slice. Editing radio identity, changing connection
+  type and Bluetooth pairing are separate operations.
+- Security: the existing explicitly masked personal password-replacement owner
+  is reused; 802.1X configured status is visible but enterprise credentials
+  remain with the advanced editor. No secret retrieval.
+- Proxy: no proxy or automatic PAC, browser-only and credential-free HTTP(S)
+  PAC URL. Embedded scripts, userinfo/query/fragment-bearing URLs are
+  represented as configured but read-only; no PAC fetch or execution by Post
+  Apollo. The whole existing native settings dictionary is preserved.
+- DCB: Ethernet-only exact app flags/priorities, FCoE mode, 8-element priority
+  arrays/flags; validates the complete connection via installed libnm before
+  save. This is saved profile configuration and not a claim about NIC support.
+- IP: existing IPv4/IPv6 address settings plus explicit route-metric, never
+  default, may-fail and ignore-auto-routes. Advanced routes remain intact.
+
+Nested patch fields are sent only when edited; existing basic request schema
+continues to work. Every submission uses the same owner/UUID/path/version
+witness, NO_REAPPLY and versioned Update2, then fresh exact readback of the
+edited projection. The native manager controls whether particular settings
+also affect an active connection (e.g. metered); the adapter does not actively
+reapply or reconnect. Reference:
+<https://networkmanager.dev/docs/api/latest/nm-settings-dbus.html>.

@@ -6,6 +6,9 @@ import sys
 import unicodedata
 import uuid
 import time
+import os
+import pwd
+from urllib.parse import urlsplit
 from gi.repository import Gio, GLib
 import gi
 gi.require_version("NM", "1.0")
@@ -81,10 +84,185 @@ def password_editable(settings):
     sec=settings.get("802-11-wireless-security",{})
     return value(settings.get("connection",{}),"type")=="802-11-wireless" and value(sec,"key-mgmt") in {"wpa-psk","sae"} and value(sec,"psk-flags",0)==0 and set(settings)<=PERSONAL_SETTINGS
 
+# Gear returns an allowlisted, non-secret projection rather than the whole
+# GetSettings dictionary. Each section is independently patchable.
+PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth"}
+
+def local_permission():
+    return "user:"+pwd.getpwuid(os.getuid()).pw_name+":"
+
+def general_summary(settings):
+    c=settings["connection"]
+    acl=value(c,"permissions",[])
+    secondary=value(c,"secondaries",[])
+    return {"allUsers":not acl,"allUsersEditable":not acl or acl==[local_permission()],
+            "vpnEnabled":bool(secondary),"vpnId":secondary[0] if len(secondary)==1 else "",
+            "vpnEditable":len(secondary)<=1,"vpnCount":len(secondary),
+            "zone":value(c,"zone","") or "","metered":value(c,"metered",0),
+            "autoconnectRetries":value(c,"autoconnect-retries",-1)}
+
+def mac_read(group,key):
+    raw=value(group,key,[])
+    return ":".join("%02X"%b for b in raw) if isinstance(raw,(bytes,list,tuple)) and len(raw)==6 and all(type(b) is int and 0<=b<=255 for b in raw) else ""
+
+def link_summary(settings):
+    kind=value(settings["connection"],"type")
+    group=settings.get(kind,{})
+    common={"type":PROFILE_TYPES[kind],"interfaceName":value(settings["connection"],"interface-name","") or ""}
+    if kind=="802-11-wireless":
+        common.update(mode=value(group,"mode","infrastructure") or "infrastructure",band=value(group,"band","") or "",
+                      channel=value(group,"channel",0),hidden=value(group,"hidden",False),mtu=value(group,"mtu",0),
+                      bssid=mac_read(group,"bssid"),macAddress=mac_read(group,"mac-address"),
+                      ssidEditable=False,editableFields=["hidden","mtu"] if kind in settings else [])
+    elif kind=="802-3-ethernet":
+        common.update(mtu=value(group,"mtu",0),autoNegotiate=value(group,"auto-negotiate",False),
+                      speed=value(group,"speed",0),duplex=value(group,"duplex","") or "",
+                      macAddress=mac_read(group,"mac-address"),
+                      editableFields=["mtu","autoNegotiate","speed","duplex"] if kind in settings else [])
+    else:
+        common.update(deviceAddress=mac_read(group,"bdaddr"),networkType=value(group,"type","") or "",
+                      editableFields=[])
+    return common
+
+def safe_pac_url(url):
+    if type(url) is not str or not 1<=len(url)<=1024 or any(c.isspace() or unicodedata.category(c) in {"Cc","Cf"} for c in url):
+        return False
+    try:
+        parsed=urlsplit(url)
+        return parsed.scheme in {"http","https"} and bool(parsed.hostname) and parsed.username is None and parsed.password is None and not parsed.query and not parsed.fragment and (parsed.port is None or 1<=parsed.port<=65535)
+    except ValueError:
+        return False
+
+def proxy_summary(settings):
+    g=settings.get("proxy",{})
+    url=value(g,"pac-url","") or ""
+    script=bool(value(g,"pac-script",""))
+    method=value(g,"method",0)
+    supported=method in {0,1} and not script and (not url or safe_pac_url(url))
+    return {"method":method,"browserOnly":bool(value(g,"browser-only",False)),
+            "pacUrl":url if safe_pac_url(url) else "",
+            "pacUrlConfigured":bool(url),"pacScriptConfigured":script,"editable":supported}
+
+def security_summary(settings):
+    c=settings["connection"]
+    kind=value(c,"type")
+    sec=settings.get("802-11-wireless-security",{})
+    return {"keyManagement":value(sec,"key-mgmt","none"),
+            "passwordEditable":password_editable(settings),"enterpriseConfigured":"802-1x" in settings,
+            "applicable":kind in {"802-11-wireless","802-3-ethernet"}}
+
+DCB_SCALARS={"app-fcoe-flags":("u",0,7,0),"app-fip-flags":("u",0,7,0),"app-iscsi-flags":("u",0,7,0),
+             "app-fcoe-priority":("i",-1,7,-1),"app-fip-priority":("i",-1,7,-1),"app-iscsi-priority":("i",-1,7,-1),
+             "priority-flow-control-flags":("u",0,7,0),"priority-group-flags":("u",0,7,0)}
+DCB_ARRAYS={"priority-bandwidth":100,"priority-flow-control":1,"priority-group-bandwidth":100,
+            "priority-group-id":15,"priority-strict-bandwidth":1,"priority-traffic-class":7}
+
+def dcb_summary(settings):
+    applicable=value(settings["connection"],"type")=="802-3-ethernet"
+    g=settings.get("dcb",{})
+    fields={key:value(g,key,record[3]) for key,record in DCB_SCALARS.items()}
+    fields.update({key:value(g,key,[]) for key in DCB_ARRAYS})
+    fields["app-fcoe-mode"]=value(g,"app-fcoe-mode","fabric") or "fabric"
+    return {"applicable":applicable,"configured":"dcb" in settings,"editable":applicable,"fields":fields}
+
+IP_OPTION_FIELDS={"neverDefault":("never-default","b",False),"mayFail":("may-fail","b",True),
+                  "ignoreAutoRoutes":("ignore-auto-routes","b",False),"routeMetric":("route-metric","x",-1)}
+def ip_options(settings,key):
+    group=settings.get(key,{})
+    return {"editable":key in settings, **{name:value(group,field,default) for name,(field,signature,default) in IP_OPTION_FIELDS.items()}}
+
+def exact_int(value_,lo,hi):
+    return type(value_) is int and lo<=value_<=hi
+
+def edit_general(settings,draft,vpn_ids,zones):
+    allowed={"allUsers","confirmAllUsers","vpnId","confirmVpn","zone","confirmZone","metered","autoconnectRetries"}
+    require(isinstance(draft,dict) and bool(draft) and set(draft)<=allowed and any(k not in {"confirmAllUsers","confirmVpn","confirmZone"} for k in draft),"INVALID GENERAL SETTINGS")
+    group=settings["connection"]
+    before=general_summary(settings)
+    if "allUsers" in draft:
+        target=draft["allUsers"]
+        require(type(target) is bool and before["allUsersEditable"],"EXISTING MULTI-USER PERMISSIONS REQUIRE ADVANCED EDITOR")
+        require(not target or before["allUsers"] or draft.get("confirmAllUsers") is True,"CONFIRM ALL USERS NETWORK ACCESS")
+        if target!=before["allUsers"]:group["permissions"]=GLib.Variant("as",[] if target else [local_permission()])
+    if "vpnId" in draft:
+        target=draft["vpnId"]
+        require(type(target) is str and before["vpnEditable"],"EXISTING MULTIPLE VPN CONNECTIONS REQUIRE ADVANCED EDITOR")
+        require(not target or target==before["vpnId"] or target in vpn_ids,"SELECT AN EXACT SAVED VPN PROFILE")
+        require(not target or target==before["vpnId"] or draft.get("confirmVpn") is True,"CONFIRM AUTOMATIC VPN CONNECTION")
+        if target!=before["vpnId"]:group["secondaries"]=GLib.Variant("as",[target] if target else [])
+    if "zone" in draft:
+        target=draft["zone"]
+        require(type(target) is str and (not target or target==before["zone"] or target in zones),"SELECT AN INSTALLED FIREWALL ZONE")
+        require(target==before["zone"] or draft.get("confirmZone") is True,"CONFIRM FIREWALL ZONE CHANGE")
+        if target!=before["zone"]:
+            if target:group["zone"]=GLib.Variant("s",target)
+            else:group.pop("zone",None)
+    if "metered" in draft:
+        require(exact_int(draft["metered"],0,2),"INVALID METERED SETTING")
+        group["metered"]=GLib.Variant("i",draft["metered"])
+    if "autoconnectRetries" in draft:
+        require(exact_int(draft["autoconnectRetries"],-1,999),"INVALID AUTOCONNECT RETRIES")
+        group["autoconnect-retries"]=GLib.Variant("i",draft["autoconnectRetries"])
+
+def edit_link(settings,draft):
+    kind=value(settings["connection"],"type")
+    info=link_summary(settings)
+    require(isinstance(draft,dict) and bool(draft) and set(draft)<=set(info["editableFields"]),"INAPPLICABLE OR ADVANCED LINK SETTINGS")
+    g=settings[kind]
+    for key,val in draft.items():
+        if key in {"mtu","speed"}:
+            require(exact_int(val,0,65535 if key=="mtu" else 1000000),"INVALID LINK NUMERIC SETTING")
+            g[key]=GLib.Variant("u",val)
+        elif key in {"hidden","autoNegotiate"}:
+            require(type(val) is bool,"INVALID LINK SWITCH")
+            g["auto-negotiate" if key=="autoNegotiate" else key]=GLib.Variant("b",val)
+        elif key=="duplex":
+            require(val in {"","half","full"},"INVALID DUPLEX")
+            if val:g["duplex"]=GLib.Variant("s",val)
+            else:g.pop("duplex",None)
+
+def edit_proxy(settings,draft):
+    require(isinstance(draft,dict) and bool(draft) and set(draft)<={"method","browserOnly","pacUrl"} and proxy_summary(settings)["editable"],"ADVANCED PAC CONFIGURATION REQUIRES ADVANCED EDITOR")
+    g=settings.setdefault("proxy",{})
+    before=proxy_summary(settings)
+    method=draft.get("method",before["method"])
+    url=draft.get("pacUrl",before["pacUrl"])
+    browser=draft.get("browserOnly",before["browserOnly"])
+    require(exact_int(method,0,1) and type(browser) is bool and (url=="" or safe_pac_url(url)),"INVALID PROXY SETTINGS")
+    require(method==1 or not url,"CLEAR PAC URL WHEN PROXY IS DISABLED")
+    g["method"]=GLib.Variant("i",method)
+    g["browser-only"]=GLib.Variant("b",browser)
+    if url:g["pac-url"]=GLib.Variant("s",url)
+    else:g.pop("pac-url",None)
+
+def edit_dcb(settings,draft):
+    require(dcb_summary(settings)["applicable"] and isinstance(draft,dict) and bool(draft) and set(draft)<=set(DCB_SCALARS)|set(DCB_ARRAYS)|{"app-fcoe-mode"},"DCB ONLY APPLIES TO ETHERNET")
+    g=settings.setdefault("dcb",{})
+    for key,val in draft.items():
+        if key in DCB_SCALARS:
+            signature,lo,hi,_=DCB_SCALARS[key]
+            require(exact_int(val,lo,hi),"INVALID DCB FLAG OR PRIORITY")
+            g[key]=GLib.Variant(signature,val)
+        elif key in DCB_ARRAYS:
+            require(type(val) is list and len(val)==8 and all(exact_int(i,0,DCB_ARRAYS[key]) for i in val),"INVALID DCB PRIORITY ARRAY")
+            require(key!="priority-group-id" or all(i<=7 or i==15 for i in val),"INVALID DCB GROUP ID")
+            g[key]=GLib.Variant("au",val)
+        else:
+            require(val in {"fabric","vn2vn"},"INVALID DCB FCOE MODE")
+            g[key]=GLib.Variant("s",val)
+
+def edit_ip_options(settings,key,draft):
+    require(key in settings and isinstance(draft,dict) and bool(draft) and set(draft)<=set(IP_OPTION_FIELDS),"INVALID IP OPTIONS")
+    for name,val in draft.items():
+        field,signature,_=IP_OPTION_FIELDS[name]
+        require(type(val) is bool if signature=="b" else exact_int(val,-1,4294967295),"INVALID IP OPTION")
+        settings[key][field]=GLib.Variant(signature,val)
+
+
 def summarize(settings, version, path, active, owner):
     c = settings.get("connection", {})
     kind=value(c,"type")
-    require(kind in {"802-11-wireless","802-3-ethernet"}, "PROFILE TYPE NOT SUPPORTED")
+    require(kind in PROFILE_TYPES, "PROFILE TYPE NOT SUPPORTED")
     uid=value(c,"uuid")
     require(isinstance(uid,str) and UUID.fullmatch(uid),"INVALID PROFILE ID")
     wifi=settings.get("802-11-wireless",{})
@@ -92,10 +270,12 @@ def summarize(settings, version, path, active, owner):
     ssid=label(bytes(ssid).decode("utf-8","replace"))
     key=value(settings.get("802-11-wireless-security",{}),"key-mgmt","none")
     return {"id":uid,"version":str(version),"path":path,"owner":owner,"name":label(value(c,"id","")),
-            "type":"wifi" if kind=="802-11-wireless" else "ethernet","ssid":ssid,"security":label(key),
+            "type":PROFILE_TYPES[kind],"ssid":ssid,"security":label(key),
             "hidden":bool(value(wifi,"hidden",False)),"active":active,"passwordEditable":password_editable(settings),
             "autoconnect":bool(value(c,"autoconnect",True)),"priority":int(value(c,"autoconnect-priority",0)),
-            "ipv4":ip_summary(settings.get("ipv4",{}),4),"ipv6":ip_summary(settings.get("ipv6",{}),6)}
+            "ipv4":ip_summary(settings.get("ipv4",{}),4),"ipv6":ip_summary(settings.get("ipv6",{}),6),
+            "general":general_summary(settings),"link":link_summary(settings),"securityDetails":security_summary(settings),
+            "proxy":proxy_summary(settings),"dcb":dcb_summary(settings),"ipv4Options":ip_options(settings,"ipv4"),"ipv6Options":ip_options(settings,"ipv6")}
 
 def edit_ip(settings, name, draft, family):
     require(isinstance(draft,dict) and set(draft)=={"method","addresses","gateway","dns","ignoreAutoDns"}, "INVALID IP DRAFT")
@@ -126,8 +306,8 @@ def edit_ip(settings, name, draft, family):
     else: group.pop("gateway",None)
     group["ignore-auto-dns"]=GLib.Variant("b",draft["ignoreAutoDns"])
 
-def compile_edit(settings,draft):
-    require(isinstance(draft,dict) and set(draft)<={"name","autoconnect","priority","ipv4","ipv6"} and bool(draft),"INVALID PROFILE DRAFT")
+def compile_edit(settings,draft,vpn_ids=(),zones=()):
+    require(isinstance(draft,dict) and set(draft)<={"name","autoconnect","priority","ipv4","ipv6","general","link","proxy","dcb","ipv4Options","ipv6Options"} and bool(draft),"INVALID PROFILE DRAFT")
     c=settings["connection"]
     if "name" in draft:
         name=draft["name"]
@@ -142,6 +322,13 @@ def compile_edit(settings,draft):
     for family in (4,6):
         key="ipv"+str(family)
         if key in draft: edit_ip(settings,key,draft[key],family)
+    if "general" in draft:edit_general(settings,draft["general"],vpn_ids,zones)
+    if "link" in draft:edit_link(settings,draft["link"])
+    if "proxy" in draft:edit_proxy(settings,draft["proxy"])
+    if "dcb" in draft:edit_dcb(settings,draft["dcb"])
+    for family in (4,6):
+        key="ipv"+str(family)
+        if key+"Options" in draft:edit_ip_options(settings,key,draft[key+"Options"])
     variant=encode(settings)
     try:
         require(NM.SimpleConnection.new_from_dbus(variant).verify(),"NETWORKMANAGER VALIDATION REFUSED")
@@ -225,6 +412,14 @@ class Native:
                          "ready":bool(radio and self.prop(path,iface,"Managed")),
                          "active":self.prop(path,iface,"ActiveConnection")!="/"})
         return rows
+    def firewall_zones(self):
+        # Explicit inventory only; never starts firewalld or changes zones.
+        try:
+            out=self.bus.call_sync("org.fedoraproject.FirewallD1","/org/fedoraproject/FirewallD1",
+                "org.fedoraproject.FirewallD1.zone","getZones",None,GLib.VariantType.new("(as)"),
+                Gio.DBusCallFlags.NO_AUTO_START,2000,None).unpack()[0]
+            return sorted({z for z in out if type(z) is str and re.fullmatch(r"[A-Za-z0-9_-]{1,64}",z)})[:128]
+        except GLib.Error:return []
     def add(self,settings):
         args=GLib.Variant.new_tuple(settings,GLib.Variant("u",33),GLib.Variant("a{sv}",{}))
         return self.call(ROOT+"/Settings",SETTINGS,"AddConnection2",args,"(oa{sv})",20000).unpack()[0]
@@ -276,18 +471,25 @@ def execute(request, backend):
     paths=backend.paths()
     active=backend.active_paths()
     if action=="list":
-        require(set(request)=={"action","type"} and request["type"] in {"wifi","ethernet"},"INVALID INVENTORY REQUEST")
-        profiles=[]
+        require(set(request)=={"action","type"} and request["type"] in set(PROFILE_TYPES.values()),"INVALID INVENTORY REQUEST")
+        profiles=[];vpn_profiles=[]
         for path in paths:
             try:
                 settings,version=backend.read(path,active)
-                if value(settings.get("connection",{}),"type") not in {"802-11-wireless","802-3-ethernet"}: continue
+                c=settings.get("connection",{})
+                if value(c,"type")=="vpn":
+                    uid=value(c,"uuid")
+                    if isinstance(uid,str) and UUID.fullmatch(uid):vpn_profiles.append({"id":uid,"name":label(value(c,"id",""))})
+                    continue
+                if value(c,"type") not in PROFILE_TYPES:continue
                 row=summarize(settings,version,path,path in active,backend.owner)
                 if row["type"]==request["type"]: profiles.append(row)
             except GLib.Error:
                 raise Refused("PROFILE INVENTORY CHANGED OR UNAVAILABLE // REFRESH")
         profiles.sort(key=lambda row:(not row["active"],row["name"].casefold(),row["id"]))
-        return {"ok":True,"profiles":profiles,"owner":backend.owner,"devices":backend.devices() if request["type"]=="wifi" else []}
+        return {"ok":True,"profiles":profiles,"owner":backend.owner,"devices":backend.devices() if request["type"]=="wifi" else [],
+                "vpnProfiles":sorted(vpn_profiles,key=lambda row:(row["name"].casefold(),row["id"])),
+                "firewallZones":getattr(backend,"firewall_zones",lambda:[])()}
     if action=="create-hidden":
         require(set(request)=={"action","owner","device","ssid","security","password","connect"} and type(request["connect"]) is bool,"INVALID HIDDEN REQUEST")
         require(request["owner"]==backend.owner,"PROFILE OWNER CHANGED // REFRESH")
@@ -346,13 +548,28 @@ def execute(request, backend):
         backend.delete(path)
         require(path not in backend.paths(),"DELETE RECEIPT UNCONFIRMED // REFRESH")
         return {"ok":True,"notice":"PROFILE DELETED","id":row["id"]}
-    variant=compile_edit(settings,request["draft"])
+    draft=request["draft"]
+    general=draft.get("general",{}) if isinstance(draft,dict) else {}
+    vpn_ids=[]
+    if isinstance(general,dict) and general.get("vpnId"):
+        for other in paths:
+            if other==path:continue
+            observed,_=backend.read(other,active)
+            c=observed.get("connection",{})
+            if value(c,"type")=="vpn":vpn_ids.append(value(c,"uuid"))
+    zones=getattr(backend,"firewall_zones",lambda:[])() if isinstance(general,dict) and "zone" in general else []
+    variant=compile_edit(settings,draft,vpn_ids,zones)
     backend.update(path,version,variant)
     current,new_version=backend.read(path,backend.active_paths())
     saved=summarize(current,new_version,path,path in backend.active_paths(),backend.owner)
-    require(saved["id"]==row["id"],"PROFILE READBACK UNKNOWN // REFRESH")
+    require(saved["id"]==row["id"] and new_version>version,"PROFILE READBACK UNKNOWN // REFRESH")
     for key,expected in request["draft"].items():
         if key in {"name","autoconnect","priority"}: require(saved[key]==expected,"PROFILE READBACK DIFFERS // REFRESH")
+        elif key in {"general","link","proxy","ipv4Options","ipv6Options","dcb"}:
+            actual=saved[key]["fields"] if key=="dcb" else saved[key]
+            for field,want in expected.items():
+                if key=="general" and field in {"confirmAllUsers","confirmVpn","confirmZone"}:continue
+                require(actual.get(field)==want,"GEAR SETTINGS READBACK DIFFERS // REFRESH")
         else:
             require(saved[key]["method"]==expected["method"] and saved[key]["ignoreAutoDns"]==expected["ignoreAutoDns"],"IP READBACK DIFFERS // REFRESH")
             require([str(ipaddress.ip_interface(x)) for x in saved[key]["addresses"]]==[str(ipaddress.ip_interface(x)) for x in expected["addresses"]],"ADDRESS READBACK DIFFERS // REFRESH")

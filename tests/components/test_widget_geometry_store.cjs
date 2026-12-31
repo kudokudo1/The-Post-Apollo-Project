@@ -269,3 +269,11 @@ test("new owner-specific exact preset ladders preserve prior strict legacy schem
     assert.equal(policy.put(doc,"forest",{...snapshot,level:"expanded"}).reason,"INVALID_RECORD");
     assert.equal(policy.parse(JSON.stringify(doc)).ok,true);
 });
+
+test("Network admits Finance's five independent presets and legacy fixed records",()=>{
+ const base={level:"fixed",position:{output:"DP-5",x:17,y:21},positionLocked:true,dimensionLocked:true,keepOpen:false,startupReopen:false};
+ let doc=policy.put(policy.initialDocument(),"network",base);assert.ok(doc.ok);assert.deepEqual(plain(doc.document.records.network),base);
+ for(const level of ["compact","expanded","tall","large","fullscreen"]){let next=policy.put(doc.document,"network",{...base,level});assert.ok(next.ok);assert.equal(next.document.records.network.level,level);assert.deepEqual(plain(next.document.records.network.position),base.position);assert.equal(next.document.records.network.dimensionLocked,true);}
+ assert.equal(policy.put(doc.document,"network",{...base,level:"standard"}).ok,false);
+ assert.equal(policy.put(doc.document,"finance",base).ok,false);
+});

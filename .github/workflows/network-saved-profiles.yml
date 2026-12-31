@@ -11,6 +11,7 @@ on:
       - 'tests/network/test_wifi_profiles.py'
       - 'tests/network/test_wifi_profile_wire.py'
       - 'tests/fixtures/NetworkSavedProfilesNative.qml'
+      - 'tests/fixtures/NetworkProfileGearNative.qml'
       - '.github/workflows/network-saved-profiles.yml'
 permissions:
   contents: read
@@ -19,6 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     container: fedora:44
     timeout-minutes: 8
+    strategy:
+      matrix:
+        mode: [saved, gear]
     steps:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
@@ -27,8 +31,10 @@ jobs:
       - uses: actions/checkout@v4
       - run: /usr/bin/python3 -B tests/network/test_wifi_profiles.py
       - run: /usr/bin/python3 -B tests/network/test_wifi_profile_wire.py
-      - name: Actual native saved profile pointer and synthetic-owner callback coverage
+      - name: Actual native saved profile and contextual gear pointer coverage
         shell: bash
+        env:
+          PA_PROFILE_MODE: ${{ matrix.mode }}
         run: |
           set -euo pipefail
           work="$(mktemp -d)"
@@ -50,14 +56,19 @@ jobs:
             sleep .25
           done
           [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
-          cp tests/fixtures/NetworkSavedProfilesNative.qml "$fixture"
+          if [ "$PA_PROFILE_MODE" = gear ]; then
+            source=NetworkProfileGearNative.qml; marker=NETWORK_PROFILE_GEAR
+          else
+            source=NetworkSavedProfilesNative.qml; marker=NETWORK_PROFILE_NATIVE
+          fi
+          cp "tests/fixtures/$source" "$fixture"
           env POST_APOLLO_NETWORK_POLL_PAUSED=1 HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/network-wifi-previews" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 60s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
-          grep -q NETWORK_PROFILE_NATIVE_PASS "$work/log"
-          ! grep -q NETWORK_PROFILE_NATIVE_FAIL "$work/log"
+          grep -q "${marker}_PASS" "$work/log"
+          ! grep -q "${marker}_FAIL" "$work/log"
           ! grep -q -e fixture-correct -e fixture-change "$work/log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: network-wifi-native
+          name: network-wifi-native-${{ matrix.mode }}
           path: network-wifi-previews/*.png
           if-no-files-found: ignore

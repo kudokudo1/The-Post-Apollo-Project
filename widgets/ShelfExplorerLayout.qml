@@ -425,10 +425,20 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: root.compactLayout ? 3 : 5
-                    HardwareKey { label: "←"; accentColor: Colors.red; accessibleLabel: "Back to previous location"
+                    BackDaggerButton {
                         objectName: "shelfBack"
+                        implicitWidth: Math.ceil(84 * root.hardwareScale)
+                        implicitHeight: Math.ceil(62 * root.hardwareScale)
+                        Layout.preferredWidth: implicitWidth
+                        Layout.minimumWidth: implicitWidth
+                        Layout.maximumWidth: implicitWidth
+                        Layout.preferredHeight: implicitHeight
+                        Layout.minimumHeight: implicitHeight
+                        Layout.maximumHeight: implicitHeight
+                        Accessible.name: "Back to previous location"
                         available: root.historyIndex > 0 && root.canNavigate(root.history[root.historyIndex-1])
-                        onTriggered: root.go(root.history[root.historyIndex-1],-1) }
+                        onBackRequested: root.go(root.history[root.historyIndex-1],-1)
+                    }
                     HardwareKey { label: "→"; accentColor: Colors.green; accessibleLabel: "Forward to next location"
                         objectName: "shelfForward"
                         available: root.historyIndex >= 0 && root.historyIndex+1 < root.history.length

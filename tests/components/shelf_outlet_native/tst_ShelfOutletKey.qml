@@ -25,7 +25,7 @@ TestCase {
         function parentPath(p) {return "/";}
         function humanBytes(n) {return n+" B";}
         function modifiedText(row) {return "";}
-        function enterDirectory(row) {return true;}
+        function enterDirectory(row) { currentDir=row.path; browseRowsDirectory=row.path; return true; }
         function openEntry(row) {return false;}
         function refreshBrowse() {}
     }
@@ -43,6 +43,36 @@ TestCase {
         explorer.selectedPath="";
         cassette.clear();
         carrier.clear();
+    }
+    function test_history_back_data() {return [{tag:"compact",w:520,h:460},{tag:"expanded",w:1000,h:720}];}
+    function test_history_back(data) {
+        explorer.width=data.w; explorer.height=data.h;
+        provider.currentDir="/fixture"; provider.browseRowsDirectory="/fixture";
+        explorer.history=[]; explorer.historyIndex=-1;
+        wait(40);
+        const back=findChild(explorer,"shelfBack");
+        const forward=findChild(explorer,"shelfForward");
+        verify(back && forward);
+        verify(!back.available);
+        verify(findChild(back,"backDaggerGlyph"));
+        compare(back.width,forward.width);
+        compare(back.height,forward.height);
+        const original=forward.mapToItem(test,forward.width/2,forward.height/2);
+        verify(explorer.go(test.folder.path,0));
+        tryCompare(back,"available",true);
+        const at=back.mapToItem(test,back.width/2,back.height/2);
+        mouseClick(test,at.x,at.y,Qt.LeftButton);
+        compare(provider.currentDir,"/fixture");
+        compare(explorer.historyIndex,0);
+        verify(!back.available);
+        verify(forward.available);
+        mouseClick(test,at.x,at.y,Qt.LeftButton);
+        compare(explorer.historyIndex,0);
+        mouseClick(test,original.x,original.y,Qt.LeftButton);
+        compare(explorer.historyIndex,1);
+        compare(provider.currentDir,test.folder.path);
+        provider.currentDir="/fixture"; provider.browseRowsDirectory="/fixture";
+        explorer.history=[]; explorer.historyIndex=-1;
     }
     function test_stable_hit_data() {return [{tag:"compact",w:520,h:460},{tag:"expanded",w:1000,h:720}];}
     function test_stable_hit(data) {

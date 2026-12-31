@@ -309,9 +309,16 @@ Item {
             anchors.rightMargin:vertical.reservedExtent+2
             anchors.bottomMargin:horizontal.reservedExtent+2
             clip:true
+            function menuWidth(variant){
+                const room=Math.max(0,width-8);
+                if(variant==="new")return Math.min(650,room);
+                if(variant==="tablet-test")return Math.min(430,room,Math.max(Math.min(240,room*.65),room*.46));
+                return Math.min(430,room);
+            }
+            function menuHeight(variant){return Math.min(variant==="new"?640:474,Math.max(0,height-8));}
             SoulArtboardViewport{
                 id:canvasViewport
-                anchors.fill:parent;visible:!root.editorOpen
+                anchors.fill:parent;visible:true
                 doc:root.artboardDraft;drawingTools:root.draft;printArchive:root.canvasArchive;toolShortcutHandler:root.routeToolShortcut
                 penTestActive:root.penOpen&&root.draft.penProfile.testMode
                 middleGestureAllowed:!root.editorOpen&&!root.artboardOpen&&!root.helpOpen&&!root.penOpen&&!root.viewOpen&&!root.chromeMenuOpen&&!root.placingKind
@@ -319,12 +326,12 @@ Item {
             SoulPenTestOverlay{id:penTest;anchors.fill:canvasViewport;z:12;visible:root.penOpen&&testing;viewport:canvasViewport;profile:root.draft.penProfile}
             Loader{
                 id:penPanel;objectName:"soulPenPanelLoader";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4
-                width:Math.min(270,Math.max(0,parent.width*.46));height:Math.min(430,Math.max(0,parent.height-8));active:root.penOpen;z:13
+                width:contentArea.menuWidth(root.draft.penProfile.testMode?"tablet-test":"ordinary");height:contentArea.menuHeight("ordinary");active:root.penOpen;z:13
                 sourceComponent:SoulPenPanel{profile:root.draft.penProfile;onCloseRequested:root.closePen();onClearTestRequested:penTest.clear()}
             }
             Loader{
                 id:viewPanel;objectName:"soulViewPanelLoader";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4
-                width:Math.min(310,Math.max(0,parent.width-8));height:Math.min(560,Math.max(0,parent.height-8));active:root.viewOpen;z:14
+                width:contentArea.menuWidth("ordinary");height:contentArea.menuHeight("ordinary");active:root.viewOpen;z:14
                 sourceComponent:SoulViewPanel{viewport:canvasViewport;workspace:root;onCloseRequested:root.closeView()}
             }
             Loader{
@@ -332,8 +339,8 @@ Item {
                 objectName:"soulArtboardPanel"
                 anchors.left:parent.left;anchors.top:parent.top
                 anchors.margins:4
-                width:Math.max(0,Math.min(item?.newDialogOpen?650:430,parent.width-8))
-                height:Math.max(0,Math.min(item?.newDialogOpen?640:474,parent.height-8))
+                width:contentArea.menuWidth(item?.newDialogOpen?"new":"ordinary")
+                height:contentArea.menuHeight(item?.newDialogOpen?"new":"ordinary")
                 active:root.artboardOpen&&!root.editorOpen&&!root.helpOpen
                 z:10
                 sourceComponent:SoulArtboardControls{
@@ -345,21 +352,22 @@ Item {
                 id:helpPanel
                 objectName:"soulHelpPanelLoader"
                 anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4
-                width:Math.max(0,Math.min(330,parent.width-8));height:Math.max(0,Math.min(370,parent.height-8))
+                width:contentArea.menuWidth("ordinary");height:contentArea.menuHeight("ordinary")
                 active:root.helpOpen&&!root.editorOpen;z:11
                 sourceComponent:SoulHelpPanel{shortcutDraft:root.draft.shortcutDraft;onCloseRequested:root.helpRequested(false)}
             }
             Loader{
                 id:settings
                 objectName:"soulSettingsPanel"
-                anchors.fill:parent;active:root.editorOpen
+                anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4
+                width:contentArea.menuWidth("ordinary");height:contentArea.menuHeight("ordinary");active:root.editorOpen;z:15
                 sourceComponent:SoulLayoutEditor{
-                    draft:root.draft;canvasDoc:root.artboardDraft;layoutPreferences:root.layoutPreferences;externalScrollbars:true
-                    onDoneRequested:{root.editorRequested(false);central.forceActiveFocus();}
+                    draft:root.draft;canvasDoc:root.artboardDraft;layoutPreferences:root.layoutPreferences;externalScrollbars:false
+                    onDoneRequested:{root.editorRequested(false);canvasFocusTimer.restart();}
                 }
             }
         }
-        readonly property var activeViewport:root.editorOpen?settings.item?.scrollTarget??null:canvasViewport
+        readonly property var activeViewport:canvasViewport
         // The two artboard controls use the same fixed curved star silhouette
         // and real normalized scroll travel. Budget against the worst-case
         // opposite star gutter so choosing one shape cannot oscillate the other.
@@ -367,7 +375,7 @@ Item {
         readonly property int canvasStarGutter:18
         readonly property int canvasStarTravel:8
         function canvasStarFits(horizontal){
-            if(root.editorOpen)return false;
+            
             const axis=horizontal?width-2-(canvasStarGutter+2):height-(reservedTabHeight+2)-(canvasStarGutter+2);
             const cross=horizontal?height:width;
             return axis>=canvasStarSize+canvasStarTravel&&cross>=canvasStarGutter+canvasStarTravel;
@@ -376,13 +384,13 @@ Item {
         NeonScrollBar{
             id:vertical
             objectName:"soulWorkspaceVerticalBar"
-            visible:root.editorOpen||root.draft.scrollbarMode("vertical")!=="off";enabled:visible
+            visible:root.draft.scrollbarMode("vertical")!=="off";enabled:visible
             flickable:visible?central.activeViewport:null;mountingParent:central;geometryHost:central
             orientation:Qt.Vertical;placement:"right"
             handleStyle:central.canvasStarFits(false)?"star":"bar"
             starHandleSize:central.canvasStarSize;starAreaWidth:central.canvasStarGutter-2;barAreaWidth:central.canvasStarGutter-2
             customStarContour:true;handleStarPoints:4;handleStarInner:453;handleStarCurved:true
-            minimumHandleHeight:root.editorOpen?24:Math.min(24,Math.max(4,trackLength-5))
+            minimumHandleHeight:Math.min(24,Math.max(4,trackLength-5))
             boxTopInset:central.reservedTabHeight+2;boxBottomInset:horizontal.reservedExtent+2
             visibilityMode:root.draft.scrollbarMode("vertical")==="fade"?"reveal":"persistent"
             revealMode:"combined";rearmPaneHoverOnTargetChange:true;edgeInset:2
@@ -391,13 +399,13 @@ Item {
         NeonScrollBar{
             id:horizontal
             objectName:"soulWorkspaceHorizontalBar"
-            visible:root.editorOpen||root.draft.scrollbarMode("horizontal")!=="off";enabled:visible
+            visible:root.draft.scrollbarMode("horizontal")!=="off";enabled:visible
             flickable:visible?central.activeViewport:null;mountingParent:central;geometryHost:central
             orientation:Qt.Horizontal;placement:"bottom"
             handleStyle:central.canvasStarFits(true)?"star":"bar"
             starHandleSize:central.canvasStarSize;starAreaWidth:central.canvasStarGutter-2;barAreaWidth:central.canvasStarGutter-2
             customStarContour:true;handleStarPoints:4;handleStarInner:453;handleStarCurved:true
-            minimumHandleHeight:root.editorOpen?24:Math.min(24,Math.max(4,trackLength-5))
+            minimumHandleHeight:Math.min(24,Math.max(4,trackLength-5))
             boxLeftInset:2;boxRightEndInset:vertical.reservedExtent+2
             visibilityMode:root.draft.scrollbarMode("horizontal")==="fade"?"reveal":"persistent"
             revealMode:"combined";rearmPaneHoverOnTargetChange:true;edgeInset:2;horizontalWheelMode:"directional"

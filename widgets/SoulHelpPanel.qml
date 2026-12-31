@@ -8,30 +8,23 @@ Item{
     signal closeRequested()
     property var shortcutDraft:null
     property string page:"guide"
-    clip:true
-    Rectangle{anchors.fill:parent;color:Colors.black;opacity:.98}
-    PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:1}
+    SoulMenuFrame{id:chrome;anchors.fill:parent;title:Identity.title+" // HELP";backObjectName:"soulHelpBack";headingObjectName:"soulHelpHeading";onBackRequested:panel.closeRequested()}
     Column{
-        id:header
-        anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:5
+        id:header;parent:chrome.bodyHost
+        anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
         spacing:3
         Row{
-            width:parent.width;height:34;spacing:3
-            SelectableGohuText{objectName:"soulHelpHeading";width:Math.max(1,parent.width-48);height:parent.height;text:Identity.title+" // HELP";color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;wrapMode:Text.Wrap;elide:Text.ElideRight}
-            ModeButton{objectName:"soulHelpBack";width:45;height:parent.height;textOnly:true;bordered:false;labelText:"BACK";labelFontSize:9;onTriggered:panel.closeRequested()}
-        }
-        Row{
             width:parent.width;height:25;spacing:3
-            ModeButton{objectName:"soulHelpGuideTab";width:(parent.width-3)/2;height:parent.height;textOnly:true;bordered:false;labelText:"GUIDE";selected:panel.page==="guide";onTriggered:panel.page="guide"}
-            ModeButton{objectName:"soulHelpHotkeysTab";width:(parent.width-3)/2;height:parent.height;textOnly:true;bordered:false;labelText:"HOTKEYS";selected:panel.page==="hotkeys";enabled:!!panel.shortcutDraft;onTriggered:panel.page="hotkeys"}
+            SoulSettingsModeButton{objectName:"soulHelpGuideTab";width:(parent.width-3)/2;height:parent.height;textOnly:true;labelText:"GUIDE";selected:panel.page==="guide";onTriggered:panel.page="guide"}
+            SoulSettingsModeButton{objectName:"soulHelpHotkeysTab";width:(parent.width-3)/2;height:parent.height;textOnly:true;labelText:"HOTKEYS";selected:panel.page==="hotkeys";enabled:!!panel.shortcutDraft;onTriggered:panel.page="hotkeys"}
         }
     }
     Item{
-      id:guide
-      anchors.top:header.bottom;anchors.topMargin:5;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.margins:5
+      id:guide;parent:chrome.bodyHost
+      anchors.top:header.bottom;anchors.topMargin:4;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
       visible:panel.page==="guide"
       Flickable{
-        id:scroll;anchors.fill:parent;anchors.rightMargin:bar.reservedExtent
+        id:scroll;anchors.fill:parent;anchors.rightMargin:bar.reservedExtent+2
         clip:true;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
         contentWidth:width;contentHeight:body.implicitHeight
         Column{
@@ -57,8 +50,8 @@ Item{
       NeonScrollBar{id:bar;flickable:scroll;geometryHost:guide;barAreaWidth:8;barHandleWidth:5;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}
     }
     Loader{
-        anchors.top:header.bottom;anchors.topMargin:5;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.margins:5
+        parent:chrome.bodyHost;anchors.top:header.bottom;anchors.topMargin:4;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
         active:panel.page==="hotkeys"&&!!panel.shortcutDraft
-        sourceComponent:SoulShortcutEditor{draft:panel.shortcutDraft}
+        sourceComponent:SoulShortcutEditor{draft:panel.shortcutDraft;settingsBorders:true}
     }
 }

@@ -15,18 +15,11 @@ Item{
         const ids={rotate:"rotate-view",zoomIn:"zoom-in",zoomOut:"zoom-out",zoom:"zoom-actual",fitScreen:"zoom-fit",reset:"zoom-reset"};
         return shortcutRows.find(r=>r.id===ids[id])?.chord??"";
     }
-    clip:true
-    Rectangle{anchors.fill:parent;color:Colors.black;opacity:.98}
-    PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:1}
-    Row{
-        id:header;anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:5;height:28;spacing:3
-        GohuText{width:Math.max(0,parent.width-48);height:parent.height;text:"VIEW";color:Colors.white;verticalAlignment:Text.AlignVCenter}
-        ModeButton{width:45;height:parent.height;textOnly:true;labelText:"BACK";onTriggered:panel.closeRequested()}
-    }
+    SoulMenuFrame{id:chrome;anchors.fill:parent;title:"VIEW";backObjectName:"soulViewBack";onBackRequested:panel.closeRequested()}
     Item{
-        id:body;anchors.top:header.bottom;anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:5
+        id:body;parent:chrome.bodyHost;anchors.fill:parent
         Flickable{
-            id:scroll;anchors.fill:parent;anchors.rightMargin:bar.reservedExtent;clip:true
+            id:scroll;anchors.fill:parent;anchors.rightMargin:bar.reservedExtent+2;clip:true
             contentWidth:width;contentHeight:column.implicitHeight;boundsBehavior:Flickable.StopAtBounds
             Column{
                 id:column;width:scroll.width;spacing:2
@@ -41,10 +34,10 @@ Item{
                         required property var modelData
                         width:column.width;height:modelData.id.startsWith("line")?7:26
                         Rectangle{anchors.verticalCenter:parent.verticalCenter;width:parent.width;height:1;color:Colors.orange;opacity:.65;visible:parent.modelData.id.startsWith("line")}
-                        ModeButton{
+                        SoulSettingsModeButton{
                             id:row;anchors.fill:parent;visible:!parent.modelData.id.startsWith("line")
                             objectName:"soulView_"+parent.modelData.id
-                            textOnly:true;labelFontSize:10;bordered:false
+                            textOnly:true;labelFontSize:10
                             readonly property bool checkable:["scroll","selection","selectionLauncher","transform","text","object","grid","ruler","border","margin","safety"].includes(parent.modelData.id)
                             readonly property string hotkeyHint:panel.shortcutHint(parent.modelData.id)
                             labelText:(checkable?(selected?"✓  ":"□  "):"")+(parent.modelData.label===undefined?"":parent.modelData.id==="zoom"?("Zoom: "+Math.round(panel.viewport.zoom*100)+"%"):parent.modelData.label+(parent.modelData.unavailable?" // UNAVAILABLE":""))+(hotkeyHint?"   "+hotkeyHint:"")
@@ -78,11 +71,11 @@ Item{
                 Column{
                     width:parent.width;spacing:3;visible:panel.gridSettings
                     GohuText{width:parent.width;wrapMode:Text.Wrap;text:"GRID SETTINGS // RULER UNAVAILABLE. Current spacing: "+panel.viewport.gridDisplayPitch+" document px. Dense zoom uses integer major divisions.";color:Colors.white;font.pixelSize:10}
-                    ModeButton{objectName:"soulView_gridPixel";width:parent.width;height:26;textOnly:true;labelText:"PIXEL GRID";selected:panel.viewport.pixelGrid;onTriggered:panel.viewport.pixelGrid=true}
-                    ModeButton{objectName:"soulView_gridLogical";width:parent.width;height:26;textOnly:true;labelText:"LOGICAL GRID";selected:!panel.viewport.pixelGrid;onTriggered:panel.viewport.pixelGrid=false}
+                    SoulSettingsModeButton{objectName:"soulView_gridPixel";width:parent.width;height:26;textOnly:true;labelText:"PIXEL GRID";selected:panel.viewport.pixelGrid;onTriggered:panel.viewport.pixelGrid=true}
+                    SoulSettingsModeButton{objectName:"soulView_gridLogical";width:parent.width;height:26;textOnly:true;labelText:"LOGICAL GRID";selected:!panel.viewport.pixelGrid;onTriggered:panel.viewport.pixelGrid=false}
                     Repeater{
                         model:[4,8,16,32,64]
-                        ModeButton{required property int modelData;objectName:"soulView_spacing"+modelData;width:parent.width;height:24;textOnly:true;labelText:modelData+" px";selected:panel.viewport.gridSpacing===modelData;enabled:!panel.viewport.pixelGrid;onTriggered:panel.viewport.gridSpacing=modelData}
+                        SoulSettingsModeButton{required property int modelData;objectName:"soulView_spacing"+modelData;width:parent.width;height:24;textOnly:true;labelText:modelData+" px";selected:panel.viewport.gridSpacing===modelData;enabled:!panel.viewport.pixelGrid;onTriggered:panel.viewport.gridSpacing=modelData}
                     }
                 }
             }

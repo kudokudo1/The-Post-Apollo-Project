@@ -17,6 +17,10 @@ ACTIVE="/org/freedesktop/NetworkManager/ActiveConnection/1"
 NEW="/org/freedesktop/NetworkManager/Settings/24"
 ETHERNET="/org/freedesktop/NetworkManager/Settings/25"
 ETHERNET_ID="01000000-0000-4000-8000-000000000025"
+VPN_A="/org/freedesktop/NetworkManager/Settings/90"
+VPN_B="/org/freedesktop/NetworkManager/Settings/91"
+VPN_A_ID="01000000-0000-4000-8000-000000000090"
+VPN_B_ID="01000000-0000-4000-8000-000000000091"
 PAC_PREFIX='function FindProxyForURL(u,h){return "DIRECT";}\r\n// π '
 PAC_SOURCE=PAC_PREFIX+"x"*(p.MAX_PAC_SCRIPT-len(PAC_PREFIX.encode("utf-8")))
 PAC_DIGEST=hashlib.sha256(PAC_SOURCE.encode("utf-8")).hexdigest()
@@ -44,7 +48,10 @@ def serve():
     eth=profile("802-3-ethernet");eth["connection"]["uuid"]=GLib.Variant("s",ETHERNET_ID)
     eth["802-3-ethernet"]["mtu"]=GLib.Variant("u",1470)
     eth["ipv4"]["dns-search"]=GLib.Variant("as",["synthetic.test"])
-    state={"paths":[PATH,ETHERNET],"data":{PATH:profile(),ETHERNET:eth},"version":{PATH:42,ETHERNET:100},"active":[]}
+    def vpn(uid):
+        return {"connection":{"id":GLib.Variant("s","Same VPN"),"uuid":GLib.Variant("s",uid),"type":GLib.Variant("s","vpn")},
+                "vpn":{"service-type":GLib.Variant("s","org.freedesktop.NetworkManager.openvpn")}}
+    state={"paths":[PATH,ETHERNET,VPN_A,VPN_B],"data":{PATH:profile(),ETHERNET:eth,VPN_A:vpn(VPN_A_ID),VPN_B:vpn(VPN_B_ID)},"version":{PATH:42,ETHERNET:100,VPN_A:1,VPN_B:1},"active":[]}
     def methods(conn,sender,path,interface,name,args,inv):
         try:
             if name=="getZones":out=GLib.Variant("(as)",(["home","work"],))
@@ -92,6 +99,13 @@ def serve():
                     else:raise AssertionError("unexpected Ethernet update")
                 elif "psk" in mapping.get("802-11-wireless-security",{}):
                     assert mapping["802-11-wireless-security"].pop("psk").unpack()=="fixture-correct"
+                elif path==PATH and 43<=state["version"][path]<=45:
+                    version=state["version"][path]
+                    assert not state["active"]
+                    assert p.value(mapping["connection"],"secondaries",[])=={43:[VPN_B_ID],44:[VPN_A_ID],45:[]}[version]
+                    if version<45:assert mapping["connection"]["secondaries"].get_type_string()=="as"
+                    assert p.value(mapping["connection"],"autoconnect-priority")==19
+                    assert p.value(mapping["proxy"],"pac-url")=="https://example.test/proxy.pac"
                 else:
                     assert state["version"][path]==42
                     assert p.value(mapping["connection"],"zone")=="home"
@@ -135,7 +149,7 @@ def serve():
        (p.ROOT+"/Settings",iface(p.SETTINGS,method("ListConnections",(),("ao",)))),
        (DEVICE,iface(p.NM_NAME+".Device",props=prop("DeviceType","u")+prop("Managed","b")+prop("Interface","s")+prop("ActiveConnection","o"))),
        (ACTIVE,iface(p.NM_NAME+".Connection.Active",props=prop("State","u")+prop("Connection","o")))]
-    for path in (PATH,NEW,ETHERNET):
+    for path in (PATH,NEW,ETHERNET,VPN_A,VPN_B):
         objects.append((path,iface(p.CONNECTION,method("GetSettings",(),("a{sa{sv}}",))+method("Update2",("a{sa{sv}}","u","a{sv}"),("a{sv}",))+method("Delete"),prop("VersionId","t"))))
     for path,info in objects:
         bus.register_object(path,info,methods,properties,None)
@@ -163,9 +177,17 @@ def harness():
         try:p.execute({**request,"action":"delete","confirmed":True},backend)
         except p.Refused:pass
         else:raise AssertionError("stale deletion accepted")
+        assert inventory["vpnProfiles"]==[{"id":VPN_A_ID,"name":"Same VPN"},{"id":VPN_B_ID,"name":"Same VPN"}]
+        for target,version in ((VPN_B_ID,"44"),(VPN_A_ID,"45"),("","46")):
+            request={k:saved[k] for k in ("id","version","owner","path")}
+            saved=p.execute({**request,"action":"edit","draft":{"general":{"vpnId":target,"confirmVpn":True}}},backend)["profile"]
+            assert saved["version"]==version and saved["general"]["vpnId"]==target and saved["general"]["vpnEnabled"]==bool(target)
+            assert not saved["active"] and saved["priority"]==19
+            reopened=p.execute({"action":"list","type":"wifi"},backend)["profiles"][0]
+            assert reopened["general"]["vpnId"]==target and reopened["version"]==version
         request={k:saved[k] for k in ("id","version","owner","path")}
         password=p.execute({**request,"action":"password","password":"fixture-correct"},backend)
-        assert password["profile"]["version"]=="44" and "fixture-correct" not in str(password)
+        assert password["profile"]["version"]=="47" and "fixture-correct" not in str(password)
         request={k:password["profile"][k] for k in ("id","version","owner","path")}
         assert p.execute({**request,"action":"delete","confirmed":True},backend)["ok"]
         result=p.execute({"action":"create-hidden","owner":inventory["owner"],"device":DEVICE,"ssid":"Hidden fixture","security":"wpa-psk","password":"fixture-correct","connect":True},backend)

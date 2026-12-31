@@ -2338,21 +2338,19 @@ PanelWindow {
                             }
                         }
 
-                        MiniButton {
+                        LockButton {
                             id: historyCapacityLockButton
                             objectName:"notificationHistoryCapacityLock"
                             width: 24
                             height: 28
-                            label: NotificationsService.historyCapacityLocked
-                                ? "🔒︎" : "🗝"
-                            labelPixelSize: 15
-                            active: NotificationsService.historyCapacityLocked
-                            activeColor: Colors.magenta
-                            enabled: NotificationsService.historyReady
+                            locked: NotificationsService.historyCapacityLocked
+                            available: NotificationsService.historyReady
                                 && !root.historyCapacityDirty
-                            opacity: enabled ? 1 : 0.55
-                            onTriggered: {
-                                if (enabled)
+                            enabled:available
+                            unavailableOpacity:0.55
+                            Accessible.name:(locked?"Unlock":"Lock")+" notification history capacity"
+                            onLockRequested:requestedLocked=>{
+                                if (enabled && requestedLocked!==NotificationsService.historyCapacityLocked)
                                     NotificationsService.toggleHistoryCapacityLock();
                             }
                         }

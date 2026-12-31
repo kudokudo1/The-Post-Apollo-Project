@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import qs.services.input
 import "../components"
 import "SoulInstrumentIdentity.js" as Identity
 import "WidgetPositionPolicy.js" as Position
@@ -188,7 +189,7 @@ PanelWindow {
                 Component.onCompleted:root.workspaceBody=workspace
                 Component.onDestruction:if(root.workspaceBody===workspace)root.workspaceBody=null
                 chromeMenuOpen:panel.managedManagementOpen||panel.managedContextualMenuOpen
-                draft:layoutDraft;layoutPreferences:root.layoutPreferences;newCanvasPreferences:root.newCanvasPreferences;editorOpen:root.settingsOpen
+                draft:layoutDraft;tabletInventory:HardwareInventory;layoutPreferences:root.layoutPreferences;newCanvasPreferences:root.newCanvasPreferences;editorOpen:root.settingsOpen
                 artboardDraft:root.artboardDraft;canvasArchive:root.canvasArchive;artboardOpen:root.artboardOpen;helpOpen:root.helpOpen
                 onHelpRequested:on=>root.helpOpen=on
                 onArtboardRequested:on=>root.artboardOpen=on

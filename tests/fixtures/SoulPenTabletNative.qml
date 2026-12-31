@@ -28,7 +28,16 @@ ShellRoot{
    if(h.step===4){const test=h.get("soulPenTestOverlay");if(!h.check(test.points.length>=2&&test.testStroke.thickness===l.activeStroke.thickness&&JSON.stringify(d.boards)===h.documentBefore&&!p.observation,"temporary mouse test marks on current canvas, no fake tablet or writes"))return;
      if(!h.check(h.click(h.get("soulPenHotkeys"))&&h.get("soulTabletHotkeysPage").visible&&!h.get("soulHotkeysPage")&&h.click(h.get("soulPenButton_right"))&&p.rightAction==="undo","actual stylus mapping, not general catalog"))return;
      const fake={device:{capabilities:PointerDevice.Pressure},pressure:.25};if(!h.check(p.stroke({thickness:20,opacity:80},fake).thickness===5&&p.stroke({thickness:20,opacity:80},null).thickness===20,"synthetic pressure policy exact; mouse unaffected"))return;
+     const a={type:PointerDevice.Stylus,systemId:101,name:"Synthetic pen A",buttonCount:4},b={type:PointerDevice.Stylus,systemId:102,name:"Synthetic pen B",buttonCount:2};
+     if(!h.check(p.recordDevice(a,Qt.RightButton)&&p.recordDevice(a,Qt.BackButton)&&p.recordDevice(b,Qt.RightButton)&&!p.recordDevice({type:PointerDevice.Mouse,systemId:100},Qt.RightButton)&&p.devices.length===2,"distinct synthetic tablet identity and actual signal admission"))return;
+     h.step++;return;}
+   if(h.step===5){const row=h.get("soulObservedPenButton_button-"+Qt.BackButton);if(!row)return;
+     if(!h.check(h.click(row)&&p.selectedAction("button-"+Qt.BackButton)==="undo"&&h.click(row)&&p.selectedAction("button-"+Qt.BackButton)==="redo"&&h.click(row)&&p.selectedAction("button-"+Qt.BackButton)==="swap","actual pointer per-device observed button action cycling"))return;
+     const a={type:PointerDevice.Stylus,systemId:101,name:"Synthetic pen A",buttonCount:4},b={type:PointerDevice.Stylus,systemId:102,name:"Synthetic pen B",buttonCount:2};
+     if(!h.check(p.actionFor(a,Qt.BackButton)==="swap"&&p.actionFor(b,Qt.BackButton)==="none","different devices don't share extra bindings"))return;
+     if(!h.check(h.click(h.get("soulPenDevice_1"))&&p.selectedDevice.id===p.deviceId(b)&&p.selectedDevice.buttons.length===1,"actual pointer selects second device"))return;
      if(!h.check(h.click(h.get("soulPenClose")),"actual close"))return;h.step++;return;}
-   if(h.step===5){if(!h.check(!p.testMode&&!h.get("soulPenPanel")&&v.visible&&JSON.stringify(d.boards)===h.documentBefore,"close ends test without art mutation"))return;console.info("SOUL_PEN_NATIVE_PASS");Qt.quit();}
+   if(h.step===6){const a={type:PointerDevice.Stylus,systemId:101,name:"Synthetic pen A",buttonCount:4};const prior=l.colorDraft.activeSlot;if(!h.check(v.penAction({device:a},Qt.BackButton)&&l.colorDraft.activeSlot!==prior,"synthetic typed input dispatch to actual Soul color owner"))return;h.step++;return;}
+   if(h.step===7){if(!h.check(!p.testMode&&!h.get("soulPenPanel")&&v.visible&&JSON.stringify(d.boards)===h.documentBefore,"close ends test without art mutation"))return;console.info("SOUL_PEN_NATIVE_PASS");Qt.quit();}
  }}
 }

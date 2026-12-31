@@ -16,12 +16,12 @@ Item {
     property string currentTab:"general"
     property var extraDraft:({})
     property bool vpnWanted:false
-    readonly property var tabRows:profileType==="dsl"?[{id:"general",label:"General"},{id:"dsl",label:"DSL"},{id:"ppp",label:"PPP Settings"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"}]:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":profileType==="infiniband"?"InfiniBand":"Bluetooth"},{id:"security",label:profileType==="ethernet"?"802.1X":"Security"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"},{id:"ipv6",label:"IPv6"}].filter(row=>(profileType==="ethernet"||row.id!=="dcb")&&((profileType==="wifi"||profileType==="ethernet")||row.id!=="security"))
+    readonly property var tabRows:profileType==="dsl"?[{id:"general",label:"General"},{id:"dsl",label:"DSL"},{id:"ppp",label:"PPP Settings"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"}]:[{id:"general",label:"General"},{id:"link",label:profileType==="wifi"?"Wi-Fi":profileType==="ethernet"?"Ethernet":profileType==="infiniband"?"InfiniBand":profileType==="bridge"?"Bridge":profileType==="bond"?"Bond":"Bluetooth"},{id:"security",label:profileType==="ethernet"?"802.1X":"Security"},{id:"dcb",label:"DCB"},{id:"proxy",label:"Proxy"},{id:"ipv4",label:"IPv4"},{id:"ipv6",label:"IPv6"}].filter(row=>(profileType==="ethernet"||row.id!=="dcb")&&((profileType==="wifi"||profileType==="ethernet")||row.id!=="security"))
     function filteredProfiles(){return ReadPolicy.profileContextMatches(owner.profiles,profileType,context);}
     function option(group,key,fallback){return extraDraft[group]?.[key]??selected?.[group]?.[key]??fallback;}
     function patch(group,key,value){const next=Object.assign({},extraDraft), block=Object.assign({},next[group]??{});block[key]=value;next[group]=block;extraDraft=next;dirty=true;}
     function numeric(text,min,max){return /^-?\d+$/.test(String(text))&&Number.isSafeInteger(Number(text))&&Number(text)>=min&&Number(text)<=max?Number(text):null;}
-    function extraValid(){return (profileType!=="dsl"||dslSettings.valid&&pppSettings.valid)&&(profileType!=="wifi"||wifiLink.valid)&&(profileType!=="ethernet"||ethernetSettings.valid)&&(profileType!=="ethernet"||dcbSettings.valid)&&(profileType!=="infiniband"||ibSettings.valid)&&proxySettings.valid&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
+    function extraValid(){return (profileType!=="dsl"||dslSettings.valid&&pppSettings.valid)&&(profileType!=="wifi"||wifiLink.valid)&&(profileType!=="ethernet"||ethernetSettings.valid)&&(profileType!=="ethernet"||dcbSettings.valid)&&(profileType!=="infiniband"||ibSettings.valid)&&(profileType!=="bridge"||bridgeSettings.valid)&&proxySettings.valid&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
     function choices(current,rows){return rows.some(r=>r.id===current)?rows:rows.concat([{id:current,label:String(current)}]);}
     readonly property var observedVpns:(owner.vpnProfiles??[])
     readonly property string savedVpnId:selected?.general?.vpnId??""
@@ -44,7 +44,7 @@ Item {
     function clearDelete(){gearBurn.cancelBurn()}
     function deleteClick(key,token){
         const row=selected;
-        if(!row||deleteKey(row)!==key||row.active||owner.busy||owner.outcomeUnknown||dirty||pane.securityDirty||pendingDelete){gearBurn.finishBurn(key,token,false,"PROFILE RECEIPT CHANGED // REVIEW");return false;}
+        if(!row||deleteKey(row)!==key||row.active||["bridge","bond"].includes(row.type)||owner.busy||owner.outcomeUnknown||dirty||pane.securityDirty||pendingDelete){gearBurn.finishBurn(key,token,false,"PROFILE RECEIPT CHANGED // REVIEW");return false;}
         pendingDelete={row:row,key:key,token:token};
         if(!owner.remove(row)){pendingDelete=null;gearBurn.finishBurn(key,token,false,"BURN REFUSED");return false;}
         return true;
@@ -102,7 +102,7 @@ Item {
             if(!ok)return
             if(action==="list"&&pane.context&&!pane.trashMode){const rows=pane.filteredProfiles();const active=rows.filter(r=>r.active);if(rows.length===1)pane.select(rows[0]);else if(active.length===1)pane.select(active[0]);}
             else if(action==="create-hidden"&&result.profile){pane.creatingHidden=false;pane.select(result.profile)}
-            else if(["edit","activate","disconnect","password","enterprise","wifi-security"].includes(action)&&result.profile?.id===pane.selected?.id)pane.select(result.profile,false)
+            else if(["edit","activate","disconnect","password","enterprise","wifi-security","controller-member"].includes(action)&&result.profile?.id===pane.selected?.id)pane.select(result.profile,false)
             else if((action==="delete"&&result.id===pane.selected?.id)||(action==="trash"&&result.profile?.id===pane.selected?.id)){pane.selected=null;pane.clearDelete();pane.dirty=false}
         }
     }
@@ -191,6 +191,7 @@ Item {
                         profile:pane.selected;draft:pane.extraDraft.link??{};devices:pane.owner.devices;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown
                         onEdited:(key,value)=>pane.patch("link",key,value)}
                     NetworkInfinibandSettings{id:ibSettings;objectName:"networkInfinibandSettings";visible:pane.profileType==="infiniband";width:parent.width;profile:visible?pane.selected:null;draft:pane.extraDraft.link??{};devices:pane.owner.devices;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown;onChanged:patch=>{for(const key in patch)pane.patch("link",key,patch[key])}}
+                    NetworkBridgeSettings{id:bridgeSettings;objectName:"networkBridgeSettings";visible:pane.profileType==="bridge";width:parent.width;profile:visible?pane.selected:null;owner:pane.owner;draft:pane.extraDraft.link??{};devices:pane.owner.devices;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown;parentDirty:pane.dirty;onChanged:patch=>{for(const key in patch)pane.patch("link",key,patch[key])}}
                     Column{visible:pane.profileType==="bluetooth";width:parent.width;spacing:4
                         NetworkHashText{width:parent.width;text:"DEVICE";font.pixelSize:9;color:Colors.cyan}
                         NetworkHashText{objectName:"networkBluetoothProfileDevice";width:parent.width;literalText:true;text:(pane.bluetoothName?pane.bluetoothName+" // ":"")+(pane.bluetoothAddress||"NO SAVED DEVICE IDENTIFIER");font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap;Accessible.name:"Saved Bluetooth device (read only)"}
@@ -256,9 +257,9 @@ Item {
                         saved:!pane.dirty&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.pendingSave&&pane.savedReceiptKey!==""&&pane.savedReceiptKey===pane.deleteKey(pane.selected)
                         available:pane.dirty&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.pendingSave&&pane.draft()!==null&&!pane.securityDirty
                         Accessible.name:saved?"Saved profile":"Save profile";onSaveRequested:pane.save()}
-                    NetworkProfileTrashButton{objectName:"networkProfileTrash";width:32;height:30;available:!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty&&!pane.confirmDelete;onClicked:pane.owner.trash(pane.selected)}
+                    NetworkProfileTrashButton{objectName:"networkProfileTrash";width:32;height:30;available:!!pane.selected&&!["bridge","bond"].includes(pane.selected.type)&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty&&!pane.confirmDelete;onClicked:pane.owner.trash(pane.selected)}
                     BurnButton{id:gearBurn;receiptVisualLayer:gearReceipt;objectName:"networkProfileDelete";width:32;height:30
-                        available:!!pane.pendingDelete||!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty
+                        available:!!pane.pendingDelete||!!pane.selected&&!["bridge","bond"].includes(pane.selected.type)&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!pane.securityDirty
                         burnTargetKey:pane.pendingDelete?.key??pane.deleteKey(pane.selected);opacity:available?1:.45
                         Accessible.name:burnArmedState?"Confirm forget exact saved profile":"Forget saved profile"
                         onBurnCommitRequested:(key,token)=>pane.deleteClick(key,token)

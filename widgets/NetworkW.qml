@@ -65,7 +65,7 @@ PanelWindow {
     property int viewEpoch:0
     property int editorRequestEpoch:-1
     property string editorRequestMode:""
-    onMenuOpenChanged:{viewEpoch++;if(!menuOpen){editorRequestEpoch=-1;savedProfilesMode=false;profileContext=null;extraReceipt=null;clearInfo();}else if(extraType)Qt.callLater(()=>refreshExtraType())}
+    onMenuOpenChanged:{viewEpoch++;if(!menuOpen){editorRequestEpoch=-1;savedProfilesMode=false;profileContext=null;extraReceipt=null;clearInfo();}else if(extraType)extraRefreshTimer.restart()}
     Connections{
         target:root.networkSource;ignoreUnknownSignals:true
         function onConnectionEditorSettled(ok,notice){
@@ -92,8 +92,8 @@ PanelWindow {
         {id:"wireguard",label:"WireGuard"}
     ]
     readonly property bool extraType:modes.some(m=>m.id===selectedMode)&&!["bluetooth","wifi","ethernet"].includes(selectedMode)
-    readonly property bool extraProfileEditable:selectedMode==="infiniband"||selectedMode==="dsl"
-    function canEditExtraProfile(row){return extraProfileEditable&&row?.nativeType===(selectedMode==="dsl"?"pppoe":"infiniband")&&typeof row.id==="string"&&(extraReceipt?.savedProfiles??[]).filter(r=>r.id===row.id).length===1}
+    readonly property bool extraProfileEditable:["infiniband","dsl","bridge"].includes(selectedMode)
+    function canEditExtraProfile(row){return extraProfileEditable&&row?.nativeType===(selectedMode==="dsl"?"pppoe":selectedMode)&&typeof row.id==="string"&&(extraReceipt?.savedProfiles??[]).filter(r=>r.id===row.id).length===1}
     function openExtraProfile(row){if(!menuOpen||savedProfilesMode||profiles.busy||!canEditExtraProfile(row))return false;clearBurn();profileContext={ids:[row.id],title:ReadPolicy.safeObservedName(row.name)};savedProfilesMode=true;return true}
     property var extraReceipt:null
     property string extraNotice:""
@@ -105,7 +105,8 @@ PanelWindow {
         if(!profiles.readType(selectedMode)){pendingExtraType="";extraNotice="INVENTORY UNAVAILABLE // REFRESH";return false;}
         return true;
     }
-    onSelectedModeChanged:{extraReceipt=null;extraNotice="";if(menuOpen)Qt.callLater(()=>refreshExtraType())}
+    Timer{id:extraRefreshTimer;interval:0;repeat:false;onTriggered:root.refreshExtraType()}
+    onSelectedModeChanged:{extraReceipt=null;extraNotice="";if(menuOpen)extraRefreshTimer.restart()}
     readonly property var bluetoothOwner:menuOpen&&selectedMode==="bluetooth"?(bluetoothSource??Blue.Bluetooth):null
     readonly property var adapter:bluetoothOwner?.defaultAdapter??null
     readonly property var bluetoothAdapters:ReadPolicy.bluetoothAdapters(bluetoothOwner)
@@ -261,7 +262,7 @@ PanelWindow {
             if(action==="read-type"){
                 const requested=root.pendingExtraType,epoch=root.pendingExtraEpoch;root.pendingExtraType="";root.pendingExtraEpoch=-1;
                 if(!root.menuOpen||!root.extraType)return;
-                if(requested!==root.selectedMode||epoch!==root.viewEpoch){Qt.callLater(()=>root.refreshExtraType());return;}
+                if(requested!==root.selectedMode||epoch!==root.viewEpoch){extraRefreshTimer.restart();return;}
                 root.extraReceipt=ok&&result?.type===requested?result:null;
                 root.extraNotice=root.extraReceipt?"READ-ONLY NETWORKMANAGER INVENTORY":"INVENTORY UNAVAILABLE // REFRESH";
                 return;
@@ -786,7 +787,7 @@ PanelWindow {
                         NeonScrollBar{id:extraBar;flickable:extraView;geometryHost:listHost;visible:extraView.visible&&extraView.contentHeight>extraView.height}
                         Loader{
                             anchors.fill:parent;active:root.menuOpen&&root.savedProfilesMode&&(!root.extraType||root.extraProfileEditable)
-                            sourceComponent:NetworkSavedProfilePane{owner:profiles;profileType:root.selectedMode;context:root.profileContext;observedWifiNetwork:root.networkSource.wifiObservedActive;observedBluetoothDevices:root.bluetoothRows;onLeave:{root.savedProfilesMode=false;root.profileContext=null;if(root.extraProfileEditable)Qt.callLater(()=>root.refreshExtraType());}}
+                            sourceComponent:NetworkSavedProfilePane{owner:profiles;profileType:root.selectedMode;context:root.profileContext;observedWifiNetwork:root.networkSource.wifiObservedActive;observedBluetoothDevices:root.bluetoothRows;onLeave:{root.savedProfilesMode=false;root.profileContext=null;if(root.extraProfileEditable)extraRefreshTimer.restart();}}
                         }
                         NeonScrollBar{id:rail;flickable:devices;geometryHost:listHost;accountForContentOrigin:true;visible:devices.visible&&devices.contentHeight>devices.height}
                         NetworkHashText{

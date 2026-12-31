@@ -158,6 +158,57 @@ class Tests(unittest.TestCase):
         self.assertTrue(saved["general"]["vpnEnabled"])
         self.assertFalse(p.execute(b.request("edit",draft={"general":{"vpnId":""}}),b)["profile"]["general"]["vpnEnabled"])
 
+    def test_unobserved_and_ambiguous_vpn_secondary_preserved(self):
+        b=self.backend
+        missing="01000000-0000-4000-8000-000000000123"
+        replacement="01000000-0000-4000-8000-000000000099"
+        path2="/org/freedesktop/NetworkManager/Settings/99"
+        path3="/org/freedesktop/NetworkManager/Settings/98"
+        original_read=b.read
+        b.paths=lambda:[PATH,path2,path3]
+        b.read=lambda path,active: ({"connection":{"id":v("s","Same VPN"),"uuid":v("s",replacement),"type":v("s","vpn")}},1) if path!=PATH else original_read(path,active)
+        self.assertEqual(p.execute({"action":"list","type":"wifi"},b)["vpnProfiles"],[])
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"general":{"vpnId":replacement,"confirmVpn":True}}),b)
+        b.data["connection"]["secondaries"]=v("as",[missing])
+        before=p.encode(b.data)
+        for target in ("",replacement):
+            with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"general":{"vpnId":target,"confirmVpn":True}}),b)
+        self.assertEqual(before,p.encode(b.data))
+        p.execute(b.request("edit",draft={"priority":2}),b)
+        self.assertEqual(p.value(b.data["connection"],"secondaries"),[missing])
+
+    def test_wifi_link_fields_exact_and_preserved(self):
+        b=self.backend
+        b.devices=lambda:[{"path":"/device/7","name":"fixture0","managed":True,"permanentMac":"02:12:34:56:78:90","ready":False}]
+        before=dict(b.data["802-11-wireless-security"])
+        d={"ssid":"Example café","mode":"infrastructure","band":"bg","channel":6,"bssid":"02:AA:BB:CC:DD:EE",
+           "interfaceName":"fixture0","macAddress":"02:12:34:56:78:90","clonedMac":"stable-ssid","mtu":1400}
+        saved=p.execute(b.request("edit",draft={"link":d}),b)["profile"]
+        self.assertEqual(saved["id"],UUID)
+        for key,want in d.items():self.assertEqual(saved["link"][key],want)
+        self.assertEqual(p.value(b.data["802-11-wireless"],"ssid"),list("Example café".encode()))
+        self.assertEqual(p.value(b.data["802-11-wireless"],"assigned-mac-address"),"stable-ssid")
+        self.assertEqual(before,b.data["802-11-wireless-security"])
+        self.assertTrue(NM.SimpleConnection.new_from_dbus(p.encode(b.data)).verify())
+        for bad in ({"ssid":"é"*17},{"band":"a","channel":6},{"channel":0,"band":"bogus"},{"bssid":"01:00:00:00:00:00"},
+                    {"interfaceName":"forged","macAddress":""},{"interfaceName":"fixture0"},{"interfaceName":"fixture0","macAddress":"02:00:00:00:00:01"},{"clonedMac":"unsupported"},{"mode":"ap"},{"mtu":65536}):
+            raw=p.encode(b.data);n=len(b.calls)
+            with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"link":bad}),b)
+            self.assertEqual(raw,p.encode(b.data));self.assertEqual(n,len(b.calls))
+        cleared=p.execute(b.request("edit",draft={"link":{"band":"","channel":0,"bssid":"","interfaceName":"","macAddress":"","clonedMac":"","mtu":0}}),b)["profile"]
+        for key in ("band","bssid","interfaceName","macAddress","clonedMac"):self.assertEqual(cleared["link"][key],"")
+        self.assertEqual(cleared["link"]["channel"],0);self.assertEqual(cleared["link"]["mtu"],0)
+        self.assertTrue(all(call[0]=="update" for call in b.calls))
+
+    def test_nontext_wifi_ssid_and_legacy_mac_preserved(self):
+        b=self.backend;g=b.data["802-11-wireless"];g["ssid"]=v("ay",b"\xfflegacy");g["cloned-mac-address"]=v("ay",bytes.fromhex("021234567890"))
+        row=p.execute({"action":"list","type":"wifi"},b)["profiles"][0]
+        self.assertFalse(row["link"]["ssidEditable"]);self.assertEqual(row["link"]["clonedMac"],"02:12:34:56:78:90")
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"link":{"ssid":"replacement"}}),b)
+        p.execute(b.request("edit",draft={"link":{"mtu":1300}}),b)
+        self.assertEqual(p.value(b.data["802-11-wireless"],"ssid"),[255,108,101,103,97,99,121])
+        self.assertIn("cloned-mac-address",b.data["802-11-wireless"])
+
     def test_type_proxy_and_ip_options_preserve_other_properties(self):
         b=self.backend
         b.data["ipv4"]["dns-search"]=v("as",["example.test"])

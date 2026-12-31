@@ -18,6 +18,7 @@ DockButton {
     openForegroundColor: Colors.magenta
     openGlowColor: Colors.magenta
 
+    readonly property color ornamentInk:open?foregroundColor:Colors.white
     property int contentEdgePadding: 2
 
     implicitHeight: 50
@@ -93,6 +94,7 @@ DockButton {
 
     RowLayout {
         id: root
+        objectName:"volumeDockObservedReadout"
 
         spacing: 8
         anchors.centerIn: parent
@@ -145,7 +147,7 @@ DockButton {
             implicitHeight: volumebarIcon.implicitHeight
 
             // Original single-run face metrics + independently white ornaments.
-            // Both mute stars and all face parentheses remain white.
+            // Closed mute stars and parentheses remain white; OPEN uses the same ink.
             GohuText {
                 id: volumebarIcon
                 objectName: "volume-dock-face"
@@ -153,9 +155,9 @@ DockButton {
                 textFormat: Text.StyledText
                 text: {
                     if (!root.ready)
-                        return "ᓬ<font color='" + Colors.white + "'>(</font>｡•́︿•̀｡<font color='" + Colors.white + "'>)</font>";
+                        return "ᓬ<font color='" + volumebarDock.ornamentInk + "'>(</font>｡•́︿•̀｡<font color='" + volumebarDock.ornamentInk + "'>)</font>";
                     if (root.muted)
-                        return "<font color='" + Colors.white + "'>⊹˖(</font>ᴗ˳ᴗ<font color='" + Colors.white + "'>)</font>ᶻ𝗓";
+                        return "<font color='" + volumebarDock.ornamentInk + "'>⊹˖(</font>ᴗ˳ᴗ<font color='" + volumebarDock.ornamentInk + "'>)</font>ᶻ𝗓";
                     return root.icon;
                 }
                 font.pixelSize: 20
@@ -211,8 +213,8 @@ DockButton {
                         ? volumebarDock.openForegroundColor : Colors.white) + "'>%</font>";
                 }
                 font.pixelSize: 20
-                color: root.ready && root.muted ? Colors.white
-                       : volumebarDock.open ? volumebarDock.foregroundColor
+                color: volumebarDock.open ? volumebarDock.foregroundColor
+                       : root.ready && root.muted ? Colors.white
                        : !root.ready ? Colors.blue : root.volumeColor
             }
 
@@ -241,6 +243,9 @@ DockButton {
     // The existing dock delegates only left-click to the preview panel.
     // Right-click and wheel remain the existing audio mutations below.
     property var mixerOutput: null
+    property var mixerLauncherOutput:null
+    property rect mixerLauncherFace:Qt.rect(0,0,0,0)
+    property real mixerDockTopReservation:0
     property var mixerNotificationsReference: null
     property var mixerGeometryStore:null
     readonly property var mixerWindow: mixerLoader.item
@@ -266,6 +271,9 @@ DockButton {
             item.screen = Qt.binding(() => volumebarDock.mixerOutput);
             item.notificationsReference = Qt.binding(() => volumebarDock.mixerNotificationsReference);
             item.geometryStore = Qt.binding(() => volumebarDock.mixerGeometryStore);
+            item.launcherOutput=Qt.binding(()=>volumebarDock.mixerLauncherOutput);
+            item.launcherFace=Qt.binding(()=>volumebarDock.mixerLauncherFace);
+            item.dockTopReservation=Qt.binding(()=>volumebarDock.mixerDockTopReservation);
             item.toggle();
         }
     }

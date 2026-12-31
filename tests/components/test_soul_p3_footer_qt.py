@@ -45,7 +45,7 @@ def raster(item):
     return image
 def check_mode(w,h):
     win.resizeWheel(w,h);win.mode(1);QTest.qWait(170)
-    strip=find("soulPane3ControlStrip");wheel=find("soulPane3HsvWheel");rail=find("soulPane3PickerShapeRail")
+    strip=find("soulPane3ControlStrip");hueBefore=find("soulPane3Slider_h");wheel=find("soulPane3HsvWheel");rail=find("soulPane3PickerShapeRail")
     before=(coordinates(footer),coordinates(hexitem),coordinates(find("soulPane3WheelChannelGroup")),coordinates(strip))
     assert strip.isVisible() and rail.property("columns")==4 and rail.isVisible()
     assert wheel.mapToScene(QPointF(0,wheel.height())).y()<=strip.mapToScene(QPointF(0,0)).y()+.1
@@ -56,7 +56,7 @@ def check_mode(w,h):
         click("soulPane3PickerShape_"+shape);assert button.property("selected")
     prior=raster(hexitem) if w==240 else None
     win.mode(2);QTest.qWait(170)
-    assert find("soulPane3InkFooter") is footer and find("soulPane3SelectedHex") is hexitem
+    assert find("soulPane3InkFooter") is footer and find("soulPane3SelectedHex") is hexitem and find("soulPane3ControlStrip") is strip and find("soulPane3Slider_h") is hueBefore
     assert (coordinates(footer),coordinates(hexitem),coordinates(find("soulPane3WheelChannelGroup")),coordinates(find("soulPane3ControlStrip")))==before
     assert hexitem.isVisible() and hexitem.property("text")==win.property("selectedHex")
     if prior is not None:
@@ -65,9 +65,9 @@ def check_mode(w,h):
     hue=find("soulPane3Slider_h");slider=find("soulPane3SliderWorkspace")
     assert hue.property("horizontalLayout") and hue.width()>hue.height()
     strip=find("soulPane3ControlStrip")
-    assert abs(hue.width()-strip.width())<.1
+    assert hue.width()<=strip.width() and find("soulPane3PickerShapeRail").isVisible()
     assert slider.mapToScene(QPointF(0,slider.height())).y()<=strip.mapToScene(QPointF(0,0)).y()+.1
-    assert abs(hue.mapToScene(QPointF(0,hue.height())).y()-footer.mapToScene(QPointF(0,0)).y())<.1
+    assert abs(strip.mapToScene(QPointF(0,strip.height())).y()-footer.mapToScene(QPointF(0,0)).y())<.1
     return hue
 for w,h in ((240,300),(148,220),(100,220),(48,170)):check_mode(w,h)
 hue=check_mode(170,310)

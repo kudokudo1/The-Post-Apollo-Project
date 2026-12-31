@@ -75,6 +75,11 @@ ShellRoot {
      if(h.step===8){if(!h.require(p&&h.ink()===h.localState,"same local color restores"))return;d.setExtent("left-inner",48);d.setPaneExtent(3,170);h.step++;return;}
      if(h.step===9){
        const front=h.get("soulPaneThreeSquareButton_1"),sub=h.get("soulPaneThreeSquareButton_2"),clear=h.get("soulPaneThreeTransparentInk");
+       const compact=h.get("soulPane3CompactViewport"),loc=sub?.mapToItem(compact,0,0);
+       if(sub&&compact.contentHeight>compact.height&&loc.y+sub.height>compact.height+.1){
+           if(!h.require(pointer.mouseWheel(compact,compact.width/2,Math.min(3,compact.height/2),Qt.NoButton,Qt.NoModifier,0,-120,0),"actual compact overflow toward ink controls"))return;
+           return;
+       }
        const saved=c.slotHex("primary");
        if(!h.require(front?.visible&&sub?.visible&&clear?.visible&&h.click(sub,sub.width-1,sub.height-1)&&c.frontSlot==="secondary"&&c.selectedHex===c.slotHex("secondary"),"actual compact sub ink"))return;
        if(!h.require(h.click(clear)&&c.selectedAlpha===0&&c.frontSlot==="secondary"&&h.click(front,1,1)&&c.activeSlot==="primary"&&c.selectedHex===saved,"compact transparent and primary restore exact retained values"))return;

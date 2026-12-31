@@ -117,7 +117,7 @@ class Diagnostics(unittest.TestCase):
         fake_os=types.SimpleNamespace(geteuid=lambda:0,open=lambda path,flags:42,
             O_RDONLY=0,O_DIRECTORY=2,O_NOFOLLOW=4,O_CLOEXEC=8,
             close=lambda fd:None,fstatvfs=lambda fd:types.SimpleNamespace(f_flag=0),
-            listdir=lambda path:["1"])
+            listdir=lambda path:["1"],path=types.SimpleNamespace(realpath=lambda path:path))
         modules={"os":fake_os,"fcntl":types.SimpleNamespace(ioctl=ioctl),
                  "runpy":types.SimpleNamespace(run_path=lambda *args,**kwargs:fake_scope)}
         out=io.StringIO()
@@ -134,6 +134,41 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual(rows["dev-info-1"]["value"]["totalBytes"],9437184)
         self.assertEqual(rows["exact-helper-unallocated"]["value"],1048576)
         self.assertEqual(requests,[status,devinfo])
+
+    def test_kernel_mount_identity_not_alias(self):
+        guest=GUEST.read_text()
+        snippet=re.search(r"<<'CANONICAL_MOUNT'\n(.*?)\nCANONICAL_MOUNT\n",guest,re.S)
+        self.assertIsNotNone(snippet)
+        alias="/mnt/postapollo-storage-ci-volume"
+        canonical="/var/mnt/postapollo-storage-ci-volume"
+        row="332 27 0:61 / "+canonical+" rw,relatime - btrfs /dev/vdb rw,ssd,space_cache=v2"
+        def read(path,**kwargs):
+            self.assertEqual(path,"/proc/self/mountinfo")
+            return io.StringIO("27 1 8:1 / / rw - ext4 /dev/vda rw\n"+row+"\n")
+        def resolved(path):
+            return canonical if path==alias else path
+        out,err=io.StringIO(),io.StringIO()
+        with patch("builtins.open",side_effect=read),patch("os.path.realpath",side_effect=resolved), \
+             patch.object(sys,"argv",["fixture",alias,"332","/dev/vdb"]), \
+             contextlib.redirect_stdout(out),contextlib.redirect_stderr(err):
+            exec(compile(snippet[1],"<literal mount row fixture>","exec"),{})
+        self.assertEqual(out.getvalue().strip(),canonical)
+        receipt=json.loads(err.getvalue().removeprefix("STORAGE_VM_MOUNT_RECEIPT // "))
+        self.assertEqual(receipt["requested"],alias)
+        self.assertEqual(receipt["target"],canonical)
+        self.assertEqual(receipt["resolved"],canonical)
+        self.assertEqual(receipt["mountId"],332)
+        self.assertEqual(receipt["mountInfo"],row)
+        # Evaluate the actual production guard against the exact same row.
+        # Importing definitions only cannot execute the installed helper.
+        import runpy
+        helper=runpy.run_path(str(ROOT/"scripts/post-apollo-btrfs-reclaim"),run_name="mount_guard_fixture")
+        with patch("builtins.open",side_effect=read):
+            self.assertTrue(helper["mounted"](canonical,332))
+            self.assertFalse(helper["mounted"](alias,332))
+            self.assertFalse(helper["mounted"](canonical,333))
+        self.assertIn('nochange stale-target "$helper" reclaim-empty-data "$refused_alias" "$fsid" "$mid"',guest)
+        self.assertIn("CANONICAL_MOUNT_AND_ALIAS_REFUSAL",RUNNER.read_text())
 
     def test_workstation_guard(self):
         env=dict(os.environ)

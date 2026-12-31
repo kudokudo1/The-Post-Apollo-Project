@@ -12,7 +12,8 @@ marker=/etc/postapollo-storage-ci-only
 pkg=post-apollo-storage-reclaim
 helper=/usr/libexec/post-apollo-btrfs-reclaim
 policy=/usr/share/polkit-1/actions/org.postapollo.storage.reclaim.policy
-fixture=/mnt/postapollo-storage-ci-volume
+fixture_alias=/mnt/postapollo-storage-ci-volume
+fixture="$fixture_alias"
 seed=/mnt/postapollo-storage-ci-seed
 device_path=/dev/disk/by-id/virtio-PASTORCI-DATA-v1
 fail() { echo "STORAGE_VM_FAIL // $1"; exit 78; }
@@ -120,6 +121,32 @@ layer_pending)
   fsid="$(blkid -s UUID -o value "$dev")"
   mid="$(findmnt -n -o ID --target "$fixture")"
   [[ "$fsid" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ && "$mid" =~ ^[0-9]+$ ]] || fail "TARGET_RECEIPT"
+  # The collector publishes the literal decoded mount-table target, NOT an
+  # arbitrary path that happens to open the same filesystem. On Silverblue
+  # /mnt resolves to /var/mnt. Use the exact recorded kernel mount instance.
+  fixture="$(python3 - "$fixture_alias" "$mid" "$dev" <<'CANONICAL_MOUNT'
+import json,os,re,sys
+requested,mid,device=sys.argv[1:]
+def unescape(token):
+    return re.sub(r"\\([0-7]{3})",lambda m:chr(int(m[1],8)),token)
+with open("/proc/self/mountinfo",encoding="utf-8",errors="surrogateescape") as stream:
+    rows=[]
+    for line in stream:
+        head,sep,tail=line.partition(" - ")
+        fields,fs=head.split(),tail.split()
+        if sep and len(fields)>=6 and len(fs)>=2 and fields[0]==mid:
+            rows.append((line.rstrip("\n"),fields,fs))
+assert len(rows)==1,("expected exactly one kernel mount ID",mid,rows)
+line,fields,fs=rows[0]
+target,source=unescape(fields[4]),unescape(fs[1])
+resolved=os.path.realpath(requested)
+assert target==resolved and fs[0]=="btrfs" and "rw" in fields[5].split(","),(target,resolved,fs,fields)
+assert os.path.realpath(source)==os.path.realpath(device),(source,device)
+print("STORAGE_VM_MOUNT_RECEIPT // "+json.dumps({"requested":requested,"resolved":resolved,"mountId":int(mid),"mountInfo":line,"source":source,"target":target},sort_keys=True),file=sys.stderr,flush=True)
+print(target)
+CANONICAL_MOUNT
+)" || fail "CANONICAL_MOUNT_RECEIPT"
+  [[ -d "$fixture" && "$(readlink -f "$fixture")" == "$fixture" ]] || fail "NONCANONICAL_FIXTURE"
   nochange() {
     local required="$1"; shift
     local out rc=0
@@ -127,6 +154,18 @@ layer_pending)
     [[ "$rc" != 0 ]] || fail "REFUSAL_SUCCEEDED"
     printf '%s' "$out" | python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["state"]==sys.argv[1],r' "$required" || fail "WRONG_REFUSAL"
   }
+  # Independently prove the path alias is refused, even though it resolves to
+  # the same mounted volume and the FSID/mount ID are correct. If a future
+  # fixture image has a literal /mnt, create a guest-only test alias.
+  refused_alias="$fixture_alias"
+  if [[ "$refused_alias" == "$fixture" ]]; then
+    refused_alias="$store/fixture-mount-alias"
+    ln -s -- "$fixture" "$refused_alias"
+  fi
+  [[ "$refused_alias" != "$fixture" && "$(readlink -f "$refused_alias")" == "$fixture" ]] || fail "ALIAS_NOT_DISTINCT"
+  [[ "$(findmnt -n -o ID --target "$refused_alias")" == "$mid" ]] || fail "ALIAS_ID_MISMATCH"
+  nochange stale-target "$helper" reclaim-empty-data "$refused_alias" "$fsid" "$mid"
+  echo "STORAGE_VM_PASS // CANONICAL_MOUNT_AND_ALIAS_REFUSAL"
   nochange authorization-required runuser -u nobody -- "$helper" reclaim-empty-data "$fixture" "$fsid" "$mid"
   # No agent and no active authenticated user session in this guest.
   auth_rc=0
@@ -155,7 +194,8 @@ def read(stage,fn):
     except Exception as e:
         emit(stage,{"error":type(e).__name__,"errno":getattr(e,"errno",None),"detail":str(e)[:180]})
         return None
-emit("expected",{"fsid":expected_fsid,"mountId":expected_mid,"effectiveUid":os.geteuid()})
+emit("expected",{"fsid":expected_fsid,"mountId":expected_mid,"effectiveUid":os.geteuid(),
+                 "mount":mount,"resolvedMount":os.path.realpath(mount)})
 read("installed-trust",scope["installed"])
 read("mounted-rw",lambda:scope["mounted"](mount,expected_mid))
 fd=read("open-readonly-directory",lambda:os.open(mount,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC))

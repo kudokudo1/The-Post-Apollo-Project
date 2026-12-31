@@ -27,6 +27,20 @@ PanelWindow {
     readonly property alias placementOwner:placement
     property string selectedMode:"wifi"
     property string actionNotice:""
+    property int viewEpoch:0
+    property int editorRequestEpoch:-1
+    property string editorRequestMode:""
+    onMenuOpenChanged:{viewEpoch++;if(!menuOpen)editorRequestEpoch=-1;}
+    Connections{
+        target:root.networkSource;ignoreUnknownSignals:true
+        function onConnectionEditorSettled(ok,notice){
+            if(!root.menuOpen||root.editorRequestEpoch!==root.viewEpoch||root.selectedMode!==root.editorRequestMode)return;
+            root.editorRequestEpoch=-1;root.actionNotice=notice;
+            // The confirmed external process gets the desktop, not an
+            // opaque Network overlay over the editor it just opened.
+            if(ok)root.menuOpen=false;
+        }
+    }
     readonly property var modes:[
         {id:"bluetooth",label:"Bluetooth"},
         {id:"wifi",label:"Wi-Fi"},
@@ -38,7 +52,7 @@ PanelWindow {
     readonly property string currentLabel:selectedMode==="bluetooth"?"BLUETOOTH":selectedMode==="ethernet"?"ETHERNET":"WI-FI"
     function selectMode(mode){
         if(!modes.some(entry=>entry.id===mode))return false;
-        selectedMode=mode;actionNotice="";return true;
+        selectedMode=mode;actionNotice=mode==="bluetooth"?"":networkSource.connectionEditorNotice??"";return true;
     }
     function toggleForMode(mode){
         if(menuOpen){menuOpen=false;return;}
@@ -46,8 +60,9 @@ PanelWindow {
     }
     function manageConnections(){
         if(!menuOpen||selectedMode==="bluetooth")return false;
-        if(!networkSource.requestConnectionManager())return false;
-        actionNotice="CONNECTION EDITOR REQUESTED";return true;
+        editorRequestEpoch=viewEpoch;editorRequestMode=selectedMode;
+        if(!networkSource.requestConnectionManager()){editorRequestEpoch=-1;actionNotice=networkSource.connectionEditorNotice??"CONNECTION EDITOR REQUEST REFUSED";return false;}
+        actionNotice=networkSource.connectionEditorNotice??"CONNECTION EDITOR REQUESTED";return true;
     }
     function connectionAction(row){
         if(!menuOpen||!row||!rows.includes(row))return false;
@@ -215,13 +230,15 @@ PanelWindow {
                         id:footer;anchors{left:parent.left;right:parent.right;bottom:parent.bottom}
                                     spacing:3
                         GohuText{
+                            objectName:"networkActionNotice"
                             width:parent.width;text:root.actionNotice|| (root.selectedMode==="bluetooth"?"ONLY ALREADY-PAIRED DEVICES CAN CONNECT HERE.":"NEW OR UNSAVED NETWORKS USE THE EXISTING CONNECTION EDITOR.")
                             font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap;elide:Text.ElideRight
                         }
                         ModeButton{
                             objectName:"networkManageConnections"
                             width:parent.width;height:30;visible:root.selectedMode!=="bluetooth"
-                            textOnly:true;bordered:true;labelText:"MANAGE CONNECTIONS";labelFontSize:10
+                            textOnly:true;bordered:true;labelText:root.networkSource.connectionEditorBusy===true?"OPENING...":"MANAGE CONNECTIONS";labelFontSize:10
+                            interactive:root.networkSource.connectionEditorBusy!==true
                             activeFocusOnTab:visible
                             onTriggered:root.manageConnections()
                             Keys.onReturnPressed:root.manageConnections()

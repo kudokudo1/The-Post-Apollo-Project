@@ -234,7 +234,7 @@ assert "Layout.preferredWidth: 65" in network
 assert "Layout.alignment: Qt.AlignVCenter" in network
 assert "root.networkColor" in network
 assert "property color networkGlowColor:" in network
-assert 'Quickshell.execDetached(["nm-connection-editor"])' in network
+assert 'command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/connection_editor_launch.py")]' in network
 assert "root.ethernetMode = !root.ethernetMode" in network
 assert "root.signalWeak" in network and "root.signalStrong" in network
 dock_source = (ROOT / "components/DockButton.qml").read_text(encoding="utf-8")

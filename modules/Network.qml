@@ -23,11 +23,42 @@ DockButton {
     readonly property string ethernetObservedName:root.ethernetName
     readonly property bool ethernetObservedConnected:root.ethernetConnected
     readonly property real ethernetObservedMbps:Number(root.ethernetSpeed)||-1
+    property bool connectionEditorBusy:false
+    property string connectionEditorNotice:""
+    property bool editorExitSeen:false
+    property bool editorOutputSeen:false
+    property bool editorExitOk:false
+    property string editorReceipt:""
+    signal connectionEditorSettled(bool ok,string notice)
     function requestConnectionManager(){
-        // Preserve the preexisting local NetworkManager configuration tool
-        // behind an explicit action in the new shared instrument.
-        Quickshell.execDetached(["nm-connection-editor"]);
-        return true;
+        if(!menuOpen||connectionEditorBusy||editorWorker.running)return false;
+        connectionEditorBusy=true;editorExitSeen=false;editorOutputSeen=false;editorExitOk=false;editorReceipt="";
+        connectionEditorNotice="OPENING CONNECTION EDITOR...";
+        editorDeadline.restart();editorWorker.running=true;return true;
+    }
+    function finishConnectionEditor(ok,notice){
+        if(!connectionEditorBusy)return;
+        editorDeadline.stop();connectionEditorBusy=false;connectionEditorNotice=notice;
+        connectionEditorSettled(ok,notice);
+    }
+    function settleConnectionEditor(){
+        if(!connectionEditorBusy||!editorExitSeen||!editorOutputSeen)return;
+        let r=null;try{r=JSON.parse(editorReceipt);}catch(e){}
+        if(!editorExitOk||!r||typeof r.ok!=="boolean"){finishConnectionEditor(false,"CONNECTION EDITOR // LAUNCH RECEIPT UNAVAILABLE");return;}
+        if(r.ok&&r.state==="started"){finishConnectionEditor(true,"CONNECTION EDITOR PROCESS STARTED // CHECK DESKTOP");return;}
+        if(r.ok&&r.state==="handed-off"){finishConnectionEditor(true,"CONNECTION EDITOR ACCEPTED // CHECK DESKTOP");return;}
+        if(!r.ok&&r.state==="missing"){finishConnectionEditor(false,"CONNECTION EDITOR NOT INSTALLED");return;}
+        if(!r.ok&&r.state==="failed"&&Number.isInteger(r.exitCode)){finishConnectionEditor(false,"CONNECTION EDITOR EXITED ("+r.exitCode+") // NOT OPENED");return;}
+        finishConnectionEditor(false,"CONNECTION EDITOR COULD NOT START");
+    }
+    Timer{id:editorDeadline;interval:3000;repeat:false;onTriggered:{
+        if(networkDock.connectionEditorBusy){editorWorker.running=false;networkDock.finishConnectionEditor(false,"CONNECTION EDITOR // RECEIPT TIMED OUT; CHECK DESKTOP");}
+    }}
+    Process{
+        id:editorWorker
+        command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/connection_editor_launch.py")]
+        stdout:StdioCollector{onStreamFinished:{networkDock.editorReceipt=text;networkDock.editorOutputSeen=true;networkDock.settleConnectionEditor();}}
+        onExited:(code,status)=>{networkDock.editorExitOk=code===0&&status===0;networkDock.editorExitSeen=true;networkDock.settleConnectionEditor();}
     }
     function requestWifiNetwork(network){
         // Act only on the exact still-observed saved or active Wi-Fi object.

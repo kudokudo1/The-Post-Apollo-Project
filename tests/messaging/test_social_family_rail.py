@@ -93,7 +93,7 @@ class SocialFamilyRailSource(unittest.TestCase):
         self.assertIn("visible: buttonContainer.isFamilyRow", family)
         self.assertIn("expanded: buttonContainer.modelData.expanded", family)
         self.assertIn('label:(expanded?"▾ ":"▸ ")+folderTitle', recipe)
-        self.assertIn("accentColor:expanded?Colors.orange:Colors.cyan", recipe)
+        self.assertIn("accentColor:expanded?Colors.orange:Colors.blue", recipe)
         self.assertNotIn("selected:", recipe)
         self.assertNotIn("selectedFillColor:", recipe)
         self.assertIn("SocialIdentityStore.toggleFamily(", SELECTOR)

@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import Quickshell
 import qs.services.social
+import qs.components as Components
 import "widgets/messanger" as Social
 ShellRoot{
  id:h;property int step:0;property int ticks:0;property bool ticking:false;property bool capturing:false;property bool failed:false;property int launches:0;property string before:""
@@ -38,11 +39,13 @@ ShellRoot{
     if(h.step===3){if(h.check(SocialIdentityStore.moveAppToFamily("discord","family-1"),"discord"))h.step++;return}
     if(h.step===4){if(h.check(SocialIdentityStore.moveAppToFamily("telegram","family-1"),"telegram"))h.step++;return}
     if(h.step===5){if(h.check(SocialIdentityStore.moveAppToFamily("x","family-2"),"x"))h.step++;return}
-    if(h.step===6){if(!h.check(h.fs()==="family-1,family-2"&&h.startDrag("socialRailFolder_family-2","socialRailFolder_family-1",.2),"actual folder drag start"))return;h.step++;return}
+    if(h.step===6){const face=get("socialRailFolderFace_family-2");if(!face)return;if(!h.check(face.accentColor===Components.Colors.orange&&face.foregroundColor===Components.Colors.orange&&face.activeBorderColor===Components.Colors.orange&&face.contentGlowColor===Components.Colors.orange,"expanded orange text/rim/hash"))return;h.capture(face,"social-folder-open",60);return;}
+    if(h.step===60){if(!h.check(h.fs()==="family-1,family-2"&&h.startDrag("socialRailFolder_family-2","socialRailFolder_family-1",.2),"actual folder drag start"))return;h.step=7;return}
     if(h.step===7){if(!h.check(selector.railDrag?.id==="family-2"&&selector.railDrop?.family==="family-1"&&!selector.railDrop.after&&get("socialRailDropIndicator").visible,"real folder insertion preview "+JSON.stringify([selector.railDrag,selector.railDrop])))return;const face=get("socialRailFolderFace_family-2");if(!h.check(face.heldHoverPaint&&face.hovered&&!face.pressed&&face.fillColor===face.hoverFillColor&&face.foregroundColor===face.hoverForegroundColor,"source folder retains canonical held hover paint away from pointer"))return;h.capture(face,"social-held-folder",71);return}
     if(h.step===71){h.capture(get("socialRailViewport"),"social-held-folder-rail",72);return}
     if(h.step===72){h.drop("socialRailFolder_family-1",.2);h.step=8;return}
-    if(h.step===8){if(!h.check(h.fs()==="family-2,family-1"&&h.apps("family-1")==="discord,telegram"&&!selector.railDrag&&launches===0,"folder moved atomically, app membership unchanged "+JSON.stringify({folders:h.fs(),apps:h.apps("family-1"),drag:selector.railDrag,drop:selector.railDrop,launches:launches,error:SocialIdentityStore.familyActionError})))return;if(!h.check(h.click(get("socialRailFolder_family-2")),"ordinary folder click collapses existing group"))return;h.step=81;return}
+    if(h.step===8){if(!h.check(h.fs()==="family-2,family-1"&&h.apps("family-1")==="discord,telegram"&&!selector.railDrag&&launches===0,"folder moved atomically, app membership unchanged "+JSON.stringify({folders:h.fs(),apps:h.apps("family-1"),drag:selector.railDrag,drop:selector.railDrop,launches:launches,error:SocialIdentityStore.familyActionError})))return;if(!h.check(h.click(get("socialRailFolder_family-2")),"ordinary folder click collapses existing group"))return;pointer.mouseMove(w.contentItem,500,500,0,Qt.NoButton,Qt.NoModifier);h.step=80;return}
+    if(h.step===80){const face=get("socialRailFolderFace_family-2");if(!h.check(!face.expanded&&face.foregroundColor===Components.Colors.blue&&face.activeBorderColor===Components.Colors.blue&&face.contentGlowColor===Components.Colors.blue,"collapsed blue text/rim/hash"))return;h.capture(face,"social-folder-closed",81);return;}
     if(h.step===81){if(!h.check(!SocialIdentityStore.snapshot.familyOptions.find(f=>f.id==="family-2").expanded&&h.startDrag("socialRailApp_discord","socialRailFolder_family-2"),"actual app drag into collapsed folder"))return;h.step=9;return}
     if(h.step===9){if(!h.check(selector.railDrop?.into&&selector.railDrop.family==="family-2","actual drop into header preview"))return;const face=get("socialRailAppFace_discord"),label=get("socialRailAppLabel_discord");if(!h.check(face.heldHoverPaint&&face.isHovered&&!face.isPressed&&String(face.color)==="#f2be4e"&&String(label.color)==="#ed981a"&&label.text==="DISCORD","actual held app face/icon/label, no pressed action"))return;h.capture(face,"social-held-app",91);return}
     if(h.step===91){h.capture(get("socialRailViewport"),"social-held-app-rail",92);return}

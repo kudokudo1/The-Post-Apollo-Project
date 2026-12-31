@@ -3,6 +3,7 @@
 import sys
 from pathlib import Path
 from PIL import Image
+import xml.etree.ElementTree as ET
 
 def counts(path, bounds, predicate):
     im=Image.open(path).convert("RGB")
@@ -12,11 +13,19 @@ def blue(r,g,b): return b>100 and b>r*1.24 and b>g*1.02
 def green(r,g,b): return g>110 and g>r*1.17 and g>b*1.35
 def warm(r,g,b): return r>120 and g>80 and r>b*1.4 and g>b*1.25
 out=Path(sys.argv[1])
+root=Path(__file__).resolve().parents[2]
+art=ET.parse(root/"BUILD/assets/weather/w1-candidates/wind.svg")
+glyph=next(e for e in art.iter() if e.get("id")=="original-glyph-1")
+assert glyph.get("fill").lower()=="#80db46", "wind glyph ink changed; update paired readout deliberately"
+
 for name in ("weather-hub-normal.png","weather-hub-compact.png"):
     im=Image.open(out/name);w,h=im.size
     assert counts(out/name,(0,0,min(72,w),88),blue)>30,name
     assert counts(out/name,(w-88,0,w,88),warm)>6,name
     assert counts(out/name,(0,88,min(72,w),h),green)>20,name
+    def wind_ink(r,g,b): return abs(r-128)<=15 and abs(g-219)<=15 and abs(b-70)<=15
+    assert counts(out/name,(0,90,min(60,w),145),wind_ink)>4,(name,"wind label")
+    assert counts(out/name,(50,220,min(130,w),310),wind_ink)>4,(name,"PM labels")
     # Six actual distinct lower panels, each with its own warm forecast
     # temperature text. Their strip sits immediately above the receipt footer.
     for i in range(6):

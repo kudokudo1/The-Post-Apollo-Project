@@ -72,6 +72,14 @@ ShellRoot {
         const art=e(i,"weatherNotificationConditionArtwork"),therm=e(i,"weatherNotificationThermometer"),condition=e(i,"weatherNotificationCondition"),temp=e(i,"weatherNotificationTemperature");
         const humid=e(i,"weatherNotificationHumidity"),track=e(i,"weatherNotificationHumidityTrack"),fill=e(i,"weatherNotificationHumidityFill");
         if(!art?.available||!therm?.available||!temp||!humid||!track||!fill)return false;
+        const windReading=e(i,"weatherNotificationWind");
+        if(!windReading.text.startsWith("<font color='#80db46'>WIND</font>")||windReading.documentSelectionValue!=="WIND NW 12 mph"||windReading.color!==Components.Colors.cyan)return false;
+        const pm25=e(i,"weatherNotificationPM25"),pm10=e(i,"weatherNotificationPM10");
+        if(!pm25||!pm10||pm25.truncated||pm10.truncated
+           ||pm25.documentSelectionValue!=="PM  2.5  //  14.3 µg/m³"||pm10.documentSelectionValue!=="PM  10   //  28.4 µg/m³"
+           ||!pm25.text.includes("&nbsp;&nbsp;2.5&nbsp;&nbsp;//&nbsp;&nbsp;</font>14")||!pm10.text.includes("&nbsp;&nbsp;10&nbsp;&nbsp;&nbsp;//&nbsp;&nbsp;</font>28")
+           ||!pm25.text.startsWith("<font color='#80db46'>PM</font>")||!pm10.text.startsWith("<font color='#80db46'>PM</font>")
+           ||!pm25.text.endsWith("3 µg/m³")||!pm10.text.endsWith("4 µg/m³")||pm25.color!==Components.Colors.cyan||pm10.color!==Components.Colors.cyan)return false;
         const feels=e(i,"weatherNotificationFeelsLike"), left=condition.mapToItem(i,0,0),middle=temp.mapToItem(i,0,0),right=therm.mapToItem(i,0,0),air=wind.mapToItem(i,0,0);
         const feelsPos=feels.mapToItem(i,0,0), conditionText=e(i,"weatherNotificationConditionText");
         const labelPos=conditionText.mapToItem(i,0,0),band=e(i,"weatherNotificationTemperatureBand"),detail=e(i,"weatherNotificationDetailGroup");

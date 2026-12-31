@@ -1,0 +1,33 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const source=fs.readFileSync('widgets/appcontrol/AppRestartTargetPolicy.js','utf8').replace(/^\.pragma library\s*$/m,'');
+const x=new Function(source+'\nreturn {resolve,exactWindow};')();
+const app={id:'org.example.Paint.desktop',startupClass:'Paint',name:'Paint'};
+const row=(pid,ppid,born,comm='fixture')=>({_taskRecord:true,pid,ppid,startTicks:born,comm});
+const window=(pid,appId='org.example.Paint')=>({pid,appId});
+test('exact application root, independent instances and stale identities',()=>{
+  const root=row(101,1,100),child=row(102,101,110),unrelated=row(103,1,115);
+  assert.equal(x.resolve(app,[window(101),window(101),window(102),window(103,'different.Paint')],[root,child,unrelated],true),root);
+  assert.equal(x.resolve(app,[window(101),window(103)],[root,child,unrelated],true),null);
+  assert.equal(x.resolve(app,[window(101),window(102)],[root],true),null);
+  assert.equal(x.resolve(app,[window(101)],[root,{...root,startTicks:101}],true),null);
+  assert.equal(x.resolve(app,[window(101),window(102)],[root,{...child,startTicks:99}],true),null);
+  assert.equal(x.resolve(app,[window(101)],[root],false),null);
+  assert.equal(x.resolve(app,[window(101,'paint')],[root],true),null);
+  assert.equal(x.resolve(app,[{pid:101,className:'PAINT'}],[root],true),root);
+  assert.equal(x.resolve(app,[{pid:101,appId:'unrelated',className:'Paint'}],[root],true),null);
+  assert.equal(x.resolve({...app,_hiddenCommand:true},[window(101)],[root],true),null);
+});
+test('actual AppControl row order and guarded owner routes',()=>{
+  const qml=fs.readFileSync('widgets/AppControlW.qml','utf8');
+  const reload=qml.indexOf('id: appRestartAction'),freeze=qml.indexOf('id: appFreezeAction'),kill=qml.indexOf('id: appKillAction');
+  assert.ok(reload>0&&reload<freeze&&freeze<kill);
+  assert.match(qml.slice(reload,freeze),/semanticColor: Colors.yellow/);
+  assert.match(qml.slice(reload,freeze),/onReloadRequested:[\s\S]*restartSelectedApplication\(\)/);
+  assert.match(qml,/processPresentationController\.requestRestart\(selectedApplicationRestartTarget\)/);
+  assert.match(qml,/function canRestartSelectedApplication\(\)[\s\S]*taskDangerActionUnlocked\(target, "restart"\)/);
+  assert.match(qml,/actionIndex === desktopCount \+ 4\)\s+return appRestartAction/);
+  assert.match(qml,/actionIndex === desktopCount \+ 5\)\s+return appFreezeAction/);
+  assert.match(qml,/actionIndex === desktopCount \+ 6\)\s+return appKillAction/);
+});

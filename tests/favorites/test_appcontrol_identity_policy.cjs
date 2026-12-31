@@ -188,10 +188,20 @@ test("C6 preferred action identity matches original donor and preserves lazy pro
         assert.equal(context(),old.detailFavoriteContextKey());
         for(const i of [-3,-1,0,1,2,3,4,5,6,7,8,9,10,11,1.5,"1"]) {
             for(const provided of [undefined,[],actions]) {
-                assert.equal(action(i,provided),old.detailActionStableId(i,provided));
+                const app=adapter.sourceItem(entry)||entry;
+                const ordinary=isApp()&&!isRun()&&app&&!app._hiddenCommand;
+                const restartIndex=(provided===undefined?actions:provided).length+4;
+                const oldIndex=ordinary&&i>restartIndex?i-1:i;
+                const baseline=old.detailActionStableId(oldIndex,provided);
+                assert.equal(action(i,provided),ordinary&&i===restartIndex?"restart-app":baseline);
                 assert.equal(policyReads,donorReads,"desktop action discovery must remain lazy");
             }
-            assert.equal(adapter.detailKey(context(),action(i)),old.detailFavoriteKeyFor(i));
+            const app=adapter.sourceItem(entry)||entry;
+            const ordinary=isApp()&&!isRun()&&app&&!app._hiddenCommand;
+            const restartIndex=actions.length+4;
+            const oldIndex=ordinary&&i>restartIndex?i-1:i;
+            const baseline=old.detailFavoriteKeyFor(oldIndex);
+            assert.equal(adapter.detailKey(context(),action(i)),ordinary&&i===restartIndex?adapter.detailKey(context(),"restart-app"):baseline);
             assert.equal(policyReads,donorReads);
         }
     }

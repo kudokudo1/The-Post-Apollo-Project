@@ -24,6 +24,7 @@ import "../services/favorites/FavoritesSystemSelectionPolicy.js" as SystemFavori
 import "../services/favorites/FavoritesSystemWatchSelectionPolicy.js" as SystemWatchSelection
 import "../services/favorites/FavoritesThermalSelectionPolicy.js" as ThermalFavoriteSelection
 import "appcontrol"
+import "appcontrol/AppRestartTargetPolicy.js" as AppRestartTarget
 import "thermal"
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
@@ -8521,13 +8522,16 @@ AppControlPanel {
             return appAudioAvailable;
         }
 
-        if (actionIndex === desktopCount + 4) {
+        if (actionIndex === desktopCount + 4)
+            return canRestartSelectedApplication();
+
+        if (actionIndex === desktopCount + 5) {
             return selectedResourceScopeRows().length > 0
                    && (selectedResourceScopeIsFrozen()
                        || !selectedResourceScopeContainsProtected());
         }
 
-        if (actionIndex === desktopCount + 5) {
+        if (actionIndex === desktopCount + 6) {
             return selectedApplicationKillPids().length > 0;
         }
 
@@ -8621,8 +8625,8 @@ AppControlPanel {
             return 7; // LAUNCH + KITTY + FLOAT + FULLSCREEN + BOTTLES + TOOLBOX + KILL
 
         // Primary LAUNCH + desktop actions + BOTTLES + TOOLBOX + MUTE APP
-        // + FREEZE/RESUME APP + KILL. LIMIT is a direct slider control.
-        return 6 + appDesktopActions(appEntry).length;
+        // + RESTART APP + FREEZE/RESUME APP + KILL. LIMIT is a direct slider control.
+        return 7 + appDesktopActions(appEntry).length;
     }
 
     function detailHasKeyboardLimitSlider() {
@@ -8904,9 +8908,12 @@ AppControlPanel {
             return appMuteAction;
 
         if (actionIndex === desktopCount + 4)
-            return appFreezeAction;
+            return appRestartAction;
 
         if (actionIndex === desktopCount + 5)
+            return appFreezeAction;
+
+        if (actionIndex === desktopCount + 6)
             return appKillAction;
 
         const desktopIndex = actionIndex - 1;
@@ -8951,6 +8958,36 @@ AppControlPanel {
                 Math.min(maxY, targetY)
             );
         });
+    }
+
+    // One precise compositor-observed process root only. Existing KillStore
+    // owns confirmation, protected locks, live birth verification, TERM and
+    // observed-exit-before-relaunch of the original command.
+    readonly property var selectedApplicationRestartTarget: {
+        const entry = selectedApplicationSourceEntry();
+        return AppRestartTarget.resolve(entry,swayWindows,taskRows,
+                              KillBackend.KillStore.windowInventory.settled);
+    }
+
+    function canRestartSelectedApplication() {
+        const target = selectedApplicationRestartTarget;
+        if (!target || destructiveConfirmOpen || cpuBulkReview || cpuBulkOperation
+                || hunterOperationPhase !== "idle" || hubProcessActionGate.busy
+                || hubProcessActionGate.pending)
+            return false;
+        if (taskRequiresDangerUnlock(target)
+                && !taskDangerActionUnlocked(target, "restart"))
+            return false;
+        // App-wide restart must not bypass the existing lock via a child.
+        const scope = taskTreeRowsForRoots([target.pid]);
+        return !scope.some(row=>row.pid!==target.pid&&taskRequiresDangerUnlock(row));
+    }
+
+    function restartSelectedApplication() {
+        if (!canRestartSelectedApplication())
+            return false;
+        processPresentationController.requestRestart(selectedApplicationRestartTarget);
+        return true;
     }
 
     function selectedApplicationKillPids() {
@@ -11570,8 +11607,9 @@ AppControlPanel {
         const bottleActionIndex = desktopActions.length + 1;
         const toolboxActionIndex = desktopActions.length + 2;
         const muteActionIndex = desktopActions.length + 3;
-        const freezeActionIndex = desktopActions.length + 4;
-        const killActionIndex = desktopActions.length + 5;
+        const restartActionIndex = desktopActions.length + 4;
+        const freezeActionIndex = desktopActions.length + 5;
+        const killActionIndex = desktopActions.length + 6;
 
         if (selectedDetailActionIndex === bottleActionIndex) {
             launchAppInBottle(appEntry);
@@ -11585,6 +11623,11 @@ AppControlPanel {
 
         if (selectedDetailActionIndex === muteActionIndex) {
             toggleSelectedApplicationMute();
+            return;
+        }
+
+        if (selectedDetailActionIndex === restartActionIndex) {
+            restartSelectedApplication();
             return;
         }
 
@@ -22818,6 +22861,54 @@ AppControlPanel {
                     sourceComponent: resourceLimitControlComponent
                 }
 
+                ReloadButton {
+                    id: appRestartAction
+                    objectName: "appControlRestartApp"
+                    visible: appResourceHeaderBox.visible
+                    width: parent.width - 10
+                    height: 34
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    semanticColor: Colors.yellow
+                    labelCenterOffsetX: 25 - width / 2
+                    labelPixelSize: 22
+                    Accessible.name: "Restart App"
+                    property int detailIndex: {
+                        const entry = appControlWindow.selectedApplicationSourceEntry();
+                        return entry ? appControlWindow.appDesktopActions(entry).length + 4 : 4;
+                    }
+                    available: appControlWindow.canRestartSelectedApplication()
+                    suppressHover: appControlWindow.keyboardActive
+                    selected: appControlWindow.detailFocused
+                        && appControlWindow.selectedDetailActionIndex === detailIndex
+
+                    onHoverEntered: {
+                        appControlWindow.keyboardActive = false;
+                        appControlWindow.modeRailFocused = false;
+                        appControlWindow.detailFocused = true;
+                        appControlWindow.selectedDetailActionIndex = detailIndex;
+                    }
+                    onReloadRequested: {
+                        appControlWindow.selectedDetailActionIndex = detailIndex;
+                        appControlWindow.restartSelectedApplication();
+                    }
+                    GohuText {
+                        id: appRestartCaption
+                        anchors.left: parent.left
+                        anchors.leftMargin: 50
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(0,parent.width-58)
+                        text: "RESTART APP"
+                        color: appRestartAction.foregroundColor
+                        font.pixelSize: 13
+                        elide: Text.ElideRight
+                    }
+                    TextHashGlow {
+                        safeSource: appRestartCaption
+                        foregroundColor: Colors.yellow
+                        requestedVisible: appRestartAction.visible && !appRestartAction.pressed
+                    }
+                }
+
                 ActionButton {
                     id: appFreezeAction
                     visible: appResourceHeaderBox.visible
@@ -22830,8 +22921,8 @@ AppControlPanel {
                         appControlWindow.favoriteSourceItem(currentResult) || currentResult
                     property int detailIndex:
                         sourceResult
-                        ? appControlWindow.appDesktopActions(sourceResult).length + 4
-                        : 4
+                        ? appControlWindow.appDesktopActions(sourceResult).length + 5
+                        : 5
                     readonly property bool presentationActive: appControlWindow.menuOpen
                         && appActionSection.visible && appResourceHeaderBox.visible
                     readonly property bool presentationFrozen: presentationActive
@@ -22963,8 +23054,8 @@ AppControlPanel {
                     property int detailIndex: {
                         const source = appControlWindow.favoriteSourceItem(currentResult) || currentResult;
                         return source
-                               ? appControlWindow.appDesktopActions(source).length + 5
-                               : 5;
+                               ? appControlWindow.appDesktopActions(source).length + 6
+                               : 6;
                     }
 
                     property bool canKill:

@@ -1,0 +1,36 @@
+name: AppControl exact application restart native
+on:
+  pull_request:
+    paths:
+      - 'widgets/AppControlW.qml'
+      - 'widgets/appcontrol/AppRestartTargetPolicy.js'
+      - 'widgets/appcontrol/GlobalTaskActionController.qml'
+      - 'services/system/ProcessControl.qml'
+      - 'services/system/ProcessPresentationController.qml'
+      - 'services/kill/AppControlHubActionGate.qml'
+      - 'services/favorites/FavoritesAppControlIdentityPolicy.js'
+      - 'tests/appcontrol/test_app_restart_target.cjs'
+      - 'tests/appcontrol/run_restart_app_native.sh'
+      - 'tests/fixtures/AppControlRestartAppNative.qml'
+      - '.github/workflows/appcontrol-restart-app-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        backend: [software, rhi]
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 nodejs wl-clipboard git
+      - uses: actions/checkout@v4
+      - run: |
+          node --test tests/appcontrol/test_app_restart_target.cjs tests/favorites/test_appcontrol_identity_policy.cjs
+          node --test --test-name-pattern='preferred detail selection' tests/appcontrol/test_snapshot_history_performance.cjs
+          node --test --test-name-pattern='K8b3: restart' tests/cpuplus/test_shared_kill_recipient.cjs
+      - run: bash tests/appcontrol/run_restart_app_native.sh ${{ matrix.backend }}

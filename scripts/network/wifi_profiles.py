@@ -1110,10 +1110,10 @@ def quarantine_state(settings,row,receipt,backend):
     if same and (receipt["version"]!=row["version"] or receipt["path"]!=row["path"]):return "PROFILE VERSION CHANGED // REVIEW"
     return "TRASHED" if same else "TRASHED // OWNER RESTARTED; EXACT MARKER VERIFIED"
 
-def quarantine_action(request,backend,paths,active):
+def quarantine_action(request,backend,paths,active,for_connect=False):
     store=getattr(backend,"trash_store",None)
     require(store is not None,"NETWORK TRASH OWNER UNAVAILABLE")
-    action=request["action"];keys={"action","path","id","version","owner","confirmed"}
+    action="restore" if for_connect else request["action"];keys={"action","path","id","version","owner","confirmed"}
     require(set(request)==keys and request["confirmed"] is True,"CONFIRM EXACT PROFILE TRASH ACTION")
     with store.locked() as receipts:
         path=request["path"]
@@ -1155,7 +1155,7 @@ def quarantine_action(request,backend,paths,active):
             return {"ok":True,"profile":dict(saved,trashState="TRASHED",trashCanRestore=True,trashCanBurn=True),"notice":"PROFILE MOVED TO TRASH // RECOVERABLE; SECRETS NOT READ"}
         # Explicit restore can reconcile a helper interruption after an
         # exact no-op pending write or after an exact completed restoration.
-        if action=="restore" and receipt and not marker(settings) and digest(settings)==receipt["originalDigest"] and receipt["phase"] in {"pending","restoring"}:
+        if action=="restore" and not for_connect and receipt and not marker(settings) and digest(settings)==receipt["originalDigest"] and receipt["phase"] in {"pending","restoring"}:
             same=receipt["owner"]==backend.owner and receipt["bus"]==backend.bus_id
             require(same and (receipt["phase"]=="restoring" or receipt["version"]==str(version)),"INTERRUPTED RECEIPT OWNER CHANGED // REVIEW")
             receipts.pop(uid);store.save(receipts)
@@ -1190,7 +1190,12 @@ def quarantine_action(request,backend,paths,active):
         expected=digest(updated)
         require(expected==receipt["originalDigest"],"ORIGINAL PROFILE DIGEST DIFFERS // REVIEW")
         receipt["phase"]="restoring";store.save(receipts)
-        try:backend.update(path,version,encode(updated))
+        # A Connect-intent restoration must not itself trigger an automatic
+        # connection. Keep the original autoconnect setting in the saved
+        # profile, block its runtime autoconnect until an explicit activation.
+        try:
+            if for_connect:backend.update_enterprise(path,version,encode(updated))
+            else:backend.update(path,version,encode(updated))
         except Exception:
             try:
                 actual,ver=backend.read(path,backend.active_paths())
@@ -1203,13 +1208,71 @@ def quarantine_action(request,backend,paths,active):
         receipts.pop(uid);store.save(receipts)
         return {"ok":True,"profile":saved,"notice":"PROFILE RESTORED // ORIGINAL AUTOCONNECT; SECRETS NOT READ"}
 
+def wifi_connect_security(settings, observed):
+    sec=settings.get("802-11-wireless-security",{})
+    key=value(sec,"key-mgmt","none")
+    if observed=="open":return not sec and "802-1x" not in settings
+    if observed=="owe":return key=="owe"
+    if observed=="personal":return key=="wpa-psk"
+    if observed=="sae":return key=="sae"
+    if observed=="enterprise":return key in {"wpa-eap","wpa-eap-suite-b-192","ieee8021x"}
+    if observed=="legacy":return bool(sec) and key in {"none","ieee8021x"}
+    return False
+
+def wifi_connect_plan(request,backend,paths,active,receipts):
+    require(set(request)=={"action","ssid","deviceName","security","profileIds"},"INVALID WI-FI CONNECT INTENT")
+    ssid=request["ssid"];name=request["deviceName"];security=request["security"];ids=request["profileIds"]
+    try:raw=ssid.encode("utf-8") if type(ssid) is str else b""
+    except UnicodeError:raw=b""
+    require(ssid_text(raw)==ssid and bool(raw) and wifi_interface(name),"OBSERVED NETWORK IDENTITY NOT EXACT // USE SAVED PROFILE EDITOR")
+    require(type(security) is str and security in {"open","owe","personal","sae","enterprise","legacy","unknown"} and isinstance(ids,list) and len(ids)<=64 and all(isinstance(x,str) and UUID.fullmatch(x) for x in ids),"INVALID WI-FI OBSERVATION")
+    devices=[d for d in backend.devices() if d["name"]==name and d["ready"]]
+    require(len(devices)==1,"OBSERVED WI-FI ADAPTER NO LONGER READY // CHOOSE AGAIN")
+    device=devices[0];live=[];trashed=[];matching_trash=False
+    for path in paths:
+        data,ver=backend.read(path,active)
+        if value(data.get("connection",{}),"type")!="802-11-wireless":continue
+        wifi=data.get("802-11-wireless",{})
+        if bytes(value(wifi,"ssid",[]))!=raw:continue
+        row=summarize(data,ver,path,path in active,backend.owner)
+        receipt=receipts.get(row["id"]);state=quarantine_state(data,row,receipt,backend)
+        if state:matching_trash=True
+        if not wifi_connect_security(data,security):continue
+        # The trash sentinel is not the user's original device binding.
+        interface=receipt["interface"] if state and receipt else value(data["connection"],"interface-name")
+        if interface and interface!=name:continue
+        mac=mac_read(wifi,"mac-address")
+        if mac and mac!=device.get("permanentMac",""):continue
+        if value(wifi,"mode","infrastructure") not in {None,"","infrastructure"}:continue
+        exact={k:row[k] for k in ("id","version","owner","path","name","active")}
+        exact["trash"]=bool(state)
+        if state:
+            if state.startswith("TRASHED") and not row["active"]:trashed.append(exact)
+        else:live.append(exact)
+    # A same-SSID live profile always takes precedence over a quarantined one.
+    # Exact native UUID evidence narrows live choices, not a guessed name.
+    observed_live=[r for r in live if r["id"] in ids]
+    choices=observed_live or live
+    if not matching_trash and len(live)<=1:
+        return {"ok":True,"route":"native","notice":"WI-FI PROFILE ADMITTED"}
+    if not choices:choices=trashed
+    if not choices:
+        return {"ok":False,"notice":"MATCHING PROFILE IN TRASH // NO EXACT COMPATIBLE RESTORE; REVIEW TRASH"}
+    require(len(choices)<=64 and len({r["id"] for r in choices})==len(choices),"AMBIGUOUS PROFILE IDENTITY // REVIEW SAVED PROFILES")
+    if len(choices)>1:return {"ok":True,"route":"choose","device":device["path"],"candidates":choices,"notice":"CHOOSE EXACT SAVED WIFI PROFILE"}
+    chosen=choices[0]
+    if chosen["active"]:return {"ok":False,"notice":"EXACT PROFILE ALREADY ACTIVE // CHECK ADAPTER"}
+    return {"ok":True,"route":"restore" if chosen["trash"] else "activate","device":device["path"],"profile":chosen,
+            "notice":"RESTORE EXACT TRASHED PROFILE FOR CONNECTION" if chosen["trash"] else "USE EXACT NON-TRASHED PROFILE"}
+
 def execute(request, backend):
-    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","wifi-security","read-proxy","trash","restore","burn-trashed","check-wifi","list-trash"},"INVALID REQUEST")
+    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","wifi-security","read-proxy","trash","restore","burn-trashed","check-wifi","plan-wifi-connect","restore-for-connect","list-trash"},"INVALID REQUEST")
     action=request["action"]
     paths=backend.paths()
     active=backend.active_paths()
-    if action in {"trash","restore","burn-trashed"}:return quarantine_action(request,backend,paths,active)
+    if action in {"trash","restore","burn-trashed","restore-for-connect"}:return quarantine_action(request,backend,paths,active,for_connect=action=="restore-for-connect")
     receipts=trash_rows(backend)
+    if action=="plan-wifi-connect":return wifi_connect_plan(request,backend,paths,active,receipts)
     if action=="check-wifi":
         require(set(request)=={"action","ssid"} and type(request["ssid"]) is str and 0<len(request["ssid"])<=256,"INVALID WI-FI ADMISSION")
         for path in paths:

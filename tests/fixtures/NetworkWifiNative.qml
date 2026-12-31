@@ -79,9 +79,9 @@ ShellRoot {
         requireProfileAdmission:true
         admissionTransport:QtObject{function submit(request,callback){
             h.admissionChecks++;
-            if(Object.keys(request).length!==2||request.action!=="check-wifi"){h.check(false,"admission contains unexpected data");return;}
+            if(Object.keys(request).length!==5||request.action!=="plan-wifi-connect"){h.check(false,"admission contains unexpected data");return;}
             const held=(h.quarantineOpen&&request.ssid===open.name)||(h.quarantineSecure&&request.ssid===secure.name);
-            callback(held?{ok:false,notice:"MATCHING PROFILE IN TRASH // RESTORE FIRST"}:{ok:true});
+            callback(held?{ok:false,notice:"MATCHING PROFILE IN TRASH // RESTORE FIRST"}:{ok:true,route:"native"});
         }}
         contextActive:window.menuOpen&&window.selectedMode==="wifi"
     }
@@ -135,7 +135,7 @@ ShellRoot {
             if(!h.check(h.get("networkWifiRadio").redActionFace&&h.get("networkWifiPowerGlyph").font.pixelSize===20&&String(h.get("networkWifiRadio").idleForegroundColor)==="#dcf3fa"&&String(h.get("networkWifiRadio").hoverFillColor)==="#f2be4e"&&String(h.get("networkWifiRadio").hoverForegroundColor)==="#dcf3fa"&&String(h.get("networkWifiRadio").hoverBorderColor)==="#d16041"&&h.click(h.get("networkWifiRadio"))&&!backend.wifiEnabled&&h.radioWrites===1&&owner.radioNotice.includes("READBACK"),"actual scoped radio off + readback"))return;
             if(!h.check(h.click(h.get("networkWifiRadio"))&&backend.wifiEnabled&&h.radioWrites===2,"actual radio on + readback"))return;h.step++;return;}
         if(h.step===4){const advanced=h.get("networkDeviceAction_3");
-            if(!h.check(advanced&&!advanced.interactive&&h.get("networkDeviceName_3").textFormat===Text.PlainText&&h.get("networkDeviceName_3").text==="Fictional <b>enterprise</b>\ufffd"&&h.click(advanced)&&h.invalidCalls===0,"unsaved enterprise remains editor-only"))return;
+            if(!h.check(advanced&&advanced.interactive&&h.get("networkDeviceName_3").textFormat===Text.PlainText&&h.get("networkDeviceName_3").text==="Fictional <b>enterprise</b>\ufffd"&&h.click(advanced)&&h.invalidCalls===0&&owner.status.includes("EDITOR"),"unsaved enterprise checks saved profile then remains editor-only"))return;
             h.quarantineOpen=true;
             if(!h.check(h.click(h.get("networkDeviceAction_0"))&&h.openCalls===0&&owner.status.includes("IN TRASH"),"generic nearby connection cannot activate quarantined profile"))return;
             h.quarantineOpen=false;

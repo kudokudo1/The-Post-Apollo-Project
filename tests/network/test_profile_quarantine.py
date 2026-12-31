@@ -43,6 +43,44 @@ class Tests(unittest.TestCase):
         self.assertEqual(p.digest(b.data),prior)
         self.assertEqual(b.trash_store.load(),{})
         self.assertEqual(len(self.list()["profiles"]),1)
+    def test_connect_plan_and_exact_restore_for_connect(self):
+        b=self.b;self.trash()
+        plan={"action":"plan-wifi-connect","ssid":"Synthetic lab","deviceName":"fixture","security":"personal","profileIds":[]}
+        candidate=p.execute(plan,b)
+        self.assertEqual(candidate["route"],"restore")
+        self.assertEqual(candidate["profile"]["id"],UUID)
+        self.assertEqual(len(b.calls),1) # plan is read-only
+        self.assertFalse(p.execute(dict(plan,security="open"),b)["ok"])
+        self.assertEqual(p.execute(dict(plan,ssid="unrelated"),b)["route"],"native")
+        original_update=b.update_enterprise;blocked=[]
+        b.update_enterprise=lambda *args:(blocked.append(True),original_update(*args))[1]
+        restored=p.execute({"action":"restore-for-connect","confirmed":True,**{k:candidate["profile"][k] for k in ("id","owner","path","version")}},b)
+        self.assertTrue(restored["ok"]);self.assertTrue(restored["profile"]["autoconnect"]);self.assertEqual(blocked,[True]);self.assertFalse(b.active)
+        self.assertEqual(b.trash_store.load(),{})
+        self.assertEqual(p.execute(plan,b)["route"],"native")
+
+    def test_connect_plan_prefers_live_and_requires_duplicate_choice(self):
+        b=self.b;self.trash()
+        path2="/org/freedesktop/NetworkManager/Settings/24";uid2="01000000-0000-4000-8000-000000000002"
+        other=p.nonsecret(b.data);p.set_marker(other,None);other["connection"].pop("interface-name",None);other["connection"]["autoconnect"]=GLib.Variant("b",True);other["connection"]["uuid"]=GLib.Variant("s",uid2)
+        b.paths=lambda:[PATH,path2];original_read=b.read;original_update=b.update
+        records={path2:[other,100]}
+        b.read=lambda path,active:(p.groups(p.encode(records[path][0])),records[path][1]) if path in records else original_read(path,active)
+        def update(path,version,settings):
+            if path not in records:return original_update(path,version,settings)
+            assert version==records[path][1];records[path]=[p.groups(settings),version+1];b.calls.append(("update",path,version))
+        b.update=update
+        plan={"action":"plan-wifi-connect","ssid":"Synthetic lab","deviceName":"fixture","security":"personal","profileIds":[]}
+        choice=p.execute(plan,b)
+        self.assertEqual(choice["route"],"activate");self.assertEqual(choice["profile"]["id"],uid2)
+        other_row=choice["profile"]
+        p.execute({"action":"trash","confirmed":True,**{k:other_row[k] for k in ("id","owner","path","version")}},b)
+        choice=p.execute(plan,b)
+        self.assertEqual(choice["route"],"choose")
+        self.assertEqual({r["id"] for r in choice["candidates"]},{UUID,uid2})
+        self.assertTrue(all(r["trash"] for r in choice["candidates"]))
+        self.assertEqual(len(b.calls),2);self.assertFalse(b.active)
+
     def test_inactive_and_stale(self):
         b=self.b;b.active=True
         with self.assertRaises(p.Refused):self.trash()

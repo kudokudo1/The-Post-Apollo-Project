@@ -40,4 +40,18 @@ const boxCenter=g.bounds.slice(0,2).map((x,i)=>(x+g.bounds[i+2])/2);assert(p.hit
 assert(!p.hitGeometry(rampGeo,[rampGeo.bounds[0]-10,rampGeo.bounds[1]-10],1,true));
 const grounded=p.ground(ramp);assert(grounded.y>0&&Math.abs(p.lowestY(grounded))<1e-8&&grounded.rotationX===ramp.rotationX);
 const lifted={...box,y:60};assert.equal(p.ground(lifted).y,0);assert.equal(p.ground(stage),null);
+let added=p.cameraViewEdit(pan,"add");
+assert(added&&added.id===1&&p.valid(added.value));
+const other={...added.value,yaw:-30,distance:9};
+const another=p.cameraViewEdit(other,"add");assert(another.id===2);
+const recalled=p.cameraViewEdit(another.value,"recall",1);
+assert.equal(recalled.value.yaw,pan.yaw);assert.equal(recalled.value.distance,pan.distance);assert.equal(recalled.value.panRight,pan.panRight);
+assert.equal(recalled.value.cameraViews.views.length,2);
+const update=p.cameraViewEdit({...recalled.value,roll:22},"update",1);assert.equal(update.value.cameraViews.views[0].pose.roll,22);
+assert.equal(p.cameraViewEdit(update.value,"remove",1).value.cameraViews.views.length,1);
+assert(!p.valid({...added.value,cameraViews:{version:1,nextId:2,views:[{id:1,pose:{yaw:0}}]}}));
+const level=snap.perspectiveCamera({...stage,pitch:0,roll:0},400,320),hor=snap.perspectiveHorizon(level,400,320);
+assert(hor&&Math.abs(hor[0][1]-level.center[1])<1e-8&&Math.abs(hor[1][1]-level.center[1])<1e-8);
+const tilted=snap.perspectiveCamera({...stage,pitch:0,roll:20},400,320),horizon=snap.perspectiveHorizon(tilted,400,320);
+assert(horizon&&Math.abs(horizon[0][1]-horizon[1][1])>1);
 console.log("SOUL_PERSPECTIVE_LAYER_POLICY_PASS");

@@ -13,6 +13,7 @@ Item {
     required property real offsetY
     required property bool operation
     property bool showAxes:false
+    property bool snapTargetHover:false
     readonly property real documentWidth:doc.boardWidth(board)
     readonly property real documentHeight:doc.boardHeight(board)
     readonly property bool selected:doc.selectedId===board.id&&board.selectedLayerId===guideLayer?.id&&!board.selectedFolderId
@@ -32,15 +33,16 @@ Item {
     Canvas {
         id:wire;objectName:"soulPerspectiveLayerWire_"+root.guideLayer?.id
         anchors.fill:parent;enabled:false;renderTarget:Canvas.Image
-        Connections{target:root;function onGeometryChanged(){wire.requestPaint()}function onZoomChanged(){wire.requestPaint()}function onOffsetXChanged(){wire.requestPaint()}function onOffsetYChanged(){wire.requestPaint()}function onShowAxesChanged(){wire.requestPaint()}function onSelectedChanged(){wire.requestPaint()}function onStageVisibleChanged(){wire.requestPaint()}}
+        Connections{target:root;function onGeometryChanged(){wire.requestPaint()}function onZoomChanged(){wire.requestPaint()}function onOffsetXChanged(){wire.requestPaint()}function onOffsetYChanged(){wire.requestPaint()}function onShowAxesChanged(){wire.requestPaint()}function onSnapTargetHoverChanged(){wire.requestPaint()}function onSelectedChanged(){wire.requestPaint()}function onStageVisibleChanged(){wire.requestPaint()}}
         Component.onCompleted:requestPaint();onAvailableChanged:if(available)requestPaint();onWidthChanged:requestPaint();onHeightChanged:requestPaint();onVisibleChanged:if(visible)requestPaint()
         onPaint:{
             const c=getContext("2d");c.reset();c.clearRect(0,0,width,height);const g=root.geometry;if(!g)return;
             function paths(segments,color,weight){c.strokeStyle=color;c.lineWidth=weight;c.beginPath();for(const s of segments){c.moveTo(s[0][0]*root.zoom-root.offsetX,s[0][1]*root.zoom-root.offsetY);c.lineTo(s[1][0]*root.zoom-root.offsetX,s[1][1]*root.zoom-root.offsetY);}c.stroke();}
-            paths(g.ground,Qt.rgba(Colors.cyan.r,Colors.cyan.g,Colors.cyan.b,.27),1);
+            paths(g.ground,root.snapTargetHover?Colors.orange:Qt.rgba(Colors.cyan.r,Colors.cyan.g,Colors.cyan.b,.27),1);
+            if(g.horizon)paths([g.horizon],Qt.rgba(Colors.cyan.r,Colors.cyan.g,Colors.cyan.b,.42),1);
             if(root.stageVisible&&g.contact.length>=3){c.fillStyle="rgba(130,130,130,0.32)";c.beginPath();for(let i=0;i<g.contact.length;i++){const p=g.contact[i];if(!i)c.moveTo(p[0]*root.zoom-root.offsetX,p[1]*root.zoom-root.offsetY);else c.lineTo(p[0]*root.zoom-root.offsetX,p[1]*root.zoom-root.offsetY);}c.closePath();c.fill();}
-            paths(g.edges,Colors.omnitrix,1.5);
-            if(root.showAxes&&root.selected){const colors=[Colors.red,Colors.green,Colors.blue];for(let i=0;i<g.axes.length;i++){const a=g.axes[i];paths([a.segment],colors[["X","Y","Z"].indexOf(a.label)],2);const p=a.segment[1];c.fillStyle=colors[["X","Y","Z"].indexOf(a.label)];c.font="12px sans-serif";c.fillText(a.label,p[0]*root.zoom-root.offsetX+3,p[1]*root.zoom-root.offsetY-3);}}
+            paths(g.edges,root.snapTargetHover?Colors.orange:Colors.omnitrix,1.5);
+            if(root.showAxes&&root.selected||root.snapTargetHover){const colors=[Colors.red,Colors.green,Colors.blue];for(let i=0;i<g.axes.length;i++){const a=g.axes[i];paths([a.segment],colors[["X","Y","Z"].indexOf(a.label)],2);const p=a.segment[1];c.fillStyle=colors[["X","Y","Z"].indexOf(a.label)];c.font="12px sans-serif";c.fillText(a.label,p[0]*root.zoom-root.offsetX+3,p[1]*root.zoom-root.offsetY-3);}}
 
         }
     }

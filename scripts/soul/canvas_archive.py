@@ -272,6 +272,21 @@ def document(obj):
     return obj
 
 
+def perspective_camera_views(bank):
+    exact(bank,("version","nextId","views"));integer(bank["version"],1,1)
+    serial=integer(bank["nextId"],1,1000000)
+    need(isinstance(bank["views"],list) and len(bank["views"])<=8,"INVALID_CAMERA_VIEWS")
+    seen=set()
+    for row in bank["views"]:
+        exact(row,("id","pose"));rid=integer(row["id"],1,serial-1)
+        need(rid not in seen,"DUPLICATE_CAMERA_VIEW");seen.add(rid)
+        pose=row["pose"];need(isinstance(pose,dict),"INVALID_CAMERA_VIEW")
+        pan=("panRight","panUp") if "panRight" in pose or "panUp" in pose else ()
+        exact(pose,("yaw","pitch","roll","fov","distance")+pan)
+        for k,lo,hi in (("yaw",-180,180),("pitch",-89,89),("roll",-180,180),("fov",20,120),("distance",2,24)):integer(pose[k],lo,hi)
+        for k in pan:
+            n=pose[k];need(type(n) in (int,float) and -16<=n<=16,"INVALID_CAMERA_VIEW_PAN")
+
 def perspective_layer_record(value):
     need(isinstance(value,dict) and type(value.get("version")) is int and value["version"]==1,"INVALID_PERSPECTIVE_LAYER")
     rotation=("rotationX","rotationY","rotationZ")
@@ -281,7 +296,8 @@ def perspective_layer_record(value):
             n=value.get(key);need(type(n) in (int,float) and -180<=n<=180,"INVALID_PERSPECTIVE_ROTATION")
     if value.get("role")=="stage":
         pan=("panRight","panUp") if "panRight" in value or "panUp" in value else ()
-        exact(value,("version","role","x","y","scale","yaw","pitch","roll","fov","distance","width","depth","divX","divZ")+pan)
+        exact(value,("version","role","x","y","scale","yaw","pitch","roll","fov","distance","width","depth","divX","divZ")+pan+(("cameraViews",) if "cameraViews" in value else ()))
+        if "cameraViews" in value:perspective_camera_views(value["cameraViews"])
         for k in pan:
             n=value[k];need(type(n) in (int,float) and -16<=n<=16,"INVALID_CAMERA_PAN")
         ranges=(("x",-2,3),("y",-2,3),("scale",.05,2),("width",1,1000),("depth",1,1000))

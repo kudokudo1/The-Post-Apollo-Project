@@ -16,7 +16,7 @@ Item{
     readonly property int selectedMode:draft.snapGrid.mode
     readonly property var selectedLayer:viewport?.doc.selectedLayer(viewport.doc.selectedBoard)??null
     clip:true
-    readonly property bool calibrationAvailable:selectedMode!==1&&selectedMode!==11&&!!viewport?.doc.selectedBoard&&!viewport.doc.pendingStroke&&!viewport.doc.pendingGradient&&!viewport.doc.transformActive
+    readonly property bool calibrationAvailable:selectedMode!==1&&!!viewport?.doc.selectedBoard&&(selectedMode!==11||viewport.doc.classicPerspectiveTargetChoices(viewport.doc.selectedBoard).some(l=>viewport.doc.layerVisible(viewport.doc.selectedBoard,l)&&l.opacity>0))&&!viewport.doc.pendingStroke&&!viewport.doc.pendingGradient&&!viewport.doc.transformActive
     function choose(mode){
         return viewport?.selectSnapMode(mode)??false;
     }
@@ -102,8 +102,8 @@ Item{
                     id:star;objectName:"soulSnapReservedStar";anchors.right:parent.right;anchors.rightMargin:3;anchors.verticalCenter:parent.verticalCenter;width:root.side;height:width
                     bordered:false;textOnly:true;labelText:"";customArtwork:true;customPrimaryGlowSource:starArt;primaryGlowHost:starSlot
                     idleFillColor:"transparent";hoveredFillColor:"transparent";selectedFillColor:"transparent";pressedFillColor:"transparent";perimeterGlowColor:"transparent"
-                    interactive:root.calibrationAvailable;selected:!!root.draft.snapCalibration;opacity:interactive?1:.5;Accessible.name:"Reset / Recalibrate active snap guide"
-                    activeFocusOnTab:interactive;Controls.ToolTip.visible:hovered;Controls.ToolTip.text:"Recalibrate guide (Escape restores prior)"
+                    interactive:root.calibrationAvailable;selected:!!root.draft.snapCalibration;opacity:interactive?1:.5;Accessible.name:root.selectedMode===11?"Choose classic perspective snap object":"Reset / Recalibrate active snap guide"
+                    activeFocusOnTab:interactive;Controls.ToolTip.visible:hovered;Controls.ToolTip.text:root.selectedMode===11?"Click a 3D object to snap to (Escape cancels)":"Recalibrate guide (Escape restores prior)"
                     Item{id:starSlot;anchors.fill:parent
                     Canvas{id:starArt;anchors.fill:parent;enabled:false;property color ink:star.primaryColor;onInkChanged:requestPaint();onWidthChanged:requestPaint();onHeightChanged:requestPaint()
                         onPaint:{const c=getContext("2d");c.reset();c.clearRect(0,0,width,height);Icons.fillSolarStar(c,width/2,height/2,Math.max(2,width*.42),ink);}}

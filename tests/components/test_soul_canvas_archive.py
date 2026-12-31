@@ -146,6 +146,13 @@ class CanvasArchiveTest(unittest.TestCase):
             panned_ref=call(dict(operation="save",source=None,document=panned_doc))["entry"]["ref"]
             self.assertEqual(call(dict(operation="open",ref=panned_ref))["entry"]["document"],panned_doc)
             self.assertFalse(call(dict(operation="save",source=None,document=dict(explicit,layers=[dict(stage,perspective3d=dict(stage["perspective3d"],panRight=1)),box,rotated])))["ok"])
+            bank=dict(version=1,nextId=2,views=[dict(id=1,pose=dict(yaw=35,pitch=-22,roll=0,fov=55,distance=6,panRight=.8,panUp=-.45))])
+            stage_views=dict(panned,perspective3d=dict(panned["perspective3d"],cameraViews=bank))
+            view_doc=dict(explicit,layers=[stage_views,box,rotated])
+            view_ref=call(dict(operation="save",source=None,document=view_doc))["entry"]["ref"]
+            self.assertEqual(call(dict(operation="open",ref=view_ref))["entry"]["document"],view_doc)
+            invalid=dict(bank,views=[dict(id=1,pose=dict(yaw=999,pitch=-22,roll=0,fov=55,distance=6))])
+            self.assertFalse(call(dict(operation="save",source=None,document=dict(explicit,layers=[dict(stage_views,perspective3d=dict(stage_views["perspective3d"],cameraViews=invalid)),box,rotated])))["ok"])
             for bad in (dict(explicit,classicPerspectiveTargetId="layer-99"),dict(explicit,layers=[stage,box,dict(plane,perspective3d=dict(plane["perspective3d"],rotationX=35))]),dict(explicit,layers=[stage,box,dict(rotated,perspective3d=dict(rotated["perspective3d"],rotationZ=181))])):
                 self.assertFalse(call(dict(operation="save",source=None,document=bad))["ok"])
             for ls in ([box],[box,plane],[stage,box,dict(plane,perspective3d=dict(plane["perspective3d"],stageId="layer-2"))],[stage,dict(box,perspective3d=dict(box["perspective3d"],stageId="layer-2"))],[dict(stage,perspective3d=dict(stage["perspective3d"],divX=65)),box],[stage,dict(box,protectAlpha=True)],[stage,dict(box,perspective3d=dict(box["perspective3d"],width=0))]):

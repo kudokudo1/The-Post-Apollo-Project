@@ -21,7 +21,16 @@ Item {
     readonly property var zoneChoices:choices(option("general","zone",""),[{id:"",label:"Default"}].concat((owner.firewallZones??[]).map(z=>({id:z,label:z}))))
     property var selected:null
     property bool autoconnect:true
-    property bool confirmDelete:false
+    property var armedDelete:null
+    property double armedDeleteAt:0
+    readonly property bool confirmDelete:ReadPolicy.exactProfileReceipt(armedDelete,selected)
+    function clearDelete(){armedDelete=null;armedDeleteAt=0;}
+    function deleteClick(){
+        if(!selected||selected.active||owner.busy||owner.outcomeUnknown||dirty||enterpriseSettings.dirty)return false;
+        if(!confirmDelete){armedDelete={id:selected.id,path:selected.path,version:selected.version,owner:selected.owner};armedDeleteAt=Date.now();return true;}
+        if(Date.now()-armedDeleteAt<400)return false;
+        const row=selected;clearDelete();return owner.remove(row);
+    }
     property bool creatingHidden:false
     property string selectedDevice:""
     property bool confirmActivate:false
@@ -35,11 +44,11 @@ Item {
     function select(row,resetTab=true){
         selected=row;if(resetTab)currentTab="general";extraDraft={};vpnWanted=row.general?.vpnEnabled===true;profileName.text=row.name;autoconnect=row.autoconnect;priority.text=String(row.priority);
         ip4.load(row.ipv4);ip6.load(row.ipv6)
-        confirmDelete=false;confirmActivate=false;confirmDisconnect=false;changingPassword=false;selectedDevice=readyDevices.length===1?readyDevices[0].path:"";dirty=false;touchedIp={ipv4:false,ipv6:false};editScroll.contentY=0
+        clearDelete();confirmActivate=false;confirmDisconnect=false;changingPassword=false;selectedDevice=readyDevices.length===1?readyDevices[0].path:"";dirty=false;touchedIp={ipv4:false,ipv6:false};editScroll.contentY=0
     }
     function refresh(){
         if(owner.busy)return
-        selected=null;extraDraft={};dirty=false;confirmDelete=false;creatingHidden=false;owner.read(profileType)
+        selected=null;extraDraft={};dirty=false;clearDelete();creatingHidden=false;owner.read(profileType)
     }
     function draft(){
         if(!extraValid())return null;
@@ -60,7 +69,7 @@ Item {
             if(action==="list"&&pane.context){const rows=pane.filteredProfiles();const active=rows.filter(r=>r.active);if(rows.length===1)pane.select(rows[0]);else if(active.length===1)pane.select(active[0]);}
             else if(action==="create-hidden"&&result.profile){pane.creatingHidden=false;pane.select(result.profile)}
             else if(["edit","activate","disconnect","password","enterprise"].includes(action)&&result.profile?.id===pane.selected?.id)pane.select(result.profile,false)
-            else if(action==="delete"&&result.id===pane.selected?.id){pane.selected=null;pane.confirmDelete=false;pane.dirty=false}
+            else if(action==="delete"&&result.id===pane.selected?.id){pane.selected=null;pane.clearDelete();pane.dirty=false}
         }
     }
     Rectangle{anchors.fill:parent;color:Colors.dark;border.width:1;border.color:Colors.cyan}
@@ -71,7 +80,7 @@ Item {
             width:parent.width;height:27;spacing:4
             ModeButton{objectName:"networkProfilesBack";width:(parent.width-8)/2;height:parent.height;textOnly:true;bordered:true;
                 labelText:pane.creatingHidden?"CANCEL HIDDEN NETWORK":(pane.dirty||enterpriseSettings.dirty)?"BACK / DISCARD DRAFT":"BACK";interactive:!pane.owner.busy;onTriggered:{
-                    if(pane.creatingHidden){pane.creatingHidden=false}else if(pane.selected&&!pane.context){pane.selected=null;pane.dirty=false;pane.confirmDelete=false}else pane.leave()
+                    if(pane.creatingHidden){pane.creatingHidden=false}else if(pane.selected&&!pane.context){pane.selected=null;pane.dirty=false;pane.clearDelete()}else pane.leave()
                 }}
             ModeButton{objectName:"networkProfilesRefresh";width:(parent.width-8)/2;height:parent.height;textOnly:true;bordered:true;
                 labelText:(pane.dirty||enterpriseSettings.dirty)?"DISCARD / REFRESH":"REFRESH";interactive:!pane.owner.busy;onTriggered:pane.refresh()}
@@ -192,11 +201,17 @@ Item {
                     labelText:pane.confirmDisconnect?"CONFIRM DISCONNECT THIS PROFILE":"DISCONNECT SAVED PROFILE";
                     interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty;opacity:interactive?1:.45
                     onTriggered:if(pane.confirmDisconnect)pane.owner.disconnect(pane.selected);else pane.confirmDisconnect=true}
-                ModeButton{objectName:"networkProfileDelete";width:parent.width;height:30;textOnly:true;bordered:true;
-                    labelText:pane.selected?.active?"DISCONNECT BEFORE DELETE":pane.confirmDelete?"CONFIRM DELETE EXACT PROFILE":"DELETE SAVED PROFILE";
-                    interactive:!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown;opacity:interactive?1:.45;
-                    onTriggered:if(pane.confirmDelete)pane.owner.remove(pane.selected);else pane.confirmDelete=true}
-                ModeButton{visible:pane.confirmDelete;width:parent.width;height:28;textOnly:true;bordered:true;labelText:"CANCEL DELETE";onTriggered:pane.confirmDelete=false}
+                Row{
+                    width:parent.width;height:30;spacing:4
+                    BurnButton{objectName:"networkProfileDelete";width:32;height:30
+                        available:!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty
+                        selected:pane.confirmDelete;opacity:available?1:.45
+                        Accessible.name:pane.confirmDelete?"Confirm forget exact saved profile":"Forget saved profile"
+                        onClicked:pane.deleteClick()}
+                    GohuText{width:Math.max(0,parent.width-36);height:parent.height;verticalAlignment:Text.AlignVCenter;visible:pane.confirmDelete||pane.selected?.active===true;text:pane.selected?.active?"DISCONNECT BEFORE FORGETTING":"CLICK SAME FLAME AGAIN TO FORGET PROFILE";color:Colors.red;font.pixelSize:9;wrapMode:Text.Wrap}
+                }
+                ActionButton{objectName:"networkProfileDeleteCancel";visible:pane.confirmDelete;width:parent.width;height:28;label:"CANCEL";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onTriggered:pane.clearDelete()}
+
             }
         }
         Loader{anchors.fill:parent;active:pane.creatingHidden

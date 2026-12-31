@@ -716,7 +716,7 @@ test('preferred detail selection reuses action snapshots without changing favori
         "const runModeIndex=3;",
         "function favoriteKeyFor(e){return e.id;}",
         "function appDesktopActions(e){counts.actions++;return e._hiddenCommand?[]:e.actions.slice();}",
-        "function detailActionCount(){counts.count++;if(!state.entry)return 0;const e=favoriteSourceItem(state.entry);return state.mode==='app'?(e._hiddenCommand?7:6+appDesktopActions(e).length):state.mode==='run'?6:3;}"
+        "function detailActionCount(){counts.count++;if(!state.entry)return 0;const e=favoriteSourceItem(state.entry);return state.mode==='app'?(e._hiddenCommand?7:7+appDesktopActions(e).length):state.mode==='run'?6:3;}"
     ].join('\n');
     const identitySource=fs.readFileSync(path.join(root,'services/favorites/FavoritesAppControlIdentityPolicy.js'),'utf8');
     const identity=new Function(identitySource.replace(/^\.pragma library\s*$/m,'')+
@@ -749,7 +749,9 @@ test('preferred detail selection reuses action snapshots without changing favori
             assert.equal(model.key(2),model.key(1));
             assert.equal(model.key(3),'app|browser%7Ca|builtin|history');
             assert.equal(model.key(4),'app|browser%7Ca|desktop|3');
-            assert.equal(model.key(8),'app|browser%7Ca|freeze-app');
+            assert.equal(model.key(8),'app|browser%7Ca|restart-app');
+            assert.equal(model.key(9),'app|browser%7Ca|freeze-app');
+            assert.equal(model.key(10),'app|browser%7Ca|kill');
             store.favoriteDetailActionKeys=[model.key(2)];
             counts.actions=0;counts.count=0;
             assert.equal(model.pick(10),1);

@@ -217,9 +217,12 @@ function detailActionId(entry, actionIndex, desktopActions, isRun, isApplication
         return "mute-app";
 
     if (actionIndex === desktopCount + 4)
-        return "freeze-app";
+        return "restart-app";
 
     if (actionIndex === desktopCount + 5)
+        return "freeze-app";
+
+    if (actionIndex === desktopCount + 6)
         return "kill";
 
     const desktopIndex = actionIndex - 1;

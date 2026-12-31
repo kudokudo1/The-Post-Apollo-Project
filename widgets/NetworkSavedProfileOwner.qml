@@ -40,6 +40,7 @@ Item {
         trashedProfiles=trashedProfiles.filter(r=>r.id!==previous.id);profiles=profiles.filter(r=>r.id!==previous.id).concat([profile]);return true;
     }
     function readTrash(){return submit({action:"list-trash"})}
+    function readType(type){return submit({action:"read-type",type:type})}
     function read(type){return submit({action:"list",type:type})}
     function readProxy(row){return !!row&&submit({action:"read-proxy",owner:row.owner,path:row.path,id:row.id,version:row.version})}
     function edit(row,draft){return submit({action:"edit",owner:row.owner,path:row.path,id:row.id,version:row.version,draft:draft})}
@@ -58,6 +59,7 @@ Item {
         const request=pending
         deadline.stop();pending=null
         const ok=result?.ok===true&&(request.action!=="read-proxy"||(result.proxyDetails?.id===request.id&&result.proxyDetails?.version===request.version))
+            &&(request.action!=="read-type"||(result.type===request.type&&Array.isArray(result.devices)&&Array.isArray(result.savedProfiles)))
             &&(!["enterprise","wifi-security"].includes(request.action)||(result.profile?.id===request.id&&result.profile?.owner===request.owner&&result.profile?.path===request.path&&typeof result.profile?.version==="string"&&result.profile.version!==request.version))
             &&(!["trash","restore"].includes(request.action)||(result.profile?.id===request.id&&result.profile?.owner===request.owner&&result.profile?.path===request.path&&typeof result.profile?.version==="string"&&(result.profile.version!==request.version||request.action==="restore"&&result.reconciled===true)&&(request.action==="trash"?result.profile.trashState==="TRASHED":!result.profile.trashState)))
             &&(request.action!=="burn-trashed"||result.id===request.id)
@@ -66,6 +68,8 @@ Item {
             profiles=result.profiles;trashedProfiles=result.trashedProfiles??[];trashMissingCount=result.trashMissingCount??0;devices=result.devices??[];vpnProfiles=result.vpnProfiles??[];firewallZones=result.firewallZones??[];ownerToken=result.owner??"";outcomeUnknown=false
         }else if(ok&&request.action==="list-trash"&&Array.isArray(result.trashedProfiles)){
             trashedProfiles=result.trashedProfiles;trashMissingCount=result.trashMissingCount??0;ownerToken=result.owner??"";outcomeUnknown=false
+        }else if(request.action==="read-type"){
+            // Passive inventory must not affect an existing mutation receipt or cache.
         }else if(ok&&request.action==="read-proxy"){
             outcomeUnknown=false // source is a transient explicit result, never cached in profiles
         }else if(ok&&request.action==="create-hidden"&&typeof result.profile?.id==="string"){

@@ -72,7 +72,7 @@ QtObject {
         {id:"workspace",label:"WORKSPACE",short:"WK"}
     ]
     readonly property var panes:[1,2,3,4,5,6,7,8]
-    readonly property var paneOneCounts:[1,8,5,8,2]
+    readonly property var paneOneCounts:[1,8,5,9,2]
     property string paneOneActiveButton:""
     // A widget opening deliberately chooses Pencil; it is not a tool click,
     // so an already-selected Pencil stays selected and no saved settings reset.
@@ -182,7 +182,7 @@ QtObject {
     }
     function validPaneButton(section,index){return Number.isInteger(section)&&Number.isInteger(index)&&section>=0&&section<paneOneCounts.length&&index>=0&&index<paneOneCounts[section];}
     function paneButtonOpen(section,index){return validPaneButton(section,index)&&paneOneActiveButton===section+":"+index;}
-    function togglePaneButton(section,index){if(!validPaneButton(section,index))return false;const key=section+":"+index;if(temporaryEyedropper){temporaryEyedropper=false;eyedropperReturnTool="";if(key==="3:7"&&paneOneActiveButton===key)return true;}paneOneActiveButton=paneOneActiveButton===key?"":key;if(paneOneActiveButton&&paneVisible(2)&&paneMode(2)!==2&&["1:0","1:1","1:2","1:3","1:4","1:5","1:6","1:7","2:0","2:1","2:2","2:3","2:4","3:0","3:1","3:2","3:3","3:4","3:5","3:6","3:7"].includes(key))setPaneMode(2,1);return true;}
+    function togglePaneButton(section,index){if(!validPaneButton(section,index))return false;const key=section+":"+index;if(temporaryEyedropper){temporaryEyedropper=false;eyedropperReturnTool="";if(key==="3:7"&&paneOneActiveButton===key)return true;}paneOneActiveButton=paneOneActiveButton===key?"":key;if(paneOneActiveButton&&paneVisible(2)&&paneMode(2)!==2&&["1:0","1:1","1:2","1:3","1:4","1:5","1:6","1:7","2:0","2:1","2:2","2:3","2:4","3:0","3:1","3:2","3:3","3:4","3:5","3:6","3:7","3:8"].includes(key))setPaneMode(2,1);return true;}
     property var panePlacements:defaultPanePlacements()
     property var paneGroupMembers:[]
     property var paneGroupSelections:({})
@@ -293,6 +293,13 @@ QtObject {
         const valid=LayoutPolicy.snapGrid(next);if(!valid)return false;
         const receipt=snapshotLayout();receipt.snapGrid=valid;if(!LayoutPolicy.encode(receipt))return false;
         snapCalibration=null;snapGrid=valid;return true;
+    }
+    function defaultPerspectiveCameraPose(){return LayoutPolicy.defaultPerspectiveRig();}
+    function setPerspectiveCameraRig(expected,value){
+        if(snapGrid.mode!==10||!perspectiveRig||perspectiveRig.id!==expected?.id||Object.keys(perspectiveRig).some(k=>perspectiveRig[k]!==expected[k]))return false;
+        const allowed=["yaw","pitch","roll","fov","distance"];
+        if(Object.keys(expected).some(k=>!allowed.includes(k)&&expected[k]!==value[k]))return false;
+        const next=copy(snapGrid.perspective3d),i=next.rigs.findIndex(r=>r.id===expected.id);if(i<0)return false;next.rigs[i]=value;return setPerspective3d(next,false);
     }
     function addPerspectiveRig(){
         const next=copy(snapGrid.perspective3d);if(next.rigs.length>=8||next.nextId>=1000000)return false;

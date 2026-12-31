@@ -14,8 +14,8 @@ Item{
     readonly property int minimumCell:16
     readonly property var visualCounts:draft.paneOneCounts.map((count,index)=>index===1?count+1:count)
     function pixelButton(section,index){return section===1&&index===3;}
-    function stableIndex(section,index){return section===2?(index===0?4:index-1):section===1&&index>3?index-1:index;}
-    function toolName(section,index){if(pixelButton(section,index))return "Pixel Brush";index=stableIndex(section,index);return section===1?["Pen","Pencil","Brush","Eraser","Spray Paint","Effects","Blend","Mesh Transform"][index]??"":section===2?["Lasso","Wand","Bucket","Gradient","Shape Selector"][index]??"":section===3?["Select","Figure","Text","Text Bubble","Protractor","Angle Selector","Hand","Eyedropper"][index]??"":"";}
+    function stableIndex(section,index){return section===3?(index===0?8:index-1):section===2?(index===0?4:index-1):section===1&&index>3?index-1:index;}
+    function toolName(section,index){if(pixelButton(section,index))return "Pixel Brush";index=stableIndex(section,index);return section===1?["Pen","Pencil","Brush","Eraser","Spray Paint","Effects","Blend","Mesh Transform"][index]??"":section===2?["Lasso","Wand","Bucket","Gradient","Shape Selector"][index]??"":section===3?["Select","Figure","Text","Text Bubble","Protractor","Angle Selector","Hand","Eyedropper","Camera"][index]??"":"";}
 
     readonly property int maximumCell:22
     readonly property int spacing:2
@@ -27,10 +27,10 @@ Item{
         const w=Math.max(0,Math.min(36,width-2*swatchPadding(width))),compact=w<26,offset=compact ? .25 : .40;
         let side=Math.max(0,Math.min(22,Math.floor((w-(compact?2:4))/(1+offset))));
         function required(s){const tight=compact||s<=16;return s+Math.max(1,Math.round(s*(tight ? .25 : .40)))+2+Math.max(8,Math.floor(s*.42))+(tight?2:4)+8;}
-        const minCore=Packing.paneOnePlan(visualCounts.slice(0,4),width,0).height;
+        const minCore=Packing.paneOnePlan(visualCounts.slice(0,4),width,0,[0,0,0,1]).height;
         while(side>16&&minCore+required(side)>height)side--;
         const swatchHeight=required(side);
-        const core=Packing.paneOnePlan(visualCounts.slice(0,4),width,Math.max(0,height-swatchHeight));
+        const core=Packing.paneOnePlan(visualCounts.slice(0,4),width,Math.max(0,height-swatchHeight),[0,0,0,1]);
         return {height:core.height+swatchHeight,heights:core.heights.concat([swatchHeight]),groups:core.groups.concat([{columns:2,rows:1,cell:side,height:swatchHeight}])};
     }
     readonly property var ungutteredPlan:plan(width,height)
@@ -75,7 +75,7 @@ Item{
                             id:cells
                             visible:!section.passive
                             readonly property int columns:section.columns
-                            readonly property int rows:Math.ceil(section.count/columns)
+                            readonly property int rows:section.index===3?1+Math.ceil((section.count-1)/columns):Math.ceil(section.count/columns)
                             width:Math.min(section.count,columns)*(section.cell+section.rowGap)-section.rowGap
                             height:rows*(section.cell+section.rowGap)-section.rowGap
                             x:Math.max(0,(sectionView.width-width)/2)
@@ -86,8 +86,8 @@ Item{
                                     id:cellLoader
                                     required property int index
                                     width:section.cell;height:section.cell
-                                    x:(index%section.columns)*(width+section.rowGap)
-                                    y:Math.floor(index/section.columns)*(height+section.rowGap)
+                                    x:section.index===3?(index===0?(cells.width-width)/2:((index-1)%section.columns)*(width+section.rowGap)):(index%section.columns)*(width+section.rowGap)
+                                    y:(section.index===3?(index===0?0:1+Math.floor((index-1)/section.columns)):Math.floor(index/section.columns))*(height+section.rowGap)
                                     active:width>=root.minimumCell&&height>=root.minimumCell
                                     readonly property real worldY:section.y+sectionView.y+cells.y+y
                                     // Never display a cut-off box at either scroll edge.
@@ -108,7 +108,9 @@ Item{
                                             trackCustomGlowLocally:specimen.showLabel
                                             Loader{
                                                 anchors.fill:parent;active:root.toolName(section.index,cellLoader.index)!==""&&!["Pencil","Pen"].includes(root.toolName(section.index,cellLoader.index))
-                                                sourceComponent:SoulDrawingToolIcon{tool:root.toolName(section.index,cellLoader.index).toLowerCase();ink:specimen.foregroundColor}
+                                                sourceComponent:root.toolName(section.index,cellLoader.index)==="Camera"?cameraIcon:drawingIcon
+                                                Component{id:cameraIcon;Item{CameraGlyph{anchors.centerIn:parent;width:parent.width-3;height:width*.75;compact:true;bodyColor:specimen.foregroundColor;lensColor:bodyColor;ornamentColor:bodyColor}}}
+                                                Component{id:drawingIcon;SoulDrawingToolIcon{tool:root.toolName(section.index,cellLoader.index).toLowerCase();ink:specimen.foregroundColor}}
                                             }
                                             selected:root.pixelButton(section.index,cellLoader.index)?root.draft.paneOneActiveButton==="pixel":root.draft.paneButtonOpen(section.index,root.stableIndex(section.index,cellLoader.index))
                                             onLeftClicked:root.pixelButton(section.index,cellLoader.index)?root.draft.togglePixelBrush():root.draft.togglePaneButton(section.index,root.stableIndex(section.index,cellLoader.index))

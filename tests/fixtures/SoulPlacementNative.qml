@@ -13,7 +13,7 @@ ShellRoot{
  property real oldTop:0
  property point zoomPoint:Qt.point(0,0)
  property var expected:null
- function names(){const n=["soulPaneOneButton"];for(const s of [2,3,4])for(let i=1;i<=(s===3?4:8);i++)n.push("soulPaneOneSection_"+s+"_button_"+i);n.push("soulPaneOneSquareButton_1","soulPaneOneSquareButton_2");return n;}
+ function names(){const n=["soulPaneOneButton"];for(const s of [2,3,4])for(let i=1;i<=(s===3?5:s===4?9:8);i++)n.push("soulPaneOneSection_"+s+"_button_"+i);n.push("soulPixelBrushButton","soulPaneOneSquareButton_1","soulPaneOneSquareButton_2");return n;}
  function visibleBoxes(){return names().map(n=>get(n)).filter(b=>b&&b.visible);}
  function fullyVisible(){const v=get("soulPaneOneBodyViewport");return visibleBoxes().every(b=>{const p=b.mapToItem(v,0,0);return b.width>=16&&b.height>=16&&p.x>=-.1&&p.y>=-.1&&p.x+b.width<=v.width+.1&&p.y+b.height<=v.height+.1;});}
  TestEvent{id:pointer}
@@ -47,7 +47,7 @@ ShellRoot{
     if(!h.require(divider.mapToItem(rail,0,0).y>last.mapToItem(rail,0,last.height).y&&first.mapToItem(rail,0,0).y>divider.mapToItem(rail,0,divider.height).y,"right outer inset divider between real groups"))return;
     const star=h.get("soulPaneOneBodyScrollbar"),body=h.get("soulPaneOneContents");
     if(!h.require((!star||!star.scrollable)&&!body.needsScroll,"no unnecessary Star scrollbar"))return;
-    if(!h.require(body.layoutPlan.groups.every(g=>g&&g.cell>=16)&&h.visibleBoxes().length===23&&h.fullyVisible()&&body.layoutPlan.heights[0]<=32,"default full packing and compact first group"))return;
+    if(!h.require(body.layoutPlan.groups.every(g=>g&&g.cell>=16)&&h.visibleBoxes().length===26&&h.fullyVisible()&&body.layoutPlan.heights[0]<=32,"default full packing and compact first group"))return;
     // A small ordinary pointer motion must still activate rather than
     // start a relocation. The same gear then closes through its normal action.
     pointer.mousePress(gear,gear.width/2,gear.height/2,Qt.LeftButton,Qt.NoModifier,0);

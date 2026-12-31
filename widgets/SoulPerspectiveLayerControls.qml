@@ -63,12 +63,7 @@ Item {
                 model:root.selectedLayer?.perspective3d?.role==="box"?[]:[{key:"divX",caption:"X SIDE"},{key:"divZ",caption:"Y SIDE"}]
                 Field{required property var modelData;record:root.selectedLayer;key:modelData.key;caption:modelData.caption;minimum:1;maximum:64;editable:root.targetEditable;integral:true}
             }
-            GohuText{width:parent.width;height:15;text:"SHARED CAMERA";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
-            Repeater {
-                model:[{key:"yaw",caption:"YAW °",lo:-180,hi:180},{key:"pitch",caption:"PITCH °",lo:-89,hi:89},{key:"roll",caption:"ROLL °",lo:-180,hi:180},{key:"fov",caption:"FOV °",lo:20,hi:120},{key:"distance",caption:"DISTANCE",lo:2,hi:24}]
-                Field{required property var modelData;record:root.stage;key:modelData.key;caption:modelData.caption;minimum:modelData.lo;maximum:modelData.hi;editable:root.stageEditable;integral:true}
-            }
-            GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.cyan;text:"Operation: drag the selected object or its handles on the canvas. Camera is shared by this scene; dimensions are independent."}
+            GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.cyan;text:"Operation: drag the selected object or its handles on the canvas. Use Camera Tool to edit the shared camera; dimensions are independent."}
             GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.yellow;visible:root.active&&!root.targetEditable;text:"SELECTED LAYER IS LOCKED"}
         }
     }

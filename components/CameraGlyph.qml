@@ -17,6 +17,10 @@ Item {
     property color bodyColor: "#FFFFFF"
     property color lensColor: bodyColor
     property color ornamentColor: bodyColor
+    // Compact native tool keeps the actual camera silhouette and lens ring,
+    // but omits subpixel decorations and optically weights the line at 20px.
+    property bool compact:false
+    readonly property real compactStroke:compact?3.4:1
 
     // Source geometry is 128 x 96. This transforms the real vector paths,
     // including their stroke widths, instead of scaling a pre-rendered image.
@@ -34,7 +38,7 @@ Item {
 
         // Orbit lines live outside the camera silhouette; no filled ribbon.
         ShapePath {
-            strokeColor: glyph.ornamentColor
+            strokeColor: glyph.compact?"transparent":glyph.ornamentColor
             strokeWidth: 1.75
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
@@ -44,7 +48,7 @@ Item {
             }
         }
         ShapePath {
-            strokeColor: glyph.ornamentColor
+            strokeColor: glyph.compact?"transparent":glyph.ornamentColor
             strokeWidth: 1.35
             capStyle: ShapePath.RoundCap
             fillColor: "transparent"
@@ -56,7 +60,7 @@ Item {
         // Geometric outline and raised viewfinder: no opaque camera body.
         ShapePath {
             strokeColor: glyph.bodyColor
-            strokeWidth: 3.2
+            strokeWidth: 3.2*glyph.compactStroke
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
             fillColor: "transparent"
@@ -78,18 +82,18 @@ Item {
         // Three concentric outline rings; interior is fully transparent.
         ShapePath {
             strokeColor: glyph.lensColor
-            strokeWidth: 3.0
+            strokeWidth: 3.0*glyph.compactStroke
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
             fillColor: "transparent"
             PathSvg {
-                path: "M 90 53 A 26 26 0 1 0 38 53 A 26 26 0 1 0 90 53 Z M 83 53 A 19 19 0 1 0 45 53 A 19 19 0 1 0 83 53 Z M 77 53 A 13 13 0 1 0 51 53 A 13 13 0 1 0 77 53 Z"
+                path: glyph.compact?"M 90 53 A 26 26 0 1 0 38 53 A 26 26 0 1 0 90 53 Z":"M 90 53 A 26 26 0 1 0 38 53 A 26 26 0 1 0 90 53 Z M 83 53 A 19 19 0 1 0 45 53 A 19 19 0 1 0 83 53 Z M 77 53 A 13 13 0 1 0 51 53 A 13 13 0 1 0 77 53 Z"
             }
         }
 
         // Compass/reticle ticks around the lens, not a filled sight.
         ShapePath {
-            strokeColor: glyph.ornamentColor
+            strokeColor: glyph.compact?"transparent":glyph.ornamentColor
             strokeWidth: 2.1
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
@@ -101,7 +105,7 @@ Item {
 
         // Small inner optical highlights as open line arcs, not white blobs.
         ShapePath {
-            strokeColor: glyph.bodyColor
+            strokeColor: glyph.compact?"transparent":glyph.bodyColor
             strokeWidth: 1.3
             capStyle: ShapePath.RoundCap
             fillColor: "transparent"
@@ -112,7 +116,7 @@ Item {
 
         // Four-point star ornaments: outlines only. No solid white diamonds.
         ShapePath {
-            strokeColor: glyph.ornamentColor
+            strokeColor: glyph.compact?"transparent":glyph.ornamentColor
             strokeWidth: 1.8
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
@@ -124,7 +128,7 @@ Item {
 
         // Tiny cross stars complete the orbital decoration.
         ShapePath {
-            strokeColor: glyph.ornamentColor
+            strokeColor: glyph.compact?"transparent":glyph.ornamentColor
             strokeWidth: 1.6
             capStyle: ShapePath.RoundCap
             fillColor: "transparent"

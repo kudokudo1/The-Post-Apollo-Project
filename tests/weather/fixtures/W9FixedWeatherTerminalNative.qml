@@ -12,6 +12,15 @@ ShellRoot {
     property bool finished: false
     property bool tallHeroCaptured: false
     readonly property var pages: ["weather","twilight"]
+    function gridAligned(view){
+        if(view.hourRepeater.count!==6||view.dayCardsRepeater.count!==3)return false;
+        for(const k of [1,2]){
+            const d=view.dayCardsRepeater.itemAt(k),h=view.hourRepeater.itemAt(k*2);
+            if(!d||!h||Math.abs(d.mapToItem(view,0,0).x-h.mapToItem(view,0,0).x)>.1)return false;
+        }
+        const d=view.dayCardsRepeater.itemAt(0),h0=view.hourRepeater.itemAt(0),h1=view.hourRepeater.itemAt(1);
+        return Math.abs(d.width-(h1.mapToItem(view,h1.width,0).x-h0.mapToItem(view,0,0).x))<.1;
+    }
     function fail(reason) {
         if(finished)return;
         finished=true;
@@ -122,6 +131,7 @@ ShellRoot {
                    || sky.hourlyForecast.length!==6
                    || sky.dailyForecast.length!==3)
                     return root.fail("ORIGINAL_FORECAST_ROWS_LOST");
+                if(!root.gridAligned(combined))return root.fail("EXACT_DAY_HOUR_BOUNDARIES");
 
                 const bottom=combined.footerItem.mapToItem(
                     combined,0,combined.footerItem.height).y;
@@ -142,7 +152,7 @@ ShellRoot {
                     return root.fail("HERO_WEATHER_INSTRUMENT_TOO_SMALL");
                 for(const idx of [0,1,2]) {
                     const m=combined.currentItem.weatherMeters.itemAt(idx);
-                    if(!m || !m.meter.visible || m.meter.height<5)
+                    if(!m || !m.meter.visible || m.meter.height<5 || m.meter.inset<2 || m.meter.fillItem.x!==m.meter.inset || Math.abs(m.meter.fillItem.width-m.meter.interiorWidth*m.meter.normalizedFraction)>.01)
                         return root.fail("CURRENT_METER_MISSING_"+idx);
                 }
                 const hour=combined.hourRepeater.itemAt(0);
@@ -240,6 +250,7 @@ ShellRoot {
                 if(combined.hourRepeater.count!==6 ||
                    combined.dayCardsRepeater.count!==3)
                     return;
+                if(!root.gridAligned(combined))return root.fail("EXACT_NARROW_DAY_HOUR_BOUNDARIES");
                 if(combined.width<439 || combined.width>441)
                     return root.fail("NARROW_WIDTH_NOT_APPLIED");
                 const first=combined.hourRepeater.itemAt(0);
@@ -336,8 +347,8 @@ ShellRoot {
                     return;
                 }
                 root.finished=true;
-                console.log("W20_NATIVE_PASS // GIANT_CURRENT_ARTWORK_520_380");
-                console.log("W14_NATIVE_PASS // TWO_SIZE_LINE_GLYPH_INSTRUMENT_520_440");
+                console.info("W20_NATIVE_PASS // GIANT_CURRENT_ARTWORK_520_380");
+                console.info("W14_NATIVE_PASS // TWO_SIZE_LINE_GLYPH_INSTRUMENT_520_440");
                 Qt.quit();
             }
         }

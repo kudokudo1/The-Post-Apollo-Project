@@ -98,6 +98,11 @@ ShellRoot {
            summary.compactInstrument.hourRepeater.count!==6 ||
            summary.compactInstrument.dayRepeater.count!==3)
             return "WEATHER_MIRROR_DATA_LOST";
+        const grid=summary.compactInstrument;
+        for(const k of [1,2]){
+            const d=grid.dayRepeater.itemAt(k),h=grid.hourRepeater.itemAt(k*2);
+            if(!d||!h||Math.abs(d.mapToItem(grid,0,0).x-h.mapToItem(grid,0,0).x)>.1)return "EXACT_DAY_HOUR_BOUNDARIES";
+        }
         if(summary.compactInstrument.hourlyStrip.height<40
            || summary.compactInstrument.dailyStrip.height<24)
             return "WEATHER_MIRROR_INSTRUMENTS_SHRUNK";
@@ -180,7 +185,7 @@ ShellRoot {
             const meterBottom=item.rainMeter.mapToItem(
                 item,0,item.rainMeter.height).y;
             const chanceTop=item.chanceItem.mapToItem(item,0,0).y;
-            if(item.rainMeter.height<5 || tempBottom>meterTop+1
+            if(item.rainMeter.height<5 || item.rainMeter.inset<2 || item.rainMeter.fillItem.x!==item.rainMeter.inset || Math.abs(item.rainMeter.fillItem.width-item.rainMeter.interiorWidth*item.rainMeter.normalizedFraction)>.01 || tempBottom>meterTop+1
                || meterBottom>chanceTop+1)
                 return label+"_RAIN_METER_ORDER "+tempBottom+"/"
                     +meterTop+"/"+meterBottom+"/"+chanceTop;
@@ -293,8 +298,8 @@ ShellRoot {
                     return;
                 }
                 root.finished=true;
-                console.log("W16_OVERVIEW_NATIVE_PASS // BOTH_CARD_GROUPS_NO_PAN_440_520");
-                console.log("W18_OVERVIEW_NATIVE_PASS // TALL_VIEW_NO_EMPTY_PANELS");
+                console.info("W16_OVERVIEW_NATIVE_PASS // BOTH_CARD_GROUPS_NO_PAN_440_520");
+                console.info("W18_OVERVIEW_NATIVE_PASS // TALL_VIEW_NO_EMPTY_PANELS");
                 Qt.quit();
             }
         }

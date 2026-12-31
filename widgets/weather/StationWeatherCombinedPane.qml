@@ -1,5 +1,6 @@
 import QtQuick
 import "../../components"
+import "../../components/WeatherForecastRailLayout.js" as ForecastRail
 import "../../services/weather/WeatherDataPolicy.js" as WeatherDataPolicy
 import "../../services/weather/WeatherCyclePolicy.js" as WeatherCyclePolicy
 
@@ -206,22 +207,15 @@ Rectangle {
                             color: Colors.white
                             elide: Text.ElideRight
                         }
-                        Rectangle {
+                        WeatherDataMeter {
                             id: temperatureBar
                             objectName: "weather-w12-temperature-meter"
                             width: parent.width
                             height: 8
-                            color: Colors.black
-                            border.width: 1
-                            border.color: Colors.cyan
-                            Rectangle {
-                                x: 1
-                                y: 1
-                                height: Math.max(0,parent.height-2)
-                                width: Math.max(0,(parent.width-2)
-                                       *(panel.currentReady ? panel.sky.temperatureMeter : 0))
-                                color: Colors.orange
-                            }
+                            trackColor: Colors.black
+                            borderColor: Colors.cyan
+                            fraction: (panel.currentReady ? panel.sky.temperatureMeter : 0)
+                            fillColor: Colors.orange
                         }
                     }
                 }
@@ -331,22 +325,16 @@ Rectangle {
                                          ? "VIS "+panel.reading(panel.sky.visibilityValue," mi")
                                          : "VIS --")
                             }
-                            Rectangle {
+                            WeatherDataMeter {
                                 id: metricMeter
                                 objectName: "weather-w12-current-data-meter"
                                 visible: metric.hasMeter
                                 width: parent.width
                                 height: visible ? 8 : 0
-                                color: Colors.black
-                                border.width: 1
-                                border.color: Colors.cyan
-                                Rectangle {
-                                    x: 1
-                                    y: 1
-                                    height: Math.max(0,parent.height-2)
-                                    width: Math.max(0,(parent.width-2)*metric.meterRatio)
-                                    color: Colors.orange
-                                }
+                                trackColor: Colors.black
+                                borderColor: Colors.cyan
+                                fraction: metric.meterRatio
+                                fillColor: Colors.orange
                             }
                         }
                     }
@@ -415,7 +403,7 @@ Rectangle {
                             WeatherCyclePolicy.forecast(entry.date,entry.time,panel.dailyRows)
                         readonly property string artwork:
                             WeatherCyclePolicy.artworkFor(weatherState,solarCycle)
-                        width: Math.max(1,(hourCards.width-10)/6)
+                        width: ForecastRail.cellWidth(hourCards.width,hourCards.spacing,6)
                         height: hourCards.height
                         color: panel.sky && panel.sky.inspectedHourIndex===index
                             ? Colors.dark : Colors.black
@@ -481,7 +469,7 @@ Rectangle {
                             font.pixelSize: 9
                             color: Colors.cyan
                         }
-                        Rectangle {
+                        WeatherDataMeter {
                             id: hourlyRainMeter
                             anchors.top: hourlyRainReading.bottom
                             anchors.topMargin: 2
@@ -490,17 +478,10 @@ Rectangle {
                             anchors.leftMargin: 3
                             anchors.rightMargin: 3
                             height: 8
-                            color: Colors.black
-                            border.width: 1
-                            border.color: Colors.cyan
-                            Rectangle {
-                                width: Math.max(0,(parent.width-2)
-                                         * panel.chanceRatio(hourCell.entry.chanceRain))
-                                height: Math.max(0,parent.height-2)
-                                x: 1
-                                y: 1
-                                color: Colors.orange
-                            }
+                            trackColor: Colors.black
+                            borderColor: Colors.cyan
+                            fraction: panel.chanceRatio(hourCell.entry.chanceRain)
+                            fillColor: Colors.orange
                         }
                         TapHandler {
                             onTapped: {
@@ -544,8 +525,8 @@ Rectangle {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.margins: 2
-                spacing: 3
+                anchors.margins: 3
+                spacing: 2
                 Repeater {
                     id: dayRepeater
                     model: Math.min(3,panel.dailyRows.length)
@@ -559,7 +540,7 @@ Rectangle {
                             WeatherCyclePolicy.atLocal(entry.date,720,panel.dailyRows)
                         readonly property string artwork:
                             WeatherCyclePolicy.artworkFor(weatherState,solarCycle)
-                        width: Math.max(1,(dayCards.width-6)/3)
+                        width: ForecastRail.dayWidth(hourCards.width,hourCards.spacing)
                         height: dayCards.height
                         color: Colors.dark
                         border.width: 1
@@ -628,20 +609,13 @@ Rectangle {
                                         color: Colors.cyan
                                         elide: Text.ElideRight
                                     }
-                                    Rectangle {
+                                    WeatherDataMeter {
                                         width: Math.max(1,parent.width-47)
                                         height: 7
-                                        color: Colors.black
-                                        border.width: 1
-                                        border.color: Colors.cyan
-                                        Rectangle {
-                                            x: 1
-                                            y: 1
-                                            height: Math.max(0,parent.height-2)
-                                            width: Math.max(0,(parent.width-2)
-                                                   *panel.chanceRatio(dayCell.entry.chanceRain))
-                                            color: Colors.orange
-                                        }
+                                        trackColor: Colors.black
+                                        borderColor: Colors.cyan
+                                        fraction: panel.chanceRatio(dayCell.entry.chanceRain)
+                                        fillColor: Colors.orange
                                     }
                                 }
                             }

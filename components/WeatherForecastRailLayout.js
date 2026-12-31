@@ -1,0 +1,10 @@
+.pragma library
+
+// A day cell spans exactly two adjacent hour cells and their internal gap.
+// Rows sharing width, origin and gap therefore share boundaries at 2/4.
+function cellWidth(width,gap,columns) {
+    return Math.max(0,(width-gap*(columns-1))/columns);
+}
+function dayWidth(width,gap) {
+    return cellWidth(width,gap,6)*2+gap;
+}

@@ -70,4 +70,11 @@ for value in (0,100):
     assert h==9 and im.getpixel((0,h//2))==(85,207,202,255),(value,im.size)
     assert im.getpixel((1,h//2))[3]==0 and im.getpixel((w-2,h//2))[3]==0,value
     assert im.getpixel((w//2,h//2))==((237,152,26,255) if value==100 else (0,0,0,0)),(value,im.getpixel((w//2,h//2)))
+for index,height,inset,fill in [(0,5,2,(158,206,106,255)),(1,8,2,(237,152,26,255)),(2,11,3,(199,78,199,255))]:
+    im=Image.open(out/f"weather-shared-meter-{index}.png").convert("RGBA")
+    w,h=im.size;assert h==height
+    assert im.getpixel((0,h//2))==(85,207,202,255)
+    assert im.getpixel((1,h//2))[3]==0 and im.getpixel((w-2,h//2))[3]==0
+    assert im.getpixel((inset+1,h//2))==((27,6,35,255) if index==0 else fill)
+    assert im.getpixel((w-inset-2,h//2))==(fill if index==2 else (27,6,35,255))
 print("WEATHER_NOTIFICATION_ACTUAL_PIXELS_PASS")

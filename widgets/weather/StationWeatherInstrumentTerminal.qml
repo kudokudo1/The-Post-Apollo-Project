@@ -1,5 +1,6 @@
 import QtQuick
 import "../../components"
+import "../../components/WeatherForecastRailLayout.js" as ForecastRail
 import "../../services/weather/WeatherDataPolicy.js" as WeatherDataPolicy
 import "../../services/weather/WeatherCyclePolicy.js" as WeatherCyclePolicy
 
@@ -316,6 +317,10 @@ Rectangle {
                                 width: visible ? 14 : 0
                                 color: Colors.yellow
                                 font.pixelSize: 14
+                                height: metric.height<40 ? 14 : 20
+                                fontSizeMode: metric.height<40 ? Text.Fit : Text.FixedSize
+                                minimumPixelSize: 10
+                                verticalAlignment: Text.AlignVCenter
                                 rotation: terminal.currentReady && terminal.sky
                                     ? terminal.sky.windAngle(
                                         terminal.sky.weatherService.windDirection)
@@ -339,10 +344,14 @@ Rectangle {
                                          : "--")
                                 font.pixelSize: metric.modelData.key==="pressure" ? 11
                                                 : (metric.height<40 ? 13 : 14)
+                                height: metric.height<40 ? 14 : 20
+                                fontSizeMode: metric.height<40 ? Text.Fit : Text.FixedSize
+                                minimumPixelSize: 10
+                                verticalAlignment: Text.AlignVCenter
                                 color: Colors.white
                             }
                         }
-                        Rectangle {
+                        WeatherDataMeter {
                             id: readingBar
                             visible: metric.modelData.key!=="pressure"
                             anchors.left: parent.left
@@ -354,16 +363,10 @@ Rectangle {
                                +Math.max(2,(metric.height-metricValueRow.y
                                   -metricValueRow.height-height)/2))
                             height: visible ? (metric.height<40 ? 6 : 7) : 0
-                            color: Colors.black
-                            border.width: 1
-                            border.color: metric.modelData.accent
-                            Rectangle {
-                                x: 1
-                                y: 1
-                                height: Math.max(0,parent.height-2)
-                                width: Math.max(0,(parent.width-2)* (metric.valid?metric.ratio:0))
-                                color: metric.modelData.accent
-                            }
+                            trackColor: Colors.black
+                            borderColor: metric.modelData.accent
+                            fraction: (metric.valid?metric.ratio:0)
+                            fillColor: metric.modelData.accent
                         }
                         GohuText {
                             visible: metric.modelData.key==="pressure"
@@ -450,7 +453,7 @@ Rectangle {
                         readonly property alias readingStack: hourInstrumentStack
                         readonly property alias temperatureItem: hourTemperature
                         readonly property alias chanceItem: hourChance
-                        width: (hourTimeline.width-5)/6
+                        width: ForecastRail.cellWidth(hourTimeline.width,hourTimeline.spacing,6)
                         height: hourTimeline.height
 
                         Rectangle {
@@ -547,22 +550,15 @@ Rectangle {
                                     }
                                     // W19 // The meter is between temperature and
                                     // its matching chance, never a tile divider.
-                                    Rectangle {
+                                    WeatherDataMeter {
                                         id: hourRain
                                         width: parent.width-6
                                         height: 6
                                         anchors.horizontalCenter: parent.horizontalCenter
-                                        color: Colors.black
-                                        border.width: 1
-                                        border.color: Colors.cyan
-                                        Rectangle {
-                                            x: 1
-                                            y: 1
-                                            height: Math.max(0,parent.height-2)
-                                            width: Math.max(0,(parent.width-2)
-                                                   *terminal.fraction(hour.entry.chanceRain))
-                                            color: Colors.orange
-                                        }
+                                        trackColor: Colors.black
+                                        borderColor: Colors.cyan
+                                        fraction: terminal.fraction(hour.entry.chanceRain)
+                                        fillColor: Colors.orange
                                     }
                                     GohuText {
                                         id: hourChance
@@ -623,7 +619,7 @@ Rectangle {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                spacing: 3
+                spacing: 1
                 Repeater {
                     id: dailyRepeater
                     model: Math.min(3,terminal.dailyRows.length)
@@ -636,7 +632,7 @@ Rectangle {
                             WeatherCyclePolicy.atLocal(entry.date,720,terminal.dailyRows)
                         readonly property string art:
                             WeatherCyclePolicy.artworkFor(dayState,cycle)
-                        width: (days.width-6)/3
+                        width: ForecastRail.dayWidth(hourTimeline.width,hourTimeline.spacing)
                         height: days.height
                         readonly property alias rainMeter: dayRainMeter
                         readonly property alias temperatureItem: dayTemperature
@@ -705,23 +701,16 @@ Rectangle {
                             }
                             // W19 // Same percentage-to-length scale and ink
                             // as each hourly rain meter, now for daily peak chance.
-                            Rectangle {
+                            WeatherDataMeter {
                                 id: dayRainMeter
                                 objectName: "weather-w19-daily-rain-meter"
                                 width: Math.max(0,parent.width-6)
                                 height: 6
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                color: Colors.black
-                                border.width: 1
-                                border.color: Colors.cyan
-                                Rectangle {
-                                    x: 1
-                                    y: 1
-                                    height: Math.max(0,parent.height-2)
-                                    width: Math.max(0,(parent.width-2)
-                                          *terminal.fraction(day.entry.chanceRain))
-                                    color: Colors.orange
-                                }
+                                trackColor: Colors.black
+                                borderColor: Colors.cyan
+                                fraction: terminal.fraction(day.entry.chanceRain)
+                                fillColor: Colors.orange
                             }
                             GohuText {
                                 id: dayChance

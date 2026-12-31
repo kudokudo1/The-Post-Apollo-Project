@@ -109,7 +109,7 @@ Column {
             Item{
                 width:root.optionsW;height:parent.height
                 SoulCanvasCombo{objectName:"networkDcbFcoeMode";anchors{left:parent.left;right:parent.right;verticalCenter:parent.verticalCenter}height:26;implicitWidth:root.optionsW;visible:line.modelData.options==="fcoe";enabled:root.enabledRow(line.modelData);model:[{id:"fabric",label:"Fabric"},{id:"vn2vn",label:"VN2VN"}];textRole:"label";currentIndex:root.field("app-fcoe-mode","fabric")==="vn2vn"?1:0;onActivated:i=>root.setFcoeMode(i===0?"fabric":"vn2vn")}
-                ModeButton{objectName:"networkDcbOptions_"+line.modelData.id;anchors{left:parent.left;right:parent.right;verticalCenter:parent.verticalCenter}height:26;visible:line.modelData.options==="flow"||line.modelData.options==="groups";textOnly:true;bordered:true;labelText:"Options";labelFontSize:9;selected:root.openOptions===line.modelData.id;interactive:root.enabledRow(line.modelData);opacity:interactive?1:.4;onTriggered:root.toggleOptions(line.modelData.id)}
+                NetworkSettingsModeButton{objectName:"networkDcbOptions_"+line.modelData.id;anchors{left:parent.left;right:parent.right;verticalCenter:parent.verticalCenter}height:26;visible:line.modelData.options==="flow"||line.modelData.options==="groups";textOnly:true;bordered:true;labelText:"Options";preferredLabelFontSize:9;selected:root.openOptions===line.modelData.id;interactive:root.enabledRow(line.modelData);opacity:interactive?1:.4;onTriggered:root.toggleOptions(line.modelData.id)}
                 NetworkHashText{anchors.fill:parent;visible:!line.modelData.options;text:"—";font.pixelSize:10;color:Colors.cyan;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter}
             }
         }

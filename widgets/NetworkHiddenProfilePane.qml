@@ -39,7 +39,7 @@ Item{
                 width:parent.width;height:27;spacing:3
                 Repeater{
                     model:[{id:"open",label:"OPEN"},{id:"wpa-psk",label:"WPA2"},{id:"sae",label:"WPA3"},{id:"owe",label:"OWE"},{id:"wpa-eap",label:"EAP"}]
-                    ModeButton{required property var modelData;objectName:"networkHiddenSecurity_"+modelData.id;width:(parent.width-12)/5;height:parent.height;textOnly:true;bordered:true;labelFontSize:9;labelText:modelData.label;selected:pane.security===modelData.id;interactive:modelData.id!=="wpa-eap"||!!pane.owner.enterpriseTemplate
+                    NetworkSettingsModeButton{required property var modelData;objectName:"networkHiddenSecurity_"+modelData.id;width:(parent.width-12)/5;height:parent.height;textOnly:true;bordered:true;preferredLabelFontSize:9;labelText:modelData.label;selected:pane.security===modelData.id;interactive:modelData.id!=="wpa-eap"||!!pane.owner.enterpriseTemplate
                         onTriggered:{pane.security=modelData.id;password.clear();pane.confirmSwitch=false}}
                 }
             }
@@ -50,10 +50,10 @@ Item{
             }
             Loader{id:enterpriseLoader;width:parent.width;active:pane.enterpriseNetwork;sourceComponent:NetworkEnterpriseSettings{width:enterpriseLoader.width;profile:pane.owner.enterpriseTemplate;owner:pane.owner;creating:true;wifiSecurityTarget:"wpa-eap"}}
             NetworkHashText{width:parent.width;text:"CHOOSE WI-FI ADAPTER";font.pixelSize:9;color:Colors.cyan}
-            Repeater{model:pane.readyDevices;ModeButton{required property var modelData;width:parent.width;height:27;textOnly:true;bordered:true;labelText:modelData.name+(modelData.active?" // CURRENT CONNECTION":"");selected:pane.device===modelData.path;onTriggered:{pane.device=modelData.path;pane.confirmSwitch=false}}}
-            ModeButton{objectName:"networkHiddenSave";width:parent.width;height:29;textOnly:true;bordered:true;labelText:"SAVE PROFILE ONLY";interactive:pane.valid&&!pane.owner.busy&&!pane.owner.outcomeUnknown;opacity:interactive?1:.45;onTriggered:pane.submit(false)}
-            ModeButton{objectName:"networkHiddenConnect";width:parent.width;height:29;textOnly:true;bordered:true;labelText:pane.confirmSwitch?"CONFIRM SWITCH TO HIDDEN NETWORK":"SAVE & CONNECT";interactive:pane.valid&&!!pane.target&&!pane.owner.busy&&!pane.owner.outcomeUnknown;opacity:interactive?1:.45;onTriggered:pane.submit(true)}
-            ModeButton{objectName:"networkHiddenCancel";width:parent.width;height:28;textOnly:true;bordered:true;labelText:"CANCEL";interactive:!pane.owner.busy;onTriggered:{password.clear();pane.cancel()}}
+            Repeater{model:pane.readyDevices;NetworkSettingsModeButton{required property var modelData;width:parent.width;height:27;textOnly:true;bordered:true;labelText:modelData.name+(modelData.active?" // CURRENT CONNECTION":"");selected:pane.device===modelData.path;onTriggered:{pane.device=modelData.path;pane.confirmSwitch=false}}}
+            NetworkSettingsModeButton{objectName:"networkHiddenSave";width:parent.width;height:29;textOnly:true;bordered:true;labelText:"SAVE PROFILE ONLY";interactive:pane.valid&&!pane.owner.busy&&!pane.owner.outcomeUnknown;opacity:interactive?1:.45;onTriggered:pane.submit(false)}
+            NetworkSettingsModeButton{objectName:"networkHiddenConnect";width:parent.width;height:29;textOnly:true;bordered:true;labelText:pane.confirmSwitch?"CONFIRM SWITCH TO HIDDEN NETWORK":"SAVE & CONNECT";interactive:pane.valid&&!!pane.target&&!pane.owner.busy&&!pane.owner.outcomeUnknown;opacity:interactive?1:.45;onTriggered:pane.submit(true)}
+            NetworkSettingsModeButton{objectName:"networkHiddenCancel";width:parent.width;height:28;textOnly:true;bordered:true;labelText:"CANCEL";interactive:!pane.owner.busy;onTriggered:{password.clear();pane.cancel()}}
         }
     }
     NeonScrollBar{id:rail;flickable:scroll;geometryHost:pane;visible:scroll.contentHeight>scroll.height}

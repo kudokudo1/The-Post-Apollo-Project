@@ -14,7 +14,7 @@ ShellRoot {
  property bool secretWitness:false
  property int replacements:0
  property int disconnects:0
- property var profile:({id:"01000000-0000-4000-8000-000000000001",version:"42",owner:":1.23",path:"/org/freedesktop/NetworkManager/Settings/23",name:"Synthetic Wi-Fi",type:"wifi",ssid:"Fictional",security:"wpa-psk",active:false,hidden:true,autoconnect:true,priority:0,ipv4:{method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false,editable:true},ipv6:{method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false,editable:true}})
+ property var profile:({id:"01000000-0000-4000-8000-000000000001",version:"42",owner:":1.23",path:"/org/freedesktop/NetworkManager/Settings/23",name:"Synthetic Wi-Fi profile with an exceptionally long readable connection name for compact size",type:"wifi",ssid:"Fictional",security:"wpa-psk",active:false,hidden:true,autoconnect:true,priority:0,ipv4:{method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false,editable:true},ipv6:{method:"auto",addresses:[],gateway:"",dns:[],ignoreAutoDns:false,editable:true}})
  QtObject{
  id:fixture
  function submit(r,done){
@@ -62,6 +62,8 @@ ShellRoot {
  if(++h.ticks>100){h.check(false,"timeout");return}
  if(h.phase===0){if(!h.check(h.lists===0&&h.click(h.get("networkSavedProfiles")),"explicit open saved profiles"))return;h.phase++;return}
  if(h.phase===1){const row=h.get("networkSavedProfile_0"),back=h.get("networkProfilesBack"),refresh=h.get("networkProfilesRefresh");if(!row||!back||!refresh)return;
+ const face=row.documentLabelItem,lp=face.mapToItem(row,0,0);
+ if(!h.check(row.labelText.startsWith(h.profile.name)&&row.labelFontSize<row.preferredLabelFontSize&&face.truncated&&lp.x>=2&&lp.x+face.width<=row.width-2&&face.contentWidth<=face.width+1,"compact saved profile label fit/elide, full action identity "+JSON.stringify([row.width,face.width,face.contentWidth,row.labelFontSize,face.truncated])))return;
  const glyph=h.find(back,"backDaggerGlyph"),art=h.find(back,"backDaggerArtwork");
  if(!h.check(glyph?.rotation===90&&glyph.text===back.label&&art?.rotation===0&&back.contentGlowSource===art&&Qt.colorEqual(back.foregroundColor,Components.Colors.white)&&Qt.colorEqual(back.contentGlowColor,Components.Colors.red)&&!back.destructive&&refresh.label==="REFRESH"&&Qt.colorEqual(refresh.foregroundColor,Components.Colors.yellow)&&Qt.colorEqual(refresh.activeBorderColor,Components.Colors.yellow)&&Qt.colorEqual(refresh.contentGlowColor,Components.Colors.yellow),"actual red rotated Back and yellow Refresh idle roles"))return;
  h.phase=100;back.parent.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/network-back-refresh.png");h.phase=101;});return;}

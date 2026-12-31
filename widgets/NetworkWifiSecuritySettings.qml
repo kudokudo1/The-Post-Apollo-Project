@@ -60,5 +60,5 @@ Column {
     }
     StarCheckModeButton{visible:root.passwordNeeded;objectName:"networkWifiSecurityShowPassword";width:Math.min(parent.width,132);height:23;textOnly:true;bordered:true;selected:root.reveal;labelText:"Show Password";labelFontSize:9;interactive:root.ready;onTriggered:root.reveal=!root.reveal}
     NetworkHashText{visible:root.confirmed;width:parent.width;text:"CONFIRM REPLACING SECURITY ON THIS EXACT SAVED PROFILE";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
-    ModeButton{visible:!root.eap&&root.info?.editable===true;objectName:"networkWifiSecuritySave";width:parent.width;height:30;textOnly:true;bordered:true;labelText:root.confirmed?"CONFIRM SECURITY CHANGE":"SAVE WI-FI SECURITY";interactive:root.request()!==null;opacity:interactive?1:.45;onTriggered:root.save()}
+    NetworkSettingsModeButton{visible:!root.eap&&root.info?.editable===true;objectName:"networkWifiSecuritySave";width:parent.width;height:30;textOnly:true;bordered:true;labelText:root.confirmed?"CONFIRM SECURITY CHANGE":"SAVE WI-FI SECURITY";interactive:root.request()!==null;opacity:interactive?1:.45;onTriggered:root.save()}
 }

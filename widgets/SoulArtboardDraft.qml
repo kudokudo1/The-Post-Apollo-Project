@@ -61,6 +61,7 @@ QtObject{
     property var pendingPrint:null
     signal printStrokeRequested(var receipt)
     signal printStackRequested(var receipt)
+    signal printStackResolved(int serial,bool ok,string reason)
     property var pendingPrintStack:null
     property bool rgbaTileEnabled:false
     property int rgbaTileSerial:0
@@ -1641,26 +1642,26 @@ QtObject{
         if(stroke&&!printStrokeValid(stroke))return false;
         pendingPrintStack=q;notice="COMPOSING CMYK LAYERS";printStackRequested(q);return true;
     }
-    function cancelPrintStack(serial){if(pendingPrintStack?.serial!==serial)return false;const stroke=pendingPrintStack.strokeSerial;pendingPrintStack=null;if(stroke&&pendingPrint?.serial===stroke)cancelPrintStroke();return true;}
+    function cancelPrintStack(serial,reason="PRINT STACK CANCELLED // NO EDIT"){if(pendingPrintStack?.serial!==serial)return false;const stroke=pendingPrintStack.strokeSerial;pendingPrintStack=null;if(stroke&&pendingPrint?.serial===stroke)cancelPrintStroke();printStackResolved(serial,false,reason);return true;}
     function finishPrintStack(serial,result){
         const q=pendingPrintStack,b=selectedBoard;
         if(!q||q.serial!==serial)return false;
-        if(!b||b.id!==q.boardId||q.signature!==printStackSignature(b)||q.selectedId!==b.selectedLayerId||q.strokeSerial&&(!pendingPrint||pendingPrint.serial!==q.strokeSerial)){cancelPrintStack(serial);notice="PRINT STACK SOURCE CHANGED";return false;}
+        if(!b||b.id!==q.boardId||q.signature!==printStackSignature(b)||q.selectedId!==b.selectedLayerId||q.strokeSerial&&(!pendingPrint||pendingPrint.serial!==q.strokeSerial)){notice="PRINT STACK SOURCE CHANGED";cancelPrintStack(serial,notice);return false;}
         const from=printStackSnapshot(b),target=copy(b),rows=result?.layers;
-        if(!Array.isArray(rows)||!PrintDoc.receipt(result.composite)||!result.assetSources){cancelPrintStack(serial);notice="PRINT STACK INVALID RECEIPT";return false;}
+        if(!Array.isArray(rows)||!PrintDoc.receipt(result.composite)||!result.assetSources){notice="PRINT STACK INVALID RECEIPT";cancelPrintStack(serial,notice);return false;}
         const ids=q.action==="add"?q.rows.map(l=>l.id).concat([q.id]):q.rows.filter(l=>q.action!=="delete"||l.id!==q.id).map(l=>l.id);
-        if(JSON.stringify(ids)!==JSON.stringify(rows.map(l=>l.id))||rows.some(l=>{const prior=q.rows.find(v=>v.id===l.id);if(!prior)return l.id!==q.id||l.image?.cmyk?.version!==(q.rows[0].image.cmyk.version===3?3:2)||!l.visible||l.opacity!==100;const target=l.id===q.id,mutation=target&&["patch","stroke"].includes(q.action);return !PrintDoc.sameProfile(prior.image,l.image)||l.visible!==(target&&q.action==="visible"?q.value:prior.visible)||l.opacity!==(target&&q.action==="opacity"?q.value:prior.opacity)||!mutation&&prior.image.cmyk.sourceSha256!==l.image.cmyk.sourceSha256;})){cancelPrintStack(serial);notice="PRINT STACK RESULT SCOPE CHANGED";return false;}
+        if(JSON.stringify(ids)!==JSON.stringify(rows.map(l=>l.id))||rows.some(l=>{const prior=q.rows.find(v=>v.id===l.id);if(!prior)return l.id!==q.id||l.image?.cmyk?.version!==(q.rows[0].image.cmyk.version===3?3:2)||!l.visible||l.opacity!==100;const target=l.id===q.id,mutation=target&&["patch","stroke"].includes(q.action);return !PrintDoc.sameProfile(prior.image,l.image)||l.visible!==(target&&q.action==="visible"?q.value:prior.visible)||l.opacity!==(target&&q.action==="opacity"?q.value:prior.opacity)||!mutation&&prior.image.cmyk.sourceSha256!==l.image.cmyk.sourceSha256;})){notice="PRINT STACK RESULT SCOPE CHANGED";cancelPrintStack(serial,notice);return false;}
         target.layers=rows.map(row=>{
             const old=b.layers.find(l=>l.id===row.id),layer=old?copy(old):newLayer(b.nextLayerId,[row.image]);layer.content=[copy(row.image)];layer.visible=row.visible;layer.opacity=row.opacity;if(!old)layer.name="CMYK Layer "+b.nextLayerId;return layer;
         });
         if(q.action==="add"){target.nextLayerId++;target.selectedLayerId=q.id;}
         if(q.action==="delete"&&target.selectedLayerId===q.id)target.selectedLayerId=target.layers[Math.min(b.layers.findIndex(l=>l.id===q.id),target.layers.length-1)].id;
         target.printComposite=copy(result.composite);target.assetSources=copy(result.assetSources);
-        if(!PrintDoc.valid(target)||!target.layers.every(l=>PrintDoc.proofSources(l.content[0],l.content[0].cmyk.version===3?target.assetSources:target.assetSources[l.content[0].sha256]))||!PrintDoc.proofSources(target.printComposite,target.printComposite.cmyk.version===3?target.assetSources:target.assetSources[target.printComposite.sha256])){cancelPrintStack(serial);notice="PRINT STACK INVALID SOURCE";return false;}
+        if(!PrintDoc.valid(target)||!target.layers.every(l=>PrintDoc.proofSources(l.content[0],l.content[0].cmyk.version===3?target.assetSources:target.assetSources[l.content[0].sha256]))||!PrintDoc.proofSources(target.printComposite,target.printComposite.cmyk.version===3?target.assetSources:target.assetSources[target.printComposite.sha256])){notice="PRINT STACK INVALID SOURCE";cancelPrintStack(serial,notice);return false;}
         const to=printStackSnapshot(target),entry={kind:"print-stack",action:q.action,from:from,to:to};
         pendingPrintStack=null;if(q.strokeSerial)pendingPrint=null;
-        if(!editLayers(record=>replayPrintStack(record,entry,false),true))return false;
-        pushArtworkHistory(b.id,entry);notice="CMYK LAYERS UPDATED";return true;
+        if(!editLayers(record=>replayPrintStack(record,entry,false),true)){printStackResolved(serial,false,"PRINT STACK CHANGED // NO EDIT");return false;}
+        pushArtworkHistory(b.id,entry);notice="CMYK LAYERS UPDATED";printStackResolved(serial,true,notice);return true;
     }
     function replayPrintStack(record,entry,reverse){
         const expected=reverse?entry.to:entry.from,value=reverse?entry.from:entry.to;

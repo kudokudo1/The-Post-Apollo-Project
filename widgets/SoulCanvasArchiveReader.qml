@@ -25,7 +25,7 @@ Item{
         target:archive.doc
         function onPrintStackRequested(r){
             const request={operation:"edit-print-stack",layers:r.rows,id:r.id,action:r.action,value:r.value};if(r.rows[0].image.cmyk.version===3)request.previous=r.previous;
-            if(!archive.submit(request,r.boardId,"","",r.serial))archive.doc.cancelPrintStack(r.serial);
+            if(!archive.submit(request,r.boardId,"","",r.serial))archive.doc.cancelPrintStack(r.serial,"PRINT STACK SUBMISSION REFUSED");
         }
     }
     function patchRgbaTile(r,packet,rgba,mask){if(busy||doc.pendingRaster?.rgbaSerial!==r.rgbaSerial||!doc.rasterSourceValid(r)||packet.rgbaSerial!==r.rgbaSerial||typeof rgba!=="string")return false;const b=packet.bounds;return submit({operation:"patch-rgba-tiled",basis:packet.rgbaBasis,width:r.width,height:r.height,rect:[b.x,b.y,b.width,b.height],rgba:rgba,mask:mask},r.boardId,"","",r.rgbaSerial,packet.step);}
@@ -75,7 +75,7 @@ Item{
         onExited:code=>{
             const submitted=archive.pending;archive.pending=null;
             let result=null;try{result=JSON.parse(reply.text);}catch(error){}
-            if(code!==0||!result?.ok){archive.importPoint=null;archive.notice=result?.reason??"ARCHIVE OUTCOME UNKNOWN";if(submitted.request.operation==="patch-rgba-tiled")archive.rgbaTilePatched(submitted.printSerial,submitted.rgbaStep,null);if(submitted.request.operation==="edit-print-stack")archive.doc.cancelPrintStack(submitted.printSerial);if(submitted.request.operation==="stroke-print-cmyk"&&archive.doc.pendingPrint?.serial===submitted.printSerial)archive.doc.cancelPrintStroke();if(submitted.request.operation==="create-print-cmyk"){archive.printRequest=null;archive.printCreated(false);}return;}
+            if(code!==0||!result?.ok){archive.importPoint=null;archive.notice=result?.reason??"ARCHIVE OUTCOME UNKNOWN";if(submitted.request.operation==="patch-rgba-tiled")archive.rgbaTilePatched(submitted.printSerial,submitted.rgbaStep,null);if(submitted.request.operation==="edit-print-stack")archive.doc.cancelPrintStack(submitted.printSerial,archive.notice);if(submitted.request.operation==="stroke-print-cmyk"&&archive.doc.pendingPrint?.serial===submitted.printSerial)archive.doc.cancelPrintStroke();if(submitted.request.operation==="create-print-cmyk"){archive.printRequest=null;archive.printCreated(false);}return;}
             if(Array.isArray(result.entries))archive.entries=result.entries;
             if(submitted.request.operation==="save"){
                 if(!archive.doc.acceptArchived(submitted.boardId,result.entry.ref)){archive.notice="SAVED TO LIBRARY // BOARD CLOSED";return;}

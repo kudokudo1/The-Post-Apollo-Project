@@ -12,6 +12,7 @@ Rectangle {
     property string editBoard:""
     readonly property string namePrefix:cmyk?"soulPane3WheelCmyk":"soulPane3WheelRgb"
     readonly property bool stacked:width<22
+    readonly property bool editing:input.activeFocus
     readonly property int currentValue:cmyk?draft.cmykValues(boardScope)[channel]:draft.channelValue(channel)
     property string editFront:""
     property string editActive:""

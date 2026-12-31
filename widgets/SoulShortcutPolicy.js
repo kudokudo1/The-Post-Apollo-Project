@@ -76,6 +76,7 @@ function defaults(){
         make("merge-selected","Merge selected",69,Shift|Alt,"view","mergeSelected",true),
         make("merge-visible","Merge visible",69,Control|Shift,"view","mergeVisible",true),
         ...snapModes().filter(r=>r.key!==0).map(r=>make(r.shortcut,"Snap grid: "+r.label,r.key,Shift,"snap",String(r.mode),true)),
+        make("open-hotkeys","Open Hotkeys",63,Control,"menu","openHotkeys",true),
         locked("help","Open Help",0x01000030,0,"F1"),
         locked("settings","Open Settings",44,Control,"Ctrl+,"),
         locked("close-panel","Close contextual panel",0x01000000,0,"Esc"),
@@ -94,6 +95,7 @@ function normalizeChord(key,modifiers){
     // and Ctrl/Alt navigation retain their pre-existing semantics.
     if(modifiers===Shift){const symbols=[41,33,64,35,36,37,94,38,42,40],index=symbols.indexOf(key);if(index>=0)return {key:48+index,modifiers:Shift};}
     if(modifiers===Control||modifiers===(Control|Shift)){
+        if(key===63||(key===47&&modifiers===(Control|Shift)))return {key:63,modifiers:Control}
         if(key===43||key===61)return {key:43,modifiers:Control}
         if(key===64||(key===50&&modifiers===(Control|Shift)))return {key:64,modifiers:Control}
     }
@@ -101,7 +103,7 @@ function normalizeChord(key,modifiers){
 }
 function chordLabel(key,modifiers){
     var c=normalizeChord(key,modifiers);key=c.key;modifiers=c.modifiers;
-    var k=key===Delete?"Delete":(key>=48&&key<=57||key>=65&&key<=90||key===91||key===93||key===44||key===46||key===43||key===45||key===64)?String.fromCharCode(key):""
+    var k=key===Delete?"Delete":(key>=48&&key<=57||key>=65&&key<=90||key===91||key===93||key===44||key===46||key===43||key===45||key===64||key===63)?String.fromCharCode(key):""
     if(!k)return ""
     var prefix=[]
     if(modifiers&Control)prefix.push("Ctrl")
@@ -113,7 +115,7 @@ function safeChord(key,modifiers){
     if(!Number.isInteger(key)||!Number.isInteger(modifiers))return false
     var c=normalizeChord(key,modifiers);key=c.key;modifiers=c.modifiers;
     if(![0,Shift,Control,Alt,Control|Shift,Shift|Alt].includes(modifiers)&&!([48,71].includes(key)&&modifiers===(Control|Alt)))return false
-    if([43,45,64].includes(key)&&modifiers!==Control)return false
+    if([43,45,64,63].includes(key)&&modifiers!==Control)return false
     if(key===Delete&&modifiers!==Shift)return false
     if(!chordLabel(key,modifiers))return false
     // Recovery chords stay protected; configurable navigation shares the ordinary collision policy.
@@ -154,7 +156,7 @@ function binding(key,modifiers,overrides){
     var first=matches[0]
     if(matches.every(r=>r.kind==="tool"))return {key:first.chord,kind:"tools",tools:matches.map(r=>tool(r.action,r.label,r.available))}
     if(matches.length!==1)return null // never invoke ambiguous command collisions
-    if(first.kind==="command"||first.kind==="view"||first.kind==="ink"||first.kind==="layer"||first.kind==="snap")return {key:first.chord,kind:first.kind,action:first.action,label:first.label}
+    if(first.kind==="command"||first.kind==="view"||first.kind==="ink"||first.kind==="layer"||first.kind==="snap"||first.kind==="menu")return {key:first.chord,kind:first.kind,action:first.action,label:first.label}
     return {key:first.chord,kind:"pending",label:first.label}
 }
 // Only actual Undo/Redo history actions admit native keyboard auto-repeat.

@@ -36,7 +36,7 @@ Item{
                     {label:"SETTINGS",body:"Use ⚙ to hide, show and resize rails, move tools or numbered panes, control scrollbars, and choose when the artboard tab strip appears."},
                     {label:"PANES",body:"Drag rail boundaries for width/height. Drag between adjacent panes to redistribute their lengths; drag an individual end handle to leave free space. Pane modes retain their own local choice."},
                     {label:"BRUSH",body:"Select Pen, Pencil, Brush, Eraser, Spray Paint or Line in Tool Group One, choose ink in Wheel or Slider, and adjust the left thickness/opacity faders. Draw or tap the visible selected layer with mouse or pen. Open HOTKEYS to view or edit the local Undo and Redo chords. Eraser removes vector ink on the selected layer; image erasure is not yet supported. Deselect the tool to move the artboard; empty workspace still pans."},
-                    {label:"RECOVERY",body:"F1 opens this help. Ctrl + comma opens Settings. Esc closes contextual panels before leaving the Apollo Engine."}
+                    {label:"RECOVERY",body:"F1 opens this help. Ctrl + ? opens Hotkeys (editable in Hotkeys). Ctrl + comma opens Settings. Esc closes contextual panels before leaving the Apollo Engine."}
                 ]
                 Column{
                     required property var modelData

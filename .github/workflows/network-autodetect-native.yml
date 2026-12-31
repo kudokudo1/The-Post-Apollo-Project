@@ -8,6 +8,9 @@ on:
       - 'services/hub/ApolloHubLiveBridge.qml'
       - 'tests/network/network_autodetect_bus.py'
       - 'tests/fixtures/NetworkAutoDetectNative.qml'
+      - 'tests/fixtures/NetworkScanRetentionNative.qml'
+      - 'modules/NetworkWifiActions.qml'
+      - 'widgets/NetworkWifiPasswordPane.qml'
       - '.github/workflows/network-autodetect-native.yml'
 permissions:
   contents: read
@@ -16,6 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     container: fedora:44
     timeout-minutes: 8
+    strategy:
+      matrix:
+        mode: [hardware, scan]
     steps:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
@@ -24,6 +30,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Synthetic private D-Bus services, actual native Quickshell event delivery
         shell: bash
+        env:
+          PA_NATIVE_MODE: ${{ matrix.mode }}
         run: |
           set -euo pipefail
           work="$(mktemp -d)"
@@ -48,11 +56,19 @@ jobs:
           readarray -t bus < <(dbus-daemon --session --fork --print-address=1 --print-pid=1)
           bus_pid="${bus[1]}"
           export DBUS_SYSTEM_BUS_ADDRESS="${bus[0]}" PA_PRIVATE_NETWORK_BUS=1
+          if [ "$PA_NATIVE_MODE" = scan ]; then
+            export PA_PRIVATE_NETWORK_AP_FIXTURE=1
+            source=NetworkScanRetentionNative.qml; marker=NETWORK_SCAN_RETAIN
+          else
+            source=NetworkAutoDetectNative.qml; marker=NETWORK_AUTODETECT
+          fi
           /usr/bin/python3 -B tests/network/network_autodetect_bus.py >"$work/bus.log" 2>&1 &
           mock_pid="$!"
           for i in {1..40}; do grep -q PRIVATE_NETWORK_BUS_READY "$work/bus.log" && break; sleep .1; done
           grep -q PRIVATE_NETWORK_BUS_READY "$work/bus.log" || { cat "$work/bus.log";exit 1; }
-          cp tests/fixtures/NetworkAutoDetectNative.qml "$fixture"
+          cp "tests/fixtures/$source" "$fixture"
           env POST_APOLLO_NETWORK_POLL_PAUSED=1 HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 60s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
-          grep -q NETWORK_AUTODETECT_PASS "$work/log"
-          ! grep -q NETWORK_AUTODETECT_FAIL "$work/log"
+          grep -q "${marker}_PASS" "$work/log"
+          ! grep -q "${marker}_FAIL" "$work/log"
+          ! grep -q UNEXPECTED_ACTIVATION "$work/bus.log"
+          if [ "$PA_NATIVE_MODE" = scan ]; then grep -q SCAN_REQUESTED "$work/bus.log"; fi

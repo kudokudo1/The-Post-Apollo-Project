@@ -11,10 +11,48 @@ Scope {
     property var device:null
     property var networks:[]
     property bool contextActive:false
+    // Native objects cease being listed when scanning stops; keep only a bounded
+    // in-memory observation record, never a secret or a name-based action target.
+    property var displayRows:[]
+    property var cacheDevice:null
+    property bool retentionBoundary:false
+    property bool observedScannerEnabled:false
+    function noteScannerChange(){
+        const on=device?.scannerEnabled===true;
+        if(!on&&observedScannerEnabled){retentionBoundary=true;Qt.callLater(()=>retentionBoundary=false);}
+        observedScannerEnabled=on;refreshRows();
+    }
+    property int intentEpoch:0
+    property var queuedTarget:null
+    property int queuedEpoch:-1
+    property string dispatchKind:""
+    function refreshRows(){
+        if(!radioEnabled||!device){displayRows=[];cacheDevice=device;return;}
+        if(cacheDevice!==device){displayRows=[];cacheDevice=device;observedScannerEnabled=device.scannerEnabled===true;}
+        const current=(networks??[]).filter(n=>n&&n.device===device);
+        const activeScan=device.scannerEnabled===true;
+        const old=displayRows;
+        const next=current.slice(0,128).map(n=>({native:n,name:String(n.name??"").slice(0,256),security:n.security,signalStrength:n.signalStrength,known:n.known===true,retained:false,actionRetained:false}));
+        for(const r of old){
+            if(next.length>=128)break;
+            if(current.includes(r.native)||next.some(n=>n.name===r.name&&n.security===r.security))continue;
+            next.push({native:r.native,name:r.name,security:r.security,signalStrength:r.signalStrength,known:r.known,retained:true,
+                actionRetained:!activeScan&&!!r.native&&!r.known&&(r.actionRetained||(!r.retained&&(retentionBoundary||observedScannerEnabled)))});
+        }
+        // Keep stable native row order even when unknown APs are hidden by
+        // scanner stop, so an inline credential editor does not jump rows.
+        const ordered=[];
+        for(const r of old){const match=next.find(n=>n.native&&n.native===r.native)||next.find(n=>n.name===r.name&&n.security===r.security&&!ordered.includes(n));if(match&&!ordered.includes(match))ordered.push(match);}
+        for(const n of next)if(!ordered.includes(n))ordered.push(n);
+        displayRows=ordered.filter(n=>!n.retained).concat(ordered.filter(n=>n.retained));
+    }
+    function rowTarget(row){return row?.native&&validTarget(row.native)?row.native:null;}
+    function isCachedLive(network){return !!network&&device?.scannerEnabled!==true&&displayRows.some(r=>r.native===network&&r.actionRetained===true);}
+    Component.onCompleted:refreshRows()
     readonly property bool radioEnabled:backend?.wifiEnabled===true
     readonly property bool hardwareEnabled:backend?.wifiHardwareEnabled===true
     readonly property bool radioPending:typeof radioExpected==="boolean"
-    readonly property bool radioAvailable:contextActive&&hardwareEnabled&&!radioPending&&phase==="idle"
+    readonly property bool radioAvailable:contextActive&&hardwareEnabled&&!radioPending
         &&typeof backend?.wifiEnabled==="boolean"
     property var radioExpected:null
     property string radioNotice:""
@@ -37,8 +75,7 @@ Scope {
     // Exactly the current observed object on the chosen physical interface,
     // not a string/SSID lookup. Duplicate names cannot select a stale target.
     function validTarget(network) {
-        return !!network&&!!device&&networks&&typeof networks.includes==="function"&&networks.includes(network)
-            &&network.device===device;
+        return !!network&&!!device&&network.device===device&&(networks?.includes(network)||isCachedLive(network));
     }
     function personal(network) {
         const s=network?.security;
@@ -61,16 +98,22 @@ Scope {
         return "SECURITY UNKNOWN";
     }
     function canRequest(network) {
-        return contextActive&&radioEnabled&&!radioPending&&!busy&&validTarget(network)
+        return contextActive&&radioEnabled&&!radioPending&&validTarget(network)&&network!==pendingTarget
             &&network.stateChanging!==true
             &&(network.connected===true?typeof network.disconnect==="function":
                  typeof network.connect==="function"&&(network.known===true||openNetwork(network)
                      ||(personal(network)&&typeof network.connectWithPsk==="function")));
     }
-    function finish(message) {
+    function finish(message,verified=false) {
         actionDeadline.stop();
-        phase="idle";pendingTarget=null;pendingDevice=null;
+        const queued=queuedTarget,epoch=queuedEpoch;
+        queuedTarget=null;queuedEpoch=-1;
+        phase="idle";pendingTarget=null;pendingDevice=null;dispatchKind="";
         status=message;
+        if(queued&&verified&&epoch===intentEpoch)Qt.callLater(()=>{
+            if(epoch===intentEpoch&&contextActive){if(!validTarget(queued)||!start(queued))status="QUEUED NETWORK NO LONGER READY // CHOOSE AGAIN";}
+        });
+        else if(queued&&!verified)status+=" // CHOOSE NETWORK AGAIN";
     }
     function settleObserved() {
         const network=pendingTarget;
@@ -79,22 +122,39 @@ Scope {
             finish("NETWORK NO LONGER OBSERVED // RESULT UNVERIFIED");return;
         }
         if(phase==="disconnecting"&&network.connected===false){
-            finish("DISCONNECTED // DEVICE READBACK");return;
+            finish("DISCONNECTED // DEVICE READBACK",true);return;
         }
         if((phase==="connecting"||phase==="password")&&network.connected===true){
-            finish(network.known===true?"CONNECTED // SAVED PROFILE OBSERVED":"CONNECTED // DEVICE READBACK");return;
+            finish(network.known===true?"CONNECTED // SAVED PROFILE OBSERVED":"CONNECTED // DEVICE READBACK",true);return;
         }
     }
     function request(network) {
         if(!canRequest(network))return false;
+        intentEpoch++;
+        // Updating an existing profile PSK is an asynchronous write followed
+        // by activation in Quickshell; do not race another activation with it.
+        // Accept the latest different row immediately and dispatch once that
+        // native operation settles, never retaining a queued password.
+        if(dispatchKind==="profile-psk"){
+            queuedTarget=network;queuedEpoch=intentEpoch;
+            status="SWITCH QUEUED // WAITING FOR PROFILE UPDATE";return true;
+        }
+        if(pendingTarget)finish("SWITCH SUPERSEDED");
+        return start(network);
+    }
+    function start(network){
+        if(!contextActive||!radioEnabled||!validTarget(network)||network.stateChanging===true)return false;
         pendingDevice=device;pendingTarget=network;
         const disconnecting=network.connected===true;
-        phase=disconnecting?"disconnecting":"connecting";
+        // Unknown secured networks must never start a native activation before
+        // the user explicitly supplies credentials; existing link stays up.
+        if(!disconnecting&&network.known!==true&&personal(network)){
+            phase="password";dispatchKind="";status="PASSWORD REQUIRED // NOT CONNECTING";return true;
+        }
+        phase=disconnecting?"disconnecting":"connecting";dispatchKind=phase;
         status="REQUESTED // WAITING FOR DEVICE STATE";
         actionDeadline.restart();
         try {
-            // Prefer native connect without a secret. The backend may
-            // already have credentials, including a saved profile.
             if(disconnecting)network.disconnect();
             else network.connect();
         }catch(_){finish("CONNECTION REQUEST REFUSED");return false;}
@@ -114,7 +174,7 @@ Scope {
                 ||typeof network?.connectWithPsk!=="function")return false;
         // No property, console, process arguments, files, or clipboard copy.
         // This lexical value is handed only to the native NM adapter.
-        phase="connecting";status="REQUESTED // WAITING FOR DEVICE STATE";
+        phase="connecting";dispatchKind=network.known===true?"profile-psk":"activation-psk";status="REQUESTED // WAITING FOR DEVICE STATE";
         actionDeadline.restart();
         try {network.connectWithPsk(value);}
         catch(_){finish("CONNECTION REQUEST REFUSED");return false;}
@@ -127,10 +187,11 @@ Scope {
     }
     function failed(reason) {
         if(!pendingTarget)return;
+        if(queuedTarget){finish("PREVIOUS CONNECTION FAILED // SWITCHING",true);return;}
         if(reason===NM.ConnectionFailReason.NoSecrets&&phase==="connecting"
                 &&contextActive&&radioEnabled&&validTarget(pendingTarget)&&pendingDevice===device
                 &&personal(pendingTarget)&&typeof pendingTarget.connectWithPsk==="function"){
-            actionDeadline.stop();phase="password";status="PASSWORD REQUIRED OR REJECTED";return;
+            actionDeadline.stop();phase="password";dispatchKind="";status="PASSWORD REQUIRED OR REJECTED";return;
         }
         finish(reason===NM.ConnectionFailReason.NoSecrets?
             "CREDENTIALS REQUIRED // UNSUPPORTED PROFILE USES EDITOR":
@@ -139,7 +200,7 @@ Scope {
 
     function requestRadio(on) {
         if(!radioAvailable||typeof on!=="boolean"||on===radioEnabled)return false;
-        if(!on)stopScan("");
+        if(!on){stopScan("");queuedTarget=null;queuedEpoch=-1;intentEpoch++;}
         radioExpected=on;radioNotice="RADIO CHANGE REQUESTED // VERIFYING";
         radioDeadline.restart();
         try{backend.wifiEnabled=on;}
@@ -169,19 +230,20 @@ Scope {
         scanDeadline.stop();scanOwned=false;scanDevice=null;scanConfirmed=false;
         // Never switch another device's scanner off, nor a scanner which
         // was already active before this explicit bounded request.
-        if(observed&&owned)try{observed.scannerEnabled=false;}catch(_){}
+        if(observed&&owned)try{retentionBoundary=true;observed.scannerEnabled=false;Qt.callLater(()=>retentionBoundary=false);}catch(_){}
         if(message)scanNotice=message;
     }
     onRadioEnabledChanged:{
-        settleRadio();
+        refreshRows();settleRadio();
         if(!radioEnabled){stopScan("");scanNotice="";if(pendingTarget)finish("RADIO OFF // CONNECTION NOT VERIFIED");}
     }
-    onContextActiveChanged:if(!contextActive){stopScan("");scanNotice="";if(needsPassword)cancelPassword();}
+    onContextActiveChanged:if(!contextActive){intentEpoch++;queuedTarget=null;queuedEpoch=-1;stopScan("");scanNotice="";if(needsPassword)cancelPassword();}
     onDeviceChanged:{
+        refreshRows();
         if(scanDevice&&scanDevice!==device)stopScan("SCAN TARGET CHANGED");
         if(pendingTarget&&pendingDevice!==device)finish("NETWORK TARGET CHANGED // RESULT UNVERIFIED");
     }
-    onNetworksChanged:if(pendingTarget&&!validTarget(pendingTarget))finish("NETWORK NO LONGER OBSERVED // RESULT UNVERIFIED")
+    onNetworksChanged:{refreshRows();if(pendingTarget&&!validTarget(pendingTarget))finish("NETWORK NO LONGER OBSERVED // RESULT UNVERIFIED");}
     onPendingTargetChanged:if(!pendingTarget&&phase!=="idle")finish("NETWORK OBJECT RETIRED // RESULT UNVERIFIED")
     onScanDeviceChanged:if(!scanDevice&&scanOwned){scanDeadline.stop();scanOwned=false;scanConfirmed=false;scanNotice="SCAN TARGET RETIRED";}
     Component.onDestruction:stopScan("")
@@ -193,6 +255,7 @@ Scope {
         target:owner.device
         ignoreUnknownSignals:true
         function onScannerEnabledChanged(){
+            owner.noteScannerChange();
             if(!owner.scanActive&&owner.scanNotice==="SCANNER ALREADY ACTIVE // OBSERVING"&&owner.device?.scannerEnabled!==true)
                 owner.scanNotice="SCANNER STOPPED // DEVICE READBACK";
         }

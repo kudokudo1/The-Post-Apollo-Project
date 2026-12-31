@@ -56,6 +56,7 @@ PanelWindow {
     readonly property var bluetoothRows:ReadPolicy.bluetoothDevices(bluetoothAdapters)
     function adapterFor(row){return ReadPolicy.bluetoothAdapterFor(bluetoothAdapters,row)}
     readonly property var rows:!menuOpen?[]:selectedMode==="wifi"?(networkSource.wifiObservedNetworks??[]):selectedMode==="ethernet"?(networkSource.wiredObservedDevices??[]):bluetoothRows
+    readonly property var wifiListRows:wifiActions?.displayRows??rows
     readonly property string currentLabel:selectedMode==="bluetooth"?"BLUETOOTH":selectedMode==="ethernet"?"ETHERNET":"WI-FI"
     function selectMode(mode){
         if(!modes.some(entry=>entry.id===mode))return false;
@@ -72,7 +73,7 @@ PanelWindow {
         actionNotice=networkSource.connectionEditorNotice??"CONNECTION EDITOR REQUESTED";return true;
     }
     function connectionAction(row){
-        if(!menuOpen||!row||!rows.includes(row))return false;
+        if(!menuOpen||!row||!(selectedMode==="wifi"&&wifiActions?wifiActions.validTarget(row):rows.includes(row)))return false;
         if(selectedMode==="wifi"){
             if(!networkSource.requestWifiNetwork(row))return false;
             if(wifiActions){actionNotice="";return true;}
@@ -182,15 +183,16 @@ PanelWindow {
                         Row{
                             width:parent.width;height:visible?28:0;visible:!root.savedProfilesMode&&root.selectedMode==="wifi"&&!!root.wifiActions;spacing:4
                             ModeButton{
-                                objectName:"networkWifiScan";width:(parent.width-4)/2;height:parent.height;textOnly:true;bordered:true;labelFontSize:9
+                                objectName:"networkWifiScan";width:Math.max(0,parent.width-90);height:parent.height;textOnly:true;bordered:true;labelFontSize:9
                                 labelText:root.wifiActions?.scanActive?"STOP SCAN":"SCAN NETWORKS"
                                 interactive:root.wifiActions?.scanActive||root.wifiActions?.scanAvailable===true
                                 opacity:interactive?1:.45;selected:root.wifiActions?.scanActive===true
                                 onTriggered:{root.actionNotice="";if(root.wifiActions.scanActive)root.wifiActions.stopScan();else root.wifiActions.requestScan()}
                             }
                             ModeButton{
-                                objectName:"networkWifiRadio";width:(parent.width-4)/2;height:parent.height;textOnly:true;bordered:true;labelFontSize:9
-                                labelText:root.wifiActions?.hardwareEnabled?(root.wifiActions.radioEnabled?"TURN WI-FI OFF":"TURN WI-FI ON"):"WI-FI HARDWARE BLOCKED"
+                                objectName:"networkWifiRadio";width:86;height:parent.height;textOnly:true;bordered:true;labelFontSize:9
+                                labelText:root.wifiActions?.hardwareEnabled?(root.wifiActions.radioEnabled?"⏻ OFF":"⏻ ON"):"BLOCKED"
+                                Accessible.name:root.wifiActions?.radioEnabled?"Turn Wi-Fi off":"Turn Wi-Fi on"
                                 interactive:root.wifiActions?.radioAvailable===true;opacity:interactive?1:.45
                                 onTriggered:{root.actionNotice="";root.wifiActions.requestRadio(!root.wifiActions.radioEnabled)}
                             }
@@ -205,53 +207,66 @@ PanelWindow {
                         ListView{
                             id:devices;objectName:"networkDeviceList";anchors.fill:parent;anchors.rightMargin:rail.visible?rail.reservedExtent:0
                             clip:true;spacing:3;boundsBehavior:Flickable.StopAtBounds
-                            model:root.rows
-                            visible:!root.savedProfilesMode&&!(root.selectedMode==="wifi"&&root.wifiActions?.needsPassword)
+                            model:root.selectedMode==="wifi"?root.wifiListRows:root.rows
+                            visible:!root.savedProfilesMode
                             delegate:Rectangle{
                                 id:entry
                                 required property var modelData
                                 required property int index
                                 objectName:"networkDeviceRow_"+index
-                                width:devices.width;height:42;color:Colors.dark;border.width:1;border.color:modelData.connected===true?Colors.omnitrix:Colors.rose
+                                width:devices.width;height:42+(passwordLoader.active?(passwordLoader.item?.implicitHeight??100):0);color:Colors.dark;border.width:1;border.color:entry.observation?.connected===true?Colors.omnitrix:Colors.rose
                                 readonly property bool wifi:root.selectedMode==="wifi"
                                 readonly property bool bt:root.selectedMode==="bluetooth"
+                                readonly property bool wrapped:wifi&&!!root.wifiActions?.displayRows
+                                readonly property var target:wrapped?root.wifiActions.rowTarget(modelData):modelData
+                                readonly property var observation:target??modelData
+                                readonly property bool retained:wrapped&&modelData.retained===true
+                                readonly property bool enteringPassword:wifi&&root.wifiActions?.needsPassword===true&&root.wifiActions.pendingTarget===target
+                                function revealEditor(){if(enteringPassword)editorReveal.restart();}
+                                Timer{id:editorReveal;interval:60;repeat:false;onTriggered:{
+                                    if(!entry.enteringPassword)return;
+                                    devices.forceLayout();
+                                    const low=entry.mapToItem(devices,0,0).y,high=low+entry.height;
+                                    if(high>devices.height)devices.contentY+=high-devices.height+3;
+                                    else if(low<0)devices.contentY+=low;
+                                }}
+                                onEnteringPasswordChanged:revealEditor()
+                                onHeightChanged:revealEditor()
                                 readonly property bool actionAvailable:wifi?
-                                    (root.wifiActions?root.wifiActions.canRequest(modelData):root.networkSource.wifiObservedEnabled&&(modelData.known===true||modelData.connected===true)&&modelData.stateChanging!==true):
+                                    (root.wifiActions?root.wifiActions.canRequest(target):root.networkSource.wifiObservedEnabled&&(modelData.known===true||modelData.connected===true)&&modelData.stateChanging!==true):
                                     bt&&root.adapterFor(modelData)?.enabled&&modelData.paired===true&&modelData.blocked!==true&&modelData.pairing!==true
                                 Column{
-                                    anchors{left:parent.left;leftMargin:6;right:action.visible?action.left:parent.right;rightMargin:5;verticalCenter:parent.verticalCenter}
+                                    anchors{left:parent.left;leftMargin:6;right:action.visible?action.left:parent.right;rightMargin:5;top:parent.top;topMargin:5}
                                     spacing:2
-                                    GohuText{objectName:"networkDeviceName_"+entry.index;width:parent.width;font.pixelSize:11;color:entry.modelData.connected===true?Colors.omnitrix:Colors.white;text:ReadPolicy.safeObservedName(entry.modelData.name);textFormat:Text.PlainText;elide:Text.ElideRight}
+                                    GohuText{objectName:"networkDeviceName_"+entry.index;width:parent.width;font.pixelSize:11;color:entry.observation.connected===true?Colors.omnitrix:Colors.white;text:ReadPolicy.safeObservedName(entry.observation.name);textFormat:Text.PlainText;elide:Text.ElideRight}
                                     GohuText{
                                         width:parent.width;font.pixelSize:9;color:Colors.cyan
-                                        text:(entry.modelData.connected===true?"CONNECTED":entry.wifi?(entry.modelData.known===true?"SAVED":"PROFILE NOT SAVED"):entry.bt?(entry.modelData.paired===true?"PAIRED":"NOT PAIRED"):ReadPolicy.wiredStatus(entry.modelData))
+                                        text:(entry.observation.connected===true?"CONNECTED":entry.wifi?(entry.observation.known===true?"SAVED":"PROFILE NOT SAVED"):entry.bt?(entry.modelData.paired===true?"PAIRED":"NOT PAIRED"):ReadPolicy.wiredStatus(entry.modelData))
                                             +(entry.bt&&root.bluetoothAdapters.length>1?"  •  "+ReadPolicy.safeObservedName(root.adapterFor(entry.modelData)?.name,"ADAPTER"):"")
-                                            +(entry.wifi&&root.wifiActions?"  •  "+root.wifiActions.securityLabel(entry.modelData):"")
-                                            +(entry.wifi?"  •  SIGNAL "+(ReadPolicy.signalPercent(entry.modelData.signalStrength)>=0?ReadPolicy.signalPercent(entry.modelData.signalStrength)+"%":"--"):"")
+                                            +(entry.wifi&&root.wifiActions?"  •  "+root.wifiActions.securityLabel(entry.observation):"")
+                                            +(entry.retained?"  •  LAST SEEN":"")
+                                            +(entry.wifi?"  •  SIGNAL "+(ReadPolicy.signalPercent(entry.observation.signalStrength)>=0?ReadPolicy.signalPercent(entry.observation.signalStrength)+"%":"--"):"")
                                         elide:Text.ElideRight
                                     }
                                 }
                                 ModeButton{
                                     id:action;objectName:"networkDeviceAction_"+entry.index
-                                    anchors{right:parent.right;rightMargin:4;verticalCenter:parent.verticalCenter}
+                                    anchors{right:parent.right;rightMargin:4;top:parent.top;topMargin:7}
                                     width:Math.min(96,parent.width*.42);height:28
                                     visible:entry.wifi||entry.bt
-                                    interactive:entry.actionAvailable
+                                    interactive:entry.enteringPassword||entry.actionAvailable
                                     opacity:interactive?1:.45
                                     textOnly:true;bordered:true;labelFontSize:9
-                                    labelText:entry.modelData.connected===true?"DISCONNECT":"CONNECT"
+                                    labelText:entry.enteringPassword?"CANCEL":entry.observation.connected===true?"DISCONNECT":entry.target?.stateChanging?"WORKING...":"CONNECT"
                                     activeFocusOnTab:visible&&interactive
-                                    Accessible.name:labelText+" "+ReadPolicy.safeObservedName(entry.modelData.name,"device")
-                                    onTriggered:root.connectionAction(entry.modelData)
-                                    Keys.onReturnPressed:if(interactive)root.connectionAction(entry.modelData)
-                                    Keys.onSpacePressed:if(interactive)root.connectionAction(entry.modelData)
+                                    Accessible.name:labelText+" "+ReadPolicy.safeObservedName(entry.observation.name,"device")
+                                    onTriggered:if(entry.enteringPassword)root.wifiActions.cancelPassword();else if(entry.target)root.connectionAction(entry.target)
+                                    Keys.onReturnPressed:if(interactive)triggered()
+                                    Keys.onSpacePressed:if(interactive)triggered()
                                 }
+                                Loader{id:passwordLoader;anchors{left:parent.left;right:parent.right;top:parent.top;topMargin:42;leftMargin:5;rightMargin:5}
+                                    active:entry.enteringPassword;sourceComponent:NetworkWifiPasswordPane{actionOwner:root.wifiActions}}
                             }
-                        }
-                        Loader{
-                            anchors.fill:parent
-                            active:!root.savedProfilesMode&&root.selectedMode==="wifi"&&root.wifiActions?.needsPassword===true
-                            sourceComponent:NetworkWifiPasswordPane{actionOwner:root.wifiActions}
                         }
                         Loader{
                             anchors.fill:parent;active:root.menuOpen&&root.savedProfilesMode

@@ -8,6 +8,8 @@ Item{
     required property var owner
     property string area:"devices"
     signal calibrationRequested()
+    signal padRequested()
+    property bool padAvailable:false
     function changeRegion(index,delta){const v=owner.regionDraft?.slice();if(!v)return false;v[index]+=delta;return owner.stageRegion(v[0],v[1],v[2],v[3]);}
     function reveal(item){if(!item)return false;const p=item.mapToItem(body,0,0);if(p.y<scroll.contentY)scroll.contentY=p.y;else if(p.y+item.height>scroll.contentY+scroll.height)scroll.contentY=Math.max(0,Math.min(scroll.contentHeight-scroll.height,p.y+item.height-scroll.height));return true;}
     Flickable{
@@ -43,6 +45,7 @@ Item{
                     ModeButton{objectName:"cpuTabletRegionPlus_"+index;width:22;height:parent.height;textOnly:true;labelText:"+";enabled:root.owner.regionDraft!==null;onTriggered:root.changeRegion(index,16)}
                 }}
             }
+            ModeButton{objectName:"cpuTabletPadOpen";visible:root.area==="details"&&root.padAvailable;width:parent.width;height:28;textOnly:true;labelText:"TABLET PAD CONTROLS";onTriggered:root.padRequested()}
             GohuText{visible:root.area==="details";width:parent.width;text:root.owner.selectedDevice?.verified?"VERIFIED CURRENT MAPPING // "+(root.owner.selectedDevice.mapping.output||"REGION"): "EXACT CURRENT MAPPING UNAVAILABLE";color:Colors.cyan;wrapMode:Text.Wrap;font.pixelSize:11}
             ModeButton{objectName:"cpuTabletCalibrate";visible:root.area==="details";width:parent.width;height:32;textOnly:true;labelText:"FOUR-CORNER TEST";enabled:root.owner.canCalibrate;onTriggered:root.calibrationRequested()}
             GohuText{visible:root.area==="details";width:parent.width;text:root.owner.stagedMatrix?"MATRIX DRAFT // "+root.owner.stagedMatrix.map(v=>v.toFixed(3)).join("  "):"Calibration requires one identified pen already mapped to a verified normal-orientation display. No automatic pairing.";color:Colors.white;wrapMode:Text.Wrap;font.pixelSize:11}

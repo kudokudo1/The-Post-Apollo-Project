@@ -23,6 +23,8 @@ import qs.services.hub
 import qs.services.location
 import qs.services.time
 import qs.services.memory
+import qs.services.input
+import "services/input/ControlMenuActionPolicy.js" as ControlMenuPolicy
 import qs.services.diagnostics
 import "services/diagnostics/CpuPlusDiagnosticsPolicy.js" as DiagnosticPolicy
 import "services/system/SystemDetailDemand.js" as SystemDetailDemand
@@ -714,57 +716,31 @@ PanelWindow {
         }
     }
 
-    // Sway owns the global Mod4 keystrokes; these IPC functions route them
-    // into the exact same toggle functions used by the taskbar buttons.
+    // Both existing Sway shortcuts and explicitly armed tablet pad actions
+    // use the same fixed menu owner callbacks. No arbitrary command route.
+    function routeControlMenu(action) {
+        return ControlMenuPolicy.dispatch(action,{
+            git:()=>gitHost.toggle(),hospital:()=>hospitalWindow.toggle(),
+            todo:()=>tasksWindow.toggle(),
+            social:()=>Qt.callLater(function(){messagingWindow.menuOpen=!messagingWindow.menuOpen;}),
+            finance:()=>financeWidgetHost.toggle(),notifications:()=>notificationsHubWindow.toggle(),
+            apolloHub:()=>apolloHubWindow.toggle(),clock:()=>timewWindow.toggle(),
+            weatherStation:()=>weatherStationWindow.toggle(),media:()=>sharedMediaDock.toggleDeck()
+        });
+    }
+    TabletPadOwner{id:sharedTabletPadOwner;onActionRequested:action=>shellRoot.routeControlMenu(action)}
     IpcHandler {
         target: "controlMenus"
-
-        function git(): void {
-            gitHost.toggle();
-        }
-
-        function hospital(): void {
-            hospitalWindow.toggle();
-        }
-
-        // Sway Super-key widget chords call only the existing owner windows.
-        // Do not create a duplicate window, shortcut controller or auth state.
-        function todo(): void {
-            tasksWindow.toggle();
-        }
-
-        function social(): void {
-            // Match Sessions' deferred change; DockButton may be sampling
-            // its shader-backed artwork while the click/key is delivered.
-            Qt.callLater(function() {
-                messagingWindow.menuOpen = !messagingWindow.menuOpen;
-            });
-        }
-
-        function finance(): void {
-            financeWidgetHost.toggle();
-        }
-
-        function notifications(): void {
-            notificationsHubWindow.toggle();
-        }
-
-        function apolloHub(): void {
-            apolloHubWindow.toggle();
-        }
-
-        function clock(): void {
-            timewWindow.toggle();
-        }
-
-        function weatherStation(): void {
-            weatherStationWindow.toggle();
-        }
-
-        function media(): void {
-            // Same placement-aware toggle as the MP3 dock click.
-            sharedMediaDock.toggleDeck();
-        }
+        function git(): void { shellRoot.routeControlMenu("git"); }
+        function hospital(): void { shellRoot.routeControlMenu("hospital"); }
+        function todo(): void { shellRoot.routeControlMenu("todo"); }
+        function social(): void { shellRoot.routeControlMenu("social"); }
+        function finance(): void { shellRoot.routeControlMenu("finance"); }
+        function notifications(): void { shellRoot.routeControlMenu("notifications"); }
+        function apolloHub(): void { shellRoot.routeControlMenu("apolloHub"); }
+        function clock(): void { shellRoot.routeControlMenu("clock"); }
+        function weatherStation(): void { shellRoot.routeControlMenu("weatherStation"); }
+        function media(): void { shellRoot.routeControlMenu("media"); }
     }
 
     // ===== SERVICES =============================================
@@ -1830,6 +1806,7 @@ PanelWindow {
                 dockClockAngles: clockDock.analogAngles
                 shellDisplaySettings: shellDisplayPreferences
                 swayDisplayControl: swayDisplaySettings
+                tabletPadOwner: sharedTabletPadOwner
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
                     owner: cpuPlusWindow

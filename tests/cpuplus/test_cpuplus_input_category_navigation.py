@@ -54,9 +54,12 @@ class InputCategoryNavigation(unittest.TestCase):
     def test_header_uses_wash_safe_perimeter_and_centered_status(self):
         self.assertIn("managedWashSafePerimeter: true", SOURCE)
         header = SOURCE.split("id: cpuHeaderExtras", 1)[1].split("id: modeButtonRow", 1)[0]
-        self.assertIn("washSafePerimeter: true", header)
+        self.assertIn('objectName: "cpuHeaderFluoroscopeSeat"', header)
+        self.assertNotIn("DiagnosticsDockButton {", header)
         self.assertIn("id: cpuPlusFluoroscope", header)
-        self.assertIn("anchors.horizontalCenter: parent.horizontalCenter", header)
+        self.assertIn("cpuHeaderExtras.mapToItem(modeRail,0,0)", header)
+        self.assertIn("width: cpuHeaderExtras.width", header)
+        self.assertIn("height: width*100/186", header)
         self.assertIn("telemetryLabel: cpuPlusWindow.cpuFluoroscopeObservation.label", header)
         self.assertIn("telemetryValue: cpuPlusWindow.cpuFluoroscopeObservation.value", header)
         self.assertNotIn("SafeDropShadow", header)

@@ -23,3 +23,15 @@ The mode projection reads: OVERVIEW CPU percent; KILL displayed target count; TH
 On the first CPU++ opening, the existing shared SystemTelemetry owner enables its 128-row, 6000ms gap session-local recorder, only while idle. If a worker is in custody, deferred existing refreshed and settlement-change callbacks retry safely. No timer, parallel collector, extra refresh, persisted telemetry, or baseline configuration is added. CPU++ reads the recorded successful contiguous suffix, capped at 64 points; gaps, failures and missing percent values are never bridged. Closing CPU++ stops its animation while preserving the shared bounded session history. Owner state and scope remain unchanged. No live restart or deployment from this patch.
 
 [Original cuff/center interaction decisions](https://chatgpt.com/c/6b1253aa-87e8-83e9-a9b0-3fededbe9cf1?messageId=419b3659-58b2-4b3c-92ee-17ace03a5341) distinguish quick diagnostics, center full suite, and quick rescan. The center is display-only in this pilot; no fake suite or action. Independent keys remain until operator verification confirms replacement.
+
+## CPU++ header seating // operator follow-through
+
+One full-scale F37+T7A instrument now occupies the right-hand header extras
+seat previously consumed by the duplicate DIAG and Reload keys. The ordinary
+34px shared header, its other controls, and existing 198px rail remain unchanged.
+The instrument extends into the reserved local rail; the cyan divider is
+continuous outside its occupied span. Cyan left and orange right retain the
+exact existing diagnostic and refresh handlers and availability gates; the
+central display remains observation-only. The full-size instrument now sits
+in the taller local pointer surface so both cuffs remain clickable. Native
+verification covers default, compact, and large geometry and both actions.

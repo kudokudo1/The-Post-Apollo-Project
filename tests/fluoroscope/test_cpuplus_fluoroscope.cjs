@@ -43,6 +43,12 @@ test("first use enables existing recorder only; routes exact existing actions",(
     assert.match(cpu,/onDiagnosticRequested:[\s\S]*?activeMemoryPane.scanDiagnosticsOpen = !cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen/);
     assert.match(cpu,/onRefreshRequested: cpuPlusWindow.refreshCpuMenu\(\)/);
     assert.doesNotMatch(cpu,/illustrativePreview:/);
+    assert.equal((cpu.match(/Fluoroscope \{/g)||[]).length,1);
+    assert.doesNotMatch(cpu,/id: cpuPlusScanDiagnosticsButton/);
+    assert.match(cpu,/reloadSupported: false/);
+    assert.match(cpu,/managedHeaderExtrasItem: cpuHeaderExtras/);
+    assert.match(cpu,/cpuHeaderExtras.mapToItem\(modeRail,0,0\)/);
+    assert.match(cpu,/width: cpuHeaderExtras.width\s+height: width\*100\/186/);
 });
 
 test("calibrated selected observed thermal, fan and rate traces",()=>{

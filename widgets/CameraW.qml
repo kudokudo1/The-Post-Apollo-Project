@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
+import QtMultimedia
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -9,6 +10,7 @@ import qs.services.camera
 import "FinanceChassisPolicy.js" as FinanceChassisPolicy
 import "CameraHuntMotion.js" as HuntMotion
 import "../components"
+import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 
 // CAMERA M1 // Screenshot shutter + read-only picture gallery + a reversible,
 // explicitly confirmed Desktop screenshot cleanup. Separate PanelWindow:
@@ -25,7 +27,7 @@ PanelWindow {
     property bool busy: false
     property string pendingAction: ""
     property string activeView: "capture"
-    property string feedback: "OPEN CAMERA // CAPTURE, GALLERY, OR CLEANUP"
+    property string feedback: "OPEN CAMERA // SELFIE, CAPTURE, GALLERY, OR ZOOM"
     property var statusReport: null
     property var galleryFiles: []
     property int galleryTotal: 0
@@ -39,6 +41,60 @@ PanelWindow {
     property bool recording: false
     property string recordingMode: ""
     property string webcamDevice: ""
+    property int webcamCountdown:0
+    property string webcamMode:"photo"
+    property bool webcamShutterSound:false
+    property bool webcamGuideLines:false
+    property bool webcamRecordAudio:false
+    property var cameraTestTransport:null // isolated fixture only
+    property var previewTestTransport:null // isolated fixture only
+    property string galleryReturnMode:"capture"
+    readonly property bool cameraSettingsOpen:cameraSettings.open
+    readonly property bool webcamCountdownArmed:!!webcamPaneLoader.item?.intent
+    function openCameraSettings(page="main"){if(!menuOpen||zoomWebVisualHeld)return false;cameraSettings.page=page;cameraSettings.open=true;return true;}
+    function closeCameraSettings(){cameraSettings.open=false;}
+    onActiveViewChanged:{if(["capture","webcam","zoom"].includes(activeView))galleryReturnMode=activeView;if(cameraSettingsOpen)closeCameraSettings();}
+    readonly property bool cameraShortcutAvailable:menuOpen&&!nativeRegionSelecting&&!zoomWebVisualHeld&&!MenuFocus.protectedFocus(camera.activeFocusItem)&&!cameraSettingsOpen&&!(webcamPaneLoader.item?.settingsOpen??false)
+    readonly property bool webcamShortcutAvailable:cameraShortcutAvailable&&activeView==="webcam"&&!!webcamPaneLoader.item
+    function selectCameraView(id){
+        if(!menuOpen||(busy&&pendingAction!=="status")||!["capture","webcam","gallery","zoom"].includes(id))return false;
+        if(id!=="zoom"){
+            zoomNativeOpenQueued=false;zoomInstallChoice="";
+            if (camera.activeView === "zoom" && (camera.zoomSurface==="web" || camera.zoomWebBusy || camera.zoomWebVisualHeld || zoomFollowProcess.running))
+                camera.hideZoomWeb();
+        }
+        if(id==="gallery")return loadGallery(false,"gallery");
+        if(id==="zoom"){camera.openZoomMode();return true;}
+        activeView=id;
+        if(id==="webcam"&&!busy)run("status",["status"]);
+        return true;
+    }
+    function openWebcamFromNavigation(){
+        if(nativeRegionSelecting||(busy&&pendingAction!=="status"))return false;
+        if(menuOpen)return selectCameraView("webcam");
+        zoomNativeOpenQueued=false;zoomInstallChoice="";
+        if(activeView==="zoom"&&(zoomSurface==="web"||zoomWebBusy||zoomWebVisualHeld||zoomFollowProcess.running))hideZoomWeb();
+        activeView="webcam";menuOpen=true;
+        if(!busy)run("status",["status"]);
+        return true;
+    }
+    function cycleCameraMode(direction){
+        const modes=["capture","webcam","gallery","zoom"];
+        return selectCameraView(modes[(Math.max(0,modes.indexOf(activeView))+direction+modes.length)%modes.length]);
+    }
+    function toggleGallery(){return activeView==="gallery"?selectCameraView(galleryReturnMode):selectCameraView("gallery");}
+    function moveGallerySelection(direction){
+        if(!filteredFiles.length)return false;
+        const i=filteredFiles.findIndex(row=>row.path===selectedPath);
+        const next=i<0?(direction>0?0:filteredFiles.length-1):Math.max(0,Math.min(filteredFiles.length-1,i+direction));
+        selectImage(filteredFiles[next]);photoList.positionViewAtIndex(next,ListView.Contain);return true;
+    }
+    readonly property var webcamDevices:statusReport?.videoDevices??[]
+    function selectWebcamDevice(device){
+        if(webcamDevices.includes(device)){webcamDevice=device;return true}
+        return false
+    }
+    Loader{id:webcamShutter;active:camera.webcamShutterSound&&!camera.cameraTestTransport;sourceComponent:SoundEffect{source:Qt.resolvedUrl("../assets/sounds/interface-press.wav");volume:.35}}
     property string galleryCustomFolder: ""
     property string galleryRequestedQuery: ""
     property string galleryRequestedFolder: ""
@@ -514,6 +570,7 @@ PanelWindow {
 
     onMenuOpenChanged: {
         if (!menuOpen) {
+            closeCameraSettings();
             zoomInstallChoice = "";
             zoomEnterQueued = false;
             zoomNativeOpenQueued = false;
@@ -561,6 +618,7 @@ PanelWindow {
         busy = true;
         pendingAction = action;
         feedback = "CAMERA // " + action.toUpperCase() + " REQUESTED";
+        if(cameraTestTransport){cameraTestTransport.submit(action,argumentsList,(payload)=>camera.consume(JSON.stringify(payload)));return true;}
         cameraProcess.exec([
             "python3", "-I", "-B",
             Quickshell.shellPath("scripts/camera/camera_cli.py")
@@ -577,7 +635,7 @@ PanelWindow {
             return false;
         if (activeView === "gallery")
             return loadGallery(false, "gallery");
-        if (activeView === "capture")
+        if (activeView === "capture" || activeView === "webcam")
             return run("status", ["status"]);
         return false;
     }
@@ -1569,12 +1627,14 @@ PanelWindow {
     }
 
     function webcamPhoto() {
+        if(!menuOpen||activeView!=="webcam"||recording||!webcamDevices.includes(webcamDevice))return false;
         return run("webcamPhoto", ["webcam-photo", "--device", webcamDevice]);
     }
 
     function startRecording(mode) {
         if (busy || recording) return false;
-        return run("recordStart", ["record-start", mode, "--device", webcamDevice]);
+        if(mode==="webcam"&&(!menuOpen||activeView!=="webcam"||!webcamDevices.includes(webcamDevice)))return false;
+        return run("recordStart", ["record-start", mode, "--device", webcamDevice].concat(mode==="webcam"&&webcamRecordAudio?["--audio"]:[]));
     }
 
     function stopRecording() {
@@ -1678,6 +1738,7 @@ PanelWindow {
                        : "CAMERA // " + String(payload && payload.error || "ACTION_FAILED");
             if (action === "capture")
                 menuOpen = true;
+            if(action==="recordStop"&&["NOT_RECORDING","RECORDING_EMPTY"].includes(payload?.error)){recording=false;recordingMode="";}
             return;
         }
         if (action === "zoomEnter") {
@@ -1781,6 +1842,7 @@ PanelWindow {
             feedback = zoomLaunchMessage;
         } else if (action === "status") {
             statusReport = payload;
+            if(!webcamDevices.includes(webcamDevice))webcamDevice="";
             recording = payload.recording && payload.recording.recording === true;
             recordingMode = recording ? payload.recording.mode : "";
             feedback = "CAMERA // TOOL STATUS READY";
@@ -1796,6 +1858,7 @@ PanelWindow {
             galleryMediaFilter = "videos";
             Qt.callLater(function() { camera.loadGallery(false); });
         } else if (action === "webcamPhoto") {
+            if(webcamShutterSound&&!cameraTestTransport&&webcamShutter.item?.status===SoundEffect.Ready)webcamShutter.item.play();
             feedback = "WEBCAM PHOTO SAVED // " + payload.name;
             activeView = "gallery";
             galleryMediaFilter = "webcam";
@@ -2186,8 +2249,8 @@ PanelWindow {
         onManagedGeometrySaveRequested:replace=>placement.save(replace)
         reloadSupported: true
         reloadAvailable: camera.menuOpen && !camera.busy
-                         && (camera.activeView === "capture" || camera.activeView === "gallery")
-        managedReloadAccessibleName: camera.activeView === "capture"
+                         && (camera.activeView === "capture" || camera.activeView === "webcam" || camera.activeView === "gallery")
+        managedReloadAccessibleName: camera.activeView === "capture" || camera.activeView === "webcam"
                      ? "Resync local Camera device status" : "Refresh local Camera gallery"
         onManagedReloadRequested: camera.refreshVisibleCamera()
         onManagedCloseRequested: camera.menuOpen = false
@@ -2216,7 +2279,55 @@ PanelWindow {
         // Keep native viewport and backing frame-local; contextual menus
         // are raised above the existing controls and backing.
         Component.onCompleted: managedChrome.z = 1
+        Shortcut{sequence:"Tab";context:Qt.WindowShortcut;enabled:camera.cameraShortcutAvailable;onActivated:camera.cycleCameraMode(1)}
+        Shortcut{sequence:"Shift+Tab";context:Qt.WindowShortcut;enabled:camera.cameraShortcutAvailable;onActivated:camera.cycleCameraMode(-1)}
+        Shortcut{sequence:"Ctrl+G";context:Qt.WindowShortcut;enabled:camera.cameraShortcutAvailable&&!camera.busy;onActivated:camera.toggleGallery()}
+        Shortcut{sequences:["Ctrl+?","Ctrl+Shift+/","Ctrl+Shift+?"];context:Qt.WindowShortcut;enabled:camera.cameraShortcutAvailable;onActivated:camera.openCameraSettings("shortcuts")}
+        Shortcut{sequence:"P";context:Qt.WindowShortcut;enabled:camera.webcamShortcutAvailable;onActivated:webcamPaneLoader.item.chooseMode("photo")}
+        Shortcut{sequence:"R";context:Qt.WindowShortcut;enabled:camera.webcamShortcutAvailable;onActivated:webcamPaneLoader.item.chooseMode("video")}
+        Shortcut{sequence:"T";autoRepeat:false;context:Qt.WindowShortcut;enabled:camera.webcamShortcutAvailable;onActivated:webcamPaneLoader.item.trigger()}
+        Shortcut{sequence:"C";autoRepeat:false;context:Qt.WindowShortcut;enabled:camera.webcamShortcutAvailable;onActivated:camera.webcamGuideLines=!camera.webcamGuideLines}
+        Shortcut{sequence:"Left";context:Qt.WindowShortcut;enabled:camera.cameraShortcutAvailable&&camera.activeView!=="zoom";onActivated:camera.activeView==="gallery"?camera.moveGallerySelection(-1):cameraContentKeys.move(-1,0)}
+        Shortcut{sequence:"Right";context:Qt.WindowShortcut;enabled:camera.cameraShortcutAvailable&&camera.activeView!=="zoom";onActivated:camera.activeView==="gallery"?camera.moveGallerySelection(1):cameraContentKeys.move(1,0)}
+        Shortcut{sequence:"Up";context:Qt.WindowShortcut;enabled:camera.cameraShortcutAvailable&&camera.activeView!=="zoom";onActivated:camera.activeView==="gallery"?camera.moveGallerySelection(-1):cameraContentKeys.move(0,-1)}
+        Shortcut{sequence:"Down";context:Qt.WindowShortcut;enabled:camera.cameraShortcutAvailable&&camera.activeView!=="zoom";onActivated:camera.activeView==="gallery"?camera.moveGallerySelection(1):cameraContentKeys.move(0,1)}
+        Shortcut{sequence:"Return";context:Qt.WindowShortcut;enabled:camera.cameraShortcutAvailable&&cameraContentKeys.hasContentSelection;onActivated:cameraContentKeys.activate()}
+        Shortcut{sequence:"Enter";context:Qt.WindowShortcut;enabled:camera.cameraShortcutAvailable&&cameraContentKeys.hasContentSelection;onActivated:cameraContentKeys.activate()}
+
+        Keys.onPressed:event=>{
+            if(!camera.cameraShortcutAvailable)return;
+            const ctrl=(event.modifiers&Qt.ControlModifier)!==0;
+            const shift=(event.modifiers&Qt.ShiftModifier)!==0;
+            const other=(event.modifiers&(Qt.AltModifier|Qt.MetaModifier))!==0;
+            if(other)return;
+            if(ctrl&&(event.key===Qt.Key_Question||shift&&event.key===Qt.Key_Slash)){
+                if(!event.isAutoRepeat)camera.openCameraSettings("shortcuts");event.accepted=true;return;
+            }
+            if(ctrl&&!shift&&event.key===Qt.Key_G){if(!event.isAutoRepeat)camera.toggleGallery();event.accepted=true;return;}
+            if(ctrl)return;
+            if(event.key===Qt.Key_Tab||event.key===Qt.Key_Backtab){if(!event.isAutoRepeat)camera.cycleCameraMode(shift||event.key===Qt.Key_Backtab?-1:1);event.accepted=true;return;}
+            if(shift)return;
+            if(camera.webcamShortcutAvailable&&[Qt.Key_P,Qt.Key_R,Qt.Key_T,Qt.Key_C].includes(event.key)){
+                if(!event.isAutoRepeat){
+                    if(event.key===Qt.Key_P)webcamPaneLoader.item.chooseMode("photo");
+                    else if(event.key===Qt.Key_R)webcamPaneLoader.item.chooseMode("video");
+                    else if(event.key===Qt.Key_T)webcamPaneLoader.item.trigger();
+                    else camera.webcamGuideLines=!camera.webcamGuideLines;
+                }
+                event.accepted=true;return;
+            }
+            if(camera.activeView==="zoom")return;
+            if([Qt.Key_Left,Qt.Key_Right,Qt.Key_Up,Qt.Key_Down].includes(event.key)){
+                if(camera.activeView==="gallery")camera.moveGallerySelection(event.key===Qt.Key_Left||event.key===Qt.Key_Up?-1:1);
+                else cameraContentKeys.handleDirectionKey(event.key,event.modifiers);
+                event.accepted=true;
+            }else if((event.key===Qt.Key_Return||event.key===Qt.Key_Enter)&&cameraContentKeys.hasContentSelection){
+                if(!event.isAutoRepeat)cameraContentKeys.activate();event.accepted=true;
+            }
+        }
         Keys.onEscapePressed: function(event) {
+            if(camera.cameraSettingsOpen){camera.closeCameraSettings();event.accepted=true;return;}
+            if (camera.activeView==="webcam"&&webcamPaneLoader.item?.cancelContext()) {event.accepted=true;return;}
             if (camera.activeFocusItem
                     && camera.activeFocusItem !== frame) {
                 camera.activeFocusItem.focus = false;
@@ -2226,6 +2337,19 @@ PanelWindow {
             event.accepted = true;
         }
 
+        CameraSettingsPopup{
+            id:cameraSettings
+            parent:frame
+            x:Math.max(6,Math.min(frame.width-width-6,20))
+            width:Math.min(Math.max(0,frame.width-12),255)
+            cameraOwner:camera
+        }
+        WidgetContentKeyboardNavigator {
+            id:cameraContentKeys
+            anchors.fill:parent
+            contentRoot:cameraPage
+            navigationActive:camera.cameraShortcutAvailable&&camera.activeView!=="gallery"&&camera.activeView!=="zoom"
+        }
         Rectangle {
             // Preserve opaque chrome above and below the live browser bay.
             x: 0
@@ -2809,13 +2933,14 @@ PanelWindow {
 
                 Repeater {
                     model: [
-                        {id: "capture", label: "CAPTURE"},
+                        {id: "capture", label: "SELFIE"},
+                        {id: "webcam", label: "CAPTURE"},
                         {id: "gallery", label: "GALLERY"},
                         {id: "zoom", label: "ZOOM"}
                     ]
                     ActionButton {
                         objectName: "cameraMode_" + modelData.id
-                        width: (cameraModes.width - 2 * cameraModes.spacing) / 3
+                        width: (cameraModes.width - 3 * cameraModes.spacing) / 4
                         height: 34
                         label: modelData.label
                         Accessible.description: modelData.id === "zoom" ? "Left click opens the installed Zoom app; right click opens Zoom web." : ""
@@ -2826,20 +2951,7 @@ PanelWindow {
                         selectedFillColor: Colors.yellow
                         selectedForegroundColor: Colors.magenta
                         selectedBorderColor: Colors.magenta
-                        onLeftClicked: {
-                            if (modelData.id !== "zoom") {
-                                camera.zoomNativeOpenQueued = false;
-                                camera.zoomInstallChoice = "";
-                                if (camera.activeView === "zoom" && (camera.zoomSurface==="web" || camera.zoomWebBusy || camera.zoomWebVisualHeld || zoomFollowProcess.running))
-                                    camera.hideZoomWeb();
-                            }
-                            if (modelData.id === "gallery")
-                                camera.loadGallery(false, "gallery");
-                            else if (modelData.id === "zoom")
-                                camera.openZoomMode();
-                            else
-                                camera.activeView = modelData.id;
-                        }
+                        onLeftClicked: camera.selectCameraView(modelData.id)
                     }
                 }
             }
@@ -2854,6 +2966,7 @@ PanelWindow {
 
                 Flickable {
                     id: capturePage
+                    objectName:"cameraSelfiePage"
                     anchors.fill: parent
                     visible: camera.activeView === "capture"
                     clip: true
@@ -2911,66 +3024,14 @@ PanelWindow {
                         }
                     }
 
-                    GohuText {
-                        width: parent.width
-                        font.pixelSize: 12
-                        color: Colors.magenta
-                        text: "WEBCAM // PHOTO + VIDEO"
-                    }
-                    Row {
-                        width: parent.width
-                        height: 34
-                        spacing: 8
-                        GohuText {
-                            width: 110
-                            height: 32
-                            verticalAlignment: Text.AlignVCenter
-                            color: Colors.cyan
-                            font.pixelSize: 11
-                            text: "CAMERA DEVICE"
-                        }
-                        ComboBox {
-                            id: webcamSelector
-                            width: parent.width - 118
-                            height: 32
-                            model: camera.statusReport && camera.statusReport.videoDevices
-                                   ? camera.statusReport.videoDevices : []
-                            onActivated: function(index) {
-                                camera.webcamDevice = String(webcamSelector.textAt(index));
-                            }
-                        }
-                    }
-                    Row {
-                        width: parent.width
-                        height: 43
-                        spacing: 8
-                        ActionButton {
-                            width: (parent.width - 16) / 3
-                            height: 42
-                            label: "TAKE PHOTO"
-                            labelPixelSize: 11
-                            accentColor: Colors.cyan
-                            available: !camera.busy && !camera.recording
-                            onLeftClicked: camera.webcamPhoto()
-                        }
-                        ActionButton {
-                            width: (parent.width - 16) / 3
-                            height: 42
-                            label: "RECORD WEBCAM"
-                            labelPixelSize: 10
-                            accentColor: Colors.magenta
-                            available: !camera.busy && !camera.recording
-                            onLeftClicked: camera.startRecording("webcam")
-                        }
-                        ActionButton {
-                            width: (parent.width - 16) / 3
-                            height: 42
-                            label: "RECORD SCREEN"
-                            labelPixelSize: 10
-                            accentColor: Colors.yellow
-                            available: !camera.busy && !camera.recording
-                            onLeftClicked: camera.startRecording("screen")
-                        }
+                    ActionButton {
+                        objectName:"cameraSelfieRecordScreen"
+                        width:Math.min(parent.width,220);height:42
+                        label: "RECORD SCREEN"
+                        labelPixelSize: 11
+                        accentColor: Colors.yellow
+                        available: !camera.busy && !camera.recording && camera.statusReport?.wfRecorder===true
+                        onLeftClicked: camera.startRecording("screen")
                     }
                     Row {
                         width: parent.width
@@ -3002,8 +3063,7 @@ PanelWindow {
                         height: 23
                         font.pixelSize: 10
                         color: Colors.cyan
-                        text: "WEBCAM // FFmpeg " + (camera.statusReport && camera.statusReport.ffmpeg ? "READY" : "MISSING")
-                              + " · SCREEN // " + (camera.statusReport && camera.statusReport.wfRecorder ? "READY" : "MISSING")
+                        text: "SCREEN // " + (camera.statusReport && camera.statusReport.wfRecorder ? "READY" : "MISSING")
                         elide: Text.ElideRight
                     }
                     GohuText {
@@ -3047,6 +3107,13 @@ PanelWindow {
                     }
                 }
 
+                Loader {
+                    id:webcamPaneLoader
+                    anchors.fill:parent
+                    active:camera.menuOpen&&camera.activeView==="webcam"
+                    sourceComponent:CameraWebcamPane{cameraOwner:camera}
+                }
+
                 Row {
                     id: galleryPage
                     anchors.fill: parent
@@ -3085,6 +3152,7 @@ PanelWindow {
 
                         TextField {
                             id: gallerySearch
+                            objectName:"cameraGallerySearch"
                             width: parent.width
                             height: 35
                             placeholderText: "SEARCH ALL FILES BY NAME"

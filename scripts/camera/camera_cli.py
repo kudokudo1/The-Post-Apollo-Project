@@ -10,6 +10,7 @@ second confirmation. Only validated media files may enter the Gallery batch.
 import argparse
 from collections import deque
 import datetime as dt
+import ctypes.util
 import hashlib
 import json
 import os
@@ -379,6 +380,7 @@ def status():
         "ffmpeg": bool(shutil.which("ffmpeg")),
         "wfRecorder": bool(shutil.which("wf-recorder")),
         "videoDevices": video_devices(),
+        "qrDecoder": bool(ctypes.util.find_library("zbar")),
         "recording": recording_status(),
         "desktop": str(desktop()),
     }
@@ -942,7 +944,7 @@ def _pid_start_ticks(pid):
     try:
         # /proc/PID/stat field 22; the command name may contain spaces.
         fields = Path("/proc/%d/stat" % pid).read_text().rsplit(")", 1)[1].strip().split()
-        return fields[19]
+        return None if fields[0]=="Z" else fields[19]
     except (OSError, ValueError, IndexError):
         return None
 
@@ -978,7 +980,8 @@ def recording_status():
             "path": data["path"] if live else ""}
 
 
-def record_start_action(mode, device=""):
+def record_start_action(mode, device="", audio=False):
+    if audio and mode!="webcam":return {"ok":False,"kind":"record-start","error":"AUDIO_OPTION_WEBCAM_ONLY"}
     if _recording_alive(_read_recording()):
         return {"ok": False, "kind": "record-start", "error": "ALREADY_RECORDING"}
     if mode == "webcam":
@@ -993,12 +996,15 @@ def record_start_action(mode, device=""):
     state = recording_state_path()
     if state.is_symlink() or state.parent.is_symlink():
         return {"ok": False, "kind": "record-start", "error": "STATE_SYMLINK"}
+    process=None;target=None
     try:
         target = output_target(video_root(), mode, ".mp4")
         if mode == "webcam":
             args = [tool, "-hide_banner", "-loglevel", "error", "-nostdin",
-                    "-f", "video4linux2", "-i", node, "-c:v", "libx264",
-                    "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(target)]
+                    "-f", "video4linux2", "-i", node]
+            if audio:args += ["-f","pulse","-i","default","-map","0:v:0","-map","1:a:0","-c:a","aac"]
+            else:args += ["-an"]
+            args += ["-c:v", "libx264","-preset","ultrafast","-pix_fmt","yuv420p",str(target)]
         else:
             args = [tool, "-f", str(target)]
         # No shell or network. Start an isolated process group for an explicit
@@ -1016,6 +1022,18 @@ def record_start_action(mode, device=""):
         if not ticks:
             process.terminate()
             return {"ok": False, "kind": "record-start", "error": "PROCESS_NOT_TRACKABLE"}
+        if mode == "webcam":
+            deadline=time.monotonic()+8
+            while process.poll() is None and time.monotonic()<deadline:
+                if target.is_file() and target.stat().st_size>0:break
+                time.sleep(.1)
+            if process.poll() is not None or not target.is_file() or target.stat().st_size==0:
+                if process.poll() is None:
+                    process.terminate()
+                    try:process.wait(timeout=2)
+                    except subprocess.TimeoutExpired:process.kill();process.wait(timeout=2)
+                target.unlink(missing_ok=True)
+                return {"ok":False,"kind":"record-start","error":"WEBCAM_RECORDING_NOT_READY"}
         state.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
         fd = os.open(state, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
         with os.fdopen(fd, "w") as out:
@@ -1024,6 +1042,11 @@ def record_start_action(mode, device=""):
         return {"ok": True, "kind": "record-start", "recording": True,
                 "mode": mode, "path": str(target), "name": target.name}
     except OSError:
+        if process is not None and process.poll() is None:
+            process.terminate()
+            try:process.wait(timeout=2)
+            except subprocess.TimeoutExpired:process.kill();process.wait(timeout=2)
+        if target is not None:target.unlink(missing_ok=True)
         return {"ok": False, "kind": "record-start", "error": "RECORD_START_FAILED"}
 
 
@@ -1043,6 +1066,8 @@ def record_stop_action():
             return {"ok": False, "kind": "record-stop", "error": "STOP_TIMEOUT"}
         recording_state_path().unlink(missing_ok=True)
         target = Path(data["path"])
+        if not target.is_file() or target.stat().st_size<=0:
+            return {"ok":False,"kind":"record-stop","error":"RECORDING_EMPTY"}
         return {"ok": True, "kind": "record-stop", "recording": False,
                 "path": str(target), "name": target.name,
                 "bytes": target.stat().st_size if target.is_file() else 0}
@@ -1462,6 +1487,7 @@ def main(argv=None):
     record_start = command.add_parser("record-start")
     record_start.add_argument("mode", choices=["webcam", "screen"])
     record_start.add_argument("--device", default="")
+    record_start.add_argument("--audio", action="store_true")
     command.add_parser("record-status")
     command.add_parser("record-stop")
     command.add_parser("preview-trash")
@@ -1511,7 +1537,7 @@ def main(argv=None):
     elif options.action == "webcam-photo":
         result = webcam_photo_capture(options.device)
     elif options.action == "record-start":
-        result = record_start_action(options.mode, options.device)
+        result = record_start_action(options.mode, options.device, options.audio)
     elif options.action == "record-stop":
         result = record_stop_action()
     elif options.action == "record-status":

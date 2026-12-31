@@ -1,0 +1,37 @@
+import QtQuick
+import QtQuick.Controls as Controls
+
+// Native checkbox state, keyboard, accessibility and nextCheckState remain Qt-owned.
+Controls.CheckBox {
+    id: box
+    property color accentColor: Colors.cyan
+    property color uncheckedColor: accentColor
+    property color checkedColor: accentColor
+    property color textColor: Colors.white
+    property real indicatorSize: 18
+    property real labelPixelSize: 11
+    padding: 2
+    spacing: 6
+    activeFocusOnTab: enabled
+    indicator: StarCheckIndicator {
+        objectName: "apolloCheckIndicator"
+        x: box.leftPadding
+        y: (box.height-height)/2
+        width: box.indicatorSize
+        height: width
+        checked: box.checkState!==Qt.Unchecked
+        uncheckedColor: box.activeFocus?Colors.yellow:box.uncheckedColor
+        checkedColor: box.checkedColor
+        opacity: box.enabled?1:.45
+    }
+    contentItem: GohuText {
+        text: box.text
+        color: box.textColor
+        font.pixelSize: box.labelPixelSize
+        leftPadding: box.indicator.width+box.spacing
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight
+        opacity: box.enabled?1:.45
+    }
+    background: null
+}

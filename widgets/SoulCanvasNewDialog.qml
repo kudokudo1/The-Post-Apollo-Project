@@ -286,7 +286,7 @@ Item{
             Item{width:parent.width;height:7}
             Flow{
                 width:parent.width;height:implicitHeight;spacing:4
-                Controls.CheckBox{
+                ApolloCheckBox{
                     id:paperCheck;objectName:"soulNewPaperEnabled";width:Math.min(Math.max(105,implicitWidth),parent.width);height:25
                     text:"Paper Color";enabled:!root.profilePrint;checked:root.paperEnabled;onToggled:root.paperEnabled=checked
                     contentItem:Label{text:paperCheck.text;color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;leftPadding:paperCheck.indicator.width+paperCheck.spacing;elide:Text.ElideRight}
@@ -319,7 +319,7 @@ Item{
                 minimumValue:0;maximumValue:100;valueStep:1;currentValue:root.guideOpacity;onValueRequested:value=>root.guideOpacity=Math.round(value)
             }
             Label{width:parent.width;visible:root.paperEnabled;text:"Paper color hides the transparency guide.";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
-            Controls.CheckBox{objectName:"soulNewTemplate";text:"Template (not connected)";enabled:false}
+            ApolloCheckBox{objectName:"soulNewTemplate";text:"Template (not connected)";enabled:false}
             Row{
                 width:parent.width;height:recordSwitch.height;spacing:5
                 Label{width:Math.max(0,parent.width-recordSwitch.width-54);height:parent.height;text:"Record Timelapse";font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}

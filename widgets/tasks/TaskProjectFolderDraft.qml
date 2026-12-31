@@ -347,7 +347,15 @@ Item {
                     objectName: "draftCheck-"+row.modelData.id
                     width: 24;height: 28;contentPadding: 2
                     label: row.modelData.hasChildren?(root.closed.includes(row.modelData.id)?"+":"−"):
-                        row.modelData.kind==="folder"?"□":row.modelData.done?"✓":"○"
+                        row.modelData.kind==="folder"?"□":""
+                    StarCheckIndicator {
+                        visible: !row.modelData.hasChildren&&row.modelData.kind==="task"
+                        anchors.centerIn: parent
+                        width:18;height:width
+                        checked:row.modelData.done
+                        uncheckedColor:parent.accentColor
+                        checkedColor:parent.accentColor
+                    }
                     accentColor: row.modelData.kind==="folder"||row.modelData.hasChildren?Colors.yellow:Colors.green
                     onLeftClicked: {
                         if(row.modelData.hasChildren){

@@ -139,7 +139,7 @@ Column {
             ModeButton{objectName:"networkProxyDisableConfirm";width:(parent.width-4)/2;height:28;textOnly:true;bordered:true;labelText:"CLEAR PAC / NONE";onTriggered:root.clearForNone()}
         }
     }
-    ModeButton{objectName:"networkProfileProxyBrowser";width:parent.width;height:28;textOnly:true;bordered:true;selected:root.option("browserOnly",false)===true;labelText:(selected?"[✓] ":"[ ] ")+"Browser only";interactive:root.supported;opacity:interactive?1:.45;onTriggered:root.patch({browserOnly:!selected})}
+    StarCheckModeButton{objectName:"networkProfileProxyBrowser";width:parent.width;height:28;textOnly:true;bordered:true;selected:root.option("browserOnly",false)===true;labelText:"Browser only";interactive:root.supported;opacity:interactive?1:.45;onTriggered:root.patch({browserOnly:!selected})}
     NetworkHashText{width:parent.width;text:"PAC URL (HTTP / HTTPS)";font.pixelSize:9;color:Colors.cyan}
     ModeButton{objectName:"networkPacReplaceUrl";visible:root.supported&&!root.urlEditable;width:parent.width;height:27;textOnly:true;bordered:true;labelText:"REPLACE UNDISPLAYABLE SAVED URL";onTriggered:{root.urlReplace=true;url.forceActiveFocus()}}
     Rectangle{width:parent.width;height:28;color:Colors.black;border.width:1;border.color:url.activeFocus?Colors.magenta:Colors.rose

@@ -413,7 +413,7 @@ Flickable {
     }
     Component {
         id: taskComponent
-        CheckBox {
+        ApolloCheckBox {
             id: taskControl
             objectName: "notesReadTask"
             property var row: parent.segment.task
@@ -426,21 +426,10 @@ Flickable {
             spacing: 8
             text: row.label
             Accessible.name: row.label
-            indicator: Rectangle {
-                x: taskControl.leftPadding
-                y: (taskControl.height-height)/2
-                width: 18; height: 18
-                color: root.backgroundColor
-                border.color: taskControl.enabled ? root.accentColor : root.textColor
-                border.width: taskControl.activeFocus ? 2 : 1
-                radius: 3
-                Text {
-                    anchors.centerIn: parent
-                    text: taskControl.row.checked ? "✓" : ""
-                    color: root.accentColor
-                    font.pixelSize: 16
-                }
-            }
+            accentColor: root.accentColor
+            uncheckedColor: root.accentColor
+            checkedColor: root.accentColor
+            textColor: root.textColor
             contentItem: Text {
                 id: checklistLabel
                 layer.enabled: checklistLabel.visible && checklistLabel.width > 0 && checklistLabel.height > 0 && checklistLabel.width <= 1024 && checklistLabel.height <= 128

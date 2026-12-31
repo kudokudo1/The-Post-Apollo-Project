@@ -36,6 +36,8 @@ for name in ("weather-hub-normal.png","weather-hub-compact.png","weather-hub-com
     assert counts(out/name,(25,258,160,289),aqi_moderate_ink)>5,(name,"actual AQI status unchanged")
     assert counts(out/name,(int(w*.56),230,int(w*.76),339),gas_red)>10,(name,"red gas labels")
     assert counts(out/name,(int(w*.65),230,int(w*.88),339),data_cyan)>10,(name,"cyan gas readings")
+    # Particulate size digits share the green PM color, not cyan concentration.
+    assert counts(out/name,(22,287,51,339),unit_green)>8,(name,"green PM size digits")
     # Real PM underline is continuous across both colored label fragments.
     bright=im.convert("RGB")
     underline=[]

@@ -107,7 +107,7 @@ ShellRoot {
         if(!pm25||!pm10||pm25.truncated||pm10.truncated
            ||pm25.documentSelectionValue!=="PM2.5  //  14.3 µg/m³"||pm10.documentSelectionValue!=="PM10   //  28.4 µg/m³"
            ||!pm25.text.includes("2.5</font></u><font color='"+Components.Colors.white+"'>&nbsp;&nbsp;//&nbsp;&nbsp;</font>14")||!pm10.text.includes("10</font></u>&nbsp;<font color='"+Components.Colors.white+"'>&nbsp;&nbsp;//&nbsp;&nbsp;</font>28")
-           ||!pm25.text.startsWith("<u><font color='"+Components.Colors.green+"'>PM</font>")||!pm10.text.startsWith("<u><font color='"+Components.Colors.green+"'>PM</font>")
+           ||!pm25.text.startsWith("<u><font color='"+Components.Colors.green+"'>PM</font><font color='"+Components.Colors.green+"'>2.5</font></u>")||!pm10.text.startsWith("<u><font color='"+Components.Colors.green+"'>PM</font><font color='"+Components.Colors.green+"'>10</font></u>")
            ||!pm25.text.endsWith("3 "+i.concentrationUnitMarkup())||!pm10.text.endsWith("4 "+i.concentrationUnitMarkup())
            ||i.concentrationUnitMarkup()!=="<font color='"+Components.Colors.green+"'>µg</font><font color='"+Components.Colors.white+"'>/</font><font color='"+Components.Colors.green+"'>m</font><font color='"+Components.Colors.white+"'>³</font>"||pm25.color!==Components.Colors.cyan||pm10.color!==Components.Colors.cyan)return false;
         const heading=e(i,"weatherNotificationAqiHeading"),badge=e(i,"weatherNotificationAqiBadge");

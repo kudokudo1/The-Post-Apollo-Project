@@ -67,7 +67,7 @@ Item {
         const label=type==="PM10"?"10":"2.5";
         // The underline joins the actual particulate-class label; the gap
         // and structural separator start only after that complete label.
-        return "<u><font color='"+Colors.green+"'>PM</font><font color='"+Colors.white+"'>"+label+"</font></u>"
+        return "<u><font color='"+Colors.green+"'>PM</font><font color='"+Colors.green+"'>"+label+"</font></u>"
             +(type==="PM10"?"&nbsp;":"")+"<font color='"+Colors.white+"'>&nbsp;&nbsp;//&nbsp;&nbsp;</font>"
             +telemetryText(readingText(value,1,""))+(value===null||value===undefined?"":" "+concentrationUnitMarkup());
     }

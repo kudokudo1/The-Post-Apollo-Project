@@ -4,7 +4,6 @@ import Quickshell.Wayland
 import Quickshell.Bluetooth as Blue
 import "../components"
 import "../modules/NetworkReadPolicy.js" as ReadPolicy
-import "WidgetPositionPolicy.js" as Position
 
 // Canonical Network window. All Wi-Fi/Ethernet observations and network
 // actions belong to the existing dock; this is their visible instrument.
@@ -84,8 +83,8 @@ PanelWindow {
         widgetId:"network";geometryStore:root.geometryStore;outputScreen:root.screen;open:root.menuOpen
         footprint:({width:root.implicitWidth,height:root.implicitHeight})
         usableArea:root.screen?({x:0,y:0,width:root.screen.width,height:root.availableHeight}):null
-        readonly property var dockDefault:Position.topDockOrigin(usableArea,footprint,root.launcherFace,root.sameLauncherOutput)
-        defaultOrigin:dockDefault.ok?Qt.point(dockDefault.x,dockDefault.y):Qt.point(0,0)
+        useDockAnchor:true;launcherOutput:root.launcherOutput;launcherFace:root.launcherFace
+        defaultOrigin:Qt.point(Math.max(0,(root.screen?.width??1920)-root.implicitWidth-12),0)
         allowedLevels:["fixed"];storedLevel:"fixed";restoreLevel:level=>level==="fixed"
     }
     anchors{top:true;right:true}

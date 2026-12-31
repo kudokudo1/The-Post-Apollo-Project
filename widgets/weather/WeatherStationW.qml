@@ -225,6 +225,9 @@ PanelWindow {
 
     property bool menuOpen: false
     property var geometryStore:null
+    property var launcherOutput:null
+    property rect launcherFace:Qt.rect(0,0,0,0)
+    readonly property real respectedDockTop:screen&&launcherOutput&&screen.name===launcherOutput.name?Math.max(0,usbCPatchTopReservation):0
     readonly property alias placementOwner:placement
     // Resize the existing layer only. Full alone releases the right reserve
     // and suppresses the shell dock; regular percentages use regular limits.
@@ -259,7 +262,7 @@ PanelWindow {
     readonly property int socketLeftGutter: rcaLeftRails || hdmiLeftFits ? 48 : 8
     readonly property int frameWidth: Math.max(1,
         Math.min(chassisFrame.width, viewportWidth - chassisRightMargin - socketLeftGutter - rcaRightGutter))
-    readonly property int frameHeight: chassisFrame.height
+    readonly property int frameHeight: chassisLevel==="fullscreen"?chassisFrame.height:Math.max(1,Math.min(chassisFrame.height,viewportHeight-respectedDockTop-chassisTopInset-chassisBottomGap))
     property bool patchPlugUnseated: false
     property real jackVisualScale: JackDimensions.normalScale
     function projectAnalogPort(socket,x,y) {
@@ -771,15 +774,16 @@ PanelWindow {
         movable:weatherStation.chassisLevel!=="fullscreen"&&!weatherStation.contextTerminalRequested&&terminalView.terminalState==="IDLE"
         retainPlacement:weatherStation.chassisLevel!=="fullscreen"
         footprint:({width:weatherStation.implicitWidth,height:weatherStation.implicitHeight})
-        usableArea:weatherStation.screen?({x:0,y:0,width:weatherStation.viewportWidth,height:weatherStation.viewportHeight}):null
+        usableArea:weatherStation.screen?({x:0,y:0,width:weatherStation.viewportWidth,height:Math.max(1,weatherStation.viewportHeight-(weatherStation.chassisLevel==="fullscreen"?0:weatherStation.respectedDockTop))}):null
+        useDockAnchor:weatherStation.chassisLevel!=="fullscreen";launcherOutput:weatherStation.launcherOutput;launcherFace:weatherStation.launcherFace
         defaultOrigin:Qt.point(weatherStation.viewportWidth-weatherStation.implicitWidth-weatherStation.chassisRightMargin,weatherStation.chassisTopInset)
         allowedLevels:ChassisSize.levels;storedLevel:weatherStation.customSizeTick<0?weatherStation.chassisLevel:""
         restoreLevel:level=>{weatherStation.chassisLevel=level;weatherStation.customSizeTick=-1;return true;}
     }
     margins {
-        top: placement.custom?placement.top:chassisTopInset
+        top: placement.top
         bottom: 0
-        right: placement.custom?Math.max(0,viewportWidth-implicitWidth-placement.left):chassisRightMargin
+        right: Math.max(0,viewportWidth-implicitWidth-placement.left)
         left: 0
     }
 

@@ -44,6 +44,9 @@ PanelWindow {
 
     property bool menuOpen: false
     property var geometryStore:null
+    property var launcherOutput:null
+    property rect launcherFace:Qt.rect(0,0,0,0)
+    readonly property real respectedDockTop:screen&&launcherOutput&&screen.name===launcherOutput.name?Math.max(0,usbCPatchTopReservation):0
     readonly property alias placementOwner:placement
     property bool keyboardActive: true
     property bool relationshipFocusModeActive: false
@@ -72,7 +75,7 @@ PanelWindow {
     readonly property int frameHeight: Math.min(
         resizeFrame.height,
         Math.max(1, (screen ? screen.height : 1440)
-                 - frameTopInset - glowGutter))
+                 - respectedDockTop - frameTopInset - glowGutter))
     readonly property var managedSizeIds: ["compact", "expanded", "tall", "large"]
     function requestWindowSize(level) {
         const index = managedSizeIds.indexOf(level);
@@ -2288,7 +2291,8 @@ PanelWindow {
         widgetId:"time";geometryStore:timew.geometryStore;outputScreen:timew.screen;open:timew.menuOpen
         movable:true
         footprint:({width:timew.implicitWidth,height:timew.implicitHeight})
-        usableArea:timew.screen?({x:0,y:0,width:timew.screen.width,height:timew.screen.height}):null
+        usableArea:timew.screen?({x:0,y:0,width:timew.screen.width,height:Math.max(1,timew.screen.height-timew.respectedDockTop)}):null
+        useDockAnchor:true;launcherOutput:timew.launcherOutput;launcherFace:timew.launcherFace
         defaultOrigin:Qt.point((timew.screen?.width??2560)-timew.implicitWidth-13,0)
         allowedLevels:timew.managedSizeIds
         storedLevel:timew.managedSizeIds[CustomSize.stops.indexOf(timew.resizeTick)]||""
@@ -2296,7 +2300,7 @@ PanelWindow {
     }
     margins {
         top: placement.top
-        right: placement.custom?Math.max(0,(screen?.width??0)-implicitWidth-placement.left):13
+        right: Math.max(0,(screen?.width??2560)-implicitWidth-placement.left)
     }
     mask: Region {
         x: timew.glowGutter

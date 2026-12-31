@@ -1146,10 +1146,10 @@ Singleton {
             "liveKey": notification.liveKey || "",
 
             // Searchable event snapshot
-            "metrics": notification.metrics || {},
+            "metrics": recordMap(notification.metrics),
 
             // Actions / subsystem information
-            "context": notification.context || {},
+            "context": recordMap(notification.context),
             "actions": notification.actions || [],
 
             // Runtime-only popup lifetime
@@ -1344,8 +1344,13 @@ Singleton {
     // ===== UPDATE ===============================================
 
     function replaceModelEntry(model, index, entry) {
-        for (const key in entry)
-            model.setProperty(index, key, entry[key]);
+        for (const key in entry) {
+            // Qt's setProperty() treats a JS map as a List role on this
+            // static model even when the incoming map is otherwise valid.
+            if(key==="metrics"||key==="context")
+                model.set(index,{[key]:recordMap(entry[key])});
+            else model.setProperty(index, key, entry[key]);
+        }
     }
 
     function indexOfNotification(model, notificationId) {
@@ -1370,6 +1375,8 @@ Singleton {
                 model.setProperty(index,key,GroupMedia.normalize(changes[key],(changes.context||model.get(index).context)?.notificationScope));
             else if(key==="attachmentPreviewJson")
                 model.setProperty(index,key,AttachmentPreview.normalize(changes[key],changes.category||model.get(index).category));
+            else if(key==="metrics"||key==="context")
+                model.set(index,{[key]:recordMap(changes[key])});
             else model.setProperty(index,key,changes[key]);
         }
         if(changes.category!==undefined&&String(changes.category).toLowerCase()!=="im.received"
@@ -1509,6 +1516,16 @@ Singleton {
         return String(value);
     }
 
+    // Static ListModel roles retain the type established by their first
+    // assignment. Legacy files can contain [] for absent metrics/context;
+    // never let that turn these map roles into a nested ListModel. Preserve
+    // nested arrays/maps inside a valid structured record.
+    function recordMap(value) {
+        const plain = toPlainValue(value);
+        return plain && typeof plain==="object" && !Array.isArray(plain)
+            ? plain : {};
+    }
+
     function historySnapshot(notification) {
         const iconRole=SemanticIcon.roleFor(notification),internalIcon=SemanticIcon.internalRole(iconRole);
         return {
@@ -1563,10 +1580,10 @@ Singleton {
             "liveKey": String(notification.liveKey || ""),
 
             // Structured searchable data
-            "metrics": toPlainValue(notification.metrics) || {},
+            "metrics": recordMap(notification.metrics),
 
             // Actions / subsystem information
-            "context": toPlainValue(notification.context) || {},
+            "context": recordMap(notification.context),
             "actions": toPlainValue(notification.actions) || []
         };
     }

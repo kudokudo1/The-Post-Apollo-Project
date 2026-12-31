@@ -31,8 +31,8 @@ assert "wrapMode: Text.Wrap" in HUB
 assert "elide: Text.ElideNone" in HUB
 assert 'function reportNumber(value, digits, suffix)' in HUB
 assert 'function reportObserved(raw)' in HUB
-assert 'metrics: toPlainValue(notification.metrics) || {}' not in BASE or '"metrics": toPlainValue(notification.metrics) || {}' in BASE
-assert '"context": toPlainValue(notification.context) || {}' in BASE
+assert '"metrics": recordMap(notification.metrics)' in BASE
+assert '"context": recordMap(notification.context)' in BASE
 for field in ('kp', 'solarWindKmS', 'magneticBtNt', 'magneticBzNt', 'solarFluxSfu'):
     assert field in SOLAR and f'm.{field}' in HUB
 for field in ('temperatureF','feelsLikeF','humidityPercent','windMph',

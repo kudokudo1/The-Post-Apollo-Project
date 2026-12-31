@@ -134,7 +134,13 @@ DockButton {
         ? (networkInternetHealthProducer.reachabilityState || {}).stable || "unknown"
         : "NO_VERIFIED_LINK"
 
-    contentGlowEnabled: false
+    // Preserve the historical source-local idle treatment, but energized
+    // states use the same single sampled cluster as the neighboring CPU.
+    // No duplicate local layer may obscure the active shared halo.
+    contentGlowEnabled: energized && sourceLocalGlowAvailable
+    contentGlowSource: root
+    trackArtworkGlowLocally: true
+    readonly property bool idleLocalGlow: sourceLocalGlowAvailable && !energized
 
     // Modulate shadow COLOR alpha; the source layer never changes opacity.
     readonly property color sampledGlowColor: Qt.rgba(
@@ -555,7 +561,7 @@ DockButton {
                         color: networkDock.open ? networkDock.foregroundColor : root.ethernetConnected ? Colors.cyan : Colors.white
                         opacity: root.ethernetConnected ? 1 : .38
 
-                        layer.enabled: networkDock.sourceLocalGlowAvailable
+                        layer.enabled: networkDock.idleLocalGlow
 
                         layer.effect: DropShadow {
                             horizontalOffset: 0
@@ -582,7 +588,7 @@ DockButton {
             }
 
             // Historical, layout-local effect; no detached copies to ghost.
-            layer.enabled: networkDock.sourceLocalGlowAvailable
+            layer.enabled: networkDock.idleLocalGlow
             layer.effect: DropShadow {
                 // Qt provides this layer effect's source and geometry.
                 horizontalOffset: 0
@@ -615,7 +621,7 @@ DockButton {
                 color: networkDock.open ? networkDock.foregroundColor : Colors.white
 
                 // Structural punctuation glows in its existing text slot.
-                layer.enabled: networkDock.sourceLocalGlowAvailable
+                layer.enabled: networkDock.idleLocalGlow
                 layer.effect: DropShadow {
                     horizontalOffset: 0
                     verticalOffset: 0
@@ -644,7 +650,7 @@ DockButton {
 
                 elide: Text.ElideNone
 
-                layer.enabled: networkDock.sourceLocalGlowAvailable
+                layer.enabled: networkDock.idleLocalGlow
 
                 layer.effect: DropShadow {
                     horizontalOffset: 0
@@ -667,7 +673,7 @@ DockButton {
                 color: networkDock.open ? networkDock.foregroundColor : Colors.white
 
                 // Structural punctuation glows in its existing text slot.
-                layer.enabled: networkDock.sourceLocalGlowAvailable
+                layer.enabled: networkDock.idleLocalGlow
                 layer.effect: DropShadow {
                     horizontalOffset: 0
                     verticalOffset: 0
@@ -711,7 +717,7 @@ DockButton {
                     // Center the actual text inside the column.
                     horizontalAlignment: Text.AlignHCenter
 
-                    layer.enabled: networkDock.sourceLocalGlowAvailable
+                    layer.enabled: networkDock.idleLocalGlow
 
                     layer.effect: DropShadow {
                         horizontalOffset: 0
@@ -741,7 +747,7 @@ DockButton {
                     // Center the actual text inside the column.
                     horizontalAlignment: Text.AlignHCenter
 
-                    layer.enabled: networkDock.sourceLocalGlowAvailable
+                    layer.enabled: networkDock.idleLocalGlow
 
                     layer.effect: DropShadow {
                         horizontalOffset: 0

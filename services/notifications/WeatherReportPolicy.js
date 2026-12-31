@@ -67,7 +67,7 @@ function forecastRows(weather,nowMs) {
         if(!Number.isFinite(epoch)||new Date(epoch).toISOString().slice(0,10)!==item.date||item.date+time<=prior)continue;
         const temp=numberInRange(item.tempF,-120,140),code=numberInRange(item.weatherCode,100,399);
         if(temp===null&&!Number.isInteger(code))continue;
-        prior=item.date+time;rows.push({date:item.date,time:time,sourceTime:clock,temperatureF:temp,weatherCode:Number.isInteger(code)?code:null,cloudCover:numberInRange(item.cloudCover,0,100),uvIndex:numberInRange(item.uvIndex,0,20)});
+        prior=item.date+time;rows.push({date:item.date,time:time,sourceTime:clock,condition:typeof item.condition==="string"?item.condition.replace(/[\x00-\x1f\x7f]/g," ").slice(0,80):"",temperatureF:temp,weatherCode:Number.isInteger(code)?code:null,cloudCover:numberInRange(item.cloudCover,0,100),uvIndex:numberInRange(item.uvIndex,0,20)});
     }
     return rows;
 }

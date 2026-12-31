@@ -63,7 +63,7 @@ Column {
     function change(){touched=true;confirmed=false;notice=""}
     function chooseMethod(v){if(v===method)return;cancelPicker();method=v;inner="";ca.text="";cert.text="";key.text="";pac.text="";clearSecrets();change()}
     function request(){
-        if(!ready||otherDraftDirty||!dirty)return null;
+        if(!ready||otherDraftDirty||!dirty||choosingFile)return null;
         if(!wanted){
             if(!originalEnabled)return null;
             let d={enabled:false,confirmDisable:true};

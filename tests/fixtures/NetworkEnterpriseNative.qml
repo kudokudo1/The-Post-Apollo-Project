@@ -54,7 +54,19 @@ ShellRoot{
         if(h.stage===11){if(!h.check(h.click(get("networkEnterpriseReplacementCombo")),"replacement choice"))return;h.stage++;return;}
         if(h.stage===12){const n=h.option("networkEnterpriseReplacementCombo",2);if(!n)return;if(!h.check(h.click(n)&&editor.replacement==="owe","explicit OWE replacement"))return;h.reveal(save);h.stage++;return;}
         if(h.stage===13){if(!h.check(h.click(save)&&editor.confirmed&&h.saves===1,"disable review"))return;h.stage++;return;}
-        if(h.stage===14){if(!h.check(h.click(save)&&h.saves===2&&h.lastDraft.confirmDisable&&h.lastDraft.replacementSecurity==="owe"&&!h.lastDraft.enabled,"exact disable receipt"))return;console.info("NETWORK_ENTERPRISE_NATIVE_PASS");Qt.quit()}
+        if(h.stage===14){if(!h.check(h.click(save)&&h.saves===2&&h.lastDraft.confirmDisable&&h.lastDraft.replacementSecurity==="owe"&&!h.lastDraft.enabled,"exact disable receipt"))return;h.reveal(master);h.stage++;return;}
+        if(h.stage===15){if(editor.originalEnabled)return;if(!h.check(h.click(master),"enable new method draft"))return;h.stage++;return;}
+        if(h.stage===16){if(!h.check(h.click(combo),"TLS auth dropdown"))return;h.stage++;return;}
+        if(h.stage===17){const n=h.option("networkEnterpriseMethodCombo",1);if(!n)return;if(!h.check(h.click(n)&&editor.method==="tls"&&!pass&&!!get("networkEnterprisePrivateKeyInput")&&!!get("networkEnterpriseCaInput"),"TLS conditional controls, no plaintext password field"))return;h.reveal(get("networkEnterpriseCaChoose"));h.stage++;return;}
+        if(h.stage===18){if(!h.check(h.click(get("networkEnterpriseCaChoose"))&&editor.choosingFile&&h.saves===2,"real explicit local CA chooser"))return;h.stage++;return;}
+        if(h.stage===19){if(editor.choosingFile)return;const ca=get("networkEnterpriseCaInput");if(!h.check(ca.text.endsWith("/synthetic-ca.pem")&&h.saves===2&&!save.interactive,"selected local path draft only"))return;h.reveal(get("networkEnterpriseCaChoose"));h.stage++;return;}
+        if(h.stage===20){if(!h.check(h.click(get("networkEnterpriseCaChoose"))&&editor.choosingFile,"second explicit chooser"))return;h.stage++;return;}
+        if(h.stage===21){if(editor.choosingFile)return;if(!h.check(get("networkEnterpriseCaInput").text.endsWith("/synthetic-ca.pem")&&editor.notice.includes("CANCELLED")&&h.saves===2,"cancel retains selected path"))return;h.reveal(combo);h.stage++;return;}
+        if(h.stage===22){if(!h.check(h.click(combo),"PEAP auth dropdown"))return;h.stage++;return;}
+        if(h.stage===23){const n=h.option("networkEnterpriseMethodCombo",5);if(!n)return;if(!h.check(h.click(n)&&editor.method==="peap"&&!!get("networkEnterpriseInnerCombo")&&!get("networkEnterprisePrivateKeyInput"),"PEAP actual inner control, no TLS client-key field"))return;h.reveal(get("networkEnterpriseInnerCombo"));h.stage++;return;}
+        if(h.stage===24){if(!h.check(h.click(get("networkEnterpriseInnerCombo")),"inner dropdown"))return;h.stage++;return;}
+        if(h.stage===25){const n=h.option("networkEnterpriseInnerCombo",1);if(!n)return;if(!h.check(h.click(n)&&editor.inner==="auth:mschapv2"&&h.saves===2,"actual inner selection without auto write"))return;console.info("NETWORK_ENTERPRISE_NATIVE_PASS");Qt.quit()}
+
     }}
 }
 

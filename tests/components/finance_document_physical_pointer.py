@@ -145,6 +145,10 @@ for _ in range(900):
                 send(5,3,u(millis(),0,(row["delta"]*256)&0xffffffff));send(5,4);time.sleep(.12)
         elif row["kind"]=="move":
             motion(row["x"],row["y"])
+        elif row["kind"]=="plain-key":
+            assert os.environ.get("PA_RED_PHYSICAL_KEYBOARD") == "1"
+            assert row["key"] == 30  # synthetic popup reply test, one Latin A
+            send(8,1,u(millis(),row["key"],1));time.sleep(.12);send(8,1,u(millis(),row["key"],0))
         elif row["kind"]=="key":
             assert os.environ.get("PA_RED_PHYSICAL_KEYBOARD") == "1"
             assert row["key"] in (30,46);ctrl(row["key"])

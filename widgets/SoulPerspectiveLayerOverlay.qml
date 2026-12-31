@@ -37,7 +37,7 @@ Item {
             const c=getContext("2d");c.reset();c.clearRect(0,0,width,height);const g=root.geometry;if(!g)return;
             function paths(segments,color,weight){c.strokeStyle=color;c.lineWidth=weight;c.beginPath();for(const s of segments){c.moveTo(s[0][0]*root.zoom-root.offsetX,s[0][1]*root.zoom-root.offsetY);c.lineTo(s[1][0]*root.zoom-root.offsetX,s[1][1]*root.zoom-root.offsetY);}c.stroke();}
             paths(g.ground,Qt.rgba(Colors.cyan.r,Colors.cyan.g,Colors.cyan.b,.27),1);
-            if(root.stageVisible&&g.contact.length===4){c.fillStyle="rgba(130,130,130,0.32)";c.beginPath();for(let i=0;i<g.contact.length;i++){const p=g.contact[i];if(!i)c.moveTo(p[0]*root.zoom-root.offsetX,p[1]*root.zoom-root.offsetY);else c.lineTo(p[0]*root.zoom-root.offsetX,p[1]*root.zoom-root.offsetY);}c.closePath();c.fill();}
+            if(root.stageVisible&&g.contact.length>=3){c.fillStyle="rgba(130,130,130,0.32)";c.beginPath();for(let i=0;i<g.contact.length;i++){const p=g.contact[i];if(!i)c.moveTo(p[0]*root.zoom-root.offsetX,p[1]*root.zoom-root.offsetY);else c.lineTo(p[0]*root.zoom-root.offsetX,p[1]*root.zoom-root.offsetY);}c.closePath();c.fill();}
             paths(g.edges,Colors.omnitrix,1.5);
             if(root.showAxes&&root.selected){const colors=[Colors.red,Colors.green,Colors.blue];for(let i=0;i<g.axes.length;i++){const a=g.axes[i];paths([a.segment],colors[["X","Y","Z"].indexOf(a.label)],2);const p=a.segment[1];c.fillStyle=colors[["X","Y","Z"].indexOf(a.label)];c.font="12px sans-serif";c.fillText(a.label,p[0]*root.zoom-root.offsetX+3,p[1]*root.zoom-root.offsetY-3);}}
 

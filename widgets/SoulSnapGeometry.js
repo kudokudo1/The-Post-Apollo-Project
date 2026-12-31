@@ -244,6 +244,9 @@ function projectedSegment(camera,a,b,rect){
     return hi>lo?[pointOn(o,d,lo),pointOn(o,d,hi)]:null;
 }
 function perspectiveAxes(rig){
+    // Classic layer snap may provide an actual orthonormal object-local
+    // basis. Advanced XYZ rigs retain their original world-axis controls.
+    if(Array.isArray(rig.localAxes)&&rig.localAxes.length>=2&&rig.localAxes.length<=3&&rig.localAxes.every(a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite)&&Math.abs(Math.hypot(...a)-1)<1e-6))return rig.localAxes;
     const axes=[];
     if(rig.xy||rig.xz)axes.push([1,0,0]);
     if(rig.xy||rig.yz)axes.push([0,1,0]);

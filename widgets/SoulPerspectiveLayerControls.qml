@@ -58,6 +58,12 @@ Item {
                 model:root.selectedLayer?.perspective3d?.role==="stage"?[]:[{key:"x",caption:"X POSITION"},{key:"y",caption:"Y POSITION"},{key:"z",caption:"Z POSITION"}]
                 Field{required property var modelData;record:root.selectedLayer;key:modelData.key;caption:modelData.caption;minimum:-1000;maximum:1000;editable:root.targetEditable}
             }
+            GohuText{width:parent.width;height:15;visible:root.selectedLayer?.perspective3d?.role!=="stage";text:"OBJECT ROTATION (°)";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
+            Repeater{
+                model:root.selectedLayer?.perspective3d?.role==="stage"?[]:[{key:"rotationX",caption:"ROTATE X"},{key:"rotationY",caption:"ROTATE Y"},{key:"rotationZ",caption:"ROTATE Z"}]
+                Field{required property var modelData;record:root.selectedLayer;key:modelData.key;caption:modelData.caption;minimum:-180;maximum:180;editable:root.targetEditable}
+            }
+            ModeButton{objectName:"soulPerspectiveUseSnapTarget";width:parent.width;height:24;textOnly:true;bordered:true;labelText:selected?"CLASSIC SNAP TARGET":"USE AS SNAP TARGET";selected:root.doc.selectedBoard?.classicPerspectiveTargetId===root.selectedLayer?.id;enabled:root.active;onTriggered:{if(root.doc.setClassicPerspectiveTarget(root.selectedLayer.id))root.viewport.selectSnapMode(11)}}
             GohuText{width:parent.width;height:15;visible:root.selectedLayer?.perspective3d?.role!=="box";text:"PLANE-LOCAL DIVISIONS";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
             Repeater {
                 model:root.selectedLayer?.perspective3d?.role==="box"?[]:[{key:"divX",caption:"X SIDE"},{key:"divZ",caption:"Y SIDE"}]

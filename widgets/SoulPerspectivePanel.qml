@@ -49,6 +49,17 @@ Item {
                     enabled:panel.editable&&panel.viewport.doc.isPerspectiveLayer(panel.viewport.doc.selectedLayer(panel.viewport.doc.selectedBoard))
                     onTriggered:{if(panel.viewport.beginPerspectiveEdit(panel.viewport.doc.selectedLayer(panel.viewport.doc.selectedBoard).id))panel.closeRequested()}
                 }
+                GohuText{width:parent.width;height:16;text:"CLASSIC OBJECT SNAP TARGET";color:Colors.yellow;font.pixelSize:10}
+                SoulCanvasCombo{
+                    id:classicTarget;objectName:"soulPerspectiveClassicTarget";width:parent.width;height:24;implicitWidth:140
+                    readonly property var choices:panel.viewport.doc.classicPerspectiveTargetChoices(panel.viewport.doc.selectedBoard)
+                    model:["Automatic","None"].concat(choices.map(l=>l.name))
+                    currentIndex:panel.viewport.doc.selectedBoard?.classicPerspectiveTargetId===undefined?0:panel.viewport.doc.selectedBoard.classicPerspectiveTargetId===""?1:Math.max(1,choices.findIndex(l=>l.id===panel.viewport.doc.selectedBoard.classicPerspectiveTargetId)+2)
+                    enabled:panel.editable
+                    Accessible.name:"Select classic perspective object to snap to"
+                    onActivated:index=>{const id=index===0?"auto":index===1?"":choices[index-2]?.id;if(id!==undefined&&panel.viewport.doc.setClassicPerspectiveTarget(id))panel.viewport.selectSnapMode(11)}
+                }
+                GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:9;color:Colors.cyan;text:panel.viewport.doc.classicPerspectiveTarget()?.name??"NO VISIBLE SNAP TARGET"}
                 SoulSettingsModeButton {
                     objectName:"soulPerspectiveAdd";width:parent.width;height:26;textOnly:true;labelText:"ADD ADVANCED 3D GRID"
                     enabled:panel.editable&&panel.rigs.rigs.length<8;opacity:enabled?1:.4

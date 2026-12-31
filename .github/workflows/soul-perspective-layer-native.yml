@@ -14,6 +14,7 @@ on:
       - 'tests/components/test_soul_perspective_layer.cjs'
       - 'tests/fixtures/SoulPerspectiveLayerNative.qml'
       - 'tests/fixtures/SoulPerspectiveEditorNative.qml'
+      - 'tests/fixtures/SoulPerspectiveRotationNative.qml'
       - 'tests/fixtures/SoulPerspectiveModesNative.qml'
       - 'tests/fixtures/SoulCameraToolNative.qml'
       - 'tests/camera/test_camera_glyph_contract.py'
@@ -87,3 +88,20 @@ jobs:
             env SOUL_SNAP_PHASE="$phase" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/camera-data" XDG_CONFIG_HOME="$work/camera-config" XDG_CACHE_HOME="$work/camera-cache" XDG_STATE_HOME="$work/camera-state" PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/camera-$phase"
             grep -q "SOUL_PERSPECTIVE3D_PASS camera $phase" "$work/camera-$phase"
           done
+
+          mkdir -p "$work/rotation-data" "$work/rotation-config" "$work/rotation-cache" "$work/rotation-state"
+          cp tests/fixtures/SoulPerspectiveRotationNative.qml "$fixture"
+          for phase in write read; do
+            env SOUL_SNAP_PHASE="$phase" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/rotation-data" XDG_CONFIG_HOME="$work/rotation-config" XDG_CACHE_HOME="$work/rotation-cache" XDG_STATE_HOME="$work/rotation-state" PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/rotation-$phase"
+            grep -q "SOUL_PERSPECTIVE3D_PASS rotation $phase" "$work/rotation-$phase"
+          done
+          python3 -B - "$work/out" <<'PYTEST'
+          from pathlib import Path
+          from PIL import Image,ImageChops
+          import sys
+          root=Path(sys.argv[1])
+          a=Image.open(root/"plane-before.png").convert("RGBA")
+          b=Image.open(root/"plane-tilted.png").convert("RGBA")
+          assert a.size==b.size and ImageChops.difference(a.getchannel("A"),b.getchannel("A")).getbbox(), "rotated plane actual projected raster differs"
+          assert sum(p[3]>0 for p in b.getdata())>30
+          PYTEST

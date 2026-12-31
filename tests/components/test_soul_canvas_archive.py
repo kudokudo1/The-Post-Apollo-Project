@@ -137,6 +137,12 @@ class CanvasArchiveTest(unittest.TestCase):
             doc=dict(version=1,name="Perspective",x=20,y=30,size=120,worldWidth=960,worldHeight=720,camera=dict(x=0,y=0,zoom=1),content=[],layers=[stage,box,plane],selectedLayerId="layer-2",nextLayerId=4)
             entry=call(dict(operation="save",source=None,document=doc))["entry"]
             self.assertEqual(call(dict(operation="open",ref=entry["ref"]))["entry"]["document"],doc)
+            rotated=dict(plane,perspective3d=dict(plane["perspective3d"],rotationX=35.5,rotationY=24,rotationZ=0))
+            explicit=dict(doc,layers=[stage,box,rotated],classicPerspectiveTargetId="layer-3")
+            ref=call(dict(operation="save",source=None,document=explicit))["entry"]["ref"]
+            self.assertEqual(call(dict(operation="open",ref=ref))["entry"]["document"],explicit)
+            for bad in (dict(explicit,classicPerspectiveTargetId="layer-99"),dict(explicit,layers=[stage,box,dict(plane,perspective3d=dict(plane["perspective3d"],rotationX=35))]),dict(explicit,layers=[stage,box,dict(rotated,perspective3d=dict(rotated["perspective3d"],rotationZ=181))])):
+                self.assertFalse(call(dict(operation="save",source=None,document=bad))["ok"])
             for ls in ([box],[box,plane],[stage,box,dict(plane,perspective3d=dict(plane["perspective3d"],stageId="layer-2"))],[stage,dict(box,perspective3d=dict(box["perspective3d"],stageId="layer-2"))],[dict(stage,perspective3d=dict(stage["perspective3d"],divX=65)),box],[stage,dict(box,protectAlpha=True)],[stage,dict(box,perspective3d=dict(box["perspective3d"],width=0))]):
                 self.assertFalse(call(dict(operation="save",source=None,document=dict(doc,layers=ls)))["ok"])
 

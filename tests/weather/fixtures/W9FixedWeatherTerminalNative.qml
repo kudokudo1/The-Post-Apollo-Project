@@ -18,6 +18,20 @@ ShellRoot {
             const d=view.dayCardsRepeater.itemAt(k),h=view.hourRepeater.itemAt(k*2);
             if(!d||!h||Math.abs(d.mapToItem(view,0,0).x-h.mapToItem(view,0,0).x)>.1)return false;
         }
+        for(let k=0;k<6;k++){
+            const h=view.hourRepeater.itemAt(k),rain=h.rainMeter,humidity=h.humidityMeter;
+            const expected=k!==3;
+            if(!humidity||humidity.visible!==expected||String(rain.fillColor)!=="#5b5fd4"||String(humidity.fillColor)!=="#ed981a")return false;
+            if(expected&&(Math.abs(humidity.normalizedFraction-[0,.66,1,0,.45,.75][k])>.001
+                ||humidity.mapToItem(h,0,0).y<rain.mapToItem(h,0,rain.height).y-.1
+                ||h.height-humidity.mapToItem(h,0,humidity.height).y<5)){console.info("FORECAST_PAIR_GEOMETRY",k,humidity.normalizedFraction,humidity.mapToItem(h,0,0).y,rain.mapToItem(h,0,rain.height).y,h.height-humidity.mapToItem(h,0,humidity.height).y);return false;}
+            if(h.height-h.chanceItem.mapToItem(h,0,h.chanceItem.height).y<2){console.info("FORECAST_BOTTOM_GAP",k,h.height-h.chanceItem.mapToItem(h,0,h.chanceItem.height).y);return false;}
+        }
+        const meters=view.currentItem.weatherMeters,inks=["#9ece6a","#ed981a","#9ece6a"];
+        for(let k=0;k<3;k++){
+            const m=meters.itemAt(k).meter;
+            if(String(m.fillColor)!==inks[k]||String(m.glowColor)!==(k===2?"#00f782":"#00000000"))return false;
+        }
         const d=view.dayCardsRepeater.itemAt(0),h0=view.hourRepeater.itemAt(0),h1=view.hourRepeater.itemAt(1);
         return Math.abs(d.width-(h1.mapToItem(view,h1.width,0).x-h0.mapToItem(view,0,0).x))<.1;
     }
@@ -56,17 +70,17 @@ ShellRoot {
         property int airQualityUtcOffsetMinutes: -300
         property var hourlyForecast: [
             {timeLabel:"10 PM",date:"2026-11-10",time:"22:00",
-             tempF:55,condition:"Clear",weatherCode:0,chanceRain:5},
+             tempF:55,condition:"Clear",weatherCode:0,chanceRain:5,humidity:0},
             {timeLabel:"01 AM",date:"2026-11-11",time:"01:00",
-             tempF:54,condition:"Clear",weatherCode:0,chanceRain:5},
+             tempF:54,condition:"Clear",weatherCode:0,chanceRain:5,humidity:66},
             {timeLabel:"04 AM",date:"2026-11-11",time:"04:00",
-             tempF:52,condition:"Cloudy",weatherCode:2,chanceRain:8},
+             tempF:52,condition:"Cloudy",weatherCode:2,chanceRain:8,humidity:100},
             {timeLabel:"07 AM",date:"2026-11-11",time:"07:00",
-             tempF:51,condition:"Cloudy",weatherCode:3,chanceRain:12},
+             tempF:51,condition:"Cloudy",weatherCode:3,chanceRain:12,humidity:-1},
             {timeLabel:"10 AM",date:"2026-11-11",time:"10:00",
-             tempF:49,condition:"Rain",weatherCode:61,chanceRain:50},
+             tempF:49,condition:"Rain",weatherCode:61,chanceRain:50,humidity:45},
             {timeLabel:"01 PM",date:"2026-11-11",time:"13:00",
-             tempF:48,condition:"Rain",weatherCode:61,chanceRain:60}
+             tempF:48,condition:"Rain",weatherCode:61,chanceRain:60,humidity:75}
         ]
         property var dailyForecast: [
             {date:"2026-11-10",maxTempF:64,minTempF:45,

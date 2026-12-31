@@ -952,6 +952,7 @@ Rectangle {
 
                 SecondaryText {
                     text: "AIR QUALITY"
+                    color:Colors.green
                     font.pixelSize: 11
                 }
 
@@ -964,7 +965,7 @@ Rectangle {
                 GohuText {
                     text: sky.aqiReady ? weatherService.aqiLabel : "OFFLINE"
                     font.pixelSize: 10
-                    color: Colors.white
+                    color: sky.aqiReady?sky.iconColor(WeatherDockPolicy.aqiStatusColor(weatherService.aqi)):Colors.white
                 }
 
                 WeatherDataMeter {
@@ -974,7 +975,7 @@ Rectangle {
                     borderColor: sky.meterBorderColor
 
                     fraction: sky.aqiMeter
-                    fillColor: sky.meterFillColor
+                    fillColor: Colors.green
                 }
             }
 
@@ -984,6 +985,7 @@ Rectangle {
 
                 SecondaryText {
                     text: "HUMIDITY"
+                    color:Colors.orange
                     font.pixelSize: 11
                 }
 
@@ -1022,8 +1024,10 @@ Rectangle {
                     spacing: 6
 
                     SecondaryText {
+                        id:windHeading
                         text: "WIND"
-                        font.pixelSize: 11
+                        font.pixelSize: 11;color:Colors.green
+                        PrismTextGlow{labelItem:windHeading;solidColorEnabled:true;solidColor:Colors.omnitrix;z:-1}
                     }
 
                     GohuText {
@@ -1042,7 +1046,8 @@ Rectangle {
                         borderColor: sky.meterBorderColor
 
                         fraction: sky.windMeter
-                        fillColor: sky.meterFillColor
+                        fillColor: Colors.green
+                        glowColor:Colors.omnitrix
                     }
                 }
             }

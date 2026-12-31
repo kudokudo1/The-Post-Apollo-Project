@@ -36,3 +36,16 @@ for filename,(h0,h1,d0,d1) in CASES.items():
         days=[line(im,i,d0,d1,magenta) for i in (2,4)]
         assert all(abs(days[j]-hours[(j+1)*2-1])<=3 for j in range(2)), (filename,hours,days)
         print(filename, "hours",hours,"days",days,"PASS")
+
+# Current compact Station uses the exact palette for measurement faces and
+# the actual two translucent Omnitrix outer-halo bands, never the icon tint.
+with Image.open("/tmp/weather-w14-compact-preview.png") as image:
+    im=image.convert("RGB")
+    current=im.crop((500,130,875,260))
+    pixels=list(current.getdata())
+    assert pixels.count((158,206,106))>100,"green wind/AQI face"
+    assert pixels.count((237,152,26))>100,"orange humidity face"
+    assert pixels.count((22,54,54))>40 and pixels.count((24,29,45))>40,"visible Omnitrix meter halo"
+    forecast=list(im.crop((0,295,880,440)).getdata())
+    assert forecast.count((91,95,212))>30 and forecast.count((237,152,26))>30,"blue rain and orange humidity faces"
+    print("Station actual color/glow/forecast meter pixels PASS")

@@ -727,7 +727,7 @@ for (const spec of meterSpecs) {
     );
     assert.ok(
         spec.source.split(fillBinding).length - 1 >=
-            Object.keys(spec.meters).length,
+            Object.keys(spec.meters).length-(spec.objectName==="sky"?2:0),
         spec.objectName + " meter fill identity"
     );
 }
@@ -748,10 +748,12 @@ assert.ok(
     "all SKY meter exteriors use cyan"
 );
 assert.ok(
-    skySource.split("fillColor: sky.meterFillColor").length - 1 >= 8,
-    "all SKY meter interiors use orange"
+    skySource.split("fillColor: sky.meterFillColor").length - 1 >= 6,
+    "unmodified SKY meters retain orange"
 );
 
+assert.match(skySource,/fraction: sky.aqiMeter\s+fillColor: Colors.green/);
+assert.match(skySource,/fraction: sky.windMeter\s+fillColor: Colors.green\s+glowColor:Colors.omnitrix/);
 // Fields without a defensible intrinsic/provider scale stay numeric for now.
 // Do not invent pressure, visibility, precipitation, dust, pollen, or sample-time meters.
 for (const forbidden of [

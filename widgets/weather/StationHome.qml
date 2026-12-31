@@ -1740,7 +1740,7 @@ Rectangle {
                     ? weatherService.humidity + "%"
                     : "--%"
                 detailText: "SKY"
-                accentColor: Colors.cyan
+                accentColor: Colors.orange
                 meterVisible: home.weatherReady
                 meterValue:
                     home.clamp01(home.humidityValue / 100)
@@ -1764,11 +1764,12 @@ Rectangle {
                         weatherService.windDirection || "--"
                       )
                     : "SKY"
-                accentColor: Colors.cyan
+                accentColor: Colors.green
                 meterVisible: home.weatherReady
                 meterValue:
                     home.clamp01(home.windValue / 50)
-                meterFillColor: Colors.orange
+                meterFillColor: Colors.green
+                meterGlowColor:Colors.omnitrix
             }
 
             StationHomeMetricCard {

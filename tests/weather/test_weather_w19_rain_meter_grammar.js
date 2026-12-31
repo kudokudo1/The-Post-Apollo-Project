@@ -21,12 +21,14 @@ test("W19 forecast bars connect temperature with matching percentage on both scr
  assertOrder(weather,"hourTemperature","hourRain","hourChance","weather hourly");
  assertOrder(overview,"dayTemperature","dayRainMeter","dayChance","overview daily");
  assertOrder(weather,"dayTemperature","dayRainMeter","dayChance","weather daily");
- assert.match(weather,/height: 6\s+anchors.horizontalCenter: parent.horizontalCenter\s+color: Colors.black/);
+ assert.match(weather,/height: 6\s+anchors.horizontalCenter: parent.horizontalCenter\s+trackColor: Colors.black/);
  assert.match(overview,/height: hour.height>65 \? 6 : 5/);
  assert.match(overview,/height: dayStrip.height>36 \? 6 : 5/);
  assert.match(weather,/terminal.fraction\(hour.entry.chanceRain\)/);
  assert.match(weather,/terminal.fraction\(day.entry.chanceRain\)/);
  assert.match(overview,/panel.ratio\(hour.entry.chanceRain,100\)/);
+ assert.match(weather,/id:hourHumidity[\s\S]*?fraction:terminal.fraction\(hour.entry.humidity\);fillColor:Colors.orange/);
+ assert.match(overview,/id:hourHumidity[\s\S]*?fraction:panel.ratio\(hour.entry.humidity,100\);fillColor:Colors.orange/);
  assert.match(overview,/panel.ratio\(day.entry.chanceRain,100\)/);
  assert.match(nativeOverview,/HOUR_\"\+i/);
  assert.match(nativeOverview,/DAY_\"\+i/);
@@ -38,7 +40,7 @@ test("W19 current-condition meters are thicker and optically raised",()=>{
  assert.match(weather,/height: visible \? \(metric.height<40 \? 6 : 7\) : 0/);
  assert.match(overview,/id: metricReadoutRow/);
  assert.match(overview,/y: metric.height < 35 \? metric.height - height/);
- assert.match(overview,/height: visible \? \(metric.height < 35 \? 4 : 6\) : 0/);
+ assert.match(overview,/height: visible \? \(metric.height < 35 \? 5 : 6\) : 0/);
  assert.match(nativeOverview,/TOP_METERS_NOT_CENTERED/);
 });
 test("W19 emphasizes NOW without changing original glyph family or lower cards",()=>{

@@ -6,6 +6,8 @@ import "PrismArtwork.js" as Artwork
 Item {
     id: halo
     required property Text labelItem
+    // Optional literal fragment of a styled label, never the markup itself.
+    property string labelTextOverride: ""
     property real strength: 1.0
     property bool flameMode: false
     // Opt-in monochrome halo; ordinary Prism consumers keep the same spectrum.
@@ -21,7 +23,7 @@ Item {
     TextMetrics {
         id: metrics
         font: halo.labelItem.font
-        text: halo.labelItem.text
+        text: halo.labelTextOverride!==""?halo.labelTextOverride:halo.labelItem.text
         elide: halo.labelItem.elide
         elideWidth: Math.max(0, halo.labelItem.width)
         onElidedTextChanged: raster.requestPaint()

@@ -1,0 +1,64 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import "../components"
+
+// One contextual menu command grammar. Actual label and shortcut remain
+// separate glyphs, with a symmetric inset and reactive sibling HASH hosts.
+// Authors may reserve the right column for real editable controls (Hotkeys).
+SoulSettingsModeButton {
+    id: row
+    textOnly:true
+    customArtwork:true
+    height:25
+    labelFontSize:10
+    property string hotkeyHint:""
+    property string labelObjectName:"soulMenuCommandLabel"
+    property string hintObjectName:"soulMenuCommandHint"
+    property real contentInset:8
+    property real trailingReservation:0
+    property bool selectableLabel:false
+    property bool wrapLabel:false
+    property bool alignLabelTop:false
+    property color commandTitleColor:primaryColor
+    readonly property real measuredLabelHeight:Math.max(25,labelFace.implicitHeight)
+    readonly property alias labelFaceItem:labelFace
+    readonly property alias hintFaceItem:hintFace
+    customPrimaryGlowSource:labelFace
+    customLabelGlowSource:hintFace
+    primaryGlowHost:labelFace.parent
+    labelGlowHost:hintFace.parent
+    labelGlowColor:Colors.orange
+    Accessible.name:labelText+(hotkeyHint?", "+hotkeyHint:"")
+    Controls.ToolTip.visible:interactive&&hovered&&!pressed&&labelFace.truncated
+    Controls.ToolTip.text:labelText+(hotkeyHint?" // "+hotkeyHint:"")
+    activeFocusOnTab:interactive&&enabled
+    keyboardActive:activeFocus
+    keyboardSelected:activeFocus
+    SelectableGohuText {
+        id:labelFace
+        objectName:row.labelObjectName
+        x:row.contentInset
+        width:Math.max(0,(row.trailingReservation>0?parent.width-row.trailingReservation-row.contentInset:hintFace.x-4)-x)
+        height:row.wrapLabel?row.measuredLabelHeight:implicitHeight
+        y:row.alignLabelTop?0:Math.max(0,(parent.height-height)/2)
+        text:row.labelText
+        font.pixelSize:row.labelFontSize
+        color:row.commandTitleColor
+        surfaceSelectable:row.selectableLabel
+        surfaceRole:row.selectableLabel?"ordinary":"control"
+        wrapMode:row.wrapLabel?Text.Wrap:Text.NoWrap
+        elide:row.wrapLabel?Text.ElideNone:Text.ElideRight
+        verticalAlignment:Text.AlignVCenter
+    }
+    GohuText {
+        id:hintFace
+        objectName:row.hintObjectName
+        anchors.right:parent.right
+        anchors.rightMargin:row.contentInset
+        anchors.verticalCenter:parent.verticalCenter
+        text:row.hotkeyHint
+        font.pixelSize:row.labelFontSize
+        color:row.pressed?row.pressedPrimaryColor:row.selected?Colors.black:Colors.orange
+        visible:text.length>0
+    }
+}

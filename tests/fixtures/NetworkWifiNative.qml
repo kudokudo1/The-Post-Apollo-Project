@@ -18,6 +18,8 @@ ShellRoot {
     property int savedCalls:0
     property int managerCalls:0
     property int invalidCalls:0
+    property int slowCalls:0
+    property int secondCalls:0
     property bool correctPskWitness:false
     QtObject {
         id:backend
@@ -66,6 +68,8 @@ ShellRoot {
         function connect(){h.savedCalls++;Qt.callLater(function(){connectionFailed(NM.ConnectionFailReason.NoSecrets);});}
     }
     FakeNetwork{id:enterprise;name:"Fictional <b>enterprise</b>\u202e";security:NM.WifiSecurityType.Wpa2Eap}
+    FakeNetwork{id:slow;name:"Fictional band A";known:true;function connect(){h.slowCalls++;stateChanging=true}}
+    FakeNetwork{id:second;name:"Fictional band B";known:true;function connect(){h.secondCalls++;stateChanging=true}}
     Modules.NetworkWifiActions{
         id:owner
         backend:backend;device:device;networks:source.wifiObservedNetworks
@@ -125,10 +129,13 @@ ShellRoot {
             if(!h.check(h.click(h.get("networkDeviceAction_0"))&&h.openCalls===1,"explicit open network connect"))return;h.step++;return;}
         if(h.step===5){if(!open.connected)return;
             if(!h.check(owner.status.includes("CONNECTED")&&open.known&&h.click(h.get("networkDeviceAction_0"))&&!open.connected,"connected saved observed then disconnect pointer"))return;
-            if(!h.check(h.click(h.get("networkDeviceAction_1"))&&h.secureCalls===1,"explicit secure native connect first"))return;h.step++;return;}
+            if(!h.check(h.click(h.get("networkDeviceAction_0"))&&h.openCalls===2,"reconnect incumbent for secured preflight"))return;h.step=50;return;}
+        if(h.step===50){if(!open.connected)return;if(!h.check(h.click(h.get("networkDeviceAction_1"))&&h.secureCalls===0&&owner.needsPassword&&open.connected,"unknown secured preflight leaves incumbent connected"))return;h.step=6;return;}
         if(h.step===6){const field=h.get("networkWifiPassword"),join=h.get("networkWifiPasswordJoin");if(!field||!join)return;
-            if(!h.check(owner.needsPassword&&field.echoMode===TextInput.Password&&field.text===""&&!join.interactive,"real password field masked, empty, disabled submit"))return;
-            h.capture("network-wifi-password-empty",60);return;}
+            if(!h.check(h.get("networkDeviceList")&&h.get("networkDeviceAction_0")&&owner.needsPassword&&field.echoMode===TextInput.Password&&field.text===""&&!join.interactive,"real password field masked, empty, disabled submit"))return;
+            if(!h.check(open.connected&&h.click(h.get("networkDeviceAction_1"))&&!owner.needsPassword&&open.connected&&h.pskCalls===0,"cancel inline preflight keeps incumbent link"))return;h.step=61;return;}
+        if(h.step===61){if(!h.check(h.click(h.get("networkDeviceAction_1"))&&owner.needsPassword&&open.connected,"reopen inline preflight preserves incumbent"))return;h.step=62;return;}
+        if(h.step===62){if(!h.get("networkWifiPassword"))return;h.capture("network-wifi-password-empty",60);return;}
         if(h.step===60){const field=h.get("networkWifiPassword"),join=h.get("networkWifiPasswordJoin");if(!field||!join)return;
             h.enter(field,"bad");if(!h.check(!join.interactive&&h.pskCalls===0,"invalid key refused without native dispatch"))return;
             h.enter(field,"fixture-wrong");if(!h.check(h.click(join)&&h.pskCalls===1,"synthetic incorrect key dispatch direct to exact owner"))return;h.step=7;return;}
@@ -138,7 +145,7 @@ ShellRoot {
         if(h.step===8){if(!secure.connected)return;if(!h.check(!h.get("networkWifiPassword")&&secure.known&&owner.status.includes("SAVED PROFILE"),"authoritative connection/profile readback clears secret UI"))return;
             if(!h.check(h.click(h.get("networkDeviceAction_2"))&&h.savedCalls===1,"existing saved profile missing key uses native prompt"))return;h.step++;return;}
         if(h.step===9){const field=h.get("networkWifiPassword");if(!field)return;h.enter(field,"synthetic-only");
-            if(!h.check(h.click(h.get("networkWifiPasswordCancel"))&&!owner.needsPassword&&h.pskCalls===2,"actual password Cancel clears without submission"))return;
+            const cancel=h.get("networkWifiPasswordCancel"),list=h.get("networkDeviceList"),pos=cancel?.mapToItem(list,0,0);if(!h.check(pos&&pos.y>=0&&pos.y+cancel.height<=list.height&&h.click(cancel)&&!owner.needsPassword&&h.pskCalls===2,"fully reachable inline password Cancel clears without submission"))return;
             h.step=90;return;}
         if(h.step===90){if(h.get("networkWifiPassword"))return;
             if(!h.check(h.click(h.get("networkDeviceAction_2"))&&h.savedCalls===2,"new explicit saved-profile request after cancel"))return;h.step=91;return;}
@@ -147,7 +154,20 @@ ShellRoot {
             if(!h.check(!owner.needsPassword&&!owner.submitPassword("synthetic-only")&&h.invalidCalls===0,"removed stale exact network cannot dispatch credential"))return;
             h.step=10;return;}
         if(h.step===10){if(!h.check(!h.get("networkWifiPassword")&&h.pskCalls===2&&h.managerCalls===0,"stale prompt retired, no credential replay"))return;
-            h.capture("network-wifi-native",11);return;}
+            source.wifiObservedNetworks=[slow,second];h.step=120;return;}
+        if(h.step===120){h.get("networkDeviceList").positionViewAtBeginning();h.step=12;return;}
+        if(h.step===12){
+            const a=h.get("networkDeviceAction_0"),b=h.get("networkDeviceAction_1");
+            if(!a||!b)return;
+            // Locate actual current rows by displayed name (older retained observations remain below).
+            const findAction=name=>{for(let i=0;i<8;i++){const n=h.get("networkDeviceName_"+i);if(n?.text===name)return h.get("networkDeviceAction_"+i);}return null;};
+            const one=findAction("Fictional band A"),two=findAction("Fictional band B");
+            if(!one||!two){h.get("networkDeviceList").positionViewAtEnd();return;}
+            if(!h.check(h.click(one)&&h.slowCalls===1&&owner.pendingTarget===slow&&two.interactive&&h.click(two)&&h.secondCalls===1&&owner.pendingTarget===second,"actual latest intent switch while prior native activation pending"))return;
+            slow.stateChanging=false;slow.connectionFailed(NM.ConnectionFailReason.NoSecrets);
+            if(!h.check(owner.pendingTarget===second&&!owner.needsPassword,"stale previous failure ignored"))return;
+            second.connected=true;second.stateChanging=false;h.step=13;return;}
+        if(h.step===13){if(!h.check(owner.phase==="idle"&&owner.status.includes("CONNECTED")&&h.slowCalls===1&&h.secondCalls===1,"latest activation settled without retry"))return;h.capture("network-wifi-native",11);return;}
         if(h.step===11){if(!h.check(h.click(h.get("managedHeaderClose"))&&!window.menuOpen&&!device.scannerEnabled&&h.pskCalls===2,"actual close no implicit actions"))return;
             console.info("NETWORK_WIFI_NATIVE_PASS");Qt.quit();}
     }}

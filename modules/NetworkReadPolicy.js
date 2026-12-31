@@ -96,6 +96,7 @@ function wiredStatus(device) {
 function profileContextMatches(profiles,mode,context) {
     const rows=(profiles??[]).filter(r=>r&&r.type===mode);
     if(!context)return rows;
+    if(context.receipt){const r=context.receipt;return rows.filter(p=>p.id===r.id&&p.path===r.path&&p.owner===r.owner);}
     if(Array.isArray(context.ids))return rows.filter(r=>context.ids.includes(r.id));
     if(typeof context.address==="string"&&context.address.length)return rows.filter(r=>String(r.link?.deviceAddress??"").toUpperCase()===context.address.toUpperCase());
     return [];

@@ -14,6 +14,11 @@ ActionButton {
     acceptedButtons: Qt.LeftButton
     property bool useStandardActionFace: false
     redActionFace: !useStandardActionFace && !normalFace && Qt.colorEqual(accentColor, Colors.red)
+    // A destructive affordance keeps its ordinary face and actual state
+    // colors, but the red chassis halo must stay on its perimeter, not
+    // flood the dark idle face as a broad filled shadow.
+    washSafePerimeter: true
+    wideGlowEnabled: false
     // Preserve caller-owned two-step confirmation text (e.g. TASKS YES).
     property string confirmationLabel: ""
     label: confirmationLabel
@@ -22,10 +27,9 @@ ActionButton {
     contentPadding: 2
     Accessible.name: showLabel ? "Confirm deletion" : "Delete stored item"
 
-    // Sample the untransformed, sized host; crisp SVG foreground remains one
-    // independent layer and retains its own orange/yellow + pale cyan ink.
-    trackCustomGlowLocally: true
-    contentGlowSource: showLabel ? labelItem : burnArtworkHost
+    // Confirmation text retains the ordinary ActionButton glow. The flame
+    // instead uses the actual multicolor HASH mask, never the flat red tint.
+    contentGlowSource: showLabel ? labelItem : null
     Item {
         id: burnArtworkHost
         objectName: "burnArtworkHost"
@@ -33,7 +37,17 @@ ActionButton {
         width: Math.max(1,Math.min(burn.width,burn.height)-4)
         height: width
         visible: !burn.showLabel
+        ArtworkHashGlow {
+            objectName: "burnArtworkHashGlow"
+            anchors.fill: glyph
+            z: -1
+            safeSource: glyph
+            requestedVisible: burn.visible && !burn.showLabel && burn.contentGlowEnabled
+                && glyph.status === Image.Ready
+            stateOpacity: burn.effectiveContentGlowOpacity
+        }
         Image {
+            id: glyph
             objectName: "burnGlyph"
             anchors.fill: parent
             source: "../assets/icons/burn.svg"

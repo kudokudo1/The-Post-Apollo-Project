@@ -112,6 +112,7 @@ ModeButtonWideHalo 1.0 ModeButtonWideHalo.qml
 ActionButtonHalo 1.0 ActionButtonHalo.qml
 ChassisGlow 1.0 ChassisGlow.qml
 TextHashGlow 1.0 TextHashGlow.qml
+ArtworkHashGlow 1.0 ArtworkHashGlow.qml
 QuietText 1.0 QuietText.qml
 SecondaryText 1.0 SecondaryText.qml
 EnergyProgressFace 1.0 EnergyProgressFace.qml

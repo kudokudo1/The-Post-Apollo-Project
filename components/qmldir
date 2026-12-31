@@ -175,3 +175,4 @@ NotificationTimeText 1.0 NotificationTimeText.qml
 TextHashInkMask 1.0 TextHashInkMask.qml
 NetworkHashText 1.0 NetworkHashText.qml
 TrashRecycleGlyph 1.0 TrashRecycleGlyph.qml
+LockButton 1.0 LockButton.qml

@@ -38,10 +38,14 @@ assert 'NotificationsService.historyCapacityPersisted===root.pendingHistoryCapac
 assert "id: historyCapacityActions" in h
 assert "id: historyCapacityApplyButton" in h
 assert "id: historyCapacityLockButton" in h
-assert 'label: NotificationsService.historyCapacityLocked' in h
-assert '? "🔒︎" : "🗝"' in h
+assert "locked: NotificationsService.historyCapacityLocked" in h
+assert "LockButton {" in h
+lock = (ROOT / "components/LockButton.qml").read_text(encoding="utf-8")
+assert 'label:locked?"🔒︎":"🗝"' in lock
+assert "onLeftClicked:if(available&&enabled)lockRequested(!locked)" in lock
 assert "NotificationsService.toggleHistoryCapacityLock()" in h
-assert "enabled: NotificationsService.historyReady" in h
+assert "available: NotificationsService.historyReady" in h
+assert "&& !root.historyCapacityDirty" in h
 assert "!NotificationsService.historyCapacityLocked" in h
 assert "UNSAVED // APPLY BEFORE LOCKING" in h
 assert "width: 43" in h and "width: 24" in h

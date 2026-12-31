@@ -6,7 +6,7 @@ Controls.CheckBox {
     id: box
     property color accentColor: Colors.white
     property color uncheckedColor: accentColor
-    property color checkedColor: accentColor
+    property color checkedColor: accentColor===Colors.white?Colors.magenta:accentColor
     property color textColor: Colors.white
     property real indicatorSize: 18
     property real labelPixelSize: 11
@@ -33,6 +33,6 @@ Controls.CheckBox {
         elide: Text.ElideRight
         opacity: box.enabled?1:.45
     }
-    // A distinct keyboard focus border leaves the actual star face white.
+    // A distinct keyboard focus border leaves the actual star face semantic.
     background: Rectangle {color:"transparent";border.width:box.activeFocus?1:0;border.color:Colors.yellow;radius:2}
 }

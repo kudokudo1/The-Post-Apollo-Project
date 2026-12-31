@@ -16,6 +16,7 @@ ShellRoot{
  readonly property var menus:[
   {tool:"pen",panel:"soulPenPanel",back:"soulPenClose"},
   {tool:"view",panel:"soulViewPanel",back:"soulViewBack"},
+  {tool:"selection",panel:"soulSelectionPanel",back:"soulSelectionBack"},
   {tool:"artboard",panel:"soulArtboardControls",back:"soulArtboardControlsClose"},
   {tool:"settings",panel:"soulLayoutEditor",back:"soulLayoutDone"},
   {tool:"help",panel:"soulHelpPanel",back:"soulHelpBack"}]
@@ -59,7 +60,7 @@ ShellRoot{
    if(h.phase===5){if(!h.check(!h.get(m.panel)&&window.menuOpen&&h.docState()===h.snapshot,"back closes only menu without document changes "+m.tool))return;
      if(++h.index<h.menus.length){h.phase=2;return;}
      if(++h.sizeIndex<2){h.index=0;h.phase=1;return;}
-     console.info("SOUL_MENU_FAMILY_NATIVE_PASS all five ordinary menus match, actual pointer + keyboard Back, independent scroll, compact/wide");Qt.quit();}
+     console.info("SOUL_MENU_FAMILY_NATIVE_PASS all six ordinary menus match, actual pointer + keyboard Back, independent scroll, compact/wide");Qt.quit();}
   }
  }
 }

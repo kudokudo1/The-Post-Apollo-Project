@@ -189,6 +189,22 @@ Flickable{
         if(!sampler.start(token,b,[raw],tile.w,tile.h,false,tile.x,tile.y)){sampleBinding=null;doc.notice="CLIPBOARD SAMPLE REFUSED";return false;}return true;
     }
     function beginSelectionTransform(mode){if(doc.transformDraft)doc.cancelTransform();if(drawingTools)drawingTools.setPaneMode(2,1);if(doc.linkedLayerCount>1){if(mode==="move")return doc.beginLinkedMove();doc.notice="LINKED LAYERS // WHOLE-LAYER MOVE ONLY; UNLINK TO TRANSFORM REGION";return false;}return requestClipboard("transform",mode);}
+    property bool highlightSelectionOutside:false
+    function selectionMenuReason(action){
+        if(action==="highlight")return "";
+        if(sampler.busy||sampleBinding||regionJob||hitJob||rasterJob||mergeJob)return "ARTWORK SAMPLE BUSY";
+        return doc.selectionMenuReason(action);
+    }
+    function selectionMenuAction(action){
+        if(action==="highlight"){highlightSelectionOutside=!highlightSelectionOutside;return true;}
+        if(action==="deselect")return deselectRegion();
+        const why=selectionMenuReason(action);if(why){doc.notice=why;return false;}
+        if(action==="transform")return scaleRotateSelection();
+        if(action==="mesh")return meshTransformSelection();
+        if(action==="border")return doc.drawSelectionBorder(drawingTools.colorDraft.selectedHex,drawingTools.activeStroke.opacity,drawingTools.colorDraft.selectedAlpha===0);
+        if(["all","inverse","expand","contract"].includes(action))return doc.selectionMenuMask(action);
+        return false;
+    }
     function moveSelection(){return beginSelectionTransform("move");}
     function scaleRotateSelection(){return beginSelectionTransform("scale");}
     function freeTransformSelection(){return beginSelectionTransform("free");}
@@ -930,7 +946,8 @@ Flickable{
                         }
                         SoulRegionOverlay{
                             objectName:"soulRegionSelectionOverlay";anchors.fill:parent;z:2
-                            selection:boardHost.selected&&view.selectionBorderVisible?(view.doc.transformSelection??view.doc.activeRegion):null
+                            selection:boardHost.selected&&(view.selectionBorderVisible||view.highlightSelectionOutside)?(view.doc.transformSelection??view.doc.activeRegion):null
+                            borderVisible:view.selectionBorderVisible;highlightOutside:view.highlightSelectionOutside
                             lasso:boardHost.selected?view.doc.pendingLasso:null
                             gradient:boardHost.selected?view.doc.pendingGradient:null
                             zoom:view.paintZoom;panX:boardHost.x-boardHost.docLeft;panY:boardHost.y-boardHost.docTop

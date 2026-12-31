@@ -6,6 +6,8 @@ on:
       - 'widgets/NetworkRailPolicy.js'
       - 'components/RailFolderButton.qml'
       - 'components/RailDragGesture.qml'
+      - 'components/ModeButton.qml'
+      - 'tests/components/verify_rail_held_pixels.py'
       - 'widgets/messanger/AppSelector.qml'
       - 'scripts/network/wifi_profiles.py'
       - 'widgets/NetworkSavedProfileOwner.qml'
@@ -29,7 +31,7 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-gobject NetworkManager-libnm gtk3 wl-clipboard git nodejs
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow python3-gobject NetworkManager-libnm gtk3 wl-clipboard git nodejs
       - uses: actions/checkout@v4
       - run: |
           node tests/network/test_network_rail_policy.cjs
@@ -65,3 +67,4 @@ jobs:
           ! grep -q -e "NETWORK_RAIL_DRAG_FAIL" -e "TypeError:.*[Rr]ail" "$work/native.log"
           env PA_RAIL_COLD=1 "${backend[@]}" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" POST_APOLLO_NETWORK_POLL_PAUSED=1 PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 65s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/cold.log"
           grep -q NETWORK_RAIL_DRAG_COLD_PASS "$work/cold.log"
+          python3 tests/components/verify_rail_held_pixels.py "$work/out" network

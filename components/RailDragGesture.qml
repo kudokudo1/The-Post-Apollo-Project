@@ -16,6 +16,9 @@ DragHandler {
     signal dropped(point position)
     signal aborted()
     property bool transactionActive:false
+    // Paint-only witness from the actual exclusive pointer grab. Callers
+    // additionally gate this by their current admitted owner/source ID.
+    readonly property bool held:active&&transactionActive
     onActiveChanged: if(active) {
         transactionActive=true
         began(centroid.position)

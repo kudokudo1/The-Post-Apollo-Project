@@ -221,20 +221,20 @@ class DiscordDockingTests(TestCase):
             "appSelector.backgroundOpenServiceIds.indexOf(", selector,
         )
         self.assertIn("readonly property bool isOpenStyled: isActive || isBackgroundOpen", selector)
-        self.assertIn("color: appButton.isActive ? Colors.yellow", selector)
+        self.assertIn("color: appButton.heldHoverPaint ? Colors.yellow : appButton.isActive ? Colors.yellow", selector)
         self.assertIn(": appButton.isBackgroundOpen ? Colors.dark", selector)
-        self.assertIn("color: appButton.isOpenStyled ? Colors.magenta", selector)
+        self.assertIn("color:appButton.heldHoverPaint?Colors.orange:appButton.isOpenStyled?Colors.magenta", selector)
         self.assertIn(
-            "layer.enabled: appButton.isOpenStyled", selector,
+            "requestedVisible:GraphicsInfo.api!==GraphicsInfo.Software&&!appButton.isPressed", selector,
         )
         self.assertIn(
-            "color: appButton.isOpenStyled ? Colors.magenta : Colors.orange",
+            "anchors.fill:appText;safeSource:appText;z:-1",
             selector,
         )
-        self.assertIn("opacity: appButton.isActive ? 0.55", selector)
+        self.assertIn("opacity: appButton.heldHoverPaint ? 0.50 : appButton.isActive ? 0.55", selector)
         self.assertIn("opacity: appButton.isActive ? 0.12", selector)
         self.assertEqual(selector.count("appButton.isBackgroundOpen ? 0.0"), 2)
-        # Hover and keyboard selection only preview. They cannot paint the
+        # Ordinary hover and keyboard selection only preview. They cannot paint the
         # yellow active state or falsely claim a different displayed app.
         self.assertIn("appSelector.selectedIndex = buttonContainer.modelData.serviceIndex;", selector)
         self.assertNotIn(

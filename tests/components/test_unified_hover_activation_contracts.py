@@ -20,7 +20,7 @@ for token in (
     "contentKeyboardNavigationActive && hovered",
     "&& !contentKeyboardPrimary && !keyboardSelected",
     "property color secondaryHoverFillColor: idleFillColor",
-    "pointerSecondaryHovered ? secondaryHoverFillColor : hoverFillColor",
+    "pointerSecondaryHovered && !heldHoverPaint ? secondaryHoverFillColor : hoverFillColor",
     "keyboardSelectedForegroundColor: hoverForegroundColor",
     "keyboardSelectedBorderColor: redActionFace ? Colors.red : Colors.orange",
     "keyboardSelectedContentGlowColor: redActionFace ? Colors.red : Colors.orange",
@@ -46,12 +46,14 @@ hover_enter=button.split("onEntered: {",1)[1].split("\n        }",1)[0]
 assert "followPointer" not in hover_enter
 
 for token in (
+    "property bool heldHoverPaint: false",
+    "heldHoverPaint || (keyboardActive ? keyboardSelected : pointerInside)",
     "readonly property bool secondaryHovered:",
     "keyboardActive && pointerInside && !keyboardSelected",
     "primaryHovered ? hoveredFillColor",
     "selected ? selectedPrimaryColor",
     "selected ? selectedFillColor",
-    "selected ? selectedPrimaryColor : hoverPrimaryColor",
+    "selected && !heldHoverPaint ? selectedPrimaryColor : hoverPrimaryColor",
     "color: modeButton.perimeterGlowColor",
     "onPositionChanged: modeButton.pointerMoved()",
 ):

@@ -19,6 +19,9 @@ Rectangle {
     property bool keyboardActive: false
     property bool keyboardSelected: false
     property bool interactive: true
+    // External exclusive drag owns pointer grab; retain primary hover paint
+    // without simulating a press, changing selection or emitting activation.
+    property bool heldHoverPaint: false
 
     property bool bordered: false
     property real borderThickness: 1
@@ -45,7 +48,7 @@ Rectangle {
     // Hover-only controls use orange; callers may still override specialized
     // perimeter glow identities without changing their selected state.
     property color perimeterGlowColor: authoredPaint("rim",
-        selected ? selectedPrimaryColor : hoverPrimaryColor)
+        selected && !heldHoverPaint ? selectedPrimaryColor : hoverPrimaryColor)
 
     // Menu chooses arrangement, sizing and custom glyph composition.
     property bool customArtwork: false
@@ -133,21 +136,23 @@ Rectangle {
 
     readonly property bool pointerInside: pointer.containsMouse
     readonly property bool primaryHovered:
-        keyboardActive ? keyboardSelected : pointerInside
+        heldHoverPaint || (keyboardActive ? keyboardSelected : pointerInside)
     readonly property bool secondaryHovered:
-        keyboardActive && pointerInside && !keyboardSelected
+        !heldHoverPaint && keyboardActive && pointerInside && !keyboardSelected
     readonly property bool hovered: primaryHovered || secondaryHovered
     readonly property bool pressed: pointer.pressed
 
     readonly property color primaryColor: authoredPaint("icon",
         pressed ? pressedPrimaryColor
+        : heldHoverPaint ? hoverPrimaryColor
         : selected ? selectedPrimaryColor
         : hovered ? hoverPrimaryColor
         : idlePrimaryColor)
 
     // Black pressed glyph, but retain its earlier COLOR IDENTITY in the glow.
     readonly property color primaryGlowColor: authoredPaint("glow",
-        selected ? selectedPrimaryColor
+        heldHoverPaint ? hoverPrimaryColor
+        : selected ? selectedPrimaryColor
         : hovered ? hoverPrimaryColor
         : idlePrimaryColor)
 
@@ -161,6 +166,7 @@ Rectangle {
     // The secondary mouse hover is orange-foreground on BLACK, not yellow.
     color: authoredPaint("fill",
         pressed ? pressedFillColor
+        : heldHoverPaint ? hoveredFillColor
         : selected ? selectedFillColor
         : primaryHovered ? hoveredFillColor
         : idleFillColor)
@@ -168,20 +174,21 @@ Rectangle {
     border.width: bordered || authoredBorder ? borderThickness : 0
     border.color: authoredPaint("border",
         pressed ? pressedBorderColor
+        : heldHoverPaint ? hoverPrimaryColor
         : selected ? selectedPrimaryColor
         : hovered ? hoverPrimaryColor
         : idlePrimaryColor)
     clip: false
 
     ModeButtonCloseHalo {
-        selected: modeButton.selected
+        selected: modeButton.selected && !modeButton.heldHoverPaint
         hovered: modeButton.hovered
         pressed: modeButton.pressed
         keyboardSelected: modeButton.keyboardActive && modeButton.keyboardSelected
         color: modeButton.perimeterGlowColor
     }
     ModeButtonWideHalo {
-        selected: modeButton.selected
+        selected: modeButton.selected && !modeButton.heldHoverPaint
         hovered: modeButton.hovered
         pressed: modeButton.pressed
         keyboardSelected: modeButton.keyboardActive && modeButton.keyboardSelected

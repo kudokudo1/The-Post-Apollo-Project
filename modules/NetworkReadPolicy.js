@@ -74,6 +74,14 @@ function bluetoothDevices(adapters) {
         if(device&&!rows.includes(device))rows.push(device);
     return rows;
 }
+// Names are display-only. Never substitute a nearby or equally named device
+// for the actual saved Bluetooth NetworkManager hardware address.
+function savedBluetoothDeviceName(address,devices) {
+    if(typeof address!=="string"||!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(address))return "";
+    const names=(devices??[]).filter(d=>d?.paired===true&&d.blocked!==true&&String(d.address??"").toUpperCase()===address.toUpperCase())
+        .map(d=>safeObservedName(d.name,"")).filter(Boolean);
+    return names.length&&names.every(n=>n===names[0])?names[0]:"";
+}
 function bluetoothAdapterFor(adapters,device) {
     return (adapters??[]).find(adapter=>(adapter?.devices?.values??[]).includes(device))??null;
 }

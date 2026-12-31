@@ -547,9 +547,18 @@ QtObject{
     function mergePlan(mode,layerId=null){
         function refuse(reason){return {ok:false,reason:reason};}
         if(maskEditing){return refuse("RETURN TO ARTWORK BEFORE MERGE / TRANSFER");}
-        const b=selectedBoard,l=layerId?layerList(b).find(v=>v.id===layerId):selectedLayer(b);if(!b||!["below","selected","visible","transfer","visible-copy","rasterize"].includes(mode)||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft)return refuse("FINISH ACTIVE ARTWORK EDIT");
-        if(mode==="rasterize"){
+        const b=selectedBoard,l=layerId?layerList(b).find(v=>v.id===layerId):selectedLayer(b);if(!b||!["below","selected","visible","transfer","visible-copy","rasterize","convert-raster","convert-vector","convert-8","convert-1","convert-halftone"].includes(mode)||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft)return refuse("FINISH ACTIVE ARTWORK EDIT");
+        if(mode==="rasterize"||mode.startsWith("convert-")){
             const w=boardWidth(b),h=boardHeight(b);
+            if(mode.startsWith("convert-")){
+                if(!l||printMark(b)||PerspectiveLayer.isLayer(l)||Adjustment.isLayer(l)||Folders.locked(b,l)||RgbaTile.mark(l))return refuse("SELECT UNLOCKED SUPPORTED ARTWORK");
+                const target={"convert-raster":"raster","convert-vector":"vector","convert-8":"coverage8","convert-1":"coverage1","convert-halftone":"halftone"}[mode];
+                if(l.storageType===target)return refuse("ALREADY THIS LAYER TYPE");
+                if(target!=="raster"&&l.protectAlpha)return refuse("TURN OFF PROTECT ALPHA BEFORE CONVERSION");
+                if(target==="vector"&&!l.content.every(m=>m.kind==="text"||m.kind==="stroke"&&m.tool!=="pixel"&&!("clip" in m)))return refuse("VECTOR CONVERSION REQUIRES EXISTING EDITABLE PATHS OR TEXT");
+                if(target!=="vector"&&(w*h>16777216||Math.ceil(w/512)*Math.ceil(h/512)>128))return refuse("CONVERSION PAGE SAMPLE LIMIT");
+                return {ok:true,mode:mode,width:w,height:h,ids:[l.id],folderId:l.folderId??""};
+            }
             if(!l||printMark(b)||rasterLayer(l)||PerspectiveLayer.isLayer(l)||Adjustment.isLayer(l)||coverageLayer(l)||Folders.locked(b,l))return refuse("SELECT AN UNLOCKED NON-RASTER ARTWORK LAYER");
             if(w*h>16777216||Math.ceil(w/512)*Math.ceil(h/512)>128)return refuse("RASTERIZE PAGE SAMPLE LIMIT // NO CHANGE");
             return {ok:true,mode:mode,width:w,height:h,ids:[l.id],folderId:l.folderId??""};
@@ -595,9 +604,16 @@ QtObject{
         let output=null;
         if(!editLayers(record=>{
             const before=record.layers,first=before.find(v=>v.id===r.ids[0]),at=Math.min.apply(null,r.ids.map(id=>before.findIndex(v=>v.id===id)));
-            if(!first||at<0||r.mode!=="transfer"&&r.mode!=="rasterize"&&record.nextLayerId>=1000000000||r.mode!=="visible-copy"&&r.ids.some(id=>Folders.locked(record,before.find(v=>v.id===id))))return false;
+            if(!first||at<0||r.mode!=="transfer"&&r.mode!=="rasterize"&&!r.mode.startsWith("convert-")&&record.nextLayerId>=1000000000||r.mode!=="visible-copy"&&r.ids.some(id=>Folders.locked(record,before.find(v=>v.id===id))))return false;
             let layer;
-            if(r.mode==="rasterize"){
+            if(r.mode.startsWith("convert-")){
+                const target={"convert-raster":"raster","convert-vector":"vector","convert-8":"coverage8","convert-1":"coverage1","convert-halftone":"halftone"}[r.mode];
+                const tint=first.coverageTint??"#000000";
+                first.content=copy(marks);first.storageType=target;
+                if(Coverage.active(target))first.coverageTint=tint;else delete first.coverageTint;
+                if(target==="halftone")first.halftoneRecipe=Tone.defaults();else delete first.halftoneRecipe;
+                layer=first;
+            }else if(r.mode==="rasterize"){
                 // Sampler captured only the raw layer at unit opacity, ignoring
                 // its presentation. Keep ID, visibility, opacity, mask, style,
                 // clip, group, and other properties without baking them twice.
@@ -625,7 +641,7 @@ QtObject{
             if(stats.strokes>maxDocumentStrokes||stats.layers>maxStrokeLayers||stats.runs>32768||JSON.stringify(record.layers).length>780000){notice="MERGED ARTWORK DOCUMENT LIMIT // NO CHANGE";return false;}
             output=copy(layer);entry.after=copy(record.layers);entry.selectedAfter=layer.id;return true;
         }))return false;
-        clearLayerMerge();pushArtworkHistory(b.id,entry);notice=r.mode==="rasterize"?"LAYER RASTERIZED // ORIGINAL ID AND SETTINGS RETAINED // UNDO AVAILABLE":r.mode==="visible-copy"?"VISIBLE COMPOSITE COPIED // ORIGINALS RETAINED // UNDO AVAILABLE":r.mode==="transfer"?"TRANSFERRED TO LOWER LAYER // UNDO AVAILABLE":"MERGED "+r.ids.length+" LAYERS // UNDO AVAILABLE";return !!output;
+        clearLayerMerge();pushArtworkHistory(b.id,entry);notice=r.mode.startsWith("convert-")?"LAYER CONVERTED // ORIGINAL ID RETAINED // UNDO AVAILABLE":r.mode==="rasterize"?"LAYER RASTERIZED // ORIGINAL ID AND SETTINGS RETAINED // UNDO AVAILABLE":r.mode==="visible-copy"?"VISIBLE COMPOSITE COPIED // ORIGINALS RETAINED // UNDO AVAILABLE":r.mode==="transfer"?"TRANSFERRED TO LOWER LAYER // UNDO AVAILABLE":"MERGED "+r.ids.length+" LAYERS // UNDO AVAILABLE";return !!output;
     }
     function replayMerge(record,entry,reverse){
         if(JSON.stringify(folders(record))!==entry.foldersSignature||JSON.stringify(record.layers)!==JSON.stringify(reverse?entry.after:entry.before))return false;

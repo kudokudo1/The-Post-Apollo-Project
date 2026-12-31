@@ -82,11 +82,26 @@ ShellRoot{
        if(!h.check(layer.id==="layer-4"&&layer.storageType==="raster"&&JSON.stringify(normalized)===JSON.stringify(original)&&layer.content.some(m=>m.runs.some(r=>r[3]===0&&r[4]===0&&r[5]===255&&r[6]===255)),"rasterize actual opaque blue raw pixels; 50 percent layer opacity remains separate"))return;
        const raw=JSON.stringify(layer);
        if(!h.check(doc.undoEdit()&&JSON.stringify(doc.selectedLayer(doc.selectedBoard))===h.rasterSource&&doc.redoEdit()&&JSON.stringify(doc.selectedLayer(doc.selectedBoard))===raw,"Rasterize Undo restores exact editable source, Redo restores exact pixels"))return;
+       if(!h.check(h.action("convert"),"actual Convert Layer submenu"))return;h.step++;return;}
+    if(h.step===12){const impossible=h.reveal("convert-vector");
+       if(!h.check(impossible&&!impossible.enabled&&h.action("convert-8")&&v.mergeJob,"real coverage conversion and no pretend vector tracing"))return;h.step++;return;}
+    if(h.step===13){if(v.mergeJob||v.sampleBinding)return;const l=doc.selectedLayer(doc.selectedBoard);
+       if(!h.check(l.storageType==="coverage8"&&l.coverageTint==="#000000"&&l.opacity===50&&l.content.some(m=>m.runs.some(r=>r[3]===0&&r[4]===0&&r[5]===0&&r[6]===237)),"actual blue converted to darkness times alpha, opacity preserved"))return;
+       if(!h.check(h.action("convert-1")&&v.mergeJob,"actual 1-bit conversion"))return;h.step++;return;}
+    if(h.step===14){if(v.mergeJob||v.sampleBinding)return;const l=doc.selectedLayer(doc.selectedBoard);
+       if(!h.check(l.storageType==="coverage1"&&l.content.every(m=>m.runs.every(r=>r[6]===255))&&doc.undoEdit()&&doc.selectedLayer(doc.selectedBoard).storageType==="coverage8"&&doc.redoEdit()&&doc.selectedLayer(doc.selectedBoard).storageType==="coverage1","1-bit actual threshold and exact history"))return;
+       if(!h.check(h.action("convert-halftone")&&v.mergeJob,"actual Halftone conversion"))return;h.step++;return;}
+    if(h.step===15){if(v.mergeJob||v.sampleBinding)return;const l=doc.selectedLayer(doc.selectedBoard);
+       if(!h.check(l.storageType==="halftone"&&l.halftoneRecipe.spacing===8&&l.coverageTint==="#000000","actual Halftone owner and recipe"))return;
+       if(!h.check(h.action("convert-raster")&&v.mergeJob,"actual convert screened coverage to color raster"))return;h.step++;return;}
+    if(h.step===16){if(v.mergeJob||v.sampleBinding)return;const l=doc.selectedLayer(doc.selectedBoard);
+       if(!h.check(l.storageType==="raster"&&!l.halftoneRecipe&&!l.coverageTint&&l.content.length>0,"actual screened raster pixels and valid type"))return;
+       if(!h.check(doc.setLayerLocked("layer-1",false)&&doc.selectLayer("layer-1")&&h.action("convert-vector")&&doc.selectedLayer(doc.selectedBoard).storageType==="vector"&&doc.selectedLayer(doc.selectedBoard).content[0].kind==="stroke"&&doc.setLayerLocked("layer-1",true),"true vector conversion retains existing editable paths"))return;
        if(!h.check(h.click(h.get("soulLayerBack"))&&!work.layerOpen&&archive.saveSelected(false),"canonical close and actual project save"))return;h.step++;return;}
-    if(h.step===12){if(archive.busy)return;if(!h.check(doc.selectedBoard.archiveRef,"saved exact project"))return;console.info("SOUL_LAYER_MENU_NATIVE_PASS");Qt.quit();}
+    if(h.step===17){if(archive.busy)return;if(!h.check(doc.selectedBoard.archiveRef,"saved exact project"))return;console.info("SOUL_LAYER_MENU_NATIVE_PASS");Qt.quit();}
     if(h.step===20){if(archive.busy)return;if(!h.check(archive.entries.length===1&&archive.open(archive.entries[0].ref),"cold project open"))return;h.step++;return;}
     if(h.step===21){if(archive.busy)return;const ls=doc.layerList(doc.selectedBoard),ink=ls.find(l=>l.id==="layer-1")?.content;
-       if(!h.check(ls.length===6&&ls[0].locked===true&&ls[3].storageType==="raster"&&ls[3].opacity===50&&ls[4].visible===false&&ls[5].name==="Visible Composite"&&ls[5].content.length>0&&doc.folders(doc.selectedBoard).length===0&&ink?.length===1&&ink[0].color.toLowerCase()==="#ff0000"&&ink[0].points.length===2,"cold exact ungrouped layer and pigment"))return;
+       if(!h.check(ls.length===6&&ls[0].locked===true&&ls[0].storageType==="vector"&&ls[3].storageType==="raster"&&ls[3].opacity===50&&ls[4].visible===false&&ls[5].name==="Visible Composite"&&ls[5].content.length>0&&doc.folders(doc.selectedBoard).length===0&&ink?.length===1&&ink[0].color.toLowerCase()==="#ff0000"&&ink[0].points.length===2,"cold exact ungrouped layer and pigment"))return;
        console.info("SOUL_LAYER_MENU_NATIVE_PASS");Qt.quit();}
  }}
 }

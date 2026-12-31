@@ -17,3 +17,17 @@ function encode(rgba,w,h,x,y){
     if(JSON.stringify(mark).length>450000)return {ok:false,reason:"MERGE PATCH BYTE LIMIT"};
     return {ok:true,mark:mark};
 }
+
+// Convert color to coverage using the same inverse-luminance ink rule as the
+// actual coverage brushes, multiplied by source alpha. Existing coverage is
+// already an alpha channel; preserve it and only quantize for 1-bit.
+function coveragePixels(rgba,w,h,sourceCoverage,binary){
+    if(!Region.dimensions(w,h)||!Region.validBytes(rgba,w*h*4))return [];
+    var out=new Uint8ClampedArray(rgba.length);
+    for(var i=0;i<rgba.length;i+=4){
+        var darkness=sourceCoverage?255:255-Math.round(.2126*rgba[i]+.7152*rgba[i+1]+.0722*rgba[i+2]);
+        var a=Math.round(rgba[i+3]*darkness/255);
+        out[i+3]=binary?(a>=128?255:0):a;
+    }
+    return Array.from(out);
+}

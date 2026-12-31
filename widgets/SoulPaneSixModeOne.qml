@@ -162,17 +162,19 @@ Item{
             border.width:menuAction.highlighted?1:0;border.color:Colors.yellow
         }
     }
-    readonly property bool inlineOpacity:width>=112
+    readonly property bool inlineOpacity:width>=140
+    readonly property real tagChoiceWidth:inlineOpacity?24:Math.min(24,Math.floor(Math.max(0,width-2)*.40))
+    readonly property real blendChoiceWidth:inlineOpacity?Math.min(66,Math.max(48,Math.floor(width*.33))):Math.max(0,width-tagChoiceWidth-2)
     Row{
         id:choiceRow
         anchors.top:parent.top;anchors.left:parent.left
-        width:root.inlineOpacity?58:root.width
+        width:root.inlineOpacity?root.tagChoiceWidth+root.blendChoiceWidth+spacing:root.width
         height:24;spacing:2
         visible:root.width>=30&&root.height>=24
         SoulCanvasCombo{
             id:tagChoice;objectName:"soulPane6Choice_1"
             property alias customTagPopup:customTag
-            width:root.inlineOpacity?24:Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height
+            width:root.tagChoiceWidth;height:choiceRow.height
             model:root.tags.concat([{id:"new",name:"+ Custom tag",hex:"transparent"}]);textRole:"name"
             currentIndex:Math.max(0,root.tags.findIndex(t=>t.id===root.selectedTag));enabled:root.layerEditable;opacity:enabled?1:.34
             Accessible.name:"Layer color tag";font.pixelSize:9;leftPadding:2;rightPadding:8
@@ -183,7 +185,7 @@ Item{
         }
         SoulCanvasCombo{
             id:blendChoice;objectName:"soulPane6Choice_2"
-            width:root.inlineOpacity?32:choiceRow.width-choiceRow.spacing-Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height
+            width:root.blendChoiceWidth;height:choiceRow.height
             model:Blend.modes;textRole:"label";currentIndex:Math.max(0,Blend.modes.findIndex(m=>m.id===(root.selectedFolder?.blendMode??root.selectedLayer?.blendMode??"normal")))
             enabled:!!(root.selectedFolder||root.selectedLayer)&&!root.targetLocked&&!root.actionBusy&&!root.printLayer&&(!!root.selectedFolder||!root.owner.adjustmentLayer(root.selectedLayer)&&!root.owner.isPerspectiveLayer(root.selectedLayer));opacity:enabled?1:.34;Accessible.name:root.selectedFolder?"Folder blend mode":"Layer blend mode"
             font.pixelSize:10;leftPadding:2;rightPadding:8;topPadding:0;bottomPadding:0

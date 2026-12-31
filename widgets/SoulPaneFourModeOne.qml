@@ -12,10 +12,27 @@ Item{
     property string gearMode:"colors"
     property string confirmAction:""
     property string confirmId:""
+    property string confirmSetId:""
+    readonly property bool colorBurnAvailable: !!sets.selectedColor && !sets.saving
+        && (!historyMode || (gearOpen && gearMode==="colors"))
     property string draggedId:""
     property int dropIndex:-1
-    function requestRemove(kind,id){confirmId=id;confirmAction=kind;}
-    function closeConfirmation(){confirmAction="";confirmId="";}
+    function requestRemove(kind,id){
+        confirmId=id;confirmSetId=sets.selectedId;confirmAction=kind;
+    }
+    function closeConfirmation(){confirmAction="";confirmId="";confirmSetId="";}
+    function requestColorBurn(){
+        if(!colorBurnAvailable)return;
+        // Reuse exact stored color identity and the existing explicit
+        // confirmation, not the active brush ink or a History entry.
+        gearOpen=true;gearMode="colors";
+        requestRemove("color",sets.selectedColorId);
+        Qt.callLater(()=>{
+            if(confirmAction!=="color")return;
+            const pt=confirmationRow.mapToItem(scroll.contentItem,0,0);
+            scroll.contentY=Math.max(scroll.originY,Math.min(scroll.originY+Math.max(0,scroll.contentHeight-scroll.height),pt.y-4));
+        });
+    }
     function updateDrop(cell,point){
         const p=cell.mapToItem(swatches,point.x,point.y),stepX=cell.width+swatches.spacing,stepY=cell.height+swatches.spacing;
         if(p.x< -8||p.x>swatches.width+8||p.y< -8||p.y>swatches.height+8){dropIndex=-1;return;}
@@ -93,14 +110,22 @@ Item{
             Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:500;Controls.ToolTip.text:"Save selected color into set"
             onSaveRequested:root.sets.addColor(root.draft.colorDraft.selectedHex,root.draft.colorDraft.selectedAlpha)
         }
-        Repeater{
-            model:2
-            BlankAction{
-                required property int index
-                objectName:"soulPane4CornerButton_"+(index+2)
-                width:root.actionCell;height:width
-                Accessible.name:"Pane 4 mode 1 Corner unassigned button "+(index+2)
-            }
+        BlankAction{
+            objectName:"soulPane4CornerButton_2"
+            width:root.actionCell;height:width
+            Accessible.name:"Pane 4 mode 1 Corner unassigned button 2"
+        }
+        BurnButton{
+            objectName:"soulPane4CornerButton_3"
+            width:root.actionCell;height:width
+            useStandardActionFace:true
+            available:root.colorBurnAvailable;interactive:available
+            Accessible.name:"Remove selected color from Color Set"
+            Accessible.description:"Review and confirm removing only the selected stored color; save the set to persist."
+            activeFocusOnTab:visible&&available
+            keyboardActivationSignal:"leftClicked"
+            Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:500;Controls.ToolTip.text:"Burn selected color"
+            onLeftClicked:root.requestColorBurn()
         }
     }
     Item{
@@ -186,10 +211,12 @@ Item{
                     }
                     ModeButton{objectName:"soulColorSetDiscard";width:parent.width;height:20;textOnly:true;labelText:"DISCARD UNSAVED";interactive:root.sets.dirty;onTriggered:root.requestRemove("discard","")}
                     Row{
+                        id:confirmationRow
                         width:parent.width;height:22;spacing:2;visible:root.confirmAction!==""
                         ModeButton{objectName:"soulColorSetConfirm";width:(parent.width-2)/2;height:22;textOnly:true;labelText:"CONFIRM";onTriggered:{
-                            const kind=root.confirmAction,id=root.confirmId;root.closeConfirmation();
-                            if(kind==="color")root.sets.removeColor(id);else if(kind==="set")root.sets.removeSet(id,true);else if(kind==="discard")root.sets.cancelEdits(true);
+                            const kind=root.confirmAction,id=root.confirmId,setId=root.confirmSetId;root.closeConfirmation();
+                            if(kind==="color"){if(root.sets.selectedId===setId&&root.sets.colors.some(c=>c.id===id)&&!root.sets.saving)root.sets.removeColor(id);}
+                            else if(kind==="set")root.sets.removeSet(id,true);else if(kind==="discard")root.sets.cancelEdits(true);
                         }}
                         ModeButton{objectName:"soulColorSetCancel";width:(parent.width-2)/2;height:22;textOnly:true;labelText:"CANCEL";onTriggered:root.closeConfirmation()}
                     }

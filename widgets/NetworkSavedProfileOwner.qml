@@ -30,6 +30,7 @@ Item {
         return true
     }
     function read(type){return submit({action:"list",type:type})}
+    function readProxy(row){return !!row&&submit({action:"read-proxy",owner:row.owner,path:row.path,id:row.id,version:row.version})}
     function edit(row,draft){return submit({action:"edit",owner:row.owner,path:row.path,id:row.id,version:row.version,draft:draft})}
     function replacePassword(row,password){return submit({action:"password",owner:row.owner,path:row.path,id:row.id,version:row.version,password:password})}
     function disconnect(row){return submit({action:"disconnect",owner:row.owner,path:row.path,id:row.id,version:row.version,confirmed:true})}
@@ -40,10 +41,12 @@ Item {
         if(!pending)return
         const request=pending
         deadline.stop();pending=null
-        const ok=result?.ok===true
+        const ok=result?.ok===true&&(request.action!=="read-proxy"||(result.proxyDetails?.id===request.id&&result.proxyDetails?.version===request.version))
         notice=typeof result?.notice==="string"?result.notice:(ok?"SAVED PROFILES LOADED":"OUTCOME UNKNOWN // REFRESH")
         if(ok&&request.action==="list"&&Array.isArray(result.profiles)){
             profiles=result.profiles;devices=result.devices??[];vpnProfiles=result.vpnProfiles??[];firewallZones=result.firewallZones??[];ownerToken=result.owner??"";outcomeUnknown=false
+        }else if(ok&&request.action==="read-proxy"){
+            outcomeUnknown=false // source is a transient explicit result, never cached in profiles
         }else if(ok&&request.action==="create-hidden"&&typeof result.profile?.id==="string"){
             profiles=profiles.concat([result.profile])
         }else if(ok&&["edit","activate","disconnect","password"].includes(request.action)&&result.profile?.id===request.id){
@@ -66,6 +69,8 @@ Item {
             write(JSON.stringify(owner.pending)+"\n")
             if(["create-hidden","password"].includes(owner.pending.action)){
                 let clean=Object.assign({},owner.pending);delete clean.password;owner.pending=clean
+            }else if(owner.pending.action==="edit"&&owner.pending.draft?.proxy?.pacScript!==undefined){
+                let clean=Object.assign({},owner.pending);clean.draft=Object.assign({},clean.draft);clean.draft.proxy=Object.assign({},clean.draft.proxy);delete clean.draft.proxy.pacScript;owner.pending=clean
             }
         }
         stdout:StdioCollector{id:reply;onStreamFinished:{owner.outputSeen=true;owner.settle()}}

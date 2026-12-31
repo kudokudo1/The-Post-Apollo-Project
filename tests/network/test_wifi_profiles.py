@@ -176,7 +176,7 @@ class Tests(unittest.TestCase):
         with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"link":{"speed":100}}),b)
         b.data["proxy"]["pac-script"]=v("s","function FindProxyForURL(url,host){return 'DIRECT';}")
         read=p.execute({"action":"list","type":"wifi"},b)["profiles"][0]
-        self.assertFalse(read["proxy"]["editable"])
+        self.assertTrue(read["proxy"]["editable"] and read["proxy"]["pacScriptEditable"])
         self.assertTrue(read["proxy"]["pacScriptConfigured"])
         self.assertNotIn("FindProxyForURL",str(read))
         with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"proxy":{"method":0}}),b)
@@ -260,4 +260,54 @@ class Tests(unittest.TestCase):
             b.data["dcb"]["app-fcoe-priority"]=v("i",3)
         b.update=invalid_readback
         with self.assertRaisesRegex(p.Refused,"DCB READBACK"):p.execute(b.request("edit",draft={"dcb":{"app-fcoe-flags":0}}),b)
+    def test_explicit_pac_source_read_partial_edit_and_clear(self):
+        b=self.backend
+        source='// synthetic π note\r\nfunction FindProxyForURL(url, host) {\nreturn "DIRECT";\n}\n'
+        b.data["proxy"]={"method":v("i",1),"pac-script":v("s",source),"pac-url":v("s","https://fixture.invalid/config.pac")}
+        inventory=p.execute({"action":"list","type":"wifi"},b)
+        self.assertTrue(inventory["profiles"][0]["proxy"]["pacScriptConfigured"])
+        self.assertNotIn("FindProxyForURL",str(inventory))
+        read=p.execute(b.request("read-proxy"),b)["proxyDetails"]
+        self.assertEqual(read["pacScript"],source)
+        self.assertEqual(read["id"],UUID)
+        self.assertEqual(read["version"],"42")
+        self.assertEqual(b.calls,[])
+        stale=b.request("read-proxy");b.version+=1
+        with self.assertRaises(p.Refused):p.execute(stale,b)
+        # Unrelated proxy changes preserve complete source and URL.
+        saved=p.execute(b.request("edit",draft={"proxy":{"browserOnly":True}}),b)
+        self.assertNotIn("FindProxyForURL",str(saved))
+        self.assertEqual(p.value(b.data["proxy"],"pac-script"),source)
+        self.assertEqual(p.value(b.data["proxy"],"pac-url"),"https://fixture.invalid/config.pac")
+        changed=source.replace("DIRECT","PROXY fixture.invalid:8080; DIRECT")
+        saved=p.execute(b.request("edit",draft={"proxy":{"pacScript":changed}}),b)
+        self.assertTrue(saved["profile"]["proxy"]["pacScriptConfigured"])
+        self.assertNotIn("FindProxyForURL",str(saved))
+        self.assertEqual(p.execute(b.request("read-proxy"),b)["proxyDetails"]["pacScript"],changed)
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"proxy":{"method":0}}),b)
+        cleared=p.execute(b.request("edit",draft={"proxy":{"method":0,"pacScript":"","pacUrl":""}}),b)["profile"]
+        self.assertFalse(cleared["proxy"]["pacScriptConfigured"])
+        self.assertNotIn("pac-script",b.data["proxy"]);self.assertNotIn("pac-url",b.data["proxy"])
+        self.assertEqual(p.execute(b.request("read-proxy"),b)["proxyDetails"]["pacScript"],"")
+
+    def test_pac_native_byte_boundary_and_opaque_url(self):
+        b=self.backend
+        base='function FindProxyForURL(u,h){return "DIRECT";}\n//'
+        maximal=base+"x"*(p.MAX_PAC_SCRIPT-len(base.encode()))
+        b.data["proxy"]={"method":v("i",1),"pac-url":v("s","file:///synthetic/private.pac")}
+        row=p.execute({"action":"list","type":"wifi"},b)["profiles"][0]["proxy"]
+        self.assertFalse(row["pacUrlEditable"]);self.assertTrue(row["pacUrlConfigured"])
+        self.assertNotIn("file://",str(row))
+        saved=p.execute(b.request("edit",draft={"proxy":{"pacScript":maximal}}),b)
+        self.assertTrue(saved["profile"]["proxy"]["pacScriptConfigured"])
+        self.assertEqual(p.value(b.data["proxy"],"pac-url"),"file:///synthetic/private.pac")
+        self.assertTrue(NM.SimpleConnection.new_from_dbus(p.encode(b.data)).verify())
+        self.assertEqual(p.execute(b.request("read-proxy"),b)["proxyDetails"]["pacScript"],maximal)
+        for bad in (maximal+"x",base+"\x00", "not PAC",None,True):
+            with self.subTest(kind=type(bad).__name__),self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"proxy":{"pacScript":bad}}),b)
+        self.assertEqual(p.value(b.data["proxy"],"pac-script"),maximal)
+        # An oversized existing source is never truncated into a read response.
+        b.data["proxy"]["pac-script"]=v("s",maximal+"x")
+        details=p.execute(b.request("read-proxy"),b)["proxyDetails"]
+        self.assertTrue(details["pacScriptConfigured"]);self.assertFalse(details["pacScriptEditable"]);self.assertIsNone(details["pacScript"])
 if __name__=="__main__": unittest.main()

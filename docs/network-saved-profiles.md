@@ -56,7 +56,7 @@ Proxy and IPv4/IPv6 fields. It reads saved Bluetooth network **profiles** (PAN
 or DUN), not all paired Bluetooth devices. Bluetooth pairing/activation remains
 outside this settings adapter. Existing Wi-Fi activation is unchanged.
 An inventory is one explicit request; no additional polling. The typed
-nonsecret projection does not return credentials or PAC scripts.
+nonsecret inventory projection does not return credentials or PAC script text.
 
 - General: existing name, autoconnect and priority; current-user-only/all-user
   visibility, metered enum, auto-connect retries, firewall zone, and automatic
@@ -76,9 +76,15 @@ nonsecret projection does not return credentials or PAC scripts.
   is reused; 802.1X configured status is visible but enterprise credentials
   remain with the advanced editor. No secret retrieval.
 - Proxy: no proxy or automatic PAC, browser-only and credential-free HTTP(S)
-  PAC URL. Embedded scripts, userinfo/query/fragment-bearing URLs are
-  represented as configured but read-only; no PAC fetch or execution by Post
-  Apollo. The whole existing native settings dictionary is preserved.
+  PAC URL. Existing unsupported/credential-bearing URLs remain opaque and
+  untouched when not explicitly edited. PAC script text is read only on
+  an explicit exact-version profile request, not ordinary inventory.
+  The native UTF-8 1 MiB boundary is verified by installed libnm;
+  oversized sources are never truncated. Editing only another property
+  preserves the exact prior script and URL; clearing requires explicit empty
+  source values. No PAC fetch or execution by Post Apollo; the existing native
+  manager may consume the saved configuration. The full other settings
+  dictionary remains preserved.
 - DCB: Ethernet-only exact app flags/priorities, FCoE mode, 8-element priority
   arrays/flags; validates the complete connection via installed libnm before
   save. This is saved profile configuration and not a claim about NIC support.
@@ -116,3 +122,20 @@ master off is the explicit exception that removes the full DCB setting.
 Exact complete known DCB readback witnesses reset and untouched fields.
 This modifies the saved NM profile only, not the active NIC/DCB hardware.
 Reference: <https://networkmanager.dev/docs/api/latest/settings-dcb.html>.
+
+### Explicit PAC script source
+
+`read-proxy` requires the same exact bus owner, profile UUID/path and observed
+VersionId as Edit. Only that local explicit result contains the stored script,
+with `pacScriptEditable` and configured flags; ordinary list and Edit receipts
+never return script text. Unsupported/oversized source returns null (never
+a truncated editable copy). `proxy.pacScript` is an optional exact UTF-8
+string patch; absent preserves source bytes, an explicit empty value clears it.
+The installed libnm permits up to 1,048,576 UTF-8 bytes and requires the
+FindProxyForURL marker; PA verifies it using libnm without executing JS.
+The separate extended JSON input bound applies only to explicit PAC edit
+requests; all unrelated request fields remain within the original 64 KiB
+bound. Newlines, quotes and Unicode are preserved without normalization.
+Source is passed through private process stdin and only exact local readback
+through stdout, not command arguments, logs or another persistent store.
+Reference: <https://networkmanager.dev/docs/api/latest/settings-proxy.html>.

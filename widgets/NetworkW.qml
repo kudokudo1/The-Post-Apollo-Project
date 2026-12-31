@@ -467,10 +467,11 @@ PanelWindow {
                                 Timer{id:retirementDelay;interval:64;running:entry.retiring;repeat:false}
                                 required property int index
                                 objectName:"networkDeviceRow_"+index
-                                width:devices.width;height:42+passwordHeight+infoHeight;color:rowFace.color;border.width:1;border.color:rowFace.border.color
+                                width:devices.width;height:42+passwordHeight+infoTopGap+infoHeight;color:rowFace.color;border.width:1;border.color:rowFace.border.color
                                 readonly property bool emphasized:rowFace.pressed||rowFace.selected||rowFace.hovered
                                 function bodyInk(idle){return emphasized?rowFace.primaryColor:idle}
                                 readonly property real passwordHeight:passwordLoader.active?(passwordLoader.item?.implicitHeight??100):0
+                                readonly property real infoTopGap:infoLoader.active?4:0
                                 readonly property real infoHeight:infoLoader.active?(infoLoader.item?.implicitHeight??0):0
                                 readonly property bool infoSelected:!retiring&&root.isInfoSelected(modelData,target)
                                 readonly property bool wifi:holder?.mode==="wifi"
@@ -615,11 +616,11 @@ PanelWindow {
                                 Loader{id:passwordLoader;anchors{left:parent.left;right:parent.right;top:parent.top;topMargin:42;leftMargin:5;rightMargin:5}
                                     active:entry.enteringPassword;sourceComponent:NetworkWifiPasswordPane{actionOwner:root.wifiActions}}
                                 Loader{
-                                    id:infoLoader;anchors{left:parent.left;right:parent.right;top:parent.top;topMargin:42+entry.passwordHeight;leftMargin:5;rightMargin:5}
+                                    id:infoLoader;anchors{left:parent.left;right:parent.right;top:parent.top;topMargin:42+entry.passwordHeight+entry.infoTopGap;leftMargin:5;rightMargin:5}
                                     active:entry.infoSelected
                                     sourceComponent:Column{
                                         width:infoLoader.width;spacing:4
-                                        NetworkHashText{width:parent.width;text:entry.retained||!entry.target?"LAST OBSERVED // INFORMATION":"CONNECTION INFORMATION";font.pixelSize:10;color:entry.bodyInk(Colors.magenta);wrapMode:Text.Wrap}
+                                        NetworkHashText{objectName:"networkInfoHeading_"+entry.index;width:parent.width;text:entry.retained||!entry.target?"LAST OBSERVED // INFORMATION":"CONNECTION INFORMATION";font.pixelSize:10;color:entry.bodyInk(Colors.magenta);wrapMode:Text.Wrap}
                                         Repeater{
                                             model:ReadPolicy.observationInfo(entry.holder?.mode??"",entry.observation,entry.target,entry.bt?root.adapterFor(entry.target):null,root.networkSource.wifiObservedActive,root.networkSource.observedWifiLinkMbps)
                                             NetworkHashText{required property var modelData;objectName:"networkInfoValue_"+entry.index+"_"+modelData[0];literalText:entry.emphasized;telemetry:!entry.emphasized&&modelData[0]==="SIGNAL";literalValues:modelData[0]==="SIGNAL"?[]:[modelData[1]];percentageColor:entry.bodyInk(entry.signalInk);width:parent.width;text:modelData[0]+" // "+modelData[1];font.pixelSize:10;color:entry.bodyInk(Colors.white);textFormat:Text.PlainText;wrapMode:Text.Wrap}

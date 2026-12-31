@@ -16,6 +16,7 @@ import os
 import pwd
 from urllib.parse import urlsplit
 from gi.repository import Gio, GLib
+import profile_creation as create_link
 import gi
 gi.require_version("NM", "1.0")
 from gi.repository import NM
@@ -1418,11 +1419,50 @@ def controller_action(request,backend,paths,active,receipts):
     except controller_link.MemberRefused as e:raise Refused(str(e))
     except GLib.Error:raise Refused("NETWORKMANAGER PORT ACTION OR VALIDATION REFUSED // REFRESH")
 
+def create_saved_profile(request,backend,paths,active):
+    kind=request.get("type")
+    prepare=request["action"]=="prepare-create"
+    try:
+        require(kind in create_link.BUILDERS,"PROFILE CREATION NOT AVAILABLE FOR THIS TYPE")
+        require(set(request)==({"action","type"} if prepare else {"action","type","owner","draft"}),"INVALID NEW PROFILE REQUEST")
+        if not prepare:require(request["owner"]==backend.owner,"PROFILE OWNER CHANGED // REFRESH")
+        snapshots=controller_snapshots(backend,paths,active)
+        rows=[settings for _,settings,_ in snapshots]
+        interfaces=getattr(backend,"interface_names",lambda:[])() if kind in CONTROLLER_TYPES else []
+        wired=getattr(backend,"ethernet_devices",lambda:[])() if kind in CONTROLLER_TYPES or kind=="dsl" else []
+        ib=getattr(backend,"infiniband_devices",lambda:[])() if kind=="infiniband" else []
+        vpn=unique_vpn_candidates([entry for data in rows if (entry:=vpn_candidate(data))])
+        zones=getattr(backend,"firewall_zones",lambda:[])()
+        if prepare:
+            settings=create_link.prepare(kind,rows,interfaces)
+            row=summarize(settings,0,"",False,backend.owner)
+            for key in ("id","path","version"):row.pop(key,None)
+            if kind in CONTROLLER_TYPES:row["members"]=[]
+            row["newDraft"]=True
+            return {"ok":True,"type":kind,"owner":backend.owner,"template":row,"devices":ib or wired,"vpnProfiles":vpn,"firewallZones":zones,"notice":"NEW PROFILE DRAFT // NOT SAVED OR CONNECTED"}
+        settings,draft=create_link.from_draft(kind,request["draft"],rows,interfaces)
+        variant=compile_edit(settings,draft,[r["id"] for r in vpn],zones,wired_devices=wired,infiniband_devices=ib)
+        identifier=value(settings["connection"],"uuid")
+        candidate=NM.SimpleConnection.new_from_dbus(variant)
+        expected=candidate.to_dbus(NM.ConnectionSerializationFlags.WITH_NON_SECRET)
+    except (Refused,create_link.CreationRefused,GLib.Error) as exc:
+        return {"ok":False,"notWritten":True,"notice":str(exc) if not isinstance(exc,GLib.Error) else "NETWORKMANAGER VALIDATION REFUSED"}
+    path=backend.add(variant)
+    active=backend.active_paths()
+    current,version=backend.read(path,active)
+    row=summarize(current,version,path,path in active,backend.owner)
+    require(row["id"]==identifier and row["type"]==kind and not row["active"] and not row["autoconnect"] and version>0,"NEW PROFILE READBACK UNKNOWN // REFRESH")
+    actual=NM.SimpleConnection.new_from_dbus(encode(current)).to_dbus(NM.ConnectionSerializationFlags.WITH_NON_SECRET)
+    require(groups(actual)==groups(expected),"NEW PROFILE READBACK DIFFERS // REFRESH")
+    if kind in CONTROLLER_TYPES:row=controller_profile(current,version,path,backend,active)
+    return {"ok":True,"profile":row,"notice":"PROFILE SAVED // INACTIVE"}
+
 def execute(request, backend):
-    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","wifi-security","read-proxy","trash","restore","burn-trashed","check-wifi","plan-wifi-connect","restore-for-connect","list-trash","read-type","controller-member"},"INVALID REQUEST")
+    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","wifi-security","read-proxy","trash","restore","burn-trashed","check-wifi","plan-wifi-connect","restore-for-connect","list-trash","read-type","controller-member","prepare-create","create-profile"},"INVALID REQUEST")
     action=request["action"]
     paths=backend.paths()
     active=backend.active_paths()
+    if action in {"prepare-create","create-profile"}:return create_saved_profile(request,backend,paths,active)
     if action=="read-type":return extra_inventory(request,backend,paths,active)
     if action in {"trash","restore","burn-trashed","restore-for-connect"}:return quarantine_action(request,backend,paths,active,for_connect=action=="restore-for-connect")
     receipts=trash_rows(backend)
@@ -1648,7 +1688,7 @@ def main():
         require(len(line)<=MAX_PAC_FRAME and line.endswith(b"\n"),"INVALID REQUEST FRAME")
         request=json.loads(line)
         if len(line)>MAX_FRAME:
-            draft=request.get("draft") if isinstance(request,dict) and request.get("action")=="edit" else None
+            draft=request.get("draft") if isinstance(request,dict) and request.get("action") in {"edit","create-profile"} else None
             proxy=draft.get("proxy") if isinstance(draft,dict) else None
             require(isinstance(proxy,dict) and "pacScript" in proxy and valid_pac_text(proxy["pacScript"]),"INVALID REQUEST FRAME")
             # Strip the large field and prove every unrelated field still

@@ -42,6 +42,8 @@ Item {
     function readTrash(){return submit({action:"list-trash"})}
     function readType(type){return submit({action:"read-type",type:type})}
     function controllerMember(parent,operation,draft,member){if(!parent||!draft)return false;const r={action:"controller-member",owner:parent.owner,path:parent.path,id:parent.id,version:parent.version,operation:operation,draft:draft};if(operation!=="add"){if(!member)return false;r.member={owner:member.owner,path:member.path,id:member.id,version:member.version}}return submit(r);}
+    function prepareCreate(type){return submit({action:"prepare-create",type:type})}
+    function createProfile(type,draft){return !outcomeUnknown&&!!ownerToken&&submit({action:"create-profile",type:type,owner:ownerToken,draft:draft})}
     function read(type){return submit({action:"list",type:type})}
     function readProxy(row){return !!row&&submit({action:"read-proxy",owner:row.owner,path:row.path,id:row.id,version:row.version})}
     function edit(row,draft){return submit({action:"edit",owner:row.owner,path:row.path,id:row.id,version:row.version,draft:draft})}
@@ -61,6 +63,8 @@ Item {
         deadline.stop();pending=null
         const ok=result?.ok===true&&(request.action!=="read-proxy"||(result.proxyDetails?.id===request.id&&result.proxyDetails?.version===request.version))
             &&(request.action!=="read-type"||(result.type===request.type&&Array.isArray(result.devices)&&Array.isArray(result.savedProfiles)))
+            &&(request.action!=="prepare-create"||(result.type===request.type&&result.template?.newDraft===true&&result.template.type===request.type&&typeof result.owner==="string"))
+            &&(request.action!=="create-profile"||(result.profile?.type===request.type&&result.profile.owner===request.owner&&typeof result.profile.id==="string"&&typeof result.profile.path==="string"&&typeof result.profile.version==="string"&&!result.profile.active&&!result.profile.autoconnect))
             &&(!["enterprise","wifi-security"].includes(request.action)||(result.profile?.id===request.id&&result.profile?.owner===request.owner&&result.profile?.path===request.path&&typeof result.profile?.version==="string"&&result.profile.version!==request.version))
             &&(!["trash","restore"].includes(request.action)||(result.profile?.id===request.id&&result.profile?.owner===request.owner&&result.profile?.path===request.path&&typeof result.profile?.version==="string"&&(result.profile.version!==request.version||request.action==="restore"&&result.reconciled===true)&&(request.action==="trash"?result.profile.trashState==="TRASHED":!result.profile.trashState)))
             &&(request.action!=="burn-trashed"||result.id===request.id)
@@ -68,6 +72,12 @@ Item {
         notice=typeof result?.notice==="string"?result.notice:(ok?"SAVED PROFILES LOADED":"OUTCOME UNKNOWN // REFRESH")
         if(ok&&request.action==="list"&&Array.isArray(result.profiles)){
             profiles=result.profiles;trashedProfiles=result.trashedProfiles??[];trashMissingCount=result.trashMissingCount??0;devices=result.devices??[];vpnProfiles=result.vpnProfiles??[];firewallZones=result.firewallZones??[];ownerToken=result.owner??"";outcomeUnknown=false
+        }else if(ok&&request.action==="prepare-create"){
+            profiles=[];devices=result.devices??[];vpnProfiles=result.vpnProfiles??[];firewallZones=result.firewallZones??[];ownerToken=result.owner;outcomeUnknown=false
+        }else if(ok&&request.action==="create-profile"){
+            profiles=profiles.concat([result.profile]);outcomeUnknown=false
+        }else if(["prepare-create","create-profile"].includes(request.action)&&result?.notWritten===true){
+            outcomeUnknown=false
         }else if(ok&&request.action==="list-trash"&&Array.isArray(result.trashedProfiles)){
             trashedProfiles=result.trashedProfiles;trashMissingCount=result.trashMissingCount??0;ownerToken=result.owner??"";outcomeUnknown=false
         }else if(request.action==="read-type"){
@@ -110,7 +120,7 @@ Item {
             }else if(owner.pending.action==="enterprise"){
                 let clean=Object.assign({},owner.pending);clean.draft=Object.assign({},clean.draft)
                 delete clean.draft.password;delete clean.draft.privateKeyPassword;owner.pending=clean
-            }else if(owner.pending.action==="edit"&&(owner.pending.draft?.proxy?.pacScript!==undefined||owner.pending.draft?.link?.wakePassword!==undefined||owner.pending.draft?.dsl?.password!==undefined)){
+            }else if(["edit","create-profile"].includes(owner.pending.action)&&(owner.pending.draft?.proxy?.pacScript!==undefined||owner.pending.draft?.link?.wakePassword!==undefined||owner.pending.draft?.dsl?.password!==undefined)){
                 let clean=Object.assign({},owner.pending);clean.draft=Object.assign({},clean.draft);
                 if(clean.draft.proxy?.pacScript!==undefined){clean.draft.proxy=Object.assign({},clean.draft.proxy);delete clean.draft.proxy.pacScript}
                 if(clean.draft.link?.wakePassword!==undefined){clean.draft.link=Object.assign({},clean.draft.link);delete clean.draft.link.wakePassword}

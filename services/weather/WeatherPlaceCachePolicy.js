@@ -95,7 +95,8 @@ function payload(kind, raw) {
         if (aqi < 0 || aqi > 500)
             return null;
         const forecast = boundedArray(raw.airQualityForecast,12);
-        if (!forecast)
+        const hourly = boundedArray(raw.airQualityHourlyForecast??[],12);
+        if (!forecast||!hourly)
             return null;
         return {
             aqi:Math.round(aqi), aqiLabel:safeText(raw.aqiLabel,32),
@@ -121,7 +122,7 @@ function payload(kind, raw) {
             airQualityTimezone:safeText(raw.airQualityTimezone,80),
             airQualityTimezoneAbbreviation:
                 safeText(raw.airQualityTimezoneAbbreviation,24),
-            airQualityForecast:forecast
+            airQualityForecast:forecast,airQualityHourlyForecast:hourly
         };
     }
     return null;

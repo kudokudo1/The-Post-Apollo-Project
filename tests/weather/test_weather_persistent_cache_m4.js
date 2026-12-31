@@ -142,6 +142,9 @@ assert.equal(
     parsed.document.records["air-quality"].payload.airQualityForecast.length,
     6
 );
+assert.equal(parsed.document.records["air-quality"].payload.airQualityHourlyForecast.length,0);
+const fullAir=ctx.upsert(parsed.document,"air-quality",now,{...samples["air-quality"].payload,airQualityHourlyForecast:samples["air-quality"].payload.airQualityForecast},now);
+assert.equal(fullAir.ok,true);assert.equal(fullAir.document.records["air-quality"].payload.airQualityHourlyForecast.length,12);
 assert.equal(
     parsed.document.records["space-kp"].payload.kpHistory.length,
     24

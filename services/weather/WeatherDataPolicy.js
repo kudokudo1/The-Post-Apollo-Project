@@ -256,6 +256,14 @@ function parseAirQuality(current) {
 // Same Open-Meteo response as current AQI. Use six two-hour samples from
 // forecast_hours=12; no current observation is silently used as a forecast.
 function parseAirQualityForecast(hourly, hours) {
+    return parseAirQualityForecastRows(hourly,hours,2);
+}
+// Same already-received provider response; retain actual one-hour samples
+// for exact cross-instrument matching. Station's six-card series stays intact.
+function parseAirQualityHourlyForecast(hourly,hours) {
+    return parseAirQualityForecastRows(hourly,hours,1);
+}
+function parseAirQualityForecastRows(hourly, hours, step) {
     const source = hourly || {};
     const times = Array.isArray(source.time) ? source.time : [];
     const aqi = Array.isArray(source.us_aqi) ? source.us_aqi : [];
@@ -267,7 +275,7 @@ function parseAirQualityForecast(hourly, hours) {
     const output = [];
 
     for (let i = 0; i < Math.min(length, times.length)
-            && output.length < 6; i += 2) {
+            && output.length < (step===1?12:6); i += step) {
         const timestamp = textValue(times[i], "");
         if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(timestamp))
             continue;

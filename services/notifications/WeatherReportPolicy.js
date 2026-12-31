@@ -29,6 +29,7 @@ function snapshot(weather, nowMs) {
 
     const aqi = weather.aqiReady
                 ? numberInRange(weather.aqi, 0, 500) : null;
+    const aqiAt=aqi===null||!weather.aqiLastUpdated||!Number.isFinite(new Date(weather.aqiLastUpdated).getTime())?"":new Date(weather.aqiLastUpdated).toISOString();
     return {
         temperatureF: temperatureF,
         feelsLikeF: numberInRange(weather.feelsLikeF, -140, 160),
@@ -44,8 +45,11 @@ function snapshot(weather, nowMs) {
                              : String(weather.aqiLabel || "UNKNOWN"),
         pm25: aqi === null ? null : numberInRange(weather.pm25, 0, 2000),
         pm10: aqi === null ? null : numberInRange(weather.pm10, 0, 3000),
+        ozone: !aqiAt?null:numberInRange(weather.ozone,0,1000000),
+        nitrogenDioxide:!aqiAt?null:numberInRange(weather.nitrogenDioxide,0,1000000),
+        carbonMonoxide:!aqiAt?null:numberInRange(weather.carbonMonoxide,0,1000000),
         observedAtUtc: new Date(observedMs).toISOString(),
-        aqiObservedAtUtc: aqi===null||!weather.aqiLastUpdated||!Number.isFinite(new Date(weather.aqiLastUpdated).getTime())?"":new Date(weather.aqiLastUpdated).toISOString()
+        aqiObservedAtUtc:aqiAt
     };
 }
 // Current WeatherService already owns location and source selection. The
@@ -70,6 +74,34 @@ function forecastRows(weather,nowMs) {
         prior=item.date+time;rows.push({date:item.date,time:time,sourceTime:clock,condition:typeof item.condition==="string"?item.condition.replace(/[\x00-\x1f\x7f]/g," ").slice(0,80):"",temperatureF:temp,weatherCode:Number.isInteger(code)?code:null,cloudCover:numberInRange(item.cloudCover,0,100),uvIndex:numberInRange(item.uvIndex,0,20)});
     }
     return rows;
+}
+function matchAirQualityForecast(weather,nowMs,weatherRows) {
+    const empty={rows:weatherRows,observedAtUtc:""};
+    const received=new Date(weather?.aqiLastUpdated).getTime();
+    const fresh=WeatherRuntimePolicy.sourceSpec("air-quality").freshMs;
+    if(weather?.aqiReady!==true
+       ||typeof weather.airQualityTimezone!=="string"||!weather.airQualityTimezone.trim()
+       ||!Number.isFinite(received)||received<=0||!Number.isFinite(nowMs)||received>nowMs+5*60000||nowMs-received>fresh)return empty;
+    // Actual full hours when available, old cached six-point receipt otherwise.
+    // Do not use the PC timezone, nearest sample, interpolation, or current AQI.
+    const full=weather.airQualityHourlyForecast;
+    const samples=Array.isArray(full)&&full.length?full:weather.airQualityForecast;
+    if(!Array.isArray(samples))return empty;
+    const byTime={},ambiguous={};
+    for(const sample of samples.slice(0,12)){
+        if(!sample||typeof sample.time!=="string"||!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(sample.time))continue;
+        const key=sample.time.slice(0,16);
+        if(Object.prototype.hasOwnProperty.call(byTime,key)){ambiguous[key]=true;continue;}
+        byTime[key]=numberInRange(sample.aqi,0,500);
+    }
+    let matched=false;
+    const rows=weatherRows.map(row=>{
+        const key=row.date+"T"+row.time;
+        const value=!ambiguous[key]&&Object.prototype.hasOwnProperty.call(byTime,key)?byTime[key]:null;
+        if(value===null)return row;
+        matched=true;return Object.assign({},row,{aqi:value});
+    });
+    return {rows:rows,observedAtUtc:matched?new Date(received).toISOString():""};
 }
 function providerLabel(weather) {
     const p=weather?.activeWeatherProvider==="CACHE"?weather.cachedWeatherProvider:weather?.activeWeatherProvider;

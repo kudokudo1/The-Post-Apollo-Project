@@ -30,7 +30,13 @@ for name in ("weather-hub-normal.png","weather-hub-compact.png","weather-hub-com
     # temperature text. Their strip sits immediately above the receipt footer.
     for i in range(6):
         x0=(i*w)//6;x1=((i+1)*w)//6
-        assert counts(out/name,(x0,h-52,x1,h-25),warm)>8,(name,i)
+        assert counts(out/name,(x0,h-80,x1,h-25),warm)>8,(name,i)
+    for i,ink in [(0,(85,207,202)),(2,(237,152,26)),(3,(209,96,65))]:
+        x0=(i*w)//6;x1=((i+1)*w)//6
+        # Tiny AQI status at bottom of only matched cards. Actual rendered
+        # color, not merely item property; allow antialiasing.
+        def near(r,g,b): return all(abs(a-v)<=20 for a,v in zip((r,g,b),ink))
+        assert counts(out/name,(x0,h-58,x1,h-25),near)>3,(name,i,"AQI pixels")
 for name in ("weather-popup-normal.png","weather-aqi-popup.png"):
     im=Image.open(out/name);w,h=im.size
     assert w>=400

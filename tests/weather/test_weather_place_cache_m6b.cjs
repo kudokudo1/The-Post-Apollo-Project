@@ -66,6 +66,10 @@ const homeAqi=p.upsert(doc,"air-quality",home,t,"OPEN_METEO_AQI",aqi);
 assert.equal(homeAqi.ok,true,homeAqi.reason);
 doc=homeAqi.document;
 assert.equal(p.record(doc,"air-quality",home,t).payload.aqi,23);
+assert.equal(p.record(doc,"air-quality",home,t).payload.airQualityHourlyForecast.length,0);
+const fullHourly=p.upsert(doc,"air-quality",home,t+1,"OPEN_METEO_AQI",{...aqi,airQualityHourlyForecast:Array.from({length:12},(_,i)=>({time:"2026-11-03T"+String(i).padStart(2,"0")+":00",aqi:i}))});
+assert.equal(fullHourly.ok,true);assert.equal(p.record(fullHourly.document,"air-quality",home,t+1).payload.airQualityHourlyForecast.length,12);
+
 assert.equal(p.record(doc,"air-quality",home,t+10800001),null);
 assert.equal(p.record(doc,"air-quality",alaska,t),null);
 

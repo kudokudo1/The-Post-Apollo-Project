@@ -242,6 +242,13 @@ class CanvasArchiveTest(unittest.TestCase):
             styled3=dict(doc,layers=[dict(layer,layerStyle=soft)],timelapse=dict(doc["timelapse"],frames=[dict(frame,layers=[dict(frame["layers"][0],layerStyle=soft)])]))
             entry=call({"operation":"save","source":None,"document":styled3})["entry"]
             self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],styled3)
+            for fill in (0,50,100):
+                filled=dict(styled3,layers=[dict(styled3["layers"][0],fill=fill)],timelapse=dict(styled3["timelapse"],frames=[dict(frame,layers=[dict(frame["layers"][0],layerStyle=soft,fill=fill)])]))
+                entry=call({"operation":"save","source":None,"document":filled})["entry"]
+                self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],filled)
+            for invalid_fill in (-1,101,True,1.5,"50"):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,fill=invalid_fill)])})["ok"])
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,timelapse=dict(doc["timelapse"],frames=[dict(frame,layers=[dict(frame["layers"][0],fill=invalid_fill)])]))})["ok"])
             for invalid in (dict(soft,dropShadow=dict(soft["dropShadow"],offsetX=33)),dict(soft,outerGlow=dict(soft["outerGlow"],size=0)),dict(outline,outline=dict(outline["outline"],size=33)),dict(outline,outline=dict(outline["outline"],size=0)),dict(style,version=2),dict(style,outline={}),dict(style,colorOverlay={"enabled":True,"color":"red","opacity":50}),dict(style,colorOverlay={"enabled":True,"color":"#00ff00","opacity":101})):
                 self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,layerStyle=invalid)])})["ok"])
 

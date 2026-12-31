@@ -34,7 +34,7 @@ Item{
         }
         SoulArtboardLayerContent{
             objectPrefix:root.prefix;anchors.fill:parent
-            board:root.board;isolatedLayer:true;renderLayerStyles:true;layers:root.layerRecord?[Object.assign({},root.layerRecord,{visible:true,blendMode:"normal"})]:[]
+            board:root.board;isolatedLayer:true;renderLayerStyles:true;renderLayerFill:true;layers:root.layerRecord?[Object.assign({},root.layerRecord,{visible:true,blendMode:"normal"})]:[]
             zoom:root.fit;sourceLimit:128
         }
     }

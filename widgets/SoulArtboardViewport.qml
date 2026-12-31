@@ -190,7 +190,7 @@ Flickable{
         const r=j.receipt;if(j.y>=r.height){mergeJob=null;const ok=doc.commitMergedLayers(r,j.marks);if(!ok&&!doc.notice)doc.notice="MERGE REFUSED // NO CHANGE";showMergeFeedback();return ok;}
         const t={x:j.x,y:j.y,width:Math.min(512,r.width-j.x),height:Math.min(512,r.height-j.y)},token=++sampleSequence;
         sampleBinding={action:"merge-tile",token:token,tile:t};doc.notice="MERGING ACTUAL PIXELS // TILE "+(j.tiles+1);
-        if(!sampler.start(token,j.board,j.layers,t.width,t.height,(["visible","visible-copy","flatten-alpha","flatten-paper"].includes(r.mode)),t.x,t.y,["convert-8","convert-1","convert-halftone"].includes(r.mode))){cancelMerge(false);doc.notice="MERGE SAMPLE REFUSED // NO CHANGE";showMergeFeedback();return false;}return true;
+        if(!sampler.start(token,j.board,j.layers,t.width,t.height,(["visible","visible-copy","flatten-alpha","flatten-paper"].includes(r.mode)),t.x,t.y,["convert-8","convert-1","convert-halftone"].includes(r.mode),!["rasterize","convert-raster","convert-8","convert-1","convert-halftone"].includes(r.mode))){cancelMerge(false);doc.notice="MERGE SAMPLE REFUSED // NO CHANGE";showMergeFeedback();return false;}return true;
     }
     function acceptMergeTile(t,rgba,w,h){
         const j=mergeJob;if(!j||!doc.mergeSourceValid(j.receipt)||w!==t.width||h!==t.height){cancelMerge(false);doc.notice="MERGE SOURCE CHANGED // NO CHANGE";showMergeFeedback();return false;}
@@ -226,7 +226,7 @@ Flickable{
         const candidate=job.candidates[job.index],tile=job.tile,token=++sampleSequence;
         const raw=Object.assign({},job.checkingClipBase?candidate.clipBase:candidate.layer,{visible:true,opacity:100,blendMode:"normal",folderId:""});delete raw.clipBaseId;const masked=!!raw.mask?.enabled&&raw.mask.content.length>0;
         sampleBinding={action:"select-hit",token:token};doc.notice="CHECKING VISIBLE LAYER "+(job.index+1)+"/"+job.candidates.length;
-        if(!sampler.start(token,job.board,[raw],tile.width,tile.height,masked,tile.x,tile.y)){cancelHit();doc.notice="SELECT SAMPLE REFUSED";return false;}return true;
+        if(!sampler.start(token,job.board,[raw],tile.width,tile.height,masked,tile.x,tile.y,false,true)){cancelHit();doc.notice="SELECT SAMPLE REFUSED";return false;}return true;
     }
     function acceptHit(rgba,w,h){
         const job=hitJob;if(!hitValid(job)){cancelHit();return false;}const tile=job.tile;

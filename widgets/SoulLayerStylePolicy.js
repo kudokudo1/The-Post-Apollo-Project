@@ -36,20 +36,51 @@ function spatialPadding(value,scale){
     if(enabled(n.dropShadow))support=Math.max(support,Math.ceil(n.dropShadow.size*scale)+Math.max(Math.abs(Math.round(n.dropShadow.offsetX*scale)),Math.abs(Math.round(n.dropShadow.offsetY*scale)))+1);
     return support;
 }
-function validLayer(layer){return !Object.prototype.hasOwnProperty.call(layer,"layerStyle")||!!normalize(layer.layerStyle);}
-function paint(ctx,value,width,height,scale=1,Outline=null){
-    const n=normalize(value);if(!n)return true;
-    if(n.colorOverlay.enabled&&n.colorOverlay.opacity){
-        // Source-atop preserves exact destination coverage; only RGB is mixed.
+// Fill is source pigment coverage, independent of final layer opacity.
+// A missing field means 100 for every legacy record.
+function fillSupported(layer){return !!layer&&!["adjustment","perspective3d","ruler-frame"].includes(layer.storageType)&&!layer.content?.some(m=>!!m.cmyk);}
+function validFill(layer){return !Object.prototype.hasOwnProperty.call(layer,"fill")||fillSupported(layer)&&Number.isInteger(layer.fill)&&layer.fill>=0&&layer.fill<=100;}
+function validLayer(layer){return validFill(layer)&&(!Object.prototype.hasOwnProperty.call(layer,"layerStyle")||!!normalize(layer.layerStyle));}
+function attenuate(ctx,width,height,fill){
+    if(fill===100)return;
+    if(fill===0){ctx.clearRect(0,0,width,height);return;}
+    ctx.save();ctx.globalCompositeOperation="destination-in";ctx.globalAlpha=fill/100;ctx.fillStyle="#ffffff";ctx.fillRect(0,0,width,height);ctx.restore();
+}
+// Color Overlay is an independent layer effect, not ordinary source pigment.
+// Compose against the original alpha: F=0 still shows the selected overlay
+// coverage, and F=100 is exactly the legacy source-atop appearance.
+function overlayFill(image,overlay,fill){
+    const f=fill/100,o=overlay.opacity/100,weight=o+(1-o)*f;
+    const c=[parseInt(overlay.color.slice(1,3),16),parseInt(overlay.color.slice(3,5),16),parseInt(overlay.color.slice(5,7),16)];
+    for(let i=0;i<image.length;i+=4){
+        const a=image[i+3];if(!a||!weight){image[i]=image[i+1]=image[i+2]=image[i+3]=0;continue;}
+        for(let j=0;j<3;j++)image[i+j]=Math.round((image[i+j]*f*(1-o)+c[j]*o)/weight);
+        image[i+3]=Math.round(a*weight);
+    }
+    return image;
+}
+function paint(ctx,value,width,height,scale=1,Outline=null,fill=100){
+    if(!Number.isInteger(fill)||fill<0||fill>100)return false;
+    const n=normalize(value),spatial=spatialActive(n),overlay=enabled(n?.colorOverlay);
+    if(!n){attenuate(ctx,width,height,fill);return true;}
+    const w=Math.floor(width),h=Math.floor(height);
+    if((spatial||overlay&&fill<100)&&(!Outline||w<1||h<1||w*h>Outline.MAX_PIXELS))return false;
+    // Preserve immutable original source-alpha for every spatial effect.
+    // At default 100 preserve the established source-atop fast path exactly.
+    let rgba=spatial&&fill<100?ctx.getImageData(0,0,w,h).data:null;
+    if(overlay&&fill===100){
         ctx.save();ctx.globalCompositeOperation="source-atop";ctx.globalAlpha=n.colorOverlay.opacity/100;ctx.fillStyle=n.colorOverlay.color;
         ctx.fillRect(0,0,width,height);ctx.restore();
-    }
-    if(!enabled(n.outline)&&!enabled(n.outerGlow)&&!enabled(n.dropShadow))return true;
-    const w=Math.floor(width),h=Math.floor(height);
-    if(!Outline||w<1||h<1||w*h>Outline.MAX_PIXELS)return false;
-    // One immutable source-alpha sample. Neither glow nor shadow can grow
-    // outward from another synthetic effect or feed a subsequent effect.
-    const rgba=ctx.getImageData(0,0,w,h).data;
+    }else if(overlay){
+        const pixels=Array.from(ctx.getImageData(0,0,w,h).data);overlayFill(pixels,n.colorOverlay,fill);
+        ctx.save();ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;ctx.clearRect(0,0,w,h);
+        for(let y=0;y<h;y++)for(let x=0;x<w;){const i=(y*w+x)*4,a=pixels[i+3];if(!a){x++;continue;}
+            const start=x++;while(x<w){const j=(y*w+x)*4;if(pixels[j]!==pixels[i]||pixels[j+1]!==pixels[i+1]||pixels[j+2]!==pixels[i+2]||pixels[j+3]!==a)break;x++;}
+            ctx.globalAlpha=a/255;ctx.fillStyle="rgb("+pixels[i]+","+pixels[i+1]+","+pixels[i+2]+")";ctx.fillRect(start,y,x-start,1);}
+        ctx.restore();
+    }else attenuate(ctx,width,height,fill);
+    if(!spatial)return true;
+    if(!rgba)rgba=ctx.getImageData(0,0,w,h).data;
     function behind(mask,effect){
         if(!mask)return false;
         ctx.save();ctx.globalCompositeOperation="destination-over";ctx.fillStyle=effect.color;
@@ -63,4 +94,4 @@ function paint(ctx,value,width,height,scale=1,Outline=null){
     if(enabled(n.dropShadow)&&!behind(Outline.shadow(rgba,w,h,n.dropShadow.size*scale,Math.round(n.dropShadow.offsetX*scale),Math.round(n.dropShadow.offsetY*scale)),n.dropShadow))return false;
     return true;
 }
-if(typeof module!=="undefined")module.exports={defaults,outlineDefaults,shadowDefaults,glowDefaults,normalize,spatialActive,spatialPadding,active,validLayer,paint};
+if(typeof module!=="undefined")module.exports={defaults,outlineDefaults,shadowDefaults,glowDefaults,normalize,spatialActive,spatialPadding,active,fillSupported,validFill,validLayer,overlayFill,paint};

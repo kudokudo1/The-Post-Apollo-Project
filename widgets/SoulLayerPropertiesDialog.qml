@@ -21,6 +21,7 @@ Controls.Popup{
     property bool halftone:false
     property bool adjustment:false
     readonly property bool rulerFrame:owner?.isRulerFrame(selected)??false
+    readonly property bool fillAvailable:!folderMode&&owner?.layerFillSupported(selected)===true&&!owner.printMark(owner.selectedBoard)
     property bool draftLayer:false
     property string notice:""
     property bool maskEnabled:false
@@ -41,7 +42,7 @@ Controls.Popup{
         folderMode=false;targetBoard=board.id;targetLayer=layer.id;expected=owner.layerPropertiesRecord(layer);
         layerKind=owner.layerType(layer);coverage=owner.coverageLayer(layer);halftone=layer.storageType==="halftone";adjustment=owner.adjustmentLayer(layer);
         tags=owner.tagList(board);draftLayer=layer.draftLayer===true;maskExists=!!layer.mask;maskEnabled=!!layer.mask?.enabled;
-        nameField.text=layer.name;opacityField.text=String(layer.opacity);
+        nameField.text=layer.name;opacityField.text=String(layer.opacity);fillField.text=String(layer.fill??100);
         blend.currentIndex=Math.max(0,Blend.modes.findIndex(m=>m.id===(layer.blendMode??"normal")));
         tag.currentIndex=Math.max(0,tags.findIndex(t=>t.id===(layer.tagId??"none")));
         tintField.text=layer.coverageTint??"#000000";
@@ -62,7 +63,8 @@ Controls.Popup{
         if(!editable){notice="LAYER CHANGED OR LOCKED";return false;}
         if(folderMode){if(!nameField.text.trim()||!opacityField.valid||!owner.setFolderProperties(targetBoard,targetLayer,expected,{name:nameField.text,opacity:Number(opacityField.text)})){notice=owner.notice||"CHECK PROPERTY VALUES";return false;}close();return true;}
         const input={name:nameField.text,opacity:Number(opacityField.text),blendMode:adjustment?"normal":Blend.modes[blend.currentIndex]?.id,tagId:tags[tag.currentIndex]?.id,draftLayer:draftLayer};
-        if(!nameField.text.trim()||!opacityField.valid||coverage&&!tintField.valid||halftone&&![spacingField,sizeField,angleField,originXField,originYField].every(v=>v.valid)||adjustment&&![brightnessField,contrastField,hueField,saturationField].every(v=>v.valid)){notice="CHECK PROPERTY VALUES";return false;}
+        if(!nameField.text.trim()||!opacityField.valid||fillAvailable&&!fillField.valid||coverage&&!tintField.valid||halftone&&![spacingField,sizeField,angleField,originXField,originYField].every(v=>v.valid)||adjustment&&![brightnessField,contrastField,hueField,saturationField].every(v=>v.valid)){notice="CHECK PROPERTY VALUES";return false;}
+        if(fillAvailable)input.fill=Number(fillField.text);
         if(coverage)input.coverageTint=tintField.text;
         if(halftone)input.halftoneRecipe={version:1,shape:["circle","square","diamond"][shape.currentIndex],spacing:Number(spacingField.text),size:Number(sizeField.text),angle:Number(angleField.text),originX:Number(originXField.text),originY:Number(originYField.text)};
         if(adjustment)input.adjustment={version:1,brightness:Number(brightnessField.text),contrast:Number(contrastField.text),hue:Number(hueField.text),saturation:Number(saturationField.text)};
@@ -99,6 +101,7 @@ Controls.Popup{
                     id:body;width:form.width;spacing:4
                     Field{id:nameField;caption:"Name";inputName:"soulLayerPropertyName";maximumLength:48}
                     Field{id:opacityField;caption:"Opacity %";inputName:"soulLayerPropertyOpacity";maximumLength:3;validator:IntValidator{bottom:0;top:100}}
+                    Field{id:fillField;caption:"Fill %";inputName:"soulLayerPropertyFill";visible:panel.fillAvailable;maximumLength:3;validator:IntValidator{bottom:0;top:100}}
                     Row{
                         width:parent.width;height:24;visible:!panel.folderMode&&!panel.adjustment&&!panel.rulerFrame
                         GohuText{width:Math.min(90,parent.width*.4);height:parent.height;text:"Blend";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}

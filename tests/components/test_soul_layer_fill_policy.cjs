@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict');
+const S=require('../../widgets/SoulLayerStylePolicy.js');
+assert(S.validFill({content:[]}));
+for(const fill of [0,50,100])assert(S.validFill({content:[],fill}));
+for(const fill of [-1,101,1.5,true,'50'])assert(!S.validFill({content:[],fill}));
+for(const storageType of ['adjustment','perspective3d','ruler-frame'])assert(!S.validFill({storageType,content:[],fill:0}));
+assert(!S.validFill({content:[{cmyk:true}],fill:0}));
+assert.deepEqual(S.overlayFill([255,0,0,255,73,87,91,0],{color:'#ff00ff',opacity:100},0),[255,0,255,255,0,0,0,0]);
+assert.deepEqual(S.overlayFill([255,0,0,128],{color:'#0000ff',opacity:50},50),[85,0,170,96]);
+assert.deepEqual(S.overlayFill([255,0,0,128],{color:'#0000ff',opacity:0},0),[0,0,0,0]);
+console.log('SOUL_LAYER_FILL_POLICY_PASS');

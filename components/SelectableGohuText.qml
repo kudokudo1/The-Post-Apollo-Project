@@ -9,11 +9,16 @@ GohuText {
     property bool surfaceSelectable: true
     property string surfaceRole: "ordinary"
     property var selectedTextDraftHandoff: null
+    // Opt-in styled presentation of exact plain text; the manual selection
+    // overlay uses the raw document value instead of trusted face markup.
+    property bool selectionUsesDocumentValue:false
+    property bool selectionPresentationTruncated:false
+    readonly property string selectableValue:selectionUsesDocumentValue?documentSelectionValue:text
     readonly property bool selectionAdmitted: surfaceSelectable && surfaceRole === "ordinary"
     documentSelectionRole:selectionAdmitted?"auto":"exclude"
     documentSelectionDraftEligible:typeof selectedTextDraftHandoff==="function"
     textFormat: Text.PlainText
-    readonly property bool selectionFits: !surface.truncated
+    readonly property bool selectionFits: !surface.truncated && !selectionPresentationTruncated
         && surface.contentHeight <= surface.height + 1
         && surface.contentWidth <= surface.width + 1
         && surface.lineHeightMode === Text.ProportionalHeight
@@ -25,7 +30,7 @@ GohuText {
         && lineHeight === 1.25 && wrapMode === Text.Wrap
         && horizontalAlignment === Text.AlignLeft && verticalAlignment === Text.AlignTop
         && leftPadding === 0 && rightPadding === 0 && topPadding === 0 && bottomPadding === 0
-        && text.length <= 2048 && /^[ -~ -ÿ‐-‟•←-↓]+$/.test(text)
+        && !selectionUsesDocumentValue && text.length <= 2048 && /^[ -~ -ÿ‐-‟•←-↓]+$/.test(text)
         && !truncated && contentHeight <= height + 1 && contentWidth <= width + 1
     readonly property var surfaceEditor: selectionLayer.item
         ? selectionLayer.item.editor : null
@@ -34,7 +39,7 @@ GohuText {
         id: selectionLayer
         anchors.fill: parent
         active: surface.selectionAdmitted && !surface.automaticSelectionAdmitted && !surface.manualDocumentSelectionCount && surface.enabled && surface.visible
-            && surface.textFormat === Text.PlainText && surface.text.length > 0
+            && (surface.textFormat === Text.PlainText || surface.selectionUsesDocumentValue && surface.textFormat === Text.StyledText) && surface.selectableValue.length > 0
             && surface.width > 0 && surface.height > 0
         sourceComponent: Component {
             Item {
@@ -71,7 +76,7 @@ GohuText {
                     // Only draw selection. Inactive visual/layout behavior
                     // belongs solely to GohuText; do not double-paint glyphs.
                     visible: surface.selectionFits
-                    text: surface.text
+                    text: surface.selectableValue
                     textFormat: TextEdit.PlainText
                     readOnly: true
                     selectByMouse: true

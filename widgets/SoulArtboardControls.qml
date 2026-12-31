@@ -89,7 +89,7 @@ Item{
         contentWidth:width;contentHeight:body.implicitHeight
         Column{
             id:body;width:scroll.width;spacing:3
-            GohuText{width:parent.width;height:20;text:"CANVAS SETTINGS";color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
+            SoulMenuHashText{width:parent.width;height:20;text:"CANVAS SETTINGS";color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
             Row{
                 width:parent.width;height:24;spacing:2
                 SoulSettingsModeButton{objectName:"soulArtboardNew";width:(parent.width-4)/3;height:parent.height;textOnly:true;labelFontSize:9;labelText:panel.saveAsPending?"SAVE AS":"QUICK NEW";enabled:panel.saveAsPending?!panel.archive.busy:panel.doc.boardIds.length<panel.doc.maxBoards;onTriggered:panel.createNamed()}
@@ -111,7 +111,7 @@ Item{
                 }
                 SoulSettingsModeButton{objectName:"soulArtboardRestore";width:(parent.width-4)/3;height:parent.height;textOnly:true;labelFontSize:9;labelText:"RESTORE";enabled:!!panel.doc.deleted;onTriggered:panel.doc.restoreDeleted()}
             }
-            GohuText{
+            SoulMenuHashText{
                 objectName:"soulCanvasBurnRestoreWarning";width:parent.width
                 visible:canvasBurn.burnArmedState&&!!panel.doc.deleted
                 height:visible?implicitHeight:0
@@ -120,7 +120,7 @@ Item{
             }
             Item{
                 width:parent.width;height:24
-                Rectangle{anchors.fill:parent;color:Colors.dark;border.color:newName.activeFocus?Colors.yellow:Colors.rose;border.width:1}
+                SoulMenuOutline{anchors.fill:parent;color:Colors.dark;border.color:newName.activeFocus?Colors.yellow:Colors.rose;border.width:1}
                 ApolloTextInput{
                     id:newName;objectName:"soulArtboardNewName"
                     anchors.fill:parent;anchors.margins:2
@@ -130,12 +130,12 @@ Item{
                     Keys.onReturnPressed:event=>{panel.createNamed();event.accepted=true;}
                     Keys.onEnterPressed:event=>{panel.createNamed();event.accepted=true;}
                 }
-                GohuText{anchors.fill:newName;visible:!newName.text&&!newName.activeFocus;text:panel.saveAsPending?"SAVE AS NAME":"NEW NAME (OPTIONAL)";color:Colors.cyan;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
+                SoulMenuHashText{anchors.fill:newName;surfaceSelectable:false;surfaceRole:"control";visible:!newName.text&&!newName.activeFocus;text:panel.saveAsPending?"SAVE AS NAME":"NEW NAME (OPTIONAL)";color:Colors.cyan;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
             }
-            GohuText{objectName:"soulCanvasArchiveNotice";width:parent.width;text:panel.archive.notice;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
+            SoulMenuHashText{objectName:"soulCanvasArchiveNotice";width:parent.width;text:panel.archive.notice;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
             Row{
                 width:parent.width;height:panel.catalogVisible?24:0;visible:panel.catalogVisible
-                GohuText{width:parent.width-42;height:parent.height;text:"LOCAL CANVAS LIBRARY";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
+                SoulMenuHashText{width:parent.width-42;height:parent.height;text:"LOCAL CANVAS LIBRARY";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
                 SoulSettingsModeButton{width:42;height:parent.height;textOnly:true;labelText:"BACK";onTriggered:panel.catalogVisible=false}
             }
             Repeater{
@@ -149,7 +149,7 @@ Item{
                     onTriggered:panel.archive.open(modelData.ref)
                 }
             }
-            GohuText{width:parent.width;text:"CLOSED // "+panel.doc.closedIds.length;color:Colors.rose;font.pixelSize:10;visible:panel.doc.closedIds.length>0}
+            SoulMenuHashText{width:parent.width;text:"CLOSED // "+panel.doc.closedIds.length;color:Colors.rose;font.pixelSize:10;visible:panel.doc.closedIds.length>0}
             Repeater{
                 model:panel.doc.closedIds
                 SoulSettingsModeButton{
@@ -160,11 +160,11 @@ Item{
                     onTriggered:panel.doc.reopenTab(modelData)
                 }
             }
-            GohuText{width:parent.width;text:panel.doc.selectedId?panel.doc.label(panel.doc.selectedId)+" // "+panel.doc.selectedBoard.x+", "+panel.doc.selectedBoard.y:"NO SELECTION";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
+            SoulMenuHashText{width:parent.width;literalValues:[panel.doc.selectedId?panel.doc.label(panel.doc.selectedId):""];text:panel.doc.selectedId?panel.doc.label(panel.doc.selectedId)+" // "+panel.doc.selectedBoard.x+", "+panel.doc.selectedBoard.y:"NO SELECTION";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
             Column{
                 width:parent.width;spacing:3;visible:!!panel.printSource;height:visible?implicitHeight:0
-                GohuText{width:parent.width;text:"ICC CMYK // "+(panel.printSource?.cmyk?.profileName??"");color:Colors.yellow;font.pixelSize:10;wrapMode:Text.Wrap}
-                GohuText{width:parent.width;text:panel.printSource?.cmyk?.version===3?"256px tiled CMYK + alpha. Native Normal layers, brush/erase and TIFF.":panel.printSource?.cmyk?.version===2?"Native straight CMYK + alpha. Pen, pencil, brush, line and erase; profile-managed RGBA proof. Normal CMYK layers only.":"Opaque native CMYK. Pen, pencil, brush and line; profile-managed sRGB proof. Normal CMYK layers only.";color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap}
+                SoulMenuHashText{width:parent.width;modelInk:true;literalValues:[panel.printSource?.cmyk?.profileName??""];text:"ICC CMYK // "+(panel.printSource?.cmyk?.profileName??"");color:Colors.yellow;font.pixelSize:10;wrapMode:Text.Wrap}
+                SoulMenuHashText{width:parent.width;modelInk:true;text:panel.printSource?.cmyk?.version===3?"256px tiled CMYK + alpha. Native Normal layers, brush/erase and TIFF.":panel.printSource?.cmyk?.version===2?"Native straight CMYK + alpha. Pen, pencil, brush, line and erase; profile-managed RGBA proof. Normal CMYK layers only.":"Opaque native CMYK. Pen, pencil, brush and line; profile-managed sRGB proof. Normal CMYK layers only.";color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap}
                 SoulSettingsModeButton{objectName:"soulPrintFill";width:parent.width;height:26;textOnly:true;labelFontSize:9;labelText:"FILL PRINT WITH CURRENT CMYK";enabled:panel.doc.printEditable()&&!panel.archive.busy&&(panel.printInk?.selectedAlpha??0)>0;onTriggered:panel.archive.patchPrint(panel.printInk)}
                 SoulSettingsModeButton{objectName:"soulPrintTiff";width:parent.width;height:26;textOnly:true;labelText:panel.doc.printComposite()?.cmyk?.version>=2?"EXPORT CMYK + ALPHA TIFF":"EXPORT CMYK TIFF";enabled:!panel.archive.busy;onTriggered:panel.archive.exportPrint()}
                 SoulSettingsModeButton{width:parent.width;height:visible?26:0;visible:panel.doc.printComposite()?.cmyk?.version>=2;labelText:"EXPORT ON WHITE TIFF";textOnly:true;enabled:!panel.archive.busy;onTriggered:panel.archive.exportPrint(true)}
@@ -172,11 +172,11 @@ Item{
             Row{
                 width:parent.width;height:24;spacing:3;visible:!!panel.doc.selectedBoard&&!panel.printSource
                 SoulSettingsModeButton{objectName:"soulTimelapseToggle";width:Math.max(72,parent.width*.53);height:parent.height;textOnly:true;labelFontSize:9;selected:panel.doc.timelapseState()!=="off";labelText:panel.doc.timelapseState()==="recording"?"STOP TIMELAPSE":panel.doc.timelapseState()==="paused-limit"?"RESUME TIMELAPSE":"START TIMELAPSE";onTriggered:panel.doc.setTimelapseEnabled(panel.doc.timelapseState()!=="recording")}
-                GohuText{objectName:"soulTimelapseStatus";width:Math.max(0,parent.width-parent.children[0].width-parent.spacing);height:parent.height;color:panel.doc.timelapseState()==="paused-limit"?Colors.orange:Colors.cyan;font.pixelSize:9;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;text:panel.doc.timelapseFrameCount()+" FRAMES · "+(panel.doc.timelapsePending()?"WRITING":panel.doc.timelapseState().toUpperCase())}
+                SoulMenuHashText{objectName:"soulTimelapseStatus";width:Math.max(0,parent.width-parent.children[0].width-parent.spacing);height:parent.height;color:panel.doc.timelapseState()==="paused-limit"?Colors.orange:Colors.cyan;font.pixelSize:9;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;text:panel.doc.timelapseFrameCount()+" FRAMES · "+(panel.doc.timelapsePending()?"WRITING":panel.doc.timelapseState().toUpperCase())}
             }
             SoulSettingsModeButton{objectName:"soulTimelapseExport";width:parent.width;height:24;textOnly:true;labelText:"EXPORT TIMELAPSE MP4";enabled:panel.doc.timelapseFrameCount()>=2&&!panel.doc.timelapsePending()&&!panel.archive.timelapseVideo.busy;onTriggered:panel.timelapseVideoDialogOpen=true}
-            GohuText{width:parent.width;visible:!!text;color:Colors.orange;font.pixelSize:9;wrapMode:Text.Wrap;text:panel.doc.timelapseDiskOwner?.noticeFor(panel.doc.selectedId)??""}
-            GohuText{objectName:"soulTimelapseStorage";width:parent.width;visible:!!panel.doc.selectedBoard?.timelapse;color:Colors.cyan;font.pixelSize:9;elide:Text.ElideRight;text:panel.doc.selectedBoard?.timelapse?.version===2?"DISK-BACKED · LOCAL ARTWORK ONLY":Math.ceil(panel.doc.timelapseBytes()/1024)+" / "+Math.floor(panel.doc.timelapseByteLimit/1024)+" KiB · LEGACY RECORDING"}
+            SoulMenuHashText{width:parent.width;visible:!!text;color:Colors.orange;font.pixelSize:9;wrapMode:Text.Wrap;text:panel.doc.timelapseDiskOwner?.noticeFor(panel.doc.selectedId)??""}
+            SoulMenuHashText{objectName:"soulTimelapseStorage";width:parent.width;visible:!!panel.doc.selectedBoard?.timelapse;color:Colors.cyan;font.pixelSize:9;elide:Text.ElideRight;text:panel.doc.selectedBoard?.timelapse?.version===2?"DISK-BACKED · LOCAL ARTWORK ONLY":Math.ceil(panel.doc.timelapseBytes()/1024)+" / "+Math.floor(panel.doc.timelapseByteLimit/1024)+" KiB · LEGACY RECORDING"}
             SoulNumberField{
                 fieldId:"square";sourceKey:panel.doc.selectedId;label:panel.doc.selectedBoard?.metadata?"WIDTH":"SIZE";width:parent.width;value:panel.doc.boardWidth(panel.doc.selectedBoard)||8;minimum:8;maximum:panel.doc.maxWorld
                 enabled:!!panel.doc.selectedBoard&&!panel.printSource;onValueRequested:value=>panel.doc.selectedBoard?.metadata?panel.doc.resizeSelectedDimensions(value,panel.doc.boardHeight(panel.doc.selectedBoard)):panel.doc.resizeSelected(value)
@@ -193,7 +193,7 @@ Item{
                 fieldId:"world-height";label:"WORLD H";width:parent.width;value:panel.doc.documentHeight;minimum:64;maximum:panel.doc.maxWorld
                 onValueRequested:value=>panel.doc.setDocumentExtent("height",value)
             }
-            GohuText{width:parent.width;text:"CAMERA // "+(panel.doc.zoom*100).toFixed(panel.doc.zoom<.01?3:1)+"%";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
+            SoulMenuHashText{width:parent.width;text:"CAMERA // "+(panel.doc.zoom*100).toFixed(panel.doc.zoom<.01?3:1)+"%";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
             Row{
                 width:parent.width;height:24;spacing:2
                 SoulSettingsModeButton{objectName:"soulArtboardZoomOut";width:(parent.width-4)/3;height:parent.height;textOnly:true;labelFontSize:10;labelText:"−";onTriggered:panel.canvas.zoomCenter(panel.doc.zoom/1.25)}
@@ -203,14 +203,14 @@ Item{
             SoulNumberField{fieldId:"pan-x";label:"GO X";width:parent.width;value:Math.round(panel.doc.cameraX);maximum:panel.doc.maxWorld;onValueRequested:value=>panel.canvas.setPan(value,panel.doc.cameraY)}
             SoulNumberField{fieldId:"pan-y";label:"GO Y";width:parent.width;value:Math.round(panel.doc.cameraY);maximum:panel.doc.maxWorld;onValueRequested:value=>panel.canvas.setPan(panel.doc.cameraX,value)}
             SoulSettingsModeButton{objectName:"soulArtboardCenter";width:parent.width;height:24;textOnly:true;labelFontSize:9;labelText:"CENTER SELECTED";enabled:!!panel.doc.selectedBoard;onTriggered:panel.canvas.centerSelected()}
-            GohuText{width:parent.width;text:panel.doc.notice;font.pixelSize:9;color:Colors.orange;wrapMode:Text.Wrap}
-            GohuText{width:parent.width;text:"OPEN CANVASES // "+panel.doc.openBoardIds.length;color:Colors.yellow;font.pixelSize:10}
+            SoulMenuHashText{width:parent.width;text:panel.doc.notice;font.pixelSize:9;color:Colors.orange;wrapMode:Text.Wrap}
+            SoulMenuHashText{width:parent.width;text:"OPEN CANVASES // "+panel.doc.openBoardIds.length;color:Colors.yellow;font.pixelSize:10}
             SoulSettingsModeButton{
                 objectName:"soulArtboardResetNumber";width:parent.width;height:24;textOnly:true;labelFontSize:9
                 labelText:"RESET NUMBER";Accessible.name:"Reset next default Canvas name; retain every document and identity"
                 onTriggered:panel.doc.resetCanvasNumber()
             }
-            GohuText{
+            SoulMenuHashText{
                 objectName:"soulArtboardNextDefaultName";width:parent.width;text:"NEXT // "+panel.doc.nextCanvasLabel
                 color:Colors.cyan;font.pixelSize:9;elide:Text.ElideRight
             }

@@ -44,13 +44,13 @@ Item {
     Column {
         id:top
         anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;spacing:3
-        GohuText{width:parent.width;text:"LOCAL SOUL HOTKEYS";color:Colors.yellow;font.pixelSize:11;wrapMode:Text.Wrap}
-        SelectableGohuText{
+        SoulMenuHashText{width:parent.width;text:"LOCAL SOUL HOTKEYS";color:Colors.yellow;font.pixelSize:11;wrapMode:Text.Wrap}
+        SoulMenuHashText{
             objectName:"soulHotkeysLifetime";width:parent.width
             text:editor.draft.settingsLifetime+" · kept while Soul is open or closed; a full restart restores originals."
             color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap
         }
-        SelectableGohuText{
+        SoulMenuHashText{
             width:parent.width
             text:"Click a chord, then press new keys. Original members lead shared tool cycles. Ctrl is Command on Linux."
             color:Colors.white;opacity:.85;font.pixelSize:9;wrapMode:Text.Wrap
@@ -122,7 +122,7 @@ Item {
                             onActiveFocusChanged:if(activeFocus)list.reveal(entry)
                         }
                     }
-                    SelectableGohuText{
+                    SoulMenuHashText{
                         id:status
                         y:Math.max(chassis.measuredLabelHeight,actions.y+actions.height)+1
                         x:entry.rowInset;width:Math.max(1,parent.width-2*entry.rowInset)
@@ -142,7 +142,7 @@ Item {
     Column{
         id:footer
         anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right;spacing:3
-        SelectableGohuText{
+        SoulMenuHashText{
             objectName:"soulHotkeyNotice";width:parent.width
             visible:text.length>0
             text:editor.capturing?editor.captureNotice:editor.draft.notice

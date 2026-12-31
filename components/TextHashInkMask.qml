@@ -7,13 +7,15 @@ Item {
     required property Item glyph
     required property string markup
     required property color ink
+    property bool forceMarkup:false
+    readonly property alias maskItem:mask
     GohuText {
         id:mask
         anchors.fill:parent
         visible:false
         documentSelectionRole:"exclude"
         text:root.markup
-        textFormat:root.glyph.textFormat
+        textFormat:root.forceMarkup?Text.StyledText:root.glyph.textFormat
         color:root.ink
         font:root.glyph.font
         fontSizeMode:root.glyph.fontSizeMode
@@ -22,6 +24,12 @@ Item {
         wrapMode:root.glyph.wrapMode
         horizontalAlignment:root.glyph.horizontalAlignment
         verticalAlignment:root.glyph.verticalAlignment
+        leftPadding:root.glyph.leftPadding
+        rightPadding:root.glyph.rightPadding
+        topPadding:root.glyph.topPadding
+        bottomPadding:root.glyph.bottomPadding
+        lineHeight:root.glyph.lineHeight
+        lineHeightMode:root.glyph.lineHeightMode
     }
     SafeGaussianBlur {
         anchors.fill:mask

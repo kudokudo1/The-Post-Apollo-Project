@@ -245,11 +245,16 @@ Item{
         anchors.top:opacityRow.bottom;anchors.topMargin:4;anchors.left:parent.left;anchors.right:parent.right
         height:Math.max(0,Math.min(bodyMinimum,footer.y-y-40))
         visible:opacityRow.visible&&height>=16;clip:true
+        readonly property int choiceCellMinimum:24
+        readonly property int choiceGap:2
+        readonly property int choiceMinimum:3*choiceCellMinimum+2*choiceGap
+        readonly property int firstGroupWidth:116
+        readonly property int sideThreshold:firstGroupWidth+choiceGap+choiceMinimum
         function plan(w,h){
-            const side=w>=190,firstW=side?116:w,choiceW=side?w-firstW-2:w;
-            const first=Packing.packing(5,firstW,0,true,5),cols=Math.max(1,Math.min(3,Math.floor(choiceW/30)));
-            const firstMin=first?first.rows*18-2+10:10,choice=Math.ceil(3/cols)*25;
-            const actions=Packing.packing(3,w,0,true,3),actionsMin=actions?actions.rows*18-2+10:10;
+            const side=w>=sideThreshold,firstW=side?firstGroupWidth:w,choiceW=side?w-firstW-choiceGap:w;
+            const first=Packing.packing(5,firstW,0,true,5);
+            const firstMin=first?first.rows*18-2+10:10,choice=25+(choiceW<choiceMinimum?5:0);
+            const actions=Packing.packing(4,w,0,true,4),actionsMin=actions?actions.rows*18-2+10:10;
             const minimum=(side?Math.max(firstMin,choice+4):firstMin+choice)+4+actionsMin;
             const natural=(side?Math.max(first?first.height:10,choice+4):(first?first.height:10)+choice)+4+(actions?actions.height:10);
             const fraction=Math.max(0,Math.min(1,(h-minimum)/Math.max(1,natural-minimum)));
@@ -266,8 +271,8 @@ Item{
             interactive:contentHeight>height
             Item{
                 id:lowerGrid
-                readonly property bool sideBySide:lowerView.width>=190
-                width:sideBySide?116:lowerView.width
+                readonly property bool sideBySide:lowerView.width>=lowerHost.sideThreshold
+                width:sideBySide?lowerHost.firstGroupWidth:lowerView.width
                 readonly property var fit:Packing.packing(5,width,lowerHost.plan(lowerView.width,lowerView.height).firstHeight,false,5)
                 readonly property real cell:fit?fit.cell:0
                 readonly property int columns:fit?fit.columns:1
@@ -306,17 +311,50 @@ Item{
             }
             Item{
                 id:lowerChoices
-                x:lowerGrid.sideBySide?lowerGrid.width+2:0;y:lowerGrid.sideBySide?4:lowerGrid.height
-                width:lowerGrid.sideBySide?lowerView.width-x:lowerView.width;height:Math.ceil(3/columns)*25
-                readonly property int columns:Math.max(1,Math.min(3,Math.floor(width/30)))
-                Repeater{
-                    model:3
-                    Choice{
-                        required property int index
-                        choiceIndex:index+2;width:(lowerChoices.width-(lowerChoices.columns-1)*2)/lowerChoices.columns;height:24
-                        x:(index%lowerChoices.columns)*(width+2);y:Math.floor(index/lowerChoices.columns)*25
-                        visible:Packing.complete(parent.y+y,height,lowerView.contentY,lowerView.height)
+                objectName:"soulPane6ChoiceGroup"
+                x:lowerGrid.sideBySide?lowerGrid.width+lowerHost.choiceGap:0;y:lowerGrid.sideBySide?4:lowerGrid.height
+                width:lowerGrid.sideBySide?lowerView.width-x:lowerView.width
+                height:24+(overflow?choiceScroll.reservedExtent:0)
+                readonly property bool overflow:width<lowerHost.choiceMinimum
+                readonly property real rowWidth:Math.max(width,lowerHost.choiceMinimum)
+                // Keep all three contextual selectors one coherent row.
+                // If the side is too small, the entire group moves below.
+                // Extremely narrow rails use a bounded horizontal viewport.
+                readonly property bool entirelyVisible:Packing.complete(y,height,lowerView.contentY,lowerView.height)
+                Flickable{
+                    id:choiceView
+                    objectName:"soulPane6ChoiceHorizontalViewport"
+                    anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;height:24
+                    contentWidth:lowerChoices.rowWidth;contentHeight:height;visible:lowerChoices.entirelyVisible
+                    clip:true;flickableDirection:Flickable.HorizontalFlick;boundsBehavior:Flickable.StopAtBounds;interactive:lowerChoices.overflow
+                    function reveal(x,w){
+                        if(x<contentX)contentX=x;
+                        else if(x+w>contentX+width)contentX=Math.min(contentWidth-width,x+w-width);
                     }
+                    onContentWidthChanged:contentX=Math.max(0,Math.min(contentX,contentWidth-width))
+                    onWidthChanged:contentX=Math.max(0,Math.min(contentX,contentWidth-width))
+                    WheelHandler{
+                        target:null;enabled:lowerChoices.overflow;blocking:true;acceptedModifiers:Qt.ShiftModifier
+                        onWheel:event=>{const delta=event.angleDelta.x||event.angleDelta.y||event.pixelDelta.x||event.pixelDelta.y;if(delta)choiceView.contentX=Math.max(0,Math.min(choiceView.contentWidth-choiceView.width,choiceView.contentX+(delta<0?1:-1)*lowerHost.choiceCellMinimum));event.accepted=true;}
+                    }
+                    Row{
+                        objectName:"soulPane6ChoiceSingleRow"
+                        width:choiceView.contentWidth;height:24;spacing:lowerHost.choiceGap
+                        Repeater{
+                            model:3
+                            Choice{
+                                required property int index
+                                choiceIndex:index+2;width:(lowerChoices.rowWidth-2*lowerHost.choiceGap)/3;height:24
+                                onActiveFocusChanged:if(activeFocus)choiceView.reveal(x,width)
+                            }
+                        }
+                    }
+                }
+                NeonScrollBar{
+                    id:choiceScroll;objectName:"soulPane6ChoiceHorizontalScrollbar"
+                    flickable:lowerChoices.overflow&&lowerChoices.entirelyVisible?choiceView:null;geometryHost:lowerChoices
+                    orientation:Qt.Horizontal;boxLeftInset:0;boxRightEndInset:0;edgeInset:0
+                    barAreaWidth:5;barHandleWidth:3;railWidth:1;railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false
                 }
             }
             Item{

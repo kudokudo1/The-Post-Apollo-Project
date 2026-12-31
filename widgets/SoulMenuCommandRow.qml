@@ -17,8 +17,8 @@ SoulSettingsModeButton {
     property real contentInset:8
     property bool checkboxIndicator:false
     property real indicatorSize:16
-    property color uncheckedColor:commandTitleColor
-    property color checkedColor:commandTitleColor
+    property color uncheckedColor:Colors.white
+    property color checkedColor:uncheckedColor
     property real trailingReservation:0
     property bool selectableLabel:false
     property bool wrapLabel:false
@@ -49,6 +49,8 @@ SoulSettingsModeButton {
         checked:row.selected
         uncheckedColor:row.uncheckedColor
         checkedColor:row.checkedColor
+        contrastPadding:.6
+        contrastColor:row.selected||row.hovered||row.pressed?Colors.black:"transparent"
     }
     SelectableGohuText {
         id:labelFace

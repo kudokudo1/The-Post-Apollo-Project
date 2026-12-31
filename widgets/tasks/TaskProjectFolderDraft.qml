@@ -353,8 +353,6 @@ Item {
                         anchors.centerIn: parent
                         width:18;height:width
                         checked:row.modelData.done
-                        uncheckedColor:parent.accentColor
-                        checkedColor:parent.accentColor
                     }
                     accentColor: row.modelData.kind==="folder"||row.modelData.hasChildren?Colors.yellow:Colors.green
                     onLeftClicked: {

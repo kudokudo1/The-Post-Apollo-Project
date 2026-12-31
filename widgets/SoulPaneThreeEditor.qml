@@ -1,19 +1,54 @@
 import QtQuick
+import "../components"
 Item{
     id:root
     required property var draft
     property var guideViewport:null
     property int mode:1
-    readonly property var backdropHole:controls.item?.backdropHole??null
-    Loader{
-        id:controls;anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:footer.top
-        sourceComponent:root.mode===1?wheelComponent:sliderComponent
+    // An intentionally collapsed rail can be smaller than the controls
+    // themselves. Keep every control in the same ordered, scrollable body
+    // rather than hiding the ink selector or giving the picker negative size.
+    readonly property real minimumBody:Math.max(46,Math.min(90,root.width+24))
+    readonly property real requiredHeight:footer.implicitHeight+minimumBody
+    readonly property bool overflow:height<requiredHeight
+    readonly property var pickerHole:controls.item?.backdropHole??null
+    readonly property var backdropHole:{
+        if(!pickerHole)return null;
+        const top=Math.max(0,pickerHole.y-viewport.contentY);
+        const bottom=Math.min(root.height,pickerHole.y+pickerHole.height-viewport.contentY);
+        return bottom>top?({x:pickerHole.x,y:top,width:pickerHole.width,height:bottom-top,ellipse:pickerHole.ellipse}):null;
+    }
+    Flickable{
+        id:viewport
+        objectName:"soulPane3CompactViewport"
+        anchors.fill:parent
+        anchors.rightMargin:root.overflow?rail.reservedExtent:0
+        contentWidth:width;contentHeight:Math.max(height,root.requiredHeight)
+        boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
+        interactive:root.overflow;clip:root.overflow
+        onContentHeightChanged:contentY=Math.max(0,Math.min(contentY,contentHeight-height))
+        WheelHandler{
+            target:null;enabled:root.overflow;blocking:true
+            onWheel:event=>{const dy=event.angleDelta.y||event.pixelDelta.y;if(dy)viewport.contentY=Math.max(0,Math.min(viewport.contentHeight-viewport.height,viewport.contentY+(dy<0?1:-1)*24));event.accepted=true;}
+        }
+        Item{
+            width:viewport.width;height:viewport.contentHeight
+            Loader{
+                id:controls;anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:footer.top
+                sourceComponent:root.mode===1?wheelComponent:sliderComponent
+            }
+            SoulPaneThreeInkFooter{
+                id:footer;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+                availableHeight:Math.max(root.height,48);height:implicitHeight
+                draft:root.draft;guideViewport:root.guideViewport
+            }
+        }
+    }
+    NeonScrollBar{
+        id:rail;objectName:"soulPane3CompactScrollbar";flickable:root.overflow?viewport:null;geometryHost:root
+        orientation:Qt.Vertical;boxLeftInset:0;boxRightEndInset:0;edgeInset:0
+        barAreaWidth:5;barHandleWidth:3;railWidth:1;railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false
     }
     Component{id:wheelComponent;SoulPaneThreeColorWheel{draft:root.draft;guideViewport:root.guideViewport;standaloneFooter:false}}
     Component{id:sliderComponent;SoulPaneThreeColorSliders{draft:root.draft;guideViewport:root.guideViewport;standaloneFooter:false}}
-    SoulPaneThreeInkFooter{
-        id:footer;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
-        availableHeight:root.height;height:implicitHeight
-        draft:root.draft;guideViewport:root.guideViewport
-    }
 }

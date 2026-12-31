@@ -25,13 +25,12 @@ Item{
     readonly property real minimumChannels:channelCount*minimumChannelWidth+(channelCount-1)*channelGap
     readonly property real hexDesired:width<148?42:50
     readonly property bool swatchesFitBesideFields:width>=38+hexDesired+gap+minimumChannels
-    // Duplicate foreground/background chips remain in P1. At constrained
-    // P3 heights prefer the actual picker and bottom editable fields to
-    // a second tall chip stack. Wider panes retain the existing chips.
-    readonly property real swatchHeight:availableHeight>=(swatchesFitBesideFields?100:150)?inkSwatches.implicitHeight:0
-    readonly property bool sharedFooter:swatchesFitBesideFields&&swatchHeight>0
-    readonly property int footerInset:sharedFooter?38:0
+    // P3's own ink selector must remain reachable in Wheel AND Slider;
+    // its compact geometry is independent of the picker mode and ink state.
     readonly property bool showFooter:width>=18&&availableHeight>=48
+    readonly property bool sharedFooter:swatchesFitBesideFields&&showFooter
+    readonly property real swatchHeight:showFooter?inkSwatches.implicitHeight:0
+    readonly property int footerInset:sharedFooter?38:0
     visible:showFooter
     implicitHeight:showFooter?(sharedFooter?Math.max(swatchHeight,readout.implicitHeight):readout.implicitHeight+swatchHeight):0
     Flow {
@@ -110,7 +109,9 @@ Item{
         id:inkSwatches
         anchors.left:parent.left
         anchors.bottom:root.sharedFooter?parent.bottom:readout.top
-        width:Math.min(parent.width,36);height:implicitHeight
+        width:Math.min(parent.width,root.sharedFooter?36:50);height:implicitHeight
+        sideLimit:root.availableHeight>=150&&root.sharedFooter?22:14
+        inlineClear:!root.sharedFooter&&width>=30
         visible:root.swatchHeight>0;draft:root.draft;prefix:root.swatchPrefix;guideViewport:root.guideViewport
     }
 }

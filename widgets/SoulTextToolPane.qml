@@ -18,7 +18,7 @@ Column{
     spacing:2
     height:implicitHeight
     component Label:GohuText{width:parent.width;height:15;font.pixelSize:9;color:Colors.white;elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter}
-    Label{visible:!pane.slidersOnly;text:pane.editing?"Editing "+pane.editing.id:"Type text · click canvas to place";color:Colors.yellow;objectName:"soulTextPlacementStatus"}
+    Label{visible:!pane.slidersOnly;text:pane.editing?"Editing "+pane.editing.id:pane.kind==="text"?"Click canvas · type · Ctrl+Enter":"Type text · click canvas to place";color:Colors.yellow;objectName:"soulTextPlacementStatus"}
     Item{
         visible:!pane.slidersOnly
         width:parent.width;height:52
@@ -67,7 +67,7 @@ Column{
     Label{visible:!pane.slidersOnly&&pane.kind==="bubble";text:"Front ink text · back ink body"}
     ModeButton{objectName:"soulTextCurrentInk";visible:!pane.slidersOnly&&!!pane.editing;width:parent.width;height:22;textOnly:true;labelText:"Use current inks";selected:pane.draft.recolor(pane.kind);onTriggered:pane.draft.setRecolor(pane.kind,!pane.draft.recolor(pane.kind))}
     Row{
-        width:parent.width;spacing:2;visible:!pane.slidersOnly&&!!pane.editing
+        width:parent.width;spacing:2;visible:!pane.slidersOnly&&!!pane.editing&&!pane.draft.inlineActive
         ModeButton{objectName:"soulTextUpdate";width:(parent.width-2)/2;height:22;textOnly:true;labelText:"Update";enabled:!!pane.values.text.trim().length;onTriggered:{
             const receipt=pane.editing,recipe=pane.draft.recipe(pane.kind,pane.layoutDraft.colorDraft.gradientColors(),pane.layoutDraft.strokeFor(pane.toolKey).opacity);
             if(pane.doc.updateText(receipt,recipe)){

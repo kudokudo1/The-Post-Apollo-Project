@@ -5,6 +5,7 @@ QtObject {
     id:root
     property var values:({"text":{text:"",size:22,width:130,height:80,align:"left"},"bubble":{text:"",size:20,width:145,height:88,align:"center"}})
     property var editing:({})
+    property bool inlineActive:false
     property var recolors:({})
     function recolor(kind){return recolors[kind]===true;}
     function setRecolor(kind,value){if(!fields(kind)||typeof value!=="boolean")return false;const next=clone(recolors);next[kind]=value;recolors=next;return true;}

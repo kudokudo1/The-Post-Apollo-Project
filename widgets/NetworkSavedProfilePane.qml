@@ -7,6 +7,8 @@ Item {
     required property var owner
     required property string profileType
     property var context:null
+    property var observedWifiNetwork:null
+    readonly property var selectedWifiSignal:!!selected&&selected.type==="wifi"&&selected.active===true&&observedWifiNetwork?.connected===true&&(observedWifiNetwork.nmSettings??[]).some(p=>String(p.uuid??"")===selected.id)?observedWifiNetwork.signalStrength:undefined
     property string currentTab:"general"
     property var extraDraft:({})
     property bool vpnWanted:false
@@ -212,10 +214,19 @@ Item {
                     labelText:pane.confirmActivate?"CONFIRM SWITCH TO THIS PROFILE":pane.activeTarget?.active?"SWITCH CONNECTION":"CONNECT SAVED PROFILE"
                     interactive:!!pane.activeTarget&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty;opacity:interactive?1:.45
                     onTriggered:if(pane.activeTarget.active&&!pane.confirmActivate)pane.confirmActivate=true;else pane.owner.activate(pane.selected,pane.selectedDevice)}
-                ModeButton{objectName:"networkProfileDisconnect";visible:pane.selected?.type==="wifi"&&pane.selected?.active===true;width:parent.width;height:30;textOnly:true;bordered:true;
-                    labelText:pane.confirmDisconnect?"CONFIRM DISCONNECT THIS PROFILE":"DISCONNECT SAVED PROFILE";
-                    interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty;opacity:interactive?1:.45
-                    onTriggered:if(pane.confirmDisconnect)pane.owner.disconnect(pane.selected);else pane.confirmDisconnect=true}
+                Row{
+                    width:parent.width;height:30;spacing:4;visible:pane.selected?.type==="wifi"&&pane.selected?.active===true
+                    NetworkConnectionSatelliteButton{
+                        objectName:"networkProfileDisconnect";satelliteObjectName:"networkProfileDisconnectSatellite"
+                        disconnecting:true;signalStrength:pane.selectedWifiSignal
+                        labelText:pane.confirmDisconnect?"CONFIRM DISCONNECT THIS PROFILE":"DISCONNECT SAVED PROFILE"
+                        interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty;opacity:interactive?1:.45
+                        Accessible.name:labelText
+                        Accessible.description:signalPercent<0?"Signal unavailable":"Current signal "+signalPercent+"%"
+                        onTriggered:if(pane.confirmDisconnect)pane.owner.disconnect(pane.selected);else pane.confirmDisconnect=true
+                    }
+                    NetworkHashText{width:Math.max(0,parent.width-parent.children[0].width-parent.spacing);height:parent.height;verticalAlignment:Text.AlignVCenter;wrapMode:Text.Wrap;font.pixelSize:9;color:pane.confirmDisconnect?Colors.red:Colors.cyan;text:pane.confirmDisconnect?"CONFIRM DISCONNECT THIS PROFILE":"DISCONNECT SAVED PROFILE"}
+                }
                 Row{
                     width:parent.width;height:30;spacing:4
                     SaveButton{objectName:"networkProfileSave";width:32;height:30

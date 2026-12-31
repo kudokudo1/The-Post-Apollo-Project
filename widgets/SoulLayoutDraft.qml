@@ -287,34 +287,54 @@ QtObject {
     }
     function armSnap(mode,boardId){
         const key=snapModeKey(mode);if(mode!==snapGrid.mode||!key||typeof boardId!=="string"||!boardId)return false;
-        snapCalibration={mode:mode,boardId:boardId,value:[5,7,8].includes(mode)?null:copy(snapGrid[key]),ready:false,points:[],hover:null,count:mode===8?snapGrid.perspective.points.length:mode===7?3:mode===5?2:1};return true;
-    }
-    function setSnapPerspectiveCount(count){
-        const q=snapCalibration;if(!q||q.mode!==8||![2,3].includes(count)||q.points.length)return false;
-        snapCalibration=Object.assign({},q,{count:count,hover:null,value:null,ready:false});return true;
+        const template=copy(snapGrid[key]);
+        snapCalibration={mode:mode,boardId:boardId,value:null,previewValue:template,template:template,ready:false,points:[],hover:null,count:mode===8?0:mode===7?3:mode===5?2:1};return true;
     }
     function updateSnapCalibration(boardId,x,y,w,h){
         const prior=snapCalibration;if(!prior||prior.boardId!==boardId)return false;
-        if([5,7,8].includes(prior.mode)){
-            const p=Snap.calibrationPoint(x,y,w,h);if(!p)return false;
-            const points=prior.points.concat([p]),value=Snap.calibrationValue(prior.mode,points,w,h);
-            const ready=points.length<prior.count||!!value;
-            snapCalibration=Object.assign({},prior,{hover:p,value:value,ready:ready});return ready;
+        const p=Snap.calibrationPoint(x,y,w,h);
+        if(!p){
+            const preview=[5,7,8].includes(prior.mode)?Snap.tentativeCalibration(prior.mode,prior.points,null,prior.count,w,h,prior.template):prior.template;
+            snapCalibration=Object.assign({},prior,{hover:null,value:null,previewValue:preview,ready:false});return false;
         }
-        const v=Snap.calibrate(prior.mode,x,y,w,h,prior.value);if(!v)return false;
-        snapCalibration=Object.assign({},prior,{value:v,ready:true});return true;
+        if(prior.mode===8){
+            const ready=Snap.distinctPerspectivePoint(prior.points,p,w,h);
+            const preview=Snap.tentativeCalibration(8,prior.points,ready?p:null,0,w,h,prior.template);
+            snapCalibration=Object.assign({},prior,{hover:p,value:null,previewValue:preview,ready:ready});return ready;
+        }
+        if([5,7].includes(prior.mode)){
+            const points=prior.points.concat([p]),value=Snap.calibrationValue(prior.mode,points,w,h);
+            const distinct=!prior.points.some(q=>q[0]===p[0]&&q[1]===p[1]);
+            const ready=points.length<prior.count?distinct:!!value;
+            const preview=Snap.tentativeCalibration(prior.mode,prior.points,p,prior.count,w,h,prior.template);
+            snapCalibration=Object.assign({},prior,{hover:p,value:value,previewValue:preview,ready:ready});return ready;
+        }
+        const v=Snap.calibrate(prior.mode,x,y,w,h,prior.template);
+        snapCalibration=Object.assign({},prior,{hover:p,value:v,previewValue:v,ready:!!v});return !!v;
+    }
+    function acceptSnapValue(q,value){
+        const next=copy(snapGrid);next.mode=q.mode;next[snapModeKey(q.mode)]=value;
+        const v=LayoutPolicy.snapGrid(next);if(!v)return false;
+        const receipt=snapshotLayout();receipt.snapGrid=v;if(!LayoutPolicy.encode(receipt))return false;
+        snapGrid=v;snapCalibration=null;return true;
     }
     function commitSnapCalibration(boardId){
         const q=snapCalibration;if(!q||!q.ready||q.boardId!==boardId)return false;
-        if([5,7,8].includes(q.mode)&&q.points.length+1<q.count){
+        if(q.mode===8||([5,7].includes(q.mode)&&q.points.length+1<q.count)){
             snapCalibration=Object.assign({},q,{points:q.points.concat([q.hover]),hover:null,ready:false,value:null});return true;
         }
         if(!q.value)return false;
-        const next=copy(snapGrid);next.mode=q.mode;next[snapModeKey(q.mode)]=q.value;
-        const v=LayoutPolicy.snapGrid(next);if(!v)return false;snapGrid=v;snapCalibration=null;return true;
+        return acceptSnapValue(q,q.value);
+    }
+    function finishSnapPerspective(boardId,w,h){
+        const q=snapCalibration;if(!q||q.mode!==8||q.boardId!==boardId||!q.hover)return false;
+        // The first release of a double click already staged its point.
+        // Never append the second click, even if its sub-pixel location differs.
+        const value=Snap.calibrationValue(8,q.points,w,h);
+        return !!value&&acceptSnapValue(q,value);
     }
     function cancelSnapCalibration(){if(!snapCalibration)return false;snapCalibration=null;return true;}
-    function snapSpec(boardId,preview=false){const q=snapCalibration;if(preview&&q&&q.boardId===boardId)return Object.assign({mode:q.mode,calibrationPoints:q.points.concat(q.hover?[q.hover]:[])},q.value??{});const key=snapModeKey(snapGrid.mode);return key?Object.assign({mode:snapGrid.mode},snapGrid[key]):null;}
+    function snapSpec(boardId,preview=false){const q=snapCalibration;if(preview&&q&&q.boardId===boardId)return Object.assign({mode:q.mode,calibrationPoints:q.points.concat(q.hover?[q.hover]:[])},q.previewValue??{});const key=snapModeKey(snapGrid.mode);return key?Object.assign({mode:snapGrid.mode},snapGrid[key]):null;}
     property var placements:defaultPlacements()
     property var visibility:defaultVisibility()
     property var extents:defaultExtents()

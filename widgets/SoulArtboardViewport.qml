@@ -521,6 +521,13 @@ Flickable{
         onPositionChanged:mouse=>update(mouse.x,mouse.y)
         onPressed:mouse=>{view.cancelFlick();view.forceActiveFocus();pressAdmitted=update(mouse.x,mouse.y);mouse.accepted=true;}
         onReleased:mouse=>{const admitted=update(mouse.x,mouse.y);if(pressAdmitted&&admitted)view.drawingTools.commitSnapCalibration(view.doc.selectedId);pressAdmitted=false;mouse.accepted=true;}
+        onDoubleClicked:mouse=>{
+            const board=view.doc.selectedBoard;
+            if(view.drawingTools?.snapCalibration?.mode!==8||!board){mouse.accepted=false;return;}
+            update(mouse.x,mouse.y);pressAdmitted=false;
+            view.drawingTools.finishSnapPerspective(board.id,view.doc.boardWidth(board),view.doc.boardHeight(board));
+            mouse.accepted=true;
+        }
         onCanceled:pressAdmitted=false
         onWheel:wheel=>{wheel.accepted=true;}
     }
@@ -533,16 +540,11 @@ Flickable{
             const stage=q.points?.length??0;
             if(q.mode===5)return (stage===0?"CLICK CIRCLE CENTER":"CLICK RADIUS / RING SPACING")+" · ESC CANCEL";
             if(q.mode===7)return "CLICK ARC POINT "+(stage+1)+" / 3"+(stage===2&&!q.ready?" · NON-COLLINEAR POINT REQUIRED":"")+" · ESC CANCEL";
-            if(q.mode===8)return "CLICK VANISHING DOT "+(stage+1)+" / "+q.count+" · ESC CANCEL";
+            if(q.mode===8)return stage>=Snap.MAX_PERSPECTIVE_POINTS?"POINT LIMIT · DOUBLE CLICK FINISH · ESC CANCEL":"CLICK VANISHING POINT "+(stage+1)+" · DOUBLE CLICK FINISH · ESC CANCEL";
             if(q.mode===9)return "CLICK ROOM HORIZON / VANISHING POINT · ESC CANCEL";
             return "MOVE GUIDES · LEFT CLICK LOCK · ESC CANCEL";
         }
         color:Colors.orange;font.pixelSize:10;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight
-    }
-    Row{
-        parent:view;z:24;anchors.horizontalCenter:parent.horizontalCenter;anchors.top:parent.top;anchors.topMargin:22;spacing:3
-        visible:view.drawingTools?.snapCalibration?.mode===8&&view.drawingTools.snapCalibration.points.length===0
-        Repeater{model:[2,3];ModeButton{required property int modelData;objectName:"soulSnapPerspectiveCount_"+modelData;width:58;height:20;labelText:modelData+" POINT";textOnly:true;selected:view.drawingTools?.snapCalibration?.count===modelData;onTriggered:view.drawingTools.setSnapPerspectiveCount(modelData);}}
     }
     property bool syncingCamera:false
     property bool viewportReady:false

@@ -33,7 +33,7 @@ ShellRoot{
   if(h.phase==="write"&&h.step===35){if(p.saving)return;if(!h.check(!p.dirty&&p.confirmedText===d.layoutSnapshotText,"actual local snap preference saved"))return;console.info("SOUL_SNAP_PASS write");Qt.quit();return;}
   if(!p.loaded||!v||!bar)return;
   if(h.phase==="read"){
-      if(!h.check(p.ready&&d.visibleRail("upper-2")&&d.snapRail.history===76&&d.snapRail.aa===135&&d.snapGrid.mode===8&&d.snapGrid.perspective.points.length===3&&Math.abs(d.snapGrid.circle.points[0][0]-.5)<.01&&d.snapGrid.parallel.angle===45&&Math.abs(d.snapGrid.hash.x-.53333)<.01&&Math.abs(d.snapGrid.room.y-.4)<.01&&!d.snapCalibration,"actual cold persisted divider and committed radial, no armed gesture"))return;
+      if(!h.check(p.ready&&d.visibleRail("upper-2")&&d.snapRail.history===76&&d.snapRail.aa===135&&d.snapGrid.mode===8&&d.snapGrid.perspective.points.length===4&&Math.abs(d.snapGrid.circle.points[0][0]-.5)<.01&&d.snapGrid.parallel.angle===45&&Math.abs(d.snapGrid.hash.x-.53333)<.01&&Math.abs(d.snapGrid.room.y-.4)<.01&&!d.snapCalibration,"actual cold persisted divider and committed radial, no armed gesture"))return;
       const saved=h.savedModes(d);for(const mode of [2,3,4,5,7,9,8,1,8])if(!h.check(h.selectMode(d,mode)&&h.savedModes(d)===saved,"cold actual independent mode selection "+mode))return;
       console.info("SOUL_SNAP_PASS read");Qt.quit();return;
   }
@@ -83,10 +83,10 @@ ShellRoot{
   if(h.step===23){if(!h.check(!d.snapCalibration&&d.snapGrid.mode===7,"arc commits through third point"))return;h.draw(v,590,650,710,650);h.step++;return;}
   if(h.step===24){const mark=h.last(a);if(!h.check(mark.points.length>5&&mark.points.some(p=>p[1]<92)&&mark.points.every(p=>Math.abs(Math.hypot(p[0]-150,p[1]-150)-60)<2),"actual three-point arch follows curve not chord "+JSON.stringify(mark.points)))return;
       if(!h.check(h.armMode(d,8),"perspective explicit star"))return;h.step++;return;}
-  if(h.step===25){if(!h.check(h.click(h.get("soulSnapPerspectiveCount_3"))&&d.snapCalibration.count===3,"native three-point perspective selector"))return;
-      h.lock(v,560,560);h.lock(v,740,560);h.step++;return;}
-  if(h.step===26){if(!h.check(d.snapCalibration?.points.length===2&&d.snapGrid.mode===8,"perspective dots stay staged"))return;h.lock(v,650,680);h.step++;return;}
-  if(h.step===27){if(!h.check(!d.snapCalibration&&d.snapGrid.mode===8&&d.snapGrid.perspective.points.length===3,"actual perspective commit "+JSON.stringify(d.snapCalibration)+" "+JSON.stringify(d.snapGrid.perspective)))return;h.draw(v,650,650,710,590);h.step++;return;}
+  if(h.step===25){h.lock(v,560,560);h.lock(v,740,560);h.step++;return;}
+  if(h.step===26){if(!h.check(d.snapCalibration?.points.length===2&&d.snapGrid.mode===8,"perspective dots stay staged"))return;h.lock(v,650,680);h.step=261;return;}
+  if(h.step===261){if(!h.check(d.snapCalibration?.points.length===3,"third point does not finish"))return;const p=v.screenAt(570,700);pointer.mouseDoubleClickSequence(v,p.x,p.y,Qt.LeftButton,Qt.NoModifier,0);h.step=27;return;}
+  if(h.step===27){if(!h.check(!d.snapCalibration&&d.snapGrid.mode===8&&d.snapGrid.perspective.points.length===4,"actual perspective commit "+JSON.stringify(d.snapCalibration)+" "+JSON.stringify(d.snapGrid.perspective)))return;h.draw(v,650,650,710,590);h.step++;return;}
   if(h.step===28){const mark=h.last(a);if(!h.check(mark.points.length>=2&&mark.points.every(p=>Math.abs((p[0]-150)+(p[1]-150))<2),"real nearest vanishing-axis line "+JSON.stringify(mark.points)))return;if(!h.check(h.armMode(d,9),"new room mode inserted before stable perspective ID, only star arms"))return;h.move(v,650,620);h.lock(v,650,620);h.step=280;return;}
   if(h.step===280){if(!h.check(d.snapGrid.mode===9&&!d.snapCalibration&&Math.abs(d.snapGrid.room.x-.5)<.01&&Math.abs(d.snapGrid.room.y-.4)<.01,"actual one-point room horizon click"))return;h.capture(h.get("soulWidgetFrame"),"soul-snap-room-horizon");return;}
   if(h.step===281){h.draw(v,690,670,650,620);h.step=282;return;}

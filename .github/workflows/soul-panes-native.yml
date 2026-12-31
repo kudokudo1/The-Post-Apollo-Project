@@ -13,6 +13,8 @@ on:
       - 'tests/fixtures/SoulPaneBackdropNative.qml'
       - 'tests/components/assert_soul_pane_backdrop_pixels.py'
       - 'tests/fixtures/SoulPanesNative.qml'
+      - 'tests/fixtures/SoulPaneRailBoundaryNative.qml'
+      - 'tests/components/assert_soul_shared_boundary_pixels.py'
       - 'tests/fixtures/SoulPaneSevenNative.qml'
       - '.github/workflows/soul-panes-native.yml'
 permissions:
@@ -73,6 +75,12 @@ jobs:
           env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data-backdrop" XDG_CONFIG_HOME="$work/config-backdrop" XDG_CACHE_HOME="$work/cache-backdrop" PA_MANIFEST_OUT="$PWD/soul-panes-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/backdrop-log"
           grep -q SOUL_BACKDROP_PASS "$work/backdrop-log"
           python3 tests/components/assert_soul_pane_backdrop_pixels.py "$PWD/soul-panes-previews" "$work/backdrop-log"
+          cp tests/fixtures/SoulPaneRailBoundaryNative.qml "$fixture"
+          mkdir -p "$work/data-boundary" "$work/config-boundary" "$work/cache-boundary"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data-boundary" XDG_CONFIG_HOME="$work/config-boundary" XDG_CACHE_HOME="$work/cache-boundary" PA_MANIFEST_OUT="$PWD/soul-panes-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/boundary-log"
+          grep -q SOUL_SHARED_BOUNDARY_PASS "$work/boundary-log"
+          ! grep -q SOUL_SHARED_BOUNDARY_FAIL "$work/boundary-log"
+          python3 -B tests/components/assert_soul_shared_boundary_pixels.py "$PWD/soul-panes-previews"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

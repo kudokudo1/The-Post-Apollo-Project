@@ -15,6 +15,7 @@ Item{
     property var navigatorViewport:null
     readonly property var ids:draft.visiblePanes(railId)
     readonly property int splitterExtent:5
+    property int paneVisualRevision:0
     readonly property var solved:Geometry.paneGeometry(ids,horizontal?width:height,id=>draft.fixedPaneExtent(id),id=>draft.weight(id))
     readonly property real usableLength:solved.usableLength
     readonly property int total:draft.totalWeight(railId)
@@ -41,6 +42,8 @@ Item{
     Repeater{
         id:panesRepeater
         model:stack.ids
+        onItemAdded:stack.paneVisualRevision++
+        onItemRemoved:stack.paneVisualRevision++
         Item{
             required property int modelData
             required property int index
@@ -58,7 +61,8 @@ Item{
                 return hole?({x:hole.x+loader.x+activeBody.x+paneContent.x,y:hole.y+loader.y+activeBody.y+paneContent.y,width:hole.width,height:hole.height,ellipse:hole.ellipse}):null;
             }
             CutoutBackdrop{objectName:"soulPaneBacking_"+pane.modelData;anchors.fill:parent;color:Colors.black;opacity:.72;cutouts:pane.backdropHole?[pane.backdropHole]:[]}
-            PrismBorderGlow{objectName:"soulPaneEdgeGlow_"+pane.modelData;anchors.fill:parent;flameMode:true;compact:true;strength:.55;z:4}
+            readonly property alias endHandle:endGrip
+            // Pane fills and cutouts remain independent; only the rail owns boundary ink.
             Item{
                 id:paneContent
                 // Preserve the rail/pane optical edge while retaining the existing 48px compact content band. Its fit-first
@@ -75,12 +79,17 @@ Item{
                 }
                 Item{
                     id:activeBody;anchors.top:groupSelector.bottom;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
-                    Column{
+                    Item{
                     id:modeHeader
                     anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:2
-                    visible:paneContent.hasModes;spacing:1
-                    GohuText{id:paneTitle;objectName:"soulPaneHeading_"+pane.activePaneId;documentSelectionRole:"exclude";visible:activeBody.height>=38;width:parent.width;height:visible?11:0;text:"P"+pane.activePaneId;color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
-                    SoulPaneModeStrip{width:parent.width;paneId:pane.activePaneId;draft:stack.draft;availableHeight:activeBody.height-(activeBody.height>=38?15:4)}
+                    visible:paneContent.hasModes;height:modeStrip.height
+                    SoulPanePlacementGlyph{
+                        id:paneTitle;objectName:"soulPaneHeading_"+pane.activePaneId;paneId:pane.activePaneId
+                        visible:paneContent.hasModes
+                        width:Math.max(1,Math.min(requestedWidth,Math.floor(parent.width*.27)))
+                        height:Math.max(1,Math.min(20,activeBody.height-4))
+                    }
+                    SoulPaneModeStrip{id:modeStrip;width:parent.width;firstRowInset:paneTitle.width+2;paneId:pane.activePaneId;draft:stack.draft;availableHeight:activeBody.height-4}
                 }
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
@@ -162,14 +171,13 @@ Item{
             MouseArea{
                 id:placementGrip
                 objectName:"soulPanePlacementGrip_"+pane.modelData
-                // Drag the actual visible title, not an invisible 24px
-                // corner while the centered title captures text selection.
+                // Drag the visible inline star, not a selectable heading.
                 // Group tab selectors and the pane's mode/tool buttons retain
                 // their own independent hit areas.
                 readonly property Item title:brushSizesLoader.active?brushSizesLoader.item?.placementTitle??null:paneContent.hasModes&&paneTitle.visible?paneTitle:null
                 readonly property point titleOrigin:{
                     if(!title)return Qt.point(0,0);
-                    if(brushSizesLoader.active)return Qt.point(paneContent.x+activeBody.x+brushSizesLoader.x+title.x,paneContent.y+activeBody.y+brushSizesLoader.y+title.y);
+                    if(brushSizesLoader.active)return Qt.point(paneContent.x+activeBody.x+brushSizesLoader.x+title.parent.x+title.x,paneContent.y+activeBody.y+brushSizesLoader.y+title.parent.y+title.y);
                     return Qt.point(paneContent.x+activeBody.x+modeHeader.x+title.x,paneContent.y+activeBody.y+modeHeader.y+title.y);
                 }
                 x:title?titleOrigin.x:0
@@ -177,6 +185,7 @@ Item{
                 width:title?Math.max(0,Math.min(parent.width-x,title.width)):Math.min(parent.width,24)
                 height:title?Math.max(0,Math.min(parent.height-y,title.height)):Math.min(parent.height,10)
                 z:5
+                Accessible.name:"Move Pane "+pane.activePaneId
                 enabled:!!stack.placementHost;acceptedButtons:Qt.LeftButton;preventStealing:true
                 cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
                 property point start:Qt.point(0,0)
@@ -205,7 +214,8 @@ Item{
                 Controls.ToolTip.visible:handle.containsMouse&&!handle.pressed
                 Controls.ToolTip.delay:600
                 Controls.ToolTip.text:locked?"LOCKED · MIDDLE-CLICK TO UNLOCK":"MIDDLE-CLICK TO LOCK"
-                Rectangle{anchors.centerIn:parent;width:stack.horizontal?1:Math.max(1,parent.width-6);height:stack.horizontal?Math.max(1,parent.height-6):1;color:endGrip.locked?Colors.magenta:handle.pressed||handle.containsMouse?Colors.yellow:Colors.orange}
+                readonly property bool active:handle.pressed||handle.containsMouse||activeFocus
+                // The adjacent divider (or terminal rail line) presents this grip state.
                 function step(delta){if(locked)return false;const initial=stack.lengthAt(pane.index);if(stack.freeze())return stack.resizeIndependent(pane.modelData,initial,delta);return false;}
                 Keys.onPressed:event=>{const plus=stack.horizontal?Qt.Key_Right:Qt.Key_Down,minus=stack.horizontal?Qt.Key_Left:Qt.Key_Up;if(event.key===plus||event.key===minus){endGrip.step(event.key===plus?4:-4);event.accepted=true;}}
                 MouseArea{
@@ -224,6 +234,22 @@ Item{
                 }
             }
         }
+    }
+    // Last pane has no adjacent partner; still expose its independent
+    // resize/lock affordance as a single terminal boundary owned by this rail.
+    SoulPaneBoundaryVisual{
+        id:terminal
+        readonly property var lastPane:{const revision=stack.paneVisualRevision;return stack.ids.length?panesRepeater.itemAt(stack.ids.length-1):null;}
+        readonly property var lastGrip:lastPane?.endHandle
+        objectName:"soulPaneBoundaryEnd_"+(lastPane?.modelData??0)
+        visible:!!lastGrip
+        x:lastPane?lastPane.x+(lastGrip?.x??0):0
+        y:lastPane?lastPane.y+(lastGrip?.y??0):0
+        width:lastGrip?.width??0;height:lastGrip?.height??0
+        axisOrigin:stack.horizontal?x:y
+        horizontalRail:stack.horizontal
+        ink:lastGrip?.locked?Colors.magenta:lastGrip?.active?Colors.yellow:Colors.orange
+        z:4
     }
     Repeater{
         model:Math.max(0,stack.ids.length-1)
@@ -244,11 +270,13 @@ Item{
             Controls.ToolTip.visible:grip.containsMouse&&!grip.pressed
             Controls.ToolTip.delay:600
             Controls.ToolTip.text:locked?"LOCKED · MIDDLE-CLICK TO UNLOCK":"MIDDLE-CLICK TO LOCK"
-            Rectangle{
-                anchors.centerIn:parent
-                width:stack.horizontal?1:Math.max(1,parent.width-4)
-                height:stack.horizontal?Math.max(1,parent.height-4):1
-                color:divider.locked?Colors.magenta:divider.active?Colors.yellow:Colors.rose
+            SoulPaneBoundaryVisual{
+                objectName:"soulPaneBoundary_"+divider.first+"_"+divider.second
+                anchors.fill:parent
+                horizontalRail:stack.horizontal
+                axisOrigin:stack.horizontal?divider.x:divider.y
+                readonly property var independentGrip:{const revision=stack.paneVisualRevision;return panesRepeater.itemAt(divider.index)?.endHandle;}
+                ink:divider.locked||independentGrip?.locked?Colors.magenta:divider.active||independentGrip?.active?Colors.yellow:Colors.rose
             }
             activeFocusOnTab:true
             Accessible.name:"Resize panes "+first+" and "+second+"; "+(locked?"locked, middle-click to unlock":"middle-click to lock")

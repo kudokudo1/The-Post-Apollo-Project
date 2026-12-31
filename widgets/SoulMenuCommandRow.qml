@@ -44,6 +44,7 @@ SoulSettingsModeButton {
     keyboardActive:activeFocus
     keyboardSelected:activeFocus
     StarCheckIndicator {
+        objectName:"soulMenuCheckIndicator"
         visible:row.checkboxIndicator
         x:row.contentInset
         anchors.verticalCenter:parent.verticalCenter
@@ -51,8 +52,7 @@ SoulSettingsModeButton {
         checked:row.selected
         uncheckedColor:row.uncheckedColor
         checkedColor:row.checkedColor
-        contrastPadding:.6
-        contrastColor:row.selected||row.hovered||row.pressed?Colors.black:"transparent"
+        edgePadding:.6
     }
     SoulMenuHashText{
         id:labelFace

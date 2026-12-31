@@ -34,7 +34,7 @@ ModeButton{
     Loader{
         id:connectGlyph;anchors.centerIn:parent;active:action.iconConnect
         // A single untranslated source-local layer, never a separate sampled copy.
-        layer.enabled:active&&Window.window!==null&&GraphicsInfo.api!==GraphicsInfo.Software
+        layer.enabled:active&&visible&&Window.window!==null&&GraphicsInfo.api!==GraphicsInfo.Software
         layer.effect:DropShadow{
             horizontalOffset:0;verticalOffset:0;transparentBorder:true
             radius:action.actualPending?VisualLanguage.modeIconSelectedRadius:action.hovered?VisualLanguage.modeIconHoverRadius:VisualLanguage.modeIconIdleRadius

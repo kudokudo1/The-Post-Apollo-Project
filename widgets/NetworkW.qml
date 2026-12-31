@@ -52,7 +52,10 @@ PanelWindow {
     ]
     readonly property var bluetoothOwner:menuOpen&&selectedMode==="bluetooth"?(bluetoothSource??Blue.Bluetooth):null
     readonly property var adapter:bluetoothOwner?.defaultAdapter??null
-    readonly property var rows:!menuOpen?[]:selectedMode==="wifi"?(networkSource.wifiObservedNetworks??[]):selectedMode==="ethernet"?(networkSource.wiredObservedDevices??[]):(adapter?.devices?.values??[])
+    readonly property var bluetoothAdapters:ReadPolicy.bluetoothAdapters(bluetoothOwner)
+    readonly property var bluetoothRows:ReadPolicy.bluetoothDevices(bluetoothAdapters)
+    function adapterFor(row){return ReadPolicy.bluetoothAdapterFor(bluetoothAdapters,row)}
+    readonly property var rows:!menuOpen?[]:selectedMode==="wifi"?(networkSource.wifiObservedNetworks??[]):selectedMode==="ethernet"?(networkSource.wiredObservedDevices??[]):bluetoothRows
     readonly property string currentLabel:selectedMode==="bluetooth"?"BLUETOOTH":selectedMode==="ethernet"?"ETHERNET":"WI-FI"
     function selectMode(mode){
         if(!modes.some(entry=>entry.id===mode))return false;
@@ -74,7 +77,7 @@ PanelWindow {
             if(!networkSource.requestWifiNetwork(row))return false;
             if(wifiActions){actionNotice="";return true;}
         }else if(selectedMode==="bluetooth"){
-            if(!adapter?.enabled||row.paired!==true||row.blocked===true||row.pairing===true)return false;
+            if(!adapterFor(row)?.enabled||row.paired!==true||row.blocked===true||row.pairing===true)return false;
             const method=row.connected===true?"disconnect":"connect";
             if(typeof row[method]!=="function")return false;
             row[method]();
@@ -165,15 +168,15 @@ PanelWindow {
                         GohuText{
                             objectName:"networkModeStatus";width:parent.width;font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText
                             text:root.selectedMode==="wifi"?
-                                (!root.networkSource.wifiObservedDevice?"NO WI-FI ADAPTER OBSERVED":!root.networkSource.wifiObservedEnabled?"WI-FI DISABLED":root.networkSource.wifiObservedActive?"CONNECTED // "+ReadPolicy.safeObservedName(root.networkSource.wifiObservedActive.name,"UNKNOWN"):"NO ACTIVE WI-FI NETWORK"):
+                                (root.networkSource.networkObserverAvailable===false?"NETWORK OBSERVER UNAVAILABLE":!root.networkSource.wifiObservedDevice?"NO WI-FI ADAPTER OBSERVED":root.networkSource.wifiHardwareEnabled===false?"WI-FI HARDWARE BLOCKED":!root.networkSource.wifiObservedEnabled?"WI-FI DISABLED":root.networkSource.wifiObservedActive?"CONNECTED // "+ReadPolicy.safeObservedName(root.networkSource.wifiObservedActive.name,"UNKNOWN"):"NO ACTIVE WI-FI NETWORK"):
                                 root.selectedMode==="ethernet"?
-                                (root.networkSource.ethernetSampleKnown?(root.networkSource.ethernetObservedName?root.networkSource.ethernetObservedName+" // "+(root.networkSource.ethernetObservedConnected?"LINK UP":"LINK DOWN"):"NO WIRED INTERFACE OBSERVED"):"WIRED LINK SAMPLE UNAVAILABLE"):
-                                (!root.adapter?"NO BLUETOOTH ADAPTER OBSERVED":ReadPolicy.safeObservedName(root.adapter.name,"BLUETOOTH")+" // "+(root.adapter.enabled?"ENABLED":"DISABLED"))
+                                (root.networkSource.ethernetSampleKnown?(root.networkSource.ethernetObservedName?root.networkSource.ethernetObservedName+" // "+(root.networkSource.ethernetCarrierKnown===true?ReadPolicy.wiredStatus({hasLink:root.networkSource.ethernetObservedCarrier,connected:root.networkSource.ethernetObservedConnected}):(root.networkSource.ethernetObservedConnected?"LINK UP":"LINK DOWN")):"NO WIRED INTERFACE OBSERVED"):"WIRED LINK SAMPLE UNAVAILABLE"):
+                                (!root.bluetoothAdapters.length?"NO BLUETOOTH ADAPTER OBSERVED":root.bluetoothAdapters.map(a=>ReadPolicy.safeObservedName(a.name,"BLUETOOTH")+" // "+(a.enabled?"ENABLED":"DISABLED")).join(" | "))
                             elide:Text.ElideRight
                         }
                         GohuText{
                             width:parent.width;font.pixelSize:10;color:Colors.cyan
-                            text:root.selectedMode==="wifi"?"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,!!root.networkSource.wifiObservedActive):root.selectedMode==="ethernet"?"LINK "+ReadPolicy.speedLabel(root.networkSource.ethernetObservedMbps,root.networkSource.ethernetSampleKnown&&root.networkSource.ethernetObservedConnected):"PAIRING / DISCOVERY NOT STARTED BY THIS VIEW"
+                            text:root.selectedMode==="wifi"?"RX LINK "+ReadPolicy.speedLabel(root.networkSource.observedWifiLinkMbps,!!root.networkSource.wifiObservedActive):root.selectedMode==="ethernet"?"LINK "+ReadPolicy.speedLabel(root.networkSource.ethernetObservedMbps,root.networkSource.ethernetSampleKnown&&(root.networkSource.ethernetCarrierKnown===true?root.networkSource.ethernetObservedCarrier:root.networkSource.ethernetObservedConnected)):(root.bluetoothAdapters.some(a=>a.discovering===true)?"DISCOVERY ACTIVE // OBSERVING":"PASSIVE OBSERVATION // NO DISCOVERY REQUEST")
                             elide:Text.ElideRight
                         }
                         Row{
@@ -214,14 +217,15 @@ PanelWindow {
                                 readonly property bool bt:root.selectedMode==="bluetooth"
                                 readonly property bool actionAvailable:wifi?
                                     (root.wifiActions?root.wifiActions.canRequest(modelData):root.networkSource.wifiObservedEnabled&&(modelData.known===true||modelData.connected===true)&&modelData.stateChanging!==true):
-                                    bt&&root.adapter?.enabled&&modelData.paired===true&&modelData.blocked!==true&&modelData.pairing!==true
+                                    bt&&root.adapterFor(modelData)?.enabled&&modelData.paired===true&&modelData.blocked!==true&&modelData.pairing!==true
                                 Column{
                                     anchors{left:parent.left;leftMargin:6;right:action.visible?action.left:parent.right;rightMargin:5;verticalCenter:parent.verticalCenter}
                                     spacing:2
                                     GohuText{objectName:"networkDeviceName_"+entry.index;width:parent.width;font.pixelSize:11;color:entry.modelData.connected===true?Colors.omnitrix:Colors.white;text:ReadPolicy.safeObservedName(entry.modelData.name);textFormat:Text.PlainText;elide:Text.ElideRight}
                                     GohuText{
                                         width:parent.width;font.pixelSize:9;color:Colors.cyan
-                                        text:(entry.modelData.connected===true?"CONNECTED":entry.wifi?(entry.modelData.known===true?"SAVED":"PROFILE NOT SAVED"):entry.bt?(entry.modelData.paired===true?"PAIRED":"NOT PAIRED"):"NOT CONNECTED")
+                                        text:(entry.modelData.connected===true?"CONNECTED":entry.wifi?(entry.modelData.known===true?"SAVED":"PROFILE NOT SAVED"):entry.bt?(entry.modelData.paired===true?"PAIRED":"NOT PAIRED"):ReadPolicy.wiredStatus(entry.modelData))
+                                            +(entry.bt&&root.bluetoothAdapters.length>1?"  •  "+ReadPolicy.safeObservedName(root.adapterFor(entry.modelData)?.name,"ADAPTER"):"")
                                             +(entry.wifi&&root.wifiActions?"  •  "+root.wifiActions.securityLabel(entry.modelData):"")
                                             +(entry.wifi?"  •  SIGNAL "+(ReadPolicy.signalPercent(entry.modelData.signalStrength)>=0?ReadPolicy.signalPercent(entry.modelData.signalStrength)+"%":"--"):"")
                                         elide:Text.ElideRight

@@ -37,7 +37,7 @@ ShellRoot {
                 proof.need(!wave.linkAnimating,"hidden ECG not ticking");
                 // Simulated result fields from the existing read-only owner;
                 // never enable a host link or invoke a network command.
-                read.ethernetName="fixture0";read.ethernetConnected=true;read.ethernetSpeed="2500";
+                read.ethernetName="fixture0";read.ethernetConnected=true;read.ethernetCarrier=true;read.ethernetSpeed="2500";
                 proof.click();break;
             case 1:
                 proof.need(read.ethernetMode&&name.text==="fixture0"&&signal.text==="LINK"&&speed.text==="2500 Mb/s","wired selected identity, link and speed");
@@ -45,7 +45,7 @@ ShellRoot {
                 proof.heldPhase=wave.phase;break;
             case 2:
                 proof.need(wave.phase!==proof.heldPhase,"phase advances in active wired view");
-                read.ethernetConnected=false;break;
+                read.ethernetConnected=false;read.ethernetCarrier=false;break;
             case 3:
                 proof.need(name.text==="Disconnected"&&signal.text==="DOWN"&&speed.text==="-- Mb/s"&&!wave.linkAnimating,"disconnected wired clears speed and pulse");
                 proof.heldPhase=wave.phase;break;

@@ -26,7 +26,7 @@ assert "reportText.y + reportText.contentHeight" in HUB
 assert 'visible: !notificationEntry.isReport' in HUB
 assert "id: reportText" in HUB
 assert "visible: notificationEntry.isReport" in HUB
-assert "text: notificationEntry.reportDetails" in HUB
+assert "rawText: notificationEntry.reportContextJson?root.reportDetailsFor(JSON.parse(notificationEntry.reportContextJson),notificationEntry.reportKind):notificationEntry.reportDetails" in HUB
 assert "wrapMode: Text.Wrap" in HUB
 assert "elide: Text.ElideNone" in HUB
 assert 'function reportNumber(value, digits, suffix)' in HUB

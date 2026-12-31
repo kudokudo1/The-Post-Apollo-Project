@@ -24,7 +24,7 @@ ShellRoot{
         if(!s.historyReady||!s.scrollSettingsReady||!scroll||!limit)return;
         const lock=h.get("notificationScrollSpeedLock"),apply=h.get("notificationHistoryCapacityApply"),capacityLock=h.get("notificationHistoryCapacityLock");
         if(h.phase==="read"){
-            if(!h.check(Math.abs(s.scrollSpeedMultiplier-6.9)<.01&&s.scrollSpeedLocked&&s.maxHistoryEntries===4900&&s.historyCapacityLocked&&hub.pendingHistoryCapacity===4900&&!scroll.enabledSlider&&!limit.enabledSlider,"cold native actual persisted values and locks"))return;
+            if(!h.check(Math.abs(s.scrollSpeedMultiplier-6.9)<.01&&s.scrollSpeedLocked&&s.maxHistoryEntries===4900&&s.historyCapacityLocked&&hub.pendingHistoryCapacity===4900&&apply.committed&&apply.cardRotation===180&&!scroll.enabledSlider&&!limit.enabledSlider,"cold native actual persisted values and locks "+JSON.stringify([s.scrollSpeedMultiplier,s.scrollSpeedLocked,s.maxHistoryEntries,s.historyCapacityLocked,hub.pendingHistoryCapacity,s.historyCapacityPersisted,apply.committed,apply.cardRotation,scroll.enabledSlider,limit.enabledSlider])))return;
             console.info("NOTIFICATION_PX6_PASS read");Qt.quit();return;
         }
         if(h.step===0){
@@ -45,8 +45,11 @@ ShellRoot{
             if(!h.check(limit.stepPreviewActive&&limit.pendingStepValue===5000&&s.maxHistoryEntries===300&&hub.pendingHistoryCapacity===300,"capacity hold cannot prune or commit"))return;
             h.release(limit,true);h.step++;return;}
         if(h.step===6){
-            if(!h.check(hub.pendingHistoryCapacity===5000&&s.maxHistoryEntries===300&&apply.enabled&&!capacityLock.enabled&&h.click(apply)&&s.maxHistoryEntries===5000,"actual apply is distinct; dirty cannot lock"))return;
-            hub.requestWindowWidth("compact");h.step++;return;}
+            if(!h.check(apply.cardRotation===0&&!apply.committed,"actual upright SD before Apply"))return;
+            waiting=true;if(!apply.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/notification-history-sd-apply.png");waiting=false;step=61;})){h.check(false,"SD apply capture");}return;}
+        if(h.step===61){
+            if(!h.check(hub.pendingHistoryCapacity===5000&&s.maxHistoryEntries===300&&apply.enabled&&!capacityLock.enabled&&apply.cardRotation===0&&!apply.committed&&h.click(apply)&&s.maxHistoryEntries===5000&&apply.cardRotation===0&&!apply.committed,"actual apply is distinct; dirty cannot lock"))return;
+            hub.requestWindowWidth("compact");h.step=7;return;}
         if(h.step===7){
             const mount=limit.parent,here=mount.mapToItem(hub.contentItem,0,0);
             if(!h.check(here.x>=0&&here.x+mount.width<=hub.contentItem.width+1&&mount.width>=70&&limit.handleTravel()>0,"compact physical fader fits and has nonzero travel"))return;
@@ -64,8 +67,10 @@ ShellRoot{
             h.step++;return;}
         if(h.step===11){
             if(!h.check(s.maxHistoryEntries===4900&&hub.pendingHistoryCapacity===4900,"locked history refuses pointer"))return;
-            if(s.historyStatus!=="saved")return;
-            waiting=true;hub.contentItem.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/notification-px6-faders.png");waiting=false;step++;});return;}
+            if(s.historyStatus!=="saved"||s.historyCapacityPersisted!==4900){if(!h.check(!apply.committed&&apply.cardRotation===0,"pending save remains upright"))return;return;}
+            if(!h.check(apply.committed&&apply.cardRotation===180&&h.find(apply,"saveButtonCardArtwork").rotation===180,"actual saved receipt flips canonical SD only after acknowledged persistence"))return;
+            waiting=true;if(!apply.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/notification-history-sd-saved.png");waiting=false;step=111;})){h.check(false,"SD saved capture");}return;}
+        if(h.step===111){waiting=true;if(!apply.parent.parent.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/notification-px6-faders.png");waiting=false;step=12;})){h.check(false,"real fader row capture");}return;}
         if(h.step===12){console.info("NOTIFICATION_PX6_PASS write");Qt.quit();}
     }}
 }

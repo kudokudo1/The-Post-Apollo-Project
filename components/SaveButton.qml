@@ -9,6 +9,7 @@ ActionButton {
     width: implicitWidth
     height: implicitHeight
     showLabel: false
+    property real cardRotation:0
     acceptedButtons: Qt.LeftButton
     keyboardActivationSignal: "leftClicked"
 
@@ -33,6 +34,7 @@ ActionButton {
     Image {
         anchors.centerIn: parent
         objectName: "saveButtonCardArtwork"
+        rotation:root.cardRotation
         readonly property real fitWidth: Math.max(0, Math.min(root.artworkFaceWidth - 8, 36))
         readonly property real fitHeight: Math.max(0, Math.min(root.artworkFaceHeight - 6, 36))
         readonly property real cardAspect: 56 / 72

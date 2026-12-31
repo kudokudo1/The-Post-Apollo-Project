@@ -184,6 +184,10 @@ Singleton {
     property bool historyReady: false
     property bool historyEnabled: true
     property string historyStatus: "loading"
+    // Capacity receipt follows the actual FileView acknowledgement; an
+    // in-memory Apply is not yet a durable saved identity.
+    property int historyCapacityPersisted: -1
+    property int historyCapacityWriting: -1
 
     // Bound persistent history so rendering/search/filter cost cannot
     // grow forever over the lifetime of the desktop session.
@@ -1619,6 +1623,7 @@ Singleton {
             return;
 
         historyStatus = "saving";
+        historyCapacityWriting=maxHistoryEntries;
 
         historyFile.setText(historyToJson());
     }
@@ -1631,6 +1636,7 @@ Singleton {
         markNotificationsChanged();
 
         historyStatus = "clearing";
+        historyCapacityWriting=maxHistoryEntries;
 
         historyFile.setText(JSON.stringify({
             "version": historyVersion,
@@ -1747,7 +1753,7 @@ Singleton {
             const historyWasTrimmed = root.loadHistory();
 
             root.historyReady = true;
-            if(root.historyStatus!=="parse-error")root.historyStatus = "ready";
+            if(root.historyStatus!=="parse-error"){root.historyCapacityPersisted=root.maxHistoryEntries;root.historyStatus = "ready";}
 
             if (historyWasTrimmed && root.historyEnabled && root.historyStatus!=="parse-error")
                 root.saveHistory();
@@ -1767,6 +1773,7 @@ Singleton {
         }
 
         onSaved: {
+            root.historyCapacityPersisted=root.historyCapacityWriting;
             root.historyStatus = "saved";
         }
 

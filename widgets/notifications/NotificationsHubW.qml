@@ -3,6 +3,8 @@ import "../../services/notifications/NotificationHistoryProjection.js" as Histor
 import "../../services/notifications/YouTubeNotificationMedia.js" as YouTubeMedia
 import "../../services/notifications/NotificationAttachmentPreview.js" as AttachmentPreview
 import "../../components/MenuKeyboardFocusPolicy.js" as MenuFocus
+import "../../components/NotificationTimeInk.js" as TimeInk
+import "../../services/hub/ApolloHubTimePolicy.js" as LocalTime
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -530,6 +532,9 @@ PanelWindow {
 
         function onNotificationsRevisionChanged() {
             root.scheduleFilteredModelRebuild();
+        }
+        function onHistoryReadyChanged(){
+            if(NotificationsService.historyReady)root.pendingHistoryCapacity=NotificationsService.maxHistoryEntries;
         }
         function onMaxHistoryEntriesChanged() {
             if (!root.menuOpen || !root.historyCapacityDirty)
@@ -1100,10 +1105,7 @@ PanelWindow {
 
     // Latest receipt/update time, formatted in the local timezone.
     function eventTimestamp(createdAt, updatedAt) {
-        const first = Number(createdAt || 0);
-        const last = Number(updatedAt || 0);
-        const time = last > first ? last : first;
-        return time > 0 ? Qt.formatDateTime(new Date(time), "MM/dd/yy  h:mm AP") : "TIME UNKNOWN";
+        return TimeInk.eventLabel(createdAt,updatedAt,weatherUse24Hour);
     }
 
     function scheduleFilteredModelRebuild() {
@@ -1147,7 +1149,7 @@ PanelWindow {
         const value = String(raw || "").trim();
         if (!value)
             return "TIME UNAVAILABLE";
-        return value.replace("T", " ").replace(/Z$/, " UTC").slice(0, 24);
+        return LocalTime.observedUtcLabel(value,root.weatherUse24Hour);
     }
 
     function reportDetailsFor(entry, kind) {
@@ -1276,6 +1278,7 @@ PanelWindow {
                     "weatherDataJson": JSON.stringify(WeatherPresentation.describe(entry.sourceId,entry.category,entry.context,entry.metrics)),
                     "systemDataJson": JSON.stringify(SystemPresentation.describe(entry.sourceId,entry.category,entry.context,entry.metrics)),
                     "reportDetails": root.reportDetailsFor(entry, reportKind),
+                    "reportContextJson": (reportKind === "solar"||reportKind === "weather") ? JSON.stringify({metrics:entry.metrics||{},context:entry.context||{}}) : "",
                     "updateKind": entry.sourceId === "apollo-update-monitor"
                                   ? String((entry.context || {}).updateKind || "") : "",
                     "updateToken": entry.sourceId === "apollo-update-monitor"
@@ -2311,25 +2314,22 @@ PanelWindow {
                         height: 28
                         spacing: 3
 
-                        MiniButton {
+                        SaveButton {
                             id: historyCapacityApplyButton
                             objectName:"notificationHistoryCapacityApply"
                             width: 43
                             height: 28
-                            label: root.historyCapacityDirty ? "APPLY" : "SAVED"
-                            labelPixelSize: 9
-                            active: root.historyCapacityDirty
-                            activeColor: Colors.magenta
-                            danger: root.pendingHistoryCapacity
-                                < NotificationsService.notifications.count
-                            enabled: root.historyCapacityDirty
-                                && NotificationsService.historyReady
-                                && !NotificationsService.historyCapacityLocked
-                            opacity: enabled ? 1 : 0.65
-                            onTriggered: {
-                                if (enabled)
-                                    NotificationsService.setMaxHistoryEntries(
-                                        root.pendingHistoryCapacity);
+                            readonly property bool committed:!root.historyCapacityDirty&&NotificationsService.historyCapacityPersisted===root.pendingHistoryCapacity
+                            readonly property bool danger:root.pendingHistoryCapacity<NotificationsService.notifications.count
+                            cardRotation:committed?180:0
+                            label:root.historyCapacityDirty?"APPLY":committed?"SAVED":"UNSAVED"
+                            Accessible.name:label+" notification history capacity"
+                            accentColor:danger?Colors.red:root.historyCapacityDirty?Colors.magenta:Colors.blue
+                            available:root.historyCapacityDirty&&NotificationsService.historyReady&&!NotificationsService.historyCapacityLocked
+                            enabled:available
+                            unavailableOpacity:0.65
+                            onSaveRequested:{
+                                if(enabled)NotificationsService.setMaxHistoryEntries(root.pendingHistoryCapacity);
                             }
                         }
 
@@ -2914,7 +2914,8 @@ PanelWindow {
                                         glowColor: Colors.magenta
                                         elideMode: Text.ElideRight
                                     }
-                                    GohuText {
+                                    NotificationTimeText {
+                                        use24Hour:root.weatherUse24Hour;formatTime:root.managerPolicyMode==="zz"
                                         anchors {
                                             bottom: parent.bottom
                                             left: parent.left
@@ -2924,13 +2925,12 @@ PanelWindow {
                                         anchors.leftMargin: 12
                                         anchors.rightMargin: 10
                                         height: 16
-                                        text: root.managerPolicyMode === "block"
+                                        rawText: root.managerPolicyMode === "block"
                                             ? "BLOCK // NO NEW HISTORY // "
                                                 + (dndRule.sourceId || dndRule.appKey)
                                             : root.managerPolicyMode === "dnd"
                                                 ? "DND // " + (dndRule.sourceId || dndRule.appKey)
-                                                : "ZZ UNTIL // " + Qt.formatDateTime(
-                                                    new Date(dndRule.snoozeUntil), "MM/dd h:mm AP")
+                                                : "ZZ UNTIL // " + TimeInk.eventLabel(dndRule.snoozeUntil,0,root.weatherUse24Hour,false)
                                         font.pixelSize: 9
                                         color: Colors.cyan
                                         elide: Text.ElideRight
@@ -3276,6 +3276,7 @@ PanelWindow {
                         required property string systemDataJson
                         readonly property var systemSnapshot:JSON.parse(systemDataJson||"null")
                         required property string reportDetails
+                        required property string reportContextJson
                         required property string updateKind
                         required property string updateToken
                         readonly property bool isReport: reportKind !== ""
@@ -3671,8 +3672,8 @@ PanelWindow {
 
                             // ===== RECEIVED / UPDATED TIME =====
                             // Right of the app icon and above the source.
-                            GlowText {
-                                id: receivedTimestamp
+                            NotificationTimeText {
+                                id: receivedTimestamp;objectName:"historyNotificationTimestamp";use24Hour:root.weatherUse24Hour
                                 anchors {
                                     top: appIconBox.top
                                     left: appIconBox.right
@@ -3683,13 +3684,11 @@ PanelWindow {
                                 anchors.rightMargin: 9
                                 height: 12
                                 z: 1
-                                text: root.eventTimestamp(notificationEntry.createdAt, notificationEntry.updatedAt)
-                                pixelSize: 9
-                                textColor: Colors.white
-                                glowColor: Colors.cyan
-                                glowRadius: root.tightGlowRadius
-                                glowSamples: root.tightGlowSamples
-                                elideMode: Text.ElideRight
+                                rawText: root.eventTimestamp(notificationEntry.createdAt, notificationEntry.updatedAt)
+                                font.pixelSize: 9
+                                color: Colors.white
+                                verticalAlignment:Text.AlignVCenter
+                                elide: Text.ElideRight
                             }
 
                             // ===== APP NAME ======================
@@ -4013,7 +4012,7 @@ PanelWindow {
                                 visible:active;anchors.top:notificationEntry.isReport?reportDivider.bottom:notificationTitle.bottom
                                 anchors.topMargin:7;anchors.left:parent.left;anchors.right:parent.right
                                 anchors.leftMargin:root.cardContentMargin+8;anchors.rightMargin:root.cardContentMargin+8
-                                sourceComponent:SystemNotificationDeck{snapshot:notificationEntry.systemSnapshot;compact:false}
+                                sourceComponent:SystemNotificationDeck{snapshot:notificationEntry.systemSnapshot;compact:false;use24Hour:root.weatherUse24Hour}
                             }
                             // ===== MULTILINE REPORT DECK ===========
                             // Short app messages stay compact; longer history
@@ -4034,7 +4033,7 @@ PanelWindow {
                                 opacity: 0.48
                             }
 
-                            GohuText {
+                            NotificationTimeText {
                                 id: reportText
                                 visible: notificationEntry.isReport&&!hubWeather.active&&!hubSystem.active
                                 anchors {
@@ -4047,7 +4046,8 @@ PanelWindow {
                                 anchors.bottomMargin: 12
                                 anchors.leftMargin: root.cardContentMargin + 8
                                 anchors.rightMargin: root.cardContentMargin + 8
-                                text: notificationEntry.reportDetails
+                                rawText: notificationEntry.reportContextJson?root.reportDetailsFor(JSON.parse(notificationEntry.reportContextJson),notificationEntry.reportKind):notificationEntry.reportDetails
+                                use24Hour:root.weatherUse24Hour
                                 font.pixelSize: 11
                                 lineHeight: 1.25
                                 color: Colors.white

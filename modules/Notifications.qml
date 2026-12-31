@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
 import "../components"
+import "../components/NotificationTimeInk.js" as TimeInk
 import qs.services.notifications
 import qs.services.time
 import qs.services.diagnostics
@@ -33,10 +34,7 @@ PanelWindow {
     // Display the latest activity time for a continuing event; ordinary
     // notifications display their receipt time. Qt formats in local time.
     function eventTimestamp(createdAt, updatedAt) {
-        const first = Number(createdAt || 0);
-        const last = Number(updatedAt || 0);
-        const time = last > first ? last : first;
-        return time > 0 ? Qt.formatDateTime(new Date(time), "MM/dd/yy  h:mm AP") : "TIME UNKNOWN";
+        return TimeInk.eventLabel(createdAt,updatedAt,weatherUse24Hour);
     }
 
     // ===== WINDOW ===============================================
@@ -574,10 +572,10 @@ PanelWindow {
 
                     spacing: 4
 
-                    GohuText {
-                        width: parent.width
+                    NotificationTimeText {
+                        objectName:"popupNotificationTimestamp";width: parent.width;use24Hour:notificationsWindow.weatherUse24Hour
 
-                        text: notificationsWindow.eventTimestamp(notificationCard.createdAt, notificationCard.updatedAt)
+                        rawText: notificationsWindow.eventTimestamp(notificationCard.createdAt, notificationCard.updatedAt)
                         color: Colors.cyan
                         font.pixelSize: 10
                         elide: Text.ElideRight
@@ -626,7 +624,7 @@ PanelWindow {
                     Loader {
                         id:popupSystem;objectName:"popupSystemDeck";active:!!notificationCard.systemSnapshot
                         visible:active;width:parent.width
-                        sourceComponent:SystemNotificationDeck{snapshot:notificationCard.systemSnapshot;compact:true}
+                        sourceComponent:SystemNotificationDeck{snapshot:notificationCard.systemSnapshot;compact:true;use24Hour:notificationsWindow.weatherUse24Hour}
                     }
 
                     Text {

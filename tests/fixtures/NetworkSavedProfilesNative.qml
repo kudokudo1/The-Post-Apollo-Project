@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import Quickshell
 import "widgets"
+import qs.components as Components
 ShellRoot {
  id:h
  property int phase:0
@@ -60,9 +61,13 @@ ShellRoot {
  Timer{interval:200;repeat:true;running:true;onTriggered:{
  if(++h.ticks>100){h.check(false,"timeout");return}
  if(h.phase===0){if(!h.check(h.lists===0&&h.click(h.get("networkSavedProfiles")),"explicit open saved profiles"))return;h.phase++;return}
- if(h.phase===1){const row=h.get("networkSavedProfile_0");if(!row)return;if(!h.check(h.lists===1&&h.click(row),"real profile row selected"))return;h.phase++;return}
+ if(h.phase===1){const row=h.get("networkSavedProfile_0"),back=h.get("networkProfilesBack"),refresh=h.get("networkProfilesRefresh");if(!row||!back||!refresh)return;
+ const glyph=h.find(back,"backDaggerGlyph"),art=h.find(back,"backDaggerArtwork");
+ if(!h.check(glyph?.rotation===90&&glyph.text===back.label&&art?.rotation===0&&back.contentGlowSource===art&&Qt.colorEqual(back.foregroundColor,Components.Colors.white)&&Qt.colorEqual(back.contentGlowColor,Components.Colors.red)&&!back.destructive&&refresh.label==="REFRESH"&&Qt.colorEqual(refresh.foregroundColor,Components.Colors.yellow)&&Qt.colorEqual(refresh.activeBorderColor,Components.Colors.yellow)&&Qt.colorEqual(refresh.contentGlowColor,Components.Colors.yellow),"actual red rotated Back and yellow Refresh idle roles"))return;
+ h.phase=100;back.parent.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/network-back-refresh.png");h.phase=101;});return;}
+ if(h.phase===101){const row=h.get("networkSavedProfile_0");if(!row)return;if(!h.check(h.lists===1&&h.click(row),"real profile row selected"))return;h.phase=2;return}
  if(h.phase===2){if(!h.check(h.click(h.get("networkProfileAutoconnect")),"real autoconnect click"))return;h.reveal(h.get("networkProfileSave"));h.phase++;return}
- if(h.phase===3){if(!h.check(h.click(h.get("networkProfileSave"))&&h.saves===1&&!h.profile.autoconnect&&h.profile.version==="43","exact versioned save receipt"))return;h.reveal(h.get("networkProfileDelete"));h.phase++;return}
+ if(h.phase===3){const back=h.get("networkProfilesBack"),glyph=h.find(back,"backDaggerGlyph");if(!h.check(back.backCaption==="BACK / DISCARD DRAFT"&&glyph.rotation===0&&glyph.text===back.backCaption,"dirty draft warning stays explicit"))return;if(!h.check(h.click(h.get("networkProfileSave"))&&h.saves===1&&!h.profile.autoconnect&&h.profile.version==="43","exact versioned save receipt"))return;h.reveal(h.get("networkProfileDelete"));h.phase++;return}
  if(h.phase===4){if(!h.check(h.click(h.get("networkProfileDelete"))&&h.deletes===0,"first delete only confirms"))return;h.phase++;return}
  if(h.phase===5){h.phase=51;return}
  if(h.phase===51){if(!h.check(h.get("networkProfileDelete").burnArmedState&&h.click(h.get("networkProfileDelete"))&&h.deletes===1&&!h.profile,"second deliberate delete settles exact ID"))return;h.phase=6;return}

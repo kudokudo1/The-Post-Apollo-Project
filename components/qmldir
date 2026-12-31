@@ -192,3 +192,5 @@ StarCheckModeButton 1.0 StarCheckModeButton.qml
 RailDragGesture 1.0 RailDragGesture.qml
 
 FavoriteEntryStar 1.0 FavoriteEntryStar.qml
+
+BackDaggerButton 1.0 BackDaggerButton.qml

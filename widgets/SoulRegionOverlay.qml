@@ -35,7 +35,16 @@ Canvas{
             for(const r of visibleRuns){if(r.y<lowY||r.y>highY)continue;if(r.x>=lowX&&r.x<=highX){ctx.moveTo(x(r.x),y(r.y));ctx.lineTo(x(r.x),y(r.y+1));}if(r.x+r.w>=lowX&&r.x+r.w<=highX){ctx.moveTo(x(r.x+r.w),y(r.y));ctx.lineTo(x(r.x+r.w),y(r.y+1));}edge(r,rows[r.y-1]??[],r.y);edge(r,rows[r.y+1]??[],r.y+1);}if(borderVisible)ctx.stroke();
         }
         ctx.globalCompositeOperation="source-over";
-        if(lasso?.points?.length){ctx.strokeStyle=Colors.yellow;ctx.lineWidth=1;ctx.beginPath();lasso.points.forEach((p,i)=>{if(i===0)ctx.moveTo(x(p[0]),y(p[1]));else ctx.lineTo(x(p[0]),y(p[1]));});ctx.stroke();}
+        if(lasso?.points?.length){
+            ctx.strokeStyle=Colors.yellow;ctx.lineWidth=1;ctx.beginPath();
+            if(lasso.shape?.mode==="ellipse"&&lasso.start&&lasso.end){
+                const cx=(x(lasso.start[0])+x(lasso.end[0]))/2,cy=(y(lasso.start[1])+y(lasso.end[1]))/2;
+                const rx=Math.abs(x(lasso.end[0])-x(lasso.start[0]))/2,ry=Math.abs(y(lasso.end[1])-y(lasso.start[1]))/2,k=.5522847498;
+                ctx.moveTo(cx+rx,cy);ctx.bezierCurveTo(cx+rx,cy+k*ry,cx+k*rx,cy+ry,cx,cy+ry);ctx.bezierCurveTo(cx-k*rx,cy+ry,cx-rx,cy+k*ry,cx-rx,cy);ctx.bezierCurveTo(cx-rx,cy-k*ry,cx-k*rx,cy-ry,cx,cy-ry);ctx.bezierCurveTo(cx+k*rx,cy-ry,cx+rx,cy-k*ry,cx+rx,cy);
+            }else lasso.points.forEach((p,i)=>{if(i===0)ctx.moveTo(x(p[0]),y(p[1]));else ctx.lineTo(x(p[0]),y(p[1]));});
+            if(lasso.shape){ctx.closePath();ctx.fillStyle="rgba(255,215,0,.12)";ctx.fill();ctx.setLineDash([4,3]);}
+            ctx.stroke();ctx.setLineDash([]);
+        }
         if(gradient){ctx.strokeStyle=Colors.yellow;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x(gradient.start[0]),y(gradient.start[1]));ctx.lineTo(x(gradient.end[0]),y(gradient.end[1]));ctx.stroke();}
     }
 }

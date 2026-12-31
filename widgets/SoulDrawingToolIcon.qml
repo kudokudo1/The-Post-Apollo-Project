@@ -49,6 +49,9 @@ Canvas{
             for(const q of [[3,2],[5,5],[2,7],[5,9]]){ctx.beginPath();ctx.arc(q[0],q[1],.8,0,Math.PI*2);ctx.fill();}
         }else if(tool==="effects"){
             path([[10,2],[12,8],[18,10],[12,12],[10,18],[8,12],[2,10],[8,8]],true);
+        }else if(tool==="shape selector"){
+            // Compact dashed marquee, distinct from freehand Lasso.
+            ctx.setLineDash([3,2]);ctx.strokeRect(3,3,14,14);ctx.setLineDash([]);
         }else if(tool==="lasso"){
             ctx.beginPath();ctx.save();ctx.translate(10,8);ctx.rotate(.35);ctx.scale(1,.72);ctx.arc(0,0,7,0,Math.PI*2);ctx.restore();ctx.stroke();ctx.beginPath();ctx.moveTo(5,12);ctx.quadraticCurveTo(1,18,7,18);ctx.stroke();
         }else if(tool==="wand"){

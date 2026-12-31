@@ -58,10 +58,11 @@ Flickable{
     property bool brushSizingActive:false
     readonly property bool selectActive:drawingTools?.paneOneActiveButton==="3:0"
     readonly property bool lassoActive:drawingTools?.paneOneActiveButton==="2:0"
+    readonly property bool shapeSelectorActive:drawingTools?.paneOneActiveButton==="2:4"
     readonly property bool wandActive:drawingTools?.paneOneActiveButton==="2:1"
     readonly property bool bucketActive:drawingTools?.paneOneActiveButton==="2:2"
     readonly property bool gradientActive:drawingTools?.paneOneActiveButton==="2:3"
-    readonly property bool regionActive:lassoActive||wandActive||bucketActive||gradientActive
+    readonly property bool regionActive:lassoActive||shapeSelectorActive||wandActive||bucketActive||gradientActive
     readonly property bool eyedropperActive:drawingTools?.paneOneActiveButton==="3:7"
     readonly property bool protractorActive:drawingTools?.paneOneActiveButton==="3:4"
     readonly property bool angleActive:drawingTools?.paneOneActiveButton==="3:5"
@@ -357,10 +358,10 @@ Flickable{
         function onRegionContiguousChanged(){view.restartTiledControls();}
         function onRegionOperationChanged(){view.restartTiledControls();}
         function onRegionSourceModeChanged(){view.cancelTiledRegion(true);}
-        function onSelectedBoardChanged(){if(view.inlineText&&!view.inlineTextCommitting&&view.doc.selectedLayer(view.doc.selectedBoard)?.id!==view.inlineText.layerId)view.cancelInlineText();}
-        function onSelectedIdChanged(){view.cancelInlineText();view.cancelLayerSelection(true);view.cancelRightEye();view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);view.cancelPrintCapture();}
+        function onSelectedBoardChanged(){const q=view.doc.pendingLasso;if(q?.shape&&(q.boardId!==view.doc.selectedId||q.layerId!==view.doc.selectedLayer(view.doc.selectedBoard)?.id))view.doc.pendingLasso=null;if(view.inlineText&&!view.inlineTextCommitting&&view.doc.selectedLayer(view.doc.selectedBoard)?.id!==view.inlineText.layerId)view.cancelInlineText();}
+        function onSelectedIdChanged(){if(view.doc.pendingLasso?.shape)view.doc.pendingLasso=null;view.cancelInlineText();view.cancelLayerSelection(true);view.cancelRightEye();view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);view.cancelPrintCapture();}
     }
-    Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){view.cancelInlineText();view.cancelRightEye();view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);view.cancelPrintCapture();if(view.drawingTools.paneOneActiveButton==="1:7")view.meshTransformSelection();}}
+    Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){if(view.doc.pendingLasso?.shape)view.doc.pendingLasso=null;view.cancelInlineText();view.cancelRightEye();view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);view.cancelPrintCapture();if(view.drawingTools.paneOneActiveButton==="1:7")view.meshTransformSelection();}}
     property var rightEye:null
     property int rightEyeSerial:0
     readonly property bool rightEyeHeld:!!rightEye&&!rightEye.released
@@ -771,6 +772,10 @@ Flickable{
     function undoEdit(){cancelLayerSelection();if(inlineText)return cancelInlineText();if(doc.pendingPrint||doc.pendingPrintStack)return cancelPrintCapture();if(rasterJob||doc.pendingRaster)return cancelRaster();sampleBinding=null;return doc.undoEdit();}
     function redoEdit(){cancelLayerSelection();if(inlineText)return cancelInlineText();if(doc.pendingPrint||doc.pendingPrintStack)return cancelPrintCapture();if(rasterJob||doc.pendingRaster)return cancelRaster();sampleBinding=null;return doc.redoEdit();}
     function cancelTransformCapture(){if(sampleBinding?.action==="selection-capture"&&sampleBinding.receipt?.action==="transform"){sampleBinding=null;if(sampler.busy)sampler.retire();}return doc.cancelTransform();}
+    function regionGestureOperation(modifiers){
+        const shift=(modifiers&Qt.ShiftModifier)!==0,alt=(modifiers&Qt.AltModifier)!==0;
+        return shift&&alt?"intersect":shift?"add":alt?"subtract":doc.regionOperation;
+    }
     function deselectRegion(){
         cancelLayerSelection();cancelTransformCapture();
         // A previously requested asynchronous Wand sample must not resurrect
@@ -779,6 +784,7 @@ Flickable{
         return doc.clearRegion();
     }
     Keys.onPressed:event=>{
+        if(doc.pendingLasso&&event.key===Qt.Key_Escape){doc.pendingLasso=null;doc.notice="";event.accepted=true;return;}
         if(view.drawingTools?.snapCalibration&&event.key===Qt.Key_Escape){view.drawingTools.cancelSnapCalibration();event.accepted=true;return;}
         if((doc.pendingPrint||doc.pendingPrintStack)&&event.key===Qt.Key_Escape){view.cancelPrintCapture();event.accepted=true;return;}
         if((rasterJob||doc.pendingRaster)&&event.key===Qt.Key_Escape){view.cancelRaster();event.accepted=true;return;}
@@ -1114,12 +1120,24 @@ Flickable{
                             }
                         }
                         DragHandler{
-                            id:regionDrag;target:null;enabled:!view.doc.transformActive&&(view.lassoActive||view.gradientActive);acceptedButtons:Qt.LeftButton;dragThreshold:0
+                            id:regionDrag;target:null;enabled:!view.doc.transformActive&&(view.lassoActive||view.shapeSelectorActive&&boardHost.selected||view.gradientActive);acceptedButtons:Qt.LeftButton;dragThreshold:0
                             grabPermissions:PointerHandler.CanTakeOverFromAnything;cursorShape:Qt.CrossCursor
                             property bool tracing:false
                             property bool gradient:false
-                            onActiveChanged:{if(active){const q=view.strokeAt(boardHost,centroid.pressPosition);gradient=view.gradientActive;const colors=view.drawingTools.colorDraft.gradientColors();tracing=gradient?view.doc.beginGradient(q.x,q.y,colors[0],colors[1],view.drawingTools.activeStroke.opacity):view.doc.beginLasso(q.x,q.y,(centroid.modifiers&Qt.ShiftModifier)!==0);if(tracing){const end=view.strokeAt(boardHost,centroid.position);if(gradient)view.doc.appendGradient(end.x,end.y);else view.doc.appendLasso(end.x,end.y);}}else if(tracing)Qt.callLater(()=>{if(tracing&&!active){if(gradient)view.doc.finishGradient();else view.doc.finishLasso();tracing=false;}});}
-                            onActiveTranslationChanged:if(active&&tracing){const p=view.strokeAt(boardHost,centroid.position);if(gradient)view.doc.appendGradient(p.x,p.y);else view.doc.appendLasso(p.x,p.y);}
+                            property bool shaped:false
+                            function appendPoint(p){if(gradient)view.doc.appendGradient(p.x,p.y);else if(shaped)view.doc.appendShapeSelection(p.x,p.y);else view.doc.appendLasso(p.x,p.y);}
+                            onActiveChanged:{
+                                if(active){
+                                    const q=view.strokeAt(boardHost,centroid.pressPosition);
+                                    gradient=view.gradientActive;shaped=view.shapeSelectorActive;
+                                    const operation=view.regionGestureOperation(centroid.modifiers);
+                                    if(shaped){view.cancelFlick();view.forceActiveFocus();view.cancelLayerSelection();}
+                                    const colors=view.drawingTools.colorDraft.gradientColors();
+                                    tracing=gradient?view.doc.beginGradient(q.x,q.y,colors[0],colors[1],view.drawingTools.activeStroke.opacity):shaped?view.doc.beginShapeSelection(q.x,q.y,view.drawingTools.selectionShapeSettings(),operation):view.doc.beginLasso(q.x,q.y,false,operation);
+                                    if(tracing)appendPoint(view.strokeAt(boardHost,centroid.position));
+                                }else if(tracing)Qt.callLater(()=>{if(tracing&&!active){if(gradient)view.doc.finishGradient();else view.doc.finishLasso();tracing=false;}});
+                            }
+                            onActiveTranslationChanged:if(active&&tracing)appendPoint(view.strokeAt(boardHost,centroid.position))
                             onCanceled:{view.doc.pendingLasso=null;view.doc.pendingGradient=null;tracing=false;}
                         }
                         TapHandler{

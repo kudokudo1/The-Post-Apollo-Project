@@ -86,6 +86,49 @@ function lasso(width,height,points,options){
     }
     return finish(width,height,runs,cap);
 }
+// Closed Figure-family geometry, expressed in logical art coordinates.
+function selectionShapeValid(shape){
+    return !!shape&&["rectangle","ellipse","triangle","polygon","star"].includes(shape.mode)&&
+        Number.isInteger(shape.sides)&&shape.sides>=3&&shape.sides<=64&&
+        Number.isInteger(shape.starPoints)&&shape.starPoints>=3&&shape.starPoints<=32&&
+        Number.isInteger(shape.inner)&&shape.inner>=10&&shape.inner<=95;
+}
+function selectionShapeBounds(start,end){
+    if(![start,end].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))return null;
+    const left=Math.min(start[0],end[0]),right=Math.max(start[0],end[0]),top=Math.min(start[1],end[1]),bottom=Math.max(start[1],end[1]);
+    return {left:left,right:right,top:top,bottom:bottom,cx:(left+right)/2,cy:(top+bottom)/2,rx:(right-left)/2,ry:(bottom-top)/2};
+}
+function selectionShapeOutline(shape,start,end){
+    const b=selectionShapeBounds(start,end);if(!b||!selectionShapeValid(shape))return [];
+    if(shape.mode==="rectangle")return [[b.left,b.top],[b.right,b.top],[b.right,b.bottom],[b.left,b.bottom]];
+    const n=shape.mode==="ellipse"?128:shape.mode==="triangle"?3:shape.mode==="polygon"?shape.sides:shape.starPoints*2;
+    const points=[];
+    for(let i=0;i<n;i++){
+        const a=-Math.PI/2+i*Math.PI*2/n,ratio=shape.mode==="star"&&i%2?shape.inner/100:1;
+        points.push([Math.max(b.left,Math.min(b.right,b.cx+Math.cos(a)*b.rx*ratio)),Math.max(b.top,Math.min(b.bottom,b.cy+Math.sin(a)*b.ry*ratio))]);
+    }
+    return points;
+}
+function shapeSelection(width,height,shape,start,end,options){
+    const cap=limits(options),b=selectionShapeBounds(start,end);
+    if(!cap||!dimensions(width,height))return refuse("REGION_BOARD_LIMIT");
+    if(!selectionShapeValid(shape)||!b||b.left<0||b.top<0||b.right>width||b.bottom>height)return refuse("REGION_INVALID_SHAPE");
+    if(b.rx<=0||b.ry<=0)return refuse("EMPTY_REGION");
+    if(shape.mode!=="ellipse")return lasso(width,height,selectionShapeOutline(shape,start,end),options);
+    // Analytic ellipse, pixel centers, no raster allocation or polygon
+    // approximation when committing the mask. Same bounded sparse row owner.
+    const first=Math.max(0,Math.ceil(b.top-.5)),last=Math.min(height,Math.ceil(b.bottom-.5));
+    if(last-first>cap.maxScanRows)return refuse("REGION_SCAN_LIMIT");
+    const runs=[];let pixels=0;
+    for(let y=first;y<last;y++){
+        const dy=(y+.5-b.cy)/b.ry,half=b.rx*Math.sqrt(Math.max(0,1-dy*dy));
+        const x0=Math.max(0,Math.ceil(b.cx-half-.5)),x1=Math.min(width,Math.ceil(b.cx+half-.5));
+        if(x1<=x0)continue;
+        pixels+=x1-x0;
+        if(pixels>cap.maxSelectedPixels||!append(runs,y,x0,x1,cap.maxRuns))return refuse("REGION_COMPLEXITY_LIMIT");
+    }
+    return finish(width,height,runs,cap);
+}
 function contains(runs,x,y){
     if(!Array.isArray(runs)||!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0)return false;
     const row=Math.floor(y),col=Math.floor(x);let lo=0,hi=runs.length-1;

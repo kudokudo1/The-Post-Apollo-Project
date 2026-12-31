@@ -5,6 +5,9 @@ on:
       - 'widgets/Soul*.qml'
       - 'widgets/SoulTimelapsePolicy.js'
       - 'scripts/soul/timelapse_video.py'
+      - 'scripts/soul/timelapse_journal.py'
+      - 'tests/components/test_soul_timelapse_stream_video.py'
+      - 'tests/fixtures/SoulTimelapseLongNative.qml'
       - 'tests/components/soul_timelapse_video_verify.py'
       - 'tests/components/test_soul_timelapse_policy.cjs'
       - 'widgets/SoulSparseRegionPolicy.js'
@@ -22,7 +25,7 @@ jobs:
   native:
     runs-on: ubuntu-latest
     container: fedora:44
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
@@ -31,6 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 -B tests/components/test_soul_canvas_archive.py
       - run: node tests/components/test_soul_timelapse_policy.cjs
+      - run: python3 -B tests/components/test_soul_timelapse_stream_video.py
       - name: Actual native full/crop timelapse MP4 render and decode
         shell: bash
         run: |
@@ -73,6 +77,20 @@ jobs:
           assert records(sys.argv[1])==records(sys.argv[2])
           print("SOUL_TIMELAPSE_VIDEO_COLD_RECORDS_PASS")
           PY
+          mkdir -p "$work/long-data" "$work/long-config" "$work/long-cache"
+          cp tests/fixtures/SoulTimelapseLongNative.qml "$fixture"
+          for phase in write read; do
+          env SOUL_TIMELAPSE_LONG_PHASE="$phase" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/long-data" XDG_CONFIG_HOME="$work/long-config" XDG_CACHE_HOME="$work/long-cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 310s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log-long-$phase"
+          done
+          grep -q SOUL_TIMELAPSE_LONG_WRITE_PASS "$work/log-long-write"
+          grep -q SOUL_TIMELAPSE_LONG_READ_PASS "$work/log-long-read"
+          python3 - "$work/long-data/long-native.mp4" <<'PY'
+          import json,subprocess,sys
+          v=json.loads(subprocess.check_output(["ffprobe","-v","error","-count_frames","-show_streams","-of","json",sys.argv[1]]))["streams"]
+          assert len(v)==1 and v[0]["codec_type"]=="video" and int(v[0]["nb_read_frames"])==523
+          print("SOUL_TIMELAPSE_LONG_NATIVE_MP4_DECODE_PASS 523")
+          PY
+          cp "$work/long-data/long-native.mp4" "$PWD/soul-timelapse-video-previews/"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

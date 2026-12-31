@@ -10,6 +10,9 @@ Item{
     readonly property alias timelapseVideo:video
     SoulCanvasExport{id:exporter;doc:archive.doc}
     SoulTimelapseVideo{id:video;doc:archive.doc}
+    SoulTimelapseDiskOwner{id:recorder;doc:archive.doc}
+    Component.onCompleted:if(doc)doc.timelapseDiskOwner=recorder
+    Component.onDestruction:if(doc?.timelapseDiskOwner===recorder)doc.timelapseDiskOwner=null
     property var entries:[]
     property var pending:null
     readonly property bool busy:pending!==null
@@ -57,7 +60,7 @@ Item{
     function refresh(){return submit({operation:"list"});}
     function saveSelected(asNew,overrideName=""){
         const id=doc.selectedId,board=doc.selectedBoard,value=doc.exportSnapshot(id),original=doc.label(id);
-        if(!board||!value||doc.pendingPrint||doc.pendingPrintStack||doc.pendingRaster)return false;
+        if(!board||!value||doc.pendingPrint||doc.pendingPrintStack||doc.pendingRaster){if(doc.timelapsePending(board))notice="WAIT FOR PENDING TIMELAPSE CHECKPOINTS";return false;}
         if(overrideName){if(!doc.validName(overrideName))return false;value.name=overrideName.trim();}
         return submit({operation:"save",source:asNew?null:board.archiveRef??null,document:value},id,asNew&&overrideName?original:"",asNew&&overrideName?value.name:"");
     }

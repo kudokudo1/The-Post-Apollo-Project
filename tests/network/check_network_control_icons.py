@@ -13,10 +13,10 @@ button=read("trash-button")
 assert button.size==(28,28),button.size
 hover=read("trash-hover");press=read("trash-press")
 assert hover.size==press.size==button.size
-def colored_count(im,channel):
-    return sum(c[channel]>100 and all(c[channel]>c[j]*1.25 for j in range(3) if j!=channel) for c in im.crop((5,5,23,23)).getdata())
-assert colored_count(button,1)>20, "actual green glyph"
-assert colored_count(hover,0)>20, "actual red hover glyph"
+def white_count(im):
+    return sum(min(c[:3])>155 and max(c[:3])-min(c[:3])<85 for c in im.crop((5,5,23,23)).getdata())
+assert white_count(button)>15, "actual white idle glyph"
+assert white_count(hover)>15, "actual white hover glyph"
 assert max(button.getpixel((4,4))[:3])<100, "dark idle face"
 assert hover.tobytes()!=press.tobytes()
 # Isolate the actual sampled glyph HASH from the independently colored rim

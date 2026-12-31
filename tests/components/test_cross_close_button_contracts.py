@@ -71,11 +71,15 @@ allowed = {
     "redDismissPress": "true",
     "pressedForegroundColor": "Colors.black",
     "selectedForegroundColor": "useStandardActionFace ? Colors.white : redActionFace ? Colors.red : Colors.magenta",
-    "perimeterGlowEnabled": "(!useStandardActionFace || cursorPrimaryNotActivated)",
-    "idleContentGlowColor": "useStandardActionFace ? Colors.red : accentColor",
-    "hoverContentGlowColor": "useStandardActionFace || redActionFace ? Colors.red : Colors.orange",
-    "selectedContentGlowColor": "useStandardActionFace || redActionFace ? Colors.red : Colors.magenta",
-    "keyboardSelectedContentGlowColor": "useStandardActionFace || redActionFace ? Colors.red : Colors.orange",
+    "perimeterGlowEnabled": "false",
+    "softGlowEnabled": "false",
+    "wideGlowEnabled": "false",
+    "contentGlowRadius": "VisualLanguage.textHashRadius",
+    "contentGlowSamples": "VisualLanguage.textHashSamples",
+    "idleContentGlowColor": "Colors.red",
+    "hoverContentGlowColor": "Colors.red",
+    "selectedContentGlowColor": "Colors.red",
+    "keyboardSelectedContentGlowColor": "Colors.red",
     "pressedFillColor": "Colors.magenta",
     "pressedBorderColor": "useStandardActionFace ? Colors.magenta : Colors.black",
     "pressedContentGlowColor": "Colors.red",
@@ -92,7 +96,8 @@ assert sorted(k for k, _ in found) == sorted(allowed), found
 for key, value in found:
     assert value == allowed[key], (key, value)
 assert not re.search(r"(?m)^\s*destructive\s*:", CROSS), "Close is not destructive"
-has("&& (normalFace || (washSafePerimeter && softGlowEnabled))")
+has("PrismBorderGlow {")
+has("solidMode: true; solidColor: Colors.red; compact: true")
 
 assert not re.search(r"\b(?:root|window)\.close\(", CROSS)
 for forbidden in ("MouseArea {", "DropShadow {", "RectangularShadow {"):

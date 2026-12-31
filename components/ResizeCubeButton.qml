@@ -69,7 +69,8 @@ ActionButton {
     selectedBorderColor: Colors.magenta
     keyboardSelectedBorderColor: Colors.magenta
 
-    softGlowEnabled: true
+    softGlowEnabled: false
+    perimeterGlowEnabled: false
     idleSoftGlowColor: Colors.magenta
     hoverSoftGlowColor: Colors.magenta
     pressedSoftGlowColor: Colors.magenta
@@ -77,8 +78,8 @@ ActionButton {
     keyboardSelectedSoftGlowColor: Colors.magenta
     wideGlowEnabled: false
 
-    // The three-color artwork has its own co-registered SVG halo. Never
-    // sample the entire contentHost with one monochrome effect.
+    // The three-color original receives the same mixed-color HASH recipe
+    // as Burn. The legacy SVG stays as a software-only fallback.
     contentGlowEnabled: false
     contentGlowSource: null
 
@@ -88,6 +89,14 @@ ActionButton {
     readonly property real artworkSize: Math.max(0, Math.min(artworkFaceWidth,artworkFaceHeight) * Math.max(0,Math.min(1,iconScale)))
     readonly property int rasterSize: Math.max(1,Math.min(256,Math.ceil(artworkSize*2)))
 
+    PrismBorderGlow {
+        parent: root
+        anchors.fill: parent
+        objectName: "tesseractPrismRim"
+        cubeMode: true; compact: true
+        strength: root.available ? (root.hovered || root.selected ? 1.5 : 1) : .35
+        z: 2
+    }
     Item {
         visible:root.referenceArtworkVisible
         anchors.centerIn: parent
@@ -95,8 +104,18 @@ ActionButton {
         height: width
 
         // All planes use the identical viewBox, dimensions and center.
+        ArtworkHashGlow {
+            objectName: "resizeCubeArtworkHashGlow"
+            anchors.fill: cubeArtwork
+            safeSource: cubeArtwork
+            requestedVisible: root.visible && root.referenceArtworkVisible
+                && cubeArtwork.GraphicsInfo.api !== GraphicsInfo.Software
+                && cubeArtwork.status === Image.Ready
+            stateOpacity: root.effectiveContentGlowOpacity
+        }
         Image {
             objectName: "resizeCubeGlow"
+            visible: GraphicsInfo.api === GraphicsInfo.Software
             anchors.fill: parent
             source: Qt.resolvedUrl("../assets/resize/cube-v14a-glow.svg")
             sourceSize.width: root.rasterSize
@@ -122,6 +141,7 @@ ActionButton {
         }
 
         Image {
+            id: cubeArtwork
             objectName: "resizeCubeArtwork"
             anchors.fill: parent
             source: Qt.resolvedUrl("../assets/resize/cube-v14a.svg")

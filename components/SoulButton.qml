@@ -1,5 +1,4 @@
 import QtQuick
-import Qt5Compat.GraphicalEffects
 
 // Kudo//Kudo2 (kudokudo1) / Soul: contextual creator information.
 // One shared preview/pin state; consumers bind their existing popup visibility.
@@ -52,7 +51,7 @@ ActionButton {
     property bool yellowHoverBlackPress: false
     property bool referenceArtworkVisible: true
     readonly property real artworkExtent: Math.max(0, Math.min(artworkFaceWidth, artworkFaceHeight) - contentPadding)
-    readonly property bool artworkGlowActive: soulArtwork.layer.enabled
+    readonly property bool artworkGlowActive: soulHash.visible
     accentColor: Colors.yellow
     idleForegroundColor: Colors.white
     hoverForegroundColor: Colors.orange
@@ -70,13 +69,34 @@ ActionButton {
     // Source-local composition: no detached sampler or duplicate silhouette.
     contentGlowEnabled: false
     contentGlowSource: null
-    // Inherit the ActionButton family's calibrated opacity, radius and samples.
-    // Keep the normal ActionButton wash-safe perimeter and state fills.
+    // Inherit the ActionButton family's state opacity and its state fills;
+    // the shared HASH recipe owns the radius/samples.
     // The existing active ink variant preserves contrast on filled faces.
     acceptedButtons: Qt.LeftButton
     keyboardActivationSignal: "leftClicked"
     Accessible.name: soulName + " // Information"
 
+    // Existing Prism flame-family perimeter, with its own source palette.
+    perimeterGlowEnabled: false
+    softGlowEnabled: false
+    wideGlowEnabled: false
+    PrismBorderGlow {
+        parent: root
+        anchors.fill: parent
+        objectName: "soulPrismRim"
+        flameMode: true; compact: true
+        strength: root.available ? (root.hovered || root.selected ? 1.5 : 1) : .35
+        z: 2
+    }
+    ArtworkHashGlow {
+        id: soulHash
+        objectName: "soulArtworkHashGlow"
+        anchors.fill: soulArtwork
+        safeSource: soulArtwork
+        requestedVisible: root.visible && root.referenceArtworkVisible && soulArtwork.status === Image.Ready
+        stateOpacity: root.effectiveContentGlowOpacity
+        z: -1
+    }
     Image {
         id: soulArtwork
         objectName: "soulArtwork"
@@ -102,20 +122,5 @@ ActionButton {
         cache: true
         sourceSize: Qt.size(192, 192)
 
-        // Qt injects the layer texture. Never sample the source item directly.
-        layer.enabled: root.visible && root.referenceArtworkVisible && width > 0 && height > 0
-                       && status === Image.Ready
-                       && root.effectiveContentGlowOpacity > 0
-        layer.samplerName: "source"
-        layer.effect: DropShadow {
-            horizontalOffset: 0
-            verticalOffset: 0
-            radius: root.contentGlowRadius
-            samples: root.contentGlowSamples
-            transparentBorder: true
-            cached: false
-            color: root.withOpacity(root.contentGlowColor,
-                                    root.effectiveContentGlowOpacity)
-        }
     }
 }

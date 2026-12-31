@@ -17,7 +17,7 @@ class SoulButtonContract(unittest.TestCase):
         for fragment in ('ActionButton {', 'accentColor: Colors.yellow', 'showLabel: false',
                          'acceptedButtons: Qt.LeftButton', 'keyboardActivationSignal: "leftClicked"',
                          'contentGlowSource: null', 'contentGlowEnabled: false',
-                         'layer.effect: DropShadow {', 'layer.samplerName: "source"'):
+                         'ArtworkHashGlow {', 'safeSource: soulArtwork', 'PrismBorderGlow {'):
             self.assertIn(fragment, s)
         for plane in ("Content", "Soft"):
             for state in ("idle", "hover", "pressed", "selected", "keyboardSelected"):
@@ -66,15 +66,16 @@ class SoulButtonContract(unittest.TestCase):
                      "PressedOpacity", "SelectedOpacity", "KeyboardSelectedOpacity"):
             self.assertNotRegex(s, rf"(?m)^\s*contentGlow{prop}:")
         self.assertNotRegex(s, r"(?m)^\s*spread:")
-        self.assertIn("radius: root.contentGlowRadius", s)
-        self.assertIn("samples: root.contentGlowSamples", s)
+        self.assertIn("ArtworkHashGlow {", s)
+        self.assertIn("flameMode: true; compact: true", s)
         self.assertIn("root.effectiveContentGlowOpacity", s)
         self.assertIn("width: root.artworkExtent", s)
         self.assertIn("height: root.artworkExtent", s)
         self.assertIn("height: width", s)
         self.assertIn("sourceSize: Qt.size(192, 192)", s)
         self.assertIn("status === Image.Ready", s)
-        self.assertEqual(s.count("layer.effect: DropShadow {"), 1)
+        self.assertEqual(s.count("ArtworkHashGlow {"), 1)
+        self.assertNotIn("layer.effect: DropShadow {", s)
         self.assertNotIn("source: soulArtwork", s)
         self.assertNotIn("mapToItem(", s)
 

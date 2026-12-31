@@ -69,7 +69,7 @@ for prefix, state_values in (
     ("softGlow", {"Idle": .48, "Hover": .70, "Pressed": 1.0, "Selected": .70, "KeyboardSelected": .70}),
     ("wideGlow", {"Idle": .22, "Hover": .32, "Pressed": 1.0, "Selected": .32, "KeyboardSelected": .32}),
 ):
-    has(f"{prefix}Enabled: true")
+    has(f"{prefix}Enabled: " + ("true" if prefix=="contentGlow" else "false"))
     for state, val in state_values.items():
         key = f"{prefix}{state}Opacity"
         pattern = rf"(?m)^\s*{key}:\s*{val:.2f}\s*$"
@@ -83,8 +83,10 @@ for prefix, state_values in (
 
 for needle in (
     "trackLabelGlowLocally: true",
-    "contentGlowRadius: 7",
-    "contentGlowSamples: 7",
+    "contentGlowRadius: VisualLanguage.textHashRadius",
+    "contentGlowSamples: VisualLanguage.textHashSamples",
+    "PrismBorderGlow {",
+    "solidMode: true; solidColor: Colors.red; compact: true",
     "softGlowSpread: 3",
     "wideGlowSpread: 10",
 ):

@@ -8,6 +8,8 @@ Column {
     property var draft:({})
     property var parentChoices:[]
     property bool otherDraftDirty:false
+    property bool creating:false
+    property bool newEap:false
     signal changed(var patch)
     signal passwordModified()
     signal chooseEap()
@@ -17,14 +19,14 @@ Column {
     property bool passwordTouched:false
     property bool showPassword:false
     function option(k,fallback){return Object.prototype.hasOwnProperty.call(draft??{},k)?draft[k]:(record?.[k]??fallback)}
-    readonly property int mode:Number(option("mode",0))
+    readonly property int mode:newEap?1:Number(option("mode",0))
     readonly property bool replacing:record?.mode===1&&mode===0
     readonly property bool valid:!supported||(/^[A-Za-z0-9_.-]{1,15}$/.test(option("interfaceName",""))&&option("interfaceName","")!=="."&&option("interfaceName","")!==".."&&Number.isInteger(option("port",1))&&option("port",1)>=1&&option("port",1)<=65534
-        &&(mode!==0||/^(?:[0-9a-fA-F]{2}){1,32}$/.test(option("ckn","")))&&(!passwordTouched||/^[0-9a-fA-F]{32}$/.test(cak.text))&&(!replacing||passwordTouched&&draft.confirmReplaceSecurity===true))
+        &&(!creating||!!option("parent",""))&&(mode!==0||/^(?:[0-9a-fA-F]{2}){1,32}$/.test(option("ckn","")))&&(!creating||mode!==0||passwordTouched)&&(!passwordTouched||/^[0-9a-fA-F]{32}$/.test(cak.text))&&(!replacing||passwordTouched&&draft.confirmReplaceSecurity===true))
     function clearSecret(){cak.text="";passwordTouched=false;showPassword=false}
     function passwordDraft(){return passwordTouched?{cak:cak.text}:{}}
     onProfileChanged:clearSecret()
-    onVisibleChanged:if(!visible)clearSecret()
+    onVisibleChanged:if(!visible){if(!creating)clearSecret();else showPassword=false}
     NetworkHashText{visible:!root.supported;width:parent.width;text:"ADVANCED MACSEC SETTINGS REQUIRE ADVANCED EDITOR // EXISTING PROFILE PRESERVED";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
     Field{objectName:"networkMacsecName";width:parent.width;caption:"DEVICE NAME";value:String(root.option("interfaceName",""));maxLength:15;editable:root.record?.linkEditable!==false;onEdited:v=>root.changed({interfaceName:v})}
     NetworkVirtualParentCombo{
@@ -42,7 +44,7 @@ Column {
         NetworkHashText{width:parent.width;text:"CAK (32 HEX CHARACTERS)";font.pixelSize:10;color:Colors.cyan}
         Rectangle{width:parent.width;height:28;color:Colors.black;border.width:1;border.color:cak.activeFocus?Colors.magenta:Colors.cyan
             ApolloTextInput{id:cak;objectName:"networkMacsecCak";anchors.fill:parent;anchors.margins:4;color:Colors.white;font.pixelSize:11;clip:true;maximumLength:32;echoMode:root.showPassword?TextInput.Normal:TextInput.Password;passwordCharacter:"✦";passwordMaskDelay:0;inputMethodHints:Qt.ImhHiddenText|Qt.ImhSensitiveData|Qt.ImhNoPredictiveText;selectByMouse:false;enabled:root.supported&&root.record?.cakEditable===true;Accessible.name:"Replacement MACsec CAK";onTextEdited:{root.passwordTouched=true;root.passwordModified()}}
-            NetworkHashText{anchors.fill:cak;visible:!cak.text&&!cak.activeFocus;color:Colors.cyan;font.pixelSize:9;text:root.record?.cakEditable?"Replacement only // saved key never read":"Externally managed key preserved";verticalAlignment:Text.AlignVCenter}
+            NetworkHashText{anchors.fill:cak;visible:!cak.text&&!cak.activeFocus;color:Colors.cyan;font.pixelSize:9;text:root.record?.cakEditable?(root.creating?"Enter new CAK":"Replacement only // saved key never read"):"Externally managed key preserved";verticalAlignment:Text.AlignVCenter}
         }
         StarCheckModeButton{objectName:"networkMacsecShowCak";width:parent.width;height:28;bordered:true;labelText:"Show CAK";selected:root.showPassword;interactive:root.supported&&root.record?.cakEditable===true;onTriggered:root.showPassword=!root.showPassword}
         Field{objectName:"networkMacsecCkn";width:parent.width;caption:"CKN (2–64 EVEN HEX CHARACTERS)";value:String(root.option("ckn",""));maxLength:64;onEdited:v=>root.changed({ckn:v})}

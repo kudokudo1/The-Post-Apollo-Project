@@ -44,8 +44,11 @@ Item {
     function readTrash(){return submit({action:"list-trash"})}
     function readType(type){return submit({action:"read-type",type:type})}
     function controllerMember(parent,operation,draft,member){if(!parent||!draft)return false;const r={action:"controller-member",owner:parent.owner,path:parent.path,id:parent.id,version:parent.version,operation:operation,draft:draft};if(operation!=="add"){if(!member)return false;r.member={owner:member.owner,path:member.path,id:member.id,version:member.version}}return submit(r);}
+    function prepareCreate(type){return submit({action:"prepare-create",type:type})}
+    function createProfile(type,draft){return !outcomeUnknown&&!!ownerToken&&submit({action:"create-profile",type:type,owner:ownerToken,draft:draft})}
     function read(type){return submit({action:"list",type:type})}
-    function readProxy(row){return !!row&&submit({action:"read-proxy",owner:row.owner,path:row.path,id:row.id,version:row.version})}
+    function readTeamConfig(row){return !!row&&!row.newDraft&&submit({action:"read-team-config",owner:row.owner,path:row.path,id:row.id,version:row.version})}
+    function readProxy(row){return !!row&&!row.newDraft&&submit({action:"read-proxy",owner:row.owner,path:row.path,id:row.id,version:row.version})}
     function edit(row,draft){return submit({action:"edit",owner:row.owner,path:row.path,id:row.id,version:row.version,draft:draft})}
     function replacePassword(row,password){return submit({action:"password",owner:row.owner,path:row.path,id:row.id,version:row.version,password:password})}
     function applyWifiSecurity(row,draft){return !!row&&!!draft&&submit({action:"wifi-security",owner:row.owner,path:row.path,id:row.id,version:row.version,draft:draft})}
@@ -63,18 +66,27 @@ Item {
         deadline.stop();pending=null
         const ok=result?.ok===true&&(request.action!=="read-proxy"||(result.proxyDetails?.id===request.id&&result.proxyDetails?.version===request.version))
             &&(request.action!=="read-type"||(result.type===request.type&&Array.isArray(result.devices)&&Array.isArray(result.savedProfiles)))
+            &&(request.action!=="prepare-create"||(result.type===request.type&&result.template?.newDraft===true&&result.template.type===request.type&&typeof result.owner==="string"))
+            &&(request.action!=="create-profile"||(result.profile?.type===request.type&&result.profile.owner===request.owner&&typeof result.profile.id==="string"&&typeof result.profile.path==="string"&&typeof result.profile.version==="string"&&!result.profile.active&&!result.profile.autoconnect))
             &&(!["enterprise","wifi-security"].includes(request.action)||(result.profile?.id===request.id&&result.profile?.owner===request.owner&&result.profile?.path===request.path&&typeof result.profile?.version==="string"&&result.profile.version!==request.version))
             &&(!["trash","restore"].includes(request.action)||(result.profile?.id===request.id&&result.profile?.owner===request.owner&&result.profile?.path===request.path&&typeof result.profile?.version==="string"&&(result.profile.version!==request.version||request.action==="restore"&&result.reconciled===true)&&(request.action==="trash"?result.profile.trashState==="TRASHED":!result.profile.trashState)))
             &&(request.action!=="burn-trashed"||result.id===request.id)
+            &&(request.action!=="read-team-config"||(result.teamConfig?.id===request.id&&result.teamConfig?.owner===request.owner&&result.teamConfig?.path===request.path&&result.teamConfig?.version===request.version&&typeof result.teamConfig.raw==="string"))
             &&(request.action!=="controller-member"||(result.profile?.id===request.id&&result.profile.owner===request.owner&&result.profile.path===request.path&&result.profile.version===request.version&&Array.isArray(result.profile.members)&&!!result.member?.id))
         notice=typeof result?.notice==="string"?result.notice:(ok?"SAVED PROFILES LOADED":"OUTCOME UNKNOWN // REFRESH")
         if(ok&&request.action==="list"&&Array.isArray(result.profiles)){
             profiles=result.profiles;trashedProfiles=result.trashedProfiles??[];trashMissingCount=result.trashMissingCount??0;devices=result.devices??[];parentChoices=result.parentChoices??[];mobileProviders=result.mobileProviders??[];vpnProfiles=result.vpnProfiles??[];firewallZones=result.firewallZones??[];ownerToken=result.owner??"";outcomeUnknown=false
+        }else if(ok&&request.action==="prepare-create"){
+            profiles=[];devices=result.devices??[];parentChoices=result.parentChoices??[];mobileProviders=result.mobileProviders??[];vpnProfiles=result.vpnProfiles??[];firewallZones=result.firewallZones??[];ownerToken=result.owner;outcomeUnknown=false
+        }else if(ok&&request.action==="create-profile"){
+            profiles=profiles.concat([result.profile]);outcomeUnknown=false
+        }else if(["prepare-create","create-profile"].includes(request.action)&&result?.notWritten===true){
+            outcomeUnknown=false
         }else if(ok&&request.action==="list-trash"&&Array.isArray(result.trashedProfiles)){
             trashedProfiles=result.trashedProfiles;trashMissingCount=result.trashMissingCount??0;ownerToken=result.owner??"";outcomeUnknown=false
         }else if(request.action==="read-type"){
             // Passive inventory must not affect an existing mutation receipt or cache.
-        }else if(ok&&request.action==="read-proxy"){
+        }else if(ok&&["read-proxy","read-team-config"].includes(request.action)){
             outcomeUnknown=false // source is a transient explicit result, never cached in profiles
         }else if(ok&&request.action==="create-hidden"&&typeof result.profile?.id==="string"){
             profiles=profiles.concat([result.profile])
@@ -112,13 +124,14 @@ Item {
             }else if(owner.pending.action==="enterprise"){
                 let clean=Object.assign({},owner.pending);clean.draft=Object.assign({},clean.draft)
                 delete clean.draft.password;delete clean.draft.privateKeyPassword;owner.pending=clean
-            }else if(owner.pending.action==="edit"&&(owner.pending.draft?.proxy?.pacScript!==undefined||owner.pending.draft?.link?.wakePassword!==undefined||owner.pending.draft?.dsl?.password!==undefined||owner.pending.draft?.macsec?.cak!==undefined||owner.pending.draft?.mobile?.password!==undefined||owner.pending.draft?.mobile?.pin!==undefined)){
+            }else if(["edit","create-profile"].includes(owner.pending.action)){
                 let clean=Object.assign({},owner.pending);clean.draft=Object.assign({},clean.draft);
-                if(clean.draft.proxy?.pacScript!==undefined){clean.draft.proxy=Object.assign({},clean.draft.proxy);delete clean.draft.proxy.pacScript}
-                if(clean.draft.link?.wakePassword!==undefined){clean.draft.link=Object.assign({},clean.draft.link);delete clean.draft.link.wakePassword}
-                if(clean.draft.dsl?.password!==undefined){clean.draft.dsl=Object.assign({},clean.draft.dsl);delete clean.draft.dsl.password}
-                if(clean.draft.macsec?.cak!==undefined){clean.draft.macsec=Object.assign({},clean.draft.macsec);delete clean.draft.macsec.cak}
+                if(clean.draft.proxy){clean.draft.proxy=Object.assign({},clean.draft.proxy);delete clean.draft.proxy.pacScript}
+                if(clean.draft.link){clean.draft.link=Object.assign({},clean.draft.link);delete clean.draft.link.wakePassword;delete clean.draft.link.privateKey;if(Array.isArray(clean.draft.link.peers))clean.draft.link.peers=clean.draft.link.peers.map(p=>{const r=Object.assign({},p);delete r.presharedKey;return r})}
+                if(clean.draft.dsl){clean.draft.dsl=Object.assign({},clean.draft.dsl);delete clean.draft.dsl.password}
+                if(clean.draft.macsec){clean.draft.macsec=Object.assign({},clean.draft.macsec);delete clean.draft.macsec.cak}
                 if(clean.draft.mobile){clean.draft.mobile=Object.assign({},clean.draft.mobile);delete clean.draft.mobile.password;delete clean.draft.mobile.pin}
+                if(clean.draft.enterprise){clean.draft.enterprise=Object.assign({},clean.draft.enterprise);delete clean.draft.enterprise.password;delete clean.draft.enterprise.privateKeyPassword}
                 owner.pending=clean
             }
         }

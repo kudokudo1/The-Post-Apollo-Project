@@ -10,6 +10,7 @@ Column {
     required property var profile
     required property var owner
     property bool otherDraftDirty:false
+    property bool creating:false
     // External Wi-Fi security selector owns the mode; Ethernet keeps its
     // existing 802.1X enable/disable control and exact transaction.
     property string wifiSecurityTarget:""
@@ -69,7 +70,7 @@ Column {
     onProfileChanged:Qt.callLater(reset)
     onWifiSecurityTargetChanged:Qt.callLater(reset)
     onMacsecUseEapChanged:Qt.callLater(reset)
-    onVisibleChanged:if(!visible){cancelPicker();clearSecrets()}
+    onVisibleChanged:if(!visible){cancelPicker();if(!creating)clearSecrets();else reveal=false}
     Component.onDestruction:cancelPicker()
     Component.onCompleted:reset()
     function change(){touched=true;confirmed=false;notice=""}
@@ -145,7 +146,7 @@ Column {
     Field {id:password;objectName:"networkEnterprisePassword";width:parent.width;visible:(root.wanted&&root.method!==""&&root.method!=="tls")||(!root.wanted&&["wpa-psk","sae"].includes(root.replacement));caption:root.wanted&&root.sameMethod?"NEW PASSWORD (BLANK KEEPS SAVED)":"PASSWORD";secret:true;maxLength:1024}
     Toggle {objectName:"networkEnterpriseShowPassword";width:parent.width;visible:password.visible||keyPassword.visible;caption:"Show Password";checked:root.reveal;onTriggered:root.reveal=!root.reveal}
     NetworkHashText {width:parent.width;visible:root.otherDraftDirty||root.confirmed||root.dirty;text:root.otherDraftDirty?"Save other profile changes first.":root.confirmed?(root.macsecModeChanged?"Confirm replacing this MACsec PSK with EAP.":root.wanted?"Confirm replacement of this Wi-Fi profile's current security.":"Confirm removing 802.1X security from this exact profile."):root.notice||"Security changes apply only when explicitly saved. No existing password is displayed.";font.pixelSize:10;color:root.confirmed?Colors.yellow:Colors.cyan;wrapMode:Text.Wrap}
-    ModeButton {objectName:"networkEnterpriseSave";width:parent.width;height:30;textOnly:true;bordered:true;visible:root.supported;labelText:root.confirmed?"CONFIRM SECURITY CHANGE":root.wifiOuter?"SAVE WI-FI SECURITY":"SAVE 802.1X SECURITY";interactive:root.request()!==null;opacity:interactive?1:.45;onTriggered:root.save()}
+    ModeButton {objectName:"networkEnterpriseSave";width:parent.width;height:30;textOnly:true;bordered:true;visible:root.supported&&!root.creating;labelText:root.confirmed?"CONFIRM SECURITY CHANGE":root.wifiOuter?"SAVE WI-FI SECURITY":"SAVE 802.1X SECURITY";interactive:root.request()!==null;opacity:interactive?1:.45;onTriggered:root.save()}
     ModeButton {objectName:"networkEnterpriseDiscard";width:parent.width;height:27;textOnly:true;bordered:true;visible:root.dirty;labelText:"DISCARD SECURITY DRAFT";interactive:!root.owner.busy;onTriggered:{if(root.macsecModeChanged)root.cancelMacsecMode();else root.reset();}}
     component Toggle:StarCheckModeButton {
         property string caption:""

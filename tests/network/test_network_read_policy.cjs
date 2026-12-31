@@ -166,3 +166,17 @@ test("native carrier and per-adapter Bluetooth identity are retained",()=>{
   assert.equal(policy.bluetoothAdapterFor([a,b],rows[1]),b);
   assert.equal(policy.bluetoothAdapterFor([a],rows[1]),null);
 });
+
+test("profile review matches exact typed UUID/adapter identity; plain information never includes secrets",()=>{
+ const a={id:"one",path:"/one",version:"1",owner:":1.2",type:"wifi",ssid:"same",name:"one",active:false},b={...a,id:"two",path:"/two",name:"two"},bt={id:"bt",type:"bluetooth",link:{deviceAddress:"AA:BB:CC:DD:EE:FF"}};
+ const rows=[a,b,bt];assert.equal(policy.profileContextMatches(rows,"wifi",{ids:["two"]})[0],b);
+ assert.equal(policy.profileContextMatches(rows,"wifi",{ids:["missing"],title:"same"}).length,0);
+ assert.equal(policy.profileContextMatches(rows,"bluetooth",{address:"aa:bb:cc:dd:ee:ff"})[0],bt);
+ assert.equal(policy.profileContextMatches(rows,"wifi",{address:"AA:BB:CC:DD:EE:FF"}).length,0);
+ assert.equal(policy.exactProfileReceipt(b,{...b}),true);
+ assert.equal(policy.exactProfileReceipt(b,{...b,version:"2"}),false);
+ assert.equal(policy.exactProfileReceipt(b,{...b,path:"/one"}),false);
+ assert.equal(policy.exactProfileReceipt(b,{...b,owner:":1.3"}),false);
+ const n={name:"nearby",signalStrength:.42,known:true,connected:true,password:"not-in-details",device:{name:"fixture0"}};
+ const detail=JSON.stringify(policy.observationInfo("wifi",n,n,null,n,300));assert.ok(detail.includes("42%"));assert.ok(detail.includes("300 Mb/s"));assert.ok(!detail.includes("not-in-details"));
+});

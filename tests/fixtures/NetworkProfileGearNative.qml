@@ -51,12 +51,13 @@ ShellRoot{
     function option(comboName,i){const c=get(comboName);if(!c)return null;const name=comboName+"Option_"+i;return find(c.popup?.contentItem,name)??find(c.popup?.contentItem?.contentItem,name)??get(name)}
     function click(i){return !!i&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0)}
     function reveal(i){const sc=get("networkProfileEditor");if(!sc||!i)return false;const pos=i.mapToItem(sc.contentItem,0,0);sc.contentY=Math.max(0,Math.min(sc.contentHeight-sc.height,pos.y-sc.height/2));return true}
+    function tabsFit(){const strip=get("networkProfileModeStrip"),tabs=["general","link","security","dcb","proxy","ipv4","ipv6"].map(id=>get("networkProfileTab_"+id));return !!strip&&tabs.every(t=>t&&t.visible&&t.width>=23&&t.height>=26&&t.y===tabs[0].y&&t.x>=0&&t.x+t.width<=strip.width+0.1&&t.documentLabelItem.contentWidth<=t.width-2)&&tabs[5].labelText==="IPv4"&&tabs[6].labelText==="IPv6";}
     function fail(msg){console.error("NETWORK_PROFILE_GEAR_FAIL",stage,msg);Qt.exit(1)}
     Timer{interval:180;repeat:true;running:true;onTriggered:{
         if(++h.ticks>120){h.fail("timeout");return}
         const tab=id=>h.get("networkProfileTab_"+id);
         if(h.stage===0){const g=h.get("networkDeviceGear_0");if(!g)return;if(!g.interactive||!h.click(g)){h.fail("exact row gear pointer");return}h.stage++;return;}
-        if(h.stage===1){const name=h.get("networkProfileName");if(!name)return;if(name.text!=="Exact profile"||!tab("general")?.selected||!h.click(h.get("networkProfileAutoconnect"))){h.fail("exact UUID not same SSID and actual general tab");return}h.reveal(h.get("networkPriorityUp"));h.stage++;return;}
+        if(h.stage===1){const name=h.get("networkProfileName");if(!name)return;if(name.text!=="Exact profile"||!h.tabsFit()||!tab("general")?.selected||!h.click(h.get("networkProfileAutoconnect"))){h.fail("exact UUID not same SSID and actual general tab");return}h.reveal(h.get("networkPriorityUp"));h.stage++;return;}
         if(h.stage===2){if(!h.click(h.get("networkPriorityUp"))){h.fail("priority plus");return}h.reveal(h.get("networkProfileAllUsers"));h.stage++;return;}
         if(h.stage===3){if(!h.click(h.get("networkProfileAllUsers"))){h.fail("all users");return}h.reveal(h.get("networkProfileAutoVpn"));h.stage++;return;}
         if(h.stage===4){if(!h.click(h.get("networkProfileAutoVpn"))){h.fail("VPN toggle");return}h.reveal(h.get("networkProfileVpnCombo"));h.stage++;return;}
@@ -73,6 +74,7 @@ ShellRoot{
         if(h.stage===15){if(!tab("proxy")?.selected||!h.click(h.get("networkProfilesBack"))||window.savedProfilesMode){h.fail("back to source list");return}if(!h.click(h.get("networkMode_ethernet"))){h.fail("Ethernet mode");return}h.stage++;return;}
         if(h.stage===16){const g=h.get("networkDeviceGear_0");if(!g)return;if(!h.click(g)){h.fail("wired gear");return}h.stage++;return;}
         if(h.stage===17){if(!h.get("networkProfileName"))return;if(h.get("networkProfileName").text!=="Exact wired"||!h.click(tab("dcb"))){h.fail("exact wired profile and DCB tab");return}h.stage++;return;}
-        if(h.stage===18){if(!tab("dcb").selected){h.fail("DCB selection");return}console.info("NETWORK_PROFILE_GEAR_PASS");Qt.quit();}
+        if(h.stage===18){if(!tab("dcb").selected||!h.tabsFit()||!window.requestChassisLevel("expanded")){h.fail("DCB selection and compact single row");return}h.stage++;return;}
+        if(h.stage===19){if(window.width!==window.implicitWidth)return;if(!h.tabsFit()||!h.click(tab("ipv6"))||!tab("ipv6").selected){h.fail("expanded seven tabs single row and actual IPv6 pointer");return}console.info("NETWORK_PROFILE_GEAR_PASS");Qt.quit();}
     }}
 }

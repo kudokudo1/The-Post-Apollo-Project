@@ -4,6 +4,9 @@ on:
     paths:
       - 'services/notifications/Weather*'
       - 'components/WeatherNotificationDeck.qml'
+      - 'components/WeatherReportText.qml'
+      - 'components/TextHashInkMask.qml'
+      - 'components/TimeHashText.qml'
       - 'components/qmldir'
       - 'modules/Notifications.qml'
       - 'widgets/notifications/NotificationsHubW.qml'
@@ -56,3 +59,7 @@ jobs:
           env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 65s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/native.log"
           grep -q WEATHER_DECK_PASS "$work/native.log"
           python3 tests/notifications/assert_weather_deck_pixels.py "$work/out"
+          mkdir -p "$work/rhi-home" "$work/rhi-data" "$work/rhi-config" "$work/rhi-cache" "$work/rhi-out"
+          env HOME="$work/rhi-home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/rhi-data" XDG_CONFIG_HOME="$work/rhi-config" XDG_CACHE_HOME="$work/rhi-cache" PA_MANIFEST_OUT="$work/rhi-out" QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 80s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/rhi.log"
+          grep -q WEATHER_DECK_PASS "$work/rhi.log"
+          python3 tests/notifications/assert_weather_deck_pixels.py "$work/rhi-out" --rhi

@@ -84,7 +84,7 @@ Item {
                 id:currentGroup;objectName:"weatherNotificationCurrentGroup"
                 anchors.left:parent.left;anchors.top:parent.top;anchors.bottom:parent.bottom
                 width:(parent.width-12)/2
-                GohuText{id:currentHeading;objectName:"weatherNotificationCurrentHeading";width:parent.width;horizontalAlignment:Text.AlignHCenter;text:"CURRENT CONDITIONS";font.pixelSize:root.compact?13:14;color:Colors.cyan;elide:Text.ElideRight}
+                WeatherReportText{id:currentHeading;objectName:"weatherNotificationCurrentHeading";width:parent.width;horizontalAlignment:Text.AlignHCenter;text:"CURRENT CONDITIONS";font.pixelSize:root.compact?13:14;color:Colors.cyan;elide:Text.ElideRight}
                 Item{
                     id:currentPair;objectName:"weatherNotificationTemperaturePair"
                     anchors.top:currentHeading.bottom;anchors.topMargin:2;width:parent.width;height:root.temperaturePairHeight
@@ -101,12 +101,12 @@ Item {
                             mode:root.conditionMode;weatherKind:Cycle.nightKind(root.conditionState)
                             solar:root.cycle?.solar??"unknown";moonPhase:root.cycle?.moonPhase??"unknown";ink:root.conditionInk
                         }
-                        Text{
+                        WeatherReportText{
                             anchors.centerIn:parent;visible:!art.available&&root.conditionMode==="weather";text:root.conditionState.icon
                             font.pixelSize:Math.max(28,conditionIcon.width*.8);color:root.conditionInk
                         }
                     }
-                    GohuText{
+                    WeatherReportText{
                         id:currentTemp;objectName:"weatherNotificationTemperature"
                         anchors.left:conditionIcon.right;anchors.leftMargin:3
                         anchors.verticalCenter:parent.verticalCenter;anchors.verticalCenterOffset:8
@@ -114,7 +114,7 @@ Item {
                         textFormat:Text.StyledText;text:root.weather?root.readingMarkup(root.snapshot.temperatureF,0,"°F"):""
                         font.pixelSize:root.compact?32:36;color:Colors.orange
                     }
-                    GohuText{
+                    WeatherReportText{
                         objectName:"weatherNotificationConditionText"
                         anchors.left:currentTemp.left;anchors.right:parent.right
                         anchors.bottom:currentTemp.top;anchors.bottomMargin:1
@@ -127,12 +127,12 @@ Item {
                 id:feelsGroup;objectName:"weatherNotificationFeelsLikeGroup"
                 anchors.right:parent.right;anchors.top:parent.top;anchors.bottom:parent.bottom
                 width:currentGroup.width
-                GohuText{objectName:"weatherNotificationFeelsHeading";width:parent.width;horizontalAlignment:Text.AlignHCenter;text:"FEELS LIKE";font.pixelSize:root.compact?13:14;color:Colors.cyan}
+                WeatherReportText{objectName:"weatherNotificationFeelsHeading";width:parent.width;horizontalAlignment:Text.AlignHCenter;text:"FEELS LIKE";font.pixelSize:root.compact?13:14;color:Colors.cyan}
                 Item{
                     objectName:"weatherNotificationFeelsLikePair"
                     anchors.top:parent.top;anchors.topMargin:currentHeading.implicitHeight+2
                     width:parent.width;height:root.temperaturePairHeight
-                    GohuText{
+                    WeatherReportText{
                         id:feelsTemp;objectName:"weatherNotificationFeelsLike"
                         x:Math.max(0,(parent.width-width-thermometer.width)/2)
                         anchors.verticalCenter:parent.verticalCenter;anchors.verticalCenterOffset:8
@@ -150,7 +150,7 @@ Item {
         Column{
             objectName:"weatherNotificationDetailGroup"
             visible:root.weather;width:parent.width;spacing:3
-            GohuText{
+            WeatherReportText{
                 objectName:"weatherNotificationHumidity";x:directionArrow.visible?directionArrow.width+4:0;width:parent.width-x
                 documentSelectionValue:root.weather?"HUMIDITY "+root.readingText(root.snapshot.humidity,0,"%"):""
                 textFormat:Text.StyledText;text:root.weather?"<font color='"+Colors.blue+"'>HUMIDITY</font> "+root.readingMarkup(root.snapshot.humidity,0,"%"):""
@@ -165,7 +165,7 @@ Item {
             }
             Row{
                 width:parent.width;spacing:4
-                GohuText{
+                WeatherReportText{
                     id:directionArrow;objectName:"weatherNotificationWindArrow";visible:root.windBearing!==null
                     text:"↑";font.pixelSize:root.detailSize+2;color:root.aqiInk
                     rotation:visible?root.windBearing:0;anchors.verticalCenter:parent.verticalCenter
@@ -174,13 +174,12 @@ Item {
                 Row{
                     objectName:"weatherNotificationWindReadout";spacing:3
                     Accessible.name:root.weather?"WIND "+root.snapshot.direction+" "+root.readingText(root.snapshot.wind,0," mph"):""
-                    SoulPopupText{
+                    WeatherReportText{
                         id:windWord;objectName:"weatherNotificationWindWord"
                         text:"WIND";font.pixelSize:root.detailSize;color:Colors.green
                         glowColor:Colors.omnitrix;glowEnabled:root.weather
-                        layer.enabled:glowEnabled&&visible&&width>0&&height>0&&GraphicsInfo.api!==GraphicsInfo.Software
                     }
-                    GohuText{
+                    WeatherReportText{
                         objectName:"weatherNotificationWind"
                         documentSelectionValue:root.weather?root.snapshot.direction+" "+root.readingText(root.snapshot.wind,0," mph"):""
                         textFormat:Text.StyledText;text:root.weather?root.telemetryText(root.snapshot.direction+" ")+root.readingMarkup(root.snapshot.wind,0," mph"):""
@@ -199,7 +198,7 @@ Item {
                     id:aqiBadge;objectName:"weatherNotificationAqiBadge"
                     width:root.hasGasReadings?Math.min(parent.width,currentGroup.width):parent.width
                     height:aqiHeading.implicitHeight+2+root.iconSize
-                    GohuText{
+                    WeatherReportText{
                         id:aqiHeading;objectName:"weatherNotificationAqiHeading"
                         width:parent.width;text:"US AQI";horizontalAlignment:Text.AlignHCenter
                         font.pixelSize:root.compact?13:14;color:Colors.cyan
@@ -213,7 +212,7 @@ Item {
                             x:Math.max(0,(parent.width-width-3-aqiNumber.width)/2)
                             source:Qt.resolvedUrl("../BUILD/assets/weather/w1-candidates/wind.svg");sourceSize:Qt.size(144,128);fillMode:Image.PreserveAspectFit;asynchronous:true
                         }
-                        GohuText{
+                        WeatherReportText{
                             id:aqiNumber;objectName:"weatherNotificationAqi"
                             anchors.left:wind.right;anchors.leftMargin:3;anchors.verticalCenter:parent.verticalCenter
                             text:root.valid?root.readingText(root.snapshot.aqi,0,""):"";font.pixelSize:root.compact?32:36
@@ -221,21 +220,23 @@ Item {
                         }
                     }
                 }
-                GohuText{objectName:"weatherNotificationAqiStatus";width:aqiBadge.width;text:root.valid?(root.snapshot.aqi===null?"AIR QUALITY UNAVAILABLE":root.snapshot.aqiLabel||"AIR QUALITY OBSERVED"):"";font.pixelSize:root.detailSize;color:root.aqiInk;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight}
-                GohuText{
+                WeatherReportText{objectName:"weatherNotificationAqiStatus";width:aqiBadge.width;text:root.valid?(root.snapshot.aqi===null?"AIR QUALITY UNAVAILABLE":root.snapshot.aqiLabel||"AIR QUALITY OBSERVED"):"";font.pixelSize:root.detailSize;color:root.aqiInk;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight}
+                WeatherReportText{
                     objectName:"weatherNotificationPM25";width:parent.width;visible:root.weather
                     documentSelectionValue:root.weather?root.pollutantReading("PM2.5",root.snapshot.pm25):""
                     textFormat:Text.StyledText;text:root.weather?root.pollutantMarkup("PM2.5",root.snapshot.pm25):""
+                    glowText:haloMarkup(text.replace(root.concentrationUnitMarkup(),""))+((root.snapshot?.pm25===null||root.snapshot?.pm25===undefined)?"":haloMarkup(root.concentrationUnitMarkup(),Colors.omnitrix))
                     font.pixelSize:root.detailSize;fontSizeMode:root.hasGasReadings?Text.Fit:Text.FixedSize;minimumPixelSize:12;color:Colors.cyan;elide:Text.ElideRight
                 }
-                GohuText{
+                WeatherReportText{
                     objectName:"weatherNotificationPM10";width:parent.width;visible:root.weather
                     documentSelectionValue:root.weather?root.pollutantReading("PM10",root.snapshot.pm10):""
                     textFormat:Text.StyledText;text:root.weather?root.pollutantMarkup("PM10",root.snapshot.pm10):""
+                    glowText:haloMarkup(text.replace(root.concentrationUnitMarkup(),""))+((root.snapshot?.pm10===null||root.snapshot?.pm10===undefined)?"":haloMarkup(root.concentrationUnitMarkup(),Colors.omnitrix))
                     font.pixelSize:root.detailSize;fontSizeMode:root.hasGasReadings?Text.Fit:Text.FixedSize;minimumPixelSize:12;color:Colors.cyan;elide:Text.ElideRight
                 }
-                GohuText{width:parent.width;visible:root.weather;documentSelectionValue:"AQI LAST AVAILABLE // SEPARATE OBSERVATION";textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:root.compact?10:11;color:Colors.cyan;wrapMode:Text.WordWrap}
-                GohuText{width:parent.width;visible:root.valid&&!root.weather;text:"REVIEW WEATHER STATION FOR DETAILS";font.pixelSize:root.detailSize;color:Colors.cyan;elide:Text.ElideRight}
+                WeatherReportText{width:parent.width;visible:root.weather;documentSelectionValue:"AQI LAST AVAILABLE // SEPARATE OBSERVATION";textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:root.compact?10:11;color:Colors.cyan;wrapMode:Text.WordWrap}
+                WeatherReportText{width:parent.width;visible:root.valid&&!root.weather;text:"REVIEW WEATHER STATION FOR DETAILS";font.pixelSize:root.detailSize;color:Colors.cyan;elide:Text.ElideRight}
             }
             // Existing current gas concentrations, not another condition icon.
             // A shared unit applies to all four measured rows; unknowns are --.
@@ -244,13 +245,14 @@ Item {
                 visible:root.hasGasReadings
                 x:feelsGroup.x+(feelsGroup.width-width)/2;anchors.verticalCenter:parent.verticalCenter
                 width:Math.max(90,Math.min(root.compact?118:140,parent.width*.34));spacing:2
-                GohuText{
+                WeatherReportText{
                     width:parent.width;documentSelectionValue:"µg/m³";textFormat:Text.StyledText;text:root.concentrationUnitMarkup()
+                    glowText:haloMarkup(text,Colors.omnitrix)
                     font.pixelSize:root.compact?12:13;color:Colors.cyan
                 }
                 Repeater{
                     model:root.gases
-                    GohuText{
+                    WeatherReportText{
                         required property var modelData;required property int index
                         objectName:"weatherNotificationGas_"+index;width:gasColumn.width
                         documentSelectionValue:modelData.name+" "+root.readingText(modelData.value,1,"")
@@ -264,7 +266,7 @@ Item {
             objectName:"weatherNotificationForecastStrip"
             visible:root.forecasts.length>0;width:parent.width;spacing:2
             Rectangle{width:parent.width;height:1;color:Colors.cyan;opacity:.38}
-            GohuText{width:parent.width;documentSelectionValue:"STATION FORECAST // LOCAL TIME";textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:root.compact?12:14;color:Colors.cyan}
+            WeatherReportText{width:parent.width;documentSelectionValue:"STATION FORECAST // LOCAL TIME";textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:root.compact?12:14;color:Colors.cyan}
             Row{
                 width:parent.width;spacing:3
                 Repeater{
@@ -285,15 +287,15 @@ Item {
                         readonly property string artworkMode:Cycle.artworkFor(forecastState,cycle)
                         Column{
                             anchors.fill:parent;anchors.margins:3;spacing:root.hasForecastAqi?0:1
-                            GohuText{objectName:"weatherForecastDate_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:WeatherData.forecastDateLabel(modelData.date);textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue,"",true);font.pixelSize:11;color:Colors.cyan;elide:Text.ElideRight}
-                            GohuText{objectName:"weatherForecastTime_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:WeatherData.hourLabel(modelData.time,root.use24Hour);textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:11;fontSizeMode:Text.Fit;minimumPixelSize:8;color:Colors.cyan;elide:Text.ElideRight}
+                            WeatherReportText{objectName:"weatherForecastDate_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:WeatherData.forecastDateLabel(modelData.date);textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue,"",true);font.pixelSize:11;color:Colors.cyan;elide:Text.ElideRight}
+                            WeatherReportText{objectName:"weatherForecastTime_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:WeatherData.hourLabel(modelData.time,root.use24Hour);textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:11;fontSizeMode:Text.Fit;minimumPixelSize:8;color:Colors.cyan;elide:Text.ElideRight}
                             Item{
                                 anchors.horizontalCenter:parent.horizontalCenter;width:Math.min(36,parent.width-2);height:width
                                 WeatherCandidateArtwork{id:forecastArt;objectName:"weatherForecastCondition_"+index;anchors.fill:parent;conditionState:forecastCard.forecastState;reading:modelData;cycle:forecastCard.cycle;legacyMode:forecastCard.artworkMode}
                                 WeatherCelestialGlyph{anchors.fill:parent;visible:!forecastArt.available&&forecastCard.artworkMode!=="weather";mode:forecastCard.artworkMode;weatherKind:Cycle.nightKind(forecastCard.forecastState);solar:modelData.solar;moonPhase:modelData.moonPhase;ink:Colors.white}
-                                GohuText{anchors.centerIn:parent;visible:!forecastArt.available&&forecastCard.artworkMode==="weather";text:forecastCard.forecastState.icon;color:Colors.white;font.pixelSize:20}
+                                WeatherReportText{anchors.centerIn:parent;visible:!forecastArt.available&&forecastCard.artworkMode==="weather";text:forecastCard.forecastState.icon;color:Colors.white;font.pixelSize:20}
                             }
-                            GohuText{objectName:"weatherForecastTemperature_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:root.readingText(modelData.temperatureF,0,"°F");textFormat:Text.StyledText;text:root.readingMarkup(modelData.temperatureF,0,"°F");font.pixelSize:16;color:Colors.orange}
+                            WeatherReportText{objectName:"weatherForecastTemperature_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:root.readingText(modelData.temperatureF,0,"°F");textFormat:Text.StyledText;text:root.readingMarkup(modelData.temperatureF,0,"°F");font.pixelSize:16;color:Colors.orange}
                             Item{
                                 width:parent.width;height:root.hasForecastRainChance?11:0
                                 visible:root.hasForecastRainChance
@@ -318,7 +320,7 @@ Item {
                                     Accessible.name:visible?"Humidity "+root.readingText(modelData.humidity,0,"%"):""
                                 }
                             }
-                            GohuText{
+                            WeatherReportText{
                                 objectName:"weatherForecastAqi_"+index;width:parent.width;visible:modelData.aqi!==null&&modelData.aqi!==undefined
                                 horizontalAlignment:Text.AlignHCenter;text:visible?"AQI "+root.readingText(modelData.aqi,0,""):""
                                 font.pixelSize:10;color:root.aqiStatusInk(modelData.aqi);elide:Text.ElideRight
@@ -329,11 +331,11 @@ Item {
                 }
             }
         }
-        GohuText{
+        WeatherReportText{
             objectName:"weatherNotificationForecastUnavailable";width:parent.width;visible:root.weather&&!root.forecasts.length
             text:"STATION FORECAST NOT CAPTURED";font.pixelSize:root.compact?10:11;color:Colors.cyan
         }
-        GohuText{
+        WeatherReportText{
             objectName:"weatherNotificationObservationMetadata";width:parent.width;visible:root.weather
             documentSelectionValue:root.weather?"OBSERVED "+LocalTime.observedUtcLabel(root.snapshot.observedAt,root.use24Hour)+" // WEATHER OBSERVATION":""
             textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue,"",true)

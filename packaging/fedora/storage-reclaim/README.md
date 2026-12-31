@@ -25,13 +25,21 @@ The separate hosted KVM job boots a pinned official Fedora Silverblue 44
 ISO with networking disabled, stages the exact SHA-matched unsigned
 local RPM in a fresh disposable Atomic deployment, reboots, verifies
 root ownership and loaded one-shot policy under enforcing SELinux, then
-attaches and formats only a separate fresh 8 GiB virtual drive bearing
-the test serial. It tests the installed helper against the real Btrfs
+powers down the verified pending deployment, boots on the explicit original
+disk with a separate fresh 8 GiB virtual drive bearing the test serial,
+and formats only that fresh drive. The final rollback boot runs without
+the data fixture attached. It tests the installed helper against the real Btrfs
 kernel, refuses stale/unauthorized/read-only/unmounted targets, compares
 independent physical allocation receipts and retained file checksums, and
 rolls back the local RPM across another boot. A kernel no-op (no empty
 groups) is reported as such, never as recovered space. The guest has no
-production release key or root trust enrollment. Direct authorized-root
+production release key or root trust enrollment. Each boot has independent
+kernel/systemd and qualification serial channels, a pre-operation entry
+witness, an early no-entry watchdog, QEMU stderr and QMP screenshot/status
+diagnostics preserved outside VM cleanup as hosted artifacts. The first
+qualification attempt had an empty guest log after a successful installer;
+the improved witness distinguishes a boot failure from an entered test
+failure, and does not extend the original silent timeout. Direct authorized-root
 kernel execution and unauthenticated Polkit refusal in the disposable
 guest do not prove successful interactive desktop authentication.
 

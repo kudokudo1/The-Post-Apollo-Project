@@ -2,7 +2,10 @@
 # Runs only inside a fresh networkless GitHub-hosted Fedora KVM guest.
 set -Eeuo pipefail
 export LC_ALL=C
-exec >/dev/ttyS0 2>&1
+# ttyS0 remains the independent kernel/systemd console. This device is
+# attached by the disposable host runner before each installed guest boot.
+exec >/dev/ttyS1 2>&1
+echo "STORAGE_VM_GUEST_SCRIPT_ENTRY // shell entered"
 stage=/var/lib/postapollo-storage-ci-stage
 store=/var/lib/postapollo-storage-ci-assets
 marker=/etc/postapollo-storage-ci-only
@@ -74,7 +77,9 @@ PY
       echo layer_pending >"$stage"
       echo "STORAGE_VM_PASS // REAL_PENDING_ATOMIC_LOCAL_RPM"
       sync
-      systemctl reboot --no-block
+      # The host verifies this receipt and powers the same installed disk
+      # up again with the fresh data image attached only for the next phase.
+      systemctl poweroff --no-block
       exit 0
     fi
     if [[ -s /run/pa-storage-worker-result && "$(cat /run/pa-storage-worker-result)" != 0 ]]; then
@@ -170,7 +175,10 @@ print("STORAGE_VM_PASS // "+("REAL_EMPTY_GROUPS_RECLAIMED" if r["completedGroups
   nochange stale-target "$helper" reclaim-empty-data "$fixture" "$fsid" "$mid"
   echo "STORAGE_VM_PASS // READ_ONLY_AND_UNMOUNTED_TARGET_REFUSED"
   echo rollback_pending >"$stage"
-  rpm-ostree rollback --reboot || fail "ROLLBACK_REFUSED"
+  rpm-ostree rollback || fail "ROLLBACK_REFUSED"
+  echo "STORAGE_VM_PASS // ROLLBACK_STAGED"
+  sync
+  systemctl poweroff --no-block
   ;;
 rollback_pending)
   [[ "$(cat /proc/sys/kernel/random/boot_id)" != "$(cat "$store/layer-boot")" ]] || fail "ROLLBACK_NOT_REBOOTED"

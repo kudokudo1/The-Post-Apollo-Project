@@ -142,6 +142,8 @@ PanelWindow {
         }
     }
 
+    BurnReceiptLayer{id:notificationBurnReceiptLayer;objectName:"notificationBurnReceiptLayer";parent:root.contentItem;anchors.fill:parent;visible:root.menuOpen;z:1000}
+
     // ===== QUICK CONFIG =========================================
     // Keep the native hub right-anchored and full height; only its width
     // is tuned. The first three notches retain the old widths and default.
@@ -3877,9 +3879,10 @@ PanelWindow {
                                     Accessible.name: "Delete stored notification"
                                     burnTargetKey:JSON.stringify([notificationEntry.notificationId,notificationEntry.eventRevision])
                                     onBurnCommitRequested:(key,token)=>{
-                                        const exact=JSON.parse(key);
+                                        const exact=JSON.parse(key), presentation=notificationBurnReceiptLayer.capture(notificationBurn);
                                         const ok=root.dismissNotification(exact[0],exact[1]);
                                         notificationBurn.finishBurn(key,token,ok,ok?"":"NOTIFICATION CHANGED // RECHECK");
+                                        if(ok)notificationBurnReceiptLayer.showReceipt(presentation);
                                     }
                                 }
                             }

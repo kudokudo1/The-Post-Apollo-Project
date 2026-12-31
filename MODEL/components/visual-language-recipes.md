@@ -82,6 +82,24 @@ interaction colors. Normal-face selectors and explicitly specialized
 recipes keep their own contracts. This changes presentation defaults,
 not action authority, click signals, or execution.
 
+## Burn // deliberate feedback and exact owner receipt
+
+Ordinary Burn uses a first deliberate left click to arm the exact eligible
+target and a separate second left click to commit. A single right click uses
+the same exact preflight and commits immediately only where the owner admits
+it; legacy or separately protected targets do not acquire shortcut authority.
+Arming is not a deletion receipt. The existing multi-color flame and rear rim
+rise visibly over 720 ms; reduced-motion uses the stationary state.
+
+After the commit, the existing Ash and load-face visual clocks run at half
+speed. The actual owner runs immediately and only its verified result may
+show success. A confirmed success retains its non-actionable visual for
+about 3.7 seconds, even if the source row has already disappeared; a detached
+receipt visual contains only geometry and may not activate another row.
+The underlying owner record, revision, outcome and actual progress are never
+delayed, invented or replaced by the presentation. Reduced-motion shortens
+the stationary completion cue. Close or cancellation never fabricates a burn.
+
 ## Shared button content illumination // operator decision 2026-11-26
 
 Modules define the upper reference energy and remain untouched. Their

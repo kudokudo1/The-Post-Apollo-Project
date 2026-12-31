@@ -26,6 +26,7 @@ Item {
     function finishPendingBurn(ok,reason){
         const receipt=pendingBurn;pendingBurn=null;
         if(receipt&&receipt.button)receipt.button.finishBurn(receipt.key,receipt.token,ok,reason);
+        if(receipt&&ok)burnReceiptLayer.showReceipt(receipt.presentation);
         if(receipt&&!ok)feedback=reason;
     }
     property string pendingWriteKind: ""
@@ -274,7 +275,7 @@ Item {
             return false;
         const current=entries.find(row=>String(row.id)===String(task.id));
         if(!current||taskBurnKey(current)!==key)return false;
-        pendingBurn={button:button,key:key,token:token,id:String(task.id)};
+        pendingBurn={button:button,key:key,token:token,id:String(task.id),presentation:burnReceiptLayer.capture(button)};
         if (ticketUiEnabled) {
             if (!requestSaveTicket("remove","removeTask",
                     {id:task.id,confirmed:true},
@@ -632,6 +633,8 @@ Item {
             }
         }
     }
+
+    BurnReceiptLayer{id:burnReceiptLayer;objectName:"hubBurnReceiptLayer";anchors.fill:parent;z:100}
 
     // Shared neon scrollbar belongs to the task-list viewport, not the
     // editor/header. It is mounted next to the ListView so row clipping and

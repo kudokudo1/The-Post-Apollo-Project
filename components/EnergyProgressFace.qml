@@ -21,6 +21,10 @@ Item {
     property real progress: 0
     property string caption: ""
     property bool reducedMotion: false
+    // Optional visual time scale only; actual measured/timed owner progress
+    // and phase remain unchanged. The established default is real time.
+    property real visualPlaybackRate:1
+    readonly property real effectivePlaybackRate:Math.max(.25,Math.min(2,Number.isFinite(visualPlaybackRate)?visualPlaybackRate:1))
     // Opt-in suspension when the owner has no fresh process evidence.
     // Preserve elapsed visual position; a quiet child is not a failed child.
     property bool activityMotionEnabled: true
@@ -85,7 +89,7 @@ Item {
     onPhaseChanged: if (initialized) beginPhase()
     onVisibleChanged: {
         if (initialized && visible) {
-            if (animationActive) elapsed = Math.max(0, (Date.now()-startedAt)/1000);
+            if (animationActive) elapsed = Math.max(0, (Date.now()-startedAt)/1000*effectivePlaybackRate);
             speedLevel=0;
             flameSpeed=0;
             speedFraction=displayedFraction;
@@ -108,9 +112,10 @@ Item {
         } else lastFraction=next;
     }
     onActivityMotionEnabledChanged: if (initialized) {
-        if (activityMotionEnabled) startedAt = Date.now() - elapsed * 1000;
+        if (activityMotionEnabled) startedAt = Date.now() - elapsed * 1000/effectivePlaybackRate;
         surface.requestPaint();
     }
+    onEffectivePlaybackRateChanged:if(initialized)startedAt=Date.now()-elapsed*1000/effectivePlaybackRate
     onReducedMotionChanged: if (initialized && variant==="flamethrower") {
         flameSpeed=0;
         speedFraction=displayedFraction;
@@ -129,7 +134,7 @@ Item {
         repeat: true
         running: root.animationActive
         onTriggered: {
-            root.elapsed = Math.max(0, (Date.now()-root.startedAt)/1000);
+            root.elapsed = Math.max(0, (Date.now()-root.startedAt)/1000*root.effectivePlaybackRate);
             if (root.phase === "running") {
                 const next=Motion.frame(root.phase, root.progressMode, root.progress,
                     root.elapsed, root.finishFrom, root.reducedMotion, root.variant).fraction;

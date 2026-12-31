@@ -1010,7 +1010,7 @@ PanelWindow {
     property var networkVisibleRows:[]
     property var networkBurnPending:null
     property var networkBurnButton:null
-    Timer{id:networkBurnRetire;interval:2200;repeat:false;onTriggered:{trashLauncher.networkVisibleRows=networkBin.trashedProfiles;trashLauncher.networkBurnPending=null;trashLauncher.networkBurnButton=null;}}
+    Timer{id:networkBurnRetire;interval:(trashLauncher.networkBurnButton?.successPresentationMs??220)+40;repeat:false;onTriggered:{trashLauncher.networkVisibleRows=networkBin.trashedProfiles;trashLauncher.networkBurnPending=null;trashLauncher.networkBurnButton=null;}}
     property string networkOutcome:""
     property bool networkLoaded:false
     function refreshNetworkTrash(){

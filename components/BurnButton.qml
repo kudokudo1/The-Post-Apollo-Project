@@ -30,6 +30,12 @@ ActionButton {
     readonly property bool burnArmedState: burnState === "armed"
     readonly property bool burnWorking: burnState === "working"
     readonly property bool burnTerminal: burnState === "success" || burnState === "failure"
+    readonly property int successPresentationMs: ash.presentationDurationMs
+    property real armLight:burnArmedState?1:0
+    Behavior on armLight {
+        enabled:!burn.reducedMotion
+        NumberAnimation{duration:burn.burnArmedState?720:240;easing.type:Easing.InOutCubic}
+    }
     signal burnArmed(string key)
     signal burnCommitRequested(string key, string token)
     QtObject {
@@ -43,8 +49,8 @@ ActionButton {
         property int serial:0
     }
     selected: !legacyOwnerConfirmation && burnArmedState
-    contentGlowSelectedOpacity: 1
-    softGlowSelectedOpacity: .86
+    contentGlowSelectedOpacity: legacyOwnerConfirmation?1:contentGlowHoverOpacity+(1-contentGlowHoverOpacity)*armLight
+    softGlowSelectedOpacity: legacyOwnerConfirmation?.86:softGlowHoverOpacity+(.86-softGlowHoverOpacity)*armLight
     selectedSoftGlowColor: Colors.red
     selectedBorderColor: Colors.red
     selectedFillColor: Colors.black
@@ -91,7 +97,7 @@ ActionButton {
     Keys.onEscapePressed:event=>{if(!legacyOwnerConfirmation&&burnArmedState){cancelBurn();event.accepted=true;}}
     Connections{target:burn;function onLeftClicked(){burn.activateBurn(false)}function onRightClicked(){burn.activateBurn(true)}}
     Timer{id:armTimer;interval:8000;onTriggered:if(burn.burnArmedState)burn.cancelBurn()}
-    Timer{id:resultTimer;interval:2200;onTriggered:if(burn.burnState==="success")burn.cancelBurn()}
+    Timer{id:resultTimer;interval:burn.successPresentationMs;onTriggered:if(burn.burnState==="success")burn.cancelBurn()}
     Timer{id:workTimer;interval:30000;onTriggered:if(burn.burnWorking)burn.finishBurn(lifecycle.key,lifecycle.token,false,"OUTCOME UNKNOWN // RECHECK TARGET")}
     // Preserve caller-owned two-step confirmation text (e.g. TASKS YES).
     property string confirmationLabel: ""
@@ -125,6 +131,7 @@ ActionButton {
         anchors.margins:1;height:Math.max(3,Math.min(5,parent.height/6))
         phase:burn.burnWorking?"running":burn.burnState==="success"?"success":burn.burnState==="failure"?"failure":"idle"
         progressMode:"indeterminate";variant:"default";caption:""
+        visualPlaybackRate:ash.playbackRate
         reducedMotion:burn.reducedMotion
         energyColor:Colors.orange;chassisColor:Colors.red
         visible:ash.visible
@@ -144,7 +151,7 @@ ActionButton {
             safeSource: glyph
             requestedVisible: burn.visible && !burn.showLabel && burn.contentGlowEnabled
                 && glyph.status === Image.Ready
-            stateOpacity: burn.burnArmedState ? 1 : burn.effectiveContentGlowOpacity
+            stateOpacity: burn.available&&burn.armLight>0?Math.max(burn.effectiveContentGlowOpacity,burn.contentGlowIdleOpacity+(1-burn.contentGlowIdleOpacity)*burn.armLight):burn.effectiveContentGlowOpacity
         }
         Image {
             id: glyph

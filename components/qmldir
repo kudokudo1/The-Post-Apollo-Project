@@ -164,6 +164,7 @@ NotificationAttachmentStack 1.0 NotificationAttachmentStack.qml
 
 BurnButton 1.0 BurnButton.qml
 BurnAshFeedback 1.0 BurnAshFeedback.qml
+BurnReceiptLayer 1.0 BurnReceiptLayer.qml
 
 NotificationSemanticIcon 1.0 NotificationSemanticIcon.qml
 NotificationGroupAvatar 1.0 NotificationGroupAvatar.qml

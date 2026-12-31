@@ -10,6 +10,7 @@ ShellRoot{
     property string dispatchedKey:""
     property string dispatchedToken:""
     property bool changeDuringArm:false
+    property real midEmberX:0
     property string outDir:Quickshell.env("PA_MANIFEST_OUT")
     TestEvent{id:pointer}
     Window{id:win;visible:true;width:220;height:180;color:"#171717"
@@ -32,14 +33,17 @@ ShellRoot{
             if(!h.check(burn.burnState==="idle"&&!ash.visible&&!bar.visible&&!burn.legacyOwnerConfirmation,"default two click idle"))return;
             console.info("BURN_TWO_RENDERER",stage.GraphicsInfo.api);h.capture("burn-two-idle",1);return}
         if(h.phase===1){
-            if(!h.check(h.click()&&burn.burnState==="armed"&&h.commits===0&&halo.stateOpacity===1&&burn.selected,"first deliberate click lights original multicolor flame"))return;
+            if(!h.check(h.click()&&burn.burnState==="armed"&&h.commits===0&&burn.armLight<.2&&halo.stateOpacity<1&&burn.selected,"first deliberate click lights original multicolor flame"))return;
             if(!h.check(h.click()&&burn.burnState==="armed"&&h.commits===0,"rapid second click cannot commit"))return;
-            h.capture("burn-two-armed",2);return}
+            h.capture("burn-two-armed-start",101);return}
+        if(h.phase===101){if(!h.check(burn.armLight>0.05&&burn.armLight<.99,"arm glow visibly ramping"))return;h.capture("burn-two-armed-mid",102);return}
+        if(h.phase===102){if(burn.armLight<.99)return;if(!h.check(halo.stateOpacity>.98,"arm reaches full icon/rim glow"))return;h.capture("burn-two-armed",2);return}
         if(h.phase===2){burn.burnTargetKey="owner:target:v2";if(!h.check(burn.burnState==="idle"&&h.commits===0,"target version change disarms"))return;
             if(!h.check(h.click()&&burn.burnState==="armed","new exact first click"))return;
             burn.forceActiveFocus();if(!h.check(pointer.keyClick(Qt.Key_Escape,Qt.NoModifier,0)&&burn.burnState==="idle"&&h.commits===0,"actual Escape no commit"))return;
-            if(!h.check(h.click()&&burn.burnState==="armed","re-arm"))return;h.phase++;return}
-        if(h.phase===3){if(!h.check(h.click()&&burn.burnWorking&&h.commits===1&&h.dispatchedKey==="owner:target:v2"&&ash.visible&&bar.visible,"second separately deliberate click emits exact owner request and pending Ash/bar"))return;h.phase++;return}
+            if(!h.check(h.click()&&burn.burnState==="armed","re-arm"))return;h.phase=20;return}
+        if(h.phase===20){h.phase=3;return}
+        if(h.phase===3){if(!h.check(h.click()&&burn.burnWorking&&h.commits===1&&h.dispatchedKey==="owner:target:v2"&&ash.visible&&bar.visible,"second separately deliberate click emits exact owner request and pending Ash/bar "+[burn.burnState,h.commits,h.dispatchedKey,ash.visible,bar.visible]))return;h.phase++;return}
         if(h.phase===4){
             if(!h.check(ash.elapsed>0&&ash.embers.length>0&&ash.embers.every(e=>e.x<0)&&!burn.finishBurn("wrong",h.dispatchedToken,true,"")&&burn.burnWorking&&h.click()&&h.commits===1,"upward canonical negative-x ember projection, stale receipt and duplicate click refused"))return;
             h.capture("burn-two-working",5);return}
@@ -48,7 +52,10 @@ ShellRoot{
         if(h.phase===7){
             if(!h.check(h.click()&&burn.burnWorking&&h.commits===2,"second actual owner request"))return;
             if(!h.check(burn.finishBurn(h.dispatchedKey,h.dispatchedToken,true,"")&&burn.burnState==="success","exact verified success"))return;
-            h.capture("burn-two-success",8);return}
+            h.capture("burn-two-success",80);return}
+        if(h.phase===80){if(!h.check(bar.visualPlaybackRate===ash.playbackRate&&bar.displayedFraction<1,"actual known-result load fill paced, not instant"))return;h.phase=81;return}
+        if(h.phase===81){if(ash.elapsed<.75)return;if(!h.check(burn.burnState==="success"&&ash.active&&burn.successPresentationMs>=3500,"actual verified success presentation retained and cooling"))return;h.midEmberX=ash.embers.reduce((sum,e)=>sum+e.x,0)/ash.embers.length;h.capture("burn-two-success-mid",82);return}
+        if(h.phase===82){if(ash.elapsed<1.12)return;if(!h.check(burn.burnState==="success"&&ash.active&&ash.embers.reduce((sum,e)=>sum+e.x,0)/ash.embers.length<h.midEmberX,"after >2 seconds real embers continue travelling upward"))return;h.capture("burn-two-success-late",8);return}
         if(h.phase===8){if(burn.burnState!=="idle")return;
             burn.reducedMotion=true;if(!h.check(h.click()&&burn.burnState==="armed","reduced-motion still arms"))return;h.phase++;return}
         if(h.phase===9){if(!h.check(h.click()&&burn.burnWorking&&h.commits===3&&ash.reducedMotion&&!ash.active&&bar.reducedMotion,"reduced motion refuses animation, still actual owner request"))return;

@@ -75,8 +75,8 @@ assert 'var levels = ["compact", "medium", "large", "fullscreen"]' in weather_si
 assert ': mode === "medium" ? 1200 : 1000' in weather_size
 assert ': mode === "medium" ? 850 : 700' in weather_size
 assert "readonly property int chassisTopInset: 9" in weather
-assert "        top: chassisTopInset" in weather
-assert "        right: chassisRightMargin" in weather
+assert "top: placement.custom?placement.top:chassisTopInset" in weather
+assert "right: placement.custom?Math.max(0,viewportWidth-implicitWidth-placement.left):chassisRightMargin" in weather
 # Physical connector collars reserve both exterior gutters. The frame width
 # must subtract the same gutters added to the surface, and its top and mask
 # remain independent of the extra horizontal space.

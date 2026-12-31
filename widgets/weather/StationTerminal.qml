@@ -18,6 +18,8 @@ Rectangle {
     property int stationHeight: 700
     property int stationRightMargin: 20
     property int stationBottomMargin: 90
+    property int stationMovedX:0
+    property int stationMovedY:0
     property int stationHeaderHeight: 62
     property int stationRailWidth: 160
 
@@ -415,10 +417,12 @@ Rectangle {
             swayOutputs, outputName,
             stationWidth, stationRightMargin, stationHeaderHeight,
             stationRailWidth, terminalBay.x, terminalBay.y,
-            terminalBay.width, terminalBay.height, topInset
+            terminalBay.width, terminalBay.height, topInset, stationMovedX, stationMovedY
         );
-        if (!box)
+        if (!box) {
+            if(revealAfterSync){revealAfterSync=false;terminalState="GEOMETRY UNAVAILABLE";fitStatus="Requested station bay is outside verified output";}
             return;
+        }
 
         const gx = box.x;
         const gy = box.y;

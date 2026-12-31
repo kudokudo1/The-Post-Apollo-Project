@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
+import "../widgets/WidgetPositionPolicy.js" as Position
 
 // The preview and the live workbench occupy the same compositor rectangle.
 PanelWindow {
@@ -11,6 +12,13 @@ PanelWindow {
     readonly property int standardHeight: 674 + managedHeaderHeight
     property int chassisSizeTick: 0
     property bool chassisResizeLocked: true
+    property var chassisPlacement:null
+    // Read-only cold-preview projection, not another placement writer.
+    function previewPlacement(requested){
+        if(!screen||!requested||requested.output!==screen.name)return null;
+        const target=Position.resolve({x:0,y:0,width:screen.width,height:screen.height},{width:implicitWidth,height:implicitHeight},requested);
+        return target.ok?{left:target.x,top:target.y}:null;
+    }
     readonly property var chassisResizeStops: [
         { tick: 0, label: "STANDARD" }, { tick: 33, label: "LARGE" },
         { tick: 67, label: "WIDER" }, { tick: 100, label: "MAX" }
@@ -40,7 +48,7 @@ PanelWindow {
     implicitWidth: chassisGeometry?.width ?? standardWidth
     implicitHeight: chassisGeometry?.height ?? standardHeight
     anchors { top: true; left: true }
-    margins { top: -3; left: 2 }
+    margins { top:chassisPlacement?chassisPlacement.top:-3; left:chassisPlacement?chassisPlacement.left:2 }
     color: "transparent"
     surfaceFormat.opaque: false
 }

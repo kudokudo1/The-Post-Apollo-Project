@@ -25,6 +25,7 @@ AppControlW {
     }
 
     screen: shellBindings.output
+    geometryStore: shellBindings.geometryStore??null
     initialOpenMode: shellBindings.earlyMode
     systemTelemetry: shellBindings.telemetry
     hardwareNameplates: shellBindings.nameplates

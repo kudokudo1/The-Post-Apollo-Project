@@ -28,6 +28,7 @@ class Tests(unittest.TestCase):
         b=self.b;prior=p.digest(b.data);r=self.trash()
         self.assertTrue(r["ok"]);self.assertEqual(r["profile"]["trashState"],"TRASHED");self.assertFalse(r["profile"]["autoconnect"])
         self.assertEqual(self.list()["profiles"],[]);self.assertEqual(len(self.list()["trashedProfiles"]),1)
+        projected=p.execute({"action":"list-trash"},b);self.assertEqual(set(projected["trashedProfiles"][0]),{"id","path","owner","version","name","type","trashState","trashCanRestore","trashCanBurn"});self.assertNotIn("profiles",projected)
         text=b.trash_store.path.read_text()
         self.assertNotIn("Synthetic lab",text);self.assertNotIn("psk",text);self.assertNotIn("password",text)
         self.assertEqual(len(b.trash_store.load()),1)

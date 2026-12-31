@@ -1,4 +1,4 @@
-name: Soul P3 combined shape and Hue controls native
+name: Soul P3 mode-specific shape and Hue controls native
 on:
   pull_request:
     paths:
@@ -26,7 +26,7 @@ jobs:
       - run: |
           node --test tests/components/test_soul_p3_strip_policy.cjs
           python3 -B tests/components/test_selector_slider_step_profile.py
-      - name: Actual both P3 modes, shared Hue and shapes, solar slider grips, native pointers
+      - name: Actual both P3 modes, exclusive shape or Hue strip, four-point channel grips and five-point scrollbars, native pointers
         shell: bash
         run: |
           set -euo pipefail

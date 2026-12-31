@@ -70,9 +70,9 @@ assert '&& root.lifecycleService.busy' not in source.split(
 
 # Users can escape an apparently stuck detail view. Actual PR states, not
 # optimistic labels, own the dangerous action availability.
-assert 'label: "← PULLS"' in source
-assert 'enabledAction: true' in source.split('label: "← PULLS"', 1)[1].split(
-    'onTriggered:', 1
+assert 'objectName: "gitHubPullRequestBack"' in source
+assert 'available: true' in source.split('objectName: "gitHubPullRequestBack"', 1)[1].split(
+    'onBackRequested:', 1
 )[0]
 assert 'readonly property bool isOpen:' in source
 assert 'readonly property bool isClosed:' in source

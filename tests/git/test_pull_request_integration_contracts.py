@@ -84,10 +84,10 @@ require(
     "GitW must opt the PR control into host-managed target state",
 )
 require(CONTROL, "signal closeRequested()", "PR control needs a close/back signal")
-require(CONTROL, 'label: "← PULLS"', "PR control needs visible return navigation")
+require(CONTROL, 'objectName: "gitHubPullRequestBack"', "PR control needs visible return navigation")
 require(
     CONTROL,
-    "onTriggered: root.closeRequested()",
+    "onBackRequested: root.closeRequested()",
     "return control must emit closeRequested",
 )
 

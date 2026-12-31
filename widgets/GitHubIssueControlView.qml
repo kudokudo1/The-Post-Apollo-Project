@@ -261,11 +261,13 @@ Rectangle {
                     }
                 }
 
-                IssueButton {
+                BackDaggerButton {
+                    objectName: "gitHubIssueBack"
                     width: 82
-                    label: "← ISSUES"
-                    enabledAction: !root.lifecycleService.busy
-                    onTriggered: root.closeRequested()
+                    height: 30
+                    available: !root.lifecycleService.busy
+                    Accessible.name: "Back to issues"
+                    onBackRequested: root.closeRequested()
                 }
 
                 IssueButton {

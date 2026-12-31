@@ -136,7 +136,7 @@ Item{
             Row{
                 width:parent.width;height:panel.catalogVisible?24:0;visible:panel.catalogVisible
                 SoulMenuHashText{width:parent.width-42;height:parent.height;text:"LOCAL CANVAS LIBRARY";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
-                SoulSettingsModeButton{width:42;height:parent.height;textOnly:true;labelText:"BACK";onTriggered:panel.catalogVisible=false}
+                BackDaggerButton{objectName:"soulCanvasCatalogBack";width:42;height:parent.height;Accessible.name:"Back to canvas controls";onBackRequested:panel.catalogVisible=false}
             }
             Repeater{
                 model:panel.catalogVisible?panel.archive.entries:[]

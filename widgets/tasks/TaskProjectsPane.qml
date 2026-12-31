@@ -222,15 +222,23 @@ Item {
         }
     }
 
-    ActionButton {
+    Item {
         id: draftToggle
         anchors.top: parent.top
         anchors.right: parent.right
         width: 116; height: 28
-        label: projectsPane.folderDraftOpen ? "BACK TO PROJECTS" : "FOLDER DRAFT"
-        accentColor: projectsPane.folderDraftOpen ? Colors.red : Colors.magenta
-        available: !projectsPane.pendingWrite && !projectsPane.renameDirty
-        onLeftClicked: projectsPane.folderDraftOpen = !projectsPane.folderDraftOpen
+        readonly property bool enabledAction: !projectsPane.pendingWrite && !projectsPane.renameDirty
+        ActionButton {
+            anchors.fill:parent;visible:!projectsPane.folderDraftOpen
+            label:"FOLDER DRAFT";accentColor:Colors.magenta;available:draftToggle.enabledAction
+            onLeftClicked:projectsPane.folderDraftOpen=true
+        }
+        BackDaggerButton {
+            objectName:"projectsFolderDraftBack"
+            anchors.fill:parent;visible:projectsPane.folderDraftOpen
+            Accessible.name:"Back to projects";available:draftToggle.enabledAction
+            onBackRequested:projectsPane.folderDraftOpen=false
+        }
     }
     TaskProjectFolderDraft {
         objectName: "projectFolderDraft"

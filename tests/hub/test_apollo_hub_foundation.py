@@ -913,7 +913,7 @@ for phrase in (
     "onNotesSnapshotChanged:", 'pendingAction = "";',
     "if (!started)", 'feedback = "SAVE REJECTED // " + (notesStore.lastRejection || "CHECK REVISION")',
     "if (draftDirty && !discardArmed)", "discardArmed = true",
-    'label: notesMini.discardArmed ? "DISCARD" : "BACK"',
+    'backCaption: notesMini.discardArmed ? "DISCARD" : ""',
     "maximumLength: 120", "bodyInput.text.length <= (notesStore ? notesStore.maxBodyLength : 0)",
     "textFormat: TextEdit.PlainText", "textFormat: Text.PlainText",
     "notesMini.entries", "model: notesMini.visibleEntries",

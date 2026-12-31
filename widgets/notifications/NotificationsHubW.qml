@@ -1,4 +1,5 @@
 import QtQuick
+import "../../services/notifications/NotificationHistoryProjection.js" as HistoryProjection
 import "../../services/notifications/YouTubeNotificationMedia.js" as YouTubeMedia
 import "../../services/notifications/NotificationAttachmentPreview.js" as AttachmentPreview
 import "../../components/MenuKeyboardFocusPolicy.js" as MenuFocus
@@ -40,6 +41,10 @@ PanelWindow {
     property int filterScanIndex: 0
     property bool filterBuildInProgress: false
     property int filterVisibleTarget: 0
+    property string renderedFilterScope: ""
+    property bool sameScopeScan: false
+    property var pendingHistoryRows: null
+    property int scanRevision: -1
     readonly property int filterPageSize: 100
 
     // Moving the slider is a preview. APPLY is the only durable mutation,
@@ -1098,6 +1103,7 @@ PanelWindow {
         // Cancel any stale partial scan or render from the previous query.
         filteredScanTimer.stop();
         filteredRenderTimer.stop();
+        pendingHistoryRows = null;
         if (hiddenHistoryRebuildPauseEnabled && !menuOpen) {
             hiddenHistoryRebuildDeferred = true;
             filteredModelRefreshTimer.stop();
@@ -1183,11 +1189,19 @@ PanelWindow {
     function rebuildFilteredNotifications() {
         filteredScanTimer.stop();
         filteredRenderTimer.stop();
-        filteredNotifications.clear();
-        filteredRows = [];
+        pendingHistoryRows = null;
+        const scope=HistoryProjection.scopeKey(root.activeFilter,root.searchQuery);
+        sameScopeScan=scope===renderedFilterScope&&filteredNotifications.count>0;
+        if(!sameScopeScan){
+            // A deliberate query/filter switch starts a fresh reading scope.
+            filteredNotifications.clear();
+            filteredRows=[];
+            filterVisibleTarget=0;
+        }
+        renderedFilterScope=scope;
         filterScanRows = [];
         filterScanIndex = 0;
-        filterVisibleTarget = 0;
+        scanRevision=NotificationsService.notificationsRevision;
         if (root.activeFilter === "manager") {
             filterBuildInProgress = false;
             return;
@@ -1270,14 +1284,40 @@ PanelWindow {
             const bTime = Math.max(b.data.updatedAt, b.data.createdAt);
             return (bTime - aTime) || (b.ordinal - a.ordinal);
         });
-        filteredRows = rows;
+        if(scanRevision!==NotificationsService.notificationsRevision){
+            scheduleFilteredModelRebuild();return;
+        }
         filterScanRows = [];
         filterBuildInProgress = false;
-        appendNextFilteredPage();
+        if(sameScopeScan){pendingHistoryRows=rows;commitPendingHistoryProjection();}
+        else {filteredRows=rows;appendNextFilteredPage();}
+    }
+
+    function commitPendingHistoryProjection(){
+        if(!pendingHistoryRows||historyList.moving||scrollBarArea.pointerInteractionActive)return;
+        const rows=pendingHistoryRows;pendingHistoryRows=null;
+        // Capture immediately before changing the projection, so wheel or
+        // keyboard movement during the asynchronous scan is always respected.
+        const anchor=HistoryProjection.capture(historyList,filteredNotifications);
+        const focusReceipt=HistoryProjection.focusReceipt(historyList,root.activeFocusItem);
+        const oldIds=HistoryProjection.ids(filteredNotifications);
+        const resolved=HistoryProjection.locate(anchor,oldIds,rows);
+        const count=Math.min(rows.length,Math.max(filteredNotifications.count,filterVisibleTarget,
+                    resolved.index+Math.min(8,Math.max(1,filteredNotifications.count-anchor.index))));
+        const currentId=listKeyboardSelectionActive&&historyList.currentIndex>=0
+          ?oldIds[historyList.currentIndex]:"";
+        const changed=HistoryProjection.reconcile(filteredNotifications,rows,count);
+        filteredRows=rows;filterVisibleTarget=count;
+        if(changed){
+            if(currentId){const selected=rows.findIndex(r=>r.data.notificationId===currentId);if(selected>=0&&selected<count)historyList.currentIndex=selected;else listKeyboardSelectionActive=false;}
+            HistoryProjection.restore(historyList,anchor,resolved,ListView.Beginning);
+            HistoryProjection.restoreFocus(historyList,focusReceipt);
+        }
+
     }
 
     function appendNextFilteredPage() {
-        if (filterBuildInProgress || filterVisibleTarget > filteredNotifications.count)
+        if (filterBuildInProgress || pendingHistoryRows || filterVisibleTarget > filteredNotifications.count)
             return;
         filterVisibleTarget = Math.min(filteredRows.length,
                                        filteredNotifications.count + filterPageSize);
@@ -3112,6 +3152,8 @@ PanelWindow {
 
                 ListView {
                     id: historyList
+                    objectName: "notificationHistoryViewport"
+                    onMovingChanged: if(!moving) root.commitPendingHistoryProjection()
 
                     visible: root.activeFilter !== "manager"
 
@@ -4183,6 +4225,7 @@ PanelWindow {
 
                 NeonScrollBar {
                     id: scrollBarArea
+                    onPointerInteractionActiveChanged: if(!pointerInteractionActive) root.commitPendingHistoryProjection()
 
                     flickable: historyList
                     accountForContentOrigin: true

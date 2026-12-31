@@ -135,15 +135,16 @@ const instrumented = {
 };
 const rendered = asModel([]);
 const WeatherPresentation={};vm.runInNewContext(fs.readFileSync(process.argv[4],"utf8").replace(/^\s*\.pragma library\s*$/m,""),WeatherPresentation);
-const projected = {WeatherPresentation,
+const HistoryProjection={};vm.runInNewContext(fs.readFileSync(process.argv[5],"utf8").replace(/^\s*\.pragma library\s*$/m,""),HistoryProjection);
+const projected = {WeatherPresentation,HistoryProjection,
   Math, Number, JSON, Date, Array, String, console,
   bgLagProbeEnabled:false, filteredNotifications:rendered,
   filteredRows:[], filterScanRows:[], filterScanIndex:0,
   filterBuildInProgress:false, filterVisibleTarget:0,
-  filterPageSize:100, activeFilter:'all',
+  filterPageSize:100, activeFilter:'all',searchQuery:'',renderedFilterScope:'',sameScopeScan:false,pendingHistoryRows:null,scanRevision:-1,
   filteredScanTimer:{ start(){}, stop(){} },
   filteredRenderTimer:{ start(){}, stop(){} },
-  NotificationsService:{notifications:instrumented},
+  NotificationsService:{notifications:instrumented,notificationsRevision:1},
   NotificationFacets:{facetsFor(){return {};} },
   classificationFor(){return {group:'apps'};},
   notificationMatches(){return true;},
@@ -180,5 +181,5 @@ assert.strictEqual(rendered.count, 200);
 assert.strictEqual(projected.filteredRows.length, 1250);
 console.log('Synthetic 1250-item scan / 100-item paging / capacity persistence: PASS');
 """
-subprocess.run(["node", "-e", NODE, str(SERVICE), str(HUB),str(SERVICE.with_name("NotificationRollingPolicy.js")),str(SERVICE.with_name("WeatherNotificationPresentation.js"))], check=True)
+subprocess.run(["node", "-e", NODE, str(SERVICE), str(HUB),str(SERVICE.with_name("NotificationRollingPolicy.js")),str(SERVICE.with_name("WeatherNotificationPresentation.js")),str(SERVICE.with_name("NotificationHistoryProjection.js"))], check=True)
 print("Notifications history capacity and paging contracts: PASS")

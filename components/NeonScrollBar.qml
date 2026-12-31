@@ -224,6 +224,7 @@ Item {
     property bool revealRendered: false
     property bool revealOpaque: false
     property bool scrollPulse: false
+    readonly property bool pointerInteractionActive: !!handleMouse && handleMouse.pressed
     readonly property bool focusWithinPane:
         flickable && Window.activeFocusItem
         && isChildOf(Window.activeFocusItem, flickable)

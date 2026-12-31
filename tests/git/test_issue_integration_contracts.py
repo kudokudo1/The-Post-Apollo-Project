@@ -69,7 +69,8 @@ for needle, label in (
     ("closeIssue(", "Issue close"),
     ("reopenIssue(", "Issue reopen"),
     ("EXPLICIT", "view/backend confirmation semantics"),
-    ('label: "← ISSUES"', "visible Issue return path"),
+    ('objectName: "gitHubIssueBack"', "visible Issue return path"),
+    ("onBackRequested: root.closeRequested()", "exact Issue return signal"),
 ):
     if needle == "EXPLICIT":
         require(

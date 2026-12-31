@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Window
+import QtTest
 import Quickshell
 import qs.components
 import "widgets"
@@ -15,6 +16,8 @@ ShellRoot {
         property int previewCalls: 0
         property int executeCalls: 0
         property int dequeueCalls: 0
+        property int backCalls:0
+        TestEvent{id:pointer}
         property var viewport: null
         property var refreshButton: null
         property var previewButton: null
@@ -149,6 +152,7 @@ ShellRoot {
             pullRequestHeadRef: "fixture"
             pullRequestHeadSha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
             externallyManagedTarget: true
+            onCloseRequested:lab.backCalls++
         }
 
         Timer {
@@ -220,6 +224,8 @@ ShellRoot {
                 } else if(lab.stage===12) {
                     if(!lab.require(view.completedQueueSuccess && view.completedQueueAction==="queue-execute-dequeue",
                         "verified dequeue result completes correct control")) return;
+                    const back=lab.named(view,"gitHubPullRequestBack"),glyph=lab.named(back,"backDaggerGlyph");
+                    if(!lab.require(glyph?.rotation===90&&pointer.mouseClick(back,back.width/2,back.height/2,Qt.LeftButton,Qt.NoModifier,0)&&lab.backCalls===1,"actual Back returns to pulls, no queue mutation"))return;
                     console.log("QUEUE_NATIVE_PASS bounded viewport; empty states; five action identities; verified completion; two-click dequeue");
                     Qt.quit(); return;
                 }

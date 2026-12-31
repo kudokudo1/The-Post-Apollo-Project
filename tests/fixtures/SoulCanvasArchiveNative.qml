@@ -71,7 +71,8 @@ ShellRoot{
       if(!h.require(a.selectedBoard.archiveRef.id!==h.snapshot.id&&a.selectedBoard.archiveRef.revision===1&&archive.entries.length===2&&a.label(a.selectedId)==="Copy Sky","actual Save As separate persistent identity, original retained"))return;
       h.capture(h.get("soulWidgetFrame"),"soul-canvas-saved");return;
    }
-   if(h.step===7){console.info("SOUL_ARCHIVE_WRITE_PASS save=2 save_as=1 stable_identity=1");Qt.quit();}
+   if(h.step===7){const open=h.get("soulCanvasCommand_open");if(!open||!h.click(open))return;h.step=70;return;}
+   if(h.step===70){const back=h.get("soulCanvasCatalogBack"),glyph=h.find(back,"backDaggerGlyph");if(!back)return;if(!h.require(glyph?.rotation===90&&h.click(back)&&!h.get("soulArtboardControls").catalogVisible,"actual canonical catalog Back closes library only"))return;console.info("SOUL_ARCHIVE_WRITE_PASS save=2 save_as=1 stable_identity=1");Qt.quit();}
    if(h.step===20){
       if(archive.busy)return;
       const row=h.get("soulCanvasOpenSaved_"+archive.entries[0].ref.id);

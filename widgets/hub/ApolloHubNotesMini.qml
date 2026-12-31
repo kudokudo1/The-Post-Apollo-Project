@@ -1418,16 +1418,15 @@ Item {
                 available: notesMini.canSave
                 onLeftClicked: notesMini.saveDraft()
             }
-            NotesGlowAction {
+            BackDaggerButton {
                 id: backButton
+                objectName: "notesEditorBack"
                 width: 43
                 height: parent.height
-                trackLabelGlowLocally: true
-                labelPixelSize: 10
-                label: notesMini.discardArmed ? "DISCARD" : "BACK"
-                accentColor: Colors.red
+                backCaption: notesMini.discardArmed ? "DISCARD" : ""
+                Accessible.name: notesMini.discardArmed ? "Discard note draft" : "Back to notes"
                 available: notesMini.pendingAction === "" && !notesMini.fileBusy
-                onLeftClicked: notesMini.exitEditor()
+                onBackRequested: notesMini.exitEditor()
             }
         }
 
@@ -1489,12 +1488,21 @@ Item {
             anchors.right: parent.right
             height: visible ? 26 : 0
             spacing: 5
-            NotesGlowAction {
+            Item {
+                id: moveControl
                 width: 64; height: parent.height
-                label: notesMini.moveOpen ? "BACK" : "MOVE"
-                accentColor: notesMini.moveOpen ? Colors.red : Colors.yellow
-                available: !notesMini.visualSectionOpen && notesMini.writable && !notesMini.metadataOpen && !notesMini.linksOpen && notesMini.openedId !== "" && !notesMini.draftDirty && notesMini.folders.length>0
-                onLeftClicked: notesMini.moveOpen = !notesMini.moveOpen
+                readonly property bool enabledAction: !notesMini.visualSectionOpen && notesMini.writable && !notesMini.metadataOpen && !notesMini.linksOpen && notesMini.openedId !== "" && !notesMini.draftDirty && notesMini.folders.length>0
+                NotesGlowAction {
+                    anchors.fill:parent;visible:!notesMini.moveOpen
+                    label:"MOVE";accentColor:Colors.yellow;available:moveControl.enabledAction
+                    onLeftClicked:notesMini.moveOpen=true
+                }
+                BackDaggerButton {
+                    objectName:"notesMoveBack"
+                    anchors.fill:parent;visible:notesMini.moveOpen
+                    Accessible.name:"Back to note editor";available:moveControl.enabledAction
+                    onBackRequested:notesMini.moveOpen=false
+                }
             }
             NotesGlowAction {
                 width: 64; height: parent.height
@@ -1503,12 +1511,21 @@ Item {
                 available: !notesMini.visualSectionOpen && notesMini.writable && notesMini.openedId !== "" && !notesMini.draftDirty && !notesMini.moveOpen && !notesMini.linksOpen
                 onLeftClicked: { if (notesMini.metadataOpen) notesMini.closeMetadata(); else notesMini.beginMetadata(); }
             }
-            NotesGlowAction {
+            Item {
+                id: linksControl
                 width: 65; height: parent.height
-                label: notesMini.linksOpen ? "BACK" : "LINKS"
-                accentColor: notesMini.linksOpen ? Colors.red : Colors.cyan
-                available: notesMini.writable && notesMini.openedId !== "" && !notesMini.draftDirty && !notesMini.metadataOpen && !notesMini.moveOpen
-                onLeftClicked: { if (notesMini.linksOpen) notesMini.linksOpen = false; else notesMini.beginLinks(); }
+                readonly property bool enabledAction:notesMini.writable && notesMini.openedId !== "" && !notesMini.draftDirty && !notesMini.metadataOpen && !notesMini.moveOpen
+                NotesGlowAction {
+                    anchors.fill:parent;visible:!notesMini.linksOpen
+                    label:"LINKS";accentColor:Colors.cyan;available:linksControl.enabledAction
+                    onLeftClicked:notesMini.beginLinks()
+                }
+                BackDaggerButton {
+                    objectName:"notesLinksBack"
+                    anchors.fill:parent;visible:notesMini.linksOpen
+                    Accessible.name:"Back to note editor";available:linksControl.enabledAction
+                    onBackRequested:notesMini.linksOpen=false
+                }
             }
             NotesGlowText {
                 objectName: "notesEditorPath"
@@ -1809,12 +1826,13 @@ Item {
                 available: notesMini.writable && notesMini.metadataDirty && notesMini.draftTags !== null && !notesMini.draftDirty
                 onLeftClicked: notesMini.saveMetadata()
             }
-            NotesGlowAction {
+            BackDaggerButton {
+                objectName:"notesMetadataBack"
                 width: parent.width; height: 30
-                label: notesMini.discardArmed ? "DISCARD" : "BACK"
-                accentColor: Colors.red
+                backCaption: notesMini.discardArmed ? "DISCARD" : ""
+                Accessible.name:notesMini.discardArmed ? "Discard metadata draft" : "Back to note editor"
                 available: notesMini.pendingAction === ""
-                onLeftClicked: notesMini.closeMetadata()
+                onBackRequested: notesMini.closeMetadata()
             }
         }
         Item {

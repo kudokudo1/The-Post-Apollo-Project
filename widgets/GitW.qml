@@ -4799,44 +4799,19 @@ PanelWindow {
                         border.width: 1
                         border.color: Colors.magenta
 
-                        Rectangle {
+                        BackDaggerButton {
                             id: gitBackButton
-
+                            objectName: "gitNavigationBack"
                             anchors {
                                 left: parent.left
                                 top: parent.top
                                 bottom: parent.bottom
                                 margins: 3
                             }
-
                             width: 76
-                            color:
-                                gitBackMouse.pressed
-                                ? Colors.magenta
-                                : gitBackMouse.containsMouse
-                                ? Colors.dark
-                                : Colors.black
-                            border.width: 1
-                            border.color: Colors.cyan
-
-                            GohuText {
-                                anchors.centerIn: parent
-                                text: "‹ BACK"
-                                font.pixelSize: 9
-                                color:
-                                    gitBackMouse.pressed
-                                    ? Colors.black
-                                    : Colors.cyan
-                            }
-
-                            MouseArea {
-                                id: gitBackMouse
-
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.goBackGitNavigation()
-                            }
+                            available: root.gitCanGoBack
+                            Accessible.name: "Back to " + root.gitBackLabel
+                            onBackRequested: root.goBackGitNavigation()
                         }
 
                         GohuText {

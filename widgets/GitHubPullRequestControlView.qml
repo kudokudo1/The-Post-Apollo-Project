@@ -702,12 +702,13 @@ Rectangle {
                     }
                 }
 
-                ActionButton {
+                BackDaggerButton {
+                    objectName: "gitHubPullRequestBack"
                     width: 82
-                    label: "← PULLS"
-                    accent: Colors.cyan
-                    enabledAction: true
-                    onTriggered: root.closeRequested()
+                    height: 29
+                    available: true
+                    Accessible.name: "Back to pull requests"
+                    onBackRequested: root.closeRequested()
                 }
 
                 Repeater {

@@ -147,16 +147,29 @@ Item {
                 session.loadoutActive?(owner?.notice||session.loadoutNotice):(session.loadoutNotice||owner?.notice||pane.notice)
             color:Colors.cyan;font.pixelSize:10;elide:Text.ElideRight;textFormat:Text.PlainText
         }
-        ModeButton {
-            id:consumerToggle;objectName:"creationStationLoadoutConsumers"
+        Item {
+            id:consumerToggle
             anchors.top:status.bottom;anchors.topMargin:visible?4:0
             anchors.left:parent.left;anchors.right:parent.right
             visible:!session.loadoutActive&&!!pane.selectedEntry;height:visible?24:0
-            textOnly:true;labelText:pane.consumerOpen?"BACK TO LOADOUT":"CONSUMER PREVIEWS";labelFontSize:10
-            enabled:!!pane.selectedEntry&&(pane.owner?.snapshot?.consumerTargets?.length??0)>0
+            readonly property bool previewAvailable:!!pane.selectedEntry&&(pane.owner?.snapshot?.consumerTargets?.length??0)>0
                 &&typeof pane.owner?.previewConsumer==="function"
-            onTriggered:pane.consumerOpen=!pane.consumerOpen
+            ModeButton {
+                objectName:!pane.consumerOpen?"creationStationLoadoutConsumers":""
+                anchors.fill:parent;visible:!pane.consumerOpen
+                textOnly:true;labelText:"CONSUMER PREVIEWS";labelFontSize:10
+                enabled:consumerToggle.previewAvailable
+                onTriggered:pane.consumerOpen=true
+            }
+            BackDaggerButton {
+                objectName:pane.consumerOpen?"creationStationLoadoutConsumers":""
+                anchors.fill:parent;visible:pane.consumerOpen
+                Accessible.name:"Back to loadout"
+                keyboardActivationSignal:"leftClicked"
+                onBackRequested:pane.consumerOpen=false
+            }
         }
+
         Row {
             id:targetTools;anchors.top:consumerToggle.bottom;anchors.topMargin:consumerToggle.visible?0:4
             anchors.left:parent.left;anchors.right:parent.right

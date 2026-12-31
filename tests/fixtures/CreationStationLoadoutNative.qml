@@ -110,7 +110,8 @@ ShellRoot {
                 if(!h.check(h.click(h.find(consumer,"creationStationConsumerCopyArtifact"))&&consumer.notice.includes("COPIED"),
                     "explicit native artifact export"))return;
                 console.info("LOADOUT_NATIVE_CONSUMER_PASS");
-                if(!h.check(h.click(h.find(pane,"creationStationLoadoutConsumers")),"close consumer review"))return;
+                const back=h.find(pane,"creationStationLoadoutConsumers"),glyph=h.find(back,"backDaggerGlyph");
+                if(!h.check(glyph?.rotation===90&&back.contentGlowSource===h.find(back,"backDaggerArtwork")&&h.click(back)&&!pane.consumerOpen,"actual canonical Back returns from consumer review"))return;
                 if(!h.check(h.click(h.find(pane,"creationStationLoadoutEdit")),"explicit Edit"))return;
                 h.step=6;return;
             }

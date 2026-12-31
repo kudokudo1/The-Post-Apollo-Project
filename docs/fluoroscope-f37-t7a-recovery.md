@@ -54,3 +54,17 @@ releases or cancels the pane, and controls become visible when Ready. The
 fixture also verifies both are released on close, reopened correctly, and the
 Fluoroscope cuffs remain functional. No persistent freeze or restart was
 reproduced, and no live telemetry or host controls were modified.
+
+### Header-plane seating correction
+
+The entire 186×100 Fluoroscope is centered on the existing 34px header
+control plane. Its top intentionally protrudes 21px above the visible
+chassis; 12px of transparent top surface allows the artwork to remain
+painted, without taking over the adjacent dock's input. The surface origin
+is offset equally against the actual existing dock reservation; only the
+physical screen edge can clamp it. The lower rail is now sized from the
+canonical managed divider/body gap and 58px mode row rather than the former
+198px fixed reservation. The navigation occupies the remaining left-hand
+span and does not cross into the right-hand instrument seat. Native exclusive
+dock tests verify the shared center (within 1px rounding), exact 10px divider
+to navigation gap, and 8px horizontal clearance at all three widths.

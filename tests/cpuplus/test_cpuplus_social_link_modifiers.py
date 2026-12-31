@@ -39,7 +39,7 @@ class CpuPlusSocialLinkModifiers(unittest.TestCase):
                   "{ width: 1000, height: 834 }",
                   "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width",
                   "width: Math.min(size.width, normalWidthBudget)",
-                  "implicitHeight: sizeTick === 100",
+                  "readonly property int chassisSurfaceHeight: sizeTick === 100",
                   "height: Math.min(size.height, heightBudget)",
                   "id: sharedInstrumentPane", "width: 390",
                   "id: targetPane", "width: 260", "id: actuatorPane"):

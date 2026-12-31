@@ -36,7 +36,7 @@ class CpuPlusSocialManagementBays(unittest.TestCase):
         for expected in (
             # Original CPU++ 1000x834 is preserved as the middle level.
             "{ width: 1000, height: 834 }",
-            "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width", "implicitHeight: sizeTick === 100",
+            "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width", "readonly property int chassisSurfaceHeight: sizeTick === 100",
             'name: "ID MANAGEMENT"', "id: modeRail",
             "id: sharedInstrumentPane", "width: 390",
             "id: targetPane", "width: 260",
@@ -48,7 +48,7 @@ class CpuPlusSocialManagementBays(unittest.TestCase):
             with self.subTest(expected=expected):
                 self.assertIn(expected, CPU)
         rail = CPU.split("id: modeRail", 1)[1].split("anchors.left:", 1)[0]
-        self.assertIn("height: 198", rail)
+        self.assertIn("height: modeButtonRow.y + modeButtonRow.height + 8", rail)
         for panel in (LOCAL, NAV):
             for forbidden in ("PanelWindow {", "FloatingWindow {"):
                 self.assertNotIn(forbidden, panel)

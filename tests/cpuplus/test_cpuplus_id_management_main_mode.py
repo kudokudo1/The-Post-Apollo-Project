@@ -28,8 +28,8 @@ class CpuPlusIdManagementMainModeContracts(unittest.TestCase):
         for snippet in ("property int sizeTick: 33",
                         "{ width: 1000, height: 834 }",
                         "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width",
-                        "implicitHeight: sizeTick === 100",
-                        "id: modeRail", "height: 198",
+                        "readonly property int chassisSurfaceHeight: sizeTick === 100",
+                        "id: modeRail", "height: modeButtonRow.y + modeButtonRow.height + 8",
                         "id: sharedInstrumentPane", "width: 390",
                         "id: targetPane", "width: 260",
                         "id: actuatorPane", "id: settingsLocationPane",
@@ -41,10 +41,10 @@ class CpuPlusIdManagementMainModeContracts(unittest.TestCase):
         # literal elsewhere in the file. Fluoroscope and real mode row now
         # share this chassis; preserve the original three work bays.
         rail = CPU.split("id: modeRail", 1)[1].split("id: modeButtonRow", 1)[0]
-        self.assertIn("height: 198", rail)
+        self.assertIn("height: modeButtonRow.y + modeButtonRow.height + 8", rail)
         self.assertIn("anchors.topMargin: 12", rail)
         self.assertIn("id: cpuPlusFluoroscope", rail)
-        self.assertIn("height: 100", rail)
+        self.assertIn("height: width*100/186", rail)
         self.assertIn("height: 58", CPU.split("id: modeButtonRow", 1)[1].split("Repeater", 1)[0])
         self.assertIn("TimeSettings.cancelResync()", CPU)
         self.assertIn('selectedModeIndex === 6', CPU)

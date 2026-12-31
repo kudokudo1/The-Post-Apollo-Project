@@ -19,7 +19,7 @@ class CpuPlusConnectionsLocalAccountEditor(unittest.TestCase):
         # CPU++ keeps its original chassis size as a middle resize step.
         for part in ("property int sizeTick: 33",
                      "{ width: 1000, height: 834 }",
-                     "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width", "implicitHeight: sizeTick === 100",
+                     "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width", "readonly property int chassisSurfaceHeight: sizeTick === 100",
                      "width: 390", "width: 260",
                      "id: settingsConnectionsOverview",
                      "id: settingsConnectionsList",

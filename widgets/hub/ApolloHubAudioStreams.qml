@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls as Controls
 import "../../components"
 
 // P3-B stream observation is explicitly NOT canonical application identity.
@@ -251,13 +252,14 @@ Item {
                 text: streamsView.streamGate ? streamsView.streamGate.feedback
                       : "TEAM 6 AUDIO OWNER NOT CONNECTED"
             }
-            ActionButton {
+            BackDaggerButton {
                 width: parent.width
                 height: 27
-                label: "BACK TO STREAMS"
-                labelPixelSize: 10
-                softGlowEnabled: false
-                onLeftClicked: streamsView.detailsOpen = false
+                objectName: "hubAudioBack"
+                Accessible.name: "BACK TO STREAMS"
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: Accessible.name
+                onBackRequested: streamsView.detailsOpen = false
             }
             GohuText {
                 width: parent.width

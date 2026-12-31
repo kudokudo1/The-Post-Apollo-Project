@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import Quickshell
 import qs.services.input
 import "../../components"
@@ -34,13 +35,15 @@ Item {
                     font.pixelSize: 12
                     color: Colors.cyan
                 }
-                ActionButton {
+                BackDaggerButton {
                     width: parent.width
                     height: 34
-                    label: "BACK TO KITTY SCROLL"
-                    labelPixelSize: 10
+                    objectName: "cpuZellijBack"
+                    Accessible.name: "BACK TO KITTY SCROLL"
+                    Controls.ToolTip.visible: hovered
+                    Controls.ToolTip.text: Accessible.name
                     available: !ZellijScrollSettings.busy
-                    onLeftClicked: ZellijScrollSettings.close()
+                    onBackRequested: ZellijScrollSettings.close()
                 }
                 ActionButton {
                     width: parent.width

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import Quickshell
 import "../../components"
 
@@ -317,14 +318,14 @@ Item {
                     // does NOT target a PID or freeze/kill anything.
                     onLeftClicked: appsExplore.selectedView = "running"
                 }
-                ActionButton {
+                BackDaggerButton {
                     width: Math.max(1, (parent.width - parent.spacing) / 2)
                     height: parent.height
-                    label: "BACK TO CATALOG"
-                    labelPixelSize: 10
-                    trackLabelGlowLocally: true
-                    softGlowEnabled: false
-                    onLeftClicked: appsExplore.selectedView = "catalog"
+                    objectName: "hubAppsBack"
+                    Accessible.name: "BACK TO CATALOG"
+                    Controls.ToolTip.visible: hovered
+                    Controls.ToolTip.text: Accessible.name
+                    onBackRequested: appsExplore.selectedView = "catalog"
                 }
             }
         }

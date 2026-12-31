@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import "../../components"
 Item{
     id:root
@@ -56,7 +57,7 @@ Item{
                     ModeButton{objectName:"cpuPadControl_"+parent.control.kind+"_"+parent.control.index+"_"+parent.control.direction;width:parent.width*.56-4;height:parent.height;textOnly:true;labelText:root.owner.actionFor(parent.control).toUpperCase();enabled:root.owner.status==="ready";onTriggered:{const a=root.owner.actions,current=root.owner.actionFor(parent.control);root.owner.setAction(parent.control,a[(a.indexOf(current)+1)%a.length]);}}
                 }}
             }
-            ModeButton{objectName:"cpuPadBack";visible:root.area==="profile";width:parent.width;height:28;textOnly:true;labelText:"PEN / DISPLAY";onTriggered:root.backRequested()}
+            BackDaggerButton{objectName:"cpuPadBack";visible:root.area==="profile";width:parent.width;height:28;Accessible.name:"BACK TO PEN / DISPLAY";Controls.ToolTip.visible:hovered;Controls.ToolTip.text:Accessible.name;onBackRequested:root.backRequested()}
             GohuText{visible:root.area==="profile";width:parent.width;text:(root.owner?.draft?.length??0)+" EXPLICIT BINDINGS";color:Colors.cyan;font.pixelSize:12}
             ModeButton{objectName:"cpuPadArm";visible:root.area==="profile";width:parent.width;height:32;textOnly:true;labelText:"ARM PROFILE";enabled:root.owner?.status==="ready"&&root.owner.draft.length>0;selected:root.owner?.armed??false;onTriggered:root.owner.arm()}
             ModeButton{objectName:"cpuPadDisarm";visible:root.area==="profile";width:parent.width;height:32;textOnly:true;labelText:"DISARM / CLOSE SESSION";enabled:!!root.owner&&["ready","armed","arming","starting"].includes(root.owner.status);onTriggered:root.owner.disarm()}

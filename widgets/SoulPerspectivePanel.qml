@@ -28,7 +28,14 @@ Item {
                         objectName:"soulPerspectiveMode_"+modelData.mode
                         readonly property string hotkeyHint:panel.draft.shortcutDraft.rows.find(r=>r.id===modelData.shortcut)?.chord??""
                         selected:panel.draft.snapGrid.mode===modelData.mode;enabled:panel.editable
-                        textOnly:true;customArtwork:true;labelText:modelData.label;customPrimaryGlowSource:labelFace;customLabelGlowSource:hintFace;labelGlowColor:Colors.orange
+                        textOnly:true;customArtwork:true;labelText:modelData.label
+                        customPrimaryGlowSource:labelFace;customLabelGlowSource:hintFace;labelGlowColor:Colors.orange
+                        // The anchored faces and their sampled HASH effects
+                        // must share the same independent local parent. A
+                        // cross-parent mapToItem projection taken before row
+                        // layout finishes leaves a visibly detached duplicate.
+                        primaryGlowHost:labelFace.parent
+                        labelGlowHost:hintFace.parent
                         Accessible.name:modelData.title+(hotkeyHint?", "+hotkeyHint:"");activeFocusOnTab:enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
                         Controls.ToolTip.visible:hovered&&!pressed;Controls.ToolTip.text:modelData.title+(hotkeyHint?" // "+hotkeyHint:"")
                         onTriggered:panel.viewport.selectSnapMode(modelData.mode)

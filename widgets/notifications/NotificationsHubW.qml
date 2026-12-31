@@ -3263,6 +3263,7 @@ PanelWindow {
                         required property string inlineReplyReceipt
                         readonly property var replyCapability:NotificationsService.externalActionsRevision>=0?NotificationsService.inlineReplyCapability(notificationId):null
                         readonly property int replyEpoch:replyCapability?.epoch??-1
+                        readonly property string replyUnavailable:NotificationsService.externalActionsRevision>=0?NotificationsService.inlineReplyUnavailable(notificationId):""
                         onReplyEpochChanged:if(replyField){replyField.releaseHold();replyField.text="";}
                         required property string website
                         required property string websiteHost
@@ -3421,7 +3422,7 @@ PanelWindow {
                             + root.cardContentMargin + 4
                             + (notificationEntry.isUpdateOffer ? 32 : 0)
                         ) + (notificationEntry.emailDeckOpen && notificationEntry.isEmailCard ? 102 : 0)
-                          + (notificationEntry.replyCapability||notificationEntry.inlineReplyReceipt?36:0)
+                          + (notificationEntry.replyCapability||notificationEntry.inlineReplyReceipt||notificationEntry.replyUnavailable?36:0)
                         readonly property real extendedReportCardHeight: Math.max(
                             root.reportCardHeight,
                             reportText.visible?reportText.y + reportText.contentHeight
@@ -4166,7 +4167,7 @@ PanelWindow {
                                 anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                                 anchors.leftMargin:root.cardContentMargin;anchors.rightMargin:root.cardContentMargin;anchors.bottomMargin:6
                                 height:28;spacing:5;z:5
-                                visible:!!notificationEntry.replyCapability||notificationEntry.inlineReplyReceipt!==""
+                                visible:!!notificationEntry.replyCapability||notificationEntry.inlineReplyReceipt!==""||notificationEntry.replyUnavailable!==""
                                 Rectangle {
                                     color:Colors.black;border.color:Colors.cyan;border.width:1
                                     width:Math.max(0,replyRow.width-sendReply.width-replyRow.spacing);height:28
@@ -4200,7 +4201,7 @@ PanelWindow {
                                     visible:!!notificationEntry.replyCapability;enabled:visible&&replyField.text.trim()!==""
                                     onTriggered:{const draft=replyField.text,epoch=notificationEntry.replyEpoch;NotificationsService.dispatchInlineReply(notificationEntry.notificationId,epoch,draft);replyField.text="";}
                                 }
-                                GohuText {height:28;color:Colors.cyan;font.pixelSize:9;visible:!notificationEntry.replyCapability&&notificationEntry.inlineReplyReceipt!=="";text:notificationEntry.inlineReplyReceipt==="handed-to-source"?"REPLY HANDED TO SOURCE":"REPLY OUTCOME UNKNOWN • NO RETRY";verticalAlignment:Text.AlignVCenter}
+                                GohuText {objectName:"notificationInlineReplyStatus";width:replyRow.width;height:28;color:Colors.cyan;font.pixelSize:9;visible:!notificationEntry.replyCapability&&(notificationEntry.inlineReplyReceipt!==""||notificationEntry.replyUnavailable!=="");text:notificationEntry.inlineReplyReceipt==="handed-to-source"?"REPLY HANDED TO SOURCE":notificationEntry.inlineReplyReceipt==="outcome-unknown"?"REPLY OUTCOME UNKNOWN • NO RETRY":notificationEntry.replyUnavailable;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
                             }
                             Row {
                                 id: cardFooterActions

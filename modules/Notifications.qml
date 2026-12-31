@@ -42,7 +42,7 @@ PanelWindow {
     // The visible card remains 420x150. The native window is slightly larger
     // only to host the glow without clipping it.
     implicitWidth: 444
-    implicitHeight: 164 + (topHasPreview ? 40 : 0) + weatherExtraHeight + systemExtraHeight
+    implicitHeight: 164 + (topHasPreview ? 40 : 0) + weatherExtraHeight + systemExtraHeight + replyExtraHeight
 
     anchors {
         top: true
@@ -65,10 +65,17 @@ PanelWindow {
 
     exclusiveZone: 0
 
-    // The popup is informational, never a keyboard owner. Sway/Wayland
-    // retains the focused application while notifications appear.
-    focusable: false
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    // Never acquire keyboard focus merely by receiving a notification.
+    // A deliberate click on the current live reply field owns it briefly;
+    // Send, Cancel, Escape, replacement or the bounded hold releases it.
+    property string replyKeyboardId:""
+    focusable: replyKeyboardId!=="" 
+    WlrLayershell.keyboardFocus: focusable ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    readonly property int replyExtraHeight: {
+        if(NotificationsService.externalActionsRevision<0||NotificationsService.notificationsRevision<0||NotificationsService.activeNotifications.count===0)return 0;
+        const e=NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1);
+        return NotificationsService.inlineReplyCapability(e.id)||e.inlineReplyReceipt||NotificationsService.inlineReplyUnavailable(e.id)?34:0;
+    }
 
     color: "transparent"
 
@@ -118,6 +125,7 @@ PanelWindow {
     }
 
     onDisplayedNotificationIdChanged: {
+        replyKeyboardId="";
         popupPointerReady = false;
         popupPointerGraceTimer.stop();
         if (displayedNotificationId !== "")
@@ -181,7 +189,7 @@ PanelWindow {
             rightMargin: 12
         }
 
-        height: 150 + (notificationsWindow.topHasPreview ? 40 : 0) + notificationsWindow.weatherExtraHeight + notificationsWindow.systemExtraHeight
+        height: 150 + (notificationsWindow.topHasPreview ? 40 : 0) + notificationsWindow.weatherExtraHeight + notificationsWindow.systemExtraHeight + notificationsWindow.replyExtraHeight
 
         Repeater {
             model: NotificationsService.activeNotifications
@@ -192,6 +200,35 @@ PanelWindow {
                 required property int index
                 required property string notificationId
                 required property int eventRevision
+                required property string inlineReplyReceipt
+                readonly property var replyCapability:NotificationsService.externalActionsRevision>=0?NotificationsService.inlineReplyCapability(notificationId):null
+                readonly property int replyEpoch:replyCapability?.epoch??-1
+                readonly property string replyUnavailable:NotificationsService.externalActionsRevision>=0?NotificationsService.inlineReplyUnavailable(notificationId):""
+                readonly property bool replyEditing:notificationsWindow.replyKeyboardId===notificationId&&replyEpoch>=0&&visible
+                property int heldReplyEpoch:-1
+                function beginPopupReply(){
+                    if(!visible||!notificationsWindow.popupPointerReady||!replyCapability||notificationsWindow.displayedNotificationId!==notificationId)return false;
+                    if(!NotificationsService.beginReplyFocusHold(notificationId,replyEpoch))return false;
+                    heldReplyEpoch=replyEpoch;
+                    notificationsWindow.replyKeyboardId=notificationId;
+                    popupReplyDeadline.restart();
+                    Qt.callLater(()=>{if(replyEditing)popupReplyField.forceActiveFocus()});
+                    syncPopupHover();
+                    return true;
+                }
+                function endPopupReply(clear=true){
+                    popupReplyDeadline.stop();
+                    if(heldReplyEpoch>=0)NotificationsService.endReplyFocusHold(notificationId,heldReplyEpoch);
+                    heldReplyEpoch=-1;
+                    if(notificationsWindow.replyKeyboardId===notificationId)notificationsWindow.replyKeyboardId="";
+                    if(clear)popupReplyField.text="";
+                    syncPopupHover();
+                }
+                onReplyEpochChanged:if(heldReplyEpoch>=0&&replyEpoch!==heldReplyEpoch)endPopupReply();
+                onReplyEditingChanged:if(!replyEditing&&heldReplyEpoch>=0)endPopupReply();
+                Timer{id:popupReplyDeadline;interval:NotificationsService.maxReplyFocusHoldMs;repeat:false;onTriggered:notificationCard.endPopupReply()}
+                Connections{target:NotificationsService;function onReplyFocusHoldChanged(){if(notificationCard.heldReplyEpoch>=0&&NotificationsService.replyFocusHold?.id!==notificationCard.notificationId)notificationCard.endPopupReply()}}
+
                 required property string source
                 required property string sourceId
                 required property string title
@@ -272,7 +309,7 @@ PanelWindow {
 
                 property string heldHoverId:""
                 function syncPopupHover(){
-                    const wants=visible&&notificationsWindow.popupPointerReady&&popupHover.hovered;
+                    const wants=visible&&notificationsWindow.popupPointerReady&&(popupHover.hovered||replyEditing);
                     if(heldHoverId&&(!wants||heldHoverId!==notificationId)){
                         NotificationsService.resumePopupExpiration(heldHoverId);
                         heldHoverId="";
@@ -291,7 +328,7 @@ PanelWindow {
                     target:notificationsWindow
                     function onPopupPointerReadyChanged(){notificationCard.syncPopupHover();}
                 }
-                Component.onDestruction:if(heldHoverId)NotificationsService.resumePopupExpiration(heldHoverId)
+                Component.onDestruction:{if(heldReplyEpoch>=0)NotificationsService.endReplyFocusHold(notificationId,heldReplyEpoch);if(heldHoverId)NotificationsService.resumePopupExpiration(heldHoverId)}
                 onVisibleChanged: {
                     if (!visible)
                         clearOpenIntent();
@@ -566,9 +603,9 @@ PanelWindow {
                     anchors.leftMargin: 15
                     anchors.rightMargin: 15
                     anchors.topMargin: 8
-                    anchors.bottom: externalActionRow.visible ? externalActionRow.top : undefined
-                    anchors.bottomMargin: externalActionRow.visible ? 4 : 0
-                    clip: externalActionRow.visible
+                    anchors.bottom: externalActionRow.visible ? externalActionRow.top : popupReplyRow.visible ? popupReplyRow.top : undefined
+                    anchors.bottomMargin: externalActionRow.visible||popupReplyRow.visible ? 4 : 0
+                    clip: externalActionRow.visible||popupReplyRow.visible
 
                     spacing: 4
 
@@ -660,6 +697,56 @@ PanelWindow {
                     }
                 }
 
+                Row {
+                    id:popupReplyRow;objectName:"notificationPopupInlineReply"
+                    anchors{left:parent.left;right:parent.right;bottom:parent.bottom;leftMargin:13;rightMargin:13;bottomMargin:7}
+                    height:28;spacing:4;z:6
+                    visible:!!notificationCard.replyCapability||notificationCard.inlineReplyReceipt!==""||notificationCard.replyUnavailable!==""
+                    Rectangle{
+                        visible:!!notificationCard.replyCapability
+                        width:Math.max(0,popupReplyRow.width-56-32-8);height:28
+                        color:Colors.black;border.color:Colors.cyan;border.width:1
+                        TextInput{
+                            id:popupReplyField;objectName:"notificationPopupReplyField"
+                            anchors.fill:parent;anchors.margins:5
+                            enabled:notificationCard.replyEditing
+                            color:Colors.white;maximumLength:4096;selectByMouse:true;clip:true;font.pixelSize:12
+                            Accessible.name:"Reply text"
+                            Keys.onEscapePressed:notificationCard.endPopupReply()
+                        }
+                        GohuText{anchors.fill:popupReplyField;color:Colors.cyan;font.pixelSize:10;visible:!popupReplyField.text&&!popupReplyField.activeFocus;text:notificationCard.replyCapability?.placeholder||"TYPE A REPLY";elide:Text.ElideRight}
+                        MouseArea{
+                            anchors.fill:parent;visible:!notificationCard.replyEditing
+                            cursorShape:Qt.IBeamCursor
+                            onClicked:notificationCard.beginPopupReply()
+                        }
+                    }
+                    ActionButton{
+                        id:popupReplySend;objectName:"notificationPopupReplySend"
+                        width:56;height:28;label:"SEND";labelPixelSize:9
+                        visible:!!notificationCard.replyCapability
+                        available:notificationCard.replyEditing&&popupReplyField.text.trim()!==""
+                        acceptedButtons:Qt.LeftButton
+                        onTriggered:{
+                            const draft=popupReplyField.text,epoch=notificationCard.replyEpoch;
+                            NotificationsService.dispatchInlineReply(notificationCard.notificationId,epoch,draft);
+                            notificationCard.endPopupReply();
+                        }
+                    }
+                    ActionButton{
+                        objectName:"notificationPopupReplyCancel";width:32;height:28;label:"X";accentColor:Colors.red
+                        visible:!!notificationCard.replyCapability;available:notificationCard.replyEditing
+                        acceptedButtons:Qt.LeftButton;Accessible.name:"Cancel reply"
+                        onTriggered:notificationCard.endPopupReply()
+                    }
+                    GohuText{
+                        objectName:"notificationPopupReplyStatus";width:parent.width;height:28
+                        visible:!notificationCard.replyCapability&&(notificationCard.inlineReplyReceipt!==""||notificationCard.replyUnavailable!=="")
+                        color:Colors.cyan;font.pixelSize:10;elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter
+                        text:notificationCard.inlineReplyReceipt==="handed-to-source"?"REPLY HANDED TO SOURCE":notificationCard.inlineReplyReceipt==="outcome-unknown"?"REPLY OUTCOME UNKNOWN • NO RETRY":notificationCard.replyUnavailable
+                    }
+                }
+
                 // Native sender actions or current Clock alarm controls.
                 // Never reconstruct callable actions from saved history.
                 Row {
@@ -668,7 +755,7 @@ PanelWindow {
                         bottom: parent.bottom
                         right: parent.right
                     }
-                    anchors.bottomMargin: 9
+                    anchors.bottomMargin: 9+(popupReplyRow.visible?34:0)
                     anchors.rightMargin: 13
                     spacing: 6
                     visible: notificationCard.popupActions.length > 0

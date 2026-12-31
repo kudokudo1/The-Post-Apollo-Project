@@ -902,6 +902,27 @@ Singleton {
         return true;
     }
 
+    // Identify known message sources using only supplied provenance, never
+    // a title/body or cached contact address. The source classification is
+    // presentation only; it cannot create a callable reply capability.
+    function inlineReplyProvider(entry){
+        const tokens=(String(entry?.source||"")+" "+String(entry?.sourceId||"")).toLowerCase().split(/[^a-z0-9]+/);
+        const host=String(entry?.websiteHost||"").toLowerCase();
+        if(tokens.includes("blueferry"))return "phone";
+        if(tokens.some(x=>["discord","vesktop","equibop"].includes(x))||host==="discord.com"||host.endsWith(".discord.com"))return "discord";
+        if(tokens.includes("chatgpt")||host==="chatgpt.com"||host==="chat.openai.com")return "chatgpt";
+        return "";
+    }
+    function inlineReplyUnavailable(eventId){
+        const id=String(eventId||""),i=indexOfNotification(notifications,id);
+        if(i<0||inlineReplyCapability(id))return "";
+        const entry=notifications.get(i),provider=inlineReplyProvider(entry);
+        if(!provider||entry.inlineReplyReceipt)return "";
+        if(provider==="phone")return "PHONE REPLY ACCESS NOT GRANTED";
+        const live=liveExternalNotifications[id];
+        if(!live||live.replyDisabled||live.expiresAt<=Date.now())return "INLINE REPLY NO LONGER AVAILABLE // OPEN APP";
+        return "SOURCE DOES NOT OFFER INLINE REPLY // OPEN APP";
+    }
     function inlineReplyCapability(eventId){
         const id=String(eventId||""),live=liveExternalNotifications[id];
         const i=indexOfNotification(notifications,id);
@@ -910,7 +931,7 @@ Singleton {
         const entry=notifications.get(i);
         // BlueFerry's phone messages have their own separately scoped owner.
         // Do not reinterpret its native action or display sender as a thread.
-        if(String(entry.source||"").toLowerCase()==="blueferry")return null;
+        if(inlineReplyProvider(entry)==="phone")return null;
         return {epoch:live.replyEpoch,placeholder:String(live.notification.inlineReplyPlaceholder||"").slice(0,120)};
     }
     function dispatchInlineReply(eventId,epoch,text){
@@ -924,7 +945,7 @@ Singleton {
         liveExternalNotifications=next;externalActionsRevision++;
         const receipt=(status)=>{
             const i=indexOfNotification(notifications,id);
-            if(i>=0){notifications.setProperty(i,"inlineReplyReceipt",status);markNotificationsChanged();scheduleHistorySave();}
+            if(i>=0){notifications.setProperty(i,"inlineReplyReceipt",status);const activeIndex=indexOfNotification(activeNotifications,id);if(activeIndex>=0)activeNotifications.setProperty(activeIndex,"inlineReplyReceipt",status);markNotificationsChanged();scheduleHistorySave();}
         };
         receipt("outcome-unknown");
         try{live.notification.sendInlineReply(text);receipt("handed-to-source");return true;}

@@ -11,6 +11,8 @@ Item {
     property bool creatingHidden:false
     property string selectedDevice:""
     property bool confirmActivate:false
+    property bool confirmDisconnect:false
+    property bool changingPassword:false
     readonly property var readyDevices:owner.devices.filter(d=>d.ready)
     readonly property var activeTarget:readyDevices.find(d=>d.path===selectedDevice)??null
     property bool dirty:false
@@ -19,7 +21,7 @@ Item {
     function select(row){
         selected=row;profileName.text=row.name;autoconnect=row.autoconnect;priority.text=String(row.priority);
         ip4.load(row.ipv4);ip6.load(row.ipv6)
-        confirmDelete=false;confirmActivate=false;selectedDevice=readyDevices.length===1?readyDevices[0].path:"";dirty=false;touchedIp={ipv4:false,ipv6:false};editScroll.contentY=0
+        confirmDelete=false;confirmActivate=false;confirmDisconnect=false;changingPassword=false;selectedDevice=readyDevices.length===1?readyDevices[0].path:"";dirty=false;touchedIp={ipv4:false,ipv6:false};editScroll.contentY=0
     }
     function refresh(){
         if(owner.busy)return
@@ -40,7 +42,7 @@ Item {
         function onSettled(ok,result,action){
             if(!ok)return
             if(action==="create-hidden"&&result.profile){pane.creatingHidden=false;pane.select(result.profile)}
-            else if(["edit","activate"].includes(action)&&result.profile?.id===pane.selected?.id)pane.select(result.profile)
+            else if(["edit","activate","disconnect","password"].includes(action)&&result.profile?.id===pane.selected?.id)pane.select(result.profile)
             else if(action==="delete"&&result.id===pane.selected?.id){pane.selected=null;pane.confirmDelete=false;pane.dirty=false}
         }
     }
@@ -109,6 +111,16 @@ Item {
                     labelText:pane.confirmActivate?"CONFIRM SWITCH TO THIS PROFILE":pane.activeTarget?.active?"SWITCH CONNECTION":"CONNECT SAVED PROFILE"
                     interactive:!!pane.activeTarget&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty;opacity:interactive?1:.45
                     onTriggered:if(pane.activeTarget.active&&!pane.confirmActivate)pane.confirmActivate=true;else pane.owner.activate(pane.selected,pane.selectedDevice)}
+                ModeButton{objectName:"networkProfilePassword";visible:pane.selected?.passwordEditable===true;width:parent.width;height:30;textOnly:true;bordered:true;
+                    labelText:pane.changingPassword?"CANCEL PASSWORD CHANGE":"REPLACE SAVED PASSWORD";interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty;
+                    onTriggered:pane.changingPassword=!pane.changingPassword}
+                Loader{width:parent.width;height:item?.implicitHeight??0;active:pane.changingPassword&&pane.selected?.passwordEditable===true
+                    sourceComponent:NetworkSavedPasswordPane{owner:pane.owner;profile:pane.selected;onSubmitRequested:secret=>pane.owner.replacePassword(pane.selected,secret)}
+                }
+                ModeButton{objectName:"networkProfileDisconnect";visible:pane.selected?.type==="wifi"&&pane.selected?.active===true;width:parent.width;height:30;textOnly:true;bordered:true;
+                    labelText:pane.confirmDisconnect?"CONFIRM DISCONNECT THIS PROFILE":"DISCONNECT SAVED PROFILE";
+                    interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty;opacity:interactive?1:.45
+                    onTriggered:if(pane.confirmDisconnect)pane.owner.disconnect(pane.selected);else pane.confirmDisconnect=true}
                 ModeButton{objectName:"networkProfileDelete";width:parent.width;height:30;textOnly:true;bordered:true;
                     labelText:pane.selected?.active?"DISCONNECT BEFORE DELETE":pane.confirmDelete?"CONFIRM DELETE EXACT PROFILE":"DELETE SAVED PROFILE";
                     interactive:!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown;opacity:interactive?1:.45;

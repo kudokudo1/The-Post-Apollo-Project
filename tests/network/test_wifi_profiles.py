@@ -32,12 +32,15 @@ class Backend:
         self.add(settings);self.active=True;self.calls.append(("activate",device));return PATH,"/active"
     def activate(self,path,device):
         self.calls.append(("activate",device));self.active=True;return "/active"
+    def disconnect(self,path): self.calls.append(("disconnect",path));self.active=False;return "PROFILE NO LONGER ACTIVE // NETWORKMANAGER READBACK"
     def connection_state(self,path): return "CONNECTED // NETWORKMANAGER READBACK"
     def active_paths(self): return {PATH} if self.active else set()
     def read(self,path,active): return p.groups(p.encode(self.data)),self.version
     def update(self,path,version,settings):
         self.calls.append(("update",path,version));assert version==self.version
         self.data=p.groups(settings);self.version+=1
+        if "psk" in self.data.get("802-11-wireless-security",{}):
+            self.hiddenSecretWitness=self.data["802-11-wireless-security"].pop("psk").unpack()=="fixture-correct"
     def delete(self,path): self.calls.append(("delete",path));self.removed=True
     def request(self,action,**kw): return {"action":action,"owner":self.owner,"path":PATH,"id":UUID,"version":str(self.version),**kw}
 
@@ -77,6 +80,17 @@ class Tests(unittest.TestCase):
         with self.assertRaises(p.Refused):
             p.execute(b.request("edit",draft={"ipv4":{"method":"manual","addresses":["2001:db8::5/64"],"gateway":"","dns":[],"ignoreAutoDns":False}}),b)
         self.assertEqual(b.calls,[])
+    def test_password_and_disconnect(self):
+        b=self.backend;b.active=True
+        request=b.request("password",password="fixture-correct")
+        b.data["802-11-wireless-security"]["psk-flags"]=v("u",1)
+        with self.assertRaises(p.Refused):p.execute(request,b)
+        b.data["802-11-wireless-security"]["psk-flags"]=v("u",0)
+        result=p.execute(request,b)
+        self.assertTrue(b.hiddenSecretWitness and result["profile"]["active"])
+        self.assertNotIn("fixture-correct",str(result))
+        self.assertTrue(p.execute(b.request("disconnect",confirmed=True),b)["ok"])
+        self.assertFalse(b.active)
     def test_hidden_and_activate(self):
         b=self.backend
         req={"action":"create-hidden","owner":b.owner,"device":"/org/freedesktop/NetworkManager/Devices/7","ssid":"Hidden Lab","security":"wpa-psk","password":"fixture-correct","connect":True}

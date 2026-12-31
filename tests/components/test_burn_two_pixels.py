@@ -18,3 +18,11 @@ for backend in ("rhi", "software"):
     )
     assert upper > 100, (backend, upper)
     print(f"{backend}: {upper} changed pixels well above Burn button")
+
+    # The actual first arm and terminal cool must have visibly distinct frames.
+    def frame(name):return Image.open(directory / f"burn-two-{name}.png").convert("RGB")
+    def changed(a,b):
+        return sum(sum(abs(x-y) for x,y in zip(a.getpixel((i,j)),b.getpixel((i,j))))>24 for j in range(a.height) for i in range(a.width))
+    if backend=="rhi":
+        assert changed(frame("armed-start"),frame("armed"))>15, "real ramp remains visible"
+    assert changed(frame("success-mid"),frame("success-late"))>35, "the real late Ash frames move"

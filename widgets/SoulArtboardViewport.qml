@@ -197,9 +197,19 @@ Flickable{
     function requestBlend(){const r=doc.finishBlend();if(!r)return false;if(sampler.busy){doc.notice="ARTWORK SAMPLE BUSY";return false;}const b=doc.selectedBoard,l=doc.selectedLayer(b),t=r.tile,token=++sampleSequence;const raw=Object.assign({},l,{visible:true,opacity:100,blendMode:"normal",folderId:""});sampleBinding={action:"blend-brush",token:token,receipt:r};doc.notice="BLENDING ACTUAL PIGMENT";if(!sampler.start(token,b,[raw],t.width,t.height,false,t.x,t.y)){sampleBinding=null;doc.notice="BLEND SAMPLE REFUSED";return false;}return true;}
     function cancelHit(){if(hitJob){hitJob=null;if(sampleBinding?.action==="select-hit"){sampleBinding=null;if(sampler.busy)sampler.retire();}}}
     function hitValid(job){const b=doc.selectedBoard;return !!job&&!!b&&job.boardId===b.id&&job.signature===doc.regionSignature(b)&&job.selectedLayerId===b.selectedLayerId&&job.selectedFolderId===b.selectedFolderId&&job.width===doc.boardWidth(b)&&job.height===doc.boardHeight(b)&&selectActive;}
+    function pickSceneObject(b,p,interior=true){
+        if(!selectActive||!b||b.id!==doc.selectedId)return false;
+        const object=doc.pickPerspectiveLayer(b,p,5/Math.max(.05,zoom),interior);
+        if(!object)return false;cancelFlick();return beginPerspectiveEdit(object.id);
+    }
     function selectArtwork(host,p){
         cancelHit();if(regionJob)cancelTiledRegion();if(sampler.busy)return false;
         const b=doc.selectedBoard,q=strokeAt(host,p),x=Math.floor(q.x),y=Math.floor(q.y),w=doc.boardWidth(b),h=doc.boardHeight(b),tile=Sample.pointTile(w,h,x,y);if(!b||host.modelData!==b.id||!tile)return false;
+        if(selectActive){
+            const sceneContext=doc.perspectiveEditing||doc.isPerspectiveLayer(doc.selectedLayer(b));
+            if(pickSceneObject(b,[q.x,q.y],sceneContext))return true;
+            if(sceneContext){doc.notice="NO 3D OBJECT AT POINT";return false;}
+        }
         const candidates=doc.hitCandidates(b);if(!candidates.length){doc.notice="NO VISIBLE ARTWORK";return false;}
         hitJob={boardId:b.id,board:b,signature:doc.regionSignature(b),selectedLayerId:b.selectedLayerId,selectedFolderId:b.selectedFolderId,width:w,height:h,x:x,y:y,tile:tile,candidates:candidates,index:0};return requestHit();
     }
@@ -1187,7 +1197,7 @@ Flickable{
                             model:JSON.parse(boardHost.perspectiveLayerIds)
                             SoulPerspectiveLayerOverlay{
                                 required property string modelData;anchors.fill:parent;z:8;doc:view.doc;board:boardHost.board;guideLayer:boardHost.board?.layers?.find(l=>l.id===modelData)??null;zoom:view.paintZoom
-                                offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop;operation:view.selectActive&&!view.drawingTools?.snapCalibration;showAxes:view.doc.perspectiveEditing||view.cameraToolActive;scenePreview:view.cameraOrbit?.kind==="scene"&&view.cameraOrbit.boardId===boardHost.board.id?{id:view.cameraOrbit.stageId,value:view.cameraOrbit.value}:boardHost.perspectivePreview;onStagePreview:value=>boardHost.perspectivePreview=value
+                                offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop;operation:view.selectActive&&!view.drawingTools?.snapCalibration;showAxes:view.doc.perspectiveEditing||view.cameraToolActive;scenePreview:view.cameraOrbit?.kind==="scene"&&view.cameraOrbit.boardId===boardHost.board.id?{id:view.cameraOrbit.stageId,value:view.cameraOrbit.value}:boardHost.perspectivePreview;onStagePreview:value=>boardHost.perspectivePreview=value;onPickRequested:value=>view.pickSceneObject(boardHost.board,[value.x,value.y],true)
                             }
                         }
                         Loader{

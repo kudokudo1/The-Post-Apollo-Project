@@ -76,6 +76,33 @@ function geometry(v,stageRecord,w,h){
     }
     return {edges:edges,ground:ground,axes:axes,contact:contact,bounds:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]};
 }
+// Hit the actual projected wire or convex primitive silhouette, never the
+// rectangular resize box. Stage is a grid reference: its empty cells do not
+// swallow normal artwork selection.
+function hitGeometry(g,point,tolerance,interior=false){
+    if(!g||!Array.isArray(point)||!point.every(Number.isFinite)||!Number.isFinite(tolerance)||tolerance<0)return false;
+    const segments=g.edges.concat(g.ground),sq=tolerance*tolerance;
+    for(const [a,b] of segments){const dx=b[0]-a[0],dy=b[1]-a[1],len=dx*dx+dy*dy;if(len<1e-12)continue;const t=Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dy)/len)),x=a[0]+dx*t,y=a[1]+dy*t;if((point[0]-x)**2+(point[1]-y)**2<=sq)return true;}
+    if(!interior)return false;
+    const points=segments.flat().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+    function cross(a,b,c){return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);}
+    const hull=[];
+    for(const p of points){while(hull.length>=2&&cross(hull[hull.length-2],hull[hull.length-1],p)<=0)hull.pop();hull.push(p);}
+    const lower=hull.length;for(let i=points.length-2;i>=0;i--){const p=points[i];while(hull.length>lower&&cross(hull[hull.length-2],hull[hull.length-1],p)<=0)hull.pop();hull.push(p);}if(hull.length>1)hull.pop();
+    return hull.length>=3&&hull.every((a,i)=>cross(a,hull[(i+1)%hull.length],point)>=-1e-8);
+}
+function localVertices(v){
+    if(!valid(v)||v.role==="stage")return [];
+    const x=v.width/100,z=v.depth/100,Y=v.role==="plane"?[0]:[0,v.height/50],out=[];
+    for(const a of [-x,x])for(const b of Y)for(const c of [-z,z])out.push([a,b,c]);
+    return out;
+}
+function lowestY(v){const points=localVertices(v);return points.length?Math.min(...points.map(p=>worldPoint(v,p)[1]))*50:null;}
+function ground(v){
+    const points=localVertices(v);if(!points.length)return null;
+    const localMin=Math.min(...points.map(p=>rotate(v,p)[1]))*50;
+    const n=Object.assign({},v,{y:Math.abs(localMin)<1e-8?0:-localMin});return valid(n)?n:null;
+}
 function drag(v,stageRecord,w,h,dx,dy,handle){
     if(!valid(v)||!valid(stageRecord)||![w,h,dx,dy].every(Number.isFinite)||w<=0||h<=0)return null;
     const n=Object.assign({},v),clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));

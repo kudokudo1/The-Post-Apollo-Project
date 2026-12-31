@@ -21,6 +21,7 @@ Item {
     property var pending:null
     property var scenePreview:null
     signal stagePreview(var value)
+    signal pickRequested(point logicalPoint)
     onPendingChanged:if(actual?.role==="stage")stagePreview(pending?{id:guideLayer?.id,value:pending}:null)
     readonly property var stageLayer:Perspective.stageFor(doc.layerList(board),guideLayer)
     readonly property bool stageVisible:!!stageLayer&&Folders.visible(board,stageLayer)&&stageLayer.opacity>0
@@ -57,7 +58,12 @@ Item {
             property string dragKind:"move"
             onPressed:m=>{if(m.button===Qt.RightButton&&root.actual?.role==="stage"){m.accepted=false;return;}dragKind=m.button===Qt.RightButton?"vertical":"move";original=root.doc.copy(root.actual);start=mapToItem(root,m.x,m.y);root.pending=original;}
             onPositionChanged:m=>{if(!original)return;const p=mapToItem(root,m.x,m.y);root.pending=Perspective.drag(original,original.role==="stage"?original:root.stageRecord,root.documentWidth,root.documentHeight,(p.x-start.x)/root.zoom,(p.y-start.y)/root.zoom,dragKind);}
-            onReleased:{const owner=root.doc,bid=root.board.id,lid=root.guideLayer?.id,from=original,to=root.pending;original=null;root.pending=null;dragKind="move";if(from&&to)owner.setPerspectiveLayer(bid,lid,from,to);}
+            onReleased:m=>{
+                const owner=root.doc,bid=root.board.id,lid=root.guideLayer?.id,from=original,to=root.pending,p=mapToItem(root,m.x,m.y),isClick=dragKind==="move"&&Math.hypot(p.x-start.x,p.y-start.y)<3;
+                original=null;root.pending=null;dragKind="move";
+                if(isClick){root.pickRequested(Qt.point((p.x+root.offsetX)/root.zoom,(p.y+root.offsetY)/root.zoom));return;}
+                if(from&&to)owner.setPerspectiveLayer(bid,lid,from,to);
+            }
             onCanceled:{original=null;root.pending=null;dragKind="move";}
         }
         Repeater {

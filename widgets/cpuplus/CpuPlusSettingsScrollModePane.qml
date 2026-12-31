@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import Quickshell
 import qs.services.input
 import "../../components"
@@ -34,13 +35,15 @@ Item {
                     font.pixelSize: 12
                     color: Colors.cyan
                 }
-                ActionButton {
+                BackDaggerButton {
                     width: parent.width
                     height: 34
-                    label: "BACK TO MOUSE SENSITIVITY"
-                    labelPixelSize: 10
+                    objectName: "cpuScrollModeBack"
+                    Accessible.name: "BACK TO MOUSE SENSITIVITY"
+                    Controls.ToolTip.visible: hovered
+                    Controls.ToolTip.text: Accessible.name
                     available: !ScrollModeSettings.busy
-                    onLeftClicked: ScrollModeSettings.closeModePage()
+                    onBackRequested: ScrollModeSettings.closeModePage()
                 }
                 ActionButton {
                     width: parent.width

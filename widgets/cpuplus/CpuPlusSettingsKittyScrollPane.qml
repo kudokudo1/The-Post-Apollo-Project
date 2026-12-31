@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import Quickshell
 import qs.services.input
 import "../../components"
@@ -33,12 +34,14 @@ Item {
                     color: Colors.cyan
                     font.pixelSize: 12
                 }
-                ActionButton {
+                BackDaggerButton {
                     width: parent.width
                     height: 34
-                    label: "BACK TO SWAY DEVICE CONTROLS"
-                    labelPixelSize: 9
-                    onLeftClicked: KittyScrollSettings.chooseMode(false)
+                    objectName: "cpuKittyBack"
+                    Accessible.name: "BACK TO SWAY DEVICE CONTROLS"
+                    Controls.ToolTip.visible: hovered
+                    Controls.ToolTip.text: Accessible.name
+                    onBackRequested: KittyScrollSettings.chooseMode(false)
                 }
                 ActionButton {
                     width: parent.width

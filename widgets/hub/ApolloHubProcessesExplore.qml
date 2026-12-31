@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls as Controls
 import "../../components"
 
 // P2-C: AppControl's owner-owned action gateway allows real inline controls.
@@ -396,14 +397,15 @@ Item {
                     onLeftClicked: processExplore.confirmAction()
                 }
             }
-            ActionButton {
+            BackDaggerButton {
                 visible: !processExplore.confirming
                 width: parent.width
                 height: 28
-                label: "BACK TO RUNNING"
-                labelPixelSize: 10
-                softGlowEnabled: false
-                onLeftClicked: processExplore.detailOpen = false
+                objectName: "hubProcessesBack"
+                Accessible.name: "BACK TO RUNNING"
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: Accessible.name
+                onBackRequested: processExplore.detailOpen = false
             }
         }
     }

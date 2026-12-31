@@ -1364,7 +1364,7 @@ for token in (
     'label: "CATALOG"',
     'label: "DETAILS"',
     'available: appsExplore.detailReady',
-    'label: "BACK TO CATALOG"',
+    'Accessible.name: "BACK TO CATALOG"',
     'String(appsExplore.selectedEntry.name)',
     'String(appsExplore.selectedEntry.genericName',
     'String(appsExplore.selectedEntry.id)',
@@ -1539,7 +1539,7 @@ for token in (
     'property bool appControlAvailable: false',
     'label: "RUNNING CONTROLS"',
     'onLeftClicked: appsExplore.selectedView = "running"',
-    'label: "BACK TO CATALOG"',
+    'Accessible.name: "BACK TO CATALOG"',
 ):
     assert token in apps_explore, f"AppControl entry missing {token}"
 for forbidden in (
@@ -1846,7 +1846,7 @@ for token in (
     'label: "REFRESH STREAMS"',
     'label: "APPLY VOLUME"',
     'label: "RESET DRAFT"',
-    'label: "BACK TO STREAMS"',
+    'Accessible.name: "BACK TO STREAMS"',
     'Slider {',
     'onActiveFocusChanged: streamsView.inputFocusChanged(activeFocus)',
     'PIPEWIRE-REPORTED STREAM // NOT VERIFIED APP IDENTITY',

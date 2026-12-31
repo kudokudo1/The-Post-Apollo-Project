@@ -771,6 +771,8 @@ PanelWindow {
                                 readonly property bool inViewport:!retiring&&devices.visible&&y+height>devices.contentY&&y<devices.contentY+devices.height
                                 readonly property int signalPercent:ReadPolicy.signalPercent(observation?.signalStrength)
                                 readonly property bool connectedWifi:wifi&&!retained&&observation?.connected===true
+                                // Use the actual NetworkManager known/saved flag, not the SSID or a favorite.
+                                readonly property bool inactiveSavedWifi:wifi&&!retiring&&observation?.connected!==true&&observation?.known===true
                                 readonly property color signalInk:retained||signalPercent<0?Colors.white:Colors[ReadPolicy.signalInkName(observation?.signalStrength)]
                                 readonly property bool actualPending:!!target&&(target.stateChanging===true||(root.wifiActions?.pendingTarget===target&&root.wifiActions.phase==="connecting"))
                                 readonly property bool enteringEnterprise:!retiring&&wifi&&root.wifiActions?.needsEnterprise===true&&root.wifiActions.pendingTarget===target
@@ -801,7 +803,7 @@ PanelWindow {
                                 ModeButton{
                                     id:rowFace;objectName:"networkDeviceSelect_"+entry.index;anchors.fill:parent
                                     customArtwork:true;primaryGlowEnabled:false;labelGlowEnabled:false;bordered:true;selected:entry.infoSelected
-                                    idleFillColor:Colors.dark;idlePrimaryColor:entry.connectedWifi?entry.signalInk:entry.observation?.connected===true?Colors.omnitrix:Colors.rose
+                                    idleFillColor:Colors.dark;idlePrimaryColor:entry.connectedWifi?entry.signalInk:entry.observation?.connected===true?Colors.omnitrix:entry.inactiveSavedWifi?Colors.blue:Colors.rose
                                     // Ordinary ModeButton owns the complete face, including the expanded information.
                                     // Connected strength is the idle rim/name identity, never an interaction-state override.
                                     activeFocusOnTab:true;keyboardActive:activeFocus&&!pointerInside;keyboardSelected:activeFocus&&selected
@@ -816,7 +818,7 @@ PanelWindow {
                                     property string documentSelectionRole:"control"
                                     z:2;anchors{left:favoriteButton.right;leftMargin:2;right:cancelAction.visible?cancelAction.left:action.visible?action.left:gear.left;rightMargin:5;top:parent.top;topMargin:5}
                                     spacing:2
-                                    NetworkHashText{glowEnabled:entry.inViewport;objectName:"networkDeviceName_"+entry.index;literalText:true;width:parent.width;font.pixelSize:11;color:entry.bodyInk(entry.connectedWifi?entry.signalInk:entry.observation?.connected===true?Colors.omnitrix:Colors.white);text:ReadPolicy.safeObservedName(entry.observation?.name);textFormat:Text.PlainText;elide:Text.ElideRight}
+                                    NetworkHashText{glowEnabled:entry.inViewport;objectName:"networkDeviceName_"+entry.index;literalText:true;width:parent.width;font.pixelSize:11;color:entry.bodyInk(entry.connectedWifi?entry.signalInk:entry.observation?.connected===true?Colors.omnitrix:entry.inactiveSavedWifi?Colors.blue:Colors.white);text:ReadPolicy.safeObservedName(entry.observation?.name);textFormat:Text.PlainText;elide:Text.ElideRight}
                                     Row{
                                         width:parent.width;spacing:0
                                         NetworkHashText{glowEnabled:entry.inViewport;

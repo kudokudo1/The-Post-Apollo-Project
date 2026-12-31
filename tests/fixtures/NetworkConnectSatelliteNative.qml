@@ -52,7 +52,11 @@ ShellRoot{
         const icon=satellite(0),btn=get("networkDeviceAction_0");
         if(h.stage===0){if(!icon||!satellite(1)||!satellite(2))return;h.mediumWidth=btn.width;
             const title=get("managedDefaultHeading");if(!h.check(title&&String(title.color)==="#dcf3fa"&&title.text.includes('<font color="#ffffff">//</font>'),"Wi-Fi heading neutral with white slash while disconnected"))return;
-            if(!h.check(get("networkDeviceStatus_0").text==="SAVED"&&String(get("networkDeviceStatus_0").color)==="#5b5fd4","Saved status blue"))return;
+            const savedFace=get("networkDeviceSelect_0"),savedName=get("networkDeviceName_0"),unsavedFace=get("networkDeviceSelect_3"),unsavedName=get("networkDeviceName_3");
+            if(!unsavedFace||!unsavedName)return;
+            if(!h.check(get("networkDeviceStatus_0").text==="SAVED"&&String(get("networkDeviceStatus_0").color)==="#5b5fd4"&&Qt.colorEqual(savedFace.border.color,Components.Colors.blue)&&Qt.colorEqual(savedName.color,Components.Colors.blue)&&Qt.colorEqual(savedName.halo(savedName.color),Components.Colors.blue)&&!savedFace.hovered&&Qt.colorEqual(unsavedFace.border.color,Components.Colors.rose)&&Qt.colorEqual(unsavedName.color,Components.Colors.white)&&Qt.colorEqual(get("networkDeviceStatus_3").color,Components.Colors.cyan),"Saved name/rim/status blue, matching hash; unsaved name and rim unchanged"))return;
+            savedFace.parent.grabToImage(img=>img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/network-saved-blue.png"));
+            unsavedFace.parent.grabToImage(img=>img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/network-unsaved-original.png"));
             const hash=h.find(btn,"networkConnectionSatelliteHash");
             if(!h.check(!icon.parent.layer.enabled&&btn.primaryGlowSource===null&&
                     (Quickshell.env("PA_EXPECT_RHI")!=="1"||hash&&hash.safeSource===icon.parent&&hash.sourceAttached&&hash.z<icon.parent.z),
@@ -93,7 +97,7 @@ ShellRoot{
         if(h.stage===41){pointer.mouseMove(btn,btn.width/2,btn.height/2,0,Qt.NoButton,Qt.NoModifier);h.stage=42;return;}
         if(h.stage===42){if(!h.check(btn.disconnectHovered&&String(icon.foregroundOverride)==="#d16041"&&String(btn.border.color)==="#d16041"&&Qt.colorEqual(btn.color,Components.Colors.yellow)&&!icon.waiting,"actual pointer hover red, stable measured tier"))return;h.capture(btn,"satellite-disconnect-hover",43);return;}
         if(h.stage===43){if(!h.check(h.click(btn)&&h.disconnects===1&&!a.connected,"actual native disconnect click"))return;h.stage=44;return;}
-        if(h.stage===44){if(!h.check(btn.labelText==="CONNECT"&&btn.width===h.mediumWidth&&!btn.disconnecting&&String(get("managedDefaultHeading").color)==="#dcf3fa","fixed footprint restored connect"))return;
+        if(h.stage===44){const savedFace=get("networkDeviceSelect_0"),savedName=get("networkDeviceName_0");if(!h.check(btn.labelText==="CONNECT"&&btn.width===h.mediumWidth&&!btn.disconnecting&&String(get("managedDefaultHeading").color)==="#dcf3fa"&&Qt.colorEqual(savedFace.idlePrimaryColor,Components.Colors.blue)&&Qt.colorEqual(savedName.halo(Components.Colors.blue),Components.Colors.blue),"fixed footprint restored connect; idle saved semantic restored"))return;
             if(!h.check(h.click(get("networkWifiScan"))&&device.scannerEnabled,"explicit scan"))return;h.stage=5;return;}
         if(h.stage===5){if(!h.check(h.click(get("networkWifiScan"))&&!device.scannerEnabled,"explicit scan stop"))return;h.stage++;return;}
         if(h.stage===6){const stale=satellite(3);if(!stale)return;if(!h.check(stale.stateName==="medium"&&stale.mutedObservation&&!stale.waiting&&owner.displayRows[3].retained===true,"last-seen strength muted and not animated"))return;

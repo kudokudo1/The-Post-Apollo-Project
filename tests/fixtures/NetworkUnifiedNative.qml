@@ -13,6 +13,8 @@ ShellRoot{
     property bool waiting:false
     property real phaseWitness:-1
     property int extraReads:0
+    readonly property var virtualModes:["bond","bridge","ip-tunnel","macsec","team","vlan","wireguard"]
+    property int virtualIndex:0
     property int managerCalls:0
     property int wifiCalls:0
     property int btConnectCalls:0
@@ -53,8 +55,8 @@ ShellRoot{
         function submit(req,done){
             if(req.action!=="read-type"){done({ok:false,notice:"unexpected request"});return;}
             h.extraReads++;
-            const devices=req.type==="infiniband"?[{path:"/fixture/ib",name:"fixture-ib",managed:true,activated:false}]:req.type==="mobile"?[{path:"/fixture/md",name:"fixture-modem",managed:true,activated:true}]:[];
-            const saved=req.type==="dsl"?[{id:"fixture-dsl",name:"Saved PPPoE",nativeType:"pppoe",active:false}]:[];
+            const devices=req.type==="infiniband"?[{path:"/fixture/ib",name:"fixture-ib",managed:true,activated:false}]:req.type==="mobile"?[{path:"/fixture/md",name:"fixture-modem",managed:true,activated:true}]:h.virtualModes.includes(req.type)?[{path:"/fixture/"+req.type,name:"fixture-"+req.type,managed:true,activated:false}]:[];
+            const saved=req.type==="dsl"?[{id:"fixture-dsl",name:"Saved PPPoE",nativeType:"pppoe",active:false}]:h.virtualModes.includes(req.type)?[{id:"fixture-"+req.type,name:"Saved "+req.type,nativeType:req.type,active:false}]:[];
             done({ok:true,type:req.type,devices:devices,savedProfiles:saved});
         }
     }
@@ -101,13 +103,13 @@ ShellRoot{
             if(!h.check(h.click(dock)&&window.menuOpen&&window.selectedMode==="ethernet"&&h.managerCalls===0,"existing right-click dock toggles and opens Ethernet; no external launch"))return;
             h.step=8;return;}
         if(h.step===8){
-            const names=["bluetooth","wifi","ethernet","infiniband","mobile","dsl"],buttons=names.map(id=>h.get("networkMode_"+id));
+            const names=["bluetooth","wifi","ethernet","infiniband","mobile","dsl"].concat(h.virtualModes),buttons=names.map(id=>h.get("networkMode_"+id));
             if(!h.check(buttons.every((b,i)=>b&&b.visible&&(i===0||b.y>buttons[i-1].y))&&buttons[4].labelText==="Mobile Bb"&&buttons[5].labelText==="DSL // PPPoE"&&h.click(buttons[3]),"six ordered selectors and actual InfiniBand pointer"))return;
             h.step=9;return;
         }
         if(h.step===9){
             const d=h.get("networkExtraDevice_0");if(!d)return;
-            if(!h.check(window.selectedMode==="infiniband"&&d.text==="fixture-ib // OBSERVED"&&!h.get("networkSavedProfiles").visible&&h.extraReads===1&&h.click(h.get("networkMode_mobile")),"exact InfiniBand observation, no edit affordance"))return;
+            if(!h.check(window.selectedMode==="infiniband"&&d.text==="fixture-ib // OBSERVED"&&h.get("networkSavedProfiles").visible&&h.extraReads===1&&h.click(h.get("networkMode_mobile")),"exact InfiniBand observation, saved profile gear available"))return;
             h.step=10;return;
         }
         if(h.step===10){
@@ -122,6 +124,32 @@ ShellRoot{
         }
         if(h.step===12){
             if(!h.check(h.extraReads===4&&h.click(h.get("networkMode_wifi"))&&window.selectedMode==="wifi"&&!h.get("networkExtraTypeInventory").visible&&h.wifiCalls===2&&h.btConnectCalls===1&&h.btDisconnectCalls===1,"return legacy WiFi with no new connection actions"))return;
-            console.info("NETWORK_UNIFIED_PASS");Qt.quit();}
+            h.step=13;return;}
+        if(h.step===13){
+            const view=h.get("networkModeRailView"),last=h.get("networkMode_wireguard"),bar=h.get("networkModeRailScrollbar");
+            if(!h.check(view&&last&&bar&&last.height===36&&view.contentHeight>=last.y+last.height&&bar.visible===(view.contentHeight>view.height),"actual fixed-height rail content and conditional reserved scrollbar"))return;
+            if(bar.visible){const first=h.get("networkMode_bluetooth");h.phaseWitness=view.contentY;pointer.mouseWheel(first,first.width/2,first.height/2,Qt.NoButton,Qt.NoModifier,0,-120,0);}
+            h.step=14;return;
+        }
+        if(h.step===14){
+            const view=h.get("networkModeRailView"),bar=h.get("networkModeRailScrollbar");
+            if(!h.check(!bar.visible||(view.contentY>h.phaseWitness&&view.width+bar.reservedExtent<=bar.geometryHost.width+.5),"actual wheel over row scrolls in reserved gutter"))return;
+            h.step=15;return;
+        }
+        if(h.step===15){
+            const view=h.get("networkModeRailView"),button=h.get("networkMode_"+h.virtualModes[h.virtualIndex]);
+            if(!h.check(button&&button.height===36&&h.get("networkTypeLabel_"+h.virtualModes[h.virtualIndex]).implicitWidth<=button.width-2,"virtual mode actual button and full caption"))return;
+            if(button.y<view.contentY||button.y+button.height>view.contentY+view.height)button.forceActiveFocus();
+            if(!h.check(button.y>=view.contentY-.5&&button.y+button.height<=view.contentY+view.height+.5&&h.click(button),"keyboard reveal and actual pointer "+h.virtualModes[h.virtualIndex]))return;
+            h.step=16;return;
+        }
+        if(h.step===16){
+            const k=h.virtualModes[h.virtualIndex],d=h.get("networkExtraDevice_0"),p=h.get("networkExtraProfile_0");
+            if(window.selectedMode!==k||d?.text!=="fixture-"+k+" // OBSERVED"||p?.text!=="Saved "+k+" // "+k.toUpperCase()+" // SAVED")return;
+            if(!h.check(h.extraReads===5+h.virtualIndex&&!h.get("networkSavedProfiles").visible,"exact passive virtual inventory "+k))return;
+            if(++h.virtualIndex<h.virtualModes.length){h.step=15;return;}
+            h.capture("network-wireguard",17);return;
+        }
+        if(h.step===17){if(!h.check(h.extraReads===11&&h.wifiCalls===2&&h.btConnectCalls===1&&h.btDisconnectCalls===1,"no new connection effects"))return;console.info("NETWORK_UNIFIED_PASS");Qt.quit();}
     }}
 }

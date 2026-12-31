@@ -4,11 +4,12 @@ from test_wifi_profiles import p, profile, v
 from gi.repository import Gio, GLib, NM
 from test_wifi_profile_wire import iface, method, prop
 
-KINDS=("infiniband","gsm","cdma","pppoe","adsl","802-3-ethernet")
+VIRTUAL=("bond","bridge","ip-tunnel","macsec","team","vlan","wireguard")
+KINDS=("infiniband","gsm","cdma","pppoe","adsl","802-3-ethernet")+VIRTUAL
 PATHS=[p.ROOT+"/Settings/"+str(i+1) for i in range(len(KINDS))]
-DEVICES=[p.ROOT+"/Devices/"+str(i+1) for i in range(6)]
+DEVICES=[p.ROOT+"/Devices/"+str(i+1) for i in range(6+len(VIRTUAL))]
 ACTIVE=[p.ROOT+"/ActiveConnection/"+str(i+1) for i in range(2)]
-TYPES=[NM.DeviceType.INFINIBAND,NM.DeviceType.MODEM,NM.DeviceType.ADSL,NM.DeviceType.PPP,NM.DeviceType.PPP,NM.DeviceType.ETHERNET]
+TYPES=[NM.DeviceType.INFINIBAND,NM.DeviceType.MODEM,NM.DeviceType.ADSL,NM.DeviceType.PPP,NM.DeviceType.PPP,NM.DeviceType.ETHERNET,NM.DeviceType.BOND,NM.DeviceType.BRIDGE,NM.DeviceType.IP_TUNNEL,NM.DeviceType.MACSEC,NM.DeviceType.TEAM,NM.DeviceType.VLAN,NM.DeviceType.WIREGUARD]
 def serve():
     bus=Gio.bus_get_sync(Gio.BusType.SYSTEM,None)
     bus.call_sync("org.freedesktop.DBus","/org/freedesktop/DBus","org.freedesktop.DBus","RequestName",v("(su)",(p.NM_NAME,0)),GLib.VariantType.new("(u)"),Gio.DBusCallFlags.NONE,2000,None)
@@ -18,6 +19,7 @@ def serve():
         doc["connection"]["uuid"]=v("s",f"01000000-0000-4000-8000-{i+1:012d}")
         doc["connection"]["id"]=v("s",f"Fixture {kind}")
         if kind=="gsm":doc["gsm"]={"password":v("s","fictional-not-for-inventory"),"apn":v("s","fixture")}
+        if kind=="wireguard":doc["wireguard"]={"private-key":v("s","fictional-not-for-inventory-wireguard")}
         settings[PATHS[i]]=doc
     def call(conn,sender,path,interface,name,args,inv):
         if name=="GetDevices":out=v("(ao)",(DEVICES,))
@@ -59,7 +61,7 @@ def run():
                 done=subprocess.run([sys.executable,"-B",p.__file__],input=json.dumps(req)+"\n",capture_output=True,text=True,check=True,timeout=15,env=env)
                 assert "fictional-not-for-inventory" not in done.stdout+done.stderr
                 return json.loads(done.stdout)
-            for mode,types,devices in (("infiniband",{"infiniband"},{0}),("mobile",{"gsm","cdma"},{1}),("dsl",{"pppoe","adsl"},{2,3})):
+            for mode,types,devices in (("infiniband",{"infiniband"},{0}),("mobile",{"gsm","cdma"},{1}),("dsl",{"pppoe","adsl"},{2,3}))+tuple((k,{k},{i+6}) for i,k in enumerate(VIRTUAL)):
                 result=cli({"action":"read-type","type":mode})
                 assert result["ok"] and result["type"]==mode,result
                 assert {r["nativeType"] for r in result["savedProfiles"]}==types,result
@@ -68,6 +70,7 @@ def run():
             assert not cli({"action":"read-type","type":"wifi"})["ok"]
             assert not cli({"action":"read-type","type":"mobile","draft":{}})["ok"]
             assert not cli({"action":"list","type":"mobile"})["ok"] # legacy mutation owner remains unaffected
+            for k in VIRTUAL:assert not cli({"action":"list","type":k})["ok"]
             assert os.listdir(root)==[] # no trash receipt creation or local write
         print("NETWORK_EXTRA_BEARER_WIRE_PASS")
     finally:

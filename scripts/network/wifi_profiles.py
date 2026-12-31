@@ -3,6 +3,7 @@ import ipaddress
 import hashlib
 import profile_quarantine as quarantine
 import ethernet_profile as wired_link
+import infiniband_profile as ib_link
 import json
 import re
 import sys
@@ -116,25 +117,32 @@ def password_editable(settings):
 
 # Gear returns an allowlisted, non-secret projection rather than the whole
 # GetSettings dictionary. Each section is independently patchable.
-PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth"}
-# Additional bearer types are inventory-only; never admit them to the existing
-# profile mutation/activation/quarantine routes just to expose a navigation row.
-EXTRA_PROFILE_TYPES={"infiniband":{"infiniband"},"mobile":{"gsm","cdma"},"dsl":{"pppoe","adsl"}}
-EXTRA_DEVICE_TYPES={"infiniband":int(NM.DeviceType.INFINIBAND),"mobile":int(NM.DeviceType.MODEM),"dsl":int(NM.DeviceType.ADSL)}
+PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband"}
+# Passive inventory remains available independently; only PROFILE_TYPES admits versioned profile editing.
+EXTRA_PROFILE_TYPES={"infiniband":{"infiniband"},"mobile":{"gsm","cdma"},"dsl":{"pppoe","adsl"},
+                     "bond":{"bond"},"bridge":{"bridge"},"ip-tunnel":{"ip-tunnel"},"macsec":{"macsec"},
+                     "team":{"team"},"vlan":{"vlan"},"wireguard":{"wireguard"}}
+EXTRA_DEVICE_TYPES={"infiniband":int(NM.DeviceType.INFINIBAND),"mobile":int(NM.DeviceType.MODEM),"dsl":int(NM.DeviceType.ADSL),
+                    "bond":int(NM.DeviceType.BOND),"bridge":int(NM.DeviceType.BRIDGE),"ip-tunnel":int(NM.DeviceType.IP_TUNNEL),
+                    "macsec":int(NM.DeviceType.MACSEC),"team":int(NM.DeviceType.TEAM),"vlan":int(NM.DeviceType.VLAN),
+                    "wireguard":int(NM.DeviceType.WIREGUARD)}
 def extra_inventory(request,backend,paths,active):
     require(set(request)=={"action","type"} and type(request["type"]) is str and request["type"] in EXTRA_PROFILE_TYPES,"INVALID BEARER INVENTORY REQUEST")
     kind=request["type"]; rows=[]; matched=set()
+    receipts=trash_rows(backend) if kind=="infiniband" else {}
     for path in paths:
         settings,version=backend.read(path,active)
         c=settings.get("connection",{}); native=value(c,"type")
         if native not in EXTRA_PROFILE_TYPES[kind]:continue
         uid=value(c,"uuid")
         require(type(uid) is str and UUID.fullmatch(uid),"INVALID PROFILE ID")
+        if kind=="infiniband" and quarantine_state(settings,summarize(settings,version,path,path in active,backend.owner),receipts.get(uid),backend):continue
         matched.add(path)
         rows.append({"id":uid,"name":label(value(c,"id","")),"nativeType":native,"active":path in active})
     devices=backend.extra_devices(kind,matched)
     rows.sort(key=lambda row:(not row["active"],row["name"].casefold(),row["id"]))
     return {"ok":True,"type":kind,"devices":devices,"savedProfiles":rows,"notice":"READ-ONLY NETWORKMANAGER INVENTORY"}
+
 
 
 def local_permission():
@@ -263,6 +271,8 @@ def link_summary(settings):
         common.update(wifi_link_summary(settings))
     elif kind=="802-3-ethernet":
         common.update(wired_link.summary(settings))
+    elif kind=="infiniband":
+        common.update(ib_link.summary(settings))
     else:
         common.update(deviceAddress=mac_read(group,"bdaddr"),networkType=value(group,"type","") or "",
                       editableFields=[])
@@ -720,12 +730,16 @@ def edit_general(settings,draft,vpn_ids,zones):
         require(exact_int(draft["autoconnectRetries"],-1,999),"INVALID AUTOCONNECT RETRIES")
         group["autoconnect-retries"]=GLib.Variant("i",draft["autoconnectRetries"])
 
-def edit_link(settings,draft,wifi_devices=(),wired_devices=()):
+def edit_link(settings,draft,wifi_devices=(),wired_devices=(),infiniband_devices=()):
     kind=value(settings["connection"],"type")
     if kind=="802-11-wireless":return edit_wifi_link(settings,draft,wifi_devices)
     if kind=="802-3-ethernet":
         try: wired_link.edit(settings,draft,wired_devices)
         except wired_link.EthernetRefused as e:raise Refused(str(e))
+        return
+    if kind=="infiniband":
+        try: ib_link.edit(settings,draft,infiniband_devices)
+        except ib_link.InfinibandRefused as e:raise Refused(str(e))
         return
     info=link_summary(settings)
     require(isinstance(draft,dict) and bool(draft) and set(draft)<=set(info["editableFields"]),"INAPPLICABLE OR ADVANCED LINK SETTINGS")
@@ -899,7 +913,7 @@ def edit_ip(settings, name, draft, family):
                 group[key]=GLib.Variant("i",draft[field])
 
 
-def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_devices=()):
+def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_devices=(),infiniband_devices=()):
     require(isinstance(draft,dict) and set(draft)<={"name","autoconnect","priority","ipv4","ipv6","general","link","proxy","dcb","ipv4Options","ipv6Options"} and bool(draft),"INVALID PROFILE DRAFT")
     c=settings["connection"]
     if "name" in draft:
@@ -916,7 +930,7 @@ def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_device
         key="ipv"+str(family)
         if key in draft: edit_ip(settings,key,draft[key],family)
     if "general" in draft:edit_general(settings,draft["general"],vpn_ids,zones)
-    if "link" in draft:edit_link(settings,draft["link"],wifi_devices=wifi_devices,wired_devices=wired_devices)
+    if "link" in draft:edit_link(settings,draft["link"],wifi_devices=wifi_devices,wired_devices=wired_devices,infiniband_devices=infiniband_devices)
     if "proxy" in draft:edit_proxy(settings,draft["proxy"])
     if "dcb" in draft:edit_dcb(settings,draft["dcb"])
     for family in (4,6):
@@ -1048,6 +1062,22 @@ class Native:
             rows.append({"path":path,"name":name,"ready":bool(self.prop(path,iface,"Managed")),
                          "active":self.prop(path,iface,"ActiveConnection")!="/",
                          "permanentMac":wired_link.canonical_mac(permanent,True) or ""})
+        return rows
+    def infiniband_devices(self):
+        paths=self.call(ROOT,NM_NAME,"GetDevices",None,"(ao)").unpack()[0]
+        require(len(paths)<=64,"DEVICE INVENTORY LIMIT EXCEEDED")
+        rows=[]
+        for path in paths:
+            iface=NM_NAME+".Device"
+            if self.prop(path,iface,"DeviceType")!=int(NM.DeviceType.INFINIBAND):continue
+            name=self.prop(path,iface,"Interface")
+            if not ib_link.valid_name(name):continue
+            # NM Device.Infiniband exposes a 20-byte HwAddress (not an
+            # Ethernet-style PermHwAddress). Stable identity is its last 8 bytes.
+            try:address=self.prop(path,NM_NAME+".Device.Infiniband","HwAddress")
+            except GLib.Error:address=self.prop(path,iface,"HwAddress")
+            rows.append({"type":"infiniband","path":path,"name":name,"ready":bool(self.prop(path,iface,"Managed")),
+                         "active":self.prop(path,iface,"ActiveConnection")!="/","permanentMac":ib_link.canonical_mac(address)})
         return rows
     def firewall_zones(self):
         # Explicit inventory only; never starts firewalld or changes zones.
@@ -1346,7 +1376,7 @@ def execute(request, backend):
             # not IP/security/enterprise metadata or unrelated VPN/firewall.
             keys=("id","path","owner","version","name","type","trashState","trashCanRestore","trashCanBurn")
             return {"ok":True,"trashedProfiles":[{k:r[k] for k in keys} for r in trashed],"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner}
-        return {"ok":True,"profiles":profiles,"trashedProfiles":trashed,"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner,"devices":backend.devices() if action=="list" and request["type"]=="wifi" else getattr(backend,"ethernet_devices",lambda:[])() if action=="list" and request["type"]=="ethernet" else [],
+        return {"ok":True,"profiles":profiles,"trashedProfiles":trashed,"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner,"devices":backend.devices() if action=="list" and request["type"]=="wifi" else getattr(backend,"ethernet_devices",lambda:[])() if action=="list" and request["type"]=="ethernet" else getattr(backend,"infiniband_devices",lambda:[])() if action=="list" and request["type"]=="infiniband" else [],
                 "vpnProfiles":unique_vpn_candidates(vpn_profiles),
                 "firewallZones":getattr(backend,"firewall_zones",lambda:[])()}
     if action=="create-hidden":
@@ -1459,7 +1489,10 @@ def execute(request, backend):
     wifi_devices=backend.devices() if row["type"]=="wifi" and isinstance(link,dict) and "interfaceName" in link and link["interfaceName"] else ()
     wired_edit=row["type"]=="ethernet" and "link" in draft
     wired_devices=getattr(backend,"ethernet_devices",lambda:[])() if wired_edit and isinstance(link,dict) and "interfaceName" in link else []
-    variant=compile_edit(settings,draft,vpn_ids,zones,wifi_devices=wifi_devices,wired_devices=wired_devices)
+    ib_edit=row["type"]=="infiniband" and "link" in draft
+    ib_devices=getattr(backend,"infiniband_devices",lambda:[])() if ib_edit and isinstance(link,dict) and "interfaceName" in link and link["interfaceName"] else []
+    variant=compile_edit(settings,draft,vpn_ids,zones,wifi_devices=wifi_devices,wired_devices=wired_devices,infiniband_devices=ib_devices)
+    expected_ib=ib_link.summary(settings) if ib_edit else None
     expected_wired= wired_link.summary(settings) if wired_edit else None
     expected_wake_password= wired_link.raw_wake_password(settings) if wired_edit else None
     expected_dcb=dcb_summary(settings) if "dcb" in draft else None
@@ -1479,6 +1512,8 @@ def execute(request, backend):
             require(proxy_raw_projection(current)==expected_proxy,"PROXY READBACK DIFFERS // REFRESH")
         elif key=="link" and wired_edit:
             require(saved["link"]==expected_wired and wired_link.raw_wake_password(current)==expected_wake_password,"ETHERNET READBACK DIFFERS // REFRESH")
+        elif key=="link" and ib_edit:
+            require(saved["link"]==expected_ib,"INFINIBAND READBACK DIFFERS // REFRESH")
         elif key in {"general","link","ipv4Options","ipv6Options"}:
             actual=saved[key]
             for field,want in expected.items():

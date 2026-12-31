@@ -22,6 +22,7 @@ import Qt5Compat.GraphicalEffects
 
 PanelWindow {
     id: root
+    property bool weatherUse24Hour:false
 
     // Aggregate rebuild costs only; never log notification content or IDs.
     readonly property bool bgLagProbeEnabled:
@@ -3998,7 +3999,7 @@ PanelWindow {
                                 visible:active;anchors.top:notificationEntry.isReport?reportDivider.bottom:notificationTitle.bottom
                                 anchors.topMargin:7;anchors.left:parent.left;anchors.right:parent.right
                                 anchors.leftMargin:root.cardContentMargin+8;anchors.rightMargin:root.cardContentMargin+8
-                                sourceComponent:WeatherNotificationDeck{snapshot:notificationEntry.weatherSnapshot;compact:false}
+                                sourceComponent:WeatherNotificationDeck{snapshot:notificationEntry.weatherSnapshot;compact:false;use24Hour:root.weatherUse24Hour}
                             }
                             Loader {
                                 id:hubSystem;objectName:"hubSystemDeck";active:!!notificationEntry.systemSnapshot

@@ -69,9 +69,7 @@ Rectangle {
         return sky ? sky.iconColor(status(entry).color) : Colors.white;
     }
     function dateLabel(value) {
-        const date=String(value||"");
-        return /^\d{4}-\d{2}-\d{2}$/.test(date)
-            ? date.slice(5).replace("-","/") : "DATE --";
+        return WeatherDataPolicy.forecastDateLabel(value,"DATE --");
     }
 
     Column {

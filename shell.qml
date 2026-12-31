@@ -2073,7 +2073,7 @@ PanelWindow {
 
             // Incoming notification popup
 
-            Notifications {}
+            Notifications { weatherUse24Hour:clockDock.is24Hour }
 
             // Notification history / control hub
 
@@ -2087,6 +2087,7 @@ PanelWindow {
                     displayName: "NOTIFICATIONS"
                 }
                 updatesController: softwareUpdateOffers
+                weatherUse24Hour:clockDock.is24Hour
                 weatherReportOwner: weatherDailyReportSource
                 solarReportOwner: solarDailyReportSource
                 systemReportOwner: systemDailyReportSource

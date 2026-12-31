@@ -3,6 +3,12 @@
 from pathlib import Path
 import subprocess
 root=Path(__file__).resolve().parents[2]
+shell=(root/"shell.qml").read_text()
+assert "Notifications { weatherUse24Hour:clockDock.is24Hour }" in shell
+assert shell.count("weatherUse24Hour:clockDock.is24Hour")==2
+assert "use24Hour:notificationsWindow.weatherUse24Hour" in (root/"modules/Notifications.qml").read_text()
+assert "use24Hour:root.weatherUse24Hour" in (root/"widgets/notifications/NotificationsHubW.qml").read_text()
+
 script=r"""
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 const c={Number,Math,String};vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8').replace(/^\s*\.pragma library\s*$/m,''),c);

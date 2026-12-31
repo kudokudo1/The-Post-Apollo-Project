@@ -48,14 +48,24 @@ function wttrHour(value) {
     return Math.max(0, Math.min(23, Math.floor(raw / 100)));
 }
 
-function hourLabel(value) {
-    const hour = wttrHour(value);
-    if (hour < 0)
-        return "--";
-
-    const suffix = hour >= 12 ? "PM" : "AM";
-    const display = hour % 12 === 0 ? 12 : hour % 12;
-    return display + " " + suffix;
+// Shared Station period label: compact hour, preserve meaningful minutes and
+// the actual AM/PM marker in both of Post Apollo's clock display modes.
+function hourLabel(value, use24Hour) {
+    const token=String(value??"").trim();
+    let hour,minute;
+    if(/^\d{1,4}$/.test(token)){
+        const raw=Number(token);hour=Math.floor(raw/100);minute=raw%100;
+    }else if(/^\d{1,2}:\d{2}$/.test(token)){
+        const parts=token.split(":");hour=Number(parts[0]);minute=Number(parts[1]);
+    }else return "--";
+    if(hour>23||minute>59)return "--";
+    const suffix=hour>=12?"PM":"AM";
+    const display=use24Hour===true?String(hour).padStart(2,"0"):String(hour%12||12);
+    return display+(minute?":"+String(minute).padStart(2,"0"):"")+" "+suffix;
+}
+function forecastDateLabel(value, fallback) {
+    const date=String(value??"");
+    return /^\d{4}-\d{2}-\d{2}$/.test(date)?date.slice(5).replace("-","/"):(fallback||"--/--");
 }
 
 function currentAtmosphere(current) {

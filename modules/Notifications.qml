@@ -19,6 +19,7 @@ import "../services/notifications/SystemNotificationPresentation.js" as SystemPr
 
 PanelWindow {
     id: notificationsWindow
+    property bool weatherUse24Hour:false
 
     function localSiteArtwork(host) {
         const kind = BrowserSiteIdentity.iconKindFor(host);
@@ -619,7 +620,7 @@ PanelWindow {
                     Loader {
                         id:popupWeather;objectName:"popupWeatherDeck";active:!!notificationCard.weatherSnapshot
                         visible:active;width:parent.width
-                        sourceComponent:WeatherNotificationDeck{snapshot:notificationCard.weatherSnapshot;compact:true}
+                        sourceComponent:WeatherNotificationDeck{snapshot:notificationCard.weatherSnapshot;compact:true;use24Hour:notificationsWindow.weatherUse24Hour}
                     }
 
                     Loader {

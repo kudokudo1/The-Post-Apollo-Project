@@ -58,8 +58,7 @@ Rectangle {
                && isFinite(n) ? Math.max(0,Math.min(1,n/upper)) : 0;
     }
     function date(value) {
-        const t=String(value||"");
-        return /^\d{4}-\d{2}-\d{2}$/.test(t) ? t.slice(5).replace("-","/") : "--/--";
+        return WeatherDataPolicy.forecastDateLabel(value,"--/--");
     }
     function conditionState(condition, weatherCode, current) {
         // The exact pre-W14 classification used by StationSky.

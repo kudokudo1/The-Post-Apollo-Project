@@ -59,8 +59,9 @@ ShellRoot {
     }
     WeatherReportNotificationProducer{weatherService:weather}
     WeatherAqiNotificationProducer{weatherService:weather}
-    Modules.Notifications{id:popup;screen:Quickshell.screens[0]}
-    NotificationsHubW{id:hub;screen:Quickshell.screens[0];menuOpen:true}
+    Modules.Clock{id:clock;visible:false}
+    Modules.Notifications{id:popup;screen:Quickshell.screens[0];weatherUse24Hour:clock.is24Hour}
+    NotificationsHubW{id:hub;screen:Quickshell.screens[0];menuOpen:true;weatherUse24Hour:clock.is24Hour}
     function find(i,n){if(!i)return [];let out=i.objectName===n?[i]:[];for(const c of i.children||[])out=out.concat(find(c,n));return out;}
     function deck(root,name,kind){return find(root.contentItem,name).find(i=>i.visible&&i.item?.snapshot?.kind===kind)?.item??null;}
     function e(i,n){return find(i,n)[0]??null;}
@@ -85,7 +86,7 @@ ShellRoot {
         const labelPos=conditionText.mapToItem(i,0,0),band=e(i,"weatherNotificationTemperatureBand"),detail=e(i,"weatherNotificationDetailGroup");
         const gap=detail.mapToItem(i,0,0).y-band.mapToItem(i,0,band.height).y;
         const metadata=e(i,"weatherNotificationObservationMetadata");
-        if(!metadata.documentSelectionValue.includes(LocalTime.observedUtcLabel(i.snapshot.observedAt))||!metadata.visible||metadata.truncated||metadata.contentWidth>metadata.width+1||metadata.font.pixelSize>11||!metadata.documentSelectionValue.includes(" // WEATHER OBSERVATION")||!metadata.text.includes("<font color="))return false;
+        if(!metadata.documentSelectionValue.includes(LocalTime.observedUtcLabel(i.snapshot.observedAt,i.use24Hour))||!metadata.visible||metadata.truncated||metadata.contentWidth>metadata.width+1||metadata.font.pixelSize>11||!metadata.documentSelectionValue.includes(" // WEATHER OBSERVATION")||!metadata.text.includes("<font color="))return false;
         if(Math.abs(feelsPos.y-middle.y)>1||Math.abs(left.y+condition.height/2-right.y-therm.height/2)>1
            ||labelPos.x!==middle.x||Math.abs(labelPos.y+conditionText.height+1-middle.y)>1||gap<0||gap>5
            ||band.height>94)return false;
@@ -97,6 +98,10 @@ ShellRoot {
     }
     function checkForecast(i){
         const strip=h.e(i,"weatherNotificationForecastStrip"),first=h.e(i,"weatherNotificationForecast_0"),last=h.e(i,"weatherNotificationForecast_5"),art=h.e(i,"weatherForecastCondition_0");
+        const times=[0,1,2,3,4,5].map(k=>e(i,"weatherForecastTime_"+k));
+        const dates=[0,1,2,3,4,5].map(k=>e(i,"weatherForecastDate_"+k));
+        if(times.some((t,k)=>!t||t.truncated||t.documentSelectionValue!==WeatherData.hourLabel(i.snapshot.forecasts[k].time,i.use24Hour))
+           ||dates.some((d,k)=>!d||d.truncated||d.documentSelectionValue!==WeatherData.forecastDateLabel(i.snapshot.forecasts[k].date)))return false;
         return strip&&strip.visible&&first&&last&&art?.available&&first.modelData.time==="12:00"&&last.modelData.time==="03:00"&&i.snapshot.forecasts.length===station.hourlySamples.length&&i.snapshot.forecasts.every((r,k)=>r.date===station.hourlySamples[k].date&&r.temperatureF===station.hourlySamples[k].tempF)&&h.e(i,"weatherForecastTemperature_0").documentSelectionValue==="74°F"&&last.mapToItem(i,last.width,0).x<=i.width+.1;
     }
     function capture(item,name,next){waiting=true;if(!item.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png");waiting=false;step=next;}))fail("actual capture denied "+name);}
@@ -105,8 +110,8 @@ ShellRoot {
         const s=NotificationsService;if(!s.historyReady||!s.policyReady)return;
         if(h.step===0){if(h.ticks<10)return;
             const zone=Quickshell.env("TZ");
-            if(zone==="America/New_York"&&(LocalTime.observedUtcLabel("2026-01-01T02:00:00Z")!=="2025-12-31 21:00 UTC-05:00"||LocalTime.observedUtcLabel("2026-07-01T02:00:00Z")!=="2026-06-30 22:00 UTC-04:00")){h.fail("actual runtime local DST formatter");return;}
-            if(zone==="Asia/Kathmandu"&&LocalTime.observedUtcLabel("2026-01-01T02:00:00Z")!=="2026-01-01 07:45 UTC+05:45"){h.fail("actual runtime local timezone formatter");return;}
+            if(zone==="America/New_York"&&(LocalTime.observedUtcLabel("2026-01-01T02:00:00Z")!=="12/31/2025 21:00 PM UTC-05:00"||LocalTime.observedUtcLabel("2026-07-01T02:00:00Z")!=="06/30/2026 22:00 PM UTC-04:00")){h.fail("actual runtime local DST formatter");return;}
+            if(zone==="Asia/Kathmandu"&&LocalTime.observedUtcLabel("2026-01-01T02:00:00Z")!=="01/01/2026 07:45 AM UTC+05:45"){h.fail("actual runtime local timezone formatter");return;}
              // let the legacy module startup test card settle before our observation
             s.normalTimeoutMs=30000;
             // Reproduce the observed live shape: no provider-local observation
@@ -124,7 +129,7 @@ ShellRoot {
             const hour=(time,tempF,weatherCode)=>({time:String(time),tempF:String(tempF),weatherCode:String(weatherCode),weatherDesc:[{value:"Forecast"}]});
             // Real raw wttr.in schema -> same production WeatherData parser
             // that fills the actual Station owner. No report-only hand rows.
-            const payload={weather:[{date:today,astronomy,hourly:[hour(900,60,113),hour(1200,74,113),hour(1500,76,116),hour(1800,70,296),hour(2100,63,227)]},{date:tomorrow,astronomy,hourly:[hour(0,61,113),hour(300,59,113),hour(600,58,116)]}]};
+            const payload={weather:[{date:today,astronomy,hourly:[hour(900,60,113),hour(1200,74,113),hour(1530,76,116),hour(1800,70,296),hour(2100,63,227)]},{date:tomorrow,astronomy,hourly:[hour(0,61,113),hour(300,59,113),hour(600,58,116)]}]};
             const parsed=WeatherData.parseForecast(payload,{observation_time:"10:15 AM"},6);
             weather.hourlyForecast=parsed.hourly;weather.dailyForecast=parsed.daily;weather.forecastLastUpdated=new Date();
             h.step=1;return;}
@@ -137,7 +142,11 @@ ShellRoot {
             h.observedWeather=report.snapshot;h.capture(report.parent.parent.parent,"weather-popup-normal",2);return;}
         if(h.step===2){const i=h.deck(hub,"hubWeatherDeck","weather");if(!h.check(i,"weather")||!h.checkForecast(i)){h.fail("normal hub");return;}h.capture(i,"weather-hub-normal",3);return;}
         if(h.step===3){hub.requestWindowWidth("compact");h.step++;return;}
-        if(h.step===4){const i=h.deck(hub,"hubWeatherDeck","weather");if(!h.check(i,"weather")||!h.checkForecast(i)||hub.width>520){h.fail("compact actual deck");return;}h.capture(i,"weather-hub-compact",5);return;}
+        if(h.step===4){const i=h.deck(hub,"hubWeatherDeck","weather");if(!h.check(i,"weather")||!h.checkForecast(i)||hub.width>520){h.fail("compact actual deck");return;}h.capture(i,"weather-hub-compact",14);return;}
+        if(h.step===14){clock.is24Hour=true;h.step=15;return;}
+        if(h.step===15){const i=h.deck(hub,"hubWeatherDeck","weather"),p=h.deck(popup,"popupWeatherDeck","weather");
+            if(!i?.use24Hour||!p?.use24Hour||!h.check(i,"weather")||!h.check(p,"weather")||!h.checkForecast(i)||!h.checkForecast(p)||h.e(i,"weatherForecastTime_1").documentSelectionValue!=="15:30 PM"||h.e(p,"weatherForecastTime_4").documentSelectionValue!=="00 AM") {h.fail("shared Clock toggle forecast/readout");return;}
+            h.capture(i,"weather-hub-compact-24h",5);return;}
         if(h.step===5){weather.aqi=170;h.step++;return;}
         if(h.step===6){const p=h.deck(popup,"popupWeatherDeck","aqi"),i=h.deck(hub,"hubWeatherDeck","aqi");if(!p||!i||!h.check(p,"aqi")||!h.check(i,"aqi"))return;
             h.capture(p.parent.parent.parent,"weather-aqi-popup",7);return;}

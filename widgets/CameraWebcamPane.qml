@@ -9,7 +9,7 @@ Item {
     objectName:"cameraWebcamPane"
     required property var cameraOwner
     readonly property bool settingsOpen:cameraOwner.cameraSettingsOpen||deviceCombo.popup.visible||timerCombo.popup.visible
-    property string frameUri:""
+    readonly property string frameUri:previewImage.source.toString()
     property string qrText:""
     property string notice:"CAMERA OFF // SELECT DEVICE, THEN START PREVIEW"
     property string helperMode:""
@@ -27,7 +27,7 @@ Item {
     readonly property bool actionable:selected&&toolsReady&&!cameraOwner.busy&&!cameraOwner.recording
     function stopHelper(){
         generation++;
-        frameUri="";
+        previewImage?.clear();
         if(fixtureRunning){cameraOwner.previewTestTransport.stop();fixtureRunning=false;helperMode="";return;}
         if(workerLive)worker.running=false;
         else helperMode="";
@@ -45,11 +45,11 @@ Item {
         if(token!==generation||!visible||!cameraOwner.menuOpen||cameraOwner.activeView!=="webcam")return;
         let data;try{data=JSON.parse(line)}catch(e){return;}
         if(data.event==="frame"&&helperMode==="preview"&&typeof data.jpeg==="string"&&data.jpeg.length<=700000&&/^[A-Za-z0-9+/=]+$/.test(data.jpeg)){
-            frameUri="data:image/jpeg;base64,"+data.jpeg;notice="LIVE LOCAL PREVIEW // NOT RECORDING";
+            previewImage.submit("data:image/jpeg;base64,"+data.jpeg);
         }else if(data.event==="qr"&&helperMode==="qr"&&typeof data.text==="string"&&data.text.length<=4096){
             qrText=data.text;notice="QR TEXT FOUND // COPY EXPLICITLY";
         }else if(data.event==="error"&&typeof data.reason==="string"){
-            frameUri="";notice=data.reason.slice(0,160);
+            previewImage.clear();notice=data.reason.slice(0,160);
         }
     }
     function launchHelper(mode){
@@ -94,7 +94,7 @@ Item {
         else {qrText="";launchHelper("qr");}
     }
     Connections{target:cameraOwner;function onWebcamDeviceChanged(){pane.resetDevice()}}
-    Component.onDestruction:{cancel();stopHelper();qrText="";frameUri="";}
+    Component.onDestruction:{cancel();stopHelper();qrText="";}
     Timer{id:countdown;interval:1000;repeat:true;onTriggered:{
         if(!pane.intent||pane.intent.device!==cameraOwner.webcamDevice||pane.intent.mode!==cameraOwner.webcamMode){pane.cancel();return;}
         if(--pane.remaining<=0){stop();pane.retireAndDispatch();}
@@ -103,7 +103,7 @@ Item {
         id:worker;running:false
         stdout:SplitParser{onRead:line=>pane.receive(String(line),pane.workerGeneration)}
         onExited:(code,status)=>{
-            pane.frameUri="";
+            previewImage.clear();
             if(pane.helperMode==="preview"&&pane.notice.startsWith("LIVE"))pane.notice="PREVIEW STOPPED";
             pane.helperMode="";pane.workerLive=false;
             if(pane.intent&&pane.remaining===0)pane.dispatch();
@@ -130,8 +130,9 @@ Item {
     Rectangle{
         id:previewWell;anchors{left:parent.left;right:parent.right;top:deviceRow.bottom;bottom:statusRow.top;topMargin:5;bottomMargin:5}
         color:Colors.black;border.width:1;border.color:Colors.cyan;clip:true
-        Image{
-            id:previewImage;objectName:"cameraWebcamFrame";anchors.fill:parent;anchors.margins:1;source:pane.frameUri;fillMode:Image.PreserveAspectFit;cache:false;asynchronous:false
+        CameraPreviewFrames{
+            id:previewImage;anchors.fill:parent;anchors.margins:1
+            onFramePresented:if(pane.helperMode==="preview")pane.notice="LIVE LOCAL PREVIEW // NOT RECORDING"
         }
         Item{
             objectName:"cameraCompositionGuidelines"

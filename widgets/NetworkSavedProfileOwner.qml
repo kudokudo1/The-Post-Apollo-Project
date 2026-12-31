@@ -16,6 +16,7 @@ Item {
     property string hotspotOwner:""
     property bool hotspotUnknown:true
     property string hotspotNotice:""
+    property var enterpriseTemplate:null
     property var parentChoices:[]
     property var mobileProviders:[]
     property var vpnProfiles:[]
@@ -65,7 +66,7 @@ Item {
     function applyEnterprise(row,draft){return !!row&&!!draft&&submit({action:"enterprise",owner:row.owner,path:row.path,id:row.id,version:row.version,draft:draft})}
     function disconnect(row){return submit({action:"disconnect",owner:row.owner,path:row.path,id:row.id,version:row.version,confirmed:true})}
     function activate(row,device){return submit({action:"activate",owner:row.owner,path:row.path,id:row.id,version:row.version,device:device})}
-    function createHidden(ssid,security,password,connect,device){return submit({action:"create-hidden",owner:ownerToken,device:device,ssid:ssid,security:security,password:password,connect:connect})}
+    function createHidden(ssid,security,password,connect,device,enterprise=null){const r={action:"create-hidden",owner:ownerToken,device:device,ssid:ssid,security:security,password:password,connect:connect};if(enterprise!==null)r.enterprise=enterprise;return submit(r)}
     function trash(row){return !!row&&submit({action:"trash",owner:row.owner,path:row.path,id:row.id,version:row.version,confirmed:true})}
     function restore(row){return !!row&&submit({action:"restore",owner:row.owner,path:row.path,id:row.id,version:row.version,confirmed:true})}
     function burnTrashed(row){return !!row&&submit({action:"burn-trashed",owner:row.owner,path:row.path,id:row.id,version:row.version,confirmed:true})}
@@ -100,9 +101,9 @@ Item {
             &&(request.action!=="controller-member"||(result.profile?.id===request.id&&result.profile.owner===request.owner&&result.profile.path===request.path&&result.profile.version===request.version&&Array.isArray(result.profile.members)&&!!result.member?.id))
         notice=typeof result?.notice==="string"?result.notice:(ok?"SAVED PROFILES LOADED":"OUTCOME UNKNOWN // REFRESH")
         if(ok&&request.action==="list"&&Array.isArray(result.profiles)){
-            profiles=result.profiles;trashedProfiles=result.trashedProfiles??[];trashMissingCount=result.trashMissingCount??0;devices=result.devices??[];parentChoices=result.parentChoices??[];mobileProviders=result.mobileProviders??[];vpnProfiles=result.vpnProfiles??[];firewallZones=result.firewallZones??[];ownerToken=result.owner??"";outcomeUnknown=false
+            profiles=result.profiles;trashedProfiles=result.trashedProfiles??[];trashMissingCount=result.trashMissingCount??0;devices=result.devices??[];enterpriseTemplate=result.enterpriseTemplate??null;parentChoices=result.parentChoices??[];mobileProviders=result.mobileProviders??[];vpnProfiles=result.vpnProfiles??[];firewallZones=result.firewallZones??[];ownerToken=result.owner??"";outcomeUnknown=false
         }else if(ok&&request.action==="prepare-create"){
-            profiles=[];devices=result.devices??[];parentChoices=result.parentChoices??[];mobileProviders=result.mobileProviders??[];vpnProfiles=result.vpnProfiles??[];firewallZones=result.firewallZones??[];ownerToken=result.owner;outcomeUnknown=false
+            profiles=[];devices=result.devices??[];enterpriseTemplate=result.enterpriseTemplate??null;parentChoices=result.parentChoices??[];mobileProviders=result.mobileProviders??[];vpnProfiles=result.vpnProfiles??[];firewallZones=result.firewallZones??[];ownerToken=result.owner;outcomeUnknown=false
         }else if(ok&&request.action==="create-profile"){
             profiles=profiles.concat([result.profile]);outcomeUnknown=false
         }else if(["prepare-create","create-profile"].includes(request.action)&&result?.notWritten===true){
@@ -140,7 +141,7 @@ Item {
         onStarted:if(owner.pending){
             write(JSON.stringify(owner.pending)+"\n")
             if(["create-hidden","password","hotspot-create"].includes(owner.pending.action)){
-                let clean=Object.assign({},owner.pending);delete clean.password;owner.pending=clean
+                let clean=Object.assign({},owner.pending);delete clean.password;delete clean.enterprise;owner.pending=clean
             }else if(owner.pending.action==="wifi-security"){
                 let clean=Object.assign({},owner.pending);clean.draft=Object.assign({},clean.draft)
                 delete clean.draft.password

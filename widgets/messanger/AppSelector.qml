@@ -657,20 +657,12 @@ Rectangle {
                     width: 90
                     height: isFamilyRow ? 42 : modelData.kind === "empty" ? 56 : 50
 
-                    ActionButton {
+                    RailFolderButton {
                         anchors.fill: parent
                         visible: buttonContainer.isFamilyRow
                         interactive: visible && appSelector.identitySnapshot.writable
-                        label: (buttonContainer.modelData.expanded ? "▾ " : "▸ ")
-                               + buttonContainer.modelData.title
-                        labelPixelSize: 9
-                        labelMinimumPixelSize: 8
-                        contentPadding: 3
-                        // Expanded folder filters use orange foreground,
-                        // border and matching glows. Collapsed stays cyan.
-                        // Avoid selected=true: it introduces a yellow fill.
-                        accentColor: buttonContainer.modelData.expanded
-                                     ? Colors.orange : Colors.cyan
+                        folderTitle: buttonContainer.modelData.title
+                        expanded: buttonContainer.modelData.expanded
                         onTriggered: SocialIdentityStore.toggleFamily(
                             buttonContainer.modelData.familyId)
                     }

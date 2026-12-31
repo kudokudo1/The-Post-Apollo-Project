@@ -58,7 +58,7 @@ def run():
                 assert result["plugin"]==capabilities(mode)
                 assert all(r["active"]==(mode=="vpn-gp") for r in result["savedProfiles"])
                 assert result["unclassifiedCount"]==(1 if plugin=="openconnect" else 0)
-                assert set(result["savedProfiles"][0])=={"id","name","nativeType","active"}
+                assert set(result["savedProfiles"][0])=={"id","name","nativeType","active","path","owner","version","editable"}
                 assert not cli({"action":"list","type":mode})["ok"] # no generic mutation owner
             assert not cli({"action":"read-type","type":"vpn-unknown"})["ok"]
             assert not cli({"action":"read-type","type":"vpn-gp","draft":{}})["ok"]

@@ -29,7 +29,7 @@ ShellRoot{
             if(r.action==="read-type"&&r.type==="last-used"){
                 h.reads++;done({ok:true,type:r.type,devices:[],savedProfiles:[
                     {id:h.wiredId,path:h.wireProfile.path,owner:h.wireProfile.owner,version:"10",name:"Exact wired",modeId:"ethernet",nativeType:"802-3-ethernet",profileType:"ethernet",timestamp:h.stamp,editable:true,active:true},
-                    {id:h.exactId,path:h.profile.path,owner:h.profile.owner,version:"42",name:"VPN fixture",modeId:"vpn-gp",nativeType:"vpn",profileType:"",timestamp:h.stamp-30,editable:false,active:false}
+                    {id:h.exactId,path:h.profile.path,owner:h.profile.owner,version:"42",name:"VPN fixture",modeId:"vpn-gp",nativeType:"vpn",profileType:"",timestamp:h.stamp-30,editable:true,active:false}
                 ],trashExcludedCount:2,unavailableTimeCount:3});return;
             }
             if(r.action==="list"&&r.type==="ethernet"){
@@ -47,9 +47,9 @@ ShellRoot{
     function check(ok,msg){if(!ok)fail(msg);return ok}
     Timer{interval:220;repeat:true;running:true;onTriggered:{
         if(++h.ticks>100){h.fail("timeout");return;}
-        if(h.stage===0){const b=get("networkMode_last-used"),bt=get("networkMode_bluetooth");if(!b||!bt)return;if(!h.check(b.y<bt.y&&b.labelText==="Last Used"&&h.click(b),"first rail pointer"))return;h.stage=1;return;}
+        if(h.stage===0){const b=get("networkMode_last-used"),bt=get("networkMode_bluetooth");if(!b||!bt)return;if(!h.check(b.mapToItem(window.contentItem,0,0).y<bt.mapToItem(window.contentItem,0,0).y&&b.labelText==="Memory"&&h.click(b),"first rail pointer"))return;h.stage=1;return;}
         if(h.stage===1){const a=get("networkExtraProfile_0"),b=get("networkExtraProfile_1"),gear=get("networkExtraProfileGear_0");if(!a||!b||!gear)return;const read=LocalTime.snapshot(h.stamp*1000,false);
-            if(!h.check(window.selectedMode==="last-used"&&a.text.includes("ACTIVE CONNECTION")&&a.text.includes(read.displayTime)&&b.text.includes("GlobalProtect")&&b.text.includes("SAVED")&&!get("networkExtraProfileGear_1")&&get("networkRecentExcluded").text==="3 WITHOUT USE TIME // 2 QUARANTINED EXCLUDED"&&!get("networkSavedProfiles"),"actual recents labels, status, no unsupported gear"))return;
+            if(!h.check(window.selectedMode==="last-used"&&a.text.includes("ACTIVE CONNECTION")&&a.text.includes(read.displayTime)&&b.text.includes("GlobalProtect")&&b.text.includes("SAVED")&&!!get("networkExtraProfileGear_1")&&get("networkRecentExcluded").text==="3 WITHOUT USE TIME // 2 QUARANTINED EXCLUDED"&&!get("networkSavedProfiles"),"actual recents labels, status, exact supported VPN gear"))return;
             window.use24Hour=true;h.stage=2;return;}
         if(h.stage===2){const a=get("networkExtraProfile_0"),read=LocalTime.snapshot(h.stamp*1000,true);if(!h.check(a.text.includes(read.displayTime)&&a.text.includes(read.localDate)&&window.recentTime(0)==="TIME UNAVAILABLE"&&h.click(get("networkExtraProfileGear_0")),"Clock preference and actual pointer gear"))return;h.stage=3;return;}
         if(h.stage===3){const name=get("networkProfileName"),link=get("networkProfileTab_link");if(!name||!link)return;

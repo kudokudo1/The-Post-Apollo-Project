@@ -11,6 +11,7 @@ on:
       - 'components/NeonScrollBar.qml'
       - 'components/SoulButton.qml'
       - 'tests/fixtures/SoulPane6Native.qml'
+      - 'tests/fixtures/SoulPane6PinnedBandsNative.qml'
       - 'tests/fixtures/SoulLayerGearNative.qml'
       - '.github/workflows/soul-pane6-native.yml'
 permissions:
@@ -50,6 +51,12 @@ jobs:
             sleep .25
           done
           [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
+          cp tests/fixtures/SoulPane6PinnedBandsNative.qml "$fixture"
+          mkdir -p "$work/pinned/home" "$work/pinned/data" "$work/pinned/config" "$work/pinned/cache" "$work/pinned/state"
+          env HOME="$work/pinned/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/pinned/data" XDG_CONFIG_HOME="$work/pinned/config" XDG_CACHE_HOME="$work/pinned/cache" XDG_STATE_HOME="$work/pinned/state" PA_MANIFEST_OUT="$PWD/soul-pane6-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/pinned-log"
+          ! grep -q SOUL_PANE6_PIN_FAIL "$work/pinned-log"
+          grep -q 'SOUL_PANE6_PIN_PASS P6 pinned header/footer' "$work/pinned-log"
+          cp tests/fixtures/SoulPane6Native.qml "$fixture"
           env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/soul-pane6-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
           ! grep -q SOUL_PANE6_FAIL "$work/log"
           grep -q SOUL_PANE6_NATIVE_PASS "$work/log"

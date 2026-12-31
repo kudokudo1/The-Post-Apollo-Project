@@ -16,8 +16,7 @@ local UID preference, or Bluetooth pairing as send authority.
   on each access. No token, subject, principal or session reference reaches the
   existing read-only public display or its IPC. This host reference is not a
   signed attestation or protected provider grant.
-- The actual ConnectionsBrokerPolicy registers only blueferry-phone /
-  social-phone / messages.send. All grants remain closed. It is shown in the
+- The actual ConnectionsBrokerPolicy registers BlueFerry messages.send for distinct Social PHONE and Notifications PHONE consumers, both CLOSED. All grants remain closed. It is shown in the
   existing permanent Social PHONE DEVICE permission section; no inert switch,
   new app, login, device grant or send capability is advertised.
 - Connections' host-private PhoneSendConnectionPreparation accepts the actual
@@ -74,3 +73,56 @@ real identity required for this fixture. Existing HTTPS + loopback integration
 test extends to the same connection binding and remains in hosted CI. Existing
 read/send fixture and native DEVICE policy contract stay separate. No real
 account, credentials, provider call, send, device binding or grants.
+
+
+## Notification-card reply preparation and remaining production work
+
+The installed BlueFerry 0.9.1 provider's actual libnotify message sink advertises
+only `default / Open conversation` for a message handle. It stores the
+notification ID-to-message handle association privately. No inline reply or
+authenticated handle receipt is exposed by that notification. Its native
+default action opens a provider client; PA must not parse the optional command
+hint, match a contact/title, or reinterpret the native action as permission
+to send. The existing card's live Open conversation action therefore remains
+a native-client handoff only. Expired/history cards cannot recreate the action.
+
+The new CLOSED `notifications-phone / messages.send` catalog entry is separate
+from Social PHONE. The existing Device panel explains the present route and
+actual blockers. No switch, token or grant was added. The host-private
+`resolve_notification_original` now resolves an exact incoming handle against
+the already authorized normalized provider thread rows, rejects duplicate,
+outgoing, group, non-ready and ambiguous recipient sets, and returns a
+private original candidate. It cannot accept a notification title, make
+provider I/O, grant authority, reserve or dispatch. A future protected owner
+must authenticate the notification receipt, verify current profile/paired
+route, hold the original, and recheck the exact commitment with that receipt
+before invoking the existing reserved reply port.
+
+**Concrete route to production (not installation instructions):**
+1. Code: the independent Connections custodian needs an authenticated endpoint,
+   independently enrolled root/release and receipt roles, current history,
+   one-use challenge spend/revoke, and recovery lookup. Existing local test
+   ledgers remain diagnostic-only.
+2. Operator: designate a separately administered spare machine or isolated NAS
+   compute environment with keys/history/backups not restorable by the PA
+   desktop; approve the out-of-band public root fingerprint, recovery plan,
+   installation and later cutover. A desktop-writable NAS share is not a
+   custodian. See `docs/connections-c3e-local-development-to-independent-custodian-migration.md`.
+3. Code: qualify the signed installed Silverblue gateway/process/seat witness
+   with that custodian and actual protected active-seat exact-operation review.
+   CI signed-denial and generic Polkit success do not qualify on their own.
+4. Code: BlueFerry's notification origin needs a reviewed provider-side change:
+   a fresh challenge-bound live notification-to-native-handle resolution for
+   the admitted notification server/daemon generation and paired profile.
+   It must retire on replacement, close or route change. Provider 0.9.1
+   authorizes D-Bus callers by same Unix UID and rate limits, not authenticated
+   application identity. No installed provider modification was made here.
+5. Connect the authenticated notification receipt and protected consent into
+   the existing exact original resolver, durable reservation and send port,
+   retaining UNKNOWN on lost acknowledgment. Verify isolated native failure
+   cases and obtain separate approval for first real test.
+
+No extra phone account, fake signer, test authority or production enrollment
+is introduced. Native QML exact scope/Device tests, host-port resolver and
+original-operation fixture pass with fictional data. Installed provider source
+was inspected read-only; no real contact, message, phone identifier or send.

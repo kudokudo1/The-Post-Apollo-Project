@@ -34,6 +34,9 @@ Item {
         compare(pane.sendRequirement.operations[0],"messages.send");
         compare(pane.sendDecision.allowed,false);
         compare(pane.sendDecision.reason,"TRUSTED_BROKER_NOT_ACTIVATED");
+        compare(pane.notificationSendDecision.allowed,false);
+        compare(pane.notificationSendDecision.reason,"TRUSTED_BROKER_NOT_ACTIVATED");
+        verify(findChild(pane,"phoneNotificationSendReadiness").text.includes("OPEN CONVERSATION"));
         verify(!m.interactive);verify(!c.interactive);
         mouseClick(m,20,16);compare(choices.length,0);
         const off=approved(false,false); off.state="APPROVAL_REQUIRED";

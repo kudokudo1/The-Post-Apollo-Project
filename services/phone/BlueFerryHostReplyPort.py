@@ -11,7 +11,7 @@ import json
 import re
 
 from BlueFerryHostReadPort import UniqueOwnerBlueFerrySource, _status_ok, _owner_valid
-from BlueFerrySocialProjection import PROFILE, normalize_threads
+from BlueFerrySocialProjection import MAX_KEY, PROFILE, normalize_threads
 
 OPERATION = "messages.send"
 REF = re.compile(r"[A-Za-z0-9_-]{16,96}\Z")
@@ -54,6 +54,51 @@ def original_commitment(original):
                       original.conversation, original.recipient, original.body],
                      ensure_ascii=False, separators=(",",":")).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()
+
+
+@dataclass(frozen=True, repr=False)
+class NotificationOriginalCandidate:
+    """Private, non-authorizing resolution; caller must retain the live receipt."""
+    incoming_handle: str
+    original: OriginalReply
+
+
+def resolve_notification_original(*, rows, profile, incoming_handle, operation_id, body):
+    """Resolve a provider-issued *already authenticated* live notification handle.
+
+    No provider I/O, authorization, signing, storage, or dispatch. Only the
+    future protected owner may supply rows from its authorized current profile
+    and the handle from its authenticated, unexpired notification receipt.
+    Never use display sender/title, contact alias, or notification command argv.
+    The owner must recheck that receipt and exact original before reserving send.
+    """
+    if (type(incoming_handle) is not str or not 0 < len(incoming_handle) <= MAX_KEY
+            or any(ord(c) < 32 or ord(c) == 127 for c in incoming_handle)):
+        return None
+    try:
+        projection = normalize_threads(rows, profile_id=profile)
+        # Require exactly one raw occurrence, even if the projection safely
+        # deduplicates identical display rows. A handle is not a global ID.
+        matches = [(thread, message) for thread in rows for message in thread["messages"]
+                   if message["handle"] == incoming_handle]
+        if len(matches) != 1:
+            return None
+        thread, message = matches[0]
+        if message["outgoing"] is not False or thread["is_group"] or not thread["reply_ready"]:
+            return None
+        conversations = [item for item in projection["conversations"]
+                         if item["nativeKey"] == thread["key"] and item["type"] == "direct"]
+        recipients = thread.get("recipients")
+        if len(conversations) != 1 or type(recipients) is not list or len(recipients) != 1:
+            return None
+        # The chosen scope describes the enrolled handset's default messaging
+        # route, never a claimed SIM/line/account.
+        original = OriginalReply(operation_id, profile, "iphone-default-messaging-v1",
+                                 conversations[0]["id"], recipients[0], body)
+        return (NotificationOriginalCandidate(incoming_handle, original)
+                if valid_original(original) else None)
+    except (KeyError, ValueError, TypeError, UnicodeError):
+        return None
 
 
 class BlueFerryReplySource(UniqueOwnerBlueFerrySource):

@@ -243,6 +243,14 @@ ShellRoot {
                     ||obsBoard.contextMeters[2].value!=="-6.5 NT"
                     ||obsBoard.highlights.length!==4)
                     return fixture.stop("SHARED_SPACE_CONTEXT_MISSING");
+                const fractions=[3.2/9,473/1000,6.5/20];
+                for(let j=0;j<fractions.length;j++){
+                    const meter=fixture.locate(obsMeters,"cosmos-observation-meter-"+obsBoard.contextMeters[j].name);
+                    if(!meter || Math.abs(meter.normalizedFraction-fractions[j])>0.001
+                        || meter.inset<2 || meter.fillItem.x!==meter.inset
+                        || Math.abs(meter.fillItem.width-meter.interiorWidth*fractions[j])>0.01)
+                        return fixture.stop("OBSERVATION_SHARED_METER_"+j);
+                }
                 if(hero.height>live.height+1||sun.height>position.height+1
                     ||strip.y+strip.height>position.height+1
                     ||cluster.y+cluster.height>activity.height+1
@@ -350,7 +358,7 @@ ShellRoot {
                 if(noaa.solarImageUrl!=="")
                     return fixture.stop("UNEXPECTED_NETWORK_IMAGE");
                 fixture.finished=true;
-                console.log("C12_SUN_PASS // LIVE POSITION ACTIVITY SOURCES DETAILS ZERO_SCROLL");
+                console.info("C12_SUN_PASS // LIVE POSITION ACTIVITY SOURCES DETAILS ZERO_SCROLL");
                 Qt.quit();
             }
         }

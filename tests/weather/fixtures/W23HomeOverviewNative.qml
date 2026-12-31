@@ -178,9 +178,9 @@ ShellRoot {
                 root.capturing=false;
                 if(root.phase>=15) {
                     root.finished=true;
-                    console.log("W24_HOME_INLINE_NATIVE_PASS // FIVE_MODES_520_440_NO_SCROLL");
-                    console.log("W25_HOME_GRAPHS_NATIVE_PASS // TWO_ORIGINAL_LINE_CHARTS_TOP_COMPACT_LIVE_AUTO_BOTTOM");
-                    console.log("W26_HOME_RESPONSIVE_NATIVE_PASS // THREE_VIEWPORTS_NO_EMPTY_GAP_AND_FLUID_PLOTS");
+                    console.info("W24_HOME_INLINE_NATIVE_PASS // FIVE_MODES_520_440_NO_SCROLL");
+                    console.info("W25_HOME_GRAPHS_NATIVE_PASS // TWO_ORIGINAL_LINE_CHARTS_TOP_COMPACT_LIVE_AUTO_BOTTOM");
+                    console.info("W26_HOME_RESPONSIVE_NATIVE_PASS // THREE_VIEWPORTS_NO_EMPTY_GAP_AND_FLUID_PLOTS");
                     Qt.quit();
                     return;
                 }

@@ -3106,24 +3106,18 @@ Rectangle {
                     color: ground.aqiColor
                 }
 
-                Rectangle {
+                WeatherDataMeter {
                     id: aqiTrack
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     anchors.margins: ground.compactEarthAir ? 7 : 12
                     height: ground.compactEarthAir ? 6 : 9
-                    color: Colors.black
-                    border.width: 1
-                    border.color: ground.meterBorderColor
+                    trackColor: Colors.black
+                    borderColor: ground.meterBorderColor
 
-                    Rectangle {
-                        x: 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: (parent.width - 4) * ground.aqiMeter
-                        height: parent.height - 4
-                        color: ground.meterFillColor
-                    }
+                    fraction: ground.aqiMeter
+                    fillColor: ground.meterFillColor
                 }
             }
 
@@ -3142,20 +3136,14 @@ Rectangle {
                     color: Colors.white
                 }
 
-                Rectangle {
+                WeatherDataMeter {
                     width: 144
                     height: 8
-                    color: Colors.black
-                    border.width: 1
-                    border.color: ground.meterBorderColor
+                    trackColor: Colors.black
+                    borderColor: ground.meterBorderColor
 
-                    Rectangle {
-                        x: 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: (parent.width - 4) * ground.pm25Meter
-                        height: parent.height - 4
-                        color: ground.meterFillColor
-                    }
+                    fraction: ground.pm25Meter
+                    fillColor: ground.meterFillColor
                 }
 
                 QuietText {
@@ -3179,20 +3167,14 @@ Rectangle {
                     color: Colors.white
                 }
 
-                Rectangle {
+                WeatherDataMeter {
                     width: 144
                     height: 8
-                    color: Colors.black
-                    border.width: 1
-                    border.color: ground.meterBorderColor
+                    trackColor: Colors.black
+                    borderColor: ground.meterBorderColor
 
-                    Rectangle {
-                        x: 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: (parent.width - 4) * ground.pm10Meter
-                        height: parent.height - 4
-                        color: ground.meterFillColor
-                    }
+                    fraction: ground.pm10Meter
+                    fillColor: ground.meterFillColor
                 }
 
                 QuietText {
@@ -3259,20 +3241,14 @@ Rectangle {
                     color: Colors.white
                 }
 
-                Rectangle {
+                WeatherDataMeter {
                     width: 115
                     height: 8
-                    color: Colors.black
-                    border.width: 1
-                    border.color: ground.meterBorderColor
+                    trackColor: Colors.black
+                    borderColor: ground.meterBorderColor
 
-                    Rectangle {
-                        x: 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: (parent.width - 4) * ground.ozoneMeter
-                        height: parent.height - 4
-                        color: ground.meterFillColor
-                    }
+                    fraction: ground.ozoneMeter
+                    fillColor: ground.meterFillColor
                 }
             }
 
@@ -3293,20 +3269,14 @@ Rectangle {
                     color: Colors.white
                 }
 
-                Rectangle {
+                WeatherDataMeter {
                     width: 115
                     height: 8
-                    color: Colors.black
-                    border.width: 1
-                    border.color: ground.meterBorderColor
+                    trackColor: Colors.black
+                    borderColor: ground.meterBorderColor
 
-                    Rectangle {
-                        x: 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: (parent.width - 4) * ground.nitrogenDioxideMeter
-                        height: parent.height - 4
-                        color: ground.meterFillColor
-                    }
+                    fraction: ground.nitrogenDioxideMeter
+                    fillColor: ground.meterFillColor
                 }
             }
 
@@ -3327,20 +3297,14 @@ Rectangle {
                     color: Colors.white
                 }
 
-                Rectangle {
+                WeatherDataMeter {
                     width: 125
                     height: 8
-                    color: Colors.black
-                    border.width: 1
-                    border.color: ground.meterBorderColor
+                    trackColor: Colors.black
+                    borderColor: ground.meterBorderColor
 
-                    Rectangle {
-                        x: 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: (parent.width - 4) * ground.carbonMonoxideMeter
-                        height: parent.height - 4
-                        color: ground.meterFillColor
-                    }
+                    fraction: ground.carbonMonoxideMeter
+                    fillColor: ground.meterFillColor
                 }
             }
 
@@ -3473,24 +3437,15 @@ Rectangle {
                             color: ground.aqiSeverityColor(modelData.aqi)
                         }
 
-                        Rectangle {
+                        WeatherDataMeter {
                             width: parent.width - 12
                             anchors.horizontalCenter: parent.horizontalCenter
                             height: ground.compactEarthAir ? 5 : 7
-                            color: Colors.black
-                            border.width: 1
-                            border.color: ground.meterBorderColor
+                            trackColor: Colors.black
+                            borderColor: ground.meterBorderColor
 
-                            Rectangle {
-                                x: 2
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: (parent.width - 4)
-                                       * (modelData.aqi >= 0
-                                          ? Math.max(0, Math.min(1, modelData.aqi / 500))
-                                          : 0)
-                                height: parent.height - 4
-                                color: ground.aqiSeverityColor(modelData.aqi)
-                            }
+                            fraction: (modelData.aqi >= 0 ? Math.max(0, Math.min(1, modelData.aqi / 500)) : 0)
+                            fillColor: ground.aqiSeverityColor(modelData.aqi)
                         }
 
                         QuietText {

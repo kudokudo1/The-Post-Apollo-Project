@@ -131,7 +131,7 @@ ShellRoot {
                 || ground.fireWeatherAlertRows.length<1)
                 return root.fail("ENVIRONMENT_SOURCE_ROWS_MISSING");
             root.done=true;
-            console.log("E5_NATIVE_PASS // BOTH_EARTH_GROUND_PAGES_FIT_WITHOUT_SCROLL");
+            console.info("E5_NATIVE_PASS // BOTH_EARTH_GROUND_PAGES_FIT_WITHOUT_SCROLL");
             Qt.quit();
         }
     }

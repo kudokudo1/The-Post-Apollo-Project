@@ -135,13 +135,81 @@ layer_pending)
   nochange stale-target "$helper" reclaim-empty-data "$fixture" 00000000-0000-0000-0000-000000000000 "$mid"
   nochange stale-target "$helper" reclaim-empty-data "$fixture" "$fsid" "$((mid+1))"
   echo "STORAGE_VM_PASS // STALE_TARGET_AND_UNAUTHORIZED_REQUEST_REFUSED"
+  # Read-only stage witnesses mirror the exact installed helper guards. Never
+  # invoke authorized_reclaim or any BALANCE_START here; do not retry after a
+  # refusal. This is only the already-validated disposable fixture.
+  guard_witness() {
+    local label="$1"
+    python3 - "$helper" "$fixture" "$fsid" "$mid" "$label" <<'GUARD_WITNESS'
+import errno,fcntl,json,os,runpy,struct,sys
+helper,mount,expected_fsid,raw_mid,label=sys.argv[1:]
+expected_mid=int(raw_mid)
+scope=runpy.run_path(helper,run_name="postapollo_storage_readonly_witness")
+def emit(stage,value):
+    print("STORAGE_VM_GUARD // "+json.dumps({"label":label,"stage":stage,**value},sort_keys=True),flush=True)
+def read(stage,fn):
+    try:
+        value=fn()
+        emit(stage,{"value":value})
+        return value
+    except Exception as e:
+        emit(stage,{"error":type(e).__name__,"errno":getattr(e,"errno",None),"detail":str(e)[:180]})
+        return None
+emit("expected",{"fsid":expected_fsid,"mountId":expected_mid,"effectiveUid":os.geteuid()})
+read("installed-trust",scope["installed"])
+read("mounted-rw",lambda:scope["mounted"](mount,expected_mid))
+fd=read("open-readonly-directory",lambda:os.open(mount,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC))
+if fd is not None:
+    try:
+        identity=read("fs-info",lambda:scope["fs_identity"](fd))
+        read("pinned-mount-id",lambda:scope["mount_id"](fd))
+        read("statvfs-flags",lambda:os.fstatvfs(fd).f_flag)
+        if identity and identity[0]==expected_fsid:
+            fsid,max_id,count=identity
+            base="/sys/fs/btrfs/"+fsid
+            for name,rel in (("metadata-flags","allocation/metadata/flags"),("data-flags","allocation/data/flags"),
+                             ("exclusive-operation","exclusive_operation")):
+                def raw(rel=rel):
+                    with open(base+"/"+rel,encoding="ascii") as stream:
+                        return stream.read(80).strip()
+                read(name,raw)
+            # Idle BALANCE_PROGRESS returns ENOTCONN. Success means an existing
+            # running/paused balance. This command only reads status.
+            read("balance-status",lambda:fcntl.ioctl(fd,scope["BALANCE_STATUS"],bytearray(scope["SIZE"]),True))
+            ids=read("device-directory",lambda:sorted(os.listdir(base+"/devinfo")))
+            if ids:
+                for name in ids:
+                    if not name.isdigit():
+                        continue
+                    def device(name=name):
+                        buf=bytearray(4096)
+                        struct.pack_into("=Q",buf,0,int(name))
+                        fcntl.ioctl(fd,scope["DEV_INFO"],buf,True)
+                        got,_,allocated,total=struct.unpack_from("=Q16sQQ",buf)
+                        with open(base+"/devinfo/"+name+"/missing",encoding="ascii") as f:
+                            missing=f.read(80).strip()
+                        return {"devid":got,"allocatedBytes":allocated,"totalBytes":total,"missing":missing}
+                    read("dev-info-"+name,device)
+            read("exact-helper-unallocated",lambda:scope["unallocated"](fd,fsid,max_id,count))
+    finally:
+        os.close(fd)
+GUARD_WITNESS
+  }
   check_reclaim() {
-    local label="$1" before after result
+    local label="$1" before after result rc=0
     # Independent btrfs-progs receipt. No data changes performed between
     # these readbacks in this fixture; autonomous reclaim can be reported.
     btrfs balance status "$fixture" | grep -F 'No balance found' || fail "BALANCE_PREEXISTS"
     before="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
-    result="$("$helper" reclaim-empty-data "$fixture" "$fsid" "$mid")" || fail "REAL_KERNEL_RECLAIM_REFUSED_$label"
+    guard_witness "$label-before" || echo "STORAGE_VM_GUARD // witness script failed before $label"
+    result="$("$helper" reclaim-empty-data "$fixture" "$fsid" "$mid" 2>&1)" || rc=$?
+    # Preserve the immutable first attempt's JSON (and any error output)
+    # before a nonzero exit aborts the guest. There is never a retry.
+    printf 'STORAGE_VM_HELPER_RECEIPT // label=%s rc=%s %s\n' "$label" "$rc" "$result"
+    if (( rc != 0 )); then
+      guard_witness "$label-after-refusal" || echo "STORAGE_VM_GUARD // witness script failed after $label"
+      fail "REAL_KERNEL_RECLAIM_REFUSED_$label"
+    fi
     after="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
     printf '%s\n' "$result" | python3 -c '
 import json,sys

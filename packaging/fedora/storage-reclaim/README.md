@@ -39,7 +39,7 @@ witness, an early no-entry watchdog, QEMU stderr and QMP screenshot/status
 diagnostics preserved outside VM cleanup as hosted artifacts. The first
 qualification attempt had an empty guest log after a successful installer;
 the improved witness distinguishes a boot failure from an entered test
-failure, and does not extend the original silent timeout. Direct authorized-root
+failure, and does not extend the original silent timeout. The successor reached the pending deployment, installed boot, root-owned package and actual policy, stale/unauthorized refusals, and the fresh Btrfs fixture. Its first helper invocation returned nonzero; the former guest swallowed the refusal receipt. The guest now records the full first-attempt result before abort, and logs read-only installed guard-stage witnesses (including exact mount ID/FSID, allocation flags, exclusive operation, balance status and device allocation). A refusal never triggers another balance. Direct authorized-root
 kernel execution and unauthenticated Polkit refusal in the disposable
 guest do not prove successful interactive desktop authentication.
 

@@ -74,6 +74,67 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual(seen[-1]["arguments"],{"filename":"/tmp/mock.ppm"})
         self.assertIn('{"query-status": {"return": {"status": "running"}}}',sink.getvalue())
 
+    def test_preserve_first_helper_refusal_and_readonly_witness(self):
+        guest=GUEST.read_text()
+        match=re.search(r"<<'GUARD_WITNESS'\n(.*?)\nGUARD_WITNESS\n",guest,re.S)
+        self.assertIsNotNone(match)
+        source=match[1]
+        self.assertNotIn('scope["BALANCE_START"]',source)
+        self.assertNotIn('scope["authorized_reclaim"]',source)
+        check=guest[guest.index("  check_reclaim() {"):guest.index("  # Fresh mkfs")]
+        self.assertEqual(check.count('"$helper" reclaim-empty-data'),1)
+        self.assertLess(check.index("STORAGE_VM_HELPER_RECEIPT"),check.index("REAL_KERNEL_RECLAIM_REFUSED_"))
+        self.assertIn('guard_witness "$label-after-refusal"',check)
+        # Exercise the exact witness source without opening a real fd or
+        # requesting any kernel mutation. Idle returns ENOTCONN as on 6.19.10.
+        import errno,struct
+        fsid="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+        mid=71
+        requests=[]
+        status,devinfo=0x84009422,0xd000941e
+        def ioctl(fd,command,buf,mutate):
+            requests.append(command)
+            self.assertEqual(fd,42)
+            if command==status:
+                raise OSError(errno.ENOTCONN,"idle fixture")
+            if command==devinfo:
+                self.assertEqual(struct.unpack_from("=Q",buf)[0],1)
+                struct.pack_into("=Q16sQQ",buf,0,1,b"\0"*16,8388608,9437184)
+                return 0
+            self.fail("Unexpected ioctl in read-only witness")
+        fake_scope={
+            "installed":lambda:True,"mounted":lambda mount,id:True,
+            "fs_identity":lambda fd:(fsid,1,1),"mount_id":lambda fd:mid,
+            "BALANCE_STATUS":status,"SIZE":1024,"DEV_INFO":devinfo,
+            "unallocated":lambda fd,fsid,max_id,count:1048576,
+        }
+        def opened(path,encoding="ascii"):
+            if path.endswith("metadata/flags"): return io.StringIO("4\n")
+            if path.endswith("data/flags"): return io.StringIO("1\n")
+            if path.endswith("exclusive_operation"): return io.StringIO("none\n")
+            if path.endswith("/missing"): return io.StringIO("0\n")
+            self.fail("Unexpected read: "+path)
+        fake_os=types.SimpleNamespace(geteuid=lambda:0,open=lambda path,flags:42,
+            O_RDONLY=0,O_DIRECTORY=2,O_NOFOLLOW=4,O_CLOEXEC=8,
+            close=lambda fd:None,fstatvfs=lambda fd:types.SimpleNamespace(f_flag=0),
+            listdir=lambda path:["1"])
+        modules={"os":fake_os,"fcntl":types.SimpleNamespace(ioctl=ioctl),
+                 "runpy":types.SimpleNamespace(run_path=lambda *args,**kwargs:fake_scope)}
+        out=io.StringIO()
+        with patch.dict(sys.modules,modules),patch("builtins.open",side_effect=opened), \
+             patch.object(sys,"argv",["witness","/usr/libexec/post-apollo-btrfs-reclaim","/mnt/fixture",fsid,str(mid),"fresh-before"]), \
+             contextlib.redirect_stdout(out):
+            exec(compile(source,"<guard witness fixture>","exec"),{})
+        rows={r["stage"]:r for line in out.getvalue().splitlines()
+              if line.startswith("STORAGE_VM_GUARD // ")
+              for r in [json.loads(line.removeprefix("STORAGE_VM_GUARD // "))]}
+        self.assertEqual(rows["pinned-mount-id"]["value"],71)
+        self.assertEqual(rows["metadata-flags"]["value"],"4")
+        self.assertEqual(rows["balance-status"]["errno"],errno.ENOTCONN)
+        self.assertEqual(rows["dev-info-1"]["value"]["totalBytes"],9437184)
+        self.assertEqual(rows["exact-helper-unallocated"]["value"],1048576)
+        self.assertEqual(requests,[status,devinfo])
+
     def test_workstation_guard(self):
         env=dict(os.environ)
         for key in ("GITHUB_ACTIONS","RUNNER_ENVIRONMENT","GITHUB_ACTOR","POST_APOLLO_STORAGE_VM_CI_ONLY"):

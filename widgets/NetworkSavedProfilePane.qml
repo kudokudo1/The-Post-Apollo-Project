@@ -15,7 +15,7 @@ Item {
     function option(group,key,fallback){return extraDraft[group]?.[key]??selected?.[group]?.[key]??fallback;}
     function patch(group,key,value){const next=Object.assign({},extraDraft), block=Object.assign({},next[group]??{});block[key]=value;next[group]=block;extraDraft=next;dirty=true;}
     function numeric(text,min,max){return /^-?\d+$/.test(String(text))&&Number.isSafeInteger(Number(text))&&Number(text)>=min&&Number(text)<=max?Number(text):null;}
-    function extraValid(){return dcbSettings.valid&&proxySettings.valid&&(profileType!=="ethernet"||ethernetSettings.valid)&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
+    function extraValid(){return (profileType!=="wifi"||wifiLink.valid)&&(profileType!=="ethernet"||ethernetSettings.valid)&&dcbSettings.valid&&proxySettings.valid&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
     function choices(current,rows){return rows.some(r=>r.id===current)?rows:rows.concat([{id:current,label:String(current)}]);}
     readonly property var observedVpns:(owner.vpnProfiles??[])
     readonly property string savedVpnId:selected?.general?.vpnId??""
@@ -179,12 +179,12 @@ Item {
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="link"
                     NetworkEthernetSettings{id:ethernetSettings;objectName:"networkEthernetSettings";visible:pane.profileType==="ethernet";width:parent.width;profile:pane.profileType==="ethernet"?pane.selected:null;draft:pane.extraDraft.link??{};devices:pane.owner.devices;onChanged:patch=>{for(const key in patch)pane.patch("link",key,patch[key])};onPasswordModified:pane.dirty=true}
-                    NetworkHashText{visible:pane.profileType!=="ethernet";width:parent.width;literalValues:[pane.selected?.link?.interfaceName??""];text:"INTERFACE // "+(pane.selected?.link?.interfaceName||"ANY COMPATIBLE");font.pixelSize:10;color:Colors.cyan;textFormat:Text.PlainText;wrapMode:Text.Wrap}
-                    NetworkHashText{width:parent.width;visible:pane.profileType==="wifi";literalValues:[pane.selected?.ssid??"",pane.selected?.link?.bssid??"",pane.selected?.link?.macAddress??""];text:"SSID // "+(pane.selected?.ssid??"")+"\nMODE // "+(pane.selected?.link?.mode??"")+"\nBAND // "+(pane.selected?.link?.band||"AUTO")+"   CHANNEL // "+(pane.selected?.link?.channel||"AUTO")+"\nBSSID // "+(pane.selected?.link?.bssid||"ANY")+"\nMAC // "+(pane.selected?.link?.macAddress||"ANY");font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
-                    ProfileToggle{visible:pane.profileType==="wifi";objectName:"networkProfileHidden";width:parent.width;caption:"Hidden network";checked:pane.option("link","hidden",false);enabled:pane.selected?.link?.editableFields?.includes("hidden")===true;onToggled:pane.patch("link","hidden",!checked)}
-                    ProfileNumber{visible:pane.profileType==="wifi";objectName:"networkProfileMtu";width:parent.width;caption:"MTU (0 = automatic)";value:pane.option("link","mtu",0);max:65535;enabled:pane.selected?.link?.editableFields?.includes("mtu")===true;onEditedNumber:v=>pane.patch("link","mtu",v)}
+                    NetworkWifiLinkSettings{id:wifiLink;objectName:"networkWifiLinkSettings";width:parent.width;visible:pane.profileType==="wifi"
+                        profile:pane.selected;draft:pane.extraDraft.link??{};devices:pane.owner.devices;admitted:!pane.owner.busy&&!pane.owner.outcomeUnknown
+                        onEdited:(key,value)=>pane.patch("link",key,value)}
+                    NetworkHashText{visible:pane.profileType==="bluetooth";width:parent.width;literalValues:[pane.selected?.link?.interfaceName??""];text:"INTERFACE // "+(pane.selected?.link?.interfaceName||"ANY COMPATIBLE");font.pixelSize:10;color:Colors.cyan;textFormat:Text.PlainText;wrapMode:Text.Wrap}
                     NetworkHashText{visible:pane.profileType==="bluetooth";width:parent.width;literalValues:[pane.selected?.link?.deviceAddress??""];text:"DEVICE // "+(pane.selected?.link?.deviceAddress??"")+"\nNETWORK TYPE // "+(pane.selected?.link?.networkType??"")+"\nProfile identity is read-only here.";font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
-                    NetworkHashText{visible:pane.profileType!=="ethernet";width:parent.width;text:"Link identity, band, channel and advanced hardware settings require the advanced connection editor.";font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
+                    NetworkHashText{visible:pane.profileType!=="wifi";width:parent.width;text:"Advanced hardware settings require the advanced connection editor.";font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
                 }
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="security"

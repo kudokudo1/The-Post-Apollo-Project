@@ -126,15 +126,97 @@ def mac_read(group,key):
     raw=value(group,key,[])
     return ":".join("%02X"%b for b in raw) if isinstance(raw,(bytes,list,tuple)) and len(raw)==6 and all(type(b) is int and 0<=b<=255 for b in raw) else ""
 
+WIFI_MODES={"infrastructure","adhoc","ap","mesh"}
+WIFI_CLONED_MAC={"preserve","permanent","random","stable","stable-ssid"}
+WIFI_CHANNELS={band:[n for n in range(1,234) if NM.utils_wifi_is_channel_valid(n,band)] for band in ("bg","a","6GHz")}
+WIFI_CHANNELS={band:channels for band,channels in WIFI_CHANNELS.items() if channels}
+
+def ssid_text(raw):
+    try:
+        text=bytes(raw).decode("utf-8")
+        return text if 1<=len(bytes(raw))<=32 and label(text)==text else None
+    except (ValueError,TypeError,UnicodeError):return None
+
+def wifi_mac(text):
+    if type(text) is not str or not re.fullmatch(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}",text):return False
+    raw=bytes.fromhex(text.replace(":",""))
+    return raw!=b"\0"*6 and not raw[0]&1
+
+def wifi_interface(text):
+    return type(text) is str and bool(re.fullmatch(r"[A-Za-z0-9_.-]{1,15}",text)) and text not in {".",".."}
+
+def wifi_link_summary(settings):
+    g=settings.get("802-11-wireless",{})
+    text=ssid_text(value(g,"ssid",[]))
+    cloned=value(g,"assigned-mac-address","") or mac_read(g,"cloned-mac-address")
+    if wifi_mac(cloned):cloned=cloned.upper()
+    fields=["mode","band","channel","bssid","interfaceName","macAddress","clonedMac","hidden","mtu"] if g else []
+    if text is not None:fields.append("ssid")
+    return {"mode":value(g,"mode","infrastructure") or "infrastructure","band":value(g,"band","") or "",
+            "channel":value(g,"channel",0),"hidden":value(g,"hidden",False),"mtu":value(g,"mtu",0),
+            "bssid":mac_read(g,"bssid"),"macAddress":mac_read(g,"mac-address"),"clonedMac":cloned,
+            "ssid":text or "","ssidEditable":text is not None,"editableFields":fields,
+            "bandChannels":WIFI_CHANNELS}
+
+def edit_wifi_link(settings,draft,wifi_devices):
+    g=settings["802-11-wireless"];c=settings["connection"];before=wifi_link_summary(settings)
+    require(isinstance(draft,dict) and bool(draft) and set(draft)<=set(before["editableFields"]),"INAPPLICABLE OR ADVANCED WI-FI LINK SETTINGS")
+    band=draft.get("band",before["band"]);channel=draft.get("channel",before["channel"])
+    if "band" in draft or "channel" in draft:
+        require(type(band) is str and (band=="" or band in WIFI_CHANNELS),"INVALID OR UNSUPPORTED WI-FI BAND")
+        require(exact_int(channel,0,233) and (channel==0 or channel in WIFI_CHANNELS.get(band,[])),"CHANNEL REQUIRES A VALID EXPLICIT BAND")
+    if "ssid" in draft:
+        ssid=draft["ssid"]
+        try:raw=ssid.encode("utf-8") if type(ssid) is str else b""
+        except UnicodeError:raw=b""
+        require(ssid_text(raw)==ssid and bool(raw),"SSID MUST BE 1–32 UTF-8 BYTES")
+        g["ssid"]=GLib.Variant("ay",raw)
+    if "mode" in draft:
+        require(type(draft["mode"]) is str and draft["mode"] in WIFI_MODES,"INVALID WI-FI MODE")
+        g["mode"]=GLib.Variant("s",draft["mode"])
+    if "band" in draft:
+        if band:g["band"]=GLib.Variant("s",band)
+        else:g.pop("band",None)
+    if "channel" in draft:g["channel"]=GLib.Variant("u",channel)
+    if "mode" in draft or "bssid" in draft:
+        require(draft.get("mode",before["mode"])=="infrastructure" or not draft.get("bssid",before["bssid"]),"CLEAR CLIENT BSSID BEFORE SWITCHING WI-FI MODE")
+    if "bssid" in draft:
+        target=draft["bssid"]
+        require(target=="" or wifi_mac(target),"INVALID UNICAST BSSID")
+        if target:g["bssid"]=GLib.Variant("ay",bytes.fromhex(target.replace(":","")))
+        else:g.pop("bssid",None)
+    if "interfaceName" in draft or "macAddress" in draft:
+        require(set(draft)>={"interfaceName","macAddress"},"DEVICE BINDING NEEDS EXACT INTERFACE AND MAC PAIR")
+        interface=draft["interfaceName"];mac=draft["macAddress"]
+        if interface:
+            matches=[r for r in wifi_devices if r.get("name")==interface and r.get("managed",r.get("ready")) is True]
+            require(wifi_interface(interface) and len(matches)==1 and type(mac) is str and mac==matches[0].get("permanentMac","") and (not mac or wifi_mac(mac)),"SELECT EXACT OBSERVED MANAGED WI-FI DEVICE")
+            c["interface-name"]=GLib.Variant("s",interface)
+            if mac:g["mac-address"]=GLib.Variant("ay",bytes.fromhex(mac.replace(":","")))
+            else:g.pop("mac-address",None)
+        else:
+            require(interface=="" and mac=="","ANY DEVICE CLEARS ONLY THE DEVICE BINDING")
+            c.pop("interface-name",None);g.pop("mac-address",None)
+    if "clonedMac" in draft:
+        target=draft["clonedMac"]
+        require(type(target) is str and (target=="" or target in WIFI_CLONED_MAC or wifi_mac(target)),"INVALID CLONED MAC POLICY")
+        # The modern string takes precedence; never leave stale legacy bytes.
+        g.pop("cloned-mac-address",None)
+        if target:g["assigned-mac-address"]=GLib.Variant("s",target.upper() if wifi_mac(target) else target)
+        else:g.pop("assigned-mac-address",None)
+    if "hidden" in draft:
+        require(type(draft["hidden"]) is bool,"INVALID HIDDEN WI-FI SETTING")
+        g["hidden"]=GLib.Variant("b",draft["hidden"])
+    if "mtu" in draft:
+        require(exact_int(draft["mtu"],0,65535),"INVALID WI-FI MTU")
+        g["mtu"]=GLib.Variant("u",draft["mtu"])
+
 def link_summary(settings):
     kind=value(settings["connection"],"type")
     group=settings.get(kind,{})
     common={"type":PROFILE_TYPES[kind],"interfaceName":value(settings["connection"],"interface-name","") or ""}
     if kind=="802-11-wireless":
-        common.update(mode=value(group,"mode","infrastructure") or "infrastructure",band=value(group,"band","") or "",
-                      channel=value(group,"channel",0),hidden=value(group,"hidden",False),mtu=value(group,"mtu",0),
-                      bssid=mac_read(group,"bssid"),macAddress=mac_read(group,"mac-address"),
-                      ssidEditable=False,editableFields=["hidden","mtu"] if kind in settings else [])
+        common.update(wifi_link_summary(settings))
     elif kind=="802-3-ethernet":
         common.update(wired_link.summary(settings))
     else:
@@ -511,8 +593,9 @@ def edit_general(settings,draft,vpn_ids,zones):
         require(exact_int(draft["autoconnectRetries"],-1,999),"INVALID AUTOCONNECT RETRIES")
         group["autoconnect-retries"]=GLib.Variant("i",draft["autoconnectRetries"])
 
-def edit_link(settings,draft,wired_devices=()):
+def edit_link(settings,draft,wifi_devices=(),wired_devices=()):
     kind=value(settings["connection"],"type")
+    if kind=="802-11-wireless":return edit_wifi_link(settings,draft,wifi_devices)
     if kind=="802-3-ethernet":
         try: wired_link.edit(settings,draft,wired_devices)
         except wired_link.EthernetRefused as e:raise Refused(str(e))
@@ -652,7 +735,7 @@ def edit_ip(settings, name, draft, family):
     else: group.pop("gateway",None)
     group["ignore-auto-dns"]=GLib.Variant("b",draft["ignoreAutoDns"])
 
-def compile_edit(settings,draft,vpn_ids=(),zones=(),wired_devices=()):
+def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_devices=()):
     require(isinstance(draft,dict) and set(draft)<={"name","autoconnect","priority","ipv4","ipv6","general","link","proxy","dcb","ipv4Options","ipv6Options"} and bool(draft),"INVALID PROFILE DRAFT")
     c=settings["connection"]
     if "name" in draft:
@@ -669,7 +752,7 @@ def compile_edit(settings,draft,vpn_ids=(),zones=(),wired_devices=()):
         key="ipv"+str(family)
         if key in draft: edit_ip(settings,key,draft[key],family)
     if "general" in draft:edit_general(settings,draft["general"],vpn_ids,zones)
-    if "link" in draft:edit_link(settings,draft["link"],wired_devices=wired_devices)
+    if "link" in draft:edit_link(settings,draft["link"],wifi_devices=wifi_devices,wired_devices=wired_devices)
     if "proxy" in draft:edit_proxy(settings,draft["proxy"])
     if "dcb" in draft:edit_dcb(settings,draft["dcb"])
     for family in (4,6):
@@ -761,8 +844,12 @@ class Native:
         for path in paths:
             iface=NM_NAME+".Device"
             if self.prop(path,iface,"DeviceType")!=2:continue
+            managed=bool(self.prop(path,iface,"Managed"))
+            try:permanent=self.prop(path,iface+".Wireless","PermHwAddress")
+            except GLib.Error:permanent=""
             rows.append({"path":path,"name":label(self.prop(path,iface,"Interface")),
-                         "ready":bool(radio and self.prop(path,iface,"Managed")),
+                         "managed":managed,"permanentMac":permanent.upper() if wifi_mac(permanent) else "",
+                         "ready":bool(radio and managed),
                          "active":self.prop(path,iface,"ActiveConnection")!="/"})
         return rows
     def ethernet_devices(self):
@@ -1109,9 +1196,11 @@ def execute(request, backend):
             if candidate:candidates.append(candidate)
         vpn_ids=[r["id"] for r in unique_vpn_candidates(candidates)]
     zones=getattr(backend,"firewall_zones",lambda:[])() if isinstance(general,dict) and "zone" in general else []
+    link=draft.get("link",{}) if isinstance(draft,dict) else {}
+    wifi_devices=backend.devices() if row["type"]=="wifi" and isinstance(link,dict) and "interfaceName" in link and link["interfaceName"] else ()
     wired_edit=row["type"]=="ethernet" and "link" in draft
-    wired_devices=getattr(backend,"ethernet_devices",lambda:[])() if wired_edit and "interfaceName" in draft["link"] else []
-    variant=compile_edit(settings,draft,vpn_ids,zones,wired_devices=wired_devices)
+    wired_devices=getattr(backend,"ethernet_devices",lambda:[])() if wired_edit and isinstance(link,dict) and "interfaceName" in link else []
+    variant=compile_edit(settings,draft,vpn_ids,zones,wifi_devices=wifi_devices,wired_devices=wired_devices)
     expected_wired= wired_link.summary(settings) if wired_edit else None
     expected_wake_password= wired_link.raw_wake_password(settings) if wired_edit else None
     expected_dcb=dcb_summary(settings) if "dcb" in draft else None
@@ -1134,6 +1223,7 @@ def execute(request, backend):
             actual=saved[key]
             for field,want in expected.items():
                 if key=="general" and field in {"confirmAllUsers","confirmVpn","confirmZone"}:continue
+                if key=="link" and field in {"bssid","macAddress","clonedMac"} and wifi_mac(want):want=want.upper()
                 require(actual.get(field)==want,"GEAR SETTINGS READBACK DIFFERS // REFRESH")
         else:
             require(saved[key]["method"]==expected["method"] and saved[key]["ignoreAutoDns"]==expected["ignoreAutoDns"],"IP READBACK DIFFERS // REFRESH")

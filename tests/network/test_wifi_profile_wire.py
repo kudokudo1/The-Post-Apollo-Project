@@ -106,6 +106,16 @@ def serve():
                     if version<45:assert mapping["connection"]["secondaries"].get_type_string()=="as"
                     assert p.value(mapping["connection"],"autoconnect-priority")==19
                     assert p.value(mapping["proxy"],"pac-url")=="https://example.test/proxy.pac"
+                elif path==PATH and state["version"][path]==46:
+                    w=mapping["802-11-wireless"];c=mapping["connection"]
+                    assert not state["active"] and p.value(c,"interface-name")=="fixture-wifi"
+                    assert p.value(w,"ssid")==list("Wire café".encode()) and w["ssid"].get_type_string()=="ay"
+                    assert p.value(w,"mode")=="infrastructure" and p.value(w,"band")=="bg" and p.value(w,"channel")==6 and w["channel"].get_type_string()=="u"
+                    assert p.value(w,"bssid")==list(bytes.fromhex("02aabbccddee"))
+                    assert p.value(w,"mac-address")==list(bytes.fromhex("021234567890"))
+                    assert p.value(w,"assigned-mac-address")=="stable-ssid" and w["assigned-mac-address"].get_type_string()=="s"
+                    assert p.value(w,"mtu")==1420 and p.value(mapping["802-11-wireless-security"],"key-mgmt")=="wpa-psk"
+                    assert p.value(c,"autoconnect-priority")==19 and not p.value(c,"secondaries",[])
                 else:
                     assert state["version"][path]==42
                     assert p.value(mapping["connection"],"zone")=="home"
@@ -140,6 +150,7 @@ def serve():
         if name in {"WirelessEnabled","WirelessHardwareEnabled","Managed"}:return GLib.Variant("b",True)
         if name=="DeviceType" or name=="State":return GLib.Variant("u",2)
         if name=="Interface":return GLib.Variant("s","fixture-wifi")
+        if name=="PermHwAddress":return GLib.Variant("s","02:12:34:56:78:90")
         if name=="ActiveConnection":return GLib.Variant("o",state["active"][0] if state["active"] else "/")
         if name=="Connection":return GLib.Variant("o",NEW)
         return None
@@ -148,6 +159,7 @@ def serve():
        (p.ROOT,iface(p.NM_NAME,method("GetDevices",(),("ao",))+method("DeactivateConnection",("o",))+method("AddAndActivateConnection2",("a{sa{sv}}","o","o","a{sv}"),("o","o","a{sv}")),prop("ActiveConnections","ao")+prop("WirelessEnabled","b")+prop("WirelessHardwareEnabled","b"))),
        (p.ROOT+"/Settings",iface(p.SETTINGS,method("ListConnections",(),("ao",)))),
        (DEVICE,iface(p.NM_NAME+".Device",props=prop("DeviceType","u")+prop("Managed","b")+prop("Interface","s")+prop("ActiveConnection","o"))),
+       (DEVICE,iface(p.NM_NAME+".Device.Wireless",props=prop("PermHwAddress","s"))),
        (ACTIVE,iface(p.NM_NAME+".Connection.Active",props=prop("State","u")+prop("Connection","o")))]
     for path in (PATH,NEW,ETHERNET,VPN_A,VPN_B):
         objects.append((path,iface(p.CONNECTION,method("GetSettings",(),("a{sa{sv}}",))+method("Update2",("a{sa{sv}}","u","a{sv}"),("a{sv}",))+method("Delete"),prop("VersionId","t"))))
@@ -185,9 +197,13 @@ def harness():
             assert not saved["active"] and saved["priority"]==19
             reopened=p.execute({"action":"list","type":"wifi"},backend)["profiles"][0]
             assert reopened["general"]["vpnId"]==target and reopened["version"]==version
+        wifi_link={"ssid":"Wire café","mode":"infrastructure","band":"bg","channel":6,"bssid":"02:AA:BB:CC:DD:EE","interfaceName":"fixture-wifi","macAddress":"02:12:34:56:78:90","clonedMac":"stable-ssid","mtu":1420}
+        request={k:saved[k] for k in ("id","version","owner","path")}
+        saved=p.execute({**request,"action":"edit","draft":{"link":wifi_link}},backend)["profile"]
+        assert saved["version"]=="47" and all(saved["link"][k]==v for k,v in wifi_link.items()) and saved["id"]==UUID and not saved["active"]
         request={k:saved[k] for k in ("id","version","owner","path")}
         password=p.execute({**request,"action":"password","password":"fixture-correct"},backend)
-        assert password["profile"]["version"]=="47" and "fixture-correct" not in str(password)
+        assert password["profile"]["version"]=="48" and "fixture-correct" not in str(password)
         request={k:password["profile"][k] for k in ("id","version","owner","path")}
         assert p.execute({**request,"action":"delete","confirmed":True},backend)["ok"]
         result=p.execute({"action":"create-hidden","owner":inventory["owner"],"device":DEVICE,"ssid":"Hidden fixture","security":"wpa-psk","password":"fixture-correct","connect":True},backend)

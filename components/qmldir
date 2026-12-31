@@ -82,6 +82,7 @@ FavoritesCollectionToggleButton 1.0 FavoritesCollectionToggleButton.qml
 FavoritesCollectionPanel 1.0 FavoritesCollectionPanel.qml
 HospitalActionButton 1.0 HospitalActionButton.qml
 SafeDropShadow 1.0 SafeDropShadow.qml
+SafeGaussianBlur 1.0 SafeGaussianBlur.qml
 CameraGlyph 1.0 CameraGlyph.qml
 CameraImageViewer 1.0 CameraImageViewer.qml
 WeatherCelestialGlyph 1.0 WeatherCelestialGlyph.qml

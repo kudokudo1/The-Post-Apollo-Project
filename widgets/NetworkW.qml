@@ -92,7 +92,30 @@ PanelWindow {
     // Replacing a ListView JS model destroys its delegates and loses their
     // hover/grab state even if the exact native object did not change.
     ListModel{id:visibleRows;dynamicRoles:true}
-    Component{id:rowRecordHolder;QtObject{property var record:null}}
+    Component{id:rowRecordHolder;QtObject{
+        property var record:null
+        property string mode:""
+        property bool retiring:false
+        property int delegateUsers:0
+        function retain(){delegateUsers++}
+        function release(){
+            delegateUsers=Math.max(0,delegateUsers-1);
+            if(retiring&&delegateUsers===0)destroy();
+        }
+        function retire(){
+            retiring=true;
+            if(delegateUsers===0)destroy();
+        }
+    }}
+    // Detach the sampled effects synchronously while their sources remain in
+    // the window. Qt's ListView may retire a delegate on a later polish pass;
+    // its holder must outlive that pass rather than destroying the record now.
+    function retireVisibleRow(index){
+        const holder=visibleRows.get(index).holder;
+        holder.retiring=true;
+        visibleRows.remove(index);
+        holder.retire();
+    }
     property bool visibleRowsReady:false
     property string visibleRowsMode:""
     function sameVisibleRow(a,b){
@@ -105,16 +128,16 @@ PanelWindow {
         if(!visibleRowsReady)return;
         const incoming=selectedMode==="wifi"?wifiListRows:rows;
         if(visibleRowsMode!==selectedMode){
-            while(visibleRows.count){const h=visibleRows.get(0).holder;visibleRows.remove(0);h.destroy();}
+            while(visibleRows.count)retireVisibleRow(0);
             visibleRowsMode=selectedMode;
         }
         for(let i=0;i<incoming.length;i++){
             const record=incoming[i];let j=i;
             while(j<visibleRows.count&&!sameVisibleRow(visibleRows.get(j).holder.record,record))j++;
-            if(j===visibleRows.count)visibleRows.insert(i,{holder:rowRecordHolder.createObject(root,{record:record})});
+            if(j===visibleRows.count)visibleRows.insert(i,{holder:rowRecordHolder.createObject(root,{record:record,mode:selectedMode})});
             else {if(j!==i)visibleRows.move(j,i,1);const holder=visibleRows.get(i).holder;if(holder.record!==record)holder.record=record;}
         }
-        while(visibleRows.count>incoming.length){const j=visibleRows.count-1,h=visibleRows.get(j).holder;visibleRows.remove(j);h.destroy();}
+        while(visibleRows.count>incoming.length)retireVisibleRow(visibleRows.count-1);
     }
     onRowsChanged:syncVisibleRows()
     onWifiListRowsChanged:syncVisibleRows()
@@ -443,12 +466,34 @@ PanelWindow {
                         ListView{
                             id:devices;objectName:"networkDeviceList";anchors.fill:parent;anchors.rightMargin:rail.visible?rail.reservedExtent:0
                             clip:true;spacing:3;boundsBehavior:Flickable.StopAtBounds
+                            reuseItems:true;cacheBuffer:256
                             model:visibleRows
                             visible:!root.savedProfilesMode
                             delegate:Rectangle{
                                 id:entry
                                 required property var holder
-                                readonly property var modelData:holder.record
+                                property var heldHolder:null
+                                property bool holderReady:false
+                                function retainHolder(){
+                                    if(!holderReady||heldHolder===holder)return;
+                                    releaseHolder();
+                                    heldHolder=holder;
+                                    if(heldHolder)heldHolder.retain();
+                                }
+                                function releaseHolder(){
+                                    const old=heldHolder;heldHolder=null;
+                                    if(old)old.release();
+                                }
+                                onHolderChanged:retainHolder()
+                                Component.onCompleted:{holderReady=true;retainHolder()}
+                                Component.onDestruction:releaseHolder()
+                                ListView.onPooled:{holderReady=false;releaseHolder()}
+                                ListView.onReused:{holderReady=true;retainHolder()}
+                                readonly property var modelData:holder?.record??null
+                                readonly property bool retiring:!holder||holder.retiring||holder.mode!==root.selectedMode||!modelData||!root.menuOpen
+                                visible:!retiring;enabled:!retiring
+                                ListView.delayRemove:retiring&&retirementDelay.running
+                                Timer{id:retirementDelay;interval:64;running:entry.retiring;repeat:false}
                                 required property int index
                                 objectName:"networkDeviceRow_"+index
                                 width:devices.width;height:42+passwordHeight+infoHeight;color:rowFace.color;border.width:1;border.color:rowFace.border.color
@@ -456,20 +501,20 @@ PanelWindow {
                                 function bodyInk(idle){return emphasized?rowFace.primaryColor:idle}
                                 readonly property real passwordHeight:passwordLoader.active?(passwordLoader.item?.implicitHeight??100):0
                                 readonly property real infoHeight:infoLoader.active?(infoLoader.item?.implicitHeight??0):0
-                                readonly property bool admissionChoice:root.wifiActions?.phase==="admission-choice"&&root.wifiActions.pendingTarget===target
-                                readonly property bool infoSelected:root.isInfoSelected(modelData,target)||admissionChoice
-                                readonly property bool wifi:root.selectedMode==="wifi"
-                                readonly property bool bt:root.selectedMode==="bluetooth"
+                                readonly property bool admissionChoice:!retiring&&root.wifiActions?.phase==="admission-choice"&&root.wifiActions.pendingTarget===target
+                                readonly property bool infoSelected:!retiring&&(root.isInfoSelected(modelData,target)||admissionChoice)
+                                readonly property bool wifi:holder?.mode==="wifi"
+                                readonly property bool bt:holder?.mode==="bluetooth"
                                 readonly property bool wrapped:wifi&&!!root.wifiActions?.displayRows
-                                readonly property var target:wrapped?root.wifiActions.rowTarget(modelData):modelData
+                                readonly property var target:retiring?null:wrapped?root.wifiActions.rowTarget(modelData):modelData
                                 readonly property var observation:target??modelData
-                                readonly property bool retained:wrapped&&modelData.retained===true
+                                readonly property bool retained:wrapped&&modelData?.retained===true
                                 readonly property bool inViewport:devices.visible&&y+42>devices.contentY&&y<devices.contentY+devices.height
                                 readonly property int signalPercent:ReadPolicy.signalPercent(observation?.signalStrength)
                                 readonly property bool connectedWifi:wifi&&!retained&&observation?.connected===true
                                 readonly property color signalInk:retained||signalPercent<0?Colors.white:Colors[ReadPolicy.signalInkName(observation?.signalStrength)]
                                 readonly property bool actualPending:!!target&&(target.stateChanging===true||(root.wifiActions?.pendingTarget===target&&root.wifiActions.phase==="connecting"))
-                                readonly property bool enteringPassword:wifi&&root.wifiActions?.needsPassword===true&&root.wifiActions.pendingTarget===target
+                                readonly property bool enteringPassword:!retiring&&wifi&&root.wifiActions?.needsPassword===true&&root.wifiActions.pendingTarget===target
                                 function revealEditor(){if(enteringPassword)editorReveal.restart();}
                                 function revealInfo(){if(infoSelected&&!enteringPassword)infoReveal.restart();}
                                 Timer{id:infoReveal;interval:60;repeat:false;onTriggered:{
@@ -489,9 +534,9 @@ PanelWindow {
                                 onEnteringPasswordChanged:revealEditor()
                                 onHeightChanged:{revealEditor();revealInfo();}
                                 onInfoSelectedChanged:revealInfo()
-                                readonly property bool actionAvailable:wifi?
-                                    (root.wifiActions?root.wifiActions.canRequest(target):root.networkSource.wifiObservedEnabled&&(modelData.known===true||modelData.connected===true)&&modelData.stateChanging!==true):
-                                    bt&&root.adapterFor(modelData)?.enabled&&modelData.paired===true&&modelData.blocked!==true&&modelData.pairing!==true
+                                readonly property bool actionAvailable:!retiring&&(wifi?
+                                    (root.wifiActions?root.wifiActions.canRequest(target)===true:root.networkSource.wifiObservedEnabled===true&&(modelData?.known===true||modelData?.connected===true)&&modelData?.stateChanging!==true):
+                                    bt&&root.adapterFor(modelData)?.enabled===true&&modelData?.paired===true&&modelData?.blocked!==true&&modelData?.pairing!==true)
                                 ModeButton{
                                     id:rowFace;objectName:"networkDeviceSelect_"+entry.index;anchors.fill:parent
                                     customArtwork:true;primaryGlowEnabled:false;labelGlowEnabled:false;bordered:true;selected:entry.infoSelected
@@ -509,14 +554,14 @@ PanelWindow {
                                     property string documentSelectionRole:"control"
                                     z:2;anchors{left:parent.left;leftMargin:6;right:cancelAction.visible?cancelAction.left:action.visible?action.left:gear.left;rightMargin:5;top:parent.top;topMargin:5}
                                     spacing:2
-                                    NetworkHashText{objectName:"networkDeviceName_"+entry.index;literalText:true;width:parent.width;font.pixelSize:11;color:entry.bodyInk(entry.connectedWifi?entry.signalInk:entry.observation.connected===true?Colors.omnitrix:Colors.white);text:ReadPolicy.safeObservedName(entry.observation.name);textFormat:Text.PlainText;elide:Text.ElideRight}
+                                    NetworkHashText{objectName:"networkDeviceName_"+entry.index;literalText:true;width:parent.width;font.pixelSize:11;color:entry.bodyInk(entry.connectedWifi?entry.signalInk:entry.observation?.connected===true?Colors.omnitrix:Colors.white);text:ReadPolicy.safeObservedName(entry.observation?.name);textFormat:Text.PlainText;elide:Text.ElideRight}
                                     Row{
                                         width:parent.width;spacing:0
                                         NetworkHashText{
                                             id:statusLabel;objectName:"networkDeviceStatus_"+entry.index
                                             width:Math.min(implicitWidth,parent.width);font.pixelSize:9
-                                            color:entry.bodyInk(entry.observation.connected===true?Colors.cyan:entry.wifi&&entry.observation.known===true?Colors.blue:Colors.cyan)
-                                            text:entry.observation.connected===true?"CONNECTED":entry.wifi?(entry.observation.known===true?"SAVED":"PROFILE NOT SAVED"):entry.bt?(entry.modelData.paired===true?"PAIRED":"NOT PAIRED"):ReadPolicy.wiredStatus(entry.modelData)
+                                            color:entry.bodyInk(entry.observation?.connected===true?Colors.cyan:entry.wifi&&entry.observation?.known===true?Colors.blue:Colors.cyan)
+                                            text:entry.observation?.connected===true?"CONNECTED":entry.wifi?(entry.observation?.known===true?"SAVED":"PROFILE NOT SAVED"):entry.bt?(entry.modelData?.paired===true?"PAIRED":"NOT PAIRED"):ReadPolicy.wiredStatus(entry.modelData)
                                             textFormat:Text.PlainText;elide:Text.ElideRight
                                         }
                                         NetworkHashText{visible:entry.connectedWifi;width:implicitWidth;font.pixelSize:9;color:entry.bodyInk(Colors.white);text:"  •  "}
@@ -527,7 +572,7 @@ PanelWindow {
                                         NetworkHashText{
                                             visible:!entry.connectedWifi;literalValues:entry.bt?[ReadPolicy.safeObservedName(root.adapterFor(entry.modelData)?.name,"ADAPTER")]:[];literalText:entry.emphasized;telemetry:!entry.emphasized;percentageColor:entry.bodyInk(entry.signalInk);width:Math.max(0,parent.width-statusLabel.width);font.pixelSize:9;color:entry.bodyInk(Colors.cyan);textFormat:Text.PlainText
                                             text:(entry.bt&&root.bluetoothAdapters.length>1?"  •  "+ReadPolicy.safeObservedName(root.adapterFor(entry.modelData)?.name,"ADAPTER"):"")
-                                                +(entry.wifi&&root.wifiActions?"  •  "+root.wifiActions.securityLabel(entry.observation):"")
+                                                +(entry.wifi&&root.wifiActions&&entry.observation?"  •  "+root.wifiActions.securityLabel(entry.observation):"")
                                                 +(entry.retained?"  •  LAST SEEN":"")
                                                 +(entry.wifi?"  •  SIGNAL "+(entry.signalPercent>=0?entry.signalPercent+"%":"--"):"")
                                             elide:Text.ElideRight
@@ -545,8 +590,8 @@ PanelWindow {
                                     satelliteObjectName:"networkConnectSatellite_"+entry.index
                                     visible:(entry.wifi||entry.bt)&&!entry.enteringPassword
                                     interactive:entry.actionAvailable;opacity:interactive?1:.45
-                                    labelText:entry.enteringPassword?"CANCEL":entry.observation.connected===true?"DISCONNECT":entry.target?.stateChanging?"WORKING...":"CONNECT"
-                                    Accessible.name:labelText+" "+ReadPolicy.safeObservedName(entry.observation.name,"device")
+                                    labelText:entry.enteringPassword?"CANCEL":entry.observation?.connected===true?"DISCONNECT":entry.target?.stateChanging?"WORKING...":"CONNECT"
+                                    Accessible.name:labelText+" "+ReadPolicy.safeObservedName(entry.observation?.name,"device")
                                     Accessible.description:iconConnect?(entry.retained?"Last observed signal ":entry.signalPercent<0?"Signal unavailable":"Current signal ")+(entry.signalPercent>=0?entry.signalPercent+"%":""):""
                                     onTriggered:if(entry.enteringPassword)root.wifiActions.cancelPassword();else if(entry.target)root.connectionAction(entry.target)
                                 }
@@ -557,7 +602,7 @@ PanelWindow {
                                     accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white
                                     washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false
                                     acceptedButtons:Qt.LeftButton;label:"CANCEL";labelPixelSize:9
-                                    Accessible.name:"Cancel password for "+ReadPolicy.safeObservedName(entry.observation.name,"device")
+                                    Accessible.name:"Cancel password for "+ReadPolicy.safeObservedName(entry.observation?.name,"device")
                                     onTriggered:root.wifiActions.cancelPassword()
                                 }
                                 ModeButton{
@@ -607,7 +652,7 @@ PanelWindow {
                                         width:infoLoader.width;spacing:4
                                         NetworkHashText{width:parent.width;text:entry.retained||!entry.target?"LAST OBSERVED // INFORMATION":"CONNECTION INFORMATION";font.pixelSize:10;color:entry.bodyInk(Colors.magenta);wrapMode:Text.Wrap}
                                         Repeater{
-                                            model:ReadPolicy.observationInfo(root.selectedMode,entry.observation,entry.target,entry.bt?root.adapterFor(entry.target):null,root.networkSource.wifiObservedActive,root.networkSource.observedWifiLinkMbps)
+                                            model:ReadPolicy.observationInfo(entry.holder?.mode??"",entry.observation,entry.target,entry.bt?root.adapterFor(entry.target):null,root.networkSource.wifiObservedActive,root.networkSource.observedWifiLinkMbps)
                                             NetworkHashText{required property var modelData;objectName:"networkInfoValue_"+entry.index+"_"+modelData[0];literalText:entry.emphasized;telemetry:!entry.emphasized&&modelData[0]==="SIGNAL";literalValues:modelData[0]==="SIGNAL"?[]:[modelData[1]];percentageColor:entry.bodyInk(entry.signalInk);width:parent.width;text:modelData[0]+" // "+modelData[1];font.pixelSize:10;color:entry.bodyInk(Colors.white);textFormat:Text.PlainText;wrapMode:Text.Wrap}
                                         }
                                         NetworkHashText{visible:entry.wifi;width:parent.width;text:"SECURITY // "+(root.wifiActions?.securityLabel(entry.observation)??"UNAVAILABLE");font.pixelSize:10;color:entry.bodyInk(Colors.cyan);textFormat:Text.PlainText;wrapMode:Text.Wrap}

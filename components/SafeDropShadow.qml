@@ -15,9 +15,13 @@ DropShadow {
     property bool requestedVisible: true
 
     readonly property bool sourceAttached:
-        safeSource !== null
+        requestedVisible && safeSource !== null
         && safeSource.Window.window !== null
+        && Window.window !== null
+        && safeSource.Window.window === Window.window
 
     source: sourceAttached ? safeSource : null
     visible: requestedVisible && sourceAttached
+    // Explicit owner retirement disconnects before dynamic delegate or Loader teardown.
+    Component.onDestruction: source = null
 }

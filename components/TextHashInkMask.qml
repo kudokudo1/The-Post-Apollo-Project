@@ -1,5 +1,4 @@
 import QtQuick
-import Qt5Compat.GraphicalEffects
 
 // Shared TimeHashText mixed-ink hash recipe. The actual foreground is
 // caller-owned and remains the sole visible/selectable text run.
@@ -24,9 +23,10 @@ Item {
         horizontalAlignment:root.glyph.horizontalAlignment
         verticalAlignment:root.glyph.verticalAlignment
     }
-    GaussianBlur {
+    SafeGaussianBlur {
         anchors.fill:mask
-        source:mask.Window.window!==null?mask:null
+        safeSource:mask
+        requestedVisible:root.visible
         radius:VisualLanguage.textHashRadius
         samples:VisualLanguage.textHashSamples
         opacity:VisualLanguage.textHashOpacity

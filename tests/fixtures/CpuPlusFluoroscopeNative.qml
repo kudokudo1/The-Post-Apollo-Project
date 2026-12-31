@@ -7,6 +7,36 @@ ShellRoot {
     property var owner: null
     property int phase: 0
     property int ticks: 0
+    property bool stress: false
+    property int churn: 0
+    property double previous: 0
+    property double maxGap: 0
+    Timer {
+        interval: 100; repeat: true; running: root.stress
+        onTriggered: {
+            const now=Date.now()
+            if(root.previous)root.maxGap=Math.max(root.maxGap,now-root.previous)
+            root.previous=now
+            if(root.churn===24) {
+                root.stress=false
+                root.owner.menuOpen=false
+                root.phase=15
+                return
+            }
+            root.churn++
+            const start=Date.now()
+            root.owner.menuOpen=(root.churn%4!==0)
+            const opened=Date.now()
+            root.owner.selectedModeIndex=root.churn%7
+            const modeDone=Date.now()
+            root.owner.systemSubMode=root.churn%3===0?"MEMORY":"ALL"
+            const subDone=Date.now()
+            console.info("CPU_MODE_STEP "+root.churn+" open="+(opened-start)+" mode="+(modeDone-opened)+" sub="+(subDone-modeDone))
+            telemetry.systemRows=[{id:"system:cpu",category:"CPU",usage:root.churn%100}]
+            telemetry.history=Array.from({length:128},(_,i)=>({outcome:"success",gapBefore:false,values:{cpuPercent:(i+root.churn)%100}}))
+            telemetry.refreshed()
+        }
+    }
     TestEvent { id: pointer }
     QtObject {
         id: telemetry
@@ -79,13 +109,40 @@ ShellRoot {
         return ok
     }
     Timer {
-        interval: 350; running: true; repeat: true
+        interval: 350; running: !root.stress; repeat: true
         onTriggered: {
-            if(++root.ticks>30){root.check(false,"timeout");return}
+            if(++root.ticks>60){root.check(false,"timeout");return}
+            if(root.phase===15) {
+                const memory=root.find(root.owner.contentItem,"cpuplusMemoryActuatorLoader")
+                const diag=root.find(root.owner.contentItem,"cpuplusResourceDiagnosticsLoader")
+                if(!root.check(memory && diag && !memory.active && !diag.active && !memory.item && !diag.item,"closed owner cancels or releases both panes"))return
+                root.owner.selectedModeIndex=3
+                root.owner.systemSubMode="ALL"
+                root.owner.menuOpen=true
+                root.phase=16
+                return
+            }
+            if(root.phase===16) {
+                const diag=root.find(root.owner.contentItem,"cpuplusResourceDiagnosticsLoader")
+                if(!diag || diag.status!==1)return
+                if(!root.check(diag.item && diag.visible,"resource diagnostics reopened ready"))return
+                root.owner.systemSubMode="MEMORY"
+                root.phase=17
+                return
+            }
+            if(root.phase===17) {
+                const memory=root.find(root.owner.contentItem,"cpuplusMemoryActuatorLoader")
+                const diag=root.find(root.owner.contentItem,"cpuplusResourceDiagnosticsLoader")
+                if(!memory || memory.status!==1)return
+                if(!root.check(memory.item && memory.visible && !diag.item && root.owner.activeMemoryPane===memory.item,"memory ready, departed resource released"))return
+                console.info("CPU_FLUOROSCOPE_NATIVE_PASS churn="+root.churn+" maxGapMs="+root.maxGap)
+                Qt.callLater(()=>Qt.exit(0));return
+            }
             if (root.phase===5) { root.owner.menuOpen=true; root.phase++; return }
             if (!root.owner || !root.owner.visible) return
             const f=root.find(root.owner.contentItem,"cpuPlusFluoroscope")
             if(!f || !f.visible) return
+            if(root.phase===10 && !root.owner.activeMemoryPane)return
             switch(root.phase++) {
             case 0:
                 if(!root.check(root.checkSeat(f) && f.width===186 && f.height===100 && f.railText==="CPU // 37%" && !f.canTrace &&
@@ -152,8 +209,7 @@ ShellRoot {
                 break
             case 14:
                 if(!root.check(root.checkSeat(f),"restored default header seat"))return
-                console.info("CPU_FLUOROSCOPE_NATIVE_PASS")
-                Qt.callLater(()=>Qt.exit(0))
+                root.stress=true
                 break
             }
         }

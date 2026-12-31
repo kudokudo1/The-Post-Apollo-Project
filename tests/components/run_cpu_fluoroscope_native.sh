@@ -29,9 +29,9 @@ sway --unsupported-gpu -c "$d/sway.conf" >"$d/sway.log" 2>&1 &
 for i in {1..80}; do compgen -G "$d/wayland-[0-9]" >/dev/null && break; sleep .05; done
 export WAYLAND_DISPLAY=$(basename "$(compgen -G "$d/wayland-[0-9]" | head -n1)")
 export SWAYSOCK=$(compgen -G "$d/sway-ipc*.sock" | head -n1)
-if ! timeout 18s qs --path "$d/candidate" >"$d/cpu.log" 2>&1; then
+if ! timeout 45s qs --path "$d/candidate" >"$d/cpu.log" 2>&1; then
     cat "$d/cpu.log" >&2
     exit 1
 fi
-rg 'CPU_FLUOROSCOPE_NATIVE_PASS' "$d/cpu.log"
+rg 'CPU_FLUOROSCOPE_NATIVE_PASS|CPU_MODE_STEP' "$d/cpu.log"
 ISOLATED

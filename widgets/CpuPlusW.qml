@@ -3513,6 +3513,7 @@ PanelWindow {
         }
         Loader {
             id: memoryActuatorLoader
+            objectName: "cpuplusMemoryActuatorLoader"
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: actuatorHeader.bottom
@@ -3523,7 +3524,10 @@ PanelWindow {
             anchors.bottomMargin: 10
             active: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 3
                     && ["MEMORY","SWAP"].includes(cpuPlusWindow.systemSubMode)
-            visible: active
+            // Let the selected surface appear before incubating its heavy local pane.
+            // Keeping active view-scoped destroys or cancels it on departure.
+            asynchronous: true
+            visible: status === Loader.Ready
             sourceComponent: CpuPlusMemoryActuatorPane {
                 recoverySession: cpuPlusWindow.memoryRecoverySession
                 hardwareIdentityComponent: Component {
@@ -3599,7 +3603,10 @@ PanelWindow {
                 ? "SYSTEM" : cpuPlusWindow.systemSubMode
             active: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 3 && !psuActuatorLoader.active
                     && ["SYSTEM","CPU","GPU","STORAGE","NETWORK"].includes(resourceSubject)
-            visible: active
+            // Let the selected surface appear before incubating its heavy local pane.
+            // Keeping active view-scoped destroys or cancels it on departure.
+            asynchronous: true
+            visible: status === Loader.Ready
             sourceComponent: Item {
                 id: resourceBay
                 readonly property var selectedEntry: cpuPlusWindow.selectedMonitorEntry()

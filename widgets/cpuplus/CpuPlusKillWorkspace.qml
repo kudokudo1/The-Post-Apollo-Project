@@ -964,6 +964,7 @@ Item {
 
                 }
                 ProcessInformationButton {
+                    id: processHelpButton
                     objectName: "cpuPlusProcessInformationButton"
                     anchors.right: parent.right
                     anchors.top: parent.top
@@ -983,7 +984,7 @@ Item {
                 anchors.leftMargin: 8
                 anchors.rightMargin: 8
                 // Reserve the full lock rail even when no individual locks are visible.
-                height: Math.max(56, lockRail.reservedHeight + 7 + 32 - processIdentity.height - 4)
+                height: Math.max(56, lockRail.reservedHeight + 7 + processHelpButton.y + processHelpButton.height + lockRail.spacing - processIdentity.height - anchors.topMargin)
                 visible: !!workspace.currentTask
                 GohuText {
                     anchors.left: parent.left
@@ -1056,14 +1057,16 @@ Item {
                 objectName: "cpuPlusProcessIndependentLockRail"
                 anchors.right: instrumentBay.right
                 anchors.rightMargin: 8
-                anchors.bottom: processStateHeader.bottom
-                anchors.bottomMargin: 7
+                // Match the measured lower lock-to-Help spacing above the
+                // first lock too; reserve actual SoulButton height, not 22px.
+                anchors.top: processIdentity.top
+                anchors.topMargin: processHelpButton.y + processHelpButton.height + spacing
                 spacing: 2
                 width: 26
                 visible: !!workspace.currentTask
                 z: 2
                 readonly property bool protectedTarget: !!workspace.currentTask && workspace.isProtected(workspace.currentTask)
-                readonly property int reservedHeight: 3 * 23 + 3 * spacing + 22
+                readonly property int reservedHeight: killLockSlot.height + restartLockSlot.height + freezeLockSlot.height + lockHelpButton.height + 3 * spacing
                 Item {
                     id: killLockSlot
                     objectName: "cpuPlusProcessKillLockSlot"

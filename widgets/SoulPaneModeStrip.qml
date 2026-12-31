@@ -1,22 +1,36 @@
 import QtQuick
 import "../components"
 
-Grid{
+Item{
     id:strip
     required property int paneId
     required property var draft
     property real availableHeight:20
-    columns:Math.max(1,Math.min(draft.paneModeCount(paneId),Math.floor((width+2)/([2,3,4,5,6].includes(paneId)?44:16))))
+    property real firstRowInset:0
+    readonly property int spacing:2
+    readonly property int count:draft.paneModeCount(paneId)
+    readonly property real minCell:[2,3,4,5,6].includes(paneId)?44:16
+    readonly property real firstWidth:Math.max(0,width-firstRowInset)
+    readonly property int firstColumns:Math.max(1,Math.min(count,Math.floor((firstWidth+spacing)/minCell)))
+    readonly property int columns:Math.max(1,Math.min(count,Math.floor((width+spacing)/minCell)))
+    readonly property int rows:count?1+Math.ceil(Math.max(0,count-firstColumns)/columns):0
+    readonly property real rowHeight:Math.max(16,Math.min(20,availableHeight))
+    height:rows?rows*rowHeight+(rows-1)*spacing:0
     function label(i){if(paneId===2&&i===1)return "Tool Group";if(paneId===2&&i===2)return "Sliders";if(paneId===3)return i===1?"Wheel":"Slider";if(paneId===4)return i===1?"Color Set":"Color History";if(paneId===5&&i===1)return "Navigation";if(paneId===6&&i===1)return "Layer";if(paneId===6&&i===2)return "Memory";if(paneId===6&&i===3)return "Magick";return String(i);}
-    spacing:2
     objectName:"soulPaneModeStrip_"+paneId
     Repeater{
         model:draft.paneModeCount(strip.paneId)
         ModeButton{
             required property int index
             objectName:"soulPane"+strip.paneId+"Mode_"+(index+1)
-            width:Math.max(0,(strip.width-(strip.columns-1)*strip.spacing)/strip.columns)
-            height:Math.max(16,Math.min(20,strip.availableHeight));textOnly:true;bordered:false;labelFontSize:10;labelText:strip.label(index+1);labelMaximumWidth:Math.max(1,width-4)
+            readonly property bool first:index<strip.firstColumns
+            readonly property int cellColumn:first?index:(index-strip.firstColumns)%strip.columns
+            readonly property int cellRow:first?0:1+Math.floor((index-strip.firstColumns)/strip.columns)
+            width:Math.max(0,((first?strip.firstWidth:strip.width)-((first?strip.firstColumns:strip.columns)-1)*strip.spacing)/(first?strip.firstColumns:strip.columns))
+            x:(first?strip.firstRowInset:0)+cellColumn*(width+strip.spacing)
+            y:cellRow*(strip.rowHeight+strip.spacing)
+            height:strip.rowHeight;textOnly:true;bordered:false
+            labelText:strip.label(index+1);labelFontSize:Math.min(10,Math.max(7,Math.floor((width-4)/Math.max(1,labelText.length)*1.65)));labelMaximumWidth:Math.max(1,width-4)
             selected:strip.draft.paneMode(strip.paneId)===index+1
             Accessible.name:"Pane "+strip.paneId+" "+strip.label(index+1)
             activeFocusOnTab:visible&&enabled

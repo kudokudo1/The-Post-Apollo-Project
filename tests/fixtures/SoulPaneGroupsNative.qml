@@ -55,7 +55,7 @@ ShellRoot{
   if(h.step===801){
       if(!h.require(!work.placingKind&&d.layoutSnapshotText===h.priorText,"cancel P8 outside rails, no layout edit"))return;
       const q=h.pane(3),grip=h.titleGrip(7,"soulPane7Heading");
-      if(!h.require(grip&&grip.width>24,"actual centered P7 title is the full drag surface"))return;
+      if(!h.require(grip&&grip.width>=8&&grip.width<=12,"actual P7 inline star is the full dedicated drag surface"))return;
       if(h.startDrag(grip,q,q.width/2,q.height/2))h.step=1;return;
   }
   if(h.step===1){

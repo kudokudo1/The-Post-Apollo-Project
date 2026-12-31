@@ -7,6 +7,7 @@ import "PrismArtwork.js" as Artwork
 Item {
     id: halo
     property bool divider: false
+    property bool verticalDivider: false // same canonical line, rotated by path rather than an Item transform
     // Soul uses the same perimeter renderer with a distinct optical palette.
     property bool flameMode: false
     // Header controls can reuse precisely the same perimeter falloff with
@@ -45,6 +46,7 @@ Item {
             function onSolidColorChanged() { raster.requestPaint() }
             function onCubeModeChanged() { raster.requestPaint() }
             function onDividerChanged() { raster.requestPaint() }
+            function onVerticalDividerChanged() { raster.requestPaint() }
             function onCompactChanged() { raster.requestPaint() }
             function onRearDockChanged() { raster.requestPaint() }
         }
@@ -59,7 +61,7 @@ Item {
             // shift the cyan corners on tall/skinny rectangles.
             const norm=1/(w*w)+1/(h*h)
             const g=halo.divider
-                ? c.createLinearGradient(p,0,p+w,0)
+                ? (halo.verticalDivider ? c.createLinearGradient(0,p,0,p+h) : c.createLinearGradient(p,0,p+w,0))
                 : c.createLinearGradient(p,p+h,p+2/w/norm,p+h-2/h/norm)
             const recipe=Artwork.prismGeometry()
             if(halo.solidMode) {
@@ -87,8 +89,8 @@ Item {
                 c.lineWidth=widths[i]
                 if (halo.divider) {
                     c.beginPath()
-                    c.moveTo(p,p+h/2)
-                    c.lineTo(p+w,p+h/2)
+                    if(halo.verticalDivider){c.moveTo(p+w/2,p);c.lineTo(p+w/2,p+h)}
+                    else{c.moveTo(p,p+h/2);c.lineTo(p+w,p+h/2)}
                     c.stroke()
                 } else if(halo.flameMode) {
                     // Follow the upright Soul artwork: yellow pools along

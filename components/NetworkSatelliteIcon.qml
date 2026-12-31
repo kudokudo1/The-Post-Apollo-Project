@@ -17,15 +17,19 @@ Item {
     // the status palette of Media, Notification or authoring specimens.
     property bool overrideInk:false
     property color foregroundOverride:Colors.magenta
+    // Optional row behavior: keep the measured tier while an actual request
+    // pulses; stale/unknown observations are quiet and visibly muted.
+    property bool pendingPulse:false
+    property bool mutedObservation:false
     readonly property bool off: stateName==="off"
     readonly property bool wide: ["low","medium","strong"].includes(stateName)
     readonly property var marks: stateName==="strong"?["(","﹙","˓",coreGlyph,"˒","﹚",")"]
         : stateName==="medium"?["(","˓",coreGlyph,"˒",")"]
         : stateName==="low"?["˓",coreGlyph,"˒"] : [coreGlyph]
-    readonly property color satelliteInk: overrideInk?foregroundOverride:stateName==="pending"?Colors.yellow
+    readonly property color satelliteInk: overrideInk?foregroundOverride:mutedObservation?Colors.white:stateName==="pending"?Colors.yellow
         : stateName==="disconnected"||stateName==="offline"?Colors.white:Colors.cyan
     property real waitPulse:1
-    readonly property bool waiting: visible && stateName==="pending"
+    readonly property bool waiting:visible&&!mutedObservation&&(stateName==="pending"||pendingPulse)
     SequentialAnimation on waitPulse {
         running: icon.waiting
         loops:Animation.Infinite
@@ -49,7 +53,7 @@ Item {
         visible: !icon.off
         anchors.centerIn: parent
         spacing:icon.markSpacing
-        opacity: icon.stateName==="offline"?.42:icon.stateName==="pending"?icon.waitPulse:1
+        opacity:icon.mutedObservation||icon.stateName==="offline"?.42:icon.waiting?icon.waitPulse:1
         Repeater {
             model:icon.marks
             Text {

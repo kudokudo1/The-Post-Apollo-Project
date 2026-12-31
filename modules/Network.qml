@@ -560,8 +560,7 @@ DockButton {
                     slotSize: networkIconRow.iconSize
                     glyphSize: 18
                     stateName: !root.wifiEnabled ? "off" : !root.active ? "disconnected"
-                        : !root.signalKnown ? "unknown" : root.signalWeak ? "weak" : root.signalLow ? "low"
-                        : root.signalMedium ? "medium" : root.signalStrong ? "strong" : "disconnected"
+                        : NetworkReadPolicy.signalTier(root.active.signalStrength)
                     Layout.alignment: Qt.AlignVCenter
                 }
             }

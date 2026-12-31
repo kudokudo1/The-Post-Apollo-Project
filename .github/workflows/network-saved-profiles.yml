@@ -6,6 +6,7 @@ on:
       - 'widgets/NetworkSavedProfileOwner.qml'
       - 'widgets/NetworkSavedProfilePane.qml'
       - 'widgets/NetworkHiddenProfilePane.qml'
+      - 'widgets/NetworkSavedPasswordPane.qml'
       - 'scripts/network/wifi_profiles.py'
       - 'tests/network/test_wifi_profiles.py'
       - 'tests/network/test_wifi_profile_wire.py'
@@ -53,7 +54,7 @@ jobs:
           env POST_APOLLO_NETWORK_POLL_PAUSED=1 HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/network-wifi-previews" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 60s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
           grep -q NETWORK_PROFILE_NATIVE_PASS "$work/log"
           ! grep -q NETWORK_PROFILE_NATIVE_FAIL "$work/log"
-          ! grep -q fixture-correct "$work/log"
+          ! grep -q -e fixture-correct -e fixture-change "$work/log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

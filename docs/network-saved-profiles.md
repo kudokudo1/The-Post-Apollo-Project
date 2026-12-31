@@ -37,3 +37,14 @@ enterprise/VPN and binary SSIDs still require the advanced editor.
 A private synthetic D-Bus service verifies native typed GetSettings, versioned
 Update2, Delete and AddAndActivateConnection2 wire signatures and secret-free
 readback, independent of the host system bus.
+
+Personal system-saved WPA2/WPA3 passwords can be replaced explicitly without
+retrieving the previous secret, using the same versioned Update2. Profiles
+with agent-owned/not-saved passwords or additional unsupported setting types
+retain the advanced editor fallback; including a new secret changes the
+backend's secret-merge policy, so this narrower admission is deliberate.
+A successful Update2 is reported as accepted, not a secret readback. An
+active Wi-Fi profile can be disconnected via a second explicit click. The
+exact corresponding active connection object must be unique; the adapter
+reports actual profile absence or continued activation, never auto-retries
+or toggles the radio.

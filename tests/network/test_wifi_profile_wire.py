@@ -38,9 +38,14 @@ def serve():
             elif name=="Update2":
                 mapping=p.groups(args.get_child_value(0));flags=args.get_child_value(1).unpack();opts=args.get_child_value(2).unpack()
                 assert flags==65 and opts=={"version-id":state["version"][path]}
-                assert "psk" not in mapping.get("802-11-wireless-security",{})
+                if "psk" in mapping.get("802-11-wireless-security",{}):
+                    assert mapping["802-11-wireless-security"].pop("psk").unpack()=="fixture-correct"
+                else: assert state["version"][path]==42
                 state["data"][path]=mapping;state["version"][path]+=1
                 out=GLib.Variant("(a{sv})",({},))
+            elif name=="DeactivateConnection":
+                assert args.unpack()==(ACTIVE,)
+                state["active"]=[];out=GLib.Variant("()",())
             elif name=="Delete":
                 assert not state["active"]
                 state["paths"].remove(path);out=GLib.Variant("()",())
@@ -66,7 +71,7 @@ def serve():
         if name=="Connection":return GLib.Variant("o",NEW)
         return None
     objects=[
-       (p.ROOT,iface(p.NM_NAME,method("GetDevices",(),("ao",))+method("AddAndActivateConnection2",("a{sa{sv}}","o","o","a{sv}"),("o","o","a{sv}")),prop("ActiveConnections","ao")+prop("WirelessEnabled","b")+prop("WirelessHardwareEnabled","b"))),
+       (p.ROOT,iface(p.NM_NAME,method("GetDevices",(),("ao",))+method("DeactivateConnection",("o",))+method("AddAndActivateConnection2",("a{sa{sv}}","o","o","a{sv}"),("o","o","a{sv}")),prop("ActiveConnections","ao")+prop("WirelessEnabled","b")+prop("WirelessHardwareEnabled","b"))),
        (p.ROOT+"/Settings",iface(p.SETTINGS,method("ListConnections",(),("ao",)))),
        (DEVICE,iface(p.NM_NAME+".Device",props=prop("DeviceType","u")+prop("Managed","b")+prop("Interface","s")+prop("ActiveConnection","o"))),
        (ACTIVE,iface(p.NM_NAME+".Connection.Active",props=prop("State","u")+prop("Connection","o")))]
@@ -97,10 +102,15 @@ def harness():
         except p.Refused:pass
         else:raise AssertionError("stale deletion accepted")
         request={k:saved[k] for k in ("id","version","owner","path")}
+        password=p.execute({**request,"action":"password","password":"fixture-correct"},backend)
+        assert password["profile"]["version"]=="44" and "fixture-correct" not in str(password)
+        request={k:password["profile"][k] for k in ("id","version","owner","path")}
         assert p.execute({**request,"action":"delete","confirmed":True},backend)["ok"]
         result=p.execute({"action":"create-hidden","owner":inventory["owner"],"device":DEVICE,"ssid":"Hidden fixture","security":"wpa-psk","password":"fixture-correct","connect":True},backend)
         assert result["profile"]["active"] and result["profile"]["hidden"] and result["notice"].startswith("CONNECTED")
         assert "fixture-correct" not in str(result)
+        request={k:result["profile"][k] for k in ("id","version","owner","path")}
+        assert not p.execute({**request,"action":"disconnect","confirmed":True},backend)["profile"]["active"]
         print("NETWORK_PROFILE_WIRE_PASS")
     finally:
         if service:service.terminate();service.wait(timeout=3)

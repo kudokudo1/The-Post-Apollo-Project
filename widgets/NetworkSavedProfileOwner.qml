@@ -29,6 +29,8 @@ Item {
     }
     function read(type){return submit({action:"list",type:type})}
     function edit(row,draft){return submit({action:"edit",owner:row.owner,path:row.path,id:row.id,version:row.version,draft:draft})}
+    function replacePassword(row,password){return submit({action:"password",owner:row.owner,path:row.path,id:row.id,version:row.version,password:password})}
+    function disconnect(row){return submit({action:"disconnect",owner:row.owner,path:row.path,id:row.id,version:row.version,confirmed:true})}
     function activate(row,device){return submit({action:"activate",owner:row.owner,path:row.path,id:row.id,version:row.version,device:device})}
     function createHidden(ssid,security,password,connect,device){return submit({action:"create-hidden",owner:ownerToken,device:device,ssid:ssid,security:security,password:password,connect:connect})}
     function remove(row){return submit({action:"delete",owner:row.owner,path:row.path,id:row.id,version:row.version,confirmed:true})}
@@ -42,7 +44,7 @@ Item {
             profiles=result.profiles;devices=result.devices??[];ownerToken=result.owner??"";outcomeUnknown=false
         }else if(ok&&request.action==="create-hidden"&&typeof result.profile?.id==="string"){
             profiles=profiles.concat([result.profile])
-        }else if(ok&&["edit","activate"].includes(request.action)&&result.profile?.id===request.id){
+        }else if(ok&&["edit","activate","disconnect","password"].includes(request.action)&&result.profile?.id===request.id){
             profiles=profiles.map(row=>row.id===request.id?result.profile:row)
         }else if(ok&&request.action==="delete"&&result.id===request.id){
             profiles=profiles.filter(row=>row.id!==request.id)
@@ -60,7 +62,7 @@ Item {
         stdinEnabled:true
         onStarted:if(owner.pending){
             write(JSON.stringify(owner.pending)+"\n")
-            if(owner.pending.action==="create-hidden"){
+            if(["create-hidden","password"].includes(owner.pending.action)){
                 let clean=Object.assign({},owner.pending);delete clean.password;owner.pending=clean
             }
         }

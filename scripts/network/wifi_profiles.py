@@ -73,6 +73,14 @@ def ip_summary(group, family):
             "gateway":str(value(group,"gateway","") or ""), "dns":[str(v) for v in dns[:16]],
             "ignoreAutoDns":bool(value(group,"ignore-auto-dns",False)), "editable":bool(editable)}
 
+# Only personal Wi-Fi whose non-secret settings are understood. A credential
+# update contains a secret, unlike ordinary Update2, and must not accidentally
+# replace another setting's unrelated secrets or an agent-owned password.
+PERSONAL_SETTINGS={"connection","802-11-wireless","802-11-wireless-security","ipv4","ipv6","proxy","match","link","ethtool","user","tc"}
+def password_editable(settings):
+    sec=settings.get("802-11-wireless-security",{})
+    return value(settings.get("connection",{}),"type")=="802-11-wireless" and value(sec,"key-mgmt") in {"wpa-psk","sae"} and value(sec,"psk-flags",0)==0 and set(settings)<=PERSONAL_SETTINGS
+
 def summarize(settings, version, path, active, owner):
     c = settings.get("connection", {})
     kind=value(c,"type")
@@ -85,7 +93,7 @@ def summarize(settings, version, path, active, owner):
     key=value(settings.get("802-11-wireless-security",{}),"key-mgmt","none")
     return {"id":uid,"version":str(version),"path":path,"owner":owner,"name":label(value(c,"id","")),
             "type":"wifi" if kind=="802-11-wireless" else "ethernet","ssid":ssid,"security":label(key),
-            "hidden":bool(value(wifi,"hidden",False)),"active":active,
+            "hidden":bool(value(wifi,"hidden",False)),"active":active,"passwordEditable":password_editable(settings),
             "autoconnect":bool(value(c,"autoconnect",True)),"priority":int(value(c,"autoconnect-priority",0)),
             "ipv4":ip_summary(settings.get("ipv4",{}),4),"ipv6":ip_summary(settings.get("ipv6",{}),6)}
 
@@ -141,18 +149,35 @@ def compile_edit(settings,draft):
         raise Refused("NETWORKMANAGER VALIDATION REFUSED")
     return variant
 
-def hidden_profile(request):
-    ssid=request["ssid"]
-    security=request["security"]
-    password=request["password"]
-    require(type(ssid) is str and 1<=len(ssid.encode("utf-8"))<=32 and not any(unicodedata.category(c) in {"Cc","Cf"} for c in ssid),"SSID MUST BE 1–32 UTF-8 BYTES")
-    require(security in {"open","wpa-psk","sae","owe"} and type(password) is str,"UNSUPPORTED HIDDEN SECURITY")
+def valid_password(security,password):
+    require(type(password) is str,"INVALID WI-FI PASSWORD")
     if security=="wpa-psk":
         require((8<=len(password)<=63 and all(32<=ord(c)<=126 for c in password)) or bool(re.fullmatch(r"[0-9a-fA-F]{64}",password)),"WPA2 PASSWORD MUST BE 8–63 ASCII CHARACTERS OR 64 HEX")
     elif security=="sae":
         require(1<=len(password.encode("utf-8"))<=256 and not any(unicodedata.category(c) in {"Cc"} for c in password),"INVALID WPA3 PASSWORD")
     else:
         require(password=="","PASSWORD NOT USED FOR THIS SECURITY")
+
+def compile_password(settings,password):
+    require(password_editable(settings),"PERSONAL SYSTEM-SAVED PASSWORD ONLY // USE ADVANCED EDITOR")
+    sec=settings["802-11-wireless-security"]
+    valid_password(value(sec,"key-mgmt"),password)
+    sec["psk"]=GLib.Variant("s",password)
+    variant=encode(settings)
+    try:
+        connection=NM.SimpleConnection.new_from_dbus(variant)
+        require(connection.verify() and connection.verify_secrets(),"NETWORKMANAGER REJECTED CREDENTIAL UPDATE")
+    except GLib.Error:
+        raise Refused("NETWORKMANAGER REJECTED CREDENTIAL UPDATE")
+    return variant
+
+def hidden_profile(request):
+    ssid=request["ssid"]
+    security=request["security"]
+    password=request["password"]
+    require(type(ssid) is str and 1<=len(ssid.encode("utf-8"))<=32 and not any(unicodedata.category(c) in {"Cc","Cf"} for c in ssid),"SSID MUST BE 1–32 UTF-8 BYTES")
+    require(security in {"open","wpa-psk","sae","owe"} and type(password) is str,"UNSUPPORTED HIDDEN SECURITY")
+    valid_password(security,password)
     identifier=str(uuid.uuid4())
     groups={"connection":{"id":GLib.Variant("s",ssid),"uuid":GLib.Variant("s",identifier),"type":GLib.Variant("s","802-11-wireless"),"autoconnect":GLib.Variant("b",request["connect"])},
             "802-11-wireless":{"ssid":GLib.Variant("ay",ssid.encode("utf-8")),"mode":GLib.Variant("s","infrastructure"),"hidden":GLib.Variant("b",True)},
@@ -222,6 +247,16 @@ class Native:
         return "ACTIVATION REQUESTED // CHECK CONNECTION STATUS"
     def active_paths(self):
         return {self.prop(path,NM_NAME+".Connection.Active","Connection") for path in self.prop(ROOT,NM_NAME,"ActiveConnections")}
+    def disconnect(self,path):
+        matches=[active for active in self.prop(ROOT,NM_NAME,"ActiveConnections") if self.prop(active,NM_NAME+".Connection.Active","Connection")==path]
+        require(len(matches)==1,"PROFILE NOT UNIQUELY ACTIVE // USE OBSERVED ADAPTER")
+        self.call(ROOT,NM_NAME,"DeactivateConnection",GLib.Variant("(o)",(matches[0],)),"()",20000)
+        until=time.monotonic()+7
+        while time.monotonic()<until:
+            if path not in self.active_paths():
+                return "PROFILE NO LONGER ACTIVE // NETWORKMANAGER READBACK"
+            time.sleep(.2)
+        return "DISCONNECT REQUESTED // PROFILE STILL ACTIVE; REFRESH"
     def read(self,path,active):
         first=self.prop(path,CONNECTION,"VersionId")
         data=self.call(path,CONNECTION,"GetSettings",None,"(a{sa{sv}})").get_child_value(0)
@@ -236,7 +271,7 @@ class Native:
         self.call(path,CONNECTION,"Delete",None,"()",20000)
 
 def execute(request, backend):
-    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate"},"INVALID REQUEST")
+    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password"},"INVALID REQUEST")
     action=request["action"]
     paths=backend.paths()
     active=backend.active_paths()
@@ -275,12 +310,26 @@ def execute(request, backend):
         require(row["id"]==identifier,"NEW PROFILE READBACK UNKNOWN // REFRESH")
         return {"ok":True,"profile":row,"notice":notice}
     keys={"action","path","id","version","owner"}
-    require(set(request)==keys|({"draft"} if action=="edit" else {"device"} if action=="activate" else {"confirmed"}),"INVALID PROFILE REQUEST")
+    require(set(request)==keys|({"draft"} if action=="edit" else {"device"} if action=="activate" else {"password"} if action=="password" else {"confirmed"}),"INVALID PROFILE REQUEST")
     path=request["path"]
     require(request["owner"]==backend.owner and path in paths,"PROFILE OWNER CHANGED // REFRESH")
     settings,version=backend.read(path,active)
     row=summarize(settings,version,path,path in active,backend.owner)
     require(row["id"]==request["id"] and str(version)==request["version"],"PROFILE CHANGED // REFRESH")
+    if action=="password":
+        variant=compile_password(settings,request["password"])
+        backend.update(path,version,variant)
+        current,new_version=backend.read(path,backend.active_paths())
+        saved=summarize(current,new_version,path,path in backend.active_paths(),backend.owner)
+        require(saved["id"]==row["id"],"PASSWORD UPDATE RECEIPT UNKNOWN // REFRESH")
+        return {"ok":True,"profile":saved,"notice":"NETWORKMANAGER ACCEPTED NEW PASSWORD // NEXT CONNECTION; SECRET NOT READ BACK"}
+    if action=="disconnect":
+        require(row["type"]=="wifi" and row["active"] and request["confirmed"] is True,"CONFIRM ACTIVE WI-FI PROFILE DISCONNECT")
+        notice=backend.disconnect(path)
+        current,new_version=backend.read(path,backend.active_paths())
+        saved=summarize(current,new_version,path,path in backend.active_paths(),backend.owner)
+        require(saved["id"]==row["id"],"DISCONNECT READBACK UNKNOWN // REFRESH")
+        return {"ok":True,"profile":saved,"notice":notice}
     if action=="activate":
         require(row["type"]=="wifi","USE ETHERNET DEVICE SETTINGS FOR ACTIVATION")
         require(not row["active"],"PROFILE ALREADY ACTIVE")

@@ -10,6 +10,7 @@ ShellRoot {
     property int step:0
     property int ticks:0
     property bool waiting:false
+    property bool executing:false
     property string before:""
     property string prior:""
     property string preview:""
@@ -28,7 +29,10 @@ ShellRoot {
     function marks(a){return a.selectedLayer(a.selectedBoard).content}
     function savedOthers(d){const s=JSON.parse(JSON.stringify(d.snapGrid));delete s.mode;delete s.vanish;return JSON.stringify(s)}
     Timer{interval:180;repeat:true;running:true;onTriggered:{
-      if(h.waiting)return;if(++h.ticks>240){h.check(false,"timeout");return}
+      // QtTest pointer helpers process events while running; never let
+      // another timer tick re-enter a multi-click stage and skip its capture.
+      if(h.waiting||h.executing)return;h.executing=true;
+      try { if(++h.ticks>240){h.check(false,"timeout");return}
       const d=w.layoutDraft,a=w.artboardDraft,v=h.get("soulWorkspaceViewport"),p=w.layoutPreferences;
       if(h.step===18){if(p.saving)return;if(!h.check(!p.dirty&&p.confirmedText===d.layoutSnapshotText,"cold receipt saved"))return;console.info("SOUL_VANISHING_PASS write");Qt.quit();return}
       if(!p.loaded||!v||!h.get("soulSnapRail"))return;
@@ -59,5 +63,6 @@ ShellRoot {
       if(h.step===13){if(!h.check(!d.snapCalibration&&JSON.stringify(h.geometry())===h.preview&&h.savedOthers(d)===h.before,"parallel commit exact preview"))return;h.draw(v,560,680,710,720);h.step++;return}
       if(h.step===14){const mark=h.marks(a)[1];if(!h.check(h.marks(a).length===2&&mark.points.length>=2&&mark.points.every(q=>Math.abs(q[1]-mark.points[0][1])<.2),"actual Pencil parallel direction through exact press, no calibration marks"))return;h.step=17;return;}
       if(h.step===17){w.requestClose();h.step++;return}
+      } finally { h.executing=false; }
     }}
 }

@@ -6,6 +6,7 @@ on:
       - 'widgets/Soul*.js'
       - 'components/NeonScrollBar.qml'
       - 'components/SoulButton.qml'
+      - 'components/CrossCloseButton.qml'
       - 'tests/fixtures/SoulMenuFamilyNative.qml'
       - '.github/workflows/soul-menu-family-native.yml'
 permissions:
@@ -48,6 +49,19 @@ jobs:
           env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/soul-menu-family-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
           ! grep -q SOUL_MENU_FAMILY_FAIL "$work/log"
           grep -q SOUL_MENU_FAMILY_NATIVE_PASS "$work/log"
+          python3 - <<'PYPIX'
+          from PIL import Image
+          from pathlib import Path
+          root=Path("soul-menu-family-previews")
+          for name in ("pen","view","selection","artboard","settings","help"):
+              frames=[Image.open(root/("compact-"+state+name+".png")).convert("RGBA") for state in ("","hover-","pressed-")]
+              assert all(im.size==frames[0].size for im in frames)
+              idle,hover,pressed=[im.getpixel((im.width-26,10)) for im in frames]
+              assert max(idle[:3])<75 and idle[3]==255,(name,idle)
+              assert hover[0]>180 and hover[1]>130 and hover[2]<120,(name,hover)
+              assert pressed[0]>150 and pressed[1]<120 and pressed[2]>130,(name,pressed)
+          print("SOUL_DAGGER_MENU_PIXELS_PASS")
+          PYPIX
       - uses: actions/upload-artifact@v4
         if: always()
         with:

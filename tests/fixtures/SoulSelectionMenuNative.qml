@@ -29,7 +29,7 @@ ShellRoot{
        if(!h.check(layout.applyLayout(prior)&&layout.toolsFor("upper-1")[1]==="selection","legacy layout migration and adjacent S"))return;
        if(!h.check(doc.spawn(300,300,64,"Selection proof"),"actual small artwork page"))return;v.centerSelected();if(!h.check(h.click(h.get("soulRailTool_selection")),"actual S opens"))return;h.step++;return;}
     if(h.step===1){if(!menu)return;const canvas=h.get("soulRailTool_artboard"),s=h.get("soulRailTool_selection"),p=s.mapToItem(canvas.parent,0,0);
-       if(!h.check(work.selectionOpen&&s.labelText==="S"&&p.x>=canvas.x&&h.get("soulMenuFrame")&&h.get("soulSelectionBack").bordered,"shared inset frame and adjacent S"))return;
+       if(!h.check(work.selectionOpen&&s.labelText==="S"&&p.x>=canvas.x&&h.get("soulMenuFrame")&&h.get("soulSelectionBack").idleBorderWidth===1&&!h.get("soulSelectionBack").destructive,"shared inset frame and adjacent S"))return;
        if(!h.check(h.action("all")&&doc.activeRegion.pixels===4096,"actual All pointer"))return;
        if(!h.check(h.key(h.get("soulSelection_all"),Qt.Key_I,Qt.ControlModifier|Qt.ShiftModifier)&&doc.activeRegion.pixels===0,"Ctrl+Shift+I selection inverse"))return;
        if(!h.check(h.action("deselect")&&!doc.activeRegion,"actual Deselect pointer"))return;

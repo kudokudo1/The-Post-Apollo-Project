@@ -57,7 +57,7 @@ class InputCategoryNavigation(unittest.TestCase):
         self.assertIn('objectName: "cpuHeaderFluoroscopeSeat"', header)
         self.assertNotIn("DiagnosticsDockButton {", header)
         self.assertIn("id: cpuPlusFluoroscope", header)
-        self.assertIn("cpuHeaderExtras.mapToItem(modeRail,0,0)", header)
+        self.assertIn("cpuHeaderExtras.mapToItem(cpuPlusWindow.contentItem,0,0)", header)
         self.assertIn("width: cpuHeaderExtras.width", header)
         self.assertIn("height: width*100/186", header)
         self.assertIn("telemetryLabel: cpuPlusWindow.cpuFluoroscopeObservation.label", header)

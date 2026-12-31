@@ -1026,9 +1026,10 @@ PanelWindow {
     readonly property int chassisSurfaceHeight: sizeTick === 100
         ? Math.min(Math.max(1, screen ? screen.height : 1440), fullscreenHeightBudget)
         : normalSize.height
-    // Full instrument center sits on the existing 34px header plane. Its
-    // top exceeds the old surface by 9px; keep another 3px for the rim.
-    readonly property int instrumentTopReservation: Math.max(0, Math.ceil((100-34)/2-12-12+3))
+    // The actual painted lower border sits on the adjacent 32px header-key
+    // bottom, not the center. Reserve enough transparent surface for its
+    // 85px visible design extent (plus three pixels above the old surface).
+    readonly property int instrumentTopReservation: Math.max(0, Math.ceil(cpuPlusFluoroscope.paintedBottom-32-12-12+3))
     implicitHeight: Math.min(Math.max(1,screen?.height??1440),chassisSurfaceHeight+instrumentTopReservation)
     readonly property var managedSizeIds: ["compact", "standard", "large", "fullscreen"]
     readonly property var sizeTicks: [0, 33, 67, 100]
@@ -1142,7 +1143,7 @@ PanelWindow {
         width:cpuPlusWindow.menuOpen?cpuPlusWindow.width:0
         height:Math.max(0,cpuPlusWindow.height-y)
         Region {
-            readonly property point origin:Qt.point(modeRail.x+cpuPlusFluoroscope.x,modeRail.y+cpuPlusFluoroscope.y)
+            readonly property point origin:Qt.point(cpuPlusFluoroscope.x,cpuPlusFluoroscope.y)
             x:Math.floor(origin.x); y:Math.max(0,Math.floor(origin.y))
             width:cpuPlusWindow.menuOpen?Math.ceil(cpuPlusFluoroscope.width):0
             height:Math.max(0,Math.ceil(Math.min(cpuPlusWindow.instrumentTopReservation-origin.y,cpuPlusFluoroscope.height)))
@@ -1296,19 +1297,9 @@ PanelWindow {
             // Keep the frame origin for menus. Apply the standard 12 px
             // header inset relative to the orange rail, not this offset frame.
             managedHeaderTop: 12 - y
-            // The full-size instrument occupies its own former DIAG/Reload
-            // header seat. Leave the ordinary divider's y/height unchanged,
-            // omitting only the span physically occupied by the instrument.
-            managedDividerColor: Qt.alpha(Colors.cyan, 0)
-            managedDividerDecoration: Component {
-                Item {
-                    id: cpuDivider
-                    readonly property real seatLeft: cpuHeaderExtras.parent ? cpuHeaderExtras.parent.x : width
-                    readonly property real seatRight: Math.min(width, seatLeft + cpuHeaderExtras.width)
-                    Rectangle { objectName: "cpuHeaderDividerBeforeInstrument"; width: Math.max(0, cpuDivider.seatLeft); height: parent.height; color: Colors.cyan }
-                    Rectangle { objectName: "cpuHeaderDividerAfterInstrument"; x: cpuDivider.seatRight; width: Math.max(0, parent.width-x); height: parent.height; color: Colors.cyan }
-                }
-            }
+            // The painted instrument ends above this line, so restore the
+            // unchanged full-width canonical divider.
+            managedDividerColor: Colors.cyan
             managedCloseAccessibleName: "Close CPU++ window"
             managedCloseBlackBacking: true
             soulExplanation: "Observe resources, inspect processes and use explicit owner-controlled actuators. Header refresh reads observations."
@@ -1346,8 +1337,8 @@ PanelWindow {
         }
 
         // Header extras reserves one actual instrument width in its normal
-        // 34px control row. The unchanged F37+T7A artwork centers on that
-        // plane and intentionally protrudes above the visible chassis.
+        // 34px control row. The unchanged F37+T7A lower visible border aligns
+        // with the adjacent key bottoms; the upper band protrudes intentionally.
         Item {
             id: cpuHeaderExtras
             objectName: "cpuHeaderFluoroscopeSeat"
@@ -1362,23 +1353,33 @@ PanelWindow {
         Fluoroscope {
             id: cpuPlusFluoroscope
             objectName: "cpuPlusFluoroscope"
-            // Anchor to the reserved header seat, but keep actual pointer
-            // hit testing in the much taller local rail (outside 34px).
+            // Attach to the whole local surface: both real cuffs now extend
+            // above the rail parent, which must not clip their pointer path.
+            parent: cpuPlusWindow.contentItem
+            readonly property Item alignmentButton: cpuHeaderExtras.parent?.parent?.children.find(c=>c.objectName==="managedHeaderClose")??null
             readonly property point seatOrigin: {
                 const slot=cpuHeaderExtras.parent;
-                if (!slot) return Qt.point(0,0);
-                // Track actual Row placement, owner width and frame offset.
+                if(!slot)return Qt.point(0,0);
                 const placementRevision=slot.x+slot.y+(slot.parent?.x??0)+(slot.parent?.y??0)
-                    +cpuChrome.x+cpuChrome.y+modeRail.width;
-                return cpuHeaderExtras.mapToItem(modeRail,0,0);
+                    +cpuChrome.x+cpuChrome.y+modeRail.x+modeRail.y+modeRail.width;
+                return cpuHeaderExtras.mapToItem(cpuPlusWindow.contentItem,0,0);
             }
-            x: seatOrigin.x
-            y: seatOrigin.y + cpuHeaderExtras.height/2 - height/2
+            readonly property real headerButtonBottom: {
+                const seat=seatOrigin;
+                const key=alignmentButton;
+                if(!key)return seat.y+32;
+                const revision=key.x+key.y+key.height;
+                return key.mapToItem(cpuPlusWindow.contentItem,0,key.height).y;
+            }
+            x:seatOrigin.x
+            y:headerButtonBottom-paintedBottom
             width: cpuHeaderExtras.width
             height: width*100/186
             visible: cpuHeaderExtras.visible
-            // Normal contextual popup surfaces retain input priority.
-            z: cpuChrome.managedContextualMenuOpen ? 19 : 21
+            enabled: !cpuChrome.managedContextualMenuOpen
+            // When a managed contextual popup opens, the ornament and cuffs
+            // yield entirely to that existing owner, just as ordinary keys do.
+            z: cpuChrome.managedContextualMenuOpen ? -1 : 21
             powered: cpuPlusWindow.menuOpen
             semanticColor: cpuPlusWindow.cpuFluoroscopeSemanticColor
             signalColor: cpuPlusWindow.cpuFluoroscopeSignalColor
@@ -1406,9 +1407,9 @@ PanelWindow {
             anchors.top: parent.top
 
             anchors.leftMargin: 8
-            // The right header instrument overlaps this y band; give it a
-            // distinct horizontal column instead of lowering every mode.
-            anchors.rightMargin: Math.max(8, modeRail.width-cpuPlusFluoroscope.x+8)
+            // The visible instrument no longer intersects the divider/body
+            // gap, so the seven ordinary navigation buttons use full width.
+            anchors.rightMargin: 8
             anchors.topMargin: cpuChrome.y + cpuChrome.managedBodyTop
 
             height: 58

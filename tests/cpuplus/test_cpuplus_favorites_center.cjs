@@ -1834,15 +1834,14 @@ test("U8d network badge reuses the existing Network dock; header red X stays cle
   assert.doesNotMatch(cpu,/id: cpuPlusCloseMouse/);
   const header=cpu.slice(cpu.indexOf("id: cpuChrome"),
                          cpu.indexOf("id: modeButtonRow"));
-  assert.match(header,/managedDividerColor: Qt\.alpha\(Colors\.cyan, 0\)/);
+  assert.match(header,/managedDividerColor: Colors\.cyan/);
   assert.match(header,/managedHeaderExtrasItem: cpuHeaderExtras/);
   assert.match(header,/id: cpuHeaderExtras/);
   assert.match(header,/id: cpuPlusFluoroscope[\s\S]*?width: cpuHeaderExtras.width\s+height: width\*100\/186/);
   assert.match(header,/implicitWidth: Math\.min\(186,/);
   assert.match(header,/reloadSupported: false/);
   assert.doesNotMatch(header,/DiagnosticsDockButton \{/);
-  assert.match(header,/cpuHeaderDividerBeforeInstrument/);
-  assert.match(header,/cpuHeaderDividerAfterInstrument/);
+  assert.match(header,/headerButtonBottom-paintedBottom/);
   const dock=net.slice(net.indexOf("readonly property var internetHealthSnapshot"),
     net.indexOf("contentGlowEnabled: false"));
   assert.doesNotMatch(dock,/Process\s*\{|command:|nmcli|https?:\/\//);
@@ -1965,7 +1964,7 @@ test("U9a shared × component preserves red source-aligned three-plane glow",()=
   }
   assert.doesNotMatch(hospital,/CrossCloseButton \{\s+id: hospitalCloseButton/);
   assert.doesNotMatch(git,/SharedComponents\.CrossCloseButton \{\s+id: gitCloseButton/);
-  assert.match(cpu,/managedDividerColor: Qt\.alpha\(Colors\.cyan, 0\)/);
+  assert.match(cpu,/managedDividerColor: Colors\.cyan/);
   assert.match(cpu,/managedHeaderExtrasItem: cpuHeaderExtras/);
   assert.match(cpu,/telemetryLabel: cpuPlusWindow.cpuFluoroscopeObservation.label/);
 });
@@ -2045,7 +2044,7 @@ test("U9b canonical CPU++ close preserves red identity, click and divider cleara
   assert.match(shared,/label: "×"/);
   assert.match(shared,/hoverForegroundColor: Colors\.red/);
   assert.match(shared,/wideGlowPressedOpacity: 1\.0/);
-  assert.match(cpu,/managedDividerColor: Qt\.alpha\(Colors\.cyan, 0\)/);
+  assert.match(cpu,/managedDividerColor: Colors\.cyan/);
   assert.match(cpu,/telemetryLabel: cpuPlusWindow.cpuFluoroscopeObservation.label/);
 });
 

@@ -99,28 +99,26 @@ ShellRoot {
         const seat=find(owner.contentItem,"cpuHeaderFluoroscopeSeat"), slot=seat?.parent, header=slot?.parent;
         if(!seat||!slot||!header)return false;
         const canvas=owner.contentItem, origin=f.mapToItem(canvas,0,0);
-        const dividerLeft=find(canvas,"cpuHeaderDividerBeforeInstrument");
-        const dividerRight=find(canvas,"cpuHeaderDividerAfterInstrument");
+        const divider=find(canvas,"managedDividerDecoration")?.parent;
         const row=find(canvas,"cpuPlusModeButtons");
         const close=find(canvas,"managedHeaderClose"),reload=find(canvas,"managedHeaderReload");
-        if(!dividerLeft||!dividerRight||!row||!close||!reload)return false;
+        if(!divider||!row||!close||!reload)return false;
         const railStart=row.mapToItem(canvas,0,0).y;
         const railRight=row.mapToItem(canvas,row.width,0).x;
         const closeLeft=close.mapToItem(canvas,0,0).x;
-        const seatCenter=seat.mapToItem(canvas,0,seat.height/2).y;
-        const closeCenter=close.mapToItem(canvas,0,close.height/2).y;
-        const frameTop=f.parent.mapToItem(canvas,0,0).y;
-        const dividerBottom=dividerLeft.mapToItem(canvas,0,dividerLeft.height).y;
-        console.info("FLUOROSCOPE_PLANE "+JSON.stringify({instrumentY:origin.y,center:origin.y+f.height/2,headerCenter:seatCenter,closeCenter:closeCenter,frameTop:frameTop,dividerBottom:dividerBottom,navTop:railStart,navRight:railRight,seatLeft:origin.x,marginTop:owner.margins.top}));
-        const dividerEnd=dividerLeft.mapToItem(canvas,dividerLeft.width,0).x;
-        const dividerStart=dividerRight.mapToItem(canvas,0,0).x;
+        const closeBottom=close.mapToItem(canvas,0,close.height).y;
+        const frameTop=row.parent.mapToItem(canvas,0,0).y;
+        const railEdge=row.parent.mapToItem(canvas,row.parent.width,0).x;
+        const dividerBottom=divider.mapToItem(canvas,0,divider.height).y;
+        console.info("FLUOROSCOPE_BOTTOM "+JSON.stringify({instrumentY:origin.y,paintedBottom:origin.y+f.paintedBottom,designBottom:origin.y+f.height,closeBottom:closeBottom,frameTop:frameTop,dividerBottom:dividerBottom,navTop:railStart,navRight:railRight,railEdge:railEdge,seatLeft:origin.x,marginTop:owner.margins.top}));
+        const seatLeft=seat.mapToItem(canvas,0,0).x;
         return seat.objectName==="cpuHeaderFluoroscopeSeat"&&header.height===34&&slot.height===34
             && !reload.visible && f.width===186&&f.height===100
             && origin.x>owner.width/2 && origin.y>=0 && origin.y<frameTop
-            && Math.abs(origin.y+f.height/2-seatCenter)<1 && Math.abs(seatCenter-closeCenter)<=1
-            && Math.abs(railStart-dividerBottom-10)<1 && railRight+7<=origin.x
-            && origin.x+f.width<closeLeft && Math.abs(origin.x-dividerEnd)<1
-            &&Math.abs(origin.x+f.width-dividerStart)<1;
+            && Math.abs(origin.y+f.paintedBottom-closeBottom)<.01
+            && Math.abs(railStart-dividerBottom-10)<1 && Math.abs(railEdge-railRight-8)<1
+            && origin.y+f.paintedBottom<dividerBottom && origin.x+f.width<closeLeft
+            && Math.abs(origin.x-seatLeft)<1 && Qt.colorEqual(divider.color,"#55CFCA");
     }
     function check(ok,why) {
         if(!ok){ console.error("CPU_FLUOROSCOPE_FAIL "+why); Qt.callLater(()=>Qt.exit(1)) }
@@ -154,6 +152,15 @@ ShellRoot {
                 const diag=root.find(root.owner.contentItem,"cpuplusResourceDiagnosticsLoader")
                 if(!memory || memory.status!==1)return
                 if(!root.check(memory.item && memory.visible && !diag.item && root.owner.activeMemoryPane===memory.item,"memory ready, departed resource released"))return
+                // Verify screen-edge clamp independently from the real dock.
+                fixtureDock.visible=false
+                root.owner.rcaTopReservation=0
+                root.owner.dockTopReservation=0
+                root.phase=18;return
+            }
+            if(root.phase===18) {
+                const f=root.find(root.owner.contentItem,"cpuPlusFluoroscope")
+                if(!root.check(root.checkSeat(f)&&root.owner.margins.top===0,"dockless physical screen-edge clamped without clipping"))return
                 console.info("CPU_FLUOROSCOPE_NATIVE_PASS churn="+root.churn+" maxGapMs="+root.maxGap)
                 Qt.callLater(()=>Qt.exit(0));return
             }

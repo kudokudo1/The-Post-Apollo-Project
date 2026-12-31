@@ -13,7 +13,8 @@ Scope {
     property var networks:[]
     property bool contextActive:false
     // The explicit connect intent can plan, restore and then activate an
-    // exact saved profile. No credentials ever cross the admission helper.
+    // exact saved profile. Read-only planning never carries credentials; a new
+    // enterprise profile uses explicit typed stdin to the existing NM owner.
     property bool requireProfileAdmission:false
     property var admissionTransport:null
     property int admissionEpoch:-1
@@ -28,6 +29,20 @@ Scope {
     property var admissionCandidate:null
     property var admissionChoices:[]
     property string admissionDevicePath:""
+    property var enterpriseOffer:null
+    readonly property bool needsEnterprise:phase==="enterprise"&&pendingTarget!==null&&enterpriseOffer!==null
+    function enterpriseSecurity(network){if(typeof network?.name!=="string"||!network.name.trim()||/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/.test(network.name))return "";return network?.security===NM.WifiSecurityType.Wpa2Eap?"wpa2-eap":network?.security===NM.WifiSecurityType.WpaEap?"wpa-eap":"";}
+    function prepareEnterprise(network){
+        const security=enterpriseSecurity(network);if(!security){finish("ENTERPRISE SECURITY REQUIRES ADVANCED EDITOR");return false;}
+        admissionEpoch=intentEpoch;status="CHECKING EXACT ENTERPRISE ACCESS POINTS...";phase="admission-enterprise-prepare";
+        Qt.callLater(()=>{if(owner.phase!=="admission-enterprise-prepare"||owner.admissionEpoch!==owner.intentEpoch)return;if(!owner.validAdmissionTarget()||!owner.runAdmission({action:"prepare-enterprise",ssid:String(network.name),deviceName:String(owner.device.name),security:security},"admission-enterprise-prepare"))owner.finish("ENTERPRISE OBSERVATION NO LONGER READY");});return true;
+    }
+    function submitEnterprise(ap,draft){
+        if(!needsEnterprise||!validAdmissionTarget()||pendingTarget.connected===true||pendingTarget.stateChanging===true||!draft||!enterpriseOffer.accessPoints.some(r=>r.path===ap?.path&&r.bssid===ap?.bssid))return false;
+        const request={action:"connect-enterprise",ssid:String(pendingTarget.name),deviceName:String(device.name),security:enterpriseSecurity(pendingTarget),owner:enterpriseOffer.owner,device:enterpriseOffer.device,ap:ap.path,bssid:ap.bssid,enterprise:draft};
+        if(!request.security)return false;status="CONNECTING EXACT ENTERPRISE PROFILE...";admissionEpoch=intentEpoch;return runAdmission(request,"admission-enterprise-connect");
+    }
+    function cancelEnterprise(){if(!needsEnterprise)return false;finish("ENTERPRISE ENTRY CANCELED");return true;}
     signal profileRestored(var previous,var profile)
     function admissionPending(){return phase.startsWith("admission");}
     function securityKey(network){
@@ -56,7 +71,7 @@ Scope {
         admissionOutputSeen=false;admissionExitSeen=false;admissionExitOk=false;admissionReply="";
         const epoch=admissionEpoch,serial=++admissionSerial;
         actionDeadline.restart();
-        if(admissionTransport)admissionTransport.submit(request,result=>owner.finishAdmission(result,epoch,serial));
+        if(admissionTransport){admissionTransport.submit(request,result=>owner.finishAdmission(result,epoch,serial));if(request.action==="connect-enterprise"&&admissionRequest===request){const clean=Object.assign({},request);delete clean.enterprise;admissionRequest=clean;}}
         else admissionWorker.running=true;
         return true;
     }
@@ -108,7 +123,15 @@ Scope {
         const network=pendingTarget;
         if(!validAdmissionTarget()){finish("NETWORK NO LONGER OBSERVED // CHOOSE AGAIN");return;}
         if(result?.ok!==true){finish(result?.notice??"PROFILE ADMISSION UNAVAILABLE // REFRESH");return;}
-        if(phase!=="admission-activate"&&(network.connected===true||network.stateChanging===true)){finish(network.connected===true?"ALREADY CONNECTED // DEVICE READBACK":"NETWORK STATE CHANGED // CHOOSE AGAIN",network.connected===true);return;}
+        if(phase!=="admission-activate"&&phase!=="admission-enterprise-connect"&&(network.connected===true||network.stateChanging===true)){finish(network.connected===true?"ALREADY CONNECTED // DEVICE READBACK":"NETWORK STATE CHANGED // CHOOSE AGAIN",network.connected===true);return;}
+        if(phase==="admission-enterprise-prepare"){
+            if(typeof result.owner!=="string"||typeof result.device!=="string"||!Array.isArray(result.accessPoints)||!result.accessPoints.length||!result.template){finish("ENTERPRISE OBSERVATION UNVERIFIED");return;}
+            enterpriseOffer=result;phase="enterprise";status="ENTER EAP SECURITY // NOT CONNECTING";return;
+        }
+        if(phase==="admission-enterprise-connect"){
+            const row=result.profile;if(!validReceipt(row)||row.owner!==enterpriseOffer?.owner||row.ssid!==String(network.name)||row.security!=="wpa-eap"){finish("ENTERPRISE CONNECTION RECEIPT UNVERIFIED // REFRESH");return;}
+            finish(result.notice??"ENTERPRISE ACTIVATION REQUESTED",row.active===true);return;
+        }
         if(phase==="admission-restore"){
             const before=admissionCandidate,row=result.profile;
             if(!validRestoreReceipt(before,row)){finish("RESTORE RECEIPT UNVERIFIED // CHOOSE AGAIN");return;}
@@ -146,7 +169,7 @@ Scope {
         id:admissionWorker
         command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/wifi_profiles.py")]
         stdinEnabled:true
-        onStarted:if(owner.admissionInFlight&&owner.admissionRequest)write(JSON.stringify(owner.admissionRequest)+"\n")
+        onStarted:if(owner.admissionInFlight&&owner.admissionRequest){if(owner.admissionRequest.action==="connect-enterprise"&&(owner.admissionEpoch!==owner.intentEpoch||!owner.validAdmissionTarget())){owner.finish("CONNECTION INTENT CANCELED // NO REQUEST SENT");return;}write(JSON.stringify(owner.admissionRequest)+"\n");if(owner.admissionRequest.action==="connect-enterprise"){const clean=Object.assign({},owner.admissionRequest);delete clean.enterprise;owner.admissionRequest=clean;}}
         stdout:StdioCollector{onStreamFinished:{owner.admissionReply=text;owner.admissionOutputSeen=true;owner.settleAdmission()}}
         onExited:(code,status)=>{owner.admissionExitSeen=true;owner.admissionExitOk=code===0&&status===0;owner.settleAdmission()}
     }
@@ -248,7 +271,7 @@ Scope {
         actionDeadline.stop();
         const queued=queuedTarget,epoch=queuedEpoch,wasConnected=queuedWasConnected;
         queuedTarget=null;queuedEpoch=-1;queuedWasConnected=false;
-        admissionContinuation=null;admissionChoices=[];admissionCandidate=null;admissionDevicePath="";admissionRequest=null;admissionInFlight=false;admissionSerial++;const checking=admissionPending();phase="idle";pendingTarget=null;pendingDevice=null;dispatchKind="";if(checking&&admissionWorker.running)admissionWorker.running=false;
+        admissionContinuation=null;admissionChoices=[];admissionCandidate=null;admissionDevicePath="";enterpriseOffer=null;admissionRequest=null;admissionInFlight=false;admissionSerial++;const checking=admissionPending();phase="idle";pendingTarget=null;pendingDevice=null;dispatchKind="";if(checking&&admissionWorker.running)admissionWorker.running=false;
         status=message;
         if(queued&&verified&&epoch===intentEpoch)Qt.callLater(()=>{
             if(epoch===intentEpoch&&contextActive){if(!validTarget(queued)||(queued.connected===true)!==wasConnected||!start(queued))status="QUEUED NETWORK NO LONGER READY // CHOOSE AGAIN";}
@@ -264,7 +287,7 @@ Scope {
         if(phase==="disconnecting"&&network.connected===false){
             finish("DISCONNECTED // DEVICE READBACK",true);return;
         }
-        if((phase==="connecting"||phase==="password")&&network.connected===true){
+        if((phase==="connecting"||phase==="password"||phase==="enterprise")&&network.connected===true){
             finish(network.known===true?"CONNECTED // SAVED PROFILE OBSERVED":"CONNECTED // DEVICE READBACK",true);return;
         }
     }
@@ -300,6 +323,7 @@ Scope {
         if(!disconnecting&&network.known!==true&&personal(network)){
             phase="password";dispatchKind="";status="PASSWORD REQUIRED // NOT CONNECTING";return true;
         }
+        if(!disconnecting&&network.known!==true&&enterpriseSecurity(network))return prepareEnterprise(network);
         if(!disconnecting&&network.known!==true&&!openNetwork(network)){finish("NO EXACT SAVED PROFILE // USE CONNECTION EDITOR");return false;}
         phase=disconnecting?"disconnecting":"connecting";dispatchKind=phase;
         status="REQUESTED // WAITING FOR DEVICE STATE";
@@ -404,7 +428,7 @@ Scope {
         if(!radioEnabled){stopScan("");scanNotice="";if(pendingTarget){if(admissionPending())cancelAdmission("RADIO OFF // CONNECTION CANCELED");else finish("RADIO OFF // CONNECTION NOT VERIFIED");}}
     }
     onHardwareEnabledChanged:if(!hardwareEnabled&&scanActive)stopScan("HARDWARE BLOCK // SCAN STOPPED");
-    onContextActiveChanged:if(!contextActive){intentEpoch++;queuedTarget=null;queuedEpoch=-1;stopScan("");scanNotice="";if(needsPassword)cancelPassword();else if(admissionPending()){cancelAdmission("PROFILE ADMISSION CANCELED");}}
+    onContextActiveChanged:if(!contextActive){intentEpoch++;queuedTarget=null;queuedEpoch=-1;stopScan("");scanNotice="";if(needsPassword)cancelPassword();else if(needsEnterprise)cancelEnterprise();else if(admissionPending()){cancelAdmission("PROFILE ADMISSION CANCELED");}}
     onDeviceChanged:{
         refreshRows();
         if(scanDevice&&scanDevice!==device)stopScan("SCAN TARGET CHANGED");

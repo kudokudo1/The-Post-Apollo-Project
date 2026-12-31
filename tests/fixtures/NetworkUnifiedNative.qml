@@ -68,14 +68,15 @@ ShellRoot{
     function get(n){return find(window.contentItem,n);}
     function check(ok,why){if(!ok){console.error("NETWORK_UNIFIED_FAIL",step,why);waiting=true;Qt.callLater(()=>Qt.exit(1));}return ok;}
     function capture(name,next){waiting=true;if(!h.get("networkWindowFrame").grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png");waiting=false;step=next;}))h.check(false,"native frame capture");}
-    function click(i){return !!i&&i.visible&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0);}
+    function railY(i){return i.mapToItem(get("networkModeRailView").contentItem,0,0).y;}
+    function click(i){if(i?.objectName?.startsWith("networkMode_"))get("networkModeRailView").reveal(i);return !!i&&i.visible&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0);}
     Timer{interval:350;repeat:true;running:true;onTriggered:{
         if(h.waiting)return;if(++h.ticks>55){h.check(false,"timeout "+JSON.stringify([window.selectedMode,window.extraType,h.extraReads,window.extraReceipt,window.extraNotice]));return;}
         if(h.step===0){
             if(!h.check(!window.menuOpen&&dock.networkPollPaused&&h.click(dock)&&window.menuOpen&&window.selectedMode==="wifi"&&h.managerCalls===0,"actual dock left opens Wi-Fi and never launches editor"))return;h.step++;return;}
         if(h.step===1){
             const b=h.get("networkMode_bluetooth"),f=h.get("networkMode_wifi"),e=h.get("networkMode_ethernet"),a=h.get("networkDeviceAction_0"),u=h.get("networkDeviceAction_1");
-            if(!h.check(b&&f&&e&&a&&u&&b.y<f.y&&f.y<e.y&&f.selected&&a.interactive&&!u.interactive&&h.get("networkWindowFrame").managed,"ordered real vertical modes, saved network action and unsaved refusal"))return;
+            if(!h.check(b&&f&&e&&a&&u&&h.railY(b)<h.railY(f)&&h.railY(f)<h.railY(e)&&f.selected&&a.interactive&&!u.interactive&&h.get("networkWindowFrame").managed,"ordered real vertical modes, saved network action and unsaved refusal"))return;
             const bluetooth=h.get("networkTypeGlyph_bluetooth"),wifi=h.get("networkTypeGlyph_wifi"),eth=h.get("networkTypeGlyph_ethernet");
             if(!h.check(bluetooth?.item&&wifi?.item&&eth?.item&&bluetooth.item.text.includes("˓✟˒")&&Qt.colorEqual(bluetooth.item.coreInk,Components.Colors.blue)&&wifi.item.stateName==="medium"&&wifi.item.marks.length===5&&Qt.colorEqual(wifi.item.satelliteInk,Components.Colors.magenta)&&eth.item.linkAnimating,"canonical Bluetooth, selected magenta medium satellite, running Ethernet artwork"))return;
             for(const id of ["bluetooth","wifi","ethernet"]){const glyph=h.get("networkTypeGlyph_"+id),hash=h.get("networkTypeGlyphHash_"+id),button=h.get("networkMode_"+id);if(!h.check(hash&&hash.safeSource===glyph&&hash.parent===glyph.parent&&hash.z<glyph.z&&hash.width===glyph.width&&hash.height===glyph.height&&button.primaryGlowSource===null&&!button.primaryGlowEnabled,"one live glyph and colocated pure blur "+id))return;}
@@ -107,7 +108,7 @@ ShellRoot{
             h.step=8;return;}
         if(h.step===8){
             const names=["bluetooth","wifi","ethernet","infiniband","mobile","dsl"].concat(h.virtualModes),buttons=names.map(id=>h.get("networkMode_"+id));
-            if(!h.check(buttons.every((b,i)=>b&&b.visible&&(i===0||b.y>buttons[i-1].y))&&buttons[4].labelText==="Mobile Bb"&&buttons[5].labelText==="DSL // PPPoE"&&h.click(buttons[3]),"six ordered selectors and actual InfiniBand pointer"))return;
+            if(!h.check(buttons.every((b,i)=>b&&b.visible&&(i===0||h.railY(b)>h.railY(buttons[i-1])))&&buttons[4].labelText==="Mobile Bb"&&buttons[5].labelText==="DSL // PPPoE"&&h.click(buttons[3]),"six ordered selectors and actual InfiniBand pointer"))return;
             h.step=9;return;
         }
         if(h.step===9){
@@ -130,8 +131,8 @@ ShellRoot{
             h.step=13;return;}
         if(h.step===13){
             const view=h.get("networkModeRailView"),last=h.get("networkMode_wireguard"),bar=h.get("networkModeRailScrollbar");
-            if(!h.check(view&&last&&bar&&last.height===36&&view.contentHeight>=last.y+last.height&&bar.visible===(view.contentHeight>view.height),"actual fixed-height rail content and conditional reserved scrollbar"))return;
-            if(bar.visible){const first=h.get("networkMode_bluetooth");h.phaseWitness=view.contentY;pointer.mouseWheel(first,first.width/2,first.height/2,Qt.NoButton,Qt.NoModifier,0,-120,0);}
+            if(!h.check(view&&last&&bar&&last.height===36&&view.contentHeight>=h.railY(last)+last.height&&bar.visible===(view.contentHeight>view.height),"actual fixed-height rail content and conditional reserved scrollbar"))return;
+            if(bar.visible){const first=h.get("networkMode_bluetooth");view.reveal(first);h.phaseWitness=view.contentY;pointer.mouseWheel(first,first.width/2,first.height/2,Qt.NoButton,Qt.NoModifier,0,-120,0);}
             h.step=14;return;
         }
         if(h.step===14){
@@ -142,8 +143,8 @@ ShellRoot{
         if(h.step===15){
             const view=h.get("networkModeRailView"),button=h.get("networkMode_"+h.virtualModes[h.virtualIndex]);
             if(!h.check(button&&button.height===36&&h.get("networkTypeLabel_"+h.virtualModes[h.virtualIndex]).implicitWidth<=button.width-2,"virtual mode actual button and full caption"))return;
-            if(button.y<view.contentY||button.y+button.height>view.contentY+view.height)button.forceActiveFocus();
-            if(!h.check(button.y>=view.contentY-.5&&button.y+button.height<=view.contentY+view.height+.5&&h.click(button),"keyboard reveal and actual pointer "+h.virtualModes[h.virtualIndex]))return;
+            if(h.railY(button)<view.contentY||h.railY(button)+button.height>view.contentY+view.height)button.forceActiveFocus();
+            if(!h.check(h.railY(button)>=view.contentY-.5&&h.railY(button)+button.height<=view.contentY+view.height+.5&&h.click(button),"keyboard reveal and actual pointer "+h.virtualModes[h.virtualIndex]))return;
             h.step=16;return;
         }
         if(h.step===16){

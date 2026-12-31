@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const ctx=vm.createContext({});vm.runInContext(fs.readFileSync('widgets/NetworkRailPolicy.js','utf8'),ctx);
+const run=(expr)=>vm.runInContext(expr,ctx);
+assert.equal(run('validate(defaults())'),true);
+assert.equal(run('defaults().folders.length'),3);
+assert.equal(run('IDS.length'),23);
+assert.equal(run('validate({...defaults(),extra:1})'),false);
+assert.equal(run('(()=>{const d=defaults();d.folders[0].name="";return validate(d)})()'),false);
+assert.equal(run('(()=>{const d=defaults();d.folders[1].modeIds.push("wifi");return validate(d)})()'),false);
+assert.equal(run('edit(defaults(),"remove","hardware","")'),null);
+assert.equal(run('edit(defaults(),"add","","Hardware")'),null);
+assert.equal(run('edit(defaults(),"move","hardware","hotspot","virtual")'),null);
+assert.equal(run('(()=>{const d=edit(defaults(),"move","hardware","wifi","virtual");const rows=visibleRows(d,[...IDS.map(id=>({id,label:id})),{id:"hotspot",label:"Hotspot"},{id:"last-used",label:"Memory"}]);return rows[rows.findIndex(r=>r.id==="wifi")+1].id})()'),"hotspot");
+assert.equal(run('(()=>{const d=edit(defaults(),"expand","hardware",false);return visibleRows(d,IDS.map(id=>({id,label:id}))).some(r=>r.id==="wifi")})()'),false);
+assert.equal(run('(()=>{const d=edit(defaults(),"expand","hardware",false);return visibleRows(d,IDS.map(id=>({id,label:id})),"hardware").some(r=>r.id==="wifi")})()'),true);
+assert.equal(run('(()=>{const d=edit(defaults(),"remove","virtual","hardware");return d.folders[0].modeIds.length})()'),13);
+assert.equal(run('(()=>{const d=edit(defaults(),"add","","Lab"),e=edit(d,"rename","folder-1","New Lab"),r=edit(e,"reorder-folder","folder-1",-1),m=edit(r,"move","virtual","wireguard","folder-1");return parse(JSON.stringify(m)).folders[2].modeIds[0]})()'),"wireguard");
+console.info("NETWORK_RAIL_POLICY_PASS");

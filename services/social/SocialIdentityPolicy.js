@@ -326,32 +326,33 @@ function renameFamily(doc, familyId, name) {
 // index is derived later from APP_IDS by rowsForLayout, never persisted here.
 // Moving an unassigned app into a family supports start-empty identities.
 function moveAppToFamily(doc, appId, targetFamilyId) {
-    var checked = validate(doc);
-    if (!checked.ok) return checked;
-    if (!validAppId(appId))
-        return {ok:false, reason:"INVALID_APP"};
-    if (typeof targetFamilyId !== "string")
-        return {ok:false, reason:"INVALID_FAMILY"};
-    var next = clone(doc);
-    var identity = next.identities.find(function(i) {
-        return i.id === next.activeId;
-    });
-    var families = identity.layout.families;
-    var target = families.find(function(f) {
-        return f.id === targetFamilyId;
-    });
-    if (!target) return {ok:false, reason:"INVALID_FAMILY"};
-    if (target.appIds.indexOf(appId) !== -1)
-        return {ok:false, reason:"NO_CHANGE"};
-    for (var i = 0; i < families.length; ++i) {
-        var index = families[i].appIds.indexOf(appId);
-        if (index !== -1)
-            families[i].appIds.splice(index, 1);
-    }
-    target.appIds.push(appId);
-    // The app's existing hidden flag, if any, stays independent of placement.
-    return {ok:true, reason:"", document:next,
-            familyId:targetFamilyId, appId:appId};
+    var checked=validate(doc);if(!checked.ok)return checked;
+    if(!validAppId(appId))return {ok:false,reason:"INVALID_APP"};
+    var identity=doc.identities.find(i=>i.id===doc.activeId);
+    var source=identity.layout.families.find(f=>f.appIds.includes(appId));
+    if(source?.id===targetFamilyId)return {ok:false,reason:"NO_CHANGE"};
+    return placeApp(doc,appId,source?.id??"",targetFamilyId,"",true);
+}
+
+// One placement operation under the same identity layout. An empty anchor
+// means append inside the target family; an exact visible app anchor keeps
+// hidden memberships intact and never changes provider dispatch indices.
+function placeApp(doc,appId,sourceFamilyId,targetFamilyId,anchorId,after) {
+    var checked=validate(doc);if(!checked.ok)return checked;
+    if(!validAppId(appId))return {ok:false,reason:"INVALID_APP"};
+    if(typeof targetFamilyId!=="string"||typeof sourceFamilyId!=="string")return {ok:false,reason:"INVALID_FAMILY"};
+    if(typeof anchorId!=="string"||typeof after!=="boolean"||anchorId===appId)return {ok:false,reason:"INVALID_ANCHOR"};
+    var next=clone(doc),active=next.identities.find(i=>i.id===next.activeId),families=active.layout.families;
+    var source=families.find(f=>f.appIds.includes(appId)),target=families.find(f=>f.id===targetFamilyId);
+    if(!target)return {ok:false,reason:"INVALID_FAMILY"};
+    if((source?.id??"")!==sourceFamilyId)return {ok:false,reason:"APP_NOT_IN_FAMILY"};
+    if(anchorId&&!target.appIds.includes(anchorId))return {ok:false,reason:"INVALID_ANCHOR"};
+    var before=JSON.stringify(families);
+    if(source)source.appIds.splice(source.appIds.indexOf(appId),1);
+    var index=anchorId?target.appIds.indexOf(anchorId)+(after?1:0):target.appIds.length;
+    target.appIds.splice(index,0,appId);
+    if(JSON.stringify(families)===before)return {ok:false,reason:"NO_CHANGE"};
+    return {ok:true,reason:"",document:next,familyId:targetFamilyId,appId:appId};
 }
 
 // Delete a family RECORD only, never its application IDs or linked accounts.
@@ -398,57 +399,43 @@ function removeFamily(doc, familyId, targetFamilyId) {
 
 // Reorder only metadata for the active identity. Direction is an explicit
 // adjacent step; no wrapping, surprise launch, deletion or cross-identity edit.
-function reorderFamily(doc, familyId, direction) {
-    var checked = validate(doc);
-    if (!checked.ok) return checked;
-    if (typeof familyId !== "string")
-        return {ok:false, reason:"INVALID_FAMILY"};
-    if (direction !== -1 && direction !== 1)
-        return {ok:false, reason:"INVALID_DIRECTION"};
-    var next = clone(doc);
-    var active = next.identities.find(function(i) {
-        return i.id === next.activeId;
-    });
-    var families = active.layout.families;
-    var index = families.findIndex(function(f) { return f.id === familyId; });
-    if (index < 0) return {ok:false, reason:"INVALID_FAMILY"};
-    var destination = index + direction;
-    if (destination < 0 || destination >= families.length)
-        return {ok:false, reason:"NO_CHANGE"};
-    var previous = families[index];
-    families[index] = families[destination];
-    families[destination] = previous;
-    return {ok:true, reason:"", document:next};
+function placeFamily(doc,familyId,anchorId,after) {
+    var checked=validate(doc);if(!checked.ok)return checked;
+    if(typeof familyId!=="string")return {ok:false,reason:"INVALID_FAMILY"};
+    if(typeof anchorId!=="string"||typeof after!=="boolean"||familyId===anchorId)return {ok:false,reason:"INVALID_ANCHOR"};
+    var next=clone(doc),active=next.identities.find(i=>i.id===next.activeId),families=active.layout.families;
+    var from=families.findIndex(f=>f.id===familyId),anchor=families.findIndex(f=>f.id===anchorId);
+    if(from<0)return {ok:false,reason:"INVALID_FAMILY"};
+    if(anchor<0)return {ok:false,reason:"INVALID_ANCHOR"};
+    var before=JSON.stringify(families),source=families.splice(from,1)[0];
+    var dest=families.findIndex(f=>f.id===anchorId)+(after?1:0);
+    families.splice(dest,0,source);
+    if(JSON.stringify(families)===before)return {ok:false,reason:"NO_CHANGE"};
+    return {ok:true,reason:"",document:next};
 }
 
-// App order is specific to its owning family, including an app temporarily
-// hidden from the launcher. The provider's numeric dispatch index is unchanged.
+function reorderFamily(doc, familyId, direction) {
+    var checked=validate(doc);if(!checked.ok)return checked;
+    if(typeof familyId!=="string")return {ok:false,reason:"INVALID_FAMILY"};
+    if (direction !== -1 && direction !== 1)return {ok:false,reason:"INVALID_DIRECTION"};
+    var active=doc.identities.find(i=>i.id===doc.activeId),families=active.layout.families;
+    var index=families.findIndex(f=>f.id===familyId);
+    if(index<0)return {ok:false,reason:"INVALID_FAMILY"};
+    var target=families[index+direction];if(!target)return {ok:false,reason:"NO_CHANGE"};
+    return placeFamily(doc,familyId,target.id,direction>0);
+}
+
+// Manual arrow and direct drag share the exact placement operation.
 function reorderApp(doc, familyId, appId, direction) {
-    var checked = validate(doc);
-    if (!checked.ok) return checked;
-    if (typeof familyId !== "string")
-        return {ok:false, reason:"INVALID_FAMILY"};
-    if (!validAppId(appId))
-        return {ok:false, reason:"INVALID_APP"};
-    if (direction !== -1 && direction !== 1)
-        return {ok:false, reason:"INVALID_DIRECTION"};
-    var next = clone(doc);
-    var active = next.identities.find(function(i) {
-        return i.id === next.activeId;
-    });
-    var family = active.layout.families.find(function(f) {
-        return f.id === familyId;
-    });
-    if (!family) return {ok:false, reason:"INVALID_FAMILY"};
-    var index = family.appIds.indexOf(appId);
-    if (index < 0) return {ok:false, reason:"APP_NOT_IN_FAMILY"};
-    var destination = index + direction;
-    if (destination < 0 || destination >= family.appIds.length)
-        return {ok:false, reason:"NO_CHANGE"};
-    var previous = family.appIds[index];
-    family.appIds[index] = family.appIds[destination];
-    family.appIds[destination] = previous;
-    return {ok:true, reason:"", document:next};
+    var checked=validate(doc);if(!checked.ok)return checked;
+    if(typeof familyId!=="string")return {ok:false,reason:"INVALID_FAMILY"};
+    if(!validAppId(appId))return {ok:false,reason:"INVALID_APP"};
+    if (direction !== -1 && direction !== 1)return {ok:false,reason:"INVALID_DIRECTION"};
+    var active=doc.identities.find(i=>i.id===doc.activeId),family=active.layout.families.find(f=>f.id===familyId);
+    if(!family)return {ok:false,reason:"INVALID_FAMILY"};
+    var index=family.appIds.indexOf(appId);if(index<0)return {ok:false,reason:"APP_NOT_IN_FAMILY"};
+    var target=family.appIds[index+direction];if(!target)return {ok:false,reason:"NO_CHANGE"};
+    return placeApp(doc,appId,familyId,familyId,target,direction>0);
 }
 
 // Visibility belongs to the active identity, NOT the browser profile or
@@ -535,6 +522,7 @@ function view(state, doc, reason) {
         error: state === "error" || state === "unsupported"
                ? String(reason || "STORAGE_UNAVAILABLE").slice(0, 60) : "",
         activeId: usable ? doc.activeId : "",
+        layoutSignature:identity?JSON.stringify(identity.layout):"",
         identities: usable ? doc.identities.map(function(i) {
             return {id:i.id, name:i.name, familyCount:i.layout.families.length};
         }) : []

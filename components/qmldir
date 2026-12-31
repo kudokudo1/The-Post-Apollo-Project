@@ -187,3 +187,5 @@ LockButton 1.0 LockButton.qml
 StarCheckIndicator 1.0 StarCheckIndicator.qml
 ApolloCheckBox 1.0 ApolloCheckBox.qml
 StarCheckModeButton 1.0 StarCheckModeButton.qml
+
+RailDragGesture 1.0 RailDragGesture.qml

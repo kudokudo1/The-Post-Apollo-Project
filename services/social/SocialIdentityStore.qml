@@ -171,6 +171,19 @@ Scope {
             document, familyId, appId, direction));
     }
 
+    // Direct placement checks the exact identity/layout captured at press.
+    // Both manual arrows and these drops use the same pure placement policy
+    // and existing single atomic writer; no intermediate saves.
+    function placeFamily(familyId,anchorId,after,identityId,signature) {
+        if(snapshot.activeId!==identityId||snapshot.layoutSignature!==signature)
+            return applyFamilyAction({ok:false,reason:"LAYOUT_CHANGED"});
+        return applyFamilyAction(IdentityPolicy.placeFamily(document,familyId,anchorId,after));
+    }
+    function placeApp(appId,sourceFamilyId,targetFamilyId,anchorId,after,identityId,signature) {
+        if(snapshot.activeId!==identityId||snapshot.layoutSignature!==signature)
+            return applyFamilyAction({ok:false,reason:"LAYOUT_CHANGED"});
+        return applyFamilyAction(IdentityPolicy.placeApp(document,appId,sourceFamilyId,targetFamilyId,anchorId,after));
+    }
     function setAppHidden(appId, hidden) {
         return applyFamilyAction(IdentityPolicy.setAppHidden(
             document, appId, hidden));

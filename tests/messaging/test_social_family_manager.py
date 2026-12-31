@@ -93,8 +93,8 @@ class SocialFamilyManagerContracts(unittest.TestCase):
             'familyNames[folded] = true;',
             'familyOptions: families, appChoices: appChoices',
             'serviceIndex:index',
-            'families[i].appIds.splice(index, 1)',
-            'target.appIds.push(appId)',
+            'source.appIds.splice(source.appIds.indexOf(appId),1)',
+            'target.appIds.splice(index,0,appId)',
             'return {ok:true, reason:"", document:next,',
         ):
             self.assertIn(needle, POLICY, needle)

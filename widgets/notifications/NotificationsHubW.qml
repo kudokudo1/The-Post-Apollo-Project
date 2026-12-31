@@ -43,6 +43,9 @@ PanelWindow {
     property int filterScanIndex: 0
     property bool filterBuildInProgress: false
     property int filterVisibleTarget: 0
+    // Requested page capacity is not the number of matches currently
+    // available. A one-card first page still has room for 99 arrivals.
+    property int filterRequestedCapacity: filterPageSize
     property string renderedFilterScope: ""
     property bool sameScopeScan: false
     property var pendingHistoryRows: null
@@ -1198,12 +1201,14 @@ PanelWindow {
         filteredRenderTimer.stop();
         pendingHistoryRows = null;
         const scope=HistoryProjection.scopeKey(root.activeFilter,root.searchQuery);
-        sameScopeScan=scope===renderedFilterScope&&filteredNotifications.count>0;
-        if(!sameScopeScan){
+        const scopeChanged=scope!==renderedFilterScope;
+        sameScopeScan=!scopeChanged&&filteredNotifications.count>0;
+        if(scopeChanged){
             // A deliberate query/filter switch starts a fresh reading scope.
             filteredNotifications.clear();
             filteredRows=[];
             filterVisibleTarget=0;
+            filterRequestedCapacity=filterPageSize;
         }
         renderedFilterScope=scope;
         filterScanRows = [];
@@ -1310,8 +1315,9 @@ PanelWindow {
         const focusReceipt=HistoryProjection.focusReceipt(historyList,root.activeFocusItem);
         const oldIds=HistoryProjection.ids(filteredNotifications);
         const resolved=HistoryProjection.locate(anchor,oldIds,rows);
-        const count=Math.min(rows.length,Math.max(filteredNotifications.count,filterVisibleTarget,
-                    resolved.index+Math.min(8,Math.max(1,filteredNotifications.count-anchor.index))));
+        const anchorCapacity=resolved.index+Math.min(8,Math.max(1,filteredNotifications.count-anchor.index));
+        filterRequestedCapacity=Math.max(filterPageSize,filterRequestedCapacity,anchorCapacity);
+        const count=Math.min(rows.length,filterRequestedCapacity);
         const currentId=listKeyboardSelectionActive&&historyList.currentIndex>=0
           ?oldIds[historyList.currentIndex]:"";
         const changed=HistoryProjection.reconcile(filteredNotifications,rows,count);
@@ -1327,8 +1333,9 @@ PanelWindow {
     function appendNextFilteredPage() {
         if (filterBuildInProgress || pendingHistoryRows || filterVisibleTarget > filteredNotifications.count)
             return;
-        filterVisibleTarget = Math.min(filteredRows.length,
-                                       filteredNotifications.count + filterPageSize);
+        filterRequestedCapacity=Math.max(filterPageSize,filterRequestedCapacity,
+                                        filteredNotifications.count+filterPageSize);
+        filterVisibleTarget = Math.min(filteredRows.length,filterRequestedCapacity);
         if (filterVisibleTarget > filteredNotifications.count)
             filteredRenderTimer.start();
     }

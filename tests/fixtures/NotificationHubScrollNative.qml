@@ -19,7 +19,9 @@ ShellRoot {
     if(++r.ticks>140){r.fail("timeout phase "+r.phase);return;}
     if(r.ticks<r.waitUntil)return;
     const s=NotificationsService,v=r.find(hub.contentItem,"notificationHistoryViewport");if(!s.historyReady||!s.policyReady||!v)return;
-    if(r.phase===0){for(let i=0;i<32;i++)s.pushConverted(r.record(i));hub.menuOpen=true;r.phase++;return;}
+    if(r.phase===0){s.pushConverted(r.record(0));hub.menuOpen=true;r.phase=10;return;}
+    if(r.phase===10){if(!ready(v)||v.count!==1)return;s.pushConverted(r.record(1));r.phase=11;r.waitUntil=r.ticks+4;return;}
+    if(r.phase===11){if(!ready(v)||hub.filteredRows.length!==2)return;if(v.count!==2||v.model.get(0).notificationId!=="scroll-fixture-1"||v.model.get(1).notificationId!=="scroll-fixture-0"||Math.abs(v.contentY-v.originY)>1){r.fail("partially filled first page did not admit new card: scanned="+hub.filteredRows.length+" rendered="+v.count);return;}console.info("HUB_INITIAL_PAGE_GROWTH_PASS");for(let i=2;i<32;i++)s.pushConverted(r.record(i));r.phase=1;return;}
     if(r.phase===1){if(!ready(v)||v.count!==32)return;r.wheel(v);r.phase++;return;}
     if(r.phase===2){r.anchor=P.capture(v,v.model);console.info("SCROLL_STATE",v.contentY,v.originY,v.contentHeight,v.height,JSON.stringify(r.anchor));if(r.anchor.top||!r.anchor.id){r.fail("physical wheel did not move");return;}r.sameDelegate=v.itemAtIndex(r.anchor.index);hub.rebuildFilteredNotifications();r.phase++;r.waitUntil=r.ticks+5;return;}
     if(!ready(v))return;

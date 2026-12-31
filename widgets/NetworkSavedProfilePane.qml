@@ -17,7 +17,12 @@ Item {
     function numeric(text,min,max){return /^-?\d+$/.test(String(text))&&Number.isSafeInteger(Number(text))&&Number(text)>=min&&Number(text)<=max?Number(text):null;}
     function extraValid(){return dcbSettings.valid&&proxySettings.valid&&Object.values(extraDraft).every(group=>Object.values(group).every(v=>v!==null))&&(!vpnWanted||selected?.general?.vpnEditable===false||!!option("general","vpnId",""));}
     function choices(current,rows){return rows.some(r=>r.id===current)?rows:rows.concat([{id:current,label:String(current)}]);}
-    readonly property var vpnChoices:choices(option("general","vpnId",""),[{id:"",label:"Select saved VPN"}].concat((owner.vpnProfiles??[]).map(r=>({id:r.id,label:r.name}))))
+    readonly property var observedVpns:(owner.vpnProfiles??[])
+    readonly property string savedVpnId:selected?.general?.vpnId??""
+    readonly property bool savedVpnObserved:!savedVpnId||observedVpns.some(r=>r.id===savedVpnId)
+    readonly property bool vpnEditable:selected?.general?.vpnEditable===true&&savedVpnObserved
+    readonly property bool vpnAvailable:vpnEditable&&observedVpns.length>0&&!owner.busy&&!owner.outcomeUnknown
+    readonly property var vpnChoices:choices(option("general","vpnId",""),[{id:"",label:"Select saved VPN"}].concat(observedVpns.map(r=>({id:r.id,label:r.name+(observedVpns.filter(v=>v.name===r.name).length>1?" // "+r.id.slice(-8):"")}))))
     readonly property var zoneChoices:choices(option("general","zone",""),[{id:"",label:"Default"}].concat((owner.firewallZones??[]).map(z=>({id:z,label:z}))))
     property var selected:null
     readonly property var profileName:profileType==="wifi"?wifiProfileName:otherProfileName
@@ -164,8 +169,9 @@ Item {
                         ResizeButton{objectName:"networkPriorityUp";available:pane.priorityAvailable;width:30;height:27;y:priority.height-height;direction:"up";decreaseAccentColor:Colors.yellow;increaseAccentColor:Colors.magenta;contentPadding:3;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;Accessible.name:"Increase autoconnect priority";onResizeRequested:{if(!pane.priorityAvailable)return;priority.text=String(Math.min(999,(Number(priority.text)||0)+1));pane.dirty=true}}
                     }
                     ProfileToggle{objectName:"networkProfileAllUsers";width:parent.width;caption:"All users may connect";checked:pane.option("general","allUsers",false);enabled:pane.selected?.general?.allUsersEditable===true;onToggled:{pane.patch("general","allUsers",!checked);pane.patch("general","confirmAllUsers",true)}}
-                    ProfileToggle{objectName:"networkProfileAutoVpn";width:parent.width;caption:"Automatically connect to VPN";checked:pane.vpnWanted;enabled:pane.selected?.general?.vpnEditable===true&&(pane.vpnChoices.length>1||checked);onToggled:{pane.vpnWanted=!pane.vpnWanted;if(!pane.vpnWanted){pane.patch("general","vpnId","");pane.patch("general","confirmVpn",true)}else pane.dirty=true;}}
-                    ProfileChoice{objectName:"networkProfileVpn";width:parent.width;caption:"SAVED VPN";enabled:pane.vpnWanted&&pane.selected?.general?.vpnEditable===true;choices:pane.vpnChoices;value:pane.option("general","vpnId","");onChosen:v=>{pane.patch("general","vpnId",v);pane.patch("general","confirmVpn",true)}}
+                    ProfileToggle{objectName:"networkProfileAutoVpn";width:parent.width;caption:"Automatically connect to VPN";checked:pane.vpnWanted;enabled:pane.vpnAvailable;onToggled:{pane.vpnWanted=!pane.vpnWanted;if(!pane.vpnWanted){pane.patch("general","vpnId","");pane.patch("general","confirmVpn",true)}else pane.dirty=true;}}
+                    ProfileChoice{objectName:"networkProfileVpn";width:parent.width;caption:"SAVED VPN";enabled:pane.vpnWanted&&pane.vpnAvailable;choices:pane.vpnChoices;value:pane.option("general","vpnId","");onChosen:v=>{pane.patch("general","vpnId",v);pane.patch("general","confirmVpn",true)}}
+                    NetworkHashText{objectName:"networkVpnAvailabilityNotice";width:parent.width;visible:!!pane.selected&&(!pane.savedVpnObserved||pane.selected?.general?.vpnEditable===false||pane.observedVpns.length===0);text:!pane.savedVpnObserved?"EXISTING VPN SECONDARY UNAVAILABLE // PRESERVED":pane.selected?.general?.vpnEditable===false?"EXISTING MULTIPLE VPN SECONDARIES // USE ADVANCED EDITOR":pane.observedVpns.length===0?"NO SAVED NETWORKMANAGER VPN PROFILES // ADD ONE AND REFRESH":"";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
                     ProfileChoice{objectName:"networkProfileFirewall";width:parent.width;caption:"FIREWALL ZONE";choices:pane.zoneChoices;value:pane.option("general","zone","");enabled:!!pane.selected?.general;onChosen:v=>{pane.patch("general","zone",v);pane.patch("general","confirmZone",true)}}
                     ProfileChoice{objectName:"networkProfileMetered";width:parent.width;caption:"METERED CONNECTION";choices:[{id:0,label:"Auto"},{id:1,label:"Yes"},{id:2,label:"No"}];value:pane.option("general","metered",0);enabled:!!pane.selected?.general;onChosen:v=>pane.patch("general","metered",v)}
                 }

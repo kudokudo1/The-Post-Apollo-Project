@@ -158,6 +158,25 @@ class Tests(unittest.TestCase):
         self.assertTrue(saved["general"]["vpnEnabled"])
         self.assertFalse(p.execute(b.request("edit",draft={"general":{"vpnId":""}}),b)["profile"]["general"]["vpnEnabled"])
 
+    def test_unobserved_and_ambiguous_vpn_secondary_preserved(self):
+        b=self.backend
+        missing="01000000-0000-4000-8000-000000000123"
+        replacement="01000000-0000-4000-8000-000000000099"
+        path2="/org/freedesktop/NetworkManager/Settings/99"
+        path3="/org/freedesktop/NetworkManager/Settings/98"
+        original_read=b.read
+        b.paths=lambda:[PATH,path2,path3]
+        b.read=lambda path,active: ({"connection":{"id":v("s","Same VPN"),"uuid":v("s",replacement),"type":v("s","vpn")}},1) if path!=PATH else original_read(path,active)
+        self.assertEqual(p.execute({"action":"list","type":"wifi"},b)["vpnProfiles"],[])
+        with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"general":{"vpnId":replacement,"confirmVpn":True}}),b)
+        b.data["connection"]["secondaries"]=v("as",[missing])
+        before=p.encode(b.data)
+        for target in ("",replacement):
+            with self.assertRaises(p.Refused):p.execute(b.request("edit",draft={"general":{"vpnId":target,"confirmVpn":True}}),b)
+        self.assertEqual(before,p.encode(b.data))
+        p.execute(b.request("edit",draft={"priority":2}),b)
+        self.assertEqual(p.value(b.data["connection"],"secondaries"),[missing])
+
     def test_type_proxy_and_ip_options_preserve_other_properties(self):
         b=self.backend
         b.data["ipv4"]["dns-search"]=v("as",["example.test"])

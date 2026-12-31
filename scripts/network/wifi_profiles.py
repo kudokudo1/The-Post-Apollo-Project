@@ -95,6 +95,22 @@ PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":
 def local_permission():
     return "user:"+pwd.getpwuid(os.getuid()).pw_name+":"
 
+def vpn_candidate(settings):
+    """Only actual saved NetworkManager VPN profiles can be secondaries."""
+    c=settings.get("connection",{})
+    uid=value(c,"uuid")
+    if value(c,"type")!="vpn" or not isinstance(uid,str) or not UUID.fullmatch(uid):
+        return None
+    return {"id":uid,"name":label(value(c,"id",""))}
+
+
+def unique_vpn_candidates(rows):
+    # A duplicate UUID is an ambiguous profile receipt, never choose by name.
+    counts={}
+    for row in rows:counts[row["id"]]=counts.get(row["id"],0)+1
+    return sorted((r for r in rows if counts[r["id"]]==1),key=lambda r:(r["name"].casefold(),r["id"]))
+
+
 def general_summary(settings):
     c=settings["connection"]
     acl=value(c,"permissions",[])
@@ -479,6 +495,7 @@ def edit_general(settings,draft,vpn_ids,zones):
     if "vpnId" in draft:
         target=draft["vpnId"]
         require(type(target) is str and before["vpnEditable"],"EXISTING MULTIPLE VPN CONNECTIONS REQUIRE ADVANCED EDITOR")
+        require(not before["vpnId"] or before["vpnId"] in vpn_ids or target==before["vpnId"],"EXISTING VPN SECONDARY NOT OBSERVED // USE ADVANCED EDITOR")
         require(not target or target==before["vpnId"] or target in vpn_ids,"SELECT AN EXACT SAVED VPN PROFILE")
         require(not target or target==before["vpnId"] or draft.get("confirmVpn") is True,"CONFIRM AUTOMATIC VPN CONNECTION")
         if target!=before["vpnId"]:group["secondaries"]=GLib.Variant("as",[target] if target else [])
@@ -961,8 +978,8 @@ def execute(request, backend):
                 settings,version=backend.read(path,active)
                 c=settings.get("connection",{})
                 if value(c,"type")=="vpn":
-                    uid=value(c,"uuid")
-                    if isinstance(uid,str) and UUID.fullmatch(uid):vpn_profiles.append({"id":uid,"name":label(value(c,"id",""))})
+                    candidate=vpn_candidate(settings)
+                    if candidate:vpn_profiles.append(candidate)
                     continue
                 if value(c,"type") not in PROFILE_TYPES:continue
                 row=summarize(settings,version,path,path in active,backend.owner)
@@ -980,7 +997,7 @@ def execute(request, backend):
             keys=("id","path","owner","version","name","type","trashState","trashCanRestore","trashCanBurn")
             return {"ok":True,"trashedProfiles":[{k:r[k] for k in keys} for r in trashed],"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner}
         return {"ok":True,"profiles":profiles,"trashedProfiles":trashed,"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner,"devices":backend.devices() if action=="list" and request["type"]=="wifi" else [],
-                "vpnProfiles":sorted(vpn_profiles,key=lambda row:(row["name"].casefold(),row["id"])),
+                "vpnProfiles":unique_vpn_candidates(vpn_profiles),
                 "firewallZones":getattr(backend,"firewall_zones",lambda:[])()}
     if action=="create-hidden":
         require(set(request)=={"action","owner","device","ssid","security","password","connect"} and type(request["connect"]) is bool,"INVALID HIDDEN REQUEST")
@@ -1066,12 +1083,14 @@ def execute(request, backend):
     draft=request["draft"]
     general=draft.get("general",{}) if isinstance(draft,dict) else {}
     vpn_ids=[]
-    if isinstance(general,dict) and general.get("vpnId"):
+    if isinstance(general,dict) and "vpnId" in general:
+        candidates=[]
         for other in paths:
             if other==path:continue
             observed,_=backend.read(other,active)
-            c=observed.get("connection",{})
-            if value(c,"type")=="vpn":vpn_ids.append(value(c,"uuid"))
+            candidate=vpn_candidate(observed)
+            if candidate:candidates.append(candidate)
+        vpn_ids=[r["id"] for r in unique_vpn_candidates(candidates)]
     zones=getattr(backend,"firewall_zones",lambda:[])() if isinstance(general,dict) and "zone" in general else []
     variant=compile_edit(settings,draft,vpn_ids,zones)
     expected_dcb=dcb_summary(settings) if "dcb" in draft else None

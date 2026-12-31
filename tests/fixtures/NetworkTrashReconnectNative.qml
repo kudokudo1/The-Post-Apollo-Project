@@ -54,7 +54,7 @@ ShellRoot{
                 h.plans++;
                 if(Object.keys(req).length!==5||req.deviceName!=="fixturewifi"||!Array.isArray(req.profileIds)){h.check(false,"typed read-only plan");return;}
                 if(req.ssid==="Other network"){done({ok:true,route:"native"});return;}
-                if(req.ssid!=="Fixture"||req.security!=="personal"){h.check(false,"exact network observation");return;}
+                if(req.ssid!=="Fixture"||req.security!==(a.security===NM.WifiSecurityType.Sae?"sae":"personal")){h.check(false,"exact network observation");return;}
                 if(h.trashed.length>1){done({ok:true,route:"choose",device:h.devicePath,candidates:h.trashed,notice:"CHOOSE EXACT PROFILE"});return;}
                 if(h.trashed.length===1){done({ok:true,route:"restore",device:h.devicePath,profile:h.trashed[0]});return;}
                 done({ok:true,route:"native"});return;
@@ -83,9 +83,9 @@ ShellRoot{
     Timer{interval:200;repeat:true;running:true;onTriggered:{
         if(++h.ticks>150){h.check(false,"timeout");return}
         const action=get("networkDeviceAction_0"),other=get("networkDeviceAction_1"),scan=get("networkWifiScan");
-        if(h.stage===0){if(!action||!scan)return;h.putTrash(1);if(!h.check(h.click(scan)&&device.scannerEnabled&&h.plans===0&&h.restores===0,"scan never restores or activates"))return;h.stage++;return;}
-        if(h.stage===1){if(!h.check(h.click(scan)&&!device.scannerEnabled&&h.click(action),"explicit Connect for trashed observed network"))return;h.stage++;return;}
-        if(h.stage===2){if(!h.pendingRestore)return;if(!h.check(owner.phase==="admission-restore"&&h.restores===1&&h.activations.length===0&&h.nativeA===0&&!a.connected,"no premature native or exact activation before receipt"))return;h.doneRestore();h.stage++;return;}
+        if(h.stage===0){if(!action||!scan)return;h.putTrash(1);a.security=NM.WifiSecurityType.Sae;if(!h.check(h.click(scan)&&device.scannerEnabled&&h.plans===0&&h.restores===0,"scan never restores or activates"))return;h.stage++;return;}
+        if(h.stage===1){if(!h.check(device.scannerEnabled&&h.click(action),"explicit Connect for trashed observed network"))return;h.stage++;return;}
+        if(h.stage===2){if(!h.pendingRestore)return;if(!h.check(owner.phase==="admission-restore"&&h.restores===1&&h.activations.length===0&&h.nativeA===0&&!a.connected,"no premature native or exact activation before receipt"))return;h.click(action);h.click(action);if(!h.check(h.plans===1&&h.restores===1&&device.scannerEnabled,"scanner active and repeated Connect cannot duplicate restore"))return;h.doneRestore();h.stage++;return;}
         if(h.stage===3){if(owner.busy)return;if(!h.check(h.activations.length===1&&h.activations[0]===h.idA&&a.connected&&h.nativeA===0&&h.trashed.length===0,"verified restore triggers one exact activation"))return;h.putTrash(3);h.stage++;return;}
         if(h.stage===4){if(!h.check(h.click(action),"second deliberate connect"))return;h.stage++;return;}
         if(h.stage===5){if(!h.pendingRestore)return;h.reveal(other);if(!h.check(h.click(other)&&owner.queuedTarget===b,"new observed target supersedes in-flight restore"))return;h.doneRestore();h.stage++;return;}

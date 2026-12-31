@@ -1330,6 +1330,25 @@ class Native:
     def add(self,settings):
         args=GLib.Variant.new_tuple(settings,GLib.Variant("u",33),GLib.Variant("a{sv}",{}))
         return self.call(ROOT+"/Settings",SETTINGS,"AddConnection2",args,"(oa{sv})",20000).unpack()[0]
+    def transition_access_points(self,device,raw):
+        # Quickshell reports a single security classification per network.
+        # Only a current, same-device infrastructure AP advertising BOTH
+        # RSN PSK and SAE proves a WPA2/WPA3 transition network.
+        iface=NM_NAME+".Device.Wireless";ap_iface=NM_NAME+".AccessPoint"
+        paths=self.call(device,iface,"GetAllAccessPoints",None,"(ao)").unpack()[0]
+        require(len(paths)<=512,"ACCESS POINT INVENTORY LIMIT EXCEEDED // SCAN AGAIN")
+        flags_type=getattr(NM,"80211ApSecurityFlags")
+        required=int(flags_type.KEY_MGMT_PSK|flags_type.KEY_MGMT_SAE)
+        rows=[]
+        for path in paths:
+            try:
+                if bytes(self.prop(path,ap_iface,"Ssid"))!=raw or self.prop(path,ap_iface,"Mode")!=2:continue
+                flags=self.prop(path,ap_iface,"RsnFlags")
+                if flags&required!=required:continue
+                bssid=self.prop(path,ap_iface,"HwAddress");frequency=self.prop(path,ap_iface,"Frequency")
+                if wifi_mac(bssid) and type(frequency) is int:rows.append({"bssid":bssid.upper(),"frequency":frequency})
+            except GLib.Error:continue
+        return rows
     def enterprise_access_points(self,device,ssid,security):
         iface=NM_NAME+".Device.Wireless";ap_iface=NM_NAME+".AccessPoint"
         paths=self.call(device,iface,"GetAllAccessPoints",None,"(ao)").unpack()[0]
@@ -1545,6 +1564,19 @@ def wifi_connect_security(settings, observed):
     if observed=="legacy":return bool(sec) and key in {"none","ieee8021x"}
     return False
 
+def wifi_transition_compatible(wifi,access_points):
+    bound=mac_read(wifi,"bssid");band=value(wifi,"band","");channel=value(wifi,"channel",0)
+    for ap in access_points:
+        frequency=ap["frequency"]
+        if bound and bound!=ap["bssid"]:continue
+        if band=="bg" and not 2400<=frequency<2500:continue
+        if band=="a" and not 4900<=frequency<5925:continue
+        if band=="6GHz" and not 5925<=frequency<7125:continue
+        if band not in {"","bg","a","6GHz",None}:continue
+        if channel and NM.utils_wifi_freq_to_channel(frequency)!=channel:continue
+        return True
+    return False
+
 def wifi_connect_plan(request,backend,paths,active,receipts):
     require(set(request)=={"action","ssid","deviceName","security","profileIds"},"INVALID WI-FI CONNECT INTENT")
     ssid=request["ssid"];name=request["deviceName"];security=request["security"];ids=request["profileIds"]
@@ -1554,7 +1586,7 @@ def wifi_connect_plan(request,backend,paths,active,receipts):
     require(type(security) is str and security in {"open","owe","personal","sae","enterprise","legacy","unknown"} and isinstance(ids,list) and len(ids)<=64 and all(isinstance(x,str) and UUID.fullmatch(x) for x in ids),"INVALID WI-FI OBSERVATION")
     devices=[d for d in backend.devices() if d["name"]==name and d["ready"]]
     require(len(devices)==1,"OBSERVED WI-FI ADAPTER NO LONGER READY // CHOOSE AGAIN")
-    device=devices[0];live=[];trashed=[];matching_trash=False
+    device=devices[0];live=[];trashed=[];matching_trash=False;transition=None
     for path in paths:
         data,ver=backend.read(path,active)
         if value(data.get("connection",{}),"type")!="802-11-wireless":continue
@@ -1563,7 +1595,12 @@ def wifi_connect_plan(request,backend,paths,active,receipts):
         row=summarize(data,ver,path,path in active,backend.owner)
         receipt=receipts.get(row["id"]);state=quarantine_state(data,row,receipt,backend)
         if state:matching_trash=True
-        if not wifi_connect_security(data,security):continue
+        if not wifi_connect_security(data,security):
+            if security!="sae" or not wifi_connect_security(data,"personal"):continue
+            if transition is None:
+                observe=getattr(backend,"transition_access_points",None)
+                transition=observe(device["path"],raw) if observe else []
+            if not wifi_transition_compatible(wifi,transition):continue
         # The trash sentinel is not the user's original device binding.
         interface=receipt["interface"] if state and receipt else value(data["connection"],"interface-name")
         if interface and interface!=name:continue

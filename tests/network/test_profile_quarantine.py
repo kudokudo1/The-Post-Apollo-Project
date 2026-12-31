@@ -59,6 +59,31 @@ class Tests(unittest.TestCase):
         self.assertEqual(b.trash_store.load(),{})
         self.assertEqual(p.execute(plan,b)["route"],"native")
 
+    def test_sae_transition_restores_only_compatible_existing_psk(self):
+        b=self.b
+        b.data["802-11-wireless"]["band"]=GLib.Variant("s","bg")
+        b.data["802-11-wireless"]["bssid"]=GLib.Variant("ay",bytes([2,1,2,3,4,5]))
+        self.trash()
+        plan={"action":"plan-wifi-connect","ssid":"Synthetic lab","deviceName":"fixture","security":"sae","profileIds":[]}
+        self.assertFalse(p.execute(plan,b)["ok"]) # SAE alone never downgrades
+        observed=[]
+        def aps(device,raw):
+            self.assertEqual(device,"/org/freedesktop/NetworkManager/Devices/7")
+            self.assertEqual(raw,b"Synthetic lab")
+            return observed
+        b.transition_access_points=aps
+        observed.append({"bssid":"02:01:02:03:04:06","frequency":2412})
+        self.assertFalse(p.execute(plan,b)["ok"])
+        observed.append({"bssid":"02:01:02:03:04:05","frequency":5180})
+        self.assertFalse(p.execute(plan,b)["ok"])
+        observed.append({"bssid":"02:01:02:03:04:05","frequency":2412})
+        chosen=p.execute(plan,b)
+        self.assertEqual(chosen["route"],"restore");self.assertEqual(chosen["profile"]["id"],UUID)
+        self.assertEqual(len(b.calls),1);self.assertFalse(b.active)
+        receipt=p.execute({"action":"restore-for-connect","confirmed":True,**{k:chosen["profile"][k] for k in ("id","owner","path","version")}},b)
+        self.assertTrue(receipt["ok"]);self.assertEqual(p.value(b.data["802-11-wireless-security"],"key-mgmt"),"wpa-psk")
+        self.assertFalse(b.active)
+
     def test_connect_plan_prefers_live_and_requires_duplicate_choice(self):
         b=self.b;self.trash()
         path2="/org/freedesktop/NetworkManager/Settings/24";uid2="01000000-0000-4000-8000-000000000002"

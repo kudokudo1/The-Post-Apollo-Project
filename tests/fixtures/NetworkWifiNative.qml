@@ -163,14 +163,15 @@ ShellRoot {
             if(!h.check(field.text===""&&!join.interactive&&h.pskCalls===1,"wrong credential cleared, no auto retry"))return;
             h.enter(field,"fixture-correct");if(!h.check(h.click(join)&&h.pskCalls===2&&h.correctPskWitness,"explicit corrected credential dispatch"))return;h.step++;return;}
         if(h.step===8){if(!secure.connected)return;if(!h.check(!h.get("networkWifiPassword")&&secure.known&&owner.status.includes("SAVED PROFILE"),"authoritative connection/profile readback clears secret UI"))return;
-            if(!h.check(h.click(h.get("networkDeviceAction_2"))&&h.savedCalls===1,"existing saved profile missing key uses native prompt"))return;h.step++;return;}
+            if(!h.check(h.click(h.get("networkDeviceAction_2"))&&h.savedCalls===0&&owner.needsPassword&&secure.connected,"saved profile missing key preflight preserves active link"))return;h.step++;return;}
         if(h.step===9){const field=h.get("networkWifiPassword");if(!field)return;h.enter(field,"synthetic-only");
             const cancel=h.get("networkWifiPasswordCancel"),list=h.get("networkDeviceList"),pos=cancel?.mapToItem(list,0,0);if(!h.check(cancel.redActionFace&&!cancel.destructive&&String(cancel.hoverForegroundColor)==="#dcf3fa"&&String(cancel.hoverBorderColor)==="#d16041"&&pos&&pos.y>=0&&pos.y+cancel.height<=list.height&&h.click(cancel)&&!owner.needsPassword&&h.pskCalls===2,"fully reachable inline password Cancel clears without submission"))return;
             h.step=90;return;}
         if(h.step===90){if(h.get("networkWifiPassword"))return;
-            if(!h.check(h.click(h.get("networkDeviceAction_2"))&&h.savedCalls===2,"new explicit saved-profile request after cancel"))return;h.step=91;return;}
+            if(!h.check(h.click(h.get("networkDeviceAction_2"))&&h.savedCalls===0&&owner.needsPassword&&secure.connected,"new saved-profile preflight after cancel"))return;h.step=91;return;}
         if(h.step===91){const field=h.get("networkWifiPassword");if(!field)return;h.enter(field,"synthetic-only");
-            source.wifiObservedNetworks=[open,secure,enterprise];
+            if(!h.check(h.get("networkWifiUseSavedCredentials")&&h.click(h.get("networkWifiUseSavedCredentials"))&&h.savedCalls===1,"only explicit saved credential choice starts association"))return;h.step=92;return;}
+        if(h.step===92){if(!owner.needsPassword)return;source.wifiObservedNetworks=[open,secure,enterprise];
             if(!h.check(!owner.needsPassword&&!owner.submitPassword("synthetic-only")&&h.invalidCalls===0,"removed stale exact network cannot dispatch credential"))return;
             h.step=10;return;}
         if(h.step===10){if(!h.check(!h.get("networkWifiPassword")&&h.pskCalls===2&&h.managerCalls===0,"stale prompt retired, no credential replay"))return;

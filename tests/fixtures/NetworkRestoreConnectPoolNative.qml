@@ -19,7 +19,7 @@ ShellRoot {
     property var restored:null
     readonly property string uuid:"01000000-0000-4000-8000-000000000001"
     readonly property string devicePath:"/org/freedesktop/NetworkManager/Devices/7"
-    readonly property var trashRow:({id:uuid,path:"/org/freedesktop/NetworkManager/Settings/23",owner:":1.23",version:"43",type:"wifi",name:"Fixture 2.4",ssid:"Fixture 2.4",security:"personal",active:false,trashState:"TRASHED",trashCanRestore:true,trashCanBurn:true})
+    readonly property var trashRow:({id:uuid,path:"/org/freedesktop/NetworkManager/Settings/23",owner:":1.23",version:"43",type:"wifi",name:"Fixture 2.4",ssid:"Fixture 2.4",security:"wpa-psk",passwordEditable:true,active:false,trashState:"TRASHED",trashCanRestore:true,trashCanBurn:true})
     property var trashed:[trashRow]
     TestEvent{id:pointer}
     QtObject{id:backend;property bool wifiEnabled:true;property bool wifiHardwareEnabled:true}
@@ -56,7 +56,7 @@ ShellRoot {
             if(req.action==="plan-wifi-connect"){
                 h.plans++;
                 if(req.ssid!==two.name||req.deviceName!==device.name||!h.restored||req.security!=="personal"){h.fail("incorrect reconnect plan");done({ok:false});return;}
-                done({ok:true,route:"activate",device:h.devicePath,profile:h.restored});return;
+                planSettle.callback=done;planSettle.restart();return;
             }
             if(req.action==="activate"){
                 if(req.id!==h.uuid||req.owner!==":1.23"||req.version!=="44"||req.device!==h.devicePath||req.path!==h.trashRow.path){h.fail("wrong restored activation receipt");done({ok:false});return;}
@@ -69,6 +69,7 @@ ShellRoot {
             h.fail("unexpected network mutation "+req.action);done({ok:false});
         }
     }
+    Timer{id:planSettle;interval:180;property var callback:null;onTriggered:{const cb=callback;callback=null;cb({ok:true,route:"activate",device:h.devicePath,deviceActive:true,profile:h.restored});}}
     Timer{id:settle;interval:280;property var callback:null;onTriggered:{
         five.connected=false;two.connected=true;two.stateChanging=false;
         h.restored=Object.assign({},h.restored,{active:true});
@@ -146,9 +147,16 @@ ShellRoot {
             h.phase++;return;
         }
         if(h.phase===6){
+            const saved=h.get("networkWifiUseSavedCredentials");if(!saved)return;
+            if(!h.check(owner.needsPassword&&five.connected&&!two.connected&&h.plans===1&&h.activations===0,"repeat Connect does not disconnect incumbent before explicit credential choice"))return;
+            const pt=saved.mapToItem(list.contentItem,0,0);list.contentY=Math.max(list.originY,Math.min(list.originY+Math.max(0,list.contentHeight-list.height),pt.y-list.height/2));
+            h.phase=60;return;
+        }
+        if(h.phase===60){const saved=h.get("networkWifiUseSavedCredentials");if(!saved)return;if(!h.check(h.click(saved),"actual saved credential switch confirmation"))return;h.phase=61;return;}
+        if(h.phase===61){
             if(owner.busy)return;
             if(!h.check(h.restoreCount===1&&h.plans===1&&h.activations===1&&h.liveRequests===0&&two.connected&&!five.connected,"exact one restore+activate and readback; no bypass"))return;
-            list.contentY=list.originY+Math.max(0,list.contentHeight-list.height);h.extra=h.makeRows("After connect",20);net.customSizeTick=25;h.phase++;return;
+            list.contentY=list.originY+Math.max(0,list.contentHeight-list.height);h.extra=h.makeRows("After connect",20);net.customSizeTick=25;h.phase=7;return;
         }
         if(h.phase===7){net.customSizeTick=0;list.contentY=list.originY;h.extra=[];h.phase++;return;}
         if(h.phase===8){net.menuOpen=false;h.phase++;return;}

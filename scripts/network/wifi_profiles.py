@@ -1607,7 +1607,7 @@ def wifi_connect_plan(request,backend,paths,active,receipts):
         mac=mac_read(wifi,"mac-address")
         if mac and mac!=device.get("permanentMac",""):continue
         if value(wifi,"mode","infrastructure") not in {None,"","infrastructure"}:continue
-        exact={k:row[k] for k in ("id","version","owner","path","name","active")}
+        exact={k:row[k] for k in ("id","version","owner","path","name","active","passwordEditable","security")}
         exact["trash"]=bool(state)
         if state:
             if state.startswith("TRASHED") and not row["active"]:trashed.append(exact)
@@ -1616,16 +1616,19 @@ def wifi_connect_plan(request,backend,paths,active,receipts):
     # Exact native UUID evidence narrows live choices, not a guessed name.
     observed_live=[r for r in live if r["id"] in ids]
     choices=observed_live or live
-    if not matching_trash and len(live)<=1:
-        return {"ok":True,"route":"native","notice":"WI-FI PROFILE ADMITTED"}
+    # A saved profile may lack usable credentials. If another link is
+    # active, return the exact candidate so the UI can ask before switching.
+    switch_secure=bool(device.get("active")) and security in {"personal","sae","enterprise","legacy"}
+    if not matching_trash and len(live)<=1 and not (switch_secure and live):
+        return {"ok":True,"route":"native","deviceActive":bool(device.get("active")),"savedKnown":bool(live),"notice":"WI-FI PROFILE ADMITTED"}
     if not choices:choices=trashed
     if not choices:
         return {"ok":False,"notice":"MATCHING PROFILE IN TRASH // NO EXACT COMPATIBLE RESTORE; REVIEW TRASH"}
     require(len(choices)<=64 and len({r["id"] for r in choices})==len(choices),"AMBIGUOUS PROFILE IDENTITY // REVIEW SAVED PROFILES")
-    if len(choices)>1:return {"ok":True,"route":"choose","device":device["path"],"candidates":choices,"notice":"CHOOSE EXACT SAVED WIFI PROFILE"}
+    if len(choices)>1:return {"ok":True,"route":"choose","device":device["path"],"deviceActive":bool(device.get("active")),"candidates":choices,"notice":"CHOOSE EXACT SAVED WIFI PROFILE"}
     chosen=choices[0]
     if chosen["active"]:return {"ok":False,"notice":"EXACT PROFILE ALREADY ACTIVE // CHECK ADAPTER"}
-    return {"ok":True,"route":"restore" if chosen["trash"] else "activate","device":device["path"],"profile":chosen,
+    return {"ok":True,"route":"restore" if chosen["trash"] else "activate","device":device["path"],"deviceActive":bool(device.get("active")),"profile":chosen,
             "notice":"RESTORE EXACT TRASHED PROFILE FOR CONNECTION" if chosen["trash"] else "USE EXACT NON-TRASHED PROFILE"}
 
 CONTROLLER_TYPES={"bridge","bond","team"}
@@ -1800,7 +1803,7 @@ def hotspot_action(request,backend,paths,active,receipts):
     return {"ok":True,"profile":result,"devices":backend.devices(),"notice":"HOTSPOT // "+result["state"]}
 
 def execute(request, backend):
-    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","wifi-security","read-proxy","trash","restore","burn-trashed","check-wifi","plan-wifi-connect","restore-for-connect","list-trash","read-type","controller-member","read-team-config","prepare-create","create-profile","hotspot-list","hotspot-create","hotspot-start","hotspot-stop","prepare-enterprise","connect-enterprise"},"INVALID REQUEST")
+    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","password-for-connect","enterprise","wifi-security","read-proxy","trash","restore","burn-trashed","check-wifi","plan-wifi-connect","restore-for-connect","list-trash","read-type","controller-member","read-team-config","prepare-create","create-profile","hotspot-list","hotspot-create","hotspot-start","hotspot-stop","prepare-enterprise","connect-enterprise"},"INVALID REQUEST")
     action=request["action"]
     paths=backend.paths()
     active=backend.active_paths()
@@ -1879,7 +1882,7 @@ def execute(request, backend):
         require(row["id"]==identifier,"NEW PROFILE READBACK UNKNOWN // REFRESH")
         return {"ok":True,"profile":row,"notice":notice}
     keys={"action","path","id","version","owner"}
-    require(set(request)==keys|({"draft"} if action in {"edit","enterprise","wifi-security"} else {"device"} if action=="activate" else {"password"} if action=="password" else set() if action in {"read-proxy","read-team-config"} else {"confirmed"}),"INVALID PROFILE REQUEST")
+    require(set(request)==keys|({"draft"} if action in {"edit","enterprise","wifi-security"} else {"device"} if action=="activate" else {"password"} if action in {"password","password-for-connect"} else set() if action in {"read-proxy","read-team-config"} else {"confirmed"}),"INVALID PROFILE REQUEST")
     path=request["path"]
     require(request["owner"]==backend.owner and path in paths,"PROFILE OWNER CHANGED // REFRESH")
     settings,version=backend.read(path,active)
@@ -1926,12 +1929,19 @@ def execute(request, backend):
                 "ENTERPRISE PROFILE READBACK DIFFERS // REFRESH")
         if row["type"]=="macsec":require(actual_settings.get("macsec")==expected_settings.get("macsec"),"MACSEC EAP READBACK DIFFERS // REFRESH")
         return {"ok":True,"profile":saved,"notice":"ENTERPRISE PROFILE SAVED // NEXT MANUAL CONNECTION; STORED SECRETS NOT READ BACK"}
-    if action=="password":
+    if action in {"password","password-for-connect"}:
+        if action=="password-for-connect":
+            require(row["type"]=="wifi" and not row["active"] and not row["accessPoint"],"EXACT INACTIVE WI-FI PROFILE REQUIRED")
         variant=compile_password(settings,request["password"])
-        backend.update(path,version,variant)
+        expected=digest(settings)
+        if action=="password-for-connect":backend.update_enterprise(path,version,variant)
+        else:backend.update(path,version,variant)
         current,new_version=backend.read(path,backend.active_paths())
         saved=summarize(current,new_version,path,path in backend.active_paths(),backend.owner)
         require(saved["id"]==row["id"],"PASSWORD UPDATE RECEIPT UNKNOWN // REFRESH")
+        if action=="password-for-connect":
+            require(new_version>version and not saved["active"] and digest(current)==expected,
+                    "EXACT INACTIVE PASSWORD UPDATE RECEIPT UNKNOWN // REFRESH")
         return {"ok":True,"profile":saved,"notice":"NETWORKMANAGER ACCEPTED NEW PASSWORD // NEXT CONNECTION; SECRET NOT READ BACK"}
     if action=="disconnect":
         require(row["type"]=="wifi" and row["active"] and request["confirmed"] is True,"CONFIRM ACTIVE WI-FI PROFILE DISCONNECT")

@@ -18,6 +18,9 @@ Item {
     readonly property real groupHeight:Math.max(iconSize+4,weather?(compact?132:145):(compact?74:82))
     readonly property real temperaturePairHeight:Math.max(iconSize,compact?64:72)
     readonly property int detailSize:compact?15:17
+    // Exact intrinsic ink of the recovered wind.svg glyph, whose surrounding
+    // stars remain white. This is not the dynamic HIGH WIND warning accent.
+    readonly property color windArtworkInk:"#80db46"
     readonly property var reading:weather?({weatherCode:snapshot.weatherCode,cloudCover:snapshot.cloudCover,uvIndex:snapshot.uvIndex}):null
     readonly property var cycle:weather?({solar:snapshot.solar,moonPhase:snapshot.moonPhase}):null
     readonly property var conditionState:weather&&snapshot.weatherCode!==null?Dock.classify({
@@ -36,6 +39,18 @@ Item {
         return safe.replace(/(?:\/\/|[.:•%])/g,neutral)+(suffix?neutral(suffix):"");
     }
     function readingMarkup(v,digits,suffix){return telemetryText(readingText(v,digits,""),v===null||v===undefined?"":suffix);}
+    // Keep pollutant identity separate from its measured concentration.
+    // One fixed text column aligns both values; exact plain copy remains.
+    function pollutantReading(type,value) {
+        return (type==="PM10"?"PM  10 ":"PM  2.5")+"  //  "+readingText(value,1," µg/m³");
+    }
+    function pollutantMarkup(type,value) {
+        const label=type==="PM10"?"10&nbsp;":"2.5";
+        // The unit carries physical meaning here, not decoration; its cyan
+        // belongs to the concentration. Only the separator/decimal is white.
+        return "<font color='"+windArtworkInk+"'>PM</font><font color='"+Colors.white+"'>&nbsp;&nbsp;"+label+"&nbsp;&nbsp;//&nbsp;&nbsp;</font>"
+            +telemetryText(readingText(value,1," µg/m³"));
+    }
     Column{
         id:groups;width:root.width;spacing:4
         Item{
@@ -115,7 +130,7 @@ Item {
         Column{
             objectName:"weatherNotificationDetailGroup"
             visible:root.weather;width:parent.width;spacing:3
-            GohuText{objectName:"weatherNotificationWind";width:parent.width;documentSelectionValue:root.weather?"WIND "+root.snapshot.direction+" "+root.readingText(root.snapshot.wind,0," mph"):"";textFormat:Text.StyledText;text:root.weather?root.telemetryText("WIND "+root.snapshot.direction+" ")+root.readingMarkup(root.snapshot.wind,0," mph"):"";font.pixelSize:root.detailSize;color:Colors.cyan}
+            GohuText{objectName:"weatherNotificationWind";width:parent.width;documentSelectionValue:root.weather?"WIND "+root.snapshot.direction+" "+root.readingText(root.snapshot.wind,0," mph"):"";textFormat:Text.StyledText;text:root.weather?"<font color='"+root.windArtworkInk+"'>WIND</font> "+root.telemetryText(root.snapshot.direction+" ")+root.readingMarkup(root.snapshot.wind,0," mph"):"";font.pixelSize:root.detailSize;color:Colors.cyan}
             GohuText{
                 objectName:"weatherNotificationHumidity";width:parent.width
                 documentSelectionValue:root.weather?"HUMIDITY "+root.readingText(root.snapshot.humidity,0,"%"):""
@@ -146,8 +161,18 @@ Item {
                 anchors.left:wind.right;anchors.leftMargin:5;anchors.right:parent.right;anchors.rightMargin:4;anchors.verticalCenter:parent.verticalCenter;spacing:1
                 GohuText{objectName:"weatherNotificationAqi";width:parent.width;text:root.valid?"US AQI "+root.readingText(root.snapshot.aqi,0,""):"";font.pixelSize:root.compact?25:29;color:Colors.orange;elide:Text.ElideRight}
                 GohuText{width:parent.width;text:root.valid?(root.snapshot.aqi===null?"AIR QUALITY UNAVAILABLE":root.snapshot.aqiLabel||"AIR QUALITY OBSERVED"):"";font.pixelSize:root.detailSize;color:Colors.white;elide:Text.ElideRight}
-                GohuText{width:parent.width;visible:root.weather;documentSelectionValue:root.weather?"PM2.5 "+root.readingText(root.snapshot.pm25,1," µg/m³"):"";textFormat:Text.StyledText;text:root.weather?root.telemetryText("PM2.5 ")+root.readingMarkup(root.snapshot.pm25,1," µg/m³"):"";font.pixelSize:root.detailSize;color:Colors.cyan;elide:Text.ElideRight}
-                GohuText{width:parent.width;visible:root.weather;documentSelectionValue:root.weather?"PM10 "+root.readingText(root.snapshot.pm10,1," µg/m³"):"";textFormat:Text.StyledText;text:root.weather?root.telemetryText("PM10 ")+root.readingMarkup(root.snapshot.pm10,1," µg/m³"):"";font.pixelSize:root.detailSize;color:Colors.cyan;elide:Text.ElideRight}
+                GohuText{
+                    objectName:"weatherNotificationPM25";width:parent.width;visible:root.weather
+                    documentSelectionValue:root.weather?root.pollutantReading("PM2.5",root.snapshot.pm25):""
+                    textFormat:Text.StyledText;text:root.weather?root.pollutantMarkup("PM2.5",root.snapshot.pm25):""
+                    font.pixelSize:root.detailSize;color:Colors.cyan;elide:Text.ElideRight
+                }
+                GohuText{
+                    objectName:"weatherNotificationPM10";width:parent.width;visible:root.weather
+                    documentSelectionValue:root.weather?root.pollutantReading("PM10",root.snapshot.pm10):""
+                    textFormat:Text.StyledText;text:root.weather?root.pollutantMarkup("PM10",root.snapshot.pm10):""
+                    font.pixelSize:root.detailSize;color:Colors.cyan;elide:Text.ElideRight
+                }
                 GohuText{width:parent.width;visible:root.weather;documentSelectionValue:"AQI LAST AVAILABLE // SEPARATE OBSERVATION";textFormat:Text.StyledText;text:root.telemetryText(documentSelectionValue);font.pixelSize:root.compact?10:11;color:Colors.cyan;wrapMode:Text.WordWrap}
                 GohuText{width:parent.width;visible:root.valid&&!root.weather;text:"REVIEW WEATHER STATION FOR DETAILS";font.pixelSize:root.detailSize;color:Colors.cyan;elide:Text.ElideRight}
             }

@@ -13,6 +13,12 @@ from test_wifi_profiles import profile, PATH, UUID
 DEVICE="/org/freedesktop/NetworkManager/Devices/7"
 ACTIVE="/org/freedesktop/NetworkManager/ActiveConnection/1"
 NEW="/org/freedesktop/NetworkManager/Settings/24"
+ETHERNET="/org/freedesktop/NetworkManager/Settings/25"
+ETHERNET_ID="01000000-0000-4000-8000-000000000025"
+DCB_FIXTURE={"enabled":True,"app-fcoe-flags":7,"app-fcoe-priority":3,"app-fcoe-mode":"vn2vn","app-iscsi-flags":3,"app-iscsi-priority":4,
+             "app-fip-flags":5,"app-fip-priority":7,"priority-flow-control-flags":7,"priority-flow-control":[1,0,1,0,0,0,1,0],
+             "priority-group-flags":1,"priority-group-id":[0,0,0,0,1,1,1,1],"priority-group-bandwidth":[60,40,0,0,0,0,0,0],
+             "priority-bandwidth":[25]*8,"priority-strict-bandwidth":[1,0,0,0,0,0,0,0],"priority-traffic-class":list(range(8))}
 
 def iface(name,methods="",props=""):
     return GLibNode(f'<node><interface name="{name}">{methods}{props}</interface></node>')
@@ -30,7 +36,10 @@ def serve():
     # Explicit private address inherited from the harness.
     bus.call_sync("org.freedesktop.DBus","/org/freedesktop/DBus","org.freedesktop.DBus","RequestName",GLib.Variant("(su)",(p.NM_NAME,0)),GLib.VariantType.new("(u)"),Gio.DBusCallFlags.NONE,2000,None)
     bus.call_sync("org.freedesktop.DBus","/org/freedesktop/DBus","org.freedesktop.DBus","RequestName",GLib.Variant("(su)",("org.fedoraproject.FirewallD1",0)),GLib.VariantType.new("(u)"),Gio.DBusCallFlags.NONE,2000,None)
-    state={"paths":[PATH],"data":{PATH:profile()},"version":{PATH:42},"active":[]}
+    eth=profile("802-3-ethernet");eth["connection"]["uuid"]=GLib.Variant("s",ETHERNET_ID)
+    eth["802-3-ethernet"]["mtu"]=GLib.Variant("u",1470)
+    eth["ipv4"]["dns-search"]=GLib.Variant("as",["synthetic.test"])
+    state={"paths":[PATH,ETHERNET],"data":{PATH:profile(),ETHERNET:eth},"version":{PATH:42,ETHERNET:100},"active":[]}
     def methods(conn,sender,path,interface,name,args,inv):
         try:
             if name=="getZones":out=GLib.Variant("(as)",(["home","work"],))
@@ -40,7 +49,23 @@ def serve():
             elif name=="Update2":
                 mapping=p.groups(args.get_child_value(0));flags=args.get_child_value(1).unpack();opts=args.get_child_value(2).unpack()
                 assert flags==65 and opts=={"version-id":state["version"][path]}
-                if "psk" in mapping.get("802-11-wireless-security",{}):
+                if path==ETHERNET:
+                    assert p.value(mapping["802-3-ethernet"],"mtu")==1470
+                    assert p.value(mapping["ipv4"],"dns-search")==["synthetic.test"]
+                    version=state["version"][path]
+                    if version==100:
+                        assert set(mapping["dcb"])==set(DCB_FIXTURE)-{"enabled"}
+                        for key,want in DCB_FIXTURE.items():
+                            if key=="enabled":continue
+                            assert p.value(mapping["dcb"],key)==want
+                            assert mapping["dcb"][key].get_type_string()==("au" if key in p.DCB_ARRAYS else p.DCB_SCALARS[key][0] if key in p.DCB_SCALARS else "s")
+                    elif version==101:
+                        assert p.value(mapping["dcb"],"priority-flow-control-flags")==0
+                        assert p.value(mapping["dcb"],"priority-flow-control",[0]*8)==[0]*8
+                        assert p.value(mapping["dcb"],"app-fcoe-flags")==7
+                    elif version==102:assert "dcb" not in mapping
+                    else:raise AssertionError("unexpected Ethernet update")
+                elif "psk" in mapping.get("802-11-wireless-security",{}):
                     assert mapping["802-11-wireless-security"].pop("psk").unpack()=="fixture-correct"
                 else:
                     assert state["version"][path]==42
@@ -85,7 +110,7 @@ def serve():
        (p.ROOT+"/Settings",iface(p.SETTINGS,method("ListConnections",(),("ao",)))),
        (DEVICE,iface(p.NM_NAME+".Device",props=prop("DeviceType","u")+prop("Managed","b")+prop("Interface","s")+prop("ActiveConnection","o"))),
        (ACTIVE,iface(p.NM_NAME+".Connection.Active",props=prop("State","u")+prop("Connection","o")))]
-    for path in (PATH,NEW):
+    for path in (PATH,NEW,ETHERNET):
         objects.append((path,iface(p.CONNECTION,method("GetSettings",(),("a{sa{sv}}",))+method("Update2",("a{sa{sv}}","u","a{sv}"),("a{sv}",))+method("Delete"),prop("VersionId","t"))))
     for path,info in objects:
         bus.register_object(path,info,methods,properties,None)
@@ -123,7 +148,19 @@ def harness():
         assert "fixture-correct" not in str(result)
         request={k:result["profile"][k] for k in ("id","version","owner","path")}
         assert not p.execute({**request,"action":"disconnect","confirmed":True},backend)["profile"]["active"]
-        print("NETWORK_PROFILE_WIRE_PASS")
+        eth=p.execute({"action":"list","type":"ethernet"},backend)["profiles"][0]
+        assert eth["id"]==ETHERNET_ID and not eth["dcb"]["enabled"]
+        request={k:eth[k] for k in ("id","version","owner","path")}
+        saved=p.execute({**request,"action":"edit","draft":{"dcb":DCB_FIXTURE}},backend)["profile"]
+        assert saved["dcb"]["enabled"] and saved["version"]=="101"
+        assert saved["dcb"]["fields"]["priority-traffic-class"]==list(range(8))
+        request={k:saved[k] for k in ("id","version","owner","path")}
+        saved=p.execute({**request,"action":"edit","draft":{"dcb":{"priority-flow-control-flags":0}}},backend)["profile"]
+        assert saved["version"]=="102" and saved["dcb"]["fields"]["priority-flow-control"]==[0]*8
+        request={k:saved[k] for k in ("id","version","owner","path")}
+        saved=p.execute({**request,"action":"edit","draft":{"dcb":{"enabled":False}}},backend)["profile"]
+        assert saved["version"]=="103" and not saved["dcb"]["enabled"]
+        print("NETWORK_PROFILE_WIRE_PASS // full DCB and master-off exact NO_REAPPLY wire")
     finally:
         if service:service.terminate();service.wait(timeout=3)
         daemon.terminate();daemon.wait(timeout=3)

@@ -21,6 +21,8 @@ PROPS = "org.freedesktop.DBus.Properties"
 ROOT = "/org/freedesktop/NetworkManager"
 MAX_ROWS = 128
 MAX_FRAME = 65536
+MAX_PAC_SCRIPT = 1024*1024 # installed libnm native byte limit
+MAX_PAC_FRAME = 6*MAX_PAC_SCRIPT+MAX_FRAME # worst-case JSON escaping only for explicit PAC edit
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 class Refused(Exception):
@@ -133,15 +135,34 @@ def safe_pac_url(url):
     except ValueError:
         return False
 
+def valid_pac_text(script):
+    if type(script) is not str or "\x00" in script:return False
+    try:return len(script.encode("utf-8"))<=MAX_PAC_SCRIPT
+    except UnicodeError:return False
+
 def proxy_summary(settings):
     g=settings.get("proxy",{})
     url=value(g,"pac-url","") or ""
-    script=bool(value(g,"pac-script",""))
+    script=value(g,"pac-script","") or ""
     method=value(g,"method",0)
-    supported=method in {0,1} and not script and (not url or safe_pac_url(url))
+    supported=method in {0,1}
     return {"method":method,"browserOnly":bool(value(g,"browser-only",False)),
             "pacUrl":url if safe_pac_url(url) else "",
-            "pacUrlConfigured":bool(url),"pacScriptConfigured":script,"editable":supported}
+            "pacUrlConfigured":bool(url),"pacUrlEditable":supported and (not url or safe_pac_url(url)),
+            "pacScriptConfigured":bool(script),"pacScriptEditable":supported and valid_pac_text(script),
+            "editable":supported}
+
+def proxy_details(settings,row):
+    # Only the explicitly selected, still-version-matching profile receives
+    # script source. Never put this in the profile inventory or edit receipt.
+    proxy=proxy_summary(settings)
+    script=value(settings.get("proxy",{}),"pac-script","") or ""
+    return {"id":row["id"],"version":row["version"],**proxy,
+            "pacScript":script if proxy["pacScriptEditable"] else None}
+
+def proxy_raw_projection(settings):
+    g=settings.get("proxy",{})
+    return (value(g,"method",0),bool(value(g,"browser-only",False)),value(g,"pac-url","") or "",value(g,"pac-script","") or "")
 
 def security_summary(settings):
     c=settings["connection"]
@@ -245,18 +266,30 @@ def edit_link(settings,draft):
             else:g.pop("duplex",None)
 
 def edit_proxy(settings,draft):
-    require(isinstance(draft,dict) and bool(draft) and set(draft)<={"method","browserOnly","pacUrl"} and proxy_summary(settings)["editable"],"ADVANCED PAC CONFIGURATION REQUIRES ADVANCED EDITOR")
+    require(isinstance(draft,dict) and bool(draft) and set(draft)<={"method","browserOnly","pacUrl","pacScript"} and proxy_summary(settings)["editable"],"ADVANCED PAC CONFIGURATION REQUIRES ADVANCED EDITOR")
     g=settings.setdefault("proxy",{})
-    before=proxy_summary(settings)
-    method=draft.get("method",before["method"])
-    url=draft.get("pacUrl",before["pacUrl"])
-    browser=draft.get("browserOnly",before["browserOnly"])
-    require(exact_int(method,0,1) and type(browser) is bool and (url=="" or safe_pac_url(url)),"INVALID PROXY SETTINGS")
-    require(method==1 or not url,"CLEAR PAC URL WHEN PROXY IS DISABLED")
-    g["method"]=GLib.Variant("i",method)
-    g["browser-only"]=GLib.Variant("b",browser)
-    if url:g["pac-url"]=GLib.Variant("s",url)
-    else:g.pop("pac-url",None)
+    # Preserve the original raw PAC setting when another field is edited,
+    # including a source that the inventory cannot safely display.
+    old_method,old_browser,old_url,old_script=proxy_raw_projection(settings)
+    method=draft.get("method",old_method)
+    url=draft.get("pacUrl",old_url)
+    script=draft.get("pacScript",old_script)
+    browser=draft.get("browserOnly",old_browser)
+    require(exact_int(method,0,1) and type(browser) is bool,"INVALID PROXY SETTINGS")
+    if "pacUrl" in draft:require(url=="" or safe_pac_url(url),"INVALID PAC URL")
+    if "pacScript" in draft:
+        require(valid_pac_text(script),"PAC SCRIPT MUST BE VALID UTF-8 AND AT MOST 1 MiB")
+        require(not script or "FindProxyForURL" in script,"PAC SCRIPT MUST CONTAIN FindProxyForURL")
+    require(method==1 or not url and not script,"CLEAR PAC URL AND SCRIPT WHEN PROXY IS DISABLED")
+    if "method" in draft:g["method"]=GLib.Variant("i",method)
+    if "browserOnly" in draft:g["browser-only"]=GLib.Variant("b",browser)
+    if "pacUrl" in draft:
+        if url:g["pac-url"]=GLib.Variant("s",url)
+        else:g.pop("pac-url",None)
+    if "pacScript" in draft:
+        if script:g["pac-script"]=GLib.Variant("s",script)
+        else:g.pop("pac-script",None)
+    # libnm verifies the stored setting; PA never evaluates JS or fetches URL.
 
 def edit_dcb(settings,draft):
     before=dcb_summary(settings)
@@ -512,7 +545,7 @@ class Native:
         self.call(path,CONNECTION,"Delete",None,"()",20000)
 
 def execute(request, backend):
-    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password"},"INVALID REQUEST")
+    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","read-proxy"},"INVALID REQUEST")
     action=request["action"]
     paths=backend.paths()
     active=backend.active_paths()
@@ -558,12 +591,14 @@ def execute(request, backend):
         require(row["id"]==identifier,"NEW PROFILE READBACK UNKNOWN // REFRESH")
         return {"ok":True,"profile":row,"notice":notice}
     keys={"action","path","id","version","owner"}
-    require(set(request)==keys|({"draft"} if action=="edit" else {"device"} if action=="activate" else {"password"} if action=="password" else {"confirmed"}),"INVALID PROFILE REQUEST")
+    require(set(request)==keys|({"draft"} if action=="edit" else {"device"} if action=="activate" else {"password"} if action=="password" else set() if action=="read-proxy" else {"confirmed"}),"INVALID PROFILE REQUEST")
     path=request["path"]
     require(request["owner"]==backend.owner and path in paths,"PROFILE OWNER CHANGED // REFRESH")
     settings,version=backend.read(path,active)
     row=summarize(settings,version,path,path in active,backend.owner)
     require(row["id"]==request["id"] and str(version)==request["version"],"PROFILE CHANGED // REFRESH")
+    if action=="read-proxy":
+        return {"ok":True,"proxyDetails":proxy_details(settings,row),"notice":"PAC SOURCE LOADED LOCALLY"}
     if action=="password":
         variant=compile_password(settings,request["password"])
         backend.update(path,version,variant)
@@ -606,6 +641,7 @@ def execute(request, backend):
     zones=getattr(backend,"firewall_zones",lambda:[])() if isinstance(general,dict) and "zone" in general else []
     variant=compile_edit(settings,draft,vpn_ids,zones)
     expected_dcb=dcb_summary(settings) if "dcb" in draft else None
+    expected_proxy=proxy_raw_projection(settings) if "proxy" in draft else None
     backend.update(path,version,variant)
     current,new_version=backend.read(path,backend.active_paths())
     saved=summarize(current,new_version,path,path in backend.active_paths(),backend.owner)
@@ -616,7 +652,9 @@ def execute(request, backend):
             # Include implicitly reset dependent values and still-unmodified
             # known fields, not just the checkbox the operator clicked.
             require(saved["dcb"]==expected_dcb,"DCB READBACK DIFFERS // REFRESH")
-        elif key in {"general","link","proxy","ipv4Options","ipv6Options"}:
+        elif key=="proxy":
+            require(proxy_raw_projection(current)==expected_proxy,"PROXY READBACK DIFFERS // REFRESH")
+        elif key in {"general","link","ipv4Options","ipv6Options"}:
             actual=saved[key]
             for field,want in expected.items():
                 if key=="general" and field in {"confirmAllUsers","confirmVpn","confirmZone"}:continue
@@ -630,9 +668,17 @@ def execute(request, backend):
 
 def main():
     try:
-        line=sys.stdin.buffer.readline(MAX_FRAME+1)
-        require(len(line)<=MAX_FRAME and line.endswith(b"\n"),"INVALID REQUEST FRAME")
+        line=sys.stdin.buffer.readline(MAX_PAC_FRAME+1)
+        require(len(line)<=MAX_PAC_FRAME and line.endswith(b"\n"),"INVALID REQUEST FRAME")
         request=json.loads(line)
+        if len(line)>MAX_FRAME:
+            draft=request.get("draft") if isinstance(request,dict) and request.get("action")=="edit" else None
+            proxy=draft.get("proxy") if isinstance(draft,dict) else None
+            require(isinstance(proxy,dict) and "pacScript" in proxy and valid_pac_text(proxy["pacScript"]),"INVALID REQUEST FRAME")
+            # Strip the large field and prove every unrelated field still
+            # fits the ordinary request budget.
+            rest=dict(request,draft=dict(draft,proxy={k:v for k,v in proxy.items() if k!="pacScript"}))
+            require(len(json.dumps(rest,ensure_ascii=False,separators=(",",":")).encode("utf-8"))+1<=MAX_FRAME,"INVALID REQUEST FRAME")
         result=execute(request,Native())
     except Refused as e: result={"ok":False,"notice":str(e)}
     except (GLib.Error, ValueError, TypeError, KeyError, AttributeError):

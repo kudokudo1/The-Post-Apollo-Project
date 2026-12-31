@@ -8,5 +8,5 @@ ActionButton {
     labelPixelSize:9
     labelMinimumPixelSize:8
     contentPadding:3
-    accentColor:expanded?Colors.orange:Colors.cyan
+    accentColor:expanded?Colors.orange:Colors.blue
 }

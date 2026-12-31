@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import Quickshell
 import "widgets"
+import qs.components as Components
 ShellRoot{
     id:h
     property int stage:0;property int ticks:0;property int reads:0;property real memoryY:0;property real settingsY:0;property bool cold:Quickshell.env("PA_RAIL_COLD")==="1"
@@ -24,11 +25,15 @@ ShellRoot{
         if(h.cold){if(!h.check(prefs.state==="ready"&&prefs.document.folders.some(f=>f.name==="Lab"&&f.modeIds.includes("wireguard"))&&!prefs.document.folders.find(f=>f.id==="hardware").expanded,"cold exact persisted renamed/reordered layout"))return;console.info("NETWORK_FOLDER_RAIL_COLD_PASS");Qt.quit();return;}
         if(h.stage===0){const hw=get("networkFolder_hardware"),bt=get("networkMode_bluetooth");if(!hw||!bt)return;
             if(!h.check(memory.labelText==="Memory"&&settings.labelText==="Settings"&&hw.expanded&&get("networkFolder_virtual")?.expanded&&get("networkFolder_vpn")?.expanded&&h.centered(v,bar)&&h.y(memory)+memory.height<=h.y(v)&&h.y(settings)>=h.y(v)+v.height&&h.reads===0&&get("networkMode_hotspot")&&h.y(get("networkMode_wifi"))<h.y(get("networkMode_hotspot"))&&h.y(get("networkMode_hotspot"))<h.y(get("networkMode_ethernet")),"three open folders, centered left gutter and pinned controls"))return;
-            h.memoryY=h.y(memory);h.settingsY=h.y(settings);if(!h.check(h.click(hw),"actual hardware collapse pointer"))return;h.stage=1;return;}
-        if(h.stage===1){if(prefs.state==="saving")return;const hw=get("networkFolder_hardware");if(!h.check(!hw.expanded&&!get("networkMode_bluetooth")&&!get("networkMode_wifi")&&window.selectedMode==="wifi"&&h.reads===0,"explicit collapse hides only folder entries"))return;
+            if(!h.check(hw.foregroundColor===Components.Colors.orange&&hw.activeBorderColor===Components.Colors.orange&&hw.contentGlowColor===Components.Colors.orange,"actual expanded orange text/rim/hash"))return;
+            h.stage=100;hw.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/network-folder-open.png");h.stage=101;});return;}
+        if(h.stage===101){const hw=get("networkFolder_hardware");h.memoryY=h.y(memory);h.settingsY=h.y(settings);if(!h.check(h.click(hw),"actual hardware collapse pointer"))return;h.stage=1;return;}
+        if(h.stage===1){if(prefs.state==="saving")return;const hw=get("networkFolder_hardware");if(!hw||hw.expanded||get("networkMode_bluetooth")||get("networkMode_wifi"))return;if(!h.check(!hw.expanded&&!get("networkMode_bluetooth")&&!get("networkMode_wifi")&&window.selectedMode==="wifi"&&h.reads===0,"explicit collapse hides only folder entries "+JSON.stringify([window.selectedMode,h.reads])))return;
+            pointer.mouseMove(memory,memory.width/2,memory.height/2,0,Qt.NoButton,Qt.NoModifier);h.stage=102;return;}
+        if(h.stage===102){const hw=get("networkFolder_hardware");if(!h.check(hw.foregroundColor===Components.Colors.blue&&hw.activeBorderColor===Components.Colors.blue&&hw.contentGlowColor===Components.Colors.blue,"actual collapsed blue text/rim/hash"))return;hw.grabToImage(img=>img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/network-folder-closed.png"));
             pointer.mouseWheel(hw,hw.width/2,hw.height/2,Qt.NoButton,Qt.NoModifier,0,-120,0);h.stage=2;return;}
         if(h.stage===2){if(!h.check(v.contentY>0&&h.y(memory)===h.memoryY&&h.y(settings)===h.settingsY&&h.click(memory),"wheel scroll leaves both pinned rails invariant"))return;h.stage=3;return;}
-        if(h.stage===3){const rv=get("networkExtraTypeInventory"),rb=get("networkExtraScrollbar");if(!rv||!rb)return;if(!h.check(window.selectedMode==="last-used"&&h.reads===1&&h.centered(rv,rb)&&h.click(settings),"Memory exact recency dispatch and centered right gutter, Settings reachable"))return;h.stage=4;return;}
+        if(h.stage===3){const rv=get("networkExtraTypeInventory"),rb=get("networkExtraScrollbar");if(!rv||!rb||!h.centered(rv,rb))return;if(!h.check(window.selectedMode==="last-used"&&h.reads===1&&h.centered(rv,rb)&&h.click(settings),"Memory exact recency dispatch and centered right gutter, Settings reachable"))return;h.stage=4;return;}
         if(h.stage===4){const pane=get("networkRailSettings"),field=get("networkSettingsFolderName");if(!pane||!field)return;if(!h.check(window.settingsMode&&!get("networkExtraTypeInventory")&&h.reads===1,"internal settings panel only, no native network read"))return;reveal(field);h.stage=5;return;}
         if(h.stage===5){const field=get("networkSettingsFolderName");if(!h.check(click(field)&&field.activeFocus,"actual folder name input"))return;field.clear();field.insert(0,"Lab");reveal(get("networkSettingsAddFolder"));h.stage=6;return;}
         if(h.stage===6){if(!h.check(click(get("networkSettingsAddFolder")),"actual Add folder pointer"))return;h.stage=7;return;}

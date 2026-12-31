@@ -456,7 +456,7 @@ PanelWindow {
                             // The type glyph already paints itself; use one local RGB blur
                             // under it, never a second detached copy above the live artwork.
                             primaryGlowEnabled:false
-                            customLabelGlowSource:typeLabel
+                            labelGlowEnabled:false
                             selected:root.selectedMode===modelData.id
                             Column{
                                 anchors.centerIn:parent;spacing:0;width:typeMode.longVpn?parent.width-6:implicitWidth
@@ -475,11 +475,24 @@ PanelWindow {
                                         stateOpacity:typeMode.pressed?.65:typeMode.selected?1:typeMode.hovered?.9:.7
                                     }
                                 }
-                                GohuText{
-                                    id:typeLabel;objectName:"networkTypeLabel_"+typeMode.modelData.id
-                                    anchors.horizontalCenter:parent.horizontalCenter;width:typeMode.longVpn?parent.width:implicitWidth;height:typeMode.longVpn?contentHeight:13
-                                    wrapMode:typeMode.longVpn?Text.Wrap:Text.NoWrap;horizontalAlignment:Text.AlignHCenter
-                                    text:typeMode.labelText;font.pixelSize:10;color:typeMode.labelColor
+                                Item{
+                                    width:typeMode.longVpn?parent.width:typeLabel.implicitWidth
+                                    height:typeMode.longVpn?typeLabel.contentHeight:13
+                                    anchors.horizontalCenter:parent.horizontalCenter
+                                    GohuText{
+                                        id:typeLabel;objectName:"networkTypeLabel_"+typeMode.modelData.id
+                                        anchors.fill:parent;wrapMode:typeMode.longVpn?Text.Wrap:Text.NoWrap;horizontalAlignment:Text.AlignHCenter
+                                        text:typeMode.labelText;font.pixelSize:10;color:typeMode.labelColor
+                                    }
+                                    // Same single-source rule as the glyph. The live text
+                                    // owns the crisp face; this sibling contributes blur only.
+                                    ArtworkHashGlow{
+                                        objectName:"networkTypeLabelHash_"+typeMode.modelData.id
+                                        anchors.fill:typeLabel;safeSource:typeLabel;z:-1
+                                        requestedVisible:root.menuOpen&&typeLabel.visible&&!typeMode.pressed
+                                        radius:VisualLanguage.modeLabelGlowRadius;samples:VisualLanguage.modeLabelGlowSamples
+                                        opacity:typeMode.selected||typeMode.hovered?VisualLanguage.modeLabelGlowActiveOpacity:VisualLanguage.modeLabelGlowIdleOpacity
+                                    }
                                 }
                             }
                             Component{id:btGlyph;NetworkBluetoothGlyph{font.pixelSize:15;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;coreInk:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.blue;color:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.white}}
@@ -507,7 +520,7 @@ PanelWindow {
                         id:summary;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;spacing:4
                         NetworkHashText{
                             objectName:"networkModeHeading";width:parent.width;font.pixelSize:15;color:Colors.cyan
-                            text:root.currentLabel;elide:Text.ElideRight
+                            text:root.currentLabel;hyphenNotation:root.selectedMode==="wifi";elide:Text.ElideRight
                         }
                         NetworkHashText{
                             objectName:"networkModeStatus";literalValues:[root.networkSource.wifiObservedActive?ReadPolicy.safeObservedName(root.networkSource.wifiObservedActive.name,"UNKNOWN"):"",root.networkSource.ethernetObservedName??""].concat(root.bluetoothAdapters.map(a=>ReadPolicy.safeObservedName(a.name,"BLUETOOTH")));width:parent.width;font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText

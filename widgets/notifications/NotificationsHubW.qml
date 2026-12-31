@@ -9,6 +9,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.components
+import qs.services.camera
 import qs.services.notifications
 import "../../services/notifications/NotificationFacets.js" as NotificationFacets
 import "../../services/notifications/BrowserSiteIdentity.js" as BrowserSiteIdentity
@@ -1562,6 +1563,7 @@ PanelWindow {
     }
 
     function takeMeToApp(sourceId, source) {
+        if (ZoomNavigationBridge.requestDesktop(sourceId,"notification")) return;
         var desktopId = root.normalizedDesktopId(sourceId);
 
         if (desktopId === "") {
@@ -1575,6 +1577,7 @@ PanelWindow {
     }
 
     function bringAppHere(sourceId, source) {
+        if (ZoomNavigationBridge.requestDesktop(sourceId,"notification")) return;
         var desktopId = root.normalizedDesktopId(sourceId);
 
         if (desktopId === "") {

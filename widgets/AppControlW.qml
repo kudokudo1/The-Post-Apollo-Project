@@ -13,6 +13,7 @@ import "../services/kill/ProcessPurpose.js" as ProcessPurpose
 import "../services/files"
 import "../services/remote"
 import qs.services.favorites
+import qs.services.camera
 import "../services/favorites/FavoritesAppControlIdentityPolicy.js" as FavoriteIdentity
 import "../services/favorites/FavoritesAppControlRunIdentityPolicy.js" as FavoriteRunIdentity
 import "../services/favorites/FavoritesAppControlRecordPolicy.js" as FavoriteRecord
@@ -7037,6 +7038,10 @@ AppControlPanel {
             return;
         }
 
+        if (ZoomNavigationBridge.requestDesktop(appEntry.id,"launcher")) {
+            menuOpen = false;
+            return;
+        }
         console.log("AppControl: launching", appEntry.name);
 
         if (!launchApplicationWithTabProvider(appEntry))

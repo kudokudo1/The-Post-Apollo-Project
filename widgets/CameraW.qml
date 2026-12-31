@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.services.social
+import qs.services.camera
 import "FinanceChassisPolicy.js" as FinanceChassisPolicy
 import "CameraHuntMotion.js" as HuntMotion
 import "../components"
@@ -132,10 +133,12 @@ PanelWindow {
         SocialAccountDetailsStore.accountNamesFor(zoomIdentityId, "zoom")
     property string selectedZoomAccountId: ""
     property var zoomClientStatus: null
+    property string zoomSurface: "native" // native default, web explicit alternate
     property string zoomInternetState: "NOT_CHECKED"
     property string zoomServiceState: "NOT_CHECKED"
     property string zoomLastChecked: ""
     property bool zoomEnterQueued: false
+    property bool zoomNativeOpenQueued: false
     // Camera M4d: X/Instagram-style private browser guest in a measured bay.
     // Only a verified native actor/viewport enables the alpha + input hole.
     property bool zoomWebDocked: false
@@ -199,7 +202,7 @@ PanelWindow {
     property int zoomFollowRevision: 0
 
     function sendZoomFollowTarget() {
-        if (!zoomFollowProcess.running || !menuOpen || activeView !== "zoom")
+        if (!zoomFollowProcess.running || !menuOpen || activeView !== "zoom" || zoomSurface !== "web")
             return false;
         zoomFollowRevision++;
         zoomFollowProcess.write(JSON.stringify({
@@ -216,7 +219,7 @@ PanelWindow {
         var reply = null;
         try { reply = JSON.parse(String(raw || "")); } catch (e) {}
         if (!reply || reply.kind !== "zoom-web-follow"
-                || !menuOpen || activeView !== "zoom"
+                || !menuOpen || activeView !== "zoom" || zoomSurface !== "web"
                 || Number(reply.revision) !== zoomFollowRevision)
             return;
         const aligned = reply.aligned === true && reply.state === "ALIGNED";
@@ -235,7 +238,7 @@ PanelWindow {
     }
 
     function scheduleZoomWebRealign() {
-        if (!menuOpen || activeView !== "zoom")
+        if (!menuOpen || activeView !== "zoom" || zoomSurface !== "web")
             return;
         // Camera remains the geometry leader, just as Social is before
         // its browser's initial dock. The physical Sway actor follows the
@@ -265,13 +268,16 @@ PanelWindow {
                 "--width", String(zoomActorWidth), "--height", String(zoomActorHeight)];
     }
     function enterZoomWeb() {
-        if (!menuOpen || activeView !== "zoom" || zoomWebBusy)
+        if (!menuOpen || activeView !== "zoom" || zoomSurface !== "web" || zoomWebBusy)
             return false;
         if (zoomFollowProcess.running) {
             zoomWebDocked = false;
             zoomWebFollowTargetDebounce.restart();
             return true;
         }
+        // The explicit entry already uses the latest geometry. Cancel a
+        // queued pre-entry alignment so it cannot launch a duplicate helper.
+        zoomWebRealign.stop();
         zoomWebDocked = false;
         zoomWebVisualHeld = false;
         zoomWebRectDelta = null;
@@ -294,7 +300,7 @@ PanelWindow {
         var reply = null;
         try { reply = JSON.parse(String(raw || "")); }
         catch (e) {}
-        if (!menuOpen || activeView !== "zoom") {
+        if (!menuOpen || activeView !== "zoom" || zoomSurface !== "web") {
             hideZoomWeb();
             return;
         }
@@ -510,19 +516,29 @@ PanelWindow {
         if (!menuOpen) {
             zoomInstallChoice = "";
             zoomEnterQueued = false;
-            if (activeView === "zoom")
+            zoomNativeOpenQueued = false;
+            if (activeView === "zoom" && (zoomSurface==="web" || zoomWebBusy || zoomWebVisualHeld || zoomFollowProcess.running))
                 hideZoomWeb();
             return;
         }
         if (activeView === "zoom") {
-            // Reopening the Camera on Zoom also restores the native experience.
-            openZoomMode();
+            // Reopen the last explicitly chosen surface; default is native.
+            if (zoomSurface === "web") openZoomWebMode();
+            else openZoomMode();
         } else if (statusReport === null && !busy) {
             run("status", ["status"]);
         }
     }
 
     onBusyChanged: {
+        if (!busy && zoomNativeOpenQueued) {
+            zoomNativeOpenQueued = false;
+            Qt.callLater(function() {
+                if (camera.menuOpen && !camera.busy)
+                    camera.openZoomDirectly();
+            });
+            return;
+        }
         if (!busy && zoomEnterQueued && menuOpen && activeView === "zoom") {
             zoomEnterQueued = false;
             Qt.callLater(function() {
@@ -1451,12 +1467,42 @@ PanelWindow {
         return true;
     }
 
+    Connections {
+        target: ZoomNavigationBridge
+        function onActivationRequested(surface,source) {
+            camera.openZoomFromNavigation(surface);
+        }
+    }
+
     function openZoomMode() {
+        // User's native default. The actual provider GUI owns meetings.
         activeView = "zoom";
         zoomInstallChoice = "";
-        // Zoom Web App is the PRIMARY app surface, as with Social X/Instagram.
-        // It owns its login/calls. Native Zoom is an optional fallback below.
-        enterZoomWeb();
+        return openZoomDirectly();
+    }
+    function openZoomWebMode() {
+        zoomNativeOpenQueued = false;
+        zoomSurface = "web";
+        activeView = "zoom";
+        zoomInstallChoice = "";
+        // Geometry settles with the mode change. One scheduled entry uses
+        // the latest viewport; subsequent realignment reuses the actor.
+        zoomWebRealign.restart();
+        return true;
+    }
+    function openZoomFromNavigation(surface) {
+        if (nativeRegionSelecting || !["native","web"].includes(surface))
+            return false;
+        if (!menuOpen) {
+            zoomSurface = surface;
+            activeView = "zoom";
+            menuOpen = true; // exactly one existing on-open route
+            return true;
+        }
+        if (surface === "web" && activeView === "zoom" && zoomSurface === "web"
+                && (zoomWebDocked || zoomWebBusy || zoomFollowProcess.running))
+            return true;
+        return surface === "web" ? openZoomWebMode() : openZoomMode();
     }
 
     function prepareZoomInstall(choice) {
@@ -1498,8 +1544,25 @@ PanelWindow {
     }
 
     function openZoomDirectly() {
-        if (busy || !zoomClientStatus || !zoomClientStatus.available)
+        if (zoomSurface === "web") {
+            zoomSurface = "native";
+            zoomWebRealign.stop();
+            if (zoomWebVisualHeld || zoomWebDocked || zoomWebBusy || zoomFollowProcess.running)
+                hideZoomWeb();
+        }
+        if (busy) {
+            // One explicit launch intent may wait for a passive check.
+            // Never join it to an install, capture, or other write.
+            if (["status","zoomStatus","zoomConnectivity","zoomLaunchCheck"].includes(pendingAction)) {
+                zoomNativeOpenQueued = true;
+                zoomLaunchMessage = "ZOOM // OPEN REQUEST QUEUED AFTER STATUS CHECK";
+                return true;
+            }
+            feedback = "ZOOM // CAMERA BUSY // RETRY OPEN";
             return false;
+        }
+        // The backend discovers the installed client at the moment of the
+        // request. Right click works even before the Zoom page/status loads.
         zoomLaunchState = "CHECKING";
         zoomLaunchMessage = "ZOOM // OPEN OR FOCUS REQUESTED";
         return run("zoomActivate", ["zoom-activate"]);
@@ -1601,11 +1664,12 @@ PanelWindow {
                         ? "INSTALL STATUS UNCERTAIN // RECHECK BEFORE RETRYING"
                         : "INSTALL FAILED // " + error;
             }
-            if (action === "zoomOpen"
+            if ((action === "zoomOpen" || action === "zoomActivate")
                     && payload && payload.error === "ZOOM_CLIENT_NOT_INSTALLED") {
                 zoomClientStatus = {available: false, client: "none"};
                 zoomSetupVisible = true;
-                feedback = "ZOOM // CLIENT NOT INSTALLED // SEE SETUP OPTIONS";
+                zoomLaunchMessage = "ZOOM // CLIENT NOT INSTALLED // SEE SETUP OPTIONS";
+                feedback = zoomLaunchMessage;
                 return;
             }
             feedback = action === "trashBatchNow"
@@ -1683,6 +1747,10 @@ PanelWindow {
             feedback = "ZOOM // START COMMAND ACCEPTED // CHECKING WINDOW";
             zoomLaunchCheckTimer.restart();
         } else if (action === "zoomActivate") {
+            if (payload.client === "native" || payload.client === "flatpak") {
+                zoomClientStatus = {available:true,client:payload.client,installation:payload.installation || "none"};
+                zoomSetupVisible = false;
+            }
             if (payload.activation === "WINDOW_FOCUSED") {
                 zoomLaunchState = "VISIBLE";
                 zoomLaunchMessage = "ZOOM // EXISTING WINDOW FOCUSED";
@@ -1947,7 +2015,7 @@ PanelWindow {
         interval: 240
         repeat: false
         onTriggered: {
-            if (camera.menuOpen && camera.activeView === "zoom") {
+            if (camera.menuOpen && camera.activeView === "zoom" && camera.zoomSurface === "web") {
                 if (camera.zoomWebBusy)
                     zoomWebRealign.restart();
                 else
@@ -1972,7 +2040,7 @@ PanelWindow {
                     camera.zoomWebNeedsRealign = false;
                     camera.zoomWebState = retry ? "REALIGNING_WEB_APP"
                                                : "WEB_HOST_PROCESS_UNVERIFIED";
-                    if (retry && camera.menuOpen && camera.activeView === "zoom")
+                    if (retry && camera.menuOpen && camera.activeView === "zoom" && camera.zoomSurface === "web")
                         zoomWebRealign.restart();
                 }
             });
@@ -2090,7 +2158,7 @@ PanelWindow {
         glowColor: Colors.magenta
         managed: true
         widgetName: "CAMERA"
-        widgetHeading: (camera.activeView === "zoom" ? "CAMERA // ZOOM WEB"
+        widgetHeading: (camera.activeView === "zoom" ? "CAMERA // ZOOM " + (camera.zoomSurface === "web" ? "WEB" : "APP")
                         : "CAMERA // CAPTURE + LIBRARY")
                        + " [" + camera.chassisLevel.toUpperCase() + "]"
         managedHeadingColor: Colors.magenta
@@ -2139,7 +2207,7 @@ PanelWindow {
                         if (camera.zoomWebDocked)
                             camera.hideZoomWeb();
                         camera.zoomSetupVisible = !camera.zoomSetupVisible;
-                        if (!camera.zoomSetupVisible && camera.activeView === "zoom")
+                        if (!camera.zoomSetupVisible && camera.activeView === "zoom" && camera.zoomSurface === "web")
                             camera.enterZoomWeb();
                     }
                 }
@@ -2243,8 +2311,9 @@ PanelWindow {
                         color: Colors.yellow
                         font.pixelSize: 11
                         wrapMode: Text.WordWrap
-                        text: "ZOOM WEB // " + camera.zoomWebState
+                        text: camera.zoomSurface === "web" ? "ZOOM WEB // " + camera.zoomWebState
                               + " // Login and Join/New Meeting live in the hosted browser view when docked."
+                              : "ZOOM APP // LEFT CLICK NATIVE • RIGHT CLICK WEB"
                     }
                     GohuText {
                         width: parent.width
@@ -2267,7 +2336,7 @@ PanelWindow {
                         labelPixelSize: 11
                         accentColor: Colors.magenta
                         available: !camera.zoomWebBusy
-                        onLeftClicked: camera.enterZoomWeb()
+                        onLeftClicked: camera.openZoomWebMode()
                     }
                     Row {
                         id: zoomHeaderRow
@@ -2349,8 +2418,8 @@ PanelWindow {
                         label: "OPEN / FOCUS ZOOM APP"
                         labelPixelSize: 14
                         accentColor: Colors.magenta
-                        available: !camera.busy && camera.zoomClientStatus !== null
-                                   && camera.zoomClientStatus.available
+                        available: !camera.busy && (camera.zoomClientStatus === null
+                                   || camera.zoomClientStatus.available)
                         onLeftClicked: camera.openZoomDirectly()
                     }
                     GohuText {
@@ -2745,9 +2814,12 @@ PanelWindow {
                         {id: "zoom", label: "ZOOM"}
                     ]
                     ActionButton {
+                        objectName: "cameraMode_" + modelData.id
                         width: (cameraModes.width - 2 * cameraModes.spacing) / 3
                         height: 34
                         label: modelData.label
+                        Accessible.description: modelData.id === "zoom" ? "Left click opens the installed Zoom app; right click opens Zoom web." : ""
+                        onRightClicked: if (modelData.id === "zoom") camera.openZoomWebMode();
                         labelPixelSize: 12
                         accentColor: Colors.white
                         selected: camera.activeView === modelData.id
@@ -2756,8 +2828,9 @@ PanelWindow {
                         selectedBorderColor: Colors.magenta
                         onLeftClicked: {
                             if (modelData.id !== "zoom") {
+                                camera.zoomNativeOpenQueued = false;
                                 camera.zoomInstallChoice = "";
-                                if (camera.activeView === "zoom")
+                                if (camera.activeView === "zoom" && (camera.zoomSurface==="web" || camera.zoomWebBusy || camera.zoomWebVisualHeld || zoomFollowProcess.running))
                                     camera.hideZoomWeb();
                             }
                             if (modelData.id === "gallery")

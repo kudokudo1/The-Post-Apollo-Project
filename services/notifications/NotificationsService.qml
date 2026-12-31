@@ -9,6 +9,7 @@ import Quickshell.Io
 import Quickshell.Services.Notifications
 import "." as NotificationsBackend
 import "BrowserSiteIdentity.js" as BrowserSiteIdentity
+import "../camera/ZoomIdentityPolicy.js" as ZoomIdentity
 import "NotificationNativeIcon.js" as NativeIcon
 import "NotificationGroupMedia.js" as GroupMedia
 import "NotificationAttachmentPreview.js" as AttachmentPreview
@@ -2116,7 +2117,10 @@ Singleton {
         const index = indexOfNotification(notifications, id);
         if (index < 0)
             return null;
-        return ApolloNotificationRoute.routeFor(notifications.get(index));
+        const entry=notifications.get(index);
+        const zoomSurface=ZoomIdentity.notificationSurface(entry,BrowserSiteIdentity);
+        if (zoomSurface) return {widget:"camera",view:"zoom",surface:zoomSurface};
+        return ApolloNotificationRoute.routeFor(entry);
     }
 
     function hasApolloDestination(eventId) {

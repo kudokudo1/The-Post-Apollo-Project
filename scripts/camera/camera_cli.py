@@ -1326,15 +1326,19 @@ def zoom_activate_client():
     A background Flatpak process by itself must not prevent the user from
     attempting to open Zoom's actual GUI. No call or login is invented.
     """
-    if not zoom_client_command():
+    command = zoom_client_command()
+    if not command:
         return {"ok": False, "kind": "zoom-activate",
                 "error": "ZOOM_CLIENT_NOT_INSTALLED"}
+    installed = {"client": "native" if len(command) == 1 else "flatpak",
+                 "installation": command[2].lstrip("-") if len(command) == 4 else "none"}
     if _zoom_native_focus():
         return {"ok": True, "kind": "zoom-activate",
                 "activation": "WINDOW_FOCUSED", "windowVerified": True,
-                "authentication": "UNKNOWN"}
+                "authentication": "UNKNOWN", **installed}
     result = zoom_client_open()
     result["kind"] = "zoom-activate"
+    result.update(installed)
     if result["ok"]:
         result["activation"] = "LAUNCH_REQUESTED_WINDOW_UNVERIFIED"
         result["windowVerified"] = False

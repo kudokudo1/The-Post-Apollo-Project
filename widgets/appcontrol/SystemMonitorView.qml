@@ -736,6 +736,111 @@ required property var controller
                     }
                 }
 
+                // Independent filesystem allocation pool, not the capacity
+                // or physical I/O meter above. In the Root Filesystem overview
+                // each mounted Btrfs volume is explicitly identified by mount.
+                Flickable {
+                    id: metadataViewport
+                    objectName: "systemFilesystemMetadata"
+                    visible: systemMonitorBody.categoryName === "STORAGE"
+                    width: parent.width - 10
+                    height: visible ? Math.min(metadataContent.implicitHeight,
+                        systemMonitorBody.pinnedInstrument ? 116 : metadataContent.implicitHeight) : 0
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    contentWidth: width
+                    contentHeight: metadataContent.implicitHeight
+                    interactive: contentHeight > height
+                    clip: interactive
+                    boundsBehavior: Flickable.StopAtBounds
+                    onVisibleChanged: if (!visible) contentY = 0
+                    readonly property var volumes: Array.isArray(systemMonitorBody.safeComponent.filesystemMetadata)
+                        ? systemMonitorBody.safeComponent.filesystemMetadata : []
+                    Column {
+                        id: metadataContent
+                        width: metadataViewport.width
+                        spacing: 4
+                    SystemSlashText {
+                        width: parent.width
+                        visible: metadataViewport.volumes.length === 0
+                        plainValue: "FILESYSTEM METADATA // NOT REPORTED FOR THIS VOLUME"
+                        font.pixelSize: 9
+                        color: Colors.white
+                        wrapMode: Text.Wrap
+                    }
+                    Repeater {
+                        model: metadataViewport.visible ? metadataViewport.volumes : []
+                        delegate: Column {
+                            required property var modelData
+                            width: parent.width
+                            spacing: 2
+                            readonly property bool available: modelData.state === "available"
+                                && Number.isFinite(modelData.usedBytes) && Number.isFinite(modelData.allocatedBytes)
+                                && modelData.allocatedBytes > 0 && modelData.usedBytes >= 0
+                                && modelData.usedBytes <= modelData.allocatedBytes
+                            readonly property real fraction: available ? modelData.usedBytes / modelData.allocatedBytes : 0
+                            readonly property color metadataInk: !available ? Colors.white
+                                : fraction >= 0.95 ? Colors.red : fraction >= 0.85 ? Colors.orange : Colors.resourceColor("STORAGE")
+                            function bytes(value) {
+                                if (!Number.isFinite(value) || value < 0) return "UNAVAILABLE"
+                                const units = ["B","KiB","MiB","GiB","TiB"]
+                                let i = 0
+                                while (i < units.length - 1 && value >= 1024) { value /= 1024; i++ }
+                                return value.toFixed(i === 0 || Number.isInteger(value) ? 0 : 2) + " " + units[i]
+                            }
+                            SystemSlashText {
+                                objectName: "systemFilesystemMetadataHeading"
+                                width: parent.width
+                                plainValue: "FILESYSTEM METADATA // BTRFS " + String(parent.modelData.mount || "")
+                                color: parent.metadataInk
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+                            Row {
+                                width: parent.width
+                                spacing: 6
+                                SystemSlashText {
+                                    objectName: "systemFilesystemMetadataValue"
+                                    width: parent.width - metadataPercentage.width - parent.spacing
+                                    plainValue: parent.parent.available
+                                        ? parent.parent.bytes(parent.parent.modelData.usedBytes) + " / "
+                                            + parent.parent.bytes(parent.parent.modelData.allocatedBytes) + " USED"
+                                        : "UNAVAILABLE"
+                                    color: parent.parent.metadataInk
+                                    font.pixelSize: 10
+                                    fontSizeMode: Text.HorizontalFit
+                                    minimumPixelSize: 8
+                                }
+                                SystemSlashText {
+                                    id: metadataPercentage
+                                    plainValue: parent.parent.available ? (parent.parent.fraction * 100).toFixed(2) + "%" : ""
+                                    color: parent.parent.metadataInk
+                                    font.pixelSize: 10
+                                }
+                            }
+                            WeatherDataMeter {
+                                objectName: "systemFilesystemMetadataBar"
+                                fillObjectName: "systemFilesystemMetadataFill"
+                                visible: parent.available
+                                width: parent.width
+                                height: 12
+                                fraction: parent.fraction
+                                fillColor: parent.metadataInk
+                                borderColor: parent.metadataInk
+                                glowColor: parent.metadataInk
+                            }
+                            SystemSlashText {
+                                objectName: "systemFilesystemUnallocated"
+                                width: parent.width
+                                plainValue: "DEVICE UNALLOCATED // " + parent.bytes(parent.modelData.unallocatedBytes)
+                                color: Colors.white
+                                font.pixelSize: 9
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                    }
+                    }
+                }
+
                 Row {
                     // CPU++ identity rail already presents the role and icon.
                     visible: !systemMonitorBody.pinnedInstrument

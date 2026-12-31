@@ -56,3 +56,16 @@ function preset(area, footprint, horizontal, vertical) {
         y: Math.round(area.y + (area.height - footprint.height) * vertical)
     });
 }
+
+// Anchor a top-docked widget to its actual launcher center. Coordinates
+ // use the existing layer-space top margin (zero immediately below the
+ // compositor's dock reservation); the face supplies only its horizontal
+ // output-local coordinate. No cross-output or invalid face is guessed.
+function topDockOrigin(area,footprint,face,sameOutput,fallbackInset=12) {
+    if (!validRect(area) || !footprint) return {ok:false,reason:"invalid-geometry"};
+    var valid=sameOutput===true&&validRect(face)&&face.x<area.x+area.width&&face.x+face.width>area.x;
+    var center=valid?(Math.max(area.x,face.x)+Math.min(area.x+area.width,face.x+face.width))/2:0;
+    var x=valid?Math.round(center-footprint.width/2)
+        :area.x+area.width-footprint.width-(validNumber(fallbackInset)?Math.max(0,fallbackInset):12);
+    return resolve(area,footprint,{x:x,y:area.y});
+}

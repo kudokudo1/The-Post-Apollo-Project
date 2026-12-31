@@ -347,8 +347,10 @@ assert network.count("color: networkDock.sampledGlowColor") == 6
 assert network.count("radius: networkDock.contentGlowRadius") == 6
 assert network.count("samples: networkDock.contentGlowSamples") == 6
 assert "opacity: networkDock.contentGlowOpacity" not in network
-require(network, "root.networkGlowColor.a * networkDock.contentGlowOpacity", "shadow-only alpha")
+require(network, "networkDock.contentGlowColor.a * networkDock.contentGlowOpacity", "shadow-only alpha")
 require(network, "layer.effect: DropShadow", "Qt-managed historical icon layer")
+assert network.count("layer.enabled: networkDock.sourceLocalGlowAvailable") == 7
+require(COMPONENT, "GraphicsInfo.api !== GraphicsInfo.Software", "software source remains visible")
 assert "source: networkIconRow" not in network
 assert "anchors.fill: networkIconRow" not in network
 for target in ("networkOpen", "networkText", "networkClose", "networkSignalText", "networkSpeedText"):

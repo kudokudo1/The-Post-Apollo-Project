@@ -662,6 +662,11 @@ PanelWindow {
         bottom: 3
     }
 
+    // Shared top dock reservation; layer-shell consumers use this once.
+    readonly property real topDockReservation: backingWindowVisible && anchors.top && !anchors.bottom
+        && exclusionMode !== ExclusionMode.Ignore
+        ? Math.max(0, margins.top + (exclusionMode === ExclusionMode.Auto ? height : exclusiveZone)) : 0
+
     // ===== BAR ==================================================
 
     WlrLayershell.layer: WlrLayer.Bottom
@@ -1806,6 +1811,9 @@ PanelWindow {
                 TesseractBackend.SpatialWidgetRegistration {registry:sharedWidgetRegistry;owner:sharedNetworkWindow;widgetId:"network";displayName:"NETWORK"}
                 screen:shellRoot.screen
                 networkSource:sharedNetworkDock
+                launcherOutput:shellRoot.screen
+                launcherFace:shellRoot.widgetLauncherFace(sharedNetworkDock,shellRoot,false)
+                dockTopReservation:shellRoot.topDockReservation
             }
         }
 
@@ -2212,11 +2220,7 @@ PanelWindow {
         deckWindow: sharedMediaDock.systemMonitorDeck
         mixerWindow: sharedVolumeDock.mixerWindow
         dockScreen: shellRoot.backingWindowVisible ? shellRoot.screen : null
-        dockTopReservation: shellRoot.backingWindowVisible
-            && shellRoot.anchors.top && !shellRoot.anchors.bottom
-            && shellRoot.exclusionMode !== ExclusionMode.Ignore
-            ? Math.max(0, shellRoot.margins.top + (shellRoot.exclusionMode === ExclusionMode.Auto
-                ? shellRoot.height : shellRoot.exclusiveZone)) : 0
+        dockTopReservation: shellRoot.topDockReservation
         deckLauncherFace: sharedMediaDock.visible
             ? Qt.rect(shellRoot.margins.left + leftModules.x + sharedMediaDock.x,
                 shellRoot.margins.top + leftModules.y + sharedMediaDock.y,

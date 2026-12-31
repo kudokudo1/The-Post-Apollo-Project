@@ -14,6 +14,16 @@ on:
       - 'tests/components/test_soul_new_canvas_paper_history_qt.py'
       - 'widgets/SoulCanvasDraftPreview.qml'
       - 'tests/fixtures/SoulCanvasNewDefaultsNative.qml'
+      - 'tests/fixtures/SoulCancelRedNative.qml'
+      - 'tests/components/test_soul_red_cancel.cjs'
+      - 'widgets/SoulCancelButton.qml'
+      - 'widgets/Soul*Dialog.qml'
+      - 'widgets/SoulToolGroupPane.qml'
+      - 'widgets/SoulPaneFourModeOne.qml'
+      - 'widgets/SoulPaneSixModeOne.qml'
+      - 'widgets/SoulShortcutEditor.qml'
+      - 'widgets/SoulInlineTextEditor.qml'
+      - 'widgets/SoulDesktopEyedropper.qml'
       - '.github/workflows/soul-new-canvas-defaults-native.yml'
 permissions:
   contents: read
@@ -43,6 +53,7 @@ jobs:
           dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow python3-gobject gtk3 wl-clipboard git nodejs
       - uses: actions/checkout@v4
       - run: node --test tests/components/test_soul_new_canvas_preference_policy.cjs
+      - run: node tests/components/test_soul_red_cancel.cjs
       - name: Actual successful New, cancel, closed process restore and corrupt refusal
         shell: bash
         run: |
@@ -90,3 +101,8 @@ jobs:
           cp "$preference" "$work/corrupt-before"
           run_phase corrupt
           python3 -c 'from pathlib import Path; import sys; assert Path(sys.argv[1]).read_bytes() == Path(sys.argv[2]).read_bytes()' "$preference" "$work/corrupt-before"
+
+          cp tests/fixtures/SoulCancelRedNative.qml "$fixture"
+          mkdir -p "$work/cancel-data" "$work/cancel-config" "$work/cancel-cache"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/cancel-data" XDG_CONFIG_HOME="$work/cancel-config" XDG_CACHE_HOME="$work/cancel-cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log-cancel"
+          grep -q SOUL_CANCEL_RED_NATIVE_PASS "$work/log-cancel"

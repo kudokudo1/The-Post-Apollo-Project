@@ -32,12 +32,13 @@ Column{
         function onPickingChanged(){if(!session.picking){settle.stop();root.pendingResult=null;}}
     }
     GohuText{width:parent.width;height:16;font.pixelSize:9;color:Colors.white;elide:Text.ElideRight;text:"Canvas click · artwork RGBA"}
-    ModeButton{
-        objectName:"soulDesktopEyedropperPick";width:parent.width;height:24;textOnly:true;bordered:true
-        labelText:session.picking?(width<100?"STOP":"CANCEL PICK"):(width<100?"PICK":"PICK DESKTOP COLOR");labelFontSize:9
-        interactive:session.picking||session.available;opacity:interactive?1:.45;selected:session.picking
+    SoulCancelButton{
+        objectName:"soulDesktopEyedropperPick";width:parent.width;height:24
+        cancelActive:session.picking
+        label:session.picking?(width<100?"STOP":"CANCEL PICK"):(width<100?"PICK":"PICK DESKTOP COLOR");labelPixelSize:9
+        available:session.picking||session.available;opacity:available?1:.45
         Accessible.name:session.picking?"Cancel desktop color pick":"Pick one desktop RGB pixel"
-        activeFocusOnTab:interactive&&visible;keyboardActive:activeFocus;keyboardSelected:activeFocus
+        activeFocusOnTab:interactive&&visible;keyboardSelected:activeFocus
         function activate(){if(session.picking)session.cancel();else session.start();}
         onTriggered:activate()
         Keys.onReturnPressed:activate();Keys.onSpacePressed:activate()

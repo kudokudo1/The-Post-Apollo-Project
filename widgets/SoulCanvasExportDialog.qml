@@ -46,7 +46,7 @@ Item{
             ModeButton{objectName:"soulExportTrueAlpha";width:parent.width;height:30;textOnly:true;labelText:"Artwork only (alpha)";labelFontSize:11;interactive:!root.exporter.busy&&root.format!=="jpeg";opacity:root.format==="jpeg"?.45:1;onTriggered:root.exporter.start(root.format,"alpha",root.canvas)}
             GohuText{width:parent.width;color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap;text:"Artwork only. No paper or visible guide; actual transparent pixels."}
             GohuText{objectName:"soulExportNotice";width:parent.width;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap;text:root.printCanvas?root.archive?.notice??root.exporter.notice:root.exporter.notice}
-            ModeButton{objectName:"soulExportCancel";width:parent.width;height:24;textOnly:true;labelText:"CANCEL EXPORT";visible:root.exporter.canCancel;onTriggered:root.exporter.cancel()}
+            SoulCancelButton{objectName:"soulExportCancel";width:parent.width;height:24;label:"CANCEL EXPORT";visible:root.exporter.canCancel;onTriggered:root.exporter.cancel()}
             GohuText{width:parent.width;color:Colors.rose;font.pixelSize:9;wrapMode:Text.Wrap;text:"New local file only. Up to 16,777,216 pixels, 8192 px per side; preserves native Canvas document."}
         }
     }

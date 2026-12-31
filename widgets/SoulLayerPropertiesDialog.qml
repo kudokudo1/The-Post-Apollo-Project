@@ -149,7 +149,7 @@ Controls.Popup{
         Row{
             width:parent.width;height:24;spacing:3
             ModeButton{objectName:"soulLayerPropertiesApply";width:(parent.width-3)/2;height:24;textOnly:true;labelText:"APPLY";enabled:panel.editable;onTriggered:panel.apply()}
-            ModeButton{objectName:"soulLayerPropertiesCancel";width:(parent.width-3)/2;height:24;textOnly:true;labelText:"CANCEL";onTriggered:panel.close()}
+            SoulCancelButton{objectName:"soulLayerPropertiesCancel";width:(parent.width-3)/2;height:24;label:"CANCEL";onTriggered:panel.close()}
         }
     }
 }

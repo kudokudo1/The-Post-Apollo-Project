@@ -563,7 +563,7 @@ Item{
             GohuText{text:root.deleteCandidate?.kind==="folder"?"Delete folder and "+root.deleteCandidate.layerCount+" layers, "+root.deleteCandidate.folderCount+" nested folders?\nUndo available this session":"Undo available this session";color:Colors.white;font.pixelSize:9;width:parent.width;height:root.deleteCandidate?.kind==="folder"?44:18;wrapMode:Text.Wrap}
             Row{width:parent.width;spacing:3
                 ModeButton{objectName:"soulConfirmDeleteLayer";width:(parent.width-3)/2;height:22;textOnly:true;labelText:"DELETE";onTriggered:root.confirmDelete()}
-                ModeButton{objectName:"soulCancelDeleteLayer";width:(parent.width-3)/2;height:22;textOnly:true;labelText:"CANCEL";onTriggered:{deleteDialog.close();root.deleteCandidate=null;}}
+                SoulCancelButton{objectName:"soulCancelDeleteLayer";width:(parent.width-3)/2;height:22;label:"CANCEL";onTriggered:{deleteDialog.close();root.deleteCandidate=null;}}
             }
         }
     }

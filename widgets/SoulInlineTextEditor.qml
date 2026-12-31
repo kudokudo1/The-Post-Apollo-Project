@@ -32,7 +32,7 @@ Item{
     Row{
         anchors.top:parent.bottom;anchors.right:parent.right;spacing:2;height:22
         ModeButton{objectName:"soulInlineTextApply";width:32;height:parent.height;textOnly:true;bordered:true;labelText:"OK";interactive:!!root.fields.text.trim();onTriggered:root.commitRequested()}
-        ModeButton{objectName:"soulInlineTextCancel";width:24;height:parent.height;textOnly:true;bordered:true;labelText:"X";onTriggered:root.cancelRequested()}
+        SoulCancelButton{objectName:"soulInlineTextCancel";width:24;height:parent.height;label:"X";onTriggered:root.cancelRequested()}
     }
     Component.onCompleted:Qt.callLater(()=>{editor.forceActiveFocus();editor.cursorPosition=editor.text.length;})
 }

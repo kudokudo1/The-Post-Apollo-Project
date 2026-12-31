@@ -80,13 +80,13 @@ scope.setProperty("sessionEnabled",False);QTest.qWait(60)
 assert image==window.grabWindow()
 scope.setProperty("sessionEnabled",True);QTest.qWait(60)
 heading=fragment("LOCAL FREE API")
-back=fragment("BACK TO STOCKS")
+back=menu_item.findChild(QObject,"marketQuotaBackButton");assert back is not None
 warning=fragment("LOCAL SQLITE RESERVATIONS")
 refresh=fragment("REFRESH LOCAL STATUS")
 status=fragment("SYNTHETIC LOCAL STATUS")
 drag(loc(heading,left=True),loc(status,right=True))
 selected=scope.property("selectedText")
-assert "LOCAL FREE API" in selected and "\nBACK TO STOCKS\n" in selected and "\nREFRESH LOCAL STATUS\n" in selected and "SYNTHETIC LOCAL STATUS" in selected,repr(selected)
+assert "LOCAL FREE API" in selected and "\nREFRESH LOCAL STATUS\n" in selected and "SYNTHETIC LOCAL STATUS" in selected,repr(selected)
 assert owner.property("refreshCalls")==0 and window.property("closes")==0
 key(Qt.Key.Key_C,Qt.KeyboardModifier.ControlModifier)
 assert app.clipboard().text()==selected
@@ -96,10 +96,8 @@ key(Qt.Key.Key_Escape)
 drag(loc(refresh,left=True),loc(status,right=True))
 assert owner.property("refreshCalls")==0
 click(loc(refresh));assert owner.property("refreshCalls")==1
-# Back label drag is local-copy and must not exit.
-drag(loc(back,left=True),loc(warning,right=True))
-assert window.property("closes")==0
-key(Qt.Key.Key_Escape)
+# Back is now an icon-only navigation control, not report text.
+assert "BACK TO STOCKS" not in selected
 # Preserve exact public static handoff and unchanged clipboard.
 exact(heading,len("LOCAL FREE API"))
 assert scope.property("selectionDraftEligible") and scope.property("selectedText")=="LOCAL FREE API"
@@ -113,7 +111,7 @@ assert window.property("cherryCalls")==1 and window.property("selected")=="LOCAL
 # unknown/unrendered values. Mixed owner data disables handoffs.
 click(loc(heading));key(Qt.Key.Key_A,Qt.KeyboardModifier.ControlModifier)
 all_text=scope.property("selectedText")
-ordered=("LOCAL FREE API","BACK TO STOCKS","LOCAL SQLITE RESERVATIONS","REFRESH LOCAL STATUS","SYNTHETIC LOCAL STATUS","UTC DAY","EODHD","LOCAL RESERVED 2 / 20","LOCAL UNRESERVED 18","ALPHA VANTAGE","LOCAL RESERVED 1 / 25","LOCAL UNRESERVED 24","ZERO LOCAL RESERVED","MISSING, BUSY","TWO LOCAL PRICE READERS")
+ordered=("LOCAL FREE API","LOCAL SQLITE RESERVATIONS","REFRESH LOCAL STATUS","SYNTHETIC LOCAL STATUS","UTC DAY","EODHD","LOCAL RESERVED 2 / 20","LOCAL UNRESERVED 18","ALPHA VANTAGE","LOCAL RESERVED 1 / 25","LOCAL UNRESERVED 24","ZERO LOCAL RESERVED","MISSING, BUSY","TWO LOCAL PRICE READERS")
 offset=-1
 for value in ordered:
     found=all_text.find(value,offset+1);assert found>offset,(value,all_text);offset=found
@@ -158,5 +156,5 @@ assert scope.property("selectedText")
 menu_item.setProperty("active",False);QTest.qWait(50)
 assert not scope.property("selectedText") and not scope.property("active")
 menu_item.setProperty("active",True);QTest.qWait(50)
-click(loc(back));assert window.property("closes")==1
+click(window.pointFor(back));assert window.property("closes")==1
 print("PASS: actual Finance quota whole-document drag/copy, responsive card order, public-only draft paths, explicit Back/Refresh, wheel/reflow and stale owner invalidation")

@@ -38,7 +38,7 @@ Item {
         color: Colors.cyan
         elide: Text.ElideRight
     }
-    ActionButton {
+    BackDaggerButton {
         id: backButton
         anchors.top: parent.top
         anchors.topMargin: 6
@@ -46,10 +46,8 @@ Item {
         anchors.rightMargin: 8
         width: 113
         height: 28
-        label: "BACK TO EODHD"
-        labelPixelSize: 9
-        accentColor: Colors.magenta
-        onLeftClicked: avPane.exitRequested()
+        Accessible.name: "BACK TO EODHD"
+        onBackRequested: avPane.exitRequested()
     }
     GohuText {
         id: footer

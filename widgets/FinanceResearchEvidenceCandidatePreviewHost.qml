@@ -303,14 +303,13 @@ Item {
             width: parent.width
             spacing: 6
             readonly property real availableWidth: Math.max(0, width - spacing)
-            ActionButton {
+            BackDaggerButton {
                 width: Math.min(100, Math.floor(
                     reviewActions.availableWidth * (host.scratchSelected
                         ? 0.32 : 0.34)))
                 height: 29
-                label: "BACK"
-                labelPixelSize: 10
-                onLeftClicked: host.closeReview()
+                Accessible.name: "BACK"
+                onBackRequested: host.closeReview()
             }
             ActionButton {
                 width: Math.min(120, Math.floor(

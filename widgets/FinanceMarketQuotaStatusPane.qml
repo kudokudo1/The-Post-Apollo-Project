@@ -60,9 +60,8 @@ Rectangle {
         font.pixelSize: 13
         elide: Text.ElideRight
     }
-    ActionButton {
+    BackDaggerButton {
         id: backButton
-        DocumentSelectionFragment {owner:quotaSelection;source:backButton.labelItem;value:backButton.label;sequence:10}
         objectName: "marketQuotaBackButton"
         acceptedButtons:Qt.LeftButton
         anchors.top: parent.top
@@ -71,10 +70,8 @@ Rectangle {
         anchors.rightMargin: 9
         width: 112
         height: 32
-        label: "BACK TO STOCKS"
-        labelPixelSize: 10
-        accentColor: Colors.magenta
-        onLeftClicked: quotaPane.exitRequested()
+        Accessible.name: "BACK TO STOCKS"
+        onBackRequested: quotaPane.exitRequested()
     }
     QuotaGuideText {
         id: footer

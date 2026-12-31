@@ -42,7 +42,7 @@ Item {
         color: Colors.cyan
         elide: Text.ElideRight
     }
-    ActionButton {
+    BackDaggerButton {
         id: backButton
         anchors.top: parent.top
         anchors.topMargin: 6
@@ -50,10 +50,8 @@ Item {
         anchors.rightMargin: 9
         width: 108
         height: 28
-        label: "BACK TO SEARCH"
-        labelPixelSize: 8
-        accentColor: Colors.magenta
-        onLeftClicked: priceView.exitRequested()
+        Accessible.name: "BACK TO SEARCH"
+        onBackRequested: priceView.exitRequested()
     }
     GohuText {
         id: footer

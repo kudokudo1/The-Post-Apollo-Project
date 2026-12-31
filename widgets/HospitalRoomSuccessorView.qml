@@ -143,13 +143,11 @@ Item {
                         root.refreshRequested();
                     }
                 }
-                HospitalActionButton {
+                BackDaggerButton {
                     width: 88
                     height: 27
-                    label: "BACK"
-                    compactIcon: "X"
-                    accent: Colors.orange
-                    onTriggered: root.returnRequested()
+                    Accessible.name: "BACK"
+                    onBackRequested: root.returnRequested()
                 }
             }
             GohuText {

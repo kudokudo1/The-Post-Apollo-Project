@@ -53,7 +53,7 @@ for needle, label in (
     ("configuration || {}).mergeMethod", "merge method interpretation"),
     ("configuration || {}).mergingStrategy", "merge strategy interpretation"),
     ('label: "OPEN PULLS"', "queue-to-PULLS navigation"),
-    ('label: "← ATTENTION"', "queue return navigation"),
+    ('Accessible.name: "BACK TO ATTENTION"', "queue return navigation"),
 ):
     require(QUEUE, needle, label)
 

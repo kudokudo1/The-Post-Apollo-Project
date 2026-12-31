@@ -276,7 +276,7 @@ Item {
                 border.width: 1
                 clip: true
 
-                ActionButton {
+                BackDaggerButton {
                     id: backToMarketList
                     visible: !pane.wide && pane.marketScrollPolicy === "fill"
                              && pane.narrowDetailOpen
@@ -286,10 +286,8 @@ Item {
                     anchors.topMargin: 6
                     width: 61
                     height: 24
-                    label: "BACK"
-                    labelPixelSize: 9
-                    accentColor: Colors.cyan
-                    onLeftClicked: pane.narrowDetailOpen = false
+                    Accessible.name: "BACK"
+                    onBackRequested: pane.narrowDetailOpen = false
                 }
 
                 GohuText {

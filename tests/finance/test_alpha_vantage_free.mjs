@@ -181,7 +181,7 @@ assert.ok(service.includes('if(!monitoring)clear();'));
 assert.ok(service.includes('Quickshell.shellPath("scripts/finance/read_alpha_vantage_free.mjs")'));
 assert.equal((service.match(/reader.exec\(\[/g)||[]).length,2);
 assert.ok(ui.includes('ALPHA VANTAGE // FREE DAILY PRICES'));
-assert.ok(ui.includes('label: "BACK TO EODHD"'));
+assert.ok(ui.includes('Accessible.name: "BACK TO EODHD"'));
 assert.ok(ui.includes('"LOAD ALPHA VANTAGE DAILY CLOSES"'));
 assert.ok(ui.includes('av.chooseListing(modelData)'));
 assert.ok(ui.includes('av.selectPreset(modelData.days)'));

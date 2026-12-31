@@ -61,7 +61,7 @@ assert.ok(!service.includes('"reserve"'));
 assert.ok(!service.includes("read_global_eodhd_history.mjs"));
 assert.ok(!service.includes("read_alpha_vantage_free.mjs"));
 
-assert.ok(pane.includes('label: "BACK TO STOCKS"'));
+assert.ok(pane.includes('Accessible.name: "BACK TO STOCKS"'));
 assert.ok(pane.includes('"REFRESH LOCAL STATUS"'));
 assert.ok(pane.includes('"LOCAL RESERVED UNKNOWN"'));
 assert.ok(pane.includes('"NO USAGE CONCLUSION // NO ZERO ASSUMED"'));

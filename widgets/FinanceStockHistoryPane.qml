@@ -933,16 +933,14 @@ Item {
                         wrapMode: Text.WordWrap
                     }
                 }
-                ActionButton {
+                BackDaggerButton {
                     id: backToRange
                     visible: stocks.dayMode
                     width: 136
                     height: visible ? 28 : 0
-                    label: "BACK TO RANGE"
-                    labelPixelSize: 10
-                    accentColor: Colors.magenta
+                    Accessible.name: "BACK TO RANGE"
                     available: stocks.dayMode
-                    onLeftClicked: stocks.returnToRange()
+                    onBackRequested: stocks.returnToRange()
                 }
                 ActionButton {
                     id: averageToggle

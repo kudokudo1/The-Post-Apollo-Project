@@ -4,7 +4,7 @@ import QtQuick.Controls as Controls
 // Native checkbox state, keyboard, accessibility and nextCheckState remain Qt-owned.
 Controls.CheckBox {
     id: box
-    property color accentColor: Colors.cyan
+    property color accentColor: Colors.white
     property color uncheckedColor: accentColor
     property color checkedColor: accentColor
     property color textColor: Colors.white
@@ -20,7 +20,7 @@ Controls.CheckBox {
         width: box.indicatorSize
         height: width
         checked: box.checkState!==Qt.Unchecked
-        uncheckedColor: box.activeFocus?Colors.yellow:box.uncheckedColor
+        uncheckedColor: box.uncheckedColor
         checkedColor: box.checkedColor
         opacity: box.enabled?1:.45
     }
@@ -33,5 +33,6 @@ Controls.CheckBox {
         elide: Text.ElideRight
         opacity: box.enabled?1:.45
     }
-    background: null
+    // A distinct keyboard focus border leaves the actual star face white.
+    background: Rectangle {color:"transparent";border.width:box.activeFocus?1:0;border.color:Colors.yellow;radius:2}
 }

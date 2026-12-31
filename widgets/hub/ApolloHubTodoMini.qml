@@ -522,8 +522,9 @@ Item {
                         anchors.centerIn: parent
                         width: 17; height: width
                         checked: todoEntry.displayedDone
-                        uncheckedColor: parent.accentColor
-                        checkedColor: parent.accentColor
+                        // Pending feedback remains an explicitly authored exception.
+                        uncheckedColor: todoEntry.completionPending ? Colors.yellow : Colors.white
+                        checkedColor: uncheckedColor
                     }
                     accentColor: todoEntry.completionPending ? Colors.yellow
                         : (todoEntry.displayedDone ? Colors.magenta : Colors.cyan)

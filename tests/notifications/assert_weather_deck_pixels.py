@@ -25,24 +25,32 @@ for name in ("weather-hub-normal.png","weather-hub-compact.png","weather-hub-com
     assert counts(out/name,(w-88,0,w,88),warm)>6,name
     assert counts(out/name,(0,88,min(72,w),h),green)>20,name
     def aqi_moderate_ink(r,g,b): return abs(r-242)<=15 and abs(g-190)<=15 and abs(b-78)<=15
-    assert counts(out/name,(0,90,min(60,w),145),aqi_moderate_ink)>4,(name,"wind label status")
-    assert counts(out/name,(50,220,min(130,w),310),aqi_moderate_ink)>4,(name,"PM label status")
+    def unit_green(r,g,b): return abs(r-158)<=15 and abs(g-206)<=15 and abs(b-106)<=15
+    def gas_red(r,g,b): return abs(r-209)<=15 and abs(g-96)<=15 and abs(b-65)<=15
+    def data_cyan(r,g,b): return abs(r-85)<=15 and abs(g-207)<=15 and abs(b-202)<=15
+    assert counts(out/name,(15,100,110,124),blue)>8,(name,"blue humidity label")
+    assert counts(out/name,(18,140,68,164),unit_green)>6,(name,"green wind label")
+    assert counts(out/name,(0,287,40,339),unit_green)>6,(name,"green PM label")
+    assert counts(out/name,(68,287,118,339),data_cyan)>8,(name,"cyan PM concentration")
+    assert counts(out/name,(75,210,145,260),unit_green)>10,(name,"green AQI number")
+    assert counts(out/name,(25,258,160,289),aqi_moderate_ink)>5,(name,"actual AQI status unchanged")
+    assert counts(out/name,(int(w*.56),230,int(w*.76),339),gas_red)>10,(name,"red gas labels")
+    assert counts(out/name,(int(w*.65),230,int(w*.88),339),data_cyan)>10,(name,"cyan gas readings")
     # Real PM underline is continuous across both colored label fragments.
     bright=im.convert("RGB")
     underline=[]
-    for y in range(230,min(315,h)):
-        xs=[x for x in range(55,min(140,w)) if max(bright.getpixel((x,y)))>110]
+    for y in range(286,min(342,h)):
+        xs=[x for x in range(0,min(55,w)) if max(bright.getpixel((x,y)))>110]
         run=max((len(list(g)) for _,g in itertools.groupby(enumerate(xs),lambda z:z[0]-z[1])),default=0)
-        if run>=40:underline.append(y)
+        if run>=38:underline.append(y)
     assert len(underline)>=2,(name,"joined PM label underlines")
-    def unit_green(r,g,b): return abs(r-158)<=15 and abs(g-206)<=15 and abs(b-106)<=15
-    assert counts(out/name,(180,235,min(240,w),305),unit_green)>6,(name,"green unit lettering")
-    assert counts(out/name,(0,90,17,130),aqi_moderate_ink)>3,(name,"direction arrow pixels")
+    assert counts(out/name,(115,286,min(175,w),339),unit_green)>6,(name,"green unit lettering")
+    assert counts(out/name,(0,140,17,164),aqi_moderate_ink)>3,(name,"direction arrow pixels")
     # Six actual distinct lower panels, each with its own warm forecast
     # temperature text. Their strip sits immediately above the receipt footer.
     for i in range(6):
         x0=(i*w)//6;x1=((i+1)*w)//6
-        assert counts(out/name,(x0,h-80,x1,h-25),warm)>8,(name,i)
+        assert counts(out/name,(x0,h-110,x1,h-25),warm)>8,(name,i)
     for i,ink in [(0,(85,207,202)),(2,(237,152,26)),(3,(209,96,65))]:
         x0=(i*w)//6;x1=((i+1)*w)//6
         # Tiny AQI status at bottom of only matched cards. Actual rendered
@@ -52,10 +60,16 @@ for name in ("weather-hub-normal.png","weather-hub-compact.png","weather-hub-com
 for name in ("weather-popup-normal.png","weather-aqi-popup.png"):
     im=Image.open(out/name);w,h=im.size
     assert w>=400
-    assert counts(out/name,(0,h//3,145,h-20),green)>15,name
+    assert counts(out/name,(0,h//3,w,h-20),green)>15,name
     if name=="weather-popup-normal.png":
         assert counts(out/name,(0,100,130,205),blue)>30,name
         assert counts(out/name,(w-190,105,w-12,205),warm)>6,name
+        assert counts(out/name,(88,190,180,210),blue)>8,(name,"blue humidity")
+        assert counts(out/name,(87,230,145,249),unit_green)>5,(name,"green WIND")
+        assert counts(out/name,(70,360,110,403),unit_green)>5,(name,"green PM")
+        assert counts(out/name,(138,360,175,403),data_cyan)>5,(name,"cyan PM data")
+        assert counts(out/name,(266,315,305,404),gas_red)>5,(name,"red gas labels")
+        assert counts(out/name,(289,315,330,404),data_cyan)>5,(name,"cyan gas data")
 # Actual native meter endpoints: canonical Station orange inside, cyan
 # border, with the original transparent two-pixel gap even at 100%.
 for value in (0,100):
@@ -70,6 +84,12 @@ for value in (0,100):
     assert h==9 and im.getpixel((0,h//2))==(85,207,202,255),(value,im.size)
     assert im.getpixel((1,h//2))[3]==0 and im.getpixel((w-2,h//2))[3]==0,value
     assert im.getpixel((w//2,h//2))==((237,152,26,255) if value==100 else (0,0,0,0)),(value,im.getpixel((w//2,h//2)))
+for value in (0,100):
+    im=Image.open(out/f"weather-forecast-rain-{value}.png").convert("RGBA")
+    w,h=im.size
+    assert h==9 and im.getpixel((0,h//2))==(85,207,202,255),(value,im.size)
+    assert im.getpixel((1,h//2))[3]==0 and im.getpixel((w-2,h//2))[3]==0,value
+    assert im.getpixel((w//2,h//2))==((91,95,212,255) if value==100 else (0,0,0,0)),(value,im.getpixel((w//2,h//2)))
 for index,height,inset,fill in [(0,5,2,(158,206,106,255)),(1,8,2,(237,152,26,255)),(2,11,3,(199,78,199,255))]:
     im=Image.open(out/f"weather-shared-meter-{index}.png").convert("RGBA")
     w,h=im.size;assert h==height

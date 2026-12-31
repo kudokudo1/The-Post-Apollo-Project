@@ -59,7 +59,7 @@ Item {
             if(!ok)return
             if(action==="list"&&pane.context){const rows=pane.filteredProfiles();const active=rows.filter(r=>r.active);if(rows.length===1)pane.select(rows[0]);else if(active.length===1)pane.select(active[0]);}
             else if(action==="create-hidden"&&result.profile){pane.creatingHidden=false;pane.select(result.profile)}
-            else if(["edit","activate","disconnect","password"].includes(action)&&result.profile?.id===pane.selected?.id)pane.select(result.profile,false)
+            else if(["edit","activate","disconnect","password","enterprise"].includes(action)&&result.profile?.id===pane.selected?.id)pane.select(result.profile,false)
             else if(action==="delete"&&result.id===pane.selected?.id){pane.selected=null;pane.confirmDelete=false;pane.dirty=false}
         }
     }
@@ -70,11 +70,11 @@ Item {
         Row{
             width:parent.width;height:27;spacing:4
             ModeButton{objectName:"networkProfilesBack";width:(parent.width-8)/2;height:parent.height;textOnly:true;bordered:true;
-                labelText:pane.creatingHidden?"CANCEL HIDDEN NETWORK":pane.dirty?"BACK / DISCARD DRAFT":"BACK";interactive:!pane.owner.busy;onTriggered:{
+                labelText:pane.creatingHidden?"CANCEL HIDDEN NETWORK":(pane.dirty||enterpriseSettings.dirty)?"BACK / DISCARD DRAFT":"BACK";interactive:!pane.owner.busy;onTriggered:{
                     if(pane.creatingHidden){pane.creatingHidden=false}else if(pane.selected&&!pane.context){pane.selected=null;pane.dirty=false;pane.confirmDelete=false}else pane.leave()
                 }}
             ModeButton{objectName:"networkProfilesRefresh";width:(parent.width-8)/2;height:parent.height;textOnly:true;bordered:true;
-                labelText:pane.dirty?"DISCARD / REFRESH":"REFRESH";interactive:!pane.owner.busy;onTriggered:pane.refresh()}
+                labelText:(pane.dirty||enterpriseSettings.dirty)?"DISCARD / REFRESH":"REFRESH";interactive:!pane.owner.busy;onTriggered:pane.refresh()}
         }
         ModeButton{
             objectName:"networkNewHiddenProfile";visible:pane.profileType==="wifi"&&!pane.context&&!pane.selected&&!pane.creatingHidden
@@ -151,9 +151,9 @@ Item {
                 Column{
                     width:parent.width;spacing:5;visible:pane.currentTab==="security"
                     GohuText{width:parent.width;text:"SECURITY // "+(pane.selected?.securityDetails?.keyManagement??pane.selected?.security??"UNAVAILABLE");font.pixelSize:11;color:Colors.white;textFormat:Text.PlainText;wrapMode:Text.Wrap}
-                    GohuText{width:parent.width;text:pane.selected?.securityDetails?.enterpriseConfigured?"802.1X CONFIGURED // ADVANCED EDITOR":"Security method and enterprise credentials use the advanced editor. No existing password is displayed.";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
+                    NetworkEnterpriseSettings{id:enterpriseSettings;objectName:"networkEnterpriseSettings";width:parent.width;profile:pane.selected;owner:pane.owner;otherDraftDirty:pane.dirty}
                     ModeButton{objectName:"networkProfilePassword";visible:pane.selected?.passwordEditable===true;width:parent.width;height:30;textOnly:true;bordered:true;
-                        labelText:pane.changingPassword?"CANCEL PASSWORD CHANGE":"REPLACE SAVED PASSWORD";interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty;onTriggered:pane.changingPassword=!pane.changingPassword}
+                        labelText:pane.changingPassword?"CANCEL PASSWORD CHANGE":"REPLACE SAVED PASSWORD";interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty;onTriggered:pane.changingPassword=!pane.changingPassword}
                     Loader{width:parent.width;height:item?.implicitHeight??0;active:pane.changingPassword&&pane.selected?.passwordEditable===true&&parent.visible
                         sourceComponent:NetworkSavedPasswordPane{owner:pane.owner;profile:pane.selected;onSubmitRequested:secret=>pane.owner.replacePassword(pane.selected,secret)}
                     }
@@ -177,7 +177,7 @@ Item {
                     IpOptions{width:parent.width;group:"ipv6Options"}
                 }
                 ModeButton{objectName:"networkProfileSave";width:parent.width;height:30;textOnly:true;bordered:true;labelText:"SAVE PROFILE";
-                    interactive:pane.dirty&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&pane.draft()!==null;opacity:interactive?1:.45;onTriggered:pane.save()}
+                    interactive:pane.dirty&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&pane.draft()!==null&&!enterpriseSettings.dirty;opacity:interactive?1:.45;onTriggered:pane.save()}
                 GohuText{visible:pane.selected?.type==="wifi"&&!pane.selected?.active;width:parent.width;text:"CONNECT ON ADAPTER";font.pixelSize:9;color:Colors.cyan}
                 Repeater{
                     model:pane.selected?.type==="wifi"&&!pane.selected?.active?pane.readyDevices:[]
@@ -186,11 +186,11 @@ Item {
                 }
                 ModeButton{objectName:"networkProfileConnect";visible:pane.selected?.type==="wifi"&&!pane.selected?.active;width:parent.width;height:30;textOnly:true;bordered:true;
                     labelText:pane.confirmActivate?"CONFIRM SWITCH TO THIS PROFILE":pane.activeTarget?.active?"SWITCH CONNECTION":"CONNECT SAVED PROFILE"
-                    interactive:!!pane.activeTarget&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty;opacity:interactive?1:.45
+                    interactive:!!pane.activeTarget&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty;opacity:interactive?1:.45
                     onTriggered:if(pane.activeTarget.active&&!pane.confirmActivate)pane.confirmActivate=true;else pane.owner.activate(pane.selected,pane.selectedDevice)}
                 ModeButton{objectName:"networkProfileDisconnect";visible:pane.selected?.type==="wifi"&&pane.selected?.active===true;width:parent.width;height:30;textOnly:true;bordered:true;
                     labelText:pane.confirmDisconnect?"CONFIRM DISCONNECT THIS PROFILE":"DISCONNECT SAVED PROFILE";
-                    interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty;opacity:interactive?1:.45
+                    interactive:!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty;opacity:interactive?1:.45
                     onTriggered:if(pane.confirmDisconnect)pane.owner.disconnect(pane.selected);else pane.confirmDisconnect=true}
                 ModeButton{objectName:"networkProfileDelete";width:parent.width;height:30;textOnly:true;bordered:true;
                     labelText:pane.selected?.active?"DISCONNECT BEFORE DELETE":pane.confirmDelete?"CONFIRM DELETE EXACT PROFILE":"DELETE SAVED PROFILE";
@@ -277,3 +277,4 @@ Item {
         ModeButton{objectName:"networkIp"+ip.family+"AutoDns";width:parent.width;height:27;textOnly:true;bordered:true;interactive:ip.supported;opacity:interactive?1:.4;selected:ip.ignoreAutoDns;labelText:ip.ignoreAutoDns?"MANUAL DNS ONLY":"ALLOW AUTOMATIC DNS";onTriggered:{ip.ignoreAutoDns=!ip.ignoreAutoDns;ip.edited()}}
     }
 }
+

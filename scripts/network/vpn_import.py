@@ -6,10 +6,12 @@ import pwd
 from pathlib import Path
 import re
 import stat
+import shlex
 import subprocess
 import sys
 import uuid
 from contextlib import ExitStack
+import vpn_import_material as material
 
 import gi
 gi.require_version("NM", "1.0")
@@ -75,7 +77,7 @@ def unpack_connection(payload):
         raise Refused("IMPORT_REFUSED")
     return NM.SimpleConnection.new_from_dbus(v)
 
-def validate_import(connection, kind):
+def validate_import(connection, kind, allow_material=False):
     vpn = connection.get_setting_vpn()
     if not vpn or vpn.get_service_type() != PREFIX + kind:
         raise Refused("IMPORT_REFUSED")
@@ -86,6 +88,8 @@ def validate_import(connection, kind):
     # temp artifact dependencies. Native plugin owns conversion, policy
     # refuses rather than producing profiles with broken material references.
     for key, value in settings.get("vpn", {}).get("data", {}).items():
+        if allow_material and kind=="openvpn" and key in material.MATERIAL_KEYS:
+            continue
         if value and ((FILE_KEYS.search(key) and key.lower() not in SCALARS)
                       or value.startswith(("/", "~", "file:", "pkcs11:"))
                       or "../" in value or "\\" in value):
@@ -93,6 +97,23 @@ def validate_import(connection, kind):
     if settings.get("proxy", {}).get("pac-script") or settings.get("proxy", {}).get("pac-url"):
         raise Refused("EXTERNAL_MATERIAL")
     return connection
+
+def preflight_openvpn(blob):
+    # Native OpenVPN importer reads HTTP/SOCKS proxy auth files itself.
+    # They need a separate explicit credential flow; don't let a reference
+    # cause even a sandbox-local file read. auth-user-pass filename is
+    # silently ignored by the native importer, so refuse that too.
+    if b"\x00" in blob:
+        raise Refused("IMPORT_REFUSED")
+    for line in blob.decode("utf-8",errors="surrogateescape").splitlines():
+        try:args=shlex.split(line,comments=True,posix=True)
+        except ValueError:raise Refused("IMPORT_REFUSED") from None
+        if not args:continue
+        directive=args[0].removeprefix("--")
+        if (directive=="auth-user-pass" and len(args)>1 and not args[1].startswith(";")) or (
+            directive in {"http-proxy","socks-proxy"} and len(args)>3 and
+            args[3] not in {"stdin","auto"} and not args[3].startswith(";")):
+            raise Refused("EXTERNAL_MATERIAL")
 
 def child(kind, suffix):
     # Runs in an inaccessible private filesystem with no network/DBus/home.
@@ -102,6 +123,7 @@ def child(kind, suffix):
         blob = sys.stdin.buffer.read(LIMIT + 1)
         if not 0 < len(blob) <= LIMIT:
             raise Refused("INVALID_FILE")
+        if kind=="openvpn":preflight_openvpn(blob)
         path = "/tmp/selected" + suffix
         fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         with os.fdopen(fd,"wb") as f:
@@ -109,10 +131,12 @@ def child(kind, suffix):
         plugin = NM.VpnEditorPlugin.load("/plugin.so", PREFIX + kind)
         if not plugin.get_capabilities() & NM.VpnEditorPluginCapability.IMPORT:
             raise Refused("PLUGIN_UNAVAILABLE")
-        connection = validate_import(plugin.import_(path), kind)
+        connection = validate_import(plugin.import_(path), kind, True)
         # Some installed importers return incomplete connection/IP defaults,
         # which the standard editor fills before serializing.
         top=connection.get_setting_connection()
+        if not top.get_id():
+            top.set_property("id",PLUGINS[kind]+" import")
         top.set_property("type","vpn")
         top.set_property("uuid",str(uuid.uuid4()))
         top.set_property("autoconnect",False)
@@ -120,21 +144,18 @@ def child(kind, suffix):
         if ip4 and not ip4.get_method():
             ip4.set_property("method","auto")
         connection.normalize()
-        # Plugin-created extracted certificate files are not handed back
-        # accidentally, even if they are not represented by an expected key.
-        if list(Path("/home/import").iterdir()) or set(p.name for p in Path("/tmp").iterdir()) != {Path(path).name}:
-            raise Refused("EXTERNAL_MATERIAL")
+        generated=material.capture_generated(connection,kind,path)
         payload = connection.to_dbus(NM.ConnectionSerializationFlags.ALL).get_data_as_bytes().get_data()
         if len(payload)>LIMIT:
             raise Refused("IMPORT_REFUSED")
-        sys.stdout.buffer.write(payload)
+        sys.stdout.buffer.write(material.pack(payload,generated))
         return 0
-    except Refused as e:
+    except (Refused,material.MaterialError) as e:
         return 73 if str(e)=="EXTERNAL_MATERIAL" else 65
     except (GLib.Error, OSError, ValueError, TypeError):
         return 65
 
-def parse(kind, blob, name):
+def prepare(kind, blob, name):
     suffix = Path(name).suffix
     if kind not in PLUGINS or not re.fullmatch(r"\.[A-Za-z0-9]{1,12}",suffix):
         raise Refused("INVALID_FILE")
@@ -148,6 +169,7 @@ def parse(kind, blob, name):
         "--setenv","XDG_DATA_HOME","/home/import","--setenv","XDG_CACHE_HOME","/home/import",
         "--setenv","PATH","/usr/bin","--setenv","LC_ALL","C.UTF-8",
         "--ro-bind",str(Path(__file__).resolve()),"/import.py",
+        "--ro-bind",str(Path(material.__file__).resolve()),"/vpn_import_material.py",
         "/usr/bin/python3","-B","/import.py","--isolated",kind,suffix]
     try:
         # libnm requires root-owned plugin files. The sandbox user namespace
@@ -169,7 +191,13 @@ def parse(kind, blob, name):
         raise Refused("ISOLATION_UNAVAILABLE") from None
     if out.returncode != 0:
         raise Refused({73:"EXTERNAL_MATERIAL",65:"IMPORT_REFUSED"}.get(out.returncode,"ISOLATION_UNAVAILABLE"))
-    connection = validate_import(unpack_connection(out.stdout),kind)
+    raw,generated=material.unpack(out.stdout)
+    connection = validate_import(unpack_connection(raw),kind,True)
+    refs=material.refs(connection,kind)
+    if not set(generated)<=set(refs):
+        raise Refused("IMPORT_REFUSED")
+    for key,blob in generated.items():
+        material.check_material(key,blob)
     setting = connection.get_setting_connection()
     if not setting or setting.get_connection_type() != "vpn":
         raise Refused("IMPORT_REFUSED")
@@ -190,7 +218,40 @@ def parse(kind, blob, name):
     connection.normalize()
     if not connection.verify():
         raise Refused("IMPORT_REFUSED")
+    return connection,generated,{k:v for k,v in refs.items() if k not in generated}
+
+def parse(kind,blob,name):
+    """Legacy standalone-only caller. UI explicitly prepares material."""
+    connection,generated,missing=prepare(kind,blob,name)
+    if generated or missing:
+        raise Refused("EXTERNAL_MATERIAL")
     return connection
+
+def save_with_material(connection,materials,native,root=None):
+    kind=connection.get_setting_vpn().get_service_type().removeprefix(PREFIX)
+    refs=material.refs(connection,kind)
+    if set(refs)!=set(materials):
+        raise Refused("EXTERNAL_MATERIAL")
+    if not materials:
+        return save(connection,native)
+    identity=connection.get_setting_connection().get_uuid()
+    custody=material.Custody(identity,materials,refs,root)
+    try:
+        paths=custody.install()
+        vpn=connection.get_setting_vpn()
+        for key,path in paths.items():
+            vpn.add_data_item(key,path)
+        if not connection.verify():
+            raise Refused("IMPORT_REFUSED")
+        # Receipt is durable before dispatch; after this line, uncertainty
+        # retains assets to avoid dangling paths if the actual Add succeeded.
+        custody.before_dispatch()
+        result=save(connection,native)
+        try: custody.complete()
+        except (material.MaterialError,OSError): raise Refused("OUTCOME_UNKNOWN") from None
+        return result
+    finally:
+        custody.abort()
 
 def save(connection,native):
     from wifi_profiles import value, groups, encode
@@ -254,13 +315,38 @@ def run_dialog():
     if not path:
         return "CANCELLED"
     blob,name=read_selected(path)
-    connection=parse(kind,blob,name)
+    connection,materials,missing=prepare(kind,blob,name)
     del blob
+    # A reference in the configuration is never permission to read that
+    # path. User explicitly selects each exact dependency; repeated
+    # reference strings can reuse the same explicitly selected bytes.
+    selected={}
+    for key,reference in missing.items():
+        if reference not in selected:
+            dependency=Gtk.FileChooserDialog(title="Choose OpenVPN "+key+" material", action=Gtk.FileChooserAction.OPEN)
+            dependency.add_buttons("_Cancel",Gtk.ResponseType.CANCEL,"_Choose",Gtk.ResponseType.OK)
+            dependency.set_local_only(True);dependency.set_select_multiple(False);dependency.set_create_folders(False)
+            hint=Path(reference).name
+            if not SAFE_NAME.fullmatch(hint):hint=key
+            label=Gtk.Label(label="Select the referenced "+key+" file ("+hint+") yourself. No other file will be read.")
+            label.set_line_wrap(True);label.show()
+            dependency.set_extra_widget(label)
+            show_over_deck(dependency,"post-apollo-vpn-import")
+            try:
+                choice=dependency.get_filename() if dependency.run()==Gtk.ResponseType.OK else None
+            finally:
+                dependency.destroy()
+            if not choice:
+                return "CANCELLED"
+            selected[reference]=read_selected(choice)[0]
+        materials[key]=material.check_material(key,selected[reference])
+    del selected
     review=Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION,buttons=Gtk.ButtonsType.NONE,
                              text="Save imported VPN profile?")
     review.format_secondary_text("Profile: "+connection.get_setting_connection().get_id()+
         "\nProvider: "+PLUGINS[kind]+"\nSaved inactive for this user, automatic connection disabled.\n"
-        "Imported credentials are not displayed. Saving passes the profile to NetworkManager.")
+        "Imported credentials are not displayed. Saving passes the profile to NetworkManager."+
+        ("\n"+str(len(materials))+" certificate/key material item(s) will be stored privately for this profile." if materials else ""))
     review.add_buttons("_Cancel",Gtk.ResponseType.CANCEL,"_Save",Gtk.ResponseType.OK)
     show_over_deck(review,"post-apollo-vpn-import")
     try:
@@ -271,7 +357,9 @@ def run_dialog():
         return "CANCELLED"
     from wifi_profiles import Native
     try:
-        return save(connection,Native())
+        return save_with_material(connection,materials,Native())
+    except material.MaterialError as e:
+        return str(e)
     except (Refused,GLib.Error,OSError,ValueError,TypeError,KeyError):
         return "OUTCOME_UNKNOWN"
 
@@ -283,7 +371,7 @@ def main():
     # No exception strings or input content are ever returned to QML/logs.
     try:
         result=run_dialog()
-    except Refused as e:
+    except (Refused,material.MaterialError) as e:
         result=str(e)
     except (GLib.Error,OSError,ValueError,TypeError,ImportError,KeyError,AttributeError,RuntimeError):
         result="IMPORT_REFUSED"

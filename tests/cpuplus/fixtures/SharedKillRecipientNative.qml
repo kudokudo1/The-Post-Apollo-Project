@@ -1,6 +1,7 @@
 import QtQuick
 // P3c3 main-lineage native qualification: exercise the recipient after the P3c2 parent merge.
 import QtQuick.Window
+import QtTest
 import Quickshell
 import "widgets/cpuplus"
 import "services/system"
@@ -12,6 +13,27 @@ ShellRoot {
     readonly property bool armed:
         Quickshell.env("POST_APOLLO_CPU_KILL_SMOKE") === "CI_DISPOSABLE_ONLY"
     property int phase: 0
+    TestEvent { id: lockPointer }
+    property bool lockCaptureBusy:false
+    property var lockTargets:["kill","restart","freeze","limit","master"]
+    property var lockInks:["#D16041","#F2BE4E","#55CFCA","#F2BE4E","#CF6CCD"]
+    function lockGeometry(view) {
+        const top=find(view,"cpuPlusProcessInformationButton"),bottom=find(view,"cpuPlusProcessLockHelpButton");
+        const red=find(view,"cpuPlusUniversalSafetyLock-kill"),blue=find(view,"cpuPlusUniversalSafetyLock-freeze");
+        if(!top||!bottom||!red||!blue)return false;
+        const above=red.mapToItem(view,0,0).y-top.mapToItem(view,0,top.height).y;
+        const below=bottom.mapToItem(view,0,0).y-blue.mapToItem(view,0,blue.height).y;
+        return above>=1 && Math.abs(above-below)<.01;
+    }
+    function lockClick(b,button) {return b&&b.available&&lockPointer.mouseClick(b,b.width/2,b.height/2,button,Qt.NoModifier,0);}
+    function lockCapture(view,name,next) {
+        if(!Quickshell.env("PA_MANIFEST_OUT")){phase=next;return;}
+        lockCaptureBusy=true;
+        find(view,"cpuPlusProcessControlBay").grabToImage(img=>{
+            if(!check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png"),"actual CPU++ lock capture"))return;
+            lockCaptureBusy=false;phase=next;
+        });
+    }
     property int ticks: 0
     property bool done: false
     property int previousRevision: 0
@@ -426,7 +448,8 @@ ShellRoot {
         repeat: true
         running: smoke.armed && !smoke.done
         onTriggered: {
-            if (++smoke.ticks > 65) { smoke.check(false,"timeout"); return; }
+            if(smoke.lockCaptureBusy)return;
+            if (++smoke.ticks > 80) { smoke.check(false,"timeout"); return; }
             const view = scene.item;
             if (!view || view.width <= 0) return;
             const detail = smoke.find(view,"cpuPlusKillSharedTaskView");
@@ -448,8 +471,39 @@ ShellRoot {
                     && fakeGate.confirmations===0, "no default target / mutation"))
                     return;
                 view.selectTarget(fakeOwner.taskRows[0]);
-                smoke.phase = 1;
+                smoke.phase = 30;
                 return;
+            }
+            if(smoke.phase===30) {
+                win.requestActivate();
+                if(!win.active)return;
+                if(!smoke.check(smoke.lockGeometry(view),"top/bottom Help gap equal"))return;
+                for(const key of smoke.lockTargets){const b=smoke.find(view,"cpuPlusUniversalSafetyLock-"+key);if(!smoke.check(b&&b.visible&&b.locked&&b.label==="🔒︎"&&Qt.colorEqual(b.lockAccent,b.lockedInk)&&Qt.colorEqual(b.foregroundColor,b.lockedInk),"exact locked universal role "+key))return;}
+                smoke.lockCapture(view,"cpuplus-locks-locked",31);return;
+            }
+            if(smoke.phase===31) {
+                const top=smoke.find(view,"cpuPlusProcessInformationButton"),info=smoke.find(view,"cpuPlusProcessInformation");
+                if(!smoke.check(smoke.lockClick(top,Qt.LeftButton)&&info.open,"top Help pointer is not intercepted by red lock"))return;
+                if(!smoke.check(smoke.lockClick(top,Qt.LeftButton)&&!info.open,"top Help closes"))return;
+                for(const key of smoke.lockTargets){const b=smoke.find(view,"cpuPlusUniversalSafetyLock-"+key),action=key==="master"?"":key;
+                    if(!smoke.check(smoke.lockClick(b,Qt.LeftButton)&&view.lockMode(view.currentTask,action)==="once"&&!b.locked&&b.label==="🗝","native exact one-shot "+key))return;
+                    if(!smoke.check(smoke.lockClick(b,Qt.RightButton)&&view.lockMode(view.currentTask,action)==="sticky"&&!b.locked,"native exact sticky "+key))return;
+                    if(!smoke.check(smoke.lockClick(b,Qt.RightButton)&&view.lockMode(view.currentTask,action)===""&&b.locked,"native exact relock "+key))return;
+                }
+                const master=smoke.find(view,"cpuPlusUniversalSafetyLock-master");
+                if(!smoke.check(smoke.lockClick(master,Qt.LeftButton)&&!master.locked,"master unlock pointer"))return;
+                smoke.lockCapture(view,"cpuplus-locks-unlocked",32);return;
+            }
+            if(smoke.phase===32) {
+                const master=smoke.find(view,"cpuPlusUniversalSafetyLock-master");
+                if(!smoke.check(smoke.lockClick(master,Qt.LeftButton)&&master.locked&&fakeGate.preparations===0&&fakeGate.confirmations===0,"no process action generated"))return;
+                win.width=860;view.instrumentWidth=360;smoke.phase=33;return;
+            }
+            if(smoke.phase===33) {if(!smoke.check(smoke.lockGeometry(view),"compact equal Help gap"))return;win.width=1180;view.instrumentWidth=430;smoke.phase=34;return;}
+            if(smoke.phase===34) {if(!smoke.check(smoke.lockGeometry(view),"wide equal Help gap"))return;win.width=980;view.instrumentWidth=390;smoke.phase=35;return;}
+            if(smoke.phase===35) {
+                if(Quickshell.env("PA_CPU_LOCK_FOCUS")==="1") {console.info("CPU_KILL_NATIVE_PASS UNIVERSAL_LOCKS");smoke.done=true;Qt.quit();return;}
+                smoke.phase=1;return;
             }
             if (smoke.phase === 18) {
                 if (!smoke.check(!smoke.find(view,"cpuPlusProcessMasterLock").visible

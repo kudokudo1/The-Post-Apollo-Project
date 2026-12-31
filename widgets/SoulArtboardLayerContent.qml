@@ -97,7 +97,7 @@ Item{
             property var imageMarks:[]
             property string imageSignature:""
             function syncImages(){
-                let marks=[];for(const mark of modelData.content){if(mark.kind==="rgba-tiled")marks=marks.concat(mark.tiles);else if(mark.kind==="image")marks=marks.concat(mark.cmyk?.version===3?mark.cmyk.tileProofs:[mark]);}
+                let marks=[];for(const mark of modelData.content){if(mark.kind==="rgba-tiled")marks=marks.concat(mark.tiles);else if(mark.kind==="image")marks=marks.concat(mark.cmyk?.version===3?mark.cmyk.tileProofs:[mark.object?Object.assign({},mark,{sourceWidth:mark.width,sourceHeight:mark.height,x:mark.object.x,y:mark.object.y,width:mark.object.width,height:mark.object.height}):mark]);}
                 const signature=JSON.stringify(marks);
                 if(signature!==imageSignature){imageSignature=signature;imageMarks=marks;}
             }
@@ -134,8 +134,8 @@ Item{
                     x:(modelData.x??0)*root.zoom-root.offsetX;y:(modelData.y??0)*root.zoom-root.offsetY
                     width:modelData.width*root.zoom;height:modelData.height*root.zoom
                     // Full source at 1:1; bounded mip-like source size below that.
-                    readonly property real decodeScale:Math.min(1,root.sourceLimit/Math.max(modelData.width,modelData.height),Math.pow(2,Math.ceil(Math.log2(Math.max(root.zoom,1/128)))))
-                    sourceSize.width:Math.max(1,Math.ceil(modelData.width*decodeScale));sourceSize.height:Math.max(1,Math.ceil(modelData.height*decodeScale))
+                    readonly property real decodeScale:Math.min(1,root.sourceLimit/Math.max(modelData.sourceWidth??modelData.width,modelData.sourceHeight??modelData.height),Math.pow(2,Math.ceil(Math.log2(Math.max(root.zoom,1/128)))))
+                    sourceSize.width:Math.max(1,Math.ceil((modelData.sourceWidth??modelData.width)*decodeScale));sourceSize.height:Math.max(1,Math.ceil((modelData.sourceHeight??modelData.height)*decodeScale))
                     fillMode:Image.Stretch;visible:false
                     onStatusChanged:{strokePaint.item?.invalidatePaint();if(status===Image.Ready)imageSettled.restart();}
                     onSourceChanged:strokePaint.item?.invalidatePaint()

@@ -62,7 +62,7 @@ ShellRoot{
        if(!h.check(h.click(cancel)&&h.click(h.get("soulRailTool_selection"))&&!work.layerOpen&&work.selectionOpen,"real properties cancel and menu exclusivity"))return;
        window.width=650;window.height=440;h.step++;return;}
     if(h.step===7){if(!h.check(h.click(h.get("soulRailTool_layer")),"compact L open"))return;h.step++;return;}
-    if(h.step===8){if(!menu)return;const scroll=h.get("soulLayerScroll"),r=h.reveal("file");
+    if(h.step===8){if(!menu)return;const scroll=h.get("soulLayerScroll"),r=h.reveal("selected");
        if(!h.check(scroll.contentHeight>scroll.height&&r&&!r.enabled&&h.get("soulLayerBack").visible,"compact bounded scroll and truthful disabled conversion"))return;
        h.capture(menu,"layer-menu-compact",9);return;}
     if(h.step===9){if(!h.check(doc.selectFolder(doc.folders(doc.selectedBoard)[0].id)&&h.action("ungroup")&&doc.folders(doc.selectedBoard).length===0,"final ungroup actual pointer"))return;

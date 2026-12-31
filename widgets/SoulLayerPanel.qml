@@ -23,7 +23,7 @@ Item{
         {id:"correction",label:"New Correction Layer"},{id:"folder",label:"New Layer Folder"},
         {id:"group",label:"Create Folder and Insert Layer",shortcut:"folder-layer"},
         {id:"ungroup",label:"Ungroup Layer Folders"},{id:"duplicate",label:"Duplicate Layer"},{id:"delete",label:"Delete Layer"},
-        {id:"line1"},{id:"mask",label:"Layer Mask"},{id:"ruler",label:"Ruler/Frame",children:[{id:"ruler-new",label:"New Ruler Guide"},{id:"frame-new",label:"New Frame Guide"},{id:"guide-snap",label:"Snap to Selected Guide"},{id:"guide-edit",label:"Edit Guide / Operation Tool"}]},{id:"file",label:"File Object"},
+        {id:"line1"},{id:"mask",label:"Layer Mask"},{id:"ruler",label:"Ruler/Frame",children:[{id:"ruler-new",label:"New Ruler Guide"},{id:"frame-new",label:"New Frame Guide"},{id:"guide-snap",label:"Snap to Selected Guide"},{id:"guide-edit",label:"Edit Guide / Operation Tool"}]},{id:"file",label:"File Object",children:[{id:"file-new",label:"Embed Local Image"},{id:"file-clipboard",label:"Embed Clipboard Image"},{id:"file-refresh",label:"Replace Source / Local Image"},{id:"file-refresh-clipboard",label:"Replace Source / Clipboard"},{id:"file-edit",label:"Edit Placement / Operation Tool"}]},
         {id:"settings",label:"Layer Settings"},{id:"selection",label:"Selection from Layer",children:[{id:"opacity",label:"Opacity"},{id:"brightness",label:"Brightness"}]},
         {id:"rasterize",label:"Rasterize"},{id:"convert",label:"Convert Layer",children:[{id:"convert-raster",label:"Raster (color)"},{id:"convert-vector",label:"Vector (editable paths/text only)"},{id:"convert-8",label:"8-bit (ink coverage)"},{id:"convert-1",label:"1-bit (threshold coverage)"},{id:"convert-halftone",label:"Halftone (screened coverage)"}]},
         {id:"line2"},{id:"transfer",label:"Transfer to Lower Layer"},{id:"below",label:"Merge with Layer Below",shortcut:"merge-below"},
@@ -42,8 +42,8 @@ Item{
         return target>=0&&target<siblings.length&&target!==i?{id:siblings[target].id,after:target>i}:null;
     }
     function reason(id){
-        if(["file"].includes(id))return "NOT IMPLEMENTED";
-        if(["selection","order","change","convert","ruler"].includes(id))return "";
+        
+        if(["selection","order","change","convert","ruler","file"].includes(id))return "";
         if(!board)return "NO ACTIVE CANVAS";
         if(busy)return "FINISH ACTIVE ARTWORK EDIT";
         if(["new","raster","correction"].includes(id))return doc.canCreateArtworkLayer()&&(!printLayer||id==="new"||id==="raster")?"":"LAYER CREATION UNAVAILABLE";
@@ -51,6 +51,8 @@ Item{
         if(id==="ungroup"){const p=doc.ungroupFoldersPlan();return p.ok?"":p.reason;}
         if(id==="duplicate"){const p=doc.duplicateLayerPlan(board);return p.ok?"":p.reason;}
         if(id==="delete"){if(folder){const p=doc.folderDeletePlan(folder.id);return p.ok?"":p.reason;}return activeLayer&&!locked&&doc.perspectiveDeleteAvailable(board,activeLayer)&&(!printLayer||doc.layerList(board).length>1)?"":"LAYER LOCKED OR UNAVAILABLE";}
+        if(["file-new","file-clipboard","file-refresh","file-refresh-clipboard"].includes(id))return viewport.printArchive&&!viewport.printArchive.busy&&doc.fileObjectReceipt(id.startsWith("file-refresh")?"replace":"new")?"":"FILE OBJECT SOURCE UNAVAILABLE";
+        if(id==="file-edit")return doc.isFileObject(activeLayer)&&!locked?"":"SELECT AN UNLOCKED FILE OBJECT";
         if(id==="ruler-new"||id==="frame-new")return !printLayer&&doc.canCreateArtworkLayer()?"":"GUIDE CREATION UNAVAILABLE";
         if(id==="guide-snap"||id==="guide-edit")return doc.isRulerFrame(activeLayer)&&(id==="guide-snap"||!locked)?"":"SELECT AN ELIGIBLE RULER OR FRAME GUIDE";
         if(id==="mask")return activeLayer&&!locked&&!printLayer&&!doc.isGuideLayer(activeLayer)?"":"SELECT AN EDITABLE MASK-CAPABLE LAYER";
@@ -64,7 +66,7 @@ Item{
     }
     function invokeCommand(id){
         const why=reason(id);if(why){feedback=why;return false;}
-        if(["selection","order","change","convert","ruler"].includes(id)){submenu=submenu===id?"":id;return true;}
+        if(["selection","order","change","convert","ruler","file"].includes(id)){submenu=submenu===id?"":id;return true;}
         feedback="";let ok=false;
         if(id==="new")ok=doc.addLayer();
         else if(id==="raster")ok=doc.addRasterLayer();
@@ -76,6 +78,8 @@ Item{
         else if(id==="delete")ok=deleteDialog.requestSelected();
         else if(id==="flatten")ok=flattenDialog.review();
         else if(id==="ruler-new"||id==="frame-new"){ok=doc.addRulerFrame(id==="ruler-new"?"ruler":"frame");if(ok){if(!workspace.draft.paneButtonOpen(3,0))workspace.draft.togglePaneButton(3,0);closeRequested();}}
+        else if(["file-new","file-clipboard","file-refresh","file-refresh-clipboard"].includes(id))ok=viewport.printArchive.importFileObject(id.startsWith("file-refresh")?"replace":"new",id.endsWith("clipboard")?"clipboard":"photo");
+        else if(id==="file-edit"){if(!workspace.draft.paneButtonOpen(3,0))workspace.draft.togglePaneButton(3,0);ok=true;closeRequested();}
         else if(id==="guide-snap")ok=doc.toggleRulerFrameSnap();
         else if(id==="guide-edit"){if(!workspace.draft.paneButtonOpen(3,0))workspace.draft.togglePaneButton(3,0);ok=true;closeRequested();}
         else if(id==="mask"){ok=doc.toggleLayerMask();if(ok)closeRequested();}
@@ -164,7 +168,8 @@ Item{
                         Controls.ToolTip.text:row.reason
                     }
                 }
-                SoulMenuHashText{width:parent.width;wrapMode:Text.Wrap;text:panel.feedback||panel.doc.notice||"DIMMED COMMANDS // UNAVAILABLE FOR THIS LAYER OR NOT YET IMPLEMENTED";color:Colors.yellow;font.pixelSize:10}
+                SoulMenuHashText{visible:panel.submenu==="file"&&panel.doc.isFileObject(panel.activeLayer);width:parent.width;wrapMode:Text.Wrap;text:visible?"MANAGED SOURCE R"+panel.activeLayer.content[0].object.revision+" / SHA256 "+panel.activeLayer.content[0].sha256+" / "+panel.activeLayer.content[0].width+"×"+panel.activeLayer.content[0].height+" px. Replacement is explicit; no external path retained.":"";color:Colors.cyan;font.pixelSize:9}
+                SoulMenuHashText{width:parent.width;wrapMode:Text.Wrap;text:panel.feedback||(panel.submenu==="file"?panel.viewport.printArchive?.notice:"")||panel.doc.notice||"DIMMED COMMANDS // UNAVAILABLE FOR THIS LAYER OR NOT YET IMPLEMENTED";color:Colors.yellow;font.pixelSize:10}
             }
         }
         NeonScrollBar{id:bar;flickable:scroll;mountingParent:parent;geometryHost:parent;barAreaWidth:8;barHandleWidth:5;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}

@@ -8,7 +8,7 @@ GohuText {
     property color glowColor: color
     font.pixelSize: 11
     textFormat: Text.PlainText
-    layer.enabled: glowEnabled && visible && width > 0 && height > 0
+    layer.enabled: glowEnabled && visible && Window.window !== null && width > 0 && height > 0 && GraphicsInfo.api !== GraphicsInfo.Software
     layer.samplerName: "source"
     layer.effect: DropShadow {
         horizontalOffset: 0

@@ -59,10 +59,12 @@ Singleton {
     // Explicit user edits persist with the notification policy owner.
     property bool weatherReportAuto:true
     property bool solarReportAuto:true
+    property bool systemReportAuto:true
     function setReportAutomatic(kind,value){
         if(!policyReady||["parse-error","load-error"].includes(policyStatus)||typeof value!=="boolean")return false;
         if(kind==="weather"){if(weatherReportAuto===value)return true;weatherReportAuto=value;}
         else if(kind==="solar"){if(solarReportAuto===value)return true;solarReportAuto=value;}
+        else if(kind==="system"){if(systemReportAuto===value)return true;systemReportAuto=value;}
         else return false;
         policyRevision++;schedulePolicySave();return true;
     }
@@ -1901,7 +1903,7 @@ Singleton {
             "savedAt": Date.now(),
             "defaultSnoozeDurationMs": Number(defaultSnoozeDurationMs),
             "startupPopupSeconds": StartupPolicy.timeout(startupPopupSeconds),
-            "reportAutomatic": {"weather":weatherReportAuto,"solar":solarReportAuto},
+            "reportAutomatic": {"weather":weatherReportAuto,"solar":solarReportAuto,"system":systemReportAuto},
             "policies": policies
         };
     }
@@ -1944,6 +1946,8 @@ Singleton {
         const reportAuto=document.reportAutomatic;
         weatherReportAuto=reportAuto===undefined?true:reportAuto?.weather===true;
         solarReportAuto=reportAuto===undefined?true:reportAuto?.solar===true;
+        // Older documents with Weather/Solar controls retain System auto-on.
+        systemReportAuto=reportAuto?.system===undefined?true:reportAuto.system===true;
         const loadedDuration = Number(document.defaultSnoozeDurationMs || 24 * 60 * 60 * 1000);
         defaultSnoozeDurationMs = Math.max(60 * 1000, Math.min(30 * 24 * 60 * 60 * 1000, loadedDuration));
 

@@ -898,6 +898,7 @@ PanelWindow {
 
     // Informational SYSTEM report from the same existing sample stream.
     CpuPlusSystemNotificationProducer {
+        id:systemDailyReportSource
         telemetry: sharedSystemTelemetry
     }
 
@@ -2088,6 +2089,7 @@ PanelWindow {
                 updatesController: softwareUpdateOffers
                 weatherReportOwner: weatherDailyReportSource
                 solarReportOwner: solarDailyReportSource
+                systemReportOwner: systemDailyReportSource
 
                 screen: Quickshell.screens.find(s => s.name === "DP-5")
                 keyboardActive: relationshipFocus.active

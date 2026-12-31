@@ -21,6 +21,9 @@ ShellRoot {
     property int slowCalls:0
     property int secondCalls:0
     property bool correctPskWitness:false
+    property bool quarantineOpen:false
+    property bool quarantineSecure:false
+    property int admissionChecks:0
     QtObject {
         id:backend
         property bool wifiEnabled:true
@@ -73,6 +76,13 @@ ShellRoot {
     Modules.NetworkWifiActions{
         id:owner
         backend:backend;device:device;networks:source.wifiObservedNetworks
+        requireProfileAdmission:true
+        admissionTransport:QtObject{function submit(request,callback){
+            h.admissionChecks++;
+            if(Object.keys(request).length!==2||request.action!=="check-wifi"){h.check(false,"admission contains unexpected data");return;}
+            const held=(h.quarantineOpen&&request.ssid===open.name)||(h.quarantineSecure&&request.ssid===secure.name);
+            callback(held?{ok:false,notice:"MATCHING PROFILE IN TRASH // RESTORE FIRST"}:{ok:true});
+        }}
         contextActive:window.menuOpen&&window.selectedMode==="wifi"
     }
     QtObject{
@@ -126,6 +136,9 @@ ShellRoot {
             if(!h.check(h.click(h.get("networkWifiRadio"))&&backend.wifiEnabled&&h.radioWrites===2,"actual radio on + readback"))return;h.step++;return;}
         if(h.step===4){const advanced=h.get("networkDeviceAction_3");
             if(!h.check(advanced&&!advanced.interactive&&h.get("networkDeviceName_3").textFormat===Text.PlainText&&h.get("networkDeviceName_3").text==="Fictional <b>enterprise</b>\ufffd"&&h.click(advanced)&&h.invalidCalls===0,"unsaved enterprise remains editor-only"))return;
+            h.quarantineOpen=true;
+            if(!h.check(h.click(h.get("networkDeviceAction_0"))&&h.openCalls===0&&owner.status.includes("IN TRASH"),"generic nearby connection cannot activate quarantined profile"))return;
+            h.quarantineOpen=false;
             if(!h.check(h.click(h.get("networkDeviceAction_0"))&&h.openCalls===1,"explicit open network connect"))return;h.step++;return;}
         if(h.step===5){if(!open.connected)return;
             if(!h.check(owner.status.includes("CONNECTED")&&open.known&&h.click(h.get("networkDeviceAction_0"))&&!open.connected,"connected saved observed then disconnect pointer"))return;
@@ -138,6 +151,11 @@ ShellRoot {
         if(h.step===62){if(!h.get("networkWifiPassword"))return;h.capture("network-wifi-password-empty",60);return;}
         if(h.step===60){const field=h.get("networkWifiPassword"),join=h.get("networkWifiPasswordJoin");if(!field||!join)return;
             h.enter(field,"bad");if(!h.check(!join.interactive&&h.pskCalls===0,"invalid key refused without native dispatch"))return;
+            h.quarantineSecure=true;h.enter(field,"fixture-wrong");
+            if(!h.check(h.click(join)&&h.pskCalls===0&&owner.status.includes("IN TRASH"),"recheck Trash before any credential dispatch"))return;
+            h.quarantineSecure=false;h.step=601;return;}
+        if(h.step===601){if(!h.check(h.click(h.get("networkDeviceAction_1"))&&owner.needsPassword,"unquarantined secured entry can reopen"))return;h.step=602;return;}
+        if(h.step===602){const field=h.get("networkWifiPassword"),join=h.get("networkWifiPasswordJoin");if(!field||!join)return;
             h.enter(field,"fixture-wrong");if(!h.check(h.click(join)&&h.pskCalls===1,"synthetic incorrect key dispatch direct to exact owner"))return;h.step=7;return;}
         if(h.step===7){const field=h.get("networkWifiPassword"),join=h.get("networkWifiPasswordJoin");if(!field||!join||!owner.needsPassword)return;
             if(!h.check(field.text===""&&!join.interactive&&h.pskCalls===1,"wrong credential cleared, no auto retry"))return;

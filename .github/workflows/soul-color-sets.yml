@@ -15,6 +15,7 @@ on:
       - 'components/SaveButton.qml'
       - 'assets/icons/save-card.svg'
       - 'tests/fixtures/SoulColorSet*.qml'
+      - 'tests/fixtures/SoulColorBurnNative.qml'
       - 'tests/components/test_soul_color_set*'
       - '.github/workflows/soul-color-sets.yml'
 permissions:
@@ -92,3 +93,15 @@ jobs:
           assert Path(sys.argv[1]).read_bytes()==b'{corrupt'
           print("SOUL_COLOR_SET_CORRUPT_BYTES_PRESERVED")
           PY
+
+      - name: Native selected-color Burn and exact confirmation
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-soul-color-burn.qml"
+          trap 'rm -f "$fixture"; rm -rf "$work"' EXIT
+          mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache"; chmod 700 "$work/runtime"
+          cp tests/fixtures/SoulColorBurnNative.qml "$fixture"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-real-bus" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 DISPLAY= WAYLAND_DISPLAY= timeout 35s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
+          grep -q SOUL_COLOR_BURN_NATIVE_PASS "$work/log"

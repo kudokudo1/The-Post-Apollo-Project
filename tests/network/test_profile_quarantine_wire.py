@@ -15,6 +15,7 @@ from gi.repository import Gio, GLib
 
 SECRET="fixture-never-read-secret"
 ACTIVE="/org/freedesktop/NetworkManager/ActiveConnection/1"
+AP="/org/freedesktop/NetworkManager/AccessPoint/1"
 
 def serve():
     bus=Gio.bus_get_sync(Gio.BusType.SYSTEM,None)
@@ -25,6 +26,7 @@ def serve():
         try:
             if name=="ListConnections":out=GLib.Variant("(ao)",([PATH] if state["exists"] else [],))
             elif name=="GetDevices":out=GLib.Variant("(ao)",([DEVICE],))
+            elif name=="GetAllAccessPoints":out=GLib.Variant("(ao)",([AP],))
             elif name=="GetSettings":out=GLib.Variant.new_tuple(p.encode(state["settings"]))
             elif name=="Update2":
                 data=p.groups(args.get_child_value(0));flags=args.get_child_value(1).unpack();opts=args.get_child_value(2).unpack()
@@ -50,6 +52,11 @@ def serve():
         except Exception:
             inv.return_dbus_error("org.freedesktop.NetworkManager.TestRefused","Synthetic wire assertion refused")
     def properties(conn,sender,path,interface,name):
+        if name=="Ssid":return GLib.Variant("ay",b"Synthetic lab")
+        if name=="HwAddress":return GLib.Variant("s","02:01:02:03:04:05")
+        if name=="Mode":return GLib.Variant("u",2)
+        if name=="RsnFlags":return GLib.Variant("u",1416)
+        if name=="Frequency":return GLib.Variant("u",2412)
         if name=="VersionId":return GLib.Variant("t",state["version"])
         if name=="ActiveConnections":return GLib.Variant("ao",[ACTIVE] if state["active"] else [])
         if name in {"WirelessEnabled","WirelessHardwareEnabled","Managed"}:return GLib.Variant("b",True)
@@ -62,6 +69,8 @@ def serve():
       (p.ROOT,iface(p.NM_NAME,method("GetDevices",(),("ao",))+method("ActivateConnection",("o","o","o"),("o",))+method("DeactivateConnection",("o",)),prop("ActiveConnections","ao")+prop("WirelessEnabled","b")+prop("WirelessHardwareEnabled","b"))),
       (p.ROOT+"/Settings",iface(p.SETTINGS,method("ListConnections",(),("ao",)))),
       (DEVICE,iface(p.NM_NAME+".Device",props=prop("DeviceType","u")+prop("Managed","b")+prop("Interface","s")+prop("ActiveConnection","o"))),
+      (DEVICE,iface(p.NM_NAME+".Device.Wireless",method("GetAllAccessPoints",(),("ao",)))),
+      (AP,iface(p.NM_NAME+".AccessPoint",props=prop("Ssid","ay")+prop("HwAddress","s")+prop("Mode","u")+prop("RsnFlags","u")+prop("Frequency","u"))),
       (ACTIVE,iface(p.NM_NAME+".Connection.Active",props=prop("Connection","o")+prop("State","u"))),
       (PATH,iface(p.CONNECTION,method("GetSettings",(),("a{sa{sv}}",))+method("Update2",("a{sa{sv}}","u","a{sv}"),("a{sv}",))+method("Delete"),prop("VersionId","t")))]
     for path,info in objects:bus.register_object(path,info,methods,properties,None)
@@ -92,7 +101,7 @@ def harness():
             assert not cli({"action":"activate","device":DEVICE,**{k:trashed["profile"][k] for k in ("id","version","owner","path")}})["ok"]
             restore=action("restore",cold["trashedProfiles"][0]);assert restore["ok"] and restore["profile"]["version"]=="44" and restore["profile"]["autoconnect"]
             second=action("trash",inventory()["profiles"][0]);assert second["ok"]
-            plan=cli({"action":"plan-wifi-connect","ssid":"Synthetic lab","deviceName":"fixture","security":"personal","profileIds":[]})
+            plan=cli({"action":"plan-wifi-connect","ssid":"Synthetic lab","deviceName":"fixture","security":"sae","profileIds":[]})
             assert plan["ok"] and plan["route"]=="restore" and plan["profile"]["id"]==UUID and plan["device"]==DEVICE
             exact=action("restore-for-connect",plan["profile"])
             assert exact["ok"] and exact["profile"]["version"]=="46" and not exact["profile"]["active"] and exact["profile"]["autoconnect"]

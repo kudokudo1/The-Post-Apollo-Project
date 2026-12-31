@@ -4,6 +4,7 @@ import "../../services/weather" as WeatherServices
 import "StationViewerPolicy.js" as ViewerPolicy
 import "../../services/weather/StationDiscoveryPolicy.js" as DiscoveryPolicy
 import "StationMapProjectionPolicy.js" as MapProjection
+import "StationBasemapPaintPolicy.js" as BasemapPaint
 import "StationMapCompanionPolicy.js" as MapCompanion
 import "StationNaturalEarthLand110.js" as NaturalEarthLand
 import "StationNaturalEarthContext110.js" as NaturalEarthContext
@@ -25,6 +26,7 @@ import "StationMediaSubjectPanelPolicy.js" as MediaPanelPolicy
 // before MediaDeck's persistent transport is connected.
 Rectangle {
     id: stationDiscovery
+    readonly property alias discoveryBackend: source
 
     property string domain: "map"
     // Existing GDELT, source cooldown and in-pane article inspector reused.
@@ -1735,7 +1737,7 @@ Rectangle {
     // MEDIA M7 // Fixed request and filter controls. The GDELT collector
     // remains 'source' below; the one publisherFeedsContent instance owns
     // both BBC and Al Jazeera. Only content within discoveryScroll moves.
-    Column {
+    Loader {
         id: reportsFixedToolbar
         objectName: "media-m7-reports-pinned-toolbar"
         anchors.top: parent.top
@@ -1744,12 +1746,16 @@ Rectangle {
         anchors.right: parent.right
         anchors.leftMargin: 8
         anchors.rightMargin: 8
-        spacing: stationDiscovery.compactOverviewReportsToolbar ? 1 : 2
         visible: stationDiscovery.domain === "news"
                  && stationDiscovery.reportsToolbarActive
                  && !stationDiscovery.viewerOpen
-        height: visible ? implicitHeight : 0
+        active: stationDiscovery.domain === "news" && stationDiscovery.reportsToolbarActive
+        height: visible && item ? item.implicitHeight : 0
         z: 2
+        sourceComponent: Column {
+            // Loader.source is a URL, not the existing discovery provider.
+            readonly property var source: stationDiscovery.discoveryBackend
+            spacing: stationDiscovery.compactOverviewReportsToolbar ? 1 : 2
 
         // M9 // The cyan NEWS title and the two original publisher VIEW/HIDE
         // actions belong to the fixed instrument, not the scrolling list.
@@ -2070,6 +2076,7 @@ Rectangle {
             width: parent.width
             height: 1
             color: Colors.cyan
+        }
         }
     }
 
@@ -2949,6 +2956,7 @@ Rectangle {
                 Rectangle {
                     id: mapPlot
                     objectName: "earth-e2-single-map-plot"
+                    property bool baseReady:false
                     // E2 repair: the original map is first positioned by
                     // mapCanvasSection's Column. A direct parent binding can
                     // carry that old Column y-coordinate into pinnedMapHost,
@@ -2988,6 +2996,12 @@ Rectangle {
                         property real viewCenterLon: stationDiscovery.mapCenterLon
                         property real viewCenterLat: stationDiscovery.mapCenterLat
 
+                        // A hidden/clipped first pass must not consume the
+                        // only request. Wake once when the actual plot returns.
+                        onVisibleChanged: if(visible) requestPaint()
+                        onAvailableChanged: if(available && visible) requestPaint()
+                        onPainted: if(width>0 && height>0 && landPolygons.length>0)
+                            mapPlot.baseReady=true
                         onLandPolygonsChanged: requestPaint()
                         onViewZoomChanged: requestPaint()
                         onViewCenterLonChanged: requestPaint()
@@ -2995,57 +3009,19 @@ Rectangle {
                         onWidthChanged: requestPaint()
                         onHeightChanged: requestPaint()
 
-                        function projectedRing(rawRing, offset) {
-                            const ring = SmokePolicy.unwrapRing(rawRing);
-                            if (ring.length < 4)
-                                return [];
-
-                            const points = [];
-                            let minX = Infinity;
-                            let maxX = -Infinity;
-                            let minY = Infinity;
-                            let maxY = -Infinity;
-
-                            for (let i = 0; i < ring.length; i++) {
-                                const point = MapProjection.projectUnwrapped(
-                                    ring[i][0] + offset,
-                                    ring[i][1],
-                                    width,
-                                    height,
-                                    viewZoom,
-                                    viewCenterLon,
-                                    viewCenterLat
-                                );
-                                if (!point.valid)
-                                    return [];
-                                points.push(point);
-                                minX = Math.min(minX, point.x);
-                                maxX = Math.max(maxX, point.x);
-                                minY = Math.min(minY, point.y);
-                                maxY = Math.max(maxY, point.y);
-                            }
-
-                            if (maxX < 0 || minX > width
-                                    || maxY < 0 || minY > height)
-                                return [];
-                            return points;
-                        }
-
-                        function drawRing(ctx, points) {
-                            if (!points || points.length < 4)
-                                return false;
-                            ctx.beginPath();
-                            ctx.moveTo(points[0].x, points[0].y);
-                            for (let i = 1; i < points.length; i++)
-                                ctx.lineTo(points[i].x, points[i].y);
-                            ctx.closePath();
-                            return true;
+                        function preparedRing(rawRing) {
+                            return BasemapPaint.prepare(
+                                SmokePolicy.unwrapRing(rawRing),4);
                         }
 
                         onPaint: {
                             const ctx = getContext("2d");
                             ctx.clearRect(0, 0, width, height);
                             const offsets = [-360, 0, 360];
+                            const view=BasemapPaint.viewport(width,height,
+                                MapProjection.clampView(viewZoom,viewCenterLon,viewCenterLat));
+                            if (!view)
+                                return;
 
                             for (let polygonIndex = 0;
                                  polygonIndex < landPolygons.length;
@@ -3054,33 +3030,29 @@ Rectangle {
                                 if (!Array.isArray(polygon)
                                         || polygon.length === 0)
                                     continue;
+                                const outer=preparedRing(polygon[0]);
+                                const holes=[];
+                                for(let ringIndex=1;ringIndex<polygon.length;ringIndex++)
+                                    holes.push(preparedRing(polygon[ringIndex]));
 
                                 for (let copy = 0;
                                      copy < offsets.length;
                                      copy++) {
                                     const offset = offsets[copy];
-                                    const outer = projectedRing(
-                                        polygon[0], offset
-                                    );
-                                    if (!drawRing(ctx, outer))
+                                    if (!BasemapPaint.trace(ctx,outer,offset,view,true))
                                         continue;
-
                                     ctx.fillStyle = "rgba(22,5,31,0.96)";
                                     ctx.strokeStyle = "rgba(85,207,202,0.58)";
                                     ctx.lineWidth = 1;
                                     ctx.fill();
                                     ctx.stroke();
 
-                                    // Natural Earth land contains rare interior
-                                    // holes. Paint those back to Station ocean
-                                    // rather than claiming they are land.
-                                    for (let ringIndex = 1;
-                                         ringIndex < polygon.length;
+                                    // Same Natural Earth holes, ocean fill and
+                                    // antimeridian copies as the original map.
+                                    for (let ringIndex = 0;
+                                         ringIndex < holes.length;
                                          ringIndex++) {
-                                        const hole = projectedRing(
-                                            polygon[ringIndex], offset
-                                        );
-                                        if (!drawRing(ctx, hole))
+                                        if (!BasemapPaint.trace(ctx,holes[ringIndex],offset,view,true))
                                             continue;
                                         ctx.fillStyle = "#1B0623";
                                         ctx.fill();
@@ -3088,6 +3060,16 @@ Rectangle {
                                 }
                             }
                         }
+                    }
+
+                    QuietText {
+                        objectName: "earth-local-cartography-loading"
+                        anchors.centerIn: parent
+                        visible: !mapPlot.baseReady && mapPlot.visible
+                        text: "LOADING LOCAL MAP…"
+                        color: Colors.cyan
+                        font.pixelSize: 11
+                        z: 0.07
                     }
 
                     Canvas {
@@ -3116,56 +3098,13 @@ Rectangle {
                         onViewZoomChanged: requestPaint()
                         onViewCenterLonChanged: requestPaint()
                         onViewCenterLatChanged: requestPaint()
+                        onVisibleChanged: if(visible) requestPaint()
                         onWidthChanged: requestPaint()
                         onHeightChanged: requestPaint()
 
-                        function projectedLine(rawLine, offset) {
-                            if (!Array.isArray(rawLine)
-                                    || rawLine.length < 2)
-                                return [];
-                            const points = [];
-                            let minX = Infinity;
-                            let maxX = -Infinity;
-                            let minY = Infinity;
-                            let maxY = -Infinity;
-
-                            for (let i = 0; i < rawLine.length; i++) {
-                                const point = rawLine[i];
-                                if (!Array.isArray(point)
-                                        || point.length < 2)
-                                    return [];
-                                const projected =
-                                    MapProjection.projectUnwrapped(
-                                        Number(point[0]) + offset,
-                                        Number(point[1]),
-                                        width,
-                                        height,
-                                        viewZoom,
-                                        viewCenterLon,
-                                        viewCenterLat
-                                    );
-                                if (!projected.valid)
-                                    return [];
-                                points.push(projected);
-                                minX = Math.min(minX, projected.x);
-                                maxX = Math.max(maxX, projected.x);
-                                minY = Math.min(minY, projected.y);
-                                maxY = Math.max(maxY, projected.y);
-                            }
-
-                            if (maxX < 0 || minX > width
-                                    || maxY < 0 || minY > height)
-                                return [];
-                            return points;
-                        }
-
-                        function strokeLine(ctx, points, color, lineWidth) {
-                            if (!points || points.length < 2)
+                        function strokeLine(ctx, path, offset, view, color, lineWidth) {
+                            if (!BasemapPaint.trace(ctx,path,offset,view,false))
                                 return;
-                            ctx.beginPath();
-                            ctx.moveTo(points[0].x, points[0].y);
-                            for (let i = 1; i < points.length; i++)
-                                ctx.lineTo(points[i].x, points[i].y);
                             ctx.strokeStyle = color;
                             ctx.lineWidth = lineWidth;
                             ctx.stroke();
@@ -3184,12 +3123,16 @@ Rectangle {
                             const ctx = getContext("2d");
                             ctx.clearRect(0, 0, width, height);
                             const offsets = [-360, 0, 360];
+                            const view=BasemapPaint.viewport(width,height,
+                                MapProjection.clampView(viewZoom,viewCenterLon,viewCenterLat));
+                            if(!view)return;
 
                             if (showCountry) {
                                 for (let rowIndex = 0;
                                      rowIndex < countryLines.length;
                                      rowIndex++) {
                                     const row = countryLines[rowIndex];
+                                    const path=BasemapPaint.prepare(row.line,2);
                                     const disputed = disputedClass(
                                         row.className
                                     );
@@ -3198,10 +3141,7 @@ Rectangle {
                                          copy++) {
                                         strokeLine(
                                             ctx,
-                                            projectedLine(
-                                                row.line,
-                                                offsets[copy]
-                                            ),
+                                            path, offsets[copy], view,
                                             disputed
                                             ? "rgba(242,190,78,0.74)"
                                             : "rgba(220,243,250,0.34)",
@@ -3216,15 +3156,13 @@ Rectangle {
                                      rowIndex < admin1Lines.length;
                                      rowIndex++) {
                                     const row = admin1Lines[rowIndex];
+                                    const path=BasemapPaint.prepare(row.line,2);
                                     for (let copy = 0;
                                          copy < offsets.length;
                                          copy++) {
                                         strokeLine(
                                             ctx,
-                                            projectedLine(
-                                                row.line,
-                                                offsets[copy]
-                                            ),
+                                            path, offsets[copy], view,
                                             "rgba(91,95,212,0.30)",
                                             0.7
                                         );
@@ -3500,6 +3438,7 @@ Rectangle {
                         onViewZoomChanged: requestPaint()
                         onViewCenterLonChanged: requestPaint()
                         onViewCenterLatChanged: requestPaint()
+                        onVisibleChanged: if(visible) requestPaint()
                         onWidthChanged: requestPaint()
                         onHeightChanged: requestPaint()
 
@@ -4185,6 +4124,16 @@ Rectangle {
                     stationDiscovery.openRow(row);
                 }
             }
+            // NEWS controls are never constructed for EARTH or RADIO.
+            // They remain one continuous Column in NEWS, with the same spacing.
+            Loader {
+                width: parent.width
+                active: stationDiscovery.domain === "news"
+                height: item ? item.implicitHeight : 0
+                visible: active && height > 0
+                sourceComponent: Column {
+                    readonly property var source: stationDiscovery.discoveryBackend
+                    spacing: content.spacing
             Row {
                 id: newsTopicRail
                 width: parent.width
@@ -4782,16 +4731,24 @@ Rectangle {
                 font.pixelSize: 10
             }
 
+                }
+            }
+
             QuietText {
                 width: parent.width
                 text: stationDiscovery.sourceCaution
                 font.pixelSize: 11
             }
 
-            Column {
+            Loader {
                 width: parent.width
-                spacing: 7
-                visible: stationDiscovery.eventContextInspectorOpen
+                active: stationDiscovery.eventContextInspectorOpen
+                visible: active
+                height: item ? item.implicitHeight : 0
+                sourceComponent: Column {
+                    readonly property var source: stationDiscovery.discoveryBackend
+                    spacing: 7
+
 
                 StationSectionDivider {
                     width: parent.width
@@ -4854,12 +4811,18 @@ Rectangle {
                     onArchivePairRequested: (earlier, later) =>
                         stationDiscovery.selectArchivePair(earlier, later)
                 }
+                }
             }
 
-            Column {
+            Loader {
                 width: parent.width
-                spacing: 7
-                visible: stationDiscovery.gdacsInspectorOpen
+                active: stationDiscovery.gdacsInspectorOpen
+                visible: active
+                height: item ? item.implicitHeight : 0
+                sourceComponent: Column {
+                    readonly property var source: stationDiscovery.discoveryBackend
+                    spacing: 7
+
 
                 StationSectionDivider {
                     width: parent.width
@@ -4972,12 +4935,18 @@ Rectangle {
                         }
                     }
                 }
+                }
             }
 
-            Column {
+            Loader {
                 width: parent.width
-                spacing: 7
-                visible: stationDiscovery.earthquakeInspectorOpen
+                active: stationDiscovery.earthquakeInspectorOpen
+                visible: active
+                height: item ? item.implicitHeight : 0
+                sourceComponent: Column {
+                    readonly property var source: stationDiscovery.discoveryBackend
+                    spacing: 7
+
 
                 StationSectionDivider {
                     width: parent.width
@@ -5119,12 +5088,18 @@ Rectangle {
                         }
                     }
                 }
+                }
             }
 
-            Column {
+            Loader {
                 width: parent.width
-                spacing: 7
-                visible: stationDiscovery.newsMentionInspectorOpen
+                active: stationDiscovery.newsMentionInspectorOpen
+                visible: active
+                height: item ? item.implicitHeight : 0
+                sourceComponent: Column {
+                    readonly property var source: stationDiscovery.discoveryBackend
+                    spacing: 7
+
 
                 StationSectionDivider {
                     width: parent.width
@@ -5222,12 +5197,18 @@ Rectangle {
                         }
                     }
                 }
+                }
             }
 
-            Column {
+            Loader {
                 width: parent.width
-                spacing: 7
-                visible: stationDiscovery.mapInspectorOpen
+                active: stationDiscovery.mapInspectorOpen
+                visible: active
+                height: item ? item.implicitHeight : 0
+                sourceComponent: Column {
+                    readonly property var source: stationDiscovery.discoveryBackend
+                    spacing: 7
+
 
                 StationSectionDivider {
                     width: parent.width
@@ -5324,12 +5305,18 @@ Rectangle {
                         }
                     }
                 }
+                }
             }
 
-            Column {
+            Loader {
                 width: parent.width
-                spacing: 7
-                visible: stationDiscovery.hotspotInspectorOpen
+                active: stationDiscovery.hotspotInspectorOpen
+                visible: active
+                height: item ? item.implicitHeight : 0
+                sourceComponent: Column {
+                    readonly property var source: stationDiscovery.discoveryBackend
+                    spacing: 7
+
 
                 StationSectionDivider {
                     width: parent.width
@@ -5414,6 +5401,7 @@ Rectangle {
                             font.pixelSize: 9
                         }
                     }
+                }
                 }
             }
 

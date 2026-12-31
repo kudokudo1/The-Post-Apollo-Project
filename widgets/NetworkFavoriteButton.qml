@@ -6,6 +6,9 @@ import qs.services.favorites
 // Use the AppControl result-list star, never the Favorites toolbar face.
 FavoriteEntryStar {
     id: button
+    // Keep the canonical 19px artwork and 30px vertical hit target;
+    // only the Network list reserves a compact horizontal cell.
+    width: 22
     property string favoriteKey: ""
     property var favoriteStore: FavoritesDefaultStore
     property bool motionActive: visible

@@ -149,12 +149,12 @@ Item {
         anchors{left:parent.left;right:parent.right;top:parent.top;margins:5} spacing:4
         Row{
             width:parent.width;height:27;spacing:4
-            ActionButton{objectName:"networkProfilesBack";width:(parent.width-8-34)/2;height:parent.height;accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;
-                label:pane.creatingProfile?"CANCEL NEW PROFILE":pane.creatingHidden?"CANCEL HIDDEN NETWORK":(pane.dirty||pane.securityDirty)?"BACK / DISCARD DRAFT":"BACK";available:!pane.owner.busy&&!pane.pendingDelete;onTriggered:{
+            BackDaggerButton{objectName:"networkProfilesBack";width:(parent.width-8-34)/2;height:parent.height;
+                backCaption:pane.creatingProfile?"CANCEL NEW PROFILE":pane.creatingHidden?"CANCEL HIDDEN NETWORK":(pane.dirty||pane.securityDirty)?"BACK / DISCARD DRAFT":"";available:!pane.owner.busy&&!pane.pendingDelete;onBackRequested:{
                     if(pane.creatingProfile){pane.leave();}else if(pane.trashMode){pane.trashMode=false;pane.refresh()}else if(pane.creatingHidden){pane.creatingHidden=false}else if(pane.selected&&!pane.context){pane.selected=null;pane.dirty=false;pane.clearDelete()}else pane.leave()
                 }}
-            ModeButton{objectName:"networkProfilesRefresh";width:(parent.width-8-34)/2;height:parent.height;textOnly:true;bordered:true;
-                labelText:(pane.dirty||pane.securityDirty)?"DISCARD / REFRESH":"REFRESH";interactive:!pane.owner.busy&&!pane.pendingDelete;onTriggered:pane.refresh()}
+            ActionButton{objectName:"networkProfilesRefresh";width:(parent.width-8-34)/2;height:parent.height;labelPixelSize:10;accentColor:Colors.yellow;
+                label:(pane.dirty||pane.securityDirty)?"DISCARD / REFRESH":"REFRESH";available:!pane.owner.busy&&!pane.pendingDelete;onTriggered:pane.refresh()}
             NetworkProfileTrashButton{objectName:"networkSavedProfileTrashMenu";width:34;height:parent.height;selected:pane.trashMode;visible:!pane.creatingProfile;available:!pane.owner.busy&&!pane.pendingDelete&&!pane.dirty&&!pane.securityDirty&&!pane.creatingHidden;Accessible.name:"Open recoverable network profile Trash";onClicked:{pane.trashMode=!pane.trashMode;pane.refresh()}}
         }
         ModeButton{

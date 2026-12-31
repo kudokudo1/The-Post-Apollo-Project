@@ -73,7 +73,7 @@ Item {
                 }
             }
             NetworkHashText{objectName:"networkHotspotNotice";width:parent.width;text:pane.owner.hotspotNotice;font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
-            ModeButton{objectName:"networkHotspotRefresh";width:parent.width;height:30;labelText:"REFRESH";textOnly:true;bordered:true;interactive:!pane.owner.busy&&!pane.creating;opacity:interactive?1:.45;onTriggered:pane.owner.readHotspots()}
+            ActionButton{objectName:"networkHotspotRefresh";width:parent.width;height:30;label:"REFRESH";labelPixelSize:10;accentColor:Colors.yellow;available:!pane.owner.busy&&!pane.creating;onTriggered:pane.owner.readHotspots()}
         }
     }
     NeonScrollBar{id:bar;flickable:view;geometryHost:pane;visible:view.contentHeight>view.height}

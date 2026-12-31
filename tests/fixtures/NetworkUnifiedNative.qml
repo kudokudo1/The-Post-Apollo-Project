@@ -132,6 +132,7 @@ ShellRoot{
         }
         if(h.step===11){
             const p=h.get("networkExtraProfile_0");if(!p)return;
+            const refresh=h.get("networkExtraRefresh");if(!h.check(refresh?.label==="REFRESH"&&Qt.colorEqual(refresh.accentColor,Components.Colors.yellow)&&Qt.colorEqual(refresh.idleForegroundColor,Components.Colors.yellow)&&Qt.colorEqual(refresh.idleBorderColor,Components.Colors.yellow)&&Qt.colorEqual(refresh.idleContentGlowColor,Components.Colors.yellow),"actual Network inventory refresh yellow semantics"))return;
             if(!h.check(window.selectedMode==="dsl"&&p.text==="Saved PPPoE // PPPOE // SAVED"&&h.get("networkModeStatus").text==="0 DEVICE(S) // 1 SAVED PROFILE(S)"&&h.extraReads===3&&h.click(h.get("networkExtraRefresh")),"real saved profile and no fabricated DSL hardware, explicit refresh"))return;
             h.capture("network-dsl",12);return;
         }

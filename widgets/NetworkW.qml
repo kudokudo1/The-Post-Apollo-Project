@@ -499,7 +499,7 @@ PanelWindow {
                                     Accessible.description:interactive?"Open exact saved NetworkManager profile":"No supported saved profile identity observed"
                                     onTriggered:root.openProfileContext(entry.target)
                                 }
-                                BurnButton{
+                                BurnButton{legacyOwnerConfirmation:true;
                                     id:burn;objectName:"networkDeviceBurn_"+entry.index;z:3
                                     anchors{right:parent.right;rightMargin:4;top:parent.top;topMargin:7}
                                     width:28;height:28;available:root.burnReviewAvailable(entry.target)
@@ -533,7 +533,7 @@ PanelWindow {
                                             Row{width:parent.width;height:30;spacing:4
                                                 ActionButton{objectName:"networkBurnCancel";width:(parent.width-8)/3;height:30;label:"CANCEL";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;available:!profiles.busy;onTriggered:root.clearBurn()}
                                                 ModeButton{objectName:"networkBurnRefresh";width:(parent.width-8)/3;height:30;textOnly:true;bordered:true;labelText:"REVIEW";interactive:!profiles.busy;onTriggered:root.startBurn(entry.modelData,entry.target)}
-                                                BurnButton{objectName:"networkBurnConfirm";width:(parent.width-8)/3;height:30;Accessible.name:"Confirm forget exact saved profile";available:root.canConfirmBurn();opacity:available?1:.42;onClicked:root.confirmBurn()}
+                                                BurnButton{legacyOwnerConfirmation:true;objectName:"networkBurnConfirm";width:(parent.width-8)/3;height:30;Accessible.name:"Confirm forget exact saved profile";available:root.canConfirmBurn();opacity:available?1:.42;onClicked:root.confirmBurn()}
                                             }
                                         }
                                         Item{width:parent.width;height:2}

@@ -21,7 +21,7 @@ ShellRoot{
     function click(i){return !!i&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0)}
     function check(v,msg){if(!v){console.error("SOUL_COLOR_BURN_FAIL",step,msg);Qt.callLater(()=>Qt.exit(1))}return v}
     Connections{target:draft.colorSetDraft;function onSaveRequested(candidate){draft.colorSetDraft.acceptSaved(candidate)}}
-    Timer{interval:180;repeat:true;running:true;onTriggered:{
+    Timer{interval:320;repeat:true;running:true;onTriggered:{
         if(++h.ticks>100){h.check(false,"timeout");return}
         const sets=draft.colorSetDraft,b=h.get("soulPane4CornerButton_3")
         if(!b)return
@@ -33,14 +33,14 @@ ShellRoot{
         if(h.step===1){
             if(!h.check(h.click(h.get("soulColorSetSwatch_0"))&&sets.selectedColorId===h.targetId&&b.available&&h.get("burnGlyph"),"actual exact selected red swatch and canonical Burn"))return
             h.beforeInk=draft.colorDraft.selectedHex
-            if(!h.check(h.click(b)&&pane.confirmAction==="color"&&pane.confirmId===h.targetId&&sets.colors.length===2,"real Burn only requests color confirmation"))return;h.step++;return
+            if(!h.check(h.click(b)&&b.burnState==="armed"&&pane.confirmAction===""&&sets.colors.length===2,"real first Burn arms exact color in place"))return;h.step++;return
         }
         if(h.step===2){
-            if(!h.check(h.click(h.get("soulColorSetCancel"))&&sets.colors.length===2&&pane.confirmAction==="","Cancel unchanged"))return
-            if(!h.check(h.click(b)&&pane.confirmId===h.targetId,"request again exact color"))return;h.step++;return
+            b.forceActiveFocus();if(!h.check(pointer.keyClick(Qt.Key_Escape,Qt.NoModifier,0)&&sets.colors.length===2&&b.burnState==="idle","actual Escape cancels without change"))return
+            if(!h.check(h.click(b)&&b.burnState==="armed","arm again exact color"))return;h.step++;return
         }
         if(h.step===3){
-            if(!h.check(h.click(h.get("soulColorSetConfirm"))&&sets.colors.length===1&&sets.colors[0].id===h.otherId&&sets.selectedId===h.setId&&sets.working.sets.length===3&&sets.dirty&&JSON.stringify(sets.record)===h.priorRecord&&draft.colorDraft.selectedHex===h.beforeInk,"exact selected color only; set and active ink unchanged; explicit Save needed"))return
+            if(!h.check(h.click(b)&&b.burnState==="success"&&sets.colors.length===1&&sets.colors[0].id===h.otherId&&sets.selectedId===h.setId&&sets.working.sets.length===3&&sets.dirty&&JSON.stringify(sets.record)===h.priorRecord&&draft.colorDraft.selectedHex===h.beforeInk,"exact selected color only; set and active ink unchanged; explicit Save needed"))return
             pane.gearOpen=false;pane.historyMode=true;h.step++;return
         }
         if(h.step===4){if(!h.check(!b.available&&h.click(b)&&sets.colors.length===1&&!pane.gearOpen,"History is not stored palette deletion"))return

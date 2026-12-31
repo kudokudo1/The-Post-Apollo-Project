@@ -203,7 +203,7 @@ Item {
                     onTriggered:if(pane.confirmDisconnect)pane.owner.disconnect(pane.selected);else pane.confirmDisconnect=true}
                 Row{
                     width:parent.width;height:30;spacing:4
-                    BurnButton{objectName:"networkProfileDelete";width:32;height:30
+                    BurnButton{legacyOwnerConfirmation:true;objectName:"networkProfileDelete";width:32;height:30
                         available:!!pane.selected&&!pane.selected.active&&!pane.owner.busy&&!pane.owner.outcomeUnknown&&!pane.dirty&&!enterpriseSettings.dirty
                         selected:pane.confirmDelete;opacity:available?1:.45
                         Accessible.name:pane.confirmDelete?"Confirm forget exact saved profile":"Forget saved profile"

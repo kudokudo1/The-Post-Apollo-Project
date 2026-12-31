@@ -8,6 +8,8 @@ Item {
     property var transport:null // synthetic isolated fixture only
     property var pending:null
     property var profiles:[]
+    property var devices:[]
+    property string ownerToken:""
     property string notice:""
     property bool outcomeUnknown:false
     property bool exited:false
@@ -27,6 +29,8 @@ Item {
     }
     function read(type){return submit({action:"list",type:type})}
     function edit(row,draft){return submit({action:"edit",owner:row.owner,path:row.path,id:row.id,version:row.version,draft:draft})}
+    function activate(row,device){return submit({action:"activate",owner:row.owner,path:row.path,id:row.id,version:row.version,device:device})}
+    function createHidden(ssid,security,password,connect,device){return submit({action:"create-hidden",owner:ownerToken,device:device,ssid:ssid,security:security,password:password,connect:connect})}
     function remove(row){return submit({action:"delete",owner:row.owner,path:row.path,id:row.id,version:row.version,confirmed:true})}
     function finish(result){
         if(!pending)return
@@ -35,8 +39,10 @@ Item {
         const ok=result?.ok===true
         notice=typeof result?.notice==="string"?result.notice:(ok?"SAVED PROFILES LOADED":"OUTCOME UNKNOWN // REFRESH")
         if(ok&&request.action==="list"&&Array.isArray(result.profiles)){
-            profiles=result.profiles;outcomeUnknown=false
-        }else if(ok&&request.action==="edit"&&result.profile?.id===request.id){
+            profiles=result.profiles;devices=result.devices??[];ownerToken=result.owner??"";outcomeUnknown=false
+        }else if(ok&&request.action==="create-hidden"&&typeof result.profile?.id==="string"){
+            profiles=profiles.concat([result.profile])
+        }else if(ok&&["edit","activate"].includes(request.action)&&result.profile?.id===request.id){
             profiles=profiles.map(row=>row.id===request.id?result.profile:row)
         }else if(ok&&request.action==="delete"&&result.id===request.id){
             profiles=profiles.filter(row=>row.id!==request.id)
@@ -52,7 +58,12 @@ Item {
         id:worker
         command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/wifi_profiles.py")]
         stdinEnabled:true
-        onStarted:if(owner.pending)write(JSON.stringify(owner.pending)+"\n")
+        onStarted:if(owner.pending){
+            write(JSON.stringify(owner.pending)+"\n")
+            if(owner.pending.action==="create-hidden"){
+                let clean=Object.assign({},owner.pending);delete clean.password;owner.pending=clean
+            }
+        }
         stdout:StdioCollector{id:reply;onStreamFinished:{owner.outputSeen=true;owner.settle()}}
         onExited:(code,status)=>{owner.exited=true;owner.exitOk=code===0&&status===0;owner.settle()}
     }

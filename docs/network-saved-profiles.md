@@ -2,7 +2,7 @@
 
 Saved Profiles shows NetworkManager-visible Wi-Fi or Ethernet profiles, including
 networks not currently within scan range. It is opened explicitly, with no
-background profile polling. Select one exact profile, edit autoconnect/priority
+background profile polling. Select one exact profile, edit profile name, autoconnect/priority
 or supported IPv4/IPv6 automatic, static, disabled and IPv6 link-local settings;
 addresses/prefixes, gateway and ordered DNS lists are typed and validated.
 The advanced editor remains available for enterprise/VPN and complex settings.
@@ -25,5 +25,15 @@ before native Delete and absence verified afterward. No claim of atomic
 compare-and-delete. Unknown results require explicit refresh, never auto-retry.
 
 Native isolated tests use synthetic profile owner callbacks and actual libnm
-typed verification, with no real system bus or network mutation. Hidden SSID
-creation and enterprise/VPN settings are separate next steps.
+typed verification, with no real system bus or network mutation. Hidden SSID creation supports Open, OWE, WPA2 Personal and WPA3 Personal.
+A masked password travels once in bounded process stdin to the typed Settings
+variant; no file, output, command argument or Post Apollo password store.
+Save-only creates an inactive profile with autoconnect off. Save & Connect
+uses the selected managed Wi-Fi adapter and native AddAndActivateConnection2.
+Existing saved profiles can activate by exact profile and device. Active
+adapter replacement has a second confirmation; activation acceptance is not
+connection success, actual active connection State is observed. Advanced
+enterprise/VPN and binary SSIDs still require the advanced editor.
+A private synthetic D-Bus service verifies native typed GetSettings, versioned
+Update2, Delete and AddAndActivateConnection2 wire signatures and secret-free
+readback, independent of the host system bus.

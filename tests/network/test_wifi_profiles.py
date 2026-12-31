@@ -21,8 +21,18 @@ def profile(kind="802-11-wireless"):
 class Backend:
     owner=":1.23"
     def __init__(self):
-        self.data=profile();self.version=42;self.active=False;self.removed=False;self.calls=[]
+        self.data=profile();self.version=42;self.active=False;self.removed=False;self.calls=[];self.deviceReady=True;self.hiddenSecretWitness=False
     def paths(self): return [] if self.removed else [PATH]
+    def devices(self): return [{"path":"/org/freedesktop/NetworkManager/Devices/7","name":"fixture","ready":self.deviceReady,"active":self.active}]
+    def add(self,settings):
+        self.calls.append(("add",));self.data=p.groups(settings);self.data.get("802-11-wireless-security",{}).pop("psk",None);self.version=1
+        return PATH
+    def add_activate(self,settings,device):
+        self.hiddenSecretWitness=p.value(p.groups(settings).get("802-11-wireless-security",{}),"psk")=="fixture-correct"
+        self.add(settings);self.active=True;self.calls.append(("activate",device));return PATH,"/active"
+    def activate(self,path,device):
+        self.calls.append(("activate",device));self.active=True;return "/active"
+    def connection_state(self,path): return "CONNECTED // NETWORKMANAGER READBACK"
     def active_paths(self): return {PATH} if self.active else set()
     def read(self,path,active): return p.groups(p.encode(self.data)),self.version
     def update(self,path,version,settings):
@@ -38,9 +48,9 @@ class Tests(unittest.TestCase):
         self.assertEqual(rows[0]["security"],"wpa-psk")
         self.assertTrue(rows[0]["hidden"])
         self.assertFalse("psk" in rows[0])
-        d={"autoconnect":False,"priority":-15}
+        d={"name":"Renamed synthetic lab","autoconnect":False,"priority":-15}
         result=p.execute(b.request("edit",draft=d),b)["profile"]
-        self.assertEqual(result["priority"],-15);self.assertFalse(result["autoconnect"])
+        self.assertEqual(result["name"],"Renamed synthetic lab");self.assertEqual(result["priority"],-15);self.assertFalse(result["autoconnect"])
         self.assertEqual(b.data["802-11-wireless-security"]["key-mgmt"].unpack(),"wpa-psk")
         self.assertNotIn("psk",b.data["802-11-wireless-security"])
         self.assertEqual(b.calls,[("update",PATH,42)])
@@ -67,6 +77,26 @@ class Tests(unittest.TestCase):
         with self.assertRaises(p.Refused):
             p.execute(b.request("edit",draft={"ipv4":{"method":"manual","addresses":["2001:db8::5/64"],"gateway":"","dns":[],"ignoreAutoDns":False}}),b)
         self.assertEqual(b.calls,[])
+    def test_hidden_and_activate(self):
+        b=self.backend
+        req={"action":"create-hidden","owner":b.owner,"device":"/org/freedesktop/NetworkManager/Devices/7","ssid":"Hidden Lab","security":"wpa-psk","password":"fixture-correct","connect":True}
+        b.deviceReady=False
+        with self.assertRaises(p.Refused):p.execute(req,b)
+        b.deviceReady=True;req["password"]="short"
+        with self.assertRaises(p.Refused):p.execute(req,b)
+        req["password"]="fixture-correct"
+        result=p.execute(req,b)
+        self.assertTrue(result["profile"]["hidden"] and result["profile"]["active"] and b.hiddenSecretWitness)
+        self.assertNotIn("fixture-correct",str(result));self.assertEqual(b.calls,[("add",),("activate",req["device"])])
+        b.active=False
+        row=result["profile"];request={"action":"activate","id":row["id"],"version":row["version"],"path":row["path"],"owner":row["owner"],"device":req["device"]}
+        self.assertTrue(p.execute(request,b)["profile"]["active"])
+    def test_hidden_profile_save_only(self):
+        b=self.backend
+        req={"action":"create-hidden","owner":b.owner,"device":"","ssid":"Hidden Open","security":"open","password":"","connect":False}
+        result=p.execute(req,b)["profile"]
+        self.assertFalse(result["active"]);self.assertFalse(result["autoconnect"]);self.assertEqual(b.calls,[("add",)])
+        with self.assertRaises(p.Refused):p.execute(req,b)
     def test_ethernet(self):
         b=self.backend;b.data=profile("802-3-ethernet")
         self.assertEqual(len(p.execute({"action":"list","type":"ethernet"},b)["profiles"]),1)

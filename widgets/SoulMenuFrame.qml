@@ -25,12 +25,15 @@ Item {
             text:frame.title;color:Colors.white;font.pixelSize:11
             verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight
         }
-        SoulSettingsModeButton {
+        // The owner dismisses this menu, not its document or the whole
+        // Engine. Syntagma icon grammar §8.1: red exit-action family;
+        // canonical non-destructive X dagger, never a generic BACK face.
+        CrossCloseButton {
             id:back
             objectName:frame.backObjectName
-            width:45;height:parent.height;textOnly:true;labelText:"BACK";labelFontSize:9
-            activeFocusOnTab:true;keyboardActive:activeFocus;keyboardSelected:activeFocus
-            onTriggered:frame.backRequested()
+            height:parent.height;width:height*17/16
+            activeFocusOnTab:true;keyboardSelected:activeFocus
+            onCloseRequested:frame.backRequested()
             Keys.onReturnPressed:event=>{frame.backRequested();event.accepted=true;}
             Keys.onSpacePressed:event=>{frame.backRequested();event.accepted=true;}
         }

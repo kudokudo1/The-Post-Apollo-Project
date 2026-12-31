@@ -17,18 +17,20 @@ PanelWindow {
     objectName: "apolloMixerWindow"
     readonly property string displayName: "Malik’s Song // Apollo Mixer"
     property bool menuOpen: false
+    property var geometryStore:null
+    readonly property alias placementOwner:placement
     property bool gearDrawerOpen: false
     property var cordLayouts: null
     property bool layoutsOpen: false
     signal gearRequested(string gearType, rect landing)
     signal saveCardRequested(rect landing)
-    readonly property rect audioPatchFace: Qt.rect(viewportWidth - width + frame.x,
-        frame.y, frame.width, frame.height)
+    readonly property rect audioPatchFace: Qt.rect(viewportWidth - margins.right - width + frame.x,
+        margins.top + frame.y, frame.width, frame.height)
     readonly property bool systemMonitorRemovablePlug: true
     property real jackVisualScale: JackDimensions.normalScale
     function projectAnalogPort(socket,x,y) {
         const p=CordGeometry.mountedPoint(socket,frame.parent,x,y);
-        return p ? Qt.point(viewportWidth - width + p.x,0 + p.y) : null;
+        return p ? Qt.point(viewportWidth - margins.right - width + p.x,margins.top + p.y) : null;
     }
     readonly property var systemMonitorJackPointFrame: menuOpen
         ? CordGeometry.mountedSocketFrame(systemMonitorJack,systemMonitorJack.contactCenter,
@@ -133,16 +135,24 @@ PanelWindow {
         resizeFile.setText(JSON.stringify({version: 2, tick: sizeTick}) + "\n");
     }
     function requestSizeTick(tick) {
-        if (!menuOpen || sizeBeforeDrag || !CustomSize.validTick(tick) || tick === sizeTick)
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || sizeBeforeDrag || !CustomSize.validTick(tick) || tick === sizeTick)
             return false;
+        const anchoring=placement.custom&&!placement.positionLocked?{right:margins.right,top:margins.top}:null;
         sizeTick = tick;
+        restoreRightAnchor(anchoring);
         persistTick();
         return true;
     }
+    function restoreRightAnchor(anchor){
+        if(!anchor||!placement.movable||placement.positionLocked||!screen)return false;
+        const right=Math.min(anchor.right,Math.max(0,viewportWidth-implicitWidth));
+        return placement.request(screen.name,viewportWidth-implicitWidth-right,anchor.top);
+    }
     function beginResize(rightDistance, topDistance, xSign, ySign) {
-        if (!menuOpen || !resizeKeyHeld || sizeBeforeDrag || (!xSign && !ySign)) return false;
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || !resizeKeyHeld || sizeBeforeDrag || (!xSign && !ySign)) return false;
         sizeBeforeDrag = {rightDistance: rightDistance, topDistance: topDistance,
-                          surfaceWidth: scope.width, xSign: xSign, ySign: ySign, tick: sizeTick};
+                          surfaceWidth: scope.width, xSign: xSign, ySign: ySign, tick: sizeTick,
+                          anchor:placement.custom&&!placement.positionLocked?{right:margins.right,top:margins.top}:null};
         return true;
     }
     function previewResize(rightDistance, topDistance) {
@@ -158,8 +168,9 @@ PanelWindow {
     function finishResize() {
         if (!sizeBeforeDrag) return false;
         const changed = sizeTick !== sizeBeforeDrag.tick;
+        const anchor=sizeBeforeDrag.anchor;
         sizeBeforeDrag = null;
-        if (changed) persistTick();
+        if (changed) {restoreRightAnchor(anchor);persistTick();}
         return changed;
     }
     FileView {
@@ -180,8 +191,24 @@ PanelWindow {
         onSaveFailed: console.warn("Apollo Mixer size tick was not saved")
     }
 
+    ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"mixer";geometryStore:mixer.geometryStore;outputScreen:mixer.screen;open:mixer.menuOpen
+        movable:mixer.sizeTick!==100&&!mixer.restorePending
+        retainPlacement:mixer.sizeTick!==100
+        footprint:({width:mixer.implicitWidth,height:mixer.implicitHeight})
+        usableArea:mixer.screen?({x:0,y:0,width:mixer.viewportWidth,height:mixer.viewportHeight}):null
+        defaultOrigin:Qt.point(mixer.viewportWidth-mixer.implicitWidth,0)
+        // The existing apollo-mixer-size.json owner remains sole size writer.
+        allowedLevels:["local-size-owner"];storedLevel:"local-size-owner"
+        restoreLevel:level=>level==="local-size-owner"
+    }
     anchors { top: true; right: true }
-    margins { top: 0; right: 0 }
+    margins {
+        top:placement.custom?(mixer.sizeBeforeDrag?.anchor?.top??placement.top):0
+        right:placement.custom?Math.min(Math.max(0,mixer.viewportWidth-mixer.implicitWidth),
+                mixer.sizeBeforeDrag?.anchor?.right??Math.max(0,mixer.viewportWidth-mixer.implicitWidth-placement.left)):0
+    }
     implicitWidth: chassisFrame.width + resizePadding.left + chassisFrame.right
     implicitHeight: chassisTopInset + chassisFrame.height + resizePadding.bottom
     // Idle click-through outside the actual chassis. Expanding the real
@@ -241,6 +268,20 @@ PanelWindow {
             soulExplanation: mixer.displayName + " is the standalone audio mixing panel. It adjusts the current default output and individual live playback streams."
             prismExplanation: "Cyan identifies the mixer chassis; magenta identifies its title. Cyan readouts show current output and stream volumes."
             onManagedResizeProgressRequested: tick => mixer.requestSizeTick(tick)
+            geometryReady:placement.ready
+            positionSupported:placement.movable&&!mixer.resizeKeyHeld&&!mixer.sizeBeforeDrag
+            geometryOutputName:mixer.screen?mixer.screen.name:""
+            geometryOutput:placement.output;geometryArea:placement.usableArea;geometryFootprint:placement.footprint
+            managedTitlePosition:placement.titleMargins;managedTitleDragObjectName:"mixerPositionDrag"
+            managedTitleDragSubmit:(operation,args)=>placement.submit(operation,args)
+            positionCustom:placement.custom;positionReadout:placement.custom?"CUSTOM":"DOCK DEFAULT"
+            lockSupported:true;positionLocked:placement.positionLocked;dimensionLocked:placement.dimensionLocked
+            onManagedPositionRequested:(output,x,y)=>placement.request(output,x,y)
+            onManagedPositionResetRequested:placement.reset()
+            onManagedLocksRequested:(position,dimensions)=>placement.locks(position,dimensions)
+            persistenceSupported:!!mixer.geometryStore;persistenceAvailable:placement.saveAvailable
+            persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
+            onManagedGeometrySaveRequested:replace=>placement.save(replace)
             onManagedCloseRequested: mixer.menuOpen = false
 
             // The shared monitor link is a control reference, never a signal input.
@@ -320,7 +361,7 @@ PanelWindow {
                                     onClicked: {
                                         const r = outputPane.gearLandingRect(mixer.contentItem);
                                         mixer.gearRequested(modelData.type,
-                                            Qt.rect(mixer.viewportWidth - mixer.width + r.x, r.y, r.width, r.height));
+                                            Qt.rect(mixer.viewportWidth - mixer.margins.right - mixer.width + r.x,mixer.margins.top+r.y,r.width,r.height));
                                     }
                                 }
                             }

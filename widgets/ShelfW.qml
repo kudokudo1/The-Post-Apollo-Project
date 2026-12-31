@@ -17,6 +17,8 @@ PanelWindow {
     readonly property bool tomographFileBrowseBusy: ordinaryFiles.scanLoading
     readonly property bool tomographFileEditRunning: fileEditProcess.running
     property bool menuOpen: false
+    property var geometryStore:null
+    readonly property alias placementOwner:placement
     property int sizeTick: 0
     // Keep the media cradle and general file browser independent.
     property string mediaCassetteRoot: ""
@@ -439,7 +441,7 @@ PanelWindow {
     readonly property var shelfGeometry: ResizeCurve.sample(sizeTick, sizeStops) || sizeStops[0]
     readonly property bool canResize: maximumWidth > sizeStops[0].width || maximumHeight > sizeStops[0].height
     function requestSizeTick(tick) {
-        if (!menuOpen || !canResize || !ResizeCurve.validTick(tick) || tick === sizeTick
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || !canResize || !ResizeCurve.validTick(tick) || tick === sizeTick
                 || (panel.managedManagementOpen && !panel.managedManagementOwnerActive))
             return false;
         sizeTick = tick;
@@ -448,8 +450,26 @@ PanelWindow {
     function toggle() { menuOpen = !menuOpen; }
     function close() { menuOpen = false; }
 
+    ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"shelf";geometryStore:root.geometryStore;outputScreen:root.screen;open:root.menuOpen
+        // The persistent pose denotes the actual shelf chassis. A seated
+        // media grip adds top-only surface reserve; preserve its bottom and
+        // never move during its outstanding media admission receipts.
+        movable:root.topGripReserve<=0&&!root.pendingDvd&&!root.pendingTape&&!root.pendingCd&&!root.pendingCassetteIssue&&!root.pendingFileOutlet
+        retainPlacement:true
+        footprint:({width:root.shelfGeometry.width,height:root.shelfGeometry.height})
+        usableArea:root.screen?({x:15,y:0,width:Math.max(0,root.viewportWidth-30),height:Math.max(0,root.viewportHeight-73)}):null
+        defaultOrigin:Qt.point(root.viewportWidth-root.shelfGeometry.width-15,root.viewportHeight-root.shelfGeometry.height-73)
+        allowedLevels:["compact","medium","expanded","full"]
+        storedLevel:placement.allowedLevels[root.sizeStops.findIndex(stop=>stop.tick===root.sizeTick)]||""
+        restoreLevel:level=>{const i=placement.allowedLevels.indexOf(level);if(i<0)return false;root.sizeTick=root.sizeStops[i].tick;return true;}
+    }
     anchors { bottom: true; right: true }
-    margins { bottom: 73; right: 15 }
+    margins {
+        bottom:placement.custom?Math.max(0,root.viewportHeight-root.shelfGeometry.height-placement.top):73
+        right:placement.custom?Math.max(0,root.viewportWidth-root.shelfGeometry.width-placement.left):15
+    }
     // Keep the same top/bottom reserve and anchor throughout the resize curve.
     implicitWidth: shelfGeometry.width
     // Extra transparent room above the chassis is only the seated grip.
@@ -597,6 +617,20 @@ PanelWindow {
         tesseractResizeProgress: root.canResize ? root.sizeTick : -1
         tesseractResizeStops: root.sizeStops
         onManagedResizeProgressRequested: tick => root.requestSizeTick(tick)
+        geometryReady:placement.ready
+        positionSupported:placement.movable
+        geometryOutputName:root.screen?root.screen.name:""
+        geometryOutput:placement.output;geometryArea:placement.usableArea;geometryFootprint:placement.footprint
+        managedTitlePosition:placement.titleMargins;managedTitleDragObjectName:"shelfPositionDrag"
+        managedTitleDragSubmit:(operation,args)=>placement.submit(operation,args)
+        positionCustom:placement.custom;positionReadout:placement.custom?"CUSTOM":"DOCK DEFAULT"
+        lockSupported:true;positionLocked:placement.positionLocked;dimensionLocked:placement.dimensionLocked
+        onManagedPositionRequested:(output,x,y)=>placement.request(output,x,y)
+        onManagedPositionResetRequested:placement.reset()
+        onManagedLocksRequested:(position,dimensions)=>placement.locks(position,dimensions)
+        persistenceSupported:!!root.geometryStore;persistenceAvailable:placement.saveAvailable
+        persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
+        onManagedGeometrySaveRequested:replace=>placement.save(replace)
         soulExplanation: "Shelf gives your local belongings a place. FILES reads immediate folder contents, opens files and measures folders on request. Create folders or rename permitted Home items without replacement. MEDIA browses supported media. Set a file or folder out as a carrier or cassette without changing the original; Hi-Fi admits compatible media separately."
         prismExplanation: "Blue identifies Shelf and its storage domain."
         onManagedCloseRequested: root.close()

@@ -16,6 +16,21 @@ QtObject {
     property var usableArea:null
     property var footprint:null
     property point defaultOrigin:Qt.point(0,0)
+    property bool useDockAnchor:false
+    property var launcherOutput:null
+    property rect launcherFace:Qt.rect(0,0,0,0)
+    property var capturedLauncher:null
+    readonly property bool sameLauncherOutput:!!outputScreen&&!!launcherOutput&&!!outputScreen.name&&outputScreen.name===launcherOutput.name
+    readonly property var currentLauncher:sameLauncherOutput&&Position.validRect(launcherFace)?{output:outputScreen.name,face:{x:launcherFace.x,y:launcherFace.y,width:launcherFace.width,height:launcherFace.height}}:null
+    readonly property var defaultLauncher:open?capturedLauncher:currentLauncher
+    readonly property var dockDefault:useDockAnchor&&defaultLauncher&&outputScreen&&defaultLauncher.output===outputScreen.name
+        ?Position.topDockOrigin(usableArea,footprint,defaultLauncher.face,true):null
+    // Preserve each owner's established vertical safe-line/gutter and its
+    // full-size/physical exceptions; only an admitted launcher changes x.
+    readonly property point effectiveDefaultOrigin:dockDefault?.ok?Qt.point(dockDefault.x,defaultOrigin.y):defaultOrigin
+    function captureLauncher(){capturedLauncher=currentLauncher;}
+    onOpenChanged:if(open)captureLauncher();else capturedLauncher=null
+    onCurrentLauncherChanged:if(open&&!capturedLauncher&&currentLauncher)captureLauncher()
     property string storedLevel:""
     property var allowedLevels:["compact","expanded","large"]
     property var restoreLevel:null
@@ -28,8 +43,8 @@ QtObject {
     readonly property var resolved:retainPlacement&&requestedPosition&&outputScreen&&requestedPosition.output===outputScreen.name
         ?Position.leftBottomMargins(output,usableArea,footprint,requestedPosition):null
     readonly property bool custom:!!resolved&&resolved.ok
-    readonly property real left:custom?resolved.left:defaultOrigin.x
-    readonly property real top:custom?resolved.y:defaultOrigin.y
+    readonly property real left:custom?resolved.left:effectiveDefaultOrigin.x
+    readonly property real top:custom?resolved.y:effectiveDefaultOrigin.y
     readonly property var titleMargins:({left:left,bottom:output&&footprint?output.height-top-footprint.height:0})
     readonly property bool supported:ready&&movable&&!!outputScreen&&Position.preset(usableArea,footprint,0,0).ok
     readonly property string storageState:geometryStore?geometryStore.storageState:"unavailable"
@@ -58,7 +73,7 @@ QtObject {
         requestedPosition={output:outputName,x:Math.round(result.x),y:Math.round(result.y)};return true;
     }
     function reset(){
-        if(!open||!supported||positionLocked)return false;requestedPosition=null;return true;
+        if(!open||!supported||positionLocked)return false;captureLauncher();requestedPosition=null;return true;
     }
     function preset(horizontal,vertical){
         if(!open||!supported||positionLocked)return false;
@@ -85,6 +100,6 @@ QtObject {
         function onStorageStateChanged(){Qt.callLater(placement.recover);}
     }
     onGeometryStoreChanged:Qt.callLater(recover)
-    onOutputScreenChanged:Qt.callLater(recover)
-    Component.onCompleted:Qt.callLater(recover)
+    onOutputScreenChanged:{if(open)captureLauncher();Qt.callLater(recover); }
+    Component.onCompleted:{if(open)captureLauncher();Qt.callLater(recover); }
 }

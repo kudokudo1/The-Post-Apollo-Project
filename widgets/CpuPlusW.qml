@@ -84,6 +84,10 @@ PanelWindow {
 
     property bool menuOpen: false
     property var geometryStore:null
+    property var launcherOutput:null
+    property rect launcherFace:Qt.rect(0,0,0,0)
+    property real dockTopReservation:0
+    readonly property real respectedDockTop:screen&&launcherOutput&&screen.name===launcherOutput.name?Math.max(0,dockTopReservation):0
     readonly property alias placementOwner:placement
     property bool relationshipFocusModeActive: false
     property bool relationshipFocused: false
@@ -1029,7 +1033,7 @@ PanelWindow {
     readonly property int fullscreenHeightBudget:
         Math.max(1, visualBottomY + chassisBottomInset + 3)
     readonly property int normalWidthBudget: Math.max(1, (screen ? screen.width : 2560) - 220)
-    readonly property int heightBudget: Math.max(1, (screen ? screen.height : 1440) - 12)
+    readonly property int heightBudget: Math.max(1, (screen ? screen.height : 1440) - respectedDockTop - 12)
     readonly property int fullWidthBudget: Math.max(1,
         (screen ? screen.width : 2560) - 2 - rcaFullscreenGutter)
     implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width
@@ -1117,7 +1121,8 @@ PanelWindow {
         widgetId:"cpu";geometryStore:cpuPlusWindow.geometryStore;outputScreen:cpuPlusWindow.screen;open:cpuPlusWindow.menuOpen
         movable:cpuPlusWindow.sizeTick!==100
         footprint:({width:cpuPlusWindow.implicitWidth,height:cpuPlusWindow.implicitHeight})
-        usableArea:cpuPlusWindow.screen?({x:0,y:0,width:cpuPlusWindow.screen.width-cpuPlusWindow.rcaFullscreenGutter,height:cpuPlusWindow.screen.height}):null
+        usableArea:cpuPlusWindow.screen?({x:0,y:0,width:cpuPlusWindow.screen.width-cpuPlusWindow.rcaFullscreenGutter,height:Math.max(1,cpuPlusWindow.screen.height-(cpuPlusWindow.sizeTick===100?0:cpuPlusWindow.respectedDockTop))}):null
+        useDockAnchor:cpuPlusWindow.sizeTick!==100;launcherOutput:cpuPlusWindow.launcherOutput;launcherFace:cpuPlusWindow.launcherFace
         defaultOrigin:Qt.point((cpuPlusWindow.screen?.width??2560)-cpuPlusWindow.chassisRightMargin-cpuPlusWindow.implicitWidth,-3)
         storedLevel:cpuPlusWindow.sizeTick===0?"compact":cpuPlusWindow.sizeTick===33?"expanded":cpuPlusWindow.sizeTick===67?"large":""
         restoreLevel:level=>{cpuPlusWindow.sizeTick=level==="compact"?0:level==="expanded"?33:67;return true;}
@@ -1130,8 +1135,8 @@ PanelWindow {
     // Keep the established CPU++ right-edge position. Growing the chassis
     // now expands it leftward into the available DP-5 workspace.
     margins {
-        top: placement.custom?placement.top:-3
-        right: placement.custom?Math.max(0,(screen?.width??0)-implicitWidth-placement.left):chassisRightMargin
+        top: placement.top
+        right: Math.max(0,(screen?.width??2560)-implicitWidth-placement.left)
     }
 
     color: "transparent"

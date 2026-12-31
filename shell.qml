@@ -1835,6 +1835,9 @@ PanelWindow {
             CpuPlusW {
                 id: cpuPlusWindow
                 geometryStore: widgetGeometryStore
+                launcherOutput:shellRoot.screen
+                launcherFace:shellRoot.widgetLauncherFace(cpuButton,shellRoot,false)
+                dockTopReservation:shellRoot.topDockReservation
                 dockClockAngles: clockDock.analogAngles
                 shellDisplaySettings: shellDisplayPreferences
                 swayDisplayControl: swayDisplaySettings
@@ -1960,6 +1963,8 @@ PanelWindow {
             WeatherStationW {
                 id: weatherStationWindow
                 geometryStore: widgetGeometryStore
+                launcherOutput:shellRoot.screen
+                launcherFace:shellRoot.widgetLauncherFace(weatherButton,shellRoot,false)
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
                     owner: weatherStationWindow
@@ -2049,6 +2054,8 @@ PanelWindow {
             TimeW {
                 id: timewWindow
                 geometryStore: widgetGeometryStore
+                launcherOutput:shellRoot.screen
+                launcherFace:shellRoot.widgetLauncherFace(clockDock,shellRoot,false)
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
                     owner: timewWindow

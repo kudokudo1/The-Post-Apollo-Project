@@ -41,6 +41,7 @@ Item {
     }
     function readTrash(){return submit({action:"list-trash"})}
     function readType(type){return submit({action:"read-type",type:type})}
+    function controllerMember(parent,operation,draft,member){if(!parent||!draft)return false;const r={action:"controller-member",owner:parent.owner,path:parent.path,id:parent.id,version:parent.version,operation:operation,draft:draft};if(operation!=="add"){if(!member)return false;r.member={owner:member.owner,path:member.path,id:member.id,version:member.version}}return submit(r);}
     function read(type){return submit({action:"list",type:type})}
     function readProxy(row){return !!row&&submit({action:"read-proxy",owner:row.owner,path:row.path,id:row.id,version:row.version})}
     function edit(row,draft){return submit({action:"edit",owner:row.owner,path:row.path,id:row.id,version:row.version,draft:draft})}
@@ -63,6 +64,7 @@ Item {
             &&(!["enterprise","wifi-security"].includes(request.action)||(result.profile?.id===request.id&&result.profile?.owner===request.owner&&result.profile?.path===request.path&&typeof result.profile?.version==="string"&&result.profile.version!==request.version))
             &&(!["trash","restore"].includes(request.action)||(result.profile?.id===request.id&&result.profile?.owner===request.owner&&result.profile?.path===request.path&&typeof result.profile?.version==="string"&&(result.profile.version!==request.version||request.action==="restore"&&result.reconciled===true)&&(request.action==="trash"?result.profile.trashState==="TRASHED":!result.profile.trashState)))
             &&(request.action!=="burn-trashed"||result.id===request.id)
+            &&(request.action!=="controller-member"||(result.profile?.id===request.id&&result.profile.owner===request.owner&&result.profile.path===request.path&&result.profile.version===request.version&&Array.isArray(result.profile.members)&&!!result.member?.id))
         notice=typeof result?.notice==="string"?result.notice:(ok?"SAVED PROFILES LOADED":"OUTCOME UNKNOWN // REFRESH")
         if(ok&&request.action==="list"&&Array.isArray(result.profiles)){
             profiles=result.profiles;trashedProfiles=result.trashedProfiles??[];trashMissingCount=result.trashMissingCount??0;devices=result.devices??[];vpnProfiles=result.vpnProfiles??[];firewallZones=result.firewallZones??[];ownerToken=result.owner??"";outcomeUnknown=false
@@ -74,7 +76,7 @@ Item {
             outcomeUnknown=false // source is a transient explicit result, never cached in profiles
         }else if(ok&&request.action==="create-hidden"&&typeof result.profile?.id==="string"){
             profiles=profiles.concat([result.profile])
-        }else if(ok&&["edit","activate","disconnect","password","enterprise","wifi-security"].includes(request.action)&&result.profile?.id===request.id){
+        }else if(ok&&["edit","activate","disconnect","password","enterprise","wifi-security","controller-member"].includes(request.action)&&result.profile?.id===request.id){
             profiles=profiles.map(row=>row.id===request.id?result.profile:row)
         }else if(ok&&request.action==="trash"&&result.profile?.id===request.id&&result.profile?.trashState==="TRASHED"){
             profiles=profiles.filter(row=>row.id!==request.id);trashedProfiles=trashedProfiles.filter(row=>row.id!==request.id).concat([result.profile]);outcomeUnknown=false

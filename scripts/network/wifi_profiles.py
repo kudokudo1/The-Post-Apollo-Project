@@ -18,6 +18,8 @@ from gi.repository import Gio, GLib
 import gi
 gi.require_version("NM", "1.0")
 from gi.repository import NM
+import bridge_profile as bridge_link
+import controller_members as controller_link
 
 NM_NAME = "org.freedesktop.NetworkManager"
 SETTINGS = NM_NAME + ".Settings"
@@ -118,7 +120,7 @@ def password_editable(settings):
 
 # Gear returns an allowlisted, non-secret projection rather than the whole
 # GetSettings dictionary. Each section is independently patchable.
-PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband","pppoe":"dsl"}
+PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband","pppoe":"dsl","bridge":"bridge"}
 # Passive inventory remains available independently; only PROFILE_TYPES admits versioned profile editing.
 EXTRA_PROFILE_TYPES={"infiniband":{"infiniband"},"mobile":{"gsm","cdma"},"dsl":{"pppoe","adsl"},
                      "bond":{"bond"},"bridge":{"bridge"},"ip-tunnel":{"ip-tunnel"},"macsec":{"macsec"},
@@ -130,14 +132,14 @@ EXTRA_DEVICE_TYPES={"infiniband":int(NM.DeviceType.INFINIBAND),"mobile":int(NM.D
 def extra_inventory(request,backend,paths,active):
     require(set(request)=={"action","type"} and type(request["type"]) is str and request["type"] in EXTRA_PROFILE_TYPES,"INVALID BEARER INVENTORY REQUEST")
     kind=request["type"]; rows=[]; matched=set()
-    receipts=trash_rows(backend) if kind in {"infiniband","dsl"} else {}
+    receipts=trash_rows(backend) if kind in {"infiniband","dsl","bridge"} else {}
     for path in paths:
         settings,version=backend.read(path,active)
         c=settings.get("connection",{}); native=value(c,"type")
         if native not in EXTRA_PROFILE_TYPES[kind]:continue
         uid=value(c,"uuid")
         require(type(uid) is str and UUID.fullmatch(uid),"INVALID PROFILE ID")
-        if native in {"infiniband","pppoe"} and quarantine_state(settings,summarize(settings,version,path,path in active,backend.owner),receipts.get(uid),backend):continue
+        if native in {"infiniband","pppoe","bridge"} and quarantine_state(settings,summarize(settings,version,path,path in active,backend.owner),receipts.get(uid),backend):continue
         matched.add(path)
         rows.append({"id":uid,"name":label(value(c,"id","")),"nativeType":native,"active":path in active})
     devices=backend.extra_devices(kind,matched)
@@ -274,6 +276,8 @@ def link_summary(settings):
         common.update(wired_link.summary(settings))
     elif kind=="infiniband":
         common.update(ib_link.summary(settings))
+    elif kind=="bridge":
+        common.update(bridge_link.summary(settings))
     else:
         common.update(deviceAddress=mac_read(group,"bdaddr"),networkType=value(group,"type","") or "",
                       editableFields=[])
@@ -742,6 +746,10 @@ def edit_link(settings,draft,wifi_devices=(),wired_devices=(),infiniband_devices
         try: ib_link.edit(settings,draft,infiniband_devices)
         except ib_link.InfinibandRefused as e:raise Refused(str(e))
         return
+    if kind=="bridge":
+        try: bridge_link.edit(settings,draft)
+        except bridge_link.BridgeRefused as e:raise Refused(str(e))
+        return
     info=link_summary(settings)
     require(isinstance(draft,dict) and bool(draft) and set(draft)<=set(info["editableFields"]),"INAPPLICABLE OR ADVANCED LINK SETTINGS")
     g=settings[kind]
@@ -1198,6 +1206,7 @@ def quarantine_action(request,backend,paths,active,for_connect=False):
         uid=row["id"];receipt=receipts.get(uid)
         require(not row["active"] and path not in backend.active_paths(),"DISCONNECT ACTIVE PROFILE BEFORE TRASH ACTION")
         if action=="trash":
+            require(row["type"] not in {"bridge","bond"},"CONTROLLER TRASH REQUIRES ADVANCED RELATIONSHIP REVIEW")
             require(not marker(settings) and not receipt,"PROFILE ALREADY IN TRASH OR RECEIPT CONFLICT")
             token=quarantine.nonce();original=row["autoconnect"];original_interface=value(settings["connection"],"interface-name")
             require(quarantine.valid_interface(original_interface),"PROFILE INTERFACE NOT SUPPORTED")
@@ -1339,14 +1348,78 @@ def wifi_connect_plan(request,backend,paths,active,receipts):
     return {"ok":True,"route":"restore" if chosen["trash"] else "activate","device":device["path"],"profile":chosen,
             "notice":"RESTORE EXACT TRASHED PROFILE FOR CONNECTION" if chosen["trash"] else "USE EXACT NON-TRASHED PROFILE"}
 
+CONTROLLER_TYPES={"bridge","bond"}
+
+def controller_snapshots(backend,paths,active):
+    return [(path,*backend.read(path,active)) for path in paths]
+
+def controller_profile(settings,version,path,backend,active,snapshots=None):
+    row=summarize(settings,version,path,path in active,backend.owner)
+    if row["type"] in CONTROLLER_TYPES:
+        snapshots=snapshots if snapshots is not None else controller_snapshots(backend,backend.paths(),active)
+        row["members"]=controller_link.members(settings,snapshots,active,backend.owner)
+    return row
+
+def controller_action(request,backend,paths,active,receipts):
+    try:
+        fields={"action","owner","path","id","version","operation","draft"}
+        operation=request.get("operation")
+        require(operation in {"add","edit","detach"} and set(request)==fields|({"member"} if operation!="add" else set()),"INVALID CONTROLLER MEMBER REQUEST")
+        require(request["owner"]==backend.owner and request["path"] in paths and request["path"] not in active,"CONTROLLER CHANGED OR ACTIVE // REFRESH")
+        snapshots=controller_snapshots(backend,paths,active)
+        path=request["path"]
+        parent,version=next((s,v) for p,s,v in snapshots if p==path)
+        row=controller_profile(parent,version,path,backend,active,snapshots)
+        require(row["type"] in CONTROLLER_TYPES and row["id"]==request["id"] and row["version"]==request["version"] and not quarantine_state(parent,row,receipts.get(row["id"]),backend),"CONTROLLER PROFILE CHANGED // REFRESH")
+        require(sum(value(s.get("connection",{}),"uuid")==row["id"] for _,s,_ in snapshots)==1,"AMBIGUOUS CONTROLLER PROFILE // REFRESH")
+        draft=request["draft"]
+        if operation=="add":
+            require(type(draft) is dict and set(draft)=={"devicePath","deviceName","deviceMac","name","mtu"},"INVALID PORT CREATION DRAFT")
+            devices=[d for d in backend.ethernet_devices() if d.get("path")==draft["devicePath"] and d.get("name")==draft["deviceName"] and d.get("permanentMac")==draft["deviceMac"]]
+            require(len(devices)==1,"DEVICE RECEIPT CHANGED // REFRESH")
+            target=controller_link.add_port(parent,devices[0],draft["name"],draft["mtu"],snapshots)
+            variant=encode(target)
+            require(NM.SimpleConnection.new_from_dbus(variant).verify(),"NETWORKMANAGER PORT VALIDATION REFUSED")
+            require(path not in backend.active_paths(),"CONTROLLER BECAME ACTIVE // REFRESH")
+            member_path=backend.add(variant);member_version=0
+        else:
+            witness=request["member"]
+            require(type(witness) is dict and set(witness)=={"owner","path","id","version"},"INVALID MEMBER RECEIPT")
+            matches=[r for r in row["members"] if r["editable"] and all(r[k]==witness[k] for k in witness)]
+            require(len(matches)==1,"EXACT INACTIVE PORT REQUIRED // REFRESH")
+            member_path=witness["path"];target,member_version=next((s,v) for p,s,v in snapshots if p==member_path)
+            old=summarize(target,member_version,member_path,False,backend.owner)
+            require(not quarantine_state(target,old,receipts.get(old["id"]),backend),"PORT IN TRASH // RESTORE FIRST")
+            if operation=="edit":controller_link.edit_port(target,draft)
+            else:
+                require(draft=={"confirmed":True},"CONFIRM DETACH EXACT SAVED PORT")
+                controller_link.detach_port(target)
+            variant=encode(target)
+            require(NM.SimpleConnection.new_from_dbus(variant).verify(),"NETWORKMANAGER PORT VALIDATION REFUSED")
+            require(not ({path,member_path}&backend.active_paths()),"CONTROLLER OR PORT BECAME ACTIVE // REFRESH")
+            backend.update_enterprise(member_path,member_version,variant)
+        current_active=backend.active_paths();current,new_version=backend.read(member_path,current_active)
+        require(new_version>member_version and member_path not in current_active,"PORT READBACK UNKNOWN // REFRESH")
+        # Compare canonical nonsecret entire settings so no unrelated link,
+        # secret flags, or IP properties silently change.
+        canonical=lambda s:groups(NM.SimpleConnection.new_from_dbus(encode(s)).to_dbus(NM.ConnectionSerializationFlags.WITH_NON_SECRET))
+        require(canonical(current)==canonical(target),"PORT READBACK DIFFERS // REFRESH")
+        after,parent_version=backend.read(path,current_active)
+        require(parent_version==version and path not in current_active,"CONTROLLER CHANGED AFTER PORT SAVE // REFRESH")
+        result=controller_profile(after,parent_version,path,backend,current_active)
+        return {"ok":True,"profile":result,"member":controller_link.receipt(member_path,current,new_version,current_active,backend.owner),"notice":"PORT DETACHED // PROFILE RETAINED, AUTOCONNECT OFF" if operation=="detach" else "PORT SAVED // NOT ACTIVATED"}
+    except controller_link.MemberRefused as e:raise Refused(str(e))
+    except GLib.Error:raise Refused("NETWORKMANAGER PORT ACTION OR VALIDATION REFUSED // REFRESH")
+
 def execute(request, backend):
-    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","wifi-security","read-proxy","trash","restore","burn-trashed","check-wifi","plan-wifi-connect","restore-for-connect","list-trash","read-type"},"INVALID REQUEST")
+    require(isinstance(request,dict) and request.get("action") in {"list","edit","delete","create-hidden","activate","disconnect","password","enterprise","wifi-security","read-proxy","trash","restore","burn-trashed","check-wifi","plan-wifi-connect","restore-for-connect","list-trash","read-type","controller-member"},"INVALID REQUEST")
     action=request["action"]
     paths=backend.paths()
     active=backend.active_paths()
     if action=="read-type":return extra_inventory(request,backend,paths,active)
     if action in {"trash","restore","burn-trashed","restore-for-connect"}:return quarantine_action(request,backend,paths,active,for_connect=action=="restore-for-connect")
     receipts=trash_rows(backend)
+    if action=="controller-member":return controller_action(request,backend,paths,active,receipts)
     if action=="plan-wifi-connect":return wifi_connect_plan(request,backend,paths,active,receipts)
     if action=="check-wifi":
         require(set(request)=={"action","ssid"} and type(request["ssid"]) is str and 0<len(request["ssid"])<=256,"INVALID WI-FI ADMISSION")
@@ -1359,11 +1432,12 @@ def execute(request, backend):
         return {"ok":True,"notice":"WI-FI PROFILE ADMITTED"}
     if action in {"list","list-trash"}:
         require((action=="list-trash" and set(request)=={"action"}) or set(request)=={"action","type"} and request["type"] in set(PROFILE_TYPES.values()),"INVALID INVENTORY REQUEST")
-        profiles=[];vpn_profiles=[];trashed=[];seen=set()
+        profiles=[];vpn_profiles=[];trashed=[];seen=set();snapshots=[]
         for path in paths:
             try:
                 settings,version=backend.read(path,active)
                 c=settings.get("connection",{})
+                if request.get("type") in CONTROLLER_TYPES:snapshots.append((path,settings,version))
                 if value(c,"type")=="vpn":
                     candidate=vpn_candidate(settings)
                     if candidate:vpn_profiles.append(candidate)
@@ -1377,13 +1451,16 @@ def execute(request, backend):
                     elif action=="list":profiles.append(row)
             except GLib.Error:
                 raise Refused("PROFILE INVENTORY CHANGED OR UNAVAILABLE // REFRESH")
+        if request.get("type") in CONTROLLER_TYPES:
+            by_path={p:s for p,s,_ in snapshots}
+            for row in profiles:row["members"]=controller_link.members(by_path[row["path"]],snapshots,active,backend.owner)
         profiles.sort(key=lambda row:(not row["active"],row["name"].casefold(),row["id"]))
         if action=="list-trash":
             # Global Trash needs only exact action identity and presentation,
             # not IP/security/enterprise metadata or unrelated VPN/firewall.
             keys=("id","path","owner","version","name","type","trashState","trashCanRestore","trashCanBurn")
             return {"ok":True,"trashedProfiles":[{k:r[k] for k in keys} for r in trashed],"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner}
-        return {"ok":True,"profiles":profiles,"trashedProfiles":trashed,"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner,"devices":backend.devices() if action=="list" and request["type"]=="wifi" else getattr(backend,"ethernet_devices",lambda:[])() if action=="list" and request["type"] in {"ethernet","dsl"} else getattr(backend,"infiniband_devices",lambda:[])() if action=="list" and request["type"]=="infiniband" else [],
+        return {"ok":True,"profiles":profiles,"trashedProfiles":trashed,"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner,"devices":backend.devices() if action=="list" and request["type"]=="wifi" else getattr(backend,"ethernet_devices",lambda:[])() if action=="list" and request["type"] in {"ethernet","dsl",*CONTROLLER_TYPES} else getattr(backend,"infiniband_devices",lambda:[])() if action=="list" and request["type"]=="infiniband" else [],
                 "vpnProfiles":unique_vpn_candidates(vpn_profiles),
                 "firewallZones":getattr(backend,"firewall_zones",lambda:[])()}
     if action=="create-hidden":
@@ -1475,6 +1552,7 @@ def execute(request, backend):
         require(saved["id"]==row["id"],"ACTIVATION READBACK UNKNOWN // REFRESH")
         return {"ok":True,"profile":saved,"notice":notice}
     if action=="delete":
+        require(row["type"] not in CONTROLLER_TYPES,"CONTROLLER DELETE REQUIRES ADVANCED RELATIONSHIP REVIEW")
         require(request["confirmed"] is True,"CONFIRM EXACT PROFILE DELETE")
         require(path not in backend.active_paths(),"DISCONNECT ACTIVE PROFILE BEFORE DELETE")
         backend.delete(path)
@@ -1498,7 +1576,11 @@ def execute(request, backend):
     wired_devices=getattr(backend,"ethernet_devices",lambda:[])() if (wired_edit and isinstance(link,dict) and "interfaceName" in link) or (row["type"]=="dsl" and isinstance(draft.get("dsl"),dict) and draft["dsl"].get("parent")) else []
     ib_edit=row["type"]=="infiniband" and "link" in draft
     ib_devices=getattr(backend,"infiniband_devices",lambda:[])() if ib_edit and isinstance(link,dict) and "interfaceName" in link and link["interfaceName"] else []
+    if row["type"] in CONTROLLER_TYPES and isinstance(link,dict) and "interfaceName" in link:
+        try: controller_link.controller_rename_guard(settings,link["interfaceName"],controller_snapshots(backend,paths,active))
+        except controller_link.MemberRefused as e:raise Refused(str(e))
     variant=compile_edit(settings,draft,vpn_ids,zones,wifi_devices=wifi_devices,wired_devices=wired_devices,infiniband_devices=ib_devices)
+    expected_bridge=bridge_link.summary(settings) if row["type"]=="bridge" and "link" in draft else None
     expected_ib=ib_link.summary(settings) if ib_edit else None
     expected_wired= wired_link.summary(settings) if wired_edit else None
     expected_wake_password= wired_link.raw_wake_password(settings) if wired_edit else None
@@ -1515,6 +1597,7 @@ def execute(request, backend):
     current,new_version=backend.read(path,backend.active_paths())
     saved=summarize(current,new_version,path,path in backend.active_paths(),backend.owner)
     require(saved["id"]==row["id"] and new_version>version,"PROFILE READBACK UNKNOWN // REFRESH")
+    if row["type"] in CONTROLLER_TYPES:saved=controller_profile(current,new_version,path,backend,backend.active_paths())
     for key,expected in request["draft"].items():
         if key in {"name","autoconnect","priority"}: require(saved[key]==expected,"PROFILE READBACK DIFFERS // REFRESH")
         elif key=="dcb":
@@ -1529,6 +1612,8 @@ def execute(request, backend):
             require(saved["ppp"]==expected_ppp,"PPP READBACK DIFFERS // REFRESH")
         elif key=="link" and wired_edit:
             require(saved["link"]==expected_wired and wired_link.raw_wake_password(current)==expected_wake_password,"ETHERNET READBACK DIFFERS // REFRESH")
+        elif key=="link" and expected_bridge is not None:
+            require(saved["link"]==expected_bridge,"BRIDGE READBACK DIFFERS // REFRESH")
         elif key=="link" and ib_edit:
             require(saved["link"]==expected_ib,"INFINIBAND READBACK DIFFERS // REFRESH")
         elif key in {"general","link","ipv4Options","ipv6Options"}:

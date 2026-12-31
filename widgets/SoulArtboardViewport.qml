@@ -75,9 +75,9 @@ Flickable{
     property var mergeJob:null
     property var rasterJob:null
     function cancelRaster(clearNotice=true){if(!rasterJob&&!doc.pendingRaster)return false;rasterJob=null;if(sampleBinding?.action==="raster-tile"){sampleBinding=null;if(sampler.busy)sampler.retire();}doc.cancelRasterMark();if(clearNotice)doc.notice="RASTER EDIT CANCELLED // NO CHANGE";return true;}
-    function startRaster(r){if(sampler.busy||r.rgbaSerial&&printArchive?.busy||!doc.rasterSourceValid(r)){doc.cancelRasterMark();doc.notice="RASTER SOURCE OR SAMPLER UNAVAILABLE";return false;}const b=doc.selectedBoard,l=doc.selectedLayer(b),raw=Object.assign({},l,{visible:true,opacity:100,blendMode:"normal",folderId:""});rasterJob={receipt:r,board:b,raw:raw,modified:Object.assign({},raw,{content:raw.content.concat([r.mark])}),x:r.bounds.x,y:r.bounds.y,marks:[],runs:0};return requestRasterTile(false);}
+    function startRaster(r){if(sampler.busy||r.rgbaSerial&&printArchive?.busy||!doc.rasterSourceValid(r)){doc.cancelRasterMark();doc.notice="RASTER SOURCE OR SAMPLER UNAVAILABLE";return false;}const b=doc.selectedBoard,l=doc.selectedLayer(b),raw=Object.assign({},l,{visible:true,opacity:100,blendMode:"normal",folderId:""});rasterJob={receipt:r,board:b,raw:raw,modified:Object.assign({},raw,{content:raw.content.concat([r.mark])}),x:r.bounds.x,y:r.bounds.y,marks:[],runs:0,rgbaBasis:r.rgbaBasis??null,rgbaResult:null,rgbaStep:0,rgbaWaiting:null};return requestRasterTile(false);}
     function requestRasterTile(after){const j=rasterJob;if(!j||!doc.rasterSourceValid(j.receipt)){cancelRaster(false);doc.notice="RASTER SOURCE CHANGED";return false;}
-        const r=j.receipt,b=r.bounds;if(j.y>=b.y+b.height){rasterJob=null;return doc.finishRasterMark(r,j.marks);}
+        const r=j.receipt,b=r.bounds;if(j.y>=b.y+b.height){rasterJob=null;if(r.rgbaSerial){if(j.rgbaResult)return doc.finishRgbaTileEdit(r.rgbaSerial,j.rgbaResult);doc.cancelRasterMark();doc.notice="NO PIXEL CHANGE";return true;}return doc.finishRasterMark(r,j.marks);}
         const t={x:j.x,y:j.y,width:Math.min(512,b.x+b.width-j.x),height:Math.min(512,b.y+b.height-j.y)},token=++sampleSequence;
         sampleBinding={action:"raster-tile",token:token,tile:t,after:after};doc.notice="RASTERIZING ACTUAL PIXELS";if(!sampler.start(token,j.board,[after?j.modified:j.raw],t.width,t.height,false,t.x,t.y,j.raw.storageType==="halftone")){cancelRaster(false);doc.notice="RASTER SAMPLE REFUSED";return false;}return true;
     }
@@ -95,20 +95,33 @@ Flickable{
                 const transparent=j.before[i+3]===0&&use[i+3]===0,src=transparent?j.before:use;
                 let pixelChanged=false;for(let c=0;c<4;c++){out.push(src[i+c]);if(src[i+c]!==j.before[i+c])pixelChanged=true;}mask.push(pixelChanged?255:0);changed=changed||pixelChanged;
             }
-            rasterJob=null;
-            if(!changed){doc.cancelRasterMark();doc.notice="NO PIXEL CHANGE";return true;}
+            j.before=null;
+            if(!changed)return advanceRasterRegion(j,t);
             const encoded=RgbaTile.encode(out,w,h),encodedMask=RgbaTile.encodeBytes(mask);
-            if(!encoded||!encodedMask){doc.cancelRasterMark();doc.notice="RGBA TILE SAMPLE INVALID";return false;}
-            if(printArchive){if(!printArchive.patchRgbaTile(r,encoded,encodedMask)){doc.cancelRasterMark();doc.notice="RGBA TILE OWNER BUSY";return false;}}
-            else rgbaRasterPixels(r,encoded,encodedMask);
+            if(!encoded||!encodedMask){cancelRaster(false);doc.notice="RGBA TILE SAMPLE INVALID";return false;}
+            const step=++j.rgbaStep; j.rgbaWaiting={step:step,tile:t};
+            const packet={rgbaSerial:r.rgbaSerial,boardId:r.boardId,step:step,width:r.width,height:r.height,bounds:t,rgbaBasis:j.rgbaBasis};
+            if(printArchive){if(!printArchive.patchRgbaTile(r,packet,encoded,encodedMask)){cancelRaster(false);doc.notice="RGBA TILE OWNER BUSY";return false;}}
+            else rgbaRasterPixels(packet,encoded,encodedMask);
             return true;
         }
         const type=j.raw.storageType,exact=r.mark.protectAlpha?Alpha.exactAlpha(j.before,rgba):rgba,result=RasterMark.diff(Coverage.normalizePixels(j.before,type),Coverage.normalizePixels(exact,type),w,h,t.x,t.y,r.width,r.height,r.selectionRuns);j.before=null;
         if(!result.ok){cancelRaster(false);doc.notice=result.reason+" // NO CHANGE";return false;}
         for(const m of result.marks){j.marks.push(m);j.runs+=m.runs.length;}
         if(j.runs>32768||j.marks.length>doc.maxDocumentStrokes||JSON.stringify(j.marks).length>780000){cancelRaster(false);doc.notice="RASTER COMPLEXITY LIMIT // NO CHANGE";return false;}
-        j.x+=w;if(j.x>=r.bounds.x+r.bounds.width){j.x=r.bounds.x;j.y+=h;}Qt.callLater(()=>{if(rasterJob===j)requestRasterTile(false);});return true;
+        return advanceRasterRegion(j,t);
     }
+    function advanceRasterRegion(j,t){const b=j.receipt.bounds;j.x+=t.width;if(j.x>=b.x+b.width){j.x=b.x;j.y+=t.height;}Qt.callLater(()=>{if(rasterJob===j)requestRasterTile(false);});return true;}
+    function acceptRgbaTileOwnerResult(serial,step,result){
+        const j=rasterJob,waiting=j?.rgbaWaiting;
+        if(!j||!waiting||j.receipt.rgbaSerial!==serial||waiting.step!==step)return false;
+        if(!doc.rasterSourceValid(j.receipt)||doc.pendingRaster?.rgbaSerial!==serial||!RgbaTile.sources(result?.mark,result?.assetSources)||result.mark.width!==j.receipt.width||result.mark.height!==j.receipt.height){cancelRaster(false);doc.notice="RGBA TILE TRANSACTION REFUSED // NO CHANGE";return false;}
+        // Each staged region creates an immutable receipt. The live layer still
+        // points at the original basis until the whole gesture validates.
+        j.rgbaBasis=result.mark;j.rgbaResult=result;j.rgbaWaiting=null;
+        return advanceRasterRegion(j,waiting.tile);
+    }
+    Connections{target:view.printArchive;ignoreUnknownSignals:true;function onRgbaTilePatched(serial,step,result){view.acceptRgbaTileOwnerResult(serial,step,result);}}
     property string mergeFeedback:""
     function showMergeFeedback(){mergeFeedback=doc.notice;mergeFeedbackTimer.restart();}
     Timer{id:mergeFeedbackTimer;interval:5500;onTriggered:view.mergeFeedback=""}

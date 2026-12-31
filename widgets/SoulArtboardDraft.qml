@@ -944,7 +944,7 @@ QtObject{
         if(l.protectAlpha&&(mark.erase||mark.tool==="eraser"||mark.paint?.kind==="erase")){pendingStroke=null;notice="PROTECT ALPHA // CAN NOT ERASE COVERAGE";return false;}
         mark=copy(mark);if(l.protectAlpha)mark.protectAlpha=true;else delete mark.protectAlpha;
         const bounds=rasterMarkBounds(mark,b);if(!bounds){pendingStroke=null;notice="RASTER STROKE TILE LIMIT // NO CHANGE";return false;}
-        const tiled=wantsRgbaTile(b,l);if(tiled&&(!rgbaTileAdmissible(b,l)||bounds.width>512||bounds.height>512)){pendingStroke=null;notice="TILED RASTER // 512 × 512 STROKE, 16M PAGE / 128M BOARD LIMIT";return false;}
+        const tiled=wantsRgbaTile(b,l);if(tiled&&!rgbaTileAdmissible(b,l)){pendingStroke=null;notice="TILED RASTER // 16M PAGE / 128M BOARD LIMIT";return false;}
         if(mark.gridEraser&&!RasterEraser.runs(mark.points,mark.width,bounds.x,bounds.y,bounds.x+bounds.width,bounds.y+bounds.height)){pendingStroke=null;notice="RASTER ERASER MASK LIMIT // NO CHANGE";return false;}
         const r={boardId:b.id,layerId:l.id,signature:regionSignature(b),selectionSignature:JSON.stringify(activeRegion),selectionRuns:copy(activeRegion?.runs??[]),width:boardWidth(b),height:boardHeight(b),bounds:bounds,mark:copy(mark)};if(tiled){r.rgbaSerial=++rgbaTileSerial;r.rgbaBasis=copy(RgbaTile.mark(l));}
         pendingRaster=r;pendingStroke={boardId:b.id,layerId:l.id,mark:copy(mark)};rasterMarkRequested(r);return true;

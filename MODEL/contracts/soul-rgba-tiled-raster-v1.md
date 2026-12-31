@@ -17,10 +17,13 @@ formats. No implicit conversion or live migration.
 - Maximum page 16M pixels, 8192 per side, 32 tiled raster layers / 128M
   aggregate tiled source pixels, bounded global immutable asset store
   (32768 files and 512 MiB). Unchanged tiles deduplicate. No destructive GC.
-- A single edit is limited to a 512×512 pixel region; larger gesture/fill
-  refuses without changing the source. Multi-region atomic transactions are
-  a future extension. Tiled cut/transform, merge/transfer and linked move
-  are not yet supported. Existing vector/legacy stroke caps are unchanged.
+- A single edit can stage up to 128 bounded 512×512 sampling regions,
+  covering up to the existing 16M pixel page limit. Every changed region
+  creates an immutable intermediate receipt under the same owner. Only the
+  final complete receipt is published to the document and history. Cancel,
+  stale source, or any refusal leaves the prior live source unchanged;
+  unreferenced immutable assets are retained (no unauthorized GC). Tiled
+  cut/transform, merge/transfer and linked move are not yet supported. Existing vector/legacy stroke caps are unchanged.
 - Raw and displayed pixels are obtained through the canonical layer
   renderer, including positioned tile geometry; masked writes preserve
   untouched straight-source channels rather than writing another

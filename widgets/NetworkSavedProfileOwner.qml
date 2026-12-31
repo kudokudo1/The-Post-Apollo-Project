@@ -108,10 +108,11 @@ Item {
             }else if(owner.pending.action==="enterprise"){
                 let clean=Object.assign({},owner.pending);clean.draft=Object.assign({},clean.draft)
                 delete clean.draft.password;delete clean.draft.privateKeyPassword;owner.pending=clean
-            }else if(owner.pending.action==="edit"&&(owner.pending.draft?.proxy?.pacScript!==undefined||owner.pending.draft?.link?.wakePassword!==undefined)){
+            }else if(owner.pending.action==="edit"&&(owner.pending.draft?.proxy?.pacScript!==undefined||owner.pending.draft?.link?.wakePassword!==undefined||owner.pending.draft?.dsl?.password!==undefined)){
                 let clean=Object.assign({},owner.pending);clean.draft=Object.assign({},clean.draft);
                 if(clean.draft.proxy?.pacScript!==undefined){clean.draft.proxy=Object.assign({},clean.draft.proxy);delete clean.draft.proxy.pacScript}
                 if(clean.draft.link?.wakePassword!==undefined){clean.draft.link=Object.assign({},clean.draft.link);delete clean.draft.link.wakePassword}
+                if(clean.draft.dsl?.password!==undefined){clean.draft.dsl=Object.assign({},clean.draft.dsl);delete clean.draft.dsl.password}
                 owner.pending=clean
             }
         }

@@ -4,6 +4,7 @@ import hashlib
 import profile_quarantine as quarantine
 import ethernet_profile as wired_link
 import infiniband_profile as ib_link
+import dsl_profile as dsl_link
 import json
 import re
 import sys
@@ -117,7 +118,7 @@ def password_editable(settings):
 
 # Gear returns an allowlisted, non-secret projection rather than the whole
 # GetSettings dictionary. Each section is independently patchable.
-PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband"}
+PROFILE_TYPES={"802-11-wireless":"wifi","802-3-ethernet":"ethernet","bluetooth":"bluetooth","infiniband":"infiniband","pppoe":"dsl"}
 # Passive inventory remains available independently; only PROFILE_TYPES admits versioned profile editing.
 EXTRA_PROFILE_TYPES={"infiniband":{"infiniband"},"mobile":{"gsm","cdma"},"dsl":{"pppoe","adsl"},
                      "bond":{"bond"},"bridge":{"bridge"},"ip-tunnel":{"ip-tunnel"},"macsec":{"macsec"},
@@ -129,14 +130,14 @@ EXTRA_DEVICE_TYPES={"infiniband":int(NM.DeviceType.INFINIBAND),"mobile":int(NM.D
 def extra_inventory(request,backend,paths,active):
     require(set(request)=={"action","type"} and type(request["type"]) is str and request["type"] in EXTRA_PROFILE_TYPES,"INVALID BEARER INVENTORY REQUEST")
     kind=request["type"]; rows=[]; matched=set()
-    receipts=trash_rows(backend) if kind=="infiniband" else {}
+    receipts=trash_rows(backend) if kind in {"infiniband","dsl"} else {}
     for path in paths:
         settings,version=backend.read(path,active)
         c=settings.get("connection",{}); native=value(c,"type")
         if native not in EXTRA_PROFILE_TYPES[kind]:continue
         uid=value(c,"uuid")
         require(type(uid) is str and UUID.fullmatch(uid),"INVALID PROFILE ID")
-        if kind=="infiniband" and quarantine_state(settings,summarize(settings,version,path,path in active,backend.owner),receipts.get(uid),backend):continue
+        if native in {"infiniband","pppoe"} and quarantine_state(settings,summarize(settings,version,path,path in active,backend.owner),receipts.get(uid),backend):continue
         matched.add(path)
         rows.append({"id":uid,"name":label(value(c,"id","")),"nativeType":native,"active":path in active})
     devices=backend.extra_devices(kind,matched)
@@ -845,7 +846,7 @@ def summarize(settings, version, path, active, owner):
             "autoconnect":bool(value(c,"autoconnect",True)),"priority":int(value(c,"autoconnect-priority",0)),
             "ipv4":ip_summary(settings.get("ipv4",{}),4),"ipv6":ip_summary(settings.get("ipv6",{}),6),
             "general":general_summary(settings),"link":link_summary(settings),"securityDetails":security_summary(settings),
-            "proxy":proxy_summary(settings),"dcb":dcb_summary(settings),"ipv4Options":ip_options(settings,"ipv4"),"ipv6Options":ip_options(settings,"ipv6")}
+            "proxy":proxy_summary(settings),"dcb":dcb_summary(settings),"ipv4Options":ip_options(settings,"ipv4"),"ipv6Options":ip_options(settings,"ipv6"),"dsl":dsl_link.summary(settings),"ppp":dsl_link.ppp_summary(settings)}
 
 def edit_ip(settings, name, draft, family):
     base={"method","addresses","gateway","dns","ignoreAutoDns"}
@@ -914,7 +915,7 @@ def edit_ip(settings, name, draft, family):
 
 
 def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_devices=(),infiniband_devices=()):
-    require(isinstance(draft,dict) and set(draft)<={"name","autoconnect","priority","ipv4","ipv6","general","link","proxy","dcb","ipv4Options","ipv6Options"} and bool(draft),"INVALID PROFILE DRAFT")
+    require(isinstance(draft,dict) and set(draft)<={"name","autoconnect","priority","ipv4","ipv6","general","link","proxy","dcb","ipv4Options","ipv6Options","dsl","ppp"} and bool(draft),"INVALID PROFILE DRAFT")
     c=settings["connection"]
     if "name" in draft:
         name=draft["name"]
@@ -933,12 +934,18 @@ def compile_edit(settings,draft,vpn_ids=(),zones=(),wifi_devices=(),wired_device
     if "link" in draft:edit_link(settings,draft["link"],wifi_devices=wifi_devices,wired_devices=wired_devices,infiniband_devices=infiniband_devices)
     if "proxy" in draft:edit_proxy(settings,draft["proxy"])
     if "dcb" in draft:edit_dcb(settings,draft["dcb"])
+    try:
+        if "dsl" in draft:dsl_link.edit(settings,draft["dsl"],wired_devices)
+        if "ppp" in draft:dsl_link.edit_ppp(settings,draft["ppp"])
+    except dsl_link.DslRefused as exc:raise Refused(str(exc))
     for family in (4,6):
         key="ipv"+str(family)
         if key+"Options" in draft:edit_ip_options(settings,key,draft[key+"Options"])
     variant=encode(settings)
     try:
-        require(NM.SimpleConnection.new_from_dbus(variant).verify(),"NETWORKMANAGER VALIDATION REFUSED")
+        connection=NM.SimpleConnection.new_from_dbus(variant)
+        require(connection.verify(),"NETWORKMANAGER VALIDATION REFUSED")
+        if "password" in draft.get("dsl",{}):require(connection.verify_secrets(),"NETWORKMANAGER REJECTED PPPoE SECRET")
     except GLib.Error:
         raise Refused("NETWORKMANAGER VALIDATION REFUSED")
     return variant
@@ -1376,7 +1383,7 @@ def execute(request, backend):
             # not IP/security/enterprise metadata or unrelated VPN/firewall.
             keys=("id","path","owner","version","name","type","trashState","trashCanRestore","trashCanBurn")
             return {"ok":True,"trashedProfiles":[{k:r[k] for k in keys} for r in trashed],"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner}
-        return {"ok":True,"profiles":profiles,"trashedProfiles":trashed,"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner,"devices":backend.devices() if action=="list" and request["type"]=="wifi" else getattr(backend,"ethernet_devices",lambda:[])() if action=="list" and request["type"]=="ethernet" else getattr(backend,"infiniband_devices",lambda:[])() if action=="list" and request["type"]=="infiniband" else [],
+        return {"ok":True,"profiles":profiles,"trashedProfiles":trashed,"trashMissingCount":len(set(receipts)-seen),"owner":backend.owner,"devices":backend.devices() if action=="list" and request["type"]=="wifi" else getattr(backend,"ethernet_devices",lambda:[])() if action=="list" and request["type"] in {"ethernet","dsl"} else getattr(backend,"infiniband_devices",lambda:[])() if action=="list" and request["type"]=="infiniband" else [],
                 "vpnProfiles":unique_vpn_candidates(vpn_profiles),
                 "firewallZones":getattr(backend,"firewall_zones",lambda:[])()}
     if action=="create-hidden":
@@ -1488,7 +1495,7 @@ def execute(request, backend):
     link=draft.get("link",{}) if isinstance(draft,dict) else {}
     wifi_devices=backend.devices() if row["type"]=="wifi" and isinstance(link,dict) and "interfaceName" in link and link["interfaceName"] else ()
     wired_edit=row["type"]=="ethernet" and "link" in draft
-    wired_devices=getattr(backend,"ethernet_devices",lambda:[])() if wired_edit and isinstance(link,dict) and "interfaceName" in link else []
+    wired_devices=getattr(backend,"ethernet_devices",lambda:[])() if (wired_edit and isinstance(link,dict) and "interfaceName" in link) or (row["type"]=="dsl" and isinstance(draft.get("dsl"),dict) and draft["dsl"].get("parent")) else []
     ib_edit=row["type"]=="infiniband" and "link" in draft
     ib_devices=getattr(backend,"infiniband_devices",lambda:[])() if ib_edit and isinstance(link,dict) and "interfaceName" in link and link["interfaceName"] else []
     variant=compile_edit(settings,draft,vpn_ids,zones,wifi_devices=wifi_devices,wired_devices=wired_devices,infiniband_devices=ib_devices)
@@ -1498,7 +1505,13 @@ def execute(request, backend):
     expected_dcb=dcb_summary(settings) if "dcb" in draft else None
     expected_proxy=proxy_raw_projection(settings) if "proxy" in draft else None
     expected_ip={key:ip_summary(settings[key],family) for family in (4,6) if (key:="ipv"+str(family)) in draft}
-    backend.update(path,version,variant)
+    expected_dsl=dsl_link.summary(settings) if "dsl" in draft else None
+    expected_ppp=dsl_link.ppp_summary(settings) if "ppp" in draft else None
+    if isinstance(draft.get("dsl"),dict) and "password" in draft["dsl"]:
+        # NM GetSettings deliberately excludes secrets. Persist requested
+        # replacement, then verify exact nonsecret state and changed receipt.
+        backend.update_enterprise(path,version,variant)
+    else:backend.update(path,version,variant)
     current,new_version=backend.read(path,backend.active_paths())
     saved=summarize(current,new_version,path,path in backend.active_paths(),backend.owner)
     require(saved["id"]==row["id"] and new_version>version,"PROFILE READBACK UNKNOWN // REFRESH")
@@ -1510,6 +1523,10 @@ def execute(request, backend):
             require(saved["dcb"]==expected_dcb,"DCB READBACK DIFFERS // REFRESH")
         elif key=="proxy":
             require(proxy_raw_projection(current)==expected_proxy,"PROXY READBACK DIFFERS // REFRESH")
+        elif key=="dsl":
+            require(saved["dsl"]==expected_dsl,"DSL READBACK DIFFERS // REFRESH")
+        elif key=="ppp":
+            require(saved["ppp"]==expected_ppp,"PPP READBACK DIFFERS // REFRESH")
         elif key=="link" and wired_edit:
             require(saved["link"]==expected_wired and wired_link.raw_wake_password(current)==expected_wake_password,"ETHERNET READBACK DIFFERS // REFRESH")
         elif key=="link" and ib_edit:

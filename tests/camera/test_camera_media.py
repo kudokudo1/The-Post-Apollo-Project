@@ -85,6 +85,23 @@ class CameraMediaTests(unittest.TestCase):
                 self.assertEqual(camera.record_stop_action()["error"], "NOT_RECORDING")
                 kill.assert_not_called()
 
+    def test_webcam_record_audio_is_explicit_and_qualified(self):
+        for audio in (False,True):
+            with self.subTest(audio=audio):
+                observed=[]
+                def fake_popen(argv, **kwargs):
+                    observed.append(argv)
+                    Path(argv[-1]).write_bytes(b"synthetic video header")
+                    return Mock(pid=12349,poll=Mock(return_value=None))
+                with patch.object(camera,"_read_recording",return_value=None), patch.object(camera,"camera_device",return_value="/dev/video7"), patch.object(camera.shutil,"which",return_value="/usr/bin/ffmpeg"), patch.object(camera,"_pid_start_ticks",return_value="123"), patch.object(camera.subprocess,"Popen",side_effect=fake_popen):
+                    receipt=camera.record_start_action("webcam","/dev/video7",audio)
+                self.assertTrue(receipt["ok"])
+                self.assertEqual("pulse" in observed[0],audio)
+                self.assertEqual("-an" in observed[0],not audio)
+                if audio:self.assertEqual(observed[0][observed[0].index("pulse")+2],"default")
+                camera.recording_state_path().unlink(missing_ok=True)
+        self.assertEqual(camera.record_start_action("screen",audio=True)["error"],"AUDIO_OPTION_WEBCAM_ONLY")
+
 
 if __name__ == "__main__":
     unittest.main()

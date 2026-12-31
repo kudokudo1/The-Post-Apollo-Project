@@ -524,6 +524,7 @@ Flickable{
     readonly property string pendingTool:""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/paintZoom,(host.y-host.docTop+p.y)/paintZoom);}
+    function selectSnapMode(mode){if(!drawingTools||!doc||doc.pendingStroke||doc.pendingGradient||doc.pendingLasso||doc.pendingRaster||doc.pendingBlend||doc.transformActive)return false;return drawingTools.selectSnapMode(mode);}
     function beginPerspectiveEdit(id){if(!doc.beginPerspectiveEdit(id))return false;if(!drawingTools.paneButtonOpen(3,0))drawingTools.togglePaneButton(3,0);drawingTools.setPaneMode(2,1);cancelFlick();forceActiveFocus();return true;}
     function endPerspectiveEdit(){const ended=doc.endPerspectiveEdit();if(ended)forceActiveFocus();return ended;}
     function snapSpec(board,preview=false){if(!board)return null;return drawingTools?.snapGrid.mode===11?doc.classicPerspectiveSpec(board):drawingTools?.snapSpec?.(board.id,preview)??null;}

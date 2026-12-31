@@ -12,7 +12,8 @@ ShellRoot {
  function find(item,name){if(!item)return null;if(item.objectName===name)return item;for(const c of item.children||[]){const q=find(c,name);if(q)return q;}return null;}
  function get(name){return find(w.contentItem,name)}
  function check(ok,why){if(!ok){console.error("SOUL_PERSPECTIVE3D_FAIL layer",step,why);Qt.callLater(()=>Qt.exit(1))}return ok;}
- function click(i){return !!i&&i.visible&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0)}
+ function reveal(i){const s=get("soulPerspectiveScroll");if(!s||!i)return !!i;let p=i,inside=false;while(p){if(p===s.contentItem){inside=true;break;}p=p.parent;}if(!inside)return true;const y=i.mapToItem(s.contentItem,0,0).y;s.contentY=Math.max(0,Math.min(s.contentHeight-s.height,y< s.contentY?y:y+i.height>s.contentY+s.height?y+i.height-s.height:s.contentY));const q=i.mapToItem(s,0,0);return q.y>=-1&&q.y+i.height<=s.height+1;}
+    function click(i){return !!i&&i.visible&&reveal(i)&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0)}
  function drag(i,dx,dy){const q=i.mapToItem(v,i.width/2,i.height/2);pointer.mousePress(v,q.x,q.y,Qt.LeftButton,Qt.NoModifier,0);pointer.mouseMove(v,q.x+dx,q.y+dy,40,Qt.LeftButton,Qt.NoModifier);pointer.mouseRelease(v,q.x+dx,q.y+dy,Qt.LeftButton,Qt.NoModifier,0);}
  property var v:null
  Timer{interval:250;repeat:true;running:true;onTriggered:{

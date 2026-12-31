@@ -102,7 +102,8 @@ Item {
             shortcutCycleKey=entry.key;event.accepted=true;return true;
         }
         shortcutCycleKey="";
-        if(entry.action==="swapSlots"&&entry.kind==="ink")draft.colorDraft.swapSlots();
+        if(entry.kind==="snap"){if(!canvasViewport.selectSnapMode(Number(entry.action)))return false;}
+        else if(entry.action==="swapSlots"&&entry.kind==="ink")draft.colorDraft.swapSlots();
         else if(entry.action==="toggleTransparency"&&entry.kind==="ink")draft.colorDraft.toggleTransparency();
         else if(entry.kind==="layer"&&entry.action==="selectLayerAbove")selectLayerRow(-1);
         else if(entry.kind==="layer"&&entry.action==="selectLayerBelow")selectLayerRow(1);
@@ -136,6 +137,13 @@ Item {
         else return false;
         event.accepted=true;return true;
     }
+    function routePerspectiveShortcut(event){
+        if(!perspectiveOpen||Shortcuts.protectedEditorFocus(root.Window.window?.activeFocusItem))return false;
+        const entry=Shortcuts.binding(event.key,event.modifiers,draft.shortcutDraft.overrides);
+        if(!entry||entry.kind!=="snap")return false;
+        if(!event.isAutoRepeat&&!canvasViewport.selectSnapMode(Number(entry.action)))return false;
+        event.accepted=true;return true;
+    }
     function routeViewShortcut(event){
         if(!viewOpen||Shortcuts.protectedEditorFocus(root.Window.window?.activeFocusItem))return false;
         const entry=Shortcuts.binding(event.key,event.modifiers,draft.shortcutDraft.overrides);
@@ -155,9 +163,9 @@ Item {
         if(ok&&(action==="transform"||action==="mesh"))closeSelection();
         return ok;
     }
-    function routePanelShortcut(event){return routeSelectionShortcut(event)||routeToolShortcut(event,true);}
+    function routePanelShortcut(event){return routeSelectionShortcut(event)||routePerspectiveShortcut(event)||routeToolShortcut(event,true);}
     Keys.priority:Keys.AfterItem
-    Keys.onPressed:event=>{if(root.draft.snapCalibration&&event.key===Qt.Key_Escape){root.draft.cancelSnapCalibration();event.accepted=true;}else if(root.perspectiveOpen&&event.key===Qt.Key_Escape){root.closePerspective();event.accepted=true;}else if(root.selectionOpen&&event.key===Qt.Key_Escape){root.closeSelection();event.accepted=true;}else if(root.viewOpen&&event.key===Qt.Key_Escape){root.closeView();event.accepted=true;}else if(root.penOpen&&event.key===Qt.Key_Escape){root.closePen();event.accepted=true;}else if(!root.routeSelectionShortcut(event)&&!root.routeViewShortcut(event))root.routeToolShortcut(event);}
+    Keys.onPressed:event=>{if(root.draft.snapCalibration&&event.key===Qt.Key_Escape){root.draft.cancelSnapCalibration();event.accepted=true;}else if(root.perspectiveOpen&&event.key===Qt.Key_Escape){root.closePerspective();event.accepted=true;}else if(root.selectionOpen&&event.key===Qt.Key_Escape){root.closeSelection();event.accepted=true;}else if(root.viewOpen&&event.key===Qt.Key_Escape){root.closeView();event.accepted=true;}else if(root.penOpen&&event.key===Qt.Key_Escape){root.closePen();event.accepted=true;}else if(!root.routeSelectionShortcut(event)&&!root.routePerspectiveShortcut(event)&&!root.routeViewShortcut(event))root.routeToolShortcut(event);}
 
     readonly property var placementRails:[dropTop1,dropTop2,dropLeftOuter,dropLeftInner,dropRightInner,dropRightOuter]
     function beginPlacement(kind,id){

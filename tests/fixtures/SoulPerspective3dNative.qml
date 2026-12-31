@@ -20,7 +20,8 @@ ShellRoot {
     function find(item,name){if(!item)return null;if(item.objectName===name)return item;for(const c of item.children||[]){const q=find(c,name);if(q)return q}return null}
     function get(name){return find(w.contentItem,name)}
     function check(ok,why){if(!ok){console.error("SOUL_PERSPECTIVE3D_FAIL",step,why);waiting=true;Qt.callLater(()=>Qt.exit(1))}return ok}
-    function click(i){return !!i&&i.visible&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0)}
+    function reveal(i){const s=get("soulPerspectiveScroll");if(!s||!i)return !!i;let p=i,inside=false;while(p){if(p===s.contentItem){inside=true;break;}p=p.parent;}if(!inside)return true;const y=i.mapToItem(s.contentItem,0,0).y;s.contentY=Math.max(0,Math.min(s.contentHeight-s.height,y< s.contentY?y:y+i.height>s.contentY+s.height?y+i.height-s.height:s.contentY));const q=i.mapToItem(s,0,0);return q.y>=-1&&q.y+i.height<=s.height+1;}
+    function click(i){return !!i&&i.visible&&reveal(i)&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0)}
     function move(v,x,y){const p=v.screenAt(x,y);return check(p.x>1&&p.x<v.width-1&&p.y>1&&p.y<v.height-1,"origin reachable "+p)&&pointer.mouseMove(v,p.x,p.y,20,Qt.NoButton,Qt.NoModifier)}
     function lock(v,x,y){const p=v.screenAt(x,y);return pointer.mouseClick(v,p.x,p.y,Qt.LeftButton,Qt.NoModifier,0)}
     function draw(v,x,y,xx,yy){const a=v.screenAt(x,y),b=v.screenAt(xx,yy);pointer.mousePress(v,a.x,a.y,Qt.LeftButton,Qt.NoModifier,0);pointer.mouseMove(v,b.x,b.y,20,Qt.LeftButton,Qt.NoModifier);pointer.mouseRelease(v,b.x,b.y,Qt.LeftButton,Qt.NoModifier,0)}
@@ -43,7 +44,7 @@ ShellRoot {
         if(h.step===1){const s=h.get("soulRailTool_selection"),button=h.get("soulRailTool_perspective");if(!h.check(s&&button&&button.mapToItem(s,0,0).x>s.width-1&&h.click(button),"actual P alongside S opens"))return;h.step++;return}
         if(h.step===2){const menu=h.get("soulPerspectivePanel");if(!menu)return;if(!h.check(h.click(h.get("soulPerspectiveAdd"))&&d.snapGrid.mode===10&&d.perspectiveRig.id===2&&d.snapGrid.perspective3d.rigs.length===2,"Add creates independent actual grid"))return;h.step++;return}
         if(h.step===3){if(!h.check(h.geometry().length>25,"live true XYZ grid"))return;h.initial=JSON.stringify(h.geometry());h.capture(h.get("soulPerspectivePanel"),"soul-perspective-menu",4);return}
-        if(h.step===4){const slider=h.get("soulPerspective_yaw");if(!h.check(slider&&slider.visible&&pointer.mouseClick(slider,slider.width*.18,slider.height/2,Qt.LeftButton,Qt.NoModifier,0),"actual yaw slider pointer"))return;h.step++;return}
+        if(h.step===4){const slider=h.get("soulPerspective_yaw");if(!h.check(slider&&slider.visible&&h.reveal(slider)&&pointer.mouseClick(slider,slider.width*.18,slider.height/2,Qt.LeftButton,Qt.NoModifier,0),"actual yaw slider pointer"))return;h.step++;return}
         if(h.step===5){if(!h.check(d.perspectiveRig.yaw!==35&&JSON.stringify(h.geometry())!==h.initial&&JSON.stringify(d.snapGrid.perspective3d.rigs[0])===h.originalRig,"camera changes projected pixels, old rig untouched"))return;h.initial=JSON.stringify(h.geometry());if(!h.check(h.click(h.get("soulPerspectivePlane_yz"))&&d.perspectiveRig.yz,"third real plane"))return;h.step++;return}
         if(h.step===6){if(!h.check(JSON.stringify(h.geometry())!==h.initial&&h.marks(a).length===0,"plane toggle changes real grid only"))return;if(!h.check(h.click(h.get("soulPerspectiveBack")),"shared Back"))return;h.step++;return}
         if(h.step===7){if(!h.check(!h.get("soulPerspectivePanel")&&h.get("soulSnapGuide"),"menu closes, guide remains"))return;h.capture(h.get("soulSnapGuide"),"soul-perspective-3d",8);return}

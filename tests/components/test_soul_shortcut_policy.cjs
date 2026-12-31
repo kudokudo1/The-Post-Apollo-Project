@@ -122,3 +122,8 @@ console.log('SOUL_VIEW_HOTKEY_POLICY_PASS canonical physical aliases, meaningful
 assert.equal(p.binding(k('G'),p.Control|p.Alt).action,'toggleLayerClip')
 assert.equal(p.binding(k('Q'),0,{'clip-layer':{key:k('Q'),modifiers:0}}).action,'toggleLayerClip')
 assert.equal(p.binding(k('G'),p.Control|p.Alt,{'clip-layer':{key:k('Q'),modifiers:0}}),null)
+
+const modes=p.snapModes();assert.deepEqual(modes.map(v=>v.mode),[1,2,6,4,5,3,7,9,8,10,11]);
+for(const mode of modes.filter(v=>v.key)){assert.equal(p.binding(mode.key,p.Shift,{}).action,String(mode.mode));assert.equal(p.binding(mode.key,p.Shift,{}).kind,"snap");assert.equal(p.rows({}).find(v=>v.id===mode.shortcut).chord,"Shift+"+String.fromCharCode(mode.key));}
+assert.equal(p.binding(33,p.Shift,{}).action,"1");assert.equal(p.binding(64,p.Shift,{}).action,"2");assert.equal(p.binding(41,p.Shift,{}).action,"10");assert.equal(p.preview("pencil",49,p.Shift,{}).ok,false);assert.equal(p.preview("snap-mode-1",90,p.Control,{}).ok,false);
+const changed={"snap-mode-6":{key:65,modifiers:p.Shift}};assert.equal(p.binding(65,p.Shift,changed).action,"6");assert.equal(p.binding(51,p.Shift,changed),null);

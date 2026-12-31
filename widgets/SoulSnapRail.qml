@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import "../components"
 import "CreationStationPickerIcons.js" as Icons
+import "SoulShortcutPolicy.js" as Shortcuts
 
 // The secondary bar is a local instrument, not a replacement for arbitrary
 // rail tools. Three independently adjustable dividers reserve its groups.
@@ -17,8 +18,7 @@ Item{
     clip:true
     readonly property bool calibrationAvailable:selectedMode!==1&&selectedMode!==11&&!!viewport?.doc.selectedBoard&&!viewport.doc.pendingStroke&&!viewport.doc.pendingGradient&&!viewport.doc.transformActive
     function choose(mode){
-        const doc=viewport?.doc;if(doc&&(doc.pendingStroke||doc.pendingGradient||doc.transformActive))return false;
-        return draft.selectSnapMode(mode);
+        return viewport?.selectSnapMode(mode)??false;
     }
     function recalibrate(){
         if(!calibrationAvailable)return false;
@@ -57,11 +57,11 @@ Item{
                     Row{
                         id:buttons;anchors.verticalCenter:parent.verticalCenter;spacing:2
                         Repeater{
-                            model:[1,2,6,4,5,3,7,9,8,10,11]
+                            model:Shortcuts.snapModes()
                             ModeButton{
-                                id:button;required property int index;required property int modelData
-                                readonly property int mode:modelData
-                                readonly property string title:(["Off","Parallel lines","Vanishing point from two reference lines","Diverging / radial lines","Concentric circles","Hash grid","Arc through three points","Room / horizon perspective","Point / perspective vanishing grid","3D Perspective camera grid","3D Perspective layer"])[index]
+                                id:button;required property int index;required property var modelData
+                                readonly property int mode:modelData.mode
+                                readonly property string title:modelData.title
                                 objectName:"soulSnapMode_"+mode;width:root.side;height:width;bordered:true
                                 selected:root.selectedMode===mode;interactive:true;opacity:1
                                 textOnly:true;labelFontSize:mode===1?Math.max(10,width-4):10;labelText:mode===1?"⏻":""

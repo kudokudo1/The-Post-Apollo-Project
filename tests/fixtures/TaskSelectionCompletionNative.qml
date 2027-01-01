@@ -50,6 +50,7 @@ ShellRoot {
         }
     }
     function find(item,name) {
+        if(!item)return null;
         if(item.objectName===name&&item.visible)return item;
         for(const c of item.children||[]){const result=find(c,name);if(result)return result;}
         return null;
@@ -95,13 +96,17 @@ ShellRoot {
                 root.clickAt=Date.now();
                 if(!root.click("taskCompletion_t1"))return;
                 const button=root.find(mini,"taskCompletion_t1");
-                if(!button||mini.pendingDoneId!=="t1"||button.label!==(root.originalDone?"□":"✓")
+                const star=root.find(button,"taskCompletionStar_t1");
+                if(!button||!star||mini.pendingDoneId!=="t1"||star.checked===root.originalDone
+                    ||star.checkedColor!==Components.Colors.yellow||star.uncheckedColor!==Components.Colors.yellow
                     ||root.row("t1").done!==root.originalDone||bridge.snapshot.state!=="saving"
                     ||details.selectedTaskId!==root.secondId){root.fail("no immediate explicit pending feedback or selection changed");return;}
                 console.info("TASK_PENDING_UI_MS "+(Date.now()-root.clickAt));
                 root.phase=3;
             }else if(root.phase===3&&bridge.ready&&bridge.revision===2){
-                if(mini.pendingDoneId!==""||root.row("t1").done===root.originalDone||details.selectedTaskId!==root.secondId
+                const star=root.find(mini,"taskCompletionStar_t1");
+                if(!star||star.checked===root.originalDone||star.checkedColor!==Components.Colors.magenta
+                    ||star.uncheckedColor!==Components.Colors.white||mini.pendingDoneId!==""||root.row("t1").done===root.originalDone||details.selectedTaskId!==root.secondId
                     ||mini.pendingWriteKind!==""){root.fail("authority or selection readback");return;}
                 console.info("TASK_AUTHORITY_READBACK_MS "+(Date.now()-root.clickAt));
                 mini.entryInput.forceActiveFocus();

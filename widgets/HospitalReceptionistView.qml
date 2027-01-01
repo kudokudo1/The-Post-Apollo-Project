@@ -892,6 +892,8 @@ Rectangle {
 
                 Rectangle {
                     id: contextOpen
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Open"
 
                     width: 52
                     height: 24

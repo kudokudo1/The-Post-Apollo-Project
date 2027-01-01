@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Controls as Controls
+import "OpenPresentationPolicy.js" as OpenPresentation
 
 // Passive Open presentation for existing specialized chassis/keyboard owners.
 // The caller retains its pointer route, accessibility and selected states.
@@ -6,6 +8,12 @@ import QtQuick
 Item {
     id: content
     property string caption: "OPEN"
+    // A passive non-blocking hover hint keeps the original action meaning;
+    // the existing owner still exclusively dispatches pointer/keyboard.
+    HoverHandler { id: captionHover; blocking: false }
+    Controls.ToolTip.visible: captionHover.hovered && content.visible && content.caption.length>0
+    Controls.ToolTip.text: content.caption
+    Controls.ToolTip.delay: 500
     property color captionColor: Colors.orange
     property int captionPixelSize: 10
     property bool illuminate: true
@@ -13,12 +21,12 @@ Item {
     readonly property real innerWidth: Math.max(0,width-2)
     readonly property real desiredHeight: Math.max(0,Math.min(height-4,28))
     readonly property real captionNatural: Math.ceil(label.implicitWidth)
-    readonly property bool showCaption: !compactIconOnly && caption.length>0
-        && innerWidth >= captionNatural + Math.min(10,desiredHeight) + 2
+    readonly property bool showCaption: !compactIconOnly && horizontalArtwork && caption.length>0
+        && OpenPresentation.captionFits(innerWidth,desiredHeight,captionNatural)
     readonly property real gap: showCaption ? 2 : 0
     readonly property real availableArt: Math.max(0,innerWidth-(showCaption?captionNatural+gap:0))
-    readonly property real horizontalRatio: 134.1/54
-    readonly property bool horizontalArtwork: availableArt >= horizontalRatio*Math.min(desiredHeight,16)
+    readonly property real horizontalRatio: OpenPresentation.horizontalRatio
+    readonly property bool horizontalArtwork: OpenPresentation.horizontal(width,height)
     readonly property real artH: horizontalArtwork ? Math.min(desiredHeight,availableArt/horizontalRatio)
         : Math.min(desiredHeight,availableArt)
     readonly property real artW: artH*(horizontalArtwork?horizontalRatio:1)
@@ -32,6 +40,7 @@ Item {
     }
     GohuText {
         id:label
+        objectName:"openActionRenderedCaption"
         visible:content.showCaption
         text:content.caption
         color:content.captionColor

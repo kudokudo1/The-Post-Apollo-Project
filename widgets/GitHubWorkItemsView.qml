@@ -136,6 +136,8 @@ Item {
         property string label: ""
         property bool selectedAction: false
         property bool openKey: false
+        Accessible.role: Accessible.Button
+        Accessible.name: button.label
         property bool enabledAction: true
         property bool primaryBlue: false
         property color accent: primaryBlue ? Colors.blue : Colors.cyan

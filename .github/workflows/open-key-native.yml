@@ -4,6 +4,9 @@ on:
     paths:
       - 'assets/icons/open-key-*.svg'
       - 'components/Open*.qml'
+      - 'components/OpenPresentationPolicy.js'
+      - 'widgets/HospitalReceptionistView.qml'
+      - 'widgets/AppControlW.qml'
       - 'components/qmldir'
       - 'components/ConversationFeed.qml'
       - 'components/HospitalActionButton.qml'

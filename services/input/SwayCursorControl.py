@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Recoverable Soul Xcursor selection with explicit preference and session readback."""
+import errno
 import fcntl
 import importlib.util
 import json
@@ -7,7 +8,9 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -47,9 +50,101 @@ def same_session(saved, identity):
             and (saved.get("boot_id") is None or saved["boot_id"] == boot_identity()))
 
 
-def committed_record(identity, original, target):
-    return {"version": 1, "session": identity, "boot_id": boot_identity(),
-            "original": original, "target": target}
+def process_birth(pid):
+    # Linux proc stat field 22; process comm may itself contain spaces or ')'.
+    fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+    return int(fields[19])
+
+
+def exact_socket(identity):
+    meta = Path(identity[0]).lstat()
+    return (stat.S_ISSOCK(meta.st_mode) and meta.st_uid == os.getuid()
+            and [identity[0], meta.st_dev, meta.st_ino] == identity)
+
+
+def socket_owner(identity):
+    # SO_PEERCRED is kernel-authenticated, unlike a PID embedded in a pathname.
+    # Never send IPC requests through this witness-only connection.
+    try:
+        match = re.fullmatch(r"sway-ipc\." + str(os.getuid()) + r"\.([0-9]+)\.sock",
+                             Path(identity[0]).name)
+        if not match or not exact_socket(identity):
+            return None
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+            peer.settimeout(0.25)
+            peer.connect(identity[0])
+            pid, uid, _gid = struct.unpack("3i", peer.getsockopt(
+                socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")))
+        if pid != int(match.group(1)) or uid != os.getuid():
+            return None
+        pidns = Path("/proc/self/ns/pid").stat().st_ino
+        if Path(f"/proc/{pid}/ns/pid").stat().st_ino != pidns:
+            return None
+        birth = process_birth(pid)
+        if birth <= 0 or not exact_socket(identity):
+            return None
+        return {"pid": pid, "birth": birth, "pidns": pidns}
+    except (OSError, ValueError, IndexError, struct.error):
+        return None
+
+
+def valid_socket_owner(value):
+    return (isinstance(value, dict) and set(value) == {"pid", "birth", "pidns"}
+            and all(type(v) is int and v > 0 for v in value.values()))
+
+
+def committed_record(identity, original, target, previous=None):
+    record = {"version": 1, "session": identity, "boot_id": boot_identity(),
+              "original": original, "target": target}
+    witness = socket_owner(identity)
+    if witness is not None:
+        record["socket_owner"] = witness
+    elif same_session(previous, identity) and valid_socket_owner(previous.get("socket_owner")):
+        # Transient peer-witness failure must not discard an already pinned
+        # owner of this exact session. Never carry it into a new session.
+        record["socket_owner"] = previous["socket_owner"]
+    return record
+
+
+def owner_ended(owner):
+    try:
+        return process_birth(owner["pid"]) != owner["birth"]
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError, IndexError):
+        return False
+
+
+def retired_listener(saved, identity):
+    # Only a previously authenticated exact process can be declared retired
+    # while its socket still exists. A failed swaymsg alone proves nothing.
+    old = saved["session"]
+    owner = saved.get("socket_owner")
+    active_owner = socket_owner(identity)
+    if not (valid_socket_owner(owner) and valid_socket_owner(active_owner)
+            and saved.get("boot_id") == boot_identity()
+            and owner["pidns"] == active_owner["pidns"]
+            and owner["pid"] == int(Path(old[0]).stem.rsplit(".", 1)[-1])
+            and owner != active_owner):
+        return False
+    try:
+        if not exact_socket(old) or not owner_ended(owner):
+            return False
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+            probe.settimeout(0.25)
+            # No application data is sent, and the stale node is never removed.
+            try:
+                probe.connect(old[0])
+            except OSError as error:
+                if error.errno != errno.ECONNREFUSED:
+                    return False
+            else:
+                return False
+        return (exact_socket(old) and owner_ended(owner)
+                and socket_owner(identity) == active_owner)
+    except (OSError, ValueError, IndexError):
+        return False
+
 
 
 def ipc(identity, args):
@@ -122,6 +217,7 @@ def load_journal(path):
             and not is_soul(value["original"])
             and is_soul(value["target"])
             and isinstance(value.get("session"), list)
+            and ("socket_owner" not in value or valid_socket_owner(value["socket_owner"]))
             and ("boot_id" not in value or isinstance(value["boot_id"], str)
                  and re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", value["boot_id"]))
             and (value["version"] == 1 and "pending" not in value or
@@ -223,11 +319,10 @@ def package(icons, original, size, animated):
 
 
 def ended_session_recovery(saved, current, identity):
-    """A previous session may be retired only when its exact socket is gone.
+    """Retire only a verified ended boot, missing socket, or proven dead owner.
 
-    Do not infer cessation merely from a different socket inode, a failed IPC
-    request, or a currently managed Soul cursor. A live old session remains
-    authoritative and a new session's verified non-Soul baseline is independent.
+    A live old session remains authoritative. A stale same-boot socket needs
+    an authenticated recorded owner, exact existing inode and refused listener.
     """
     if saved is None or same_session(saved, identity) or is_soul(current):
         return False
@@ -255,7 +350,7 @@ def ended_session_recovery(saved, current, identity):
         return True
     except OSError:
         return False
-    return False
+    return retired_listener(saved, identity)
 
 
 def archive_ended_recovery(journal, saved, current, identity):
@@ -339,8 +434,10 @@ def resume_preference(preference, current, saved, identity, journal, icons):
                     "SAVED_SELECTION_DIFFERS_FROM_LIVE")
             # Upgrade a legacy exact *current* committed receipt, never a
             # stale session. No compositor application is needed.
-            if saved.get("boot_id") is None:
-                replace_journal(journal, saved, committed_record(identity, saved["original"], current))
+            if saved.get("boot_id") is None or saved.get("socket_owner") is None:
+                upgraded = committed_record(identity, saved["original"], current)
+                if upgraded != saved:
+                    replace_journal(journal, saved, upgraded)
             return {"status": "already-applied", "persistent": True, "current": current}
         # A Sway reload can restore the original configured cursor. Do not
         # override an unrelated explicit theme change during the session.
@@ -354,7 +451,7 @@ def resume_preference(preference, current, saved, identity, journal, icons):
                     "RECOVERY_SESSION_MISMATCH")
     target = package(icons, original, preference["size"], preference["animated"])
     require(observe(identity) == current, "STALE_CURSOR_STATE")
-    committed = committed_record(identity, original, target)
+    committed = committed_record(identity, original, target, saved)
     if saved is not None and not same_session(saved, identity):
         archive_ended_recovery(journal, saved, current, identity)
         saved = None
@@ -430,7 +527,7 @@ def operate(action, args, identity, journal, icons):
         if retired:
             archive_ended_recovery(journal, saved, current, identity)
             saved = None
-        committed = committed_record(identity, original, target)
+        committed = committed_record(identity, original, target, saved)
         if saved is not None and target == current:
             # Same verified package: no compositor write. Normalize any pending journal.
             if saved != committed:
@@ -441,8 +538,7 @@ def operate(action, args, identity, journal, icons):
         else:
             # Both possible live states remain recoverable across a crash,
             # timeout or failed readback. Never replace the original baseline.
-            pending = {"version": 2, "session": identity, "boot_id": committed["boot_id"],
-                       "original": original, "target": current, "pending": target}
+            pending = dict(committed, version=2, target=current, pending=target)
             replace_journal(journal, saved, pending)
             set_cursor(identity, current, target)
             replace_journal(journal, pending, committed)

@@ -102,6 +102,47 @@ class Activation(unittest.TestCase):
             self.run_action("restore", [self.review()])
             self.assertEqual(self.current, baseline)
 
+    def test_stale_listener_needs_exact_owner_and_refused_connection(self):
+        saved = self.ended_fixture()
+        old = Path(saved["session"][0])
+        active = {"pid": 200, "birth": 20, "pidns": 5}
+        retired = {"pid": 100, "birth": 10, "pidns": 5}
+        saved.update(boot_id=cursor.boot_identity(), socket_owner=retired)
+        old.touch()
+        # Existing regular files, an unknown previous owner, or a still-live
+        # original process are never interpreted as ended socket evidence.
+        with patch.object(cursor, "socket_owner", return_value=active), patch.object(cursor, "exact_socket", return_value=False), patch.object(cursor, "owner_ended", return_value=True):
+            self.assertFalse(cursor.ended_session_recovery(saved, self.current, self.identity))
+        with patch.object(cursor, "socket_owner", return_value=active), patch.object(cursor, "exact_socket", return_value=True), patch.object(cursor, "owner_ended", return_value=False):
+            self.assertFalse(cursor.ended_session_recovery(saved, self.current, self.identity))
+        with patch.object(cursor, "socket_owner", return_value=active), patch.object(cursor, "exact_socket", return_value=True), patch.object(cursor, "owner_ended", return_value=True), patch.object(cursor.socket, "socket") as probe:
+            connection = probe.return_value.__enter__.return_value
+            for error, expected in ((cursor.errno.ECONNREFUSED, True), (cursor.errno.EACCES, False), (cursor.errno.ETIMEDOUT, False)):
+                connection.connect.side_effect = OSError(error, "synthetic")
+                self.assertEqual(cursor.ended_session_recovery(saved, self.current, self.identity), expected)
+            connection.connect.side_effect = None
+            self.assertFalse(cursor.ended_session_recovery(saved, self.current, self.identity))
+        self.assertTrue(old.exists(), "retirement never removes the socket node")
+        self.assertFalse(cursor.retired_listener(dict(saved, socket_owner=None), self.identity))
+
+    def test_peer_probe_failure_does_not_discard_or_transplant_witness(self):
+        owner = {"pid": 100, "birth": 10, "pidns": 5}
+        old = {"version": 1, "session": self.identity, "boot_id": cursor.boot_identity(),
+               "original": self.original, "target": self.target, "socket_owner": owner}
+        with patch.object(cursor, "socket_owner", return_value=None):
+            self.assertEqual(cursor.committed_record(self.identity, self.original, self.target, old)["socket_owner"], owner)
+            self.assertNotIn("socket_owner", cursor.committed_record(["/different",1,3], self.original, self.target, old))
+
+    def test_process_birth_distinguishes_reused_pid_and_errors(self):
+        witness = {"pid": 100, "birth": 10, "pidns": 5}
+        for result, ended in ((10, False), (11, True)):
+            with patch.object(cursor, "process_birth", return_value=result):
+                self.assertEqual(cursor.owner_ended(witness), ended)
+        with patch.object(cursor, "process_birth", side_effect=FileNotFoundError()):
+            self.assertTrue(cursor.owner_ended(witness))
+        with patch.object(cursor, "process_birth", side_effect=PermissionError()):
+            self.assertFalse(cursor.owner_ended(witness))
+
     def test_no_preference_startup_has_no_ipc_or_files(self):
         state = self.journal.parent / "nonexistent"
         with patch.object(cursor, "locations", return_value=(state, state / "icons")), patch.object(cursor, "session") as session, patch.object(cursor.sys, "argv", ["helper", "resume-persisted"]), patch("builtins.print") as output:

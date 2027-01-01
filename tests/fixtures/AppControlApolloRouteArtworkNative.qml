@@ -145,8 +145,21 @@ ShellRoot {
         }
         if(step===19){
             if(!h.check(h.credenzaRequests===1&&credenza.menuOpen&&!app.menuOpen,"actual Credenza native owner opens once, App Control closes"))return;
-            credenza.close();
-            console.info("APOLLO_ROUTE_ARTWORK_PASS exact Settings Camera Zoom Credenza, semantic source badges and primary actions; native canonical SVGs");Qt.quit();
+            credenza.close(); app.menuOpen=true;step=20;return;
+        }
+        if(step===20){
+            const system=h.get("appControlSystemModeButton"),art=h.find(system,"apolloConsoleArtwork");
+            if(!art||!art.artworkReady)return;
+            if(!h.check(h.click(system)&&app.selectedModeIndex===app.systemModeIndex&&art.consoleOwnerOpen
+                &&String(art.source).endsWith("/assets/icons/apollo-console-open.svg"),"real SYSTEM mode selects canonical open artwork"))return;
+            app.switchMode(app.favoritesModeIndex,false);step=21;return;
+        }
+        if(step===21){
+            const filter=h.get("appControlFavoritesSystemFilter"),art=h.find(filter,"apolloConsoleArtwork");
+            if(!art||!art.artworkReady)return;
+            if(!h.check(h.click(filter)&&app.favoritesFilterMode===app.systemModeIndex&&!art.consoleOwnerOpen
+                &&String(art.source).endsWith("/assets/icons/apollo-console.svg"),"real Favorites SYSTEM filter is view-only and uses shared artwork"))return;
+            console.info("APOLLO_ROUTE_ARTWORK_PASS exact Settings Camera Zoom Credenza and SYSTEM shared native canonical SVGs");Qt.quit();
         }
     }}
 }

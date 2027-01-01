@@ -72,9 +72,13 @@ ShellRoot {
             for (const choice of rail.choices) {
                 const b=root.find(choice.key);
                 if (!root.check(!!b,"missing "+choice.key)) return;
-                if (!root.check(b.width===36&&b.height===36&&b.labelItem.visible
-                    &&b.labelItem.width>0&&b.labelItem.height>0&&b.labelItem.text===choice.symbol
-                    &&b.labelItem.font.pixelSize===24,"visible glyph geometry "+choice.key)) return;
+                const allArt=b.contentGlowSource;
+                const artwork=choice.key==="ALL"&&allArt&&allArt.objectName==="apolloConsoleArtwork"
+                    &&allArt.artworkReady&&allArt.width===30&&allArt.height===30
+                    &&String(allArt.source).endsWith("/assets/icons/apollo-console.svg");
+                if (!root.check(b.width===36&&b.height===36&&(choice.key==="ALL"?artwork:
+                    b.labelItem.visible&&b.labelItem.width>0&&b.labelItem.height>0
+                    &&b.labelItem.text===choice.symbol&&b.labelItem.font.pixelSize===24),"visible glyph geometry "+choice.key)) return;
                 if (!root.check(b.idleForegroundColor===Colors.resourceColor(choice.key)
                     &&b.idleBorderColor===Colors.resourceColor(choice.key)
                     &&b.hoverFillColor===Colors.yellow&&b.hoverForegroundColor===Colors.orange
@@ -97,6 +101,8 @@ with tempfile.TemporaryDirectory(prefix="cpu-system-target-") as folder:
     shutil.copytree(ROOT/"components",config/"components")
     dest=config/"widgets/cpuplus"; dest.mkdir(parents=True)
     shutil.copy2(ROOT/"widgets/cpuplus/CpuPlusSystemTargetStrip.qml",dest/"CpuPlusSystemTargetStrip.qml")
+    icons=config/"assets/icons";icons.mkdir(parents=True)
+    shutil.copy2(ROOT/"assets/icons/apollo-console.svg",icons/"apollo-console.svg")
     (config/"smoke.qml").write_text(scene)
     env=dict(os.environ,QT_QPA_PLATFORM="offscreen",QT_QUICK_BACKEND="software",
              LIBGL_ALWAYS_SOFTWARE="1",QS_DISABLE_FILE_WATCHER="1",WAYLAND_DISPLAY="",DISPLAY="")

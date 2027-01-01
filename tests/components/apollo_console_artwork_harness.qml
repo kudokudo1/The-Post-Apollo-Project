@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import "../../components"
+import "../../components/SystemResourceRecipe.js" as ResourceRecipe
 import "../../modules" as Modules
 import "../../widgets/cpuplus" as Cpu
 Window {
@@ -11,6 +12,7 @@ Window {
     QtObject { id: owner; property string displayName: "APOLLO CONSOLE"; property bool menuOpen: false; property int toggles: 0; function toggle() {menuOpen=!menuOpen; toggles++} }
     Modules.Cpu { id: dock; objectName: "actualConsoleDock"; x: 24; y: 24; cpuPlusWindow: owner; width: implicitWidth; height: implicitHeight }
     Cpu.CpuPlusFavoritesHubPane { id: favorites; objectName: "actualFavoritesPane"; x: 110; y: 24; width: 388; height: 470; area: "selector" }
+    Cpu.CpuPlusSystemTargetStrip { objectName: "actualSystemTargets"; x: 24; y: 110; width: 76; choices: ResourceRecipe.categories(); onTargetRequested: key => selectedKey=key }
     Row { x: 24; y: 510; spacing: 12
         Repeater {
             model: [16,20,24,32,48]

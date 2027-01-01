@@ -9,6 +9,7 @@ import Quickshell.Io
 import "../components"
 import "MediaDeckJackDimensions.js" as JackDimensions
 import "AppControlNativeArtwork.js" as NativeArtwork
+import "CreationStationPickerIcons.js" as ApolloStar
 import "../services/system"
 import "../services/kill" as KillBackend
 import "../services/kill/ProcessPurpose.js" as ProcessPurpose
@@ -6174,6 +6175,12 @@ AppControlPanel {
         return apolloLaunchRoute(entry) ? "APOLLO" : appPackagingSourceLabel(entry);
     }
 
+    function apolloStarSource(ink) {
+        // Use the canonical existing four-point solar core SVG, not a
+        // platform icon-theme lookup or an invented substitute glyph.
+        return "data:image/svg+xml;base64," + Qt.btoa(ApolloStar.svg("star", String(ink)));
+    }
+
     function appRouteDisplayName(entry, fallback) {
         const source = favoriteSourceItem(entry) || entry;
         return NativeArtwork.launchDisplayName(source, apolloLaunchRoute(entry),
@@ -6182,7 +6189,7 @@ AppControlPanel {
 
     function appRouteIconSource(entry, size) {
         // Artwork follows the same exact route as activation and ownership.
-        // The launch action uses the shared key; real applications use
+        // The launch action retains its source artwork; real applications use
         // their destination instrument's own canonical artwork.
         const source = favoriteSourceItem(entry) || entry;
         const alternate = selectedModeIndex === appsModeIndex
@@ -20898,9 +20905,7 @@ AppControlPanel {
                         !!appControlWindow.apolloLaunchRoute(sourceResult)
                     readonly property color idleSourceColor: targetIsApollo ? Colors.orange
                         : targetIsFlatpak ? Colors.magenta : Colors.cyan
-                    readonly property string routeCaption: targetIsApollo ? "APOLLO"
-                        : targetIsFlatpak ? "FLATPAK" : "LAUNCH"
-                    Accessible.name: "Open " + routeCaption
+                    Accessible.name: targetIsApollo ? "Apollo" : targetIsFlatpak ? "Flatpak" : "Launch"
                     accentColor: idleSourceColor
                     available: canLaunch
                     suppressHover: appControlWindow.keyboardActive
@@ -20927,23 +20932,102 @@ AppControlPanel {
                         appControlWindow.activateSelectedDetailAction();
                     }
 
-                    OpenActionContent {
-                        objectName: "appControlLaunchKey"
-                        anchors.fill: parent
-                        anchors.leftMargin: 4
-                        // The independent action-favorite star retains its
-                        // original 28px target and cannot overlap the key.
-                        anchors.rightMargin: 38
-                        caption: launchAction.routeCaption
-                                 + (launchAction.canLaunch ? "" : " [UNAVAILABLE]")
-                        captionPixelSize: 13
-                        captionColor: launchAction.foregroundColor
-                        artworkHovered: launchAction.available && (launchAction.hovered || launchAction.cursorPrimaryNotActivated)
-                        artworkPressed: launchAction.available && launchAction.pressed
-                        artworkSelected: launchAction.available && launchAction.selected
-                        illuminate: launchAction.canLaunch && !launchAction.hovered
-                                    && !launchAction.pressed && !launchAction.selected && !launchAction.cursorPrimaryNotActivated
+                    GohuText {
+                        id: launchActionText
+                        objectName: "appControlLaunchPlainCaption"
+                        visible: !launchAction.targetIsApollo
+
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.leftMargin: 12
+
+                        text:
+                            launchAction.targetIsFlatpak
+                            ? launchAction.canLaunch
+                              ? "⌯✉︎ ๋࣭⭑ FLATPAK"
+                              : "⌯✉︎ ๋࣭⭑ FLATPAK  [UNAVAILABLE]"
+                            : launchAction.canLaunch
+                              ? "⌯♱ ๋࣭⭑ LAUNCH"
+                              : "⌯♱ ๋࣭⭑ LAUNCH  [UNAVAILABLE]"
+
+                        font.pixelSize: 13
+
+                        color: launchAction.pressed
+                               ? Colors.black
+                               : launchAction.hovered || launchAction.selected
+                               ? Colors.orange
+                               : launchAction.idleSourceColor
                     }
+
+                    // Keep the exact ornamental prefix/suffix and the
+                    // existing ordinary state/halo behavior. The idle
+                    // source accent and canonical Apollo artwork are independent.
+                    Row {
+                        id: apolloLaunchCaption
+                        objectName: "appControlApolloCaption"
+                        visible: launchAction.targetIsApollo
+                        anchors.left: parent.left
+                        anchors.leftMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 0
+                        GohuText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "⌯"
+                            font.pixelSize: 13
+                            color: launchActionText.color
+                        }
+                        Image {
+                            objectName: "appControlApolloLaunchStar"
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 13
+                            height: 13
+                            source: apolloLaunchCaption.visible
+                                    ? appControlWindow.apolloStarSource(launchActionText.color) : ""
+                            sourceSize.width: 52
+                            sourceSize.height: 52
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                        }
+                        GohuText {
+                            objectName: "appControlApolloLaunchText"
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: launchAction.canLaunch ? " ๋࣭⭑ APOLLO" : " ๋࣭⭑ APOLLO  [UNAVAILABLE]"
+                            font.pixelSize: 13
+                            color: launchActionText.color
+                        }
+                    }
+
+                    SafeDropShadow {
+                        objectName: "appControlLaunchCaptionHash"
+                        anchors.fill: launchAction.targetIsApollo ? apolloLaunchCaption : launchActionText
+                        safeSource: launchAction.targetIsApollo ? apolloLaunchCaption : launchActionText
+
+                        horizontalOffset: 0
+                        verticalOffset: 0
+
+                        radius: 7
+                        samples: 5
+
+                        z: 2
+
+                        opacity: launchAction.pressed
+                                 ? 0.0
+                                 : launchAction.hovered || launchAction.selected
+                                 ? 0.48
+                                 : 0.38
+
+                        color: launchAction.hovered || launchAction.selected
+                               ? Colors.orange
+                               : launchAction.idleSourceColor
+
+                        transparentBorder: true
+                    }
+
+
+
+
+                
+
 
                     Item {
                         id: launchActionFavoriteStar

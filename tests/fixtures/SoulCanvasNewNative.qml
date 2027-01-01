@@ -25,7 +25,7 @@ ShellRoot{
  function find(item,name){if(!item)return null;if(item.objectName===name)return item;for(const c of item.children||[]){const m=find(c,name);if(m)return m;}return null;}
  function get(name){return find(window.contentItem,name);}
  function require(ok,label){if(!ok){console.error("SOUL_NEW_FAIL",label);Qt.callLater(()=>Qt.exit(1));}return ok;}
- function click(item,x,y){if(!item)return false;const view=get("soulLayoutEditorViewport");if(view&&(item.objectName.startsWith("soulLayout")||item.objectName.startsWith("soulTabs")))view.reveal(item);return pointer.mouseClick(item,x??item.width/2,y??item.height/2,Qt.LeftButton,Qt.NoModifier,0);}
+ function click(item,x,y){if(!item)return false;const name=item.objectName;if(name.startsWith("soulCanvasArchiveSave")){const switcher=get("soulCanvasSettingsTab");if(!item.visible&&switcher?.visible)pointer.mouseClick(switcher,switcher.width/2,switcher.height/2,Qt.LeftButton,Qt.NoModifier,0);const v=get("soulArtboardSettingsViewport");if(v){const y=item.mapToItem(v.contentItem,0,0).y;v.contentY=Math.max(0,Math.min(v.contentHeight-v.height,y-v.height/2));}}else if(name==="soulCanvasCommand_recent"&&!item.visible){const switcher=get("soulCanvasCommandsTab");if(switcher?.visible)pointer.mouseClick(switcher,switcher.width/2,switcher.height/2,Qt.LeftButton,Qt.NoModifier,0);}const view=get("soulLayoutEditorViewport");if(view&&(item.objectName.startsWith("soulLayout")||item.objectName.startsWith("soulTabs")))view.reveal(item);return pointer.mouseClick(item,x??item.width/2,y??item.height/2,Qt.LeftButton,Qt.NoModifier,0);}
  function capture(item,name){h.waiting=true;item.grabToImage(img=>{if(!h.require(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png"),"capture "+name))return;h.waiting=false;h.step++;});}
  Timer{
   interval:250;repeat:true;running:true
@@ -42,7 +42,7 @@ ShellRoot{
       if(archive.busy)return;
       if(Quickshell.env("SOUL_NEW_PHASE")==="read"){
           if(!h.require(archive.entries.length===1&&archive.entries[0].name==="Print Board","cold restart typed rectangular archive"))return;
-          if(h.click(h.get("soulCanvasCommand_open")))h.step=20;return;
+          if(h.click(h.get("soulCanvasCommand_recent")))h.step=20;return;
       }
       if(h.click(h.get("soulCanvasCommand_new")))h.step++;return;
    }
@@ -78,7 +78,7 @@ ShellRoot{
    if(h.step===8){
       const b=a.selectedBoard,paper=h.get("soulArtboardPaper");
       if(!h.require(a.boardIds.length===2&&a.label(a.selectedId)==="Print Board"&&a.boardWidth(b)===2480&&a.boardHeight(b)===3508&&b.metadata.dpi===300&&b.metadata.unit==="in"&&b.metadata.colorExpression==="CMYK"&&b.metadata.paperColor==="#f5e8d0"&&paper&&paper.visible,"actual rectangle created with real paper color and exact typed metadata"))return;
-      if(h.click(h.get("soulCanvasCommand_save")))h.step++;return;}
+      if(h.click(h.get("soulCanvasArchiveSaveEditable")))h.step++;return;}
    if(h.step===9){if(archive.busy)return;if(!h.require(a.selectedBoard.archiveRef&&archive.entries.length===1,"actual rectangular Canvas Save"))return;
       if(h.click(h.get("soulCanvasCommand_new")))h.step++;return;}
    if(h.step===10){h.snapshot=JSON.stringify(a.boards);if(h.click(h.get("soulNewCancel")))h.step++;return;}

@@ -30,4 +30,8 @@ click("soulExportTrueAlpha");assert window.property("requested")=="png:alpha"
 click("soulExportWithTransparency");assert window.property("requested")=="jpeg:guide"
 click("soulExportFormat_webp");click("soulExportTrueAlpha");assert window.property("requested")=="webp:alpha"
 click("soulExportFormat_svg");click("soulExportWithBackground");assert window.property("requested")=="svg:paper"
+window.setProperty("appMode",True);QTest.qWait(100)
+assert not find("soulExportFormat_png").isVisible() and not find("soulExportWithTransparency").isVisible()
+click("soulExportWithBackground");assert window.property("requested")=="app:paper"
+click("soulExportTrueAlpha");assert window.property("requested")=="app:alpha"
 print("SOUL_EXPORT_DIALOG_NATIVE_PASS real format and explicit guide/paper/alpha pointers, JPEG alpha refused")

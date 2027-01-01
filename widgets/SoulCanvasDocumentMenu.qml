@@ -11,6 +11,7 @@ Item{
     signal exportRequested()
     signal timelapseRequested()
     signal catalogRequested()
+    signal openFileRequested()
     signal importClipboardRequested()
     signal importPhotoRequested()
     property bool busy:false
@@ -25,8 +26,8 @@ Item{
         {id:"close",label:"Close",ready:root.canClose},
         {id:"save",label:"Save",ready:root.canClose&&!root.busy},{id:"save-as",label:"Save As",ready:root.canClose&&!root.busy},
         {id:"save-duplicate",label:"Save Duplicate",submenu:true},{id:"revert",label:"Revert"},
-        {id:"export",label:"Export",ready:root.canClose},{id:"export-layer",label:"Export Single Layer",submenu:true},
-        {id:"export-pages",label:"Export Multiple Pages",submenu:true},{id:"export-animation",label:"Export Animation",submenu:true,ready:root.canExportAnimation},
+        {id:"export",label:"Export",ready:root.canClose&&!root.busy},{id:"export-layer",label:"Export Single Layer",submenu:true},
+        {id:"export-pages",label:"Export Multiple Pages",submenu:true},{id:"export-animation",label:"Export Timelapse",submenu:true,ready:root.canExportAnimation},
         {divider:true},
         {id:"import",label:"Import",submenu:true},{id:"batch",label:"Batch Process"},{id:"share",label:"Quick Share"}
     ]
@@ -56,15 +57,22 @@ Item{
                             width:parent.width;height:parent.height
                             opacity:row.ready===true?1:.45
                             SoulSettingsModeButton{
+                                id:commandButton
                                 objectName:"soulCanvasCommand_"+commandRow.row.id
                                 anchors.left:parent.left;anchors.top:parent.top;anchors.bottom:parent.bottom
                                 width:parent.width-(commandRow.row.submenu?15:0)
                                 textOnly:true;labelFontSize:9;labelText:commandRow.row.label
+                                customArtwork:["save","save-as"].includes(commandRow.row.id)
+                                Row{
+                                    anchors.centerIn:parent;spacing:4;visible:commandButton.customArtwork
+                                    Image{readonly property bool artworkReady:status===Image.Ready;objectName:"soulCanvasSaveCardArtwork_"+commandRow.row.id;width:13;height:17;source:"../assets/icons/save-card.svg";sourceSize.width:13;sourceSize.height:17;fillMode:Image.PreserveAspectFit}
+                                    SoulMenuHashText{height:17;verticalAlignment:Text.AlignVCenter;surfaceSelectable:false;surfaceRole:"control";text:commandRow.row.label;color:Colors.white;font.pixelSize:9}
+                                }
                                 interactive:commandRow.row.ready===true
                                 Accessible.name:labelText
                                 Accessible.description:interactive?"Canvas document command":"Unavailable: document workflow not connected"
                                 activeFocusOnTab:interactive
-                                onTriggered:if(interactive){if(commandRow.row.id==="new")root.createRequested();else if(commandRow.row.id==="close")root.closePageRequested();else if(commandRow.row.id==="save")root.saveRequested();else if(commandRow.row.id==="save-as")root.saveAsRequested();else if(commandRow.row.id==="export")root.exportRequested();else if(commandRow.row.id==="export-animation")root.timelapseRequested();else if(commandRow.row.id==="open"||commandRow.row.id==="recent")root.catalogRequested();else if(commandRow.row.id==="new-clipboard")root.importClipboardRequested();else if(commandRow.row.id==="new-library")root.importPhotoRequested();}
+                                onTriggered:if(interactive){if(commandRow.row.id==="new")root.createRequested();else if(commandRow.row.id==="close")root.closePageRequested();else if(commandRow.row.id==="save")root.saveRequested();else if(commandRow.row.id==="save-as")root.saveAsRequested();else if(commandRow.row.id==="export")root.exportRequested();else if(commandRow.row.id==="export-animation")root.timelapseRequested();else if(commandRow.row.id==="open")root.openFileRequested();else if(commandRow.row.id==="recent")root.catalogRequested();else if(commandRow.row.id==="new-clipboard")root.importClipboardRequested();else if(commandRow.row.id==="new-library")root.importPhotoRequested();}
                             }
                             SoulMenuHashText{
                                 objectName:"soulCanvasSubmenuArrow_"+commandRow.row.id

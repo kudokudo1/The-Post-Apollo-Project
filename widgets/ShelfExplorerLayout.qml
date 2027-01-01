@@ -42,6 +42,9 @@ Item {
     onEditOriginalChanged: changeName.text = editOriginal
     onEditReadyChanged: if (editReady) { changeName.forceActiveFocus(); changeName.selectAll(); }
     property string fileFeedback: ""
+    property bool soulImagePicker:false
+    signal soulImageChosen(var row)
+    signal soulImageCanceled()
     property string selectedPath: ""
     property bool dvdAvailable: false
     property string dvdFeedback: ""
@@ -122,6 +125,7 @@ Item {
         && selectedEntry.path.startsWith("/") && selectedEntry.permissions.length >= 10
         && !/[xst]/.test(selectedEntry.permissions[3]+selectedEntry.permissions[6]+selectedEntry.permissions[9])
         && !/\.desktop$/i.test(selectedEntry.name)
+        && (!soulImagePicker || /\.(png|jpe?g|webp|gif|svg)$/i.test(selectedEntry.name))
     readonly property string browseStatus: scanning ? "READING LOCATION"
         : fileProvider.scanError ? "LOCATION COULD NOT BE READ"
         : filesView ? (fileFeedback || fileOutletFeedback || cassetteFeedback || (cassetteFolderSelected ? "" : "SELECT A FOLDER TO SET OUT A CASSETTE") || (rows.length + " ITEMS")) : (usbFeedback || dvdFeedback || cdFeedback || fileOutletFeedback || mediaBrowseSummary)
@@ -190,6 +194,7 @@ Item {
     }
     function openSelection() {
         if (!canOpenSelection || scanning) return false;
+        if(soulImagePicker){soulImageChosen(selectedEntry);return true;}
         if (!fileProvider.openEntry(selectedEntry)) {
             fileFeedback = "FILE COULD NOT BE OPENED"; return false;
         }
@@ -1009,10 +1014,15 @@ Item {
                     }
                     HardwareKey {
                         visible: root.filesView
-                        objectName: "shelfOpenFile"; label: "OPEN"; wide: true; accentColor: Colors.cyan
-                        accessibleLabel: "Open the selected ordinary file in its default app"
+                        objectName: "shelfOpenFile"; label: root.soulImagePicker?"OPEN IN SOUL":"OPEN"; wide: true; accentColor: Colors.cyan
+                        accessibleLabel: root.soulImagePicker?"Open the selected artwork in Apollo Engine":"Open the selected ordinary file in its default app"
                         available: root.canOpenSelection
                         onTriggered: root.openSelection()
+                    }
+                    HardwareKey {
+                        visible: root.soulImagePicker
+                        objectName:"shelfSoulImageCancel";label:"CANCEL";wide:true;accentColor:Colors.red
+                        onTriggered:root.soulImageCanceled()
                     }
                     HardwareKey {
                         visible: root.filesView

@@ -21,7 +21,7 @@ ShellRoot{
     function find(item,name){if(!item)return null;if(item.objectName===name)return item;for(const c of item.children||[]){const m=find(c,name);if(m)return m;}return null;}
     function get(name){return find(window.contentItem,name);}
     function require(ok,label){if(!ok){console.error("SOUL_CANVAS_NUMBER_FAIL",label);Qt.callLater(()=>Qt.exit(1));}return ok;}
-    function click(name){const b=get(name);return b&&b.visible&&pointer.mouseClick(b,b.width/2,b.height/2,Qt.LeftButton,Qt.NoModifier,0);}
+    function click(name){const b=get(name);if(!b)return false;if(name.startsWith("soulCanvasArchiveSave")){const switcher=get("soulCanvasSettingsTab");if(!b.visible&&switcher?.visible)pointer.mouseClick(switcher,switcher.width/2,switcher.height/2,Qt.LeftButton,Qt.NoModifier,0);const v=get("soulArtboardSettingsViewport");if(v){const y=b.mapToItem(v.contentItem,0,0).y;v.contentY=Math.max(0,Math.min(v.contentHeight-v.height,y-v.height/2));}}else if(name==="soulCanvasCommand_recent"&&!b.visible){const switcher=get("soulCanvasCommandsTab");if(switcher?.visible)pointer.mouseClick(switcher,switcher.width/2,switcher.height/2,Qt.LeftButton,Qt.NoModifier,0);}return b&&b.visible&&pointer.mouseClick(b,b.width/2,b.height/2,Qt.LeftButton,Qt.NoModifier,0);}
     function reveal(name){
         const b=get(name),v=get("soulArtboardSettingsViewport");
         if(!b||!v)return false;
@@ -85,7 +85,7 @@ ShellRoot{
             if(h.step===13){
                 if(!h.require(d.label("square-4")==="My Canvas"&&d.nextId===5,"custom label independent"))return;
                 if(archive.busy)return;
-                if(h.click("soulCanvasCommand_save"))h.step++;return;
+                if(h.click("soulCanvasArchiveSaveEditable"))h.step++;return;
             }
             if(h.step===14){
                 if(archive.busy)return;
@@ -99,7 +99,7 @@ ShellRoot{
             }
             if(h.step===15){
                 if(!h.require(!d.board("square-4")&&!d.closedIds.includes("square-4")&&archive.entries.some(e=>e.ref.id===h.keptArchive),"delete local canvas leaves durable archive"))return;
-                if(h.click("soulCanvasCommand_open"))h.step++;return;
+                if(h.click("soulCanvasCommand_recent"))h.step++;return;
             }
             if(h.step===16){
                 if(archive.busy)return;

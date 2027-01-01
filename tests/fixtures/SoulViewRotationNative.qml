@@ -27,7 +27,7 @@ ShellRoot{
     function find(item,name){if(!item)return null;if(item.objectName===name)return item;for(const c of item.children||[]){const m=find(c,name);if(m)return m;}return null;}
     function get(name){return find(window.contentItem,name);}
     function require(ok,label){if(!ok){console.error("SOUL_VIEW_ROTATION_FAIL",label);Qt.callLater(()=>Qt.exit(1));}return ok;}
-    function click(name){const b=get(name);return b&&b.visible&&p.mouseClick(b,b.width/2,b.height/2,Qt.LeftButton,Qt.NoModifier,0);}
+    function click(name){const b=get(name);if(!b)return false;if(name.startsWith("soulCanvasArchiveSave")){const switcher=get("soulCanvasSettingsTab");if(!b.visible&&switcher?.visible)p.mouseClick(switcher,switcher.width/2,switcher.height/2,Qt.LeftButton,Qt.NoModifier,0);const v=get("soulArtboardSettingsViewport");if(v){const y=b.mapToItem(v.contentItem,0,0).y;v.contentY=Math.max(0,Math.min(v.contentHeight-v.height,y-v.height/2));}}else if(name==="soulCanvasCommand_recent"&&!b.visible){const switcher=get("soulCanvasCommandsTab");if(switcher?.visible)p.mouseClick(switcher,switcher.width/2,switcher.height/2,Qt.LeftButton,Qt.NoModifier,0);}return b&&b.visible&&p.mouseClick(b,b.width/2,b.height/2,Qt.LeftButton,Qt.NoModifier,0);}
     function near(a,b,t=.75){return Math.hypot(a.x-b.x,a.y-b.y)<=t;}
     function capture(item,name,next){h.waiting=true;item.grabToImage(img=>{const dir=Quickshell.env("PA_MANIFEST_OUT");if(dir&&!h.require(img.saveToFile(dir+"/"+name+".png"),"capture "+name))return;h.waiting=false;h.step=next;});}
     Timer{
@@ -101,7 +101,7 @@ ShellRoot{
                 if(!h.require(d.cameraRotation===30&&d.exportSnapshot(d.selectedId).camera.rotation===30,"optional durable camera rotation, not artwork metadata"))return;
                 if(h.click("soulRailTool_artboard"))h.step++;return;
             }
-            if(h.step===11){if(archive.busy)return;if(h.click("soulCanvasCommand_save"))h.step++;return;}
+            if(h.step===11){if(archive.busy)return;if(h.click("soulCanvasArchiveSaveEditable"))h.step++;return;}
             if(h.step===12){
                 if(archive.busy)return;
                 if(!h.require(d.selectedBoard.archiveRef?.id,"actual archive save rotation"))return;
@@ -110,7 +110,7 @@ ShellRoot{
             }
             if(h.step===13){
                 if(!h.require(d.cameraRotation===0&&!d.selectedBoard,"different/empty camera resets independent rotation"))return;
-                if(h.click("soulCanvasCommand_open"))h.step++;return;
+                if(h.click("soulCanvasCommand_recent"))h.step++;return;
             }
             if(h.step===14){
                 if(archive.busy)return;

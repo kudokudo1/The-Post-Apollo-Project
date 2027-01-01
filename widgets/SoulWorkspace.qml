@@ -16,6 +16,7 @@ Item {
     required property bool helpOpen
     signal helpRequested(bool on)
     signal artboardRequested(bool on)
+    signal openLocalImageRequested(var point)
     signal editorRequested(bool on)
     signal closeRequested()
     property bool penOpen:false
@@ -427,6 +428,7 @@ Item {
                 z:10
                 sourceComponent:SoulArtboardControls{
                     doc:root.artboardDraft;canvas:canvasViewport;archive:root.canvasArchive;newCanvasPreferences:root.newCanvasPreferences
+                    onOpenLocalImageRequested:point=>root.openLocalImageRequested(point)
                     onCloseRequested:root.artboardRequested(false)
                 }
             }

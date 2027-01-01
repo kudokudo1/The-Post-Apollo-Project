@@ -2951,6 +2951,7 @@ PanelWindow {
 
     SoulW {
         id: soulWindow
+        shelfPicker: shelfWindow
         TesseractBackend.SpatialWidgetRegistration {
             registry: sharedWidgetRegistry
             owner: soulWindow

@@ -9,12 +9,14 @@ Item{
     required property var canvas
     required property var archive
     property var newCanvasPreferences:null
+    signal openLocalImageRequested(var point)
     readonly property var printSource:doc.printMark(doc.selectedBoard)
     readonly property var printInk:canvas.drawingTools?.colorDraft??null
     property bool catalogVisible:false
     property bool saveAsPending:false
     property bool newDialogOpen:false
     property bool exportDialogOpen:false
+    property bool exportToApplication:false
     property bool timelapseVideoDialogOpen:false
     // Bind the intent to the exact current session board and any old
     // one-slot recovery receipt, without serializing a potentially huge canvas.
@@ -55,8 +57,8 @@ Item{
         id:compactSwitch;parent:chrome.bodyHost
         anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top
         height:panel.compactDocumentMenu?24:0;visible:panel.compactDocumentMenu
-        SoulSettingsModeButton{width:parent.width/2;height:parent.height;textOnly:true;labelText:"CANVAS";selected:panel.commandsVisible;onTriggered:panel.commandsVisible=true}
-        SoulSettingsModeButton{width:parent.width/2;height:parent.height;textOnly:true;labelText:"SETTINGS";selected:!panel.commandsVisible;onTriggered:panel.commandsVisible=false}
+        SoulSettingsModeButton{objectName:"soulCanvasCommandsTab";width:parent.width/2;height:parent.height;textOnly:true;labelText:"CANVAS";selected:panel.commandsVisible;onTriggered:panel.commandsVisible=true}
+        SoulSettingsModeButton{objectName:"soulCanvasSettingsTab";width:parent.width/2;height:parent.height;textOnly:true;labelText:"SETTINGS";selected:!panel.commandsVisible;onTriggered:panel.commandsVisible=false}
     }
     SoulCanvasDocumentMenu{
         id:documentMenu;parent:chrome.bodyHost
@@ -67,12 +69,13 @@ Item{
         canClose:!!panel.doc.selectedBoard
         canExportAnimation:panel.doc.timelapseFrameCount()>=2&&!panel.doc.timelapsePending()&&!panel.archive.timelapseVideo.busy
         onTimelapseRequested:panel.timelapseVideoDialogOpen=true
-        busy:panel.archive.busy
-        onSaveRequested:panel.archive.saveSelected(false)
-        onExportRequested:panel.exportDialogOpen=true
+        busy:panel.archive.busy||panel.archive.exporter.busy
+        onSaveRequested:{if(panel.archive.exporter.fileTarget()){panel.archive.exporter.saveKnown(panel.canvas);if(panel.compactDocumentMenu)panel.commandsVisible=false}else{panel.exportToApplication=false;panel.exportDialogOpen=true}}
+        onExportRequested:{panel.exportToApplication=true;panel.exportDialogOpen=true}
+        onSaveAsRequested:{panel.exportToApplication=false;panel.exportDialogOpen=true}
         onImportClipboardRequested:panel.archive.importPicture("clipboard",panel.canvas.logicalAt(panel.canvas.width/2,panel.canvas.height/2))
         onImportPhotoRequested:panel.archive.importPicture("photo",panel.canvas.logicalAt(panel.canvas.width/2,panel.canvas.height/2))
-        onSaveAsRequested:{panel.saveAsPending=true;newName.text=panel.doc.label(panel.doc.selectedId);if(panel.compactDocumentMenu)panel.commandsVisible=false;newName.forceActiveFocus();newName.selectAll();}
+        onOpenFileRequested:panel.openLocalImageRequested(panel.canvas.logicalAt(panel.canvas.width/2,panel.canvas.height/2))
         onCatalogRequested:{panel.catalogVisible=true;if(panel.compactDocumentMenu)panel.commandsVisible=false;panel.archive.refresh();}
         onCreateRequested:{panel.saveAsPending=false;panel.newDialogOpen=true;}
         onClosePageRequested:if(panel.doc.selectedId)panel.doc.closeTab(panel.doc.selectedId)
@@ -92,7 +95,7 @@ Item{
             SoulMenuHashText{width:parent.width;height:20;text:"CANVAS SETTINGS";color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
             Row{
                 width:parent.width;height:24;spacing:2
-                SoulSettingsModeButton{objectName:"soulArtboardNew";width:(parent.width-4)/3;height:parent.height;textOnly:true;labelFontSize:9;labelText:panel.saveAsPending?"SAVE AS":"QUICK NEW";enabled:panel.saveAsPending?!panel.archive.busy:panel.doc.boardIds.length<panel.doc.maxBoards;onTriggered:panel.createNamed()}
+                SoulSettingsModeButton{objectName:"soulArtboardNew";width:(parent.width-4)/3;height:parent.height;textOnly:true;labelFontSize:9;labelText:panel.saveAsPending?"SAVE EDITABLE COPY":"QUICK NEW";enabled:panel.saveAsPending?!panel.archive.busy:panel.doc.boardIds.length<panel.doc.maxBoards;onTriggered:panel.createNamed()}
                 BurnButton{
                     id:canvasBurn
                     objectName:"soulArtboardDelete";width:(parent.width-4)/3;height:parent.height
@@ -130,8 +133,11 @@ Item{
                     Keys.onReturnPressed:event=>{panel.createNamed();event.accepted=true;}
                     Keys.onEnterPressed:event=>{panel.createNamed();event.accepted=true;}
                 }
-                SoulMenuHashText{anchors.fill:newName;surfaceSelectable:false;surfaceRole:"control";visible:!newName.text&&!newName.activeFocus;text:panel.saveAsPending?"SAVE AS NAME":"NEW NAME (OPTIONAL)";color:Colors.cyan;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
+                SoulMenuHashText{anchors.fill:newName;surfaceSelectable:false;surfaceRole:"control";visible:!newName.text&&!newName.activeFocus;text:panel.saveAsPending?"EDITABLE COPY NAME":"NEW NAME (OPTIONAL)";color:Colors.cyan;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
             }
+            SoulSettingsModeButton{objectName:"soulCanvasArchiveSaveEditable";width:parent.width;height:24;textOnly:true;labelText:"SAVE EDITABLE";enabled:!!panel.doc.selectedBoard&&!panel.archive.busy;onTriggered:panel.archive.saveSelected(false)}
+            SoulSettingsModeButton{objectName:"soulCanvasArchiveSaveCopy";width:parent.width;height:24;textOnly:true;labelText:"SAVE EDITABLE COPY";enabled:!!panel.doc.selectedBoard&&!panel.archive.busy;onTriggered:{panel.saveAsPending=true;newName.text=panel.doc.label(panel.doc.selectedId);newName.forceActiveFocus();newName.selectAll()}}
+            SoulMenuHashText{width:parent.width;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap;text:panel.archive.exporter.notice;visible:!!text}
             SoulMenuHashText{objectName:"soulCanvasArchiveNotice";width:parent.width;text:panel.archive.notice;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
             Row{
                 width:parent.width;height:panel.catalogVisible?24:0;visible:panel.catalogVisible
@@ -232,7 +238,7 @@ Item{
         sourceComponent:SoulCanvasNewDialog{doc:panel.doc;canvas:panel.canvas;archive:panel.archive;preferences:panel.newCanvasPreferences;initialName:newName.text;onCanceled:panel.newDialogOpen=false;onCreated:{panel.newDialogOpen=false;newName.text="";}}
     }
     Loader{anchors.fill:parent;z:102;active:panel.timelapseVideoDialogOpen;sourceComponent:SoulTimelapseVideoDialog{doc:panel.doc;canvas:panel.canvas;video:panel.archive.timelapseVideo;onCloseRequested:panel.timelapseVideoDialogOpen=false}}
-    Loader{anchors.fill:parent;z:101;active:panel.exportDialogOpen;sourceComponent:SoulCanvasExportDialog{doc:panel.doc;canvas:panel.canvas;archive:panel.archive;exporter:panel.archive.exporter;onCloseRequested:panel.exportDialogOpen=false}}
+    Loader{anchors.fill:parent;z:101;active:panel.exportDialogOpen;sourceComponent:SoulCanvasExportDialog{doc:panel.doc;canvas:panel.canvas;archive:panel.archive;exporter:panel.archive.exporter;applicationHandoff:panel.exportToApplication;onCloseRequested:panel.exportDialogOpen=false}}
     NeonScrollBar{id:bar;parent:chrome.bodyHost;flickable:scroll.visible?scroll:null;geometryHost:chrome.bodyHost;barAreaWidth:8;barHandleWidth:5;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}
 }
 

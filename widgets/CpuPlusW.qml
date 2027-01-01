@@ -450,7 +450,7 @@ PanelWindow {
         { name: "THERMAL", symbol: "", kind: "thermal" },
         { name: "SYSTEM", symbol: "", kind: "system" },
         { name: "FAVORITES", symbol: "★", kind: "text" },
-        { name: "ID MANAGEMENT", symbol: "󰀄", kind: "text" },
+        { name: "ID MANAGEMENT", symbol: "", kind: "contact" },
         { name: "SETTINGS", symbol: "⚙", kind: "text" }
     ]
 
@@ -1476,7 +1476,8 @@ PanelWindow {
                     required property var modelData
 
                     selected: index === cpuPlusWindow.selectedModeIndex
-                    objectName: modelData.kind === "system" ? "cpuPlusSystemModeButton" : ""
+                    objectName: modelData.kind === "system" ? "cpuPlusSystemModeButton"
+                              : modelData.kind === "contact" ? "cpuPlusIdManagementModeButton" : ""
                     bordered: true
                     customArtwork: true
                     settingsArtwork: modelData.name === "SETTINGS"
@@ -1509,7 +1510,7 @@ PanelWindow {
                     primaryGlowHost: modeIconSlot
                     labelGlowHost: modeCaptionSlot
                     primaryGlowEnabled:
-                        sampledPrimaryActive && modelData.kind !== "thermal" && modelData.name !== "SETTINGS"
+                        sampledPrimaryActive && modelData.kind !== "thermal" && modelData.kind !== "contact" && modelData.name !== "SETTINGS"
                     labelGlowEnabled: sampledCaptionActive
                     readonly property bool isSelected: selected
                     readonly property bool isHovered: hovered
@@ -1613,6 +1614,29 @@ PanelWindow {
                                         ? modeButton.primaryColor : "transparent"
                                 }
                             }
+                            // Same bounded outlined star + medium waves used
+                            // by the Notification Hub's no-avatar Social contact.
+                            Loader {
+                                anchors.centerIn: parent
+                                active: modelData.kind === "contact"
+                                sourceComponent: NetworkSatelliteIcon {
+                                    objectName: "cpuPlusIdContactArtwork"
+                                    anchors.centerIn: parent
+                                    width: implicitWidth
+                                    height: implicitHeight
+                                    fitBoxWidth: Math.max(0, modeIconSlot.width - 4)
+                                    fitBoxHeight: modeIconSlot.height
+                                    stateName: "medium"
+                                    coreGlyph: "✦"
+                                    coreOutlineStar: true
+                                    glyphSize: 9
+                                    coreGlyphSize: 18
+                                    markSpacing: 1
+                                    slotSize: 26
+                                    overrideInk: modeButton.isHovered || modeButton.isSelected || modeButton.isPressed
+                                    foregroundOverride: modeButton.contentColor
+                                }
+                            }
                             GohuText {
                                 id: textModeIcon
 
@@ -1620,7 +1644,7 @@ PanelWindow {
                                 width: parent.width - 8
                                 horizontalAlignment: Text.AlignHCenter
 
-                                visible: modelData.kind !== "thermal" && modelData.kind !== "system" && modelData.name !== "SETTINGS"
+                                visible: modelData.kind === "text" && modelData.name !== "SETTINGS"
                                 opacity: 1.0
 
                                 text:

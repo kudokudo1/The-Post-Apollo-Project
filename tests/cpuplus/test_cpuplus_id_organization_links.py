@@ -77,7 +77,7 @@ class CpuPlusLocalOrganizationLinksContracts(unittest.TestCase):
             "SocialOrganizationLinksStore.linkAccountLabel(",
             "SocialOrganizationLinksStore.unlink(",
             "confirmUnlinkId",
-            "CONFIRM X",
+            "CONFIRM UNLINK",
             "CANCEL UNLINK",
             "SocialOrganizationLinksStore.state === \"ready\"",
             "ASSOCIATION SAVED // LOCAL",

@@ -165,26 +165,28 @@ Item {
             maxLength: 32
             placeholder: "LOCAL ID DISPLAY NAME"
         }
-        Row {
+        Grid {
             width: parent.width
-            spacing: 6
-            ActionButton {
-                width: (parent.width - parent.spacing) / 2
+            columns: width >= 220 ? 2 : 1
+            columnSpacing: 6
+            rowSpacing: 6
+            SaveButton {
+                objectName: "idSaveName"
+                width: (parent.width - (parent.columns - 1) * parent.columnSpacing) / parent.columns
                 height: 34
-                label: "SAVE NAME"
-                labelPixelSize: 9
-                accentColor: Colors.green
-                interactive: detailsEditor.canRename
+                actionCaption: "SAVE NAME"
+                compactIconOnly: width <= height * 1.1
+                available: detailsEditor.canRename
                              && detailsEditor.pendingRenameId === ""
                              && nameField.text.trim().length > 0
-                onClicked: detailsEditor.saveName()
+                onSaveRequested: detailsEditor.saveName()
             }
             ActionButton {
-                width: (parent.width - parent.spacing) / 2
+                width: (parent.width - (parent.columns - 1) * parent.columnSpacing) / parent.columns
                 height: 34
                 label: "CANCEL"
                 labelPixelSize: 9
-                accentColor: Colors.white
+                accentColor: Colors.red
                 interactive: detailsEditor.pendingRenameId === ""
                 onClicked: {
                     nameField.text = detailsEditor.inspectedIdentity
@@ -262,25 +264,27 @@ Item {
             hints: Qt.ImhDialableCharactersOnly
             placeholder: "PHONE NUMBER"
         }
-        Row {
+        Grid {
             width: parent.width
-            spacing: 6
-            ActionButton {
-                width: (parent.width - parent.spacing) / 2
+            columns: width >= 220 ? 2 : 1
+            columnSpacing: 6
+            rowSpacing: 6
+            SaveButton {
+                objectName: "idSaveContact"
+                width: (parent.width - (parent.columns - 1) * parent.columnSpacing) / parent.columns
                 height: 34
-                label: "SAVE CONTACT"
-                labelPixelSize: 9
-                accentColor: Colors.green
-                interactive: detailsEditor.canSaveContact
+                actionCaption: "SAVE CONTACT"
+                compactIconOnly: width <= height * 1.1
+                available: detailsEditor.canSaveContact
                              && detailsEditor.pendingContactId === ""
-                onClicked: detailsEditor.saveContact()
+                onSaveRequested: detailsEditor.saveContact()
             }
             ActionButton {
-                width: (parent.width - parent.spacing) / 2
+                width: (parent.width - (parent.columns - 1) * parent.columnSpacing) / parent.columns
                 height: 34
                 label: "CANCEL"
                 labelPixelSize: 9
-                accentColor: Colors.white
+                accentColor: Colors.red
                 interactive: detailsEditor.pendingContactId === ""
                 onClicked: {
                     emailField.text = detailsEditor.contactRecord

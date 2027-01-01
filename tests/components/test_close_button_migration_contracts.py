@@ -16,7 +16,7 @@ for path, (component, handler) in cases.items():
     assert source.count(component) == expected, (path, "reviewed CrossCloseButton count")
     assert handler in source, (path, "original close behavior")
     if path == "widgets/CameraW.qml":
-        assert 'label: "X"' not in source
+        assert 'label: DaggerGlyph.cross' not in source
 
 # Preserve distinct semantics and sizing of special-case close surfaces.
 company_editor = (ROOT / "widgets/CompanyHubEditor.qml").read_text(encoding="utf-8")

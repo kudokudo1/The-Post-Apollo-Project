@@ -111,7 +111,7 @@ class CpuPlusIdEditorContracts(unittest.TestCase):
         self.assertIn("pendingIdentityId === accountEditor.identityId", ACCOUNTS)
 
     def test_per_id_red_remove_and_guarded_two_click_confirmation(self):
-        for snippet in ('label: "X"', "destructive: true",
+        for snippet in ('label: DaggerGlyph.cross', "destructive: true",
                         "function armRemove(id, name)",
                         "function requestRemove()",
                         "function cancelRemove()",

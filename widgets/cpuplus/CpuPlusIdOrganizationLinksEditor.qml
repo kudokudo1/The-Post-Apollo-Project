@@ -279,7 +279,7 @@ Item {
                             width: 104
                             height: 31
                             label: editor.confirmUnlinkId === linkRow.modelData.id
-                                   ? "CONFIRM X" : "UNLINK X"
+                                   ? "CONFIRM UNLINK" : "UNLINK"
                             labelPixelSize: 9
                             destructive: true
                             accentColor: Colors.red
@@ -304,7 +304,7 @@ Item {
                 visible: editor.confirmUnlinkId !== ""
                 label: "CANCEL UNLINK"
                 labelPixelSize: 9
-                accentColor: Colors.white
+                accentColor: Colors.red
                 onClicked: {
                     editor.confirmUnlinkId = "";
                     editor.feedback = "";

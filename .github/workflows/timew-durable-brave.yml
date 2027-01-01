@@ -60,6 +60,6 @@ jobs:
           sudo apt-get install -y --no-install-recommends "$keyring" "$package"
           test "$(dpkg-query -W -f='${Version}' brave-browser)" = 1.94.121
           brave_state="$(mktemp -d "$RUNNER_TEMP/timew-xx-brave.XXXXXXXX")"
-          export SWAYPX_TIMEW_XX_STATE_DIR="$brave_state" SWAYPX_TIMEW_XX_CLIENT_EXE=/opt/brave.com/brave/brave SWAYPX_TIMEW_XX_APP_ID=brave-browser
+          export SWAYPX_TIMEW_XX_IDENTITY=1 SWAYPX_TIMEW_XX_STATE_DIR="$brave_state" SWAYPX_TIMEW_XX_CLIENT_EXE=/opt/brave.com/brave/brave SWAYPX_TIMEW_XX_APP_ID=brave-browser
           TIMEW_XX_BRAVE_PHASE=save bash tests/stage_director/ci_udmabuf_smoke.sh "$compositor/bin/sway"
           TIMEW_XX_BRAVE_PHASE=restore bash tests/stage_director/ci_udmabuf_smoke.sh "$compositor/bin/sway"

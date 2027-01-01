@@ -130,6 +130,7 @@ def document(obj):
         integer(obj["guideOpacity"],0,100)
         common+=("guideOpacity",)
     if "animation" in obj:common+=("animation",)
+    if "soloVisibility" in obj:common+=("soloVisibility",)
     if "timelapse" in obj:common+=("timelapse",)
     if "printComposite" in obj:common+=("printComposite",)
     if "layers" in obj:
@@ -292,10 +293,40 @@ def document(obj):
             need(sum(bool(l["visible"] and l["opacity"] and l["content"]) for l in layers)<=16,"BLEND_LAYER_LIMIT")
         need(obj["selectedLayerId"] in ids or obj["selectedLayerId"]=="" and not ids)
 
+    if "soloVisibility" in obj:
+        q=obj["soloVisibility"];exact(q,("version","target","rows"));need(type(q["version"]) is int and q["version"]==1 and "layers" in obj and "animation" not in obj,"INVALID_SOLO")
+        ls=obj["layers"];fs=obj.get("layerFolders",[]);rows=ls+fs
+        need(isinstance(q["rows"],list) and len(q["rows"])==len(rows),"INVALID_SOLO_ROWS")
+        for row,original in zip(rows,q["rows"]):
+            exact(original,("id","visible"));need(original["id"]==row["id"] and type(original["visible"]) is bool,"INVALID_SOLO_ROW")
+        before={v["id"]:v["visible"] for v in q["rows"]}
+        byfolder={f["id"]:f for f in fs}
+        def path(fid):
+            result=set()
+            while fid:
+                need(fid in byfolder and fid not in result,"INVALID_SOLO_FOLDER")
+                result.add(fid);fid=byfolder[fid]["parentId"]
+            return result
+        t=next((l for l in ls if l["id"]==q["target"]),None)
+        f=byfolder.get(q["target"])
+        need(t is not None or f is not None,"INVALID_SOLO_TARGET")
+        if t is not None:
+            need(t.get("storageType") not in ("adjustment","perspective3d","ruler-frame") and not any("cmyk" in m for m in t["content"]),"INVALID_SOLO_TYPE")
+            shown={t["id"]}|path(t.get("folderId",""))
+            if t.get("clipBaseId"):
+                base=next((l for l in ls if l["id"]==t["clipBaseId"]),None)
+                need(base is not None and base.get("folderId","")==t.get("folderId",""),"INVALID_SOLO_CLIP")
+                shown.add(base["id"])
+        else:
+            shown=path(f["id"])
+            shown|={l["id"] for l in ls if f["id"] in path(l.get("folderId","")) and before[l["id"]]}
+            shown|={v["id"] for v in fs if f["id"] in path(v["id"]) and before[v["id"]]}
+        need(all(row.get("visible",True)==(row["id"] in shown) for row in rows),"INVALID_SOLO_PROJECTION")
     if "animation" in obj:need("layers" in obj,"ANIMATION_CEL_LAYERS_REQUIRED")
     print_marks=[m for l in obj.get("layers",[]) for m in l["content"] if m.get("kind")=="image" and "cmyk" in m]
     need(not any("cmyk" in m for m in content),"PRINT_CMYK_LAYER_REQUIRED")
     if print_marks:
+        need("soloVisibility" not in obj,"INVALID_SOLO_PRINT")
         mark=print_marks[0];layers=obj["layers"]
         need(obj["version"]==2 and obj["metadata"]["colorExpression"]=="CMYK" and obj["metadata"]["dpi"]==mark["cmyk"]["dpi"] and obj["metadata"]["paperColor"] is None and not obj.get("layerFolders") and "timelapse" not in obj and (bw,bh)==(mark["width"],mark["height"]),"PRINT_CMYK_LAYER_REQUIRED")
         if "printComposite" in obj:

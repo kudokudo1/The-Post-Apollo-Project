@@ -155,3 +155,27 @@ with tempfile.TemporaryDirectory() as d:
         assert cold["document"]==snap and window.reopen(json.dumps(cold));QTest.qWait(300)
         assert next(l for l in state()["layers"] if l["id"]=="layer-6")["positionLocked"]
     print("SOUL_LAYER_POSITION_LOCK_NATIVE_PASS pointer lock, history, paint, Ctrl+T refused, cold")
+    # Alt+eye solo is the actual shared compositor state. Original hidden
+    # layer and folder visibility survive switching target, Undo and cold save.
+    before=[(l["id"],l["visible"]) for l in state()["layers"]]
+    QTest.mouseClick(window,Qt.LeftButton,Qt.AltModifier,pos(find("soulLayerVisibility_layer-6")));QTest.qWait(180)
+    assert state()["solo"]["target"]=="layer-6",state()
+    assert [l["id"] for l in state()["layers"] if l["visible"]]==["layer-6"],state()
+    checkcolor(px(sample(),40,25),(255,255,0,255));assert exported()==sample()
+    assert not window.visible("layer-2",True),state()
+    # A different target does not overwrite the original restore state.
+    QTest.mouseClick(window,Qt.LeftButton,Qt.AltModifier,pos(find("soulLayerVisibility_layer-2")));QTest.qWait(180)
+    assert state()["solo"]["target"]=="layer-2",state()
+    assert [(v["id"],v["visible"]) for v in state()["solo"]["rows"] if v["id"].startswith("layer-")]==before,state()
+    window.focusCanvas();QTest.keyClick(window,Qt.Key_Z,Qt.ControlModifier);QTest.qWait(150)
+    assert state()["solo"]["target"]=="layer-6",state()
+    with tempfile.TemporaryDirectory() as disk:
+        env=dict(os.environ,XDG_DATA_HOME=disk)
+        snap=json.loads(window.snapshot());saved=call({"operation":"save","source":None,"document":snap})["entry"]
+        cold=call({"operation":"open","ref":saved["ref"]})["entry"]
+        assert cold["document"]==snap and window.reopen(json.dumps(cold));QTest.qWait(300)
+        assert state()["solo"]["target"]=="layer-6",state()
+    QTest.mouseClick(window,Qt.LeftButton,Qt.AltModifier,pos(find("soulLayerVisibility_layer-6")));QTest.qWait(150)
+    assert state()["solo"] is None and [(l["id"],l["visible"]) for l in state()["layers"]]==before,state()
+    assert exported()==sample()
+    print("SOUL_LAYER_SOLO_NATIVE_PASS actual Alt+eye, rendered pixels, original hidden states, switch, undo, cold, restore")

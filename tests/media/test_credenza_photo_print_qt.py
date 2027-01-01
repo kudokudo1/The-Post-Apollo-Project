@@ -286,7 +286,35 @@ Window {{
                 outer=(local_tooth(3,margin//2)+local_tooth(rw-margin//2,rw-3))/2
                 inner=(local_tooth(int(margin*.67),margin-2)+local_tooth(rw-margin+2,rw-int(margin*.67)))/2
                 assert inner>outer+.45,(rw,margin,outer,inner)
-            if save:assert rendered.save(save)
+            # Transparent scene layer above frame, photo and crease. It
+            # is opt-out for the witness only, not another texture renderer.
+            film=named("photoClearFilmSurface",paper);assert film and film.z()>seam.z()
+            carrier=paper.parentItem()
+            assert carrier.property("showClearFilm") and film.isVisible()
+            if save or not getattr(tooth_witness,"filmChecked",False):
+                tooth_witness.filmChecked=True
+                if save:assert rendered.save(save)
+                fg=film.grabToImage();QTest.qWait(70);fi=fg.image()
+                assert not fi.isNull()
+                alphas=[fi.pixelColor(x,y).alpha() for x in range(fi.width()) for y in range(fi.height())]
+                assert 10<max(alphas)<100 and min(alphas)==0,max(alphas)
+                img=named("physicalPhotoImage",paper)
+                source=img.property("source").toString()
+                geometry=(img.x(),img.y(),img.width(),img.height())
+                carrier.setProperty("showClearFilm",False);QTest.qWait(80)
+                assert not film.isVisible() and not gloss.isVisible()
+                naked=paper.grabToImage();QTest.qWait(80);substrate=naked.image()
+                assert not substrate.isNull() and substrate!=rendered
+                if save:assert substrate.save(save+".substrate.png")
+                assert source==img.property("source").toString() and geometry==(img.x(),img.y(),img.width(),img.height())
+                # Only transparent-film display pixels vary. The underlying
+                # verified image, aspect, data and pointer owner stay exact.
+                ax=int((aperture.x()+2)*sx);bx=int((aperture.x()+aperture.width()-2)*sx)
+                ay=int((aperture.y()+2)*sy);by=int((aperture.y()+aperture.height()-2)*sy)
+                delta=[max(abs(a-b) for a,b in zip(rendered.pixelColor(x,y).getRgb()[:3],substrate.pixelColor(x,y).getRgb()[:3])) for x in range(ax,bx) for y in range(ay,by)]
+                assert max(delta)>1 and max(delta)<65,max(delta)
+                carrier.setProperty("showClearFilm",True);QTest.qWait(80)
+                assert film.isVisible() and gloss.isVisible()
         top=named("photoRecessTopShadow",aperture);right=named("photoRecessRightShadow",aperture);bottom=named("photoRecessBottomShadow",aperture)
         assert top and right and bottom
         assert top.y()==0 and abs(right.x()+right.width()-aperture.width())<.01

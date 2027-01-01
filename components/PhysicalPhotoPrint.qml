@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import "../widgets" as Deck
 import "PhysicalPhotoPrintPolicy.js" as Photo
 Item {
@@ -6,6 +7,8 @@ Item {
     required property string fileName
     property var photo:null
     property real elevation:0
+    // Authoring/witness switch; ordinary physical prints always start coated.
+    property bool showClearFilm:true
     readonly property string format:Photo.kind(fileName)
     readonly property bool coolPaper:Photo.valid(photo,fileName)&&photo.palette==="cool"
     readonly property color paperInk:coolPaper?Colors.white:"#FFF4DC"
@@ -54,7 +57,7 @@ Item {
             Rectangle {
                 objectName:"photoTransparentLaminate"
                 anchors.fill:parent
-                visible:photoPrint.imageReady
+                visible:photoPrint.imageReady&&photoPrint.showClearFilm
                 gradient:Gradient {
                     GradientStop {position:0;color:"#1AFFFFFF"}
                     GradientStop {position:.18;color:"#06FFFFFF"}
@@ -106,7 +109,7 @@ Item {
         Rectangle {
             objectName:"photoInstantGloss"
             z:2
-            visible:photoPrint.format==="png"
+            visible:photoPrint.format==="png"&&photoPrint.showClearFilm
             x:Math.min(1,photoPrint.face.depth*.5)
             y:photoPrint.face.apertureY+photoPrint.face.apertureHeight+photoPrint.face.margin
             width:Math.max(0,parent.width-2*x);height:Math.max(0,parent.height-y-1)
@@ -192,7 +195,18 @@ Item {
                 tone.addColorStop(.51,"rgba(255,255,255,0)");
                 tone.addColorStop(.78,photoPrint.coolPaper?"rgba(113,141,153,.13)":"rgba(156,128,92,.13)");
                 tone.addColorStop(1,photoPrint.coolPaper?"rgba(113,141,153,.31)":"rgba(156,128,92,.31)");
-                ctx.fillStyle=tone;ctx.fillRect(0,0,width,photoPrint.format==="png"?bottom:height);
+                ctx.fillStyle=tone;ctx.fillRect(0,0,width,height);
+                if(photoPrint.format==="png"){
+                    // Fade the same substrate plane at the side-to-bottom
+                    // shoulder; do not terminate its shading into a hard
+                    // horizontal seam or restore the broad dark strip.
+                    ctx.globalCompositeOperation="destination-out";
+                    const fade=ctx.createLinearGradient(0,bottom,0,bottom+m*.78);
+                    fade.addColorStop(0,"rgba(0,0,0,0)");
+                    fade.addColorStop(1,"rgba(0,0,0,1)");
+                    ctx.fillStyle=fade;ctx.fillRect(0,bottom,width,height-bottom);
+                    ctx.globalCompositeOperation="source-over";
+                }
                 // Measured frame-only reference values show a broad shaded
                 // upper strip beneath the picture, then diffuse light rising
                 // toward the lower edge and a localized lower-right sheen.
@@ -378,6 +392,66 @@ Item {
                     }
                 }
                 ctx.restore();
+            }
+        }
+        // Clear protective film is a genuine separate scene-graph layer
+        // above frame, tooth, photograph and crease. Static tapered curved
+        // lenses describe shallow film folds under the same upper-right
+        // light. No canvas, layer texture, timer or pointer handler needed.
+        Item {
+            id:film
+            objectName:"photoClearFilmSurface"
+            anchors.fill:parent;anchors.margins:1
+            z:4;visible:photoPrint.showClearFilm;clip:true
+            // Each shallow fold shares one soft transparent lens. Its
+            // upper-right slope catches light, opposite slope shades the
+            // transmitted view. The radial gradients vanish before the
+            // lens perimeter, so there is no hard painted triangle.
+            component FilmFold: Shape {
+                id:fold
+                required property real diameter
+                required property real flatness
+                property real shine:.14
+                property real shade:.045
+                width:diameter;height:diameter
+                antialiasing:true
+                transform:Scale {origin.x:fold.width/2;origin.y:fold.height/2;yScale:fold.flatness}
+                ShapePath {
+                    strokeWidth:0;strokeColor:"transparent"
+                    fillGradient:RadialGradient {
+                        centerX:fold.width*.46;centerY:fold.height*.60
+                        centerRadius:fold.width*.33
+                        focalX:centerX;focalY:centerY
+                        GradientStop {position:0;color:Qt.alpha(Colors.dark,fold.shade)}
+                        GradientStop {position:.47;color:Qt.alpha(Colors.dark,fold.shade*.45)}
+                        GradientStop {position:1;color:"transparent"}
+                    }
+                    startX:fold.width*.5;startY:0
+                    PathAngleArc {centerX:fold.width*.5;centerY:fold.height*.5;radiusX:fold.width*.5;radiusY:fold.height*.5;startAngle:-90;sweepAngle:360}
+                }
+                ShapePath {
+                    strokeWidth:0;strokeColor:"transparent"
+                    fillGradient:RadialGradient {
+                        centerX:fold.width*.54;centerY:fold.height*.42
+                        centerRadius:fold.width*.40
+                        focalX:centerX;focalY:centerY
+                        GradientStop {position:0;color:Qt.alpha("#ffffff",fold.shine)}
+                        GradientStop {position:.42;color:Qt.alpha("#ffffff",fold.shine*.60)}
+                        GradientStop {position:1;color:"transparent"}
+                    }
+                    startX:fold.width*.5;startY:0
+                    PathAngleArc {centerX:fold.width*.5;centerY:fold.height*.5;radiusX:fold.width*.5;radiusY:fold.height*.5;startAngle:-90;sweepAngle:360}
+                }
+            }
+            FilmFold {
+                diameter:film.width*.76;flatness:.28
+                x:film.width*.73-width/2;y:film.height*.19-height/2
+                rotation:18;shine:.16;shade:.065
+            }
+            FilmFold {
+                diameter:film.width*.69;flatness:.27
+                x:film.width*.78-width/2;y:film.height*.97-height/2
+                rotation:-11;shine:.28;shade:.035
             }
         }
         // Film edge catch; no wash across the actual photograph.

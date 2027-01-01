@@ -62,7 +62,8 @@ import {pathToFileURL} from 'node:url';
 
 const id=await import(pathToFileURL(process.argv[1]).href);
 const scopeSrc=fs.readFileSync(process.argv[2],'utf8');
-const converterSrc=fs.readFileSync(process.argv[3],'utf8');
+const converterPath=process.argv[3];
+const converterSrc=fs.readFileSync(converterPath,'utf8');
 const Scope={String,Number,Array,Math,encodeURIComponent};
 vm.runInNewContext(scopeSrc,Scope);
 function extract(code,name) {
@@ -75,7 +76,19 @@ function extract(code,name) {
  }
  throw Error('unclosed '+name);
 }
-const C={
+// Use the actual converter's QML JS dependencies, with the same explicit
+// namespace bindings that QML supplies. No provider/media stub is inferred.
+function qmlLibrary(name,bindings={}){
+ const path=converterPath.slice(0,converterPath.lastIndexOf('/')+1)+name;
+ const context={...bindings};
+ vm.runInNewContext(fs.readFileSync(path,'utf8').replace(/^\s*\.pragma library\s*$/m,'').replace(/^\s*\.import[^\n]*$/mg,''),context);
+ return context;
+}
+const AttachmentPreview=qmlLibrary('NotificationAttachmentPreview.js');
+const NativeIcon=qmlLibrary('NotificationNativeIcon.js');
+const YouTubeMedia=qmlLibrary('YouTubeNotificationMedia.js',{Preview:AttachmentPreview});
+const GroupMedia=qmlLibrary('NotificationGroupMedia.js',{Thumbnail:AttachmentPreview,Scope});
+const C={AttachmentPreview,NativeIcon,YouTubeMedia,GroupMedia,
  BrowserSiteIdentity:{fromNotification:()=>({label:'',host:'',icon:''})},
  NotificationScopePolicy:Scope,
  root:{categoryFor:()=> 'im.received',severityFor:()=> 'normal'}

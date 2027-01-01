@@ -2,8 +2,8 @@
 """Event-specific notification routing without fabricated notification URLs.
 
 The JS harness runs the real QML destination function. Browser/site fallback
-is intentional and only opens a validated site origin; only a live native
-"default" action can open the exact notification target.
+is intentional and only opens a validated site origin; YouTube requires
+an exact native default action or a separately source-declared video URL.
 """
 from pathlib import Path
 import subprocess
@@ -52,7 +52,7 @@ function method(text,name) {
 const hub=fs.readFileSync(process.argv[1],'utf8');
 const sites=fs.readFileSync(process.argv[2],'utf8');
 const Site={String};
-vm.runInNewContext(['token','chromiumFamily','hostnameFor']
+vm.runInNewContext(['token','chromiumFamily','hostnameFor','iconKindFor']
  .map(n=>method(sites,n)).join('\n'),Site);
 const actions=[];
 let nativeResult=false;
@@ -66,7 +66,7 @@ const H={
   String,Quickshell:Q,root,
   BrowserSiteIdentity:{
     hostnameFor:Site.hostnameFor,
-    chromiumFamily:Site.chromiumFamily
+    chromiumFamily:Site.chromiumFamily,iconKindFor:Site.iconKindFor
   },
   NotificationsService:{
     invokeExternalDefaultAction(id) {
@@ -75,6 +75,7 @@ const H={
     },
     // Browser notifications have no registered Apollo event route. Apollo
     // routing itself is exercised in test_apollo_destination_routing.py.
+    requestYoutubeVideoDestination(id) { if(id!=='exact-video')return false; actions.push({kind:'exact-video',id});return true; },
     requestApolloDestination(id) { return false; }
   }
 };
@@ -92,11 +93,12 @@ nativeResult=false;
 check(H.openNotificationDestination('expired','brave-browser','Brave','mail.proton.me'),[
  {route:'site-home', actions:['native-attempt','exec']}
 ]);
-const siteHome=Q.execDetached; // verification captured below with separate run
-const route=H.openNotificationDestination('expired2','brave-browser','Brave','www.youtube.com');
-assert.strictEqual(route,'site-home');
-assert.deepStrictEqual(actions[1].argv,['xdg-open','https://www.youtube.com/']);
-actions.length=0;
+check(H.openNotificationDestination('expired2','brave-browser','Brave','www.youtube.com'),[
+ {route:'video-unavailable',actions:['native-attempt']}
+]);
+check(H.openNotificationDestination('exact-video','brave-browser','Brave','www.youtube.com'),[
+ {route:'youtube-video',actions:['native-attempt','exact-video']}
+]);
 const badHosts=[
  'https://youtube.com;touch /tmp/untrusted', 'javascript:alert(1)',
  'https://youtube.com@evil.test', 'not a domain',
@@ -111,7 +113,7 @@ check(H.openNotificationDestination('empty','brave-browser','Brave',''),[
  {route:'application',actions:['native-attempt','app']}
 ]);
 check(H.openNotificationDestination('other','discord','Discord','youtube.com'),[
- {route:'application',actions:['native-attempt','app']}
+ {route:'video-unavailable',actions:['native-attempt']}
 ]);
 assert.strictEqual(
  H.openNotificationDestination('unknown','brave-browser','Brave','youtube.com.evil.test'),

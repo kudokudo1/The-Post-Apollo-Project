@@ -37,7 +37,8 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const source=fs.readFileSync(process.argv[1],'utf8');
 const scopeSrc=fs.readFileSync(process.argv[2],'utf8');
 const providerSrc=fs.readFileSync(process.argv[3],'utf8');
-const converterSrc=fs.readFileSync(process.argv[4],'utf8');
+const converterPath=process.argv[4];
+const converterSrc=fs.readFileSync(converterPath,'utf8');
 function extract(code,name) {
  const start=code.indexOf('function '+name+'(');
  assert(start>=0, name+' function missing');
@@ -83,7 +84,19 @@ assert.strictEqual(hinted.contactId,'+15551234567');
 assert.strictEqual(hinted.conversationType,'group');
 // Exercise the real native notification converter, not just the policy
 // helper, with explicit freedesktop hints from an opt-in producer.
-const C={BrowserSiteIdentity:{fromNotification:()=>({label:'',host:'',icon:''})},
+// Use the actual converter's QML JS dependencies, with the same explicit
+// namespace bindings that QML supplies. No provider/media stub is inferred.
+function qmlLibrary(name,bindings={}){
+ const path=converterPath.slice(0,converterPath.lastIndexOf('/')+1)+name;
+ const context={...bindings};
+ vm.runInNewContext(fs.readFileSync(path,'utf8').replace(/^\s*\.pragma library\s*$/m,'').replace(/^\s*\.import[^\n]*$/mg,''),context);
+ return context;
+}
+const AttachmentPreview=qmlLibrary('NotificationAttachmentPreview.js');
+const NativeIcon=qmlLibrary('NotificationNativeIcon.js');
+const YouTubeMedia=qmlLibrary('YouTubeNotificationMedia.js',{Preview:AttachmentPreview});
+const GroupMedia=qmlLibrary('NotificationGroupMedia.js',{Thumbnail:AttachmentPreview,Scope});
+const C={AttachmentPreview,NativeIcon,YouTubeMedia,GroupMedia,BrowserSiteIdentity:{fromNotification:()=>({label:'',host:'',icon:''})},
  NotificationScopePolicy:Scope, root:{
   categoryFor:()=> 'im.received', severityFor:()=> 'normal'
  }};

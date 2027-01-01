@@ -58,7 +58,8 @@ class ClockAlarmNotifications(unittest.TestCase):
         self.assertNotIn("execDetached", PRODUCER)
         self.assertIn("NotificationsService.hasApolloDestination(", POPUP)
         self.assertIn("NotificationsService.requestApolloDestination(", POPUP)
-        self.assertIn("focusable: false", POPUP)
+        self.assertIn('focusable: replyKeyboardId!==""', POPUP)
+        self.assertIn("NotificationsService.beginReplyFocusHold(notificationId,replyEpoch)", POPUP)
 
     def test_metadata_does_not_use_title_or_note_to_identify_alarm(self):
         self.assertIn('resourceId: resource', POLICY)

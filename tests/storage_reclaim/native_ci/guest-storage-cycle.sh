@@ -407,20 +407,96 @@ print("STORAGE_VM_PASS // FRESH_ZERO_DATA_GUARD_REFUSED")
   # allocated physical extent is not issued.
   device_extent_witness() {
     local stage="$1" expected_allocated="$2" device_size="$3"
-    btrfs inspect-internal dump-tree --noscan -t 4 "$dev" >"$store/device-extents-$stage.txt" 2>"$store/device-extents-$stage.err" || return 1
-    python3 - "$store/device-extents-$stage.txt" "$expected_allocated" "$device_size" <<'DEV_EXTENTS'
-import json,re,sys
-text=open(sys.argv[1],encoding="utf-8").read()
-allocated,device_size=map(int,sys.argv[2:])
-# btrfs-progs print-tree.c prints a DEV_EXTENT item, then these two lines.
-pattern=re.compile(r"key \((\d+) DEV_EXTENT (\d+)\)[^\n]*\n\s*dev extent chunk_tree \d+\s*\n\s*chunk_objectid \d+ chunk_offset (\d+) length (\d+)")
-rows=[tuple(map(int,m)) for m in pattern.findall(text)]
-assert rows and len(rows)==len(re.findall(r"item \d+ key \(\d+ DEV_EXTENT \d+\)",text)), "incomplete device extent inventory"
-assert all(d==1 and start>=1048576 and length>0 and start+length<=device_size for d,start,logical,length in rows), "wrong device or extent bounds"
-rows.sort(key=lambda r:r[1])
-assert all(a[1]+a[3]<=b[1] for a,b in zip(rows,rows[1:])), "overlapping physical extents"
-assert sum(r[3] for r in rows)==allocated, "extent inventory does not match allocated class counters"
-print(json.dumps({"allocated":allocated,"lastEnd":max(r[1]+r[3] for r in rows),"extents":rows},sort_keys=True))
+    # A mounted-device raw dump can fail and its text format is not a
+    # kernel contract. Query only the typed DEV_EXTENT keys on the exact
+    # pinned fixture mount. This is a read-only CI witness, not a helper API.
+    python3 - "$helper" "$fixture" "$fsid" "$mid" "$expected_allocated" "$device_size" "$stage" <<'DEV_EXTENTS'
+import errno,fcntl,json,os,runpy,struct,sys
+
+# Linux v6.19 UAPI btrfs.h / btrfs_tree.h: search key 104 bytes,
+# flexible search_args_v2 header 112 bytes; DEV_TREE_OBJECTID=4,
+# DEV_EXTENT_KEY=204, search_header=32, packed dev_extent=48 bytes.
+SEARCH_V2=0xc0709411
+MAX_U64=(1<<64)-1
+PAGE_ITEMS=16
+MAX_ITEMS=256
+CAPACITY=16384
+
+def read_extents(fd, ioctl=fcntl.ioctl):
+    cursor=0
+    rows=[]
+    # Require the final empty page, even if a prior page contained fewer
+    # than PAGE_ITEMS. Kernel response length and monotonic keys are checked
+    # before advancing. One bounded read, no retry on ioctl failure.
+    for _ in range(MAX_ITEMS+1):
+        buf=bytearray(112+CAPACITY)
+        struct.pack_into("=7Q4I4Q",buf,0,4,1,1,cursor,MAX_U64,0,MAX_U64,
+                         204,204,PAGE_ITEMS,0,0,0,0,0)
+        struct.pack_into("=Q",buf,104,CAPACITY)
+        ioctl(fd,SEARCH_V2,buf,True)
+        count=struct.unpack_from("=I",buf,64)[0]
+        if not 0<=count<=PAGE_ITEMS or len(rows)+count>MAX_ITEMS:
+            raise ValueError("device extent page budget exceeded")
+        if count==0:
+            return rows
+        pos=112
+        for _ in range(count):
+            if pos+32+48>len(buf):
+                raise ValueError("device extent record exceeds buffer")
+            _,devid,offset,key_type,length=struct.unpack_from("=QQQII",buf,pos)
+            pos+=32
+            if devid!=1 or key_type!=204 or length!=48 or offset<cursor or offset==MAX_U64:
+                raise ValueError("unexpected or repeated device extent key")
+            tree,obj,logical,extent_length=struct.unpack_from("<4Q",buf,pos)
+            if tree!=3 or obj!=256 or not extent_length:
+                raise ValueError("unexpected device extent payload")
+            rows.append((devid,offset,logical,extent_length))
+            pos+=length
+            cursor=offset+1
+    raise ValueError("device extent inventory did not terminate")
+
+def checked_inventory(rows,allocated,device_size):
+    if not rows or not all(d==1 and start>=1048576 and length>0 and start+length<=device_size for d,start,logical,length in rows):
+        raise ValueError("wrong device or extent bounds")
+    if not all(a[1]+a[3]<=b[1] for a,b in zip(rows,rows[1:])):
+        raise ValueError("overlapping or unordered physical extents")
+    if sum(r[3] for r in rows)!=allocated:
+        raise ValueError("extent inventory does not match allocated class counters")
+    return {"allocated":allocated,"lastEnd":max(r[1]+r[3] for r in rows),"extents":rows}
+
+def main():
+    helper,mount,fsid,raw_mid,raw_allocated,raw_size,stage=sys.argv[1:]
+    mid,allocated,device_size=map(int,(raw_mid,raw_allocated,raw_size))
+    scope=runpy.run_path(helper,run_name="postapollo_storage_extent_readonly")
+    fd=None
+    try:
+        if not scope["installed"]() or not scope["mounted"](mount,mid):
+            raise ValueError("fixture mount or installed helper unavailable")
+        fd=os.open(mount,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+        def verify():
+            actual,maximum,count=scope["fs_identity"](fd)
+            if (actual,maximum,count)!=(fsid,1,1) or scope["mount_id"](fd)!=mid or not scope["mounted"](mount,mid):
+                raise ValueError("fixture mount/device identity changed")
+            if scope["unallocated"](fd,fsid,maximum,count)!=device_size-allocated:
+                raise ValueError("kernel physical allocation differs from independent counters")
+        verify()
+        first=checked_inventory(read_extents(fd),allocated,device_size)
+        verify()
+        # No filesystem operations between the complete read-only snapshots.
+        second=checked_inventory(read_extents(fd),allocated,device_size)
+        verify()
+        if first!=second:
+            raise ValueError("device extent inventory changed while observing")
+        print(json.dumps(first,sort_keys=True))
+        return 0
+    except (OSError,ValueError,OverflowError,struct.error) as e:
+        print("STORAGE_VM_NEAR_EXTENT_WITNESS_FAIL // "+json.dumps({"stage":stage,"type":type(e).__name__,"errno":getattr(e,"errno",None),"detail":str(e)[:240]},sort_keys=True),file=sys.stderr,flush=True)
+        return 1
+    finally:
+        if fd is not None: os.close(fd)
+
+if __name__=="__main__":
+    sys.exit(main())
 DEV_EXTENTS
   }
   align_near_fixture() {
@@ -440,6 +516,7 @@ DEV_EXTENTS
     old_size="$(btrfs filesystem usage -b "$fixture" | awk '/Device size:/{print $3; exit}')"
     [[ "$old_size" == 8589934592 ]] || fail "NEAR_ALIGNMENT_WRONG_INITIAL_SIZE"
     used=$((old_size-old_free))
+    btrfs filesystem sync "$fixture" || return 1
     inventory="$(device_extent_witness before "$used" "$old_size")" || { echo "STORAGE_VM_BLOCKED // NEAR_ALIGNMENT_EXTENT_WITNESS_UNAVAILABLE"; return 1; }
     echo "STORAGE_VM_NEAR_ALIGNMENT // before $inventory"
     target="$(python3 - "$old_size" "$old_free" "$classes" "$inventory" <<'TAIL_PLAN'

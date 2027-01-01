@@ -139,3 +139,19 @@ still requires committed empty data groups, internal free capacity, positive
 measured delta, and all retained-file checksums. This fixture alignment is
 not a new Reclaim Space operation or a production recovery recommendation.
 High metadata pressure remains a separate, explicitly unqualified workload.
+
+### Typed device-extent observation follow-up
+
+Run 53132016247 again left 21 MiB unallocated. The raw mounted-device
+`dump-tree` command returned no usable inventory, and its guest-only stderr
+was not retained; the exact command-level failure therefore cannot be
+reconstructed. Replace that fragile textual prerequisite with the Linux 6.19
+read-only `BTRFS_IOC_TREE_SEARCH_V2` query on the exact mounted guest fixture,
+restricted to device tree 4, device ID 1, DEV_EXTENT key 204. The binary UAPI
+record lengths, monotonic bounded pagination, single-device identity, physical
+nonoverlap, and independent allocation sums are validated. Two complete
+identical read-only snapshots and matching pinned mount/device/unallocated
+receipts are necessary before any fixture-tail alignment. Exact ioctl or
+validation refusals are now emitted to the VM serial log. No mutation API or
+broader filter is introduced, and the 1 MiB / internal free data / retained
+checksum / positive capacity gates and previous rollback remain unchanged.

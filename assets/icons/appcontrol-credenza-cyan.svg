@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 10 160 126">
+  <!-- AppControl Credenza: simplified front-and-return silhouette from Shelf S.47.
+       The two shelves, books, boxes and perspective edges retain its identity;
+       both canonical S.47 concave stars and cross are optically weighted for 28px. -->
+  <g fill="none" stroke="#55CFCA" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M25 30L45 17H130L110 30Z M25 30V119H110L130 106V17 M110 30V119 M25 74H110L130 61 M30 119V128 M104 119V128 M130 106V115"/>
+    <path d="M34 71V47H46V71 M55 71V40H67V71 M82 71L76 49L88 46L96 71"/>
+    <path d="M35 91H66V111H35Z M78 96H101V111H78Z"/>
+  </g>
+  <!-- The same original S.47 star locations, filled at miniature rail scale. -->
+  <g fill="#55CFCA" stroke="none">
+    <path d="M14 37Q16 45 24 47Q16 49 14 57Q12 49 4 47Q12 45 14 37Z"/>
+    <path d="M143 72Q145 79 152 81Q145 83 143 90Q141 83 134 81Q141 79 143 72Z"/>
+  </g>
+  <path d="M140 29V37M136 33H144" fill="none" stroke="#55CFCA" stroke-width="4.2" stroke-linecap="round"/>
+</svg>

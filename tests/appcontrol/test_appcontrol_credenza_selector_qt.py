@@ -22,12 +22,24 @@ def block(marker, end, type_name):
     start = source.rfind(type_name + " {", 0, source.index("id: " + marker))
     stop = source.index(end, start)
     return source[start:stop].rstrip()
+ornate = block("appsSelectorTitle", "                // THERMAL title:", "Row")
 selector = block("fileViewSelector", "        // ========================================================\n        // REMOTE VIEW SELECTOR", "Rectangle")
 rail = block("resultScrollTrack", "\n    }\n\n    // Per-action lock", "Rectangle")
 list_head = block("resultList", "            model: appControlWindow.selectedModeIndex", "ListView")
 assert 'name: "FILES", // stable internal mode identity' in source
 assert 'displayName: "CREDENZA"' in source
 assert 'text: modelData.displayName ?? modelData.name' in source
+assert '? "FILE CONTROL"' not in source
+assert '? "SHELF CONTROL"' in source
+assert 'id: applicationControlTitle\n                        objectName: "appControlDetailModeHeading"' in source
+# Verify all 4 optical masters are the exact same canonical geometry.
+canonical=(ROOT/"assets/icons/appcontrol-credenza.svg").read_text()
+for suffix,ink in [("-pressed","#1B0623"),("-cyan","#55CFCA"),("-orange","#ED981A")]:
+    assert (ROOT/f"assets/icons/appcontrol-credenza{suffix}.svg").read_text()==canonical.replace("#C74EC7",ink)
+# Actual S.47 silhouettes (two separate concave stars plus cross).
+assert "M14 37Q16 45 24 47" in canonical and "M143 72Q145 79 152 81" in canonical and "M140 29V37M136 33H144" in canonical
+tone_line=source[source.index('tone: modeButton.isPressed ? "pressed"'):].split("}",1)[0].strip()
+
 qml = """
 import QtQuick
 import QtQuick.Effects
@@ -40,6 +52,10 @@ Rectangle {
     property alias fileMode: appControlWindow.fileViewMode
     property alias selectedMode: appControlWindow.selectedModeIndex
     readonly property bool iconReady: credenzaIcon.status === Image.Ready
+    property bool keyboardCursor: false
+    property int activations: 0
+    readonly property string actualTone: railIcon.tone
+    readonly property bool railReady: railIcon.status === Image.Ready
     QtObject {
         id: appControlWindow
         property int selectedModeIndex: 2
@@ -59,7 +75,11 @@ Rectangle {
         function setFileViewMode(mode) { fileViewMode=mode }
         function fileBreadcrumbText() { return "SYNTHETIC // BROWSE" }
     }
-    Rectangle { id: searchHeader; width: parent.width; height: 70; color: Colors.black }
+    Rectangle { id: searchHeader; width: parent.width; height: 70; color: Colors.black
+        Item { x:15; y:9; width:parent.width-30; height:22
+            """ + ornate + """
+        }
+    }
     Item { id: favoritesModeSelector; height: 78 }
     Item { id: favoritesBottomSubmodes; height: 40 }
     Item { id: runPrefixSelector; height: 42 }
@@ -75,6 +95,24 @@ Rectangle {
         delegate: Rectangle { width: resultList.width - 20; height: 50; color: index % 2 ? Colors.black : Colors.dark }
     }
 """ + selector + "\n" + rail + """
+    ModeButton {
+        id: modeButton
+        x: 90; y: 7; width: 80; height: 55
+        objectName: "testRailButton"
+        customArtwork: true
+        readonly property bool isPressed: pressed
+        readonly property bool isSelected: selected
+        readonly property bool isHovered: hovered
+        readonly property bool isRailCursor: root.keyboardCursor
+        customPrimaryGlowSource: railIcon
+        onTriggered: { selected = !selected; root.activations++ }
+        AppControlCredenzaIcon {
+            id: railIcon
+            objectName: "testRailIcon"
+            anchors.centerIn: parent
+            """ + tone_line + """
+        }
+    }
     AppControlCredenzaIcon {
         id: credenzaIcon
         objectName: "testCredenzaIcon"
@@ -129,6 +167,12 @@ with tempfile.TemporaryDirectory(prefix="pa-credenza-qt-") as tmp:
         view.resize(w, h)
         QTest.qWait(100)
         assert abs(track.y() - (sel.y() + sel.height())) < .1
+        title=item("appControlSelectorOrnateWords")
+        ornaments=item("appControlSelectorOrnateTitle")
+        assert title.property("text")=="CREDENZA" and ornaments.isVisible()
+        assert "⋆" in item("appControlSelectorLeftOrnament").property("text")
+        assert "⋆" in item("appControlSelectorRightOrnament").property("text")
+        assert ornaments.width()<=ornaments.parentItem().width() and ornaments.x()>=0
         assert abs(viewport.y() - track.y() - 8) < .1
         assert abs(row.x() - 7) < .1
         assert abs(sel.width() - row.x() - search.x() - search.width() - 7) < .1
@@ -160,4 +204,37 @@ with tempfile.TemporaryDirectory(prefix="pa-credenza-qt-") as tmp:
         ink = [image.pixelColor(x, y) for x in range(20,48) for y in range(20,46)]
         assert any(p.red()>130 and p.blue()>p.green()+40 for p in ink)
         print("ACTUAL_SELECTOR_RAIL_QT_PASS",w,h,track.y(),viewport.y(),px.name())
+    # The real ModeButton pointer states select each artwork master without
+    # touching the isolated default magenta top/detail header icon.
+    rail_button=item("testRailButton")
+    rail_icon=item("testRailIcon")
+    def assert_tone(tone, expected):
+        QTest.qWait(120)
+        assert root.property("actualTone")==tone and root.property("railReady"), root.property("actualTone")
+        shot=view.grabWindow()
+        pt=absolute(rail_icon,0,0)
+        # At least one actual ink pixel, rather than a merely assigned tone.
+        rgb=[shot.pixelColor(pt.x()+x,pt.y()+y) for x in range(28) for y in range(26)]
+        assert any(max(abs(a-b) for a,b in zip((p.red(),p.green(),p.blue()), expected))<=8 for p in rgb), (tone,expected)
+        # Both original stars remain visible as distinct pixels outside the cabinet.
+        if tone=="idle":
+            for x,y in [(2,8),(25,14)]:
+                neighbors=[shot.pixelColor(pt.x()+i,pt.y()+j) for i in range(max(0,x-1),min(28,x+2)) for j in range(max(0,y-1),min(26,y+2))]
+                assert any(p.green()>120 and p.blue()>120 and p.red()<120 for p in neighbors),(x,y,[p.name() for p in neighbors])
+    QTest.mouseMove(view,QPoint(250,15))
+    assert_tone("idle",(85,207,202))
+    root.setProperty("keyboardCursor",True)
+    assert_tone("hover",(237,152,26))
+    root.setProperty("keyboardCursor",False)
+    p=absolute(rail_button,rail_button.width()/2,rail_button.height()/2)
+    QTest.mouseMove(view,p)
+    assert_tone("hover",(237,152,26))
+    QTest.mousePress(view,Qt.LeftButton,Qt.NoModifier,p)
+    assert_tone("pressed",(27,6,35))
+    QTest.mouseRelease(view,Qt.LeftButton,Qt.NoModifier,p)
+    assert root.property("activations")==1
+    assert_tone("selected",(199,78,199))
+    QTest.mouseMove(view,QPoint(250,15))
+    assert_tone("selected",(199,78,199))
+    print("CREDENZA_ACTUAL_MODE_BUTTON_STARS_STATE_PASS")
     view.close()

@@ -12391,7 +12391,7 @@ AppControlPanel {
                     selected: index === appControlWindow.selectedModeIndex
                     keyboardActive: appControlWindow.keyboardActive && appControlWindow.modeRailFocused
                     keyboardSelected: isRailCursor
-                    idlePrimaryColor: index === appControlWindow.filesModeIndex ? Colors.magenta : Colors.cyan
+                    idlePrimaryColor: Colors.cyan
                     customPrimaryGlowSource: index === appControlWindow.filesModeIndex ? modeCredenzaIcon : modeSymbol
                     customLabelGlowSource: modeLabel
                     // KILL swaps between differently sized Unicode faces.
@@ -12493,7 +12493,9 @@ AppControlPanel {
                                 objectName: index === appControlWindow.filesModeIndex ? "appControlCredenzaModeIcon" : ""
                                 anchors.fill: parent
                                 visible: index === appControlWindow.filesModeIndex
-                                pressed: modeButton.isPressed
+                                tone: modeButton.isPressed ? "pressed"
+                                      : modeButton.isSelected ? "selected"
+                                      : modeButton.isHovered || modeButton.isRailCursor ? "hover" : "idle"
                             }
 
                             Loader {
@@ -12720,6 +12722,8 @@ AppControlPanel {
                         appControlWindow.selectedModeIndex
                         !== appControlWindow.appsModeIndex
                         && appControlWindow.selectedModeIndex
+                        !== appControlWindow.filesModeIndex
+                        && appControlWindow.selectedModeIndex
                         !== appControlWindow.runModeIndex
                         && appControlWindow.selectedModeIndex
                         !== appControlWindow.favoritesModeIndex
@@ -12770,10 +12774,13 @@ AppControlPanel {
                 // give the decorative stars and edge dashes a stronger cyan halo.
                 Row {
                     id: appsSelectorTitle
+                    objectName: "appControlSelectorOrnateTitle"
 
                     visible:
                         appControlWindow.selectedModeIndex
                         === appControlWindow.appsModeIndex
+                        || appControlWindow.selectedModeIndex
+                           === appControlWindow.filesModeIndex
                         || appControlWindow.selectedModeIndex
                            === appControlWindow.runModeIndex
                         || appControlWindow.selectedModeIndex
@@ -12792,6 +12799,7 @@ AppControlPanel {
 
                         GohuText {
                             id: appsTitleLeftDecor
+                            objectName: "appControlSelectorLeftOrnament"
 
                             anchors.centerIn: parent
 
@@ -12830,6 +12838,7 @@ AppControlPanel {
 
                         GohuText {
                             id: appsTitleWords
+                            objectName: "appControlSelectorOrnateWords"
 
                             anchors.centerIn: parent
                             anchors.verticalCenterOffset:
@@ -12844,6 +12853,9 @@ AppControlPanel {
                                 appControlWindow.selectedModeIndex
                                 === appControlWindow.runModeIndex
                                 ? "Run Command, Run!"
+                                : appControlWindow.selectedModeIndex
+                                  === appControlWindow.filesModeIndex
+                                ? "CREDENZA"
                                 : appControlWindow.selectedModeIndex
                                   === appControlWindow.favoritesModeIndex
                                 ? "All Your Favorites!"
@@ -12894,6 +12906,7 @@ AppControlPanel {
 
                         GohuText {
                             id: appsTitleRightDecor
+                            objectName: "appControlSelectorRightOrnament"
 
                             anchors.centerIn: parent
 
@@ -18590,6 +18603,7 @@ AppControlPanel {
 
                     GohuText {
                         id: applicationControlTitle
+                        objectName: "appControlDetailModeHeading"
 
                         anchors.centerIn: parent
 
@@ -18599,7 +18613,7 @@ AppControlPanel {
                             ? "COMMAND CONTROL"
                             : appControlWindow.selectedControlModeIndex()
                               === appControlWindow.filesModeIndex
-                            ? "FILE CONTROL"
+                            ? "SHELF CONTROL"
                             : appControlWindow.selectedControlModeIndex()
                               === appControlWindow.remoteModeIndex
                             ? "REMOTE CONTROL"
@@ -18704,6 +18718,7 @@ AppControlPanel {
                         }
 
                         AppControlCredenzaIcon {
+                            objectName: "appControlCredenzaHeaderIconLeft"
                             anchors.fill: parent
                             visible: appControlWindow.selectedControlModeIndex() === appControlWindow.filesModeIndex
                         }
@@ -18798,6 +18813,7 @@ AppControlPanel {
                         }
 
                         AppControlCredenzaIcon {
+                            objectName: "appControlCredenzaHeaderIconRight"
                             anchors.fill: parent
                             visible: appControlWindow.selectedControlModeIndex() === appControlWindow.filesModeIndex
                         }

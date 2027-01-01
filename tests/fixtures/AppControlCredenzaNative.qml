@@ -52,14 +52,19 @@ ShellRoot {
             if(h.phase===0) {
                 const button=h.get("appControlCredenzaModeButton"),caption=h.get("appControlCredenzaModeCaption"),icon=h.get("appControlCredenzaModeIcon")
                 if(!button||!caption||!icon||icon.status!==Image.Ready)return
-                if(!h.require(app.modes[app.filesModeIndex].name==="FILES"&&caption.text==="CREDENZA","actual visible caption and stable internal mode"))return
+                if(!h.require(app.modes[app.filesModeIndex].name==="FILES"&&caption.text==="CREDENZA"&&icon.tone!=="selected","actual visible caption and stable internal mode"))return
                 if(!h.require(h.click(button,button.width/2,button.height/2),"actual mode rail click"))return
                 h.phase++;return
             }
             if(h.phase===1) {
-                const header=h.get("appControlSelectorModeHeader")
-                if(!header||app.selectedModeIndex!==app.filesModeIndex)return
-                if(!h.require(header.text==="CREDENZA"&&app.chassisSizeTick===h.sizeTicks[h.sizeIndex],"actual title and chassis size"))return
+                const header=h.get("appControlSelectorOrnateWords"),detail=h.get("appControlDetailModeHeading"),
+                      ornament=h.get("appControlSelectorOrnateTitle"),leftDecor=h.get("appControlSelectorLeftOrnament"),rightDecor=h.get("appControlSelectorRightOrnament"),
+                      left=h.get("appControlCredenzaHeaderIconLeft"),right=h.get("appControlCredenzaHeaderIconRight"),
+                      modeIcon=h.get("appControlCredenzaModeIcon")
+                if(!header||!detail||!ornament||!leftDecor||!rightDecor||!left||!right||!modeIcon||app.selectedModeIndex!==app.filesModeIndex||left.status!==Image.Ready||right.status!==Image.Ready||modeIcon.status!==Image.Ready)return
+                if(!h.require(header.text==="CREDENZA"&&detail.text==="SHELF CONTROL"&&leftDecor.text.includes("⋆")&&rightDecor.text.includes("⋆")&&ornament.width<=ornament.parent.width&&modeIcon.tone==="selected"
+                           &&left.tone==="selected"&&right.tone==="selected"&&String(left.source)===String(right.source)
+                           &&app.chassisSizeTick===h.sizeTicks[h.sizeIndex],"actual title, starred rail/detail identity and chassis size"))return
                 const g=h.geometry()
                 if(!g)return
                 if(!h.require(h.click(g.search,g.search.width-3,g.search.height/2)&&app.fileViewMode===app.fileViewSearch,

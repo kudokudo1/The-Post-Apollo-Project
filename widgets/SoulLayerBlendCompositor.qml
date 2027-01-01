@@ -43,6 +43,7 @@ Item{
     property int pixelWidth:0
     property int pixelHeight:0
     property int waitCount:0
+    property var pendingTransition:null
     onSignatureChanged:schedule()
     onSourceScopeChanged:retireScope()
     onSourcesReadyChanged:if(sourcesReady&&!ready)schedule()
@@ -53,15 +54,15 @@ Item{
         const slots=frames.slice();slots[stagingIndex]=null;stagingIndex=-1;frames=slots;
     }
     function retireScope(){
-        revision++;deadline.stop();releaseCapture();busy=false;runningRevision=-1;
+        revision++;transitionTimer.stop();pendingTransition=null;deadline.stop();releaseCapture();busy=false;runningRevision=-1;
         queue=[];accumulator=null;rawSource=null;groupStack=[];runningProjection=null;frames=[null,null];
         frontIndex=0;stagingIndex=-1;outputRevision=-1;ready=false;error="";waitCount=0;
         startTimer.restart();
     }
     function schedule(){revision++;discardStaging();ready=false;error="";waitCount=0;if(!busy)startTimer.restart();}
     function releaseCapture(){if(capture){scratch.unloadImage(capture.url);capture=null;}}
-    function fail(message){deadline.stop();releaseCapture();discardStaging();busy=false;ready=false;error=message;accumulator=null;rawSource=null;groupStack=[];queue=[];}
-    function abandon(){deadline.stop();releaseCapture();busy=false;accumulator=null;rawSource=null;groupStack=[];queue=[];startTimer.restart();}
+    function fail(message){transitionTimer.stop();pendingTransition=null;deadline.stop();releaseCapture();discardStaging();busy=false;ready=false;error=message;accumulator=null;rawSource=null;groupStack=[];queue=[];}
+    function abandon(){transitionTimer.stop();pendingTransition=null;deadline.stop();releaseCapture();busy=false;accumulator=null;rawSource=null;groupStack=[];queue=[];startTimer.restart();}
     function start(){
         if(busy||width<=0||height<=0)return;
         if(!sourcesReady){if(++waitCount<80)startTimer.restart();else fail("BLEND SOURCE NOT READY");return;}
@@ -99,6 +100,13 @@ Item{
             if(scratch.isImageLoaded(result.url))scratch.requestPaint();
         },Qt.size(pixelWidth,pixelHeight)))fail("BLEND CAPTURE REFUSED");
     }
+    // Keep deferred canvas transitions owned by the compositor lifetime.
+    // A detached Qt.callLater closure can outlive a Loader's old instance.
+    function deferTransition(callback){pendingTransition=callback;transitionTimer.restart();}
+    Timer{id:transitionTimer;interval:0;onTriggered:{
+        const callback=root.pendingTransition;root.pendingTransition=null;
+        if(callback)callback();
+    }}
     Timer{id:startTimer;interval:35;onTriggered:root.start()}
     Timer{id:deadline;interval:3000;onTriggered:root.fail("BLEND CAPTURE TIMEOUT")}
     Canvas{
@@ -115,14 +123,14 @@ Item{
             const token=root.runningRevision;
             if(current&&root.capturePhase==="adjustment-mask"){
                 const ok=Adjustment.apply(root.accumulator,current.recipe,current.opacity,src);
-                Qt.callLater(()=>{if(!root.busy||token!==root.runningRevision)return;if(token!==root.revision){root.abandon();return;}if(!ok){root.fail("ADJUSTMENT MASK SAMPLE INVALID");return;}root.deadlineStop();root.releaseCapture();root.index++;root.nextSource();});return;
+                root.deferTransition(()=>{if(!root.busy||token!==root.runningRevision)return;if(token!==root.revision){root.abandon();return;}if(!ok){root.fail("ADJUSTMENT MASK SAMPLE INVALID");return;}root.deadlineStop();root.releaseCapture();root.index++;root.nextSource();});return;
             }
-            if(current&&root.capturePhase==="artwork"&&current.maskItem){root.rawSource=src;Qt.callLater(()=>{if(!root.busy||token!==root.runningRevision)return;if(token!==root.revision){root.abandon();return;}root.deadlineStop();root.releaseCapture();root.captureItem(current.maskItem,"mask",token);});return;}
-            if(root.capturePhase==="mask"){if(!Blend.applyMask(root.rawSource,src)){Qt.callLater(()=>{if(root.busy&&token===root.runningRevision)root.fail("LAYER MASK SAMPLE INVALID");});return;}src=root.rawSource;root.rawSource=null;}
+            if(current&&root.capturePhase==="artwork"&&current.maskItem){root.rawSource=src;root.deferTransition(()=>{if(!root.busy||token!==root.runningRevision)return;if(token!==root.revision){root.abandon();return;}root.deadlineStop();root.releaseCapture();root.captureItem(current.maskItem,"mask",token);});return;}
+            if(root.capturePhase==="mask"){if(!Blend.applyMask(root.rawSource,src)){root.deferTransition(()=>{if(root.busy&&token===root.runningRevision)root.fail("LAYER MASK SAMPLE INVALID");});return;}src=root.rawSource;root.rawSource=null;}
             if(!current||!(current.clipped?Blend.clipCompose(root.accumulator,src,current.mode,current.opacity):Blend.compose(root.accumulator,src,current.mode,current.opacity))){
-                Qt.callLater(()=>{if(root.busy&&token===root.runningRevision){if(token===root.revision)root.fail("BLEND SAMPLE INVALID");else root.abandon();}});return;
+                root.deferTransition(()=>{if(root.busy&&token===root.runningRevision){if(token===root.revision)root.fail("BLEND SAMPLE INVALID");else root.abandon();}});return;
             }
-            Qt.callLater(()=>{
+            root.deferTransition(()=>{
                 if(!root.busy||token!==root.runningRevision)return;
                 if(token!==root.revision){root.abandon();return;}
                 root.deadlineStop();root.releaseCapture();root.index++;root.nextSource();

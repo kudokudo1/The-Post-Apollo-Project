@@ -11,6 +11,10 @@ Scope {
     property string filter: ""
     property string selection: ""
     property var results: ({})
+    property var countResults: ({})
+    readonly property bool contentsActive: active && mode==="contents"
+    readonly property bool manualActive: active && mode!=="contents"
+    property var pendingManual: null
     property string notice: ""
     property bool active: false
     property string mode: ""
@@ -46,15 +50,36 @@ Scope {
         if (probe.running) probe.running=false;
         else job=null;
     }
-    onContextChanged: {abandon();results=({});}
-    onFilterChanged: if (active) abandon("MEASUREMENT CANCELED / FILTER CHANGED")
-    onSelectionChanged: if (active && (mode==="selected" || mode==="auto")) abandon("MEASUREMENT CANCELED / SELECTION CHANGED")
+    onContextChanged: {pendingManual=null;abandon();results=({});countResults=({});}
+    onFilterChanged: {pendingManual=null;if (active) abandon(contentsActive?notice:"MEASUREMENT CANCELED / FILTER CHANGED");}
+    onSelectionChanged: {
+        if(pendingManual&&!pendingManual.batch)pendingManual=null;
+        if (active && (mode==="selected" || mode==="auto")) abandon("MEASUREMENT CANCELED / SELECTION CHANGED");
+    }
+    onReadyChanged: if(ready && pendingManual) Qt.callLater(meter.drainPendingManual)
+    function drainPendingManual() {
+        if(!ready||!pendingManual)return;
+        const request=pendingManual;
+        pendingManual=null;
+        if(request.context===context)start(request.rows,request.parent,request.identity,request.batch,null,!request.batch);
+    }
+    function requestManual(rows,parent,parentIdentity,batch) {
+        if(ready)return start(rows,parent,parentIdentity,batch,null,!batch);
+        if(!contentsActive||!Sizes.ids(parentIdentity))return false;
+        pendingManual={rows:rows.slice(),parent,identity:parentIdentity.slice(),batch,context};
+        abandon(notice);
+        return true;
+    }
+    function startContents(rows,parent,parentIdentity) {
+        if(pendingManual)return false;
+        return start(rows,parent,parentIdentity,true,null,false,true);
+    }
 
-    function start(rows,parent,parentIdentity,batch,automatic=null,deep=false) {
+    function start(rows,parent,parentIdentity,batch,automatic=null,deep=false,immediate=false) {
         if (!ready || !Sizes.ids(parentIdentity)) return false;
         let candidates=rows.map(row=>Sizes.destination(row,parent)).filter(item=>!!item);
         if (!candidates.length) return false;
-        if (batch) {
+        if (batch && !immediate) {
             // Repeated deliberate presses continue with untouched folders
             // instead of measuring the same capped first page each time.
             const untouched=candidates.filter(item=>!results[Sizes.key(item)]);
@@ -62,16 +87,16 @@ Scope {
         }
         generation++;
         directory={parent,identity:parentIdentity.slice(),context};
-        mode=automatic ? "auto" : batch ? "batch" : "selected";
-        queue=candidates.slice(0,batch ? Sizes.maxFolders : 1);
-        total=candidates.length;
+        mode=immediate ? "contents" : automatic ? "auto" : batch ? "batch" : "selected";
+        queue=candidates.slice(0,immediate ? Sizes.maxCountFolders : batch ? Sizes.maxFolders : 1);
+        total=immediate ? queue.length : candidates.length;
         attempted=0; unknown=0;
-        leftEntries=automatic ? Math.min(Sizes.maxBatchEntries,automatic.entries) : deep&&!batch ? 20000 : Sizes.maxBatchEntries;
-        const duration=automatic ? Math.min(Sizes.maxBatchMs,automatic.ms) : Sizes.maxBatchMs;
+        leftEntries=immediate ? Sizes.maxCountBatchEntries : automatic ? Math.min(Sizes.maxBatchEntries,automatic.entries) : deep&&!batch ? 20000 : Sizes.maxBatchEntries;
+        const duration=immediate ? Sizes.maxCountBatchMs : automatic ? Math.min(Sizes.maxBatchMs,automatic.ms) : Sizes.maxBatchMs;
         if(automatic){automaticStartEntries=leftEntries;automaticStartedAt=Date.now();automaticStartMs=duration;}
         endAt=Date.now()+duration;
         active=true;
-        notice="MEASURING 0 / "+total;
+        if(!immediate)notice="MEASURING 0 / "+total;
         wallLimit.interval=duration;
         wallLimit.restart();
         runNext();
@@ -83,7 +108,7 @@ Scope {
         active=false;
         queue=[];
         const readyCount=attempted-unknown;
-        notice=readyCount+" MEASURED"+(attempted<total || unknown
+        if(mode!=="contents")notice=readyCount+" MEASURED"+(attempted<total || unknown
             ? " / "+(total-readyCount)+" NOT FULLY MEASURED" : "")
             +(limited ? " / LIMIT REACHED" : "");
     }
@@ -96,42 +121,56 @@ Scope {
         }
         const item=queue[0];
         queue=queue.slice(1);
-        const entries=Math.min(mode==="selected" ? leftEntries : Sizes.maxFolderEntries,leftEntries);
-        job={item,generation,entries};
-        probe.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/credenza_folder_size.py"),
-            "--parent="+directory.parent,"--parent-dev="+directory.identity[0],"--parent-ino="+directory.identity[1],
+        const immediate=mode==="contents";
+        const entries=Math.min(immediate ? Sizes.maxCountFolderEntries : mode==="selected" ? leftEntries : Sizes.maxFolderEntries,leftEntries);
+        job={item,generation,entries,immediate};
+        const command=immediate ? ["/usr/bin/nice","-n","10","/usr/bin/python3","-B",Quickshell.shellPath("scripts/credenza_folder_contents.py")]
+            : ["/usr/bin/python3","-B",Quickshell.shellPath("scripts/credenza_folder_size.py")];
+        probe.exec(command.concat(["--parent="+directory.parent,"--parent-dev="+directory.identity[0],"--parent-ino="+directory.identity[1],
             "--name="+item.name,"--dev="+item.identity[0],"--ino="+item.identity[1],"--ctime-ns="+item.revision,
-            "--max-entries="+entries,"--max-ms="+Math.max(1,Math.min(Sizes.maxFolderMs,remaining))]);
+            "--max-entries="+entries,"--max-ms="+Math.max(1,Math.min(immediate?Sizes.maxCountFolderMs:Sizes.maxFolderMs,remaining))]));
     }
     Timer {
         id:wallLimit
         interval:Sizes.maxBatchMs
         onTriggered: {
             if (!meter.active) return;
+            // The running immediate row has an honest unavailable outcome;
+            // queued but unstarted rows stay eligible in the next visible batch.
+            if(meter.contentsActive&&meter.job)
+                meter.countResults=Sizes.rememberCount(meter.countResults,Sizes.key(meter.job.item),{state:"error"});
             meter.generation++;
             meter.finish(true);
             if (probe.running) probe.running=false;
             else meter.job=null;
         }
     }
+    function complete(exact,output) {
+        if(!exact||job!==exact)return;
+        job=null;
+        if (!active || exact.generation!==generation || directory.context!==context) return;
+        let result=null;
+        try {
+            const packet=JSON.parse(output);
+            result=exact.immediate?Sizes.counted(packet,exact.item,exact.entries):Sizes.measured(packet,exact.item,exact.entries);
+        } catch (_) {}
+        leftEntries-=result ? result.entries : exact.entries;
+        const k=Sizes.key(exact.item);
+        if(exact.immediate)countResults=Sizes.rememberCount(countResults,k,result??{state:"error"});
+        else results=Object.assign({},results,{[k]:result??{state:"error"}});
+        attempted++;
+        if(result?.state!=="ready")unknown++;
+        if(!exact.immediate)notice="MEASURING "+attempted+" / "+total;
+        Qt.callLater(meter.runNext);
+    }
     Process {
         id:probe
         stdout:StdioCollector {id:readback}
         onExited: {
             const exact=meter.job;
-            meter.job=null;
-            if (!exact || !meter.active || exact.generation!==meter.generation
-                    || meter.directory.context!==meter.context) return;
-            let result=null;
-            try { result=Sizes.measured(JSON.parse(readback.text),exact.item,exact.entries); } catch (_) {}
-            // A failed/malformed worker does not get to refund its entry budget.
-            meter.leftEntries-=result ? result.entries : exact.entries;
-            const k=Sizes.key(exact.item);
-            meter.results=Object.assign({},meter.results,{[k]:result ?? {state:"error"}});
-            meter.attempted++;
-            if (result?.state!=="ready") meter.unknown++;
-            meter.notice="MEASURING "+meter.attempted+" / "+meter.total;
-            Qt.callLater(meter.runNext);
+            // Collect the complete stdout after process retirement; keep the
+            // job occupied until this receipt is settled.
+            Qt.callLater(()=>meter.complete(exact,readback.text));
         }
     }
 }

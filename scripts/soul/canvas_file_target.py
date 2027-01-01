@@ -8,7 +8,7 @@ import ctypes
 from decimal import Decimal, InvalidOperation
 
 LIMIT = 128 * 1024 * 1024
-FORMATS = {'.png':'png','.jpg':'jpeg','.jpeg':'jpeg','.webp':'webp','.svg':'svg','.gif':'gif'}
+FORMATS = {'.png':'png','.jpg':'jpeg','.jpeg':'jpeg','.webp':'webp','.svg':'svg','.gif':'gif','.tiff':'tiff','.tif':'tiff'}
 
 class Invalid(ValueError):
     pass

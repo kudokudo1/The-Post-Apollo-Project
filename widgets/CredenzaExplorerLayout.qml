@@ -274,7 +274,7 @@ FocusScope {
         && selectedEntry.path.startsWith("/") && selectedEntry.permissions.length >= 10
         && !/[xst]/.test(selectedEntry.permissions[3]+selectedEntry.permissions[6]+selectedEntry.permissions[9])
         && !/\.desktop$/i.test(selectedEntry.name)
-        && (!soulImagePicker || /\.(png|jpe?g|webp|gif|svg)$/i.test(selectedEntry.name))
+        && (!soulImagePicker || /\.(png|jpe?g|webp|gif|svg|tiff?)$/i.test(selectedEntry.name))
     readonly property string browseStatus: pendingMediaPlace
         ? "NEXT LOCATION // " + (mediaPlaces.find(place=>place.path===pendingMediaPlace)?.name ?? "")
         : scanning ? "READING LOCATION"

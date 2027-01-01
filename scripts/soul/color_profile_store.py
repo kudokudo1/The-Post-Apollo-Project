@@ -80,7 +80,10 @@ def verify_working(assets,value):
     return raw,path
 
 def admit(assets,uri,intent,digest):
-    raw=load_icc(uri);q=proof_ref(raw,intent)
+    return admit_proof_bytes(assets,load_icc(uri),intent,digest)
+
+def admit_proof_bytes(assets,raw,intent,digest):
+    q=proof_ref(raw,intent)
     require(q["digest"]==digest,"ICC CHANGED // RESELECT PROFILE")
     write(assets,raw,digest)
     return q,verify(assets,q)

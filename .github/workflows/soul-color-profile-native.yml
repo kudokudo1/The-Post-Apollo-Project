@@ -20,6 +20,10 @@ on:
       - 'widgets/SoulCanvasExport.qml'
       - 'widgets/SoulExportScopePolicy.js'
       - 'scripts/soul/canvas_export.py'
+      - 'scripts/soul/canvas_file_target.py'
+      - 'widgets/SoulCanvasExportDialog.qml'
+      - 'widgets/CredenzaSoulSavePolicy.js'
+      - 'tests/components/*soul_output_*'
       - 'tests/components/*soul_working_rgb*'
       - 'tests/fixtures/SoulWorkingProfileNative.qml'
       - 'widgets/SoulArtboardViewport.qml'
@@ -81,3 +85,5 @@ jobs:
           cp tests/fixtures/SoulWorkingProfileNative.qml "$fixture"
           QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl timeout 25s qs --no-color -p "$fixture"
           python3 -B tests/components/test_soul_working_rgb.py
+          python3 -B tests/components/test_soul_output_icc.py
+          QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib64/qt6/bin/qmltestrunner -import "$p/imports" -input tests/components/tst_soul_output_export.qml

@@ -19,24 +19,31 @@ Item{
     property string notice:""
     // Session-owned file receipts only. Never trust a pathname from an archived document.
     property var fileTargets:({})
+    property var fileTargetColors:({})
     function fileTarget(id=doc.selectedId){return fileTargets[id]??null;}
-    function bindFileTarget(id,target){
-        if(!doc.board(id)||!target||typeof target.path!=="string"||!target.path.startsWith("/")||!["png","jpeg","webp","svg","gif"].includes(target.format)||!["paper","guide","alpha"].includes(target.background)||!Array.isArray(target.file)||!Array.isArray(target.parent)||!(/^[a-f0-9]{64}$/).test(target.sha256))return false;
+    function bindFileTarget(id,target,colors=null){
+        if(!doc.board(id)||!target||typeof target.path!=="string"||!target.path.startsWith("/")||!["png","jpeg","webp","svg","gif","tiff"].includes(target.format)||!["paper","guide","alpha"].includes(target.background)||!Array.isArray(target.file)||!Array.isArray(target.parent)||!(/^[a-f0-9]{64}$/).test(target.sha256))return false;
         // A second open board must not acquire the same local path silently.
         for(const other of Object.keys(fileTargets))if(other!==id&&doc.openBoardIds.includes(other)&&fileTargets[other].path===target.path)return false;
-        const next=Object.assign({},fileTargets);for(const other of Object.keys(next))if(other!==id&&next[other].path===target.path)delete next[other];next[id]=target;fileTargets=next;return true;
+        if(colors&&colors.output&&!doc.validProofProfile(colors.output)||colors&&colors.embed!==null&&typeof colors.embed!=="boolean")return false;
+        const next=Object.assign({},fileTargets),colorNext=Object.assign({},fileTargetColors);
+        for(const other of Object.keys(next))if(other!==id&&next[other].path===target.path){delete next[other];delete colorNext[other];}
+        next[id]=target;fileTargets=next;colorNext[id]=colors?JSON.parse(JSON.stringify(colors)):null;fileTargetColors=colorNext;return true;
     }
-    function saveKnown(view){const target=fileTarget();return target?start(target.format,target.background,view,false,target):false;}
+    function saveKnown(view){const target=fileTarget(),colors=fileTargetColors[doc.selectedId];return target?start(target.format,target.background,view,false,target,colors?.output??null,colors?.embed??null):false;}
     function startApplication(background,view=null){return start("png",background,view,true);}
-    function start(format,background,view=null,application=false,target=null){
-        if((application&&(format!=="png"||background==="guide"))||busy||worker.running||!["png","jpeg","webp","svg","gif"].includes(format)||!["paper","guide","alpha"].includes(background)||
+    function start(format,background,view=null,application=false,target=null,output=null,embed=null){
+        if((application&&(format!=="png"||background==="guide"))||busy||worker.running||!["png","jpeg","webp","svg","gif","tiff"].includes(format)||!["paper","guide","alpha"].includes(background)||
             ["jpeg","gif"].includes(format)&&background==="alpha")return false;
         const b=doc.selectedBoard,w=doc.boardWidth(b),h=doc.boardHeight(b);
         if(!b||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>8192||h>8192||w*h>16777216){
             notice="EXPORT LIMITED TO 16M PIXELS // MAX SIDE 8192";return false;
         }
+        if(output&&(!doc.validProofProfile(output)||application||!target&&JSON.stringify(output)!==JSON.stringify(b.proofProfile??null))){notice="SAVED OUTPUT ICC REQUIRED";return false;}
+        if(output&&(format==="gif"||output.space==="CMYK"&&(!["jpeg","tiff"].includes(format)||background!=="paper"))){notice=output.space==="CMYK"?"CMYK OUTPUT // OPAQUE JPEG OR TIFF":"GIF DOES NOT SUPPORT OUTPUT ICC";return false;}
+        if(embed!==null&&typeof embed!=="boolean")return false;
         let guide=null;
-        if(background==="guide"&&b.workingProfile){notice="WORKING ICC // CHOOSE PAPER OR TRANSPARENCY";return false;}
+        if(background==="guide"&&(b.workingProfile||output)){notice="ICC EXPORT // CHOOSE PAPER OR TRANSPARENCY";return false;}
         if(background==="guide"){
             const mode=b.skyGuide??null,astro=mode&&["fixed","live"].includes(mode.mode);
             if(astro&&(!view||view.guideReceiptKey!==(view.guideExpectedKey??JSON.stringify(mode))||!view.guideSampledUtc)){
@@ -47,6 +54,8 @@ Item{
         request={application:application,board:JSON.parse(JSON.stringify(b)),layers:JSON.parse(JSON.stringify(doc.layerList(b))),guide:guide,
             header:{format:format,width:w,height:h,dpi:b.metadata?.dpi??96,paper:background==="paper"?(b.metadata?.paperColor??"#ffffff"):background==="guide"?String(Colors.black):null,name:doc.label(b.id),background:background,target:target}};
         if(b.workingProfile)request.header.workingProfile=JSON.parse(JSON.stringify(b.workingProfile));
+        if(output)request.header.outputProfile=JSON.parse(JSON.stringify(output));
+        if(embed!==null)request.header.embedIcc=embed;
         choosing=false;committing=false;stopReason="";
         // The actual artwork snapshot is already detached from the live
         // canvas. First-party destination choice happens before capture or
@@ -110,10 +119,10 @@ Item{
         stdout:StdioCollector{id:reply}
         onExited:code=>{
             if(!root.request)return;
-            const application=root.request.application,boardId=root.request.board.id;capture.retire();root.request=null;root.choosing=false;root.committing=false;
+            const application=root.request.application,boardId=root.request.board.id,colors={output:root.request.header.outputProfile??null,embed:root.request.header.embedIcc??null};capture.retire();root.request=null;root.choosing=false;root.committing=false;
             if(root.stopReason){root.notice=root.stopReason;root.stopReason="";return;}
             let r=null;try{r=JSON.parse(reply.text);}catch(error){}
-            if(code===0&&r?.ok&&!application&&!root.bindFileTarget(boardId,r.fileTarget)){root.notice="FILE SAVED // OPEN BOARD ASSOCIATION NOT CHANGED";return;}
+            if(code===0&&r?.ok&&!application&&!root.bindFileTarget(boardId,r.fileTarget,colors)){root.notice="FILE SAVED // OPEN BOARD ASSOCIATION NOT CHANGED";return;}
             root.notice=code===0&&r?.ok?(application?"APP OPEN REQUESTED // ":"SAVED FILE // ")+r.name+" // "+(r.pages?String(r.pages)+" PAGES":r.width+" × "+r.height):r?.reason??"EXPORT OUTCOME UNKNOWN";
         }
     }

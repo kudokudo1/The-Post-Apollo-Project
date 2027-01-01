@@ -57,21 +57,24 @@ ShellRoot {
         return Qt.colorEqual(action.idleSourceColor,ink)&&Qt.colorEqual(action.idleBorderColor,ink)
             &&Qt.colorEqual(action.idleSoftGlowColor,ink);
     }
+    function launchCaption(){return h.find(h.get("appControlLaunchKey"),"openActionRenderedCaption");}
+    function launchKey(){return h.find(h.get("appControlLaunchKey"),"openKeyArtwork");}
     function verify(route){
-        const row=get("appControlAppSourceLabel"),detail=get("appControlDetailAppIcon"),icon=get("appControlSelectorAppIcon"),action=get("appControlLaunchAction"),caption=get("appControlApolloCaption"),star=get("appControlApolloLaunchStar"),suffix=get("appControlApolloLaunchText");
-        if(!row||!detail||!icon||!action||!caption||!star||!suffix||detail.status!==Image.Ready||icon.status!==Image.Ready||star.status!==Image.Ready)return false;
+        const row=get("appControlAppSourceLabel"),detail=get("appControlDetailAppIcon"),icon=get("appControlSelectorAppIcon"),action=get("appControlLaunchAction"),caption=launchCaption(),art=launchKey();
+        if(!row||!detail||!icon||!action||!caption||!art||detail.status!==Image.Ready||icon.status!==Image.Ready||art.status!==Image.Ready)return false;
         const detailWanted=app.appRouteIconSource(app.selectedResult(),52);
         const rowWanted=app.appRouteIconSource(app.selectedResult(),22);
         const expected=route==="settings"?"settings-board":route==="credenza"?"shelf-s47":"camera-glyph";
         const humanName=route==="settings"?"Apollo Console // Settings":route==="camera"?"Camera // Snapshot":route==="zoom"?"Camera // Zoom":"Credenza";
         const display=get("appControlDetailAppName");if(!display)return false;
-        return check(app.apolloLaunchRoute(app.selectedResult())===route&&badgeSemantic(row,"APOLLO",Colors.orange,Colors.magenta)&&action.targetIsApollo&&idleActionSemantic(action,Colors.orange)&&suffix.text.includes("APOLLO")
-            &&suffix.text.includes("๋࣭⭑")&&caption.children.some(c=>c.text==="⌯")
+        // Delegate updates can reach ready status before their exact source refresh.
+        if(String(detail.source)!==detailWanted||String(icon.source)!==rowWanted||display.text!==humanName)return false;
+        return check(app.apolloLaunchRoute(app.selectedResult())===route&&badgeSemantic(row,"APOLLO",Colors.orange,Colors.magenta)&&action.targetIsApollo&&idleActionSemantic(action,Colors.orange)&&caption.text==="APOLLO"
+            &&String(art.source).endsWith("/assets/icons/open-key-horizontal.svg")
             &&String(detail.source)===detailWanted&&String(icon.source)===rowWanted
             &&detailWanted.includes(expected)&&rowWanted.includes(expected+(route==="credenza"?"":"-compact"))
-            &&app.resultDisplayName(app.selectedResult(),app.appsModeIndex)===humanName&&display.text===humanName
-            &&String(star.source)===app.apolloStarSource(get("appControlLaunchPlainCaption",false).color)
-            &&!get("appControlLaunchPlainCaption"),"route-specific shared artwork, caption and unchanged surrounding decoration");
+            &&app.resultDisplayName(app.selectedResult(),app.appsModeIndex)===humanName&&display.text===humanName,
+            "route-specific artwork, shared Open key, unchanged exact identity");
     }
     function capture(i,name,next){waiting=true;i.grabToImage(img=>{if(!check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png"),"capture"))return;waiting=false;step=next;});}
     Timer{interval:230;repeat:true;running:true;onTriggered:{
@@ -81,12 +84,12 @@ ShellRoot {
         if(step===2){h.capture(h.get("appControlSelectorAppIcon"),"settings-selector-board",3);return;}
         if(step===3){app.appLaunchMode=app.appLaunchToolbox;step++;return;}
         if(step===4){
-            const row=h.get("appControlAppSourceLabel"),action=h.get("appControlLaunchAction"),plain=h.get("appControlLaunchPlainCaption");
+            const row=h.get("appControlAppSourceLabel"),action=h.get("appControlLaunchAction"),plain=h.launchCaption();
             if(!row||!action||!plain)return;
             if(!h.check(!app.apolloLaunchRoute(app.selectedResult())&&!action.targetIsApollo&&badgeSemantic(row,"NORMAL",Colors.cyan,Colors.cyan)&&idleActionSemantic(action,Colors.cyan)&&plain.text.includes("LAUNCH"),"explicit alternate execution keeps original presentation"))return;
             app.appLaunchMode=app.appLaunchNormal;step++;return;
         }
-        if(step===5){if(!h.verify("settings"))return;h.capture(h.get("appControlApolloLaunchStar"),"apollo-launch-star",6);return;}
+        if(step===5){if(!h.verify("settings"))return;h.capture(h.launchKey(),"appcontrol-open-key",6);return;}
         if(step===6){if(!h.check(h.click(h.get("appControlLaunchAction"))&&h.settingsRequests===1&&app.menuOpen,"refused owner never falls through"))return;h.acceptSettings=true;step++;return;}
         if(step===7){if(!h.check(h.click(h.get("appControlLaunchAction"))&&h.settingsRequests===2&&!app.menuOpen,"actual Settings redirect"))return;app.menuOpen=true;step++;return;}
         if(step===8){if(h.search("PA Apollo Camera"))step++;return;}
@@ -95,30 +98,34 @@ ShellRoot {
         if(step===91){if(!h.check(h.click(h.get("appControlLaunchAction"))&&h.cameraRequests===1&&!app.menuOpen,"actual Camera redirect"))return;app.menuOpen=true;step=10;return;}
         if(step===10){if(h.search("CAMERA // ZOOM"))step++;return;}
         if(step===11){if(!h.selected("us.zoom.zoom")||!h.verify("zoom"))return;
-            cameraRegistration.displayName="OPTICS";
-            if(!h.check(app.appRouteDisplayName(app.selectedResult(),"") === "OPTICS // Zoom","live owner rename changes composed alias"))return;
-            cameraRegistration.displayName="CAMERA";
-            if(!h.check(h.click(h.get("appControlLaunchAction"))&&h.zoomRequests===1&&!app.menuOpen,"actual Zoom bridge"))return;app.menuOpen=true;step++;return;}
+            const exactZoom = app.selectedResult();
+            cameraRegistration.displayName="OPTICS"; cameraRegistration.canonicalHumanName="OPTICS";
+            // The query can remove the renamed row; retain its actual identity for the assertion.
+            if(!h.check(app.appRouteDisplayName(exactZoom,"") === "OPTICS // Zoom","live exact owner rename changes alias"))return;
+            cameraRegistration.displayName="CAMERA"; cameraRegistration.canonicalHumanName="Camera";step=111;return;}
+        if(step===111){
+            if(!h.selected("us.zoom.zoom"))return;
+            if(!h.check(h.click(h.get("appControlLaunchAction"))&&h.zoomRequests===1&&!app.menuOpen,"actual Zoom bridge"))return;app.menuOpen=true;step=12;return;}
         if(step===12){if(h.search("PA External Camera"))step++;return;}
         if(step===13){
             if(!h.selected("org.example.externalcamera"))return;
-            const row=h.get("appControlAppSourceLabel"),detail=h.get("appControlDetailAppIcon"),action=h.get("appControlLaunchAction"),plain=h.get("appControlLaunchPlainCaption");
+            const row=h.get("appControlAppSourceLabel"),detail=h.get("appControlDetailAppIcon"),action=h.get("appControlLaunchAction"),plain=h.launchCaption();
             if(!row||!detail||!action||!plain||detail.status!==Image.Ready)return;
-            if(!h.check(!app.apolloLaunchRoute(app.selectedResult())&&badgeSemantic(row,"FLATPAK",Colors.magenta,Colors.magenta)&&action.targetIsFlatpak&&!action.targetIsApollo&&idleActionSemantic(action,Colors.magenta)&&plain.text.includes("✉︎")&&plain.text.includes("FLATPAK")&&String(detail.source)!==app.apolloStarSource(Colors.white),"unrelated Flatpak retains envelope and app icon"))return;
+            if(!h.check(!app.apolloLaunchRoute(app.selectedResult())&&badgeSemantic(row,"FLATPAK",Colors.magenta,Colors.magenta)&&action.targetIsFlatpak&&!action.targetIsApollo&&idleActionSemantic(action,Colors.magenta)&&plain.text==="FLATPAK"&&String(h.launchKey().source).endsWith("/assets/icons/open-key-horizontal.svg"),"unrelated Flatpak uses shared key and retains own app icon"))return;
             h.capture(detail,"ordinary-detail-icon",14);return;
         }
         if(step===14){
-            const action=h.get("appControlLaunchAction"),plain=h.get("appControlLaunchPlainCaption");
+            const action=h.get("appControlLaunchAction"),plain=h.launchCaption();
             if(!action||!plain)return;
             if(!h.check(h.click(h.get("appControlAppSourceLabel")),"ordinary row pointer selection"))return;
             // Source-owned idle color is magenta; ordinary hover still turns
             // the face yellow and ink orange.
             pointer.mouseMove(action,action.width/2,action.height/2,20,Qt.NoButton,Qt.NoModifier);
-            if(!h.check(action.hovered&&Qt.colorEqual(action.fillColor,Colors.yellow)&&Qt.colorEqual(plain.color,Colors.orange),"actual Flatpak hover state"))return;
+            if(!h.check(action.hovered&&Qt.colorEqual(action.fillColor,Colors.yellow)&&Qt.colorEqual(plain.color,action.selected?Colors.magenta:Colors.orange),"actual Flatpak hover state"))return;
             pointer.mousePress(action,action.width/2,action.height/2,Qt.LeftButton,Qt.NoModifier,0);step++;return;
         }
         if(step===15){
-            const action=h.get("appControlLaunchAction"),plain=h.get("appControlLaunchPlainCaption"),searchBox=h.get("appControlSearchInput");
+            const action=h.get("appControlLaunchAction"),plain=h.launchCaption(),searchBox=h.get("appControlSearchInput");
             if(!action||!plain||!searchBox)return;
             if(!h.check(action.pressed&&Qt.colorEqual(action.fillColor,Colors.magenta)&&Qt.colorEqual(plain.color,Colors.black),"actual Flatpak press state"))return;
             // Release outside, no launch of external fixture desktop.
@@ -132,20 +139,29 @@ ShellRoot {
         }
         if(step===17){
             if(!h.selected("post-apollo-shelf")||!h.verify("credenza"))return;
-            const action=h.get("appControlLaunchAction"),suffix=h.get("appControlApolloLaunchText");
+            const action=h.get("appControlLaunchAction"),suffix=h.launchCaption();
             if(!h.check(h.click(h.get("appControlAppSourceLabel")),"Credenza exact row pointer selection"))return;
             pointer.mouseMove(action,action.width/2,action.height/2,20,Qt.NoButton,Qt.NoModifier);
-            if(!h.check(action.hovered&&Qt.colorEqual(action.fillColor,Colors.yellow)&&Qt.colorEqual(suffix.color,Colors.orange),"actual Apollo hover state"))return;
+            if(!h.check(action.hovered&&Qt.colorEqual(action.fillColor,Colors.yellow)&&Qt.colorEqual(suffix.color,action.selected?Colors.magenta:Colors.orange),"actual Apollo hover state"))return;
             pointer.mousePress(action,action.width/2,action.height/2,Qt.LeftButton,Qt.NoModifier,0);step++;return;
         }
         if(step===18){
-            const action=h.get("appControlLaunchAction"),suffix=h.get("appControlApolloLaunchText");
+            const action=h.get("appControlLaunchAction"),suffix=h.launchCaption();
             if(!h.check(action.pressed&&h.credenzaRequests===0&&Qt.colorEqual(action.fillColor,Colors.magenta)&&Qt.colorEqual(suffix.color,Colors.black),"Apollo held, no owner call yet"))return;
             pointer.mouseRelease(action,action.width/2,action.height/2,Qt.LeftButton,Qt.NoModifier,0);step++;return;
         }
         if(step===19){
             if(!h.check(h.credenzaRequests===1&&credenza.menuOpen&&!app.menuOpen,"actual Credenza native owner opens once, App Control closes"))return;
-            credenza.close(); app.menuOpen=true;step=20;return;
+            credenza.close(); app.menuOpen=true;step=190;return;
+        }
+        if(step===190){if(h.search("PA Clock"))step=191;return;}
+        if(step===191){
+            if(!h.selected("org.gnome.clocks"))return;
+            const action=h.get("appControlLaunchAction"),caption=h.launchCaption();
+            if(!action||!caption)return;
+            if(!h.check(action.available&&action.targetIsFlatpak&&!action.targetIsApollo&&caption.text==="FLATPAK","exact Clocks external Flatpak admitted"))return;
+            if(!h.check(h.click(action)&&!app.menuOpen&&h.settingsRequests===2&&h.cameraRequests===1&&h.zoomRequests===1&&h.credenzaRequests===1,"Clocks executes its external desktop once not internal owner"))return;
+            app.menuOpen=true;step=20;return;
         }
         if(step===20){
             const system=h.get("appControlSystemModeButton"),art=h.find(system,"apolloConsoleArtwork");
@@ -159,7 +175,7 @@ ShellRoot {
             if(!art||!art.artworkReady)return;
             if(!h.check(h.click(filter)&&app.favoritesFilterMode===app.systemModeIndex&&art.artworkState==="open"
                 &&String(art.source).endsWith("/assets/icons/apollo-console-open.svg"),"real Favorites SYSTEM filter is view-only and uses shared artwork"))return;
-            console.info("APOLLO_ROUTE_ARTWORK_PASS exact Settings Camera Zoom Credenza and SYSTEM shared native canonical SVGs");Qt.quit();
+            console.info("APOLLO_ROUTE_ARTWORK_PASS exact Settings Camera Zoom Credenza Clocks and SYSTEM shared native canonical SVGs");Qt.quit();
         }
     }}
 }

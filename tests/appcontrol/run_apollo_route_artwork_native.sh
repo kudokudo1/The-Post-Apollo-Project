@@ -10,7 +10,7 @@ cleanup() {
 }
 trap cleanup EXIT
 chmod 755 "$work"
-mkdir -p "$work"/{home,runtime,data/applications,config,cache,empty,private,bin,out}
+mkdir -p "$work"/{home,runtime,data/applications,config,cache,empty,private,bin,out,clock}
 chmod 700 "$work/runtime"
 # Any unintended external launch is a fixture failure; unrelated probes
 # return empty and do not open installed applications.
@@ -26,6 +26,9 @@ desktop org.gnome.settings "PA Apollo Settings" "$work/private/ordinary"
 desktop org.gnome.snapshot "PA Apollo Camera" "$work/private/flatpak run --command=snapshot org.gnome.Snapshot"
 desktop us.zoom.Zoom "PA Apollo Zoom" "$work/private/ordinary"
 desktop org.example.ExternalCamera "PA External Camera" "$work/private/flatpak run org.example.ExternalCamera"
+printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$@" >> "$(dirname "$0")/launch"' >"$work/clock/flatpak"
+chmod 755 "$work/clock/flatpak"
+desktop org.gnome.clocks "PA Clock" "$work/clock/flatpak run --branch=stable --arch=x86_64 --command=gnome-clocks org.gnome.clocks"
 desktop post-apollo-shelf "Post Apollo Shelf" "$work/private/ordinary"
 printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1600x1000' >"$work/sway.conf"
 if [ "$(id -u)" = 0 ]; then
@@ -50,6 +53,7 @@ timeout 100s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/
 if grep -q APOLLO_ROUTE_ARTWORK_FAIL "$work/native.log"; then exit 1; fi
 grep -q APOLLO_ROUTE_ARTWORK_PASS "$work/native.log"
 test ! -e "$work/private/unexpected-launch"
+printf '%s\n' run --branch=stable --arch=x86_64 --command=gnome-clocks org.gnome.clocks | cmp - "$work/clock/launch"
 /usr/bin/python3 -B - "$work/out" <<'PY'
 from pathlib import Path
 from PIL import Image
@@ -66,15 +70,13 @@ for name in ("camera-detail","camera-selector"):
     assert im.getpixel((w//2,h//2))[3]<70,name
     assert any(a>100 and b>200 and g>200 for r,g,b,a in im.getdata()), name
     assert im.getpixel((0,0))[3]==0,name
-for name in ("apollo-launch-star",):
-    im=Image.open(root/(name+".png")).convert("RGBA")
-    w,h=im.size
-    r,g,b,a=im.getpixel((w//2,h//2))
-    expected=(237,152,26) if name=="apollo-launch-star" else (220,243,250)
-    assert a>200 and all(abs(x-y)<=2 for x,y in zip((r,g,b),expected)),name
-    assert all(im.getpixel(p)[3]==0 for p in ((0,0),(w-1,0),(0,h-1),(w-1,h-1))),name
-    assert all(im.getpixel(p)[3]>0 for p in ((w//2,h//4),(w//4,h//2),(3*w//4,h//2),(w//2,3*h//4))),name
+im=Image.open(root/"appcontrol-open-key.png").convert("RGBA")
+w,h=im.size
+assert w>h
+assert any(a>70 and min(r,g,b)>130 for r,g,b,a in im.getdata())
+assert any(a>70 and r>g*1.25 and g>b*1.2 for r,g,b,a in im.getdata())
+assert all(im.getpixel(p)[3]==0 for p in ((0,0),(w-1,0),(0,h-1),(w-1,h-1)))
 ordinary=Image.open(root/"ordinary-detail-icon.png").convert("RGBA")
 assert ordinary.getpixel((2,2))==(255,0,0,255)
-print("APOLLO_ROUTE_PIXEL_PASS canonical Settings board, exact launch star and retained external artwork")
+print("APOLLO_ROUTE_PIXEL_PASS canonical Settings board, exact Open key and retained external artwork")
 PY

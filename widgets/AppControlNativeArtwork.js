@@ -17,6 +17,22 @@ function normalizedDesktopId(value) {
     return String(value || "").trim().toLowerCase().replace(/\.desktop$/, "");
 }
 
+// GNOME Clocks is a genuine installed external app, never the dock
+// Clock/Time Machine owner. Accept the exact Flatpak DesktopEntry only.
+function isClockDesktop(source) {
+    return !!source && !source._hiddenCommand
+        && normalizedDesktopId(source.id) === "org.gnome.clocks";
+}
+function isClockFlatpak(source) {
+    if (!isClockDesktop(source)) return false;
+    const command = source.command || [];
+    // DesktopEntry.command is a Qt string-list wrapper on native QML.
+    if (typeof command === "string" || !Number.isInteger(command.length) || command.length < 3) return false;
+    const exe = String(command[0] || "").split("/").pop();
+    return exe === "flatpak" && command[1] === "run"
+        && command[command.length-1] === "org.gnome.clocks";
+}
+
 // Keys are canonical, exact admitted apolloLaunchRoute identities, not names,
 // packaging, search aliases, live window titles or commands.
 function artwork(route, size) {

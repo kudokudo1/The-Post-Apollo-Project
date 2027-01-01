@@ -58,6 +58,10 @@ Flickable{
     readonly property string drawingTool:drawingTools?.paneOneActiveButton==="3:1"?(drawingTools.figureMode==="line"?"line":"figure"):({"pixel":"pixel","1:0":"pen","1:1":"pencil","1:2":"brush","1:3":"eraser","1:4":"spray","1:5":"stamp","3:1":"line"})[drawingTools?.paneOneActiveButton]??""
     readonly property bool brushActive:drawingTool!==""
     property bool brushSizingActive:false
+    // The native tablet contact owns the drawing gesture, not the synthesized
+    // mouse companion. Inhibit pan even when a Raster contact is deferred.
+    property var tabletInkOwner:null
+    readonly property bool tabletInkContact:tabletInkOwner!==null
     readonly property bool selectActive:drawingTools?.paneOneActiveButton==="3:0"
     readonly property bool cameraToolActive:drawingTools?.paneOneActiveButton==="3:8"
     readonly property bool lassoActive:drawingTools?.paneOneActiveButton==="2:0"
@@ -445,7 +449,7 @@ Flickable{
     // beyond native drag slop commits the gesture to pan, never Undo.
     property bool middleGestureAllowed:true
     function middleGestureReady(){
-        return middleGestureAllowed&&!penTestActive&&!!doc.selectedBoard&&!doc.transformDraft&&
+        return middleGestureAllowed&&!penTestActive&&!tabletInkContact&&!!doc.selectedBoard&&!doc.transformDraft&&
             !doc.pendingStroke&&!doc.pendingRaster&&!doc.pendingLasso&&!doc.pendingGradient&&!doc.pendingBlend&&
             !draggingBoard&&!brushSizingActive&&!cameraOrbit&&!rightEyeHeld&&!sampleBinding&&!regionJob&&!hitJob&&!mergeJob&&!rasterJob&&
             !sampler.busy&&!Shortcuts.protectedEditorFocus(view.Window.window?.activeFocusItem);
@@ -807,7 +811,7 @@ Flickable{
     contentWidth:Math.max(width,worldWidth);contentHeight:Math.max(height,worldHeight)
     flickableDirection:Flickable.HorizontalAndVerticalFlick
     boundsBehavior:Flickable.StopAtBounds;clip:true
-    interactive:viewRotation===0&&!doc.transformActive&&!view.blendActive
+    interactive:viewRotation===0&&!doc.transformActive&&!view.blendActive&&!view.tabletInkContact
     activeFocusOnTab:true
     function clamp(value,max){return Math.max(0,Math.min(value,Math.max(0,max)));}
     function inverseScreen(px,py){return ViewGeometry.rotateAround(px,py,width,height,-viewRotation);}
@@ -958,7 +962,7 @@ Flickable{
         id:rotatedPan
         objectName:"soulRotatedPan"
         parent:view;anchors.fill:parent;z:-1
-        enabled:view.viewRotation!==0;acceptedButtons:Qt.LeftButton;preventStealing:true
+        enabled:view.viewRotation!==0&&!view.tabletInkContact;acceptedButtons:Qt.LeftButton;preventStealing:true
         cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
         property point start:Qt.point(0,0)
         property point origin:Qt.point(0,0)
@@ -1116,8 +1120,10 @@ Flickable{
                                 view.drawingTools.setStroke(sizeTool,"thickness",Math.max(1,Math.min(maximum,sizeOrigin+Math.round(p.x-sizeOriginX))));
                             }
                             onPressed:mouse=>{
-                                // Qt may synthesize a mouse event from the pen tip; the real tablet handler owns it.
-                                if(tabletInk.active||mouse.source===Qt.MouseEventSynthesizedByQt){mouse.accepted=false;return;}
+                                // Swallow the native stylus mouse companion without beginning a second mark.
+                                // Non-tablet synthesized input retains its existing path.
+                                if(view.tabletInkContact||tabletInk.pressed){mouse.accepted=true;return;}
+                                if(mouse.source===Qt.MouseEventSynthesizedByQt){mouse.accepted=false;return;}
                                 if((mouse.modifiers&(Qt.ControlModifier|Qt.AltModifier))===(Qt.ControlModifier|Qt.AltModifier)){
                                     view.cancelFlick();view.forceActiveFocus();sizing=true;view.brushSizingActive=true;sizeTool=view.drawingTools.activeStrokeKey;sizeOrigin=view.drawingTools.activeStroke.thickness;
                                     sizeOriginX=mapToItem(view,mouse.x,mouse.y).x;return;
@@ -1128,23 +1134,33 @@ Flickable{
                             onReleased:mouse=>{if(sizing){resizeAt(mouse);sizing=false;view.brushSizingActive=false;}else if(drawing){view.addInk(boardHost,Qt.point(mouse.x,mouse.y));view.doc.commitStroke();}drawing=false;}
                             onCanceled:{if(sizing){view.drawingTools.setStroke(sizeTool,"thickness",sizeOrigin);sizing=false;view.brushSizingActive=false;}if(drawing)view.doc.cancelStroke();drawing=false;}
                         }
-                        PointHandler{
+                        TapHandler{
                             id:tabletInk;objectName:"soulBrushDrag_"+boardHost.modelData
-                            enabled:!view.doc.transformActive&&view.brushActive
+                            enabled:!view.doc.transformActive&&view.brushActive&&!view.drawingTools?.snapCalibration&&!view.rightEyeHeld
                             acceptedButtons:Qt.LeftButton;acceptedDevices:PointerDevice.Stylus|PointerDevice.Airbrush
+                            // ReleaseWithinBounds acquires an exclusive grab at tablet press,
+                            // unlike PointHandler. Track outside the board until contact lifts.
+                            gesturePolicy:TapHandler.ReleaseWithinBounds
+                            grabPermissions:PointerHandler.CanTakeOverFromAnything|PointerHandler.ApprovesCancellation
                             property bool drawing:false
                             property bool deferred:false
                             property bool attempted:false
+                            property var lastSample:null
                             function sample(){
-                                if(!active||!(point.pressedButtons&Qt.LeftButton))return;
-                                if(!attempted){attempted=true;deferred=!!view.doc.pendingRaster||view.doc.tabletStrokePreviews.length>0;drawing=view.startInk(boardHost,point.position,point,(point.modifiers&Qt.ShiftModifier)!==0,deferred);}
+                                if(!pressed||!(point.pressedButtons&Qt.LeftButton))return;
+                                const next=[point.position.x,point.position.y,point.pressure];
+                                if(lastSample&&lastSample.every((v,i)=>v===next[i]))return;
+                                lastSample=next;
+                                if(!attempted){view.tabletInkOwner=tabletInk;attempted=true;deferred=!!view.doc.pendingRaster||view.doc.tabletStrokePreviews.length>0;drawing=view.startInk(boardHost,point.position,point,(point.modifiers&Qt.ShiftModifier)!==0,deferred);}
                                 else if(drawing)view.addInk(boardHost,point.position,point,deferred);
                             }
-                            function finish(cancelled){attempted=false;if(!drawing)return;drawing=false;if(deferred)view.doc.finishDeferredStroke(cancelled);else if(cancelled)view.doc.cancelStroke();else view.doc.commitStroke();deferred=false;}
+                            function finish(cancelled){if(view.tabletInkOwner===tabletInk)view.tabletInkOwner=null;attempted=false;lastSample=null;if(!drawing)return;drawing=false;if(deferred)view.doc.finishDeferredStroke(cancelled);else if(cancelled)view.doc.cancelStroke();else view.doc.commitStroke();deferred=false;}
                             onPointChanged:sample()
-                            onActiveChanged:{if(active)sample();else if(!(point.pressedButtons&Qt.LeftButton))finish(false);}
-                            onGrabChanged:(transition,p)=>{if(transition===PointerDevice.CancelGrabPassive)finish(true);else if(transition===PointerDevice.UngrabPassive)finish(false);}
+                            onPressedChanged:{if(pressed)sample();else if(!(point.pressedButtons&Qt.LeftButton))finish(false);}
+                            onGrabChanged:(transition,p)=>{if(transition===PointerDevice.CancelGrabExclusive)finish(true);else if(transition===PointerDevice.UngrabExclusive)finish(false);}
                             onCanceled:finish(true)
+                            onEnabledChanged:if(!enabled)finish(true)
+                            Component.onDestruction:if(view&&view.doc)finish(true)
                         }
                         TapHandler{
                             enabled:!view.doc.transformActive&&(view.eyedropperActive||view.wandActive||view.bucketActive);acceptedButtons:Qt.LeftButton;gesturePolicy:TapHandler.WithinBounds

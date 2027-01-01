@@ -22,7 +22,7 @@ Scope {
     onCollectionEnabledChanged: if (collectionEnabled && cpuVisible) compositor.refresh()
     property bool cpuVisible: false
     onCpuVisibleChanged: {
-        if (!cpuVisible) cancelCpuBulkReview(cpuBulkReview);
+        if (!cpuVisible) {cancelCpuBulkReview(cpuBulkReview);appSupportReviewRequestedAt=0;}
         else if (collectionEnabled) compositor.refresh();
     }
     property bool donorResourceVisible: false
@@ -65,6 +65,18 @@ Scope {
     // Rows still flagged censusLean are refused by the argv safety checks.
     onSnapshotLeanChanged: if (!snapshotLean && collectionEnabled) refreshSnapshot()
     readonly property var refreshAfterActionTimer: afterAction
+
+    // Volatile, observation-only support review. A notification supplies a
+    // fixed service ID, never a historical process PID or restart command.
+    property var appSupportObservation: null
+    property double appSupportReviewRequestedAt: 0
+    function beginAppSupportReview() {
+        appSupportReviewRequestedAt=Date.now();
+        refreshSnapshot();
+    }
+    function consumeAppSupportReview(requestedAt) {
+        if(appSupportReviewRequestedAt===requestedAt)appSupportReviewRequestedAt=0;
+    }
 
     // Single custody for existing runtime locks, process mutation primitives
     // and the serialized limit queue. No policy or execution changes in K3a.
@@ -126,6 +138,7 @@ Scope {
         controlOwner: root.control
         limitsOwner: root.limits
         refreshOwner: root.refreshAfterActionTimer
+        appSupportObservation: root.appSupportObservation
         bulkBlocked: root.donorActionBlocked || root.cpuBulkReview !== null
             || root.hunterOperation.phase !== "idle"
     }

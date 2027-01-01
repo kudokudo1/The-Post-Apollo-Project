@@ -318,6 +318,50 @@ Item {
         return accepted;
     }
 
+    readonly property double appSupportReviewRequestedAt: Number(collectionSource?.appSupportReviewRequestedAt||0)
+    readonly property var appSupportObservation: collectionSource?.appSupportObservation??null
+    onAppSupportReviewRequestedAtChanged: if(appSupportReviewRequestedAt>0)Qt.callLater(workspace.tryAppSupportSelection)
+    onAppSupportObservationChanged: if(appSupportReviewRequestedAt>0)Qt.callLater(workspace.tryAppSupportSelection)
+    onModelBlankChanged: if(!modelBlank&&appSupportReviewRequestedAt>0)Qt.callLater(workspace.tryAppSupportSelection)
+    function consumeSupportReview(at) {
+        if(typeof collectionSource?.consumeAppSupportReview==="function")
+            collectionSource.consumeAppSupportReview(at);
+    }
+    function tryAppSupportSelection() {
+        const requested=appSupportReviewRequestedAt;
+        if(!requested||!active||!ready||modelBlank||!gate)return false;
+        // Never displace an existing review, bulk operation or user action.
+        if(locallyPending||gate.pending||gate.busy||hasBulkReview||bulkOperation){
+            consumeSupportReview(requested);return false;
+        }
+        if(Date.now()-requested>20000){
+            consumeSupportReview(requested);
+            gate.feedback="GTK SERVICE // FRESH TARGET NOT AVAILABLE";return false;
+        }
+        const observation=appSupportObservation;
+        if(!observation||observation.observedAtMs<requested)return false;
+        const identity=observation.serviceIdentity;
+        if(!identity){
+            consumeSupportReview(requested);
+            gate.feedback="GTK SERVICE // EXACT PROCESS NOT VERIFIED";return false;
+        }
+        if(killViewMode!==killViewNormal||processSearch.text!==""){
+            killViewMode=killViewNormal;processSearch.text="";updateOrder(true);
+            Qt.callLater(workspace.tryAppSupportSelection);return false;
+        }
+        const row=taskRows.find(candidate=>candidate._taskRecord===true
+            &&Number(candidate.pid)===identity.pid&&Number(candidate.startTicks)===identity.startTicks
+            &&String(candidate.comm||"")===identity.comm);
+        if(!row||!selectTarget(row))return false; // existing live census will settle
+        consumeSupportReview(requested);
+        const index=filteredRows.findIndex(sameTarget);
+        if(index>=0){targets.currentIndex=index;targets.positionViewAtIndex(index,ListView.Contain);}
+        gate.feedback=observation.recovery
+            ?"GTK FILE PICKER // UNLOCK RESTART, THEN REVIEW MANAGED SERVICE"
+            :"GTK FILE PICKER // REQUEST OWNER EVIDENCE INCOMPLETE; RESTART WITHHELD";
+        return true;
+    }
+
     property int selectedPid: 0
     property double selectedStartTicks: 0
     property string selectedComm: ""
@@ -379,6 +423,8 @@ Item {
                         && Number(candidate.startTicks)===Number(row.startTicks)
                         && String(candidate.comm || "")===String(row.comm || "");
                 })) return false;
+        // Explicit ordinary selection supersedes any outstanding navigation.
+        if(appSupportReviewRequestedAt>0)consumeSupportReview(appSupportReviewRequestedAt);
         if (sameTarget(row)) return true; // hovering over the current row must not reset graphs
         abandonGroupReview();
         stagedLimitPercent=-1;
@@ -613,6 +659,7 @@ Item {
     onTaskRowsChanged: {
         if (!ready || !active) return;
         if (!modelBlank) updateOrder(false);
+        if(appSupportReviewRequestedAt>0)Qt.callLater(workspace.tryAppSupportSelection);
     }
     onActiveChanged: {
         if (ready) graphSession.setCpuActive(active);
@@ -620,6 +667,7 @@ Item {
         else if (ready) {
             graphSession.selectCpu(currentTask);
             requestRefresh();
+            if(appSupportReviewRequestedAt>0)Qt.callLater(workspace.tryAppSupportSelection);
         }
     }
     Component.onCompleted: {
@@ -627,6 +675,7 @@ Item {
         graphSession.setCpuActive(active);
         updateOrder(true);
         requestRefresh();
+        if(appSupportReviewRequestedAt>0)Qt.callLater(workspace.tryAppSupportSelection);
     }
     Component.onDestruction: { graphSession.setCpuActive(false); cancelOwned(); cancelBulk(); }
     // KillStore already samples in all modes; no competing recipient timer.
@@ -1985,6 +2034,13 @@ Item {
                                                 +"\nSAVED ORIGINAL "+workspace.ioPriorityLabel(reviewPanel.singleTarget.original)
                                         : reviewPanel.singleTarget.action==="groupLimit" ? workspace.groupReviewText(reviewPanel.singleTarget.plan)
                                             : "")
+                                    + (reviewPanel.singleTarget.serviceRecovery
+                                        ? "\nGTK FILE PICKER // FIXED USER SERVICE"
+                                            + "\nPENDING DESKTOP REQUESTS: " + reviewPanel.singleTarget.serviceRecovery.pendingRequests
+                                            + "\nVERIFIED REQUESTING APPS: " + reviewPanel.singleTarget.serviceApps.join(", ")
+                                            + "\nRESTART MAY CANCEL PENDING PICKERS; DOES NOT RESTART THOSE APPS."
+                                            + "\nCONCURRENT EVIDENCE, NOT PROOF OF AN APP FREEZE."
+                                        : "")
                                     + "\nNO COMMAND HAS BEEN SENT"
                                     + (workspace.isProtected(workspace.currentTask)
                                         ? "\nWARNING // PROTECTED PROCESS\n" + workspace.protectedProcessRisk(workspace.currentTask)

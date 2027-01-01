@@ -80,7 +80,9 @@ function routeFor(entry) {
             && ctx.origin === "apollo" && ctx.domain === "system"
             && ctx.resourceId === "gtk-file-picker"
             && ctx.serviceUnit === "xdg-desktop-portal-gtk.service")
-        return {widget:"cpu",mode:"kill"}; // inspection, never a restart
+        return event==="app-support-timeout"
+            ? {widget:"cpu",mode:"kill",appSupportService:"gtk-file-picker"}
+            : {widget:"cpu",mode:"kill"}; // navigation only, never a restart
     if (id === "cpu-plus-resource-pressure" && event.startsWith("resource-pressure-")) {
         const metric = text(ctx.metric).toLowerCase();
         const subMode = metric === "memory" ? "MEMORY"

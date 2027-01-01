@@ -7,6 +7,9 @@ on:
       - 'services/system/ProcessTelemetry.qml'
       - 'services/system/TaskSafety.qml'
       - 'services/system/ProcessControl.qml'
+      - 'scripts/system/app_support_service_recovery.py'
+      - 'tests/notifications/AppSupportRecoveryNative.qml'
+      - 'tests/notifications/test_app_support_recovery_native.py'
       - 'services/system/ProcessLimits.qml'
       - 'tests/cpuplus/fixtures/KillStoreStandaloneNative.qml'
       - 'components/AnimatedTextCursor.qml'
@@ -71,4 +74,6 @@ jobs:
       - name: Exercise isolated CPU++ KILL view, inspection and priority gateway
         env:
           POST_APOLLO_CPU_KILL_SMOKE: CI_DISPOSABLE_ONLY
-        run: python3 -B tests/cpuplus/test_shared_kill_recipient_native.py
+        run: |
+          python3 -B tests/cpuplus/test_shared_kill_recipient_native.py
+          python3 -B tests/notifications/test_app_support_recovery_native.py

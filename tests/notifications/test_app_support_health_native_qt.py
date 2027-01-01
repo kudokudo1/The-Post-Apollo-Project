@@ -93,5 +93,14 @@ Window {
     assert producer.property("health")=="PENDING_CLEARED"
     assert "not prove" in notices[1]["message"]
     assert "restart" not in " ".join(variant(probe.property("command")))
+    producer.setProperty("lastProbeAt",int(time.time()*1000)-6000)
+    assert producer.requestReview();QTest.qWait(25);assert probe.property("dispatches")==4
+    value=json.loads(receipt());stamp=value["observedAtMs"]
+    value["serviceIdentity"]=dict(pid=1247043,startTicks=300,comm="xdg-desktop-por")
+    value["recovery"]=dict(serviceId="gtk-file-picker",pid=1247043,startTicks=300,comm="xdg-desktop-por",
+        digest="a"*64,serviceDigest="b"*64,pendingRequests=1,observedAtMs=stamp)
+    probe.complete(json.dumps(value),0);QTest.qWait(30)
+    assert variant(producer.property("latestObservation"))["recovery"]["digest"]=="a"*64
+    assert "a"*64 not in json.dumps(variant(window.property("notices")))
     window.close()
-    print("APP_SUPPORT_NATIVE_QML_PASS actual producer, inert transport, warning/dedup/clearance, bounded dispatch")
+    print("APP_SUPPORT_NATIVE_QML_PASS actual producer, inert transport, warning/dedup/clearance, explicit fresh review and volatile receipt")

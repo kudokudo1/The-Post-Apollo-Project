@@ -7,13 +7,17 @@ import "AppSupportHealthPolicy.js" as Policy
 // A single filtered journal subscription; no periodic host sampling while
 // quiet. Matching events coalesce to one bounded read-only probe per 30s.
 // During an incident, check clearance sparsely (at most ten checks without
-// another timeout). No process, service or portal action is available here.
+// another timeout). Recovery review stays read-only here; the existing
+// protected Kill gate alone admits the fixed manager operation.
 Scope {
     id: producer
     property var state: Policy.initial(false)
     property bool started: false
     property bool watchLost: false
     property bool pendingProbe: false
+    property bool reviewPending: false
+    property bool probeInFlight: false
+    property var latestObservation: null
     property bool outputDone: false
     property bool exitDone: false
     property bool exitOk: false
@@ -33,7 +37,7 @@ Scope {
             if(row.sourceId!=="cpu-plus-app-support"||c.origin!=="apollo"
                     ||c.resourceId!=="gtk-file-picker")continue;
             if(["app-support-timeout","app-support-pending-cleared"].includes(c.eventType)){
-                state=Policy.initial(c.eventType==="app-support-timeout");break;
+                state=Policy.initial(c.eventType==="app-support-timeout",Number(c.servicePid||0),Number(c.serviceStartTicks||0));break;
             }
         }
         watch.running=true;
@@ -45,22 +49,32 @@ Scope {
         pendingProbe=true;
         pump();
     }
+    function requestReview() {
+        if(!started)start();
+        if(!started||!NotificationsService.historyReady)return false;
+        // An explicit notification navigation requests fresh evidence, not
+        // execution. Repeated clicks are still coalesced to one probe/5s.
+        reviewPending=true;pendingProbe=true;pump();return true;
+    }
     function pump() {
-        if(!pendingProbe||probe.running||!NotificationsService.historyReady)return;
+        if(!pendingProbe||probeInFlight||probe.running||!NotificationsService.historyReady)return;
+        const cooldown=reviewPending?5000:30000;
         const elapsed=Date.now()-lastProbeAt;
-        if(lastProbeAt>0&&elapsed<30000){
-            wake.interval=Math.max(1,30000-elapsed);wake.restart();return;
+        if(lastProbeAt>0&&elapsed<cooldown){
+            wake.interval=Math.max(1,cooldown-elapsed);wake.restart();return;
         }
-        wake.stop();pendingProbe=false;lastProbeAt=Date.now();
+        wake.stop();pendingProbe=false;reviewPending=false;lastProbeAt=Date.now();
         outputDone=false;exitDone=false;exitOk=false;output="";
+        probeInFlight=true;
         probe.running=true;
     }
     function finishProbe() {
-        if(!outputDone||!exitDone)return;
+        if(!probeInFlight||!outputDone||!exitDone)return;
         const now=Date.now();
         const observation=exitOk?Policy.parse(output,now):null;
-        output="";
-        const result=Policy.transition(state,observation||{state:"unavailable",observedAtMs:now});
+        output="";probeInFlight=false;
+        latestObservation=observation||{state:"unavailable",observedAtMs:now};
+        const result=Policy.transition(state,latestObservation);
         state=result.state;
         if(result.event&&NotificationsService.historyReady){
             const notice=Policy.notification(result.event,observation);

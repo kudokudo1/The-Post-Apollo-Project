@@ -306,9 +306,16 @@ PanelWindow {
             return false;
         }
         if (widget === "cpu") {
-            // App-support alerts navigate to the existing inspector only.
-            if (route.mode === "kill")
-                return shellRoot.openApolloFavoriteOwner("appcontrol","KILL");
+            // Typed warning navigation opens the existing protected KILL
+            // workspace and requests one fresh evidence read; no action.
+            if (route.mode === "kill") {
+                const opened=shellRoot.openApolloFavoriteOwner("appcontrol","KILL");
+                if(opened&&route.appSupportService==="gtk-file-picker") {
+                    KillBackend.KillStore.beginAppSupportReview();
+                    appSupportNotice.requestReview();
+                }
+                return opened;
+            }
             if (route.view === "diagnostics") {
                 if (!CpuPlusDiagnostics.selectExactReport(route.reportKind, route.reportId, false)) return false;
                 if (!cpuPlusWindow.menuOpen) cpuPlusWindow.open();
@@ -954,8 +961,14 @@ PanelWindow {
         telemetry: sharedSystemTelemetry
     }
 
-    // Fixed app-support evidence observer; no process or service action.
+    // Fixed app-support evidence observer. The ephemeral review receipt
+    // flows only to the existing protected Kill action owner, not history.
     AppSupportHealthNotificationProducer { id: appSupportNotice }
+    Binding {
+        target: KillBackend.KillStore
+        property: "appSupportObservation"
+        value: appSupportNotice.latestObservation
+    }
 
     // Notifications storage outcomes observe its existing FileView statuses;
     // there is no second persistence backend.

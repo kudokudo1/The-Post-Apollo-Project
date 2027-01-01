@@ -1,0 +1,41 @@
+name: Molded Header Crevice native
+on:
+  pull_request:
+    paths:
+      - 'components/ActionButton.qml'
+      - 'components/CrossCloseButton.qml'
+      - 'components/ResizeCubeButton.qml'
+      - 'components/SoulButton.qml'
+      - 'components/PrismBorderGlow.qml'
+      - 'components/WidgetChrome.qml'
+      - 'widgets/CredenzaW.qml'
+      - 'tests/components/*molded_header_seam*'
+      - '.github/workflows/molded-header-seam-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        backend: [software, rhi]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libxcb-cursor0 libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-render-util0 fonts-noto-core
+          python -m pip install PySide6==6.10.1
+      - run: |
+          if [ "$QT_QUICK_BACKEND" = software ]; then
+            QT_QPA_PLATFORM=offscreen python -B tests/components/test_molded_header_seam_qt.py
+          else
+            QT_QPA_PLATFORM=xcb xvfb-run -a python -B tests/components/test_molded_header_seam_qt.py
+          fi
+        env:
+          QT_QUICK_BACKEND: ${{ matrix.backend }}
+          QSG_RHI_BACKEND: opengl
+          LIBGL_ALWAYS_SOFTWARE: 1

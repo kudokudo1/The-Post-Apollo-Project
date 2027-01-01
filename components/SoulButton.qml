@@ -80,12 +80,15 @@ ActionButton {
     perimeterGlowEnabled: false
     softGlowEnabled: false
     wideGlowEnabled: false
+    moldedSeamPalette: "soul"
+    moldedSeamStrength: root.available ? (root.hovered || root.selected ? 1.5 : 1) : .35
     PrismBorderGlow {
+        visible: !root.moldedSeamIllumination
         parent: root
         anchors.fill: parent
         objectName: "soulPrismRim"
         flameMode: true; compact: true
-        strength: root.available ? (root.hovered || root.selected ? 1.5 : 1) : .35
+        strength: root.moldedSeamStrength
         z: 2
     }
     ArtworkHashGlow {
@@ -104,7 +107,9 @@ ActionButton {
         anchors.centerIn: parent
         width: root.artworkExtent
         height: root.artworkExtent
-        source: root.yellowHoverBlackPress
+        source: root.moldedSeamIllumination
+            ? Qt.resolvedUrl("../assets/prism/soul-kudo-compact.svg")
+            : root.yellowHoverBlackPress
             ? Qt.resolvedUrl(root.pressed && root.moldedFaceInset
                 ? "../assets/prism/soul-kudo-compact-active.svg"
                 : root.hovered && !root.pointerSecondaryHovered

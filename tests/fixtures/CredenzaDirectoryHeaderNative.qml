@@ -32,6 +32,17 @@ ShellRoot {
             if(!browser||browser.scanning)return;
             if (!harness.require(browser.unifiedBrowser&&credenza.filesView&&browser.currentPath===credenza.activeDirectory,"one active browser and heading"))return;
             if (harness.stage === 0) {
+                // Verify the opt-in reaches the real mounted shared controls,
+                // not a parallel demo or a painted mock of the header.
+                const controls = [["managedHeaderSoul","soulPrismRim"],["managedHeaderCube","tesseractPrismRim"],["managedHeaderClose","closePrismRim"]];
+                for (const [name,oldName] of controls) {
+                    const button=harness.find(credenza.contentItem,name);
+                    if (!button || !button.width || !button.visible) return;
+                    const seam=harness.find(button,"moldedActionSeamLight"), old=harness.find(button,oldName);
+                    if (!harness.require(button.moldedSeamIllumination&&seam?.active&&seam.clip&&old&&!old.visible,
+                         name+" actual recessed lighting"))return;
+                }
+                console.info("CREDENZA_SEAM_MOUNT_PASS");
                 if (!harness.require(credenza.activeDirectory === harness.home&&credenza.admittedMediaListing,"home pinned receipt")) return;
                 credenza.openOrdinaryDirectory(harness.home + "/Documents");
                 harness.stage = 1;

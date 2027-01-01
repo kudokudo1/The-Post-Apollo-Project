@@ -76,6 +76,14 @@ Rectangle {
     // Optional molded face. Existing consumers retain their exact flat recipe.
     property var plasticMaterial: null
     readonly property bool plasticFace: plasticMaterial !== null
+    // Rectangular molded controls may light the well instead of projecting
+    // a glass-style halo above the housing. Both material and semantic
+    // control opt in; other physical shapes keep their own socket geometry.
+    property string moldedSeamPalette: ""
+    property real moldedSeamStrength: available ? (hovered || effectiveSelected || pressed ? 1.5 : 1) : .35
+    readonly property bool moldedSeamIllumination: plasticFace
+        && plasticMaterial?.seamIllumination === true
+        && moldedSeamPalette.length > 0 && !roundedMoldedPaint && !beanMoldedFace
     readonly property bool deeperMoldedArtwork: plasticFace && plasticMaterial.deepIconCut === true
     // Opt-in: the face/rim stay molded and dark; mode feedback is engraved ink.
     property bool moldedInkStates: false
@@ -331,7 +339,8 @@ Rectangle {
         : idleFillColor)
 
     readonly property color foregroundColor: settingsFace && showLabel ? Colors.white : authoredPaint("icon",
-        moldedKeyUnpowered || redDismissHeld || (moldedInksActive && moldedSemanticPress && pressed) ? Colors.black
+        moldedSeamIllumination && redDismissHeld ? hoverForegroundColor
+        : moldedKeyUnpowered || redDismissHeld || (moldedInksActive && moldedSemanticPress && pressed) ? Colors.black
         : keepAvailableLabelInks && available ? idleForegroundColor
         : pressed
         ? (moldedInksActive ? (destructive ? destructiveColor : Colors.black) : pressedForegroundColor)
@@ -649,6 +658,32 @@ Rectangle {
                         }
                     }
                 }
+                // The physical emitter is UNDER the cap. Clip to the
+                // inside of the fixed socket edge; the cap itself occludes
+                // the inward half of the light, even while it travels.
+                Loader {
+                    objectName: "moldedActionSeamLight"
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    active: actionButton.moldedSeamIllumination
+                    visible: active
+                    clip: true
+                    sourceComponent: Item {
+                        PrismBorderGlow {
+                            objectName: "moldedSeamSpectralEmitter"
+                            x: moldedCap.x - 2
+                            y: moldedCap.y - 2
+                            width: moldedCap.width + 2
+                            height: moldedCap.height + 2
+                            compact: true
+                            flameMode: actionButton.moldedSeamPalette === "soul"
+                            cubeMode: actionButton.moldedSeamPalette === "cube"
+                            solidMode: actionButton.moldedSeamPalette === "close"
+                            solidColor: Colors.red
+                            strength: actionButton.moldedSeamStrength
+                        }
+                    }
+                }
                 Rectangle {
                     x: actionButton.plasticSideInset
                     y: actionButton.plasticFaceTop
@@ -658,7 +693,8 @@ Rectangle {
                     objectName: "moldedActionKeyFace"
                     radius: actionButton.roundedMoldedPaint ? Math.min(width,height)/2 : 0
                     antialiasing: actionButton.roundedMoldedPaint
-                    color: actionButton.redDismissHeld && actionButton.moldedSemanticPress
+                    color: actionButton.moldedSeamIllumination ? actionButton.plasticMaterial.base
+                        : actionButton.redDismissHeld && actionButton.moldedSemanticPress
                         ? Qt.tint(actionButton.plasticMaterial.base, Qt.alpha(actionButton.pressedFillColor, 0.36))
                         : !actionButton.moldedMaterialLocked
                         && (actionButton.selected || actionButton.hovered || actionButton.pressed)

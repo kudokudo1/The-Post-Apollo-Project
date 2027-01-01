@@ -122,15 +122,8 @@ PanelWindow {
                 return;
             }
             messagingWindow.requestGroupGeometry();
-            if (messagingWindow.restoreSelectorAfterXShow) {
-                messagingWindow.restoreSelectorAfterXShow = false;
-                messagingWindow.focusZone = messagingWindow.appZone;
-                messagingWindow.syncSocialGeometry(true);
-                Qt.callLater(function() {
-                    if (messagingWindow.menuOpen && messagingWindow.xSelected)
-                        messagingWindow.focusAppSelector();
-                });
-            }
+            // Explicit keyboard selector focus is restored only after the
+            // exact selected browser has actually docked, not while mapping.
         }
     }
 
@@ -382,13 +375,17 @@ PanelWindow {
     property bool headerClosing: false
     property var externalClosePending: null
     property bool externalCloseCommit: false
+    property bool externalSwitchCommit:false
     property bool headerContextReady: menuOpen && discordSelected && discordReady && discordDocked
         && !appSelector.settingsOpen && !appSelector.phoneOpen && !appSelector.publisherOpen
         && !providerWebOpen && !providerDesktopManaged
     readonly property bool browserHeaderVisible: menuOpen && xSelected && browserHeaderReserve===56
         && xReady && xDocked && browserExactConId>0 && !headerBusy
         && !appSelector.settingsOpen && !appSelector.phoneOpen && !appSelector.publisherOpen
-    readonly property bool externalHeaderVisible: (headerContextReady && headerOwner.layout.state === "V2") || browserHeaderVisible
+    readonly property bool desktopHeaderVisible: menuOpen && providerDesktopManaged && desktopHeaderReserve===56
+        && desktopReady && desktopDocked && desktopExactConId>0 && !headerBusy
+        && !appSelector.settingsOpen && !appSelector.phoneOpen && !appSelector.publisherOpen
+    readonly property bool externalHeaderVisible: (headerContextReady && headerOwner.layout.state === "V2") || browserHeaderVisible || desktopHeaderVisible
     readonly property string tomographExternalHeaderPhase: headerOwner.phase
     readonly property bool headerBusy: !headerOwner.maySwitch
     onHeaderContextReadyChanged: {
@@ -411,6 +408,8 @@ PanelWindow {
     function requestSocialClose() {
         if (afterHeader(function() { messagingWindow.requestSocialClose(); })) return;
         if (externalClosePending) {
+            if (externalClosePending.nextIndex!==undefined)
+                externalClosePending=Object.assign({},externalClosePending,{nextIndex:undefined});
             if (!externalClosePending.timedOut) return;
             const pending=externalClosePending;
             externalClosePending=Object.assign({},pending,{timedOut:false});
@@ -419,11 +418,11 @@ PanelWindow {
             requestGroupGeometry();
             return;
         }
-        const guest=discordSelected ? discordWindowConId : xSelected ? browserExactConId : 0;
+        const guest=currentExternalGuestId();
         if (guest>0) {
             // Keep the backing mapped until the exact selected guest is no
             // longer visible in a fresh compositor tree. No process kill.
-            externalClosePending={guestId:guest,kind:discordSelected?"discord":"browser",timedOut:false};
+            externalClosePending={guestId:guest,kind:discordSelected?"discord":xSelected?"browser":"desktop",timedOut:false};
             externalCloseDeadline.restart();
             hideClosingGuest(externalClosePending);
             requestGroupGeometry();
@@ -431,14 +430,36 @@ PanelWindow {
         }
         completeExternalClose();
     }
+    function currentExternalGuestId(){return discordSelected ? discordWindowConId : xSelected ? browserExactConId : providerDesktopManaged ? desktopExactConId : 0;}
+    function stageExternalSwitch(index,retainSelectorFocus) {
+        const guest=currentExternalGuestId();
+        // Direct external destinations wait for old exact guest disappearance.
+        // Local companion/Phone navigation keeps its existing owner path.
+        if(!menuOpen || guest<=0 || index===activeAppIndex || externalSwitchCommit
+                || !(index===1 || (index>=3&&index<=13) || (index>=16&&index<=25))) return false;
+        externalClosePending={guestId:guest,kind:discordSelected?"discord":xSelected?"browser":"desktop",timedOut:false,nextIndex:index,retainSelectorFocus:retainSelectorFocus};
+        externalCloseDeadline.restart();hideClosingGuest(externalClosePending);requestGroupGeometry();return true;
+    }
     function hideClosingGuest(pending) {
         if (pending.kind==="discord") { hideDiscord(); return; }
+        if (pending.kind==="desktop") {
+            desktopDocked=false;
+            sendGeometryHelper({op:"hideExactDesktop",desktopConId:pending.guestId});
+            return;
+        }
         xRaiseDelay.stop(); xDocked=false;
         sendGeometryHelper({op:"hideExactBrowser",browserConId:pending.guestId});
     }
     function completeExternalClose() {
         externalCloseDeadline.stop();
+        const pending=externalClosePending;
         externalClosePending=null;
+        if(pending && Number.isInteger(pending.nextIndex)) {
+            externalSwitchCommit=true;
+            activateApp(pending.nextIndex,pending.retainSelectorFocus);
+            externalSwitchCommit=false;
+            return;
+        }
         externalCloseCommit=true;
         menuOpen=false;
         externalCloseCommit=false;
@@ -627,6 +648,15 @@ PanelWindow {
     // mere selection, login status, or account-manager identity switch.
     property bool providerDesktopManaged: false
     property string providerDesktopService: ""
+    property int desktopExactConId:0
+    property int desktopExactPid:0
+    property bool desktopReady:false
+    property bool desktopDocked:false
+    property double ignoreDesktopGeometryUntil:0
+    property int desktopHeaderReserve:0
+    onProviderDesktopManagedChanged: updateGeometryHelperMode()
+    onDesktopReadyChanged:updateGeometryHelperMode()
+    onDesktopDockedChanged:updateGeometryHelperMode()
     // xSelected retains the existing external-browser focus contract.
     readonly property bool xSelected: (activeAppIndex >= 3 && activeAppIndex <= 13) || (activeAppIndex >= 16 && activeAppIndex <= 25)
         || ((activeAppIndex === 14 || activeAppIndex === 15 || activeAppIndex === 28) && providerWebOpen)
@@ -668,6 +698,8 @@ PanelWindow {
     onSocialReadyChanged: {
         if (socialReady && menuOpen && discordSelected && !discordReady)
             continueDiscordDock();
+        else if(socialReady && menuOpen && xSelected && !xReady && !xShowProcess.running)
+            showX();
     }
     onDiscordReadyChanged: updateGeometryHelperMode()
     onDiscordDockedChanged: {
@@ -691,7 +723,14 @@ PanelWindow {
     }
     onXSelectedChanged: updateGeometryHelperMode()
     onXReadyChanged: updateGeometryHelperMode()
-    onXDockedChanged: updateGeometryHelperMode()
+    onXDockedChanged: {
+        updateGeometryHelperMode();
+        if(xDocked && menuOpen && xSelected && restoreSelectorAfterXShow){
+            restoreSelectorAfterXShow=false; focusZone=appZone;
+            syncSocialGeometry(true);
+            Qt.callLater(function(){if(menuOpen&&xSelected&&xDocked)focusAppSelector();});
+        }
+    }
 
     // ============================================================
     // SHARED GEOMETRY
@@ -1264,7 +1303,7 @@ PanelWindow {
         && ((messagingContent.nativeChromeActive && !headerBusy && !externalSelected)
             || (externalHeaderVisible && headerContextReady
                 && headerOwner.phase === "ACTIVE" && !headerOwner.leaving)
-            || browserHeaderVisible)
+            || browserHeaderVisible || desktopHeaderVisible)
     function requestNativeHeaderMove(){
         if(!nativeHeaderMoveReady)return false;
         const nativeWindow=socialWindow.contentItem.Window.window;
@@ -1377,6 +1416,9 @@ PanelWindow {
             browserExact: true,
             browserConId: browserExactConId,
             browserHeaderReserve: browserHeaderReserve,
+            desktopService: providerDesktopManaged ? providerDesktopService : null,
+            desktopConId:desktopExactConId, desktopPid:desktopExactPid,
+            desktopHeaderReserve:desktopHeaderReserve, desktopReady:desktopReady,desktopDocked:desktopDocked,
             browserIdentityId: selectedBrowserScopeId() || null
         });
     }
@@ -1405,6 +1447,8 @@ PanelWindow {
             focus: focusWindow === true,
             setup: setupWindow === true
         };
+        if (providerDesktopManaged && (target==="desktop" || target==="social") && desktopExactConId>0)
+            payload.desktopConId=desktopExactConId;
         if (xSelected && (target===browserSite || target==="social") && browserExactConId>0) {
             payload.browserConId=browserExactConId;
             payload.browserWindowClass="post-apollo-"+browserSite+(selectedBrowserScopeId()!==""?"-"+selectedBrowserScopeId():"");
@@ -1514,12 +1558,35 @@ PanelWindow {
             if (socialRect && initialSocialDockAligned(socialRect)) {
                 socialReady = true;
             } else if (now >= ignoreSocialGeometryUntil) {
-                syncSocialGeometry(!discordSelected);
+                syncSocialGeometry(!externalSelected);
             }
         }
 
         var socialChanged = socialReady && socialRect && now >= ignoreSocialGeometryUntil && !socialRectNearShared(socialRect);
 
+        if (providerDesktopManaged) {
+            const node=payload.desktop, host=payload.exactSocial;
+            if (payload.ownedLegacyState==="HOLD" || !node || !host || !node.visible || node.serviceId!==providerDesktopService
+                    || node.conId!==desktopExactConId || node.pid!==desktopExactPid) {
+                desktopReady=false; desktopDocked=false;
+                if (socialChanged && payload.ownedLegacyState!=="HOLD") adoptSocialGeometry(socialRect);
+                return;
+            }
+            if(!socialReady) return;
+            if(!desktopReady) { desktopReady=true; updateGeometryHelperMode(); }
+            if(!desktopDocked) {
+                if (rectNear(node.rect,discordX,discordY+desktopHeaderReserve,discordWidth,Math.max(1,discordHeight-desktopHeaderReserve)))
+                    desktopDocked=true;
+                else if(now>=ignoreDesktopGeometryUntil) syncDesktopGeometry(false);
+                return;
+            }
+            if ((payload.fastLeader==="desktop" || payload.fastLeader==="social") && payload.shared
+                    && payload.desktopGeometryContext?.[2]===desktopExactConId && payload.desktopGeometryContext?.[5]===desktopExactPid) {
+                adoptSocialGeometry(payload.shared);return;
+            }
+            if(socialChanged && now>=ignoreDesktopGeometryUntil) {adoptSocialGeometry(socialRect);syncDesktopGeometry(false);}
+            return;
+        }
         if (xSelected) {
             // X uses the shared external window slot, but its own lifecycle.
             var xNode = payload.exactBrowser?.[browserSite];
@@ -1739,6 +1806,12 @@ PanelWindow {
         discordConfigured = true;
     }
 
+    function syncDesktopGeometry(focusWindow) {
+        if(!menuOpen || !providerDesktopManaged || !desktopReady || !sharedPositionReady) return;
+        ignoreDesktopGeometryUntil=Date.now()+280;
+        syncHelperWindow("desktop",discordX,discordY+desktopHeaderReserve,discordWidth,
+            Math.max(1,discordHeight-desktopHeaderReserve),focusWindow,false);
+    }
     function syncXGeometry(focusWindow) {
         if (!menuOpen || !xSelected || !xReady || !sharedPositionReady)
             return;
@@ -1904,6 +1977,9 @@ PanelWindow {
     function showX() {
         if (!menuOpen || !xSelected)
             return;
+        // The browser is a real floating guest; admit the mapped backing
+        // before opening it, so a late host focus cannot bury first paint.
+        if (!socialReady || !sharedPositionReady) { if(!swayGeometryReady)refreshSwayGeometry(); return; }
         xError = "";
         browserExactConId = 0;
         xReady = false;
@@ -1980,6 +2056,8 @@ PanelWindow {
         const managedService = providerDesktopService;
         providerDesktopManaged = false;
         providerDesktopService = "";
+        desktopReady=false;desktopDocked=false;desktopExactConId=0;desktopExactPid=0;desktopHeaderReserve=0;
+        updateGeometryHelperMode();
         if (providerDesktopHideProcess.running)
             providerDesktopHideProcess.running = false;
         providerDesktopHideProcess.exec([
@@ -2005,8 +2083,13 @@ PanelWindow {
     }
 
     function activateApp(index, retainSelectorFocus) {
-        if (externalClosePending) return;
+        if (externalClosePending) {
+            if(Number.isInteger(externalClosePending.nextIndex))
+                externalClosePending=Object.assign({},externalClosePending,{nextIndex:index,retainSelectorFocus:retainSelectorFocus});
+            return;
+        }
         if (afterHeader(function() { messagingWindow.activateApp(index,retainSelectorFocus); })) return;
+        if(stageExternalSwitch(index,retainSelectorFocus))return;
         // Phone and Publisher are companion workspaces, never app indices.
         appSelector.phoneOpen = false;
         appSelector.publisherOpen = false;
@@ -2158,7 +2241,7 @@ PanelWindow {
         managedDividerColor: Colors.cyan
         managedCloseAccessibleName: "Close Social"
         soulExplanation: "Local conversations, provider access and Publisher retain their existing owner actions. Selection does not grant provider or message authority."
-        prismExplanation: "Local surfaces, exact native Discord and verified browser slots share the header; PHONE retains its separately owned geometry."
+        prismExplanation: "Local surfaces, exact native Discord, verified browser slots and explicitly docked desktop providers share the header; PHONE retains its separately owned geometry."
         currentSize: "sway"
         sizeOptions: [{ id: "sway", label: "SWAY MANAGED" }]
         onManagedCloseRequested: if (nativeChromeActive || messagingWindow.externalHeaderVisible) messagingWindow.requestSocialClose()
@@ -2612,15 +2695,24 @@ PanelWindow {
             onBrowserRequested: function(serviceId) {
                 messagingWindow.openProviderWeb(serviceId);
             }
-            onDesktopDocked: function(serviceId) {
+            desktopHeaderReserve: messagingWindow.externalHeaderEnabled ? 56 : 0
+            onDesktopDocked: function(serviceId,receipt) {
                 if (!messagingWindow.menuOpen)
                     return;
                 if ((serviceId === "signal" && messagingWindow.activeAppIndex !== 26)
                     || (serviceId === "viber" && messagingWindow.activeAppIndex !== 29)
                     || (serviceId === "wechat" && messagingWindow.activeAppIndex !== 27))
                     return;
+                if(messagingWindow.externalHeaderEnabled && (!receipt || receipt.headerReserve!==56
+                        || !Number.isSafeInteger(receipt.conId) || receipt.conId<=0 || !Number.isSafeInteger(receipt.pid) || receipt.pid<=0))return;
                 messagingWindow.providerDesktopService = serviceId;
+                messagingWindow.desktopExactConId=receipt?.conId??0;
+                messagingWindow.desktopExactPid=receipt?.pid??0;
+                messagingWindow.desktopHeaderReserve=receipt?.headerReserve??0;
+                messagingWindow.desktopReady=false;messagingWindow.desktopDocked=false;
                 messagingWindow.providerDesktopManaged = true;
+                messagingWindow.updateGeometryHelperMode();
+                messagingWindow.requestGroupGeometry();
             }
         }
 
@@ -2729,7 +2821,7 @@ PanelWindow {
         // BAR and other callers still assign menuOpen directly. Keep the
         // mapped host until the owned transport returns V1.
         if (!menuOpen && !externalCloseCommit && !headerClosing
-                && (headerBusy || externalClosePending || (discordSelected && discordWindowConId>0) || (xSelected && browserExactConId>0))) {
+                && (headerBusy || externalClosePending || (discordSelected && discordWindowConId>0) || (xSelected && browserExactConId>0) || (providerDesktopManaged && desktopExactConId>0))) {
             headerClosing=true;
             menuOpen=true;
             headerClosing=false;

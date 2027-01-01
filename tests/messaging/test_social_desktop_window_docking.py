@@ -136,7 +136,8 @@ class NativeDesktopDockingContracts(unittest.TestCase):
     def test_qml_docking_is_direct_click_and_auto_hide_on_leave(self):
         panel = PANEL.read_text(encoding="utf-8")
         social = SOCIAL.read_text(encoding="utf-8")
-        self.assertIn('signal desktopDocked(string serviceId)', panel)
+        self.assertIn('signal desktopDocked(string serviceId,var receipt)', panel)
+        self.assertIn('"--header-reserve", String(desktopHeaderReserve)',panel)
         self.assertIn('function dockWindow()', panel)
         self.assertIn('onClicked: panel.dockWindow()', panel)
         self.assertIn('function probeWindow()', panel)
@@ -145,12 +146,94 @@ class NativeDesktopDockingContracts(unittest.TestCase):
         self.assertIn('windowRetryTimer', panel)
         self.assertIn('Quickshell.shellPath("services/messaging/DesktopWindowBridge.py")', panel)
         self.assertIn('function hideProviderDesktop()', social)
-        self.assertIn('onDesktopDocked: function(serviceId)', social)
+        self.assertIn('onDesktopDocked: function(serviceId,receipt)', social)
+        self.assertIn('receipt.headerReserve!==56',social)
         self.assertIn('hideProviderDesktop();', social)
         self.assertIn('providerDesktopManaged: false', social)
         self.assertIn('!messagingWindow.providerDesktopManaged', social)
         self.assertIn('    providerDesktopService = "";', social)
         self.assertNotIn("password", panel.lower())
+
+    def test_verified_reserved_dock_and_three_provider_followers(self):
+        import copy
+        geometry_path=ROOT/"widgets/messanger/DiscordGeometry.py"
+        spec=importlib.util.spec_from_file_location("desktop_common_geometry",geometry_path)
+        geometry=importlib.util.module_from_spec(spec);spec.loader.exec_module(geometry)
+        for service,image in (("signal","signal-desktop"),("viber","viber"),("wechat","wechat")):
+            with self.subTest(service=service):
+                original=sample_tree()
+                original["nodes"][0]["shell"]="xdg_shell"
+                original["nodes"][1]["shell"]="xwayland"
+                reader=lambda pid:image if pid==4201 else ""
+                live=copy.deepcopy(original)
+                guest=live["nodes"][1];host=live["nodes"][0]
+                guest["marks"]=[window.MARK_PREFIX+service]
+                guest["rect"]=dict(x=211,y=107,width=988,height=742)
+                calls=[]
+                result=window.operation("dock",service,tree=original,name_reader=reader,
+                    execute=calls.append,header_reserve=56,readback=lambda:live)
+                self.assertEqual(result["receipt"],dict(conId=88,pid=4201,hostId=45,
+                    headerReserve=56,rect=guest["rect"]))
+                self.assertIn("resize set width 988 px height 742 px",calls[0])
+                self.assertIn("move absolute position 211 px 107 px",calls[0])
+                geometry._desktop_actor_reader=lambda tree,svc,cid,pid:window.observed_marked_actor(tree,svc,cid,pid,name_reader=reader)
+                bridge=geometry.Bridge(.1)
+                bridge.desktop_profile=(service,88,4201,56)
+                bridge.desktop_seen=88;bridge.desktop_host_id=45
+                bridge.desktop_ready=bridge.desktop_docked=True
+                calls=[]
+                def ipc(op,value=None):
+                    if op==geometry.IPC_GET_TREE:return live
+                    calls.append(value);return [{"success":True}]
+                bridge.command_ipc.request=ipc
+                host["focused"]=True;guest["focused"]=False;host["rect"]["x"]+=30
+                sample=geometry.snapshot_from_tree(live,desktop_profile=bridge.desktop_profile)
+                bridge.fast_follow(sample)
+                self.assertEqual(sample["fastLeader"],"social")
+                self.assertTrue(bridge.execute_next_geometry_command())
+                self.assertIn('[con_id="88"] move absolute position 241 px 107 px',calls[-1])
+                host["focused"]=False;guest["focused"]=True;guest["rect"].update(x=271,y=147)
+                sample=geometry.snapshot_from_tree(live,desktop_profile=bridge.desktop_profile)
+                bridge.fast_follow(sample)
+                self.assertEqual(sample["shared"]["y"],90)
+                self.assertTrue(bridge.execute_next_geometry_command())
+                self.assertIn('[con_id="45"] move absolute position 160 px 90 px',calls[-1])
+                bridge.queue_sync(dict(target="desktop",hideOnly=True),internal=True)
+                self.assertTrue(bridge.execute_next_geometry_command())
+                self.assertEqual(calls[-1],'[con_id="88"] move scratchpad')
+                bridge.queue_sync(dict(target="desktop",hideOnly=True),internal=True)
+                guest["marks"]=[]
+                count=len(calls)
+                self.assertTrue(bridge.execute_next_geometry_command())
+                self.assertEqual(len(calls),count)
+                self.assertIsNone(window.observed_marked_actor(live,service,88,4201,name_reader=reader))
+                guest["marks"]=[window.MARK_PREFIX+service];guest["visible"]=False
+                self.assertNotIn(88,geometry.snapshot_from_tree(live,desktop_profile=bridge.desktop_profile)["visibleExternalIds"])
+
+    def test_reserved_dock_does_not_accept_unverified_backing_or_actor(self):
+        tree=sample_tree();calls=[]
+        with self.assertRaises(ValueError):
+            window.operation("dock","signal",tree=tree,name_reader=fake_image,
+                execute=calls.append,header_reserve=56)
+        self.assertEqual(calls,[])
+        result=window.operation("dock","signal",tree=tree,name_reader=fake_image,
+            execute=calls.append,header_reserve=56,readback=lambda:tree)
+        self.assertFalse(result["changed"])
+        self.assertEqual(calls,[])
+
+    def test_initial_map_rule_is_exact_browser_family_not_arbitrary_apps(self):
+        import re
+        geometry_path=ROOT/"widgets/messanger/DiscordGeometry.py"
+        spec=importlib.util.spec_from_file_location("desktop_browser_rule",geometry_path)
+        geometry=importlib.util.module_from_spec(spec);spec.loader.exec_module(geometry)
+        cfg=(ROOT/"config/sway/post-apollo-widget-hotkeys.conf").read_text()
+        matches=re.findall(r'for_window \[class="(\^post-apollo-\(.*?)"\] floating enable, border none',cfg)
+        self.assertEqual(len(matches),1)
+        for site in geometry.BROWSER_SITES:
+            self.assertIsNotNone(re.fullmatch(matches[0],geometry.browser_window_class(site)))
+            self.assertIsNotNone(re.fullmatch(matches[0],geometry.browser_window_class(site,"identity-24")))
+        for bad in ("post-apollo-linechrome-setup","post-apollo-reddit-identity-0","post-apollo-random","org.mozilla.firefox"):
+            self.assertIsNone(re.fullmatch(matches[0],bad))
 
     def test_cli_probe_error_never_exposes_provider_window_titles(self):
         result = subprocess.run([sys.executable, str(HELPER), "probe", "signal"],

@@ -27,6 +27,8 @@ swaymsg or jq in the live geometry path.
 from __future__ import annotations
 
 import argparse
+import importlib.util
+from pathlib import Path
 import json
 import os
 import re
@@ -338,8 +340,28 @@ def vesktop_window_kind(rect: dict[str, int], name: Any) -> str:
     return "splash" if splash_sized and splash_named else "main"
 
 
+DESKTOP_SERVICES = frozenset(("signal","viber","wechat"))
+_desktop_actor_reader = None
+
+
+def desktop_actor(tree, profile):
+    global _desktop_actor_reader
+    if not profile:
+        return None
+    if _desktop_actor_reader is None:
+        path=Path(__file__).resolve().parents[2]/"services/messaging/DesktopWindowBridge.py"
+        spec=importlib.util.spec_from_file_location("social_desktop_window_owner",path)
+        if not spec or not spec.loader:
+            return None
+        module=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _desktop_actor_reader=module.observed_marked_actor
+    service,cid,pid,_=profile
+    return _desktop_actor_reader(tree,service,cid,pid)
+
+
 def snapshot_from_tree(
-    tree: dict[str, Any], browser_identity_id: str | None = None,
+    tree: dict[str, Any], browser_identity_id: str | None = None, desktop_profile=None,
 ) -> dict[str, Any]:
     # Pass None to preserve the exact existing legacy window discovery.
     scoped_identity = validate_browser_identity(browser_identity_id)
@@ -349,6 +371,7 @@ def snapshot_from_tree(
     exact_browser_candidates = {site: [] for site in BROWSER_SITES}
     exact_hosts = []
     visible_browser_ids = set()
+    visible_desktop_ids = set()
     # Passive UI-only presence reporting. Unlike the existing geometry
     # candidates, this includes exact managed Chromium classes in scratchpad
     # and never grants focus/move/resize authority.
@@ -363,6 +386,8 @@ def snapshot_from_tree(
             continue
 
         visible = bool(node.get("visible", False))
+        if visible and type(node.get("id")) is int and node["id"]>0 and any("post-apollo-social-desktop-"+service in (node.get("marks") or []) for service in DESKTOP_SERVICES):
+            visible_desktop_ids.add(node["id"])
         entry = {
             "rect": rect,
             "focused": bool(node.get("focused", False)),
@@ -476,7 +501,8 @@ def snapshot_from_tree(
         "exactBrowser": {site: rows[0] for site, rows in exact_browser_candidates.items()
                          if len(rows) == 1 and rows[0]["visible"] and rows[0]["shell"] in ("xwayland", "xdg_shell")},
         "visibleExternalIds": sorted({row["conId"] for row in discord_candidates if row["visible"] and row["conId"]>0}
-            | visible_browser_ids),
+            | visible_browser_ids | visible_desktop_ids),
+        "desktop": desktop_actor(tree,desktop_profile),
         "exactSocial": exact_hosts[0] if len(exact_hosts)==1 and type(exact_hosts[0]["conId"]) is int
                        and exact_hosts[0]["conId"]>0 and exact_hosts[0]["shell"]=="xdg_shell" else None,
         **browser_windows,
@@ -550,7 +576,7 @@ def build_sync_command(message: dict[str, Any]) -> str:
             raise ValueError("Stale or mismatched browser window class")
     if message.get("exactBrowserContext") is not None:
         cid = message.get("conId")
-        if type(cid) is not int or cid <= 0 or target not in ("social", *BROWSER_SITES):
+        if type(cid) is not int or cid <= 0 or target not in ("social", "desktop", *BROWSER_SITES):
             raise ValueError("Invalid exact external-window command")
         criteria = f'[con_id="{cid}"]'
         if message.get("focusOnly") is True:
@@ -901,6 +927,10 @@ class Bridge:
         self.browser_header_reserve = 0
         self.exact_browser_con_id = None
         self.exact_browser_host_id = None
+        self.desktop_profile = None
+        self.desktop_seen = None
+        self.desktop_host_id = None
+        self.desktop_ready = self.desktop_docked = False
 
         # Discord's runtime identity is learned from Sway. Never assume one
         # app_id spelling: current Vesktop may be native Wayland or XWayland.
@@ -1438,6 +1468,7 @@ class Bridge:
         snapshot["fastLeader"] = None
         snapshot["shared"] = None
         snapshot["browserGeometryContext"] = None
+        snapshot["desktopGeometryContext"] = None
         # Candidate geometry must not fall back to the v1 follower.
         # Coordinated redock/downgrade belongs to the future owner transaction.
         if (self.header_candidate or self.owned_legacy_candidate
@@ -1449,7 +1480,8 @@ class Bridge:
         # path unchanged while allowing the same fast-follow for X.
         guest_id = (
             "discord" if self.discord_selected and self.discord_ready and self.discord_docked else
-            self.browser_site if self.x_selected and self.x_ready and self.x_docked else ""
+            self.browser_site if self.x_selected and self.x_ready and self.x_docked else
+            "desktop" if self.desktop_profile and self.desktop_ready and self.desktop_docked else ""
         )
         if not guest_id:
             return snapshot
@@ -1461,11 +1493,13 @@ class Bridge:
             return snapshot
 
         exact_browser = self.x_selected and self.browser_exact_enabled
-        top = self.browser_header_reserve if exact_browser else 0
-        social = snapshot.get("exactSocial") if exact_browser else snapshot.get("social")
+        exact_desktop = guest_id=="desktop"
+        exact_context = self.exact_external_context() if exact_browser or exact_desktop else None
+        top = exact_context[4] if exact_context else 0
+        social = snapshot.get("exactSocial") if exact_browser or exact_desktop else snapshot.get("social")
         discord = snapshot.get("exactBrowser", {}).get(guest_id) if exact_browser else snapshot.get(guest_id)
-        if exact_browser and (not social or not discord or social["conId"]!=self.exact_browser_host_id
-                or discord["conId"]!=self.exact_browser_con_id):
+        if (exact_browser or exact_desktop) and (not exact_context or not social or not discord
+                or social["conId"]!=exact_context[3] or discord["conId"]!=exact_context[2]):
             return snapshot
 
         if not social or not discord:
@@ -1483,7 +1517,9 @@ class Bridge:
             return snapshot
 
         if exact_browser:
-            snapshot["browserGeometryContext"] = self.exact_browser_context()
+            snapshot["browserGeometryContext"] = exact_context
+        if exact_desktop:
+            snapshot["desktopGeometryContext"] = exact_context
         discord_focused = bool(discord.get("focused", False))
         social_focused = bool(social.get("focused", False))
 
@@ -1507,7 +1543,7 @@ class Bridge:
                     **desired_social,
                     "focus": False,
                     "setup": False,
-                }, **({"internal": True} if exact_browser else {}))
+                }, **({"internal": True} if exact_browser or exact_desktop else {}))
 
             return snapshot
 
@@ -1536,7 +1572,7 @@ class Bridge:
                     **desired_discord,
                     "focus": False,
                     "setup": False,
-                }, **({"internal": True} if exact_browser else {}))
+                }, **({"internal": True} if exact_browser or exact_desktop else {}))
 
             return snapshot
 
@@ -1549,17 +1585,38 @@ class Bridge:
         return (self.browser_site, self.browser_identity_id, self.exact_browser_con_id,
                 self.exact_browser_host_id, self.browser_header_reserve)
 
+    def exact_desktop_context(self):
+        if not self.desktop_profile or not self.desktop_ready or not self.desktop_seen or not self.desktop_host_id:
+            return None
+        service,cid,pid,reserve=self.desktop_profile
+        if cid!=self.desktop_seen:
+            return None
+        return ("desktop",service,cid,self.desktop_host_id,reserve,pid)
+
+    def exact_external_context(self):
+        return self.exact_browser_context() or self.exact_desktop_context()
+
     def queue_sync(self, message: dict[str, Any], *, internal=False) -> None:
         target = str(message.get("target", ""))
 
-        if target not in ("social", "discord", *BROWSER_SITES):
+        if target not in ("social", "discord", "desktop", *BROWSER_SITES):
             return
 
         # Scoped browser commands need the active site, exact identity,
         # discovered container and matching XWayland class. They cannot
         # silently fall back to the legacy site-wide class selector.
         exact_context = self.exact_browser_context()
-        if self.browser_exact_enabled and self.x_selected and target in ("social", *BROWSER_SITES):
+        if self.desktop_profile and target in ("desktop","social"):
+            desktop_context=self.exact_desktop_context()
+            if desktop_context:
+                if not internal and message.get("desktopConId")!=desktop_context[2]:
+                    return
+                message=dict(message,exactBrowserContext=desktop_context,conId=desktop_context[3] if target=="social" else desktop_context[2])
+            elif target=="desktop" or self.desktop_ready:
+                return
+        elif target=="desktop":
+            return
+        elif self.browser_exact_enabled and self.x_selected and target in ("social", *BROWSER_SITES):
             if exact_context:
                 site, identity, guest, host, _ = exact_context
                 if target not in ("social", site):
@@ -1591,7 +1648,9 @@ class Bridge:
         with self.command_lock:
             if self.command_frozen.is_set() or self.live_owner_hold:
                 return
-            if target == "social" and self.discord_selected and not self.discord_docked:
+            if target == "social" and ((self.discord_selected and not self.discord_docked)
+                    or (self.browser_exact_enabled and self.x_selected and not self.x_docked)
+                    or (self.desktop_profile and not self.desktop_docked)):
                 message = dict(message)
                 message["focus"] = False
             previous = self.pending_sync.get(target)
@@ -1613,7 +1672,9 @@ class Bridge:
             if (message.get("exactBrowserContext") is None and self.browser_identity_id is not None and self.x_selected
                     and target == self.browser_site):
                 message["scopeIdentity"] = self.browser_identity_id
-            if target == "social" and self.discord_selected and not self.discord_docked:
+            if target == "social" and ((self.discord_selected and not self.discord_docked)
+                    or (self.browser_exact_enabled and self.x_selected and not self.x_docked)
+                    or (self.desktop_profile and not self.desktop_docked)):
                 message["focus"] = False
             self.pending_sync[target] = message
 
@@ -1753,6 +1814,19 @@ class Bridge:
                     bool(message.get("xDocked", False))
                     and self.x_selected and self.x_ready
                 )
+                desktop=message.get("desktopService")
+                cid,pid,top=(message.get(k) for k in ("desktopConId","desktopPid","desktopHeaderReserve"))
+                expected=(desktop,cid,pid,top) if (isinstance(desktop,str) and desktop in DESKTOP_SERVICES and type(cid) is int and cid>0
+                    and type(pid) is int and pid>0 and type(top) is int and top in (0,56)
+                    and not self.x_selected and not self.discord_selected) else None
+                if expected!=self.desktop_profile:
+                    self.desktop_profile=expected
+                    self.desktop_seen=self.desktop_host_id=None
+                    with self.command_lock:
+                        self.pending_sync.pop("desktop",None)
+                        self.pending_sync.pop("social",None)
+                self.desktop_ready=bool(expected and message.get("desktopReady") is True and self.desktop_seen==cid)
+                self.desktop_docked=self.desktop_ready and message.get("desktopDocked") is True
                 continue
 
             if op == "sync":
@@ -1819,6 +1893,13 @@ class Bridge:
                     f'{criteria} border none; '
                     f'{criteria} focus'
                 )
+                continue
+
+            if op == "hideExactDesktop":
+                context=self.exact_desktop_context()
+                if context and message.get("desktopConId")==context[2]:
+                    self.desktop_docked=False
+                    self.queue_sync({"op":"sync","target":"desktop","hideOnly":True},internal=True)
                 continue
 
             if op == "hideExactBrowser":
@@ -1909,13 +1990,14 @@ class Bridge:
                     _, message = self.pending_sync.popitem()
                     if message.get("exactBrowserContext") is not None:
                         context=message["exactBrowserContext"]
-                        if context != self.exact_browser_context():
+                        if context != self.exact_external_context():
                             return True
-                        site,identity,guest,host,_=context
+                        site,identity,guest,host,top=context[:5]
                         try:
                             tree=self.command_ipc.request(IPC_GET_TREE)
-                            fresh=snapshot_from_tree(tree, identity)
-                            g=fresh.get("exactBrowser", {}).get(site)
+                            desktop_profile=(identity,guest,context[5],top) if site=="desktop" else None
+                            fresh=snapshot_from_tree(tree, None if desktop_profile else identity,desktop_profile)
+                            g=fresh.get("desktop") if desktop_profile else fresh.get("exactBrowser", {}).get(site)
                             h=fresh.get("exactSocial")
                             if not g or not h or g["conId"]!=guest or h["conId"]!=host:
                                 return True
@@ -1983,11 +2065,15 @@ class Bridge:
 
     def emit_snapshot(self, force: bool = False) -> None:
         tree = self.poll_ipc.request(IPC_GET_TREE)
-        snapshot = (
-            snapshot_from_tree(tree, self.browser_identity_id)
-            if self.browser_identity_id is not None else
-            snapshot_from_tree(tree)
-        )
+        snapshot = snapshot_from_tree(tree,self.browser_identity_id,self.desktop_profile)
+        if self.desktop_profile:
+            guest=snapshot.get("desktop"); host=snapshot.get("exactSocial")
+            cid=guest and guest["conId"]; hid=host and host["conId"]
+            if (cid,hid)!=(self.desktop_seen,self.desktop_host_id):
+                self.desktop_seen,self.desktop_host_id=cid,hid
+                self.desktop_ready=self.desktop_docked=False
+                with self.command_lock:
+                    self.pending_sync.pop("desktop",None); self.pending_sync.pop("social",None)
 
         if self.browser_exact_enabled and self.x_selected:
             guest=snapshot.get("exactBrowser", {}).get(self.browser_site)

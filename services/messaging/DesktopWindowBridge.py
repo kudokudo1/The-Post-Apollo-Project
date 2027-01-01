@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import time
 
 EXECUTABLE_NAMES = {
     "signal": frozenset({"signal-desktop", "signal-desktop.AppImage"}),
@@ -91,14 +92,37 @@ def read_tree() -> dict:
     return tree
 
 
-def dock_rect(social: dict) -> tuple[int, int, int, int]:
+def dock_rect(social: dict, header_reserve: int = 0) -> tuple[int, int, int, int]:
+    if type(header_reserve) is not int or header_reserve not in (0,56):
+        raise ValueError("Unsupported header reservation")
     rect = social["rect"]
     width, height = int(rect["width"]), int(rect["height"])
-    if width < SELECTOR_WIDTH + 230 or height < 220:
+    if width < SELECTOR_WIDTH + 230 or height < 220 + header_reserve:
         raise ValueError("Social menu is too small to dock a provider")
     x = int(rect["x"]) + SELECTOR_WIDTH + 1
-    y = int(rect["y"]) + 1
-    return x, y, width - SELECTOR_WIDTH - 2, height - 2
+    y = int(rect["y"]) + 1 + header_reserve
+    return x, y, width - SELECTOR_WIDTH - 2, height - 2 - header_reserve
+
+
+def observed_marked_actor(tree, service, con_id, pid, *, name_reader=executable_name):
+    """Read only the explicitly marked, exact provider actor; never discover
+    a new candidate or grant authority from a mark alone."""
+    if service not in EXECUTABLE_NAMES or type(con_id) is not int or con_id<=0 or type(pid) is not int or pid<=0:
+        return None
+    mark=MARK_PREFIX+service
+    marked=[n for n in walk(tree) if mark in (n.get("marks") or [])]
+    if len(marked)!=1:
+        return None
+    n=marked[0]
+    if (n.get("id")!=con_id or n.get("pid")!=pid or n.get("visible") is not True
+            or n.get("shell") not in ("xdg_shell","xwayland")
+            or name_reader(pid) not in EXECUTABLE_NAMES[service]):
+        return None
+    rect=n.get("rect")
+    if not isinstance(rect,dict) or any(type(rect.get(k)) is not int for k in ("x","y","width","height")) or min(rect["width"],rect["height"])<=0:
+        return None
+    return dict(serviceId=service,conId=con_id,pid=pid,shell=n["shell"],visible=True,
+                focused=n.get("focused") is True,rect={k:rect[k] for k in ("x","y","width","height")})
 
 
 def sway_command(text: str) -> None:
@@ -113,10 +137,17 @@ def sway_command(text: str) -> None:
 
 
 def operation(action: str, service: str, *, tree: dict | None = None,
-              name_reader=executable_name, execute=sway_command) -> dict:
+              name_reader=executable_name, execute=sway_command,
+              header_reserve=0, readback=None) -> dict:
     if service not in EXECUTABLE_NAMES or action not in ("probe", "dock", "hide"):
         raise ValueError("Unsupported provider-window action")
-    tree = read_tree() if tree is None else tree
+    if type(header_reserve) is not int or header_reserve not in (0,56):
+        raise ValueError("Unsupported header reservation")
+    if tree is None:
+        readback=readback or read_tree
+        tree=read_tree()
+    if action=="dock" and header_reserve and readback is None:
+        raise ValueError("A reserved dock requires independent geometry readback")
     matches = candidates(tree, service, name_reader)
     window = matches[0] if len(matches) == 1 else None
     mark = MARK_PREFIX + service
@@ -140,7 +171,7 @@ def operation(action: str, service: str, *, tree: dict | None = None,
     cid = int(window["id"])
     criterion = f"[con_id={cid}]"
     if action == "hide":
-        if not managed:
+        if not managed or not window.get("visible",False):
             result["detail"] = "Window is not managed by Social; nothing changed"
             return result
         execute(f"{criterion} move scratchpad")
@@ -152,7 +183,10 @@ def operation(action: str, service: str, *, tree: dict | None = None,
     if social is None:
         result["detail"] = "Post-Apollo Social window not visible; nothing changed"
         return result
-    x, y, width, height = dock_rect(social)
+    if header_reserve and (social.get("shell")!="xdg_shell" or type(social.get("id")) is not int or social["id"]<=0):
+        result["detail"]="Exact Social backing not verified; nothing changed"
+        return result
+    x, y, width, height = dock_rect(social,header_reserve)
     # No provider account data is read, and neither 'kill' nor package setup
     # is ever issued. A mark allows hide to affect only windows we docked.
     commands = [f"{criterion} floating enable",
@@ -166,8 +200,25 @@ def operation(action: str, service: str, *, tree: dict | None = None,
         f"{criterion} focus",
     ]
     execute("; ".join(commands))
-    result["docked"] = True
     result["changed"] = True
+    if header_reserve:
+        desired=dict(x=x,y=y,width=width,height=height)
+        # Bounded read-only settle after the one explicit dock mutation.
+        # The marked actor, actual host and exact slot must all agree.
+        deadline=time.monotonic()+.6
+        while True:
+            fresh=readback()
+            h=social_window(fresh)
+            g=observed_marked_actor(fresh,service,cid,window["pid"],name_reader=name_reader)
+            if h and h.get("id")==social.get("id") and h.get("rect")==social.get("rect") and g and g["rect"]==desired:
+                result["receipt"]=dict(conId=cid,pid=window["pid"],hostId=h["id"],headerReserve=header_reserve,rect=desired)
+                break
+            if time.monotonic()>=deadline:
+                result["docked"]=False
+                result["detail"]="Provider dock not verified; external header not admitted"
+                return result
+            time.sleep(.02)
+    result["docked"] = True
     result["detail"] = "Provider desktop window docked; native chat API still unsupported"
     return result
 
@@ -176,9 +227,10 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Explicit Post-Apollo desktop window docking")
     parser.add_argument("action", choices=("probe", "dock", "hide"))
     parser.add_argument("service", choices=tuple(EXECUTABLE_NAMES))
+    parser.add_argument("--header-reserve",type=int,choices=(0,56),default=0)
     args = parser.parse_args(argv)
     try:
-        print(json.dumps(operation(args.action, args.service), separators=(",", ":")))
+        print(json.dumps(operation(args.action, args.service, header_reserve=args.header_reserve), separators=(",", ":")))
         return 0
     except (ValueError, OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired,
             json.JSONDecodeError, OverflowError):

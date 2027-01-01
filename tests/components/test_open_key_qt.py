@@ -20,6 +20,12 @@ def orange_paths(xml):
 for kind,expected in hashes.items():
     asset=root/"assets/icons"/f"open-key-{kind}.svg"
     assert hashlib.sha256(asset.read_bytes()).hexdigest()==expected
+    # State assets change only the silver front face, never paths, aperture,
+    # depth or the existing colored marker artwork.
+    front=r"#(?:F2FAFC|B5C9D1|E6F2F5|9DB0BB|FFFFFF|DCF3FA|A4B6C6)"
+    for state,ink in (("hover","#ED981A"),("held","#1B0623"),("selected","#C74EC7")):
+        variant=asset.with_name(f"open-key-{kind}-{state}.svg")
+        assert variant.read_text()==re.sub(front,ink,asset.read_text())
     mask=asset.with_name(f"open-key-{kind}-markers.svg").read_text()
     assert mask.splitlines()[0]==asset.read_text().splitlines()[0]
     marks=orange_paths(mask)
@@ -100,8 +106,21 @@ for name,horiz,raw,caption in (("compact",True,"OPEN",""),("square",False,"OPEN"
         assert not label.property("truncated"),(name,label.property("width"),label.property("implicitWidth"))
         assert a.x()+art.width()<=b.x()+.01,(name,a,art.width(),b)
         assert b.x()+label.width()<=i.width()+.01
-    click(i)
+    point=i.mapToScene(QPointF(i.width()/2,i.height()/2)).toPoint()
+    state=find("openControlArtwork",i)
+    assert state.property("inkState")==""
+    QTest.mouseMove(window,point);QTest.qWait(60)
+    assert state.property("inkState")=="hover"
+    QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,point);QTest.qWait(60)
+    assert state.property("inkState")=="held"
+    assert QQmlProperty.read(i,"border.color").name()=="#c74ec7"
+    QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,point);QTest.qWait(60)
+    assert state.property("inkState")=="hover"
     assert QQmlProperty.read(i,"border.color").name()=="#ed981a" # canonical hover
+    i.setProperty("selected",True);QTest.qWait(60)
+    assert state.property("inkState")=="selected"
+    assert QQmlProperty.read(i,"border.color").name()=="#c74ec7"
+    i.setProperty("selected",False)
     QTest.mouseMove(window,QPointF(600,410).toPoint());QTest.qWait(60)
 assert window.property("actions")==4
 click(find("disabled"),False);assert window.property("actions")==4

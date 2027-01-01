@@ -4421,6 +4421,7 @@ PanelWindow {
                                 MiniButton {
                                     id: bringHereButton
                                     objectName: "notificationBringHere"
+                                    border.color: pressed || active ? Colors.magenta : Colors.orange
                                     width: 30
                                     height: 24
                                     label: ""
@@ -4437,6 +4438,9 @@ PanelWindow {
                                         height: width
                                         horizontal: false
                                         rightFacing: true
+                                        artworkHovered: bringHereButton.enabled && bringHereButton.hovered
+                                        artworkPressed: bringHereButton.enabled && bringHereButton.pressed
+                                        artworkSelected: bringHereButton.enabled && bringHereButton.active
                                         illuminate: bringHereButton.enabled && !bringHereButton.hovered
                                             && !bringHereButton.pressed && !bringHereButton.active
                                     }

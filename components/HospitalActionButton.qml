@@ -52,11 +52,11 @@ ActionButton {
     keyboardSelectedForegroundColor: legibleHoverColor
     pressedForegroundColor: Colors.black
 
-    idleBorderColor: accent
-    hoverBorderColor: activeSemanticColor
-    selectedBorderColor: activeSemanticColor
-    keyboardSelectedBorderColor: activeSemanticColor
-    pressedBorderColor: destructive ? Colors.red : activeSemanticColor
+    idleBorderColor: openKey ? Colors.orange : accent
+    hoverBorderColor: openKey ? Colors.orange : activeSemanticColor
+    selectedBorderColor: openKey ? Colors.magenta : activeSemanticColor
+    keyboardSelectedBorderColor: openKey ? Colors.orange : activeSemanticColor
+    pressedBorderColor: openKey ? Colors.magenta : destructive ? Colors.red : activeSemanticColor
     // The independent border-thickness decision remains deferred.
     idleBorderWidth: 1
     hoverBorderWidth: 1
@@ -112,7 +112,8 @@ ActionButton {
         anchors.fill:parent
         sourceComponent:OpenActionContent {
             caption:action.label;captionPixelSize:10;captionColor:action.foregroundColor
-            illuminate:action.available&&!action.hovered&&!action.pressed&&!action.selected
+            artworkHovered:action.available&&(action.hovered||action.cursorPrimaryNotActivated);artworkPressed:action.available&&action.pressed;artworkSelected:action.available&&action.selected
+            illuminate:action.available&&!action.hovered&&!action.pressed&&!action.selected&&!action.cursorPrimaryNotActivated
         }
     }
     GohuText {

@@ -52,8 +52,11 @@ ActionButton {
         anchors.verticalCenter: parent.verticalCenter
         horizontal: button.horizontalArtwork
         rightFacing: button.rightFacing
+        artworkHovered: button.available && (button.hovered || button.cursorPrimaryNotActivated)
+        artworkPressed: button.available && button.pressed
+        artworkSelected: button.available && button.selected
         // Preserve state fill/rim/label and disabled opacity from the
         // canonical ActionButton. Do not add RGB wash on bright state faces.
-        illuminate: button.available && !button.hovered && !button.pressed && !button.selected
+        illuminate: button.available && !button.hovered && !button.pressed && !button.selected && !button.cursorPrimaryNotActivated
     }
 }

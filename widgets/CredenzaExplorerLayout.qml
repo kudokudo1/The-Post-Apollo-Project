@@ -623,7 +623,7 @@ FocusScope {
             opacity: key.available ? 1 : 0.78
             accessibleLabel: key.accessibleLabel
             plastic: key.selected ? "#59405F" : root.material.base
-            plasticEdge: key.selected ? Colors.magenta : key.openKey ? Colors.orange : root.material.edge
+            plasticEdge: key.selected || (key.openKey && pressed) ? Colors.magenta : key.openKey ? Colors.orange : root.material.edge
             plasticHighlight: root.material.highlight
             artwork: [
                 GohuText {
@@ -689,6 +689,7 @@ FocusScope {
                             caption:key.label;captionPixelSize:labelMeasure.font.pixelSize
                             compactIconOnly:true
                             captionColor:key.selected?Colors.yellow:Colors.orange
+                            artworkHovered:key.available&&engravedButton.hovered;artworkPressed:key.available&&engravedButton.pressed;artworkSelected:key.available&&key.selected
                             illuminate:key.available&&!engravedButton.pressed&&!key.selected
                         }
                     }

@@ -17,6 +17,9 @@ Item {
     property color captionColor: Colors.orange
     property int captionPixelSize: 10
     property bool illuminate: true
+    property bool artworkHovered: false
+    property bool artworkPressed: false
+    property bool artworkSelected: false
     property bool compactIconOnly: false
     property bool rightFacing: false
     readonly property real innerWidth: Math.max(0,width-2)
@@ -39,6 +42,9 @@ Item {
         horizontal:content.horizontalArtwork
         rightFacing:content.rightFacing
         illuminate:content.illuminate
+        artworkHovered:content.artworkHovered
+        artworkPressed:content.artworkPressed
+        artworkSelected:content.artworkSelected
     }
     GohuText {
         id:label

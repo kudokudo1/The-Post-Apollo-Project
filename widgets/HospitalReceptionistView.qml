@@ -904,11 +904,12 @@ Rectangle {
                     border.width:
                         contextOpenMouse.containsMouse
                         ? 2 : 1
-                    border.color: Colors.orange
+                    border.color: contextOpenMouse.pressed ? Colors.magenta : Colors.orange
 
                     OpenActionContent {
                         anchors.fill:parent;captionPixelSize:8
                         captionColor:contextOpenMouse.pressed?Colors.black:Colors.orange
+                        artworkHovered:contextOpenMouse.containsMouse;artworkPressed:contextOpenMouse.pressed
                         illuminate:!contextOpenMouse.pressed&&!contextOpenMouse.containsMouse
                     }
 

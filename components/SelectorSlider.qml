@@ -1656,7 +1656,9 @@ Rectangle {
             border.color: hasHoverInk ? slider.horizontalHandleHoverGlowColor
                 : slider.gripInk(gripHovered, pointer.pressed, slider.materialPigment(slider.handleColor), Colors.orange)
             opacity: slider.slimHorizontalMetalTrack || slider.enabledSlider || slider.unpoweredMoldedSlider ? 1 : 0.65
-            gradient: slider.horizontalHandleArtwork === null && !slider.slimHorizontalMetalTrack && slider.facetedJoystickGrip ? horizontalFinish : null
+            readonly property bool usesFacetedFinish: slider.horizontalHandleArtwork === null
+                && !slider.slimHorizontalMetalTrack && slider.facetedJoystickGrip
+            gradient: usesFacetedFinish ? horizontalFinish : null
             Rectangle {
                 id: smallRoundGrip
                 objectName: "selectorHorizontalThinMetalGrip"
@@ -1678,7 +1680,7 @@ Rectangle {
             GripSideFacets {
                 objectName: "selectorHorizontalGripFacets"
                 anchors.fill: parent
-                visible: !!horizontalThumb.gradient
+                visible: horizontalThumb.usesFacetedFinish
                 opacity: slider.enabledSlider ? 1 : 0.55
                 pigment: horizontalThumb.color
             }

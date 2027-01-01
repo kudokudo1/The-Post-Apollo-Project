@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="100" height="100"><!-- Adapted vector contours: Google Noto Emoji, Copyright 2013 Google, Inc.
+  Source https://github.com/googlefonts/noto-emoji/blob/main/2D/svg/emoji_u1fa84.svg
+  Licensed under Apache License, Version 2.0: http://www.apache.org/licenses/LICENSE-2.0
+  Modified PA linework, colors, and Music Creation Station sparkle constellation. -->
+<path id="light-edge" d="M4.61 117.69 L95.84 26.46 L96.83 27.45 L5.60 118.68 Z" fill="#C74EC7" /><path id="upper-white-tip" d="M100.04,28.46c-2.25-2.25-4.19-2-4.19-2L79.73,42.58c0.95-0.21,2.62,0.6,4.11,2.08     c1.48,1.48,2.29,3.15,2.08,4.11l16.12-16.12C102.03,32.65,102.29,30.72,100.04,28.46z" fill="#C74EC7" /><path id="lower-white-tip" d="M25.1,103.4c-2.25-2.25-4.19-2-4.19-2L4.74,117.56c0.95-0.21,2.67,0.56,4.16,2.04     c1.48,1.48,2.25,3.21,2.04,4.16l16.16-16.17C27.1,107.59,27.35,105.65,25.1,103.4z" fill="#C74EC7" /><ellipse id="visible-endcap" transform="matrix(0.7071 -0.7071 0.7071 0.7071 -83.0625 40.8672)" cx="7.8" cy="120.7" rx="1.94" ry="4.38" fill="#C74EC7" />
+</svg>

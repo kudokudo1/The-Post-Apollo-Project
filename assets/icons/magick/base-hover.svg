@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="100" height="100"><!-- Adapted vector contours: Google Noto Emoji, Copyright 2013 Google, Inc.
+  Source https://github.com/googlefonts/noto-emoji/blob/main/2D/svg/emoji_u1fa84.svg
+  Licensed under Apache License, Version 2.0: http://www.apache.org/licenses/LICENSE-2.0
+  Modified PA linework, colors, and Music Creation Station sparkle constellation. -->
+  <title>Post Apollo // Magick Wand V9 — two solid Soul inks</title>
+  <desc>Existing Noto-derived transparent wand and exact Music Creation Station constellation. Broad swoosh solid Soul center-star orange with its original opacity fade; narrow swoosh solid center-star cream. Each unchanged spark can independently receive one of five approved Soul colors.</desc>
+  
+  <defs>
+    <radialGradient id="sweep-ribbon-gradient" cx="92.7608" cy="70.0926" r="93.7294" gradientTransform="matrix(0.8599 0.5105 -0.306 0.5153 34.4455 -13.3849)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF982B" stop-opacity="0" /><stop offset="1" stop-color="#FF982B" stop-opacity="1" /></radialGradient>
+  </defs>
+  <g id="actual-wand-silhouette">
+    <g id="transparent-metal-shaft">
+      <path id="light-edge" d="M4.61 117.69 L95.84 26.46 L96.83 27.45 L5.60 118.68 Z" fill="#ED981A" />
+      <path id="relief-edge" d="M10.8 123.89 L102.03 32.65 L101.04 31.66 L9.81 122.90 Z" fill="#91A3B0" />
+    </g>
+    <path id="upper-white-tip" d="M100.04,28.46c-2.25-2.25-4.19-2-4.19-2L79.73,42.58c0.95-0.21,2.62,0.6,4.11,2.08     c1.48,1.48,2.29,3.15,2.08,4.11l16.12-16.12C102.03,32.65,102.29,30.72,100.04,28.46z" fill="#ED981A" />
+    <path id="lower-white-tip" d="M25.1,103.4c-2.25-2.25-4.19-2-4.19-2L4.74,117.56c0.95-0.21,2.67,0.56,4.16,2.04     c1.48,1.48,2.25,3.21,2.04,4.16l16.16-16.17C27.1,107.59,27.35,105.65,25.1,103.4z" fill="#ED981A" />
+    
+    <ellipse id="visible-endcap" transform="matrix(0.7071 -0.7071 0.7071 0.7071 -83.0625 40.8672)" cx="7.8" cy="120.7" rx="1.94" ry="4.38" fill="#ED981A" />
+    <ellipse id="endcap-dark-tint" transform="matrix(0.7071 -0.7071 0.7071 0.7071 -83.0625 40.8672)" cx="7.8" cy="120.7" rx="1.94" ry="4.38" fill="#16051F" fill-opacity=".15" />
+  </g>
+  <g id="actual-sweep">
+    
+    <path id="thin-continuous-swoosh" d="M96.29,26.87c-3.74,0.96-7.53,1.79-11.4,2.11c-3.87,0.35-7.8,0.07-11.62-0.62     c-3.82-0.71-7.57-1.6-11.35-2.3c-3.78-0.7-7.58-1.26-11.4-1.7c-1.91-0.22-3.83-0.38-5.74-0.57c-1.87-0.18-3.72-0.13-5.48,0.28     c-1.73,0.44-3.34,1.27-4.38,2.63c-1.05,1.34-1.55,3.08-1.55,4.87c-0.02,3.61,1.43,7.21,3.27,10.46c1.85,3.27,4.28,6.24,6.71,9.21     c4.84,5.96,10.07,11.63,15.26,17.34c2.6,2.86,5.2,5.71,7.76,8.61c2.58,2.88,5.07,5.85,7.45,8.91c2.39,3.05,4.66,6.24,6.51,9.7     c0.46,0.84,0.97,1.77,1.12,2.89c0.05,0.57-0.01,1.2-0.33,1.76c-0.32,0.56-0.85,0.91-1.36,1.14c-1.05,0.42-2.09,0.45-3.09,0.4     c-1-0.06-1.98-0.22-2.94-0.44c-3.82-0.93-7.39-2.52-10.83-4.31c-1.72-0.9-3.4-1.86-5.05-2.87c-1.64-1.02-3.25-2.1-4.83-3.2     c3.28,2.04,6.64,3.94,10.11,5.59c3.47,1.64,7.08,3.07,10.79,3.82c0.93,0.17,1.86,0.31,2.78,0.34c0.92,0.03,1.85-0.05,2.59-0.37     c0.36-0.17,0.66-0.39,0.81-0.69c0.15-0.29,0.19-0.66,0.15-1.05c-0.12-0.8-0.55-1.6-1.04-2.43c-1.87-3.3-4.16-6.38-6.6-9.34     C62.85,75.2,51.73,64.44,41.81,52.5c-2.43-3.01-4.89-6.07-6.82-9.54c-1.9-3.44-3.47-7.26-3.42-11.43     c0.02-2.06,0.62-4.23,1.98-5.93c1.35-1.73,3.37-2.73,5.36-3.21c2.01-0.44,4.07-0.49,6.04-0.26c1.92,0.24,3.85,0.44,5.77,0.71     c3.84,0.54,7.66,1.2,11.45,1.99c3.79,0.8,7.54,1.76,11.29,2.57c3.74,0.82,7.56,1.25,11.4,1.05     C88.69,28.27,92.5,27.62,96.29,26.87z" fill="#FFF4DC" />
+    <path id="broad-swept-trail" d="M67.78,35.64c-11.25,2.62-24.16-5-36.08-3.66c-4.55,0.6-6.42,6.04-2.05,14.66    c8.58,14.77,21.1,23.49,25.72,28.9c-6.21-3.48-18.97-12.65-27.84-21.28c-13.35-12.8-10.88-28.8,1.5-28.75    c4.15-0.4,12.18,1.6,15.54,2.83C47.88,29.67,59.15,34.58,67.78,35.64z" fill="url(#sweep-ribbon-gradient)" />
+  </g>
+</svg>

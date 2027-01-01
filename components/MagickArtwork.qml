@@ -9,6 +9,15 @@ Item {
     id: art
     objectName:"magickArtwork"
     property bool animationEnabled:true
+    // The owning button supplies its existing interaction state. Only
+    // the four white structural elements change; the exact star and sweep
+    // inks and clock are wholly independent.
+    property string wandState:"idle"
+    property string wandGlowState:"idle"
+    readonly property string wandSuffix: ["hover","active","press"].includes(wandState)?"-"+wandState:""
+    readonly property bool wandGlowActive:presenting&&["hover","active"].includes(wandGlowState)
+    function artworkSource(stem){return Qt.resolvedUrl("../assets/icons/magick/"+stem+wandSuffix+".svg")}
+
     readonly property bool presenting:visible&&width>=8&&height>=8
         && Window.window!==null&&Window.window.visible
     readonly property bool participating:presenting&&animationEnabled
@@ -25,13 +34,41 @@ Item {
     Component.onCompleted:sync()
     Component.onDestruction:MagickSparkClock.forget(art)
     Loader {
+        id:wandHash
+        objectName:"magickWandHashHost"
+        anchors.centerIn:parent;width:Math.min(parent.width,parent.height);height:width
+        active:art.wandGlowActive
+        z:-1
+        sourceComponent:Item {
+            Image {
+                id:wandInk
+                objectName:"magickWandGlowInk"
+                anchors.fill:parent
+                visible:false
+                source:art.wandGlowActive?Qt.resolvedUrl("../assets/icons/magick/wand-glow-"+art.wandGlowState+".svg"):""
+                sourceSize:Qt.size(art.rasterSide,art.rasterSide)
+                smooth:true;asynchronous:false
+            }
+            SafeGaussianBlur {
+                objectName:"magickWandHash"
+                anchors.fill:wandInk
+                safeSource:wandInk
+                requestedVisible:art.wandGlowActive&&wandInk.status===Image.Ready
+                radius:VisualLanguage.textHashRadius
+                samples:VisualLanguage.textHashSamples
+                opacity:VisualLanguage.textHashOpacity
+                transparentBorder:true
+            }
+        }
+    }
+    Loader {
         id:resting
         anchors.centerIn:parent;width:Math.min(parent.width,parent.height);height:width
         active:art.presenting&&(!art.participating||animated.item?.ready!==true)
         sourceComponent:Image {
-            source:Qt.resolvedUrl("../assets/icons/magick/default.svg")
+            source:art.artworkSource("default")
             sourceSize:Qt.size(art.rasterSide,art.rasterSide)
-            smooth:true;asynchronous:false
+            smooth:true;asynchronous:false;retainWhileLoading:true
         }
     }
     Loader {
@@ -48,9 +85,9 @@ Item {
             Image {
                 id:base;objectName:"magickBaseArtwork"
                 anchors.fill:parent
-                source:Qt.resolvedUrl("../assets/icons/magick/base.svg")
+                source:art.artworkSource("base")
                 sourceSize:Qt.size(art.rasterSide,art.rasterSide)
-                smooth:true;asynchronous:false
+                smooth:true;asynchronous:false;retainWhileLoading:true
             }
             // Local glow footprint is centred over the exact active star
             // geometry; no full-icon blur, shadow source or effect texture.

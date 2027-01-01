@@ -191,7 +191,10 @@ Item{
                                                         fillMode:Image.PreserveAspectFit;smooth:true;asynchronous:false;sourceSize:Qt.size(96,96)
                                                     }
                                                 }
-                                                Component{id:magickIcon;MagickArtwork{}}
+                                                Component{id:magickIcon;MagickArtwork{
+                                                    wandState:specimen.pressed?"press":specimen.selected?"active":specimen.hovered?"hover":"idle"
+                                                    wandGlowState:specimen.selected?"active":specimen.hovered?"hover":"idle"
+                                                }}
                                                 Component{id:drawingIcon;SoulDrawingToolIcon{tool:root.toolGlyph(section.index,cellLoader.index);ink:specimen.foregroundColor}}
                                             }
                                             selected:root.pixelButton(section.index,cellLoader.index)?root.draft.paneOneActiveButton==="pixel":root.draft.paneButtonOpen(root.stableSection(section.index,cellLoader.index),root.stableIndex(section.index,cellLoader.index))

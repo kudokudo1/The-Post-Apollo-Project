@@ -26,6 +26,25 @@ for ident in ("actual-wand-silhouette","thin-continuous-swoosh","broad-swept-tra
     a=next(e for e in default.iter() if e.get("id")==ident)
     b=next(e for e in base.iter() if e.get("id")==ident)
     assert ET.tostring(a)==ET.tostring(b)
+# Every state is an exact four-fill change. No cream/orange sweep or star
+# pigment changes; the masks contain just those structural source contours.
+states={"hover":"#ED981A","active":"#C74EC7","press":"#1B0623"}
+for stem in ("base","default"):
+    original=(asset/(stem+".svg")).read_text()
+    assert original.count('fill="#E0E8EB"')==4
+    for state,ink in states.items():
+        assert (asset/(stem+"-"+state+".svg")).read_text()==original.replace('fill="#E0E8EB"',f'fill="{ink}"')
+white=[e for e in base.iter() if e.get("fill")=="#E0E8EB"]
+assert len(white)==4
+for state in ("hover","active"):
+    glow=ET.parse(asset/f"wand-glow-{state}.svg").getroot()
+    assert len(glow)==4
+    for a,b in zip(white,glow):
+        expected=dict(a.attrib);expected["fill"]=states[state]
+        assert a.tag==b.tag and expected==b.attrib
+assert 'radius:VisualLanguage.textHashRadius' in read("components/MagickArtwork.qml")
+for owner in ("components/ModeButton.qml","widgets/CameraW.qml","widgets/SoulPaneOneContents.qml"):
+    assert "wandState" in read(owner) and "wandGlowState" in read(owner)
 assert "Apache License" in (asset/"LICENSE-NOTO-EMOJI.txt").read_text()
 cursor=read("services/input/SoulCursorTheme.py")
 assert "POSES = 78" in cursor and "DELAY_MS = 33" in cursor

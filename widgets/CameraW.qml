@@ -2950,7 +2950,10 @@ PanelWindow {
                             width:cameraModeButton.magickSize;height:width
                             x:(parent.width-cameraModeButton.magickSize-2-cameraModeButton.magickCaption)/2
                             anchors.verticalCenter:parent.verticalCenter
-                            sourceComponent:MagickArtwork{}
+                            sourceComponent:MagickArtwork{
+                                wandState:cameraModeButton.pressed?"press":cameraModeButton.selected?"active":cameraModeButton.hovered?"hover":"idle"
+                                wandGlowState:cameraModeButton.selected?"active":cameraModeButton.hovered?"hover":"idle"
+                            }
                         }
                         objectName: "cameraMode_" + modelData.id
                         width: Math.max(1,(cameraModes.width - (camera.cameraModeEntries.length-1)*cameraModes.spacing) / camera.cameraModeEntries.length)

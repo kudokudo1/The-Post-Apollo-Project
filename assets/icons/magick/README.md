@@ -1,6 +1,6 @@
 # Magick artwork
 
-The approved Kudo Soul Magick default is C′: unchanged wand/base and exact twelve original sparkle contours; six role corrections from C. The orange sweep retains its original alpha ramp with one solid pigment #FF982B; the thin cream sweep is #FFF4DC. The per-star source masks retain original geometry, parent transform, order and holes. Runtime recolors only their fill and leaves the wand/sweeps untouched.
+The approved Kudo Soul Magick default is C′: unchanged wand/base and exact twelve original sparkle contours; six role corrections from C. The orange sweep retains its original alpha ramp with one solid pigment #FF982B; the thin cream sweep is #FFF4DC. The per-star source masks retain original geometry, parent transform, order and holes. Runtime twinkle recolors only their fill and leaves the wand/sweeps untouched. Button hover/selected/pressed states separately recolor exactly four white wand elements (edge, upper/lower tips and endcap), retaining silver relief and both sweep pigments. The six state SVGs are literal fill-only derivatives of base/default; the two isolated structural glow masks share those same contours and the canonical HASH parameters. No new animation clock.
 
 These are modified Noto Emoji U+1FA84 SVG contours (Google, Apache-2.0). See the included attribution and full license. The existing Post Apollo Music Creation Station constellation is reused as its original source geometry; the Music Creation Station dock identity is not changed.
 

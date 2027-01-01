@@ -27,10 +27,11 @@ ShellRoot {
         return null;
     }
     function dragInto(card) {
-        const g=card.cardGrip, dy=angelPort.mouthPoint.y-76-card.cardPosition.y;
-        pointer.mousePress(g,25,65,Qt.LeftButton,Qt.NoModifier,0);
-        pointer.mouseMove(g,25,65+dy,15,Qt.LeftButton,Qt.NoModifier);
-        pointer.mouseRelease(g,25,65,Qt.LeftButton,Qt.NoModifier,0);
+        const g=card.cardGrip, dx=angelPort.mouthPoint.x-card.cardPosition.x-30;
+        const dy=angelPort.mouthPoint.y-card.cardPosition.y-70;
+        pointer.mousePress(g,30,35,Qt.LeftButton,Qt.NoModifier,0);
+        pointer.mouseMove(g,30+dx,35+dy,15,Qt.LeftButton,Qt.NoModifier);
+        pointer.mouseRelease(g,30,35,Qt.LeftButton,Qt.NoModifier,0);
     }
     Process {
         id: seed

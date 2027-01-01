@@ -8,6 +8,7 @@ on:
       - 'widgets/ApolloSongGearWorkspace.qml'
       - 'assets/icons/save-card.svg'
       - 'tests/components/test_save_card_hardware_qt.py'
+      - 'tests/components/test_save_card_contact_orientation_qt.py'
       - 'tests/media/test_save_card_pilot.js'
       - '.github/workflows/save-card-hardware-native.yml'
 permissions:
@@ -26,4 +27,5 @@ jobs:
           sudo apt-get install -y --no-install-recommends libegl1 libgl1 libopengl0 libxkbcommon0 libdbus-1-3
           python -m pip install PySide6==6.10.1
           python -B tests/components/test_save_card_hardware_qt.py
+          python -B tests/components/test_save_card_contact_orientation_qt.py
           node tests/media/test_save_card_pilot.js

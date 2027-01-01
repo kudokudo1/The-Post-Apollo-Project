@@ -131,16 +131,17 @@ ShellRoot {
                 }
                 witness.require(card===witness.firstWindow,"second spawn recreated first card window");
                 const grip=card.cardGrip;
-                const delta=socket.point.y-76-card.cardPosition.y;
-                pointer.mousePress(grip,25,65,Qt.LeftButton,Qt.NoModifier,0);
-                pointer.mouseMove(grip,25,65+delta,10,Qt.LeftButton,Qt.NoModifier);
-                pointer.mouseRelease(grip,25,65,Qt.LeftButton,Qt.NoModifier,0);
+                const dx=socket.point.x-card.cardPosition.x-30;
+                const dy=socket.point.y-card.cardPosition.y-70;
+                pointer.mousePress(grip,30,35,Qt.LeftButton,Qt.NoModifier,0);
+                pointer.mouseMove(grip,30+dx,35+dy,10,Qt.LeftButton,Qt.NoModifier);
+                pointer.mouseRelease(grip,30,35,Qt.LeftButton,Qt.NoModifier,0);
                 witness.phase=2; return;
             }
             case 2: {
                 const card=witness.cardWindow(witness.firstUnit);
-                witness.require(card.visuallySeated && card.cardGrip.height===16,"not seated/clipped after real drag");
-                witness.require(Math.abs(card.cardPosition.x+30-socket.point.x)<.1 && Math.abs(card.cardPosition.y+16-socket.point.y)<.1,"visual fit lost mount datum");
+                witness.require(card.visuallySeated && card.cardGrip.height===16 && card.atFeedAngle(card.cardAngle) && card.exposureOffset===60,"not seated/clipped after real drag");
+                witness.require(Math.abs(card.cardPosition.x-30-socket.point.x)<.1 && Math.abs(card.cardPosition.y-socket.point.y)<.1,"visual fit lost mount datum");
                 if (!deck.saveCardStorageRows.some(row=>row.title==="Fixture Radio") || !deck.saveCardStorageRows.some(row=>row.title==="Fixture Silent Track")) return;
                 witness.require(card.assignedLabel===deck.deckModelName,"accepted card label not assigned");
                 witness.require(witness.cardWindow(witness.secondUnit)?.unit===witness.secondUnit && witness.cardWindow(witness.secondUnit)?.assignedLabel===""
@@ -172,7 +173,7 @@ ShellRoot {
                 const card=witness.cardWindow(witness.firstUnit);
                 if (Math.abs(socket.point.x-witness.oldMouthX)<1) return;
                 witness.require(card.visuallySeated,"moving host released card: "+card.visualSocketReady+" "+card.storageMounted+" "+!!card.visualSocket);
-                if (Math.abs(card.cardPosition.x+30-socket.point.x)>=.1) {
+                if (Math.abs(card.cardPosition.x-30-socket.point.x)>=.1) {
                     if (witness.ticks%4===0) console.warn("CARD_FOLLOW_DEBUG",card.cardPosition.x,socket.point.x,card.visualSocket?.point.x,card.storageMounted);
                     return;
                 }
@@ -194,7 +195,8 @@ ShellRoot {
                 // Reinsert and verify a disappearing host independently
                 // revokes access (the actual pointer insertion/eject was
                 // already witnessed above).
-                card.keepOnOutput(socket.point.x-30,socket.point.y-76,true);
+                card.cardGrip.rotation=card.feedAngle;
+                card.keepOnOutput(socket.point.x+30,socket.point.y,true);
                 witness.require(card.tryVisualSeat() && deck.saveCardStorageMounted,"reinsert failed");
                 witness.phase=5; return;
             }

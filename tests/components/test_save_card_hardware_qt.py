@@ -19,8 +19,9 @@ with tempfile.TemporaryDirectory() as t:
     qml=base/"components/native.qml"
     qml.write_text("""import QtQuick
 Rectangle {
-  width:250;height:250;color:"#111019"
+  width:440;height:250;color:"#111019"
   SaveCardHardware { objectName:"card";x:10;y:10;width:180;height:228;assignedLabel:"STORAGE" }
+  SaveCardHardware { objectName:"rear";x:250;y:10;width:180;height:228;rearFace:true }
   SaveCardHardware { objectName:"small";x:190;y:10;width:60;height:76;assignedLabel:"SD" }
 }""")
     view=QQuickView();view.setSource(QUrl.fromLocalFile(str(qml)))
@@ -34,12 +35,51 @@ Rectangle {
     assert card.findChild(QObject,"saveCardOriginalArtwork").property("source").toString().endswith("save-card.svg")
     assert card.findChild(QObject,"saveCardAssignedLabel").property("text")=="STORAGE"
     assert root.findChild(QObject,"small").property("width")==60
-    # Contact ends are confined to the molded lower edge, not the face.
-    pin_pixels=0
-    for y in range(219,238):
-        for x in range(28,168):
-            r,g,b,_=image.pixelColor(x,y).getRgb()
-            pin_pixels+=r>g>b and r>55 and 9<r-g<55 and 8<g-b<65
-    assert pin_pixels>=15, pin_pixels
+    # Sample blank plastic, not white printed strokes or banner. Upper
+    # right light must exceed opposing lower-left on the same front.
+    def light(x,y):
+        return sum(sum(image.pixelColor(xx,yy).getRgb()[:3])
+                   for xx in range(x-2,x+3) for yy in range(y-2,y+3))/75
+    assert light(150,55)>light(44,125)+12,(light(150,55),light(44,125))
+    # Contacts are gold on the actual rear chamfer edge only. No gold
+    # through the opaque front, on its opposite lower edge, or on rear bottom.
+    def gold(x0,y0,x1,y1):
+        count=0
+        for y in range(y0,y1):
+            for x in range(x0,x1):
+                r,g,b,_=image.pixelColor(x,y).getRgb()
+                count+=r>g>b and r>74 and 8<r-g<62 and 12<g-b<65
+        return count
+    assert gold(28,219,168,238)==0
+    assert gold(270,18,416,78)>300
+    assert gold(270,200,416,238)==0
+    # Nine separate reference-shaped pads, eight in a short common row
+    # near the top. The first occupies the lower chamfer pocket only.
+    def rearPixel(x,y): return image.pixelColor(round(250+(x-4)*3),round(10+(y-2)*3))
+    def isGold(c):
+        r,g,b,_=c.getRgb()
+        return r>g>b and r>74 and 8<r-g<62 and 12<g-b<65
+    assert isGold(rearPixel(11.8,17.8)) and not isGold(rearPixel(11.8,7.2))
+    for x in (17,22.5,28,33.5,39,44.5,50,54):
+        assert isGold(rearPixel(x,7.4)) and isGold(rearPixel(x,15.2))
+        assert not isGold(rearPixel(x,19.0))
+    for x in (19.8,25.3,30.8,36.3,41.8,47.3,52.3):
+        assert not isGold(rearPixel(x,10.5)),x
+    # Existing square remains distinct from plain rear plastic.
+    assert rearPixel(12,48).name()!=rearPixel(13.6,48).name()
+    # The far-right pocket must end before the notch beginning at y=18.55.
+    # On the exposed span below the switch, the backing must show through
+    # at actual notch-local x=57..59, y=30..33 (no fake wall or shadow).
+    assert gold(402,60,416,80)==0
+    for x in range(409,415):
+        for y in range(94,103):
+            assert image.pixelColor(x,y).name()=="#111019",(x,y,image.pixelColor(x,y).name())
+    # The same diagonal inset has a solid continuous support lip at
+    # multiple points; no antialiased background pinhole in this corner.
+    for x,y in [(13.7,6.7),(12.5,7.8),(10.0,10.5),(56.8,35.7),(56.8,37.2)]:
+        c=image.pixelColor(round(250+(x-4)*3),round(10+(y-2)*3))
+        assert c.name()!="#111019" and c.red()>30 and c.blue()>38,(x,y,c.name())
+    r,g,b,_=image.pixelColor(407,77).getRgb()
+    assert r>g+30 and b>g+10,(r,g,b) # actual separate magenta switch
     assert image.pixelColor(10,10).name()=="#111019"
-    print("PASS actual physical Save card: original face and label, 60x76 scale, recessed lower contacts, transparent corner")
+    print("PASS actual physical Save card: original face and label, 60x76 scale, rear-only chamfer contacts and upper-right light, transparent corner")

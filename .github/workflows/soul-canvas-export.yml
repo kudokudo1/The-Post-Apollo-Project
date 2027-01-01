@@ -42,7 +42,8 @@ jobs:
       - name: Actual isolated GTK Save chooser and Cancel
         run: |
           sudo apt-get install -y xvfb xauth python3-gi gir1.2-gtk-3.0 python3-pil desktop-file-utils
-          xvfb-run -a /usr/bin/python3 -B tests/components/test_soul_canvas_export_gtk.py
+          xvfb-run -a -s "-screen 0 640x480x24" /usr/bin/python3 -B tests/components/test_soul_canvas_export_gtk.py
+          xvfb-run -a -s "-screen 0 1024x768x24" /usr/bin/python3 -B tests/components/test_soul_canvas_export_gtk.py
           xvfb-run -a /usr/bin/python3 -B tests/components/test_soul_canvas_export_app.py
   transport:
     runs-on: ubuntu-latest

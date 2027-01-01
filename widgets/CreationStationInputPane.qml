@@ -193,6 +193,9 @@ Item {
                         ModeButton {
                             objectName:"creationStationInputMagickFont"
                             width:(parent.width-3)/2;height:24;textOnly:true;labelText:pane.magickFontFamily?"Magick Font":"System Font";labelFontSize:9
+                            magickArtwork:!!pane.magickFontFamily
+                            horizontalContent:magickArtwork
+                            magickArtworkSize:Math.max(1,Math.min(18,height-4,width*.25))
                             selected:pane.cfg.fontFamily===pane.magickFontFamily
                             onTriggered:{forceActiveFocus();pane.draft.edit("fontFamily",pane.magickFontFamily)}
                         }

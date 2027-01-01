@@ -447,9 +447,10 @@ Rectangle {
                 textOnly: true
                 labelFontSize: 10
                 settingsArtwork: modelData.path === "tools/settings"
-                horizontalContent: settingsArtwork
+                magickArtwork:modelData.path==="magick"||modelData.path==="magick/planetary"
+                horizontalContent: settingsArtwork||magickArtwork
                 settingsArtworkSize: Math.max(1,Math.min(18,height-4))
-                labelText: modelData.path === "tools/settings" ? modelData.label : "MODE"
+                labelText: modelData.path === "tools/settings" || magickArtwork ? modelData.label : "MODE"
                 selected: modelData.path === browser.currentPath
                 onTriggered: browser.chooseRoute(modelData.path)
             }
@@ -518,6 +519,8 @@ Rectangle {
                     height: 39
                     horizontalContent: true
                     bordered: false
+                    magickArtwork:modelData.path==="magick"||modelData.path==="magick/planetary"
+                    magickArtworkAnimationAllowed:y+height>routeScroll.contentY&&y<routeScroll.contentY+routeScroll.height
                     settingsArtwork: modelData.path === "tools/settings"
                     settingsArtworkSize: Math.max(1,Math.min(24,height-4))
                     iconText: modelData.group ? "▸" : "·"
@@ -608,7 +611,10 @@ Rectangle {
                     labelFontSize: 11
                     textOnly: true
                     settingsArtwork: modelData.path === "tools/settings"
-                    horizontalContent: settingsArtwork
+                    magickArtwork:modelData.path==="magick"||modelData.path==="magick/planetary"
+                    magickArtworkAnimationAllowed:x+width>liveChildren.contentX&&x<liveChildren.contentX+liveChildren.width
+                    labelText:magickArtwork?modelData.label:"MODE"
+                    horizontalContent: settingsArtwork||magickArtwork
                     settingsArtworkSize: Math.max(1,Math.min(18,height-4))
                     onTriggered: browser.chooseRoute(modelData.path)
                 }

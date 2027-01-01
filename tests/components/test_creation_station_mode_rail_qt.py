@@ -58,6 +58,9 @@ with tempfile.TemporaryDirectory(prefix="creation-mode-rail-") as temp:
     assert [button.property("labelText") for button in buttons]==[label for mode,label in names]
     assert all(button.property("textOnly") and button.property("labelFontSize")==12 for button in buttons)
     assert all(not button.property("bordered") for button in buttons)
+    assert [b.property("magickArtwork") for b in buttons]==[False,False,False,True,False]
+    art=visual_find(buttons[3],"magickArtwork")
+    assert art and art.property("participating")
     assert all(button.height()==38 for button in buttons)
     assert not rail.property("interactive")
     assert frame.property("selectedModeId")=="palette"

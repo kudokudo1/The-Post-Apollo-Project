@@ -12,7 +12,8 @@ assert.equal(zoom.notificationSurface({source:"Chromium",sourceId:"chromium",web
 assert.equal(zoom.notificationSurface({source:"Other",sourceId:"other",websiteHost:"app.zoom.us"},browser),"");
 const camera=fs.readFileSync("widgets/CameraW.qml","utf8");
 assert.ok(camera.includes('onRightClicked: if (modelData.id === "zoom") camera.openZoomWebMode();'));
-assert.ok(camera.includes('else if (modelData.id === "zoom")\n                                camera.openZoomMode();'));
+assert.ok(camera.includes('onLeftClicked: camera.selectCameraView(modelData.id)'));
+assert.ok(camera.includes('if(id==="zoom"){camera.openZoomMode();return true;}'));
 assert.ok(camera.includes('zoomSurface !== "web" || zoomWebBusy'));
 const hub=fs.readFileSync("widgets/notifications/NotificationsHubW.qml","utf8");
 const open=hub.split("function openNotificationDestination(",2)[1].split("function normalizedDesktopId",1)[0];

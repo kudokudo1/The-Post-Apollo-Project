@@ -18,7 +18,7 @@ spec.loader.exec_module(backend)
 
 class CameraZoomSocialTests(unittest.TestCase):
     def test_zoom_has_its_own_camera_mode_and_shared_social_read_model(self):
-        self.assertIn('{id: "zoom", label: "ZOOM"}', PANEL)
+        self.assertRegex(PANEL, r'\{id:\s*"zoom",\s*label:\s*"ZOOM"\}')
         self.assertIn('id: zoomPage', PANEL)
         self.assertIn('import qs.services.social', PANEL)
         self.assertIn('SocialIdentityStore.snapshot', PANEL)

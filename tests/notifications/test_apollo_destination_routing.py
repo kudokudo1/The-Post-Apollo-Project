@@ -16,7 +16,9 @@ p=POPUP.read_text()
 sh=SHELL.read_text()
 assert 'signal apolloNavigationRequested(var destination)' in s
 assert 'function apolloDestinationFor(eventId)' in s
-assert 'ApolloNotificationRoute.routeFor(notifications.get(index))' in s
+assert 'const entry=notifications.get(index);' in s
+assert 'ZoomIdentity.notificationSurface(entry,BrowserSiteIdentity)' in s
+assert 'return ApolloNotificationRoute.routeFor(entry);' in s
 assert 'function hasApolloDestination(eventId)' in s
 assert 'function requestApolloDestination(eventId)' in s
 assert 'apolloNavigationRequested(destination);' in s
@@ -43,6 +45,9 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const policy=fs.readFileSync(process.argv[1],'utf8').replace(/^\s*\.pragma library\s*$/m,'');
 const service=fs.readFileSync(process.argv[2],'utf8');
 const shell=fs.readFileSync(process.argv[3],'utf8');
+const weatherSource=fs.readFileSync(process.argv[4],'utf8');
+const load=(path)=>{const c={};vm.runInNewContext(fs.readFileSync(path,"utf8").replace(/^\s*\.pragma library\s*/,""),c);return c;};
+const ZoomIdentity=load(process.argv[5]), BrowserSiteIdentity=load(process.argv[6]);
 function extract(src,name) {
  const i=src.indexOf('function '+name+'(');assert(i>=0,'missing '+name);
  const begin=src.indexOf('{',i);let level=0;
@@ -93,12 +98,15 @@ assert.strictEqual(P.routeFor(notify('audio-default-output-health','audio-defaul
  'no audio health menu adapter is registered yet');
 
 const history=[{id:'event-1',sourceId:'cpu-plus',context:{eventType:'hardware-thermal-limit'}},
-               {id:'event-2',sourceId:'Brave',context:{eventType:'hardware-thermal-limit'}}];
+ {id:'event-2',sourceId:'Brave',context:{eventType:'hardware-thermal-limit'}},
+ {id:'event-3',sourceId:'us.zoom.Zoom.desktop'},
+ {id:'event-4',source:'Brave',sourceId:'brave-browser',websiteHost:'app.zoom.us'},
+ {id:'event-5',source:'Brave',sourceId:'brave-browser',websiteHost:'zoom.us.evil.example'}];
 const signals=[];
 const Service={
  String, notifications:{count:history.length,get:i=>history[i]},
  indexOfNotification:(model,id)=>history.findIndex(x=>x.id===id),
- ApolloNotificationRoute:{routeFor:P.routeFor},
+ ApolloNotificationRoute:{routeFor:P.routeFor}, ZoomIdentity, BrowserSiteIdentity,
  apolloNavigationRequested:route=>signals.push(JSON.parse(JSON.stringify(route)))
 };
 vm.runInNewContext(['apolloDestinationFor','hasApolloDestination','requestApolloDestination']
@@ -106,8 +114,12 @@ vm.runInNewContext(['apolloDestinationFor','hasApolloDestination','requestApollo
 assert.strictEqual(Service.requestApolloDestination('missing'),false);
 assert.strictEqual(Service.requestApolloDestination('event-2'),false);
 assert.strictEqual(Service.requestApolloDestination('event-1'),true);
-assert.deepStrictEqual(signals,[{widget:'cpu',mode:'thermal',subMode:'temp'}],
- 'only a real stored and allowlisted event can emit a route');
+assert.strictEqual(Service.requestApolloDestination('event-3'),true);
+assert.strictEqual(Service.requestApolloDestination('event-4'),true);
+assert.strictEqual(Service.requestApolloDestination('event-5'),false);
+assert.deepStrictEqual(signals,[{widget:'cpu',mode:'thermal',subMode:'temp'},
+ {widget:'camera',view:'zoom',surface:'native'},{widget:'camera',view:'zoom',surface:'web'}],
+ 'only a real stored and allowlisted exact source or origin may emit a route');
 
 const calls=[];
 const recorder=name=> (...v)=>{calls.push([name,...v]);return true;};
@@ -124,6 +136,7 @@ const git={menuOpen:false,open:recorder('git.open'),
 const notifications={open:recorder('notifications.open'),
  set activeFilter(v){calls.push(['notifications.filter',v])}};
 const Shell={String,Number,console,cpuPlusWindow:cpu,weatherStationWindow:weather,
+ cameraWindow:{openZoomFromNavigation:recorder('camera.zoom')},
  // Git is built on first open: routes build it through its resident host.
  hospitalWindow:hospital,gitHost:{build:()=>Shell.gitBuilt?git:null},gitBuilt:true,
  notificationsHubWindow:notifications,
@@ -133,7 +146,25 @@ assert.strictEqual(Shell.openApolloNotificationRoute({widget:'cpu',mode:'thermal
 assert.deepStrictEqual(calls,[['cpu.open'],['cpu.mode',2],['cpu.thermal',1],
  ['focus','cpu','notification-route']]);calls.length=0;
 assert.strictEqual(Shell.openApolloNotificationRoute({widget:'weather',view:'space'}),true);
-assert(calls.some(x=>x[0]==='weather.view'&&x[1]==='space'));calls.length=0;
+assert.deepStrictEqual(calls,[['weather.view','space'],['focus','weather','notification-route']]);calls.length=0;
+assert.strictEqual(Shell.openApolloNotificationRoute({widget:'camera',view:'zoom',surface:'web'}),true);
+assert.deepStrictEqual(calls,[['camera.zoom','web']]);calls.length=0;
+assert.strictEqual(Shell.openApolloNotificationRoute({widget:'camera',view:'zoom',surface:'unverified'}),false);
+assert.deepStrictEqual(calls,[]);
+const Weather={menuOpen:false,contextTerminalRequested:false,
+ open:()=>{Weather.menuOpen=true; calls.push(['weather-owner.open']);},
+ subjectNavigator:{chooseRoute:recorder('weather-owner.route')}};
+vm.runInNewContext(extract(weatherSource,'openNotificationView'),Weather);
+assert.strictEqual(Weather.openNotificationView('ground'),true);
+assert.deepStrictEqual(calls,[['weather-owner.open'],['weather-owner.route','weather/ground/full']]);calls.length=0;
+assert.strictEqual(Weather.openNotificationView('space'),true);
+assert.deepStrictEqual(calls,[['weather-owner.route','cosmos/space-weather/full']]);calls.length=0;
+Weather.menuOpen=false;
+assert.strictEqual(Weather.openNotificationView('unverified'),false);
+assert.deepStrictEqual(calls,[]);
+Weather.menuOpen=true;Weather.contextTerminalRequested=true;
+assert.strictEqual(Weather.openNotificationView('ground'),false);
+assert.deepStrictEqual(calls,[]);
 assert.strictEqual(Shell.openApolloNotificationRoute({widget:'hospital',view:'reports',team:'Team 3'}),true);
 assert(calls.some(x=>x[0]==='hospital.reports'&&x[1]==='Team 3'));calls.length=0;
 assert.strictEqual(Shell.openApolloNotificationRoute({widget:'git',view:'pull',repository:'owner/repo',number:12}),true);
@@ -148,5 +179,8 @@ assert.strictEqual(Shell.openApolloNotificationRoute({widget:'finance',view:'saf
 assert.deepStrictEqual(calls,[],'unsupported routes may not open arbitrary menus');
 console.log('Apollo event identity, shell dispatch and fallback contracts: PASS');
 """
-subprocess.run(["node","-e",NODE,str(POLICY),str(SERVICE),str(SHELL)],check=True)
+subprocess.run(["node","-e",NODE,str(POLICY),str(SERVICE),str(SHELL),
+ str(ROOT/"widgets/weather/WeatherStationW.qml"),
+ str(ROOT/"services/camera/ZoomIdentityPolicy.js"),
+ str(ROOT/"services/notifications/BrowserSiteIdentity.js")],check=True)
 print("Apollo notification destination routing: PASS")

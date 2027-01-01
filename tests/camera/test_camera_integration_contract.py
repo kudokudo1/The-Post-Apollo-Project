@@ -106,7 +106,7 @@ class CameraWidgetContracts(unittest.TestCase):
         self.assertIn('"C74EC7FF"', BACKEND)
 
     def test_gallery_is_local_file_based_and_scrollable(self):
-        self.assertIn('label: "GALLERY"', PANEL)
+        self.assertRegex(PANEL, r'\{id:\s*"gallery",\s*label:\s*"GALLERY"\}')
         self.assertIn("model: camera.filteredFiles", PANEL)
         self.assertIn('id: photoList', PANEL)
         self.assertIn("ListView {", PANEL)

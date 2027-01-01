@@ -24,15 +24,15 @@ const transport=read('widgets/MediaDeckRecorderTransport.qml');assert.match(tran
 assert.match(deck,/entry !== Px7Ogg.stockId \|\| !deck.px7OggRecordedDisc/);assert.match(deck,/disc===px7OggRecordedDisc && Px7Ogg.isFilled\(disc\)/);
 const shelf=read('widgets/CredenzaW.qml');assert.match(shelf,/if \(!source.retireExact\(object\)\) return false;/);assert.match(shelf,/object.kind.startsWith\("px7-ogg-"\)/);
 console.log('PX7_OGG_PHYSICAL_PASS exact blank, typed stop, filled identity, read-only replay/Shelf custody, duplicate refusal');
-const shelfMethods=shelf.slice(shelf.indexOf('    function offerTopVoice('),shelf.indexOf('    Process {\n        id:shelfTopVerify'));
-const output={};const shelfCtx=vm.createContext({screen:output,topPort:{},topMediaPacket:null,pendingCd:null,pendingTape:null,pendingCassetteIssue:null,pendingFileOutlet:null,topMediaPreview:null,
+const shelfMethods=shelf.slice(shelf.indexOf('    function exactDiscTarget('),shelf.indexOf('    function completeCredenzaDiscAdmission('))+shelf.slice(shelf.indexOf('    function offerTopVoice('),shelf.indexOf('    Process {\n        id:shelfTopVerify'));
+const output={};const shelfCtx=vm.createContext({screen:output,soulPickerActive:false,topPort:{},topMediaPacket:null,pendingCd:null,pendingTape:null,pendingDisc:null,pendingCassetteReturn:null,SourceReturn:{fileSpec:()=>null},pendingCassetteIssue:null,pendingFileOutlet:null,topMediaPreview:null,
 TopSlot:{canReceive:()=>true,ejectPosition:()=>({x:10,y:10})},shelfMediaDeck:{returnCredenzaMedia:(packet)=>packet.media===filled},topMediaFeedback:''});
 vm.runInContext(shelfMethods,shelfCtx);
-const surface={disc:filled,parkedOutput:output,retireExact:()=>false};
-assert.equal(shelfCtx.offerTopVoice(surface,filled,{},false),true);
-assert.equal(shelfCtx.offerTopVoice(surface,filled,{},true),false);assert.equal(shelfCtx.topMediaPacket,null);
+const pose={width:filled.diameter,height:filled.diameter};const surface={disc:filled,parkedOutput:output,parkedRect:pose,retireExact:()=>false};
+assert.equal(shelfCtx.offerTopVoice(surface,filled,pose,false),true);
+assert.equal(shelfCtx.offerTopVoice(surface,filled,pose,true),false);assert.equal(shelfCtx.topMediaPacket,null);
 surface.retireExact=exact=>{if(exact!==surface.disc)return false;surface.disc=null;return true;};
-assert.equal(shelfCtx.offerTopVoice(surface,filled,{},false),true);assert.equal(shelfCtx.offerTopVoice(surface,filled,{},true),true);
+assert.equal(shelfCtx.offerTopVoice(surface,filled,pose,false),true);assert.equal(shelfCtx.offerTopVoice(surface,filled,pose,true),true);
 assert.equal(shelfCtx.topMediaPacket.media,filled);assert.equal(surface.disc,null);
 assert.equal(shelfCtx.ejectCredenzaMedia({...shelfCtx.topMediaPacket}),false);assert.equal(shelfCtx.ejectCredenzaMedia(shelfCtx.topMediaPacket),true);
 assert.equal(shelfCtx.topMediaPacket,null);console.log('PX7_OGG_SHELF_CUSTODY_PASS exact store failure, release, return');

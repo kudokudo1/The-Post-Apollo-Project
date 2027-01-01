@@ -5464,7 +5464,7 @@ PanelWindow {
         if (packet!==shelfTopPacket || !port?.visible || port.screen!==screen || !position || !exact) return false;
         if (packet.kind==="tape")
             return px7LooseTape.park(exact,Qt.point(position.x,position.y),Qt.point(position.x,port.point.y-exact.height*.15));
-        if (packet.kind==="cd") return ejectedTakeDisc.issueCredenzaMedia(exact,port,position);
+        if (packet.kind==="cd") return ejectedTakeDisc.issueCredenzaMedia(exact,port,position,packet.diameter);
         return false;
     }
     property var shelfCdAdmission: null
@@ -6258,8 +6258,12 @@ PanelWindow {
         const ogg=disc?.kind==="px7-ogg-example" && !px7OggRecordedDisc && !!Px7Ogg.blank(disc)
             || disc?.kind==="px7-ogg-vorbis" && disc===px7OggRecordedDisc && Px7Ogg.isFilled(disc);
         const encoded=px7EncodedReceiptAllowed(disc);
-        const pose=(voice || ogg || encoded) && pointer.x>=0 && pointer.y>=0 ? Qt.rect(pointer.x-o.x,pointer.y-o.y,d,d) : null;
-        if (shelfMediaPortOwner?.offerTopVoice(source,(voice || ogg || encoded)?disc:null,pose,released)) {
+        const credenzaFile=!!SourceReturn.fileSpec(disc);
+        const credenzaDiameter=credenzaFile ? source.parkedRect.width : d;
+        const canOfferCredenza=voice || ogg || encoded || credenzaFile;
+        const pose=canOfferCredenza && pointer.x>=0 && pointer.y>=0
+            ? Qt.rect(pointer.x-o.x,pointer.y-o.y,credenzaDiameter,credenzaDiameter) : null;
+        if (shelfMediaPortOwner?.offerTopVoice(source,canOfferCredenza?disc:null,pose,released)) {
             if (px7TopHover?.source===source) cancelPx7TopPreview();
             if (opticalTransferOrigin===source) resetOpticalDiscPreview();
             return;
@@ -6531,10 +6535,11 @@ PanelWindow {
             if (port) port.browserSelection="";
             return true;
         }
-        function issueCredenzaMedia(receipt,port,position) {
-            if (!receipt || !position || windows.length>=limit || port.screen!==deck.screen
-                    || windows.some(surface=>surface.disc?.identity===receipt.identity)) return false;
-            const d=receipt.diameter;
+        function issueCredenzaMedia(receipt,port,position,diameter=receipt?.diameter) {
+            const identity=receipt?.identity ?? receipt?.video?.identity;
+            if (!receipt || !position || !identity || !Number.isFinite(diameter) || windows.length>=limit || port.screen!==deck.screen
+                    || windows.some(surface=>surface.disc && (surface.disc.identity ?? surface.disc.video?.identity)===identity)) return false;
+            const d=diameter;
             const occupied=windows.concat([ejectedOpticalDisc]).filter(w=>w.disc && w.parkedOutput===deck.screen);
             if (occupied.some(w=>position.x<w.parkedRect.x+w.parkedRect.width && position.x+d>w.parkedRect.x
                     && position.y<w.parkedRect.y+w.parkedRect.height && position.y+d>w.parkedRect.y)) return false;

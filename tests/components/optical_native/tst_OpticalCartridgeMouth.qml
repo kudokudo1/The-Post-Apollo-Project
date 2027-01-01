@@ -95,6 +95,28 @@ TestCase {
         mouth.outwardUp=false;
         mouth.seatExposureLimit=0;
     }
+    function test_returnable_disc_and_passive_file_face() {
+        mouth.outwardUp=true;
+        mouth.seatExposureLimit=64;
+        const file=Object.freeze({kind:"shelf-file",name:"budget.txt",extension:"txt",diameter:120});
+        const packet=Object.freeze({kind:"cd",media:file,diameter:120,label:"budget.txt",returnable:true});
+        mouth.packet=packet;
+        verify(mouth.seatedExposure>0);
+        const face=findChild(mouth,"passiveCarrierFilenameInk");
+        verify(face);
+        compare(face.text,"budget.txt");
+        const x=mouth.x+mouth.width/2;
+        const y=mouth.y+mouth.openingTop-5;
+        mouseClick(test,x,y,Qt.MiddleButton);
+        compare(inserts.count,1);
+        compare(inserts.signalArguments[0][0],packet);
+        mouth.packet=Object.freeze({kind:"cd",media:file,diameter:120,label:"stock"});
+        mouseClick(test,x,y,Qt.MiddleButton);
+        compare(inserts.count,1);
+        mouseClick(test,x,y,Qt.RightButton);
+        compare(ejects.count,1);
+        compare(ejects.signalArguments[0][0],mouth.packet);
+    }
     function test_shelf_keeps_right_click() {
         mouth.outwardUp=true;
         mouth.packet=first;

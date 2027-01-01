@@ -36,6 +36,7 @@ jobs:
       - run: python3 tests/media/test_headless_controller.py
       - run: node tests/media/test_credenza_cassette_return.cjs
       - run: node tests/media/test_loose_source_return.cjs
+      - run: node tests/media/test_px7_encoded_physical.cjs && node tests/media/test_px7_ogg_physical.cjs
   native:
     runs-on: ubuntu-latest
     container: { image: 'fedora:44' }

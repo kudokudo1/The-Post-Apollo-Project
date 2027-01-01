@@ -5,7 +5,7 @@ import "widgets"
 import "widgets/SoulExportScopePolicy.js" as Scope
 import "widgets/SoulTimelapsePolicy.js" as Timeline
 ShellRoot {
-    id:h;property int step:0;property int ticks:0;property bool failed:false;property var tile:null;property string error:""
+    id:h;property int step:0;property int ticks:0;property bool failed:false;property var tile:null;property string error:"";property int frameBaseline:0;property var heldFrame:null
     TestEvent{id:pointer}
     SoulArtboardDraft{id:doc}
     SoulLayoutDraft{id:layout}
@@ -58,6 +58,21 @@ ShellRoot {
         if(h.step===20){if(archive.busy)return;if(!h.check(archive.entries.length===1&&archive.open(archive.entries[0].ref),"actual cold read"))return;h.step=21;return;}
         if(h.step===21){if(archive.busy)return;if(!h.check(doc.folders(doc.selectedBoard)[0].mask?.content?.length===1&&doc.folders(doc.selectedBoard)[0].mask?.enabled===false,"cold folder mask exact record"))return;if(!h.check(h.layer("layer-3").clipBaseId==="folder-1"&&h.layer("layer-4").clipBaseId==="folder-1"&&h.layer("layer-5").clipBaseId==="folder-1","cold exact group clipping chain"))return;h.sample(22);return;}
         if(h.step===22){if(!h.expect())return;h.single(23);return;}
-        if(h.step===23){if(!h.expect(100,true))return;console.info("SOUL_FOLDER_CLIP_READ_PASS");Qt.quit();return;}
+        if(h.step===23){if(!h.expect(100,true))return;
+            if(!h.check(doc.selectFolder("folder-1")&&doc.setLayerMaskEnabled("folder-1",true)&&doc.toggleLayerMask()&&doc.setTimelapseEnabled(true),"actual disk-backed recording enabled on reopened folder mask"))return;h.step=24;return;}
+        if(h.step===24){if(doc.timelapsePending()||doc.timelapseFrameCount()<1)return;h.frameBaseline=doc.timelapseFrameCount();
+            if(!h.check(doc.beginStroke(70,20,"#000000",8,100,"pen")&&doc.appendStroke(70,30),"held folder mask native owner"))return;h.step=25;return;}
+        if(h.step===25){if(doc.timelapsePending()||doc.timelapseFrameCount()<=h.frameBaseline)return;h.step=26;
+            if(!h.check(doc.requestTimelapseFrame(doc.timelapseFrameCount()-1,frame=>{h.heldFrame=frame;}),"actual held frame journal read"))return;return;}
+        if(h.step===26){if(!h.heldFrame)return;const mask=h.heldFrame.layerFolders[0].mask;h.heldFrame=null;
+            if(!h.check(doc.pendingStroke?.maskTarget&&doc.selectedFolder(doc.selectedBoard).mask.content.length===1&&mask?.content?.length===2&&JSON.stringify(mask.content[1].points)===JSON.stringify([[70,20],[70,30]]),"actual held frame, durable record not prematurely modified"))return;
+            h.frameBaseline=doc.timelapseFrameCount();if(!h.check(doc.appendStroke(70,60),"extend same held contact"))return;h.step=27;return;}
+        if(h.step===27){if(doc.timelapsePending()||doc.timelapseFrameCount()<=h.frameBaseline)return;h.step=28;if(!h.check(doc.requestTimelapseFrame(doc.timelapseFrameCount()-1,frame=>{h.heldFrame=frame;}),"actual extended frame journal read"))return;return;}
+        if(h.step===28){if(!h.heldFrame)return;const mask=h.heldFrame.layerFolders[0].mask;h.heldFrame=null;
+            if(!h.check(mask.content?.length===2&&JSON.stringify(mask.content[1].points)===JSON.stringify([[70,20],[70,30],[70,60]])&&doc.commitStroke()&&doc.selectedFolder(doc.selectedBoard).mask.content.length===2,"release equals actual extended held frame"))return;h.step=29;return;}
+        if(h.step===29){if(doc.timelapsePending())return;h.frameBaseline=doc.timelapseFrameCount();if(!h.check(doc.beginStroke(60,68,"#000000",8,100,"pen"),"new independent transient contact"))return;h.step=40;return;}
+        if(h.step===40){if(doc.timelapsePending()||doc.timelapseFrameCount()<=h.frameBaseline)return;h.frameBaseline=doc.timelapseFrameCount();doc.cancelStroke();h.step=41;return;}
+        if(h.step===41){if(doc.timelapsePending()||doc.timelapseFrameCount()<=h.frameBaseline)return;h.step=42;if(!h.check(doc.requestTimelapseFrame(doc.timelapseFrameCount()-1,frame=>{h.heldFrame=frame;}),"actual canceled restoration frame"))return;return;}
+        if(h.step===42){if(!h.heldFrame)return;if(!h.check(Timeline.stable(h.heldFrame.layerFolders[0].mask)===Timeline.stable(doc.selectedFolder(doc.selectedBoard).mask)&&doc.selectedFolder(doc.selectedBoard).mask.content.length===2,"canceled contact restores prior exact mask in journal "+JSON.stringify([h.heldFrame.layerFolders[0].mask,doc.selectedFolder(doc.selectedBoard).mask])))return;console.info("SOUL_FOLDER_MASK_HELD_PASS");console.info("SOUL_FOLDER_CLIP_READ_PASS");Qt.quit();return;}
     }}
 }

@@ -127,6 +127,10 @@ with tempfile.TemporaryDirectory(prefix="molded-header-") as d:
             assert len(profile)>=3 and profile[0]>profile[-1]+8,(palette,profile)
             assert all(a>=b-2 for a,b in zip(profile,profile[1:])),(palette,profile)
             assert len(set(profile))>=3,(palette,profile)
+            # The core is a narrow source, not a near-opaque band. Actual
+            # composited pixels must break the prior broad 188/168/136 plateau.
+            assert 60<=profile[0]<=130,(palette,profile)
+            assert profile[1]<profile[0]*.85 and profile[2]<profile[0]*.57,(palette,profile)
             reflection=[delta(on,off,cx,y) for y in range(y0+h,y0+h+5)]
             assert 3<=reflection[0]<=30 and reflection[-1]<=2,(palette,reflection)
             assert all(a>=b-2 for a,b in zip(reflection,reflection[1:])),(palette,reflection)
@@ -221,6 +225,9 @@ with tempfile.TemporaryDirectory(prefix="molded-header-") as d:
     assert all(delta(on,off,x0+x,y0+y)<=2 for x in range(5,14) for y in range(3,35))
     profile=[delta(on,off,x0+x,y0+19) for x in range(4)]
     assert profile[-1]>profile[0]+8 and len(set(profile))>=3,profile
+    assert 60<=profile[-1]<=145 and profile[-2]<profile[-1]*.87,profile
+    if os.environ.get("PA_MOLDED_SEAM_GRABS"):
+        on.save(str(Path(os.environ["PA_MOLDED_SEAM_GRABS"])/"cast-exposed.png"))
     print("HIFI_CAST_SLOT_PROFILE",profile)
     cast.setProperty("strength",1.5)
 

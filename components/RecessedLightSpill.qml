@@ -118,10 +118,15 @@ Canvas {
                 const wall=-(socketContour ? contourDistance(px,py,socketContour) : distance(px,py,socket,socketRadius))
                 const gap=capContour ? contourDistance(px,py,capContour) : distance(px,py,capRect,capRadius)
                 if(gap<=0)continue // opaque cap, including its moving edge
-                // Primary soft light in the admitted socket remains far
-                // brighter than the few-pixel diffuse reflection.
+                // Two distinct optical scales: a narrow luminous core just
+                // inside the exposed cap edge and a much weaker diffuse tail.
+                // Fade at both physical boundaries; never paint the opening as
+                // one nearly opaque ribbon. The tail drops smoothly to zero.
+                const core=Math.exp(-.5*Math.pow((gap-.55)/.62,2))
+                const diffuse=Math.exp(-.5*Math.pow((gap-.55)/1.95,2))
                 const primary=wall>0&&gap<7
-                    ? Math.min(.95,.83*strength*Math.exp(-gap*gap/15))*ease(wall/1.3)
+                    ? Math.min(.72,.58*strength)*ease(gap/.40)*ease(wall/1.05)
+                        *(.68*core+.32*diffuse)*(1-ease((gap-4.2)/2.8))
                     : 0
                 let reflection=0
                 if(housingSpill&&Math.abs(wall)<4.4) {
@@ -130,8 +135,8 @@ Canvas {
                     // A flush/occluded side emits no surrounding light.
                     const aperture=Math.max(0,gap+wall)
                     const d=Math.abs(wall)
-                    reflection=.13*Math.min(1.5,strength)*ease(aperture/2)
-                        *Math.exp(-.5*Math.pow(d/1.8,2))
+                    reflection=.10*Math.min(1.5,strength)*ease(aperture/2)
+                        *Math.exp(-.5*Math.pow(d/1.95,2))
                         *(1-ease((d-3)/1.4))
                 }
                 a+=(primary+reflection*(1-primary))/4

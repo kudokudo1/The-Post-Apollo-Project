@@ -122,6 +122,19 @@ Scope {
         canDisconnect:false, canReconnect:false, canReboot:false, contributors:[], contributorsObserved:false
     });
 
+    // The shell supplies the union of periodic consumers. Their clocks
+    // must not each launch this expensive shared collector at staggered times.
+    // Explicit refresh(), including first open and selected-detail requests,
+    // retains its own acquisition/custody boundary.
+    property int periodicIntervalMs: 0
+    Timer {
+        id: monitorPeriodicTimer
+        interval: Math.max(1, systemTelemetry.periodicIntervalMs)
+        repeat: true
+        running: systemTelemetry.periodicIntervalMs > 0
+        onTriggered: systemTelemetry.refresh()
+    }
+
     // Compatibility default for standalone consumers; shell supplies union.
     property var contributorDemand: ["CPU", "MEMORY", "SWAP", "STORAGE", "GPU"]
 

@@ -869,6 +869,18 @@ PanelWindow {
     SystemTelemetry {
         id: sharedSystemTelemetry
 
+        // One shared periodic clock, not one timer per consuming window.
+        // A second visible consumer at the same cadence does not restart it.
+        // Preserve the former favorites-only slow demand and passive on-demand
+        // Hub/alert/watch routes without retaining an inactive monitor owner.
+        periodicIntervalMs: {
+            const app = appControlHost.window;
+            return SystemDetailDemand.periodicInterval(
+                cpuPlusWindow.menuOpen && (cpuPlusWindow.selectedModeIndex === 2 || cpuPlusWindow.selectedModeIndex === 3),
+                !!app && app.menuOpen && (app.selectedModeIndex === app.thermalModeIndex || app.selectedModeIndex === app.systemModeIndex),
+                !!app && app.hasMonitorFavorites());
+        }
+
         // One shared acquisition, union of currently visible detail consumers.
         // Hub, alerts and saved watch boxes retain fresh summary measurements.
         contributorDemand: {

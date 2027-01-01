@@ -8,14 +8,13 @@ reader=(root/"scripts/finance/banking_csv_reader.py").read_text()
 policy=(root/"widgets/FinanceBankingImportPolicy.js").read_text()
 finance=(root/"widgets/FinanceW.qml").read_text()
 
-assert "import QtQuick.Dialogs" in banking
+assert "import QtQuick.Dialogs" not in banking
 assert "import Quickshell.Io" in banking
-assert "FileDialog {" in banking
-assert "fileMode: FileDialog.OpenFile" in banking
-assert 'nameFilters: ["CSV statements (*.csv)"]' in banking
-assert "options: FileDialog.ReadOnly" in banking
+assert "CredenzaSelectionPicker {" in banking
+assert 'mode: "file"' in banking
+assert 'extensions: ["csv"]' in banking
 assert "statementPicker.open()" in banking
-assert 'onAccepted: banking.beginFileRead(String(selectedFile),banking.pickerSource)' in banking
+assert 'onSelected: urls=>banking.beginFileRead(urls[0],banking.pickerSource)' in banking
 assert "Process {" in banking and banking.count("Process {")==1
 assert "stdinEnabled: true" in banking
 assert 'Quickshell.shellPath("scripts/finance/banking_csv_reader.py")' in banking

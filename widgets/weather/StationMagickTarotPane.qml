@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Dialogs
 import "../../components"
 import "StationMagickTarotDeckPolicy.js" as Deck
 import "StationMagickTarotPhysicalPolicy.js" as Physical
@@ -15,11 +14,12 @@ Rectangle {
 
     // M6k // Explicit user-selected, read-only private image folder.
     // NO UPLOAD // No automatic scan, copy, saved path or art provider.
-    FolderDialog {
+    CredenzaSelectionPicker {
         id: tarotArtworkFolderPicker
+        mode: "directory"
         title: "Choose your private Wild Unknown card images folder"
-        onAccepted: {
-            const path=Deck.localFolderPath(selectedFolder);
+        onSelected: urls=>{
+            const path=Deck.localFolderPath(urls[0]);
             if(path!=="")artworkFolderInput.text=path;
         }
     }
@@ -72,7 +72,7 @@ Rectangle {
             catalogPage=Math.max(0,catalogPages-1);
     }
     onReadingChanged: inspectedDrawIndex=-1
-    onViewModeChanged: inspectedDrawIndex=-1
+    onViewModeChanged: { inspectedDrawIndex=-1; tarotArtworkFolderPicker.close(); }
     onSpreadIdChanged: {
         reading=drawMethod==="physical"
             ? Physical.start(Deck.SPREADS,Deck.DECK.id,spreadId)
@@ -265,6 +265,7 @@ Rectangle {
             ActionButton {
                 width: 64
                 height: 26
+                objectName:"tarotArtworkFolderBrowse"
                 label: "BROWSE"
                 labelPixelSize: 9
                 accentColor: Colors.cyan

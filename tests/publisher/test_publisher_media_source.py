@@ -29,10 +29,11 @@ class PublisherMediaSourceContracts(unittest.TestCase):
         self.assertNotIn("PanelWindow {", library)
 
     def test_picker_and_probe_are_deliberate_and_local(self):
-        self.assertIn("import QtQuick.Dialogs", picker)
-        self.assertIn("FileDialog.OpenFile", picker)
-        self.assertIn("FileDialog.ReadOnly", picker)
-        self.assertIn("onAccepted: picker.fileSelected", picker)
+        self.assertNotIn("import QtQuick.Dialogs", picker)
+        self.assertIn("CredenzaSelectionPicker {", picker)
+        self.assertIn('mode: "file"', picker)
+        self.assertIn('extensions: ["png","jpg","jpeg","webp","mp4","webm","mov"]', picker)
+        self.assertIn("onSelected: urls=>picker.fileSelected(urls[0])", picker)
         self.assertIn("active: false", library)
         self.assertIn('source: "PublisherMediaPicker.qml"', library)
         self.assertIn("PublisherMediaProbe.py", library)

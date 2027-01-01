@@ -44,8 +44,8 @@ Rectangle {
         verifiedKind = "";
         detachConfirmation = "";
     }
-    onVisibleChanged: if (!visible) clearPreview()
-    onActiveDraftIdChanged: detachConfirmation = ""
+    onVisibleChanged: if (!visible) { clearPreview(); if(mediaChooser.item)mediaChooser.item.closeChooser(); }
+    onActiveDraftIdChanged: {detachConfirmation = ""; if(mediaChooser.item)mediaChooser.item.closeChooser();}
 
     function openPicker() {
         if (mediaProbe.running || !snapshot.writable) return;
@@ -132,7 +132,7 @@ Rectangle {
     Connections {
         target: mediaChooser.item
         function onFileSelected(fileUrl) {
-            mediaPane.beginProbe("inspect", fileUrl, "", "");
+            if(mediaPane.visible && mediaPane.snapshot.writable)mediaPane.beginProbe("inspect", fileUrl, "", "");
         }
         function onCancelled() {
             mediaPane.feedback = "IMPORT CANCELLED // NO FILE CHANGES";

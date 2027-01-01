@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Dialogs
 import Quickshell
 import Quickshell.Io
 import "../components"
@@ -135,6 +134,7 @@ Item {
             notice="CLICK CLEAR AGAIN TO DISCARD ALL UNSAVED SESSION DATA";
             return;
         }
+        statementPicker.close();
         ledger=[];
         confirmed=[];
         pending=null;
@@ -148,33 +148,36 @@ Item {
         notice="SESSION CLEARED // NO FILES WERE MODIFIED";
     }
     onImportSourceIndexChanged: {
+        statementPicker.close();
         pending=null;
         armedPairKey="";
         if(fileState==="pending")fileState="cancelled";
     }
     onSelectedToolChanged: {
+        statementPicker.close();
         armedPairKey="";
         clearArmed=false;
         if(fileState==="pending")fileState="cancelled";
         bankingScroll.flickable.contentY=0;
     }
     onActiveChanged: {
+        if(!active)statementPicker.close();
         if(!active && fileState==="pending")fileState="cancelled";
     }
 
-    // A native Qt dialog selects one file. No requested paths are persisted.
-    FileDialog {
+    // Credenza selects one file; the source/version check stays here.
+    CredenzaSelectionPicker {
         id: statementPicker
         title: "Select one local CSV statement"
-        fileMode: FileDialog.OpenFile
-        nameFilters: ["CSV statements (*.csv)"]
-        options: FileDialog.ReadOnly
-        onAccepted: banking.beginFileRead(String(selectedFile),banking.pickerSource)
-        onRejected: banking.notice="FILE PICKER CANCELLED // NO CHANGE"
+        mode: "file"
+        extensions: ["csv"]
+        onSelected: urls=>banking.beginFileRead(urls[0],banking.pickerSource)
+        onCanceled: banking.notice="FILE PICKER CANCELLED // NO CHANGE"
     }
 
     Process {
         id: fileReader
+        objectName:"financeStatementFileReader"
         stdinEnabled: true
         onStarted: {
             if(banking.fileFrame) {
@@ -395,11 +398,12 @@ Item {
                 width: parent.width
                 height: visible ? 29 : 0
                 visible: banking.selectedTool==="import"
+                objectName:"financeChooseStatement"
                 label: banking.fileState==="pending"
                        ? "READING SELECTED CSV" : "SELECT LOCAL CSV FILE"
                 labelPixelSize: 9
                 accentColor: Colors.cyan
-                available: banking.fileState!=="pending" && !fileReader.running
+                available: banking.fileState!=="pending" && !fileReader.running && !statementPicker.pickerVisible
                 onLeftClicked: {
                     banking.pickerSource=banking.sourceId();
                     statementPicker.open();

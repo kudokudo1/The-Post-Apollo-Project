@@ -353,8 +353,9 @@ Item {
                 choose(AlarmManagerService.document.alarms[0].id);
         }
     }
+    onSoundLibraryOpenChanged: if(!soundLibraryOpen && soundImportLoader.item)soundImportLoader.item.closeChooser()
     onSettingsTabChanged: {
-        if (settingsTab !== "sound") soundLibraryOpen = false;
+        if (settingsTab !== "sound") { soundLibraryOpen = false; if(soundImportLoader.item)soundImportLoader.item.closeChooser(); }
         if (alarmCalendarPicker.visible
                 && ((alarmCalendarPicker.target === "once" && settingsTab !== "schedule")
                     || (alarmCalendarPicker.target === "pause" && settingsTab !== "pause")))
@@ -388,6 +389,7 @@ Item {
         source: "AlarmWavImportDialog.qml"
         onLoaded: {
             item.fileSelected.connect(function(url) {
+                if(!pane.visible || pane.settingsTab!=="sound" || !pane.soundLibraryOpen)return;
                 SoundLibraryService.importAudio(
                     url, pane.importNameFromUrl(url));
             });

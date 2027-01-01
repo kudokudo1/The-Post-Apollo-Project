@@ -13,7 +13,7 @@ const card=read("widgets/weather/StationMagickTarotCard.qml");
 const ctx=vm.createContext({});
 vm.runInContext(deck.replace(/^\.pragma library\s*/,""),ctx,{timeout:1000});
 const plain=x=>JSON.parse(JSON.stringify(x));
-test("M6k accepts only safe local Qt FolderDialog file URLs",()=>{
+test("M6k accepts only safe local Credenza directory file URLs",()=>{
     assert.equal(ctx.localFolderPath("file:///var/home/me/My%20Tarot"),
                  "/var/home/me/My Tarot");
     assert.equal(ctx.localFolderPath("file:///var/home/me/My%20Tarot/"),
@@ -44,9 +44,9 @@ test("M6k returned folder is usable by existing local artwork candidates",()=>{
     assert.equal(ctx.DECK.artworkIncluded,false);
 });
 test("M6k picker populates the original session-only artwork field",()=>{
-    assert.match(pane,/import QtQuick\.Dialogs/);
-    assert.match(pane,/FolderDialog\s*\{\s*id: tarotArtworkFolderPicker/);
-    assert.match(pane,/Deck\.localFolderPath\(selectedFolder\)/);
+    assert.doesNotMatch(pane,/import QtQuick\.Dialogs/);
+    assert.match(pane,/CredenzaSelectionPicker\s*\{\s*id: tarotArtworkFolderPicker\s*mode: "directory"/);
+    assert.match(pane,/Deck\.localFolderPath\(urls\[0\]\)/);
     assert.match(pane,/if\(path!==""\)artworkFolderInput\.text=path/);
     assert.match(pane,/label: "BROWSE"/);
     assert.match(pane,/onClicked: tarotArtworkFolderPicker\.open\(\)/);

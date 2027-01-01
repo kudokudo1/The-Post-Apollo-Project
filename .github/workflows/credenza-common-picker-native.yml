@@ -3,6 +3,15 @@ on:
   pull_request:
     paths:
       - 'components/CredenzaFilePicker.qml'
+      - 'components/CredenzaSelectionPicker.qml'
+      - 'widgets/AlarmWavImportDialog.qml'
+      - 'widgets/AlarmManagerPane.qml'
+      - 'widgets/FinanceBankingPane.qml'
+      - 'widgets/hub/NoteImageFileDialog.qml'
+      - 'widgets/hub/NoteMarkdownFileDialog.qml'
+      - 'widgets/publisher/PublisherMediaPicker.qml'
+      - 'widgets/publisher/PublisherMediaLibraryPane.qml'
+      - 'widgets/weather/StationMagickTarotPane.qml'
       - 'components/PromptAttachmentIngress.qml'
       - 'components/qmldir'
       - 'widgets/CredenzaW.qml'

@@ -170,7 +170,7 @@ test("M6g card front has original placeholder and OPTIONAL local-only image",()=
     // M6k permits a deliberate local-only folder chooser, not a general
     // file importer, scanner, downloader or artwork writer.
     assert.ok(!pane.includes("FileDialog"));
-    assert.match(pane,/FolderDialog\s*\{\s*id: tarotArtworkFolderPicker/);
+    assert.match(pane,/CredenzaSelectionPicker\s*\{\s*id: tarotArtworkFolderPicker\s*mode: "directory"/);
     assert.ok(!pane.includes("upload") || pane.includes("NO UPLOAD"));
 });
 test("M6g TAROT route does not modify other MAGICK rooms or record a journal",()=>{

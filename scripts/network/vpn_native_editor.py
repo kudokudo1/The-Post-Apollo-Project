@@ -6,6 +6,7 @@ import json, os, sys, re, subprocess
 from pathlib import Path
 import vpn_editor as owner
 import vpn_native_schema as schema
+import vpn_crl_directory as crl
 
 def cipher_options():
     # Same installed OpenVPN utility used by its provider's cipher combo.
@@ -42,6 +43,8 @@ def presented_value(connection,field):
     if field.get("compound")=="compression":
         if data.get("compress") in ("lzo","lz4","lz4-v2","yes"):return data["compress"]
         return {"yes":"lzo","no-by-default":"legacy-no","adaptive":"legacy-adaptive"}.get(data.get("comp-lzo"),"")
+    if field.get("compound")=="crl":
+        return "file" if data.get("crl-verify-file") else "directory" if data.get("crl-verify-dir") else "none"
     if field.get("compound")=="tls-auth":
         return next((k for k in ("ta","tls-crypt","tls-crypt-v2") if data.get(k)),"none")
     if field.get("compound")=="encryption":
@@ -108,6 +111,10 @@ def run(request):
                 values[field["key"]]=field["default"]
     from enterprise_file_picker import validate as validate_local_file
     values={key:validate_local_file(value) if value and specs[key]["kind"]=="path" else value for key,value in values.items()}
+    directory_receipt=None
+    if values.get("crl-verify-dir"):
+        directory_receipt=crl.inspect(values["crl-verify-dir"])
+        values["crl-verify-dir"]=directory_receipt["path"]
     draft=owner.clone(projection)
     vpn=draft.get_setting_vpn()
     if "tls-name-mode" in values or "tls-name-value" in values:
@@ -137,6 +144,9 @@ def run(request):
             if value in ("legacy-no","legacy-adaptive"):
                 vpn.add_data_item("comp-lzo","no-by-default" if value=="legacy-no" else "adaptive")
             elif value:vpn.add_data_item("compress",value)
+        elif f.get("compound")=="crl":
+            if value!="file":vpn.remove_data_item("crl-verify-file")
+            if value!="directory":vpn.remove_data_item("crl-verify-dir")
         elif f.get("compound")=="tls-auth":
             # Real key-selection fields follow the chosen mode; no pseudo-key.
             for key_to_clear in ("ta","tls-crypt","tls-crypt-v2"):
@@ -169,6 +179,7 @@ def run(request):
         if mode=="vpn-openvpn":
             changed={key for key in values if specs[key]["kind"]=="path"}
             if "tls-auth-mode" in values:changed.update(("ta","tls-crypt","tls-crypt-v2"))
+            if "crl-mode" in values:changed.add("crl-verify-file")
         candidate=owner.patch_existing(original,baseline,edited,request["name"],mode,changed)
         materials,refs=owner.capture_existing_materials(candidate,{key for key in values if key in changed and values[key]}) if mode=="vpn-openvpn" else ({},{})
         if "interface-name" in values:
@@ -178,6 +189,7 @@ def run(request):
     # Keep exact validated candidate and captured material inside this one
     # worker until explicit approval; never reread selected files on Save.
     def commit():
+        if directory_receipt is not None:owner.require(crl.revalidate(directory_receipt),"CRL_DIRECTORY_CHANGED")
         if original is not None:
             code=owner.save_existing_material(native,receipt,mode,original,candidate,materials,refs)
         else:code=owner.importer.save_with_material(candidate,materials,native)
@@ -210,10 +222,10 @@ def main():
             publish(result)
         except owner.Refused as e:
             code=str(e)
-            publish({"code":code if code in {"STALE_PROFILE","MODE_CHANGED","INVALID_NAME","INVALID_CONFIGURATION","UNSUPPORTED_SCRIPT","SECRET_REPLACEMENT_REFUSED","MATERIAL_REPLACEMENT_REFUSED","EDITOR_UNAVAILABLE","PROVIDER_FIELD_UNSUPPORTED","OUTCOME_UNKNOWN","INVALID_REQUEST","SECRET_STORAGE_REQUIRED"} else ("OUTCOME_UNKNOWN" if save else "INVALID_CONFIGURATION")})
+            publish({"code":code if code in {"STALE_PROFILE","MODE_CHANGED","INVALID_NAME","INVALID_CONFIGURATION","UNSUPPORTED_SCRIPT","SECRET_REPLACEMENT_REFUSED","MATERIAL_REPLACEMENT_REFUSED","EDITOR_UNAVAILABLE","PROVIDER_FIELD_UNSUPPORTED","OUTCOME_UNKNOWN","INVALID_REQUEST","SECRET_STORAGE_REQUIRED","CRL_DIRECTORY_CHANGED"} else ("OUTCOME_UNKNOWN" if save else "INVALID_CONFIGURATION")})
         except ValueError as e:
             code=str(e)
-            publish({"code":"OUTCOME_UNKNOWN" if save else code if code in {"SECRET_STORAGE_REQUIRED","INACTIVE_FIELD","REQUIRED_FIELD","UNKNOWN_OPTION","INVALID_NUMBER"} else "INVALID_CONFIGURATION"})
+            publish({"code":"OUTCOME_UNKNOWN" if save else code if code in {"SECRET_STORAGE_REQUIRED","INACTIVE_FIELD","REQUIRED_FIELD","UNKNOWN_OPTION","INVALID_NUMBER","INVALID_CRL_DIRECTORY"} else "INVALID_CONFIGURATION"})
         except Exception:
             publish({"code":"OUTCOME_UNKNOWN" if save else "INVALID_CONFIGURATION"})
 if __name__=="__main__":main()

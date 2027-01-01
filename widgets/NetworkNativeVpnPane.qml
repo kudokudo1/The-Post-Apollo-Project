@@ -65,9 +65,9 @@ Item {
         fileTarget="";fileOutput="";if(picker.running)picker.running=false;else if(fileExitSeen)fileSessionBusy=false
     }
     function chooseFile(field){
-        if(busy||reviewed||fileSessionBusy||field.locked||field.kind!=="path")return
+        if(busy||reviewed||fileSessionBusy||field.locked||!["path","directory"].includes(field.kind))return
         fileTarget=field.key;fileSessionBusy=true;fileOutput="";fileOutputSeen=false;fileExitSeen=false;fileExitOk=false
-        fileKind=field.key.toLowerCase().includes("key")||field.key==="ta"||field.key.startsWith("tls-crypt")?"key":field.key.toLowerCase().includes("ca")?"ca":"client"
+        fileKind=field.kind==="directory"?"crl-dir":field.key.toLowerCase().includes("key")||field.key==="ta"||field.key.startsWith("tls-crypt")?"key":field.key.toLowerCase().includes("ca")?"ca":"client"
         picker.running=true
     }
     function finishPicker(){
@@ -80,7 +80,7 @@ Item {
     }
     Process{
         id:picker
-        command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/enterprise_file_picker.py"),root.fileKind]
+        command:root.fileKind==="crl-dir"?["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/vpn_crl_directory.py"),"--choose"]:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/enterprise_file_picker.py"),root.fileKind]
         stdout:StdioCollector{onStreamFinished:{if(root.choosingFile){root.fileOutput=text;root.fileOutputSeen=true;root.finishPicker()}}}
         onExited:(code,signal)=>{if(root.choosingFile){root.fileExitSeen=true;root.fileExitOk=code===0&&signal===0;root.finishPicker()}else root.fileSessionBusy=false}
     }
@@ -149,12 +149,12 @@ Item {
         if(action==="save"&&["SAVED_INACTIVE","SAVED_EXISTING"].includes(code)){
             let selected=mode;discard();status="VPN SAVED // INACTIVE";saved(selected);return
         }
-        if(action==="save"&&code!=="STALE_PROFILE"){
+        if(action==="save"&&!["STALE_PROFILE","CRL_DIRECTORY_CHANGED"].includes(code)){
             hold=true;values=({});fields=[];reviewed=false;status="OUTCOME UNKNOWN // CHECK SAVED PROFILES";return
         }
         reviewed=false
-        status=code==="EDITOR_UNAVAILABLE"?"INSTALLED PROVIDER UNAVAILABLE":code==="STALE_PROFILE"?"SAVED PROFILE CHANGED // REFRESH":
-            code==="PROVIDER_FIELD_UNSUPPORTED"?"FIELD NOT ACCEPTED BY INSTALLED PROVIDER // CHECK OPTIONS":
+        status=code==="EDITOR_UNAVAILABLE"?"INSTALLED PROVIDER UNAVAILABLE":code==="STALE_PROFILE"?"SAVED PROFILE CHANGED // REFRESH":code==="CRL_DIRECTORY_CHANGED"?"REVOCATION DIRECTORY CHANGED // REVIEW AGAIN":
+            code==="INVALID_CRL_DIRECTORY"?"CHOOSE A VALID LOCAL REVOCATION DIRECTORY":code==="PROVIDER_FIELD_UNSUPPORTED"?"FIELD NOT ACCEPTED BY INSTALLED PROVIDER // CHECK OPTIONS":
             code==="SECRET_STORAGE_REQUIRED"?"SELECT PASSWORD STORAGE BEFORE ENTERING A NEW SECRET":
             code==="SECRET_REPLACEMENT_REFUSED"||code==="MATERIAL_REPLACEMENT_REFUSED"?"EXISTING CREDENTIAL REPLACEMENT NOT ADMITTED":"CONFIGURATION REFUSED // CHECK REQUIRED FIELDS"
     }
@@ -235,13 +235,13 @@ Item {
                     }
                     NetworkSettingsModeButton {
                         objectName:"vpnNativeChooseFile_"+entry.index
-                        width:parent.width;height:visible?24:0;visible:entry.modelData.kind==="path"&&!entry.modelData.locked
-                        textOnly:true;bordered:true;labelText:"CHOOSE LOCAL FILE";interactive:!root.busy&&!root.reviewed&&!root.fileSessionBusy
+                        width:parent.width;height:visible?24:0;visible:["path","directory"].includes(entry.modelData.kind)&&!entry.modelData.locked
+                        textOnly:true;bordered:true;labelText:entry.modelData.kind==="directory"?"CHOOSE LOCAL DIRECTORY":"CHOOSE LOCAL FILE";interactive:!root.busy&&!root.reviewed&&!root.fileSessionBusy
                         onTriggered:root.chooseFile(entry.modelData)
                     }
                 }
             }
-            NetworkHashText{width:parent.width;visible:root.fields.length>0;text:"NO AUTOMATIC CONNECTION. EXECUTABLE WRAPPERS REFUSED. Existing stored secrets stay locked. Explicit OpenVPN material replacement uses a private versioned copy; previous material is retained.";wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.orange}
+            NetworkHashText{width:parent.width;visible:root.fields.length>0;text:"NO AUTOMATIC CONNECTION. EXECUTABLE WRAPPERS REFUSED. Existing stored secrets stay locked. OpenVPN local material replacement uses a private versioned copy. CRL directory stays a live externally maintained revocation path, not a frozen copy.";wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.orange}
             NetworkSettingsModeButton{objectName:"vpnNativeReview";width:parent.width;height:28;visible:root.fields.length>0&&!root.reviewed;textOnly:true;bordered:true;labelText:"REVIEW";interactive:!root.busy&&!root.hold&&!root.choosingFile&&!worker.running;onTriggered:root.dispatch("review")}
             NetworkSettingsModeButton{objectName:"vpnNativeSave";width:parent.width;height:28;visible:root.reviewed;textOnly:true;bordered:true;labelText:"SAVE INACTIVE";interactive:!root.busy&&!root.hold;onTriggered:root.dispatch("save")}
             NetworkSettingsModeButton{width:parent.width;height:28;visible:root.reviewed;textOnly:true;bordered:true;labelText:"BACK TO FORM";interactive:!root.busy;onTriggered:root.cancelReview(false)}

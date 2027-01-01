@@ -176,6 +176,8 @@ Rectangle {
     property color selectedForegroundColor: redActionFace ? Colors.red : Colors.magenta
     property color keyboardSelectedForegroundColor: hoverForegroundColor
 
+    // Exact Settings artwork callers opt into the important magenta rim.
+    property bool settingsFace: false
     property color idleBorderColor: accentColor
     property color hoverBorderColor: redActionFace ? Colors.red : Colors.orange
     property color pressedBorderColor:
@@ -341,7 +343,7 @@ Rectangle {
         ? (moldedInksActive && !redActionFace ? Colors.orange : hoverForegroundColor)
         : idleForegroundColor)
 
-    readonly property color activeBorderColor: authoredPaint("border",
+    readonly property color activeBorderColor: settingsFace ? Colors.magenta : authoredPaint("border",
         redDismissHeld && moldedSemanticPress ? pressedFillColor
         : moldedSemanticPress && moldedRimFeedbackActive ? contentGlowColor
         : pressed

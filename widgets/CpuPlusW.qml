@@ -1458,6 +1458,7 @@ PanelWindow {
                     selected: index === cpuPlusWindow.selectedModeIndex
                     bordered: true
                     customArtwork: true
+                    settingsArtwork: modelData.name === "SETTINGS"
 
                     // Each inactive sampler loses its source reference;
                     // merely setting its opacity to zero is insufficient.

@@ -186,7 +186,8 @@ Item {
             : 1
 
         border.color:
-            keyboardSelector || mouseSelector
+            settingsArtwork ? Colors.magenta
+            : keyboardSelector || mouseSelector
             ? Colors.orange
             : dangerAccent
             ? Colors.red

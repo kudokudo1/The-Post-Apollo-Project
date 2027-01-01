@@ -176,8 +176,8 @@ Rectangle {
         : primaryHovered ? hoveredFillColor
         : idleFillColor)
 
-    border.width: bordered || authoredBorder ? borderThickness : 0
-    border.color: authoredPaint("border",
+    border.width: bordered || authoredBorder || settingsArtwork ? borderThickness : 0
+    border.color: settingsArtwork ? Colors.magenta : authoredPaint("border",
         pressed ? pressedBorderColor
         : heldHoverPaint ? hoverPrimaryColor
         : selected ? selectedPrimaryColor
@@ -225,8 +225,8 @@ Rectangle {
                 id: defaultArtworkGrid
                 anchors.centerIn: parent
                 columns: modeButton.horizontalContent ? 2 : 1
-                rows: modeButton.horizontalContent ? 1 : 2
-                spacing: modeButton.contentSpacing
+                rows: modeButton.horizontalContent || (modeButton.settingsArtwork && !modeButton.labelText.length) ? 1 : 2
+                spacing: modeButton.settingsArtwork && !modeButton.labelText.length ? 0 : modeButton.contentSpacing
                 horizontalItemAlignment: modeButton.settingsArtwork ? Grid.AlignHCenter : Grid.AlignLeft
     
                 GohuText {

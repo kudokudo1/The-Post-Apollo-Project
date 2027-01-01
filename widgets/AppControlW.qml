@@ -21687,6 +21687,8 @@ AppControlPanel {
                         required property int index
                         required property var modelData
 
+                        settingsFace: modelData._appControlBuiltin === "settings"
+
                         width: appActionSection.width - 10
                         height: 34
 

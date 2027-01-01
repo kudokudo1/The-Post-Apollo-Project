@@ -692,6 +692,7 @@ PanelWindow {
                             readonly property bool blueRadio:modelData.id==="bluetooth"||modelData.id==="hotspot"
                             idlePrimaryColor:blueRadio?Colors.blue:Colors.cyan
                             customArtwork:true;labelText:modelData.label;labelFontSize:10;bordered:true
+                            settingsArtwork:modelData.id==="settings"
                             // TextHashGlow's DropShadow includes the crisp sampled image.
                             // The type glyph already paints itself; use one local RGB blur
                             // under it, never a second detached copy above the live artwork.

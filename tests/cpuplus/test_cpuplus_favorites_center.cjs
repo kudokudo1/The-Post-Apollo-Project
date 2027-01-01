@@ -1673,7 +1673,7 @@ test("U8a two-click red left collection delete invokes store only on confirmatio
   const start=source.indexOf("id: leftCollectionDelete");
   const after=source.slice(start);
   const marker="onLeftClicked: {";
-  const a=after.indexOf(marker),b=after.indexOf("\n                                    }\n                                }\n",a);
+  const a=after.indexOf(marker),b=after.indexOf("\n                                        }\n                                    }\n",a);
   assert.ok(start>=0 && a>=0 && b>a);
   const action=after.slice(a+marker.length,b);
   const calls=[];
@@ -1741,7 +1741,7 @@ test("U8d ordinary Console button and other open-only Favorites filters preserve
   const iconExpr=propertyExpr("iconInk","frameInk");
   const frameExpr=propertyExpr("frameInk","iconGlowInk");
   const glowExpr=main.split("readonly property color iconGlowInk:")[1]
-     .split("\n\n                            width:")[0].trim();
+     .split(/\n[ \t]*\n[ \t]*width:/)[0].trim();
   const colors={white:"#DCF3FA",cyan:"#55CFCA",magenta:"#C74EC7",
     orange:"#ED981A",yellow:"#F2BE4E"};
   for(const [category,icon,border,glow] of [
@@ -2165,7 +2165,7 @@ test("U9c middle search is live, source-only and suppresses CPU++ hotkeys when f
   assert.match(pane,/pane\.menuFilter="ALL"/);
   assert.match(pane,/listScroll\.contentY=0/);
   assert.match(pane,/onLeftClicked: favoritesSearchInput\.text=""/);
-  assert.match(pane,/area==="selector" && favoritesSearchInput\.activeFocus/);
+  assert.match(pane,/area==="selector" && \(favoritesSearchInput\?\.activeFocus \?\? false\)/);
   assert.match(cpu,/favoritesSelectorPane\.editingText/);
   const searchUI=pane.slice(pane.indexOf("id: favoritesSearchBar"),
     pane.indexOf("id: listScroll"));
@@ -2297,9 +2297,9 @@ test("U9f middle Favorites rows use selected-over-hover full-row palette and glo
     o.isHovered=vm.runInNewContext(extract("readonly property bool isHovered:",
       "readonly property color rowAccent:"),o);
     o.rowAccent=vm.runInNewContext(extract("readonly property color rowAccent:",
-      "\n\n                        color:"),o);
-    const fill=vm.runInNewContext(extract("\n                        color:",
-      "\n                        border.width:"),o);
+      /\n\s*color:/),o);
+    const fill=vm.runInNewContext(extract(/\n\s*color:/,
+      /\n\s*border\.width:/),o);
     return {isOpen:o.isOpen,isHovered:o.isHovered,accent:o.rowAccent,fill};
   }
   assert.deepEqual(evaluate(false,false,false),
@@ -2559,4 +2559,18 @@ test("K6e: KILL owner navigation stays within CPU++ and retains legacy favorite 
   assert.equal(host.menuOpen,true);
   assert.doesNotMatch(shell.slice(a,b),/"KILL":appControlWindow\.killModeIndex/);
   assert.match(shell,/onFavoriteOwnerNavigationRequested: function\(owner,view\)[\s\S]*?if \(view === "KILL"\)/);
+});
+
+test("Favorites admits only the occupied bay and preserves previously admitted edits",()=>{
+  const pane=read("widgets/cpuplus/CpuPlusFavoritesHubPane.qml");
+  assert.match(pane,/component AreaSlot: Loader/);
+  assert.match(pane,/active: admitted \|\| pane\.area === areaKey/);
+  assert.match(pane,/visible: pane\.area === areaKey/);
+  assert.match(pane,/onLoaded: \{\s*admitted = true;/);
+  for(const area of ["overview","selector","details"])
+    assert.match(pane,new RegExp('objectName: "cpuFavoritesArea_'+area+'"\\s+areaKey: "'+area+'"'));
+  assert.match(pane,/property string searchQuery: ""/);
+  assert.match(pane,/text: pane\.searchQuery/);
+  assert.match(pane,/pane\.searchQuery\s*=\s*text/);
+  assert.match(pane,/selectorSlot\.item\?\.searchInput \?\? null/);
 });

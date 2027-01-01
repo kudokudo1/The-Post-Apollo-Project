@@ -8,6 +8,7 @@ ShellRoot{
  property int step:0
  property int ticks:0
  property bool busy:false
+ property bool inTick:false
  property var pixels:null
  property int sampleWidth:0
  property int sampleHeight:0
@@ -35,15 +36,15 @@ ShellRoot{
  function drag(view,b,x,y,xx,yy){const p=view.screenAt(b.x+x,b.y+y),q=view.screenAt(b.x+xx,b.y+yy);pointer.mousePress(view,p.x,p.y,Qt.LeftButton,Qt.NoModifier,0);pointer.mouseMove(view,q.x,q.y,75,Qt.LeftButton,Qt.NoModifier);pointer.mouseRelease(view,q.x,q.y,Qt.LeftButton,Qt.NoModifier,0);}
  function solidPixels(){let n=0;for(let i=3;i<pixels.length;i+=4){if(pixels[i]!==0&&pixels[i]!==255)return -1;if(pixels[i]===255)n++;}return n;}
  Timer{interval:250;repeat:true;running:true;onTriggered:{
-    if(h.busy)return;if(++h.ticks>220){h.check(false,"timeout "+h.step+" "+document.notice);return;}
+    if(h.busy||h.inTick)return;h.inTick=true;try{if(++h.ticks>220){h.check(false,"timeout "+h.step+" "+document.notice);return;}
     const a=document,d=layout,archive=archiveOwner,view=h.get("soulWorkspaceViewport");if(!view)return;
     if(h.step===0){window.requestActivate();view.forceActiveFocus();if(!window.active)return;h.step++;return;}
     if(h.step===1){
         if(Quickshell.env("SOUL_PIXEL_PHASE")==="read"){if(!archive.busy&&archive.refresh())h.step=20;return;}
         const meta={dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:null};if(!h.check(a.spawnCanvas(480,360,80,80,meta,"Pixel brush"),"actual 80px artboard"))return;
-        d.setExtent("left-outer",100);d.setExtent("left-inner",180);d.setPaneExtent(2,320);view.centerSelected();view.zoomCenter(4);view.centerSelected();h.step++;return;}
+        d.selectOpeningPencil();d.setExtent("left-outer",100);d.setExtent("left-inner",180);d.setPaneExtent(2,320);view.centerSelected();view.zoomCenter(4);view.centerSelected();h.step++;return;}
     if(h.step===2){const p=h.get("soulPixelBrushButton"),normal=h.get("soulPaneOneSection_2_button_2"),eraser=h.get("soulPaneOneSection_2_button_4");
-        if(!h.check(p&&p.visible&&normal&&eraser&&p.mapToItem(p.parent.parent,0,0).y<=eraser.mapToItem(p.parent.parent,0,0).y&&normal.selected&&view.drawingTool==="pencil","normal Pencil is default; Pixel precedes Eraser"))return;
+        if(!h.check(p&&p.visible&&normal&&eraser&&(p.mapToItem(work,0,0).y<eraser.mapToItem(work,0,0).y||(p.mapToItem(work,0,0).y===eraser.mapToItem(work,0,0).y&&p.mapToItem(work,0,0).x<eraser.mapToItem(work,0,0).x))&&normal.selected&&view.drawingTool==="pencil","normal Pencil is default; Pixel precedes Eraser"))return;
         d.setStroke("1:1","thickness",12);if(!h.check(h.click(p)&&view.drawingTool==="pixel"&&d.activeStroke.thickness===1&&p.selected&&d.paneMode(2)===1,"actual separate native Pixel tool and P2 options"))return;
         const f=h.get("soulStrokeFader_thickness");if(!h.check(f.minimumValue===1&&f.maximumValue===3&&!d.setStroke("pixel","thickness",4),"actual fader range 1–3"))return;
         d.colorDraft.editHsv(0,1,1);h.drag(view,a.selectedBoard,10.5,10.5,18.5,14.5);h.step++;return;}
@@ -71,5 +72,6 @@ ShellRoot{
     if(h.step===20){if(archive.busy)return;if(!h.check(archive.entries.length===1&&archive.open(archive.entries[0].ref),"cold pixel open"))return;h.step++;return;}
     if(h.step===21){if(archive.busy)return;const ls=a.layerList(a.selectedBoard);if(!h.check(ls.length===2&&ls[0].content.every(m=>m.tool==="pixel")&&ls[1].content.every(m=>m.kind.startsWith("raster-")),"cold exact pixel records"))return;console.warn("SOUL_PIXEL_RECORDS",JSON.stringify(ls));if(!h.sample(a))return;h.step++;return;}
     if(h.step===22){if(!h.pixels)return;if(!h.check(h.solidPixels()===8&&h.alpha(50,50)===0,"actual cold raster pixel alpha"))return;console.warn("SOUL_PIXEL_READ_PASS");Qt.quit();}
+ }finally{h.inTick=false;}
  }}
 }

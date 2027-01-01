@@ -51,12 +51,15 @@ jobs:
           from PIL import Image
           from pathlib import Path
           root=Path("soul-ink-guide-previews")
-          images=[]
-          for mode in ("random","checker","fixed","live"):
-              a,b=[Image.open(root/f"{mode}-{pane}.png").convert("RGBA") for pane in ("one","three")]
-              assert a.size==b.size and a.tobytes()==b.tobytes(),mode
-              images.append(a.tobytes())
-          assert len(set(images))==4,"actual distinct guide modes/receipts"
+          # P3 may now reserve a smaller or inline guide bar; each actual
+          # native surface is rendered in its own dimensions. QML verifies
+          # identical authoritative seed/mode/star receipt, not identical size.
+          for pane in ("one","three"):
+              images=[Image.open(root/f"{mode}-{pane}.png").convert("RGBA")
+                      for mode in ("random","checker","fixed","live")]
+              assert len({im.size for im in images})==1,(pane,"stable native geometry across modes")
+              assert all(im.width>0 and im.height>0 and len(set(im.getdata()))>1 for im in images),(pane,"actual guide ink")
+              assert len({im.tobytes() for im in images})==4,(pane,"actual distinct guide modes/receipts")
           print("SOUL_INK_GUIDE_NATIVE_PIXELS_PASS")
           PY
       - uses: actions/upload-artifact@v4

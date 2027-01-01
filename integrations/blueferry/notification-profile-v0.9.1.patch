@@ -1,0 +1,23 @@
+--- a/src/blueferry/sinks/libnotify.py
++++ b/src/blueferry/sinks/libnotify.py
+@@ -358,4 +358,8 @@
+             actions = ["default", "Open conversation"] if handle else []
+             hints = _notification_hints(handle)
++            hints["category"] = "im.received"
++            profile = config.current_profile_id(config.IPHONE_MAC)
++            if profile:
++                hints["x-post-apollo-phone-profile-v1"] = profile
+             photo = self._photo_uri(event)
+             if photo:
+@@ -534,4 +538,11 @@
+             "transient": dbus.Boolean(True),
+         }
++        profile = config.current_profile_id(config.IPHONE_MAC)
++        if profile:
++            hints["x-post-apollo-phone-profile-v1"] = profile
++        if event.category == CategoryID.Social:
++            hints["category"] = "social"
++        elif event.category == CategoryID.Email:
++            hints["category"] = "email.arrived"
+         click_id = ""
+         if clickable:

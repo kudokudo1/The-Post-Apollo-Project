@@ -1252,6 +1252,7 @@ PanelWindow {
                     "eventRevision":Number(entry.eventRevision||0),
                     "source": String(entry.source || ""),
                     "sourceId": String(entry.sourceId || ""),
+                    "phoneDeviceName":String((entry.context||{}).phoneDeviceName||""),
                     "title": String(entry.title || ""),
                     // Keep the exact title used by the backend policy matcher.
                     "originalTitle": String(entry.originalTitle || entry.title || ""),
@@ -3273,6 +3274,7 @@ PanelWindow {
                         readonly property bool photoOnly:AttachmentPreview.imageOnly(attachmentPreviewJson,message)
                         required property string groupMediaJson
                         readonly property var groupInfo:BrowserSiteIdentity.iconKindFor(websiteHost)==="youtube"?null:GroupMedia.describe(JSON.parse(scopeInfoJson||"{}"),groupMediaJson)
+                        required property string phoneDeviceName
                         required property bool messagePresentation
                         required property bool messageAvatarProvided
                         required property string inlineReplyReceipt
@@ -3719,6 +3721,7 @@ PanelWindow {
 
                             GlowText {
                                 id: appName
+                                objectName:"historyNotificationSource"
                                 anchors {
                                     top: receivedTimestamp.bottom
                                     left: appIconBox.right
@@ -3731,7 +3734,7 @@ PanelWindow {
                                 z: 1
                                 text: notificationEntry.website !== ""
                                     ? notificationEntry.source + " // " + notificationEntry.website
-                                    : NotificationNativeIcon.displaySource(notificationEntry.source)
+                                    : NotificationNativeIcon.displaySource(notificationEntry.source,notificationEntry.phoneDeviceName)
                                 pixelSize: root.appNameFontSize
                                 textColor: notificationEntry.sourceColor
                                 glowColor: notificationEntry.sourceColor

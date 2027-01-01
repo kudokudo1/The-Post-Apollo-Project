@@ -20,9 +20,8 @@ Singleton {
         const hints = notification.hints || {};
         const category = hints["category"];
 
-        return typeof category === "string" && category.trim() !== ""
-            ? category.trim().toLowerCase()
-            : "generic";
+        const original=typeof category === "string" && category.trim() !== "" ? category : "generic";
+        return NativeIcon.effectiveCategory(original,notification.appName,notification.appIcon,notification.actions);
     }
 
     // The QsNotification exposes the freedesktop urgency level as an enum.
@@ -62,6 +61,8 @@ Singleton {
             "websiteIcon": website.icon,
             "youtubeMediaJson": youtube,
             "context": { "notificationScope": scope },
+            // Ephemeral selector only, never persisted or used as reply authority.
+            "phoneProfileHint": NativeIcon.blueFerryProfileHint(source,notification.appIcon,notification.hints||{}),
             "title": notification.summary,
             "message": notification.body,
             "originalTitle": notification.summary,

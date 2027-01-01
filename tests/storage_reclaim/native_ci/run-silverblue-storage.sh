@@ -139,6 +139,7 @@ EOF
 genisoimage -quiet -volid PASTORCI -joliet -rock -o "$tmp/seed.iso" "$tmp/seed"/*
 qemu-img create -q -f qcow2 "$tmp/boot.qcow2" 40G
 qemu-img create -q -f qcow2 "$tmp/fresh-storage.qcow2" 8G
+qemu-img create -q -f qcow2 "$tmp/near-storage.qcow2" 8G
 # Installer sees only fresh VM boot disk; no host storage, NIC, or shared fs.
 phase=install
 qemu-system-x86_64 -machine accel=kvm -m 4096 -smp 3 -display none -monitor none \
@@ -177,7 +178,9 @@ run_phase() {
   local extra=()
   if [[ "$attach_data" == 1 ]]; then
     extra=(-drive "if=none,id=storagefixture,file=$tmp/fresh-storage.qcow2,format=qcow2"
-      -device virtio-blk-pci,drive=storagefixture,serial=PASTORCI-DATA-v1)
+      -device virtio-blk-pci,drive=storagefixture,serial=PASTORCI-DATA-v1
+      -drive "if=none,id=nearfixture,file=$tmp/near-storage.qcow2,format=qcow2"
+      -device virtio-blk-pci,drive=nearfixture,serial=PASTORCI-NEAR-v1)
   fi
   echo "STORAGE_VM_HOST_STAGE // $phase explicit_boot_disk=1 dedicated_data_disk=$attach_data"
   qemu-system-x86_64 -machine accel=kvm -m 4096 -smp 3 -display none -monitor none \
@@ -263,7 +266,7 @@ if ! grep -aFq 'STORAGE_VM_PASS // REAL_POPULATED_EMPTY_ONLY_POSITIVE_CAPACITY' 
   echo "STORAGE_VM_BLOCKED // NO_POSITIVE_POPULATED_RECLAIM_PROOF; ROLLBACK_RECEIPT_PRESERVED"
   exit 78
 fi
-if ! grep -aFq 'STORAGE_VM_PASS // REAL_NEAR_ALLOCATED_EMPTY_ONLY_POSITIVE_CAPACITY' "$evidence/installed-qualification.log" || ! grep -aFq 'STORAGE_VM_PASS // NEAR_ALLOCATED_RETAINED_CHECKSUMS_VERIFIED' "$evidence/installed-qualification.log"; then
+if ! grep -aFq 'STORAGE_VM_PASS // FRESH_PREFIX_RETAINED_EXACT_EXTENTS_AND_GROW' "$evidence/installed-qualification.log" || ! grep -aFq 'STORAGE_VM_PASS // REAL_NEAR_ALLOCATED_EMPTY_ONLY_POSITIVE_CAPACITY' "$evidence/installed-qualification.log" || ! grep -aFq 'STORAGE_VM_PASS // NEAR_ALLOCATED_RETAINED_CHECKSUMS_VERIFIED' "$evidence/installed-qualification.log"; then
   echo "STORAGE_VM_BLOCKED // NO_POSITIVE_NEAR_ALLOCATED_RECLAIM_PROOF; ROLLBACK_RECEIPT_PRESERVED"
   exit 78
 fi

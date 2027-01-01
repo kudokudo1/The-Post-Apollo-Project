@@ -6,6 +6,7 @@ import QtQuick
 CrossCloseButton {
     id: button
     property string backCaption: ""
+    property bool elideBackCaption: false
     signal backRequested()
     Accessible.name: backCaption || "Back"
     showLabel: false
@@ -30,6 +31,7 @@ CrossCloseButton {
             font.pixelSize: button.backCaption.length ? 10 : button.labelPixelSize
             minimumPixelSize: 7
             fontSizeMode: Text.HorizontalFit
+            elide: button.elideBackCaption && button.backCaption.length ? Text.ElideRight : Text.ElideNone
             rotation: button.backCaption.length ? 0 : 90
             color: button.foregroundColor
         }

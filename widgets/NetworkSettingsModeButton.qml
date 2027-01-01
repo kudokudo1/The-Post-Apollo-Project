@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import "../components"
 
 // A Network settings action always fits its owner's available chassis.
@@ -15,6 +16,9 @@ ModeButton {
     labelFontSize: Math.max(minimumLabelFontSize,Math.min(preferredLabelFontSize,
         Math.floor(preferredLabelFontSize*labelMaximumWidth/Math.max(1,labelMetrics.advanceWidth))))
     Accessible.name: labelText
+    Controls.ToolTip.visible: hovered && documentLabelItem?.truncated === true
+    Controls.ToolTip.delay: 500
+    Controls.ToolTip.text: labelText
 
     TextMetrics {
         id: labelMetrics

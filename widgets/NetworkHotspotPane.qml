@@ -36,11 +36,11 @@ Item {
                     text:modelData.name+" // "+(!modelData.hotspotCapable?"AP / WPA2 NOT REPORTED":!modelData.permanentMac?"IDENTITY UNAVAILABLE":!modelData.ready?"DISABLED OR UNMANAGED":modelData.active?"IN USE":"READY")}
             }
             NetworkHashText{visible:!pane.owner.hotspotDevices.length;width:parent.width;text:"NO WI-FI ADAPTER OBSERVED";font.pixelSize:10;color:Colors.yellow;wrapMode:Text.Wrap}
-            ModeButton{objectName:"networkHotspotAdd";visible:!pane.creating;width:parent.width;height:30;labelText:"ADD HOTSPOT";textOnly:true;bordered:true;interactive:pane.available&&pane.owner.hotspotDevices.some(d=>d.ready&&d.hotspotCapable&&!!d.permanentMac);opacity:interactive?1:.45;onTriggered:pane.begin()}
+            NetworkSettingsModeButton{objectName:"networkHotspotAdd";visible:!pane.creating;width:parent.width;height:30;labelText:"ADD HOTSPOT";textOnly:true;bordered:true;interactive:pane.available&&pane.owner.hotspotDevices.some(d=>d.ready&&d.hotspotCapable&&!!d.permanentMac);opacity:interactive?1:.45;onTriggered:pane.begin()}
             Column{width:parent.width;visible:pane.creating;spacing:4
                 NetworkHashText{width:parent.width;text:"NEW HOTSPOT // NOT SAVED";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
                 Repeater{model:pane.creating?pane.owner.hotspotDevices.filter(d=>d.ready&&d.hotspotCapable&&!!d.permanentMac):[]
-                    ModeButton{required property var modelData;required property int index;objectName:"networkHotspotAdapter_"+index;width:parent.width;height:28;textOnly:true;bordered:true;labelText:modelData.name;selected:pane.adapterPath===modelData.path;interactive:pane.available;onTriggered:pane.adapterPath=modelData.path}
+                    NetworkSettingsModeButton{required property var modelData;required property int index;objectName:"networkHotspotAdapter_"+index;width:parent.width;height:28;textOnly:true;bordered:true;labelText:modelData.name;selected:pane.adapterPath===modelData.path;interactive:pane.available;onTriggered:pane.adapterPath=modelData.path}
                 }
                 NetworkHashText{width:parent.width;text:"NETWORK NAME / SSID";font.pixelSize:10;color:Colors.cyan}
                 Rectangle{width:parent.width;height:28;color:Colors.dark;border.width:1;border.color:ssid.activeFocus?Colors.magenta:Colors.cyan
@@ -53,7 +53,7 @@ Item {
                 NetworkHashText{width:parent.width;text:"8–63 password characters. WPA3 AP support is not attested by the adapter inventory. NetworkManager stores credentials.";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
                 Row{width:parent.width;spacing:5
                     SaveButton{objectName:"networkHotspotSave";width:42;height:30;available:pane.valid;interactive:available;onSaveRequested:pane.save()}
-                    ModeButton{objectName:"networkHotspotCancel";width:parent.width-47;height:30;labelText:"CANCEL";textOnly:true;bordered:true;onTriggered:pane.cancel()}
+                    NetworkSettingsModeButton{objectName:"networkHotspotCancel";width:parent.width-47;height:30;labelText:"CANCEL";textOnly:true;bordered:true;onTriggered:pane.cancel()}
                 }
             }
             Repeater{model:pane.owner.hotspotProfiles
@@ -65,9 +65,9 @@ Item {
                             ModeButton{id:hotspotGear;objectName:"networkHotspotGear_"+entry.parent.index;width:28;height:28;textOnly:true;bordered:true;settingsArtwork:true;labelText:"";interactive:pane.available&&!pane.creating;onTriggered:pane.editRequested(entry.parent.modelData)}
                         }
                         Repeater{model:modelData.active?[]:pane.owner.hotspotDevices.filter(d=>modelData.adapters.includes(d.path))
-                            ModeButton{required property var modelData;required property int index;objectName:"networkHotspotStart_"+entry.parent.index+"_"+index;width:parent.width;height:28;textOnly:true;bordered:true;labelText:modelData.active?"ADAPTER IN USE // "+modelData.name:"START // "+modelData.name;interactive:pane.available&&!pane.creating&&modelData.ready&&!modelData.active;opacity:interactive?1:.45;onTriggered:pane.owner.startHotspot(entry.parent.modelData,modelData)}
+                            NetworkSettingsModeButton{required property var modelData;required property int index;objectName:"networkHotspotStart_"+entry.parent.index+"_"+index;width:parent.width;height:28;textOnly:true;bordered:true;labelText:modelData.active?"ADAPTER IN USE // "+modelData.name:"START // "+modelData.name;interactive:pane.available&&!pane.creating&&modelData.ready&&!modelData.active;opacity:interactive?1:.45;onTriggered:pane.owner.startHotspot(entry.parent.modelData,modelData)}
                         }
-                        ModeButton{objectName:"networkHotspotStop_"+parent.parent.index;width:parent.width;height:28;visible:entry.parent.modelData.active;textOnly:true;bordered:true;labelText:"STOP HOTSPOT";interactive:pane.available;onTriggered:pane.owner.stopHotspot(entry.parent.modelData)}
+                        NetworkSettingsModeButton{objectName:"networkHotspotStop_"+parent.parent.index;width:parent.width;height:28;visible:entry.parent.modelData.active;textOnly:true;bordered:true;labelText:"STOP HOTSPOT";interactive:pane.available;onTriggered:pane.owner.stopHotspot(entry.parent.modelData)}
                         NetworkHashText{width:parent.width;visible:!entry.parent.modelData.active&&!entry.parent.modelData.adapters.length;text:"NO COMPATIBLE EXACT ADAPTER // REVIEW PROFILE";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
                     }
                 }

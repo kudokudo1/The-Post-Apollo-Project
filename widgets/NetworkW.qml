@@ -701,9 +701,9 @@ PanelWindow {
                             selected:root.selectedMode===modelData.id
                             heldHoverPaint:modeDrag.held&&modeRailView.dragMode===modelData.id
                             Column{
-                                anchors.centerIn:parent;spacing:0;width:typeMode.longVpn?parent.width-6:implicitWidth
+                                anchors.centerIn:parent;spacing:0;width:Math.max(0,parent.width-6)
                                 Item{
-                                    width:36;anchors.horizontalCenter:parent.horizontalCenter
+                                    width:Math.min(36,parent.width);anchors.horizontalCenter:parent.horizontalCenter
                                     visible:typeIcon.sourceComponent!==null;height:visible?19:0
                                     Loader{
                                         id:typeIcon;objectName:"networkTypeGlyph_"+typeMode.modelData.id
@@ -727,12 +727,12 @@ PanelWindow {
                                     }
                                 }
                                 Item{
-                                    width:typeMode.longVpn?parent.width:typeLabel.implicitWidth
+                                    width:parent.width
                                     height:typeMode.longVpn?typeLabel.contentHeight:13
                                     anchors.horizontalCenter:parent.horizontalCenter
                                     GohuText{
                                         id:typeLabel;objectName:"networkTypeLabel_"+typeMode.modelData.id
-                                        anchors.fill:parent;wrapMode:typeMode.longVpn?Text.Wrap:Text.NoWrap;horizontalAlignment:Text.AlignHCenter
+                                        anchors.fill:parent;wrapMode:typeMode.longVpn?Text.Wrap:Text.NoWrap;elide:typeMode.longVpn?Text.ElideNone:Text.ElideRight;horizontalAlignment:Text.AlignHCenter
                                         text:typeMode.labelText;font.pixelSize:10;color:typeMode.modelData.id==="settings"?Colors.white:typeMode.labelColor
                                     }
                                     // Same single-source rule as the glyph. The live text
@@ -762,6 +762,8 @@ PanelWindow {
                                 onAborted:modeRailView.cancelDrag()
                             }
                             Accessible.name:modelData.label
+                            Controls.ToolTip.visible: hovered && typeLabel.truncated
+                            Controls.ToolTip.delay:500;Controls.ToolTip.text:labelText
                             onTriggered:if(modeRailView.suppressMode!==modelData.id&&!modeRailView.dragMode)root.selectMode(modelData.id)
                             onWheel:event=>modeScroll.handleWheel(event)
                             onActiveFocusChanged:if(activeFocus&&scrollMember)modeRailView.reveal(typeMode)
@@ -796,20 +798,21 @@ PanelWindow {
                             elide:Text.ElideRight
                         }
                         Row{width:parent.width;height:visible?28:0;visible:root.lastUsedMode&&!root.savedProfilesMode;spacing:4
-                            ModeButton{objectName:"networkMemoryHistory";width:(parent.width-4)/2;height:parent.height;textOnly:true;bordered:true;labelText:"History";selected:root.memoryTab==="history";onTriggered:root.setMemoryTab("history")}
-                            ModeButton{objectName:"networkMemoryFavorites";width:(parent.width-4)/2;height:parent.height;textOnly:true;bordered:true;labelText:"Favorites";selected:root.memoryTab==="favorites";onTriggered:root.setMemoryTab("favorites")}
+                            NetworkSettingsModeButton{objectName:"networkMemoryHistory";width:(parent.width-4)/2;height:parent.height;textOnly:true;bordered:true;labelText:"History";selected:root.memoryTab==="history";onTriggered:root.setMemoryTab("history")}
+                            NetworkSettingsModeButton{objectName:"networkMemoryFavorites";width:(parent.width-4)/2;height:parent.height;textOnly:true;bordered:true;labelText:"Favorites";selected:root.memoryTab==="favorites";onTriggered:root.setMemoryTab("favorites")}
                         }
-                        Row{
-                            width:parent.width;height:visible?28:0;visible:!root.savedProfilesMode&&root.selectedMode==="wifi"&&!!root.wifiActions;spacing:4
-                            ModeButton{
-                                objectName:"networkWifiScan";width:Math.max(0,parent.width-90);height:parent.height;textOnly:true;bordered:true;labelFontSize:9
+                        Grid{
+                            id:wifiActionStrip
+                            width:parent.width;columns:width<136?1:2;height:visible?(columns===1?60:28):0;visible:!root.savedProfilesMode&&root.selectedMode==="wifi"&&!!root.wifiActions;spacing:4
+                            NetworkSettingsModeButton{
+                                objectName:"networkWifiScan";width:parent.columns===1?parent.width:Math.max(0,parent.width-90);height:28;textOnly:true;bordered:true;preferredLabelFontSize:9
                                 labelText:root.wifiActions?.scanActive?"STOP SCAN":"SCAN NETWORKS"
                                 interactive:root.wifiActions?.scanActive||root.wifiActions?.scanAvailable===true
                                 opacity:interactive?1:.45;selected:root.wifiActions?.scanActive===true
                                 onTriggered:{root.actionNotice="";if(root.wifiActions.scanActive)root.wifiActions.stopScan();else root.wifiActions.requestScan()}
                             }
                             ActionButton{
-                                id:radio;objectName:"networkWifiRadio";width:86;height:parent.height
+                                id:radio;objectName:"networkWifiRadio";width:parent.columns===1?parent.width:86;height:28
                                 readonly property bool redAction:root.wifiActions?.radioEnabled===true
                                 accentColor:redAction?Colors.red:Colors.cyan
                                 hoverForegroundColor:redAction?Colors.white:Colors.orange
@@ -829,12 +832,12 @@ PanelWindow {
                                         color:Qt.rgba(radio.contentGlowColor.r,radio.contentGlowColor.g,radio.contentGlowColor.b,radio.contentGlowColor.a*radio.effectiveContentGlowOpacity)
                                     }
                                     GohuText{objectName:"networkWifiPowerGlyph";visible:root.wifiActions?.hardwareEnabled===true;text:"⏻";font.pixelSize:20;color:radio.foregroundColor}
-                                    GohuText{objectName:"networkWifiRadioLegend";anchors.verticalCenter:parent.verticalCenter;text:radio.label;font.pixelSize:9;color:radio.foregroundColor}
+                                    GohuText{objectName:"networkWifiRadioLegend";visible:radio.label!=="OFF";anchors.verticalCenter:parent.verticalCenter;text:radio.label;font.pixelSize:9;color:radio.foregroundColor}
                                 }
                                 onTriggered:{root.actionNotice="";root.wifiActions.requestRadio(!root.wifiActions.radioEnabled)}
                             }
                         }
-                        ModeButton{objectName:"networkAddProfile";width:parent.width;height:visible?28:0;visible:(root.creationSupported||root.vpnMode)&&!root.savedProfilesMode;textOnly:true;bordered:true;labelText:"ADD NETWORK";interactive:root.creationSupported&&!profiles.busy&&!profiles.outcomeUnknown;opacity:interactive?1:.45;onTriggered:root.openCreate()}
+                        NetworkSettingsModeButton{objectName:"networkAddProfile";width:parent.width;height:visible?28:0;visible:(root.creationSupported||root.vpnMode)&&!root.savedProfilesMode;textOnly:true;bordered:true;labelText:"ADD NETWORK";interactive:root.creationSupported&&!profiles.busy&&!profiles.outcomeUnknown;opacity:interactive?1:.45;onTriggered:root.openCreate()}
                         NetworkHashText{width:parent.width;visible:!root.savedProfilesMode&&root.selectedMode==="wifi"&&!!root.wifiActions&&(!!root.wifiActions.scanNotice||!!root.wifiActions.radioNotice)
                             text:[root.wifiActions?.scanNotice,root.wifiActions?.radioNotice].filter(s=>!!s).join(" // ");font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
                         Rectangle{width:parent.width;height:1;color:Colors.cyan;opacity:.55}
@@ -1054,7 +1057,7 @@ PanelWindow {
                                             width:parent.width;spacing:3;visible:entry.admissionChoice
                                             NetworkHashText{width:parent.width;text:"CHOOSE EXACT SAVED WI-FI PROFILE";font.pixelSize:10;color:Colors.magenta;wrapMode:Text.Wrap}
                                             Repeater{model:entry.admissionChoice?root.wifiActions.admissionChoices:[]
-                                                ModeButton{required property var modelData;required property int index;objectName:"networkAdmissionChoice_"+index;width:parent.width;height:28;textOnly:true;bordered:true;labelFontSize:9
+                                                NetworkSettingsModeButton{required property var modelData;required property int index;objectName:"networkAdmissionChoice_"+index;width:parent.width;height:28;textOnly:true;bordered:true;preferredLabelFontSize:9
                                                     labelText:ReadPolicy.safeObservedName(modelData.name)+" // "+modelData.id.slice(-8)+(modelData.trash?" // RESTORE":modelData.active?" // ACTIVE":"")
                                                     interactive:!modelData.active;onTriggered:root.wifiActions.chooseAdmissionCandidate(modelData)}
                                             }
@@ -1065,12 +1068,12 @@ PanelWindow {
                                             Rectangle{width:parent.width;height:1;color:entry.bodyInk(Colors.rose)}
                                             NetworkHashText{objectName:"networkBurnNotice";width:parent.width;text:root.burnNotice;font.pixelSize:10;color:entry.bodyInk(Colors.yellow);wrapMode:Text.Wrap;textFormat:Text.PlainText}
                                             Repeater{model:root.burnCandidates
-                                                ModeButton{required property var modelData;required property int index;objectName:"networkBurnProfile_"+index;width:parent.width;height:28;textOnly:true;bordered:true;labelText:ReadPolicy.safeObservedName(modelData.name)+" // "+modelData.id.slice(-8)+(modelData.trashState?" // TRASHED":modelData.active?" // ACTIVE":"");labelFontSize:9;selected:ReadPolicy.exactProfileReceipt(root.burnCandidate,modelData);interactive:!profiles.busy;onTriggered:root.chooseBurn(modelData)}
+                                                NetworkSettingsModeButton{required property var modelData;required property int index;objectName:"networkBurnProfile_"+index;width:parent.width;height:28;textOnly:true;bordered:true;labelText:ReadPolicy.safeObservedName(modelData.name)+" // "+modelData.id.slice(-8)+(modelData.trashState?" // TRASHED":modelData.active?" // ACTIVE":"");preferredLabelFontSize:9;selected:ReadPolicy.exactProfileReceipt(root.burnCandidate,modelData);interactive:!profiles.busy;onTriggered:root.chooseBurn(modelData)}
                                             }
                                             NetworkHashText{visible:root.burnCandidate?.active===true;width:parent.width;text:"DISCONNECT ACTIVE PROFILE, THEN REVIEW AGAIN.";font.pixelSize:10;color:entry.bodyInk(Colors.cyan);wrapMode:Text.Wrap}
                                             Row{width:parent.width;height:30;spacing:4
                                                 ActionButton{objectName:"networkBurnCancel";width:(parent.width-8)/3;height:30;label:"CANCEL";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;available:!profiles.busy;onTriggered:root.clearBurn()}
-                                                ModeButton{objectName:"networkBurnRefresh";width:(parent.width-8)/3;height:30;textOnly:true;bordered:true;labelText:"REVIEW";interactive:!profiles.busy;onTriggered:root.startBurn(entry.modelData,entry.target,root.burnContext?.operation??"burn",burn)}
+                                                NetworkSettingsModeButton{objectName:"networkBurnRefresh";width:(parent.width-8)/3;height:30;textOnly:true;bordered:true;labelText:"REVIEW";interactive:!profiles.busy;onTriggered:root.startBurn(entry.modelData,entry.target,root.burnContext?.operation??"burn",burn)}
                                                 NetworkHashText{visible:root.burnContext?.operation==="burn";width:(parent.width-8)/3;height:30;verticalAlignment:Text.AlignVCenter;text:"SAME FLAME";font.pixelSize:9;color:entry.bodyInk(Colors.red);wrapMode:Text.Wrap}
                                                 NetworkProfileTrashButton{objectName:"networkTrashConfirm";visible:root.burnContext?.operation==="trash";width:(parent.width-8)/3;height:30;available:root.canConfirmBurn();onClicked:root.confirmTrash()}
                                             }
@@ -1133,10 +1136,10 @@ PanelWindow {
                             font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap;elide:Text.ElideRight
                         }
                         ActionButton{objectName:"networkExtraRefresh";width:parent.width;height:30;visible:root.extraType&&!root.savedProfilesMode;label:"REFRESH";labelPixelSize:10;accentColor:Colors.yellow;available:!profiles.busy;onTriggered:root.refreshExtraType()}
-                        ModeButton{
+                        NetworkSettingsModeButton{
                             objectName:"networkSavedProfiles"
                             width:parent.width;height:30;visible:root.selectedMode!=="bluetooth"&&!root.hotspotMode&&!root.savedProfilesMode&&(!root.extraType||root.extraProfileEditable)
-                            textOnly:true;bordered:true;labelText:"SAVED PROFILES";labelFontSize:10
+                            textOnly:true;bordered:true;labelText:"SAVED PROFILES";preferredLabelFontSize:10
                             interactive:!profiles.busy&&!root.wifiActions?.needsPassword&&!root.wifiActions?.needsEnterprise
                             onTriggered:{root.clearBurn();root.profileContext=null;root.savedProfilesMode=true;}
                             Keys.onReturnPressed:if(interactive){root.clearBurn();root.profileContext=null;root.savedProfilesMode=true;}

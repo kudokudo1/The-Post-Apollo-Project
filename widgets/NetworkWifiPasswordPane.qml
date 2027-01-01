@@ -31,7 +31,7 @@ Item {
             }
         }
         NetworkHashText{width:parent.width;text:pane.savedAvailable?"Current connection stays until you choose to connect. Saved credentials may be unavailable.":"NetworkManager may save this password. No Post Apollo copy.";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
-        ModeButton{
+        NetworkSettingsModeButton{
             objectName:"networkWifiUseSavedCredentials";visible:pane.savedAvailable
             width:parent.width;height:26;textOnly:true;bordered:true;labelText:"USE SAVED CREDENTIALS"
             onTriggered:{password.clear();pane.actionOwner.useSavedCredentials();}
@@ -39,7 +39,7 @@ Item {
         Row{
             width:parent.width;height:26;spacing:4
             ActionButton{objectName:"networkWifiPasswordCancel";width:pane.entryAvailable?(parent.width-4)/2:parent.width;height:parent.height;label:"CANCEL";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onTriggered:pane.cancel()}
-            ModeButton{objectName:"networkWifiPasswordJoin";visible:pane.entryAvailable;width:(parent.width-4)/2;height:parent.height;textOnly:true;bordered:true;labelText:"CONNECT";interactive:pane.ready;opacity:interactive?1:.45;onTriggered:pane.submit()}
+            NetworkSettingsModeButton{objectName:"networkWifiPasswordJoin";visible:pane.entryAvailable;width:(parent.width-4)/2;height:parent.height;textOnly:true;bordered:true;labelText:"CONNECT";interactive:pane.ready;opacity:interactive?1:.45;onTriggered:pane.submit()}
         }
     }
 }

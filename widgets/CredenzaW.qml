@@ -49,7 +49,7 @@ PanelWindow {
     function ownsSoulPicker(owner){return !!soulImagePick&&soulImagePick.owner===owner;}
     function beginSoulPick(owner,accepted,canceled,purpose,spec=null){
         if(soulImagePick||!owner||typeof accepted!=="function"||typeof canceled!=="function"
-                ||editor||editorRequest||pendingCd||pendingTape||pendingDvd||pendingCassetteIssue||pendingFileOutlet||usbRequest
+                ||editor||editorRequest||pendingCd||pendingTape||pendingCassetteReturn||pendingDvd||pendingCassetteIssue||pendingFileOutlet||usbRequest
                 ||owner.screen&&owner.screen!==screen)return false;
         soulImagePick={owner,accepted,canceled,purpose,spec,wasOpen:menuOpen,
             wasFilter:fileBody.fileFilter,wasPane:fileBody.compactPane,startPath:ordinaryFiles.currentDir};
@@ -231,6 +231,43 @@ PanelWindow {
     property var topMediaPacket: null
     property var topMediaPreview: null
     property var pendingTape: null
+    property var pendingCassetteReturn: null
+    function storeCredenzaCassette(exact) {
+        if (!menuOpen || soulPickerActive || !topPort.visible || exact!==topMediaPacket
+                || exact?.kind!=="tape" || !Cassette.valid(exact.media)
+                || !/^[0-9]+:[0-9]+$/.test(exact.folderIdentity ?? "")
+                || pendingCassetteReturn || pendingTape || pendingCd || pendingCassetteIssue || pendingFileOutlet) return false;
+        pendingCassetteReturn=Object.freeze({packet:exact,output:screen});
+        topMediaFeedback="VERIFYING ORIGINAL CASSETTE FOLDER";
+        shelfCassetteReturn.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_media_source.py"),
+            "tape-exact",exact.media.folder,exact.folderIdentity]);
+        return true;
+    }
+    function completeCredenzaCassetteReturn(request,proof) {
+        if (!request || !menuOpen || soulPickerActive || !topPort.visible || screen!==request.output
+                || topMediaPacket!==request.packet || proof?.version!==1
+                || proof.folder!==request.packet.media.folder || proof.identity!==request.packet.folderIdentity) {
+            topMediaFeedback="ORIGINAL FOLDER UNAVAILABLE OR SLOT CHANGED / CASSETTE KEPT";
+            return false;
+        }
+        // The underlying directory never left its filesystem. Returning
+        // its physical reference releases the exact virtual mouth owner.
+        topMediaPacket=null;
+        topMediaFeedback="CASSETTE RETURNED TO ORIGINAL FOLDER / MOUTH FREE";
+        return true;
+    }
+    Process {
+        id:shelfCassetteReturn
+        stdout:StdioCollector {id:shelfCassetteReturnProof}
+        onExited: code => {
+            const request=root.pendingCassetteReturn;
+            root.pendingCassetteReturn=null;
+            if (!request) return;
+            let proof=null;
+            try { if (code===0) proof=JSON.parse(shelfCassetteReturnProof.text); } catch (_) {}
+            root.completeCredenzaCassetteReturn(request,proof);
+        }
+    }
     property var pendingCd: null
     property var pendingCassetteIssue: null
     property string cassetteIssueFeedback: ""
@@ -354,7 +391,7 @@ PanelWindow {
             source.receiving=true;
             topMediaFeedback="CHECKING CASSETTE FOLDER";
             shelfTopVerify.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_media_source.py"),
-                "tape",object.folder]);
+                ...(object.folderIdentity ? ["tape-exact",object.folder,object.folderIdentity] : ["tape",object.folder])]);
         }
         return true;
     }
@@ -377,7 +414,7 @@ PanelWindow {
         return true;
     }
     function ejectCredenzaMedia(exact) {
-        if (soulPickerActive || !exact || exact!==topMediaPacket || pendingTape || pendingCd) return false;
+        if (soulPickerActive || !exact || exact!==topMediaPacket || pendingCassetteReturn || pendingTape || pendingCd) return false;
         const object=exact.media;
         const dest=TopSlot.ejectPosition(topPort,object.width||object.diameter,object.height||object.diameter);
         if (!dest || !shelfMediaDeck?.returnCredenzaMedia(exact,topPort,dest)) {
@@ -415,18 +452,20 @@ PanelWindow {
             } else if (tape) {
                 tape.source.receiving=false;
                 const here=root.topPort;
-                if (proof?.folder!==tape.object.folder || root.topMediaPacket || here.screen!==tape.output
+                if (proof?.folder!==tape.object.folder || !/^[0-9]+:[0-9]+$/.test(proof?.identity ?? "")
+                        || (tape.object.folderIdentity && proof.identity!==tape.object.folderIdentity)
+                        || root.topMediaPacket || here.screen!==tape.output
                         || Math.hypot(here.point.x-tape.port.point.x,here.point.y-tape.port.point.y)>2
                         || !root.shelfTapeTarget(tape.source,tape.object) || !tape.source.retire(tape.object)) {
                     root.topMediaFeedback="CASSETTE FOLDER UNAVAILABLE / TAPE NOT SEATED";
                     return;
                 }
-                root.topMediaPacket=Object.freeze({kind:"tape",media:tape.object,label:tape.object.label});
+                root.topMediaPacket=Object.freeze({kind:"tape",media:tape.object,label:tape.object.label,folderIdentity:proof.identity});
                 fileBody.compactPane="explorer";
                 root.mediaCassetteRoot=proof.folder;
                 root.externalDirectoryPending=proof.folder;
                 root.acceptExternalDirectory();
-                root.topMediaFeedback="CASSETTE FOLDER OPEN / RIGHT-CLICK SLOT TO EJECT";
+                root.topMediaFeedback="CASSETTE FOLDER OPEN / MIDDLE TO RETURN / RIGHT-CLICK TO EJECT";
             }
         }
     }
@@ -582,6 +621,8 @@ PanelWindow {
         outwardUp: true
         seatExposureLimit: Math.max(0,root.viewportHeight-root.margins.bottom-root.shelfGeometry.height)
         packet: root.topMediaPacket
+        inserting:!!root.pendingCassetteReturn
+        onInsertRequested: exact => root.storeCredenzaCassette(exact)
         preview: !!root.topMediaPreview
         onEjectRequested: exact => root.ejectCredenzaMedia(exact)
         x: panel.x + 14

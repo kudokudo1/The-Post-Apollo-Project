@@ -8692,7 +8692,7 @@ PanelWindow {
     }
     function finishPx7MouthAction(object, button) {
         if (!object || object!==px7MouthActionReceipt || !recorderFullTapeRoom) return false;
-        if (button===(px7MagazineStage ? Qt.LeftButton : Qt.MiddleButton)) {
+        if (button===Qt.MiddleButton || (px7MagazineStage && button===Qt.LeftButton)) {
             if (!px7MouthCanFeed) return false;
             if (px7MagazineStage) return verifyPx7MagazineStage(px7MagazineStage,true);
             if (px7CassetteAtMouth && px7Cassette.stage===1) {
@@ -8947,12 +8947,13 @@ PanelWindow {
         desktopSaveEnabled:!turned && desktopMedia.canSave("cassette",px7LooseTape,token)
         onDesktopSaveRequested: exact=>desktopMedia.request("cassette",px7LooseTape,exact)
         warm: deck.recorderFullTapeRoom || (!!deck.px7CassetteAtMouth && deck.recorderControlsReady && !deck.px7Detached)
-        mountedMiddleClick: deck.recorderFullTapeRoom && !deck.px7MagazineStage
+        mountedMiddleClick: deck.recorderFullTapeRoom
         mountedLeftClick: !!deck.px7MagazineStage
         mountedAccessibleName: deck.px7EjectOnlyMouth ? "PX-7 cassette. Right-click to eject to a reachable place."
-            : mountedLeftClick ? "Staged folder cassette. Left-click to feed or right-click to return."
+            : mountedLeftClick ? "Staged folder cassette. Middle-click to feed or right-click to return."
             : "PX-7 cassette. Pull to remove, middle-click to reseat, or right-click to eject."
         property var pressedStageReceipt: null
+        property var pressedMouthReceipt: null
         property var pressedEjectTicket: null
         mountedGestureOnly: !!deck.px7MagazineStage || deck.px7EjectOnlyMouth
         mountedGrip: {
@@ -8976,12 +8977,13 @@ PanelWindow {
         onMountedPressed: (pointer,button) => {
             pressedEjectTicket=deck.px7EjectOnlyMouth && button===Qt.RightButton ? deck.px7PhysicalEjectTicket() : null;
             pressedStageReceipt=deck.px7MagazineStage?.object ?? null;
+            pressedMouthReceipt=button===Qt.MiddleButton ? deck.px7MouthActionReceipt : null;
             if (!pressedStageReceipt && !pressedEjectTicket) px7Cassette.pressAt(deck.px7TapeLocal(pointer),button);
         }
         onMountedMoved: pointer => px7Cassette.moveAt(deck.px7TapeLocal(pointer))
         onMountedReleased: (pointer,button) => {
-            const eject=pressedEjectTicket, staged=pressedStageReceipt;
-            pressedEjectTicket=pressedStageReceipt=null;
+            const eject=pressedEjectTicket, staged=pressedStageReceipt, mouth=pressedMouthReceipt;
+            pressedEjectTicket=pressedStageReceipt=pressedMouthReceipt=null;
             if (eject) {
                 if (button===Qt.RightButton) deck.executePx7PhysicalEject(eject);
                 return;
@@ -8992,12 +8994,12 @@ PanelWindow {
                 return;
             }
             if (button===Qt.MiddleButton)
-                deck.finishPx7MouthAction(deck.px7MouthActionReceipt,button);
+                deck.finishPx7MouthAction(mouth,button);
             else px7Cassette.releaseAt(deck.px7TapeLocal(pointer),button);
         }
         onMountedCanceled: {
             if (!pressedStageReceipt && !pressedEjectTicket) px7Cassette.cancelGrab();
-            pressedEjectTicket=pressedStageReceipt=null;
+            pressedEjectTicket=pressedStageReceipt=pressedMouthReceipt=null;
         }
         onPoseDragged: deck.projectPx7LooseTape()
         onPoseReleased: commit => deck.finishPx7LooseTape(commit)
@@ -9117,7 +9119,8 @@ PanelWindow {
         sideClearance: deck.recorderMouthSideClearance
         preview: px7Cassette.snapPreview || px7Cassette.projectionAtMouth || !!deck.px7MagazineStage || !!deck.px7LowerDiscHover
         actionReceipt: deck.px7MouthActionReceipt
-        insertButton: deck.px7MagazineStage ? Qt.LeftButton : Qt.MiddleButton
+        insertButton: Qt.MiddleButton
+        alternateInsertButton: deck.px7MagazineStage ? Qt.LeftButton : Qt.NoButton
         insertEnabled: deck.recorderControlsReady && !deck.px7Detached && deck.px7MouthCanFeed
         ejectEnabled: deck.recorderControlsReady && !deck.px7Detached && deck.px7MouthCanEject
         actionLabel: insertEnabled ? "Feed PX-7 folder cassette" : "Eject cassette from PX-7"

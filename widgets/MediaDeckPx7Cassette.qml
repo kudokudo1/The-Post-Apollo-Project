@@ -79,7 +79,7 @@ Item {
         visible: slot.transferGrab || slot.hasProjection || (slot.accessReady && !slot.transferred)
         opacity: slot.transferred && !slot.hasProjection ? 0 : 1
         y: slot.hasProjection ? slot.visibleProjection.y : slot.looseGap - slot.insertion
-        Accessible.name: slot.awaitingFeed ? "Staged folder cassette. Left-click to feed, or right-click to return."
+        Accessible.name: slot.awaitingFeed ? "Staged folder cassette. Middle-click to feed, or right-click to return."
             : slot.stage === 2 ? "Seated folder cassette. Pull down to remove, or right-click to pop."
             : slot.stage === 1 ? "Ejected folder cassette. Middle-click to return to its seat."
             : "Slide the current Library folder cassette up to stage it at PX-7."

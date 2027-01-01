@@ -16,6 +16,8 @@ Rectangle {
     clip: true
 
     Flickable {
+        id: catalogScroll
+        objectName: "apolloHubGearCatalogScroll"
         anchors.fill: parent
         anchors.margins: 8
         contentWidth: width
@@ -24,7 +26,7 @@ Rectangle {
         clip: true
         Column {
             id: labels
-            width: parent.width
+            width: Math.max(0,catalogScroll.width-catalogRail.reservedExtent)
             spacing: 4
             GohuText {
                 text: "APOLLOSONG // LOOSE GEAR"
@@ -42,7 +44,7 @@ Rectangle {
         Flow {
             id: gearFlow
             y: labels.height + 5
-            width: parent.width
+            width: Math.max(0,catalogScroll.width-catalogRail.reservedExtent)
             spacing: 5
             readonly property int columns: Math.max(1,Math.floor((width+spacing)/(112+spacing)))
             readonly property real keyWidth: Math.floor((width-(columns-1)*spacing)/columns)
@@ -61,5 +63,11 @@ Rectangle {
                 }
             }
         }
+    }
+    NeonScrollBar {
+        id: catalogRail
+        objectName: "apolloHubGearCatalogRail"
+        flickable: catalogScroll
+        geometryMode: "viewport"
     }
 }

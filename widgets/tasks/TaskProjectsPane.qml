@@ -348,6 +348,7 @@ Item {
 
     ListView {
         id: projectList
+        objectName: "task-projectspane-projectList"
         anchors.top: createArea.bottom
         anchors.topMargin: 4
         anchors.left: parent.left
@@ -369,7 +370,7 @@ Item {
                 id: projectListGlowSlotContent
                 readonly property var modelData: projectListGlowSlot.modelData
                 x: 12
-                width: Math.max(0, projectList.width - 24)
+                width: Math.max(0, projectList.width - 24 - projectListRail.reservedExtent)
                 height: 29
                 label: modelData.name + " // " + modelData.remaining
                        + " OPEN / " + modelData.total
@@ -379,6 +380,19 @@ Item {
             }
         }
     }
+    NeonScrollBar {
+        id: projectListRail
+        objectName: "task-projectspane-projectList-rail"
+        flickable: projectList
+        geometryMode: "viewport"
+        accountForContentOrigin: true
+        // List's negative 12px margin is for glow; its rail and hit lane
+        // must stay inside the actual panel, including clipped Hub mounts.
+        edgeInset: 2
+        rightInset: 14
+        visible: projectList.visible && scrollable
+    }
+
 
     TaskSelectableGlowText {
         selectedTextDraftHandoff: projectsPane.selectedTextDraftHandoff
@@ -514,6 +528,7 @@ Item {
 
     ListView {
         id: taskList
+        objectName: "task-projectspane-taskList"
         anchors.top: projectDeleteRow.bottom
         anchors.topMargin: 8
         anchors.left: parent.left
@@ -535,7 +550,7 @@ Item {
                 id: row
                 readonly property var modelData: taskListGlowSlot.modelData
                 x: 12
-                width: Math.max(0, taskList.width - 24)
+                width: Math.max(0, taskList.width - 24 - taskListRail.reservedExtent)
                 height: 48
     
                 TaskSelectableGlowText {
@@ -591,6 +606,19 @@ Item {
             }
         }
     }
+    NeonScrollBar {
+        id: taskListRail
+        objectName: "task-projectspane-taskList-rail"
+        flickable: taskList
+        geometryMode: "viewport"
+        accountForContentOrigin: true
+        // List's negative 12px margin is for glow; its rail and hit lane
+        // must stay inside the actual panel, including clipped Hub mounts.
+        edgeInset: 2
+        rightInset: 14
+        visible: taskList.visible && scrollable
+    }
+
 
     TaskSelectableGlowText {
         selectedTextDraftHandoff: projectsPane.selectedTextDraftHandoff

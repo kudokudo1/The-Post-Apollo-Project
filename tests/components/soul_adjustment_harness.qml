@@ -21,7 +21,7 @@ Window {
     function layerVisibility(on){return doc.setLayerVisible(liveLayer.id,on);}
     function undo(){return doc.undoEdit();}
     function redo(){return doc.redoEdit();}
-    function rejectPaint(){return !doc.beginStroke(20,20,"#ff0000",5,100,"pencil")&&!doc.toggleLayerClip();}
+    function rejectPaint(){return !doc.beginStroke(20,20,"#ff0000",5,100,"pencil");}
     function maskStroke(color,opacity,x){return doc.beginStroke(x,25,color,7,opacity,"pencil")&&doc.appendStroke(x+2,25)&&doc.commitStroke();}
     function toggleMask(){return doc.toggleLayerMask();}
     function maskEnabled(on){return doc.setLayerMaskEnabled(liveLayer.id,on);}
@@ -36,5 +36,19 @@ Window {
     function partialMergePlan(){return doc.mergePlan("below");}
     function staleStyle(){return doc.setLayerStyle(doc.selectedId,liveLayer.id,null,doc.layerStyleDefaults());}
     function chooseOther(){return doc.addVectorLayer();}
+    function prepareClipped(){
+        const meta={dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:null};
+        if(!doc.spawnCanvas(480,360,120,120,meta,"Clipped correction"))return false;
+        const rect=(x,y,w,h)=>Array.from({length:h},(_,i)=>({x:x,y:y+i,w:w}));
+        if(!doc.commitRegion(rect(10,10,80,80),{kind:"solid",color:"#ff0000",opacity:100})||!doc.addLayer()||
+            !doc.commitRegion(rect(30,30,30,20),{kind:"solid",color:"#0000ff",opacity:100})||
+            !doc.commitRegion(rect(30,50,30,20),{kind:"solid",color:"#0000ff",opacity:50})||
+            !doc.addAdjustmentLayer())return false;
+        const l=doc.selectedLayer(doc.selectedBoard);
+        return doc.setAdjustment(doc.selectedId,l.id,l.adjustment,Object.assign({},l.adjustment,{hue:-120}));
+    }
+    function sourceVisible(on){return doc.setLayerVisible("layer-2",on);}
+    function snapshot(){return JSON.stringify(doc.exportSnapshot(doc.selectedId));}
+    function reopen(entry){return doc.openArchived(JSON.parse(entry),{});}
     function selectFirst(){return doc.selectLayer("layer-1");}
 }

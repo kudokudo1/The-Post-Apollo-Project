@@ -25,7 +25,7 @@ function siblings(board,parent){
 // A folder is a boundary; hidden/empty layers still occupy their true position.
 function clipTarget(board,layer){
     if(!board||!layer)return null;const list=siblings(board,layer.folderId??""),index=list.findIndex(v=>v.kind==="layer"&&v.data.id===layer.id),chain=[];
-    for(let i=index-1;i>=0;i--){const e=list[i];if(e.kind!=="layer")return null;const l=e.data;if(l.storageType==="perspective3d"||l.storageType==="ruler-frame")continue;if(l.storageType==="adjustment")return null;if(l.clipBaseId)chain.push(l.clipBaseId);else return chain.every(id=>id===l.id)?l.id:null;}
+    for(let i=index-1;i>=0;i--){const e=list[i];if(e.kind!=="layer")return null;const l=e.data;if(l.storageType==="perspective3d"||l.storageType==="ruler-frame")continue;if(l.storageType==="adjustment"&&!l.clipBaseId)return null;if(l.clipBaseId)chain.push(l.clipBaseId);else return chain.every(id=>id===l.id)?l.id:null;}
     return null;
 }
 function resolvedClip(board,layer){return layer?.clipBaseId&&clipTarget(board,layer)===layer.clipBaseId?layer.clipBaseId:null;}
@@ -49,7 +49,7 @@ function build(board,sources){
             const src=byId.get(e.data.id),layer=src?.layer;
             if(!src||!available.has(layer.id)||layer.storageType==="ruler-frame"||layer.storageType==="perspective3d")continue;
             const base=board&&layer.clipBaseId?resolvedClip(rankBoard,layer):null;if(board&&layer.clipBaseId&&(!base||!available.has(base)))continue;
-            if(layer.storageType==="adjustment"){branch.children.push({kind:"adjustment",id:layer.id,item:src.item,maskItem:src.maskItem??null,recipe:layer.adjustment,opacity:layer.opacity/100});continue;}
+            if(layer.storageType==="adjustment"){branch.children.push({kind:"adjustment",id:layer.id,item:src.item,maskItem:src.maskItem??null,recipe:layer.adjustment,opacity:layer.opacity/100,clipBaseId:base});continue;}
             branch.children.push({kind:"layer",id:layer.id,item:src.item,maskItem:src.maskItem??null,mode:layer.blendMode??"normal",opacity:layer.opacity/100,clipBaseId:base});
         }
     }
@@ -59,14 +59,18 @@ function build(board,sources){
     function flatten(node,depth){
         for(let i=0;i<node.children.length;i++){
             const child=node.children[i];
-            if(child.kind==="adjustment"){ops.push(child);continue;}
+            if(child.kind==="adjustment"){if(!child.clipBaseId)ops.push(child);continue;}
             if(child.kind==="layer"){
                 if(child.clipBaseId)continue; // never paint an orphan without its exact base
-                let end=i+1;while(end<node.children.length&&node.children[end].kind==="layer"&&node.children[end].clipBaseId===child.id)end++;
+                let end=i+1;while(end<node.children.length&&["layer","adjustment"].includes(node.children[end].kind)&&node.children[end].clipBaseId===child.id)end++;
                 if(end===i+1){ops.push(layerOp(child));continue;}
                 const id="clip:"+child.id;ops.push({kind:"begin",depth:depth+1,id:id});
                 ops.push(layerOp(child,{mode:"normal",opacity:1}));
-                for(let j=i+1;j<end;j++)ops.push(layerOp(node.children[j],{clipped:true,clipBaseId:node.children[j].clipBaseId}));
+                for(let j=i+1;j<end;j++){const c=node.children[j];
+                    // Apply correction to the isolated clipping-base accumulator,
+                    // never to the parent artwork beneath that base. Alpha is invariant.
+                    if(c.kind==="adjustment")ops.push(c);else ops.push(layerOp(c,{clipped:true,clipBaseId:c.clipBaseId}));
+                }
                 ops.push({kind:"end",id:id,mode:child.mode,opacity:child.opacity});i=end-1;
             }else {ops.push({kind:"begin",depth:depth+1,id:child.id});flatten(child,depth+1);ops.push({kind:"end",id:child.id,mode:child.mode,opacity:child.opacity});}
         }

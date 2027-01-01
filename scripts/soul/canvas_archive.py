@@ -214,7 +214,7 @@ def document(obj):
             if "layerStyle" in layer:layer_style_record(layer["layerStyle"])
             if layer.get("storageType")=="adjustment":
                 adjustment_record(layer.get("adjustment"))
-                need(layer["content"]==[] and layer.get("blendMode","normal")=="normal" and not any(k in layer for k in ("clipBaseId","protectAlpha","layerStyle","linkGroupId","coverageTint","halftoneRecipe")),"INVALID_ADJUSTMENT_LAYER")
+                need(layer["content"]==[] and layer.get("blendMode","normal")=="normal" and not any(k in layer for k in ("protectAlpha","layerStyle","linkGroupId","coverageTint","halftoneRecipe")),"INVALID_ADJUSTMENT_LAYER")
             else:need("adjustment" not in layer,"INVALID_ADJUSTMENT_LAYER")
             if layer.get("storageType")=="perspective3d":
                 perspective_layer_record(layer.get("perspective3d"))

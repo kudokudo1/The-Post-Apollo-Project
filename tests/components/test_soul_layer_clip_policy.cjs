@@ -10,3 +10,12 @@ board.layers=[b,a,c,d];assert.equal(F.resolvedClip(board,c),null);assert.equal(F
 board.layers=[a,b,c,d];c.folderId="folder-1";board.layerFolders=[{id:"folder-1",parentId:"",opacity:100,visible:true}];assert.equal(F.clipTarget(board,c),null);assert.equal(F.clipTarget(board,d),null);
 const base=[255,0,0,128,0,0,0,0],src=[0,255,0,255,0,0,255,255];assert(B.clipCompose(base,src,"normal",1));assert.deepEqual(base,[0,255,0,128,0,0,0,0]);const dst=[0,0,0,0,0,0,0,0];assert(B.compose(dst,base,"normal",.5));assert.deepEqual(dst,[0,255,0,64,0,0,0,0]);assert(B.clipCompose(base,[255,0,0,128,0,0,255,255],"normal",.5));assert.equal(base[3],128);assert(base[0]>50&&base[0]<80);
 console.log("SOUL_CLIP_POLICY_PASS");
+
+// Correction joins its base's isolated accumulator, preserving all unrelated lower layers and alpha.
+const fx=layer(5,{storageType:"adjustment",content:[],clipBaseId:b.id,adjustment:{version:1,brightness:20,contrast:0,hue:0,saturation:0}});
+delete c.folderId;board={layers:[a,b,fx,c,d]};
+assert.equal(F.resolvedClip(board,fx),b.id);assert.equal(F.resolvedClip(board,c),b.id);
+ops=F.build(board,board.layers.map(l=>({layer:l,item:l.id})));
+assert.deepEqual(J(ops.map(o=>[o.kind,o.item??o.id,o.clipped??false])),[["layer",a.id,false],["begin","clip:"+b.id,false],["layer",b.id,false],["adjustment",fx.id,false],["layer",c.id,true],["layer",d.id,true],["end","clip:"+b.id,false]]);
+b.visible=false;assert.deepEqual(J(F.build(board,board.layers.map(l=>({layer:l,item:l.id}))).map(o=>o.item)),[a.id]);b.visible=true;
+console.log("SOUL_CLIPPED_ADJUSTMENT_POLICY_PASS");

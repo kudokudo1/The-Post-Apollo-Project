@@ -73,6 +73,7 @@ Rectangle {
 
     Flickable {
         id: scroll
+        objectName: "publisherScrollAccessPane-scroll"
         anchors.fill: parent
         clip: true
         contentWidth: width
@@ -81,7 +82,7 @@ Rectangle {
 
         Column {
             id: fields
-            width: scroll.width
+            width: Math.max(0, scroll.width - scrollRail.reservedExtent)
             spacing: 9
 
             Text {
@@ -260,5 +261,12 @@ Rectangle {
                       + "Neither this view nor existing Social sessions satisfy those checks."
             }
         }
+    }
+    NeonScrollBar {
+        id: scrollRail
+        objectName: "publisherRailAccessPane-scroll"
+        flickable: scroll
+        geometryMode: "viewport"
+        visible: scroll.visible && scrollable
     }
 }

@@ -126,6 +126,7 @@ Rectangle {
 
     Flickable {
         id: scroll
+        objectName: "publisherScrollHistoryPane-scroll"
         anchors.fill: parent
         clip: true
         contentWidth: width
@@ -133,7 +134,7 @@ Rectangle {
         boundsBehavior: Flickable.StopAtBounds
         Column {
             id: content
-            width: scroll.width
+            width: Math.max(0, scroll.width - scrollRail.reservedExtent)
             spacing: 9
             Text {
                 width: parent.width
@@ -251,5 +252,12 @@ Rectangle {
                 text: historyPane.feedback
             }
         }
+    }
+    NeonScrollBar {
+        id: scrollRail
+        objectName: "publisherRailHistoryPane-scroll"
+        flickable: scroll
+        geometryMode: "viewport"
+        visible: scroll.visible && scrollable
     }
 }

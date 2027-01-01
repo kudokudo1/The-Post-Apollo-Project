@@ -1,0 +1,3 @@
+module qs.services.publisher
+singleton PublisherAccessIntentStore 1.0 PublisherAccessIntentStore.qml
+singleton PublisherTemplateStore 1.0 PublisherTemplateStore.qml

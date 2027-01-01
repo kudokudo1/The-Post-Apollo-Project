@@ -135,6 +135,7 @@ Rectangle {
 
     Flickable {
         id: scroll
+        objectName: "publisherScrollQueuePane-scroll"
         anchors.fill: parent
         contentWidth: width
         contentHeight: content.implicitHeight + 15
@@ -142,7 +143,7 @@ Rectangle {
         boundsBehavior: Flickable.StopAtBounds
         Column {
             id: content
-            width: scroll.width
+            width: Math.max(0, scroll.width - scrollRail.reservedExtent)
             spacing: 9
 
             Text {
@@ -253,40 +254,51 @@ Rectangle {
                 font.pixelSize: 11
                 text: "SAVED JOBS // " + queuePane.jobs.length
             }
-            Flickable {
-                id: listScroll
+            Item {
                 width: parent.width
                 height: Math.max(120, queuePane.height * 0.31)
-                clip: true
-                contentWidth: width
-                contentHeight: jobRows.implicitHeight
-                boundsBehavior: Flickable.StopAtBounds
-                Column {
-                    id: jobRows
-                    width: listScroll.width
-                    spacing: 5
-                    Repeater {
-                        model: queuePane.jobs
-                        ActionButton {
-                            required property var modelData
-                            width: jobRows.width
-                            height: 44
-                            label: "#" + modelData.id + " // "
-                                   + modelData.status.toUpperCase()
-                                   + (modelData.due ? " // DUE" : "")
-                                   + "\n" + modelData.local_time + " "
-                                   + modelData.timezone + " // "
-                                   + modelData.title
-                            labelPixelSize: 10
-                            accentColor: modelData.status === "blocked"
-                                         ? Colors.orange : Colors.cyan
-                            selected: queuePane.selectedJobId === modelData.id
-                            onTriggered: {
-                                queuePane.selectedJobId = modelData.id;
-                                queuePane.cancelArmedJobId = 0;
+                Flickable {
+                    id: listScroll
+                    objectName: "publisherScrollQueuePane-listScroll"
+                    anchors.fill: parent
+                    clip: true
+                    contentWidth: width
+                    contentHeight: jobRows.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+                    Column {
+                        id: jobRows
+                        width: Math.max(0, listScroll.width - listScrollRail.reservedExtent)
+                        spacing: 5
+                        Repeater {
+                            model: queuePane.jobs
+                            ActionButton {
+                                required property var modelData
+                                width: jobRows.width
+                                height: 44
+                                label: "#" + modelData.id + " // "
+                                       + modelData.status.toUpperCase()
+                                       + (modelData.due ? " // DUE" : "")
+                                       + "\n" + modelData.local_time + " "
+                                       + modelData.timezone + " // "
+                                       + modelData.title
+                                labelPixelSize: 10
+                                accentColor: modelData.status === "blocked"
+                                             ? Colors.orange : Colors.cyan
+                                selected: queuePane.selectedJobId === modelData.id
+                                onTriggered: {
+                                    queuePane.selectedJobId = modelData.id;
+                                    queuePane.cancelArmedJobId = 0;
+                                }
                             }
                         }
                     }
+                }
+                NeonScrollBar {
+                    id: listScrollRail
+                    objectName: "publisherRailQueuePane-listScroll"
+                    flickable: listScroll
+                    geometryMode: "viewport"
+                    visible: listScroll.visible && scrollable
                 }
             }
             Text {
@@ -373,5 +385,12 @@ Rectangle {
                 text: queuePane.feedback
             }
         }
+    }
+    NeonScrollBar {
+        id: scrollRail
+        objectName: "publisherRailQueuePane-scroll"
+        flickable: scroll
+        geometryMode: "viewport"
+        visible: scroll.visible && scrollable
     }
 }

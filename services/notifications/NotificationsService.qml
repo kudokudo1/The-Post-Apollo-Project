@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import "NotificationSemanticIconPolicy.js" as SemanticIcon
 import "NotificationRollingPolicy.js" as RollingPolicy
+import "GitHubFeedPolicy.js" as GitHubFeed
 import "YouTubeNotificationMedia.js" as YouTubeMedia
 import Quickshell
 import Quickshell.Io
@@ -61,10 +62,35 @@ Singleton {
     property bool weatherReportAuto:true
     property bool solarReportAuto:true
     property bool systemReportAuto:true
+    property bool githubFeedEnabled:false
+    property var githubFeedReceipt:GitHubFeed.receipt(null)
+    function acceptGitHubFeed(result){
+        if(!githubFeedEnabled||!historyReady||!policyReady||["parse-error","load-error"].includes(policyStatus))return false
+        const accepted=GitHubFeed.accept(githubFeedReceipt,result,Date.now())
+        if(!accepted)return false
+        // Advance the durable observed revision even when a local Block
+        // policy suppresses it or a user has removed its history card.
+        for(const event of accepted.events)
+            if(indexOfNotification(notifications,event.id)<0)appendNotification(event)
+        githubFeedReceipt=accepted.receipt;policyRevision++;schedulePolicySave();return true
+    }
+    function reserveGitHubFeedPoll(){
+        if(!githubFeedEnabled||!policyReady)return false
+        const r=GitHubFeed.receipt(githubFeedReceipt)
+        r.nextAt=Math.max(r.nextAt,Date.now()+60000)
+        githubFeedReceipt=r;policyRevision++;schedulePolicySave();return true
+    }
+    function setGitHubFeed(value){
+        if(!policyReady||["parse-error","load-error"].includes(policyStatus)||typeof value!=="boolean")return false
+        if(githubFeedEnabled===value)return true
+        if(!value)githubFeedReceipt=GitHubFeed.receipt(Object.assign({},githubFeedReceipt,{account:"",modified:"",nextAt:Math.max(githubFeedReceipt.nextAt,Date.now()+60000)}))
+        githubFeedEnabled=value;policyRevision++;schedulePolicySave();return true
+    }
     function setReportAutomatic(kind,value){
         if(!policyReady||["parse-error","load-error"].includes(policyStatus)||typeof value!=="boolean")return false;
         if(kind==="weather"){if(weatherReportAuto===value)return true;weatherReportAuto=value;}
         else if(kind==="solar"){if(solarReportAuto===value)return true;solarReportAuto=value;}
+        else if(kind==="github")return setGitHubFeed(value);
         else if(kind==="system"){if(systemReportAuto===value)return true;systemReportAuto=value;}
         else return false;
         policyRevision++;schedulePolicySave();return true;
@@ -2040,6 +2066,7 @@ Singleton {
             "defaultSnoozeDurationMs": Number(defaultSnoozeDurationMs),
             "startupPopupSeconds": StartupPolicy.timeout(startupPopupSeconds),
             "reportAutomatic": {"weather":weatherReportAuto,"solar":solarReportAuto,"system":systemReportAuto},
+            "githubFeed":{"enabled":githubFeedEnabled,"receipt":GitHubFeed.receipt(githubFeedReceipt)},
             "policies": policies
         };
     }
@@ -2079,6 +2106,8 @@ Singleton {
         }
 
         startupPopupSeconds=StartupPolicy.timeout(document.startupPopupSeconds);
+        githubFeedReceipt=GitHubFeed.receipt(document.githubFeed?.receipt);
+        githubFeedEnabled=document.githubFeed?.enabled===true;
         const reportAuto=document.reportAutomatic;
         weatherReportAuto=reportAuto===undefined?true:reportAuto?.weather===true;
         solarReportAuto=reportAuto===undefined?true:reportAuto?.solar===true;
@@ -2231,10 +2260,16 @@ Singleton {
     }
 
     function hasApolloDestination(eventId) {
-        return apolloDestinationFor(eventId) !== null;
+        return githubFeedDestination(eventId)!==""||apolloDestinationFor(eventId) !== null;
     }
 
+    function githubFeedDestination(eventId) {
+        const i=indexOfNotification(notifications,String(eventId||""));
+        return i<0?"":GitHubFeed.destination(notifications.get(i));
+    }
     function requestApolloDestination(eventId) {
+        const githubUrl=githubFeedDestination(eventId);
+        if(githubUrl!==""){Quickshell.execDetached(["xdg-open",githubUrl]);return true;}
         const destination = apolloDestinationFor(eventId);
         if (!destination)
             return false;

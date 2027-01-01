@@ -79,7 +79,8 @@ PanelWindow {
     property var weatherReportOwner:null
     property var solarReportOwner:null
     property var systemReportOwner:null
-    readonly property var reportKinds:[{kind:"weather",label:"WEATHER REPORT",available:!!weatherReportOwner},{kind:"solar",label:"SOLAR REPORT",available:!!solarReportOwner},{kind:"system",label:"SYSTEM REPORT",available:!!systemReportOwner}].filter(item=>item.available)
+    property var githubFeedOwner:null
+    readonly property var reportKinds:[{kind:"weather",label:"WEATHER REPORT",available:!!weatherReportOwner},{kind:"solar",label:"SOLAR REPORT",available:!!solarReportOwner},{kind:"system",label:"SYSTEM REPORT",available:!!systemReportOwner},{kind:"github",label:"GITHUB FEED",available:!!githubFeedOwner}].filter(item=>item.available)
     readonly property bool reportOwnersAvailable:reportKinds.length>0
     // Read-only update offers and explicit local reviewer. No update
     // credentials, shell snippets, or arbitrary notification actions.
@@ -701,6 +702,7 @@ PanelWindow {
         property int elideMode: Text.ElideNone
         property int wrapMode: Text.NoWrap
         property int horizontalAlignment: Text.AlignLeft
+        property int textFormat: Text.AutoText
         // Real wrapped Text height, independent of the old fixed card height.
         readonly property real fullTextHeight: glowLabel.contentHeight
 
@@ -710,6 +712,7 @@ PanelWindow {
             anchors.fill: parent
 
             text: glowText.text
+            textFormat: glowText.textFormat
 
             font.pixelSize: glowText.pixelSize
 
@@ -2403,19 +2406,19 @@ PanelWindow {
                         model:root.reportKinds
                         Row{
                             id:reportRow;required property var modelData
-                            readonly property var owner:modelData.kind==="weather"?root.weatherReportOwner:modelData.kind==="solar"?root.solarReportOwner:root.systemReportOwner
-                            readonly property bool automatic:modelData.kind==="weather"?NotificationsService.weatherReportAuto:modelData.kind==="solar"?NotificationsService.solarReportAuto:NotificationsService.systemReportAuto
+                            readonly property var owner:modelData.kind==="weather"?root.weatherReportOwner:modelData.kind==="solar"?root.solarReportOwner:modelData.kind==="github"?root.githubFeedOwner:root.systemReportOwner
+                            readonly property bool automatic:modelData.kind==="weather"?NotificationsService.weatherReportAuto:modelData.kind==="solar"?NotificationsService.solarReportAuto:modelData.kind==="github"?NotificationsService.githubFeedEnabled:NotificationsService.systemReportAuto
                             width:reportControls.width;height:28;spacing:6
                             GlowText{width:Math.min(122,reportRow.width*.30);height:parent.height;text:reportRow.modelData.label;pixelSize:10;textColor:Colors.cyan;glowColor:Colors.cyan;elideMode:Text.ElideRight}
                             MiniButton{
-                                objectName:"reportAutomatic_"+reportRow.modelData.kind;width:76;height:28;label:reportRow.automatic?"AUTO ON":"AUTO OFF";labelPixelSize:9
+                                objectName:"reportAutomatic_"+reportRow.modelData.kind;width:76;height:28;label:reportRow.modelData.kind==="github"?(reportRow.automatic?"FEED ON":"FEED OFF"):(reportRow.automatic?"AUTO ON":"AUTO OFF");labelPixelSize:9
                                 active:reportRow.automatic;activeColor:Colors.magenta
                                 enabled:!!reportRow.owner&&NotificationsService.policyReady&&!["parse-error","load-error"].includes(NotificationsService.policyStatus)
                                 opacity:enabled?1:.45
                                 onTriggered:NotificationsService.setReportAutomatic(reportRow.modelData.kind,!reportRow.automatic)
                             }
                             MiniButton{
-                                objectName:"reportManual_"+reportRow.modelData.kind;width:80;height:28;label:"SEND NOW";labelPixelSize:9
+                                objectName:"reportManual_"+reportRow.modelData.kind;width:80;height:28;label:reportRow.modelData.kind==="github"?"CHECK":"SEND NOW";labelPixelSize:9
                                 enabled:reportRow.owner?.manualAvailable===true;opacity:enabled?1:.45;active:false
                                 onTriggered:reportRow.owner.manualReport()
                             }
@@ -3929,6 +3932,7 @@ PanelWindow {
                                 z: 1
 
                                 text: GroupMedia.titleFor(notificationEntry.groupInfo,YouTubeMedia.titleFor(notificationEntry.youtubeMediaJson,notificationEntry.websiteHost,notificationEntry.title))
+                                textFormat: notificationEntry.sourceId==="github"?Text.PlainText:Text.AutoText
 
                                 pixelSize: root.notificationTitleFontSize
 

@@ -45,7 +45,9 @@ const Site = {String};
 vm.runInNewContext(['token','hostnameFor'].map(n=>extract(identity,n)).join('\n'),Site);
 const StartupPolicy={};
 vm.runInNewContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'StartupNotificationPolicy.js'),'utf8').replace('.pragma library',''),StartupPolicy);
-const S = { StartupPolicy,startupPopupSeconds:60,weatherReportAuto:true,solarReportAuto:true,systemReportAuto:true,
+const GitHubFeed={};
+vm.runInNewContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'GitHubFeedPolicy.js'),'utf8').replace('.pragma library',''),GitHubFeed);
+const S = { StartupPolicy,GitHubFeed,githubFeedEnabled:false,githubFeedReceipt:GitHubFeed.receipt(null),startupPopupSeconds:60,weatherReportAuto:true,solarReportAuto:true,systemReportAuto:true,
   String, Number, Math, encodeURIComponent, Date: Clock,
   BrowserSiteIdentity: {hostnameFor: Site.hostnameFor},
   NotificationScopePolicy: {scopeOptionsFor: () => []},

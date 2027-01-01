@@ -561,8 +561,8 @@ Rectangle {
                             compactIcon: "↗"
                             width: parent.width
                             label: "OPEN PULLS"
-                            accent:
-                                root.stateColor(row.modelData.primaryState)
+                            openKey: true
+                            accent: Colors.orange
                             enabledAction:
                                 Number(row.modelData.number || 0) > 0
                                 && String(row.modelData.repository || "").length > 0

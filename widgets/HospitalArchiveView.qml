@@ -200,6 +200,7 @@ Item {
     component ArchiveActionButton: ActionButton {
         id: action
 
+        property bool openKey:false
         property string fullLabel: ""
         property string compactIcon: ""
         property string miniIcon: compactIcon
@@ -249,7 +250,7 @@ Item {
         pressedBorderWidth: 1
 
         contentGlowSource: actionText
-        contentGlowEnabled: true
+        contentGlowEnabled: !openKey
         idleContentGlowColor: accentColor
         hoverContentGlowColor:
             specialAction ? accentColor : Colors.orange
@@ -293,12 +294,19 @@ Item {
             text: action.compactIcon
             font.pixelSize: 12
         }
+        Loader {
+            active:action.openKey;anchors.fill:parent
+            sourceComponent:OpenActionContent {
+                caption:action.fullLabel;captionColor:action.foregroundColor
+                illuminate:action.available&&!action.hovered&&!action.pressed&&!action.selected
+            }
+        }
         GohuText {
             id: actionText
             anchors.centerIn: parent
             width: action.contentWidthBudget
             height: Math.max(0, action.height - 8)
-            visible: width > 0
+            visible: width > 0 && !action.openKey
             text: action.fullLabelFits ? action.fullLabel
                   : action.compactIconFits ? action.compactIcon
                   : action.miniIcon
@@ -731,6 +739,8 @@ Item {
                         ArchiveActionButton {
                             width: archiveActionRow.actionWidth
                             fullLabel: "OPEN"
+                            openKey:true
+                            accentColor:Colors.orange
                             compactIcon: "↗"
                             miniIcon: "↗"
                             actionDescription: "Open selected archive event"

@@ -20293,7 +20293,7 @@ AppControlPanel {
                         Repeater {
                             id: fileActionsRepeater
                             model: [
-                                { label: fileControlBody.safeEntry.isDir ? "ENTER DIRECTORY" : "OPEN", icon: fileControlBody.safeEntry.isDir ? "⌯🗁๋࣭⭑" : "↗", accent: Colors.cyan },
+                                { label: fileControlBody.safeEntry.isDir ? "ENTER DIRECTORY" : "OPEN", icon: fileControlBody.safeEntry.isDir ? "⌯🗁๋࣭⭑" : "↗", accent: fileControlBody.safeEntry.isDir ? Colors.cyan : Colors.orange },
                                 { label: "COPY PATH", icon: "⋆˙🗐⋆˙", accent: Colors.magenta },
                                 { label: "REVEAL", icon: "‧₊🔎︎˚⋆˙", accent: Colors.orange },
                                 { label: "OPEN TERMINAL HERE", icon: "༘⋆ ๋࣭⭑", accent: Colors.omnitrix }
@@ -20350,8 +20350,18 @@ AppControlPanel {
                                     appControlWindow.selectedDetailActionIndex = index;
                                     appControlWindow.activateSelectedDetailAction();
                                 }
+                                Loader {
+                                    active:index===0&&!fileControlBody.safeEntry.isDir
+                                    anchors.fill:parent
+                                    sourceComponent:OpenActionContent {
+                                        caption:modelData.label;captionPixelSize:11
+                                        captionColor:fileActionButton.pressed?Colors.black:fileActionButton.selected?Colors.magenta:Colors.orange
+                                        illuminate:!fileActionButton.hovered&&!fileActionButton.pressed&&!fileActionButton.selected
+                                    }
+                                }
                                 Row {
                                     id: fileActionRow
+                                    visible: !(index===0&&!fileControlBody.safeEntry.isDir)
                                     anchors.centerIn: parent
                                     height: parent.height
                                     spacing: 8

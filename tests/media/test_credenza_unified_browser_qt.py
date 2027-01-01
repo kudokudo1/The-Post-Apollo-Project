@@ -151,10 +151,16 @@ Window {
     click("shelfViewList");select("notes.txt")
     available("shelfSetOutCd",False);available("shelfSetOutDvd",False);available("shelfSendOpticalUsb",False)
     request("shelfSetOutFile","file");available("shelfOpenFile",True)
+    open_file=visual(w.contentItem(),"shelfOpenFile")
+    assert visual(open_file,"openKeyArtwork") and open_file.property("openKey"),"actual selected file Open hardware"
+    assert open_file.property("accentColor").name()=="#ed981a"
     place("Videos");finish_scan();select("edit.mp4")
     available("shelfSetOutDvd",True);available("shelfSendOpticalUsb",True);available("shelfSetOutCd",False)
     request("shelfSetOutDvd","dvd");request("shelfSendOpticalUsb","usb")
     place("Home");finish_scan();select("Private");request("shelfSetOutCassette","cassette")
+    open_folder=visual(w.contentItem(),"shelfOpenFolder")
+    assert visual(open_folder,"openKeyArtwork") and open_folder.property("openKey"),"actual selected folder Open hardware"
+    assert open_folder.property("accentColor").name()=="#ed981a"
     click("shelfOpenFolder");assert current()==visit("Private") and busy()
     argv=process.property("command").toVariant();assert argv[0]=="find",argv
     code=pipe_close();before=starts();place("Music")

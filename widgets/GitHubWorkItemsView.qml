@@ -135,6 +135,7 @@ Item {
 
         property string label: ""
         property bool selectedAction: false
+        property bool openKey: false
         property bool enabledAction: true
         property bool primaryBlue: false
         property color accent: primaryBlue ? Colors.blue : Colors.cyan
@@ -242,6 +243,7 @@ Item {
 
         GohuText {
             id: buttonLabel
+            visible: !button.openKey
             anchors.centerIn: parent
             text: button.label
             font.pixelSize: 9
@@ -259,7 +261,18 @@ Item {
         TextHashGlow {
             safeSource: buttonLabel
             foregroundColor: buttonLabel.color
-            requestedVisible: root.isPulls && button.enabledAction && button.visible
+            requestedVisible: !button.openKey && root.isPulls && button.enabledAction && button.visible
+        }
+
+        Loader {
+            active:button.openKey
+            anchors.fill:parent
+            opacity:button.enabledAction?1:.34
+            sourceComponent:OpenActionContent {
+                caption:button.label;captionPixelSize:9
+                captionColor:button.keyboardSelector||button.selectedAction?Colors.magenta:Colors.orange
+                illuminate:button.enabledAction&&!mouse.containsMouse&&!button.selectedAction&&!button.keyboardSelector
+            }
         }
 
         MouseArea {
@@ -934,7 +947,8 @@ Item {
                             width: parent.width
                             height: 25
                             label: "OPEN"
-                            accent: root.isPulls ? Colors.green : Colors.cyan
+                            openKey: true
+                            accent: Colors.orange
                             keyboardListIndex: sourceRow.index
                             enabledAction: !!sourceRow.itemUrl
                             onTriggered: {

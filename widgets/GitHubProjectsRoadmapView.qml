@@ -389,11 +389,14 @@ Item {
                                     height: parent.height
                                     spacing: 5
 
-                                    RoadAction {
+                                    OpenButton {
+                                        height: 24
+                                        acceptedButtons: Qt.LeftButton
+                                        labelPixelSize: 9
                                         width: 40
                                         anchors.verticalCenter: parent.verticalCenter
                                         label: "OPEN"
-                                        enabledAction:
+                                        available:
                                             !!root.projectService.itemUrl(
                                                 roadRow.modelData
                                             )
@@ -543,11 +546,14 @@ Item {
                                     height: parent.height
                                     spacing: 4
 
-                                    RoadAction {
+                                    OpenButton {
+                                        height: 24
+                                        acceptedButtons: Qt.LeftButton
+                                        labelPixelSize: 9
                                         width: 40
                                         anchors.verticalCenter: parent.verticalCenter
                                         label: "OPEN"
-                                        enabledAction:
+                                        available:
                                             !!root.projectService.itemUrl(
                                                 unscheduledRow.modelData
                                             )

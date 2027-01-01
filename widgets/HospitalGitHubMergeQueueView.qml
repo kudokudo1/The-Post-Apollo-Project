@@ -407,7 +407,8 @@ Rectangle {
                         width: 100
                         anchors.verticalCenter: parent.verticalCenter
                         label: "OPEN PULLS"
-                        accent: root.stateColor(row.modelData.state)
+                            openKey: true
+                            accent: Colors.orange
                         enabledAction:
                             Number(
                                 (row.modelData.pullRequest || {}).number

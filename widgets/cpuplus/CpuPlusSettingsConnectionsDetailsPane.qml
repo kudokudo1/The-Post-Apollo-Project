@@ -535,12 +535,11 @@ Item {
                     font.pixelSize: 9
                     wrapMode: Text.WordWrap
                 }
-                ActionButton {
+                OpenButton {
                     width: Math.min(parent.width, 186)
                     height: 32
                     label: "OPEN TELEGRAM"
                     labelPixelSize: 10
-                    accentColor: Colors.green
                     onClicked: details.telegramOpenRequested()
                 }
                 ActionButton {

@@ -211,3 +211,4 @@ SettingsButton 1.0 SettingsButton.qml
 OpenArtwork 1.0 OpenArtwork.qml
 OpenControlArtwork 1.0 OpenControlArtwork.qml
 OpenButton 1.0 OpenButton.qml
+OpenActionContent 1.0 OpenActionContent.qml

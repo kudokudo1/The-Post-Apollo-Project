@@ -49,6 +49,17 @@ PanelWindow {
     property bool vpnImportBusy:false
     readonly property bool vpnEditorReady:vpnMode&&extraReceipt?.plugin?.protocolAvailable===true&&extraReceipt?.plugin?.editorPresent===true&&!vpnEditor.hold&&!vpnEditor.busy&&!nativeVpn.activeForm&&!nativeVpn.hold&&!vpnImportBusy
     NetworkVpnEditorSession{id:vpnEditor;onSaved:mode=>{if(root.menuOpen&&root.extraType)extraRefreshTimer.restart()}}
+    // The managed body is an independently instantiated Component. Keep the
+    // native transaction owner outside it; reparent only the actual view.
+    property Item nativeVpnHost:null
+    NetworkNativeVpnPane {
+        id:nativeVpn
+        parent:root.nativeVpnHost??root.contentItem
+        anchors.fill:parent
+        visible:root.menuOpen&&!!root.nativeVpnHost&&activeForm
+        onSaved:mode=>{if(root.menuOpen&&root.extraType)extraRefreshTimer.restart()}
+        onFallback:(mode,receipt)=>vpnEditor.begin(mode,receipt)
+    }
     readonly property bool creationSupported:vpnEditorReady||["infiniband","mobile","dsl","bond","bridge","ip-tunnel","macsec","team","vlan","wireguard"].includes(selectedMode)
     function openCreate(){if(!menuOpen||savedProfilesMode||profiles.busy||profiles.outcomeUnknown||!creationSupported)return false;clearBurn();clearInfo();profileContext=null;if(vpnMode)return nativeVpn.begin(selectedMode,null);creationMode=true;savedProfilesMode=true;return true}
     property var profileContext:null
@@ -86,7 +97,7 @@ PanelWindow {
     property int viewEpoch:0
     property int editorRequestEpoch:-1
     property string editorRequestMode:""
-    onMenuOpenChanged:{viewEpoch++;if(!menuOpen){nativeVpn.discard();editorRequestEpoch=-1;savedProfilesMode=false;creationMode=false;profileContext=null;recentGearType="";extraReceipt=null;clearInfo();}else {revealCurrentFolder();if(extraType)extraRefreshTimer.restart()}}
+    onMenuOpenChanged:{viewEpoch++;if(!menuOpen){nativeVpn?.discard();editorRequestEpoch=-1;savedProfilesMode=false;creationMode=false;profileContext=null;recentGearType="";extraReceipt=null;clearInfo();}else {revealCurrentFolder();if(extraType)extraRefreshTimer.restart()}}
     Connections{
         target:root.networkSource;ignoreUnknownSignals:true
         function onConnectionEditorSettled(ok,notice){
@@ -261,7 +272,7 @@ PanelWindow {
     readonly property color wifiHeadingInk:wifiHeadingObservation?.retained===true?Colors.white:wifiHeadingObservation?.connected===true||wifiHeadingObservation===networkSource.wifiObservedActive&&!!wifiHeadingObservation?Colors[ReadPolicy.signalInkName(wifiHeadingObservation.signalStrength)]:wifiHeadingObservation?.known===true?Colors.blue:Colors.white
     readonly property color currentHeadingInk:selectedMode==="wifi"?wifiHeadingInk:selectedMode==="ethernet"?(networkSource.ethernetObservedConnected===true?Colors.cyan:Colors.white):Colors.cyan
     function selectMode(mode){
-        if(nativeVpn.busy||!nativeVpn.discard()||nativeVpn.busy)return false;
+        if(nativeVpn&&(nativeVpn.busy||!nativeVpn.discard()||nativeVpn.busy))return false;
         if(mode!=="settings"&&!modes.some(entry=>entry.id===mode)||mode==="settings"&&profiles.busy)return false;
         savedProfilesMode=false;creationMode=false;profileContext=null;recentGearType="";clearInfo();selectedMode=mode;actionNotice=mode==="bluetooth"?"":networkSource.connectionEditorNotice??"";return true;
     }
@@ -479,7 +490,7 @@ PanelWindow {
     // bare arrows/HJKL content. This is window-local and never steals
     // native text, selector, drag or contextual-menu ownership.
     property var keyboardBody:null
-    readonly property bool standardNavigationAvailable:menuOpen&&!vpnEditor.busy&&!frame.managedContextualMenuOpen&&!frame.managedManagementOpen
+    readonly property bool standardNavigationAvailable:menuOpen&&!vpnEditor.busy&&!nativeVpn.activeForm&&!frame.managedContextualMenuOpen&&!frame.managedManagementOpen
         && !!keyboardBody && !!frame.Window.window?.activeFocusItem
         && !MenuFocus.protectedFocus(frame.Window.window.activeFocusItem)
         && !wifiActions?.needsPassword && !wifiActions?.needsEnterprise
@@ -550,7 +561,7 @@ PanelWindow {
         onManagedSizeRequested:level=>root.requestChassisLevel(level)
         onManagedCloseRequested:root.menuOpen=false
         Keys.onPressed:event=>{if(root.handleStandardKey(event.key,event.modifiers))event.accepted=true}
-        Keys.onEscapePressed:event=>{if(root.wifiActions?.needsPassword)root.wifiActions.cancelPassword();else if(root.wifiActions?.needsEnterprise)root.wifiActions.cancelEnterprise();else if(root.savedProfilesMode&&!profiles.busy){root.savedProfilesMode=false;root.creationMode=false;if(root.lastUsedMode){root.profileContext=null;root.recentGearType="";extraRefreshTimer.restart();}}else if(!frame.dismissMenus())root.menuOpen=false;event.accepted=true;}
+        Keys.onEscapePressed:event=>{if(nativeVpn.activeForm){nativeVpn.discard();event.accepted=true;return;}if(root.wifiActions?.needsPassword)root.wifiActions.cancelPassword();else if(root.wifiActions?.needsEnterprise)root.wifiActions.cancelEnterprise();else if(root.savedProfilesMode&&!profiles.busy){root.savedProfilesMode=false;root.creationMode=false;if(root.lastUsedMode){root.profileContext=null;root.recentGearType="";extraRefreshTimer.restart();}}else if(!frame.dismissMenus())root.menuOpen=false;event.accepted=true;}
         managedBody:Component{
             Row{
                 id:keyboardBody;objectName:"networkKeyboardBody"
@@ -1146,10 +1157,10 @@ PanelWindow {
                                 }
                             }
                         }
-                        NetworkNativeVpnPane {
-                            id:nativeVpn;anchors.fill:parent;visible:root.menuOpen&&activeForm
-                            onSaved:mode=>{if(root.menuOpen&&root.extraType)extraRefreshTimer.restart()}
-                            onFallback:(mode,receipt)=>vpnEditor.begin(mode,receipt)
+                        Item {
+                            id:nativeVpnHostItem;anchors.fill:parent
+                            Component.onCompleted:root.nativeVpnHost=nativeVpnHostItem
+                            Component.onDestruction:if(root.nativeVpnHost===nativeVpnHostItem)root.nativeVpnHost=null
                         }
                         NeonScrollBar{id:extraBar;objectName:"networkExtraScrollbar";flickable:extraView;geometryHost:listHost;geometryMode:"viewport";viewportHasEndpointClearance:true;x:extraView.x+extraView.width+(reservedExtent-width)/2;visible:extraView.visible&&extraView.contentHeight>extraView.height}
                         Loader{

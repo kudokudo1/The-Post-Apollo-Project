@@ -91,6 +91,7 @@ QtObject{
     readonly property var transformSelection:transformActive?transformDraft.selection:null
     readonly property int linkedLayerCount:linkedMembers(selectedBoard,selectedLayer(selectedBoard)).length
     onBoardsChanged:{if(transformDraft&&!transformSourceValid(transformDraft.receipt))transformDraft=null;if(pendingBlend&&!blendSourceValid(pendingBlend))pendingBlend=null;}
+    onMergeSelectionsChanged:if(transformDraft?.multi&&!transformSourceValid(transformDraft.receipt))transformDraft=null
     onRegionHistoriesChanged:{if(transformDraft&&!transformSourceValid(transformDraft.receipt))transformDraft=null;if(pendingBlend&&!blendSourceValid(pendingBlend))pendingBlend=null;}
     property var selectionClipboard:null // private local artwork clipboard; no OS clipboard authority
     // Transient per-artboard/layer selectors; never exported as artwork.
@@ -305,6 +306,8 @@ QtObject{
         }
         if(!r?.runs?.length)return "SELECT PIXELS FIRST";
         if(action==="expand"||action==="contract")return "";
+        if(action==="transform"&&rowSelectionIds.length>1)return multiTransformPlan().reason??"";
+        if(action==="mesh"&&rowSelectionIds.length>1)return "MESH REQUIRES ONE LAYER";
         if(action==="transform"||action==="mesh")return clipboardCaptureFailure("transform");
         if(action==="border"){
             if(maskEditing)return "RETURN TO ARTWORK";
@@ -1594,7 +1597,98 @@ QtObject{
         selectionClipboard=payload;notice=receipt.action==="cut"?"CUT // LOCAL CLIPBOARD":"COPIED // LOCAL CLIPBOARD";return true;
     }
 
+    // A board-space lasso acts on all explicitly selected independent raster
+    // rows. There is no composite capture: each source is sampled in isolation.
+    function multiTransformPlan(){
+        const b=selectedBoard,l=selectedLayer(b),r=activeRegion,ids=mergeSelectionIds;
+        function refuse(reason){return {ok:false,reason:reason};}
+        if(!b||!l||!r?.runs?.length||ids.length<2||!ids.includes(l.id)||rowSelectionIds.length!==ids.length||b.selectedFolderId)return refuse("SELECT RASTER LAYERS AND AN ACTIVE REGION");
+        if(maskEditing||printMark(b)||b.animation||pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||pendingPrint||pendingPrintStack||tabletStrokePreviews.length)return refuse("FINISH ACTIVE ARTWORK EDIT");
+        if(ids.length>8||!r.bounds||r.bounds.w>512||r.bounds.h>512||r.bounds.w*r.bounds.h*ids.length>262144)return refuse("MULTI-LAYER TRANSFORM SAMPLE LIMIT");
+        const layers=ids.map(id=>layerList(b).find(v=>v.id===id));
+        if(layers.some(v=>!multiTransformEligible(b,v)))return refuse("MULTI-TRANSFORM REQUIRES VISIBLE UNLOCKED INDEPENDENT RASTER LAYERS");
+        if(layerList(b).some(v=>v.clipBaseId&&(ids.includes(v.id)||ids.includes(Folders.resolvedClip(b,v)))))return refuse("MULTI-TRANSFORM CLIPPING RELATION NOT SUPPORTED");
+        return {ok:true,ids:ids.slice()};
+    }
+    function multiTransformEligible(b,l){
+        return !!l&&l.storageType==="raster"&&!RgbaTile.mark(l)&&!l.positionLocked&&!l.protectAlpha&&!l.mask&&!l.linkGroupId&&!l.clipBaseId&&!Style.active(l.layerStyle)&&!isGuideLayer(l)&&!Folders.locked(b,l)&&Folders.visible(b,l);
+    }
+    function multiTransformReceipt(mode){
+        const p=multiTransformPlan();if(!p.ok){notice=p.reason;return null;}
+        if(!["move","scale","free"].includes(mode)){notice="MULTI-LAYER MESH NOT SUPPORTED";return null;}
+        const b=selectedBoard,r=activeRegion;
+        return {kind:"multi-transform",mode:mode,boardId:b.id,layerId:b.selectedLayerId,ids:p.ids,signature:regionSignature(b),selectionSignature:JSON.stringify(r),width:boardWidth(b),height:boardHeight(b),bounds:copy(r.bounds),runs:copy(r.runs)};
+    }
+    function multiTransformValid(r){
+        const b=selectedBoard,p=multiTransformPlan();
+        return !!r&&p.ok&&r.boardId===b.id&&r.layerId===b.selectedLayerId&&r.signature===regionSignature(b)&&r.selectionSignature===JSON.stringify(activeRegion)&&r.width===boardWidth(b)&&r.height===boardHeight(b)&&JSON.stringify(r.ids)===JSON.stringify(p.ids);
+    }
+    function multiTransformSample(r,id,rgba,w,h){
+        if(!multiTransformValid(r)||!r.ids.includes(id)||w!==r.bounds.w||h!==r.bounds.h)return null;
+        const local=r.runs.map(v=>({x:v.x-r.bounds.x,y:v.y-r.bounds.y,w:v.w}));
+        const result=Selection.crop(rgba,w,h,local);if(!result.ok)return null;
+        result.payload.x+=r.bounds.x;result.payload.y+=r.bounds.y;
+        return Selection.validPayload(result.payload)?{id:id,payload:result.payload}:null;
+    }
+    function beginMultiTransform(r,sources){
+        if(!multiTransformValid(r)||!Array.isArray(sources)||JSON.stringify(sources.map(v=>v.id))!==JSON.stringify(r.ids)||sources.some(v=>!Selection.validPayload(v.payload)))return false;
+        if(!sources.some(v=>v.payload.rgba.some((n,i)=>i%4===3&&n!==0))){notice="NO SELECTED ARTWORK ON ANY LAYER";return false;}
+        transformDraft={receipt:r,mode:r.mode,multi:true,sources:sources,dx:0,dy:0,sx:100,sy:100,angle:0,shear:0,selection:copy(activeRegion),marks:[]};
+        notice="MULTI-LAYER TRANSFORM // APPLY OR CANCEL";return true;
+    }
+    function updateMultiTransform(changes){
+        const d=transformDraft;if(!d?.multi||!multiTransformValid(d.receipt)){cancelTransform();notice="MULTI-LAYER SOURCE CHANGED";return false;}
+        const q=Object.assign({},d,changes),r=d.receipt,p=r.bounds,cx=p.x+p.w/2,cy=p.y+p.h/2,t=q.angle*Math.PI/180;
+        if(![q.dx,q.dy,q.sx,q.sy,q.angle,q.shear].every(Number.isFinite)||q.sx<10||q.sx>400||q.sy<10||q.sy>400||Math.abs(q.shear)>150)return false;
+        const a=Math.cos(t)*q.sx/100,b=Math.sin(t)*q.sx/100,c=Math.cos(t)*q.shear/100-Math.sin(t)*q.sy/100,f=Math.sin(t)*q.shear/100+Math.cos(t)*q.sy/100,tx=cx+q.dx-a*cx-c*cy,ty=cy+q.dy-b*cx-f*cy;
+        if([[p.x,p.y],[p.x+p.w,p.y],[p.x+p.w,p.y+p.h],[p.x,p.y+p.h]].some(v=>a*v[0]+c*v[1]+tx<-.00001||b*v[0]+f*v[1]+ty<-.00001||a*v[0]+c*v[1]+tx>r.width+.00001||b*v[0]+f*v[1]+ty>r.height+.00001)){notice="TRANSFORM OUTSIDE PAGE";return false;}
+        const records=[];let mask=null,total=0;
+        for(const source of d.sources){
+            const result=Selection.transform(source.payload,{a:a,b:b,c:c,d:f,tx:tx,ty:ty},r.width,r.height);
+            if(!result.ok){notice=result.reason;return false;}
+            total+=result.payload.width*result.payload.height;
+            if(total>262144){notice="MULTI-LAYER TRANSFORM OUTPUT LIMIT";return false;}
+            if(!mask){const runs=Selection.boardRuns(result.payload);if(!runs.ok)return false;mask=Sparse.combine(r.width,r.height,[],runs.runs,"replace");if(!mask.ok)return false;}
+            // Empty source selection contributes no destructive cut or patch.
+            if(!source.payload.rgba.some((n,i)=>i%4===3&&n!==0))continue;
+            const patch=rasterPatchRecord(result.payload);if(!patch)return false;
+            records.push({id:source.id,marks:[{kind:"raster-cut",width:r.width,height:r.height,runs:copy(r.runs)},patch]});
+        }
+        if(!records.length)return false;
+        q.selection={boardId:r.boardId,layerId:r.layerId,width:r.width,height:r.height,runs:mask.runs,pixels:mask.pixels,bounds:mask.bounds};
+        q.marks=records;transformDraft=q;notice="MULTI-LAYER TRANSFORM PREVIEW // APPLY OR CANCEL";return true;
+    }
+    function applyMultiTransform(){
+        const d=transformDraft,b=selectedBoard;
+        if(!d?.multi||!multiTransformValid(d.receipt)||!d.marks.length){notice="NO VALID MULTI-LAYER PREVIEW";return false;}
+        if(d.dx===0&&d.dy===0&&d.sx===100&&d.sy===100&&d.angle===0&&d.shear===0)return cancelTransform();
+        const key=regionKey(b,selectedLayer(b)),h=selectionHistory(),next=Object.assign({},regionHistories);
+        next[key]=Object.assign({},h,{current:copy(d.selection),redo:[]});
+        const entry={kind:"selection-transform",multi:true,layerId:d.receipt.layerId,beforeSelection:copy(activeRegion),afterSelection:copy(d.selection),records:d.marks.map(v=>({id:v.id,before:copy(layerList(b).find(l=>l.id===v.id).content),marks:copy(v.marks)}))};
+        if(JSON.stringify(next).length>maxRegionHistoryBytes||JSON.stringify(entry).length>2097152){notice="MULTI-LAYER TRANSFORM HISTORY LIMIT";return false;}
+        if(!editLayers(record=>mutateMultiTransform(record,entry,false))){notice="MULTI-LAYER TRANSFORM LIMIT OR SOURCE CHANGED // NO CHANGE";return false;}
+        regionHistories=next;transformDraft=null;pushArtworkHistory(b.id,entry);notice="LAYERS TRANSFORMED // UNDO AVAILABLE";return true;
+    }
+    function mutateMultiTransform(record,entry,reverse){
+        const ids=entry.records.map(v=>v.id);
+        if(record.layers.some(v=>v.clipBaseId&&(ids.includes(v.id)||ids.includes(Folders.resolvedClip(record,v)))))return false;
+        for(const item of entry.records){
+            const l=record.layers.find(v=>v.id===item.id);
+            if(!multiTransformEligible(record,l)||JSON.stringify(l.content)!==JSON.stringify(reverse?item.before.concat(item.marks):item.before))return false;
+        }
+        for(const item of entry.records){const l=record.layers.find(v=>v.id===item.id);l.content=copy(reverse?item.before:item.before.concat(item.marks));}
+        const stats=inkStats(record);
+        return stats.strokes<=maxDocumentStrokes&&stats.runs<=32768&&stats.layers<=maxStrokeLayers&&JSON.stringify(record.layers).length<=780000;
+    }
+    function replayMultiTransform(entry,reverse){
+        const b=selectedBoard,l=layerList(b).find(v=>v.id===entry.layerId),key=regionKey(b,l),h=regionHistories[key];
+        if(!l||!h||JSON.stringify(h.current)!==JSON.stringify(reverse?entry.afterSelection:entry.beforeSelection))return false;
+        if(!editLayers(record=>mutateMultiTransform(record,entry,reverse)))return false;
+        const next=Object.assign({},regionHistories);next[key]=Object.assign({},h,{current:copy(reverse?entry.beforeSelection:entry.afterSelection)});regionHistories=next;
+        if(selectedLayer(selectedBoard)?.id!==entry.layerId)selectLayer(entry.layerId);return true;
+    }
     function transformSourceValid(r){
+        if(r?.kind==="multi-transform")return multiTransformValid(r);
         if(r?.kind==="linked-move")return linkedMoveSourceValid(r);
         const b=selectedBoard,l=selectedLayer(b);return !!r&&!!b&&!!l&&!l.positionLocked&&r.boardId===b.id&&r.layerId===l.id&&r.signature===regionSignature(b)&&r.selectionSignature===JSON.stringify(activeRegion)&&r.width===boardWidth(b)&&r.height===boardHeight(b)&&Folders.visible(b,l)&&!Folders.locked(b,l)&&!pendingStroke&&!pendingGradient;
     }
@@ -1607,6 +1701,7 @@ QtObject{
     }
     function updateTransform(changes){
         if(transformDraft?.linked)return updateLinkedMove(changes);
+        if(transformDraft?.multi)return updateMultiTransform(changes);
         const d=transformDraft;if(d?.mode==="mesh")return false;if(!transformSourceValid(d?.receipt)){cancelTransform();notice="TRANSFORM SOURCE CHANGED";return false;}
         const q=Object.assign({},d,changes);if(![q.dx,q.dy,q.sx,q.sy,q.angle,q.shear].every(Number.isFinite)||q.sx<10||q.sx>400||q.sy<10||q.sy>400||Math.abs(q.shear)>150)return false;
         const p=d.payload,cx=p.x+p.width/2,cy=p.y+p.height/2,t=q.angle*Math.PI/180;
@@ -1640,12 +1735,14 @@ QtObject{
     }
     function transformLayers(board){
         const ls=layerList(board),d=transformDraft;if(!transformActive||board.id!==d.receipt.boardId||!d.marks.length)return ls;
+        if(d.multi)return ls.map(l=>{const r=d.marks.find(v=>v.id===l.id);return r?Object.assign({},l,{content:l.content.concat(r.marks)}):l;});
         if(d.linked)return ls.map(l=>{const r=d.marks.find(v=>v.id===l.id);return r?Links.apply(l,r):l;});
         return ls.map(l=>l.id===d.receipt.layerId?Object.assign({},l,{content:l.content.concat(d.marks)}):l);
     }
     function cancelTransform(){transformDraft=null;notice="";return true;}
     function applyTransform(){
         if(transformDraft?.linked)return applyLinkedMove();
+        if(transformDraft?.multi)return applyMultiTransform();
         const d=transformDraft,b=selectedBoard,l=selectedLayer(b);if(!transformActive||!d.marks.length){notice="NO VALID TRANSFORM PREVIEW";return false;}
         if(d.mode==="mesh"?JSON.stringify(d.nodes)===JSON.stringify(d.mesh.points):d.dx===0&&d.dy===0&&d.sx===100&&d.sy===100&&d.angle===0&&d.shear===0)return cancelTransform();
         const stats=inkStats(b);if(stats.strokes+2>maxDocumentStrokes||stats.runs+d.marks[0].runs.length+d.marks[1].runs.length>32768||stats.layers>=maxStrokeLayers&&!Cels.isCel(b,l.id)&&!l.content.some(v=>v.kind!=="image")){notice="TRANSFORM DOCUMENT LIMIT";return false;}
@@ -1656,6 +1753,7 @@ QtObject{
         regionHistories=next;transformDraft=null;pushArtworkHistory(b.id,entry);notice="TRANSFORM APPLIED // UNDO AVAILABLE";return true;
     }
     function replayTransform(entry,reverse){
+        if(entry.multi)return replayMultiTransform(entry,reverse);
         const b=selectedBoard,l=layerList(b).find(v=>v.id===entry.layerId),key=regionKey(b,l),h=regionHistories[key];
         if(!l||!h||JSON.stringify(h.current)!==JSON.stringify(reverse?entry.afterSelection:entry.beforeSelection))return false;
         if(!editLayers(record=>{const t=record.layers.find(v=>v.id===entry.layerId);if(!t||t.positionLocked||Folders.locked(record,t))return false;

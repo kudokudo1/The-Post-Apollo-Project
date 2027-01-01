@@ -451,42 +451,12 @@ PanelWindow {
                             coverPng: stockCover.coverPng
                         }
                     }
-                    Rectangle {
+                    PassiveFileCarrierFace {
                         objectName:"mediaDeckPassiveFileCarrier"
                         anchors.fill:parent
-                        anchors.margins:3
                         visible:layer.disc?.kind==="shelf-file" && (!layer.disc.artwork || stockFace.status===Image.Error)
-                        radius:width/2
-                        color:"#26333a"
-                        border.width:2
-                        border.color:"#a5bbc2"
-                        Rectangle {
-                            anchors.centerIn:parent
-                            width:parent.width*.8
-                            height:parent.height*.54
-                            radius:4
-                            color:"#1a252a"
-                            border.color:"#5c7179"
-                        }
-                        Text {
-                            anchors.horizontalCenter:parent.horizontalCenter
-                            y:parent.height*.31
-                            width:parent.width*.69
-                            horizontalAlignment:Text.AlignHCenter
-                            textFormat:Text.PlainText
-                            elide:Text.ElideRight
-                            color:"#ecf4f5"
-                            font.pixelSize:Math.max(8,parent.width*.095)
-                            text:layer.disc?.name ?? ""
-                        }
-                        Text {
-                            anchors.horizontalCenter:parent.horizontalCenter
-                            y:parent.height*.54
-                            textFormat:Text.PlainText
-                            color:"#8fd5dd"
-                            font.pixelSize:Math.max(7,parent.width*.075)
-                            text:layer.disc?.extension ? "."+layer.disc.extension.toUpperCase().slice(0,12) : "FILE DATA"
-                        }
+                        fileName:layer.disc?.name ?? ""
+                        extension:layer.disc?.extension ?? ""
                     }
                     MediaFormatIcon {
                         anchors.fill: parent

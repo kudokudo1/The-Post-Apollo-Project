@@ -915,7 +915,20 @@ Item {
                                 normalFace: true
                                 objectName: (root.filesView ? "shelfFile_" : "shelfMedia_") + index
                                 accentColor: Colors.cyan
-                                idleFillColor: root.screenColor
+                                idleFillColor: root.galleryMode ? "transparent" : root.screenColor
+                                hoverFillColor: root.galleryMode ? "transparent" : Colors.yellow
+                                selectedFillColor: root.galleryMode ? "transparent" : Colors.yellow
+                                pressedFillColor: root.galleryMode ? "transparent" : Colors.magenta
+                                idleBorderWidth: root.galleryMode ? 0 : 1
+                                hoverBorderWidth: root.galleryMode ? 0 : 1
+                                selectedBorderWidth: root.galleryMode ? 0 : 1
+                                pressedBorderWidth: root.galleryMode ? 0 : 1
+                                keyboardSelectedBorderWidth: root.galleryMode ? 0 : 2
+                                perimeterGlowEnabled: !root.galleryMode
+                                // The physical carrier is the complete visible tile.
+                                // A selected carrier is raised/full intensity, not put in a generic frame.
+                                readonly property real galleryScale: selected ? 1 : hovered ? .98 : .94
+                                readonly property real galleryOpacity: selected || hovered ? 1 : .94
                                 function currentRow() {
                                     return root.listedRow(index,modelData.path,modelData.kind);
                                 }
@@ -933,8 +946,8 @@ Item {
                                 // The ActionButton owns its MouseArea's wheel event:
                                 // forward it rather than swallowing a wheel over a tile.
                                 onWheel: event => { root.folderClick=null; listingRail.handleWheel(event); }
-                                readonly property bool mediaFolderCassette: root.mediaContext
-                                    && modelData.kind==="d" && modelData.isDir && !modelData.isParent
+                                readonly property bool mediaFolderCassette: (root.mediaContext || root.galleryMode)
+                                    && modelData.kind==="d" && modelData.isDir && (!modelData.isParent || root.galleryMode)
                                 LocalFileMediaArtwork {
                                     id: mediaFace
                                     objectName:"shelfEntryCarrier_"+entryButton.index
@@ -943,21 +956,36 @@ Item {
                                     width: root.galleryMode&&root.gridMode ? Math.max(0,Math.min(root.galleryIconSize,parent.width-8))
                                         : root.gridMode ? root.mediaIconSize : root.rowIconSize
                                     height: width
+                                    scale:root.galleryMode ? entryButton.galleryScale : 1
+                                    opacity:root.galleryMode ? entryButton.galleryOpacity : 1
                                     galleryPrintEnabled:root.galleryMode&&root.gridMode
                                     fileRecord: entryButton.mediaFolderCassette ? null : modelData
                                 }
                                 Loader {
-                                    x:mediaFace.x; y:mediaFace.y
-                                    width:mediaFace.width; height:root.galleryMode&&root.gridMode?mediaFace.height*.68:mediaFace.height
+                                    x:mediaFace.x+(mediaFace.width-width)/2; y:mediaFace.y
+                                    width:mediaFace.width*(root.galleryMode?1.16:1); height:mediaFace.height
+                                    scale:root.galleryMode ? entryButton.galleryScale : 1
+                                    opacity:root.galleryMode ? entryButton.galleryOpacity : 1
                                     active:entryButton.mediaFolderCassette
                                     sourceComponent:MediaCassetteIcon {
                                         cassettePalette:"apollo"
-                                        detailed:false
+                                        detailed:root.galleryMode
+                                        printedName:root.galleryMode ? modelData.name : ""
+                                        Accessible.ignored:true
+                                    }
+                                }
+                                Loader {
+                                    x:mediaFace.x;y:mediaFace.y;width:mediaFace.width;height:mediaFace.height
+                                    active:root.galleryMode&&!entryButton.mediaFolderCassette&&!mediaFace.artworkReady
+                                    scale:entryButton.galleryScale;opacity:entryButton.galleryOpacity
+                                    sourceComponent:PassiveFileCarrierFace {
+                                        fileName:modelData.name
+                                        extension:Formats.extension(modelData.name)
                                         Accessible.ignored:true
                                     }
                                 }
                                 GohuText {
-                                    visible: !entryButton.mediaFolderCassette
+                                    visible: !root.galleryMode && !entryButton.mediaFolderCassette
                                         && (root.filesView || modelData.isDir || root.galleryMode) && !mediaFace.artworkReady
                                     x: root.gridMode ? 0 : 5
                                     y: root.gridMode ? 5 : 0
@@ -972,7 +1000,7 @@ Item {
                                 }
                                 GohuText {
                                     objectName:"shelfEntryExternalName_"+entryButton.index
-                                    visible:!root.galleryMode||!mediaFace.galleryPrintReady
+                                    visible:!root.galleryMode
                                     x: root.gridMode ? 3 : root.rowIconSize+10
                                     y: root.galleryMode&&root.gridMode ? Math.max(0,parent.height-height-4-(folderTileTotal.visible?folderTileTotal.height:0))
                                         : root.gridMode ? root.mediaIconSize+7 : 0
@@ -989,7 +1017,7 @@ Item {
                                 GohuText {
                                     id:folderTileTotal
                                     objectName:"shelfGridFolderTotal_"+entryButton.index
-                                    visible:root.gridMode&&modelData.isDir&&!modelData.isParent
+                                    visible:root.gridMode&&!root.galleryMode&&modelData.isDir&&!modelData.isParent
                                     x:3;y:parent.height-height-3;width:Math.max(0,parent.width-6);height:root.readable(14)
                                     text:root.fileRowSize(entryButton.currentRow())
                                     textFormat:Text.PlainText

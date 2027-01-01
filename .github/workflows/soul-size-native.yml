@@ -69,7 +69,14 @@ jobs:
               return [tuple(map(int,m)) for m in re.findall(r"width:\s*(\d+),\s*height:\s*(\d+)",text)]
           assert stops("GitW.qml")==stops("SoulW.qml")==[(1000,720),(1120,790),(1360,920),(99999,99999)]
           shell=Path("shell.qml").read_text()
-          assert re.search(r'SoulW\s*\{\s*id:\s*soulWindow\s*TesseractBackend.SpatialWidgetRegistration\s*\{[^}]+widgetId:\s*"soul"',shell,re.S)
+          # Other Soul-owned properties may precede registration; still
+          # require the exact direct owner, registry and ID, not another widget.
+          registration=re.search(r'SoulW\s*\{\s*id:\s*soulWindow\b[^{}]*?TesseractBackend\.SpatialWidgetRegistration\s*\{([^{}]*)\}',shell,re.S)
+          assert registration, "Soul registration not in the Soul owner"
+          body=registration[1]
+          assert re.search(r'\bowner:\s*soulWindow\b',body)
+          assert re.search(r'\bregistry:\s*sharedWidgetRegistry\b',body)
+          assert re.search(r'\bwidgetId:\s*"soul"',body)
           from PIL import Image
           assert Image.open("soul-size-previews/soul-full-viewport.png").size==(1900,1060)
           print("SOUL_GIT_FAMILY_SOURCE_PASS")

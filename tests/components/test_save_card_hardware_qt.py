@@ -53,6 +53,20 @@ Rectangle {
     assert gold(28,219,168,238)==0
     assert gold(270,18,416,78)>300
     assert gold(270,200,416,238)==0
+    # Nine separate reference-shaped pads, eight in a short common row
+    # near the top. The first occupies the lower chamfer pocket only.
+    def rearPixel(x,y): return image.pixelColor(round(250+(x-4)*3),round(10+(y-2)*3))
+    def isGold(c):
+        r,g,b,_=c.getRgb()
+        return r>g>b and r>74 and 8<r-g<62 and 12<g-b<65
+    assert isGold(rearPixel(11.8,17.8)) and not isGold(rearPixel(11.8,7.2))
+    for x in (17,22.5,28,33.5,39,44.5,50,54):
+        assert isGold(rearPixel(x,7.4)) and isGold(rearPixel(x,15.2))
+        assert not isGold(rearPixel(x,19.0))
+    for x in (19.8,25.3,30.8,36.3,41.8,47.3,52.3):
+        assert not isGold(rearPixel(x,10.5)),x
+    # Existing square remains distinct from plain rear plastic.
+    assert rearPixel(12,48).name()!=rearPixel(13.6,48).name()
     # The far-right pocket must end before the notch beginning at y=18.55.
     # On the exposed span below the switch, the backing must show through
     # at actual notch-local x=57..59, y=30..33 (no fake wall or shadow).

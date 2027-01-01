@@ -139,29 +139,39 @@ Item {
                 // A shared contact inset follows the precise upper-left
                 // chamfer, keeping a continuous material lip outside it.
                 // Its right shoulder steps inward above the lock recess.
-                c.beginPath();c.moveTo(8.7,13.0);c.lineTo(15.8,5.9);
-                c.lineTo(56.15,5.9);c.lineTo(56.15,17.6);
-                c.lineTo(52.5,17.6);c.lineTo(52.5,25.0);
-                c.lineTo(9.7,25.0);c.lineTo(9.7,21.4);
-                c.lineTo(8.7,20.4);c.closePath();
+                c.beginPath();c.moveTo(8.2,12.9);c.lineTo(15.9,5.15);
+                c.lineTo(56.15,5.15);c.lineTo(56.15,17.7);
+                c.lineTo(14.5,17.7);c.lineTo(14.5,22.55);
+                c.lineTo(9.15,22.55);c.lineTo(8.2,21.6);c.closePath();
                 const inset=c.createLinearGradient(56,6,10,25);
                 inset.addColorStop(0,"#24192a");inset.addColorStop(.55,"#130c19");
                 inset.addColorStop(1,"#08050d");
                 c.fillStyle=inset;c.fill();
                 c.strokeStyle="#55435f";c.lineWidth=.55;c.stroke();
-                for(let pin=0;pin<9;++pin) {
-                    const x=10.7+pin*5.10, y=pin===0?13:pin===8?5.8:7.3;
-                    // The outer pad is shortened before the lock opening
-                    // at y=18.55; its pocket never spans the absent wall.
-                    const height=pin===0?10.8:pin===8?10.8:16.5-y+7;
-                    c.fillStyle="#100d16";c.fillRect(x-.55,y-.45,4.45,height+1.15);
-                    const metal=c.createLinearGradient(x+3.2,y,x,y+height);
+                // Reference full-size SD: eight leading contacts form a
+                // shallow common baseline just below the straight edge;
+                // the chamfer-side pad steps down and the final pad is
+                // narrower. The side lock is a separate feature below.
+                const pads=[
+                    [9.7,11.65,4.2,21.1],
+                    [15.0,5.65,4.15,16.7],
+                    [20.5,5.65,4.15,16.7],
+                    [26.0,5.35,4.15,16.7],
+                    [31.5,5.35,4.15,16.7],
+                    [37.0,5.65,4.15,16.7],
+                    [42.5,5.65,4.15,16.7],
+                    [48.0,5.65,3.9,16.7],
+                    [52.8,5.65,2.6,16.7]];
+                for(const pad of pads) {
+                    const [x,y,padWidth,bottom]=pad, height=bottom-y;
+                    c.fillStyle="#100d16";c.fillRect(x-.38,y-.30,padWidth+.75,height+.7);
+                    const metal=c.createLinearGradient(x+padWidth,y,x,y+height);
                     metal.addColorStop(0,"#d5bd82");metal.addColorStop(.28,"#a38450");
                     metal.addColorStop(.7,"#79603a");metal.addColorStop(1,"#51402a");
-                    c.fillStyle=metal;c.fillRect(x,y,3.3,height);
+                    c.fillStyle=metal;c.fillRect(x,y,padWidth,height);
                     c.strokeStyle="#d3b579";c.lineWidth=.35;
-                    c.beginPath();c.moveTo(x+.25,y+.3);c.lineTo(x+3.05,y+.3);
-                    c.lineTo(x+3.05,y+height-.4);c.stroke();
+                    c.beginPath();c.moveTo(x+.25,y+.3);c.lineTo(x+padWidth-.25,y+.3);
+                    c.lineTo(x+padWidth-.25,y+height-.4);c.stroke();
                 }
                 // A shallow molded rear label recess, no imaginary data.
                 c.strokeStyle="#503e5c";c.lineWidth=.65;c.strokeRect(12,31,39.5,32);

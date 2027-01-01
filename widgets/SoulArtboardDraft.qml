@@ -754,8 +754,8 @@ QtObject{
         const b=selectedBoard,l=selectedLayer(b);
         if(!b||b.selectedFolderId||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft||maskEditing)return {ok:false,reason:"FINISH ACTIVE ARTWORK EDIT"};
         const ids=mergeSelectionIds.length?mergeSelectionIds:[l?.id].filter(v=>!!v),layers=ids.map(id=>layerList(b).find(v=>v.id===id));
-        if(layers.some(v=>RgbaTile.mark(v)))return refuse("TILED RASTER // LINKED MOVE NOT YET SUPPORTED");
-        if(layers.some(v=>FileObject.isLayer(v)))return refuse("FILE OBJECT // USE OPERATION FOR INDEPENDENT PLACEMENT");
+        if(layers.some(v=>RgbaTile.mark(v)))return {ok:false,reason:"TILED RASTER // REFERENCE ROLE NOT AVAILABLE"};
+        if(layers.some(v=>FileObject.isLayer(v)))return {ok:false,reason:"FILE OBJECT // REFERENCE ROLE NOT AVAILABLE"};
         if(!layers.length||layers.some(v=>!v||isGuideLayer(v)||Adjustment.isLayer(v)||Folders.locked(b,v)))return {ok:false,reason:"SELECT UNLOCKED ARTWORK LAYERS"};
         const on=layers.every(v=>v.referenceLayer===true);
         return {ok:true,ids:ids,on:on};

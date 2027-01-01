@@ -8,6 +8,9 @@ on:
       - 'widgets/SoulPaneSixModeOne.qml'
       - 'widgets/SoulArtboardDraft.qml'
       - 'widgets/SoulLayerActionIcon.qml'
+      - 'widgets/SoulLayerKindFilter.js'
+      - 'widgets/SoulLayerKindIcon.qml'
+      - 'tests/components/*soul_layer_kind_filter*'
       - 'widgets/SoulW.qml'
       - 'widgets/SoulShortcutPolicy.js'
       - 'widgets/SoulArtboardDraft.qml'
@@ -36,3 +39,5 @@ jobs:
       - run: python -B tests/components/test_soul_layer_availability_qt.py
       - run: python -B tests/components/test_soul_pane6_choice_row_qt.py
       - run: python -B tests/components/test_soul_pane6_list_padding_qt.py
+      - run: node --test tests/components/test_soul_layer_kind_filter.cjs
+      - run: python -B tests/components/test_soul_layer_kind_filter_qt.py

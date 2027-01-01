@@ -10,7 +10,8 @@ ShellRoot {
  readonly property bool restore:Quickshell.env("PA_SHARED_TITLE_PHASE")==="restore"
  readonly property var owners:[network,notifications]
  readonly property var ids:["network","notifications"]
- readonly property var levels:["fixed","local-width-owner"]
+ // Network now writes its actual canonical Compact size; "fixed" is read compatibility only.
+ readonly property var levels:["compact","local-width-owner"]
  property int index:0
  property int phase:0
  property int ticks:0
@@ -58,7 +59,7 @@ ShellRoot {
     if(++h.ticks>270){h.check(false,"timeout");return;}
     if(!notifications.widthSettingsReady||!h.owners.every(w=>w.placementOwner.ready))return;
     if(h.restore){
-      if(!h.check(store.storageState==="ready"&&h.ids.every((id,i)=>{const w=h.owners[i],p=w.placementOwner,r=store.document.records[id];return !!r&&r.position&&p.storedLevel===h.levels[i]&&p.requestedPosition?.output===r.position.output&&p.left===r.position.x&&p.top===r.position.y&&p.positionLocked&&p.dimensionLocked&&!w.menuOpen;})&&notifications.widthTick===33,"cold exact independent placements and own Notifications width"))return;
+      if(!h.check(store.storageState==="ready"&&h.ids.every((id,i)=>{const w=h.owners[i],p=w.placementOwner,r=store.document.records[id];return !!r&&r.position&&p.storedLevel===h.levels[i]&&p.requestedPosition?.output===r.position.output&&p.left===r.position.x&&p.top===r.position.y&&p.positionLocked&&p.dimensionLocked&&!w.menuOpen;})&&network.sizeTick===0&&notifications.widthTick===33,"cold exact independent placements, Network Compact and own Notifications width"))return;
       console.info("NETWORK_NOTIFICATIONS_TITLE_RESTORE_PASS");Qt.quit();return;
     }
     const w=h.owners[h.index],p=w.placementOwner,name=h.ids[h.index]+"PositionDrag",frame=h.findFrame(w.contentItem,name);
@@ -89,7 +90,7 @@ ShellRoot {
     if(h.phase===4){if(!h.check(h.matches(w)&&h.click(cube,Qt.MiddleButton),"actual Tesseract control"))return;h.phase++;return;}
     if(h.phase===5){if(!h.check(frame.managedManagementOpen&&!grip.enabled&&frame.requestLocks(true,true),"management and real locks"))return;h.phase++;return;}
     if(h.phase===6){
-      if(!h.check(p.positionLocked&&p.dimensionLocked&&!p.request(p.outputScreen.name,0,0)&&(w===network||!w.requestWidthTick(67))&&store.storageState!=="saving","locks block owner writes"))return;
+      if(!h.check(p.positionLocked&&p.dimensionLocked&&!p.request(p.outputScreen.name,0,0)&&(w===network?!w.requestSizeTick(25):!w.requestWidthTick(67))&&store.storageState!=="saving","locks block owner writes"))return;
       if(!h.check(frame.persistenceAvailable&&frame.requestGeometrySave(false),"explicit save"))return;h.phase++;return;}
     if(h.phase===7){if(store.storageState==="saving")return;
       const rec=store.document.records[h.ids[h.index]];

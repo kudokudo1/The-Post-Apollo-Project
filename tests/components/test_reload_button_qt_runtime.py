@@ -7,9 +7,10 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
 
-from PySide6.QtCore import QObject, QPoint, Qt, QUrl
+from PySide6.QtCore import QObject, QPoint, QPointF, Qt, QUrl
 from PySide6.QtGui import QColor, QGuiApplication
 from PySide6.QtQml import QQmlComponent, QQmlEngine
+from PySide6.QtQuick import QQuickWindow
 from PySide6.QtTest import QTest
 
 
@@ -66,6 +67,21 @@ with tempfile.TemporaryDirectory(prefix="reload-button-qt-") as temp:
             ):
                 same_color(button.property(name), expected, stage + " " + name)
             assert window.property("sourceAligned") is True, stage
+            assert button.property("washSafePerimeter")
+            assert not button.property("wideGlowEnabled")
+            assert button.findChild(QObject, "actionButtonNormalPerimeter").property("active")
+            assert button.findChild(QObject, "actionButtonWashSafeFace").isVisible()
+            for object_name in ("actionButtonBroadSoftGlow", "actionButtonBroadWideGlow"):
+                assert not button.findChild(QObject, object_name).isVisible(), stage
+            # Real opaque face in a corner away from the glyph and its local
+            # halo. Check pixels, not merely the requested fill binding.
+            QTest.qWait(45)
+            frame = window.grabWindow()
+            assert not frame.isNull(), stage
+            ratio = frame.devicePixelRatio()
+            point = button.mapToScene(QPointF(5, 5))
+            pixel = frame.pixelColor(round(point.x()*ratio), round(point.y()*ratio))
+            assert max(abs(a-b) for a,b in zip(pixel.getRgb()[:3],fill.getRgb()[:3])) <= 10, (stage, pixel.name(), fill.name())
 
         def glows(stage, glyph, soft, wide):
             app.processEvents()
@@ -118,6 +134,23 @@ with tempfile.TemporaryDirectory(prefix="reload-button-qt-") as temp:
 
         # Disabled/quiet controls retain a positive halo rather than losing
         # an effect layer to an accidental zero-opacity state.
+        wide = window.findChild(QObject, "wideRestartApp")
+        assert wide is not None and wide.property("washSafePerimeter")
+        assert wide.findChild(QObject, "actionButtonWashSafeFace").isVisible()
+        QTest.qWait(50)
+        frame = window.grabWindow()
+        ratio = frame.devicePixelRatio()
+        # Unoccupied area of the wide, captioned row, where the legacy
+        # broad shadow made the root look yellow instead of PA Black.
+        for x, y in ((190, 5), (210, 17), (240, 28)):
+            point = wide.mapToScene(QPointF(x, y))
+            pixel = frame.pixelColor(round(point.x()*ratio),round(point.y()*ratio))
+            assert max(abs(a-b) for a,b in zip(pixel.getRgb()[:3],black.getRgb()[:3])) <= 10, pixel.name()
+        QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, QPoint(240, 109))
+        app.processEvents()
+        assert window.property("restartRequests") == 1
+        assert window.property("reloadRequests") == 1
+
         button.setProperty("available", False)
         app.processEvents()
         assert button.property("effectiveContentGlowOpacity") > 0

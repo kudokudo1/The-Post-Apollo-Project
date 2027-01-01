@@ -12,6 +12,7 @@ Window {
     color: "#121212"
 
     property int reloadRequests: 0
+    property int restartRequests: 0
     readonly property color expectedYellow: Shared.Colors.yellow
     readonly property color expectedOrange: Shared.Colors.orange
     readonly property color expectedMagenta: Shared.Colors.magenta
@@ -23,6 +24,24 @@ Window {
         x: 34
         y: 35
         onReloadRequested: harness.reloadRequests += 1
+    }
+
+    // Same dimensions and caption placement used by AppControl's actual
+    // Restart App row, with an inert request counter instead of a host action.
+    Shared.ReloadButton {
+        id: wideRestart
+        objectName: "wideRestartApp"
+        x: 20; y: 92
+        width: 250; height: 34
+        labelCenterOffsetX: 25 - width / 2
+        onReloadRequested: harness.restartRequests += 1
+        Shared.GohuText {
+            anchors.left: parent.left
+            anchors.leftMargin: 50
+            anchors.verticalCenter: parent.verticalCenter
+            text: "RESTART APP"
+            color: wideRestart.foregroundColor
+        }
     }
 
     function sampledGlow(button) {

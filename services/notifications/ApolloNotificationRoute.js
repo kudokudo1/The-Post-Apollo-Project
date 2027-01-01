@@ -75,6 +75,12 @@ function routeFor(entry) {
     if (id === "cpu-plus-telemetry-health"
             && (event === "cpu-monitor-unavailable" || event === "cpu-monitor-restored"))
         return { widget: "cpu", mode: "system", subMode: "ALL" };
+    if (id === "cpu-plus-app-support"
+            && ["app-support-timeout","app-support-pending-cleared"].includes(event)
+            && ctx.origin === "apollo" && ctx.domain === "system"
+            && ctx.resourceId === "gtk-file-picker"
+            && ctx.serviceUnit === "xdg-desktop-portal-gtk.service")
+        return {widget:"cpu",mode:"kill"}; // inspection, never a restart
     if (id === "cpu-plus-resource-pressure" && event.startsWith("resource-pressure-")) {
         const metric = text(ctx.metric).toLowerCase();
         const subMode = metric === "memory" ? "MEMORY"

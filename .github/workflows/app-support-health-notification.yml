@@ -1,0 +1,35 @@
+name: App support service evidence notifications
+on:
+  pull_request:
+    paths:
+      - 'scripts/system/app_support_health_probe.py'
+      - 'services/notifications/AppSupportHealth*'
+      - 'services/notifications/ApolloNotificationRoute.js'
+      - 'services/notifications/qmldir'
+      - 'services/tomograph/**'
+      - 'widgets/TomographW.qml'
+      - 'shell.qml'
+      - 'tests/notifications/test_app_support_health*'
+      - '.github/workflows/app-support-health-notification.yml'
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Private synthetic service/request owner evidence and actual source fanout
+        run: python3 -B tests/notifications/test_app_support_health.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Mount actual producer with inert synthetic Qt transport
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0
+          python -m pip install --disable-pip-version-check PySide6==6.10.1
+          python -B tests/notifications/test_app_support_health_native_qt.py
+      - name: Existing Tomograph source and observation contracts
+        run: |
+          python3 -B tests/components/test_tomograph_catalog.py
+          node --test tests/components/test_tomograph_runtime.cjs tests/components/test_tomograph_history.cjs

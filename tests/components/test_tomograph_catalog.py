@@ -9,7 +9,7 @@ class TomographCatalog(unittest.TestCase):
     def test_source_records(self):
         source = (ROOT / "services/tomograph/ServiceCatalog.js").read_text()
         rows = json.loads(re.search(r"return (\[.*?\]);", source, re.S).group(1))
-        self.assertEqual(len(rows), 101)
+        self.assertEqual(len(rows), 102)
         self.assertEqual(len({row["id"] for row in rows}), len(rows))
         for row in rows:
             self.assertTrue((ROOT / row["source"]).is_file())
@@ -24,6 +24,15 @@ class TomographCatalog(unittest.TestCase):
                               (path.parent / "qmldir").read_text())
         self.assertNotIn("Process {", source)
         self.assertNotIn("Timer {", source)
+
+    def test_app_support_is_observation_only(self):
+        source = (ROOT / "services/tomograph/ServiceCatalog.js").read_text()
+        rows = json.loads(re.search(r"return (\[.*?\]);", source, re.S).group(1))
+        row = next(r for r in rows if r["id"] == "app-support-health-producer")
+        self.assertEqual(row["source"], "services/notifications/AppSupportHealthNotificationProducer.qml")
+        self.assertEqual(row["kind"], "Event-driven read-only evidence")
+        self.assertIn("no application-health verdict", row["detail"])
+        self.assertIn('"app-support-health-producer":"APP_SUPPORT_HEALTH"', source)
 
     def test_knowledge_activity_only(self):
         source = (ROOT / "services/tomograph/ServiceCatalog.js").read_text()

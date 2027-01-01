@@ -1462,6 +1462,8 @@ PanelWindow {
                     bordered: true
                     customArtwork: true
                     settingsArtwork: modelData.name === "SETTINGS"
+                    persistentArtworkRim: !settingsArtwork
+                    settingsIdleRimGlow: settingsArtwork
 
                     // Each inactive sampler loses its source reference;
                     // merely setting its opacity to zero is insufficient.
@@ -1578,7 +1580,7 @@ PanelWindow {
                                 width: Math.min(parent.width-4,parent.height)
                                 height: width
                                 active: modelData.name === "SETTINGS"
-                                sourceComponent: SettingsControlArtwork { activeInk: modeButton.selected; hoverInk: modeButton.hovered }
+                                sourceComponent: SettingsControlArtwork { activeInk: false; hoverInk: false }
                             }
                             GohuText {
                                 id: textModeIcon

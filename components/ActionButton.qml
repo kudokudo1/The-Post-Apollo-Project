@@ -184,8 +184,10 @@ Rectangle {
     property color selectedForegroundColor: redActionFace ? Colors.red : Colors.magenta
     property color keyboardSelectedForegroundColor: hoverForegroundColor
 
-    // Exact Settings artwork callers opt into the important magenta rim.
+    // Exact Settings artwork callers retain their contextual idle rim and
+    // active precedence; only unactivated hover uses canonical orange.
     property bool settingsFace: false
+    readonly property bool settingsHoverRim: settingsFace && available && hovered && !pressed && !selected
     property color idleBorderColor: accentColor
     property color hoverBorderColor: redActionFace ? Colors.red : Colors.orange
     property color pressedBorderColor:
@@ -352,7 +354,7 @@ Rectangle {
         ? (moldedInksActive && !redActionFace ? Colors.orange : hoverForegroundColor)
         : idleForegroundColor)
 
-    readonly property color activeBorderColor: settingsFace ? Colors.magenta : authoredPaint("border",
+    readonly property color activeBorderColor: settingsHoverRim ? Colors.orange : settingsFace ? Colors.magenta : authoredPaint("border",
         redDismissHeld && moldedSemanticPress ? pressedFillColor
         : moldedSemanticPress && moldedRimFeedbackActive ? contentGlowColor
         : pressed
@@ -410,7 +412,7 @@ Rectangle {
         ? unavailableContentGlowOpacity
         : (eventGlowRecipe ? eventGlowRecipe.opacity : stateContentGlowOpacity)
 
-    readonly property color softGlowColor: authoredPaint("rim",
+    readonly property color softGlowColor: settingsHoverRim ? Colors.orange : authoredPaint("rim",
         redDismissHeld ? Colors.red
         : pressed
         ? pressedSoftGlowColor
@@ -439,7 +441,7 @@ Rectangle {
         ? unavailableSoftGlowOpacity
         : stateSoftGlowOpacity
 
-    readonly property color wideGlowColor: authoredPaint("wide",
+    readonly property color wideGlowColor: settingsHoverRim ? Colors.orange : authoredPaint("wide",
         redDismissHeld ? Colors.red
         : pressed
         ? pressedWideGlowColor

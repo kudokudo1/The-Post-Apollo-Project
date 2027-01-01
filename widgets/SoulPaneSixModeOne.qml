@@ -173,7 +173,8 @@ Item{
         }
         background:Rectangle{
             color:menuAction.down?Colors.magenta:menuAction.highlighted?Qt.tint(Colors.dark,Qt.rgba(Colors.yellow.r,Colors.yellow.g,Colors.yellow.b,.17)):Colors.dark
-            border.width:menuAction.highlighted?1:0;border.color:Colors.yellow
+            border.width:menuAction.highlighted?1:0;border.color:menuAction.settingsArtwork&&!menuAction.down?Colors.orange:Colors.yellow
+            ModeButtonCloseHalo{visible:menuAction.settingsArtwork;hovered:menuAction.highlighted&&!menuAction.down;pressed:menuAction.down;color:menuAction.down?Colors.magenta:Colors.orange}
         }
     }
     readonly property bool inlineOpacity:body.width>=140

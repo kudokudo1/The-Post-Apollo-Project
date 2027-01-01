@@ -10,26 +10,26 @@ Item {
     property bool seated: true
     property real collarPhase: 1
     onCollarPhaseChanged: inkCanvas.requestPaint()
-    // The sidewall bracket carries an upward-facing socket. Its mating
-    // face is horizontal; the antenna rests exactly on it from above.
-    readonly property real mouthX: 25
-    readonly property real mouthY: 58
-    readonly property real mastHingeX: mouthX
-    readonly property real mastHingeY: mouthY-9
+    // The fixed plate is flush to the PX3 left sidewall, facing left.
+    // The horizontal collar meets its vertical mating face with no overlap;
+    // the mast pivots upward at the end of the right-angle assembly.
+    readonly property real mouthX: 34
+    readonly property real mouthY: 56
+    readonly property real mastHingeX: mouthX-9
+    readonly property real mastHingeY: mouthY
     readonly property real machiningMouthX: 34
     readonly property real machiningMouthY: 56
-    // Preserve the same manufactured rim and collar diameter. The original
-    // machining profile is rotated a quarter turn around the actual face.
+    // Preserve the same manufactured rim and collar diameter and exact
+    // zero-overlap mating plane from the improved fit.
     readonly property real matingRimTop: machiningMouthY-5.3
     readonly property real matingRimHeight: 10.6
     readonly property real matingMetalTop: matingRimTop+.46
     readonly property real matingMetalHeight: matingRimHeight-.92
     readonly property point contactCenter: Qt.point(mouthX,mouthY)
-    readonly property point contactOutward: Qt.point(0,-1)
+    readonly property point contactOutward: Qt.point(-1,0)
     readonly property point seatedContact: contactCenter
     function orientMatingFace(ctx) {
         ctx.translate(mouthX,mouthY);
-        ctx.rotate(Math.PI/2);
         ctx.translate(-machiningMouthX,-machiningMouthY);
     }
 
@@ -55,11 +55,8 @@ Item {
     }
 
     function fixedPort(ctx) {
-        // Rigid support remains physically joined to the right sidewall;
-        // the platform sits below the mating face, never atop the plug.
-        shape(ctx,mouthX+3.8,mouthY+1.3,width-mouthX-3.8,4.7,.8,"#251e2c");
-        shape(ctx,mouthX+4.1,mouthY+1.8,width-mouthX-4.1,3.7,.65,
-            alloy(ctx,mouthX+4.1,mouthY+1.8,width-mouthX-4.1,3.7,false));
+        // The plate itself reaches the wall at x=40; no upward bracket
+        // or shelf is needed to reach the host.
         ctx.save();orientMatingFace(ctx);
         // Shallow machined socket plate, not a hollow socket cup.
         shape(ctx, machiningMouthX, matingRimTop, 6, matingRimHeight, 1.05, "#251e2c");

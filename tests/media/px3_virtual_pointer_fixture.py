@@ -120,15 +120,15 @@ hx, hy=ready["hinge"]["x"],ready["hinge"]["y"]
 distance = (55-20)*1.12*sc
 motion(hx+math.sin(angle)*distance, hy-math.cos(angle)*distance)
 wait_state("locked upper hover remains unavailable", lambda d: d["telescope"] == "unavailable-hover" and d["hoverRole"] == 2)
-motion(x, y+3*sc)
+motion(x+3*sc, y)
 wait_state("collar orange hover", lambda d: d["collar"] == "hover" and d["hoverRole"] == 1 and d["collarInk"] == "#ed981a")
 button(273,1)
 wait_state("collar magenta press", lambda d: d["collar"] == "engaged" and d["pressRole"] == 1 and d["collarInk"] == "#c74ec7")
 button(273,0)
 wait_state("right-click unlocked seated collar", lambda d: not d["locked"] and d["seated"] and d["telescope"] == "ready" and d["pivot"] == "ready")
-click(x, y-2*sc, 272)
+click(x-2*sc, y, 272)
 wait_state("left-click moving collar locked", lambda d: d["locked"] and d["seated"])
-click(x, y+3*sc, 273)
+click(x+3*sc, y, 273)
 state = wait_state("unlock before mast drag", lambda d: not d["locked"] and d["seated"])
 angle=math.radians(state["sweep"])
 hx, hy=ready["hinge"]["x"],ready["hinge"]["y"]
@@ -157,18 +157,18 @@ for step in range(1,6):
 wait_state("lower magenta drag", lambda d: d["pivot"] == "engaged")
 button(272,0)
 wait_state("physical lower mast aimed", lambda d: abs(d["sweep"]-state["sweep"]) > 10 and d["raised"])
-# Eject follows the upward-facing normal, then the same nose drops
-# down onto the exact contact and re-locks without changing mast aim.
-click(x,y+3*sc,273)
-released=wait_state("physical collar eject upwards",lambda d:not d["seated"] and d["looseNose"])
-assert released["looseNose"]["y"]<y-5*sc
-nx,ny=released["looseNose"]["x"],released["looseNose"]["y"]-2*sc
+# Eject follows the left-facing normal, then the same nose enters
+# horizontally onto the exact contact and re-locks without changing mast aim.
+click(x+3*sc,y,273)
+released=wait_state("physical collar eject leftwards",lambda d:not d["seated"] and d["looseNose"])
+assert released["looseNose"]["x"]<x-5*sc
+nx,ny=released["looseNose"]["x"]-2*sc,released["looseNose"]["y"]
 motion(nx,ny)
 button(272,1)
 for step in range(1,6):
-    motion(nx+(x-nx)*step/5,ny+(y-2*sc-ny)*step/5)
+    motion(nx+(x-2*sc-nx)*step/5,ny+(y-ny)*step/5)
 button(272,0)
-wait_state("physical vertical re-seat locks",lambda d:d["locked"] and d["seated"])
+wait_state("physical horizontal re-seat locks",lambda d:d["locked"] and d["seated"])
 send(5,8)
 s.close()
 print("PX3_ANTENNA_NATIVE_POINTER_PASS", flush=True)

@@ -26,9 +26,9 @@ def pos(item,x,y):
 fixed=find("actualFixed");plug=find("actualPlug")
 mouth=fixed.property("contactCenter")
 assert mouth==fixed.property("seatedContact")==plug.property("contactCenter")
-assert fixed.property("contactOutward")==QPointF(0,-1)
-assert fixed.property("mastHingeX")==mouth.x()
-assert fixed.property("mastHingeY")==mouth.y()-9
+assert fixed.property("contactOutward")==QPointF(-1,0)
+assert fixed.property("mastHingeX")==mouth.x()-9
+assert fixed.property("mastHingeY")==mouth.y()
 assert pos(fixed,mouth.x(),mouth.y())==pos(plug,mouth.x(),mouth.y())
 im=win.grabWindow();assert not im.isNull()
 f=find("fixedOnly");p=find("plugOnly");j=find("joined")
@@ -36,20 +36,19 @@ def ink(item,dx,dy):
     q=pos(item,mouth.x()+dx,mouth.y()+dy)
     c=im.pixelColor(q)
     return max(c.red(),c.green(),c.blue())
-# Separate actual canvases prove which face occupies each side of the
-# plane, independent of layer order or a paint overlay hiding an overlap.
-for dx in (-3,-2,0,2,3):
-    assert ink(f,dx,-1)<20,("socket overlaps upper plug",dx)
-    assert ink(p,dx,1)<20,("plug overlaps lower socket",dx)
-    assert ink(f,dx,1)>35,("missing lower socket",dx)
-    assert ink(p,dx,-1)>35,("missing upper plug",dx)
-    assert ink(j,dx,-1)>35 and ink(j,dx,1)>35
-# A shoulder retaining the underlying sidewall mount sits only below.
-assert ink(f,11,-1)<20 and ink(f,11,3)>35
-# Independently compare native metal rim widths above/below the contact.
-upper=[dx for dx in range(-15,16) if ink(p,dx/3,-.67)>35]
-lower=[dx for dx in range(-15,16) if ink(f,dx/3,.67)>35]
+# Separate actual canvases prove negative/positive X at the joint:
+# the machined fixed plate extends right into the chassis; the plug stays left.
+for dy in (-3,-2,0,2,3):
+    assert ink(f,-1,dy)<20,("socket overlaps side plug",dy)
+    assert ink(p,1,dy)<20,("plug overlaps side socket",dy)
+    assert ink(f,1,dy)>35,("missing side socket",dy)
+    assert ink(p,-1,dy)>35,("missing side plug",dy)
+    assert ink(j,-1,dy)>35 and ink(j,1,dy)>35
+# Direct physical sidewall reach; old upward supporting shelf is absent.
+assert ink(f,5.55,0)>35 and ink(f,-7,7)<20
+upper=[dy for dy in range(-15,16) if ink(p,-.67,dy/3)>35]
+lower=[dy for dy in range(-15,16) if ink(f,.67,dy/3)>35]
 assert upper and lower and abs(min(upper)-min(lower))<=1 and abs(max(upper)-max(lower))<=1,(upper,lower)
 if os.environ.get("PA_PX3_ANTENNA_SCREENSHOT"):
     assert im.save(os.environ["PA_PX3_ANTENNA_SCREENSHOT"])
-print("PX3_UPWARD_ANTENNA_NATIVE_PASS",min(upper),max(upper),min(lower),max(lower),"face zero overlap")
+print("PX3_SIDE_ANTENNA_NATIVE_PASS",min(upper),max(upper),min(lower),max(lower),"face zero overlap")

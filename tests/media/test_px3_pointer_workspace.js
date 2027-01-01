@@ -24,11 +24,11 @@ for(const scale of [.35,.66,1]) {
     const x=734,y=412;
     const hitBinding=workspace.match(/readonly property rect socketHit: ([\s\S]+?)\n        function overSocket/)[1];
     const socketHit=vm.runInNewContext(hitBinding,{antenna:{desktopParked:false,desktopMastWork:false,workMouth:{x,y}},artScale:scale,
-        radioSwitch:{mouth:{x:25,y:58}},Qt:{rect:(x,y,width,height)=>({x,y,width,height})}});
+        radioSwitch:{mouth:{x:34,y:56}},Qt:{rect:(x,y,width,height)=>({x,y,width,height})}});
     const accepts=vm.runInNewContext("("+hit+")",{socketHit});
-    assert.equal(accepts({x,y:y+3*scale}),true);
-    assert.equal(accepts({x,y:y-scale}),false,"loose plug lane does not toggle status");
-    assert.equal(accepts({x:x+6*scale,y:y+3*scale}),false,"adjacent desktop remains click-through");
+    assert.equal(accepts({x:x+3*scale,y}),true);
+    assert.equal(accepts({x:x-scale,y}),false,"loose plug lane does not toggle status");
+    assert.equal(accepts({x:x+3*scale,y:y+6*scale}),false,"adjacent desktop remains click-through");
 }
 // Execute the actual workspace bindings: release at any eligible pose must
 // draw the same aligned socket point both before and after committing the seat.
@@ -36,7 +36,7 @@ const preview=workspace.match(/readonly property bool dockPreview: ([\s\S]+?)\n 
 const nose=workspace.match(/readonly property point nose: ([\s\S]+?)\n        readonly property real artScale/)[1];
 for (const scale of [.35,.66,1]) {
     const screen={},workMouth={x:734,y:412};
-    const mock={workMouth,looseScreen:screen,antennaSeated:false,looseNose:{x:734,y:412+3*scale},
+    const mock={workMouth,looseScreen:screen,antennaSeated:false,looseNose:{x:734-3*scale,y:412},
         pointNearMouth:p=>Math.hypot(p.x-workMouth.x,p.y-workMouth.y)<=Math.max(5,8*scale)};
     const binding={antenna:mock,screen,workspaceGrip:{gesture:1,moved:true},looseLayerState:{allowsWorkDrop:true}};
     binding.dockPreview=vm.runInNewContext(preview,binding);
@@ -47,7 +47,7 @@ for (const scale of [.35,.66,1]) {
     binding.looseLayerState.allowsWorkDrop=true;
     mock.antennaSeated=true; binding.dockPreview=false;
     assert.equal(vm.runInNewContext(nose,binding),workMouth);
-    mock.antennaSeated=false; mock.looseNose={x:734,y:440};
+    mock.antennaSeated=false; mock.looseNose={x:706,y:412};
     binding.dockPreview=vm.runInNewContext(preview,binding);
     assert.equal(vm.runInNewContext(nose,binding),mock.looseNose);
 }
@@ -59,8 +59,8 @@ for (const tint of ["#16051F","#30153E","#472B56"]) {
 assert.match(finish,/seatedContact: contactCenter/);
 assert.match(workspace,/paintNose: \(antenna.antennaSeated \|\| dockPreview\)\s*\? antenna.workSeatedContact \?\? nose : nose/);
 assert.match(antenna,/workspace.paintNose.y-radioSwitch.mouth.y\*scale/);
-assert.match(workspace,/workspace.paintNose.x-7\*workspace.artScale/);
-assert.match(workspace,/workspace.paintNose.y-14\*workspace.artScale/);
+assert.match(workspace,/workspace.paintNose.x-14\*workspace.artScale/);
+assert.match(workspace,/workspace.paintNose.y-7\*workspace.artScale/);
 assert.match(deck,/contextWifiAntenna.controlsReady\s*&& !contextWifiAntenna.workspaceOwnsMountedInput/);
 assert.match(deck,/item.controlsReady && !item.workspaceOwnsMountedInput/);
 const owner=antenna.match(/readonly property bool workspaceOwnsMountedInput: ([^\n]+)/)[1];

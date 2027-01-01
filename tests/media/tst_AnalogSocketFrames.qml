@@ -39,9 +39,9 @@ Item {
                         const r=degrees*Math.PI/180, c=Math.cos(r), s=Math.sin(r);
                         compare(normalize(jackFrame.angle-degrees),0);
                         compare(normalize(reflectedFrame.angle-degrees),90);
-                        compare(normalize(antennaFrame.angle-degrees),-180);
-                        fuzzyCompare(antennaFrame.point.x,x+scale*(45*c-73*s),.001);
-                        fuzzyCompare(antennaFrame.point.y,90+scale*(45*s+73*c),.001);
+                        compare(normalize(antennaFrame.angle-degrees),90);
+                        fuzzyCompare(antennaFrame.point.x,x+scale*(54*c-71*s),.001);
+                        fuzzyCompare(antennaFrame.point.y,90+scale*(54*s+71*c),.001);
                         fuzzyCompare(antennaTip.x-antennaFrame.point.x,0,.001);
                         fuzzyCompare(antennaTip.y-antennaFrame.point.y,0,.001);
                     }

@@ -34,8 +34,8 @@ ShellRoot {
             if (!socket) return;
             const mouth=antenna.workMouth;
             const seat=antenna.workSeatedContact;
-            const fixedEdge=deck.outputSocketPoint(socket,socket.mouthX,socket.mouthY+6);
-            const scale=(fixedEdge.y-mouth.y)/6;
+            const fixedEdge=deck.outputSocketPoint(socket,socket.mouthX+6,socket.mouthY);
+            const scale=(fixedEdge.x-mouth.x)/6;
             const hinge=deck.outputSocketPoint(socket,socket.mastHingeX,socket.mastHingeY);
             if (!probe.ready) {
                 probe.ready=true;

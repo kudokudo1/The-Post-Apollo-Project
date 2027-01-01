@@ -22,15 +22,15 @@ for (const name of ["socketWorkspaceReady", "desktopMastWork", "workspaceInputRe
     Object.defineProperty(world,name,{get() {return script.runInNewContext(world);}});
 }
 const accepts=vm.runInNewContext("("+near+")",world);
-assert.equal(accepts({x:42,y:67}),true);
-assert.equal(accepts({x:42,y:73}),false,"approach below mating plane cannot snap through socket");
+assert.equal(accepts({x:39,y:70}),true);
+assert.equal(accepts({x:45,y:70}),false,"approach behind mating plane cannot snap through socket");
 const unplug = vm.runInNewContext("(" + eject + ")",world);
 assert.equal(unplug(),false,"locked mast cannot eject");
 world.collarLocked=false;
 assert.equal(unplug(),true);
 assert.equal(world.looseScreen,output);
-assert.equal(world.looseNose.x,42);
-assert.equal(world.looseNose.y,54);
+assert.equal(world.looseNose.x,26);
+assert.equal(world.looseNose.y,70);
 assert.equal(world.workspaceInputReady,true);
 assert.equal(world.desktopMastWork,false,"mounted workspace owns drag with socket available");
 world.controlsReady=false;

@@ -112,10 +112,10 @@ Item {
             width:Math.max(0,parent.width-2*x);height:Math.max(0,parent.height-y-1)
             gradient:Gradient {
                 GradientStop {position:0;color:Qt.alpha(photoPrint.paperInk,.04)}
-                GradientStop {position:.24;color:Qt.alpha(photoPrint.coolPaper?"#eefaff":"#FFF9E9",.48)}
-                GradientStop {position:.48;color:Qt.alpha(photoPrint.paperInk,.04)}
-                GradientStop {position:.84;color:Qt.alpha(photoPrint.coolPaper?"#ccE4eb":"#F5E8D1",.38)}
-                GradientStop {position:1;color:Qt.alpha(photoPrint.coolPaper?"#ecfaff":"#FFF9E8",.48)}
+                GradientStop {position:.24;color:Qt.alpha(photoPrint.coolPaper?"#eefaff":"#FFF9E9",.12)}
+                GradientStop {position:.48;color:Qt.alpha(photoPrint.paperInk,.08)}
+                GradientStop {position:.84;color:Qt.alpha(photoPrint.coolPaper?"#eefaff":"#FFF9E9",.34)}
+                GradientStop {position:1;color:Qt.alpha(photoPrint.coolPaper?"#ecfaff":"#FFF9E8",.58)}
             }
         }
         // Crease at the end of the normal narrow bottom margin, where the
@@ -193,6 +193,32 @@ Item {
                 tone.addColorStop(.78,photoPrint.coolPaper?"rgba(113,141,153,.13)":"rgba(156,128,92,.13)");
                 tone.addColorStop(1,photoPrint.coolPaper?"rgba(113,141,153,.31)":"rgba(156,128,92,.31)");
                 ctx.fillStyle=tone;ctx.fillRect(0,0,width,height);
+                // Measured frame-only reference values show a broad shaded
+                // upper strip beneath the picture, then diffuse light rising
+                // toward the lower edge and a localized lower-right sheen.
+                // This is low-frequency laminate shading separate from tooth.
+                if(photoPrint.format==="png"){
+                    const cast=ctx.createLinearGradient(0,bottom,0,height);
+                    cast.addColorStop(0,photoPrint.coolPaper?"rgba(113,141,153,.30)":"rgba(156,128,92,.30)");
+                    cast.addColorStop(.24,photoPrint.coolPaper?"rgba(113,141,153,.20)":"rgba(156,128,92,.20)");
+                    cast.addColorStop(.59,"rgba(255,255,255,0)");
+                    cast.addColorStop(1,"rgba(255,255,255,.28)");
+                    ctx.fillStyle=cast;ctx.fillRect(1,bottom,width-2,height-bottom-1);
+                    const shine=ctx.createRadialGradient(width*.94,height*.98,0,width*.94,height*.98,Math.max(width*.34,m*5));
+                    shine.addColorStop(0,"rgba(255,255,255,.70)");
+                    shine.addColorStop(.34,"rgba(255,255,255,.38)");
+                    shine.addColorStop(.70,"rgba(255,255,255,.10)");
+                    shine.addColorStop(1,"rgba(255,255,255,0)");
+                    ctx.fillStyle=shine;ctx.fillRect(1,bottom,width-2,height-bottom-1);
+                    // Lift the right frame shoulder in a soft irregular
+                    // lobe, without painting over or assuming image content
+                    // is a photographed reflection.
+                    const rising=ctx.createRadialGradient(width*.99,height*.65,0,width*.99,height*.65,height*.40);
+                    rising.addColorStop(0,"rgba(255,255,255,.34)");
+                    rising.addColorStop(.55,"rgba(255,255,255,.10)");
+                    rising.addColorStop(1,"rgba(255,255,255,0)");
+                    ctx.fillStyle=rising;ctx.fillRect(width-m,1,m-1,height-2);
+                }
                 // The laminate is sealed around its perimeter. Its compressed,
                 // finer finish reads differently from the porous inner stock.
                 const edging=Math.max(.7,Math.min(m*.34,2.5));
@@ -232,10 +258,10 @@ Item {
                             const dx=Math.cos(angle)*length,dy=Math.sin(angle)*length;
                             const offset=Math.min(sealed?.24:.47,step*(sealed?.11:.22));
                             ctx.lineWidth=Math.max(.34,step*(sealed?.14:.24+.05*v));
-                            ctx.globalAlpha=sealed?.13+.10*v:.28+.23*v;
+                            ctx.globalAlpha=sealed?.11+.08*v:.22+.18*v;
                             ctx.strokeStyle=shadow;
                             ctx.beginPath();ctx.moveTo(x-dx-offset,y-dy+offset);ctx.lineTo(x+dx-offset,y+dy+offset);ctx.stroke();
-                            ctx.globalAlpha=sealed?.21+.16*v:.43+.31*v;
+                            ctx.globalAlpha=sealed?.20+.14*v:.39+.25*v;
                             ctx.strokeStyle="#ffffff";
                             ctx.beginPath();ctx.moveTo(x-dx+offset,y-dy-offset);ctx.lineTo(x+dx+offset,y+dy-offset);ctx.stroke();
                             // A few rounded relief crowns sit between the paired

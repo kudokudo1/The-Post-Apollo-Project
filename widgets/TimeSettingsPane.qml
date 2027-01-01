@@ -33,17 +33,22 @@ Item {
     readonly property bool zoneSearchFocused:
         systemZonePicker.searchFocused || compactSettings.zoneSearchFocused
 
-    TimeSettingsCompact {
+    // The Console uses the full "all" page. Do not also build the hidden
+    // Clock-only compact surface and every one of its sampled glow items.
+    Loader {
         id: compactSettings
-        textHashGlowActive: pane.textHashGlowActive
+        objectName: "timeSettingsCompactLoader"
+        readonly property bool zoneSearchFocused: item?.zoneSearchFocused ?? false
         anchors.fill: parent
+        active: pane.settingsSection !== "all"
         visible: pane.settingsSection !== "all"
-        settingsSection: pane.settingsSection
-        calibratedPreview: pane.calibratedPreview
-        dock24Hour: pane.dock24Hour
-        dockFormatAvailable: pane.dockFormatAvailable
-        onDockFormatRequested: function(use24) {
-            pane.dockFormatRequested(use24);
+        sourceComponent: TimeSettingsCompact {
+            textHashGlowActive: pane.textHashGlowActive
+            settingsSection: pane.settingsSection
+            calibratedPreview: pane.calibratedPreview
+            dock24Hour: pane.dock24Hour
+            dockFormatAvailable: pane.dockFormatAvailable
+            onDockFormatRequested: function(use24) { pane.dockFormatRequested(use24); }
         }
     }
 

@@ -477,22 +477,28 @@ Item {
             }
         }
     }
-    CpuPlusSettingsKittyScrollPane {
+    // These mutually exclusive views used to instantiate all their controls
+    // and effects three times even while the Console was showing Overview.
+    // Their configuration/confirmation state stays in the existing services.
+    Loader {
+        objectName: "cpuPlusKittyScrollPageLoader"
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: scroll.bottom
-        area: mousePane.area
-        visible: KittyScrollSettings.terminalMode
-                 && !ScrollModeSettings.modePage
+        active: KittyScrollSettings.terminalMode && !ScrollModeSettings.modePage
+        visible: KittyScrollSettings.terminalMode && !ScrollModeSettings.modePage
+        sourceComponent: CpuPlusSettingsKittyScrollPane { area: mousePane.area }
     }
-    CpuPlusSettingsScrollModePane {
+    Loader {
+        objectName: "cpuPlusScrollModePageLoader"
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: scroll.bottom
-        area: mousePane.area
+        active: ScrollModeSettings.modePage
         visible: ScrollModeSettings.modePage
+        sourceComponent: CpuPlusSettingsScrollModePane { area: mousePane.area }
     }
     Row {
         id: filterRow

@@ -50,6 +50,24 @@ QtObject {
     place=temp/"qs/services/location";place.mkdir(parents=True)
     (place/"qmldir").write_text("module qs.services.location\nsingleton PlaceRegistry 1.0 PlaceRegistry.qml\n")
     (place/"PlaceRegistry.qml").write_text("pragma Singleton\nimport QtQuick\nQtObject{readonly property string storageState:'unavailable';readonly property var effectivePlace:null}")
+    from PIL import Image
+    Image.new("RGB",(32,24),"#c75a31").save(home/"synthetic.png")
+    (home/"invalid.png").write_bytes(b"not an image")
+    (home/"shape.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 15"><path fill="#FF8800" d="M1 1 H14 V14 H1 Z"/></svg>')
+    from fontTools.fontBuilder import FontBuilder
+    from fontTools.pens.ttGlyphPen import TTGlyphPen
+    builder=FontBuilder(1000,isTTF=True)
+    builder.setupGlyphOrder([".notdef","block"])
+    builder.setupCharacterMap({65:"block"})
+    pen=TTGlyphPen(None);pen.moveTo((100,0));pen.lineTo((700,0));pen.lineTo((700,730));pen.lineTo((100,730));pen.closePath()
+    builder.setupGlyf({".notdef":TTGlyphPen(None).glyph(),"block":pen.glyph()})
+    builder.setupHorizontalMetrics({g:(800,0) for g in [".notdef","block"]})
+    builder.setupHorizontalHeader(ascent=900,descent=-200)
+    builder.setupNameTable({"familyName":"Synthetic Picker Font","styleName":"Regular","uniqueFontIdentifier":"Synthetic Picker Font","fullName":"Synthetic Picker Font","psName":"SyntheticPickerFont"})
+    builder.setupOS2(sTypoAscender=900,sTypoDescender=-200,usWinAscent=900,usWinDescent=200)
+    builder.setupPost();builder.save(home/"synthetic.ttf")
+    subprocess.run(["/usr/bin/ffmpeg","-nostdin","-v","error","-f","lavfi","-i","color=c=red:s=32x32:d=0.2","-c:v","mpeg4",str(home/"clip.mp4")],check=True)
+    subprocess.run(["/usr/bin/ffmpeg","-nostdin","-v","error","-f","lavfi","-i","sine=frequency=440:duration=0.2","-c:a","aac",str(home/"synthetic.m4a")],check=True)
     engine=QQmlEngine();engine.addImportPath(str(temp));component=QQmlComponent(engine)
     qml='''import QtQuick
 import QtQuick.Window
@@ -70,6 +88,9 @@ Window {
  property bool menuOpen:false
  property string consumer:""
  property var markdownResult:null
+ property string specializedMode:""
+ property var specializedResult:null
+ property string pickedMusicFolder:""
  property var editor:null
  property var editorRequest:null
  property var pendingCd:null
@@ -85,6 +106,7 @@ Window {
  '''+lease+'''
  FileService{id:ordinaryFiles;objectName:"actualProvider";shelfUnifiedBrowse:true;measureDirectoryWitness:true
    shelfMediaBrowse:MediaBrowse.allowed(currentDir,homeDir,"")}
+ Connections{target:ordinaryFiles;function onScanLoadingChanged(){if(!ordinaryFiles.scanLoading&&w.generalInitialPending)Qt.callLater(w.acceptGeneralInitialDirectory)}}
  Item{id:other}
  CredenzaExplorerLayout {
    id:fileBody;objectName:"actualBrowser";anchors.fill:parent;visible:w.menuOpen;z:10
@@ -110,7 +132,23 @@ Window {
  NoteMarkdownFileDialog{id:markdown;onCompleted:result=>w.markdownResult=result}
  FinanceBankingPane{id:finance;objectName:"actualFinance";anchors.fill:parent;visible:w.consumer==="finance";active:visible;selectedTool:"import"}
  StationMagickTarotPane{id:tarot;objectName:"actualTarot";anchors.fill:parent;visible:w.consumer==="tarot"}
+ Component{id:pictureReader;CreationStationPictureReader{}}
+ Component{id:textureReader;CreationStationTextureReader{}}
+ Component{id:iconReader;CreationStationIconReader{}}
+ Component{id:fontReader;CreationStationFontReader{}}
+ Component{id:svgReader;CreationStationSvgReader{}}
+ Loader{id:specialReader;objectName:"specialReader";active:w.specializedMode!=="";sourceComponent:({picture:pictureReader,texture:textureReader,icon:iconReader,font:fontReader,svg:svgReader})[w.specializedMode]
+   onLoaded:if(w.specializedMode==="svg")item.start()
+ }
+ Connections{target:specialReader.item;function onCompleted(code,payload){w.specializedResult={code:code,payload:payload};Qt.callLater(()=>w.specializedMode="")}}
+ QtObject{id:hifiOwner;property bool running:false;property bool preferenceReady:false;property string savedFolder:ordinaryFiles.homeDir+"/Documents";property var preference:({enabled:false,shared:false});property string failure:"";property var suggestedOutput:null}
+ MediaDeckHifiSetup{id:hifiSetup;objectName:"actualHifiSetup";visible:false;active:true;owner:hifiOwner;material:Colors.forestPlastic("post-apollo-black")
+   onFolderSelected:path=>w.pickedMusicFolder=path}
+ MediaDeckVideoScreen{id:hifiVideo;objectName:"actualHifiVideo";visible:false;deckOpen:w.consumer==="video";width:320;height:250}
  Component.onCompleted:CredenzaFilePicker.endpoint=w
+ function specialize(kind){specializedResult=null;specializedMode=kind}
+ function chooseMusic(){return hifiSetup.chooseFolder()}
+ function chooseVideo(){consumer="video";return hifiVideo.choose()}
  function openPublisher(){return publisher.openChooser()}
  function openNoteImage(){return noteImage.begin()}
  function openAlarm(){return alarm.openChooser()}
@@ -206,5 +244,39 @@ Window {
     worker.stdoutClosed(out.stdout);worker.finish(out.returncode);QTest.qWait(100)
     result=w.property("markdownResult").toVariant()
     assert result["ok"] and result["body"]=="# Private fixture note"
+    def run_worker(worker):
+        assert worker.property("running")
+        cmd=worker.property("command").toVariant()
+        assert "--inspect-uri" in cmd
+        out=subprocess.run(cmd,text=True,capture_output=True)
+        worker.stdoutClosed(out.stdout)
+        if worker.property("stderr"):worker.stderrClosed(out.stderr)
+        worker.finish(out.returncode);QTest.qWait(160)
+        return out
+    for kind,name in (("picture","synthetic.png"),("texture","synthetic.png"),("icon","synthetic.png"),("font","synthetic.ttf"),("svg","shape.svg"),("picture","invalid.png")):
+        w.specialize(kind);QTest.qWait(130);listing();row(name);click("shelfOpenFile")
+        worker=w.findChild(QObject,"credenzaValidatedReaderProcess");assert worker
+        out=run_worker(worker)
+        result=w.property("specializedResult").toVariant()
+        assert result["code"]==(65 if name=="invalid.png" else 0),(kind,result["code"],out.stderr)
+        if result["code"]==0:
+            value=json.loads(result["payload"])
+            assert str(home) not in result["payload"] and isinstance(value,dict)
+    w.specialize("font");QTest.qWait(130);listing();click("shelfSoulImageCancel")
+    assert w.property("specializedResult").toVariant()["code"]==1
+    assert w.chooseMusic();listing()
+    # Native start-directory navigation may initiate the second real scan.
+    QTest.qWait(150)
+    if scan.property("running"):listing()
+    assert browser.property("currentPath")==str(home/"Documents")
+    click("shelfOpenFile");worker=w.findChild(QObject,"hifiFolderSelectionWorker")
+    out=run_worker(worker);assert out.returncode==0 and w.property("pickedMusicFolder")==str(home/"Documents")
+    assert w.backHome();listing();assert w.chooseVideo();listing();row("clip.mp4");click("shelfOpenFile")
+    worker=w.findChild(QObject,"hifiVideoSelectionWorker");out=run_worker(worker)
+    assert out.returncode==0 and w.findChild(QObject,"actualHifiVideo").property("media").toVariant()["path"]==str(home/"clip.mp4")
+    w.showConsumer("");QTest.qWait(100)
+    # Actual existing PX-7 helper verifies selected audio without playback.
+    out=subprocess.run(["/usr/bin/python3","-B",str(repo/"scripts/media/hifi_minidisc_source.py"),"--inspect-uri",(home/"synthetic.m4a").as_uri()],capture_output=True,text=True)
+    assert out.returncode==0 and json.loads(out.stdout)["kind"]=="dataplay-aac"
     w.close()
-print("CREDENZA_COMMON_PICKER_NATIVE_PASS actual ingress/lease/visual rows, real filesystem scanner, multi/filter/folder, exact URL, busy/nonowner refusal and cancel; Publisher/Notes/Alarm exact adapters, actual Finance CSV + Tarot folder, real Markdown import reader")
+print("CREDENZA_COMMON_PICKER_NATIVE_PASS actual ingress/lease/visual rows, real filesystem scanner, multi/filter/folder, exact URL, busy/nonowner refusal and cancel; Publisher/Notes/Alarm exact adapters, actual Finance CSV + Tarot folder, real Markdown import reader; specialized Creation PNG/font/SVG typed readers and Hi-Fi music-folder/MP4/audio proof")

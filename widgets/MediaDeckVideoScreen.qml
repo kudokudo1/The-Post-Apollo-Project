@@ -33,7 +33,7 @@ Item {
         player.position = Math.round(Math.max(0, Math.min(1, fraction)) * player.duration);
         return true;
     }
-    readonly property bool starting: worker.running
+    readonly property bool starting: worker.running || CredenzaFilePicker.owns(preview)
     readonly property alias videoSurface: surface
     readonly property alias videoAperture: aperture
     // This is the existing DVD player's audio, not a desktop monitor or
@@ -210,6 +210,7 @@ Item {
 
     function dismiss() {
         epoch++;
+        if(CredenzaFilePicker.owns(preview))CredenzaFilePicker.cancel(preview,false);
         showing = false;
         seated = false;
         if (worker.running) worker.running = false;
@@ -219,18 +220,23 @@ Item {
         feedback = "";
     }
     onDeckOpenChanged: if (!deckOpen) dismiss()
+    Component.onDestruction:if(CredenzaFilePicker.owns(preview))CredenzaFilePicker.cancel(preview,false)
 
     function choose() {
-        if (!deckOpen || worker.running) return;
-        if (selected) return;
-        epoch++;
+        if (!deckOpen || starting || selected) return false;
+        const request=++epoch;
         feedback = "";
-        worker.operation = "choose";
-        worker.requestEpoch = epoch;
-        worker.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/hifi_choose_video.py"),"--choose"]);
+        const admitted=CredenzaFilePicker.request(preview,{mode:"file",title:"SELECT LOCAL MP4 FOR HI-FI",extensions:["mp4"]},
+            urls=>{
+                if(!deckOpen||selected||worker.running||request!==epoch)return;
+                worker.operation="choose";worker.requestEpoch=request;
+                worker.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/hifi_choose_video.py"),"--inspect-uri",urls[0]]);
+            },()=>{if(epoch===request)feedback="";});
+        if(!admitted)feedback="PICKER UNAVAILABLE";
+        return admitted;
     }
     function seatParkedDvd(expected) {
-        if (!deckOpen || worker.running || media || !valid(expected)) return false;
+        if (!deckOpen || starting || media || !valid(expected)) return false;
         // The matching Optical desk owner only provides descriptors it
         // ejected itself. Play still re-verifies the local file identity.
         media = expected;
@@ -238,7 +244,7 @@ Item {
         return true;
     }
     function seatLocalDvd(expected) {
-        if (!deckOpen || selected || worker.running || !media || media !== expected) return false;
+        if (!deckOpen || selected || starting || !media || media !== expected) return false;
         seated = true;
         return true;
     }
@@ -270,6 +276,7 @@ Item {
     }
     Process {
         id: worker
+        objectName:"hifiVideoSelectionWorker"
         property string operation: ""
         property int requestEpoch: -1
         stdout: StdioCollector { id: receipt }

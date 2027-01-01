@@ -7,13 +7,14 @@ Item {
     property string title: "SELECT LOCAL FILE"
     property string mode: "file"
     property var extensions: []
+    property string startDirectory: ""
     readonly property bool pickerVisible: CredenzaFilePicker.owns(picker)
     signal selected(var urls)
     signal canceled()
     function open() {
         if(pickerVisible)return false;
         const admitted=visible&&CredenzaFilePicker.request(picker,
-            {mode:mode,title:title,extensions:Array.from(extensions)},
+            {mode:mode,title:title,extensions:Array.from(extensions),startDirectory:startDirectory},
             urls=>picker.selected(urls),()=>picker.canceled());
         if(!admitted)canceled();
         return admitted;

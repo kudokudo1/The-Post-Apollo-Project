@@ -75,15 +75,20 @@ Scope {
 
     Process {
         id: scanProcess
+        objectName: "fileServiceBrowseProcess"
 
         stdout: StdioCollector {
+            id: scanOutput
             onStreamFinished: {
-                fileService.consumeScan(text, false);
+                if (!fileService.shelfMediaBrowse)
+                    fileService.consumeScan(text, false);
             }
         }
 
         stderr: StdioCollector {
+            id: scanDiagnostics
             onStreamFinished: {
+                if (fileService.shelfMediaBrowse) return;
                 const message = String(text || "").trim();
 
                 if (message)
@@ -91,6 +96,16 @@ Scope {
 
                 fileService.scanLoading = false;
             }
+        }
+
+        // A closed pipe is not a retired process. Shelf Media destinations
+        // are serialized through the complete exit receipt so a previous
+        // stderr callback cannot clear a new scan's busy state.
+        onExited: function(code, status) {
+            if (!fileService.shelfMediaBrowse) return;
+            Qt.callLater(function() {
+                fileService.completeShelfMediaScan(code,scanOutput.text,scanDiagnostics.text);
+            });
         }
     }
 
@@ -444,8 +459,22 @@ Scope {
         };
     }
 
+    function completeShelfMediaScan(code,output,diagnostics) {
+        if (!shelfMediaBrowse || !scanLoading) return;
+        const message=String(diagnostics||"").trim();
+        if (code!==0 || message) {
+            entries=[];
+            browseRowsDirectory="";
+            browseDirectoryIdentity=[];
+            scanError=message||"UNREADABLE DIRECTORY LISTING";
+            scanLoading=false;
+            return;
+        }
+        consumeScan(output,false);
+    }
+
     function refreshBrowse() {
-        if (scanLoading)
+        if (scanLoading || (shelfMediaBrowse && scanProcess.running))
             return false;
 
         scanLoading = true;
@@ -626,7 +655,7 @@ Scope {
     }
 
     function enterDirectory(entry) {
-        if (!entry || !entry.isDir)
+        if (!entry || !entry.isDir || (shelfMediaBrowse && (scanLoading || scanProcess.running)))
             return false;
 
         currentDir = String(entry.path || "/");
@@ -638,7 +667,7 @@ Scope {
     function goUp() {
         const parent = parentPath(currentDir);
 
-        if (parent === currentDir)
+        if (parent === currentDir || (shelfMediaBrowse && (scanLoading || scanProcess.running)))
             return false;
 
         currentDir = parent;

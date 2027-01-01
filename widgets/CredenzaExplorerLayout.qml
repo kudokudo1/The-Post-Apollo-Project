@@ -22,7 +22,7 @@ Item {
         filterEditing=false;
         listingFilter.focus=false;
     }
-    onVisibleChanged: if (!visible) closeFilter()
+    onVisibleChanged: if (!visible) { closeFilter(); pendingMediaPlace=""; }
     onFileFilterChanged: {
         if (filesView && selectedPath && !rows.some(row=>row.path===selectedPath)) selectedPath="";
     }
@@ -127,12 +127,22 @@ Item {
         && !/[xst]/.test(selectedEntry.permissions[3]+selectedEntry.permissions[6]+selectedEntry.permissions[9])
         && !/\.desktop$/i.test(selectedEntry.name)
         && (!soulImagePicker || /\.(png|jpe?g|webp|gif|svg)$/i.test(selectedEntry.name))
-    readonly property string browseStatus: scanning ? "READING LOCATION"
+    readonly property string browseStatus: pendingMediaPlace
+        ? "NEXT LOCATION // " + (mediaPlaces.find(place=>place.path===pendingMediaPlace)?.name ?? "")
+        : scanning ? "READING LOCATION"
         : fileProvider.scanError ? "LOCATION COULD NOT BE READ"
         : filesView ? (fileFeedback || fileOutletFeedback || cassetteFeedback || (cassetteFolderSelected ? "" : "SELECT A FOLDER TO SET OUT A CASSETTE") || (rows.length + " ITEMS")) : (usbFeedback || dvdFeedback || cdFeedback || fileOutletFeedback || mediaBrowseSummary)
     property var history: []
     property int historyIndex: -1
+    // Unlike row selection or carrier admission, an already-admitted root
+    // place does not require a fresh listing of the current location.
+    // Keep only the latest explicit destination while the provider retires
+    // its current scan. Closing/switching the view cancels that intent.
+    property string pendingMediaPlace: ""
+    onScanningChanged: if (!scanning && pendingMediaPlace) Qt.callLater(flushMediaPlace)
+    onFilesViewChanged: if (filesView) pendingMediaPlace=""
     onCurrentPathChanged: {
+        pendingMediaPlace="";
         selectedPath=""; selectedDirectory=null; folderClick=null; fileFeedback="";
         if (filesView) {closeFilter();fileFilter="";}
     }
@@ -153,15 +163,43 @@ Item {
                 && (path===parentLocation || mediaPlaces.some(place=>place.path===path)
                     || history.includes(path) || rows.some(row=>row.isDir && row.path===path)));
     }
+    function canRequestMediaPlace(path) {
+        return !filesView && visible && MediaBrowse.allowed(path,homePath,mediaCassetteRoot)
+            && mediaPlaces.some(place=>place.path===path);
+    }
+    function requestMediaPlace(path) {
+        if (!canRequestMediaPlace(path)) return false;
+        if (path===currentPath) {
+            pendingMediaPlace="";
+            compactPane="explorer";
+            return true;
+        }
+        if (scanning) {
+            pendingMediaPlace=path;
+            compactPane="explorer";
+            return true;
+        }
+        pendingMediaPlace="";
+        return go(path,0);
+    }
+    function flushMediaPlace() {
+        if (scanning || !pendingMediaPlace) return;
+        const path=pendingMediaPlace;
+        pendingMediaPlace="";
+        if (canRequestMediaPlace(path) && path!==currentPath) go(path,0);
+    }
     function go(path, step) {
         if (!canNavigate(path)) return false;
-        if (step) historyIndex += step;
-        else {
-            history = (historyIndex < 0 ? [currentPath] : history.slice(0,historyIndex+1)).concat([path]);
-            historyIndex = history.length - 1;
-        }
-        compactPane = "explorer";
-        return fileProvider.enterDirectory({isDir:true,path:path});
+        const from=currentPath;
+        const next=step ? history : (historyIndex < 0 ? [from] : history.slice(0,historyIndex+1)).concat([path]);
+        const nextIndex=step ? historyIndex+step : next.length-1;
+        // History records admitted navigations, never an ignored click or
+        // a provider refusal. The exact provider owns the directory change.
+        if (!fileProvider.enterDirectory({isDir:true,path:path})) return false;
+        history=next;
+        historyIndex=nextIndex;
+        compactPane="explorer";
+        return true;
     }
     // QML item-model delegates receive a value copy of a JS row. Resolve
     // it back to the current listing, while rejecting a recycled index.
@@ -660,11 +698,12 @@ Item {
                                 anchors.fill: parent
                                 label: modelData.name
                                 labelPixelSize: root.readable(12)
-                                selected: modelData.path === root.currentPath
-                                available: !root.scanning
+                                selected: modelData.path === (root.pendingMediaPlace || root.currentPath)
+                                available: root.filesView ? !root.scanning : root.canRequestMediaPlace(modelData.path)
                                 acceptedButtons: Qt.LeftButton
                                 onLeftClicked: {
-                                    if (modelData.path !== root.currentPath) root.go(modelData.path,0);
+                                    if (!root.filesView) root.requestMediaPlace(modelData.path);
+                                    else if (modelData.path !== root.currentPath) root.go(modelData.path,0);
                                     else root.compactPane = "explorer";
                                 }
                             }

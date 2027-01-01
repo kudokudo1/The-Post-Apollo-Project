@@ -16,7 +16,7 @@ const controls={
   SoulPaneFourModeOne:['soulColorSetCancel','root.closeConfirmation()'],
   SoulCanvasNewDialog:['soulNewCancel','root.canceled()'],
   SoulCanvasExportDialog:['soulExportCancel','root.exporter.cancel()'],
-  SoulPaneSixModeOne:['soulCancelDeleteLayer','deleteDialog.close()'],
+  SoulLayerDeleteDialog:['soulCancelDeleteLayer','dialog.close()'],
   SoulShortcutEditor:['soulHotkeyCancel','editor.cancelCapture()'],
   SoulLayerStyleDialog:['soulLayerStyleCancel','root.close()'],
   SoulInlineTextEditor:['soulInlineTextCancel','root.cancelRequested()'],

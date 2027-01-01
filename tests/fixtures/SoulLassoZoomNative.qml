@@ -39,7 +39,7 @@ ShellRoot{
     Timer{interval:170;repeat:true;running:true;onTriggered:{
         if(h.waiting)return;if(++h.ticks>180){h.check(false,"timeout "+h.step);return;}
         if(h.step===0){if(dock.buttonItem.alternateArtworkReady&&h.click(dock.buttonItem))h.step++;return;}
-        const a=window.artboardDraft,d=window.layoutDraft,v=h.get("soulWorkspaceViewport"),root=h.get("soulArtboardLayerContent");
+        const a=window.artboardDraft,d=window.layoutDraft,v=h.get("soulWorkspaceViewport"),root=h.get("soulSceneArtworkComposite_"+a.selectedId);
         if(!v)return;
         if(h.step===1){
             a.setDocumentExtent("width",8000);a.setDocumentExtent("height",8000);

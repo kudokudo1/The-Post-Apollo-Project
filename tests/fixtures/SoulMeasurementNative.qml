@@ -27,7 +27,7 @@ ShellRoot{
  Timer{interval:250;repeat:true;running:true;onTriggered:{
     if(h.busy)return;if(++h.ticks>120){h.check(false,"timeout "+h.step);return;}
     if(h.step===0){if(dock.buttonItem.alternateArtworkReady&&h.click(dock.buttonItem))h.step++;return;}
-    const a=window.artboardDraft,d=window.layoutDraft,m=d.measurementDraft,view=h.get("soulWorkspaceViewport"),board=h.get("soulWorkspaceSquare"),art=h.get("soulArtboardLayerContent");
+    const a=window.artboardDraft,d=window.layoutDraft,m=d.measurementDraft,view=h.get("soulWorkspaceViewport"),board=h.get("soulWorkspaceSquare"),art=h.get("soulSceneArtworkComposite_"+a.selectedId);
     if(!view||!board||!art)return;
     if(h.step===1){a.resizeSelected(200);a.setGuideOpacity(0);d.setExtent("left-outer",100);d.setExtent("left-inner",180);d.setPaneExtent(2,250);view.centerSelected();h.step++;return;}
     if(h.step===2){if(!h.check(h.click(h.get("soulPaneOneSection_4_button_5"))&&view.protractorActive&&h.get("soulProtractorStep").text==="Pick vertex","actual Protractor and P2 contextual controls"))return;h.point(view,board,50,50);h.step++;return;}

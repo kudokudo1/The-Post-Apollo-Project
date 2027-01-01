@@ -113,7 +113,7 @@ with tempfile.TemporaryDirectory() as d:
     key(Qt.Key_Z);assert len(state()["layers"])==3
     # Named Mode 3 is still an independent empty view, not a new owner.
     before_modes=state()["layers"]
-    for n,name in [(3,"Magick"),(2,"History"),(1,"Layer")]:
+    for n,name in [(3,"Magick"),(2,"Memory"),(1,"Layer")]:
         mode=find("soulPane6Mode_"+str(n));assert mode.property("labelText")==name
         point=mode.mapToScene(QPointF(mode.width()/2,mode.height()/2)).toPoint()
         QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,point);QTest.qWait(120)

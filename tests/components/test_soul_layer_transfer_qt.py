@@ -89,14 +89,20 @@ with tempfile.TemporaryDirectory() as d:
     assert not find("soulPane6SecondRight_7").property("showLabel")
     # The controls remain at the actual pane bottom while populated list scrolls.
     assert window.manyLayers()
-    for w,h in [(240,600),(110,300)]:
+    def burn(item):
+        before=state();p=item.mapToScene(QPointF(item.width()/2,item.height()/2)).toPoint()
+        QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,p);QTest.qWait(300)
+        assert item.property("burnArmedState") and state()["layers"]==before["layers"] and state()["folders"]==before["folders"]
+        QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,p);QTest.qWait(140)
+        assert item.property("burnState")=="success",(item.property("burnState"),state()["notice"])
+    for w,h in [(240,600),(110,380)]:
         window.resizeLayerPane(w,h);QTest.qWait(160)
         pane=find("soulPane6ModeOne");footer=find("soulPane6ActionFooter")
         host=find("soulPane6ListHost");listing=find("soulPane6List")
         header=find("soulPane6Choice_1")
         before_footer=footer.mapToScene(QPointF(0,0))
         before_header=header.mapToScene(QPointF(0,0))
-        assert abs(footer.y()+footer.height()-pane.height())<1.1
+        assert abs(footer.y()+footer.height()-pane.height())<1.1,(w,h,pane.width(),pane.height(),footer.y(),footer.height(),pane.property("bodyOverflow"),find("soulPane6BodyViewport").property("contentHeight"))
         assert host.y()+host.height()<footer.y() and listing.height()>20
         assert host.property("overflow")
         assert find("soulPane6ListBackground").property("color").alphaF()<.5
@@ -140,11 +146,21 @@ with tempfile.TemporaryDirectory() as d:
         click_at(mask,mask.width()/2,mask.height()/2);assert mask.property("selected")
         click_at(mask,mask.width()/2,mask.height()/2);assert not mask.property("selected")
         delete=find("soulPane6SecondRight_8")
-        click_at(delete,delete.width()/2,delete.height()/2);assert len(state()["layers"])==count
+        burn(delete);assert len(state()["layers"])==count
         for button,kind in [(coverage,"coverage8"),(binary,"coverage1")]:
             click_at(button,button.width()/2,button.height()/2)
             assert len(state()["layers"])==count+1 and state()["layers"][-1]["storageType"]==kind
-            click_at(delete,delete.width()/2,delete.height()/2);assert len(state()["layers"])==count
+            burn(delete);assert len(state()["layers"])==count
+    # A genuinely too-short layout cannot fit both hard bands after Fill.
+    # The entire body must offer its reserved scrollbar and expose the footer,
+    # not clip it under the panel. At adequate height the previous pinned
+    # geometry assertions remain mandatory (including narrow width).
+    window.resizeLayerPane(110,300);QTest.qWait(160)
+    pane=find("soulPane6ModeOne");body=find("soulPane6BodyViewport");footer=find("soulPane6ActionFooter")
+    assert pane.property("bodyOverflow") and body.property("contentHeight")>body.height()
+    bar=find("soulPane6BodyScrollbar");assert bar.isVisible();click_at(bar,bar.width()/2,bar.height()-2)
+    assert abs(body.property("contentY")-(body.property("contentHeight")-body.height()))<2
+    end=footer.mapToItem(body,QPointF(0,footer.height())).y();assert abs(end-body.height())<2
     window.resizeLayerPane(240,600);QTest.qWait(160)
     def click(name):
         i=find(name);click_at(i,i.width()/2,i.height()/2)
@@ -181,12 +197,13 @@ with tempfile.TemporaryDirectory() as d:
     before=state();assert delete.property("available")
     click("soulFolderEntry_"+root_id);key(Qt.Key_Delete,Qt.NoModifier);assert find("soulConfirmDeleteLayer").isVisible()
     click("soulCancelDeleteLayer");assert state()["layers"]==before["layers"] and state()["folders"]==before["folders"]
-    click("soulPane6SecondRight_8")
-    assert window.folderDescendantLock(True);QTest.qWait(60)
-    click("soulConfirmDeleteLayer")
-    assert any(f["id"]==root_id for f in state()["folders"]) and find("soulConfirmDeleteLayer").isVisible()
-    click("soulCancelDeleteLayer");assert window.folderDescendantLock(False);QTest.qWait(60)
-    click("soulPane6SecondRight_8");click("soulConfirmDeleteLayer")
+    click("soulPane6SecondRight_8");assert delete.property("burnArmedState") and state()["folders"]==before["folders"]
+    # A lock arriving while the exact Burn target is armed retires intent.
+    assert window.folderDescendantLock(True);QTest.qWait(300)
+    assert not delete.property("available") and not delete.property("burnArmedState")
+    click("soulPane6SecondRight_8");assert any(f["id"]==root_id for f in state()["folders"])
+    assert window.folderDescendantLock(False);QTest.qWait(80)
+    burn(delete)
     after=state()
     assert not any(f["id"] in (root_id,nested_id) for f in after["folders"])
     assert len(after["layers"])==len(before["layers"])-2

@@ -83,7 +83,7 @@ with tempfile.TemporaryDirectory() as tmp:
     stack=[board];paint=None
     while stack:
         i=stack.pop()
-        if i.objectName()=="soulArtboardLayerContent":paint=i;break
+        if i.objectName()=="soulSceneArtworkComposite_"+win.property("boardId"):paint=i;break
         stack.extend(i.childItems())
     assert paint is not None
     for _ in range(100):

@@ -32,7 +32,7 @@ ShellRoot{
  Timer{interval:250;repeat:true;running:true;onTriggered:{
     if(h.busy)return;if(++h.ticks>180){h.check(false,"timeout "+h.step);return;}
     if(h.step===0){window.requestActivate();const viewport=h.get("soulWorkspaceViewport");if(!viewport)return;viewport.forceActiveFocus();if(!window.active)return;h.step++;return;}
-    const a=window.artboardDraft,d=window.layoutDraft,t=d.textDraft,archive=window.canvasArchive,view=h.get("soulWorkspaceViewport"),board=h.get("soulWorkspaceSquare"),art=h.get("soulArtboardLayerContent");
+    const a=window.artboardDraft,d=window.layoutDraft,t=d.textDraft,archive=window.canvasArchive,view=h.get("soulWorkspaceViewport"),board=h.get("soulWorkspaceSquare"),art=h.get("soulSceneArtworkComposite_"+a.selectedId);
     if(!view||!board||!art)return;
     if(h.step===1){if(Quickshell.env("SOUL_TEXT_PHASE")==="read"){if(!archive.busy&&archive.refresh())h.step=20;return;}
         a.resizeSelected(320);a.setGuideOpacity(0);d.setExtent("left-outer",100);d.setExtent("left-inner",180);d.setPaneExtent(2,500);view.centerSelected();d.colorDraft.selectSlot("secondary");d.colorDraft.editHsv(1/3,1,1);d.colorDraft.selectSlot("primary");d.colorDraft.editHsv(0,1,1);h.step++;return;}

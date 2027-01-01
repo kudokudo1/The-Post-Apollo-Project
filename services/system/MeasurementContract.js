@@ -2,6 +2,8 @@
 // and calibration must be demonstrated by each producer. No sampling here.
 var version = 1;
 var metrics = {
+    "cpu.thread.core": {unit:"percent",scope:"same-birth Linux thread",source:"/proc/PID/task/TID/stat: utime+stime",formula:"100 * deltaTicks / ticksPerSecond / elapsedSeconds",meaning:"Thread execution time relative to one logical CPU over the observed interval.",limit:"Tick quantization can slightly exceed 100%; retired or uncertain thread identity is unavailable."},
+    "cpu.pressure": {unit:"percent",scope:"host or cgroup",source:"PSI cpu total microseconds",meaning:"Observed runnable resource-stall time; distinguish some/full.",limit:"Host CPU full is undefined, kernel compatibility zero is not a measured zero."},
     "cpu.process.core": {unit:"percent",scope:"process",source:"/proc/PID/stat: utime+stime",formula:"100 * deltaTicks / ticksPerSecond / elapsedSeconds",meaning:"Execution time relative to one logical CPU; can exceed 100%.",limit:"Counter resolution and actual observation window."},
     "cpu.process.host": {unit:"percent",scope:"process/host",source:"cpu.process.core + online logical CPUs",formula:"corePercent / onlineLogicalCpus",meaning:"Share of total host logical CPU time capacity.",limit:"Not affinity or cgroup quota capacity."},
     "cpu.process.lifetime": {unit:"percent",scope:"process lifetime",source:"ps %CPU",formula:"100 * cumulativeCpuSeconds / lifetimeSeconds",meaning:"Lifetime average, not a fresh interval rate."},

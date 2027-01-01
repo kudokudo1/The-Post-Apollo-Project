@@ -45,6 +45,12 @@ required property var controller
             property bool detailSubscribed: true
             property bool detailSettled: true
             signal detailSubscriptionRequested()
+            // CPU++ opts in to read-only selected-process thread observation.
+            // AppControl and memory destination controls retain their owners.
+            property bool threadInspectionEnabled:false
+            property var inspectedThreadTarget:null
+            signal threadInspectRequested(var entry)
+
             readonly property bool detailControllable: detailSubscriptionControl
                 && ["CPU","MEMORY","SWAP","STORAGE","GPU"].includes(categoryName)
             readonly property bool detailAvailable: !detailSubscriptionControl
@@ -1604,22 +1610,36 @@ required property var controller
                                     ActionButton {
                                         id: goButton
                                         objectName: "systemMonitorContributorGoTo"
-                                        visible: systemMonitorBody.compactMemoryReading && !contributorRow.groupHeader
-                                        width: visible ? 39 : 0
+                                        readonly property bool cpuThreadInspection: systemMonitorBody.threadInspectionEnabled
+                                            && systemMonitorBody.categoryName==="CPU" && !contributorRow.groupHeader
+                                        readonly property bool exactThreadIdentity: cpuThreadInspection
+                                            && Number.isSafeInteger(contributorRow.modelData.pid) && contributorRow.modelData.pid>1
+                                            && Number.isSafeInteger(contributorRow.modelData.startTicks) && contributorRow.modelData.startTicks>0
+                                            && !!contributorRow.modelData.comm
+                                        visible: cpuThreadInspection || (systemMonitorBody.compactMemoryReading && !contributorRow.groupHeader)
+                                        width: visible ? (cpuThreadInspection ? 54 : 39) : 0
                                         height: 26
                                         anchors.verticalCenter: parent.verticalCenter
-                                        label: "GO TO"
+                                        label: cpuThreadInspection ? "THREADS" : "GO TO"
+                                        available: !cpuThreadInspection || exactThreadIdentity
+                                        selected: cpuThreadInspection && exactThreadIdentity
+                                            && systemMonitorBody.inspectedThreadTarget?.pid===contributorRow.modelData.pid
+                                            && systemMonitorBody.inspectedThreadTarget?.startTicks===contributorRow.modelData.startTicks
                                         labelPixelSize: 9
                                         contentPadding: 2
                                         accentColor: Colors.cyan
                                         activeFocusOnTab: visible
                                         keyboardSelected: activeFocus
                                         Accessible.role: Accessible.Button
-                                        Accessible.name: "Go to window for PID " + contributorRow.modelData.pid
+                                        Accessible.name: (cpuThreadInspection ? "Inspect threads for PID " : "Go to window for PID ") + contributorRow.modelData.pid
                                         Accessible.onPressAction: leftClicked(null)
                                         Keys.onReturnPressed: if (visible) leftClicked(null)
                                         Keys.onSpacePressed: if (visible) leftClicked(null)
-                                        onLeftClicked: systemMonitorBody.openMemoryDestination(contributorRow.modelData)
+                                        onLeftClicked: {
+                                            if (cpuThreadInspection) {
+                                                if (exactThreadIdentity) systemMonitorBody.threadInspectRequested(contributorRow.modelData);
+                                            } else systemMonitorBody.openMemoryDestination(contributorRow.modelData);
+                                        }
                                     }
                                     Rectangle {
                                         id: termButton

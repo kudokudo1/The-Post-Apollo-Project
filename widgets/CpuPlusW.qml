@@ -64,6 +64,22 @@ PanelWindow {
     // Existing Forest manual diagnostic owner, borrowed without a refresh path.
     property var forestCapacityReport: null
     property bool systemDetailSubscribed: true
+    // View-local selection, never a process action or a saved identity.
+    property var cpuThreadTarget: null
+    readonly property bool cpuThreadInspectionAvailable: menuOpen && selectedModeIndex===3
+        && systemSubMode==="CPU" && systemDetailSubscribed && systemDetailSettled
+    onCpuThreadInspectionAvailableChanged: if (!cpuThreadInspectionAvailable) cpuThreadTarget=null
+    function inspectCpuThreadContributor(entry) {
+        if (!cpuThreadInspectionAvailable || !entry || !Number.isSafeInteger(entry.pid)
+                || entry.pid<=1 || !Number.isSafeInteger(entry.startTicks) || entry.startTicks<=0 || !entry.comm) return false;
+        const observed=monitorHost.contributorRows(selectedMonitorEntry()).find(row=>
+            row.pid===entry.pid && row.startTicks===entry.startTicks && row.comm===entry.comm);
+        if (!observed) return false;
+        cpuThreadTarget={pid:observed.pid,startTicks:observed.startTicks,comm:String(observed.comm)};
+        if (cpuResourceDiagnosticsLoader.item) cpuResourceDiagnosticsLoader.item.cpuCapacityOpen=true;
+        return true;
+    }
+
     property double systemDetailMinimumAttempt: 0
     readonly property bool systemDetailSettled: !!systemTelemetry
         && systemTelemetry.detailPublishedAttempt >= systemDetailMinimumAttempt
@@ -2237,6 +2253,10 @@ PanelWindow {
             detailSubscribed: cpuPlusWindow.systemDetailSubscribed
             detailSettled: cpuPlusWindow.systemDetailSettled
             onDetailSubscriptionRequested: cpuPlusWindow.toggleSystemDetail()
+            threadInspectionEnabled: cpuPlusWindow.cpuThreadInspectionAvailable
+            inspectedThreadTarget: cpuPlusWindow.cpuThreadTarget
+            onThreadInspectRequested: entry => cpuPlusWindow.inspectCpuThreadContributor(entry)
+
             soulButtonMount: systemSoulCrevice
             soulOverlayHost: sharedInstrumentPane
             psuTelemetry: cpuPlusWindow.systemTelemetry
@@ -3528,7 +3548,9 @@ PanelWindow {
                      ? "ID MANAGEMENT // DETAILS" : "LOCAL // EDIT")
                   : psuActuatorLoader.active ? "PSU // CALIBRATION"
                   : cpuResourceDiagnosticsLoader.active ? cpuResourceDiagnosticsLoader.resourceSubject
-                      + (cpuResourceDiagnosticsLoader.item?.storageMode && cpuResourceDiagnosticsLoader.item.storageCapacityOpen ? " // CAPACITY" : " // DIAGNOSTICS")
+                      + ((cpuResourceDiagnosticsLoader.item?.storageMode && cpuResourceDiagnosticsLoader.item.storageCapacityOpen)
+                          ||(cpuResourceDiagnosticsLoader.item?.cpuMode && cpuResourceDiagnosticsLoader.item.cpuCapacityOpen)
+                              ? " // CAPACITY" : " // DIAGNOSTICS")
                   : "CPU++ ACTUATORS"
 
             font.pixelSize: 12
@@ -3658,6 +3680,10 @@ PanelWindow {
                     ? cpuPlusWindow.hardwareNameplates.recordFor(subjectKey) : null
                 readonly property bool supported: /^system:(cpu$|gpu:|disk:|net:)/.test(subjectKey)
                 readonly property bool storageMode: cpuResourceDiagnosticsLoader.resourceSubject === "STORAGE"
+                readonly property bool cpuMode: cpuResourceDiagnosticsLoader.resourceSubject === "CPU"
+                property bool cpuCapacityOpen: true
+                onCpuModeChanged: cpuCapacityOpen=true
+
                 property bool storageCapacityOpen: true
                 property bool identityOpen: false
                 onSubjectKeyChanged: identityOpen = false
@@ -3671,7 +3697,7 @@ PanelWindow {
                     anchors.right: parent.right
                     width: 135
                     height: 28
-                    label: resourceBay.identityOpen ? (resourceBay.storageMode && resourceBay.storageCapacityOpen ? "BACK TO CAP" : "BACK TO DIAG") : "HARDWARE ID"
+                    label: resourceBay.identityOpen ? ((resourceBay.storageMode && resourceBay.storageCapacityOpen || resourceBay.cpuMode && resourceBay.cpuCapacityOpen) ? "BACK TO CAP" : "BACK TO DIAG") : "HARDWARE ID"
                     onTriggered: resourceBay.identityOpen = !resourceBay.identityOpen
                 }
                 Row {
@@ -3709,6 +3735,40 @@ PanelWindow {
                         }
                     }
                 }
+                Row {
+                    id:cpuRail
+                    objectName:"cpuplusCpuMenuRail"
+                    visible:resourceBay.cpuMode&&!resourceBay.identityOpen
+                    anchors.left:parent.left;anchors.top:parent.top
+                    anchors.topMargin:identityTab.visible&&resourceBay.width<240?identityTab.height+4:0
+                    height:28;spacing:4
+                    readonly property int columns:resourceBay.width>=240?6:3
+                    readonly property int buttonWidth:Math.max(1,Math.floor((resourceBay.width-(columns-1)*spacing)/columns))
+                    Repeater {
+                        model:["CAP","DIAG"]
+                        delegate:ActionButton {
+                            required property string modelData
+                            objectName:"cpuplusCpuMode-"+modelData
+                            width:cpuRail.buttonWidth;height:28;label:modelData;contentPadding:2
+                            selected:resourceBay.cpuCapacityOpen===(modelData==="CAP")
+                            acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
+                            accentColor:Colors.cyan;selectedForegroundColor:Colors.magenta;selectedBorderColor:Colors.magenta
+                            contentGlowEnabled:true;normalFace:true
+                            onLeftClicked:resourceBay.cpuCapacityOpen=modelData==="CAP"
+                        }
+                    }
+                }
+                Loader {
+                    objectName:"cpuplusCpuCapacityLoader"
+                    anchors.top:cpuRail.bottom;anchors.topMargin:4
+                    anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+                    active:resourceBay.cpuMode&&resourceBay.cpuCapacityOpen&&!resourceBay.identityOpen&&cpuResourceDiagnosticsLoader.active
+                    sourceComponent:CpuPlusCpuActuatorPane {
+                        telemetry:cpuPlusWindow.systemTelemetry
+                        target:cpuPlusWindow.cpuThreadTarget
+                        onClearTargetRequested:cpuPlusWindow.cpuThreadTarget=null
+                    }
+                }
                 CpuPlusStorageReclaimPane {
                     anchors.top: storageRail.bottom
                     anchors.topMargin: 4
@@ -3719,16 +3779,18 @@ PanelWindow {
                     visible: resourceBay.storageMode && resourceBay.storageCapacityOpen && !resourceBay.identityOpen
                 }
                 CpuPlusResourceDiagnosticsPane {
-                    showModeRail: !resourceBay.storageMode
+                    showModeRail: !resourceBay.storageMode && !resourceBay.cpuMode
                     subject: cpuResourceDiagnosticsLoader.resourceSubject
                     forestCapacityReport: cpuPlusWindow.forestCapacityReport
                     anchors.top: parent.top
                     anchors.topMargin: resourceBay.storageMode ? storageRail.y + storageRail.height + 4
+                        : resourceBay.cpuMode ? cpuRail.y + cpuRail.height + 4
                         : identityTab.visible && resourceBay.width < 220 ? identityTab.height + 4 : 0
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     visible: !resourceBay.identityOpen && (!resourceBay.storageMode || !resourceBay.storageCapacityOpen)
+                        && (!resourceBay.cpuMode || !resourceBay.cpuCapacityOpen)
                 }
                 Loader {
                     active: resourceBay.identityOpen && resourceBay.supported

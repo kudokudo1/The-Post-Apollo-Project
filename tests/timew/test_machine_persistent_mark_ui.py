@@ -33,7 +33,8 @@ for item in (
     'onTextEdited: timew.machinePersistentMarkDraft = text',
     'onAccepted: timew.machineRequestPersistentMark()',
     'onLeftClicked: timew.machineRequestPersistentMark()',
-    'MARK SAVES GEOMETRY IN STORED',
+    'Save Desktop and Mark store the current monitor, workspace and window geometry locally.',
+    'visible: timew.machinePersistentMarkStatus !== "MARK // READY TO CAPTURE"',
     'machineStoreStatus = "SAVED // GEOMETRY READBACK VERIFIED"',
     'data.verification.status === "readback_verified"',
     'label: "TIME ONLY"',
@@ -42,7 +43,8 @@ for item in (
     'model: timew.machineMarkers',
     'onLeftClicked: timew.machineRequestFullSave()',
     'onLeftClicked: timew.machineRequestCustomSave()',
-    'label: "SAVE NOTES"',
+    'objectName: "machineCheckpointNoteSave"',
+    'onSaveRequested: timew.machineSaveNotes()',
     'RESTORE DESKTOP',
 ):
     assert item in qml, item
@@ -59,7 +61,8 @@ assert 'typed.length > 40' in mark_fn
 # The normal marker must be a full geometry checkpoint and can be reopened
 # through exactly the same atomic reader; no standalone MARK database writer.
 assert 'return _verified_receipt(saved' in bridge
-assert 'result = save_request(_decode_request())' in bridge
+assert 'result = attach_mark(request, save_request(request))' in bridge
+assert 'request = _decode_request()' in bridge
 assert 'load_geometry' in bridge
 assert 'save_pair' in geometry
 assert 'SCHEMA_VERSION = 1' in legacy

@@ -2823,7 +2823,8 @@ AppControlPanel {
             symbol: "-⋆♱⋆-"
         },
         {
-            name: "FILES",
+            name: "FILES", // stable internal mode identity
+            displayName: "CREDENZA",
             symbol: "🗄"
         },
         {
@@ -12372,12 +12373,14 @@ AppControlPanel {
 
                 ModeButton {
                     id: modeButton
+                    objectName: index === appControlWindow.filesModeIndex ? "appControlCredenzaModeButton" : ""
 
                     customArtwork: true
                     selected: index === appControlWindow.selectedModeIndex
                     keyboardActive: appControlWindow.keyboardActive && appControlWindow.modeRailFocused
                     keyboardSelected: isRailCursor
-                    customPrimaryGlowSource: modeSymbol
+                    idlePrimaryColor: index === appControlWindow.filesModeIndex ? Colors.magenta : Colors.cyan
+                    customPrimaryGlowSource: index === appControlWindow.filesModeIndex ? modeCredenzaIcon : modeSymbol
                     customLabelGlowSource: modeLabel
                     // KILL swaps between differently sized Unicode faces.
                     // Keep its sampled glow in the same moving local wrapper
@@ -12430,8 +12433,10 @@ AppControlPanel {
                         spacing: 2
 
                         Item {
-                            width: index === appControlWindow.thermalModeIndex ? 50 : modeSymbol.implicitWidth
-                            height: index === appControlWindow.thermalModeIndex ? 24 : modeSymbol.implicitHeight
+                            width: index === appControlWindow.filesModeIndex ? 28
+                                : index === appControlWindow.thermalModeIndex ? 50 : modeSymbol.implicitWidth
+                            height: index === appControlWindow.filesModeIndex ? 26
+                                : index === appControlWindow.thermalModeIndex ? 24 : modeSymbol.implicitHeight
 
                             anchors.horizontalCenter: parent.horizontalCenter
 
@@ -12439,7 +12444,7 @@ AppControlPanel {
                                 id: modeSymbol
 
                                 anchors.centerIn: parent
-                                visible: index !== appControlWindow.thermalModeIndex
+                                visible: index !== appControlWindow.thermalModeIndex && index !== appControlWindow.filesModeIndex
 
                                 text:
                                     index === appControlWindow.favoritesModeIndex
@@ -12469,6 +12474,14 @@ AppControlPanel {
                                          || modeButton.isRailCursor
                                        ? Colors.orange
                                        : Colors.cyan
+                            }
+
+                            AppControlCredenzaIcon {
+                                id: modeCredenzaIcon
+                                objectName: index === appControlWindow.filesModeIndex ? "appControlCredenzaModeIcon" : ""
+                                anchors.fill: parent
+                                visible: index === appControlWindow.filesModeIndex
+                                pressed: modeButton.isPressed
                             }
 
                             Loader {
@@ -12504,7 +12517,8 @@ AppControlPanel {
 
                                 anchors.centerIn: parent
 
-                                text: modelData.name
+                                objectName: index === appControlWindow.filesModeIndex ? "appControlCredenzaModeCaption" : ""
+                                text: modelData.displayName ?? modelData.name
 
                                 font.pixelSize: 11
 
@@ -12688,6 +12702,7 @@ AppControlPanel {
                 // Ordinary mode title.
                 GohuText {
                     id: selectorModeHeaderText
+                    objectName: "appControlSelectorModeHeader"
 
                     visible:
                         appControlWindow.selectedModeIndex
@@ -12704,9 +12719,8 @@ AppControlPanel {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.verticalCenter: parent.verticalCenter
 
-                    text: appControlWindow.modes[
-                              appControlWindow.selectedModeIndex
-                          ].name
+                    text: appControlWindow.modes[appControlWindow.selectedModeIndex].displayName
+                          ?? appControlWindow.modes[appControlWindow.selectedModeIndex].name
 
                     font.pixelSize: 19
 
@@ -13251,6 +13265,7 @@ AppControlPanel {
 
         ListView {
             id: resultList
+            objectName: "appControlResultList"
 
             anchors.left: parent.left
             anchors.right: parent.right
@@ -16003,6 +16018,7 @@ AppControlPanel {
         // ========================================================
         Rectangle {
             id: fileViewSelector
+            objectName: "appControlFileViewSelector"
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: searchHeader.bottom
@@ -16013,6 +16029,7 @@ AppControlPanel {
 
             Row {
                 id: fileViewSelectorRow
+                objectName: "appControlFileViewSelectorRow"
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
@@ -16029,6 +16046,7 @@ AppControlPanel {
                     ]
                     Rectangle {
                         required property var modelData
+                        objectName: modelData.value === appControlWindow.fileViewSearch ? "appControlFileSearchModeButton" : "appControlFileBrowseModeButton"
                         width: (fileViewSelectorRow.width - fileViewSelectorRow.spacing) / 2
                         height: fileViewSelectorRow.height
                         property bool selected: appControlWindow.fileViewMode === modelData.value
@@ -17688,6 +17706,7 @@ AppControlPanel {
 
         Rectangle {
             id: resultScrollTrack
+            objectName: "appControlResultScrollTrack"
 
             width: 10
 
@@ -17699,6 +17718,9 @@ AppControlPanel {
                 appControlWindow.selectedModeIndex
                 === appControlWindow.favoritesModeIndex
                 ? favoritesModeSelector.height
+                : appControlWindow.selectedModeIndex
+                  === appControlWindow.filesModeIndex
+                ? fileViewSelector.height
                 : appControlWindow.selectedModeIndex
                   === appControlWindow.runModeIndex
                 ? runListSelector.height
@@ -17770,6 +17792,7 @@ AppControlPanel {
 
             Rectangle {
                 id: resultScrollHandle
+                objectName: "appControlResultScrollHandle"
 
                 width: 6
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -18640,11 +18663,13 @@ AppControlPanel {
                         width:
                             appControlWindow.selectedControlModeIndex()
                             === appControlWindow.thermalModeIndex
-                            ? 46 : controlModeIcon.implicitWidth
+                            ? 46 : appControlWindow.selectedControlModeIndex() === appControlWindow.filesModeIndex
+                            ? 28 : controlModeIcon.implicitWidth
                         height:
                             appControlWindow.selectedControlModeIndex()
                             === appControlWindow.thermalModeIndex
-                            ? 24 : controlModeIcon.implicitHeight
+                            ? 24 : appControlWindow.selectedControlModeIndex() === appControlWindow.filesModeIndex
+                            ? 26 : controlModeIcon.implicitHeight
 
                         anchors.centerIn: parent
                         anchors.horizontalCenterOffset: -14
@@ -18656,6 +18681,7 @@ AppControlPanel {
                             visible:
                                 appControlWindow.selectedControlModeIndex()
                                 !== appControlWindow.thermalModeIndex
+                                && appControlWindow.selectedControlModeIndex() !== appControlWindow.filesModeIndex
 
                             text: appControlWindow.modes[
                                       appControlWindow.selectedControlModeIndex()
@@ -18663,6 +18689,11 @@ AppControlPanel {
 
                             font.pixelSize: 20
                             color: Colors.magenta
+                        }
+
+                        AppControlCredenzaIcon {
+                            anchors.fill: parent
+                            visible: appControlWindow.selectedControlModeIndex() === appControlWindow.filesModeIndex
                         }
 
                         Loader {
@@ -18714,11 +18745,13 @@ AppControlPanel {
                         width:
                             appControlWindow.selectedControlModeIndex()
                             === appControlWindow.thermalModeIndex
-                            ? 46 : controlModeIconRight.implicitWidth
+                            ? 46 : appControlWindow.selectedControlModeIndex() === appControlWindow.filesModeIndex
+                            ? 28 : controlModeIconRight.implicitWidth
                         height:
                             appControlWindow.selectedControlModeIndex()
                             === appControlWindow.thermalModeIndex
-                            ? 24 : controlModeIconRight.implicitHeight
+                            ? 24 : appControlWindow.selectedControlModeIndex() === appControlWindow.filesModeIndex
+                            ? 26 : controlModeIconRight.implicitHeight
 
                         anchors.centerIn: parent
                         anchors.horizontalCenterOffset: 14
@@ -18742,6 +18775,7 @@ AppControlPanel {
                             visible:
                                 appControlWindow.selectedControlModeIndex()
                                 !== appControlWindow.thermalModeIndex
+                                && appControlWindow.selectedControlModeIndex() !== appControlWindow.filesModeIndex
 
                             text: appControlWindow.modes[
                                       appControlWindow.selectedControlModeIndex()
@@ -18749,6 +18783,11 @@ AppControlPanel {
 
                             font.pixelSize: 20
                             color: Colors.magenta
+                        }
+
+                        AppControlCredenzaIcon {
+                            anchors.fill: parent
+                            visible: appControlWindow.selectedControlModeIndex() === appControlWindow.filesModeIndex
                         }
 
                         Loader {

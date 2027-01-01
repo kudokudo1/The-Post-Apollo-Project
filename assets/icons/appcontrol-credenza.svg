@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 10 122 126">
+  <!-- AppControl Credenza: simplified front-and-return silhouette from Shelf S.47.
+       The two shelves, books, boxes and perspective edges retain its identity. -->
+  <g fill="none" stroke="#C74EC7" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M25 30L45 17H130L110 30Z M25 30V119H110L130 106V17 M110 30V119 M25 74H110L130 61 M30 119V128 M104 119V128 M130 106V115"/>
+    <path d="M34 71V47H46V71 M55 71V40H67V71 M82 71L76 49L88 46L96 71"/>
+    <path d="M35 91H66V111H35Z M78 96H101V111H78Z"/>
+  </g>
+</svg>

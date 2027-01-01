@@ -114,7 +114,16 @@ class UniqueOwnerBlueFerrySource:
         # while accepting that legitimate wire representation.
         if not isinstance(raw, str) or len(raw.encode("utf-8")) > bound:
             raise ValueError("invalid provider response")
-        parsed = json.loads(raw)
+        def unique(pairs):
+            value = {}
+            for key, item in pairs:
+                if key in value:
+                    raise ValueError("duplicate provider field")
+                value[key] = item
+            return value
+        def nonfinite(_):
+            raise ValueError("invalid provider constant")
+        parsed = json.loads(raw, object_pairs_hook=unique, parse_constant=nonfinite)
         if type(parsed) is not kind:
             raise ValueError("invalid provider response")
         return parsed

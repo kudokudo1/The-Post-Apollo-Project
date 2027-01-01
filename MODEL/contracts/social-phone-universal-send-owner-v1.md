@@ -167,3 +167,73 @@ binding grants permission. They are not installed or reachable from live UI.
   against pinned signed releases; separate operator installation, actual
   enrollment and first real test-send approvals. A green CI, source build,
   pair or previous read preference is not permission to send.
+
+## PHONE-specific exact C5 review/spend handoff (owner source)
+
+`PhoneC5ReviewEvidence.prepare_review` uses the actual current private
+Identity/Phone preparation and rechecks exact Social or Notifications scope.
+Notifications must have a fresh live binding and exact incoming native handle
+resolved to the same single direct recipient. A real protected reviewer can
+receive the exact untouched recipient/body **inside the protected owner**;
+signed/audit intent uses the original commitment, no plaintext message or
+recipient. The intent additionally binds canonical principal/session,
+Personal profile, default route commitment, provider/host release, peer
+PID/UID/birth/seat, specific consumer, enrollment/grant generations, history
+epoch/head/sequence, and one-use challenge with a bounded expiry.
+
+The proposed Phone-specific signed role handoff uses four separate,
+purpose-bound keys under a separately pinned enrollment root: requester,
+reviewer, custody-spend and current-history. All binding fields, expiry,
+enrollment/revocation generation, original operation and challenge are exact.
+The spend must advance the prior history head by one, and a distinct fresh
+current-history query must establish that same committed head/sequence and
+original spend. Stale, forked, changed recipient/body, changed source,
+cross-consumer or aliased keys are refused. Current implementation accepts
+only **reference material for consistency checking**; every positive
+production authorization bit remains false even after valid signed fixture
+evidence. The root and keys supplied by a test cannot be promoted to
+independent trust, and a signed reviewer fixture is not human consent.
+
+The actual BlueFerry host reply port additionally checks direct reply-ready
+recipient, exact provider owner/current active profile and guard after durable
+reservation, immediately before calling the fixed provider method. If those
+change, it retains the original HOLD/UNKNOWN, does not call Send and never
+retries under another original. Ambiguous duplicate/nonfinite provider JSON
+is rejected at the shared native read parser. Existing isolated original
+journal tests still exercise provider-effect acceptance, process-death after
+reservation, duplicate denial, revocation and UNKNOWN across restart.
+
+**Exact owner join to enable real use, not an alternative trust authority:**
+
+1. Universal Connections C3e owner implements/authenticates current independent
+   history and purpose-bound challenge issuance/spend/recovery using the
+   separately enrolled root. The current repository's C3e signed role,
+   current-history, native host-origin and C5 reviewer implementations are
+   explicitly diagnostic/CI-only denial, not an existing positive production
+   API. Do **not** promote them, borrow another purpose's signer, use an
+   application-supplied root, or substitute a local SQLite file.
+2. C4b installed native gateway owner verifies actual signed release, kernel
+   socket peer/process birth/active logind seat, enrolled BlueFerry provider
+   and exact Personal iPhone route. For Notifications, the reviewed pinned
+   Quickshell dependency patch and private seqpacket relay transport need
+   qualified compatible packages and this protected host endpoint.
+3. Actual C5 owner obtains authenticated exact-human review (this original,
+   this recipient, this body, this separate consumer) and atomically spends
+   the independent grant/challenge. Verify independently current custody
+   and serialize revocation with the original provider effect. A reviewer
+   program's signature alone is not proof of a real human review.
+4. Protected Phone effect owner binds these actual independent proofs to the
+   existing host reply port's guard/reserve/finish and authenticated original
+   recovery query, without exposing a signing key or direct provider send to
+   QML. Missing, expired, revoked, uncertain, stale or forked evidence is HOLD;
+   no automatic retry or fallback to same-UID access.
+5. Operator appoints hardware/custodian and approved administrator, verifies
+   the independent public root and release/receipt/reviewer roles out-of-band,
+   obtains independent antirollback/current-state/recovery qualification,
+   and separately authorizes actual installation/enrollment and first live
+   send. A dedicated spare computer or separately administered isolated NAS
+   compute can qualify; a writable NAS share, ordinary VM/container on the
+   same administrative/rollback domain, or TPM alone does not. A same-machine
+   isolated hardware-backed authority could only be considered after proving
+   independently controlled administration, nonrollback monotonic history,
+   key custody and backup/recovery; it is not currently approved or verified.

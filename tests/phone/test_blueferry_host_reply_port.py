@@ -44,6 +44,18 @@ class Tests(unittest.TestCase):
         self.source.threads.return_value[0]["is_group"]=True
         self.assertEqual(self.go()["state"], "THREAD_REFUSED")
         self.source.send_direct.assert_not_called()
+    def test_recipient_changed_after_reservation_holds_without_provider_send(self):
+        rows=self.source.threads.return_value
+        changed=[dict(rows[0],recipients=["other@example.invalid"])]
+        self.source.threads.side_effect=[rows,changed]
+        self.assertEqual(self.go()["state"],"UNKNOWN")
+        self.source.send_direct.assert_not_called()
+        self.assertEqual(self.finish.call_args.args[-1],"UNKNOWN")
+    def test_revocation_after_reservation_holds_without_provider_send(self):
+        self.guard.side_effect=[True,True,True,False]
+        self.assertEqual(self.go()["state"],"UNKNOWN")
+        self.source.send_direct.assert_not_called()
+        self.assertEqual(self.finish.call_args.args[-1],"UNKNOWN")
     def test_timeout_held_and_no_second_send(self):
         self.source.send_direct.side_effect=TimeoutError
         self.assertEqual(self.go()["state"], "UNKNOWN")

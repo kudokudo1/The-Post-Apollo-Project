@@ -186,7 +186,7 @@ Item {
         interactive: contentHeight>height+1
         CpuPlusDiagnosticsPane {
             id: diagnostics
-            width: scroll.width
+            width: Math.max(0, scroll.width - scrollRail.reservedExtent)
             headerTarget: header
             workshopSubject: root.subject
             workshopViewportHeight: scroll.height
@@ -195,6 +195,13 @@ Item {
             footerTarget: footerControls
             onNavigationChanged: scroll.contentY=0
         }
+    }
+    NeonScrollBar {
+        id: scrollRail
+        objectName: "cpuplusRailResourceDiagnosticsPane"
+        flickable: scroll
+        geometryMode: "viewport"
+        visible: scroll.visible && scrollable && !root.informationOpen
     }
     Column {
         id: footer

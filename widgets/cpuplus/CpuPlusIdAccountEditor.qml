@@ -220,6 +220,7 @@ Item {
 
                 Flickable {
                     id: serviceScroll
+                    objectName: "cpuplusScrollIdAccountEditor"
                     anchors.fill: parent
                     anchors.margins: 4
                     contentWidth: width
@@ -229,7 +230,7 @@ Item {
 
                     Column {
                         id: serviceColumn
-                        width: parent.width
+                        width: Math.max(0, serviceScroll.width - serviceScrollRail.reservedExtent)
                         spacing: 3
                         Repeater {
                             model: accountEditor.filteredServices
@@ -246,6 +247,13 @@ Item {
                             }
                         }
                     }
+                }
+                NeonScrollBar {
+                    id: serviceScrollRail
+                    objectName: "cpuplusRailIdAccountEditor"
+                    flickable: serviceScroll
+                    geometryMode: "viewport"
+                    visible: serviceScroll.visible && scrollable
                 }
             }
         }

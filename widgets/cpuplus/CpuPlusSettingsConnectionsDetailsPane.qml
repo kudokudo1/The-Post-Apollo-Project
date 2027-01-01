@@ -50,6 +50,7 @@ Item {
 
     Flickable {
         id: scroll
+        objectName: "cpuplusScrollSettingsConnectionsDetailsPane"
         visible: !details.aiSelected
         enabled: !details.aiSelected
         anchors.fill: parent
@@ -62,7 +63,7 @@ Item {
             id: body
             x: 5
             y: 7
-            width: Math.max(0, scroll.width - 13)
+            width: Math.max(0, scroll.width - 13 - scrollRail.reservedExtent)
             spacing: 11
 
             GohuText {
@@ -588,5 +589,12 @@ Item {
                 font.pixelSize: 9
             }
         }
+    }
+    NeonScrollBar {
+        id: scrollRail
+        objectName: "cpuplusRailSettingsConnectionsDetailsPane"
+        flickable: scroll
+        geometryMode: "viewport"
+        visible: scroll.visible && scrollable
     }
 }

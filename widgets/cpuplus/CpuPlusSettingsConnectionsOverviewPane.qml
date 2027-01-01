@@ -12,6 +12,8 @@ Item {
     readonly property var summary: ConnectionsRegistry.summary
 
     Flickable {
+        id: scroll
+        objectName: "cpuplusScrollSettingsConnectionsOverviewPane"
         anchors.fill: parent
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -22,7 +24,7 @@ Item {
             id: body
             x: 6
             y: 8
-            width: Math.max(0, parent.width - 18)
+            width: Math.max(0, scroll.width - 18 - scrollRail.reservedExtent)
             spacing: 10
 
             GohuText {
@@ -130,5 +132,12 @@ Item {
                 color: Colors.orange
             }
         }
+    }
+    NeonScrollBar {
+        id: scrollRail
+        objectName: "cpuplusRailSettingsConnectionsOverviewPane"
+        flickable: scroll
+        geometryMode: "viewport"
+        visible: scroll.visible && scrollable
     }
 }

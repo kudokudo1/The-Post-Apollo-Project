@@ -1,0 +1,2 @@
+module qs.services.hub
+singleton ApolloHubNotesStore 1.0 ApolloHubNotesStore.qml

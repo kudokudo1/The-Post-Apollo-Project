@@ -93,6 +93,7 @@ Item {
 
     Flickable {
         id: scroller
+        objectName: "cpuplusScrollLocalManagementPane"
         anchors.fill: parent
         contentWidth: width
         contentHeight: Math.max(height, content.implicitHeight + 18)
@@ -104,7 +105,7 @@ Item {
             id: content
             x: 5
             y: 7
-            width: Math.max(1, scroller.width - 13)
+            width: Math.max(1, scroller.width - 13 - scrollerRail.reservedExtent)
             spacing: 10
 
             Column {
@@ -412,5 +413,12 @@ Item {
                 }
             }
         }
+    }
+    NeonScrollBar {
+        id: scrollerRail
+        objectName: "cpuplusRailLocalManagementPane"
+        flickable: scroller
+        geometryMode: "viewport"
+        visible: scroller.visible && scrollable
     }
 }

@@ -44,8 +44,25 @@ class AlarmReliabilityActions(unittest.TestCase):
         self.assertNotIn('setBlock(', ACTION_SERVICE)
 
     def test_popup_reuses_native_buttons_and_does_not_steal_focus(self):
-        self.assertIn('focusable: false', POPUP)
-        self.assertIn('WlrLayershell.keyboardFocus: WlrKeyboardFocus.None', POPUP)
+        # Receiving a notification remains focus-free. Only a deliberate,
+        # admitted inline-reply lease can temporarily own the keyboard.
+        self.assertIn('property string replyKeyboardId:""', POPUP)
+        self.assertIn('focusable: replyKeyboardId!==""', POPUP)
+        self.assertIn('WlrLayershell.keyboardFocus: focusable ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None', POPUP)
+        begin = POPUP.split('function beginPopupReply(){',1)[1].split('function endPopupReply',1)[0]
+        self.assertIn('!replyCapability', begin)
+        self.assertIn('notificationsWindow.displayedNotificationId!==notificationId', begin)
+        self.assertLess(begin.index('NotificationsService.beginReplyFocusHold(notificationId,replyEpoch)'),
+                        begin.index('notificationsWindow.replyKeyboardId=notificationId'))
+        self.assertEqual(POPUP.count('notificationsWindow.replyKeyboardId=notificationId'),1)
+        self.assertIn('onDisplayedNotificationIdChanged: {\n        replyKeyboardId="";', POPUP)
+        end=POPUP.split('function endPopupReply(clear=true){',1)[1].split('onReplyEpochChanged:',1)[0]
+        self.assertIn('notificationsWindow.replyKeyboardId=""',end)
+        # Clock STOP/SNOOZE stay direct, pointer-only native actions.
+        actions=POPUP.split('id: externalActionRow',1)[1].split('ClockAlarmNotificationActions.dispatch(',1)[0]
+        self.assertNotIn('beginPopupReply',actions)
+        self.assertNotIn('replyKeyboardId=',actions)
+        self.assertNotIn('forceActiveFocus',actions)
         self.assertIn('readonly property var popupActions:', POPUP)
         self.assertIn('clockAlarmActions.length > 0 ? clockAlarmActions : externalActions', POPUP)
         self.assertIn('model: notificationCard.popupActions', POPUP)

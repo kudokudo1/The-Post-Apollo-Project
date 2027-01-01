@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Hosted-only, real TimeW/Quickshell on private Sway. No input from a live desktop.
+set -euo pipefail
+[[ ${CI:-} == true && ${GITHUB_ACTIONS:-} == true ]] || { echo 'Hosted private instance only'; exit 1; }
+backend=${1:-software}
+[[ $backend == software || $backend == rhi ]]
+work=$(mktemp -d)
+fixture="$PWD/ci-timew-passive-open.qml"
+sway_pid=""
+trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+chmod 755 "$work"
+mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache" "$work/bin"
+chmod 700 "$work/runtime"
+printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1024x768' > "$work/sway.conf"
+chown -R nobody "$work/home" "$work/runtime"
+install -m 755 "$(command -v sway)" "$work/sway-headless"
+runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+sway_pid=$!
+wayland_socket=""; sway_socket=""
+for i in {1..60}; do
+    wayland_socket=$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)
+    sway_socket=$(find "$work/runtime" -type s -name 'sway-ipc*.sock' -print -quit)
+    [[ -z $wayland_socket || -z $sway_socket ]] || break
+    sleep .25
+done
+[[ -n $wayland_socket && -n $sway_socket ]] || { cat "$work/sway.log"; exit 1; }
+# Seed the real local database with a synthetic browser name, never a URL/title.
+export XDG_DATA_HOME="$work/data"
+printf '%s\n' '{"schema_version":1,"kind":"sway-layout-selection-preview","preview_only":true,"captured_at_utc":"2026-12-31T00:00:00+00:00","label":"Synthetic browser","outputs":[{"connector":"HEADLESS-1","rect":{"x":0,"y":0,"width":1024,"height":768}}],"workspaces":[{"name":"1","output":"HEADLESS-1"}],"windows":[{"app_id":"firefox","workspace":"1","floating":false}]}' | /usr/bin/python3 -B -I services/time/MachineCheckpointStore.py save > "$work/saved.json"
+/usr/bin/python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["status"]=="saved"' "$work/saved.json"
+export PA_TIMEW_PASSIVE_TRACE="$work/launch.trace"
+cat > "$work/bin/gtk-launch" <<'SH'
+#!/bin/sh
+# No actual launch: the deliberate restore should call this once with firefox.
+printf 'gtk-launch %s\n' "$1" >> "$PA_TIMEW_PASSIVE_TRACE"
+[ "$#" = 1 ] && [ "$1" = firefox ] || exit 97
+sleep 2
+exit 1
+SH
+cat > "$work/bin/blocked-launch" <<'SH'
+#!/bin/sh
+printf 'unexpected %s\n' "${0##*/}" >> "$PA_TIMEW_PASSIVE_TRACE"
+exit 97
+SH
+cat > "$work/bin/python3" <<'SH'
+#!/bin/sh
+# Record the entry seam without recording arguments, titles or checkpoint IDs.
+case "${3##*/}" in MachineRestoreCheckpoint.py) printf 'restore-helper\n' >> "$PA_TIMEW_PASSIVE_TRACE" ;; esac
+exec /usr/bin/python3 "$@"
+SH
+cat > "$work/bin/gio" <<'SH'
+#!/bin/sh
+if [ "$1" = open ] || [ "$1" = launch ]; then
+    printf 'unexpected gio\n' >> "$PA_TIMEW_PASSIVE_TRACE"; exit 97
+fi
+exec /usr/bin/gio "$@"
+SH
+chmod 755 "$work/bin/gtk-launch" "$work/bin/blocked-launch" "$work/bin/python3" "$work/bin/gio"
+for launcher in firefox firefox-bin xdg-open sensible-browser; do ln -s blocked-launch "$work/bin/$launcher"; done
+cp tests/fixtures/TimeWPassiveOpenNative.qml "$fixture"
+env PATH="$work/bin:$PATH" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" XDG_SESSION_ID=pa-synthetic-not-a-real-session QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND="$backend" LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$wayland_socket" SWAYSOCK="$sway_socket" I3SOCK="$sway_socket" DISPLAY= timeout 45s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/native.log"
+# Explicit positive control proves our real launcher tripwire is armed. All other
+# opens would yield an extra line or an unexpected launch entry and fail.
+printf '%s\n' 'restore-helper' 'gtk-launch firefox' > "$work/expected.trace"
+cmp "$work/expected.trace" "$work/launch.trace"
+grep -q TIMEW_PASSIVE_OPEN_PHASE_PASS "$work/native.log"
+grep -q TIMEW_PASSIVE_OPEN_NATIVE_PASS "$work/native.log"
+[[ $(grep -c 'TIMEW_RESTORE_REQUEST // explicit restore control' "$work/native.log") == 1 ]]
+[[ $(grep -c 'TIMEW_RESTORE_FINISHED // exit' "$work/native.log") == 1 ]]
+echo TIMEW_PASSIVE_EXTERNAL_LAUNCH_WITNESS_PASS

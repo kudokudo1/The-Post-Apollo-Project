@@ -80,11 +80,42 @@ for directory in ("widgets", "modules", "components"):
                     break
 assert not legacy, "Legacy chassis ActionButtons remain: " + ", ".join(legacy)
 
-# No registered host keeps a ResizeButton caller anywhere in the shell.
-remaining = [str(path.relative_to(ROOT)) for directory in ("widgets", "modules", "components")
-             for path in (ROOT / directory).rglob("*.qml")
-             if re.search(r"(?m)^\s*(?:\w+\.)?ResizeButton \{", path.read_text(encoding="utf-8"))]
-assert not remaining, "ResizeButton callers remain: " + ", ".join(remaining)
+# Only these reviewed local, non-chassis arrow controls use the primitive.
+# Audit exact behaviors and counts; any new or changed caller still fails.
+local_arrows = {
+    "widgets/CreationStationPalettePane.qml": (
+        "creationStationUndoSwatch", "creationStationRedoSwatch", "creationStationChannel_"),
+    "widgets/CreationStationEditorHistoryButtons.qml": (
+        'rail.namePrefix+"Undo"', 'rail.namePrefix+"Redo"'),
+    "widgets/CreationStationAnimationStudio.qml": (
+        "creationStationStarterPrevious", "creationStationStarterNext"),
+}
+seen = {name: [] for name in local_arrows}
+remaining = []
+for directory in ("widgets", "modules", "components"):
+    for path in (ROOT / directory).rglob("*.qml"):
+        rel = str(path.relative_to(ROOT))
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for i,line in enumerate(lines):
+            if not re.fullmatch(r"\s*(?:\w+\.)?ResizeButton \{", line):
+                continue
+            indent = line[:len(line)-len(line.lstrip())]
+            end = next(j for j in range(i+1,len(lines)) if lines[j]==indent+"}")
+            block = "\n".join(lines[i:end+1])
+            matches = [name for name in local_arrows.get(rel,()) if name in block]
+            if len(matches)!=1 or re.search(r"\b(?:requestWindowSize|requestChassisTick|stepWindowSize|resizeLevel|sizeTick|managedSizeRequested)\b",block):
+                remaining.append(f"{rel}:{i+1}")
+            else:
+                seen[rel].append(matches[0])
+                if rel.endswith("PalettePane.qml"):
+                    assert ("draft.undoEdit()" in block or "draft.redoEdit()" in block
+                            or ("draft.undoChannel(" in block and "draft.redoChannel(" in block))
+                elif rel.endswith("HistoryButtons.qml"):
+                    assert "rail.owner.undoEdit()" in block or "rail.owner.redoEdit()" in block
+                else:
+                    assert "studio.starterIndex=" in block and "Recipe.beginnerPresets.length" in block
+assert not remaining, "Unreviewed ResizeButton callers remain: " + ", ".join(remaining)
+assert seen == {name:list(ids) for name,ids in local_arrows.items()}
 
 # ResizeButton.qml is untouched: it is the rollback target.
 

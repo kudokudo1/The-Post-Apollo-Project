@@ -1,6 +1,7 @@
 import QtQuick
 
-// Compact monochrome derivative of the approved Shelf S.47 cabinet.
+// Exact approved Shelf S.47 cabinet, including all shelves, objects, depth and stars.
+// Only compact transparent margins and semantic state pigment differ from dock.
 Image {
     id: icon
     // Detail headers use selected/magenta; rail supplies actual mode state.

@@ -52,7 +52,7 @@ ShellRoot {
             if(h.phase===0) {
                 const button=h.get("appControlCredenzaModeButton"),caption=h.get("appControlCredenzaModeCaption"),icon=h.get("appControlCredenzaModeIcon")
                 if(!button||!caption||!icon||icon.status!==Image.Ready)return
-                if(!h.require(app.modes[app.filesModeIndex].name==="FILES"&&caption.text==="CREDENZA"&&icon.tone!=="selected","actual visible caption and stable internal mode"))return
+                if(!h.require(app.modes[app.filesModeIndex].name==="FILES"&&caption.text==="CREDENZA"&&icon.tone!=="selected"&&String(icon.source).endsWith(icon.tone==="hover"?"/assets/icons/appcontrol-credenza-orange.svg":"/assets/icons/appcontrol-credenza-cyan.svg"),"actual visible caption and stable internal mode"))return
                 if(!h.require(h.click(button,button.width/2,button.height/2),"actual mode rail click"))return
                 h.phase++;return
             }
@@ -64,6 +64,7 @@ ShellRoot {
                 if(!header||!detail||!ornament||!leftDecor||!rightDecor||!left||!right||!modeIcon||app.selectedModeIndex!==app.filesModeIndex||left.status!==Image.Ready||right.status!==Image.Ready||modeIcon.status!==Image.Ready)return
                 if(!h.require(header.text==="CREDENZA"&&detail.text==="SHELF CONTROL"&&leftDecor.text.includes("⋆")&&rightDecor.text.includes("⋆")&&ornament.width<=ornament.parent.width&&modeIcon.tone==="selected"
                            &&left.tone==="selected"&&right.tone==="selected"&&String(left.source)===String(right.source)
+                           &&String(left.source).endsWith("/assets/icons/appcontrol-credenza.svg")&&String(modeIcon.source)===String(left.source)
                            &&app.chassisSizeTick===h.sizeTicks[h.sizeIndex],"actual title, starred rail/detail identity and chassis size"))return
                 const g=h.geometry()
                 if(!g)return

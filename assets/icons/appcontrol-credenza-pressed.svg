@@ -1,16 +1,43 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 10 160 126">
-  <!-- AppControl Credenza: simplified front-and-return silhouette from Shelf S.47.
-       The two shelves, books, boxes and perspective edges retain its identity;
-       both canonical S.47 concave stars and cross are optically weighted for 28px. -->
-  <g fill="none" stroke="#1B0623" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M25 30L45 17H130L110 30Z M25 30V119H110L130 106V17 M110 30V119 M25 74H110L130 61 M30 119V128 M104 119V128 M130 106V115"/>
-    <path d="M34 71V47H46V71 M55 71V40H67V71 M82 71L76 49L88 46L96 71"/>
-    <path d="M35 91H66V111H35Z M78 96H101V111H78Z"/>
+  <!-- AppControl: exact canonical Shelf S.47 paths, strokes and stars; existing compact viewBox and semantic monochrome state ink only. -->
+  <g fill="none" stroke-linejoin="round" stroke-linecap="butt">
+    <g stroke="#1B0623" stroke-width="3.4">
+      <path d="M25 35V119M110 35V119"/>
+      <path d="M30 119V128H36V119M104 119V128H110V119M45 119V122H51V119M130 106V115H124V109.9"/>
+      <path d="M25 30L45 17H130L110 30Z M130 17V106 M25 30V35M110 30V35"/>
+      <path d="M25 74V79H110V74M25 114V119H110L130 106V101"/>
+      <path d="M25.75 35H109.25M25.75 74H109.25M25.75 114H109.25"/>
+    </g>
+    <g fill="#1B0623" stroke="none">
+      <path d="M44.1 36.7H45.9V40.85H44.1Z M44.1 80.7H45.9V82.3H44.70L44.1 82.69Z"/>
+      <path d="M26.7 71.8215L33 67.726V69.874L26.7 73.9685Z M26.7 111.8215L33 107.726V109.874L26.7 113.9685Z"/>
+      <path d="M67 60.1H67.90L68.275 61.9H67Z M84.6 60.1H85.8V61.9H84.975Z M107.35 60.1H108.3V61.9H107.35Z M70.35 100.1H73.55V101.9H70.35Z M106.35 100.1H108.3V101.9H106.35Z"/>
+    </g>
+    <g stroke="#1B0623" stroke-width="3.4">
+      <path d="M25 70V74H28M25 110V114H28"/>
+    </g>
+    <g stroke="#1B0623" stroke-width="1.8">
+      <path d="M35 70V46H44V70Z M35 46L40 42.75H49L44 46M44 70L49 66.75V42.75M37.5 50H41.5M37.5 65H41.5"/>
+    </g>
+    <g stroke="#1B0623" stroke-width="2.3">
+      <path d="M88 55H101V70H88Z M88 55L92 52.4H105L101 55M101 70L105 67.4V52.4M88 60H101L105 57.4M92 64H97"/>
+    </g>
+    <g stroke="#1B0623" stroke-width="1.8">
+      <path d="M51 70V41H61V70Z M51 41L55 38.4H65L61 41M61 70L65 67.4V38.4M53.5 45H58.5M54.5 61H57.5M53.5 65H58.5"/>
+    </g>
+    <g stroke="#1B0623" stroke-width="1.8">
+      <path d="M72 70L67 46L75 44.4L80 70Z M67 46L71 43.4L79 41.8L75 44.4M79 41.8L84 67.4L80 70M70.8 49.92L74 49.28"/>
+    </g>
+    <g stroke="#1B0623" stroke-width="2.3" transform="translate(2 0.65)">
+      <path d="M33 90L43 83.5H66L56 90Z M33 90V111H56V90M56 111L66 104.5V83.5M33 96H56L66 89.5M40 101H49"/>
+    </g>
+    <g stroke="#1B0623" stroke-width="2.3" transform="translate(2 -1.3)">
+      <path d="M74 97L81 92.45H102L95 97Z M74 97V111H95V97M95 111L102 106.45V92.45M74 100.5H95L102 95.95M81 104H88"/>
+    </g>
+    <g stroke="#1B0623" stroke-width="2.3" stroke-linecap="round">
+      <path d="M14 37Q16 45 24 47Q16 49 14 57Q12 49 4 47Q12 45 14 37Z"/>
+      <path d="M143 72Q145 79 152 81Q145 83 143 90Q141 83 134 81Q141 79 143 72Z"/>
+      <path d="M140 29V37M136 33H144"/>
+    </g>
   </g>
-  <!-- The same original S.47 star locations, filled at miniature rail scale. -->
-  <g fill="#1B0623" stroke="none">
-    <path d="M14 37Q16 45 24 47Q16 49 14 57Q12 49 4 47Q12 45 14 37Z"/>
-    <path d="M143 72Q145 79 152 81Q145 83 143 90Q141 83 134 81Q141 79 143 72Z"/>
-  </g>
-  <path d="M140 29V37M136 33H144" fill="none" stroke="#1B0623" stroke-width="4.2" stroke-linecap="round"/>
 </svg>

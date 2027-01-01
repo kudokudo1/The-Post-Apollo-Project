@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'widgets/CreationStationEditorHistoryButtons.qml'
+      - 'widgets/CreationStationArrowButton.qml'
       - 'widgets/CreationStationPalettePane.qml'
       - 'widgets/CreationStationAnimationStudio.qml'
       - 'components/ResizeButton.qml'

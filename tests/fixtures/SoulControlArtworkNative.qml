@@ -17,6 +17,15 @@ ShellRoot{
  function find(item,name){if(!item)return null;if(item.objectName===name&&item.visible)return item;for(const c of item.children||[]){const m=find(c,name);if(m)return m;}return null;}
  function get(name){return find(window.contentItem,name)}
  function check(ok,label){if(!ok){console.error("SOUL_CONTROL_ART_FAIL",label);Qt.callLater(()=>Qt.exit(1));}return ok;}
+ function fittedArrow(a,glyph){
+   if(!a||a.glyph!==glyph)return false;
+   const b=a.glyphBounds,scale=Math.max(0,Math.min((a.width-2)/Math.max(1,b.width),(a.height-4)/Math.max(1,b.height)));
+   // Aspect-safe full-cell fit means either width or height reaches its
+   // optical inset; fallback glyph aspect ratios must not force distortion.
+   return b.width>0&&b.height>0&&Math.abs(a.opticalWidth-b.width*scale)<.01&&Math.abs(a.opticalHeight-b.height*scale)<.01
+       &&a.opticalWidth>=9&&a.opticalHeight>=7&&a.opticalWidth<=a.width-2+.01&&a.opticalHeight<=a.height-4+.01
+       &&(Math.abs(a.opticalWidth-(a.width-2))<.01||Math.abs(a.opticalHeight-(a.height-4))<.01);
+ }
  function reveal(item){const strip=h.get("soulSnapRailScroll"),pt=item.mapToItem(strip,0,0);if(pt.x<0||pt.x+item.width>strip.width)strip.contentX=Math.max(0,Math.min(strip.contentWidth-strip.width,strip.contentX+(pt.x<0?pt.x:pt.x+item.width-strip.width)));}
  function click(item){if(!item)return false;return pointer.mouseClick(item,item.width/2,item.height/2,Qt.LeftButton,Qt.NoModifier,0)}
  function capture(item,name){h.waiting=true;item.grabToImage(img=>{if(!h.check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png"),"capture "+name))return;h.waiting=false;h.phase++;});}
@@ -39,11 +48,11 @@ ShellRoot{
    if(h.phase===6){if(!h.check(h.click(soft)&&!soft.checked&&!d.softEdgeFor(d.activeStrokeKey),"actual Soft Edge off pointer"))return;h.capture(soft,"soft-off");return;}
    if(h.phase===7){if(!h.check(h.click(soft)&&soft.checked,"actual Soft Edge on pointer"))return;h.reveal(combo);h.phase++;return;}
    if(h.phase===8){
-     if(!h.baseline){const arrow=h.find(combo,"soulComboArrow");if(!h.check(arrow&&arrow.glyph==="⮟"&&arrow.opticalWidth>=arrow.width*.75&&arrow.opticalHeight>0&&arrow.opticalHeight<=arrow.height-3,"canonical full-cell down arrow optical bounds"))return;}
+     if(!h.baseline){const arrow=h.find(combo,"soulComboArrow");if(!h.check(h.fittedArrow(arrow,"⮟"),"canonical full-cell down arrow optical bounds"))return;}
      h.capture(combo,"dropdown-closed");return;}
    if(h.phase===9){if(!h.check(h.click(combo)&&combo.popup.visible,"actual existing dropdown opens"))return;h.phase++;return;}
    if(h.phase===10){
-     if(!h.baseline){const arrow=h.find(combo,"soulComboArrow");if(!h.check(arrow&&arrow.glyph==="⮝"&&arrow.opticalWidth>=arrow.width*.75,"canonical up arrow on actual open"))return;}
+     if(!h.baseline){const arrow=h.find(combo,"soulComboArrow");if(!h.check(h.fittedArrow(arrow,"⮝"),"canonical up arrow on actual open"))return;}
      h.capture(combo,"dropdown-open");return;}
    if(h.phase===11){const opt=h.find(combo.popup.contentItem,"soulSnapGestureDropdownOption_0");if(!h.check(h.click(opt)&&!combo.popup.visible&&combo.currentText==="Freehand","native selection remains owner-bound"))return;h.phase++;return;}
    if(h.phase===12){h.reveal(h.get("soulSnapMode_2"));h.capture(h.get("soulSnapMode_2"),"snap-grid-reference");return;}

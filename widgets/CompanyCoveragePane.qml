@@ -1225,12 +1225,12 @@ Item {
                     selected: true
                     onTriggered: root.startStreetView()
                 }
-                ModeButton {
+                CancelButton {
                     width: 90
                     height: 38
-                    textOnly: true
-                    labelText: "CANCEL"
-                    bordered: false
+
+                    label: "CANCEL"
+
                     onTriggered: root.streetConsentOpen=false
                 }
             }
@@ -1299,12 +1299,12 @@ Item {
                     selected: true
                     onTriggered: root.launchVector(true)
                 }
-                ModeButton {
+                CancelButton {
                     width: 82
                     height: 34
-                    textOnly: true
-                    labelText: "CANCEL"
-                    bordered: false
+
+                    label: "CANCEL"
+
                     onTriggered: root.vectorConsentOpen=false
                 }
             }

@@ -48,7 +48,7 @@ Item {
             ModeButton {objectName:"creationStationDrawCorrect";width:Math.max(80,parent.width*.23);height:26;labelText:"CORRECT "+(root.correction?"ON":"OFF");selected:root.correction;onTriggered:root.correction=!root.correction}
             ModeButton {objectName:"creationStationDrawOpen";width:Math.max(65,parent.width*.17);height:26;labelText:"STROKE";selected:!root.closed;onTriggered:root.closed=false}
             ModeButton {objectName:"creationStationDrawOutline";width:Math.max(65,parent.width*.17);height:26;labelText:"OUTLINE";selected:root.closed;onTriggered:root.closed=true}
-            ModeButton {objectName:"creationStationDrawCancel";width:Math.max(64,parent.width*.17);height:26;labelText:"CANCEL";enabled:root.raw.length>0;onTriggered:root.cancel()}
+            CancelButton {objectName:"creationStationDrawCancel";width:Math.max(64,parent.width*.17);height:26;label:"CANCEL";enabled:root.raw.length>0;onTriggered:root.cancel()}
             ModeButton {objectName:"creationStationDrawCommit";width:Math.max(64,parent.width*.19);height:26;labelText:"COMMIT";enabled:!!root.result&&!root.capturing;onTriggered:root.commit()}
         }
         Row {

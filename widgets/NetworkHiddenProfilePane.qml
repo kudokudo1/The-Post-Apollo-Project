@@ -53,7 +53,7 @@ Item{
             Repeater{model:pane.readyDevices;NetworkSettingsModeButton{required property var modelData;width:parent.width;height:27;textOnly:true;bordered:true;labelText:modelData.name+(modelData.active?" // CURRENT CONNECTION":"");selected:pane.device===modelData.path;onTriggered:{pane.device=modelData.path;pane.confirmSwitch=false}}}
             NetworkSettingsModeButton{objectName:"networkHiddenSave";width:parent.width;height:29;textOnly:true;bordered:true;labelText:"SAVE PROFILE ONLY";interactive:pane.valid&&!pane.owner.busy&&!pane.owner.outcomeUnknown;opacity:interactive?1:.45;onTriggered:pane.submit(false)}
             NetworkSettingsModeButton{objectName:"networkHiddenConnect";width:parent.width;height:29;textOnly:true;bordered:true;labelText:pane.confirmSwitch?"CONFIRM SWITCH TO HIDDEN NETWORK":"SAVE & CONNECT";interactive:pane.valid&&!!pane.target&&!pane.owner.busy&&!pane.owner.outcomeUnknown;opacity:interactive?1:.45;onTriggered:pane.submit(true)}
-            NetworkSettingsModeButton{objectName:"networkHiddenCancel";width:parent.width;height:28;textOnly:true;bordered:true;labelText:"CANCEL";interactive:!pane.owner.busy;onTriggered:{password.clear();pane.cancel()}}
+            CancelButton{objectName:"networkHiddenCancel";width:parent.width;height:28;label:"CANCEL";interactive:!pane.owner.busy;onTriggered:{password.clear();pane.cancel()}}
         }
     }
     NeonScrollBar{id:rail;flickable:scroll;geometryHost:pane;visible:scroll.contentHeight>scroll.height}

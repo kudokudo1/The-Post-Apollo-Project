@@ -304,8 +304,8 @@ Column {
                         && !editor.removalController.busy
                     onTriggered: editor.requestDirectDelete("organization", orgRow.modelData.id, orgRow.modelData.id, orgRow.modelData.name, directoryStore.saved.revision, "COMPANY // " + orgRow.modelData.name)
                 }
-                IdentityCenterLocalActionButton {
-                    role: "navigate"
+                CancelButton {
+
                     width: 88
                     height: 28
                     label: "CANCEL"
@@ -417,8 +417,8 @@ Column {
                                     && !editor.removalController.busy
                                 onTriggered: editor.requestDirectDelete("branch", branchRow.modelData.id, orgRow.modelData.id, branchRow.modelData.name, directoryStore.saved.revision, "BRANCH // " + branchRow.modelData.name)
                             }
-                            IdentityCenterLocalActionButton {
-                                role: "navigate"
+                            CancelButton {
+
                                 width: 88
                                 height: 28
                                 label: "CANCEL"

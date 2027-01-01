@@ -263,10 +263,10 @@ Item {
                 labelPixelSize: 10
                 onLeftClicked: TimeSettings.requestTimezone()
             }
-            TimeActionButton {
+            CancelButton { keyboardActivationSignal:"leftClicked";
                 width: (parent.width - parent.spacing) / 2
                 height: 30
-                actionRole: "cancel"
+
                 label: "CANCEL"
                 labelPixelSize: 10
                 onLeftClicked: TimeSettings.cancelTimezone()
@@ -479,13 +479,13 @@ Item {
                 available: TimeSettings.hostInfo.ntpEnabled === "no" && !TimeSettings.referenceChecking && !TimeSettings.authSessionActive && !TimeSettings.externalSystemAuthBusy
                 onLeftClicked: if (TimeSettings.ntpConfirmRequired) TimeSettings.requestEnableNtp(); else TimeSettings.prepareEnableNtp();
             }
-            TimeActionButton {
+            CancelButton { keyboardActivationSignal:"leftClicked";
                 visible: TimeSettings.ntpConfirmRequired
                 width: (parent.width - 2 * parent.spacing) / 3
                 height: 29
                 label: "CANCEL"
                 labelPixelSize: 9
-                actionRole: "cancel"
+
                 onLeftClicked: TimeSettings.cancelEnableNtp()
             }
         }
@@ -581,11 +581,11 @@ Item {
                 labelPixelSize: 10
                 onLeftClicked: TimeSettings.requestResync()
             }
-            TimeActionButton {
+            CancelButton { keyboardActivationSignal:"leftClicked";
                 width: (parent.width - parent.spacing) / 2
                 height: 31
                 label: "CANCEL"
-                actionRole: "cancel"
+
                 labelPixelSize: 10
                 onLeftClicked: TimeSettings.cancelResync()
             }

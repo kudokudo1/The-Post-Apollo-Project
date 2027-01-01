@@ -406,12 +406,12 @@ Rectangle {
                     interactive: !editor.saving
                     onTriggered: editor.save()
                 }
-                ModeButton {
+                CancelButton {
                     width: 120
                     height: 40
-                    textOnly: true
-                    bordered: false
-                    labelText: "CANCEL"
+
+
+                    label: "CANCEL"
                     interactive: !editor.saving
                     onTriggered: editor.cancelRequested()
                 }

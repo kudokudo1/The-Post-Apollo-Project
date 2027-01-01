@@ -85,11 +85,11 @@ WindowPanelFrame {
                            && TimeSettings.resyncStatus !== "working"
                 onLeftClicked: TimeSettings.requestResync()
             }
-            TimeActionButton {
+            CancelButton { keyboardActivationSignal:"leftClicked";
                 id: cancelResync
                 width: (parent.width - parent.spacing) / 2
                 height: parent.height
-                actionRole: "cancel"
+
                 label: "CANCEL"
                 labelPixelSize: 10
                 available: TimeSettings.resyncConfirmRequired

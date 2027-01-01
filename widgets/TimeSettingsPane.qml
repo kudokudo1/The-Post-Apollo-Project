@@ -350,9 +350,8 @@ Item {
                     labelPixelSize: 10
                     onLeftClicked: TimeSettings.requestTimezone()
                 }
-                TimeActionButton {
-                    compactPerimeter: pane.compactActionPerimeter
-                    actionRole: "cancel"
+                CancelButton { keyboardActivationSignal:"leftClicked";
+
                     width: (parent.width - parent.spacing) / 2
                     height: 32
                     label: "CANCEL"
@@ -688,9 +687,8 @@ Item {
                     labelPixelSize: 10
                     onLeftClicked: TimeSettings.requestResync()
                 }
-                TimeActionButton {
-                    compactPerimeter: pane.compactActionPerimeter
-                    actionRole: "cancel"
+                CancelButton { keyboardActivationSignal:"leftClicked";
+
                     width: (parent.width - parent.spacing) / 2
                     height: 33
                     label: "CANCEL"

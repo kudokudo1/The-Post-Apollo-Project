@@ -70,7 +70,7 @@ Item {
         Row{anchors.horizontalCenter:parent.horizontalCenter;spacing:6
             ModeButton{objectName:"tabletCalibrationRestart";width:100;height:34;labelText:"RESTART";textOnly:true;enabled:root.stable;onTriggered:root.reset()}
             ModeButton{objectName:"tabletCalibrationReview";width:100;height:34;labelText:"REVIEW";textOnly:true;enabled:root.stable&&root.complete;onTriggered:root.acceptRequested(root.result)}
-            ModeButton{objectName:"tabletCalibrationCancel";width:100;height:34;labelText:"CANCEL";textOnly:true;onTriggered:root.cancelRequested()}
+            CancelButton{objectName:"tabletCalibrationCancel";width:100;height:34;label:"CANCEL";onTriggered:root.cancelRequested()}
         }
     }
     focus:true

@@ -128,7 +128,13 @@ test("U3 does not change source SAVE COPY or existing final Burn gates",()=>{
     assert.match(qml,/label: "SAVE COPY"/);
     assert.match(qml,/trashLauncher.saveWeatherEventCopy\(modelData\)/);
     assert.match(qml,/trashLauncher.saveDemoCopy\(modelData\)/);
-    assert.match(qml,/label: "BURN COPY"/);
-    assert.match(qml,/onLeftClicked: trashLauncher.armResearchBurn\(modelData\)/);
-    assert.match(qml,/onLeftClicked: trashLauncher.advanceResearchBurn\(\)/);
+    // Burn is an icon with a truthful accessible owner caption; the shared
+    // immediate two-click action must never bypass this specialized review.
+    assert.match(qml,/component BurnReviewButton: BurnButton \{\s*legacyOwnerConfirmation: true\s*immediateBurnAllowed: false/);
+    assert.match(qml,/Accessible\.name: scopeCaption/);
+    assert.match(qml,/BurnReviewButton \{\s*objectName: "trashArchiveBurnCopy"[\s\S]*?scopeCaption: "BURN COPY"[\s\S]*?onLeftClicked: trashLauncher\.armResearchBurn\(modelData\)/);
+    assert.match(qml,/BurnReviewButton \{\s*id: confirmManagedResearchBurn[\s\S]*?onLeftClicked: trashLauncher\.advanceResearchBurn\(\)/);
+    assert.match(method("armResearchBurn"),/row\.state !== "trashed"/);
+    assert.match(method("advanceResearchBurn"),/!researchBurnPointerRelocated/);
+    assert.match(method("advanceResearchBurn"),/researchBurnRevision !== researchRevision/);
 });

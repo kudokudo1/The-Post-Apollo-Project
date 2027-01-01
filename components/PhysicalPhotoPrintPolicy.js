@@ -28,10 +28,34 @@ function valid(photo,name) {
         &&typeof photo.png==="string"&&photo.png.length>=32&&photo.png.length<=262144
         &&photo.png.length%4===0&&/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(photo.png);
 }
+// Original verified dimensions survive the bounded thumbnail. Longest
+// raster edge is the user's physical scale ruler, not compressed file size.
+function sourceSize(photo){
+    const w=photo?.sourceWidth,h=photo?.sourceHeight;
+    return Number.isInteger(w)&&Number.isInteger(h)&&w>0&&h>0&&w<=16000&&h<=16000&&w*h<=32000000?{width:w,height:h}:null;
+}
+function carrierDiameter(name,photo,fullDisc,port){
+    if(!kind(name)||!Number.isFinite(fullDisc)||fullDisc<=0||!port?.visible
+            ||![port.aperture,port.point?.x,port.point?.y,port.screen?.width].every(Number.isFinite))return 0;
+    // This square travel envelope fits the existing mouth, side and top
+    // output bounds. The laminate has its own inset, so the widest photo
+    // remains a little narrower than the actual opening even in landscape.
+    const max=Math.floor(Math.min(port.aperture,port.point.y-18,
+        2*Math.min(port.point.x-4,port.screen.width-4-port.point.x)));
+    if(max<32)return 0;
+    const original=valid(photo,name)?sourceSize(photo):null;
+    if(!original)return Math.floor(Math.min(max,fullDisc));
+    // Keep small files physically useful. A 2K long edge reaches the slot
+    // ceiling; below that interpolate from a floor of 85% CD / 68% slot.
+    const floor=Math.min(max,Math.max(fullDisc*.85,max*.68));
+    const t=Math.max(0,Math.min(1,(Math.max(original.width,original.height)-256)/(2048-256)));
+    return Math.floor(floor+(max-floor)*t);
+}
 function geometry(w,h,format,photo) {
     // The substrate follows the photo's aspect, not the square carrier hull.
     // Extremely wide/tall images are letterboxed inside the bounded aperture.
-    const aspect=photo?.width>0&&photo?.height>0?Math.max(.5,Math.min(2,photo.width/photo.height)):1;
+    const source=sourceSize(photo)??photo;
+    const aspect=source?.width>0&&source?.height>0?Math.max(.5,Math.min(2,source.width/source.height)):1;
     // Polaroid SX-70/600/i-Type: 88.47×107.52mm paper, 76.81×78.94mm
     // image window (official Polaroid dimensions). Top margin is inferred
     // equal to the side margin; the remaining bottom is therefore 22.75mm.
@@ -54,7 +78,7 @@ function geometry(w,h,format,photo) {
         apertureX:m*k,apertureY:m*k,apertureWidth:aw*k,apertureHeight:ah*k,bottomMargin:bottom*k,margin:m*k};
 }
 
-function landscape(photo){return !!photo&&photo.width>photo.height;}
+function landscape(photo){const source=sourceSize(photo)??photo;return !!source&&source.width>source.height;}
 function rotatedBounds(face,w,h,angle) {
     const a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
     const points=[];

@@ -1,0 +1,30 @@
+name: Social exact legacy external geometry native
+on:
+  pull_request:
+    paths:
+      - 'widgets/messanger/DiscordGeometry.py'
+      - 'widgets/messanger/MessagingW.qml'
+      - 'widgets/messanger/ProviderAccessPanel.qml'
+      - 'services/messaging/DesktopWindowBridge.py'
+      - 'config/sway/post-apollo-widget-hotkeys.conf'
+      - 'tests/messaging/test_social_browser_identity_geometry.py'
+      - 'tests/messaging/test_social_desktop_window_docking.py'
+      - 'tests/messaging/test_social_external_legacy_sway_native.py'
+      - '.github/workflows/social-external-legacy-sway-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 8
+    steps:
+      - run: dnf install -y --setopt=install_weak_deps=False sway xorg-x11-server-Xwayland foot gcc libX11-devel mesa-dri-drivers util-linux python3 git
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m unittest discover -s tests/messaging -p test_social_browser_identity_geometry.py
+          python3 -m unittest discover -s tests/messaging -p test_social_desktop_window_docking.py
+      - name: Private stock Sway/XWayland, actual reserved geometry and exact hide
+        run: |
+          set -eu
+          runuser -u nobody -- env -u SWAYSOCK -u I3SOCK -u DISPLAY -u WAYLAND_DISPLAY -u WAYLAND_SOCKET PA_SOCIAL_EXACT_NATIVE=HEADLESS_TEST_ONLY python3 "$PWD/tests/messaging/test_social_external_legacy_sway_native.py"

@@ -11,7 +11,8 @@ Rectangle {
     property string backendMode: "UNSUPPORTED"
     property string backendDetail: ""
     signal browserRequested(string serviceId)
-    signal desktopDocked(string serviceId)
+    signal desktopDocked(string serviceId,var receipt)
+    property int desktopHeaderReserve:56
 
     readonly property string serviceId:
         serviceIndex === 14 ? "whatsapp" :
@@ -60,7 +61,7 @@ Rectangle {
         dockNotice = "Docking identified provider window...";
         windowProcess.requestService = serviceId;
         windowProcess.command = ["python3", Quickshell.shellPath("services/messaging/DesktopWindowBridge.py"),
-                                 "dock", serviceId];
+                                 "dock", serviceId, "--header-reserve", String(desktopHeaderReserve)];
         windowProcess.running = true;
     }
     color: Colors.black
@@ -215,7 +216,8 @@ Rectangle {
                     panel.dockNotice = String(result.detail || "");
                     if (result.action === "dock" && result.changed === true
                             && result.docked === true) {
-                        panel.desktopDocked(panel.serviceId);
+                        if(result.receipt || panel.desktopHeaderReserve===0)
+                            panel.desktopDocked(panel.serviceId,result.receipt??null);
                     }
                     if (panel.windowAvailable)
                         windowRetryTimer.stop();

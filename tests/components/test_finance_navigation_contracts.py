@@ -5,6 +5,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
 menu = (root / "widgets/FinanceW.qml").read_text(encoding="utf-8")
+glyphSource = (root / "widgets/FinanceBudgetGlyph.qml").read_text(encoding="utf-8")
 shared_close = (root / "components/CloseButton.qml").read_text(encoding="utf-8")
 
 main_modes = [
@@ -90,15 +91,16 @@ assert 'visible: root.selectedMainMode === "budget"' in menu
 assert "NotoText {" not in menu
 assert "Item {\n                            id: mainIconSlot" in menu
 assert "Item {\n                                id: mainIcon" in menu
-assert "Item {\n                            id: subIcon" in menu
+assert "FinanceBudgetGlyph {\n                                id: subIcon" in menu
+assert "id: subGlowMask" in menu and "safeSource: subGlowMask" in menu
 assert "id: mainGlyphParts" in menu
-assert "id: subGlyphParts" in menu
+assert "id: subGlyphParts" in glyphSource
 assert "GohuText {" in menu
 assert "font.pixelSize: 24" in menu
-assert "font.pixelSize: 22" in menu
-assert menu.count("fontSizeMode: Text.Fit") == 2
+assert "font.pixelSize: 22" in glyphSource
+assert menu.count("fontSizeMode: Text.Fit") == 1 and glyphSource.count("fontSizeMode: Text.Fit") == 1
 assert "minimumPixelSize: 15" in menu
-assert "minimumPixelSize: 12" in menu
+assert "minimumPixelSize: 12" in glyphSource
 assert 'id: mainModeLabel' in menu
 assert 'customLabelGlowSource: mainModeLabel' in menu
 assert 'labelGlowEnabled: !modelData.future' in menu
@@ -133,22 +135,24 @@ for pre, dollar, core, post, full in (
 # Market and Reports dollars now have the same Gohu font setting as
 # Main Budget's $; chart symbols retain 34px and 31px sizes.
 assert menu.count('dollar: "$"') == 2
-assert menu.count('text: modelData.dollar || ""') == 2
-assert menu.count("visible: !!modelData.dollar") == 2
+assert menu.count('text: modelData.dollar || ""') == 1
+assert glyphSource.count('text: subIcon.modelData.dollar || ""') == 1
+assert menu.count("visible: !!modelData.dollar") == 1
+assert glyphSource.count("visible: !!subIcon.modelData.dollar") == 1
 # The 24px dollar stays vertically centered with the core chart; all
 # ornaments retain their original sizes and combining glyphs.
-for row_id, end_id in (("mainGlyphParts", "mainModeButton"),
-                       ("subGlyphParts", "budgetSubButton")):
-    start = menu.index("id: " + row_id)
-    after = menu.index('visible: !!modelData.dollar', start)
-    dollar_block = menu[after:menu.index("}", after)]
+for row_id, owner, field in (("mainGlyphParts", menu, "modelData"),
+                              ("subGlyphParts", glyphSource, "subIcon.modelData")):
+    start = owner.index("id: " + row_id)
+    after = owner.index('visible: !!'+field+'.dollar', start)
+    dollar_block = owner[after:owner.index("}", after)]
     assert "anchors.verticalCenter: parent.verticalCenter" in dollar_block, row_id
 assert menu.count("anchors.verticalCenter: parent.verticalCenter") >= 2
-assert menu.count("font.pixelSize: 24") == 3  # main Budget + two dollar glyphs
+assert menu.count("font.pixelSize: 24") + glyphSource.count("font.pixelSize: 24") == 3  # main Budget + two dollar glyphs
 assert 'font.pixelSize: modelData.coreSize || 34' in menu
-assert 'font.pixelSize: 31' in menu
+assert 'font.pixelSize: 31' in glyphSource
 for size in (31, 15, 12):
-    assert f"font.pixelSize: {size}" in menu
+    assert f"font.pixelSize: {size}" in (menu + glyphSource)
 assert "font.pixelSize: modelData.coreSize || 34" in menu
 for ident, size in (("banking", 30), ("radar", 30), ("strategies", 28), ("safety", 28)):
     row = next(line for line in menu.splitlines()
@@ -160,7 +164,7 @@ for ident in ("market", "agentic"):
     assert "coreSize:" not in row, (ident, row)
 assert menu.count("coreSize:") == 4
 assert "scale: Math.min(1, mainIcon.width" in menu
-assert "scale: Math.min(1, subIcon.width" in menu
+assert "scale: Math.min(1, subIcon.width" in glyphSource
 
 # AppControl-like borderless main rail and a shared geometric center.
 # The core must be centered regardless of asymmetrical ornaments.
@@ -205,11 +209,12 @@ assert "RectangularShadow {" not in main_rail
 # while retaining the 15/12 px small decorations and original source strings.
 for row_id, ornament_px, expected_color in (
     ("mainGlyphParts", 15, "mainModeButton.primaryColor"),
-    ("subGlyphParts", 12, "budgetSubButton.foregroundColor"),
+    ("subGlyphParts", 12, "subIcon.ink"),
 ):
-    row = menu[menu.index("id: " + row_id):]
+    owner = menu if row_id == "mainGlyphParts" else glyphSource
+    row = owner[owner.index("id: " + row_id):]
     for ornament in ("prefix", "suffix"):
-        marker = 'text: modelData.' + ornament + ' || ""'
+        marker = 'text: ' + ("modelData." if row_id == "mainGlyphParts" else "subIcon.modelData.") + ornament + ' || ""'
         pos = row.index(marker)
         block = row[row.rfind("GohuText {", 0, pos):row.index("}", pos)]
         expected_anchor = (
@@ -220,7 +225,7 @@ for row_id, ornament_px, expected_color in (
         assert expected_anchor in block, (row_id, ornament)
         assert f"font.pixelSize: {ornament_px}" in block, (row_id, ornament)
         assert f"color: {expected_color}" in block, (row_id, ornament)
-assert menu.count('anchors.verticalCenter: parent.verticalCenter') >= 5
+assert (menu + glyphSource).count('anchors.verticalCenter: parent.verticalCenter') >= 5
 assert "anchors.verticalCenter: mainCoreGlyph.verticalCenter" in menu
 
 
@@ -241,7 +246,11 @@ for line in (
     "idleContentGlowColor: identityGlow",
     "hoverContentGlowColor: identityGlow",
     "selectedContentGlowColor: identityGlow",
-    "contentGlowSource: subIcon",
+    "contentGlowEnabled: false",
+    "contentGlowSource: null",
+    "safeSource: subGlowMask",
+    "ink: budgetSubButton.identityGlow",
+    "ink: budgetSubButton.foregroundColor",
 ):
     assert line in menu, line
 
@@ -272,6 +281,10 @@ assert "!transactionDraftPane.open" in menu
 assert "transactionDraftPane.clear();" in menu
 assert "onManagedCloseRequested: root.menuOpen = false" in menu
 assert "function cycleMainMode(direction)" in menu
+assert "keyboardActive: root.standardKeysAvailable && root.modeRailKeyboardPrimary" in menu
+assert "keyboardSelected: keyboardActive && selected" in menu
+assert "synchronizeMainNavigation();" in menu
+assert "root.observeModeRailPointer(point.scenePosition)" in menu
 assert "const modes = activeMainModes();" in menu
 assert "return financeContentKeys.move(0,Number(direction)<0?-1:1)" in menu
 assert "return mainModes.filter(function(mode) { return !mode.future; });" in menu

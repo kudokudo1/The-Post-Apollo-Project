@@ -1,6 +1,8 @@
 import QtQuick
 import QtTest
 import "../../../widgets"
+import "../../../components/DaggerGlyph.js" as DaggerGlyph
+import "../../../components" as Components
 
 TestCase {
     id: test
@@ -54,14 +56,30 @@ TestCase {
         const forward=findChild(explorer,"shelfForward");
         verify(back && forward);
         verify(!back.available);
-        verify(findChild(back,"backDaggerGlyph"));
+        const backFace=findChild(back,"shelfBackPlasticFace");
+        const forwardFace=findChild(forward,"shelfForwardPlasticFace");
+        const backInk=findChild(back,"shelfBackPlasticInk");
+        const forwardInk=findChild(forward,"shelfForwardPlasticInk");
+        verify(backFace && forwardFace && backInk && forwardInk);
+        compare(backInk.text,DaggerGlyph.cross);
+        compare(backInk.rotation,90);
+        compare(forwardInk.rotation,0);
+        compare(backInk.color,Components.Colors.red);
+        compare(forwardInk.color,Components.Colors.green);
+        compare(backFace.plastic,forwardFace.plastic);
+        compare(backFace.plasticEdge,forwardFace.plasticEdge);
+        compare(backFace.plasticHighlight,forwardFace.plasticHighlight);
+        compare(backFace.width,forwardFace.width);
+        compare(backFace.height,forwardFace.height);
         compare(back.width,forward.width);
         compare(back.height,forward.height);
         const original=forward.mapToItem(test,forward.width/2,forward.height/2);
         verify(explorer.go(test.folder.path,0));
         tryCompare(back,"available",true);
         const at=back.mapToItem(test,back.width/2,back.height/2);
-        mouseClick(test,at.x,at.y,Qt.LeftButton);
+        mousePress(test,at.x,at.y,Qt.LeftButton);
+        verify(backFace.pressed);
+        mouseRelease(test,at.x,at.y,Qt.LeftButton);
         compare(provider.currentDir,"/fixture");
         compare(explorer.historyIndex,0);
         verify(!back.available);

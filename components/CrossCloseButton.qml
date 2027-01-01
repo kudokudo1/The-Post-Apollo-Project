@@ -1,4 +1,5 @@
 import QtQuick
+import "DaggerGlyph.js" as DaggerGlyph
 
 // U+0F12 cross close control (working name). Presentation and input only: each owning
 // widget handles its own close/cleanup on closeRequested.
@@ -29,15 +30,15 @@ ActionButton {
     readonly property int recommendedRightInset: 10
     readonly property int recommendedVerticalClearance: 12
 
-    // ROLLBACK: this label is the ONLY place the close glyph is defined.
+    // ROLLBACK: DaggerGlyph.js is the ONLY place the close glyph is defined.
     // Every migrated close control uses this component with no per-caller
-    // glyph override, so changing this one line to "\u00D7" reverts every
+    // glyph override, so changing the shared glyph to "\u00D7" reverts every
     // close button to the multiplication-sign glyph (the optical offset below
     // follows the glyph and drops to 0). Size and press colors stay; for the
     // full old CloseButton look, revert the migration commit instead.
     // U+0F12 TIBETAN MARK RGYA GRAM SHAD + U+FE0E VARIATION SELECTOR-15
     // (text style). Kept as escapes so no editor strips the selector.
-    label: "\u0F12\uFE0E"
+    label: DaggerGlyph.cross
     labelPixelSize: Math.round(width * 20 / 34)
     contentPadding: 4
     // Optical centering: the label is centered on its line box, not on the

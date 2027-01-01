@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../components"
+import "../components/DaggerGlyph.js" as DaggerGlyph
 import "../components/MediaFormatArtwork.js" as Formats
 import "../components/MediaFormatReference.js" as FormatReference
 import "ShelfFileSizes.js" as Sizes
@@ -257,6 +258,8 @@ Item {
         property bool wide: false
         property bool cassetteGlyph: false
         property int engravingSize: 12
+        property real engravingRotation: 0
+        property real engravingCenterOffsetX: 0
         signal triggered()
         readonly property real keyScale: root.hardwareScale
         TextMetrics {
@@ -275,6 +278,7 @@ Item {
         Layout.minimumHeight: implicitHeight
         Layout.maximumHeight: implicitHeight
         DeckButton {
+            objectName: key.objectName + "PlasticFace"
             anchors.centerIn: parent
             uiScale: key.keyScale
             width: key.width
@@ -290,14 +294,19 @@ Item {
                 GohuText {
                     visible: !key.wide
                     anchors.centerIn: parent
+                    anchors.horizontalCenterOffset: key.engravingCenterOffsetX
                     anchors.verticalCenterOffset: -1
+                    rotation: key.engravingRotation
                     text: key.label
                     color: root.material.recess
                     font.pixelSize: 29
                 },
                 GohuText {
+                    objectName: key.objectName + "PlasticInk"
                     visible: !key.wide
                     anchors.centerIn: parent
+                    anchors.horizontalCenterOffset: key.engravingCenterOffsetX
+                    rotation: key.engravingRotation
                     text: key.label
                     color: key.selected ? Colors.yellow : key.accentColor
                     opacity: key.available ? 0.94 : 0.68
@@ -425,19 +434,17 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: root.compactLayout ? 3 : 5
-                    BackDaggerButton {
+                    // The same molded key as Forward, with canonical dagger
+                    // ink engraved on the plastic instead of a glass overlay.
+                    HardwareKey {
                         objectName: "shelfBack"
-                        implicitWidth: Math.ceil(84 * root.hardwareScale)
-                        implicitHeight: Math.ceil(62 * root.hardwareScale)
-                        Layout.preferredWidth: implicitWidth
-                        Layout.minimumWidth: implicitWidth
-                        Layout.maximumWidth: implicitWidth
-                        Layout.preferredHeight: implicitHeight
-                        Layout.minimumHeight: implicitHeight
-                        Layout.maximumHeight: implicitHeight
-                        Accessible.name: "Back to previous location"
+                        label: DaggerGlyph.cross
+                        engravingRotation: 90
+                        engravingCenterOffsetX: 3
+                        accentColor: Colors.red
+                        accessibleLabel: "Back to previous location"
                         available: root.historyIndex > 0 && root.canNavigate(root.history[root.historyIndex-1])
-                        onBackRequested: root.go(root.history[root.historyIndex-1],-1)
+                        onTriggered: root.go(root.history[root.historyIndex-1],-1)
                     }
                     HardwareKey { label: "→"; accentColor: Colors.green; accessibleLabel: "Forward to next location"
                         objectName: "shelfForward"

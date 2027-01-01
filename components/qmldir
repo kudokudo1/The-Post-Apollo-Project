@@ -220,3 +220,5 @@ MediaEjectButton 1.0 MediaEjectButton.qml
 
 MagickArtwork 1.0 MagickArtwork.qml
 singleton MagickSparkClock 1.0 MagickSparkClock.qml
+
+CancelButton 1.0 CancelButton.qml

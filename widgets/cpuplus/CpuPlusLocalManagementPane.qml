@@ -419,6 +419,7 @@ Item {
         objectName: "cpuplusRailLocalManagementPane"
         flickable: scroller
         geometryMode: "viewport"
+        gutterContent: content
         visible: scroller.visible && scrollable
     }
 }

@@ -316,6 +316,7 @@ Item {
             flickable: journeyViewport
             geometryMode: "viewport"
             mountingParent: upperSignIn
+            gutterContent: journeyBody
             visible: journeyViewport.visible && scrollable
         }
     }

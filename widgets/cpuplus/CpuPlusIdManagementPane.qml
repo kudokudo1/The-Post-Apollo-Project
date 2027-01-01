@@ -500,6 +500,7 @@ Item {
         objectName: "cpuplusRailIdManagementPane"
         flickable: scroller
         geometryMode: "viewport"
+        gutterContent: contentColumn
         visible: scroller.visible && scrollable
     }
 }

@@ -132,6 +132,7 @@ Item {
             rightInset: 6 // 21px gap, 10px track
             handleStyle: "bar"
             maximumBarHandleHeight: 42
+            gutterContent: locationBody
             visible: scrollable
         }
     }

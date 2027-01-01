@@ -64,5 +64,5 @@ Item{
             GohuText{visible:root.area==="profile";width:parent.width;text:"No default bindings. Arms only the named menu actions for exact observed pad controls and modes. Session closes on disarm, disconnect or pad removal. Unmapped controls retain normal application behavior.";color:Colors.white;font.pixelSize:10;wrapMode:Text.Wrap}
         }
     }
-    NeonScrollBar{id:bar;flickable:scroll;geometryHost:root;barAreaWidth:10}
+    NeonScrollBar{id:bar;flickable:scroll;geometryHost:root;barAreaWidth:10;gutterContent:body}
 }

@@ -201,6 +201,7 @@ Item {
         objectName: "cpuplusRailResourceDiagnosticsPane"
         flickable: scroll
         geometryMode: "viewport"
+        gutterContent: diagnostics
         visible: scroll.visible && scrollable && !root.informationOpen
     }
     Column {

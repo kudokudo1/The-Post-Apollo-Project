@@ -364,6 +364,7 @@ Item {
                     objectName: "cpuplusRailIdOrganizationLinksEditor"
                     flickable: orgScroll
                     geometryMode: "viewport"
+                    gutterContent: orgChoices
                     visible: orgScroll.visible && scrollable
                 }
             }

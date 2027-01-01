@@ -253,6 +253,7 @@ Item {
                     objectName: "cpuplusRailIdAccountEditor"
                     flickable: serviceScroll
                     geometryMode: "viewport"
+                    gutterContent: serviceColumn
                     visible: serviceScroll.visible && scrollable
                 }
             }

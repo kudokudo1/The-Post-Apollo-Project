@@ -244,7 +244,9 @@ Item {
                 flickable: matchesScroll
                 mountingParent: matchesViewport
                 geometryHost: matchesViewport
-                rightInset: 7 // centered in the match card's 24px gap
+                rightInset: 7 // fallback; use actual card boundary below
+                gutterContent: matchesBody
+                gutterContentInset: 24
                 handleStyle: "bar"
                 maximumBarHandleHeight: 42
                 visible: searchPanel.compactPinned && scrollable

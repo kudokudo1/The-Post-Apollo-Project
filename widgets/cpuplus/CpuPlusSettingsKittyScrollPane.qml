@@ -303,6 +303,7 @@ Item {
     }
     NeonScrollBar {
         flickable: scroll
+        gutterContent: content
         visible: kittyPane.panelVisible
                  && !ZellijScrollSettings.active && scrollable
     }

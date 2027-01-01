@@ -99,6 +99,10 @@ ShellRoot {
                     || (root.checkedCompactFilters && devicesPane.width !== 365)) {
                 root.fail("FILTER_FOOTER_LAYOUT"); return;
             }
+            const rail=root.findNamed(devicesPane,"cpuPlusMouseSettingsRail");
+            if (!rail || !rail.centeredGutter || Math.abs((rail.x-rail.gutterInnerEdge)-(rail.gutterOuterEdge-rail.x-rail.width))>.6 || rail.x<rail.gutterInnerEdge-.1 || rail.x+rail.width>rail.gutterOuterEdge+.1) {
+                root.fail("MOUSE_RAIL_GUTTER_NOT_CENTERED");return;
+            }
             if (!root.checkedCompactFilters) {
                 if (!cursor.activeFocusOnTab || !middle.activeFocusOnTab || !kitty.activeFocusOnTab
                         || cursor.width < 50 || middle.width < 50 || kitty.width < 50) {

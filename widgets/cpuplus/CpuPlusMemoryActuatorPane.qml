@@ -1510,6 +1510,7 @@ Item {
             geometryMode: "viewport"
             railColor: Colors.red
             handleColor: Colors.magenta
+            gutterContent: infoContents
             visible: memoryInfoScroll.visible && scrollable
         }
     }
@@ -1682,6 +1683,7 @@ Item {
         objectName: "cpuplusMemoryScrollRail"
         flickable: scroll
         geometryMode: "viewport"
+        gutterContent: body
         visible: root.visible && scroll.visible && scrollable && scroll.interactive && !root.scanDiagnosticsOpen
     }
     Rectangle {

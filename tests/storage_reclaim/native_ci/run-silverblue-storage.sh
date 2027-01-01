@@ -6,6 +6,12 @@ set -Eeuo pipefail
   { echo "STORAGE_VM_BLOCKED // DISPOSABLE_GITHUB_ACTOR_REQUIRED"; exit 78; }
 [[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]] ||
   { echo "STORAGE_VM_BLOCKED // KVM_UNAVAILABLE"; exit 78; }
+profile="${POST_APOLLO_STORAGE_VM_PROFILE:-near-allocated}"
+case "$profile" in
+  near-allocated) second_serial=PASTORCI-NEAR-v1; guest_timeout=1200 ;;
+  high-metadata) second_serial=PASTORCI-META-v1; guest_timeout=2000 ;;
+  *) echo "STORAGE_VM_BLOCKED // UNKNOWN_DISPOSABLE_PROFILE"; exit 78 ;;
+esac
 [[ $# == 2 ]] || { echo "STORAGE_VM_BLOCKED // RPM_AND_EVIDENCE_DIRECTORIES_REQUIRED"; exit 78; }
 rpm_dir="$(cd "$1" && pwd)"
 evidence="$(cd "$2" && pwd)"
@@ -74,6 +80,7 @@ for file in post-apollo-storage-reclaim-unsigned.rpm storage-reclaim-rpm.sha256;
   install -m 0644 "$rpm_dir/$file" "$tmp/seed/$file"
 done
 payload="$(base64 -w0 "$repo/tests/storage_reclaim/native_ci/guest-storage-cycle.sh")"
+metadata_payload="$(base64 -w0 "$repo/tests/storage_reclaim/native_ci/metadata-pressure.py")"
 cat >"$tmp/seed/ks.cfg" <<EOF
 cmdline
 lang en_US.UTF-8
@@ -95,11 +102,17 @@ ostreesetup --osname=fedora --remote=fedora --url=file:///ostree/repo --ref=fedo
 install -d -m 0755 /usr/local/libexec /etc/systemd/system /var/lib
 printf '%s\n' DISPOSABLE_POSTAPOLLO_STORAGE_V1 > /etc/postapollo-storage-ci-only
 chmod 0600 /etc/postapollo-storage-ci-only
+printf '%s\n' "$profile" > /etc/postapollo-storage-ci-profile
+chmod 0600 /etc/postapollo-storage-ci-profile
 echo initial > /var/lib/postapollo-storage-ci-stage
 base64 -d >/usr/local/libexec/pa-storage-guest-cycle.sh <<'GUEST'
 $payload
 GUEST
 chmod 0700 /usr/local/libexec/pa-storage-guest-cycle.sh
+base64 -d >/usr/local/libexec/pa-storage-metadata-pressure.py <<'META_GUEST'
+$metadata_payload
+META_GUEST
+chmod 0700 /usr/local/libexec/pa-storage-metadata-pressure.py
 cat >/etc/systemd/system/pa-storage-boot-witness.service <<'BOOT_WITNESS'
 [Unit]
 Description=Disposable CPU++ Storage early boot witness
@@ -124,7 +137,7 @@ ExecStartPre=/usr/bin/bash -c 'echo "STORAGE_VM_ENTRY // qualification service s
 ExecStart=/usr/bin/bash /usr/local/libexec/pa-storage-guest-cycle.sh
 StandardOutput=journal+console
 StandardError=journal+console
-TimeoutStartSec=1200
+TimeoutStartSec=$guest_timeout
 [Install]
 WantedBy=multi-user.target
 UNIT
@@ -180,7 +193,7 @@ run_phase() {
     extra=(-drive "if=none,id=storagefixture,file=$tmp/fresh-storage.qcow2,format=qcow2"
       -device virtio-blk-pci,drive=storagefixture,serial=PASTORCI-DATA-v1
       -drive "if=none,id=nearfixture,file=$tmp/near-storage.qcow2,format=qcow2"
-      -device virtio-blk-pci,drive=nearfixture,serial=PASTORCI-NEAR-v1)
+      -device "virtio-blk-pci,drive=nearfixture,serial=$second_serial")
   fi
   echo "STORAGE_VM_HOST_STAGE // $phase explicit_boot_disk=1 dedicated_data_disk=$attach_data"
   qemu-system-x86_64 -machine accel=kvm -m 4096 -smp 3 -display none -monitor none \
@@ -246,7 +259,11 @@ run_phase() {
   grep -a 'STORAGE_VM_' "$qualification"
 }
 run_phase initial REAL_PENDING_ATOMIC_LOCAL_RPM 650 0
-run_phase installed READ_ONLY_AND_UNMOUNTED_TARGET_REFUSED 700 1
+if [[ "$profile" == high-metadata ]]; then
+  run_phase installed HIGH_METADATA_RETIREMENT_STAGE_REACHED 1100 1
+else
+  run_phase installed READ_ONLY_AND_UNMOUNTED_TARGET_REFUSED 700 1
+fi
 run_phase rollback REAL_ATOMIC_ROLLBACK_REMOVED_PACKAGE_AND_POLICY 300 0
 for proof in \
   'REAL_PENDING_ATOMIC_LOCAL_RPM' \
@@ -266,8 +283,55 @@ if ! grep -aFq 'STORAGE_VM_PASS // REAL_POPULATED_EMPTY_ONLY_POSITIVE_CAPACITY' 
   echo "STORAGE_VM_BLOCKED // NO_POSITIVE_POPULATED_RECLAIM_PROOF; ROLLBACK_RECEIPT_PRESERVED"
   exit 78
 fi
+if [[ "$profile" == high-metadata ]]; then
+  if ! grep -aFq 'STORAGE_VM_PASS // FRESH_PREFIX_RETAINED_EXACT_EXTENTS_AND_GROW' "$evidence/installed-qualification.log" ||
+     ! grep -aFq 'STORAGE_VM_HIGH_METADATA_WITNESS //' "$evidence/installed-qualification.log" ||
+     ! grep -aFq 'STORAGE_VM_PASS // REAL_HIGH_METADATA_EMPTY_ONLY_POSITIVE_CAPACITY' "$evidence/installed-qualification.log" ||
+     ! grep -aFq 'STORAGE_VM_PASS // HIGH_METADATA_RETAINED_CHECKSUMS_VERIFIED' "$evidence/installed-qualification.log" ||
+     ! grep -aFq 'STORAGE_VM_HIGH_METADATA_CORPUS_VERIFIED //' "$evidence/installed-qualification.log"; then
+    echo "STORAGE_VM_BLOCKED // NO_STRICT_HIGH_METADATA_RECLAIM_PROOF; ROLLBACK_RECEIPT_PRESERVED"
+    exit 78
+  fi
+  # The host independently binds the complete real witness to the same
+  # FSID/mount, retained corpus digest, and exact positive physical delta.
+  if ! python3 - "$evidence/installed-qualification.log" <<'HIGH_RESULT'
+import json,sys
+M=1048576
+with open(sys.argv[1],encoding="utf-8",errors="replace") as stream:
+    lines=stream.read().splitlines()
+def rows(prefix):
+    return [json.loads(line[len(prefix):]) for line in lines if line.startswith(prefix)]
+def one(prefix):
+    found=rows(prefix)
+    assert len(found)==1,(prefix,len(found))
+    return found[0]
+w=one("STORAGE_VM_HIGH_METADATA_WITNESS // ")
+r=one("STORAGE_VM_RECEIPT // high-metadata ")
+c=one("STORAGE_VM_HIGH_METADATA_CORPUS // ")
+checks=rows("STORAGE_VM_HIGH_METADATA_CORPUS_VERIFIED // ")
+assert len(checks)==2 and [x["stage"] for x in checks]==["before","after"]
+before,after=checks
+h=r["helper"];m=r["classBefore"]["metadata"];d=r["classBefore"]["data"]
+assert all((x["fsid"],x["mountId"])==(h["fsid"],h["mountId"]) for x in (w,c,before,after))
+assert c["attributes"]>0 and all(x["attributes"]==c["attributes"] and x["sha256"]==c["sha256"] for x in checks)
+assert w["metadataUsed"]==m["bytes_used"] and w["metadataTotal"]==m["total_bytes"]>0
+assert 10*w["metadataUsed"]>=9*w["metadataTotal"]
+assert w["dataUsed"]==d["bytes_used"]>0 and w["dataTotal"]==d["total_bytes"]
+assert w["dataTotal"]-w["dataUsed"]>=1024*M
+assert 0<=before["physicalUnallocated"]==w["physicalUnallocated"]==r["independentBefore"]==h["beforeBytes"]<=M
+assert after["physicalUnallocated"]==r["independentAfter"]==h["afterBytes"] and h["afterBytes"]>h["beforeBytes"]
+assert w["deviceSize"]==before["deviceSize"]==after["deviceSize"]==r["fixtureDeviceBytes"]
+assert h["deltaBytes"]==h["afterBytes"]-h["beforeBytes"] and h["completedGroups"]>0 and h["capacityOutcome"]=="gained"
+print("STORAGE_VM_HOST_HIGH_METADATA_RECEIPT // "+json.dumps({"physicalBefore":h["beforeBytes"],"physicalAfter":h["afterBytes"],"metadataUsed":w["metadataUsed"],"metadataTotal":w["metadataTotal"],"retainedAttributes":c["attributes"],"sha256":c["sha256"],"fsid":h["fsid"],"mountId":h["mountId"]},sort_keys=True))
+HIGH_RESULT
+  then
+    echo "STORAGE_VM_BLOCKED // HIGH_METADATA_HOST_RECEIPT_MISMATCH; ROLLBACK_RECEIPT_PRESERVED"
+    exit 78
+  fi
+else
 if ! grep -aFq 'STORAGE_VM_PASS // FRESH_PREFIX_RETAINED_EXACT_EXTENTS_AND_GROW' "$evidence/installed-qualification.log" || ! grep -aFq 'STORAGE_VM_PASS // REAL_NEAR_ALLOCATED_EMPTY_ONLY_POSITIVE_CAPACITY' "$evidence/installed-qualification.log" || ! grep -aFq 'STORAGE_VM_PASS // NEAR_ALLOCATED_RETAINED_CHECKSUMS_VERIFIED' "$evidence/installed-qualification.log"; then
   echo "STORAGE_VM_BLOCKED // NO_POSITIVE_NEAR_ALLOCATED_RECLAIM_PROOF; ROLLBACK_RECEIPT_PRESERVED"
   exit 78
+fi
 fi
 echo "STORAGE_VM_COMPLETE // UNSIGNED_DISPOSABLE_PACKAGE_ONLY; PRODUCTION_SIGNING_AND_DEPLOYMENT_NOT_TESTED"

@@ -1,0 +1,24 @@
+# PHONE // Authenticated independent current-head wire groundwork
+
+First read-only host-private wire operation for the future independent Connections custodian, following [the existing local-to-independent migration](connections-c3e-local-development-to-independent-custodian-migration.md) and [the PHONE owner contract](../MODEL/contracts/social-phone-universal-send-owner-v1.md). Not a new authority, grant store, daemon, installer or provider send operation. Social and Notifications retain separate scopes; production HOLD.
+
+## Exact mechanism
+
+The future custodian and installed gateway must already hold their independently enrolled public root fingerprint and expected Phone enrollment identity. The code accepts that configuration explicitly; a peer packet cannot choose the root, profile, route, release, scope, epoch or revocation generation. A root-signed existing C5 enrollment record binds four distinct role keys and minimum history sequence. This change extracts the unchanged existing C5 canonical encoding, signature domain and enrollment schema into a shared module. Existing exact-original C5 review remains unchanged and deny-only.
+
+1. The requesting host signs a fresh nonce, exact consumer, history epoch, expected prior head and sequence, minimum sequence, revocation generation, enrollment identity and bounded issue/expiry with the enrolled requester key. The private sign callback receives domain-separated canonical bytes, not operation authorization. No recipient, body, contact, credential or phone number is in this read-only query.
+2. The custodian-side parser admits only exact canonical authenticated queries using its independently configured enrollment. It cannot issue a challenge or mutate storage. The future real owner obtains its current head and signs the canonical receipt with its distinct enrolled current-history key.
+3. The client verifies the signature, original query digest, random nonce, exact scope, enrollment, epoch, revocation generation, bound time window and previously observed history floor. Lower sequence, equal-sequence fork, same-head advance, wrong key or cross-scope are rejected. Even an authentic advanced sequence is HOLD until independent history continuity is proven.
+4. A query object retires on its first response/transport attempt, successful or otherwise. No automatic retry or fallback exists. The anonymous bounded local SOCK_SEQPACKET adapter exercises exact canonical messages; closes any unexpected received descriptors before all EOF/truncation/shape refusal paths, including zero-length packets. It is not the cross-machine transport.
+5. All result paths remain productionAuthority:false, canSend:false. A configured fingerprint alone cannot prove actual independently administered custody, signed installed release, active human approval, or fresh authoritative history; those are still explicit owner gates. A signed response does not mean permission or a settled original message.
+
+## Actual test
+
+A spawned independent interpreter generates the current-history test key; the requester test holds its own key and signs an enrollment under disposable fixture root. The separate subprocess receives only its public enrollment pins and exact request, verifies it, and sends a signed response via a genuine Unix packet. No real phone, provider, credential, host socket, remote account or live authority is used. Tests also exercise wrong signer, death/EOF, one-attempt retirement, stale and forked responses, role alias, scope/generation/expiry/admission mismatches, malformed framing and genuine imported FD cleanup. Existing C5 preparation workflow reruns its original tests and the new native split-process test.
+
+## Next authorized development (no activation)
+
+- Specify and independently review the C3e custodian actual authenticated cross-host transport and authority-owned history continuity, fresh issuance, revocation, signed durable spend and original-operation outcome lookup. A test-only SQLite database cannot become the authority by configuration.
+- Operator chooses independent administrator/machine, verifies the initial root and distinct role pins out of band, agrees independent key/history/backup/recovery custody and signed release. A writable NAS share cannot qualify; a separately administered second PC is a candidate.
+- C4b verifies exact installed gateway, native process/seat and approved provider/handset binding; C5 presents authenticated exact human approval and binds the spend/reservation to the actual original. Connect the existing BlueFerry reply port only after these separately verified admissions.
+- Actual package installation, phone enrollment and first live send remain separate operator approvals. No UI toggle is added while closed.

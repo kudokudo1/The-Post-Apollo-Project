@@ -159,6 +159,40 @@ Rectangle {
         }
     }
 
+    // Optional 0.3.2 dependency patch exposes real watcher registration
+    // identity. Generic Chromium Id is only a cheap candidate filter,
+    // never authority to focus an application. One bounded click owner;
+    // no process per icon and no additional polling.
+    property var focusIntent: null
+    function tryVerifiedChatGptFocus(delegate) {
+        const item=delegate.modelData;
+        if (!item || item.id !== "chrome_status_icon_1" ||
+            typeof item.registrationAddress !== "string" ||
+            typeof item.registrationService !== "string" ||
+            typeof item.registrationObjectPath !== "string" ||
+            !item.registrationService.startsWith(":")) return false;
+        if (focusIntent !== null) return true;
+        focusIntent={delegate:delegate,item:item,address:item.registrationAddress};
+        trayFocus.command=["/usr/bin/python3",Quickshell.shellPath("scripts/tray/chatgpt_focus.py"),
+            item.registrationAddress,item.registrationService,item.registrationObjectPath];
+        trayFocus.running=true;
+        return true;
+    }
+    Process {
+        id:trayFocus
+        running:false
+        onExited:function(code,status) {
+            const intent=trayDock.focusIntent;
+            trayDock.focusIntent=null;
+            // Exit 10 proves no focus was dispatched. A lost/unknown
+            // after-send receipt never triggers a second activation.
+            if (code===10 && intent && intent.delegate && intent.item &&
+                intent.delegate.modelData===intent.item &&
+                intent.item.registrationAddress===intent.address)
+                intent.item.activate();
+        }
+    }
+
     // Exact application identity, never a substring match on a random tray
     // tooltip. Other applications retain their own native tray activation.
     function isDiscordTrayItem(item) {
@@ -490,7 +524,7 @@ Rectangle {
                                     trayNativeMenu.open();
                             } else if (trayDock.isDiscordTrayItem(trayButton.modelData)) {
                                 trayDock.openDiscordFromTray();
-                            } else {
+                            } else if (!trayDock.tryVerifiedChatGptFocus(trayButton)) {
                                 trayButton.modelData.activate();
                             }
                         }

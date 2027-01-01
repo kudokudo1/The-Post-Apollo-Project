@@ -337,12 +337,17 @@ assert "bottom: placement.custom?Math.max(0,trashLauncher.usableHeight-trashLaun
 assert "bottom: placement.custom?Math.max(0,(screen?.height??290)-implicitHeight-placement.top):10" in power
 
 # Preserve exact Discord bridge, native activation and item repeater.
-# The ONE new Sway process is strictly a read-only get_tree snapshot,
+# The periodic Sway reader is strictly a read-only get_tree snapshot,
 # driven by Quickshell's built-in event subscriber rather than polling.
 assert "model: SystemTray.items" in tray
 assert "SocialTrayBridge.requestDiscordActivation();" in tray
 assert "trayButton.modelData.activate();" in tray
-assert tray.count("Process {") == 1
+# One event-driven read-only tree collector and one explicit click-only
+# verified identity owner; do not add any polling or eager processes.
+assert tray.count("Process {") == 2
+assert tray.count("trayFocus.running=true") == 1
+assert "id:trayFocus\n        running:false" in tray
+assert "trayDock.tryVerifiedChatGptFocus(trayButton)" in tray
 assert 'command: ["swaymsg", "-t", "get_tree", "-r"]' in tray
 assert 'subscriptions: ["window", "workspace", "output"]' in tray
 assert "desktopWindowRefresh.restart()" in tray

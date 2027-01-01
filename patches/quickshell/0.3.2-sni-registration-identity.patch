@@ -1,0 +1,51 @@
+diff --git a/src/services/status_notifier/item.cpp b/src/services/status_notifier/item.cpp
+index 67bde01..27ea825 100644
+--- a/src/services/status_notifier/item.cpp
++++ b/src/services/status_notifier/item.cpp
+@@ -132,6 +132,9 @@ StatusNotifierItem::StatusNotifierItem(const QString& address, QObject* parent)
+ 	this->properties.updateAllViaGetAll();
+ }
+ 
++QString StatusNotifierItem::registrationService() const { return this->item->service(); }
++QString StatusNotifierItem::registrationObjectPath() const { return this->item->path(); }
++
+ bool StatusNotifierItem::isValid() const { return this->item->isValid(); }
+ bool StatusNotifierItem::isReady() const { return this->mReady; }
+ 
+diff --git a/src/services/status_notifier/item.hpp b/src/services/status_notifier/item.hpp
+index bd8fe8c..78d281d 100644
+--- a/src/services/status_notifier/item.hpp
++++ b/src/services/status_notifier/item.hpp
+@@ -101,6 +101,13 @@ class StatusNotifierItem: public QObject {
+ 	Q_OBJECT;
+ 
+ 	// clang-format off
++	/// Exact address supplied by the StatusNotifier watcher for this object.
++	/// This is not the application-controlled Id property.
++	Q_PROPERTY(QString registrationAddress READ registrationAddress CONSTANT);
++	/// Service and path of the actual D-Bus proxy. A well-known service name
++	/// is not a unique owner; consumers must resolve and verify its owner.
++	Q_PROPERTY(QString registrationService READ registrationService CONSTANT);
++	Q_PROPERTY(QString registrationObjectPath READ registrationObjectPath CONSTANT);
+ 	/// A name unique to the application, such as its name.
+ 	Q_PROPERTY(QString id READ default NOTIFY idChanged BINDABLE bindableId);
+ 	/// Text that describes the application.
+@@ -135,6 +142,9 @@ public:
+ 	/// Display a platform menu at the given location relative to the parent window.
+ 	Q_INVOKABLE void display(QObject* parentWindow, qint32 relativeX, qint32 relativeY);
+ 
++	[[nodiscard]] QString registrationAddress() const { return this->watcherId; }
++	[[nodiscard]] QString registrationService() const;
++	[[nodiscard]] QString registrationObjectPath() const;
+ 	[[nodiscard]] bool isValid() const;
+ 	[[nodiscard]] bool isReady() const;
+ 	[[nodiscard]] QBindable<QString> bindableIcon() const { return &this->bIcon; }
+@@ -179,7 +189,7 @@ private:
+ 
+ 	dbus::dbusmenu::DBusMenuHandle mMenuHandle {this};
+ 
+-	QString watcherId;
++	const QString watcherId;
+ 
+ 	// clang-format off
+ 	Q_OBJECT_BINDABLE_PROPERTY(StatusNotifierItem, QString, bId, &StatusNotifierItem::idChanged);

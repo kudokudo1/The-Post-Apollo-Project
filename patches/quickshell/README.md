@@ -1,0 +1,9 @@
+# Optional Quickshell tray registration identity
+
+Target: exact upstream v0.3.2, commit `4f508be500dea6e5732cc3d50382a0048b17e7b1` (the operator's current Fedora COPR package is 0.3.2-1.fc44). The patch applies to Quickshell itself; Post Apollo does not replace or install the dependency automatically.
+
+- The native StatusNotifierItem owner exposes its immutable watcher registration address and its actual D-Bus proxy service/path. Application-supplied Id/title/icon are not identity.
+- A stock Quickshell build lacks these properties, so ordinary tray activation remains unchanged. With a qualified patched build, only an explicit click on the observed generic Chromium candidate attempts the local helper; a unique bus service and current watcher registration must be verified. The helper admits only the installed executable `/usr/lib/chatgpt/ChatGPT`, same user, stable process birth, same Sway socket, and exactly one visible mapped XWayland Chatgpt window with that PID; it rechecks the snapshot/identity immediately before focusing by exact con ID. Hidden/unmapped, ambiguous, unknown executable or replaceable names retain native Activate. An unknown after-send outcome is not retried.
+- No extra polling, process launch for the app, external network, D-Bus activation probe, process management, application-content access, persistent credentials or changes to app internals. The workaround avoids activation of an already mapped window; it does not repair an unresponsive app renderer.
+
+Review the native qualification workflow before considering a separately authorized compatible package rebuild. Quickshell uses Qt private APIs; build against the exact installed Qt release, retain normal COPR feature set for production, and don't substitute the intentionally minimal CI build as a desktop package. No live installation or restart is performed by this repository or the witness. The review patch is not an upstream submission.

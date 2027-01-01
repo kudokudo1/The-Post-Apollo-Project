@@ -35,7 +35,7 @@ const context = {
     Qt: { LeftButton: 1, RightButton: 2 },
     trayButton: { modelData: {} },
     trayDock: {
-        isDiscordTrayItem: () => false, isLutrisTrayItem,
+        isDiscordTrayItem: () => false, isLutrisTrayItem, tryVerifiedChatGptFocus:()=>false,
         openDiscordFromTray: () => {}, openZoomFromTray: () => false
     },
     trayNativeMenu: { open: () => {} },
@@ -54,6 +54,7 @@ function click(button, settings) {
     context.trayDock.openDiscordFromTray = () => discord++;
     context.trayDock.openZoomFromTray = () => { if(!settings.zoom) return false; zoom++; return true; };
     context.trayNativeMenu.open = () => opens++;
+    context.trayDock.tryVerifiedChatGptFocus=()=>!!settings.verifiedFocus;
     clicked({button});
     return {opens, activates, discord, zoom};
 }
@@ -80,6 +81,30 @@ assert.deepEqual(click(1, {id:"another-app",hasMenu:true,menu:{}}),
     "another application's left-click activation is not replaced");
 assert.deepEqual(click(2, {hasMenu:true,menu:{},discord:true}),
     {opens:1,activates:0,discord:0,zoom:0}, "right-click Discord remains native");
+
+// The optional native identity route never runs for right clicks.
+assert.deepEqual(click(1,{id:"chrome_status_icon_1",verifiedFocus:true}),{opens:0,activates:0,discord:0,zoom:0});
+assert.deepEqual(click(2,{id:"chrome_status_icon_1",verifiedFocus:true,hasMenu:true,menu:{}}),{opens:1,activates:0,discord:0,zoom:0});
+// Exercise the exact delegate's admission and exit JavaScript, rather than
+// granting authority from generic app-provided Id in the fixture.
+const routeBody=source.split("function tryVerifiedChatGptFocus(delegate) {",2)[1].split("\n    }\n    Process",1)[0];
+const routeCtx={trayButton:{modelData:null},focusIntent:null,trayFocus:{running:false},Quickshell:{shellPath:x=>x}};
+routeCtx.trayDock={};
+Object.defineProperty(routeCtx.trayDock,"focusIntent",{get:()=>routeCtx.focusIntent,set:v=>routeCtx.focusIntent=v});
+const routeNative=vm.runInNewContext("(function(delegate){"+routeBody+"\n})",routeCtx);
+const replyBody=source.split("onExited:function(code,status) {",2)[1].split("\n        }",1)[0];
+const reply=vm.runInNewContext("(function(code,status){"+replyBody+"\n})",routeCtx);
+routeCtx.trayButton.modelData={id:"chrome_status_icon_1"};
+assert.equal(routeNative(routeCtx.trayButton),false,"stock Quickshell unchanged");
+let activated=0;
+let exact={id:"chrome_status_icon_1",registrationAddress:":1.4/StatusNotifierItem",registrationService:":1.4",registrationObjectPath:"/StatusNotifierItem",activate:()=>activated++};
+routeCtx.trayButton.modelData=exact;
+assert.equal(routeNative(routeCtx.trayButton),true);assert.equal(routeNative(routeCtx.trayButton),true,"one pending intent");
+assert.equal(routeCtx.trayFocus.command[2],exact.registrationAddress);
+reply(0,0); assert.equal(activated,0);
+assert.equal(routeNative(routeCtx.trayButton),true); reply(10,0);assert.equal(activated,1);
+assert.equal(routeNative(routeCtx.trayButton),true);reply(11,0);assert.equal(activated,1);
+assert.equal(routeNative(routeCtx.trayButton),true);routeCtx.trayButton.modelData={...exact};reply(10,0);assert.equal(activated,1,"stale delegate refusal");
 
 // Exact bridge predicate stays independently tested against the actual QML.
 const zoomBody = source.split("function openZoomFromTray(item) {",2)[1].split("\n    }\n\n    function openDiscordFromTray()",1)[0];

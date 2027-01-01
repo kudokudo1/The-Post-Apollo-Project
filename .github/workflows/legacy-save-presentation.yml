@@ -1,0 +1,34 @@
+name: Legacy Save command presentation native
+on:
+  pull_request:
+    paths:
+      - 'components/SaveActionContent.qml'
+      - 'widgets/AlarmManagerPane.qml'
+      - 'widgets/AngelPane.qml'
+      - 'widgets/MediaDeckTakeLabelEditor.qml'
+      - 'widgets/GitHubProjectsFieldEditor.qml'
+      - 'widgets/tasks/TaskDetailsPane.qml'
+      - 'widgets/tasks/TaskPlannerSchedulePane.qml'
+      - 'widgets/hub/ApolloHubNotesMini.qml'
+      - 'widgets/cpuplus/CpuPlusDiagnostic*.qml'
+      - 'widgets/cpuplus/CpuPlusLifecycleDumpPopup.qml'
+      - 'tests/components/test_legacy_save_native_qt.py'
+      - 'tests/fixtures/LegacySaveMediaNative.qml'
+      - '.github/workflows/legacy-save-presentation.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libegl1 libopengl0 libgl1 libxkbcommon0 libdbus-1-3
+          python -m pip install PySide6==6.10.1
+      - run: python -B tests/components/test_legacy_save_native_qt.py
+      - run: python -B tests/tasks/test_task_list_details_selectable_qt.py

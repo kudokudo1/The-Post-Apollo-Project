@@ -33,6 +33,7 @@ Item {
     // This owner is the one writer of deckOpen (including Escape close).
     // Reuse the dock's placement calculation for both mouse and Super+R.
     property var shelfMediaPortOwner: null
+    property var trashMediaPortOwner: null
     function setOutCredenzaDvd(request) { return deckPanel.setOutCredenzaDvd(request); }
     function toggleDeck() {
         if (!mediaRoot.deckOpen) {
@@ -774,6 +775,7 @@ Item {
         pxNativeDetachAvailable: true
         id: deckPanel
         shelfMediaPortOwner: mediaRoot.shelfMediaPortOwner
+        trashMediaPortOwner: mediaRoot.trashMediaPortOwner
         resizePreferencesEnabled: true
         dedicatedSetupOwner: dedicatedSetup
         weatherRadioStatus: mediaRoot.weatherRadioStatus

@@ -1216,6 +1216,7 @@ PanelWindow {
             id: sharedMediaDock
             Component.onCompleted: startupCoordinator.record("media")
         shelfMediaPortOwner: shelfWindow
+            trashMediaPortOwner: trashWindow
             wireRevealEnabled: true
             onWireRevealRequested: shellRoot.cordsVisible = !shellRoot.cordsVisible
             weatherRadioStatus: weatherStationWindow.weatherRadioStatus
@@ -2759,6 +2760,7 @@ PanelWindow {
         // Trash owns the visible Cleanup page. Camera remains sole owner of
         // the gallery, shared queue and validated file operations, with no
         // redirect, duplicate panel or duplicate deletion engine.
+        carrierMediaDeck: sharedMediaDock.systemMonitorDeck
         cameraCleanupController: cameraWindow
         cameraCleanupQueueCount: cameraWindow.batchPaths.length
         cameraCleanupBusy: cameraWindow.busy

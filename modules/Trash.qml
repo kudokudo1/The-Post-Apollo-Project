@@ -39,6 +39,57 @@ PanelWindow {
             screen: trashLauncher.screen
         };
     }
+    // Physical carrier intake is a separate session reference inventory.
+    // Neither admission nor return invokes GIO Trash, cleanup or Burn.
+    property var carrierMediaDeck: null
+    readonly property var carrierPort: {
+        const p=trashCarrierSlot.mouthCenter;
+        const shown=!!trashLauncher.screen && trashLauncher.visible && trashCarrierSlot.visible;
+        return {screen:trashLauncher.screen,visible:shown,aperture:shown?trashCarrierSlot.openingWidth:0,
+            point:shown?Qt.point(trashLauncher.margins.left+p.x,
+                trashLauncher.usableHeight-trashLauncher.margins.bottom-trashLauncher.height+p.y):Qt.point(-1,-1)};
+    }
+    function offerTopDisc(source,object,pose,release) {return carrierIntake.offerDisc(source,object,pose,release);}
+    function offerTopTape(source,object,release) {return carrierIntake.offerTape(source,object,release);}
+    function hasIntakePacket(packet) {return carrierIntake.owns(packet);}
+    function containsCarrierSpec(spec) {return carrierIntake.containsSpec(spec);}
+    function containsCarrierPath(path) {return carrierIntake.containsPath(path);}
+    TrashCarrierIntake {
+        id:carrierIntake
+        available:trashLauncher.menuOpen&&trashLauncher.activeMode==="trash"&&!trashLauncher.burnWarning
+        port:trashLauncher.carrierPort
+        mediaDeck:trashLauncher.carrierMediaDeck
+        verify:request=>carrierProof.start(request)
+    }
+    Process {
+        id:carrierProof
+        property var request:null
+        property bool exited:false
+        property bool streamed:false
+        property int exitCode:-1
+        property string reply:""
+        function start(exact) {
+            if (request || running || !exact?.spec) return false;
+            request=exact;exited=streamed=false;exitCode=-1;reply="";
+            const spec=exact.spec;
+            const tool=Quickshell.shellPath(spec.kind==="tape"?"scripts/media/credenza_media_source.py":"scripts/media/credenza_disc_source.py");
+            const args=spec.kind==="tape"?["tape-exact",spec.path,spec.identity]
+                :["disc-recheck",spec.path,spec.folder,spec.identity];
+            exec(["/usr/bin/python3","-B",tool,...args]);
+            return true;
+        }
+        stdout:StdioCollector {
+            onStreamFinished:{carrierProof.reply=text.length<=16000?text:"";carrierProof.streamed=true;carrierProof.finish();}
+        }
+        onExited:(code,status)=>{carrierProof.exitCode=status===0?code:-1;carrierProof.exited=true;carrierProof.finish();}
+        function finish(){
+            if(!exited||!streamed||!request)return;
+            const exact=request;request=null;exited=streamed=false;
+            let proof=null;try{if(exitCode===0)proof=JSON.parse(reply);}catch(_){}
+            carrierIntake.complete(exact,proof);
+        }
+    }
+
     property Item dockHost: null
     readonly property alias dockButtonItem: trashButton
     visible: !dockHost || menuOpen
@@ -1174,7 +1225,10 @@ PanelWindow {
         const networkRows=["all","records","network"].includes(trashViewFilter)&&networkLoaded
             ?networkVisibleRows.filter(row=>!needle||(String(row.name)+" "+String(row.type)+" NETWORK "+String(row.id)).toLowerCase().includes(needle))
                 .map(row=>({entryType:"network",name:row.name,originLabel:"NETWORK // "+row.type.toUpperCase()+" // "+row.trashState,record:row})):[];
-        return fileRows.concat(copyRows).concat(hospitalRows).concat(networkRows);
+        const carrierRows=trashShowsFiles?carrierIntake.entries.filter(packet=>!needle
+            || (packet.label+" "+packet.spec.path).toLowerCase().includes(needle))
+            .map(packet=>({entryType:"carrier",name:packet.label,originLabel:"SESSION INTAKE // ORIGINAL UNCHANGED",record:packet})):[];
+        return carrierRows.concat(fileRows).concat(copyRows).concat(hospitalRows).concat(networkRows);
     }
 
     readonly property var filteredItems: items.filter(function(item) {
@@ -1856,7 +1910,9 @@ PanelWindow {
         parent: trashMenu
         width: 28
         height: width * 8 / 34
-        x: (trashMenu.width - width) / 2
+        // Reserve the same right-hand connector lane as Credenza so the
+        // left physical mouth fits full discs in the compact chassis.
+        x: trashMenu.width - width - 14
         y: -height + 0.15
         z: 12
         visible: trashLauncher.menuOpen
@@ -1865,6 +1921,21 @@ PanelWindow {
         sourceSize: Qt.size(56, 14)
         Accessible.role: Accessible.Graphic
         Accessible.name: "Trash USB-C receptacle (visual only)"
+    }
+
+    MediaDeckOpticalSourceCartridge {
+        id:trashCarrierSlot
+        objectName:"trashCarrierTopSlot"
+        parent:trashLauncher.contentItem
+        outwardUp:true
+        x:trashMenu.x+14
+        y:trashMenu.y-height+2
+        width:Math.max(0,Math.min(258,trashUsbC.x-26))
+        visible:trashLauncher.menuOpen&&trashLauncher.activeMode==="trash"&&width>=38
+        preview:!!carrierIntake.preview||carrierIntake.pending?.mode==="admit"
+        z:2
+        Accessible.role:Accessible.Graphic
+        Accessible.name:"Trash carrier intake; drop exact local carrier, original file unchanged"
     }
 
     WindowPanelFrame {
@@ -2044,7 +2115,7 @@ PanelWindow {
                 visible: trashLauncher.activeMode === "trash"
                 width: parent.width
                 height: 33
-                placeholderText: "SEARCH TRASH // FILES, COPIES, HOSPITAL, NETWORK"
+                placeholderText: "SEARCH TRASH // FILES, CARRIERS, COPIES, HOSPITAL, NETWORK"
                 color: Colors.white
                 font.pixelSize: 11
                 placeholderTextColor: Colors.cyan
@@ -2113,11 +2184,21 @@ PanelWindow {
                 text:networkBin.busy?"NETWORK TRASH // WORKING":(trashLauncher.networkOutcome||"NETWORK TRASH // SOURCE OWNER")+(networkBin.trashMissingCount?" // MISSING "+networkBin.trashMissingCount:"")
                 color:networkBin.outcomeUnknown?Colors.red:Colors.cyan;font.pixelSize:9;elide:Text.ElideMiddle
             }
+            GohuText {
+                id:carrierIntakeStatus
+                objectName:"trashCarrierIntakeStatus"
+                width:parent.width;height:visible?20:0
+                visible:trashLauncher.activeMode==="trash"
+                text:"CARRIER INTAKE // SESSION "+carrierIntake.entries.length+" / "+carrierIntake.capacity
+                    +(carrierIntake.notice?" // "+carrierIntake.notice:"")
+                color:carrierIntake.pending||carrierIntake.full?Colors.orange:Colors.cyan
+                font.pixelSize:9;elide:Text.ElideRight
+            }
             Item {
                 id: trashListBox
                 visible: trashLauncher.activeMode === "trash"
                 width: parent.width
-                height: Math.max(90, trashBody.height - 262
+                height: Math.max(90, trashBody.height - 262 - (carrierIntakeStatus.visible?26:0)
                                  - (trashLauncher.confirmMode === "item" ? 46 : 0)
                                  - (trashLauncher.hospitalSelectedRoomId
                                     || hospitalBin.lastError || hospitalRestore.unresolvedOutcome ? 20 : 0)
@@ -2158,7 +2239,8 @@ PanelWindow {
                                 text: (trashEntry.modelData.entryType === "hospital"
                                        ? "[HOSPITAL] "
                                        : trashEntry.modelData.entryType === "record"
-                                       ? "[COPY] " : trashEntry.modelData.entryType==="network"?"[NETWORK] ":"[FILE] ")
+                                       ? "[COPY] " : trashEntry.modelData.entryType==="network"?"[NETWORK] "
+                                       : trashEntry.modelData.entryType==="carrier"?"[CARRIER] ":"[FILE] ")
                                       + String(trashEntry.modelData.name || "UNNAMED")
                                 color: Colors.white
                                 font.pixelSize: 11
@@ -2183,6 +2265,22 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 5
 
+                            ActionButton {
+                                objectName:"trashCarrierReturn"
+                                width:68;height:31;visible:trashEntry.modelData.entryType==="carrier"
+                                label:"RETURN";labelPixelSize:9;accentColor:Colors.green
+                                available:carrierIntake.available&&!carrierIntake.pending
+                                Accessible.name:"Return carrier to its verified original source"
+                                onLeftClicked:carrierIntake.requestReturn(trashEntry.modelData.record)
+                            }
+                            ActionButton {
+                                objectName:"trashCarrierEject"
+                                width:55;height:31;visible:trashEntry.modelData.entryType==="carrier"
+                                label:"EJECT";labelPixelSize:9;accentColor:Colors.cyan
+                                available:carrierIntake.available&&!carrierIntake.pending
+                                Accessible.name:"Eject the exact staged carrier"
+                                onLeftClicked:carrierIntake.eject(trashEntry.modelData.record)
+                            }
                             ActionButton{
                                 objectName:"trashNetworkRestore_"+String(trashEntry.modelData.record?.id??"")
                                 width:68;height:31;visible:trashEntry.modelData.entryType==="network"

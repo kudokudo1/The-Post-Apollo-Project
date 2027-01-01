@@ -139,6 +139,7 @@ Item {
 
     ListView {
         id: localInventory
+        objectName: "taskSyncInventoryViewport"
         anchors.top: statusHeader.bottom
         anchors.topMargin: 8
         anchors.left: parent.left
@@ -160,7 +161,7 @@ Item {
                 id: localInventoryGlowSlotContent
                 readonly property var modelData: localInventoryGlowSlot.modelData
                 x: 12
-                width: Math.max(0, localInventory.width - 24)
+                width: Math.max(0, localInventory.width - 24 - syncRail.reservedExtent)
                 height: 42
     
                 readonly property bool isProject:
@@ -186,6 +187,15 @@ Item {
                 }
             }
         }
+    }
+
+    NeonScrollBar {
+        id:syncRail
+        objectName:"taskSyncInventoryRail"
+        flickable:localInventory;geometryMode:"viewport";edgeInset:2;rightInset:14
+        accountForContentOrigin:true
+        visible:localInventory.visible&&scrollable
+        protectHandleDragFromAncestor:true
     }
 
     TaskGlowText {

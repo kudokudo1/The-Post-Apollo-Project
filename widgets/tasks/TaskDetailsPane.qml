@@ -283,6 +283,7 @@ SectionFrame {
             border.color: descriptionInput.activeFocus ? Colors.magenta : Colors.cyan
             Flickable {
                 id: descriptionViewport
+                objectName: "taskDetailsDescriptionViewport"
                 anchors.fill: parent
                 anchors.margins: 5
                 anchors.leftMargin: -7
@@ -295,7 +296,7 @@ SectionFrame {
                 TextEdit {
                     id: descriptionInput
                     x: 12
-                    width: Math.max(0, descriptionViewport.width - 24)
+                    width: Math.max(0, descriptionViewport.width - 24 - descriptionRail.reservedExtent)
                     height: Math.max(parent.height, paintedHeight + 4)
                     wrapMode: TextEdit.Wrap
                     textFormat: TextEdit.PlainText
@@ -317,6 +318,17 @@ SectionFrame {
                                 && descriptionInput.text.length > 0 ? descriptionInput : null
                     foregroundColor: descriptionInput.color
                 }
+            }
+            NeonScrollBar {
+                id: descriptionRail
+                objectName: "taskDetailsDescriptionRail"
+                flickable: descriptionViewport
+                geometryMode: "viewport"
+                // The viewport bleeds outside the editor for its existing
+                // text glow; keep the actual rail inside the editor border.
+                rightInset: 9; edgeInset: 2
+                visible: descriptionViewport.visible && scrollable
+                protectHandleDragFromAncestor: true
             }
         }
 

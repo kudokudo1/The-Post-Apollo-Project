@@ -7,6 +7,15 @@ on:
       - 'widgets/tasks/TaskTodayPane.qml'
       - 'widgets/tasks/TaskProjectsPane.qml'
       - 'widgets/tasks/TaskDetailsPane.qml'
+      - 'widgets/tasks/TaskProductionReviewPane.qml'
+      - 'widgets/tasks/TaskProjectFolderDraft.qml'
+      - 'widgets/tasks/TaskRecoveryStatusPaneM13q.qml'
+      - 'widgets/tasks/TaskSyncPreviewPane.qml'
+      - 'widgets/tasks/NotesRecoveryStatusSection.qml'
+      - 'widgets/tasks/TaskLocalSourceInspectPaneM15a.qml'
+      - 'components/NeonScrollBar.qml'
+      - 'tests/tasks/test_task_vertical_rails_qt.py'
+      - 'tests/tasks/fixtures/TaskVerticalRailsNative.qml'
       - 'widgets/hub/ApolloHubTodoMini.qml'
       - 'widgets/TasksW.qml'
       - 'components/SelectableGohuText.qml'
@@ -40,3 +49,4 @@ jobs:
       - run: python tests/tasks/test_task_planner_selectable_qt.py
       - run: python tests/tasks/test_task_today_projects_selectable_qt.py
       - run: python tests/tasks/test_task_list_details_selectable_qt.py
+      - run: python tests/tasks/test_task_vertical_rails_qt.py

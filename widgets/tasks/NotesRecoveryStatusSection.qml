@@ -8,6 +8,7 @@ Column {
     id: notesRecovery
     objectName: "notesOwnerRecoverySection"
     property var notesStore: null
+    property var scrollWheel: null
     spacing: 5
     readonly property bool busy: !!notesStore && notesStore.recoveryStatusBusy === true
     readonly property bool canCheck: !!notesStore && notesStore.canCheckRecoveryStatus === true
@@ -55,6 +56,7 @@ Column {
         wrapMode: Text.WordWrap
     }
     ActionButton {
+        onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
         objectName: "checkNotesRecoveryStatus"
         width: Math.min(parent.width, 210)
         height: 32
@@ -83,6 +85,7 @@ Column {
         wrapMode: Text.WordWrap
     }
     ActionButton {
+        onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
         objectName: "reviewNotesCaptureScope"
         width: Math.min(parent.width, 210)
         height: 32
@@ -107,6 +110,7 @@ Column {
         text:notesRecovery.destinationReport.detail;wrapMode:Text.WordWrap
     }
     ActionButton {
+        onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
         objectName:"chooseNotesCaptureDestination"
         width:Math.min(parent.width,210);height:32;accentColor:Colors.cyan;labelPixelSize:10
         label:notesRecovery.destinationBusy?"CHOOSING / REVIEWING...":"CHOOSE PC DESTINATION"
@@ -115,6 +119,7 @@ Column {
             notesRecovery.notesStore.requestCaptureDestination()
     }
     ActionButton {
+        onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
         objectName:"reviewNotesEnrollmentPlan"
         width:Math.min(parent.width,210);height:visible?32:0
         visible:notesRecovery.destinationReport.canReviewEnrollment
@@ -149,6 +154,7 @@ Column {
                 :"PC CUSTODY // CHECK STATUS"
     }
     ActionButton {
+        onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
         objectName:"checkNotesEnrollmentStatus"
         width:Math.min(parent.width,210);height:32;accentColor:Colors.cyan;labelPixelSize:10
         label:"CHECK PC CUSTODY"
@@ -156,6 +162,7 @@ Column {
         onLeftClicked:if(available)notesRecovery.notesStore.requestEnrollmentStatus()
     }
     ActionButton {
+        onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
         objectName:"prepareExactNotesEnrollment"
         width:Math.min(parent.width,210);height:visible?32:0
         visible:notesRecovery.enrollmentPlanOpen&&notesRecovery.notesStore?.canPrepareEnrollment===true
@@ -172,6 +179,7 @@ Column {
             +". Append only. No backup data, deletion, restore or NAS.":""
     }
     ActionButton {
+        onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
         objectName:"confirmExactNotesEnrollment"
         width:Math.min(parent.width,210);height:visible?32:0
         visible:notesRecovery.enrollmentPlanOpen&&notesRecovery.notesStore?.canConfirmEnrollment===true
@@ -193,6 +201,7 @@ Column {
                 :"PC HISTORY // CHECK HISTORY"
     }
     ActionButton {
+        onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
         objectName:"checkNotesHistory"
         width:Math.min(parent.width,210);height:visible?32:0
         visible:notesRecovery.notesStore?.enrollmentStatusEvidence?.status==="ENROLLED"
@@ -204,12 +213,14 @@ Column {
         visible:notesRecovery.notesStore?.historyEvidence?.status==="VERIFIED"&&!notesRecovery.notesStore?.historyUnconfirmed
         height:visible?32:0;spacing:5
         ActionButton {
+            onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
             objectName:"previousNotesGeneration"
             width:100;height:32;accentColor:Colors.cyan;labelPixelSize:10;label:"PREVIOUS"
             available:notesRecovery.notesStore?.canCheckHistory===true&&notesRecovery.notesStore.historyEvidence?.sequence>1
             onLeftClicked:if(available)notesRecovery.notesStore.requestHistoryStatus(notesRecovery.notesStore.historyEvidence.sequence-1)
         }
         ActionButton {
+            onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
             objectName:"nextNotesGeneration"
             width:100;height:32;accentColor:Colors.cyan;labelPixelSize:10;label:"NEXT"
             available:notesRecovery.notesStore?.canCheckHistory===true&&notesRecovery.notesStore.historyEvidence?.sequence<notesRecovery.notesStore.historyEvidence?.count
@@ -217,6 +228,7 @@ Column {
         }
     }
     ActionButton {
+        onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
         objectName:"prepareNotesHistory"
         width:Math.min(parent.width,210);height:visible?32:0
         visible:notesRecovery.notesStore?.canPrepareHistory===true
@@ -233,6 +245,7 @@ Column {
             +notesRecovery.notesStore.historyPlanEvidence.plan.path+". Preserve all earlier generations. No restore or deletion.":""
     }
     ActionButton {
+        onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
         objectName:"confirmNotesHistory"
         width:Math.min(parent.width,210);height:visible?32:0
         visible:notesRecovery.notesStore?.canConfirmHistory===true
@@ -241,6 +254,7 @@ Column {
         onLeftClicked:if(available)notesRecovery.notesStore.confirmHistoryCapture()
     }
     ActionButton {
+        onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
         objectName:"previewNotesRecoveryGeneration"
         width:Math.min(parent.width,210);height:visible?32:0
         visible:notesRecovery.notesStore?.historyEvidence?.status==="VERIFIED"
@@ -321,6 +335,7 @@ Column {
             }
         }
         ActionButton {
+            onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
             objectName:"startNotesHistoryAudit"
             width:Math.min(parent.width,210);height:32;accentColor:Colors.cyan;labelPixelSize:10
             label:historyAudit.store?.historyAuditAnchor?"RESTART HISTORY AUDIT":"START HISTORY AUDIT"
@@ -328,6 +343,7 @@ Column {
             onLeftClicked:if(available)historyAudit.store.requestHistoryAudit(true)
         }
         ActionButton {
+            onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
             objectName:"nextNotesHistoryAudit"
             width:Math.min(parent.width,210);height:visible?32:0;accentColor:Colors.cyan;labelPixelSize:10
             visible:historyAudit.store?.historyAuditNext!==null&&historyAudit.store?.historyAuditNext!==undefined&&!historyAudit.store?.historyAuditHold
@@ -341,6 +357,7 @@ Column {
         }
     }
     ActionButton {
+        onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
         objectName:"prepareNotesRecoveryPlan"
         width:Math.min(parent.width,210);height:visible?32:0
         visible:notesRecovery.notesStore?.recoveryPlanEligible===true
@@ -389,6 +406,7 @@ Column {
         }
     }
     ActionButton {
+        onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
         objectName:"chooseNotesRecoveryTarget"
         width:Math.min(parent.width,210);height:visible?32:0
         visible:notesRecovery.notesStore?.recoveryPlanEvidence?.status==="VERIFIED_PLAN"
@@ -428,6 +446,7 @@ Column {
         }
     }
     ActionButton {
+        onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
         objectName:"acknowledgeNotesRecoveryCopyReview"
         width:Math.min(parent.width,210);height:visible?32:0
         visible:notesRecovery.notesStore?.recoveryTargetEvidence?.status==="VERIFIED_TARGET"
@@ -445,6 +464,7 @@ Column {
                 +" // NOT PERMISSION TO COPY. SEPARATE APPROVAL REQUIRED."
     }
     ActionButton {
+        onWheel:event=>{if(notesRecovery.scrollWheel)notesRecovery.scrollWheel(event)}
         objectName:"checkNotesDetachedCandidate"
         width:Math.min(parent.width,210);height:visible?32:0
         visible:["VERIFIED_TARGET","EXISTING_TARGET"].includes(notesRecovery.notesStore?.recoveryTargetEvidence?.status)

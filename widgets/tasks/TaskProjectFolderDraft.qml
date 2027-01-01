@@ -319,7 +319,7 @@ Item {
         id: list
         objectName: "folderDraftList"
         anchors.top: tools.bottom;anchors.topMargin: 6
-        anchors.left: parent.left;anchors.right: parent.right;anchors.bottom: parent.bottom
+        anchors.left: parent.left;anchors.right: folderRailHost.left;anchors.bottom: parent.bottom
         clip: true;spacing: 2;model: root.rows
         boundsBehavior: Flickable.StopAtBounds
         enabled: root.canEdit
@@ -355,6 +355,7 @@ Item {
                         checked:row.modelData.done
                     }
                     accentColor: row.modelData.kind==="folder"||row.modelData.hasChildren?Colors.yellow:Colors.green
+                    onWheel: event=>folderRail.handleWheel(event)
                     onLeftClicked: {
                         if(row.modelData.hasChildren){
                             let id=row.modelData.id
@@ -387,11 +388,13 @@ Item {
                     label: row.modelData.title;labelHorizontalAlignment: Text.AlignLeft
                     accentColor: row.modelData.kind==="folder"?Colors.magenta:Colors.cyan
                     selected: root.selected===row.modelData.id
+                    onWheel: event=>folderRail.handleWheel(event)
                     onLeftClicked: {root.selected=row.modelData.id;root.editing="";entry.text=""}
                 }
                 ActionButton {
                     objectName: "draftRename-"+row.modelData.id
                     width: 26;height: 28;label: "✎";contentPadding: 2;accentColor: Colors.yellow
+                    onWheel: event=>folderRail.handleWheel(event)
                     onLeftClicked: root.rename(row.modelData.id)
                 }
                 ActionButton {
@@ -399,6 +402,7 @@ Item {
                     width: 26;height: 28;label: "%";contentPadding: 2;accentColor: Colors.magenta
                     available: row.modelData.kind==="folder"
                     selected: row.modelData.showProgress
+                    onWheel: event=>folderRail.handleWheel(event)
                     onLeftClicked: root.editRow(row.modelData.id,"progress")
                 }
             }
@@ -407,6 +411,20 @@ Item {
                 visible: row.modelData.kind==="folder"&&row.modelData.showProgress
                 progress: ({done:row.modelData.doneCount,total:row.modelData.total})
             }
+        }
+    }
+    Item {
+        id:folderRailHost
+        anchors.top:list.top;anchors.bottom:list.bottom;anchors.right:parent.right
+        width:folderRail.reservedExtent
+        NeonScrollBar {
+            id:folderRail
+            objectName:"taskFolderDraftRail"
+            flickable:list;geometryHost:folderRailHost;mountingParent:folderRailHost
+            accountForContentOrigin:true;edgeInset:2
+            visible:list.visible&&scrollable
+            interactive:root.canEdit&&!root.dragging
+            protectHandleDragFromAncestor:true
         }
     }
     Rectangle {

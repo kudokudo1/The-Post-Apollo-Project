@@ -623,8 +623,9 @@ PanelWindow {
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer:soulPickerActive?WlrLayer.Overlay:WlrLayer.Top
+    // Ordinary browsing receives keys only after the compositor admits window focus.
     WlrLayershell.keyboardFocus:soulPickerActive?WlrKeyboardFocus.Exclusive:
-        editor || (menuOpen && fileBody?.filterEditing)?WlrKeyboardFocus.OnDemand:WlrKeyboardFocus.None
+        menuOpen?WlrKeyboardFocus.OnDemand:WlrKeyboardFocus.None
     mask: Region {
         x: panel.x
         y: panel.y

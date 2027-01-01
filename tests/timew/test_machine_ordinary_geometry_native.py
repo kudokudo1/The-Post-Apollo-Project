@@ -148,9 +148,9 @@ with tempfile.TemporaryDirectory(prefix="machine-ordinary-geometry-") as tmp:
             parsed=json.loads(reply.stdout);assert len(parsed)==1 and parsed[0]["success"],(text,parsed)
         command(f"output {first} position 0 0")
         command(f"output {second} position 1024 0")
-        command(f"workspace 2 output {first}")
-        command(f"workspace 3 output {second}")
-        command(f"workspace 4 output {second}")
+        command(f"workspace 12 output {first}")
+        command(f"workspace 13 output {second}")
+        command(f"workspace 14 output {second}")
         def start(app):
             p=subprocess.Popen(["foot","--app-id="+app,"sleep","120"],env=client_env,
                 stdin=subprocess.DEVNULL,stdout=clients_log,stderr=subprocess.STDOUT,start_new_session=True)
@@ -161,20 +161,23 @@ with tempfile.TemporaryDirectory(prefix="machine-ordinary-geometry-") as tmp:
             return next((w for w in windows() if w["app_id"]==app),None)
         def exact(app):
             return next(w for w in stable_geometry(read_runner=read)["windows"] if w["app_id"]==app)
-        command(f"focus output {first}");command("workspace 2")
+        command(f"focus output {first}");command("workspace 12")
         existing=start(APP);existing_id=wait_for(lambda:find(APP),label="existing Foot")["con_id"]
         command(f"[con_id={existing_id}] floating enable")
+        time.sleep(.25)
         command(f"[con_id={existing_id}] resize set 430 px 300 px")
         command(f"[con_id={existing_id}] move absolute position 120 px 100 px")
-        command(f"focus output {second}");command("workspace 3")
+        command(f"focus output {second}");command("workspace 13")
         prior=start(NEW_APP);prior_id=wait_for(lambda:find(NEW_APP),label="saved cold Foot")["con_id"]
         command(f"[con_id={prior_id}] floating enable")
+        time.sleep(.25)
         command(f"[con_id={prior_id}] resize set 380 px 270 px")
         command(f"[con_id={prior_id}] move absolute position 1124 px 160 px")
         time.sleep(.3)
         original={app:exact(app) for app in (APP,NEW_APP)}
-        assert original[APP]["workspace"]=="2" and original[APP]["output"]==first
-        assert original[NEW_APP]["workspace"]=="3" and original[NEW_APP]["output"]==second
+        print("NATIVE SAVED WINDOW RECT INPUT",json.dumps({k:{"workspace":v["workspace"],"output":v["output"],"rect":v["rect"]} for k,v in original.items()}))
+        assert original[APP]["workspace"]=="12" and original[APP]["output"]==first,original[APP]
+        assert original[NEW_APP]["workspace"]=="13" and original[NEW_APP]["output"]==second,original[NEW_APP]
         assert original[APP]["floating"] and original[NEW_APP]["floating"]
         data=Path(client_env["XDG_DATA_HOME"]);applications=data/"applications";applications.mkdir(parents=True)
         (applications/(NEW_APP+".desktop")).write_text("[Desktop Entry]\nType=Application\nName=Synthetic cold geometry\nExec=foot --app-id="+NEW_APP+" sleep 120\nTerminal=false\n")
@@ -195,18 +198,18 @@ with tempfile.TemporaryDirectory(prefix="machine-ordinary-geometry-") as tmp:
         screen("saved")
         # Existing window moves away and changes geometry. Cold app closes.
         stop_group(prior);wait_for(lambda:not find(NEW_APP),label="cold original closed")
-        command(f"focus output {first}");command("workspace 2")
+        command(f"focus output {first}");command("workspace 12")
         anchor=start(ANCHOR);anchor_id=wait_for(lambda:find(ANCHOR),label="unrelated anchor")["con_id"]
         command(f"[con_id={anchor_id}] floating enable")
         command(f"[con_id={anchor_id}] resize set 250 px 190 px")
         command(f"[con_id={anchor_id}] move absolute position 600 px 350 px")
-        command(f"focus output {second}");command("workspace 4")
-        command(f"[con_id={existing_id}] move --no-auto-back-and-forth container to workspace 4")
+        command(f"focus output {second}");command("workspace 14")
+        command(f"[con_id={existing_id}] move --no-auto-back-and-forth container to workspace 14")
         command(f"[con_id={existing_id}] resize set 290 px 210 px")
         command(f"output {second} position 1280 0")
         command(f"[con_id={existing_id}] move absolute position 1400 px 80 px")
         # Leave the real GTK launcher on the saved cold app's current output.
-        command(f"focus output {second}");command("workspace 4")
+        command(f"focus output {second}");command("workspace 14")
         time.sleep(.3)
         old_anchor=exact(ANCHOR)
         screen("disturbed")
@@ -216,19 +219,25 @@ with tempfile.TemporaryDirectory(prefix="machine-ordinary-geometry-") as tmp:
             return json.loads(result.stdout)
         result=restore()
         print("ORDINARY_GEOMETRY_NATIVE_RESULT",json.dumps(result))
+        pending=MoveJournal(suggested_path()).pending()
+        if pending:
+            print("ORDINARY_GEOMETRY_NATIVE_PENDING",json.dumps(pending))
+            current=stable_geometry(read_runner=read)
+            print("ORDINARY_GEOMETRY_NATIVE_CURRENT",json.dumps({w["app_id"]:{
+                "workspace":w["workspace"],"output":w["output"],"rect":w["rect"],"floating":w["floating"]} for w in current["windows"]}))
         assert result["status"]=="complete" and result["geometry_counts"]=={"verified":2,"unavailable":0},result
         assert result["counts"]["opened"]==1 and result["counts"]["moved"]==1,result
         got=exact(APP);cold=exact(NEW_APP)
-        assert got["rect"]==original[APP]["rect"] and got["workspace"]=="2" and got["output"]==first
+        assert got["rect"]==original[APP]["rect"] and got["workspace"]=="12" and got["output"]==first
         expected=dict(original[NEW_APP]["rect"]);expected["x"]+=256
-        assert cold["rect"]==expected and cold["workspace"]=="3" and cold["output"]==second and cold["floating"]
+        assert cold["rect"]==expected and cold["workspace"]=="13" and cold["output"]==second and cold["floating"]
         assert find(APP)["con_id"]==existing_id and find(NEW_APP)["con_id"]!=prior_id
         assert find(ANCHOR)["con_id"]==anchor_id and exact(ANCHOR)["rect"]==old_anchor["rect"]
         assert not MoveJournal(suggested_path()).pending()
         assert load(cid)["document"]==stored and load_geometry(cid)["geometry"]==geo
         # Explicit screenshot-only fixture navigation to both restored workspaces.
-        command(f"focus output {first}");command("workspace 2")
-        command(f"focus output {second}");command("workspace 3")
+        command(f"focus output {first}");command("workspace 12")
+        command(f"focus output {second}");command("workspace 13")
         screen("restored")
         again=restore();assert again["geometry_counts"]["verified"]==2 and again["counts"]["in_place"]==2,again
         assert len([w for w in windows() if w["app_id"]==NEW_APP])==1

@@ -79,8 +79,10 @@ test("single mount registration feeds read-only Atlas and existing dispatch",()=
           projector=read("widgets/ProjectorW.qml"), help=read("widgets/PrismHelpContent.qml"),
           atlas=read("widgets/PrismWidgetAtlas.qml");
     assert.equal((shell.match(/TesseractBackend\.SpatialWidgetRegistry\s*\{/g)||[]).length,1);
-    const mounts=[...shell.matchAll(/TesseractBackend\.SpatialWidgetRegistration\s*\{\s*registry: sharedWidgetRegistry\s*owner: (\w+(?:\.window)?)\s*widgetId: "([^"]+)"/g)];
-    const widgetMounts=[...shell.matchAll(/^\s*\w+W\s*\{\s*id:\s*(\w+)\b/gm)];
+    // QML accepts both semicolon-delimited and newline-delimited properties.
+    // Include actual Trash and Power utility owners, not only *W window names.
+    const mounts=[...shell.matchAll(/TesseractBackend\.SpatialWidgetRegistration\s*\{\s*registry:\s*sharedWidgetRegistry[;\s]+owner:\s*(\w+(?:\.window)?)[;\s]+widgetId:\s*"([^"]+)"/g)];
+    const widgetMounts=[...shell.matchAll(/^\s*(?:\w+W|Trash|Power)\s*\{\s*id:\s*(\w+)\b/gm)];
     assert.ok(widgetMounts.length >= 15);
     const lazyFinance=mounts.filter(m=>m[1]==="financeWidgetHost.window" && m[2]==="finance");
     assert.equal(lazyFinance.length,1);
@@ -88,6 +90,11 @@ test("single mount registration feeds read-only Atlas and existing dispatch",()=
     assert.deepEqual(mounts.map(m=>m===lazyFinance[0]?"financeWindow":m[1]).sort(),widgetMounts.map(m=>m[1]).sort());
     assert.equal(new Set(mounts.map(m=>m[1])).size,mounts.length);
     assert.equal(new Set(mounts.map(m=>m[2])).size,mounts.length);
+    for (const [owner,id] of [["sharedNetworkWindow","network"],["trashWindow","trash"],["powerDockOwner","power"]])
+        assert.equal(mounts.filter(m=>m[1]===owner&&m[2]===id).length,1);
+    // AppControl is separately incubated, but owns exactly one actual mount.
+    const appMount=read("widgets/AppControlShellMount.qml");
+    assert.match(appMount,/SpatialWidgetRegistration\s*\{[\s\S]*?owner: appControlWindow\s+widgetId: "appcontrol"/);
     for(const m of mounts) assert.ok(shell.includes("id: "+m[1].split(".")[0]+"\n"));
     assert.match(reg,/Component.onCompleted: if \(registry\) registry.enroll\(entry\)/);
     assert.match(reg,/Component.onDestruction: if \(registry\) registry.remove\(entry\)/);

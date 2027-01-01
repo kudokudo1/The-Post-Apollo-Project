@@ -61,7 +61,7 @@ for needle in (
     "readonly property bool chamfered: effectiveChamferCut>0",
     "component ChamferContour: Shape",
     "surfaceFrame.effectiveChamferCut-(2-Math.SQRT2)*inset",
-    'color: (surfaceFrame.chamfered || surfaceFrame.customContour) ? "transparent" : surfaceFrame.fillColor',
+    'color: (surfaceFrame.chamfered || surfaceFrame.customContour || surfaceFrame.rectangularFillCutouts) ? "transparent" : surfaceFrame.fillColor',
     "border.width: (surfaceFrame.chamfered || surfaceFrame.customContour) ? 0 : surfaceFrame.borderWidth",
     "active:surfaceFrame.chamfered && fillLayer.visible",
     "active:surfaceFrame.chamfered && frameVisual.visible",
@@ -74,4 +74,18 @@ for needle in ("property bool ellipse: false", "property int polygonSides: 0",
                "active:surfaceFrame.customContour && frameVisual.visible", "Contour.path(ctx,width,height,isEllipse,sides,actualWidth/2)"):
     require(COMPONENT,needle,"opt-in independent ellipse/polygon contour")
 
+# Rectangular fill cutouts reveal lower composition without masking the
+# content host, the border or any nonrectangular contour.
+for needle in (
+    "property var fillCutouts: []",
+    "readonly property bool rectangularFillCutouts: radius===0&&!chamfered&&!customContour",
+    "active:surfaceFrame.rectangularFillCutouts&&fillLayer.visible",
+    "sourceComponent:CutoutBackdrop{color:surfaceFrame.fillColor;cutouts:surfaceFrame.fillCutouts}",
+    "property bool interiorGlowEnabled: false",
+    "active: surfaceFrame.interiorGlowEnabled && surfaceFrame.visible && !surfaceFrame.chamfered && !surfaceFrame.customContour",
+):
+    require(COMPONENT,needle,"opt-in real fill cutouts and interior glow")
+backdrop=(ROOT / "components/CutoutBackdrop.qml").read_text(encoding="utf-8")
+require(backdrop,"fillRule:ShapePath.OddEvenFill","actual holes in backing fill")
+require(backdrop,"cutouts.slice(0,8)","bounded contour inventory")
 print("Surface frame contracts: PASS")

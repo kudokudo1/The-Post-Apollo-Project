@@ -19,7 +19,7 @@ assert.ok(body.includes("trayNativeMenu.open();"));
 const lutrisStart = "function isLutrisTrayItem(item) {";
 assert.equal(source.split(lutrisStart).length - 1, 1);
 const lutrisBody = source.split(lutrisStart, 2)[1].split(
-    "\n    }\n\n    function openDiscordFromTray()", 1
+    "\n    }\n\n    function openZoomFromTray(item)", 1
 )[0];
 const isLutrisTrayItem = vm.runInNewContext(
     "(function(item) {" + lutrisBody + "\n})"
@@ -36,13 +36,13 @@ const context = {
     trayButton: { modelData: {} },
     trayDock: {
         isDiscordTrayItem: () => false, isLutrisTrayItem,
-        openDiscordFromTray: () => {}
+        openDiscordFromTray: () => {}, openZoomFromTray: () => false
     },
     trayNativeMenu: { open: () => {} },
 };
 const clicked = vm.runInNewContext("(function(mouse) {" + body + "\n})", context);
 function click(button, settings) {
-    let opens = 0, activates = 0, discord = 0;
+    let opens = 0, activates = 0, discord = 0, zoom = 0;
     context.trayButton.modelData = {
         id: settings.id ?? "", title: settings.title ?? "",
         hasMenu: !!settings.hasMenu,
@@ -52,33 +52,47 @@ function click(button, settings) {
     };
     context.trayDock.isDiscordTrayItem = () => !!settings.discord;
     context.trayDock.openDiscordFromTray = () => discord++;
+    context.trayDock.openZoomFromTray = () => { if(!settings.zoom) return false; zoom++; return true; };
     context.trayNativeMenu.open = () => opens++;
     clicked({button});
-    return {opens, activates, discord};
+    return {opens, activates, discord, zoom};
 }
 assert.deepEqual(click(2, {hasMenu:true,menu:{}}),
-    {opens:1,activates:0,discord:0}, "right-click opens app-supplied menu");
+    {opens:1,activates:0,discord:0,zoom:0}, "right-click opens app-supplied menu");
 assert.deepEqual(click(2, {hasMenu:false,menu:null}),
-    {opens:0,activates:0,discord:0}, "no fabricated context action");
+    {opens:0,activates:0,discord:0,zoom:0}, "no fabricated context action");
 assert.deepEqual(click(2, {hasMenu:true,menu:null}),
-    {opens:0,activates:0,discord:0}, "null menu is not opened");
+    {opens:0,activates:0,discord:0,zoom:0}, "null menu is not opened");
 assert.deepEqual(click(1, {hasMenu:true,menu:{},onlyMenu:true}),
-    {opens:1,activates:0,discord:0}, "menu-only left click");
+    {opens:1,activates:0,discord:0,zoom:0}, "menu-only left click");
 assert.deepEqual(click(1, {hasMenu:false,menu:null,onlyMenu:false}),
-    {opens:0,activates:1,discord:0}, "normal app left activation");
+    {opens:0,activates:1,discord:0,zoom:0}, "normal app left activation");
 assert.deepEqual(click(1, {hasMenu:true,menu:{},discord:true}),
-    {opens:0,activates:0,discord:1}, "existing Vesktop bridge retained");
+    {opens:0,activates:0,discord:1,zoom:0}, "existing Vesktop bridge retained");
 assert.deepEqual(click(1, {id:"net.lutris.Lutris",hasMenu:true,menu:{}}),
-    {opens:1,activates:0,discord:0},
+    {opens:1,activates:0,discord:0,zoom:0},
     "Lutris left-click opens its own advertised menu when Activate may do nothing");
 assert.deepEqual(click(1, {id:"lutris",hasMenu:false,menu:null}),
-    {opens:0,activates:1,discord:0},
+    {opens:0,activates:1,discord:0,zoom:0},
     "Lutris without a native menu retains normal activation fallback");
 assert.deepEqual(click(1, {id:"another-app",hasMenu:true,menu:{}}),
-    {opens:0,activates:1,discord:0},
+    {opens:0,activates:1,discord:0,zoom:0},
     "another application's left-click activation is not replaced");
 assert.deepEqual(click(2, {hasMenu:true,menu:{},discord:true}),
-    {opens:1,activates:0,discord:0}, "right-click Discord remains native");
+    {opens:1,activates:0,discord:0,zoom:0}, "right-click Discord remains native");
+
+// Exact bridge predicate stays independently tested against the actual QML.
+const zoomBody = source.split("function openZoomFromTray(item) {",2)[1].split("\n    }\n\n    function openDiscordFromTray()",1)[0];
+const zoomReadback=[];
+const openZoom=vm.runInNewContext("(function(item) {"+zoomBody+"\n})",{
+    ZoomNavigationBridge:{requestDesktop:(id,reason)=>{zoomReadback.push([id,reason]);return id==="us.zoom.Zoom";}}
+});
+assert.equal(openZoom(null),false);
+assert.equal(openZoom({id:"us.zoom.Zoom"}),true);
+assert.equal(openZoom({id:"unrelated"}),false);
+assert.deepEqual(zoomReadback,[["us.zoom.Zoom","tray"],["unrelated","tray"]]);
+assert.deepEqual(click(1,{id:"us.zoom.Zoom",hasMenu:true,menu:{},zoom:true}),{opens:0,activates:0,discord:0,zoom:1},"admitted Zoom opens Camera instead of duplicate activation");
+assert.deepEqual(click(2,{id:"us.zoom.Zoom",hasMenu:true,menu:{},zoom:true}),{opens:1,activates:0,discord:0,zoom:0},"Zoom right click still opens native app menu");
 
 // The whole tray shares one computed accent regardless of what icon is under
 // the mouse. This is the actual QML expression, not a reimplementation.

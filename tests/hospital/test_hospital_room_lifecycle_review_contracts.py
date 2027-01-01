@@ -49,7 +49,7 @@ for guard in ('hospital-room-read', 'item.burnAllowed === false',
               'HOSPITAL BACKEND NOT READY'):
     requires(guard, bin_service, "bin metadata authority and stale errors")
 for guard in (
-    'entryType:"hospital"', 'visible: trashEntry.modelData.entryType !== "hospital"',
+    'entryType:"hospital"', 'visible: ["file","record"].includes(trashEntry.modelData.entryType)',
     'hospitalRestore.permissionReady', 'hospitalBin.loaded',
     'room-lifecycle' if False else 'id: hospitalRestore',
 ):
@@ -60,6 +60,12 @@ for phrase in (
     'sourceMutationAllowed: false'
 ):
     requires(phrase, policy, "old metadata-only review keeps deny-only contract")
+# Hospital is explicitly excluded from both ordinary file/copy Burn and
+# the separately revision-checked Network Burn family.
+ordinary_burn=trash.split('objectName: "trashStoredBurn_"',1)[1].split("NeonScrollBar {",1)[0]
+assert 'visible: ["file","record"].includes(trashEntry.modelData.entryType)' in ordinary_burn
+assert 'networkCommitBurn' not in ordinary_burn
+assert 'width:55;height:31;visible:trashEntry.modelData.entryType==="network"' in trash
 assert "onBurnReviewRequested:" not in view
 assert "gio trash" not in view.lower()
 assert '"BURN_ALL"' not in action

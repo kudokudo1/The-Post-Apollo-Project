@@ -63,7 +63,7 @@ for marker in (
     'reviewHospitalRestore(row)',
     'hospitalRestore.permissionReady',
     'trashEntry.modelData.entryType === "hospital"',
-    'visible: trashEntry.modelData.entryType !== "hospital"',
+    'visible: ["file","record"].includes(trashEntry.modelData.entryType)',
     'hospitalBin.lastError'
 ):
     check(marker,trash,"Trash++ integrated source views")

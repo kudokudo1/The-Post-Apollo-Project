@@ -592,14 +592,13 @@ Item {
                     available: projectsPane.writable && projectsPane.selectedProject !== null
                     onLeftClicked: projectsPane.setProject(row.modelData)
                 }
-                ActionButton {
+                OpenButton {
                     id: openButton
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     width: 40
                     height: 25
                     label: "OPEN"
-                    accentColor: Colors.green
                     labelPixelSize: 9
                     onLeftClicked: projectsPane.openTaskRequested(row.modelData.id)
                 }

@@ -87,12 +87,11 @@ Item {
             width: parent.width
             spacing: 8
 
-            ActionButton {
+            OpenButton {
                 width: (parent.width - parent.spacing) / 2
                 height: 34
                 label: "OPEN ID MANAGEMENT"
                 labelPixelSize: 10
-                accentColor: Colors.cyan
                 onClicked: upperSignIn.idManagementRequested()
             }
             ActionButton {

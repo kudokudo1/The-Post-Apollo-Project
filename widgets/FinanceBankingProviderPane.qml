@@ -414,12 +414,11 @@ Item {
                         textFormat: Text.PlainText
                         wrapMode: Text.WordWrap
                     }
-                    ActionButton {
+                    OpenButton {
                         width: parent.width
                         height: 28
                         label: "OPEN ACCOUNT DETAILS"
                         labelPixelSize: 9
-                        accentColor: Colors.magenta
                         onLeftClicked: providerPane.accountRequested(modelData.id)
                     }
                 }

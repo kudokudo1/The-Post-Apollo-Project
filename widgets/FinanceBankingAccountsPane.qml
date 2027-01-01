@@ -908,13 +908,12 @@ Item {
             }
             Repeater {
                 model: ProviderPolicy.providers()
-                delegate: ActionButton {
+                delegate: OpenButton {
                     required property var modelData
                     width: layout.width
                     height: 29
                     label: "OPEN "+modelData.name.toUpperCase()+" WORKSPACE"
                     labelPixelSize: 9
-                    accentColor: Colors.magenta
                     onLeftClicked: manager.openProvider(modelData.id)
                 }
             }
@@ -1086,12 +1085,11 @@ Item {
                             textFormat: Text.PlainText
                             wrapMode: Text.WordWrap
                         }
-                        ActionButton {
+                        OpenButton {
                             width: parent.width
                             height: 28
                             label: "OPEN ACCOUNT DETAILS"
                             labelPixelSize: 9
-                            accentColor: Colors.magenta
                             onLeftClicked: manager.showAccount(modelData.id)
                         }
                     }
@@ -1539,13 +1537,12 @@ Item {
                 accentColor: Colors.cyan
                 onLeftClicked: manager.showAllRecentHistory=!manager.showAllRecentHistory
             }
-            ActionButton {
+            OpenButton {
                 width: parent.width
                 height: 29
                 visible: manager.selected!==null&&manager.selected.transactionCount>0
                 label: "OPEN FULL PROVIDER ACTIVITY // FILTERS AND HISTORY"
                 labelPixelSize: 9
-                accentColor: Colors.magenta
                 onLeftClicked: manager.openSelectedProviderActivity()
             }
             GohuText {

@@ -333,13 +333,12 @@ Item {
                     font.pixelSize: 9
                     color: Colors.cyan
                 }
-                ActionButton {
+                OpenButton {
                     id: openButton
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     width: 47; height: 26
                     label: "OPEN"; labelPixelSize: 10
-                    accentColor: Colors.green
                     onLeftClicked: planner.openTaskRequested(modelData.id)
                 }
             }

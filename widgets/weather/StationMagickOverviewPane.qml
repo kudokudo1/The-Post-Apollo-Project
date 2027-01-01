@@ -256,7 +256,7 @@ Rectangle {
                 available: deck.inspectedPhaseId !== ""
                 onClicked: deck.inspectedPhaseId = ""
             }
-            ActionButton {
+            OpenButton {
                 id: moonOpen
                 anchors.top: parent.top
                 anchors.right: parent.right
@@ -266,7 +266,6 @@ Rectangle {
                 height: 19
                 label: "OPEN"
                 labelPixelSize: 8
-                accentColor: Colors.cyan
                 onClicked: deck.routeRequested("magick/lunar-solar/moon")
             }
 
@@ -398,7 +397,7 @@ Rectangle {
                 font.pixelSize: 10
                 color: Colors.orange
             }
-            ActionButton {
+            OpenButton {
                 anchors.top: parent.top
                 anchors.right: parent.right
                 anchors.topMargin: 4
@@ -407,7 +406,6 @@ Rectangle {
                 height: 19
                 label: "OPEN"
                 labelPixelSize: 8
-                accentColor: Colors.orange
                 onClicked: deck.routeRequested("magick/planetary/hours")
             }
 

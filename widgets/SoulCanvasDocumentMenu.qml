@@ -66,12 +66,23 @@ Item{
                                 anchors.left:parent.left;anchors.top:parent.top;anchors.bottom:parent.bottom
                                 width:parent.width-(commandRow.row.submenu?15:0)
                                 textOnly:true;labelFontSize:9;labelText:commandRow.row.label
-                                customArtwork:["save","save-as"].includes(commandRow.row.id)
-                                readonly property bool saveLightFace:customArtwork&&Qt.colorEqual(color,Colors.yellow)
+                                readonly property bool openKey:commandRow.row.id==="open"
+                                customArtwork:openKey||["save","save-as"].includes(commandRow.row.id)
+                                idlePrimaryColor:openKey?Colors.orange:Colors.cyan
+                                readonly property bool saveLightFace:customArtwork&&!openKey&&Qt.colorEqual(color,Colors.yellow)
                                 Row{
-                                    anchors.centerIn:parent;spacing:4;visible:commandButton.customArtwork
+                                    anchors.centerIn:parent;spacing:4;visible:commandButton.customArtwork&&!commandButton.openKey
                                     Image{readonly property bool artworkReady:status===Image.Ready;objectName:"soulCanvasSaveCardArtwork_"+commandRow.row.id;width:13;height:17;source:commandButton.saveLightFace?"../assets/icons/save-card-light-face.svg":"../assets/icons/save-card.svg";sourceSize.width:13;sourceSize.height:17;fillMode:Image.PreserveAspectFit}
                                     SoulMenuHashText{objectName:"soulCanvasSaveCaption_"+commandRow.row.id;height:17;verticalAlignment:Text.AlignVCenter;surfaceSelectable:false;surfaceRole:"control";text:commandRow.row.label;color:commandButton.saveLightFace?Colors.black:Colors.white;font.pixelSize:9}
+                                }
+                                Loader {
+                                    active:commandButton.openKey;anchors.centerIn:parent
+                                    width:Math.min(parent.width,68);height:parent.height
+                                    sourceComponent:Row {
+                                        spacing:4
+                                        OpenControlArtwork{width:34;height:Math.min(15,commandButton.height-4);horizontal:true;anchors.verticalCenter:parent.verticalCenter;illuminate:commandButton.interactive&&!commandButton.hovered&&!commandButton.pressed&&!commandButton.selected}
+                                        SoulMenuHashText{height:parent.height;verticalAlignment:Text.AlignVCenter;surfaceSelectable:false;surfaceRole:"control";text:commandRow.row.label;color:commandButton.primaryColor;font.pixelSize:9}
+                                    }
                                 }
                                 interactive:commandRow.row.ready===true
                                 Accessible.name:labelText

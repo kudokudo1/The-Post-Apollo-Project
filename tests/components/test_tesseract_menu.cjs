@@ -321,7 +321,7 @@ test("DW7d.2 optional title replaces only the allocated heading and adds no move
     assert.match(f,/titleComponent: panelFrame.managedHeaderTitle/);
     assert.match(f,/managedTitleInteractionAvailable: managed && visible\s*&& !!managedChrome.item && managedChrome.item.titleInteractionAvailable/);
     assert.match(c,/property Component titleComponent/);
-    assert.match(c,/id: defaultHeading\s*ownerGlowActive: root\.contextActive\s*objectName: "managedDefaultHeading"\s*visible: !titleSlot.visible/);
+    assert.match(c,/id: defaultHeading\s*ownerGlowActive: root\.contextActive\s*punctuationGlowColor:\s*root\.headingPunctuationGlowColor\s*objectName: "managedDefaultHeading"\s*visible: !titleSlot.visible/);
     assert.match(c,/sourceComponent: root.titleComponent\s*active: !!root.titleComponent\s*visible: active && status === Loader.Ready && !!item\s*width: defaultHeading.width\s*height: header.height\s*clip: true/);
     assert.match(c,/titleInteractionAvailable: contextActive && geometryReady\s*&& \(nativeTitleMoveSupported\|\|\(positionSupported && positionAvailable && !positionLocked\)\)\s*&& !tesseractOpen && !prismOpen && !root\.contextualSoulOpen\s*&& \(titleSlot.visible \? titleSlot.width > 0 : defaultHeading.visible && defaultHeading.width > 0\)\s*&& \(!responsiveHeader \|\| \(!!responsiveAllocation && responsiveAllocation.minimumFits\)\)/);
     assert.equal((c.match(/\bMouseArea\s*\{/g)||[]).length,1);

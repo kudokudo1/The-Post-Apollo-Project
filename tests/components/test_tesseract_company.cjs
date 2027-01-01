@@ -16,7 +16,7 @@ test("Company retains actual three dimensions and boundary behavior",()=>{
 });
 test("actual owner size handlers reject invalid and closed requests",()=>{
     const src=q.slice(q.indexOf("    function requestChassisLevel("),q.indexOf("    onMenuOpenChanged:"));
-    const state={menuOpen:true,chassisLevel:"standard",CompanyChassisPolicy:policy};
+    const state={menuOpen:true,chassisLevel:"standard",CompanyChassisPolicy:policy,placement:{ready:true,dimensionLocked:false}};
     const api=Function("state","with(state){"+src+";return {requestChassisLevel,expandChassis,collapseChassis};}")(state);
     state.submitSpatial = (op, args) => op === "size" && api.requestChassisLevel(args.level);
     assert.equal(api.expandChassis(),true);
@@ -27,18 +27,36 @@ test("actual owner size handlers reject invalid and closed requests",()=>{
     assert.equal(state.chassisLevel,"standard");
     assert.equal(api.requestChassisLevel("compact"),true);
     assert.equal(api.requestChassisLevel("invalid"),false);
+    state.placement.dimensionLocked=true;
+    assert.equal(api.expandChassis(),false);
+    state.placement.dimensionLocked=false;
+    state.placement.ready=false;
+    assert.equal(api.expandChassis(),false);
+    state.placement.ready=true;
     state.menuOpen=false;
     assert.equal(api.expandChassis(),false);
     assert.equal(state.chassisLevel,"compact");
 });
-test("Company managed shared menu is dimensions-only and preserves native map owner",()=>{
+test("Company managed shared menu uses exact placement owner and preserves native map owner",()=>{
     assert.equal((q.match(/ResizeCubeButton\s*\{/g)||[]).length,0);
     assert.doesNotMatch(q,/\b(?:ResizeButton|TesseractMenu|CrossCloseButton)\s*\{/);
     assert.match(q,/managed: true/);
     assert.match(q,/if \(!companyFrame.dismissMenus\(\)\) root.menuOpen = false/);
     assert.match(q,/currentSize: root.chassisLevel/);
     assert.match(q,/onManagedSizeRequested: level => root.submitSpatial\("size", \{level: level\}\)/);
-    assert.doesNotMatch(q,/positionSupported: true|lockSupported: true|persistenceSupported: true|lifecycleSupported: true/);
+    // Company now owns its independent placement, locks and optional persistence.
+    // Capability is derived from the admitted placement owner, not unconditional.
+    assert.match(q,/geometryReady: placement.ready/);
+    assert.match(q,/positionSupported: placement.movable/);
+    assert.match(q,/managedTitleDragSubmit: \(operation,args\)=>root.submitSpatial\(operation,args\)/);
+    assert.match(q,/lockSupported: true/);
+    assert.match(q,/positionLocked: placement.positionLocked/);
+    assert.match(q,/dimensionLocked: placement.dimensionLocked/);
+    assert.match(q,/onManagedLocksRequested: \(position,dimensions\)=>placement.locks\(position,dimensions\)/);
+    assert.match(q,/persistenceSupported: !!root.geometryStore/);
+    assert.match(q,/persistenceAvailable: placement.saveAvailable/);
+    assert.match(q,/onManagedGeometrySaveRequested: replace=>placement.save\(replace\)/);
+    assert.doesNotMatch(q,/positionSupported: true|persistenceSupported: true|lifecycleSupported: true/);
     assert.match(q,/active: root.coverageLoaded/);
     assert.match(q,/bridgeEnabled: root.vectorBridgeOptIn/);
     assert.match(q,/onManagedCloseRequested: root.menuOpen = false/);

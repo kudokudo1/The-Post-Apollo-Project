@@ -29,6 +29,11 @@ class GeometryRefused(ValueError):
     pass
 
 
+class ObservationChanging(GeometryRefused):
+    """A read-only compositor observation is between configure commits."""
+
+
+
 def session_tag():
     # Exact currently inherited same-user socket, never a guessed socket or
     # another session. The inode is checked again around every dispatch.
@@ -43,12 +48,15 @@ def session_tag():
 
 
 def _snapshot(read_runner):
-    first = _frame(read_runner)
-    keys = _window_keys(first[2], first[1], key_factory=lambda: str(uuid.uuid4()))
-    one = project_geometry(*first, window_keys=keys)
-    again = project_geometry(*_frame(read_runner), window_keys=keys)
+    try:
+        first = _frame(read_runner)
+        keys = _window_keys(first[2], first[1], key_factory=lambda: str(uuid.uuid4()))
+        one = project_geometry(*first, window_keys=keys)
+        again = project_geometry(*_frame(read_runner), window_keys=keys)
+    except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError) as exc:
+        raise ObservationChanging("COMPOSITOR OBSERVATION NOT STABLE") from exc
     if one != again:
-        raise GeometryRefused("DESKTOP CHANGED DURING GEOMETRY OBSERVATION")
+        raise ObservationChanging("DESKTOP CHANGED DURING GEOMETRY OBSERVATION")
     by_key = {row["window_key"]: row for row in one["windows"]}
     rows = {cid:by_key[key] for cid,key in keys.items()}
     if any(not _id(cid) for cid in rows):
@@ -182,6 +190,7 @@ def restore_floating(checkpoint_id, document, saved, app, *, allow_cold_float=Fa
     target=before["target_rect"]
     prefix=f"[con_id={cid}] "
     dispatched=0
+    stage="preflight"
 
     def observe():
         if probe()!=before["session_tag"]:
@@ -200,8 +209,9 @@ def restore_floating(checkpoint_id, document, saved, app, *, allow_cold_float=Fa
             raise GeometryRefused("TARGET WORKSPACE MOVED")
         return w
 
-    def dispatch(command, predicate):
-        nonlocal dispatched
+    def dispatch(command, predicate, step):
+        nonlocal dispatched,stage
+        stage=step
         w=observe()
         if (w["workspace"]!=workspace or w["output"]!=output
                 or w["floating"]!=floating or w["rect"]!=rect):
@@ -214,39 +224,46 @@ def restore_floating(checkpoint_id, document, saved, app, *, allow_cold_float=Fa
         if not _command_success(result):
             raise GeometryRefused("COMPOSITOR COMMAND NOT VERIFIED")
         # Observe only; never resend a command or approximate a rectangle.
-        for delay in (0,.06,.12,.22,.40):
+        for delay in (0,.06,.12,.22,.40,.60):
             if delay:sleep(delay)
             try:w=observe()
+            except ObservationChanging:
+                # Sway's configure + client commit and workspace tree
+                # publication are asynchronous. Re-read, never resend.
+                continue
             except GeometryRefused:raise
             if predicate(w):return w
         raise GeometryRefused("COMPOSITOR RECTANGLE NOT VERIFIED")
 
     try:
         if not floating:
-            w=dispatch("floating enable",lambda w:w["floating"] and w["workspace"]==workspace and w["output"]==output)
+            w=dispatch("floating enable",lambda w:w["floating"] and w["workspace"]==workspace and w["output"]==output,"float")
             floating,rect=w["floating"],w["rect"]
         if workspace!=before["target_workspace"]:
             w=dispatch("move --no-auto-back-and-forth container to workspace "+before["target_workspace"],
-                       lambda w:w["workspace"]==before["target_workspace"] and w["output"]==before["target_output"] and w["floating"])
+                       lambda w:w["workspace"]==before["target_workspace"] and w["output"]==before["target_output"] and w["floating"],"workspace")
             workspace,output,rect=w["workspace"],w["output"],w["rect"]
         if (rect["width"],rect["height"])!=(target["width"],target["height"]):
             w=dispatch(f"resize set {target['width']} px {target['height']} px",
                        lambda w:w["workspace"]==workspace and w["output"]==output and w["floating"]
-                       and (w["rect"]["width"],w["rect"]["height"])==(target["width"],target["height"]))
+                       and (w["rect"]["width"],w["rect"]["height"])==(target["width"],target["height"]),"resize")
             rect=w["rect"]
         if rect!=target:
             w=dispatch(f"move absolute position {target['x']} px {target['y']} px",
-                       lambda w:w["workspace"]==workspace and w["output"]==output and w["floating"] and w["rect"]==target)
+                       lambda w:w["workspace"]==workspace and w["output"]==output and w["floating"] and w["rect"]==target,"position")
             rect=w["rect"]
+        stage="final-readback"
         w=observe()
         if w["rect"]!=target or w["workspace"]!=before["target_workspace"] or w["output"]!=before["target_output"] or not w["floating"]:
             raise GeometryRefused("FINAL RECTANGLE NOT VERIFIED")
-    except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError):
+    except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError) as exc:
         # Even a refusal with an ambiguous native command outcome must not be
         # retried. An interrupted reservation stays visible until manual review.
         status="uncertain_requires_manual_review" if dispatched else "refused_no_confirmed_move"
         journal.finish(op,status,None)
+        detail=str(exc) if isinstance(exc,GeometryRefused) else "COMPOSITOR OBSERVATION UNAVAILABLE"
         return {"status":"uncertain" if dispatched else "unavailable",
-                "reason":"GEOMETRY UNCERTAIN; NO AUTOMATIC RETRY" if dispatched else "GEOMETRY CHANGED BEFORE DISPATCH"}
+                "reason":("GEOMETRY UNCERTAIN; NO AUTOMATIC RETRY" if dispatched else "GEOMETRY CHANGED BEFORE DISPATCH")
+                         + " // "+stage.upper()+" // "+detail}
     journal.finish(op,"verified_moved",workspace)
     return {"status":"verified","reason":"SAVED FLOATING SIZE AND MONITOR-RELATIVE POSITION VERIFIED"}

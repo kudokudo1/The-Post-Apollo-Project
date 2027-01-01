@@ -164,11 +164,13 @@ with tempfile.TemporaryDirectory(prefix="machine-ordinary-geometry-") as tmp:
         command(f"focus output {first}");command("workspace 12")
         existing=start(APP);existing_id=wait_for(lambda:find(APP),label="existing Foot")["con_id"]
         command(f"[con_id={existing_id}] floating enable")
+        time.sleep(.25)
         command(f"[con_id={existing_id}] resize set 430 px 300 px")
         command(f"[con_id={existing_id}] move absolute position 120 px 100 px")
         command(f"focus output {second}");command("workspace 13")
         prior=start(NEW_APP);prior_id=wait_for(lambda:find(NEW_APP),label="saved cold Foot")["con_id"]
         command(f"[con_id={prior_id}] floating enable")
+        time.sleep(.25)
         command(f"[con_id={prior_id}] resize set 380 px 270 px")
         command(f"[con_id={prior_id}] move absolute position 1124 px 160 px")
         time.sleep(.3)
@@ -217,6 +219,12 @@ with tempfile.TemporaryDirectory(prefix="machine-ordinary-geometry-") as tmp:
             return json.loads(result.stdout)
         result=restore()
         print("ORDINARY_GEOMETRY_NATIVE_RESULT",json.dumps(result))
+        pending=MoveJournal(suggested_path()).pending()
+        if pending:
+            print("ORDINARY_GEOMETRY_NATIVE_PENDING",json.dumps(pending))
+            current=stable_geometry(read_runner=read)
+            print("ORDINARY_GEOMETRY_NATIVE_CURRENT",json.dumps({w["app_id"]:{
+                "workspace":w["workspace"],"output":w["output"],"rect":w["rect"],"floating":w["floating"]} for w in current["windows"]}))
         assert result["status"]=="complete" and result["geometry_counts"]=={"verified":2,"unavailable":0},result
         assert result["counts"]["opened"]==1 and result["counts"]["moved"]==1,result
         got=exact(APP);cold=exact(NEW_APP)

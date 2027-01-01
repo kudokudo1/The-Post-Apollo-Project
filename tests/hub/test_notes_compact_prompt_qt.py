@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
-from PySide6.QtCore import QObject, QPoint, QUrl, Qt
+from PySide6.QtCore import QObject, QPoint, QPointF, QUrl, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtTest import QTest
@@ -109,10 +109,19 @@ assert native.property("cursorPosition") == 80
 assert native.property("cursorRectangle").right() <= native.property("width") + 1
 caret = compact.findChild(QObject,"compactPromptCaret")
 assert caret is not None and caret.property("visible")
-assert abs(caret.property("x") - (native.property("x") + native.property("cursorRectangle").x() - 1)) < 1
+# The writing caret is now a native delegate descendant, not a sibling
+# of TextInput. Verify actual mapped visible position (including clipping).
+def assert_caret():
+    rect=native.property("cursorRectangle")
+    origin=caret.mapToItem(native,QPointF(0,0))
+    right=caret.mapToItem(native,QPointF(caret.width(),caret.height()))
+    expected=max(0,min(rect.x()-1,native.width()-caret.width()*caret.scale()))
+    assert abs(origin.x()-expected)<1,(origin.x(),expected,rect,caret.x(),caret.scale())
+    assert origin.x()>=-1 and right.x()<=native.width()+1,(origin,right,native.width())
+assert_caret()
 key(Qt.Key.Key_Home)
 assert native.property("cursorPosition")==0
-assert abs(caret.property("x") - (native.property("x") + native.property("cursorRectangle").x() - 1)) < 1
+assert_caret()
 print("RED rejects newline paste and preserves length/horizontal cursor reveal PASS")
 
 # Actual local menu copy and paste (same shared menu as T1).

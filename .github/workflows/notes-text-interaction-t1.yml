@@ -15,6 +15,7 @@ on:
       - 'tests/hub/NotesSelectableStatusFixture.qml'
       - 'tests/hub/test_notes_selectable_status_qt.py'
       - 'tests/hub/test_notes_text_interaction_qt.py'
+      - 'tests/hub/test_apollo_hub_notes_store.py'
       - 'tests/hub/SpacedTextInteractionFixture.qml'
       - 'tests/hub/test_spaced_text_interaction_qt.py'
       - 'tests/hub/test_spaced_selection_lifetime_qt.py'

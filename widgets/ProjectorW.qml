@@ -532,6 +532,7 @@ PanelWindow {
             z: 0
         DocumentSelectionScope {
             id: creatorDocumentSelection
+            objectName: "projectorCreatorDocumentSelection"
             anchors.fill: parent
             sessionEnabled: root.menuOpen && !root.indexOpen && root.helpPage === "soul"
                 && root.soulSubPage === "creator" && !root.tesseractOpen
@@ -686,7 +687,13 @@ PanelWindow {
                     && (root.helpPage === "prism" || (root.helpPage === "soul" && root.soulSubPage === "creator"))
                     && !root.indexOpen
                 property bool retained: false
-                active: retained || wanted
+                // Latch the requested reader before creating it, not
+                // from Loader.onLoaded while active is being evaluated.
+                // This keeps synchronous exact-reference admission and
+                // retains the same reader after presentation is hidden.
+                active: retained
+                onWantedChanged: if(wanted) retained=true
+                Component.onCompleted: if(wanted) retained=true
                 visible: wanted
                 // Deliberately synchronous on first use: the already
                 // established reference opener returns real admission now.
@@ -702,7 +709,6 @@ PanelWindow {
                     item.page = Qt.binding(() => root.helpPage === "soul" ? "soul" : root.prismHelpPage);
                     item.structuralColor = Qt.binding(() => root.projectorBorderColor);
                     item.widgetRegistry = Qt.binding(() => root.widgetRegistry);
-                    retained=true;
                 }
             }
 

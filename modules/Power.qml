@@ -243,7 +243,7 @@ PanelWindow {
 
             contentGlowSource: powerGlyph
 
-            Text {
+            GohuGlyphText {
                 id: powerGlyph
 
                 anchors.centerIn: parent

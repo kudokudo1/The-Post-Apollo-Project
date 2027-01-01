@@ -460,7 +460,7 @@ DockButton {
                         ink: networkDock.open ? networkDock.foregroundColor : Colors.white
                     }
 
-                    Text {
+                    GohuGlyphText {
                         id: ethernetPulse
                         objectName: "networkEthernetPulse"
 

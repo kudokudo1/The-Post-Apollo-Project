@@ -525,7 +525,7 @@ Item {
                         openGlowColor:Colors.magenta
                         contentGlowSource:pane.iconFor("trash")?assignedTrash:trashGlyph
                         Accessible.name:"Trash visual specimen; local toggle only"
-                        Text {
+                        GohuGlyphText {
                             id:trashGlyph
                             objectName:"creationStationUniversalTrashGlyph"
                             visible:!pane.iconFor("trash")

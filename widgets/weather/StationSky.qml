@@ -893,7 +893,7 @@ Rectangle {
                             color: sky.iconColor(sky.conditionState.color)
                         }
 
-                        Text {
+                        GohuGlyphText {
                             id: conditionIconGlyph
                             anchors.centerIn: parent
                             text: sky.conditionState.icon
@@ -3241,7 +3241,7 @@ Rectangle {
                                 color: sky.iconColor(parent.forecastState.color)
                             }
 
-                            Text {
+                            GohuGlyphText {
                                 id: hourlyIconGlyph
                                 anchors.centerIn: parent
                                 anchors.verticalCenterOffset: -8
@@ -3545,7 +3545,7 @@ Rectangle {
                                 color: sky.iconColor(parent.forecastState.color)
                             }
 
-                            Text {
+                            GohuGlyphText {
                                 id: dailyIconGlyph
                                 anchors.centerIn: parent
                                 text: parent.forecastState.icon

@@ -49,7 +49,7 @@ Item {
     }
     implicitWidth: reserveStrongTier?Math.max(slotSize,strongMeasure.implicitWidth):off?Math.max(slotSize,offlineStar.implicitWidth+4):wide?waveRow.implicitWidth:slotSize
     implicitHeight: slotSize
-    Text {
+    GohuGlyphText {
         id: offlineStar
         objectName:"networkOfflineStar"
         anchors.centerIn: parent
@@ -62,7 +62,7 @@ Item {
         id: strongMeasure
         visible:false;spacing:icon.markSpacing
         Repeater{model:["(","﹙","˓",icon.coreGlyph,"˒","﹚",")"]
-            Text{required property string modelData;text:modelData;font.pixelSize:modelData===icon.coreGlyph?icon.coreGlyphSize:icon.glyphSize;width:modelData===icon.coreGlyph&&icon.coreOutlineStar?icon.coreGlyphSize:implicitWidth}
+            GohuGlyphText{required property string modelData;text:modelData;font.pixelSize:modelData===icon.coreGlyph?icon.coreGlyphSize:icon.glyphSize;width:modelData===icon.coreGlyph&&icon.coreOutlineStar?icon.coreGlyphSize:implicitWidth}
         }
     }
     Row {
@@ -73,7 +73,7 @@ Item {
         opacity:icon.mutedObservation||icon.stateName==="offline"?.42:icon.waiting?icon.waitPulse:1
         Repeater {
             model:icon.marks
-            Text {
+            GohuGlyphText {
                 required property string modelData
                 objectName: modelData===icon.coreGlyph?"networkSatelliteGlyph":"networkWaveGlyph"
                 readonly property bool outlined:modelData===icon.coreGlyph&&icon.coreOutlineStar

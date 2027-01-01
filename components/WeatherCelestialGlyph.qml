@@ -176,7 +176,7 @@ Item {
 
         // Unknown lunar phase never masquerades as new moon or a crescent.
         // Keep a small outline and question mark rather than a blank icon.
-        Text {
+        GohuGlyphText {
             anchors.centerIn: parent
             visible: glyph.moonVisible && glyph.moonPhase === "unknown"
             text: "?"
@@ -271,7 +271,7 @@ Item {
 
         // Keep the existing flat cloud glyph, scaled over either celestial
         // body. Its color is inherited, not a new weather palette entry.
-        Text {
+        GohuGlyphText {
             visible: glyph.mode === "sun-cloud" || glyph.mode === "moon-cloud"
             text: "☁︎"
             x: 12

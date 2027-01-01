@@ -6,6 +6,7 @@ AppControlEarlyPage 1.0 AppControlEarlyPage.qml
 singleton Colors 1.0 Colors.qml
 singleton GohuFont 1.0 GohuFont.qml
 GohuText 1.0 GohuText.qml
+GohuGlyphText 1.0 GohuGlyphText.qml
 SelectableGohuText 1.0 SelectableGohuText.qml
 SpacedReadonlyText 1.0 SpacedReadonlyText.qml
 TextInteractionMenu 1.0 TextInteractionMenu.qml

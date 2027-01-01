@@ -167,7 +167,7 @@ Rectangle {
                                 objectName: "weather-w12-current-condition-icon"
                                 width: Math.min(69,Math.max(50,conditionValueRow.height))
                                 height: parent.height
-                                Text {
+                                GohuGlyphText {
                                     anchors.centerIn: parent
                                     text: panel.currentReady && panel.sky
                                         ? panel.sky.conditionState.icon : "?"
@@ -441,7 +441,7 @@ Rectangle {
                             height: hourCell.artHeight
                             anchors.top: hourTime.bottom
                             anchors.topMargin: 2
-                            Text {
+                            GohuGlyphText {
                                 anchors.centerIn: parent
                                 id: hourlyWeatherGlyph
                                 text: hourCell.weatherState.icon
@@ -566,7 +566,7 @@ Rectangle {
                                 id: dayArtwork
                                 width: Math.min(44,parent.height)
                                 height: parent.height
-                                Text {
+                                GohuGlyphText {
                                     anchors.centerIn: parent
                                     text: dayCell.weatherState.icon
                                     font.pixelSize: Math.min(44,parent.height)

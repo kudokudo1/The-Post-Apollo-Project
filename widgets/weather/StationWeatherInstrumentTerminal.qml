@@ -187,7 +187,7 @@ Rectangle {
                     width: Math.max(80,Math.min(158,currentPanel.height+4,
                                      largeCurrent.width*0.72))
                     height: width
-                    Text {
+                    GohuGlyphText {
                         id: originalConditionGlyph
                         anchors.centerIn: parent
                         text: terminal.sky ? terminal.sky.conditionState.icon : "?"
@@ -518,7 +518,7 @@ Rectangle {
                                                hourInstrumentRegion.height-32-(terminal.hasHourlyHumidity?8:0)-3*hourInstrumentStack.spacing))
                                         height: width
                                         anchors.horizontalCenter: parent.horizontalCenter
-                                        Text {
+                                        GohuGlyphText {
                                             anchors.centerIn: parent
                                             text: hour.forecastState.icon
                                             font.pixelSize: Math.max(40,hourGlyph.width+7)
@@ -676,7 +676,7 @@ Rectangle {
                             anchors.left: parent.left
                             anchors.leftMargin: 4
                             anchors.verticalCenter: parent.verticalCenter
-                            Text {
+                            GohuGlyphText {
                                 anchors.centerIn: parent
                                 text: day.dayState.icon
                                 font.pixelSize: Math.max(34,dayGlyph.width+5)

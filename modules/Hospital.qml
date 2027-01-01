@@ -42,7 +42,7 @@ DockButton {
         spacing: dock.markSpacing
         height: 34
 
-        Text {
+        GohuGlyphText {
             height: hospitalMark.height
             text: "ﮩ٨ـﮩﮩ"
             font.pixelSize: dock.beatPixelSize
@@ -59,7 +59,7 @@ DockButton {
             color: dock.foregroundColor
         }
 
-        Text {
+        GohuGlyphText {
             height: hospitalMark.height
             text: "ﮩ٨ـﮩ"
             font.pixelSize: dock.beatPixelSize

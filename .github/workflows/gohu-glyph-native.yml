@@ -1,0 +1,37 @@
+name: Gohu icon font native contracts
+on:
+  pull_request:
+    paths:
+      - 'components/GohuGlyph*'
+      - 'components/NotoText.qml'
+      - 'components/qmldir'
+      - 'tests/components/test_gohu_glyph_native_qt.py'
+      - '.github/workflows/gohu-glyph-native.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'components/GohuGlyph*'
+      - 'components/NotoText.qml'
+      - 'components/qmldir'
+      - 'tests/components/test_gohu_glyph_native_qt.py'
+      - '.github/workflows/gohu-glyph-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y libegl1 libopengl0 libgl1 libxkbcommon0 fonts-noto-core fonts-noto-color-emoji
+      - run: python -m pip install PySide6==6.10.1
+      - name: Retrieve exact upstream Gohu test font
+        run: curl --fail --location --retry 2 --output "$RUNNER_TEMP/Gohu.ttf" https://raw.githubusercontent.com/ryanoasis/nerd-fonts/adbd16ab7ca911eaca7ce3b0f2b7994207c7ecae/patched-fonts/Gohu/11/GohuFont11NerdFontMono-Regular.ttf
+      - name: Verify actual Gohu glyph coverage and fallback pixels
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+          GOHU_AUDIT_FONT: ${{ runner.temp }}/Gohu.ttf
+        run: python -B tests/components/test_gohu_glyph_native_qt.py

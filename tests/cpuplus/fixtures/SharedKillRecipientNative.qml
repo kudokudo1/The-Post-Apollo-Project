@@ -297,6 +297,9 @@ ShellRoot {
         id: fakeOwner
         property var hubProcessActionGate: fakeGate
         readonly property var actionGate: fakeGate
+        property var appSupportObservation: null
+        property double appSupportReviewRequestedAt: 0
+        function consumeAppSupportReview(at){if(at===appSupportReviewRequestedAt)appSupportReviewRequestedAt=0;}
         property var taskRows: [{
             id: "task:3442", _taskRecord: true, pid: 3442, startTicks: 967833,
             comm:"synthetic-worker", name:"synthetic-worker",
@@ -470,9 +473,42 @@ ShellRoot {
                 if (!smoke.check(!view.currentTask && fakeGate.preparations===0
                     && fakeGate.confirmations===0, "no default target / mutation"))
                     return;
+                if(Quickshell.env("PA_APP_SUPPORT_NAV_FOCUS")==="1"){
+                    const portal=Object.assign({},fakeOwner.taskRows[0],{id:"task:4412",pid:4412,startTicks:983421,
+                        comm:"xdg-desktop-por",name:"xdg-desktop-por",args:"synthetic service"});
+                    fakeOwner.taskRows=[fakeOwner.taskRows[0],portal];
+                    const now=Date.now();
+                    fakeOwner.appSupportReviewRequestedAt=now;
+                    fakeOwner.appSupportObservation={observedAtMs:now-1000,serviceIdentity:{pid:4412,startTicks:983421,comm:"xdg-desktop-por"}};
+                    smoke.phase=900;return;
+                }
                 view.selectTarget(fakeOwner.taskRows[0]);
                 smoke.phase = 30;
                 return;
+            }
+            if(smoke.phase===900){
+                if(!smoke.check(!view.currentTask&&fakeGate.preparations===0,"old alert must not select a historical PID"))return;
+                fakeOwner.appSupportObservation={observedAtMs:Date.now(),
+                    serviceIdentity:{pid:4412,startTicks:983421,comm:"xdg-desktop-por"}};
+                smoke.phase=901;return;
+            }
+            if(smoke.phase===901){
+                if(!view.currentTask)return;
+                if(!smoke.check(view.selectedPid===4412&&view.selectedStartTicks===983421
+                        &&fakeOwner.appSupportReviewRequestedAt===0&&fakeGate.preparations===0
+                        &&fakeGate.confirmations===0&&fakeGate.feedback.includes("RESTART WITHHELD"),
+                        "fresh exact support row inspection without mutation"))return;
+                fakeOwner.appSupportReviewRequestedAt=Date.now();
+                if(!view.selectTarget(fakeOwner.taskRows[0])){smoke.check(false,"manual selection");return;}
+                fakeOwner.appSupportObservation={observedAtMs:Date.now(),
+                    serviceIdentity:{pid:4412,startTicks:983421,comm:"xdg-desktop-por"}};
+                smoke.phase=902;return;
+            }
+            if(smoke.phase===902){
+                if(!smoke.check(view.selectedPid===3442&&fakeOwner.appSupportReviewRequestedAt===0
+                        &&fakeGate.preparations===0,"manual selection supersedes late incident review"))return;
+                console.warn("CPU_KILL_NATIVE_PASS APP_SUPPORT_NAVIGATION");
+                smoke.done=true;Qt.quit();return;
             }
             if(smoke.phase===30) {
                 win.requestActivate();

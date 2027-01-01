@@ -6,6 +6,7 @@ Raw journal messages, request paths/senders and executable paths never leave
 this process. The fixed pilot distinguishes a pending Desktop portal request
 from proof of a specific GTK backend call.
 """
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,8 @@ import time
 
 SERVICE = {"id": "gtk-file-picker", "unit": "xdg-desktop-portal-gtk.service"}
 DESKTOP = "org.freedesktop.portal.Desktop"
+GTK_BACKEND = "org.freedesktop.impl.portal.desktop.gtk"
+GTK_EXECUTABLE = "/usr/libexec/xdg-desktop-portal-gtk"
 DBUS = "org.freedesktop.DBus"
 BUS = ("/usr/bin/busctl", "--user", "--no-pager", "--no-legend",
        "--auto-start=no", "--timeout=2")
@@ -25,7 +28,8 @@ MAX_TIMEOUTS = 200
 MAX_PENDING = 256
 MAX_SENDERS = 8
 REQUEST = re.compile(r"/org/freedesktop/portal/desktop/request/(1_[0-9]+)/[A-Za-z0-9_]+\Z")
-KNOWN_APPS = {"/usr/lib/chatgpt/ChatGPT": ("chatgpt", "ChatGPT")}
+KNOWN_APPS = {"/usr/lib/chatgpt/ChatGPT": ("chatgpt", "ChatGPT"),
+              "/usr/lib/opt/brave.com/brave/brave": ("brave", "Brave")}
 TIMEOUT_FIELDS = "__REALTIME_TIMESTAMP,__MONOTONIC_TIMESTAMP,_PID,_SYSTEMD_INVOCATION_ID"
 
 def run_read(argv, deadline):
@@ -121,14 +125,31 @@ def process_identity(pid):
         if root.stat().st_uid != os.getuid():
             return None
         stat = (root / "stat").read_text(encoding="utf8")
-        fields = stat[stat.rfind(")") + 2:].split()
+        end = stat.rfind(")")
+        fields = stat[end + 2:].split()
         birth = int(fields[19])
+        comm = stat[stat.index("(")+1:end]
         exe = os.readlink(root / "exe")
         if birth <= 0 or fields[0] == "Z" or not exe.startswith("/") or exe.endswith(" (deleted)"):
             return None
-        return birth, exe
+        return birth, exe, comm
     except (OSError, ValueError, IndexError):
         return None
+
+def unique_owner(raw):
+    match = re.fullmatch(r's\s+"(:1\.[0-9]+)"\s*', raw or "")
+    return match.group(1) if match else None
+
+
+def witness_digest(value):
+    return hashlib.sha256(json.dumps(value,separators=(",", ":")).encode()).hexdigest()
+
+
+def gtk_process(value):
+    return (isinstance(value, tuple) and len(value) == 3 and
+            type(value[0]) is int and value[0] > 0 and value[1] == GTK_EXECUTABLE
+            and value[2] == "xdg-desktop-por")
+
 
 def observe(run=run_read, process=process_identity, now_ms=None, monotonic=time.monotonic):
     now_ms = int(time.time() * 1000) if now_ms is None else now_ms
@@ -141,6 +162,7 @@ def observe(run=run_read, process=process_identity, now_ms=None, monotonic=time.
     before = unit_identity(call(UNIT))
     if before is None:
         return unavailable("service-not-active")
+    service_process = process(before[0])
     journal = ("/usr/bin/journalctl", "--user", "--user-unit=" + SERVICE["unit"], "--boot=0",
                "--since=-5min", "--grep=Timeout was reached", "--case-sensitive=yes",
                "--no-pager", "--output=json", "--output-fields=" + TIMEOUT_FIELDS,
@@ -151,6 +173,10 @@ def observe(run=run_read, process=process_identity, now_ms=None, monotonic=time.
     dbus_call = BUS + ("call", DBUS, "/org/freedesktop/DBus", DBUS)
     if (call(dbus_call + ("NameHasOwner", "s", DESKTOP)) or "").strip() != "b true":
         return unavailable("portal-unavailable")
+    # A stable frontend identity and exact GTK backend connection are only
+    # needed for recovery review, never inferred from a concurrent request.
+    desktop_lookup = dbus_call + ("GetNameOwner", "s", DESKTOP)
+    desktop_owner = unique_owner(call(desktop_lookup)) if recent >= 2 else None
     tree = BUS + ("--list", "tree", DESKTOP)
     pending = pending_paths(call(tree))
     if pending is None:
@@ -189,15 +215,52 @@ def observe(run=run_read, process=process_identity, now_ms=None, monotonic=time.
         app = KNOWN_APPS.get(confirmed[sender][1])
         if app:
             app_counts[app] = app_counts.get(app, 0) + 1
+    # Exact recovery admission is deliberately stricter than the warning:
+    # every pending leaf must still have a supported verified owner, and the
+    # GTK backend D-Bus name must map to this active unit's MainPID. It remains
+    # concurrent evidence, not proof that GTK owns any particular request.
+    receipt = None
+    if (recent >= 2 and latest and verified == len(latest)
+            and sum(app_counts.values()) == len(latest)
+            and desktop_owner and gtk_process(service_process)):
+        backend_lookup = dbus_call + ("GetNameOwner", "s", GTK_BACKEND)
+        backend_owner = unique_owner(call(backend_lookup))
+        if backend_owner:
+            backend_pid_lookup = dbus_call + ("GetConnectionUnixProcessID", "s", backend_owner)
+            if (get_owner_pid(call(backend_pid_lookup)) == before[0]
+                    and pending_paths(call(tree)) == latest
+                    and unique_owner(call(desktop_lookup)) == desktop_owner
+                    and unique_owner(call(backend_lookup)) == backend_owner
+                    and get_owner_pid(call(backend_pid_lookup)) == before[0]
+                    and all(get_owner_pid(call(dbus_call + ("GetConnectionUnixProcessID", "s", sender))) == owners[sender][0]
+                            and process(owners[sender][0]) == owners[sender][1]
+                            for sender in sorted(set(latest.values())))):
+                # Never emit request tokens, sender names, executable paths,
+                # or the invocation ID. This opaque exact witness is held
+                # only in volatile review state, not Notification history.
+                witness = [before, service_process, desktop_owner, backend_owner,
+                           sorted((leaf, sender, owners[sender]) for leaf, sender in latest.items())]
+                receipt = {"serviceId": SERVICE["id"], "pid": before[0],
+                           "startTicks": service_process[0], "comm": service_process[2],
+                           "digest": witness_digest(witness),
+                           "serviceDigest": witness_digest([before,service_process]),
+                           "pendingRequests": len(latest), "observedAtMs": now_ms}
     if unit_identity(call(UNIT)) != before:
         return unavailable("observation-changed")
-    return {"schema": 1, "serviceId": SERVICE["id"], "state": "observed",
-            "servicePid": before[0], "active": True, "timeoutWindowSeconds": WINDOW_SECONDS,
-            "recentTimeouts": recent, "pendingRequests": len(latest),
-            "verifiedOwnerRequests": verified,
-            "apps": [{"id": k[0], "label": k[1], "requests": n}
-                     for k, n in sorted(app_counts.items())],
-            "observedAtMs": now_ms}
+    service_verified = gtk_process(service_process) and process(before[0]) == service_process
+    result = {"schema": 1, "serviceId": SERVICE["id"], "state": "observed",
+              "servicePid": before[0], "active": True, "timeoutWindowSeconds": WINDOW_SECONDS,
+              "recentTimeouts": recent, "pendingRequests": len(latest),
+              "verifiedOwnerRequests": verified,
+              "apps": [{"id": k[0], "label": k[1], "requests": n}
+                       for k, n in sorted(app_counts.items())],
+              "observedAtMs": now_ms}
+    if service_verified:
+        result["serviceIdentity"] = {"pid": before[0], "startTicks": service_process[0],
+                                     "comm": service_process[2]}
+        if receipt is not None:
+            result["recovery"] = receipt
+    return result
 
 if __name__ == "__main__":
     print(json.dumps(observe(), separators=(",", ":")))

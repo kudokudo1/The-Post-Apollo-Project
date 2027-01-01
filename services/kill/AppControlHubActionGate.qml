@@ -5,6 +5,7 @@ import "KillPriorityCustody.js" as Priority
 import "KillAffinityCustody.js" as Affinity
 import "KillIoPriorityCustody.js" as IoPriority
 import "KillGroupReview.js" as GroupReview
+import "AppSupportRecoveryPolicy.js" as Support
 
 // AppControl-owned bridge. Hub never receives ProcessControl, TaskSafety,
 // ProcessLimits or raw ProcessTelemetry. Only explicit typed requests and
@@ -20,6 +21,7 @@ Scope {
     required property var refreshOwner
 
     property bool bulkBlocked: false
+    property var appSupportObservation: null
     property var pending: null
     property bool busy: false
     property string feedback: ""
@@ -434,9 +436,18 @@ Scope {
                 && !safetyOwner.dangerActionUnlocked(row, key)) {
             feedback = "PROTECTED PROCESS // UNLOCK ONCE FIRST"; return false;
         }
-        pending = {pid:pid,startTicks:startTicks,name:name,action:action,
-                   percent:action === "limit" ? Math.round(percent) : 0};
-        feedback = "REVIEW AND CONFIRM // NOT EXECUTED";
+        const request={pid:pid,startTicks:startTicks,name:name,action:action,
+                       percent:action==="limit"?Math.round(percent):0};
+        if(action==="restart"&&Support.matchingService(appSupportObservation,pid,startTicks,name)){
+            const receipt=Support.reviewReceipt(appSupportObservation,Date.now(),pid,startTicks,name);
+            if(!receipt){
+                feedback="GTK SERVICE // FRESH EXACT REQUEST OWNER EVIDENCE REQUIRED";return false;
+            }
+            request.serviceRecovery=receipt;
+            request.serviceApps=appSupportObservation.apps.map(app=>app.label);
+        }
+        pending=request;
+        feedback=request.serviceRecovery?"REVIEW GTK SERVICE RECOVERY // NOT EXECUTED":"REVIEW AND CONFIRM // NOT EXECUTED";
         return true;
     }
 
@@ -532,11 +543,14 @@ Scope {
             return;
         }
         if (req.action === "restart") {
-            const command = controlOwner.identityRestartCommand(req.pid,req.startTicks,req.name);
+            const command = req.serviceRecovery
+                ? controlOwner.identityManagedServiceRestartCommand(req.serviceRecovery)
+                : controlOwner.identityRestartCommand(req.pid,req.startTicks,req.name);
             if (!command.length) { finishRequest("REQUEST REJECTED"); return; }
             safetyOwner.relockDangerAction(row,kind);
             signalDispatchActive = true;
-            feedback = "RESTART // WAITING FOR ORIGINAL EXIT";
+            feedback = req.serviceRecovery?"GTK FILE PICKER // VERIFYING CURRENT SERVICE AND REQUEST OWNERS"
+                :"RESTART // WAITING FOR ORIGINAL EXIT";
             signalDispatch.exec(command);
             return;
         }
@@ -591,6 +605,17 @@ Scope {
         if (!signalDispatchActive) return;
         signalDispatchActive = false;
         const req = pending;
+        if(req&&req.action==="restart"&&req.serviceRecovery){
+            if(exitStatus!==0)finishRequest("GTK SERVICE RECOVERY OUTCOME UNKNOWN // NO RETRY");
+            else if(exitCode===0)finishRequest("GTK SERVICE RESTARTED // NEW OWNER VERIFIED // NO PENDING REQUESTS");
+            else if(exitCode===6)finishRequest("GTK SERVICE RESTARTED // NEW OWNER VERIFIED // REQUESTS REMAIN");
+            else if(exitCode===7)finishRequest("GTK SERVICE RESTARTED // NEW OWNER VERIFIED // PENDING COUNT UNKNOWN");
+            else if(exitCode===2)finishRequest("GTK SERVICE OR REQUEST EVIDENCE CHANGED // NO RESTART");
+            else if(exitCode===4)finishRequest("GTK MANAGER REQUEST ACCEPTED // NEW BACKEND NOT VERIFIED");
+            else finishRequest("GTK SERVICE RECOVERY OUTCOME UNKNOWN // NO RETRY");
+            refreshOwner.restart();
+            return;
+        }
         if (req && req.action === "restart") {
             if (exitStatus !== 0)
                 finishRequest("RESTART OUTCOME UNKNOWN // VERIFY OWNER STATE");

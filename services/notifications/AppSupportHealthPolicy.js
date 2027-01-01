@@ -5,10 +5,13 @@
 const SERVICE = "gtk-file-picker";
 const SOURCE = "cpu-plus-app-support";
 const WINDOW_SECONDS = 300;
-const APPS = {"chatgpt":"ChatGPT"};
+const APPS = {"chatgpt":"ChatGPT","brave":"Brave"};
+const COMM = "xdg-desktop-por";
 
-function initial(incident) {
-    return {incident:incident===true, health:incident===true?"STALE":"UNKNOWN", lastMs:0};
+function initial(incident,servicePid=0,serviceBirth=0) {
+    return {incident:incident===true,health:incident===true?"STALE":"UNKNOWN",lastMs:0,
+        incidentPid:Number.isSafeInteger(servicePid)&&servicePid>1?servicePid:0,
+        incidentBirth:Number.isSafeInteger(serviceBirth)&&serviceBirth>0?serviceBirth:0};
 }
 function count(n,max) { return Number.isSafeInteger(n)&&n>=0&&n<=max; }
 function parse(raw,now) {
@@ -32,9 +35,24 @@ function parse(raw,now) {
         seen.push(item.id);total+=item.requests;apps.push({id:item.id,label:APPS[item.id],requests:item.requests});
     }
     if(total>value.verifiedOwnerRequests)return null;
-    return {state:"observed",observedAtMs:value.observedAtMs,servicePid:value.servicePid,
+    const result={state:"observed",observedAtMs:value.observedAtMs,servicePid:value.servicePid,
         recentTimeouts:value.recentTimeouts,pendingRequests:value.pendingRequests,
         verifiedOwnerRequests:value.verifiedOwnerRequests,apps:apps};
+    const identity=value.serviceIdentity;
+    if(identity&&identity.pid===value.servicePid&&Number.isSafeInteger(identity.startTicks)
+            &&identity.startTicks>0&&identity.comm===COMM)
+        result.serviceIdentity={pid:identity.pid,startTicks:identity.startTicks,comm:COMM};
+    const receipt=value.recovery;
+    if(result.serviceIdentity&&value.recentTimeouts>=2&&value.pendingRequests>0
+            &&total===value.pendingRequests&&receipt&&receipt.serviceId===SERVICE
+            &&receipt.pid===identity.pid&&receipt.startTicks===identity.startTicks&&receipt.comm===COMM
+            &&receipt.pendingRequests===value.pendingRequests&&receipt.observedAtMs===value.observedAtMs
+            &&typeof receipt.digest==="string"&&/^[0-9a-f]{64}$/.test(receipt.digest)
+            &&typeof receipt.serviceDigest==="string"&&/^[0-9a-f]{64}$/.test(receipt.serviceDigest))
+        result.recovery={serviceId:SERVICE,pid:identity.pid,startTicks:identity.startTicks,comm:COMM,
+            digest:receipt.digest,serviceDigest:receipt.serviceDigest,pendingRequests:receipt.pendingRequests,
+            observedAtMs:receipt.observedAtMs};
+    return result;
 }
 function transition(previous,observation) {
     const next=Object.assign({},previous||initial(false));
@@ -46,11 +64,16 @@ function transition(previous,observation) {
     }
     const evidence=observation.recentTimeouts>=2&&observation.pendingRequests>0;
     if(evidence){
-        const event=next.incident?"":"warning";next.incident=true;next.health="WARNING";
+        const birth=observation.serviceIdentity?.startTicks??0;
+        const samePid=next.incidentPid===0||next.incidentPid===observation.servicePid;
+        const sameBirth=!next.incidentBirth||!birth||next.incidentBirth===birth;
+        const event=next.incident&&samePid&&sameBirth?"":"warning";
+        next.incident=true;next.incidentPid=observation.servicePid;
+        next.incidentBirth=birth||((samePid&&sameBirth)?next.incidentBirth:0);next.health="WARNING";
         return {state:next,event:event};
     }
     if(next.incident&&observation.pendingRequests===0){
-        next.incident=false;next.health="PENDING_CLEARED";
+        next.incident=false;next.incidentPid=0;next.incidentBirth=0;next.health="PENDING_CLEARED";
         return {state:next,event:"cleared"};
     }
     next.health=next.incident?"STALE":"NO_ACTIVE_EVIDENCE";
@@ -60,21 +83,25 @@ function notification(event,observation) {
     if(!["warning","cleared"].includes(event)||!observation||observation.state!=="observed")return null;
     const cleared=event==="cleared";
     const apps=observation.apps.map(a=>a.label+" ("+a.requests+")").join(", ");
+    const unlabelled=observation.pendingRequests-observation.apps.reduce((n,a)=>n+a.requests,0);
     let message=cleared
         ? "The observed Desktop portal request count is now zero; the GTK portal service is active (PID "+observation.servicePid+"). This does not prove the file picker is responsive."
         : "GTK portal service is active (PID "+observation.servicePid+") but reported "
           +(observation.recentTimeouts===200?"at least ":"")+observation.recentTimeouts
           +" timeouts in the last five minutes. Desktop portal has "+observation.pendingRequests+" pending request(s)."
           +(apps?" Verified requesting app(s): "+apps+". "
+                +(unlabelled?unlabelled+" other request(s) have no supported app label. ":"")
               :" No supported app identity was verified. ")
           +"The requests may include other portal backends; this is simultaneous evidence, not proof of an app freeze.";
-    message+=" Review APOLLO CONSOLE KILL for inspection. A managed user service requires its service manager, not raw process relaunch. No restart or automatic action was taken.";
+    message+=cleared?" Review APOLLO CONSOLE KILL for inspection. No automatic action was taken."
+        :" Open APOLLO CONSOLE KILL to review GTK File Picker. After the existing protection unlock and explicit Restart confirmation, recovery uses its service manager only if fresh exact evidence agrees. Pending picker requests may be cancelled; no app is restarted automatically.";
     return {source:"APOLLO CONSOLE",sourceId:SOURCE,category:"internal",severity:cleared?"normal":"warning",
-        title:"APP SUPPORT // GTK PORTAL "+(cleared?"PENDING REQUESTS CLEARED":"TIMEOUT AND PENDING REQUESTS"),
+        title:cleared?"APP SUPPORT // GTK PORTAL PENDING REQUESTS CLEARED":"APP SUPPORT // GTK FILE PICKER MAY NEED RESTART",
         message:message,tags:["cpu-plus","system","app-support","gtk-file-picker"],
         context:{origin:"apollo",domain:"system",eventType:cleared?"app-support-pending-cleared":"app-support-timeout",
             resourceId:SERVICE,resourceLabel:"GTK FILE PICKER",serviceUnit:"xdg-desktop-portal-gtk.service",
-            servicePid:observation.servicePid,recentTimeouts:observation.recentTimeouts,
+            servicePid:observation.servicePid,serviceStartTicks:observation.serviceIdentity?.startTicks??0,
+            recentTimeouts:observation.recentTimeouts,
             pendingRequests:observation.pendingRequests,verifiedOwnerRequests:observation.verifiedOwnerRequests,
             affectedApps:observation.apps.map(a=>({id:a.id,label:a.label,requests:a.requests})),
             observedAtUtc:new Date(observation.observedAtMs).toISOString(),

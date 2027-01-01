@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'scripts/system/app_support_health_probe.py'
+      - 'scripts/system/app_support_service_recovery.py'
+      - 'services/kill/AppSupportRecoveryPolicy.js'
+      - 'services/kill/AppControlHubActionGate.qml'
+      - 'services/system/ProcessControl.qml'
       - 'services/notifications/AppSupportHealth*'
       - 'services/notifications/ApolloNotificationRoute.js'
       - 'services/notifications/qmldir'

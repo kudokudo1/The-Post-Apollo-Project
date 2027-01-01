@@ -71,6 +71,13 @@ with tempfile.TemporaryDirectory(prefix="cpu-shared-kill-") as tmp:
             or "CPU_KILL_NATIVE_FAIL" in proc.stdout):
         raise SystemExit("CPU++ shared Kill native mount failed")
 
+    nav_env={**env,"PA_APP_SUPPORT_NAV_FOCUS":"1"}
+    nav=subprocess.run(["qs","-p",str(config/"smoke.qml"),"--no-color"],cwd=config,env=nav_env,
+                       text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=20,check=False)
+    print(nav.stdout)
+    if nav.returncode or "CPU_KILL_NATIVE_PASS APP_SUPPORT_NAVIGATION" not in nav.stdout:
+        raise SystemExit("CPU++ support review navigation native mount failed")
+
 # Independent KillStore proof: no donor or recipient widget is loaded.
 with tempfile.TemporaryDirectory(prefix="kill-store-") as tmp:
     base = Path(tmp)

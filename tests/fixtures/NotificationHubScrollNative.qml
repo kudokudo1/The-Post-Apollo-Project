@@ -27,7 +27,11 @@ ShellRoot {
     if(!ready(v))return;
     if(r.phase===3){if(!r.stable(v)||v.itemAtIndex(P.capture(v,v.model).index)!==r.sameDelegate){r.fail("no-op refresh reset viewport/delegate");return;}s.updateNotification("scroll-fixture-31",{message:"Updated same event ".repeat(35),eventRevision:2});r.phase++;r.waitUntil=r.ticks+4;return;}
     if(r.phase===4){if(!r.stable(v)){r.fail("same-ID revision changed anchor "+JSON.stringify(P.capture(v,v.model)));return;}const n=r.record(99);n.createdAt=Date.now()+2000;n.updatedAt=n.createdAt;s.pushConverted(n);r.phase++;r.waitUntil=r.ticks+4;return;}
-    if(r.phase===5){if(!r.stable(v)){r.fail("new arrival changed anchor");return;}const a=P.capture(v,v.model);r.nextId=v.model.get(a.index+1).notificationId;hub.dismissNotification(a.id);r.phase++;r.waitUntil=r.ticks+4;return;}
+    if(r.phase===5){if(!r.stable(v)){r.fail("new arrival changed anchor");return;}const a=P.capture(v,v.model),row=v.model.get(a.index);r.nextId=v.model.get(a.index+1).notificationId;
+        const revision=Number(row.eventRevision);if(row.notificationId!==a.id||!Number.isSafeInteger(revision)||revision<1){r.fail("exact anchor deletion revision unavailable");return;}
+        if(hub.dismissNotification(a.id,revision+1)){r.fail("stale anchor deletion revision admitted");return;}
+        if(!hub.dismissNotification(a.id,revision)){r.fail("exact anchor deletion refused");return;}
+        r.phase++;r.waitUntil=r.ticks+4;return;}
     if(r.phase===6){const a=P.capture(v,v.model);if(a.id!==r.nextId||Math.abs(a.offset-r.anchor.offset)>2){r.fail("deleted anchor failed nearest neighbor "+JSON.stringify(a));return;}r.wheel(v);r.phase++;return;}
     if(r.phase===7){r.anchor=P.capture(v,v.model);if(r.anchor.id===r.nextId){r.fail("manual pointer failed after reconciliation");return;}hub.rebuildFilteredNotifications();r.phase++;r.waitUntil=r.ticks+5;return;}
     if(r.phase===8){if(!r.stable(v)){r.fail("manual scroll lost on next scan");return;}hub.searchQuery="Card 99";r.phase++;r.waitUntil=r.ticks+4;return;}

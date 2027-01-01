@@ -440,7 +440,7 @@ Item{
                         available:actionIndex===0?root.clipAvailable:actionIndex===1?!!root.viewport?.doc.canProtectAlpha(root.selectedLayer):actionIndex===2?root.linkPlan.ok:actionIndex===4?root.paintLayerEditable:true
                         interactive:(actionIndex===0||actionIndex===1||actionIndex===2||actionIndex===4)&&available
                         hoverWhenUnavailable:actionIndex===0||actionIndex===1||actionIndex===2||actionIndex===4
-                        Accessible.description:available?"":actionIndex===0?(root.targetLocked?"Layer or folder locked":root.selectedLayer?"No eligible lower sibling or active edit":"Select an artwork layer"):actionIndex===1?"Select an unlocked color Raster layer":actionIndex===2?root.linkPlan.reason??"Select linked layers":actionIndex===4?"Select an unlocked artwork layer":""
+                        Accessible.description:available?"":actionIndex===0?(root.targetLocked?"Layer or folder locked":root.selectedLayer?root.owner.layerClipUnavailableReason(root.board,root.selectedLayer):"Select an artwork layer"):actionIndex===1?"Select an unlocked color Raster layer":actionIndex===2?root.linkPlan.reason??"Select linked layers":actionIndex===4?"Select an unlocked artwork layer":""
                         Controls.ToolTip.visible:hovered&&!available&&Accessible.description!==""
                         Controls.ToolTip.delay:600;Controls.ToolTip.text:Accessible.description
                         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"

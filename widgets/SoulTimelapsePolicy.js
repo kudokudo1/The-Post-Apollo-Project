@@ -18,9 +18,10 @@ function capture(board,record,single=false){
     if(!record?.enabled||record.paused)return record;
     var marks=record.marks.slice(),lookup={},layers=[],needed={},folders=[];
     for(var i=0;i<marks.length;i++)lookup[stable(marks[i])]=i;
-    for(var layer of board.layers??[]){
+    for(var layer of Folders.renderOrder(board)){
         if(!Folders.visible(board,layer)||layer.opacity===0||!layer.content.length&&!Adjustment.isLayer(layer))continue;
-        const clip=Folders.resolvedClip(board,layer),base=clip?(board.layers??[]).find(v=>v.id===clip):null;if(layer.clipBaseId&&(!base||!Folders.visible(board,base)||base.opacity===0||!base.content.length))continue;
+        const clip=Folders.resolvedClip(board,layer),base=clip?(board.layers??[]).find(v=>v.id===clip):null,group=clip?.startsWith("folder-")?Folders.folderScope(board,clip):null;
+        if(layer.clipBaseId&&!(group?group.layers.some(v=>Folders.visible(board,v)&&v.opacity>0&&v.content.length&&(Folders.ancestors(board,v)??[]).every(f=>f.opacity!==0)):base&&Folders.visible(board,base)&&base.opacity>0&&base.content.length))continue;
         var path=Folders.ancestors(board,layer);if(!path||path.some(f=>f.opacity===0))continue;
         for(var f of path)needed[f.id]=true;
         var refs=[];

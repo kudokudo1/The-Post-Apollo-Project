@@ -22,13 +22,30 @@ function siblings(board,parent){
     return entries.sort((a,b)=>a.rank-b.rank);
 }
 // Exact lower artwork sibling, through a contiguous valid clip chain only.
-// A folder is a boundary; hidden/empty layers still occupy their true position.
-function clipTarget(board,layer){
-    if(!board||!layer)return null;const list=siblings(board,layer.folderId??""),index=list.findIndex(v=>v.kind==="layer"&&v.data.id===layer.id),chain=[];
-    for(let i=index-1;i>=0;i--){const e=list[i];if(e.kind!=="layer")return null;const l=e.data;if(l.storageType==="perspective3d"||l.storageType==="ruler-frame")continue;if(l.storageType==="adjustment"&&!l.clipBaseId)return null;if(l.clipBaseId)chain.push(l.clipBaseId);else return chain.every(id=>id===l.id)?l.id:null;}
+// Normal folders provide their isolated composite alpha, not the parent
+// backdrop. Other group modes cannot be a clip base. Hidden/empty rows keep
+// their exact position; an unavailable base never retargets to another layer.
+function clipBase(board,layer){
+    if(!board||!layer)return null;const list=siblings(board,layer.folderId??""),index=list.findIndex(v=>v.kind==="layer"&&v.data.id===layer.id);
+    for(let i=index-1;i>=0;i--){const e=list[i],l=e.data;if(e.kind==="folder")return e;if(l.storageType==="perspective3d"||l.storageType==="ruler-frame")continue;if(l.clipBaseId)continue;return e;}
     return null;
 }
+function clipTarget(board,layer){
+    if(!board||!layer)return null;const list=siblings(board,layer.folderId??""),index=list.findIndex(v=>v.kind==="layer"&&v.data.id===layer.id),chain=[];
+    for(let i=index-1;i>=0;i--){const e=list[i],l=e.data;if(e.kind==="folder")return (l.blendMode??"normal")==="normal"&&chain.every(id=>id===l.id)?l.id:null;if(l.storageType==="perspective3d"||l.storageType==="ruler-frame")continue;if(l.storageType==="adjustment"&&!l.clipBaseId)return null;if(l.clipBaseId)chain.push(l.clipBaseId);else return chain.every(id=>id===l.id)?l.id:null;}
+    return null;
+}
+function clipUnavailableReason(board,layer){const e=clipBase(board,layer);return e?.kind==="folder"&&(e.data.blendMode??"normal")!=="normal"?"NORMAL FOLDER REQUIRED FOR CLIPPING":"NO ELIGIBLE LOWER ARTWORK SIBLING";}
 function resolvedClip(board,layer){return layer?.clipBaseId&&clipTarget(board,layer)===layer.clipBaseId?layer.clipBaseId:null;}
+// Stable subset for group alpha sampling: detach only its parent junction.
+// Child links, masks, opacity, corrections, and board-space source geometry
+// remain in canonical order. The caller chooses which draft layers to render.
+function folderScope(board,id){
+    const root=(board?.layerFolders??[]).find(f=>f.id===id);if(!root||(root.blendMode??"normal")!=="normal")return null;
+    const fs=board.layerFolders.filter(f=>folderPath(board,f.id)?.some(v=>v.id===id)).map(f=>f.id===id?Object.assign({},f,{parentId:""}):f);
+    const ls=(board.layers??[]).filter(l=>ancestors(board,l)?.some(v=>v.id===id));
+    const b=Object.assign({},board,{layers:ls,layerFolders:fs});return {board:b,layers:ls};
+}
 function build(board,sources){
     const tree={children:[]};
     // Rank folders from ALL canonical members, not the first visible or
@@ -36,6 +53,7 @@ function build(board,sources){
     // across an ordinary sibling. This is the same hierarchy as the list.
     const rankBoard=Object.assign({},board??{}, {layers:board?.layers??sources.map(src=>src.layer)});
     const byId=new Map(sources.map(src=>[src.layer.id,src]));
+    const availableGroups=new Set();
     const available=new Set(sources.filter(src=>visible(board,src.layer)&&src.layer.opacity!==0&&(ancestors(board,src.layer)??[]).every(f=>f.opacity!==0)).map(src=>src.layer.id));
     function visit(parent,branch,depth){
         if(depth>8)return;
@@ -43,12 +61,12 @@ function build(board,sources){
             if(e.kind==="folder"){
                 const f=e.data;if(f.visible===false||f.opacity===0)continue;
                 const node={kind:"group",id:f.id,mode:f.blendMode??"normal",opacity:(f.opacity??100)/100,children:[]};
-                visit(f.id,node,depth+1);if(node.children.length)branch.children.push(node);
+                visit(f.id,node,depth+1);if(node.children.length){branch.children.push(node);availableGroups.add(f.id);}
                 continue;
             }
             const src=byId.get(e.data.id),layer=src?.layer;
             if(!src||!available.has(layer.id)||layer.storageType==="ruler-frame"||layer.storageType==="perspective3d")continue;
-            const base=board&&layer.clipBaseId?resolvedClip(rankBoard,layer):null;if(board&&layer.clipBaseId&&(!base||!available.has(base)))continue;
+            const base=board&&layer.clipBaseId?resolvedClip(rankBoard,layer):null;if(board&&layer.clipBaseId&&(!base||!available.has(base)&&!availableGroups.has(base)))continue;
             if(layer.storageType==="adjustment"){branch.children.push({kind:"adjustment",id:layer.id,item:src.item,maskItem:src.maskItem??null,recipe:layer.adjustment,opacity:layer.opacity/100,clipBaseId:base});continue;}
             branch.children.push({kind:"layer",id:layer.id,item:src.item,maskItem:src.maskItem??null,mode:layer.blendMode??"normal",opacity:layer.opacity/100,clipBaseId:base});
         }
@@ -60,25 +78,31 @@ function build(board,sources){
         for(let i=0;i<node.children.length;i++){
             const child=node.children[i];
             if(child.kind==="adjustment"){if(!child.clipBaseId)ops.push(child);continue;}
-            if(child.kind==="layer"){
-                if(child.clipBaseId)continue; // never paint an orphan without its exact base
-                let end=i+1;while(end<node.children.length&&["layer","adjustment"].includes(node.children[end].kind)&&node.children[end].clipBaseId===child.id)end++;
-                if(end===i+1){ops.push(layerOp(child));continue;}
-                const id="clip:"+child.id;ops.push({kind:"begin",depth:depth+1,id:id});
-                ops.push(layerOp(child,{mode:"normal",opacity:1}));
-                for(let j=i+1;j<end;j++){const c=node.children[j];
-                    // Apply correction to the isolated clipping-base accumulator,
-                    // never to the parent artwork beneath that base. Alpha is invariant.
-                    if(c.kind==="adjustment")ops.push(c);else ops.push(layerOp(c,{clipped:true,clipBaseId:c.clipBaseId}));
-                }
-                ops.push({kind:"end",id:id,mode:child.mode,opacity:child.opacity});i=end-1;
-            }else {ops.push({kind:"begin",depth:depth+1,id:child.id,passThrough:child.mode==="pass-through"});flatten(child,depth+1);ops.push({kind:"end",id:child.id,mode:child.mode,opacity:child.opacity});}
+            if(child.clipBaseId)continue; // never paint an orphan without its exact base
+            let end=i+1;while(end<node.children.length&&["layer","adjustment"].includes(node.children[end].kind)&&node.children[end].clipBaseId===child.id)end++;
+            if(end===i+1){
+                if(child.kind==="layer")ops.push(layerOp(child));
+                else {ops.push({kind:"begin",depth:depth+1,id:child.id,passThrough:child.mode==="pass-through"});flatten(child,depth+1);ops.push({kind:"end",id:child.id,mode:child.mode,opacity:child.opacity});}
+                continue;
+            }
+            const id="clip:"+child.id;ops.push({kind:"begin",depth:depth+1,id:id});
+            if(child.kind==="layer")ops.push(layerOp(child,{mode:"normal",opacity:1}));else flatten(child,depth+1);
+            for(let j=i+1;j<end;j++){const c=node.children[j];
+                // Corrections stay inside the exact isolated base, whether a
+                // single layer or a Normal folder. Clip cannot extend alpha.
+                if(c.kind==="adjustment")ops.push(c);else ops.push(layerOp(c,{clipped:true,clipBaseId:c.clipBaseId}));
+            }
+            ops.push({kind:"end",id:id,mode:child.mode,opacity:child.opacity});i=end-1;
         }
     }
     flatten(tree,0);
     return ops;
 }
 function maxDepth(ops){let active=0,max=0;for(const op of ops){if(op.kind==="begin")max=Math.max(max,++active);if(op.kind==="end")active--;}return max;}
+
+// A history frame stores the actual bottom-first tree order, independent
+// of collapsed list preferences or hidden first members of each folder.
+function renderOrder(board){const result=[];function visit(parent,depth){if(depth>8)return;for(const e of siblings(board,parent)){if(e.kind==="folder")visit(e.data.id,depth+1);else result.push(e.data);}}visit("",0);return result;}
 
 function rows(board,layers,topFirst=false){
     const fs=board?.layerFolders??[],result=[];

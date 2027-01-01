@@ -34,7 +34,7 @@ function lut(v){
     return table;
 }
 function isLayer(l){return l?.storageType==="adjustment";}
-function validLayer(l){if(!isLayer(l))return !("adjustment" in l);return valid(l.adjustment)&&Array.isArray(l.content)&&!l.content.length&&(l.blendMode??"normal")==="normal"&&(!("clipBaseId" in l)||typeof l.clipBaseId==="string"&&/^layer-[1-9][0-9]{0,8}$/.test(l.clipBaseId))&&!["protectAlpha","layerStyle","linkGroupId","coverageTint"].some(k=>k in l);}
+function validLayer(l){if(!isLayer(l))return !("adjustment" in l);return valid(l.adjustment)&&Array.isArray(l.content)&&!l.content.length&&(l.blendMode??"normal")==="normal"&&(!("clipBaseId" in l)||typeof l.clipBaseId==="string"&&/^(?:layer|folder)-[1-9][0-9]{0,8}$/.test(l.clipBaseId))&&!["protectAlpha","layerStyle","linkGroupId","coverageTint"].some(k=>k in l);}
 function clamp(x){return Math.max(0,Math.min(1,x));}
 function apply(rgba,v,opacity,mask=null){
     if(!valid(v)||!Number.isFinite(opacity)||opacity<0||opacity>1||!rgba||rgba.length%4||rgba.length>4194304*4)return false;

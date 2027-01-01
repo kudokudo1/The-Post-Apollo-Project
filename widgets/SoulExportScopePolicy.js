@@ -35,7 +35,17 @@ function singleLayer(b,layerId){
         const baseId=Folders.resolvedClip(b,l),base=b.layers.find(v=>v.id===baseId);
         // A hidden, draft, missing or truly empty clipping base suppresses
         // the visible target; never silently unclip or export base pigment.
-        if(!visibleInk(b,base)||base.opacity===0||!base.content.length)transparentClip=true;
+        const group=baseId?.startsWith("folder-")?Folders.folderScope(b,baseId):null;
+        if(group){
+            // Keep rank records for hidden/draft members in the detached root
+            // while rendering only admitted export artwork; do not include RGB.
+            const groupLayers=group.layers.filter(v=>v.draftLayer!==true);
+            const maskBoard=boardSnapshot(group.board,group.layers);delete maskBoard.printComposite;
+            const assetIds=new Set();for(const l of groupLayers)for(const m of l.content??[]){if(m.kind==="image")assetIds.add(m.sha256);else if(m.kind==="rgba-tiled")for(const t of m.tiles??[])assetIds.add(t.sha256);}
+            const admitted={};for(const key of Object.keys(maskBoard.assetSources))if(assetIds.has(key))admitted[key]=maskBoard.assetSources[key];maskBoard.assetSources=admitted;
+            clipMask={board:maskBoard,layers:copy(groupLayers)};
+        }
+        else if(!visibleInk(b,base)||base.opacity===0||!base.content.length)transparentClip=true;
         else{
             const m=copy(base);delete m.folderId;delete m.clipBaseId;
             // Include base opacity, mask, style and Fill, but not ancestor

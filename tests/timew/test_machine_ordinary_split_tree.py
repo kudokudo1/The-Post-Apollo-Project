@@ -105,7 +105,18 @@ for nested in (False,True):
         assert not MoveJournal(suggested_path()).pending()
         count=len(f.commands);assert call(f,cid,doc,geo)["status"]=="already" and len(f.commands)==count
         f=Fake(nested=nested,extra=True);assert call(f,cid,doc,geo)["status"]=="unavailable" and not f.commands
-        f=Fake(nested=not nested);assert call(f,cid,doc,geo)["status"]=="unavailable" and not f.commands
+        f=Fake(nested=not nested)
+        if not nested:
+            assert call(f,cid,doc,geo)["status"]=="unavailable" and not f.commands
+        else:
+            # Flat cold launch is newly admitted. A failed first command
+            # must retain a complete journal and stop, never assume success.
+            f.no_effect=True
+            assert call(f,cid,doc,geo)["status"]=="uncertain" and len(f.commands)==1
+            assert MoveJournal(suggested_path()).pending()
+            # Keep the following independent regression in a fresh journal.
+            os.environ["XDG_DATA_HOME"]=str(Path(tmp)/"independent")
+            cid,doc,geo=save(os.environ["XDG_DATA_HOME"],nested)
         f=Fake(nested=nested,disturbed=True)
         result=restore_checkpoint(cid,read_runner=f.read,command_runner=f.command,
              split_adapter=lambda *args,**kwargs:restore_split_tree(*args,**kwargs,probe=f.probe),sleep=lambda _:None)

@@ -58,26 +58,30 @@ Item{
     property bool listPanHeld:false
     property var dragLayer:null
     property var dropLayer:null
-    function startLayerDrag(id){if(printLayer||kindFiltering)return false;const l=layers.find(v=>v.id===id);if(!l||viewport.doc.layerLocked(board,l))return false;dragLayer={boardId:board.id,id:id};dropLayer=null;return true;}
+    property Item addDropTarget:null
+    function startLayerDrag(id,duplicate=false){if(printLayer||kindFiltering)return false;const l=layers.find(v=>v.id===id),f=owner.folders(board).find(v=>v.id===id);if(!(l||f)||l&&owner.layerLocked(board,l)||f&&owner.folderLocked(board,id))return false;dragLayer={boardId:board.id,id:id,duplicate:duplicate,folder:!!f};dropLayer=null;return true;}
     function updateLayerDrag(point){
-        dropLayer=null;if(kindFiltering||!dragLayer||dragLayer.boardId!==board?.id||point.x<0||point.x>list.width||point.y<0||point.y>list.height)return;
+        dropLayer=null;if(kindFiltering||!dragLayer||dragLayer.boardId!==board?.id)return;
+        if(addDropTarget?.visible&&addDropTarget.available){const p=list.mapToItem(addDropTarget,point.x,point.y);if(p.x>=0&&p.y>=0&&p.x<addDropTarget.width&&p.y<addDropTarget.height){if(owner.duplicateRowPlan(board,dragLayer.id).ok)dropLayer={add:true};return;}}
+        if(dragLayer.folder&&!dragLayer.duplicate||point.x<0||point.x>list.width||point.y<0||point.y>list.height)return;
         const item=list.itemAt(point.x,point.y+list.contentY);
-        if(!item){const end=list.originY+list.contentHeight-(list.footerItem?.height??0);if(point.y+list.contentY>=end-1)dropLayer={folderId:"",anchorId:"",after:false,y:Math.max(0,Math.min(list.height-3,end-list.contentY-2)),height:3};return;}
-        const row=item.modelData,at=point.y+list.contentY-item.y;
-        if(row.id===dragLayer.id)return;
-        const y=item.y-list.contentY;
-        if(row.kind==="folder"){
-            if(viewport.doc.folderLocked(board,row.id))return;
-            dropLayer={folderId:row.id,anchorId:"",after:true,y:y,height:item.height};
-        }else{
-            const parent=row.folderId??"";if(viewport.doc.folderLocked(board,parent))return;
-            const below=at>=item.height/2;
-            // Visual rows are top-first, canonical insertion is bottom-first.
-            dropLayer={folderId:parent,anchorId:row.id,after:!below,y:Math.max(0,Math.min(list.height-3,y+(below?item.height-2:0))),height:3};
+        if(!item){const end=list.originY+list.contentHeight-(list.footerItem?.height??0);if(point.y+list.contentY>=end-1)dropLayer={folderId:"",anchorId:"",after:false,y:Math.max(0,Math.min(list.height-3,end-list.contentY-2)),height:3};}
+        else {
+            const row=item.modelData,at=point.y+list.contentY-item.y;if(row.id===dragLayer.id)return;
+            const y=item.y-list.contentY;
+            if(row.kind==="folder"){
+                if(owner.folderLocked(board,row.id))return;
+                dropLayer={folderId:row.id,anchorId:"",after:true,y:y,height:item.height};
+            }else{
+                const parent=row.folderId??"";if(owner.folderLocked(board,parent))return;
+                const below=at>=item.height/2;
+                dropLayer={folderId:parent,anchorId:row.id,after:!below,y:Math.max(0,Math.min(list.height-3,y+(below?item.height-2:0))),height:3};
+            }
         }
+        if(dragLayer.duplicate&&dropLayer&&!owner.duplicateRowPlan(board,dragLayer.id,dropLayer).ok)dropLayer=null;
     }
     function cancelLayerDrag(){dragLayer=null;dropLayer=null;}
-    function commitLayerDrag(){const drag=dragLayer,drop=dropLayer;cancelLayerDrag();return !kindFiltering&&!!drag&&!!drop&&drag.boardId===board?.id&&viewport.doc.moveLayerAt(drag.id,drop.folderId,drop.anchorId,drop.after);}
+    function commitLayerDrag(){const drag=dragLayer,drop=dropLayer;cancelLayerDrag();return !kindFiltering&&!!drag&&!!drop&&drag.boardId===board?.id&&(drop.add?owner.duplicateRow(drag.id):drag.duplicate?owner.duplicateRow(drag.id,drop):owner.moveLayerAt(drag.id,drop.folderId,drop.anchorId,drop.after));}
 
     // Only a deliberate layer/folder selection gives the list Delete ownership.
     function focusLayerList(){list.forceActiveFocus(Qt.MouseFocusReason);}
@@ -617,6 +621,8 @@ Item{
                         required property int index
                         required property int modelData
                         slotIndex:modelData
+                        Component.onCompleted:if(slotIndex===0)root.addDropTarget=this
+                        Component.onDestruction:if(root.addDropTarget===this)root.addDropTarget=null
                         width:secondRow.cell;height:width
                         readonly property int position:slotIndex===5?6:slotIndex===2?5:slotIndex
                         x:3+(position%secondRow.columns)*(width+2)
@@ -651,7 +657,7 @@ Item{
         objectName:slotIndex===8?"soulLayerReferenceAction":"soulPane6SecondRight_"+(slotIndex+1)
         id:layerAction
         label:slotIndex===0?"+":slotIndex===1?"◇":slotIndex===2?"▰":slotIndex===5?"◩":slotIndex===8?"⚑":"";showLabel:slotIndex===0||slotIndex===1||slotIndex===2||slotIndex===5||slotIndex===8;accentColor:Colors.white
-        selected:slotIndex===8?root.referencePlan.on===true:slotIndex===5&&root.viewport?.doc.maskEditing
+        selected:slotIndex===0?root.dropLayer?.add===true:slotIndex===8?root.referencePlan.on===true:slotIndex===5&&root.viewport?.doc.maskEditing
         available:slotIndex===0?root.addAvailable:slotIndex===1?root.addAvailable&&!root.printLayer:slotIndex===2?root.folderAvailable:slotIndex===3?!root.actionBusy&&!root.printLayer&&root.transferPlan.ok:slotIndex===4?!root.actionBusy&&!root.printLayer&&root.combinePlan.ok:slotIndex===5?root.maskAvailable:slotIndex===6?root.duplicateAvailable:slotIndex===8?!root.actionBusy&&!root.printLayer&&root.referencePlan.ok:true
         interactive:available
         hoverWhenUnavailable:true
@@ -749,6 +755,8 @@ Item{
                             id:folderNameplate;objectName:"soulFolderEntry_"+folderEntry.folder.id;property alias contextMenu:folderMenu
                             x:folderEntry.indent+folderEntry.small*2+16;width:Math.max(0,parent.width-x-folderEntry.gearWidth);height:parent.height;textOnly:true;bordered:false;customArtwork:true;labelText:"";selected:folderEntry.chosen||folderEntry.included;doubleClickEnabled:true
                             onTriggered:root.selectListRow("folder",folderEntry.folder.id)
+                            DragHandler{target:null;enabled:!root.listPanHeld&&!root.kindFiltering&&!folderEntry.effectiveLocked&&root.editingLayer!==folderEntry.folder.id;acceptedButtons:Qt.LeftButton;acceptedModifiers:Qt.NoModifier;onActiveChanged:if(active){root.startLayerDrag(folderEntry.folder.id,false);root.updateLayerDrag(folderNameplate.mapToItem(list,centroid.position.x,centroid.position.y));}onActiveTranslationChanged:if(active)root.updateLayerDrag(folderNameplate.mapToItem(list,centroid.position.x,centroid.position.y));onGrabChanged:(transition,point)=>{if(transition===PointerDevice.CancelGrabExclusive)root.cancelLayerDrag();else if(transition===PointerDevice.UngrabExclusive)root.commitLayerDrag();}}
+                            DragHandler{target:null;enabled:!root.listPanHeld&&!root.kindFiltering&&!folderEntry.effectiveLocked&&root.editingLayer!==folderEntry.folder.id;acceptedButtons:Qt.LeftButton;acceptedModifiers:Qt.AltModifier;onActiveChanged:if(active){root.startLayerDrag(folderEntry.folder.id,true);root.updateLayerDrag(folderNameplate.mapToItem(list,centroid.position.x,centroid.position.y));}onActiveTranslationChanged:if(active)root.updateLayerDrag(folderNameplate.mapToItem(list,centroid.position.x,centroid.position.y));onGrabChanged:(transition,point)=>{if(transition===PointerDevice.CancelGrabExclusive)root.cancelLayerDrag();else if(transition===PointerDevice.UngrabExclusive)root.commitLayerDrag();}}
                             onDoubleTriggered:if(!folderEntry.effectiveLocked)root.beginFolderRename(folderEntry.folder.id)
                             onWheel:e=>{const delta=e.angleDelta.y||e.pixelDelta.y;if(delta)root.viewport.doc.setFolderOpacity(folderEntry.folder.id,(folderEntry.folder.opacity??100)+(delta>0?1:-1));e.accepted=true;}
                             Column{anchors.fill:parent;anchors.margins:2
@@ -870,6 +878,7 @@ Item{
                     onTriggered:root.selectListRow("layer",entry.modelData.id)
                     onWheel:e=>{const delta=e.angleDelta.y||e.pixelDelta.y;if(delta)root.viewport?.doc.setLayerOpacity(entry.modelData.id,entry.modelData.opacity+(delta>0?1:-1));e.accepted=true;}
                     DragHandler{id:layerDrag;target:null;enabled:!root.listPanHeld&&!root.kindFiltering&&!entry.effectiveLocked&&root.editingLayer!==entry.modelData.id;acceptedButtons:Qt.LeftButton;acceptedModifiers:Qt.NoModifier;onActiveChanged:if(active){root.startLayerDrag(entry.modelData.id);root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));}onActiveTranslationChanged:if(active)root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));onGrabChanged:(transition,point)=>{if(transition===PointerDevice.CancelGrabExclusive)root.cancelLayerDrag();else if(transition===PointerDevice.UngrabExclusive)root.commitLayerDrag();}}
+                    DragHandler{id:layerDuplicateDrag;target:null;enabled:!root.listPanHeld&&!root.kindFiltering&&!entry.effectiveLocked&&root.editingLayer!==entry.modelData.id;acceptedButtons:Qt.LeftButton;acceptedModifiers:Qt.AltModifier;onActiveChanged:if(active){root.startLayerDrag(entry.modelData.id,true);root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));}onActiveTranslationChanged:if(active)root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));onGrabChanged:(transition,point)=>{if(transition===PointerDevice.CancelGrabExclusive)root.cancelLayerDrag();else if(transition===PointerDevice.UngrabExclusive)root.commitLayerDrag();}}
                     onDoubleTriggered:if(root.owner.isPerspectiveLayer(entry.modelData))root.viewport.beginPerspectiveEdit(entry.modelData.id);else entry.beginLayerRename()
                     readonly property bool mergeIncluded:root.viewport?.doc.mergeSelectionIds.includes(entry.modelData.id)??false
                     GohuText{objectName:"soulLayerMaskMark_"+entry.modelData.id;anchors.right:parent.right;anchors.rightMargin:(entry.compact?entry.gearWidth:0)+(layerEntry.mergeIncluded?12:2)+(entry.modelData.clipBaseId?14:0);anchors.top:parent.top;anchors.topMargin:2;visible:!!entry.modelData.mask;text:"◩";color:entry.modelData.mask?.enabled?Colors.rose:Colors.dark;font.pixelSize:9;z:3}
@@ -978,7 +987,7 @@ Item{
             onPressed:m=>{list.cancelFlick();startY=m.y;startScroll=list.contentY;}
             onPositionChanged:m=>{if(pressed)list.contentY=Math.max(list.originY,Math.min(list.originY+Math.max(0,list.contentHeight-list.height),startScroll+startY-m.y));}
         }
-        Rectangle{objectName:"soulLayerDropPreview";z:8;visible:!!root.dropLayer;x:0;y:list.y+(root.dropLayer?.y??0);width:list.width;height:root.dropLayer?.height??0;color:Colors.black;opacity:.15;border.width:1;border.color:Colors.rose}
+        Rectangle{objectName:"soulLayerDropPreview";z:8;visible:!!root.dropLayer&&!root.dropLayer.add;x:0;y:list.y+(root.dropLayer?.y??0);width:list.width;height:root.dropLayer?.height??0;color:Colors.black;opacity:.15;border.width:1;border.color:Colors.rose}
         NeonScrollBar{
             id:listBar
             objectName:"soulPane6ListScrollbar"

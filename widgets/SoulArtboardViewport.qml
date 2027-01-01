@@ -311,6 +311,7 @@ Flickable{
     function meshTransformSelection(){if(!doc.activeRegion){doc.notice="SELECT ARTWORK BEFORE MESH TRANSFORM";return false;}return beginSelectionTransform("mesh");}
     function copySelection(){return requestClipboard("copy");}
     function cutSelection(){return requestClipboard("cut");}
+    function clearLayerPixels(){if(regionJob)cancelTiledRegion();if(sampler.busy||sampleBinding||rasterJob||mergeJob||inlineText){doc.notice="ARTWORK SAMPLE OR EDIT BUSY";return false;}const ok=doc.clearLayerPixels();showMergeFeedback();return ok;}
     function deleteOutsideSelection(){if(regionJob)cancelTiledRegion();if(sampler.busy){doc.notice="ARTWORK SAMPLE BUSY";return false;}return doc.deleteOutsideSelection();}
     function pasteSelection(){if(regionJob)cancelTiledRegion();if(sampler.busy){doc.notice="ARTWORK SAMPLE BUSY";return false;}return doc.pasteSelection();}
     function cancelTiledRegion(clearNotice=false){

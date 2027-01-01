@@ -697,7 +697,7 @@ Item{
             Keys.onPressed:event=>{
                 if(event.key!==Qt.Key_Delete||event.modifiers!==Qt.NoModifier||!list.activeFocus||root.editingLayer!==""||Shortcut.protectedEditorFocus(root.Window.window?.activeFocusItem))return;
                 event.accepted=true;
-                if(!event.isAutoRepeat&&root.deleteAvailable)root.requestDelete();
+                if(!event.isAutoRepeat)root.viewport.clearLayerPixels();
             }
             model:root.displayRows
             currentIndex:root.displayRows.findIndex(r=>r.id===(root.selectedFolder?.id??root.selectedLayer?.id))

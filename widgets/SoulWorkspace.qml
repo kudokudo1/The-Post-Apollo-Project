@@ -80,6 +80,7 @@ Item {
     // The editable Open Hotkeys action leads to the same existing Help
     // owner. It never mounts a second editor or captures text-field input.
     function routeOpenHotkeys(event,fromPanel=false){
+        if(event.key===Qt.Key_Delete&&event.modifiers===Qt.NoModifier){event.accepted=true;if(!event.isAutoRepeat)canvasViewport.clearLayerPixels();return true;}
         const entry=Shortcuts.binding(event.key,event.modifiers,draft.shortcutDraft?.overrides??{});
         if(!entry||entry.kind!=="menu"||entry.action!=="openHotkeys")return false;
         const focusItem=root.Window.window?.activeFocusItem;

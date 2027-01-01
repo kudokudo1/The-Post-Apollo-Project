@@ -18,6 +18,7 @@ import "ApolloNotificationRoute.js" as ApolloNotificationRoute
 import "EmailNotificationActions.js" as EmailNotificationActions
 import "NotificationScopePolicy.js" as NotificationScopePolicy
 import "StartupNotificationPolicy.js" as StartupPolicy
+import "NotificationRetentionPolicy.js" as RetentionPolicy
 import "mail/ProtonNativeDeliveryAudit.js" as ProtonNativeDeliveryAudit
 
 Singleton {
@@ -230,6 +231,111 @@ Singleton {
     readonly property int maxHistoryAttachmentPreviewChars: 2097152
     property bool historyCapacityLocked: false
     property int notificationsRevision: 0
+
+    // Time retention is separate from the count cap. The default and every
+    // legacy policy are OFF / NEVER. Changing duration or enabling only
+    // admits newly created/revised history; existing history needs review.
+    property var historyRetention: RetentionPolicy.policy(null)
+    readonly property bool historyRetentionActive: RetentionPolicy.active(historyRetention)
+    property double historyRetentionLastCheck: 0
+    property bool historyRetentionClockHold: false
+    property var historyRetentionReview: null
+    property var historyRetentionWrite: null
+    property bool historyRetentionSaveDeferred: false
+    property bool historyRetentionClearDeferred: false
+    readonly property bool historyRetentionReady: policyReady&&historyReady&&historyEnabled
+        && ["ready","saved"].includes(policyStatus)&&!policySaveTimer.running&&["ready","saved"].includes(historyStatus)
+        && (!historyRetention.keepFavorites||(favoritesReady&&["ready","saved"].includes(favoritesStatus)))
+    function setHistoryRetention(days,enabled,keepFavorites) {
+        if(!policyReady||["parse-error","load-error","save-error"].includes(policyStatus)
+                ||RetentionPolicy.days(days)!==days||typeof enabled!=="boolean"||typeof keepFavorites!=="boolean")return false;
+        const current=historyRetention;
+        if(current.days===days&&current.enabled===enabled&&current.keepFavorites===keepFavorites&&!historyRetentionClockHold)return true;
+        const now=Date.now();
+        historyRetention=RetentionPolicy.policy({days:days,enabled:enabled,keepFavorites:keepFavorites,since:now});
+        historyRetentionLastCheck=now;historyRetentionClockHold=false;historyRetentionReview=null;
+        policyRevision++;schedulePolicySave();return true;
+    }
+    function retentionCandidates(policy,now,includeExisting) {
+        const result=[];
+        const activeIds=new Set();
+        for(let i=0;i<activeNotifications.count;i++)activeIds.add(String(activeNotifications.get(i).id));
+        for(let i=0;i<notifications.count;i++){
+            const entry=notifications.get(i),id=String(entry.id);
+            const held=activeIds.has(id)||Object.prototype.hasOwnProperty.call(liveExternalNotifications,id);
+            if(RetentionPolicy.eligible(entry,policy,now,held,policy.keepFavorites&&isFavoriteForNotification(entry),includeExisting))
+                result.push({id:id,stamp:RetentionPolicy.ageStamp(entry),revision:Number(entry.eventRevision||0)});
+        }
+        return result;
+    }
+    function cancelExistingRetentionReview(){historyRetentionReview=null;}
+    function previewExistingRetention() {
+        if(!historyRetentionReady||!historyRetentionActive||historyRetentionClockHold||historyRetentionWrite)return false;
+        const now=Date.now(),rows=retentionCandidates(historyRetention,now,true);
+        historyRetentionReview={policy:JSON.stringify(historyRetention),rows:rows,at:now};return true;
+    }
+    function applyExistingRetention() {
+        const review=historyRetentionReview,now=Date.now();
+        if(!review||!historyRetentionReady||historyRetentionClockHold||historyRetentionWrite)return false;
+        if(now<review.at||now-review.at>60000||review.policy!==JSON.stringify(historyRetention)){
+            historyRetentionReview=null;return false;
+        }
+        const rows=retentionCandidates(historyRetention,now,true);
+        if(JSON.stringify(rows)!==JSON.stringify(review.rows)){
+            historyRetentionReview={policy:JSON.stringify(historyRetention),rows:rows,at:now};return false;
+        }
+        historyRetention=RetentionPolicy.policy(Object.assign({},historyRetention,{since:1}));
+        historyRetentionReview=null;policyRevision++;schedulePolicySave();return true;
+    }
+    function checkHistoryRetention(now=Date.now()) {
+        if(!historyRetentionActive||historyRetentionClockHold)return false;
+        if(RetentionPolicy.clockDiscontinuity(historyRetentionLastCheck,now)){
+            historyRetentionClockHold=true;historyRetentionReview=null;return false;
+        }
+        historyRetentionLastCheck=now;
+        if(!historyRetentionReady||historyRetentionWrite||historySaveTimer.running)return false;
+        const rows=retentionCandidates(historyRetention,now,false);
+        if(!rows.length)return false;
+        // Write the exact filtered snapshot through the existing atomic
+        // history writer first. A failed write leaves the model untouched.
+        const ids=new Set(rows.map(x=>x.id)),rolling=[];
+        for(let i=0;i<notifications.count;i++){
+            const entry=notifications.get(i);
+            if(ids.has(String(entry.id))&&RollingPolicy.weatherTopic(entry))rolling.push(String(entry.id));
+        }
+        historyRetentionWrite={rows:rows,policy:JSON.stringify(historyRetention),rolling:rolling};
+        historyStatus="saving";historyCapacityWriting=maxHistoryEntries;
+        const document=historyDocument();
+        document.notifications=document.notifications.filter(entry=>!ids.has(String(entry.id)));
+        document.rollingDismissedIds=RollingPolicy.tombstones(rollingDismissedIds.concat(rolling));
+        historyFile.setText(JSON.stringify(document)+"\n");
+        return true;
+    }
+    function finishHistoryRetention(ok) {
+        const receipt=historyRetentionWrite;if(!receipt)return;
+        historyRetentionWrite=null;
+        let needsSave=historyRetentionSaveDeferred;
+        historyRetentionSaveDeferred=false;
+        if(ok){
+            const current=new Map(retentionCandidates(historyRetention,Date.now(),false).map(x=>[x.id,x]));
+            const exactPolicy=receipt.policy===JSON.stringify(historyRetention)&&!historyRetentionClockHold
+                && (!historyRetention.keepFavorites||(favoritesReady&&["ready","saved"].includes(favoritesStatus)));
+            const eligible=new Set(receipt.rows.filter(row=>exactPolicy&&JSON.stringify(current.get(row.id))===JSON.stringify(row)).map(row=>row.id));
+            for(let i=notifications.count-1;i>=0;i--){
+                const entry=notifications.get(i);
+                if(eligible.has(String(entry.id))){rememberRollingDismissal(entry);notifications.remove(i);}
+            }
+            if(eligible.size)markNotificationsChanged();
+            needsSave=needsSave||eligible.size!==receipt.rows.length;
+        }
+        if(historyRetentionClearDeferred){historyRetentionClearDeferred=false;clearHistory();return;}
+        if(needsSave)scheduleHistorySave();
+    }
+    Timer {
+        interval:60000;repeat:true;running:root.historyRetentionActive&&!root.historyRetentionClockHold
+        onRunningChanged: if(running)root.historyRetentionLastCheck=Date.now()
+        onTriggered: root.checkHistoryRetention()
+    }
 
     // Persistent source-wide notification policy.
     property int policyVersion: 1
@@ -1788,6 +1894,7 @@ Singleton {
     }
 
     function saveHistory() {
+        if(historyRetentionWrite){historyRetentionSaveDeferred=true;return;}
         if (!historyReady || !historyEnabled)
             return;
 
@@ -1798,6 +1905,7 @@ Singleton {
     }
 
     function clearHistory() {
+        if(historyRetentionWrite){historyRetentionClearDeferred=true;return;}
         historySaveTimer.stop();
 
         for(let i=0;i<notifications.count;i++)rememberRollingDismissal(notifications.get(i));
@@ -1944,10 +2052,12 @@ Singleton {
         onSaved: {
             root.historyCapacityPersisted=root.historyCapacityWriting;
             root.historyStatus = "saved";
+            root.finishHistoryRetention(true);
         }
 
         onSaveFailed: function (error) {
             root.historyStatus = "save-error";
+            root.finishHistoryRetention(false);
         }
     }
 
@@ -2079,6 +2189,7 @@ Singleton {
             "savedAt": Date.now(),
             "defaultSnoozeDurationMs": Number(defaultSnoozeDurationMs),
             "startupPopupSeconds": StartupPolicy.timeout(startupPopupSeconds),
+            "historyRetention": RetentionPolicy.policy(historyRetention),
             "reportAutomatic": {"weather":weatherReportAuto,"solar":solarReportAuto,"system":systemReportAuto},
             "githubFeed":{"enabled":githubFeedEnabled,"receipt":GitHubFeed.receipt(githubFeedReceipt)},
             "policies": policies
@@ -2120,6 +2231,7 @@ Singleton {
         }
 
         startupPopupSeconds=StartupPolicy.timeout(document.startupPopupSeconds);
+        historyRetention=RetentionPolicy.policy(document.historyRetention);
         githubFeedReceipt=GitHubFeed.receipt(document.githubFeed?.receipt);
         githubFeedEnabled=document.githubFeed?.enabled===true;
         const reportAuto=document.reportAutomatic;

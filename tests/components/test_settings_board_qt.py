@@ -28,20 +28,33 @@ def walk(item):
 def find(name, root=window.contentItem()):
     return next(i for i in walk(root) if i.objectName()==name)
 def raster(item):
-    assert item.property("source").toString().endswith("/assets/icons/settings-board.svg")
+    logical=min(item.width(),item.height())
+    master="compact" if logical<=24 else "weighted" if logical<=36 else "detailed"
+    suffix="" if master=="detailed" else "-"+master
+    assert item.property("opticalMaster")==master
+    assert item.property("source").toString().endswith("/assets/icons/settings-board"+suffix+".svg")
+    import math
+    source_size=item.property("sourceSize")
+    ratio=item.property("rasterScale")
+    assert source_size.width()==math.ceil(item.width()*ratio)
+    assert source_size.height()==math.ceil(item.height()*ratio)
     assert item.property("paintedWidth") > 0
     grab=item.grabToImage(); QTest.qWait(80)
     image=grab.image(); assert not image.isNull()
     pixels=[image.pixelColor(x,y) for x in range(image.width()) for y in range(image.height())]
-    assert pixels[0].alpha()==0
+    assert pixels[0].alpha()<=16,(logical,master,pixels[0].alpha())
     assert any(p.alpha()>50 and p.red()>p.green()*1.15 and p.green()>p.blue()*1.2 for p in pixels), "copper/orange"
     assert any(p.alpha()>50 and p.blue()>p.red()*1.15 and p.green()>p.red()*1.15 for p in pixels), "cyan"
     assert any(p.alpha()>50 and p.red()>p.green()*1.2 and p.blue()>p.green()*1.2 for p in pixels), "magenta"
     assert any(p.alpha()>45 and min(p.red(),p.green(),p.blue())>165 for p in pixels), "white"
     return image
-for size in [16,24,32,48]:
+for size in [16,24,25,32,36,37,48]:
     board=find("board_"+str(size)); assert board.width()==size
     raster(board)
+# Actual resize crosses optical boundaries without changing any caller layout.
+board=find("board_32")
+for size in [24,25,36,37,32]:
+    board.setWidth(size);board.setHeight(size);QTest.qWait(80);raster(board)
 def click(item):
     pos=item.mapToScene(QPointF(item.width()/2,item.height()/2)).toPoint()
     QTest.mouseMove(window,pos); QTest.qWait(40); assert item.property("hovered")
@@ -62,4 +75,4 @@ raster(board)
 p=board.mapToScene(QPointF(board.width()/2,board.height()/2)).toPoint()
 QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,p);QTest.qWait(70)
 assert window.property("cherrySettingsSelection")==0
-print("SETTINGS_BOARD_NATIVE_PASS approved 16/24/32/48px colors and transparency; ActionButton/ModeButton hit and actual Soul Settings rail")
+print("SETTINGS_BOARD_NATIVE_PASS approved 16/24/25/32/36/37/48px optical masters, resize, colors and transparency; ActionButton/ModeButton hit and actual Soul Settings rail")

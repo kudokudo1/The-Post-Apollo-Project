@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'assets/icons/settings-board.svg'
+      - 'assets/icons/settings-board-compact.svg'
+      - 'assets/icons/settings-board-weighted.svg'
       - 'components/SettingsArtwork.qml'
       - 'components/SettingsButton.qml'
       - 'components/ModeButton.qml'

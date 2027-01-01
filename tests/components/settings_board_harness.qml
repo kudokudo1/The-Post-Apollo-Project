@@ -12,7 +12,7 @@ Window {
     Row {
         x: 4; y: 4; spacing: 8
         Repeater {
-            model: [16,24,32,48]
+            model: [16,24,25,32,36,37,48]
             C.SettingsArtwork {
                 required property int modelData
                 objectName: "board_"+modelData

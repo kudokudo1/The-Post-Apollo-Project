@@ -59,3 +59,38 @@ recheck owner-current revocation and exact enrollment, enforce nonce
 retirement under durable custody, and atomically validate, snapshot and sign
 with the owner-held history. Original issue/spend/recovery needs this stronger
 boundary and cannot be connected to this read-only result.
+
+## Bounded signed transition continuity
+
+A distinct requester-signed query schema and signature domain requests
+continuity explicitly. The requester cannot silently downgrade to a plain
+head response; even a contradictory local policy refuses before sending.
+The separate history-role signed proof binds the exact original query,
+scope/enrollment/epoch/generation, separately signed observed head and a bounded
+ordered list of the existing C5 custody-spend role signed records. Both TLS and
+private packet exchange use the same parser. Existing plain head queries retain
+their exact behavior and remain HOLD.
+
+Every edge is signed by the enrolled distinct custody-spend role; exact C5
+record schema, purpose, scope, revocation generation, prior head and monotonic
+sequence are verified. Gaps, forks, repeated original IDs, repeated challenges,
+head cycles, wrong role, cross-scope, missing/extra edges and terminal mismatch
+refuse. Maximum two transitions in one exact packet; a larger span requires
+a future specific paged authenticated history operation, never partial success.
+Zero edges are valid only from an identical already-known head. No other
+consumer's records or message text are admitted.
+
+The existing C5 spend record does not itself include enrollmentRef (the
+separate history-role proof binds it). The independently administered
+custodian must ensure unique role keys and history epochs per enrollment/
+purpose and own current revocation, history continuity and original custody;
+this reference verifier cannot establish that from caller-created pins.
+A contiguous signed chain is cryptographic reference continuity, not a
+verified live global history, human review, original spend permission or
+authorization to dispatch. All production flags remain false. Scope-specific
+cross-consumer history cannot be inferred, leaked or skipped.
+
+Actual tests cover bounded zero/one/two-edge proofs, stale/forked/missing/
+duplicate/cross-role/generation and cross-scope refusal, explicit policy
+downgrade before traffic, and a spawned mutual TLS signed two-edge response.
+An ordinary signed response to the signed continuity request refuses.

@@ -20,7 +20,7 @@ from PhoneCustodianProtocol import (
     AUDIENCE, INTENT, ENROLLMENT, ROLE_RECORD, ROLE_NAMES, ROLES,
     HEX64, HEX32, REF, MAX, MAX_LEASE, PhoneC5Hold, canonical,
     _hold, _unique, _exact, _ref, _counter, _sha, _domain, _hash_fields,
-    _verify, ENROLL_FIELDS,
+    _verify, ENROLL_FIELDS, BASE_ROLE_FIELDS, SPEND_FIELDS, HISTORY_FIELDS,
 )
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -145,11 +145,6 @@ def prepare_review(connector, prepared, original, *, context, now, binding=None,
     _intent(wire, now)
     return PrivateExactReview(wire, original, prepared)
 
-
-BASE_ROLE_FIELDS = frozenset({"schema","audience","role","decision","intentSha256","consumer",
-                             "operationId","grantRef","grantGeneration","revocationGeneration","challenge"})
-SPEND_FIELDS = BASE_ROLE_FIELDS | {"historyEpoch","previousHeadSha256","previousSequence","headSha256","sequence"}
-HISTORY_FIELDS = BASE_ROLE_FIELDS | {"historyEpoch","headSha256","sequence","queryChallenge","originalState"}
 
 def verify_reference_evidence(review, *, enrollment_wire, enrollment_signature, reference_root_public,
                               requester_wire, requester_signature, reviewer_wire, reviewer_signature,

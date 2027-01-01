@@ -19,6 +19,7 @@ from PhoneCustodianProtocol import (AUDIENCE, ENROLLMENT, ENROLL_FIELDS,
 from BlueFerrySocialProjection import PROFILE
 
 QUERY = AUDIENCE + "/current-head-query.v1"
+QUERY_CONTINUITY = AUDIENCE + "/current-head-continuity-query.v1"
 RECEIPT = AUDIENCE + "/current-head-receipt.v1"
 SOCIAL = "social-phone"
 NOTIFICATIONS = "notifications-phone"
@@ -57,6 +58,7 @@ class VerifiedEnrollment:
     expected: ExpectedEnrollment = field(repr=False)
     requester_key: bytes = field(repr=False)
     history_key: bytes = field(repr=False)
+    custody_spend_key: bytes = field(repr=False)
     minimum_sequence: int
     expires_at: int
 
@@ -86,14 +88,14 @@ def verify_enrollment(pin, wire, signature, *, now):
     keys={k:bytes.fromhex(v) for k,v in keys.items()}
     if len(set(keys.values())|{pin.root_public})!=len(ROLE_NAMES)+1:
         _hold("ROLE_KEY_ALIAS_REFUSED")
-    return VerifiedEnrollment(pin,keys["requester"],keys["current-history"],max(pin.minimum_sequence,e["minimumSequence"]),e["expiresAt"])
+    return VerifiedEnrollment(pin,keys["requester"],keys["current-history"],keys["custody-spend"],max(pin.minimum_sequence,e["minimumSequence"]),e["expiresAt"])
 
 def _query_fields(enrolled, wire, now):
     if type(enrolled) is not VerifiedEnrollment:
         _hold("VERIFIED_ENROLLMENT_REQUIRED")
     q=_exact(wire,QUERY_FIELDS)
     p=enrolled.expected
-    if q["schema"]!=QUERY or q["audience"]!=AUDIENCE or q["consumer"]!=p.consumer or q["enrollmentRef"]!=p.enrollment_ref or q["historyEpoch"]!=p.history_epoch or type(q["revocationGeneration"]) is not int or q["revocationGeneration"]!=p.revocation_generation:
+    if q["schema"] not in (QUERY,QUERY_CONTINUITY) or q["audience"]!=AUDIENCE or q["consumer"]!=p.consumer or q["enrollmentRef"]!=p.enrollment_ref or q["historyEpoch"]!=p.history_epoch or type(q["revocationGeneration"]) is not int or q["revocationGeneration"]!=p.revocation_generation:
         _hold("QUERY_ENROLLMENT_OR_SCOPE_CHANGED")
     if not _counter(q["minimumSequence"]) or q["minimumSequence"]<enrolled.minimum_sequence or not _counter(q["knownSequence"]) or q["knownSequence"]<q["minimumSequence"] or not _ref(q["knownHeadSha256"],HEX64) or not _ref(q["nonce"],HEX64):
         _hold("QUERY_FLOOR_REFUSED")
@@ -103,7 +105,7 @@ def _query_fields(enrolled, wire, now):
 
 def _query(enrolled,wire,signature,now):
     q=_query_fields(enrolled,wire,now)
-    _verify(enrolled.requester_key,signature,wire,QUERY)
+    _verify(enrolled.requester_key,signature,wire,q["schema"])
     return q
 
 def packet(wire, signature):
@@ -145,18 +147,19 @@ class CurrentHeadQuery:
     """One attempt only; transport failures and rejected replies remain HOLD.
     The caller must independently own the previously observed head/floor.
     """
-    def __init__(self,enrolled,*,known_head,known_sequence,sign_request,now):
-        if type(enrolled) is not VerifiedEnrollment or not _counter(now):
+    def __init__(self,enrolled,*,known_head,known_sequence,sign_request,now,require_continuity=False):
+        if type(enrolled) is not VerifiedEnrollment or not _counter(now) or type(require_continuity) is not bool:
             _hold("VERIFIED_ENROLLMENT_REQUIRED")
         self.enrolled=enrolled
         p=enrolled.expected
-        self.wire=canonical(dict(schema=QUERY,audience=AUDIENCE,consumer=p.consumer,
+        schema=QUERY_CONTINUITY if require_continuity else QUERY
+        self.wire=canonical(dict(schema=schema,audience=AUDIENCE,consumer=p.consumer,
             enrollmentRef=p.enrollment_ref,historyEpoch=p.history_epoch,
             minimumSequence=enrolled.minimum_sequence,knownHeadSha256=known_head,
             knownSequence=known_sequence,revocationGeneration=p.revocation_generation,
             nonce=secrets.token_hex(32),issuedAt=now,expiresAt=min(now+MAX_LEASE,enrolled.expires_at)))
         _query_fields(enrolled,self.wire,now)
-        self.signature=sign_request(QUERY.encode("ascii")+b"\x00"+self.wire)
+        self.signature=sign_request(schema.encode("ascii")+b"\x00"+self.wire)
         _query(enrolled,self.wire,self.signature,now)
         self._used=False
         self._attempt_lock=threading.Lock()
@@ -165,9 +168,21 @@ class CurrentHeadQuery:
             if self._used:
                 _hold("QUERY_ALREADY_RETIRED")
             self._used=True
-    def accept(self,response_wire,response_signature,*,now):
+    def accept(self,response_wire,response_signature,*,now,require_continuity=None):
         self._claim()
-        return self._verify(response_wire,response_signature,now)
+        return self._response(response_wire,response_signature,now,require_continuity)
+    def _signed_policy(self,require_continuity,now):
+        signed_policy=_query(self.enrolled,self.wire,self.signature,now)["schema"]==QUERY_CONTINUITY
+        if require_continuity is not None and (type(require_continuity) is not bool or require_continuity!=signed_policy):
+            _hold("SIGNED_CONTINUITY_POLICY_MISMATCH")
+        return signed_policy
+
+    def _response(self,wire,signature,now,require_continuity):
+        if self._signed_policy(require_continuity,now):
+            from PhoneCustodianContinuity import verify_continuity
+            return verify_continuity(self,wire,signature,now=now)
+        return self._verify(wire,signature,now)
+
     def _verify(self,response_wire,response_signature,now):
         q=_query(self.enrolled,self.wire,self.signature,now)
         r=_exact(response_wire,RECEIPT_FIELDS)
@@ -189,12 +204,12 @@ class CurrentHeadQuery:
             "headSha256":r["headSha256"],"sequence":r["sequence"],
             "productionAuthority":False,"canSend":False,"independentCustodianVerified":False,
             "independentCurrentHistoryVerified":False,"safeToRetry":False}
-    def exchange(self,sock,*,clock=lambda:int(time.time())):
+    def exchange(self,sock,*,clock=lambda:int(time.time()),require_continuity=None):
         self._claim()
         # check before any traffic; actual native fixture has an anonymous pair.
         if type(sock) is not socket.socket or sock.family!=socket.AF_UNIX or (sock.type&15)!=socket.SOCK_SEQPACKET or sock.gettimeout() is None or not 0<sock.gettimeout()<=MAX_TIMEOUT:
             _hold("BOUNDED_PRIVATE_SEQPACKET_REQUIRED")
-        _query(self.enrolled,self.wire,self.signature,clock())
+        self._signed_policy(require_continuity,clock())
         request=packet(self.wire,self.signature)
         try:
             if sock.send(request)!=len(request):
@@ -202,23 +217,23 @@ class CurrentHeadQuery:
         except OSError:
             _hold("SEND_OUTCOME_UNKNOWN_HOLD")
         wire,sig=receive_packet(sock)
-        return self._verify(wire,sig,clock())
+        return self._response(wire,sig,clock(),require_continuity)
 
     def exchange_tls(self,raw,context,*,peer_fingerprint,server_hostname,
-                     timeout=MAX_TIMEOUT,clock=lambda:int(time.time())):
+                     timeout=MAX_TIMEOUT,clock=lambda:int(time.time()),require_continuity=None):
         """Same signed query over one bounded mutually authenticated stream.
         The owner supplies a connected socket and independently configured TLS
         context, expected hostname and peer certificate pin. No endpoint lookup.
         """
         from PhoneCustodianTlsWire import PinnedTlsChannel
         self._claim()
-        _query(self.enrolled,self.wire,self.signature,clock())
+        self._signed_policy(require_continuity,clock())
         with PinnedTlsChannel(raw,context,peer_fingerprint=peer_fingerprint,
                               server_side=False,server_hostname=server_hostname,
                               timeout=timeout) as channel:
             channel.send(self.wire,self.signature)
             wire,sig=channel.receive()
-            return self._verify(wire,sig,clock())
+            return self._response(wire,sig,clock(),require_continuity)
 
 
 def verify_current_head_query(enrolled,wire,signature,*,now):

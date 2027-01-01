@@ -80,3 +80,8 @@ def _verify(key, signature, wire, domain):
 ENROLL_FIELDS = frozenset({"schema","audience","enrollmentRef","principal","profile","routeSha256",
     "hostId","hostReleaseSha256","providerReleaseSha256","historyEpoch","minimumSequence",
     "revocationGeneration","consumers","rolePublicKeys","expiresAt"})
+
+BASE_ROLE_FIELDS = frozenset({"schema","audience","role","decision","intentSha256","consumer",
+                             "operationId","grantRef","grantGeneration","revocationGeneration","challenge"})
+SPEND_FIELDS = BASE_ROLE_FIELDS | {"historyEpoch","previousHeadSha256","previousSequence","headSha256","sequence"}
+HISTORY_FIELDS = BASE_ROLE_FIELDS | {"historyEpoch","headSha256","sequence","queryChallenge","originalState"}

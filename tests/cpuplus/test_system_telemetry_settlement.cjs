@@ -10,6 +10,7 @@ assert.ok(a>=0&&z>a);
 function fixture(){
     return new Function(`let monitorSettlement=null,loading=false,errorText="",thermalRows=[],fanRows=[],systemRows=[];
     let launches=0,outcomes=[],refreshes=0,detailPublishedAttempt=0;
+    let cpuDetailRequest=null,cpuDetailSample=null,cpuDetailEpoch=0,cpuDetailSampleAt=0;
     const monitorProcess={running:false,exec(){launches++;this.running=true;}};
     const contributorDemand=[], observationHistoryBank=null;
     function monitorScript(){return "fixture";}
@@ -19,13 +20,13 @@ function fixture(){
         acquisitionAccounting,
         get detailPublishedAttempt(){ return detailPublishedAttempt; },
         set detailPublishedAttempt(serial){ detailPublishedAttempt=serial; },
-        accountMonitorOutcome,
+        accountMonitorOutcome,publishCpuDetail,
         get errorText(){return errorText;},set errorText(v){errorText=v;},
         get loading(){return loading;},set loading(v){loading=v;},
         traceSubprocessLag(){},publishObservationRows(p){thermalRows=p.thermal||[];fanRows=p.fans||[];systemRows=p.system||[];},
         recordHistoryOutcome(){},refreshed(){refreshes++;},monitorObservation(ok){outcomes.push(ok);}
     };
-    `+src.slice(src.indexOf("    function accountMonitorOutcome("),src.indexOf("    property var monitorSettlement"))+src.slice(a,z)+`
+    `+src.slice(src.indexOf("    function publishCpuDetail("),src.indexOf("    // Bounded optional session recorder"))+src.slice(src.indexOf("    function accountMonitorOutcome("),src.indexOf("    property var monitorSettlement"))+src.slice(a,z)+`
     return {refresh,event:acceptMonitorEvent,expire:expireMonitor,worker:monitorProcess,
         accounting:readAcquisitionAccounting,
         state:()=>({monitorSettlement,loading,errorText,launches,outcomes:[...outcomes],refreshes,systemRows,detailPublishedAttempt})};`)();

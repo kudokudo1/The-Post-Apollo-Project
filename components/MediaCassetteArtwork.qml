@@ -245,6 +245,7 @@ Item {
         Column {
             x: 34; y: 94; width: 192; spacing: 1
             Text {
+                objectName: "mediaCassetteTitleInk"
                 width: parent.width; text: cassette.faceTitle
                 visible: text.length > 0
                 font.pixelSize: 10; font.bold: true

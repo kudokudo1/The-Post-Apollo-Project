@@ -967,11 +967,35 @@ Item {
                                     scale:root.galleryMode ? entryButton.galleryScale : 1
                                     opacity:root.galleryMode ? entryButton.galleryOpacity : 1
                                     active:entryButton.mediaFolderCassette
-                                    sourceComponent:MediaCassetteIcon {
-                                        cassettePalette:"apollo"
-                                        detailed:root.galleryMode
-                                        printedName:root.galleryMode ? modelData.name : ""
-                                        Accessible.ignored:true
+                                    sourceComponent:root.galleryMode ? galleryCassetteFace : folderCassetteIcon
+                                    Component {
+                                        id:folderCassetteIcon
+                                        MediaCassetteIcon {
+                                            cassettePalette:"apollo"
+                                            Accessible.ignored:true
+                                        }
+                                    }
+                                    Component {
+                                        id:galleryCassetteFace
+                                        Item {
+                                            // Use the same molded front and layered hardware as
+                                            // a physically ejected cassette, without issuing media.
+                                            MediaCassetteArtwork {
+                                                id:physicalFace
+                                                objectName:"shelfGalleryPhysicalCassette"
+                                                frontOn:true
+                                                readonly property real paintScale:Math.max(0,Math.min(
+                                                    parent.width/frontPaintBounds.width,
+                                                    parent.height/frontPaintBounds.height))
+                                                width:implicitWidth*paintScale
+                                                height:implicitHeight*paintScale
+                                                x:(parent.width-frontPaintBounds.width*paintScale)/2-frontPaintBounds.x*paintScale
+                                                y:(parent.height-frontPaintBounds.height*paintScale)/2-frontPaintBounds.y*paintScale
+                                                trackTitle:modelData.name
+                                                artist:"FOLDER"
+                                                Accessible.ignored:true
+                                            }
+                                        }
                                     }
                                 }
                                 Loader {

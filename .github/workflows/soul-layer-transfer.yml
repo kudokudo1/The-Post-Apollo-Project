@@ -12,6 +12,7 @@ on:
       - 'widgets/SoulArtboardViewport.qml'
       - 'tests/components/*soul_layer_transfer*'
       - 'tests/components/*soul_delete_pixels*'
+      - 'tests/components/*soul_range_scroll*'
       - 'tests/components/*soul_layer_duplicate*'
       - 'tests/components/*soul_layer_properties*'
       - 'tests/components/*soul_layer_stack*'
@@ -46,6 +47,7 @@ jobs:
       - run: node tests/components/test_soul_shortcut_policy.cjs
       - run: python -B tests/components/test_soul_layer_transfer_qt.py
       - run: python -B tests/components/test_soul_delete_pixels_qt.py
+      - run: python -B tests/components/test_soul_range_scroll_qt.py
       - run: python -B tests/components/test_soul_layer_duplicate_qt.py
       - run: python -B tests/components/test_soul_layer_properties_qt.py
       - run: node tests/components/test_soul_folder_policy.cjs

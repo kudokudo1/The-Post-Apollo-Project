@@ -55,6 +55,7 @@ Item{
     SoulHalftoneDialog{id:halftoneDialog;owner:root.owner;x:Math.min(0,root.width-width);y:30}
     SoulAdjustmentDialog{id:adjustmentDialog;owner:root.owner;x:Math.min(0,root.width-width);y:30}
     function openAdjustment(id,create){if(!owner?.selectLayer(id))return false;if(create&&!owner.addAdjustmentLayer())return false;const b=owner.selectedBoard,l=owner.selectedLayer(b);Qt.callLater(()=>{if(owner.selectedBoard?.id===b.id&&owner.selectedLayer(owner.selectedBoard)?.id===l.id)adjustmentDialog.edit(b,l);});return true;}
+    property bool listPanHeld:false
     property var dragLayer:null
     property var dropLayer:null
     function startLayerDrag(id){if(printLayer||kindFiltering)return false;const l=layers.find(v=>v.id===id);if(!l||viewport.doc.layerLocked(board,l))return false;dragLayer={boardId:board.id,id:id};dropLayer=null;return true;}
@@ -85,6 +86,7 @@ Item{
     // disappearing delegate's QML context.
     function selectListRow(kind,id,mode="choose"){
         const doc=owner;if(!doc)return false;
+        if(mode==="range"||mode==="range-add"){const ok=doc.selectRowRange(id,displayRows.map(v=>v.id),mode==="range-add");focusLayerList();return ok;}
         const ok=kind==="folder"
             ?(mode==="choose"?doc.chooseFolderRow(id):mode==="add"?doc.addRowToSelection(id):doc.toggleRowSelection(id))
             :(mode==="choose"?doc.chooseLayerRow(id):mode==="add"?doc.addLayerToSelection(id):doc.toggleLayerMerge(id));
@@ -695,10 +697,14 @@ Item{
             interactive:listHost.overflow
             Keys.priority:Keys.BeforeItem
             Keys.onPressed:event=>{
-                if(event.key!==Qt.Key_Delete||event.modifiers!==Qt.NoModifier||!list.activeFocus||root.editingLayer!==""||Shortcut.protectedEditorFocus(root.Window.window?.activeFocusItem))return;
+                if(event.modifiers!==Qt.NoModifier||!list.activeFocus||root.editingLayer!==""||Shortcut.protectedEditorFocus(root.Window.window?.activeFocusItem))return;
+                if(event.key===Qt.Key_Space){event.accepted=true;if(!event.isAutoRepeat)root.listPanHeld=true;return;}
+                if(event.key!==Qt.Key_Delete)return;
                 event.accepted=true;
                 if(!event.isAutoRepeat)root.viewport.clearLayerPixels();
             }
+            Keys.onReleased:event=>{if(event.key===Qt.Key_Space&&root.listPanHeld){root.listPanHeld=false;event.accepted=true;}}
+            onActiveFocusChanged:if(!activeFocus)root.listPanHeld=false
             model:root.displayRows
             currentIndex:root.displayRows.findIndex(r=>r.id===(root.selectedFolder?.id??root.selectedLayer?.id))
             onCurrentIndexChanged:if(currentIndex>=0)positionViewAtIndex(currentIndex,ListView.Contain)
@@ -765,9 +771,9 @@ Item{
                         }
                         MouseArea{
                             x:folderEntry.indent+folderEntry.small;width:Math.max(0,parent.width-x-folderEntry.gearWidth);height:parent.height;z:6
-                            acceptedButtons:Qt.LeftButton;property bool additive:false
-                            onPressed:mouse=>{additive=(mouse.modifiers&Qt.ShiftModifier)!==0;mouse.accepted=additive||(mouse.modifiers&Qt.ControlModifier)!==0;}
-                            onClicked:root.selectListRow("folder",folderEntry.folder.id,additive?"add":"toggle")
+                            acceptedButtons:Qt.LeftButton;property string selectionMode:""
+                            onPressed:mouse=>{const shift=!!(mouse.modifiers&Qt.ShiftModifier),ctrl=!!(mouse.modifiers&Qt.ControlModifier);selectionMode=shift?(ctrl?"range-add":"range"):ctrl?"toggle":"";mouse.accepted=selectionMode!=="";}
+                            onClicked:root.selectListRow("folder",folderEntry.folder.id,selectionMode)
                         }
                         MouseArea{anchors.fill:parent;acceptedButtons:Qt.RightButton;z:5;onPressed:folderMenu.popup()}
                         Controls.Menu{id:folderMenu
@@ -863,7 +869,7 @@ Item{
                     doubleClickEnabled:true
                     onTriggered:root.selectListRow("layer",entry.modelData.id)
                     onWheel:e=>{const delta=e.angleDelta.y||e.pixelDelta.y;if(delta)root.viewport?.doc.setLayerOpacity(entry.modelData.id,entry.modelData.opacity+(delta>0?1:-1));e.accepted=true;}
-                    DragHandler{id:layerDrag;target:null;enabled:!root.kindFiltering&&!entry.effectiveLocked&&root.editingLayer!==entry.modelData.id;acceptedButtons:Qt.LeftButton;acceptedModifiers:Qt.NoModifier;onActiveChanged:if(active){root.startLayerDrag(entry.modelData.id);root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));}onActiveTranslationChanged:if(active)root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));onGrabChanged:(transition,point)=>{if(transition===PointerDevice.CancelGrabExclusive)root.cancelLayerDrag();else if(transition===PointerDevice.UngrabExclusive)root.commitLayerDrag();}}
+                    DragHandler{id:layerDrag;target:null;enabled:!root.listPanHeld&&!root.kindFiltering&&!entry.effectiveLocked&&root.editingLayer!==entry.modelData.id;acceptedButtons:Qt.LeftButton;acceptedModifiers:Qt.NoModifier;onActiveChanged:if(active){root.startLayerDrag(entry.modelData.id);root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));}onActiveTranslationChanged:if(active)root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));onGrabChanged:(transition,point)=>{if(transition===PointerDevice.CancelGrabExclusive)root.cancelLayerDrag();else if(transition===PointerDevice.UngrabExclusive)root.commitLayerDrag();}}
                     onDoubleTriggered:if(root.owner.isPerspectiveLayer(entry.modelData))root.viewport.beginPerspectiveEdit(entry.modelData.id);else entry.beginLayerRename()
                     readonly property bool mergeIncluded:root.viewport?.doc.mergeSelectionIds.includes(entry.modelData.id)??false
                     GohuText{objectName:"soulLayerMaskMark_"+entry.modelData.id;anchors.right:parent.right;anchors.rightMargin:(entry.compact?entry.gearWidth:0)+(layerEntry.mergeIncluded?12:2)+(entry.modelData.clipBaseId?14:0);anchors.top:parent.top;anchors.topMargin:2;visible:!!entry.modelData.mask;text:"◩";color:entry.modelData.mask?.enabled?Colors.rose:Colors.dark;font.pixelSize:9;z:3}
@@ -903,12 +909,13 @@ Item{
                 }
                 MouseArea{
                     x:activeLayerButton.x;width:parent.width-x-(entry.compact?0:entry.gearWidth);height:parent.height;z:6;acceptedButtons:Qt.LeftButton
-                    property bool additive:false
+                    property string selectionMode:""
                     onPressed:mouse=>{
-                        additive=(mouse.modifiers&Qt.ShiftModifier)!==0;
-                        mouse.accepted=additive||(mouse.modifiers&Qt.ControlModifier)!==0;
+                        const shift=!!(mouse.modifiers&Qt.ShiftModifier),ctrl=!!(mouse.modifiers&Qt.ControlModifier);
+                        selectionMode=shift?(ctrl?"range-add":"range"):ctrl?"toggle":"";
+                        mouse.accepted=selectionMode!=="";
                     }
-                    onClicked:root.selectListRow("layer",entry.modelData.id,additive?"add":"toggle")
+                    onClicked:root.selectListRow("layer",entry.modelData.id,selectionMode)
                 }
                 MouseArea{anchors.fill:parent;z:5;acceptedButtons:Qt.RightButton;onPressed:layerLockMenu.popup()}
                 Controls.Menu{
@@ -959,6 +966,17 @@ Item{
                 }
                 }
             }
+        }
+        MouseArea{
+            objectName:"soulPane6SpacePan"
+            anchors.fill:list;z:10
+            visible:root.listPanHeld&&listHost.overflow&&!root.dragLayer
+            enabled:visible;acceptedButtons:Qt.LeftButton;preventStealing:true
+            cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
+            property real startY:0
+            property real startScroll:0
+            onPressed:m=>{list.cancelFlick();startY=m.y;startScroll=list.contentY;}
+            onPositionChanged:m=>{if(pressed)list.contentY=Math.max(list.originY,Math.min(list.originY+Math.max(0,list.contentHeight-list.height),startScroll+startY-m.y));}
         }
         Rectangle{objectName:"soulLayerDropPreview";z:8;visible:!!root.dropLayer;x:0;y:list.y+(root.dropLayer?.y??0);width:list.width;height:root.dropLayer?.height??0;color:Colors.black;opacity:.15;border.width:1;border.color:Colors.rose}
         NeonScrollBar{

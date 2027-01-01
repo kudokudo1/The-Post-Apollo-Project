@@ -598,6 +598,17 @@ QtObject{
     }
     // Additive pointer selection shares the existing board-local merge set.
     // Keep exactly one active editing layer; never broadcast brush edits.
+    // Range selection follows the actual displayed top-first list. The
+    // primary editing layer remains the anchor; brush edits are not broadcast.
+    function selectRowRange(id,visibleIds,append=false){
+        const b=selectedBoard,rank=layerRows(b).map(v=>v.id);
+        if(!b||!Array.isArray(visibleIds)||new Set(visibleIds).size!==visibleIds.length||visibleIds.some((v,i)=>!rank.includes(v)||i>0&&rank.indexOf(v)<=rank.indexOf(visibleIds[i-1])))return false;
+        const active=selectedFolder(b)??selectedLayer(b),a=visibleIds.indexOf(active?.id),z=visibleIds.indexOf(id);
+        if(z<0)return false;
+        if(a<0)return folders(b).some(f=>f.id===id)?chooseFolderRow(id):chooseLayerRow(id);
+        const span=visibleIds.slice(Math.min(a,z),Math.max(a,z)+1),ids=append?Array.from(new Set(rowSelectionIds.concat(span))):span;
+        const next=Object.assign({},mergeSelections);next[selectedId]=ids;mergeSelections=next;return true;
+    }
     function addRowToSelection(id){
         if(!layerList(selectedBoard).some(l=>l.id===id)&&!folders(selectedBoard).some(f=>f.id===id))return false;
         const active=selectedFolder(selectedBoard)??selectedLayer(selectedBoard);

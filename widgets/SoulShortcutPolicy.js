@@ -90,6 +90,7 @@ function defaults(){
         locked("zoom-wheel","Pointer zoom",0,Control,"Ctrl+wheel"),
         locked("straight-brush-gesture","Straight brush stroke",0,Shift,"Shift+drag"),
         locked("brush-size-gesture","Drag brush size",0,Control|Alt,"Ctrl+Alt+drag"),
+        locked("layer-list-space-pan","Scroll the focused layer list",32,0,"Space+drag (Layer list)"),
         locked("layer-delete-context","Clear selected pixels / active layer ink",Delete,0,"Delete (Canvas / Layer list)"),
         locked("middle-undo-gesture","Undo on canvas (drag to pan)",0,0,"Middle click")
     ]

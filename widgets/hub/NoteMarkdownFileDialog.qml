@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Dialogs
 import Quickshell
 import Quickshell.Io
+import "../../components"
 
 // Only instantiated by an explicit file action in TASKS Notes.
 Item {
@@ -35,34 +36,44 @@ Item {
         maxUnits = maximum;
         body = source;
         notice(kind === "import" ? "SELECT MARKDOWN FILE" : "SELECT NEW MARKDOWN PATH");
-        picker.open();
+        if(kind==="import")credenzaImport.open();else picker.open();
     }
     function contextHidden() {
         hiddenContext = true;
         if (!submitted && !finished) {
-            picker.close();
+            if(action==="import")credenzaImport.close();else picker.close();
             finish({ok:false,code:"FILE SELECTION CANCELLED"});
         }
         // Once submitted, observe the outcome. A write may already be committed.
     }
+    function submitUrl(url) {
+        if (finished || hiddenContext || submitted) return;
+        submitted = true;
+        frame = JSON.stringify({action:action,url:url,body:body,maxUnits:maxUnits}) + "\n";
+        body = "";
+        if (frame.length > 8*1024*1024) {finish({ok:false,code:"TRANSFER FRAME TOO LARGE"});return;}
+        notice(action === "import" ? "READING MARKDOWN" : "EXPORTING // NOT CONFIRMED");
+        deadline.restart();
+        worker.exec({command:["/usr/bin/python3","-I","-B",
+            Quickshell.shellPath("scripts/notes/markdown_file.py")]});
+    }
+    CredenzaSelectionPicker {
+        id: credenzaImport
+        title: "IMPORT MARKDOWN AS DRAFT"
+        mode: "file"
+        extensions: ["md","markdown"]
+        onSelected:urls=>transfer.submitUrl(urls[0])
+        onCanceled:transfer.finish({ok:false,code:"FILE SELECTION CANCELLED"})
+    }
+    // Existing explicit no-overwrite export remains on its established
+    // destination picker until generic Save As is independently qualified.
     FileDialog {
         id: picker
-        title: transfer.action === "import" ? "IMPORT MARKDOWN AS DRAFT" : "EXPORT MARKDOWN COPY // NO OVERWRITE"
-        fileMode: transfer.action === "import" ? FileDialog.OpenFile : FileDialog.SaveFile
+        title: "EXPORT MARKDOWN COPY // NO OVERWRITE"
+        fileMode: FileDialog.SaveFile
         nameFilters: ["Markdown (*.md *.markdown)"]
         defaultSuffix: "md"
-        onAccepted: {
-            if (transfer.finished || transfer.hiddenContext || transfer.submitted) return;
-            transfer.submitted = true;
-            transfer.frame = JSON.stringify({action:transfer.action,
-                url:selectedFile.toString(),body:transfer.body,maxUnits:transfer.maxUnits}) + "\n";
-            transfer.body = "";
-            if (transfer.frame.length > 8*1024*1024) {transfer.finish({ok:false,code:"TRANSFER FRAME TOO LARGE"});return;}
-            transfer.notice(transfer.action === "import" ? "READING MARKDOWN" : "EXPORTING // NOT CONFIRMED");
-            deadline.restart();
-            worker.exec({command:["/usr/bin/python3","-I","-B",
-                Quickshell.shellPath("scripts/notes/markdown_file.py")]});
-        }
+        onAccepted: transfer.submitUrl(selectedFile.toString())
         onRejected: transfer.finish({ok:false,code:"FILE SELECTION CANCELLED"})
     }
     Timer {
@@ -94,6 +105,7 @@ Item {
     }
     Process {
         id: worker
+        objectName:"noteMarkdownTransferWorker"
         stdinEnabled: true
         onStarted: {
             if (transfer.timedOut) {worker.running=false;return;}

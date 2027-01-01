@@ -153,8 +153,8 @@ class MP3SoundLibraryTests(unittest.TestCase):
         self.assertIn("SoundLibraryService.importAudio(", UI)
         self.assertIn("name.replace(/\\.(wav|mp3)$/i", UI)
         self.assertIn("+ WAV/MP3", UI)
-        self.assertIn("Sound files (*.wav *.mp3)", PICKER)
-        self.assertIn("MP3 audio (*.mp3)", PICKER)
+        self.assertIn('extensions: ["wav","mp3"]', PICKER)
+        self.assertIn("CredenzaSelectionPicker {", PICKER)
 
 
 if __name__ == "__main__":

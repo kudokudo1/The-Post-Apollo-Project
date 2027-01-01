@@ -1,24 +1,19 @@
 import QtQuick
-import QtQuick.Dialogs
+import "../../components"
 
-// Optional system file chooser. Loaded only after a deliberate IMPORT click.
-// Selection does not copy, modify, queue or upload the chosen file.
+// Selection only; the Publisher probe still verifies the exact local file.
 Item {
     id: picker
     signal fileSelected(string fileUrl)
     signal cancelled()
-    function openChooser() { dialog.open(); }
-    FileDialog {
+    function openChooser() { return dialog.open(); }
+    function closeChooser() { return dialog.close(); }
+    CredenzaSelectionPicker {
         id: dialog
         title: "POST-APOLLO PUBLISHER // LINK LOCAL MEDIA"
-        fileMode: FileDialog.OpenFile
-        options: FileDialog.ReadOnly
-        nameFilters: [
-            "Images / videos (*.png *.jpg *.jpeg *.webp *.mp4 *.webm *.mov)",
-            "Images (*.png *.jpg *.jpeg *.webp)",
-            "Videos (*.mp4 *.webm *.mov)"
-        ]
-        onAccepted: picker.fileSelected(selectedFile.toString())
-        onRejected: picker.cancelled()
+        mode: "file"
+        extensions: ["png","jpg","jpeg","webp","mp4","webm","mov"]
+        onSelected: urls=>picker.fileSelected(urls[0])
+        onCanceled: picker.cancelled()
     }
 }

@@ -150,7 +150,7 @@ function localArtworkCandidates(folder,id) {
 }
 
 
-// M6k // QtQuick.Dialogs.FolderDialog.selectedFolder is a file:/// URL.
+// M6k // Credenza directory selection is a file:/// URL.
 // Convert it to the existing localArtworkUrl() contract's absolute path.
 // This does not test file existence, scan folders or grant any write access.
 function localFolderPath(url) {

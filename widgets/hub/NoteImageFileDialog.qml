@@ -1,19 +1,19 @@
 import QtQuick
-import QtQuick.Dialogs
+import "../../components"
 
 // Selection only; parent owns request, draft identity and storage.
 Item {
     id: root
     signal selected(string url)
     signal cancelled()
-    function begin() { picker.open(); }
-    function cancel() { picker.close(); }
-    FileDialog {
+    function begin() { return picker.open(); }
+    function cancel() { return picker.close(); }
+    CredenzaSelectionPicker {
         id: picker
         title: "INSERT IMAGE // LOCAL FILE"
-        fileMode: FileDialog.OpenFile
-        nameFilters: ["Images (*.png *.svg *.jpg *.jpeg *.webp *.PNG *.SVG *.JPG *.JPEG *.WEBP *.gif *.bmp *.tif *.tiff *.GIF *.BMP *.TIF *.TIFF)"]
-        onAccepted: root.selected(selectedFile.toString())
-        onRejected: root.cancelled()
+        mode: "file"
+        extensions: ["png","svg","jpg","jpeg","webp","gif","bmp","tif","tiff"]
+        onSelected: urls=>root.selected(urls[0])
+        onCanceled: root.cancelled()
     }
 }

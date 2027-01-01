@@ -25,9 +25,24 @@ Item {
         removeArmedId = "";
         removeArmedName = "";
     }
+    // Each physical bay owns its one area and its existing draft/receipt
+    // lifetime. Do not construct the other two trees just to hide them.
+    // A deliberately reassigned area remains mounted after first use so an
+    // in-flight local edit or confirmation is not lost on navigation.
+    component AreaSlot: Loader {
+        required property string areaKey
+        property bool admitted: false
+        width: parent.width
+        active: admitted || pane.area === areaKey
+        visible: pane.area === areaKey
+        onLoaded: admitted = true
+    }
+
+    readonly property var newIdNameField: selectorSlot.item?.creationField ?? null
+    readonly property var detailEditor: detailsSlot.item?.editor ?? null
     readonly property bool editingText:
-        area === "selector" ? newIdNameField.editingText
-        : area === "details" ? detailEditor.editingText : false
+        area === "selector" ? (newIdNameField?.editingText ?? false)
+        : area === "details" ? (detailEditor?.editingText ?? false) : false
 
     readonly property var snapshot: SocialIdentityStore.snapshot
     readonly property var identities:
@@ -45,6 +60,7 @@ Item {
         ? SocialAccountDetailsStore.recordFor(effectiveId) : null
 
     function requestCreate() {
+        if (area !== "selector" || !newIdNameField) return;
         const title = newIdNameField.text.trim();
         if (!snapshot || !snapshot.writable || creationPending || title === "")
             return;
@@ -129,7 +145,7 @@ Item {
                 pane.creatingId = false;
                 pane.creationMode = "default";
                 pane.creationFeedback = "NEW ID SAVED // LOCAL";
-                newIdNameField.text = "";
+                if (newIdNameField) newIdNameField.text = "";
                 // Follow the new active layout only after its atomic save.
                 pane.idRequested("");
             } else if (SocialIdentityStore.storageState === "error"
@@ -159,343 +175,357 @@ Item {
             width: Math.max(1, scroller.width - 12 - scrollerRail.reservedExtent)
             spacing: 12
 
-            Column {
-                id: overviewSection
-                width: parent.width
-                spacing: 12
-                visible: pane.area === "overview"
-
-                GohuText {
+            AreaSlot {
+                id: overviewSlot
+                objectName: "cpuIdArea_overview"
+                areaKey: "overview"
+                sourceComponent: Column {
+                    id: overviewSection
                     width: parent.width
-                    text: "LOCAL SOCIAL IDS"
-                    color: Colors.magenta
-                    font.pixelSize: 12
-                    wrapMode: Text.WordWrap
-                }
-                QuietText {
-                    width: parent.width
-                    text: "POST-APOLLO ID MANAGEMENT // LOCAL INVENTORY"
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
-                }
-                GohuText {
-                    width: parent.width
-                    text: "IDS // " + pane.identities.length
-                    color: Colors.cyan
-                    font.pixelSize: 13
-                }
-                GohuText {
-                    width: parent.width
-                    text: pane.snapshot && pane.snapshot.activeName
-                          ? "ACTIVE SOCIAL LAYOUT // " + pane.snapshot.activeName
-                          : "ACTIVE SOCIAL LAYOUT // NONE LOADED"
-                    color: Colors.white
-                    font.pixelSize: 11
-                    wrapMode: Text.WordWrap
-                }
-                GohuText {
-                    width: parent.width
-                    text: "LOCAL ORGANIZATIONS // "
-                          + (SocialOrganizationDirectoryStore.state === "ready"
-                             ? SocialOrganizationDirectoryStore.saved.organizations.length
-                             : "NOT LOADED")
-                    color: Colors.cyan
-                    font.pixelSize: 11
-                    wrapMode: Text.WordWrap
-                }
-                QuietText {
-                    width: parent.width
-                    text: "ID ASSOCIATIONS // "
-                          + (SocialOrganizationLinksStore.state === "ready"
-                             ? SocialOrganizationLinksStore.saved.links.filter(function(link) {
-                                   return link.identityId === pane.effectiveId;
-                               }).length : "NOT LOADED")
-                    color: Colors.white
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
-                }
-                QuietText {
-                    width: parent.width
-                    text: pane.snapshot && pane.snapshot.error
-                          ? "STORAGE // " + pane.snapshot.error
-                          : "STORAGE // " + (pane.snapshot ? pane.snapshot.state : "UNAVAILABLE")
-                    color: Colors.orange
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
-                }
-                Rectangle {
-                    width: parent.width
-                    height: 1
-                    color: Colors.cyan
-                }
-                QuietText {
-                    width: parent.width
-                    text: "LOCAL IDS ARE LAYOUT LABELS, NOT SIGNED-IN PERSONS, "
-                          + "VERIFIED ORGANIZATIONS OR PERMISSION GRANTS."
-                    color: Colors.orange
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
-                }
-
-                // Independent host-returned membership preview. A selected
-                // local layout ID is never interpreted as a host principal.
-                CpuPlusIdVerifiedContextPane {
-                    id: verifiedHostContextPane
-                    width: parent.width
-                    height: implicitHeight
-                    activeMode: pane.area === "overview" && pane.visible
-                }
-            }
-
-            Column {
-                id: selectorSection
-                width: parent.width
-                spacing: 8
-                visible: pane.area === "selector"
-
-                QuietText {
-                    width: parent.width
-                    text: "SELECT LOCAL ID // EDIT DETAILS"
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
-                }
-                Repeater {
-                    model: pane.identities
-                    delegate: Row {
-                        id: idRow
-                        required property var modelData
-                        width: selectorSection.width
-                        height: 39
-                        spacing: 4
-                        ActionButton {
-                            width: idRow.width - removeButton.width - idRow.spacing
-                            height: parent.height
-                            label: idRow.modelData.name
-                            labelPixelSize: 10
-                            labelElide: Text.ElideRight
-                            contentPadding: 5
-                            selected: pane.effectiveId === idRow.modelData.id
-                            accentColor: Colors.cyan
-                            onClicked: {
-                                pane.cancelRemove();
-                                pane.idRequested(idRow.modelData.id);
-                            }
-                        }
-                        ActionButton {
-                            id: removeButton
-                            width: 34
-                            height: parent.height
-                            // Destructive removal is not an ordinary close. Reuse the
-                            // canonical cross ink, retain the exact arm/confirm path.
-                            label: DaggerGlyph.cross
-                            labelPixelSize: 20
-                            labelCenterOffsetY: label.charCodeAt(0) === 0x0F12 ? -2 : 0
-                            Accessible.name: "Remove local ID"
-                            destructive: true
-                            accentColor: Colors.red
-                            interactive: pane.snapshot && pane.snapshot.writable
-                                         && pane.identities.length > 1
-                                         && !pane.creatingId && !pane.creationPending
-                                         && pane.pendingRemoveId === ""
-                            onClicked: pane.armRemove(idRow.modelData.id,
-                                                      idRow.modelData.name)
-                        }
-                    }
-                }
-                Column {
-                    width: parent.width
-                    spacing: 7
-                    visible: pane.removeArmedId !== ""
+                    spacing: 12
+    
                     GohuText {
                         width: parent.width
-                        text: "REMOVE ID // " + pane.removeArmedName
-                        color: Colors.red
+                        text: "LOCAL SOCIAL IDS"
+                        color: Colors.magenta
+                        font.pixelSize: 12
+                        wrapMode: Text.WordWrap
+                    }
+                    QuietText {
+                        width: parent.width
+                        text: "POST-APOLLO ID MANAGEMENT // LOCAL INVENTORY"
+                        font.pixelSize: 10
+                        wrapMode: Text.WordWrap
+                    }
+                    GohuText {
+                        width: parent.width
+                        text: "IDS // " + pane.identities.length
+                        color: Colors.cyan
+                        font.pixelSize: 13
+                    }
+                    GohuText {
+                        width: parent.width
+                        text: pane.snapshot && pane.snapshot.activeName
+                              ? "ACTIVE SOCIAL LAYOUT // " + pane.snapshot.activeName
+                              : "ACTIVE SOCIAL LAYOUT // NONE LOADED"
+                        color: Colors.white
+                        font.pixelSize: 11
+                        wrapMode: Text.WordWrap
+                    }
+                    GohuText {
+                        width: parent.width
+                        text: "LOCAL ORGANIZATIONS // "
+                              + (SocialOrganizationDirectoryStore.state === "ready"
+                                 ? SocialOrganizationDirectoryStore.saved.organizations.length
+                                 : "NOT LOADED")
+                        color: Colors.cyan
                         font.pixelSize: 11
                         wrapMode: Text.WordWrap
                     }
                     QuietText {
                         width: parent.width
-                        text: "PERMANENTLY REMOVES THIS LOCAL LAYOUT. "
-                              + "IF ACTIVE, THE FIRST REMAINING ID BECOMES ACTIVE. "
-                              + "CLEAR CONTACTS, ACCOUNT NAMES AND ORGANIZATION LINKS FIRST."
-                        color: Colors.orange
-                        font.pixelSize: 9
+                        text: "ID ASSOCIATIONS // "
+                              + (SocialOrganizationLinksStore.state === "ready"
+                                 ? SocialOrganizationLinksStore.saved.links.filter(function(link) {
+                                       return link.identityId === pane.effectiveId;
+                                   }).length : "NOT LOADED")
+                        color: Colors.white
+                        font.pixelSize: 10
                         wrapMode: Text.WordWrap
                     }
-                    ActionButton {
+                    QuietText {
                         width: parent.width
-                        height: 34
-                        label: pane.pendingRemoveId !== "" ? "REMOVING..."
-                               : "CONFIRM REMOVE ID"
-                        labelPixelSize: 9
-                        destructive: true
-                        accentColor: Colors.red
-                        interactive: pane.snapshot && pane.snapshot.writable
-                                     && pane.pendingRemoveId === ""
-                                     && !pane.creationPending
-                        onClicked: pane.requestRemove()
+                        text: pane.snapshot && pane.snapshot.error
+                              ? "STORAGE // " + pane.snapshot.error
+                              : "STORAGE // " + (pane.snapshot ? pane.snapshot.state : "UNAVAILABLE")
+                        color: Colors.orange
+                        font.pixelSize: 10
+                        wrapMode: Text.WordWrap
                     }
-                    ActionButton {
+                    Rectangle {
                         width: parent.width
-                        height: 29
-                        label: "CANCEL REMOVAL"
-                        labelPixelSize: 9
-                        destructive: true
-                        accentColor: Colors.red
-                        interactive: pane.pendingRemoveId === ""
-                        onClicked: pane.cancelRemove()
+                        height: 1
+                        color: Colors.cyan
+                    }
+                    QuietText {
+                        width: parent.width
+                        text: "LOCAL IDS ARE LAYOUT LABELS, NOT SIGNED-IN PERSONS, "
+                              + "VERIFIED ORGANIZATIONS OR PERMISSION GRANTS."
+                        color: Colors.orange
+                        font.pixelSize: 10
+                        wrapMode: Text.WordWrap
+                    }
+    
+                    // Independent host-returned membership preview. A selected
+                    // local layout ID is never interpreted as a host principal.
+                    CpuPlusIdVerifiedContextPane {
+                        id: verifiedHostContextPane
+                        width: parent.width
+                        height: implicitHeight
+                        activeMode: pane.area === "overview" && pane.visible
                     }
                 }
-                QuietText {
-                    width: parent.width
-                    visible: pane.removeFeedback !== ""
-                    text: pane.removeFeedback
-                    color: Colors.orange
-                    font.pixelSize: 9
-                    wrapMode: Text.WordWrap
-                }
-                ActionButton {
-                    width: parent.width
-                    height: 36
-                    label: pane.creatingId ? "CANCEL NEW ID" : "+ NEW ID"
-                    labelPixelSize: 10
-                    destructive: pane.creatingId
-                    accentColor: pane.creatingId ? Colors.red : Colors.magenta
-                    selected: pane.creatingId
-                    interactive: pane.snapshot && pane.snapshot.writable
-                                 && !pane.creationPending
-                                 && (pane.creatingId || pane.identities.length < 12)
-                    onClicked: {
-                        pane.creatingId = !pane.creatingId;
-                        pane.creationMode = "default";
-                        pane.creationFeedback = "";
-                        pane.cancelRemove();
-                        newIdNameField.text = "";
-                    }
-                }
-                Column {
+            }
+
+            AreaSlot {
+                id: selectorSlot
+                objectName: "cpuIdArea_selector"
+                areaKey: "selector"
+                sourceComponent: Column {
+                    id: selectorSection
+                    property alias creationField: newIdNameField
                     width: parent.width
                     spacing: 8
-                    visible: pane.creatingId
-
+    
                     QuietText {
                         width: parent.width
-                        text: "NEW LOCAL ID NAME"
-                        color: Colors.cyan
+                        text: "SELECT LOCAL ID // EDIT DETAILS"
                         font.pixelSize: 10
+                        wrapMode: Text.WordWrap
                     }
-                    CpuPlusIdField {
-                        id: newIdNameField
-                        width: parent.width
-                        height: 36
-                        maxLength: 32
-                        placeholder: "NEW ID NAME"
-                    }
-                    QuietText {
-                        width: parent.width
-                        text: "START FROM"
-                        color: Colors.cyan
-                        font.pixelSize: 9
-                    }
-                    Row {
-                        width: parent.width
-                        spacing: 4
-                        Repeater {
-                            model: [
-                                { key: "default", title: "DEFAULT" },
-                                { key: "copy", title: "COPY" },
-                                { key: "empty", title: "EMPTY" }
-                            ]
-                            delegate: ActionButton {
-                                required property var modelData
-                                width: (selectorSection.width - 8) / 3
-                                height: 31
-                                label: modelData.title
-                                labelPixelSize: 9
-                                contentPadding: 3
+                    Repeater {
+                        model: pane.identities
+                        delegate: Row {
+                            id: idRow
+                            required property var modelData
+                            width: selectorSection.width
+                            height: 39
+                            spacing: 4
+                            ActionButton {
+                                width: idRow.width - removeButton.width - idRow.spacing
+                                height: parent.height
+                                label: idRow.modelData.name
+                                labelPixelSize: 10
+                                labelElide: Text.ElideRight
+                                contentPadding: 5
+                                selected: pane.effectiveId === idRow.modelData.id
                                 accentColor: Colors.cyan
-                                selected: pane.creationMode === modelData.key
-                                onClicked: pane.creationMode = modelData.key
+                                onClicked: {
+                                    pane.cancelRemove();
+                                    pane.idRequested(idRow.modelData.id);
+                                }
                             }
+                            ActionButton {
+                                id: removeButton
+                                width: 34
+                                height: parent.height
+                                // Destructive removal is not an ordinary close. Reuse the
+                                // canonical cross ink, retain the exact arm/confirm path.
+                                label: DaggerGlyph.cross
+                                labelPixelSize: 20
+                                labelCenterOffsetY: label.charCodeAt(0) === 0x0F12 ? -2 : 0
+                                Accessible.name: "Remove local ID"
+                                destructive: true
+                                accentColor: Colors.red
+                                interactive: pane.snapshot && pane.snapshot.writable
+                                             && pane.identities.length > 1
+                                             && !pane.creatingId && !pane.creationPending
+                                             && pane.pendingRemoveId === ""
+                                onClicked: pane.armRemove(idRow.modelData.id,
+                                                          idRow.modelData.name)
+                            }
+                        }
+                    }
+                    Column {
+                        width: parent.width
+                        spacing: 7
+                        visible: pane.removeArmedId !== ""
+                        GohuText {
+                            width: parent.width
+                            text: "REMOVE ID // " + pane.removeArmedName
+                            color: Colors.red
+                            font.pixelSize: 11
+                            wrapMode: Text.WordWrap
+                        }
+                        QuietText {
+                            width: parent.width
+                            text: "PERMANENTLY REMOVES THIS LOCAL LAYOUT. "
+                                  + "IF ACTIVE, THE FIRST REMAINING ID BECOMES ACTIVE. "
+                                  + "CLEAR CONTACTS, ACCOUNT NAMES AND ORGANIZATION LINKS FIRST."
+                            color: Colors.orange
+                            font.pixelSize: 9
+                            wrapMode: Text.WordWrap
+                        }
+                        ActionButton {
+                            width: parent.width
+                            height: 34
+                            label: pane.pendingRemoveId !== "" ? "REMOVING..."
+                                   : "CONFIRM REMOVE ID"
+                            labelPixelSize: 9
+                            destructive: true
+                            accentColor: Colors.red
+                            interactive: pane.snapshot && pane.snapshot.writable
+                                         && pane.pendingRemoveId === ""
+                                         && !pane.creationPending
+                            onClicked: pane.requestRemove()
+                        }
+                        ActionButton {
+                            width: parent.width
+                            height: 29
+                            label: "CANCEL REMOVAL"
+                            labelPixelSize: 9
+                            destructive: true
+                            accentColor: Colors.red
+                            interactive: pane.pendingRemoveId === ""
+                            onClicked: pane.cancelRemove()
                         }
                     }
                     QuietText {
                         width: parent.width
-                        visible: pane.creationMode === "copy"
-                        text: "COPY LAYOUT FROM // " + (pane.inspectedId
-                                                         ? pane.inspectedId.name : "NONE")
-                        color: Colors.orange
-                        font.pixelSize: 9
-                        wrapMode: Text.WordWrap
-                    }
-                    QuietText {
-                        width: parent.width
-                        text: "CREATING A LOCAL LAYOUT ID DOES NOT SIGN IN "
-                              + "OR CONNECT A PROVIDER."
+                        visible: pane.removeFeedback !== ""
+                        text: pane.removeFeedback
                         color: Colors.orange
                         font.pixelSize: 9
                         wrapMode: Text.WordWrap
                     }
                     ActionButton {
                         width: parent.width
-                        height: 35
-                        label: pane.creationPending ? "SAVING..." : "+ CREATE ID"
-                        labelPixelSize: 9
-                        accentColor: Colors.magenta
+                        height: 36
+                        label: pane.creatingId ? "CANCEL NEW ID" : "+ NEW ID"
+                        labelPixelSize: 10
+                        destructive: pane.creatingId
+                        accentColor: pane.creatingId ? Colors.red : Colors.magenta
+                        selected: pane.creatingId
                         interactive: pane.snapshot && pane.snapshot.writable
                                      && !pane.creationPending
-                                     && newIdNameField.text.trim().length > 0
-                                     && (pane.creationMode !== "copy"
-                                         || pane.inspectedId !== null)
-                        onClicked: pane.requestCreate()
+                                     && (pane.creatingId || pane.identities.length < 12)
+                        onClicked: {
+                            pane.creatingId = !pane.creatingId;
+                            pane.creationMode = "default";
+                            pane.creationFeedback = "";
+                            pane.cancelRemove();
+                            newIdNameField.text = "";
+                        }
                     }
-                }
-                QuietText {
-                    width: parent.width
-                    visible: pane.creationFeedback !== ""
-                    text: pane.creationFeedback
-                    color: Colors.orange
-                    font.pixelSize: 9
-                    wrapMode: Text.WordWrap
-                }
-                ActionButton {
-                    width: parent.width
-                    height: 30
-                    visible: pane.snapshot && (pane.snapshot.state === "error"
-                                              || pane.snapshot.state === "unsupported")
-                    label: "RELOAD LOCAL IDS"
-                    labelPixelSize: 9
-                    accentColor: Colors.yellow
-                    onClicked: SocialIdentityStore.reloadFromDisk()
-                }
-                QuietText {
-                    width: parent.width
-                    visible: pane.identities.length === 0
-                    text: "NO LOCAL IDS LOADED"
-                    color: Colors.orange
-                    wrapMode: Text.WordWrap
-                }
-                QuietText {
-                    width: parent.width
-                    text: "Choosing a row changes the editor focus only. "
-                          + "It does not switch the active Social layout or sign in."
-                    color: Colors.orange
-                    font.pixelSize: 9
-                    wrapMode: Text.WordWrap
+                    Column {
+                        width: parent.width
+                        spacing: 8
+                        visible: pane.creatingId
+    
+                        QuietText {
+                            width: parent.width
+                            text: "NEW LOCAL ID NAME"
+                            color: Colors.cyan
+                            font.pixelSize: 10
+                        }
+                        CpuPlusIdField {
+                            id: newIdNameField
+                            width: parent.width
+                            height: 36
+                            maxLength: 32
+                            placeholder: "NEW ID NAME"
+                        }
+                        QuietText {
+                            width: parent.width
+                            text: "START FROM"
+                            color: Colors.cyan
+                            font.pixelSize: 9
+                        }
+                        Row {
+                            width: parent.width
+                            spacing: 4
+                            Repeater {
+                                model: [
+                                    { key: "default", title: "DEFAULT" },
+                                    { key: "copy", title: "COPY" },
+                                    { key: "empty", title: "EMPTY" }
+                                ]
+                                delegate: ActionButton {
+                                    required property var modelData
+                                    width: (selectorSection.width - 8) / 3
+                                    height: 31
+                                    label: modelData.title
+                                    labelPixelSize: 9
+                                    contentPadding: 3
+                                    accentColor: Colors.cyan
+                                    selected: pane.creationMode === modelData.key
+                                    onClicked: pane.creationMode = modelData.key
+                                }
+                            }
+                        }
+                        QuietText {
+                            width: parent.width
+                            visible: pane.creationMode === "copy"
+                            text: "COPY LAYOUT FROM // " + (pane.inspectedId
+                                                             ? pane.inspectedId.name : "NONE")
+                            color: Colors.orange
+                            font.pixelSize: 9
+                            wrapMode: Text.WordWrap
+                        }
+                        QuietText {
+                            width: parent.width
+                            text: "CREATING A LOCAL LAYOUT ID DOES NOT SIGN IN "
+                                  + "OR CONNECT A PROVIDER."
+                            color: Colors.orange
+                            font.pixelSize: 9
+                            wrapMode: Text.WordWrap
+                        }
+                        ActionButton {
+                            width: parent.width
+                            height: 35
+                            label: pane.creationPending ? "SAVING..." : "+ CREATE ID"
+                            labelPixelSize: 9
+                            accentColor: Colors.magenta
+                            interactive: pane.snapshot && pane.snapshot.writable
+                                         && !pane.creationPending
+                                         && newIdNameField.text.trim().length > 0
+                                         && (pane.creationMode !== "copy"
+                                             || pane.inspectedId !== null)
+                            onClicked: pane.requestCreate()
+                        }
+                    }
+                    QuietText {
+                        width: parent.width
+                        visible: pane.creationFeedback !== ""
+                        text: pane.creationFeedback
+                        color: Colors.orange
+                        font.pixelSize: 9
+                        wrapMode: Text.WordWrap
+                    }
+                    ActionButton {
+                        width: parent.width
+                        height: 30
+                        visible: pane.snapshot && (pane.snapshot.state === "error"
+                                                  || pane.snapshot.state === "unsupported")
+                        label: "RELOAD LOCAL IDS"
+                        labelPixelSize: 9
+                        accentColor: Colors.yellow
+                        onClicked: SocialIdentityStore.reloadFromDisk()
+                    }
+                    QuietText {
+                        width: parent.width
+                        visible: pane.identities.length === 0
+                        text: "NO LOCAL IDS LOADED"
+                        color: Colors.orange
+                        wrapMode: Text.WordWrap
+                    }
+                    QuietText {
+                        width: parent.width
+                        text: "Choosing a row changes the editor focus only. "
+                              + "It does not switch the active Social layout or sign in."
+                        color: Colors.orange
+                        font.pixelSize: 9
+                        wrapMode: Text.WordWrap
+                    }
                 }
             }
 
-            Column {
-                id: detailsSection
-                width: parent.width
-                spacing: 10
-                visible: pane.area === "details"
-
-                CpuPlusIdDetailsEditor {
-                    id: detailEditor
+            AreaSlot {
+                id: detailsSlot
+                objectName: "cpuIdArea_details"
+                areaKey: "details"
+                sourceComponent: Column {
+                    id: detailsSection
+                    property alias editor: detailEditor
                     width: parent.width
-                    height: implicitHeight
-                    identityId: pane.effectiveId
+                    spacing: 10
+    
+                    CpuPlusIdDetailsEditor {
+                        id: detailEditor
+                        width: parent.width
+                        height: implicitHeight
+                        identityId: pane.effectiveId
+                    }
                 }
             }
         }

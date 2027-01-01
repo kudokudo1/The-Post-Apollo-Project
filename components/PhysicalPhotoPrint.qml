@@ -128,11 +128,11 @@ Item {
             y:photoPrint.face.apertureY+photoPrint.face.apertureHeight+photoPrint.face.margin
             width:Math.max(0,parent.width-2*x)
             height:Math.min(.85,photoPrint.face.depth*.43)
-            color:photoPrint.coolPaper?"#becfd7":"#ded0b8"
+            color:Qt.alpha(photoPrint.coolPaper?"#92a8b1":"#b8a387",.36)
             Rectangle {
                 anchors.left:parent.left;anchors.right:parent.right
                 y:parent.height;height:Math.min(.8,photoPrint.face.depth*.4)
-                color:photoPrint.coolPaper?"#eefaff":"#fff9ea"
+                color:Qt.alpha(photoPrint.coolPaper?"#eefaff":"#fff9ea",.53)
             }
         }
         // Deterministic relief tooth on the substrate UNDER the clear film.
@@ -202,27 +202,45 @@ Item {
                         const y=row*step+(variation(col,row,2)-.5)*step*.46;
                         if(x>m&&x<m+f.apertureWidth&&y>m&&y<bottom)continue;
                         const v=variation(col,row,3);
-                        const angle=.70+(variation(col,row,4)-.5)*.48;
-                        const sealed=Math.min(x,y,width-x,height-y)<outer+1
-                            || (x>=m-edging&&x<=m+f.apertureWidth+edging
-                                &&y>=m-edging&&y<=bottom+edging);
-                        const length=step*(sealed?.10+.08*v:.19+.17*v);
-                        const dx=Math.cos(angle)*length,dy=Math.sin(angle)*length;
-                        const offset=Math.min(sealed?.24:.47,step*(sealed?.11:.22));
-                        ctx.lineWidth=Math.max(.34,step*(sealed?.14:.24+.05*v));
-                        ctx.globalAlpha=sealed?.16+.12*v:.34+.29*v;
-                        ctx.strokeStyle=shadow;
-                        ctx.beginPath();ctx.moveTo(x-dx-offset,y-dy+offset);ctx.lineTo(x+dx-offset,y+dy+offset);ctx.stroke();
-                        ctx.globalAlpha=sealed?.21+.16*v:.43+.31*v;
-                        ctx.strokeStyle="#ffffff";
-                        ctx.beginPath();ctx.moveTo(x-dx+offset,y-dy-offset);ctx.lineTo(x+dx+offset,y+dy-offset);ctx.stroke();
-                        // A few rounded relief crowns sit between the paired
-                        // grooves. The tiny highlight is the illuminated slope,
-                        // not speckle deposited onto the photograph.
-                        if(!sealed&&variation(col,row,5)>.66){
-                            ctx.globalAlpha=.20+.20*v;
+                        const top=y<m;
+                        const side=!top&&y<bottom;
+                        const edgeDistance=Math.min(x,width-x);
+                        // Side seal is smooth on the exterior half of the
+                        // margin; only the inside shoulder takes light tooth.
+                        // Never let a raised ridge run into the outer rim.
+                        if(side&&(edgeDistance<m*.58||variation(col,row,6)<.44))continue;
+                        const chance=variation(col,row,7);
+                        if(top&&chance<.30)continue;
+                        if(!top&&!side&&chance<.12)continue;
+                        const angle=.70+(variation(col,row,4)-.5)*.54;
+                        const dot=variation(col,row,5)<(side?.17:top?.12:.27);
+                        const length=step*(dot?.035:side?.10+.15*v:top?.20+.28*v:.07+.32*v);
+                        const offset=Math.min(side?.27:.47,step*(side?.13:.22));
+                        const lineWidth=Math.max(.34,step*(side?.15:.22+.06*v));
+                        function relief(cx,cy,a,len,weight){
+                            const dx=Math.cos(a)*len,dy=Math.sin(a)*len;
+                            ctx.lineWidth=lineWidth;
+                            ctx.globalAlpha=weight*(.34+.29*v);
+                            ctx.strokeStyle=shadow;
+                            ctx.beginPath();ctx.moveTo(cx-dx-offset,cy-dy+offset);ctx.lineTo(cx+dx-offset,cy+dy+offset);ctx.stroke();
+                            ctx.globalAlpha=weight*(.43+.31*v);
+                            ctx.strokeStyle="#ffffff";
+                            ctx.beginPath();ctx.moveTo(cx-dx+offset,cy-dy-offset);ctx.lineTo(cx+dx+offset,cy+dy-offset);ctx.stroke();
+                        }
+                        relief(x,y,angle,length,side?.56:1);
+                        // Top is irregular waffle-like raised intersecting
+                        // hashes; bottom is mostly interrupted one-direction
+                        // Morse-like dashes and dots, rarely crossed.
+                        const cross=variation(col,row,8);
+                        if(!dot&&!side&&cross<(top?.62:.09))
+                            relief(x+(variation(col,row,9)-.5)*step*.28,
+                                   y+(variation(col,row,10)-.5)*step*.28,
+                                   angle-1.30+(variation(col,row,11)-.5)*.42,
+                                   length*(.55+.45*v),top?.83:.55);
+                        if(dot&&!side){
+                            ctx.globalAlpha=.18+.15*v;
                             ctx.fillStyle="#ffffff";
-                            ctx.beginPath();ctx.arc(x+offset*.45,y-offset*.45,step*(.11+.07*v),0,Math.PI*2);ctx.fill();
+                            ctx.beginPath();ctx.arc(x+offset*.45,y-offset*.45,step*(.09+.07*v),0,Math.PI*2);ctx.fill();
                         }
                     }
                 }

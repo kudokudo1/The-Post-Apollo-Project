@@ -261,6 +261,24 @@ Window {{
             bright=shade_mean(rw*3//4,2,rw-2,max(3,int(aperture.y()*sy*.55)))
             dark=shade_mean(2,rh-max(5,int(rh*.09)),rw//4,rh-3)
             assert bright-dark>12,(rw,rh,bright,dark)
+            assert seam.property("color").alphaF()<.5  # the crease lights existing tooth, not opaque paint
+            # Native larger print: outer half of both long edges is pressed
+            # smooth, inner half retains some relief. Vertical local pixel
+            # contrast cancels the broad directional face gradient.
+            if aperture.x()*sx>=11:
+                margin=int(aperture.x()*sx)
+                start=int((aperture.y()+aperture.height()*.12)*sy)
+                end=int((aperture.y()+aperture.height()*.88)*sy)
+                def local_tooth(ax,bx):
+                    d=[]
+                    for y in range(start,end-1):
+                        for x in range(ax,bx):
+                            a,b=rendered.pixelColor(x,y),rendered.pixelColor(x,y+1)
+                            d.append(abs((a.red()+a.green()+a.blue())-(b.red()+b.green()+b.blue()))/3)
+                    return sum(d)/len(d)
+                outer=(local_tooth(3,margin//2)+local_tooth(rw-margin//2,rw-3))/2
+                inner=(local_tooth(int(margin*.67),margin-2)+local_tooth(rw-margin+2,rw-int(margin*.67)))/2
+                assert inner>outer+.45,(rw,margin,outer,inner)
             if save:assert rendered.save(save)
         top=named("photoRecessTopShadow",aperture);right=named("photoRecessRightShadow",aperture);bottom=named("photoRecessBottomShadow",aperture)
         assert top and right and bottom

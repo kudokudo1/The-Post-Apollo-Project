@@ -30,6 +30,24 @@ class MouseSettingsMount(unittest.TestCase):
             self.assertIn("anchors.top: " + top, body)
             self.assertIn("anchors.bottom: parent.bottom", body)
 
+    def test_one_button_owner_routes_catalog_to_actual_side_bays(self):
+        center=mounted("settingsMouseScrollDevicePane")
+        left=mounted("settingsMouseScrollFactorPane")
+        right=mounted("settingsMouseScrollApplyPane")
+        self.assertIn("buttonsControlHost: settingsMouseScrollFactorPane.buttonControlsHost", center)
+        self.assertIn("buttonsProfileHost: settingsMouseScrollApplyPane.buttonControlsHost",center)
+        self.assertIn("buttonsProfileActionsHost: settingsMouseScrollApplyPane.buttonActionsHost",center)
+        self.assertIn("buttonControlsOpen: settingsMouseScrollDevicePane.buttonControlsOpen",left)
+        self.assertIn("buttonControlsOpen: settingsMouseScrollDevicePane.buttonControlsOpen",right)
+        self.assertEqual(MOUSE.count("sourceComponent:CpuPlusMouseButtonPane"),1)
+        self.assertIn("active:mousePane.area===\"devices\"&&mousePane.buttonControlsLoaded", MOUSE)
+        self.assertIn("buttonLoader.item.canLeave()",MOUSE)
+        self.assertIn("splitProfileActionsHost.top",MOUSE)
+        button=(ROOT/"widgets/cpuplus/CpuPlusMouseButtonPane.qml").read_text()
+        for parent in ("root.controlsHost??body","root.profileHost??body","root.profileActionsHost??body"):
+            self.assertIn(parent,button)
+        self.assertIn('onPanelVisibleChanged:if(!panelVisible)cancelLearn()',button)
+
     def test_placeholders_not_overlapping_live_mouse(self):
         # Two middle-bay "SECTION RESERVED" labels should be absent for Mouse.
         guard = '&& cpuPlusWindow.settingsSubMode !== "MOUSE"'

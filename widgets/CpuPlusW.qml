@@ -2390,6 +2390,8 @@ PanelWindow {
 
         CpuPlusSettingsMouseScrollPane {
             id: settingsMouseScrollFactorPane
+            buttonControlsOpen: settingsMouseScrollDevicePane.buttonControlsOpen
+            panelVisible: cpuPlusWindow.menuOpen && visible
             cursorControlsOpen: settingsMouseScrollDevicePane.cursorControlsOpen
             area: "factor"
             visible: cpuPlusWindow.selectedModeIndex === 6
@@ -3012,6 +3014,10 @@ PanelWindow {
 
         CpuPlusSettingsMouseScrollPane {
             id: settingsMouseScrollDevicePane
+            panelVisible: cpuPlusWindow.menuOpen && visible
+            buttonsControlHost: settingsMouseScrollFactorPane.buttonControlsHost
+            buttonsProfileHost: settingsMouseScrollApplyPane.buttonControlsHost
+            buttonsProfileActionsHost: settingsMouseScrollApplyPane.buttonActionsHost
             area: "devices"
             visible: cpuPlusWindow.selectedModeIndex === 6
                      && cpuPlusWindow.settingsSubMode === "MOUSE"
@@ -3916,6 +3922,8 @@ PanelWindow {
 
         CpuPlusSettingsMouseScrollPane {
             id: settingsMouseScrollApplyPane
+            buttonControlsOpen: settingsMouseScrollDevicePane.buttonControlsOpen
+            panelVisible: cpuPlusWindow.menuOpen && visible
             cursorControlsOpen: settingsMouseScrollDevicePane.cursorControlsOpen
             area: "apply"
             visible: cpuPlusWindow.selectedModeIndex === 6

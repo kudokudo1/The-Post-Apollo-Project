@@ -12,6 +12,12 @@ on:
       - 'widgets/cpuplus/CpuPlus*Mouse*.qml'
       - 'tests/cpuplus/*mouse_button*'
       - 'tests/cpuplus/fixtures/MouseButtons*.qml'
+      - 'tests/cpuplus/test_mouse_catalog_native.py'
+      - 'tests/cpuplus/fixtures/MouseCatalogNative.qml'
+      - 'widgets/CpuPlusW.qml'
+      - 'widgets/cpuplus/CpuPlusSettingsKittyScrollPane.qml'
+      - 'widgets/cpuplus/CpuPlusSettingsZellijScrollPane.qml'
+      - 'widgets/cpuplus/CpuPlusSettingsScrollModePane.qml'
       - '.github/workflows/cpuplus-mouse-button-profiles.yml'
 permissions:
   contents: read
@@ -46,7 +52,7 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg mesa-dri-drivers dbus-daemon python3 git sway util-linux
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg mesa-dri-drivers dbus-daemon python3 git sway util-linux gcc wayland-devel
       - uses: actions/checkout@v4
       - name: Actual Sway syntax validator with private temporary user config
         run: |
@@ -67,3 +73,5 @@ jobs:
           done
           grep -q MOUSE_BUTTON_PERSIST_SAVE_PASS "$work/write"
           grep -q MOUSE_BUTTON_PERSIST_COLD_PASS "$work/read"
+      - name: Actual three-bay native catalog, focused side control and pinned profile actions
+        run: runuser -u nobody -- python3 -B tests/cpuplus/test_mouse_catalog_native.py

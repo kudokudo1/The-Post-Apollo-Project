@@ -45,58 +45,7 @@ Item {
                     available: !ZellijScrollSettings.busy
                     onBackRequested: ZellijScrollSettings.close()
                 }
-                ActionButton {
-                    width: parent.width
-                    height: 32
-                    label: ZellijScrollSettings.busy
-                           ? "INSPECTING CONFIG" : "REFRESH ZELLIJ CONFIG"
-                    labelPixelSize: 9
-                    available: !ZellijScrollSettings.busy
-                    onLeftClicked: ZellijScrollSettings.refresh()
-                }
-                GohuText {
-                    width: parent.width
-                    text: "CONFIG // " + ZellijScrollSettings.hostStatus.toUpperCase()
-                    color: ZellijScrollSettings.hostError.length
-                           ? Colors.orange : Colors.white
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
-                }
-                GohuText {
-                    width: parent.width
-                    text: "FILE // " + ZellijScrollSettings.configPath
-                    font.pixelSize: 9
-                    color: Colors.white
-                    wrapMode: Text.WrapAnywhere
-                }
-                GohuText {
-                    width: parent.width
-                    text: "MOUSE MODE // ZELLIJ HANDLES MOUSE EVENTS WHEN ENABLED."
-                    color: Colors.white
-                    font.pixelSize: 9
-                    wrapMode: Text.WordWrap
-                }
-                GohuText {
-                    width: parent.width
-                    text: "HOLD SHIFT WHILE SCROLLING TO LET KITTY HANDLE MOUSE INPUT WHEN ZELLIJ CAPTURES IT."
-                    color: Colors.cyan
-                    font.pixelSize: 9
-                    wrapMode: Text.WordWrap
-                }
-                GohuText {
-                    width: parent.width
-                    text: "ZELLIJ SCROLL MODE // UP/DOWN = LINE; PAGEUP/PAGEDOWN = PAGE; D/U = HALF PAGE IN DEFAULT SCROLL KEYMAP."
-                    color: Colors.white
-                    font.pixelSize: 9
-                    wrapMode: Text.WordWrap
-                }
-                GohuText {
-                    width: parent.width
-                    text: "CUSTOM KEYBINDS MAY DIFFER. CONFIG OPTIONS DO NOT OVERRIDE RUNNING PROGRAMS' OWN MOUSE HANDLERS."
-                    color: Colors.orange
-                    font.pixelSize: 9
-                    wrapMode: Text.WordWrap
-                }
+
             }
 
             Column {
@@ -225,6 +174,58 @@ Item {
                     text: "ZELLIJ // CONFIG CONTROL"
                     color: Colors.cyan
                     font.pixelSize: 12
+                }
+                ActionButton {
+                    width: parent.width
+                    height: 32
+                    label: ZellijScrollSettings.busy
+                           ? "INSPECTING CONFIG" : "REFRESH ZELLIJ CONFIG"
+                    labelPixelSize: 9
+                    available: !ZellijScrollSettings.busy
+                    onLeftClicked: ZellijScrollSettings.refresh()
+                }
+                GohuText {
+                    width: parent.width
+                    text: "CONFIG // " + ZellijScrollSettings.hostStatus.toUpperCase()
+                    color: ZellijScrollSettings.hostError.length
+                           ? Colors.orange : Colors.white
+                    font.pixelSize: 10
+                    wrapMode: Text.WordWrap
+                }
+                GohuText {
+                    width: parent.width
+                    text: "FILE // " + ZellijScrollSettings.configPath
+                    font.pixelSize: 9
+                    color: Colors.white
+                    wrapMode: Text.WrapAnywhere
+                }
+                GohuText {
+                    width: parent.width
+                    text: "MOUSE MODE // ZELLIJ HANDLES MOUSE EVENTS WHEN ENABLED."
+                    color: Colors.white
+                    font.pixelSize: 9
+                    wrapMode: Text.WordWrap
+                }
+                GohuText {
+                    width: parent.width
+                    text: "HOLD SHIFT WHILE SCROLLING TO LET KITTY HANDLE MOUSE INPUT WHEN ZELLIJ CAPTURES IT."
+                    color: Colors.cyan
+                    font.pixelSize: 9
+                    wrapMode: Text.WordWrap
+                }
+                GohuText {
+                    width: parent.width
+                    text: "ZELLIJ SCROLL MODE // UP/DOWN = LINE; PAGEUP/PAGEDOWN = PAGE; D/U = HALF PAGE IN DEFAULT SCROLL KEYMAP."
+                    color: Colors.white
+                    font.pixelSize: 9
+                    wrapMode: Text.WordWrap
+                }
+                GohuText {
+                    width: parent.width
+                    text: "CUSTOM KEYBINDS MAY DIFFER. CONFIG OPTIONS DO NOT OVERRIDE RUNNING PROGRAMS' OWN MOUSE HANDLERS."
+                    color: Colors.orange
+                    font.pixelSize: 9
+                    wrapMode: Text.WordWrap
                 }
                 GohuText {
                     width: parent.width

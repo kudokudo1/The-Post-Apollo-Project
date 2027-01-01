@@ -7,11 +7,15 @@ Shape {
     id: lip
     property real depth: Math.max(1.25, Math.min(3,width * .019))
     property color edgeColor: "#342938"
-    readonly property real radius: width * .487
+    property real radiusRatio: .487
+    property real rimStrokeWidth: 0
+    property color rimStrokeColor: "transparent"
+    readonly property real radius: width * radiusRatio
     readonly property real rimLeft: width / 2 - radius
     readonly property real rimRight: width / 2 + radius
     ShapePath {
-        strokeColor: "transparent"
+        strokeColor: lip.rimStrokeColor
+        strokeWidth: lip.rimStrokeWidth
         fillColor: lip.edgeColor
         startX: lip.rimRight; startY: lip.height / 2 + lip.depth
         PathArc {

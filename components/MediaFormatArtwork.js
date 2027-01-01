@@ -103,7 +103,13 @@ function galleryPrintWindows(format) {
     const disc = (name, metadata, ink) =>
         ({ view:[3.5,3.5,121,121], name, metadata, ink });
     switch (format) {
-    case "mp3": return disc([29,30,70,9],[31,87,66,7],"#4B3D23");
+    case "mp3": {
+        // Gold MP3 CD-R: three actual upper rules, centre first, then
+        // lower, then upper. Its lower annulus still carries size/format.
+        const gold=disc([29,30,70,9],[31,87,66,7],"#4B3D23");
+        gold.nameRules=[[29,39,70],[20,46,88],[39,32,50]];
+        return gold;
+    }
     case "flac": return disc([26,26.4,76,8.6],[26,84,76,9],"#263D3C");
     case "ogg": return disc([25,33.5,78,10],[30,94,68,7],"#2D533E");
     case "mp4": return disc([24,20,80,19],[25,87,78,13],"#56415E");
@@ -121,4 +127,14 @@ function galleryPrintWindows(format) {
         metadata:[110,191,80,8],ink:"#9A4433"};
     default: return null;
     }
+}
+
+// Actual detailed stock SVG geometry. The one-unit offset shadow of these
+// square viewboxes extends past the source raster's bottom by .85 units.
+// Gallery presentation reconstructs that existing exposed rim below it.
+function galleryDiscRim(format) {
+    if(format==="wav")return {view:81,radius:40,depth:1,stroke:.7};
+    if(["mp3","flac","ogg","mp4","bluray"].includes(format))
+        return {view:121,radius:60,depth:1,stroke:.7};
+    return null;
 }

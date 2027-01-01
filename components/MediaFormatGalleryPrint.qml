@@ -16,9 +16,22 @@ Item {
     function px(value){return value*width/v[2]}
     function py(value){return value*height/v[3]}
     Accessible.ignored:true
+    Loader {
+        active:!!root.printWindows.nameRules
+        anchors.fill:parent
+        sourceComponent:MediaDiscNameLines {
+            objectName:"mediaGalleryFilenameInk"
+            view:root.v
+            rules:root.printWindows.nameRules
+            fileName:root.fileName
+            ink:root.printWindows.ink
+        }
+    }
     Repeater {
-        model:[{rect:root.printWindows.name,value:root.fileName,primary:true},
-            {rect:root.printWindows.metadata,value:root.printMetadata,primary:false}]
+        model:root.printWindows.nameRules
+            ? [{rect:root.printWindows.metadata,value:root.printMetadata,primary:false}]
+            : [{rect:root.printWindows.name,value:root.fileName,primary:true},
+                {rect:root.printWindows.metadata,value:root.printMetadata,primary:false}]
         Item {
             required property var modelData
             objectName:modelData.primary?"mediaGalleryFilePrint":"mediaGalleryMetadataPrint"

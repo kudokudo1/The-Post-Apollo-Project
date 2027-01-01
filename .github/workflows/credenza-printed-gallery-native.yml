@@ -6,6 +6,9 @@ on:
       - 'widgets/CredenzaW.qml'
       - 'widgets/CredenzaBrowsePreferences.qml'
       - 'components/MediaFormat*'
+      - 'components/MediaDiscNameLines.qml'
+      - 'components/MediaDiscUndersideLip.qml'
+      - 'tests/media/test_cd_r_physical_print_qt.py'
       - 'components/LocalFileMediaArtwork.qml'
       - 'tests/components/test_media_gallery_print_qt.py'
       - 'tests/media/test_credenza_gallery_view_qt.py'
@@ -29,6 +32,7 @@ jobs:
       - name: Actual native carrier print pixels, selection and cold view preference
         run: |
           QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python tests/components/test_media_gallery_print_qt.py
+          QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python tests/media/test_cd_r_physical_print_qt.py
           QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python tests/media/test_credenza_gallery_view_qt.py
           QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python tests/media/test_credenza_media_navigation_qt.py
           node tests/components/test_media_format_artwork.cjs

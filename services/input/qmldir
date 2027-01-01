@@ -9,3 +9,5 @@ singleton CursorSettings 1.0 CursorSettings.qml
 singleton HardwareInventory 1.0 HardwareInventory.qml
 TabletMappingSettings 1.0 TabletMappingSettings.qml
 TabletPadOwner 1.0 TabletPadOwner.qml
+
+singleton MouseButtonProfileApplyOwner 1.0 MouseButtonProfileApplyOwner.qml

@@ -10,13 +10,18 @@ from PySide6.QtQuick import QQuickItem
 from PySide6.QtTest import QTest
 app=QGuiApplication([]);engine=QQmlApplicationEngine()
 with tempfile.TemporaryDirectory() as d:
-    q=Path(d)/"Quickshell";q.mkdir();(q/"qmldir").write_text("module Quickshell\nsingleton Quickshell 1.0 Quickshell.qml\n")
+    q=Path(d)/"Quickshell";q.mkdir();(q/"qmldir").write_text("module Quickshell\nsingleton Quickshell 1.0 Quickshell.qml\nScope 1.0 Scope.qml\n")
     (q/"Quickshell.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject{property string dataDir:"/fixture";function shellPath(p){return p}}\n')
+    (q/"Scope.qml").write_text("import QtQuick\nItem{}")
     io=q/"Io";io.mkdir();(io/"qmldir").write_text("module Quickshell.Io\nProcess 1.0 Process.qml\nStdioCollector 1.0 StdioCollector.qml\nFileView 1.0 FileView.qml\nsingleton FileViewError 1.0 FileViewError.qml\n")
-    (io/"Process.qml").write_text("import QtQuick\nQtObject{property bool running:false;property var command;property var stdout;signal exited(int code,int status)}")
+    (io/"Process.qml").write_text('''import QtQuick\nQtObject{property bool running:false;property var command;property var stdout;property bool stdinEnabled;signal started();signal exited(int code,int status);onRunningChanged:if(running&&command&&String(command).includes("ensure_post_apollo_mouse_bindings"))started();function write(raw){const request=JSON.parse(raw);stdout.text=JSON.stringify(request.op==="prepare"?({status:"review",token:"a".repeat(64),changes:true,fragment:"fixture binding",count:2}):({status:"installed",backup:"fixture-backup",count:2}));stdout.streamFinished();running=false;exited(0,0)}}''')
     (io/"StdioCollector.qml").write_text("import QtQuick\nQtObject{property string text;signal streamFinished()}")
     (io/"FileViewError.qml").write_text("pragma Singleton\nimport QtQuick\nQtObject{enum Error{FileNotFound}}")
     (io/"FileView.qml").write_text("import QtQuick\nQtObject{property string path;property bool atomicWrites;property bool watchChanges;property bool printErrors;signal loaded();signal loadFailed(int error);signal saved();signal saveFailed(int error);function text(){return ''}function setText(raw){saved()}Component.onCompleted:loadFailed(0)}")
+    import shutil
+    services=Path(d)/"qs"/"services"/"input";services.mkdir(parents=True)
+    (services/"qmldir").write_text("module qs.services.input\nsingleton MouseButtonProfileApplyOwner 1.0 MouseButtonProfileApplyOwner.qml\n")
+    shutil.copyfile(Path(__file__).resolve().parents[2]/"services/input/MouseButtonProfileApplyOwner.qml",services/"MouseButtonProfileApplyOwner.qml")
     engine.addImportPath(d);engine.load(QUrl.fromLocalFile(str(Path(__file__).with_name("fixtures")/"MouseButtonsNative.qml")))
     assert engine.rootObjects();w=engine.rootObjects()[0];QTest.qWait(100);w.setup();QTest.qWait(100)
     def find(name):
@@ -59,4 +64,6 @@ with tempfile.TemporaryDirectory() as d:
     assert state()["candidate"]["source"]=="swaypx" and state()["candidate"]["code"]==3,state()
     assert find("cpuMouseButtonCapture").isVisible(),"retain capture during native forwarding"
     click("cpuMouseButtonAccept");assert state()["rows"][-1]["source"]=="swaypx",state()
+    click("cpuMouseButtonSave");click("cpuMouseApplyPrepare");assert state()["applyStatus"]=="review",state()
+    click("cpuMouseApplyConfirm");assert state()["applyResult"]["status"]=="installed",state()
     print("MOUSE_BUTTON_FOCUSED_NATIVE_PASS",flush=True)

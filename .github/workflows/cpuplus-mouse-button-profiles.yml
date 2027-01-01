@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - 'services/input/MouseButton*'
+      - 'services/input/qmldir'
+      - 'scripts/ensure_post_apollo_mouse_bindings.py'
+      - 'scripts/ensure_post_apollo_widget_hotkeys.py'
+      - 'scripts/enable_koinoikos_focus.py'
+      - 'tests/cpuplus/test_mouse_binding_apply.py'
       - 'services/input/ControlMenuActionPolicy.js'
       - 'widgets/cpuplus/CpuPlus*Mouse*.qml'
       - 'tests/cpuplus/*mouse_button*'
@@ -25,6 +30,7 @@ jobs:
           python -m pip install --quiet PySide6==6.10.1
           python -B tests/cpuplus/test_mouse_button_inventory.py
           python -B tests/cpuplus/test_mouse_button_learn_bridge.py
+          python -B tests/cpuplus/test_mouse_binding_apply.py
           node tests/cpuplus/test_mouse_button_policy.cjs
           python -B tests/cpuplus/test_mouse_scroll_mount_contract.py
           python -B tests/cpuplus/test_mouse_scroll_controls.py
@@ -40,8 +46,15 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg mesa-dri-drivers dbus-daemon python3 git
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg mesa-dri-drivers dbus-daemon python3 git sway util-linux
       - uses: actions/checkout@v4
+      - name: Actual Sway syntax validator with private temporary user config
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          chown nobody "$runtime"
+          trap 'rm -rf "$runtime"' EXIT
+          runuser -u nobody -- env PA_MOUSE_REAL_SWAY=/usr/bin/sway XDG_RUNTIME_DIR="$runtime" python3 -B tests/cpuplus/test_mouse_binding_apply.py
       - name: Actual FileView save then fresh owner with synthetic admitted hardware
         run: |
           set -euo pipefail

@@ -17,7 +17,7 @@ for value in (
     'machineRequestFullSave()', 'machineRequestCustomInspect()',
     'machineRequestCustomSave()', 'machineCustomReview',
     'machineCustomExcluded', 'machineCustomValidation',
-    'machineCustomOpen', 'machineSaveAdvancedOpen', 'machineAdvancedOpen',
+    'machineCustomOpen', 'machineAdvancedOpen',
     'actionCaption: timew.machineSaveBridgeBusy', 'timew.machineRequestCustomSave();',
     'text: "LOCAL CLOCK // " + timew.clockReadoutText',
     'timew.machineRequestFullSave();',
@@ -31,10 +31,10 @@ for value in (
 ):
     assert value in ui, value
 assert 'id: machineSaveButton' in ui and '? "Saving Desktop" : "Save Desktop"' in ui
-assert 'id: machineLegacyControls' in ui
-assert 'visible: timew.machineSaveAdvancedOpen' in ui
+assert 'id: machineAdvancedTimeSummary' in ui
+assert 'machineSaveAdvancedOpen' not in ui
 assert 'visible: timew.machineAdvancedOpen' in ui
-# SAVE's ADVANCED must not toggle the existing RESTORE DETAILS state.
+# Save no longer has a separate Advanced gate. Stored Details retains diagnostics.
 save_pane = ui.split("id: machineCaptureViewport", 1)[1].split(
     "id: machineStoredViewport", 1)[0]
 restore_pane = ui.split("id: machineStoredViewport", 1)[1]
@@ -50,10 +50,13 @@ for pane, scroll in ((save_pane, "machineCaptureScroll"),
     assert f"x: {scroll}.textGlowGutter" in viewport
     assert f"width: Math.max(0, {scroll}.width - x)" in viewport
     assert f"flickable: {scroll}" in pane
-assert "timew.machineSaveAdvancedOpen" in save_pane
+assert "id: machineAdvancedTimeSummary" in save_pane
+assert "machineBraveTabInput" not in save_pane
+assert "machineComparisonBaselineButton" not in save_pane
 assert "timew.machineAdvancedOpen" not in save_pane
 assert "timew.machineAdvancedOpen" in restore_pane
-assert "timew.machineSaveAdvancedOpen" not in restore_pane
+assert "machineBraveTabInput" in restore_pane
+assert "machineComparisonBaselineButton" in restore_pane
 # Duplicate root properties are a QML loader fatal error, not just a style issue.
 root_properties = re.findall(
     r"^    (?:readonly )?property\s+\w+\s+(\w+)\s*[:=]",
@@ -61,7 +64,7 @@ root_properties = re.findall(
 assert root_properties, "Root QML properties unavailable"
 assert len(root_properties) == len(set(root_properties)), "Duplicate TimeW root property"
 assert root_properties.count("machineAdvancedOpen") == 1
-assert root_properties.count("machineSaveAdvancedOpen") == 1
+assert root_properties.count("machineSaveAdvancedOpen") == 0
 assert 'machineSaveBridgePayload + String.fromCharCode(10)' in ui
 assert 'data.verification.status === "readback_verified"' in ui
 assert 'data.verification.geometry === true' in ui

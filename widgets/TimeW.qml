@@ -1024,7 +1024,6 @@ PanelWindow {
     property string machineCheckpointDraft: ""
     property bool machineCustomOpen: false
     property bool machinePrimaryPreviewOpen: false
-    property bool machineSaveAdvancedOpen: false
     property var machineCustomReview: null
     property var machineCustomExcluded: ({})
     property string machineCustomInspectKind: "windows"
@@ -3496,13 +3495,13 @@ PanelWindow {
                         labelFontSize: 11
                         trackDefaultGlowsLocally: true
                         idlePrimaryColor: timew.semanticColor
-                        hoverPrimaryColor: importantArtwork ? Colors.orange : Colors.white
+                        hoverPrimaryColor: Colors.orange
                         selectedPrimaryColor: Colors.magenta
                         selectedFillColor: Colors.yellow
                         persistentArtworkRim: false
                         ordinaryArtworkInteraction: true
                         perimeterGlowColor: selected ? Colors.magenta
-                                            : importantArtwork ? Colors.orange : Colors.white
+                                            : hovered || importantArtwork ? Colors.orange : timew.semanticColor
                         selected: timew.selectedModeIndex === index
                         keyboardActive: timew.standardKeysAvailable && timew.modeRailKeyboardPrimary
                         keyboardSelected: keyboardActive && selected
@@ -5946,12 +5945,10 @@ PanelWindow {
                             font.pixelSize: 11
                         }
 
-                        // Keep the session time/readouts above the checkpoint
-                        // controls when Advanced is open. Ordinary Save stays quiet.
+                        // Session time belongs directly above the checkpoint.
                         Column {
                             id: machineAdvancedTimeSummary
                             objectName: "machineAdvancedTimeSummary"
-                            visible: timew.machineSaveAdvancedOpen
                             width: parent.width
                             spacing: 9
                             TimeHashText {
@@ -6062,6 +6059,8 @@ PanelWindow {
                                 label: "PREVIEW"
                                 labelPixelSize: 10
                                 accentColor: timew.machinePrimaryPreviewOpen ? Colors.magenta : timew.semanticColor
+                                selected: timew.machinePrimaryPreviewOpen
+                                selectedFillColor: Colors.yellow
                                 available: !timew.machineCaptureBusy && !timew.machineSaveBridgeBusy
                                            && !timew.machineStoreBusy && !timew.machineAutoRestoreBusy
                                            && !timew.machineV2ReviewBusy
@@ -6113,7 +6112,8 @@ PanelWindow {
                                 height: parent.height
                                 label: timew.machineCustomOpen ? "EXCLUDE // ON" : "EXCLUDE"
                                 labelPixelSize: 9
-                                accentColor: timew.machineCustomOpen ? Colors.magenta : Colors.white
+                                accentColor: Colors.red
+                                selected: timew.machineCustomOpen
                                 available: !timew.machineSaveBridgeBusy && !timew.machineCaptureBusy
                                            && !timew.machineStoreBusy && !timew.machineAutoRestoreBusy
                                            && !timew.machineV2ReviewBusy
@@ -6408,125 +6408,6 @@ PanelWindow {
                                      || timew.machineCaptureBusy || timew.machineNotesDirty
                         }
 
-                        Row {
-                            width: parent.width
-                            height: 32
-                            spacing: 7
-                            ActionButton {
-                                width: parent.width
-                                height: parent.height
-                                label: timew.machineSaveAdvancedOpen
-                                       ? "ADVANCED // CLOSE" : "ADVANCED"
-                                labelPixelSize: 10
-                                accentColor: timew.machineSaveAdvancedOpen
-                                             ? Colors.magenta : Colors.white
-                                available: !timew.machineSaveBridgeBusy
-                                onLeftClicked: timew.machineSaveAdvancedOpen =
-                                               !timew.machineSaveAdvancedOpen
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
-                            }
-                        }
-
-                        // Legacy metadata comparison remains read-only.
-                        // The single primary Save writes the current V2 layout.
-                        Column {
-                            id: machineLegacyControls
-                            visible: timew.machineSaveAdvancedOpen
-                            width: parent.width
-                            spacing: 9
-                        // Manually copy the browser-side signature here if desired.
-                        // This is a visual hint only, never a Sway window match,
-                        // a stored tab list, or a prerequisite to SAVE/RESTORE.
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            text: "BRAVE // TAB COUNT PREVIEW"
-                            color: Colors.cyan
-                            font.pixelSize: 11
-                        }
-                        TextField {
-                            id: machineBraveTabInput
-                            width: parent.width
-                            height: 32
-                            maximumLength: 256
-                            text: timew.machineBraveTabDraft
-                            placeholderText: "PASTE COUNT PATTERN // 2 // 5 // 6"
-                            color: Colors.magenta
-                            placeholderTextColor: Colors.cyan
-                            selectionColor: Colors.magenta
-                            selectedTextColor: Colors.black
-                            font.family: "GohuFont 11 Nerd Font Mono"
-                            font.pixelSize: 11
-                            leftPadding: 8
-                            rightPadding: 8
-                            cursorDelegate: Rectangle {
-                                width: 2
-                                color: Colors.orange
-                            }
-                            background: Rectangle {
-                                color: Colors.black
-                                border.width: 1
-                                border.color: machineBraveTabInput.activeFocus
-                                              ? Colors.magenta : Colors.cyan
-                            }
-                            onTextEdited: timew.machineBraveTabDraft = text
-                        }
-                        MachineBraveTabPattern {
-                            textHashGlowActive: timew.menuOpen
-                            width: parent.width
-                            counts: timew.machineBraveTabCountsPreview || []
-                            labelColor: Colors.cyan
-                            separatorColor: Colors.white
-                            numberColor: Colors.orange
-                        }
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            text: timew.machineBraveTabCountsPreview === null
-                                  ? "INVALID COUNTS // USE 2 // 5 // 6"
-                                  : timew.machineBraveTabCountsPreview.length > 0
-                                    ? "BROWSER LIST ORDER // UNLINKED // NOT SAVED"
-                                    : "NO BRAVE COUNTS ENTERED // UNLINKED"
-                            color: timew.machineBraveTabCountsPreview === null
-                                   ? Colors.orange : Colors.cyan
-                            font.pixelSize: 10
-                            wrapMode: Text.Wrap
-                        }
-
-
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            text: "ADVANCED // LEGACY CAPTURE"
-                            color: Colors.magenta
-                            font.pixelSize: 11
-                        }
-
-                        ActionButton {
-                            width: parent.width
-                            height: 30
-                            label: "CAPTURE PREVIEW // LEGACY V1"
-                            accentColor: timew.semanticColor
-                            available: !timew.machineCaptureBusy && !timew.machineSaveBridgeBusy
-                            onLeftClicked: timew.requestMachineCapturePreview()
-                            interiorGlowEnabled: timew.menuOpen
-                            labelTextFormatter: TimePunctuation.plain
-                        }
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            visible: timew.machineCaptureStatus !== "NOT CAPTURED"
-                            text: timew.machineCaptureStatus + (timew.machineCapturePreview
-                                  ? " // " + timew.machineCapturePreview.outputs.length + " MON // "
-                                    + timew.machineCapturePreview.workspaces.length + " WS // "
-                                    + timew.machineCapturePreview.windows.length + " WINDOWS" : "")
-                            color: timew.machineCaptureBusy ? Colors.orange : Colors.cyan
-                            font.pixelSize: 10
-                            wrapMode: Text.Wrap
-                        }
-
-                        } // machineLegacyControls
                             } // machinePane
                         } // machineCaptureScroll
 
@@ -6925,6 +6806,67 @@ PanelWindow {
                                 color: Colors.cyan
                                 font.pixelSize: 12
                             }
+                            // Manually copy the browser-side signature here if desired.
+                            // This is a visual hint only, never a Sway window match,
+                            // a stored tab list, or a prerequisite to SAVE/RESTORE.
+                            TimeHashText {
+                                glowActive: timew.menuOpen
+                                width: parent.width
+                                text: "BRAVE // TAB COUNT PREVIEW"
+                                color: Colors.cyan
+                                font.pixelSize: 11
+                            }
+                            TextField {
+                                id: machineBraveTabInput
+                                objectName: "machineBraveTabInput"
+                                width: parent.width
+                                height: 32
+                                maximumLength: 256
+                                text: timew.machineBraveTabDraft
+                                placeholderText: "PASTE COUNT PATTERN // 2 // 5 // 6"
+                                color: Colors.magenta
+                                placeholderTextColor: Colors.cyan
+                                selectionColor: Colors.magenta
+                                selectedTextColor: Colors.black
+                                font.family: "GohuFont 11 Nerd Font Mono"
+                                font.pixelSize: 11
+                                leftPadding: 8
+                                rightPadding: 8
+                                cursorDelegate: Rectangle {
+                                    width: 2
+                                    color: Colors.orange
+                                }
+                                background: Rectangle {
+                                    color: Colors.black
+                                    border.width: 1
+                                    border.color: machineBraveTabInput.activeFocus
+                                                  ? Colors.magenta : Colors.cyan
+                                }
+                                onTextEdited: timew.machineBraveTabDraft = text
+                            }
+                            MachineBraveTabPattern {
+                                textHashGlowActive: timew.menuOpen
+                                width: parent.width
+                                counts: timew.machineBraveTabCountsPreview || []
+                                labelColor: Colors.cyan
+                                separatorColor: Colors.white
+                                numberColor: Colors.orange
+                            }
+                            TimeHashText {
+                                glowActive: timew.menuOpen
+                                width: parent.width
+                                visible: timew.machineBraveTabDraft.length > 0
+                                text: timew.machineBraveTabCountsPreview === null
+                                      ? "INVALID COUNTS // USE 2 // 5 // 6"
+                                      : timew.machineBraveTabCountsPreview.length > 0
+                                        ? "BROWSER LIST ORDER // UNLINKED // NOT SAVED"
+                                        : "NO BRAVE COUNTS ENTERED // UNLINKED"
+                                color: timew.machineBraveTabCountsPreview === null
+                                       ? Colors.orange : Colors.cyan
+                                font.pixelSize: 10
+                                wrapMode: Text.Wrap
+                            }
+
                             TimeHashText {
                                 glowActive: timew.menuOpen
                                 visible: !!timew.machineNotesLoaded
@@ -7583,6 +7525,32 @@ PanelWindow {
                             font.pixelSize: 10
                             elide: Text.ElideRight
                         }
+                        ActionButton {
+                            width: parent.width
+                            height: 30
+                            objectName: "machineComparisonBaselineButton"
+                            label: "READ CURRENT LAYOUT // COMPARE"
+                            accentColor: timew.semanticColor
+                            available: !timew.machineCaptureBusy && !timew.machineSaveBridgeBusy
+                                       && !timew.machineStoreBusy && !timew.machineAutoRestoreBusy
+                                       && !timew.machineNotesDirty
+                            onLeftClicked: timew.requestMachineCapturePreview()
+                            interiorGlowEnabled: timew.menuOpen
+                            labelTextFormatter: TimePunctuation.plain
+                        }
+                        TimeHashText {
+                            glowActive: timew.menuOpen
+                            width: parent.width
+                            visible: timew.machineCaptureStatus !== "NOT CAPTURED"
+                            text: timew.machineCaptureStatus + (timew.machineCapturePreview
+                                  ? " // " + timew.machineCapturePreview.outputs.length + " MON // "
+                                    + timew.machineCapturePreview.workspaces.length + " WS // "
+                                    + timew.machineCapturePreview.windows.length + " WINDOWS" : "")
+                            color: timew.machineCaptureBusy ? Colors.orange : Colors.cyan
+                            font.pixelSize: 10
+                            wrapMode: Text.Wrap
+                        }
+
                         Row {
                             width: parent.width
                             height: 35

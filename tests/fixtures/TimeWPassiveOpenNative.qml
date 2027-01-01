@@ -19,6 +19,7 @@ ShellRoot {
         menuOpen: false
         screen: Quickshell.screens[0]
         keyboardActive: true
+        resizeTick: screen.height > 1000 ? 67 : 0
     }
     function find(item, predicate) {
         if (!item || !item.visible) return null;
@@ -74,7 +75,26 @@ ShellRoot {
                 panel.toggle(); h.stage++; return;
             case 1:
                 if (!h.mode("machine") || !h.click(h.mode("machine"))) return;
-                h.stage=60; return;
+                h.stage=75; return;
+            case 75: {
+                // Pointer over each actual navigation button, selected Machine
+                // retains its magenta identity while the others use orange.
+                const ids=["clock","calc","tools","planned","settings","machine"];
+                if(h.linger>=ids.length){h.linger=0;h.stage=60;return;}
+                const target=h.mode(ids[h.linger]);
+                if(!target)return;
+                pointer.mouseMove(target,target.width/2,target.height/2,20,Qt.NoButton,Qt.NoModifier);
+                h.stage=76;return;
+            }
+            case 76: {
+                const ids=["clock","calc","tools","planned","settings","machine"];
+                const target=h.mode(ids[h.linger]);
+                if(!h.check(target.hovered && Qt.colorEqual(target.color,"#F2BE4E")
+                            && Qt.colorEqual(target.primaryColor,target.selected?"#C74EC7":"#ED981A")
+                            && Qt.colorEqual(target.perimeterGlowColor,target.selected?"#C74EC7":"#ED981A"),
+                            "canonical actual mode hover: "+ids[h.linger]))return;
+                h.linger++;h.stage=75;return;
+            }
             case 60: {
                 if (!h.check(!h.find(panel.contentItem,i=>i.text==="MARK // READY TO CAPTURE")
                              && !h.find(panel.contentItem,i=>i.text==="READY // SAVE DESKTOP")
@@ -116,60 +136,56 @@ ShellRoot {
             }
             case 2: {
                 if (!h.check(panel.menuOpen && panel.selectedMode==="machine","actual Machine mode")) return;
-                if (++h.linger===1) {
-                    const advanced=h.button("ADVANCED");
-                    if(!h.check(!h.find(panel.contentItem,i=>i.objectName==="machineAdvancedTimeSummary")
-                                && !!advanced,"quiet default; Advanced control visible"))return;
-                    h.reveal(advanced);
-                    if(!h.check(h.click(advanced),"actual Advanced pointer"))return;
-                    return;
-                }
-                if (h.linger<4) return;
-                if (!h.check(panel.machineSaveAdvancedOpen,"Advanced visible via pointer"))return;
-                if (!h.checkMachineGutter()) return;
-                if(!h.check(!h.button("SAVE V1 METADATA") && !h.button("TIME ONLY") && !h.find(panel.contentItem,i=>i.placeholderText==="NAME THIS MOMENT") && !!h.find(panel.contentItem,i=>i.text==="BRAVE // TAB COUNT PREVIEW"),"legacy tab count remains in Advanced"))return;
+                if(!h.check(!h.button("ADVANCED") && !h.button("ADVANCED // CLOSE")
+                            && !h.button("CAPTURE PREVIEW // LEGACY V1")
+                            && !h.button("SAVE V1 METADATA") && !h.button("TIME ONLY")
+                            && !h.find(panel.contentItem,i=>i.placeholderText==="NAME THIS MOMENT")
+                            && !h.find(panel.contentItem,i=>i.text==="BRAVE // TAB COUNT PREVIEW"),
+                            "main capture no Advanced or diagnostic-only controls"))return;
                 const time=h.find(panel.contentItem,i=>i.objectName==="machineAdvancedTimeSummary");
                 const name=h.find(panel.contentItem,i=>i.objectName==="machineSaveNameInput");
-                if(!h.check(!!time && !!name && time.height>0 && time.parent===name.parent
+                if(!h.check((panel.screen.height>1000 ? panel.frameWidth>=600 : panel.frameWidth<500)
+                            && !!time && !!name && time.height>0 && time.parent===name.parent
                             && time.y+time.height<=name.y
                             && !!h.find(time,i=>i.text==="WINDOW INSTANCE // ELAPSED")
                             && !!h.find(time,i=>i.text==="STOPWATCH // READY")
                             && !!h.find(time,i=>i.text==="TIMERS // 0 ACTIVE"),
                             "actual timer/stopwatch summary entirely above checkpoint input"))return;
-                const close=h.button("ADVANCED // CLOSE");
-                if(!h.check(!!close,"Advanced close control remains available"))return;
-                h.reveal(close);
-                if(!h.check(h.click(close),"actual Advanced close pointer"))return;
-                h.stage=64;return;
-            }
-            case 64:
-                if(!h.check(!panel.machineSaveAdvancedOpen && !h.find(panel.contentItem,i=>i.objectName==="machineAdvancedTimeSummary"),
-                            "closing Advanced restores quiet default"))return;
                 console.info("TIMEW_ADVANCED_TIME_SUMMARY_NATIVE_PASS");
                 const preview=h.find(panel.contentItem,i=>i.objectName==="machinePreviewButton");
                 const save=h.find(panel.contentItem,i=>i.objectName==="machineSaveButton");
                 if(!h.check(!!preview && !!save && preview.parent===save.parent
                             && preview.x+preview.width<save.x && preview.height===save.height
+                            && !preview.selected
                             && save.compactIconOnly && save.actionCaption==="Save Desktop",
                             "actual Preview immediately left of canonical Save icon"))return;
                 h.reveal(preview);
                 if(!h.check(h.click(preview),"actual ordinary Preview pointer"))return;
                 h.stage=65;return;
+            }
             case 65:
                 if(panel.machineSaveBridgeBusy)return;
                 if(!h.check(!!panel.machineCustomReview && panel.machineCustomReview.read_only
                             && !!h.find(panel.contentItem,i=>i.objectName==="machinePrimaryPreviewCounts")
-                            && !panel.machineSaveBridgeBusy && !panel.machineSaveAdvancedOpen,
+                            && !panel.machineSaveBridgeBusy,
                             "Preview reads genuine current layout, no Save, result visible outside Advanced"))return;
+                const preview=h.find(panel.contentItem,i=>i.objectName==="machinePreviewButton");
+                if(!h.check(preview.selected && Qt.colorEqual(preview.fillColor,preview.selectedFillColor)
+                            && Qt.colorEqual(preview.selectedFillColor,"#F2BE4E"),
+                            "real open Preview selected yellow fill"))return;
                 console.info("TIMEW_PRIMARY_PREVIEW_NATIVE_PASS");
                 if(!h.check(panel.machineCustomValidation.status==="ready" && Object.keys(panel.machineCustomExcluded).length===0
                             && !!h.find(panel.contentItem,i=>i.objectName==="machinePrimaryCategoryRow"),
                             "default preview includes every item without edits"))return;
                 const ex=h.find(panel.contentItem,i=>i.objectName==="machineExcludeButton");
-                if(!h.check(h.click(ex),"explicit Exclude enable"))return;
+                if(!h.check(ex.redActionFace && !ex.destructive && Qt.colorEqual(ex.accentColor,"#D16041")
+                            && !ex.selected && h.click(ex),"explicit red, non-destructive Exclude enable"))return;
                 h.stage=66;return;
             case 66: {
                 if(!panel.machineCustomOpen)return;
+                const ex=h.find(panel.contentItem,i=>i.objectName==="machineExcludeButton");
+                if(!h.check(ex.selected && Qt.colorEqual(ex.fillColor,ex.selectedFillColor)
+                            && Qt.colorEqual(ex.selectedFillColor,"#1B0623"),"selected red rim and dark face"))return;
                 const mon=h.button("MONITORS");if(!mon)return;
                 h.reveal(mon);if(!h.check(h.click(mon),"actual Monitors category"))return;
                 const item=h.button("EXCLUDE ITEM");if(!item)return;
@@ -188,7 +204,16 @@ ShellRoot {
             case 68:
                 if(!h.check(!panel.machineCustomOpen && Object.keys(panel.machineCustomExcluded).length===0,
                             "disabling exclusions restores entire capture"))return;
+                const prev=h.find(panel.contentItem,i=>i.objectName==="machinePreviewButton");
+                h.reveal(prev);if(!h.check(h.click(prev),"actual Preview close pointer"))return;
+                h.stage=74;return;
+            case 74: {
+                const prev=h.find(panel.contentItem,i=>i.objectName==="machinePreviewButton");
+                if(!h.check(!prev.selected && !panel.machinePrimaryPreviewOpen
+                            && !h.find(panel.contentItem,i=>i.objectName==="machinePrimaryCategoryRow"),
+                            "Preview close restores unselected state"))return;
                 panel.toggle(); h.stage=3; return;
+            }
             case 3:
                 if (!h.check(!panel.menuOpen,"closed")) return;
                 panel.toggle(); h.stage++; return;
@@ -219,12 +244,28 @@ ShellRoot {
                 if (!details || !h.button("VERIFY SAVED GEOMETRY")) return;
                 if (!h.check(details.parent.parent.height>h.collapsedHeight+120,"actual compact main content versus full diagnostic page")) return;
                 if (!h.checkMachineGutter()) return;
+                const manual=h.find(panel.contentItem,i=>i.objectName==="machineBraveTabInput");
+                const baseline=h.find(panel.contentItem,i=>i.objectName==="machineComparisonBaselineButton");
+                if(!h.check(!!manual && !!baseline && baseline.available,"actual moved Details diagnostics"))return;
+                h.reveal(manual);
+                if(!h.check(h.click(manual),"actual diagnostic input pointer"))return;
+                manual.insert(0,"2 // 5 // 6");manual.textEdited();
+                if(!h.check(panel.machineBraveTabCountsPreview.join(",")==="2,5,6","actual unlinked counts parser"))return;
+                h.reveal(baseline);
+                if(!h.check(h.click(baseline),"actual comparison-only current-layout read"))return;
+                h.stage=73;return;
+            case 73: {
+                if(panel.machineCaptureBusy)return;
+                if(!h.check(!!panel.machineCapturePreview && panel.machineCapturePreview.preview_only
+                            && !panel.machineSaveBridgeBusy && panel.machineSavedCheckpoints.length===1,
+                            "diagnostic capture is read-only; no new save"))return;
                 const b=h.button("SAVED METADATA");
                 if (!b) return;
                 if (!h.check(b.openArtworkEnabled && b.actionCaption==="Open Saved Metadata","key artwork and semantic caption")) return;
                 h.reveal(b);
                 if (!h.check(h.click(b),"actual Saved Metadata pointer")) return;
-                h.stage++; return;
+                h.stage=7; return;
+            }
             case 7:
                 if (panel.machineStoreBusy || !panel.machineOpenedCheckpoint) return;
                 if (!h.check(panel.machineOpenedCheckpoint.read_only===true,"read-only saved metadata")) return;

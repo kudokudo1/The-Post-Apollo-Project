@@ -2185,7 +2185,8 @@ Column {
                 width: (parent.width - 12) / 3
                 height: 30
                 label: "OPEN ROOM"
-                accent: Colors.cyan
+                            openKey: true
+                            accent: Colors.orange
                 contentGlowEnabled: false
                 enabledAction: root.active && root.selectedRoomId !== ""
                 onTriggered: root.openStaffingRoom()

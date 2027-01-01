@@ -2123,11 +2123,13 @@ Item {
                                 elide: Text.ElideRight
                             }
 
-                            MiniButton {
+                            OpenButton {
+                                height: 28
+                                acceptedButtons: Qt.LeftButton
+                                labelPixelSize: 10
                                 width: 108
                                 label: "OPEN IN LOG"
-                                accent: Colors.cyan
-                                enabledAction:
+                                available:
                                     root.selectedQuerySha.length > 0
                                 onTriggered:
                                     root.openQueryResultInLog()
@@ -2653,12 +2655,13 @@ Item {
                                     )
                             }
 
-                            MiniButton {
+                            OpenButton {
+                                acceptedButtons: Qt.LeftButton
+                                labelPixelSize: 10
                                 width: (parent.width - 12) / 3
                                 height: 30
                                 label: "OPEN LOG"
-                                accent: Colors.cyan
-                                enabledAction:
+                                available:
                                     root.selectedReflogSha.length > 0
                                 onTriggered:
                                     root.openReflogResultInLog()

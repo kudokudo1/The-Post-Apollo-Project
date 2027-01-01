@@ -869,19 +869,25 @@ SectionFrame {
                 width: 104
                 spacing: 6
 
-                ActionButton {
+                OpenButton {
+                    height: 28
+                    acceptedButtons: Qt.LeftButton
+                    labelPixelSize: 9
                     width: parent.width
                     label: "OPEN HISTORY"
-                    enabledAction:
+                    available:
                         !!detailFrame.record
                         && !detailFrame.record.uncommitted
                     onTriggered: root.openRecord(detailFrame.record)
                 }
 
-                ActionButton {
+                OpenButton {
+                    height: 28
+                    acceptedButtons: Qt.LeftButton
+                    labelPixelSize: 9
                     width: parent.width
                     label: "OPEN COMMIT"
-                    enabledAction:
+                    available:
                         !!detailFrame.record
                         && !detailFrame.record.uncommitted
                     onTriggered: root.requestCommit(detailFrame.record)

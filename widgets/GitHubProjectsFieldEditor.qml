@@ -308,7 +308,7 @@ Item {
             }
         }
 
-        Components.ActionButton {
+        Components.OpenButton {
             x: 8; y: 129
             width: parent.width - 16
             height: 32
@@ -316,7 +316,6 @@ Item {
                      && (!root.knownField || root.choices.length === 0)
             label: "OPEN GITHUB PROJECT FIELDS"
             labelPixelSize: 10
-            accentColor: Colors.cyan
             available: !root.projectService.busy
             onTriggered: {
                 const url = root.projectService.selectedProjectUrl();

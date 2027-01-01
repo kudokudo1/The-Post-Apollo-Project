@@ -448,10 +448,13 @@ Item {
                                     anchors.centerIn: parent
                                     spacing: 4
 
-                                    ItemAction {
+                                    OpenButton {
+                                        height: 26
+                                        acceptedButtons: Qt.LeftButton
+                                        labelPixelSize: 10
                                         width: 40
                                         label: "OPEN"
-                                        enabledAction:
+                                        available:
                                             !!root.projectService.itemUrl(
                                                 tableRow.modelData
                                             )

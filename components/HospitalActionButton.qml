@@ -12,6 +12,7 @@ ActionButton {
     property color accent: Colors.cyan
     property bool enabledAction: true
     property bool selectedAction: false
+    property bool openKey: false
     property string compactIcon: "·"
     property string miniIcon: compactIcon
     property string actionDescription: label
@@ -64,7 +65,7 @@ ActionButton {
     pressedBorderWidth: 1
 
     contentGlowSource: actionText
-    contentGlowEnabled: true
+    contentGlowEnabled: !openKey
     idleContentGlowColor: accent
     hoverContentGlowColor: activeSemanticColor
     selectedContentGlowColor: activeSemanticColor
@@ -106,12 +107,20 @@ ActionButton {
         font.pixelSize: 12
     }
 
+    Loader {
+        active:action.openKey
+        anchors.fill:parent
+        sourceComponent:OpenActionContent {
+            caption:action.label;captionPixelSize:10;captionColor:action.foregroundColor
+            illuminate:action.available&&!action.hovered&&!action.pressed&&!action.selected
+        }
+    }
     GohuText {
         id: actionText
         anchors.centerIn: parent
         width: action.textBudget
         height: Math.max(0, action.height - 8)
-        visible: width > 0
+        visible: width > 0 && !action.openKey
         text: action.fullLabelFits ? action.label
               : action.compactIconFits ? action.compactIcon
               : action.miniIcon

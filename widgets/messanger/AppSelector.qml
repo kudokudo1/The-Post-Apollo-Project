@@ -1817,14 +1817,12 @@ Rectangle {
                         appSelector.accountSelectedServiceId,
                         appSelector.identitySnapshot.activeId)
                 }
-                ActionButton {
+                OpenButton {
                     width: parent.width
                     height: 36
                     label: "OPEN SIGN-IN WINDOW"
-                    accentColor: Colors.orange
                     labelPixelSize: 9
                     labelMinimumPixelSize: 8
-                    contentPadding: 3
                     interactive: appSelector.browserWindowActionAllowed
                                  && appSelector.browserAccountServiceSupported(
                                         appSelector.accountSelectedServiceId)
@@ -1943,13 +1941,12 @@ Rectangle {
                     font.pixelSize: 9
                     wrapMode: Text.WordWrap
                 }
-                ActionButton {
+                OpenButton {
                     width: parent.width
                     height: 33
                     visible: appSelector.accountSelectedServiceId === "telegram"
                     label: "OPEN TELEGRAM"
                     labelPixelSize: 9
-                    contentPadding: 3
                     interactive: appSelector.identitySnapshot.writable
                                  && appSelector.accountEditorIdentityId ===
                                     appSelector.identitySnapshot.activeId

@@ -902,21 +902,12 @@ Rectangle {
                     border.width:
                         contextOpenMouse.containsMouse
                         ? 2 : 1
-                    border.color:
-                        contextOpenMouse.containsMouse
-                        ? Colors.orange
-                        : Colors.cyan
+                    border.color: Colors.orange
 
-                    GohuText {
-                        anchors.centerIn: parent
-                        text: "OPEN"
-                        font.pixelSize: 8
-                        color:
-                            contextOpenMouse.pressed
-                            ? Colors.black
-                            : contextOpenMouse.containsMouse
-                            ? Colors.orange
-                            : Colors.cyan
+                    OpenActionContent {
+                        anchors.fill:parent;captionPixelSize:8
+                        captionColor:contextOpenMouse.pressed?Colors.black:Colors.orange
+                        illuminate:!contextOpenMouse.pressed&&!contextOpenMouse.containsMouse
                     }
 
                     MouseArea {

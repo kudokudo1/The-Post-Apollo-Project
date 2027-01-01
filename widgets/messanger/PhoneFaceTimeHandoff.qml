@@ -449,12 +449,11 @@ Rectangle {
                 interactive: inviteInput.text.length > 0
                 onTriggered: handoff.reviewInvite()
             }
-            ActionButton {
+            OpenButton {
                 width: Math.max(0, (handoffColumn.width - 8) / 2)
                 height: 34
                 label: "OPEN INVITE"
                 labelPixelSize: 10
-                accentColor: Colors.green
                 interactive: handoff.result === "REVIEW"
                              && handoff.reviewedInvite !== ""
                              && handoff.reviewedInvite === FaceTimeLinks.normalizeInvite(inviteInput.text)

@@ -671,11 +671,13 @@ Rectangle {
                         model: messageDelegate.richActions
 
                         Rectangle {
+                            id: richActionButton
                             required property var modelData
+                            readonly property bool openKey:["OPEN_FILE","OPEN_DIFF"].includes(String(modelData.action||""))
 
                             width: Math.max(
                                 54,
-                                richActionLabel.implicitWidth + 14
+                                richActionLabel.implicitWidth + (openKey?24:14)
                             )
                             height: 18
                             color:
@@ -686,12 +688,13 @@ Rectangle {
                                 : Colors.black
                             border.width: 1
                             border.color:
-                                messageDelegate.outgoing
+                                openKey?Colors.orange:messageDelegate.outgoing
                                 ? Colors.orange
                                 : Colors.cyan
 
                             Text {
                                 id: richActionLabel
+                                visible: !parent.openKey
                                 anchors.centerIn: parent
                                 text: String(parent.modelData.label || "")
                                 font.family: "GohuFont 11 Nerd Font Mono"
@@ -704,6 +707,16 @@ Rectangle {
                                     : messageDelegate.outgoing
                                     ? Colors.orange
                                     : Colors.cyan
+                            }
+
+                            Loader {
+                                active:richActionButton.openKey;anchors.fill:parent
+                                sourceComponent:OpenActionContent {
+                                    caption:String(richActionButton.modelData.label||"")
+                                    captionPixelSize:8
+                                    captionColor:richActionMouse.pressed?Colors.black:Colors.orange
+                                    illuminate:!richActionMouse.pressed&&!richActionMouse.containsMouse
+                                }
                             }
 
                             MouseArea {

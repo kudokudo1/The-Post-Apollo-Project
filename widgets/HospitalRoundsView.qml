@@ -740,6 +740,8 @@ Item {
                             compactIcon: "↗"
                             width: parent.width
                             label: "OPEN ROOM"
+                            openKey: true
+                            accent: Colors.orange
                             enabledAction: !!root.selectedRoom
                             onTriggered: root.activateSelectedRoom()
                         }

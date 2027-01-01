@@ -871,11 +871,13 @@ Item {
                                                             elide: Text.ElideRight
                                                         }
 
-                                                        ActionButton {
+                                                        OpenButton {
+                                                            acceptedButtons: Qt.LeftButton
+                                                            labelPixelSize: 10
                                                             width: 42
                                                             height: 20
                                                             label: "OPEN"
-                                                            enabledAction:
+                                                            available:
                                                                 !!root.projectService.itemUrl(
                                                                     itemCard.modelData
                                                                 )

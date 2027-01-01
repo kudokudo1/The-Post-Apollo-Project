@@ -537,6 +537,7 @@ FocusScope {
         property bool selected: false
         property bool wide: false
         property bool cassetteGlyph: false
+        property bool openKey: false
         property int engravingSize: 12
         property real engravingRotation: 0
         property real engravingCenterOffsetX: 0
@@ -549,7 +550,7 @@ FocusScope {
             font.pixelSize: root.readable(Math.max(12,key.engravingSize))
         }
         implicitWidth: Math.max(Math.ceil(84 * keyScale),
-            wide && !cassetteGlyph ? Math.ceil(labelMeasure.advanceWidth + root.readable(16)) : 0)
+            wide && !cassetteGlyph ? Math.ceil(labelMeasure.advanceWidth + root.readable(16) + (openKey?root.readable(20):0)) : 0)
         implicitHeight: Math.ceil(62 * keyScale)
         Layout.preferredWidth: implicitWidth
         Layout.minimumWidth: implicitWidth
@@ -568,7 +569,7 @@ FocusScope {
             opacity: key.available ? 1 : 0.78
             accessibleLabel: key.accessibleLabel
             plastic: key.selected ? "#59405F" : root.material.base
-            plasticEdge: key.selected ? Colors.magenta : root.material.edge
+            plasticEdge: key.selected ? Colors.magenta : key.openKey ? Colors.orange : root.material.edge
             plasticHighlight: root.material.highlight
             artwork: [
                 GohuText {
@@ -626,8 +627,18 @@ FocusScope {
                             Accessible.ignored: true
                         }
                     }
+                    Loader {
+                        active:key.openKey
+                        anchors.fill:parent;anchors.margins:4
+                        opacity:key.available?1:.70
+                        sourceComponent:OpenActionContent {
+                            caption:key.label;captionPixelSize:labelMeasure.font.pixelSize
+                            captionColor:key.selected?Colors.yellow:Colors.orange
+                            illuminate:key.available&&!engravedButton.pressed&&!key.selected
+                        }
+                    }
                     CredenzaEngravedText {
-                        visible: !key.cassetteGlyph
+                        visible: !key.cassetteGlyph && !key.openKey
                         anchors.fill: parent
                         anchors.leftMargin: 4
                         anchors.rightMargin: 4
@@ -1390,7 +1401,7 @@ FocusScope {
                     HardwareKey {
                         visible:root.canOpenFolder
                         objectName:"shelfOpenFolder"
-                        label:"OPEN FOLDER"; wide:true; accentColor:Colors.yellow
+                        label:"OPEN FOLDER"; wide:true; openKey:true; accentColor:Colors.orange
                         available:root.canOpenFolder
                         accessibleLabel:"Open the selected folder"
                         onTriggered:root.openFolder()
@@ -1435,7 +1446,7 @@ FocusScope {
                     Layout.fillWidth:true;spacing:4
                     HardwareKey {
                         visible: root.filesView&&!root.soulSavePicker
-                        objectName: "shelfOpenFile"; label: root.soulImagePicker?(root.soulImagePickerPurpose==="import"?"IMPORT INTO SOUL":"OPEN IN SOUL"):"OPEN"; wide: true; accentColor: Colors.cyan
+                        objectName: "shelfOpenFile"; label: root.soulImagePicker?(root.soulImagePickerPurpose==="import"?"IMPORT INTO SOUL":"OPEN IN SOUL"):"OPEN"; wide: true; openKey:!root.soulImagePicker||root.soulImagePickerPurpose!=="import"; accentColor: openKey?Colors.orange:Colors.cyan
                         accessibleLabel: root.soulImagePicker?(root.soulImagePickerPurpose==="import"?"Import the selected artwork into current Apollo Engine canvas":"Open the selected artwork in Apollo Engine"):"Open the selected ordinary file in its default app"
                         available: root.canOpenSelection
                         onTriggered: root.openSelection()

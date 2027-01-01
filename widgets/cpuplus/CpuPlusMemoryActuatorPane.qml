@@ -393,23 +393,36 @@ Item {
             wrapMode: Text.WordWrap
         }
         Rectangle {
+            id: ramAvailableGauge
+            objectName: "cpuplusRamAvailableBar"
+            readonly property var reading: {
+                const s=liveBars.sample;
+                const known=!!s&&Number.isFinite(s.total)&&s.total>0&&Number.isFinite(s.available)
+                    &&s.available>=0&&s.available<=s.total;
+                return {key:"ram/"+String(s?.total??""),known:known,fraction:known?s.available/s.total:0,
+                    active:liveBars.visible&&root.scanLive,state:"available"};
+            }
             width: parent.width
             height: 24
             color: Colors.black
             border.width: 1
             border.color: Colors.magenta
             clip: true
+            ObservedGaugeMotion {
+                id: ramAvailableMotion
+                observation:ramAvailableGauge.reading
+            }
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: 3
                 color: Colors.cyan
-                opacity: liveBars.sample ? 0.22 : 0
+                opacity: ramAvailableGauge.reading.known ? 0.22 : 0
             }
             Rectangle {
+                objectName:"cpuplusRamAvailableFill"
                 x: 3; y: 3
                 height: Math.max(0, parent.height - 6)
-                width: liveBars.sample && liveBars.sample.total > 0
-                    ? Math.max(0, parent.width - 6) * liveBars.sample.available / liveBars.sample.total : 0
+                width: Math.max(0,parent.width-6)*ramAvailableMotion.displayedFraction
                 color: Colors.cyan
                 opacity: 0.85
             }
@@ -952,18 +965,25 @@ Item {
                                         }
                                     }
                                     Rectangle {
+                                        id: ramDetailGauge
                                         objectName: "cpuplusRamMetricBar"
                                         width: parent.width
                                         height: root.detailMeterHeight
                                         visible: modelData.fraction!==null
                                         color: Colors.black
                                         border.color: root.ramDatasetColor(modelData.label)
+                                        ObservedGaugeMotion {
+                                            id: ramDetailMotion
+                                            observation:({key:"ram-detail/"+modelData.label,
+                                                known:modelData.fraction!==null,fraction:modelData.fraction??0,
+                                                active:root.visible&&root.capDetailsActive&&root.capDetailSubject==="RAM"&&root.scanLive,state:"detail"})
+                                        }
                                         Rectangle {
                                             anchors.left: parent.left
                                             objectName: "cpuplusRamMetricFill"
                                             anchors.leftMargin: 2
                                             anchors.verticalCenter: parent.verticalCenter
-                                            width: Math.max(0,parent.width-4)*(modelData.fraction===null?0:modelData.fraction)
+                                            width: Math.max(0,parent.width-4)*ramDetailMotion.displayedFraction
                                             height: parent.height-4
                                             color: root.ramDatasetColor(modelData.label)
                                         }

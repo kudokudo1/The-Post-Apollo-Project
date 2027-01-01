@@ -71,19 +71,19 @@ Column {
                 || typeof report.text !== "string" || report.text.length > 65536) return null;
         try {
             const records = report.text.trim().split("\n").map(line => JSON.parse(line));
-            const final = records.pop();
+            const terminalRecord = records.pop();
             const keys = ["Rss","Pss","Pss_Anon","Pss_File","Pss_Shmem","Private_Dirty","Swap","SwapPss"];
             const count = value => Number.isSafeInteger(value) && value >= 0;
-            if (!final || final.event !== "complete" || !count(final.pid) || final.pid === 0
-                    || !count(final.startTicks) || records.length < 1 || records.length > 361)
+            if (!terminalRecord || terminalRecord.event !== "complete" || !count(terminalRecord.pid) || terminalRecord.pid === 0
+                    || !count(terminalRecord.startTicks) || records.length < 1 || records.length > 361)
                 return null;
             let duration = 0;
             let privateCoverage = 0;
             const privateValues = [];
             for (let i=0; i<records.length; ++i) {
                 const row = records[i];
-                if (!row || row.event !== "memory" || row.pid !== final.pid
-                        || row.startTicks !== final.startTicks || !row.memoryKiB
+                if (!row || row.event !== "memory" || row.pid !== terminalRecord.pid
+                        || row.startTicks !== terminalRecord.startTicks || !row.memoryKiB
                         || !keys.every(key => count(row.memoryKiB[key]))
                         || !count(row.tsMs) || !count(row.cpuTicks)
                         || !count(row.pssPlusSwapPssKiB)
@@ -121,7 +121,7 @@ Column {
                 ["RSS","Rss"], ["PSS","Pss"], ["PRIVATE DIRTY","Private_Dirty"],
                 ["SWAP","Swap"], ["SWAP PSS","SwapPss"]
             ];
-            const details = {pid:final.pid, startTicks:final.startTicks, samples:records.length,
+            const details = {pid:terminalRecord.pid, startTicks:terminalRecord.startTicks, samples:records.length,
                 durationMs:duration, rows:labels.map(pair => ({label:pair[0],
                     first:first[pair[1]], peak:Math.max(...records.map(row=>row.memoryKiB[pair[1]])),
                     last:last[pair[1]], change:records.length > 1 ? last[pair[1]]-first[pair[1]] : null})),

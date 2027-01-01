@@ -66,9 +66,21 @@ Column {
                         color: root.accent(segment.modelData.id)
                         opacity: 0.22
                     }
+                    ObservedGaugeMotion {
+                        id: swapUsedMotion
+                        observation: {
+                            const composition=root.composition;
+                            const group=composition?.groups[segment.index];
+                            const known=!!group&&group.size>0;
+                            return {key:known?group.id+"/"+group.size:"",known:known,
+                                fraction:known?group.used/group.size:0,active:root.visible,
+                                state:composition?.capacityMatches?"observed":"inconsistent"};
+                        }
+                    }
                     Rectangle {
+                        objectName:"cpuplusSwapUsedFill_"+segment.modelData.id
                         height: parent.height
-                        width: segment.modelData.size>0 ? parent.width * segment.modelData.used / segment.modelData.size : 0
+                        width: parent.width*swapUsedMotion.displayedFraction
                         color: root.accent(segment.modelData.id)
                         opacity: 0.85
                     }

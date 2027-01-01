@@ -690,11 +690,21 @@ required property var controller
                 }
 
                 Rectangle {
-                    visible:
-                        systemMonitorBody.currentComponent
-                        && Number(
-                               systemMonitorBody.safeComponent.usage
-                           ) >= 0
+                    id: utilizationGauge
+                    objectName: "systemMonitorUtilizationBar"
+                    readonly property var reading: {
+                        const entry=systemMonitorBody.currentComponent;
+                        const value=entry?.usage;
+                        const known=typeof value==="number"&&Number.isFinite(value)&&value>=0;
+                        return {key:String(entry?.id??""),known:known,fraction:known?value/100:0,
+                            active:systemMonitorBody.pinnedInstrument&&systemMonitorBody.visible,
+                            state:String(entry?.state??"observed")};
+                    }
+                    visible: reading.known
+                    ObservedGaugeMotion {
+                        id: utilizationMotion
+                        observation:utilizationGauge.reading
+                    }
 
                     width: parent.width - 10
                     height: 24
@@ -709,19 +719,8 @@ required property var controller
                         anchors.bottom: parent.bottom
                         anchors.margins: 3
 
-                        width:
-                            Math.max(
-                                0,
-                                (parent.width - 6)
-                                * Math.min(
-                                    1.0,
-                                    Number(
-                                        systemMonitorBody.currentComponent
-                                        ? systemMonitorBody.safeComponent.usage
-                                        : 0
-                                    ) / 100.0
-                                )
-                            )
+                        objectName: "systemMonitorUtilizationFill"
+                        width: Math.max(0,parent.width-6)*utilizationMotion.displayedFraction
 
                         color: systemMonitorBody.accent
                         opacity: 0.58

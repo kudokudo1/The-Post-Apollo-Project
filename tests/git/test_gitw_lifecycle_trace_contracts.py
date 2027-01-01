@@ -32,7 +32,7 @@ first_frame = s.split("property bool firstOpenControlsFrame: false", 1)[1].split
     "readonly property bool gitLifecycleTraceEnabled", 1)[0]
 assert "root.contentItem.Window.window" in first_frame
 assert "function onFrameSwapped()" in first_frame
-assert "if (root.firstOpenControlsFrame || !root.menuOpen || !gitChromeFrame.visible)" in first_frame
+assert "if (root.firstOpenControlsFrame || !root.menuOpen || !root.visiblePageControlsReady)" in first_frame
 assert first_frame.count("root.firstOpenControlsFrame = true") == 1
 assert "controlMap" not in first_frame and "openContentReady" not in first_frame
 print("GitW lifecycle trace source guards PASS")

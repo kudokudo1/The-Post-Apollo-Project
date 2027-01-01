@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import "../../components"
 
 // CPU CAP is read-only, selected process + birth only. The shared telemetry
@@ -34,31 +35,47 @@ Item {
     component Reading: CpuPlusMemoryReadout {
         width:parent.width;color:Colors.white;font.pixelSize:10;wrapMode:Text.Wrap
     }
-    component PressureLine: Item {
+    // The same 24px inset instrument as MEMORY and STORAGE, using the
+    // existing normalized meter and presentation-only observation motion.
+    component PressureLine: Column {
         id:line
         required property string caption
         property var value:null
         property string explanation:""
-        width:parent.width;height:24
+        readonly property bool known: typeof value==="number" && Number.isFinite(value)
+        readonly property real fraction: known ? Math.max(0,Math.min(100,value))/100 : 0
+        width:parent.width;spacing:2
         Row {
-            anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;spacing:4
+            width:parent.width;height:14;spacing:4
             CpuPlusMemoryReadout {
-                width:Math.max(0,parent.width-readback.width-parent.spacing);height:12;text:line.caption;color:Colors.cyan
+                width:Math.max(0,parent.width-readback.width-parent.spacing);height:parent.height
+                verticalAlignment:Text.AlignVCenter;text:line.caption;color:Colors.cyan
                 font.pixelSize:10;elide:Text.ElideRight
             }
             CpuPlusMemoryReadout {
-                id:readback;width:Math.min(parent.width*.63,Math.max(62,implicitWidth));height:12
-                text:line.explanation||pane.percent(line.value);color:line.value===null?Colors.white:Colors.yellow
-                font.pixelSize:9;fontSizeMode:Text.HorizontalFit;minimumPixelSize:7;horizontalAlignment:Text.AlignRight
+                id:readback;width:Math.min(parent.width*.63,Math.max(62,implicitWidth));height:parent.height
+                verticalAlignment:Text.AlignVCenter
+                text:line.explanation||pane.percent(line.value);color:line.known?Colors.yellow:Colors.white
+                font.pixelSize:10;fontSizeMode:Text.HorizontalFit;minimumPixelSize:8;horizontalAlignment:Text.AlignRight
             }
         }
+        ObservedGaugeMotion {
+            id:motion
+            observation:({
+                key:pane.demandToken+"/"+line.objectName,
+                known:line.known,fraction:line.fraction,
+                active:pane.visible&&line.visible,state:"host-pressure"
+            })
+        }
         Rectangle {
-            anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.bottomMargin:2;height:6
-            color:Colors.black;border.color:Colors.cyan;border.width:1
-            Rectangle {
-                x:1;y:1;height:parent.height-2
-                width:typeof line.value==="number"?Math.max(0,parent.width-2)*Math.max(0,Math.min(100,line.value))/100:0
-                color:Colors.yellow
+            width:parent.width;height:24;color:Colors.black;clip:true
+            WeatherDataMeter {
+                objectName:line.objectName+"Bar"
+                fillObjectName:line.objectName+"Fill"
+                anchors.fill:parent;borderColor:Colors.cyan
+                fillColor:Qt.rgba(Colors.yellow.r,Colors.yellow.g,Colors.yellow.b,.85)
+                trackColor:line.known?Qt.rgba(Colors.yellow.r,Colors.yellow.g,Colors.yellow.b,.22):"transparent"
+                fraction:motion.displayedFraction
             }
         }
     }
@@ -69,11 +86,37 @@ Item {
         Column {
             id:column;width:Math.max(0,parent.width-22);spacing:6
             Heading{text:"PRESSURE // HOST PSI"}
-            Reading{
-                text:pane.sample?"INTERVAL // "+pane.period(pane.sample.intervalMs)
-                    +(pane.telemetry.loading?" // UPDATING, LAST COMPLETE":" // LAST COMPLETE")
-                    +(pane.telemetry.cpuDetailSampleAt>0?" / "+Qt.formatTime(new Date(pane.telemetry.cpuDetailSampleAt),"HH:mm:ss"):"")
-                    :pane.telemetry.loading?"WAITING FOR SHARED OBSERVATION":"NO CONFIRMED OBSERVATION // N/A"
+            // Stable two-line status band: the freshness marker may change
+            // while the last complete sample remains visible, never moving
+            // the instruments underneath. Full text remains available.
+            Column {
+                id:intervalStatus
+                objectName:"cpuplusPsiStatus"
+                width:parent.width;height:28;spacing:0
+                readonly property string stateText:pane.sample
+                    ? (pane.telemetry.loading?"UPDATING, LAST COMPLETE":"LAST COMPLETE")
+                    : (pane.telemetry.loading?"WAITING FOR SHARED OBSERVATION":"NO CONFIRMED OBSERVATION // N/A")
+                readonly property string intervalText:"INTERVAL // "+(pane.sample?pane.period(pane.sample.intervalMs):"N/A")
+                    +(pane.sample&&pane.telemetry.cpuDetailSampleAt>0?" / "+Qt.formatTime(new Date(pane.telemetry.cpuDetailSampleAt),"HH:mm:ss"):"")
+                readonly property string fullReadout:stateText+" // "+intervalText
+                Accessible.role:Accessible.StaticText
+                Accessible.name:fullReadout
+                Controls.ToolTip.visible:statusHover.hovered
+                Controls.ToolTip.text:fullReadout
+                HoverHandler{id:statusHover}
+                Reading {
+                    objectName:"cpuplusPsiFreshnessText"
+                    width:parent.width;height:14;clip:true
+                    text:intervalStatus.stateText;wrapMode:Text.NoWrap;elide:Text.ElideRight
+                    color:pane.sample?(pane.telemetry.loading?Colors.orange:Colors.cyan):Colors.orange
+                    Accessible.ignored:true
+                }
+                Reading {
+                    objectName:"cpuplusPsiIntervalText"
+                    width:parent.width;height:14;clip:true
+                    text:intervalStatus.intervalText;wrapMode:Text.NoWrap;elide:Text.ElideRight
+                    Accessible.ignored:true
+                }
             }
             Reading{text:"SOME = AT LEAST ONE STALLED TASK. FULL = ALL NON-IDLE TASKS STALLED.";color:Colors.cyan}
             Repeater {

@@ -77,7 +77,7 @@ ShellRoot{
       h.snapshot=h.get("soulPane6Choice_1").mapToItem(work,0,0).y;
       if(!h.require(h.click(bar,bar.width/2,bar.height-1)&&list.contentY>0,"native list scrollbar endpoint"))return;h.step=6;return;}
    if(h.step===6){
-      const row=h.get("soulLayerEntry_layer-13");if(!h.require(row&&h.click(row)&&a.selectedLayer(a.selectedBoard).id==="layer-13"&&h.get("soulPane6Choice_1").mapToItem(work,0,0).y===h.snapshot,"actual list row selected; pinned header does not scroll"))return;
+      const row=h.get("soulLayerEntry_layer-1");if(!h.require(row&&row.mapToItem(h.get("soulPane6List"),0,0).y>=0&&h.click(row)&&a.selectedLayer(a.selectedBoard).id==="layer-1"&&h.get("soulPane6Choice_1").mapToItem(work,0,0).y===h.snapshot,"actual bottommost layer selected after scrolling; pinned header does not scroll"))return;
       for(const l of a.layerList(a.selectedBoard).slice(1))a.deleteEmptyLayer(l.id);d.setExtent("right-inner",220);d.setPaneExtent(6,Math.floor(h.originalPaneHeight));h.step++;return;}
    if(h.step===7){
       const host=h.get("soulPane6ListHost"),list=h.get("soulPane6List");

@@ -684,7 +684,8 @@ QtObject{
     function selectLayer(id){if(!PerspectiveLayer.isLayer(layerList(selectedBoard).find(l=>l.id===id)))endPerspectiveEdit();if(id!==maskEditLayerId)leaveLayerMask();return editLayers(b=>{if(!b.layers.some(l=>l.id===id))return false;b.selectedLayerId=id;b.selectedFolderId="";return true;});}
     function folders(board){return board?.layerFolders??[];}
     function selectedFolder(board){return folders(board).find(f=>f.id===board?.selectedFolderId)??null;}
-    function layerRows(board){return Folders.rows(board,layerList(board));}
+    // P6 is a top-first visual stack. Storage/render/export remain bottom-first.
+    function layerRows(board){return Folders.rows(board,layerList(board),true);}
     function folderDepth(board,id){let n=0;const fs=folders(board);while(id){const f=fs.find(x=>x.id===id);if(!f||++n>8)return 99;id=f.parentId;}return n;}
     function createFolder(){return editLayers(b=>{const fs=folders(b),serial=b.nextLayerFolderId??1,parent=b.selectedFolderId||(b.layers.find(l=>l.id===b.selectedLayerId)?.folderId??"");if(fs.length>=64||serial>=1000000000||folderDepth(b,parent)>=8||Folders.folderLocked(b,parent)){notice="FOLDER LIMIT OR LOCKED";return false;}const folder={id:"folder-"+serial,name:"Folder "+serial,parentId:parent,collapsed:false,visible:true,locked:false,opacity:100,blendMode:"normal"};b.layerFolders=fs.concat([folder]);b.nextLayerFolderId=serial+1;b.selectedFolderId=folder.id;return true;});}
     function createFolderForSelectedLayer(){
@@ -730,9 +731,9 @@ QtObject{
         const board=selectedBoard;if(!board||pendingStroke||pendingGradient||!board.layers)return false;
         const layer=board.layers.find(l=>l.id===id),from=board.layers.findIndex(l=>l.id===id);
         if(!layer||Folders.locked(board,layer)||Folders.folderLocked(board,folderId)||anchorId===id)return false;
-        const remain=board.layers.filter(l=>l.id!==id);let dest=remain.length;
+        const remain=board.layers.filter(l=>l.id!==id);let dest=after?remain.length:0;
         if(anchorId){const anchor=remain.findIndex(l=>l.id===anchorId);if(anchor<0||(remain[anchor].folderId??"")!==folderId)return false;dest=anchor+(after?1:0);}
-        else if(folderId){for(let i=remain.length-1;i>=0;i--){if(Folders.ancestors(board,remain[i])?.some(f=>f.id===folderId)){dest=i+1;break;}}}
+        else if(folderId){if(after){for(let i=remain.length-1;i>=0;i--){if(Folders.ancestors(board,remain[i])?.some(f=>f.id===folderId)){dest=i+1;break;}}}else for(let i=0;i<remain.length;i++){if(Folders.ancestors(board,remain[i])?.some(f=>f.id===folderId)){dest=i;break;}}}
         if(keepIndex)dest=from;
         if(from===dest&&(layer.folderId??"")===folderId)return true;
         const entry={kind:"layer-move",layerId:id,fromIndex:from,toIndex:dest,fromFolder:layer.folderId??"",toFolder:folderId};

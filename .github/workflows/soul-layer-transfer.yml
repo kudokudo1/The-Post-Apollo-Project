@@ -13,6 +13,11 @@ on:
       - 'tests/components/*soul_layer_transfer*'
       - 'tests/components/*soul_layer_duplicate*'
       - 'tests/components/*soul_layer_properties*'
+      - 'tests/components/*soul_layer_stack*'
+      - 'widgets/SoulFolderPolicy.js'
+      - 'tests/components/test_soul_folder_policy.cjs'
+      - 'widgets/SoulLayerPanel.qml'
+      - 'widgets/SoulArtboardLayerContent.qml'
       - 'widgets/SoulLayerPropertiesDialog.qml'
       - 'widgets/SoulDraftLayerPolicy.js'
       - 'widgets/SoulCanvasExportCapture.qml'
@@ -36,8 +41,10 @@ jobs:
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y libegl1 libopengl0 libgl1 libxkbcommon0 libdbus-1-3
-          python -m pip install PySide6==6.10.1
+          python -m pip install PySide6==6.10.1 pillow
       - run: node tests/components/test_soul_shortcut_policy.cjs
       - run: python -B tests/components/test_soul_layer_transfer_qt.py
       - run: python -B tests/components/test_soul_layer_duplicate_qt.py
       - run: python -B tests/components/test_soul_layer_properties_qt.py
+      - run: node tests/components/test_soul_folder_policy.cjs
+      - run: python -B tests/components/test_soul_layer_stack_qt.py

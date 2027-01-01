@@ -36,9 +36,9 @@ Item{
         if(!board||!activeLayer||locked||printLayer||doc.isPerspectiveLayer(activeLayer))return null;
         const all=doc.layerList(board);
         if(activeLayer.clipBaseId||all.some(l=>l.clipBaseId===activeLayer.id))return null;
-        // Match the actual displayed Pane 6 row order and Alt+bracket navigation.
+        // Storage is bottom-first; top/up mean a higher compositing index.
         const siblings=all.filter(l=>(l.folderId??"")===(activeLayer.folderId??"")),i=siblings.findIndex(l=>l.id===activeLayer.id);
-        const target={top:0,up:i-1,down:i+1,bottom:siblings.length-1}[id];
+        const target={top:siblings.length-1,up:i+1,down:i-1,bottom:0}[id];
         return target>=0&&target<siblings.length&&target!==i?{id:siblings[target].id,after:target>i}:null;
     }
     function reason(id){

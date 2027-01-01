@@ -1,0 +1,400 @@
+diff --git a/src/blueferry/backend_operations.py b/src/blueferry/backend_operations.py
+index 6e356ce..fb0a898 100644
+--- a/src/blueferry/backend_operations.py
++++ b/src/blueferry/backend_operations.py
+@@ -273,6 +273,7 @@ class BackendDependencies:
+     call_history: Callable[[], CallHistory | None] | None = None
+     set_call_history: Callable[[bool, bool], dict[str, Any]] | None = None
+     open_notification_click: Callable[[str, str], bool] | None = None
++    resolve_notification_reply: Callable[..., dict[str, Any]] | None = None
+     # Called on every request: the opt-in can change at runtime.
+     media: Callable[[], MediaControl | None] | None = None
+     set_media_control: Callable[[bool], dict[str, Any]] | None = None
+@@ -1247,6 +1248,10 @@ class BackendOperations:
+             self.dependencies.on_notification_policy_changed()
+         return open_map_entries(mapping)
+ 
++    def resolve_notification_reply(self, sender, nid, token, challenge):
++        handler = self.dependencies.resolve_notification_reply
++        return handler(sender, nid, token, challenge) if handler is not None else {}
++
+     def open_notification_click(self, click_id: str, token: str) -> bool:
+         """Treat a shell-run popup argv like a live click on that popup."""
+         handler = self.dependencies.open_notification_click
+diff --git a/src/blueferry/daemon.py b/src/blueferry/daemon.py
+index 8568e13..859c344 100644
+--- a/src/blueferry/daemon.py
++++ b/src/blueferry/daemon.py
+@@ -222,6 +222,7 @@ class Daemon:
+                 lambda: self.notification_policy.contacts_only
+             ),
+             notification_open_target=self.notification_policy.open_target,
++            notification_reply_route=lambda: (config.current_profile_id(config.IPHONE_MAC), self.sessions.map),
+             storage=self.storage,
+             on_incoming_message=lambda: self._verify_setup_task(MESSAGE_NOTIFICATIONS),
+             perform_ancs_action=self._perform_ancs_action,
+@@ -923,6 +924,7 @@ class Daemon:
+                 call_history=lambda: self.call_history,
+                 set_call_history=self._set_call_history,
+                 open_notification_click=self.events.open_notification_click,
++                resolve_notification_reply=self.events.resolve_notification_reply,
+                 media=lambda: self.media,
+                 set_media_control=self._set_media_control,
+                 calls=self.calls,
+diff --git a/src/blueferry/dbus_security.py b/src/blueferry/dbus_security.py
+index 6066251..91fde0e 100644
+--- a/src/blueferry/dbus_security.py
++++ b/src/blueferry/dbus_security.py
+@@ -48,6 +48,7 @@ _RULES: dict[str, tuple[RateRule, ...]] = {
+     # daemon-wide window is what bounds them. Kept apart from "settings" so
+     # editing rules and clicking popups never starve each other.
+     "notification-click": (RateRule(30, 60), RateRule(300, 3_600)),
++    "notification-reply-binding": (RateRule(30, 60), RateRule(300, 3_600)),
+     "conversation-delete": (RateRule(60, 60), RateRule(500, 3_600)),
+     "destructive": (RateRule(6, 600),),
+     "unlock": (RateRule(6, 600),),
+diff --git a/src/blueferry/dbus_service.py b/src/blueferry/dbus_service.py
+index 2ad6c7d..c73c748 100644
+--- a/src/blueferry/dbus_service.py
++++ b/src/blueferry/dbus_service.py
+@@ -453,6 +453,17 @@ class MessagesService(dbus.service.Object):
+             ),
+         ))
+ 
++    @dbus.service.method(
++        IFACE, in_signature="uss", out_signature="s", sender_keyword="sender"
++    )
++    def ResolveNotificationReply(self, notification_id, token, challenge, sender=None):
++        """Read binding only; never accepts recipient/body or authorizes Send."""
++        return self._sync(lambda: self._authorized(
++            sender, "notification-reply-binding",
++            lambda: self._json_response(self.operations.resolve_notification_reply(
++                str(sender), int(notification_id), str(token), str(challenge))),
++        ))
++
+     @dbus.service.method(
+         IFACE, in_signature="ss", out_signature="b", sender_keyword="sender"
+     )
+diff --git a/src/blueferry/event_dispatcher.py b/src/blueferry/event_dispatcher.py
+index f0d170b..bc7de7e 100644
+--- a/src/blueferry/event_dispatcher.py
++++ b/src/blueferry/event_dispatcher.py
+@@ -84,6 +84,7 @@ class EventDispatcher:
+         on_call_action: Callable[[str, str], None] | None = None,
+         plugin_action=None,
+         notification_sink_factory: Callable[..., Sink] = LibnotifySink,
++        notification_reply_route=None,
+         otp_autocopy: Callable[[], bool] | None = None,
+         otp_sink_factory: Callable[..., Sink] = _default_otp_sink,
+         resolve_otp_metadata=None,
+@@ -107,6 +108,7 @@ class EventDispatcher:
+         # Click on a plugin popup's button (plugin_notify.PluginPopups.invoke).
+         self.plugin_action = plugin_action
+         self._notification_sink_factory = notification_sink_factory
++        self._notification_reply_route = notification_reply_route
+         self._otp_autocopy = otp_autocopy
+         self._otp_sink_factory = otp_sink_factory
+         self._resolve_otp_metadata = resolve_otp_metadata
+@@ -251,6 +253,8 @@ class EventDispatcher:
+             options["contact_photo"] = self.contact_photo
+         if self.plugin_action is not None:
+             options["on_plugin_action"] = self.plugin_action
++        if self._notification_reply_route is not None:
++            options["reply_route"] = self._notification_reply_route
+         try:
+             sink = self._notification_sink_factory(
+                 defer_mark_read=self.defer_mark_read,
+@@ -376,6 +380,13 @@ class EventDispatcher:
+     def _open_target(self, target, token: str) -> None:
+         request_open_target(target, token)
+ 
++    def resolve_notification_reply(self, sender, nid, token, challenge):
++        for sink in self.sinks:
++            resolve = getattr(sink, "resolve_notification_reply", None)
++            if sink.name == "libnotify" and resolve is not None:
++                return resolve(sender, nid, token, challenge)
++        return {}
++
+     def open_notification_click(self, click_id: str, token: str) -> bool:
+         """A notification shell ran a mapped popup's argv (see notification_open)."""
+         for sink in self.sinks:
+diff --git a/src/blueferry/notification_reply_binding.py b/src/blueferry/notification_reply_binding.py
+new file mode 100644
+index 0000000..3658f88
+--- /dev/null
++++ b/src/blueferry/notification_reply_binding.py
+@@ -0,0 +1,115 @@
++"""Volatile, exact MAP popup binding. This is not an authenticated send grant.
++
++Only the notification server connection that accepted the popup can request
++its binding. A separately enrolled protected owner still must authenticate
++both that connection and the daemon release, then authorize an exact send.
++"""
++from dataclasses import dataclass, field
++import re
++import secrets
++import time
++
++HINT = "x-post-apollo-phone-reply-token-v1"
++SCHEMA = "post-apollo.blueferry-notification-binding.v1"
++HEX64 = re.compile(r"[0-9a-f]{64}\Z")
++OWNER = re.compile(r":[0-9]+\.[0-9]+\Z")
++PROFILE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\Z")
++MAX_LIVE = 128
++MAX_CHALLENGES = 512
++MAX_SECONDS = 120
++
++
++@dataclass(frozen=True, repr=False)
++class _Binding:
++    server: str
++    profile: str
++    map_session: object = field(repr=False)
++    incoming_handle: str = field(repr=False)
++    token: str = field(repr=False)
++    expires: float
++
++
++class NotificationReplyBindings:
++    def __init__(self, *, server, route, clock=time.monotonic):
++        self._server = server
++        self._route = route
++        self._clock = clock
++        self._active = {}
++        self._challenges = {}
++
++    def _context(self):
++        try:
++            owner = self._server()
++            route = self._route()
++            if (type(owner) is str and OWNER.fullmatch(owner) and type(route) is tuple
++                    and len(route) == 2 and type(route[0]) is str and PROFILE.fullmatch(route[0])
++                    and route[1] is not None):
++                return owner, route[0], route[1]
++        except Exception:
++            pass
++        return None
++
++    def _current(self, binding):
++        context = self._context()
++        return bool(context and context[:2] == (binding.server, binding.profile)
++                    and context[2] is binding.map_session and self._clock() < binding.expires)
++
++    def _prune(self):
++        now = self._clock()
++        for nid, binding in tuple(self._active.items()):
++            if now >= binding.expires:
++                self._active.pop(nid, None)
++        for challenge, deadline in tuple(self._challenges.items()):
++            if now >= deadline:
++                del self._challenges[challenge]
++
++    def candidate(self, handle, timeout_ms):
++        self._prune()
++        context = self._context()
++        if (context is None or type(handle) is not str or not 0 < len(handle) <= 1024
++                or any(ord(c) < 32 or ord(c) == 127 for c in handle)):
++            return None
++        seconds = min(MAX_SECONDS, timeout_ms / 1000) if timeout_ms > 0 else MAX_SECONDS
++        return _Binding(*context, handle, secrets.token_hex(32), self._clock() + seconds)
++
++    def register(self, nid, binding):
++        self.retire(nid)
++        self._prune()
++        if (type(nid) is int and 0 < nid < 2**32 and type(binding) is _Binding
++                and len(self._active) < MAX_LIVE and self._current(binding)):
++            self._active[nid] = binding
++            return True
++        return False
++
++    def replacement(self, nid, timeout_ms):
++        old = self._active.pop(nid, None)
++        if old is None or not self._current(old):
++            return None
++        candidate = self.candidate(old.incoming_handle, timeout_ms)
++        if candidate is None or candidate.server != old.server or candidate.map_session is not old.map_session or candidate.profile != old.profile:
++            return None
++        return candidate
++
++    def retire(self, nid):
++        self._active.pop(nid, None)
++
++    def clear(self):
++        self._active.clear()
++        self._challenges.clear()
++
++    def resolve(self, *, sender, nid, token, challenge):
++        self._prune()
++        if (type(nid) is not int or type(token) is not str or not HEX64.fullmatch(token)
++                or type(challenge) is not str or not HEX64.fullmatch(challenge)
++                or challenge in self._challenges or len(self._challenges) >= MAX_CHALLENGES):
++            return {}
++        binding = self._active.get(nid)
++        if (binding is None or sender != binding.server or token != binding.token
++                or not self._current(binding)):
++            return {}
++        self._challenges[challenge] = self._clock() + MAX_SECONDS
++        # Payload has neither a phone number nor a message body. The only
++        # recipient is the same native server connection that got the popup.
++        return {"schema": SCHEMA, "notificationId": nid, "token": token,
++                "challenge": challenge, "profile": binding.profile,
++                "incomingHandle": binding.incoming_handle}
+diff --git a/src/blueferry/sinks/libnotify.py b/src/blueferry/sinks/libnotify.py
+index 463c703..01c8a95 100644
+--- a/src/blueferry/sinks/libnotify.py
++++ b/src/blueferry/sinks/libnotify.py
+@@ -65,6 +65,7 @@ from blueferry.limits import (
+     MAX_NOTIFICATION_CLICK_TRACKERS,
+ )
+ from blueferry.notification_open import MAX_CLICK_ID_CHARS, click_argv
++from blueferry.notification_reply_binding import HINT as REPLY_HINT, NotificationReplyBindings
+ from blueferry.notification_policy import (
+     ALL_NOTIFICATIONS,
+     DEFAULT_NOTIFICATION_POLICY,
+@@ -192,8 +193,12 @@ class LibnotifySink:
+         ancs_actions_enabled=None,
+         on_call_action=None,
+         on_plugin_action=None,
++        reply_route=None,
+     ) -> None:
+         self._defer_mark_read = defer_mark_read
++        self._reply_bindings = (NotificationReplyBindings(
++            server=self._reply_server_owner,
++            route=reply_route) if reply_route is not None else None)
+         self._contact_photo = contact_photo
+         # (call_id, "answer" | "decline") from an incoming-call popup button.
+         self._on_call_action = on_call_action
+@@ -306,6 +311,9 @@ class LibnotifySink:
+         self._msg_subs.clear()
+         self._pending.clear()
+         self._open_messages.clear()
++        bindings = getattr(self, "_reply_bindings", None)
++        if bindings is not None:
++            bindings.clear()
+         getattr(self, "_message_popups", {}).clear()
+         getattr(self, "_open_apps", {}).clear()
+         getattr(self, "_click_ids", {}).clear()
+@@ -361,11 +369,15 @@ class LibnotifySink:
+             profile = config.current_profile_id(config.IPHONE_MAC)
+             if profile:
+                 hints["x-post-apollo-phone-profile-v1"] = profile
++            bindings = getattr(self, "_reply_bindings", None)
++            candidate = bindings.candidate(handle, _MESSAGE_EXPIRE_MS) if bindings is not None and event.kind == "sms_received" else None
++            if candidate is not None:
++                hints[REPLY_HINT] = candidate.token
+             photo = self._photo_uri(event)
+             if photo:
+                 # The notification server decodes the image, not the daemon.
+                 hints["image-path"] = photo
+-            nid = int(self._notif.Notify(
++            nid = int(self._reply_notification_interface(candidate).Notify(
+                 _APP_NAME,
+                 dbus.UInt32(0),
+                 "phone-symbolic",
+@@ -379,6 +391,8 @@ class LibnotifySink:
+             log.error("libnotify Notify failed: %s", e.get_dbus_name())
+             return
+ 
++        if bindings is not None:
++            bindings.register(nid, candidate)
+         if handle:
+             if not hasattr(self, "_open_messages"):
+                 self._open_messages = {}
+@@ -471,9 +485,17 @@ class LibnotifySink:
+         if nid is None:
+             return False
+         title, body, actions, hints = popups[nid]
++        bindings = getattr(self, "_reply_bindings", None)
++        # Replaced popup has its own receipt. Old tokens never remain valid,
++        # even when the server reuses the same notification ID.
++        hints = dict(hints)
++        hints.pop(REPLY_HINT, None)
++        candidate = bindings.replacement(nid, _MESSAGE_EXPIRE_MS) if bindings is not None else None
++        if candidate is not None:
++            hints[REPLY_HINT] = candidate.token
+         body = f"{body}\n{escape(terminal_text(line))}"
+         popups[nid] = (title, body, actions, hints)
+-        self._notif.Notify(
++        self._reply_notification_interface(candidate).Notify(
+             _APP_NAME,
+             dbus.UInt32(nid),
+             "phone-symbolic",
+@@ -482,7 +504,9 @@ class LibnotifySink:
+             dbus.Array(actions, signature="s"),
+             dbus.Dictionary(hints, signature="sv"),
+             dbus.Int32(_MESSAGE_EXPIRE_MS),
+-            reply_handler=lambda _nid: None,
++            reply_handler=lambda updated: bindings.register(nid, candidate)
++                if bindings is not None and int(updated) == nid and nid in popups
++                and popups[nid][3].get(REPLY_HINT) == hints.get(REPLY_HINT) else None,
+             error_handler=lambda error: log.debug(
+                 "could not update a message popup: %s", type(error).__name__
+             ),
+@@ -868,7 +892,29 @@ class LibnotifySink:
+         for nid in stale:
+             self._close_async(nid)
+ 
++    @staticmethod
++    def _reply_server_owner():
++        # A local bus-daemon ownership lookup only, never a provider/device
++        # IPC; avoid accepting a queued old observer across server replacement.
++        return str(get_session_bus().get_name_owner("org.freedesktop.Notifications"))
++
++    def _reply_notification_interface(self, candidate):
++        # With a binding, the actual Notify must target its unique server,
++        # not a well-known-name proxy possibly still held by an old sink.
++        if candidate is None:
++            return self._notif
++        return dbus.Interface(
++            get_session_bus().get_object(candidate.server, "/org/freedesktop/Notifications", introspect=False),
++            "org.freedesktop.Notifications")
++
++    def resolve_notification_reply(self, sender, nid, token, challenge):
++        bindings = getattr(self, "_reply_bindings", None)
++        return bindings.resolve(sender=sender, nid=nid, token=token, challenge=challenge) if bindings is not None else {}
++
+     def _close_async(self, nid: int) -> None:
++        bindings = getattr(self, "_reply_bindings", None)
++        if bindings is not None:
++            bindings.retire(nid)
+         def failed(error) -> None:
+             name = getattr(error, "get_dbus_name", lambda: None)()
+             log.debug("CloseNotification(%d): %s", nid, name or type(error).__name__)
+@@ -1241,6 +1287,9 @@ class LibnotifySink:
+         except (TypeError, ValueError):
+             return
+ 
++        bindings = getattr(self, "_reply_bindings", None)
++        if bindings is not None:
++            bindings.retire(nid_i)
+         getattr(self, "_open_messages", {}).pop(nid_i, None)
+         getattr(self, "_message_popups", {}).pop(nid_i, None)
+         app_id = getattr(self, "_open_apps", {}).pop(nid_i, None)
+--- a/data/io.weirdware.BlueFerry.xml
++++ b/data/io.weirdware.BlueFerry.xml
+@@ -144,6 +144,14 @@
+       <annotation name="io.weirdware.BlueFerry.Errors"
+                   value="InvalidArgs,NotReady"/>
+     </method>
++    <!-- Volatile MAP popup binding restricted to its native notification server.
++         Returns a content-free empty object on refusal; no Send permission. -->
++    <method name="ResolveNotificationReply">
++      <arg name="notification_id" type="u" direction="in"/>
++      <arg name="token" type="s" direction="in"/>
++      <arg name="challenge" type="s" direction="in"/>
++      <arg name="binding_json" type="s" direction="out"/>
++    </method>
+     <method name="OpenNotificationClick">
+       <arg name="click_id" type="s" direction="in"/>
+       <arg name="activation_token" type="s" direction="in"/>
+--- a/tools/lint_mainloop.py
++++ b/tools/lint_mainloop.py
+@@ -183,6 +183,8 @@
+     ("blueferry.sinks.libnotify", "LibnotifySink.handle_call", "sync-dbus"): _LIBNOTIFY,
+     ("blueferry.sinks.libnotify", "LibnotifySink.handle_phone_battery_low", "sync-dbus"):
+         _LIBNOTIFY,
++    ("blueferry.sinks.libnotify", "LibnotifySink._reply_server_owner", "sync-dbus"):
++        "local bus daemon GetNameOwner only, exact current notification server identity",
+     ("blueferry.sinks.libnotify", "_notification_hints", "sync-dbus"):
+         "list_names per popup to pick the desktop-entry hint; track client names by signal",
+ }

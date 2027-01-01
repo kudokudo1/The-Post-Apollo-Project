@@ -126,3 +126,44 @@ No extra phone account, fake signer, test authority or production enrollment
 is introduced. Native QML exact scope/Device tests, host-port resolver and
 original-operation fixture pass with fictional data. Installed provider source
 was inspected read-only; no real contact, message, phone identifier or send.
+
+## Provider binding implementation increment
+
+The review-only pinned BlueFerry adaptation and exact host-private parser
+now cover the live notification correlation step described above. See
+`integrations/blueferry/README.md`. Notification preparation explicitly carries
+`notifications-phone` instead of Social's `social-phone` scope, rejects
+reusing the original challenge, and re-resolves the incoming handle and exact
+recipient on a fresh receipt. Neither this preparation nor the provider
+binding grants permission. They are not installed or reachable from live UI.
+
+**Actual remaining production owner requirements:**
+
+- Operator appoints independent C3e custodian hardware and administrator
+  per the approved local-first/independent-later migration; approves pinned
+  public root fingerprint, roles, new protected history epoch, independent
+  backup/recovery, signed release and cutover. No local test ledger or
+  current desktop keyring may replace this ceremony.
+- Owners qualify installed C4b Silverblue gateway, exact running release,
+  protected process/seat, custodian-issued one-use challenge, and current
+  independently held history. Keep actual authenticated Identity canonical
+  principal/session bound and invalidated on logout/expiry.
+- Enroll exact Personal iPhone/default-route and signed BlueFerry provider
+  identity under that owner. Pairing and opaque UUID readback alone are not
+  this enrollment.
+- Notification server native same-connection readback relay must be reviewed
+  and bound to this protected owner; do not transfer raw hints/handles to
+  history or expose a generic same-UID helper. UI scope remains unavailable
+  until actual relay and independent origin are connected.
+- Independent C5 reviewer presents exact candidate recipient/body and
+  distinct Social or Notifications `messages.send` purpose; authenticated
+  approved grant/spend must bind original commitment, principal/session,
+  profile/route, provider/current generation, consumer, expiry/revocation.
+  Reserve exact original durably before provider effect, serialize with
+  revocation, return matching receipt and independently authenticated
+  recovery lookup. If dispatch outcome is uncertain, retain original fence,
+  never retry under a new ID or grant.
+- Review the provider's patched package and Quickshell native relay package
+  against pinned signed releases; separate operator installation, actual
+  enrollment and first real test-send approvals. A green CI, source build,
+  pair or previous read preference is not permission to send.

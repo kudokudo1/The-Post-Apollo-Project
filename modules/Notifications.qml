@@ -196,6 +196,7 @@ PanelWindow {
 
             WindowPanelFrame {
                 id: notificationCard
+                objectName:"nativePhonePopupCard"
 
                 required property int index
                 required property string notificationId
@@ -596,10 +597,11 @@ PanelWindow {
                     Text {
                         width: parent.width
 
+                        objectName:"popupNotificationSource"
                         text: notificationCard.website !== ""
                             ? notificationCard.source + " // " + notificationCard.website
-                            : NotificationNativeIcon.displaySource(notificationCard.source)!==notificationCard.source
-                            ? NotificationNativeIcon.displaySource(notificationCard.source)
+                            : NotificationNativeIcon.displaySource(notificationCard.source,notificationCard.context?.phoneDeviceName)!==notificationCard.source
+                            ? NotificationNativeIcon.displaySource(notificationCard.source,notificationCard.context?.phoneDeviceName)
                             : notificationCard.sourceId !== ""
                             ? notificationCard.source + "  [" + notificationCard.sourceId + "]"
                             : notificationCard.source

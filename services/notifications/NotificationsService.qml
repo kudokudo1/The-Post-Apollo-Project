@@ -737,6 +737,59 @@ Singleton {
         console.info(line);
     }
 
+    // A provider-emitted profile selector is presentation-only. Resolve only
+    // the exact paired profile through the existing local PHONE owner. One
+    // asynchronous process, bounded queue, no polling, no message content.
+    property var phoneIdentityQueue: []
+    property var phoneIdentityRequest: null
+    function requestPhoneIdentity(converted, id, revision) {
+        const profile=String(converted.phoneProfileHint||"");
+        if(!profile||phoneIdentityQueue.length>=8)return;
+        phoneIdentityQueue=phoneIdentityQueue.concat([{id:String(id),revision:Number(revision),profile:profile}]);
+        startPhoneIdentity();
+    }
+    function startPhoneIdentity() {
+        if(phoneIdentityRequest||phoneIdentityProcess.running||!phoneIdentityQueue.length)return;
+        phoneIdentityRequest=phoneIdentityQueue[0];
+        phoneIdentityQueue=phoneIdentityQueue.slice(1);
+        phoneIdentityProcess.command=["/usr/bin/python3",Quickshell.shellPath("services/phone/PhoneNotificationIdentity.py"),phoneIdentityRequest.profile];
+        phoneIdentityProcess.running=true;
+    }
+    function applyPhoneIdentity(request,result) {
+        if(!request||liveExternalNotifications[request.id]?.updateQueued||!result||result.schema!=="post-apollo.phone.notification-label.v1"||result.profileId!==request.profile
+            ||result.state!=="MATCHED"||NativeIcon.displaySource("BlueFerry",result.name)==="Phone")return false;
+        const pending=pendingPolicyIntakeEntries.findIndex(e=>String(e.id)===request.id&&Number(e.eventRevision)===request.revision&&String(e.source).toLowerCase()==="blueferry");
+        if(pending>=0){
+            const q=pendingPolicyIntakeEntries.slice();
+            q[pending]=Object.assign({},q[pending],{context:Object.assign({},recordMap(q[pending].context),{phoneDeviceName:result.name})});
+            pendingPolicyIntakeEntries=q;
+        }
+        let historyChanged=false;
+        for(const model of [notifications,activeNotifications]){
+            const i=indexOfNotification(model,request.id);
+            if(i<0)continue;
+            const row=model.get(i);
+            if(Number(row.eventRevision)!==request.revision||String(row.source).toLowerCase()!=="blueferry")continue;
+            // Do not invent a new event time or mutate category/action scope.
+            model.set(i,{context:Object.assign({},recordMap(row.context),{phoneDeviceName:result.name})});
+            if(model===notifications)historyChanged=true;
+        }
+        if(historyChanged){markNotificationsChanged();scheduleHistorySave();}
+        return historyChanged||pending>=0;
+    }
+    Process {
+        id: phoneIdentityProcess
+        stdout: StdioCollector {
+            id: phoneIdentityOutput
+        }
+        onExited: function(code) {
+            const request=root.phoneIdentityRequest;
+            root.phoneIdentityRequest=null;
+            if(code===0)try{root.applyPhoneIdentity(request,JSON.parse(String(phoneIdentityOutput.text||"")));}catch(error){}
+            Qt.callLater(root.startPhoneIdentity);
+        }
+    }
+
     // ===== EXTERNAL NOTIFICATIONS ===============================
 
     NotificationServer {
@@ -768,6 +821,7 @@ Singleton {
             converted.logicalKey=eventId;converted.rollingKind="native-live";converted.eventRevision=1;
             root.pushConverted(converted);
             root.trackExternalNotification(eventId, notification, converted);
+            root.requestPhoneIdentity(converted,eventId,1);
         }
     }
 
@@ -859,7 +913,7 @@ Singleton {
         const incoming=normalize(Object.assign({},converted,{id:id}));
         const update=RollingPolicy.nativeRevision(prior,incoming,Date.now());if(!update)return false;
         if(live.mediaChanged===true)update.imagePreview="";
-        if(!policyReady&&pending>=0){const q=pendingPolicyIntakeEntries.slice();q[pending]=update;pendingPolicyIntakeEntries=q;return true;}
+        if(!policyReady&&pending>=0){const q=pendingPolicyIntakeEntries.slice();q[pending]=update;pendingPolicyIntakeEntries=q;requestPhoneIdentity(converted,id,update.eventRevision);return true;}
         if(!policyReady||policyStatus==="parse-error"||policyStatus==="load-error"||shouldBlockNotification(update)){if(a>=0)activeNotifications.remove(a);return false;}
         // Keep current popup deadline, including any hover hold. Never
         // resurrect an expired/dismissed popup or write a cleared history row.
@@ -878,6 +932,7 @@ Singleton {
                 expiresAt:canRetain?Math.max(Number(current.expiresAt),Date.now()+nativeReplyHistoryLeaseMs):current.expiresAt});
             liveExternalNotifications=fresh;externalActionsRevision++;
         }
+        requestPhoneIdentity(converted,id,update.eventRevision);
         pruneHistoryAttachmentPreviews();markNotificationsChanged();scheduleHistorySave();return true;
     }
 
@@ -1160,7 +1215,7 @@ Singleton {
             "inlineReplyReceipt": ["handed-to-source","outcome-unknown"].includes(notification.inlineReplyReceipt)?notification.inlineReplyReceipt:"",
 
             // Classification
-            "category": notification.category || "generic",
+            "category": NativeIcon.historicalCategory(notification),
             "severity": notification.severity || "normal",
             "tags": normalizeTags(notification.tags),
 
@@ -1596,7 +1651,7 @@ Singleton {
             "inlineReplyReceipt": ["handed-to-source","outcome-unknown"].includes(notification.inlineReplyReceipt)?notification.inlineReplyReceipt:"",
 
             // Classification
-            "category": String(notification.category || "generic"),
+            "category": NativeIcon.historicalCategory(notification),
             "severity": String(notification.severity || "normal"),
             "tags": tagsToStrings(notification.tags),
 

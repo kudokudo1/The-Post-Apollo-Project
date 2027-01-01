@@ -46,10 +46,29 @@ function blueFerryContactAvatar(source,messageDelivery,hints,image){
         &&typeof (hints||{})["image-path"]==="string"
         &&allowedCapture((hints||{})["image-path"])&&allowedCapture(image);
 }
-function displaySource(source){
-    // Current BlueFerry notification does not supply a verified device
-    // label. Preserve its real source separately for policy/action keys.
-    return String(source||"").toLowerCase()==="blueferry"?"Phone":String(source||"");
+function blueFerryProfileHint(source, appIcon, hints) {
+    if (String(source||"").toLowerCase()!=="blueferry" || String(appIcon||"")!=="phone-symbolic") return "";
+    const profile=(hints||{})["x-post-apollo-phone-profile-v1"];
+    return typeof profile==="string" && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(profile) ? profile : "";
+}
+function effectiveCategory(category,source,appIcon,actions) {
+    const c=String(category||"generic").trim().toLowerCase();
+    return c==="generic" && String(source||"").toLowerCase()==="blueferry"
+        && isMessageDelivery(c,source,appIcon,actions) ? "im.received" : c;
+}
+// Old native history retained the message-presentation bit, not the action
+// object. Only the exact legacy phone/message shape without an inline reply
+// or group scope is eligible for presentation-only category recovery.
+function historicalCategory(record) {
+    const r=record||{}, c=String(r.category||"generic");
+    return c==="generic" && String(r.source||"").toLowerCase()==="blueferry"
+        && String(r.appIcon||"")==="phone-symbolic" && r.messagePresentation===true
+        && r.inlineReplyOffered!==true && !r.groupMediaJson ? "im.received" : c;
+}
+function displaySource(source, deviceName) {
+    if (String(source||"").toLowerCase()!=="blueferry") return String(source||"");
+    const name=typeof deviceName==="string"?deviceName:"";
+    return name && name.length<=56 && name===name.trim() && !/[\u0000-\u001f\u007f-\u009f]/.test(name) ? name : "Phone";
 }
 
 // A native notification can supply artwork without declaring whether it is

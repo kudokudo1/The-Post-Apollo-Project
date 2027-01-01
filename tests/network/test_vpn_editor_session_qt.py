@@ -13,6 +13,7 @@ source=(ROOT/"widgets/NetworkW.qml").read_text()
 session=(ROOT/"widgets/NetworkVpnEditorSession.qml").read_text()
 add=next(l.strip() for l in source.splitlines() if 'objectName:"networkAddProfile"' in l)
 entry="\n".join(l.strip() for l in source.splitlines() if l.strip().startswith(("readonly property bool vpnEditorReady:", "readonly property bool creationSupported:", "function openCreate()")))
+entry=entry.replace("nativeVpn.begin(selectedMode,null)","vpnEditor.begin(selectedMode,null)").replace("&&!nativeVpn.activeForm&&!nativeVpn.hold","")
 a=source.index("    Rectangle{\n        id:vpnOpeningOverlay")
 b=source.index("    WindowPanelFrame{",a)
 overlay=source[a:b]
@@ -37,6 +38,7 @@ QtObject{
     (io/"SplitParser.qml").write_text("import QtQuick\nQtObject{property string splitMarker:'';signal read(string line)}\n")
     (temp/"widgets").mkdir()
     (temp/"widgets/NetworkVpnEditorSession.qml").write_text(session)
+    (temp/"widgets/NetworkSettingsModeButton.qml").write_text((ROOT/"widgets/NetworkSettingsModeButton.qml").read_text())
     (temp/"components").symlink_to(ROOT/"components",target_is_directory=True)
     (temp/"assets").symlink_to(ROOT/"assets",target_is_directory=True)
     witness=temp/"Witness.qml"

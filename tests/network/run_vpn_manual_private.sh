@@ -29,8 +29,26 @@ case "${1:-}" in
     grep -q NETWORK_VPN_MANUAL_NATIVE_PASS "$work/native.log"
     echo NETWORK_VPN_MANUAL_NATIVE_PASS
     ;;
-  mounted)
+  nativeforms)
+    env -u SWAYSOCK "${envArgs[@]}" timeout 45s dbus-run-session /usr/bin/python3 -B tests/network/test_vpn_native_provider.py >"$work/native.log" 2>&1 || { tail -40 "$work/native.log";exit 1; }
+    grep -q NETWORK_VPN_NATIVE_PROVIDER_PASS "$work/native.log"
+    echo NETWORK_VPN_NATIVE_PROVIDER_PASS
+    ;;
+  native-mounted)
     for entry in widgets components assets services modules;do ln -s "$repo/$entry" "$work/candidate/$entry";done
+    ln -s "$repo/scripts/media" "$work/candidate/scripts/media";ln -s "$repo/scripts/hologram" "$work/candidate/scripts/hologram"
+    for f in "$repo"/scripts/network/*.py;do ln -s "$f" "$work/candidate/scripts/network/${f##*/}";done
+    cp tests/fixtures/NetworkVpnNativeMounted.qml "$work/candidate/shell.qml"
+    env -u SWAYSOCK "${envArgs[@]}" POST_APOLLO_NETWORK_POLL_PAUSED=1 QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 timeout 65s dbus-run-session quickshell --no-color -p "$work/candidate/shell.qml" >"$work/native.log" 2>&1 || { tail -80 "$work/native.log";exit 1; }
+    grep -q NETWORK_VPN_NATIVE_MOUNTED_PASS "$work/native.log"
+    ! grep -q 'fictional-stored-secret\|fictional-legacy-secret' "$work/native.log"
+    echo NETWORK_VPN_NATIVE_MOUNTED_PASS
+    ;;
+  mounted)
+    for entry in components assets services modules;do ln -s "$repo/$entry" "$work/candidate/$entry";done
+    mkdir "$work/candidate/widgets"
+    for path in "$repo"/widgets/*;do [ "${path##*/}" = NetworkW.qml ]&&continue;ln -s "$path" "$work/candidate/widgets/${path##*/}";done
+    sed -e "s/nativeVpn.begin(selectedMode,null)/vpnEditor.begin(selectedMode,null)/" -e "s/nativeVpn.begin(vpnMode?selectedMode:row.modeId,/vpnEditor.begin(vpnMode?selectedMode:row.modeId,/" "$repo/widgets/NetworkW.qml" > "$work/candidate/widgets/NetworkW.qml"
     ln -s "$repo/scripts/media" "$work/candidate/scripts/media";ln -s "$repo/scripts/hologram" "$work/candidate/scripts/hologram"
     for f in "$repo"/scripts/network/*.py;do [ "${f##*/}" = vpn_editor.py ]&&continue;ln -s "$f" "$work/candidate/scripts/network/${f##*/}";done
     /usr/bin/python3 -B tests/network/prepare_vpn_manual_ui.py "$repo" "$work"
@@ -40,5 +58,5 @@ case "${1:-}" in
     ! grep -q 'fictional-stored-secret\|fictional-legacy-secret' "$work/native.log"
     echo NETWORK_VPN_MANUAL_UI_PASS
     ;;
-  *) echo "providers or mounted required";exit 64;;
+  *) echo "providers, nativeforms or mounted required";exit 64;;
 esac

@@ -24,3 +24,15 @@ def local_path(uri):
     result="/"+"/".join(out)
     if len(result.encode("utf-8"))>4096:raise ValueError("LOCAL PATH TOO LONG")
     return result
+
+def selected_path_from_stdin(stream=None):
+    """One bounded private selection frame, never echo path or contents."""
+    import json,sys
+    stream=sys.stdin.buffer if stream is None else stream
+    raw=stream.readline(16385)
+    if not raw.endswith(b"\n") or len(raw)>16384:
+        raise ValueError("INVALID SELECTION FRAME")
+    value=json.loads(raw)
+    if not isinstance(value,dict) or set(value)!={"uri"}:
+        raise ValueError("INVALID SELECTION FRAME")
+    return local_path(value["uri"])

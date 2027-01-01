@@ -32,6 +32,7 @@ Item {
     property bool fileSessionBusy:false
     property string fileKind:""
     property string fileOutput:""
+    property string fileFrame:""
     property bool fileOutputSeen:false
     property bool fileExitSeen:false
     property bool fileExitOk:false
@@ -62,14 +63,24 @@ Item {
         return true
     }
     function cancelPicker(){
-        fileTarget="";fileOutput="";if(picker.running)picker.running=false;else if(fileExitSeen)fileSessionBusy=false
+        if(CredenzaFilePicker.owns(root))CredenzaFilePicker.cancel(root,false);fileTarget="";fileOutput="";fileFrame="";if(picker.running)picker.running=false;else fileSessionBusy=false
     }
     function chooseFile(field){
-        if(busy||reviewed||fileSessionBusy||field.locked||!["path","directory"].includes(field.kind))return
+        if(!activeForm||!visible||busy||reviewed||fileSessionBusy||picker.running||field.locked||!["path","directory"].includes(field.kind))return false
         fileTarget=field.key;fileSessionBusy=true;fileOutput="";fileOutputSeen=false;fileExitSeen=false;fileExitOk=false
         fileKind=field.kind==="directory"?"crl-dir":field.key.toLowerCase().includes("key")||field.key==="ta"||field.key.startsWith("tls-crypt")?"key":field.key.toLowerCase().includes("ca")?"ca":"client"
-        picker.running=true
+        const exact=receipt,key=field.key;
+        const admitted=CredenzaFilePicker.request(root,{mode:field.kind==="directory"?"directory":"file",
+            title:field.kind==="directory"?"SELECT OPENVPN LIVE REVOCATION DIRECTORY":"SELECT LOCAL VPN MATERIAL",extensions:[]},
+            urls=>{
+                if(!activeForm||!visible||reviewed||busy||receipt!==exact||fileTarget!==key||!fieldVisible(field,values)){cancelPicker();return;}
+                fileFrame=JSON.stringify({uri:urls[0]})+"\n";picker.running=true;
+            },()=>{cancelPicker();status="FILE SELECTION CANCELLED";});
+        if(!admitted){cancelPicker();status="FILE PICKER UNAVAILABLE";}
+        return admitted;
     }
+    onVisibleChanged:if(!visible)cancelPicker()
+    Component.onDestruction:cancelPicker()
     function finishPicker(){
         if(!choosingFile||!fileOutputSeen||!fileExitSeen)return
         const key=fileTarget;fileTarget="";fileSessionBusy=false;let reply={}
@@ -80,7 +91,10 @@ Item {
     }
     Process{
         id:picker
-        command:root.fileKind==="crl-dir"?["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/vpn_crl_directory.py"),"--choose"]:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/enterprise_file_picker.py"),root.fileKind]
+        objectName:"networkVpnSelectionWorker"
+        command:root.fileKind==="crl-dir"?["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/vpn_crl_directory.py"),"--inspect-stdin"]:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/enterprise_file_picker.py"),root.fileKind,"--inspect-stdin"]
+        stdinEnabled:true
+        onStarted:{if(root.fileFrame){write(root.fileFrame);root.fileFrame="";}else running=false;}
         stdout:StdioCollector{onStreamFinished:{if(root.choosingFile){root.fileOutput=text;root.fileOutputSeen=true;root.finishPicker()}}}
         onExited:(code,signal)=>{if(root.choosingFile){root.fileExitSeen=true;root.fileExitOk=code===0&&signal===0;root.finishPicker()}else root.fileSessionBusy=false}
     }

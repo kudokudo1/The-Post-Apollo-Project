@@ -37,6 +37,14 @@ def revalidate(receipt):
     except (OSError,ValueError,KeyError,TypeError,UnicodeError):return False
 
 def main():
+    if sys.argv[1:]==["--inspect-stdin"]:
+        try:
+            sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"media"))
+            from credenza_picker_uri import selected_path_from_stdin
+            receipt=inspect(selected_path_from_stdin())
+            print(json.dumps({"ok":True,"path":receipt["path"]}),flush=True);return 0
+        except (OSError,ValueError,UnicodeError):
+            print(json.dumps({"ok":False,"code":"INVALID_CRL_DIRECTORY"}));return 65
     if sys.argv[1:]!=["--choose"]:return 65
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"media"))
     from hifi_choose_directory import choose,prefer_native_wayland

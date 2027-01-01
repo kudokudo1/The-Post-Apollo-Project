@@ -32,7 +32,7 @@ FocusScope {
     readonly property int galleryIconSize:readable(compactLayout?136:158)
     CredenzaPhotoThumbnailOwner {
         id:galleryPhotos
-        active:root.storageActive&&root.visible&&root.galleryMode&&root.gridMode&&!root.scanning&&!root.fileProvider.scanError
+        active:root.storageActive&&root.visible&&!root.generalPicker&&root.galleryMode&&root.gridMode&&!root.scanning&&!root.fileProvider.scanError
         folder:root.currentPath;rows:root.rows
         first:Math.max(0,Math.floor((files.contentY-files.originY)/Math.max(1,files.cellHeight)))*files.galleryColumnCount
         count:(Math.ceil(files.height/Math.max(1,files.cellHeight))+2)*files.galleryColumnCount

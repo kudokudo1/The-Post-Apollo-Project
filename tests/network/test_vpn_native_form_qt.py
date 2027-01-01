@@ -34,13 +34,21 @@ QtObject {
     (t/"Witness.qml").write_text("""import QtQuick
 import Quickshell
 import "widgets"
+import "components"
 Item{
  width:400;height:610
+ QtObject{id:fixturePicker;property var lease:null
+ function beginGeneralPick(owner,spec,accepted,canceled){if(lease)return false;lease={owner:owner,accepted:accepted,canceled:canceled};return true}
+ function ownsGeneralPicker(owner){return lease&&lease.owner===owner}
+ function cancelGeneralPick(owner,notify){if(!ownsGeneralPicker(owner))return false;const q=lease;lease=null;if(notify)q.canceled();return true}
+ function select(path){const q=lease;lease=null;q.accepted(["file://"+path.split("/").map(encodeURIComponent).join("/")])}
+ }
+ Component.onCompleted:CredenzaFilePicker.endpoint=fixturePicker
  NetworkNativeVpnPane{id:p;objectName:"pane";anchors.fill:parent}
  function begin(){return p.begin("vpn-gp",null)}
  function reply(code,terminal){Quickshell.process.reply(code,terminal)}
  function last(){return Quickshell.process.last}
- function fileReply(path){Quickshell.picker.fileReply(path)}
+ function fileReply(path){fixturePicker.select(path);Quickshell.picker.fileReply(path)}
  function pickerCommand(){return String(Quickshell.picker.command)}
 }""")
     view=QQuickView();view.engine().addImportPath(str(t));view.setSource(QUrl.fromLocalFile(str(t/"Witness.qml")))
@@ -104,7 +112,7 @@ Item{
     assert root.begin()
     root.reply({"code":"READY","fields":[{"key":"crl-verify-dir","label":"Live directory","kind":"directory","group":"SECURITY","default":"","options":[]}],"name":"Fixture"},True);QTest.qWait(100)
     click("vpnNativeChooseFile_0")
-    assert "vpn_crl_directory.py" in root.pickerCommand() and "--choose" in root.pickerCommand()
+    assert "vpn_crl_directory.py" in root.pickerCommand() and "--inspect-stdin" in root.pickerCommand()
     root.fileReply("/fixture/revocations");QTest.qWait(80)
     assert pane.property("values").toVariant()["crl-verify-dir"]=="/fixture/revocations"
     click("vpnNativeCancel");assert not pane.property("activeForm")

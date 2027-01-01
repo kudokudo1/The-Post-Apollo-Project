@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "AppControlEarlyCatalog.js" as EarlyCatalog
 
 // Keep the native window (and its shader-backed objects) after the first
 // successful mount. Only this owner can start or publish a pending mount.
@@ -19,10 +20,43 @@ Scope {
     property var queuedRoutes: []
     // At most one mode choice; choosing again replaces it, never queues work.
     property string earlyModeIntent: ""
+    property string earlyQuery: ""
+    property string earlyDesktopId: ""
+    property bool earlyActivation: false
+    property bool earlyHandoffPending: false
+    property double openIntentAt: 0
+    property bool earlyPageReported: false
+    property bool earlyInputReported: false
+    function reportEarlyPageReady() {
+        if(!earlyInteractive()||earlyPageReported||!openIntentAt)return;
+        earlyPageReported=true;
+        console.info("WIDGET_LIFECYCLE // appcontrol // early-page-ready // ms="+(Date.now()-openIntentAt));
+    }
+    function reportEarlyInput() {
+        if(!earlyInteractive()||earlyInputReported||!openIntentAt)return;
+        earlyInputReported=true;
+        // Never record the typed query, app name, or desktop identity.
+        console.info("WIDGET_LIFECYCLE // appcontrol // early-input-ready // ms="+(Date.now()-openIntentAt));
+    }
+    function earlyInteractive() {
+        return menuOpen && !mountedWindow && !loadFailed && queuedRoutes.length===0;
+    }
+    function requestEarlyQuery(value) {
+        if(!earlyInteractive() || typeof value!=="string" || value.length>128)return false;
+        earlyQuery=value;earlyDesktopId="";earlyActivation=false;reportEarlyInput();return true;
+    }
+    function requestEarlyApplication(id,activate) {
+        if(!earlyInteractive() || !EarlyCatalog.validId(id))return false;
+        earlyDesktopId=id;earlyActivation=!!activate;reportEarlyInput();return true;
+    }
+    function clearEarlyApplication() {
+        earlyQuery="";earlyDesktopId="";earlyActivation=false;earlyHandoffPending=false;
+    }
     function requestEarlyMode(mode) {
         if (!menuOpen || mountedWindow || loadFailed || queuedRoutes.length > 0
                 || (mode !== "APPS" && mode !== "FAVORITES"))
             return false;
+        if(earlyModeIntent!==mode)clearEarlyApplication();
         earlyModeIntent = mode;
         return true;
     }
@@ -58,6 +92,7 @@ Scope {
 
     onMenuOpenChanged: {
         if (menuOpen) {
+            openIntentAt=Date.now();earlyPageReported=false;earlyInputReported=false;
             if (!loadFailed)
                 build();
         } else {
@@ -120,6 +155,10 @@ Scope {
         }
         const routes = queuedRoutes;
         const requestedPresentation = presentationVersion;
+        const intent = {mode:earlyModeIntent==="FAVORITES"?"FAVORITES":"APPS",
+            query:earlyQuery,desktopId:earlyDesktopId,activate:earlyActivation};
+        const handoff = menuOpen && routes.length===0 && (intent.query!==""||intent.desktopId!=="");
+        earlyHandoffPending=handoff;
         queuedRoutes = [];
         mountedWindow = target;
         console.info("WIDGET_LIFECYCLE // appcontrol // mounted // ms=" + (Date.now() - mountStarted));
@@ -129,6 +168,14 @@ Scope {
                 break;
             runRoute(route, target);
         }
+        if(handoff)Qt.callLater(function(){
+            if(!host.earlyHandoffPending||host.presentationVersion!==requestedPresentation
+                    ||!host.menuOpen||host.window!==target)return;
+            if(typeof target.acceptEarlyApplicationIntent==="function")
+                target.acceptEarlyApplicationIntent(intent);
+            host.earlyHandoffPending=false;
+            host.earlyActivation=false;
+        });
     }
 
     function clearPending() {
@@ -168,12 +215,15 @@ Scope {
     // On a cold mount true means queued, not that the real window has
     // accepted a saved selection. The callback still performs that check.
     function withWindow(action) {
-        if (mountedWindow)
+        if (mountedWindow) {
+            if(earlyHandoffPending){presentationVersion++;clearEarlyApplication();}
             return runRoute(action, mountedWindow);
+        }
         if (queuedRoutes.length >= 16)
             return false;
         // Saved Favorites / CPU routes own exact selections and take precedence.
         earlyModeIntent = "";
+        clearEarlyApplication();
         queuedRoutes = queuedRoutes.concat([action]);
         build();
         return !loadFailed;
@@ -181,6 +231,7 @@ Scope {
 
     function cancelRoutes() {
         earlyModeIntent = "";
+        clearEarlyApplication();
         presentationVersion++;
         if (queuedRoutes.length > 0)
             queuedRoutes = [];

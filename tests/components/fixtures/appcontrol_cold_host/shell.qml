@@ -44,12 +44,16 @@ ShellRoot {
                         && cancelled.requestEarlyMode("FAVORITES")
                         && cancelled.earlyModeIntent === "FAVORITES",
                         "cold mode choice is allowlisted and last choice wins")) return;
+                if (!root.must(cancelled.requestEarlyQuery("example")
+                        && cancelled.requestEarlyApplication("org.example.App",true)
+                        && cancelled.earlyActivation, "explicit early launch is queued")) return;
                 const pending = cancelled.pendingComponent;
                 cancelled.build();
                 if (!root.must(cancelled.withWindow(function(w) {
                     root.routed = root.routed.concat(["cancelled"]); w.menuOpen = true; return true;
                 }) && cancelled.pendingComponent === pending, "all cold demand shares owner")) return;
                 if (!root.must(cancelled.earlyModeIntent === ""
+                        && !cancelled.earlyActivation && cancelled.earlyDesktopId === ""
                         && !cancelled.requestEarlyMode("FAVORITES"),
                         "exact route supersedes early mode choice")) return;
                 cancelled.close();

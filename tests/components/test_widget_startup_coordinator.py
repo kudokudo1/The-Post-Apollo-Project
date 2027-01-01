@@ -11,7 +11,7 @@ assert shell.count('WidgetLifecycleTiming {') == 3
 assert re.search(r'id: attentionCatalogGitService[^}]*discoverOnStartup: false', hospital)
 assert 'attentionCatalogGitService.discoverRepos()' in hospital
 with tempfile.TemporaryDirectory() as tmp:
-    for name in ["WidgetStartupCoordinator.qml", "WidgetLifecycleTiming.qml", "AppControlColdHost.qml"]:
+    for name in ["WidgetStartupCoordinator.qml", "WidgetLifecycleTiming.qml", "AppControlColdHost.qml", "AppControlEarlyCatalog.js"]:
         shutil.copy(root / "components" / name, tmp)
     for p in (root / "tests/components/fixtures/widget_startup_coordinator").glob("*.qml"):
         shutil.copy(p, tmp)

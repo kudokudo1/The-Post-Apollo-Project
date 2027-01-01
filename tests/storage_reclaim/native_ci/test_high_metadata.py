@@ -82,6 +82,40 @@ Metadata,DUP: Size:268435456, Used:241591911 (90.00%)
                 with self.assertRaises(ValueError):P["verify_corpus"](directory,manifest["counts"])
             finally:os.close(directory)
 
+    def test_fresh_directory_description_and_exact_inventory_diagnostics(self):
+        mount,fd=self.actual_fixture()
+        rows=iter([self.observed(85),self.observed(91),self.observed(93)])
+        real_listdir=os.listdir
+        writer=[]
+        real_open=os.open
+        def pinned_open(name,*args,**kwargs):
+            result=real_open(name,*args,**kwargs)
+            if name==P["CORPUS"] and kwargs.get("dir_fd")==fd:
+                writer.append(result)
+            return result
+        def stale_snapshot(directory):
+            # Btrfs may snapshot the last index before ordinary writes. Model
+            # that exact semantic on filesystems that enumerate new entries.
+            if writer and directory==writer[0]:return []
+            return real_listdir(directory)
+        with patch.dict(P["prepare"].__globals__,{"XATTR_SIZE":128,"MAX_ATTRIBUTES":32}):
+            with patch("os.open",side_effect=pinned_open),patch("os.listdir",side_effect=stale_snapshot):
+                manifest=P["prepare"](mount,fd,lambda:next(rows),lambda:None)
+            self.assertEqual(manifest["attributes"],20)
+            directory=real_open(P["CORPUS"],os.O_RDONLY|os.O_DIRECTORY,dir_fd=fd)
+            try:
+                self.assertEqual(P["verify_corpus"](directory,manifest["counts"]),manifest["sha256"])
+                os.rename("batch-00001","batch-99999",src_dir_fd=directory,dst_dir_fd=directory)
+                with contextlib.redirect_stdout(io.StringIO()) as log:
+                    with self.assertRaisesRegex(ValueError,"CORPUS_INVENTORY_CHANGED"):
+                        P["verify_corpus"](directory,manifest["counts"])
+                diagnostic=json.loads(log.getvalue().split(" // ",1)[1])
+                self.assertEqual(diagnostic["missingGenerated"],["batch-00001"])
+                self.assertEqual(diagnostic["extraGenerated"],["batch-99999"])
+                self.assertEqual(diagnostic["missing"],1)
+                self.assertEqual(diagnostic["extra"],1)
+            finally:os.close(directory)
+
     def test_enospc_stops_first_batch_no_delete_or_retry(self):
         mount,fd=self.actual_fixture()
         calls=[];real=os.setxattr;commits=[]

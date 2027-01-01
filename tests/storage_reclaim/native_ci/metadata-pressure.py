@@ -142,7 +142,27 @@ def verify_corpus(directory,counts):
             all(type(n) is int and 0<n<=128 for n in counts) and sum(counts)<=MAX_ATTRIBUTES,
             "INVALID_MANIFEST")
     expect={"batch-%05d" % i for i in range(len(counts))}
-    require(set(os.listdir(directory))==expect,"CORPUS_INVENTORY_CHANGED")
+    # Btrfs snapshots the last directory index at open; the writer fd was
+    # opened before any batch existed. A dup (including listdir(fd)) shares
+    # that stale open description. Open "." relative to the pinned directory
+    # after commits for a fresh, independent enumeration of the same inode.
+    scan=os.open(".",os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=directory)
+    try:
+        pinned,observed=os.fstat(directory),os.fstat(scan)
+        require((pinned.st_dev,pinned.st_ino)==(observed.st_dev,observed.st_ino),"CORPUS_DIRECTORY_CHANGED")
+        entries=os.listdir(scan)
+    finally:os.close(scan)
+    actual=set(entries)
+    if actual!=expect or len(entries)!=len(actual):
+        missing,extra=expect-actual,actual-expect
+        generated=lambda names:sorted(n for n in names if re.fullmatch(r"batch-[0-9]{5}",n))[:8]
+        print("STORAGE_VM_CORPUS_INVENTORY_MISMATCH // "+json.dumps({
+            "expected":len(expect),"observed":len(entries),"missing":len(missing),
+            "extra":len(extra),"duplicateEntries":len(entries)-len(actual),
+            "missingGenerated":generated(missing),"extraGenerated":generated(extra),
+            "unexpectedOther":sum(not re.fullmatch(r"batch-[0-9]{5}",n) for n in extra)
+        },sort_keys=True),flush=True)
+        raise ValueError("CORPUS_INVENTORY_CHANGED")
     digest=hashlib.sha256()
     index=0
     for batch,count in enumerate(counts):

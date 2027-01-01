@@ -56,3 +56,17 @@ FSID/mount, successful pre/post metadata corpus digest and independent raw
 metadata/physical receipt; a missing or mismatched record cannot pass. The hosted kernel experiment is required;
 no local or production qualification is claimed. The fixture thresholds do
 not change V2 admission, runtime flags, package, signing or deployment.
+
+Run 53146231248, high-metadata job 164575191653, independently reached
+249,692,160 / 268,435,456 bytes (93.02%) and exactly 1,048,576 physical bytes
+unallocated with 14,528 attributes. It stopped at CORPUS_INVENTORY_CHANGED
+before deleting scratch or invoking V2; atomic rollback remained qualified.
+Linux v6.18 fs/btrfs/inode.c blob 6282911e536f08d3833448b01bcd08aa751445a3
+shows that btrfs_opendir snapshots the last directory index and readdir stops
+at that index. The fixture had opened its corpus directory before creating
+any batches; listdir(fd) shares that open description. Fresh openat(".")
+enumeration after commits now checks the same pinned directory inode and the
+same exact generated-name set, followed by unchanged attribute/digest checks.
+A regression models the stale directory snapshot and verifies exact refusal
+with bounded missing/extra generated-name diagnostics. The old failure did
+not record names; actual hosted correction still needs a new full witness.

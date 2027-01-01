@@ -1056,48 +1056,21 @@ PanelWindow {
                     }
                     GohuText {
                         anchors.centerIn: parent
-                        text: appControlHost.failed ? "COULD NOT OPEN APP CONTROL"
-                              : appControlHost.earlyModeIntent !== ""
-                                ? "OPENING " + appControlHost.earlyModeIntent + "…"
-                                : "OPENING APP CONTROL…"
-                        color: Colors.white
+                        visible:appControlHost.failed
+                        text:"COULD NOT OPEN APP CONTROL"
+                        color:Colors.red
                     }
                     Loader {
-                        // No extra mode delegates while App Control is closed.
-                        active: appControlPreview.visible && !appControlHost.failed
-                                && appControlHost.menuOpen
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        anchors.topMargin: appControlPreview.managedHeaderHeight + 20
-                        width: 110
-                        sourceComponent: Column {
-                            spacing: 8
-                            Repeater {
-                                model: [
-                                    { mode: "FAVORITES", symbol: "(˵✧ᴗ✧˵)" },
-                                    { mode: "APPS", symbol: "-⋆♱⋆-" }
-                                ]
-                                ModeButton {
-                                    required property var modelData
-                                    width: 110
-                                    height: 55
-                                    id: earlyModeButton
-                                    labelText: modelData.mode
-                                    iconText: modelData.symbol
-                                    selected: appControlHost.earlyModeIntent === modelData.mode
-                                    interactive: appControlHost.showPlaceholder
-                                                 && appControlHost.queuedRoutes.length === 0
-                                    activeFocusOnTab: interactive
-                                    keyboardActive: activeFocus
-                                    keyboardSelected: activeFocus
-                                    Accessible.role: Accessible.Button
-                                    Accessible.name: "Open App Control " + modelData.mode.toLowerCase()
-                                    Accessible.onPressAction: if (interactive) earlyModeButton.triggered()
-                                    Keys.onReturnPressed: if (interactive) earlyModeButton.triggered()
-                                    Keys.onSpacePressed: if (interactive) earlyModeButton.triggered()
-                                    onTriggered: appControlHost.requestEarlyMode(modelData.mode)
-                                }
-                            }
+                        // Actual installed app results and search are useful before
+                        // the full workbench's asynchronous mount; only cold demand.
+                        active:appControlPreview.visible&&!appControlHost.failed&&appControlHost.menuOpen
+                        anchors {left:parent.left;right:parent.right;top:parent.top;bottom:parent.bottom;margins:9}
+                        anchors.topMargin:appControlPreview.managedHeaderHeight+12
+                        sourceComponent: AppControlEarlyPage {
+                            host:appControlHost
+                            applications:DesktopEntries.applications.values
+                            favoriteKeys:KillBackend.KillStore.favoriteStore.favoriteKeys
+                            interactive:appControlHost.showPlaceholder&&appControlHost.queuedRoutes.length===0
                         }
                     }
                     Rectangle {
@@ -1126,6 +1099,7 @@ PanelWindow {
                 readonly property var output: shellRoot.screen
                 readonly property var geometryStore: widgetGeometryStore
                 readonly property string earlyMode: appControlHost.earlyModeIntent
+                readonly property bool earlyHandoffPending:appControlHost.earlyHandoffPending
                 readonly property var registry: sharedWidgetRegistry
                 readonly property var telemetry: sharedSystemTelemetry
                 readonly property var nameplates: sharedHardwareNameplates

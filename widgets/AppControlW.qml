@@ -8077,6 +8077,42 @@ AppControlPanel {
         return true;
     }
 
+    // The cold page supplies only an exact installed DesktopEntry identity,
+    // search text and explicit launch intent. All actual actions still use
+    // the normal AppControl owner, including redirected Apollo applications.
+    function acceptEarlyApplicationIntent(intent) {
+        if(!menuOpen||!intent||!["APPS","FAVORITES"].includes(intent.mode)
+                ||typeof intent.query!=="string"||intent.query.length>128)return false;
+        const mode=intent.mode==="FAVORITES"?favoritesModeIndex:appsModeIndex;
+        if(selectedModeIndex!==mode)switchMode(mode,false);
+        searchInput.text=intent.query;
+        if(!intent.desktopId)return true;
+        const id=intent.desktopId, installed=[...DesktopEntries.applications.values];
+        const admitted=AppFavoriteSelection.validDesktopId(id)
+            && AppFavoriteSelection.selectedIndex(id,installed)>=0
+            && (mode!==favoritesModeIndex||AppFavoriteSelection.ownerAllows(id,originalFavoriteKeysForSelection(),installed));
+        const rows=mode===appsModeIndex?[...filteredApps.values]:[...favoriteResults.values];
+        const matches=[];
+        if(admitted)for(let i=0;i<rows.length;i++){
+            const entry=favoriteSourceItem(rows[i])||rows[i];
+            if(resultSourceMode(rows[i],mode)===appsModeIndex&&entry&&!entry._hiddenCommand&&entry.id===id)matches.push(i);
+        }
+        if(matches.length!==1) {
+            selectedResultIndex=-1;
+            favoriteNavigationNotice="EARLY APP NOT AVAILABLE IN CURRENT RESULTS // SEARCH RETAINED";
+            return false;
+        }
+        clearFavoriteNavigation();
+        selectedResultIndex=matches[0];hoveredResultIndex=-1;detailFocused=false;
+        if(mode===appsModeIndex)rememberCurrentAppSelection();
+        resetDetailActionSelection();
+        resultList.positionViewAtIndex(matches[0],ListView.Contain);
+        const entry=favoriteSourceItem(rows[matches[0]])||rows[matches[0]];
+        if(intent.activate&&appEntryLaunchableForCurrentContext(entry))
+            launchApplication(entry);
+        return true;
+    }
+
     function selectSavedApplication(desktopId) {
         if (!AppFavoriteSelection.validDesktopId(desktopId)) return false;
         // Opening an in-house widget is navigation, not an inventory query.
@@ -13211,6 +13247,15 @@ AppControlPanel {
             }
         }
 
+        GohuText {
+            id:emptyAppResults
+            anchors.centerIn:resultList;z:2
+            visible:appControlWindow.menuOpen&&resultList.count===0
+                &&(appControlWindow.selectedModeIndex===appControlWindow.appsModeIndex
+                    || appControlWindow.selectedModeIndex===appControlWindow.favoritesModeIndex)
+            text:"NO MATCHING RESULTS";color:Colors.cyan;font.pixelSize:11
+        }
+
         ListView {
             id: resultList
 
@@ -13295,6 +13340,7 @@ AppControlPanel {
 
             delegate: Item {
                 id: resultDelegate
+                objectName:"appControlResultDelegate"
 
                 required property int index
                 required property var modelData
@@ -28122,6 +28168,11 @@ AppControlPanel {
         activateResult(selectedResult(), selectedModeIndex);
     }
 
+    readonly property bool firstUsefulContentReady: menuOpen && searchInput.width>0 && resultList.width>0
+        && (selectedModeIndex!==appsModeIndex && selectedModeIndex!==favoritesModeIndex
+            || resultList.count===0 && resultCount()===0 && emptyAppResults.visible
+            || resultList.count>0 && resultList.contentItem.children.some(child=>
+                child.objectName==="appControlResultDelegate" && child.width>0 && child.height>0))
     // ============================================================
     // OPEN / FOCUS
     // ============================================================

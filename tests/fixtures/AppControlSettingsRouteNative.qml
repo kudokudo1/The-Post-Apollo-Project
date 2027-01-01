@@ -9,6 +9,7 @@ ShellRoot {
     property int ticks:0
     property int routeCount:0
     property int unrelatedCount:0
+    property string exactSettingsId:""
     Spatial.WidgetGeometryStore{id:store}
     // Real mounted launcher adapter; shell callback uses same actual owner
     // method as shell.qml. No service mutation or external app execution.
@@ -46,6 +47,7 @@ ShellRoot {
             if(!row||String(row.id||"").toLowerCase().replace(/\\.desktop$/,"")!=="org.gnome.settings"){
                 if(app.resultCount()>0)app.selectedResultIndex=0;return;
             }
+            h.exactSettingsId=row.id;
             const launch=h.find(app.contentItem,"appControlLaunchAction");if(!launch||!launch.available)return;
             if(!h.check(pointer.mouseClick(launch,launch.width/2,launch.height/2,Qt.LeftButton,Qt.NoModifier,0),"actual Launch click"))return;
             h.phase++;return;
@@ -59,6 +61,13 @@ ShellRoot {
             app.menuOpen=true;
             app.launchApplication({id:"org.gnome.Settings.desktop",name:"Settings",command:"fixture",execute:()=>h.unrelatedCount++});
             if(!h.check(h.routeCount===2&&h.unrelatedCount===1&&cpu.menuOpen&&cpu.settingsSubMode==="TIME","exact desktop suffix, normal owner preserves subpage"))return;
+            cpu.close();app.menuOpen=true;
+            if(!h.check(app.acceptEarlyApplicationIntent({mode:"APPS",query:"PA Settings Fixture",desktopId:h.exactSettingsId,activate:false})
+                &&app.selectedResult()?.id===h.exactSettingsId&&h.routeCount===2,"actual exact early preview selection does not launch"))return;
+            if(!h.check(!app.acceptEarlyApplicationIntent({mode:"APPS",query:"PA Settings Fixture",desktopId:"org.fixture.absent",activate:true})
+                &&app.menuOpen&&h.routeCount===2,"stale early identity cannot launch"))return;
+            if(!h.check(app.acceptEarlyApplicationIntent({mode:"APPS",query:"PA Settings Fixture",desktopId:h.exactSettingsId,activate:true})
+                &&h.routeCount===3&&cpu.menuOpen&&cpu.selectedModeIndex===6&&!app.menuOpen,"early explicit launch uses real CPU++ owner route once"))return;
             step.stop();console.info("APP_CONTROL_SETTINGS_ROUTE_PASS");Qt.quit();
         }
     }}

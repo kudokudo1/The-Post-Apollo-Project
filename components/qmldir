@@ -1,6 +1,7 @@
 module qs.components
 
 AppControlPanel 1.0 AppControlPanel.qml
+AppControlEarlyPage 1.0 AppControlEarlyPage.qml
 
 singleton Colors 1.0 Colors.qml
 singleton GohuFont 1.0 GohuFont.qml

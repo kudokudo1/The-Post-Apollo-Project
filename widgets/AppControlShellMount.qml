@@ -12,7 +12,7 @@ AppControlW {
         target: !appControlWindow.firstContentFrame
                 ? appControlWindow.contentItem.Window.window : null
         function onFrameSwapped() {
-            if (appControlWindow.menuOpen)
+            if (appControlWindow.firstUsefulContentReady&&!appControlWindow.shellBindings.earlyHandoffPending)
                 appControlWindow.firstContentFrame = true;
         }
     }

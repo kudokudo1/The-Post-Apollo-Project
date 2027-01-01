@@ -179,6 +179,81 @@ def walk_tree_with_scratchpad_owner(
         )
 
 
+def exact_social_guest_wrap(tree: dict[str, Any], guest_id: int):
+    """Inspect exact visible native actors and single-child scratchpad ancestry.
+
+    The actual XDG leaf must own floating geometry for Stage Director. Sway's
+    floating split wrapper can otherwise absorb floating-enable while resize
+    and absolute move on the leaf fail. Never flatten a multi-window group.
+    """
+    if type(guest_id) is not int or guest_id <= 0:
+        return None
+    guests, hosts = [], []
+
+    def visit(node, parents=()):
+        if not isinstance(node, dict):
+            return
+        if node.get("visible") is True:
+            if node.get("name") == "QS_SOCIAL_MENU":
+                hosts.append((node, parents))
+            if (is_vesktop_node(node) and isinstance(node.get("rect"), dict)
+                    and vesktop_window_kind(node["rect"], node.get("name")) == "main"):
+                guests.append((node, parents))
+        for k in ("nodes", "floating_nodes"):
+            for child in node.get(k, []) or []:
+                visit(child, parents + (node,))
+
+    visit(tree)
+    candidates = [(g,p) for g,p in guests if g.get("id") == guest_id]
+    if len(candidates) != 1:
+        return None
+    guest, parents = candidates[0]
+    if guest.get("shell") != "xdg_shell":
+        return None
+    # Refuse even ordinary geometry mutations into a known wrapper if
+    # the exact actor/host is ambiguous.
+    nested = bool(parents and parents[-1].get("type") in ("con","floating_con"))
+    if len(guests) != 1 or len(hosts) != 1:
+        return ("REFUSED",) if nested else None
+    host, host_parents = hosts[0]
+    host_rect = compact_rect(host.get("rect"))
+    if (host.get("shell") != "xdg_shell" or host.get("id") == guest_id
+            or type(host.get("id")) is not int or host["id"] <= 0
+            or host_rect is None):
+        return ("REFUSED",) if nested else None
+    work = next((p for p in reversed(parents) if p.get("type") == "workspace"), None)
+    host_work = next((p for p in reversed(host_parents) if p.get("type") == "workspace"), None)
+    if (not work or work is not host_work or not parents
+            or type(work.get("id")) is not int):
+        return ("REFUSED",) if nested else None
+    host_box = tuple(host_rect[k] for k in ("x","y","width","height"))
+    chain = tuple(p for p in parents[parents.index(work)+1:]
+                  if p.get("type") in ("con", "floating_con"))
+    if not chain:
+        if guest in work.get("floating_nodes", []):
+            return ("DIRECT", host.get("id"), work.get("id"), host_box)
+        return None
+    # A wrapped actor may not be treated as an ordinary exact floating leaf.
+    # Inspect the complete path before asking split none to flatten upwards.
+    # The upstream command recursively flattens single-child parents and
+    # preserves scratchpad custody; only known scratchpad roots qualify.
+    outer = chain[0]
+    allowed = (len(chain) <= 8
+               and outer.get("type") == "floating_con"
+               and outer in work.get("floating_nodes", [])
+               and outer.get("scratchpad_state") in ("fresh", "changed")
+               and guest.get("fullscreen_mode") == 0
+               and host.get("fullscreen_mode") == 0)
+    for i, wrapper in enumerate(chain):
+        child = chain[i+1] if i+1 < len(chain) else guest
+        allowed = (allowed and wrapper.get("fullscreen_mode") == 0
+                   and not wrapper.get("app_id") and not wrapper.get("shell")
+                   and len(wrapper.get("nodes", [])) == 1
+                   and wrapper["nodes"][0] is child
+                   and not wrapper.get("floating_nodes"))
+    return ("WRAPPED" if allowed else "REFUSED",host.get("id"),work.get("id"),host_box)
+
+
 def compact_rect(rect: Any) -> dict[str, int] | None:
     if not isinstance(rect, dict):
         return None
@@ -1677,10 +1752,56 @@ class Bridge:
                 self.command_event.set()
                 break
 
+    def prepare_initial_native_guest(self, message):
+        """One exact visible scratchpad leaf normalization, then readback.
+
+        Existing native owner admission remains unchanged. All checks and
+        the single split-none mutation share the ordinary command lock;
+        no global clear, focus change, unrelated group or blind retry.
+        """
+        cid = message.get("conId")
+        try:
+            first = exact_social_guest_wrap(
+                self.command_ipc.request(IPC_GET_TREE), cid)
+            if first is None or first[0] == "DIRECT":
+                return True
+            if first[0] != "WRAPPED":
+                return False
+            absent = self.command_ipc.request(IPC_COMMAND, "stage_director_social status")
+            if not (isinstance(absent, list) and len(absent)==1
+                    and isinstance(absent[0], dict) and absent[0].get("success") is False
+                    and absent[0].get("error") == "Stage Director Social has no current native pair"):
+                return False
+            # Reobserve exact ancestry immediately before the one mutation.
+            if exact_social_guest_wrap(self.command_ipc.request(IPC_GET_TREE), cid) != first:
+                return False
+            result = self.command_ipc.request(
+                IPC_COMMAND, f'[con_id="{cid}"] split none')
+            if not (isinstance(result,list) and len(result)==1
+                    and isinstance(result[0],dict) and result[0].get("success") is True):
+                return False
+            expected = ("DIRECT", *first[1:])
+            for attempt in range(4):
+                current = exact_social_guest_wrap(self.command_ipc.request(IPC_GET_TREE), cid)
+                if current == expected:
+                    # The original exact host remained stationary during
+                    # normalization. Derive the real V1 slot from that new
+                    # observation, never the stale queued guest geometry.
+                    host_rect = dict(zip(("x","y","width","height"), current[3]))
+                    message.update(self.discord_from_shared(host_rect))
+                    return True
+                if current != first or attempt == 3:
+                    return False
+                time.sleep(.02)
+            return False
+        except (OSError, ConnectionError, ValueError, TypeError, KeyError):
+            return False
+
     def execute_next_geometry_command(self) -> bool:
         """One queue item; serialize mutation with the owner transition barrier."""
         with self.command_execution_lock:
             command: str | None = None
+            message = None
 
             with self.command_lock:
                 if self.command_frozen.is_set() or self.live_owner_hold:
@@ -1722,6 +1843,14 @@ class Bridge:
                 return False
 
             try:
+                if (message is not None and message.get("target") == "discord"
+                        and self.prefer_owned_legacy and self.discord_selected
+                        and self.discord_kind == "main" and self.discord_visible
+                        and not self.discord_docked
+                        and message.get("conId") == self.discord_con_id):
+                    if not self.prepare_initial_native_guest(message):
+                        return True
+                    command = build_sync_command(message)
                 self.command_ipc.request(IPC_COMMAND, command)
             except Exception as exc:
                 print(

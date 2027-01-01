@@ -42,7 +42,7 @@ def _id(value):
     return value
 
 
-def _result(checkpoint_id, status, items, *, saved_windows):
+def _result(checkpoint_id, status, items, *, saved_windows, duplicate_apps=()):
     observed = sum(x["classification"] == OBSERVED for x in items)
     return {
         "kind": KIND, "status": status, "checkpoint_id": checkpoint_id,
@@ -52,6 +52,7 @@ def _result(checkpoint_id, status, items, *, saved_windows):
             "needs_attention": saved_windows - observed,
         },
         "items": items,
+        "duplicate_apps": list(duplicate_apps),
         "read_only": True, "restore_allowed": False,
         "browser_tabs_restorable": False,
         "exact_geometry_restore_verified": False,
@@ -59,6 +60,43 @@ def _result(checkpoint_id, status, items, *, saved_windows):
         "checkpoint_keys_are_live_identity": False,
         "requires_fresh_recheck": True, "safe_actions": [],
     }
+
+
+
+def _duplicate_layout_counts(saved, current):
+    """Compare aggregate placement and rectangle MULTISETS, never pair IDs."""
+    old_outputs = {o["connector"]: o for o in saved["outputs"]}
+    new_outputs = {o["connector"]: o for o in current["outputs"]}
+    # Placement requires the exact named monitor; rectangle agreement also
+    # requires its logical geometry/scale/transform to be unchanged.
+    same_outputs = {name for name, out in old_outputs.items()
+                    if new_outputs.get(name) == out}
+    old_apps = Counter(w["app_id"] for w in saved["windows"])
+    new_apps = Counter(w["app_id"] for w in current["windows"])
+    def key(w):
+        return (w["output"], w["workspace"], w["floating"], w["fullscreen_mode"])
+    def box(w):
+        r = w["rect"]
+        return (*key(w), r["x"], r["y"], r["width"], r["height"])
+    def count_matches(a, b):
+        return sum((a & b).values())
+    rows = []
+    for app, n in sorted(old_apps.items()):
+        m = new_apps[app]
+        if n < 2 and m < 2:
+            continue
+        old = [w for w in saved["windows"] if w["app_id"] == app]
+        new = [w for w in current["windows"] if w["app_id"] == app]
+        rows.append({
+            "app_id": app, "saved_windows": n, "live_windows": m,
+            "placement_matches": count_matches(Counter(map(key, old)),
+                                               Counter(map(key, new))),
+            "rectangle_matches": count_matches(
+                Counter(box(w) for w in old if w["output"] in same_outputs),
+                Counter(box(w) for w in new if w["output"] in same_outputs)),
+            "identity_verified": False, "action_allowed": False,
+        })
+    return rows
 
 
 def plan(checkpoint_id, legacy_record, geometry_record, live_geometry=None):
@@ -149,7 +187,8 @@ def plan(checkpoint_id, legacy_record, geometry_record, live_geometry=None):
             "identity_verified": False, "action_allowed": False,
         })
     return _result(checkpoint_id, "review_only", items,
-                   saved_windows=len(saved["windows"]))
+                   saved_windows=len(saved["windows"]),
+                   duplicate_apps=_duplicate_layout_counts(saved, current))
 
 
 def inspect(checkpoint_id, *, legacy_reader=load_legacy,

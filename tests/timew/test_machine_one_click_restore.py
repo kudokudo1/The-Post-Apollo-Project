@@ -129,5 +129,18 @@ assert fake_run.calls == []
 assert _start_app("brave-browser", runner=fake_run)
 assert fake_run.calls[0][0] == ["gtk-launch", "brave-browser"]
 assert fake_run.calls[0][1]["shell"] is False
+# Actual subprocess inheritance: stderr/stdout of a successful launcher
+# must not keep the parent waiting until its desktop child exits.
+import subprocess
+import sys
+def real_launcher(argv, **kw):
+    assert argv == ["gtk-launch", "brave-browser"]
+    child = "import time; time.sleep(0.5)"
+    starter = "import subprocess,sys; subprocess.Popen([sys.executable, '-c', " + repr(child) + "])"
+    kw["timeout"] = 0.25
+    return subprocess.run([sys.executable, "-c", starter], **kw)
+assert _start_app("brave-browser", runner=real_launcher)
+assert fake_run.calls[0][1]["stdout"] == subprocess.DEVNULL
+assert fake_run.calls[0][1]["stderr"] == subprocess.DEVNULL
 
 print("MACHINE ONE CLICK // FAKE DESKTOP RESTORE PASS")

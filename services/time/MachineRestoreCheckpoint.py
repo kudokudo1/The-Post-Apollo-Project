@@ -65,8 +65,11 @@ def _start_app(app_id, *, runner):
         return False
     try:
         result = runner(["gtk-launch", app_id],
-                        check=False, capture_output=True,
-                        timeout=6, shell=False)
+                        # A launched desktop child can inherit stdout/stderr. Giving
+                        # it capture pipes makes communicate() wait for the child
+                        # to close the pipes, long after gtk-launch has returned.
+                        check=False, stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL, timeout=6, shell=False)
         return result.returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False

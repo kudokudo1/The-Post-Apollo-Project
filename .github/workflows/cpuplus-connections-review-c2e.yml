@@ -5,6 +5,11 @@ on:
     paths:
       - "services/connections/ConnectionsReviewPolicy.js"
       - "widgets/cpuplus/CpuPlusSettingsConnectionsDetailsPane.qml"
+      - "widgets/cpuplus/CpuPlusPhoneSendScopeReview.qml"
+      - "services/connections/ConnectionsPolicy.js"
+      - "services/connections/ConnectionsRequestDisplayPolicy.js"
+      - "tests/cpuplus/phone_send_scope_qt.py"
+      - "tests/cpuplus/fixtures/PhoneSendScopeNative.qml"
       - "tests/cpuplus/test_connections_review_c2e.js"
       - "tests/cpuplus/fixtures/C1ConnectionsNative.qml"
       - "scripts/cpuplus/verify_connections_native_c1.sh"
@@ -45,3 +50,22 @@ jobs:
           assert "Quickshell.env(" not in text
           print("C2E_PASS // NO_SECRET_ENTRY_OR_PERMISSION_ACTUATION")
           PY
+
+  phone-scope-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0 libdbus-1-3
+          python -m pip install PySide6==6.10.1
+      - run: python -B tests/cpuplus/phone_send_scope_qt.py
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software

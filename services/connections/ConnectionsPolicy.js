@@ -4,7 +4,7 @@
 // This is deliberately NOT a secret store, an authenticated session registry,
 // or a new Social account/identity writer. No raw credential may enter rows.
 var IDS = [
-    "social", "telegram", "notifications", "tasks-recovery", "proton-mail", "nasa-firms",
+    "social", "telegram", "notifications", "blueferry-phone", "tasks-recovery", "proton-mail", "nasa-firms",
     "bbc-world", "al-jazeera-english", "gdelt"
 ];
 
@@ -116,6 +116,14 @@ function build(input) {
          consumers:"NOTIFICATIONS // SOCIAL // FUTURE MAIL ADAPTER",
          permissions:"LOCAL NOTIFICATION HISTORY AND LIVE SENDER ACTIONS",
          setup:"EMAIL PREVIEWS CAN ROUTE TO SOCIAL. REPLY, ARCHIVE AND TRASH REQUIRE AN AUTHENTICATED MAIL ADAPTER.",
+         action:"INSPECT"},
+        {id:"blueferry-phone", title:"PHONE // BLUEFERRY",
+         status:"SEND GRANTS CLOSED",kind:"device",accent:"orange",
+         detail:"PERSONAL IPHONE // DEFAULT MESSAGING ROUTE",
+         context:"PAIRING AND PERSONAL READ PREFERENCES DO NOT AUTHORIZE SEND",
+         consumers:"SOCIAL PHONE // NOTIFICATIONS PHONE (SEPARATE SCOPES)",
+         permissions:"EXACT DIRECT REPLY // messages.send // PER-SEND APPROVAL",
+         setup:"FIRST: UNIVERSAL SIGN-IN CANONICAL PRINCIPAL AND ACTIVE SEAT. THEN: INDEPENDENT TRUST CUSTODIAN, SIGNED INSTALLED HOST AND PROVIDER ENROLLMENT. REVIEW SOCIAL AND NOTIFICATIONS SEPARATELY; CONNECTIONS MUST CONFIRM EACH EXACT ORIGINAL BEFORE DISPATCH. NO REAL GRANT IS CURRENTLY AVAILABLE.",
          action:"INSPECT"},
         tasksRecoveryRow(data),
         {id:"proton-mail", title:"PROTON // MAIL",

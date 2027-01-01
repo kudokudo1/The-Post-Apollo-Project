@@ -80,11 +80,12 @@ for (const value of malformed) {
     assert.equal(display.canApprove,false);
     assert.equal(display.live,false);
 }
-for(const provider of ["social","proton-mail","unknown",null,"__proto__"]) {
+for(const provider of ["social","proton-mail","blueferry-phone","unknown",null,"__proto__"]) {
     assert.equal(policy.project(baseline,provider).state,"OFFLINE");
 }
 assert.equal(policy.project(null,"nasa-firms").known,true);
 assert.equal(policy.project(null,"proton-mail").known,true);
+assert.equal(policy.project(null,"blueferry-phone").known,true);
 assert.equal(policy.project(null,"bad-provider").known,false);
 
 const bridge=read("services/connections/ConnectionsRequestStatus.qml");

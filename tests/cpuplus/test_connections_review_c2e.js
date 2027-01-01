@@ -27,18 +27,34 @@ assert.deepEqual(plain(mail.operations),["mail.read","mail.send","mail.modify"])
 assert.deepEqual(plain(mail.consumers),["social-mail","notifications-mail"]);
 assert.equal(mail.canApprove,false);
 assert.equal(mail.hasActiveGrant,false);
+const phone=review.preview(broker.requirement("blueferry-phone"));
+assert.deepEqual(plain(phone.operations),["messages.send"]);
+assert.deepEqual(plain(phone.consumers),["social-phone","notifications-phone"]);
+for (const consumer of phone.consumers) {
+    const scope=review.phoneScope(broker.requirement("blueferry-phone"),consumer);
+    assert.equal(scope.known,true);assert.equal(scope.consumer,consumer);
+    assert.equal(scope.operation,"messages.send");
+    assert.equal(scope.canApprove,false);assert.equal(scope.hasActiveGrant,false);
+    assert.equal(broker.decision({provider:"blueferry-phone",consumer,operation:"messages.send"}).allowed,false);
+}
+assert.equal(review.phoneScope(broker.requirement("blueferry-phone"),"both").known,false);
+assert.equal(review.phoneScope(broker.requirement("nasa-firms"),"social-phone").known,false);
+assert.notEqual(review.phoneScope(broker.requirement("blueferry-phone"),"social-phone").source,
+                review.phoneScope(broker.requirement("blueferry-phone"),"notifications-phone").source);
 for(const invalid of [null, {}, {known:true,provider:"__proto__",grantEnabled:false,
                                     operations:[],consumers:[]},
     {...broker.requirement("nasa-firms"),grantEnabled:true},
     {...broker.requirement("nasa-firms"),operations:["mail.read"]},
     {...broker.requirement("nasa-firms"),consumers:["social-mail"]},
-    {...broker.requirement("proton-mail"),operations:["mail.send","mail.read","mail.modify"]}
+    {...broker.requirement("proton-mail"),operations:["mail.send","mail.read","mail.modify"]},
+    {...broker.requirement("blueferry-phone"),consumers:["social-phone"]},
+    {...broker.requirement("blueferry-phone"),operations:["messages.read"]}
 ]) {
     const state=review.preview(invalid);
     assert.equal(state.known,false);
     assert.equal(state.canApprove,false);
 }
-for(const state of [nasa,mail,review.preview(null)]) {
+for(const state of [nasa,mail,phone,review.preview(null)]) {
     for(const choice of ["approve","deny","close",true,1,null,{}]) {
         const decision=review.decision(state,choice);
         assert.equal(decision.allowed,false);
@@ -51,6 +67,7 @@ const details=read("widgets/cpuplus/CpuPlusSettingsConnectionsDetailsPane.qml");
 assert.match(details,/ConnectionsReviewPolicy\.js" as ReviewPolicy/);
 assert.match(details,/readonly property var permissionPreview: ReviewPolicy\.preview\(keyRequirement\)/);
 assert.match(details,/label: "REVIEW ACCESS"/);
+assert.match(details,/CpuPlusPhoneSendScopeReview\s*\{/);
 assert.match(details,/label: "DISMISS REVIEW"/);
 assert.match(details,/label: "APPROVE \/\/ UNAVAILABLE"[\s\S]*?available: false/);
 assert.match(details,/permissionReviewOpen = false/);

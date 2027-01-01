@@ -232,7 +232,7 @@ Item {
                             const dx=Math.cos(angle)*length,dy=Math.sin(angle)*length;
                             const offset=Math.min(sealed?.24:.47,step*(sealed?.11:.22));
                             ctx.lineWidth=Math.max(.34,step*(sealed?.14:.24+.05*v));
-                            ctx.globalAlpha=sealed?.16+.12*v:.34+.29*v;
+                            ctx.globalAlpha=sealed?.13+.10*v:.28+.23*v;
                             ctx.strokeStyle=shadow;
                             ctx.beginPath();ctx.moveTo(x-dx-offset,y-dy+offset);ctx.lineTo(x+dx-offset,y+dy+offset);ctx.stroke();
                             ctx.globalAlpha=sealed?.21+.16*v:.43+.31*v;
@@ -250,9 +250,9 @@ Item {
                         }
                         // The original denser tooth returns to the inner side
                         // margins, fading continuously into a flattened seal.
-                        if(side&&edgeDistance<m*.37)continue;
-                        const shoulder=Math.max(0,Math.min(1,(edgeDistance-m*.37)/(m*.43)));
-                        if(side&&variation(col,row,6)<.08+.36*(1-shoulder))continue;
+                        if(side&&edgeDistance<m*.30)continue;
+                        const shoulder=Math.max(0,Math.min(1,(edgeDistance-m*.30)/(m*.44)));
+                        if(side&&variation(col,row,6)<.035+.22*(1-shoulder))continue;
                         const chance=variation(col,row,7);
                         // Dense bottom tooth, interrupted into unequal
                         // dashes and sparse dots rather than uniform lines.
@@ -265,14 +265,27 @@ Item {
                         function relief(cx,cy,a,len,weight){
                             const dx=Math.cos(a)*len,dy=Math.sin(a)*len;
                             ctx.lineWidth=lineWidth;
-                            ctx.globalAlpha=weight*(.34+.29*v);
+                            ctx.globalAlpha=weight*(side?(.31+.26*v):(.19+.20*v));
                             ctx.strokeStyle=shadow;
                             ctx.beginPath();ctx.moveTo(cx-dx-offset,cy-dy+offset);ctx.lineTo(cx+dx-offset,cy+dy+offset);ctx.stroke();
-                            ctx.globalAlpha=weight*(.43+.31*v);
+                            ctx.globalAlpha=weight*(side?(.46+.32*v):(.36+.26*v));
                             ctx.strokeStyle="#ffffff";
                             ctx.beginPath();ctx.moveTo(cx-dx+offset,cy-dy-offset);ctx.lineTo(cx+dx+offset,cy+dy-offset);ctx.stroke();
                         }
-                        relief(x,y,angle,length,side?.20+.80*shoulder:1);
+                        relief(x,y,angle,length,side?.25+.85*shoulder:1);
+                        // Only occasional recessed pits have deep contact
+                        // shadow. Deepest values live near the physical lower
+                        // edge, not across the entire broad frame face.
+                        const lowerEdge=!side&&y>height-Math.max(step*1.5,photoPrint.face.depth*2);
+                        const pit=variation(col,row,12);
+                        if((!side&&pit>(lowerEdge?.86:.988))||(side&&shoulder>.75&&pit>.992)){
+                            const r=step*(lowerEdge?.13+.10*v:.10+.06*v);
+                            ctx.fillStyle=shadow;
+                            ctx.globalAlpha=lowerEdge?.57+.18*v:.38+.18*v;
+                            ctx.beginPath();ctx.arc(x-offset*.4,y+offset*.4,r,0,Math.PI*2);ctx.fill();
+                            ctx.fillStyle="#ffffff";ctx.globalAlpha=.42+.21*v;
+                            ctx.beginPath();ctx.arc(x+offset*.45,y-offset*.35,r*.56,0,Math.PI*2);ctx.fill();
+                        }
                         // Bottom is mostly interrupted one-direction
                         // Morse-like dashes and dots, rarely crossed.
                         const cross=variation(col,row,8);

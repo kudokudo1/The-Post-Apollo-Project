@@ -22,7 +22,7 @@ function transformLine(values,n,out,nearest,sites,cut){
         const p=sites[j];out[q]=(q-p)*(q-p)+values[p];nearest[q]=p;
     }
 }
-function outline(rgba,w,h,radius){
+function outline(rgba,w,h,radius,antiAlias=true){
     if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>MAX_PIXELS||!rgba||rgba.length!==w*h*4||!Number.isFinite(radius)||radius<=0||radius>MAX_RADIUS*16)return null;
     const n=w*h,horiz=new Float32Array(n),nearestX=new Int32Array(n),mask=new Uint8Array(n),m=Math.max(w,h);
     const values=new Float64Array(m),dist=new Float64Array(m),nearest=new Int32Array(m),sites=new Int32Array(m),cut=new Float64Array(m+1);
@@ -39,7 +39,7 @@ function outline(rgba,w,h,radius){
             const bx=nearestX[by*w+x];if(bx<0)continue;
             const d=Math.sqrt(dist[y]);if(d>=radius+.5)continue;
             const i=y*w+x,a=rgba[i*4+3],src=rgba[(by*w+bx)*4+3];
-            const expanded=src*Math.max(0,Math.min(1,radius+.5-d));
+            const expanded=src*(antiAlias?Math.max(0,Math.min(1,radius+.5-d)):(d<=radius?1:0));
             // Only the surrounding ring: no extra fill behind the original
             // semi-transparent interior, and never reduce existing coverage.
             mask[i]=Math.max(0,Math.round(expanded-a));

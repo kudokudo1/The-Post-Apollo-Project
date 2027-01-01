@@ -278,6 +278,14 @@ class CanvasArchiveTest(unittest.TestCase):
             styled3=dict(doc,layers=[dict(layer,layerStyle=soft)],timelapse=dict(doc["timelapse"],frames=[dict(frame,layers=[dict(frame["layers"][0],layerStyle=soft)])]))
             entry=call({"operation":"save","source":None,"document":styled3})["entry"]
             self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],styled3)
+            screen={"version":1,"spacing":8,"size":100,"angle":45,"shape":"diamond","originX":-2,"originY":5}
+            fx=dict(soft,version=4,outline=dict(soft["outline"],antiAlias=False),layerColor={"enabled":True,"dark":"#102030","light":"#f0e0d0"},tone={"enabled":True,"color":"#000000","recipe":screen},watercolorEdge={"enabled":True,"size":5,"strength":80})
+            styled4=dict(doc,layers=[dict(layer,layerStyle=fx)],timelapse=dict(doc["timelapse"],frames=[dict(frame,layers=[dict(frame["layers"][0],layerStyle=fx)])]))
+            receipt=call({"operation":"save","source":None,"document":styled4})
+            self.assertTrue(receipt["ok"],receipt)
+            self.assertEqual(call({"operation":"open","ref":receipt["entry"]["ref"]})["entry"]["document"],styled4)
+            for bad in (dict(fx,outline=dict(fx["outline"],antiAlias="false")),dict(fx,layerColor=dict(fx["layerColor"],dark="red")),dict(fx,tone=dict(fx["tone"],recipe=dict(screen,spacing=2))),dict(fx,watercolorEdge=dict(fx["watercolorEdge"],strength=101))):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,layerStyle=bad)])})["ok"])
             for fill in (0,50,100):
                 filled=dict(styled3,layers=[dict(styled3["layers"][0],fill=fill)],timelapse=dict(styled3["timelapse"],frames=[dict(frame,layers=[dict(frame["layers"][0],layerStyle=soft,fill=fill)])]))
                 entry=call({"operation":"save","source":None,"document":filled})["entry"]

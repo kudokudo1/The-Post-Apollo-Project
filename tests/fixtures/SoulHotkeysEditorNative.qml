@@ -21,7 +21,7 @@ ShellRoot {
     function find(item,name){if(!item)return null;if(item.objectName===name)return item;for(const c of item.children||[]){const m=find(c,name);if(m)return m;}return null;}
     function get(name){return find(window.contentItem,name);}
     function click(i){return i&&i.visible&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0);}
-    function check(ok,why){if(!ok){console.error("SOUL_HOTKEY_EDITOR_FAIL",why);Qt.callLater(()=>Qt.exit(1));}return ok;}
+    function check(ok,why){if(!ok){timer.stop();console.error("SOUL_HOTKEY_EDITOR_FAIL",why);Qt.callLater(()=>Qt.exit(1));}return ok;}
     function row(id){return window.layoutDraft.shortcutDraft.rows.find(v=>v.id===id);}
     function reveal(id){const line=h.get("soulHotkeyRow_"+id),list=h.get("soulHotkeysScroll");if(!line||!list)return false;list.reveal(line);keys.wait(80);return true;}
     function capture(id,key,mods=Qt.NoModifier){
@@ -32,7 +32,7 @@ ShellRoot {
     }
     function snapshot(){return JSON.stringify(window.artboardDraft.boards);}
     Timer{
-        interval:220;repeat:true;running:true
+        id:timer;interval:220;repeat:true;running:true
         onTriggered:{
             if(h.grabbing)return;
             if(++h.ticks>180){h.check(false,"timeout "+h.step);return;}
@@ -42,7 +42,10 @@ ShellRoot {
             if(h.step===1){
                 // Explicitly deselect the opening Pencil before the empty-body focus click.
                 if(!h.check(d.paneOneActiveButton==="1:1"&&d.togglePaneButton(1,1)&&d.paneOneActiveButton==="","cold Pencil default, empty tool for focus test"))return;
-                if(!h.click(view))return;
+                if(!h.click(view))return;h.step=101;return;
+            }
+            if(h.step===101){
+                if(!view.activeFocus)return;
                 pointer.keyClick(Qt.Key_P,Qt.NoModifier,0);
                 if(!h.check(d.paneOneActiveButton==="1:1","actual dock/opened workspace and ordinary pointer focus deliver Pencil"))return;
                 pointer.keyClick(Qt.Key_H,Qt.NoModifier,0);
@@ -50,11 +53,11 @@ ShellRoot {
                 pointer.keyClick(Qt.Key_W,Qt.NoModifier,0);
                 if(!h.check(d.paneOneActiveButton==="2:1","actual full window W Wand"))return;
                 d.togglePaneButton(2,1);
-                if(h.click(h.get("soulRailTool_help")))h.step++;return;
+                if(h.click(h.get("soulRailTool_help")))h.step=2;return;
             }
             if(h.step===2){if(!h.check(window.helpOpen&&h.get("soulHelpHeading")&&h.click(h.get("soulHelpHotkeysTab")),"actual inner Help opens Hotkeys tab"))return;h.step++;return;}
             if(h.step===3){
-                if(!h.check(h.get("soulHotkeysPage")&&h.get("soulHotkeysLifetime").text.includes("SESSION ONLY")&&short.rows.length===68&&h.row("open-hotkeys").chord==="Ctrl+?"&&!h.row("open-hotkeys").locked&&h.row("snap-mode-1").chord==="Shift+1"&&h.row("snap-mode-6").chord==="Shift+3"&&h.row("snap-mode-10").chord==="Shift+0"&&h.row("layer-delete-context").locked&&h.row("layer-delete-context").chord==="Delete (Layer list)"&&h.row("middle-undo-gesture").locked&&h.row("middle-undo-gesture").chord==="Middle click"&&h.row("clip-layer").chord==="Ctrl+Alt+G"&&h.row("clip-layer").available&&h.row("straight-brush-gesture").chord==="Shift+drag"&&h.row("brush-size-gesture").chord==="Ctrl+Alt+drag"&&h.row("pen").chord==="P"&&h.row("pen").cycle&&h.row("balloon").chord==="T"&&h.row("select-layer").chord==="D"&&h.row("brush-size-smaller").chord==="["&&h.row("brush-size-larger").chord==="]"&&h.row("subtool-previous").chord===","&&h.row("subtool-next").chord==="."&&h.row("hand").chord==="H"&&h.row("hand").available&&h.row("eyedropper").chord==="I"&&h.row("eyedropper").available&&h.row("select-layer-above").chord==="Alt+]"&&h.row("select-layer-below").chord==="Alt+["&&h.row("swap-ink").chord==="X"&&h.row("transparent-ink").chord==="C"&&h.row("copy").available&&h.row("copy").chord==="Ctrl+C"&&h.row("cut").available&&h.row("cut").chord==="Ctrl+X"&&h.row("paste").available&&h.row("paste").chord==="Ctrl+V"&&h.row("deselect-region").chord==="Ctrl+D"&&h.row("help").locked&&h.row("ruler").cycle&&h.row("ruler").available&&h.row("move").available&&h.row("distort").available&&h.row("decoration").available&&h.row("text").available&&h.row("scale-rotate").available&&h.row("free-transform").available&&h.row("delete-outside").available&&h.row("merge-below").available&&h.row("merge-selected").available&&h.row("merge-visible").available&&h.row("raster-layer").available,"complete catalog, pending, fixed recovery and session lifetime"))return;
+                if(!h.check(h.get("soulHotkeysPage")&&h.get("soulHotkeysLifetime").text.includes("SESSION ONLY")&&short.rows.length===71&&h.row("folder-layer").chord==="Ctrl+G"&&h.row("zoom-reset").chord==="Ctrl+@"&&h.row("zoom-actual").chord==="Ctrl+Alt+0"&&h.row("open-hotkeys").chord==="Ctrl+?"&&!h.row("open-hotkeys").locked&&h.row("snap-mode-1").chord==="Shift+1"&&h.row("snap-mode-6").chord==="Shift+3"&&h.row("snap-mode-10").chord==="Shift+0"&&h.row("layer-delete-context").locked&&h.row("layer-delete-context").chord==="Delete (Layer list)"&&h.row("middle-undo-gesture").locked&&h.row("middle-undo-gesture").chord==="Middle click"&&h.row("clip-layer").chord==="Ctrl+Alt+G"&&h.row("clip-layer").available&&h.row("straight-brush-gesture").chord==="Shift+drag"&&h.row("brush-size-gesture").chord==="Ctrl+Alt+drag"&&h.row("pen").chord==="P"&&h.row("pen").cycle&&h.row("balloon").chord==="T"&&h.row("select-layer").chord==="D"&&h.row("brush-size-smaller").chord==="["&&h.row("brush-size-larger").chord==="]"&&h.row("subtool-previous").chord===","&&h.row("subtool-next").chord==="."&&h.row("hand").chord==="H"&&h.row("hand").available&&h.row("eyedropper").chord==="I"&&h.row("eyedropper").available&&h.row("select-layer-above").chord==="Alt+]"&&h.row("select-layer-below").chord==="Alt+["&&h.row("swap-ink").chord==="X"&&h.row("transparent-ink").chord==="C"&&h.row("copy").available&&h.row("copy").chord==="Ctrl+C"&&h.row("cut").available&&h.row("cut").chord==="Ctrl+X"&&h.row("paste").available&&h.row("paste").chord==="Ctrl+V"&&h.row("deselect-region").chord==="Ctrl+D"&&h.row("help").locked&&h.row("ruler").cycle&&h.row("ruler").available&&h.row("move").available&&h.row("distort").available&&h.row("decoration").available&&h.row("text").available&&h.row("scale-rotate").available&&h.row("free-transform").available&&h.row("delete-outside").available&&h.row("merge-below").available&&h.row("merge-selected").available&&h.row("merge-visible").available&&h.row("raster-layer").available,"complete catalog, pending, fixed recovery and session lifetime"))return;
                 h.grabbing=true;h.get("soulHelpPanel").grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/soul-hotkeys-help.png");h.grabbing=false;h.step++;});return;
             }
             if(h.step===4){if(!h.check(h.capture("pencil",Qt.Key_Q)&&h.row("pencil").chord==="Q"&&d.paneOneActiveButton==="","native key capture edits local chord without switching tool"))return;h.step++;return;}

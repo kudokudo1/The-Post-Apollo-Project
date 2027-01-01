@@ -51,6 +51,31 @@ with tempfile.TemporaryDirectory() as d:
     window.setHelp(False);QTest.qWait(80)
     assert view.hasActiveFocus()
     QTest.keyClick(window,Qt.Key_P);assert state()["tool"]=="1:1"
+    # Existing real editable Hotkeys action and close should round-trip even
+    # while the Help Loader is creating its page in this event turn.
+    QTest.keyClick(window,Qt.Key_Slash,Qt.ControlModifier|Qt.ShiftModifier)
+    QTest.qWait(150)
+    assert state()["help"] and find("soulHelpPanel").property("page")=="hotkeys"
+    editor=find("soulHotkeysPage")
+    editor.beginCapture("open-hotkeys")
+    QTest.keyClick(window,Qt.Key_Escape);QTest.qWait(80)
+    assert state()["help"] and not editor.property("capturing"),"capture cancellation must not dismiss Help"
+    editor.beginCapture("open-hotkeys")
+    assert find("soulHotkeyCaptureFocus").hasActiveFocus()
+    QTest.keyClick(window,Qt.Key_J,Qt.ControlModifier)
+    QTest.qWait(75)
+    window.setHelp(False);QTest.qWait(75)
+    assert view.hasActiveFocus()
+    QTest.keyClick(window,Qt.Key_J,Qt.ControlModifier)
+    QTest.qWait(75)
+    assert state()["help"]
+    window.resetHotkeys();window.setHelp(False);QTest.qWait(75)
+    QTest.keyClick(window,Qt.Key_Slash,Qt.ControlModifier|Qt.ShiftModifier)
+    # This intentionally has no settle wait, like the failed hosted phase 7.
+    QTest.keyClick(window,Qt.Key_Escape)
+    QTest.qWait(150)
+    assert not state()["help"], ("Escape failed to dismiss Hotkeys",state(),window.activeFocusItem().objectName())
+    assert view.hasActiveFocus()
     text=find("eyedropperText");text.forceActiveFocus()
     for key in [Qt.Key_P,Qt.Key_B,Qt.Key_I,Qt.Key_H,Qt.Key_W]:QTest.keyClick(window,key)
     assert text.property("text")=="pbihw" and state()["tool"]=="1:1"

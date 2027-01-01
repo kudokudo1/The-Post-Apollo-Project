@@ -37,7 +37,7 @@ ShellRoot {
     function find(item,name){if(!item)return null;if(item.objectName===name)return item;for(const c of item.children||[]){const m=find(c,name);if(m)return m;}return null;}
     function get(name){return find(window.contentItem,name);}
     function click(i){return i&&i.visible&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0);}
-    function check(ok,why){if(!ok){timer.stop();console.error("SOUL_OPEN_HOTKEYS_FAIL",step,why);Qt.exit(1);}return ok;}
+    function check(ok,why){if(!ok){timer.stop();console.error("SOUL_OPEN_HOTKEYS_FAIL",step,why);Qt.callLater(()=>Qt.exit(1));}return ok;}
     function row(id){return window.layoutDraft.shortcutDraft.rows.find(r=>r.id===id);}
     function reveal(id){const line=h.get("soulHotkeyRow_"+id),list=h.get("soulHotkeysScroll");if(!line||!list)return false;list.reveal(line);return true;}
     function sample(id,next){
@@ -108,7 +108,15 @@ ShellRoot {
             if(!view.activeFocus||window.helpOpen)return;
             pointer.keyClick(Qt.Key_Slash,Qt.ControlModifier|Qt.ShiftModifier,0);
             if(!h.check(window.helpOpen&&h.get("soulHotkeysPage"),"native physical Ctrl+Shift+/ alias"))return;
-            pointer.keyClick(Qt.Key_Escape,Qt.NoModifier,0);h.step++;return;
+            h.step=71;return;
+        }
+        if(h.step===71){
+            // Real newly opened scope must own focus before delivering the
+            // next physical key; do not conflate RHI loader settling with
+            // the dismissal event itself.
+            const panel=h.get("soulHelpPanel");
+            if(!panel?.activeFocus)return;
+            pointer.keyClick(Qt.Key_Escape,Qt.NoModifier,0);h.step=8;return;
         }
         if(h.step===8){
             if(!h.check(!window.helpOpen&&window.menuOpen,"Esc closes Hotkeys, not Soul"))return;

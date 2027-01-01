@@ -96,7 +96,7 @@ Item {
         }else{
             hotkeysRequested=true;
             root.helpRequested(true);
-            if(helpPanel.item){helpPanel.item.page="hotkeys";hotkeysRequested=false;}
+            if(helpPanel.item){helpPanel.item.page="hotkeys";helpPanel.item.forceActiveFocus();hotkeysRequested=false;}
         }
         event.accepted=true;return true;
     }
@@ -440,7 +440,7 @@ Item {
                 anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4
                 width:contentArea.menuWidth("ordinary");height:contentArea.menuHeight("ordinary")
                 active:root.helpOpen&&!root.editorOpen;z:11
-                onLoaded:if(root.hotkeysRequested){item.page="hotkeys";root.hotkeysRequested=false;}
+                onLoaded:{if(root.hotkeysRequested){item.page="hotkeys";root.hotkeysRequested=false;}item.forceActiveFocus();}
                 sourceComponent:SoulHelpPanel{shortcutDraft:root.draft.shortcutDraft;onCloseRequested:root.helpRequested(false)}
             }
             Loader{

@@ -25,6 +25,8 @@ Item{
     property var printRequest:null
     signal printCreated(bool ok)
     signal rgbaTilePatched(int serial,int step,var result)
+    signal rgbaAffineStaged(int serial,int revision,var result)
+    function stageRgbaAffine(packet){return !busy&&doc.tiledStageMatches(packet)&&submit(packet.request,packet.receipt.boardId,"","",packet.serial,packet.revision);}
     Connections{
         target:archive.doc
         function onPrintStackRequested(r){
@@ -114,7 +116,7 @@ Item{
         onExited:code=>{
             const submitted=archive.pending;archive.pending=null;
             let result=null;try{result=JSON.parse(reply.text);}catch(error){}
-            if(code!==0||!result?.ok){archive.importPoint=null;archive.fileObjectRequest=null;archive.notice=result?.reason??"ARCHIVE OUTCOME UNKNOWN";if(submitted.request.operation==="patch-rgba-tiled")archive.rgbaTilePatched(submitted.printSerial,submitted.rgbaStep,null);if(submitted.request.operation==="edit-print-stack")archive.doc.cancelPrintStack(submitted.printSerial,archive.notice);if(submitted.request.operation==="stroke-print-cmyk"&&archive.doc.pendingPrint?.serial===submitted.printSerial)archive.doc.cancelPrintStroke();if(submitted.request.operation==="create-print-cmyk"){archive.printRequest=null;archive.printCreated(false);}return;}
+            if(code!==0||!result?.ok){archive.importPoint=null;archive.fileObjectRequest=null;archive.notice=result?.reason??"ARCHIVE OUTCOME UNKNOWN";if(submitted.request.operation==="stage-rgba-affine")archive.rgbaAffineStaged(submitted.printSerial,submitted.rgbaStep,null);if(submitted.request.operation==="patch-rgba-tiled")archive.rgbaTilePatched(submitted.printSerial,submitted.rgbaStep,null);if(submitted.request.operation==="edit-print-stack")archive.doc.cancelPrintStack(submitted.printSerial,archive.notice);if(submitted.request.operation==="stroke-print-cmyk"&&archive.doc.pendingPrint?.serial===submitted.printSerial)archive.doc.cancelPrintStroke();if(submitted.request.operation==="create-print-cmyk"){archive.printRequest=null;archive.printCreated(false);}return;}
             if(Array.isArray(result.entries))archive.entries=result.entries;
             if(submitted.request.operation==="save"){
                 if(!archive.doc.acceptArchived(submitted.boardId,result.entry.ref)){archive.notice="SAVED TO LIBRARY // BOARD CLOSED";return;}
@@ -133,6 +135,8 @@ Item{
                 const q=archive.printRequest;archive.printRequest=null;
                 const ok=!!q&&archive.doc.createPrintCanvas(result.image,result.assetSources??result.source,q.point.x,q.point.y,q.metadata,q.name);
                 archive.notice=ok?"ICC CMYK PRINT CANVAS // PROFILED PROOF":"PRINT CANVAS REFUSED";archive.printCreated(ok);
+            }else if(submitted.request.operation==="stage-rgba-affine"){
+                archive.notice="RGBA AFFINE PREVIEW STAGED";archive.rgbaAffineStaged(submitted.printSerial,submitted.rgbaStep,result);
             }else if(submitted.request.operation==="patch-rgba-tiled"){
                 archive.notice="RGBA REGION STAGED";archive.rgbaTilePatched(submitted.printSerial,submitted.rgbaStep,result);
             }else if(submitted.request.operation==="edit-print-stack"){

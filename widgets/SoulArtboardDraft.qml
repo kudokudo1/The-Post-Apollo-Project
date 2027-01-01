@@ -11,6 +11,7 @@ import "SoulLayerStylePolicy.js" as Style
 import "SoulAdjustmentPolicy.js" as Adjustment
 import "SoulPrintDocumentPolicy.js" as PrintDoc
 import "SoulRgbaTilePolicy.js" as RgbaTile
+import "SoulTiledAffinePolicy.js" as TiledAffine
 import "../components"
 import "SoulRegionPolicy.js" as Region
 import "SoulSparseRegionPolicy.js" as Sparse
@@ -91,7 +92,7 @@ QtObject{
     readonly property var transformSelection:transformActive?transformDraft.selection:null
     readonly property int linkedLayerCount:linkedMembers(selectedBoard,selectedLayer(selectedBoard)).length
     onBoardsChanged:{if(transformDraft&&!transformSourceValid(transformDraft.receipt))transformDraft=null;if(pendingBlend&&!blendSourceValid(pendingBlend))pendingBlend=null;}
-    onMergeSelectionsChanged:if(transformDraft?.multi&&!transformSourceValid(transformDraft.receipt))transformDraft=null
+    onMergeSelectionsChanged:if((transformDraft?.multi||transformDraft?.tiled)&&!transformSourceValid(transformDraft.receipt))transformDraft=null
     onRegionHistoriesChanged:{if(transformDraft&&!transformSourceValid(transformDraft.receipt))transformDraft=null;if(pendingBlend&&!blendSourceValid(pendingBlend))pendingBlend=null;}
     property var selectionClipboard:null // private local artwork clipboard; no OS clipboard authority
     // Transient per-artboard/layer selectors; never exported as artwork.
@@ -307,7 +308,9 @@ QtObject{
         }
         if(!r?.runs?.length)return "SELECT PIXELS FIRST";
         if(action==="expand"||action==="contract")return "";
+        if(action==="transform"&&wantsTiledTransform())return tiledTransformPlan().reason??"";
         if(action==="transform"&&rowSelectionIds.length>1)return multiTransformPlan().reason??"";
+        if(action==="mesh"&&wantsTiledTransform())return "TILED MESH NOT SUPPORTED";
         if(action==="mesh"&&rowSelectionIds.length>1)return "MESH REQUIRES ONE LAYER";
         if(action==="transform"||action==="mesh")return clipboardCaptureFailure("transform");
         if(action==="border"){
@@ -1719,8 +1722,8 @@ QtObject{
         if(layerList(b).some(v=>v.clipBaseId&&(ids.includes(v.id)||ids.includes(Folders.resolvedClip(b,v)))))return refuse("MULTI-TRANSFORM CLIPPING RELATION NOT SUPPORTED");
         return {ok:true,ids:ids.slice()};
     }
-    function multiTransformEligible(b,l){
-        return !!l&&l.storageType==="raster"&&!RgbaTile.mark(l)&&!l.positionLocked&&!l.protectAlpha&&!l.mask&&!l.linkGroupId&&!l.clipBaseId&&!Style.active(l.layerStyle)&&!isGuideLayer(l)&&!Folders.locked(b,l)&&Folders.visible(b,l);
+    function multiTransformEligible(b,l,allowTiled=false){
+        return !!l&&l.storageType==="raster"&&(allowTiled||!RgbaTile.mark(l))&&!l.positionLocked&&!l.protectAlpha&&!l.mask&&!l.linkGroupId&&!l.clipBaseId&&!Style.active(l.layerStyle)&&!isGuideLayer(l)&&!Folders.locked(b,l)&&Folders.visible(b,l);
     }
     function multiTransformReceipt(mode){
         const p=multiTransformPlan();if(!p.ok){notice=p.reason;return null;}
@@ -1796,7 +1799,88 @@ QtObject{
         const next=Object.assign({},regionHistories);next[key]=Object.assign({},h,{current:copy(reverse?entry.beforeSelection:entry.afterSelection)});regionHistories=next;
         if(selectedLayer(selectedBoard)?.id!==entry.layerId)selectLayer(entry.layerId);return true;
     }
+    function wantsTiledTransform(){
+        const b=selectedBoard,ids=rowSelectionIds.length>1?mergeSelectionIds:[b?.selectedLayerId];
+        return layerList(b).some(l=>ids.includes(l.id)&&RgbaTile.mark(l));
+    }
+    function tiledTransformPlan(){
+        const b=selectedBoard,r=activeRegion,l=selectedLayer(b),ids=rowSelectionIds.length>1?mergeSelectionIds:[l?.id];
+        function refuse(reason){return {ok:false,reason:reason};}
+        if(!b||!l||!r?.runs?.length||!ids.includes(l.id)||rowSelectionIds.length>1&&rowSelectionIds.length!==ids.length||b.selectedFolderId)return refuse("SELECT TILED RASTER LAYERS AND A REGION");
+        if(!rgbaTileEnabled||maskEditing||printMark(b)||b.animation||pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||pendingPrint||pendingPrintStack||tabletStrokePreviews.length)return refuse("TILED TRANSFORM NOT AVAILABLE DURING CURRENT EDIT");
+        if(ids.length>8||!r.bounds||!Sparse.validRuns(boardWidth(b),boardHeight(b),r.runs))return refuse("TILED TRANSFORM SELECTION LIMIT");
+        const layers=ids.map(id=>layerList(b).find(v=>v.id===id));
+        if(layers.some(v=>!multiTransformEligible(b,v,true)||!RgbaTile.sources(RgbaTile.mark(v),b.assetSources)))return refuse("TILED TRANSFORM REQUIRES VISIBLE UNLOCKED INDEPENDENT TILED RASTER LAYERS");
+        if(layerList(b).some(v=>v.clipBaseId&&(ids.includes(v.id)||ids.includes(Folders.resolvedClip(b,v)))))return refuse("TILED TRANSFORM CLIPPING RELATION NOT SUPPORTED");
+        return {ok:true,ids:ids.slice(),layers:layers.map(v=>({id:v.id,basis:copy(RgbaTile.mark(v))}))};
+    }
+    function tiledTransformValid(r){
+        const b=selectedBoard,p=tiledTransformPlan();
+        return !!r&&p.ok&&r.boardId===b.id&&r.layerId===b.selectedLayerId&&r.signature===regionSignature(b)&&r.selectionSignature===JSON.stringify(activeRegion)&&r.width===boardWidth(b)&&r.height===boardHeight(b)&&JSON.stringify(r.layers)===JSON.stringify(p.layers);
+    }
+    function beginTiledTransform(mode){
+        const p=tiledTransformPlan();if(!p.ok){notice=p.reason;return false;}
+        if(!["move","scale","free"].includes(mode)){notice="TILED MESH NOT SUPPORTED";return false;}
+        const b=selectedBoard,r=activeRegion,receipt={kind:"tiled-transform",mode:mode,boardId:b.id,layerId:b.selectedLayerId,ids:p.ids,layers:p.layers,signature:regionSignature(b),selectionSignature:JSON.stringify(r),width:boardWidth(b),height:boardHeight(b),bounds:copy(r.bounds),runs:copy(r.runs)};
+        transformDraft={receipt:receipt,mode:mode,tiled:true,state:TiledAffine.initial(receipt,++rgbaTileSerial),dx:0,dy:0,sx:100,sy:100,angle:0,shear:0,selection:copy(r),marks:[]};
+        notice="TILED TRANSFORM // DRAG, WAIT FOR PREVIEW, THEN APPLY";return true;
+    }
+    function updateTiledTransform(changes){
+        const d=transformDraft;if(!d?.tiled||!tiledTransformValid(d.receipt)){cancelTransform();notice="TILED TRANSFORM SOURCE CHANGED";return false;}
+        const state=TiledAffine.update(d.state,changes);
+        if(!state){notice="TILED TRANSFORM OUTSIDE PAGE OR PREVIEW LIMIT // CANCEL TO RESTART";return false;}
+        if(state===d.state)return true;
+        transformDraft=Object.assign({},d,state.values,{state:state,marks:[],selection:copy(activeRegion)});notice=state.matrix?"TILED PREVIEW PENDING // APPLY DISABLED":"TILED TRANSFORM // NO CHANGE";return true;
+    }
+    function tiledStageRequest(){
+        const d=transformDraft;if(!d?.tiled||!tiledTransformValid(d.receipt))return null;
+        const state=TiledAffine.stage(d.state);if(!state)return null;
+        transformDraft=Object.assign({},d,{state:state});
+        const r=d.receipt;return {serial:state.serial,revision:state.revision,receipt:r,request:{operation:"stage-rgba-affine",width:r.width,height:r.height,layers:r.layers,runs:r.runs,matrix:state.matrix}};
+    }
+    function tiledStageMatches(packet){
+        const d=transformDraft;return !!d?.tiled&&tiledTransformValid(d.receipt)&&packet.serial===d.state.serial&&packet.revision===d.state.pending?.revision&&JSON.stringify(packet.receipt)===JSON.stringify(d.receipt)&&JSON.stringify(packet.request)===JSON.stringify({operation:"stage-rgba-affine",width:d.receipt.width,height:d.receipt.height,layers:d.receipt.layers,runs:d.receipt.runs,matrix:d.state.matrix});
+    }
+    function acceptTiledStage(serial,revision,result){
+        const d=transformDraft;if(!d?.tiled||!tiledTransformValid(d.receipt)||d.state.serial!==serial||d.state.pending?.revision!==revision)return false;
+        const r=d.receipt,exact=result?.ok===true&&Array.isArray(result.layers)&&result.layers.length===r.layers.length&&result.layers.every((v,i)=>v.id===r.layers[i].id&&v.basis===r.layers[i].basis.sha256&&RgbaTile.sources(v.mark,result.assetSources)&&v.mark.width===r.width&&v.mark.height===r.height);
+        const mask=exact?Sparse.combine(r.width,r.height,[],result.selectionRuns,"replace"):null;
+        const state=TiledAffine.accept(d.state,serial,revision,result,!!mask?.ok);
+        if(!state)return false;
+        const ready=TiledAffine.mayApply(state),selection=ready?{boardId:r.boardId,layerId:r.layerId,width:r.width,height:r.height,runs:mask.runs,pixels:mask.pixels,bounds:mask.bounds}:copy(activeRegion);
+        transformDraft=Object.assign({},d,{state:state,selection:selection,marks:ready?result.layers:[]});
+        notice=ready?"TILED TRANSFORM PREVIEW // APPLY OR CANCEL":state.failedRevision===state.revision?"TILED PREVIEW REFUSED // CHANGE POSE OR CANCEL":"TILED PREVIEW PENDING";
+        return ready;
+    }
+    function transformBoard(board){
+        const d=transformDraft;
+        return d?.tiled&&transformActive&&board.id===d.receipt.boardId&&TiledAffine.mayApply(d.state)?Object.assign({},board,{assetSources:Object.assign({},board.assetSources??{},d.state.ready.assetSources)}):board;
+    }
+    function applyTiledTransform(){
+        const d=transformDraft,b=selectedBoard;if(!d?.tiled||!tiledTransformValid(d.receipt)||!TiledAffine.mayApply(d.state)){notice="WAIT FOR EXACT TILED PREVIEW // NO CHANGE";return false;}
+        const key=regionKey(b,selectedLayer(b)),h=selectionHistory(),next=Object.assign({},regionHistories);
+        next[key]=Object.assign({},h,{current:copy(d.selection),redo:[]});
+        const entry={kind:"selection-transform",tiled:true,layerId:d.receipt.layerId,beforeSelection:copy(activeRegion),afterSelection:copy(d.selection),records:d.marks.map((v,i)=>({id:v.id,before:copy(d.receipt.layers[i].basis),after:copy(v.mark)})),paths:copy(d.state.ready.assetSources)};
+        if(JSON.stringify(next).length>maxRegionHistoryBytes||JSON.stringify(entry).length>2097152){notice="TILED TRANSFORM HISTORY LIMIT";return false;}
+        if(!editLayers(record=>mutateTiledTransform(record,entry,false),false,true)){notice="TILED TRANSFORM SOURCE CHANGED // NO CHANGE";return false;}
+        regionHistories=next;transformDraft=null;pushArtworkHistory(b.id,entry);notice="TILED LAYERS TRANSFORMED // UNDO AVAILABLE";return true;
+    }
+    function mutateTiledTransform(record,entry,reverse){
+        const ids=entry.records.map(v=>v.id);if(record.layers.some(v=>v.clipBaseId&&(ids.includes(v.id)||ids.includes(Folders.resolvedClip(record,v)))))return false;
+        for(const item of entry.records){const l=record.layers.find(v=>v.id===item.id);if(!multiTransformEligible(record,l,true)||JSON.stringify(RgbaTile.mark(l))!==JSON.stringify(reverse?item.after:item.before))return false;}
+        record.assetSources=Object.assign({},record.assetSources??{},entry.paths);
+        for(const item of entry.records){const mark=reverse?item.before:item.after;if(!RgbaTile.sources(mark,record.assetSources))return false;record.layers.find(v=>v.id===item.id).content=[copy(mark)];}
+        return RgbaTile.boardValid(record);
+    }
+    function replayTiledTransform(entry,reverse){
+        const b=selectedBoard,l=layerList(b).find(v=>v.id===entry.layerId),key=regionKey(b,l),h=regionHistories[key];
+        if(!l||!h||JSON.stringify(h.current)!==JSON.stringify(reverse?entry.afterSelection:entry.beforeSelection))return false;
+        if(!editLayers(record=>mutateTiledTransform(record,entry,reverse),false,true))return false;
+        const next=Object.assign({},regionHistories);next[key]=Object.assign({},h,{current:copy(reverse?entry.beforeSelection:entry.afterSelection)});regionHistories=next;
+        if(selectedLayer(selectedBoard)?.id!==entry.layerId)selectLayer(entry.layerId);return true;
+    }
     function transformSourceValid(r){
+        if(r?.kind==="tiled-transform")return tiledTransformValid(r);
         if(r?.kind==="multi-transform")return multiTransformValid(r);
         if(r?.kind==="linked-move")return linkedMoveSourceValid(r);
         const b=selectedBoard,l=selectedLayer(b);return !!r&&!!b&&!!l&&!l.positionLocked&&r.boardId===b.id&&r.layerId===l.id&&r.signature===regionSignature(b)&&r.selectionSignature===JSON.stringify(activeRegion)&&r.width===boardWidth(b)&&r.height===boardHeight(b)&&Folders.visible(b,l)&&!Folders.locked(b,l)&&!pendingStroke&&!pendingGradient;
@@ -1811,6 +1895,7 @@ QtObject{
     function updateTransform(changes){
         if(transformDraft?.linked)return updateLinkedMove(changes);
         if(transformDraft?.multi)return updateMultiTransform(changes);
+        if(transformDraft?.tiled)return updateTiledTransform(changes);
         const d=transformDraft;if(d?.mode==="mesh")return false;if(!transformSourceValid(d?.receipt)){cancelTransform();notice="TRANSFORM SOURCE CHANGED";return false;}
         const q=Object.assign({},d,changes);if(![q.dx,q.dy,q.sx,q.sy,q.angle,q.shear].every(Number.isFinite)||q.sx<10||q.sx>400||q.sy<10||q.sy>400||Math.abs(q.shear)>150)return false;
         const p=d.payload,cx=p.x+p.width/2,cy=p.y+p.height/2,t=q.angle*Math.PI/180;
@@ -1844,6 +1929,7 @@ QtObject{
     }
     function transformLayers(board){
         const ls=layerList(board),d=transformDraft;if(!transformActive||board.id!==d.receipt.boardId||!d.marks.length)return ls;
+        if(d.tiled)return ls.map(l=>{const r=d.marks.find(v=>v.id===l.id);return r?Object.assign({},l,{content:[r.mark]}):l;});
         if(d.multi)return ls.map(l=>{const r=d.marks.find(v=>v.id===l.id);return r?Object.assign({},l,{content:l.content.concat(r.marks)}):l;});
         if(d.linked)return ls.map(l=>{const r=d.marks.find(v=>v.id===l.id);return r?Links.apply(l,r):l;});
         return ls.map(l=>l.id===d.receipt.layerId?Object.assign({},l,{content:l.content.concat(d.marks)}):l);
@@ -1852,6 +1938,7 @@ QtObject{
     function applyTransform(){
         if(transformDraft?.linked)return applyLinkedMove();
         if(transformDraft?.multi)return applyMultiTransform();
+        if(transformDraft?.tiled)return applyTiledTransform();
         const d=transformDraft,b=selectedBoard,l=selectedLayer(b);if(!transformActive||!d.marks.length){notice="NO VALID TRANSFORM PREVIEW";return false;}
         if(d.mode==="mesh"?JSON.stringify(d.nodes)===JSON.stringify(d.mesh.points):d.dx===0&&d.dy===0&&d.sx===100&&d.sy===100&&d.angle===0&&d.shear===0)return cancelTransform();
         const stats=inkStats(b);if(stats.strokes+2>maxDocumentStrokes||stats.runs+d.marks[0].runs.length+d.marks[1].runs.length>32768||stats.layers>=maxStrokeLayers&&!Cels.isCel(b,l.id)&&!l.content.some(v=>v.kind!=="image")){notice="TRANSFORM DOCUMENT LIMIT";return false;}
@@ -1863,6 +1950,7 @@ QtObject{
     }
     function replayTransform(entry,reverse){
         if(entry.multi)return replayMultiTransform(entry,reverse);
+        if(entry.tiled)return replayTiledTransform(entry,reverse);
         const b=selectedBoard,l=layerList(b).find(v=>v.id===entry.layerId),key=regionKey(b,l),h=regionHistories[key];
         if(!l||!h||JSON.stringify(h.current)!==JSON.stringify(reverse?entry.afterSelection:entry.beforeSelection))return false;
         if(!editLayers(record=>{const t=record.layers.find(v=>v.id===entry.layerId);if(!t||t.positionLocked||Folders.locked(record,t))return false;

@@ -41,5 +41,9 @@ Window{
         if(!doc.selectLayer("layer-2")||!doc.addLayer()||!fill(rect(20,20,60,15),"#00ff00")||!doc.moveLayerToFolder("layer-3",folder)||!doc.setLayerVisible("layer-1",false))return false;
         return doc.selectedBoard.layers.map(l=>l.id).join(",")==="layer-1,layer-2,layer-3";
     }
+    function fillNew(){return fill(rect(20,20,60,15),"#ffff00");}
+    function selectFolder(id){return doc.selectFolder(id);}
+    function clip(){return doc.toggleLayerClip();}
+    function resolvedClip(id){return doc.layerClipResolved(doc.selectedBoard,doc.layerList(doc.selectedBoard).find(l=>l.id===id))??"";}
     function applyMask(){return doc.selectLayer("layer-2")&&doc.toggleLayerMask()&&doc.beginStroke(40,25,"#000000",12,100,"pen")&&doc.commitStroke()&&doc.toggleLayerMask();}
 }

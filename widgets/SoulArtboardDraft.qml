@@ -1153,8 +1153,8 @@ QtObject{
         if(layerList(b).reduce((n,v)=>n+v.content.filter(m=>m.kind==="image").length,0)>=32){notice="FILE OBJECT ASSET LIMIT";return false;}
         const layer=newLayer(b.nextLayerId,[mark]);layer.storageType="file-object";layer.name="File Object "+b.nextLayerId;
         const folder=b.selectedFolderId||(l?.folderId??"");if(folder)layer.folderId=folder;
-        const entry={kind:"layer-add",layer:copy(layer),index:layerList(b).length,selectedBefore:b.selectedLayerId??"",folderBefore:b.selectedFolderId??""};
-        if(!editLayers(r=>{if(!r.metadata){r.width=boardWidth(b);r.height=boardHeight(b);delete r.size;r.metadata={dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:null};}r.assetSources=Object.assign({},r.assetSources??{}, {[record.sha256]:source});r.nextLayerId++;r.layers.push(layer);r.selectedLayerId=layer.id;r.selectedFolderId="";return true;}))return false;
+        const entry={kind:"layer-add",layer:copy(layer),index:layerInsertIndex(b),selectedBefore:b.selectedLayerId??"",folderBefore:b.selectedFolderId??""};
+        if(!editLayers(r=>{if(!r.metadata){r.width=boardWidth(b);r.height=boardHeight(b);delete r.size;r.metadata={dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:null};}r.assetSources=Object.assign({},r.assetSources??{}, {[record.sha256]:source});r.nextLayerId++;r.layers.splice(entry.index,0,layer);r.selectedLayerId=layer.id;r.selectedFolderId="";return true;}))return false;
         pushArtworkHistory(b.id,entry);notice="FILE OBJECT EMBEDDED // SOURCE R1";return true;
     }
     function replayFileObject(r,entry,reverse){
@@ -1177,8 +1177,8 @@ QtObject{
         const recipe=RulerFrame.seed(kind,boardWidth(b),boardHeight(b));if(!recipe)return false;
         const l=newLayer(b.nextLayerId);l.storageType="ruler-frame";l.name=(kind==="frame"?"Frame ":"Ruler ")+b.nextLayerId;l.rulerFrame=recipe;
         const parent=b.selectedFolderId||(selectedLayer(b)?.folderId??"");if(parent)l.folderId=parent;
-        const entry={kind:"layer-add",layer:copy(l),index:layerList(b).length,selectedBefore:b.selectedLayerId,folderBefore:b.selectedFolderId??""};
-        if(!editLayers(r=>{r.nextLayerId++;r.layers.push(l);r.selectedLayerId=l.id;r.selectedFolderId="";return true;}))return false;
+        const entry={kind:"layer-add",layer:copy(l),index:layerInsertIndex(b),selectedBefore:b.selectedLayerId,folderBefore:b.selectedFolderId??""};
+        if(!editLayers(r=>{r.nextLayerId++;r.layers.splice(entry.index,0,l);r.selectedLayerId=l.id;r.selectedFolderId="";return true;}))return false;
         pushArtworkHistory(b.id,entry);notice="GUIDE CREATED // OPERATION TOOL EDITS POINTS";return true;
     }
     function replayGuide(record,entry,reverse){
@@ -1218,6 +1218,28 @@ QtObject{
     function replayPerspectiveLayer(b,entry,reverse){const l=b.layers.find(v=>v.id===entry.layerId),from=reverse?entry.to:entry.from,to=reverse?entry.from:entry.to;if(!PerspectiveLayer.isLayer(l)||Folders.locked(b,l)||Timelapse.stable(l.perspective3d)!==Timelapse.stable(from)||!PerspectiveLayer.valid(to))return false;l.perspective3d=copy(to);return true;}
     function setPerspectiveLayer(boardId,id,expected,value){const b=selectedBoard,l=selectedLayer(b);if(b?.id!==boardId||l?.id!==id||!Folders.visible(b,l))return false;return commitPerspectiveLayer(b,l,expected,value);}
     function commitPerspectiveLayer(b,l,expected,value){if(!PerspectiveLayer.isLayer(l)||Folders.locked(b,l)||!PerspectiveLayer.valid(value)||l.perspective3d.role!==value.role||l.perspective3d.stageId!==value.stageId||pendingStroke||pendingRaster||pendingGradient||transformDraft||Timelapse.stable(l.perspective3d)!==Timelapse.stable(expected))return false;if(Timelapse.stable(expected)===Timelapse.stable(value))return true;const entry={kind:"layer-perspective",layerId:l.id,from:copy(expected),to:copy(value)};if(!editLayers(record=>replayPerspectiveLayer(record,entry,false)))return false;pushArtworkHistory(b.id,entry);return true;}
+    // Storage is bottom-to-top. New artwork enters immediately above its
+    // selected sibling. Keep an existing contiguous clipping run intact:
+    // inserting between its base and dependents would silently orphan them.
+    function layerInsertIndex(b){
+        const ls=layerList(b),folder=b.selectedFolderId??"";
+        if(folder){
+            let last=-1;
+            for(let i=0;i<ls.length;i++)if(Folders.ancestors(b,ls[i])?.some(f=>f.id===folder))last=i;
+            return last<0?ls.length:last+1;
+        }
+        const l=selectedLayer(b),i=ls.findIndex(v=>v.id===l?.id);
+        if(i<0)return ls.length;
+        const siblings=Folders.siblings(b,l.folderId??""),start=siblings.findIndex(v=>v.kind==="layer"&&v.data.id===l.id);
+        const base=Folders.resolvedClip(b,l)??l.id;
+        let index=i+1;
+        for(let j=start+1;j<siblings.length;j++){
+            const e=siblings[j];
+            if(e.kind!=="layer"||Folders.resolvedClip(b,e.data)!==base)break;
+            index=e.rank+1;
+        }
+        return index;
+    }
     function addAdjustmentLayer(){return addTypedLayer("adjustment");}
     function addRasterLayer(){return addTypedLayer("raster");}
     function addVectorLayer(){return addTypedLayer("vector");}
@@ -1228,12 +1250,20 @@ QtObject{
         const b=selectedBoard;if(!b||pendingRaster||pendingStroke||pendingGradient||pendingBlend||transformDraft)return false;
         const folder=b.selectedFolderId||(selectedLayer(b)?.folderId??"");if(Folders.folderLocked(b,folder)||layerList(b).length>=128||b.nextLayerId>=1000000000)return false;
         const layer=newLayer(b.nextLayerId);layer.storageType=type;if(type==="adjustment"){layer.adjustment=Adjustment.defaults();layer.name="Adjustment "+b.nextLayerId;}if(type==="vector")layer.name="Vector Layer "+b.nextLayerId;if(Coverage.active(type)){layer.coverageTint="#000000";layer.name=(type==="halftone"?"Halftone":type==="coverage8"?"8-bit":"1-bit")+" Layer "+b.nextLayerId;if(type==="halftone")layer.halftoneRecipe=Tone.defaults();}if(folder)layer.folderId=folder;
-        const index=type==="adjustment"&&!b.selectedFolderId&&selectedLayer(b)?layerList(b).findIndex(v=>v.id===b.selectedLayerId)+1:layerList(b).length;
+        const index=layerInsertIndex(b);
         const entry={kind:"layer-add",layer:copy(layer),index:index,selectedBefore:b.selectedLayerId,folderBefore:b.selectedFolderId??""};
         if(!editLayers(record=>{record.nextLayerId++;record.layers.splice(index,0,layer);record.selectedLayerId=layer.id;record.selectedFolderId="";return true;}))return false;
         pushArtworkHistory(b.id,entry);notice="NEW "+layerType(layer).toUpperCase()+" LAYER";return true;
     }
-    function addLayer(){if(printMark())return canCreateArtworkLayer()&&requestPrintStack("add","layer-"+selectedBoard.nextLayerId,null);return editLayers(b=>{if(b.layers.length>=128||b.nextLayerId>=1000000000)return false;const layer=newLayer(b.nextLayerId++);const folder=b.selectedFolderId||(b.layers.find(l=>l.id===b.selectedLayerId)?.folderId??"");if(Folders.folderLocked(b,folder))return false;if(folder)layer.folderId=folder;b.layers=b.layers.concat([layer]);b.selectedLayerId=layer.id;b.selectedFolderId="";return true;});}
+    function addLayer(){
+        if(printMark())return canCreateArtworkLayer()&&requestPrintStack("add","layer-"+selectedBoard.nextLayerId,null);
+        const b=selectedBoard;if(!canCreateArtworkLayer()||!b)return false;
+        const layer=newLayer(b.nextLayerId),folder=b.selectedFolderId||(selectedLayer(b)?.folderId??"");
+        if(folder)layer.folderId=folder;
+        const index=layerInsertIndex(b),entry={kind:"layer-add",layer:copy(layer),index:index,selectedBefore:b.selectedLayerId,folderBefore:b.selectedFolderId??""};
+        if(!editLayers(record=>{record.nextLayerId++;record.layers.splice(index,0,layer);record.selectedLayerId=layer.id;record.selectedFolderId="";return true;}))return false;
+        pushArtworkHistory(b.id,entry);return true;
+    }
     // A folder deletion is one sparse structural journal entry. The exact
     // descendant closure includes hidden and collapsed members and refuses any lock.
     function folderDeletePlan(id,b=selectedBoard){
@@ -1539,8 +1569,8 @@ QtObject{
         const stats=inkStats(b),layers=layerList(b),serial=b.nextLayerId??2;if(layers.length>=128||serial>=1000000000||stats.strokes>=maxDocumentStrokes||stats.layers>=maxStrokeLayers||stats.runs+mark.runs.length>32768){notice="PASTE DOCUMENT LIMIT";return false;}
         const folder=b.selectedFolderId||(selectedLayer(b)?.folderId??"");if(Folders.folderLocked(b,folder)){notice="DESTINATION FOLDER LOCKED";return false;}
         const layer=newLayer(serial,[mark]);layer.storageType="raster";if(folder)layer.folderId=folder;
-        const entry={kind:"layer-add",layer:copy(layer),index:layers.length,selectedBefore:b.selectedLayerId??"layer-1",folderBefore:b.selectedFolderId??""};
-        if(!editLayers(record=>{record.nextLayerId++;record.layers=record.layers.concat([layer]);if(JSON.stringify(record.layers).length>780000){notice="PASTE DOCUMENT BYTE LIMIT";return false;}record.selectedLayerId=layer.id;record.selectedFolderId="";return true;}))return false;
+        const entry={kind:"layer-add",layer:copy(layer),index:layerInsertIndex(b),selectedBefore:b.selectedLayerId??"layer-1",folderBefore:b.selectedFolderId??""};
+        if(!editLayers(record=>{record.nextLayerId++;record.layers.splice(entry.index,0,layer);if(JSON.stringify(record.layers).length>780000){notice="PASTE DOCUMENT BYTE LIMIT";return false;}record.selectedLayerId=layer.id;record.selectedFolderId="";return true;}))return false;
         pushArtworkHistory(b.id,entry);notice="PASTED AS RASTER LAYER";return true;
     }
     function replayPastedLayer(record,entry,reverse){
@@ -1590,8 +1620,8 @@ QtObject{
         if(!p||serial>=1000000000||stats.strokes>=maxDocumentStrokes||stats.textChars+recipe.text.length>32768||stats.layers>=maxStrokeLayers){notice="TEXT DOCUMENT LIMIT";return false;}
         const folder=b.selectedFolderId||(l?.folderId??""),mark=textRecord("text-"+serial,p[0],p[1],recipe);
         const layer=newLayer(layerSerial,[mark]);layer.name="Text "+serial;if(folder)layer.folderId=folder;
-        const entry={kind:"layer-add",layer:copy(layer),index:layerList(b).length,selectedBefore:b.selectedLayerId??"layer-1",folderBefore:b.selectedFolderId??""};
-        if(!editLayers(record=>{if(Folders.folderLocked(record,folder)||record.nextLayerId!==layerSerial||(record.nextTextId??1)!==serial)return false;record.nextTextId=serial+1;record.nextLayerId++;record.layers=record.layers.concat([layer]);record.selectedLayerId=layer.id;record.selectedFolderId="";return true;}))return false;
+        const entry={kind:"layer-add",layer:copy(layer),index:layerInsertIndex(b),selectedBefore:b.selectedLayerId??"layer-1",folderBefore:b.selectedFolderId??""};
+        if(!editLayers(record=>{if(Folders.folderLocked(record,folder)||record.nextLayerId!==layerSerial||(record.nextTextId??1)!==serial)return false;record.nextTextId=serial+1;record.nextLayerId++;record.layers.splice(entry.index,0,layer);record.selectedLayerId=layer.id;record.selectedFolderId="";return true;}))return false;
         pushArtworkHistory(b.id,entry);notice="EDITABLE TEXT LAYER CREATED";return true;
     }
     function updateText(context,recipe){if(maskEditing){notice="RETURN TO ARTWORK BEFORE TEXT";return false;}

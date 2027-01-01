@@ -300,6 +300,79 @@ class GeometryIdentityBoundary(unittest.TestCase):
         self.assertEqual(list(bridge.immediate_commands),
                          ['[class="post-apollo-x"] focus'])
 
+    def test_exact_external_header_forward_inverse_and_fresh_command_identity(self):
+        for identity in (None,"identity-2"):
+            with self.subTest(identity=identity):
+                bridge=g.Bridge(.1)
+                bridge.browser_exact_enabled=True
+                bridge.browser_header_reserve=56
+                bridge.select_browser_scope("reddit",identity)
+                bridge.x_selected=bridge.x_ready=bridge.x_docked=True
+                bridge.exact_browser_con_id=51
+                bridge.exact_browser_host_id=25
+                klass=g.browser_window_class("reddit",identity)
+                social=dict(id=25,name="QS_SOCIAL_MENU",shell="xdg_shell",visible=True,
+                    focused=True,rect=dict(x=10,y=20,width=700,height=600))
+                guest=node(klass,51);guest["shell"]="xwayland"
+                guest["rect"]=dict(x=121,y=77,width=588,height=542)
+                model={"type":"root","nodes":[social,guest]}
+                self.assertEqual(bridge.discord_from_shared(social["rect"],56),guest["rect"])
+                self.assertEqual(bridge.shared_from_discord(guest["rect"],56),social["rect"])
+                # Real host leads, actual exact guest command (not class selector).
+                social["rect"]["x"]+=40
+                sample=g.snapshot_from_tree(model,identity)
+                bridge.fast_follow(sample)
+                self.assertEqual(sample["fastLeader"],"social")
+                self.assertEqual(bridge.pending_sync["reddit"]["x"],161)
+                calls=[]
+                def ipc(op,value=None):
+                    if op==g.IPC_GET_TREE:return model
+                    calls.append(value);return [{"success":True}]
+                bridge.command_ipc.request=ipc
+                self.assertTrue(bridge.execute_next_geometry_command())
+                self.assertIn('[con_id="51"] move absolute position 161 px 77 px',calls[-1])
+                # Exact guest leads; backing frame includes reserved top.
+                social["focused"]=False;guest["focused"]=True
+                guest["rect"].update(x=201,y=117)
+                sample=g.snapshot_from_tree(model,identity)
+                bridge.fast_follow(sample)
+                self.assertEqual(sample["shared"]["y"],60)
+                self.assertTrue(bridge.execute_next_geometry_command())
+                self.assertIn('[con_id="25"] move absolute position 90 px 60 px',calls[-1])
+                # A replacement/ambiguous same-class window cannot inherit authority.
+                bridge.fast_follow(g.snapshot_from_tree(model,identity))
+                guest["id"]=52
+                previous=len(calls)
+                self.assertTrue(bridge.execute_next_geometry_command())
+                self.assertEqual(len(calls),previous)
+                clone=dict(guest,id=53)
+                model["nodes"].append(clone)
+                self.assertNotIn("reddit",g.snapshot_from_tree(model,identity)["exactBrowser"])
+
+    def test_exact_close_targets_only_current_guest_and_observes_visibility(self):
+        bridge=g.Bridge(.1);bridge.browser_exact_enabled=True
+        bridge.browser_header_reserve=56;bridge.x_selected=bridge.x_ready=True
+        bridge.exact_browser_con_id=51;bridge.exact_browser_host_id=25
+        social=dict(id=25,name="QS_SOCIAL_MENU",shell="xdg_shell",visible=True,
+                    focused=True,rect=dict(x=10,y=20,width=700,height=600))
+        guest=node("post-apollo-x",51);guest["shell"]="xwayland"
+        other=node("post-apollo-reddit-identity-3",77);other["shell"]="xwayland"
+        model={"type":"root","nodes":[social,guest,other]}
+        calls=[]
+        def ipc(op,value=None):
+            if op==g.IPC_GET_TREE:return model
+            calls.append(value);return [{"success":True}]
+        bridge.command_ipc.request=ipc
+        with patch("sys.stdin",io.StringIO('{"op":"hideExactBrowser","browserConId":77}\n{"op":"hideExactBrowser","browserConId":51}\n')):
+            bridge._read_stdin_commands()
+        self.assertTrue(bridge.execute_next_geometry_command())
+        self.assertEqual(calls,['[con_id="51"] move scratchpad'])
+        self.assertEqual(g.snapshot_from_tree(model)["visibleExternalIds"],[51,77])
+        guest["visible"]=False
+        self.assertEqual(g.snapshot_from_tree(model)["visibleExternalIds"],[77])
+        self.assertIn("externalClosePending.guestId",HOST)
+        self.assertIn("externalCloseCommit",HOST)
+
     def test_no_host_automatic_scope_activation(self):
         self.assertIn('function showX()', HOST)
         self.assertIn('function hideX()', HOST)

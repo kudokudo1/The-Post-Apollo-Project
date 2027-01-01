@@ -26,6 +26,7 @@ AppControlW {
 
     screen: shellBindings.output
     geometryStore: shellBindings.geometryStore??null
+    nativeWidgetRegistry: shellBindings.registry
     initialOpenMode: shellBindings.earlyMode
     openSystemSettings: typeof shellBindings.openSystemSettings === "function"
         ? function() { return shellBindings.openSystemSettings(); } : null

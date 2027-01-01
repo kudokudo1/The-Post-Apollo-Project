@@ -33,10 +33,40 @@ test('only actual exact Apollo routes, not packaging or title',()=>{
     }
 });
 test('presentation and dispatch share route and canonical art, external retained',()=>{
-    assert.match(source,/function appRouteIconSource\(entry\)[\s\S]*?apolloLaunchRoute\(entry\)/);
+    assert.match(source,/function appRouteIconSource\(entry, size\)[\s\S]*?apolloLaunchRoute\(entry\)/);
     assert.match(source,/const route = apolloLaunchRoute\(appEntry\)/);
     assert.match(source,/targetIsApollo:[\s\S]*?apolloLaunchRoute\(sourceResult\)/);
     assert.match(source,/ApolloStar\.svg\("star", String\(ink\)\)/);
     assert.match(source,/if \(route === "settings"\)[\s\S]*?return;/);
     assert.match(source,/safeSource: launchAction.targetIsApollo \? apolloLaunchCaption : launchActionText/);
+});
+
+test('native artwork derives from exact admitted route, not input names',()=>{
+    const js=fs.readFileSync('widgets/AppControlNativeArtwork.js','utf8').replace(/^\.pragma library\s*$/m,'');
+    const a=new Function(js+'\nreturn {artwork,displayName,installedArtwork};')();
+    assert.equal(a.artwork('camera',22),'../assets/icons/camera-glyph-compact.svg');
+    assert.equal(a.artwork('camera',52),'../assets/icons/camera-glyph.svg');
+    assert.equal(a.artwork('zoom',52),a.artwork('camera',52));
+    assert.equal(a.artwork('settings',22),'../assets/icons/settings-board-compact.svg');
+    assert.equal(a.artwork('settings',52),'../assets/icons/settings-board.svg');
+    assert.equal(a.artwork('Camera',22),'');
+    const camera={widgetId:'camera',displayName:'CAMERA'};
+    const cpu={widgetId:'cpu',displayName:'APOLLO CONSOLE'};
+    const entries=[camera,cpu];
+    assert.equal(a.displayName('zoom',entries),'CAMERA // ZOOM');
+    assert.equal(a.displayName('camera',entries),'CAMERA // SNAPSHOT');
+    assert.equal(a.displayName('settings',entries),'APOLLO CONSOLE // SETTINGS');
+    camera.displayName='OPTICS';
+    assert.equal(a.displayName('zoom',entries),'OPTICS // ZOOM');
+    assert.equal(a.displayName('camera',entries),'OPTICS // SNAPSHOT');
+    assert.equal(a.displayName('zoom',[camera,camera]),'');
+    assert.equal(a.displayName('zoom',[]),'');
+    assert.equal(a.displayName('',entries),'');
+    assert.equal(a.installedArtwork('post-apollo-shelf.desktop'),'../assets/shelf/shelf-s47.svg');
+    assert.equal(a.installedArtwork('org.gnome.Nautilus'),'');
+    const r=make(0,0);
+    for(const id of ['org.gnome.snapshot','us.zoom.Zoom','org.gnome.settings'])
+        assert.ok(fs.existsSync('widgets/'+a.artwork(r.apolloLaunchRoute({id}),52)));
+    assert.equal(a.artwork(r.apolloLaunchRoute({id:'org.example.camera',name:'Camera'}),52),'');
+    assert.equal(a.artwork(make(0,1).apolloLaunchRoute({id:'org.gnome.snapshot'}),52),'');
 });

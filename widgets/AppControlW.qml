@@ -9,6 +9,7 @@ import Quickshell.Io
 import "../components"
 import "MediaDeckJackDimensions.js" as JackDimensions
 import "CreationStationPickerIcons.js" as ApolloStar
+import "AppControlNativeArtwork.js" as NativeArtwork
 import "../services/system"
 import "../services/kill" as KillBackend
 import "../services/kill/ProcessPurpose.js" as ProcessPurpose
@@ -56,6 +57,7 @@ AppControlPanel {
 
     property bool menuOpen: false
     property var geometryStore:null
+    property var nativeWidgetRegistry: null
     readonly property alias placementOwner:placement
     chassisPlacement:placement
     chassisResizeLocked: !menuOpen || destructiveConfirmOpen || !placement.ready || placement.dimensionLocked
@@ -5620,7 +5622,7 @@ AppControlPanel {
             return "";
 
         if (resultIsApplication(entry, modeIndex))
-            return entry.name || "APPLICATION";
+            return appRouteDisplayName(entry, entry.name || "APPLICATION");
 
         if (resultIsTab(entry, modeIndex))
             return entry.tabTitle || entry.name || "TAB";
@@ -6185,13 +6187,22 @@ AppControlPanel {
         return "data:image/svg+xml;base64," + Qt.btoa(ApolloStar.svg("star", String(ink)));
     }
 
-    readonly property string apolloAppArtwork: apolloStarSource(Colors.white)
+    function appRouteDisplayName(entry, fallback) {
+        return NativeArtwork.displayName(apolloLaunchRoute(entry), nativeWidgetRegistry ? nativeWidgetRegistry.entries : []) || fallback;
+    }
 
-    function appRouteIconSource(entry) {
-        // Original live-window/tab artwork stays native. Only application
-        // entries whose primary activation targets an Apollo owner are marked.
-        return apolloLaunchRoute(entry)
-            ? apolloAppArtwork : appIconSource(entry);
+    function appRouteIconSource(entry, size) {
+        // Artwork follows the same exact route as activation and ownership.
+        // The launch button retains its Apollo star; real applications use
+        // their destination instrument's own canonical artwork.
+        const source = favoriteSourceItem(entry) || entry;
+        const alternate = selectedModeIndex === appsModeIndex
+            && (appLaunchMode === appLaunchToolbox || appLaunchMode === appLaunchBottle);
+        const artwork = NativeArtwork.artwork(apolloLaunchRoute(entry), size)
+            || (!alternate && source && !source._hiddenCommand
+                ? NativeArtwork.installedArtwork(source.id) : "");
+        return artwork ? Qt.resolvedUrl(artwork).toString()
+                       : appIconSource(entry);
     }
 
     function appEntryHasLaunchCommand(entry) {
@@ -7127,6 +7138,7 @@ AppControlPanel {
                  + (entry.genericName || "") + " "
                  + (entry.comment || "") + " "
                  + (entry.keywords || "") + " "
+                 + appControlWindow.appRouteDisplayName(entry, "") + " "
                  + appControlWindow.appSourceLabel(entry) + " "
                  + appControlWindow.appPackagingSourceLabel(entry)).toLowerCase();
             return {entry:entry,haystack:haystack};
@@ -13794,7 +13806,7 @@ AppControlPanel {
                                     modelData,
                                     appControlWindow.selectedModeIndex
                                 )
-                                ? appControlWindow.appRouteIconSource(modelData)
+                                ? appControlWindow.appRouteIconSource(modelData, selectorAppIcon.width)
                                 : appControlWindow.resultIsTab(
                                       modelData,
                                       appControlWindow.selectedModeIndex
@@ -19103,7 +19115,7 @@ AppControlPanel {
                                         source:
                                             selectedAppIdentity.showingApp
                                             ? appControlWindow.appRouteIconSource(
-                                                  selectedAppIdentity.currentResult
+                                                  selectedAppIdentity.currentResult, selectedAppIcon.width
                                               )
                                             : selectedAppIdentity.showingWindow
                                             ? appControlWindow.windowIconSource(
@@ -19452,7 +19464,7 @@ AppControlPanel {
                                             width: parent.width
 
                                             text: selectedAppIdentity.showingApp
-                                                  ? appControlWindow.appDisplayName(selectedAppIdentity.currentResult)
+                                                  ? appControlWindow.appRouteDisplayName(selectedAppIdentity.currentResult, appControlWindow.appDisplayName(selectedAppIdentity.currentResult))
                                                   : selectedAppIdentity.showingRun
                                                   ? appControlWindow.runCommandText(
                                                         selectedAppIdentity.currentResult

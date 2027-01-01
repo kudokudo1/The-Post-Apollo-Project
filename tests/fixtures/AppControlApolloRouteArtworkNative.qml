@@ -15,8 +15,12 @@ ShellRoot {
     property bool acceptSettings:false
     property bool waiting:false
     Spatial.WidgetGeometryStore{id:store}
+    Spatial.SpatialWidgetRegistry{id:nativeRegistry}
+    // Exact same registration owner interface as actual shell mount.
+    Spatial.SpatialWidgetRegistration{registry:nativeRegistry;owner:app;widgetId:"cpu";displayName:"APOLLO CONSOLE"}
+    Spatial.SpatialWidgetRegistration{id:cameraRegistration;registry:nativeRegistry;owner:app;widgetId:"camera";displayName:"CAMERA"}
     AppControlW {
-        id:app;screen:Quickshell.screens[0];geometryStore:store;systemTelemetry:null;fanControl:null;menuOpen:true
+        id:app;screen:Quickshell.screens[0];geometryStore:store;nativeWidgetRegistry:nativeRegistry;systemTelemetry:null;fanControl:null;menuOpen:true
         openSystemSettings:()=>{h.settingsRequests++;return h.acceptSettings;}
         openCamera:()=>{h.cameraRequests++;return true;}
     }
@@ -36,10 +40,14 @@ ShellRoot {
     function verify(route){
         const row=get("appControlAppSourceLabel"),detail=get("appControlDetailAppIcon"),icon=get("appControlSelectorAppIcon"),action=get("appControlLaunchAction"),caption=get("appControlApolloCaption"),star=get("appControlApolloLaunchStar"),suffix=get("appControlApolloLaunchText");
         if(!row||!detail||!icon||!action||!caption||!star||!suffix||detail.status!==Image.Ready||icon.status!==Image.Ready||star.status!==Image.Ready)return false;
-        const wanted=app.apolloStarSource(Colors.white);
+        const detailWanted=app.appRouteIconSource(app.selectedResult(),52);
+        const rowWanted=app.appRouteIconSource(app.selectedResult(),22);
+        const expected=route==="settings"?"settings-board":"camera-glyph";
         return check(app.apolloLaunchRoute(app.selectedResult())===route&&row.text==="APOLLO"&&action.targetIsApollo&&suffix.text.includes("APOLLO")
             &&suffix.text.includes("๋࣭⭑")&&caption.children.some(c=>c.text==="⌯")
-            &&String(detail.source)===wanted&&String(icon.source)===wanted
+            &&String(detail.source)===detailWanted&&String(icon.source)===rowWanted
+            &&detailWanted.includes(expected)&&rowWanted.includes(expected+"-compact")
+            &&app.resultDisplayName(app.selectedResult(),app.appsModeIndex)===(route==="settings"?"APOLLO CONSOLE // SETTINGS":route==="camera"?"CAMERA // SNAPSHOT":"CAMERA // ZOOM")
             &&String(star.source)===app.apolloStarSource(get("appControlLaunchPlainCaption",false).color)
             &&!get("appControlLaunchPlainCaption"),"route-specific shared artwork, caption and unchanged surrounding decoration");
     }
@@ -47,8 +55,8 @@ ShellRoot {
     Timer{interval:230;repeat:true;running:true;onTriggered:{
         if(h.waiting)return;if(++h.ticks>160){h.check(false,"timeout");return;}
         if(step===0){if(h.search("PA Apollo Settings"))step++;return;}
-        if(step===1){if(!h.selected("org.gnome.settings")||!h.verify("settings"))return;h.capture(h.get("appControlDetailAppIcon"),"apollo-detail-star",2);return;}
-        if(step===2){h.capture(h.get("appControlSelectorAppIcon"),"apollo-selector-star",3);return;}
+        if(step===1){if(!h.selected("org.gnome.settings")||!h.verify("settings"))return;h.capture(h.get("appControlDetailAppIcon"),"settings-detail-board",2);return;}
+        if(step===2){h.capture(h.get("appControlSelectorAppIcon"),"settings-selector-board",3);return;}
         if(step===3){app.appLaunchMode=app.appLaunchToolbox;step++;return;}
         if(step===4){
             const row=h.get("appControlAppSourceLabel"),action=h.get("appControlLaunchAction"),plain=h.get("appControlLaunchPlainCaption");
@@ -60,9 +68,15 @@ ShellRoot {
         if(step===6){if(!h.check(h.click(h.get("appControlLaunchAction"))&&h.settingsRequests===1&&app.menuOpen,"refused owner never falls through"))return;h.acceptSettings=true;step++;return;}
         if(step===7){if(!h.check(h.click(h.get("appControlLaunchAction"))&&h.settingsRequests===2&&!app.menuOpen,"actual Settings redirect"))return;app.menuOpen=true;step++;return;}
         if(step===8){if(h.search("PA Apollo Camera"))step++;return;}
-        if(step===9){if(!h.selected("org.gnome.snapshot")||!h.verify("camera"))return;if(!h.check(h.click(h.get("appControlLaunchAction"))&&h.cameraRequests===1&&!app.menuOpen,"actual Camera redirect"))return;app.menuOpen=true;step++;return;}
-        if(step===10){if(h.search("PA Apollo Zoom"))step++;return;}
-        if(step===11){if(!h.selected("us.zoom.zoom")||!h.verify("zoom"))return;if(!h.check(h.click(h.get("appControlLaunchAction"))&&h.zoomRequests===1&&!app.menuOpen,"actual Zoom bridge"))return;app.menuOpen=true;step++;return;}
+        if(step===9){if(!h.selected("org.gnome.snapshot")||!h.verify("camera"))return;h.capture(h.get("appControlDetailAppIcon"),"camera-detail",90);return;}
+        if(step===90){h.capture(h.get("appControlSelectorAppIcon"),"camera-selector",91);return;}
+        if(step===91){if(!h.check(h.click(h.get("appControlLaunchAction"))&&h.cameraRequests===1&&!app.menuOpen,"actual Camera redirect"))return;app.menuOpen=true;step=10;return;}
+        if(step===10){if(h.search("CAMERA // ZOOM"))step++;return;}
+        if(step===11){if(!h.selected("us.zoom.zoom")||!h.verify("zoom"))return;
+            cameraRegistration.displayName="OPTICS";
+            if(!h.check(app.appRouteDisplayName(app.selectedResult(),"") === "OPTICS // ZOOM","live owner rename changes composed alias"))return;
+            cameraRegistration.displayName="CAMERA";
+            if(!h.check(h.click(h.get("appControlLaunchAction"))&&h.zoomRequests===1&&!app.menuOpen,"actual Zoom bridge"))return;app.menuOpen=true;step++;return;}
         if(step===12){if(h.search("PA External Camera"))step++;return;}
         if(step===13){
             if(!h.selected("org.example.externalcamera"))return;

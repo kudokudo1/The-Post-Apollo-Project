@@ -20,7 +20,7 @@ function snapshot(layer){const v={id:layer.id,content:clone(layer.content),mask:
 function move(layers,dx,dy,w,h){
  if(!Array.isArray(layers)||layers.length<2||layers.length>128||!Number.isSafeInteger(dx)||!Number.isSafeInteger(dy)||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1)return {ok:false,reason:"INVALID LINKED MOVE"};
  const records=[];for(const l of layers){const n=snapshot(l);n.content=l.content.map(m=>mark(m,dx,dy,w,h));if(n.content.some(m=>!m))return {ok:false,reason:"LINKED MOVE OUTSIDE PAGE OR UNSUPPORTED LAYER CONTENT"};
- if(n.mask){n.mask.content=l.mask.content.map(m=>mark(m,dx,dy,w,h));if(n.mask.content.some(m=>!m))return {ok:false,reason:"LINKED MASK OUTSIDE PAGE"};}if(n.halftoneRecipe){n.halftoneRecipe=Tone.shifted(n.halftoneRecipe,dx,dy);if(!n.halftoneRecipe)return {ok:false,reason:"HALFTONE ORIGIN LIMIT"};}records.push(n);}
+ if(n.mask){if(n.mask.region){n.mask.region.runs=shiftRuns(n.mask.region.runs,dx,dy,w,h);if(!n.mask.region.runs)return {ok:false,reason:"LINKED MASK SELECTION OUTSIDE PAGE"};n.mask.region.width=w;n.mask.region.height=h;}n.mask.content=l.mask.content.map(m=>mark(m,dx,dy,w,h));if(n.mask.content.some(m=>!m))return {ok:false,reason:"LINKED MASK OUTSIDE PAGE"};}if(n.halftoneRecipe){n.halftoneRecipe=Tone.shifted(n.halftoneRecipe,dx,dy);if(!n.halftoneRecipe)return {ok:false,reason:"HALFTONE ORIGIN LIMIT"};}records.push(n);}
  return {ok:true,records:records};
 }
 function apply(layer,record){let out=Object.assign({},layer,{content:clone(record.content)});if(record.mask)out.mask=clone(record.mask);else delete out.mask;if(record.halftoneRecipe)out.halftoneRecipe=clone(record.halftoneRecipe);return out;}

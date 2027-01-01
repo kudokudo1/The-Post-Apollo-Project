@@ -413,7 +413,7 @@ QtObject{
     function layerTag(board,layer){return tagList(board).find(tag=>tag.id===(layer?.tagId??"none"))??presetLayerTags[0];}
     function setLayerTag(id,tagId){return editLayers(b=>{const l=b.layers.find(v=>v.id===id);if(!l||Folders.locked(b,l)||!tagList(b).some(v=>v.id===tagId))return false;l.tagId=tagId;return true;});}
     function createLayerTag(name,hex){if(!validName(name)||!/^#[0-9a-fA-F]{6}$/.test(hex))return false;const n=name.trim(),color=hex.toLowerCase();return editLayers(b=>{const l=b.layers.find(v=>v.id===b.selectedLayerId);if(!l||Folders.locked(b,l))return false;const prior=tagList(b).find(v=>v.name.toLowerCase()===n.toLowerCase());if(prior){if(prior.hex.toLowerCase()!==color){notice="TAG NAME ALREADY EXISTS";return false;}l.tagId=prior.id;return true;}const tags=b.layerTags??[],serial=b.nextLayerTagId??1;if(tags.length>=64||serial>=1000000000){notice="TAG LIMIT";return false;}const tag={id:"tag-"+serial,name:n,hex:color};b.layerTags=tags.concat([tag]);b.nextLayerTagId=serial+1;l.tagId=tag.id;return true;});}
-    function blendAllowed(record){const layers=record.layers??[];return !layers.some(l=>Folders.visible(record,l)&&l.opacity>0&&(Adjustment.isLayer(l)||(l.blendMode??"normal")!=="normal"||!!l.folderId||!!l.clipBaseId||l.mask?.enabled&&l.mask.content.length>0))||layers.filter(l=>Folders.visible(record,l)&&l.opacity>0&&(l.content.length>0||Adjustment.isLayer(l))).length<=16;}
+    function blendAllowed(record){const layers=record.layers??[];return !layers.some(l=>Folders.visible(record,l)&&l.opacity>0&&(Adjustment.isLayer(l)||(l.blendMode??"normal")!=="normal"||!!l.folderId||!!l.clipBaseId||l.mask?.enabled&&(l.mask.version===2||l.mask.content.length>0)))||layers.filter(l=>Folders.visible(record,l)&&l.opacity>0&&(l.content.length>0||Adjustment.isLayer(l))).length<=16;}
     function layerLocked(board,layer){return Folders.locked(board,layer);}
     function layerVisible(board,layer){return Folders.visible(board,layer);}
     function adjustmentLayer(l){return Adjustment.isLayer(l);}
@@ -437,8 +437,45 @@ QtObject{
     function toggleLayerMask(){
         const b=selectedBoard,l=selectedLayer(b);if(!b||!l||isGuideLayer(l)||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft||Folders.locked(b,l)){notice="SELECT AN UNLOCKED ARTWORK LAYER";return false;}
         if(maskEditing){leaveLayerMask();notice="EDITING ARTWORK";return true;}
-        if(!l.mask||!l.mask.enabled){const next=l.mask?Object.assign({},l.mask,{enabled:true}):{version:1,enabled:true,content:[]};if(!changeLayerMask(b,l,next))return false;}
+        if(!l.mask&&canMaskFromSelection()){if(!maskFromSelection())return false;}
+        else if(!l.mask||!l.mask.enabled){const next=l.mask?Object.assign({},l.mask,{enabled:true}):{version:1,enabled:true,content:[]};if(!changeLayerMask(b,l,next))return false;}
         maskEditBoardId=b.id;maskEditLayerId=l.id;notice="EDITING LAYER MASK // WHITE REVEALS · BLACK HIDES";return true;
+    }
+    // V2 masks have a uniform grayscale base and optional bounded exact
+    // board-space selection region of the opposite value. Brush strokes
+    // remain separately editable. Invert source colors and basis, not pixels.
+    function maskRecordValid(mask){
+        if(!mask)return true;
+        if(typeof mask.enabled!=="boolean"||!Array.isArray(mask.content)||mask.content.length>128)return false;
+        if(mask.version===1)return Object.keys(mask).sort().join(",")==="content,enabled,version";
+        if(mask.version!==2||Object.keys(mask).sort().join(",")!=="base,content,enabled,region,version"||![0,255].includes(mask.base))return false;
+        const q=mask.region;return q===null||!!q&&Object.keys(q).sort().join(",")==="height,runs,width"&&Sparse.validRuns(q.width,q.height,q.runs);
+    }
+    function canInvertLayerMask(id){
+        const b=selectedBoard,l=layerList(b).find(v=>v.id===id);
+        return !!b&&!!l?.mask&&!isGuideLayer(l)&&!printMark(b)&&!Folders.locked(b,l)&&!pendingStroke&&!pendingRaster&&!pendingLasso&&!pendingGradient&&!pendingBlend&&!transformDraft;
+    }
+    function invertLayerMask(id){
+        const b=selectedBoard,l=layerList(b).find(v=>v.id===id);
+        if(!canInvertLayerMask(id))return false;
+        const old=l.mask,mask={version:2,enabled:old.enabled,base:255-(old.base??255),region:copy(old.region??null),content:copy(old.content)};
+        function invert(hex){return "#"+(255-parseInt(hex.slice(1,3),16)).toString(16).padStart(2,"0").repeat(3);}
+        for(const m of mask.content){m.color=invert(m.color);if(m.figure)m.figure.fillHex=invert(m.figure.fillHex);}
+        if(!changeLayerMask(b,l,mask))return false;
+        notice="LAYER MASK INVERTED // UNDO AVAILABLE";return true;
+    }
+    function invertActiveMask(){if(!maskEditing){notice="EDIT THE LAYER MASK FIRST";return false;}return invertLayerMask(maskEditLayerId);}
+    function canMaskFromSelection(){
+        const b=selectedBoard,l=selectedLayer(b),q=activeRegion;
+        return !!b&&!!l&&!l.mask&&!isGuideLayer(l)&&!printMark(b)&&!Folders.locked(b,l)&&!!q?.runs?.length&&q.layerId===l.id&&!pendingStroke&&!pendingRaster&&!pendingLasso&&!pendingGradient&&!pendingBlend&&!transformDraft;
+    }
+    function maskFromSelection(){
+        const b=selectedBoard,l=selectedLayer(b),q=activeRegion;
+        if(!canMaskFromSelection()){notice="SELECT ARTWORK ON AN UNLOCKED LAYER WITHOUT AN EXISTING MASK";return false;}
+        const mask={version:2,enabled:true,base:0,region:{width:q.width,height:q.height,runs:copy(q.runs)},content:[]};
+        const stats=inkStats(b);if(stats.runs+q.runs.length>32768||!l.content.length&&stats.layers>=maxStrokeLayers&&!Cels.isCel(b,l.id)){notice="MASK SELECTION DOCUMENT LIMIT";return false;}
+        if(!maskRecordValid(mask)||!changeLayerMask(b,l,mask))return false;
+        notice="SELECTION REVEALED BY EDITABLE MASK // ORIGINAL PIGMENT RETAINED";return true;
     }
     function setLayerMaskEnabled(id,on){const b=selectedBoard,l=layerList(b).find(v=>v.id===id);if(!l?.mask||typeof on!=="boolean"||l.mask.enabled===on||Folders.locked(b,l)||pendingStroke||pendingRaster)return false;const ok=changeLayerMask(b,l,Object.assign({},l.mask,{enabled:on}));if(ok&&!on&&maskEditLayerId===id)leaveLayerMask();return ok;}
     function changeLayerMask(b,l,value){const entry={kind:"layer-mask",layerId:l.id,from:l.mask?copy(l.mask):null,to:value?copy(value):null};if(!editLayers(record=>replayLayerMask(record,entry,false)&&JSON.stringify(record.layers).length<=780000))return false;pushArtworkHistory(b.id,entry);return true;}
@@ -539,7 +576,7 @@ QtObject{
         // object. Selection and artwork history remain independent.
         if(record.classicPerspectiveTargetId&&!record.layers.some(l=>l.id===record.classicPerspectiveTargetId&&PerspectiveLayer.isLayer(l)))record.classicPerspectiveTargetId="";
         if(!RgbaTile.boardValid(record)||!rgbaTransition&&layerList(b).some(old=>{const prior=RgbaTile.mark(old),current=record.layers.find(l=>l.id===old.id);return prior&&current&&JSON.stringify(RgbaTile.mark(current))!==JSON.stringify(prior);})){notice="TILED RASTER // USE NATIVE TILE EDIT";return false;}
-        if(!PrintDoc.valid(record)||printMark(b)&&(!printMark(record)||!printTransition&&(JSON.stringify(PrintDoc.rows(b))!==JSON.stringify(PrintDoc.rows(record))||JSON.stringify(b.printComposite??null)!==JSON.stringify(record.printComposite??null)))){notice="PROFILED CMYK // USE PRINT CHANNEL FILL";return false;}if(!record.layers.every(l=>!("draftLayer" in l)||typeof l.draftLayer==="boolean")){notice="INVALID DRAFT LAYER FLAG";return false;}if(!record.layers.every(l=>(l.referenceLayer===undefined||typeof l.referenceLayer==="boolean"&&(!l.referenceLayer||!Adjustment.isLayer(l))))){notice="INVALID REFERENCE LAYER";return false;}if(!FileObject.validBoard(record.layers)){notice="FILE OBJECT SOURCE IS IMMUTABLE // RASTERIZE TO PAINT";return false;}if(!RulerFrame.validBoard(record.layers)){notice="RULER / FRAME GUIDE // NO ARTWORK OR MASK";return false;}if(!PerspectiveLayer.validBoard(record.layers)){notice="PERSPECTIVE GUIDE // NO PIGMENT, MASK, CLIP OR LINKS";return false;}if(!record.layers.every(l=>Adjustment.validLayer(l))){notice="ADJUSTMENT LAYER: NO PIXELS, CLIP, LINKS OR STYLE";return false;}if(!record.layers.every(l=>!("positionLocked" in l)||typeof l.positionLocked==="boolean"&&positionLockEligible(record,l))){notice="INVALID POSITION LOCK";return false;}if(!record.layers.every(l=>Style.validLayer(l))){notice="INVALID LAYER STYLE";return false;}if(!Links.validBoard(record.layers,record.nextLinkGroupId)){notice="INVALID LAYER LINK GROUP";return false;}if(!record.layers.every(l=>Alpha.validLayer(l))){notice="PROTECT ALPHA REQUIRES A COLOR RASTER LAYER";return false;}if(!record.layers.every(l=>Coverage.validLayer(l))){notice="INVALID COVERAGE LAYER PIXELS";return false;}if(!vectorLayersValid(record.layers)){notice="VECTOR LAYER REQUIRES EDITABLE PATHS OR TEXT // USE RASTER LAYER";return false;}if(!blendAllowed(record)){notice="BLENDED LAYER LIMIT // 16";return false;}recordTimelapseCheckpoint(record);boards=next;notice="";return true;
+        if(!PrintDoc.valid(record)||printMark(b)&&(!printMark(record)||!printTransition&&(JSON.stringify(PrintDoc.rows(b))!==JSON.stringify(PrintDoc.rows(record))||JSON.stringify(b.printComposite??null)!==JSON.stringify(record.printComposite??null)))){notice="PROFILED CMYK // USE PRINT CHANNEL FILL";return false;}if(!record.layers.every(l=>!("draftLayer" in l)||typeof l.draftLayer==="boolean")){notice="INVALID DRAFT LAYER FLAG";return false;}if(!record.layers.every(l=>(l.referenceLayer===undefined||typeof l.referenceLayer==="boolean"&&(!l.referenceLayer||!Adjustment.isLayer(l))))){notice="INVALID REFERENCE LAYER";return false;}if(!FileObject.validBoard(record.layers)){notice="FILE OBJECT SOURCE IS IMMUTABLE // RASTERIZE TO PAINT";return false;}if(!RulerFrame.validBoard(record.layers)){notice="RULER / FRAME GUIDE // NO ARTWORK OR MASK";return false;}if(!PerspectiveLayer.validBoard(record.layers)){notice="PERSPECTIVE GUIDE // NO PIGMENT, MASK, CLIP OR LINKS";return false;}if(!record.layers.every(l=>Adjustment.validLayer(l))){notice="ADJUSTMENT LAYER: NO PIXELS, CLIP, LINKS OR STYLE";return false;}if(!record.layers.every(l=>!("positionLocked" in l)||typeof l.positionLocked==="boolean"&&positionLockEligible(record,l))){notice="INVALID POSITION LOCK";return false;}if(!record.layers.every(l=>maskRecordValid(l.mask))){notice="INVALID LAYER MASK";return false;}if(!record.layers.every(l=>Style.validLayer(l))){notice="INVALID LAYER STYLE";return false;}if(!Links.validBoard(record.layers,record.nextLinkGroupId)){notice="INVALID LAYER LINK GROUP";return false;}if(!record.layers.every(l=>Alpha.validLayer(l))){notice="PROTECT ALPHA REQUIRES A COLOR RASTER LAYER";return false;}if(!record.layers.every(l=>Coverage.validLayer(l))){notice="INVALID COVERAGE LAYER PIXELS";return false;}if(!vectorLayersValid(record.layers)){notice="VECTOR LAYER REQUIRES EDITABLE PATHS OR TEXT // USE RASTER LAYER";return false;}if(!blendAllowed(record)){notice="BLENDED LAYER LIMIT // 16";return false;}recordTimelapseCheckpoint(record);boards=next;notice="";return true;
     }
     // Additive pointer selection shares the existing board-local merge set.
     // Keep exactly one active editing layer; never broadcast brush edits.
@@ -614,7 +651,7 @@ QtObject{
         // Partial flattening cannot safely alter an alpha base or clipped
         // member while its other dependents remain. Full visible merge is
         // separately composed by the actual renderer.
-        if(!fullVisible&&layers.some(v=>ids.includes(v.id)&&(v.clipBaseId||!!v.mask?.content.length)||v.clipBaseId&&ids.includes(v.clipBaseId))){return refuse("CLIPPED OR MASKED LAYERS REQUIRE FULL VISIBLE MERGE // NO CHANGE");}
+        if(!fullVisible&&layers.some(v=>ids.includes(v.id)&&(v.clipBaseId||(v.mask?.version===2||!!v.mask?.content.length))||v.clipBaseId&&ids.includes(v.clipBaseId))){return refuse("CLIPPED OR MASKED LAYERS REQUIRE FULL VISIBLE MERGE // NO CHANGE");}
         if(!fullVisible&&layers.some(v=>ids.includes(v.id)&&Style.active(v.layerStyle)))return refuse("STYLED LAYERS REQUIRE FULL VISIBLE MERGE // NO CHANGE");
         if(mode==="transfer"&&ids.some(id=>layers.find(v=>v.id===id)?.protectAlpha))return refuse("PROTECT ALPHA // TRANSFER REFUSED");
         if(mode==="transfer"&&ids.some(id=>coverageLayer(layers.find(v=>v.id===id))))return refuse("TRANSFER COVERAGE LAYERS AS COLOR RASTER VIA MERGE INSTEAD");
@@ -849,7 +886,7 @@ QtObject{
         if(members.some(v=>v.content.some(m=>m.kind==="image")))return refuse("LINKED MOVE DOES NOT YET SUPPORT PAGE-ANCHORED IMAGES");
         const ids=members.map(v=>v.id);
         if(layerList(b).some(v=>v.clipBaseId&&ids.includes(v.id)!==ids.includes(Folders.resolvedClip(b,v))))return refuse("LINKED MOVE REQUIRES CLIPPING BASE AND DEPENDENTS TOGETHER");
-        if(!members.some(v=>v.content.length||v.mask?.content.length))return refuse("LINKED LAYERS HAVE NO ARTWORK");
+        if(!members.some(v=>v.content.length||(v.mask?.version===2||v.mask?.content.length)))return refuse("LINKED LAYERS HAVE NO ARTWORK");
         return {ok:true,members:members,ids:ids};
     }
     function linkedMoveSourceValid(r){
@@ -1714,7 +1751,7 @@ QtObject{
     }
     function inkStats(board){
         let points=0,strokes=0,layers=0,runs=0,textChars=0;
-        for(const layer of layerList(board)){let has=false;for(const mark of layer.content.concat(layer.mask?.content??[]))if(mark.kind==="stroke"){points+=mark.points.length;runs+=mark.clip?.runs?.length??0;strokes++;has=true;}else if(mark.kind==="region-fill"){runs+=mark.runs.length;strokes++;has=true;}else if(mark.kind==="text"){textChars+=mark.text.length;strokes++;has=true;}else if(mark.kind==="raster-patch"||mark.kind==="raster-cut"||mark.kind==="raster-keep"){runs+=mark.runs.length;strokes++;has=true;}if(has&&!Cels.isCel(board,layer.id))layers++;}
+        for(const layer of layerList(board)){let has=false;if(layer.mask?.region){runs+=layer.mask.region.runs.length;has=true;}for(const mark of layer.content.concat(layer.mask?.content??[]))if(mark.kind==="stroke"){points+=mark.points.length;runs+=mark.clip?.runs?.length??0;strokes++;has=true;}else if(mark.kind==="region-fill"){runs+=mark.runs.length;strokes++;has=true;}else if(mark.kind==="text"){textChars+=mark.text.length;strokes++;has=true;}else if(mark.kind==="raster-patch"||mark.kind==="raster-cut"||mark.kind==="raster-keep"){runs+=mark.runs.length;strokes++;has=true;}if(has&&!Cels.isCel(board,layer.id))layers++;}
         return {points:points,strokes:strokes,layers:layers,runs:runs,textChars:textChars};
     }
     function strokePoint(x,y,board){
@@ -1971,7 +2008,7 @@ QtObject{
         if(!entry?.ref||!entry?.document)return false;
         const b=entry.document;
         if(b.classicPerspectiveTargetId!==undefined&&(typeof b.classicPerspectiveTargetId!=="string"||b.classicPerspectiveTargetId!==""&&!classicPerspectiveTargetChoices(b).some(l=>l.id===b.classicPerspectiveTargetId)))return false;
-        if(!soloValid(b)||!Cels.validBoard(b)||!RgbaTile.boardValid(b)||!PrintDoc.valid(b)||!vectorLayersValid(b.layers)||b.layers&&(!Links.validBoard(b.layers,b.nextLinkGroupId)||!PerspectiveLayer.validBoard(b.layers)||!RulerFrame.validBoard(b.layers)||!FileObject.validBoard(b.layers)||!b.layers.every(l=>Style.validLayer(l)&&Adjustment.validLayer(l)&&(!("positionLocked" in l)||typeof l.positionLocked==="boolean"&&positionLockEligible(b,l))&&(!("draftLayer" in l)||typeof l.draftLayer==="boolean"))))return false;
+        if(!soloValid(b)||!Cels.validBoard(b)||!RgbaTile.boardValid(b)||!PrintDoc.valid(b)||!vectorLayersValid(b.layers)||b.layers&&(!Links.validBoard(b.layers,b.nextLinkGroupId)||!PerspectiveLayer.validBoard(b.layers)||!RulerFrame.validBoard(b.layers)||!FileObject.validBoard(b.layers)||!b.layers.every(l=>Style.validLayer(l)&&Adjustment.validLayer(l)&&maskRecordValid(l.mask)&&(!("positionLocked" in l)||typeof l.positionLocked==="boolean"&&positionLockEligible(b,l))&&(!("draftLayer" in l)||typeof l.draftLayer==="boolean"))))return false;
         const existing=boardIds.find(id=>board(id)?.archiveRef?.id===entry.ref.id);
         if(existing){if(closedIds.includes(existing))reopenTab(existing);else select(existing);notice="ALREADY OPEN // LOCAL EDITS RETAINED";return true;}
         const width=boardWidth(b),height=boardHeight(b);

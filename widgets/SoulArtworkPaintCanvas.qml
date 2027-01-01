@@ -32,6 +32,8 @@ Canvas{
     property bool imagesReady:true
     property var imageRepeater:null
     property bool maskMode:false
+    property var maskBasis:null
+    onMaskBasisChanged:invalidatePaint()
     property var layerStyle:null
     property int layerFill:100
     onLayerFillChanged:invalidatePaint()
@@ -297,7 +299,17 @@ Canvas{
         if(!imagesReady)return;
         const ctx=getContext("2d");ctx.clearRect(0,0,width,height);
         ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
-        if(maskMode){ctx.fillStyle="#ffffff";ctx.fillRect(0,0,width,height);}
+        if(maskMode){
+            const base=maskBasis?.version===2?maskBasis.base:255;
+            ctx.fillStyle=base===0?"#000000":"#ffffff";ctx.fillRect(0,0,width,height);
+            if(maskBasis?.version===2&&maskBasis.region){
+                ctx.fillStyle=base===0?"#ffffff":"#000000";
+                for(const r of maskBasis.region.runs){
+                    const x=r.x*scale-panX,y=r.y*scale-panY,w=r.w*scale;
+                    if(x<width&&y<height&&x+w>0&&y+scale>0)ctx.fillRect(x,y,w,scale);
+                }
+            }
+        }
         if(imageRepeater)for(let i=0;i<imageRepeater.count;i++){const item=imageRepeater.itemAt(i),m=item.modelData;ctx.drawImage(item,(m.x??0)*scale-panX,(m.y??0)*scale-panY,m.width*scale,m.height*scale);}
         for(const m of paintMarks)mark(ctx,m);
         if(coverageType==="coverage1"&&paintMarks.some(m=>m.kind==="stroke"||m.kind==="region-fill")){

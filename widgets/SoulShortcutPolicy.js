@@ -71,6 +71,7 @@ function defaults(){
         make("free-transform","Free transform",84,Control|Shift,"view","freeTransformSelection",true),
         make("select-all-region","All",65,Control,"view","selectAllRegion",true),
         make("deselect-region","Deselect region",68,Control,"command","clearRegion",true),
+        make("invert-mask","Invert active layer mask",73,Control,"command","invertActiveMask",true),
         make("inverse-region","Inverse selection",73,Control|Shift,"view","inverseRegion",true),
         make("draw-region-border","Draw Selection Border",66,Control,"view","drawRegionBorder",true),
         make("delete-outside","Delete outside selection",Delete,Shift,"view","deleteOutsideSelection",true),

@@ -12,7 +12,7 @@ if len(sys.argv)==1:
         for phase in ("write","read"):
             subprocess.run([sys.executable,__file__,phase],env=env,check=True)
     raise SystemExit(0)
-from PySide6.QtCore import QUrl,QPointF,QObject,Qt
+from PySide6.QtCore import QUrl,QPointF,QRectF,QObject,Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlComponent,QQmlEngine
 from PySide6.QtQuick import QQuickWindow,QQuickItem
@@ -135,10 +135,39 @@ Window {
         assert get("mediaCassetteMoldedDepth").property("source").toString().endswith("mp3-cassette-molded-depth.svg")
         assert get("mediaCassetteMoldedDepth").isVisible()
         assert not get("cassetteGalleryFilenameInk")
-        assert physical.property("paintScale")>0
-        physical_rect=physical.property("frontPaintBounds")
-        assert abs(physical_rect.width()*physical.property("paintScale")-physical.parentItem().width())<1
-        assert physical_rect.height()*physical.property("paintScale")<=physical.parentItem().height()+.01
+        def assert_full_cassette():
+            face=get("shelfGalleryPhysicalCassette")
+            assert face and face.property("frontOn")
+            scale=face.property("paintScale")
+            art=face.property("frontPaintBounds")
+            assert scale>0
+            ink=QRectF(art.x()*scale,art.y()*scale,art.width()*scale,art.height()*scale)
+            envelope=face.parentItem()
+            mapped=face.mapToItem(envelope,ink)
+            assert mapped.left()>=1.99 and mapped.top()>=1.99
+            assert mapped.right()<=envelope.width()-1.99 and mapped.bottom()<=envelope.height()-1.99
+            assert abs(mapped.width()/mapped.height()-art.width()/art.height())<.001
+            tile=get("shelfFile_1")
+            actual=face.mapToItem(tile,ink)
+            assert actual.left()>=3 and actual.right()<=tile.width()-3
+            assert actual.top()>=3 and actual.bottom()<=tile.height()-3
+            for index in (0,2):
+                sibling=get("shelfFile_"+str(index))
+                assert sibling
+                assert not face.mapToItem(None,ink).intersects(sibling.mapToItem(None,sibling.boundingRect()))
+            assert abs(scale-min((envelope.width()-4)/art.width(),(envelope.height()-4)/art.height()))<.001
+            # All four painted mid-edge samples differ from the surrounding
+            # background. Native pixels confirm the molded shell is not
+            # lost at a delegate boundary.
+            img=w.grabWindow()
+            scene=face.mapToItem(None,ink)
+            for x,y,dx,dy in [(scene.center().x(),scene.top()+1,0,-5),
+                (scene.center().x(),scene.bottom()-2,0,5),
+                (scene.left()+1,scene.center().y(),-5,0),
+                (scene.right()-2,scene.center().y(),5,0)]:
+                assert 0<=int(x+dx)<img.width() and 0<=int(y+dy)<img.height(),(scene,x,y)
+                assert img.pixel(int(x),int(y))!=img.pixel(int(x+dx),int(y+dy)),(scene,x,y)
+        assert_full_cassette()
         assert get("passiveCarrierFilenameInk").property("text")=="Report.txt"
         printed_doc=get("passiveCarrierFilenameInk")
         square=printed_doc.parentItem().parentItem()
@@ -160,7 +189,7 @@ Window {
         click("shelfViewGallery");w.setWidth(950);w.setHeight(700);QTest.qWait(200)
         assert layout.property("viewMode")==2 and get("shelfEntryCarrier_0").property("galleryPrintReady")
         assert layout.property("selectedPath")=="/fixture/Album"
-        assert get("shelfGalleryPhysicalCassette").property("frontOn")
+        assert_full_cassette()
         assert not any(get("shelfEntryExternalName_"+str(i)) for i in range(3))
         if os.environ.get("CREDENZA_GALLERY_SCREENSHOT"):
             w.grabWindow().save(os.environ["CREDENZA_GALLERY_SCREENSHOT"]+".wide.png")

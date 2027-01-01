@@ -331,6 +331,8 @@ Item {
         PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:.48}
         readonly property bool tabsEligible:!root.draft.hideSingleTab||root.artboardDraft.openBoardIds.length>1
         readonly property int reservedTabHeight:tabsEligible?34:0
+        readonly property int reservedCelHeight:root.artboardDraft.animationCelIds.length?28:0
+        readonly property int artworkTop:reservedTabHeight+reservedCelHeight
         property bool tabsRevealed:false
         property bool tabsRendered:false
         function synchronizeTabs(){
@@ -362,17 +364,24 @@ Item {
             visible:central.tabsEligible&&root.draft.autoHideTabs
             HoverHandler{id:revealHover;target:null;onHoveredChanged:central.synchronizeTabs()}
         }
+        SoulAnimationCelStrip {
+            id:celStrip
+            anchors.left:parent.left;anchors.right:parent.right
+            y:central.reservedTabHeight;height:central.reservedCelHeight;visible:height>0
+            doc:root.artboardDraft;editingBusy:!!canvasViewport.inlineText||!!canvasViewport.mergeJob
+            onCelSelected:canvasFocusTimer.restart()
+        }
         SoulStrokeFaderBand{
             id:strokeBand;draft:root.draft;viewport:canvasViewport
             anchors.left:parent.left;anchors.top:parent.top;anchors.bottom:parent.bottom
-            anchors.topMargin:central.reservedTabHeight+2;anchors.bottomMargin:horizontal.reservedExtent+2
+            anchors.topMargin:central.artworkTop+2;anchors.bottomMargin:horizontal.reservedExtent+2
             width:Math.max(0,Math.min(36,central.width*.20))
         }
         Item{
             id:contentArea
             objectName:"soulWorkspaceViewportArea"
             anchors.fill:parent;anchors.margins:2
-            anchors.topMargin:central.reservedTabHeight+2
+            anchors.topMargin:central.artworkTop+2
             anchors.leftMargin:strokeBand.width+2
             anchors.rightMargin:vertical.reservedExtent+2
             anchors.bottomMargin:horizontal.reservedExtent+2
@@ -462,7 +471,7 @@ Item {
         readonly property int canvasStarTravel:8
         function canvasStarFits(horizontal){
             
-            const axis=horizontal?width-2-(canvasStarGutter+2):height-(reservedTabHeight+2)-(canvasStarGutter+2);
+            const axis=horizontal?width-2-(canvasStarGutter+2):height-(artworkTop+2)-(canvasStarGutter+2);
             const cross=horizontal?height:width;
             return axis>=canvasStarSize+canvasStarTravel&&cross>=canvasStarGutter+canvasStarTravel;
         }
@@ -477,7 +486,7 @@ Item {
             starHandleSize:central.canvasStarSize;starAreaWidth:central.canvasStarGutter-2;barAreaWidth:central.canvasStarGutter-2
             customStarContour:true;handleStarPoints:4;handleStarInner:453;handleStarCurved:true
             minimumHandleHeight:Math.min(24,Math.max(4,trackLength-5))
-            boxTopInset:central.reservedTabHeight+2;boxBottomInset:horizontal.reservedExtent+2
+            boxTopInset:central.artworkTop+2;boxBottomInset:horizontal.reservedExtent+2
             visibilityMode:root.draft.scrollbarMode("vertical")==="fade"?"reveal":"persistent"
             revealMode:"combined";rearmPaneHoverOnTargetChange:true;edgeInset:2
             railColor:Colors.orange;handleColor:Colors.rose;handleBorderColor:Colors.magenta

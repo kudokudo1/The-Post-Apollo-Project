@@ -50,7 +50,7 @@ Item{
         if(["folder","group"].includes(id))return doc.canCreateArtworkFolder()?"":"FOLDER CREATION UNAVAILABLE";
         if(id==="ungroup"){const p=doc.ungroupFoldersPlan();return p.ok?"":p.reason;}
         if(id==="duplicate"){const p=doc.duplicateLayerPlan(board);return p.ok?"":p.reason;}
-        if(id==="delete"){if(folder){const p=doc.folderDeletePlan(folder.id);return p.ok?"":p.reason;}return activeLayer&&!locked&&doc.perspectiveDeleteAvailable(board,activeLayer)&&(!printLayer||doc.layerList(board).length>1)?"":"LAYER LOCKED OR UNAVAILABLE";}
+        if(id==="delete"){if(folder){const p=doc.folderDeletePlan(folder.id);return p.ok?"":p.reason;}return activeLayer&&!locked&&!doc.isAnimationCel(board,activeLayer.id)&&doc.perspectiveDeleteAvailable(board,activeLayer)&&(!printLayer||doc.layerList(board).length>1)?"":"LAYER LOCKED OR UNAVAILABLE";}
         if(["file-new","file-clipboard","file-refresh","file-refresh-clipboard"].includes(id))return viewport.printArchive&&!viewport.printArchive.busy&&doc.fileObjectReceipt(id.startsWith("file-refresh")?"replace":"new")?"":"FILE OBJECT SOURCE UNAVAILABLE";
         if(id==="file-edit")return doc.isFileObject(activeLayer)&&!locked?"":"SELECT AN UNLOCKED FILE OBJECT";
         if(id==="ruler-new"||id==="frame-new")return !printLayer&&doc.canCreateArtworkLayer()?"":"GUIDE CREATION UNAVAILABLE";

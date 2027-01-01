@@ -45,3 +45,12 @@ for(const bad of [[...colors,"#222222"],["#ABCDEF","#abcdef"],["red"],null]){
  assert.equal(p.normalize({...d,paperHistory:bad},validate),null)
 }
 console.log("SOUL_PAPER_HISTORY_POLICY_PASS legacy compatibility, exact bounded distinct seven colors")
+
+const animation={...d,animationSettings:{enabled:true,count:64}}
+assert.deepEqual(p.decode(p.encode(animation,validate),validate),animation)
+const legacyAnimation={...d};delete legacyAnimation.animationSettings;delete legacyAnimation.paperHistory
+assert.deepEqual(p.normalize(legacyAnimation,validate),d)
+for(const bad of [{enabled:true,count:0},{enabled:true,count:65},{enabled:true,count:2.5},{enabled:"true",count:24},{enabled:true,count:24,extra:0}])
+ assert.equal(p.normalize({...d,animationSettings:bad},validate),null)
+assert.equal(p.normalize({...animation,colorExpression:"CMYK"},validate),null)
+console.log("SOUL_ANIMATION_NEW_DEFAULTS_PASS strict optional legacy migration, 1–64 cels, CMYK refusal")

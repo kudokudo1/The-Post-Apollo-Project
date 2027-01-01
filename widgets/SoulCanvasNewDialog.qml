@@ -54,6 +54,14 @@ Item{
     }
     property int guideOpacity:40
     property bool recordTimelapse:false
+    property bool animatedIllustration:false
+    property int celCount:doc?.defaultAnimationCels??24
+    readonly property bool animationAvailable:colorExpression!=="CMYK"&&typeof doc?.validAnimationCelCount==="function"
+    function setCelCount(value){
+        const n=Number(value);
+        if(!doc.validAnimationCelCount(n)){notice="CEL COUNT MUST BE 1–"+doc.maxAnimationCels;return false;}
+        celCount=n;notice="";return true;
+    }
     readonly property int previewSeed:doc?.newSkySeed()??1
     property var previewGuide:null
     readonly property bool sideBySide:width>=360
@@ -98,13 +106,16 @@ Item{
         return dpiCustom&&applyDpi(value,true);
     }
     function settingsRecord(guide){
-        return {version:1,width:pixelWidth,height:pixelHeight,dpi:dpi,unit:unit,colorExpression:colorExpression,project:project,paperPreset:paperPreset,paperEnabled:paperEnabled,paperColor:paperColor,guideOpacity:guideOpacity,guide:guide,paperHistory:paperHistory.slice()};
+        return {version:1,width:pixelWidth,height:pixelHeight,dpi:dpi,unit:unit,colorExpression:colorExpression,project:project,paperPreset:paperPreset,paperEnabled:paperEnabled,paperColor:paperColor,guideOpacity:guideOpacity,guide:guide,paperHistory:paperHistory.slice(),animationSettings:{enabled:animatedIllustration&&animationAvailable,count:celCount}};
     }
     function restoreLast(){
         const prior=preferences?.lastConfirmed;if(!prior)return;
         pixelWidth=prior.width;pixelHeight=prior.height;dpi=prior.dpi;dpiCustom=dpiPresets.indexOf(dpi)<0;lastCustomDpi=dpiCustom?dpi:null;unit=prior.unit;colorExpression=prior.colorExpression;
         project=prior.project;paperPreset=prior.paperPreset;paperEnabled=profilePrint?false:prior.paperEnabled;paperColor=prior.paperColor;paperHistory=(prior.paperHistory??[]).slice();guideOpacity=prior.guideOpacity;
         skyGuide.restoreDraftGuide(prior.guide);
+        celCount=prior.animationSettings?.count??doc.defaultAnimationCels??24;
+        animatedIllustration=prior.animationSettings?.enabled===true&&animationAvailable;
+        celCountInput.text=String(celCount);
         dpiInput.text=String(dpi);
     }
     // FileView can finish after an already-open New dialog has mounted.
@@ -126,6 +137,7 @@ Item{
     function submit(){
         if(printPending)return false;
         if(recordTimelapse&&!recordSwitch.available){notice="TIMELAPSE RECORDER NOT AVAILABLE";return false;}
+        if(animatedIllustration&&(!animationAvailable||!setCelCount(celCountInput.text))){notice="INVALID ANIMATION CEL SETTINGS";return false;}
         const name=fileName.text;
         if(name.trim()&&!doc.validName(name)){notice="INVALID FILE NAME";return false;}
         const metadata={dpi:dpi,colorExpression:colorExpression,unit:unit,project:project,paperColor:paperEnabled?paperColor.toLowerCase():null};
@@ -137,7 +149,7 @@ Item{
             printPending=true;notice="CHOOSE LOCAL CMYK ICC PROFILE";return true;
         }
         const guide=skyGuide.draftGuide();if(guide===false){notice="INVALID SKY OBSERVER OR UTC";return false;}
-        if(canvas.createCanvas(pixelWidth,pixelHeight,metadata,name,guide,guideOpacity===40?null:guideOpacity,recordTimelapse,previewSeed)){if(preferences)preferences.confirm(settingsRecord(skyGuide.draftObserverPreference()));created();return true;}
+        if(canvas.createCanvas(pixelWidth,pixelHeight,metadata,name,guide,guideOpacity===40?null:guideOpacity,recordTimelapse,previewSeed,animatedIllustration?celCount:0)){if(preferences)preferences.confirm(settingsRecord(skyGuide.draftObserverPreference()));created();return true;}
         notice=doc.notice;return false;
     }
     clip:true
@@ -277,7 +289,7 @@ Item{
             Flow{
                 width:parent.width;height:implicitHeight;spacing:3
                 Label{objectName:"soulNewBasicColorLabel";width:Math.min(132,parent.width);height:25;text:"BASIC COLOR EXPRESSION";colorWordInk:true;color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
-                Combo{objectName:"soulNewColorExpression";width:Math.min(100,parent.width);height:25;model:["RGB",root.archive?"CMYK (ICC print)":"CMYK (intent only)","Grayscale (intent only)"];starGroups:[[Colors.red,Colors.green,Colors.blue],[Colors.cyan,Colors.magenta,Colors.yellow],[Colors.white,"#808080",Colors.black]];currentIndex:["RGB","CMYK","Grayscale"].indexOf(root.colorExpression);onActivated:index=>{root.colorExpression=["RGB","CMYK","Grayscale"][index];if(root.profilePrint){root.paperEnabled=false;root.recordTimelapse=false;}}}
+                Combo{objectName:"soulNewColorExpression";width:Math.min(100,parent.width);height:25;model:["RGB",root.archive?"CMYK (ICC print)":"CMYK (intent only)","Grayscale (intent only)"];starGroups:[[Colors.red,Colors.green,Colors.blue],[Colors.cyan,Colors.magenta,Colors.yellow],[Colors.white,"#808080",Colors.black]];currentIndex:["RGB","CMYK","Grayscale"].indexOf(root.colorExpression);onActivated:index=>{root.colorExpression=["RGB","CMYK","Grayscale"][index];if(root.colorExpression==="CMYK")root.animatedIllustration=false;if(root.profilePrint){root.paperEnabled=false;root.recordTimelapse=false;}}}
             }
             Label{objectName:"soulNewColorModelSummary";width:parent.width;text:root.profilePrint?(root.pixelWidth>8192||root.pixelHeight>8192||root.pixelWidth*root.pixelHeight>16000000?"PRINT LIMIT: 16M pixels, 8192px per side":"Actual CMYK separations • local ICC • "+(root.printTiled?"256px tiled Normal layers / 16M px":"Normal layers / 4M px")):root.colorExpression==="RGB"?"RGB display rendering":root.colorExpression+" metadata only • RGB preview";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
             ModeButton{objectName:"soulNewPrintAlpha";width:parent.width;height:26;visible:root.profilePrint;textOnly:true;bordered:true;selected:root.printTransparent;labelText:root.printTransparent?"CMYK + ALPHA":"OPAQUE CMYK";onTriggered:root.printTransparent=!root.printTransparent}
@@ -319,6 +331,50 @@ Item{
             }
             Label{width:parent.width;visible:root.paperEnabled;text:"Paper color hides the transparency guide.";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
             ApolloCheckBox{id:templateCheck;objectName:"soulNewTemplate";text:"Template (not connected)";enabled:false;contentItem:Label{text:templateCheck.text;surfaceSelectable:false;color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;leftPadding:templateCheck.indicator.width+templateCheck.spacing;elide:Text.ElideRight;opacity:.45}}
+            Flow {
+                width:parent.width;height:implicitHeight;spacing:3
+                ApolloCheckBox {
+                    id:animationCheck;objectName:"soulNewAnimatedIllustration"
+                    width:parent.width>=188?Math.max(0,parent.width-28):parent.width;height:parent.width<188?32:25
+                    text:"Create Animated Illustration"
+                    checked:root.animatedIllustration;enabled:root.animationAvailable
+                    onToggled:root.animatedIllustration=checked
+                    Accessible.name:text
+                    contentItem:Label{
+                        text:animationCheck.text;surfaceSelectable:false;color:Colors.white;font.pixelSize:10
+                        verticalAlignment:Text.AlignVCenter;leftPadding:animationCheck.indicator.width+animationCheck.spacing
+                        wrapMode:Text.Wrap;opacity:animationCheck.enabled?1:.45
+                    }
+                }
+                SoulButton {
+                    id:animationInfo;objectName:"soulNewAnimationInfo"
+                    width:24;height:24;contextId:"new-animated-illustration"
+                    Accessible.name:"Animated illustration information"
+                }
+            }
+            Label {
+                objectName:"soulNewAnimationExplanation"
+                width:parent.width;visible:animationInfo.informationOpen
+                height:visible?implicitHeight:0
+                text:"Each cel is a separate editable drawing. Switch cels below the canvas tabs. Playback and animation export are not yet connected; timelapse records edits separately."
+                color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap
+            }
+            Row {
+                width:parent.width;height:visible?25:0;visible:root.animatedIllustration
+                spacing:4
+                Label{width:Math.max(0,parent.width-59);height:parent.height;text:"Number of cels";font.pixelSize:10;color:Colors.white;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
+                Item {
+                    width:55;height:25
+                    SoulMenuOutline{anchors.fill:parent;color:Colors.dark;border.color:celCountInput.activeFocus?Colors.yellow:Colors.rose;border.width:1}
+                    ApolloTextInput{
+                        id:celCountInput;objectName:"soulNewCelCount";anchors.fill:parent;anchors.margins:3
+                        color:Colors.white;font.pixelSize:11;text:String(root.celCount);selectByMouse:true
+                        validator:IntValidator{bottom:1;top:root.doc?.maxAnimationCels??64}
+                        verticalAlignment:TextInput.AlignVCenter;Accessible.name:"Number of animation cels"
+                        onEditingFinished:{root.setCelCount(text);text=String(root.celCount)}
+                    }
+                }
+            }
             Row{
                 width:parent.width;height:recordSwitch.height;spacing:5
                 Label{width:Math.max(0,parent.width-recordSwitch.width-54);height:parent.height;text:"Record Timelapse";font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}

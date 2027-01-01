@@ -1026,11 +1026,16 @@ QtObject{
         if(!editLayers(record=>replayLayerProperties(record,entry,false)))return false;
         pushArtworkHistory(b.id,entry);notice=on?"LAYER POSITION LOCKED // PAINTING STILL AVAILABLE":"LAYER POSITION UNLOCKED";return true;
     }
+    function shapeFillLayer(l){
+        const m=l?.content?.[0];return l?.content?.length===1&&m?.kind==="stroke"&&m.tool==="figure"&&!m.erase&&["rectangle","ellipse","polygon","star"].includes(m.figure?.mode);
+    }
+    function shapeFillRecipe(figure){return figure?.fillRecipe??FillPaint.seed("solid",{hex:figure.fillHex,alpha:figure.fillAlpha},{hex:"#ffffff",alpha:255});}
     function layerPropertiesRecord(l){
         if(!l)return null;
         const keys=["name","opacity","fill","blendMode","tagId","draftLayer","coverageTint","halftoneRecipe","adjustment","positionLocked"],v={};
         for(const key of keys)if(Object.prototype.hasOwnProperty.call(l,key))v[key]=copy(l[key]);
         if(FillPaint.isLayer(l))v.fillRecipe=copy(l.content[0].recipe);else if(l.fillRecipe)v.fillRecipe=copy(l.fillRecipe);
+        if(shapeFillLayer(l))v.shapeFigure=copy(l.content[0].figure);else if(l.shapeFigure)v.shapeFigure=copy(l.shapeFigure);
         return v;
     }
     function normalizedLayerProperties(l,input,b){
@@ -1044,6 +1049,14 @@ QtObject{
         }
         if((from.blendMode??"normal")!==input.blendMode)to.blendMode=input.blendMode;
         if((from.tagId??"none")!==input.tagId)to.tagId=input.tagId;
+        if(Object.prototype.hasOwnProperty.call(input,"shapeFill")){
+            if(!shapeFillLayer(l)||typeof input.shapeFill.enabled!=="boolean"||!FillPaint.valid(input.shapeFill.recipe))return null;
+            const f=to.shapeFigure,q=input.shapeFill.recipe;
+            if(f.fill!==input.shapeFill.enabled||Timelapse.stable(shapeFillRecipe(f))!==Timelapse.stable(q)){
+                f.fill=input.shapeFill.enabled;
+                f.fillRecipe=copy(q);f.fillAlpha=255;f.fillHex=q.colorA.hex;
+            }
+        }
         if(Object.prototype.hasOwnProperty.call(input,"fillRecipe")){if(!FillPaint.isLayer(l)||!FillPaint.valid(input.fillRecipe))return null;to.fillRecipe=copy(input.fillRecipe);}
         if(Object.prototype.hasOwnProperty.call(input,"positionLocked")){
             if(typeof input.positionLocked!=="boolean"||!positionLockEligible(b,l))return null;
@@ -1067,6 +1080,7 @@ QtObject{
         if(!l||Folders.locked(record,l)||(l.storageType??"")!==entry.storageType||Timelapse.stable(layerPropertiesRecord(l))!==Timelapse.stable(from))return false;
         if(to.tagId&&!tagList(record).some(t=>t.id===to.tagId))return false;
         if(FillPaint.isLayer(l)){if(!FillPaint.valid(to.fillRecipe))return false;l.content=[{kind:"fill-layer",recipe:copy(to.fillRecipe)}];}
+        if(shapeFillLayer(l)){if(!validFigure(to.shapeFigure))return false;l.content[0].figure=copy(to.shapeFigure);}
         for(const key of ["name","opacity","fill","blendMode","tagId","draftLayer","coverageTint","halftoneRecipe","adjustment","positionLocked"]){
             if(Object.prototype.hasOwnProperty.call(to,key))l[key]=copy(to[key]);else delete l[key];
         }
@@ -1796,7 +1810,7 @@ QtObject{
         const stats=inkStats(b),point=tool==="pixel"?Pixel.snap(x,y,boardWidth(b),boardHeight(b)):strokePoint(x,y,b);
         const rgbaStroke=!maskEditing&&rgbaTileAdmissible(b,l);
         if(!point||!rgbaStroke&&(stats.points>=maxDocumentPoints||stats.strokes>=maxDocumentStrokes||stats.layers>=maxStrokeLayers&&!Cels.isCel(b,l.id)&&!l.content.concat(l.mask?.content??[]).some(v=>v.kind!=="image"))){notice="DRAWING LIMIT REACHED";return false;}
-        const targetMask=maskEditing;if(targetMask&&l.mask.content.length>=128){notice="MASK STROKE LIMIT";return false;}
+        const targetMask=maskEditing;if(targetMask&&figure?.fillRecipe){notice="USE SOLID FIGURE FILL WHILE EDITING A MASK";return false;}if(targetMask&&l.mask.content.length>=128){notice="MASK STROKE LIMIT";return false;}
         if(targetMask){color=tool==="eraser"?"#ffffff":erase?"#000000":maskColor(color);if(figure){figure=copy(figure);if(erase)figure.strokeAlpha=255;figure.fillHex=maskColor(figure.fillHex);}erase=false;}
         const mark={kind:"stroke",tool:tool,color:color.toLowerCase(),width:width,opacity:opacity,points:[point]};if(!targetMask&&l.protectAlpha)mark.protectAlpha=true;if(tool==="figure")mark.figure=copy(figure);if(tool==="stamp")mark.stamp=copy(stamp);
         if(tool==="brush"&&brush)mark.brush=copy(brush);
@@ -1816,7 +1830,7 @@ QtObject{
         if((mark.erase||tool==="pixel"||tool==="eraser"||targetMask||rasterLayer(l)||!!printSource)&&activeRegion){const runs=activeRegion.runs;if(!Sparse.validRuns(boardWidth(b),boardHeight(b),runs)||!rgbaStroke&&stats.runs+runs.length>32768){notice="INK SELECTION LIMIT";return false;}mark.clip={width:boardWidth(b),height:boardHeight(b),runs:copy(runs)};}
         const next={boardId:b.id,layerId:l.id,mark:mark,maskTarget:targetMask,straight:straight===true&&["pen","pencil","brush","eraser","spray","stamp","pixel"].includes(tool),remaining:rgbaStroke?maxStrokePoints:Math.min(maxStrokePoints,maxDocumentPoints-stats.points)};if(printSource){next.printTarget=true;next.printInk=printErase?null:copy(printInk);next.printBasis=copy(printSource);}if(defer){next.deferred=true;next.selectionSignature=JSON.stringify(activeRegion);deferredStroke=next;}else pendingStroke=next;notice="";return true;
     }
-    function validFigure(v){return !!v&&["curve","polyline","continuous-curve","bezier","rectangle","ellipse","polygon","star"].includes(v.mode)&&Number.isInteger(v.sides)&&v.sides>=3&&v.sides<=64&&Number.isInteger(v.starPoints)&&v.starPoints>=3&&v.starPoints<=32&&Number.isInteger(v.inner)&&v.inner>=10&&v.inner<=95&&[v.bendA,v.bendB].every(z=>Number.isInteger(z)&&z>=-100&&z<=100)&&[v.strokeAlpha,v.fillAlpha].every(z=>Number.isInteger(z)&&z>=0&&z<=255)&&typeof v.fill==="boolean"&&/^#[0-9a-fA-F]{6}$/.test(v.fillHex)&&(!v.fill||["rectangle","ellipse","polygon","star"].includes(v.mode));}
+    function validFigure(v){return !!v&&["curve","polyline","continuous-curve","bezier","rectangle","ellipse","polygon","star"].includes(v.mode)&&Number.isInteger(v.sides)&&v.sides>=3&&v.sides<=64&&Number.isInteger(v.starPoints)&&v.starPoints>=3&&v.starPoints<=32&&Number.isInteger(v.inner)&&v.inner>=10&&v.inner<=95&&[v.bendA,v.bendB].every(z=>Number.isInteger(z)&&z>=-100&&z<=100)&&[v.strokeAlpha,v.fillAlpha].every(z=>Number.isInteger(z)&&z>=0&&z<=255)&&typeof v.fill==="boolean"&&/^#[0-9a-fA-F]{6}$/.test(v.fillHex)&&(!v.fill||["rectangle","ellipse","polygon","star"].includes(v.mode))&&(!("fillRecipe" in v)||["rectangle","ellipse","polygon","star"].includes(v.mode)&&FillPaint.valid(v.fillRecipe));}
     function appendStroke(x,y,pressure=null,defer=false){
         const waiting=defer&&!!deferredStroke,p=waiting?deferredStroke:pendingStroke,b=selectedBoard;if(!p||!b||p.boardId!==b.id||p.layerId!==selectedLayer(b)?.id)return false;
         const point=p.mark.tool==="pixel"?Pixel.snap(x,y,boardWidth(b),boardHeight(b)):strokePoint(x,y,b);if(!point)return false;

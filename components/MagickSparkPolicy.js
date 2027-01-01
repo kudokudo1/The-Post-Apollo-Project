@@ -35,3 +35,13 @@ function halo(role) {
     const ink=PALETTE[role];
     return "data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><defs><radialGradient id="h"><stop offset="0" stop-color="#FFF4DC" stop-opacity=".19"/><stop offset=".3" stop-color="'+ink+'" stop-opacity=".17"/><stop offset=".65" stop-color="'+ink+'" stop-opacity=".065"/><stop offset="1" stop-color="'+ink+'" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="32" fill="url(#h)"/></svg>');
 }
+
+// Opt-in tiny Soul control. Four readable enlarged signal stars replace
+// the twelve-grain constellation only in the two tiny physical buttons.
+// The single shared clock's 12 phases map onto these four spots; pigment
+// selection, opacity and halo still come from that clock.
+const COMPACT_SLOTS=Object.freeze([[15.2,7.7,8.1,"yellow"],[28.6,3.5,5.7,"orange"],[25.2,17.0,6.4,"rose"],[11.6,22.6,5.6,"magenta"]]);
+function compactSpark(role) {
+    if(!ROLES.includes(role))return "";
+    return "data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -5 10 10" width="32" height="32"><path d="M0 -5 Q1.55 -1.55 5 0 Q1.55 1.55 0 5 Q-1.55 1.55 -5 0 Q-1.55 -1.55 0 -5Z" fill="'+PALETTE[role]+'"/></svg>');
+}

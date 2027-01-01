@@ -70,4 +70,23 @@ assert read("widgets/weather/StationSubjectNavigator.qml").count(mounts["widgets
 assert 'name==="Magick Wand"?"wand"' in read("widgets/SoulPaneOneContents.qml")
 assert "MagickArtwork" not in read("modules/MusicCreationStationDock.qml")
 assert '"id":"magick","label":"Magick","path":"icons/magick/default.svg"' in read("widgets/CreationStationIconInventory.js")
+# Compact is explicitly opt-in at the two Soul owners; the existing
+# full constellation and canonical state masters stay exact.
+slots=extract("COMPACT_SLOTS")
+assert len(slots)==4 and [s[3] for s in slots]==["yellow","orange","rose","magenta"]
+compact=(asset/"compact-base.svg").read_text()
+assert 'stroke="#E0E8EB"' in compact and 'stroke="#FF982B"' in compact and 'stroke="#FFF4DC"' in compact
+for state,ink in states.items():
+    assert (asset/f"compact-base-{state}.svg").read_text()==compact.replace('stroke="#E0E8EB"',f'stroke="{ink}"')
+for state in ("hover","active"):
+    original=ET.fromstring(compact)
+    structural=next(g for g in original.iter() if g.get("id")=="compact-structural-wand")
+    structural.set("stroke",states[state])
+    mask=ET.parse(asset/f"compact-wand-glow-{state}.svg").getroot()
+    geometry=lambda e:(e.tag,e.attrib,[geometry(c) for c in e])
+    assert len(mask)==1 and geometry(mask[0])==geometry(structural)
+assert "property bool compactArtwork:false" in read("components/MagickArtwork.qml")
+assert "property bool magickCompactArtwork: false" in read("components/ModeButton.qml")
+assert "magickCompactArtwork:magickArtwork" in read("widgets/SoulPaneModeStrip.qml")
+assert "compactArtwork:true" in read("widgets/SoulPaneOneContents.qml")
 print("MAGICK_SOURCE_PASS exact default/masks/sweep, SC10J cadence, eleven genuine route variants")

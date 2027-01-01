@@ -46,6 +46,8 @@ jobs:
         run: |
           if [ '${{ matrix.backend }}' = software ]; then
             QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python -B tests/components/test_magick_artwork_qt.py
+            QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python -B tests/components/test_magick_artwork_compact_qt.py
           else
             QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python -B tests/components/test_magick_artwork_qt.py
+            QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python -B tests/components/test_magick_artwork_compact_qt.py
           fi

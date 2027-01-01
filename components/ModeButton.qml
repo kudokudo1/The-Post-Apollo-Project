@@ -147,6 +147,7 @@ Rectangle {
     // of the shared sampled label glow.
     property bool magickArtwork: false
     property bool magickArtworkAnimationAllowed: true
+    property bool magickCompactArtwork: false
     readonly property bool visualArtwork: importantArtwork || magickArtwork
     property real magickArtworkSize: Math.max(1,Math.min(30,height-4,
         horizontalContent?width*.31:Math.min(width-4,height-labelFontSize-contentSpacing-4)))
@@ -328,6 +329,7 @@ Rectangle {
                     source:active?Qt.resolvedUrl("MagickArtwork.qml"):""
                     onLoaded:{
                         item.animationEnabled=Qt.binding(()=>modeButton.magickArtworkAnimationAllowed)
+                        item.compactArtwork=Qt.binding(()=>modeButton.magickCompactArtwork)
                         item.wandState=Qt.binding(()=>modeButton.pressed?"press":modeButton.heldHoverPaint?"hover":modeButton.selected?"active":modeButton.hovered?"hover":"idle")
                         item.wandGlowState=Qt.binding(()=>modeButton.heldHoverPaint?"hover":modeButton.selected?"active":modeButton.hovered?"hover":"idle")
                     }

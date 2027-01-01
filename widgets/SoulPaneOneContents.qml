@@ -192,6 +192,7 @@ Item{
                                                     }
                                                 }
                                                 Component{id:magickIcon;MagickArtwork{
+                                                    compactArtwork:true
                                                     wandState:specimen.pressed?"press":specimen.selected?"active":specimen.hovered?"hover":"idle"
                                                     wandGlowState:specimen.selected?"active":specimen.hovered?"hover":"idle"
                                                 }}

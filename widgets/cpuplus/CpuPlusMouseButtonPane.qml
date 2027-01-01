@@ -23,6 +23,12 @@ Item {
     property int selectedSlot:0
     property bool learning:false
     property var candidate:null
+    property bool nativePending:false
+    property bool nativeCaptureActive:false
+    property bool nativeExited:false
+    property bool nativeReturned:false
+    property string nativeRaw:""
+    property int nativeExitCode:-1
     property string message:"SELECT A PHYSICAL MOUSE AND EXACT ENDPOINT"
     property string queryState:"idle"
     readonly property string reviewCode:Policy.preview(rows,group)
@@ -42,18 +48,35 @@ Item {
     }
     function selectedRow(){return rows.find(r=>r.slot===selectedSlot)??null;}
     function beginLearn(){
-        if(!panelVisible||!endpoint||!endpoint.codes.length||learning)return false;
-        candidate=null;learning=true;capture.forceActiveFocus();learnTimeout.restart();
-        message="PRESS ONE CONTROL IN THE FOCUSED TEST AREA. ESC TO CANCEL.";return true;
+        if(!panelVisible||!endpoint||!endpoint.codes.length||learning||nativePending)return false;
+        candidate=null;learning=true;capture.forceActiveFocus();
+        if(Number.isSafeInteger(endpoint.incarnation)&&endpoint.incarnation>0){
+            nativePending=true;nativeCaptureActive=true;nativeExited=false;nativeReturned=false;nativeRaw="";nativeExitCode=-1;
+            nativeWorker.command=["python3","-B","-I",Quickshell.shellPath("services/input/MouseButtonLearnBridge.py"),endpoint.identifier,String(endpoint.incarnation),endpoint.kind];
+            nativeWorker.running=true;learnTimeout.interval=14000;
+            message="NATIVE PHYSICAL LEARN // PRESS ONE CONTROL IN THE FOCUSED AREA";
+        }else{learnTimeout.interval=10000;message="QT LEARN // PHYSICAL SOURCE NOT VERIFIED. ESC TO CANCEL.";}
+        learnTimeout.restart();return true;
     }
-    function cancelLearn(){learning=false;candidate=null;learnTimeout.stop();}
-    function observe(kind,code){
+    function cancelLearn(){learning=false;candidate=null;learnTimeout.stop();nativeCaptureActive=false;if(nativeWorker.running)nativeWorker.running=false;}
+    function finishNative(){
+        if(!nativePending||!nativeExited||!nativeReturned)return;
+        nativePending=false;
+        if(!nativeCaptureActive)return;
+        nativeCaptureActive=false;
+        let r;try{r=JSON.parse(nativeRaw);}catch(_){r=null;}
+        if(nativeExitCode===0&&r?.status==="learned"&&endpoint?.incarnation===r.incarnation){
+            observe(r.kind,r.code,"swaypx");return;
+        }
+        learning=false;learnTimeout.stop();message="NATIVE LEARN // "+String(r?.status??"unavailable").toUpperCase();
+    }
+    function observe(kind,code,source="qt-focused"){
         if(!learning||!panelVisible||!capture.activeFocus)return false;
         learning=false;learnTimeout.stop();
-        const row={slot:selectedSlot,identifier:endpoint?.identifier??"",kind:kind,code:code,action:selectedRow()?.action??"none"};
+        const row={slot:selectedSlot,identifier:endpoint?.identifier??"",kind:kind,code:code,action:selectedRow()?.action??"none",source:source};
         if(!endpoint||endpoint.kind!==kind||!Policy.permitted(row,group)){candidate=null;message="EVENT NOT ADMITTED BY SELECTED ENDPOINT";return false;}
         if(!Policy.withRow(rows,row,group)){candidate=null;message="CONTROL ALREADY USED BY ANOTHER SLOT";return false;}
-        candidate=row;message="EVENT CODE OBSERVED // PHYSICAL SOURCE NOT VERIFIED";return true;
+        candidate=row;message=source==="swaypx"?"COMPOSITOR VERIFIED PHYSICAL SOURCE // CONFIRM":"EVENT CODE OBSERVED // PHYSICAL SOURCE NOT VERIFIED";return true;
     }
     function acceptCandidate(){
         if(!candidate)return false;const next=Policy.withRow(rows,candidate,group);if(!next)return false;
@@ -83,6 +106,11 @@ Item {
         }}
         onExited:(code,status)=>{if(code!==0||root.queryState==="reading")root.queryState="unavailable";}
     }
+    Process{
+        id:nativeWorker;running:false
+        stdout:StdioCollector{onStreamFinished:{root.nativeRaw=text;root.nativeReturned=true;root.finishNative();}}
+        onExited:(code,status)=>{root.nativeExitCode=code;root.nativeExited=true;root.finishNative();}
+    }
     FileView{
         id:profileFile;path:root.storagePath;atomicWrites:true;watchChanges:false;printErrors:false
         onLoaded:{if(root.pendingDocument)return;const value=Policy.parse(text());if(value){root.document=value;root.storeState="ready";if(!root.dirty)root.restore();}else root.storeState="error";}
@@ -103,7 +131,7 @@ Item {
         }}
         GohuText{visible:!!root.group;width:parent.width;text:"EXACT SWAY ENDPOINT // SELECT BEFORE LEARNING";color:Colors.cyan;font.pixelSize:10;wrapMode:Text.Wrap}
         Repeater{model:root.group?.endpoints??[];delegate:ActionButton{
-            required property var modelData;width:body.width;height:34;label:modelData.name+" // "+modelData.kind+(modelData.unique?"":" // AMBIGUOUS");labelMinimumPixelSize:7;labelFontSizeMode:Text.HorizontalFit
+            required property var modelData;width:body.width;height:34;label:modelData.name+" // "+modelData.kind+(modelData.unique?(modelData.incarnation>0?" // NATIVE":""):" // AMBIGUOUS");labelMinimumPixelSize:7;labelFontSizeMode:Text.HorizontalFit
             selected:root.endpointId===modelData.identifier;available:modelData.unique&&modelData.codes.length>0&&!root.learning;onLeftClicked:root.selectEndpoint(modelData.identifier)
         }}
         Grid{
@@ -115,26 +143,27 @@ Item {
             }}
         }
         GohuText{width:parent.width;text:Policy.slots[root.selectedSlot]+" // "+(root.selectedRow()?root.selectedRow().kind+" "+root.selectedRow().code:"UNLEARNED");color:Colors.white;font.pixelSize:11;wrapMode:Text.Wrap}
-        ActionButton{objectName:"cpuMouseButtonLearn";width:parent.width;height:32;label:"LEARN ONE CONTROL";available:!!root.endpoint&&!root.learning&&!root.pendingDocument;onLeftClicked:root.beginLearn()}
+        ActionButton{objectName:"cpuMouseButtonLearn";width:parent.width;height:32;label:root.endpoint?.incarnation>0?"LEARN PHYSICAL CONTROL":"LEARN ONE CONTROL";available:!!root.endpoint&&!root.learning&&!root.nativePending&&!root.pendingDocument;onLeftClicked:root.beginLearn()}
         FocusScope{
-            id:capture;objectName:"cpuMouseButtonCapture";width:parent.width;height:root.learning?58:0;visible:root.learning;focus:false
+            id:capture;objectName:"cpuMouseButtonCapture";width:parent.width;height:(root.learning||root.candidate?.source==="swaypx")?58:0;visible:height>0;focus:false
             onActiveFocusChanged:if(!activeFocus&&root.learning){root.cancelLearn();root.message="LEARN CANCELED ON FOCUS LOSS";}
-            Keys.onShortcutOverride:event=>{if(root.learning)event.accepted=true;}
+            Keys.onShortcutOverride:event=>{if(root.learning||root.candidate?.source==="swaypx")event.accepted=true;}
             Keys.onPressed:event=>{
-                if(!root.learning)return;event.accepted=true;if(event.isAutoRepeat)return;
+                if(!root.learning){if(root.candidate?.source==="swaypx"){event.accepted=true;if(event.key===Qt.Key_Escape)root.cancelLearn();}return;}event.accepted=true;if(event.isAutoRepeat)return;
                 if(event.key===Qt.Key_Escape){root.cancelLearn();return;}
+                if(root.nativeCaptureActive)return;
                 if(event.modifiers!==Qt.NoModifier){root.cancelLearn();root.message="ONLY ONE UNMODIFIED CONTROL";return;}
                 root.observe("keyboard",Policy.keyboardCode(event.nativeScanCode,root.waylandInput));
             }
             Rectangle{anchors.fill:parent;color:Colors.dark;border.color:Colors.yellow;border.width:1}
-            GohuText{anchors.centerIn:parent;width:parent.width-6;text:"PRESS SIDE BUTTON HERE\nESC // CANCEL";horizontalAlignment:Text.AlignHCenter;wrapMode:Text.Wrap;color:Colors.yellow;font.pixelSize:10}
-            MouseArea{anchors.fill:parent;acceptedButtons:Qt.AllButtons;onPressed:mouse=>{mouse.accepted=true;root.observe("pointer",Policy.pointerCode(mouse.button));}}
+            GohuText{anchors.centerIn:parent;width:parent.width-6;text:root.learning?"PRESS SIDE BUTTON HERE\nESC // CANCEL":"PHYSICAL CONTROL OBSERVED\nCONFIRM OR ESC";horizontalAlignment:Text.AlignHCenter;wrapMode:Text.Wrap;color:Colors.yellow;font.pixelSize:10}
+            MouseArea{anchors.fill:parent;acceptedButtons:Qt.AllButtons;onPressed:mouse=>{mouse.accepted=true;if(!root.nativeCaptureActive)root.observe("pointer",Policy.pointerCode(mouse.button));}}
         }
         ActionButton{objectName:"cpuMouseButtonAccept";visible:!!root.candidate;width:parent.width;height:visible?34:0;label:"CONFIRM CANDIDATE "+(root.candidate?.code??"");onLeftClicked:root.acceptCandidate()}
         ActionButton{objectName:"cpuMouseButtonAction";width:parent.width;height:32;label:"ACTION // "+(root.selectedRow()?.action??"none").toUpperCase();available:!!root.selectedRow()&&!root.learning&&!root.pendingDocument;onLeftClicked:root.nextAction()}
         ActionButton{width:parent.width;height:28;label:"CLEAR SLOT";available:!!root.selectedRow()&&!root.learning&&!root.pendingDocument;onLeftClicked:root.rows=root.rows.filter(r=>r.slot!==root.selectedSlot)}
         GohuText{width:parent.width;text:root.message;color:Colors.cyan;font.pixelSize:10;wrapMode:Text.Wrap}
-        GohuText{width:parent.width;text:"REVIEW ONLY // NO AUTO APPLY OR RELOAD. QT LEARN DOES NOT PROVE PHYSICAL SOURCE.";color:Colors.orange;font.pixelSize:10;wrapMode:Text.Wrap}
+        GohuText{width:parent.width;text:"REVIEW ONLY // NO AUTO APPLY OR RELOAD. NATIVE RECEIPT CONFIRMS SOURCE AT LEARN TIME; QT FALLBACK DOES NOT.";color:Colors.orange;font.pixelSize:10;wrapMode:Text.Wrap}
         TextEdit{width:parent.width;height:Math.max(0,contentHeight);readOnly:true;selectByMouse:true;wrapMode:TextEdit.Wrap;color:Colors.white;font.pixelSize:10;text:root.reviewCode||"NO ADMITTED ACTIONS"}
         ActionButton{objectName:"cpuMouseButtonSave";width:parent.width;height:32;label:root.storeState==="saving"?"SAVING":"SAVE PROFILE";available:root.dirty&&!root.learning&&!root.pendingDocument&&["ready","empty"].includes(root.storeState);onLeftClicked:root.save()}
         ActionButton{width:parent.width;height:28;label:"DISCARD DRAFT";available:root.dirty&&!root.pendingDocument;onLeftClicked:root.restore()}

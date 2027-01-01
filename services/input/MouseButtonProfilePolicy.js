@@ -5,7 +5,7 @@ var actions=["none"].concat(Actions.actions);
 var pointerNames={275:"BTN_SIDE",276:"BTN_EXTRA",277:"BTN_FORWARD",278:"BTN_BACK",279:"BTN_TASK"};
 function validKey(code){return Number.isInteger(code)&&((code>=2&&code<=13)||(code>=16&&code<=27)||(code>=30&&code<=41)||(code>=44&&code<=53)||(code>=59&&code<=68)||(code>=71&&code<=83)||code===87||code===88||(code>=183&&code<=194));}
 function validRow(row) {
-    return row&&Object.keys(row).length===5&&Number.isInteger(row.slot)&&row.slot>=0&&row.slot<slots.length
+    return row&&(Object.keys(row).length===5&&row.source===undefined||Object.keys(row).length===6&&["qt-focused","swaypx"].includes(row.source))&&Number.isInteger(row.slot)&&row.slot>=0&&row.slot<slots.length
         &&typeof row.identifier==="string"&&/^[A-Za-z0-9_.:+-]{1,160}$/.test(row.identifier)
         &&(row.kind==="keyboard"?validKey(row.code):row.kind==="pointer"&&Number.isInteger(row.code)&&Object.prototype.hasOwnProperty.call(pointerNames,row.code))
         &&actions.includes(row.action);

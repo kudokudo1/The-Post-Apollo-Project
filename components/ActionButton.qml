@@ -1,4 +1,5 @@
 import QtQuick
+import "ButtonGlowSourceGeometry.js" as GlowGeometry
 import "TimePunctuation.js" as WidgetTypography
 import QtQuick.Effects
 
@@ -961,19 +962,9 @@ Rectangle {
             objectName: "buttonSampledArtworkGlow"
             z: actionButton.contentGlowBehindInk ? -1 : 0
 
-            function translatedSourceOrigin(source) {
-                let item=source, x=0, y=0;
-                while(item && item!==contentLayer) {
-                    if(item.rotation!==0 || item.scale!==1 || item.transform.length!==0)
-                        return null;
-                    x+=item.x; y+=item.y;
-                    item=item.parent;
-                }
-                return item===contentLayer ? Qt.point(x,y) : null;
-            }
             readonly property var trackedCustomOrigin:
                 sourceAttached && actionButton.trackCustomGlowLocally
-                ? translatedSourceOrigin(actionButton.contentGlowSource) : null
+                ? GlowGeometry.translatedOrigin(actionButton.contentGlowSource, contentLayer) : null
             readonly property bool labelIsLocalSource:
                 sourceAttached && actionButton.trackLabelGlowLocally
                 && actionButton.contentGlowSource === labelText

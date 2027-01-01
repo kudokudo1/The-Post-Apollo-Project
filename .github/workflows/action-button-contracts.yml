@@ -7,6 +7,8 @@ on:
       - main
     paths:
       - "components/ActionButton.qml"
+      - "components/DockButton.qml"
+      - "components/ButtonGlowSourceGeometry.js"
       - "components/CloseButton.qml"
       - "components/CrossCloseButton.qml"
       - "components/SoulButton.qml"
@@ -41,6 +43,8 @@ on:
   pull_request:
     paths:
       - "components/ActionButton.qml"
+      - "components/DockButton.qml"
+      - "components/ButtonGlowSourceGeometry.js"
       - "components/CloseButton.qml"
       - "components/CrossCloseButton.qml"
       - "components/SoulButton.qml"

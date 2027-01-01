@@ -44,3 +44,60 @@ with tempfile.TemporaryDirectory() as td:
         assert (result.returncode==0)==valid and not path.exists()
         if valid:assert base64.b64decode(result.stdout)==data
 print('Private bounded native artwork import exact square/wide size, reject others and clean temp file: PASS')
+
+# Cold history proof: exact retained bytes and distinct archived roles. Use
+# actual source and preview components; no original path can be opened.
+with tempfile.TemporaryDirectory() as td:
+    records=[
+        {"nativeBodyMedia":True,"messageAvatarProvided":False,"imagePreview":base64.b64encode(png(64,36,(20,220,70))).decode()},
+        {"nativeBodyMedia":False,"messageAvatarProvided":True,"imagePreview":base64.b64encode(png(40,40,(45,85,220))).decode()},
+        {"nativeBodyMedia":True,"messageAvatarProvided":False,"imagePreview":"","image":"/nonexistent/legacy-name.png"}
+    ]
+    path=Path(td)/"history.json";path.write_text(json.dumps(records))
+    cold=json.loads(path.read_text())
+    comp=QQmlComponent(engine)
+    qml='''import QtQuick
+import QtQuick.Window
+import "../../components"
+import "../../services/notifications/NotificationNativeIcon.js" as NativeIcon
+Window{id:w;width:300;height:345;visible:true;color:"black"
+    property var records: RECORDS
+    Column {
+      width:parent.width;spacing:5
+      Repeater {
+        model:w.records
+        delegate:Item {
+          required property var modelData
+          required property int index
+          width:parent.width;height:110;objectName:"row-"+index
+          Image{objectName:"avatar-"+index;x:4;y:4;width:32;height:32
+             source:modelData.messageAvatarProvided?NativeIcon.historyImage("",modelData.image||"",false,modelData.imagePreview):""
+             fillMode:Image.PreserveAspectFit}
+          Text{id:title;x:4;y:38;width:parent.width;height:16;text:"Synthetic heading";color:"white"}
+          NotificationAttachmentStack{id:preview;objectName:"media-"+index
+             anchors.top:title.bottom;anchors.left:title.left
+             nativeSource:NativeIcon.bodyMediaSource(modelData.nativeBodyMedia,modelData.image||"",false,modelData.imagePreview)}
+          Text{objectName:"body-"+index;anchors.top:title.bottom
+             anchors.left:preview.visible?preview.right:title.left;anchors.leftMargin:preview.visible?8:0
+             anchors.right:parent.right;text:"Synthetic text";color:"white"}
+        }
+      }
+    }
+}'''.replace('RECORDS',json.dumps(cold))
+    comp.setData(qml.encode(),QUrl.fromLocalFile(str(root/'tests/fixtures/NativeMediaColdFixture.qml')))
+    assert comp.isReady(),comp.errorString();win=comp.create();assert win;QTest.qWait(500)
+    def visual(item,name):
+        if item.objectName()==name:return item
+        for child in item.childItems():
+            match=visual(child,name)
+            if match:return match
+    item=win.contentItem()
+    real=visual(item,"media-0");body=visual(item,"body-0")
+    assert real.isVisible() and real.property("nativeAvailable") and body.x()>=real.x()+real.width()+7
+    assert not visual(item,"media-1").isVisible() and visual(item,"body-1").x()==4
+    assert not visual(item,"media-2").isVisible() and visual(item,"body-2").x()==4
+    image=win.grabWindow();green=image.pixelColor(52,84);blue=image.pixelColor(19,134)
+    assert green.green()>190 and green.red()<60,green.name()
+    assert blue.blue()>190 and blue.red()<70,blue.name()
+    win.close()
+print("Cold history retained body PNG left, avatar-only PNG remains avatar, expired path never reopened: PASS")

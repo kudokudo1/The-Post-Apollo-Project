@@ -69,8 +69,8 @@ for needle in ("property bool trackDefaultGlowsLocally: true",
 assert "importantArtwork ? (defaultLabel.visible ? defaultLabel : null) : textOnly ? defaultLabel : defaultIcon" in mode
 assert "(textOnly || importantArtwork) ? null : defaultLabel" in mode
 assert "active: modeButton.settingsArtwork && !modeButton.customArtwork" in mode
-assert "sourceComponent: SettingsControlArtwork {}" in mode
-assert "sourceComponent: ImportantClockArtwork { angles: modeButton.clockAngles }" in mode
+assert "sourceComponent: SettingsControlArtwork { activeInk: modeButton.settingsInkActive; hoverInk: modeButton.hovered }" in mode
+assert "sourceComponent: ImportantClockArtwork { angles: modeButton.clockAngles; activeInk: modeButton.selected; hoverInk: modeButton.hovered }" in mode
 assert "property var clockAngles: null" in mode
 assert "visible: !modeButton.textOnly && !modeButton.importantArtwork" in mode
 assert mode.count("modeButton.effectivePrimaryGlowHost === contentLayer") == 2

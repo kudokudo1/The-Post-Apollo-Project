@@ -7,6 +7,7 @@ Window {
     width: 520; height: 250; visible: true; color: "#181020"
     property int actions: 0
     property int clockActions: 0
+    property bool contextualGearOpen: false
     property int sampleSeconds: 0
     readonly property var sharedAngles: ({hour:61.5+sampleSeconds/120,minute:18+sampleSeconds/10,second:sampleSeconds*6})
     property int modes: 0
@@ -25,13 +26,14 @@ Window {
     }
     Row {
         x: 4; y: 64; spacing: 8
-        C.SettingsButton { objectName:"settingsIconOnly"; width:28; height:28; onLeftClicked:root.actions++ }
-        C.SettingsButton { objectName:"settingsCaption"; width:140; height:36; label:"USER // SETTINGS"; onLeftClicked:root.actions++ }
-        C.ModeButton { objectName:"settingsMode"; width:70; height:55; settingsArtwork:true; textOnly:true; labelText:"SETTINGS"; onTriggered:root.modes++ }
-        C.ModeButton { objectName:"settingsCompact"; width:28; height:28; settingsArtwork:true; textOnly:true; labelText:""; onTriggered:root.modes++ }
+        C.SettingsButton { objectName:"settingsIconOnly"; width:28; height:28; onLeftClicked:{root.actions++;selected=!selected} }
+        C.SettingsButton { objectName:"settingsCaption"; width:140; height:36; label:"USER // SETTINGS"; onLeftClicked:{root.actions++;selected=!selected} }
+        C.ModeButton { objectName:"settingsMode"; width:70; height:55; settingsArtwork:true; textOnly:true; labelText:"SETTINGS"; onTriggered:{root.modes++;selected=!selected} }
+        C.ModeButton { objectName:"settingsCompact"; width:28; height:28; settingsArtwork:true; textOnly:true; labelText:""; onTriggered:{root.modes++;selected=!selected} }
         C.ModeButton { objectName:"ordinaryMode"; width:60; height:40; textOnly:true; labelText:"TOOLS"; onTriggered:root.modes++ }
     }
-    C.ModeButton { objectName:"clockMode";x:380;y:177;width:70;height:55;textOnly:true;clockArtwork:true;clockAngles:root.sharedAngles;labelText:"CLOCK";onTriggered:root.clockActions++ }
+    C.ModeButton { objectName:"contextualGear";x:110;y:184;width:28;height:28;selected:true;settingsArtwork:true;settingsInkActive:root.contextualGearOpen;labelText:"";onTriggered:root.contextualGearOpen=!root.contextualGearOpen }
+    C.ModeButton { objectName:"clockMode";x:380;y:177;width:70;height:55;textOnly:true;clockArtwork:true;clockAngles:root.sharedAngles;labelText:"CLOCK";onTriggered:{root.clockActions++;selected=!selected} }
     C.DockAnalogClockFace { objectName:"clockPeer";x:465;y:177;width:48;height:48;angles:root.sharedAngles;open:false }
     W.ForestNavigationRail {
         objectName:"actualCherrySettingsRail";x:4;y:177;width:96

@@ -16,6 +16,21 @@ for suffix in ["","-compact","-weighted"]:
     original=(assets/("settings-board"+suffix+".svg")).read_text()
     for old,new in palette.items():original=original.replace(old,new)
     assert original==(assets/("settings-board"+suffix+"-magenta.svg")).read_text()
+# The compact optical master is the original registered shape and pigment;
+# only line weight changes, never hand pivots or source motion.
+import re
+for part in ('face','hour','minute','second','hub'):
+    for suffix in ('','-open'):
+        source=(assets.parent/'time'/f'clock-s14-{part}{suffix}.svg').read_text()
+        weighted=(assets.parent/'time'/f'clock-s14-{part}-weighted{suffix}.svg').read_text()
+        assert re.sub(r'stroke-width="([\d.]+)"',lambda m:f'stroke-width="{float(m[1])*1.65:.2f}"',source)==weighted
+hover_palette={"#C74EC7":"#C47528","#DCF3FA":"#FFCF83","#55CFCA":"#ED981A","#8CA6AC":"#A96C25","#C88145":"#CA7F1E","#ED981A":"#F4AC45"}
+for suffix in ("","-compact","-weighted"):
+    raw=(assets/("settings-board"+suffix+".svg")).read_text()
+    raw=re.sub("|".join(hover_palette),lambda m:hover_palette[m[0]],raw)
+    assert raw==(assets/("settings-board"+suffix+"-orange.svg")).read_text()
+for part in ('face','hour','minute','second','hub'):
+    assert (assets.parent/'time'/f'clock-s14-{part}-weighted-open.svg').read_text().replace('#C74EC7','#ED981A')==(assets.parent/'time'/f'clock-s14-{part}-weighted-hover.svg').read_text()
 app=QGuiApplication([])
 engine=QQmlApplicationEngine()
 # DockButton imports Quickshell but uses no Quickshell object in this isolated
@@ -38,7 +53,8 @@ def raster(item):
     logical=min(item.width(),item.height())
     master="compact" if logical<=24 else "weighted" if logical<=36 else "detailed"
     important=item.property("importantInk")
-    suffix=("" if master=="detailed" else "-"+master)+("-magenta" if important else "")
+    hover=item.property("hoverInk") and not important
+    suffix=("" if master=="detailed" else "-"+master)+("-magenta" if important else "-orange" if hover else "")
     assert item.property("opticalMaster")==master
     assert item.property("source").toString().endswith("/assets/icons/settings-board"+suffix+".svg")
     import math
@@ -57,6 +73,9 @@ def raster(item):
         assert len(pink)>len(visible)*.6,(logical,len(pink),len(visible))
         assert any(p.red()>185 and p.blue()>155 for p in pink)
         assert any(p.red()<185 and p.blue()>80 for p in pink)
+    elif hover:
+        visible=[p for p in pixels if p.alpha()>70 and max(p.red(),p.green(),p.blue())>45]
+        assert visible and all(p.red()>p.green()*1.12 and p.green()>p.blue()*1.1 for p in visible)
     else:
         assert any(p.alpha()>50 and p.red()>p.green()*1.15 and p.green()>p.blue()*1.2 for p in pixels), "copper/orange"
         assert any(p.alpha()>50 and p.blue()>p.red()*1.15 and p.green()>p.red()*1.15 for p in pixels), "cyan"
@@ -104,14 +123,24 @@ for name in ["settingsIconOnly","settingsCaption","settingsMode","settingsCompac
         assert abs(p.x()+button.property("combinedExtent")/2-button.width()/2)<=.51
     if name=="settingsMode":
         assert abs(p.x()+board.width()/2-button.width()/2)<=.51
-    assert board.property("importantInk")
+    assert not board.property("importantInk")
     glow=find("settingsControlHash",button)
     assert glow.property("sourceAttached") and glow.property("safeSource")==board
-    halo_pixels(find("settingsControlArtwork",button),board)
     label=find("actionButtonRenderedLabel" if name.startswith("settingsIcon") or name=="settingsCaption" else "modeButtonRenderedLabel",button)
     if name in ["settingsCaption","settingsMode"]:
         assert label.property("color").name().lower()=="#dcf3fa"
-    raster(board);rim(button);click(button);rim(button)
+    raster(board);rim(button)
+    # Passive hover never impersonates an opened menu.
+    point=button.mapToScene(QPointF(button.width()/2,button.height()/2)).toPoint()
+    QTest.mouseMove(window,point);QTest.qWait(60)
+    assert button.property("hovered") and not board.property("importantInk") and board.property("hoverInk")
+    raster(board)
+    click(button);rim(button)
+    assert button.property("selected") and board.property("importantInk")
+    raster(board);halo_pixels(find("settingsControlArtwork",button),board)
+    button.setProperty("selected",False);QTest.mouseMove(window,QPointF(510,112).toPoint());QTest.qWait(70)
+    assert not board.property("importantInk") and not board.property("hoverInk")
+    raster(board)
     if name in ["settingsCaption","settingsMode"]:
         assert label.property("color").name().lower()=="#dcf3fa"
 assert window.property("actions")==2 and window.property("modes")==2
@@ -135,22 +164,56 @@ raster(board)
 p=board.mapToScene(QPointF(board.width()/2,board.height()/2)).toPoint()
 QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,p);QTest.qWait(70)
 assert window.property("cherrySettingsSelection")==0
+# A selected row is not an open contextual Settings gear. Its actual owner
+# alone changes the optical palette, even though the row retains selection.
+context=find("contextualGear"); board=find("settingsBoardArtwork",context)
+assert context.property("selected") and not board.property("importantInk")
+raster(board);click(context);assert window.property("contextualGearOpen") and board.property("importantInk");raster(board)
+click(context);assert not window.property("contextualGearOpen") and not board.property("importantInk")
+QTest.mouseMove(window,QPointF(510,112).toPoint());QTest.qWait(70);raster(board)
 # Clock tab and separate dock face consume the very same sample. Actual
 # rotation objects verify exact angle updates without an extra clock.
 clock=find("clockMode");peer=find("clockPeer");art=find("importantClockArtwork",clock)
 assert find("modeButtonRenderedLabel",clock).property("color").name().lower()=="#dcf3fa"
 rim(clock)
 clockglow=find("importantClockHash",clock);assert clockglow.property("sourceAttached")
-halo_pixels(art,clockglow.property("safeSource"))
+face=clockglow.property("safeSource")
+assert face.property("weighted") and not face.property("open")
+assert art.width()>clock.property("settingsArtworkSize")
+peer.setWidth(art.width());peer.setHeight(art.height());QTest.qWait(80)
+def alpha_mass(item):
+    grab=item.grabToImage();QTest.qWait(90);im=grab.image()
+    return sum(im.pixelColor(x,y).alpha() for x in range(im.width()) for y in range(im.height()))
+assert alpha_mass(face)>alpha_mass(peer)*1.22
+def clock_pixels(active,hover=False):
+    assert face.property("open")==active
+    assert face.property("hovered")==(hover and not active)
+    grab=face.grabToImage();QTest.qWait(90);im=grab.image()
+    colors=[im.pixelColor(x,y) for x in range(im.width()) for y in range(im.height()) if im.pixelColor(x,y).alpha()>60]
+    assert colors
+    pink=[c for c in colors if c.red()>c.green()*1.15 and c.blue()>c.green()*1.15]
+    cyan=[c for c in colors if c.green()>c.red()*1.2 and c.blue()>c.red()*1.2]
+    white=[c for c in colors if min(c.red(),c.green(),c.blue())>180]
+    if active: assert len(pink)>len(colors)*.9 and not cyan and not white
+    elif hover: assert not cyan and not white and all(c.red()>c.green()*1.2 and c.green()>c.blue()*1.5 for c in colors)
+    else: assert cyan and white and len(pink)<len(colors)*.3
+clock_pixels(False)
+pos=clock.mapToScene(QPointF(clock.width()/2,clock.height()/2)).toPoint()
+QTest.mouseMove(window,pos);QTest.qWait(60)
+assert clock.property("hovered")
+clock_pixels(False,True)
 def hands(obj):
     return [obj.findChild(QObject,name).property("angle") for name in ["hourHandRotation","minuteHandRotation","secondHandRotation"]]
 for second in [0,17,49]:
     window.setProperty("sampleSeconds",second);QTest.qWait(95)
     assert hands(art)==hands(peer), (hands(art),hands(peer))
     assert abs(hands(art)[2]-second*6)<.001
-grab=art.grabToImage();QTest.qWait(90);im=grab.image()
-assert not im.isNull() and any(im.pixelColor(x,y).red()>im.pixelColor(x,y).green()*1.3 and im.pixelColor(x,y).blue()>im.pixelColor(x,y).green()*1.3 for x in range(im.width()) for y in range(im.height()))
+clock_pixels(False,True)
 click(clock);assert window.property("clockActions")==1;rim(clock)
+clock_pixels(True);halo_pixels(art,face)
+click(clock);assert window.property("clockActions")==2
+clock_pixels(False,True)
+QTest.mouseMove(window,QPointF(510,112).toPoint());QTest.qWait(70);clock_pixels(False)
 assert find("modeButtonRenderedLabel",clock).property("color").name().lower()=="#dcf3fa"
 # Actual owner route: existing adjusted clock sample drives both Clock mode
 # and large header, and shell passes the same native angles to CPU++.
@@ -158,4 +221,4 @@ owner=(path.parents[1]/"widgets/TimeW.qml").read_text()
 assert 'clockAngles: timew.sharedAnalogAngles' in owner and 'readonly property var angles: timew.sharedAnalogAngles' in owner
 assert 'dockClock?.analogAngles' in owner
 assert 'dockClockAngles: clockDock.analogAngles' in (path.parents[1]/"shell.qml").read_text()
-print("SETTINGS_BOARD_NATIVE_PASS approved 16/24/25/32/36/37/48px optical masters, resize, colors and transparency; ActionButton/ModeButton hit and actual Soul Settings rail; centered icon/combined caption and native magenta rim idle/hover/selected, disabled click refusal; white captions, magenta optical artwork, safe sampled hash and synchronized clock hands")
+print("SETTINGS_BOARD_NATIVE_PASS approved 16/24/25/32/36/37/48px optical masters, resize, colors and transparency; ActionButton/ModeButton hit and actual Soul Settings rail; centered icon/combined caption and native magenta rim idle/hover/selected, disabled click refusal; white captions, original idle / orange hover / selected magenta optical artwork, safe sampled hash and synchronized heavier/larger clock hands")

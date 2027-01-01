@@ -11,9 +11,10 @@ Image {
     // Catalogue / original specimens retain approved mixed ink. Important
     // controls use identical geometry with a magenta relief palette.
     property bool importantInk: false
+    property bool hoverInk: false
     source: Qt.resolvedUrl("../assets/icons/settings-board"
         +(opticalMaster==="compact"?"-compact":opticalMaster==="weighted"?"-weighted":"")
-        +(importantInk?"-magenta":"")+".svg")
+        +(importantInk?"-magenta":hoverInk?"-orange":"")+".svg")
     fillMode: Image.PreserveAspectFit
     asynchronous: false
     smooth: true

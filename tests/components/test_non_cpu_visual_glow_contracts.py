@@ -94,8 +94,10 @@ icon_region = (ROOT / "components/DockAnalogClockFace.qml").read_text()
 assert "angles: clockArea.analogAngles" in dock_mount
 assert "open: clockButton.open" in dock_mount
 for part in ("face", "hour", "minute", "second", "hub"):
-    assert f'source: face.open ? "../assets/time/clock-s14-{part}-open.svg"' in icon_region
-    assert f': "../assets/time/clock-s14-{part}.svg"' in icon_region
+    assert f'source: face.layerSource("{part}")' in icon_region
+    assert 'property bool weighted: false' in icon_region
+    assert 'Qt.resolvedUrl("../assets/time/clock-s14-"+part' in icon_region
+    assert '(weighted?"-weighted":"")+(open?"-open":weighted&&hovered?"-hover":"")+".svg"' in icon_region
     normal = (ROOT / f"assets/time/clock-s14-{part}.svg").read_text()
     opened = (ROOT / f"assets/time/clock-s14-{part}-open.svg").read_text()
     for original_color in ("#ffffff", "#22d3ee", "#ef53c8", "#ff9e25"):

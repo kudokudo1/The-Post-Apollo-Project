@@ -61,10 +61,11 @@ Item{
             onActivated:index=>{root.closeConfirmation();root.sets.selectSet(root.sets.choices[index].id);choice.currentIndex=Math.max(0,root.sets.choices.findIndex(v=>v.id===root.sets.selectedId));}
         }
         BlankAction{
+            id:setsGear
             objectName:"soulPane4TopButton_1"
             width:root.actionCell;height:root.actionCell;visible:width>=6
             label:"";showLabel:false;contentGlowEnabled:false;selected:root.gearOpen;settingsFace:true
-            SettingsControlArtwork{anchors.centerIn:parent;width:Math.max(1,Math.min(parent.width,parent.height)-4);height:width}
+            SettingsControlArtwork{activeInk:root.gearOpen;hoverInk:setsGear.hovered;anchors.centerIn:parent;width:Math.max(1,Math.min(parent.width,parent.height)-4);height:width}
             Accessible.name:"Manage Color Sets"
             Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:500;Controls.ToolTip.text:"Manage Color Sets"
             onLeftClicked:{root.gearOpen=!root.gearOpen;root.closeConfirmation();}

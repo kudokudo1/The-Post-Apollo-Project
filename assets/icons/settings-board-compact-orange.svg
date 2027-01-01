@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 3 110 110" width="120" height="120">
+  <title>Post Apollo Settings — Board Relief</title>
+  <desc>Transparent outlined board with copper traces, separate processor and star, small capacitor and edge contacts.</desc>
+  <defs>
+    <g id="pad">
+      <circle r="2.85" fill="none" stroke="#ED981A" stroke-width="2.3"/>
+      <circle r=".9" fill="#FFCF83"/>
+    </g>
+  </defs>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Extruded board edge: a matched offset chamfer, not a floating rounded stroke. -->
+    <path d="M12.600 8.600L100.704 8.011L109.800 17.115L109.800 99.006L100.638 107.550L21.420 107.550L11.964 97.410Z M12.600 8.600L98.580 8.600L107.400 17.420L107.400 96.580L98.580 105.400L21.420 105.400L12.600 96.580Z" fill="#C47528" fill-rule="evenodd"/>
+    <!-- Same magenta material with a restrained dark shade on the right-facing relief. -->
+    <path d="M107.400 17.420L109.800 17.115L109.800 99.006L107.400 96.580Z" fill="#120F1A" opacity=".15"/>
+    <!-- Edge fingers emerge from underneath the raised white notch. -->
+    <path d="M47.5 99.1V104.75M57.5 99.1V104.75M67.5 99.1V104.75M77.5 99.1V104.75" stroke="#F4AC45" stroke-width="3" stroke-linecap="round"/>
+    <path d="M14 10H98L106 18V96L98 104H84V101Q84 99 82 99H44Q42 99 42 101V104H22L14 96Z" stroke="#FFCF83" stroke-width="4.2" stroke-linejoin="miter"/>
+    <!-- Matched organic parallel fan-outs share curvature, never overlap. -->
+    <g stroke="#CA7F1E" stroke-width="3.1">
+      <path d="M25 20.5V22C25 25 28 27.7 32.5 30C37.2 32.4 42 34.2 42 37" stroke-width="3.1"/>
+      <path d="M35.5 20.5V22C35.5 25 38.5 27.7 43 30C47.7 32.4 52.5 34.2 52.5 37" stroke-width="3.1"/>
+      <path d="M46 20.5V22C46 25 49 27.7 53.5 30C58.2 32.4 63 34.2 63 37" stroke-width="3.1"/>
+      <!-- Two-terminal packaged resistor, with straight connections on both sides. -->
+      <path d="M25.15 53H33"/>
+      <path d="M22.5 44H27Q30 44 33 46"/>
+      <path d="M22.5 79H24Q27 79 27 76V69Q27 66 30 66H33"/>
+      <!-- Right-side grouped signals, diverging to separate owners. -->
+      <path d="M72 46H79Q83 46 83 39V34"/>
+      <path d="M72 53H83C90 53 91 48 97.5 48"/>
+      <path d="M72 66H83C90 66 91 70 97.5 70"/>
+      <!-- Bottom fanout: matched runs bend naturally and terminate at distinct pads. -->
+      <path d="M42 73V80Q42 83 38 85L31.95 89.44"/>
+      <path d="M56 73V82Q56 85 56 88.5"/>
+      <path d="M63 73V77Q63 81.5 69 81.5H79.8"/>
+      <path d="M88.2 81.5Q94 81.5 94 88V90.5"/>
+    </g>
+    <!-- Square processor, not the board itself. Open die face. -->
+    <g stroke="#FFCF83" stroke-width="3">
+      <path d="M42 37V40M52.5 37V40M63 37V40 M42 70V73M56 70V73M63 70V73"/>
+      <path d="M33 46H37M33 53H37M33 66H37 M68 46H72M68 53H72M68 66H72"/>
+    </g>
+    <rect x="37" y="40" width="31" height="30" rx="2.8" stroke="#C47528" stroke-width="4.8"/>
+    <path d="M42 42.7C42.45 44.2 42.8 44.55 44.3 45C42.8 45.45 42.45 45.8 42 47.3C41.55 45.8 41.2 45.45 39.7 45C41.2 44.55 41.55 44.2 42 42.7Z" fill="#FFCF83" transform="translate(.5 .5)"/>
+    <!-- Small populated metal-can component, separate from the adjacent traces. -->
+    <circle cx="26.05" cy="36.05" r="3.2" fill="#A96C25"/>
+    <circle cx="25.5" cy="35.5" r="3.2" fill="#FFCF83" stroke="#A96C25" stroke-width=".48"/>
+    <!-- Separate closed four-point star: amber halo, white physical outline. -->
+    <path d="M83 20C84.4 24.5 85.5 25.6 90 27C85.5 28.4 84.4 29.5 83 34C81.6 29.5 80.5 28.4 76 27C80.5 25.6 81.6 24.5 83 20Z" stroke="#FFCF83" stroke-width="3"/>
+    <path d="M82.9 24.7L85.4 27L82.9 29.3L80.6 27Z" fill="#F4AC45"/>
+    <!-- Top-down capacitor: offset silhouette and a lower crescent imply depth. -->
+    <path d="M89.60 81.60A5.05 5.05 0 1 0 79.50 81.60A5.05 5.05 0 1 0 89.60 81.60Z M87.15 80.50A3.15 3.15 0 1 0 80.85 80.50A3.15 3.15 0 1 0 87.15 80.50Z" fill="#A96C25" fill-rule="evenodd"/>
+    <circle cx="84" cy="80.5" r="5.05" stroke="#A96C25" stroke-width=".48"/>
+    <circle cx="84" cy="80.5" r="4.1" stroke="#FFCF83" stroke-width="2.5"/>
+    <path d="M84 79.15v2.7M82.65 80.5h2.7" stroke="#F4AC45" stroke-width="1"/>
+    <!-- All pads are separate with cyan ring, white center. -->
+    <use href="#pad" x="25" y="18"/><use href="#pad" x="35.5" y="18"/><use href="#pad" x="46" y="18"/>
+    <use href="#pad" x="20" y="44"/><use href="#pad" x="20" y="79"/>
+    <use href="#pad" x="100" y="48"/><use href="#pad" x="100" y="70"/>
+    <use href="#pad" x="30" y="91"/><use href="#pad" x="56" y="91"/><use href="#pad" x="94" y="93"/>
+    <!-- Resistor mounted over the second left pad. -->
+    <rect x="17" y="50" width="8" height="6" rx="1" fill="none" stroke="#ED981A" stroke-width="2.0"/>
+    <path d="M19 51V55M23 51V55" stroke="#CA7F1E" stroke-width="1.5"/>
+  </g>
+</svg>

@@ -113,6 +113,8 @@ Rectangle {
     // Explicit semantic Settings routes may display the shared multi-ink art.
     // No label matching: unrelated controls and gear concepts are unchanged.
     property bool settingsArtwork: false
+    // Contextual gears may share a selected row without opening the menu.
+    property bool settingsInkActive: selected
     property bool clockArtwork: false
     property var clockAngles: null
     readonly property bool importantArtwork: settingsArtwork || clockArtwork
@@ -120,6 +122,10 @@ Rectangle {
         && Number.isFinite(clockAngles.hour)&&Number.isFinite(clockAngles.minute)&&Number.isFinite(clockAngles.second)
     property real settingsArtworkSize: Math.max(1, Math.min(width-4,
         labelText.length ? height-labelFontSize-6 : height-4, 30))
+    // Clock has a wider/heavier optical master, fitted inside the same
+    // content area; no independent time source or changed hand pivot.
+    property real clockArtworkSize: Math.max(1, Math.min(width-4,
+        labelText.length && !horizontalContent ? height-labelFontSize-contentSpacing-4 : height-4, 40))
     property string iconText: "✦"
     property string labelText: "MODE"
     readonly property Item documentLabelItem: defaultLabel
@@ -246,14 +252,14 @@ Rectangle {
                     visible: active
                     width: modeButton.settingsArtworkSize
                     height: width
-                    sourceComponent: SettingsControlArtwork {}
+                    sourceComponent: SettingsControlArtwork { activeInk: modeButton.settingsInkActive; hoverInk: modeButton.hovered }
                 }
                 Loader {
                     active: modeButton.liveClockArtwork && !modeButton.customArtwork
                     visible: active
-                    width: modeButton.settingsArtworkSize
+                    width: modeButton.clockArtworkSize
                     height: width
-                    sourceComponent: ImportantClockArtwork { angles: modeButton.clockAngles }
+                    sourceComponent: ImportantClockArtwork { angles: modeButton.clockAngles; activeInk: modeButton.selected; hoverInk: modeButton.hovered }
                 }
                 QuietText {
                     id: defaultLabel

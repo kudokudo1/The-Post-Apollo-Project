@@ -112,7 +112,7 @@ Column {
                     height: width
                     active: treeRow.settingsArtwork
                     visible: active
-                    sourceComponent: SettingsControlArtwork {}
+                    sourceComponent: SettingsControlArtwork { activeInk: treeRow.open; hoverInk: treeRow.hovered }
                 }
                 ForestGradientName {
                     id: treeName

@@ -205,7 +205,7 @@ Item {
             x: 3
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(18,button.height-4);height:width
-            sourceComponent: SettingsControlArtwork {}
+            sourceComponent: SettingsControlArtwork { hoverInk: mouse.containsMouse }
         }
         GohuText {
             anchors.centerIn: parent

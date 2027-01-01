@@ -6,6 +6,7 @@ on:
       - 'assets/icons/settings-board-compact.svg'
       - 'assets/icons/settings-board-weighted.svg'
       - 'assets/icons/settings-board*-magenta.svg'
+      - 'assets/icons/settings-board*-orange.svg'
       - 'assets/time/clock-s14-*.svg'
       - 'components/SettingsControlArtwork.qml'
       - 'components/ImportantClockArtwork.qml'

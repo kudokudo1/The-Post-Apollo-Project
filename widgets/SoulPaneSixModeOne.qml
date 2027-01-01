@@ -168,7 +168,7 @@ Item{
         hoverEnabled:true
         contentItem:Item{
             PrismTextGlow{labelItem:ink;strength:.3;solidColorEnabled:true;solidColor:ink.color}
-            Loader{active:menuAction.settingsArtwork;visible:active;anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter;width:Math.max(1,Math.min(18,parent.height-4));height:width;sourceComponent:SettingsControlArtwork{}}
+            Loader{active:menuAction.settingsArtwork;visible:active;anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter;width:Math.max(1,Math.min(18,parent.height-4));height:width;sourceComponent:SettingsControlArtwork{hoverInk:menuAction.highlighted}}
             GohuText{id:ink;anchors.fill:parent;anchors.leftMargin:menuAction.settingsArtwork?22:0;text:menuAction.text;color:menuAction.settingsArtwork?Colors.white:menuAction.down?Colors.black:menuAction.highlighted?Colors.yellow:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
         }
         background:Rectangle{
@@ -730,6 +730,7 @@ Item{
                             visible:width>0&&root.editingLayer!==folderEntry.folder.id
                             textOnly:true;bordered:true;borderThickness:1;settingsArtwork:true;labelText:"";labelFontSize:Math.min(12,width-2)
                             selected:folderEntry.chosen
+                            settingsInkActive:propertiesDialog.visible&&propertiesDialog.folderMode&&propertiesDialog.targetLayer===folderEntry.folder.id
                             idlePrimaryColor:Colors.yellow;selectedPrimaryColor:Colors.yellow
                             selectedFillColor:Qt.tint(Colors.black,Qt.alpha(folderEntry.rowOutline,.24))
                             perimeterGlowColor:selected?folderEntry.rowOutline:hoverPrimaryColor
@@ -863,6 +864,7 @@ Item{
                     z:7;visible:width>0&&root.editingLayer!==entry.modelData.id
                     textOnly:true;bordered:true;borderThickness:1;settingsArtwork:true;labelText:"";labelFontSize:Math.min(12,width-2)
                     selected:entry.chosen||layerEntry.mergeIncluded
+                    settingsInkActive:propertiesDialog.visible&&!propertiesDialog.folderMode&&propertiesDialog.targetLayer===entry.modelData.id
                     idlePrimaryColor:Colors.yellow;selectedPrimaryColor:Colors.yellow
                     selectedFillColor:Qt.tint(Colors.black,Qt.alpha(entry.rowOutline,.24))
                     perimeterGlowColor:selected?entry.rowOutline:hoverPrimaryColor

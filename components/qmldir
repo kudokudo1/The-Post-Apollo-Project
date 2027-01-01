@@ -149,6 +149,7 @@ MediaCassetteFixedSurround 1.0 MediaCassetteFixedSurround.qml
 MediaCassetteBay 1.0 MediaCassetteBay.qml
 
 MediaFormatIcon 1.0 MediaFormatIcon.qml
+PassiveFileCarrierFace 1.0 PassiveFileCarrierFace.qml
 MediaFormatGalleryPrint 1.0 MediaFormatGalleryPrint.qml
 LocalFileMediaArtwork 1.0 LocalFileMediaArtwork.qml
 MediaDiscUndersideLip 1.0 MediaDiscUndersideLip.qml

@@ -125,11 +125,20 @@ Window {
         assert not get("shelfEntryExternalName_0")
         assert get("mediaGalleryFilenameInk").property("text")=="Alpha.mp3"
         assert get("mediaGalleryMetadataInk").property("text")=="MP3 / 1.2 MB"
-        assert get("shelfEntryExternalName_1") and get("shelfGridFolderTotal_1").property("text")=="X//X"
+        assert not any(get("shelfEntryExternalName_"+str(i)) for i in range(3))
+        assert not get("shelfGridFolderTotal_1")
+        assert get("cassetteGalleryFilenameInk").property("text")=="Album"
+        assert get("passiveCarrierFilenameInk").property("text")=="Report.txt"
+        for i in range(3):
+            tile=get("shelfFile_"+str(i))
+            assert tile.property("activeBorderWidth")==0
+            assert tile.property("fillColor").alpha()==0
+        if os.environ.get("CREDENZA_GALLERY_SCREENSHOT"):
+            w.grabWindow().save(os.environ["CREDENZA_GALLERY_SCREENSHOT"])
         meter=layout.findChild(QObject,"credenzaFolderMeter")
         w.seedFolderReceipt()
         QTest.qWait(100)
-        assert get("shelfGridFolderTotal_1").property("text")=="4.00 KiB", (get("shelfGridFolderTotal_1").property("text"),meter.property("results"),w.measuredKey(),w.currentFolderSize())
+        assert not get("shelfGridFolderTotal_1") and w.currentFolderSize()=="4.00 KiB"
         click("shelfFile_1");assert layout.property("selectedPath")=="/fixture/Album"
         click("shelfViewList")
         assert layout.property("viewMode")==0 and get("shelfRowFolderTotal_1").property("text")=="4.00 KiB"
@@ -137,6 +146,9 @@ Window {
         click("shelfViewGallery");w.setWidth(950);w.setHeight(700);QTest.qWait(200)
         assert layout.property("viewMode")==2 and get("shelfEntryCarrier_0").property("galleryPrintReady")
         assert layout.property("selectedPath")=="/fixture/Album"
+        assert not any(get("shelfEntryExternalName_"+str(i)) for i in range(3))
+        if os.environ.get("CREDENZA_GALLERY_SCREENSHOT"):
+            w.grabWindow().save(os.environ["CREDENZA_GALLERY_SCREENSHOT"]+".wide.png")
         prefs.sync()
         print("CREDENZA_GALLERY_VIEW_NATIVE_PASS // actual pointer list/grid/printed gallery, same selected file/folder, measured caption, compact/wide")
     w.close()

@@ -9,6 +9,9 @@ on:
       - 'components/LocalFileMediaArtwork.qml'
       - 'tests/components/test_media_gallery_print_qt.py'
       - 'tests/media/test_credenza_gallery_view_qt.py'
+      - 'components/PassiveFileCarrierFace.qml'
+      - 'components/MediaCassetteIcon.qml'
+      - 'widgets/MediaDeckEjectedTakeDisc.qml'
       - '.github/workflows/credenza-printed-gallery-native.yml'
 permissions:
   contents: read

@@ -2623,7 +2623,7 @@ Rectangle {
         border.color: Colors.cyan
         z: 6
 
-        Text {
+        GohuGlyphText {
             id: phoneSearchIcon
             anchors.left: parent.left
             anchors.leftMargin: 8

@@ -21,7 +21,7 @@ ActionButton {
         width: 30
         height: 26
 
-        Text {
+        GohuGlyphText {
             id: diagnosticsMedicalSymbol
             anchors.centerIn: parent
             text: "⚕"
@@ -30,7 +30,7 @@ ActionButton {
             font.pixelSize: 21
         }
 
-        Text {
+        GohuGlyphText {
             id: diagnosticsLeftStar
             text: "˖"
             textFormat: Text.PlainText
@@ -42,7 +42,7 @@ ActionButton {
             anchors.verticalCenter: diagnosticsMedicalSymbol.verticalCenter
         }
 
-        Text {
+        GohuGlyphText {
             id: diagnosticsUpperStar
             text: "✦"
             textFormat: Text.PlainText
@@ -53,7 +53,7 @@ ActionButton {
             anchors.top: diagnosticsMedicalSymbol.top
         }
 
-        Text {
+        GohuGlyphText {
             id: diagnosticsRightStar
             text: "⭑"
             textFormat: Text.PlainText

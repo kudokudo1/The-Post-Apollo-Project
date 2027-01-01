@@ -212,7 +212,7 @@ DockButton {
 
                     // Preserve the original 42px condition glyph contract
                     // for unknown or warning states; it stays centered.
-                    Text {
+                    GohuGlyphText {
                         id: weatherCondition
                         anchors.centerIn: parent
                         text: weatherDock.weatherState.icon

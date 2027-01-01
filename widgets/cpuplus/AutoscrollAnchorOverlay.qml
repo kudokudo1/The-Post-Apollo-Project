@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "../../components"
 
 // Windows-style middle-click anchor indicator.
 // NOT connected to live input; requires compositor-trusted output and
@@ -51,7 +52,7 @@ PanelWindow {
         border.color: "#22d3ee"
         visible: overlay.safeToShow
 
-        Text {
+        GohuGlyphText {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
             anchors.topMargin: 1
@@ -59,7 +60,7 @@ PanelWindow {
             color: "#22d3ee"
             font.pixelSize: 14
         }
-        Text {
+        GohuGlyphText {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 1

@@ -273,7 +273,7 @@ Flickable {
                     x: attachmentCard.row.alignment==="right" ? 0 : parent.width-width
                     color: root.accentColor
                     border.color: root.backgroundColor
-                    Text { anchors.centerIn: parent; text: "↔"; color: root.backgroundColor }
+                    GohuGlyphText { anchors.centerIn: parent; text: "↔"; color: root.backgroundColor }
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.SizeHorCursor

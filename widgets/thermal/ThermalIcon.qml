@@ -91,11 +91,11 @@ Item {
                     width: thermalIconCore.implicitWidth
                     height: 24
 
-                    Text {
+                    GohuGlyphText {
                         id: thermalIconCore
                         anchors.verticalCenter: parent.verticalCenter
                         text: "🌡"
-                        font.family: "Noto Sans Symbols2"
+                        legacyGlyphFamily: "Noto Sans Symbols2"
                         font.pixelSize: 20
                         font.weight: Font.Bold
                         opacity: 1.0

@@ -62,8 +62,9 @@ with tempfile.TemporaryDirectory() as temp:
     def click(i):QTest.mouseClick(view,Qt.LeftButton,pos=point(i));QTest.qWait(70)
     for width in (280,400):
         view.resize(width,100);QTest.qWait(100)
-        for name in ("OPEN OWNER","OPEN ITEM"):
+        for name,action in (("Owner","OPEN OWNER"),("Item","OPEN ITEM")):
             b=label(name);a=art(b)
+            assert b.property("actionCaption")==action
             assert b.property("openArtworkEnabled") and a.isVisible() and a.property("horizontal")
             assert b.property("captionFits"),(name,width,b.width())
             grab=a.grabToImage();QTest.qWait(70);im=grab.image()

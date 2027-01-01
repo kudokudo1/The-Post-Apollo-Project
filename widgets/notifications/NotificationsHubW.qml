@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import "../../services/notifications/NotificationHistoryProjection.js" as HistoryProjection
 import "../../services/notifications/YouTubeNotificationMedia.js" as YouTubeMedia
 import "../../services/notifications/NotificationAttachmentPreview.js" as AttachmentPreview
@@ -4419,11 +4420,25 @@ PanelWindow {
 
                                 MiniButton {
                                     id: bringHereButton
+                                    objectName: "notificationBringHere"
                                     width: 30
                                     height: 24
-                                    label: "⇲"
-                                    labelPixelSize: 15
+                                    label: ""
                                     active: false
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: "Bring app here"
+                                    Accessible.onPressAction: if (enabled) triggered()
+                                    Controls.ToolTip.visible: hovered && visible
+                                    Controls.ToolTip.text: "Bring app here"
+                                    Controls.ToolTip.delay: 500
+                                    OpenControlArtwork {
+                                        anchors.centerIn: parent
+                                        width: Math.max(0, Math.min(parent.width,parent.height)-4)
+                                        height: width
+                                        horizontal: false
+                                        illuminate: bringHereButton.enabled && !bringHereButton.hovered
+                                            && !bringHereButton.pressed && !bringHereButton.active
+                                    }
                                     onTriggered: {
                                         if (!NotificationsService.requestSocialDestination(notificationEntry.notificationId))
                                             root.bringAppHere(notificationEntry.sourceId, notificationEntry.source);

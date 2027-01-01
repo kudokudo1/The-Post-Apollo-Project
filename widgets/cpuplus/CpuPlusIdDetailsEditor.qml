@@ -175,7 +175,7 @@ Item {
                 width: (parent.width - (parent.columns - 1) * parent.columnSpacing) / parent.columns
                 height: 34
                 actionCaption: "SAVE NAME"
-                compactIconOnly: width <= height * 1.1
+                compactIconOnly: true
                 available: detailsEditor.canRename
                              && detailsEditor.pendingRenameId === ""
                              && nameField.text.trim().length > 0
@@ -274,7 +274,7 @@ Item {
                 width: (parent.width - (parent.columns - 1) * parent.columnSpacing) / parent.columns
                 height: 34
                 actionCaption: "SAVE CONTACT"
-                compactIconOnly: width <= height * 1.1
+                compactIconOnly: true
                 available: detailsEditor.canSaveContact
                              && detailsEditor.pendingContactId === ""
                 onSaveRequested: detailsEditor.saveContact()

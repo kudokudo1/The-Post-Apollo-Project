@@ -98,7 +98,8 @@ test("U7b shell, CPU++ and Weather owner form an allowlisted exact-item chain",(
     const weather=read("widgets/weather/WeatherStationW.qml");
     assert.match(pane,/import ".+FavoritesExactNavigationPolicy.js" as ExactNavigation/);
     assert.match(pane,/exactNavigationRequested\(target\.owner,target\.route\)/);
-    assert.match(pane,/label: pane\.selectedResource && pane\.selectedResource\.readOnly[\s\S]*?"OPEN ITEM"/);
+    assert.match(pane,/label: pane\.selectedResource && pane\.selectedResource\.readOnly[\s\S]*?"Item" : "NO ACTION"/);
+    assert.match(pane,/actionCaption: label === "Item" \? "OPEN ITEM" : label/);
     assert.match(pane,/if\(pane\.selectedResource\.readOnly\)/);
     assert.match(pane,/id: openItem/);
     assert.match(pane,/property alias exactNavigationControl: openItem/);

@@ -791,7 +791,7 @@ ShellRoot {
                 console.log("U6C_PASS // INLINE_RENAME_UPDATES_INDEX_NO_OWNER_WRITES");
                 const ownerButton=detail.ownerNavigationControl;
                 if(!ownerButton || !ownerButton.available
-                        || ownerButton.label!=="OPEN OWNER"
+                        || ownerButton.label!=="Owner" || ownerButton.actionCaption!=="OPEN OWNER"
                         || !detail.ownerNavigation.ok
                         || detail.ownerNavigation.owner!=="weather"
                         || detail.ownerNavigation.view!=="home") {
@@ -805,7 +805,7 @@ ShellRoot {
             } else if(root.testStage===8) {
                 const itemButton=detail.exactNavigationControl;
                 if(!itemButton || !itemButton.available
-                        || itemButton.label!=="OPEN ITEM"
+                        || itemButton.label!=="Item" || itemButton.actionCaption!=="OPEN ITEM"
                         || !detail.exactNavigation.ok
                         || detail.exactNavigation.owner!=="weather"
                         || detail.exactNavigation.route!=="home/auto") {
@@ -824,7 +824,7 @@ ShellRoot {
                         || !detail.appSelection.ok
                         || detail.appSelection.desktopId!=="org.example.Demo.desktop"
                         || !appButton || !appButton.available
-                        || appButton.label!=="OPEN ITEM") {
+                        || appButton.label!=="Item" || appButton.actionCaption!=="OPEN ITEM") {
                     root.fail("U7C_APP_BUTTON_NOT_READY");return;
                 }
                 const pt=appButton.mapToItem(win.contentItem,
@@ -850,7 +850,7 @@ ShellRoot {
                         || !detail.systemSelection.ok
                         || detail.systemSelection.metric!=="cpu"
                         || !metricButton || !metricButton.available
-                        || metricButton.label!=="OPEN ITEM") {
+                        || metricButton.label!=="Item" || metricButton.actionCaption!=="OPEN ITEM") {
                     root.fail("U7D_SYSTEM_BUTTON_NOT_READY");return;
                 }
                 const pt=metricButton.mapToItem(win.contentItem,
@@ -875,7 +875,7 @@ ShellRoot {
                         || root.selection.category!=="CPU++"
                         || !root.selection.readOnly
                         || !target.ok || !button || !button.available
-                        || button.label!=="OPEN ITEM"
+                        || button.label!=="Item" || button.actionCaption!=="OPEN ITEM"
                         || target.token.charAt(0)!==(isFan?"f":"t")) {
                     root.fail("U7E_THERMAL_BUTTON_NOT_READY");return;
                 }

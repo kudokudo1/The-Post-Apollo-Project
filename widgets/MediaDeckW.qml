@@ -5387,6 +5387,8 @@ PanelWindow {
                 || !Number.isSafeInteger(file.bytes) || file.bytes<0 || !port?.visible || port.screen!==screen
                 || shelfTopPacket || trashMediaPortOwner?.containsCarrierSpec(SourceReturn.fileSpec({shelfFile:file})))
                 return "SELECT AN EXACT FILE / CLEAR THE CREDENZA OR TRASH SLOT";
+        if(Photo.kind(file.name)&&(!desktopMedia.startupDone||desktopMedia.rows.some(row=>row.receipt?.kind==="photo"&&row.receipt.identity===file.identity&&row.receipt.path===file.path)))
+            return desktopMedia.startupDone?"PHOTO ALREADY SAVED ON DESKTOP":"WAIT FOR DESKTOP PHOTO INVENTORY";
         const ext=MediaFormats.extension(file.name);
         const format=MediaFormats.formatFor(file.name);
         const art=MediaFormats.artworkName(format) || (ext==="aea" ? "atrac1-apollo-minidisc" : "");
@@ -6419,32 +6421,42 @@ PanelWindow {
         function prepareDesktopResume(row,output,pointer,pose) {
             if (!deck.admitDesktopMediaPickup(output,pointer)) return null;
             const r=row.receipt,ref=r.uri,identity=r.identity,d=row.size;
-            const written=r.kind==="optical-written";
-            const kind=written ? "px9-data-cdr-written" : "take";
+            const written=r.kind==="optical-written",photo=r.kind==="photo";
+            const kind=photo?"shelf-file":written ? "px9-data-cdr-written" : "take";
+            const file=photo?row.photo:null;
+            if(photo&&(!file||!SourceReturn.matches({kind:"file",path:r.path,folder:r.folder,identity:r.identity},file)||!Photo.valid(file.photo,r.name)))
+                return {blocked:true,notice:"PHOTO SOURCE NOT READY / SAVED PLACEMENT KEPT"};
             const key=written ? OpticalCues.fileKey(kind,ref,identity) : "";
             if (written && !OpticalCues.restore(deck.opticalCueMemory,key,r.cues))
                 return {blocked:true,notice:"CUE STORAGE FULL / SAVED DISC KEPT"};
             if (windows.length>=limit || d>output.width || d>output.height
                     || liveLoose.concat(deck.px7SeatedDiscs,
                         [opticalTakePort.media,deck.opticalPassiveDisc,deck.opticalCartridgeDisc])
-                        .some(disc=>written ? disc?.kind===kind && disc.identity===identity && disc.ref===ref
+                        .some(disc=>photo ? disc?.kind==="shelf-file"&&disc.identity===identity&&disc.shelfFile?.path===r.path
+                            : written ? disc?.kind===kind && disc.identity===identity && disc.ref===ref
                             : matches(disc,"take",ref,identity))) return {blocked:true};
             const surface=px7LooseDiscSurface.createObject(ejectedTakeDisc);
             if (!surface) return {blocked:true};
             windows=windows.concat([surface]);
-            const receipt=written ? Object.freeze({kind,ref,identity,diameter:d,name:r.name,caption:r.name,number:0,
+            const receipt=photo?Object.freeze({kind,name:file.name,caption:file.name,extension:file.extension,fileSizeBytes:file.bytes,
+                shelfFile:Object.freeze(file),identity,diameter:d,artwork:""}):written ? Object.freeze({kind,ref,identity,diameter:d,name:r.name,caption:r.name,number:0,
                 writtenReceipt:Object.freeze(Object.assign({},r.written,{blank:Object.freeze(r.written.blank)})),
                 artwork:Qt.resolvedUrl("../assets/media/data-cdr-blank.svg")})
                 : Object.freeze({kind:"take",ref,identity,diameter:d,
                     number:deck.px7TopMenu?.discNumber(ref) ?? 0,
                     caption:deck.px7TopMenu?.caption(ref) || sideRecorderCapture.replayOwner?.takeCaption(ref) || "Saved take",
                     artwork:Qt.resolvedUrl("../assets/media/wav-apollo-disc.svg")});
-            const position=Qt.point(Math.max(0,Math.min(output.width-d,pose.x)),
-                Math.max(0,Math.min(output.height-d,pose.y)));
+            const photoFace=photo?Photo.rotatedBounds(Photo.geometry(d,d,Photo.kind(r.name),file.photo),d,d,r.angle):null;
+            const left=photoFace?Math.max(0,-photoFace.x):0,top=photoFace?Math.max(0,-photoFace.y):0;
+            const right=photoFace?Math.min(output.width-d,output.width-photoFace.x-photoFace.width):output.width-d;
+            const bottom=photoFace?Math.min(output.height-d,output.height-photoFace.y-photoFace.height):output.height-d;
+            if(left>right||top>bottom){clearWindow(surface);return {blocked:true};}
+            const position=Qt.point(Math.max(left,Math.min(right,pose.x)),Math.max(top,Math.min(bottom,pose.y)));
             const outputProof=Object.freeze({name:output.name,width:output.width,height:output.height});
             return {media:receipt,finish:confirmed=>{
                 if (confirmed) {
                     if (written) deck.opticalCueMemory=OpticalCues.restore(deck.opticalCueMemory,key,r.cues);
+                    if(photo)DiscWheel.turnMounted(receipt,r.angle);
                     surface.resumeDesktopTake(receipt,position,outputProof);
                 } else clearWindow(surface);
             }};
@@ -6715,7 +6727,7 @@ PanelWindow {
             id: portable
             output: deck.screen
             workingMode:deck.mediaWorkOn(disc ? parkedOutput : output)
-            readonly property string desktopSaveKind: disc?.kind==="px9-data-cdr-written" ? "optical-written" : "take"
+            readonly property string desktopSaveKind: disc?.kind==="shelf-file"&&Photo.kind(disc.name) ? "photo" : disc?.kind==="px9-data-cdr-written" ? "optical-written" : "take"
             desktopSaveEnabled:desktopMedia.canSave(desktopSaveKind,portable,disc)
             onDesktopSaveRequested: exact=>desktopMedia.request(desktopSaveKind,portable,exact)
             onSourceReturnRequested: exact=>deck.requestLooseSourceReturn(portable,exact,false)
@@ -6763,7 +6775,7 @@ PanelWindow {
         workingMode:deck.mediaWorkOn(disc ? parkedOutput : output)
         objectName: "mediaDeckEjectedOpticalDisc"
         output: deck.screen
-        readonly property string desktopSaveKind: disc?.kind==="px9-data-cdr-written" ? "optical-written" : "take"
+        readonly property string desktopSaveKind: disc?.kind==="shelf-file"&&Photo.kind(disc.name) ? "photo" : disc?.kind==="px9-data-cdr-written" ? "optical-written" : "take"
         desktopSaveEnabled:desktopMedia.canSave(desktopSaveKind,ejectedOpticalDisc,disc)
         onDesktopSaveRequested: exact=>desktopMedia.request(desktopSaveKind,ejectedOpticalDisc,exact)
         onSourceReturnRequested: exact=>deck.requestLooseSourceReturn(ejectedOpticalDisc,exact,false)

@@ -20,6 +20,14 @@ Scope {
         if (receipt?.kind!=="optical-written") return 0;
         return request.start({action:"save",receipt,pose:request.poseFor(pose),size:diameter,savedId});
     }
+    function savePhoto(receipt,pose,diameter,savedId=null){
+        if(receipt?.kind!=="photo")return 0;
+        return request.start({action:"save",receipt,pose:request.poseFor(pose),size:diameter,savedId});
+    }
+    function photoPreview(row){
+        if(row?.receipt?.kind!=="photo")return 0;
+        return request.start({action:"photo-preview",id:row.id,receipt:row.receipt,pose:request.poseFor(row.pose),size:row.size});
+    }
     function saveCassette(folder, identity, pose, scale, savedId = null) {
         return request.start({action:"save", receipt:{kind:"cassette", folder, identity},
             pose:request.poseFor(pose), size:scale, savedId});
@@ -33,7 +41,7 @@ Scope {
     function forgetTake(row) { return forgetPlacement(row,"take"); }
     function forgetCassette(row) { return forgetPlacement(row,"cassette"); }
     function forgetPlacement(row,kind) {
-        if (!row || !["take","cassette","optical-written"].includes(kind) || row.receipt?.kind!==kind) return 0;
+        if (!row || !["take","cassette","optical-written","photo"].includes(kind) || row.receipt?.kind!==kind) return 0;
         return request.start({action:"forget", id:row.id, receipt:row.receipt,
             pose:request.poseFor(row.pose), size:row.size});
     }
@@ -91,7 +99,7 @@ Scope {
             try {
                 const doc = JSON.parse(response.text);
                 const expected = {"prove-cassette":["verified","source-unavailable"],
-                    save:["saved"], restore:["restored"], forget:["forgotten"]};
+                    save:["saved"], restore:["restored"], forget:["forgotten"],"photo-preview":["photo-ready"]};
                 if (code === 0 && expected[request.pending?.action]?.includes(doc?.state))
                     result = doc;
             } catch (_) {}

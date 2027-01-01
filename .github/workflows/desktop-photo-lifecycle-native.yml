@@ -1,0 +1,30 @@
+name: Physical desktop photo receipt and lifecycle
+on:
+  pull_request:
+    paths:
+      - 'widgets/MediaDeckW.qml'
+      - 'widgets/MediaDeckDesktopMedia*.qml'
+      - 'widgets/MediaDeckDesktopMediaGeometry.js'
+      - 'widgets/MediaDeckDesktopSavePolicy.js'
+      - 'widgets/MediaDeckPhotoLook.qml'
+      - 'components/PhysicalPhotoPrint*'
+      - 'scripts/media/desktop_media_store.py'
+      - 'scripts/media/desktop_media_bridge.py'
+      - 'scripts/media/credenza_disc_source.py'
+      - 'tests/media/test_desktop_photo*'
+      - '.github/workflows/desktop-photo-lifecycle-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1
+      - run: python -m pip install PySide6==6.10.1 Pillow==13.0.0
+      - run: python -B tests/media/test_desktop_photo_store.py
+      - run: QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python -B tests/media/test_desktop_photo_native_qt.py

@@ -3,6 +3,8 @@ import QtQml.Models
 import Quickshell
 import "MediaDeckDesktopSavePolicy.js" as Saves
 import "MediaDeckPortableMediaPolicy.js" as PortableWork
+import "../components/PhysicalPhotoPrintPolicy.js" as Photo
+import "MediaDeckDesktopMediaGeometry.js" as Geometry
 
 // Sole session coordinator for explicit Save + restoring committed records.
 // The service verifies and writes exact metadata; the scene never does.
@@ -29,13 +31,14 @@ Scope {
     property var looseTape: null
     property var looseSources: []
     property var opticalCueSlotsFor:null
-    function discKind(kind) {return kind==="take" || kind==="optical-written";}
+    function discKind(kind) {return kind==="take" || kind==="optical-written" || kind==="photo";}
     function exactOffer(kind,source,media) {
         const cues=kind==="optical-written" && typeof opticalCueSlotsFor==="function" ? opticalCueSlotsFor(media) : null;
-        return Saves.offer(kind,media,discKind(kind) ? source.parkedRect : source.pose,source.parkedOutput,cues);
+        return Saves.offer(kind,media,discKind(kind) ? source.parkedRect : source.pose,source.parkedOutput,cues,kind==="photo"?(source.looseFaceAngle??0):0);
     }
     function saveReceipt(receipt,pose,size,id=null) {
         if(receipt.kind==="optical-written")return store.saveOpticalWritten(receipt,pose,size,id);
+        if(receipt.kind==="photo")return store.savePhoto(receipt,pose,size,id);
         if(receipt.kind==="take")return store.saveTake(receipt.uri,receipt.identity,pose,size,id);
         return store.saveCassette(receipt.folder,receipt.identity,pose,size,id);
     }
@@ -45,11 +48,39 @@ Scope {
     property var durableMedia: new WeakMap()
     property bool autoScanQueued:false
     onLooseSourcesChanged: scheduleAutoPark()
-    onStartupDoneChanged: if (startupDone) scheduleAutoPark()
+    onStartupDoneChanged: if (startupDone) {scheduleAutoPark();schedulePhotoPreview();}
     onRestoreTicketChanged: if (!restoreTicket) scheduleAutoPark()
     onPendingChanged: if (!pending) scheduleAutoPark()
     onDropChanged: if (!drop) scheduleAutoPark()
     property var rows: []
+    property var photoTicket:null
+    property var photoAttempts:({})
+    Timer{id:photoScanDelay;interval:0;onTriggered:owner.scanPhotoPreview()}
+    function photoReady(row,proof){
+        const r=row?.receipt;
+        return r?.kind==="photo"&&proof?.kind==="shelf-file"&&r.path===proof.path&&r.folder===proof.folder
+            &&r.name===proof.name&&r.identity===proof.identity&&Photo.valid(proof.photo,r.name);
+    }
+    function preservePhotoRows(incoming,held=null){
+        return incoming.map(row=>{
+            if(row.state!=="ready"||row.receipt?.kind!=="photo")return row;
+            const prior=rows.find(v=>v.state==="ready"&&v.id===row.id&&Saves.sameSource(v.receipt,row.receipt));
+            const proof=photoReady(row,held)?held:photoReady(row,prior?.photo)?prior.photo:null;
+            return proof?Object.assign({},row,{photo:proof}):row;
+        });
+    }
+    function schedulePhotoPreview(){
+        if(!photoScanDelay.running)photoScanDelay.start();
+    }
+    function scanPhotoPreview(){
+        if(!startupDone||restoreTicket||pending||drop||photoTicket||store.busy)return;
+        const row=readyRows.find(v=>v.receipt?.kind==="photo"&&!photoReady(v,v.photo)&&!photoAttempts[v.id]&&typeof store.photoPreview==="function");
+        if(!row)return;
+        const ticket=store.photoPreview(row);if(!ticket)return;
+        photoAttempts=Object.assign({},photoAttempts,{[row.id]:true});photoTicket={ticket,row};
+    }
+    onRowsChanged:schedulePhotoPreview()
+    onPhotoTicketChanged:if(!photoTicket)schedulePhotoPreview()
     readonly property var readyRows: rows.filter(row=>row.state==="ready")
     readonly property var displayRows: readyRows.filter(row=>!matchesLoose(row))
     property bool startupDone:false
@@ -63,6 +94,7 @@ Scope {
         ? "SAVED CASSETTE SOURCE CHANGED / REISSUE AND SAVE" : "")
 
     function matchesLoose(row) {
+        if(row.receipt.kind==="photo")return looseTakes.some(disc=>disc.kind==="shelf-file"&&disc.identity===row.receipt.identity&&disc.shelfFile?.path===row.receipt.path);
         return discKind(row.receipt.kind)
             ? looseTakes.some(disc=>disc.kind===(row.receipt.kind==="optical-written" ? "px9-data-cdr-written" : "take")
                 && disc.identity===row.receipt.identity && disc.ref===row.receipt.uri)
@@ -141,8 +173,10 @@ Scope {
                 || row.pose.screenHeight!==output.height) return false;
         const take=discKind(row.receipt.kind);
         const clamp=(n,max)=>Math.max(0,Math.min(max,n));
-        const x=clamp(desktopPose.x,output.width-(take ? row.size : 225.5*row.size));
-        const y=clamp(desktopPose.y,output.height-(take ? row.size : 132.5*row.size));
+        const photo=row.receipt.kind==="photo"?Geometry.clampPhoto(row,desktopPose,output.width,output.height):null;
+        if(row.receipt.kind==="photo"&&!photo)return false;
+        const x=photo?.x??clamp(desktopPose.x,output.width-(take ? row.size : 225.5*row.size));
+        const y=photo?.y??clamp(desktopPose.y,output.height-(take ? row.size : 132.5*row.size));
         const pose=Object.freeze(Object.assign({},row.pose,{x,y}));
         const plan=workDrop && prepareResume ? prepareResume(row,output,pointer,fullPose) : null;
         if (plan?.blocked) {
@@ -150,7 +184,7 @@ Scope {
             return false;
         }
         if (!plan && x===row.pose.x && y===row.pose.y) return false;
-        const ticket=plan ? (row.receipt.kind==="optical-written" ? store.forgetPlacement(row,row.receipt.kind)
+        const ticket=plan ? (["optical-written","photo"].includes(row.receipt.kind) ? store.forgetPlacement(row,row.receipt.kind)
             : take ? store.forgetTake(row) : store.forgetCassette(row))
             : saveReceipt(row.receipt,pose,row.size,row.id);
         if (!ticket) {
@@ -220,8 +254,15 @@ Scope {
     }
     Connections {
         target:owner.store
-        function onBusyChanged() { if (!owner.store.busy) owner.scheduleAutoPark(); }
+        function onBusyChanged() { if (!owner.store.busy) {owner.scheduleAutoPark();owner.schedulePhotoPreview();} }
         function onFinished(ticket,operation,result) {
+            if(operation==="photo-preview"&&owner.photoTicket?.ticket===ticket){
+                const q=owner.photoTicket;owner.photoTicket=null;
+                const row=owner.rows.find(v=>v.id===q.row.id&&v.state==="ready"&&Saves.equalSavedRecord(v,q.row));
+                if(row&&result?.state==="photo-ready"&&result.id===row.id&&owner.photoReady(row,result.media))
+                    owner.rows=owner.rows.map(v=>v===row?Object.assign({},v,{photo:result.media}):v);
+                return;
+            }
             const p=owner.pending;
             const d=owner.drop;
             if (d && !d.reconcile && ticket===d.ticket
@@ -252,7 +293,7 @@ Scope {
                 }
                 if (d?.reconcile) {
                     const restored=result.items.find(row=>row.id===d.row.id);
-                    owner.rows=result.items;
+                    owner.rows=owner.preservePhotoRows(result.items,p?.kind==="photo"?p.exact?.shelfFile:null);
                     owner.finishDrop(d.plan ? !restored
                         : restored?.state==="ready" && Saves.equalSavedRecord(restored,
                             Object.assign({},d.row,{pose:d.pose})));
@@ -263,8 +304,8 @@ Scope {
                     if (matches.length===1) owner.finishPending(true);
                     else owner.finishPending(false);
                 }
-                owner.rows=result.items;
-                owner.startupDone=true;
+                owner.rows=owner.preservePhotoRows(result.items,p?.kind==="photo"?p.exact?.shelfFile:null);
+                owner.startupDone=true;owner.schedulePhotoPreview();
             }
         }
     }

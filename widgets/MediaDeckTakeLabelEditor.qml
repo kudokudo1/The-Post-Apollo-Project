@@ -78,8 +78,27 @@ FocusScope {
             onAccepted: editor.submit()
         }
         ActionButton {
+                id: savePresentationAction0
             x: 5; y: 31; width: Math.round(parent.width*.44); height: 22
             label: "SAVE"; labelPixelSize: 8; contentPadding: 1
+                showLabel:false
+                Accessible.name:label
+                contentGlowEnabled:false
+                SaveActionContent{
+                    id:savePresentationContent0;anchors.fill:parent
+                    caption:savePresentationAction0.label;compactIconOnly:false
+                    captionPixelSize:savePresentationAction0.labelPixelSize
+                    lightFace:Qt.colorEqual(savePresentationAction0.fillColor,Colors.yellow)
+                    captionColor:lightFace?Colors.black:savePresentationAction0.foregroundColor
+                    maximumCardHeight:18;maximumCardWidth:14
+                    horizontalPadding:4
+                    captionGlowEnabled:showsCaption
+                    captionGlowColor:savePresentationAction0.contentGlowColor
+                    captionGlowOpacity:savePresentationAction0.effectiveContentGlowOpacity
+                    captionGlowRadius:savePresentationAction0.contentGlowRadius
+                    captionGlowSamples:savePresentationAction0.contentGlowSamples
+                    showToolTip:savePresentationAction0.hovered
+                }
             available: editor.activeEdit && !editor.saving && (editor.store?.ready ?? false)
             onTriggered: editor.submit()
         }

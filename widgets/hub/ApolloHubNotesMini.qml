@@ -1176,8 +1176,27 @@ Item {
                     }
                 }
                 NotesGlowAction {
+                id: savePresentationAction0
                     width: 48; height: parent.height
                     label: "SAVE"; accentColor: Colors.green
+                showLabel:false
+                Accessible.name:label
+                contentGlowEnabled:false
+                SaveActionContent{
+                    id:savePresentationContent0;anchors.fill:parent
+                    caption:savePresentationAction0.label;compactIconOnly:true
+                    captionPixelSize:savePresentationAction0.labelPixelSize
+                    lightFace:Qt.colorEqual(savePresentationAction0.fillColor,Colors.yellow)
+                    captionColor:lightFace?Colors.black:savePresentationAction0.foregroundColor
+                    maximumCardHeight:18;maximumCardWidth:14
+                    horizontalPadding:4
+                    captionGlowEnabled:showsCaption
+                    captionGlowColor:savePresentationAction0.contentGlowColor
+                    captionGlowOpacity:savePresentationAction0.effectiveContentGlowOpacity
+                    captionGlowRadius:savePresentationAction0.contentGlowRadius
+                    captionGlowSamples:savePresentationAction0.contentGlowSamples
+                    showToolTip:savePresentationAction0.hovered
+                }
                     available: notesMini.writable && NotesPolicy.validFolderName(folderNameInput.text.trim())
                     onLeftClicked: notesMini.saveFolder()
                 }
@@ -1415,6 +1434,24 @@ Item {
                 trackLabelGlowLocally: true
                 labelPixelSize: notesMini.fullNotebookMode ? 12 : 10
                 label: "SAVE"; accentColor: Colors.green
+                showLabel:false
+                Accessible.name:label
+                contentGlowEnabled:false
+                SaveActionContent{
+                    id:savePresentationContent1;anchors.fill:parent
+                    caption:saveButton.label;compactIconOnly:true
+                    captionPixelSize:saveButton.labelPixelSize
+                    lightFace:Qt.colorEqual(saveButton.fillColor,Colors.yellow)
+                    captionColor:lightFace?Colors.black:saveButton.foregroundColor
+                    maximumCardHeight:18;maximumCardWidth:14
+                    horizontalPadding:4
+                    captionGlowEnabled:showsCaption
+                    captionGlowColor:saveButton.contentGlowColor
+                    captionGlowOpacity:saveButton.effectiveContentGlowOpacity
+                    captionGlowRadius:saveButton.contentGlowRadius
+                    captionGlowSamples:saveButton.contentGlowSamples
+                    showToolTip:saveButton.hovered
+                }
                 available: notesMini.canSave
                 onLeftClicked: notesMini.saveDraft()
             }
@@ -1826,8 +1863,27 @@ Item {
                 onLeftClicked: notesMini.draftFavorite = !notesMini.draftFavorite
             }
             NotesGlowAction {
+                id: savePresentationAction2
                 width: parent.width; height: 30
                 label: "SAVE TAGS / FAVORITE"; accentColor: Colors.green
+                showLabel:false
+                Accessible.name:label
+                contentGlowEnabled:false
+                SaveActionContent{
+                    id:savePresentationContent2;anchors.fill:parent
+                    caption:savePresentationAction2.label;compactIconOnly:false
+                    captionPixelSize:savePresentationAction2.labelPixelSize
+                    lightFace:Qt.colorEqual(savePresentationAction2.fillColor,Colors.yellow)
+                    captionColor:lightFace?Colors.black:savePresentationAction2.foregroundColor
+                    maximumCardHeight:18;maximumCardWidth:14
+                    horizontalPadding:4
+                    captionGlowEnabled:showsCaption
+                    captionGlowColor:savePresentationAction2.contentGlowColor
+                    captionGlowOpacity:savePresentationAction2.effectiveContentGlowOpacity
+                    captionGlowRadius:savePresentationAction2.contentGlowRadius
+                    captionGlowSamples:savePresentationAction2.contentGlowSamples
+                    showToolTip:savePresentationAction2.hovered
+                }
                 available: notesMini.writable && notesMini.metadataDirty && notesMini.draftTags !== null && !notesMini.draftDirty
                 onLeftClicked: notesMini.saveMetadata()
             }

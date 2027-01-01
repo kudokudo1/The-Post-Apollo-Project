@@ -896,10 +896,29 @@ Column {
             spacing: 4
             visible: !root.saveEditorOpen
             ActionButton {
+                id: savePresentationAction0
                 objectName: "cpuplusWorkshopSave"
                 width: 54
                 height: 28
                 label: "SAVE"
+                showLabel:false
+                Accessible.name:label
+                contentGlowEnabled:false
+                SaveActionContent{
+                    id:savePresentationContent0;anchors.fill:parent
+                    caption:savePresentationAction0.label;compactIconOnly:false
+                    captionPixelSize:savePresentationAction0.labelPixelSize
+                    lightFace:Qt.colorEqual(savePresentationAction0.fillColor,Colors.yellow)
+                    captionColor:lightFace?Colors.black:savePresentationAction0.foregroundColor
+                    maximumCardHeight:18;maximumCardWidth:14
+                    horizontalPadding:4
+                    captionGlowEnabled:showsCaption
+                    captionGlowColor:savePresentationAction0.contentGlowColor
+                    captionGlowOpacity:savePresentationAction0.effectiveContentGlowOpacity
+                    captionGlowRadius:savePresentationAction0.contentGlowRadius
+                    captionGlowSamples:savePresentationAction0.contentGlowSamples
+                    showToolTip:savePresentationAction0.hovered
+                }
                 normalFace: true
                 accentColor: Colors.magenta
                 available: !root.locked && !root.calibrating && root.preview.ok && root.targetCompatibility.ok

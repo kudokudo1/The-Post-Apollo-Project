@@ -1039,10 +1039,29 @@ Item {
                         }
                     }
                     ActionButton {
+                id: savePresentationAction0
                         width: libraryNameRow.width - libraryRename.width
                             - libraryNameRow.spacing
                         height: parent.height
                         label: "SAVE NAME"
+                showLabel:false
+                Accessible.name:label
+                contentGlowEnabled:false
+                SaveActionContent{
+                    id:savePresentationContent0;anchors.fill:parent
+                    caption:savePresentationAction0.label;compactIconOnly:false
+                    captionPixelSize:savePresentationAction0.labelPixelSize
+                    lightFace:Qt.colorEqual(savePresentationAction0.fillColor,Colors.yellow)
+                    captionColor:lightFace?Colors.black:savePresentationAction0.foregroundColor
+                    maximumCardHeight:18;maximumCardWidth:14
+                    horizontalPadding:4
+                    captionGlowEnabled:showsCaption
+                    captionGlowColor:savePresentationAction0.contentGlowColor
+                    captionGlowOpacity:savePresentationAction0.effectiveContentGlowOpacity
+                    captionGlowRadius:savePresentationAction0.contentGlowRadius
+                    captionGlowSamples:savePresentationAction0.contentGlowSamples
+                    showToolTip:savePresentationAction0.hovered
+                }
                         labelPixelSize: 9
                         accentColor: Colors.green
                         available: !SoundLibraryService.busy
@@ -1120,9 +1139,28 @@ Item {
                     height: 28
                     spacing: 5
                     ActionButton {
+                id: savePresentationAction1
                         width: (noteActions.width - noteActions.spacing) / 2
                         height: parent.height
                         label: "SAVE NOTE"
+                showLabel:false
+                Accessible.name:label
+                contentGlowEnabled:false
+                SaveActionContent{
+                    id:savePresentationContent1;anchors.fill:parent
+                    caption:savePresentationAction1.label;compactIconOnly:false
+                    captionPixelSize:savePresentationAction1.labelPixelSize
+                    lightFace:Qt.colorEqual(savePresentationAction1.fillColor,Colors.yellow)
+                    captionColor:lightFace?Colors.black:savePresentationAction1.foregroundColor
+                    maximumCardHeight:18;maximumCardWidth:14
+                    horizontalPadding:4
+                    captionGlowEnabled:showsCaption
+                    captionGlowColor:savePresentationAction1.contentGlowColor
+                    captionGlowOpacity:savePresentationAction1.effectiveContentGlowOpacity
+                    captionGlowRadius:savePresentationAction1.contentGlowRadius
+                    captionGlowSamples:savePresentationAction1.contentGlowSamples
+                    showToolTip:savePresentationAction1.hovered
+                }
                         labelPixelSize: 10
                         accentColor: Colors.green
                         available: AlarmNoteRecoveryService.writable
@@ -1246,18 +1284,56 @@ Item {
             spacing: 6
             visible: pane.selectedAlarm !== null
             ActionButton {
+                id: savePresentationAction2
                 width: (editorActions.width - editorActions.spacing) / 2
                 height: parent.height
                 label: "SAVE"
+                showLabel:false
+                Accessible.name:label
+                contentGlowEnabled:false
+                SaveActionContent{
+                    id:savePresentationContent2;anchors.fill:parent
+                    caption:savePresentationAction2.label;compactIconOnly:false
+                    captionPixelSize:savePresentationAction2.labelPixelSize
+                    lightFace:Qt.colorEqual(savePresentationAction2.fillColor,Colors.yellow)
+                    captionColor:lightFace?Colors.black:savePresentationAction2.foregroundColor
+                    maximumCardHeight:18;maximumCardWidth:14
+                    horizontalPadding:4
+                    captionGlowEnabled:showsCaption
+                    captionGlowColor:savePresentationAction2.contentGlowColor
+                    captionGlowOpacity:savePresentationAction2.effectiveContentGlowOpacity
+                    captionGlowRadius:savePresentationAction2.contentGlowRadius
+                    captionGlowSamples:savePresentationAction2.contentGlowSamples
+                    showToolTip:savePresentationAction2.hovered
+                }
                 labelPixelSize: 11
                 accentColor: Colors.green
                 available: AlarmManagerService.canEdit
                 onLeftClicked: pane.apply(false)
             }
             ActionButton {
+                id: savePresentationAction3
                 width: (editorActions.width - editorActions.spacing) / 2
                 height: parent.height
                 label: "SAVE + ARM"
+                showLabel:false
+                Accessible.name:label
+                contentGlowEnabled:false
+                SaveActionContent{
+                    id:savePresentationContent3;anchors.fill:parent
+                    caption:savePresentationAction3.label;compactIconOnly:false
+                    captionPixelSize:savePresentationAction3.labelPixelSize
+                    lightFace:Qt.colorEqual(savePresentationAction3.fillColor,Colors.yellow)
+                    captionColor:lightFace?Colors.black:savePresentationAction3.foregroundColor
+                    maximumCardHeight:18;maximumCardWidth:14
+                    horizontalPadding:4
+                    captionGlowEnabled:showsCaption
+                    captionGlowColor:savePresentationAction3.contentGlowColor
+                    captionGlowOpacity:savePresentationAction3.effectiveContentGlowOpacity
+                    captionGlowRadius:savePresentationAction3.contentGlowRadius
+                    captionGlowSamples:savePresentationAction3.contentGlowSamples
+                    showToolTip:savePresentationAction3.hovered
+                }
                 labelPixelSize: 11
                 accentColor: Colors.green
                 available: AlarmManagerService.canEdit

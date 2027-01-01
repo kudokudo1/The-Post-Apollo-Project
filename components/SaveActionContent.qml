@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Window
+import QtQuick.Controls as Controls
 
 // Passive shared SD-card presentation. Callers retain their existing
 // button chassis, signal, accessible command and durable-state authority.
@@ -18,6 +19,15 @@ Item {
     property real maximumCardHeight: 36
     property string artworkObjectName: "saveButtonCardArtwork"
     property string captionObjectName: "saveActionCaption"
+    property bool showToolTip:false
+    property bool captionGlowEnabled:false
+    property color captionGlowColor:captionColor
+    property real captionGlowOpacity:VisualLanguage.textHashOpacity
+    property real captionGlowRadius:VisualLanguage.textHashRadius
+    property int captionGlowSamples:VisualLanguage.textHashSamples
+    Controls.ToolTip.visible:root.showToolTip
+    Controls.ToolTip.delay:600
+    Controls.ToolTip.text:root.caption
     readonly property bool showsCaption: !compactIconOnly && caption.length > 0
     readonly property real safeWidth: Math.max(0,width-horizontalPadding)
     readonly property real safeHeight: Math.max(0,height-verticalPadding)
@@ -47,6 +57,19 @@ Item {
         sourceSize.height:Math.max(1,pixelHeight)
         fillMode:Image.PreserveAspectFit
         smooth:true
+    }
+    // A local sibling samples only the caption, never the whole card or
+    // a translated parent. Existing ActionButton owners opt in with their
+    // original state-dependent glow recipe.
+    TextHashGlow {
+        safeSource:root.captionGlowEnabled&&label.visible?label:null
+        requestedVisible:root.captionGlowEnabled&&label.visible&&root.captionGlowOpacity>0
+        foregroundColor:root.captionColor
+        preferredGlowColor:root.captionGlowColor
+        opacity:root.captionGlowOpacity
+        radius:root.captionGlowRadius
+        samples:root.captionGlowSamples
+        z:-1
     }
     GohuText {
         id:label

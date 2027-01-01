@@ -374,9 +374,28 @@ Item {
             }
 
             Components.ActionButton {
+                id: savePresentationAction0
                 width: Math.max(50, (parent.width - 10) / 3)
                 height: parent.height
                 label: "SAVE"
+                showLabel:false
+                Accessible.name:label
+                contentGlowEnabled:false
+                SaveActionContent{
+                    id:savePresentationContent0;anchors.fill:parent
+                    caption:savePresentationAction0.label;compactIconOnly:false
+                    captionPixelSize:savePresentationAction0.labelPixelSize
+                    lightFace:Qt.colorEqual(savePresentationAction0.fillColor,Colors.yellow)
+                    captionColor:lightFace?Colors.black:savePresentationAction0.foregroundColor
+                    maximumCardHeight:18;maximumCardWidth:14
+                    horizontalPadding:4
+                    captionGlowEnabled:showsCaption
+                    captionGlowColor:savePresentationAction0.contentGlowColor
+                    captionGlowOpacity:savePresentationAction0.effectiveContentGlowOpacity
+                    captionGlowRadius:savePresentationAction0.contentGlowRadius
+                    captionGlowSamples:savePresentationAction0.contentGlowSamples
+                    showToolTip:savePresentationAction0.hovered
+                }
                 labelPixelSize: 10
                 accentColor: Colors.orange
                 available: root.textEntry && root.knownField

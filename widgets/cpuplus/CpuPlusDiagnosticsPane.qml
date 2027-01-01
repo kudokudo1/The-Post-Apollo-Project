@@ -404,10 +404,29 @@ Column {
                 }
             }
             ActionButton {
+                id: savePresentationAction0
                 objectName: "cpuplusDiagnosticSavePreset"
                 width: 72
                 height: 28
                 label: "SAVE"
+                showLabel:false
+                Accessible.name:label
+                contentGlowEnabled:false
+                SaveActionContent{
+                    id:savePresentationContent0;anchors.fill:parent
+                    caption:savePresentationAction0.label;compactIconOnly:false
+                    captionPixelSize:savePresentationAction0.labelPixelSize
+                    lightFace:Qt.colorEqual(savePresentationAction0.fillColor,Colors.yellow)
+                    captionColor:lightFace?Colors.black:savePresentationAction0.foregroundColor
+                    maximumCardHeight:18;maximumCardWidth:14
+                    horizontalPadding:4
+                    captionGlowEnabled:showsCaption
+                    captionGlowColor:savePresentationAction0.contentGlowColor
+                    captionGlowOpacity:savePresentationAction0.effectiveContentGlowOpacity
+                    captionGlowRadius:savePresentationAction0.contentGlowRadius
+                    captionGlowSamples:savePresentationAction0.contentGlowSamples
+                    showToolTip:savePresentationAction0.hovered
+                }
                 normalFace: true
                 accentColor: Colors.omnitrix
                 available: !CpuPlusDiagnostics.workshopPresetLocked && CpuPlusDiagnostics.workflowCatalogReady && presetName.text.length>0
@@ -588,7 +607,26 @@ Column {
                     }
                 }
                 ActionButton {
+                id: savePresentationAction1
                     width:80;height:28;label:"SAVE SET";normalFace:true;accentColor:Colors.omnitrix
+                showLabel:false
+                Accessible.name:label
+                contentGlowEnabled:false
+                SaveActionContent{
+                    id:savePresentationContent1;anchors.fill:parent
+                    caption:savePresentationAction1.label;compactIconOnly:false
+                    captionPixelSize:savePresentationAction1.labelPixelSize
+                    lightFace:Qt.colorEqual(savePresentationAction1.fillColor,Colors.yellow)
+                    captionColor:lightFace?Colors.black:savePresentationAction1.foregroundColor
+                    maximumCardHeight:18;maximumCardWidth:14
+                    horizontalPadding:4
+                    captionGlowEnabled:showsCaption
+                    captionGlowColor:savePresentationAction1.contentGlowColor
+                    captionGlowOpacity:savePresentationAction1.effectiveContentGlowOpacity
+                    captionGlowRadius:savePresentationAction1.contentGlowRadius
+                    captionGlowSamples:savePresentationAction1.contentGlowSamples
+                    showToolTip:savePresentationAction1.hovered
+                }
                     available: !CpuPlusDiagnostics.workshopPresetLocked&&!!CpuPlusDiagnostics.queuePreview&&setName.text.length>0
                     onLeftClicked: if(CpuPlusDiagnostics.saveWorkshopSet(setName.text)){setName.text="";presets.mixerPage="SETS";}
                 }

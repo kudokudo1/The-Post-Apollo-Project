@@ -57,7 +57,7 @@ ShellRoot {
             case 6:
                 if(!h.check(h.click("creationStationSwatch_yellow"),"actual yellow select"))return;h.step++;return;
             case 7:
-                if(!h.check(d.selectedRole==="yellow"&&h.same(h.role("yellow").activeBorderColor,C.Colors.magenta)&&h.same(h.art("yellow").ink,d.selectedColor)&&h.same(h.item("creationStationSelectedSwatchArt").ink,d.selectedColor)&&h.same(w.draft.selectedColor,d.selectedColor),"selection semantic magenta rim; wheel and actual sample consistent"))return;
+                if(!h.check(d.selectedRole==="yellow"&&h.same(h.role("yellow").activeBorderColor,C.Colors.yellow)&&h.same(h.role("yellow").fillColor,C.Colors.magenta)&&h.same(h.art("yellow").ink,d.selectedColor)&&h.same(h.item("creationStationSelectedSwatchArt").ink,d.selectedColor)&&h.same(w.draft.selectedColor,d.selectedColor),"yellow selection uses full magenta face/yellow rim; wheel and actual sample consistent"))return;
                 h.capture("yellow-selected",h.role("yellow"));return;
             case 8:
                 if(!h.check(h.click("creationStationMode_actions"),"Machine pointer"))return;h.step++;return;

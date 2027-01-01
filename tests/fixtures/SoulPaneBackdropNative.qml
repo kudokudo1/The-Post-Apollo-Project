@@ -24,7 +24,7 @@ ShellRoot{
       const d=w.layoutDraft,frame=h.get("soulWidgetFrame");
       if(!frame||!w.layoutPreferences.loaded)return;
       if(h.step===0){
-        d.setExtent("left-inner",180);d.setExtent("right-inner",210);d.setPaneExtent(3,210);
+        d.setExtent("left-inner",180);d.setExtent("right-inner",210);d.setPaneExtent(3,210);d.setPaneExtent(8,82);
         d.setPaneVisible(7,false);d.setPaneVisible(8,false);
         w.settingsOpen=true;h.step++;return;
       }
@@ -35,13 +35,15 @@ ShellRoot{
       if(h.step===2){if(!h.check(h.selectPane(8),"actual P8 setting select"))return;
         const button=h.get("soulLayoutPaneVisibility"),v=h.get("soulLayoutEditorViewport");v.reveal(button);
         if(!h.check(button.labelText==="SHOW PANE"&&h.click(button)&&d.paneVisible(8)&&d.fixedPaneExtent(3)===210,"actual P8 SHOW PANE preserves custom P3"))return;
-        w.settingsOpen=false;h.step++;return;}
+        d.colorDraft.selectHex("#ff0000");w.settingsOpen=false;h.step++;return;}
       if(h.step===3||h.step===6){
         const wheel=h.get("soulPane3HsvWheel"),list=h.get("soulPane6ListBackground"),well=h.get("soulPane3WheelWell");
         if(!wheel||!list||!well)return;
-        if(!h.check(frame.fillCutouts.length===0&&w.workspaceBody.backdropCutouts.length===2&&w.workspaceBody.backdropCutouts.every(v=>!v.ellipse)&&well.width===wheel.parent.width&&well.height===wheel.height&&h.get("soulPane7BrushSizes")&&h.get("soulPane8BrushPreview"),"actual active wells and both recovered panes "+JSON.stringify(frame.fillCutouts)))return;
+        if(!h.check(frame.fillCutouts.length===0&&w.workspaceBody.backdropCutouts.length===4&&w.workspaceBody.backdropCutouts.every(v=>!v.ellipse)&&well.width===wheel.parent.width&&well.height===wheel.height&&h.get("soulPane7BrushSizes")&&h.get("soulPane8BrushPreview"),"actual active wells and both recovered panes "+JSON.stringify(frame.fillCutouts)))return;
+        const dab=h.get("soulBrushPreviewDabBox"),stroke=h.get("soulBrushPreviewStrokeBox");
+        if(!h.check(dab&&stroke&&Math.abs(dab.color.a-.30)<.004&&Math.abs(stroke.color.a-.30)<.004&&h.get("soulBrushPreviewDabInk").opacity===1&&h.get("soulBrushPreviewStrokeInk").opacity===1,"both actual P8 recesses and full brush ink"))return;
         const gap=h.position(well,2,2,frame),far=h.position(well,well.width-3,2,frame),empty=h.position(list,list.width/2,list.height-8,frame),normal=h.position(h.get("soulNumberedPane_3"),2,2,frame),workspace=h.position(h.get("soulCentralWorkspaceBacking"),60,100,frame);
-        console.info("SOUL_BACKDROP_SAMPLES",JSON.stringify({wheel:gap,wheelFar:far,list:empty,normal:normal,workspace:workspace}));
+        console.info("SOUL_BACKDROP_SAMPLES",JSON.stringify({wheel:gap,wheelFar:far,list:empty,normal:normal,workspace:workspace,brushDab:h.position(dab,2,2,frame),brushStroke:h.position(stroke,2,2,frame)}));
         h.capture(frame,h.step===3?"soul-pane-backdrop":"soul-pane-backdrop-compact");return;
       }
       if(h.step===4||h.step===7){
@@ -49,7 +51,8 @@ ShellRoot{
       }
       if(h.step===5){d.setExtent("left-inner",120);d.setExtent("right-inner",155);d.setPaneExtent(3,175);h.step++;return;}
       if(h.step===8){d.setPaneMode(3,2);d.setPaneMode(6,2);h.step++;return;}
-      if(h.step===9){if(!h.check(w.workspaceBody.backdropCutouts.length===0,"switching active modes removes stale cutouts"))return;
+      if(h.step===9){if(!h.check(w.workspaceBody.backdropCutouts.length===2,"switching active modes removes P3/P6 holes and retains P8"))return;d.setPaneVisible(8,false);h.step++;return;}
+      if(h.step===10){if(!h.check(w.workspaceBody.backdropCutouts.length===0,"hiding P8 removes only its two cutouts"))return;
         console.info("SOUL_BACKDROP_PASS");Qt.quit();}
     }}
 }

@@ -13,11 +13,11 @@ for suffix, points in zip(("", "-compact"), samples):
     window = Image.open(root / ("soul-pane-backdrop"+suffix+".png")).convert("RGBA")
     base = Image.open(root / ("soul-pane-base-fill"+suffix+".png")).convert("RGBA")
     rgba = {name: window.getpixel(tuple(point)) for name, point in points.items()}
-    for name in ("wheel", "wheelFar", "list"):
+    for name in ("wheel", "wheelFar", "list", "brushDab", "brushStroke"):
         assert abs(rgba[name][3]-rgba["workspace"][3])<=2, (suffix,rgba)
         # RHI mode-button glow can reach the top-left well edge. The far
         # margin and empty list still prove the actual background hue.
-        if name!="wheel":
+        if name not in ("wheel", "brushStroke"):
             assert all(abs(a-b)<=2 for a,b in zip(rgba[name], rgba["workspace"])), (suffix,rgba)
         assert rgba[name][3] >= 240, (suffix,rgba)
         assert base.getpixel(tuple(points[name]))[3] >= 240, (suffix,name)

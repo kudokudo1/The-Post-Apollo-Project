@@ -27,6 +27,16 @@ before=window.state();assert window.brush("#ff0000",20,4,100,100);QTest.qWait(22
 dab=find("soulBrushPreviewDabInk");line=find("soulBrushPreviewStrokeInk");guide=find("soulBrushPreviewGuide");pane=find("p8DirectPreview")
 d=img(dab);r=img(find("referenceDab",window.contentItem()));s=img(line)
 assert pane.property("fit")==1
+left_box=find("soulBrushPreviewDabBox");right_box=find("soulBrushPreviewStrokeBox")
+assert abs(left_box.property("color").alphaF()-.30)<.004
+assert abs(right_box.property("color").alphaF()-.30)<.004
+assert guide.property("opacity")==.30 and dab.property("opacity")==line.property("opacity")==1
+assert abs(rgba(img(left_box),2,2)[3]-77)<=2
+assert 77<=rgba(img(right_box),2,2)[3]<=132
+assert rgba(img(left_box),int(left_box.width())//2,int(left_box.height())//2)==(255,0,0,255)
+holes=pane.property("backdropHoles").toVariant()
+assert len(holes)==2 and holes[0]["x"]+holes[0]["width"]+2==holes[1]["x"]
+
 # Exact same hard brush dab, including antialiased edge and complete opaque core.
 for dy in range(-12,13):
     for dx in range(-12,13):

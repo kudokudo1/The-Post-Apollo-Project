@@ -86,22 +86,33 @@ Item{
     clip:true
     readonly property real boxHeight:Math.max(0,Math.min(1000,height-4))
     readonly property real usableWidth:Math.max(0,Math.min(1000,width-6))
+    // Both preview wells belong to the same translucent backing depth as
+    // P3 Wheel/P6 list. Publish exact separate holes; the 2px gap stays solid.
+    readonly property var backdropHoles:[leftBox,rightBox].filter(b=>b.visible&&b.width>0&&b.height>0).map(b=>({
+        x:previewRow.x+b.x,y:previewRow.y+b.y,width:b.width,height:b.height,ellipse:false
+    }))
     Row{
+        id:previewRow
         anchors.centerIn:parent;spacing:2
-        Rectangle{
+        SoulWorkspaceRecess{
             id:leftBox;objectName:"soulBrushPreviewDabBox"
-            width:Math.floor(root.usableWidth*.34);height:root.boxHeight;color:Qt.colorEqual(root.color,Colors.black)?"#cecad7":Colors.dark;clip:true
+            width:Math.floor(root.usableWidth*.34);height:root.boxHeight;clip:true
+            // Preserve dark-ink contrast without making a solid opaque box.
+            recessInk:Qt.colorEqual(root.color,Colors.black)?"#cecad7":Colors.black
             SoulArtworkPaintCanvas{
                 id:leftInk;objectName:"soulBrushPreviewDabInk";anchors.fill:parent;anchors.margins:1
                 scale:root.fit;marks:root.marks(width,height,false)
             }
             Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:Colors.rose}
         }
-        Rectangle{
+        SoulWorkspaceRecess{
             id:rightBox;objectName:"soulBrushPreviewStrokeBox"
-            width:root.usableWidth-leftBox.width;height:root.boxHeight;color:Colors.black;clip:true
+            width:root.usableWidth-leftBox.width;height:root.boxHeight;clip:true
             Canvas{
                 id:guide;objectName:"soulBrushPreviewGuide";anchors.fill:parent;anchors.margins:1
+                // Guide artwork is only a preview backdrop. Keep its exact
+                // spatial receipt/density but subdue it behind the full ink.
+                opacity:.30
                 renderTarget:Canvas.Image
                 readonly property var mode:root.board?.skyGuide??null
                 readonly property int seed:root.board?.skySeed??1

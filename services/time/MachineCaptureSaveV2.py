@@ -232,7 +232,8 @@ def capture_and_save(*, label="DESKTOP CHECKPOINT", selection=None,
         kwargs={}
         if receipt is not None:kwargs["same_session_receipt"]=receipt
         if durable_receipt is not None:kwargs["durable_receipt"]=durable_receipt
-        return store_adapter(legacy,geometry,**kwargs)
+        if kwargs:return store_adapter(legacy,geometry,**kwargs)
+        return store_adapter(legacy, geometry)
     except SelectionError as exc:
         raise CaptureError(str(exc)) from exc
     except PreviewError as exc:

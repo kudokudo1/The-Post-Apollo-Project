@@ -86,15 +86,15 @@ INTENT_FIELDS = frozenset({
     "issuedAt","expiresAt",
 })
 
-def _intent(wire, now):
-    value = _exact(wire, INTENT_FIELDS)
-    if (value["schema"] != INTENT or value["audience"] != AUDIENCE or value["phase"] != "ORIGINAL_REVIEW"
+def _intent_fields(wire, now, *, schema, phase, nonce_field):
+    value = _exact(wire, (INTENT_FIELDS-{"challenge"})|{nonce_field})
+    if (value["schema"] != schema or value["audience"] != AUDIENCE or value["phase"] != phase
             or value["operation"] != "messages.send" or value["consumer"] not in (CONSUMER, NOTIFICATION_CONSUMER)
             or value["routeScope"] != DEFAULT_ROUTE or not _ref(value["profile"], PROFILE)):
         _hold("PURPOSE_SCOPE_REFUSED")
     for key in ("operationId","principal","sessionRef","grantRef","hostId","seatRef"):
         if not _ref(value[key]): _hold("IDENTITY_FIELDS_REFUSED")
-    for key in ("originalSha256","routeSha256","previousHeadSha256","challenge",
+    for key in ("originalSha256","routeSha256","previousHeadSha256",nonce_field,
                 "hostReleaseSha256","providerReleaseSha256"):
         if not _ref(value[key],HEX64): _hold("COMMITMENT_FIELDS_REFUSED")
     for key in ("historyEpoch","enrollmentRef"):
@@ -108,16 +108,19 @@ def _intent(wire, now):
     if value["consumer"] == NOTIFICATION_CONSUMER:
         if (not _ref(value["notificationCardSha256"],HEX64)
                 or not _ref(value["notificationChallenge"],HEX64)
-                or value["notificationChallenge"] == value["challenge"]):
+                or value["notificationChallenge"] == value[nonce_field]):
             _hold("NOTIFICATION_BINDING_REQUIRED")
     elif value["notificationCardSha256"] is not None or value["notificationChallenge"] is not None:
         _hold("CROSS_SCOPE_NOTIFICATION_REFUSED")
     return value
 
-def prepare_review(connector, prepared, original, *, context, now, binding=None, rows=None):
-    """Actual existing private Identity/Phone recheck before constructing intent."""
+def _intent(wire,now):
+    return _intent_fields(wire,now,schema=INTENT,phase="ORIGINAL_REVIEW",nonce_field="challenge")
+
+def _private_review_wire(connector, prepared, original, *, context, now, schema, phase, nonce_field, nonce, binding=None, rows=None):
+    """Shared exact private recheck and wire commitments. No issuance or consent."""
     if (type(connector) is not PhoneSendConnectionPreparation or type(prepared) is not PrivatePhoneSendPreparation
-            or not valid_original(original) or type(context) is not ReviewContext
+            or not valid_original(original)
             or prepared.original_sha256 != original_commitment(original)):
         _hold("EXACT_ORIGINAL_REQUIRED")
     if prepared.consumer == CONSUMER:
@@ -128,7 +131,7 @@ def prepare_review(connector, prepared, original, *, context, now, binding=None,
         matched = False
     if not matched or not _counter(context.expires_at) or context.expires_at > prepared.identity.expires_at:
         _hold("CURRENT_IDENTITY_ROUTE_OR_RECEIPT_REQUIRED")
-    value = dict(schema=INTENT,audience=AUDIENCE,phase="ORIGINAL_REVIEW",operation="messages.send",
+    value = dict(schema=schema,audience=AUDIENCE,phase=phase,operation="messages.send",
         consumer=prepared.consumer,operationId=original.operation_id,originalSha256=prepared.original_sha256,
         principal=prepared.identity.principal_ref,sessionRef=prepared.identity.session_ref,
         profile=prepared.profile_id,routeScope=prepared.route_scope,routeSha256=_route_digest(prepared),
@@ -137,13 +140,22 @@ def prepare_review(connector, prepared, original, *, context, now, binding=None,
         enrollmentRef=context.enrollment_ref,grantRef=context.grant_ref,grantGeneration=context.grant_generation,
         revocationGeneration=context.revocation_generation,historyEpoch=context.history_epoch,
         previousHeadSha256=context.previous_head,previousSequence=context.previous_sequence,
-        challenge=context.challenge,hostId=context.host_id,hostReleaseSha256=context.host_release_sha256,
+        hostId=context.host_id,hostReleaseSha256=context.host_release_sha256,
         providerReleaseSha256=context.provider_release_sha256,peerPid=context.peer_pid,peerUid=context.peer_uid,
         peerStartTicks=context.peer_start_ticks,seatRef=context.seat_ref,
         issuedAt=context.issued_at,expiresAt=context.expires_at)
-    wire = canonical(value)
-    _intent(wire, now)
-    return PrivateExactReview(wire, original, prepared)
+    value[nonce_field]=nonce
+    wire=canonical(value)
+    _intent_fields(wire,now,schema=schema,phase=phase,nonce_field=nonce_field)
+    return wire
+
+def prepare_review(connector, prepared, original, *, context, now, binding=None, rows=None):
+    """Actual existing private Identity/Phone recheck before constructing intent."""
+    if type(context) is not ReviewContext:
+        _hold("EXACT_ORIGINAL_REQUIRED")
+    wire=_private_review_wire(connector,prepared,original,context=context,now=now,
+        schema=INTENT,phase="ORIGINAL_REVIEW",nonce_field="challenge",nonce=context.challenge,binding=binding,rows=rows)
+    return PrivateExactReview(wire,original,prepared)
 
 
 def verify_reference_evidence(review, *, enrollment_wire, enrollment_signature, reference_root_public,

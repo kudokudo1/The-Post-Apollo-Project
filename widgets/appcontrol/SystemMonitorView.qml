@@ -36,6 +36,11 @@ required property var controller
             spacing: pinnedInstrument ? 5 : 12
             // CPU++ owns a finite viewport; legacy hosts retain full-height flow.
             property bool pinnedInstrument: false
+            // AppControl keeps its parent detail scroll, but contributors
+            // occupy one real bounded nested viewport instead of mounting
+            // every contributor into the scene on each observation.
+            property real legacyViewportHeight: -1
+            readonly property bool boundedContributorViewport: pinnedInstrument || legacyViewportHeight >= 0
             property bool detailSubscriptionControl: false
             property bool detailSubscribed: true
             property bool detailSettled: true
@@ -1307,31 +1312,109 @@ required property var controller
                 visible: systemMonitorBody.categoryName !== "PSU"
                 width: systemMonitorBody.width
                 height: systemMonitorBody.pinnedInstrument ? systemMonitorBody.pinnedDetailsHeight
-                    : contributorScroll.fullFlowHeight
+                    : systemMonitorBody.legacyViewportHeight >= 0
+                        ? Math.min(contributorScroll.fullFlowHeight,
+                            Math.max(48, Math.min(480, systemMonitorBody.legacyViewportHeight - 30)))
+                        : contributorScroll.fullFlowHeight
                 ListView {
                     id: contributorScroll
                     objectName: "systemMonitorContributorScroll"
                     anchors.fill: parent
-                    clip: systemMonitorBody.pinnedInstrument
-                    interactive: systemMonitorBody.pinnedInstrument && contentHeight > height
+                    clip: systemMonitorBody.boundedContributorViewport
+                    interactive: systemMonitorBody.boundedContributorViewport && contentHeight > height
                     boundsBehavior: Flickable.StopAtBounds
                     orientation: ListView.Vertical
                     flickableDirection: Flickable.VerticalFlick
                     contentWidth: width
-                    // Only the pinned host has a finite viewport. The legacy
-                    // host retains its existing full-height outer flow.
-                    readonly property real rowAreaWidth: Math.max(0, width - (systemMonitorBody.pinnedInstrument ? 14 : 0))
+                    // Reserve a real sibling gutter for both finite views.
+                    readonly property real rowAreaWidth: Math.max(0, width - (systemMonitorBody.boundedContributorViewport ? 14 : 0))
                     readonly property real fullFlowHeight:
                         (headerItem ? headerItem.height : 0)
                         + count * 38 + Math.max(0, count - 1) * systemMonitorBody.spacing
                         + (footerItem ? footerItem.height : 0)
-                    readonly property var rawRows: systemMonitorBody.detailAvailable
+                    readonly property var rawRows: systemMonitorBody.visible && systemMonitorBody.psuActive
+                        && systemMonitorBody.detailAvailable
                         ? controller.contributorRows(systemMonitorBody.currentComponent) : []
-                    readonly property var memoryFolders: systemMonitorBody.compactMemoryReading
+                    readonly property var memoryFolders: systemMonitorBody.visible && systemMonitorBody.psuActive
+                        && systemMonitorBody.compactMemoryReading
                         ? MemoryLabel.displayFolders(rawRows, controller.memoryProcessGraph, Date.now()) : []
-                    model: systemMonitorBody.compactMemoryReading
+                    readonly property var requestedRows: systemMonitorBody.compactMemoryReading
                         ? MemoryLabel.visibleProcesses(memoryFolders, systemMonitorBody.expandedMemoryFolder)
                         : rawRows
+                    // One holder per exact received process identity (or
+                    // memory folder). Updating a value does not rebuild the
+                    // visible rows, source effects, scroll, or pointer targets.
+                    // Unattested rows remain read-only; a later identity is a
+                    // new holder, never authority retroactively inherited.
+                    property string requestedSource: systemMonitorBody.contributorSourceId
+                    property var rowHolders: []
+                    property bool holdersReady: false
+                    ListModel { id: contributorModel; dynamicRoles: true }
+                    Component {
+                        id: contributorHolderFactory
+                        QtObject {
+                            property string key: ""
+                            property var record: null
+                            property bool retiring: false
+                            property int delegateUsers: 0
+                            function retain() { delegateUsers++ }
+                            function release() {
+                                delegateUsers=Math.max(0,delegateUsers-1);
+                                if(retiring && delegateUsers===0) destroy();
+                            }
+                            function retire() {
+                                retiring=true;
+                                if(delegateUsers===0) destroy();
+                            }
+                        }
+                    }
+                    function identity(row) {
+                        if(row._memoryGroupHeader)
+                            return JSON.stringify([requestedSource,"folder",row.key]);
+                        const attested=Number.isSafeInteger(row.startTicks)&&row.startTicks>0&&typeof row.comm==="string"&&row.comm.length>0;
+                        return JSON.stringify([requestedSource,attested?"attested":"read-only",
+                            row.pid,attested?row.startTicks:0,attested?row.comm:String(row.name||"")]);
+                    }
+                    function retireAt(index, holders) {
+                        const holder=holders[index];
+                        holder.retiring=true;
+                        contributorModel.remove(index);
+                        holders.splice(index,1);
+                        holder.retire();
+                    }
+                    function synchronizeRows() {
+                        if(!holdersReady) return;
+                        const holders=rowHolders.slice(), byKey=new Map(holders.map(holder=>[holder.key,holder]));
+                        const occurrences=new Map();
+                        for(let i=0;i<requestedRows.length;i++) {
+                            const row=requestedRows[i], base=identity(row);
+                            const occurrence=occurrences.get(base)||0;
+                            occurrences.set(base,occurrence+1);
+                            const key=JSON.stringify([base,occurrence]);
+                            let holder=byKey.get(key);
+                            if(!holder) {
+                                holder=contributorHolderFactory.createObject(contributorScroll,{key:key,record:row});
+                                holders.splice(i,0,holder);
+                                contributorModel.insert(i,{holder:holder});
+                            } else {
+                                if(holders[i]!==holder) {
+                                    const from=holders.indexOf(holder,i);
+                                    if(from<0) continue;
+                                    holders.splice(from,1);
+                                    holders.splice(i,0,holder);
+                                    contributorModel.move(from,i,1);
+                                }
+                                if(holder.record!==row) holder.record=row;
+                            }
+                        }
+                        while(holders.length>requestedRows.length)
+                            retireAt(holders.length-1,holders);
+                        rowHolders=holders;
+                    }
+                    onRequestedRowsChanged: synchronizeRows()
+                    onRequestedSourceChanged: synchronizeRows()
+                    Component.onCompleted: { holdersReady=true; synchronizeRows(); }
+                    model: contributorModel
                     cacheBuffer: 80
                     reuseItems: false
                     currentIndex: -1
@@ -1357,8 +1440,12 @@ required property var controller
                         Item {
                             id: contributorRow
                             objectName: "systemMonitorContributorRow"
-                            required property var modelData
+                            required property var holder
                             required property int index
+                            readonly property var modelData: holder && holder.record ? holder.record : ({})
+                            enabled: !!holder && !holder.retiring
+                            Component.onCompleted: if(holder) holder.retain()
+                            Component.onDestruction: if(holder) holder.release()
                             readonly property bool groupHeader: systemMonitorBody.compactMemoryReading
                                 && !!modelData._memoryGroupHeader
                             readonly property var memoryLabel: systemMonitorBody.compactMemoryReading && !groupHeader
@@ -1403,7 +1490,7 @@ required property var controller
                                     Keys.onSpacePressed: if (visible) leftClicked(null)
                                     onLeftClicked: {
                                         if (!contributorRow.groupHeader || folderKey === "") return;
-                                        // Rebuilding the ListView destroys this delegate; defer
+                                        // A folder expansion changes visible membership; defer
                                         // through its stable owner after the click finishes.
                                         Qt.callLater(systemMonitorBody.toggleMemoryFolder,
                                             folderKey, systemMonitorBody.contributorSourceId);
@@ -1536,12 +1623,13 @@ required property var controller
                                     }
                                     Rectangle {
                                         id: termButton
+                                        objectName: "systemMonitorContributorTerm"
                                         width: goButton.visible ? 43 : 58
                                         height: 26
                                         anchors.verticalCenter: parent.verticalCenter
 
                                         property bool canKill:
-                                            !!contributorRow.modelData.killable
+                                            contributorRow.enabled && !!contributorRow.modelData.killable
                                             && Number.isSafeInteger(contributorRow.modelData.pid)
                                             && contributorRow.modelData.pid > 1
                                             && Number.isSafeInteger(contributorRow.modelData.startTicks)
@@ -1632,9 +1720,11 @@ required property var controller
                     }
                 }
                 NeonScrollBar {
+                    objectName: "systemMonitorContributorBar"
                     flickable: contributorScroll
+                    accountForContentOrigin: true
                     geometryMode: "viewport"
-                    visible: systemMonitorBody.pinnedInstrument && systemMonitorBody.visible && scrollable
+                    visible: systemMonitorBody.boundedContributorViewport && systemMonitorBody.visible && scrollable
                 }
             }
         }

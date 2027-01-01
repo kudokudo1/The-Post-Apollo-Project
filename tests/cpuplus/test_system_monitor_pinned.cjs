@@ -9,8 +9,11 @@ assert.match(view, /id: fixedInstrument[\s\S]*?UTILIZATION[\s\S]*?SYSTEM STATE[\
 assert.match(view,/readonly property real pinnedDetailsHeight:\s*Math.max\(0, height - fixedInstrument.height - spacing/);
 assert.match(view,/id: psuDetailLoader[\s\S]*?systemMonitorBody.pinnedDetailsHeight/);
 assert.match(view,/id: fixedInstrument\s*visible: systemMonitorBody.categoryName !== "PSU" \|\| systemMonitorBody.pinnedPsuInstrument/);
-assert.match(view,/height: systemMonitorBody.pinnedInstrument \? systemMonitorBody.pinnedDetailsHeight\s*: contributorScroll.fullFlowHeight/);
-assert.match(view, /interactive: systemMonitorBody.pinnedInstrument && contentHeight > height/);
+assert.match(view,/height: systemMonitorBody.pinnedInstrument \? systemMonitorBody.pinnedDetailsHeight\s*: systemMonitorBody.legacyViewportHeight >= 0[\s\S]*?Math.min\(contributorScroll.fullFlowHeight,[\s\S]*?: contributorScroll.fullFlowHeight/);
+assert.match(view,/model: contributorModel/);
+assert.match(view,/onRequestedRowsChanged: synchronizeRows\(\)/);
+assert.match(view,/if\(holder.record!==row\) holder.record=row/);
+assert.match(view, /interactive: systemMonitorBody.boundedContributorViewport && contentHeight > height/);
 assert.match(view, /onContributorSourceIdChanged: \{\s*resetContributorScroll\(\);\s*closeContributorReview\(\);/);
 assert.match(view, /controller.runSystemComponentAction\(\s*systemMonitorBody.currentComponent,\s*modelData.action/);
 assert.match(view, /systemMonitorBody.beginContributorReview\(\s*contributorRow.modelData/);
@@ -200,6 +203,8 @@ assert.match(cpu,/id: selectedMonitorIdentityRole[\s\S]*?anchors.rightMargin: sy
 
 assert.match(cpu,/readonly property string separatorInk:\s*semanticSystemReadout && !isPressed && \(isHovered \|\| isSelected\)\s*\? String\(captionInk\) : ""/);
 assert.match(cpu,/id: monitorRowGlyph[\s\S]{0,2100}color:\s*monitorRowButton.semanticSystemReadout\s*\? monitorRowButton.captionInk/);
-assert.equal((cpu.match(/dataSeparatorInk: monitorRowButton.separatorInk/g) || []).length,2);
+assert.equal((cpu.match(/dataSeparatorInk: monitorRowButton.separatorInk/g) || []).length,1);
+assert.match(cpu,/dataSeparatorInk: monitorRowButton.separatorInk[\s\S]{0,320}plainValue: cpuPlusWindow.monitorEntryTitle/);
+assert.match(cpu,/dataSeparatorInk: ""[\s\S]{0,320}plainValue: cpuPlusWindow.monitorEntryMetric/);
 assert.equal(soul.dataInk("1.2 GiB/s // 8% • USED", "#e67333"), '1<font color="#ffffff">.</font>2 <font color="#ffffff">GiB/s</font> <font color="#e67333">//</font> 8<font color="#ffffff">%</font> <font color="#e67333">•</font> USED');
 assert.equal(soul.dataInk("RAM • USED", '"><bad>'), "RAM • USED");

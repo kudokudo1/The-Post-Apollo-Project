@@ -36,8 +36,13 @@ Item {
         }
         function litWalls(c) {
             const depthX=2.8,depthY=3.1;
-            c.save(); c.translate(depthX,depthY);
-            outline(c); c.fillStyle="#100b16"; c.fill(); c.restore();
+            // Underpaint the swept solid, then shade each actual wall.
+            // Adjacent antialiased quads cannot leave background pinholes
+            // at a chamfer or a concave notch shoulder.
+            for(let depth=4;depth>=0;--depth) {
+                c.save();c.translate(depthX*depth/4,depthY*depth/4);
+                outline(c);c.fillStyle="#241a2b";c.fill();c.restore();
+            }
             for (let i=0;i<contour.length;++i) {
                 const a=contour[i],b=contour[(i+1)%contour.length];
                 const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
@@ -90,6 +95,14 @@ Item {
             // magenta front mark remains, now seated in a dark socket.
             if (!card.rearFace) {
             c.save();
+            // Return both shoulders to the same inner wall. The slim
+            // cavity remains open outside the switch; these lips are on
+            // the solid portion of the housing, not a bridge in the gap.
+            c.beginPath();c.moveTo(6.4,18.55);c.lineTo(9.6,18.55);
+            c.lineTo(11.1,20.05);c.lineTo(11.1,34.0);c.lineTo(9.6,35.45);
+            c.lineTo(6.4,35.45);c.lineTo(7.7,34.25);c.lineTo(9.6,34.25);
+            c.lineTo(9.6,19.75);c.lineTo(7.7,19.75);c.closePath();
+            c.fillStyle="#3a2b43";c.fill();
             const recess=c.createLinearGradient(9.9,19.0,6.1,34.7);
             recess.addColorStop(0,"#241629");recess.addColorStop(.24,"#0a070d");recess.addColorStop(1,"#050307");
             c.fillStyle=recess;c.fillRect(8.65,18.9,1.75,15.8);
@@ -109,8 +122,35 @@ Item {
             // Full-size card contacts are on the rear chamfer-side leading
             // edge. The front is opaque; no contacts bleed through it.
             if(card.rearFace) {
+                // The recessed outer rail follows the entire right side
+                // and turns into the lock shoulders. No isolated plastic
+                // pieces, and no material drawn across the lock opening.
+                c.beginPath();c.moveTo(54.5,5.8);c.lineTo(56.5,5.8);
+                c.lineTo(56.5,17.6);c.lineTo(55.55,20.1);
+                c.lineTo(55.55,34.5);c.lineTo(56.5,36.5);
+                c.lineTo(56.5,69.1);c.lineTo(54.7,70.5);
+                c.lineTo(52.7,70.5);c.lineTo(54.3,68.2);
+                c.lineTo(54.3,36.3);c.lineTo(52.9,34.45);
+                c.lineTo(52.9,20.1);c.lineTo(54.5,17.15);c.closePath();
+                const sideRail=c.createLinearGradient(57,6,52,70);
+                sideRail.addColorStop(0,"#53415e");sideRail.addColorStop(.25,"#22182c");
+                sideRail.addColorStop(.61,"#160f1e");sideRail.addColorStop(1,"#241a2b");
+                c.fillStyle=sideRail;c.fill();
+                // A shared contact inset follows the precise upper-left
+                // chamfer, keeping a continuous material lip outside it.
+                // Its right shoulder steps inward above the lock recess.
+                c.beginPath();c.moveTo(8.7,13.0);c.lineTo(15.8,5.9);
+                c.lineTo(56.15,5.9);c.lineTo(56.15,17.6);
+                c.lineTo(52.5,17.6);c.lineTo(52.5,25.0);
+                c.lineTo(9.7,25.0);c.lineTo(9.7,21.4);
+                c.lineTo(8.7,20.4);c.closePath();
+                const inset=c.createLinearGradient(56,6,10,25);
+                inset.addColorStop(0,"#24192a");inset.addColorStop(.55,"#130c19");
+                inset.addColorStop(1,"#08050d");
+                c.fillStyle=inset;c.fill();
+                c.strokeStyle="#55435f";c.lineWidth=.55;c.stroke();
                 for(let pin=0;pin<9;++pin) {
-                    const x=10.7+pin*5.22, y=pin===0?13:pin===8?5.8:7.3;
+                    const x=10.7+pin*5.10, y=pin===0?13:pin===8?5.8:7.3;
                     // The outer pad is shortened before the lock opening
                     // at y=18.55; its pocket never spans the absent wall.
                     const height=pin===0?10.8:pin===8?10.8:16.5-y+7;
@@ -141,6 +181,12 @@ Item {
                 socket.addColorStop(0,"#382b40");socket.addColorStop(.22,"#100a16");
                 socket.addColorStop(1,"#08050c");
                 c.fillStyle=socket;c.fillRect(54.35,19.0,1.2,15.6);
+                c.beginPath();c.moveTo(54.55,18.85);c.lineTo(57.7,18.85);
+                c.lineTo(58.9,20.1);c.lineTo(55.55,20.1);c.closePath();
+                c.fillStyle="#4d3e58";c.fill();
+                c.beginPath();c.moveTo(55.55,34.5);c.lineTo(58.9,34.5);
+                c.lineTo(57.6,35.45);c.lineTo(54.45,35.45);c.closePath();
+                c.fillStyle="#24192e";c.fill();
                 c.beginPath();c.moveTo(54.55,18.85);c.lineTo(57.7,18.85);
                 c.strokeStyle="#73607f";c.lineWidth=.5;c.stroke();
                 // Independent switch body protrudes from the inset wall.

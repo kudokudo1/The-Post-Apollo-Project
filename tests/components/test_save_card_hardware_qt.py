@@ -60,6 +60,11 @@ Rectangle {
     for x in range(409,415):
         for y in range(94,103):
             assert image.pixelColor(x,y).name()=="#111019",(x,y,image.pixelColor(x,y).name())
+    # The same diagonal inset has a solid continuous support lip at
+    # multiple points; no antialiased background pinhole in this corner.
+    for x,y in [(13.7,6.7),(12.5,7.8),(10.0,10.5),(56.8,35.7),(56.8,37.2)]:
+        c=image.pixelColor(round(250+(x-4)*3),round(10+(y-2)*3))
+        assert c.name()!="#111019" and c.red()>30 and c.blue()>38,(x,y,c.name())
     r,g,b,_=image.pixelColor(407,77).getRgb()
     assert r>g+30 and b>g+10,(r,g,b) # actual separate magenta switch
     assert image.pixelColor(10,10).name()=="#111019"

@@ -65,6 +65,21 @@ class ReceiptTests(unittest.TestCase):
         with self.assertRaises(ValueError):receipts.write(r)
         r=self.loaded();receipts.write(r)
         self.assertTrue(receipts.ack(G,discard=True));self.assertEqual(receipts.scan(),[])
+    def test_v2_preserves_exact_observations_and_ack_refuses_missing_evidence(self):
+        report=overlay.StartupReport(0);report.spawned(S)
+        marks=[{"id":"camera","elapsedMs":0},{"id":"event-loop","elapsedMs":200},{"id":"dock-frame","elapsedMs":1200}]
+        report.snapshot(True,100,100,3*S,observations=marks)
+        r=receipts.from_report(report,G,False,123456789)
+        self.assertEqual(r["version"],2);self.assertEqual(r["milestones"],marks)
+        receipts.write(r);self.assertEqual(receipts.scan(),[r])
+        path=Path(self.tmp.name)/"notifications-history.json"
+        item={"id":"apollo-startup-"+G,"sourceId":"apollo-startup","context":{"generation":G,"elapsedMs":3000,"outcome":"ready"}}
+        path.write_text(json.dumps({"notifications":[item]}));self.assertFalse(receipts.ack(G,path))
+        item["context"]["milestones"]=marks
+        path.write_text(json.dumps({"notifications":[item]}));self.assertTrue(receipts.ack(G,path))
+        r["milestones"]=[{"id":"private-title","elapsedMs":0}]
+        self.assertFalse(receipts.valid(r))
+
     def test_central_lifetime_only(self):
         q=(ROOT/"services/notifications/NotificationsService.qml").read_text()
         self.assertIn("StartupPolicy.isStartup(notification)",q)

@@ -128,6 +128,7 @@ PanelWindow {
         value: function(text) { return hyperVoiceReader.openSelectedTextDraft(text); }
     }
     Component.onCompleted: {
+        startupCoordinator.record("shell-completed");
         Quickshell.watchFiles = false;
         // Preserve one warm collector, now independent of widget visibility.
         KillBackend.KillStore.collectionEnabled = true;
@@ -629,11 +630,14 @@ PanelWindow {
             item.topPanel = shellRoot;
             item.bottomPanel = bottomCenterTrayWindow;
             item.targetOutput = Qt.binding(() => shellRoot.bottomDockOutput);
+            item.milestones = Qt.binding(() => startupCoordinator.milestones);
         }
     }
 
     // The rail boundary is independent of optional setup or network data.
     WidgetStartupCoordinator {
+        id: startupCoordinator
+        desiredOutput: shellRoot.preferredShellOutput
         topPanel: shellRoot
         bottomPanel: bottomCenterTrayWindow
         targetOutput: shellRoot.bottomDockOutput
@@ -1060,6 +1064,7 @@ PanelWindow {
 
             AppControlColdHost {
                 id: appControlHost
+                Component.onCompleted: startupCoordinator.record("appcontrol-host")
                 sourceUrl: Qt.resolvedUrl("widgets/AppControlShellMount.qml")
                 shellBindings: appControlMountBindings
             }
@@ -1209,6 +1214,7 @@ PanelWindow {
 
         Mediaplayer {
             id: sharedMediaDock
+            Component.onCompleted: startupCoordinator.record("media")
         shelfMediaPortOwner: shelfWindow
             wireRevealEnabled: true
             onWireRevealRequested: shellRoot.cordsVisible = !shellRoot.cordsVisible
@@ -1249,6 +1255,7 @@ PanelWindow {
 
             CameraW {
                 id: cameraWindow
+                Component.onCompleted: startupCoordinator.record("camera")
                 geometryStore: widgetGeometryStore
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
@@ -1295,6 +1302,7 @@ PanelWindow {
 
             HospitalW {
                 id: hospitalWindow
+                Component.onCompleted: startupCoordinator.record("hospital")
                 geometryStore: widgetGeometryStore
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
@@ -1375,6 +1383,8 @@ PanelWindow {
 
             LazyWidgetHost {
                 id: financeWidgetHost
+                Component.onCompleted: startupCoordinator.record("finance-host")
+                onWindowChanged: if (prewarmed && window) startupCoordinator.record("finance-prewarm")
                 widgetId: "finance"
                 asynchronousFirstOpen: true
                 component: Component {
@@ -1515,6 +1525,8 @@ PanelWindow {
             // Built on first open, never torn down (memory: PR 1).
             LazyWidgetHost {
                 id: gitHost
+                Component.onCompleted: startupCoordinator.record("git-host")
+                onWindowChanged: if (prewarmed && window) startupCoordinator.record("git-prewarm")
                 widgetId: "git"
                 asynchronousFirstOpen: true
                 component: Component {
@@ -1568,6 +1580,7 @@ PanelWindow {
 
             CompanyNetworkW {
                 id: companyNetworkWindow
+                Component.onCompleted: startupCoordinator.record("company-network")
                 geometryStore: widgetGeometryStore
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
@@ -1600,6 +1613,7 @@ PanelWindow {
 
             TasksW {
                 id: tasksWindow
+                Component.onCompleted: startupCoordinator.record("tasks")
                 geometryStore: widgetGeometryStore
                 knowledgeReferenceOpener: function(value) { return projectorEntry.openKnowledgeReference(value); }
                 TesseractBackend.SpatialWidgetRegistration {
@@ -1646,6 +1660,7 @@ PanelWindow {
 
             ForestW {
                 id: forestWindow
+                Component.onCompleted: startupCoordinator.record("forest")
                 geometryStore: widgetGeometryStore
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
@@ -1713,6 +1728,7 @@ PanelWindow {
 
         ApolloHubW {
             id: apolloHubWindow
+            Component.onCompleted: startupCoordinator.record("apollo-hub")
             geometryStore: widgetGeometryStore
             // Catalog view only: the same shell-owned factory used by Mixer.
             gearAvailable: apolloSongGear.loadedDesktopGear && !apolloSongGear.layoutRosterBusy
@@ -1832,6 +1848,7 @@ PanelWindow {
             }
             NetworkW {
                 id: sharedNetworkWindow
+                Component.onCompleted: startupCoordinator.record("network")
                 geometryStore:widgetGeometryStore
                 TesseractBackend.SpatialWidgetRegistration {registry:sharedWidgetRegistry;owner:sharedNetworkWindow;widgetId:"network";displayName:"NETWORK"}
                 screen:shellRoot.screen
@@ -1860,6 +1877,7 @@ PanelWindow {
 
             CpuPlusW {
                 id: cpuPlusWindow
+                Component.onCompleted: startupCoordinator.record("cpuplus")
                 geometryStore: widgetGeometryStore
                 launcherOutput:shellRoot.screen
                 launcherFace:shellRoot.widgetLauncherFace(cpuButton,shellRoot,false)
@@ -1990,6 +2008,7 @@ PanelWindow {
 
             WeatherStationW {
                 id: weatherStationWindow
+                Component.onCompleted: startupCoordinator.record("weather")
                 geometryStore: widgetGeometryStore
                 launcherOutput:shellRoot.screen
                 launcherFace:shellRoot.widgetLauncherFace(weatherButton,shellRoot,false)
@@ -2018,6 +2037,7 @@ PanelWindow {
 
         Volumebar {
             id: sharedVolumeDock
+            Component.onCompleted: startupCoordinator.record("volume")
             wireRevealEnabled: true
             onWireRevealRequested: shellRoot.cordsVisible = !shellRoot.cordsVisible
             mixerOutput: shellRoot.preferredShellOutput
@@ -2044,6 +2064,7 @@ PanelWindow {
 
             MessagingW {
                 id: messagingWindow
+                Component.onCompleted: startupCoordinator.record("social")
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
                     owner: messagingWindow
@@ -2085,6 +2106,7 @@ PanelWindow {
 
             TimeW {
                 id: timewWindow
+                Component.onCompleted: startupCoordinator.record("time")
                 geometryStore: widgetGeometryStore
                 launcherOutput:shellRoot.screen
                 launcherFace:shellRoot.widgetLauncherFace(clockDock,shellRoot,false)
@@ -2130,6 +2152,7 @@ PanelWindow {
 
             NotificationsHubW {
                 id: notificationsHubWindow
+                Component.onCompleted: startupCoordinator.record("notifications")
                 geometryStore: widgetGeometryStore
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
@@ -2728,6 +2751,7 @@ PanelWindow {
     // the bottom-right. Both are independent masked PanelWindows.
     Trash {
         id: trashWindow
+        Component.onCompleted: startupCoordinator.record("trash")
         geometryStore:widgetGeometryStore
         TesseractBackend.SpatialWidgetRegistration {registry:sharedWidgetRegistry;owner:trashWindow;widgetId:"trash";displayName:"TRASH++"}
         dockHost: bottomCenterTrayWindow.contentItem
@@ -2742,6 +2766,7 @@ PanelWindow {
 
     TomographW {
         id: tomographWindow
+        Component.onCompleted: startupCoordinator.record("tomograph")
         geometryStore: widgetGeometryStore
         TesseractBackend.SpatialWidgetRegistration {
             registry: sharedWidgetRegistry
@@ -2936,6 +2961,7 @@ PanelWindow {
 
     ProjectorW {
         id: projectorWindow
+        Component.onCompleted: startupCoordinator.record("projector")
         widgetRegistry: sharedWidgetRegistry
         TesseractBackend.SpatialWidgetRegistration {
             registry: sharedWidgetRegistry
@@ -2958,6 +2984,7 @@ PanelWindow {
 
     CreationStationW {
         id: creationStationWindow
+        Component.onCompleted: startupCoordinator.record("creation-station")
         TesseractBackend.SpatialWidgetRegistration {
             registry: sharedWidgetRegistry
             owner: creationStationWindow
@@ -2975,6 +3002,7 @@ PanelWindow {
 
     MusicCreationStationW {
         id: musicCreationStationWindow
+        Component.onCompleted: startupCoordinator.record("music-creation-station")
         geometryStore: widgetGeometryStore
         TesseractBackend.SpatialWidgetRegistration {
             registry: sharedWidgetRegistry
@@ -2990,6 +3018,7 @@ PanelWindow {
 
     SoulW {
         id: soulWindow
+        Component.onCompleted: startupCoordinator.record("soul")
         shelfPicker: shelfWindow
         TesseractBackend.SpatialWidgetRegistration {
             registry: sharedWidgetRegistry
@@ -3010,6 +3039,7 @@ PanelWindow {
     // Independent masked reader; preserve Power at the far-right corner.
     HyperVoice {
         id: hyperVoiceReader
+        Component.onCompleted: startupCoordinator.record("cherry")
         dockHost: bottomCenterTrayWindow.contentItem
         screen: shellRoot.bottomDockOutput
         dockRightMargin: 131 // Shift left one 50px face + 8px utility gap.
@@ -3028,6 +3058,7 @@ PanelWindow {
     // The file window is independent of the shared tray/Shelf launch panel.
     CredenzaW {
         id: shelfWindow
+        Component.onCompleted: startupCoordinator.record("credenza")
         geometryStore: widgetGeometryStore
         shelfMediaDeck: sharedMediaDock.systemMonitorDeck
         onCredenzaDvdRequested: request => sharedMediaDock.setOutCredenzaDvd(request)
@@ -3049,6 +3080,7 @@ PanelWindow {
 
     Power {
         id: powerDockOwner
+        Component.onCompleted: startupCoordinator.record("power")
         TesseractBackend.SpatialWidgetRegistration {registry:sharedWidgetRegistry;owner:powerDockOwner;widgetId:"power";displayName:"POWER"}
         dockHost: bottomCenterTrayWindow.contentItem
         screen: shellRoot.bottomDockOutput

@@ -31,8 +31,28 @@ The witness in Quickshell measures each rail as four observed milestones,
 - **Mapped**: its backing window is visible there.
 - **First frame**: a frame was swapped on that output after mapping.
 
-Quickshell does not report a per-widget percentage while compiling its
-configuration, so the configuration step is a single milestone.
+During a synchronous event-loop stall the external overlay can only show its
+last acknowledged snapshot; it does not fabricate per-widget motion.
+Quickshell does not report a reliable per-widget percentage during synchronous
+configuration, so the configuration step remains one milestone. The *widget
+callback count* next to the bar is separate: 26 resident widget/dock/host
+completion callbacks, plus output assignment, mapped surface, event-loop,
+first-frame and both-rails checkpoints. Explicitly requested Git/Finance
+prewarm can appear as a separate mounted checkpoint; a resident lazy host is
+not a mounted widget. Ordinary on-demand opens and App Control's post-rail
+compile-only preparation are not startup credit.
+
+The shared coordinator observes each allowlisted checkpoint once and uses a
+native monotonic timer, with zero at the first observed QML checkpoint. These
+are timestamps of callbacks, not per-widget construction duration, CPU time,
+physical scanout or exclusive intervals. Compare successive checkpoints to
+identify which phase needs a narrower measurement. First observed mapping and
+frame marks may precede a later output remap; the bar still verifies the final
+output independently. The ordinary shell emits bounded `STARTUP_MILESTONE`
+log lines with no user paths, names or contents. The explicit overlay adds
+this same ledger to its existing authenticated receipt; the retained startup
+notification lists every observed checkpoint and measured relative time.
+Older version-1 receipts remain supported.
 
 ## Fail state
 

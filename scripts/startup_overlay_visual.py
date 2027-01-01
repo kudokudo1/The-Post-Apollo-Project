@@ -112,7 +112,7 @@ def cross_close(cr, cairo, colors, rect, pressed=False, glyph=CROSS):
 
 
 def render(cr, cairo, colors, elapsed, label, percent, panel_count, diagnostics=None,
-           failed=False, close_pressed=False, glyph=CROSS):
+           failed=False, close_pressed=False, glyph=CROSS, milestone_summary=""):
     rim = colors["orange"]
     x,y,w,h = POCKET if diagnostics is not None else CARD
     cr.set_operator(cairo.OPERATOR_SOURCE)
@@ -133,15 +133,19 @@ def render(cr, cairo, colors, elapsed, label, percent, panel_count, diagnostics=
     for baseline,size,token,text in ((21,10,"cyan","POST APOLLO  //  STARTUP"),
             (52,18,"orange","Loading Post Apollo"),
             (75,14,"red" if failed else "white",f"{label}  //  {percent}%"),
-            (137,10,"cyan",f"ELAPSED  //  {elapsed:.2f} s")):
+            (132 if milestone_summary else 137,10,"cyan",f"ELAPSED  //  {elapsed:.2f} s")):
         cr.set_source_rgb(*colors[token]); cr.set_font_size(size)
         cr.move_to(x+15,baseline); cr.show_text(text)
 
     if panel_count is not None:
         stages = f"PANELS  //  {panel_count}/2 ({panel_count * 50}%)"
         cr.set_font_size(10)
-        cr.move_to(x+w-15-cr.text_extents(stages).x_advance,137)
+        cr.move_to(x+w-15-cr.text_extents(stages).x_advance,132 if milestone_summary else 137)
         cr.show_text(stages)
+
+    if milestone_summary:
+        cr.set_source_rgb(*colors["cyan"]); cr.set_font_size(9)
+        cr.move_to(x+15,145); cr.show_text(milestone_summary)
 
     def control(rect, text):
         bx, by, bw, bh = rect

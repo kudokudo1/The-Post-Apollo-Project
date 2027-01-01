@@ -23,6 +23,8 @@ Item {
     property bool topPainted: false
     property bool bottomPainted: false
     property bool initialized: false
+    property var milestones: []
+    onMilestonesChanged: Qt.callLater(witness.pump)
     property bool stopped: false
     property string delivered: ""
     property var inFlight: []
@@ -96,11 +98,14 @@ Item {
         return String(percent);
     }
     function snapshot() {
-        return [initialized ? "1" : "0",
+        const state = [initialized ? "1" : "0",
                 railPercent(topPanel, topEligible, topPainted),
                 railPercent(bottomPanel, bottomEligible, bottomPainted)];
+        if (milestones.length)
+            state.push("m=" + milestones.map(row => row.id + ":" + row.elapsedMs).join(","));
+        return state;
     }
-    function final(state) {
+    function terminalState(state) {
         return state[0] === "1" && (state[1] === "100" || state[1] === "F")
             && (state[2] === "100" || state[2] === "F");
     }
@@ -153,7 +158,7 @@ Item {
             if (exitStatus === 0 && exitCode === 0) {
                 witness.delivered = witness.inFlight.join(" ");
                 witness.retries = 0;
-                if (witness.final(witness.inFlight))
+                if (witness.terminalState(witness.inFlight))
                     witness.stopped = true;
             } else if (exitStatus === 0 && exitCode === 1) {
                 // Not acknowledged in time (a busy desktop): keep the state

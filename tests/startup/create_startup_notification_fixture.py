@@ -8,7 +8,7 @@ from startup_notification_receipts import from_report, write
 S=10**9
 now=time.time_ns()//10**6
 def ready(g,hidden=False):
-    r=StartupReport(0);r.spawned(S);r.snapshot(True,100,75,2*S);r.snapshot(True,100,100,3*S)
+    r=StartupReport(0);r.spawned(S);r.snapshot(True,100,75,2*S);r.snapshot(True,100,100,3*S,observations=[{"id":"camera","elapsedMs":0},{"id":"dock-frame","elapsedMs":1200}] if g=="a" else None)
     write(from_report(r,g*32,hidden,now))
 if len(sys.argv)>1 and sys.argv[1]=="extra":
     ready("d")

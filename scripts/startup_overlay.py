@@ -14,6 +14,8 @@ import sys
 import tempfile
 import time
 import traceback
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import startup_milestones as milestones
 
 PREFIX = "POST_APOLLO_STARTUP_"
 TOKEN = PREFIX + "TOKEN"
@@ -61,6 +63,7 @@ class StartupReport:
         self.ended = None
         self.reason = None
         self.waiting = None
+        self.milestones = []
 
     @property
     def ready(self):
@@ -79,9 +82,15 @@ class StartupReport:
         self._complete("spawn", now)
         self.began["config"] = now
 
-    def snapshot(self, configured, top, dock, now):
+    def snapshot(self, configured, top, dock, now, observations=None):
         if self.ended is not None or "spawn" not in self.until:
             return
+        # Append-only observation ledger. A stale/reordered snapshot cannot
+        # rewrite the observed times, and observations never affect percent.
+        if (observations is not None and milestones.valid(observations,
+                max_ms=max(0, (now-self.start)//1_000_000))
+                and observations[:len(self.milestones)] == self.milestones):
+            self.milestones = [dict(row) for row in observations]
         if configured and "config" not in self.until:
             self._complete("config", now)
             self.began.update(top=now, dock=now)
@@ -164,11 +173,18 @@ class StartupReport:
 
 
 def parse_state(text):
-    match = STATE.fullmatch(text)
+    parts = text.split(" ")
+    if len(parts) not in (4, 5):
+        return None
+    match = STATE.fullmatch(" ".join(parts[:4]))
     if not match:
         return None
     configured, *rails = match.groups()
-    return (configured == "1", *(v if v == "F" else int(v) for v in rails))
+    state = (configured == "1", *(v if v == "F" else int(v) for v in rails))
+    if len(parts) == 4:
+        return state
+    observations = milestones.decode(parts[4])
+    return state + (observations,) if observations is not None else None
 
 
 def notify(values):
@@ -213,7 +229,9 @@ def verified_state(listener, token, target):
     with conn:
         conn.settimeout(0.25)
         try:
-            payload = conn.recv(160)
+            payload, _, flags, _ = conn.recvmsg(milestones.MAX_PAYLOAD + 160)
+            if flags & socket.MSG_TRUNC:
+                return False
             if target.poll() is not None:
                 return False
             pid, uid, _ = struct.unpack("3i", conn.getsockopt(
@@ -243,7 +261,7 @@ def alive(pid):
 
 
 def main():
-    if len(sys.argv) == 5 and sys.argv[1] == "--state":
+    if len(sys.argv) in (5, 6) and sys.argv[1] == "--state":
         try:
             return notify(sys.argv[2:])
         except OSError:
@@ -373,7 +391,8 @@ def main():
                     render(cr, cairo, colors, report.elapsed(now), report.label(),
                            report.main_percent(), report.panel_count(),
                            tuple(report.rows(now)) if expanded else None,
-                           failed=report.is_failed, close_pressed=close_pressed, glyph=glyph)
+                           failed=report.is_failed, close_pressed=close_pressed, glyph=glyph,
+                           milestone_summary=milestones.summary(report.milestones))
                     drawn_state = (report.main_percent(), report.ended is not None)
                 except Exception:
                     traceback.print_exc()
@@ -531,7 +550,8 @@ def main():
                         if state is None:
                             break
                         if state:
-                            report.snapshot(*state, time.monotonic_ns())
+                            report.snapshot(*state[:3], time.monotonic_ns(),
+                                            observations=state[3] if len(state) == 4 else None)
                     status = target.poll()
                     if status is not None and not exit_seen:
                         exit_seen = True

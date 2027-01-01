@@ -28,13 +28,13 @@ ShellRoot{
         if(!s.historyReady||!s.policyReady)return;
         if(r.phase==="read"){
             if(!producer.scanned||producer.pending.length)return;
-            if(s.startupPopupSeconds!==15||!r.row(r.a)||!r.row(r.b)||!r.row(r.c)||!r.row(r.d)||[r.a,r.b,r.c,r.d].some(id=>r.row(id,true))){r.fail("cold settings/history or popup replay");return;}
+            if(s.startupPopupSeconds!==15||!r.row(r.a)||r.row(r.a)?.context?.milestones?.[1]?.elapsedMs!==1200||!r.row(r.b)||!r.row(r.c)||!r.row(r.d)||[r.a,r.b,r.c,r.d].some(id=>r.row(id,true))){r.fail("cold settings/history or popup replay");return;}
             console.info("STARTUP_NATIVE_COLD_PASS exact persisted settings and 4 retained receipts");Qt.quit();return;
         }
         if(r.step===0){
             const a=r.row(r.a),b=r.row(r.b),c=r.row(r.c),active=r.row(r.a,true);
             if(!a||!b||!c||!active)return;
-            if(s.startupPopupSeconds!==60||active.expiresAt<Date.now()+45000||active.expiresAt>Date.now()+61000||a.context.elapsedMs!==3000||a.context.outcome!=="ready"||c.context.outcome!=="failed"||r.row(r.b,true)||r.row(r.c,true)){r.fail("default lifetime or hidden/stale/actual receipt");return;}
+            if(s.startupPopupSeconds!==60||active.expiresAt<Date.now()+45000||active.expiresAt>Date.now()+61000||a.context.elapsedMs!==3000||a.context.milestones?.[0]?.id!=="camera"||a.context.milestones?.[1]?.elapsedMs!==1200||a.context.outcome!=="ready"||c.context.outcome!=="failed"||r.row(r.b,true)||r.row(r.c,true)){r.fail("default lifetime or hidden/stale/actual receipt");return;}
             const field=r.find(hub.contentItem,"startupPopupSecondsInput"),slider=r.find(hub.contentItem,"startupPopupSecondsFader");if(!field||!field.visible||!slider||!slider.visible)return;
             if(!s.dismissPopup(r.a)||r.row(r.a,true)||!r.row(r.a)){r.fail("manual popup close deletes history");return;}
             pointer.mouseClick(slider,slider.width/2,slider.height/2,Qt.LeftButton,Qt.NoModifier,0);

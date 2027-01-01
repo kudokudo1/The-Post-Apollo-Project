@@ -9,6 +9,8 @@ import stat
 import sys
 import tempfile
 import time
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import startup_milestones as milestones
 
 ID = re.compile(r"[0-9a-f]{32}")
 MAX_RECEIPTS = 32
@@ -40,11 +42,16 @@ def integer(v, lo, hi):
 
 
 def valid(row):
-    if not isinstance(row, dict) or set(row) != {"version", "generation", "completedAt", "elapsedMs", "outcome", "status", "popupSuppressed", "rows"}:
+    keys = {"version", "generation", "completedAt", "elapsedMs", "outcome", "status", "popupSuppressed", "rows"}
+    if not isinstance(row, dict) or row.get("version") not in (1, 2):
         return False
-    if row["version"] != 1 or not isinstance(row["generation"], str) or not ID.fullmatch(row["generation"]):
+    if set(row) != (keys | {"milestones"} if row["version"] == 2 else keys):
+        return False
+    if not isinstance(row["generation"], str) or not ID.fullmatch(row["generation"]):
         return False
     if not integer(row["completedAt"], 1, 2**53-1) or not integer(row["elapsedMs"], 0, 24*60*60*1000):
+        return False
+    if row["version"] == 2 and not milestones.valid(row["milestones"], row["elapsedMs"]):
         return False
     if row["outcome"] not in ("ready", "failed", "incomplete") or type(row["popupSuppressed"]) is not bool:
         return False
@@ -78,6 +85,8 @@ def from_report(report, generation, suppressed, completed_at=None):
     result = {"version": 1, "generation": generation, "completedAt": completed_at if completed_at is not None else time.time_ns() // 1_000_000,
               "elapsedMs": elapsed, "outcome": outcome, "status": report.label(),
               "popupSuppressed": bool(suppressed), "rows": rows}
+    if report.milestones:
+        result.update(version=2, milestones=report.milestones)
     if not valid(result):
         raise ValueError("Invalid terminal startup receipt")
     return result
@@ -173,7 +182,8 @@ def ack(generation, history=None, discard=False):
                    and isinstance(x.get("context"),dict)
                    and x["context"].get("generation") == generation
                    and x["context"].get("elapsedMs") == row["elapsedMs"]
-                   and x["context"].get("outcome") == row["outcome"] for x in rows):
+                   and x["context"].get("outcome") == row["outcome"]
+                   and (row["version"] == 1 or x["context"].get("milestones") == row["milestones"]) for x in rows):
             return False
     f.unlink();fsync_dir(p)
     return True

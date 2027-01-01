@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'scripts/startup_overlay.py'
+      - 'scripts/startup_milestones.py'
+      - 'components/WidgetStartupCoordinator.qml'
+      - 'components/StartupReadinessWitness.qml'
       - 'scripts/startup_overlay_visual.py'
       - 'scripts/startup_notification_receipts.py'
       - 'services/notifications/StartupNotification*'
@@ -77,13 +80,13 @@ jobs:
           # rail frame-swapped witness; no desktop shell or real user data.
           mkdir -p "$work/measure/components" "$work/measured-state"
           cp tests/fixtures/StartupOverlayWitnessNative.qml "$work/measure/shell.qml"
-          cp components/StartupReadinessWitness.qml "$work/measure/components/"
+          cp components/StartupReadinessWitness.qml components/WidgetStartupCoordinator.qml "$work/measure/components/"
           env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_STATE_HOME="$work/measured-state" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$(basename "$socket")" GDK_BACKEND=wayland XDG_SESSION_TYPE=wayland DISPLAY= timeout 30s dbus-run-session /usr/bin/python3 -B scripts/startup_overlay.py --path "$work/measure" |& tee "$work/measured-log"
           # A presented intermediate GTK frame and final 100% frame must
           # precede receipt handoff. A terminal console line alone is not a
           # visual witness.
           /usr/bin/python3 -B tests/startup/check_startup_overlay_frames.py "$work/measured-log"
-          XDG_STATE_HOME="$work/measured-state" /usr/bin/python3 -B scripts/startup_notification_receipts.py scan | /usr/bin/python3 -c 'import json,sys; r=json.load(sys.stdin); assert len(r)==1 and r[0]["outcome"]=="ready" and r[0]["elapsedMs"]>0 and all(x["status"]=="ready" and x["percent"]==100 for x in r[0]["rows"]); print("STARTUP_ACTUAL_RAIL_WITNESS_PASS")'
+          XDG_STATE_HOME="$work/measured-state" /usr/bin/python3 -B scripts/startup_notification_receipts.py scan | /usr/bin/python3 -c 'import json,sys; r=json.load(sys.stdin); assert len(r)==1 and r[0]["outcome"]=="ready" and r[0]["elapsedMs"]>0 and all(x["status"]=="ready" and x["percent"]==100 for x in r[0]["rows"]); assert r[0]["version"]==2; m={x["id"]:x["elapsedMs"] for x in r[0]["milestones"]}; assert {"camera","hospital","event-loop","top-frame","dock-frame","rails-ready"}<=m.keys(), m; assert m["dock-frame"]-m["top-frame"]>=500,m; print("STARTUP_ACTUAL_RAIL_WITNESS_PASS",m)'
           ipc="$(find "$work/runtime" -type s -name 'sway-ipc.*.sock' -print -quit)"
           [ -n "$ipc" ]
           env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$(basename "$socket")" SWAYSOCK="$ipc" GDK_BACKEND=wayland XDG_SESSION_TYPE=wayland DISPLAY= timeout 30s dbus-run-session /usr/bin/python3 -B tests/startup/native_failed_overlay.py

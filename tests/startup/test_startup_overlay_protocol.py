@@ -10,6 +10,7 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[2]
 HELPER=ROOT/"scripts/startup_overlay.py"
+sys.path.insert(0,str(ROOT/"scripts"))
 spec=importlib.util.spec_from_file_location("overlay", HELPER)
 overlay=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(overlay)
@@ -56,7 +57,8 @@ class StartupIdentity(unittest.TestCase):
                 self.assertEqual(wrong.wait(timeout=4),overlay.RETRY)
 
             for values, expected in ((("0","0","0"),(False,0,0)), (("1","75","F"),(True,75,"F")),
-                                     (("1","100","100"),(True,100,100))):
+                                     (("1","100","100"),(True,100,100)),
+                                     (("1","75","100","m=camera:0,event-loop:9"),(True,75,100,[{"id":"camera","elapsedMs":0},{"id":"event-loop","elapsedMs":9}]))):
                 command=[sys.executable,str(HELPER),"--state",*values]
                 # Snapshots are idempotent: the same one is acknowledged again.
                 for _ in range(2):
@@ -80,7 +82,11 @@ class StartupIdentity(unittest.TestCase):
 
     def test_snapshot_grammar(self):
         self.assertEqual(overlay.parse_state("STATE 1 100 F"),(True,100,"F"))
-        for bad in ("STATE 2 0 0","STATE 1 101 0","STATE 1 05 0","STATE 1 -1 0","STATE 1 50","STATE 1 50 50 x"):
+        self.assertEqual(overlay.parse_state("STATE 1 100 F m=camera:0,event-loop:10"),
+                         (True,100,"F",[{"id":"camera","elapsedMs":0},{"id":"event-loop","elapsedMs":10}]))
+        for bad in ("STATE 2 0 0","STATE 1 101 0","STATE 1 05 0","STATE 1 -1 0","STATE 1 50","STATE 1 50 50 x", "STATE 1 50 50 m=private-title:0", "STATE 1 50 50 m=camera:1",
+                    "STATE 1 50 50 m=camera:0,camera:1", "STATE 1 50 50 m=camera:0,event-loop:600001",
+                    "STATE 1 50 50 m=camera:0,event-loop:11,top-frame:10"):
             self.assertIsNone(overlay.parse_state(bad),bad)
 
     def test_input_reaches_controls_only_without_keyboard_focus(self):
@@ -125,6 +131,21 @@ class StartupReportStates(unittest.TestCase):
         self.assertEqual(report.elapsed(5000 * S), 3)
         self.assertEqual([r[3] for r in report.rows(5000 * S)], [.1, .9, 1, 2])
 
+    def test_monotonic_observations_never_buy_progress_or_rewrite_history(self):
+        report = self.loaded()
+        rows=[{"id":"camera","elapsedMs":0},{"id":"event-loop","elapsedMs":100}]
+        report.snapshot(True,0,0,2*S,observations=rows)
+        self.assertEqual(report.main_percent(),40)
+        report.snapshot(True,0,0,3*S,observations=[{"id":"hospital","elapsedMs":0}])
+        self.assertEqual(report.milestones,rows)
+        report.snapshot(True,100,75,4*S,observations=rows+[{"id":"top-frame","elapsedMs":1500}])
+        self.assertEqual(report.main_percent(),92)
+        report.snapshot(True,100,100,5*S,observations=rows+[{"id":"top-frame","elapsedMs":1500},{"id":"dock-frame","elapsedMs":3100}])
+        self.assertEqual(report.main_percent(),100)
+        self.assertEqual(len(report.milestones),4)
+        report.snapshot(True,100,100,6*S,observations=rows)
+        self.assertEqual(len(report.milestones),4)
+
     def test_one_failed_rail_marks_that_rail_and_the_whole_load(self):
         report = self.loaded()
         report.snapshot(True, 50, "F", 2 * S)
@@ -165,6 +186,20 @@ class StartupReportStates(unittest.TestCase):
         report.stop("Quickshell already running // not started", 15 * S)
         self.assertTrue(report.is_failed)
         self.assertEqual(next(report.rows(99 * S))[2:4], ("FAILED", 15))
+
+    def test_milestone_vocabulary_matches_actual_owner_callbacks(self):
+        import json,re
+        from startup_milestones import EAGER,LABELS
+        source=(ROOT/"components/WidgetStartupCoordinator.qml").read_text()
+        qml_ids=re.search(r"milestoneIds: (\[[\s\S]*?\])",source).group(1)
+        self.assertEqual(set(json.loads(qml_ids)),set(LABELS))
+        js=(ROOT/"services/notifications/StartupNotificationPolicy.js").read_text()
+        labels=json.loads(re.search(r"const milestoneLabels = (\{.*?\});",js).group(1))
+        self.assertEqual(labels,LABELS)
+        shell=(ROOT/"shell.qml").read_text()
+        callbacks=re.findall(r'Component.onCompleted: startupCoordinator.record\("([a-z-]+)"\)',shell)
+        self.assertEqual(set(callbacks),set(EAGER))
+        self.assertEqual(len(callbacks),len(EAGER))
 
     def test_ordinary_shell_does_not_load_witness(self):
         shell=(ROOT/"shell.qml").read_text()
@@ -232,7 +267,8 @@ class StartupAppearance(unittest.TestCase):
                 surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, *appearance.EXPANDED)
                 cr = cairo.Context(surface)
                 appearance.render(cr, cairo, colors, 1.0, "label", 40, 1, diagnostics,
-                                  failed=failed, close_pressed=failed)
+                                  failed=failed, close_pressed=failed,
+                                  milestone_summary="CALLBACKS 26/26 // Music Creation Station +20.00s")
                 surface.flush()
                 # Main bar ink at the fill's vertical center.
                 stride, data = surface.get_stride(), surface.get_data()

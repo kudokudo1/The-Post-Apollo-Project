@@ -4,11 +4,12 @@ root = Path(__file__).resolve().parents[2] / "widgets/cpuplus"
 ids = (root / "CpuPlusIdManagementPane.qml").read_text()
 places = (root / "CpuPlusSavedPlacesPanel.qml").read_text()
 cancel = ids.split('label: "CANCEL REMOVAL"', 1)[1].split('onClicked: pane.cancelRemove()', 1)[0]
-assert "destructive: true" in cancel and "accentColor: Colors.red" in cancel
+assert "destructive: false" in cancel and "accentColor: Colors.red" in cancel
+assert "CancelButton { keyboardActivationSignal:" in ids
 assert 'interactive: pane.pendingRemoveId === ""' in cancel
 create = ids.split('label: pane.creatingId ? "CANCEL NEW ID" : "+ NEW ID"', 1)[1].split("newIdNameField.text", 1)[0]
-assert "destructive: pane.creatingId" in create
-assert "accentColor: pane.creatingId ? Colors.red : Colors.magenta" in create
+assert "destructive: false" in create
+assert "accentColor: cancelActive ? Colors.red : Colors.magenta" in create
 assert "pane.creatingId = !pane.creatingId;" in create
 remove = places.split("ActionButton {\n                            id: removeButton", 1)[1]
 assert "destructive: true" in remove and "accentColor: Colors.red" in remove

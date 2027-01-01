@@ -811,15 +811,27 @@ Item {
                            && !pane.reviewingDraft
                 onLeftClicked: pane.saveNote()
             }
-            AngelActionButton {
-                id: cancelNoteButton
-                width: 60
-                height: parent.height
-                label: pane.reviewingDraft ? "CLOSE" : "CANCEL"
-                labelPixelSize: 9
-                accentColor: Colors.cyan
-                available: pane.reviewingDraft || pane.noteInFlightId === ""
-                onLeftClicked: pane.closeNoteEditor()
+            Loader {
+                id:cancelNoteButton
+                width:60;height:parent.height
+                sourceComponent:pane.reviewingDraft?closeReview:cancelDraft
+                Component {
+                    id:closeReview
+                    AngelActionButton {
+                        label:"CLOSE";labelPixelSize:9;accentColor:Colors.cyan
+                        available:pane.reviewingDraft||pane.noteInFlightId===""
+                        onLeftClicked:pane.closeNoteEditor()
+                    }
+                }
+                Component {
+                    id:cancelDraft
+                    CancelButton {
+                        label:"CANCEL";labelPixelSize:9
+                        available:pane.reviewingDraft||pane.noteInFlightId===""
+                        keyboardActivationSignal:"leftClicked"
+                        onLeftClicked:pane.closeNoteEditor()
+                    }
+                }
             }
         }
 

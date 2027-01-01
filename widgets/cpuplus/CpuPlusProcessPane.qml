@@ -74,13 +74,14 @@ Column {
                 keyboardActivationSignal: "leftClicked"
                 onLeftClicked: { if(root.section==="PROCESSES" && visible && available) CpuPlusDiagnostics.request("census") }
             }
-            ActionButton {
+            CancelButton {
+                        cancelActive: !(root.censusRunning && CpuPlusDiagnostics.cancelled)
                 objectName: "cpuplusProcCancel"
                 width: 72
                 height: 28
                 label: root.censusRunning && CpuPlusDiagnostics.cancelled ? "STOPPING" : "CANCEL"
                 contentPadding: 2
-                accentColor: Colors.red
+                accentColor: cancelActive ? Colors.red : Colors.red
                 available: root.censusRunning && !CpuPlusDiagnostics.cancelled
                 acceptedButtons: Qt.LeftButton
                 keyboardActivationSignal: "leftClicked"

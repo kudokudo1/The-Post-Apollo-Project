@@ -2085,7 +2085,7 @@ Item {
                                     workspace.gate.confirm();
                             }
                         }
-                        ActionButton {
+                        CancelButton { cancelActive: !reviewPanel.reportReady;keyboardActivationSignal:"leftClicked";
                             id: reviewCancel
                             objectName: reviewPanel.capture || reviewPanel.report ? "cpuPlusBulkCancel" : "cpuPlusSingleCancel"
                             width: parent.width

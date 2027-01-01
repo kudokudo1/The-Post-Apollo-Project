@@ -1714,59 +1714,15 @@ Rectangle {
                 }
             }
 
-            Rectangle {
+            CancelButton {
                 id: voiceCancelButton
 
                 visible: root.speechInputService.busy
                 width: visible ? 66 : 0
                 height: composer.height
-                color:
-                    voiceCancelMouse.pressed
-                    ? Colors.black
-                    : Colors.dark
-                border.width:
-                    voiceCancelMouse.containsMouse ? 2 : 1
-                border.color:
-                    root.speechInputService.busy
-                    ? Colors.red
-                    : Colors.dark
-
-                RectangularShadow {
-                    anchors.fill: parent
-                    spread: 4
-                    z: -1
-                    opacity:
-                        voiceCancelMouse.containsMouse
-                        ? 0.48 : 0.28
-                    color: Colors.red
-                }
-
-                GohuText {
-                    anchors.centerIn: parent
-                    text: "CANCEL"
-                    font.pixelSize: 9
-                    color:
-                        voiceCancelMouse.containsMouse
-                        ? Colors.orange
-                        : Colors.red
-                }
-
-                MouseArea {
-                    id: voiceCancelMouse
-
-                    anchors.fill: parent
-                    enabled: root.speechInputService.busy
-                    hoverEnabled: true
-                    cursorShape:
-                        enabled
-                        ? Qt.PointingHandCursor
-                        : Qt.ArrowCursor
-
-                    onClicked: {
-                        root.speechInputService.cancel();
-                        receptionInput.forceActiveFocus();
-                    }
-                }
+                available: root.speechInputService.busy
+                label:"CANCEL"
+                onTriggered: {root.speechInputService.cancel(); receptionInput.forceActiveFocus()}
             }
 
             AskSendButton {

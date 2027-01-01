@@ -920,12 +920,13 @@ Item {
             Row {
                 width: parent.width
                 spacing: 5
-                ActionButton {
+                CancelButton { keyboardActivationSignal:"leftClicked";
+                        cancelActive: manager.createOpen
                     width: (parent.width-5)/2
                     height: 30
                     label: manager.createOpen?"CANCEL NEW ACCOUNT":"ADD MANUAL ACCOUNT"
                     labelPixelSize: 9
-                    accentColor: Colors.cyan
+                    accentColor: cancelActive ? Colors.red : Colors.cyan
                     available: manager.session.mode!=="demo"
                     onLeftClicked: {
                         manager.createOpen=!manager.createOpen;

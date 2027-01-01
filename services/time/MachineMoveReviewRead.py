@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from MachineMoveApproval import MoveApprovalGate, ApprovalError
-from MachineMoveJournal import MoveJournal, JournalError, suggested_path, GEOMETRY_OPERATION, TILED_OPERATION
+from MachineMoveJournal import MoveJournal, JournalError, suggested_path, GEOMETRY_OPERATION, TILED_OPERATION, TREE_OPERATION
 from MachineMoveReconciliation import inspect_pending, ReconciliationError
 from MachineWindowMovePilot import MoveRefused
 
@@ -85,10 +85,10 @@ def review_interruptions(*, journal, read_runner):
             "requires_manual_review": True,
             **({"operation":"floating_geometry","before_rect":before["before_rect"],
                 "target_rect":before["target_rect"]} if before.get("operation")==GEOMETRY_OPERATION else
-                {"operation":"two_tile_geometry",
+                {"operation":"split_tree_geometry" if before.get("operation")==TREE_OPERATION else "two_tile_geometry",
                  "before_rect":[p["before_rect"] for p in before["placements"]],
                  "target_rect":[p["target_rect"] for p in before["placements"]]}
-                 if before.get("operation")==TILED_OPERATION else {}),
+                 if before.get("operation") in (TILED_OPERATION,TREE_OPERATION) else {}),
         })
     return {
         "kind": "machine-m1o-interruption-review",

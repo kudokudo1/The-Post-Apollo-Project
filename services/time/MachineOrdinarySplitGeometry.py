@@ -1,0 +1,336 @@
+"""Ordinary explicit local split tree restore: exact same topology and members.
+
+Uses Sway's directional resize of the immediate next sibling, never arbitrary
+layout reconstruction, marks, focus, shell fragments or global commands.
+Every command is bound to a complete current unique workspace scope, exact
+ephemeral group IDs and strict original/target geometry in the ordinary journal.
+"""
+from __future__ import annotations
+import subprocess
+import time
+import uuid
+
+from MachineCaptureSaveV2 import _frame,_window_keys
+from MachineGeometryV2 import project_geometry
+from MachineCheckpointStore import load as load_checkpoint
+from MachineOrdinaryGeometry import (_display_geometry,_only,session_tag,read_saved,
+                                      GeometryRefused,ObservationChanging)
+from MachineOrdinaryTiledGeometry import _signature,_workspace
+from MachineMoveJournal import MoveJournal,suggested_path,TREE_OPERATION,TREE_MAX_LEAVES,TREE_MAX_NODES,TREE_MAX_DEPTH
+from MachineMoveApproval import MoveApprovalGate
+from MachineWindowMovePilot import _command_success
+from MachineWindowResolver import _id
+
+MAX_COMMANDS=2*TREE_MAX_NODES
+MAX_SECONDS=60
+
+
+def _model(ws,windows,raw=None,keys=None,translate=None):
+    by_key={w["window_key"]:w for w in windows}
+    counter=[0]
+    seen=set()
+    def node(part,raw_node,depth,root=False):
+        counter[0]+=1
+        if counter[0]>TREE_MAX_NODES or depth>TREE_MAX_DEPTH:
+            raise GeometryRefused("SPLIT TREE TOO LARGE")
+        children=part["children"]
+        cid=None
+        if raw_node is not None:
+            if part["rect"]!=raw_node.get("rect") or len(children)!=len(raw_node.get("nodes",[])):
+                raise GeometryRefused("RAW SPLIT TREE CHANGED")
+            if not root:
+                cid=raw_node.get("id")
+                if not _id(cid) or cid in seen or raw_node.get("type")!="con" or raw_node.get("fullscreen_mode",0) not in (0,None):
+                    raise GeometryRefused("CURRENT SPLIT CONTAINER IDENTITY NOT UNIQUE")
+                seen.add(cid)
+        if not root and part["floating_children"]:
+            raise GeometryRefused("NESTED FLOATING CHILD IS NOT A TILED SPLIT")
+        key=part.get("window_key")
+        rect=translate(part["rect"]) if translate else part["rect"]
+        if key is not None:
+            w=by_key[key]
+            if root or children or w["floating"] or w["fullscreen_mode"] or w["rect"]!=part["rect"]:
+                raise GeometryRefused("NOT AN ORDINARY TILED LEAF")
+            if raw_node is not None and keys.get(cid)!=key:
+                raise GeometryRefused("CURRENT LEAF IDENTITY CHANGED")
+            app=w["app_id"]
+            return {"key":(depth,(app,)),"cid":cid,"app":app,"window_key":key,
+                    "layout":None,"rect":rect,"children":[]}
+        if part["layout"] not in ("splith","splitv") or not children:
+            raise GeometryRefused("TABBED STACKED OR NON-SPLIT TREE NOT SUPPORTED")
+        source=raw_node.get("nodes",[]) if raw_node is not None else [None]*len(children)
+        kids=[node(child,raw_child,depth+1) for child,raw_child in zip(children,source)]
+        apps=tuple(sorted(app for child in kids for app in child["key"][1]))
+        if len(set(apps))!=len(apps):
+            raise GeometryRefused("DUPLICATE TILED LEAF IDENTITY")
+        if not 1<=len(apps)<=TREE_MAX_LEAVES:
+            raise GeometryRefused("SPLIT TREE MEMBER COUNT UNSUPPORTED")
+        return {"key":(depth,apps),"cid":cid,"app":None,"window_key":None,
+                "layout":part["layout"],"rect":rect,"children":kids}
+    return node(ws,raw,0,True)
+
+
+def _walk(node):
+    yield node
+    for child in node["children"]:yield from _walk(child)
+
+
+def _index(node):return {n["key"]:n for n in _walk(node)}
+def _leaf_order(node):return [n["app"] for n in _walk(node) if n["app"] is not None]
+def _order(node):return [c["key"] for c in node["children"]]
+def _shape(node):
+    if node["app"] is not None:return ("app",node["app"])
+    return (node["layout"],tuple(sorted((c["key"],_shape(c)) for c in node["children"])))
+def _desc(node):
+    if node["app"] is not None:return {"app_id":node["app"]}
+    return {"layout":node["layout"],"children":[_desc(c) for c in node["children"]]}
+def _ids(node):return {n["key"]:n["cid"] for n in _walk(node) if n["cid"] is not None}
+def _rects(node):return {n["key"]:n["rect"] for n in _walk(node)}
+
+
+def _raw_workspace(tree,name):
+    found=[]
+    def walk(node):
+        if not isinstance(node,dict):raise GeometryRefused("INVALID RAW WORKSPACE TREE")
+        if node.get("type")=="workspace" and node.get("name")==name:
+            found.append(node);return
+        for child in node.get("nodes",[]):walk(child)
+    walk(tree)
+    if len(found)!=1:raise GeometryRefused("RAW WORKSPACE NOT UNIQUE")
+    return found[0]
+
+
+def _stable(workspace,read_runner):
+    # Repeated read-only projection proves the same leaf and internal group
+    # IDs without treating a historical capture UUID as a live identity.
+    try:
+        first=_frame(read_runner)
+        keys=_window_keys(first[2],first[1],key_factory=lambda:str(uuid.uuid4()))
+        current=project_geometry(*first,window_keys=keys)
+        first_root=_model(_workspace(current,workspace),current["windows"],
+                          _raw_workspace(first[2],workspace),keys)
+        second=_frame(read_runner)
+        again=project_geometry(*second,window_keys=keys)
+        second_root=_model(_workspace(again,workspace),again["windows"],
+                           _raw_workspace(second[2],workspace),keys)
+    except GeometryRefused:raise
+    except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError) as exc:
+        raise ObservationChanging("COMPOSITOR SPLIT OBSERVATION NOT STABLE") from exc
+    if current!=again or first_root!=second_root:
+        raise ObservationChanging("SPLIT TREE CHANGED DURING OBSERVATION")
+    by_key={w["window_key"]:w for w in current["windows"]}
+    rows={cid:by_key[key] for cid,key in keys.items()}
+    return current,rows,first_root
+
+
+def _before(checkpoint_id,document,saved,workspace,read_runner,probe):
+    session=probe()
+    live,rows,root=_stable(workspace,read_runner)
+    if probe()!=session:raise GeometryRefused("SWAY SESSION CHANGED")
+    target_ws=_workspace(saved,workspace);live_ws=_workspace(live,workspace)
+    if live_ws["output"]!=target_ws["output"]:
+        raise GeometryRefused("SAVED SPLIT WORKSPACE OUTPUT CHANGED")
+    connector=target_ws["output"]
+    old_out=next((o for o in saved["outputs"] if o["connector"]==connector),None)
+    current_out=next((o for o in live["outputs"] if o["connector"]==connector),None)
+    if old_out is None or current_out is None:raise GeometryRefused("SPLIT OUTPUT UNAVAILABLE")
+    target=_model(target_ws,saved["windows"],translate=lambda r:_display_geometry(old_out,current_out,r))
+    if len(target["key"][1])==2:raise GeometryRefused("USE THE QUALIFIED TWO-TILE OWNER")
+    if target["rect"]!=root["rect"]:
+        raise GeometryRefused("TILED WORKSPACE USABLE RECT CHANGED")
+    if _shape(target)!=_shape(root):
+        raise GeometryRefused("SAVED SPLIT GROUPING OR ORIENTATION CHANGED")
+    saved_members=[(w["app_id"],w["floating"]) for w in saved["windows"] if w["workspace"]==workspace]
+    live_members=[(w["app_id"],w["floating"]) for w in live["windows"] if w["workspace"]==workspace]
+    if sorted(saved_members)!=sorted(live_members) or len(set(saved_members))!=len(saved_members):
+        raise GeometryRefused("OTHER WORKSPACE MEMBERS PRESENT OR MISSING")
+    if any(len([w for w in document["windows"] if w["app_id"]==app])!=1 for app,_ in saved_members):
+        raise GeometryRefused("SAVED APP IDENTITY AMBIGUOUS")
+    for app,_ in saved_members:_only(rows,app)
+    current_nodes=_index(root);target_nodes=_index(target);placements=[]
+    for n in _walk(target):
+        if n["app"] is not None:
+            live_node=current_nodes[n["key"]]
+            placements.append({"con_id":live_node["cid"],"app_id":n["app"],"window_key":n["window_key"],
+                               "before_rect":live_node["rect"],"target_rect":n["rect"]})
+    ids={p["con_id"] for p in placements}
+    groups=[{"con_id":n["cid"],"depth":n["key"][0],"apps":list(n["key"][1])}
+            for n in _walk(root) if n["app"] is None and n["cid"] is not None]
+    before={"operation":TREE_OPERATION,"checkpoint_id":checkpoint_id,"session_tag":session,
+            "workspace":workspace,"target_workspace":workspace,"target_output":connector,
+            "con_id":placements[0]["con_id"],"app_id":placements[0]["app_id"],
+            "placements":placements,"before_tree":_desc(root),"target_tree":_desc(target),"groups":groups}
+    return before,root,target,current_out,_signature(rows,ids)
+
+
+def _axis(node):
+    return ("width","x","right",100) if node["layout"]=="splith" else ("height","y","down",80)
+
+
+def _boundaries(current,target):
+    """Exact adjacent boundary transfers with no guessed redistribution.
+
+    For each separator, the prefix difference determines its one signed move.
+    Choose transfers whose donor can afford it, so no intermediate sibling is
+    forced below the conservative minimum. No action is sent here.
+    """
+    if current["rect"]!=target["rect"] or _order(current)!=_order(target):
+        raise GeometryRefused("PARENT SPLIT RECTANGLE OR ORDER NOT READY")
+    size,coord,_,minimum=_axis(current)
+    children=current["children"];goals=target["children"]
+    if not children:return []
+    # Verify same gaps, outer edges and orthogonal geometry. Exact transfer
+    # changes only this axis, so incompatible decorations/gaps are refused.
+    orth_size,orth_coord=("height","y") if size=="width" else ("width","x")
+    for c,t in zip(children,goals):
+        if (c["rect"][orth_size],c["rect"][orth_coord])!=(t["rect"][orth_size],t["rect"][orth_coord]):
+            raise GeometryRefused("SPLIT CROSS-AXIS GEOMETRY CHANGED")
+    def gaps(nodes):
+        rects=[n["rect"] for n in nodes]
+        return (rects[0][coord],rects[-1][coord]+rects[-1][size],
+                [b[coord]-a[coord]-a[size] for a,b in zip(rects,rects[1:])])
+    if gaps(children)!=gaps(goals):
+        raise GeometryRefused("SPLIT GAPS OR USABLE EDGES CHANGED")
+    widths=[c["rect"][size] for c in children];wanted=[c["rect"][size] for c in goals]
+    if sum(widths)!=sum(wanted) or any(x<minimum for x in widths+wanted):
+        raise GeometryRefused("SPLIT SIZE CONSTRAINT NOT SUPPORTED")
+    moves=[];prefix=0
+    for i in range(len(widths)-1):
+        prefix+=wanted[i]-widths[i]
+        if prefix:moves.append((i,prefix))
+    schedule=[]
+    while moves:
+        possible=next(((i,d) for i,d in moves if
+                      (widths[i+1]-d>=minimum if d>0 else widths[i]+d>=minimum)),None)
+        if possible is None:raise GeometryRefused("SPLIT HAS NO SAFE ADJACENT TRANSFER ORDER")
+        i,d=possible;moves.remove(possible);widths[i]+=d;widths[i+1]-=d;schedule.append(possible)
+    if widths!=wanted:raise GeometryRefused("INVALID ADJACENT TRANSFER PLAN")
+    return schedule
+
+
+def restore_split_tree(checkpoint_id,document,saved,workspace,*,read_runner=subprocess.run,
+                       command_runner=subprocess.run,journal=None,probe=session_tag,sleep=time.sleep):
+    journal=journal if journal is not None else MoveJournal(suggested_path())
+    def stored_unchanged():
+        current=load_checkpoint(checkpoint_id)
+        if current.get("status")!="loaded" or current.get("document")!=document or read_saved(checkpoint_id,document)!=saved:
+            raise GeometryRefused("SAVED CHECKPOINT CHANGED")
+    try:
+        stored_unchanged()
+        plan=_before(checkpoint_id,document,saved,workspace,read_runner,probe)
+        before,root,target,out,others=plan
+        desired=_index(target);wanted_ids=_ids(root);apps=_leaf_order(target)
+        if _desc(root)==_desc(target) and _rects(root)==_rects(target):
+            return {"status":"already","apps":apps,"reason":"SAVED SPLIT TREE RECTANGLES VERIFIED"}
+        if len(apps)==1:
+            raise GeometryRefused("SINGLE TILED RECTANGLE MANAGED BY WORKSPACE")
+        # Preflight gaps/axes at every node before any swap or resize. The
+        # current group may have a different width/height due to its parent,
+        # but its local gap geometry must match the saved group.
+        for key,c in _index(root).items():
+            goal=_index(target)[key]
+            if not c["children"]:continue
+            size,coord,_,minimum=_axis(c)
+            ortho_size,ortho_coord=("height","y") if size=="width" else ("width","x")
+            def local_signature(node):
+                kids=[x["rect"] for x in node["children"]];p=node["rect"]
+                return (kids[0][coord]-p[coord],p[coord]+p[size]-kids[-1][coord]-kids[-1][size],
+                    [b[coord]-a[coord]-a[size] for a,b in zip(kids,kids[1:])],
+                    sorted((r[ortho_coord]-p[ortho_coord],p[ortho_size]-r[ortho_size]) for r in kids))
+            if local_signature(c)!=local_signature(goal):
+                raise GeometryRefused("SPLIT TREE GAPS OR CROSS-AXIS INSETS CHANGED")
+        gate=MoveApprovalGate()
+        review=gate.review_local_geometry(checkpoint_id,document,before)
+        grant=gate.approve_local_geometry(checkpoint_id,document,before,
+            review_id=review["review_id"],confirmation_text=review["confirmation_text"])
+        # Fresh live keys are observation-local UUIDs: compare shape, rects,
+        # actual numeric IDs and exact durable scope, not those random UUIDs.
+        again=_before(checkpoint_id,document,saved,workspace,read_runner,probe)
+        if (again[0]!=before or _ids(again[1])!=wanted_ids or _desc(again[1])!=_desc(root)
+                or _rects(again[1])!=_rects(root) or again[3]!=out or again[4]!=others):
+            raise GeometryRefused("SPLIT TREE CHANGED BEFORE RESTORE")
+        stored_unchanged()
+        gate.consume_local_geometry(checkpoint_id,document,before,approval_token=grant["approval_token"])
+    except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError) as exc:
+        return {"status":"unavailable","reason":str(exc) if isinstance(exc,GeometryRefused) else "SPLIT TREE UNAVAILABLE"}
+
+    op=journal.begin(before);journal.mark_dispatching(op)
+    dispatched=0;stage="preflight";deadline=time.monotonic()+MAX_SECONDS
+    tiled_ids={p["con_id"] for p in before["placements"]}
+    def observe():
+        if probe()!=before["session_tag"]:raise GeometryRefused("SWAY SESSION CHANGED")
+        frame,rows,now=_stable(workspace,read_runner)
+        if probe()!=before["session_tag"]:raise GeometryRefused("SWAY SESSION CHANGED")
+        ws=_workspace(frame,workspace)
+        observed_out=next((o for o in frame["outputs"] if o["connector"]==before["target_output"]),None)
+        if (ws["output"]!=before["target_output"] or observed_out!=out or now["rect"]!=target["rect"]
+                or _shape(now)!=_shape(target) or _ids(now)!=wanted_ids or _signature(rows,tiled_ids)!=others):
+            raise GeometryRefused("SPLIT TREE MONITOR OR OTHER WINDOW CHANGED")
+        for row in before["placements"]:_only(rows,row["app_id"],row["con_id"])
+        return now
+    def dispatch(command,step,predicate,affected):
+        nonlocal root,dispatched,stage
+        stage=step
+        if time.monotonic()>=deadline or dispatched>=MAX_COMMANDS:
+            raise GeometryRefused("SPLIT RESTORE COMMAND BOUND REACHED")
+        fresh=observe()
+        if _desc(fresh)!=_desc(root) or _rects(fresh)!=_rects(root):
+            raise GeometryRefused("SPLIT RECTANGLES CHANGED BEFORE COMMAND")
+        if probe()!=before["session_tag"]:raise GeometryRefused("SWAY SESSION CHANGED")
+        unchanged={key:r for key,r in _rects(root).items() if key not in affected}
+        dispatched+=1
+        reply=command_runner(["swaymsg","-r","-t","command",command],
+                             check=False,capture_output=True,timeout=3,shell=False)
+        if not _command_success(reply):raise GeometryRefused("COMPOSITOR COMMAND NOT VERIFIED")
+        for delay in (0,.06,.12,.22,.40,.60):
+            if delay:sleep(delay)
+            try:now=observe()
+            except ObservationChanging:continue
+            if any(_rects(now).get(key)!=r for key,r in unchanged.items()):
+                raise GeometryRefused("UNRELATED SPLIT RECTANGLE CHANGED")
+            if predicate(now):
+                root=now;return
+        raise GeometryRefused("SPLIT COMMAND EXACT READBACK UNAVAILABLE")
+
+    def restore_node(key):
+        current=_index(root)[key];goal=desired[key]
+        if current["rect"]!=goal["rect"]:raise GeometryRefused("ANCESTOR SPLIT RECTANGLE NOT VERIFIED")
+        if not current["children"]:return
+        want_order=_order(goal)
+        # Same-parent swaps only; group descendants cannot be reassigned.
+        for i,wanted in enumerate(want_order):
+            current=_index(root)[key];order=_order(current)
+            if order[i]==wanted:continue
+            j=order.index(wanted);a=current["children"][i];b=current["children"][j]
+            expected=list(order);expected[i],expected[j]=expected[j],expected[i]
+            a_rect,b_rect=a["rect"],b["rect"]
+            affected={n["key"] for n in _walk(a)}|{n["key"] for n in _walk(b)}
+            dispatch(f"[con_id={a['cid']}] swap container with con_id {b['cid']}","sibling-swap",
+                lambda now:_order(_index(now)[key])==expected and _index(now)[a["key"]]["rect"]==b_rect and _index(now)[b["key"]]["rect"]==a_rect,
+                affected)
+        current=_index(root)[key]
+        size,coord,direction,_=_axis(current)
+        steps=_boundaries(current,goal)
+        for i,delta in steps:
+            current=_index(root)[key];a,b=current["children"][i:i+2]
+            ar={**a["rect"],size:a["rect"][size]+delta}
+            br={**b["rect"],coord:b["rect"][coord]+delta,size:b["rect"][size]-delta}
+            affected={n["key"] for n in _walk(a)}|{n["key"] for n in _walk(b)}
+            action="grow" if delta>0 else "shrink"
+            dispatch(f"[con_id={a['cid']}] resize {action} {direction} {abs(delta)} px","adjacent-resize",
+                lambda now:_order(_index(now)[key])==want_order and _index(now)[a["key"]]["rect"]==ar and _index(now)[b["key"]]["rect"]==br,
+                affected)
+        for child in goal["children"]:restore_node(child["key"])
+
+    try:
+        restore_node(target["key"])
+        stage="final-readback";final=observe()
+        if _desc(final)!=_desc(target) or _rects(final)!=_rects(target):
+            raise GeometryRefused("FINAL SPLIT TREE RECTANGLES NOT VERIFIED")
+    except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError) as exc:
+        journal.finish(op,"uncertain_requires_manual_review" if dispatched else "refused_no_confirmed_move",None)
+        return {"status":"uncertain" if dispatched else "unavailable","apps":apps,
+                "reason":"SPLIT TREE GEOMETRY NOT VERIFIED; NO AUTOMATIC RETRY // "+stage.upper()+" // "+
+                (str(exc) if isinstance(exc,GeometryRefused) else "COMPOSITOR OBSERVATION UNAVAILABLE")}
+    journal.finish(op,"verified_moved",workspace)
+    return {"status":"verified","apps":apps,"reason":"SAVED COMPLETE SPLIT TREE SIZE AND POSITION VERIFIED"}

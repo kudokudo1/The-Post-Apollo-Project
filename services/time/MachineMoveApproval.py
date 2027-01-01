@@ -100,16 +100,16 @@ class MoveApprovalGate:
 
     @staticmethod
     def _geometry_digest(checkpoint_id, document, before):
-        from MachineMoveJournal import _clean_before, GEOMETRY_OPERATION, TILED_OPERATION
+        from MachineMoveJournal import _clean_before, GEOMETRY_OPERATION, TILED_OPERATION, TREE_OPERATION
         clean = _clean_before(before)
-        if clean.get("operation") not in (GEOMETRY_OPERATION,TILED_OPERATION) or clean["checkpoint_id"] != _checkpoint_id(checkpoint_id):
+        if clean.get("operation") not in (GEOMETRY_OPERATION,TILED_OPERATION,TREE_OPERATION) or clean["checkpoint_id"] != _checkpoint_id(checkpoint_id):
             raise ApprovalError("INVALID LOCAL GEOMETRY SCOPE")
         return hashlib.sha256(json.dumps({"intent":clean["operation"],"checkpoint_id":checkpoint_id,
             "document":validate(document),"placement":clean},sort_keys=True,separators=(",",":")).encode()).hexdigest()
 
     def review_local_geometry(self, checkpoint_id, document, before):
         digest = self._geometry_digest(checkpoint_id, document, before)
-        challenge = ("RESTORE TWO-TILE SPLIT " if before.get("placements") else "RESTORE FLOATING RECTANGLE ") + before["app_id"] + " ON " + before["target_workspace"]
+        challenge = ("RESTORE TILED SPLIT TREE " if before.get("before_tree") else "RESTORE TWO-TILE SPLIT " if before.get("placements") else "RESTORE FLOATING RECTANGLE ") + before["app_id"] + " ON " + before["target_workspace"]
         return self._issue(digest, challenge, before, "machine-ordinary-local-geometry-review")
 
     def approve_local_geometry(self, checkpoint_id, document, before, *, review_id, confirmation_text):

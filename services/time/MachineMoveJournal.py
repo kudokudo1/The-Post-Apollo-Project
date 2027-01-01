@@ -27,6 +27,11 @@ GEOMETRY_FIELDS = FIELDS | frozenset(("operation", "checkpoint_id", "window_key"
     "before_floating"))
 GEOMETRY_OPERATION = "ordinary-local-floating-geometry"
 TILED_OPERATION = "ordinary-local-two-tile-geometry"
+TREE_OPERATION = "ordinary-local-tiled-split-tree"
+TREE_FIELDS = FIELDS | frozenset(("operation","checkpoint_id","session_tag","target_output","placements","before_tree","target_tree","groups"))
+TREE_MAX_LEAVES=16
+TREE_MAX_NODES=40
+TREE_MAX_DEPTH=7
 TILED_FIELDS = FIELDS | frozenset(("operation","checkpoint_id","session_tag","target_output","layout","placements"))
 TILE_PLACEMENT_FIELDS = frozenset(("con_id","app_id","window_key","before_rect","target_rect"))
 
@@ -75,7 +80,7 @@ def _clean_rect(rect):
 
 
 def _clean_before(before):
-    if not isinstance(before, dict) or set(before) not in (FIELDS, GEOMETRY_FIELDS, TILED_FIELDS):
+    if not isinstance(before, dict) or set(before) not in (FIELDS, GEOMETRY_FIELDS, TILED_FIELDS, TREE_FIELDS):
         raise JournalError("INVALID BEFORE STATE")
     con_id = before["con_id"]
     if type(con_id) is not int or con_id < 1 or con_id > 9007199254740991:
@@ -85,6 +90,68 @@ def _clean_before(before):
         if (not isinstance(value, str) or not 1 <= len(value) <= 128
                 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
             raise JournalError("INVALID BEFORE STATE")
+    if set(before) == TREE_FIELDS:
+        if before["operation"]!=TREE_OPERATION or before["workspace"]!=before["target_workspace"]:
+            raise JournalError("INVALID SPLIT TREE SCOPE")
+        try:
+            if str(uuid.UUID(before["checkpoint_id"]))!=before["checkpoint_id"]:raise ValueError()
+        except (TypeError,ValueError,AttributeError) as exc:raise JournalError("INVALID TREE CHECKPOINT") from exc
+        if not isinstance(before["session_tag"],str) or not re.fullmatch(r"[0-9a-f]{64}",before["session_tag"]):
+            raise JournalError("INVALID TREE SESSION")
+        output=before["target_output"]
+        if not isinstance(output,str) or not 1<=len(output)<=128 or any(ord(c)<32 or ord(c)==127 for c in output):
+            raise JournalError("INVALID TREE OUTPUT")
+        if not isinstance(before["placements"],list) or not 3<=len(before["placements"])<=TREE_MAX_LEAVES:
+            raise JournalError("INVALID TREE MEMBER COUNT")
+        placements=[]
+        for row in before["placements"]:
+            if not isinstance(row,dict) or set(row)!=TILE_PLACEMENT_FIELDS:
+                raise JournalError("INVALID TREE PLACEMENT")
+            ident,app=row["con_id"],row["app_id"]
+            if type(ident) is not int or not 1<=ident<=9007199254740991 or not isinstance(app,str) or not 1<=len(app)<=128 or any(ord(c)<32 or ord(c)==127 for c in app):
+                raise JournalError("INVALID TREE WINDOW IDENTITY")
+            try:
+                if str(uuid.UUID(row["window_key"]))!=row["window_key"]:raise ValueError()
+            except (TypeError,ValueError,AttributeError) as exc:raise JournalError("INVALID TREE WINDOW KEY") from exc
+            placements.append({**row,"before_rect":_clean_rect(row["before_rect"]),"target_rect":_clean_rect(row["target_rect"])})
+        n=len(placements)
+        if (len({r["con_id"] for r in placements})!=n or len({r["app_id"] for r in placements})!=n
+                or len({r["window_key"] for r in placements})!=n or placements[0]["con_id"]!=con_id or placements[0]["app_id"]!=before["app_id"]):
+            raise JournalError("AMBIGUOUS TREE MEMBERS")
+        def tree(value,depth=0,groups=None,counter=None):
+            if groups is None:groups=set()
+            if counter is None:counter=[0]
+            counter[0]+=1
+            if counter[0]>TREE_MAX_NODES or depth>TREE_MAX_DEPTH or not isinstance(value,dict):
+                raise JournalError("INVALID TREE DEPTH")
+            if set(value)=={"app_id"}:
+                app=value["app_id"]
+                if not isinstance(app,str) or app not in {r["app_id"] for r in placements}:raise JournalError("INVALID TREE LEAF")
+                return {"app_id":app},(app,),("app",app)
+            if set(value)!={"layout","children"} or value["layout"] not in ("splith","splitv") or not isinstance(value["children"],list) or not 1<=len(value["children"])<=TREE_MAX_LEAVES:
+                raise JournalError("INVALID TREE SPLIT")
+            children=[tree(child,depth+1,groups,counter) for child in value["children"]]
+            apps=tuple(app for _,members,_ in children for app in members)
+            if len(set(apps))!=len(apps):raise JournalError("DUPLICATE TREE LEAF")
+            if depth:groups.add((depth,tuple(sorted(apps))))
+            layout=value["layout"]
+            return {"layout":layout,"children":[c[0] for c in children]},apps,(layout,tuple(sorted((tuple(sorted(c[1])),c[2]) for c in children)))
+        original_groups=set();target_groups=set()
+        original,source_apps,source_shape=tree(before["before_tree"],groups=original_groups)
+        target,target_apps,target_shape=tree(before["target_tree"],groups=target_groups)
+        if source_shape!=target_shape or set(source_apps)!={r["app_id"] for r in placements} or list(target_apps)!=[r["app_id"] for r in placements] or original_groups!=target_groups:
+            raise JournalError("TREE TOPOLOGY OR MEMBERS CHANGED")
+        if not isinstance(before["groups"],list) or len(before["groups"])!=len(original_groups):
+            raise JournalError("INVALID TREE GROUP IDS")
+        groups=[];found=set();ids={r["con_id"] for r in placements}
+        for group in before["groups"]:
+            if not isinstance(group,dict) or set(group)!={"con_id","depth","apps"} or type(group["con_id"]) is not int or not 1<=group["con_id"]<=9007199254740991 or type(group["depth"]) is not int or not isinstance(group["apps"],list) or not all(isinstance(a,str) for a in group["apps"]):
+                raise JournalError("INVALID TREE GROUP")
+            key=(group["depth"],tuple(group["apps"]))
+            if key not in original_groups or key in found or group["con_id"] in ids:
+                raise JournalError("AMBIGUOUS TREE GROUP")
+            ids.add(group["con_id"]);found.add(key);groups.append(group)
+        return {**before,"placements":placements,"before_tree":original,"target_tree":target,"groups":groups}
     if set(before) == TILED_FIELDS:
         if before["operation"] != TILED_OPERATION or before["layout"] not in ("splith","splitv"):
             raise JournalError("INVALID TILED GEOMETRY OPERATION")

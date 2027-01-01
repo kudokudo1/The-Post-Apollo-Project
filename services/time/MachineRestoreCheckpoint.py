@@ -25,6 +25,7 @@ from MachineMoveApply import apply_one
 from MachineMoveJournal import MoveJournal, suggested_path
 from MachineOrdinaryGeometry import restore_floating, read_saved
 from MachineOrdinaryTiledGeometry import restore_two_tiles
+from MachineOrdinarySplitGeometry import restore_split_tree
 
 MAX_APPS = 40
 MAX_LAUNCHES = 12
@@ -87,6 +88,7 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
                        geometry_reader=read_saved,
                        geometry_adapter=restore_floating,
                        tiled_adapter=restore_two_tiles,
+                       split_adapter=restore_split_tree,
                        sleep=time.sleep):
     saved = load_adapter(checkpoint_id)
     if (not isinstance(saved, dict) or saved.get("status") != "loaded"
@@ -231,10 +233,10 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
             items.append({"app_id": app_id, "outcome": "skipped", "reason": reason})
             if not isinstance(error, RestoreError):
                 stopped = True
-    # Once all ordinary workspace moves/launches settle, restore a complete
-    # supported two-leaf tiled split together. Never resize an individual tile
-    # when its sibling could belong to an unrelated window. Legacy-only and
-    # unsupported/nested/duplicate layouts remain explicit.
+    # Once ordinary workspace moves/relaunches settle, restore only a
+    # complete topology-matched uniquely identified split. Never resize a
+    # single tile when its neighbours might be unrelated. Legacy-only and
+    # incompatible/ambiguous layouts remain explicit.
     tiled_counts={"verified":0,"unsupported":0,"uncertain":0}
     ready={i["app_id"]:i for i in items if i["outcome"] in ("opened","moved","in_place")}
     groups={}
@@ -244,25 +246,26 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
     for workspace,group in sorted(groups.items()):
         visible=[app for app in group if app in ready]
         if not visible:continue
-        if geometry is None or stopped or len(group)!=2 or len(visible)!=2 or len(set(group))!=2:
+        if geometry is None or stopped or len(visible)!=len(group) or len(set(group))!=len(group):
             tiled_counts["unsupported"]+=len(visible)
             continue
         try:
-            result=tiled_adapter(checkpoint_id,document,geometry,workspace,
+            adapter=tiled_adapter if len(group)==2 else split_adapter
+            result=adapter(checkpoint_id,document,geometry,workspace,
                 read_runner=read_runner,command_runner=command_runner,
                 journal=journal_factory(suggested_path()),sleep=sleep)
         except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError):
             result={"status":"uncertain","reason":"TILED GEOMETRY JOURNAL OR OBSERVATION UNAVAILABLE"}
         if result["status"] in ("verified","already"):
-            tiled_counts["verified"]+=2
+            tiled_counts["verified"]+=len(group)
             for app in group:
                 row=ready[app];row["geometry"]="verified_tiled";row["reason"]=result["reason"]
                 if result["status"]=="verified" and row["outcome"]=="in_place":
                     counts["in_place"]-=1;counts["moved"]+=1;row["outcome"]="moved"
         else:
             if result["status"]=="uncertain":
-                tiled_counts["uncertain"]+=2;stopped=True
-            else:tiled_counts["unsupported"]+=2
+                tiled_counts["uncertain"]+=len(group);stopped=True
+            else:tiled_counts["unsupported"]+=len(group)
             for app in group:
                 ready[app]["geometry"]="uncertain" if stopped else "unsupported_tiling"
                 ready[app]["reason"]="WORKSPACE VERIFIED; "+result["reason"]

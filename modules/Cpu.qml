@@ -41,6 +41,7 @@ DockButton {
 
     ApolloConsoleArtwork {
         id: consoleArtwork
+        consoleOwnerOpen: cpuDock.menuOpen
         anchors.centerIn: parent
         width: Math.max(0, Math.min(parent.width - 12, parent.height - 8, 42))
         height: width

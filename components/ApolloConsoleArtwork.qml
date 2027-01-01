@@ -1,10 +1,13 @@
 import QtQuick
 
 // Exact user-approved V11A, shared by genuine Apollo Console surfaces.
-// Keep the multicolor face invariant; each caller owns its existing state glow.
+// Preserve exact vector geometry and all accent/panel colors. Only the
+// actual opened Console owner requests the magenta principal contour variant.
 Image {
     objectName: "apolloConsoleArtwork"
-    source: Qt.resolvedUrl("../assets/icons/apollo-console.svg")
+    property bool consoleOwnerOpen: false
+    source: Qt.resolvedUrl(consoleOwnerOpen ? "../assets/icons/apollo-console-open.svg"
+                                              : "../assets/icons/apollo-console.svg")
     fillMode: Image.PreserveAspectFit
     asynchronous: false
     smooth: true

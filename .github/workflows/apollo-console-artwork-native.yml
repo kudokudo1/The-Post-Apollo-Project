@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'assets/icons/apollo-console.svg'
+      - 'assets/icons/apollo-console-open.svg'
       - 'components/ApolloConsoleArtwork.qml'
       - 'components/qmldir'
       - 'components/DockButton.qml'

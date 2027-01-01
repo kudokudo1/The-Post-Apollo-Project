@@ -20,6 +20,17 @@ fail() { echo "STORAGE_VM_FAIL // $1"; exit 78; }
 trap 'rc=$?; if (( rc != 0 )); then echo "STORAGE_VM_FAIL // UNEXPECTED_EXIT_$rc"; systemctl poweroff --no-block || true; fi' EXIT
 [[ -f "$marker" && "$(cat "$marker")" == DISPOSABLE_POSTAPOLLO_STORAGE_V1 ]] || fail "GUEST_MARKER"
 [[ "$(stat -c '%u %a' "$marker")" == "0 600" ]] || fail "GUEST_MARKER_OWNER"
+profile_marker=/etc/postapollo-storage-ci-profile
+[[ -f "$profile_marker" && "$(stat -c '%u %a' "$profile_marker")" == "0 600" ]] || fail "FIXTURE_PROFILE_MARKER"
+profile="$(cat "$profile_marker")"
+case "$profile" in
+  near-allocated) second_serial=PASTORCI-NEAR-v1; second_label=PASTORCI_NEAR ;;
+  high-metadata) second_serial=PASTORCI-META-v1; second_label=PASTORCI_META ;;
+  *) fail "DISPOSABLE_PROFILE_UNKNOWN" ;;
+esac
+metadata_pressure=/usr/local/libexec/pa-storage-metadata-pressure.py
+[[ "$(stat -c '%u %a' "$metadata_pressure")" == "0 700" ]] || fail "METADATA_WORKLOAD_SCRIPT"
+echo "STORAGE_VM_FIXTURE_PROFILE // $profile"
 [[ -e /run/ostree-booted && "$(getenforce)" == Enforcing ]] || fail "ENFORCING_ATOMIC_BOOT"
 grep -Fq 'Fedora release 44' /etc/fedora-release || fail "FEDORA44"
 ostree admin status | grep -iq silverblue || fail "SILVERBLUE"
@@ -297,6 +308,12 @@ GROUP_WITNESS
     [[ "$before_size" == "$fixture_fs_bytes" ]] || fail "FIXTURE_DEVICE_SIZE_BEFORE"
     before_classes="$(allocation_classes)" || fail "CLASS_READBACK_BEFORE"
     echo "STORAGE_VM_CLASS_RECEIPT // $label before $before_classes"
+    if [[ "$label" == high-metadata ]]; then
+      if ! python3 -B "$metadata_pressure" witness "$fixture" "$fsid" "$mid"; then
+        echo "STORAGE_VM_BLOCKED // HIGH_METADATA_PRECONDITION_DISAPPEARED"
+        return 1
+      fi
+    fi
     if [[ "$label" == near-allocated ]]; then
       if ! python3 - "$before" "$before_classes" <<'NEAR_RECHECK'
 import json,sys
@@ -332,6 +349,10 @@ before,after=int(sys.argv[3]),int(sys.argv[4])
 assert r["beforeBytes"]==before and r["afterBytes"]==after,("independent physical allocation drift",r,before,after)
 classes_before,classes_after=json.loads(sys.argv[6]),json.loads(sys.argv[7])
 assert classes_before["data"]["bytes_used"]>0
+if sys.argv[5]=="high-metadata":
+    m,d=classes_before["metadata"],classes_before["data"]
+    assert 0<=before<=1048576 and m["total_bytes"]>0 and 10*m["bytes_used"]>=9*m["total_bytes"]
+    assert d["total_bytes"]-d["bytes_used"]>=1073741824
 device_bytes=int(sys.argv[8])
 assert int(sys.argv[9])==int(sys.argv[10])==device_bytes
 assert sum(c["disk_total"] for c in classes_before.values())==device_bytes-before,("class total before",classes_before,before)
@@ -341,7 +362,7 @@ outcome="gained" if delta>0 else "decreased" if delta<0 else "no-change"
 assert r["deltaBytes"]==delta and r["capacityOutcome"]==outcome,r
 print("STORAGE_VM_RECEIPT // "+sys.argv[5]+" "+json.dumps({"helper":r,"independentBefore":before,"independentAfter":after,"fixtureDeviceBytes":device_bytes,"classBefore":classes_before,"classAfter":classes_after},sort_keys=True))
 if r["completedGroups"]>0 and delta>0:
-    print("STORAGE_VM_PASS // "+("REAL_NEAR_ALLOCATED_EMPTY_ONLY_POSITIVE_CAPACITY" if sys.argv[5]=="near-allocated" else "REAL_POPULATED_EMPTY_ONLY_POSITIVE_CAPACITY"))
+    print("STORAGE_VM_PASS // "+("REAL_HIGH_METADATA_EMPTY_ONLY_POSITIVE_CAPACITY" if sys.argv[5]=="high-metadata" else "REAL_NEAR_ALLOCATED_EMPTY_ONLY_POSITIVE_CAPACITY" if sys.argv[5]=="near-allocated" else "REAL_POPULATED_EMPTY_ONLY_POSITIVE_CAPACITY"))
 else:
     print("STORAGE_VM_BLOCKED // POPULATED_BALANCE_DID_NOT_GAIN_SPACE outcome="+outcome+" groups="+str(r["completedGroups"]))
     sys.exit(3)
@@ -510,7 +531,7 @@ DEV_EXTENTS
       return 1
     fi
     [[ "$dev" == /dev/vdc && "$(blockdev --getsize64 "$dev")" == 8589934592
-      && "$(lsblk -dn -o SERIAL "$dev" | xargs)" == PASTORCI-NEAR-v1
+      && "$(lsblk -dn -o SERIAL "$dev" | xargs)" == "$second_serial"
       && "$(findmnt -n -o ID --target "$fixture")" == "$mid"
       && "$(blkid -s UUID -o value "$dev")" == "$fsid" ]] || fail "NEAR_ALIGNMENT_WRONG_FIXTURE"
     old_size="$(btrfs filesystem usage -b "$fixture" | awk '/Device size:/{print $3; exit}')"
@@ -559,7 +580,7 @@ ALIGN_CLASSES
     echo "STORAGE_VM_PASS // NEAR_ALIGNMENT_EXACT_FREE_TAIL_ONLY"
   }
   near_allocated() {
-    local value i count=0 remove_count j before_classes after_classes aligned=0 witness_ok=0
+    local value i count=0 remove_count j before_classes after_classes aligned=0 witness_ok=0 fill_ok=1
     local -a retained=()
     local -a scratch=()
     for ((i=0;i<64;i++)); do
@@ -572,8 +593,9 @@ ALIGN_CLASSES
       else
         # ENOSPC or other I/O failure ends this attempt; only remove the
         # exact partial scratch file that the test created.
-        rm -f -- "$fixture/near-$i.bin"
+        if [[ "$profile" != high-metadata ]]; then rm -f -- "$fixture/near-$i.bin"; fi
         echo "STORAGE_VM_NEAR // bounded fill stopped without retry"
+        fill_ok=0
         break
       fi
     done
@@ -590,9 +612,35 @@ ALIGN_CLASSES
     if (("${#retained[@]}" > 0)); then
       sha256sum -- "${retained[@]}" >"$store/near-retained.sha256"
     fi
-    if align_near_fixture "$value" "$before_classes"; then aligned=1; fi
-    for ((j=0;j<remove_count;j++)); do rm -- "${scratch[$j]}"; done
-    btrfs filesystem sync "$fixture"
+    if [[ "$profile" != high-metadata ]] || (( fill_ok )); then
+      if align_near_fixture "$value" "$before_classes"; then aligned=1; fi
+    fi
+    if [[ "$profile" == high-metadata ]]; then
+      if (( !aligned || !fill_ok )) || (("${#retained[@]}"==0)) ||
+         ! python3 -B "$metadata_pressure" prepare "$fixture" "$fsid" "$mid"; then
+        sha256sum -c --status "$store/near-prefix.sha256" || fail "META_PREFIX_DATA_CHANGED"
+        if (("${#retained[@]}" > 0)); then
+          sha256sum -c --status "$store/near-retained.sha256" || fail "META_RETAINED_DATA_CHANGED"
+        fi
+        echo "STORAGE_VM_BLOCKED // HIGH_METADATA_PRESSURE_NOT_REPRODUCED; NO_ACTION_OR_RETRY"
+        return 0
+      fi
+      local deletion_ok=1
+      for ((j=0;j<remove_count;j++)); do
+        if ! rm -- "${scratch[$j]}"; then deletion_ok=0; break; fi
+      done
+      if (( !deletion_ok )) || ! btrfs filesystem sync "$fixture"; then
+        sha256sum -c --status "$store/near-prefix.sha256" || fail "META_PREFIX_DATA_CHANGED"
+        sha256sum -c --status "$store/near-retained.sha256" || fail "META_RETAINED_DATA_CHANGED"
+        python3 -B "$metadata_pressure" verify-blocked "$fixture" "$fsid" "$mid" || fail "META_CORPUS_CHANGED"
+        echo "STORAGE_VM_BLOCKED // HIGH_METADATA_SCRATCH_DELETE_STOPPED; NO_ACTION_OR_RETRY"
+        return 0
+      fi
+      python3 -B "$metadata_pressure" verify-before "$fixture" "$fsid" "$mid" || fail "META_CORPUS_CHANGED_BEFORE_RECLAIM"
+    else
+      for ((j=0;j<remove_count;j++)); do rm -- "${scratch[$j]}"; done
+      btrfs filesystem sync "$fixture"
+    fi
     value="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
     after_classes="$(allocation_classes)" || fail "NEAR_CLASSES_DELETED"
     echo "STORAGE_VM_NEAR // post-delete physicalUnallocated=$value retainedFiles=${#retained[@]} classes=$after_classes"
@@ -609,7 +657,11 @@ NEAR_WITNESS
       if observed_empty_groups; then
         # Exactly one existing V2 empty-only action. No promotion to partial
         # group relocation, full balance, or metadata operation on failure.
-        if ! check_reclaim near-allocated; then
+        if [[ "$profile" == high-metadata ]]; then
+          if ! check_reclaim high-metadata; then
+            echo "STORAGE_VM_BLOCKED // HIGH_METADATA_POSITIVE_CAPACITY_NOT_VERIFIED"
+          fi
+        elif ! check_reclaim near-allocated; then
           echo "STORAGE_VM_BLOCKED // NEAR_ALLOCATED_POSITIVE_CAPACITY_NOT_VERIFIED"
         fi
       else
@@ -622,7 +674,12 @@ NEAR_WITNESS
     if (("${#retained[@]}" > 0)); then
       sha256sum -c --status "$store/near-retained.sha256" || fail "NEAR_RETAINED_DATA_CHANGED"
     fi
-    echo "STORAGE_VM_PASS // NEAR_ALLOCATED_RETAINED_CHECKSUMS_VERIFIED"
+    if [[ "$profile" == high-metadata ]]; then
+      python3 -B "$metadata_pressure" verify-after "$fixture" "$fsid" "$mid" || fail "META_CORPUS_CHANGED_AFTER_RECLAIM"
+      echo "STORAGE_VM_PASS // HIGH_METADATA_RETAINED_CHECKSUMS_VERIFIED"
+    else
+      echo "STORAGE_VM_PASS // NEAR_ALLOCATED_RETAINED_CHECKSUMS_VERIFIED"
+    fi
   }
   # Retire the ordinary target with its immutable receipt intact. The second
   # test has a separate physical disk, FSID and mount instance.
@@ -632,16 +689,16 @@ NEAR_WITNESS
   umount "$fixture"
   nochange stale-target "$helper" reclaim-empty-data "$fixture" "$fsid" "$mid"
   echo "STORAGE_VM_PASS // ORDINARY_READONLY_AND_UNMOUNT_REFUSALS"
-  device_path=/dev/disk/by-id/virtio-PASTORCI-NEAR-v1
+  device_path="/dev/disk/by-id/virtio-$second_serial"
   [[ -b "$device_path" ]] || fail "NEAR_DISK_MISSING"
   dev="$(readlink -f "$device_path")"
-  [[ "$dev" == /dev/vdc && "$(lsblk -dn -o SERIAL "$dev" | xargs)" == PASTORCI-NEAR-v1 ]] || fail "WRONG_NEAR_DEVICE"
+  [[ "$dev" == /dev/vdc && "$(lsblk -dn -o SERIAL "$dev" | xargs)" == "$second_serial" ]] || fail "WRONG_NEAR_DEVICE"
   [[ "$(blockdev --getsize64 "$dev")" == 8589934592 && "$(lsblk -dn -o TYPE "$dev" | xargs)" == disk ]] || fail "WRONG_NEAR_DEVICE_SIZE"
   [[ "$(lsblk -nro NAME "$dev" | wc -l)" == 1 ]] || fail "NEAR_DISK_NOT_EMPTY"
   ! findmnt -rn -S "$dev" >/dev/null 2>&1 || fail "NEAR_DISK_ALREADY_MOUNTED"
   ! blkid "$dev" >/dev/null 2>&1 || fail "NEAR_DISK_HAS_SIGNATURE"
   old_fsid="$fsid"
-  mkfs.btrfs -q -d single -m dup -L PASTORCI_NEAR "$dev"
+  mkfs.btrfs -q -d single -m dup -L "$second_label" "$dev"
   mount "$dev" "$fixture"
   fsid="$(blkid -s UUID -o value "$dev")"
   mid="$(findmnt -n -o ID --target "$fixture")"
@@ -729,12 +786,32 @@ PREFIX_WITNESS
     fi
     echo "STORAGE_VM_BLOCKED // FRESH_PREFIX_PRECONDITION_NOT_REPRODUCED"
   fi
-  btrfs balance status "$fixture" | grep -F 'No balance found' || fail "BALANCE_STATE_UNVERIFIED"
-  mount -o remount,ro "$fixture"
-  nochange stale-target "$helper" reclaim-empty-data "$fixture" "$fsid" "$mid"
-  umount "$fixture"
-  nochange stale-target "$helper" reclaim-empty-data "$fixture" "$fsid" "$mid"
-  echo "STORAGE_VM_PASS // READ_ONLY_AND_UNMOUNTED_TARGET_REFUSED"
+  if [[ "$profile" == high-metadata ]]; then
+    # The pressure workload may legitimately stop at ENOSPC. Preserve the
+    # separate boot-volume rollback evidence even if a read-only retirement
+    # cannot be completed. Never retry or start another balance.
+    if ! btrfs balance status "$fixture" | grep -F 'No balance found'; then
+      echo "STORAGE_VM_BLOCKED // HIGH_METADATA_RETIREMENT_STATUS_UNVERIFIED"
+    elif mount -o remount,ro "$fixture"; then
+      nochange stale-target "$helper" reclaim-empty-data "$fixture" "$fsid" "$mid"
+      if umount "$fixture"; then
+        nochange stale-target "$helper" reclaim-empty-data "$fixture" "$fsid" "$mid"
+        echo "STORAGE_VM_PASS // READ_ONLY_AND_UNMOUNTED_TARGET_REFUSED"
+      else
+        echo "STORAGE_VM_BLOCKED // HIGH_METADATA_UNMOUNT_REFUSED"
+      fi
+    else
+      echo "STORAGE_VM_BLOCKED // HIGH_METADATA_READONLY_REMOUNT_REFUSED"
+    fi
+    echo "STORAGE_VM_PASS // HIGH_METADATA_RETIREMENT_STAGE_REACHED"
+  else
+    btrfs balance status "$fixture" | grep -F 'No balance found' || fail "BALANCE_STATE_UNVERIFIED"
+    mount -o remount,ro "$fixture"
+    nochange stale-target "$helper" reclaim-empty-data "$fixture" "$fsid" "$mid"
+    umount "$fixture"
+    nochange stale-target "$helper" reclaim-empty-data "$fixture" "$fsid" "$mid"
+    echo "STORAGE_VM_PASS // READ_ONLY_AND_UNMOUNTED_TARGET_REFUSED"
+  fi
   echo rollback_pending >"$stage"
   rpm-ostree rollback || fail "ROLLBACK_REFUSED"
   echo "STORAGE_VM_PASS // ROLLBACK_STAGED"

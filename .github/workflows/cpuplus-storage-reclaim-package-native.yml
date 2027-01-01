@@ -46,11 +46,23 @@ jobs:
           path: ${{ runner.temp }}/storage-rpm/first/
           retention-days: 7
   disposable-kernel-vm:
+    name: ${{ matrix.check }}
     needs: review-package
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: near-allocated
+            check: disposable-kernel-vm
+            name: storage-silverblue-native-evidence
+          - profile: high-metadata
+            check: disposable-high-metadata-vm
+            name: storage-silverblue-high-metadata-evidence
     env:
       POST_APOLLO_STORAGE_VM_CI_ONLY: '1'
+      POST_APOLLO_STORAGE_VM_PROFILE: ${{ matrix.profile }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -70,15 +82,19 @@ jobs:
           bash -n tests/storage_reclaim/native_ci/guest-storage-cycle.sh
           python3 -B tests/appcontrol/test_btrfs_reclaim.py
           python3 -B tests/storage_reclaim/native_ci/test_vm_diagnostics.py
+          python3 -B tests/storage_reclaim/native_ci/test_high_metadata.py
       - name: Official offline Silverblue RPM layering, real empty-only Btrfs test and rollback
         shell: bash
         run: |
           set -Eeuo pipefail
           mkdir -p "$RUNNER_TEMP/storage-vm-evidence"
-          timeout --signal=TERM --kill-after=30s 5700s \
+          limit=5700s
+          if [[ "$POST_APOLLO_STORAGE_VM_PROFILE" == high-metadata ]]; then limit=6900s; fi
+          timeout --signal=TERM --kill-after=30s "$limit" \
             docker run --rm --device=/dev/kvm \
               --env GITHUB_ACTIONS=true --env RUNNER_ENVIRONMENT=github-hosted \
               --env GITHUB_ACTOR="$GITHUB_ACTOR" --env POST_APOLLO_STORAGE_VM_CI_ONLY=1 \
+              --env POST_APOLLO_STORAGE_VM_PROFILE="$POST_APOLLO_STORAGE_VM_PROFILE" \
               --mount "type=bind,src=$PWD,dst=/src,readonly" \
               --mount "type=bind,src=$RUNNER_TEMP/storage-rpm,dst=/input/rpm,readonly" \
               --mount "type=bind,src=$RUNNER_TEMP/storage-vm-evidence,dst=/evidence" \
@@ -91,7 +107,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: storage-silverblue-native-evidence
+          name: ${{ matrix.name }}
           path: ${{ runner.temp }}/storage-vm-evidence/
           if-no-files-found: warn
           retention-days: 7

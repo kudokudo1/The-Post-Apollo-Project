@@ -24,7 +24,9 @@ assert 'SystemTelemetry {' in shell
 assert 'id: sharedSystemTelemetry' in shell
 assert '\\"tempC\\"' in system and '\\"highC\\"' in system and '\\"critC\\"' in system
 assert 'signal refreshed()' in system
-assert 'interval: 1900' in cpu
+assert 'interval: Math.max(1, systemTelemetry.periodicIntervalMs)' in system
+assert 'periodicIntervalMs: {' in shell
+assert '1900' in (ROOT / 'services/system/SystemDetailDemand.js').read_text()
 assert 'cpuPlusWindow.menuOpen' in cpu
 assert 'function onRefreshed() { producer.observe(); }' in producer
 assert 'if (!telemetry || telemetry.errorText' in producer

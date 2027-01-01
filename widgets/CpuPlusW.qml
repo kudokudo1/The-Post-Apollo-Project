@@ -1674,19 +1674,8 @@ PanelWindow {
         thermalController: thermalController
     }
 
-    Timer {
-        id: sharedMonitorRefreshTimer
-
-        interval: 1900
-        repeat: true
-
-        running:
-            cpuPlusWindow.menuOpen
-            && (cpuPlusWindow.selectedModeIndex === 2
-                || cpuPlusWindow.selectedModeIndex === 3)
-
-        onTriggered: cpuPlusWindow.refreshSharedMonitors()
-    }
+    // The session SystemTelemetry owns the one shared periodic clock.
+    // This view still requests immediate samples for explicit navigation.
 
     // ============================================================
     // SHARED APPCONTROL INSTRUMENT BAY

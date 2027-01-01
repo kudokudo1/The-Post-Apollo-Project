@@ -1537,29 +1537,8 @@ AppControlPanel {
         systemTelemetry.refresh();
     }
 
-    Timer {
-        id: killMonitorRefreshTimer
-
-        interval:
-            appControlWindow.menuOpen
-            && (appControlWindow.selectedModeIndex
-                === appControlWindow.thermalModeIndex
-                || appControlWindow.selectedModeIndex
-                   === appControlWindow.systemModeIndex)
-            ? 1900
-            : 10000
-        repeat: true
-
-        running:
-            (appControlWindow.menuOpen
-             && (appControlWindow.selectedModeIndex
-                 === appControlWindow.thermalModeIndex
-                 || appControlWindow.selectedModeIndex
-                    === appControlWindow.systemModeIndex))
-            || appControlWindow.hasMonitorFavorites()
-
-        onTriggered: appControlWindow.refreshKillMonitor()
-    }
+    // SystemTelemetry owns the shared periodic clock. This host retains
+    // only explicit navigation/action refresh requests.
 
     function selectedTask() {
         const entry = selectedResult();

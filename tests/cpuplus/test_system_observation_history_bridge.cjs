@@ -47,10 +47,12 @@ test("missing, wrong clock and reversed timestamps do not fabricate observations
     assert.deepEqual(f.counts(),[4,3,0,0]);
     assert.equal(f.read().length,1);
 });
-test("one success/failure recording site and one timeout recording site; no new polling",()=>{
+test("history adds no polling; one shared periodic clock and one deadline",()=>{
     assert.equal((src.match(/systemTelemetry.recordHistoryOutcome\(/g)||[]).length,2);
     assert.match(src,/systemTelemetry.recordHistoryOutcome\(null, "timeout"\)/);
     assert.match(src,/observationHistoryBank \? "history" : ""/);
     assert.match(src,/property var observationHistoryBank: null/);
-    assert.equal((src.match(/^    Timer \{/gm)||[]).length,1);
+    assert.equal((src.match(/^    Timer \{/gm)||[]).length,2);
+    assert.match(src,/id: monitorPeriodicTimer[\s\S]*?running: systemTelemetry\.periodicIntervalMs > 0[\s\S]*?onTriggered: systemTelemetry\.refresh\(\)/);
+    assert.match(src,/id: monitorDeadline[\s\S]*?repeat: false[\s\S]*?running: systemTelemetry\.loading/);
 });

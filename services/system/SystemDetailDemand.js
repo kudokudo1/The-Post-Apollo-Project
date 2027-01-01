@@ -12,3 +12,10 @@ function contributorKinds(requests) {
     }
     return kinds;
 }
+
+// A single periodic acquisition cadence, regardless of how many monitor
+// windows consume it. Standalone explicit request paths remain separate.
+function periodicInterval(cpuMonitorVisible, appMonitorVisible, appMonitorFavorites) {
+    if (cpuMonitorVisible || appMonitorVisible) return 1900;
+    return appMonitorFavorites ? 10000 : 0;
+}

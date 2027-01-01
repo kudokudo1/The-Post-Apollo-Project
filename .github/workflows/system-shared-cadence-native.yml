@@ -1,0 +1,30 @@
+name: Shared CPU++ and AppControl system cadence native
+on:
+  pull_request:
+    paths:
+      - 'services/system/SystemTelemetry.qml'
+      - 'services/system/SystemDetailDemand.js'
+      - 'widgets/CpuPlusW.qml'
+      - 'widgets/AppControlW.qml'
+      - 'shell.qml'
+      - 'tests/cpuplus/*system_shared_cadence*'
+      - '.github/workflows/system-shared-cadence-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libegl1 libopengl0 libgl1 libxkbcommon0 libdbus-1-3
+          python -m pip install PySide6==6.10.1
+      - run: python -B tests/cpuplus/test_system_shared_cadence_qt.py
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software

@@ -153,6 +153,36 @@ def main():
         b.locate(swaymsg,ipc,env,hc,outer)
         b.locate(swaymsg,ipc,env,gc,legacy)
         wait(lambda:rect(hc)==outer and rect(gc)==legacy,"initial V1 geometry")
+        # Recreate the user-observed scratchpad split wrapper. Native pair
+        # commands require the actual mapped XDG leaf, not the floating
+        # parent. Exercise the real production helper command queue against
+        # this disposable compositor; no manual resize after normalization.
+        command(f'[con_id="{gc}"] move scratchpad')
+        wait(lambda:exact(gc).get("visible") is False,"guest scratchpad hidden")
+        command(f'[con_id="{gc}"] scratchpad show')
+        wait(lambda:exact(gc).get("visible") is True,"guest scratchpad revealed")
+        command(f'[con_id="{gc}"] split v')
+        wait(lambda:exact(gc).get("type")=="con","guest actual nested leaf")
+        helper = ROOT/"widgets/messanger"
+        code = """import sys
+sys.path.insert(0,sys.argv[1])
+from DiscordGeometry import Bridge,IPC_GET_TREE,exact_social_guest_wrap
+cid=int(sys.argv[2])
+b=Bridge(.008,prefer_owned_legacy=True)
+b.discord_selected=b.discord_ready=b.discord_visible=True
+b.discord_kind="main"; b.discord_con_id=cid
+state=exact_social_guest_wrap(b.command_ipc.request(IPC_GET_TREE),cid)
+assert state and state[0]=="WRAPPED",state
+b.queue_sync(dict(op="sync",target="discord",x=999,y=777,width=500,height=500,setup=True,focus=False))
+assert b.execute_next_geometry_command()
+state=exact_social_guest_wrap(b.command_ipc.request(IPC_GET_TREE),cid)
+assert state and state[0]=="DIRECT",state
+b.command_ipc.close()
+print("SOCIAL_WAYLAND_WRAPPED_GUEST_REDOCK PASS")
+"""
+        receipt=b.run(sys.executable,"-B","-c",code,str(helper),str(gc),env=env,timeout=8)
+        assert "SOCIAL_WAYLAND_WRAPPED_GUEST_REDOCK PASS" in receipt,receipt
+        wait(lambda:rect(hc)==outer and rect(gc)==legacy,"actual normalized V1 geometry")
         sample=dict(open=True,external=True,epoch=1,requestId=2,hostId=hc,guestId=gc,
                     hostVisible=True,guestVisible=True,hostShell="xdg_shell",guestShell="xdg_shell",
                     rail=110,inset=1,host=dict(zip(("x","y","width","height"),outer)),

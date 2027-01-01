@@ -42,6 +42,66 @@ class Commands:
         pass
 
 
+class SingletonScratchpadDockTests(unittest.TestCase):
+    """Observed live topology: exact native guest nested in two split wrappers."""
+    def tree(self, *, sibling=False, wrapped=True, host_moved=False):
+        host=dict(id=81,type="floating_con",name="QS_SOCIAL_MENU",shell="xdg_shell",
+                  visible=True,fullscreen_mode=0,rect=dict(x=121 if host_moved else 120,y=110,width=1000,height=700))
+        guest=dict(id=92,type="con" if wrapped else "floating_con",app_id="dev.vencord.Vesktop",
+                   name="Synthetic guest",shell="xdg_shell",visible=True,fullscreen_mode=0,
+                   rect=dict(x=232,y=109,width=1000,height=700))
+        if wrapped:
+            inner=dict(id=94,type="con",fullscreen_mode=0,nodes=[guest],floating_nodes=[])
+            if sibling: inner["nodes"].append(dict(id=99,type="con",visible=True))
+            guest=dict(id=93,type="floating_con",fullscreen_mode=0,scratchpad_state="fresh",
+                       nodes=[inner],floating_nodes=[])
+        work=dict(id=6,type="workspace",nodes=[],floating_nodes=[host,guest])
+        return dict(type="root",nodes=[dict(type="output",nodes=[work])])
+
+    class Peer:
+        def __init__(self, owner, *, sibling=False, fail=False, changed=False, already=False):
+            self.owner=owner; self.sibling=sibling; self.fail=fail; self.changed=changed
+            self.already=already; self.wrapped=True; self.commands=[]
+        def request(self, typ, command=""):
+            if typ==g.IPC_GET_TREE:
+                return self.owner.tree(sibling=self.sibling,wrapped=self.wrapped,host_moved=(self.changed and not self.wrapped))
+            self.commands.append(command)
+            if command=="stage_director_social status":
+                return [{"success":self.already,"error":"Stage Director Social has no current native pair"}]
+            if command=='[con_id="92"] split none':
+                if not self.fail: self.wrapped=False
+                return [{"success":not self.fail}]
+            return [{"success":True}]
+
+    def bridge(self, **kwargs):
+        bridge=g.Bridge(.008,prefer_owned_legacy=True)
+        bridge.command_ipc=peer=self.Peer(self,**kwargs)
+        bridge.discord_selected=True; bridge.discord_ready=True; bridge.discord_docked=False
+        bridge.discord_visible=True; bridge.discord_kind="main"; bridge.discord_con_id=92
+        bridge.queue_sync(dict(op="sync",target="discord",x=999,y=777,width=500,height=500,setup=True,focus=False))
+        return bridge,peer
+
+    def test_flatten_singleton_wrapper_then_exact_host_slot(self):
+        bridge,peer=self.bridge()
+        self.assertEqual(g.exact_social_guest_wrap(self.tree(),92),
+                         ("WRAPPED",81,6,(120,110,1000,700)))
+        self.assertTrue(bridge.execute_next_geometry_command())
+        self.assertEqual(peer.commands[:2],
+                         ["stage_director_social status",'[con_id="92"] split none'])
+        self.assertEqual(peer.commands[2],
+            '[con_id="92"] floating enable; [con_id="92"] border none; '
+            '[con_id="92"] resize set width 888 px height 698 px; '
+            '[con_id="92"] move absolute position 231 px 111 px')
+        self.assertFalse(peer.wrapped)
+
+    def test_never_flatten_siblings_existing_pair_or_failed_readback(self):
+        for kwargs in (dict(sibling=True),dict(already=True),dict(fail=True),dict(changed=True)):
+            bridge,peer=self.bridge(**kwargs)
+            self.assertTrue(bridge.execute_next_geometry_command())
+            self.assertFalse(any("resize set" in c for c in peer.commands),kwargs)
+            if kwargs.get("sibling") or kwargs.get("already"):
+                self.assertFalse(any("split none" in c for c in peer.commands),kwargs)
+
 class NativePairTests(unittest.TestCase):
     def setUp(self):
         self.bridge=g.Bridge(0.008)

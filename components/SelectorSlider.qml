@@ -19,6 +19,7 @@ Rectangle {
     // Optional full-scale paint for semantic horizontal tracks (e.g. picture
     // grading). No control geometry, range, detents or owner changes.
     property Gradient horizontalTrackGradient: null
+    property Component horizontalSemanticEffect: null
     // Preserve the gradient's absolute value scale while hiding the unused rail.
     property bool horizontalTrackGradientFill: false
     property bool horizontalTrackNeutralMark: false
@@ -1586,6 +1587,8 @@ Rectangle {
                         antialiasing: true
                         color: "transparent"
                         gradient: slider.horizontalTrackGradient
+                        layer.enabled:visible&&!!slider.horizontalSemanticEffect
+                        layer.effect:slider.horizontalSemanticEffect
                         // The molded rail/grip remain visible in bypass. No colored
                         // active scale is implied when the owner cannot adjust.
                         visible: !!slider.horizontalTrackGradient && horizontalTrack.visible && slider.enabledSlider

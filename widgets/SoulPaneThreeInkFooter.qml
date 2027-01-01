@@ -52,7 +52,7 @@ Item{
             Rectangle {
                 objectName:"soulPane3SelectedColor"
                 width:parent.width<50?8:10;height:width;anchors.verticalCenter:parent.verticalCenter
-                color:root.draft.selectedColor;border.width:1;border.color:Colors.white
+                color:root.guideViewport?.paletteProof?.color(root.draft.selectedColor)??root.draft.selectedColor;border.width:1;border.color:Colors.white
             }
             GohuText {
                 objectName:root.hexObjectName

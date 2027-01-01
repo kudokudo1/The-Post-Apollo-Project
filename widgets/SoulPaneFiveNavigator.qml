@@ -49,7 +49,6 @@ Item{
             width:root.boardW*fitScale;height:root.boardH*fitScale
             color:"transparent";clip:true
             border.width:root.fullyVisible?0:1;border.color:Qt.rgba(1,1,1,.32)
-            Rectangle{objectName:"soulNavigatorPaper";anchors.fill:parent;visible:!!root.board?.metadata?.paperColor;color:root.board?.metadata?.paperColor??"transparent"}
             Canvas{
                 id:miniGuide;objectName:"soulNavigatorGuide";anchors.fill:parent
                 visible:!root.board?.metadata?.paperColor
@@ -71,9 +70,15 @@ Item{
                 renderTarget:Canvas.Image
                 onPaint:if(scale>0)Guide.paint(getContext("2d"),width,height,scale,seed,mode,stars,0,0,width,height,14,guideCoverage,false,bodies,iss)
             }
-            SoulArtboardLayerContent{
-                objectName:"soulNavigatorLayerContent";anchors.fill:parent;board:root.board
-                layers:root.doc?.layerList(root.board)??[];zoom:mini.fitScale;sourceLimit:256;objectPrefix:"soulNavigator";pendingStroke:root.doc?.pendingStroke??null;queuedStrokes:root.doc?.tabletStrokePreviews??[];pendingGradient:root.doc?.pendingGradient??null
+            Item{
+                objectName:"soulNavigatorProfileSurface";anchors.fill:parent
+                layer.enabled:visible&&!!root.viewport?.paletteProof?.displayTexture
+                layer.effect:SoulColorProofEffect{lut:root.viewport?.paletteProof?.displayTexture??null}
+                Rectangle{objectName:"soulNavigatorPaper";anchors.fill:parent;visible:!!root.board?.metadata?.paperColor;color:root.board?.metadata?.paperColor??"transparent"}
+                SoulArtboardLayerContent{
+                    objectName:"soulNavigatorLayerContent";anchors.fill:parent;board:root.board
+                    layers:root.doc?.layerList(root.board)??[];zoom:mini.fitScale;sourceLimit:256;objectPrefix:"soulNavigator";pendingStroke:root.doc?.pendingStroke??null;queuedStrokes:root.doc?.tabletStrokePreviews??[];pendingGradient:root.doc?.pendingGradient??null
+                }
             }
             Item{
                 id:visibleArea

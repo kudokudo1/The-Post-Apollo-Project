@@ -9,6 +9,7 @@ Item {
     id: wheel
     objectName: "creationStationColorWheel"
     required property var draft
+    property Component colorFieldEffect:null
     readonly property real centerX: width/2
     readonly property real centerY: height/2
     readonly property real outerRadius: Math.max(1,Math.min(width,height)/2-2)
@@ -34,6 +35,8 @@ Item {
         anchors.fill: parent
         renderTarget: Canvas.Image
         renderStrategy: Canvas.Immediate
+        layer.enabled:!!wheel.colorFieldEffect&&visible
+        layer.effect:wheel.colorFieldEffect
         onAvailableChanged: if (available) requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()

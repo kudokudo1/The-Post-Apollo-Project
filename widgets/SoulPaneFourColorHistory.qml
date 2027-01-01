@@ -8,6 +8,7 @@ Item {
     id: root
     objectName:"soulPane4ColorHistory"
     required property var draft
+    property var paletteProof:null
     clip:true
     readonly property int gutter:17
     readonly property int gap:2
@@ -35,7 +36,7 @@ Item {
                     required property var modelData
                     objectName:"soulColorHistoryChip_"+index
                     width:root.plan.cell;height:width;visible:width>=12
-                    readonly property color ink:modelData.alpha===0?Colors.dark:modelData.hex
+                    readonly property color ink:modelData.alpha===0?Colors.dark:(root.paletteProof?.color(modelData.hex)??modelData.hex)
                     idleFillColor:ink;hoverFillColor:ink;pressedFillColor:ink;selectedFillColor:ink
                     idleBorderColor:Colors.white;idleBorderWidth:1
                     selectedBorderColor:Colors.magenta;selectedBorderWidth:1

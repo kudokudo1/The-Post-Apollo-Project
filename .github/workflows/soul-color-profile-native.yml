@@ -4,6 +4,16 @@ on:
     paths:
       - 'widgets/SoulColorProof*.qml'
       - 'widgets/SoulWorkingProfileSession.qml'
+      - 'widgets/SoulPaletteProof.qml'
+      - 'widgets/SoulPaneThree*.qml'
+      - 'widgets/SoulP3ChannelRow.qml'
+      - 'widgets/SoulPaneFour*.qml'
+      - 'widgets/SoulPaneFiveNavigator.qml'
+      - 'widgets/SoulInkSwatches.qml'
+      - 'widgets/SoulPaneEightBrushPreview.qml'
+      - 'widgets/CreationStationColorWheel.qml'
+      - 'components/SelectorSlider.qml'
+      - 'tests/components/*soul_palette_proof*'
       - 'widgets/SoulCanvasNewDialog.qml'
       - 'widgets/SoulArtboardControls.qml'
       - 'widgets/SoulCanvasArchiveReader.qml'
@@ -59,6 +69,7 @@ jobs:
           PA_SOUL_PROOF_TEST_OUTPUT="$PWD/tests/components/soul-proof-fixture.png" python3 -B tests/components/test_soul_color_profile_proof.py
           QT_QUICK_BACKEND=software /usr/lib64/qt6/bin/qmltestrunner -import "$p/imports" -input tests/components/tst_soul_color_profile.qml
           QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib64/qt6/bin/qmltestrunner -import "$p/imports" -input tests/components/tst_soul_color_profile.qml
+          QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib64/qt6/bin/qmltestrunner -import "$p/imports" -input tests/components/tst_soul_palette_proof.qml
           cp tests/fixtures/SoulColorProofPersistenceNative.qml "$fixture"
           if test -f /usr/share/ghostscript/iccprofiles/default_cmyk.icc; then export PA_TEST_CMYK_ICC=/usr/share/ghostscript/iccprofiles/default_cmyk.icc; else export PA_TEST_CMYK_ICC=/usr/share/color/icc/ghostscript/default_cmyk.icc; fi
           QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl timeout 25s qs --no-color -p "$fixture"

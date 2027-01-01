@@ -46,7 +46,7 @@ Item {
                     }
                     Repeater {
                         model:modelData.channels
-                        SoulP3ChannelRow{draft:root.draft;width:column.width}
+                        SoulP3ChannelRow{draft:root.draft;width:column.width;paletteProof:root.guideViewport?.paletteProof??null}
                     }
                 }
             }
@@ -62,7 +62,7 @@ Item {
     Loader {
         id:standaloneStrip;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:footer.top
         active:root.standaloneFooter;visible:active
-        sourceComponent:SoulPaneThreeControlStrip{draft:root.draft;mode:2}
+        sourceComponent:SoulPaneThreeControlStrip{draft:root.draft;mode:2;paletteProof:root.guideViewport?.paletteProof??null}
         height:item?.implicitHeight??0
     }
     Loader{

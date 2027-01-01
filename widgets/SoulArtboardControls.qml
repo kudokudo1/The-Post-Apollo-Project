@@ -206,6 +206,20 @@ Item{
                 fieldId:"world-height";label:"WORLD H";width:parent.width;value:panel.doc.documentHeight;minimum:64;maximum:panel.doc.maxWorld
                 onValueRequested:value=>panel.doc.setDocumentExtent("height",value)
             }
+            SoulMenuHashText{width:parent.width;text:"WORKING RGB PROFILE // "+(panel.canvas.workingProfile?.profile?.name??"sRGB (default)");color:Colors.cyan;font.pixelSize:10;wrapMode:Text.Wrap;visible:!!panel.doc.selectedBoard&&!panel.printSource}
+            SoulSettingsModeButton{
+                objectName:"soulCanvasAssignWorkingRgb";width:parent.width;height:25;textOnly:true
+                labelText:"ASSIGN RGB ICC // INK VALUES UNCHANGED";enabled:panel.canvas.workingProfile?.assignable&&!panel.canvas.workingProfile.busy
+                visible:!!panel.doc.selectedBoard&&!panel.printSource
+                onTriggered:panel.canvas.workingProfile.chooseAssignment()
+            }
+            SoulSettingsModeButton{
+                objectName:"soulCanvasAssignSRGB";width:parent.width;height:visible?25:0;textOnly:true
+                labelText:"ASSIGN sRGB // INK VALUES UNCHANGED";visible:!!panel.canvas.workingProfile?.profile
+                enabled:panel.canvas.workingProfile?.documentAssignable&&!panel.canvas.workingProfile.busy
+                onTriggered:panel.canvas.workingProfile.assignSRGB()
+            }
+            SoulMenuHashText{width:parent.width;text:panel.canvas.workingProfile?.notice??"";color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap}
             SoulMenuHashText{width:parent.width;text:"CAMERA // "+(panel.doc.zoom*100).toFixed(panel.doc.zoom<.01?3:1)+"%";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
             Row{
                 width:parent.width;height:24;spacing:2

@@ -14,9 +14,9 @@ PanelWindow {
     id:root
     objectName:"soulWindow"
     property bool menuOpen:false
-    onMenuOpenChanged:{if(menuOpen&&layoutDraft){layoutDraft.selectOpeningPencil();workspaceBody?.colorProof?.activateWindow();}else if(!menuOpen){workspaceBody?.colorProof?.deactivateWindow();canvasArchive.cancelPrintSelection();canvasArchive.timelapseVideo.cancelForWindowClose();shelfPicker?.cancelSoulImagePick(root)}}
+    onMenuOpenChanged:{if(menuOpen&&layoutDraft){layoutDraft.selectOpeningPencil();workspaceBody?.workingProfile?.activateWindow();workspaceBody?.colorProof?.activateWindow();}else if(!menuOpen){workspaceBody?.workingProfile?.deactivateWindow();workspaceBody?.colorProof?.deactivateWindow();canvasArchive.cancelPrintSelection();canvasArchive.timelapseVideo.cancelForWindowClose();shelfPicker?.cancelSoulImagePick(root)}}
     property var shelfPicker:null
-    readonly property bool credenzaPickerActive:typeof shelfPicker?.ownsSoulPicker==="function"&&(shelfPicker.ownsSoulPicker(root)||shelfPicker.ownsSoulPicker(canvasArchive)||shelfPicker.ownsSoulPicker(canvasArchive.timelapseVideo)||(!!workspaceBody?.colorProof&&shelfPicker.ownsSoulPicker(workspaceBody.colorProof)))
+    readonly property bool credenzaPickerActive:typeof shelfPicker?.ownsSoulPicker==="function"&&(shelfPicker.ownsSoulPicker(root)||shelfPicker.ownsSoulPicker(canvasArchive)||shelfPicker.ownsSoulPicker(canvasArchive.timelapseVideo)||(!!workspaceBody?.colorProof&&shelfPicker.ownsSoulPicker(workspaceBody.colorProof))||(!!workspaceBody?.workingProfile&&shelfPicker.ownsSoulPicker(workspaceBody.workingProfile)))
     function pickSaveThroughCredenza(spec,accepted,canceled){
         if(!menuOpen||!shelfPicker)return false;
         return shelfPicker.beginSoulSavePick(root,spec,accepted,canceled);

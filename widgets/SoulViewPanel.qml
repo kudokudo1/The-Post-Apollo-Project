@@ -87,7 +87,7 @@ Item{
                 }
                 Column{
                     width:parent.width;spacing:3;visible:panel.colorProfileSettings
-                    SoulMenuHashText{width:parent.width;wrapMode:Text.Wrap;text:"SOURCE: sRGB display samples // WINDOW ONLY";color:Colors.cyan;font.pixelSize:10}
+                    SoulMenuHashText{width:parent.width;wrapMode:Text.Wrap;text:"SOURCE: "+(panel.viewport.workingProfile?.profile?.name??"sRGB display samples");color:Colors.cyan;font.pixelSize:10}
                     SoulMenuHashText{width:parent.width;wrapMode:Text.Wrap;text:!panel.viewport.colorProof.supported?"UNAVAILABLE // requires GPU RGB canvas":(panel.viewport.colorProof.result?.name??"NO OUTPUT ICC SELECTED");color:Colors.white;font.pixelSize:10}
                     SoulSettingsModeButton{
                         objectName:"soulView_chooseProofIcc";width:parent.width;height:26

@@ -35,7 +35,11 @@ def exact_int(v):
 def header(raw):
     basic={"format","width","height","dpi","paper","name"}
     extended=basic|{"background","target"}
-    need(type(raw) is dict and set(raw) in (basic,extended,extended|{"destination"}),"EXPORT_INVALID_HEADER")
+    need(type(raw) is dict and set(raw)-{"workingProfile"} in (basic,extended,extended|{"destination"}),"EXPORT_INVALID_HEADER")
+    if "workingProfile" in raw:
+        import color_profile_store as Icc
+        Icc.working_ref(raw["workingProfile"])
+        need(raw.get("background")!="guide","WORKING ICC GUIDE EXPORT UNAVAILABLE")
     fmt, w, h, dpi, paper, name = (raw[k] for k in ("format", "width", "height", "dpi", "paper", "name"))
     need(type(fmt) is str and fmt in FORMATS, "EXPORT_FORMAT_UNSUPPORTED")
     need(exact_int(w) and exact_int(h) and 1 <= w <= MAX_SIDE and 1 <= h <= MAX_SIDE and w*h <= MAX_PIXELS, "EXPORT_PIXEL_LIMIT")
@@ -96,18 +100,33 @@ def encoded_image(meta, image, output):
         background=Image.new("RGBA",image.size,flatten)
         background.alpha_composite(image)
         image=background
+    icc={}
+    if meta.get("workingProfile"):
+        import canvas_archive as Archive
+        import color_profile_store as Icc
+        try:raw,_=Icc.verify_working(Archive.asset_folder(Archive.folder(False),False),meta["workingProfile"])
+        except (ValueError,OSError,ImportError,TypeError):raise Refused("WORKING ICC ASSET UNAVAILABLE") from None
+        if fmt=="gif":
+            # GIF cannot embed an RGB ICC; encode actual sRGB colors rather
+            # than silently treating the stored working numbers as sRGB.
+            from PIL import ImageCms
+            from color_profile_proof import working_profile
+            _,t,_=working_profile(raw)
+            try:image=ImageCms.applyTransform(image.convert("RGB"),t)
+            except ImageCms.PyCMSError:raise Refused("WORKING ICC GIF CONVERSION REFUSED") from None
+        else:icc={"icc_profile":raw}
     if fmt=="jpeg":
-        image.convert("RGB").save(output,format="JPEG",quality=95,subsampling=0,dpi=(meta["dpi"],)*2)
+        image.convert("RGB").save(output,format="JPEG",quality=95,subsampling=0,dpi=(meta["dpi"],)*2,**icc)
     elif fmt=="webp":
-        image.save(output,format="WEBP",lossless=True,exact=True)
+        image.save(output,format="WEBP",lossless=True,exact=True,**icc)
     elif fmt=="gif":
         image.convert("RGB").quantize(colors=256).save(output,format="GIF",save_all=False)
     elif fmt=="png":
-        image.save(output,format="PNG",dpi=(meta["dpi"],)*2)
+        image.save(output,format="PNG",dpi=(meta["dpi"],)*2,**icc)
     else:
         # Explicitly flattened SVG, not an editable vector document.
         png=io.BytesIO()
-        image.save(png,format="PNG")
+        image.save(png,format="PNG",**icc)
         w,h=image.size
         output.write((f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><title>Flattened artwork export</title><image width="{w}" height="{h}" xlink:href="data:image/png;base64,').encode("ascii"))
         output.write(base64.b64encode(png.getvalue()))

@@ -36,6 +36,7 @@ Item{
             notice="EXPORT LIMITED TO 16M PIXELS // MAX SIDE 8192";return false;
         }
         let guide=null;
+        if(background==="guide"&&b.workingProfile){notice="WORKING ICC // CHOOSE PAPER OR TRANSPARENCY";return false;}
         if(background==="guide"){
             const mode=b.skyGuide??null,astro=mode&&["fixed","live"].includes(mode.mode);
             if(astro&&(!view||view.guideReceiptKey!==(view.guideExpectedKey??JSON.stringify(mode))||!view.guideSampledUtc)){
@@ -45,6 +46,7 @@ Item{
         }
         request={application:application,board:JSON.parse(JSON.stringify(b)),layers:JSON.parse(JSON.stringify(doc.layerList(b))),guide:guide,
             header:{format:format,width:w,height:h,dpi:b.metadata?.dpi??96,paper:background==="paper"?(b.metadata?.paperColor??"#ffffff"):background==="guide"?String(Colors.black):null,name:doc.label(b.id),background:background,target:target}};
+        if(b.workingProfile)request.header.workingProfile=JSON.parse(JSON.stringify(b.workingProfile));
         choosing=false;committing=false;stopReason="";
         // The actual artwork snapshot is already detached from the live
         // canvas. First-party destination choice happens before capture or
@@ -67,7 +69,7 @@ Item{
         notice="RENDERING ARTWORK // "+w+" × "+h;worker.running=true;return true;
     }
     function cancelDestination(q){if(request!==q||!choosing)return false;request=null;choosing=false;committing=false;notice="SAVE CANCELLED";return true;}
-    function scopeHeader(scope){return {format:"png",width:scope.width,height:scope.height,dpi:scope.dpi,paper:null,name:String(scope.name||"Artwork").slice(0,48),background:"alpha",target:null};}
+    function scopeHeader(scope){const h={format:"png",width:scope.width,height:scope.height,dpi:scope.dpi,paper:null,name:String(scope.name||"Artwork").slice(0,48),background:"alpha",target:null};if(scope.board?.workingProfile)h.workingProfile=scope.board.workingProfile;return h;}
     function startScopeApplication(){
         if(busy||worker.running)return false;
         const b=doc.selectedBoard,l=doc.selectedLayer(b);if(!b||!l)return false;

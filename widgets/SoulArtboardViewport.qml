@@ -27,12 +27,16 @@ Flickable{
     required property var doc
     property var drawingTools:null
     property var printArchive:null
+    readonly property alias workingProfile:workingProfile
+    SoulWorkingProfileSession{id:workingProfile;document:view.doc;rendererAvailable:view.GraphicsInfo.api!==GraphicsInfo.Software}
     readonly property alias colorProof:colorProof
     SoulColorProofSession {
         id:colorProof
         boardId:view.doc.selectedId??""
         document:view.doc
-        supported:view.GraphicsInfo.api!==GraphicsInfo.Software&&!!view.doc.selectedBoard&&!view.doc.printMark(view.doc.selectedBoard)
+        workingUri:workingProfile.uri
+        workingDigest:workingProfile.profile?.digest??""
+        supported:view.GraphicsInfo.api!==GraphicsInfo.Software&&!!view.doc.selectedBoard&&!view.doc.printMark(view.doc.selectedBoard)&&(!workingProfile.profile||workingProfile.ready)
     }
     // Private native brush coverage is captured from the exact stabilized mark.
     signal printStrokeCoverage(var receipt,string coverage)
@@ -951,7 +955,7 @@ Flickable{
         return false;
     }
     function spawnHere(name){const p=logicalAt(width/2,height/2);return doc.spawn(p.x,p.y,120,name);}
-    function createCanvas(width,height,metadata,name,skyGuide=null,guideOpacity=null,recordTimelapse=false,skySeed=null,animationCels=0){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide,guideOpacity,recordTimelapse,skySeed,animationCels);}
+    function createCanvas(width,height,metadata,name,skyGuide=null,guideOpacity=null,recordTimelapse=false,skySeed=null,animationCels=0,working=null){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide,guideOpacity,recordTimelapse,skySeed,animationCels,working);}
     function jumpHistory(boardId,key,receipt){if(rasterJob||doc.pendingRaster||doc.pendingPrint)return false;sampleBinding=null;return doc.jumpHistory(boardId,key,receipt);}
     function undoEdit(){cancelLayerSelection();if(inlineText)return cancelInlineText();if(doc.pendingPrint||doc.pendingPrintStack)return cancelPrintCapture();if(rasterJob||doc.pendingRaster)return cancelRaster();sampleBinding=null;return doc.undoEdit();}
     function redoEdit(){cancelLayerSelection();if(inlineText)return cancelInlineText();if(doc.pendingPrint||doc.pendingPrintStack)return cancelPrintCapture();if(rasterJob||doc.pendingRaster)return cancelRaster();sampleBinding=null;return doc.redoEdit();}
@@ -1151,9 +1155,9 @@ Flickable{
                             anchors.fill:parent
                             // Paper and actual artwork composite, never the
                             // transparency checker, overlays, sampler or export.
-                            layer.enabled:boardHost.selected&&view.colorProof.active&&visible
+                            layer.enabled:boardHost.selected&&(view.colorProof.active||view.workingProfile.active)&&visible
                             layer.smooth:false
-                            layer.effect:SoulColorProofEffect{lut:view.colorProof.proofTexture}
+                            layer.effect:SoulColorProofEffect{lut:view.colorProof.active?view.colorProof.proofTexture:view.workingProfile.displayTexture}
                             Rectangle{objectName:"soulArtboardPaper";anchors.fill:parent;visible:!!boardHost.board?.metadata?.paperColor;color:boardHost.board?.metadata?.paperColor??"transparent"}
                             SoulArtboardLayerContent{
                                 objectName:"soulSceneArtworkComposite_"+boardHost.modelData

@@ -9,7 +9,7 @@ import os
 import re
 import stat
 import tempfile
-from color_profile_proof import checked_profile, transform, load_icc, MAX_PROFILE, INTENTS, require
+from color_profile_proof import checked_profile, transform, working_profile, load_icc, MAX_PROFILE, INTENTS, require
 
 MAX_PROFILES=256
 MAX_TOTAL=128*1024*1024
@@ -30,6 +30,20 @@ def proof_ref(raw,intent):
     except ImageCms.PyCMSError:raise ValueError("ICC TRANSFORM REFUSED") from None
     return {"version":1,"digest":hashlib.sha256(raw).hexdigest(),
             "name":name,"space":space,"intent":intent}
+
+def working_ref(value):
+    require(type(value) is dict and set(value)=={"version","digest","name","space"}
+        and type(value["version"]) is int and value["version"]==1
+        and type(value["digest"]) is str and re.fullmatch("[0-9a-f]{64}",value["digest"])
+        and type(value["name"]) is str and 0<len(value["name"])<=96 and value["name"].isprintable()
+        and value["space"]=="RGB","INVALID WORKING ICC RECEIPT")
+    return value
+
+def working_receipt(raw):
+    from PIL import ImageCms
+    try:_,_,name=working_profile(raw)
+    except ImageCms.PyCMSError:raise ValueError("WORKING ICC TRANSFORM REFUSED") from None
+    return {"version":1,"digest":hashlib.sha256(raw).hexdigest(),"name":name,"space":"RGB"}
 
 def profile_folder(assets,create=False):
     path=assets/"profiles"
@@ -59,9 +73,28 @@ def verify(assets,value):
     require(proof_ref(raw,q["intent"])==q,"ICC ASSET RECEIPT MISMATCH")
     return path
 
+def verify_working(assets,value):
+    q=working_ref(value)
+    raw,path=raw_at(assets,q["digest"])
+    require(working_receipt(raw)==q,"WORKING ICC ASSET RECEIPT MISMATCH")
+    return raw,path
+
 def admit(assets,uri,intent,digest):
     raw=load_icc(uri);q=proof_ref(raw,intent)
     require(q["digest"]==digest,"ICC CHANGED // RESELECT PROFILE")
+    write(assets,raw,digest)
+    return q,verify(assets,q)
+
+def admit_working(assets,uri):
+    return admit_working_bytes(assets,load_icc(uri))
+
+def admit_working_bytes(assets,raw):
+    q=working_receipt(raw)
+    write(assets,raw,q["digest"])
+    _,path=verify_working(assets,q)
+    return q,path
+
+def write(assets,raw,digest):
     profiles=profile_folder(assets,True)
     path=profiles/(digest+".icc")
     if not path.exists() and not path.is_symlink():
@@ -78,4 +111,3 @@ def admit(assets,uri,intent,digest):
         fd=os.open(profiles,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
         try:os.fsync(fd)
         finally:os.close(fd)
-    return q,verify(assets,q)

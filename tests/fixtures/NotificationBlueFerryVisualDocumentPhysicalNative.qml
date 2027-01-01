@@ -23,7 +23,9 @@ ShellRoot{
   hub.menuOpen=true;
   if(r.ticks<16)return;
   const fallback=find(hub.contentItem,"hubMessageSignalFallback").filter(i=>i.visible);
-  if(fallback.length!==1||fallback[0].stateName!=="medium"||fallback[0].marks.length!==5||fallback[0].coreGlyphSize!==18||fallback[0].implicitWidth>fallback[0].parent.width){r.fail("expected one message-only fallback "+fallback.length);return;}
+  if(fallback.length!==1||fallback[0].stateName!=="medium"||fallback[0].marks.length!==5||fallback[0].coreGlyphSize!==18||fallback[0].implicitWidth*fallback[0].scale>fallback[0].parent.width-2*hub.appIconInnerMargin+.01){r.fail("expected one message-only fallback "+fallback.length);return;}
+  const images=find(hub.contentItem,"notificationHubArtwork").filter(i=>i.visible&&i.status===Image.Ready);
+  if(!images.length){r.fail("provided native avatar not rendered");return;}
   console.info("FINANCE_PHYSICAL_NATIVE_PASS actual native BlueFerry shape: contact avatar, message-only star, ordinary nonmessage retained");Qt.quit();
  }}
 }

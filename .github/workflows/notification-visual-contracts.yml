@@ -11,6 +11,7 @@ on:
       - "modules/Notifications.qml"
       - "components/NotificationAttachmentStack.qml"
       - "components/NetworkSatelliteIcon.qml"
+      - "tests/notifications/test_notification_contact_fit_qt.py"
       - "services/notifications/NotificationAttachmentPreview.js"
       - "services/notifications/YouTubeNotificationMedia.js"
       - "tests/notifications/test_youtube_notification_media.py"
@@ -41,6 +42,7 @@ on:
       - "modules/Notifications.qml"
       - "components/NotificationAttachmentStack.qml"
       - "components/NetworkSatelliteIcon.qml"
+      - "tests/notifications/test_notification_contact_fit_qt.py"
       - "services/notifications/NotificationAttachmentPreview.js"
       - "services/notifications/YouTubeNotificationMedia.js"
       - "tests/notifications/test_youtube_notification_media.py"
@@ -110,3 +112,26 @@ jobs:
 
       - name: Validate bounded retained native reply lifetime and exact revision
         run: python3 tests/notifications/test_notification_native_reply_lease.py
+
+  native-contact-fit:
+    name: Contact fallback native fit (${{ matrix.renderer }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        renderer: [software, rhi]
+    env:
+      QT_QPA_PLATFORM: xcb
+      QT_QUICK_BACKEND: ${{ matrix.renderer }}
+      QSG_RHI_BACKEND: opengl
+      LIBGL_ALWAYS_SOFTWARE: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libxcb-cursor0 libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-render-util0
+          python -m pip install PySide6==6.10.1
+          xvfb-run -a python -B tests/notifications/test_notification_contact_fit_qt.py

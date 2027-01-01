@@ -435,12 +435,12 @@ Item {
                         categoryPane.previewVisible=categoryPane.plan.ok;
                     }
                 }
-                ActionButton {
+                CancelButton { keyboardActivationSignal: "leftClicked";
                     width: (parent.width-6)/2
                     height: 28
                     label: "CANCEL"
                     labelPixelSize: 9
-                    accentColor: Colors.red
+
                     redDismissPress: true
                     trackLabelGlowLocally: true
                     available: !categoryPane.busy
@@ -609,12 +609,12 @@ Item {
                             categoryPane.groupPlan.ok;
                     }
                 }
-                ActionButton {
+                CancelButton { keyboardActivationSignal: "leftClicked";
                     width: (parent.width-6)/2
                     height: 28
                     label: "CANCEL GROUP"
                     labelPixelSize: 9
-                    accentColor: Colors.red
+
                     trackLabelGlowLocally: true
                     available: !categoryPane.busy
                     onLeftClicked: categoryPane.clearGroupDraft()

@@ -21,7 +21,7 @@ Column {
     NetworkEnterpriseSettings{id:eap;objectName:"networkFirstEnterpriseSettings";width:parent.width;profile:pane.offer?.template;owner:editorOwner;creating:true;wifiSecurityTarget:"wpa-eap"}
     NetworkHashText{width:parent.width;text:"No current link is disconnected before Connect. NetworkManager may save entered credentials.";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
     Row{width:parent.width;height:28;spacing:4
-        ActionButton{objectName:"networkFirstEnterpriseCancel";width:(parent.width-4)/2;height:parent.height;label:"CANCEL";accentColor:Colors.red;washSafePerimeter:true;perimeterGlowEnabled:true;onTriggered:{eap.clearSecrets();pane.actionOwner.cancelEnterprise()}}
+        CancelButton{objectName:"networkFirstEnterpriseCancel";width:(parent.width-4)/2;height:parent.height;label:"CANCEL";washSafePerimeter:true;perimeterGlowEnabled:true;onTriggered:{eap.clearSecrets();pane.actionOwner.cancelEnterprise()}}
         NetworkSettingsModeButton{objectName:"networkFirstEnterpriseConnect";width:(parent.width-4)/2;height:parent.height;textOnly:true;bordered:true;labelText:"CONNECT";interactive:!!pane.target&&eap.request()!==null;onTriggered:{const d=eap.request(),ap=pane.target;if(d&&ap){eap.clearSecrets();pane.actionOwner.submitEnterprise(ap,d)}}}
     }
 }

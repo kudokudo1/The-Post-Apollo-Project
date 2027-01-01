@@ -1033,11 +1033,11 @@ PanelWindow {
                                     Accessible.description:iconConnect?(entry.retained?"Last observed signal ":entry.signalPercent<0?"Signal unavailable":"Current signal ")+(entry.signalPercent>=0?entry.signalPercent+"%":""):""
                                     onTriggered:if(entry.enteringPassword){if(entry.enteringEnterprise)root.wifiActions.cancelEnterprise();else root.wifiActions.cancelPassword();}else if(entry.target)root.connectionAction(entry.target)
                                 }
-                                ActionButton{
+                                CancelButton{
                                     id:cancelAction;objectName:"networkDeviceAction_"+entry.index;z:3
                                     anchors{right:gear.left;rightMargin:3;top:parent.top;topMargin:7}
                                     width:Math.min(96,parent.width*.36);height:28;visible:entry.enteringPassword
-                                    accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white
+                                    hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white
                                     washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false
                                     acceptedButtons:Qt.LeftButton;label:"CANCEL";labelPixelSize:9
                                     Accessible.name:"Cancel password for "+ReadPolicy.safeObservedName(entry.observation?.name,"device")
@@ -1104,7 +1104,7 @@ PanelWindow {
                                                     labelText:ReadPolicy.safeObservedName(modelData.name)+" // "+modelData.id.slice(-8)+(modelData.trash?" // RESTORE":modelData.active?" // ACTIVE":"")
                                                     interactive:!modelData.active;onTriggered:root.wifiActions.chooseAdmissionCandidate(modelData)}
                                             }
-                                            ActionButton{objectName:"networkAdmissionCancel";width:parent.width;height:28;label:"CANCEL";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onTriggered:root.wifiActions.cancelAdmission()}
+                                            CancelButton{objectName:"networkAdmissionCancel";width:parent.width;height:28;label:"CANCEL";hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onTriggered:root.wifiActions.cancelAdmission()}
                                         }
                                         Column{
                                             width:parent.width;spacing:3;visible:!!root.burnContext&&root.burnContext.target===entry.target
@@ -1115,7 +1115,7 @@ PanelWindow {
                                             }
                                             NetworkHashText{visible:root.burnCandidate?.active===true;width:parent.width;text:"DISCONNECT ACTIVE PROFILE, THEN REVIEW AGAIN.";font.pixelSize:10;color:entry.bodyInk(Colors.cyan);wrapMode:Text.Wrap}
                                             Row{width:parent.width;height:30;spacing:4
-                                                ActionButton{objectName:"networkBurnCancel";width:(parent.width-8)/3;height:30;label:"CANCEL";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;available:!profiles.busy;onTriggered:root.clearBurn()}
+                                                CancelButton{objectName:"networkBurnCancel";width:(parent.width-8)/3;height:30;label:"CANCEL";hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;available:!profiles.busy;onTriggered:root.clearBurn()}
                                                 NetworkSettingsModeButton{objectName:"networkBurnRefresh";width:(parent.width-8)/3;height:30;textOnly:true;bordered:true;labelText:"REVIEW";interactive:!profiles.busy;onTriggered:root.startBurn(entry.modelData,entry.target,root.burnContext?.operation??"burn",burn)}
                                                 NetworkHashText{visible:root.burnContext?.operation==="burn";width:(parent.width-8)/3;height:30;verticalAlignment:Text.AlignVCenter;text:"SAME FLAME";font.pixelSize:9;color:entry.bodyInk(Colors.red);wrapMode:Text.Wrap}
                                                 NetworkProfileTrashButton{objectName:"networkTrashConfirm";visible:root.burnContext?.operation==="trash";width:(parent.width-8)/3;height:30;available:root.canConfirmBurn();onClicked:root.confirmTrash()}

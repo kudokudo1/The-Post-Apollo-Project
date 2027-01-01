@@ -221,7 +221,7 @@ Item {
         Rectangle{width:parent.width;height:1;color:Colors.red}
         ActionButton{objectName:"cpuMouseApplyPrepare";width:parent.width;height:32;label:root.applyOwner.busy?"CHECKING CONFIG":"REVIEW APPLY";available:root.savedProfile&&!!root.group&&!root.learning&&!root.applyOwner.busy;onLeftClicked:root.applyOwner.prepare(root.groupKey,root.rows)}
         ActionButton{objectName:"cpuMouseApplyConfirm";visible:root.applyReview&&root.applyOwner.review?.changes;width:parent.width;height:visible?34:0;label:"CONFIRM INSTALL FOR NEXT LOGIN";accentColor:Colors.orange;available:root.savedProfile&&!root.applyOwner.busy;onLeftClicked:root.applyOwner.confirm(root.groupKey,root.rows)}
-        ActionButton{visible:root.applyReview;width:parent.width;height:visible?28:0;label:"CANCEL REVIEW";onLeftClicked:root.applyOwner.cancel()}
+        CancelButton{ keyboardActivationSignal: "leftClicked";visible:root.applyReview;width:parent.width;height:visible?28:0;label:"CANCEL REVIEW";onLeftClicked:root.applyOwner.cancel()}
         }
     }
 }

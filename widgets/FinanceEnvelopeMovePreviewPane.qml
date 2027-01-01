@@ -182,13 +182,13 @@ Item {
                 available: move.open && move.sourceReady
                 onLeftClicked: move.calculate()
             }
-            ActionButton {
+            CancelButton { keyboardActivationSignal: "leftClicked";
                 objectName: "moveCancelAction"
                 width: (parent.width-7)/2
                 height: 30
                 label: "CANCEL"
                 labelPixelSize: 9
-                accentColor: Colors.orange
+
                 trackLabelGlowLocally: true
                 onLeftClicked: move.clear()
             }

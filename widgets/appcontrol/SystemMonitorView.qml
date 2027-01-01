@@ -1217,7 +1217,7 @@ required property var controller
                         visible: systemMonitorBody.contributorTermPending
                             && !systemMonitorBody.contributorTermGate.busy
                         spacing: 6
-                        ActionButton {
+                        CancelButton {
                             objectName: "systemContributorTermCancel"
                             width: 84
                             height: 26

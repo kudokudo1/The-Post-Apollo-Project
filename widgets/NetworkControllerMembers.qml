@@ -69,7 +69,7 @@ Column{
         Row{width:parent.width;height:30;spacing:4
             SaveButton{objectName:"networkControllerPortSave";width:32;height:30;visible:root.operation!=="detach";available:root.ready&&root.validDraft&&(root.operation==="add"?root.chosenDevice>=0:root.selectedExact);onSaveRequested:root.request()}
             ActionButton{objectName:"networkControllerPortConfirmDetach";visible:root.operation==="detach";width:90;height:30;label:"DETACH";accentColor:Colors.red;available:root.ready&&root.selectedExact;onTriggered:root.request()}
-            ActionButton{objectName:"networkControllerPortCancel";width:72;height:30;label:"CANCEL";accentColor:Colors.red;available:!root.owner.busy;onTriggered:root.cancel()}
+            CancelButton{objectName:"networkControllerPortCancel";width:72;height:30;label:"CANCEL";available:!root.owner.busy;onTriggered:root.cancel()}
         }
     }
 }

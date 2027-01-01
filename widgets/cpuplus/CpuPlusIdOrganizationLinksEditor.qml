@@ -298,13 +298,13 @@ Item {
                 font.pixelSize: 9
                 wrapMode: Text.WordWrap
             }
-            ActionButton {
+            CancelButton { keyboardActivationSignal: "clicked";
                 width: parent.width
                 height: 29
                 visible: editor.confirmUnlinkId !== ""
                 label: "CANCEL UNLINK"
                 labelPixelSize: 9
-                accentColor: Colors.red
+
                 onClicked: {
                     editor.confirmUnlinkId = "";
                     editor.feedback = "";

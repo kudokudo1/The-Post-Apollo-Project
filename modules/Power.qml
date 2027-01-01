@@ -445,9 +445,9 @@ PanelWindow {
                 color:exitGate.phase==="failed"?Colors.orange:Colors.white
                 font.pixelSize:10;wrapMode:Text.WordWrap;horizontalAlignment:Text.AlignHCenter
             }
-            ActionButton {
+            CancelButton { keyboardActivationSignal: "leftClicked";
                 objectName:"powerKittyCheckpointCancel"
-                width:parent.width;height:28;label:"CANCEL";accentColor:Colors.red
+                width:parent.width;height:28;label:"CANCEL";
                 onLeftClicked:exitGate.cancel()
             }
             GohuText {

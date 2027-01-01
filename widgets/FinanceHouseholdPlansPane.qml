@@ -429,13 +429,13 @@ Item {
                 }
             }
         }
-        ActionButton {
+        CancelButton { keyboardActivationSignal: "leftClicked";
             visible: plansPane.editingId!==""
             width: body.width
             height: visible?27:0
             label: "CANCEL EDIT // RETURN TO ADD"
             labelPixelSize: 9
-            accentColor: Colors.orange
+
             onLeftClicked: plansPane.clearEditor()
         }
         ActionButton {

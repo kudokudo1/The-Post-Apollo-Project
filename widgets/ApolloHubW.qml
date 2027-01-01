@@ -1112,7 +1112,7 @@ PanelWindow {
                     hoverBorderColor: Colors.red
                     onLeftClicked: hub.confirmLayoutRemoval()
                 }
-                ActionButton {
+                CancelButton { keyboardActivationSignal: "leftClicked";
                     trackLabelGlowLocally: true
                     width: 74
                     height: 32

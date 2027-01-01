@@ -3600,14 +3600,14 @@ PanelWindow {
                         }
                     }
 
-                    ActionButton {
+                    CancelButton { keyboardActivationSignal: "leftClicked";
                         id: cancelManagedResearchBurn
                         objectName: "trashBurnCancel"
                         width: 119
                         height: 43
                         label: "CANCEL // SAFE"
                         labelPixelSize: 10
-                        accentColor: Colors.cyan
+
                         available: trashLauncher.burnUiStage === ""
                         onLeftClicked: trashLauncher.dismissBurnReceipt()
                     }

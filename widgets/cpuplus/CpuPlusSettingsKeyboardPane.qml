@@ -370,13 +370,13 @@ Item {
                     available: KeyboardLockSettings.canApply
                     onLeftClicked: KeyboardLockSettings.requestApply()
                 }
-                ActionButton {
+                CancelButton { keyboardActivationSignal: "leftClicked";
                     visible: KeyboardLockSettings.confirmRequired
                     width: parent.width
                     height: visible ? 32 : 0
                     label: "CANCEL"
                     labelPixelSize: 10
-                    accentColor: Colors.red
+
                     redDismissPress: true
                     onLeftClicked: KeyboardLockSettings.cancelApply()
                 }

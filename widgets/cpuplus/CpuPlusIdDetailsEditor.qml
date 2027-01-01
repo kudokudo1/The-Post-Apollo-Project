@@ -181,12 +181,12 @@ Item {
                              && nameField.text.trim().length > 0
                 onSaveRequested: detailsEditor.saveName()
             }
-            ActionButton {
+            CancelButton { keyboardActivationSignal: "clicked";
                 width: (parent.width - (parent.columns - 1) * parent.columnSpacing) / parent.columns
                 height: 34
                 label: "CANCEL"
                 labelPixelSize: 9
-                accentColor: Colors.red
+
                 interactive: detailsEditor.pendingRenameId === ""
                 onClicked: {
                     nameField.text = detailsEditor.inspectedIdentity
@@ -279,12 +279,12 @@ Item {
                              && detailsEditor.pendingContactId === ""
                 onSaveRequested: detailsEditor.saveContact()
             }
-            ActionButton {
+            CancelButton { keyboardActivationSignal: "clicked";
                 width: (parent.width - (parent.columns - 1) * parent.columnSpacing) / parent.columns
                 height: 34
                 label: "CANCEL"
                 labelPixelSize: 9
-                accentColor: Colors.red
+
                 interactive: detailsEditor.pendingContactId === ""
                 onClicked: {
                     emailField.text = detailsEditor.contactRecord

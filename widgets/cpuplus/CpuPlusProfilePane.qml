@@ -341,7 +341,7 @@ Column {
                     keyboardActivationSignal: "leftClicked"
                     onLeftClicked: root.confirmChange()
                 }
-                ActionButton {
+                CancelButton {
                     objectName: "cpuplusProfileCancel"
                     width: Math.max(0,(parent.width-parent.spacing)/2)
                     height: 26

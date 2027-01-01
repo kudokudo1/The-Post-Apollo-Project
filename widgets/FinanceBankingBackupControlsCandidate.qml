@@ -169,7 +169,7 @@ Item {
             available: panel.deleteRequest()!==null
             onLeftClicked: panel.confirm(panel.deleteRequest())
         }
-        ActionButton {
+        CancelButton { keyboardActivationSignal: "leftClicked";
             width: parent.width
             height: 29
             label: "CANCEL CONFIRMATION"

@@ -250,13 +250,13 @@ Item {
                     available: !KittyScrollSettings.busy
                     onLeftClicked: KittyScrollSettings.confirm()
                 }
-                ActionButton {
+                CancelButton { keyboardActivationSignal: "leftClicked";
                     width: parent.width
                     height: 32
                     visible: KittyScrollSettings.confirmAction !== ""
                     label: "CANCEL"
                     labelPixelSize: 10
-                    accentColor: Colors.red
+
                     redDismissPress: true
                     onLeftClicked: KittyScrollSettings.cancel()
                 }

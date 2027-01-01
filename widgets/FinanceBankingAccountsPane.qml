@@ -819,12 +819,12 @@ Item {
                         ? Colors.orange : Colors.magenta
                     onLeftClicked: manager.saveManualTransferCorrection()
                 }
-                ActionButton {
+                CancelButton { keyboardActivationSignal: "leftClicked";
                     width: parent.width
                     height: 28
                     label: "CANCEL PAIRED TRANSFER CORRECTION"
                     labelPixelSize: 9
-                    accentColor: Colors.cyan
+
                     onLeftClicked: manager.cancelManualTransferCorrection()
                 }
             }
@@ -1288,12 +1288,12 @@ Item {
                             ? Colors.orange : Colors.magenta
                         onLeftClicked: manager.saveAccountCorrection()
                     }
-                    ActionButton {
+                    CancelButton { keyboardActivationSignal: "leftClicked";
                         width: parent.width
                         height: 28
                         label: "CANCEL MANUAL ACCOUNT CORRECTION"
                         labelPixelSize: 9
-                        accentColor: Colors.cyan
+
                         onLeftClicked: manager.cancelAccountCorrection()
                     }
                 }

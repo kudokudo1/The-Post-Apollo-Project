@@ -271,13 +271,13 @@ Item {
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
         }
-        ActionButton {
+        CancelButton { keyboardActivationSignal: "leftClicked";
             visible: schedules.editingId!==""
             width: parent.width
             height: visible?28:0
             label: "CANCEL EDIT // BACK TO NEW SCHEDULE"
             labelPixelSize: 9
-            accentColor: Colors.orange
+
             onLeftClicked: schedules.clearEditor()
         }
         GohuText {

@@ -363,12 +363,12 @@ Item {
                 }
             }
 
-            Components.ActionButton {
+            Components.CancelButton {
                 width: Math.max(50, (parent.width - 10) / 3)
                 height: parent.height
                 label: "CANCEL"
                 labelPixelSize: 10
-                accentColor: Colors.cyan
+
                 available: !root.projectService.busy
                 onTriggered: root.closeEditor()
             }

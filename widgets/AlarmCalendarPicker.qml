@@ -181,12 +181,12 @@ Item {
                 color: Colors.white
                 font.pixelSize: 9
             }
-            ActionButton {
+            CancelButton { keyboardActivationSignal: "leftClicked";
                 width: parent.width
                 height: 22
                 label: "CANCEL // KEEP EXISTING DATE"
                 labelPixelSize: 10
-                accentColor: Colors.red
+
                 onLeftClicked: picker.dismiss()
             }
         }

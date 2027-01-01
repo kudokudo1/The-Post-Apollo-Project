@@ -9,6 +9,7 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 CROSS = (ROOT / "components/CrossCloseButton.qml").read_text(encoding="utf-8")
 QMLDIR = (ROOT / "components/qmldir").read_text(encoding="utf-8")
+GLYPH = (ROOT / "components/DaggerGlyph.js").read_text(encoding="utf-8")
 
 
 def has(value: str) -> None:
@@ -34,12 +35,12 @@ for value in (
 ):
     has(value)
 
-# Exact code points, written as escapes so no editor strips U+FE0E.
-assert re.search(r'(?m)^\s*label:\s*"\\u0F12\\uFE0E"\s*$', CROSS), "label escapes"
-assert chr(0x0F12) not in CROSS and chr(0xFE0E) not in CROSS, "label must stay escaped"
-# Rollback: the glyph is defined once (the label line), the comment says how
-# to revert, and the optical offset follows the glyph instead of the type.
-assert CROSS.count("\\u0F12") == 1, "glyph must be defined only in the label"
+# Exact code points, one shared source for glass and molded plastic ink.
+assert re.search(r'(?m)^var cross = "\\u0F12\\uFE0E";$', GLYPH), "glyph escapes"
+assert chr(0x0F12) not in GLYPH and chr(0xFE0E) not in GLYPH
+assert GLYPH.count("\\u0F12") == 1 and "\\u0F12" not in CROSS
+has('import "DaggerGlyph.js" as DaggerGlyph')
+has("label: DaggerGlyph.cross")
 has("ROLLBACK:")
 # Measured per-pixel-size ink offsets cover every caller width; other sizes
 # fall back to the 34px scale. Only the cross glyph is offset (rollback).
@@ -76,6 +77,8 @@ allowed = {
     "wideGlowEnabled": "false",
     "contentGlowRadius": "VisualLanguage.textHashRadius",
     "contentGlowSamples": "VisualLanguage.textHashSamples",
+    "contentGlowIdleOpacity": "VisualLanguage.textHashOpacity",
+    "contentGlowHoverOpacity": "VisualLanguage.textHashOpacity",
     "idleContentGlowColor": "Colors.red",
     "hoverContentGlowColor": "Colors.red",
     "selectedContentGlowColor": "Colors.red",

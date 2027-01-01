@@ -228,6 +228,37 @@ class Diagnostics(unittest.TestCase):
         self.assertIn("NEAR_ALLOCATED_RETAINED_CHECKSUMS_VERIFIED",RUNNER.read_text())
         self.assertIn("REAL_NEAR_ALLOCATED_EMPTY_ONLY_POSITIVE_CAPACITY",RUNNER.read_text())
 
+    def test_fresh_prefix_preparation_never_relocates_or_retries(self):
+        guest=GUEST.read_text()
+        runner=RUNNER.read_text()
+        def extract(name):
+            return re.search(r"<<'"+name+r"'\n(.*?)\n"+name+r"\n",guest,re.S)[1]
+        def invoke(source,*args):
+            sink=io.StringIO()
+            with patch.object(sys,"argv",["fixture",*map(str,args)]),contextlib.redirect_stdout(sink):
+                try:
+                    exec(compile(source,"<prefix fixture>","exec"),{})
+                except (AssertionError,SystemExit) as result:
+                    return getattr(result,"code",1),sink.getvalue().strip()
+            return 0,sink.getvalue().strip()
+        MiB=1048576
+        original={"extents":[[1,21*MiB,21*MiB,16*MiB],[1,37*MiB,30*MiB,512*MiB],[1,549*MiB,500*MiB,8*MiB]],"lastEnd":557*MiB}
+        self.assertEqual(invoke(extract("PREFIX_CAP"),json.dumps(original),8192*MiB),(0,str(558*MiB)))
+        gap=json.loads(json.dumps(original));gap["extents"][1][1]+=MiB
+        self.assertNotEqual(invoke(extract("PREFIX_CAP"),json.dumps(gap),8192*MiB)[0],0)
+        filled={"extents":[[1,MiB,1000*MiB,20*MiB],*original["extents"]]}
+        self.assertEqual(invoke(extract("PREFIX_WITNESS"),json.dumps(original),json.dumps(filled))[0],0)
+        self.assertNotEqual(invoke(extract("PREFIX_WITNESS"),json.dumps(original),json.dumps(original))[0],0)
+        moved=json.loads(json.dumps(filled));moved["extents"][1][2]+=MiB
+        self.assertEqual(invoke(extract("PREFIX_WITNESS"),json.dumps(original),json.dumps(moved))[0],2)
+        self.assertIn("serial=PASTORCI-NEAR-v1",runner)
+        self.assertIn("STORAGE_VM_PASS // FRESH_PREFIX_RETAINED_EXACT_EXTENTS_AND_GROW",runner)
+        self.assertIn('[[ "$dev" == /dev/vdc',guest)
+        self.assertIn('[[ "$inv" == "$capped" ]]',guest)
+        self.assertIn('[[ "$grown" == "$filled" ]]',guest)
+        self.assertIn('sha256sum -c --status "$store/near-prefix.sha256"',guest)
+        self.assertEqual(guest.count('check_reclaim near-allocated'),1)
+
     def test_fixture_tail_alignment_requires_complete_unchanged_physical_inventory(self):
         import struct
         guest=GUEST.read_text()

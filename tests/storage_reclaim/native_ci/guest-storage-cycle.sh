@@ -394,9 +394,9 @@ print("STORAGE_VM_PASS // FRESH_ZERO_DATA_GUARD_REFUSED")
   sha256sum -c --status "$store/retained.sha256" || fail "RETAINED_DATA_CHANGED"
   [[ -f "$fixture/retained.bin" && "$(find "$fixture" -maxdepth 1 -type f | wc -l)" == 1 ]] || fail "RETAINED_ARTIFACTS_CHANGED"
   echo "STORAGE_VM_PASS // REAL_RETAINED_DATA_VERIFIED"
-  # Independent constrained-allocation workload, on the SAME verified fresh
-  # disposable 8 GiB disk only, after the ordinary V2 test has ended. This is
-  # not an operation retry: populate entirely new scratch files first.
+  # Independent constrained-allocation workload on a SECOND fresh, separately
+  # identified disposable 8 GiB disk after the ordinary V2 test has ended.
+  # No reformat of the ordinary fixture and no operation retry.
   # The exact 1 MiB limit mirrors the reported allocation-trap scenario;
   # neither it nor the 1 GiB internal-free witness is a production admission
   # threshold. Never force chunk allocation or disable kernel cleanup.
@@ -509,8 +509,8 @@ DEV_EXTENTS
       echo "STORAGE_VM_BLOCKED // NEAR_ALIGNMENT_OUTSIDE_FIXTURE_BUDGET"
       return 1
     fi
-    [[ "$dev" == /dev/vdb && "$(blockdev --getsize64 "$dev")" == 8589934592
-      && "$(lsblk -dn -o SERIAL "$dev" | xargs)" == PASTORCI-DATA-v1
+    [[ "$dev" == /dev/vdc && "$(blockdev --getsize64 "$dev")" == 8589934592
+      && "$(lsblk -dn -o SERIAL "$dev" | xargs)" == PASTORCI-NEAR-v1
       && "$(findmnt -n -o ID --target "$fixture")" == "$mid"
       && "$(blkid -s UUID -o value "$dev")" == "$fsid" ]] || fail "NEAR_ALIGNMENT_WRONG_FIXTURE"
     old_size="$(btrfs filesystem usage -b "$fixture" | awk '/Device size:/{print $3; exit}')"
@@ -618,13 +618,117 @@ NEAR_WITNESS
     else
       echo "STORAGE_VM_BLOCKED // NEAR_ALLOCATED_WORKLOAD_NOT_REPRODUCED"
     fi
-    sha256sum -c --status "$store/retained.sha256" || fail "NEAR_ORIGINAL_DATA_CHANGED"
+    sha256sum -c --status "$store/near-prefix.sha256" || fail "NEAR_PREFIX_DATA_CHANGED"
     if (("${#retained[@]}" > 0)); then
       sha256sum -c --status "$store/near-retained.sha256" || fail "NEAR_RETAINED_DATA_CHANGED"
     fi
     echo "STORAGE_VM_PASS // NEAR_ALLOCATED_RETAINED_CHECKSUMS_VERIFIED"
   }
-  near_allocated
+  # Retire the ordinary target with its immutable receipt intact. The second
+  # test has a separate physical disk, FSID and mount instance.
+  btrfs balance status "$fixture" | grep -F 'No balance found' || fail "ORDINARY_BALANCE_STATE_UNVERIFIED"
+  mount -o remount,ro "$fixture"
+  nochange stale-target "$helper" reclaim-empty-data "$fixture" "$fsid" "$mid"
+  umount "$fixture"
+  nochange stale-target "$helper" reclaim-empty-data "$fixture" "$fsid" "$mid"
+  echo "STORAGE_VM_PASS // ORDINARY_READONLY_AND_UNMOUNT_REFUSALS"
+  device_path=/dev/disk/by-id/virtio-PASTORCI-NEAR-v1
+  [[ -b "$device_path" ]] || fail "NEAR_DISK_MISSING"
+  dev="$(readlink -f "$device_path")"
+  [[ "$dev" == /dev/vdc && "$(lsblk -dn -o SERIAL "$dev" | xargs)" == PASTORCI-NEAR-v1 ]] || fail "WRONG_NEAR_DEVICE"
+  [[ "$(blockdev --getsize64 "$dev")" == 8589934592 && "$(lsblk -dn -o TYPE "$dev" | xargs)" == disk ]] || fail "WRONG_NEAR_DEVICE_SIZE"
+  [[ "$(lsblk -nro NAME "$dev" | wc -l)" == 1 ]] || fail "NEAR_DISK_NOT_EMPTY"
+  ! findmnt -rn -S "$dev" >/dev/null 2>&1 || fail "NEAR_DISK_ALREADY_MOUNTED"
+  ! blkid "$dev" >/dev/null 2>&1 || fail "NEAR_DISK_HAS_SIGNATURE"
+  old_fsid="$fsid"
+  mkfs.btrfs -q -d single -m dup -L PASTORCI_NEAR "$dev"
+  mount "$dev" "$fixture"
+  fsid="$(blkid -s UUID -o value "$dev")"
+  mid="$(findmnt -n -o ID --target "$fixture")"
+  [[ "$fsid" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ && "$fsid" != "$old_fsid" && "$mid" =~ ^[0-9]+$ ]] || fail "NEAR_TARGET_RECEIPT"
+  [[ "$(readlink -f "$(findmnt -n -o SOURCE --target "$fixture")")" == "$dev" && "$(readlink -f "$fixture")" == "$fixture" ]] || fail "NEAR_CANONICAL_MOUNT"
+  # mkfs's temporary groups leave a prefix gap: the measured prior fixture
+  # began at 21 MiB, although the kernel normal allocator starts at 1 MiB.
+  # On the fresh fixture, cap ONLY its huge empty tail so the prefix is the
+  # largest hole. Ordinary small data writes then have an opportunity to use
+  # the prefix. Do not force allocation or relocate a physical extent.
+  prepare_near_prefix() {
+    local size=8589934592 cap free used inv capped filled grown i now prefix_rc
+    btrfs filesystem sync "$fixture" || return 1
+    free="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
+    [[ "$free" =~ ^[0-9]+$ ]] || return 1
+    used=$((size-free))
+    inv="$(device_extent_witness fresh-prefix-before "$used" "$size")" || return 1
+    echo "STORAGE_VM_PREFIX // fresh $inv"
+    cap="$(python3 - "$inv" "$size" <<'PREFIX_CAP'
+import json,sys
+inv=json.loads(sys.argv[1]); size=int(sys.argv[2]); rows=inv["extents"]; MiB=1048576
+assert size==8192*MiB and rows and 1*MiB<rows[0][1]<=64*MiB
+assert all(a[1]+a[3]==b[1] for a,b in zip(rows,rows[1:]))
+target=inv["lastEnd"]+MiB
+assert 512*MiB<=target<=2048*MiB and target%4096==0 and target<size
+print(target)
+PREFIX_CAP
+)" || { echo "STORAGE_VM_BLOCKED // FRESH_PREFIX_GEOMETRY_UNAVAILABLE"; return 1; }
+    if ! btrfs filesystem resize "1:$cap" "$fixture"; then
+      echo "STORAGE_VM_BLOCKED // FRESH_PREFIX_EMPTY_TAIL_CAP_REFUSED"; return 1
+    fi
+    btrfs filesystem sync "$fixture" || return 1
+    capped="$(device_extent_witness fresh-prefix-capped "$used" "$cap")" || return 1
+    [[ "$inv" == "$capped" ]] || { echo "STORAGE_VM_BLOCKED // FRESH_PREFIX_CAP_CHANGED_EXTENTS"; return 1; }
+    echo "STORAGE_VM_PREFIX // capped size=$cap $capped"
+     : >"$store/near-prefix.sha256" || return 1
+    # Small, independently fsynced retained files. No retry after ENOSPC or
+    # write error. This is normal file allocation, never a force-chunk knob.
+    for ((i=0;i<64;i++)); do
+      if ! dd if=/dev/urandom of="$fixture/prefix-$i.bin" bs=1M count=1 status=none conv=fsync; then
+        rm -f -- "$fixture/prefix-$i.bin"
+        echo "STORAGE_VM_BLOCKED // FRESH_PREFIX_PREFILL_STOPPED"; return 1
+      fi
+      sha256sum "$fixture/prefix-$i.bin" >>"$store/near-prefix.sha256" || return 1
+      btrfs filesystem sync "$fixture" || return 1
+      free="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
+      [[ "$free" =~ ^[0-9]+$ ]] || return 1
+      now=$((cap-free))
+      filled="$(device_extent_witness fresh-prefix-prefilled "$now" "$cap")" || return 1
+      if python3 - "$inv" "$filled" <<'PREFIX_WITNESS'
+import json,sys
+a,b=map(json.loads,sys.argv[1:]); rows=b["extents"]
+# Every original physical extent survives. A new exact first allocation
+# consumes the formerly free prefix, leaving only the reserved 1 MiB.
+if not set(map(tuple,a["extents"]))<=set(map(tuple,rows)):
+    sys.exit(2)
+sys.exit(0 if rows[0][1]==1048576 and all(x[1]+x[3]==y[1] for x,y in zip(rows,rows[1:])) else 1)
+PREFIX_WITNESS
+      then
+        echo "STORAGE_VM_PREFIX // prefilled $filled"
+        if ! btrfs filesystem resize "1:$size" "$fixture"; then
+          echo "STORAGE_VM_BLOCKED // FRESH_PREFIX_GROW_REFUSED"; return 1
+        fi
+        btrfs filesystem sync "$fixture" || return 1
+        grown="$(device_extent_witness fresh-prefix-grown "$now" "$size")" || return 1
+        [[ "$grown" == "$filled" ]] || { echo "STORAGE_VM_BLOCKED // FRESH_PREFIX_GROW_CHANGED_EXTENTS"; return 1; }
+        sha256sum -c --status "$store/near-prefix.sha256" || fail "PREFIX_DATA_CHANGED"
+        echo "STORAGE_VM_PASS // FRESH_PREFIX_RETAINED_EXACT_EXTENTS_AND_GROW"
+        return 0
+      else
+        prefix_rc=$?
+        if [[ "$prefix_rc" != 1 ]]; then
+          echo "STORAGE_VM_BLOCKED // FRESH_PREFIX_PREFILL_CHANGED_EXTENTS"; return 1
+        fi
+      fi
+    done
+    echo "STORAGE_VM_BLOCKED // FRESH_PREFIX_NOT_ALLOCATED"
+    return 1
+  }
+  if prepare_near_prefix; then
+    near_allocated
+  else
+    if [[ -s "$store/near-prefix.sha256" ]]; then
+      sha256sum -c --status "$store/near-prefix.sha256" || fail "PREFIX_DATA_CHANGED_ON_REFUSAL"
+    fi
+    echo "STORAGE_VM_BLOCKED // FRESH_PREFIX_PRECONDITION_NOT_REPRODUCED"
+  fi
   btrfs balance status "$fixture" | grep -F 'No balance found' || fail "BALANCE_STATE_UNVERIFIED"
   mount -o remount,ro "$fixture"
   nochange stale-target "$helper" reclaim-empty-data "$fixture" "$fsid" "$mid"

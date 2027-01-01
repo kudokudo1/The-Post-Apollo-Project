@@ -19,11 +19,13 @@ with tempfile.TemporaryDirectory() as t:
 Rectangle{
     id:root;width:300;height:180
     property int started:0
+    property int canceled:0
     property string exited:""
     property int exitCount:0
     PowerExitCheckpointGate{
         id:gate;objectName:"gate"
         startCheck:()=>{root.started++;return true}
+        cancelCheck:()=>{root.canceled++}
         onExitRequested:action=>{root.exited=action;root.exitCount++}
     }
     Rectangle{x:0;width:100;height:50;color:"red";MouseArea{anchors.fill:parent;onClicked:gate.request("logout")}}
@@ -41,9 +43,9 @@ Rectangle{
     def counts():return node.property("started"),node.property("exitCount")
     click(50,20);assert counts()==(1,0)
     click(150,20);assert counts()==(1,0) # duplicate/substitute refused
-    click(50,80);assert not gate.complete(0,True);assert counts()==(1,0)
+    click(50,80);assert node.property("canceled")==1;assert not gate.complete(0,True);assert counts()==(1,0)
     click(150,20);assert counts()==(2,0)
-    assert not gate.complete(1,True) and gate.property("phase")=="failed"
+    assert not gate.complete(22,True) and gate.property("phase")=="failed" and gate.property("failureCode")==22
     click(150,80);assert counts()==(3,0)
     assert gate.complete(0,True) and node.property("exited")=="reboot"
     click(250,20);assert counts()==(4,1)

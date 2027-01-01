@@ -115,11 +115,12 @@ PanelWindow {
             checkpointProcess.running=true;
             return true;
         }
+        cancelCheck:()=>{if(checkpointProcess.running)checkpointProcess.running=false;}
         onExitRequested: action=>powerWindow.performConfirmedExit(action)
     }
     Process {
         id:checkpointProcess
-        command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/power/kitty_pre_exit.py")]
+        command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/power/session_pre_exit.py")]
         onExited:(code,status)=>exitGate.complete(code,status===0)
     }
     function requestConfirmedExit(action) {
@@ -385,12 +386,15 @@ PanelWindow {
             visible:exitGate.phase!=="idle";spacing:6;z:15
             GohuText {
                 width:parent.width;height:24
-                text:"KITTY CHECKPOINT";color:Colors.cyan
+                text:"SESSION CHECKPOINT";color:Colors.cyan
                 font.pixelSize:10;horizontalAlignment:Text.AlignHCenter
             }
             GohuText {
-                width:parent.width;height:42
-                text:exitGate.phase==="checking"?"Saving terminal layout…":"Save unavailable.\nSession remains open."
+                width:parent.width;height:60
+                text:exitGate.phase==="checking"?"Saving terminal layout and ending opted-in browser…"
+                    :exitGate.failureCode===21?"Terminal checkpoint unavailable. Desktop remains open."
+                    :exitGate.failureCode===22?"Browser clean end not verified. Desktop remains open; browser may have closed."
+                    :"Session checkpoint unavailable. Desktop remains open."
                 color:exitGate.phase==="failed"?Colors.orange:Colors.white
                 font.pixelSize:10;wrapMode:Text.WordWrap;horizontalAlignment:Text.AlignHCenter
             }
@@ -398,6 +402,12 @@ PanelWindow {
                 objectName:"powerKittyCheckpointCancel"
                 width:parent.width;height:28;label:"CANCEL";accentColor:Colors.red
                 onLeftClicked:exitGate.cancel()
+            }
+            GohuText {
+                visible:exitGate.phase==="checking"
+                width:parent.width;height:30
+                text:"Cancel exit; a browser already ending may close."
+                font.pixelSize:9;color:Colors.orange;wrapMode:Text.WordWrap;horizontalAlignment:Text.AlignHCenter
             }
             ActionButton {
                 objectName:"powerKittyCheckpointRetry"

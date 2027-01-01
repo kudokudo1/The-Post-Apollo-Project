@@ -9,6 +9,7 @@ Item{
     required property var workspace
     signal closeRequested()
     property bool gridSettings:false
+    property bool colorProfileSettings:false
     readonly property var shortcutRows:workspace.draft.shortcutDraft.rows
     function shortcutHint(id){
         const ids={rotate:"rotate-view",rotateLeft:"rotate-left",rotateRight:"rotate-right",flipVertical:"flip-vertical",flipHorizontal:"flip-horizontal",zoomIn:"zoom-in",zoomOut:"zoom-out",zoom:"zoom-actual",fitScreen:"zoom-fit",reset:"zoom-reset"};
@@ -60,6 +61,53 @@ Item{
                             Keys.onSpacePressed:activate()
                         }
                     }
+                }
+                Rectangle{width:parent.width;height:1;color:Colors.orange;opacity:.65}
+                SoulMenuCommandRow{
+                    objectName:"soulView_colorProfilePreview"
+                    width:parent.width;height:25;textOnly:true;labelFontSize:10
+                    labelText:"Color Profile / Preview";checkboxIndicator:true
+                    selected:panel.viewport.colorProof.active
+                    enabled:panel.viewport.colorProof.supported&&!!panel.viewport.colorProof.result&&!panel.viewport.colorProof.busy
+                    activeFocusOnTab:enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                    onActiveFocusChanged:if(activeFocus)scroll.contentY=Math.min(scroll.contentHeight-scroll.height,Math.max(0,y+height-scroll.height))
+                    onTriggered:panel.viewport.colorProof.toggle()
+                    Keys.onReturnPressed:panel.viewport.colorProof.toggle()
+                    Keys.onSpacePressed:panel.viewport.colorProof.toggle()
+                }
+                SoulMenuCommandRow{
+                    objectName:"soulView_colorProfileSettings"
+                    width:parent.width;height:25;textOnly:true;labelFontSize:10
+                    labelText:"Color Profile / Preview Settings";settingsArtwork:true;selected:panel.colorProfileSettings
+                    activeFocusOnTab:true;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                    onActiveFocusChanged:if(activeFocus)scroll.contentY=Math.min(scroll.contentHeight-scroll.height,Math.max(0,y+height-scroll.height))
+                    onTriggered:panel.colorProfileSettings=!panel.colorProfileSettings
+                    Keys.onReturnPressed:panel.colorProfileSettings=!panel.colorProfileSettings
+                    Keys.onSpacePressed:panel.colorProfileSettings=!panel.colorProfileSettings
+                }
+                Column{
+                    width:parent.width;spacing:3;visible:panel.colorProfileSettings
+                    SoulMenuHashText{width:parent.width;wrapMode:Text.Wrap;text:"SOURCE: sRGB display samples // WINDOW ONLY";color:Colors.cyan;font.pixelSize:10}
+                    SoulMenuHashText{width:parent.width;wrapMode:Text.Wrap;text:!panel.viewport.colorProof.supported?"UNAVAILABLE // requires GPU RGB canvas":(panel.viewport.colorProof.result?.name??"NO OUTPUT ICC SELECTED");color:Colors.white;font.pixelSize:10}
+                    SoulSettingsModeButton{
+                        objectName:"soulView_chooseProofIcc";width:parent.width;height:26
+                        textOnly:true;labelText:"CHOOSE OUTPUT ICC (RGB / CMYK)"
+                        enabled:panel.viewport.colorProof.supported&&!panel.viewport.colorProof.busy
+                        onTriggered:panel.viewport.colorProof.choose()
+                    }
+                    SoulMenuHashText{width:parent.width;text:"RENDERING INTENT";color:Colors.cyan;font.pixelSize:10}
+                    Repeater{
+                        model:[{id:"perceptual",label:"Perceptual"},{id:"saturation",label:"Saturation"},{id:"relative",label:"Relative Colorimetric"},{id:"absolute",label:"Absolute Colorimetric"}]
+                        SoulSettingsModeButton{
+                            required property var modelData
+                            objectName:"soulView_proofIntent_"+modelData.id
+                            width:parent.width;height:25;textOnly:true;labelText:modelData.label
+                            selected:panel.viewport.colorProof.intent===modelData.id
+                            enabled:panel.viewport.colorProof.supported&&!panel.viewport.colorProof.busy
+                            onTriggered:panel.viewport.colorProof.changeIntent(modelData.id)
+                        }
+                    }
+                    SoulMenuHashText{width:parent.width;wrapMode:Text.Wrap;color:Colors.white;font.pixelSize:10;text:panel.viewport.colorProof.notice}
                 }
                 Column{
                     width:parent.width;spacing:3;visible:panel.gridSettings

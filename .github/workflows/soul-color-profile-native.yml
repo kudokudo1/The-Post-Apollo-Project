@@ -1,0 +1,46 @@
+name: Soul ICC soft proof native
+on:
+  pull_request:
+    paths:
+      - 'widgets/SoulColorProof*.qml'
+      - 'widgets/SoulArtboardViewport.qml'
+      - 'widgets/SoulWorkspace.qml'
+      - 'widgets/SoulViewPanel.qml'
+      - 'widgets/SoulW.qml'
+      - 'assets/shaders/soul-color-proof.*'
+      - 'scripts/soul/color_profile_proof.py'
+      - 'tests/components/*soul_color_profile*'
+      - '.github/workflows/soul-color-profile-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 10
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell git python3 python3-pillow ghostscript qt6-qtbase-gui qt6-qtdeclarative qt6-qtdeclarative-devel qt6-qtmultimedia qt6-qt5compat qt6-qtsvg mesa-dri-drivers mesa-libEGL mesa-libGL
+      - uses: actions/checkout@v4
+      - name: Real ICC transform, Qt View pointer and actual artwork pixels
+        shell: bash
+        run: |
+          set -euo pipefail
+          p=$(mktemp -d)
+          trap 'rm -rf -- "$p"; rm -f tests/components/soul-proof-fixture.png tests/components/soul-proof-fixture.png.json' EXIT
+          mkdir -p "$p/home" "$p/runtime" "$p/imports/Quickshell/Io" "$p/imports/qs/services/location"
+          chmod 700 "$p/runtime"
+          printf 'module Quickshell\nsingleton Quickshell 1.0 Quickshell.qml\n' > "$p/imports/Quickshell/qmldir"
+          printf 'pragma Singleton\nimport QtQuick\nQtObject{function shellPath(p){return p}}\n' > "$p/imports/Quickshell/Quickshell.qml"
+          printf 'module Quickshell.Io\nProcess 1.0 Process.qml\nStdioCollector 1.0 StdioCollector.qml\n' > "$p/imports/Quickshell/Io/qmldir"
+          printf 'import QtQuick\nQtObject{property bool running:false;property bool stdinEnabled:false;property var command;property var stdout;signal started();signal exited(int code);onRunningChanged:if(running)throw "Unexpected process";function write(v){throw "Unexpected write"}}\n' > "$p/imports/Quickshell/Io/Process.qml"
+          printf 'import QtQuick\nQtObject{property string text:""}\n' > "$p/imports/Quickshell/Io/StdioCollector.qml"
+          printf 'module qs.services.location\nsingleton PlaceRegistry 1.0 PlaceRegistry.qml\n' > "$p/imports/qs/services/location/qmldir"
+          printf 'pragma Singleton\nimport QtQuick\nQtObject{readonly property string storageState:"unavailable";readonly property var effectivePlace:null}\n' > "$p/imports/qs/services/location/PlaceRegistry.qml"
+          export HOME="$p/home" XDG_RUNTIME_DIR="$p/runtime" XDG_CONFIG_HOME="$p/home" XDG_DATA_HOME="$p/home" XDG_CACHE_HOME="$p/home" XDG_STATE_HOME="$p/home"
+          export QT_QPA_PLATFORM=offscreen LIBGL_ALWAYS_SOFTWARE=1
+          PA_SOUL_PROOF_TEST_OUTPUT="$PWD/tests/components/soul-proof-fixture.png" python3 -B tests/components/test_soul_color_profile_proof.py
+          QT_QUICK_BACKEND=software /usr/lib64/qt6/bin/qmltestrunner -import "$p/imports" -input tests/components/tst_soul_color_profile.qml
+          QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib64/qt6/bin/qmltestrunner -import "$p/imports" -input tests/components/tst_soul_color_profile.qml

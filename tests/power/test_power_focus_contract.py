@@ -25,6 +25,14 @@ class PowerFocus(unittest.TestCase):
     def test_dock_art_owned_outside_transient_window_data(self):
         self.assertIn("property Item hostedDockArea: Item {", SOURCE)
         self.assertIn("parent: powerWindow.dockHost ?? powerWindow.contentItem", SOURCE)
+    def test_exit_owner_runs_only_after_checkpoint_gate(self):
+        for action in ("logout","reboot","shutdown"):
+            self.assertEqual(SOURCE.count(action+"Process.running=true"),1)
+            self.assertIn('powerWindow.requestConfirmedExit("'+action+'")',SOURCE)
+        self.assertIn("onExitRequested: action=>powerWindow.performConfirmedExit(action)",SOURCE)
+        self.assertIn("onExited:(code,status)=>exitGate.complete(code,status===0)",SOURCE)
+        self.assertIn("onLeftClicked:exitGate.continueWithoutSave()",SOURCE)
+        self.assertIn("onLeftClicked:exitGate.cancel()",SOURCE)
     def test_destructive_confirmation_guard_preserved(self):
         guard=SOURCE.split("if (confirmShutdown || confirmReboot) {",1)[1].split("if (!menuOpen)",1)[0]
         self.assertIn("event.key === Qt.Key_Escape",guard)

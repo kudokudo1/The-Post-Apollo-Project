@@ -42,6 +42,11 @@ PanelWindow {
         && backingWindowVisible && !!mappedPowerWindow && mappedPowerWindow.visible
 
     function toggleMenu(withKeyboard) {
+        if (exitGate.phase !== "idle") {
+            exitGate.cancel();
+            menuOpen=false;
+            return;
+        }
         const opening = !menuOpen;
         keyboardRequested = false;
         keyboardActive = false;
@@ -101,6 +106,32 @@ PanelWindow {
         interval: 180
         repeat: false
         onTriggered: powerWindow.keyboardFocusBoost = false
+    }
+
+    Widgets.PowerExitCheckpointGate {
+        id:exitGate
+        startCheck:()=>{
+            if(checkpointProcess.running) return false;
+            checkpointProcess.running=true;
+            return true;
+        }
+        onExitRequested: action=>powerWindow.performConfirmedExit(action)
+    }
+    Process {
+        id:checkpointProcess
+        command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/power/kitty_pre_exit.py")]
+        onExited:(code,status)=>exitGate.complete(code,status===0)
+    }
+    function requestConfirmedExit(action) {
+        if(exitGate.busy || exitGate.phase!=="idle") return false;
+        menuOpen=true;confirmShutdown=false;confirmReboot=false;
+        return exitGate.request(action);
+    }
+    function performConfirmedExit(action) {
+        menuOpen=false;confirmShutdown=false;confirmReboot=false;
+        if(action==="logout") logoutProcess.running=true;
+        else if(action==="reboot") rebootProcess.running=true;
+        else if(action==="shutdown") shutdownProcess.running=true;
     }
 
     Process {
@@ -293,6 +324,12 @@ PanelWindow {
             // the hidden Lock/Logout/Reboot/Shutdown selection underneath.
             // Escape cancels the overlay and returns to the ordinary menu;
             // Enter must NOT become an implicit destructive confirmation.
+            if (exitGate.phase!=="idle") {
+                if (event.key===Qt.Key_Escape) {exitGate.cancel();menuOpen=true;}
+                else if (event.key===Qt.Key_Tab || event.key===Qt.Key_Backtab) return;
+                event.accepted=true;
+                return;
+            }
             if (confirmShutdown || confirmReboot) {
                 if (event.key === Qt.Key_Escape) {
                     confirmShutdown = false;
@@ -331,13 +368,48 @@ PanelWindow {
                     menuOpen = false;
                     lockProcess.running = true;
                 } else if (selectedIndex === 2) {
-                    menuOpen = false;
-                    logoutProcess.running = true;
+                    powerWindow.requestConfirmedExit("logout");
                 } else if (selectedIndex === 3) {
                     confirmReboot = true;
                 } else if (selectedIndex === 4) {
                     confirmShutdown = true;
                 }
+            }
+        }
+
+        // A failed opted-in checkpoint preserves the current desktop.
+        // Retrying or leaving without saving is a new explicit choice.
+        Column {
+            objectName:"powerKittyCheckpointPanel"
+            anchors.fill:parent;anchors.margins:8
+            visible:exitGate.phase!=="idle";spacing:6;z:15
+            GohuText {
+                width:parent.width;height:24
+                text:"KITTY CHECKPOINT";color:Colors.cyan
+                font.pixelSize:10;horizontalAlignment:Text.AlignHCenter
+            }
+            GohuText {
+                width:parent.width;height:42
+                text:exitGate.phase==="checking"?"Saving terminal layout…":"Save unavailable.\nSession remains open."
+                color:exitGate.phase==="failed"?Colors.orange:Colors.white
+                font.pixelSize:10;wrapMode:Text.WordWrap;horizontalAlignment:Text.AlignHCenter
+            }
+            ActionButton {
+                objectName:"powerKittyCheckpointCancel"
+                width:parent.width;height:28;label:"CANCEL";accentColor:Colors.red
+                onLeftClicked:exitGate.cancel()
+            }
+            ActionButton {
+                objectName:"powerKittyCheckpointRetry"
+                width:parent.width;height:28;label:"RETRY";accentColor:Colors.blue
+                visible:exitGate.phase==="failed"
+                onLeftClicked:exitGate.retry()
+            }
+            ActionButton {
+                objectName:"powerKittyCheckpointOverride"
+                width:parent.width;height:32;label:"LEAVE WITHOUT SAVE";labelPixelSize:9;accentColor:Colors.red
+                visible:exitGate.phase==="failed"
+                onLeftClicked:exitGate.continueWithoutSave()
             }
         }
 
@@ -347,7 +419,7 @@ PanelWindow {
 
             width: parent.width
 
-            visible: !confirmShutdown && !confirmReboot
+            visible: !confirmShutdown && !confirmReboot && exitGate.phase==="idle"
 
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
@@ -488,7 +560,7 @@ PanelWindow {
 
                     onClicked: {
                         console.log("Logout clicked!");
-                        logoutProcess.running = true;
+                        powerWindow.requestConfirmedExit("logout");
                     }
 
                     onEntered: {
@@ -814,7 +886,7 @@ PanelWindow {
 
                 onClicked: {
                     console.log("Shutdown confirmed!");
-                    shutdownProcess.running = true;
+                    powerWindow.requestConfirmedExit("shutdown");
                 }
             }
 
@@ -968,7 +1040,7 @@ PanelWindow {
 
                 onClicked: {
                     console.log("Reboot confirmed!");
-                    rebootProcess.running = true;
+                    powerWindow.requestConfirmedExit("reboot");
                 }
             }
 

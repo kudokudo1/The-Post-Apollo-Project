@@ -193,6 +193,7 @@ QtObject{
         if(entry.kind==="print-cmyk-edit"&&entry.tool)return "CMYK "+entry.tool+" stroke";
         if(entry.kind==="print-stack")return "CMYK "+entry.action;
         if(entry.kind==="rgba-tile-edit")return "Tiled raster "+entry.tool;
+        if(entry.kind==="folder-blend")return "Folder blend mode";
         if(labels[entry.kind])return labels[entry.kind];
         const mark=entry.mark;
         if(mark?.kind==="region-fill")return mark.paint?.kind==="gradient"?"Gradient":"Fill selection";
@@ -800,7 +801,19 @@ QtObject{
     function setFolderVisible(id,value){if(selectedBoard?.soloVisibility){notice="RESTORE SOLO VISIBILITY FIRST // ALT+CLICK SOLO EYE";return false;}if(typeof value!=="boolean")return false;return editLayers(b=>{const f=folders(b).find(v=>v.id===id);if(!f)return false;f.visible=value;return true;});}
     function setFolderLocked(id,value){if(typeof value!=="boolean")return false;const old=selectedBoard;if(value){const layer=selectedLayer(old);if(Folders.ancestors(old,layer)?.some(f=>f.id===id)){cancelStroke();pendingGradient=null;}}return editLayers(b=>{const f=folders(b).find(v=>v.id===id);if(!f||Folders.folderLocked(b,f.parentId??""))return false;f.locked=value;return true;});}
     function setFolderOpacity(id,value){if(!Number.isFinite(value))return false;return editLayers(b=>{const f=folders(b).find(v=>v.id===id);if(!f||Folders.folderLocked(b,id))return false;f.opacity=Math.max(0,Math.min(100,Math.round(value)));return true;});}
-    function setFolderBlend(id,value){if(!Blend.validMode(value))return false;return editLayers(b=>{const f=folders(b).find(v=>v.id===id);if(!f||Folders.folderLocked(b,id))return false;f.blendMode=value;return true;});}
+    function setFolderBlend(id,value){
+        const b=selectedBoard,f=folders(b).find(v=>v.id===id);
+        if(!b||!f||!Blend.validFolderMode(value)||Folders.folderLocked(b,id)||pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||transformDraft||maskEditing)return false;
+        const prior=f.blendMode??null;if((prior??"normal")===value)return true;
+        const entry={kind:"folder-blend",folderId:id,from:prior,to:value};
+        if(!editLayers(record=>replayFolderBlend(record,entry,false)))return false;
+        pushArtworkHistory(b.id,entry);return true;
+    }
+    function replayFolderBlend(record,entry,reverse){
+        const f=folders(record).find(v=>v.id===entry.folderId),from=reverse?entry.to:entry.from,to=reverse?entry.from:entry.to;
+        if(!f||Folders.folderLocked(record,f.id)||(f.blendMode??null)!==from||to!==null&&!Blend.validFolderMode(to))return false;
+        if(to===null)delete f.blendMode;else f.blendMode=to;return true;
+    }
     function renameFolder(id,value){if(!validName(value))return false;return editLayers(b=>{const f=folders(b).find(v=>v.id===id);if(!f||Folders.folderLocked(b,id))return false;f.name=value.trim();return true;});}
     function toggleFolder(id){return editLayers(b=>{const f=folders(b).find(v=>v.id===id);if(!f)return false;f.collapsed=!f.collapsed;return true;});}
     function moveLayerToFolder(id,folderId){return moveLayerAt(id,folderId,"",true,true);}
@@ -1898,6 +1911,7 @@ QtObject{
         else if(entry.kind==="folder-ungroup"){if(!editLayers(record=>Folders.replayUngroup(record,entry,true)))return false;const sets=Object.assign({},mergeSelections);sets[b.id]=copy(entry.setBefore);mergeSelections=sets;}
         else if(entry.kind==="layer-properties"){if(!editLayers(record=>replayLayerProperties(record,entry,true)))return false;}
         else if(entry.kind==="folder-properties"){if(!editLayers(record=>replayFolderProperties(record,entry,true)))return false;}
+        else if(entry.kind==="folder-blend"){if(!editLayers(record=>replayFolderBlend(record,entry,true)))return false;}
         else if(entry.kind==="layer-duplicate"){if(!editLayers(record=>replayDuplicateLayer(record,entry,true)))return false;}
         else if(entry.kind==="layer-add"){if(!editLayers(record=>replayPastedLayer(record,entry,true)))return false;}
         else if(entry.kind==="layer-move"){if(!editLayers(record=>replayLayerMove(record,entry,true)))return false;}
@@ -1936,6 +1950,7 @@ QtObject{
         else if(entry.kind==="folder-ungroup"){if(!editLayers(record=>Folders.replayUngroup(record,entry,false)))return false;clearLayerMerge();}
         else if(entry.kind==="layer-properties"){if(!editLayers(record=>replayLayerProperties(record,entry,false)))return false;}
         else if(entry.kind==="folder-properties"){if(!editLayers(record=>replayFolderProperties(record,entry,false)))return false;}
+        else if(entry.kind==="folder-blend"){if(!editLayers(record=>replayFolderBlend(record,entry,false)))return false;}
         else if(entry.kind==="layer-duplicate"){if(!editLayers(record=>replayDuplicateLayer(record,entry,false)))return false;}
         else if(entry.kind==="layer-add"){if(!editLayers(record=>replayPastedLayer(record,entry,false)))return false;}
         else if(entry.kind==="layer-move"){if(!editLayers(record=>replayLayerMove(record,entry,false)))return false;}

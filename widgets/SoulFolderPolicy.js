@@ -72,7 +72,7 @@ function build(board,sources){
                     if(c.kind==="adjustment")ops.push(c);else ops.push(layerOp(c,{clipped:true,clipBaseId:c.clipBaseId}));
                 }
                 ops.push({kind:"end",id:id,mode:child.mode,opacity:child.opacity});i=end-1;
-            }else {ops.push({kind:"begin",depth:depth+1,id:child.id});flatten(child,depth+1);ops.push({kind:"end",id:child.id,mode:child.mode,opacity:child.opacity});}
+            }else {ops.push({kind:"begin",depth:depth+1,id:child.id,passThrough:child.mode==="pass-through"});flatten(child,depth+1);ops.push({kind:"end",id:child.id,mode:child.mode,opacity:child.opacity});}
         }
     }
     flatten(tree,0);

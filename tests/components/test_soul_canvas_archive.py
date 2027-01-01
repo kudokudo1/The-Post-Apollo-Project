@@ -653,6 +653,10 @@ class CanvasArchiveTest(unittest.TestCase):
             styled=dict(doc,layerFolders=[dict(folders[0],visible=True,locked=False,opacity=50,blendMode="multiply"),dict(folders[1],visible=False,locked=True,opacity=75,blendMode="screen")],selectedFolderId="folder-1")
             next_entry=call({"operation":"save","source":None,"document":styled})["entry"]
             self.assertEqual(call({"operation":"open","ref":next_entry["ref"]})["entry"]["document"],styled)
+            through=dict(styled,layerFolders=[dict(styled["layerFolders"][0],blendMode="pass-through"),styled["layerFolders"][1]])
+            through_entry=call({"operation":"save","source":None,"document":through})["entry"]
+            self.assertEqual(call({"operation":"open","ref":through_entry["ref"]})["entry"]["document"],through)
+            self.assertFalse(call({"operation":"save","source":None,"document":dict(through,layers=[dict(layer,blendMode="pass-through")])})["ok"])
             for changes in ({"locked":1},{"visible":"true"},{"opacity":101},{"blendMode":"fake"},{"effect":"unsupported"}):
                 self.assertFalse(call({"operation":"save","source":None,"document":dict(styled,layerFolders=[dict(styled["layerFolders"][0],**changes),styled["layerFolders"][1]])})["ok"])
             for bad in (dict(doc,layerFolders=[dict(folders[0],parentId="folder-2"),folders[1]]),dict(doc,nextLayerFolderId=2),dict(doc,selectedFolderId="folder-9"),dict(doc,layers=[dict(layer,folderId="folder-9")])):

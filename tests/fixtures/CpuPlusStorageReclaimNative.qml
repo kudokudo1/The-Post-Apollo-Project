@@ -70,6 +70,8 @@ ShellRoot {
             const rightX=section.mapToItem(root.owner.contentItem,0,0).x
             const leftEnd=left.mapToItem(root.owner.contentItem,left.width,0).x
             if(rightX<leftEnd){root.fail("reclaim not at right of metadata");return}
+            if(!root.find(left,"systemFilesystemMetadataValue"))return
+            if(root.find(left,"systemFilesystemMetadataBar")){root.fail("left duplicate meter");return}
             if(root.phase===0) {
                 root.owner.sizeTick=0
                 root.phase=8;return

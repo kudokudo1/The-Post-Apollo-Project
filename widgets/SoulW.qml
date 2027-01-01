@@ -14,7 +14,13 @@ PanelWindow {
     id:root
     objectName:"soulWindow"
     property bool menuOpen:false
-    onMenuOpenChanged:if(menuOpen&&layoutDraft)layoutDraft.selectOpeningPencil()
+    onMenuOpenChanged:{if(menuOpen&&layoutDraft)layoutDraft.selectOpeningPencil();else if(!menuOpen)shelfPicker?.cancelSoulImagePick(root)}
+    property var shelfPicker:null
+    function openThroughShelf(point){
+        if(!menuOpen||canvasArchive.busy||!point||!shelfPicker){canvasArchive.notice="SHELF PICKER UNAVAILABLE";return false;}
+        const origin=Qt.point(point.x,point.y);
+        if(!shelfPicker.beginSoulImagePick(root,row=>{if(root.menuOpen)canvasArchive.openLocalImage(row,origin)},()=>{canvasArchive.notice="OPEN CANCELLED"})){canvasArchive.notice="SHELF PICKER BUSY";return false;}return true;
+    }
     property var spatialRouter:null
     property var geometryStore:null
     property var requestedPosition:null
@@ -193,6 +199,7 @@ PanelWindow {
                 artboardDraft:root.artboardDraft;canvasArchive:root.canvasArchive;artboardOpen:root.artboardOpen;helpOpen:root.helpOpen
                 onHelpRequested:on=>root.helpOpen=on
                 onArtboardRequested:on=>root.artboardOpen=on
+                onOpenLocalImageRequested:point=>root.openThroughShelf(point)
                 onEditorRequested:on=>root.settingsOpen=on
                 onCloseRequested:root.requestClose()
             }

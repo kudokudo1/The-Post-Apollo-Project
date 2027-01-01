@@ -25,7 +25,7 @@ ShellRoot{
  function find(item,name){if(!item)return null;if(item.objectName===name)return item;for(const c of item.children||[]){const m=find(c,name);if(m)return m;}return null;}
  function get(name){return find(window.contentItem,name);}
  function require(ok,label){if(!ok){console.error("SOUL_IMAGE_FAIL",label);Qt.callLater(()=>Qt.exit(1));}return ok;}
- function click(item,x,y){if(!item)return false;const view=get("soulLayoutEditorViewport");if(view&&(item.objectName.startsWith("soulLayout")||item.objectName.startsWith("soulTabs")))view.reveal(item);return pointer.mouseClick(item,x??item.width/2,y??item.height/2,Qt.LeftButton,Qt.NoModifier,0);}
+ function click(item,x,y){if(!item)return false;const name=item.objectName;if(name.startsWith("soulCanvasArchiveSave")){const switcher=get("soulCanvasSettingsTab");if(!item.visible&&switcher?.visible)pointer.mouseClick(switcher,switcher.width/2,switcher.height/2,Qt.LeftButton,Qt.NoModifier,0);const v=get("soulArtboardSettingsViewport");if(v){const y=item.mapToItem(v.contentItem,0,0).y;v.contentY=Math.max(0,Math.min(v.contentHeight-v.height,y-v.height/2));}}else if(name==="soulCanvasCommand_recent"&&!item.visible){const switcher=get("soulCanvasCommandsTab");if(switcher?.visible)pointer.mouseClick(switcher,switcher.width/2,switcher.height/2,Qt.LeftButton,Qt.NoModifier,0);}const view=get("soulLayoutEditorViewport");if(view&&(item.objectName.startsWith("soulLayout")||item.objectName.startsWith("soulTabs")))view.reveal(item);return pointer.mouseClick(item,x??item.width/2,y??item.height/2,Qt.LeftButton,Qt.NoModifier,0);}
  function capture(item,name){h.waiting=true;item.grabToImage(img=>{if(!h.require(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png"),"capture "+name))return;h.waiting=false;h.step++;});}
  Timer{
   interval:250;repeat:true;running:true
@@ -42,7 +42,7 @@ ShellRoot{
       if(archive.busy)return;
       if(Quickshell.env("SOUL_IMAGE_PHASE")==="read"){
           if(!h.require(archive.entries.length===1,"cold restart actual image archive"))return;
-          if(h.click(h.get("soulCanvasCommand_open")))h.step=20;return;
+          if(h.click(h.get("soulCanvasCommand_recent")))h.step=20;return;
       }
       if(!h.require(archive.entries.length===0&&h.get("soulCanvasCommand_new-clipboard").interactive&&h.get("soulCanvasCommand_new-library").interactive,"explicit image commands admitted"))return;
       if(h.click(h.get("soulCanvasCommand_new-clipboard")))h.step++;return;
@@ -64,7 +64,7 @@ ShellRoot{
    if(h.step===54){const del=h.get("soulPane6SecondRight_8");if(!h.require(del&&del.visible&&h.click(del)&&a.layerList(a.selectedBoard).length===1&&a.selectedBoard.nextLayerId===3,"empty layer removal does not recycle sequence"))return;const add=h.get("soulPane6SecondRight_1");if(!h.require(add&&add.visible&&h.click(add)&&a.selectedLayer(a.selectedBoard).content.length===0&&a.selectedLayer(a.selectedBoard).name==="Layer 3","new layer monotonic name after removal"))return;h.step++;return;}
    if(h.step===55){const row=h.get("soulLayerEntry_layer-3");if(!h.require(row&&row.visible,"native blank layer entry"))return;pointer.mouseWheel(row,row.width/2,row.height/2,Qt.NoButton,Qt.NoModifier,0,-120,0);if(!h.require(a.selectedLayer(a.selectedBoard).opacity===99,"native per-layer opacity wheel"))return;h.capture(h.get("soulPane6ModeOne"),"soul-image-real-layers");return;}
    if(h.step===56){if(h.click(h.get("soulRailTool_artboard")))h.step=6;return;}
-   if(h.step===6){if(archive.busy)return;if(h.click(h.get("soulCanvasCommand_save")))h.step++;return;}
+   if(h.step===6){if(archive.busy)return;if(h.click(h.get("soulCanvasArchiveSaveEditable")))h.step++;return;}
    if(h.step===7){if(archive.busy)return;if(!h.require(a.selectedBoard.archiveRef&&archive.entries.length===1,"actual image document Save"))return;console.info("SOUL_IMAGE_WRITE_PASS clipboard=1 rendered=1 save=1");Qt.quit();}
    if(h.step===20){if(archive.busy)return;if(h.click(h.get("soulCanvasOpenSaved_"+archive.entries[0].ref.id)))h.step++;return;}
    if(h.step===21){if(archive.busy)return;const b=a.selectedBoard,asset=a.layerList(b)[0]?.content?.[0];if(!h.require(asset&&asset.width===64&&asset.height===48&&a.layerList(b).length===2&&a.selectedLayer(b).name==="Layer 3"&&a.selectedLayer(b).opacity===99&&b.nextLayerId===4&&b.archiveRef.id===archive.entries[0].ref.id,"actual cold reopen exact asset receipt"))return;const image=h.get("soulArtboardImage_"+asset.sha256);if(!image||!image.visible)return;if(h.click(h.get("soulArtboardControlsClose")))h.step++;return;}

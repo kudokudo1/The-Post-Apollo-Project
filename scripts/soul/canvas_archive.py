@@ -19,6 +19,7 @@ import sys
 import tempfile
 import time
 import uuid
+import canvas_file_target as FileTarget
 
 LIMIT = 1_048_576
 RGBA_REQUEST_LIMIT = 2*1024*1024
@@ -900,16 +901,25 @@ def chosen_photo_bytes(title="Choose a local Canvas photo"):
     return owner.read_picture(path)
 
 
-def normalize_picture(raw):
+def normalize_picture(raw,local_format=None):
     from PIL import Image, ImageFile, ImageOps
-    need(isinstance(raw,bytes) and 0<len(raw)<=MAX_IMAGE_BYTES and not ImageFile.LOAD_TRUNCATED_IMAGES,"IMAGE_FILE_LIMIT")
+    need(isinstance(raw,bytes) and 0<len(raw)<=(FileTarget.LIMIT if local_format else MAX_IMAGE_BYTES) and not ImageFile.LOAD_TRUNCATED_IMAGES,"IMAGE_FILE_LIMIT")
+    declared_size=None
+    if local_format=="svg":
+        # Only the self-contained flattened SVG produced by Save As is admitted.
+        match=re.fullmatch(rb'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="([0-9]+)" height="([0-9]+)" viewBox="0 0 \1 \2"><title>Flattened artwork export</title><image width="\1" height="\2" xlink:href="data:image/png;base64,([A-Za-z0-9+/=]+)"/></svg>\n',raw)
+        need(match is not None,"ONLY_SELF_CONTAINED_SOUL_SVG_SUPPORTED")
+        declared_size=(int(match.group(1)),int(match.group(2)));raw=base64.b64decode(match.group(3),validate=True);local_format="png"
+    formats=("PNG","JPEG","WEBP","GIF") if local_format else ("PNG","JPEG","WEBP")
     with warnings.catch_warnings():
         warnings.simplefilter("error",Image.DecompressionBombWarning)
-        with Image.open(io.BytesIO(raw),formats=("PNG","JPEG","WEBP")) as probe:
+        with Image.open(io.BytesIO(raw),formats=formats) as probe:
             w,h=probe.size
-            need(1<=w<=8192 and 1<=h<=8192 and w*h<=MAX_IMAGE_PIXELS and getattr(probe,"n_frames",1)==1,"IMAGE_PIXEL_LIMIT")
+            if declared_size:need((w,h)==declared_size,"IMAGE_DIMENSION_MISMATCH")
+            if local_format:need(probe.format.lower()==local_format,"IMAGE_EXTENSION_MISMATCH")
+            need(1<=w<=8192 and 1<=h<=8192 and w*h<=(16_777_216 if local_format else MAX_IMAGE_PIXELS) and getattr(probe,"n_frames",1)==1,"IMAGE_PIXEL_LIMIT")
             probe.verify()
-        with Image.open(io.BytesIO(raw),formats=("PNG","JPEG","WEBP")) as source:
+        with Image.open(io.BytesIO(raw),formats=formats) as source:
             need(source.size==(w,h),"IMAGE_DECODE_MISMATCH")
             source.load()
             # Retain rendered pixel colors/alpha, strip EXIF and any source path.
@@ -922,8 +932,8 @@ def normalize_picture(raw):
     return png,w,h
 
 
-def admit_picture(raw):
-    png,w,h=normalize_picture(raw)
+def admit_picture(raw,local_format=None):
+    png,w,h=normalize_picture(raw,local_format)
     root=folder(True);assets=asset_folder(root,True)
     sha=hashlib.sha256(png).hexdigest()
     record={"kind":"image","sha256":sha,"width":w,"height":h}
@@ -1160,6 +1170,11 @@ def run(req):
         exact(req, ("operation", "ref"))
         root=folder(False);entry=get(root,req["ref"])
         return {"ok":True,"entry":entry,"assetSources":sources(root,entry["document"])}
+    if op=="open-local-image":
+        exact(req,("operation","path","identity","size","modified","change"))
+        try:raw,receipt=FileTarget.read_selected(req["path"],req["identity"],req["size"],req["modified"],req["change"])
+        except FileTarget.Invalid as exc:raise Refused(str(exc)) from None
+        result=admit_picture(raw,receipt["format"]);result["fileTarget"]=receipt;return result
     if op in ("import-clipboard","import-photo","import-file-object-clipboard","import-file-object-photo"):
         exact(req,("operation",))
         return admit_picture(clipboard_bytes() if op in ("import-clipboard","import-file-object-clipboard") else chosen_photo_bytes("Choose a local File Object source" if op=="import-file-object-photo" else "Choose a local Canvas photo"))

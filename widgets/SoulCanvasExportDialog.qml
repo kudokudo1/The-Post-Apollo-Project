@@ -6,6 +6,7 @@ Item{
     required property var doc
     required property var canvas
     property string format:"png"
+    property bool applicationHandoff:false
     property var archive:null
     readonly property bool printCanvas:!!doc.printMark(doc.selectedBoard)
     signal closeRequested()
@@ -18,17 +19,17 @@ Item{
             id:body;width:view.width;spacing:5
             Row{
                 width:parent.width;height:25
-                SoulMenuHashText{width:parent.width-exitButton.width;height:parent.height;verticalAlignment:Text.AlignVCenter;text:"EXPORT CANVAS";color:Colors.yellow;font.pixelSize:11}
+                SoulMenuHashText{width:parent.width-exitButton.width;height:parent.height;verticalAlignment:Text.AlignVCenter;text:root.applicationHandoff?"EXPORT TO APP":"SAVE AS";color:Colors.yellow;font.pixelSize:11}
                 CrossCloseButton{id:exitButton;objectName:"soulExportBack";height:parent.height;width:height*17/16;activeFocusOnTab:true;keyboardSelected:activeFocus;onCloseRequested:root.closeRequested();Keys.onReturnPressed:e=>{root.closeRequested();e.accepted=true};Keys.onSpacePressed:e=>{root.closeRequested();e.accepted=true}}
             }
             SoulMenuHashText{width:parent.width;literalValues:[doc.label(doc.selectedId)];text:doc.label(doc.selectedId)+" // "+doc.boardWidth(doc.selectedBoard)+" × "+doc.boardHeight(doc.selectedBoard)+" px";color:Colors.white;font.pixelSize:10;wrapMode:Text.Wrap}
-            ModeButton{objectName:"soulExportPrintTiff";width:parent.width;height:30;visible:root.printCanvas&&!!root.archive;textOnly:true;labelText:doc.printComposite(doc.selectedBoard)?.cmyk?.version>=2?"EXPORT CMYK + ALPHA TIFF":"EXPORT SEPARATED CMYK TIFF";enabled:visible&&!root.archive.busy;onTriggered:root.archive.exportPrint()}
-            ModeButton{width:parent.width;height:visible?30:0;visible:root.printCanvas&&!!root.archive&&doc.printComposite(doc.selectedBoard)?.cmyk?.version>=2;textOnly:true;labelText:"EXPORT ON WHITE TIFF";enabled:visible&&!root.archive.busy;onTriggered:root.archive.exportPrint(true)}
-            SoulMenuHashText{width:parent.width;modelInk:true;visible:root.printCanvas;text:"Below formats export RGB display proof only. CMYK TIFF retains exact print channels and embedded ICC.";color:Colors.yellow;font.pixelSize:9;wrapMode:Text.Wrap}
+            ModeButton{objectName:"soulExportPrintTiff";width:parent.width;height:30;visible:!root.applicationHandoff&&root.printCanvas&&!!root.archive;textOnly:true;labelText:doc.printComposite(doc.selectedBoard)?.cmyk?.version>=2?"EXPORT CMYK + ALPHA TIFF":"EXPORT SEPARATED CMYK TIFF";enabled:visible&&!root.archive.busy;onTriggered:root.archive.exportPrint()}
+            ModeButton{width:parent.width;height:visible?30:0;visible:!root.applicationHandoff&&root.printCanvas&&!!root.archive&&doc.printComposite(doc.selectedBoard)?.cmyk?.version>=2;textOnly:true;labelText:"EXPORT ON WHITE TIFF";enabled:visible&&!root.archive.busy;onTriggered:root.archive.exportPrint(true)}
+            SoulMenuHashText{width:parent.width;modelInk:true;visible:root.printCanvas;text:"Below formats save RGB display proof only. CMYK TIFF retains exact print channels and embedded ICC.";color:Colors.yellow;font.pixelSize:9;wrapMode:Text.Wrap}
             Grid{
-                width:parent.width;columns:2;spacing:3
+                width:parent.width;columns:2;spacing:3;visible:!root.applicationHandoff;height:visible?implicitHeight:0
                 Repeater{
-                    model:[{id:"png",name:"PNG"},{id:"jpeg",name:"JPEG"},{id:"webp",name:"WebP"},{id:"svg",name:"SVG (flattened)"}]
+                    model:[{id:"png",name:"PNG"},{id:"jpeg",name:"JPEG"},{id:"webp",name:"WebP"},{id:"svg",name:"SVG (flattened)"},{id:"gif",name:"GIF (static)"}]
                     ModeButton{
                         required property var modelData
                         objectName:"soulExportFormat_"+modelData.id;width:(body.width-3)/2;height:24;textOnly:true;labelFontSize:10
@@ -38,16 +39,16 @@ Item{
                 }
             }
             SoulMenuHashText{width:parent.width;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap
-                text:root.format==="svg"?"SVG embeds exact flattened PNG artwork; not editable vector paths.":root.format==="jpeg"?"JPEG is opaque only; use PNG or WebP for true alpha.":"Artwork only (alpha) preserves actual artwork alpha."}
-            ModeButton{objectName:"soulExportWithBackground";width:parent.width;height:30;textOnly:true;labelText:"Save with Background";labelFontSize:11;interactive:!root.exporter.busy;onTriggered:root.exporter.start(root.format,"paper",root.canvas)}
+                text:root.applicationHandoff?"Choose an installed local application to open a flattened PNG. The editable Canvas remains unchanged.":root.format==="svg"?"SVG embeds exact flattened PNG artwork; not editable vector paths.":["jpeg","gif"].includes(root.format)?"JPEG and static GIF save opaque artwork here; use PNG or WebP for true alpha.":"Artwork only (alpha) preserves actual artwork alpha."}
+            ModeButton{objectName:"soulExportWithBackground";width:parent.width;height:30;textOnly:true;labelText:root.applicationHandoff?"Open in App with Background":"Save with Background";labelFontSize:11;interactive:!root.exporter.busy;onTriggered:root.applicationHandoff?root.exporter.startApplication("paper",root.canvas):root.exporter.start(root.format,"paper",root.canvas)}
             SoulMenuHashText{width:parent.width;color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap;text:""+(doc.selectedBoard?.metadata?.paperColor?("Intentional paper "+doc.selectedBoard.metadata.paperColor+"."):"No paper selected: this choice explicitly fills white.")+" Never saves the guide."}
-            ModeButton{objectName:"soulExportWithTransparency";width:parent.width;height:30;textOnly:true;labelText:"Save with Transparency";labelFontSize:11;interactive:!root.exporter.busy;onTriggered:root.exporter.start(root.format,"guide",root.canvas)}
-            SoulMenuHashText{width:parent.width;color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap;text:"Bake current guide density and actual checker/star/AstroTerm positions over the Post Apollo black backing. Excludes paper and editing controls."}
-            ModeButton{objectName:"soulExportTrueAlpha";width:parent.width;height:30;textOnly:true;labelText:"Artwork only (alpha)";labelFontSize:11;interactive:!root.exporter.busy&&root.format!=="jpeg";opacity:root.format==="jpeg"?.45:1;onTriggered:root.exporter.start(root.format,"alpha",root.canvas)}
+            ModeButton{objectName:"soulExportWithTransparency";width:parent.width;textOnly:true;visible:!root.applicationHandoff;height:visible?30:0;labelText:"Save with Transparency";labelFontSize:11;interactive:!root.exporter.busy;onTriggered:root.exporter.start(root.format,"guide",root.canvas)}
+            SoulMenuHashText{width:parent.width;color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap;visible:!root.applicationHandoff;height:visible?implicitHeight:0;text:"Bake current guide density and actual checker/star/AstroTerm positions over the Post Apollo black backing. Excludes paper and editing controls."}
+            ModeButton{objectName:"soulExportTrueAlpha";width:parent.width;height:30;textOnly:true;labelText:root.applicationHandoff?"Open Artwork in App (alpha)":"Artwork only (alpha)";labelFontSize:11;interactive:!root.exporter.busy&&!["jpeg","gif"].includes(root.format);opacity:["jpeg","gif"].includes(root.format)?.45:1;onTriggered:root.applicationHandoff?root.exporter.startApplication("alpha",root.canvas):root.exporter.start(root.format,"alpha",root.canvas)}
             SoulMenuHashText{width:parent.width;color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap;text:"Artwork only. No paper or visible guide; actual transparent pixels."}
-            SoulMenuHashText{objectName:"soulExportNotice";width:parent.width;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap;text:root.printCanvas?root.archive?.notice??root.exporter.notice:root.exporter.notice}
-            SoulCancelButton{objectName:"soulExportCancel";width:parent.width;height:24;label:"CANCEL EXPORT";visible:root.exporter.canCancel;onTriggered:root.exporter.cancel()}
-            SoulMenuHashText{width:parent.width;color:Colors.rose;font.pixelSize:9;wrapMode:Text.Wrap;text:"New local file only. Up to 16,777,216 pixels, 8192 px per side; preserves native Canvas document."}
+            SoulMenuHashText{objectName:"soulExportNotice";width:parent.width;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap;text:root.printCanvas&&!root.applicationHandoff?root.archive?.notice??root.exporter.notice:root.exporter.notice}
+            SoulCancelButton{objectName:"soulExportCancel";width:parent.width;height:24;label:root.applicationHandoff?"CANCEL EXPORT":"CANCEL SAVE";visible:root.exporter.canCancel;onTriggered:root.exporter.cancel()}
+            SoulMenuHashText{width:parent.width;color:Colors.rose;font.pixelSize:9;wrapMode:Text.Wrap;text:(root.applicationHandoff?"Explicit local app handoff only. ":"New local file only. ")+"Up to 16,777,216 pixels, 8192 px per side; preserves native Canvas document."}
         }
     }
     NeonScrollBar{flickable:view;geometryHost:root;handleStyle:"star";starSceneGraphRenderer:true;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false}

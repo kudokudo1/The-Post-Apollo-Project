@@ -8,12 +8,13 @@ from pathlib import Path
 import re
 import sys
 import tempfile
+import canvas_file_target as FileTarget
 
 MAX_SIDE = 8192
 MAX_PIXELS = 16_777_216
 TILE = 512
 MAX_LINE = 1_500_000
-FORMATS = {"png": ".png", "jpeg": ".jpg", "webp": ".webp", "svg": ".svg"}
+FORMATS = {"png": ".png", "jpeg": ".jpg", "webp": ".webp", "svg": ".svg", "gif": ".gif"}
 
 
 class Refused(ValueError):
@@ -30,13 +31,16 @@ def exact_int(v):
 
 
 def header(raw):
-    need(type(raw) is dict and set(raw) == {"format", "width", "height", "dpi", "paper", "name"}, "EXPORT_INVALID_HEADER")
+    need(type(raw) is dict and set(raw) in ({"format", "width", "height", "dpi", "paper", "name"}, {"format", "width", "height", "dpi", "paper", "name", "background", "target"}), "EXPORT_INVALID_HEADER")
     fmt, w, h, dpi, paper, name = (raw[k] for k in ("format", "width", "height", "dpi", "paper", "name"))
     need(type(fmt) is str and fmt in FORMATS, "EXPORT_FORMAT_UNSUPPORTED")
     need(exact_int(w) and exact_int(h) and 1 <= w <= MAX_SIDE and 1 <= h <= MAX_SIDE and w*h <= MAX_PIXELS, "EXPORT_PIXEL_LIMIT")
     need(exact_int(dpi) and 1 <= dpi <= 2400, "EXPORT_INVALID_DPI")
     need(paper is None or type(paper) is str and re.fullmatch(r"#[0-9a-fA-F]{6}", paper), "EXPORT_INVALID_PAPER")
     need(type(name) is str and 1 <= len(name) <= 48 and not any(ord(c)<32 for c in name), "EXPORT_INVALID_NAME")
+    if "background" in raw:
+        need(raw["background"] in ("paper","guide","alpha") and (raw["target"] is None or type(raw["target"]) is dict),"EXPORT_INVALID_TARGET")
+        need(fmt not in ("jpeg","gif") or raw["background"]!="alpha","EXPORT_OPAQUE_FORMAT")
     return raw
 
 
@@ -80,7 +84,7 @@ def receive(stream):
 def encoded_image(meta, image, output):
     from PIL import Image
     fmt=meta["format"]
-    flatten=meta["paper"] or ("#ffffff" if fmt=="jpeg" else None)
+    flatten=meta["paper"] or ("#ffffff" if fmt in ("jpeg","gif") else None)
     if flatten:
         background=Image.new("RGBA",image.size,flatten)
         background.alpha_composite(image)
@@ -89,6 +93,8 @@ def encoded_image(meta, image, output):
         image.convert("RGB").save(output,format="JPEG",quality=95,subsampling=0,dpi=(meta["dpi"],)*2)
     elif fmt=="webp":
         image.save(output,format="WEBP",lossless=True,exact=True)
+    elif fmt=="gif":
+        image.convert("RGB").quantize(colors=256).save(output,format="GIF",save_all=False)
     elif fmt=="png":
         image.save(output,format="PNG",dpi=(meta["dpi"],)*2)
     else:
@@ -101,7 +107,7 @@ def encoded_image(meta, image, output):
         output.write(b'"/></svg>\n')
 
 
-def write_new(path, meta, image):
+def write_new(path, meta, image, return_receipt=False):
     path=Path(path)
     suffix=FORMATS[meta["format"]]
     acceptable={suffix,".jpeg"} if suffix==".jpg" else {suffix}
@@ -116,9 +122,15 @@ def write_new(path, meta, image):
         with os.fdopen(fd,"wb") as out:
             encoded_image(meta,image,out)
             out.flush();os.fsync(out.fileno())
+            staged=os.fstat(out.fileno())
         os.link(tmp,path,follow_symlinks=False)
     finally:
         os.unlink(tmp)
+    if return_receipt:
+        dir_fd=os.open(path.parent,os.O_DIRECTORY|os.O_CLOEXEC);os.fsync(dir_fd);os.close(dir_fd)
+        receipt=FileTarget.observe(path,meta.get("background","alpha"))
+        need(receipt["file"][:2]==[str(staged.st_dev),str(staged.st_ino)],"FILE_TARGET_CHANGED // CHECK FILE")
+        return path.name,receipt
     return path.name
 
 
@@ -131,8 +143,8 @@ def choose(meta):
     gi.require_version("Gtk","3.0")
     from gi.repository import Gtk
     need(Gtk.init_check([])[0],"EXPORT_PICKER_UNAVAILABLE")
-    dialog=Gtk.FileChooserDialog(title="Export Canvas artwork",action=Gtk.FileChooserAction.SAVE)
-    dialog.add_buttons("_Cancel",Gtk.ResponseType.CANCEL,"_Export new file",Gtk.ResponseType.OK)
+    dialog=Gtk.FileChooserDialog(title="Save Canvas artwork as",action=Gtk.FileChooserAction.SAVE)
+    dialog.add_buttons("_Cancel",Gtk.ResponseType.CANCEL,"_Save new file",Gtk.ResponseType.OK)
     dialog.set_default_response(Gtk.ResponseType.OK)
     dialog.set_local_only(True);dialog.set_do_overwrite_confirmation(True)
     safe=re.sub(r"[\\/:*?\"<>|]","_",meta["name"]).strip(". ") or "Canvas"
@@ -149,14 +161,20 @@ def main():
         need(len(sys.argv)==1,"EXPORT_ARGUMENTS")
         meta,image=receive(sys.stdin.buffer)
         try:
-            path=choose(meta)
-            need(path is not None,"EXPORT_CANCELLED")
-            name=write_new(path,meta,image)
+            if meta.get("target"):
+                target=meta["target"]
+                need(target.get("format")==meta["format"] and target.get("background")==meta["background"],"FILE_TARGET_FORMAT")
+                receipt=FileTarget.replace(target,lambda out:encoded_image(meta,image,out))
+                name=Path(receipt["path"]).name
+            else:
+                path=choose(meta)
+                need(path is not None,"EXPORT_CANCELLED")
+                name,receipt=write_new(path,meta,image,True)
         finally:
             image.close()
-        result={"ok":True,"name":name,"format":meta["format"],"width":meta["width"],"height":meta["height"]}
+        result={"ok":True,"name":name,"format":meta["format"],"width":meta["width"],"height":meta["height"],"fileTarget":receipt}
     except (Refused, OSError, ImportError, RuntimeError, ValueError, MemoryError) as exc:
-        result={"ok":False,"reason":str(exc) if isinstance(exc,Refused) else "EXPORT_ENCODER_OR_PICKER_REFUSED"}
+        result={"ok":False,"reason":str(exc) if isinstance(exc,(Refused,FileTarget.Invalid)) else "EXPORT_ENCODER_OR_PICKER_REFUSED"}
     print(json.dumps(result,ensure_ascii=True,separators=(",",":")))
     return 0 if result["ok"] else 1
 

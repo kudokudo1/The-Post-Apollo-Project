@@ -10,6 +10,13 @@ on:
       - 'widgets/SoulCanvasArchiveReader.qml'
       - 'widgets/SoulArtboardControls.qml'
       - 'scripts/soul/canvas_export.py'
+      - 'scripts/soul/canvas_file_target.py'
+      - 'scripts/soul/canvas_archive.py'
+      - 'widgets/ShelfExplorerLayout.qml'
+      - 'widgets/ShelfW.qml'
+      - 'tests/components/test_soul_canvas_command_native_qt.py'
+      - 'tests/fixtures/SoulCanvasCommandNative.qml'
+      - 'scripts/soul/canvas_app_handoff.py'
       - 'tests/components/test_soul_canvas_export*.py'
       - 'tests/fixtures/SoulCanvasExport*.qml'
       - '.github/workflows/soul-canvas-export.yml'
@@ -31,10 +38,12 @@ jobs:
       - run: python -B tests/components/test_soul_canvas_export.py
       - run: python -B tests/components/test_soul_canvas_export_qt.py
       - run: python -B tests/components/test_soul_canvas_export_dialog_qt.py
+      - run: python -B tests/components/test_soul_canvas_command_native_qt.py
       - name: Actual isolated GTK Save chooser and Cancel
         run: |
-          sudo apt-get install -y xvfb xauth python3-gi gir1.2-gtk-3.0 python3-pil
+          sudo apt-get install -y xvfb xauth python3-gi gir1.2-gtk-3.0 python3-pil desktop-file-utils
           xvfb-run -a /usr/bin/python3 -B tests/components/test_soul_canvas_export_gtk.py
+          xvfb-run -a /usr/bin/python3 -B tests/components/test_soul_canvas_export_app.py
   transport:
     runs-on: ubuntu-latest
     container: fedora:44
@@ -69,9 +78,9 @@ jobs:
             sleep .25
           done
           [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
-          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" SOUL_TEST_EXPORT_PATH="$work/export.png" PYTHONPATH="$PWD/tests/fixtures/soul_export_gtk_hook" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 85s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" SOUL_TEST_EXPORT_PATH="$work/home/export.png" PYTHONPATH="$PWD/tests/fixtures/soul_export_gtk_hook" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 85s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
           grep -q SOUL_EXPORT_TRANSPORT_PASS "$work/log"
-          python3 - "$work/export.png" <<'PY'
+          python3 - "$work/home/export.png" <<'PY'
           from PIL import Image
           import sys
           with Image.open(sys.argv[1]) as image:

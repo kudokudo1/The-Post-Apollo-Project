@@ -29,6 +29,20 @@ PanelWindow {
     }
     FileService { id: ordinaryFiles; measureDirectoryWitness: true }
     property bool filesView: false
+    property var soulImagePick:null
+    function beginSoulImagePick(owner,accepted,canceled){
+        if(soulImagePick||!owner||typeof accepted!=="function"||typeof canceled!=="function")return false;
+        soulImagePick={owner:owner,accepted:accepted,canceled:canceled};
+        openOrdinaryFiles();fileBody.selectedPath="";return true;
+    }
+    function cancelSoulImagePick(owner=null){
+        const q=soulImagePick;if(!q||(owner&&q.owner!==owner))return false;
+        soulImagePick=null;q.canceled();return true;
+    }
+    function finishSoulImagePick(row){
+        const q=soulImagePick;if(!q||!menuOpen||!filesView||ordinaryFiles.scanLoading||ordinaryFiles.browseRowsDirectory!==ordinaryFiles.currentDir||row!==fileBody.selectedEntry||row.kind!=="f"||!Array.isArray(row.identity)||!row.modifiedExact||!row.changeExact||!(/\.(png|jpe?g|webp|gif|svg)$/i).test(row.name))return false;
+        soulImagePick=null;menuOpen=false;q.accepted(row);return true;
+    }
     property string externalDirectoryPending: ""
     function openOrdinaryFiles() {
         filesView = true;
@@ -129,7 +143,7 @@ PanelWindow {
         target: ordinaryFiles
         function onCurrentDirChanged() { root.cancelEditor(); }
     }
-    onFilesViewChanged: { cancelEditor(); cassetteIssueFeedback=""; fileOutletFeedback=""; refreshActiveFiles(); }
+    onFilesViewChanged: { if(!filesView)cancelSoulImagePick();cancelEditor(); cassetteIssueFeedback=""; fileOutletFeedback=""; refreshActiveFiles(); }
     property string opticalUsbLink: ""
     property bool opticalUsbAvailable: false
     property int usbEpoch: 1
@@ -419,7 +433,7 @@ PanelWindow {
         return true;
     }
     onMenuOpenChanged: {
-        if (!menuOpen) { externalDirectoryPending = ""; cancelEditor(); fileBody?.closeFilter(); }
+        if (!menuOpen) { cancelSoulImagePick();externalDirectoryPending = ""; cancelEditor(); fileBody?.closeFilter(); }
         refreshActiveFiles();
     }
     readonly property int viewportWidth: screen ? screen.width : 560
@@ -737,6 +751,9 @@ PanelWindow {
                 filesView: true
                 gridMode: false
                 fileProvider: ordinaryFiles
+                soulImagePicker:!!root.soulImagePick
+                onSoulImageChosen:row=>root.finishSoulImagePick(row)
+                onSoulImageCanceled:root.cancelSoulImagePick()
                 storageActive: root.menuOpen && root.filesView
                 fileOutletAvailable:root.fileOutletAvailable
                 fileOutletFeedback:root.fileOutletFeedback

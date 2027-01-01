@@ -73,6 +73,12 @@ Item{
         fileObjectRequest=null;return false;
     }
     function importPicture(kind,point){if(!["clipboard","photo"].includes(kind)||!point||busy)return false;importPoint=Qt.point(point.x,point.y);if(submit({operation:"import-"+kind}))return true;importPoint=null;return false;}
+    function openLocalImage(row,point){
+        if(!row||!point||busy||exporter.busy||typeof row.path!=="string"||!Array.isArray(row.identity)||!Number.isSafeInteger(row.sizeBytes))return false;
+        importPoint=Qt.point(point.x,point.y);
+        if(submit({operation:"open-local-image",path:row.path,identity:row.identity,size:row.sizeBytes,modified:row.modifiedExact,change:row.changeExact}))return true;
+        importPoint=null;return false;
+    }
     function open(ref){return !!ref&&submit({operation:"open",ref:ref});}
     Process{
         id:worker
@@ -91,6 +97,13 @@ Item{
                 archive.notice="SAVED // "+result.entry.document.name+" R"+result.entry.ref.revision;
             }else if(submitted.request.operation==="open"){
                 archive.notice=archive.doc.openArchived(result.entry,result.assetSources??{})?"OPENED // "+result.entry.document.name:"OPEN REFUSED";
+            }else if(submitted.request.operation==="open-local-image"){
+                const point=archive.importPoint;archive.importPoint=null;
+                const target=result.fileTarget;
+                for(const id of Object.keys(exporter.fileTargets))if(doc.openBoardIds.includes(id)&&exporter.fileTarget(id).path===target.path){archive.notice="FILE ALREADY OPEN // SELECT ITS EXISTING CANVAS";return;}
+                if(point&&doc.importImage(result.image,result.source,point.x,point.y,"Opened")){
+                    archive.notice=exporter.bindFileTarget(doc.selectedId,target)?"OPENED LOCAL FILE // FLATTENED ARTWORK":"OPENED ARTWORK // FILE ASSOCIATION REFUSED";
+                }else archive.notice="OPEN REJECTED // NO DOCUMENT CHANGE";
             }else if(submitted.request.operation==="create-print-cmyk"){
                 const q=archive.printRequest;archive.printRequest=null;
                 const ok=!!q&&archive.doc.createPrintCanvas(result.image,result.assetSources??result.source,q.point.x,q.point.y,q.metadata,q.name);

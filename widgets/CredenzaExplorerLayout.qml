@@ -12,6 +12,7 @@ import "../components/MediaFormatReference.js" as FormatReference
 import "CredenzaFileSizes.js" as Sizes
 import "CredenzaMediaBrowsing.js" as MediaBrowse
 import "CredenzaSoulSavePolicy.js" as SavePolicy
+import "CredenzaFilePickerPolicy.js" as PickerPolicy
 import "CredenzaSetOutPolicy.js" as Outlet
 
 // One live browser uses the existing media artwork, file and physical carrier controls.
@@ -55,6 +56,7 @@ FocusScope {
     }
     onVisibleChanged: if (!visible) { closeFilter(); pendingMediaPlace="";pendingExternal=false; keyboardPrimary=false; }
     onFileFilterChanged: {
+        if(generalPicker)generalSelectedRows=generalSelectedRows.filter(row=>rows.includes(row));
         if (filesView && selectedPath && !rows.some(row=>row.path===selectedPath)) selectedPath="";
     }
 
@@ -74,6 +76,23 @@ FocusScope {
     onEditReadyChanged: if (editReady) { changeName.forceActiveFocus(); changeName.selectAll(); }
     property string fileFeedback: ""
     property bool soulImagePicker:false
+    property var generalPickerSpec:null
+    property var generalSelectedRows:[]
+    readonly property bool generalPicker:!!generalPickerSpec
+    readonly property bool generalMultiple:generalPicker&&generalPickerSpec.mode==="files"
+    readonly property bool generalDirectory:generalPicker&&generalPickerSpec.mode==="directory"
+    readonly property var generalResult:generalPicker?PickerPolicy.selection(generalPickerSpec,fileProvider,generalSelectedRows):null
+    signal generalChosen(var rows)
+    onGeneralPickerSpecChanged: {generalSelectedRows=[];if(generalPicker)Qt.callLater(()=>root.resumeBrowseFocus());}
+    function generalSelect(row,modifiers){
+        if(!generalPicker)return;
+        if(!PickerPolicy.file(generalPickerSpec,row,currentPath)){generalSelectedRows=[];return;}
+        if(generalMultiple&&(modifiers&Qt.ControlModifier)){
+            const found=generalSelectedRows.includes(row);
+            if(found)generalSelectedRows=generalSelectedRows.filter(v=>v!==row);
+            else if(generalSelectedRows.length<PickerPolicy.maxFiles)generalSelectedRows=generalSelectedRows.concat([row]);
+        }else generalSelectedRows=[row];
+    }
     property string soulImagePickerPurpose:"open"
     property var soulSaveSpec:null
     readonly property bool soulSavePicker:soulImagePicker&&soulImagePickerPurpose==="save"&&SavePolicy.spec(soulSaveSpec)
@@ -157,7 +176,7 @@ FocusScope {
     readonly property bool scanning: fileProvider.scanLoading
     readonly property var providerRows: !scanning && !fileProvider.scanError
         && fileProvider.browseRowsDirectory === currentPath ? fileProvider.entries : []
-    readonly property var rows: filesView ? Sizes.list(providerRows,fileFilter,fileSort,folderMeter.results)
+    readonly property var rows: filesView ? Sizes.list(generalPicker?providerRows.filter(row=>PickerPolicy.visible(generalPickerSpec,row)):providerRows,fileFilter,fileSort,folderMeter.results)
         : providerRows.filter(row => MediaBrowse.visibleDirectory(row,currentPath,homePath,mediaCassetteRoot)
             || !!Formats.supportedLocalMediaFormat(row))
     // File sizes are apparent lengths; measured folder sizes are allocated
@@ -251,7 +270,7 @@ FocusScope {
     readonly property string mediaBrowseSummary: mediaFileCount
         ? mediaFileCount + " MEDIA ITEMS" + (mediaFolderCount ? " / " + mediaFolderCount + " FOLDERS" : "")
         : mediaFolderCount ? mediaFolderCount + " FOLDERS / NO MEDIA HERE" : "NO MEDIA IN THIS FOLDER"
-    readonly property bool canOpenSelection: !soulSavePicker && !editAction && filesView && !!selectedEntry && selectedEntry.kind === "f"
+    readonly property bool canOpenSelection: generalPicker ? !editAction&&!!generalResult : !soulSavePicker && !editAction && filesView && !!selectedEntry && selectedEntry.kind === "f"
         && selectedEntry.path.startsWith("/") && selectedEntry.permissions.length >= 10
         && !/[xst]/.test(selectedEntry.permissions[3]+selectedEntry.permissions[6]+selectedEntry.permissions[9])
         && !/\.desktop$/i.test(selectedEntry.name)
@@ -272,11 +291,13 @@ FocusScope {
     onScanningChanged: if (!scanning && pendingMediaPlace) Qt.callLater(flushMediaPlace)
     onFilesViewChanged: if (filesView) pendingMediaPlace=""
     onCurrentPathChanged: {
+        generalSelectedRows=[];
         pendingMediaPlace="";pendingExternal=false;
         selectedPath=""; selectedDirectory=null; folderClick=null; fileFeedback="";
         if (filesView) {closeFilter();fileFilter="";}
     }
     onProviderRowsChanged: {
+        if(generalPicker)generalSelectedRows=generalSelectedRows.filter(row=>providerRows.includes(row));
         if (currentPath === homePath && !scanning && !fileProvider.scanError
                 && fileProvider.browseRowsDirectory === homePath)
             knownMediaPlaces = providerRows.filter(row => row.kind==="d" && row.isDir && !row.isParent
@@ -349,11 +370,12 @@ FocusScope {
         const row = rows[index];
         return row && row.path === path && row.kind === kind ? row : null;
     }
-    function selectRow(row, armFolder=false) {
+    function selectRow(row, armFolder=false, modifiers=Qt.NoModifier) {
         if (scanning || !row || !rows.includes(row) || row.isParent) return false;
         const folder=row.kind==="d" && row.isDir;
         selectedDirectory=folder ? row : null;
         selectedPath=row.path;
+        generalSelect(row,modifiers);
         folderClick=folder && armFolder
             ? Object.freeze({row,path:currentPath}) : null;
         fileFeedback="";
@@ -454,6 +476,7 @@ FocusScope {
             if(!repeat&&filesView&&canEditFolder)editRequested("mkdir",null);
             return true;
         }
+        if(ctrl&&key===Qt.Key_Space&&generalMultiple){if(!repeat&&selectedEntry)generalSelect(selectedEntry,Qt.ControlModifier);return true;}
         if(!unmodified)return false;
         if(key===Qt.Key_Escape&&soulImagePicker){if(!repeat)soulImageCanceled();return true;}
         const direction=Spatial.directionForKey(key), home=key===Qt.Key_Home, end=key===Qt.Key_End,
@@ -509,6 +532,7 @@ FocusScope {
     }
     function openSelection() {
         if (!canOpenSelection || scanning) return false;
+        if(generalPicker){generalChosen(generalSelectedRows.slice());return true;}
         if(soulImagePicker){soulImageChosen(selectedEntry);return true;}
         if (!fileProvider.openEntry(selectedEntry)) {
             fileFeedback = "FILE COULD NOT BE OPENED"; return false;
@@ -1141,7 +1165,7 @@ FocusScope {
                                 function currentRow() {
                                     return root.listedRow(index,modelData.path,modelData.kind);
                                 }
-                                selected: !!root.selectedEntry && root.selectedEntry === currentRow()
+                                selected: root.generalMultiple&&currentRow()?.kind==="f"?root.generalSelectedRows.includes(currentRow()):!!root.selectedEntry && root.selectedEntry === currentRow()
                                 contentGlowEnabled: false
                                 softGlowEnabled: false
                                 wideGlowEnabled: false
@@ -1150,7 +1174,7 @@ FocusScope {
                                 onRightClicked: {root.resumeBrowseFocus(true);root.compactPane="explorer";root.selectRow(currentRow())}
                                 Accessible.name: (modelData.isDir ? "Select folder. Double-click to open: "
                                     : root.filesView ? "Inspect file " : "Inspect media ") + modelData.name
-                                onLeftClicked: {root.resumeBrowseFocus(true);root.compactPane="explorer";root.selectRow(currentRow(),true)}
+                                onLeftClicked: event=>{root.resumeBrowseFocus(true);root.compactPane="explorer";root.selectRow(currentRow(),true,event?.modifiers??Qt.NoModifier)}
                                 onLeftDoubleClicked: root.openFolder(currentRow(),true)
                                 // The ActionButton owns its MouseArea's wheel event:
                                 // forward it rather than swallowing a wheel over a tile.
@@ -1501,7 +1525,7 @@ FocusScope {
                         }
                     }
                     HardwareKey {
-                        visible: root.unifiedBrowser||(!root.filesView && root.usbConnected)
+                        visible: !root.soulImagePicker&&(root.unifiedBrowser||(!root.filesView && root.usbConnected))
                         objectName: "shelfSendOpticalUsb"; label: "SEND USB"; wide: true; accentColor: Colors.cyan
                         accessibleLabel: "Send the selected MP4 and its bytes to the connected Optical USB-C inbox"
                         available: root.canSendUsb
@@ -1549,19 +1573,27 @@ FocusScope {
                     }
                     Item{Layout.fillWidth:true;Layout.minimumWidth:0}
                 }
+                ColumnLayout {
+                    visible:root.generalPicker;Layout.fillWidth:true;spacing:2
+                    GohuText {objectName:"credenzaPickerTitle";Layout.fillWidth:true;Layout.minimumWidth:0
+                        text:root.generalPickerSpec?.title??"";font.pixelSize:root.readable(11);color:Colors.yellow;elide:Text.ElideRight}
+                    GohuText {objectName:"credenzaPickerSelectionCount";Layout.fillWidth:true;Layout.minimumWidth:0
+                        visible:root.generalMultiple;text:root.generalSelectedRows.length+" SELECTED // CTRL+CLICK TO ADD OR REMOVE"
+                        font.pixelSize:root.readable(9);color:Colors.cyan;elide:Text.ElideRight}
+                }
                 RowLayout {
                     visible:root.filesView
                     Layout.fillWidth:true;spacing:4
                     HardwareKey {
                         visible: root.filesView&&!root.soulSavePicker
-                        objectName: "shelfOpenFile"; label: root.soulImagePicker?(root.soulImagePickerPurpose==="import"?"IMPORT INTO SOUL":"OPEN IN SOUL"):"OPEN"; wide: true; openKey:!root.soulImagePicker||root.soulImagePickerPurpose!=="import"; accentColor: openKey?Colors.orange:Colors.cyan
-                        accessibleLabel: root.soulImagePicker?(root.soulImagePickerPurpose==="import"?"Import the selected artwork into current Apollo Engine canvas":"Open the selected artwork in Apollo Engine"):"Open the selected ordinary file in its default app"
+                        objectName: "shelfOpenFile"; label: root.generalPicker?(root.generalDirectory?"SELECT FOLDER":root.generalMultiple?"SELECT FILES":"SELECT FILE"):root.soulImagePicker?(root.soulImagePickerPurpose==="import"?"IMPORT INTO SOUL":"OPEN IN SOUL"):"OPEN"; wide: true; openKey:!root.soulImagePicker||root.soulImagePickerPurpose!=="import"&&!root.generalPicker; accentColor: openKey?Colors.orange:Colors.cyan
+                        accessibleLabel: root.generalPicker?"Return the selected local items to the requesting app":root.soulImagePicker?(root.soulImagePickerPurpose==="import"?"Import the selected artwork into current Apollo Engine canvas":"Open the selected artwork in Apollo Engine"):"Open the selected ordinary file in its default app"
                         available: root.canOpenSelection
                         onTriggered: root.openSelection()
                     }
                     HardwareKey {
                         visible: root.soulImagePicker
-                        objectName:"shelfSoulImageCancel";label:"CANCEL";wide:true;accentColor:Colors.red;available:true;accessibleLabel:"Cancel Soul file selection"
+                        objectName:"shelfSoulImageCancel";label:"CANCEL";wide:true;accentColor:Colors.red;available:true;accessibleLabel:"Cancel file selection"
                         onTriggered:root.soulImageCanceled()
                     }
                     HardwareKey {

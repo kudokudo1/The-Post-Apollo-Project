@@ -11,6 +11,7 @@ import "CredenzaMediaSlotPolicy.js" as TopSlot
 import "MediaDeckSourceReturnPolicy.js" as SourceReturn
 import "CredenzaMediaBrowsing.js" as MediaBrowse
 import "CredenzaSoulSavePolicy.js" as SavePolicy
+import "CredenzaFilePickerPolicy.js" as PickerPolicy
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 
 // CREDENZA // Read-only local browse using the same provider as App Control.
@@ -44,7 +45,7 @@ PanelWindow {
     function mediaRow(row){return admittedMediaListing && !soulImagePick && row===fileBody.selectedEntry
         && !!MediaFormats.supportedLocalMediaFormat(row) && row.kind==="f" && Array.isArray(row.identity)
         && row.identity.length===2 && !!row.modifiedExact;}
-    // One picker lease for the requesting Soul window. The ordinary Credenza
+    // One picker lease for the requesting in-process owner. The ordinary Credenza
     // geometry/preferences and physical media ports are not reassigned.
     property var soulImagePick:null
     readonly property bool soulPickerActive:!!soulImagePick
@@ -65,6 +66,24 @@ PanelWindow {
     function beginSoulSavePick(owner,spec,accepted,canceled){
         return SavePolicy.spec(spec)&&beginSoulPick(owner,accepted,canceled,"save",Object.freeze(Object.assign({},spec)));
     }
+    function ownsGeneralPicker(owner){return ownsSoulPicker(owner)&&soulImagePick.purpose==="general";}
+    function beginGeneralPick(owner,spec,accepted,canceled){
+        const exact=PickerPolicy.spec(spec);
+        return !!exact&&beginSoulPick(owner,accepted,canceled,"general",exact);
+    }
+    function cancelGeneralPick(owner,notify=true){
+        if(!ownsGeneralPicker(owner))return false;
+        const q=soulImagePick;if(!retireSoulPick(q))return false;
+        if(notify)q.canceled();return true;
+    }
+    function finishGeneralPick(rows){
+        const q=soulImagePick;if(!q||q.purpose!=="general"||!menuOpen||editor||editorRequest)return false;
+        if(!Array.isArray(rows)||rows.length!==fileBody.generalSelectedRows.length
+                ||rows.some((row,i)=>row!==fileBody.generalSelectedRows[i]))return false;
+        const chosen=PickerPolicy.selection(q.spec,ordinaryFiles,rows);
+        if(!chosen||!retireSoulPick(q))return false;
+        q.accepted(chosen);return true;
+    }
     function retireSoulPick(q,restore=true){
         if(q!==soulImagePick)return false;
         soulImagePick=null;cancelEditor();
@@ -77,7 +96,7 @@ PanelWindow {
         if(!retireSoulPick(q,restore))return false;q.canceled();return true;
     }
     function finishSoulImagePick(row){
-        const q=soulImagePick;if(!q||q.purpose==="save"||!menuOpen||editor||editorRequest||ordinaryFiles.scanLoading||ordinaryFiles.scanError||ordinaryFiles.browseRowsDirectory!==ordinaryFiles.currentDir||row!==fileBody.selectedEntry||row.kind!=="f"||!Array.isArray(row.identity)||!row.modifiedExact||!row.changeExact||!(/\.(png|jpe?g|webp|gif|svg)$/i).test(row.name))return false;
+        const q=soulImagePick;if(!q||!["open","import"].includes(q.purpose)||!menuOpen||editor||editorRequest||ordinaryFiles.scanLoading||ordinaryFiles.scanError||ordinaryFiles.browseRowsDirectory!==ordinaryFiles.currentDir||row!==fileBody.selectedEntry||row.kind!=="f"||!Array.isArray(row.identity)||!row.modifiedExact||!row.changeExact||!(/\.(png|jpe?g|webp|gif|svg)$/i).test(row.name))return false;
         if(!retireSoulPick(q))return false;q.accepted(row);return true;
     }
     function finishSoulSavePick(name){
@@ -875,7 +894,9 @@ PanelWindow {
                 fileProvider: ordinaryFiles
                 soulImagePicker:!!root.soulImagePick
                 soulImagePickerPurpose:root.soulImagePick?.purpose??"open"
-                soulSaveSpec:root.soulImagePick?.spec??null
+                soulSaveSpec:root.soulImagePick?.purpose==="save"?root.soulImagePick.spec:null
+                generalPickerSpec:root.soulImagePick?.purpose==="general"?root.soulImagePick.spec:null
+                onGeneralChosen:rows=>root.finishGeneralPick(rows)
                 onSoulSaveChosen:name=>root.finishSoulSavePick(name)
                 onSoulImageChosen:row=>root.finishSoulImagePick(row)
                 onSoulImageCanceled:root.cancelSoulImagePick()

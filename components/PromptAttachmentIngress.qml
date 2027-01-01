@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Dialogs
 
 // Shared picker and drop presentation. No filesystem reading, importing,
 // attachment state or provider submission. Owners validate each result.
@@ -7,7 +6,7 @@ Item {
     id: ingress
     property string pickerTitle: "SELECT LOCAL FILES"
     property bool dropEnabled: false
-    readonly property bool pickerVisible: picker.visible
+    readonly property bool pickerVisible: CredenzaFilePicker.owns(ingress)
     property var handleDrop: null
     // Optional shared composer artwork; the mounting owner still decides
     // whether a press may open the picker. Existing drop-only users are unchanged.
@@ -105,15 +104,15 @@ Item {
     }
     signal filesSelected(var urls)
     signal selectionRejected()
-    function openPicker() { picker.open(); }
-    function closePicker() { if (picker.visible) picker.close(); }
-    FileDialog {
-        id: picker
-        title: ingress.pickerTitle
-        fileMode: FileDialog.OpenFiles
-        onAccepted: ingress.filesSelected(Array.from(selectedFiles))
-        onRejected: ingress.selectionRejected()
+    function openPicker() {
+        if(pickerVisible)return false;
+        const admitted=CredenzaFilePicker.request(ingress,{mode:"files",title:pickerTitle,extensions:[]},
+            urls=>ingress.filesSelected(urls),()=>ingress.selectionRejected());
+        if(!admitted)selectionRejected();
+        return admitted;
     }
+    function closePicker() { if(pickerVisible)CredenzaFilePicker.cancel(ingress); }
+    Component.onDestruction: if(pickerVisible)CredenzaFilePicker.cancel(ingress,false)
     DropArea {
         anchors.fill: parent
         enabled: ingress.dropEnabled

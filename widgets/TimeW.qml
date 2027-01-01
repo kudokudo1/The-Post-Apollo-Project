@@ -2846,6 +2846,23 @@ PanelWindow {
                                 && item.identity_verified === false
                                 && item.action_allowed === false;
                         });
+                    const duplicateApps = data ? data.duplicate_apps : null;
+                    const validDuplicates = Array.isArray(duplicateApps)
+                        && duplicateApps.length <= 512
+                        && duplicateApps.every(function(row) {
+                            return row && typeof row.app_id === "string"
+                                && row.app_id.length > 0 && row.app_id.length <= 128
+                                && saneCount(row.saved_windows) && row.saved_windows > 0
+                                && saneCount(row.live_windows)
+                                && (row.saved_windows > 1 || row.live_windows > 1)
+                                && saneCount(row.placement_matches)
+                                && saneCount(row.rectangle_matches)
+                                && row.placement_matches <= Math.min(row.saved_windows, row.live_windows)
+                                && row.rectangle_matches <= row.placement_matches
+                                && row.identity_verified === false
+                                && row.action_allowed === false;
+                        })
+                        && new Set(duplicateApps.map(row => row.app_id)).size === duplicateApps.length;
                     const valid = data
                         && data.kind === "machine-v2-restore-review-v1"
                         && data.checkpoint_id === timew.machineV2ReviewKey
@@ -2857,7 +2874,7 @@ PanelWindow {
                         && data.requires_fresh_recheck === true
                         && Array.isArray(data.safe_actions)
                         && data.safe_actions.length === 0
-                        && validCounts && validItems
+                        && validCounts && validItems && validDuplicates
                         && ((data.status === "review_only"
                              && items.length === counts.saved_windows
                              && items.filter(function(item) {
@@ -2865,7 +2882,7 @@ PanelWindow {
                                      === "OBSERVED_GEOMETRY_AGREEMENT_UNTRUSTED";
                              }).length === counts.observed_untrusted)
                             || (data.status === "legacy_only"
-                                && items.length === 0
+                                && items.length === 0 && duplicateApps.length === 0
                                 && counts.observed_untrusted === 0));
                     if (!valid)
                         throw new Error("INVALID V2 REVIEW");
@@ -7248,6 +7265,25 @@ PanelWindow {
                             color: Colors.orange
                             font.pixelSize: 10
                             wrapMode: Text.Wrap
+                        }
+                        Repeater {
+                            model: timew.machineV2ReviewResult
+                                ? timew.machineV2ReviewResult.duplicate_apps : []
+                            delegate: TimeHashText {
+                                required property var modelData
+                                glowActive: timew.menuOpen
+                                width: parent.width
+                                textFormat: Text.PlainText
+                                text: modelData.app_id + " // " + modelData.saved_windows
+                                    + " SAVED / " + modelData.live_windows + " OPEN"
+                                    + "\n" + modelData.placement_matches
+                                    + " SAME WORKSPACE / " + modelData.rectangle_matches
+                                    + " SAME RECTANGLE"
+                                    + "\nWINDOW IDENTITY UNVERIFIED // USE APP SESSION RESTORE"
+                                color: Colors.orange
+                                font.pixelSize: 10
+                                wrapMode: Text.Wrap
+                            }
                         }
                         Row {
                             width: parent.width

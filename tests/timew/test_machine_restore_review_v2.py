@@ -135,6 +135,26 @@ try:
             "needs_attention": 2}
         assert reasons(review) == [
             "AMBIGUOUS_APP_INSTANCES", "AMBIGUOUS_APP_INSTANCES", OBSERVED]
+        assert review["duplicate_apps"] == [{
+            "app_id": "brave", "saved_windows": 2, "live_windows": 2,
+            "placement_matches": 2, "rectangle_matches": 2,
+            "identity_verified": False, "action_allowed": False}]
+        # Aggregate equality is still ambiguous even after swapping current IDs.
+        duplicate_drift = frame()
+        duplicate_drift[2]["nodes"][0]["nodes"][0]["nodes"][0]["rect"]["x"] += 10
+        drift_report = plan(checkpoint_id, store, geometry, projected(duplicate_drift))
+        assert drift_report["duplicate_apps"][0]["placement_matches"] == 2
+        assert drift_report["duplicate_apps"][0]["rectangle_matches"] == 1
+        assert reasons(drift_report)[:2] == ["AMBIGUOUS_APP_INSTANCES"] * 2
+        missing_duplicate = frame()
+        missing_duplicate[2]["nodes"][0]["nodes"][0]["nodes"].pop()
+        row = plan(checkpoint_id, store, geometry, projected(missing_duplicate))["duplicate_apps"][0]
+        assert (row["saved_windows"], row["live_windows"], row["placement_matches"],
+                row["rectangle_matches"]) == (2, 1, 1, 1)
+        scale_changed = frame()
+        scale_changed[0][0]["scale"] = 1.25
+        row = plan(checkpoint_id, store, geometry, projected(scale_changed))["duplicate_apps"][0]
+        assert row["placement_matches"] == 2 and row["rectangle_matches"] == 0
         assert all(row["identity_verified"] is False
                    and row["action_allowed"] is False for row in review["items"])
         assert all(review[x] is False for x in (
@@ -229,6 +249,7 @@ try:
         assert legacy_only["status"] == "legacy_only"
         assert legacy_only["counts"]["needs_attention"] == 3
         assert legacy_only["items"] == []
+        assert legacy_only["duplicate_apps"] == []
         assert legacy_only["restore_allowed"] is False
         assert legacy.load(checkpoint_id)["document"] == store["document"]
         assert load_geometry(checkpoint_id) == geometry

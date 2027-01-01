@@ -760,6 +760,9 @@ required property var controller
                         width: metadataViewport.width
                         spacing: 4
                     SystemSlashText {
+                        // Qt software cannot paint this styled-text layer effect.
+                        // Keep the actual text readable; RHI retains its halo.
+                        halo: GraphicsInfo.api !== GraphicsInfo.Software
                         width: parent.width
                         visible: metadataViewport.volumes.length === 0
                         plainValue: "FILESYSTEM METADATA // NOT REPORTED FOR THIS VOLUME"
@@ -770,6 +773,7 @@ required property var controller
                     Repeater {
                         model: metadataViewport.visible ? metadataViewport.volumes : []
                         delegate: Column {
+                            id: metadataRow
                             required property var modelData
                             width: parent.width
                             spacing: 2
@@ -789,6 +793,7 @@ required property var controller
                             }
                             SystemSlashText {
                                 objectName: "systemFilesystemMetadataHeading"
+                                halo: GraphicsInfo.api !== GraphicsInfo.Software
                                 width: parent.width
                                 plainValue: "FILESYSTEM METADATA // BTRFS " + String(parent.modelData.mount || "")
                                 color: parent.metadataInk
@@ -800,6 +805,7 @@ required property var controller
                                 spacing: 6
                                 SystemSlashText {
                                     objectName: "systemFilesystemMetadataValue"
+                                    halo: GraphicsInfo.api !== GraphicsInfo.Software
                                     width: parent.width - metadataPercentage.width - parent.spacing
                                     plainValue: parent.parent.available
                                         ? parent.parent.bytes(parent.parent.modelData.usedBytes) + " / "
@@ -817,19 +823,27 @@ required property var controller
                                     font.pixelSize: 10
                                 }
                             }
-                            WeatherDataMeter {
-                                objectName: "systemFilesystemMetadataBar"
-                                fillObjectName: "systemFilesystemMetadataFill"
-                                visible: parent.available
+                            // CPU++ has the same logical metadata meter in
+                            // its right CAP instrument. Keep the observed
+                            // mount/value text here; legacy AppControl has
+                            // no peer CAP meter, so retain its own visual.
+                            Loader {
                                 width: parent.width
-                                height: 12
-                                fraction: parent.fraction
-                                fillColor: parent.metadataInk
-                                borderColor: parent.metadataInk
-                                glowColor: parent.metadataInk
+                                height: active ? 12 : 0
+                                active: !systemMonitorBody.pinnedInstrument && metadataRow.available
+                                visible: active
+                                sourceComponent: WeatherDataMeter {
+                                    objectName: "systemFilesystemMetadataBar"
+                                    fillObjectName: "systemFilesystemMetadataFill"
+                                    fraction: metadataRow.fraction
+                                    fillColor: metadataRow.metadataInk
+                                    borderColor: metadataRow.metadataInk
+                                    glowColor: metadataRow.metadataInk
+                                }
                             }
                             SystemSlashText {
                                 objectName: "systemFilesystemUnallocated"
+                                halo: GraphicsInfo.api !== GraphicsInfo.Software
                                 width: parent.width
                                 plainValue: "DEVICE UNALLOCATED // " + parent.bytes(parent.modelData.unallocatedBytes)
                                 color: Colors.white

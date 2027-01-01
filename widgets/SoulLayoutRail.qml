@@ -18,7 +18,8 @@ Item {
     readonly property bool hasPanes:draft.visiblePanes(railId).length>0
     readonly property bool hasSpecial:railId==="right-outer"&&!horizontal
     readonly property bool hasSnap:railId==="upper-2"&&horizontal
-    readonly property real reservedStart:hasSnap?Math.min(draft.snapRail.history+draft.snapRail.bank+draft.snapRail.dropdown+draft.snapRail.aa+Math.max(165,draft.snapRail.stabilizer)+120,(hasPanes||toolIds.length)?width*.55:width):0
+    function snapReservation(populated){return hasSnap?Math.min(draft.snapRail.history+draft.snapRail.bank+draft.snapRail.dropdown+draft.snapRail.aa+Math.max(165,draft.snapRail.stabilizer)+120,populated?width*.55:width):0;}
+    readonly property real reservedStart:snapReservation(hasPanes||toolIds.length>0)
     readonly property real availableRailWidth:Math.max(0,width-reservedStart)
     readonly property var geometry:Geometry.railGeometry(horizontal,availableRailWidth,height,toolIds,draft.visiblePanes(railId),hasSpecial,id=>draft.tool(id))
     readonly property real desiredToolLength:geometry.desired
@@ -28,7 +29,10 @@ Item {
     readonly property real specialLength:geometry.specialLength
     readonly property real paneStart:geometry.paneStart
     function proposed(kind,id,point){
-        if(hasSnap&&point.x<reservedStart)return null;
+        // The first incoming item changes the snap rail's reservation.
+        // Plan the post-drop geometry, not its currently all-snap footprint.
+        const prospectiveStart=snapReservation(true);
+        if(hasSnap&&point.x<prospectiveStart)return null;
         const anchor=kind==="pane"?draft.paneSlotId(id):id;
         const paneIds=draft.paneSlots(railId).filter(v=>kind!=="pane"||v!==anchor);
         const tools=toolIds.filter(v=>kind!=="tool"||v!==id);
@@ -47,7 +51,7 @@ Item {
             }
             if(stackTarget===null)paneIds.splice(index,0,anchor);
         }else{
-            const axis=horizontal?point.x-reservedStart+viewport.contentX:point.y+viewport.contentY;
+            const axis=horizontal?point.x-prospectiveStart+viewport.contentX:point.y+viewport.contentY;
             let pos=toolbar.inset;
             index=tools.length;
             for(let i=0;i<tools.length;i++){
@@ -58,9 +62,9 @@ Item {
             tools.splice(index,0,id);
         }
         const panes=paneIds.filter(v=>draft.slotVisible(v));
-        const g=Geometry.railGeometry(horizontal,availableRailWidth,height,tools,panes,hasSpecial,v=>draft.tool(v));
+        const g=Geometry.railGeometry(horizontal,Math.max(0,width-prospectiveStart),height,tools,panes,hasSpecial,v=>draft.tool(v));
         if(kind==="pane"){
-            const start=horizontal?reservedStart+g.toolLength+g.separation:g.paneStart;
+            const start=horizontal?prospectiveStart+g.toolLength+g.separation:g.paneStart;
             const q=Geometry.paneGeometry(panes,Math.max(0,(horizontal?width:height)-start),v=>draft.fixedPaneExtent(v),v=>draft.weight(v));
             const i=panes.indexOf(stackTarget??anchor),length=q.sizes[i];
             if(!Number.isFinite(length)||length<12)return null;
@@ -75,7 +79,7 @@ Item {
         if(available<16||g.toolLength<axisSize+2*inset)return null;
         const extent=g.contentExtent;
         const scroll=Math.max(0,Math.min(extent-(g.toolLength-2*inset),horizontal?viewport.contentX:viewport.contentY));
-        return {kind:kind,id:id,railId:railId,index:index,x:horizontal?reservedStart+inset+offset-scroll:inset,y:horizontal?inset:inset+offset-scroll,width:horizontal?axisSize:available,height:horizontal?available:axisSize};
+        return {kind:kind,id:id,railId:railId,index:index,x:horizontal?prospectiveStart+inset+offset-scroll:inset,y:horizontal?inset:inset+offset-scroll,width:horizontal?axisSize:available,height:horizontal?available:axisSize};
     }
     clip:true
     readonly property var backdropCutouts:stack.visible?stack.backdropCutouts.map(hole=>({x:hole.x+stack.x,y:hole.y+stack.y,width:hole.width,height:hole.height,ellipse:hole.ellipse})):[]

@@ -57,10 +57,11 @@ ShellRoot{
    if(h.step===101){if(!h.require(!work.editorOpen&&!work.placingKind,"ordinary click closes Settings without relocation"))return;d.setRailVisible("upper-2",true);h.step=2;return;}
    if(h.step===2){
       if(!h.require(h.click(m(3,2))&&d.paneMode(3)===2,"mode selected before move"))return;
-      const g=h.get("soulPanePlacementGrip_3"),target=h.get("soulRail_upper-2"),p=target.mapToItem(g,target.width*.7,target.height/2);
+      const g=h.get("soulPanePlacementGrip_3"),target=h.get("soulRail_upper-2"),p=target.mapToItem(g,target.width*.85,target.height/2);
       h.snapshot=JSON.stringify(d.panePlacements);h.zoomPoint=p;
       pointer.mousePress(g,g.width/2,g.height/2,Qt.LeftButton,Qt.NoModifier,0);
-      pointer.mouseMove(g,p.x,p.y,0,Qt.LeftButton,Qt.NoModifier);
+      pointer.mouseMove(g,g.width/2+8,g.height/2,10,Qt.LeftButton,Qt.NoModifier);
+      pointer.mouseMove(g,p.x,p.y,20,Qt.LeftButton,Qt.NoModifier);
       h.step++;return;
    }
    if(h.step===3){

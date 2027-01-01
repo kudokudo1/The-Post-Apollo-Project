@@ -36,8 +36,13 @@ with tempfile.TemporaryDirectory() as d:
     def state():return json.loads(window.state())
     view=find("soulWorkspaceViewport")
     assert view.hasActiveFocus(),"auto-open work area did not focus"
+    thickness=find("soulStrokeFader_thickness");opacity=find("soulStrokeFader_opacity")
+    assert thickness.property("maximumValue")==200 and thickness.property("currentValue")==10,(state(),thickness.property("maximumValue"),thickness.property("currentValue"))
+    assert opacity.property("maximumValue")==100 and opacity.property("currentValue")==100
+    assert thickness.property("verticalTrackPaint") is None and opacity.property("verticalTrackPaint") is not None
     for key,tool in [(Qt.Key_P,"1:1"),(Qt.Key_B,"1:2"),(Qt.Key_B,"1:5"),(Qt.Key_E,"1:3"),(Qt.Key_G,"2:3"),(Qt.Key_V,"2:2"),(Qt.Key_T,"3:2"),(Qt.Key_U,"3:1"),(Qt.Key_U,"3:4"),(Qt.Key_W,"2:1"),(Qt.Key_M,"2:0"),(Qt.Key_H,"3:6")]:
         QTest.keyClick(window,key);QTest.qWait(25);assert state()["tool"]==tool,(key,state())
+        if tool=="1:1":assert thickness.property("maximumValue")==1000 and thickness.property("currentValue")==10
     # Clicking an actual idle fader must not make ordinary shortcuts inert.
     from PySide6.QtCore import QPointF
     fader=find("soulStrokeFader_thickness")
@@ -79,4 +84,19 @@ with tempfile.TemporaryDirectory() as d:
     text=find("eyedropperText");text.forceActiveFocus()
     for key in [Qt.Key_P,Qt.Key_B,Qt.Key_I,Qt.Key_H,Qt.Key_W]:QTest.keyClick(window,key)
     assert text.property("text")=="pbihw" and state()["tool"]=="1:1"
+    # Independent actual pointer drag into the first pane slot of snap rail.
+    window.prepareRail();QTest.qWait(100)
+    grip=find("soulPanePlacementGrip_3");rail=find("soulRail_upper-2")
+    start=grip.mapToScene(QPointF(grip.width()/2,grip.height()/2)).toPoint()
+    end=rail.mapToScene(QPointF(rail.width()*.85,rail.height()/2)).toPoint()
+    QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,start)
+    QTest.mouseMove(window,start+type(start)(8,0),35);QTest.mouseMove(window,end,80)
+    QTest.qWait(80)
+    held=json.loads(window.placementState())
+    assert held["kind"]=="pane" and held["preview"]["railId"]=="upper-2" and held["rail"]!="upper-2",held
+    QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,end);QTest.qWait(120)
+    after=json.loads(window.placementState());assert after["rail"]=="upper-2" and not after["kind"],after
+    pane=find("soulNumberedPane_3")
+    assert abs(pane.width()-held["preview"]["width"])<1,(pane.width(),held)
+    print("SOUL_FIRST_RAIL_PLACEMENT_NATIVE_PASS actual held preview and exact committed width")
     print("SOUL_SHORTCUT_FOCUS_NATIVE_PASS opening focus, actual tool defaults/cycles, idle fader, header, overlay recovery, text")

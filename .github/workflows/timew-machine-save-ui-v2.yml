@@ -6,6 +6,8 @@ on:
       - "widgets/TimeW.qml"
       - "services/time/MachineSaveBridgeV2.py"
       - "services/time/MachineCaptureSaveV2.py"
+      - "services/time/MachineKittyCheckpointBridge.py"
+      - "tests/timew/test_machine_kitty_checkpoint_bridge.py"
       - "tests/timew/test_machine_save_bridge_v2.py"
       - "tests/timew/test_machine_stored_geometry_verify.py"
       - "tests/timew/test_machine_save_bridge_isolated_cli.py"
@@ -35,6 +37,8 @@ jobs:
         run: python3 -B -I tests/timew/test_machine_stored_geometry_verify.py
       - name: Verify inspected window-key binding and stale geometry refusal
         run: python3 -B -I tests/timew/test_machine_save_bridge_v2.py
+      - name: Verify exact optional Pretty Kitty Mark and Restore owner receipts
+        run: python3 -B -I tests/timew/test_machine_kitty_checkpoint_bridge.py
       - name: Preserve previous v1/v2 capture, selection and storage tests
         run: |
           python3 -B -I tests/timew/test_machine_capture_selection_v2.py

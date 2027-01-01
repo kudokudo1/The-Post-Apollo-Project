@@ -27,6 +27,7 @@ from MachineOrdinaryGeometry import restore_floating, read_saved, same_session_g
 from MachineSameSessionWindowIdentity import session_fingerprint, IdentityError
 from MachineOrdinaryTiledGeometry import restore_two_tiles
 from MachineOrdinarySplitGeometry import restore_split_tree
+from MachineKittyCheckpointBridge import select_checkpoint
 
 MAX_APPS = 40
 MAX_LAUNCHES = 12
@@ -93,6 +94,7 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
                        split_adapter=restore_split_tree,
                        same_session_group_adapter=same_session_group,
                        identity_probe=session_fingerprint,
+                       kitty_select_adapter=None,
                        sleep=time.sleep):
     saved = load_adapter(checkpoint_id)
     if (not isinstance(saved, dict) or saved.get("status") != "loaded"
@@ -117,6 +119,9 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
                            "reason": "A PREVIOUS MOVE NEEDS RECOVERY REVIEW"}],
                 "no_automatic_retry": True}
 
+    # Queue the exact user-requested mark before any managed launch. No active
+    # terminal is restarted or closed; missing marks are not substituted.
+    kitty = kitty_select_adapter(checkpoint_id) if kitty_select_adapter else None
     counts = {"moved": 0, "opened": 0, "in_place": 0,
               "pending": 0, "skipped": 0}
     geometry_counts = {"verified":0,"unavailable":0}
@@ -324,6 +329,7 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
     status = "complete" if (counts["skipped"] == 0 and counts["pending"] == 0 and geometry_counts["unavailable"] == 0
               and not tiled_counts["uncertain"] and (geometry is None or not tiled_counts["unsupported"])) else "partial"
     return {"kind": RESULT_KIND, "checkpoint_id": checkpoint_id,
+            **({"kitty_checkpoint": kitty} if kitty is not None else {}),
             "status": status, "counts": counts, "items": items,
             "geometry_counts":geometry_counts,"tiled_geometry_counts":tiled_counts,
             "no_automatic_retry": True}
@@ -335,7 +341,7 @@ def main(argv=None):
         print(json.dumps({"status": "error", "reason": "INVALID RESTORE REQUEST"}))
         return 2
     try:
-        result = restore_checkpoint(args[1])
+        result = restore_checkpoint(args[1], kitty_select_adapter=select_checkpoint)
     except (RestoreError, ValueError, KeyError, TypeError, OSError,
             subprocess.SubprocessError):
         result = {"status": "error", "reason": "SAVED DESKTOP CANNOT BE RESTORED"}

@@ -3073,7 +3073,7 @@ PanelWindow {
     // The file window is independent of the shared tray/Shelf launch panel.
     CredenzaW {
         id: shelfWindow
-        Component.onCompleted: startupCoordinator.record("credenza")
+        Component.onCompleted: { CredenzaFilePicker.endpoint=shelfWindow; startupCoordinator.record("credenza"); }
         geometryStore: widgetGeometryStore
         shelfMediaDeck: sharedMediaDock.systemMonitorDeck
         onCredenzaDvdRequested: request => sharedMediaDock.setOutCredenzaDvd(request)

@@ -307,7 +307,8 @@ Item {
         const capture=captureInput(editor.selectionStart,editor.selectionEnd);
         if(!capture)return false;
         pickerCapture=capture;
-        draftField.attachmentIngress.openPicker();return true;
+        if(!draftField.attachmentIngress.openPicker()){pickerCapture=null;return false;}
+        return true;
     }
     function acceptFileSelection(capture,urls) {
         if(!capture||capture!==pickerCapture)return false;

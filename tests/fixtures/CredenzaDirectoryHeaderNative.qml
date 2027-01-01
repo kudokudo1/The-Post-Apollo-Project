@@ -28,19 +28,24 @@ ShellRoot {
             const header = harness.find(credenza.contentItem,"credenzaDirectoryHeader");
             if (!header || !header.visible || !header.width) return;
             if (!harness.require(header.text === "CREDENZA // " + credenza.activeDirectory, "actual title bound to active directory")) return;
+            const browser=harness.find(credenza.contentItem,"shelfOrdinaryFiles");
+            if(!browser||browser.scanning)return;
+            if (!harness.require(browser.unifiedBrowser&&credenza.filesView&&browser.currentPath===credenza.activeDirectory,"one active browser and heading"))return;
             if (harness.stage === 0) {
-                if (!harness.require(!credenza.filesView && credenza.activeDirectory === harness.home, "media initial home")) return;
+                if (!harness.require(credenza.activeDirectory === harness.home&&credenza.admittedMediaListing,"home pinned receipt")) return;
                 credenza.openOrdinaryDirectory(harness.home + "/Documents");
                 harness.stage = 1;
             } else if (harness.stage === 1 && credenza.activeDirectory === harness.home + "/Documents") {
-                if (!harness.require(credenza.filesView, "actual Files navigation")) return;
-                credenza.filesView = false; harness.stage = 2;
+                if (!harness.require(!credenza.admittedMediaListing&&browser.history.join("|")===[harness.home,harness.home+"/Documents"].join("|"),"ordinary folder and same navigation history")) return;
+                if(!harness.require(browser.selectViewMode(2)&&browser.currentPath===credenza.activeDirectory,"printed view retains directory"))return;
+                if(!harness.require(browser.go(browser.history[0],-1),"ordinary back to pinned source"))return;
+                harness.stage = 2;
             } else if (harness.stage === 2 && credenza.activeDirectory === harness.home) {
-                credenza.filesView = true; harness.stage = 3;
+                if(!harness.require(credenza.admittedMediaListing&&browser.viewMode===2&&browser.historyIndex===0,"pinned receipt, persistent view, same history"))return;
+                if(!harness.require(browser.go(browser.history[1],1),"forward to exact ordinary directory"))return;
+                harness.stage = 3;
             } else if (harness.stage === 3 && credenza.activeDirectory === harness.home + "/Documents") {
-                if (!harness.require(header.text.indexOf("/Documents") >= 0, "independent Files history restored")) return;
-                credenza.openOrdinaryDirectory(harness.home); harness.stage = 4;
-            } else if (harness.stage === 4 && credenza.activeDirectory === harness.home) {
+                if (!harness.require(header.text.indexOf("/Documents") >= 0&&!credenza.admittedMediaListing&&browser.viewMode===2,"ordinary history and view restored without mode switch")) return;
                 console.info("CREDENZA_HEADER_NATIVE_PASS"); Qt.quit();
             }
         }

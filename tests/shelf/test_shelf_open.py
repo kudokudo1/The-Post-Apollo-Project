@@ -23,7 +23,10 @@ class CredenzaOpen(unittest.TestCase):
         self.assertEqual(qml.count('target: "shelf"'), 1)
         self.assertIn('widgetId:"shelf"', qml)
         self.assertIn('widgetHeading: widgetName + " // " + root.activeDirectory', qml)
-        self.assertIn('(filesView ? ordinaryFiles : shelfFiles).currentDir', qml)
+        self.assertIn('activeDirectory: ordinaryFiles.currentDir', qml)
+        self.assertEqual(qml.count("FileService {"),1)
+        self.assertEqual(qml.count("CredenzaExplorerLayout {"),1)
+        self.assertIn("shelfUnifiedBrowse:true",qml)
         self.assertIn('exec credenza-open "$@"', (root / "scripts/shelf/shelf-open").read_text())
 
 

@@ -84,9 +84,9 @@ Window {
     }
     CredenzaExplorerLayout {
         id:explorer;objectName:"actualCredenzaGallery";anchors.fill:parent
-        filesView:true;fileProvider:provider;gridMode:[1,2].includes(prefs.fileMode)
-        galleryMode:prefs.fileMode===2
-        onViewModeSelected:mode=>prefs.choose("files",mode)
+        filesView:true;unifiedBrowser:true;fileProvider:provider;gridMode:[1,2].includes(prefs.activeUnifiedMode)
+        galleryMode:prefs.activeUnifiedMode===2
+        onViewModeSelected:mode=>prefs.choose("unified",mode)
     }
 }'''
     component.setData(qml.encode(),QUrl.fromLocalFile(str(repo/"tests/fixtures/CredenzaGalleryFixture.qml")))
@@ -103,19 +103,23 @@ Window {
         i=get(name);assert i,name
         p=i.mapToScene(QPointF(i.width()/2,i.height()/2)).toPoint();QTest.mouseClick(w,Qt.LeftButton,Qt.NoModifier,p);QTest.qWait(160)
     if sys.argv[1]=="read":
-        assert prefs.property("fileMode")==2 and prefs.property("mediaMode")==1,(prefs.property("fileMode"),prefs.property("mediaMode"))
+        assert prefs.property("unifiedMode")==2 and prefs.property("fileMode")==0 and prefs.property("mediaMode")==1
         assert layout.property("viewMode")==2
         assert get("shelfEntryCarrier_0").property("galleryPrintReady")
         print("CREDENZA_GALLERY_COLD_PASS")
     else:
-        assert prefs.property("fileMode")==0 and prefs.property("mediaMode")==1
+        assert prefs.property("unifiedMode")==-1 and prefs.property("fileMode")==0 and prefs.property("mediaMode")==1
+        assert layout.property("viewMode")==0
+        assert prefs.choose("files",1);QTest.qWait(100)
+        assert prefs.property("activeUnifiedMode")==1 and layout.property("viewMode")==1
+        assert prefs.choose("files",0);QTest.qWait(100)
         assert layout.property("viewMode")==0
         click("shelfFile_0")
         assert layout.property("selectedPath")=="/fixture/Alpha.mp3"
         click("shelfViewGrid")
         assert layout.property("viewMode")==1 and get("shelfEntryExternalName_0")
         click("shelfViewGallery")
-        assert layout.property("viewMode")==2 and prefs.property("fileMode")==2
+        assert layout.property("viewMode")==2 and prefs.property("unifiedMode")==2
         assert layout.property("selectedPath")=="/fixture/Alpha.mp3"
         carrier=get("shelfEntryCarrier_0");assert carrier.property("galleryPrintReady")
         assert not get("shelfEntryExternalName_0")

@@ -258,14 +258,14 @@ Rectangle {
                                         else groupRow.beginRename();
                                     }
                                 }
-                                ActionButton {
+                                CancelButton { keyboardActivationSignal: "leftClicked";
                                     id: cancelButton
                                     visible: groupRow.renaming
                                     width: visible ? 49 : 0
                                     height: parent.height
                                     label: "CANCEL"
                                     labelPixelSize: 8
-                                    accentColor: Colors.cyan
+
                                     onLeftClicked: groupRow.cancelRename()
                                 }
                             }

@@ -140,7 +140,7 @@ Item {
             available: panel.candidate("preview")!==null
             onLeftClicked: panel.confirm("preview")
         }
-        ActionButton {
+        CancelButton { keyboardActivationSignal: "leftClicked";
             width: parent.width
             height: 29
             label: "CANCEL / CLEAR PASSPHRASE"

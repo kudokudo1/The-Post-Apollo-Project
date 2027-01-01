@@ -469,13 +469,13 @@ Item {
                     available: !SwayScrollSettings.busy
                     onLeftClicked: SwayScrollSettings.confirmApply()
                 }
-                ActionButton {
+                CancelButton { keyboardActivationSignal: "leftClicked";
                     visible: SwayScrollSettings.confirmationRequired
                     width: parent.width
                     height: visible ? 32 : 0
                     label: "CANCEL"
                     labelPixelSize: 10
-                    accentColor: Colors.red
+
                     redDismissPress: true
                     onLeftClicked: SwayScrollSettings.cancelApply()
                 }

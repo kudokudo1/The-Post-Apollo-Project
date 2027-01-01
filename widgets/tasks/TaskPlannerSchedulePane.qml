@@ -286,7 +286,7 @@ Item {
                 available: schedule.writable && schedule.selectedProposal.ok
                 onLeftClicked: schedule.saveDate()
             }
-            ActionButton {
+            CancelButton { keyboardActivationSignal: "leftClicked";
                 width: (parent.width - 10) / 3
                 height: 26
                 label: "CANCEL"

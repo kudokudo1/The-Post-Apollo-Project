@@ -23,12 +23,12 @@ Column {
             selected: control.armed
             onTriggered: StorageReclaim.press(control.volume)
         }
-        ActionButton {
+        CancelButton {
             objectName: "filesystemReclaimCancel"
             visible: control.armed
             width: 70; height: 26
             label: "CANCEL"
-            accentColor: Colors.red
+
             redDismissPress: true
             onTriggered: StorageReclaim.disarm()
         }

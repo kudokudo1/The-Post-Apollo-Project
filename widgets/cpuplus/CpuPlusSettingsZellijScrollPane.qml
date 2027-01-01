@@ -264,13 +264,13 @@ Item {
                     available: !ZellijScrollSettings.busy
                     onLeftClicked: ZellijScrollSettings.confirm()
                 }
-                ActionButton {
+                CancelButton { keyboardActivationSignal: "leftClicked";
                     visible: ZellijScrollSettings.confirmRequired
                     width: parent.width
                     height: visible ? 32 : 0
                     label: "CANCEL"
                     labelPixelSize: 10
-                    accentColor: Colors.red
+
                     redDismissPress: true
                     onLeftClicked: ZellijScrollSettings.cancel()
                 }

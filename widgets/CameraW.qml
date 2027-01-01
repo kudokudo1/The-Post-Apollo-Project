@@ -2849,12 +2849,12 @@ PanelWindow {
                                     available: !camera.busy
                                     onLeftClicked: camera.confirmZoomInstall()
                                 }
-                                ActionButton {
+                                CancelButton { keyboardActivationSignal: "leftClicked";
                                     width: (parent.width - parent.spacing) * 0.38
                                     height: 40
                                     label: "CANCEL"
                                     labelPixelSize: 11
-                                    accentColor: Colors.cyan
+
                                     available: !camera.busy
                                     onLeftClicked: camera.zoomInstallChoice = ""
                                 }
@@ -3516,12 +3516,12 @@ PanelWindow {
                             height: 34
                             visible: camera.selectedTrashPreview !== null
                             spacing: 8
-                            ActionButton {
+                            CancelButton { keyboardActivationSignal: "leftClicked";
                                 width: (parent.width - parent.spacing) / 2
                                 height: 33
                                 label: "CANCEL"
                                 labelPixelSize: 11
-                                accentColor: Colors.cyan
+
                                 onLeftClicked: camera.selectedTrashPreview = null
                             }
                             // U5 // One scoped, recoverable Camera Gallery

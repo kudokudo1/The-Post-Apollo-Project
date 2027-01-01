@@ -116,7 +116,7 @@ Column {
             MemoryOperation.request("add", control.stagedGiB);
         }
     }
-    ActionButton {
+    CancelButton { keyboardActivationSignal: "leftClicked";
         visible: control.armed
         width: parent.width
         height: 30
@@ -156,7 +156,7 @@ Column {
             MemoryOperation.request("persist", 0);
         }
     }
-    ActionButton {
+    CancelButton { keyboardActivationSignal: "leftClicked";
         visible: control.persistArmed
         width: parent.width
         height: 30
@@ -188,7 +188,7 @@ Column {
             MemoryOperation.request("expand", control.stagedGiB);
         }
     }
-    ActionButton {
+    CancelButton { keyboardActivationSignal: "leftClicked";
         visible: control.expandArmed
         width: parent.width
         height: 30

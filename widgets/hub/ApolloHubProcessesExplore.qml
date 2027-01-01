@@ -380,7 +380,7 @@ Item {
                 width: parent.width
                 height: 30
                 spacing: 5
-                ActionButton {
+                CancelButton { keyboardActivationSignal: "leftClicked";
                     width: Math.max(1,(parent.width-parent.spacing)/2)
                     height: parent.height
                     label: "CANCEL"

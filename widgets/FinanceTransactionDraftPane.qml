@@ -453,12 +453,12 @@ Item {
                         draft.reviewed = true;
                 }
             }
-            ActionButton {
+            CancelButton { keyboardActivationSignal: "leftClicked"; objectName:"financeTransactionCancel";
                 // Keep its label and sampled shadow aligned when content/state changes.
                 trackLabelGlowLocally: true
                 width: (parent.width - 7) / 2
                 height: 30
-                accentColor: Colors.orange
+
                 label: "CANCEL"
                 available: !draft.savePending
                 onLeftClicked: draft.clear()

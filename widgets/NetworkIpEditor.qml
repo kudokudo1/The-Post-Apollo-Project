@@ -190,7 +190,7 @@ Column {
         StarCheckModeButton{objectName:"networkIp"+ip.family+"NeverDefault";width:parent.width;height:28;bordered:true;selected:ip.workNeverDefault;labelText:"Use this connection only for resources on this network";labelFontSize:9;interactive:ip.routeOptionsEditable;onTriggered:ip.workNeverDefault=!ip.workNeverDefault}
         NetworkHashText{width:parent.width;text:"SAVE ROUTES TO PROFILE DRAFT // SAVE PROFILE TO APPLY";font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
         Row{width:parent.width;height:30;spacing:4
-            ActionButton{objectName:"networkIp"+ip.family+"CancelRoutes";width:Math.max(80,parent.width-36);height:30;label:"CANCEL";accentColor:Colors.red;redDismissPress:true;onTriggered:ip.cancelRoutes()}
+            CancelButton{objectName:"networkIp"+ip.family+"CancelRoutes";width:Math.max(80,parent.width-36);height:30;label:"CANCEL";redDismissPress:true;onTriggered:ip.cancelRoutes()}
             SaveButton{objectName:"networkIp"+ip.family+"SaveRoutes";width:32;height:30;available:ip.routeDraftValid;Accessible.name:"Save routes to profile draft";onSaveRequested:ip.saveRoutes()}
         }
     }

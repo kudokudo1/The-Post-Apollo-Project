@@ -3250,12 +3250,12 @@ Rectangle {
                                 onTriggered: phonePane.requestCallAction(
                                     "dial", phonePane.callsPendingDial)
                             }
-                            ActionButton {
+                            CancelButton {
                                 width: 110
                                 height: 34
                                 label: "CANCEL"
                                 labelPixelSize: 10
-                                accentColor: Colors.red
+
                                 redDismissPress: true
                                 onTriggered: {
                                     phonePane.callsConfirmDial = false;

@@ -316,7 +316,7 @@ Item {
                     }
                     NetworkHashText{width:Math.max(0,parent.width-108);height:parent.height;verticalAlignment:Text.AlignVCenter;visible:gearBurn.burnState!=="idle"||pane.selected?.active===true;text:pane.selected?.active?"DISCONNECT BEFORE FORGETTING":gearBurn.burnNotice;color:Colors.red;font.pixelSize:9;wrapMode:Text.Wrap}
                 }
-                ActionButton{objectName:"networkProfileDeleteCancel";visible:pane.confirmDelete;width:parent.width;height:28;label:"CANCEL";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onTriggered:pane.clearDelete()}
+                CancelButton{objectName:"networkProfileDeleteCancel";visible:pane.confirmDelete;width:parent.width;height:28;label:"CANCEL";hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onTriggered:pane.clearDelete()}
 
             }
         }

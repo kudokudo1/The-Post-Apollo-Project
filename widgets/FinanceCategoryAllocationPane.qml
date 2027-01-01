@@ -185,13 +185,13 @@ Item {
                     && !allocation.writePending && !allocation.writeUncertain
                 onLeftClicked: allocation.calculate()
             }
-            ActionButton {
+            CancelButton { keyboardActivationSignal: "leftClicked";
                 trackLabelGlowLocally: true
                 width: (parent.width - 7) / 2
                 height: 30
                 label: "CANCEL"
                 labelPixelSize: 10
-                accentColor: Colors.orange
+
                 available: !allocation.writePending
                 onLeftClicked: allocation.clear()
             }

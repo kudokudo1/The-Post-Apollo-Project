@@ -102,7 +102,7 @@ Column {
         StarCheckModeButton{objectName:"networkWireGuardShowPsk";width:parent.width;height:28;labelText:"Show Preshared Key";selected:root.showPsk;interactive:psk.enabled;onTriggered:root.showPsk=!root.showPsk}
         Row{width:parent.width;height:28;spacing:3
             ActionButton{objectName:"networkWireGuardPeerApply";width:(parent.width-3)/2;height:28;label:"APPLY PEER";available:root.peerValid&&root.admitted;onTriggered:root.applyPeer()}
-            ActionButton{objectName:"networkWireGuardPeerCancel";width:(parent.width-3)/2;height:28;label:"CANCEL";onTriggered:root.closePeer()}
+            CancelButton{objectName:"networkWireGuardPeerCancel";width:(parent.width-3)/2;height:28;label:"CANCEL";onTriggered:root.closePeer()}
         }
     }
     NetworkHashText{width:parent.width;text:"Replacement requires all required stored keys together; unread keys and external custody are never overwritten.";font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}

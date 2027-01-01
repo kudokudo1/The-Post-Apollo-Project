@@ -1070,12 +1070,12 @@ Item {
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
             }
-            ActionButton {
+            CancelButton { keyboardActivationSignal: "leftClicked";
                 width: parent.width
                 height: 27
                 label: "CANCEL MANUAL CORRECTION"
                 labelPixelSize: 9
-                accentColor: Colors.cyan
+
                 onLeftClicked: providerPane.clearSelectedEntry()
             }
         }

@@ -38,7 +38,7 @@ Item {
         }
         Row{
             width:parent.width;height:26;spacing:4
-            ActionButton{objectName:"networkWifiPasswordCancel";width:pane.entryAvailable?(parent.width-4)/2:parent.width;height:parent.height;label:"CANCEL";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onTriggered:pane.cancel()}
+            CancelButton{objectName:"networkWifiPasswordCancel";width:pane.entryAvailable?(parent.width-4)/2:parent.width;height:parent.height;label:"CANCEL";hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onTriggered:pane.cancel()}
             NetworkSettingsModeButton{objectName:"networkWifiPasswordJoin";visible:pane.entryAvailable;width:(parent.width-4)/2;height:parent.height;textOnly:true;bordered:true;labelText:"CONNECT";interactive:pane.ready;opacity:interactive?1:.45;onTriggered:pane.submit()}
         }
     }

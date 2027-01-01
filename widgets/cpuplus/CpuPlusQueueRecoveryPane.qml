@@ -351,7 +351,7 @@ Column {
                 keyboardActivationSignal: "leftClicked"
                 onLeftClicked: root.confirmAcknowledgment()
             }
-            ActionButton {
+            CancelButton {
                 width: Math.max(0,(parent.width-parent.spacing)/2)
                 height: 28
                 objectName: "cpuplusRecoveryAckCancel"
@@ -407,7 +407,7 @@ Column {
                     keyboardActivationSignal: "leftClicked"
                     onLeftClicked: root.confirmDismissal()
                 }
-                ActionButton {
+                CancelButton {
                     objectName: "cpuplusRecoveryDismissCancel"
                     width: Math.max(0,(parent.width-parent.spacing)/2)
                     height: 28
@@ -480,7 +480,7 @@ Column {
                     keyboardActivationSignal: "leftClicked"
                     onLeftClicked: root.confirmRetention()
                 }
-                ActionButton {
+                CancelButton {
                     objectName: "cpuplusRecoveryRetainCancel"
                     width: Math.max(0,(parent.width-parent.spacing)/2)
                     height: 28

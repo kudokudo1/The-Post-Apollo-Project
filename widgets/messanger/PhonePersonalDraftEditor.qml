@@ -209,12 +209,12 @@ Rectangle {
                 interactive: editor.canStage
                 onTriggered: editor.discardDraft()
             }
-            ActionButton {
+            CancelButton {
                 width: Math.max(0, (draftReviewActions.width - 14) / 3)
                 height: 31
                 label: "CANCEL"
                 labelPixelSize: 10
-                accentColor: Colors.orange
+
                 interactive: editor.canStage
                 onTriggered: {
                     editor.discardDraft();

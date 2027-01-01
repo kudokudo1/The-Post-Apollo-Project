@@ -102,7 +102,7 @@ FocusScope {
             available: editor.activeEdit && !editor.saving && (editor.store?.ready ?? false)
             onTriggered: editor.submit()
         }
-        ActionButton {
+        CancelButton {
             x: parent.width - width - 5; y: 31; width: Math.round(parent.width*.44); height: 22
             label: "CANCEL"; labelPixelSize: 8; contentPadding: 1
             available: !editor.saving

@@ -269,13 +269,13 @@ Item {
                     available: !ScrollModeSettings.busy
                     onLeftClicked: ScrollModeSettings.confirm()
                 }
-                ActionButton {
+                CancelButton { keyboardActivationSignal: "leftClicked";
                     visible: ScrollModeSettings.pendingAction !== ""
                     width: parent.width
                     height: visible ? 32 : 0
                     label: "CANCEL"
                     labelPixelSize: 10
-                    accentColor: Colors.red
+
                     redDismissPress: true
                     onLeftClicked: ScrollModeSettings.cancel()
                 }

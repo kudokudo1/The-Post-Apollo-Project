@@ -398,6 +398,7 @@ Item {
                 anchors.fill:parent;visible:true
                 doc:root.artboardDraft;drawingTools:root.draft;printArchive:root.canvasArchive;toolShortcutHandler:root.routeToolShortcut
                 penTestActive:root.penOpen&&root.draft.penProfile.testMode
+                penDiagnosticsActive:root.penOpen
                 middleGestureAllowed:!root.editorOpen&&!root.artboardOpen&&!root.helpOpen&&!root.penOpen&&!root.viewOpen&&!root.selectionOpen&&!root.perspectiveOpen&&!root.layerOpen&&!root.chromeMenuOpen&&!root.placingKind
             }
             SoulPenTestOverlay{id:penTest;anchors.fill:canvasViewport;z:12;visible:root.penOpen&&testing;viewport:canvasViewport;profile:root.draft.penProfile}

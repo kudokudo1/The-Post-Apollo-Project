@@ -21,6 +21,9 @@ QtObject {
     property string middleAction:"none"
     property bool testMode:false
     property var observation:null
+    // Current admitted input path, not a guessed device identity or pressure.
+    property string lastInputKind:""
+    function noteCompatibility(){lastInputKind="compatibility";}
     property var devices:[]
     property string selectedDeviceId:""
     // Legacy right/middle settings remain fallback defaults only. Physical
@@ -76,7 +79,7 @@ QtObject {
     function ratio(p){if(!Number.isFinite(p))return 1;return Math.max(0,Math.min(1,Math.pow(Math.max(0,Math.min(1,p)),curve/100)*sensitivity/100));}
     function observe(point){
         const d=point?.device;if(!d||d.type!==PointerDevice.Stylus&&d.type!==PointerDevice.Airbrush)return false;
-        recordDevice(d);
+        recordDevice(d);lastInputKind="tablet";
         const caps=d.capabilities,hasPressure=!!(caps&PointerDevice.Pressure),hasRotation=!!(caps&PointerDevice.Rotation);
         observation={name:d.name||"Tablet",pressure:hasPressure&&Number.isFinite(point.pressure)?point.pressure:null,
             rotation:hasRotation&&Number.isFinite(point.rotation)?point.rotation:null,tilt:!!(caps&(PointerDevice.XTilt|PointerDevice.YTilt)),buttons:d.buttonCount,pressedButtons:point.pressedButtons};

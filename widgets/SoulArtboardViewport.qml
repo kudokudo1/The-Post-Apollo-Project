@@ -48,6 +48,7 @@ Flickable{
     function cancelPrintCapture(){if(sampleBinding?.action==="print-coverage"){sampleBinding=null;sampler.retire();}if(doc.pendingPrintStack)return doc.cancelPrintStack(doc.pendingPrintStack.serial);return doc.cancelPrintStroke();}
     Timer{interval:600;repeat:true;running:view.visible&&view.doc.timelapseState()==="recording"&&!!(view.doc.pendingStroke||view.doc.pendingGradient)&&!view.doc.pendingRaster;onTriggered:view.doc.recordTimelapsePreview()}
     property bool penTestActive:false
+    property bool penDiagnosticsActive:false
     enabled:!penTestActive
     readonly property var penProfile:drawingTools?.penProfile??null
     function penAction(point,button){if(penTestActive||!penProfile||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient)return false;penProfile.recordDevice(point?.device,button);const action=penProfile.actionFor(point?.device,button);switch(action){case "undo":return undoEdit();case "redo":return redoEdit();case "swap":drawingTools.colorDraft.swapSlots();return true;case "hand":if(!handActive)drawingTools.togglePaneButton(3,6);return true;case "pencil":if(drawingTool!=="pencil")drawingTools.togglePaneButton(1,1);return true;}return false;}
@@ -1132,6 +1133,7 @@ Flickable{
                             acceptedButtons:Qt.LeftButton;preventStealing:true
                             cursorShape:Qt.CrossCursor
                             property bool drawing:false
+                            property bool fallbackDrawing:false
                             property bool sizing:false
                             property string sizeTool:""
                             property real sizeOriginX:0
@@ -1141,20 +1143,27 @@ Flickable{
                                 const p=mapToItem(view,mouse.x,mouse.y),maximum=sizeTool==="pixel"?3:200;
                                 view.drawingTools.setStroke(sizeTool,"thickness",Math.max(1,Math.min(maximum,sizeOrigin+Math.round(p.x-sizeOriginX))));
                             }
+                            function retireFallback(){
+                                if(!fallbackDrawing||!drawing)return false;
+                                drawing=false;fallbackDrawing=false;view.doc.cancelStroke();return true;
+                            }
                             onPressed:mouse=>{
-                                // Swallow the native stylus mouse companion without beginning a second mark.
-                                // Non-tablet synthesized input retains its existing path.
+                                // Native tablet owns an admitted contact. If Qt delivers only
+                                // a compatibility mouse stream, however, ordinary ink must
+                                // remain usable (without inventing pressure or device data).
                                 if(view.tabletInkContact||tabletInk.pressed){mouse.accepted=true;return;}
-                                if(mouse.source===Qt.MouseEventSynthesizedByQt){mouse.accepted=false;return;}
+                                const compatibility=mouse.source!==Qt.MouseEventNotSynthesized;
                                 if((mouse.modifiers&(Qt.ControlModifier|Qt.AltModifier))===(Qt.ControlModifier|Qt.AltModifier)){
                                     view.cancelFlick();view.forceActiveFocus();sizing=true;view.brushSizingActive=true;sizeTool=view.drawingTools.activeStrokeKey;sizeOrigin=view.drawingTools.activeStroke.thickness;
                                     sizeOriginX=mapToItem(view,mouse.x,mouse.y).x;return;
                                 }
                                 drawing=view.startInk(boardHost,Qt.point(mouse.x,mouse.y),null,(mouse.modifiers&Qt.ShiftModifier)!==0);
+                                fallbackDrawing=drawing&&compatibility;
+                                if(fallbackDrawing)view.penProfile?.noteCompatibility();
                             }
                             onPositionChanged:mouse=>{if(pressed&&sizing)resizeAt(mouse);else if(pressed&&drawing)view.addInk(boardHost,Qt.point(mouse.x,mouse.y));}
-                            onReleased:mouse=>{if(sizing){resizeAt(mouse);sizing=false;view.brushSizingActive=false;}else if(drawing){view.addInk(boardHost,Qt.point(mouse.x,mouse.y));view.doc.commitStroke();}drawing=false;}
-                            onCanceled:{if(sizing){view.drawingTools.setStroke(sizeTool,"thickness",sizeOrigin);sizing=false;view.brushSizingActive=false;}if(drawing)view.doc.cancelStroke();drawing=false;}
+                            onReleased:mouse=>{if(sizing){resizeAt(mouse);sizing=false;view.brushSizingActive=false;}else if(drawing){view.addInk(boardHost,Qt.point(mouse.x,mouse.y));view.doc.commitStroke();}drawing=false;fallbackDrawing=false;}
+                            onCanceled:{if(sizing){view.drawingTools.setStroke(sizeTool,"thickness",sizeOrigin);sizing=false;view.brushSizingActive=false;}if(drawing)view.doc.cancelStroke();drawing=false;fallbackDrawing=false;}
                         }
                         TapHandler{
                             id:tabletInk;objectName:"soulBrushDrag_"+boardHost.modelData
@@ -1173,8 +1182,16 @@ Flickable{
                                 const next=[point.position.x,point.position.y,point.pressure];
                                 if(lastSample&&lastSample.every((v,i)=>v===next[i]))return;
                                 lastSample=next;
-                                if(!attempted){view.tabletInkOwner=tabletInk;attempted=true;deferred=!!view.doc.pendingRaster||view.doc.tabletStrokePreviews.length>0;drawing=view.startInk(boardHost,point.position,point,(point.modifiers&Qt.ShiftModifier)!==0,deferred);}
-                                else if(drawing)view.addInk(boardHost,point.position,point,deferred);
+                                if(!attempted){
+                                    // A platform can deliver its mouse companion first.
+                                    // Only its uncommitted compatibility mark is retired;
+                                    // the exact native contact claims the stroke once.
+                                    mouseInk.retireFallback();
+                                    view.tabletInkOwner=tabletInk;attempted=true;
+                                    view.penProfile?.observe(point);
+                                    deferred=!!view.doc.pendingRaster||view.doc.tabletStrokePreviews.length>0;
+                                    drawing=view.startInk(boardHost,point.position,point,(point.modifiers&Qt.ShiftModifier)!==0,deferred);
+                                }else if(drawing){if(view.penDiagnosticsActive)view.penProfile?.observe(point);view.addInk(boardHost,point.position,point,deferred);}
                             }
                             function finish(cancelled){if(view.tabletInkOwner===tabletInk)view.tabletInkOwner=null;attempted=false;lastSample=null;if(!drawing)return;drawing=false;if(deferred)view.doc.finishDeferredStroke(cancelled);else if(cancelled)view.doc.cancelStroke();else view.doc.commitStroke();deferred=false;}
                             onPointChanged:sample()

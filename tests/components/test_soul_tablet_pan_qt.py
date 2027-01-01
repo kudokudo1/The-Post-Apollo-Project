@@ -32,6 +32,10 @@ Window {
   id:view;objectName:"testView";anchors.fill:parent
   contentWidth:1200;contentHeight:900;contentX:200;contentY:150
   property real viewRotation:0
+  property bool viewMirrorX:false
+  property bool viewMirrorY:false
+  property var penProfile:null
+  property bool penDiagnosticsActive:false
   property bool blendActive:false
   property bool brushActive:true
   property bool rightEyeHeld:false

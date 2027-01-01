@@ -20,8 +20,9 @@ assert.match(inventory,/receiptFactory.createObject\(inventory,\{\s*serial:"save
 assert.match(workspace,/model: saveCards.activeCards/);
 assert.match(read("widgets/ApolloMixerW.qml"),/mixer\.saveCardRequested\(Qt\.rect/);
 assert.match(read("shell.qml"),/apolloSongGear\.summonSaveCard\(mixer\.screen/);
+assert.match(read("components/SaveButton.qml"),/SaveActionContent\s*\{/);
 assert.match(read("components/SaveButton.qml"),/onLeftClicked: saveRequested\(\)/);
-for(const name of ["components/SaveCardHardware.qml","components/SaveButton.qml"])
+for(const name of ["components/SaveCardHardware.qml","components/SaveActionContent.qml"])
     assert.match(read(name),/assets\/icons\/save-card\.svg/);
 assert.match(read("components/SaveCardHardware.qml"),/GohuText\s*\{\s*objectName: "saveCardAssignedLabel"/);
 assert.doesNotMatch(read("components/SaveCardHardware.qml"),/font\.family:\s*"monospace"/);

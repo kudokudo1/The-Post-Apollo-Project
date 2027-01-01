@@ -22,7 +22,7 @@ Item{
         id:readback;objectName:"soulPane6FillReadback";anchors.right:arrows.left;anchors.rightMargin:1
         width:Math.min(24,parent.width*.32);height:root.inline?root.height:14;text:root.available?root.shown+"%":"—"
         font.pixelSize:8;color:Colors.white;verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignHCenter
-        WheelHandler{target:null;blocking:true;enabled:root.available;onWheel:event=>{const d=event.angleDelta.y||event.pixelDelta.y;if(d)root.valueRequested(Math.max(0,Math.min(100,root.value+(d>0?1:-1))));event.accepted=true;}}
+        WheelHandler{target:null;blocking:true;enabled:root.available&&!slider.stepGestureActive;onWheel:event=>{const d=event.angleDelta.y||event.pixelDelta.y;if(d)root.valueRequested(Math.max(0,Math.min(100,root.value+(d>0?1:-1))));event.accepted=!!d;}}
     }
     SelectorSlider{
         id:slider;objectName:"soulPane6FillSlider"

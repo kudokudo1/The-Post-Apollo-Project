@@ -4,7 +4,7 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
 from PySide6.QtCore import QUrl,QEvent,Qt,QCoreApplication,QPoint,QPointF,QRect
-from PySide6.QtGui import QGuiApplication,QKeyEvent,QImage,QColor
+from PySide6.QtGui import QGuiApplication,QKeyEvent,QImage,QColor,QWheelEvent
 from PySide6.QtQuick import QQuickWindow
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtTest import QTest
@@ -147,4 +147,45 @@ with tempfile.TemporaryDirectory() as d:
     # is not a layer-properties history entry. Restore via its own pointer.
     QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,opacity.mapToScene(QPointF(opacity.width()-1,opacity.height()/2)).toPoint());QTest.qWait(150)
     assert percent()=={"fill":100,"opacity":100},percent()
+    # Intermediate geometry should share the Fill/filter band even when
+    # six filters do not fit a single row; no target may overlap or collapse.
+    for width in (94,160,196,240):
+        assert window.railWidth(width);QTest.qWait(180)
+        fill=find("soulPane6FillControl");band=find("soulPane6FillFilterBand")
+        filters=find("soulLayerKindFilters");opacity=find("soulPane6OpacitySlider")
+        assert fill.width()<=119 and opacity.parentItem().width()<=119
+        if width>=160:
+            assert abs(fill.y()+fill.height()/2-filters.y()-filters.height()/2)<.1
+            assert abs(fill.x()+fill.width()+2-filters.x())<.1
+        else:
+            assert fill.y()+fill.height()<=filters.y()
+        assert filters.x()+filters.width()<=band.width()+.1
+        assert find("soulPane6FillSlider").width()>=12
+        for kind in ["all","pixel","adjustment","text","vector","file"]:
+            b=button(kind);q=b.mapToItem(filters,QPointF(0,0))
+            assert b.width()>=16 and q.x()>=0 and q.x()+b.width()<=filters.width()+.1
+        print("SOUL_LAYER_PERCENT_GEOMETRY",width,fill.width(),filters.width(),filters.height())
+    def wheel(name,delta):
+        item=find(name);assert item.isVisible()
+        p=QPointF(pos(item))
+        QCoreApplication.sendEvent(window,QWheelEvent(p,p,QPoint(),QPoint(0,delta),Qt.NoButton,Qt.NoModifier,Qt.ScrollPhase.NoScrollPhase,False))
+        QTest.qWait(90)
+    scroll=find("soulPane6BodyViewport");before=scroll.property("contentY")
+    wheel("soulPane6FillReadback",-120)
+    assert percent()=={"fill":99,"opacity":100},percent()
+    wheel("soulPane6FillReadback",120);wheel("soulPane6FillReadback",120)
+    assert percent()=={"fill":100,"opacity":100} and scroll.property("contentY")==before
+    wheel("soulPane6OpacityReadback",-120)
+    assert percent()=={"fill":100,"opacity":99}
+    wheel("soulPane6OpacityReadback",120)
+    assert percent()=={"fill":100,"opacity":100}
+    assert window.lockPercentage(True);QTest.qWait(90)
+    wheel("soulPane6FillReadback",-120);wheel("soulPane6OpacityReadback",-120)
+    assert percent()=={"fill":100,"opacity":100}
+    assert window.lockPercentage(False) and window.gradientControls();QTest.qWait(220)
+    assert window.gradientOpacity()==100
+    wheel("soulToolGroupOpacityReadback",-120);assert window.gradientOpacity()==99
+    wheel("soulToolGroupOpacityReadback",120);wheel("soulToolGroupOpacityReadback",120)
+    assert window.gradientOpacity()==100
+    print("SOUL_LAYER_PERCENT_WHEEL_PASS Fill, Opacity, locked refusal, actual Gradient opacity")
     print("SOUL_LAYER_KIND_FILTER_NATIVE_PASS all five types, view-only union/reset, compact/wide, exact sampled/export pixels, context, folder and selection")

@@ -31,9 +31,11 @@ Item{
     function toggleKind(id){if(dragLayer||editingLayer!=="")return false;kindFilters=KindFilter.toggle(kindFilters,id);return true;}
     function filterFit(w){return Packing.packing(6,w,0,true,6,0,true);}
     function fillFilterPlan(w){
-        // Six real 16px minimum targets + five gaps + packing inset.
-        const inline=w>=209, fw=inline?Math.min(119,w-102):w;
-        const fillWidth=inline?w-fw-2:w, fillHeight=fillWidth>=86?24:38;
+        // Keep a usable Fill track and at least three native filter targets
+        // beside each other. The shared packing may wrap the filter buttons
+        // within that band before the entire Fill control gets its own row.
+        const inline=w>=144, fw=inline?Math.min(119,w-88):w;
+        const fillWidth=Math.min(119,inline?w-fw-2:w), fillHeight=fillWidth>=86?24:38;
         const filterHeight=filterFit(fw)?.height??0;
         return {inline,filterWidth:fw,fillWidth,fillHeight,filterHeight,
             height:inline?Math.max(fillHeight,filterHeight):fillHeight+2+filterHeight};
@@ -274,7 +276,9 @@ Item{
     Item{
         id:opacityRow
         x:root.inlineOpacity?choiceRow.width+2:0;y:root.inlineOpacity?0:choiceRow.height+4
-        width:Math.max(0,body.width-x)
+        // Keep the actual fader compact rather than consuming the entire
+        // residual rail width at every resize.
+        width:Math.max(0,Math.min(119,body.width-x))
         height:24;visible:choiceRow.visible&&body.height>=y+height
         SelectorSlider{
             id:opacitySlider
@@ -299,8 +303,8 @@ Item{
             width:root.inlineOpacity?24:Math.min(24,Math.max(16,opacityRow.width*.32));height:parent.height
             text:root.selectedFolder||root.selectedLayer?root.currentOpacity+"%":"—";font.pixelSize:8;color:Colors.white;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter
             WheelHandler{
-                target:null;blocking:true;enabled:!!root.board&&(!root.selectedFolder||!root.targetLocked);acceptedModifiers:Qt.KeyboardModifierMask
-                onWheel:event=>{const delta=event.angleDelta.y||event.pixelDelta.y;if(delta)root.setOpacity(root.currentOpacity+(delta>0?1:-1));event.accepted=true;}
+                target:null;blocking:true;enabled:root.opacityTargetAvailable&&!opacitySlider.stepGestureActive
+                onWheel:event=>{const delta=event.angleDelta.y||event.pixelDelta.y;if(delta)root.setOpacity(Math.max(0,Math.min(100,root.currentOpacity+(delta>0?1:-1))));event.accepted=!!delta;}
             }
         }
         Column{
@@ -339,7 +343,7 @@ Item{
         Item{
             id:filterHost
             objectName:"soulLayerKindFilters"
-            anchors.right:parent.right
+            x:fillFilterBand.plan.inline?fillControl.width+2:0
             y:fillFilterBand.plan.inline?(parent.height-height)/2:fillFilterBand.plan.fillHeight+2
             width:fillFilterBand.plan.filterWidth
             readonly property var fit:root.filterFit(width)

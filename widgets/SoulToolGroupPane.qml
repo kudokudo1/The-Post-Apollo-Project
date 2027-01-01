@@ -109,8 +109,19 @@ Item{
                     SelectorSlider{objectName:"soulBrushDensity";visible:root.slidersOnly&&root.key==="1:2";width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:0;maximumValue:100;valueStep:1;currentValue:root.draft.brushDensity;onValueRequested:value=>root.draft.setBrushDensity(Math.round(value))}
                     Readback{visible:root.slidersOnly&&root.ink;text:"Width "+root.draft.activeStroke.thickness+"px"}
                     SelectorSlider{objectName:"soulToolGroupThickness";visible:root.slidersOnly&&root.ink;width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:root.key==="pixel"?1:0;maximumValue:root.draft.brushSizeMaximum(root.key);valueStep:root.draft.brushSizeStep(root.key);currentValue:root.draft.activeStroke.thickness;onValueRequested:value=>root.draft.setStroke(root.key,"thickness",Math.round(value/valueStep)*valueStep)}
-                    Readback{visible:root.slidersOnly;text:"Opacity "+root.draft.activeStroke.opacity+"%"}
-                    SelectorSlider{visible:root.slidersOnly;objectName:"soulToolGroupOpacity";width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:0;maximumValue:100;valueStep:1;currentValue:root.draft.activeStroke.opacity;onValueRequested:value=>root.draft.setStroke(root.key,"opacity",Math.round(value))}
+                    Readback{
+                        objectName:"soulToolGroupOpacityReadback"
+                        visible:root.slidersOnly;text:"Opacity "+root.draft.activeStroke.opacity+"%"
+                        WheelHandler{
+                            target:null;blocking:true;enabled:root.key==="2:3"&&!toolOpacity.stepGestureActive&&!root.doc.pendingGradient
+                            onWheel:event=>{
+                                const delta=event.angleDelta.y||event.pixelDelta.y;
+                                if(delta)root.draft.setStroke(root.key,"opacity",Math.max(toolOpacity.minimumValue,Math.min(toolOpacity.maximumValue,toolOpacity.currentValue+(delta>0?toolOpacity.valueStep:-toolOpacity.valueStep))));
+                                event.accepted=!!delta;
+                            }
+                        }
+                    }
+                    SelectorSlider{id:toolOpacity;visible:root.slidersOnly;objectName:"soulToolGroupOpacity";width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:0;maximumValue:100;valueStep:1;currentValue:root.draft.activeStroke.opacity;onValueRequested:value=>root.draft.setStroke(root.key,"opacity",Math.round(value))}
                 }
             }
             Row{visible:!root.slidersOnly&&!!root.artworkViewport&&(root.key==="3:0"||root.region);width:parent.width;spacing:2

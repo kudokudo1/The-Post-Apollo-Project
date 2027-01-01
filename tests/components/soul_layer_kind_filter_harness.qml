@@ -42,4 +42,11 @@ Window{
     function resetSelection(){return doc.chooseLayerRow("layer-1");}
     function percentageState(){const l=doc.selectedLayer(doc.selectedBoard);return JSON.stringify({fill:l.fill??100,opacity:l.opacity??100});}
     function undoPercentage(){return doc.undoEdit();}
+    function lockPercentage(on){return doc.setLayerLocked(doc.selectedLayer(doc.selectedBoard).id,on);}
+    function gradientControls(){
+        layout.setExtent("left-inner",160);layout.setPaneExtent(2,200);
+        if(layout.paneOneActiveButton!=="2:3")layout.togglePaneButton(2,3);
+        return layout.setPaneMode(2,2);
+    }
+    function gradientOpacity(){return layout.strokeFor("2:3").opacity;}
 }

@@ -1525,7 +1525,6 @@ test("U8a main category icons reflect source module glyphs",()=>{
   const Dossier={};
   load("services/favorites/FavoritesDossierIndexPolicy.js",Dossier);
   for(const [category,component,glyph] of [
-    ["CPU++","modules/Cpu.qml","🖥"],
     ["APP CTRL","modules/Applauncher.qml","♱"],
     ["NOTIFS","modules/NotificationsHub.qml","🗒"],
     ["HOSPITAL","modules/Hospital.qml","⚚"]
@@ -1533,6 +1532,10 @@ test("U8a main category icons reflect source module glyphs",()=>{
     assert.equal(Dossier.mainIcon(category),glyph);
     assert.ok(read(component).includes(glyph),category);
   }
+  assert.equal(Dossier.mainIcon("CPU++"),"");
+  assert.match(read("modules/Cpu.qml"),/ApolloConsoleArtwork\s*\{/);
+  assert.match(read("widgets/cpuplus/CpuPlusFavoritesHubPane.qml"),/ApolloConsoleArtwork\s*\{/);
+  assert.ok(read("components/ApolloConsoleArtwork.qml").includes("../assets/icons/apollo-console.svg"));
   // Clock's dock button draws S.14 vector artwork instead of a text glyph,
   // so the text-only Favorites index keeps 🕰 as its stand-in.
   assert.equal(Dossier.mainIcon("CLOCK"),"🕰");

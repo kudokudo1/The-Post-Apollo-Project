@@ -37,15 +37,13 @@ DockButton {
     hoverDockGlowColor: Colors.orange
     pressedDockGlowColor: Colors.magenta
 
-    contentGlowSource: cpuText
+    contentGlowSource: consoleArtwork
 
-    GohuText {
-        id: cpuText
+    ApolloConsoleArtwork {
+        id: consoleArtwork
         anchors.centerIn: parent
-
-        text: "🖥"
-        font.pixelSize: 20
-        color: cpuDock.foregroundColor
+        width: Math.max(0, Math.min(parent.width - 12, parent.height - 8, 42))
+        height: width
     }
 
     onLeftClicked: {

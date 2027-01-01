@@ -686,6 +686,16 @@ Item {
                             height: 30
                             contentPadding: 2
                             label: Dossier.mainIcon(modelData)
+                            contentGlowSource: consoleArtwork.item || labelItem
+                            trackCustomGlowLocally: modelData === "CPU++"
+                            Loader {
+                                id: consoleArtwork
+                                active: modelData === "CPU++"
+                                anchors.centerIn: parent
+                                width: Math.max(0, Math.min(parent.width, parent.height, 26))
+                                height: width
+                                sourceComponent: ApolloConsoleArtwork {}
+                            }
                             // Weather SUN and Location need a larger glyph
                             // than the standard 18px face inside each tile.
                             labelPixelSize:

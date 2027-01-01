@@ -65,10 +65,20 @@ for name, value in (("thermalRows", "thermal"), ("fanRows", "fans"), ("systemRow
     assert f"if (!sameObservationValue({name}, {value})) {name} = {value};" in publication
 assert telemetry.index('traceSubprocessLag("refreshed:begin"') < telemetry.index("systemTelemetry.refreshed();")
 assert telemetry.count("    Process {") == 1
-assert telemetry.count("    Timer {") == 1
-assert "repeat: false" in telemetry
-assert "running: systemTelemetry.loading" in telemetry
-assert "onTriggered: systemTelemetry.expireMonitor()" in telemetry
+# The diagnostic probe owns NO timer or collector. The two actual
+# application clocks are the single shared periodic cadence plus its deadline.
+assert telemetry.count("    Timer {") == 2
+periodic = telemetry.split("id: monitorPeriodicTimer", 1)[1].split("\n    }", 1)[0]
+deadline = telemetry.split("id: monitorDeadline", 1)[1].split("\n    }", 1)[0]
+assert "interval: Math.max(1, systemTelemetry.periodicIntervalMs)" in periodic
+assert "repeat: true" in periodic and "running: systemTelemetry.periodicIntervalMs > 0" in periodic
+assert "onTriggered: systemTelemetry.refresh()" in periodic
+assert "repeat: false" in deadline and "running: systemTelemetry.loading" in deadline
+assert "onTriggered: systemTelemetry.expireMonitor()" in deadline
+shell = (root / "shell.qml").read_text(encoding="utf-8")
+assert "return SystemDetailDemand.periodicInterval(" in shell
+assert "id: sharedMonitorRefreshTimer" not in (root / "widgets/CpuPlusW.qml").read_text()
+assert "id: killMonitorRefreshTimer" not in (root / "widgets/AppControlW.qml").read_text()
 assert "monitorProcess.exec([" in telemetry
 assert '"/usr/bin/python3"' in telemetry
 

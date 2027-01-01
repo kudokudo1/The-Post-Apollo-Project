@@ -1,0 +1,142 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "../../components"
+import "../../services/input/MouseButtonProfilePolicy.js" as Policy
+
+Item {
+    id:root
+    objectName:"cpuMouseButtonPane"
+    signal backRequested()
+    property bool panelVisible:visible
+    property bool waylandInput:Qt.platform.pluginName.startsWith("wayland")
+    readonly property string storagePath:Quickshell.dataDir+"/mouse-button-profiles-v1.json"
+    property var groups:[]
+    property string groupKey:""
+    readonly property var group:groups.find(g=>g.key===groupKey)??null
+    property string endpointId:""
+    readonly property var endpoint:group?.endpoints?.find(e=>e.identifier===endpointId&&e.unique)??null
+    property var document:Policy.initial()
+    property var pendingDocument:null
+    property string storeState:"loading"
+    property var rows:[]
+    property int selectedSlot:0
+    property bool learning:false
+    property var candidate:null
+    property string message:"SELECT A PHYSICAL MOUSE AND EXACT ENDPOINT"
+    property string queryState:"idle"
+    readonly property string reviewCode:Policy.preview(rows,group)
+    readonly property bool dirty:JSON.stringify(rows)!==JSON.stringify(document.profiles.find(p=>p.key===groupKey)?.rows??[])
+    implicitHeight:body.implicitHeight
+    function refresh(){
+        cancelLearn();groups=[];groupKey="";endpointId="";rows=[];queryState="reading";scan.running=true;
+    }
+    function selectGroup(key){
+        if(!groups.some(g=>g.key===key&&g.unique)||dirty||learning||pendingDocument)return false;
+        groupKey=key;endpointId="";candidate=null;rows=document.profiles.find(p=>p.key===key)?.rows??[];
+        return true;
+    }
+    function selectEndpoint(id){
+        if(learning||!group?.endpoints?.some(e=>e.unique&&e.identifier===id&&e.codes.length))return false;
+        endpointId=id;candidate=null;return true;
+    }
+    function selectedRow(){return rows.find(r=>r.slot===selectedSlot)??null;}
+    function beginLearn(){
+        if(!panelVisible||!endpoint||!endpoint.codes.length||learning)return false;
+        candidate=null;learning=true;capture.forceActiveFocus();learnTimeout.restart();
+        message="PRESS ONE CONTROL IN THE FOCUSED TEST AREA. ESC TO CANCEL.";return true;
+    }
+    function cancelLearn(){learning=false;candidate=null;learnTimeout.stop();}
+    function observe(kind,code){
+        if(!learning||!panelVisible||!capture.activeFocus)return false;
+        learning=false;learnTimeout.stop();
+        const row={slot:selectedSlot,identifier:endpoint?.identifier??"",kind:kind,code:code,action:selectedRow()?.action??"none"};
+        if(!endpoint||endpoint.kind!==kind||!Policy.permitted(row,group)){candidate=null;message="EVENT NOT ADMITTED BY SELECTED ENDPOINT";return false;}
+        if(!Policy.withRow(rows,row,group)){candidate=null;message="CONTROL ALREADY USED BY ANOTHER SLOT";return false;}
+        candidate=row;message="EVENT CODE OBSERVED // PHYSICAL SOURCE NOT VERIFIED";return true;
+    }
+    function acceptCandidate(){
+        if(!candidate)return false;const next=Policy.withRow(rows,candidate,group);if(!next)return false;
+        rows=next;candidate=null;message="LEARNED CANDIDATE // NOT APPLIED";return true;
+    }
+    function nextAction(){
+        const row=selectedRow();if(!row)return false;
+        const a=Policy.actions[(Policy.actions.indexOf(row.action)+1)%Policy.actions.length];
+        const next=Policy.withRow(rows,Object.assign({},row,{action:a}),group);
+        if(!next)return false;rows=next;return true;
+    }
+    function save(){
+        if(!dirty||learning||pendingDocument||!["ready","empty"].includes(storeState)||!group||!rows.every(r=>Policy.permitted(r,group)))return false;
+        const next=Policy.withProfile(document,groupKey,rows);if(!next)return false;
+        pendingDocument=next;storeState="saving";profileFile.setText(JSON.stringify(next,null,2)+"\n");return true;
+    }
+    function restore(){cancelLearn();rows=document.profiles.find(p=>p.key===groupKey)?.rows??[];}
+    Component.onCompleted:refresh()
+    onPanelVisibleChanged:if(!panelVisible)cancelLearn()
+    Timer{id:learnTimeout;interval:10000;repeat:false;onTriggered:{root.cancelLearn();root.message="LEARN TIMEOUT";}}
+    Process{
+        id:scan;running:false
+        command:["python3","-B","-I",Quickshell.shellPath("services/input/MouseButtonInventory.py")]
+        stdout:StdioCollector{onStreamFinished:{
+            try{const value=JSON.parse(text);if(value.version!==1||value.status!=="ready"||!Array.isArray(value.groups))throw Error("inventory");root.groups=value.groups;root.queryState="ready";}
+            catch(_){root.queryState="unavailable";root.groups=[];}
+        }}
+        onExited:(code,status)=>{if(code!==0||root.queryState==="reading")root.queryState="unavailable";}
+    }
+    FileView{
+        id:profileFile;path:root.storagePath;atomicWrites:true;watchChanges:false;printErrors:false
+        onLoaded:{if(root.pendingDocument)return;const value=Policy.parse(text());if(value){root.document=value;root.storeState="ready";if(!root.dirty)root.restore();}else root.storeState="error";}
+        onLoadFailed:error=>{root.storeState=error===FileViewError.FileNotFound?"empty":"error";}
+        onSaved:{if(root.pendingDocument){root.document=root.pendingDocument;root.pendingDocument=null;root.storeState="ready";root.message="PROFILE SAVED // NOT APPLIED";}}
+        onSaveFailed:error=>{root.pendingDocument=null;root.storeState="error";root.message="PROFILE SAVE FAILED";}
+    }
+    Column{
+        id:body;width:root.width;spacing:5
+        BackDaggerButton{width:parent.width;height:28;Accessible.name:"BACK TO MOUSE";onBackRequested:{root.cancelLearn();if(root.dirty){root.message="SAVE OR DISCARD DRAFT FIRST";return;}root.backRequested();}}
+        GohuText{width:parent.width;text:"MOUSE BUTTONS // SOFTWARE PROFILE";color:Colors.cyan;font.pixelSize:12;wrapMode:Text.Wrap}
+        GohuText{width:parent.width;text:"Hardware DPI and firmware triple-click are separate. No hardware backend verified; those may produce no independent event.";color:Colors.orange;font.pixelSize:10;wrapMode:Text.Wrap}
+        ActionButton{objectName:"cpuMouseButtonRefresh";width:parent.width;height:30;label:"REFRESH ENDPOINTS";available:!scan.running&&!root.dirty&&!root.pendingDocument;onLeftClicked:root.refresh();}
+        GohuText{width:parent.width;text:root.queryState==="ready"?(root.groups.length+" PHYSICAL MOUSE GROUPS"):root.queryState.toUpperCase();color:Colors.white;font.pixelSize:10}
+        Repeater{model:root.groups;delegate:ActionButton{
+            required property var modelData;width:body.width;height:32;label:modelData.name;labelMinimumPixelSize:7;labelFontSizeMode:Text.HorizontalFit
+            selected:root.groupKey===modelData.key;available:modelData.unique&&!root.dirty&&["ready","empty"].includes(root.storeState);onLeftClicked:root.selectGroup(modelData.key)
+        }}
+        GohuText{visible:!!root.group;width:parent.width;text:"EXACT SWAY ENDPOINT // SELECT BEFORE LEARNING";color:Colors.cyan;font.pixelSize:10;wrapMode:Text.Wrap}
+        Repeater{model:root.group?.endpoints??[];delegate:ActionButton{
+            required property var modelData;width:body.width;height:34;label:modelData.name+" // "+modelData.kind+(modelData.unique?"":" // AMBIGUOUS");labelMinimumPixelSize:7;labelFontSizeMode:Text.HorizontalFit
+            selected:root.endpointId===modelData.identifier;available:modelData.unique&&modelData.codes.length>0&&!root.learning;onLeftClicked:root.selectEndpoint(modelData.identifier)
+        }}
+        Grid{
+            width:parent.width;columns:Math.max(1,Math.floor(width/76));spacing:3
+            Repeater{model:Policy.slots;delegate:ModeButton{
+                required property int index;required property string modelData;objectName:"cpuMouseSlot_"+index
+                width:(body.width-(parent.columns-1)*parent.spacing)/parent.columns;height:25;textOnly:true;labelText:modelData
+                selected:root.selectedSlot===index;enabled:!!root.group&&!root.learning&&!root.pendingDocument;onTriggered:{root.selectedSlot=index;root.candidate=null;}
+            }}
+        }
+        GohuText{width:parent.width;text:Policy.slots[root.selectedSlot]+" // "+(root.selectedRow()?root.selectedRow().kind+" "+root.selectedRow().code:"UNLEARNED");color:Colors.white;font.pixelSize:11;wrapMode:Text.Wrap}
+        ActionButton{objectName:"cpuMouseButtonLearn";width:parent.width;height:32;label:"LEARN ONE CONTROL";available:!!root.endpoint&&!root.learning&&!root.pendingDocument;onLeftClicked:root.beginLearn()}
+        FocusScope{
+            id:capture;objectName:"cpuMouseButtonCapture";width:parent.width;height:root.learning?58:0;visible:root.learning;focus:false
+            onActiveFocusChanged:if(!activeFocus&&root.learning){root.cancelLearn();root.message="LEARN CANCELED ON FOCUS LOSS";}
+            Keys.onShortcutOverride:event=>{if(root.learning)event.accepted=true;}
+            Keys.onPressed:event=>{
+                if(!root.learning)return;event.accepted=true;if(event.isAutoRepeat)return;
+                if(event.key===Qt.Key_Escape){root.cancelLearn();return;}
+                if(event.modifiers!==Qt.NoModifier){root.cancelLearn();root.message="ONLY ONE UNMODIFIED CONTROL";return;}
+                root.observe("keyboard",Policy.keyboardCode(event.nativeScanCode,root.waylandInput));
+            }
+            Rectangle{anchors.fill:parent;color:Colors.dark;border.color:Colors.yellow;border.width:1}
+            GohuText{anchors.centerIn:parent;width:parent.width-6;text:"PRESS SIDE BUTTON HERE\nESC // CANCEL";horizontalAlignment:Text.AlignHCenter;wrapMode:Text.Wrap;color:Colors.yellow;font.pixelSize:10}
+            MouseArea{anchors.fill:parent;acceptedButtons:Qt.AllButtons;onPressed:mouse=>{mouse.accepted=true;root.observe("pointer",Policy.pointerCode(mouse.button));}}
+        }
+        ActionButton{objectName:"cpuMouseButtonAccept";visible:!!root.candidate;width:parent.width;height:visible?34:0;label:"CONFIRM CANDIDATE "+(root.candidate?.code??"");onLeftClicked:root.acceptCandidate()}
+        ActionButton{objectName:"cpuMouseButtonAction";width:parent.width;height:32;label:"ACTION // "+(root.selectedRow()?.action??"none").toUpperCase();available:!!root.selectedRow()&&!root.learning&&!root.pendingDocument;onLeftClicked:root.nextAction()}
+        ActionButton{width:parent.width;height:28;label:"CLEAR SLOT";available:!!root.selectedRow()&&!root.learning&&!root.pendingDocument;onLeftClicked:root.rows=root.rows.filter(r=>r.slot!==root.selectedSlot)}
+        GohuText{width:parent.width;text:root.message;color:Colors.cyan;font.pixelSize:10;wrapMode:Text.Wrap}
+        GohuText{width:parent.width;text:"REVIEW ONLY // NO AUTO APPLY OR RELOAD. QT LEARN DOES NOT PROVE PHYSICAL SOURCE.";color:Colors.orange;font.pixelSize:10;wrapMode:Text.Wrap}
+        TextEdit{width:parent.width;height:Math.max(0,contentHeight);readOnly:true;selectByMouse:true;wrapMode:TextEdit.Wrap;color:Colors.white;font.pixelSize:10;text:root.reviewCode||"NO ADMITTED ACTIONS"}
+        ActionButton{objectName:"cpuMouseButtonSave";width:parent.width;height:32;label:root.storeState==="saving"?"SAVING":"SAVE PROFILE";available:root.dirty&&!root.learning&&!root.pendingDocument&&["ready","empty"].includes(root.storeState);onLeftClicked:root.save()}
+        ActionButton{width:parent.width;height:28;label:"DISCARD DRAFT";available:root.dirty&&!root.pendingDocument;onLeftClicked:root.restore()}
+    }
+}

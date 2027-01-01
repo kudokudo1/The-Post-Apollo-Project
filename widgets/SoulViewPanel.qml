@@ -11,7 +11,7 @@ Item{
     property bool gridSettings:false
     readonly property var shortcutRows:workspace.draft.shortcutDraft.rows
     function shortcutHint(id){
-        const ids={rotate:"rotate-view",zoomIn:"zoom-in",zoomOut:"zoom-out",zoom:"zoom-actual",fitScreen:"zoom-fit",reset:"zoom-reset"};
+        const ids={rotate:"rotate-view",rotateLeft:"rotate-left",rotateRight:"rotate-right",flipVertical:"flip-vertical",flipHorizontal:"flip-horizontal",zoomIn:"zoom-in",zoomOut:"zoom-out",zoom:"zoom-actual",fitScreen:"zoom-fit",reset:"zoom-reset"};
         return shortcutRows.find(r=>r.id===ids[id])?.chord??"";
     }
     SoulMenuFrame{id:chrome;anchors.fill:parent;title:"VIEW";backObjectName:"soulViewBack";onBackRequested:panel.closeRequested()}
@@ -24,7 +24,7 @@ Item{
                 id:column;width:scroll.width;spacing:3
                 Repeater{
                     model:[
-                        {id:"rotate",label:"Rotate"},{id:"zoomIn",label:"Zoom In"},{id:"zoomOut",label:"Zoom Out"},{id:"zoom",label:"Zoom %"},
+                        {id:"rotate",label:"Rotate"},{id:"rotateLeft",label:"Rotate Left"},{id:"rotateRight",label:"Rotate Right"},{id:"flipVertical",label:"Flip View Up / Down"},{id:"flipHorizontal",label:"Flip View Left / Right"},{id:"zoomIn",label:"Zoom In"},{id:"zoomOut",label:"Zoom Out"},{id:"zoom",label:"Zoom %"},
                         {id:"line1"},{id:"fitScreen",label:"Fit to Screen"},{id:"reset",label:"Reset Display"},{id:"fitNavigator",label:"Fit to Navigator"},{id:"print",label:"Print Size",unavailable:true},
                         {id:"line2"},{id:"scroll",label:"Scroll Bar"},{id:"selection",label:"Selection Border"},{id:"selectionLauncher",label:"Selection Launcher",unavailable:true},{id:"selectionSettings",label:"Selection Launcher Settings",unavailable:true},{id:"transform",label:"Transform Launcher",unavailable:true},{id:"text",label:"Text Launcher",unavailable:true},{id:"object",label:"Object Launcher",unavailable:true},
                         {id:"line3"},{id:"grid",label:"Grid"},{id:"ruler",label:"Ruler",unavailable:true},{id:"gridSettings",label:"Grid / Ruler Settings"},{id:"border",label:"Crop Mark / Default Border"},{id:"borderSettings",label:"Crop Mark / Default Border Settings",unavailable:true},{id:"margin",label:"Safety Margin",unavailable:true},{id:"safety",label:"Safety Information",unavailable:true}

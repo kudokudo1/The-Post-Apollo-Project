@@ -134,7 +134,9 @@ def document(obj):
     integer(obj["x"], 0, width - bw)
     integer(obj["y"], 0, height - bh)
     cam = obj["camera"]
-    exact(cam, ("x", "y", "zoom", "rotation") if isinstance(cam,dict) and "rotation" in cam else ("x", "y", "zoom"))
+    exact(cam, ("x", "y", "zoom")+tuple(k for k in ("rotation","mirrorY","mirrorX") if isinstance(cam,dict) and k in cam))
+    for k in ("mirrorY","mirrorX"):
+        if k in cam: need(type(cam[k]) is bool)
     if "rotation" in cam:
         integer(cam["rotation"],0,330)
         need(cam["rotation"]%30==0)

@@ -141,8 +141,7 @@ Item {
         else if(entry.action==="previousSubtool")draft.stepSubtool(-1);
         else if(entry.action==="nextSubtool")draft.stepSubtool(1);
         else if(entry.action==="temporaryEyedropper")draft.beginTemporaryEyedropper();
-        else if(entry.action==="rotateView")canvasViewport.cameraCommand("rotate");
-        else if(["zoomIn","zoomOut","fitScreen","reset","zoom"].includes(entry.action))canvasViewport.cameraCommand(entry.action);
+        else if(Shortcuts.cameraCommandFor(entry))canvasViewport.cameraCommand(Shortcuts.cameraCommandFor(entry));
         else if(entry.action==="undoStroke")canvasViewport.undoEdit();
         else if(entry.action==="redoStroke")canvasViewport.redoEdit();
         else if(entry.action==="clearRegion")canvasViewport.deselectRegion();
@@ -176,8 +175,8 @@ Item {
     function routeViewShortcut(event){
         if(!viewOpen||Shortcuts.protectedEditorFocus(root.Window.window?.activeFocusItem))return false;
         const entry=Shortcuts.binding(event.key,event.modifiers,draft.shortcutDraft.overrides);
-        if(!entry||entry.kind!=="view"||!["rotateView","zoomIn","zoomOut","fitScreen","reset","zoom"].includes(entry.action))return false;
-        if(!event.isAutoRepeat)canvasViewport.cameraCommand(entry.action==="rotateView"?"rotate":entry.action);
+        const command=Shortcuts.cameraCommandFor(entry);if(!command)return false;
+        if(!event.isAutoRepeat)canvasViewport.cameraCommand(command);
         event.accepted=true;return true;
     }
     function routeSelectionShortcut(event){

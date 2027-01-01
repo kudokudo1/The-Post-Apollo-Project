@@ -10,6 +10,12 @@ function trig(angle){
 }
 function delta(x,y,angle){const t=trig(angle);return {x:t.c*x-t.s*y,y:t.s*x+t.c*y};}
 function rotateAround(x,y,w,h,angle){const p=delta(x-w/2,y-h/2,angle);return {x:p.x+w/2,y:p.y+h/2};}
+// Reflection is applied AFTER rotation in screen space. All pointer
+// transforms apply the matching inverse; artwork remains in logical space.
+function toScreen(x,y,w,h,angle,mirrorY=false,mirrorX=false){const p=rotateAround(x,y,w,h,angle);return {x:mirrorX?w-p.x:p.x,y:mirrorY?h-p.y:p.y};}
+function fromScreen(x,y,w,h,angle,mirrorY=false,mirrorX=false){return rotateAround(mirrorX?w-x:x,mirrorY?h-y:y,w,h,-angle);}
+function fromScreenDelta(x,y,angle,mirrorY=false,mirrorX=false){return delta(mirrorX?-x:x,mirrorY?-y:y,-angle);}
+function turn(angle,step,mirrorY=false,mirrorX=false){return normalized(angle+(mirrorY!==mirrorX?-step:step));}
 function bounds(w,h,angle){const t=trig(angle);return {width:Math.abs(t.c)*w+Math.abs(t.s)*h,height:Math.abs(t.s)*w+Math.abs(t.c)*h};}
 function clipPolygon(points){
     // Clip the normalized camera quadrilateral against the unit board.

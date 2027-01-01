@@ -3,6 +3,7 @@
 // Default row order is the intentional cycle order for shared tool chords.
 var Shift=0x02000000, Control=0x04000000, Alt=0x08000000
 var Delete=0x01000007
+var Left=0x01000012, Up=0x01000013, Right=0x01000014, Down=0x01000015
 function tool(id,label,available){return {id:id,label:label,available:available}}
 function make(id,label,key,modifiers,kind,action,available){return {id:id,label:label,key:key,modifiers:modifiers,kind:kind,action:action,available:available,locked:false}}
 function locked(id,label,key,modifiers,display){return {id:id,label:label,key:key,modifiers:modifiers,kind:"reserved",action:"",available:true,locked:true,display:display}}
@@ -46,6 +47,10 @@ function defaults(){
         make("distort","Mesh Transform",74,0,"view","meshTransformSelection",true),
         make("move","Move",75,0,"view","moveSelection",true),
         make("rotate-view","Rotate view",82,0,"view","rotateView",true),
+        make("rotate-left","Rotate view left",Left,Control,"view","rotateLeft",true),
+        make("rotate-right","Rotate view right",Right,Control,"view","rotateRight",true),
+        make("flip-vertical","Flip view up / down",Up,Control,"view","flipVertical",true),
+        make("flip-horizontal","Flip view left / right",Down,Control,"view","flipHorizontal",true),
         make("zoom-in","Zoom in",43,Control,"view","zoomIn",true),
         make("zoom-out","Zoom out",45,Control,"view","zoomOut",true),
         make("zoom-fit","Fit to Screen",48,Control,"view","fitScreen",true),
@@ -103,7 +108,8 @@ function normalizeChord(key,modifiers){
 }
 function chordLabel(key,modifiers){
     var c=normalizeChord(key,modifiers);key=c.key;modifiers=c.modifiers;
-    var k=key===Delete?"Delete":(key>=48&&key<=57||key>=65&&key<=90||key===91||key===93||key===44||key===46||key===43||key===45||key===64||key===63)?String.fromCharCode(key):""
+    var arrows={};arrows[Left]="Left";arrows[Right]="Right";arrows[Up]="Up";arrows[Down]="Down";
+    var k=arrows[key]??(key===Delete?"Delete":(key>=48&&key<=57||key>=65&&key<=90||key===91||key===93||key===44||key===46||key===43||key===45||key===64||key===63)?String.fromCharCode(key):"")
     if(!k)return ""
     var prefix=[]
     if(modifiers&Control)prefix.push("Ctrl")
@@ -117,6 +123,7 @@ function safeChord(key,modifiers){
     if(![0,Shift,Control,Alt,Control|Shift,Shift|Alt].includes(modifiers)&&!([48,71].includes(key)&&modifiers===(Control|Alt)))return false
     if([43,45,64,63].includes(key)&&modifiers!==Control)return false
     if(key===Delete&&modifiers!==Shift)return false
+    if([Left,Right,Up,Down].includes(key)&&modifiers!==Control)return false
     if(!chordLabel(key,modifiers))return false
     // Recovery chords stay protected; configurable navigation shares the ordinary collision policy.
     return !defaults().some(r=>r.locked&&r.key===key&&r.modifiers===modifiers)
@@ -159,6 +166,11 @@ function binding(key,modifiers,overrides){
     if(first.kind==="command"||first.kind==="view"||first.kind==="ink"||first.kind==="layer"||first.kind==="snap"||first.kind==="menu")return {key:first.chord,kind:first.kind,action:first.action,label:first.label}
     return {key:first.chord,kind:"pending",label:first.label}
 }
+function cameraCommandFor(entry){
+    if(!entry||entry.kind!=="view")return "";
+    if(entry.action==="rotateView")return "rotate";
+    return ["rotateLeft","rotateRight","flipVertical","flipHorizontal","zoomIn","zoomOut","fitScreen","reset","zoom"].includes(entry.action)?entry.action:"";
+}
 // Only actual Undo/Redo history actions admit native keyboard auto-repeat.
 // Tool cycles and other operations remain single-press.
 function allowsRepeat(entry){return !!entry&&entry.kind==="command"&&["undoStroke","redoStroke"].includes(entry.action)}
@@ -186,4 +198,4 @@ function within(item,owner) {
     while(node&&depth++<64){if(node===owner)return true;node=node.parent}
     return false
 }
-if(typeof module!=="undefined")module.exports={binding,allowsRepeat,nextTool,protectedEditorFocus,within,defaults,rows,preview,safeChord,chordLabel,normalizeChord,snapModes,Shift,Control,Alt,Delete}
+if(typeof module!=="undefined")module.exports={binding,allowsRepeat,nextTool,protectedEditorFocus,within,defaults,rows,preview,safeChord,chordLabel,normalizeChord,snapModes,cameraCommandFor,Shift,Control,Alt,Delete,Left,Right,Up,Down}

@@ -358,6 +358,14 @@ class CanvasArchiveTest(unittest.TestCase):
                 newer=owner.run({"operation":"save","source":None,"document":rotated})["entry"]
                 self.assertEqual(owner.run({"operation":"open","ref":prior["ref"]})["entry"]["document"],base)
                 self.assertEqual(owner.run({"operation":"open","ref":newer["ref"]})["entry"]["document"],rotated)
+                for mirror_x,mirror_y in ((True,False),(False,True),(True,True)):
+                    mirrored=dict(rotated,camera=dict(rotated["camera"],mirrorX=mirror_x,mirrorY=mirror_y))
+                    entry=owner.run({"operation":"save","source":None,"document":mirrored})["entry"]
+                    self.assertEqual(owner.run({"operation":"open","ref":entry["ref"]})["entry"]["document"],mirrored)
+                    self.assertEqual(mirrored["content"],base["content"])
+                for key in ("mirrorX","mirrorY"):
+                    for bad in (0,1,"true",[],None):
+                        with self.assertRaises(owner.Refused):owner.run({"operation":"save","source":None,"document":dict(base,camera=dict(base["camera"],**{key:bad}))})
                 for value in (-30,31,360,True,30.5):
                     with self.assertRaises(owner.Refused):owner.run({"operation":"save","source":None,"document":dict(base,camera=dict(base["camera"],rotation=value))})
             finally:

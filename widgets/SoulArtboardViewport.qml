@@ -475,7 +475,7 @@ Flickable{
         function track(x,y){
             if(!panning&&Math.hypot(x-start.x,y-start.y)>=dragSlop){panning=true;undoCandidate=false;}
             if(panning){
-                const p=ViewGeometry.delta(x-start.x,y-start.y,-view.viewRotation);
+                const p=view.inverseScreenDelta(x-start.x,y-start.y);
                 view.setPan((origin.x-p.x)/view.zoom,(origin.y-p.y)/view.zoom);
             }
         }
@@ -582,7 +582,7 @@ Flickable{
         if(q.gesture==="pan"){
             if(Math.hypot(dx,dy)<.5){cameraOrbit=Object.assign({},q,{value:next});return true;}
             const b=doc.selectedBoard,cam=Snap.perspectiveCamera(Object.assign({},q.expected,{objectScale:q.expected.scale??1}),doc.boardWidth(b),doc.boardHeight(b));if(!cam)return false;
-            const delta=ViewGeometry.delta(dx,dy,-viewRotation),factor=cam.distance/(cam.focal*zoom),bounded=n=>Math.max(-16,Math.min(16,Math.round(n*1000)/1000));
+            const delta=inverseScreenDelta(dx,dy),factor=cam.distance/(cam.focal*zoom),bounded=n=>Math.max(-16,Math.min(16,Math.round(n*1000)/1000));
             next.panRight=bounded((q.expected.panRight??0)-delta.x*factor);next.panUp=bounded((q.expected.panUp??0)+delta.y*factor);
         }else{
             next.yaw=((Math.round(q.expected.yaw+dx*.45)+180)%360+360)%360-180;
@@ -775,11 +775,13 @@ Flickable{
     property bool canvasBorderVisible:true
     readonly property real zoom:doc.zoom
     readonly property int viewRotation:doc.cameraRotation
+    readonly property bool viewMirrorY:doc.cameraMirrorY
+    readonly property bool viewMirrorX:doc.cameraMirrorX
     // A zoom/restore changes scale and two scroll coordinates together. Never
     // let the visible board loaders observe the intermediate out-of-view
     // geometry (especially distant canvases), which would retire their image
     // and Canvas backing stores while the logical selection stays valid.
-    property var paintCamera:({zoom:1,x:0,y:0,ox:0,oy:0,w:0,h:0,rotation:0})
+    property var paintCamera:({zoom:1,x:0,y:0,ox:0,oy:0,w:0,h:0,rotation:0,mirrorY:false,mirrorX:false})
     readonly property real paintZoom:paintCamera.zoom
     readonly property var renderBounds:ViewGeometry.bounds(paintCamera.w,paintCamera.h,paintCamera.rotation)
     readonly property real renderWidth:Math.max(0,renderBounds.width)
@@ -788,7 +790,7 @@ Flickable{
     readonly property real renderTop:(paintCamera.h-renderHeight)/2
     function publishPaintCamera(force=false){
         if(!force&&(syncingCamera||doc.switchingCamera||resizeAnchor))return;
-        const next={zoom:zoom,x:contentX,y:contentY,ox:originScreenX,oy:originScreenY,w:width,h:height,rotation:viewRotation};
+        const next={zoom:zoom,x:contentX,y:contentY,ox:originScreenX,oy:originScreenY,w:width,h:height,rotation:viewRotation,mirrorY:viewMirrorY,mirrorX:viewMirrorX};
         const prev=paintCamera;
         if(Object.keys(next).some(k=>next[k]!==prev[k]))paintCamera=next;
     }
@@ -811,16 +813,24 @@ Flickable{
     contentWidth:Math.max(width,worldWidth);contentHeight:Math.max(height,worldHeight)
     flickableDirection:Flickable.HorizontalAndVerticalFlick
     boundsBehavior:Flickable.StopAtBounds;clip:true
-    interactive:viewRotation===0&&!doc.transformActive&&!view.blendActive&&!view.tabletInkContact
+    interactive:viewRotation===0&&!viewMirrorY&&!viewMirrorX&&!doc.transformActive&&!view.blendActive&&!view.tabletInkContact
     activeFocusOnTab:true
     function clamp(value,max){return Math.max(0,Math.min(value,Math.max(0,max)));}
-    function inverseScreen(px,py){return ViewGeometry.rotateAround(px,py,width,height,-viewRotation);}
+    function inverseScreen(px,py){return ViewGeometry.fromScreen(px,py,width,height,viewRotation,viewMirrorY,viewMirrorX);}
+    function inverseScreenDelta(dx,dy){return ViewGeometry.fromScreenDelta(dx,dy,viewRotation,viewMirrorY,viewMirrorX);}
     function logicalAt(px,py){const p=inverseScreen(px,py);return Qt.point((contentX+p.x-originScreenX)/zoom,(contentY+p.y-originScreenY)/zoom);}
-    function screenAt(x,y){const p=ViewGeometry.rotateAround(x*zoom+originScreenX-contentX,y*zoom+originScreenY-contentY,width,height,viewRotation);return Qt.point(p.x,p.y);}
-    function rotateView(){
-        if(cameraOrbit||draggingBoard||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||rotatedPan.pressed)return false;
-        cancelFlick();doc.cameraRotation=ViewGeometry.normalized(viewRotation+30);publishPaintCamera(true);
+    function screenAt(x,y){const p=ViewGeometry.toScreen(x*zoom+originScreenX-contentX,y*zoom+originScreenY-contentY,width,height,viewRotation,viewMirrorY,viewMirrorX);return Qt.point(p.x,p.y);}
+    function rotateView(){return rotateViewBy(30);}
+    function rotateViewBy(step){
+        if(cameraOrbit||draggingBoard||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||rotatedPan.pressed||middleMouse.pressed||tabletInkContact)return false;
+        if(![-30,30].includes(step))return false;
+        cancelFlick();doc.cameraRotation=ViewGeometry.turn(viewRotation,step,viewMirrorY,viewMirrorX);publishPaintCamera(true);
         return true;
+    }
+    function flipView(axis){
+        if(cameraOrbit||draggingBoard||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||rotatedPan.pressed||middleMouse.pressed||tabletInkContact)return false;
+        if(!["x","y"].includes(axis))return false;
+        cancelFlick();if(axis==="y")doc.cameraMirrorY=!viewMirrorY;else doc.cameraMirrorX=!viewMirrorX;publishPaintCamera(true);return true;
     }
     function setPan(x,y){
         syncingCamera=true;contentX=clamp(x*zoom,contentWidth-width);contentY=clamp(y*zoom,contentHeight-height);syncingCamera=false;
@@ -838,6 +848,8 @@ Flickable{
     onContentYChanged:{noteCamera();publishPaintCamera();}
     onZoomChanged:publishPaintCamera()
     onViewRotationChanged:publishPaintCamera()
+    onViewMirrorYChanged:publishPaintCamera()
+    onViewMirrorXChanged:publishPaintCamera()
     onOriginScreenXChanged:publishPaintCamera()
     onOriginScreenYChanged:publishPaintCamera()
     function settleInitial(){if(!initialCenterPending||width<=0||height<=0)return;centerSelected();settleTimer.restart();}
@@ -878,12 +890,15 @@ Flickable{
     function fitDocument(){const b=ViewGeometry.bounds(doc.documentWidth,doc.documentHeight,viewRotation);return zoomCenter(Math.min(width/b.width,height/b.height));}
     function cameraCommand(id){
         if(cameraOrbit||draggingBoard||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||doc.transformActive||width<=0||height<=0)return false;
-        if(id==="rotate")return rotateView();
+        if(id==="rotate"||id==="rotateRight")return rotateView();
+        if(id==="rotateLeft")return rotateViewBy(-30);
+        if(id==="flipVertical")return flipView("y");
+        if(id==="flipHorizontal")return flipView("x");
         if(id==="zoomIn")return zoomCenter(zoom*1.25);
         if(id==="zoomOut")return zoomCenter(zoom/1.25);
         if(id==="zoom")return zoomCenter(1);
         if(id==="fitScreen"){fitDocument();setPan(doc.documentWidth/2-(width/2-originScreenX)/zoom,doc.documentHeight/2-(height/2-originScreenY)/zoom);return true;}
-        if(id==="reset"){doc.cameraRotation=0;zoomCenter(1);centerSelected();publishPaintCamera(true);return true;}
+        if(id==="reset"){syncingCamera=true;doc.cameraRotation=0;doc.cameraMirrorY=false;doc.cameraMirrorX=false;syncingCamera=false;zoomCenter(1);centerSelected();publishPaintCamera(true);return true;}
         if(id==="fitNavigator"){const board=doc.selectedBoard;if(!board)return false;const b=ViewGeometry.bounds(doc.boardWidth(board),doc.boardHeight(board),viewRotation);zoomCenter(Math.min(width/b.width,height/b.height));centerSelected();return true;}
         return false;
     }
@@ -917,8 +932,9 @@ Flickable{
         if(doc.transformDraft&&event.key===Qt.Key_Return){doc.applyTransform();event.accepted=true;return;}
         if(view.toolShortcutHandler){view.toolShortcutHandler(event);return;}
         const viewEntry=Shortcuts.binding(event.key,event.modifiers,{});
-        if(viewEntry?.kind==="view"&&["rotateView","zoomIn","zoomOut","fitScreen","reset","zoom"].includes(viewEntry.action)){
-            if(!event.isAutoRepeat)view.cameraCommand(viewEntry.action==="rotateView"?"rotate":viewEntry.action);
+        const camera=Shortcuts.cameraCommandFor(viewEntry);
+        if(camera&&!Shortcuts.protectedEditorFocus(view.Window.window?.activeFocusItem)){
+            if(!event.isAutoRepeat)view.cameraCommand(camera);
             event.accepted=true;return;
         }
         if(!view.toolShortcutHandler&&event.modifiers===(Qt.ControlModifier|Qt.ShiftModifier)&&event.key===Qt.Key_Z){view.redoEdit();event.accepted=true;return;}
@@ -962,16 +978,22 @@ Flickable{
         id:rotatedPan
         objectName:"soulRotatedPan"
         parent:view;anchors.fill:parent;z:-1
-        enabled:view.viewRotation!==0&&!view.tabletInkContact;acceptedButtons:Qt.LeftButton;preventStealing:true
+        enabled:(view.viewRotation!==0||view.viewMirrorY||view.viewMirrorX)&&!view.tabletInkContact;acceptedButtons:Qt.LeftButton;preventStealing:true
         cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
         property point start:Qt.point(0,0)
         property point origin:Qt.point(0,0)
         onPressed:mouse=>{view.cancelFlick();view.forceActiveFocus();start=Qt.point(mouse.x,mouse.y);origin=Qt.point(view.contentX,view.contentY);}
-        onPositionChanged:mouse=>{if(pressed){const p=ViewGeometry.delta(mouse.x-start.x,mouse.y-start.y,-view.viewRotation);view.setPan((origin.x-p.x)/view.zoom,(origin.y-p.y)/view.zoom);}}
+        onPositionChanged:mouse=>{if(pressed){const p=view.inverseScreenDelta(mouse.x-start.x,mouse.y-start.y);view.setPan((origin.x-p.x)/view.zoom,(origin.y-p.y)/view.zoom);}}
+    }
+    // Reflection wraps the rotated paint layer, so Qt's actual scene
+    // transform matches the camera's explicit inverse pointer projection.
+    Item{
+        id:mirrorLayer;parent:view;anchors.fill:parent
+        transform:Scale{origin.x:mirrorLayer.width/2;origin.y:mirrorLayer.height/2;xScale:view.paintCamera.mirrorX?-1:1;yScale:view.paintCamera.mirrorY?-1:1}
     }
     Item{
         id:paintLayer
-        parent:view;x:view.renderLeft;y:view.renderTop;width:view.renderWidth;height:view.renderHeight
+        parent:mirrorLayer;x:view.renderLeft;y:view.renderTop;width:view.renderWidth;height:view.renderHeight
         rotation:view.paintCamera.rotation;transformOrigin:Item.Center;clip:true
         objectName:"soulVirtualArtboardPaint"
         Loader{

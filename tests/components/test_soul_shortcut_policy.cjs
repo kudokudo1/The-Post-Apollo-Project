@@ -137,3 +137,11 @@ assert.equal(p.preview('open-hotkeys',k('J'),p.Control,{}).ok,true);
 assert.equal(p.binding(63,p.Control,{'open-hotkeys':{key:k('J'),modifiers:p.Control}}),null);
 assert.equal(p.binding(k('J'),p.Control,{'open-hotkeys':{key:k('J'),modifiers:p.Control}}).action,'openHotkeys');
 console.log('SOUL_OPEN_HOTKEYS_POLICY_PASS');
+
+// Exact Ctrl-only arrow actions. Ordinary arrows retain prior navigation.
+for(const [key,action,hint] of [[p.Left,"rotateLeft","Ctrl+Left"],[p.Right,"rotateRight","Ctrl+Right"],[p.Up,"flipVertical","Ctrl+Up"],[p.Down,"flipHorizontal","Ctrl+Down"]]){
+    assert.equal(p.binding(key,0),null);assert.equal(p.safeChord(key,0),false);
+    const entry=p.binding(key,p.Control);assert.equal(entry.key,hint);assert.equal(p.cameraCommandFor(entry),action);assert(!p.allowsRepeat(entry));
+}
+assert.equal(p.preview("pencil",p.Left,p.Control,{}).ok,false);
+console.log("SOUL_DIRECTIONAL_VIEW_SHORTCUTS_PASS");

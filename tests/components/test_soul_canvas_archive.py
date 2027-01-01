@@ -574,6 +574,29 @@ class CanvasArchiveTest(unittest.TestCase):
             bad=dict(doc);del bad["nextTextId"]
             self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
 
+    def test_typography_optional_and_strict(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            t={"version":1,"family":"DejaVu Sans","bold":True,"italic":True,"tracking":4,"lineHeight":150,"layout":"point"}
+            mark={"kind":"text","id":"text-1","tool":"text","x":12.5,"y":10,"width":4500,"height":1200,"text":"Advanced text","size":400,"align":"left","ink":{"hex":"#ff0000","alpha":255},"fill":None,"opacity":100,"typography":t}
+            l={"id":"layer-1","name":"Text","visible":True,"opacity":100,"content":[mark]}
+            frame={"width":320,"height":320,"paperColor":None,"folders":[],"layers":[{"id":"layer-1","opacity":100,"blendMode":"normal","folderId":"","refs":[0]}]}
+            doc={"version":1,"name":"Typography","x":20,"y":30,"size":320,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[l],"selectedLayerId":"layer-1","nextLayerId":2,"nextTextId":2,"timelapse":{"version":1,"enabled":False,"paused":False,"marks":[mark],"frames":[frame]}}
+            for layout in ("point","paragraph"):
+                t["layout"]=layout
+                entry=call({"operation":"save","source":None,"document":doc})["entry"]
+                self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for bad in (dict(t,family='bad"font'),dict(t,bold=1),dict(t,tracking=101),dict(t,lineHeight=301),dict(t,layout="unknown")):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(l,content=[dict(mark,typography=bad)])])})["ok"])
+            self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(l,content=[dict(mark,text="世界")])])})["ok"])
+            # Zero tracking preserves whole-string shaping for existing scripts.
+            unicode_mark=dict(mark,text="世界",typography=dict(t,tracking=0))
+            unicode_doc=dict(doc,layers=[dict(l,content=[unicode_mark])],timelapse=dict(doc["timelapse"],marks=[unicode_mark]))
+            self.assertTrue(call({"operation":"save","source":None,"document":unicode_doc})["ok"])
+
     def test_figure_mark_exact_and_invalid_refusal(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

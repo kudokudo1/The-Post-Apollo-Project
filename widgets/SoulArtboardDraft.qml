@@ -1726,7 +1726,7 @@ QtObject{
         return l.content.slice().reverse().find(m=>m.tool===kind&&TextPolicy.hit(m,x,y))??null;
     }
     function textRecord(id,x,y,recipe){
-        return {kind:"text",id:id,tool:recipe.tool,x:x,y:y,width:recipe.width,height:recipe.height,text:recipe.text,size:recipe.size,align:recipe.align,ink:{hex:recipe.ink.hex.toLowerCase(),alpha:recipe.ink.alpha},fill:recipe.fill?{hex:recipe.fill.hex.toLowerCase(),alpha:recipe.fill.alpha}:null,opacity:recipe.opacity};
+        const mark={kind:"text",id:id,tool:recipe.tool,x:x,y:y,width:recipe.width,height:recipe.height,text:recipe.text,size:recipe.size,align:recipe.align,ink:{hex:recipe.ink.hex.toLowerCase(),alpha:recipe.ink.alpha},fill:recipe.fill?{hex:recipe.fill.hex.toLowerCase(),alpha:recipe.fill.alpha}:null,opacity:recipe.opacity};if(recipe.typography)mark.typography=copy(recipe.typography);return mark;
     }
     function placeText(x,y,recipe){
         if(maskEditing){notice="RETURN TO ARTWORK BEFORE TEXT";return false;}

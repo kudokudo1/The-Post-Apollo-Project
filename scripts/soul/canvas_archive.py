@@ -539,13 +539,19 @@ def raster_record(value):
 
 
 def text_record(value):
-    exact(value,("kind","id","tool","x","y","width","height","text","size","align","ink","fill","opacity"))
+    exact(value,("kind","id","tool","x","y","width","height","text","size","align","ink","fill","opacity")+(("typography",) if "typography" in value else ()))
     need(value["kind"]=="text" and value["tool"] in ("text","bubble"),"INVALID_TEXT")
     need(isinstance(value["id"],str) and re.fullmatch(r"text-[1-9][0-9]{0,8}",value["id"]),"INVALID_TEXT_ID")
     finite(value["x"],0,MAX_WORLD);finite(value["y"],0,MAX_WORLD)
-    integer(value["width"],24,2048);integer(value["height"],24,2048);integer(value["size"],8,200);integer(value["opacity"],1,100)
+    integer(value["width"],24,8192 if "typography" in value else 2048);integer(value["height"],24,8192 if "typography" in value else 2048);integer(value["size"],8,1000 if "typography" in value else 200);integer(value["opacity"],1,100)
     label=value["text"]
     need(isinstance(label,str) and bool(label.strip()) and not re.search(r"[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029\ud800-\udfff]",label) and len(label.encode("utf-16-le"))//2<=512,"INVALID_TEXT")
+    if "typography" in value:
+        t=value["typography"];exact(t,("version","family","bold","italic","tracking","lineHeight","layout"))
+        need(type(t["version"]) is int and t["version"]==1 and isinstance(t["family"],str) and 1<=len(t["family"])<=96 and not re.search(r'["\\;\u0000-\u001f\u007f-\u009f]',t["family"]),"INVALID_TEXT_FONT")
+        need(type(t["bold"]) is bool and type(t["italic"]) is bool and t["layout"] in ("paragraph","point") and (value["tool"]!="bubble" or t["layout"]=="paragraph"),"INVALID_TYPOGRAPHY")
+        integer(t["tracking"],-20,100);integer(t["lineHeight"],70,300);need(t["tracking"]>=-(value["size"]//3),"INVALID_TEXT_TRACKING")
+        need(t["tracking"]==0 or re.fullmatch(r"[\x20-\x7e\u00a0-\u00ff\n]*",label),"TRACKING_REQUIRES_LATIN_TEXT")
     need(value["align"] in ("left","center","right"),"INVALID_TEXT_ALIGNMENT")
     def ink(c):
         exact(c,("hex","alpha"));need(isinstance(c["hex"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",c["hex"]),"INVALID_TEXT_INK");integer(c["alpha"],0,255)

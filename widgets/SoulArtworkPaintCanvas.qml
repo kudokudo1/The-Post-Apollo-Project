@@ -188,11 +188,12 @@ Canvas{
             ctx.globalAlpha=m.opacity/100;ctx.fillStyle=ink(m.fill);ctx.fill();ctx.strokeStyle=ink(m.ink);ctx.lineWidth=1.5;ctx.stroke();
         }
         ctx.beginPath();ctx.rect(margin,margin,Math.max(0,bw-margin*2),Math.max(0,bodyHeight-margin*2));ctx.clip();
-        ctx.globalAlpha=m.opacity/100;ctx.fillStyle=ink(m.ink);ctx.font=m.size+"px sans-serif";ctx.textBaseline="top";ctx.textAlign=m.align;
-        const lineHeight=m.size*1.2,maxWidth=Math.max(1,bw-margin*2);
-        const rows=TextPolicy.wrap(ctx,m.text,maxWidth,Math.max(1,Math.min(64,Math.ceil((bodyHeight-margin*2)/lineHeight))));
+        ctx.globalAlpha=m.opacity/100;ctx.fillStyle=ink(m.ink);ctx.font=TextPolicy.canvasFont(m.size,m.typography);ctx.textBaseline="top";ctx.textAlign=m.align;
+        const t=m.typography,lineHeight=m.size*(t?.lineHeight??120)/100,maxWidth=Math.max(1,bw-margin*2),tracking=t?.tracking??0;
+        const maxLines=Math.max(1,Math.min(512,Math.ceil((bodyHeight-margin*2)/lineHeight)));
+        const rows=t?.layout==="point"?m.text.split("\n").slice(0,maxLines):TextPolicy.wrap(ctx,m.text,maxWidth,t?maxLines:Math.min(64,maxLines),tracking);
         const tx=m.align==="center"?bw/2:m.align==="right"?bw-margin:margin;
-        for(let i=0;i<rows.length;i++)ctx.fillText(rows[i],tx,margin+i*lineHeight);
+        for(let i=0;i<rows.length;i++)TextPolicy.paintLine(ctx,rows[i],tx,margin+i*lineHeight,m.align,tracking);
         ctx.restore();
     }
     function rasterCut(ctx,m){

@@ -108,7 +108,7 @@ Flickable{
         const current=inlineText,draft=drawingTools.textDraft,b=doc.selectedBoard,l=doc.selectedLayer(b);
         if(!current||current.boardId!==b?.id||current.layerId!==l?.id){cancelInlineText();return false;}
         const recipe=draft.recipe("text",drawingTools.colorDraft.gradientColors(),drawingTools.activeStroke.opacity);
-        if(!recipe){doc.notice="ENTER TEXT BEFORE APPLYING";return false;}
+        if(!recipe){doc.notice=draft.recipeNotice||"ENTER TEXT BEFORE APPLYING";return false;}
         inlineTextCommitting=true;const ok=current.edit?doc.updateText(draft.context("text"),recipe):doc.placeTextLayer(current.boardId,current.layerId,current.x,current.y,recipe);inlineTextCommitting=false;
         if(!ok)return false;
         inlineText=null;draft.inlineActive=false;draft.clearEdit("text");draft.setField("text","text","");forceActiveFocus();return true;

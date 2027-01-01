@@ -54,11 +54,15 @@ ShellRoot {
             case 3:
                 if(!panel.machineNotesEditable || !name || !plus)return;
                 if(!h.check(panel.machineSavedCheckpoints.length===2 && !name.readOnly && !note && !save.available && panel.machineNotesLoaded.revision===0,"selected revision loaded and inline name/plus with no write"))return;
+                const restore=h.get("machineCheckpointRestore");
+                if(!h.check(!!restore && restore.available && save.parent===cancel.parent
+                            && cancel.parent===restore.parent && save.x<cancel.x && cancel.x<restore.x
+                            && save.height===restore.height,"actual Restore is adjacent to Save and Cancel"))return;
                 h.originalId=panel.machineSavedItem.id;h.originalName=name.text;
                 if(!h.check(h.type(name,Qt.Key_R),"native rename input"))return;h.stage++;return;
             case 4:
                 
-                if(!h.check(panel.machineNotesDirty && name.text==="r" && !h.button(">"),"dirty change prevents selection"))return;
+                if(!h.check(panel.machineNotesDirty && name.text==="r" && !h.button(">") && !h.get("machineCheckpointRestore").available,"dirty change prevents selection"))return;
                 if(!h.check(h.click(plus),"actual note Plus"))return;h.stage++;return;
             case 5:
                 if(!note)return;

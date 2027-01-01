@@ -8,15 +8,8 @@ for term in (
     'import "../services/time/MachineSelectionPolicy.js" as MachineSelectionPolicy',
     "MachineSelectionPolicy.validate(machineCapturePreview, machineExcludedItems)",
     'function machineLocateSelectionIssue()',
-    'onLeftClicked: timew.machineLocateSelectionIssue()',
     'machineSelectionValidation.status !== "ready"',
-    '"SELECTION CONSISTENT // READY TO SAVE"',
-    '"BLOCKED // INVALID PREVIEW"',
-    'label: "LOCATE"',
-    'onLeftClicked: timew.machineSaveCheckpoint()',
-    'onLeftClicked: timew.toggleMachineItemSelection()',
     'onLeftClicked: timew.requestMachineCapturePreview()',
-    'id: machineMarkerList',
 ):
     assert term in qml, term
 assert 'function validate(preview, excluded)' in policy
@@ -27,3 +20,10 @@ for forbidden in ('swaymsg', 'subprocess', 'FileView {', 'JsonAdapter {'):
 assert 'FileView {' not in qml and 'JsonAdapter {' not in qml
 assert 'function restoreDesktop(' not in qml
 print("TIMEW MACHINE M1F: SOURCE VALIDATION CONTRACT PASS")
+
+# Capture is now the single canonical V2 Save; old UI is deliberately retired.
+assert 'label: "SAVE V1 METADATA"' not in qml
+assert 'placeholderText: "NAME THIS MOMENT"' not in qml
+assert 'objectName: "machineSaveButton"' in qml
+assert 'objectName: "machineExcludeButton"' in qml
+assert 'objectName: "machinePrimaryCategoryRow"' in qml

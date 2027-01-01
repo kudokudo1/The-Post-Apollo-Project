@@ -12,6 +12,7 @@ Item {
     property string area: "devices" // devices | factor | apply
     property bool panelVisible: visible
     property bool cursorControlsOpen: false
+    property bool buttonControlsOpen:false
     property var expandedBuckets: ({})
     readonly property var hardwareBuckets: Buckets.buckets(HardwareInventory.groups, SwayScrollSettings.devices, HardwareInventory.status)
     function toggleBucket(key) {
@@ -66,7 +67,7 @@ Item {
     }
 
     onPanelVisibleChanged: {
-        if (!panelVisible && area === "devices") cursorControlsOpen = false;
+        if (!panelVisible && area === "devices") {cursorControlsOpen = false;buttonControlsOpen=false;}
         if (panelVisible && area === "devices"
                 && !KittyScrollSettings.terminalMode) {
             HardwareInventory.refresh();
@@ -81,7 +82,7 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: mousePane.area === "devices" ? filterRow.top : parent.bottom
+        anchors.bottom: mousePane.area === "devices"&&!mousePane.buttonControlsOpen ? filterRow.top : parent.bottom
         anchors.bottomMargin: mousePane.area === "devices" ? 5 : 0
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -94,8 +95,12 @@ Item {
             width: Math.max(0, scroll.width - 17)
             spacing: 11
 
+            Loader {
+                width:parent.width;active:mousePane.area==="devices"&&mousePane.panelVisible&&mousePane.buttonControlsOpen;visible:active
+                sourceComponent:CpuPlusMouseButtonPane{width:parent.width;panelVisible:mousePane.panelVisible;onBackRequested:mousePane.buttonControlsOpen=false}
+            }
             Column {
-                visible: mousePane.area === "devices"
+                visible: mousePane.area === "devices"&&!mousePane.buttonControlsOpen
                 width: parent.width
                 spacing: 10
 
@@ -112,6 +117,10 @@ Item {
                     font.pixelSize: 9
                     color: Colors.white
                     wrapMode: Text.WordWrap
+                }
+                ActionButton {
+                    objectName:"cpuMouseButtonsOpen";width:parent.width;height:32;label:"BUTTONS / DPI";accentColor:Colors.cyan
+                    onLeftClicked:mousePane.buttonControlsOpen=true
                 }
                 ActionButton {
                     width: parent.width
@@ -488,7 +497,7 @@ Item {
     Row {
         id: filterRow
         objectName: "cpuPlusMouseFilterFooter"
-        visible: mousePane.area === "devices"
+        visible: mousePane.area === "devices"&&!mousePane.buttonControlsOpen
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.leftMargin: 5

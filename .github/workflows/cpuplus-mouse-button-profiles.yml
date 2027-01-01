@@ -1,0 +1,55 @@
+name: Apollo Console mouse button profiles
+on:
+  pull_request:
+    paths:
+      - 'services/input/MouseButton*'
+      - 'services/input/ControlMenuActionPolicy.js'
+      - 'widgets/cpuplus/CpuPlus*Mouse*.qml'
+      - 'tests/cpuplus/*mouse_button*'
+      - 'tests/cpuplus/fixtures/MouseButtons*.qml'
+      - '.github/workflows/cpuplus-mouse-button-profiles.yml'
+permissions:
+  contents: read
+jobs:
+  policy-and-native-focus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 libxcb-cursor0
+          python -m pip install --quiet PySide6==6.10.1
+          python -B tests/cpuplus/test_mouse_button_inventory.py
+          node tests/cpuplus/test_mouse_button_policy.cjs
+          python -B tests/cpuplus/test_mouse_scroll_mount_contract.py
+          python -B tests/cpuplus/test_mouse_scroll_controls.py
+      - run: python tests/cpuplus/test_mouse_buttons_qt.py
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+  native-cold:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 8
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg mesa-dri-drivers dbus-daemon python3 git
+      - uses: actions/checkout@v4
+      - name: Actual FileView save then fresh owner with synthetic admitted hardware
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          mkdir -p "$work"/{home,runtime,data,cache,config}
+          chmod 700 "$work/runtime"
+          for phase in write read; do
+            env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache" XDG_CONFIG_HOME="$work/config" PA_MOUSE_BUTTON_PHASE="$phase" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software DISPLAY= timeout 30s dbus-run-session quickshell --no-color -p "$PWD/tests/cpuplus/fixtures/MouseButtonsPersistenceNative.qml" |& tee "$work/$phase"
+            ! grep -q MOUSE_BUTTON_PERSIST_FAIL "$work/$phase"
+          done
+          grep -q MOUSE_BUTTON_PERSIST_SAVE_PASS "$work/write"
+          grep -q MOUSE_BUTTON_PERSIST_COLD_PASS "$work/read"

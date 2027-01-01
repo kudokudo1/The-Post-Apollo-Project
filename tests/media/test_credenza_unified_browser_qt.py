@@ -100,10 +100,10 @@ Window {
     def visit(name):return str(home/name)
     def rows():return layout.property("rows").toVariant()
     def path_history():return layout.property("history").toVariant()
-    def visual(item,name):
-        if item.objectName()==name and item.isVisible():return item
+    def visual(item,name,only_visible=True):
+        if item.objectName()==name and (item.isVisible() or not only_visible):return item
         for child in item.childItems():
-            match=visual(child,name)
+            match=visual(child,name,only_visible)
             if match:return match
     def click(name,button=Qt.LeftButton):
         item=visual(w.contentItem(),name);assert item,name
@@ -202,7 +202,10 @@ Window {
     assert visual(open_file,"openKeyArtwork") and open_file.property("openKey"),"actual selected file Open hardware"
     assert open_file.property("accentColor").name()=="#ed981a"
     assert visual(open_file,"openKeyArtwork").property("horizontal")
-    assert visual(open_file,"openActionRenderedCaption").property("text")=="OPEN"
+    file_caption=visual(open_file,"openActionRenderedCaption",False)
+    assert file_caption.property("text")=="OPEN" and not file_caption.isVisible()
+    assert open_file.property("accessibleLabel")=="Open the selected ordinary file in its default app"
+    click("shelfOpenFile");assert layout.property("fileFeedback")=="OPEN REQUESTED"
     place("Videos");finish_scan();select("edit.mp4")
     outlet("dvd");available("shelfSendOpticalUsb",True)
     request("shelfSetOutEject","dvd");no_alternative();request("shelfSendOpticalUsb","usb")
@@ -211,8 +214,9 @@ Window {
     assert visual(open_folder,"openKeyArtwork") and open_folder.property("openKey"),"actual selected folder Open hardware"
     assert open_folder.property("accentColor").name()=="#ed981a"
     assert visual(open_folder,"openKeyArtwork").property("horizontal")
-    folder_caption=visual(open_folder,"openActionRenderedCaption")
-    assert folder_caption.property("text")=="OPEN FOLDER" and folder_caption.isVisible()
+    folder_caption=visual(open_folder,"openActionRenderedCaption",False)
+    assert folder_caption.property("text")=="OPEN FOLDER" and not folder_caption.isVisible()
+    assert open_folder.property("accessibleLabel")=="Open the selected folder"
     click("shelfOpenFolder");assert current()==visit("Private") and busy()
     argv=process.property("command").toVariant();assert argv[0]=="find",argv
     code=pipe_close();before=starts();place("Music")

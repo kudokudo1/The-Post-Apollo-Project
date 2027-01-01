@@ -687,6 +687,7 @@ FocusScope {
                         opacity:key.available?1:.70
                         sourceComponent:OpenActionContent {
                             caption:key.label;captionPixelSize:labelMeasure.font.pixelSize
+                            compactIconOnly:true
                             captionColor:key.selected?Colors.yellow:Colors.orange
                             illuminate:key.available&&!engravedButton.pressed&&!key.selected
                         }

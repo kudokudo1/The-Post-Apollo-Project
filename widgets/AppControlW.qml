@@ -20358,6 +20358,7 @@ AppControlPanel {
                                     anchors.fill:parent
                                     sourceComponent:OpenActionContent {
                                         caption:modelData.label;captionPixelSize:11
+                                        compactIconOnly:true
                                         captionColor:fileActionButton.pressed?Colors.black:fileActionButton.selected?Colors.magenta:Colors.orange
                                         illuminate:!fileActionButton.hovered&&!fileActionButton.pressed&&!fileActionButton.selected
                                     }

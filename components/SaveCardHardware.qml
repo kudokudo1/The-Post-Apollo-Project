@@ -136,13 +136,24 @@ Item {
                 sideRail.addColorStop(0,"#53415e");sideRail.addColorStop(.25,"#22182c");
                 sideRail.addColorStop(.61,"#160f1e");sideRail.addColorStop(1,"#241a2b");
                 c.fillStyle=sideRail;c.fill();
+                // One additional native design pixel of dark return on
+                // the chipped upper-left corner, parallel to the chamfer.
+                // It extends down the side without filling the actual notch.
+                c.beginPath();c.moveTo(6.6,12.55);c.lineTo(14.35,4.7);
+                c.lineTo(15.15,5.5);c.lineTo(7.7,13.05);
+                c.lineTo(7.7,23.9);c.lineTo(6.65,23.9);c.closePath();
+                c.fillStyle="#1b1123";c.fill();
+
                 // A shared contact inset follows the precise upper-left
                 // chamfer, keeping a continuous material lip outside it.
                 // Its right shoulder steps inward above the lock recess.
-                c.beginPath();c.moveTo(8.2,12.9);c.lineTo(15.9,5.15);
-                c.lineTo(56.15,5.15);c.lineTo(56.15,17.7);
-                c.lineTo(14.5,17.7);c.lineTo(14.5,22.55);
-                c.lineTo(9.15,22.55);c.lineTo(8.2,21.6);c.closePath();
+                function contactInset() {
+                    c.beginPath();c.moveTo(8.2,12.9);c.lineTo(15.9,5.15);
+                    c.lineTo(56.15,5.15);c.lineTo(56.15,17.7);
+                    c.lineTo(14.5,17.7);c.lineTo(14.5,22.55);
+                    c.lineTo(9.15,22.55);c.lineTo(8.2,21.6);c.closePath();
+                }
+                contactInset();
                 const inset=c.createLinearGradient(56,6,10,25);
                 inset.addColorStop(0,"#24192a");inset.addColorStop(.55,"#130c19");
                 inset.addColorStop(1,"#08050d");
@@ -152,19 +163,26 @@ Item {
                 // shallow common baseline just below the straight edge;
                 // the chamfer-side pad steps down and the final pad is
                 // narrower. The side lock is a separate feature below.
-                const pads=[
-                    [9.7,11.65,4.2,21.1],
-                    [15.0,5.65,4.15,16.7],
-                    [20.5,5.65,4.15,16.7],
-                    [26.0,5.35,4.15,16.7],
-                    [31.5,5.35,4.15,16.7],
-                    [37.0,5.65,4.15,16.7],
-                    [42.5,5.65,4.15,16.7],
-                    [48.0,5.65,3.9,16.7],
-                    [52.8,5.65,2.6,16.7]];
-                for(const pad of pads) {
-                    const [x,y,padWidth,bottom]=pad, height=bottom-y;
-                    c.fillStyle="#100d16";c.fillRect(x-.38,y-.30,padWidth+.75,height+.7);
+                // Each pocket is now its own measured recess and the
+                // metal is set back inside that pocket on all four sides.
+                // Clipping the whole field guarantees no paint escapes the
+                // chamfered rail even at native antialiased scale.
+                const pockets=[
+                    [9.65,12.05,4.6,21.95],
+                    [14.7,5.8,4.8,17.12],
+                    [20.2,5.8,4.8,17.12],
+                    [25.7,5.65,4.8,17.12],
+                    [31.2,5.65,4.8,17.12],
+                    [36.7,5.8,4.8,17.12],
+                    [42.2,5.8,4.8,17.12],
+                    [47.7,5.8,4.5,17.12],
+                    [52.45,5.8,3.25,17.12]];
+                c.save();contactInset();c.clip();
+                for(const pocket of pockets) {
+                    const [left,top,pocketWidth,bottom]=pocket;
+                    c.fillStyle="#08060d";c.fillRect(left,top,pocketWidth,bottom-top);
+                    const x=left+.72,y=top+.68,padWidth=pocketWidth-1.44;
+                    const height=bottom-y-.68;
                     const metal=c.createLinearGradient(x+padWidth,y,x,y+height);
                     metal.addColorStop(0,"#d5bd82");metal.addColorStop(.28,"#a38450");
                     metal.addColorStop(.7,"#79603a");metal.addColorStop(1,"#51402a");
@@ -173,6 +191,7 @@ Item {
                     c.beginPath();c.moveTo(x+.25,y+.3);c.lineTo(x+padWidth-.25,y+.3);
                     c.lineTo(x+padWidth-.25,y+height-.4);c.stroke();
                 }
+                c.restore();
                 // A shallow molded rear label recess, no imaginary data.
                 c.strokeStyle="#503e5c";c.lineWidth=.65;c.strokeRect(12,31,39.5,32);
 

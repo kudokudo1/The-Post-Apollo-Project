@@ -65,6 +65,20 @@ Rectangle {
         assert not isGold(rearPixel(x,19.0))
     for x in (19.8,25.3,30.8,36.3,41.8,47.3,52.3):
         assert not isGold(rearPixel(x,10.5)),x
+    # All nine pads have an actual dark pocket margin on every side;
+    # metal cannot touch or protrude through the channel edge.
+    for l,t,w,b in [(9.65,12.05,4.6,21.95),(14.7,5.8,4.8,17.12),
+                    (20.2,5.8,4.8,17.12),(25.7,5.65,4.8,17.12),
+                    (31.2,5.65,4.8,17.12),(36.7,5.8,4.8,17.12),
+                    (42.2,5.8,4.8,17.12),(47.7,5.8,4.5,17.12),
+                    (52.45,5.8,3.25,17.12)]:
+        assert isGold(rearPixel(l+w/2,(t+b)/2))
+        for x,y in [(l+.12,(t+b)/2),(l+w-.12,(t+b)/2),
+                    (l+w/2,t+.12),(l+w/2,b-.12)]:
+            assert not isGold(rearPixel(x,y)),(x,y,rearPixel(x,y).name())
+    # New one-design-pixel dark return is material, not a transparent hole.
+    lip=rearPixel(7.2,16.0)
+    assert lip.name()!="#111019" and lip.red()<39 and lip.blue()<48,lip.name()
     # Existing square remains distinct from plain rear plastic.
     assert rearPixel(12,48).name()!=rearPixel(13.6,48).name()
     # The far-right pocket must end before the notch beginning at y=18.55.

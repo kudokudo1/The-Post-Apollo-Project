@@ -1,6 +1,6 @@
-"""MACHINE M1l: durable, owner-only journal for isolated move-pilot tests.
+"""MACHINE: durable owner-only journal for ordinary local Restore and pilots.
 
-There is no CLI, live Sway runner, Quickshell binding, or automatic recovery.
+This storage module has no CLI, Sway runner or automatic recovery.
 Callers must explicitly pass a journal path and runners. The *only* stored
 fields are allowlisted before-state and state transitions, not window titles,
 browser data, commands, arbitrary serialized desktop snapshots, or tokens.
@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import json
 import os
+import re
 from pathlib import Path
 import sqlite3
 import stat
@@ -21,6 +22,11 @@ ACTIVE = frozenset(("prepared", "dispatching", "uncertain_requires_manual_review
 TERMINAL = frozenset(("verified_moved", "refused_no_confirmed_move"))
 OUTCOMES = TERMINAL | frozenset(("uncertain_requires_manual_review",))
 FIELDS = frozenset(("con_id", "app_id", "workspace", "target_workspace"))
+GEOMETRY_FIELDS = FIELDS | frozenset(("operation", "checkpoint_id", "window_key",
+    "session_tag", "source_output", "target_output", "before_rect", "target_rect",
+    "before_floating"))
+GEOMETRY_OPERATION = "ordinary-local-floating-geometry"
+
 
 
 class JournalError(ValueError):
@@ -56,8 +62,17 @@ def _safe_file(path):
     return True
 
 
+def _clean_rect(rect):
+    if not isinstance(rect, dict) or set(rect) != {"x", "y", "width", "height"}:
+        raise JournalError("INVALID GEOMETRY RECT")
+    for key, value in rect.items():
+        if type(value) is not int or value < (-100000 if key in ("x", "y") else 1) or value > 100000:
+            raise JournalError("INVALID GEOMETRY RECT")
+    return {key: rect[key] for key in ("x", "y", "width", "height")}
+
+
 def _clean_before(before):
-    if not isinstance(before, dict) or set(before) != FIELDS:
+    if not isinstance(before, dict) or set(before) not in (FIELDS, GEOMETRY_FIELDS):
         raise JournalError("INVALID BEFORE STATE")
     con_id = before["con_id"]
     if type(con_id) is not int or con_id < 1 or con_id > 9007199254740991:
@@ -67,6 +82,23 @@ def _clean_before(before):
         if (not isinstance(value, str) or not 1 <= len(value) <= 128
                 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
             raise JournalError("INVALID BEFORE STATE")
+    if set(before) == GEOMETRY_FIELDS:
+        if before["operation"] != GEOMETRY_OPERATION or type(before["before_floating"]) is not bool:
+            raise JournalError("INVALID GEOMETRY OPERATION")
+        for key in ("checkpoint_id", "window_key"):
+            try:
+                if str(uuid.UUID(before[key])) != before[key]:
+                    raise ValueError()
+            except (TypeError, ValueError, AttributeError) as exc:
+                raise JournalError("INVALID GEOMETRY ID") from exc
+        if not isinstance(before["session_tag"], str) or not re.fullmatch(r"[0-9a-f]{64}", before["session_tag"]):
+            raise JournalError("INVALID GEOMETRY SESSION")
+        for key in ("source_output", "target_output"):
+            value = before[key]
+            if not isinstance(value, str) or not 1 <= len(value) <= 128 or any(ord(c)<32 or ord(c)==127 for c in value):
+                raise JournalError("INVALID GEOMETRY OUTPUT")
+        return {**before, "before_rect": _clean_rect(before["before_rect"]),
+                "target_rect": _clean_rect(before["target_rect"])}
     if before["workspace"] == before["target_workspace"]:
         raise JournalError("NO-OP NOT JOURNALED")
     return {"con_id": con_id, "app_id": fields[0],

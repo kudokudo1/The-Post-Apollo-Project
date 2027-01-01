@@ -1,0 +1,252 @@
+"""Ordinary explicit local Restore: one unique floating-window placement.
+
+This is NOT V2 protected execution, a historical identity grant, a shell
+command API, a browser restore, or an arbitrary compositor capability.
+The normal Restore button loads the paired local capture and authorizes
+only this one fixed current-window operation with the ordinary move gate.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+from pathlib import Path
+import stat
+import subprocess
+import time
+import uuid
+
+from MachineCaptureSaveV2 import _frame, _window_keys
+from MachineGeometryV2 import project_geometry
+from MachineGeometryStoreV2 import load_geometry, validate_pair
+from MachineCheckpointStore import load as load_checkpoint
+from MachineMoveApproval import MoveApprovalGate
+from MachineMoveJournal import GEOMETRY_OPERATION, MoveJournal, suggested_path
+from MachineWindowMovePilot import _command_success
+from MachineWindowResolver import _id, NUMBERED_WORKSPACE
+
+
+class GeometryRefused(ValueError):
+    pass
+
+
+def session_tag():
+    # Exact currently inherited same-user socket, never a guessed socket or
+    # another session. The inode is checked again around every dispatch.
+    value = os.environ.get("SWAYSOCK", "")
+    path = Path(value)
+    if not value or not path.is_absolute() or path.is_symlink():
+        raise GeometryRefused("CURRENT SWAY SESSION UNAVAILABLE")
+    info = path.stat()
+    if not stat.S_ISSOCK(info.st_mode) or info.st_uid != os.geteuid():
+        raise GeometryRefused("CURRENT SWAY SESSION UNAVAILABLE")
+    return hashlib.sha256(f"{path}\0{info.st_dev}\0{info.st_ino}\0{info.st_uid}".encode()).hexdigest()
+
+
+def _snapshot(read_runner):
+    first = _frame(read_runner)
+    keys = _window_keys(first[2], first[1], key_factory=lambda: str(uuid.uuid4()))
+    one = project_geometry(*first, window_keys=keys)
+    again = project_geometry(*_frame(read_runner), window_keys=keys)
+    if one != again:
+        raise GeometryRefused("DESKTOP CHANGED DURING GEOMETRY OBSERVATION")
+    by_key = {row["window_key"]: row for row in one["windows"]}
+    rows = {cid:by_key[key] for cid,key in keys.items()}
+    if any(not _id(cid) for cid in rows):
+        raise GeometryRefused("INVALID LIVE CONTAINER")
+    return one, rows
+
+
+def _only(rows, app, con_id=None):
+    matches = [(cid, row) for cid,row in rows.items() if row["app_id"] == app]
+    if len(matches) != 1 or (con_id is not None and matches[0][0] != con_id):
+        raise GeometryRefused("CURRENT WINDOW IDENTITY NOT UNIQUE")
+    return matches[0]
+
+
+def _display_geometry(saved_out, current_out, box):
+    if saved_out["scale"] != current_out["scale"] or saved_out["transform"] != current_out["transform"]:
+        raise GeometryRefused("MONITOR SCALE OR TRANSFORM CHANGED")
+    old = saved_out["rect"]
+    now = current_out["rect"]
+    target = {"x":now["x"]+box["x"]-old["x"],"y":now["y"]+box["y"]-old["y"],
+              "width":box["width"],"height":box["height"]}
+    def inside(r, bounds):
+        return (r["width"] >= 100 and r["height"] >= 80
+            and r["x"] >= bounds["x"] and r["y"] >= bounds["y"]
+            and r["x"]+r["width"] <= bounds["x"]+bounds["width"]
+            and r["y"]+r["height"] <= bounds["y"]+bounds["height"])
+    if not inside(box,old) or not inside(target,now):
+        raise GeometryRefused("SAVED RECTANGLE DOES NOT FIT CURRENT MONITOR")
+    return target
+
+
+def read_saved(checkpoint_id, document, *, reader=load_geometry):
+    record = reader(checkpoint_id)
+    if (record.get("status") != "loaded" or record.get("checkpoint_id") != checkpoint_id
+            or record.get("geometry_available") is not True or record.get("read_only") is not True):
+        return None
+    _, geo = validate_pair(document, record["geometry"])
+    return geo
+
+
+def _plan(checkpoint_id, document, saved, app, *, allow_cold_float, read_runner, probe):
+    session = probe()
+    current, rows = _snapshot(read_runner)
+    if probe() != session:
+        raise GeometryRefused("SWAY SESSION CHANGED")
+    matching = [row for row in saved["windows"] if row["app_id"] == app]
+    if len(matching)!=1 or len([w for w in document["windows"] if w["app_id"]==app])!=1:
+        raise GeometryRefused("SAVED WINDOW IDENTITY NOT UNIQUE")
+    target = matching[0]
+    con_id,live = _only(rows,app)
+    if not target["floating"] or target["fullscreen_mode"] or live["fullscreen_mode"]:
+        raise GeometryRefused("ONLY NONFULLSCREEN FLOATING WINDOWS HAVE EXACT RECTANGLES")
+    if not live["floating"] and not allow_cold_float:
+        raise GeometryRefused("EXISTING TILED WINDOW REQUIRES MANUAL REVIEW")
+    destination = target["workspace"]
+    outputs = {o["connector"]:o for o in current["outputs"]}
+    saved_out = next(o for o in saved["outputs"] if o["connector"]==target["output"])
+    current_out = outputs.get(target["output"])
+    if current_out is None:
+        raise GeometryRefused("SAVED MONITOR NOT CONNECTED")
+    workspace_out = {w["name"]:w["output"] for w in current["workspaces"]}
+    if destination in workspace_out and workspace_out[destination]!=target["output"]:
+        raise GeometryRefused("SAVED WORKSPACE ON DIFFERENT MONITOR")
+    if live["workspace"] != destination:
+        if not NUMBERED_WORKSPACE.fullmatch(destination):
+            raise GeometryRefused("ONLY NUMBERED WORKSPACE MOVES SUPPORTED")
+        if destination not in workspace_out and live["output"]!=target["output"]:
+            raise GeometryRefused("CREATE WORKSPACE ON SAVED MONITOR FIRST")
+    box = _display_geometry(saved_out,current_out,target["rect"])
+    before = {"operation":GEOMETRY_OPERATION,"checkpoint_id":checkpoint_id,
+              "window_key":target["window_key"],"session_tag":session,
+              "app_id":app,"con_id":con_id,"workspace":live["workspace"],
+              "target_workspace":destination,"source_output":live["output"],
+              "target_output":target["output"],"before_floating":live["floating"],
+              "before_rect":live["rect"],"target_rect":box}
+    # Refuse any other matching app instance and concurrent window identity/
+    # location changes. Tiling neighbours may be reflowed by the compositor
+    # during a newly launched window's explicit floating conversion.
+    others = {cid:(w["app_id"],w["workspace"],w["output"],w["floating"],w["fullscreen_mode"],
+                   w["rect"] if w["floating"] else None) for cid,w in rows.items() if cid!=con_id}
+    return before,current_out,others
+
+
+def restore_floating(checkpoint_id, document, saved, app, *, allow_cold_float=False,
+                     read_runner=subprocess.run, command_runner=subprocess.run,
+                     journal=None, probe=session_tag, sleep=time.sleep):
+    """One user-click scope. Recheck current ownership, dispatch once, verify.
+
+    Geometry uses actual Sway logical outer container coordinates. The saved
+    screen-local offset is translated if the same monitor was repositioned.
+    No fit scaling, clamped success, guessed duplicate identities or replay.
+    """
+    if saved is None:
+        return {"status":"unavailable","reason":"NO SAVED GEOMETRY"}
+    journal = journal if journal is not None else MoveJournal(suggested_path())
+    def stored_unchanged():
+        current = load_checkpoint(checkpoint_id)
+        if (current.get("status")!="loaded" or current.get("checkpoint",{}).get("id")!=checkpoint_id
+                or current.get("document")!=document or read_saved(checkpoint_id,document)!=saved):
+            raise GeometryRefused("SAVED CHECKPOINT CHANGED")
+    try:
+        stored_unchanged()
+        before,out,others = _plan(checkpoint_id,document,saved,app,allow_cold_float=allow_cold_float,
+                                  read_runner=read_runner,probe=probe)
+        if (before["before_floating"] and before["workspace"]==before["target_workspace"]
+                and before["source_output"]==before["target_output"] and before["before_rect"]==before["target_rect"]):
+            return {"status":"already","reason":"SAVED FLOATING RECTANGLE VERIFIED"}
+        gate=MoveApprovalGate()
+        review=gate.review_local_geometry(checkpoint_id,document,before)
+        grant=gate.approve_local_geometry(checkpoint_id,document,before,
+                    review_id=review["review_id"],confirmation_text=review["confirmation_text"])
+        again=_plan(checkpoint_id,document,saved,app,allow_cold_float=allow_cold_float,
+                    read_runner=read_runner,probe=probe)
+        if again!=(before,out,others):
+            raise GeometryRefused("WINDOW OR MONITOR CHANGED BEFORE RESTORE")
+        stored_unchanged()
+        gate.consume_local_geometry(checkpoint_id,document,before,approval_token=grant["approval_token"])
+    except GeometryRefused as exc:
+        return {"status":"unavailable","reason":str(exc)}
+    except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError):
+        return {"status":"unavailable","reason":"SAVED GEOMETRY OR CURRENT WINDOW UNAVAILABLE"}
+    # Durable reservation shares the existing normal move journal. There is
+    # no parallel pending geometry transaction or bypass of an old hold.
+    op=journal.begin(before)
+    journal.mark_dispatching(op)
+    cid=before["con_id"]
+    workspace=before["workspace"]
+    output=before["source_output"]
+    floating=before["before_floating"]
+    rect=before["before_rect"]
+    target=before["target_rect"]
+    prefix=f"[con_id={cid}] "
+    dispatched=0
+
+    def observe():
+        if probe()!=before["session_tag"]:
+            raise GeometryRefused("SWAY SESSION CHANGED")
+        current,rows=_snapshot(read_runner)
+        if probe()!=before["session_tag"]:
+            raise GeometryRefused("SWAY SESSION CHANGED")
+        _,w=_only(rows,app,cid)
+        observed_others={other:(r["app_id"],r["workspace"],r["output"],r["floating"],r["fullscreen_mode"],
+                          r["rect"] if r["floating"] else None) for other,r in rows.items() if other!=cid}
+        outputs={o["connector"]:o for o in current["outputs"]}
+        if w["fullscreen_mode"] or observed_others!=others or outputs.get(before["target_output"])!=out:
+            raise GeometryRefused("OTHER WINDOW OR MONITOR STATE CHANGED")
+        mapped={r["name"]:r["output"] for r in current["workspaces"]}
+        if before["target_workspace"] in mapped and mapped[before["target_workspace"]]!=before["target_output"]:
+            raise GeometryRefused("TARGET WORKSPACE MOVED")
+        return w
+
+    def dispatch(command, predicate):
+        nonlocal dispatched
+        w=observe()
+        if (w["workspace"]!=workspace or w["output"]!=output
+                or w["floating"]!=floating or w["rect"]!=rect):
+            raise GeometryRefused("SELECTED WINDOW CHANGED BEFORE COMMAND")
+        if probe()!=before["session_tag"]:
+            raise GeometryRefused("SWAY SESSION CHANGED")
+        dispatched+=1
+        result=command_runner(["swaymsg","-r","-t","command",prefix+command],
+                              check=False,capture_output=True,timeout=3,shell=False)
+        if not _command_success(result):
+            raise GeometryRefused("COMPOSITOR COMMAND NOT VERIFIED")
+        # Observe only; never resend a command or approximate a rectangle.
+        for delay in (0,.06,.12,.22,.40):
+            if delay:sleep(delay)
+            try:w=observe()
+            except GeometryRefused:raise
+            if predicate(w):return w
+        raise GeometryRefused("COMPOSITOR RECTANGLE NOT VERIFIED")
+
+    try:
+        if not floating:
+            w=dispatch("floating enable",lambda w:w["floating"] and w["workspace"]==workspace and w["output"]==output)
+            floating,rect=w["floating"],w["rect"]
+        if workspace!=before["target_workspace"]:
+            w=dispatch("move --no-auto-back-and-forth container to workspace "+before["target_workspace"],
+                       lambda w:w["workspace"]==before["target_workspace"] and w["output"]==before["target_output"] and w["floating"])
+            workspace,output,rect=w["workspace"],w["output"],w["rect"]
+        if (rect["width"],rect["height"])!=(target["width"],target["height"]):
+            w=dispatch(f"resize set {target['width']} px {target['height']} px",
+                       lambda w:w["workspace"]==workspace and w["output"]==output and w["floating"]
+                       and (w["rect"]["width"],w["rect"]["height"])==(target["width"],target["height"]))
+            rect=w["rect"]
+        if rect!=target:
+            w=dispatch(f"move absolute position {target['x']} px {target['y']} px",
+                       lambda w:w["workspace"]==workspace and w["output"]==output and w["floating"] and w["rect"]==target)
+            rect=w["rect"]
+        w=observe()
+        if w["rect"]!=target or w["workspace"]!=before["target_workspace"] or w["output"]!=before["target_output"] or not w["floating"]:
+            raise GeometryRefused("FINAL RECTANGLE NOT VERIFIED")
+    except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError):
+        # Even a refusal with an ambiguous native command outcome must not be
+        # retried. An interrupted reservation stays visible until manual review.
+        status="uncertain_requires_manual_review" if dispatched else "refused_no_confirmed_move"
+        journal.finish(op,status,None)
+        return {"status":"uncertain" if dispatched else "unavailable",
+                "reason":"GEOMETRY UNCERTAIN; NO AUTOMATIC RETRY" if dispatched else "GEOMETRY CHANGED BEFORE DISPATCH"}
+    journal.finish(op,"verified_moved",workspace)
+    return {"status":"verified","reason":"SAVED FLOATING SIZE AND MONITOR-RELATIVE POSITION VERIFIED"}

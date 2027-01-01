@@ -23,6 +23,7 @@ from MachineMoveApproval import MoveApprovalGate
 from MachineMoveReviewRead import _candidate_request
 from MachineMoveApply import apply_one
 from MachineMoveJournal import MoveJournal, suggested_path
+from MachineOrdinaryGeometry import restore_floating, read_saved
 
 MAX_APPS = 40
 MAX_LAUNCHES = 12
@@ -82,6 +83,8 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
                        command_runner=subprocess.run,
                        launch_runner=subprocess.run,
                        journal_factory=MoveJournal,
+                       geometry_reader=read_saved,
+                       geometry_adapter=restore_floating,
                        sleep=time.sleep):
     saved = load_adapter(checkpoint_id)
     if (not isinstance(saved, dict) or saved.get("status") != "loaded"
@@ -108,6 +111,15 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
 
     counts = {"moved": 0, "opened": 0, "in_place": 0,
               "pending": 0, "skipped": 0}
+    geometry_counts = {"verified":0,"unavailable":0}
+    # Only read the geometry sidecar for an actual saved floating window.
+    # Missing/legacy geometry does not invalidate ordinary workspace restore.
+    geometry = None
+    if any(w.get("floating") for w in document["windows"]):
+        try:
+            geometry = geometry_reader(checkpoint_id,document)
+        except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError):
+            geometry = None
     items = []
     launches = 0
     stopped = False
@@ -132,11 +144,6 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
                 raise RestoreError("WINDOW IDENTITY NOT UNIQUE")
             candidate = matches[0]
             outcome = candidate["status"]
-            if outcome == "already":
-                counts["in_place"] += 1
-                items.append({"app_id": app_id, "outcome": "in_place",
-                              "reason": "ALREADY IN SAVED WORKSPACE AND MONITOR"})
-                continue
             was_opened = False
             if outcome == "manual" and candidate["reason"] == "APP NOT RUNNING":
                 if launches >= MAX_LAUNCHES:
@@ -160,11 +167,41 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
                                   "reason": "APP START REQUESTED; WINDOW NOT YET VISIBLE"})
                     continue
                 outcome = candidate["status"]
+            floating = apps[app_id][0].get("floating") is True
+            geometry_reason = ""
+            if floating:
+                # A cold launch may initially be tiled; only that launched,
+                # unique app can be converted to its saved floating state.
+                # Existing tiled windows are never converted implicitly.
+                if geometry is not None and (outcome in ("already","candidate")
+                        or (was_opened and candidate.get("reason")=="WINDOW STATE REQUIRES REVIEW")):
+                    result = geometry_adapter(checkpoint_id,document,geometry,app_id,
+                        allow_cold_float=was_opened,read_runner=read_runner,
+                        command_runner=command_runner,journal=journal_factory(suggested_path()),sleep=sleep)
+                    if result["status"] in ("verified","already"):
+                        geometry_counts["verified"]+=1
+                        category = "opened" if was_opened else "moved" if result["status"]=="verified" else "in_place"
+                        counts[category]+=1
+                        items.append({"app_id":app_id,"outcome":category,"reason":result["reason"],
+                                      "geometry":"verified"})
+                        continue
+                    if result["status"]=="uncertain":
+                        geometry_counts["unavailable"]+=1
+                        counts["skipped"]+=1;stopped=True
+                        items.append({"app_id":app_id,"outcome":"skipped","reason":result["reason"],
+                                      "geometry":"uncertain"})
+                        continue
+                    geometry_reason = result["reason"]
+                else:
+                    geometry_reason = "SAVED FLOATING GEOMETRY UNAVAILABLE"
+                geometry_counts["unavailable"]+=1
             if outcome == "already":
                 counts["opened" if was_opened else "in_place"] += 1
                 items.append({"app_id": app_id,
                               "outcome": "opened" if was_opened else "in_place",
-                              "reason": "VISIBLE ON SAVED WORKSPACE AND MONITOR"})
+                              "reason": ("WORKSPACE AND MONITOR VERIFIED; "+geometry_reason
+                                         if floating else "VISIBLE ON SAVED WORKSPACE AND MONITOR; TILED SIZE MANAGED BY SWAY"),
+                              "geometry":"unavailable" if floating else "tiling_managed"})
                 continue
             if outcome != "candidate":
                 raise RestoreError(candidate.get("reason", "WINDOW NOT MATCHED"))
@@ -175,7 +212,9 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
                 counts["opened" if was_opened else "moved"] += 1
                 items.append({"app_id": app_id,
                               "outcome": "opened" if was_opened else "moved",
-                              "reason": "WORKSPACE AND MONITOR VERIFIED; SIZE/POSITION NOT RESTORED"})
+                              "reason": ("WORKSPACE AND MONITOR VERIFIED; "+geometry_reason
+                                         if floating else "WORKSPACE AND MONITOR VERIFIED; TILED SIZE MANAGED BY SWAY"),
+                              "geometry":"unavailable" if floating else "tiling_managed"})
             else:
                 counts["skipped"] += 1
                 stopped = True
@@ -190,9 +229,10 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
             items.append({"app_id": app_id, "outcome": "skipped", "reason": reason})
             if not isinstance(error, RestoreError):
                 stopped = True
-    status = "complete" if counts["skipped"] == 0 and counts["pending"] == 0 else "partial"
+    status = "complete" if counts["skipped"] == 0 and counts["pending"] == 0 and geometry_counts["unavailable"] == 0 else "partial"
     return {"kind": RESULT_KIND, "checkpoint_id": checkpoint_id,
             "status": status, "counts": counts, "items": items,
+            "geometry_counts":geometry_counts,
             "no_automatic_retry": True}
 
 

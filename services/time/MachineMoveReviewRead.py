@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from MachineMoveApproval import MoveApprovalGate, ApprovalError
-from MachineMoveJournal import MoveJournal, JournalError, suggested_path
+from MachineMoveJournal import MoveJournal, JournalError, suggested_path, GEOMETRY_OPERATION
 from MachineMoveReconciliation import inspect_pending, ReconciliationError
 from MachineWindowMovePilot import MoveRefused
 
@@ -83,6 +83,8 @@ def review_interruptions(*, journal, read_runner):
             "from_workspace": before["workspace"],
             "to_workspace": before["target_workspace"],
             "requires_manual_review": True,
+            **({"operation":"floating_geometry","before_rect":before["before_rect"],
+                "target_rect":before["target_rect"]} if before.get("operation")==GEOMETRY_OPERATION else {}),
         })
     return {
         "kind": "machine-m1o-interruption-review",

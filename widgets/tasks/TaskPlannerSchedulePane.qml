@@ -322,6 +322,7 @@ Item {
     }
     ListView {
         id: taskList
+        objectName: "task-plannerschedulepane-taskList"
         anchors.top: filters.bottom
         anchors.topMargin: 7
         anchors.bottom: confirm.top
@@ -343,7 +344,7 @@ Item {
                 id: candidate
                 readonly property var modelData: taskListGlowSlot.modelData
                 x: 12
-                width: Math.max(0, taskList.width - 24)
+                width: Math.max(0, taskList.width - 24 - taskListRail.reservedExtent)
                 height: 42
                 TaskGlowText {
                     anchors.top: parent.top
@@ -377,4 +378,17 @@ Item {
             }
         }
     }
+    NeonScrollBar {
+        id: taskListRail
+        objectName: "task-plannerschedulepane-taskList-rail"
+        flickable: taskList
+        geometryMode: "viewport"
+        accountForContentOrigin: true
+        // List's negative 12px margin is for glow; its rail and hit lane
+        // must stay inside the actual panel, including clipped Hub mounts.
+        edgeInset: 2
+        rightInset: 14
+        visible: taskList.visible && scrollable
+    }
+
 }

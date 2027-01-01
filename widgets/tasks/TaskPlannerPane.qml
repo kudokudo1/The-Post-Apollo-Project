@@ -291,6 +291,7 @@ Item {
     }
     ListView {
         id: agendaList
+        objectName: "task-plannerpane-agendaList"
         visible: !planner.scheduleMode
         anchors.top: agendaTitle.bottom
         anchors.topMargin: 8
@@ -312,7 +313,7 @@ Item {
                 id: agendaListGlowSlotContent
                 readonly property var modelData: agendaListGlowSlot.modelData
                 x: 12
-                width: Math.max(0, agendaList.width - 24)
+                width: Math.max(0, agendaList.width - 24 - agendaListRail.reservedExtent)
                 height: 42
                 TaskGlowText {
                     anchors.left: parent.left
@@ -344,6 +345,19 @@ Item {
             }
         }
     }
+    NeonScrollBar {
+        id: agendaListRail
+        objectName: "task-plannerpane-agendaList-rail"
+        flickable: agendaList
+        geometryMode: "viewport"
+        accountForContentOrigin: true
+        // List's negative 12px margin is for glow; its rail and hit lane
+        // must stay inside the actual panel, including clipped Hub mounts.
+        edgeInset: 2
+        rightInset: 14
+        visible: agendaList.visible && scrollable
+    }
+
     TaskPlannerSchedulePane {
         id: schedulePane
         anchors.top: agendaTitle.bottom

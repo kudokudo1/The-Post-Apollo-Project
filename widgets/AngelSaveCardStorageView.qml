@@ -16,20 +16,31 @@ Rectangle {
         spacing:4
         GohuText { width:parent.width; text:"ANGEL / INTERNAL STORAGE"; color:Colors.cyan; font.pixelSize:13; elide:Text.ElideRight }
         GohuText { width:parent.width; text:"SD CARD / READ ONLY"; color:Colors.blue; font.pixelSize:10 }
-        ListView {
-            objectName:"angelSaveCardStorageRows"
+        Item {
             width:parent.width
             height:Math.max(0,parent.height-62)
-            clip:true
-            model:view.visible ? view.owner.saveCardStorageRows : []
-            delegate:Row {
-                required property var modelData
-                width:ListView.view.width
-                height:18
-                GohuText { width:parent.width*.46; text:parent.modelData.title; elide:Text.ElideRight;
-                    color:parent.modelData.section ? Colors.cyan : Colors.white; font.pixelSize:10 }
-                GohuText { width:parent.width*.54; text:parent.modelData.detail; elide:Text.ElideRight;
-                    color:parent.modelData.section ? Colors.blue : Colors.cyan; font.pixelSize:9 }
+            ListView {
+                id: storageRows
+                objectName:"angelSaveCardStorageRows"
+                anchors.fill:parent
+                clip:true
+                model:view.visible ? view.owner.saveCardStorageRows : []
+                delegate:Row {
+                    required property var modelData
+                    width:Math.max(0,ListView.view.width-storageRail.reservedExtent)
+                    height:18
+                    GohuText { width:parent.width*.46; text:parent.modelData.title; elide:Text.ElideRight;
+                        color:parent.modelData.section ? Colors.cyan : Colors.white; font.pixelSize:10 }
+                    GohuText { width:parent.width*.54; text:parent.modelData.detail; elide:Text.ElideRight;
+                        color:parent.modelData.section ? Colors.blue : Colors.cyan; font.pixelSize:9 }
+                }
+            }
+            NeonScrollBar {
+                id: storageRail
+                objectName: "angelSaveCardStorageRail"
+                flickable: storageRows
+                geometryMode: "viewport"
+                accountForContentOrigin: true
             }
         }
         ActionButton {

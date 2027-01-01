@@ -75,27 +75,38 @@ FocusScope {
                 text: "NO PHYSICAL OUTPUTS FOUND"
                 color: Colors.white
             }
-            ListView {
-                id: devices
+            Item {
                 width: parent.width
                 height: Math.max(0, parent.height - y)
-                clip: true
-                spacing: 4
-                model: root.options
-                delegate: ActionButton {
-                    required property var modelData
-                    width: ListView.view.width
-                    height: 36
-                    label: root.nameOf(modelData)
-                    labelPixelSize: 11
-                    selected: modelData === root.currentOutput
-                    available: root.active && modelData && modelData.ready && !!modelData.audio
-                            && modelData !== root.currentOutput && modelData !== root.preferredOutput
-                    accentColor: Colors.cyan
-                    Accessible.name: label
-                       + (modelData === root.currentOutput ? ", " + root.activeLabel
-                          : modelData === root.preferredOutput ? ", preferred, not current" : "")
-                    onLeftClicked: if (available) root.outputRequested(modelData)
+                ListView {
+                    id: devices
+                    objectName: "mixer-outputpicker-list"
+                    anchors.fill: parent
+                    clip: true
+                    spacing: 4
+                    model: root.options
+                    delegate: ActionButton {
+                        required property var modelData
+                        width: Math.max(0, ListView.view.width - devicesRail.reservedExtent)
+                        height: 36
+                        label: root.nameOf(modelData)
+                        labelPixelSize: 11
+                        selected: modelData === root.currentOutput
+                        available: root.active && modelData && modelData.ready && !!modelData.audio
+                                && modelData !== root.currentOutput && modelData !== root.preferredOutput
+                        accentColor: Colors.cyan
+                        Accessible.name: label
+                           + (modelData === root.currentOutput ? ", " + root.activeLabel
+                              : modelData === root.preferredOutput ? ", preferred, not current" : "")
+                        onLeftClicked: if (available) root.outputRequested(modelData)
+                    }
+                }
+                NeonScrollBar {
+                    id: devicesRail
+                    objectName: "mixer-outputpicker-rail"
+                    flickable: devices
+                    geometryMode: "viewport"
+                    accountForContentOrigin: true
                 }
             }
         }

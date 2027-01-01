@@ -244,28 +244,39 @@ Item {
                 Keys.onSpacePressed: root.removeSlot()
                 onLeftClicked: root.removeSlot()
             }
-            ListView {
-                id: devices
+            Item {
                 width: parent.width
                 height: Math.max(0, parent.height - y)
-                clip: true
-                spacing: 4
-                model: root.knownOptions
-                delegate: ActionButton {
-                    required property var modelData
-                    objectName: "mixer-hardware-device"
-                    width: ListView.view.width
-                    height: 32
-                    label: root.labelFor(modelData)
-                    selected: root.keyFor(modelData) === root.assignment?.key
-                    available: root.active && root.settingsReady
-                    activeFocusOnTab: available
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Assign " + root.labelFor(modelData)
-                    Accessible.onPressAction: root.assign(modelData)
-                    Keys.onReturnPressed: root.assign(modelData)
-                    Keys.onSpacePressed: root.assign(modelData)
-                    onLeftClicked: root.assign(modelData)
+                ListView {
+                    id: devices
+                    objectName: "mixer-hardwareoutputs-list"
+                    anchors.fill: parent
+                    clip: true
+                    spacing: 4
+                    model: root.knownOptions
+                    delegate: ActionButton {
+                        required property var modelData
+                        objectName: "mixer-hardware-device"
+                        width: Math.max(0, ListView.view.width - devicesRail.reservedExtent)
+                        height: 32
+                        label: root.labelFor(modelData)
+                        selected: root.keyFor(modelData) === root.assignment?.key
+                        available: root.active && root.settingsReady
+                        activeFocusOnTab: available
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Assign " + root.labelFor(modelData)
+                        Accessible.onPressAction: root.assign(modelData)
+                        Keys.onReturnPressed: root.assign(modelData)
+                        Keys.onSpacePressed: root.assign(modelData)
+                        onLeftClicked: root.assign(modelData)
+                    }
+                }
+                NeonScrollBar {
+                    id: devicesRail
+                    objectName: "mixer-hardwareoutputs-rail"
+                    flickable: devices
+                    geometryMode: "viewport"
+                    accountForContentOrigin: true
                 }
             }
         }

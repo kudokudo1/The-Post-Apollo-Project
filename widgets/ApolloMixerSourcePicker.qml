@@ -72,67 +72,78 @@ FocusScope {
                 font.pixelSize: 10
             }
 
-            ListView {
-                id: listing
+            Item {
                 width: parent.width
                 height: Math.max(24, parent.height - y)
-                model: root.inventoryRows.concat(root.sourceRows.map(row => ({
-                    kind: "APP", label: row.label, key: row.key, mode: row.mode,
-                    liveCount: row.liveCount
-                })))
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-
-                Text {
-                    anchors.top: parent.top
-                    anchors.topMargin: 8
-                    visible: listing.count === 0
-                    color: "#c9c8d1"
-                    text: "No available audio devices, players or known apps."
-                    font.pixelSize: 11
-                }
-
-                delegate: Item {
-                    id: source
-                    required property var modelData
-                    width: ListView.view.width
-                    height: modelData.kind === "APP" ? 50 : 29
+                ListView {
+                    id: listing
+                    objectName: "mixer-sourcepicker-list"
+                    anchors.fill: parent
+                    model: root.inventoryRows.concat(root.sourceRows.map(row => ({
+                        kind: "APP", label: row.label, key: row.key, mode: row.mode,
+                        liveCount: row.liveCount
+                    })))
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
 
                     Text {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        color: "#ffffff"
-                        elide: Text.ElideRight
-                        text: source.modelData.kind + "  ·  " + source.modelData.label
-                            + "  ·  " + (source.modelData.kind !== "APP"
-                                ? source.modelData.detail : source.modelData.liveCount > 0
-                                    ? source.modelData.liveCount + " connected" : "Not connected")
+                        anchors.top: parent.top
+                        anchors.topMargin: 8
+                        visible: listing.count === 0
+                        color: "#c9c8d1"
+                        text: "No available audio devices, players or known apps."
                         font.pixelSize: 11
-                        textFormat: Text.PlainText
                     }
 
-                    Row {
-                        anchors.left: parent.left
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 5
-                        spacing: 5
-                        visible: source.modelData.kind === "APP"
+                    delegate: Item {
+                        id: source
+                        required property var modelData
+                        width: Math.max(0, ListView.view.width - listingRail.reservedExtent)
+                        height: modelData.kind === "APP" ? 50 : 29
 
-                        Repeater {
-                            model: ["auto", "pin", "hide"]
+                        Text {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            color: "#ffffff"
+                            elide: Text.ElideRight
+                            text: source.modelData.kind + "  ·  " + source.modelData.label
+                                + "  ·  " + (source.modelData.kind !== "APP"
+                                    ? source.modelData.detail : source.modelData.liveCount > 0
+                                        ? source.modelData.liveCount + " connected" : "Not connected")
+                            font.pixelSize: 11
+                            textFormat: Text.PlainText
+                        }
 
-                            Controls.Button {
-                                required property string modelData
-                                width: 55
-                                height: 27
-                                text: modelData.toUpperCase()
-                                checkable: false
-                                highlighted: source.modelData.mode === modelData
-                                Accessible.name: text + " " + source.modelData.label
-                                onClicked: root.sourceModeRequested(source.modelData.key, modelData)
+                        Row {
+                            anchors.left: parent.left
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 5
+                            spacing: 5
+                            visible: source.modelData.kind === "APP"
+
+                            Repeater {
+                                model: ["auto", "pin", "hide"]
+
+                                Controls.Button {
+                                    required property string modelData
+                                    width: Math.min(55, Math.max(0, (source.width - 10) / 3))
+                                    height: 27
+                                    text: modelData.toUpperCase()
+                                    checkable: false
+                                    highlighted: source.modelData.mode === modelData
+                                    Accessible.name: text + " " + source.modelData.label
+                                    onClicked: root.sourceModeRequested(source.modelData.key, modelData)
+                                }
                             }
                         }
                     }
+                }
+                Shared.NeonScrollBar {
+                    id: listingRail
+                    objectName: "mixer-sourcepicker-rail"
+                    flickable: listing
+                    geometryMode: "viewport"
+                    accountForContentOrigin: true
                 }
             }
         }

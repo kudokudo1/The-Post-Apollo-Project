@@ -87,6 +87,7 @@ Item {
 
     ListView {
         id: dueList
+        objectName: "task-todaypane-dueList"
         anchors.top: summary.bottom
         anchors.topMargin: 11
         anchors.bottom: parent.bottom
@@ -109,7 +110,7 @@ Item {
                 id: rowItem
                 readonly property var modelData: dueListGlowSlot.modelData
                 x: 12
-                width: Math.max(0, dueList.width - 24)
+                width: Math.max(0, dueList.width - 24 - dueListRail.reservedExtent)
                 height: modelData.kind === "header" ? 26 : 42
     
                 TaskSelectableGlowText {
@@ -171,6 +172,19 @@ Item {
             }
         }
     }
+    NeonScrollBar {
+        id: dueListRail
+        objectName: "task-todaypane-dueList-rail"
+        flickable: dueList
+        geometryMode: "viewport"
+        accountForContentOrigin: true
+        // List's negative 12px margin is for glow; its rail and hit lane
+        // must stay inside the actual panel, including clipped Hub mounts.
+        edgeInset: 2
+        rightInset: 14
+        visible: dueList.visible && scrollable
+    }
+
 
     TaskSelectableGlowText {
         selectedTextDraftHandoff: todayPane.selectedTextDraftHandoff

@@ -27,6 +27,7 @@ Window {
         C.OpenButton { objectName:"wide";width:185;height:36;label:"OPEN REFERENCE";onLeftClicked:root.actions++ }
         C.OpenButton { objectName:"disabled";width:94;height:30;available:false;onLeftClicked:root.actions++ }
         C.ActionButton { objectName:"ordinary";width:80;height:30;label:"LOAD";onLeftClicked:root.actions++ }
+        C.OpenButton { objectName:"folder";width:120;height:30;label:"OPEN FOLDER";onLeftClicked:root.actions++ }
     }
     C.OpenControlArtwork {objectName:"markerWitness";x:10;y:120;width:120;height:120}
     W.SoulCanvasDocumentMenu {objectName:"canvasMenu";x:150;y:120;width:190;height:280;onOpenFileRequested:root.openFile++}

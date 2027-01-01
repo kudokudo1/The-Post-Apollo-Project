@@ -76,12 +76,10 @@ Item{
                                     SoulMenuHashText{objectName:"soulCanvasSaveCaption_"+commandRow.row.id;height:17;verticalAlignment:Text.AlignVCenter;surfaceSelectable:false;surfaceRole:"control";text:commandRow.row.label;color:commandButton.saveLightFace?Colors.black:Colors.white;font.pixelSize:9}
                                 }
                                 Loader {
-                                    active:commandButton.openKey;anchors.centerIn:parent
-                                    width:Math.min(parent.width,68);height:parent.height
-                                    sourceComponent:Row {
-                                        spacing:4
-                                        OpenControlArtwork{width:34;height:Math.min(15,commandButton.height-4);horizontal:true;anchors.verticalCenter:parent.verticalCenter;illuminate:commandButton.interactive&&!commandButton.hovered&&!commandButton.pressed&&!commandButton.selected}
-                                        SoulMenuHashText{height:parent.height;verticalAlignment:Text.AlignVCenter;surfaceSelectable:false;surfaceRole:"control";text:commandRow.row.label;color:commandButton.primaryColor;font.pixelSize:9}
+                                    active:commandButton.openKey;anchors.fill:parent;anchors.margins:2
+                                    sourceComponent:OpenActionContent {
+                                        caption:commandRow.row.label;captionColor:commandButton.primaryColor;captionPixelSize:9
+                                        illuminate:commandButton.interactive&&!commandButton.hovered&&!commandButton.pressed&&!commandButton.selected
                                     }
                                 }
                                 interactive:commandRow.row.ready===true

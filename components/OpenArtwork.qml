@@ -1,6 +1,6 @@
 import QtQuick
 
-// The approved Rev07 flip-key, Variant B. No role palette or duplicate glyph
+// The approved V16 flat B2 flip-key (no blade reflection). No role palette or duplicate glyph
 // alters its ink; the surrounding control owns interaction and state feedback.
 Image {
     id: artwork

@@ -201,6 +201,8 @@ Window {
     open_file=visual(w.contentItem(),"shelfOpenFile")
     assert visual(open_file,"openKeyArtwork") and open_file.property("openKey"),"actual selected file Open hardware"
     assert open_file.property("accentColor").name()=="#ed981a"
+    assert visual(open_file,"openKeyArtwork").property("horizontal")
+    assert visual(open_file,"openActionRenderedCaption").property("text")=="OPEN"
     place("Videos");finish_scan();select("edit.mp4")
     outlet("dvd");available("shelfSendOpticalUsb",True)
     request("shelfSetOutEject","dvd");no_alternative();request("shelfSendOpticalUsb","usb")
@@ -208,6 +210,9 @@ Window {
     open_folder=visual(w.contentItem(),"shelfOpenFolder")
     assert visual(open_folder,"openKeyArtwork") and open_folder.property("openKey"),"actual selected folder Open hardware"
     assert open_folder.property("accentColor").name()=="#ed981a"
+    assert visual(open_folder,"openKeyArtwork").property("horizontal")
+    folder_caption=visual(open_folder,"openActionRenderedCaption")
+    assert folder_caption.property("text")=="OPEN FOLDER" and folder_caption.isVisible()
     click("shelfOpenFolder");assert current()==visit("Private") and busy()
     argv=process.property("command").toVariant();assert argv[0]=="find",argv
     code=pipe_close();before=starts();place("Music")

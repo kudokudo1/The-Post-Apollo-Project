@@ -32,6 +32,8 @@ with tempfile.TemporaryDirectory() as temp:
         QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,pos);QTest.qWait(60)
     hospital=find("hospitalOpen")
     assert art(hospital) and QQmlProperty.read(hospital,"border.color").name()=="#ed981a"
+    assert find("openActionRenderedCaption",hospital).property("text")=="OPEN ROOM"
+    assert hospital.property("label")=="OPEN ROOM"
     click(hospital);assert window.property("hospitalActions")==1
     click(find("hospitalDisabled"));assert window.property("hospitalActions")==1
     assert not art(find("hospitalOrdinary"))
@@ -40,6 +42,9 @@ with tempfile.TemporaryDirectory() as temp:
     action=next(i for i in buttons if i.property("openKey"))
     status=next(i for i in buttons if not i.property("openKey"))
     assert art(action) and not art(status)
+    assert find("openActionRenderedCaption",action).isVisible()
+    assert find("openActionRenderedCaption",action).property("text")=="OPEN"
+    assert art(action)[0].property("horizontal")
     assert QQmlProperty.read(action,"border.color").name()=="#ed981a"
     click(action);assert window.property("issueActions")==1 and action.property("keyboardSelected")
     assert variant(window.property("openedRow"))["number"]==42
@@ -49,6 +54,7 @@ with tempfile.TemporaryDirectory() as temp:
     feed=find("actualFeed")
     actions=[i for i in walk(feed) if i.property("openKey") and i.isVisible()]
     assert len(actions)==2 and all(art(i) for i in actions)
+    assert {find("openActionRenderedCaption",i).property("text").upper() for i in actions}=={"OPEN FILE","OPEN DIFF"}
     for action in actions:
         click(action)
         assert window.property("lastAction") in ("OPEN_FILE","OPEN_DIFF")

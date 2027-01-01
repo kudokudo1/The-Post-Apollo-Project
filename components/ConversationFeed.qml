@@ -1,4 +1,5 @@
 import QtQuick
+import "OpenPresentationPolicy.js" as OpenPresentation
 import Quickshell
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
@@ -674,10 +675,12 @@ Rectangle {
                             id: richActionButton
                             required property var modelData
                             readonly property bool openKey:["OPEN_FILE","OPEN_DIFF"].includes(String(modelData.action||""))
+                            Accessible.role: Accessible.Button
+                            Accessible.name: String(modelData.label||"")
 
                             width: Math.max(
                                 54,
-                                richActionLabel.implicitWidth + (openKey?24:14)
+                                richActionLabel.implicitWidth + (openKey?Math.ceil(OpenPresentation.minimumArtWidth(height-4))+4:14)
                             )
                             height: 18
                             color:

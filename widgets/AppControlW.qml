@@ -20302,6 +20302,7 @@ AppControlPanel {
                             ]
                             ActionButton {
                                 id: fileActionButton
+                                Accessible.name: String(modelData.label || "")
                                 required property int index
                                 required property var modelData
                                 width: fileControlBody.width

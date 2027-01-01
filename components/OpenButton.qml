@@ -1,25 +1,33 @@
 import QtQuick
+import QtQuick.Controls as Controls
+import "OpenPresentationPolicy.js" as OpenPresentation
 
 // Standard ActionButton interaction with an Open-specific passive artwork.
-// Preserve the caller's caption and action semantics. Wide controls choose
-// the long key only when its slot actually fits beside the existing label.
+// Preserve the caller's caption and action semantics. Rectangular controls
+// use the horizontal key; square controls use the diagonal icon alone.
 ActionButton {
     id: button
     label: "OPEN"
     accentColor: Colors.orange
     Accessible.name: label.length ? label : "Open"
-    readonly property bool captioned: showLabel && label.length > 0
+    Controls.ToolTip.visible: hovered && visible
+    Controls.ToolTip.text: label.length ? label : "Open"
+    Controls.ToolTip.delay: 500
+    property bool compactIconOnly: false
+    readonly property bool captionFits: horizontalArtwork && !compactIconOnly
+        && label.length > 0 && OpenPresentation.captionFits(innerWidth,desiredHeight,labelItem.implicitWidth)
+    showLabel: captionFits
+    readonly property bool captioned: showLabel && captionFits
     readonly property real artworkGap: captioned ? 2 : 0
     readonly property real innerWidth: Math.max(0, width-2)
     readonly property real desiredHeight: Math.max(0, Math.min(height-4,28))
-    // Reserve the genuine label extent where possible. In a tight button
-    // retain a small diagonal icon and let the existing text elision rule
-    // handle only the remaining caption extent.
+    // The physical shape decides orientation even when the caption must be
+    // hidden. Reserve the full label only when there is room for both.
     readonly property real artworkBudget: captioned
         ? Math.max(Math.min(10,innerWidth*.28),innerWidth-artworkGap-Math.ceil(button.labelItem.implicitWidth))
         : innerWidth
-    readonly property real horizontalRatio: 134.1/54.0
-    readonly property bool horizontalArtwork: artworkBudget >= horizontalRatio*Math.min(desiredHeight,16)
+    readonly property real horizontalRatio: OpenPresentation.horizontalRatio
+    readonly property bool horizontalArtwork: OpenPresentation.horizontal(width,height)
     readonly property real artworkHeight: horizontalArtwork
         ? Math.min(desiredHeight,artworkBudget/horizontalRatio) : Math.min(desiredHeight,artworkBudget)
     readonly property real artworkWidth: artworkHeight*(horizontalArtwork ? horizontalRatio : 1)

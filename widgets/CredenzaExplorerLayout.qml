@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../components"
 import "../components/DaggerGlyph.js" as DaggerGlyph
+import "../components/OpenPresentationPolicy.js" as OpenPresentation
 import "../components/MediaFormatArtwork.js" as Formats
 import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 import "../components/WidgetContentSpatialPolicy.js" as Spatial
@@ -562,7 +563,7 @@ FocusScope {
             font.pixelSize: root.readable(Math.max(12,key.engravingSize))
         }
         implicitWidth: Math.max(Math.ceil(84 * keyScale),
-            wide && !cassetteGlyph ? Math.ceil(labelMeasure.advanceWidth + root.readable(16) + (openKey?root.readable(20):0)) : 0)
+            wide && !cassetteGlyph ? Math.ceil(labelMeasure.advanceWidth + root.readable(16) + (openKey?Math.ceil(OpenPresentation.minimumArtWidth(Math.min(28,Math.max(0,Math.ceil(62*keyScale)-12)))):0)) : 0)
         implicitHeight: Math.ceil(62 * keyScale)
         Layout.preferredWidth: implicitWidth
         Layout.minimumWidth: implicitWidth

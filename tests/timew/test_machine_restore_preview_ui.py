@@ -22,7 +22,8 @@ checks = (
     'NO SCREENSHOTS OR AUTOMATIC RESTORATION',
     'label: "COMPARE TO CAPTURE"',
     'onLeftClicked: timew.machineCompareSavedToCapture()',
-    'label: "OPEN SAVED METADATA"',
+    'label: "SAVED METADATA"',
+    'actionCaption: "Open Saved Metadata"',
 )
 for term in checks:
     assert term in qml, term

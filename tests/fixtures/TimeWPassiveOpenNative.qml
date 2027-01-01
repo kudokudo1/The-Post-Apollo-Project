@@ -41,6 +41,21 @@ ShellRoot {
         }
         return true;
     }
+    function checkMachineGutter() {
+        const rail=find(panel.contentItem, i=>i.centeredGutter===true && i.gutterContent===i.flickable);
+        if (!check(!!rail,"actual centered Machine rail")) return false;
+        const contentRight=rail.flickable.mapToItem(rail.parent,rail.flickable.width,0).x;
+        const outerRight=rail.gutterHost.mapToItem(rail.parent,rail.gutterHost.width,0).x;
+        const leftGap=rail.x-contentRight;
+        const rightGap=outerRight-rail.x-rail.width;
+        if (!check(leftGap>=0 && Math.abs(leftGap-rightGap)<0.5,"balanced gutter")) return false;
+        const old=rail.flickable.contentY;
+        if (!check(pointer.mouseClick(rail,rail.width/2,rail.height-8,Qt.LeftButton,Qt.NoModifier,0),"actual track click")) return false;
+        if (!check(rail.flickable.contentY>old,"track click scrolls the active viewport")) return false;
+        rail.flickable.contentY=old;
+        console.info("TIMEW_MACHINE_GUTTER_PASS",panel.machineStoredViewOpen,leftGap,rightGap);
+        return true;
+    }
     function check(ok,msg) {
         if (!ok) { console.error("TIMEW_PASSIVE_NATIVE_FAIL",stage,msg); Qt.exit(1); }
         return ok;
@@ -58,7 +73,10 @@ ShellRoot {
                 h.stage++; return;
             case 2:
                 if (!h.check(panel.menuOpen && panel.selectedMode==="machine","actual Machine mode")) return;
-                if (++h.linger<4) return;
+                if (++h.linger===1) panel.machineSaveAdvancedOpen=true;
+                if (h.linger<4) return;
+                if (!h.checkMachineGutter()) return;
+                panel.machineSaveAdvancedOpen=false;
                 panel.toggle(); h.stage++; return;
             case 3:
                 if (!h.check(!panel.menuOpen,"closed")) return;
@@ -73,11 +91,21 @@ ShellRoot {
             case 6:
                 if (panel.machineStoreBusy || panel.machineSaveBridgeBusy || !panel.machineSavedItem) return;
                 if (!h.check(panel.machineStoredViewOpen && panel.machineSavedCheckpoints.length===1,"actual private store read")) return;
-                // The same public read-only owner entry points as the controls.
-                panel.machineOpenSavedCheckpoint(); h.stage++; return;
+                if (!panel.machineAdvancedOpen) {
+                    if (!h.checkMachineGutter()) return;
+                    panel.machineAdvancedOpen=true;
+                    return;
+                }
+                const b=h.button("SAVED METADATA");
+                if (!b) return;
+                if (!h.check(b.openArtworkEnabled && b.actionCaption==="Open Saved Metadata","key artwork and semantic caption")) return;
+                h.reveal(b);
+                if (!h.check(h.click(b),"actual Saved Metadata pointer")) return;
+                h.stage++; return;
             case 7:
                 if (panel.machineStoreBusy || !panel.machineOpenedCheckpoint) return;
                 if (!h.check(panel.machineOpenedCheckpoint.read_only===true,"read-only saved metadata")) return;
+                panel.machineAdvancedOpen=false;
                 panel.machineRequestM5Preview(); h.stage++; return;
             case 8:
                 if (panel.machineM5PreviewBusy) return;

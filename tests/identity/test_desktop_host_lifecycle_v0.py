@@ -14,6 +14,7 @@ import stat
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -126,6 +127,58 @@ class HostLifecycleIntegrationTests(unittest.TestCase):
         status, body = self._callback_request()
         self.assertEqual(status, 200)
         self.assertNotIn(self.secret.encode(), body)
+
+    def test_canonical_resolver_only_enters_verified_session_owner(self):
+        # The actual DesktopHostLifecycle and DesktopSessionHost run their
+        # original verification and revocation; only the two private transport
+        # constructors are autospecced to avoid binding sockets in this test.
+        # No real identity, bearer, browser, network, or device is touched.
+        seen = []
+        principal = ["canonical-owned-fixture"]
+        seat = [True]
+        def resolve(issuer, subject):
+            seen.append((issuer, subject))
+            return principal[0] if (issuer, subject) == (ISSUER, "hidden-ci-test-person") else None
+        self.host = self._host(seat=lambda: seat[0], resolver=resolve)
+        with patch("desktop_host_lifecycle_v0.LoopbackCallbackReceiver", autospec=True) as receiver, \
+             patch("desktop_host_lifecycle_v0.PrivateContextSocket", autospec=True) as display_socket:
+            receiver.return_value.redirect_uri = "http://127.0.0.1:8765/callback"
+            self.host.start()
+            self.assertEqual(set(display_socket.call_args.kwargs),
+                             {"runtime_directory", "snapshot_provider", "clock"})
+            snapshot = display_socket.call_args.kwargs["snapshot_provider"]
+            self.assertEqual(snapshot()["status"], "NOT_CONNECTED")
+            self.assertIsNone(self.host.private_connections_identity())
+            self.assertEqual(seen, [])
+            self.assertEqual(self.host.begin_login(), {"status": "LOGIN_PENDING"})
+            state = parse_qs(urlsplit(self.urls[-1]).query)["state"][0]
+            callback = receiver.call_args.kwargs["callback"]
+            answer = callback(self.host.redirect_uri + "?" + urlencode({
+                "code": "ci-one-use-code", "state": state, "iss": ISSUER,
+            }))
+            self.assertEqual(answer, {"status": "SIGNED_IN"})
+            self.assertEqual(seen, [(ISSUER, "hidden-ci-test-person")])
+            binding = self.host.private_connections_identity()
+            self.assertEqual(binding.principal_ref, principal[0])
+            before = list(seen)
+            view = snapshot()
+            self.assertEqual(view["status"], "READY")
+            self.assertEqual(seen, before, "display projection is not a resolver caller")
+            for value in (self.secret, binding.principal_ref, binding.session_ref,
+                          "hidden-ci-test-person"):
+                self.assertNotIn(value, json.dumps(view))
+            # A changed/missing canonical mapping revokes the existing private
+            # reference; restoring a map cannot silently revive that lifetime.
+            principal[0] = None
+            self.assertIsNone(self.host.private_connections_identity())
+            self.assertFalse(self.host.connections_identity_is_current(binding))
+            principal[0] = "canonical-owned-fixture"
+            self.assertIsNone(self.host.private_connections_identity())
+            self.assertEqual(snapshot()["status"], "READY")
+            seat[0] = False
+            self.assertEqual(snapshot()["status"], "SIGNED_OUT")
+            self.assertIsNone(self.host.private_connections_identity())
+            self.host.close()
 
     def test_connections_binding_requires_live_explicit_seat(self):
         self._signed_in()

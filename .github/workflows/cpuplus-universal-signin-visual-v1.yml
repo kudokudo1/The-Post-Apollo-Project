@@ -17,6 +17,8 @@ on:
       - 'tests/cpuplus/test_cpuplus_universal_signin_host_boundary_v4.cjs'
       - 'tests/cpuplus/test_cpuplus_universal_signin_intent_v5.cjs'
       - 'tests/cpuplus/test_cpuplus_identity_host_seam_v6.py'
+      - 'services/identity/desktop_host_lifecycle_v0.py'
+      - 'tests/identity/test_desktop_host_lifecycle_v0.py'
       - 'docs/cpuplus-universal-signin-visual-v1.md'
       - 'docs/cpuplus-universal-signin-journey-v2.md'
       - 'docs/cpuplus-universal-signin-flow-v3.md'
@@ -41,6 +43,8 @@ on:
       - 'tests/cpuplus/test_cpuplus_universal_signin_host_boundary_v4.cjs'
       - 'tests/cpuplus/test_cpuplus_universal_signin_intent_v5.cjs'
       - 'tests/cpuplus/test_cpuplus_identity_host_seam_v6.py'
+      - 'services/identity/desktop_host_lifecycle_v0.py'
+      - 'tests/identity/test_desktop_host_lifecycle_v0.py'
       - '.github/workflows/cpuplus-universal-signin-visual-v1.yml'
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}

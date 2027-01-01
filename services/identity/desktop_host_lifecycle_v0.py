@@ -220,12 +220,14 @@ class DesktopHostLifecycle:
                     config=pinned, browser_open=self._browser_open,
                     exchange_and_verify=self._exchange,
                     api_get=self._api_get, clock=self._clock,
+                    # The optional canonical principal resolver belongs only
+                    # to the verified host session, never the display socket.
+                    resolve_connection_principal=self._resolve_connection_principal,
                 )
                 socket = PrivateContextSocket(
                     runtime_directory=self._config.runtime_directory,
                     snapshot_provider=self._display_snapshot,
                     clock=self._clock,
-                    resolve_connection_principal=self._resolve_connection_principal,
                 )
                 self._socket = socket
                 socket.start()

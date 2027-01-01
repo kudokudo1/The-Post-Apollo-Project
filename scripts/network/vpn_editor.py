@@ -125,7 +125,7 @@ def editor_projection(original):
             vpn.remove_data_item(key)
     return safe
 
-def patch_existing(original,baseline,edited,name,mode):
+def patch_existing(original,baseline,edited,name,mode,material_changes=frozenset()):
     """Apply only native widget's changed nonsecret options. Preserve all
     unknown stored data, secret flags, other settings and original identity.
     Replacement stored secret edits require a separate custody transaction."""
@@ -138,7 +138,7 @@ def patch_existing(original,baseline,edited,name,mode):
     # Existing certificate/material changes need a distinct reviewed custody
     # replacement, rather than rewriting the old durable path in place.
     if inventory.MODES[mode][0]=="openvpn":
-        require(not changed.intersection(material.MATERIAL_KEYS),"MATERIAL_REPLACEMENT_REFUSED")
+        require(set(material_changes)<=material.MATERIAL_KEYS and changed.intersection(material.MATERIAL_KEYS)<=set(material_changes),"MATERIAL_REPLACEMENT_REFUSED")
     result=clone(original)
     target=result.get_setting_vpn()
     for key in changed:
@@ -152,18 +152,51 @@ def patch_existing(original,baseline,edited,name,mode):
     require(mode_of(result)==mode and result.verify(),"INVALID_CONFIGURATION")
     return result
 
-def save_existing(native,receipt,mode,original,result):
+def save_existing(native,receipt,mode,original,result,before_dispatch=lambda:None,on_verified=lambda version:None):
     observed,version=exact_row(native,mode,receipt)
     require(observed.compare(original,NM.SettingCompareFlags.IGNORE_SECRETS),"STALE_PROFILE")
     # Existing canonical exact CAS + disk + block auto-connect + no reapply.
     # No incoming secrets, so NetworkManager preserves its stored secrets.
     outgoing=result.to_dbus(NM.ConnectionSerializationFlags.WITH_NON_SECRET)
+    before_dispatch()
     native.update_enterprise(receipt["path"],version,outgoing)
     current,new_version=native.read(receipt["path"],native.active_paths())
     actual=NM.SimpleConnection.new_from_dbus(profiles.encode(profiles.nonsecret(current)))
     require(new_version>version and actual.compare(result,NM.SettingCompareFlags.IGNORE_SECRETS)
         and receipt["path"] not in native.active_paths(),"OUTCOME_UNKNOWN")
+    on_verified(new_version)
     return "SAVED_EXISTING"
+
+def capture_existing_materials(candidate,changed):
+    """Only explicitly selected, changed paths, never read the old set."""
+    require(mode_of(candidate)=="vpn-openvpn","MODE_CHANGED")
+    refs=material.refs(candidate,"openvpn")
+    selected={key:refs[key] for key in changed if key in refs}
+    seen={};captured={}
+    for key,path in selected.items():
+        if path not in seen:seen[path]=importer.read_selected(path)[0]
+        captured[key]=material.check_material(key,seen[path])
+    return captured,selected
+
+def save_existing_material(native,receipt,mode,original,result,materials,refs):
+    if not materials:
+        return save_existing(native,receipt,mode,original,result)
+    require(mode=="vpn-openvpn" and set(materials)==set(refs) and set(refs)<=material.MATERIAL_KEYS,
+            "MATERIAL_REPLACEMENT_REFUSED")
+    observed,version=exact_row(native,mode,receipt)
+    require(observed.compare(original,NM.SettingCompareFlags.IGNORE_SECRETS),"STALE_PROFILE")
+    require(all(vpn_data(result).get(key)==path for key,path in refs.items()),"MATERIAL_REPLACEMENT_REFUSED")
+    custody=material.Custody(receipt["id"],materials,refs,replacement_version=version)
+    try:
+        paths=custody.install()
+        revised=clone(result);vpn=revised.get_setting_vpn()
+        for key,path in paths.items():vpn.add_data_item(key,path)
+        require(revised.verify() and mode_of(revised)==mode,"INVALID_CONFIGURATION")
+        # The existing exact-version inactive Update2 owns the dispatch. A
+        # stale preflight abort removes only the new generation; once the
+        # request can be sent, retain the generation on unknown outcome.
+        return save_existing(native,receipt,mode,original,revised,custody.before_dispatch,custody.complete)
+    finally:custody.abort()
 
 def gtk_init():
     from enterprise_file_picker import prefer_native_wayland

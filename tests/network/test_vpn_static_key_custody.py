@@ -38,4 +38,21 @@ with tempfile.TemporaryDirectory() as d:
     other=owner.Custody(IDENTITY,{"static-key":STATIC},refs,root)
     refused(other.install);assert file.read_bytes()==STATIC
     assert owner.check_material("secret",STATIC)==STATIC # legacy compatibility
+    replaced=STATIC.replace(b"fictional-fixture",b"fictional-replacement")
+    replacement=owner.Custody(IDENTITY,{"static-key":replaced},refs,root,replacement_version=7)
+    new=Path(replacement.install()["static-key"])
+    assert new.parent!=file.parent and file.read_bytes()==STATIC
+    replacement.abort();assert not new.exists() and file.exists()
+    replacement=owner.Custody(IDENTITY,{"static-key":replaced},refs,root,replacement_version=7)
+    new=Path(replacement.install()["static-key"])
+    replacement.before_dispatch();replacement.complete(8);replacement.abort()
+    assert new.read_bytes()==replaced and file.read_bytes()==STATIC
+    receipt=json.loads((new.parent/"receipt.json").read_text())
+    assert receipt["version"]==2 and receipt["expectedVersion"]==7 and receipt["savedVersion"]==8
+    # Lost/unknown outcome preserves the exact new generation and original.
+    unknown=owner.Custody(IDENTITY,{"static-key":replaced},refs,root,replacement_version=8)
+    pending=Path(unknown.install()["static-key"]);unknown.before_dispatch();unknown.abort()
+    assert pending.exists() and file.exists()
+    assert json.loads((pending.parent/"receipt.json").read_text())["phase"]=="dispatching"
+    refused(lambda:owner.Custody(IDENTITY,{"static-key":replaced},refs,root,replacement_version=-1))
 print("VPN_STATIC_KEY_CUSTODY_PASS exact explicit profile, private file, cancel, retain, overwrite refusal")

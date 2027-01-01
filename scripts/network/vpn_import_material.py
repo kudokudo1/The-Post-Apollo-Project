@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import uuid
 from contextlib import ExitStack
 
 LIMIT=2*1024*1024
@@ -120,7 +121,7 @@ def _open_owned_root(root,stack):
     return fd
 
 class Custody:
-    def __init__(self,identity,materials,references,root=None):
+    def __init__(self,identity,materials,references,root=None,replacement_version=None):
         if not UUID.fullmatch(identity) or not materials or not set(materials)<=MATERIAL_KEYS:
             raise MaterialError("MATERIAL_STORAGE_REFUSED")
         self.identity=identity
@@ -128,7 +129,17 @@ class Custody:
         if sum(map(len,self.materials.values()))>LIMIT:
             raise MaterialError("INVALID_MATERIAL")
         self.root=Path(root or os.environ.get("XDG_DATA_HOME") or Path.home()/".local/share")
-        self.directory=self.root/"networkmanagement/certificates/nm-openvpn"/("post-apollo-"+identity)
+        self.replacement_version=replacement_version
+        self.saved_version=None
+        if replacement_version is not None and (type(replacement_version) is not int or not 0<=replacement_version<2**64):
+            raise MaterialError("MATERIAL_STORAGE_REFUSED")
+        # A previously saved profile's original material directory is never
+        # overwritten or deleted. Every replacement gets an independent
+        # generation bound to the exact expected profile version.
+        self.generation=uuid.uuid4().hex if replacement_version is not None else None
+        name="post-apollo-"+identity
+        if self.generation:name+="-replacement-"+str(replacement_version)+"-"+self.generation
+        self.directory=self.root/"networkmanagement/certificates/nm-openvpn"/name
         self.stack=ExitStack();self.parent=None;self.fd=None;self.created=False
         self.names=[];self.dispatched=False
         self.references=references;self.files={}
@@ -178,6 +189,10 @@ class Custody:
         doc={"version":1,"profile":self.identity,"phase":phase,
              "files":{name:hashlib.sha256(self.files[name]).hexdigest()
                       for name in self.names}}
+        if self.generation:
+            doc.update(version=2,operation="replace-material",generation=self.generation,
+                       expectedVersion=self.replacement_version)
+            if self.saved_version is not None:doc["savedVersion"]=self.saved_version
         temp=".receipt-new"
         f=os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC,0o600,dir_fd=self.fd)
         try:
@@ -206,8 +221,12 @@ class Custody:
         self.verify()
         self.receipt("dispatching")
         self.dispatched=True
-    def complete(self):
+    def complete(self,version=None):
         self.verify()
+        if self.generation:
+            if type(version) is not int or not self.replacement_version<version<2**64:
+                raise MaterialError("MATERIAL_STORAGE_REFUSED")
+            self.saved_version=version
         self.receipt("saved")
     def abort(self):
         # Only before any potentially effectful dispatch. Unknown result

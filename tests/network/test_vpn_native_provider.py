@@ -25,7 +25,46 @@ def run():
             # held until an explicit commit by the caller.
             assert reviewed["code"]=="REVIEWED"
             assert commit()["code"]=="SAVED_INACTIVE",mode
+        # Exact existing OpenVPN profile replacement: old CA and stored
+        # synthetic password remain. New explicit certificate is held at
+        # Review, then versioned private material and inactive exact CAS.
         manager=fixture.p.Native()
+        path=fixture.PATHS[fixture.MODE_LIST.index("vpn-openvpn")]
+        settings,version=manager.read(path,[])
+        old=Path(fixture.p.value(settings["vpn"],"data")["ca"])
+        old_bytes=old.read_bytes()
+        next_cert=Path(d)/"replacement.pem";next_key=Path(d)/"replacement-key.pem"
+        subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-days","1","-nodes","-subj","/CN=replacement.invalid","-keyout",str(next_key),"-out",str(next_cert)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        replace_receipt={"id":fixture.p.value(settings["connection"],"uuid"),"owner":manager.owner,"path":path,"version":str(version)}
+        reviewed,commit=native.run(request("vpn-openvpn","review",{"ca":str(next_cert)},replace_receipt,"Fixture replacement"))
+        assert reviewed["code"]=="REVIEWED" and reviewed["materialCount"]==1
+        assert old.read_bytes()==old_bytes
+        assert commit()["code"]=="SAVED_EXISTING"
+        updated,new_version=manager.read(path,[])
+        replacement=Path(fixture.p.value(updated["vpn"],"data")["ca"])
+        assert new_version>version and replacement!=old and replacement.read_bytes()==next_cert.read_bytes() and old.read_bytes()==old_bytes
+        import json
+        durable=json.loads((replacement.parent/"receipt.json").read_text())
+        assert durable["phase"]=="saved" and durable["expectedVersion"]==version and durable["savedVersion"]==new_version
+        fresh={**replace_receipt,"version":str(new_version)}
+        reviewed,stale_commit=native.run(request("vpn-openvpn","review",{"ca":str(cert)},fresh,"Fixture stale material"))
+        before=set(replacement.parent.parent.iterdir())
+        reviewed,bump=native.run(request("vpn-openvpn","review",{},fresh,"Fixture renamed only"))
+        assert bump()["code"]=="SAVED_EXISTING"
+        try:stale_commit()
+        except fixture.editor.Refused as e:assert str(e)=="STALE_PROFILE"
+        else:raise AssertionError("old material review committed")
+        assert set(replacement.parent.parent.iterdir())==before
+        _,version_after_bump=manager.read(path,[])
+        reviewed,unknown=native.run(request("vpn-openvpn","review",{"ca":str(cert)},{**fresh,"version":str(version_after_bump)},"Fixture unknown replacement"))
+        try:unknown()
+        except Exception:pass
+        else:raise AssertionError("missing post-dispatch result treated as success")
+        observed,_=manager.read(path,[])
+        possibly_saved=Path(fixture.p.value(observed["vpn"],"data")["ca"])
+        assert possibly_saved!=replacement and possibly_saved.read_bytes()==cert.read_bytes()
+        assert json.loads((possibly_saved.parent/"receipt.json").read_text())["phase"]=="dispatching"
+        assert replacement.exists() and old.exists()
         receipt={"id":fixture.OLD_ID,"owner":manager.owner,"path":fixture.EXISTING,"version":"7"}
         read=native.run(request("vpn-gp",receipt=receipt))
         assert read["name"]=="Fixture existing" and "fictional-legacy-secret" not in str(read)

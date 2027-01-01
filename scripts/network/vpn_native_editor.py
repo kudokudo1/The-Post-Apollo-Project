@@ -165,7 +165,12 @@ def run(request):
         if f["kind"]=="flag" and value=="no" and observed=="":continue
         owner.require(observed==value,"PROVIDER_FIELD_UNSUPPORTED")
     if original is not None:
-        candidate=owner.patch_existing(original,baseline,edited,request["name"],mode);materials={}
+        changed=set()
+        if mode=="vpn-openvpn":
+            changed={key for key in values if specs[key]["kind"]=="path"}
+            if "tls-auth-mode" in values:changed.update(("ta","tls-crypt","tls-crypt-v2"))
+        candidate=owner.patch_existing(original,baseline,edited,request["name"],mode,changed)
+        materials,refs=owner.capture_existing_materials(candidate,{key for key in values if key in changed and values[key]}) if mode=="vpn-openvpn" else ({},{})
         if "interface-name" in values:
             candidate.get_setting_connection().set_property("interface-name",edited.get_setting_connection().get_interface_name())
             owner.require(candidate.verify(),"INVALID_CONFIGURATION")
@@ -174,7 +179,7 @@ def run(request):
     # worker until explicit approval; never reread selected files on Save.
     def commit():
         if original is not None:
-            code=owner.save_existing(native,receipt,mode,original,candidate)
+            code=owner.save_existing_material(native,receipt,mode,original,candidate,materials,refs)
         else:code=owner.importer.save_with_material(candidate,materials,native)
         return {"code":code}
     return {"code":"REVIEWED","materialCount":len(materials),"editing":original is not None},commit

@@ -76,6 +76,7 @@ Item {
         geometryHost: overviewScroll
         handleStyle: "bar"
         maximumBarHandleHeight: 42
+        gutterContent: locationBody
         visible: scrollable
     }
 }

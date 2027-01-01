@@ -521,7 +521,9 @@ Item {
         }
     }
     NeonScrollBar {
+        objectName: "cpuPlusMouseSettingsRail"
         flickable: scroll
+        gutterContent: body
         visible: mousePane.panelVisible
                  && !KittyScrollSettings.terminalMode
                  && !ScrollModeSettings.modePage && scrollable

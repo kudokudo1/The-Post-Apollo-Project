@@ -1537,7 +1537,6 @@ Item {
         flickable: bodyScroll
         geometryMode: "viewport"
         reserveSpace: false
-        x: bodyScroll.x + bodyScroll.width - width
         y: bodyScroll.y
         height: bodyScroll.height
         topInset: 0
@@ -1545,6 +1544,7 @@ Item {
         handleStyle: "bar"
         railColor: Colors.orange
         handleColor: Colors.magenta
+        gutterContent: cardStack
         visible: bodyScroll.contentHeight > bodyScroll.height + 1
         wheelEnabled: false
     }

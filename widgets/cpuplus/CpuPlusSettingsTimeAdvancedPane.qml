@@ -220,6 +220,7 @@ Item {
 
     NeonScrollBar {
         flickable: advancedScroll
+        gutterContent: advancedBody
         visible: advancedTime.panelVisible && scrollable
     }
 }

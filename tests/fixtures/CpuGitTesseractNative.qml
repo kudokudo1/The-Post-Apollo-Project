@@ -5,6 +5,7 @@ import "widgets"
 
 ShellRoot {
     id: h
+    property bool checkedDynamicHeading: false
     readonly property bool git: Quickshell.env("PA_TESS_FIXTURE") === "git"
     property var owner: null
     property int phase: 0
@@ -58,8 +59,17 @@ ShellRoot {
             if (!cube || !cube.visible || !cube.width) return;
             if (!h.git && !h.require(owner.displayName === "APOLLO CONSOLE"
                         && frame.widgetName === owner.displayName
-                        && frame.widgetHeading === owner.displayName
-                        && chrome.heading === owner.displayName, "actual canonical Apollo Console heading through managed chassis")) return;
+                        && frame.widgetHeading === owner.displayName + " // " + owner.currentModeDisplayName
+                        && chrome.heading === frame.widgetHeading, "actual canonical Apollo Console heading through managed chassis")) return;
+            if(!h.git && h.phase===0 && !h.checkedDynamicHeading) {
+                const priorMode=owner.selectedModeIndex, priorSetting=owner.settingsSubMode, priorSystem=owner.systemSubMode;
+                owner.settingsSubMode="MOUSE";owner.selectedModeIndex=6;
+                if(!h.require(frame.widgetHeading==="APOLLO CONSOLE // MOUSE" && chrome.heading===frame.widgetHeading,"selected Mouse header"))return;
+                owner.systemSubMode="MEMORY";owner.selectedModeIndex=3;
+                if(!h.require(frame.widgetHeading==="APOLLO CONSOLE // MEMORY" && chrome.heading===frame.widgetHeading,"selected Memory header"))return;
+                owner.settingsSubMode=priorSetting;owner.systemSubMode=priorSystem;owner.selectedModeIndex=priorMode;
+                h.checkedDynamicHeading=true;return;
+            }
             const a = h.dimensions();
             const beforeWidth = h.git ? 1120 : 1000, beforeHeight = h.git ? 790 : 834;
             const biggerWidth = h.git ? 1360 : 1180, biggerHeight = h.git ? 920 : 980;

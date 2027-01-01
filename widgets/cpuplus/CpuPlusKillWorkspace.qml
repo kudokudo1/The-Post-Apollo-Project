@@ -1636,7 +1636,8 @@ Item {
                 bottomInset: 0
                 y: searchHeader.height + hunterControls.topSelectorHeight
                 height: Math.max(0, targetBay.height - y - hunterControls.bottomSelectorHeight)
-                x: targetBay.width-width-3
+                gutterContent: targets
+                gutterHost: targetBay
                 visible: scrollable
                 railColor: Colors.red
                 handleColor: Colors.magenta
@@ -2074,7 +2075,9 @@ Item {
                     geometryMode: "viewport"
                     accountForContentOrigin: true
                     topInset: 0; bottomInset: 0
-                    x: reviewPanel.width - width - 4
+                    gutterContent: captureList
+                    gutterContentInset: captureScroll.visible ? 18 : 0
+                    gutterHost: reviewContent
                     y: reviewContent.y + captureList.y
                     visible: reviewPanel.capture && scrollable
                     handleStyle: "star"
@@ -2087,7 +2090,8 @@ Item {
                     flickable: reviewTextScroll
                     geometryMode: "viewport"
                     topInset: 0; bottomInset: 0
-                    x: reviewPanel.width - width - 4
+                    gutterContent: reviewMessage
+                    gutterHost: reviewContent
                     y: reviewContent.y + reviewTextScroll.y
                     visible: reviewTextScroll.visible && scrollable
                     handleStyle: "star"

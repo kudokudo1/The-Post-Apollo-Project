@@ -87,6 +87,7 @@ Item {
     NeonScrollBar {
         flickable: screenScroll
         geometryMode: "viewport"
+        gutterContent: choices
         visible: screenScroll.visible && scrollable
     }
 

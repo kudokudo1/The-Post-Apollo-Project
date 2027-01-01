@@ -315,6 +315,7 @@ Item {
     }
     NeonScrollBar {
         flickable: scroll
+        gutterContent: body
         visible: zellijPane.panelVisible && scrollable
     }
 }

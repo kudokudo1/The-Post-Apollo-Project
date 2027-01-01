@@ -443,6 +443,7 @@ Item {
                     geometryHost: collectionScroll
                     handleStyle: "bar"
                     maximumBarHandleHeight: 42
+                    gutterContent: collectionRows
                     visible: pane.area==="overview" && scrollable
                 }
             }
@@ -602,6 +603,7 @@ Item {
                 geometryHost: dossierScroll
                 handleStyle: "bar"
                 maximumBarHandleHeight: 42
+                gutterContent: dossierRows
                 visible: pane.area==="overview" && scrollable
             }
         }
@@ -1095,6 +1097,7 @@ Item {
                 geometryHost: listScroll
                 handleStyle: "bar"
                 maximumBarHandleHeight: 42
+                gutterContent: listRows
                 visible: pane.area==="selector" && scrollable
             }
         }

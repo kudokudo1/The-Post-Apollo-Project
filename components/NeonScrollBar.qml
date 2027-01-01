@@ -140,6 +140,26 @@ Item {
     readonly property int effectiveRightEndInset: viewportHasEndpointClearance ? 0 : rightEndInset
     property int edgeInset: 4
     property int rightInset: edgeInset // Legacy right-edge override.
+    // Optional real content boundary and outer gutter edge. This changes only
+    // the cross-axis position, never the viewport/endpoints/scroll mechanics.
+    property Item gutterContent: null
+    property Item gutterHost: null
+    property real gutterContentInset: 0 // For an actual inset list delegate.
+    readonly property Item effectiveGutterHost: gutterHost || (boxSideGeometry ? effectiveGeometryHost : flickable)
+    readonly property real gutterInnerEdge: {
+        if (!gutterContent || !parent) return 0;
+        // Read the layout geometry as dependencies; mapToItem alone has no
+        // change signal when an ancestor is repositioned by a resize.
+        const contentX=gutterContent.x, viewportX=flickable?.x, viewportWidth=flickable?.width;
+        return gutterContent.mapToItem(parent, gutterContent.width - gutterContentInset, 0).x;
+    }
+    readonly property real gutterOuterEdge: {
+        if (!effectiveGutterHost || !parent) return 0;
+        const hostX=effectiveGutterHost.x;
+        return effectiveGutterHost.mapToItem(parent, effectiveGutterHost.width, 0).x;
+    }
+    readonly property bool centeredGutter: !!gutterContent && !!effectiveGutterHost && !horizontal && resolvedPlacement === "right"
+    readonly property real centeredGutterX: Math.max(0, Math.min(gutterOuterEdge - width, (gutterInnerEdge + gutterOuterEdge - width) / 2))
     property int leftEdgeInset: edgeInset
     property int topEdgeInset: edgeInset
     property int bottomEdgeInset: edgeInset
@@ -370,6 +390,7 @@ Item {
     // Box coordinates are independent from viewport margins and content rows.
     // The viewport mode remains an explicit compatibility/exception path.
     x: !flickable ? 0
+       : centeredGutter ? centeredGutterX
        : boxSideGeometry
          ? boxOrigin.x + (horizontal ? boxStart
              : resolvedPlacement === "left" ? leftEdgeInset

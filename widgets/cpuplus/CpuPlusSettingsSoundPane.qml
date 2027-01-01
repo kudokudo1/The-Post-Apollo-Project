@@ -190,6 +190,7 @@ Item {
     NeonScrollBar {
         flickable: scroll
         geometryMode: "viewport"
+        gutterContent: content
         visible: scroll.visible && scrollable
     }
 

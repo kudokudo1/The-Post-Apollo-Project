@@ -454,6 +454,23 @@ PanelWindow {
         { name: "SETTINGS", symbol: "⚙", kind: "text" }
     ]
 
+    readonly property string currentModeDisplayName: {
+        const mode=modes[selectedModeIndex];
+        if (selectedModeIndex===6) {
+            const category=settingsSubModes.find(entry=>entry.key===settingsSubMode);
+            if(category) return category.displayName || category.name;
+        }
+        if (selectedModeIndex===3 && systemSubMode!=="ALL") {
+            const category=systemSubModes.find(entry=>entry.key===systemSubMode);
+            if(category) return category.displayName || category.key;
+        }
+        if (selectedModeIndex===2) {
+            const category=thermalSubModes.find(entry=>entry.key===thermalSubMode);
+            if(category) return category.displayName || category.name;
+        }
+        return mode?.displayName || mode?.name || "";
+    }
+
     function open() {
         menuOpen = true;
         scheduleFavoritesFaceBlink();
@@ -1325,7 +1342,7 @@ PanelWindow {
             glowVisible: false
             managed: true
             widgetName: cpuPlusWindow.displayName
-            widgetHeading: cpuPlusWindow.displayName
+            widgetHeading: cpuPlusWindow.displayName + " // " + cpuPlusWindow.currentModeDisplayName
             managedHeadingColor: Colors.magenta
             managedWashSafePerimeter: true
             // Keep the frame origin for menus. Apply the standard 12 px
@@ -2187,7 +2204,7 @@ PanelWindow {
             anchors.bottom: parent.bottom
 
             anchors.leftMargin: 8
-            anchors.rightMargin: 8
+            anchors.rightMargin: 14 // 10px track plus equal 2px clearance
             anchors.topMargin: 10
             anchors.bottomMargin: 8
 
@@ -2235,6 +2252,8 @@ PanelWindow {
         }
         NeonScrollBar {
             flickable: sharedInstrumentScroll
+            gutterContent: thermalMonitorBody
+            gutterHost: sharedInstrumentPane
             visible: sharedInstrumentScroll.visible && scrollable
         }
 
@@ -3463,7 +3482,8 @@ PanelWindow {
 
             flickable: monitorSelectorScroll
 
-            x: parent.width - width - 3
+            gutterContent: monitorSelectorColumn
+            gutterHost: targetPane
             y: monitorSelectorScroll.y + 2
             height: Math.max(0, monitorSelectorScroll.height - 2)
             z: 300

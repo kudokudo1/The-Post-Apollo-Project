@@ -175,6 +175,7 @@ Item {
     }
     NeonScrollBar {
         flickable: activeScroll
+        gutterContent: activeBody
         visible: activeTime.panelVisible && scrollable
     }
 }

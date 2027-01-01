@@ -1742,6 +1742,8 @@ required property var controller
                 NeonScrollBar {
                     objectName: "systemMonitorContributorBar"
                     flickable: contributorScroll
+                    gutterContent: systemMonitorBody.pinnedInstrument ? contributorScroll : null
+                    gutterContentInset: contributorScroll.width - contributorScroll.rowAreaWidth
                     accountForContentOrigin: true
                     geometryMode: "viewport"
                     visible: systemMonitorBody.boundedContributorViewport && systemMonitorBody.visible && scrollable

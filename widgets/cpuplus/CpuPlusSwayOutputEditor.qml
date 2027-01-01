@@ -301,5 +301,5 @@ Item {
             }
         }
     }
-    NeonScrollBar { flickable: scroll; geometryMode: "viewport" }
+    NeonScrollBar { flickable: scroll; geometryMode: "viewport"; gutterContent: content }
 }

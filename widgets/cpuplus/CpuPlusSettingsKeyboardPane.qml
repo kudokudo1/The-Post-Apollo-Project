@@ -410,6 +410,7 @@ Item {
 
     NeonScrollBar {
         flickable: scroll
+        gutterContent: body
         visible: keyboardPane.panelVisible && scrollable
     }
 }

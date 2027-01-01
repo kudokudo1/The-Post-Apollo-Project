@@ -105,6 +105,7 @@ Item {
         objectName: "cpuplusRailSettingsConnectionsListPane"
         flickable: scroll
         geometryMode: "viewport"
+        gutterContent: column
         visible: scroll.visible && scrollable
     }
 }

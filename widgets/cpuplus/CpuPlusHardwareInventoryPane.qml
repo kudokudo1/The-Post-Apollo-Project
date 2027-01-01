@@ -139,6 +139,7 @@ Item {
         objectName: "cpuplusRailHardwareInventoryPane"
         flickable: scroll
         geometryMode: "viewport"
+        gutterContent: body
         visible: scroll.visible && scrollable
     }
 }

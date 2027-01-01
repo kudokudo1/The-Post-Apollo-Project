@@ -53,5 +53,5 @@ Item{
             GohuText{visible:root.area==="details";width:parent.width;text:"Guarded host preview not activated. No display enable, mirror, input remap or matrix write.";color:Colors.yellow;wrapMode:Text.Wrap;font.pixelSize:10}
         }
     }
-    NeonScrollBar{id:bar;flickable:scroll;geometryHost:root;barAreaWidth:10}
+    NeonScrollBar{id:bar;flickable:scroll;geometryHost:root;barAreaWidth:10;gutterContent:body}
 }

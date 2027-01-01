@@ -11,6 +11,9 @@ on:
       - 'components/qmldir'
       - 'widgets/MediaDeckOptical*'
       - 'widgets/CredenzaW.qml'
+      - 'widgets/CredenzaMediaSlotPolicy.js'
+      - 'widgets/MediaDeckOpticalDropGeometry.js'
+      - 'tests/media/test_credenza_disc_mouth_pointer.py'
       - 'components/MediaDeckCartridge*'
       - 'tests/media/test_credenza_cassette_return.cjs'
       - 'widgets/MediaDeckSourceReturnPolicy.js'
@@ -64,4 +67,6 @@ jobs:
       - env:
           QT_QPA_PLATFORM: offscreen
           QT_QUICK_BACKEND: software
-        run: python -B tests/media/test_loose_source_return_pointer.py
+        run: |
+          python -B tests/media/test_loose_source_return_pointer.py
+          python -B tests/media/test_credenza_disc_mouth_pointer.py

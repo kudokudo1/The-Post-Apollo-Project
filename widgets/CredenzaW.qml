@@ -281,7 +281,7 @@ PanelWindow {
             && !pendingCassetteIssue && !pendingFileOutlet && source?.disc===object
             && source.parkedOutput===screen && Number.isFinite(pose?.width) && pose.width>=32
             && Math.abs(pose.height-pose.width)<=.5 && Math.abs((source?.parkedRect?.width ?? 0)-pose.width)<=.5
-            && TopSlot.canReceive(topPort,pose,pose.width);
+            && TopSlot.canReceive(topPort,pose,pose.width,true);
     }
     function completeCredenzaDiscAdmission(request,proof) {
         if (!request || !request.source) return false;

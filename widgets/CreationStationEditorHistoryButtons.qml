@@ -7,7 +7,7 @@ Row {
     property string namePrefix:"creationStationEditor"
     spacing:3
     width:67;height:24
-    ResizeButton {
+    CreationStationArrowButton {
         objectName:rail.namePrefix+"Undo"
         width:32;height:rail.height;direction:"left";decreaseAccentColor:Colors.red
         enabled:rail.owner?.canUndoEdit===true;opacity:enabled?1:.4
@@ -16,7 +16,7 @@ Row {
         activeFocusOnTab:visible&&enabled;keyboardSelected:activeFocus
         onLeftClicked:{forceActiveFocus();rail.owner.undoEdit()}
     }
-    ResizeButton {
+    CreationStationArrowButton {
         objectName:rail.namePrefix+"Redo"
         width:32;height:rail.height;direction:"right";increaseAccentColor:Colors.green
         enabled:rail.owner?.canRedoEdit===true;opacity:enabled?1:.4

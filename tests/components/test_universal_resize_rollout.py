@@ -97,15 +97,20 @@ for directory in ("widgets", "modules", "components"):
         rel = str(path.relative_to(ROOT))
         lines = path.read_text(encoding="utf-8").splitlines()
         for i,line in enumerate(lines):
-            if not re.fullmatch(r"\s*(?:\w+\.)?ResizeButton \{", line):
+            if not re.fullmatch(r"\s*(?:\w+\.)?(?:ResizeButton|CreationStationArrowButton) \{", line):
                 continue
             indent = line[:len(line)-len(line.lstrip())]
             end = next(j for j in range(i+1,len(lines)) if lines[j]==indent+"}")
             block = "\n".join(lines[i:end+1])
+            if rel == "widgets/CreationStationArrowButton.qml":
+                assert line.strip()=="ResizeButton {"
+                assert all(token in block for token in ("washSafePerimeter: true", "wideGlowEnabled: false", "contentGlowBehindInk: true", "contentGlowRadius: 3"))
+                continue
             matches = [name for name in local_arrows.get(rel,()) if name in block]
             if len(matches)!=1 or re.search(r"\b(?:requestWindowSize|requestChassisTick|stepWindowSize|resizeLevel|sizeTick|managedSizeRequested)\b",block):
                 remaining.append(f"{rel}:{i+1}")
             else:
+                assert line.strip()=="CreationStationArrowButton {", (rel, line)
                 seen[rel].append(matches[0])
                 if rel.endswith("PalettePane.qml"):
                     assert ("draft.undoEdit()" in block or "draft.redoEdit()" in block

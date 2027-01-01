@@ -25,6 +25,8 @@ Item {
             verify(b,name)
             compare(b.direction,dir)
             compare(b.label,dir==="left"?"⮜":"⮞")
+            verify(b.washSafePerimeter&&b.perimeterGlowEnabled&&!b.wideGlowEnabled&&b.contentGlowBehindInk)
+            compare(b.contentGlowRadius,3)
             return b
         }
         function click(button){mouseClick(button,button.width/2,button.height/2)}

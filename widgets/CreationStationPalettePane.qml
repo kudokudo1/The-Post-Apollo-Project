@@ -446,11 +446,7 @@ Item {
                         Keys.onSpacePressed:draft.resetSelectedSwatch()
                         onTriggered:draft.resetSelectedSwatch()
                     }
-                    ResizeButton {
-                        // Compact Palette arrows use the existing opaque
-                        // outline-safe face, never a filled sampled shadow.
-                        washSafePerimeter:true;wideGlowEnabled:false
-                        contentGlowBehindInk:true;contentGlowRadius:3
+                    CreationStationArrowButton {
                         objectName:"creationStationUndoSwatch"
                         width:24;height:parent.height
                         direction:"left";decreaseAccentColor:Colors.red
@@ -461,9 +457,7 @@ Item {
                         Keys.onSpacePressed:draft.undoEdit()
                         onTriggered:draft.undoEdit()
                     }
-                    ResizeButton {
-                        washSafePerimeter:true;wideGlowEnabled:false
-                        contentGlowBehindInk:true;contentGlowRadius:3
+                    CreationStationArrowButton {
                         objectName:"creationStationRedoSwatch"
                         width:24;height:parent.height
                         direction:"right";increaseAccentColor:Colors.green
@@ -527,9 +521,7 @@ Item {
                         }
                         Repeater {
                             model:["undo","redo"]
-                            ResizeButton {
-                                washSafePerimeter:true;wideGlowEnabled:false
-                                contentGlowBehindInk:true;contentGlowRadius:3
+                            CreationStationArrowButton {
                                 required property string modelData
                                 objectName:"creationStationChannel_"+channelRow.index+"_"+modelData
                                 x:modelData==="undo"?69:channelRow.width-51

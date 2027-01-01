@@ -6,14 +6,28 @@ import tempfile
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
 from PySide6.QtCore import QUrl,QPointF,Qt,QPoint
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication,QImage,QPainter
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow
 from PySide6.QtTest import QTest
 ROOT=Path(__file__).resolve().parents[2]
 original=(ROOT/"assets/icons/save-card.svg").read_text()
-assert (ROOT/"assets/icons/save-card-light-face.svg").read_text()==original.replace('Z" stroke="#ffffff" stroke-width="1.15"/>','Z" fill="#1B0623" stroke="#ffffff" stroke-width="2.2"/>',1)
+assert (ROOT/"assets/icons/save-card-light-face.svg").read_text()==original.replace('Z" stroke="#ffffff" stroke-width="1.15"/>','Z" stroke="#ffffff" stroke-width="2.2"/>',1)
 app=QGuiApplication([]);engine=QQmlApplicationEngine()
+# Both upright artwork assets are genuinely transparent, before any control
+# background or 180° saved-state transform. Preserve the original ink.
+for asset in ("save-card.svg","save-card-light-face.svg"):
+    native=QSvgRenderer(str(ROOT/"assets/icons"/asset))
+    assert native.isValid()
+    im=QImage(560,720,QImage.Format_ARGB32_Premultiplied);im.fill(Qt.transparent)
+    painter=QPainter(im);native.render(painter);painter.end()
+    # A broad unpainted interior (source local x 22..42, y 34..40).
+    assert all(im.pixelColor(x,y).alpha()==0 for x in range(180,380) for y in range(320,380)),asset
+    # Exact coloured frosted-white strip and magenta banner are intentionally
+    # positive material, not "dark fill" and must not become transparent.
+    assert im.pixelColor(280,510).alpha()==255 and im.pixelColor(280,550).alpha()==255
+
 # New Canvas also hosts the sky-guide control. Use the same unavailable
 # location-owner fixture as its existing native tests, never real location.
 preview_imports=tempfile.TemporaryDirectory()
@@ -44,6 +58,11 @@ def raster(button):
     g=art.grabToImage();QTest.qWait(65);im=g.image();assert not im.isNull()
     pw=art.property("paintedWidth")*im.width()/art.width()
     ph=art.property("paintedHeight")*im.height()/art.height()
+    # The middle of the actual raster remains a transparent window at
+    # normal, hovered/selected, held and upside-down receipt states.
+    if im.width()>=18 and im.height()>=24:
+        assert im.pixelColor(im.width()//2,im.height()//2).alpha()==0,(button.objectName(),yellow,im.width(),im.height())
+
     # The actual original white right outline from y=34..46 of the SVG
     # has no notch there. Exclude the inner cyan border at x~54/56.
     x0=max(0,math.floor((im.width()-pw)/2+pw*.90))
@@ -53,9 +72,9 @@ def raster(button):
     vals=[]
     for y in range(y0,y1):
         if yellow:
-            # On a yellow face the actual card's dark body is the silhouette;
-            # alpha-weighted RGB difference is its visible contrast after
-            # compositing, including subpixel optical weighting.
+            # On a yellow face the thicker white outline remains the actual
+            # silhouette. Its alpha-weighted contrast must still be visible
+            # all along the same uninterrupted right edge, without a dark fill.
             colors=[im.pixelColor(x,y) for x in range(x0,im.width())]
             vals.append(max((max(abs(p.red()-242),abs(p.green()-190),abs(p.blue()-78))*p.alpha()/255 for p in colors),default=0))
         else:
@@ -95,6 +114,22 @@ assert window.property("saves")==10
 # Refit the actual mounted component on a rail size change.
 resized=find("save_0");resized.setWidth(25.5);resized.setHeight(23.5);QTest.qWait(100);raster(resized)
 resized.setWidth(18);resized.setHeight(18);QTest.qWait(100);raster(resized)
+# The real button's interior is the chassis fill, not a painted dark
+# card backing. Exercise a comfortable normal hardware size in each state.
+probe=find("save_4");probe.setProperty("selected",False)
+def see_through(button):
+    art=next(i for i in walk(button) if i.objectName()=="saveButtonCardArtwork")
+    center=art.mapToItem(button,QPointF(art.width()/2,art.height()/2))
+    g=button.grabToImage();QTest.qWait(65);im=g.image();assert not im.isNull()
+    actual=im.pixelColor(round(center.x()*im.width()/button.width()),round(center.y()*im.height()/button.height()))
+    assert actual.name()==button.property("fillColor").name(),(actual.name(),button.property("fillColor").name())
+QTest.mouseMove(window,QPoint(900,10));QTest.qWait(40);see_through(probe)
+QTest.mouseMove(window,pos(probe));QTest.qWait(50);see_through(probe)
+QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,pos(probe));QTest.qWait(50);see_through(probe)
+QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,pos(probe));QTest.qWait(50)
+QTest.mouseMove(window,QPoint(900,10));probe.setProperty("saved",True);QTest.qWait(70)
+assert probe.property("cardRotation")==180;see_through(probe);raster(probe)
+probe.setProperty("saved",False)
 # The existing durable owner flag, not the hover or press, alone rotates it.
 QTest.mouseMove(window,QPoint(900,10));resized.setProperty("selected",False)
 resized.setProperty("saved",True);QTest.qWait(70)

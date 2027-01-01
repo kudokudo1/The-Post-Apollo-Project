@@ -100,7 +100,7 @@ QtObject{
         const b=selectedBoard,t=maskTargetById(b,id);if(!b||!t?.mask||maskTargetLocked(b,t)||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft)return false;
         if(!t.mask.enabled){notice="MASK DISABLED // SHIFT CLICK TO ENABLE";return false;}
         if(t.id.startsWith("folder-")?!chooseFolderRow(id):!chooseLayerRow(id))return false;
-        maskEditBoardId=b.id;maskEditLayerId=id;notice="EDITING MASK // WHITE REVEALS · BLACK HIDES";return true;
+        maskEditBoardId=b.id;maskEditLayerId=id;notice="EDITING MASK // WHITE REVEALS · BLACK / ERASER HIDES";return true;
     }
     function leaveLayerMask(){maskEditBoardId="";maskEditLayerId="";return true;}
     readonly property var rowSelectionIds:(mergeSelections[selectedId]??[]).filter(id=>layerList(selectedBoard).some(l=>l.id===id)||folders(selectedBoard).some(f=>f.id===id))
@@ -483,7 +483,7 @@ QtObject{
         if(maskEditing){leaveLayerMask();notice="EDITING ARTWORK";return true;}
         if(!b.selectedFolderId&&!l.mask&&canMaskFromSelection()){if(!maskFromSelection())return false;}
         else if(!l.mask||!l.mask.enabled){const next=l.mask?Object.assign({},l.mask,{enabled:true}):{version:1,enabled:true,content:[]};if(!changeLayerMask(b,l,next))return false;}
-        maskEditBoardId=b.id;maskEditLayerId=l.id;notice="EDITING LAYER MASK // WHITE REVEALS · BLACK HIDES";return true;
+        maskEditBoardId=b.id;maskEditLayerId=l.id;notice="EDITING LAYER MASK // WHITE REVEALS · BLACK / ERASER HIDES";return true;
     }
     // V2 masks have a uniform grayscale base and optional bounded exact
     // board-space selection region of the opposite value. Brush strokes
@@ -2197,7 +2197,7 @@ QtObject{
         const rgbaStroke=!maskEditing&&rgbaTileAdmissible(b,l);
         if(!point||!rgbaStroke&&(stats.points>=maxDocumentPoints||stats.strokes>=maxDocumentStrokes||stats.layers>=maxStrokeLayers&&!Cels.isCel(b,l.id)&&!(l.content??[]).concat(l.mask?.content??[]).some(v=>v.kind!=="image"))){notice="DRAWING LIMIT REACHED";return false;}
         const targetMask=maskEditing;if(targetMask&&figure?.fillRecipe){notice="USE SOLID FIGURE FILL WHILE EDITING A MASK";return false;}if(targetMask&&l.mask.content.length>=128){notice="MASK STROKE LIMIT";return false;}
-        if(targetMask){color=tool==="eraser"?"#ffffff":erase?"#000000":maskColor(color);if(figure){figure=copy(figure);if(erase)figure.strokeAlpha=255;figure.fillHex=maskColor(figure.fillHex);}erase=false;}
+        if(targetMask){color=tool==="eraser"||erase?"#000000":maskColor(color);if(figure){figure=copy(figure);if(erase)figure.strokeAlpha=255;figure.fillHex=maskColor(figure.fillHex);}erase=false;}
         const mark={kind:"stroke",tool:tool,color:color.toLowerCase(),width:width,opacity:opacity,points:[point]};if(!targetMask&&l.protectAlpha)mark.protectAlpha=true;if(tool==="figure")mark.figure=copy(figure);if(tool==="stamp")mark.stamp=copy(stamp);
         if(tool==="brush"&&brush)mark.brush=copy(brush);
         if(tool==="brush"&&softEdge===false&&l.storageType!=="coverage1"){if(!Brush.admit(mark.points,width)){notice="BRUSH DAB LIMIT";return false;}mark.softEdge=false;}

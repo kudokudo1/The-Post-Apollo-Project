@@ -167,7 +167,31 @@ Item {
                 ctx.save();ctx.beginPath();
                 for(const b of bands)if(b.w>0&&b.h>0)ctx.rect(b.x,b.y,b.w,b.h);
                 ctx.clip();
-                const step=Math.max(1.45,Math.min(2.5,Math.min(width,height)/76));
+                // Broad directional face lighting, not merely an outline. The
+                // top/right plane catches light; the lower-left falls into shade.
+                const tone=ctx.createLinearGradient(width,0,0,height);
+                tone.addColorStop(0,"rgba(255,255,255,.39)");
+                tone.addColorStop(.28,"rgba(255,255,255,.14)");
+                tone.addColorStop(.51,"rgba(255,255,255,0)");
+                tone.addColorStop(.78,photoPrint.coolPaper?"rgba(113,141,153,.13)":"rgba(156,128,92,.13)");
+                tone.addColorStop(1,photoPrint.coolPaper?"rgba(113,141,153,.31)":"rgba(156,128,92,.31)");
+                ctx.fillStyle=tone;ctx.fillRect(0,0,width,height);
+                // The laminate is sealed around its perimeter. Its compressed,
+                // finer finish reads differently from the porous inner stock.
+                const edging=Math.max(.7,Math.min(m*.34,2.5));
+                const outer=Math.max(1,edging);
+                function edge(x,y,w,h,light,horizontal,reverse) {
+                    const g=horizontal?ctx.createLinearGradient(x,y,x+w,y):ctx.createLinearGradient(x,y,x,y+h);
+                    const ink=light?"rgba(255,255,255,.55)":(photoPrint.coolPaper?"rgba(129,155,166,.32)":"rgba(151,129,101,.32)");
+                    g.addColorStop(reverse?1:0,ink);
+                    g.addColorStop(reverse?0:1,"rgba(255,255,255,0)");
+                    ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
+                }
+                edge(1,1,width-2,outer,true,false,false);
+                edge(width-1-outer,1,outer,height-2,true,true,true);
+                edge(1,1,outer,height-2,false,true,false);
+                edge(1,height-1-outer,width-2,outer,false,false,true);
+                const step=Math.max(1.45,Math.min(2.6,Math.min(width,height)/73));
                 const shadow=photoPrint.coolPaper?"#718d99":"#9c805c";
                 ctx.lineCap="round";
                 for(let row=0;row<Math.ceil(height/step)+1;row++){
@@ -179,16 +203,27 @@ Item {
                         if(x>m&&x<m+f.apertureWidth&&y>m&&y<bottom)continue;
                         const v=variation(col,row,3);
                         const angle=.70+(variation(col,row,4)-.5)*.48;
-                        const length=step*(.17+.15*v);
+                        const sealed=Math.min(x,y,width-x,height-y)<outer+1
+                            || (x>=m-edging&&x<=m+f.apertureWidth+edging
+                                &&y>=m-edging&&y<=bottom+edging);
+                        const length=step*(sealed?.10+.08*v:.19+.17*v);
                         const dx=Math.cos(angle)*length,dy=Math.sin(angle)*length;
-                        const offset=Math.min(.39,step*.18);
-                        ctx.lineWidth=Math.max(.36,step*(.20+.045*v));
-                        ctx.globalAlpha=.20+.20*v;
+                        const offset=Math.min(sealed?.24:.47,step*(sealed?.11:.22));
+                        ctx.lineWidth=Math.max(.34,step*(sealed?.14:.24+.05*v));
+                        ctx.globalAlpha=sealed?.16+.12*v:.34+.29*v;
                         ctx.strokeStyle=shadow;
-                        ctx.beginPath();ctx.moveTo(x-dx+offset,y-dy+offset);ctx.lineTo(x+dx+offset,y+dy+offset);ctx.stroke();
-                        ctx.globalAlpha=.34+.26*v;
+                        ctx.beginPath();ctx.moveTo(x-dx-offset,y-dy+offset);ctx.lineTo(x+dx-offset,y+dy+offset);ctx.stroke();
+                        ctx.globalAlpha=sealed?.21+.16*v:.43+.31*v;
                         ctx.strokeStyle="#ffffff";
-                        ctx.beginPath();ctx.moveTo(x-dx-offset,y-dy-offset);ctx.lineTo(x+dx-offset,y+dy-offset);ctx.stroke();
+                        ctx.beginPath();ctx.moveTo(x-dx+offset,y-dy-offset);ctx.lineTo(x+dx+offset,y+dy-offset);ctx.stroke();
+                        // A few rounded relief crowns sit between the paired
+                        // grooves. The tiny highlight is the illuminated slope,
+                        // not speckle deposited onto the photograph.
+                        if(!sealed&&variation(col,row,5)>.66){
+                            ctx.globalAlpha=.20+.20*v;
+                            ctx.fillStyle="#ffffff";
+                            ctx.beginPath();ctx.arc(x+offset*.45,y-offset*.45,step*(.11+.07*v),0,Math.PI*2);ctx.fill();
+                        }
                     }
                 }
                 ctx.restore();

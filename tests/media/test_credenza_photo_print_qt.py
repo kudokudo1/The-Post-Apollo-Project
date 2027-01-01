@@ -242,7 +242,7 @@ Window {{
             x0=int(3*sx);x1=int((paper.width()-3)*sx)
             values=[texture.pixelColor(x,y).alpha() for y in range(y0,y1) for x in range(x0,x1)]
             assert values and max(values)>20
-            assert max(values)-min(values)>25 and max(values)<170,(paper.width(),min(values),max(values))
+            assert max(values)-min(values)>25 and max(values)<235,(paper.width(),min(values),max(values))
             # Actual translucent bottom laminate must not hide the texture.
             final=paper.grabToImage();QTest.qWait(80);rendered=final.image()
             assert not rendered.isNull()
@@ -252,6 +252,15 @@ Window {{
                     a,b=rendered.pixelColor(x,y),rendered.pixelColor(x+1,y)
                     diff.append(abs((a.red()+a.green()+a.blue())-(b.red()+b.green()+b.blue()))/3)
             assert max(diff)>3 and sum(diff)/len(diff)>.45,(paper.width(),sum(diff)/len(diff))
+            # The actual near-white frame now has a lit front plane, not a
+            # solitary outline: compare top-right against lower-left strip.
+            rw,rh=rendered.width(),rendered.height()
+            def shade_mean(ax,ay,bx,by):
+                samples=[rendered.pixelColor(x,y) for y in range(ay,by) for x in range(ax,bx)]
+                return sum((c.red()+c.green()+c.blue())/3 for c in samples)/len(samples)
+            bright=shade_mean(rw*3//4,2,rw-2,max(3,int(aperture.y()*sy*.55)))
+            dark=shade_mean(2,rh-max(5,int(rh*.09)),rw//4,rh-3)
+            assert bright-dark>12,(rw,rh,bright,dark)
             if save:assert rendered.save(save)
         top=named("photoRecessTopShadow",aperture);right=named("photoRecessRightShadow",aperture);bottom=named("photoRecessBottomShadow",aperture)
         assert top and right and bottom

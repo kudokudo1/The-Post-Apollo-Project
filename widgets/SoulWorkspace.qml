@@ -17,6 +17,7 @@ Item {
     signal helpRequested(bool on)
     signal artboardRequested(bool on)
     signal openLocalImageRequested(var point)
+    signal importLocalImageRequested()
     signal editorRequested(bool on)
     signal closeRequested()
     property bool penOpen:false
@@ -429,6 +430,7 @@ Item {
                 sourceComponent:SoulArtboardControls{
                     doc:root.artboardDraft;canvas:canvasViewport;archive:root.canvasArchive;newCanvasPreferences:root.newCanvasPreferences
                     onOpenLocalImageRequested:point=>root.openLocalImageRequested(point)
+                    onImportLocalImageRequested:root.importLocalImageRequested()
                     onCloseRequested:root.artboardRequested(false)
                 }
             }

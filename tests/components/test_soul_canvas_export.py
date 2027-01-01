@@ -68,6 +68,7 @@ def run():
             path=root/("reopen"+suffix);m={**meta,"format":fmt,"background":"paper" if fmt in ("jpeg","gif") else "alpha"}
             _,written=e.write_new(path,m,img,True)
             st=path.stat();stamp=lambda n:str(Decimal(n)/Decimal(1_000_000_000));request={"operation":"open-local-image","path":str(path),"identity":[str(st.st_dev),str(st.st_ino)],"size":st.st_size,"modified":stamp(st.st_mtime_ns),"change":stamp(st.st_ctime_ns)}
+            imported=archive.run({**request,"operation":"import-local-image"});assert imported["ok"] and "fileTarget" not in imported
             opened=archive.run(request);assert opened["ok"] and opened["image"]["width"]==2 and opened["fileTarget"]["sha256"]==written["sha256"]
             assert opened["fileTarget"]["format"]==fmt and opened["fileTarget"]["path"]==str(path)
             with Image.new("RGBA",(2,2),(80,90,100,255)) as changed:

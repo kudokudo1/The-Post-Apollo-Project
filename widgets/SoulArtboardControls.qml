@@ -10,12 +10,14 @@ Item{
     required property var archive
     property var newCanvasPreferences:null
     signal openLocalImageRequested(var point)
+    signal importLocalImageRequested()
     readonly property var printSource:doc.printMark(doc.selectedBoard)
     readonly property var printInk:canvas.drawingTools?.colorDraft??null
     property bool catalogVisible:false
     property bool saveAsPending:false
     property bool newDialogOpen:false
     property bool exportDialogOpen:false
+    property bool importDialogOpen:false
     property bool exportToApplication:false
     property bool timelapseVideoDialogOpen:false
     // Bind the intent to the exact current session board and any old
@@ -73,6 +75,7 @@ Item{
         onSaveRequested:{if(panel.archive.exporter.fileTarget()){panel.archive.exporter.saveKnown(panel.canvas);if(panel.compactDocumentMenu)panel.commandsVisible=false}else{panel.exportToApplication=false;panel.exportDialogOpen=true}}
         onExportRequested:{panel.exportToApplication=true;panel.exportDialogOpen=true}
         onSaveAsRequested:{panel.exportToApplication=false;panel.exportDialogOpen=true}
+        onImportRequested:panel.importDialogOpen=true
         onImportClipboardRequested:panel.archive.importPicture("clipboard",panel.canvas.logicalAt(panel.canvas.width/2,panel.canvas.height/2))
         onImportPhotoRequested:panel.archive.importPicture("photo",panel.canvas.logicalAt(panel.canvas.width/2,panel.canvas.height/2))
         onOpenFileRequested:panel.openLocalImageRequested(panel.canvas.logicalAt(panel.canvas.width/2,panel.canvas.height/2))
@@ -238,6 +241,7 @@ Item{
         sourceComponent:SoulCanvasNewDialog{doc:panel.doc;canvas:panel.canvas;archive:panel.archive;preferences:panel.newCanvasPreferences;initialName:newName.text;onCanceled:panel.newDialogOpen=false;onCreated:{panel.newDialogOpen=false;newName.text="";}}
     }
     Loader{anchors.fill:parent;z:102;active:panel.timelapseVideoDialogOpen;sourceComponent:SoulTimelapseVideoDialog{doc:panel.doc;canvas:panel.canvas;video:panel.archive.timelapseVideo;onCloseRequested:panel.timelapseVideoDialogOpen=false}}
+    Loader{anchors.fill:parent;z:103;active:panel.importDialogOpen;sourceComponent:SoulCanvasImportDialog{doc:panel.doc;archive:panel.archive;onCloseRequested:panel.importDialogOpen=false;onShelfRequested:{panel.importDialogOpen=false;panel.importLocalImageRequested()}}}
     Loader{anchors.fill:parent;z:101;active:panel.exportDialogOpen;sourceComponent:SoulCanvasExportDialog{doc:panel.doc;canvas:panel.canvas;archive:panel.archive;exporter:panel.archive.exporter;applicationHandoff:panel.exportToApplication;onCloseRequested:panel.exportDialogOpen=false}}
     NeonScrollBar{id:bar;parent:chrome.bodyHost;flickable:scroll.visible?scroll:null;geometryHost:chrome.bodyHost;barAreaWidth:8;barHandleWidth:5;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}
 }

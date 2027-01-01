@@ -21,6 +21,11 @@ PanelWindow {
         const origin=Qt.point(point.x,point.y);
         if(!shelfPicker.beginSoulImagePick(root,row=>{if(root.menuOpen)canvasArchive.openLocalImage(row,origin)},()=>{canvasArchive.notice="OPEN CANCELLED"})){canvasArchive.notice="SHELF PICKER BUSY";return false;}return true;
     }
+    function importThroughShelf(){
+        const receipt=artboardDraft.fileObjectReceipt("new");
+        if(!menuOpen||canvasArchive.busy||!receipt||!shelfPicker){canvasArchive.notice="CURRENT CANVAS NOT READY FOR IMPORT";return false;}
+        if(!shelfPicker.beginSoulImagePick(root,row=>{if(root.menuOpen)canvasArchive.importLocalFileObject(row,receipt)},()=>{canvasArchive.notice="IMPORT CANCELLED"},"import")){canvasArchive.notice="SHELF PICKER BUSY";return false;}return true;
+    }
     property var spatialRouter:null
     property var geometryStore:null
     property var requestedPosition:null
@@ -200,6 +205,7 @@ PanelWindow {
                 onHelpRequested:on=>root.helpOpen=on
                 onArtboardRequested:on=>root.artboardOpen=on
                 onOpenLocalImageRequested:point=>root.openThroughShelf(point)
+                onImportLocalImageRequested:root.importThroughShelf()
                 onEditorRequested:on=>root.settingsOpen=on
                 onCloseRequested:root.requestClose()
             }

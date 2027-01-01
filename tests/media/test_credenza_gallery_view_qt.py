@@ -55,6 +55,11 @@ import "../../widgets/CredenzaFileSizes.js" as Sizes
 Window {
     id:window; width:520;height:550;visible:true;color:"#08040f"
     CredenzaBrowsePreferences{id:prefs;objectName:"actualPrefs"}
+    property alias directory:provider.currentDir
+    property alias opened:provider.opened
+    property alias refreshed:provider.refreshed
+    property string editKind:""
+    property string editPath:""
     function measuredKey(){return Sizes.key(explorer.rows[1])}
     function currentFolderSize(){return explorer.fileRowSize(explorer.rows[1])}
     function seedFolderReceipt(){
@@ -70,23 +75,28 @@ Window {
         property bool scanLoading:false
         property string scanError:""
         property var measuredDirectoryIdentity:[]
-        property var entries:[
+        property int opened:0
+        property int refreshed:0
+        property var homeEntries:[
             {name:"Alpha.mp3",path:"/fixture/Alpha.mp3",kind:"f",mime:"audio/mpeg",isDir:false,_fileRecord:true,permissions:"-rw-------",sizeBytes:1234567},
             {name:"Album",path:"/fixture/Album",kind:"d",mime:"inode/directory",isDir:true,_fileRecord:true,permissions:"drwx------",identity:["1","2"],changeExact:"5.0"},
             {name:"Report.txt",path:"/fixture/Report.txt",kind:"f",mime:"text/plain",isDir:false,_fileRecord:true,permissions:"-rw-------",sizeBytes:5}
         ]
-        function parentPath(p){return "/"}
+        property var entries:currentDir==="/fixture"?homeEntries:currentDir==="/fixture/Album"?[{name:"Inner.txt",path:"/fixture/Album/Inner.txt",kind:"f",mime:"text/plain",isDir:false,_fileRecord:true,permissions:"-rw-------",sizeBytes:4}]:[]
+        function parentPath(p){return p==="/fixture/Album"?"/fixture":"/"}
         function humanBytes(n){return n+" B"}
         function modifiedText(r){return ""}
-        function enterDirectory(r){throw Error("unexpected navigation")}
-        function openEntry(r){throw Error("unexpected file open")}
-        function refreshBrowse(){}
+        function enterDirectory(r){if(!r.isDir||!["/fixture","/fixture/Album"].includes(r.path))return false;currentDir=r.path;return true}
+        function openEntry(r){if(!entries.includes(r)||r.kind!=="f")return false;opened++;return true}
+        function refreshBrowse(){refreshed++}
     }
     CredenzaExplorerLayout {
         id:explorer;objectName:"actualCredenzaGallery";anchors.fill:parent
         filesView:true;unifiedBrowser:true;fileProvider:provider;gridMode:[1,2].includes(prefs.activeUnifiedMode)
         galleryMode:prefs.activeUnifiedMode===2
         onViewModeSelected:mode=>prefs.choose("unified",mode)
+        onEditRequested:(action,entry)=>{window.editKind=action;window.editPath=entry?.path??"";editAction=action;editOriginal=entry?.name??"";editReady=true}
+        onEditCanceled:{editAction="";editReady=false}
     }
 }'''
     component.setData(qml.encode(),QUrl.fromLocalFile(str(repo/"tests/fixtures/CredenzaGalleryFixture.qml")))
@@ -193,6 +203,57 @@ Window {
         assert not any(get("shelfEntryExternalName_"+str(i)) for i in range(3))
         if os.environ.get("CREDENZA_GALLERY_SCREENSHOT"):
             w.grabWindow().save(os.environ["CREDENZA_GALLERY_SCREENSHOT"]+".wide.png")
+        # Actual focused native keyboard navigation, no host filesystem action.
+        def key(code,mods=Qt.NoModifier):
+            QTest.keyClick(w,code,mods);QTest.qWait(100)
+        def selected():return layout.property("selectedPath")
+        click("shelfFile_1")
+        assert layout.property("browseKeyboardAvailable")
+        key(Qt.Key_Home);assert selected()=="/fixture/Alpha.mp3"
+        key(Qt.Key_Right);assert selected()=="/fixture/Album"
+        key(Qt.Key_Return);assert w.property("directory")=="/fixture/Album" and not selected()
+        key(Qt.Key_Down);assert selected()=="/fixture/Album/Inner.txt" and w.property("opened")==0
+        key(Qt.Key_Return);assert w.property("opened")==1
+        key(Qt.Key_Backspace);assert w.property("directory")=="/fixture"
+        key(Qt.Key_Right,Qt.AltModifier);assert w.property("directory")=="/fixture/Album"
+        key(Qt.Key_Up,Qt.AltModifier);assert w.property("directory")=="/fixture"
+        key(Qt.Key_Left,Qt.AltModifier);assert w.property("directory")=="/fixture/Album"
+        key(Qt.Key_Right,Qt.AltModifier);assert w.property("directory")=="/fixture"
+        key(Qt.Key_Left,Qt.ShiftModifier);assert layout.property("viewMode")==1
+        key(Qt.Key_Left,Qt.ShiftModifier);assert layout.property("viewMode")==0
+        key(Qt.Key_Home);assert selected()=="/fixture/Alpha.mp3"
+        key(Qt.Key_J);assert selected()=="/fixture/Album"
+        key(Qt.Key_K);assert selected()=="/fixture/Alpha.mp3"
+        key(Qt.Key_End);assert selected()=="/fixture/Report.txt"
+        key(Qt.Key_PageUp);assert selected()=="/fixture/Alpha.mp3"
+        key(Qt.Key_PageDown);assert selected()=="/fixture/Report.txt"
+        key(Qt.Key_F2);assert w.property("editKind")=="rename" and w.property("editPath")=="/fixture/Report.txt"
+        assert get("shelfEditName").hasActiveFocus()
+        key(Qt.Key_Left);key(Qt.Key_Backspace)
+        assert selected()=="/fixture/Report.txt" and w.property("directory")=="/fixture"
+        key(Qt.Key_Escape);assert not layout.property("editAction")
+        assert layout.property("browseKeyboardAvailable")
+        key(Qt.Key_N,Qt.ControlModifier|Qt.ShiftModifier);assert w.property("editKind")=="mkdir"
+        key(Qt.Key_Escape);assert not layout.property("editAction")
+        key(Qt.Key_F,Qt.ControlModifier);assert get("shelfFilesFilter").hasActiveFocus()
+        key(Qt.Key_A);key(Qt.Key_L);key(Qt.Key_Backspace)
+        assert layout.property("fileFilter")=="a"
+        assert w.property("opened")==1 and w.property("directory")=="/fixture"
+        key(Qt.Key_Return);assert not layout.property("filterEditing")
+        layout.setProperty("fileFilter","")
+        key(Qt.Key_F5);assert w.property("refreshed")>=1
+        key(Qt.Key_Tab);assert layout.property("compactPane")=="details"
+        key(Qt.Key_Tab);assert layout.property("compactPane")=="places"
+        key(Qt.Key_Return);assert layout.property("compactPane")=="explorer"
+        w.setWidth(520);w.setHeight(550);QTest.qWait(150)
+        key(Qt.Key_Tab,Qt.ShiftModifier);assert layout.property("compactPane")=="places"
+        key(Qt.Key_Tab);assert layout.property("compactPane")=="explorer"
+        key(Qt.Key_Right,Qt.ShiftModifier);assert layout.property("viewMode")==1
+        key(Qt.Key_Right,Qt.ShiftModifier);assert layout.property("viewMode")==2
+        key(Qt.Key_Home);assert selected()=="/fixture/Alpha.mp3"
+        key(Qt.Key_Down);assert selected()=="/fixture/Report.txt"
+        key(Qt.Key_Up);assert selected()=="/fixture/Alpha.mp3"
+        print("CREDENZA_KEYBOARD_NATIVE_PASS // actual Apollo and file-manager keys, exact history/selection, input custody, compact/wide") 
         prefs.sync()
         print("CREDENZA_GALLERY_VIEW_NATIVE_PASS // actual pointer list/grid/printed gallery, same selected file/folder, measured caption, compact/wide")
     w.close()

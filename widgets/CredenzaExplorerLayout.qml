@@ -3,6 +3,8 @@ import QtQuick.Layouts
 import "../components"
 import "../components/DaggerGlyph.js" as DaggerGlyph
 import "../components/MediaFormatArtwork.js" as Formats
+import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
+import "../components/WidgetContentSpatialPolicy.js" as Spatial
 import "../components/MediaCassettePhysical.js" as CassettePhysical
 import "../components/MediaFormatReference.js" as FormatReference
 import "CredenzaFileSizes.js" as Sizes
@@ -11,7 +13,7 @@ import "CredenzaSoulSavePolicy.js" as SavePolicy
 
 // One live browser uses the existing media artwork, file and physical carrier controls.
 // Legacy isolated layout fixtures retain their original scope.
-Item {
+FocusScope {
     id: root
     objectName: "shelfExplorerLayout"
     property bool gridMode: true
@@ -41,7 +43,7 @@ Item {
         filterEditing=false;
         listingFilter.focus=false;
     }
-    onVisibleChanged: if (!visible) { closeFilter(); pendingMediaPlace="";pendingExternal=false; }
+    onVisibleChanged: if (!visible) { closeFilter(); pendingMediaPlace="";pendingExternal=false; keyboardPrimary=false; }
     onFileFilterChanged: {
         if (filesView && selectedPath && !rows.some(row=>row.path===selectedPath)) selectedPath="";
     }
@@ -57,7 +59,7 @@ Item {
     readonly property bool canEditFolder: filesView && !scanning && !fileProvider.scanError
         && fileProvider.browseRowsDirectory === currentPath
         && (currentPath === homePath || currentPath.startsWith(homePath + "/"))
-    onEditActionChanged: changeName.text = editOriginal
+    onEditActionChanged:{changeName.text=editOriginal;if(!editAction&&visible)Qt.callLater(()=>root.resumeBrowseFocus())}
     onEditOriginalChanged: changeName.text = editOriginal
     onEditReadyChanged: if (editReady) { changeName.forceActiveFocus(); changeName.selectAll(); }
     property string fileFeedback: ""
@@ -78,8 +80,9 @@ Item {
     onSoulSavePickerChanged:if(soulSavePicker)saveFocus.restart();else saveFocus.stop()
     Timer{id:saveFocus;interval:100;onTriggered:if(root.soulSavePicker&&root.visible){saveNameInput.forceActiveFocus();saveNameInput.selectAll();}}
     signal soulSaveChosen(string name)
-    focus:soulImagePicker
-    Keys.onEscapePressed:event=>{if(root.soulImagePicker){root.soulImageCanceled();event.accepted=true}else event.accepted=false}
+    focus:visible
+    Keys.priority:Keys.AfterItem
+    Keys.onPressed:event=>{if(root.handleBrowseKey(event.key,event.modifiers,event.isAutoRepeat))event.accepted=true}
 
     signal soulImageChosen(var row)
     signal soulImageCanceled()
@@ -325,6 +328,130 @@ Item {
         if (doubleClick && (folderClick?.row!==row || folderClick.path!==currentPath)) return false;
         folderClick=null;
         return go(row.path,0);
+    }
+    // One window-local keyboard owner. The ordinary listing is virtualized;
+    // navigate exact model rows, not just instantiated visible delegate Items.
+    property bool keyboardPrimary:false
+    property int placeKeyboardIndex:-1
+    readonly property bool browseKeyboardAvailable:visible&&activeFocus&&!filterEditing&&!editAction
+        && !MenuFocus.protectedFocus(root.Window.window?.activeFocusItem)
+    Item{id:browseKeyFocus;focus:true;objectName:"shelfBrowseKeyFocus"}
+    function resumeBrowseFocus(pointer=false){
+        if(!visible||filterEditing||editAction)return false;
+        if(pointer)keyboardPrimary=false;
+        browseKeyFocus.forceActiveFocus(pointer?Qt.MouseFocusReason:Qt.OtherFocusReason);
+        return true;
+    }
+    // Tab is the established Apollo main-mode rail. The wide chassis keeps
+    // all three panes visible; the cursor still belongs to exactly one pane.
+    Shortcut{sequence:"Tab";context:Qt.WindowShortcut;enabled:root.browseKeyboardAvailable
+        onActivated:root.cycleBrowsePane(1)}
+    Shortcut{sequence:"Shift+Tab";context:Qt.WindowShortcut;enabled:root.browseKeyboardAvailable
+        onActivated:root.cycleBrowsePane(-1)}
+    function cycleBrowsePane(delta){
+        if(!browseKeyboardAvailable)return false;
+        keyboardPrimary=true;
+        const panes=["places","explorer","details"];
+        compactPane=panes[(panes.indexOf(compactPane)+delta+panes.length)%panes.length];
+        if(compactPane==="places"){
+            placeKeyboardIndex=Math.max(0,mediaPlaces.findIndex(p=>p.path===currentPath));
+            placeList.positionViewAtIndex(placeKeyboardIndex,ListView.Contain);
+        }
+        return true;
+    }
+    function chooseKeyboardRow(index,delta=1){
+        if(scanning||!rows.length)return false;
+        index=Math.max(0,Math.min(rows.length-1,index));
+        let row=rows[index];
+        if(row?.isParent){
+            const direction=delta<0?-1:1;
+            let n=index;while(n>=0&&n<rows.length&&rows[n]?.isParent)n+=direction;
+            if(n<0||n>=rows.length)return false;
+            index=n;row=rows[n];
+        }
+        if(!selectRow(row))return false;
+        files.positionViewAtIndex(index,GridView.Contain);
+        return true;
+    }
+    function moveListingKey(dx,dy,page=false){
+        if(!rows.length||scanning)return false;
+        const index=rows.indexOf(selectedEntry);
+        const columns=gridMode?Math.max(1,Math.round(files.width/Math.max(1,files.cellWidth))):1;
+        const amount=page?Math.max(1,Math.floor(files.height/Math.max(1,files.cellHeight)))*columns:dy?columns:1;
+        const delta=(dy||dx)*amount;
+        return chooseKeyboardRow(index<0?0:index+delta,delta);
+    }
+    function handleBrowseKey(key,modifiers,repeat=false){
+        if(!browseKeyboardAvailable)return false;
+        const unmodified=modifiers===Qt.NoModifier, alt=modifiers===Qt.AltModifier,
+            ctrl=modifiers===Qt.ControlModifier;
+        // Explicit actions and navigation history fire once per physical key
+        // press; holding arrows still traverses rows normally.
+        if((alt&&(key===Qt.Key_Left||key===Qt.Key_Right||key===Qt.Key_Up))||(unmodified&&key===Qt.Key_Backspace)){
+            if(!repeat){
+                const delta=key===Qt.Key_Right?1:-1;
+                if(alt&&key===Qt.Key_Up)go(parentLocation,0);
+                else if(historyIndex+delta>=0&&historyIndex+delta<history.length)go(history[historyIndex+delta],delta);
+            }
+            keyboardPrimary=true;return true;
+        }
+        if(modifiers===Qt.ShiftModifier&&(key===Qt.Key_Left||key===Qt.Key_Right)){
+            if(!repeat){compactPane="explorer";selectViewMode((viewMode+(key===Qt.Key_Right?1:2))%3);}
+            keyboardPrimary=true;return true;
+        }
+        if((ctrl&&key===Qt.Key_F)&&filesView){
+            if(!repeat){filterEditing=true;Qt.callLater(()=>listingFilter.forceActiveFocus());}
+            return true;
+        }
+        if((unmodified&&key===Qt.Key_F5)||(ctrl&&key===Qt.Key_R)){
+            if(!repeat&&!scanning)fileProvider.refreshBrowse();
+            return true;
+        }
+        if(unmodified&&key===Qt.Key_F2){
+            if(!repeat&&filesView&&!soulImagePicker&&canEditFolder&&selectedEntry
+                    && (selectedEntry.kind==="f"||selectedEntry.kind==="d"))
+                editRequested("rename",selectedEntry);
+            return true;
+        }
+        if(modifiers===(Qt.ControlModifier|Qt.ShiftModifier)&&key===Qt.Key_N){
+            if(!repeat&&filesView&&canEditFolder)editRequested("mkdir",null);
+            return true;
+        }
+        if(!unmodified)return false;
+        if(key===Qt.Key_Escape&&soulImagePicker){if(!repeat)soulImageCanceled();return true;}
+        const direction=Spatial.directionForKey(key), home=key===Qt.Key_Home, end=key===Qt.Key_End,
+            page=key===Qt.Key_PageUp||key===Qt.Key_PageDown;
+        const activate=key===Qt.Key_Return||key===Qt.Key_Enter;
+        if(!direction&&!home&&!end&&!page&&!activate)return false;
+        keyboardPrimary=true;
+        if(compactPane==="details")return true; // read-only pane, no hidden action
+        if(compactPane==="places"){
+            const count=mediaPlaces.length;
+            if(!count)return true;
+            if(activate){
+                const place=mediaPlaces[placeKeyboardIndex];
+                if(!repeat&&place){
+                    if(unifiedBrowser||!filesView)requestMediaPlace(place.path);
+                    else if(place.path!==currentPath)go(place.path,0);
+                    else compactPane="explorer";
+                }
+            }else{
+                const step=direction?(direction[1]||direction[0]):key===Qt.Key_PageUp?-1:1;
+                placeKeyboardIndex=home?0:end?count-1:Math.max(0,Math.min(count-1,placeKeyboardIndex+step));
+                placeList.positionViewAtIndex(placeKeyboardIndex,ListView.Contain);
+            }
+            return true;
+        }
+        if(activate){
+            if(!repeat&&!scanning){
+                if(canOpenFolder)openFolder();
+                else if(canOpenSelection)openSelection();
+                else if(!selectedEntry)chooseKeyboardRow(0);
+            }
+        }else if(home||end)chooseKeyboardRow(home?0:rows.length-1,home?1:-1);
+        else if(page)moveListingKey(0,key===Qt.Key_PageUp?-1:1,true);
+        else moveListingKey(direction[0],direction[1]);
+        return true;
     }
     function folderDetailText(row) {
         if (!measurementScope) return "FOLDER TOTAL UNAVAILABLE";
@@ -687,8 +814,8 @@ Item {
                             font.family:"GohuFont 11 Nerd Font Mono"
                             verticalAlignment:TextInput.AlignVCenter
                             onTextEdited:root.fileFilter=text
-                            onAccepted:root.closeFilter()
-                            Keys.onEscapePressed:root.closeFilter()
+                            onAccepted:{root.closeFilter();root.resumeBrowseFocus()}
+                            Keys.onEscapePressed:event=>{root.closeFilter();root.resumeBrowseFocus();event.accepted=true}
                             Accessible.name:"Filter filenames in this folder"
                         }
                         MouseArea {
@@ -759,7 +886,7 @@ Item {
                             accentColor: modelData.key === "details" ? Colors.magenta : Colors.cyan
                             available: true
                             selected: root.compactPane === modelData.key
-                            onTriggered: root.compactPane = modelData.key
+                            onTriggered: {root.compactPane = modelData.key;root.resumeBrowseFocus(true)}
                         }
                     }
                     Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
@@ -781,7 +908,7 @@ Item {
                 Layout.minimumWidth: 0
                 Layout.fillHeight: true
                 Layout.minimumHeight: 0
-                borderColor: Colors.cyan
+                borderColor:root.keyboardPrimary&&root.activeFocus&&root.compactPane==="places"?Colors.orange:Colors.cyan
                 borderWidth: 1
                 fillColor: root.screenColor
                 inset: root.paneInset
@@ -793,6 +920,7 @@ Item {
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
                     ListView {
                         id: placeList
+                        keyNavigationEnabled:false
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.minimumHeight: 0
@@ -800,6 +928,7 @@ Item {
                         model: root.mediaPlaces
                         delegate: Item {
                             required property var modelData
+                            required property int index
                             width: placeList.width
                             height: root.readable(root.compactLayout ? 23 : 26)
                             ActionButton {
@@ -808,9 +937,11 @@ Item {
                                 label: modelData.name
                                 labelPixelSize: root.readable(12)
                                 selected: modelData.path === (root.pendingMediaPlace || root.currentPath)
+                                keyboardSelected:root.keyboardPrimary&&root.activeFocus&&root.compactPane==="places"&&index===root.placeKeyboardIndex
                                 available: root.unifiedBrowser||!root.filesView ? root.canRequestMediaPlace(modelData.path) : !root.scanning
                                 acceptedButtons: Qt.LeftButton
                                 onLeftClicked: {
+                                    root.resumeBrowseFocus(true);
                                     if (!root.filesView||root.unifiedBrowser) root.requestMediaPlace(modelData.path);
                                     else if (modelData.path !== root.currentPath) root.go(modelData.path,0);
                                     else root.compactPane = "explorer";
@@ -828,7 +959,7 @@ Item {
                 Layout.minimumWidth: 0
                 Layout.fillHeight: true
                 Layout.minimumHeight: 0
-                borderColor: Colors.blue
+                borderColor:root.keyboardPrimary&&root.activeFocus&&root.compactPane==="explorer"?Colors.orange:Colors.blue
                 borderWidth: 1
                 fillColor: root.screenColor
                 inset: root.paneInset
@@ -890,6 +1021,7 @@ Item {
                         Layout.minimumWidth: 0
                         GridView {
                             id: files
+                            keyNavigationEnabled:false
                             objectName: root.filesView ? "shelfOrdinaryEntries" : "shelfMediaEntries"
                             anchors.fill: parent
                             anchors.rightMargin: listingRail.reservedExtent
@@ -948,10 +1080,10 @@ Item {
                                 wideGlowEnabled: false
                                 acceptedButtons: root.filesView ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
                                 leftDoubleClickEnabled: modelData.kind==="d" && modelData.isDir && !modelData.isParent
-                                onRightClicked: root.selectRow(currentRow())
+                                onRightClicked: {root.resumeBrowseFocus(true);root.compactPane="explorer";root.selectRow(currentRow())}
                                 Accessible.name: (modelData.isDir ? "Select folder. Double-click to open: "
                                     : root.filesView ? "Inspect file " : "Inspect media ") + modelData.name
-                                onLeftClicked: root.selectRow(currentRow(),true)
+                                onLeftClicked: {root.resumeBrowseFocus(true);root.compactPane="explorer";root.selectRow(currentRow(),true)}
                                 onLeftDoubleClicked: root.openFolder(currentRow(),true)
                                 // The ActionButton owns its MouseArea's wheel event:
                                 // forward it rather than swallowing a wheel over a tile.
@@ -1105,7 +1237,7 @@ Item {
                 Layout.minimumWidth: 0
                 Layout.fillHeight: true
                 Layout.minimumHeight: 0
-                borderColor: Colors.magenta
+                borderColor:root.keyboardPrimary&&root.activeFocus&&root.compactPane==="details"?Colors.orange:Colors.magenta
                 borderWidth: 1
                 fillColor: root.screenColor
                 inset: root.paneInset
@@ -1339,6 +1471,7 @@ Item {
                     Layout.fillWidth: true
                     TextInput {
                         id: changeName
+                        objectName:"shelfEditName"
                         Layout.fillWidth: true
                         Layout.preferredHeight: root.toolHeight
                         clip: true
@@ -1348,7 +1481,7 @@ Item {
                         enabled: root.editReady
                         Accessible.name: root.editAction === "rename" ? "New name" : "Folder name"
                         onAccepted: if (root.editReady && text.length) root.editSubmitted(text)
-                        Keys.onEscapePressed: root.editCanceled()
+                        Keys.onEscapePressed:event=>{root.editCanceled();event.accepted=true}
                     }
                     HardwareKey {
                         label: root.editAction === "rename" ? "SAVE NAME" : "CREATE"; wide: true

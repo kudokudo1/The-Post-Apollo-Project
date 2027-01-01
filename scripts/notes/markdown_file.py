@@ -109,11 +109,18 @@ def export_file(path, body, maximum=MAX_UNITS):
 
 
 def run(request):
-    if not isinstance(request, dict) or set(request) not in ({"action", "url", "body"}, {"action", "url", "body", "maxUnits"}):
+    if not isinstance(request, dict) or set(request) not in ({"action", "url", "body"}, {"action", "url", "body", "maxUnits"}, {"action", "destination", "body", "maxUnits"}):
         raise Refusal("INVALID_REQUEST")
     maximum = request.get("maxUnits", MAX_UNITS)
     if type(maximum) is not int or maximum not in (MAX_UNITS, LARGE_UNITS):
         raise Refusal("INVALID_LIMIT")
+    if "destination" in request:
+        if request["action"]!="export":raise Refusal("INVALID_REQUEST")
+        sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"media"))
+        import credenza_new_file as destination
+        try:
+            with destination.selected(request["destination"],{".md",".markdown"}) as path:return export_file(path,request["body"],maximum)
+        except destination.Refused as exc:raise Refusal(str(exc)) from None
     path = selected_path(request["url"])
     if request["action"] == "import" and request["body"] == "":
         return import_file(path, maximum)

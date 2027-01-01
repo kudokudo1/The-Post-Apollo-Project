@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 import "NotesRecoveryStatusPolicy.js" as RecoveryStatusPolicy
 
 // One flight; no polling, no retry. Join child exit and stdout completion.
@@ -30,11 +31,16 @@ Scope {
         requestExpected=null;requestRef=null;
         token=String(++serial);operation=recoveryTarget===true?"recovery_target_pick":"capture_destination_pick";frame="";
         busy=true;exited=false;streamed=false;timedOut=false;response="";exitCode=-1;
-        deadline.interval=180000;deadline.restart();
-        worker.exec({command:["/usr/bin/python3","-B",
-            Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),recoveryTarget===true?"--notes-recovery-target":"--notes-backup-destination"]});
+        const exactToken=token,exactOp=operation,exactDirectory=dataDirectory;
+        const accepted=CredenzaFilePicker.request(gate,{mode:"directory",extensions:[],title:recoveryTarget===true?"REVIEW INDEPENDENT PRIVATE NOTES RECOVERY DESTINATION":"CHOOSE EXISTING PRIVATE NOTES BACKUP FOLDER"},urls=>{
+            if(!busy||token!==exactToken||operation!==exactOp||dataDirectory!==exactDirectory){exitCode=1;exited=true;streamed=true;settle();return;}
+            frame=JSON.stringify({uri:urls[0]})+"\n";deadline.interval=15000;deadline.restart();
+            worker.exec({command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),"--notes-inspect-uri-stdin"]});
+        },()=>{if(busy&&token===exactToken&&operation===exactOp){exitCode=1;exited=true;streamed=true;settle();}});
+        if(!accepted){busy=false;operation="";return false;}
         return true;
     }
+    Component.onDestruction:if(CredenzaFilePicker.owns(gate))CredenzaFilePicker.cancel(gate,false)
     function request(op,expected,source) {
         if (busy || worker.running || serial>=2147483647 || dataDirectory==="") return false;
         const activationOp=["attachment_preflight","attachment_backup","attachment_activate"].includes(op);

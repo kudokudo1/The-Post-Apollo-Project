@@ -1292,6 +1292,21 @@ def timeline_command(req):
         return {"ok":True,**frame,"assetSources":timeline_assets(root,frame["record"]["marks"])}
     raise Refused("UNSUPPORTED_TIMELAPSE_OPERATION")
 
+def export_print_destination(req,path):
+    root=folder(False);image=image_record(req["image"]);need(root is not None and "cmyk" in image,"PRINT_CMYK_SOURCE_REQUIRED")
+    if image["cmyk"]["version"]==3:
+        store=Tiles.TileStore(asset_folder(root,False));receipt,_=store.open_image(image)
+        if "stackSha256" in image["cmyk"]:
+            stack_digest=image["cmyk"]["stackSha256"];entry,_,_=store.stack_record(stack_digest);store.verify_stack(stack_digest,entry["layers"],receipt)
+        return {"ok":True,"name":store.export(receipt,path,req.get("flatten",False))}
+    read_asset(root,image);raw=read_print_source(root,image);q=image["cmyk"]
+    if q["version"]==2:
+        raw=Print.alpha_tiff(raw,q["profileSha256"],q["dpi"],read_print_alpha(root,image),req.get("flatten",False))
+        out=Print.write_new_bytes(path,raw)
+    else:out=Print.write_new(path,raw,q["profileSha256"])
+    return {"ok":True,"name":out}
+
+
 def run(req):
     need(isinstance(req, dict) and isinstance(req.get("operation"), str))
     op = req["operation"]
@@ -1438,19 +1453,14 @@ def run(req):
         out,png=Print.coverage_patch(raw,q["profileSha256"],q["dpi"],rect,req["ink"],coverage)
         return admit_print_pair(out,png,q["dpi"])
     if op=="export-print-cmyk":
-        exact(req,("operation","image","name")+(("flatten",) if "flatten" in req else ()));name(req["name"]);need(type(req.get("flatten",False)) is bool,"PRINT_CMYK_EXPORT_MODE")
-        root=folder(False);image=image_record(req["image"]);need(root is not None and "cmyk" in image,"PRINT_CMYK_SOURCE_REQUIRED")
-        if image["cmyk"]["version"]==3:
-            store=Tiles.TileStore(asset_folder(root,False));receipt,_=store.open_image(image)
-            if "stackSha256" in image["cmyk"]:
-                stack_digest=image["cmyk"]["stackSha256"];entry,_,_=store.stack_record(stack_digest);store.verify_stack(stack_digest,entry["layers"],receipt)
-            return {"ok":True,"name":store.export(receipt,choose_print_file(True,req["name"]),req.get("flatten",False))}
-        read_asset(root,image);raw=read_print_source(root,image);q=image["cmyk"]
-        if q["version"]==2:
-            raw=Print.alpha_tiff(raw,q["profileSha256"],q["dpi"],read_print_alpha(root,image),req.get("flatten",False))
-            out=Print.write_new_bytes(choose_print_file(True,req["name"]),raw)
-        else:out=Print.write_new(choose_print_file(True,req["name"]),raw,q["profileSha256"])
-        return {"ok":True,"name":out}
+        exact(req,("operation","image","name")+(("flatten",) if "flatten" in req else ())+(("destination",) if "destination" in req else ()));name(req["name"]);need(type(req.get("flatten",False)) is bool,"PRINT_CMYK_EXPORT_MODE")
+        if "destination" in req:
+            sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"media"))
+            import credenza_new_file as destination
+            try:
+                with destination.selected(req["destination"],{".tiff",".tif"}) as path:return export_print_destination(req,path)
+            except destination.Refused as exc:raise Refused(str(exc)) from None
+        return export_print_destination(req,choose_print_file(True,req["name"]))
     need(op == "save", "UNSUPPORTED_OPERATION")
     exact(req, ("operation", "source", "document"))
     doc = document(req["document"])

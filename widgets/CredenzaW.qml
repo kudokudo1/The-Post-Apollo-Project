@@ -66,7 +66,8 @@ PanelWindow {
     function beginSoulSavePick(owner,spec,accepted,canceled){
         return SavePolicy.spec(spec)&&beginSoulPick(owner,accepted,canceled,"save",Object.freeze(Object.assign({},spec)));
     }
-    function ownsGeneralPicker(owner){return ownsSoulPicker(owner)&&soulImagePick.purpose==="general";}
+    function ownsGeneralPicker(owner){return ownsSoulPicker(owner)&&(soulImagePick.purpose==="general"||soulImagePick.purpose==="save"&&SavePolicy.generic(soulImagePick.spec));}
+    function beginGeneralNew(owner,spec,accepted,canceled){return SavePolicy.generic(spec)&&beginSoulSavePick(owner,spec,accepted,canceled);}
     property string generalInitialPending:""
     function beginGeneralPick(owner,spec,accepted,canceled){
         const exact=PickerPolicy.spec(spec);

@@ -32,7 +32,7 @@ FocusScope {
     readonly property int galleryIconSize:readable(compactLayout?136:158)
     CredenzaPhotoThumbnailOwner {
         id:galleryPhotos
-        active:root.storageActive&&root.visible&&!root.generalPicker&&root.galleryMode&&root.gridMode&&!root.scanning&&!root.fileProvider.scanError
+        active:root.storageActive&&root.visible&&!root.generalPicker&&!root.soulSavePicker&&root.galleryMode&&root.gridMode&&!root.scanning&&!root.fileProvider.scanError
         folder:root.currentPath;rows:root.rows
         first:Math.max(0,Math.floor((files.contentY-files.originY)/Math.max(1,files.cellHeight)))*files.galleryColumnCount
         count:(Math.ceil(files.height/Math.max(1,files.cellHeight))+2)*files.galleryColumnCount
@@ -1462,7 +1462,7 @@ FocusScope {
                     Layout.fillWidth:true;spacing:3
                     SoulMenuHashText{
                         Layout.fillWidth:true
-                        text:root.soulSavePicker?"SAVE NEW "+root.soulSaveSpec.format.toUpperCase()+" // "+({"paper":"WITH BACKGROUND","alpha":"ARTWORK ONLY (ALPHA)","guide":"WITH VISIBLE GUIDE"})[root.soulSaveSpec.background]:""
+                        text:root.soulSavePicker?(SavePolicy.generic(root.soulSaveSpec)?root.soulSaveSpec.title:"SAVE NEW "+root.soulSaveSpec.format.toUpperCase()+" // "+({"paper":"WITH BACKGROUND","alpha":"ARTWORK ONLY (ALPHA)","guide":"WITH VISIBLE GUIDE"})[root.soulSaveSpec.background]):""
                         color:Colors.yellow;font.pixelSize:root.readable(11);elide:Text.ElideRight
                     }
                     RowLayout {

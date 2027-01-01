@@ -14,9 +14,9 @@ PanelWindow {
     id:root
     objectName:"soulWindow"
     property bool menuOpen:false
-    onMenuOpenChanged:{if(menuOpen&&layoutDraft)layoutDraft.selectOpeningPencil();else if(!menuOpen){canvasArchive.cancelPrintSelection();shelfPicker?.cancelSoulImagePick(root)}}
+    onMenuOpenChanged:{if(menuOpen&&layoutDraft)layoutDraft.selectOpeningPencil();else if(!menuOpen){canvasArchive.cancelPrintSelection();canvasArchive.timelapseVideo.cancelForWindowClose();shelfPicker?.cancelSoulImagePick(root)}}
     property var shelfPicker:null
-    readonly property bool credenzaPickerActive:typeof shelfPicker?.ownsSoulPicker==="function"&&(shelfPicker.ownsSoulPicker(root)||shelfPicker.ownsSoulPicker(canvasArchive))
+    readonly property bool credenzaPickerActive:typeof shelfPicker?.ownsSoulPicker==="function"&&(shelfPicker.ownsSoulPicker(root)||shelfPicker.ownsSoulPicker(canvasArchive)||shelfPicker.ownsSoulPicker(canvasArchive.timelapseVideo))
     function pickSaveThroughCredenza(spec,accepted,canceled){
         if(!menuOpen||!shelfPicker)return false;
         return shelfPicker.beginSoulSavePick(root,spec,accepted,canceled);

@@ -81,8 +81,8 @@ def main():
     try:
         def interrupted(*_):raise Refused("TIMELAPSE_CANCELLED")
         signal.signal(signal.SIGTERM,interrupted)
-        args=sys.argv[1:];fixture=None
-        if args:
+        args=sys.argv[1:];fixture=None;selected=args==["--selected-destination"]
+        if args and not selected:
             need(len(args)==2 and args[0]=="--fixture-output" and os.environ.get("PA_SOUL_TIMELAPSE_FIXTURE")=="1","TIMELAPSE_ARGUMENTS")
             fixture=pathlib.Path(args[1]);root=pathlib.Path(os.environ["XDG_DATA_HOME"]).resolve()
             need(fixture.is_absolute() and fixture.parent.resolve()==root,"TIMELAPSE_FIXTURE_PATH")
@@ -94,9 +94,19 @@ def main():
         free_reserve(root,8*1024*1024)
         with tempfile.TemporaryDirectory(prefix=".timelapse-export-",dir=root) as td:
             tmp=pathlib.Path(td)/"video.mp4";receive_encode(sys.stdin.buffer,meta,tmp)
-            dest=fixture if fixture is not None else choose(meta)
-            need(dest is not None,"TIMELAPSE_EXPORT_CANCELLED")
-            name=write_new(dest,tmp)
+            if selected:
+                notify("destination-ready")
+                receipt=line(sys.stdin.buffer)
+                need(type(receipt) is dict and set(receipt)=={"destination"},"TIMELAPSE_DESTINATION_REQUIRED")
+                sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"media"))
+                import credenza_new_file as destination
+                try:
+                    with destination.selected(receipt["destination"],{".mp4"}) as path:name=write_new(path,tmp)
+                except destination.Refused as exc:raise Refused(str(exc)) from None
+            else:
+                dest=fixture if fixture is not None else choose(meta)
+                need(dest is not None,"TIMELAPSE_EXPORT_CANCELLED")
+                name=write_new(dest,tmp)
         notify("result",ok=True,name=name,count=meta["count"],width=meta["width"],height=meta["height"]);return 0
     except (Refused,OSError,ValueError,ImportError,RuntimeError,MemoryError,subprocess.SubprocessError) as exc:
         notify("result",ok=False,reason=str(exc) if isinstance(exc,Refused) else "TIMELAPSE_ENCODER_OR_PICKER_REFUSED");return 1

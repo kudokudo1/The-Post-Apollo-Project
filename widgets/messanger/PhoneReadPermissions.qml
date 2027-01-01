@@ -62,6 +62,7 @@ Column {
               + (devicePermissions.sendRequirement.known
                  && devicePermissions.sendDecision.reason === "TRUSTED_BROKER_NOT_ACTIVATED"
                  ? " — UNIVERSAL CONNECTIONS GRANT CLOSED" : "")
+              + "\nReview requirements: APOLLO CONSOLE > SETTINGS > CONNECTIONS > PHONE // BLUEFERRY."
         color: Colors.orange
         font.pixelSize: 10
         wrapMode: Text.WordWrap
@@ -71,7 +72,7 @@ Column {
         objectName: "phoneNotificationSendReadiness"
         text: "NOTIFICATION REPLY // " + (devicePermissions.notificationSendDecision.allowed
                 ? "OWNER REQUIRED" : "LOCKED")
-                + "\nUse the live notification's OPEN CONVERSATION action to reply in BlueFerry now."
+                + "\nThe live notification's OPEN CONVERSATION action opens the available phone view. Use the separate BlueFerry client for sending until Connections grants are active."
                 + "\nInline reply needs the enrolled Personal iPhone, independent signed host custody, an exact provider conversation receipt and separate send approval. Pairing or read access alone cannot enable this. iPhone chooses its SIM or messaging account."
         color: Colors.white
         font.pixelSize: 10

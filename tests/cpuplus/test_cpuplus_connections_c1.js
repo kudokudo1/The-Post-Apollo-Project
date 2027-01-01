@@ -44,8 +44,8 @@ const socials = {
     tasksDraftHostWriteAuthorized: false
 };
 let rows = policy.build(socials);
-assert.equal(rows.length, 9);
-assert.equal(new Set(rows.map(x=>x.id)).size, 9);
+assert.equal(rows.length, 10);
+assert.equal(new Set(rows.map(x=>x.id)).size, 10);
 assert.equal(policy.find(rows,"social").status,"LAYOUT READY");
 assert.equal(policy.find(rows,"telegram").title,"TELEGRAM // NATIVE");
 assert.equal(policy.find(rows,"telegram").status,"CHECK SESSION IN SOCIAL");
@@ -54,6 +54,9 @@ assert.match(policy.find(rows,"telegram").context,/SOCIAL OPT-IN/);
 assert.match(policy.find(rows,"social").detail,/Research/);
 assert.equal(policy.find(rows,"social").context,"SAVED ACCOUNT NAMES // 3");
 assert.equal(policy.find(rows,"notifications").status,"LOCAL ENGINE READY");
+assert.equal(policy.find(rows,"blueferry-phone").status,"SEND GRANTS CLOSED");
+assert.equal(policy.find(rows,"blueferry-phone").kind,"device");
+assert.match(policy.find(rows,"blueferry-phone").consumers,/SEPARATE SCOPES/);
 assert.equal(policy.find(rows,"tasks-recovery").title,"TASKS // DRAFT RECOVERY");
 assert.equal(policy.find(rows,"tasks-recovery").status,"RECOVERY // OFF");
 assert.equal(policy.find(rows,"tasks-recovery").detail,"KEYRING // NOT CHECKED");

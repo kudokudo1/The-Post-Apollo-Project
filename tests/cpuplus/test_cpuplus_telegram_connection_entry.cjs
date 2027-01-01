@@ -17,8 +17,8 @@ const inputs={
   notificationsReady:true,firmKeyPresent:false
 };
 const rows=policy.build(inputs);
-assert.equal(rows.length,9);
-assert.equal(new Set(rows.map(x=>x.id)).size,9);
+assert.equal(rows.length,10);
+assert.equal(new Set(rows.map(x=>x.id)).size,10);
 const telegram=policy.find(rows,"telegram");
 assert.equal(telegram.title,"TELEGRAM // NATIVE");
 assert.equal(telegram.status,"CHECK SESSION IN SOCIAL");

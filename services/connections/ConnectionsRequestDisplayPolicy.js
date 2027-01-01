@@ -21,7 +21,7 @@ var EXPECTED = [
 ];
 
 function offline(provider) {
-    return {known:provider === "nasa-firms" || provider === "proton-mail",
+    return {known:provider === "nasa-firms" || provider === "proton-mail" || provider === "blueferry-phone",
             state:"OFFLINE",title:"HOST NOT CONNECTED",
             explanation:"NO VERIFIED CONNECTIONS REQUEST CHANNEL",
             reviewOnly:true,live:false,canApprove:false,grantActive:false,

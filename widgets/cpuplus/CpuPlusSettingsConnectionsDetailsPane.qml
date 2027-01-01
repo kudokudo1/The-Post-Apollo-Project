@@ -324,7 +324,15 @@ Item {
                         font.pixelSize: 9
                         wrapMode: Text.WordWrap
                     }
+                    CpuPlusPhoneSendScopeReview {
+                        id:phoneSendScope
+                        objectName:"phoneSendScopeReview"
+                        visible: details.selectedId === "blueferry-phone"
+                        width: parent.width
+                        requirement: details.keyRequirement
+                    }
                     QuietText {
+                        visible: details.selectedId !== "blueferry-phone"
                         width: parent.width
                         text: "REQUESTING COMPONENTS // "
                               + details.permissionPreview.consumers.join(" / ")

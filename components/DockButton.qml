@@ -1,4 +1,5 @@
 import QtQuick
+import "ButtonGlowSourceGeometry.js" as GlowGeometry
 import Quickshell
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
@@ -264,19 +265,9 @@ Rectangle {
             id: contentGlow
             objectName: "buttonSampledArtworkGlow"
 
-            function translatedSourceOrigin(source) {
-                let item=source, x=0, y=0;
-                while(item && item!==contentLayer) {
-                    if(item.rotation!==0 || item.scale!==1 || item.transform.length!==0)
-                        return null;
-                    x+=item.x; y+=item.y;
-                    item=item.parent;
-                }
-                return item===contentLayer ? Qt.point(x,y) : null;
-            }
             readonly property var trackedCustomOrigin:
                 sourceAttached && dockButton.trackNestedArtworkGlowLocally
-                ? translatedSourceOrigin(dockButton.contentGlowSource) : null
+                ? GlowGeometry.translatedOrigin(dockButton.contentGlowSource, contentLayer) : null
             readonly property bool artworkIsLocalSource:
                 sourceAttached && dockButton.trackArtworkGlowLocally
                 && dockButton.contentGlowSource.parent === contentHost

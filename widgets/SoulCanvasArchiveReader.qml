@@ -73,6 +73,12 @@ Item{
         fileObjectRequest=null;return false;
     }
     function importPicture(kind,point){if(!["clipboard","photo"].includes(kind)||!point||busy)return false;importPoint=Qt.point(point.x,point.y);if(submit({operation:"import-"+kind}))return true;importPoint=null;return false;}
+    function importLocalFileObject(row,receipt){
+        if(!row||!receipt||busy||exporter.busy||JSON.stringify(doc.fileObjectReceipt("new"))!==JSON.stringify(receipt)){notice="IMPORT TARGET CHANGED OR NOT READY";return false;}
+        fileObjectRequest=receipt;
+        if(submit({operation:"import-local-image",path:row.path,identity:row.identity,size:row.sizeBytes,modified:row.modifiedExact,change:row.changeExact},receipt.boardId))return true;
+        fileObjectRequest=null;return false;
+    }
     function openLocalImage(row,point){
         if(!row||!point||busy||exporter.busy||typeof row.path!=="string"||!Array.isArray(row.identity)||!Number.isSafeInteger(row.sizeBytes))return false;
         importPoint=Qt.point(point.x,point.y);
@@ -118,7 +124,7 @@ Item{
                 archive.notice=archive.doc.finishPrintStroke(submitted.printSerial,submitted.boardId,submitted.request.image,result.image,result.assetSources??result.source)?"CMYK BRUSH SEPARATIONS UPDATED":"PRINT STROKE CANCELLED OR SOURCE CHANGED";
             }else if(submitted.request.operation==="export-print-cmyk"){
                 archive.notice="EXPORTED CMYK TIFF // "+result.name;
-            }else if(["import-file-object-clipboard","import-file-object-photo"].includes(submitted.request.operation)){
+            }else if(["import-file-object-clipboard","import-file-object-photo","import-local-image"].includes(submitted.request.operation)){
                 const q=archive.fileObjectRequest;archive.fileObjectRequest=null;
                 archive.notice=q&&archive.doc.acceptFileObject(q,result.image,result.source)?archive.doc.notice:"FILE OBJECT SOURCE REFUSED // NO DOCUMENT CHANGE";
             }else if(["import-clipboard","import-photo"].includes(submitted.request.operation)){

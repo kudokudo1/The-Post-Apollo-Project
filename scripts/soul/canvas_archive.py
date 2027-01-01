@@ -1170,11 +1170,13 @@ def run(req):
         exact(req, ("operation", "ref"))
         root=folder(False);entry=get(root,req["ref"])
         return {"ok":True,"entry":entry,"assetSources":sources(root,entry["document"])}
-    if op=="open-local-image":
+    if op in ("open-local-image","import-local-image"):
         exact(req,("operation","path","identity","size","modified","change"))
         try:raw,receipt=FileTarget.read_selected(req["path"],req["identity"],req["size"],req["modified"],req["change"])
         except FileTarget.Invalid as exc:raise Refused(str(exc)) from None
-        result=admit_picture(raw,receipt["format"]);result["fileTarget"]=receipt;return result
+        result=admit_picture(raw,receipt["format"])
+        if op=="open-local-image":result["fileTarget"]=receipt
+        return result
     if op in ("import-clipboard","import-photo","import-file-object-clipboard","import-file-object-photo"):
         exact(req,("operation",))
         return admit_picture(clipboard_bytes() if op in ("import-clipboard","import-file-object-clipboard") else chosen_photo_bytes("Choose a local File Object source" if op=="import-file-object-photo" else "Choose a local Canvas photo"))

@@ -30,9 +30,9 @@ PanelWindow {
     FileService { id: ordinaryFiles; measureDirectoryWitness: true }
     property bool filesView: false
     property var soulImagePick:null
-    function beginSoulImagePick(owner,accepted,canceled){
-        if(soulImagePick||!owner||typeof accepted!=="function"||typeof canceled!=="function")return false;
-        soulImagePick={owner:owner,accepted:accepted,canceled:canceled};
+    function beginSoulImagePick(owner,accepted,canceled,purpose="open"){
+        if(soulImagePick||!owner||!["open","import"].includes(purpose)||typeof accepted!=="function"||typeof canceled!=="function")return false;
+        soulImagePick={owner:owner,accepted:accepted,canceled:canceled,purpose:purpose};
         openOrdinaryFiles();fileBody.selectedPath="";return true;
     }
     function cancelSoulImagePick(owner=null){
@@ -752,6 +752,7 @@ PanelWindow {
                 gridMode: false
                 fileProvider: ordinaryFiles
                 soulImagePicker:!!root.soulImagePick
+                soulImagePickerPurpose:root.soulImagePick?.purpose??"open"
                 onSoulImageChosen:row=>root.finishSoulImagePick(row)
                 onSoulImageCanceled:root.cancelSoulImagePick()
                 storageActive: root.menuOpen && root.filesView

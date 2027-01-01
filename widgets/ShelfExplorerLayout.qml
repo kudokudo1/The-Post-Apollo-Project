@@ -43,6 +43,7 @@ Item {
     onEditReadyChanged: if (editReady) { changeName.forceActiveFocus(); changeName.selectAll(); }
     property string fileFeedback: ""
     property bool soulImagePicker:false
+    property string soulImagePickerPurpose:"open"
     signal soulImageChosen(var row)
     signal soulImageCanceled()
     property string selectedPath: ""
@@ -1014,8 +1015,8 @@ Item {
                     }
                     HardwareKey {
                         visible: root.filesView
-                        objectName: "shelfOpenFile"; label: root.soulImagePicker?"OPEN IN SOUL":"OPEN"; wide: true; accentColor: Colors.cyan
-                        accessibleLabel: root.soulImagePicker?"Open the selected artwork in Apollo Engine":"Open the selected ordinary file in its default app"
+                        objectName: "shelfOpenFile"; label: root.soulImagePicker?(root.soulImagePickerPurpose==="import"?"IMPORT INTO SOUL":"OPEN IN SOUL"):"OPEN"; wide: true; accentColor: Colors.cyan
+                        accessibleLabel: root.soulImagePicker?(root.soulImagePickerPurpose==="import"?"Import the selected artwork into current Apollo Engine canvas":"Open the selected artwork in Apollo Engine"):"Open the selected ordinary file in its default app"
                         available: root.canOpenSelection
                         onTriggered: root.openSelection()
                     }

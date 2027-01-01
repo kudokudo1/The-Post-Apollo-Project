@@ -7,6 +7,9 @@ on:
       - 'widgets/SoulLayerBlendCompositor.qml'
       - 'widgets/SoulTransparencyPaint.js'
       - 'widgets/SoulCanvasDocumentMenu.qml'
+      - 'widgets/SoulCanvasImportDialog.qml'
+      - 'tests/components/test_soul_canvas_import_dialog_qt.py'
+      - 'tests/fixtures/SoulCanvasImportDialogNative.qml'
       - 'widgets/SoulCanvasArchiveReader.qml'
       - 'widgets/SoulArtboardControls.qml'
       - 'scripts/soul/canvas_export.py'
@@ -39,6 +42,7 @@ jobs:
       - run: python -B tests/components/test_soul_canvas_export_qt.py
       - run: python -B tests/components/test_soul_canvas_export_dialog_qt.py
       - run: python -B tests/components/test_soul_canvas_command_native_qt.py
+      - run: python -B tests/components/test_soul_canvas_import_dialog_qt.py
       - name: Actual isolated GTK Save chooser and Cancel
         run: |
           sudo apt-get install -y xvfb xauth python3-gi gir1.2-gtk-3.0 python3-pil desktop-file-utils

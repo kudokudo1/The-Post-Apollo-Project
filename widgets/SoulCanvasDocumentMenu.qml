@@ -14,6 +14,7 @@ Item{
     signal openFileRequested()
     signal importClipboardRequested()
     signal importPhotoRequested()
+    signal importRequested()
     property bool busy:false
     property bool canClose:false
     property bool canExportAnimation:false
@@ -29,7 +30,7 @@ Item{
         {id:"export",label:"Export",ready:root.canClose&&!root.busy},{id:"export-layer",label:"Export Single Layer",submenu:true},
         {id:"export-pages",label:"Export Multiple Pages",submenu:true},{id:"export-animation",label:"Export Timelapse",submenu:true,ready:root.canExportAnimation},
         {divider:true},
-        {id:"import",label:"Import",submenu:true},{id:"batch",label:"Batch Process"},{id:"share",label:"Quick Share"}
+        {id:"import",label:"Import",submenu:true,ready:root.canClose&&!root.busy},{id:"batch",label:"Batch Process"},{id:"share",label:"Quick Share"}
     ]
     clip:true
     Rectangle{anchors.fill:parent;color:Colors.black;opacity:.96}
@@ -72,7 +73,7 @@ Item{
                                 Accessible.name:labelText
                                 Accessible.description:interactive?"Canvas document command":"Unavailable: document workflow not connected"
                                 activeFocusOnTab:interactive
-                                onTriggered:if(interactive){if(commandRow.row.id==="new")root.createRequested();else if(commandRow.row.id==="close")root.closePageRequested();else if(commandRow.row.id==="save")root.saveRequested();else if(commandRow.row.id==="save-as")root.saveAsRequested();else if(commandRow.row.id==="export")root.exportRequested();else if(commandRow.row.id==="export-animation")root.timelapseRequested();else if(commandRow.row.id==="open")root.openFileRequested();else if(commandRow.row.id==="recent")root.catalogRequested();else if(commandRow.row.id==="new-clipboard")root.importClipboardRequested();else if(commandRow.row.id==="new-library")root.importPhotoRequested();}
+                                onTriggered:if(interactive){if(commandRow.row.id==="new")root.createRequested();else if(commandRow.row.id==="close")root.closePageRequested();else if(commandRow.row.id==="save")root.saveRequested();else if(commandRow.row.id==="save-as")root.saveAsRequested();else if(commandRow.row.id==="export")root.exportRequested();else if(commandRow.row.id==="export-animation")root.timelapseRequested();else if(commandRow.row.id==="open")root.openFileRequested();else if(commandRow.row.id==="recent")root.catalogRequested();else if(commandRow.row.id==="new-clipboard")root.importClipboardRequested();else if(commandRow.row.id==="new-library")root.importPhotoRequested();else if(commandRow.row.id==="import")root.importRequested();}
                             }
                             SoulMenuHashText{
                                 objectName:"soulCanvasSubmenuArrow_"+commandRow.row.id

@@ -31,6 +31,7 @@ Item{
             y:cellRow*(strip.rowHeight+strip.spacing)
             height:strip.rowHeight;textOnly:true;bordered:false
             magickArtwork:strip.paneId===6&&index===2
+            magickCompactArtwork:magickArtwork
             horizontalContent:magickArtwork
             magickArtworkSize:Math.max(1,Math.min(14,height-3,width*.25))
             labelText:strip.label(index+1);labelFontSize:Math.min(10,Math.max(7,Math.floor((width-4-(magickArtwork?magickArtworkSize+2:0))/Math.max(1,labelText.length)*1.65)));labelMaximumWidth:Math.max(1,width-4)

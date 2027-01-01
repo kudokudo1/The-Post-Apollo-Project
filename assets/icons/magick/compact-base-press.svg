@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+<!-- Compact restatement of Post Apollo Magick V9. Source family: Noto Emoji (Google, Apache 2.0), LICENSE-NOTO-EMOJI.txt. Keep diagonal wand and Soul sweep roles. -->
+  <path d="M4.0 29.3L26.6 6.7" stroke="#91A3B0" stroke-width="3.1" stroke-linecap="round" fill="none"/>
+  <g id="compact-structural-wand" fill="none" stroke="#1B0623" stroke-linecap="round">
+    <path d="M3.2 28.5L25.8 5.9" stroke-width="2.85"/>
+    <path d="M3.2 28.5L8.4 23.3M20.7 11L25.8 5.9" stroke-width="4"/>
+  </g>
+  <path d="M20.2 5.5C9.5 1.7 3.6 4.8 5.8 11.2C7.7 15.1 12.1 19.1 16.3 21.7" stroke="#FF982B" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+  <path d="M25.8 6.1C17.4 4.4 9.9 2.5 9.9 9.5C9.9 14.5 25.8 23.9 21.8 26.4" stroke="#FFF4DC" stroke-width="1.45" stroke-linecap="round" fill="none"/>
+</svg>

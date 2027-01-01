@@ -134,6 +134,49 @@ def write_new(path, meta, image, return_receipt=False):
     return path.name
 
 
+def save_picker_size(Gdk):
+    # An unanchored layer surface can be mapped on any active output. Bound
+    # the preferred dimensions to the smallest available logical output.
+    display=Gdk.Display.get_default()
+    sizes=[]
+    if display:
+        for i in range(display.get_n_monitors()):
+            geometry=display.get_monitor(i).get_workarea()
+            if geometry.width>0 and geometry.height>0:sizes.append((geometry.width,geometry.height))
+    w=min((x[0] for x in sizes),default=900);h=min((x[1] for x in sizes),default=650)
+    return max(240,min(860,w-24)),max(180,min(620,h-24))
+
+
+def build_save_dialog(Gtk,Gdk,meta):
+    # A normal FileChooserDialog requests its full natural file list size on
+    # layer shell; the compositor may clip its filename/action controls.
+    # Pin those controls outside an independently scrollable folder browser.
+    dialog=Gtk.Dialog(title="Save Canvas artwork as",modal=True)
+    size=save_picker_size(Gdk)
+    dialog.set_default_size(*size)
+    dialog.set_size_request(*size)
+    dialog.set_resizable(True)
+    dialog.add_buttons("_Cancel",Gtk.ResponseType.CANCEL,"_Save new file",Gtk.ResponseType.OK)
+    dialog.set_default_response(Gtk.ResponseType.OK)
+    body=dialog.get_content_area();body.set_spacing(6);body.set_border_width(8)
+    label=Gtk.Label(label="File name",xalign=0)
+    body.pack_start(label,False,False,0)
+    entry=Gtk.Entry();entry.set_name("soul-save-filename");entry.set_activates_default(True);entry.set_max_length(240)
+    safe=re.sub(r'[\\/:*?"<>|]',"_",meta["name"]).strip(". ") or "Canvas"
+    entry.set_text(safe+FORMATS[meta["format"]]);label.set_mnemonic_widget(entry)
+    body.pack_start(entry,False,False,0)
+    folder_label=Gtk.Label(label="Choose destination folder",xalign=0)
+    body.pack_start(folder_label,False,False,0)
+    chooser=Gtk.FileChooserWidget(action=Gtk.FileChooserAction.SELECT_FOLDER)
+    chooser.set_name("soul-save-folder");chooser.set_local_only(True);chooser.set_select_multiple(False)
+    chooser.set_create_folders(True)
+    scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.AUTOMATIC,Gtk.PolicyType.AUTOMATIC)
+    scroll.set_min_content_width(120);scroll.set_min_content_height(80)
+    scroll.set_propagate_natural_width(False);scroll.set_propagate_natural_height(False)
+    scroll.add(chooser);body.pack_start(scroll,True,True,0)
+    return dialog,entry,chooser
+
+
 def choose(meta):
     os.environ.setdefault("GIO_USE_VFS","local")
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"hologram"))
@@ -141,17 +184,18 @@ def choose(meta):
     prefer_native_wayland()
     import gi
     gi.require_version("Gtk","3.0")
-    from gi.repository import Gtk
+    from gi.repository import Gtk,Gdk
     need(Gtk.init_check([])[0],"EXPORT_PICKER_UNAVAILABLE")
-    dialog=Gtk.FileChooserDialog(title="Save Canvas artwork as",action=Gtk.FileChooserAction.SAVE)
-    dialog.add_buttons("_Cancel",Gtk.ResponseType.CANCEL,"_Save new file",Gtk.ResponseType.OK)
-    dialog.set_default_response(Gtk.ResponseType.OK)
-    dialog.set_local_only(True);dialog.set_do_overwrite_confirmation(True)
-    safe=re.sub(r"[\\/:*?\"<>|]","_",meta["name"]).strip(". ") or "Canvas"
-    dialog.set_current_name(safe+FORMATS[meta["format"]])
+    dialog,entry,chooser=build_save_dialog(Gtk,Gdk,meta)
     show_over_deck(dialog,namespace="post-apollo-soul-export")
     try:
-        return dialog.get_filename() if dialog.run()==Gtk.ResponseType.OK else None
+        dialog.show_all();entry.grab_focus()
+        if dialog.run()!=Gtk.ResponseType.OK:return None
+        name=entry.get_text().strip()
+        need(name and name not in (".","..") and Path(name).name==name and not any(ord(c)<32 for c in name),"SAVE_INVALID_NAME")
+        folder=chooser.get_filename() or chooser.get_current_folder()
+        need(folder and Path(folder).is_absolute() and Path(folder).is_dir(),"SAVE_DESTINATION_FOLDER_REQUIRED")
+        return str(Path(folder)/name)
     finally:
         dialog.destroy()
 

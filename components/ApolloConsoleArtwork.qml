@@ -1,7 +1,7 @@
 import QtQuick
 
-// Exact user-approved V11A, shared by genuine Apollo Console surfaces.
-// Preserve exact vector geometry and all accent/panel colors. Only the
+// Exact user-approved hollow V11A, shared by genuine Apollo Console surfaces.
+// Preserve exact open-vector geometry and all accent/depth colors. Only the
 // actual opened Console owner requests the magenta principal contour variant.
 Image {
     objectName: "apolloConsoleArtwork"

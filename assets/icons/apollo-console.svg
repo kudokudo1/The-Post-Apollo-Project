@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 112 112">
-  <title>Apollo Console — desktop workstation, revision 11A</title>
-  <desc>Original Post Apollo workstation. Tower left, monitor right, low keyboard left, longer symmetrical wired mouse right. The clean single tower return, monitor relief wedges tucked under the white front, deeper stand return and user-corrected bevel wraps and white keyboard return are native vector faces with the original white, violet, magenta, cyan, orange and rose palette.</desc>
+  <title>Apollo Console — desktop workstation, revision 11A / Hollow</title>
+  <desc>Original Post Apollo workstation. Tower left, monitor right, low keyboard left, longer symmetrical wired mouse right. The clean single tower return, monitor relief wedges tucked under the white front, deeper stand return and user-corrected bevel wraps and white keyboard return are native vector faces with the original white, violet, magenta, cyan, orange and rose palette. All dark interiors are truly open; rear faces retain only their visible projection.</desc>
   <defs>
     <!-- The exact closed front contour is also the complete projected rear. -->
     <clipPath id="wireNoseClearance"><path d="M79 64H105V77.35H79Z"/></clipPath>
@@ -12,11 +12,10 @@
          the projected plastic. The shortened end clears the painted nose rim as in the corrected master. -->
     <path d="M82.5 70C91 70 97 73 97 81" stroke="#A879ED" stroke-width="2.5" clip-path="url(#wireNoseClearance)"/>
     <!-- Tower: corrected top-left and deeper lower-right relief wraps reach the actual white bottom corner along the shared projected diagonal. -->
-    <path d="M4 15 10.5 7H29L24 11 25.15 79.05 24 78.4H10L5 72V16Z" fill="#C74EC7"/>
-    <path d="M4 15L10.5 7H29L24 11H10L5 16Z" fill="#C74EC7"/>
+    <path d="M7.25 11L10.5 7L29 7L24 11L24 11ZM25.09682 75.90318L25.15 79.05L24 78.4L22.6 78.4ZM24 77L22.6 78.4L10 78.4L8.90625 77ZM10 77L8.90625 77L5 72L5 72ZM4 15L5 13.76923L5 72L5 72L5 72L5 16ZM5 16L5 13.76923L7.25 11L10 11L5 16L5 16Z" fill="#C74EC7"/>
+    <path d="M7.25 11L10.5 7L29 7L24 11L10 11L10 11ZM4 15L5 13.76923L5 16L5 16ZM5 16L5 13.76923L7.25 11L10 11L10 11L10 11L5 16Z" fill="#C74EC7"/>
     <!-- One unbroken projected side, from the top corner to the lower chamfer. -->
-    <path d="M24 11L29 7 34 12 34.45 71.6 25.15 79.05 24 77 29 72V16Z" fill="#A879ED"/>
-    <path d="M10 11H24L29 16V72L24 77H10L5 72V16Z" fill="#16051F"/>
+    <path d="M24 11L24 11L29 7L33 11ZM24 11L24 11L33 11L34 12L34.06847 21.06847L29 16L29 16ZM29 16L29 16L34.06847 21.06847L34.45 71.6L29 75.96586L29 72L29 72L29 16ZM29 72L29 75.96586L25.15 79.05L24 77L29 72L29 72Z" fill="#A879ED"/>
     <path d="M11 23H23M11 29H23" stroke="#55CFCA" stroke-width="2.6"/>
     <circle cx="17" cy="47" r="3.4" fill="#ED981A"/>
     <path d="M11 62H23M11 68H23" stroke="#C74EC7" stroke-width="2.4"/>
@@ -28,21 +27,20 @@
     <!-- The rear toe is chamfered on the same diagonal which returns
          from its upper-right corner to the front foot's lower-right corner.
          The wire still enters the solid stand behind this edge. -->
-    <path d="M68.5 51H78.5V62L85.5 69.4V72.1L83.2 74.0 80.5 75.4 78.5 72H61.5V67.5L68.5 62Z" fill="#C74EC7"/>
-    <path d="M73.5 55L78.5 51V62L73.5 66Z
-             M73.5 66L78.5 62 85.5 69.4 80.5 71.5Z
-             M80.5 71.5L85.5 69.4V72.1L83.2 74.0 80.5 75.4Z" fill="#A879ED"/>
-    <use href="#standFace" fill="#16051F" stroke="#DCF3FA" stroke-width="3.0" stroke-linejoin="miter"/>
+    <path d="M73.5 66L73.5 55L78.5 55L78.5 62L82.28378 66ZM73.5 66L73.5 66L82.28378 66L85.5 69.4L85.5 72.1L83.43487 73.80597ZM80.5 71.5L83.43487 73.80597L83.2 74L80.5 75.4L80.5 75.4ZM80.5 74L80.5 75.4L80.5 75.4L79.67647 74ZM63.5 66L61.5 67.57143L61.5 67.5L63.40909 66ZM63.5 66L63.40909 66L63.5 65.92857Z" fill="#C74EC7"/>
+    <path d="M73.5 55L73.5 55L78.5 55L78.5 62L73.5 66Z
+             M73.5 66L73.5 66L78.5 62L82.28378 66ZM73.5 66L73.5 66L82.28378 66L85.5 69.4L80.5 71.5Z
+             M80.5 71.5L80.5 71.5L85.5 69.4L85.5 72.1L83.43487 73.80597ZM80.5 71.5L80.5 71.5L83.43487 73.80597L83.2 74L80.5 75.4Z" fill="#A879ED"/>
+    <path d="M63.5 56V66L56.5 71.5V74H80.5V71.5L73.5 66V56" stroke="#DCF3FA" stroke-width="3.0" stroke-linejoin="miter"/>
     <!-- An exact projected copy of the eight-corner monitor forms the rear
          shell. Individual faces join each corresponding front/rear vertex,
          with the same chamfer on all corners; no free end or taper. -->
-    <use href="#monitorFace" transform="translate(5 -4)" fill="#C74EC7" stroke="#C74EC7" stroke-width="2.2" stroke-linejoin="miter"/>
-    <path d="M37 18L45.3 10H99L94 15H43L38 20Z" fill="#C74EC7"/>
-    <path d="M94 15L99.3 10.5 104 15.2V47L99 51V20Z" fill="#A879ED"/>
+    <path d="M42.44437 15L47.54437 9.9L99.45563 9.9L104.55563 15ZM94 15L104.55563 15L105.1 15.54437L105.1 26.1ZM99 20L105.1 26.1L105.1 47.45563L99.45563 53.1L99 53.1ZM99 51L99 53.1L96.9 53.1ZM42.44437 15L43 15L41.9 16.1L41.9 15.54437Z" fill="#C74EC7"/>
+    <path d="M40.1125 15L45.3 10L99 10L94 15L43 15L43 15ZM37 18L38 17.03614L38 20L38 20ZM38 20L38 17.03614L40.1125 15L43 15L43 15L43 15L38 20Z" fill="#C74EC7"/>
+    <path d="M94 15L94 15L99.3 10.5L103.8 15ZM94 15L94 15L103.8 15L104 15.2L104 25L99 20L99 20ZM99 20L99 20L104 25L104 47L99 51L99 20Z" fill="#A879ED"/>
     <!-- Both relief returns continue behind the same opaque white front. -->
-    <path d="M44.4 9.9H49.2L46 13 41.8 13 37.8 21.2 36.15 19.7Z" fill="#C74EC7"/>
-    <path d="M98 49.6L105.1 46.6V49.2L95.0 58.1 92.8 55.9Z" fill="#C74EC7"/>
-    <use href="#monitorFace" fill="#16051F"/>
+    <path d="M40.10663 15L44.4 9.9L49.2 9.9L46 13L41.8 13L40.82439 15ZM38 17.50242L38 20.79L37.8 21.2L36.15 19.7ZM38 20L38 17.50242L40.10663 15L40.82439 15L38.75238 19.24762Z" fill="#C74EC7"/>
+    <path d="M99 49.17746L105.1 46.6L105.1 49.2L99 54.57525ZM99 51L99 54.57525L95 58.1L93.45 56.55ZM94 56L93.45 56.55L92.9 56Z" fill="#C74EC7"/>
     <path d="M46 23H91V45H46Z" stroke="#55CFCA" stroke-width="2.8"/>
     <path d="M52 35H59L64 28 70 40 76 34H84" stroke="#55CFCA" stroke-width="2.8"/>
     <path d="M64 51H73" stroke="#ED981A" stroke-width="2.6"/>
@@ -50,10 +48,9 @@
     <!-- Keep the centered keyboard and its white upper edge. The user
          paintover closes the rose front return with a thin white U-frame. -->
     <g transform="translate(3 0)">
-      <path d="M13 83H68L77 99V103H4V99Z" fill="#C94375"/>
+      <path d="M4 99H77V103H4Z" fill="#C94375"/>
       <path d="M2.65 99.5H78.25V104.1H2.65Z" fill="#C94375"/>
       <path d="M2.65 99.5V104.1H78.25V99.5" stroke="#DCF3FA" stroke-width="1.10" stroke-linecap="square" stroke-linejoin="miter"/>
-      <path d="M13 83H68L77 99H4Z" fill="#16051F"/>
       <path d="M19 87H23M29 87H33M39 87H43M49 87H53M59 87H63
                M16 91H20M26 91H30M36 91H40M46 91H50M56 91H60M66 91H69
                M14 95H21M27 95H53M59 95H70"
@@ -62,8 +59,7 @@
     </g>
     <!-- Symmetric mouse, with shorter button nose and longer palm shell.
          Centerline x=97; the cable overlapped the actual y=80 nose. -->
-    <path d="M97 80C104 80 108 85 108 91V99C108 106 104 110 97 110C90 110 86 106 86 99V91C86 85 90 80 97 80Z" fill="#C74EC7"/>
-    <path d="M97 80C103 80 106 85 106 91V98C106 104 103 107 97 107C91 107 88 104 88 98V91C88 85 91 80 97 80Z" fill="#16051F"/>
+    <path d="M97 80C104 80 108 85 108 91V99C108 106 104 110 97 110C90 110 86 106 86 99V91C86 85 90 80 97 80ZM97 80C103 80 106 85 106 91V98C106 104 103 107 97 107C91 107 88 104 88 98V91C88 85 91 80 97 80Z" fill="#C74EC7" fill-rule="evenodd"/>
     <path d="M97 82V90M89 91H105" stroke="#55CFCA" stroke-width="2.4"/>
     <path d="M97 84V87" stroke="#ED981A" stroke-width="2.7"/>
     <path d="M97 80C103 80 106 85 106 91V98C106 104 103 107 97 107C91 107 88 104 88 98V91C88 85 91 80 97 80Z" stroke="#DCF3FA" stroke-width="3.3"/>

@@ -108,6 +108,16 @@ class BlueFerryReplySource(UniqueOwnerBlueFerrySource):
         # No group confirmation, no unchecked thread-key routing or fallback.
         return self._iface(owner).Send(recipient, body, timeout=60)
 
+def _matches_direct_original(rows, original):
+    # Reuse exact existing thread identity and full projection validation.
+    projection = normalize_threads(rows, profile_id=original.profile)
+    matching = [row for row in projection["conversations"] if row["id"] == original.conversation]
+    if len(matching) != 1 or matching[0]["type"] != "direct" or not matching[0]["providerReplyReady"]:
+        return False
+    native = next(row for row in rows if row["key"] == matching[0]["nativeKey"])
+    return native.get("recipients") == [original.recipient]
+
+
 def reply_for_trusted_host(original, *, source, guard, reserve, finish):
     """Return content-free receipt; callbacks are not themselves authentication.
 
@@ -128,15 +138,7 @@ def reply_for_trusted_host(original, *, source, guard, reserve, finish):
             return result("AUTHORIZATION_REQUIRED")
         if not _status_ok(source.status(owner), original.profile, "messages.read"):
             return result("PROVIDER_UNAVAILABLE")
-        rows = source.threads(owner)
-        # Reuse exact existing thread identity and full projection validation.
-        projection = normalize_threads(rows, profile_id=original.profile)
-        matching = [row for row in projection["conversations"] if row["id"] == original.conversation]
-        if len(matching) != 1 or matching[0]["type"] != "direct" or not matching[0]["providerReplyReady"]:
-            return result("THREAD_REFUSED")
-        native = next(row for row in rows if row["key"] == matching[0]["nativeKey"])
-        # No contact-name matching or guessed recipient, no groups/fallback.
-        if native.get("recipients") != [original.recipient]:
+        if not _matches_direct_original(source.threads(owner), original):
             return result("THREAD_REFUSED")
         if (source.owner() != owner or not _status_ok(source.status(owner), original.profile, "messages.read")
                 or guard(OPERATION, original, owner) is not True):
@@ -152,7 +154,15 @@ def reply_for_trusted_host(original, *, source, guard, reserve, finish):
     # owner switched or IPC timed out. A sender cannot deduce non-delivery.
     state = "UNKNOWN"
     try:
-        if source.owner() == owner and guard(OPERATION, original, owner) is True:
+        # A reservation is not permission to dispatch on a stale provider
+        # snapshot. Recheck exact current direct recipient and the host's
+        # still-current consent/route after durable reservation.
+        if (source.owner() == owner and guard(OPERATION, original, owner) is True
+                and _status_ok(source.status(owner), original.profile, "messages.read")
+                and _matches_direct_original(source.threads(owner), original)
+                and source.owner() == owner
+                and _status_ok(source.status(owner), original.profile, "messages.read")
+                and guard(OPERATION, original, owner) is True):
             receipt = source.send_direct(owner, original.recipient, original.body)
             if isinstance(receipt, str) and TRANSFER.fullmatch(receipt):
                 state = "PROVIDER_ACCEPTED"

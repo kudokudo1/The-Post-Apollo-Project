@@ -299,6 +299,9 @@ class DbusiportTests(unittest.TestCase):
             Port._json('{"secret":"overlong"}', bound=5, kind=dict)
         with self.assertRaises(ValueError):
             Port._json('[1, 2]', bound=100, kind=dict)
+        for raw in ('{"recipient":"one","recipient":"two"}','{"nested":{"x":1,"x":2}}','{"value":NaN}'):
+            with self.assertRaises(ValueError):
+                Port._json(raw,bound=100,kind=dict)
 
     def test_unexpected_provider_response_is_rejected(self):
         class Session:

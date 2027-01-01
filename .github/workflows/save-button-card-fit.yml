@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'components/SaveButton.qml'
+      - 'components/SaveActionContent.qml'
+      - 'components/qmldir'
       - 'components/ActionButton.qml'
       - 'assets/icons/save-card*.svg'
       - 'widgets/SoulCanvasDocumentMenu.qml'

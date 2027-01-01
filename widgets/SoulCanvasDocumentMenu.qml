@@ -70,10 +70,15 @@ Item{
                                 customArtwork:openKey||["save","save-as"].includes(commandRow.row.id)
                                 idlePrimaryColor:openKey?Colors.orange:Colors.cyan
                                 readonly property bool saveLightFace:customArtwork&&!openKey&&Qt.colorEqual(color,Colors.yellow)
-                                Row{
-                                    anchors.centerIn:parent;spacing:4;visible:commandButton.customArtwork&&!commandButton.openKey
-                                    Image{readonly property bool artworkReady:status===Image.Ready;objectName:"soulCanvasSaveCardArtwork_"+commandRow.row.id;width:13;height:17;source:commandButton.saveLightFace?"../assets/icons/save-card-light-face.svg":"../assets/icons/save-card.svg";sourceSize.width:13;sourceSize.height:17;fillMode:Image.PreserveAspectFit}
-                                    SoulMenuHashText{objectName:"soulCanvasSaveCaption_"+commandRow.row.id;height:17;verticalAlignment:Text.AlignVCenter;surfaceSelectable:false;surfaceRole:"control";text:commandRow.row.label;color:commandButton.saveLightFace?Colors.black:Colors.white;font.pixelSize:9}
+                                SaveActionContent{
+                                    anchors.fill:parent;visible:commandButton.customArtwork&&!commandButton.openKey
+                                    caption:commandRow.row.label
+                                    compactIconOnly:false;captionPixelSize:9
+                                    lightFace:commandButton.saveLightFace
+                                    captionColor:commandButton.saveLightFace?Colors.black:Colors.white
+                                    maximumCardWidth:13;maximumCardHeight:17
+                                    artworkObjectName:"soulCanvasSaveCardArtwork_"+commandRow.row.id
+                                    captionObjectName:"soulCanvasSaveCaption_"+commandRow.row.id
                                 }
                                 Loader {
                                     active:commandButton.openKey;anchors.centerIn:parent

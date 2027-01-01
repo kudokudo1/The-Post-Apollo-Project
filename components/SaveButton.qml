@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Window
+import QtQuick.Controls as Controls
 
 // Reusable Save control. The host owns the action and its availability.
 ActionButton {
@@ -17,7 +17,7 @@ ActionButton {
     keyboardActivationSignal: "leftClicked"
 
     Accessible.role: Accessible.Button
-    Accessible.name: saved?"Saved":"Save"
+    Accessible.name: saved?"Saved":actionCaption
     Accessible.onPressAction: {
         if (root.enabled && root.available && root.interactive)
             root.leftClicked(null)
@@ -48,30 +48,21 @@ ActionButton {
     signal saveRequested()
     onLeftClicked: saveRequested()
 
-    Image {
-        anchors.centerIn: parent
-        objectName: "saveButtonCardArtwork"
-        rotation:root.cardRotation
-        readonly property real fitWidth: Math.max(0, Math.min(root.artworkFaceWidth - 8, 36))
-        readonly property real fitHeight: Math.max(0, Math.min(root.artworkFaceHeight - 6, 36))
-        readonly property real cardAspect: 56 / 72
-        readonly property real scaleFactor: Math.max(1, Screen.devicePixelRatio)
-        readonly property int pixelWidth: Math.floor(Math.min(fitWidth, fitHeight * cardAspect) * scaleFactor + .000001)
-        readonly property int pixelHeight: Math.floor(Math.min(fitHeight, fitWidth / cardAspect) * scaleFactor + .000001)
-        width: pixelWidth / scaleFactor
-        height: pixelHeight / scaleFactor
-        visible: width > 0 && height > 0
-        // A dark card body protects the exact white/cyan/magenta art on
-        // the lit face, without altering the ordinary portable card asset.
-        source: Qt.colorEqual(root.fillColor, Colors.yellow)
-            ? "../assets/icons/save-card-light-face.svg"
-            : "../assets/icons/save-card.svg"
-        // Rasterize the actual SVG at the device-pixel size of its fitted
-        // face. Fixed 128px raster + bilinear downsample drops subpixel
-        // silhouette strokes differently at each compact button width.
-        sourceSize.width: Math.max(1, pixelWidth)
-        sourceSize.height: Math.max(1, pixelHeight)
-        fillMode: Image.PreserveAspectFit
-        smooth: true
+    // Compact hardware is icon-only by default; rectangular menus may
+    // explicitly opt into a full readable action caption.
+    property string actionCaption:"Save"
+    property bool compactIconOnly:true
+    Controls.ToolTip.visible:root.hovered
+    Controls.ToolTip.text:root.actionCaption
+    Controls.ToolTip.delay:600
+    SaveActionContent {
+        anchors.fill:parent
+        caption:root.actionCaption
+        compactIconOnly:root.compactIconOnly
+        captionColor:Qt.colorEqual(root.fillColor,Colors.yellow)?Colors.black:root.foregroundColor
+        lightFace:Qt.colorEqual(root.fillColor,Colors.yellow)
+        cardRotation:root.cardRotation
+        horizontalPadding:8
+        verticalPadding:6
     }
 }

@@ -127,6 +127,9 @@ SectionFrame {
         anchors.top:nameRow.bottom;anchors.topMargin:visible?2:0
         anchors.left:parent.left;anchors.right:parent.right
         height:visible?20:0;textOnly:true;labelText:"Save As";labelFontSize:9
+        customArtwork:true;Accessible.name:labelText
+        SaveActionContent{anchors.fill:parent;caption:saveAsButton.labelText;captionPixelSize:9;lightFace:Qt.colorEqual(saveAsButton.color,Colors.yellow);captionColor:lightFace?Colors.black:Colors.white;maximumCardHeight:15;maximumCardWidth:12}
+
         enabled:catalog.ready&&!catalog.draft.playing&&!catalog.draft.importedTexture
         activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
         onTriggered:catalog.saveAs();Keys.onReturnPressed:catalog.saveAs();Keys.onSpacePressed:catalog.saveAs()

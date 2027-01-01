@@ -56,6 +56,7 @@ FavoritesFaceMotion 1.0 FavoritesFaceMotion.qml
 MoldedBeanKeySurface 1.0 MoldedBeanKeySurface.qml
 InteriorStrokeGlow 1.0 InteriorStrokeGlow.qml
 SaveButton 1.0 SaveButton.qml
+SaveActionContent 1.0 SaveActionContent.qml
 SaveCardHardware 1.0 SaveCardHardware.qml
 RemoteSearchButton 1.0 RemoteSearchButton.qml
 InformationButton 1.0 InformationButton.qml

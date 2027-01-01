@@ -303,6 +303,9 @@ PanelWindow {
             return false;
         }
         if (widget === "cpu") {
+            // App-support alerts navigate to the existing inspector only.
+            if (route.mode === "kill")
+                return shellRoot.openApolloFavoriteOwner("appcontrol","KILL");
             if (route.view === "diagnostics") {
                 if (!CpuPlusDiagnostics.selectExactReport(route.reportKind, route.reportId, false)) return false;
                 if (!cpuPlusWindow.menuOpen) cpuPlusWindow.open();
@@ -944,6 +947,9 @@ PanelWindow {
         id: telemetryHealthNotice
         telemetry: sharedSystemTelemetry
     }
+
+    // Fixed app-support evidence observer; no process or service action.
+    AppSupportHealthNotificationProducer { id: appSupportNotice }
 
     // Notifications storage outcomes observe its existing FileView statuses;
     // there is no second persistence backend.
@@ -2806,6 +2812,7 @@ PanelWindow {
         financeSecDocumentState: financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecDocumentState : "NOT_MOUNTED"
         financeSecPriceState: financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecPriceState : "NOT_MOUNTED"
         telemetryNoticeHealth: telemetryHealthNotice.state.health
+        appSupportHealth: appSupportNotice.health
         notificationHistoryHealth: notificationsHealthNotice.state.history || "unknown"
         notificationPolicyHealth: notificationsHealthNotice.state.policy || "unknown"
         notificationFavoritesHealth: notificationsHealthNotice.state.favorites || "unknown"

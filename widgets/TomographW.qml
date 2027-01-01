@@ -193,6 +193,7 @@ PanelWindow {
     property var financeSecDocumentState: null
     property var financeSecPriceState: null
     property var telemetryNoticeHealth: null
+    property var appSupportHealth: null
     property var notificationHistoryHealth: null
     property var notificationPolicyHealth: null
     property var notificationFavoritesHealth: null
@@ -455,6 +456,7 @@ PanelWindow {
         recordActivity("financeSecDocumentState", root.financeSecDocumentState);
         recordActivity("financeSecPriceState", root.financeSecPriceState);
         recordActivity("telemetryNoticeHealth", root.telemetryNoticeHealth);
+        recordActivity("appSupportHealth", root.appSupportHealth);
         recordActivity("notificationHistoryHealth", root.notificationHistoryHealth);
         recordActivity("notificationPolicyHealth", root.notificationPolicyHealth);
         recordActivity("notificationFavoritesHealth", root.notificationFavoritesHealth);
@@ -619,6 +621,7 @@ PanelWindow {
     onFinanceSecDocumentStateChanged: recordActivity("financeSecDocumentState", root.financeSecDocumentState)
     onFinanceSecPriceStateChanged: recordActivity("financeSecPriceState", root.financeSecPriceState)
     onTelemetryNoticeHealthChanged: recordActivity("telemetryNoticeHealth", root.telemetryNoticeHealth)
+    onAppSupportHealthChanged: recordActivity("appSupportHealth", root.appSupportHealth)
     onNotificationHistoryHealthChanged: recordActivity("notificationHistoryHealth", root.notificationHistoryHealth)
     onNotificationPolicyHealthChanged: recordActivity("notificationPolicyHealth", root.notificationPolicyHealth)
     onNotificationFavoritesHealthChanged: recordActivity("notificationFavoritesHealth", root.notificationFavoritesHealth)
@@ -783,6 +786,7 @@ PanelWindow {
             })
             || Observation.policyMediaObservation(modelData.id, {
                 telemetryNoticeHealth: root.telemetryNoticeHealth,
+                appSupportHealth: root.appSupportHealth,
                 notificationHistoryHealth: root.notificationHistoryHealth,
                 notificationPolicyHealth: root.notificationPolicyHealth,
                 notificationFavoritesHealth: root.notificationFavoritesHealth,

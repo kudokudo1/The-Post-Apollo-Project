@@ -189,6 +189,7 @@ function additionalOwnerObservation(id, reports) {
 function policyMediaObservation(id, reports) {
     const definitions = {
         "telemetry-health-producer": [["telemetryNoticeHealth",["unknown","healthy","failed"]]],
+        "app-support-health-producer": [["appSupportHealth",["UNKNOWN","NO_ACTIVE_EVIDENCE","WARNING","PENDING_CLEARED","STALE"]]],
         "notification-persistence-health": [["notificationHistoryHealth",["unknown","healthy","failed"]],["notificationPolicyHealth",["unknown","healthy","failed"]],["notificationFavoritesHealth",["unknown","healthy","failed"]]],
         "resource-pressure-producer": [["resourceMemoryAlert",["UNKNOWN","NO_ACTIVE_ALERT","WARNING","CRITICAL"]],["resourceStorageAlert",["UNKNOWN","NO_ACTIVE_ALERT","WARNING","CRITICAL"]]],
         "hifi-cue-route": [["hifiCuePhase",["off","starting","live","lost"]]],

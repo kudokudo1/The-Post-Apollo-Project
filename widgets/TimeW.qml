@@ -3387,6 +3387,7 @@ PanelWindow {
                     model: timew.modes.length
 
                     ModeButton {
+                        objectName: "timeMainMode_" + timew.modes[index].id
                         width: (modeStrip.width
                                 - (timew.modes.length - 1) * modeStrip.spacing)
                                / timew.modes.length
@@ -3396,11 +3397,12 @@ PanelWindow {
                         labelFontSize: 11
                         trackDefaultGlowsLocally: true
                         idlePrimaryColor: timew.semanticColor
-                        hoverPrimaryColor: Colors.white
+                        hoverPrimaryColor: importantArtwork ? Colors.orange : Colors.white
                         selectedPrimaryColor: Colors.magenta
                         selectedFillColor: Colors.yellow
-                        perimeterGlowColor: importantArtwork || timew.selectedModeIndex === index
-                                            ? Colors.magenta : Colors.white
+                        persistentArtworkRim: false
+                        perimeterGlowColor: selected ? Colors.magenta
+                                            : importantArtwork ? Colors.orange : Colors.white
                         selected: timew.selectedModeIndex === index
                         keyboardActive: timew.standardKeysAvailable
                         keyboardSelected: timew.selectedModeIndex === index

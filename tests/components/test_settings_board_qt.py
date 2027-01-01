@@ -97,12 +97,14 @@ for size in [16,24,25,32,36,37,48]:
 board=find("board_32")
 for size in [24,25,36,37,32]:
     board.setWidth(size);board.setHeight(size);QTest.qWait(80);raster(board)
-def rim(item):
-    assert QQmlProperty.read(item,"border.color").name().lower()=="#c74ec7",(item.objectName(),QQmlProperty.read(item,"border.color"))
+def rim(item, expected="#c74ec7"):
+    assert QQmlProperty.read(item,"border.color").name().lower()==expected,(item.objectName(),QQmlProperty.read(item,"border.color"))
     assert QQmlProperty.read(item,"border.width")>0
     grabbed=item.grabToImage();QTest.qWait(60);image=grabbed.image();assert not image.isNull()
     middle=image.pixelColor(image.width()//2,0)
-    assert middle.red()>middle.green()*1.25 and middle.blue()>middle.green()*1.25,(item.objectName(),middle.name(),middle.alpha())
+    from PySide6.QtGui import QColor
+    target=QColor(expected)
+    assert max(abs(middle.red()-target.red()),abs(middle.green()-target.green()),abs(middle.blue()-target.blue()))<50,(item.objectName(),middle.name(),expected,middle.alpha())
 def centered_icon(button,board):
     point=board.mapToItem(button,QPointF(board.width()/2,board.height()/2))
     assert abs(point.x()-button.width()/2)<=.51 and abs(point.y()-button.height()/2)<=.51,(button.objectName(),point)
@@ -215,10 +217,30 @@ click(clock);assert window.property("clockActions")==2
 clock_pixels(False,True)
 QTest.mouseMove(window,QPointF(510,112).toPoint());QTest.qWait(70);clock_pixels(False)
 assert find("modeButtonRenderedLabel",clock).property("color").name().lower()=="#dcf3fa"
+# The TimeW rail uses normal white idle / orange hover / magenta selected
+# border states while other Settings buttons retain the persistent accent.
+tc=find("timeMainMode_clock");ts=find("timeMainMode_settings");other=find("timeMainMode_calc")
+assert window.property("selectedTimeMode")==0
+rim(tc);rim(ts,"#dcf3fa")
+for button,old in [(ts,tc),(tc,ts)]:
+    pos=button.mapToScene(QPointF(button.width()/2,button.height()/2)).toPoint()
+    QTest.mouseMove(window,pos);QTest.qWait(80)
+    assert button.property("hovered") and not button.property("selected")
+    rim(button,"#ed981a");rim(old)
+    click(button)
+    assert button.property("selected") and not old.property("selected")
+    rim(button);rim(old,"#dcf3fa")
+    assert find("modeButtonRenderedLabel",button).property("color").name().lower()=="#dcf3fa"
+click(other);QTest.mouseMove(window,QPointF(510,112).toPoint());QTest.qWait(80)
+rim(tc,"#dcf3fa");rim(ts,"#dcf3fa")
+rim(find("settingsMode"))
 # Actual owner route: existing adjusted clock sample drives both Clock mode
 # and large header, and shell passes the same native angles to CPU++.
 owner=(path.parents[1]/"widgets/TimeW.qml").read_text()
 assert 'clockAngles: timew.sharedAnalogAngles' in owner and 'readonly property var angles: timew.sharedAnalogAngles' in owner
 assert 'dockClock?.analogAngles' in owner
+assert 'persistentArtworkRim: false' in owner
+assert 'hoverPrimaryColor: importantArtwork ? Colors.orange : Colors.white' in owner
+assert 'perimeterGlowColor: selected ? Colors.magenta' in owner
 assert 'dockClockAngles: clockDock.analogAngles' in (path.parents[1]/"shell.qml").read_text()
 print("SETTINGS_BOARD_NATIVE_PASS approved 16/24/25/32/36/37/48px optical masters, resize, colors and transparency; ActionButton/ModeButton hit and actual Soul Settings rail; centered icon/combined caption and native magenta rim idle/hover/selected, disabled click refusal; white captions, original idle / orange hover / selected magenta optical artwork, safe sampled hash and synchronized heavier/larger clock hands")

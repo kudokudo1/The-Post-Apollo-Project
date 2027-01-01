@@ -4,9 +4,10 @@ import "../../components" as C
 import "../../widgets" as W
 Window {
     id: root
-    width: 520; height: 250; visible: true; color: "#181020"
+    width: 520; height: 320; visible: true; color: "#181020"
     property int actions: 0
     property int clockActions: 0
+    property int selectedTimeMode: 0
     property bool contextualGearOpen: false
     property int sampleSeconds: 0
     readonly property var sharedAngles: ({hour:61.5+sampleSeconds/120,minute:18+sampleSeconds/10,second:sampleSeconds*6})
@@ -35,6 +36,30 @@ Window {
     C.ModeButton { objectName:"contextualGear";x:110;y:184;width:28;height:28;selected:true;settingsArtwork:true;settingsInkActive:root.contextualGearOpen;labelText:"";onTriggered:root.contextualGearOpen=!root.contextualGearOpen }
     C.ModeButton { objectName:"clockMode";x:380;y:177;width:70;height:55;textOnly:true;clockArtwork:true;clockAngles:root.sharedAngles;labelText:"CLOCK";onTriggered:{root.clockActions++;selected=!selected} }
     C.DockAnalogClockFace { objectName:"clockPeer";x:465;y:177;width:48;height:48;angles:root.sharedAngles;open:false }
+    // Exact TimeW ModeButton state bindings, isolated from system time I/O.
+    Row {
+        x:4;y:258;spacing:6
+        Repeater {
+            model: ["clock","calc","settings"]
+            C.ModeButton {
+                required property int index
+                required property string modelData
+                objectName:"timeMainMode_"+modelData
+                width:70;height:55;textOnly:true;bordered:false
+                idlePrimaryColor:C.Colors.white
+                hoverPrimaryColor:importantArtwork?C.Colors.orange:C.Colors.white
+                selectedPrimaryColor:C.Colors.magenta
+                persistentArtworkRim:false
+                perimeterGlowColor:selected?C.Colors.magenta:importantArtwork?C.Colors.orange:C.Colors.white
+                selected:root.selectedTimeMode===index
+                settingsArtwork:modelData==="settings"
+                clockArtwork:modelData==="clock"
+                clockAngles:root.sharedAngles
+                labelText:modelData.toUpperCase()
+                onTriggered:root.selectedTimeMode=index
+            }
+        }
+    }
     W.ForestNavigationRail {
         objectName:"actualCherrySettingsRail";x:4;y:177;width:96
         compact:true;compactModeHeight:34;menuOpen:true

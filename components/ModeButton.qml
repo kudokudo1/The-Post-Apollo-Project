@@ -47,7 +47,7 @@ Rectangle {
     // An opened/activated mode retains its magenta identity and halo.
     // Hover-only controls use orange; callers may still override specialized
     // perimeter glow identities without changing their selected state.
-    property color perimeterGlowColor: importantArtwork ? Colors.magenta : authoredPaint("rim",
+    property color perimeterGlowColor: importantArtwork && persistentArtworkRim ? Colors.magenta : authoredPaint("rim",
         selected && !heldHoverPaint ? selectedPrimaryColor : hoverPrimaryColor)
 
     // Menu chooses arrangement, sizing and custom glyph composition.
@@ -116,6 +116,9 @@ Rectangle {
     // Contextual gears may share a selected row without opening the menu.
     property bool settingsInkActive: selected
     property bool clockArtwork: false
+    // Important artwork and its white caption need not force a permanent
+    // magenta rim. Contextual mode rails may use normal button states.
+    property bool persistentArtworkRim: true
     property var clockAngles: null
     readonly property bool importantArtwork: settingsArtwork || clockArtwork
     readonly property bool liveClockArtwork: clockArtwork && clockAngles!==null
@@ -188,7 +191,7 @@ Rectangle {
         : idleFillColor)
 
     border.width: bordered || authoredBorder || importantArtwork ? borderThickness : 0
-    border.color: importantArtwork ? Colors.magenta : authoredPaint("border",
+    border.color: importantArtwork && persistentArtworkRim ? Colors.magenta : authoredPaint("border",
         pressed ? pressedBorderColor
         : heldHoverPaint ? hoverPrimaryColor
         : selected ? selectedPrimaryColor

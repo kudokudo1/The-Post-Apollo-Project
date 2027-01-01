@@ -6,7 +6,7 @@ import "widgets"
 
 ShellRoot {
     id: h
-    property int stage: 0
+    property int stage: -5
     property int ticks: 0
     TestEvent { id: pointer }
     TimeW {
@@ -24,6 +24,31 @@ ShellRoot {
     Timer { interval: 200; repeat: true; running: true
       onTriggered: {
         if(++h.ticks>80){h.check(false,"timeout");return;}
+        if(h.stage<0){
+            const clock=h.get("timeMainMode_clock"),settings=h.get("timeMainMode_settings"),calc=h.get("timeMainMode_calc");
+            if(!clock||!settings||!calc)return;
+            const col=b=>String(b.border.color).toLowerCase();
+            if(h.stage===-5){
+                if(!h.check(settings.selected&&col(settings)==="#c74ec7"&&!clock.selected&&col(clock)==="#dcf3fa","actual idle and selected rim"))return;
+                pointer.mouseMove(clock,clock.width/2,clock.height/2,20,Qt.NoButton,Qt.NoModifier);h.stage++;return;
+            }
+            if(h.stage===-4){
+                if(!h.check(clock.hovered&&!clock.selected&&col(clock)==="#ed981a"&&col(settings)==="#c74ec7","clock hover orange without selecting"))return;
+                if(!h.check(h.click(clock)&&panel.selectedMode==="clock","actual Clock navigation"))return;h.stage++;return;
+            }
+            if(h.stage===-3){
+                if(!h.check(col(clock)==="#c74ec7"&&!settings.selected&&col(settings)==="#dcf3fa","selected clock and closed settings"))return;
+                pointer.mouseMove(settings,settings.width/2,settings.height/2,20,Qt.NoButton,Qt.NoModifier);h.stage++;return;
+            }
+            if(h.stage===-2){
+                if(!h.check(settings.hovered&&!settings.selected&&col(settings)==="#ed981a"&&col(clock)==="#c74ec7","settings hover orange"))return;
+                if(!h.check(h.click(settings)&&panel.selectedMode==="settings","actual Settings navigation"))return;h.stage++;return;
+            }
+            if(h.stage===-1){
+                if(!h.check(col(settings)==="#c74ec7"&&col(clock)==="#dcf3fa","settings open, clock idle"))return;
+                console.info("CLOCK_MODE_RIM_NATIVE_PASS");h.stage++;return;
+            }
+        }
         const b=h.get("timeLoginSyncToggle"), n=h.get("timeEnableSystemNtp"), stat=h.get("timeLoginSyncStatus");
         if(!b||!n||!stat||!TimeSettings.loginSyncReady||TimeSettings.loginSyncPendingSave||TimeSettings.hostRefreshing)return;
         if(h.stage===0){

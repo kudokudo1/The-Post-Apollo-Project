@@ -67,7 +67,7 @@ function parentFolderName(folder) {
 }
 function allocatedSizeLabel(receipt) {
     const measured=verifiedLabelSnapshot(receipt?.labelSnapshot,receipt?.desktopFolderIdentity)?.allocation;
-    if(!measured)return "SIZE NOT MEASURED";
+    if(!measured)return "X // X";
     const units=["B","KiB","MiB","GiB","TiB","PiB"];
     let i=0,n=measured.bytes;
     while(n>=1024&&i<units.length-1){n/=1024;i++;}

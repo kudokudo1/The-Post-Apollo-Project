@@ -14,7 +14,7 @@ Item {
     // Playback artwork and reference/format examples keep their MP3 printing.
     property bool filesystemCarrier: !!physicalCassette
     property string filesystemParent: physicalCassette ? Physical.parentFolderName(physicalCassette.folder) : ""
-    property string filesystemSize: physicalCassette ? Physical.allocatedSizeLabel(physicalCassette) : "SIZE NOT MEASURED"
+    property string filesystemSize: physicalCassette ? Physical.allocatedSizeLabel(physicalCassette) : "X // X"
     readonly property bool filesystemPrint: frontOn && filesystemCarrier
     readonly property string faceIdentity: physicalCassette?.id || mediaIdentity
     readonly property string faceTitle: physicalCassette ? physicalCassette.label : trackTitle

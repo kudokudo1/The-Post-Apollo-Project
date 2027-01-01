@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import "../components"
 import "MediaDeckPortableMediaPolicy.js" as PortableWork
 import "../components/MediaFormatArtwork.js" as MediaFormats
+import "../components/PhysicalPhotoPrintPolicy.js" as Photo
 import "MediaDeckOpticalDropGeometry.js" as DiscGeometry
 import "MediaDeckLooseDiscWheel.js" as DiscWheel
 
@@ -16,6 +17,7 @@ PanelWindow {
     property real looseFaceAngle: 0
     onDiscChanged: {
         looseFaceAngle=DiscWheel.angleOf(disc);
+        photoMouthPreview=false;
     }
     property bool desktopSaveEnabled: false
     property bool desktopSaveHeld: false
@@ -78,7 +80,8 @@ PanelWindow {
         : Qt.rect(discSlide.running ? discSlide.to : token.x,
             discFall.running ? discFall.to : token.y,token.width,token.height)
     readonly property rect looseInputRect: visible && disc && pilePickable && !inDiscTransfer
-        && !liftGrip.pressed ? Qt.rect(token.x,token.y,token.width,token.height) : Qt.rect(0,0,0,0)
+        && !liftGrip.pressed && !photoSettling ? (photoCarrier ? Qt.rect(token.x+photoInputBounds.x,token.y+photoInputBounds.y,photoInputBounds.width,photoInputBounds.height)
+            : Qt.rect(token.x,token.y,token.width,token.height)) : Qt.rect(0,0,0,0)
     function planFall(exitPoint,d, pileCenter = null) {
         if (!output || !exitPoint || ![exitPoint.x,exitPoint.y,d].every(Number.isFinite)
                 || d < 32 || d > output.width-16 || d > output.height-16) return null;
@@ -280,13 +283,28 @@ PanelWindow {
     // Use the compositor's native ellipse, not an inscribed polygon of
     // rectangular bands. The latter leaves visible rim pixels click-through.
     // The same silhouette is used for mounted faces and their loose occluders.
+    readonly property bool photoCarrier:disc?.kind==="shelf-file"&&!!Photo.kind(disc.name)
+    readonly property bool landscapePhoto:photoCarrier&&Photo.landscape(disc?.shelfFile?.photo)
+    property bool photoMouthPreview:false
+    property real photoTransportAngle:landscapePhoto&&(upwardMouthY>0||photoMouthPreview)?90:0
+    Behavior on photoTransportAngle {
+        // Enter the actual upward mouth already sideways; only settle after
+        // the existing ejection clip has fully cleared. On approach to the
+        // existing exact admission preview, turn around the same drag center.
+        enabled:layer.upwardMouthY<=0
+        NumberAnimation {id:photoTransportMotion;duration:140;easing.type:Easing.OutCubic}
+    }
+    readonly property bool photoSettling:photoCarrier&&photoTransportMotion.running&&!discGrip.pressed
+    readonly property var photoBounds:Photo.geometry(token.width,token.height,Photo.kind(disc?.name),Photo.valid(disc?.shelfFile?.photo,disc?.name)?disc.shelfFile.photo:null)
+    readonly property var photoInputBounds:Photo.rotatedBounds(photoBounds,token.width,token.height,photoTransportAngle)
     component DiscInputFace: Region {
         id: faceRegion
         required property rect face
         property bool activeFace: true
+        property bool rectangular: false
         property real floorY: 0
         property real ceilingY: 0
-        shape: RegionShape.Ellipse
+        shape: rectangular ? RegionShape.Rect : RegionShape.Ellipse
         x: Math.round(face.x); y: Math.round(face.y)
         width: activeFace ? Math.round(face.width) : 0
         height: activeFace ? Math.round(face.height) : 0
@@ -310,6 +328,7 @@ PanelWindow {
             required property int index
             readonly property var peer: layer.mountedOccluders[index]
             face: peer?.looseInputRect ?? Qt.rect(0,0,0,0)
+            rectangular:peer?.photoCarrier===true
             floorY: peer?.downwardMouthY ?? 0
             ceilingY: peer?.upwardMouthY ?? 0
             intersection: Intersection.Subtract
@@ -322,10 +341,11 @@ PanelWindow {
     mask: Region {
         id: inputMask
         DiscInputFace {
-            face: Qt.rect(token.x,token.y,token.width,token.height)
+            face: layer.photoCarrier ? Qt.rect(token.x+layer.photoInputBounds.x,token.y+layer.photoInputBounds.y,layer.photoInputBounds.width,layer.photoInputBounds.height) : Qt.rect(token.x,token.y,token.width,token.height)
+            rectangular:layer.photoCarrier
             activeFace: layer.visible && !!layer.disc
                 && (layer.pilePickable || discGrip.pressed) && (!layer.inDiscTransfer || discGrip.pressed)
-                && (layer.disc.kind!=="shelf-file" || layer.upwardMouthY<=0)
+                && (layer.disc.kind!=="shelf-file" || layer.upwardMouthY<=0) && !layer.photoSettling
             floorY: layer.downwardMouthY
             ceilingY: layer.upwardMouthY
         }
@@ -411,11 +431,12 @@ PanelWindow {
                 width: token.width; height: token.height; y: -outletClip.y
                 MediaDeckLooseMediaShadow {
                     anchors.fill: parent
-                    visible: !!layer.disc && !layer.inDiscTransfer
+                    visible: !!layer.disc && !layer.inDiscTransfer && !layer.photoCarrier
                     elevation: discGrip.draggedDisc || !!layer.liftRequested || discFall.running ? .55 : 0
                 }
                 MediaDiscUndersideLip {
                     objectName: "mediaDeckDesktopTakeUnderside"
+                    visible:!layer.photoCarrier
                     anchors.fill: parent
                     edgeColor: ["voice-o-graph","voice-o-graph-opus"].includes(layer.disc?.kind) ? "#221b26"
                         : ["data-cdr","px9-data-cdr-written"].includes(layer.disc?.kind) ? "#3f354a" : "#30383b"
@@ -425,7 +446,7 @@ PanelWindow {
                 Item {
                     anchors.fill: parent
                     transformOrigin: Item.Center
-                    rotation: layer.looseFaceAngle
+                    rotation: layer.photoCarrier ? layer.photoTransportAngle : layer.looseFaceAngle
                     Image {
                         id: stockFace
                         objectName: visible ? "mediaDeckDesktopTakeArtwork" : ""
@@ -461,6 +482,9 @@ PanelWindow {
                         visible:layer.disc?.kind==="shelf-file" && (!layer.disc.artwork || stockFace.status===Image.Error)
                         fileName:layer.disc?.name ?? ""
                         extension:layer.disc?.extension ?? ""
+                        photoPrintEnabled:layer.photoCarrier
+                        photo:layer.disc?.shelfFile?.photo ?? null
+                        photoElevation:discGrip.draggedDisc || !!layer.liftRequested || discFall.running ? .55 : 0
                     }
                     MediaFormatIcon {
                         anchors.fill: parent
@@ -495,7 +519,7 @@ PanelWindow {
         }
         MouseArea {
             id: discGrip
-            enabled: !layer.desktopSaveHeld && !layer.sourceReturnPending && (layer.pilePickable || pressed) && (layer.disc?.kind!=="shelf-file" || layer.upwardMouthY<=0)
+            enabled: !layer.desktopSaveHeld && !layer.sourceReturnPending && (layer.pilePickable || pressed) && (layer.disc?.kind!=="shelf-file" || layer.upwardMouthY<=0) && !layer.photoSettling
             property bool draggedDisc: false
             property point pressPoint
             property var rightReceipt: null
@@ -519,7 +543,7 @@ PanelWindow {
             onWheel: wheel => {
                 const receipt=layer.disc;
                 const amount=DiscWheel.delta(wheel.pixelDelta.y,wheel.angleDelta.y);
-                wheel.accepted=layer.desktopSaveIdle && !wheel.buttons && DiscWheel.round(receipt)
+                wheel.accepted=layer.desktopSaveIdle && !wheel.buttons && !layer.photoCarrier && DiscWheel.round(receipt)
                     && !(receipt.kind==="shelf-file" && layer.upwardMouthY>0)
                     && DiscWheel.faceHit(wheel.x,wheel.y,width,height) && amount!==0;
                 if (wheel.accepted)

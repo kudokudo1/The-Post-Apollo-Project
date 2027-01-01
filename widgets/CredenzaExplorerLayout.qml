@@ -4,6 +4,7 @@ import "../components"
 import "../components/DaggerGlyph.js" as DaggerGlyph
 import "../components/OpenPresentationPolicy.js" as OpenPresentation
 import "../components/MediaFormatArtwork.js" as Formats
+import "../components/PhysicalPhotoPrintPolicy.js" as Photo
 import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 import "../components/WidgetContentSpatialPolicy.js" as Spatial
 import "../components/MediaCassettePhysical.js" as CassettePhysical
@@ -28,6 +29,13 @@ FocusScope {
         viewModeSelected(mode);return true
     }
     readonly property int galleryIconSize:readable(compactLayout?136:158)
+    CredenzaPhotoThumbnailOwner {
+        id:galleryPhotos
+        active:root.storageActive&&root.visible&&root.galleryMode&&root.gridMode&&!root.scanning&&!root.fileProvider.scanError
+        folder:root.currentPath;rows:root.rows
+        first:Math.max(0,Math.floor((files.contentY-files.originY)/Math.max(1,files.cellHeight)))*files.galleryColumnCount
+        count:(Math.ceil(files.height/Math.max(1,files.cellHeight))+2)*files.galleryColumnCount
+    }
     readonly property real galleryCassetteAspect:CassettePhysical.front.width/CassettePhysical.front.height
     readonly property int galleryCellMinWidth:Math.ceil(galleryIconSize*(rows.some(row=>row.kind==="d"&&row.isDir)?galleryCassetteAspect:1))+12
     property bool filesView: false
@@ -206,9 +214,9 @@ FocusScope {
         // Read an existing exact receipt even while a passive face is reused.
         const size=hit&&["ready","partial"].includes(hit.state)?Sizes.resultLabel(hit,false):folderDetailText(row);
         if(size==="…")return "MEASURING SIZE…";
-        if(size==="NOT MEASURED")return "SIZE NOT MEASURED";
+        if(size==="NOT MEASURED")return "X // X";
         if(size==="FOLDER CHANGED")return "SIZE CHANGED";
-        if(size==="COULD NOT MEASURE"||size==="FOLDER TOTAL UNAVAILABLE")return "SIZE UNAVAILABLE";
+        if(size==="COULD NOT MEASURE"||size==="FOLDER TOTAL UNAVAILABLE")return "X // X";
         return size;
     }
     function cassetteLabelSnapshot(row,verifiedIdentity) {
@@ -1211,6 +1219,8 @@ FocusScope {
                                         fileName:modelData.name
                                         extension:Formats.extension(modelData.name)
                                         squareDocument:root.squareDocumentCarrier(modelData)
+                                        photoPrintEnabled:!!Photo.receipt(entryButton.currentRow(),root.currentPath)
+                                        photo:galleryPhotos.preview(entryButton.currentRow())
                                         Accessible.ignored:true
                                     }
                                 }

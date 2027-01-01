@@ -153,6 +153,7 @@ MediaCassetteBay 1.0 MediaCassetteBay.qml
 
 MediaFormatIcon 1.0 MediaFormatIcon.qml
 PassiveFileCarrierFace 1.0 PassiveFileCarrierFace.qml
+PhysicalPhotoPrint 1.0 PhysicalPhotoPrint.qml
 MediaFormatGalleryPrint 1.0 MediaFormatGalleryPrint.qml
 LocalFileMediaArtwork 1.0 LocalFileMediaArtwork.qml
 MediaDiscUndersideLip 1.0 MediaDiscUndersideLip.qml

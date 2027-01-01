@@ -157,7 +157,7 @@ Window {
         assert get("mediaCassetteTitleInk").property("text")=="Album"
         assert get("mediaCassetteFrontShell").property("source").toString().endswith("folder-apollo-cassette-front.svg")
         assert get("mediaCassetteParentInk").property("text")=="fixture"
-        assert get("mediaCassetteSizeInk").property("text") in ("SIZE NOT MEASURED","SIZE UNAVAILABLE")
+        assert get("mediaCassetteSizeInk").property("text") =="X // X"
         assert get("mediaCassetteMoldedDepth").property("source").toString().endswith("mp3-cassette-molded-depth.svg")
         assert get("mediaCassetteMoldedDepth").isVisible()
         assert not get("cassetteGalleryFilenameInk")

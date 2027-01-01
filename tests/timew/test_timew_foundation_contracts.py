@@ -78,7 +78,7 @@ for part in ("face", "hour", "minute", "second", "hub"):
     assert f'source: face.layerSource("{part}")' in icon_region
     assert 'property bool weighted: false' in icon_region
     assert 'Qt.resolvedUrl("../assets/time/clock-s14-"+part' in icon_region
-    assert '(weighted?"-weighted":"")+(open?"-open":weighted&&hovered?"-hover":"")+".svg"' in icon_region
+    assert '(weighted?"-weighted":"")+(weighted&&pressed?"-pressed":open?"-open":weighted&&hovered?"-hover":"")+".svg"' in icon_region
     normal = (ROOT / f"assets/time/clock-s14-{part}.svg").read_text()
     opened = (ROOT / f"assets/time/clock-s14-{part}-open.svg").read_text()
     for original_color in ("#ffffff", "#22d3ee", "#ef53c8", "#ff9e25"):
@@ -150,7 +150,8 @@ for mode in ('id: "clock"', 'id: "calc"', 'id: "tools"',
     assert mode in window, mode
 assert "function chooseMode(index)" in window
 assert "function cycleMainMode(direction)" in window
-assert "onTriggered: timew.chooseMode(index)" in window
+assert "onTriggered: { timew.modeRailKeyboardPrimary = false; timew.chooseMode(index); }" in window
+assert "modeRailKeyboardPrimary = true;" in window
 assert "onMenuOpenChanged:" in window
 assert "Keys.onShortcutOverride:" in window
 assert "Keys.onPressed:" in window

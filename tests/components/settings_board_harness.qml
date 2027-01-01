@@ -8,6 +8,17 @@ Window {
     property int actions: 0
     property int clockActions: 0
     property int selectedTimeMode: 0
+    property bool timeRailKeyboardPrimary: false
+    property point railPointerScene:Qt.point(-10000,-10000)
+    function observeRailPointer(position){
+        if(position.x!==railPointerScene.x||position.y!==railPointerScene.y)timeRailKeyboardPrimary=false;
+        railPointerScene=position;
+    }
+    function focusTimeRail(){timeRail.forceActiveFocus()}
+    function cycleTimeMode(direction){
+        timeRailKeyboardPrimary=true;
+        selectedTimeMode=(selectedTimeMode+direction+3)%3;
+    }
     property bool contextualGearOpen: false
     property int sampleSeconds: 0
     readonly property var sharedAngles: ({hour:61.5+sampleSeconds/120,minute:18+sampleSeconds/10,second:sampleSeconds*6})
@@ -38,7 +49,11 @@ Window {
     C.DockAnalogClockFace { objectName:"clockPeer";x:465;y:177;width:48;height:48;angles:root.sharedAngles;open:false }
     // Exact TimeW ModeButton state bindings, isolated from system time I/O.
     Row {
+        id:timeRail;objectName:"timeRail"
+        Keys.onShortcutOverride:event=>{if(event.key===Qt.Key_Tab||event.key===Qt.Key_Backtab)event.accepted=true}
+        Keys.onPressed:event=>{if(event.key===Qt.Key_Tab||event.key===Qt.Key_Backtab){root.cycleTimeMode(event.key===Qt.Key_Backtab?-1:1);event.accepted=true}}
         x:4;y:258;spacing:6
+        HoverHandler{target:null;onPointChanged:if(hovered)root.observeRailPointer(point.scenePosition)}
         Repeater {
             model: ["clock","calc","settings"]
             C.ModeButton {
@@ -50,13 +65,16 @@ Window {
                 hoverPrimaryColor:importantArtwork?C.Colors.orange:C.Colors.white
                 selectedPrimaryColor:C.Colors.magenta
                 persistentArtworkRim:false
+                ordinaryArtworkInteraction:true
                 perimeterGlowColor:selected?C.Colors.magenta:importantArtwork?C.Colors.orange:C.Colors.white
                 selected:root.selectedTimeMode===index
+                keyboardActive:root.timeRailKeyboardPrimary
+                keyboardSelected:keyboardActive&&selected
                 settingsArtwork:modelData==="settings"
                 clockArtwork:modelData==="clock"
                 clockAngles:root.sharedAngles
                 labelText:modelData.toUpperCase()
-                onTriggered:root.selectedTimeMode=index
+                onTriggered:{root.timeRailKeyboardPrimary=false;root.selectedTimeMode=index}
             }
         }
     }

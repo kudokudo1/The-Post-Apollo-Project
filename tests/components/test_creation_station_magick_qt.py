@@ -53,6 +53,31 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     state=doc(draft)
     magick=find(frame,"creationStationMode_textures")
     assert magick.property("labelText")=="Magick"
+    # Actual main-rail icon and caption share the vertical optical centre;
+    # default top alignment used to put the smaller caption against the
+    # wand's upper edge. Assert actual mounted positions, not only props.
+    def verify_main_alignment():
+        label=find(magick,"modeButtonRenderedLabel");wand=find(magick,"magickArtwork")
+        cy=lambda item:item.mapToItem(magick,QPointF(item.width()/2,item.height()/2)).y()
+        assert abs(cy(label)-cy(wand))<=1 and abs(cy(wand)-magick.height()/2)<=1,(cy(label),cy(wand),magick.height())
+        l=wand.mapToItem(magick,QPointF(0,0)).x();r=label.mapToItem(magick,QPointF(label.width(),0)).x()
+        assert abs((l+r)/2-magick.width()/2)<=1.5,(l,r,magick.width())
+    verify_main_alignment()
+    title=find(frame,"creationStationHeading");halo=find(frame,"creationStationHeadingGlow")
+    border=find(frame,"projectorFamilyInnerGlow")
+    assert title.property("text")=="CREATION STATION //" and title.property("color")==frame.property("borderColor")
+    assert halo.property("strength")==border.property("strength") and halo.property("palette").toVariant()==border.property("palette").toVariant()
+    # Actual spectral light from the shared title renderer is non-monochrome,
+    # not a white caption-only repaint or a replacement perimeter.
+    QTest.qWait(180)
+    result=halo.grabToImage();QTest.qWait(150);image=result.image()
+    assert not image.isNull()
+    spectral=[image.pixelColor(x,y) for y in range(image.height()) for x in range(image.width())]
+    assert sum(c.alpha()>12 and max(c.red(),c.green(),c.blue())-min(c.red(),c.green(),c.blue())>20 for c in spectral)>20
+    assert sum(c.alpha()>8 for c in spectral)<len(spectral)*.55
+    if os.environ.get("CREATION_OPTICAL_PREVIEW"):
+        origin=frame.mapToScene(QPointF(0,0))
+        window.grabWindow().copy(max(0,round(origin.x())-8),max(0,round(origin.y())-8),round(frame.width())+16,96).save(os.environ["CREATION_OPTICAL_PREVIEW"])
     click(magick)
     assert frame.property("selectedModeId")=="textures"
     assert frame.findChild(QObject,"creationStationPalettePane") is None
@@ -139,6 +164,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
         click(control);verify_texture(mode)
     assert not frame.selectTextureMode("invalid")
     window.setProperty("workshopWidth",220);QTest.qWait(100)
+    verify_main_alignment()
     assert texture_rail.property("contentWidth")>texture_rail.width()
     texture_controls[0].forceActiveFocus();QTest.qWait(50)
     texture_controls[-1].forceActiveFocus();QTest.qWait(50)
@@ -339,4 +365,4 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert frame.property("selectedEffectModeId")=="glitter"
     assert doc(draft)==state
     window.close()
-print("PASS: native compact Magick Textures/FX/Fonts/Icons switching, selectable Texture Build/Generate/Info with independent Import panel; actual local grain draft, changes/reset native pixels; FX verified-source catalogs, independent selection, Palette draft and other views preserved, Music blank, close/Escape")
+print("PASS: actual Magick caption/wand center and spectral matching title glow; native compact Magick Textures/FX/Fonts/Icons switching, selectable Texture Build/Generate/Info with independent Import panel; actual local grain draft, changes/reset native pixels; FX verified-source catalogs, independent selection, Palette draft and other views preserved, Music blank, close/Escape")

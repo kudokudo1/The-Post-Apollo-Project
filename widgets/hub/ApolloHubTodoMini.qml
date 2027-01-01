@@ -519,12 +519,13 @@ Item {
                     Accessible.checkable: true
                     Accessible.checked: todoEntry.displayedDone
                     StarCheckIndicator {
+                        objectName: "taskCompletionStar_" + todoEntry.modelData.id
                         anchors.centerIn: parent
                         width: 17; height: width
                         checked: todoEntry.displayedDone
                         // Pending feedback remains an explicitly authored exception.
                         uncheckedColor: todoEntry.completionPending ? Colors.yellow : Colors.white
-                        checkedColor: uncheckedColor
+                        checkedColor: todoEntry.completionPending ? Colors.yellow : Colors.magenta
                     }
                     accentColor: todoEntry.completionPending ? Colors.yellow
                         : (todoEntry.displayedDone ? Colors.magenta : Colors.cyan)

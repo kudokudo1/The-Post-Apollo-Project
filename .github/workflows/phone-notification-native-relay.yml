@@ -1,0 +1,42 @@
+name: PHONE native notification relay dependency
+on:
+  pull_request:
+    paths:
+      - 'patches/quickshell/0.3.2-phone-notification-binding-relay.patch'
+      - 'tests/phone/phone_notification_relay_native.*'
+      - 'tests/phone/test_phone_native_relay_session.py'
+      - 'services/connections/phone/PhoneNativeRelaySession.py'
+      - '.github/workflows/phone-notification-native-relay.yml'
+permissions:
+  contents: read
+jobs:
+  pinned-native-dependency:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 30
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False git cmake ninja-build gcc-c++ pkgconf-pkg-config qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel qt6-qtshadertools-devel qt6-qtsvg cli11-devel libdrm-devel spirv-tools-devel python3 python3-gobject-base dbus-daemon mesa-dri-drivers
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Actual kernel-origin private packet protocol
+        run: python3 -B tests/phone/test_phone_native_relay_session.py
+      - name: Build exact Quickshell with native Notifications and relay
+        run: |
+          set -eux
+          git clone --depth=1 --branch v0.3.2 https://github.com/quickshell-mirror/quickshell.git /tmp/qs-src
+          test "$(git -C /tmp/qs-src rev-parse HEAD)" = 4f508be500dea6e5732cc3d50382a0048b17e7b1
+          git -C /tmp/qs-src apply --check "$PWD/patches/quickshell/0.3.2-phone-notification-binding-relay.patch"
+          git -C /tmp/qs-src apply "$PWD/patches/quickshell/0.3.2-phone-notification-binding-relay.patch"
+          cmake -S /tmp/qs-src -B /tmp/qs-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DWAYLAND=OFF -DX11=OFF -DI3=OFF -DCRASH_HANDLER=OFF -DUSE_JEMALLOC=OFF -DSERVICE_PIPEWIRE=OFF -DSERVICE_MPRIS=OFF -DSERVICE_PAM=OFF -DSERVICE_POLKIT=OFF -DSERVICE_GREETD=OFF -DSERVICE_UPOWER=OFF -DSERVICE_NOTIFICATIONS=ON -DBLUETOOTH=OFF -DNETWORK=OFF -DSERVICE_STATUS_NOTIFIER=OFF
+          cmake --build /tmp/qs-build --parallel 2
+      - name: Actual notification server connection, synthetic provider and protected peer
+        run: |
+          set -euxo pipefail
+          work=$(mktemp -d)
+          mkdir -p "$work"/{home,runtime,data,config,cache}
+          chmod 700 "$work/runtime"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_PHONE_RELAY_NATIVE_WITNESS=1 dbus-run-session -- python3 -B tests/phone/phone_notification_relay_native.py /tmp/qs-build/src/quickshell "$PWD/tests/phone/phone_notification_relay_native.qml" |& tee "$work/log"
+          grep -q PHONE_RELAY_NATIVE_PASS "$work/log"
+          ! grep -q PHONE_RELAY_NATIVE_FAIL "$work/log"

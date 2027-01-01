@@ -1,0 +1,458 @@
+diff --git a/src/services/notifications/CMakeLists.txt b/src/services/notifications/CMakeLists.txt
+index 58b6648..c0eb841 100644
+--- a/src/services/notifications/CMakeLists.txt
++++ b/src/services/notifications/CMakeLists.txt
+@@ -8,6 +8,7 @@ qt_add_dbus_adaptor(DBUS_INTERFACES
+ 
+ qt_add_library(quickshell-service-notifications STATIC
+ 	server.cpp
++    phonebindingrelay.cpp
+ 	notification.cpp
+ 	dbusimage.cpp
+ 	qml.cpp
+diff --git a/src/services/notifications/notification.cpp b/src/services/notifications/notification.cpp
+index b58087f..830b124 100644
+--- a/src/services/notifications/notification.cpp
++++ b/src/services/notifications/notification.cpp
+@@ -62,6 +62,10 @@ void NotificationAction::setText(const QString& text) {
+ 	emit this->textChanged();
+ }
+ 
++bool Notification::beginPhoneBindingReview() {
++    return NotificationServer::instance()->beginPhoneBindingReview(this);
++}
++
+ void Notification::expire() { this->close(NotificationCloseReason::Expired); }
+ void Notification::dismiss() { this->close(NotificationCloseReason::Dismissed); }
+ 
+diff --git a/src/services/notifications/notification.hpp b/src/services/notifications/notification.hpp
+index 7f5246c..c6d494a 100644
+--- a/src/services/notifications/notification.hpp
++++ b/src/services/notifications/notification.hpp
+@@ -136,6 +136,15 @@ public:
+ 	/// > and the server has @@NotificationServer.inlineReplySupported set to true.
+ 	Q_INVOKABLE void sendInlineReply(const QString& replyText);
+ 
++    /// Start a read-only, native Phone binding review through the installed
++    /// protected host. Returns false if unavailable; never sends a message.
++    /// The actual provider reply is not exposed to QML.
++    Q_INVOKABLE bool beginPhoneBindingReview();
++    void setPhoneOrigin(const QString& origin) { this->mPhoneOrigin = origin; ++this->mPhoneRevision; }
++    [[nodiscard]] QString phoneOrigin() const { return this->mPhoneOrigin; }
++    [[nodiscard]] quint64 phoneRevision() const { return this->mPhoneRevision; }
++    [[nodiscard]] QVariantMap phoneBindingHints() const { return this->bHints.value(); }
++
+ 	void updateProperties(
+ 	    const QString& appName,
+ 	    QString appIcon,
+@@ -206,6 +215,8 @@ signals:
+ 
+ private:
+ 	quint32 mId;
++    QString mPhoneOrigin;
++    quint64 mPhoneRevision = 0;
+ 	NotificationCloseReason::Enum mCloseReason = NotificationCloseReason::Dismissed;
+ 	bool mLastGeneration = false;
+ 	NotificationImage mImagePixmap;
+diff --git a/src/services/notifications/phonebindingrelay.cpp b/src/services/notifications/phonebindingrelay.cpp
+new file mode 100644
+index 0000000..040a446
+--- /dev/null
++++ b/src/services/notifications/phonebindingrelay.cpp
+@@ -0,0 +1,334 @@
++// SPDX-License-Identifier: LGPL-3.0-only
++// Review-only native binding relay. It is not an authorization authority.
++#include "server.hpp"
++
++#include <QDBusConnection>
++#include <QDBusConnectionInterface>
++#include <QDBusMessage>
++#include <QDBusPendingCallWatcher>
++#include <QDBusPendingReply>
++#include <QDBusReply>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QSocketNotifier>
++#include <QPointer>
++#include <QRegularExpression>
++#include <QTimer>
++#include <QUuid>
++
++#include <functional>
++#include <initializer_list>
++#include <utility>
++
++#ifdef Q_OS_LINUX
++#include <sys/socket.h>
++#include <sys/stat.h>
++#include <sys/un.h>
++#include <poll.h>
++#include <unistd.h>
++#include <cstring>
++#include <cerrno>
++#endif
++
++namespace qs::service::notifications {
++namespace {
++const QString providerService = QStringLiteral("io.weirdware.BlueFerry");
++const QString notificationService = QStringLiteral("org.freedesktop.Notifications");
++const QString hostPath = QStringLiteral("/run/post-apollo/phone/notification-relay-v1.sock");
++const QString tokenHint = QStringLiteral("x-post-apollo-phone-reply-token-v1");
++const QString profileHint = QStringLiteral("x-post-apollo-phone-profile-v1");
++const QString schema = QStringLiteral("post-apollo.phone.native-notification-relay.v1");
++const QRegularExpression hex64(QStringLiteral("^[0-9a-f]{64}\\z"));
++const QRegularExpression uniqueOwner(QStringLiteral("^:[0-9]+\\.[0-9]+\\z"));
++const QRegularExpression profileId(QStringLiteral("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\z"));
++
++QString owner(const QString& wellKnown) {
++    const auto bus = QDBusConnection::sessionBus();
++    if (!bus.isConnected() || !bus.interface()) return {};
++    const QDBusReply<QString> reply = bus.interface()->serviceOwner(wellKnown);
++    return reply.isValid() ? reply.value() : QString();
++}
++
++bool fixedHostSocket() {
++#ifdef Q_OS_LINUX
++    struct stat info {};
++    for (const char* path: {"/run", "/run/post-apollo", "/run/post-apollo/phone"}) {
++        if (::lstat(path, &info) != 0 || !S_ISDIR(info.st_mode) || info.st_uid != 0
++            || (info.st_mode & 022) != 0) return false;
++    }
++    const auto path = hostPath.toLocal8Bit();
++    return ::lstat(path.constData(), &info) == 0 && S_ISSOCK(info.st_mode)
++        && info.st_uid == 0 && (info.st_mode & 0002) == 0;
++#else
++    return false;
++#endif
++}
++
++#ifdef Q_OS_LINUX
++// Linux UAPI SO_PEERPIDFD; the exact socket origin, never pidfd_open on
++// a recycled numeric PID. Refuse kernels without this support.
++constexpr int peerPidfdOption = 77;
++bool livePeer(int fd) {
++    if (fd < 0) return false;
++    pollfd poller {fd, POLLIN | POLLHUP | POLLERR, 0};
++    return ::poll(&poller, 1, 0) == 0;
++}
++bool rootPeer(int fd, ucred& peer, int& pidfd) {
++    socklen_t size = sizeof(peer);
++    if (::getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &peer, &size) != 0
++        || size != sizeof(peer) || peer.uid != 0 || peer.pid <= 1) return false;
++    size = sizeof(pidfd);
++    return ::getsockopt(fd, SOL_SOCKET, peerPidfdOption, &pidfd, &size) == 0
++        && size == sizeof(pidfd) && livePeer(pidfd);
++}
++#endif
++
++bool hasExactFields(const QJsonObject& object, std::initializer_list<QString> fields) {
++    if (object.size() != static_cast<qsizetype>(fields.size())) return false;
++    for (const auto& name: fields) if (!object.contains(name)) return false;
++    return true;
++}
++
++QByteArray frame(const QJsonObject& value) {
++    return QJsonDocument(value).toJson(QJsonDocument::Compact) + '\n';
++}
++
++class PhoneBindingRelay final: public QObject {
++public:
++    PhoneBindingRelay(QObject* parent, quint32 id, QString provider, QString token, QString profile,
++                      std::function<bool()> current):
++        QObject(parent), id(id), provider(std::move(provider)), token(std::move(token)),
++        profile(std::move(profile)), current(std::move(current)) {
++#ifdef Q_OS_LINUX
++        QTimer::singleShot(6000, this, [this]() { finish({}); });
++        QTimer::singleShot(0, this, [this]() { connected(); });
++#else
++        deleteLater();
++#endif
++    }
++
++    ~PhoneBindingRelay() override {
++#ifdef Q_OS_LINUX
++        if (notifier) notifier->setEnabled(false);
++        if (socketFd >= 0) ::close(socketFd);
++        if (peerPidfd >= 0) ::close(peerPidfd);
++#endif
++    }
++
++private:
++    void connected() {
++#ifdef Q_OS_LINUX
++        if (!fixedHostSocket() || !current()) {
++            finish({});
++            return;
++        }
++        socketFd = ::socket(AF_UNIX, SOCK_SEQPACKET | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
++        int enabled = 1;
++        sockaddr_un address {};
++        address.sun_family = AF_UNIX;
++        const auto bytes = hostPath.toLocal8Bit();
++        if (socketFd < 0 || bytes.size() >= static_cast<qsizetype>(sizeof(address.sun_path))
++            || ::setsockopt(socketFd, SOL_SOCKET, SO_PASSCRED, &enabled, sizeof(enabled)) != 0) {
++            finish({});
++            return;
++        }
++        std::memcpy(address.sun_path, bytes.constData(), static_cast<size_t>(bytes.size()));
++        // No fallback or retry if the protected peer is not accepting.
++        if (::connect(socketFd, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) != 0
++            || !fixedHostSocket() || !rootPeer(socketFd, peer, peerPidfd) || !current()) {
++            finish({});
++            return;
++        }
++        peerVerified = true;
++        notifier = new QSocketNotifier(socketFd, QSocketNotifier::Read, this);
++        QObject::connect(notifier, &QSocketNotifier::activated, this,
++            [this]() { readChallenge(); });
++        QJsonObject request {
++            {"schema", schema}, {"requestId", requestId}, {"kind", "REQUEST"},
++            {"notificationId", static_cast<qint64>(id)}, {"token", token},
++            {"profile", profile}, {"providerOwner", provider},
++            {"serverOwner", QDBusConnection::sessionBus().baseService()}
++        };
++        if (!writeFrame(frame(request))) finish({});
++#endif
++    }
++
++    bool writeFrame(const QByteArray& raw) {
++#ifdef Q_OS_LINUX
++        if (socketFd < 0 || !livePeer(peerPidfd) || raw.size() > 16384) return false;
++        return ::send(socketFd, raw.constData(), static_cast<size_t>(raw.size()), MSG_NOSIGNAL)
++            == raw.size();
++#else
++        return false;
++#endif
++    }
++
++    void readChallenge() {
++#ifdef Q_OS_LINUX
++        if (!peerVerified || requested || done || !current() || !livePeer(peerPidfd)) {
++            finish({});
++            return;
++        }
++        char payload[1025] {};
++        alignas(cmsghdr) char controls[CMSG_SPACE(sizeof(ucred)) + CMSG_SPACE(16 * sizeof(int))] {};
++        iovec vector {payload, sizeof(payload)};
++        msghdr message {};
++        message.msg_iov = &vector;
++        message.msg_iovlen = 1;
++        message.msg_control = controls;
++        message.msg_controllen = sizeof(controls);
++        const auto size = ::recvmsg(socketFd, &message, MSG_CMSG_CLOEXEC);
++        if (size < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return;
++        int credentialCount = 0;
++        bool unexpected = false;
++        for (auto* control = CMSG_FIRSTHDR(&message); control; control = CMSG_NXTHDR(&message, control)) {
++            if (control->cmsg_level == SOL_SOCKET && control->cmsg_type == SCM_RIGHTS) {
++                if (control->cmsg_len < CMSG_LEN(0)) {
++                    unexpected = true;
++                    continue;
++                }
++                const auto count = (control->cmsg_len - CMSG_LEN(0)) / sizeof(int);
++                auto* rights = reinterpret_cast<int*>(CMSG_DATA(control));
++                for (size_t i = 0; i < count; ++i) ::close(rights[i]);
++                unexpected = true;
++            } else if (control->cmsg_level == SOL_SOCKET && control->cmsg_type == SCM_CREDENTIALS
++                       && control->cmsg_len == CMSG_LEN(sizeof(ucred))) {
++                ucred actual {};
++                std::memcpy(&actual, CMSG_DATA(control), sizeof(actual));
++                ++credentialCount;
++                if (actual.pid != peer.pid || actual.uid != peer.uid || actual.gid != peer.gid)
++                    unexpected = true;
++            } else unexpected = true;
++        }
++        if (size <= 0 || size > 1024 || unexpected || credentialCount != 1
++            || (message.msg_flags & (MSG_TRUNC | MSG_CTRUNC)) != 0 || !livePeer(peerPidfd)) {
++            finish({});
++            return;
++        }
++        const QByteArray buffer(payload, static_cast<qsizetype>(size));
++        if (buffer.indexOf('\n') != buffer.size() - 1) {
++            finish({});
++            return;
++        }
++        const auto doc = QJsonDocument::fromJson(buffer.chopped(1));
++        const auto value = doc.object();
++        // Installed host uses canonical compact JSON, sorted by key. Exact
++        // bytes reject ambiguous/duplicate keys rather than normalizing them.
++        if (!doc.isObject() || frame(value) != buffer
++            || !hasExactFields(value, {"schema", "requestId", "challenge", "kind"})
++            || value.value("schema").toString() != schema
++            || value.value("requestId").toString() != requestId
++            || value.value("kind").toString() != "CHALLENGE"
++            || !hex64.match(value.value("challenge").toString()).hasMatch()) {
++            finish({});
++            return;
++        }
++        requested = true;
++        challenge = value.value("challenge").toString();
++        // The exact connection that owns org.freedesktop.Notifications, not
++        // a helper connection. The destination is the original unique sender.
++        auto dbusRequest = QDBusMessage::createMethodCall(provider,
++            QStringLiteral("/io/weirdware/BlueFerry"), providerService + ".Messages1",
++            QStringLiteral("ResolveNotificationReply"));
++        dbusRequest.setArguments({QVariant::fromValue(id), token, challenge});
++        auto* watcher = new QDBusPendingCallWatcher(
++            QDBusConnection::sessionBus().asyncCall(dbusRequest, 3000), this);
++        QObject::connect(watcher, &QDBusPendingCallWatcher::finished, this,
++            [this](QDBusPendingCallWatcher* call) {
++                const QDBusPendingReply<QString> reply = *call;
++                call->deleteLater();
++                if (done || reply.isError() || !current()) {
++                    finish({});
++                    return;
++                }
++                const auto raw = reply.value();
++                if (raw.isEmpty() || raw.toUtf8().size() > 8192) {
++                    finish({});
++                    return;
++                }
++                const auto value = QJsonDocument::fromJson(raw.toUtf8()).object();
++                if (!hasExactFields(value, {"schema","notificationId","token","challenge","profile","incomingHandle"})
++                    || value.value("schema").toString() != "post-apollo.blueferry-notification-binding.v1"
++                    || value.value("notificationId").toInteger(-1) != id
++                    || value.value("token").toString() != token
++                    || value.value("challenge").toString() != challenge
++                    || value.value("profile").toString() != profile
++                    || value.value("incomingHandle").toString().isEmpty()
++                    || value.value("incomingHandle").toString().size() > 1024) {
++                    finish({});
++                    return;
++                }
++                finish(raw);
++            });
++#endif
++    }
++
++    void finish(const QString& raw) {
++        if (done) return;
++        done = true;
++#ifdef Q_OS_LINUX
++        if (notifier) notifier->setEnabled(false);
++        if (peerVerified && livePeer(peerPidfd)) {
++            QJsonObject outcome {
++                {"schema", schema}, {"requestId", requestId},
++                {"kind", "OUTCOME"}, {"state", raw.isEmpty() ? "REFUSED" : "BINDING_OBSERVED"}
++            };
++            if (!raw.isEmpty()) outcome.insert("bindingJson", raw);
++            writeFrame(frame(outcome));
++        }
++#endif
++        // One exact request and response. No reconnect, retry or stream
++        // identity inheritance. The kernel keeps seqpacket boundaries.
++        deleteLater();
++    }
++
++    quint32 id;
++    QString provider;
++    QString token;
++    QString profile;
++    std::function<bool()> current;
++    const QString requestId = QUuid::createUuid().toString(QUuid::Id128);
++#ifdef Q_OS_LINUX
++    int socketFd = -1;
++    int peerPidfd = -1;
++    ucred peer {};
++    QSocketNotifier* notifier = nullptr;
++#endif
++    QString challenge;
++    bool peerVerified = false;
++    bool requested = false;
++    bool done = false;
++};
++} // namespace
++
++bool NotificationServer::phoneBindingCurrent(const Notification* notification, quint64 revision,
++                                              const QString& origin, const QString& token,
++                                              const QString& profile) const {
++    if (!notification || notification->isRetained() || notification->isLastGeneration()
++        || !notification->isTracked() || idMap.value(notification->id()) != notification
++        || notification->phoneRevision() != revision || notification->phoneOrigin() != origin
++        || !uniqueOwner.match(origin).hasMatch() || !hex64.match(token).hasMatch()
++        || !profileId.match(profile).hasMatch()) return false;
++    const auto hints = notification->phoneBindingHints();
++    return hints.value(tokenHint).toString() == token
++        && hints.value(profileHint).toString() == profile
++        && owner(providerService) == origin
++        && owner(notificationService) == QDBusConnection::sessionBus().baseService();
++}
++
++bool NotificationServer::beginPhoneBindingReview(Notification* notification) {
++    if (!notification || phoneBindingRelay || !fixedHostSocket()) return false;
++    const auto revision = notification->phoneRevision();
++    const auto hints = notification->phoneBindingHints();
++    const auto origin = notification->phoneOrigin();
++    const auto token = hints.value(tokenHint).toString();
++    const auto profile = hints.value(profileHint).toString();
++    const QPointer<Notification> card(notification);
++    auto current = [this, card, revision, origin, token, profile]() {
++        return card && phoneBindingCurrent(card.data(), revision, origin, token, profile);
++    };
++    if (!current()) return false;
++    phoneBindingRelay = new PhoneBindingRelay(this, notification->id(), origin, token, profile, current);
++    return true;
++}
++} // namespace qs::service::notifications
+diff --git a/src/services/notifications/server.cpp b/src/services/notifications/server.cpp
+index 1919012..ec59d51 100644
+--- a/src/services/notifications/server.cpp
++++ b/src/services/notifications/server.cpp
+@@ -4,6 +4,7 @@
+ #include <qcontainerfwd.h>
+ #include <qcoreapplication.h>
+ #include <qdbusconnection.h>
++#include <qdbusmessage.h>
+ #include <qdbusmetatype.h>
+ #include <qdbusservicewatcher.h>
+ #include <qlogging.h>
+@@ -192,6 +193,8 @@ uint NotificationServer::Notify(
+ 		QQmlEngine::setObjectOwnership(notification, QQmlEngine::CppOwnership);
+ 	}
+ 
++    // Actual D-Bus transport sender, never appName or a sender-declared hint.
++    notification->setPhoneOrigin(this->calledFromDBus() ? this->message().service() : QString());
+ 	notification->updateProperties(appName, appIcon, summary, body, actions, hints, expireTimeout);
+ 
+ 	auto id = notification->id();
+diff --git a/src/services/notifications/server.hpp b/src/services/notifications/server.hpp
+index 8bd92a3..c6882d1 100644
+--- a/src/services/notifications/server.hpp
++++ b/src/services/notifications/server.hpp
+@@ -4,6 +4,8 @@
+ 
+ #include <qcontainerfwd.h>
+ #include <qdbusservicewatcher.h>
++#include <qdbuscontext.h>
++#include <qpointer.h>
+ #include <qhash.h>
+ #include <qobject.h>
+ #include <qtmetamacros.h>
+@@ -27,7 +29,7 @@ struct NotificationServerSupport {
+ 	QVector<QString> extraHints;
+ };
+ 
+-class NotificationServer: public QObject {
++class NotificationServer: public QObject, protected QDBusContext {
+ 	Q_OBJECT;
+ 
+ public:
+@@ -36,6 +38,10 @@ public:
+ 	void switchGeneration(bool reEmit, const std::function<void()>& clearHook);
+ 	ObjectModel<Notification>* trackedNotifications();
+ 	void deleteNotification(Notification* notification, NotificationCloseReason::Enum reason);
++    // Narrow native relay. No general-purpose D-Bus call or raw receipt to QML.
++    bool beginPhoneBindingReview(Notification* notification);
++    bool phoneBindingCurrent(const Notification* notification, quint64 revision,
++                             const QString& origin, const QString& token, const QString& profile) const;
+ 
+ 	// NOLINTBEGIN
+ 	void CloseNotification(uint id);
+@@ -74,6 +80,7 @@ private:
+ 
+ 	QDBusServiceWatcher serviceWatcher;
+ 	quint32 nextId = 1;
++    QPointer<QObject> phoneBindingRelay;
+ 	QHash<quint32, Notification*> idMap;
+ 	ObjectModel<Notification> mNotifications {this};
+ };

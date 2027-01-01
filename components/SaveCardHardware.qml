@@ -156,7 +156,8 @@ Item {
                 function contactInset() {
                     c.beginPath();c.moveTo(8.2,12.9);c.lineTo(15.9,5.15);
                     c.lineTo(56.15,5.15);c.lineTo(56.15,17.7);
-                    c.lineTo(8.2,17.7);c.closePath();
+                    c.lineTo(15.05,17.7);c.lineTo(15.05,22.55);
+                    c.lineTo(9.15,22.55);c.lineTo(8.2,21.6);c.closePath();
                 }
                 contactInset();
                 const inset=c.createLinearGradient(56,6,10,25);
@@ -164,26 +165,38 @@ Item {
                 inset.addColorStop(1,"#08050d");
                 c.fillStyle=inset;c.fill();
                 c.strokeStyle="#55435f";c.lineWidth=.55;c.stroke();
-                // All nine metal contacts share the exact same bottom
-                // datum. The different lengths are produced only by
-                // stepped top starts, including the short chamfer-side
-                // contact and the narrower ninth contact.
-                // Each pocket stays dark at all four sides; both the
-                // common field and individual metal faces remain clipped.
-                const pocketBottom=17.16;
+                // The special first chamfer-side contact has its own
+                // dropped trailing datum. Only the remaining eight share
+                // y=16.44; their varied top edges sit one design pixel
+                // below the previous version. The second is slightly
+                // lower still to clear the actual chamfer diagonal.
+                // Keep the full contact stack away from the molded bevel:
+                // the safe field is inset from the actual chamber stroke.
+                function contactSafeInset() {
+                    c.beginPath();c.moveTo(8.68,13.1);c.lineTo(16.10,5.65);
+                    c.lineTo(55.85,5.65);c.lineTo(55.85,17.25);
+                    c.lineTo(14.65,17.25);c.lineTo(14.65,22.10);
+                    c.lineTo(9.35,22.10);c.lineTo(8.68,21.40);c.closePath();
+                }
                 const pockets=[
-                    [9.55,11.95,5.20],
-                    [14.72,5.50,5.28],
-                    [20.18,5.96,5.28],
-                    [25.64,5.35,5.28],
-                    [31.10,5.66,5.28],
-                    [36.56,5.56,5.28],
-                    [42.02,6.11,5.28],
-                    [47.48,5.70,4.90],
-                    [52.46,6.16,3.48]];
-                c.save();contactInset();c.clip();
+                    [9.55,12.2,5.20,21.55],
+                    [14.72,7.00,5.28,17.16],
+                    [20.18,6.96,5.28,17.16],
+                    [25.64,6.35,5.28,17.16],
+                    [31.10,6.66,5.28,17.16],
+                    [36.56,6.56,5.28,17.16],
+                    [42.02,7.11,5.28,17.16],
+                    [47.48,6.70,4.90,17.16],
+                    [52.46,7.16,3.39,17.16]];
+                // BEGIN CONTACT POCKET STACK
+                c.save();contactSafeInset();c.clip();
                 for(const pocket of pockets) {
-                    const [left,top,pocketWidth]=pocket,bottom=pocketBottom;
+                    const [left,top,pocketWidth,bottom]=pocket;
+                    // Clip the entire pocket/shadow/stroke/metal, not just
+                    // the gold face. No paint can leak into another pocket
+                    // or the surrounding chamfer/rim.
+                    c.save();c.beginPath();
+                    c.rect(left,top,pocketWidth,bottom-top);c.clip();
                     c.fillStyle="#08060d";c.fillRect(left,top,pocketWidth,bottom-top);
                     // A separately visible dark return on all sides. The
                     // broader pocket fits the intended ~4px metal rather
@@ -202,9 +215,11 @@ Item {
                     c.strokeStyle="#d3b579";c.lineWidth=.35;
                     c.beginPath();c.moveTo(x+.25,y+.3);c.lineTo(x+padWidth-.25,y+.3);
                     c.lineTo(x+padWidth-.25,y+height-.4);c.stroke();
-                    c.restore();
+                    c.restore(); // metal clip
+                    c.restore(); // full pocket clip
                 }
-                c.restore();
+                c.restore(); // safe field clip
+                // END CONTACT POCKET STACK
                 // A shallow molded rear label recess, no imaginary data.
                 c.strokeStyle="#503e5c";c.lineWidth=.65;c.strokeRect(12,31,39.5,32);
 

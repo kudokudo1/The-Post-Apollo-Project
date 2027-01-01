@@ -43,10 +43,12 @@ class Activation(unittest.TestCase):
         cursor.save_journal(self.journal, saved)
         return saved
 
-    def test_persistent_opt_in_and_same_session_reset(self):
+    def test_persistent_apply_forget_remember_and_same_session_reset(self):
         selection = self.journal.with_name("selection.json")
         with patch.object(cursor, "observe", side_effect=lambda _: self.current), patch.object(cursor, "package", return_value=self.target), patch.object(cursor, "set_cursor", side_effect=self.change), patch.object(cursor, "preference_for_current", return_value={"version": 1, "size": 48, "animated": True}):
             self.run_action("apply", [self.review(), "48", "on"])
+            self.assertTrue(selection.exists())
+            self.assertFalse(self.run_action("forget", [self.review()])["persistent"])
             self.assertFalse(selection.exists())
             self.assertTrue(self.run_action("remember", [self.review()])["persistent"])
             self.assertEqual(cursor.load_preference(selection), {"version": 1, "size": 48, "animated": True})
@@ -79,6 +81,52 @@ class Activation(unittest.TestCase):
             self.assertEqual(self.run_action("resume-persisted", [])["status"], "not-configured")
             self.run_action("restore", [self.review()])
             self.assertEqual(self.current, baseline)
+
+    def test_new_boot_same_socket_identity_owns_fresh_baseline(self):
+        saved = self.ended_fixture()
+        saved["session"] = self.identity
+        saved["boot_id"] = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+        cursor.replace_journal(self.journal, cursor.load_journal(self.journal), saved)
+        Path(self.identity[0]).touch()
+        cursor.save_preference(self.journal.with_name("selection.json"),
+                               {"version": 1, "size": 48, "animated": True})
+        self.current = {"name": "Breeze", "size": 64}
+        baseline = self.current.copy()
+        new_boot = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+        with patch.object(cursor, "boot_identity", return_value=new_boot), patch.object(cursor, "observe", side_effect=lambda _: self.current), patch.object(cursor, "package", return_value=self.target), patch.object(cursor, "set_cursor", side_effect=self.change):
+            self.assertTrue(self.run_action("inspect", [])["recovery_retirable"])
+            self.assertEqual(self.run_action("resume-persisted", [])["status"], "applied")
+            record = cursor.load_journal(self.journal)
+            self.assertEqual(record["boot_id"], new_boot)
+            self.assertEqual(record["original"], baseline)
+            self.run_action("restore", [self.review()])
+            self.assertEqual(self.current, baseline)
+
+    def test_no_preference_startup_has_no_ipc_or_files(self):
+        state = self.journal.parent / "nonexistent"
+        with patch.object(cursor, "locations", return_value=(state, state / "icons")), patch.object(cursor, "session") as session, patch.object(cursor.sys, "argv", ["helper", "resume-persisted"]), patch("builtins.print") as output:
+            self.assertEqual(cursor.main(), 0)
+            session.assert_not_called()
+            self.assertFalse(state.exists())
+            self.assertEqual(json.loads(output.call_args.args[0]),
+                             {"status": "not-configured", "persistent": False})
+
+    def test_preference_write_failure_reports_live_actual(self):
+        with patch.object(cursor, "observe", side_effect=lambda _: self.current), patch.object(cursor, "package", return_value=self.target), patch.object(cursor, "set_cursor", side_effect=self.change), patch.object(cursor, "save_preference", side_effect=OSError("disk full")):
+            reply = self.run_action("apply", [self.review(), "48", "on"])
+            self.assertTrue(reply["preference_write_failed"])
+            self.assertFalse(reply["persistent"])
+            self.assertEqual(reply["current"], self.target)
+            self.assertTrue(reply["can_restore"])
+
+    def test_resume_refuses_different_verified_live_selection(self):
+        with patch.object(cursor, "observe", side_effect=lambda _: self.current), patch.object(cursor, "package", return_value=self.target), patch.object(cursor, "set_cursor", side_effect=self.change) as change, patch.object(cursor, "preference_for_current", return_value={"version":1,"size":48,"animated":True}):
+            self.run_action("apply", [self.review(), "48", "on"])
+            cursor.save_preference(self.journal.with_name("selection.json"),
+                                   {"version": 1, "size": 64, "animated": False})
+            with self.assertRaisesRegex(ValueError, "SAVED_SELECTION_DIFFERS_FROM_LIVE"):
+                self.run_action("resume-persisted", [])
+            self.assertEqual(change.call_count, 1)
 
     def test_remember_requires_exact_committed_variant(self):
         saved = {"version": 1, "session": self.identity, "original": self.original, "target": self.target}
@@ -154,6 +202,7 @@ class Activation(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "FAILED"):
                 self.run_action("apply", [self.review(), "48", "on"])
             self.assertTrue(self.journal.exists())
+            self.assertFalse(self.journal.with_name("selection.json").exists())
             self.current = {"name": "Breeze", "size": 24}
             with self.assertRaisesRegex(ValueError, "EXTERNAL_CURSOR_CHANGE"):
                 self.run_action("restore", [self.review()])

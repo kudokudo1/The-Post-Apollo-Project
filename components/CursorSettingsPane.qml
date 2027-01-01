@@ -85,7 +85,7 @@ Column {
     ActionButton {
         width: parent.width
         height: 34
-        label: "APPLY SOUL"
+        label: "APPLY + REMEMBER SOUL"
         accentColor: Colors.green
         available: !CursorSettings.busy && CursorSettings.canApply
         onLeftClicked: CursorSettings.applySelection()
@@ -93,11 +93,11 @@ Column {
     ActionButton {
         width: parent.width
         height: 34
-        label: CursorSettings.persistent ? "REMEMBER ON LOGIN // ON" : "REMEMBER ON LOGIN // OFF"
+        label: CursorSettings.persistent ? "REMEMBER ON LOGIN // ON" : "REMEMBER CURRENT SOUL"
         selected: CursorSettings.persistent
         accentColor: Colors.cyan
         available: !CursorSettings.busy && CursorSettings.runtimeAvailable
-            && (CursorSettings.persistent || CursorSettings.canRestore)
+            && (CursorSettings.persistent || CursorSettings.canRemember)
         onLeftClicked: CursorSettings.togglePersistence()
     }
     ActionButton {
@@ -119,7 +119,7 @@ Column {
     }
     GohuText {
         width: parent.width
-        text: (CursorSettings.persistent ? "LOGIN PREFERENCE SAVED" : "LIVE SESSION ONLY") + " // Application-owned cursors may remain unchanged."
+        text: (CursorSettings.persistent ? (CursorSettings.savedMatchesLive ? "LOGIN PREFERENCE SAVED" : "LOGIN PREFERENCE SAVED // LIVE DIFFERS") : "NO LOGIN PREFERENCE SAVED") + " // Application-owned cursors may remain unchanged."
         font.pixelSize: 10
         color: Colors.white
         wrapMode: Text.WordWrap

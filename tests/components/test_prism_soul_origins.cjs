@@ -278,6 +278,11 @@ test("User Soul and CPU++ mount one direct cursor settings authority", () => {
     assert.match(settings, /if \(busy \|\| !observation \|\| !runtimeAvailable \|\| !canRestore\) return false/);
     assert.match(settings, /launch\("apply", \[JSON\.stringify\(observation\)/);
     assert.match(settings, /launch\("restore", \[JSON\.stringify\(observation\)/);
+    assert.match(pane, /label: "APPLY \+ REMEMBER SOUL"/);
+    assert.match(settings, /function resumeSavedSelection\(\)/);
+    assert.match(settings, /if \(startupAttempted\) return false/);
+    assert.match(settings, /launch\("resume-persisted", \[\]\)/);
+    assert.equal((read("shell.qml").match(/CursorSettings\.resumeSavedSelection\(\)/g) || []).length, 1);
     assert.doesNotMatch(settings, /Component\.onCompleted|FileView\s*\{|Timer\s*\{|XMLHttpRequest/);
 });
 

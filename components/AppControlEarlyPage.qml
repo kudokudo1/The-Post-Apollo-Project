@@ -10,9 +10,10 @@ Item {
     required property var host
     required property var applications
     required property var favoriteKeys
+    property var presentationForEntry: null
     property bool interactive: true
     readonly property string mode:host.earlyModeIntent==="FAVORITES"?"FAVORITES":"APPS"
-    readonly property var catalog:Catalog.build(applications,favoriteKeys)
+    readonly property var catalog:Catalog.build(applications,favoriteKeys,presentationForEntry)
     readonly property var rows:Catalog.filter(catalog,mode,host.earlyQuery)
     readonly property int selectedIndex:Catalog.exactIndex(host.earlyDesktopId,rows)
     readonly property var selectedRow:selectedIndex>=0?rows[selectedIndex]:null

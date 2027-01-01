@@ -42,6 +42,7 @@ AppControlPanel {
     // Injected by the existing shell mount; standalone launchers keep normal behavior.
     property var openSystemSettings: null
     property var openCamera: null
+    property var openCredenza: null
 
     FileService {
         id: fileService
@@ -2859,7 +2860,7 @@ AppControlPanel {
         if (favoritesFilterMode === appsModeIndex) {
             return [
                 { group: "appSource", value: appSourceNative, label: "-⋆♱⋆-", accent: Colors.cyan, size: 14 },
-                // FAVORITES intentionally keeps this icon-only: no FLATPACK word.
+                // FAVORITES intentionally keeps this icon-only: no FLATPAK word.
                 { group: "appSource", value: appSourceFlatpak, label: "⋆˙⟡ ⌯⛟", accent: Colors.magenta, size: 16 },
                 { group: "appSource", value: appSourceHidden, label: "|ω-ς)", accent: Colors.yellow, size: 14 }
             ];
@@ -6156,19 +6157,11 @@ AppControlPanel {
     // are Apollo. This same policy feeds the row, detail and activation.
     function apolloLaunchRoute(entry) {
         const source = favoriteSourceItem(entry) || entry;
-        if (!source || source._hiddenCommand)
-            return "";
-        if (selectedModeIndex === appsModeIndex
-                && (appLaunchMode === appLaunchToolbox || appLaunchMode === appLaunchBottle))
-            return "";
-        if (ZoomNavigationBridge.matchesDesktop(source.id))
-            return "zoom";
-        const desktopId = String(source.id || "").trim().toLowerCase().replace(/\.desktop$/, "");
-        if (desktopId === "org.gnome.settings" && typeof openSystemSettings === "function")
-            return "settings";
-        if (desktopId === "org.gnome.snapshot" && typeof openCamera === "function")
-            return "camera";
-        return "";
+        const alternate = selectedModeIndex === appsModeIndex
+            && (appLaunchMode === appLaunchToolbox || appLaunchMode === appLaunchBottle);
+        return NativeArtwork.primaryRoute(source, alternate, typeof openSystemSettings === "function",
+            typeof openCamera === "function", typeof openCredenza === "function",
+            id => ZoomNavigationBridge.matchesDesktop(id));
     }
 
     function appPackagingSourceLabel(entry) {
@@ -6188,7 +6181,9 @@ AppControlPanel {
     }
 
     function appRouteDisplayName(entry, fallback) {
-        return NativeArtwork.displayName(apolloLaunchRoute(entry), nativeWidgetRegistry ? nativeWidgetRegistry.entries : []) || fallback;
+        const source = favoriteSourceItem(entry) || entry;
+        return NativeArtwork.launchDisplayName(source, apolloLaunchRoute(entry),
+            nativeWidgetRegistry ? nativeWidgetRegistry.entries : [], fallback);
     }
 
     function appRouteIconSource(entry, size) {
@@ -7016,6 +7011,11 @@ AppControlPanel {
                 menuOpen = false;
             return;
         }
+        if (route === "credenza") {
+            if (openCredenza() === true)
+                menuOpen = false;
+            return;
+        }
 
         console.log("AppControl: launching", appEntry.name);
         if (!launchApplicationWithTabProvider(appEntry))
@@ -7139,6 +7139,7 @@ AppControlPanel {
                  + (entry.comment || "") + " "
                  + (entry.keywords || "") + " "
                  + appControlWindow.appRouteDisplayName(entry, "") + " "
+                 + NativeArtwork.installedSearchAlias(entry.id) + " "
                  + appControlWindow.appSourceLabel(entry) + " "
                  + appControlWindow.appPackagingSourceLabel(entry)).toLowerCase();
             return {entry:entry,haystack:haystack};
@@ -14378,6 +14379,11 @@ AppControlPanel {
                             ? Colors.cyan
                             : idleTextColor
 
+                        Item {
+                            id: resultNameLayer
+                            objectName: "appControlResultTitleLayer"
+                            anchors.fill: parent
+
                         layer.enabled: !resultButton.isPressed
                                        && !resultButton.isHovered
                                        && !resultButton.isSelected
@@ -14614,37 +14620,20 @@ AppControlPanel {
                             opacity: 0.90
                         }
 
-                                                GohuText {
+                        }
+
+                        AppControlSourceBadge {
                             id: resultAppSourceSubName
-                            objectName: "appControlAppSourceLabel"
-
                             visible: resultNameGlowBox.showingAppSource
-
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.leftMargin: 8
-                            anchors.top: resultNameText.bottom
-                            anchors.topMargin: 1
-
-                            text:
-                                appControlWindow.appSourceLabel(modelData)
-
-                            font.pixelSize: 10
-                            elide: Text.ElideRight
-
-                            color:
-                                resultButton.isUnavailableApp
-                                ? Colors.white
-                                : appControlWindow.apolloLaunchRoute(modelData)
-                                ? Colors.cyan
-                                : appControlWindow.appEntryIsFlatpak(modelData)
-                                ? Colors.magenta
-                                : Colors.cyan
-
-                            opacity:
-                                resultButton.isUnavailableApp
-                                ? 0.58
-                                : 0.82
+                            y: resultNameText.y + resultNameText.height + 1
+                            sourceLabel: appControlWindow.appSourceLabel(modelData)
+                            unavailable: resultButton.isUnavailableApp
+                            idleGlowActive: !resultButton.isPressed
+                                            && !resultButton.isHovered
+                                            && !resultButton.isSelected
                         }
                     }
                 }
@@ -16482,7 +16471,7 @@ AppControlPanel {
                             accent: Colors.cyan
                         },
                         {
-                            label: "⋆˙⟡ ⌯⛟\nFLATPACK",
+                            label: "⋆˙⟡ ⌯⛟\nFLATPAK",
                             mode: appControlWindow.appSourceFlatpak,
                             accent: Colors.magenta
                         },
@@ -19476,6 +19465,7 @@ AppControlPanel {
 
                                         GohuText {
                                             id: selectedAppName
+                                            objectName: "appControlDetailAppName"
 
                                             width: parent.width
 
@@ -20873,6 +20863,8 @@ AppControlPanel {
 
                     readonly property bool targetIsApollo:
                         !!appControlWindow.apolloLaunchRoute(sourceResult)
+                    readonly property color idleSourceColor: targetIsApollo ? Colors.orange
+                        : targetIsFlatpak ? Colors.magenta : Colors.cyan
                     Accessible.name: targetIsApollo ? "Apollo" : targetIsFlatpak ? "Flatpak" : "Launch"
                     available: canLaunch
                     suppressHover: appControlWindow.keyboardActive
@@ -20887,7 +20879,7 @@ AppControlPanel {
                     selectedFillColor: Colors.yellow
                     pressedFillColor: Colors.magenta
 
-                    idleBorderColor: Colors.cyan
+                    idleBorderColor: idleSourceColor
                     hoverBorderColor: Colors.orange
                     selectedBorderColor: Colors.orange
                     pressedBorderColor: Colors.orange
@@ -20897,7 +20889,7 @@ AppControlPanel {
                     contentGlowEnabled: false
                     softGlowEnabled: true
                     softGlowSpread: 5
-                    idleSoftGlowColor: Colors.cyan
+                    idleSoftGlowColor: idleSourceColor
                     hoverSoftGlowColor: Colors.orange
                     selectedSoftGlowColor: Colors.orange
                     pressedSoftGlowColor: Colors.orange
@@ -20933,8 +20925,8 @@ AppControlPanel {
                         text:
                             launchAction.targetIsFlatpak
                             ? launchAction.canLaunch
-                              ? "⌯✉︎ ๋࣭⭑ FLATPACK"
-                              : "⌯✉︎ ๋࣭⭑ FLATPACK  [UNAVAILABLE]"
+                              ? "⌯✉︎ ๋࣭⭑ FLATPAK"
+                              : "⌯✉︎ ๋࣭⭑ FLATPAK  [UNAVAILABLE]"
                             : launchAction.canLaunch
                               ? "⌯♱ ๋࣭⭑ LAUNCH"
                               : "⌯♱ ๋࣭⭑ LAUNCH  [UNAVAILABLE]"
@@ -20945,12 +20937,12 @@ AppControlPanel {
                                ? Colors.black
                                : launchAction.hovered || launchAction.selected
                                ? Colors.orange
-                               : Colors.cyan
+                               : launchAction.idleSourceColor
                     }
 
                     // Keep the exact ornamental prefix/suffix and the
-                    // existing action hue/halo. Only the middle mark and
-                    // primary caption become the canonical Apollo artwork.
+                    // existing ordinary state/halo behavior. The idle
+                    // source accent and canonical Apollo artwork are independent.
                     Row {
                         id: apolloLaunchCaption
                         objectName: "appControlApolloCaption"
@@ -20987,6 +20979,7 @@ AppControlPanel {
                     }
 
                     SafeDropShadow {
+                        objectName: "appControlLaunchCaptionHash"
                         anchors.fill: launchAction.targetIsApollo ? apolloLaunchCaption : launchActionText
                         safeSource: launchAction.targetIsApollo ? apolloLaunchCaption : launchActionText
 
@@ -21006,7 +20999,7 @@ AppControlPanel {
 
                         color: launchAction.hovered || launchAction.selected
                                ? Colors.orange
-                               : Colors.cyan
+                               : launchAction.idleSourceColor
 
                         transparentBorder: true
                     }

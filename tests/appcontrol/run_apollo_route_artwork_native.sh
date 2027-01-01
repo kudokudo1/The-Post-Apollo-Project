@@ -26,6 +26,7 @@ desktop org.gnome.settings "PA Apollo Settings" "$work/private/ordinary"
 desktop org.gnome.snapshot "PA Apollo Camera" "$work/private/flatpak run --command=snapshot org.gnome.Snapshot"
 desktop us.zoom.Zoom "PA Apollo Zoom" "$work/private/ordinary"
 desktop org.example.ExternalCamera "PA External Camera" "$work/private/flatpak run org.example.ExternalCamera"
+desktop post-apollo-shelf "Post Apollo Shelf" "$work/private/ordinary"
 printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1600x1000' >"$work/sway.conf"
 if [ "$(id -u)" = 0 ]; then
   chown -R nobody "$work/home" "$work/runtime"
@@ -69,7 +70,7 @@ for name in ("apollo-launch-star",):
     im=Image.open(root/(name+".png")).convert("RGBA")
     w,h=im.size
     r,g,b,a=im.getpixel((w//2,h//2))
-    expected=(85,207,202) if name=="apollo-launch-star" else (220,243,250)
+    expected=(237,152,26) if name=="apollo-launch-star" else (220,243,250)
     assert a>200 and all(abs(x-y)<=2 for x,y in zip((r,g,b),expected)),name
     assert all(im.getpixel(p)[3]==0 for p in ((0,0),(w-1,0),(0,h-1),(w-1,h-1))),name
     assert all(im.getpixel(p)[3]>0 for p in ((w//2,h//4),(w//4,h//2),(3*w//4,h//2),(w//2,3*h//4))),name

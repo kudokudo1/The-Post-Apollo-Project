@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Post Apollo Credenza
+Name=Credenza
 Comment=Browse local files in the running Post Apollo shell
 Exec=credenza-open %u
 Icon=system-file-manager

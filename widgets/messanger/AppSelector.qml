@@ -2665,7 +2665,7 @@ Rectangle {
 
     // This entry point is always visible, independently of app scrolling and
     // status/error text. Its click must never activate a provider app index.
-    ActionButton {
+    SettingsButton {
         id: settingsFooter
         objectName:"socialSettingsFooter"
         anchors.horizontalCenter: parent.horizontalCenter
@@ -2676,7 +2676,6 @@ Rectangle {
         label: "USER // SETTINGS"
         labelPixelSize: 8
         labelMinimumPixelSize: 8
-        contentPadding: 2
         accentColor: Colors.cyan
         selected: appSelector.settingsOpen
         onTriggered: appSelector.toggleCompanion("settings")

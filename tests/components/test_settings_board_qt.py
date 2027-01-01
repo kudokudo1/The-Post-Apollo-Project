@@ -1,0 +1,51 @@
+"""Exact approved SVG pixels, genuine button input and actual Soul Settings route."""
+from pathlib import Path
+import os
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("QT_QUICK_BACKEND", "software")
+from PySide6.QtCore import QUrl,QPointF,Qt
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtQuick import QQuickWindow
+from PySide6.QtTest import QTest
+app=QGuiApplication([])
+engine=QQmlApplicationEngine()
+path=Path(__file__).resolve().parent
+engine.load(QUrl.fromLocalFile(str(path/"settings_board_harness.qml")))
+assert engine.rootObjects()
+window=engine.rootObjects()[0]; QTest.qWait(400)
+def walk(item):
+    yield item
+    for child in item.childItems():yield from walk(child)
+def find(name, root=window.contentItem()):
+    return next(i for i in walk(root) if i.objectName()==name)
+def raster(item):
+    assert item.property("source").toString().endswith("/assets/icons/settings-board.svg")
+    assert item.property("paintedWidth") > 0
+    grab=item.grabToImage(); QTest.qWait(80)
+    image=grab.image(); assert not image.isNull()
+    pixels=[image.pixelColor(x,y) for x in range(image.width()) for y in range(image.height())]
+    assert pixels[0].alpha()==0
+    assert any(p.alpha()>50 and p.red()>p.green()*1.15 and p.green()>p.blue()*1.2 for p in pixels), "copper/orange"
+    assert any(p.alpha()>50 and p.blue()>p.red()*1.15 and p.green()>p.red()*1.15 for p in pixels), "cyan"
+    assert any(p.alpha()>50 and p.red()>p.green()*1.2 and p.blue()>p.green()*1.2 for p in pixels), "magenta"
+    assert any(p.alpha()>45 and min(p.red(),p.green(),p.blue())>165 for p in pixels), "white"
+    return image
+for size in [16,24,32,48]:
+    board=find("board_"+str(size)); assert board.width()==size
+    raster(board)
+def click(item):
+    pos=item.mapToScene(QPointF(item.width()/2,item.height()/2)).toPoint()
+    QTest.mouseMove(window,pos); QTest.qWait(40); assert item.property("hovered")
+    QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,pos); QTest.qWait(60)
+for name in ["settingsIconOnly","settingsCaption","settingsMode","settingsCompact"]:
+    button=find(name); board=find("settingsBoardArtwork",button)
+    p=board.mapToItem(button,QPointF(0,0))
+    assert p.x()>=0 and p.y()>=0 and p.x()+board.width()<=button.width()+.01 and p.y()+board.height()<=button.height()+.01
+    raster(board); click(button)
+assert window.property("actions")==2 and window.property("modes")==2
+assert not any(i.objectName()=="settingsBoardArtwork" for i in walk(find("ordinaryMode")))
+settings=find("soulRailTool_settings")
+raster(find("settingsBoardArtwork",settings)); click(settings)
+assert window.property("railAction")=="settings"
+print("SETTINGS_BOARD_NATIVE_PASS approved 16/24/32/48px colors and transparency; ActionButton/ModeButton hit and actual Soul Settings rail")

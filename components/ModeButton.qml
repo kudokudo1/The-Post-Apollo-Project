@@ -75,10 +75,10 @@ Rectangle {
     property Item labelGlowHost: null
     readonly property Item primaryGlowSource:
         customArtwork ? customPrimaryGlowSource
-        : textOnly ? defaultLabel : defaultIcon
+        : settingsArtwork ? (defaultLabel.visible ? defaultLabel : null) : textOnly ? defaultLabel : defaultIcon
     readonly property Item labelGlowSource:
         customArtwork ? customLabelGlowSource
-        : textOnly ? null : defaultLabel
+        : (textOnly || settingsArtwork) ? null : defaultLabel
     readonly property Item contentEffectPlane: contentLayer
 
     function validGlowHost(candidate, sourceItem) {
@@ -110,6 +110,11 @@ Rectangle {
         ? labelGlowHost : contentLayer
     property bool horizontalContent: false
     property bool textOnly: false
+    // Explicit semantic Settings routes may display the shared multi-ink art.
+    // No label matching: unrelated controls and gear concepts are unchanged.
+    property bool settingsArtwork: false
+    property real settingsArtworkSize: Math.max(1, Math.min(width-4,
+        labelText.length ? height-labelFontSize-6 : height-4, 30))
     property string iconText: "✦"
     property string labelText: "MODE"
     readonly property Item documentLabelItem: defaultLabel
@@ -222,13 +227,21 @@ Rectangle {
                 columns: modeButton.horizontalContent ? 2 : 1
                 rows: modeButton.horizontalContent ? 1 : 2
                 spacing: modeButton.contentSpacing
+                horizontalItemAlignment: modeButton.settingsArtwork ? Grid.AlignHCenter : Grid.AlignLeft
     
                 GohuText {
                     id: defaultIcon
-                    visible: !modeButton.textOnly
+                    visible: !modeButton.textOnly && !modeButton.settingsArtwork
                     text: modeButton.iconText
                     font.pixelSize: modeButton.iconFontSize
                     color: modeButton.primaryColor
+                }
+                Loader {
+                    active: modeButton.settingsArtwork && !modeButton.customArtwork
+                    visible: active
+                    width: modeButton.settingsArtworkSize
+                    height: width
+                    sourceComponent: SettingsArtwork {}
                 }
                 QuietText {
                     id: defaultLabel
@@ -265,13 +278,13 @@ Rectangle {
                && !modeButton.customArtwork && sourceAttached
                && modeButton.effectivePrimaryGlowHost === contentLayer
                ? defaultContentHost.x + defaultArtworkGrid.x
-                 + (modeButton.textOnly ? defaultLabel.x : defaultIcon.x)
+                 + ((modeButton.textOnly || modeButton.settingsArtwork) ? defaultLabel.x : defaultIcon.x)
                : sourceOrigin.x
             y: modeButton.trackDefaultGlowsLocally
                && !modeButton.customArtwork && sourceAttached
                && modeButton.effectivePrimaryGlowHost === contentLayer
                ? defaultContentHost.y + defaultArtworkGrid.y
-                 + (modeButton.textOnly ? defaultLabel.y : defaultIcon.y)
+                 + ((modeButton.textOnly || modeButton.settingsArtwork) ? defaultLabel.y : defaultIcon.y)
                : sourceOrigin.y
             requestedVisible: modeButton.primaryGlowEnabled
                               && modeButton.primaryGlowSource !== null

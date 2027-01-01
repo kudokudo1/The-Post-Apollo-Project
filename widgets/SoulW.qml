@@ -185,10 +185,10 @@ PanelWindow {
         managedHeaderExtras:layoutDraft.settingsToolReachable?null:recoveryHeader
         Component{
             id:recoveryHeader
-            ActionButton{
+            SettingsButton{
                 id:layoutKey;objectName:"soulSettingsRecoveryButton"
                 implicitWidth:34;implicitHeight:32;width:implicitWidth;height:implicitHeight
-                label:"⚙";accentColor:Colors.yellow;selected:root.settingsOpen
+                label:"";accentColor:Colors.yellow;selected:root.settingsOpen
                 acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
                 Accessible.name:"Open Soul Settings (recovery)"
                 onLeftClicked:root.settingsOpen=!root.settingsOpen

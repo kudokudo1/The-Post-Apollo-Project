@@ -1467,7 +1467,7 @@ PanelWindow {
                     primaryGlowHost: modeIconSlot
                     labelGlowHost: modeCaptionSlot
                     primaryGlowEnabled:
-                        sampledPrimaryActive && modelData.kind !== "thermal"
+                        sampledPrimaryActive && modelData.kind !== "thermal" && modelData.name !== "SETTINGS"
                     labelGlowEnabled: sampledCaptionActive
                     readonly property bool isSelected: selected
                     readonly property bool isHovered: hovered
@@ -1553,6 +1553,13 @@ PanelWindow {
                                 }
                             }
 
+                            Loader {
+                                anchors.centerIn: parent
+                                width: Math.min(parent.width-4,parent.height)
+                                height: width
+                                active: modelData.name === "SETTINGS"
+                                sourceComponent: SettingsArtwork {}
+                            }
                             GohuText {
                                 id: textModeIcon
 
@@ -1560,7 +1567,7 @@ PanelWindow {
                                 width: parent.width - 8
                                 horizontalAlignment: Text.AlignHCenter
 
-                                visible: modelData.kind !== "thermal"
+                                visible: modelData.kind !== "thermal" && modelData.name !== "SETTINGS"
                                 opacity: 1.0
 
                                 text:

@@ -61,7 +61,7 @@ Item{
         anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top
         height:panel.compactDocumentMenu?24:0;visible:panel.compactDocumentMenu
         SoulSettingsModeButton{objectName:"soulCanvasCommandsTab";width:parent.width/2;height:parent.height;textOnly:true;labelText:"CANVAS";selected:panel.commandsVisible;onTriggered:panel.commandsVisible=true}
-        SoulSettingsModeButton{objectName:"soulCanvasSettingsTab";width:parent.width/2;height:parent.height;textOnly:true;labelText:"SETTINGS";selected:!panel.commandsVisible;onTriggered:panel.commandsVisible=false}
+        SoulSettingsModeButton{objectName:"soulCanvasSettingsTab";width:parent.width/2;height:parent.height;textOnly:true;settingsArtwork:true;horizontalContent:true;settingsArtworkSize:Math.max(1,height-4);labelText:"SETTINGS";selected:!panel.commandsVisible;onTriggered:panel.commandsVisible=false}
     }
     SoulCanvasDocumentMenu{
         id:documentMenu;parent:chrome.bodyHost

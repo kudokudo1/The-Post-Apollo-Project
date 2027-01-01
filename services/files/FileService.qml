@@ -50,6 +50,10 @@ Scope {
     // Shelf Media opts into a descriptor-pinned, non-recursive read; Files
     // and the rest of the existing browse/search clients keep their policy.
     property bool shelfMediaBrowse: false
+    // Credenza fuses views but preserves scanner-specific receipts and serializes
+    // every navigation through the complete exit, including its ordinary scan.
+    property bool shelfUnifiedBrowse: false
+    property bool scanShelfMedia: false
     property string shelfCassetteRoot: ""
     property var browseDirectoryIdentity: []
 
@@ -80,7 +84,7 @@ Scope {
         stdout: StdioCollector {
             id: scanOutput
             onStreamFinished: {
-                if (!fileService.shelfMediaBrowse)
+                if (!fileService.shelfUnifiedBrowse && !fileService.shelfMediaBrowse)
                     fileService.consumeScan(text, false);
             }
         }
@@ -88,7 +92,7 @@ Scope {
         stderr: StdioCollector {
             id: scanDiagnostics
             onStreamFinished: {
-                if (fileService.shelfMediaBrowse) return;
+                if (fileService.shelfUnifiedBrowse || fileService.shelfMediaBrowse) return;
                 const message = String(text || "").trim();
 
                 if (message)
@@ -102,7 +106,7 @@ Scope {
         // are serialized through the complete exit receipt so a previous
         // stderr callback cannot clear a new scan's busy state.
         onExited: function(code, status) {
-            if (!fileService.shelfMediaBrowse) return;
+            if (!fileService.shelfUnifiedBrowse && !fileService.shelfMediaBrowse) return;
             Qt.callLater(function() {
                 fileService.completeShelfMediaScan(code,scanOutput.text,scanDiagnostics.text);
             });
@@ -460,7 +464,7 @@ Scope {
     }
 
     function completeShelfMediaScan(code,output,diagnostics) {
-        if (!shelfMediaBrowse || !scanLoading) return;
+        if ((!shelfUnifiedBrowse && !shelfMediaBrowse) || !scanLoading) return;
         const message=String(diagnostics||"").trim();
         if (code!==0 || message) {
             entries=[];
@@ -474,7 +478,7 @@ Scope {
     }
 
     function refreshBrowse() {
-        if (scanLoading || (shelfMediaBrowse && scanProcess.running))
+        if (scanLoading || ((shelfUnifiedBrowse || shelfMediaBrowse) && scanProcess.running))
             return false;
 
         scanLoading = true;
@@ -482,6 +486,7 @@ Scope {
         measuredDirectoryIdentity = [];
         browseDirectoryIdentity = [];
         scanActiveDir = String(currentDir || "/");
+        scanShelfMedia = shelfMediaBrowse;
 
         // %y type, %f basename, %p full path, %s bytes,
         // %M permissions, %T@ mtime, %D device, %i inode.
@@ -599,14 +604,14 @@ Scope {
             records = [];
             for (let i = 0; i < fields.length; i += stride) records.push(fields.slice(i,i+stride));
         }
-        if (!recursive && measureDirectoryWitness && !shelfMediaBrowse) {
+        if (!recursive && measureDirectoryWitness && !(shelfUnifiedBrowse ? scanShelfMedia : shelfMediaBrowse)) {
             const witness=records.shift();
             if (witness?.[2]===contextDir) {
                 if (witness[0]==="d" && /^[0-9]+$/.test(witness[6]) && /^[0-9]+$/.test(witness[7]))
                     measuredDirectoryIdentity=[witness[6],witness[7]];
             }
         }
-        if (!recursive && shelfMediaBrowse) {
+        if (!recursive && (shelfUnifiedBrowse ? scanShelfMedia : shelfMediaBrowse)) {
             const witness=records.shift();
             if (!witness || witness[0]!=="P" || witness[2]!==contextDir
                     || !/^[0-9]+$/.test(witness[6]) || !/^[0-9]+$/.test(witness[7])) {
@@ -658,7 +663,7 @@ Scope {
     }
 
     function enterDirectory(entry) {
-        if (!entry || !entry.isDir || (shelfMediaBrowse && (scanLoading || scanProcess.running)))
+        if (!entry || !entry.isDir || ((shelfUnifiedBrowse || shelfMediaBrowse) && (scanLoading || scanProcess.running)))
             return false;
 
         currentDir = String(entry.path || "/");
@@ -670,7 +675,7 @@ Scope {
     function goUp() {
         const parent = parentPath(currentDir);
 
-        if (parent === currentDir || (shelfMediaBrowse && (scanLoading || scanProcess.running)))
+        if (parent === currentDir || ((shelfUnifiedBrowse || shelfMediaBrowse) && (scanLoading || scanProcess.running)))
             return false;
 
         currentDir = parent;

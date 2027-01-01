@@ -532,8 +532,8 @@ test("file and optional workspace owners preserve unmounted, distinct roles and 
     assert.equal(observe("social-external-header",{socialExternalHeaderPhase:"HOLD"}).health,"UNKNOWN");
     assert.equal(observe("social-browser-inspection",{socialBrowserInspectionBusy:true}).health,"UNKNOWN");
     const shelf=read("widgets/CredenzaW.qml"),company=read("widgets/CompanyNetworkW.qml"),coverage=read("widgets/CompanyCoveragePane.qml"),social=read("widgets/messanger/MessagingW.qml");
-    assert.match(shelf,/tomographMediaBrowseBusy: shelfFiles.scanLoading/);
-    assert.match(shelf,/tomographFileBrowseBusy: ordinaryFiles.scanLoading/);
+    assert.match(shelf,/tomographMediaBrowseBusy: ordinaryFiles.scanLoading && ordinaryFiles.scanShelfMedia/);
+    assert.match(shelf,/tomographFileBrowseBusy: ordinaryFiles.scanLoading && !ordinaryFiles.scanShelfMedia/);
     assert.match(shelf,/tomographFileEditRunning: fileEditProcess.running/);
     assert.match(company,/tomographVectorSidecarStatus: coverageLoader.item/);
     assert.match(coverage,/tomographVectorSidecarStatus: vectorController.status/);

@@ -4,14 +4,14 @@ const vm=require("node:vm");
 const source=fs.readFileSync("widgets/CredenzaExplorerLayout.qml","utf8");
 const predicate=source.match(/property bool mediaFolderCassette:\s*([\s\S]+?)\n\s*LocalFileMediaArtwork/)[1];
 const folder={kind:"d",isDir:true,isParent:false};
-function matches(filesView,modelData) {
-    return vm.runInNewContext(predicate,{root:{filesView},modelData});
+function matches(mediaContext,modelData) {
+    return vm.runInNewContext(predicate,{root:{mediaContext},modelData});
 }
-assert.equal(matches(false,folder),true);
-assert.equal(matches(true,folder),false);
-assert.equal(matches(false,{...folder,isParent:true}),false);
-assert.equal(matches(false,{...folder,kind:"l"}),false);
-assert.equal(matches(false,{kind:"f",isDir:false}),false);
+assert.equal(matches(true,folder),true);
+assert.equal(matches(false,folder),false);
+assert.equal(matches(true,{...folder,isParent:true}),false);
+assert.equal(matches(true,{...folder,kind:"l"}),false);
+assert.equal(matches(true,{kind:"f",isDir:false}),false);
 assert.match(source,/active:entryButton\.mediaFolderCassette\s+sourceComponent:MediaCassetteIcon\s*\{\s*cassettePalette:"apollo"\s+detailed:false\s+Accessible\.ignored:true/);
 assert.match(source,/visible: !entryButton\.mediaFolderCassette\s+&& \(root\.filesView \|\| modelData\.isDir \|\| root\.galleryMode\)/);
 assert.match(fs.readFileSync("components/MediaCassetteIcon.qml","utf8"),/assets\/icons\/mp3-.*paletteName.*-mini\.svg/);

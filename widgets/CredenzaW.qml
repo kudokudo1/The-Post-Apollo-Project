@@ -7,33 +7,40 @@ import "../services/files"
 import "../components/MediaCassettePhysical.js" as Cassette
 import "../components/MediaFormatArtwork.js" as MediaFormats
 import "CredenzaMediaSlotPolicy.js" as TopSlot
+import "CredenzaMediaBrowsing.js" as MediaBrowse
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 
 // CREDENZA // Read-only local browse using the same provider as App Control.
 PanelWindow {
     id: root
     objectName: "shelfWindow"
-    readonly property bool tomographMediaBrowseBusy: shelfFiles.scanLoading
-    readonly property bool tomographFileBrowseBusy: ordinaryFiles.scanLoading
+    readonly property bool tomographMediaBrowseBusy: ordinaryFiles.scanLoading && ordinaryFiles.scanShelfMedia
+    readonly property bool tomographFileBrowseBusy: ordinaryFiles.scanLoading && !ordinaryFiles.scanShelfMedia
     readonly property bool tomographFileEditRunning: fileEditProcess.running
     property bool menuOpen: false
     property var geometryStore:null
     readonly property alias placementOwner:placement
     property int sizeTick: 0
-    // Keep the media cradle and general file browser independent.
+    // A single listing/navigation owner. Only the previously admitted media
+    // locations use the pinned scanner and receive physical media receipts.
     property string mediaCassetteRoot: ""
     FileService {
-        id: shelfFiles
-        shelfMediaBrowse: true
-        measureDirectoryWitness: true
-        shelfCassetteRoot: root.mediaCassetteRoot
+        id: ordinaryFiles
+        shelfUnifiedBrowse:true
+        shelfMediaBrowse:MediaBrowse.allowed(currentDir,homeDir,root.mediaCassetteRoot)
+        shelfCassetteRoot:root.mediaCassetteRoot
+        measureDirectoryWitness:true
     }
-    FileService { id: ordinaryFiles; measureDirectoryWitness: true }
-    property bool filesView: false
-    // Independent presentation-only preference. No file paths, selection or
-    // carrier custody persisted; OLD defaults remain list/files, grid/media.
+    readonly property bool filesView:true // legacy readback; not a second mode
     CredenzaBrowsePreferences { id:viewPreferences }
-    readonly property string activeDirectory: (filesView ? ordinaryFiles : shelfFiles).currentDir || "/"
+    readonly property string activeDirectory: ordinaryFiles.currentDir || "/"
+    readonly property bool admittedMediaListing: !ordinaryFiles.scanLoading && !ordinaryFiles.scanError
+        && ordinaryFiles.browseRowsDirectory===ordinaryFiles.currentDir
+        && MediaBrowse.allowed(ordinaryFiles.currentDir,ordinaryFiles.homeDir,mediaCassetteRoot)
+        && ordinaryFiles.scanShelfMedia && ordinaryFiles.browseDirectoryIdentity.length===2
+    function mediaRow(row){return admittedMediaListing && !soulImagePick && row===fileBody.selectedEntry
+        && !!MediaFormats.supportedLocalMediaFormat(row) && row.kind==="f" && Array.isArray(row.identity)
+        && row.identity.length===2 && !!row.modifiedExact;}
     property var soulImagePick:null
     function beginSoulImagePick(owner,accepted,canceled,purpose="open"){
         if(soulImagePick||!owner||!["open","import"].includes(purpose)||typeof accepted!=="function"||typeof canceled!=="function")return false;
@@ -45,12 +52,11 @@ PanelWindow {
         soulImagePick=null;q.canceled();return true;
     }
     function finishSoulImagePick(row){
-        const q=soulImagePick;if(!q||!menuOpen||!filesView||ordinaryFiles.scanLoading||ordinaryFiles.browseRowsDirectory!==ordinaryFiles.currentDir||row!==fileBody.selectedEntry||row.kind!=="f"||!Array.isArray(row.identity)||!row.modifiedExact||!row.changeExact||!(/\.(png|jpe?g|webp|gif|svg)$/i).test(row.name))return false;
+        const q=soulImagePick;if(!q||!menuOpen||ordinaryFiles.scanLoading||ordinaryFiles.browseRowsDirectory!==ordinaryFiles.currentDir||row!==fileBody.selectedEntry||row.kind!=="f"||!Array.isArray(row.identity)||!row.modifiedExact||!row.changeExact||!(/\.(png|jpe?g|webp|gif|svg)$/i).test(row.name))return false;
         soulImagePick=null;menuOpen=false;q.accepted(row);return true;
     }
     property string externalDirectoryPending: ""
     function openOrdinaryFiles() {
-        filesView = true;
         menuOpen = true;
     }
     function openOrdinaryDirectory(path) {
@@ -63,10 +69,10 @@ PanelWindow {
         return true;
     }
     function acceptExternalDirectory() {
-        if (!externalDirectoryPending || !menuOpen || !filesView || ordinaryFiles.scanLoading) return;
+        if (!externalDirectoryPending || !menuOpen || !fileBody) return;
         const path = externalDirectoryPending;
         externalDirectoryPending = "";
-        ordinaryFiles.enterDirectory({isDir:true,path:path});
+        if (!fileBody.goExternal(path)) externalDirectoryPending=path;
     }
     IpcHandler {
         target: "credenza"
@@ -88,18 +94,16 @@ PanelWindow {
     }
     function refreshActiveFiles() {
         if (!menuOpen) return;
-        // A view-change handler can run before derived bindings settle.
-        if (filesView) {
-            if (!externalDirectoryPending) ordinaryFiles.refreshBrowse();
-        }
-        else shelfFiles.refreshBrowse();
+        // Explicit IPC/cassette intent goes through the same browser queue.
+        if(externalDirectoryPending)acceptExternalDirectory();
+        else ordinaryFiles.refreshBrowse();
     }
     property var editor: null
     property var editorRequest: null
     property bool editingReady: !!editor && !!editor.receipt && !editorRequest
     function cancelEditor() { editor = null; }
     function requestEdit(action, entry) {
-        if (!menuOpen || !filesView || editor || editorRequest || !fileBody.canEditFolder
+        if (!menuOpen || editor || editorRequest || !fileBody.canEditFolder
                 || (action !== "mkdir" && action !== "rename")) return;
         if (action === "rename" && (!entry || entry !== fileBody.selectedEntry || !entry.identity)) return;
         const draft = {action, path: ordinaryFiles.currentDir, entry, receipt: null};
@@ -109,7 +113,7 @@ PanelWindow {
             "prepare", "--folder=" + draft.path, "--old=" + (entry ? entry.name : "")]);
     }
     function submitEdit(newName) {
-        if (!editingReady || !menuOpen || !filesView || ordinaryFiles.currentDir !== editor.path
+        if (!editingReady || !menuOpen || ordinaryFiles.currentDir !== editor.path
                 || !fileBody.canEditFolder || (editor.entry && fileBody.selectedEntry !== editor.entry)) return;
         const draft = editor;
         editorRequest = {draft, preparing: false};
@@ -154,18 +158,17 @@ PanelWindow {
         target: ordinaryFiles
         function onCurrentDirChanged() { root.cancelEditor(); }
     }
-    onFilesViewChanged: { if(!filesView)cancelSoulImagePick();cancelEditor(); cassetteIssueFeedback=""; fileOutletFeedback=""; refreshActiveFiles(); }
     property string opticalUsbLink: ""
     property bool opticalUsbAvailable: false
     property int usbEpoch: 1
     property var usbRequest: null
     property string usbFeedback: ""
     signal credenzaUsbRequested(var request)
-    readonly property bool usbSourceVisible: menuOpen && !filesView && !!screen
+    readonly property bool usbSourceVisible: menuOpen && admittedMediaListing && !soulImagePick && !!screen
     readonly property string usbSelection: {
-        const row = shelfBody.selectedEntry;
-        return usbSourceVisible && row && !shelfFiles.scanLoading
-            && shelfFiles.browseRowsDirectory === shelfFiles.currentDir && row.kind === "f"
+        const row = fileBody.selectedEntry;
+        return usbSourceVisible && row && !ordinaryFiles.scanLoading
+            && ordinaryFiles.browseRowsDirectory === ordinaryFiles.currentDir && row.kind === "f"
             ? JSON.stringify([row.path,row.name,row.sizeBytes,row.modifiedExact,row.identity]) : "";
     }
     onUsbSourceVisibleChanged: usbEpoch++
@@ -176,11 +179,11 @@ PanelWindow {
         const link = opticalUsbLink;
         const epoch = usbEpoch;
         const destination = screen;
-        if (!opticalUsbAvailable || !selection || !link || usbRequest || !row
-                || row.path !== shelfBody.selectedEntry?.path || !/\.mp4$/i.test(row.name)
+        if (!mediaRow(row) || !fileBody.canSendUsb || !opticalUsbAvailable || !selection || !link || usbRequest || !row
+                || row.path !== fileBody.selectedEntry?.path || !/\.mp4$/i.test(row.name)
                 || !Number.isSafeInteger(row.sizeBytes) || row.sizeBytes < 12 || row.sizeBytes > 268435456
                 || !Array.isArray(row.identity) || !row.modifiedExact) return false;
-        const ticket = Object.freeze({path:row.path, folder:shelfFiles.currentDir, bytes:row.sizeBytes,
+        const ticket = Object.freeze({path:row.path, folder:ordinaryFiles.currentDir, bytes:row.sizeBytes,
             name:row.name, modified:row.modifiedExact, identity:row.identity.slice(), output:destination, link,
             stillSelected: function() { return root.usbSourceVisible && root.usbEpoch === epoch
                 && root.usbSelection === selection && root.opticalUsbLink === link && root.screen === destination; },
@@ -206,30 +209,18 @@ PanelWindow {
     readonly property bool fileOutletAvailable: !!shelfMediaDeck && topPort.visible && !topMediaPacket
         && !pendingTape && !pendingCd && !pendingCassetteIssue && !pendingFileOutlet
     property string topMediaFeedback: ""
-    property string pendingTapeBrowse: ""
-    Connections {
-        target: shelfFiles
-        function onScanLoadingChanged() {
-            if (shelfFiles.scanLoading || !root.pendingTapeBrowse) return;
-            const folder=root.pendingTapeBrowse;
-            root.pendingTapeBrowse="";
-            if (root.menuOpen && !root.filesView && root.topMediaPacket?.media.folder===folder
-                    && shelfFiles.currentDir===folder && shelfFiles.browseRowsDirectory!==folder)
-                shelfFiles.refreshBrowse();
-        }
-    }
     readonly property var topPort: ({point:shelfMediaSlotPort.point, visible:shelfMediaSlotPort.visible,
         screen:shelfMediaSlotPort.screen, aperture:shelfMediaSlotPort.openingWidth})
     function setOutCredenzaFile(row) {
-        const provider=filesView ? ordinaryFiles : shelfFiles;
-        const view=filesView ? fileBody : shelfBody;
+        const provider=ordinaryFiles;
+        const view=fileBody;
         if (!menuOpen || !fileOutletAvailable || !row || row!==view.selectedEntry
                 || row.kind!=="f" || row.isParent || row.isDir || provider.scanLoading || provider.scanError
                 || provider.browseRowsDirectory!==provider.currentDir || !Array.isArray(row.identity)
                 || row.identity.length!==2 || !row.identity.every(value=>/^[0-9]+$/.test(value))
                 || !Number.isSafeInteger(row.sizeBytes) || row.sizeBytes<0 || !row.modifiedExact)
             return false;
-        const ticket=Object.freeze({row, provider, view, files:filesView, folder:provider.currentDir, screen:screen});
+        const ticket=Object.freeze({row, provider, view, folder:provider.currentDir, screen:screen});
         pendingFileOutlet=ticket;
         fileOutletFeedback="VERIFYING SELECTED FILE / NO FILE COPIES";
         shelfGenericVerifier.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_disc_source.py"),
@@ -246,7 +237,7 @@ PanelWindow {
             let proof=null;
             try { if (code===0) proof=JSON.parse(shelfGenericProof.text); } catch (_) {}
             const port=root.topPort;
-            if (!root.menuOpen || ticket.files!==root.filesView || !port.visible || port.screen!==ticket.screen
+            if (!root.menuOpen || !port.visible || port.screen!==ticket.screen
                     || root.topMediaPacket || ticket.provider.scanLoading || ticket.provider.scanError
                     || ticket.provider.currentDir!==ticket.folder || ticket.provider.browseRowsDirectory!==ticket.folder
                     || ticket.view.selectedEntry!==ticket.row || proof?.kind!=="shelf-file"
@@ -260,7 +251,7 @@ PanelWindow {
     }
     function setOutCredenzaCassette(row) {
         const port=topPort;
-        if (!menuOpen || !filesView || !fileOutletAvailable
+        if (!menuOpen || !fileOutletAvailable
                 || !port.visible || !shelfMediaDeck || row!==fileBody.selectedEntry || row?.kind!=="d" || row.isParent
                 || ordinaryFiles.scanLoading || ordinaryFiles.scanError
                 || ordinaryFiles.browseRowsDirectory!==ordinaryFiles.currentDir || row.path===ordinaryFiles.homeDir
@@ -286,7 +277,7 @@ PanelWindow {
             let proof=null;
             try { if (code===0) proof=JSON.parse(shelfCassetteProof.text); } catch (_) {}
             const here=root.topPort;
-            if (!root.menuOpen || !root.filesView || !here.visible || here.screen!==ticket.screen
+            if (!root.menuOpen || !here.visible || here.screen!==ticket.screen
                     || root.topMediaPacket || ordinaryFiles.scanLoading || ordinaryFiles.scanError
                     || ordinaryFiles.currentDir!==ticket.parent || ordinaryFiles.browseRowsDirectory!==ticket.parent
                     || fileBody.selectedEntry!==ticket.row || proof?.folder!==ticket.row.path || proof.identity!==ticket.identity) {
@@ -298,20 +289,20 @@ PanelWindow {
         }
     }
     function opticalWriteSelectionCurrent(ticket) {
-        return !!ticket && menuOpen && !filesView && topPort.visible
-            && ticket.output===screen && ticket.folder===shelfFiles.currentDir
-            && !shelfFiles.scanLoading && !shelfFiles.scanError
-            && shelfFiles.browseRowsDirectory===ticket.folder && shelfBody.selectedEntry===ticket.row;
+        return !!ticket && menuOpen && admittedMediaListing && !soulImagePick && topPort.visible
+            && ticket.output===screen && ticket.folder===ordinaryFiles.currentDir
+            && !ordinaryFiles.scanLoading && !ordinaryFiles.scanError
+            && ordinaryFiles.browseRowsDirectory===ticket.folder && fileBody.selectedEntry===ticket.row;
     }
     function setOutCredenzaCd(row, write=false) {
         const port=topPort;
-        if (!menuOpen || filesView || topMediaPacket || pendingTape || pendingCd || pendingCassetteIssue || pendingFileOutlet || !port.visible
-                || !shelfMediaDeck || row!==shelfBody.selectedEntry || !MediaFormats.supportedLocalMediaFormat(row) || !MediaFormats.audioSeatAllowed(row?.name)
-                || shelfFiles.scanLoading || shelfFiles.scanError || shelfFiles.browseRowsDirectory!==shelfFiles.currentDir
+        if (!menuOpen || !mediaRow(row) || topMediaPacket || pendingTape || pendingCd || pendingCassetteIssue || pendingFileOutlet || !port.visible
+                || !shelfMediaDeck || row!==fileBody.selectedEntry || !MediaFormats.supportedLocalMediaFormat(row) || !MediaFormats.audioSeatAllowed(row?.name)
+                || ordinaryFiles.scanLoading || ordinaryFiles.scanError || ordinaryFiles.browseRowsDirectory!==ordinaryFiles.currentDir
                 || !Array.isArray(row.identity) || row.identity.length!==2 || !row.modifiedExact) return false;
         const blank=write ? shelfMediaDeck.opticalBlankDisc : null;
         if (write && (!shelfMediaDeck.opticalWriteReady || !blank || !/\.wav$/i.test(row.name))) return false;
-        const ticket=Object.freeze({row,folder:shelfFiles.currentDir,output:screen,write,blank});
+        const ticket=Object.freeze({row,folder:ordinaryFiles.currentDir,output:screen,write,blank});
         pendingCd=ticket;
         topMediaFeedback="VERIFYING SELECTED "+MediaFormats.formatFor(row.name).toUpperCase();
         shelfTopVerify.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_media_source.py"),
@@ -377,10 +368,10 @@ PanelWindow {
             root.pendingCd=null;root.pendingTape=null;
             if (request) {
                 const here=root.topPort;
-                if (proof?.path!==request.row.path || proof.format!==MediaFormats.formatFor(request.row.name) || !root.menuOpen || root.filesView || !here.visible || root.topMediaPacket
-                        || request.output!==root.screen || request.folder!==shelfFiles.currentDir
-                        || shelfFiles.scanLoading || shelfFiles.scanError || shelfFiles.browseRowsDirectory!==request.folder
-                        || shelfBody.selectedEntry!==request.row) {
+                if (proof?.path!==request.row.path || proof.format!==MediaFormats.formatFor(request.row.name) || !root.menuOpen || !root.mediaRow(request.row) || !here.visible || root.topMediaPacket
+                        || request.output!==root.screen || request.folder!==ordinaryFiles.currentDir
+                        || ordinaryFiles.scanLoading || ordinaryFiles.scanError || ordinaryFiles.browseRowsDirectory!==request.folder
+                        || fileBody.selectedEntry!==request.row) {
                     root.topMediaFeedback="SELECTION CHANGED OR AUDIO UNAVAILABLE";
                     return;
                 }
@@ -401,11 +392,10 @@ PanelWindow {
                     return;
                 }
                 root.topMediaPacket=Object.freeze({kind:"tape",media:tape.object,label:tape.object.label});
-                root.filesView=false;
-                shelfBody.compactPane="explorer";
-                root.pendingTapeBrowse=shelfFiles.scanLoading ? proof.folder : "";
+                fileBody.compactPane="explorer";
                 root.mediaCassetteRoot=proof.folder;
-                shelfFiles.enterDirectory({isDir:true,path:proof.folder});
+                root.externalDirectoryPending=proof.folder;
+                root.acceptExternalDirectory();
                 root.topMediaFeedback="CASSETTE FOLDER OPEN / RIGHT-CLICK SLOT TO EJECT";
             }
         }
@@ -414,23 +404,23 @@ PanelWindow {
     property var pendingDvd: null
     property string dvdFeedback: ""
     function setOutDvd(row) {
-        const exact = row && shelfFiles.entries.find(candidate => candidate.path === row.path
+        const exact = row && ordinaryFiles.entries.find(candidate => candidate.path === row.path
             && candidate.id === row.id && candidate.sizeBytes === row.sizeBytes
             && candidate.modifiedEpoch === row.modifiedEpoch);
-        const dirId=shelfFiles.browseDirectoryIdentity;
-        if (!menuOpen || filesView || pendingDvd || !screen || !exact || row!==shelfBody.selectedEntry
-                || exact.kind !== "f" || !/\.mp4$/i.test(exact.name) || !shelfBody.canSetOutDvd
-                || shelfFiles.scanLoading || shelfFiles.scanError || shelfFiles.browseRowsDirectory!==shelfFiles.currentDir
+        const dirId=ordinaryFiles.browseDirectoryIdentity;
+        if (!menuOpen || !mediaRow(row) || pendingDvd || !screen || !exact || row!==fileBody.selectedEntry
+                || exact.kind !== "f" || !/\.mp4$/i.test(exact.name) || !fileBody.canSetOutDvd
+                || ordinaryFiles.scanLoading || ordinaryFiles.scanError || ordinaryFiles.browseRowsDirectory!==ordinaryFiles.currentDir
                 || !Array.isArray(exact.identity) || exact.identity.length!==2 || !exact.modifiedExact
                 || !Array.isArray(dirId) || dirId.length!==2) return false;
-        const ticket = Object.freeze({path:exact.path,folder:shelfFiles.currentDir,
+        const ticket = Object.freeze({path:exact.path,folder:ordinaryFiles.currentDir,
             bytes:exact.sizeBytes,modifiedExact:exact.modifiedExact,output:screen,
             identity:exact.identity.slice(), folderIdentity:dirId.slice(),
-            stillSelected:function() { return root.menuOpen && !root.filesView && root.pendingDvd===ticket
-                && root.screen===ticket.output && !shelfFiles.scanLoading && !shelfFiles.scanError
-                && shelfFiles.browseRowsDirectory===ticket.folder && shelfFiles.currentDir===ticket.folder
-                && shelfFiles.browseDirectoryIdentity.join(":")===ticket.folderIdentity.join(":")
-                && shelfBody.selectedEntry===exact; },
+            stillSelected:function() { return root.menuOpen && root.mediaRow(exact) && root.pendingDvd===ticket
+                && root.screen===ticket.output && !ordinaryFiles.scanLoading && !ordinaryFiles.scanError
+                && ordinaryFiles.browseRowsDirectory===ticket.folder && ordinaryFiles.currentDir===ticket.folder
+                && ordinaryFiles.browseDirectoryIdentity.join(":")===ticket.folderIdentity.join(":")
+                && fileBody.selectedEntry===exact; },
             edge:viewportWidth-margins.right-width+panel.x,
             top:viewportHeight-margins.bottom-height+panel.y,
             finish: function(ok, status) {
@@ -503,7 +493,7 @@ PanelWindow {
     implicitHeight: shelfGeometry.height + topGripReserve
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.keyboardFocus: editor || (menuOpen && filesView && fileBody?.filterEditing)
+    WlrLayershell.keyboardFocus: editor || (menuOpen && fileBody?.filterEditing)
         ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     mask: Region {
         x: panel.x
@@ -724,25 +714,42 @@ PanelWindow {
             parent: panel.managedBodyHost
             anchors.fill: parent
             visible: root.menuOpen && !!panel.managedBodyHost
-            readonly property Item activeView: root.filesView ? fileBody : shelfBody
+            readonly property Item activeView: fileBody
             readonly property real topDeckHeight: activeView.topDeckHeight
             readonly property real bottomDeckTop: activeView.bottomDeckTop
             readonly property real bottomInset: panel.managedBodyHost
                 ? Math.max(0, panel.height - panel.managedBodyTop - panel.managedBodyHost.height) : 12
 
             CredenzaExplorerLayout {
-                id: shelfBody
+                id: fileBody
+                objectName: "shelfOrdinaryFiles"
                 anchors.fill: parent
-                visible: !root.filesView
-                storageActive: root.menuOpen && !root.filesView
-                fileProvider: shelfFiles
-                gridMode:[1,2].includes(viewPreferences.mediaMode)
-                galleryMode:viewPreferences.mediaMode===2
-                onViewModeSelected:mode=>viewPreferences.choose("media",mode)
-                mediaCassetteRoot: root.mediaCassetteRoot
+                visible:true
+                filesView:true
+                unifiedBrowser:true
+                mediaCassetteRoot:root.mediaCassetteRoot
+                pinnedMediaListing:root.admittedMediaListing
+                gridMode:[1,2].includes(viewPreferences.activeUnifiedMode)
+                galleryMode:viewPreferences.activeUnifiedMode===2
+                onViewModeSelected:mode=>viewPreferences.choose("unified",mode)
+                fileProvider: ordinaryFiles
+                soulImagePicker:!!root.soulImagePick
+                soulImagePickerPurpose:root.soulImagePick?.purpose??"open"
+                onSoulImageChosen:row=>root.finishSoulImagePick(row)
+                onSoulImageCanceled:root.cancelSoulImagePick()
+                storageActive: root.menuOpen
                 fileOutletAvailable:root.fileOutletAvailable
                 fileOutletFeedback:root.fileOutletFeedback
                 onFileOutletRequested: row => root.setOutCredenzaFile(row)
+                cassetteAvailable: root.fileOutletAvailable
+                cassetteFeedback:root.cassetteIssueFeedback
+                onCassetteRequested: folder => root.setOutCredenzaCassette(folder)
+                editAction: root.editor?.action || ""
+                editOriginal: root.editor?.entry?.name || ""
+                editReady: root.editingReady
+                onEditRequested: (action, entry) => root.requestEdit(action, entry)
+                onEditSubmitted: name => root.submitEdit(name)
+                onEditCanceled: root.cancelEditor()
                 cdAvailable: !root.pendingCd && !root.pendingTape && !root.topMediaPacket && root.topPort.visible
                 cdFeedback: root.topMediaFeedback
                 onCdRequested: row => root.setOutCredenzaCd(row)
@@ -756,39 +763,6 @@ PanelWindow {
                 usbAvailable: root.opticalUsbAvailable && !!root.opticalUsbLink && !root.usbRequest
                 usbFeedback: root.usbFeedback
                 onUsbRequested: row => root.sendUsb(row)
-                onViewRequested: root.filesView = true
-                material: panel.shelfMaterial
-                screenColor: panel.fillColor
-                outerBottomInset: shelfViews.bottomInset
-            }
-            CredenzaExplorerLayout {
-                id: fileBody
-                objectName: "shelfOrdinaryFiles"
-                anchors.fill: parent
-                visible: root.filesView
-                filesView: true
-                gridMode:[1,2].includes(viewPreferences.fileMode)
-                galleryMode:viewPreferences.fileMode===2
-                onViewModeSelected:mode=>viewPreferences.choose("files",mode)
-                fileProvider: ordinaryFiles
-                soulImagePicker:!!root.soulImagePick
-                soulImagePickerPurpose:root.soulImagePick?.purpose??"open"
-                onSoulImageChosen:row=>root.finishSoulImagePick(row)
-                onSoulImageCanceled:root.cancelSoulImagePick()
-                storageActive: root.menuOpen && root.filesView
-                fileOutletAvailable:root.fileOutletAvailable
-                fileOutletFeedback:root.fileOutletFeedback
-                onFileOutletRequested: row => root.setOutCredenzaFile(row)
-                cassetteAvailable: root.fileOutletAvailable
-                cassetteFeedback:root.cassetteIssueFeedback
-                onCassetteRequested: folder => root.setOutCredenzaCassette(folder)
-                editAction: root.editor?.action || ""
-                editOriginal: root.editor?.entry?.name || ""
-                editReady: root.editingReady
-                onEditRequested: (action, entry) => root.requestEdit(action, entry)
-                onEditSubmitted: name => root.submitEdit(name)
-                onEditCanceled: root.cancelEditor()
-                onViewRequested: root.filesView = false
                 material: panel.shelfMaterial
                 screenColor: panel.fillColor
                 outerBottomInset: shelfViews.bottomInset

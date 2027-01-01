@@ -31,7 +31,10 @@ Flow {
                 anchors.centerIn: parent
                 width: Math.max(0, Math.min(parent.width - 4, parent.height - 4, 30))
                 height: width
-                sourceComponent: ApolloConsoleArtwork {}
+                sourceComponent: ApolloConsoleArtwork {
+                    buttonFaceInk: filter.pressed || filter.hovered || filter.selected || filter.cursorPrimaryNotActivated
+                        ? filter.foregroundColor : "transparent"
+                }
             }
             labelPixelSize: 24
             contentPadding: 0

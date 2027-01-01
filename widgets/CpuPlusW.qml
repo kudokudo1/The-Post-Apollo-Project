@@ -1609,7 +1609,8 @@ PanelWindow {
                                 height: width
                                 active: modelData.kind === "system"
                                 sourceComponent: ApolloConsoleArtwork {
-                                    consoleOwnerOpen: modeButton.isSelected && cpuPlusWindow.menuOpen
+                                    buttonFaceInk: cpuPlusWindow.menuOpen && (modeButton.isSelected || modeButton.isHovered || modeButton.isPressed)
+                                        ? modeButton.primaryColor : "transparent"
                                 }
                             }
                             GohuText {

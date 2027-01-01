@@ -48,7 +48,7 @@ ShellRoot {
           const system=h.find(w.contentItem,"cpuPlusSystemModeButton"),art=h.find(system,"apolloConsoleArtwork");
           if(!art||!art.artworkReady)return;
           const prior=w.selectedModeIndex;
-          if(!h.check(h.click(system)&&w.selectedModeIndex===3&&art.consoleOwnerOpen&&String(art.source).endsWith("/assets/icons/apollo-console-open.svg"),"real CPU SYSTEM mode selects canonical open artwork"))return;
+          if(!h.check(h.click(system)&&w.selectedModeIndex===3&&art.artworkState==="open"&&String(art.source).endsWith("/assets/icons/apollo-console-open.svg"),"real CPU SYSTEM mode selects canonical open artwork"))return;
           w.selectMode(prior);
        }
        h.frozenX=p.left;h.capture(row,"top-family-dock-"+h.index,2);return;}

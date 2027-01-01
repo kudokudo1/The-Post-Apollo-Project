@@ -1,13 +1,20 @@
 import QtQuick
 
 // Exact user-approved hollow V11A, shared by genuine Apollo Console surfaces.
-// Preserve exact open-vector geometry and all accent/depth colors. Only the
-// actual opened Console owner requests the magenta principal contour variant.
+// One hollow vector master, state assets change only pigment. The dock
+// owner opens magenta; ordinary controls provide their existing resolved ink.
 Image {
     objectName: "apolloConsoleArtwork"
     property bool consoleOwnerOpen: false
-    source: Qt.resolvedUrl(consoleOwnerOpen ? "../assets/icons/apollo-console-open.svg"
-                                              : "../assets/icons/apollo-console.svg")
+    // Transparent means idle and preserves the original multicolor art.
+    property color buttonFaceInk: "transparent"
+    readonly property string artworkState: Qt.colorEqual(buttonFaceInk, Colors.black) ? "pressed"
+        : Qt.colorEqual(buttonFaceInk, Colors.orange) ? "hover"
+        : consoleOwnerOpen || Qt.colorEqual(buttonFaceInk, Colors.magenta) ? "open" : "idle"
+    source: Qt.resolvedUrl(artworkState === "pressed" ? "../assets/icons/apollo-console-pressed.svg"
+        : artworkState === "hover" ? "../assets/icons/apollo-console-hover.svg"
+        : artworkState === "open" ? "../assets/icons/apollo-console-open.svg"
+        : "../assets/icons/apollo-console.svg")
     fillMode: Image.PreserveAspectFit
     asynchronous: false
     smooth: true

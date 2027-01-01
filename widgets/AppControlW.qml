@@ -12628,7 +12628,8 @@ AppControlPanel {
                     ApolloConsoleArtwork {
                         id: systemModeSymbol
                         anchors.fill: parent
-                        consoleOwnerOpen: systemModeButton.isSelected && appControlWindow.menuOpen
+                        buttonFaceInk: appControlWindow.menuOpen && (systemModeButton.isSelected || systemModeButton.isHovered || systemModeButton.isPressed)
+                            ? systemModeButton.primaryColor : "transparent"
                     }
                 }
 
@@ -15141,7 +15142,11 @@ AppControlPanel {
                                     width: Math.max(0, Math.min(parent.width - 4, parent.height - 4, 26))
                                     height: width
                                     active: favoriteFilterButton.modelData === appControlWindow.systemModeIndex
-                                    sourceComponent: ApolloConsoleArtwork {}
+                                    sourceComponent: ApolloConsoleArtwork {
+                                        buttonFaceInk: favoriteFilterButton.isPressed ? Colors.black
+                                            : favoriteFilterButton.isSelected || favoriteFilterButton.isHovered
+                                                ? favoriteFilterButton.stateColor : "transparent"
+                                    }
                                 }
                                 SafeDropShadow {
                                     anchors.fill: favoriteFilterSystemArtwork.active ? favoriteFilterSystemArtwork : favoriteFilterIcon

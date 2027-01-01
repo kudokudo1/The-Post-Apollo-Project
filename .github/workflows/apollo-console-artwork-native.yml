@@ -4,6 +4,8 @@ on:
     paths:
       - 'assets/icons/apollo-console.svg'
       - 'assets/icons/apollo-console-open.svg'
+      - 'assets/icons/apollo-console-hover.svg'
+      - 'assets/icons/apollo-console-pressed.svg'
       - 'components/ApolloConsoleArtwork.qml'
       - 'components/qmldir'
       - 'components/DockButton.qml'

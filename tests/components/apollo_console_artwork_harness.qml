@@ -13,6 +13,19 @@ Window {
     Modules.Cpu { id: dock; objectName: "actualConsoleDock"; x: 24; y: 24; cpuPlusWindow: owner; width: implicitWidth; height: implicitHeight }
     Cpu.CpuPlusFavoritesHubPane { id: favorites; objectName: "actualFavoritesPane"; x: 110; y: 24; width: 388; height: 470; area: "selector" }
     Cpu.CpuPlusSystemTargetStrip { objectName: "actualSystemTargets"; x: 24; y: 110; width: 76; choices: ResourceRecipe.categories(); onTargetRequested: key => selectedKey=key }
+    ModeButton {
+        id: systemMode; objectName: "systemModePaintSpecimen"
+        x: 24; y: 395; width: 72; height: 50
+        customArtwork: true
+        customPrimaryGlowSource: modeMark
+        onTriggered: selected = !selected
+        ApolloConsoleArtwork {
+            id: modeMark
+            anchors.centerIn: parent; width: 28; height: width
+            buttonFaceInk: systemMode.pressed || systemMode.hovered || systemMode.selected
+                ? systemMode.primaryColor : "transparent"
+        }
+    }
     Row { x: 24; y: 510; spacing: 12
         Repeater {
             model: [16,20,24,32,48]

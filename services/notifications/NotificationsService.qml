@@ -57,6 +57,8 @@ Singleton {
     property int normalTimeoutMs: 5000
     property int extendedTimeoutMs: 10000
     property int startupPopupSeconds: 60
+    readonly property int startupPopupMinimumSeconds: StartupPolicy.minimumSeconds()
+    readonly property int startupPopupMaximumSeconds: StartupPolicy.maximumSeconds()
     // Existing daily producers remain enabled for old/absent settings.
     // Explicit user edits persist with the notification policy owner.
     property bool weatherReportAuto:true

@@ -2,7 +2,9 @@
 // Fixed internal source and generation; data never contains actions or routes.
 function validGeneration(v){return typeof v==="string"&&/^[0-9a-f]{32}$/.test(v);}
 function int(v,min,max){return Number.isSafeInteger(v)&&v>=min&&v<=max;}
-function timeout(value){return int(value,5,300)?value:60;}
+function minimumSeconds(){return 5;}
+function maximumSeconds(){return 1000;}
+function timeout(value){return int(value,minimumSeconds(),maximumSeconds())?value:60;}
 function isStartup(event){const c=event?.context??{};return event?.sourceId==="apollo-startup"&&c.origin==="apollo"&&c.domain==="system"&&c.eventType==="startup-report"&&validGeneration(c.generation)&&event.id==="apollo-startup-"+c.generation;}
 function payload(r){
     if(!r||r.version!==1||!validGeneration(r.generation)||!int(r.completedAt,1,Number.MAX_SAFE_INTEGER)||!int(r.elapsedMs,0,86400000)||!["ready","failed","incomplete"].includes(r.outcome)||typeof r.popupSuppressed!=="boolean"||typeof r.status!=="string"||!/^[A-Za-z0-9 +/()_-]{1,160}$/.test(r.status)||!Array.isArray(r.rows)||r.rows.length!==4)return null;

@@ -75,7 +75,7 @@ class ReceiptTests(unittest.TestCase):
         self.assertIn("service.pushRich(item)",producer)
         self.assertIn("service.dismissPopup(item.id)",producer)
         self.assertIn("service.historyReady&&service.policyReady",producer)
-        self.assertIn("setStartupPopupSeconds(modelData)",(ROOT/"widgets/notifications/NotificationsHubW.qml").read_text())
+        self.assertIn("setStartupPopupSeconds(value)",(ROOT/"widgets/notifications/NotificationsHubW.qml").read_text())
         wrapper=(ROOT/"scripts/startup_overlay.py").read_text()
         self.assertIn("env=launch_env",wrapper)
         self.assertIn("measurement continues",wrapper)

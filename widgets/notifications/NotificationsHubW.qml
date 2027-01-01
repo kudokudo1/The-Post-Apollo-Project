@@ -2746,15 +2746,75 @@ PanelWindow {
                         Row {
                             anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                             anchors.margins: 4; height: 23; spacing: 4
-                            Repeater {
-                                model: [15,30,60,120,300]
-                                MiniButton {
-                                    required property int modelData
-                                    objectName: "startupPopupSeconds_" + modelData
-                                    width: Math.max(1,(parent.width-16)/5); height: parent.height
-                                    label: modelData + "S"; active: NotificationsService.startupPopupSeconds===modelData
-                                    enabled: NotificationsService.policyReady&&!["parse-error","load-error"].includes(NotificationsService.policyStatus)
-                                    onTriggered: NotificationsService.setStartupPopupSeconds(modelData)
+                            readonly property bool editable: NotificationsService.policyReady
+                                && !["parse-error","load-error"].includes(NotificationsService.policyStatus)
+                            Item {
+                                width: Math.max(0,parent.width - 68 - parent.spacing)
+                                height: parent.height
+                                ControlBayFader {
+                                    objectName: "startupPopupSecondsFader"
+                                    minimumValue: NotificationsService.startupPopupMinimumSeconds
+                                    maximumValue: NotificationsService.startupPopupMaximumSeconds
+                                    valueStep: 1
+                                    currentValue: NotificationsService.startupPopupSeconds
+                                    enabledSlider: parent.parent.editable
+                                    enabled: enabledSlider
+                                    Accessible.name: "Apollo reload popup duration in seconds"
+                                    onValueRequested: value => {
+                                        startupSecondsInput.editPending = false;
+                                        NotificationsService.setStartupPopupSeconds(value);
+                                        startupSecondsInput.text = String(NotificationsService.startupPopupSeconds);
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                width: 68; height: parent.height
+                                color: "#101014"
+                                border.color: startupSecondsInput.activeFocus ? Colors.magenta : Colors.orange
+                                border.width: 1
+                                TextInput {
+                                    id: startupSecondsInput
+                                    objectName: "startupPopupSecondsInput"
+                                    anchors.left: parent.left; anchors.right: secondsSuffix.left
+                                    anchors.top: parent.top; anchors.bottom: parent.bottom
+                                    anchors.margins: 3
+                                    color: Colors.white
+                                    font.pixelSize: 12
+                                    horizontalAlignment: TextInput.AlignHCenter
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    selectByMouse: true
+                                    enabled: parent.parent.editable
+                                    inputMethodHints: Qt.ImhDigitsOnly
+                                    maximumLength: 9
+                                    text: String(NotificationsService.startupPopupSeconds)
+                                    Accessible.name: "Apollo reload popup seconds"
+                                    property bool editPending: false
+                                    onTextEdited: editPending = true
+                                    function commit() {
+                                        if (!editPending) return;
+                                        editPending = false;
+                                        const raw = text.trim();
+                                        if (/^[0-9]+$/.test(raw)) {
+                                            const value = Math.max(NotificationsService.startupPopupMinimumSeconds,
+                                                Math.min(NotificationsService.startupPopupMaximumSeconds, Number(raw)));
+                                            NotificationsService.setStartupPopupSeconds(value);
+                                        }
+                                        text = String(NotificationsService.startupPopupSeconds);
+                                    }
+                                    onEditingFinished: commit()
+                                    Connections {
+                                        target: NotificationsService
+                                        function onStartupPopupSecondsChanged() {
+                                            if (!startupSecondsInput.editPending)
+                                                startupSecondsInput.text = String(NotificationsService.startupPopupSeconds);
+                                        }
+                                    }
+                                }
+                                GohuText {
+                                    id: secondsSuffix
+                                    anchors.right: parent.right; anchors.rightMargin: 4
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "S"; color: Colors.white; font.pixelSize: 10
                                 }
                             }
                         }

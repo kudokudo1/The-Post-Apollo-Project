@@ -13,6 +13,7 @@ on:
       - 'tests/cpuplus/test_system_monitor_pinned.cjs'
       - 'tests/cpuplus/test_system_monitor_pinned_native.py'
       - 'tests/cpuplus/fixtures/SystemMonitorPinnedNative.qml'
+      - 'tests/cpuplus/*system_contributor_churn*'
       - '.github/workflows/cpuplus-system-monitor-pinned.yml'
   workflow_dispatch:
 concurrency:
@@ -51,3 +52,20 @@ jobs:
         env:
           POST_APOLLO_HARDWARE_NAMEPLATES: CI_DISPOSABLE_ONLY
         run: python3 -B tests/cpuplus/test_system_hardware_nameplates_native.py
+  churn-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libegl1 libopengl0 libgl1 libxkbcommon0 libdbus-1-3
+          python -m pip install PySide6==6.10.1
+      - name: Actual finite contributor view, stable row and pointer witness
+        run: python -B tests/cpuplus/test_system_contributor_churn_qt.py
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software

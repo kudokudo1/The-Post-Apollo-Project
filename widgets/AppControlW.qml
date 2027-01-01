@@ -20715,6 +20715,7 @@ AppControlPanel {
 
             SystemMonitorView {
                 id: systemMonitorBody
+                legacyViewportHeight: detailFlickable.height
                 controller: appControlWindow
                 psuTelemetry: appControlWindow.systemTelemetry
                 psuActive: appControlWindow.menuOpen

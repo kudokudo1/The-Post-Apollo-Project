@@ -31,6 +31,7 @@ Flickable{
     SoulColorProofSession {
         id:colorProof
         boardId:view.doc.selectedId??""
+        document:view.doc
         supported:view.GraphicsInfo.api!==GraphicsInfo.Software&&!!view.doc.selectedBoard&&!view.doc.printMark(view.doc.selectedBoard)
     }
     // Private native brush coverage is captured from the exact stabilized mark.

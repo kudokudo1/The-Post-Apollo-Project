@@ -10,7 +10,6 @@ import io
 import json
 import sys
 from pathlib import Path
-from PIL import Image, ImageCms
 
 SIZE = 65
 COLUMNS = 9
@@ -39,6 +38,7 @@ def load_icc(uri):
     return read_picture(path)
 
 def checked_profile(raw):
+    from PIL import ImageCms
     require(type(raw) is bytes and 128 <= len(raw) <= MAX_PROFILE
             and int.from_bytes(raw[:4], "big") == len(raw)
             and raw[16:20] in (b"RGB ", b"CMYK") and raw[36:40] == b"acsp",
@@ -48,7 +48,8 @@ def checked_profile(raw):
     return p
 
 def transform(raw, intent):
-    require(intent in INTENTS, "INVALID RENDERING INTENT")
+    from PIL import ImageCms
+    require(type(intent) is str and intent in INTENTS, "INVALID RENDERING INTENT")
     p = checked_profile(raw)
     # LCMS's first intent governs entry into the simulated output device.
     # Its second governs return to the actual display profile. Relative
@@ -64,6 +65,7 @@ def transform(raw, intent):
     return t, name or "ICC PROFILE", p.profile.xcolor_space.strip()
 
 def atlas(raw, intent):
+    from PIL import Image, ImageCms
     t, name, space = transform(raw, intent)
     levels = [round(255*i/(SIZE-1)) for i in range(SIZE)]
     width, height = SIZE*COLUMNS, SIZE*ROWS
@@ -82,12 +84,15 @@ def atlas(raw, intent):
 
 def main():
     try:
+        from PIL import ImageCms
         request = json.loads(sys.stdin.readline(32768))
         require(type(request) is dict and set(request) in ({"uri","intent"},{"uri","intent","expectedDigest"}), "INVALID PROOF REQUEST")
         raw = load_icc(request["uri"])
         if "expectedDigest" in request:
             require(request["expectedDigest"] == hashlib.sha256(raw).hexdigest(), "ICC CHANGED // RESELECT PROFILE")
         result = atlas(raw,request["intent"])
+    except ImportError:
+        result = {"ok":False,"reason":"LITTLECMS PROOF ENGINE UNAVAILABLE"}
     except (ValueError, OSError, ImageCms.PyCMSError, AttributeError, TypeError) as error:
         reason = "ICC CHANGED // RESELECT PROFILE" if str(error)=="ICC CHANGED // RESELECT PROFILE" else "PROFILE CANNOT BE SOFT-PROOFED // RGB OR CMYK ICC REQUIRED"
         result = {"ok":False,"reason":reason}

@@ -261,6 +261,13 @@ Window {{
             bright=shade_mean(rw*3//4,2,rw-2,max(3,int(aperture.y()*sy*.55)))
             dark=shade_mean(2,rh-max(5,int(rh*.09)),rw//4,rh-3)
             assert bright-dark>12,(rw,rh,bright,dark)
+            # Broad strip lighting rises toward the lower-right, as measured
+            # on the physical film reference, not a darkening lower gradient.
+            if y1-y0>=8:
+                quarter=max(2,(y1-y0)//4)
+                upper_right=shade_mean(rw*3//4,y0,rw-3,y0+quarter)
+                lower_right=shade_mean(rw*3//4,y1-quarter,rw-3,y1)
+                assert lower_right>upper_right+2,(rw,rh,upper_right,lower_right)
             assert seam.property("color").alphaF()<.5  # the crease lights existing tooth, not opaque paint
             # Native larger print: outer half of both long edges is pressed
             # smooth, inner half retains some relief. Vertical local pixel

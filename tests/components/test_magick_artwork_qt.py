@@ -35,6 +35,9 @@ Window {
     property int pane:1
     property bool routeVisible:false
     property bool dynamicActive:false
+    property string testWandState:"idle"
+    property string testGlowState:"idle"
+    MagickArtwork{objectName:"wandStateSample";x:485;y:24;width:128;height:128;animationEnabled:false;wandState:w.testWandState;wandGlowState:w.testGlowState}
     Loader {
         active:w.dynamicActive;x:300;y:24;width:32;height:32
         sourceComponent:MagickArtwork{}
@@ -46,7 +49,7 @@ Window {
         objectName:"actualModeButton";x:24;y:100;width:136;height:40
         magickArtwork:true;horizontalContent:true;textOnly:true;labelText:"MAGICK"
         magickArtworkAnimationAllowed:false
-        selected:w.route==="mode";onTriggered:w.route="mode"
+        selected:w.route==="mode";onTriggered:w.route=w.route==="mode"?"":"mode"
     }
     QtObject {
         id:fakeNav;property string currentPath:"home/overview"
@@ -140,11 +143,48 @@ w.setProperty("dynamicActive",True);QTest.qWait(100)
 assert w.property("count")==1 and w.property("running")
 w.setProperty("dynamicActive",False);QTest.qWait(80)
 assert w.property("count")==0 and not w.property("running")
+# Exact structural recolour from the actual static renderer, without
+# touching the cream/orange sweep, passive star roles or source alpha.
+def sample_pixels():
+    QTest.qWait(70)
+    image=w.grabWindow()
+    return [image.pixelColor(485+x,24+y).name().upper() for y in range(128) for x in range(128)]
+idle=sample_pixels()
+assert idle.count("#E0E8EB")>100
+for state,ink in (("hover","#ED981A"),("active","#C74EC7"),("press","#1B0623")):
+    w.setProperty("testWandState",state)
+    pixels=sample_pixels()
+    assert pixels.count("#E0E8EB")<5 and pixels.count(ink)>=idle.count("#E0E8EB")-5,(state,pixels.count(ink))
+    # The cream pigment never belongs to the white structural ink.
+    assert pixels.count("#FFF4DC")==idle.count("#FFF4DC"),state
+w.setProperty("testWandState","idle");assert sample_pixels()==idle
+w.setProperty("testWandState","active");plain=sample_pixels()
+w.setProperty("testGlowState","active");glowing=sample_pixels()
+if os.environ.get("QT_QUICK_BACKEND")=="rhi":assert glowing!=plain,"RHI structural HASH must produce actual pixels"
+mask=find(get("wandStateSample"),"magickWandGlowInk")
+assert mask and mask.property("source").toString().endswith("wand-glow-active.svg")
+w.setProperty("testGlowState","idle");QTest.qWait(80)
+assert not find(get("wandStateSample"),"magickWandGlowInk")
+w.setProperty("testWandState","idle")
 # The real component, not a second hit target, keeps mode activation.
 def click(item):
     p=item.mapToScene(QPointF(item.width()/2,item.height()/2)).toPoint()
     QTest.mouseClick(w,Qt.LeftButton,Qt.NoModifier,p);QTest.qWait(80)
-click(get("actualModeButton"));assert w.property("route")=="mode"
+mode=get("actualModeButton");modeArt=find(mode,"magickArtwork")
+pt=mode.mapToScene(QPointF(mode.width()/2,mode.height()/2)).toPoint()
+QTest.mouseMove(w,pt);QTest.qWait(70)
+assert modeArt.property("wandState")=="hover" and modeArt.property("wandGlowState")=="hover"
+QTest.mousePress(w,Qt.LeftButton,Qt.NoModifier,pt);QTest.qWait(50)
+assert modeArt.property("wandState")=="press"
+QTest.mouseRelease(w,Qt.LeftButton,Qt.NoModifier,pt);QTest.qWait(80)
+assert w.property("route")=="mode" and modeArt.property("wandState")=="active" and modeArt.property("wandGlowState")=="active"
+QTest.mouseMove(w,QPointF(5,5).toPoint());QTest.qWait(500)
+assert not mode.property("hovered") and modeArt.property("wandState")=="active"
+QTest.mouseMove(w,pt);QTest.qWait(70)
+QTest.mousePress(w,Qt.LeftButton,Qt.NoModifier,pt);QTest.qWait(50)
+QTest.mouseRelease(w,Qt.LeftButton,Qt.NoModifier,pt);QTest.qWait(80)
+QTest.mouseMove(w,QPointF(6,450).toPoint());QTest.qWait(100)
+assert w.property("route")=="" and modeArt.property("wandState")=="idle"
 w.setHeight(560);w.setProperty("routeVisible",True);QTest.qWait(100)
 def actual_magick_button(rail):
     for item in rail.childItems():

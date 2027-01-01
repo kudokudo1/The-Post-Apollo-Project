@@ -321,7 +321,11 @@ Rectangle {
                     // No hidden artwork component dependency for the
                     // thousands of unrelated ordinary mode buttons.
                     source:active?Qt.resolvedUrl("MagickArtwork.qml"):""
-                    onLoaded:item.animationEnabled=Qt.binding(()=>modeButton.magickArtworkAnimationAllowed)
+                    onLoaded:{
+                        item.animationEnabled=Qt.binding(()=>modeButton.magickArtworkAnimationAllowed)
+                        item.wandState=Qt.binding(()=>modeButton.pressed?"press":modeButton.heldHoverPaint?"hover":modeButton.selected?"active":modeButton.hovered?"hover":"idle")
+                        item.wandGlowState=Qt.binding(()=>modeButton.heldHoverPaint?"hover":modeButton.selected?"active":modeButton.hovered?"hover":"idle")
+                    }
                 }
                 QuietText {
                     id: defaultLabel

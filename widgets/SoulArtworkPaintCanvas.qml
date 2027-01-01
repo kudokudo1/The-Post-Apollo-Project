@@ -10,6 +10,7 @@ import "SoulPressureStroke.js" as Pressure
 import "SoulLogicalStrokePolicy.js" as Logical
 import "SoulRasterEraserPolicy.js" as RasterEraser
 import "SoulLayerStylePolicy.js" as Style
+import "SoulFillLayerPolicy.js" as FillPaint
 import "SoulLayerOutlinePolicy.js" as Outline
 
 // The same native artwork renderer owns both artwork and grayscale mask strokes.
@@ -242,6 +243,7 @@ Canvas{
         for(const q of runs){const x=Math.round(q.x*scale-panX),y=Math.round(q.y*scale-panY),xx=Math.round((q.x+q.w)*scale-panX),yy=Math.round((q.y+1)*scale-panY);if(xx<=x||yy<=y||xx<=0||x>=width||yy<=0||y>=height)continue;ctx.fillRect(x,y,xx-x,yy-y);}
     }
     function paintMark(ctx,m){
+        if(m?.kind==="fill-layer"){if(!FillPaint.paint(ctx,m.recipe,0,0,styleBoardWidth,styleBoardHeight,scale,panX,panY,width,height))styleFailure="INVALID FILL PAINT";return;}
         if(m?.kind==="raster-cut"){rasterCut(ctx,m);return;}
         if(m?.kind==="raster-keep"){rasterKeep(ctx,m);return;}
         if(m?.kind==="raster-patch"){rasterPatch(ctx,m);return;}

@@ -20,6 +20,7 @@ Controls.Popup{
     property bool coverage:false
     property bool halftone:false
     property bool adjustment:false
+    readonly property bool fillRecipeAvailable:!folderMode&&owner?.isFillLayer(selected)===true
     readonly property bool rulerFrame:owner?.isRulerFrame(selected)??false
     readonly property bool fillAvailable:!folderMode&&owner?.layerFillSupported(selected)===true&&!owner.printMark(owner.selectedBoard)
     property bool positionLocked:false
@@ -44,6 +45,7 @@ Controls.Popup{
         folderMode=false;targetBoard=board.id;targetLayer=layer.id;expected=owner.layerPropertiesRecord(layer);
         layerKind=owner.layerType(layer);coverage=owner.coverageLayer(layer);halftone=layer.storageType==="halftone";adjustment=owner.adjustmentLayer(layer);
         tags=owner.tagList(board);positionLocked=layer.positionLocked===true;draftLayer=layer.draftLayer===true;maskExists=!!layer.mask;maskEnabled=!!layer.mask?.enabled;
+        if(owner.isFillLayer(layer))recipeFields.load(layer.content[0].recipe);
         nameField.text=layer.name;opacityField.text=String(layer.opacity);fillField.text=String(layer.fill??100);
         blend.currentIndex=Math.max(0,Blend.modes.findIndex(m=>m.id===(layer.blendMode??"normal")));
         tag.currentIndex=Math.max(0,tags.findIndex(t=>t.id===(layer.tagId??"none")));
@@ -66,6 +68,7 @@ Controls.Popup{
         if(folderMode){if(!nameField.text.trim()||!opacityField.valid||!owner.setFolderProperties(targetBoard,targetLayer,expected,{name:nameField.text,opacity:Number(opacityField.text)})){notice=owner.notice||"CHECK PROPERTY VALUES";return false;}close();return true;}
         const input={name:nameField.text,opacity:Number(opacityField.text),blendMode:adjustment?"normal":Blend.modes[blend.currentIndex]?.id,tagId:tags[tag.currentIndex]?.id,draftLayer:draftLayer};
         if(!nameField.text.trim()||!opacityField.valid||fillAvailable&&!fillField.valid||coverage&&!tintField.valid||halftone&&![spacingField,sizeField,angleField,originXField,originYField].every(v=>v.valid)||adjustment&&![brightnessField,contrastField,hueField,saturationField].every(v=>v.valid)){notice="CHECK PROPERTY VALUES";return false;}
+        if(fillRecipeAvailable){if(!recipeFields.valid){notice="CHECK FILL RECIPE VALUES";return false;}input.fillRecipe=recipeFields.value;}
         if(positionLockAvailable)input.positionLocked=positionLocked;
         if(fillAvailable)input.fill=Number(fillField.text);
         if(coverage)input.coverageTint=tintField.text;
@@ -115,6 +118,7 @@ Controls.Popup{
                         GohuText{width:Math.min(90,parent.width*.4);height:parent.height;text:"Tag";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
                         SoulCanvasCombo{id:tag;objectName:"soulLayerPropertyTag";width:parent.width-parent.children[0].width;height:24;model:panel.tags;textRole:"name";squareSwatches:true;starGroups:panel.tags.map(t=>[t.hex]);enabled:panel.editable}
                     }
+                    SoulFillRecipeFields{id:recipeFields;visible:panel.fillRecipeAvailable;width:parent.width;editable:panel.editable}
                     FormButton{objectName:"soulLayerPropertyPositionLock";visible:panel.positionLockAvailable;width:parent.width;height:24;textOnly:true;bordered:true;labelText:"Lock Position · "+(panel.positionLocked?"ON":"OFF");selected:panel.positionLocked;enabled:panel.editable;onTriggered:panel.positionLocked=!panel.positionLocked}
                     FormButton{objectName:"soulLayerPropertyDraft";visible:!panel.folderMode&&!panel.rulerFrame;width:parent.width;height:24;textOnly:true;bordered:true;labelText:"Draft Layer · "+(panel.draftLayer?"ON":"OFF");selected:panel.draftLayer;enabled:panel.editable;onTriggered:panel.draftLayer=!panel.draftLayer}
                     GohuText{width:parent.width;height:24;visible:!panel.folderMode&&!panel.rulerFrame;text:"Draft remains visible here; excluded from artwork exports.";color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap}

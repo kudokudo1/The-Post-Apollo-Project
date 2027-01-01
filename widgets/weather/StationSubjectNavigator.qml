@@ -446,6 +446,10 @@ Rectangle {
                 height: 30
                 textOnly: true
                 labelFontSize: 10
+                settingsArtwork: modelData.path === "tools/settings"
+                horizontalContent: settingsArtwork
+                settingsArtworkSize: Math.max(1,Math.min(18,height-4))
+                labelText: modelData.path === "tools/settings" ? modelData.label : "MODE"
                 selected: modelData.path === browser.currentPath
                 onTriggered: browser.chooseRoute(modelData.path)
             }
@@ -514,6 +518,8 @@ Rectangle {
                     height: 39
                     horizontalContent: true
                     bordered: false
+                    settingsArtwork: modelData.path === "tools/settings"
+                    settingsArtworkSize: Math.max(1,Math.min(24,height-4))
                     iconText: modelData.group ? "▸" : "·"
                     labelText: modelData.label
                     labelFontSize: 13
@@ -601,6 +607,9 @@ Rectangle {
                     width: Math.max(100, modelData.label.length * 9 + 14)
                     labelFontSize: 11
                     textOnly: true
+                    settingsArtwork: modelData.path === "tools/settings"
+                    horizontalContent: settingsArtwork
+                    settingsArtworkSize: Math.max(1,Math.min(18,height-4))
                     onTriggered: browser.chooseRoute(modelData.path)
                 }
             }

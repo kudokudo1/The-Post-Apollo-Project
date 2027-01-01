@@ -63,6 +63,15 @@ with tempfile.TemporaryDirectory() as d:
     grid=find("soulView_grid")
     grid.forceActiveFocus();QTest.keyClick(window,Qt.Key_Return);QTest.qWait(80)
     assert view.property("displayGrid") and view.property("pixelGrid")
+    settings=find("soulView_gridSettings")
+    settings.forceActiveFocus();QTest.qWait(80)
+    def descend(item):
+        yield item
+        for child in item.childItems():yield from descend(child)
+    art=next(item for item in descend(settings) if item.objectName()=="settingsBoardArtwork")
+    assert art.isVisible() and art.property("source").toString().endswith("/assets/icons/settings-board.svg")
+    click(settings);assert panel.property("gridSettings")
+    click(settings);assert not panel.property("gridSettings")
     grid.forceActiveFocus();QTest.keyClick(window,Qt.Key_Escape);QTest.qWait(80)
     assert not work.property("viewOpen")
     # Pixel grid uses exact 1px pitch at high zoom, then integer-major

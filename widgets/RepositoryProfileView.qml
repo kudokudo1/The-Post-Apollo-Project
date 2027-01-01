@@ -145,6 +145,7 @@ Item {
         property bool selectedAction: false
         property bool primaryBlue: false
         property bool dangerAccent: false
+        property bool settingsArtwork: false
 
         readonly property bool keyboardSelected:
             root.keyboardHost
@@ -197,8 +198,17 @@ Item {
             ? Colors.orange
             : Colors.cyan
 
+        Loader {
+            active: button.settingsArtwork
+            visible: active
+            x: 3
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(18,button.height-4);height:width
+            sourceComponent: SettingsArtwork {}
+        }
         GohuText {
             anchors.centerIn: parent
+            anchors.horizontalCenterOffset: button.settingsArtwork ? 9 : 0
             text: button.label
             font.pixelSize: 8
             color:
@@ -1732,6 +1742,7 @@ Item {
                             height: 26
                             anchors.verticalCenter: parent.verticalCenter
                             label: "SETTINGS"
+                            settingsArtwork: true
                             onTriggered:
                                 Qt.openUrlExternally(
                                     "https://github.com/settings/emails"

@@ -366,6 +366,8 @@ Rectangle {
                     bordered: false
                     textOnly: true
                     labelFontSize: 10
+                    settingsArtwork: modelData.key === "settings"
+                    settingsArtworkSize: Math.max(1, Math.min(18,width-4,height-labelFontSize-6))
                     labelText: modelData.label
                     selected: Workspace.selectedGroup(surface.currentPath)
                               === modelData.key

@@ -54,10 +54,18 @@ SoulSettingsModeButton {
         checkedColor:row.checkedColor
         edgePadding:.6
     }
+    Loader {
+        active: row.settingsArtwork && !row.checkboxIndicator
+        visible: active
+        x: row.contentInset
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.max(1,Math.min(18,row.height-4));height:width
+        sourceComponent: SettingsArtwork {}
+    }
     SoulMenuHashText{
         id:labelFace
         objectName:row.labelObjectName
-        x:row.contentInset+(row.checkboxIndicator?row.indicatorSize+4:0)
+        x:row.contentInset+(row.checkboxIndicator?row.indicatorSize+4:row.settingsArtwork?Math.max(1,Math.min(18,row.height-4))+4:0)
         width:Math.max(0,(row.trailingReservation>0?parent.width-row.trailingReservation-row.contentInset:hintFace.x-4)-x)
         height:row.wrapLabel?row.measuredLabelHeight:implicitHeight
         y:row.alignLabelTop?0:Math.max(0,(parent.height-height)/2)

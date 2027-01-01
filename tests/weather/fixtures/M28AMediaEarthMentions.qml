@@ -111,6 +111,17 @@ ShellRoot {
                        +" path="+navigator.currentPath
                        +" map="+!!root.map());
             if(root.phase==="boot") {
+                root.activate=true;
+                navigator.chooseRoute("tools/overview");
+                root.phase="settingsReady";
+            } else if(root.phase==="settingsReady") {
+                const button=root.find(navigator,item=>item.visible&&item.settingsArtwork===true&&item.labelText==="SETTINGS");
+                const art=root.find(button,item=>item.objectName==="settingsBoardArtwork");
+                if(!art||art.status!==Image.Ready)return;
+                if(root.announce(button,"SETTINGS"))root.phase="settingsClicked";
+            } else if(root.phase==="settingsClicked") {
+                if(navigator.currentPath!=="tools/settings/location")return;
+                console.log("M28A_PASS // APPROVED SETTINGS BOARD OPENS EXACT LOCATION SETTINGS");
                 if(!navigator.showNewsMentionsOnEarth(root.packet)){
                     root.fail("MEDIA_LOCATION_NOT_ACCEPTED");return;
                 }

@@ -21764,11 +21764,19 @@ AppControlPanel {
 
                             spacing: 8
 
+                            Loader {
+                                active: desktopActionButton.modelData._appControlBuiltin === "settings"
+                                visible: active
+                                width: 18; height: 18
+                                anchors.verticalCenter: parent.verticalCenter
+                                sourceComponent: SettingsArtwork {}
+                            }
                             Image {
                                 width: 18
                                 height: 18
 
-                                source: appControlWindow.safeActionIconSource(modelData.icon)
+                                source: desktopActionButton.modelData._appControlBuiltin === "settings"
+                                        ? "" : appControlWindow.safeActionIconSource(modelData.icon)
 
                                 visible: source.toString().length > 0
 

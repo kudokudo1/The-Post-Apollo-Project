@@ -170,7 +170,7 @@ for needle, message in (
     ("id: externalActionRow", "native action row exists"),
     ("visible: notificationCard.popupActions.length > 0", "actions hidden when no valid native or live Clock callback exists"),
     ("model: notificationCard.popupActions", "actions are backed by live native or verified alarm model"),
-    ("anchors.bottom: externalActionRow.visible ? externalActionRow.top : undefined", "text stops above actions"),
+    ("anchors.bottom: externalActionRow.visible ? externalActionRow.top : popupReplyRow.visible ? popupReplyRow.top : undefined", "text stops above actions"),
     ("maximumLineCount: externalActionRow.visible ? 2 : 3", "message height adapts to action row"),
     ("NotificationsService.invokeExternalAction(", "native action click is connected"),
 ):

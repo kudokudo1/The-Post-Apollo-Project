@@ -216,7 +216,9 @@ print("External native/browser intake contracts: PASS")
 # A browser/native avatar may use a volatile image provider. Only pixels
 # the popup already presented become a bounded, generic archived thumbnail.
 assert "NotificationNativeIcon.popupImage(" in popup
-assert "grabToImage" in popup and "Qt.size(40, 40)" in popup
+archive=(ROOT/"components/NotificationNativeArtworkArchive.qml").read_text()
+assert "grabToImage" in archive and "Qt.size(40, 40)" in archive and "Qt.size(64,36)" in archive
+assert "NotificationNativeArtworkArchive" in popup and "NotificationNativeArtworkArchive" in hub
 assert '"nativeImage": String(entry.image || "")' in hub
 assert "NotificationNativeIcon.historyImage(" in hub
 assert "visible: nativeAppIconImage.status !== Image.Ready && appIconImage.status !== Image.Ready" in hub
@@ -237,5 +239,14 @@ assert.equal(scope.historyImage('', 'https://example.invalid/remote.png', true, 
 assert.equal(scope.historyImage('Example Site', provider, true, ''), '');
 assert.equal(scope.historyImage('', provider, false, 'iVBORw0KGgo' + 'a'.repeat(14000)), '');
 assert.equal(scope.allowedCapture('file://example.invalid/remote.png'), false);
+assert.equal(scope.bodyMedia('www.youtube.com',false,false,provider,false,false),true);
+assert.equal(scope.bodyMedia('',true,false,provider,false,false),true);
+assert.equal(scope.bodyMedia('',true,true,provider,false,false),false);
+assert.equal(scope.bodyMedia('www.youtube.com',false,false,'https://remote.invalid/image.png',false,false),false);
+assert.equal(scope.bodyMedia('www.youtube.com',false,false,provider,true,false),false);
+assert.equal(scope.bodyMediaSource(true,provider,true,''),provider);
+assert.equal(scope.bodyMediaSource(true,provider,false,''),'');
+assert.equal(scope.bodyMediaSource(true,provider,false,saved),'data:image/png;base64,'+saved);
+assert.equal(scope.bodyMediaSource(false,provider,true,saved),'');
 """, str(SERVER.with_name("NotificationNativeIcon.js"))], check=True)
 print("Generic native artwork sharing, bounded archival and fallback: PASS")

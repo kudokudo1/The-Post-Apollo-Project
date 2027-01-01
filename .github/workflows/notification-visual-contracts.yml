@@ -26,6 +26,9 @@ on:
       - "tests/notifications/test_notification_attachment_preview.py"
       - "services/notifications/NotificationsService.qml"
       - "tests/notifications/test_notification_reply_focus_hold.py"
+      - "tests/notifications/test_notification_native_reply_lease.py"
+      - "tests/notifications/test_notification_native_media_reply_qt.py"
+      - "components/NotificationNativeArtworkArchive.qml"
       - "widgets/notifications/NotificationsHubW.qml"
       - "tests/notifications/test_notification_popup_input_contracts.py"
       - "tests/notifications/test_notification_visual_contracts.py"
@@ -53,6 +56,9 @@ on:
       - "tests/notifications/test_notification_attachment_preview.py"
       - "services/notifications/NotificationsService.qml"
       - "tests/notifications/test_notification_reply_focus_hold.py"
+      - "tests/notifications/test_notification_native_reply_lease.py"
+      - "tests/notifications/test_notification_native_media_reply_qt.py"
+      - "components/NotificationNativeArtworkArchive.qml"
       - "widgets/notifications/NotificationsHubW.qml"
       - "tests/notifications/test_notification_popup_input_contracts.py"
       - "tests/notifications/test_notification_visual_contracts.py"
@@ -101,3 +107,6 @@ jobs:
 
       - name: Validate typed group notification presentation and bounded media
         run: python3 tests/notifications/test_notification_group_media.py
+
+      - name: Validate bounded retained native reply lifetime and exact revision
+        run: python3 tests/notifications/test_notification_native_reply_lease.py

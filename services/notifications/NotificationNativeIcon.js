@@ -2,7 +2,7 @@
 
 // Classifications keep their exact existing popup artwork selection.
 function popupImage(website, image) {
-    return String(website || "") === "" ? String(image || "") : "";
+    return String(website || "") === "" && allowedCapture(image) ? String(image || "") : "";
 }
 
 function allowedCapture(source) {
@@ -50,4 +50,18 @@ function displaySource(source){
     // Current BlueFerry notification does not supply a verified device
     // label. Preserve its real source separately for policy/action keys.
     return String(source||"").toLowerCase()==="blueferry"?"Phone":String(source||"");
+}
+
+// A native notification can supply artwork without declaring whether it is
+// an attachment, avatar, or video thumbnail. Display the exact admitted
+// pixels as generic notification media, never infer a provider identity or
+// recover a filename mentioned in the message text. A typed preview wins.
+function bodyMedia(websiteHost,message,avatar,image,typedAttachment,typedVideo){
+    const host=String(websiteHost||"").toLowerCase();
+    return !avatar&&!typedAttachment&&!typedVideo&&(message===true||["youtube.com","www.youtube.com","m.youtube.com","youtu.be"].includes(host))&&allowedCapture(image);
+}
+function bodyMediaSource(provided,image,live,archivedThumbnail){
+    if(provided!==true)return "";
+    const archived=thumbnail(archivedThumbnail);
+    return archived?"data:image/png;base64,"+archived:live&&allowedCapture(image)?String(image):"";
 }

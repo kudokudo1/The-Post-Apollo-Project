@@ -83,7 +83,7 @@ PanelWindow {
 
     visible: NotificationsService.activeNotifications.count > 0
 
-    readonly property bool topHasPreview: NotificationsService.notificationsRevision>=0&&NotificationsService.activeNotifications.count>0&&(!!AttachmentPreview.parse(NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1).attachmentPreviewJson,"im.received")||!!YouTubeMedia.parse(NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1).youtubeMediaJson,NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1).websiteHost)?.videoThumbnailPng)
+    readonly property bool topHasPreview: NotificationsService.notificationsRevision>=0&&NotificationsService.activeNotifications.count>0&&(NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1).nativeBodyMedia===true||!!AttachmentPreview.parse(NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1).attachmentPreviewJson,"im.received")||!!YouTubeMedia.parse(NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1).youtubeMediaJson,NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1).websiteHost)?.videoThumbnailPng)
 
     readonly property var topWeather: {
         if(NotificationsService.notificationsRevision<0||NotificationsService.activeNotifications.count===0)return null;
@@ -237,6 +237,7 @@ PanelWindow {
                 required property string iconRole
                 readonly property bool internalIcon:iconRole==="apollo-reload"||iconRole==="weather-condition"
                 required property string image
+                required property bool nativeBodyMedia
                 required property string attachmentPreviewJson
                 required property string youtubeMediaJson
                 readonly property var youtubeMedia:YouTubeMedia.parse(youtubeMediaJson,websiteHost)
@@ -479,6 +480,8 @@ PanelWindow {
                     visible: notificationCard.website !== ""
                 }
 
+                NotificationNativeArtworkArchive{id:artworkArchive;eventKey:notificationCard.notificationId;eventRevision:notificationCard.eventRevision}
+
                 Image {
                     id: notificationIcon
                     objectName:"notificationPopupArtwork"
@@ -492,7 +495,7 @@ PanelWindow {
                     anchors.leftMargin: 15
                     anchors.topMargin: 15
 
-                    readonly property string nativeImageSource: notificationCard.messagePresentation&&!notificationCard.messageAvatarProvided
+                    readonly property string nativeImageSource: notificationCard.nativeBodyMedia||notificationCard.messagePresentation&&!notificationCard.messageAvatarProvided
                         ? "" : NotificationNativeIcon.popupImage(notificationCard.website, notificationCard.image)
 
                     // Website artwork is local and deterministic, never the
@@ -506,42 +509,10 @@ PanelWindow {
                         : notificationCard.messagePresentation ? ""
                         : notificationCard.appIcon !== "" ? Quickshell.iconPath(notificationCard.appIcon, true) : ""
 
-                    property bool archiveAttempted: false
-                    onStatusChanged:{if(status===Image.Ready)Qt.callLater(archiveVisibleArtwork);else if(status===Image.Error&&notificationCard.youtubeMedia?.creatorAvatarPng)youtubeAvatarFailed=true;}
+                    onStatusChanged:{if(status===Image.Ready)archiveIconWake.restart();else if(status===Image.Error&&notificationCard.youtubeMedia?.creatorAvatarPng)youtubeAvatarFailed=true;}
+                    onVisibleChanged:if(visible&&status===Image.Ready)archiveIconWake.restart()
+                    Timer{id:archiveIconWake;interval:0;repeat:false;onTriggered:artworkArchive.capture(notificationIcon,notificationIcon.nativeImageSource)}
                     Connections{target:notificationCard;function onYoutubeMediaJsonChanged(){notificationIcon.youtubeAvatarFailed=false;}}
-                    function archiveVisibleArtwork() {
-                        const ns = nativeImageSource;
-                        const id = notificationCard.notificationId;
-                        const runtime = Quickshell.env("XDG_RUNTIME_DIR");
-                        if (archiveAttempted || !visible || status !== Image.Ready
-                                || !NotificationsService.historyEnabled
-                                || !NotificationsService.liveExternalNotifications[id]
-                                || !/^apollo-[0-9]{10,15}-[0-9]{1,12}$/.test(id)
-                                || !runtime.startsWith("/") || String(source) !== String(Qt.resolvedUrl(ns))
-                                || !NotificationNativeIcon.allowedCapture(ns)) return;
-                        archiveAttempted = true;
-                        const token = id + "-" + Math.floor(Math.random() * 0x100000000)
-                            .toString(16).padStart(8, "0");
-                        const target = runtime + "/post-apollo-notification-" + token + ".png";
-                        grabToImage(result => {
-                            if (!result || !result.saveToFile(target)) return;
-                            thumbImporter.archiveId = id;
-                            thumbImporter.archiveSource = ns;
-                            thumbImporter.exec(["/usr/bin/python3", "-B",
-                                Quickshell.shellPath("scripts/notification_history_thumbnail.py"), token]);
-                        }, Qt.size(40, 40));
-                    }
-                    Process {
-                        id: thumbImporter
-                        property string archiveId: ""
-                        property string archiveSource: ""
-                        stdout: StdioCollector { id: thumbnailResult }
-                        onExited: code => {
-                            if (code === 0)
-                                NotificationsService.saveNativeImagePreview(
-                                    archiveId, archiveSource, thumbnailResult.text.trim());
-                        }
-                    }
 
                     // Preserve the exact site image pixels. Some opaque
                     // favicon/image payloads became solid magenta/black tiles
@@ -587,6 +558,8 @@ PanelWindow {
                     eventKey:notificationCard.notificationId
                     previewJson:notificationCard.attachmentPreviewJson
                     videoPng:notificationCard.youtubeMedia?.videoThumbnailPng||""
+                    nativeSource:NotificationNativeIcon.bodyMediaSource(notificationCard.nativeBodyMedia,notificationCard.image,!!NotificationsService.liveExternalNotifications[notificationCard.notificationId],"")
+                    onNativeArtworkReady:artwork=>artworkArchive.capture(artwork,nativeSource,true)
                     accentColor:notificationCard.organizationColor
                     z:4
                 }

@@ -25,7 +25,7 @@ def read_thumbnail(token):
         try:
             data = os.read(fd, 10241)
             if (not 33 <= len(data) <= 10240 or data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
-                    or struct.unpack(">II", data[16:24]) != (40, 40)):
+                    or struct.unpack(">II", data[16:24]) not in ((40, 40),(64, 36))):
                 raise ValueError("unsupported thumbnail")
             return base64.b64encode(data).decode("ascii")
         finally:

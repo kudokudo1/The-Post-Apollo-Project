@@ -15,6 +15,10 @@ app=QGuiApplication([])
 with tempfile.TemporaryDirectory() as scratch:
     temp=Path(scratch);home=temp/"home";home.mkdir()
     (home/"Documents").mkdir()
+    import shutil
+    profile=Path("/usr/share/color/icc/ghostscript/default_cmyk.icc")
+    assert profile.is_file()
+    shutil.copy2(profile,home/"print #.icc")
     (home/"alpha #.txt").write_text("fixture")
     (home/"beta.png").write_bytes(b"fixture")
     (home/"gamma.txt").write_text("fixture")
@@ -164,6 +168,9 @@ Window {
  NetworkProxySettings{id:proxy;objectName:"actualProxy";width:620;visible:w.consumer==="pac";profile:w.profileReceipt;owner:networkOwner;draft:w.proxyDraft;onEdited:d=>w.proxyDraft=d}
  NetworkTeamSettings{id:team;objectName:"actualTeam";width:620;visible:w.consumer==="team";profile:w.profileReceipt;owner:networkOwner;draft:w.teamDraft;admitted:true;advanced:true;tab:"raw";onChanged:d=>w.teamDraft=Object.assign({},w.teamDraft,d)}
  NetworkNativeVpnPane{id:vpn;objectName:"actualVpn";width:620;height:650;visible:w.consumer==="vpn";activeForm:visible;receipt:w.profileReceipt;mode:"vpn-openvpn";fields:[{key:"crl-verify-dir",label:"Live directory",kind:"directory",group:"SECURITY",default:"",options:[]}]}
+ SoulArtboardDraft{id:printDoc;objectName:"printDoc"}
+ SoulCanvasArchiveReader{id:printArchive;doc:printDoc;objectName:"printArchive"}
+ function choosePrint(){return printArchive.createPrint(24,16,{dpi:300,colorExpression:"CMYK",unit:"px",project:1,paperColor:null},"Print fixture",Qt.point(0,0),false,false)}
  Component.onCompleted:CredenzaFilePicker.endpoint=w
  function bringRow(index){function find(i){if(i.objectName==="shelfOrdinaryEntries")return i;for(const c of i.children??[]){const hit=find(c);if(hit)return hit;}return null;}find(fileBody)?.positionViewAtIndex(index,GridView.Contain)}
  function pickPac(){consumer="pac";return proxy.requestImport()}
@@ -331,5 +338,13 @@ Window {
     w.showConsumer("");QTest.qWait(100)
     assert w.backHome();listing();assert w.pickPac();listing();w.showConsumer("");QTest.qWait(100)
     assert not w.property("menuOpen") and not w.findChild(QObject,"networkPacSelectionWorker").property("running")
+    assert w.choosePrint();listing();row("print #.icc");click("shelfOpenFile")
+    arch=w.findChild(QObject,"soulArchiveSelectionWorker");assert arch.property("running")
+    QTest.qWait(80);frame=arch.property("inputText");assert json.loads(frame)["profileUri"]==(home/"print #.icc").as_uri()
+    env=dict(os.environ,XDG_DATA_HOME=str(temp/"printdata"));out=subprocess.run(arch.property("command").toVariant(),input=frame,text=True,capture_output=True,env=env)
+    assert out.returncode==0,out.stderr;arch.stdoutClosed(out.stdout);arch.finish(0);QTest.qWait(100)
+    assert len(w.findChild(QObject,"printDoc").property("openBoardIds").toVariant())==2,(w.findChild(QObject,"printDoc").property("openBoardIds").toVariant(),w.findChild(QObject,"printArchive").property("notice"),w.findChild(QObject,"printDoc").property("notice"),out.stdout[:300])
+    assert w.choosePrint();listing();click("shelfSoulImageCancel");QTest.qWait(100)
+    assert not arch.property("running") and not w.findChild(QObject,"printArchive").property("busy")
     w.close()
-print("CREDENZA_COMMON_PICKER_NATIVE_PASS actual ingress/lease/visual rows, real filesystem scanner, multi/filter/folder, exact URL, busy/nonowner refusal and cancel; Publisher/Notes/Alarm exact adapters, actual Finance CSV + Tarot folder, real Markdown import reader; specialized Creation PNG/font/SVG typed readers and Hi-Fi music-folder/MP4/audio proof; actual Network CA/PAC/Team/CRL selection through stdin, stale/cancel refusal")
+print("CREDENZA_COMMON_PICKER_NATIVE_PASS actual ingress/lease/visual rows, real filesystem scanner, multi/filter/folder, exact URL, busy/nonowner refusal and cancel; Publisher/Notes/Alarm exact adapters, actual Finance CSV + Tarot folder, real Markdown import reader; specialized Creation PNG/font/SVG typed readers and Hi-Fi music-folder/MP4/audio proof; actual Network CA/PAC/Team/CRL selection through stdin, stale/cancel refusal; actual Soul CMYK profile selection and archive creation")

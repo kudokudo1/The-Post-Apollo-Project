@@ -3,14 +3,22 @@
 from pathlib import Path
 from PIL import Image
 
-# Fixtures generate these controlled, synthetic sizes and explicit row ranges.
-# Stay inside each rail: no header, selected outer frame, or card below it.
+# Fixture receipts pair each actual mapped divider rectangle with the exact
+# screenshot raster size. No stale screen coordinates or relaxed thresholds.
+import json
+import math
+import sys
 CASES = {
-    "weather-w14-visual-preview.png": (317, 529, 543, 592),
-    "weather-w14-compact-preview.png": (324, 431, 476, 525),
-    "weather-w17-overview-compact.png": (116, 463, 472, 499),
-    "weather-w17-overview-wide.png": (263, 333, 363, 409),
+    "weather-w14-visual-preview.png",
+    "weather-w14-compact-preview.png",
+    "weather-w17-overview-compact.png",
+    "weather-w17-overview-wide.png",
 }
+ROOT=Path(sys.argv[1]) if len(sys.argv)>1 else Path("/tmp")
+receipts=[json.loads(line) for line in
+    (ROOT/"weather-forecast-divider-geometry.jsonl").read_text().splitlines()]
+assert len(receipts)==len(CASES) and {r["name"] for r in receipts}==CASES, receipts
+
 def cyan(rgb):
     r,g,b=rgb[:3]
     return g > r+15 and b > r+15
@@ -19,27 +27,36 @@ def magenta(rgb):
     r,g,b=rgb[:3]
     return r > g+25 and b > g+25
 
-def line(im, index, y0, y1, test):
-    predicted=round(im.width*index/6)
-    candidates=range(max(0,predicted-14), min(im.width,predicted+15))
-    best=max(candidates, key=lambda x: sum(test(im.getpixel((x,y))) for y in range(y0,y1)))
-    hits=sum(test(im.getpixel((best,y))) for y in range(y0,y1))
-    assert hits >= (y1-y0)*0.70, (im.filename,index,y0,y1,best,hits)
+def line(im, rect, test):
+    x,y,w,h=(rect[k] for k in ("x","y","width","height"))
+    assert all(math.isfinite(v) for v in (x,y,w,h))
+    assert 2<=w<=4 and h>=20 and 0<=x<x+w<=im.width and 0<=y<y+h<=im.height, rect
+    # Ignore only the two antialiased endpoint pixels. A genuine missing
+    # divider still fails against its own known QML allocation.
+    y0,y1=math.ceil(y)+1,math.floor(y+h)-1
+    candidates=range(math.ceil(x), math.floor(x+w))
+    best=max(candidates,key=lambda col:sum(test(im.getpixel((col,row))) for row in range(y0,y1)))
+    hits=sum(test(im.getpixel((best,row))) for row in range(y0,y1))
+    assert hits >= (y1-y0)*0.90, (im.filename,rect,best,hits,y1-y0)
     return best
 
-for filename,(h0,h1,d0,d1) in CASES.items():
-    path=Path("/tmp")/filename
-    with Image.open(path) as image:
+for receipt in receipts:
+    filename=receipt["name"]
+    with Image.open(ROOT/filename) as image:
         im=image.convert("RGBA")
         im.filename=filename
-        hours=[line(im,i,h0,h1,cyan) for i in range(1,6)]
-        days=[line(im,i,d0,d1,magenta) for i in (2,4)]
+        assert im.size==(receipt["width"],receipt["height"]), (filename,im.size)
+        assert [r["index"] for r in receipt["hour"]]==list(range(1,6))
+        assert [r["index"] for r in receipt["day"]]==[1,2]
+        hours=[line(im,r,cyan) for r in receipt["hour"]]
+        days=[line(im,r,magenta) for r in receipt["day"]]
+        assert hours==sorted(set(hours)) and days==sorted(set(days)), (filename,hours,days)
         assert all(abs(days[j]-hours[(j+1)*2-1])<=3 for j in range(2)), (filename,hours,days)
         print(filename, "hours",hours,"days",days,"PASS")
 
 # Current compact Station uses the exact palette for measurement faces and
 # the actual two translucent Omnitrix outer-halo bands, never the icon tint.
-with Image.open("/tmp/weather-w14-compact-preview.png") as image:
+with Image.open(ROOT/"weather-w14-compact-preview.png") as image:
     im=image.convert("RGB")
     current=im.crop((500,130,875,260))
     pixels=list(current.getdata())

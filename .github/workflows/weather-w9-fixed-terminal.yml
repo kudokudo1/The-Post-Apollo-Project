@@ -6,6 +6,7 @@ on:
       - 'components/qmldir'
       - 'components/WeatherForecastRailLayout.js'
       - 'tests/weather/assert_forecast_divider_pixels.py'
+      - 'tests/weather/fixtures/ForecastDividerWitness.js'
       - 'components/WeatherCandidateArtwork.qml'
       - 'services/weather/WeatherCandidatePolicy.js'
       - 'services/weather/WeatherDataPolicy.js'
@@ -130,6 +131,7 @@ jobs:
           mkdir -p "$work/config/BUILD/assets/weather"
           cp -a "$root/BUILD/assets/weather/w1-candidates" "$work/config/BUILD/assets/weather/w1-candidates"
           cp "$root/tests/weather/fixtures/W9FixedWeatherTerminalNative.qml" "$work/config/shell.qml"
+          cp "$root/tests/weather/fixtures/ForecastDividerWitness.js" "$work/config/ForecastDividerWitness.js"
           rc=0
           timeout --signal=TERM --kill-after=3s 40s \
             env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" \
@@ -141,6 +143,7 @@ jobs:
           test "$rc" -eq 0
           grep -F "W14_NATIVE_PASS // TWO_SIZE_LINE_GLYPH_INSTRUMENT_520_440" "$work/native.log"
           grep -F "W20_NATIVE_PASS // GIANT_CURRENT_ARTWORK_520_380" "$work/native.log"
+          sed -n 's/.*FORECAST_DIVIDER_GEOMETRY //p' "$work/native.log" > /tmp/weather-forecast-divider-geometry.jsonl
           if grep -E 'W14_NATIVE_FAIL|Failed to load configuration|ReferenceError|TypeError|Cannot assign' "$work/native.log"; then
             exit 1
           fi
@@ -160,6 +163,7 @@ jobs:
           mkdir -p "$work/config/BUILD/assets/weather"
           cp -a "$root/BUILD/assets/weather/w1-candidates" "$work/config/BUILD/assets/weather/w1-candidates"
           cp "$root/tests/weather/fixtures/W15FixedWeatherOverviewNative.qml" "$work/config/shell.qml"
+          cp "$root/tests/weather/fixtures/ForecastDividerWitness.js" "$work/config/ForecastDividerWitness.js"
           rc=0
           timeout --signal=TERM --kill-after=3s 40s \
             env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" \
@@ -170,6 +174,7 @@ jobs:
           cat "$work/native.log"
           test "$rc" -eq 0
           grep -F "W16_OVERVIEW_NATIVE_PASS // BOTH_CARD_GROUPS_NO_PAN_440_520" "$work/native.log"
+          sed -n 's/.*FORECAST_DIVIDER_GEOMETRY //p' "$work/native.log" >> /tmp/weather-forecast-divider-geometry.jsonl
           if grep -E 'W16_OVERVIEW_NATIVE_FAIL|Failed to load configuration|ReferenceError|TypeError|Cannot assign' "$work/native.log"; then
             exit 1
           fi

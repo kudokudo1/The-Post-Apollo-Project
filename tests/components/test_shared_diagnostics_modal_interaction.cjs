@@ -18,8 +18,9 @@ const weather = from("widgets/weather/WeatherStationW.qml");
 const financePopup = finance.slice(finance.indexOf("id: financeDiagnosticsPane"));
 const weatherPopup = weather.slice(weather.indexOf("id: providerDiagnosticsPane"));
 
-// All sampled glow intensities come from the shared × and arrow grammar,
-// not another independent cosmetic tuning table.
+// Diagnostics retains the actual three-plane Reload/arrow recipe. The
+// independent Close glyph moved to the canonical hash-only face; keep that
+// explicit distinction rather than forcing unrelated perimeter wash.
 for (const key of [
     "contentGlowRadius", "contentGlowSamples",
     "contentGlowIdleOpacity", "contentGlowHoverOpacity",
@@ -33,15 +34,22 @@ for (const key of [
     "wideGlowSelectedOpacity", "wideGlowKeyboardSelectedOpacity"
 ]) {
     const pattern = new RegExp("^\\s*" + key + ":\\s*([^\\n]+)", "m");
-    const base = close.match(pattern);
+    const reload = resync.match(pattern);
     const arrow = resize.match(pattern);
     const diagnostic = toggle.match(pattern);
-    assert.ok(base && arrow && diagnostic, "glow property missing: " + key);
-    assert.equal(diagnostic[1].trim(), base[1].trim(),
-        "diagnostic glow differs from canonical × for " + key);
+    assert.ok(reload && arrow && diagnostic, "glow property missing: " + key);
+    assert.equal(diagnostic[1].trim(), reload[1].trim(),
+        "diagnostic glow differs from actual Reload for " + key);
     assert.equal(diagnostic[1].trim(), arrow[1].trim(),
         "diagnostic glow differs from shared arrow for " + key);
 }
+assert.match(close,/contentGlowRadius:\s*VisualLanguage\.textHashRadius/);
+assert.match(close,/contentGlowSamples:\s*VisualLanguage\.textHashSamples/);
+assert.match(close,/contentGlowIdleOpacity:\s*VisualLanguage\.textHashOpacity/);
+assert.match(close,/contentGlowBehindInk:\s*true/);
+assert.match(close,/softGlowEnabled:\s*false/);
+assert.match(close,/perimeterGlowEnabled:\s*false/);
+assert.match(close,/wideGlowEnabled:\s*false/);
 
 // The screenshot exposed the old Unicode combining marks: they inherited the
 // medical icon's orange/yellow instead of being white. The new component uses

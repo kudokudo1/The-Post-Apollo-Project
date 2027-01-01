@@ -3,6 +3,7 @@ import QtQml
 import QtQuick.Window
 import Quickshell
 import "widgets/weather" as Weather
+import "ForecastDividerWitness.js" as DividerWitness
 
 // W16 // Synthetic-only native test of one continuous WEATHER OVERVIEW.
 // Both Snapshot and Auto rows must fit at 440x275 AND 520x300 without panning.
@@ -272,6 +273,10 @@ ShellRoot {
             if(root.phase===0) {
                 if(!root.capturedCompact) {
                     root.capturedCompact=true;
+                    const instrument=overview.overviewSummaryItem.compactInstrument;
+                    if(!DividerWitness.emitReceipt("weather-w17-overview-compact.png",window.contentItem,
+                        instrument.hourRepeater,instrument.dayRepeater,880,550))
+                        return root.fail("W17_DIVIDER_GEOMETRY_UNAVAILABLE");
                     window.contentItem.grabToImage(function(image) {
                         if(image && image.saveToFile("/tmp/weather-w17-overview-compact.png"))
                             console.log("W16_OVERVIEW_COMPACT_CAPTURED");
@@ -288,6 +293,10 @@ ShellRoot {
                     return root.fail("LARGE_VIEW_NOT_RESIZED");
                 if(!root.capturedWide) {
                     root.capturedWide=true;
+                    const instrument=overview.overviewSummaryItem.compactInstrument;
+                    if(!DividerWitness.emitReceipt("weather-w17-overview-wide.png",window.contentItem,
+                        instrument.hourRepeater,instrument.dayRepeater,1040,600))
+                        return root.fail("W17_DIVIDER_GEOMETRY_UNAVAILABLE");
                     window.contentItem.grabToImage(function(image) {
                         if(image && image.saveToFile("/tmp/weather-w17-overview-wide.png"))
                             console.log("W16_OVERVIEW_WIDE_CAPTURED");

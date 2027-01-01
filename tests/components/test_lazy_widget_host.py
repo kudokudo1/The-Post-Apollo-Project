@@ -64,7 +64,17 @@ assert 'Qt.createComponent(sourceUrl, Component.Asynchronous, host)' in external
 assert 'incubateObject(host, { shellBindings: shellBindings }, Qt.Asynchronous)' in external
 assert "screen: shellBindings.output" in mount and "function onFrameSwapped()" in mount
 assert 'initialOpenMode: shellBindings.earlyMode' in mount
-assert 'appControlHost.requestEarlyMode(modelData.mode)' in shell
+# Cold controls live in the real reusable early page, not an inline shell mock.
+early_page = (ROOT / "components/AppControlEarlyPage.qml").read_text()
+assert "sourceComponent: AppControlEarlyPage {" in shell
+assert "host:appControlHost" in shell
+assert "host.requestEarlyMode(next)" in early_page
+assert "onTriggered:page.chooseMode(modelData.mode)" in early_page
+assert "page.host.requestEarlyQuery(text)" in early_page
+assert "host.requestEarlyApplication(rows[i].id,false)" in early_page
+assert "host.requestEarlyApplication(selectedRow.id,true)" in early_page
+assert "acceptEarlyApplicationIntent(intent)" in external and "function acceptEarlyApplicationIntent(intent)" in appcontrol
+assert "firstUsefulContentReady" in mount
 assert 'explicitEarlyMode === "FAVORITES" ? favoritesModeIndex' in appcontrol
 assert 'if (!menuOpen || mountedWindow || loadFailed || queuedRoutes.length > 0' in external
 assert "AppControlW {" in mount and 'registry: appControlWindow.shellBindings.registry' in mount
@@ -104,14 +114,15 @@ if quickshell:
         for source in fixture.glob("*.qml"):
             shutil.copy(source, tmp)
         shutil.copy(ROOT / "components/AppControlColdHost.qml", tmp)
+        shutil.copy(ROOT / "components/AppControlEarlyCatalog.js", tmp)
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen", POST_APOLLO_PREWARM_WIDGETS="")
         run = subprocess.run([quickshell, "-p", str(Path(tmp) / "shell.qml")],
                              capture_output=True, text=True, timeout=60, env=env)
         out = run.stdout + run.stderr
         assert not re.findall(r"APP_COLD_FAIL ([^\n]+)", out), out
-        assert len(re.findall(r"APP_COLD_PASS ([^\n]+)", out)) == 13, out
+        assert len(re.findall(r"APP_COLD_PASS ([^\n]+)", out)) == 14, out
         assert "TypeError" not in out and "ReferenceError" not in out, out
-    print("AppControl cold host native fixture: PASS (13 checks)")
+    print("AppControl cold host native fixture: PASS (14 checks)")
 
 else:
     print("LazyWidgetHost native fixture: SKIP (no quickshell)")

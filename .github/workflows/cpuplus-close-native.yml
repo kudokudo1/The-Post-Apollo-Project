@@ -1,0 +1,31 @@
+name: CPU++ native close and hidden settings lifetime
+on:
+  pull_request:
+    paths:
+      - 'widgets/CpuPlusW.qml'
+      - 'widgets/cpuplus/CpuPlusSettingsMouseScrollPane.qml'
+      - 'widgets/TimeSettingsPane.qml'
+      - 'modules/Cpu.qml'
+      - 'components/DockButton.qml'
+      - 'tests/fixtures/CpuPlusCloseNative.qml'
+      - 'tests/components/run_cpu_close_native.sh'
+      - '.github/workflows/cpuplus-close-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        backend: [software, rhi]
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow nodejs wl-clipboard git ripgrep
+      - uses: actions/checkout@v4
+      - run: bash tests/components/run_cpu_close_native.sh ${{ matrix.backend }}
+        env:
+          PA_CONSOLE_CLOSE_TEST: CI_DISPOSABLE_ONLY

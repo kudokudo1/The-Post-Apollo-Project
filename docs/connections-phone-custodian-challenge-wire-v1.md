@@ -75,3 +75,44 @@ review presentation/approval, and authenticated original outcome query.
 Connect the existing reply effect port only through verified scoped grant,
 atomic spend/reservation and terminal recovery. User separately approves
 installation/enrollment and first real send. No new local authority fallback.
+
+## Authenticated exact-original outcome query
+
+The distinct requester-signed read-only recovery wire now addresses the exact
+immutable original request digest, original commitment, enrolled consumer,
+grant/revocation generation and history epoch, optional exact original review
+digest and a fresh bounded query nonce. It obtains the actual CURRENT native
+Identity lifecycle principal/session and rechecks it after signing, before TLS
+traffic and after signed reply. It does NOT read the phone/provider route during
+recovery. The original issue/lease may be expired: their signatures are checked
+historically at their issue times, while the new query itself needs fresh current
+same-enrollment identity. This does not reissue or reactivate the old challenge.
+
+A different signed Identity lifecycle with the same canonical principal can
+request recovery while the independently configured owner admits the new session.
+A changed/revoked/expired enrollment, changed release, or unauthorized seat still
+fails closed. Recovery under a separately approved successor enrollment or
+rotated root/history requires its own actual authority policy; it does not fall
+back to a local database or reset an unresolved original. The current verified
+enrollment floor must still admit the original reference.
+
+A separate enrolled current-history role signs the exact response against the
+query digest/nonce, scope and original. An issued record must carry the exact
+custody-role signed historical lease. A spent record must also carry the exact
+custody-role signed spend, the prior lease, and match the requester's retained
+immutable C5 original-review digest, original fields and predecessor/sequence.
+Unknown or missing proof is UNKNOWN_REFERENCE_HOLD, never permission to retry.
+All results state canSend:false, safeToRetry:false, productionAuthority:false,
+providerAcceptanceVerified:false and providerDeliveryVerified:false. Spending
+a challenge is not proof that the provider accepted or delivered a message.
+
+The one-attempt client uses existing pinned TLS with no reconnect or fallback.
+The disposable fixture owner atomically checks independently held synthetic
+current peer/session/enrollment/generation, exact original storage and nonce
+uniqueness before history-role response. Genuine private spawned TLS recovery
+of the exact consumed original, expired issue/lease recovery without provider
+reads, new signed identity session, unknown, wrong role/query and logout/revoked
+owner refusal are tested. This remains a reference exercise on one administrative
+domain, not an actual protected service. See the
+[activation plan](connections-phone-send-activation-path.md) for the operator's
+trust-model choice and exact remaining production milestones.

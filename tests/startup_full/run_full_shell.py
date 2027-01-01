@@ -104,6 +104,20 @@ def marker(log: str, name: str):
     except (ValueError,TypeError):return None
 
 
+def prepare_pointer(scene: Path, base: Path, env: dict) -> Path:
+    source=(scene/"tests/startup/virtual_pointer.c").read_text()
+    before=' wl_proxy_marshal_flags(p,2,NULL,1,0,ms(),BTN_LEFT,0u);'
+    if source.count(before)!=1:raise RuntimeError("Exact virtual pointer release seam changed")
+    instrument=' struct timespec wall; clock_gettime(CLOCK_REALTIME,&wall); printf("FULL_GIT_RELEASE_WALL_MS %llu\\n",(unsigned long long)wall.tv_sec*1000ull+wall.tv_nsec/1000000); fflush(stdout);\n'
+    pointer_src=base/"pointer.c";pointer_src.write_text(source.replace(before,instrument+before,1))
+    pointer=base/"pointer"
+    flags=subprocess.check_output(["pkg-config","--cflags","--libs","wayland-client"],env=env,text=True).split()
+    compiled=subprocess.run(["cc","-O2","-o",str(pointer),str(pointer_src),*flags],env=env,capture_output=True,text=True,timeout=15)
+    if compiled.returncode:
+        raise RuntimeError("Private virtual pointer compilation failed (exit %d)" % compiled.returncode)
+    return pointer
+
+
 def git_click(out_path: Path, scene: Path, base: Path, env: dict) -> dict:
     # After actual 100% terminal frame; no injection at all in no-click runs.
     initial=out_path.read_text(errors="replace")
@@ -114,14 +128,8 @@ def git_click(out_path: Path, scene: Path, base: Path, env: dict) -> dict:
         x,y,w,h=(int(face[k]) for k in ("x","y","width","height"))
     except (KeyError,ValueError,TypeError):return {"ready":False,"reason":"Invalid native dock geometry"}
     if not (0<=x<w<=10000 and 0<=y<h<=10000):return {"ready":False,"reason":"Dock outside private output"}
-    source=(scene/"tests/startup/virtual_pointer.c").read_text()
-    before=' wl_proxy_marshal_flags(p,2,NULL,1,0,ms(),BTN_LEFT,0u);'
-    if source.count(before)!=1:return {"ready":False,"reason":"Exact virtual pointer release seam changed"}
-    instrument=' struct timespec wall; clock_gettime(CLOCK_REALTIME,&wall); printf("FULL_GIT_RELEASE_WALL_MS %llu\\n",(unsigned long long)wall.tv_sec*1000ull+wall.tv_nsec/1000000); fflush(stdout);\n'
-    pointer_src=base/"pointer.c";pointer_src.write_text(source.replace(before,instrument+before,1))
     pointer=base/"pointer"
-    flags=subprocess.check_output(["pkg-config","--cflags","--libs","wayland-client"],env=env,text=True).split()
-    subprocess.run(["cc","-O2","-o",str(pointer),str(pointer_src),*flags],env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    if not pointer.is_file():return {"ready":False,"reason":"Private virtual pointer preflight absent"}
     wall_before=time.time_ns();mono_before=time.monotonic_ns()
     completed=subprocess.run([str(pointer),str(x),str(y),str(w),str(h)],env=env,capture_output=True,text=True,timeout=5)
     send=re.search(r"FULL_GIT_RELEASE_WALL_MS (\d+)",completed.stdout)
@@ -192,6 +200,21 @@ def main():
         if args.scene_timing:
             env["QSG_RENDER_TIMING"]="1"
             env["QT_LOGGING_RULES"]="qt.scenegraph.time.renderloop.debug=true;qt.scenegraph.time.renderer.debug=true"
+        # Preflight the exact same runtime profile, before spending time
+        # compiling the full QML root. Never fall back to a privileged Sway.
+        sway_binary="/usr/local/bin/pa-benchmark-sway"
+        try:
+            witness=subprocess.run([sway_binary,"--version"],env=env,capture_output=True,text=True,timeout=5)
+            if witness.returncode:
+                raise RuntimeError("Private Sway executable preflight failed")
+            if args.click:
+                prepare_pointer(args.scene,base,env)
+        except (OSError, subprocess.SubprocessError, RuntimeError) as error:
+            print("FULL_STARTUP_RESULT "+json.dumps({"variant":args.variant,"ready":False,
+                  "backend":args.backend,"preflightFailed":True,"reason":type(error).__name__,
+                  "errno":getattr(error,"errno",None)}),flush=True)
+            return 1
+        print("FULL_NATIVE_PREFLIGHT_OK",flush=True)
         if args.click:
             fixture=base/"home"/".config"/"quickshell";fixture.mkdir(parents=True)
             for cmd in (["git","init","-q","-b","main",str(fixture)],
@@ -211,9 +234,16 @@ def main():
         sway=None; wrapper=None
         try:
             with (base/"sway.log").open("w") as sway_log:
-                sway=subprocess.Popen(["sway", "--config", str(conf)], env=env,
-                                      stdout=sway_log, stderr=subprocess.STDOUT, start_new_session=True)
-                display, ipc=wait_sway(sway, runtime)
+                try:
+                    sway=subprocess.Popen([sway_binary, "--config", str(conf)], env=env,
+                                          stdout=sway_log, stderr=subprocess.STDOUT, start_new_session=True)
+                    display, ipc=wait_sway(sway, runtime)
+                except (OSError, RuntimeError) as error:
+                    print("FULL_STARTUP_RESULT "+json.dumps({"variant":args.variant,"ready":False,
+                          "backend":args.backend,"preflightFailed":False,"swaySocketReady":False,
+                          "reason":type(error).__name__,"errno":getattr(error,"errno",None)}),flush=True)
+                    return 1
+                print("FULL_NATIVE_SWAY_SOCKET_READY",flush=True)
                 env.update(WAYLAND_DISPLAY=display.name, SWAYSOCK=str(ipc), I3SOCK=str(ipc))
                 # Actual startup wrapper, actual entire application root, actual
                 # GTK terminal frame and authenticated Quickshell receipt.

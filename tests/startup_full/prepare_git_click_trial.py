@@ -39,6 +39,16 @@ HOOK = '''
             function onBenchmarkLocalFixtureSelectedChanged() { fullGitClickProbe.sample(); }
             function onVisiblePageControlsReadyChanged() { fullGitClickProbe.sample(); }
         }
+        // Signal observation alone missed actual frame/data ready changes in a
+        // native full-root run. Until both actual owner receipts arrive, sample
+        // the same predicates at bounded 25ms intervals (click trial only).
+        // No load/refresh/activation, and no fake frame or data event.
+        Timer {
+            interval: 25; repeat: true
+            running: fullGitClickProbe.dockHandled
+                && (!fullGitClickProbe.controlsAnnounced || !fullGitClickProbe.dataAnnounced)
+            onTriggered: fullGitClickProbe.sample()
+        }
         Timer {
             interval: 25; repeat: true; running: !fullGitClickProbe.faceAnnounced
             onTriggered: {

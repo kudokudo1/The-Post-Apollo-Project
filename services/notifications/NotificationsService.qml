@@ -82,6 +82,9 @@ Singleton {
     // remains independent. These two holders transfer the one native budget.
     property var replyFocusHold:null
     readonly property int maxReplyFocusHoldMs:120000
+    // Native reply callbacks have a bounded live lease independent of popup visibility.
+    readonly property int nativeReplyHistoryLeaseMs:900000
+    readonly property int maxRetainedNativeReplies:32
     function beginReplyFocusHold(eventId,epoch){
         const id=String(eventId||""),cap=inlineReplyCapability(id);
         if(!cap||cap.epoch!==epoch)return false;
@@ -780,9 +783,20 @@ Singleton {
 
         const next = Object.assign({}, liveExternalNotifications);
         // Replaced native object: old history may remain but it has no reply capability.
-        for(const previousId of Object.keys(next))if(next[previousId].notification===nativeNotification)
-            next[previousId]=Object.assign({},next[previousId],{replyDisabled:true});
+        for(const previousId of Object.keys(next))if(next[previousId].notification===nativeNotification){
+            // Same native object has a new event ID: retire the old map entry
+            // without expiring the object that the new event now owns.
+            delete next[previousId];
+            const oldPopup=indexOfNotification(activeNotifications,previousId);if(oldPopup>=0)activeNotifications.remove(oldPopup);
+        }
+        // Only a currently offered native reply may outlive its popup. Never
+        // recreate a QObject on reload or extend unsupported/phone senders.
+        const eligible=historyEnabled&&nativeNotification.hasInlineReply===true&&inlineReplyProvider(converted)!=="phone";
+        const held=Object.keys(next).filter(k=>next[k].retainedReply===true);
+        const retained=eligible&&held.length<maxRetainedNativeReplies;
         next[id] = {
+            "retainedReply":retained,
+            "replySpent":false,
             "replyEpoch":++nativeReplyEpoch,
             "sourcePin":RollingPolicy.nativeScope(converted),
             "routeDisabled":false,
@@ -790,7 +804,7 @@ Singleton {
             "replyDisabled":false,
             "replyFocusBudgetMs":maxReplyFocusHoldMs,
             "notification": nativeNotification,
-            "expiresAt": Date.now() + timeoutFor(normalize(converted))
+            "expiresAt": Date.now() + Math.max(timeoutFor(normalize(converted)),retained?nativeReplyHistoryLeaseMs:0)
         };
         liveExternalNotifications = next;
         externalActionsRevision += 1;
@@ -851,6 +865,19 @@ Singleton {
         // resurrect an expired/dismissed popup or write a cleared history row.
         if(h>=0)replaceModelEntry(notifications,h,update);
         if(a>=0){if(shouldSuppress(update.sourceId,update.source,update.websiteHost)||shouldSuppressScoped(update))activeNotifications.remove(a);else replaceModelEntry(activeNotifications,a,Object.assign({},update,{expiresAt:activeNotifications.get(a).expiresAt}));}
+        // Same exact source pin, successfully admitted current revision: issue
+        // a new token. The old draft/epoch is already invalidated. Never
+        // reopen a spent/ambiguous reply or a sender-removed reply capability.
+        const current=liveExternalNotifications[id];
+        if(current&&!current.replySpent&&!update.inlineReplyReceipt&&live.notification.hasInlineReply===true){
+            const fresh=Object.assign({},liveExternalNotifications);
+            const canRetain=!current.retainedReply&&historyEnabled&&inlineReplyProvider(update)!=="phone"
+                &&Object.keys(fresh).filter(k=>fresh[k].retainedReply===true).length<maxRetainedNativeReplies;
+            fresh[id]=Object.assign({},current,{replyDisabled:false,replyEpoch:++nativeReplyEpoch,
+                retainedReply:current.retainedReply||canRetain,
+                expiresAt:canRetain?Math.max(Number(current.expiresAt),Date.now()+nativeReplyHistoryLeaseMs):current.expiresAt});
+            liveExternalNotifications=fresh;externalActionsRevision++;
+        }
         pruneHistoryAttachmentPreviews();markNotificationsChanged();scheduleHistorySave();return true;
     }
 
@@ -921,7 +948,8 @@ Singleton {
         if(!provider||entry.inlineReplyReceipt)return "";
         if(provider==="phone")return "PHONE REPLY ACCESS NOT GRANTED";
         const live=liveExternalNotifications[id];
-        if(!live||live.replyDisabled||live.expiresAt<=Date.now())return "INLINE REPLY NO LONGER AVAILABLE // OPEN APP";
+        if(live?.updateQueued)return "";
+        if(!live||live.replyDisabled||live.expiresAt<=Date.now())return entry.inlineReplyOffered===true?"INLINE REPLY NO LONGER AVAILABLE // OPEN APP":"";
         return "SOURCE DOES NOT OFFER INLINE REPLY // OPEN APP";
     }
     function inlineReplyCapability(eventId){
@@ -942,7 +970,7 @@ Singleton {
         const live=liveExternalNotifications[id],next=Object.assign({},liveExternalNotifications);
         // Reserve before calling the sender; synchronous close, reentry, or
         // ambiguous outcome must never create an automatic duplicate.
-        next[id]=Object.assign({},live,{replyDisabled:true});
+        next[id]=Object.assign({},live,{replyDisabled:true,replySpent:true});
         liveExternalNotifications=next;externalActionsRevision++;
         const receipt=(status)=>{
             const i=indexOfNotification(notifications,id);
@@ -1069,8 +1097,10 @@ Singleton {
         for (let i = 0; i < ids.length; i++) {
             const id = ids[i];
             const live = liveExternalNotifications[id];
-            if (!live || Number(live.expiresAt || 0) > now)
-                continue;
+            if(!live)continue;
+            const retainedUnavailable=live.retainedReply===true&&indexOfNotification(notifications,id)<0
+                &&indexOfNotification(activeNotifications,id)<0&&!pendingPolicyIntakeEntries.some(e=>String(e.id)===id);
+            if(!retainedUnavailable&&Number(live.expiresAt||0)>now)continue;
             // Forget first so a synchronous Qt close signal is harmless.
             releaseExternalNotification(id);
             live.notification.expire();
@@ -1125,6 +1155,8 @@ Singleton {
             "messagePresentation":notification.messagePresentation===true||NativeIcon.isMessageDelivery(notification.category,notification.source,"",[])||!!GroupMedia.group(notification.context?.notificationScope),
             "groupMediaJson":GroupMedia.normalize(notification.groupMediaJson,notification.context?.notificationScope),
             "messageAvatarProvided":notification.messageAvatarProvided===true,
+            "nativeBodyMedia":!internalIcon&&notification.nativeBodyMedia===true,
+            "inlineReplyOffered":notification.inlineReplyOffered===true,
             "inlineReplyReceipt": ["handed-to-source","outcome-unknown"].includes(notification.inlineReplyReceipt)?notification.inlineReplyReceipt:"",
 
             // Classification
@@ -1559,6 +1591,8 @@ Singleton {
             "messagePresentation":notification.messagePresentation===true||NativeIcon.isMessageDelivery(notification.category,notification.source,"",[])||!!GroupMedia.group(notification.context?.notificationScope),
             "groupMediaJson":GroupMedia.normalize(notification.groupMediaJson,notification.context?.notificationScope),
             "messageAvatarProvided":notification.messageAvatarProvided===true,
+            "nativeBodyMedia":!internalIcon&&notification.nativeBodyMedia===true,
+            "inlineReplyOffered":notification.inlineReplyOffered===true,
             "inlineReplyReceipt": ["handed-to-source","outcome-unknown"].includes(notification.inlineReplyReceipt)?notification.inlineReplyReceipt:"",
 
             // Classification
@@ -1588,14 +1622,15 @@ Singleton {
         };
     }
 
-    function saveNativeImagePreview(notificationId, displayedSource, payload) {
+    function saveNativeImagePreview(notificationId, displayedSource, payload, revision) {
         if (!historyEnabled || !liveExternalNotifications[notificationId]) return false;
         const index = indexOfNotification(notifications, notificationId);
         if (index < 0) return false;
         const entry = notifications.get(index);
+        if(Number(entry.eventRevision)!==revision)return false;
         const thumb = NativeIcon.thumbnail(payload);
         if (!thumb || entry.imagePreview || !NativeIcon.allowedCapture(displayedSource)
-                || NativeIcon.popupImage(entry.website, entry.image) !== displayedSource) return false;
+                || (entry.nativeBodyMedia===true?NativeIcon.bodyMediaSource(true,entry.image,true,""):NativeIcon.popupImage(entry.website,entry.image))!==displayedSource) return false;
         notifications.setProperty(index, "imagePreview", thumb);
         pruneHistoryImagePreviews();
         markNotificationsChanged();

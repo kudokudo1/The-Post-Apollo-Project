@@ -220,7 +220,7 @@ for projection in (native_history, history_document, history_json):
     assert "liveExternalNotifications" not in projection, "live native objects must never enter persisted history"
     assert '"notification": nativeNotification' not in projection, "persist only serializable history metadata"
 assert '"image": ""' in native_history, "persist no live native image source"
-assert '"imagePreview": NativeIcon.thumbnail(notification.imagePreview)' in native_history
+assert '"imagePreview": internalIcon?"":NativeIcon.thumbnail(notification.imagePreview)' in native_history
 assert "entries.push(historySnapshot(notifications.get(i)))" in history_document
 assert "JSON.stringify(historyDocument())" in history_json
 native_preview = service_text.split("    function saveNativeImagePreview(")[1].split("    function pruneHistoryImagePreviews()")[0]

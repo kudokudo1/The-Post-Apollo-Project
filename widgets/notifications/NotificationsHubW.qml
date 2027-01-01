@@ -1257,6 +1257,7 @@ PanelWindow {
                     "iconRole":String(entry.iconRole||""),
                     "nativeImage": String(entry.image || ""),
                     "nativeImagePreview": String(entry.imagePreview || ""),
+                    "nativeBodyMedia":entry.nativeBodyMedia===true,
                     "attachmentPreviewJson":String(entry.attachmentPreviewJson||""),
                     "youtubeMediaJson":String(entry.youtubeMediaJson||""),
                     "messagePresentation":entry.messagePresentation===true,
@@ -3257,6 +3258,11 @@ PanelWindow {
                         readonly property bool internalIcon:iconRole==="apollo-reload"||iconRole==="weather-condition"
                         required property string nativeImage
                         required property string nativeImagePreview
+                        required property bool nativeBodyMedia
+                        readonly property bool bodyMediaInViewport:root.menuOpen&&historyList.visible&&!!hubAttachments
+                            &&y+hubAttachments.y+hubAttachments.height>historyList.contentY
+                            &&y+hubAttachments.y<historyList.contentY+historyList.height
+                        onBodyMediaInViewportChanged:if(bodyMediaInViewport&&hubArtworkArchive)hubArtworkArchive.capture(hubAttachments.nativeArtworkItem,hubAttachments.nativeSource,true)
                         required property string attachmentPreviewJson
                         required property string youtubeMediaJson
                         readonly property var youtubeMedia:YouTubeMedia.parse(youtubeMediaJson,websiteHost)
@@ -3617,7 +3623,7 @@ PanelWindow {
                                     fillMode: Image.PreserveAspectFit
                                     asynchronous: true
                                     source: notificationEntry.internalIcon||notificationEntry.groupInfo?"":notificationEntry.youtubeMedia?.creatorAvatarPng?"data:image/png;base64,"+notificationEntry.youtubeMedia.creatorAvatarPng
-                                        : notificationEntry.messagePresentation&&!notificationEntry.messageAvatarProvided
+                                        : notificationEntry.nativeBodyMedia||notificationEntry.messagePresentation&&!notificationEntry.messageAvatarProvided
                                         ? "" : NotificationNativeIcon.historyImage(
                                         notificationEntry.website, notificationEntry.nativeImage,
                                         !!NotificationsService.liveExternalNotifications[notificationEntry.notificationId],
@@ -3924,6 +3930,7 @@ PanelWindow {
                                 elideMode: Text.ElideRight
                             }
 
+                            NotificationNativeArtworkArchive{id:hubArtworkArchive;eventKey:notificationEntry.notificationId;eventRevision:notificationEntry.eventRevision}
                             NotificationAttachmentStack {
                                 id:hubAttachments
                                 objectName:"hubAttachmentStack"
@@ -3934,8 +3941,10 @@ PanelWindow {
                                 eventKey:notificationEntry.notificationId
                                 previewJson:notificationEntry.attachmentPreviewJson
                                 videoPng:notificationEntry.youtubeMedia?.videoThumbnailPng||""
+                                nativeSource:NotificationNativeIcon.bodyMediaSource(notificationEntry.nativeBodyMedia,notificationEntry.nativeImage,!!NotificationsService.liveExternalNotifications[notificationEntry.notificationId],notificationEntry.nativeImagePreview)
+                                onNativeArtworkReady:artwork=>{if(notificationEntry.bodyMediaInViewport)hubArtworkArchive.capture(artwork,nativeSource,true)}
                                 accentColor:notificationEntry.notificationColor
-                                visible:(photoCount>0||videoAvailable)&&!notificationEntry.isReport&&!notificationEntry.isUpdateOffer
+                                visible:(photoCount>0||videoAvailable||nativeAvailable)&&!notificationEntry.isReport&&!notificationEntry.isUpdateOffer
                                 z:4
                             }
 

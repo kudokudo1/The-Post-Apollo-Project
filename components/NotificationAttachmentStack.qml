@@ -8,6 +8,10 @@ Item {
     objectName:"notificationAttachmentStack"
     property string previewJson:""
     property string videoPng:""
+    property string nativeSource:""
+    readonly property bool nativeAvailable:!videoAvailable&&photoCount===0&&nativeSource!==""
+    signal nativeArtworkReady(Item artwork)
+    readonly property alias nativeArtworkItem:nativeArtwork
     readonly property bool videoAvailable:Preview.png(videoPng)!==""
     property string eventKey:""
     property color accentColor:Colors.cyan
@@ -20,9 +24,9 @@ Item {
     readonly property int visibleCards:Math.min(3,items.length)
     property var frontItem:null
     readonly property bool frontReady:items.length>0&&frontItem?.imageReady===true
-    width:videoAvailable?104:82
+    width:videoAvailable||nativeAvailable?104:82
     height:76
-    visible:videoAvailable||photoCount>0
+    visible:videoAvailable||photoCount>0||nativeAvailable
     property string documentSelectionRole:"exclude"
     function reset(){currentIndex=0;wheelCarry=0;}
     onEventKeyChanged:reset()
@@ -72,7 +76,7 @@ Item {
         height:42
         z:5
         text:"PREVIEW\nUNAVAILABLE"
-        visible:!stack.videoAvailable&&!stack.frontReady
+        visible:!stack.videoAvailable&&!stack.nativeAvailable&&!stack.frontReady
         font.pixelSize:9
         color:Colors.white
         horizontalAlignment:Text.AlignHCenter
@@ -82,7 +86,7 @@ Item {
         anchors.bottom:parent.bottom
         width:parent.width
         height:14
-        visible:!stack.videoAvailable
+        visible:!stack.videoAvailable&&!stack.nativeAvailable
         text:stack.frontReady?stack.currentPhoto+" / "+stack.photoCount:stack.photoCount+" "+(stack.photoCount===1?"PHOTO":"PHOTOS")
         font.pixelSize:9
         color:stack.accentColor
@@ -93,6 +97,17 @@ Item {
         width:104;height:60;color:Colors.black;border.width:1;border.color:stack.accentColor;radius:3
         Image{id:videoImage;objectName:"notificationVideoThumbnail";anchors.fill:parent;anchors.margins:2;source:stack.videoAvailable?"data:image/png;base64,"+stack.videoPng:"";fillMode:Image.PreserveAspectFit;cache:false;asynchronous:true}
         GohuText{anchors.centerIn:parent;text:"PREVIEW UNAVAILABLE";font.pixelSize:8;color:Colors.white;visible:stack.videoAvailable&&videoImage.status===Image.Error}
+    }
+    Rectangle {
+        objectName:"notificationNativeBodyPreview";visible:stack.nativeAvailable
+        width:104;height:60;color:Colors.black;border.width:1;border.color:stack.accentColor;radius:3
+        Image {
+            id:nativeArtwork;objectName:"notificationNativeBodyThumbnail";anchors.fill:parent;anchors.margins:2
+            source:stack.nativeAvailable?stack.nativeSource:"";sourceSize:Qt.size(100,56)
+            fillMode:Image.PreserveAspectFit;cache:false;asynchronous:true
+            onStatusChanged:if(status===Image.Ready&&stack.nativeAvailable)stack.nativeArtworkReady(nativeArtwork)
+        }
+        GohuText{anchors.centerIn:parent;text:"PREVIEW UNAVAILABLE";font.pixelSize:8;color:Colors.white;visible:nativeArtwork.status===Image.Error}
     }
     WheelHandler {
         target:null

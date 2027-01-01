@@ -44,6 +44,10 @@ Singleton {
         const scope = NotificationScopePolicy.scopeFromHints(notification.hints || {});
         const source=String(notification.appName||notification.desktopEntry||"UNKNOWN APP");
         const messageDelivery=NativeIcon.isMessageDelivery(root.categoryFor(notification),source,notification.appIcon,notification.actions);
+        const youtube=YouTubeMedia.normalize((notification.hints||{})["x-post-apollo-youtube-media-v1"],website.host);
+        const attachment=AttachmentPreview.normalize((notification.hints||{})["x-post-apollo-attachment-previews-v1"],root.categoryFor(notification));
+        const avatar=NativeIcon.blueFerryContactAvatar(source,messageDelivery,notification.hints||{},notification.image);
+        const message=messageDelivery||notification.hasInlineReply===true||!!GroupMedia.group(scope);
         return {
             // A missing desktop entry is legitimate, especially for browsers.
             // Keep the sender's actual app name; policy keys continue to use
@@ -56,7 +60,7 @@ Singleton {
             "website": website.label,
             "websiteHost": website.host,
             "websiteIcon": website.icon,
-            "youtubeMediaJson": YouTubeMedia.normalize((notification.hints||{})["x-post-apollo-youtube-media-v1"],website.host),
+            "youtubeMediaJson": youtube,
             "context": { "notificationScope": scope },
             "title": notification.summary,
             "message": notification.body,
@@ -64,13 +68,14 @@ Singleton {
             "originalMessage": notification.body,
             "appIcon": notification.appIcon,
             "image": notification.image,
-            "messagePresentation":messageDelivery||!!GroupMedia.group(scope),
+            "messagePresentation":message,
             "groupMediaJson":GroupMedia.normalize((notification.hints||{})["x-post-apollo-group-media-v1"],scope),
-            "messageAvatarProvided":NativeIcon.blueFerryContactAvatar(source,messageDelivery,notification.hints||{},notification.image),
+            "messageAvatarProvided":avatar,
+            "nativeBodyMedia":NativeIcon.bodyMedia(website.host,message,avatar,notification.image,!!attachment,!!YouTubeMedia.parse(youtube,website.host)?.videoThumbnailPng),
+            "inlineReplyOffered":notification.hasInlineReply===true,
             // Sender must explicitly provide the typed message thumbnail
             // envelope; notification.image may be a contact avatar.
-            "attachmentPreviewJson": AttachmentPreview.normalize(
-                (notification.hints||{})["x-post-apollo-attachment-previews-v1"],root.categoryFor(notification)),
+            "attachmentPreviewJson": attachment,
             "category": root.categoryFor(notification),
             "severity": root.severityFor(notification)
         };

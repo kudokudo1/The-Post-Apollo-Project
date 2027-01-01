@@ -9,12 +9,14 @@ SERVICE = (ROOT / "services/notifications/NotificationsService.qml").read_text()
 POLICY = ROOT / "services/notifications/NotificationPopupInteraction.js"
 HUB = (ROOT / "widgets/notifications/NotificationsHubW.qml").read_text()
 
-# Popup remains non-focusable. History activation is independently checked below.
-assert "focusable: false" in POPUP
+# Popup is non-focusable except an explicitly admitted inline reply.
+assert 'focusable: replyKeyboardId!==""' in POPUP
 assert "import Quickshell.Wayland" in POPUP
-assert "WlrLayershell.keyboardFocus: WlrKeyboardFocus.None" in POPUP
+assert "WlrLayershell.keyboardFocus: focusable ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None" in POPUP
 assert "requestActivate(" not in POPUP
-assert "forceActiveFocus(" not in POPUP
+assert POPUP.count("forceActiveFocus(")==1
+assert "if(replyEditing)popupReplyField.forceActiveFocus()" in POPUP
+assert "NotificationsService.beginReplyFocusHold(notificationId,replyEpoch)" in POPUP
 assert "mask: Region {" in POPUP
 assert "x: notificationContainer.x" in POPUP
 assert "y: notificationContainer.y" in POPUP

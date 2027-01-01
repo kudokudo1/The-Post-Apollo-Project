@@ -223,30 +223,41 @@ Rectangle {
                         color: Colors.cyan
                         font.pixelSize: 12
                     }
-                    Flickable {
-                        id: draftList
+                    Item {
                         width: parent.width
                         height: Math.max(1, parent.height - 70)
-                        clip: true
-                        contentWidth: width
-                        contentHeight: draftColumn.height
-                        boundsBehavior: Flickable.StopAtBounds
-                        Column {
-                            id: draftColumn
-                            width: draftList.width
-                            spacing: 6
-                            Repeater {
-                                model: publisher.storeSnapshot.drafts
-                                ActionButton {
-                                    required property var modelData
-                                    width: draftColumn.width
-                                    height: 40
-                                    label: modelData.id + " // " + modelData.title
-                                    labelPixelSize: 12
-                                    accentColor: Colors.cyan
-                                    onTriggered: publisher.openDraft(modelData)
+                        Flickable {
+                            id: draftList
+                            objectName: "publisherScrollPane-draftList"
+                            anchors.fill: parent
+                            clip: true
+                            contentWidth: width
+                            contentHeight: draftColumn.height
+                            boundsBehavior: Flickable.StopAtBounds
+                            Column {
+                                id: draftColumn
+                                width: Math.max(0, draftList.width - draftListRail.reservedExtent)
+                                spacing: 6
+                                Repeater {
+                                    model: publisher.storeSnapshot.drafts
+                                    ActionButton {
+                                        required property var modelData
+                                        width: draftColumn.width
+                                        height: 40
+                                        label: modelData.id + " // " + modelData.title
+                                        labelPixelSize: 12
+                                        accentColor: Colors.cyan
+                                        onTriggered: publisher.openDraft(modelData)
+                                    }
                                 }
                             }
+                        }
+                        NeonScrollBar {
+                            id: draftListRail
+                            objectName: "publisherRailPane-draftList"
+                            flickable: draftList
+                            geometryMode: "viewport"
+                            visible: draftList.visible && scrollable
                         }
                     }
                     ActionButton {

@@ -186,6 +186,7 @@ Rectangle {
     // Small Social layouts must remain operable, even with previews and rows.
     Flickable {
         id: mediaScroll
+        objectName: "publisherScrollMediaLibraryPane-mediaScroll"
         anchors.fill: parent
         clip: true
         contentWidth: width
@@ -194,7 +195,7 @@ Rectangle {
 
         Column {
             id: mediaContent
-            width: mediaScroll.width
+            width: Math.max(0, mediaScroll.width - mediaScrollRail.reservedExtent)
             spacing: 7
 
         Text {
@@ -234,34 +235,45 @@ Rectangle {
                 }
             }
         }
-        Flickable {
-            id: mediaList
+        Item {
             width: parent.width
             height: Math.max(65, mediaPane.height * 0.29)
-            contentWidth: width
-            contentHeight: mediaRows.height
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            Column {
-                id: mediaRows
-                width: mediaList.width
-                spacing: 4
-                Repeater {
-                    model: mediaPane.snapshot.assets
-                    ActionButton {
-                        required property var modelData
-                        width: mediaRows.width
-                        height: 32
-                        label: modelData.id + " // "
-                               + (modelData.kind === "image" ? "IMG" : "VID")
-                               + " // " + modelData.title
-                        labelPixelSize: 10
-                        accentColor: Colors.cyan
-                        selected: mediaPane.selectedAssetId === modelData.id
-                        available: !mediaProbe.running
-                        onTriggered: mediaPane.chooseAsset(modelData)
+            Flickable {
+                id: mediaList
+                objectName: "publisherScrollMediaLibraryPane-mediaList"
+                anchors.fill: parent
+                contentWidth: width
+                contentHeight: mediaRows.height
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: mediaRows
+                    width: Math.max(0, mediaList.width - mediaListRail.reservedExtent)
+                    spacing: 4
+                    Repeater {
+                        model: mediaPane.snapshot.assets
+                        ActionButton {
+                            required property var modelData
+                            width: mediaRows.width
+                            height: 32
+                            label: modelData.id + " // "
+                                   + (modelData.kind === "image" ? "IMG" : "VID")
+                                   + " // " + modelData.title
+                            labelPixelSize: 10
+                            accentColor: Colors.cyan
+                            selected: mediaPane.selectedAssetId === modelData.id
+                            available: !mediaProbe.running
+                            onTriggered: mediaPane.chooseAsset(modelData)
+                        }
                     }
                 }
+            }
+            NeonScrollBar {
+                id: mediaListRail
+                objectName: "publisherRailMediaLibraryPane-mediaList"
+                flickable: mediaList
+                geometryMode: "viewport"
+                visible: mediaList.visible && scrollable
             }
         }
         Rectangle {
@@ -386,5 +398,12 @@ Rectangle {
             text: mediaPane.feedback
         }
         }
+    }
+    NeonScrollBar {
+        id: mediaScrollRail
+        objectName: "publisherRailMediaLibraryPane-mediaScroll"
+        flickable: mediaScroll
+        geometryMode: "viewport"
+        visible: mediaScroll.visible && scrollable
     }
 }

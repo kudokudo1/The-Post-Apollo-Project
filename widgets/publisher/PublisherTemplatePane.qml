@@ -106,6 +106,7 @@ Rectangle {
 
     Flickable {
         id: templateScroll
+        objectName: "publisherScrollTemplatePane-templateScroll"
         anchors.fill: parent
         clip: true
         contentWidth: width
@@ -114,7 +115,7 @@ Rectangle {
 
         Column {
             id: contentColumn
-            width: templateScroll.width
+            width: Math.max(0, templateScroll.width - templateScrollRail.reservedExtent)
             spacing: 8
 
             Text {
@@ -158,32 +159,43 @@ Rectangle {
                 font.pixelSize: 11
                 text: "SAVED TEMPLATES // CLICK TO EDIT"
             }
-            Flickable {
-                id: savedScroll
+            Item {
                 width: parent.width
                 height: 100
-                clip: true
-                contentWidth: width
-                contentHeight: savedColumn.height
-                boundsBehavior: Flickable.StopAtBounds
-                Column {
-                    id: savedColumn
-                    width: savedScroll.width
-                    spacing: 4
-                    Repeater {
-                        model: templatePane.snapshot.templates
-                        ActionButton {
-                            required property var modelData
-                            width: savedColumn.width
-                            height: 32
-                            label: modelData.id + " // " + modelData.category.toUpperCase()
-                                   + " // " + modelData.name
-                            labelPixelSize: 10
-                            accentColor: Colors.cyan
-                            selected: templatePane.editingTemplateId === modelData.id
-                            onTriggered: templatePane.loadTemplate(modelData)
+                Flickable {
+                    id: savedScroll
+                    objectName: "publisherScrollTemplatePane-savedScroll"
+                    anchors.fill: parent
+                    clip: true
+                    contentWidth: width
+                    contentHeight: savedColumn.height
+                    boundsBehavior: Flickable.StopAtBounds
+                    Column {
+                        id: savedColumn
+                        width: Math.max(0, savedScroll.width - savedScrollRail.reservedExtent)
+                        spacing: 4
+                        Repeater {
+                            model: templatePane.snapshot.templates
+                            ActionButton {
+                                required property var modelData
+                                width: savedColumn.width
+                                height: 32
+                                label: modelData.id + " // " + modelData.category.toUpperCase()
+                                       + " // " + modelData.name
+                                labelPixelSize: 10
+                                accentColor: Colors.cyan
+                                selected: templatePane.editingTemplateId === modelData.id
+                                onTriggered: templatePane.loadTemplate(modelData)
+                            }
                         }
                     }
+                }
+                NeonScrollBar {
+                    id: savedScrollRail
+                    objectName: "publisherRailTemplatePane-savedScroll"
+                    flickable: savedScroll
+                    geometryMode: "viewport"
+                    visible: savedScroll.visible && scrollable
                 }
             }
             TextField {
@@ -351,5 +363,12 @@ Rectangle {
                       + "No claims are externally verified, translated, AI rewritten or published."
             }
         }
+    }
+    NeonScrollBar {
+        id: templateScrollRail
+        objectName: "publisherRailTemplatePane-templateScroll"
+        flickable: templateScroll
+        geometryMode: "viewport"
+        visible: templateScroll.visible && scrollable
     }
 }

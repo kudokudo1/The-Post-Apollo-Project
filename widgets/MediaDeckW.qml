@@ -10788,6 +10788,18 @@ PanelWindow {
             pixelSize: moduleFace.showsTransport ? Math.min(26, Math.floor((panelReadout.x - 16) / 2.55))
                 : Math.max(10, Math.min(24, Math.floor(width / 2.6)))
         }
+        // The mixer nameplate is right-aligned: put the same recessed
+        // celestial mark on the inward (left) side of its actual glyphs.
+        MediaDeckEngravedStar {
+            objectName: moduleFace.showsTransport ? "" : "mediaDeckPx6TitleStar"
+            width:14; height:14
+            x:Math.floor(moduleNameEtch.x+moduleNameEtch.width-moduleNameEtch.haloInset-moduleNameEtch.implicitWidth)-6-width
+            y:Math.round(moduleNameEtch.y+(moduleNameEtch.height-height)/2+2)
+            visible:!moduleFace.showsTransport && x>=12 && y>=0 && x+width<=moduleFace.width-12
+            ink:moduleNameEtch.ink
+            recess:deck.housingMaterial.recess
+            highlight:deck.housingMaterial.highlight
+        }
         Repeater {
             model: moduleFace.showsTransport ? [true, false] : []
             delegate: Item {
@@ -16029,6 +16041,18 @@ PanelWindow {
                     pixelSize: Math.max(10, Math.min(24,
                         Math.floor((deck.sideMixerWidth-deck.mixerScreenWidth-26)/2.6)))
                 }
+                MediaDeckEngravedStar {
+                    id: opticalTitleStar
+                    objectName: "mediaDeckPx9TitleStar"
+                    width:14; height:14
+                    x:Math.ceil(opticalEngraving.x+opticalEngraving.haloInset+opticalEngraving.implicitWidth)+6
+                    y:Math.min(opticalSpindle.y-height-1,
+                        Math.round(opticalEngraving.y+(opticalEngraving.height-height)/2+2))
+                    visible:x+width<=opticalHousing.width-8 && y>=0
+                    ink:opticalEngraving.ink
+                    recess:deck.housingMaterial.recess
+                    highlight:deck.housingMaterial.highlight
+                }
                 MediaDeckOpticalNumpad {
                     id: opticalFaceNumpad
                     mounted: true
@@ -16207,7 +16231,8 @@ PanelWindow {
                     objectName: "mediaDeckOpticalCompactReadout"
                     visible: !opticalFaceReadout.visible
                     x: deck.opticalBlankDisc?.kind === "voice-o-graph" ? 76
-                        : Math.max(76,opticalEngraving.x+opticalEngraving.width+2)
+                        : Math.max(76,opticalEngraving.x+opticalEngraving.width+2,
+                            opticalTitleStar.visible ? opticalTitleStar.x+opticalTitleStar.width+4 : 0)
                     y: deck.opticalBlankDisc?.kind === "voice-o-graph" ? opticalHousing.height-54 : 14
                     width: Math.max(0,parent.width-x-10)
                     text: opticalHousing.opticalFaceShortStatus

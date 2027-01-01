@@ -410,10 +410,28 @@ def perspective_layer_record(value):
     return value
 
 def adjustment_record(value):
-    exact(value,("version","brightness","contrast","hue","saturation"))
-    integer(value["version"],1,1)
-    for k in ("brightness","contrast","saturation"):integer(value[k],-100,100)
-    integer(value["hue"],-180,180)
+    need(isinstance(value,dict) and type(value.get("version")) is int,"INVALID_ADJUSTMENT")
+    if value["version"]==1:
+        exact(value,("version","brightness","contrast","hue","saturation"))
+        for k in ("brightness","contrast","saturation"):integer(value[k],-100,100)
+        integer(value["hue"],-180,180)
+    else:
+        need(value["version"]==2,"INVALID_ADJUSTMENT")
+        kind=value.get("kind")
+        if kind=="levels":
+            exact(value,("version","kind","inputBlack","inputWhite","gamma","outputBlack","outputWhite"))
+            for k in ("inputBlack","inputWhite","outputBlack","outputWhite"):integer(value[k],0,255)
+            integer(value["gamma"],10,300)
+            need(value["inputBlack"]<value["inputWhite"] and value["outputBlack"]<=value["outputWhite"],"INVALID_ADJUSTMENT_LEVELS")
+        elif kind=="curves":
+            exact(value,("version","kind","points"))
+            need(isinstance(value["points"],list) and len(value["points"])==5,"INVALID_ADJUSTMENT_CURVE")
+            for n in value["points"]:integer(n,0,255)
+        elif kind=="black-white":
+            exact(value,("version","kind","red","green","blue"))
+            for k in ("red","green","blue"):integer(value[k],0,200)
+            need(sum(value[k] for k in ("red","green","blue"))>0,"INVALID_ADJUSTMENT_WEIGHTS")
+        else:need(False,"INVALID_ADJUSTMENT_KIND")
     return value
 
 def layer_style_record(style):

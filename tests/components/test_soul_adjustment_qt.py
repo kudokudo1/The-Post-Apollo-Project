@@ -130,3 +130,63 @@ with tempfile.TemporaryDirectory() as d:
         assert layer()["clipBaseId"]=="layer-2"
         p=sample("styleMiniLayerContent",10,10);assert p.red()>245 and p.green()<5,p.getRgb()
     print("SOUL_CLIPPED_ADJUSTMENT_NATIVE_PASS exact base, parent unaffected, partial alpha, visibility, Undo/Redo, export and cold")
+
+    # A separate native phase on the exact clipped document exercises all
+    # three v2 corrections through actual popup and gear controls.
+    def chooseKind(prefix,index):
+        combo=prefix+"Kind";click(combo)
+        opts=find(combo+"Options");opts.setProperty("contentY",0);QTest.qWait(100)
+        click(combo+"Option_"+str(index));assert find(combo).property("currentIndex")==index
+    def field(name,value,scroll=None):
+        i=find(name)
+        if scroll:
+            v=find(scroll);y=i.mapToItem(v,QPointF(0,0)).y()+v.property("contentY")
+            v.setProperty("contentY",max(0,min(v.property("contentHeight")-v.height(),y-2)));QTest.qWait(120)
+        click(name);QTest.keyClick(window,Qt.Key_A,Qt.ControlModifier)
+        for c in str(value):QCoreApplication.sendEvent(window,QKeyEvent(QEvent.KeyPress,ord(c),Qt.NoModifier,c))
+        QTest.qWait(50)
+    def editAdjustment():
+        r=find("soulLayerEntry_layer-3");p=r.mapToScene(QPointF(r.width()/2,r.height()/2)).toPoint()
+        QTest.mouseClick(window,Qt.RightButton,Qt.NoModifier,p);QTest.qWait(120);click("soulEditAdjustmentLayer")
+    def exportPixels():
+        assert window.exportTile()
+        for _ in range(120):
+            if window.property("exported"):break
+            QTest.qWait(50)
+        result=window.property("exported").toVariant()
+        assert result,window.property("error")
+        return base64.b64decode(result["rgba"])
+    def color(data,x,y):return tuple(data[(120*y+x)*4:(120*y+x)*4+4])
+    assert window.prepareClipped();QTest.qWait(250);click("soulPane6LowerButton_1")
+    before=exportPixels();original=window.property("allLayers").toVariant()[:2]
+    editAdjustment();chooseKind("soulAdjustment",1)
+    field("soulAdjustmentOutputBlack",64);field("soulAdjustmentOutputWhite",192)
+    click("soulAdjustmentApply")
+    assert layer()["adjustment"]=={"version":2,"kind":"levels","inputBlack":0,"inputWhite":255,"gamma":100,"outputBlack":64,"outputWhite":192},layer()
+    levels=exportPixels();assert color(levels,20,20)==(255,0,0,255) and color(levels,40,40)==(64,64,192,255),color(levels,40,40)
+    assert all(abs(a-b)<=2 for a,b in zip(color(levels,40,60),(159,32,96,255))),color(levels,40,60)
+    assert window.undo() and exportPixels()==before;assert window.redo() and exportPixels()==levels
+    editAdjustment();chooseKind("soulAdjustment",2)
+    for n,value in enumerate([255,191,127,63,0]):field("soulAdjustmentPoint"+str(n),value,"soulAdjustmentFieldScroll")
+    click("soulAdjustmentApply")
+    assert layer()["adjustment"]=={"version":2,"kind":"curves","points":[255,191,127,63,0]},layer()
+    curves=exportPixels();assert color(curves,20,20)==(255,0,0,255) and color(curves,40,40)==(255,255,0,255),color(curves,40,40)
+    # Actual layer gear shares correction model and applies to same exact layer.
+    click("soulLayerGear_layer-3")
+    scroll=find("soulLayerPropertiesScroll");combo=find("soulLayerPropertyKind")
+    scroll.setProperty("contentY",max(0,min(scroll.property("contentHeight")-scroll.height(),combo.mapToItem(scroll,QPointF(0,0)).y()+scroll.property("contentY")-2)));QTest.qWait(120)
+    chooseKind("soulLayerProperty",3)
+    field("soulLayerPropertyRed",0,"soulLayerPropertiesScroll");field("soulLayerPropertyGreen",0,"soulLayerPropertiesScroll");field("soulLayerPropertyBlue",100,"soulLayerPropertiesScroll")
+    click("soulLayerPropertiesApply")
+    assert layer()["adjustment"]=={"version":2,"kind":"black-white","red":0,"green":0,"blue":100},layer()
+    bw=exportPixels();assert color(bw,20,20)==(255,0,0,255) and color(bw,40,40)==(255,255,255,255),color(bw,40,40)
+    assert window.property("allLayers").toVariant()[:2]==original
+    assert window.undo() and exportPixels()==curves;assert window.redo() and exportPixels()==bw
+    with tempfile.TemporaryDirectory() as disk:
+        env=dict(os.environ,XDG_DATA_HOME=disk);script=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
+        def call(req):return json.loads(subprocess.run([sys.executable,"-B",str(script)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True).stdout)
+        snap=json.loads(window.snapshot());ref=call({"operation":"save","source":None,"document":snap})["entry"]["ref"]
+        cold=call({"operation":"open","ref":ref})["entry"]
+        assert cold["document"]==snap and window.reopen(json.dumps(cold));QTest.qWait(250)
+        assert exportPixels()==bw and layer()["adjustment"]["kind"]=="black-white"
+    print("SOUL_CORRECTION_V2_NATIVE_PASS levels, curves, B&W through real popup/gear; exact clipped base, partial alpha, Undo/Redo, export and cold")

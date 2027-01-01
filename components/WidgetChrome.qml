@@ -428,7 +428,6 @@ Item {
                 height: cube.height
             }
             ReloadButton {
-                washSafePerimeter: root.washSafePerimeter
                 id: reload
                 interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial

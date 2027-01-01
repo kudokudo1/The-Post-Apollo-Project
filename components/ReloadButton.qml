@@ -4,7 +4,7 @@ import QtQuick
 // actually does: this component never changes time, restarts a service, or
 // triggers a host operation by itself.
 //
-// Share the CloseButton's source-aligned three-layer glow grammar but keep
+// Use the shared wash-safe outline and source-aligned glyph glow; keep
 // the action's SEMANTIC hue in the glyph, border, and every glow state.
 // For TimeW, yellow stays the reload identity while the hover/selected
 // surface becomes orange, intentionally distinct from the Close ×.
@@ -73,6 +73,9 @@ ActionButton {
     contentGlowSelectedOpacity: 0.72
     contentGlowKeyboardSelectedOpacity: 0.72
 
+    // A rectangular shadow can paint over its parent face in Qt RHI.
+    // Keep the rim illuminated, with the ordinary opaque face above it.
+    washSafePerimeter: true
     softGlowEnabled: true
     softGlowSpread: 3
     softGlowMargin: 0
@@ -87,7 +90,7 @@ ActionButton {
     softGlowSelectedOpacity: 0.70
     softGlowKeyboardSelectedOpacity: 0.70
 
-    wideGlowEnabled: true
+    wideGlowEnabled: false
     wideGlowSpread: 10
     idleWideGlowColor: accentColor
     hoverWideGlowColor: accentColor

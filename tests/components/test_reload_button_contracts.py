@@ -17,8 +17,8 @@ def require(token):
 
 assert re.search(r"(?m)^ActionButton\s*\{", RELOAD)
 assert "ReloadButton 1.0 ReloadButton.qml" in QMLDIR
-# Close uses a newer single sampled hash and Prism rim. Reload is a
-# distinct legacy three-plane semantic action; assert its own recipe.
+# Close uses a sampled hash and Prism rim. Reload retains its semantic
+# glyph and outline intensity, not a broad rectangular wash.
 assert "contentGlowEnabled: true" in CLOSE
 assert "softGlowEnabled: false" in CLOSE and "wideGlowEnabled: false" in CLOSE
 assert "PrismBorderGlow {" in CLOSE
@@ -70,12 +70,12 @@ for prop in (
     "trackLabelGlowLocally: true", "contentGlowEnabled: true",
     "contentGlowRadius: 7", "contentGlowSamples: 7",
     "softGlowEnabled: true", "softGlowSpread: 3", "softGlowMargin: 0",
-    "wideGlowEnabled: true", "wideGlowSpread: 10",
+    "washSafePerimeter: true", "wideGlowEnabled: false", "wideGlowSpread: 10",
 ):
     require(prop)
 
-# Pin the real Reload-specific three-plane intensity independently from
-# the newer Close visual. Both retain their own exact semantic hue.
+# Pin the Reload-specific glyph and rim intensity independently from the
+# Close visual. Legacy broad parameters are inactive in this recipe.
 for prefix, values in (
     ("contentGlow", (.34,.72,1.,.72,.72)),
     ("softGlow", (.48,.70,1.,.70,.70)),
@@ -125,4 +125,18 @@ assert "onManagedCloseRequested: timew.menuOpen = false" in TIME
 assert "CrossCloseButton {" in chrome
 assert "onCloseRequested: root.closeRequested()" in chrome
 
-print("Shared ReloadButton semantic colors, 3-plane glow and TimeW wiring: PASS")
+print("Shared ReloadButton semantic colors, wash-safe rim and TimeW wiring: PASS")
+
+# Managed headers and process restart must not reinstate a broad shadow.
+chrome = (ROOT / "components/WidgetChrome.qml").read_text()
+managed = chrome.split("ReloadButton {", 1)[1].split("Loader {", 1)[0]
+assert "washSafePerimeter:" not in managed
+process = (ROOT / "widgets/appcontrol/TaskManagerView.qml").read_text()
+restart = process.split("id: taskRestartAction", 1)[1].split("onHoverEntered:",1)[0]
+assert "wideGlowEnabled: false" in restart
+
+app = (ROOT / "widgets/AppControlW.qml").read_text()
+app_restart = app.split("id: appRestartAction",1)[1].split("id: appFreezeAction",1)[0]
+assert "semanticColor: Colors.yellow" in app_restart
+assert "washSafePerimeter:" not in app_restart and "wideGlowEnabled:" not in app_restart
+assert "appControlWindow.restartSelectedApplication();" in app_restart

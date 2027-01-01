@@ -1165,7 +1165,7 @@ import "../../components"
                     softGlowHoverOpacity: taskManagerBody.headerActions ? 0.82 : 0.58
                     softGlowSelectedOpacity: taskManagerBody.headerActions ? 0.82 : 0.58
                     softGlowPressedOpacity: taskManagerBody.headerActions ? 0.92 : 0.58
-                    wideGlowEnabled: taskManagerBody.headerActions
+                    wideGlowEnabled: false
 
                     contentGlowIdleOpacity: taskManagerBody.headerActions ? 0.82 : 0
                     contentGlowHoverOpacity: taskManagerBody.headerActions ? 1.0 : 0

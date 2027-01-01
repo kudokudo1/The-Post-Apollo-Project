@@ -6,7 +6,7 @@ auto-retry, rollback, or live UI actions exist in this module.
 """
 from __future__ import annotations
 
-from MachineMoveJournal import MoveJournal, GEOMETRY_OPERATION
+from MachineMoveJournal import MoveJournal, GEOMETRY_OPERATION, TILED_OPERATION
 from MachineWindowMovePilot import MoveRefused, _read_state
 from MachineWindowResolver import ResolutionError, _walk_live
 
@@ -63,6 +63,8 @@ def inspect_pending(journal, *, read_runner):
                 output = layout.get(observed)
                 if output is None or output not in active or win["fullscreen"]:
                     status = "workspace_or_window_unavailable"
+                elif before.get("operation")==TILED_OPERATION:
+                    status = "two_tile_geometry_requires_manual_review"
                 elif before.get("operation")==GEOMETRY_OPERATION:
                     # A workspace match cannot establish a rectangle, nor
                     # can a recycled con_id prove the original window after

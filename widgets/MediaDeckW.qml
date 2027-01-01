@@ -18848,6 +18848,8 @@ PanelWindow {
         geometryArea: deck.screen ? Qt.rect(8, Math.round(deck.desktopTopReservation),
             deck.screen.width - 16, deck.deckUsableHeight) : null
         geometryFootprint: deck.layoutCanMove ? ({width: deck.implicitWidth, height: deck.implicitHeight}) : null
+        geometryPositionMargins:deck.layoutCanMove&&deck.screen?({
+            left:deck.margins.left,bottom:deck.screen.height-deck.dragScreenTop-deck.implicitHeight}):null
         positionCustom: deck.layoutPositionInUse
         positionReadout: "HI-FI COMPOSITION"
         onManagedPositionResetRequested: {

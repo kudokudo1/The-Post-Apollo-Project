@@ -162,6 +162,22 @@ Item {
     property var geometryOutput: null
     property var geometryArea: null
     property var geometryFootprint: null
+    // Actual layer margins, not a guessed default or parsed readout.
+    property var geometryPositionMargins:managedTitlePosition
+    readonly property var positionFieldSnapshot:TitleDrag.freeze(geometryOutputName,geometryOutput,
+        geometryArea,geometryFootprint,geometryPositionMargins)
+    function requestFieldMove(original,x,y){
+        if(!managedManagementOwnerActive||!positionAvailable||positionLocked
+                ||!TitleDrag.same(original,positionFieldSnapshot)||![x,y].every(Number.isFinite))return false;
+        const target=PositionPolicy.leftBottomMargins(geometryOutput,geometryArea,geometryFootprint,{x:Math.round(x),y:Math.round(y)});
+        if(!target.ok)return false;
+        // Semantic owners already expose a checked direct-move route via the
+        // title gesture; never turn arbitrary coordinates into fake presets.
+        if(typeof managedTitleDragSubmit==="function")
+            return managedTitleDragSubmit("move",{output:geometryOutputName,x:target.x,y:target.y})===true;
+        if(managedSemanticPresets)return false;
+        managedPositionRequested(geometryOutputName,target.x,target.y);return true;
+    }
     property bool positionCustom: false
     property string positionReadout: ""
     readonly property bool positionAvailable: positionSupported && geometryReady
@@ -285,6 +301,8 @@ Item {
                 positionAvailable: panelFrame.positionAvailable
                 positionCustom: panelFrame.positionCustom
                 positionReadout: panelFrame.positionReadout
+                positionSnapshot:panelFrame.positionFieldSnapshot
+                onPositionMoveRequested:(original,x,y)=>panelFrame.requestFieldMove(original,x,y)
                 onPositionRequested: (horizontal, vertical) => panelFrame.requestPreset(horizontal, vertical)
                 onPositionResetRequested: {
                     if (panelFrame.managed && panelFrame.visible && panelFrame.geometryReady

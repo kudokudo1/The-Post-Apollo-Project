@@ -88,9 +88,11 @@ test("position controls are opt-in and route only to the immediate owner",()=>{
     const m=file("components/TesseractMenu.qml"), p=file("widgets/ProjectorW.qml");
     assert.match(m,/property bool positionSupported: false/);
     assert.match(m,/property bool positionAvailable: false/);
-    assert.match(m,/onLeftClicked: root.positionRequested\(modelData.x, modelData.y\)/);
+    assert.match(m,/TesseractPositionField\s*\{/);
+    assert.match(m,/onMoveRequested:\(original,x,y\)=>root.positionMoveRequested\(original,x,y\)/);
+    assert.doesNotMatch(m,/label: "TOP L"/);
     assert.match(m,/onLeftClicked: root.positionResetRequested\(\)/);
-    assert.match(m,/available: root.positionAvailable && root.contextActive && root.open && !root.descendantOpen/);
+    assert.match(m,/available:root.positionSupported&&root.positionAvailable&&root.ownerControlsActive&&!root.positionLocked/);
     assert.match(m,/label: "RESET TO DOCK"/);
     assert.doesNotMatch(m,/child\.position(?:Supported|Available|Requested|ResetRequested)/);
     assert.match(p,/positionSupported: true/);
@@ -104,7 +106,7 @@ test("lock controls reflect owner state and leave nested management independent"
     const m=file("components/TesseractMenu.qml"), p=file("widgets/ProjectorW.qml");
     assert.match(m,/property bool lockSupported: false/);
     assert.match(m,/enabledSlider: validStepDomain && root.dimensionEnabled/);
-    assert.match(m,/available: root.positionAvailable .* !root.positionLocked/);
+    assert.match(m,/available:root.positionSupported&&root.positionAvailable&&root.ownerControlsActive&&!root.positionLocked/);
     assert.match(m,/available: root.positionCustom .* !root.positionLocked/);
     assert.match(m,/root.locksRequested\(!root.positionLocked, root.dimensionLocked\)/);
     assert.match(m,/root.locksRequested\(root.positionLocked, !root.dimensionLocked\)/);

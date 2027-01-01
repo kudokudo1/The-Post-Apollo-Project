@@ -113,7 +113,11 @@ SoulPopup {
     property bool positionAvailable: false
     property bool positionCustom: false
     property string positionReadout: ""
+    // Retain the existing programmatic preset signal for compatibility;
+    // the user-facing map submits exact logical-pixel placement instead.
     signal positionRequested(real horizontal, real vertical)
+    property var positionSnapshot:null
+    signal positionMoveRequested(var original,real x,real y)
     signal positionResetRequested()
 
     title: "TESSERACT // " + widgetName
@@ -450,36 +454,21 @@ SoulPopup {
                     color: Colors.cyan
                     wrapMode: Text.Wrap
                 }
-                Grid {
+                TesseractPositionField {
+                    id:positionField
                     visible: root.positionSupported || root.showUnsupportedOwnerControls
                     width: parent.width
-                    columns: 3
-                    spacing: 4
-                    Repeater {
-                        model: [
-                            { label: "TOP L", x: 0, y: 0 },
-                            { label: "TOP C", x: 0.5, y: 0 },
-                            { label: "TOP R", x: 1, y: 0 },
-                            { label: "MID L", x: 0, y: 0.5 },
-                            { label: "CENTER", x: 0.5, y: 0.5 },
-                            { label: "MID R", x: 1, y: 0.5 },
-                            { label: "BOT L", x: 0, y: 1 },
-                            { label: "BOT C", x: 0.5, y: 1 },
-                            { label: "BOT R", x: 1, y: 1 }
-                        ]
-                        delegate: ActionButton {
-                            required property var modelData
-                            width: Math.max(0, (controls.width - 8) / 3)
-                            height: 28
-                            label: modelData.label
-                            accentColor: Colors.magenta
-                            available: root.positionAvailable && root.contextActive && root.open && !root.descendantOpen && !root.positionLocked && root.ownerGeometryReady && root.positionSupported
-                            acceptedButtons: Qt.LeftButton
-                            keyboardActivationSignal: "leftClicked"
-                            Accessible.name: "Move owner to " + modelData.label
-                            onLeftClicked: root.positionRequested(modelData.x, modelData.y)
-                        }
-                    }
+                    snapshot:root.positionSnapshot
+                    available:root.positionSupported&&root.positionAvailable&&root.ownerControlsActive&&!root.positionLocked
+                    onMoveRequested:(original,x,y)=>root.positionMoveRequested(original,x,y)
+                }
+                SoulPopupText {
+                    visible:positionField.visible&&positionField.admitted&&!!positionField.displayPosition
+                    width:parent.width;font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap
+                    text:positionField.admitted&&positionField.displayPosition
+                        ? positionField.snapshot.output+" // X "+Math.round(positionField.displayPosition.x)
+                          +" / Y "+Math.round(positionField.displayPosition.y)
+                          +(positionField.dragging?" // RELEASE TO MOVE":"") : ""
                 }
                 ActionButton {
                     visible: root.positionSupported || root.showUnsupportedOwnerControls

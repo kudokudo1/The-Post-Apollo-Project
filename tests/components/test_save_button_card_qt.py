@@ -77,12 +77,21 @@ def face(button, expected):
     target=tuple(int(expected[i:i+2],16) for i in (1,3,5))
     assert any(max(abs(a-b) for a,b in zip((p.red(),p.green(),p.blue()),target))<10 for p in pixels), (button.objectName(),expected,[p.name() for p in pixels])
 for idx in range(9):
-    b=find("save_"+str(idx));QTest.mouseMove(window,QPoint(900,10));QTest.qWait(40);face(b,"#1b0623");raster(b)
+    b=find("save_"+str(idx));assert not next(i for i in walk(b) if i.objectName()=="saveActionCaption").isVisible();QTest.mouseMove(window,QPoint(900,10));QTest.qWait(40);face(b,"#1b0623");raster(b)
     QTest.mouseMove(window,pos(b));QTest.qWait(50);assert b.property("hovered");face(b,"#f2be4e");raster(b)
     QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,pos(b));QTest.qWait(40);assert b.property("pressed");face(b,"#16051f");raster(b)
     QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,pos(b));QTest.qWait(40)
     b.setProperty("selected",True);QTest.qWait(40);raster(b)
 assert window.property("saves")==9
+rect=find("rectSaveAs")
+caption=next(i for i in walk(rect) if i.objectName()=="saveActionCaption")
+assert caption.isVisible() and caption.property("text")=="Save As" and not caption.property("truncated")
+QTest.mouseMove(window,pos(rect));QTest.qWait(50);face(rect,"#f2be4e");raster(rect)
+assert caption.property("color").name()=="#1b0623"
+QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,pos(rect));QTest.qWait(50);face(rect,"#16051f");raster(rect)
+QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,pos(rect));QTest.qWait(50)
+assert window.property("saves")==10
+
 # Refit the actual mounted component on a rail size change.
 resized=find("save_0");resized.setWidth(25.5);resized.setHeight(23.5);QTest.qWait(100);raster(resized)
 resized.setWidth(18);resized.setHeight(18);QTest.qWait(100);raster(resized)

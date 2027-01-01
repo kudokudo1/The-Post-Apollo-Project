@@ -16,6 +16,7 @@ Window{
             C.SaveButton{required property var modelData;required property int index;objectName:"save_"+index;width:modelData[0];height:modelData[1];onSaveRequested:root.saves++}
         }
     }
+    C.SaveButton{objectName:"rectSaveAs";x:600;y:25;width:140;height:32;compactIconOnly:false;actionCaption:"Save As";onSaveRequested:root.saves++}
     W.SoulArtboardDraft{id:doc}
     W.SoulCanvasNewDialog{x:5;y:90;width:430;height:460;doc:doc;canvas:null}
     QtObject{

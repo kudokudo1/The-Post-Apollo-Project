@@ -28,6 +28,7 @@ for width in (220,320):
         button=find('soulCanvasCommand_'+key)
         art=find('soulCanvasSaveCardArtwork_'+key)
         label=find('soulCanvasSaveCaption_'+key)
+        assert label.isVisible() and label.property("text")==("Save As" if key=="save-as" else "Save") and not label.property("truncated")
         pos=button.mapToScene(QPointF(button.width()/2,button.height()/2)).toPoint()
         QTest.mouseMove(window,QPoint(1,1));QTest.qWait(75)
         actual_face(button,"#1b0623")

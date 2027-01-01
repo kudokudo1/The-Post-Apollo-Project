@@ -13,6 +13,11 @@ on:
       - 'widgets/CredenzaW.qml'
       - 'components/MediaDeckCartridge*'
       - 'tests/media/test_credenza_cassette_return.cjs'
+      - 'widgets/MediaDeckSourceReturnPolicy.js'
+      - 'widgets/MediaDeckEjectedTakeDisc.qml'
+      - 'widgets/MediaDeckLooseCassette.qml'
+      - 'tests/media/test_loose_source_return.cjs'
+      - 'tests/media/test_loose_source_return_pointer.py'
       - 'widgets/MediaDeckW.qml'
       - 'services/media/HeadlessMediaController.qml'
       - 'scripts/media/media_controller*.py'
@@ -30,6 +35,7 @@ jobs:
       - run: node --test tests/components/test_media_format_artwork.cjs
       - run: python3 tests/media/test_headless_controller.py
       - run: node tests/media/test_credenza_cassette_return.cjs
+      - run: node tests/media/test_loose_source_return.cjs
   native:
     runs-on: ubuntu-latest
     container: { image: 'fedora:44' }
@@ -45,3 +51,16 @@ jobs:
           runner="$(find /usr -name qmltestrunner -type f -print -quit)"
           test -n "$runner"
           "$runner" -input tests/components/optical_native
+  loose-source-pointer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0
+      - run: pip install PySide6==6.10.1
+      - env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+        run: python -B tests/media/test_loose_source_return_pointer.py

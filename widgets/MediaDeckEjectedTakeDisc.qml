@@ -19,7 +19,11 @@ PanelWindow {
     }
     property bool desktopSaveEnabled: false
     property bool desktopSaveHeld: false
-    readonly property bool desktopSaveIdle: !!disc && pilePickable && !inDiscTransfer
+    property bool sourceReturnPending: false
+    // A file-backed carrier is never discarded by the generic stock gesture.
+    readonly property bool sourceReturnRequired: !!disc && (!!disc.shelfFile || !!disc.shelfSource || disc.kind==="dvd" || disc.kind==="shelf-file")
+    signal sourceReturnRequested(var exact)
+    readonly property bool desktopSaveIdle: !!disc && !sourceReturnPending && pilePickable && !inDiscTransfer
         && !discGrip.pressed && !liftGrip.pressed && !discSlide.running && !discFall.running
     signal desktopSaveRequested(var exact)
     property var output: null
@@ -491,9 +495,11 @@ PanelWindow {
         }
         MouseArea {
             id: discGrip
-            enabled: !layer.desktopSaveHeld && (layer.pilePickable || pressed) && (layer.disc?.kind!=="shelf-file" || layer.upwardMouthY<=0)
+            enabled: !layer.desktopSaveHeld && !layer.sourceReturnPending && (layer.pilePickable || pressed) && (layer.disc?.kind!=="shelf-file" || layer.upwardMouthY<=0)
             property bool draggedDisc: false
             property point pressPoint
+            property var rightReceipt: null
+            property bool rightMoved: false
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             // One projection controls both visible position and drop admission.
@@ -520,6 +526,14 @@ PanelWindow {
                     layer.looseFaceAngle=DiscWheel.turn(receipt,amount);
             }
             onPressed: mouse => {
+                rightReceipt=null;
+                if (mouse.button===Qt.RightButton) {
+                    rightMoved=false;
+                    pressPoint=mapToItem(layer.contentItem,mouse.x,mouse.y);
+                    if (!discFall.running && !discSlide.running && !layer.inDiscTransfer)
+                        rightReceipt=layer.disc;
+                    return;
+                }
                 discFall.stop(); discSlide.stop(); edgeMouthReveal.stop();
                 layer.directRecorderEject=false;layer.downwardMouthY=0;layer.upwardMouthY=0;
                 if (mouse.button === Qt.LeftButton) {
@@ -529,6 +543,11 @@ PanelWindow {
                 }
             }
             onPositionChanged: mouse => {
+                if (pressedButtons & Qt.RightButton) {
+                    const point=mapToItem(layer.contentItem,mouse.x,mouse.y);
+                    rightMoved=rightMoved || Math.hypot(point.x-pressPoint.x,point.y-pressPoint.y)>6;
+                    return;
+                }
                 if (!(pressedButtons & Qt.LeftButton)) return;
                 const point=mapToItem(layer.contentItem,mouse.x,mouse.y);
                 const limit=Math.max(9,Qt.styleHints?.startDragDistance ?? 9);
@@ -549,6 +568,7 @@ PanelWindow {
                 draggedDisc=false;
             }
             onCanceled: {
+                rightReceipt=null;
                 if (draggedDisc) layer.discReleased(layer.disc,Qt.point(-10000,-10000));
                 draggedDisc=false;
             }
@@ -556,7 +576,12 @@ PanelWindow {
                 // Written PX9 media has no recorder inventory fallback. Until
                 // a separate archive/export owner is qualified, never discard
                 // its only exact physical receipt via stock right-click.
-                if (mouse.button===Qt.RightButton && layer.disc?.kind!=="px9-data-cdr-written") layer.disc=null;
+                if (mouse.button!==Qt.RightButton) return;
+                const exact=rightReceipt;
+                rightReceipt=null;
+                if (!exact || rightMoved || exact!==layer.disc || layer.inDiscTransfer) return;
+                if (layer.sourceReturnRequired) layer.sourceReturnRequested(exact);
+                else if (exact.kind!=="px9-data-cdr-written") layer.disc=null;
             }
         }
     }

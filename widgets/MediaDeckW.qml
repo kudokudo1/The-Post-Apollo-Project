@@ -1,5 +1,6 @@
 import "MediaDeckTrayRhythm.js" as TrayRhythm
 import "MediaDeckPortableMediaPolicy.js" as PortableWork
+import "MediaDeckSourceReturnPolicy.js" as SourceReturn
 import "../components/Px7FormatExamples.js" as Px7Examples
 import "../components/MediaFormatReference.js" as FormatReference
 import "../components/Px9NumericEntry.js" as Px9Numeric
@@ -5418,6 +5419,46 @@ PanelWindow {
         return tape && px7LooseTape.park(tape,Qt.point(home.x,home.y),Qt.point(home.x,port.point.y),port.point.y)
             ? "CASSETTE SET OUT / DRAG TO AN OPEN BAY" : "CASSETTE COULD NOT BE SET OUT";
     }
+    property var looseSourceReturn: null
+    function requestLooseSourceReturn(source,exact,cassette) {
+        const spec=cassette ? SourceReturn.folderSpec(exact) : SourceReturn.fileSpec(exact);
+        if (!spec || looseSourceReturn || source?.sourceReturnPending || !source?.desktopSaveIdle
+                || (cassette ? source.token!==exact : source.disc!==exact)) {
+            ejectedTakeDisc.notice="ORIGINAL SOURCE UNAVAILABLE OR MEDIA BUSY / CARRIER KEPT";
+            return false;
+        }
+        looseSourceReturn=Object.freeze({source,exact,cassette,spec,output:source.parkedOutput});
+        source.sourceReturnPending=true;
+        const tool=Quickshell.shellPath(spec.kind==="tape" ? "scripts/media/credenza_media_source.py" : "scripts/media/credenza_disc_source.py");
+        const args=spec.kind==="tape" ? ["tape-exact",spec.path,spec.identity]
+            : ["disc-recheck",spec.path,spec.folder,spec.identity];
+        looseSourceReturnCheck.exec(["/usr/bin/python3","-B",tool,...args]);
+        return true;
+    }
+    function completeLooseSourceReturn(request,proof) {
+        if (!request || !request.source) return false;
+        const source=request.source;
+        const valid=source.sourceReturnPending && source.parkedOutput===request.output
+            && (request.cassette ? source.token===request.exact : source.disc===request.exact)
+            && SourceReturn.matches(request.spec,proof);
+        source.sourceReturnPending=false;
+        const returned=valid && (request.cassette ? source.retire(request.exact) : source.retireExact(request.exact));
+        ejectedTakeDisc.notice=returned ? "RETURNED TO ORIGINAL FILESYSTEM / ORIGINAL UNCHANGED"
+            : "ORIGINAL SOURCE CHANGED OR UNAVAILABLE / CARRIER KEPT";
+        return !!returned;
+    }
+    Process {
+        id:looseSourceReturnCheck
+        stdout:StdioCollector {id:looseSourceReturnProof}
+        onExited: code => {
+            const request=deck.looseSourceReturn;
+            deck.looseSourceReturn=null;
+            if (!request || !request.source) return;
+            let proof=null;
+            try {if (code===0) proof=JSON.parse(looseSourceReturnProof.text);} catch (_) {}
+            deck.completeLooseSourceReturn(request,proof);
+        }
+    }
     function returnCredenzaMedia(packet,port,position) {
         const exact=packet?.media;
         if (packet!==shelfTopPacket || !port?.visible || port.screen!==screen || !position || !exact) return false;
@@ -6644,6 +6685,7 @@ PanelWindow {
             readonly property string desktopSaveKind: disc?.kind==="px9-data-cdr-written" ? "optical-written" : "take"
             desktopSaveEnabled:desktopMedia.canSave(desktopSaveKind,portable,disc)
             onDesktopSaveRequested: exact=>desktopMedia.request(desktopSaveKind,portable,exact)
+            onSourceReturnRequested: exact=>deck.requestLooseSourceReturn(portable,exact,false)
             property bool opticalAutoEject: false
             pilePickable: !ejectPile || ejectedTakeDisc.pileTop(ejectPile,ejectPileMouth)===portable
             readonly property bool topLiftOwner: deck.px7TopLiftSurface === portable
@@ -6691,6 +6733,7 @@ PanelWindow {
         readonly property string desktopSaveKind: disc?.kind==="px9-data-cdr-written" ? "optical-written" : "take"
         desktopSaveEnabled:desktopMedia.canSave(desktopSaveKind,ejectedOpticalDisc,disc)
         onDesktopSaveRequested: exact=>desktopMedia.request(desktopSaveKind,ejectedOpticalDisc,exact)
+        onSourceReturnRequested: exact=>deck.requestLooseSourceReturn(ejectedOpticalDisc,exact,false)
         // Prime the output before Shelf or Optical produces a loose DVD.
         // An empty disc mask stays click-through while this surface is warm.
         screen: parkedOutput ?? output
@@ -8944,6 +8987,8 @@ PanelWindow {
         workingMode:deck.mediaWorkOn(token ? parkedOutput : output)
         output: deck.screen
         wheelRotationEnabled: true
+        sourceReturnEnabled:!!SourceReturn.folderSpec(token)
+        onSourceReturnRequested: exact=>deck.requestLooseSourceReturn(px7LooseTape,exact,true)
         desktopSaveEnabled:!turned && desktopMedia.canSave("cassette",px7LooseTape,token)
         onDesktopSaveRequested: exact=>desktopMedia.request("cassette",px7LooseTape,exact)
         warm: deck.recorderFullTapeRoom || (!!deck.px7CassetteAtMouth && deck.recorderControlsReady && !deck.px7Detached)

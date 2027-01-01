@@ -10,7 +10,39 @@ Window {
     property bool seamEnabled: true
     property int closeRequests: 0
     property int sizeRequests: 0
+    property int trayResizeRequests: 0
+    property bool castMoved:false
     property string requestedSize: ""
+    // Same round molded components/geometry as Hi-Fi's tray and body Soul.
+    C.SoulButton {
+        objectName:"hifiRoundSoul"
+        x:100;y:380;width:33;height:33
+        mediaRoundHardware:true;moldedInkStates:true
+        plasticMaterial:Object.assign({},C.Colors.shelfPlastic,{seamIllumination: lab.seamEnabled})
+    }
+    C.ResizeCubeButton {
+        objectName:"hifiRoundCube"
+        x:153;y:380;width:33;height:33
+        mediaRoundHardware:true;moldedStateRimOnly:true;managementEnabled:true
+        plasticMaterial:Object.assign({},C.Colors.shelfPlastic,{seamIllumination: lab.seamEnabled})
+        onResizeStepRequested:delta=>lab.trayResizeRequests+=delta
+    }
+    // Same fixed top-cast slot as the real Hi-Fi close opener; the cap
+    // travel exposes the left gap and never paints a halo over its face.
+    Rectangle {
+        objectName:"hifiCastSlot"
+        x:230;y:365;width:14;height:38;radius:3;color:C.Colors.shelfPlastic.recess
+        C.RecessedLightSpill {
+            objectName:"hifiCastEmitter"
+            anchors.fill:parent;socketRadius:parent.radius;capRadius:3
+            capRect:Qt.rect(lab.castMoved?4:0,0,parent.width,parent.height)
+            strength:1.5
+        }
+        Rectangle {
+            x:lab.castMoved?4:0;width:parent.width;height:parent.height;radius:3
+            color:C.Colors.shelfPlastic.base;border.color:C.Colors.shelfPlastic.edge
+        }
+    }
     C.WidgetChrome {
         id: chrome
         objectName: "seamChrome"

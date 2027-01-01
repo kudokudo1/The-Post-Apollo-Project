@@ -2,6 +2,7 @@
 """Actual managed header seam optics and pointer ownership on private Qt."""
 import os,tempfile
 from pathlib import Path
+import math
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
 from PySide6.QtCore import QPointF,QUrl,Qt
@@ -12,6 +13,13 @@ from PySide6.QtTest import QTest
 
 owner=(Path(__file__).resolve().parents[2]/"widgets/CredenzaW.qml").read_text()
 assert 'managedHeaderPlasticMaterial: Object.assign({}, shelfMaterial, {seamIllumination: true})' in owner
+deck=(Path(__file__).resolve().parents[2]/"widgets/MediaDeckW.qml").read_text()
+assert 'managedHeaderPlasticMaterial: Object.assign({}, deck.housingMaterial, {seamIllumination: true' in deck
+body=deck.split('objectName: "mediaDeckBodySoulShortcut"',1)[1].split("component ControlBayCrease",1)[0]
+assert "seamIllumination: true" in body and "mediaRoundHardware: true" in body
+assert 'objectName:"mediaDeckTopCloseRecessLight"' in deck
+assert 'capRect:Qt.rect(topCloseCap.x,topCloseCap.y,topCloseCap.width,topCloseCap.height)' in deck
+assert 'visible: !cap.powerCloseStyle && cap.opener.enabled' in deck
 app=QGuiApplication([])
 with tempfile.TemporaryDirectory(prefix="molded-header-") as d:
     stub=Path(d)/"Quickshell";stub.mkdir()
@@ -66,7 +74,7 @@ with tempfile.TemporaryDirectory(prefix="molded-header-") as d:
         assert b.property("pressed") and cap.y()==6
         assert cap.property("color").name()=="#301c3a"
         if palette=="close":assert b.property("foregroundColor")==b.property("hoverForegroundColor")
-        assert emitter.y()==cap.y()-2
+        assert emitter.property("capRect").y()==cap.y()-1
         QTest.mouseRelease(win,Qt.LeftButton,Qt.NoModifier,center(b));QTest.qWait(100)
         if palette=="soul":
             assert b.property("pinned")
@@ -76,7 +84,7 @@ with tempfile.TemporaryDirectory(prefix="molded-header-") as d:
         if palette=="close":
             assert win.property("closeRequests")==1
         idle()
-        assert cap.y()==2 and emitter.y()==0
+        assert cap.y()==2 and emitter.property("capRect").y()==1
 
     # Native comparative pixel witness: only toggle each emitter's intensity
     # while everything else (including native glyph, cap and all other
@@ -102,6 +110,16 @@ with tempfile.TemporaryDirectory(prefix="molded-header-") as d:
         assert not outside,(palette,state,"light leaked onto housing",outside[:20])
         assert not covered,(palette,state,"light appeared over cap",covered[:20])
         assert len(changed)>25,(palette,state,"no illuminated seam",len(changed))
+        if state=="idle":
+            # Sample the actual deeper bottom gap at its center. Brightness
+            # must fall toward the fixed wall, with no isolated hard stroke.
+            cx=x0+w//2
+            ystart=y0+round(cap.y()+cap.height())
+            profile=[delta(on,off,cx,y) for y in range(ystart,y0+h-1)]
+            assert len(profile)>=3 and profile[0]>profile[-1]+8,(palette,profile)
+            assert all(a>=b-2 for a,b in zip(profile,profile[1:])),(palette,profile)
+            assert len(set(profile))>=3,(palette,profile)
+            print("SOFT_SEAM_PROFILE",palette,profile)
         colors=[on.pixelColor(x,y) for x,y in changed]
         if palette=="close":assert any(c.red()>c.green()*2 for c in colors)
         else:
@@ -129,6 +147,51 @@ with tempfile.TemporaryDirectory(prefix="molded-header-") as d:
         QTest.mouseMove(win,loc);QTest.mouseRelease(win,button,Qt.NoModifier,loc);idle()
         b.dismissInformation() if palette=="soul" else None
         b.setProperty("moldedSeamStrength",1.0)
+
+    # Native round sockets: real pointer travel and no spill outside the
+    # physical circular well or over the actual circular cap interior.
+    for name in ("hifiRoundSoul","hifiRoundCube"):
+        b=find(name);assert b.property("moldedSeamIllumination")
+        cap=find("moldedActionKeyFace",b);emitter=find("moldedSeamSpectralEmitter",b)
+        assert emitter.property("socketRadius")>10 and emitter.property("capRadius")>10
+        idle();b.setProperty("moldedSeamStrength",1.0);on=grab()
+        b.setProperty("moldedSeamStrength",0.0);off=grab()
+        p=b.mapToScene(QPointF(0,0));x0,y0=round(p.x()),round(p.y());w,h=round(b.width()),round(b.height())
+        count=0
+        for y in range(-4,h+4):
+            for x in range(-4,w+4):
+                if delta(on,off,x0+x,y0+y)<=2:continue
+                count+=1
+                assert math.hypot(x+.5-w/2,y+.5-h/2)<w/2+0.05,(name,"leak",x,y)
+                assert math.hypot(x+.5-cap.x()-cap.width()/2,y+.5-cap.y()-cap.height()/2)>=cap.width()/2-1,(name,"cap leak",x,y)
+        assert count>20,(name,count)
+        b.setProperty("moldedSeamStrength",1.5)
+        QTest.mouseMove(win,center(b));QTest.qWait(60)
+        QTest.mousePress(win,Qt.LeftButton,Qt.NoModifier,center(b));QTest.qWait(40)
+        assert b.property("pressed") and cap.y()==6
+        assert not find("moldedActionRoundRimGlow",b).isVisible()
+        QTest.mouseRelease(win,Qt.LeftButton,Qt.NoModifier,center(b));QTest.qWait(60)
+        if name=="hifiRoundSoul":
+            assert b.property("pinned");b.dismissInformation()
+        else:assert win.property("trayResizeRequests")==1
+        idle();b.setProperty("moldedSeamStrength",1.0)
+        print("ROUND_SEAM_PIXELS",name,count,"no housing/cap leakage")
+    # Actual tiny cast geometry: no fictional light if the slot is fully
+    # occluded; four-pixel travel exposes a smooth field only in the hole.
+    cast=find("hifiCastEmitter");slot=find("hifiCastSlot")
+    p=slot.mapToScene(QPointF(0,0));x0,y0=round(p.x()),round(p.y())
+    cast.setProperty("strength",1.5);idle();on=grab()
+    cast.setProperty("strength",0.0);off=grab()
+    assert all(delta(on,off,x0+x,y0+y)<=2 for x in range(14) for y in range(38))
+    win.setProperty("castMoved",True);cast.setProperty("strength",1.5);on=grab()
+    cast.setProperty("strength",0.0);off=grab()
+    # Exclude the legitimate rounded cut corners; the cap interior
+    # itself remains exactly unchanged by the slot illumination.
+    assert all(delta(on,off,x0+x,y0+y)<=2 for x in range(5,14) for y in range(3,35))
+    profile=[delta(on,off,x0+x,y0+19) for x in range(4)]
+    assert profile[-1]>profile[0]+8 and len(set(profile))>=3,profile
+    print("HIFI_CAST_SLOT_PROFILE",profile)
+    cast.setProperty("strength",1.5)
 
     # Existing physical material without the opt-in must keep the former
     # exact overlay and palette, with visible paint beyond the allocation.

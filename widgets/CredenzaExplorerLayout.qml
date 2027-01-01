@@ -7,7 +7,8 @@ import "../components/MediaFormatReference.js" as FormatReference
 import "CredenzaFileSizes.js" as Sizes
 import "CredenzaMediaBrowsing.js" as MediaBrowse
 
-// The Credenza's Media and Files views share the chassis but not view state.
+// One live browser uses the existing media artwork, file and physical carrier controls.
+// Legacy isolated layout fixtures retain their original scope.
 Item {
     id: root
     objectName: "shelfExplorerLayout"
@@ -22,6 +23,11 @@ Item {
     }
     readonly property int galleryIconSize:readable(compactLayout?136:158)
     property bool filesView: false
+    property bool unifiedBrowser:false
+    property bool pinnedMediaListing:false
+    readonly property bool mediaContext:!filesView||(unifiedBrowser&&pinnedMediaListing&&!soulImagePicker)
+    readonly property bool mediaActionRow:mediaContext&&selectedEntry?.kind==="f"&&!!Formats.supportedLocalMediaFormat(selectedEntry)
+        && Array.isArray(selectedEntry.identity)&&selectedEntry.identity.length===2&&!!selectedEntry.modifiedExact
     property string fileFilter: ""
     property int fileSort: 0
     property bool filterEditing: false
@@ -31,7 +37,7 @@ Item {
         filterEditing=false;
         listingFilter.focus=false;
     }
-    onVisibleChanged: if (!visible) { closeFilter(); pendingMediaPlace=""; }
+    onVisibleChanged: if (!visible) { closeFilter(); pendingMediaPlace="";pendingExternal=false; }
     onFileFilterChanged: {
         if (filesView && selectedPath && !rows.some(row=>row.path===selectedPath)) selectedPath="";
     }
@@ -77,11 +83,11 @@ Item {
     property bool usbAvailable: false
     property string usbFeedback: ""
     signal usbRequested(var row)
-    readonly property bool canSendUsb: !filesView && usbAvailable && !scanning && !!selectedEntry
+    readonly property bool canSendUsb: mediaActionRow && usbAvailable && !scanning && !!selectedEntry
         && /\.mp4$/i.test(selectedEntry.name) && selectedEntry.sizeBytes >= 12
         && selectedEntry.sizeBytes <= 268435456 && !!selectedEntry.identity && !!selectedEntry.modifiedExact
         && [homePath,homePath+"/Music",homePath+"/Videos"].includes(currentPath)
-    readonly property bool canSetOutDvd: !filesView && dvdAvailable && !scanning && !!selectedEntry
+    readonly property bool canSetOutDvd: mediaActionRow && dvdAvailable && !scanning && !!selectedEntry
         && /\.mp4$/i.test(selectedEntry.name) && MediaBrowse.typedDvdFolder(currentPath,homePath)
     required property var fileProvider
     readonly property string currentPath: fileProvider.currentDir
@@ -174,7 +180,8 @@ Item {
     readonly property bool canOpenFolder: selectedEntry?.kind==="d" && !selectedEntry.isParent
         && canNavigate(selectedEntry.path)
     property var knownMediaPlaces: []
-    readonly property var mediaPlaces: [{name:"Home",path:homePath}].concat(knownMediaPlaces)
+    readonly property var mediaPlaces: [{name:"Home",path:homePath}].concat(knownMediaPlaces,
+        unifiedBrowser&&mediaCassetteRoot&&mediaCassetteRoot!==homePath&&!knownMediaPlaces.some(p=>p.path===mediaCassetteRoot)?[{name:"Cassette",path:mediaCassetteRoot}]:[])
     readonly property string parentLocation: filesView ? fileProvider.parentPath(currentPath)
         : MediaBrowse.up(currentPath,homePath,mediaCassetteRoot)
     readonly property int mediaFolderCount: filesView ? 0 : rows.filter(row=>row.isDir).length
@@ -191,7 +198,7 @@ Item {
         ? "NEXT LOCATION // " + (mediaPlaces.find(place=>place.path===pendingMediaPlace)?.name ?? "")
         : scanning ? "READING LOCATION"
         : fileProvider.scanError ? "LOCATION COULD NOT BE READ"
-        : filesView ? (fileFeedback || fileOutletFeedback || cassetteFeedback || (cassetteFolderSelected ? "" : "SELECT A FOLDER TO SET OUT A CASSETTE") || (rows.length + " ITEMS")) : (usbFeedback || dvdFeedback || cdFeedback || fileOutletFeedback || mediaBrowseSummary)
+        : filesView ? (fileFeedback || fileOutletFeedback || cassetteFeedback || (unifiedBrowser?(usbFeedback||dvdFeedback||cdFeedback):"") || (cassetteFolderSelected?"SELECTED FOLDER / SET OUT CASSETTE":(rows.length + " ITEMS"))) : (usbFeedback || dvdFeedback || cdFeedback || fileOutletFeedback || mediaBrowseSummary)
     property var history: []
     property int historyIndex: -1
     // Unlike row selection or carrier admission, an already-admitted root
@@ -199,10 +206,11 @@ Item {
     // Keep only the latest explicit destination while the provider retires
     // its current scan. Closing/switching the view cancels that intent.
     property string pendingMediaPlace: ""
+    property bool pendingExternal:false
     onScanningChanged: if (!scanning && pendingMediaPlace) Qt.callLater(flushMediaPlace)
     onFilesViewChanged: if (filesView) pendingMediaPlace=""
     onCurrentPathChanged: {
-        pendingMediaPlace="";
+        pendingMediaPlace="";pendingExternal=false;
         selectedPath=""; selectedDirectory=null; folderClick=null; fileFeedback="";
         if (filesView) {closeFilter();fileFilter="";}
     }
@@ -218,17 +226,19 @@ Item {
     function canNavigate(path) {
         return !scanning && !!path && path !== currentPath && (filesView
             ? path === homePath || path === parentLocation || history.includes(path)
+                || unifiedBrowser&&mediaPlaces.some(place=>place.path===path)
                 || rows.some(row => row.isDir && row.path === path)
             : MediaBrowse.allowed(path,homePath,mediaCassetteRoot)
                 && (path===parentLocation || mediaPlaces.some(place=>place.path===path)
                     || history.includes(path) || rows.some(row=>row.isDir && row.path===path)));
     }
     function canRequestMediaPlace(path) {
-        return !filesView && visible && MediaBrowse.allowed(path,homePath,mediaCassetteRoot)
+        return (!filesView||unifiedBrowser) && visible && MediaBrowse.allowed(path,homePath,mediaCassetteRoot)
             && mediaPlaces.some(place=>place.path===path);
     }
     function requestMediaPlace(path) {
         if (!canRequestMediaPlace(path)) return false;
+        pendingExternal=false;
         if (path===currentPath) {
             pendingMediaPlace="";
             compactPane="explorer";
@@ -244,12 +254,22 @@ Item {
     }
     function flushMediaPlace() {
         if (scanning || !pendingMediaPlace) return;
-        const path=pendingMediaPlace;
-        pendingMediaPlace="";
-        if (canRequestMediaPlace(path) && path!==currentPath) go(path,0);
+        const path=pendingMediaPlace, external=pendingExternal;
+        pendingMediaPlace="";pendingExternal=false;
+        if(external)goExternal(path);
+        else if (canRequestMediaPlace(path) && path!==currentPath) go(path,0);
     }
-    function go(path, step) {
-        if (!canNavigate(path)) return false;
+    function goExternal(path) {
+        // Only the already validated external IPC path or a verified cassette
+        // receipt reaches this method. Both participate in the same history.
+        if(!unifiedBrowser||!path)return false;
+        pendingMediaPlace="";pendingExternal=false;
+        if(scanning){pendingMediaPlace=path;pendingExternal=true;return true;}
+        if(path===currentPath){compactPane="explorer";if(fileProvider.browseRowsDirectory!==path||fileProvider.shelfMediaBrowse!==fileProvider.scanShelfMedia)fileProvider.refreshBrowse();return true;}
+        return go(path,0,true);
+    }
+    function go(path, step, external=false) {
+        if (!(external&&unifiedBrowser&&!scanning&&path&&path!==currentPath) && !canNavigate(path)) return false;
         const from=currentPath;
         const next=step ? history : (historyIndex < 0 ? [from] : history.slice(0,historyIndex+1)).concat([path]);
         const nextIndex=step ? historyIndex+step : next.length-1;
@@ -308,11 +328,11 @@ Item {
         return true;
     }
     function formatLabel(entry) {
-        if (filesView) return entry ? (entry.isDir ? "FOLDER" : entry.kind === "l" ? "SYMBOLIC LINK"
+        if (filesView&&!unifiedBrowser) return entry ? (entry.isDir ? "FOLDER" : entry.kind === "l" ? "SYMBOLIC LINK"
             : entry.mime) : "—";
         if (entry?.isDir) return "FOLDER";
         const format = Formats.supportedLocalMediaFormat(entry);
-        return format ? (Formats.spindleKind(format) || format).toUpperCase() : "—";
+        return format ? (Formats.spindleKind(format) || format).toUpperCase() : entry?.kind==="l"?"SYMBOLIC LINK":entry?.mime??"—";
     }
     // Use the actual managed body, not screen size or requested window mode.
     readonly property bool compactLayout: width < 620 || height < 380
@@ -566,7 +586,7 @@ Item {
                         objectName: "shelfParent"
                         available: root.canNavigate(root.parentLocation)
                         onTriggered: root.go(root.parentLocation,0) }
-                    HardwareKey { objectName: "shelfSwitchView"; label: root.filesView ? "MEDIA" : "FILES"; wide: true
+                    HardwareKey { visible:!root.unifiedBrowser;objectName: "shelfSwitchView"; label: root.filesView ? "MEDIA" : "FILES"; wide: true
                         accentColor: Colors.magenta
                         accessibleLabel: root.filesView ? "Switch to Credenza Media" : "Switch to Credenza Files"
                         onTriggered: root.viewRequested()
@@ -766,10 +786,10 @@ Item {
                                 label: modelData.name
                                 labelPixelSize: root.readable(12)
                                 selected: modelData.path === (root.pendingMediaPlace || root.currentPath)
-                                available: root.filesView ? !root.scanning : root.canRequestMediaPlace(modelData.path)
+                                available: root.unifiedBrowser||!root.filesView ? root.canRequestMediaPlace(modelData.path) : !root.scanning
                                 acceptedButtons: Qt.LeftButton
                                 onLeftClicked: {
-                                    if (!root.filesView) root.requestMediaPlace(modelData.path);
+                                    if (!root.filesView||root.unifiedBrowser) root.requestMediaPlace(modelData.path);
                                     else if (modelData.path !== root.currentPath) root.go(modelData.path,0);
                                     else root.compactPane = "explorer";
                                 }
@@ -894,7 +914,7 @@ Item {
                                 // The ActionButton owns its MouseArea's wheel event:
                                 // forward it rather than swallowing a wheel over a tile.
                                 onWheel: event => { root.folderClick=null; listingRail.handleWheel(event); }
-                                readonly property bool mediaFolderCassette: !root.filesView
+                                readonly property bool mediaFolderCassette: root.mediaContext
                                     && modelData.kind==="d" && modelData.isDir && !modelData.isParent
                                 LocalFileMediaArtwork {
                                     id: mediaFace
@@ -1130,31 +1150,37 @@ Item {
                     }
                 }
                 RowLayout {
+                    visible:root.unifiedBrowser||!root.filesView
                     Layout.fillWidth: true
                     spacing: 4
                     HardwareKey {
-                        visible: !root.filesView
+                        visible: root.unifiedBrowser||!root.filesView
                         objectName: "shelfSetOutDvd"; label: "SET OUT DVD"; wide: true; accentColor: Colors.cyan
                         accessibleLabel: "Set the selected MP4 out as a DVD to drag onto Optical"
                         available: root.canSetOutDvd
                         onTriggered: root.dvdRequested(root.selectedEntry)
                     }
                     HardwareKey {
-                        visible: !root.filesView && Formats.audioSeatAllowed(root.selectedEntry?.name)
+                        visible: root.unifiedBrowser||(!root.filesView && Formats.audioSeatAllowed(root.selectedEntry?.name))
                         objectName: root.writeCdrVisible && /\.wav$/i.test(root.selectedEntry?.name ?? "") ? "shelfWriteCdr" : "shelfSetOutCd"
                         readonly property bool writingToOptical: objectName === "shelfWriteCdr"
                         label: writingToOptical ? "WRITE CD-R" : "SET OUT CD"; wide: true; accentColor: writingToOptical ? Colors.yellow : Colors.cyan
                         accessibleLabel: writingToOptical ? "Write the selected WAV to the seated PX-9 Data CD-R" : "Set the selected audio file out from the Credenza top slot as a disc"
-                        available: (writingToOptical ? root.writeCdrAvailable : root.cdAvailable) && !root.scanning && !!Formats.supportedLocalMediaFormat(root.selectedEntry)
+                        available: (writingToOptical ? root.writeCdrAvailable : root.cdAvailable) && !root.scanning && root.mediaActionRow && Formats.audioSeatAllowed(root.selectedEntry?.name)
                         onTriggered: if (writingToOptical) root.writeCdrRequested(root.selectedEntry); else root.cdRequested(root.selectedEntry)
                     }
                     HardwareKey {
-                        visible: !root.filesView && root.usbConnected
+                        visible: root.unifiedBrowser||(!root.filesView && root.usbConnected)
                         objectName: "shelfSendOpticalUsb"; label: "SEND USB"; wide: true; accentColor: Colors.cyan
                         accessibleLabel: "Send the selected MP4 and its bytes to the connected Optical USB-C inbox"
                         available: root.canSendUsb
                         onTriggered: root.usbRequested(root.selectedEntry)
                     }
+                    Item{Layout.fillWidth:true;Layout.minimumWidth:0}
+                }
+                RowLayout {
+                    visible:root.filesView
+                    Layout.fillWidth:true;spacing:4
                     HardwareKey {
                         visible: root.filesView
                         objectName: "shelfOpenFile"; label: root.soulImagePicker?(root.soulImagePickerPurpose==="import"?"IMPORT INTO SOUL":"OPEN IN SOUL"):"OPEN"; wide: true; accentColor: Colors.cyan

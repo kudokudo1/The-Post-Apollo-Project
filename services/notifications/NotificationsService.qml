@@ -1095,6 +1095,18 @@ Singleton {
         for (let i = 0; i < nativeActions.length; i++) {
             const action = nativeActions[i];
             if (action && String(action.identifier || "") === identifier) {
+                // BlueFerry's default callback has no Social navigation
+                // authority. Open the local owner instead, without invoking
+                // the native action as well (it may acknowledge/dismiss).
+                if (identifier === "default") {
+                    const row = indexOfNotification(notifications, id);
+                    const destination = row < 0 ? null
+                        : ApolloNotificationRoute.socialRouteFor(notifications.get(row));
+                    if (destination && destination.view === "phone") {
+                        apolloNavigationRequested(destination);
+                        return true;
+                    }
+                }
                 action.invoke();
                 // Quickshell closes nonresident native notifications itself.
                 return true;
@@ -2257,6 +2269,17 @@ Singleton {
         const zoomSurface=ZoomIdentity.notificationSurface(entry,BrowserSiteIdentity);
         if (zoomSurface) return {widget:"camera",view:"zoom",surface:zoomSurface};
         return ApolloNotificationRoute.routeFor(entry);
+    }
+
+    // Explicit Bring Here on a Social-owned source enters the resident
+    // owner instead of independently starting the desktop application.
+    function requestSocialDestination(eventId) {
+        const index = indexOfNotification(notifications, String(eventId || ""));
+        if (index < 0) return false;
+        const destination = ApolloNotificationRoute.socialRouteFor(notifications.get(index));
+        if (!destination) return false;
+        apolloNavigationRequested(destination);
+        return true;
     }
 
     function hasApolloDestination(eventId) {

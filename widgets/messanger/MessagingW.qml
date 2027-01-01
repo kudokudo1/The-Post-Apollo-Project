@@ -88,8 +88,10 @@ PanelWindow {
         id: discordLaunchProcess
 
         onExited: function(exitCode, exitStatus) {
-            if (exitCode !== 0)
+            if (exitCode !== 0) {
+                messagingWindow.discordActivationStarted = false;
                 console.log("MessagingW: Vesktop launch request failed:", exitCode, exitStatus);
+            }
         }
     }
 
@@ -253,6 +255,7 @@ PanelWindow {
         }
 
         onExited: function(exitCode,exitStatus) {
+            messagingWindow.discordDockRequestSent = false;
             if (messagingWindow.headerBusy) headerOwner.invalidate("geometry helper exited");
         }
         onStarted: {
@@ -260,8 +263,10 @@ PanelWindow {
             messagingWindow.updateGeometryHelperMode();
             messagingWindow.setGeometryWatch(messagingWindow.menuOpen);
 
-            if (messagingWindow.menuOpen)
+            if (messagingWindow.menuOpen) {
+                messagingWindow.continueDiscordDock();
                 messagingWindow.requestGroupGeometry();
+            }
         }
     }
 
@@ -614,11 +619,11 @@ PanelWindow {
 
     onDiscordSelectedChanged: updateGeometryHelperMode()
 
-    // A cold Social FloatingWindow must reach its intended Sway rectangle
-    // before Vesktop is launched, restored, or allowed to provide geometry.
+    // Launch and host mapping may overlap. Exact docking still waits for
+    // the admitted Social rectangle; it must never adopt a transient guest.
     onSocialReadyChanged: {
         if (socialReady && menuOpen && discordSelected && !discordReady)
-            showDiscord();
+            continueDiscordDock();
     }
     onDiscordReadyChanged: updateGeometryHelperMode()
     onDiscordDockedChanged: {
@@ -1317,18 +1322,20 @@ PanelWindow {
         sendGeometryHelper(payload);
     }
 
-    function helperCenterDiscord(x, y, width, height) {
+    function helperCenterDiscord(x, y, width, height, focusWindow) {
         sendGeometryHelper({
             op: "centerDiscord",
+            conId: discordWindowConId,
             x: Math.round(x),
             y: Math.round(y),
             width: Math.max(1, Math.round(width)),
-            height: Math.max(1, Math.round(height))
+            height: Math.max(1, Math.round(height)),
+            focus: focusWindow === true
         });
     }
 
     function helperShowDiscord(focusWindow) {
-        sendGeometryHelper({
+        return sendGeometryHelper({
             op: "showDiscord",
             focus: focusWindow === true
         });
@@ -1598,7 +1605,10 @@ PanelWindow {
         // upstream nominal size and center it; never adopt or enlarge it.
         ignoreDiscordGeometryUntil = Date.now() + 180;
 
-        helperCenterDiscord(x, y, vesktopSplashWidth, vesktopSplashHeight);
+        const focus = restoreSelectorAfterDiscordShow !== true
+            && discordWindowConId > 0 && discordRaisedSplashConId !== discordWindowConId;
+        if (focus) discordRaisedSplashConId = discordWindowConId;
+        helperCenterDiscord(x, y, vesktopSplashWidth, vesktopSplashHeight, focus);
     }
 
     function syncSocialGeometry(focusWindow) {
@@ -1663,15 +1673,43 @@ PanelWindow {
     // DISCORD LIFECYCLE
     // ============================================================
 
+    // Mode navigation never changes the selected phone grant/profile, nor
+    // infers a conversation from notification text or display metadata.
+    function openPhoneFromNotification() {
+        if (afterHeader(function() { messagingWindow.openPhoneFromNotification(); }))
+            return false;
+        if (!menuOpen)
+            menuOpen = true;
+        // Retire the external actor through its normal owner before making
+        // the Phone companion visible. In particular the external input mask
+        // must not leave only the left app rail clickable.
+        if (externalSelected)
+            activateApp(0, false);
+        appSelector.settingsOpen = false;
+        appSelector.publisherOpen = false;
+        phonePane.selectedSection = "MESSAGES";
+        appSelector.phoneOpen = true;
+        focusAppSelector();
+        socialWindow.requestActivate();
+        return appSelector.phoneOpen;
+    }
+
     function openDiscordFromTray() {
         if (!menuOpen)
             menuOpen = true;
 
-        // Finish the existing menu-open reset and map before selecting Discord.
-        // This is the same controller path as a direct Social app selection.
+        // Finish the synchronous menu-open reset, not the compositor map.
+        // Repeated notification/tray clicks while starting are not launches.
         Qt.callLater(function () {
-            if (messagingWindow.menuOpen)
-                messagingWindow.activateApp(1);
+            if (!messagingWindow.menuOpen) return;
+            if (messagingWindow.discordSelected
+                    && !appSelector.phoneOpen && !appSelector.settingsOpen
+                    && !appSelector.publisherOpen) {
+                if (messagingWindow.discordReady) messagingWindow.raiseDiscord();
+                else messagingWindow.showDiscord();
+                return;
+            }
+            messagingWindow.activateApp(1);
         });
     }
 
@@ -1693,53 +1731,59 @@ PanelWindow {
         });
     }
 
+    property bool discordActivationStarted: false
+    property bool discordDockRequestSent: false
+    property int discordRaisedSplashConId: 0
+
     function showDiscord() {
         if (!menuOpen || !discordSelected)
             return;
-
+        if (discordActivationStarted) {
+            continueDiscordDock();
+            return;
+        }
+        discordActivationStarted = true;
+        discordDockRequestSent = false;
+        discordRaisedSplashConId = 0;
         discordReady = false;
         discordDocked = false;
         discordConfigured = false;
         discordWindowConId = 0;
         ignoreDiscordGeometryUntil = 0;
 
-        if (!swayGeometryReady)
+        if (!swayGeometryReady && !swayGeometryProcess.running)
             refreshSwayGeometry();
 
-        // Do not launch/restore Vesktop against a transient, half-mapped Social
-        // window. onSocialReadyChanged resumes this request after verified
-        // placement, including when Social is opened by the tray.
-        if (!socialReady)
-            return;
-
-        // Arm the exact-window docking request before the single-instance
-        // restore can publish a visible main BrowserWindow.
-        helperShowDiscord(restoreSelectorAfterDiscordShow !== true);
+        // Request exact docking immediately when the host is already ready.
+        // Otherwise start the provider now, and arm geometry only after the
+        // compositor acknowledges Social's intended rectangle.
+        continueDiscordDock();
         var externallyActivated = discordExternalActivationPending;
         discordExternalActivationPending = false;
-
-        // Launch/restore the provider independently from geometry discovery.
-        // setsid -f makes this short-lived Process return immediately instead
-        // of staying attached to Vesktop for the lifetime of the application.
-        if (!externallyActivated) {
-            if (discordLaunchProcess.running)
-                discordLaunchProcess.running = false;
+        if (!externallyActivated && !discordLaunchProcess.running) {
             discordLaunchProcess.exec([
                 "bash", "-lc",
                 "setsid -f flatpak run dev.vencord.Vesktop >/dev/null 2>&1"
             ]);
         }
-
-        // The helper consumes the armed request only for the discovered main
-        // window; no desktop geometry is promoted before a verified dock.
         Qt.callLater(function () {
-            messagingWindow.requestGroupGeometry();
+            if (messagingWindow.menuOpen && messagingWindow.discordSelected)
+                messagingWindow.requestGroupGeometry();
         });
+    }
+
+    function continueDiscordDock() {
+        if (!menuOpen || !discordSelected || !discordActivationStarted
+                || !socialReady || discordDockRequestSent)
+            return;
+        discordDockRequestSent = helperShowDiscord(restoreSelectorAfterDiscordShow !== true);
     }
 
     function hideDiscord() {
         if (afterHeader(function() { messagingWindow.hideDiscord(); })) return;
         restoreSelectorAfterDiscordShow = false;
+        discordActivationStarted = false;
+        discordDockRequestSent = false;
         discordRaiseDelay.stop();
         discordReady = false;
         discordDocked = false;
@@ -1868,6 +1912,11 @@ PanelWindow {
         }
         // Disarm Discord before the selector flips: otherwise an already
         // focused Vesktop could send one stale fast-follow update first.
+        if (index === 1 && discordSelected && discordActivationStarted) {
+            if (discordReady) raiseDiscord();
+            else continueDiscordDock();
+            return;
+        }
         if (index === 1) {
             discordReady = false;
             discordDocked = false;
@@ -2620,7 +2669,7 @@ PanelWindow {
 
             Qt.callLater(function () {
                 if (sharedPositionReady)
-                    messagingWindow.syncSocialGeometry(true);
+                    messagingWindow.syncSocialGeometry(!messagingWindow.externalSelected);
             });
 
             socialFocusDelay.attempts = 0;

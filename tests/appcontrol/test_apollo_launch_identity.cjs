@@ -7,14 +7,14 @@ const bridge=fs.readFileSync('services/camera/ZoomIdentityPolicy.js','utf8').rep
 const ZoomNavigationBridge={matchesDesktop:new Function(bridge+'\nreturn desktopId;')()};
 const js=fs.readFileSync('widgets/AppControlNativeArtwork.js','utf8').replace(/^\.pragma library\s*$/m,'');
 const artwork=new Function(js+'\nreturn {primaryRoute,artwork,displayName,installedArtwork,installedDisplayName,installedSearchAlias,launchDisplayName};')();
-function make(selectedModeIndex,appLaunchMode,settings=true,camera=true,credenza=true){
-    return new Function('NativeArtwork','ZoomNavigationBridge','selectedModeIndex','appLaunchMode','openSystemSettings','openCamera','openCredenza',`
+function make(selectedModeIndex,appLaunchMode,settings=true,camera=true,credenza=true,discord=true){
+    return new Function('NativeArtwork','ZoomNavigationBridge','selectedModeIndex','appLaunchMode','openSystemSettings','openCamera','openCredenza','openDiscord',`
         const appsModeIndex=0,appLaunchToolbox=1,appLaunchBottle=2;
         function favoriteSourceItem(e){return e?._favoriteRecord?e._sourceItem:null;}
         function appEntryIsFlatpak(e){return e?.flatpak===true;}
         ${get}
         return {apolloLaunchRoute,appSourceLabel,appPackagingSourceLabel};`)
-        (artwork,ZoomNavigationBridge,selectedModeIndex,appLaunchMode,settings?()=>true:null,camera?()=>true:null,credenza?()=>true:null);
+        (artwork,ZoomNavigationBridge,selectedModeIndex,appLaunchMode,settings?()=>true:null,camera?()=>true:null,credenza?()=>true:null,discord?()=>true:null);
 }
 test('only actual exact Apollo routes, not packaging or title',()=>{
     const r=make(0,0);
@@ -24,6 +24,11 @@ test('only actual exact Apollo routes, not packaging or title',()=>{
     for(const id of ['post-apollo-shelf','post-apollo-shelf.desktop'])assert.equal(r.apolloLaunchRoute({id}),'credenza');
     assert.equal(r.apolloLaunchRoute({id:'post-apollo-shelf-extra',name:'Credenza'}),'');
     assert.equal(r.appSourceLabel({id:'post-apollo-shelf.desktop'}),'APOLLO');
+    assert.equal(r.apolloLaunchRoute({id:'dev.vencord.Vesktop.desktop'}),'discord');
+    assert.equal(r.apolloLaunchRoute({id:'vesktop'}),'discord');
+    assert.equal(r.apolloLaunchRoute({id:'org.example.vesktop',name:'Vesktop'}),'');
+    assert.equal(make(0,0,true,true,true,false).apolloLaunchRoute({id:'vesktop'}),'');
+    assert.equal(make(0,1).apolloLaunchRoute({id:'vesktop'}),'');
     assert.equal(r.appSourceLabel({id:'org.gnome.snapshot',flatpak:true}),'APOLLO');
     assert.equal(r.appPackagingSourceLabel({id:'org.gnome.snapshot',flatpak:true}),'FLATPAK');
     assert.equal(r.appSourceLabel({id:'org.example.camera',name:'Camera',flatpak:true}),'FLATPAK');

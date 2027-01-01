@@ -293,6 +293,15 @@ PanelWindow {
                 && ["native","web"].includes(route.surface)) {
             return cameraWindow.openZoomFromNavigation(route.surface);
         }
+        if (widget === "social") {
+            if (route.view === "phone")
+                return messagingWindow.openPhoneFromNotification();
+            if (route.view === "discord") {
+                messagingWindow.openDiscordFromTray();
+                return true;
+            }
+            return false;
+        }
         if (widget === "cpu") {
             if (route.view === "diagnostics") {
                 if (!CpuPlusDiagnostics.selectExactReport(route.reportKind, route.reportId, false)) return false;
@@ -1089,7 +1098,8 @@ PanelWindow {
                                 const route=NativeAppPresentation.primaryRoute(entry,false,
                                     typeof appControlMountBindings.openSystemSettings==="function",
                                     typeof appControlMountBindings.openCamera==="function",
-                                    typeof appControlMountBindings.openCredenza==="function",ZoomDesktopIdentity.desktopId);
+                                    typeof appControlMountBindings.openCredenza==="function",ZoomDesktopIdentity.desktopId,
+                                    typeof appControlMountBindings.openDiscord==="function");
                                 return {name:NativeAppPresentation.launchDisplayName(entry,route,sharedWidgetRegistry.entries,entry.name||""),
                                     searchAlias:NativeAppPresentation.installedSearchAlias(entry.id)};
                             }
@@ -1143,6 +1153,11 @@ PanelWindow {
                     if (trashWindow.menuOpen && trashWindow.activeMode === "cleanup")
                         trashWindow.menuOpen = false;
                     return true;
+                }
+                function openDiscord() {
+                    if (!messagingWindow) return false;
+                    messagingWindow.openDiscordFromTray();
+                    return messagingWindow.menuOpen;
                 }
                 function openCredenza() {
                     // Same admitted owner as the exact desktop IPC openFiles
@@ -2026,6 +2041,7 @@ PanelWindow {
                     owner: messagingWindow
                     widgetId: "social"
                     displayName: "SOCIAL"
+                    canonicalHumanName: "Social"
                     geometryMode: "social"
                 }
                 notificationsReference: notificationsHubWindow

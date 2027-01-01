@@ -1530,6 +1530,9 @@ class Bridge:
         with self.command_lock:
             if self.command_frozen.is_set() or self.live_owner_hold:
                 return
+            if target == "social" and self.discord_selected and not self.discord_docked:
+                message = dict(message)
+                message["focus"] = False
             previous = self.pending_sync.get(target)
 
             if previous is not None:
@@ -1549,6 +1552,8 @@ class Bridge:
             if (self.browser_identity_id is not None and self.x_selected
                     and target == self.browser_site):
                 message["scopeIdentity"] = self.browser_identity_id
+            if target == "social" and self.discord_selected and not self.discord_docked:
+                message["focus"] = False
             self.pending_sync[target] = message
 
         self.command_event.set()
@@ -1669,6 +1674,14 @@ class Bridge:
                 self.discord_docked = bool(
                     message.get("discordDocked", False)
                 ) and self.discord_selected and self.discord_ready
+                # Retire a queued host focus from the preceding native page;
+                # otherwise its later resize can bury the provider startup.
+                # Deliberate keyboard-selector focus after docking is intact.
+                if self.discord_selected and not self.discord_docked:
+                    with self.command_lock:
+                        pending = self.pending_sync.get("social")
+                        if pending:
+                            pending["focus"] = False
                 self.x_selected = bool(message.get("xSelected", False))
                 self.x_ready = bool(message.get("xReady", False))
                 self.x_docked = (
@@ -1685,6 +1698,12 @@ class Bridge:
                 if not self.discord_con_id:
                     self.sample_event.set()
                     continue
+                # A late splash-centering request cannot resize/focus its
+                # replacement main container or a switched-away provider.
+                if (message.get("conId") != self.discord_con_id
+                        or not self.discord_selected or self.discord_kind != "splash"
+                        or not self.discord_visible):
+                    continue
                 x = int(message.get("x", 0))
                 y = int(message.get("y", 0))
                 width = max(1, int(message.get("width", 300)))
@@ -1695,6 +1714,7 @@ class Bridge:
                     f'{criteria} border none; '
                     f'{criteria} resize set width {width} px height {height} px; '
                     f'{criteria} move absolute position {x} px {y} px'
+                    + (f'; {criteria} focus' if message.get("focus") is True else "")
                 )
                 continue
 

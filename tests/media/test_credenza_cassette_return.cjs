@@ -19,6 +19,16 @@ try {
     const other=Object.freeze({kind:"tape",media:Object.freeze({folder:target}),folderIdentity:identity});
     const SourceReturn=vm.runInNewContext(fs.readFileSync(path.join(root,"widgets/MediaDeckSourceReturnPolicy.js"),"utf8")+"\n({folderSpec,fileSpec,matches})");
     const TopSlot=vm.runInNewContext(fs.readFileSync(path.join(root,"widgets/CredenzaMediaSlotPolicy.js"),"utf8")+"\n({canReceive})");
+    const receivingPort={visible:true,point:{x:100,y:100},aperture:180};
+    const rect=(x,y,d=60)=>({x:x-d/2,y:y-d/2,width:d,height:d});
+    // Round disc can be aimed by the actual center or its previous leading
+    // bottom edge with a continuous insertion path; cassette stays edge-only.
+    for(const y of [64,70,80,90,100,105]) assert.equal(TopSlot.canReceive(receivingPort,rect(100,y),60,true),true);
+    assert.equal(TopSlot.canReceive(receivingPort,rect(100,70),60),true);
+    assert.equal(TopSlot.canReceive(receivingPort,rect(100,100),60),false);
+    for(const pose of [rect(130,100),rect(100,122),rect(100,58),rect(100,100,181),{...rect(100,100),height:45}])
+        assert.equal(TopSlot.canReceive(receivingPort,pose,pose.width,true),false);
+    assert.equal(TopSlot.canReceive({...receivingPort,visible:false},rect(100,100),60,true),false);
     const output={}, c={menuOpen:true,soulPickerActive:false,topPort:{visible:true,point:{x:100,y:100},aperture:180},screen:output,topMediaPacket:first,pendingCd:null,pendingTape:null,pendingCassetteIssue:null,pendingFileOutlet:null,SourceReturn,TopSlot};
     const spec=SourceReturn.folderSpec({folder:target,folderIdentity:identity});
     vm.createContext(c);vm.runInContext(source("completeCredenzaCassetteReturn"),c);
@@ -64,6 +74,15 @@ try {
         const firstLoad=c.pendingDisc;c.pendingDisc=null;
         assert.equal(c.completeCredenzaDiscAdmission(firstLoad,null),false);
         assert.equal(sourceOwner.disc,receipt);
+        // New center drop applies equally to ordinary files, audio and DVD.
+        sourceOwner.parkedRect=rect(106,104);
+        assert.equal(c.offerTopVoice(sourceOwner,receipt,sourceOwner.parkedRect,false),true);
+        assert.equal(c.offerTopVoice(sourceOwner,receipt,sourceOwner.parkedRect,true),true);
+        assert.equal(c.offerTopVoice(sourceOwner,receipt,sourceOwner.parkedRect,true),false);
+        const stale=c.pendingDisc;c.pendingDisc=null;sourceOwner.parkedRect=rect(145,100);
+        assert.equal(c.completeCredenzaDiscAdmission(stale,readFileProof()),false);
+        assert.equal(sourceOwner.disc,receipt);
+        sourceOwner.parkedRect=rect(106,104);
         assert.equal(c.offerTopVoice(sourceOwner,receipt,sourceOwner.parkedRect,false),true);
         assert.equal(c.offerTopVoice(sourceOwner,receipt,sourceOwner.parkedRect,true),true);
         const load=c.pendingDisc;c.pendingDisc=null;

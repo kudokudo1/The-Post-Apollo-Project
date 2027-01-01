@@ -6261,8 +6261,13 @@ PanelWindow {
         const credenzaFile=!!SourceReturn.fileSpec(disc);
         const credenzaDiameter=credenzaFile ? source.parkedRect.width : d;
         const canOfferCredenza=voice || ogg || encoded || credenzaFile;
-        const pose=canOfferCredenza && pointer.x>=0 && pointer.y>=0
-            ? Qt.rect(pointer.x-o.x,pointer.y-o.y,credenzaDiameter,credenzaDiameter) : null;
+        // Use the exact projected, screen-clamped disc center from the
+        // physical drag owner; raw pointer offset can disagree at an edge.
+        const credenzaCenter=canOfferCredenza
+            ? OpticalDropGeometry.carriedCenter(pointer,o,source.parkedRect,screen) : null;
+        const pose=credenzaCenter && Number.isFinite(credenzaDiameter)
+            ? Qt.rect(credenzaCenter.x-credenzaDiameter/2,credenzaCenter.y-credenzaDiameter/2,
+                credenzaDiameter,credenzaDiameter) : null;
         if (shelfMediaPortOwner?.offerTopVoice(source,canOfferCredenza?disc:null,pose,released)) {
             if (px7TopHover?.source===source) cancelPx7TopPreview();
             if (opticalTransferOrigin===source) resetOpticalDiscPreview();

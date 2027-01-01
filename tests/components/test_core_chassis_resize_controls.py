@@ -129,7 +129,7 @@ assert "CustomSize.frameAt(resizeTick, resizeKnots)" in time
 assert "onManagedSizeRequested: level => timew.requestWindowSize(level)" in time
 assert "onManagedResizeProgressRequested: tick => timew.requestWindowSizeTick(tick)" in time
 sizing = time.split("function requestWindowSizeTick(tick) {",1)[1].split("\n    }",1)[0]
-assert "if (!menuOpen || !CustomSize.validTick(tick)" in sizing
+assert "if (!menuOpen || !placement.ready || placement.dimensionLocked || !CustomSize.validTick(tick) || tick === resizeTick)" in sizing
 assert "resizeTick = tick;" in sizing
 assert not any(call in sizing for call in ("save(", "restore(", "reload(", "close(", "selectedMode"))
 assert "visible: true" in time and "mask: Region {" in time
@@ -149,9 +149,15 @@ assert "id: storedStatusRow" in notification
 assert 'managedCloseAccessibleName: "Close Notifications Hub"' in notification
 assert "onManagedCloseRequested: root.close()" in notification
 assert "function close() {\n        menuOpen = false;\n    }" in notification
-assert "onCloseRequested:\n                                        root.dismissNotification(" in notification, (
-    "Card dismiss must remain independent of whole-hub Close"
-)
+# Stored card deletion uses the actual exact-target Burn receipt, not Close.
+burn = notification.split("id:notificationBurn\n", 1)[1].split("// ===== NOTIFICATION TITLE", 1)[0]
+assert "burnTargetKey:JSON.stringify([notificationEntry.notificationId,notificationEntry.eventRevision])" in burn
+assert "root.dismissNotification(exact[0],exact[1])" in burn
+assert "notificationBurn.finishBurn(key,token,ok" in burn
+assert "root.close()" not in burn
+dismiss = notification.split("function dismissNotification(notificationId, expectedRevision)",1)[1].split("\n    }",1)[0]
+assert "if(Number(entry.eventRevision||0)!==expectedRevision)return false;" in dismiss
+assert "menuOpen =" not in dismiss
 # The hub still uses a compositor-controlled full-height PanelWindow.
 for item in ("top: true", "bottom: true", "right: true",
              "implicitWidth: root.panelWidth"):

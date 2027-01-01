@@ -31,16 +31,16 @@ assert 'hospitalModeAgeMs=' in shell
 assert 'hospitalMode=' in shell
 assert 'tsMs=' in shell
 assert 'shellRoot.syntagmaHospitalLastModeChangeMs = now;' in shell
-assert shell.count("hospitalWindow.toggle();") == 2
-assert shell.count("gitHost.toggle();") == 2
-
-# The synchronous duration wraps each *existing* dock toggle. Nothing changes
-# about which QML handler is invoked or what data the widgets refresh.
-# Both original toggle sites remain: IPC and dock. Only dock is timed.
-assert shell.count("hospitalWindow.toggle();") == 2
-assert shell.count("gitHost.toggle();") == 2
-assert 'reportSyntagmaToggleTime(\n                        "hospital"' in shell
-assert 'reportSyntagmaToggleTime(\n                        "git"' in shell
+# Dock handlers still time their original direct owner call; IPC/tablet
+# share a separately registered typed dispatch route without copying it.
+assert "ControlMenuPolicy.dispatch(action,{" in shell
+for widget,owner in (("hospital","hospitalWindow"),("git","gitHost")):
+    assert shell.count(f"{owner}.toggle();") == 1
+    assert shell.count(f"{widget}:()=>{owner}.toggle()") == 1
+    assert f'function {widget}(): void {{ shellRoot.routeControlMenu("{widget}"); }}' in shell
+    timed = shell.split(f"{owner}.toggle();",1)[1]
+    assert timed.lstrip().startswith("shellRoot.reportSyntagmaToggleTime(")
+    assert f'"{widget}", startMs, {owner}.menuOpen' in timed.split(");",1)[0]
 
 # Known crash avoidance (PR #243) and focus ownership remain untouched.
 for src in (git, hospital):

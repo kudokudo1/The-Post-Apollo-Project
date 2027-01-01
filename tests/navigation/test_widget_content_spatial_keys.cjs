@@ -56,7 +56,7 @@ test("Content selector is visibly separate from ModeButton and never owns focus"
   assert.match(nav,/item.contentKeyboardNavigationActive=keyboardPrimaryActive/);
   assert.match(nav,/typeof navigator.selectedItem.contentKeyboardPrimary/);
   assert.match(button,/contentKeyboardNavigationActive && hovered/);
-  assert.match(button,/pointerSecondaryHovered \? secondaryHoverFillColor : hoverFillColor/);
+  assert.match(button,/pointerSecondaryHovered && !heldHoverPaint \? secondaryHoverFillColor : hoverFillColor/);
   assert.match(button,/nav.followPointer\(actionButton\)/);
   assert.match(button,/keyboardSelectedForegroundColor: hoverForegroundColor/);
   assert.match(nav,/focus: false/);

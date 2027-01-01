@@ -15,7 +15,13 @@ def read(relative):
 def check_window_local_modes(relative, frame, mode_count):
     source = read(relative)
     assert f"readonly property bool standardModeKeysAvailable:" in source
-    assert f"root.menuOpen && root.activeFocusItem === {frame}" in source
+    if frame == "tasksFrame":
+        # The actual frame is a plain Item, not a FocusScope: its activeFocus
+        # is exclusive of native child editor focus. Preserve that boundary.
+        assert "root.menuOpen && tasksFrame.activeFocus" in source
+        assert re.search(r"(?m)^Item \{", read("components/WindowPanelFrame.qml"))
+    else:
+        assert f"root.menuOpen && root.activeFocusItem === {frame}" in source
     assert f"{frame}.forceActiveFocus();" in source
     assert "Keys.onShortcutOverride: function(event)" in source
     assert "Keys.onPressed: function(event)" in source
@@ -27,10 +33,11 @@ def check_window_local_modes(relative, frame, mode_count):
     assert "keyboardSelected: root.keyboardModeCursor === index" in source
     assert "keyboardActive: root.standardModeKeysAvailable" in source
     assert "property int keyboardModeCursor: 0" in source
-    # TASKS security forbids window-wide shortcuts; Company follows the
-    # same frame-only approach to protect native map and editing controls.
+    # TASKS security forbids actual window-wide Shortcut objects; its
+    # TaskUndoShortcut is an inert scoped Item called by the frame only.
+    # Company preserves the same frame-only navigation boundary.
     assert 'context: Qt.WindowShortcut' not in source
-    assert "Shortcut {" not in source
+    assert not re.search(r"(?m)^\s*(?:\w+\.)?Shortcut \{", source)
     assert "root.cycleMainMode(reverse ? -1 : 1)" in source
     assert "root.moveContentKey(event.key,event.modifiers)" in source
     assert "root.activateNavigationCursor()" in source
@@ -78,7 +85,14 @@ def test_tasks():
     assert "TaskProjectsPane {" in source
     assert "TaskPlannerPane {" in source
     assert "TaskSyncConnectionsPane {" in source
-    assert "root.activeFocusItem === tasksFrame" in source
+    assert "root.menuOpen && tasksFrame.activeFocus" in source
+    undo = read("widgets/tasks/TaskUndoShortcut.qml")
+    assert re.search(r"(?m)^Item \{", undo)
+    assert not re.search(r"(?m)^\s*(?:\w+\.)?Shortcut \{", undo)
+    assert "if (!activeScope || !matches(event))" in undo
+    assert "if (!cleanEditors || !owner || owner.ready !== true" in undo
+    assert "if (taskUndo.trigger(event))" in source
+    assert 'activeScope: root.menuOpen && !root.storageReviewNeeded && root.activeMode.id === "tasks"' in source
 
 
 def test_company():

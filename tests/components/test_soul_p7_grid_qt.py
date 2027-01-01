@@ -47,13 +47,36 @@ with tempfile.TemporaryDirectory() as d:
         assert columns>=1 and 8<=grip.width()<=12 and abs(gripHit.width()-grip.width())<.01
         assert local(grip,pane).x()==0 and local(grip,pane).y()==0
         assert bar.isVisible() and view.property("contentHeight")>view.height()
+        assert abs(local(bar,pane).y())<.03 and abs(bar.height()-pane.height())<.03,(label,bar.y(),bar.height(),pane.height())
+        assert abs(local(bar,pane).x()+bar.width()+1-pane.width())<.03,(local(bar,pane).x(),bar.width(),pane.width())
         for i in range(columns):
             a=button(sizes[i]);b=button(sizes[i+columns])
             pa,pb=local(a,pane),local(b,pane)
             assert abs(pa.x()-pb.x())<.03 and abs(a.width()-b.width())<.03,(label,i,pa,pb,a.width(),b.width())
             assert a.width()>=22 and abs(pb.y()-pa.y()-22)<.1
-            assert pa.x()+a.width()<=bar.x()+.1
+            assert pa.x()+a.width()<=local(bar,pane).x()+.1
         assert view.x()==grip.width()+2
+        # The full-height rail must be physically usable above the scroll
+        # viewport, not just a painted extension. Both end clicks map the
+        # exact content ends, without touching the pinned size or drag star.
+        fixed=local(button(sizes[0]),pane)
+        before=state()["thickness"]
+        def railClick(y):
+            point=bar.mapToScene(QPointF(bar.width()/2,y)).toPoint()
+            QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,point);QTest.qWait(80)
+        railClick(bar.height()-2)
+        assert abs(view.property("contentY")-(view.property("contentHeight")-view.height()))<.5,label
+        railClick(1)
+        assert abs(view.property("contentY"))<.5 and local(button(sizes[0]),pane)==fixed,label
+        assert state()["thickness"]==before
+        thumbStart=bar.mapToScene(QPointF(bar.width()/2,bar.property("starHandleSize")/2)).toPoint()
+        thumbEnd=bar.mapToScene(QPointF(bar.width()/2,bar.height()-2)).toPoint()
+        QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,thumbStart)
+        QTest.mouseMove(window,thumbEnd,80)
+        QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,thumbEnd);QTest.qWait(100)
+        assert abs(view.property("contentY")-(view.property("contentHeight")-view.height()))<.5,label
+        railClick(1)
+        assert abs(view.property("contentY"))<.5 and state()["thickness"]==before
         p=pane.mapToScene(QPointF(0,0)).toPoint()
         if os.environ.get("PA_P7_CAPTURE"):
             window.grabWindow().copy(QRect(p.x(),p.y(),int(pane.width()),int(pane.height()))).save(os.path.join(os.environ["PA_P7_CAPTURE"],label+".png"))

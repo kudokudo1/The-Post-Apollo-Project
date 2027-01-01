@@ -26,6 +26,9 @@ GEOMETRY_FIELDS = FIELDS | frozenset(("operation", "checkpoint_id", "window_key"
     "session_tag", "source_output", "target_output", "before_rect", "target_rect",
     "before_floating"))
 GEOMETRY_OPERATION = "ordinary-local-floating-geometry"
+TILED_OPERATION = "ordinary-local-two-tile-geometry"
+TILED_FIELDS = FIELDS | frozenset(("operation","checkpoint_id","session_tag","target_output","layout","placements"))
+TILE_PLACEMENT_FIELDS = frozenset(("con_id","app_id","window_key","before_rect","target_rect"))
 
 
 
@@ -72,7 +75,7 @@ def _clean_rect(rect):
 
 
 def _clean_before(before):
-    if not isinstance(before, dict) or set(before) not in (FIELDS, GEOMETRY_FIELDS):
+    if not isinstance(before, dict) or set(before) not in (FIELDS, GEOMETRY_FIELDS, TILED_FIELDS):
         raise JournalError("INVALID BEFORE STATE")
     con_id = before["con_id"]
     if type(con_id) is not int or con_id < 1 or con_id > 9007199254740991:
@@ -82,6 +85,38 @@ def _clean_before(before):
         if (not isinstance(value, str) or not 1 <= len(value) <= 128
                 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
             raise JournalError("INVALID BEFORE STATE")
+    if set(before) == TILED_FIELDS:
+        if before["operation"] != TILED_OPERATION or before["layout"] not in ("splith","splitv"):
+            raise JournalError("INVALID TILED GEOMETRY OPERATION")
+        if before["workspace"]!=before["target_workspace"]:
+            raise JournalError("TILED SCOPE MUST BE ONE WORKSPACE")
+        try:
+            if str(uuid.UUID(before["checkpoint_id"]))!=before["checkpoint_id"]:raise ValueError()
+        except (TypeError,ValueError,AttributeError) as exc:
+            raise JournalError("INVALID TILED CHECKPOINT ID") from exc
+        if not isinstance(before["session_tag"],str) or not re.fullmatch(r"[0-9a-f]{64}",before["session_tag"]):
+            raise JournalError("INVALID TILED SESSION")
+        output=before["target_output"]
+        if not isinstance(output,str) or not 1<=len(output)<=128 or any(ord(c)<32 or ord(c)==127 for c in output):
+            raise JournalError("INVALID TILED OUTPUT")
+        if not isinstance(before["placements"],list) or len(before["placements"])!=2:
+            raise JournalError("INVALID TWO-TILE SCOPE")
+        placements=[]
+        for row in before["placements"]:
+            if not isinstance(row,dict) or set(row)!=TILE_PLACEMENT_FIELDS:
+                raise JournalError("INVALID TILE RECORD")
+            ident,app=row["con_id"],row["app_id"]
+            if type(ident) is not int or not 1<=ident<=9007199254740991 or not isinstance(app,str) or not 1<=len(app)<=128 or any(ord(c)<32 or ord(c)==127 for c in app):
+                raise JournalError("INVALID TILE IDENTITY")
+            try:
+                if str(uuid.UUID(row["window_key"]))!=row["window_key"]:raise ValueError()
+            except (TypeError,ValueError,AttributeError) as exc:
+                raise JournalError("INVALID TILE WINDOW KEY") from exc
+            placements.append({**row,"before_rect":_clean_rect(row["before_rect"]),"target_rect":_clean_rect(row["target_rect"])})
+        if (len({r["con_id"] for r in placements})!=2 or len({r["app_id"] for r in placements})!=2
+                or len({r["window_key"] for r in placements})!=2 or placements[0]["con_id"]!=con_id or placements[0]["app_id"]!=before["app_id"]):
+            raise JournalError("AMBIGUOUS TILE PAIR")
+        return {**before,"placements":placements}
     if set(before) == GEOMETRY_FIELDS:
         if before["operation"] != GEOMETRY_OPERATION or type(before["before_floating"]) is not bool:
             raise JournalError("INVALID GEOMETRY OPERATION")

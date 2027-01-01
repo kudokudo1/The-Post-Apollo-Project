@@ -2931,12 +2931,15 @@ PanelWindow {
                     const actions = c.moved + c.opened + c.in_place;
                     const attention = c.skipped + c.pending;
                     const geometry = data.geometry_counts || ({verified:0,unavailable:0});
+                    const tiledGeometry = data.tiled_geometry_counts || ({verified:0,unsupported:0,uncertain:0});
                     timew.machineAutoRestoreStatus =
-                        (attention || geometry.unavailable ? "PARTIAL DESKTOP RESTORE" : "DESKTOP RESTORE COMPLETE")
+                        (attention || geometry.unavailable || tiledGeometry.uncertain || tiledGeometry.unsupported ? "PARTIAL DESKTOP RESTORE" : "DESKTOP RESTORE COMPLETE")
                         + " // " + actions + " READY // " + attention
                         + " NEED ATTENTION // " + geometry.verified + " FLOATING RECTANGLES VERIFIED"
                         + (geometry.unavailable ? " // " + geometry.unavailable + " GEOMETRY NOT VERIFIED" : "")
-                        + " // TILED SIZE MANAGED BY SWAY";
+                        + " // " + tiledGeometry.verified + " TILED RECTANGLES VERIFIED"
+                        + (tiledGeometry.unsupported ? " // " + tiledGeometry.unsupported + " TILED GEOMETRY NOT SUPPORTED" : "")
+                        + (tiledGeometry.uncertain ? " // " + tiledGeometry.uncertain + " TILED GEOMETRY NEEDS REVIEW" : "");
                 } catch (error) {
                     timew.machineAutoRestoreStatus = "RESTORE RESULT UNAVAILABLE";
                 }
@@ -7457,7 +7460,7 @@ PanelWindow {
                         TimeHashText {
                             width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10
                             color:Colors.cyan;glowActive:timew.menuOpen
-                            text:"Restore unique apps to saved workspaces/monitors and exact supported floating sizes/positions. Tiling is managed by Sway; duplicate windows need review."
+                            text:"Restore unique apps to saved workspaces/monitors and exact supported floating or simple two-tile sizes/positions. Other tiling and duplicate windows need review."
                         }
                         Row {
                             width: parent.width
@@ -7868,8 +7871,8 @@ PanelWindow {
                                         + " // " + timew.machineMovePendingItem.app_id
                                         + " " + timew.machineMovePendingItem.from_workspace
                                         + " > " + timew.machineMovePendingItem.to_workspace
-                                        + (timew.machineMovePendingItem.operation === "floating_geometry"
-                                          ? "\nFLOATING RECTANGLE // " + JSON.stringify(timew.machineMovePendingItem.before_rect)
+                                        + (["floating_geometry","two_tile_geometry"].includes(timew.machineMovePendingItem.operation)
+                                          ? "\nSAVED GEOMETRY // " + JSON.stringify(timew.machineMovePendingItem.before_rect)
                                           + " > " + JSON.stringify(timew.machineMovePendingItem.target_rect) : "")
                                       : ""
                                 color: Colors.cyan

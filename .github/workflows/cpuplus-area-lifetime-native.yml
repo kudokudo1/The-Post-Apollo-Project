@@ -1,0 +1,30 @@
+name: Console native ID and local bay lifetime
+on:
+  pull_request:
+    paths:
+      - 'widgets/CpuPlusW.qml'
+      - 'widgets/cpuplus/CpuPlusIdManagementPane.qml'
+      - 'widgets/cpuplus/CpuPlusIdDetailsEditor.qml'
+      - 'widgets/cpuplus/CpuPlusLocalManagementPane.qml'
+      - 'tests/fixtures/CpuPlusAreaLifetimeNative.qml'
+      - 'tests/components/run_cpu_area_lifetime_native.sh'
+      - '.github/workflows/cpuplus-area-lifetime-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        backend: [software, rhi]
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow nodejs wl-clipboard git ripgrep
+      - uses: actions/checkout@v4
+      - run: bash tests/components/run_cpu_area_lifetime_native.sh ${{ matrix.backend }}
+        env:
+          PA_CONSOLE_AREA_TEST: CI_DISPOSABLE_ONLY

@@ -118,3 +118,24 @@ behavior), no empty groups are observed, or the measured physical delta is not
 positive. The retained files and Atomic rollback are still verified. No V3
 helper, production headroom threshold, low-usage relocation, broad balance,
 or production approval is introduced by this evidence-only experiment.
+
+### Exact synthetic device-tail alignment follow-up
+
+The first constrained run 53126290213 correctly refused to execute its near-full
+operation: it independently found 21 MiB unallocated, not the required 1 MiB,
+with 6,101,663,744 bytes free inside data chunks. Ordinary empty-only reclaim,
+retained checksums and Atomic rollback passed. The follow-up retains the strict
+1 MiB admission gate. Before deleting its new scratch files, on the same
+serial/size/FSID/mount-ID-verified disposable 8 GiB guest disk, it inventories
+all committed physical DEV_EXTENT records and matches their lengths to the
+independent allocation-class totals. Only a small, completely free trailing
+range may be removed from the synthetic **Btrfs logical device size**, once.
+It independently rechecks every physical extent and allocation-class total,
+actual logical size, unchanged identity, and exact 1 MiB remaining. No allocated
+extent may intersect the proposed removed tail; a fragmented tail, failed
+resize, changed allocation, or missing evidence is blocked, not retried. No
+physical/host partition is resized. The subsequent one unchanged V2 attempt
+still requires committed empty data groups, internal free capacity, positive
+measured delta, and all retained-file checksums. This fixture alignment is
+not a new Reclaim Space operation or a production recovery recommendation.
+High metadata pressure remains a separate, explicitly unqualified workload.

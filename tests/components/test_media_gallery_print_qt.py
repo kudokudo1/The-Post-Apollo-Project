@@ -57,6 +57,9 @@ Item {
         assert title and meta and title.property("text")==name,(name,title)
         assert meta.property("text")==name.split(".")[-1].upper()+" / 1.2 MB"
         for ink in [title,meta]:
+            # The physical artwork is retained beneath bare ink. No rectangle
+            # or independent caption plate may obscure the original substrate.
+            assert len(ink.parentItem().childItems())==1
             assert ink.isVisible() and ink.width()>10 and ink.height()>3,(name,ink.width(),ink.height())
             scene=ink.mapToItem(a,ink.boundingRect())
             assert 0<=scene.x() and 0<=scene.y() and scene.right()<=a.width()+.01 and scene.bottom()<=a.height()+.01,(name,scene)

@@ -129,6 +129,9 @@ Window {
         assert not get("shelfGridFolderTotal_1")
         assert get("cassetteGalleryFilenameInk").property("text")=="Album"
         assert get("passiveCarrierFilenameInk").property("text")=="Report.txt"
+        printed_doc=get("passiveCarrierFilenameInk")
+        square=printed_doc.parentItem().parentItem()
+        assert square.property("squareDocument") and square.property("faceCornerRadius")==0
         for i in range(3):
             tile=get("shelfFile_"+str(i))
             assert tile.property("activeBorderWidth")==0

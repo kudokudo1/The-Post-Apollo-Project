@@ -17,8 +17,9 @@ PanelWindow {
 
     implicitWidth: 450
     implicitHeight: 300
-    // Match the current Clock owner screen; stay on the same output as TimeW.
-    screen: Quickshell.screens.find(s => s.name === "DP-5")
+    // The lazily mounted shell assigns the same resolved output as TimeW.
+    property var ownerOutput: null
+    screen: ownerOutput
     anchors {
         top: true
         right: true
@@ -34,7 +35,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus:
         authAgent.isActive ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     focusable: authAgent.isActive
-    visible: authAgent.isActive
+    visible: !!ownerOutput && authAgent.isActive
 
     function clearSecret() {
         if (responseField)

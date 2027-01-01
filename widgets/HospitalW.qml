@@ -1168,9 +1168,15 @@ PanelWindow {
         storedLevel:root.panelWidthStops.includes(root.panelWidthTick)?"width-"+root.panelWidthStops.indexOf(root.panelWidthTick):""
         restoreLevel:level=>{const i=placement.allowedLevels.indexOf(level);if(i<0)return false;root.panelWidthTick=root.panelWidthStops[i];return true;}
     }
+    // A negative layer-shell margin crosses the neighboring monitor's
+    // global origin; Qt then attributes this window to that other screen.
+    // Keep the native surface on its admitted output and shift only the
+    // already-offscreen glow gutter; visible chassis and custom position stay.
+    readonly property real logicalLeftMargin: placement.custom?placement.left:panelLeftMargin-glowGutter
+    readonly property real clippedLeftGutter: Math.max(0,-logicalLeftMargin)
     margins {
         top: panelTopMargin
-        left: placement.custom?placement.left:panelLeftMargin-glowGutter
+        left: Math.max(0,logicalLeftMargin)
         right: 0
         bottom: notificationBottomGap
     }
@@ -1195,7 +1201,7 @@ PanelWindow {
     mask: Region {
         x: 0
         y: 0
-        width: root.menuOpen ? root.width : 0
+        width: root.menuOpen ? Math.max(0,root.width-root.clippedLeftGutter) : 0
         height: root.menuOpen ? root.height : 0
     }
 
@@ -3741,6 +3747,7 @@ PanelWindow {
         // align this Hospital frame to Notifications' 8px visible inset.
         anchors.topMargin: root.frameInset
         anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: -root.clippedLeftGutter
 
         fillColor: Colors.black
         borderWidth: 1

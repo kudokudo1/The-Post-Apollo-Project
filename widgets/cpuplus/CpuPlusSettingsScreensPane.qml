@@ -130,8 +130,17 @@ Item {
                         onLeftClicked: pane.choose("")
                     }
                     GohuText {
+                        objectName: "shellDisplayPendingApplication"
                         width: parent.width
-                        text: "Bar placement does not change monitor settings."
+                        text: pane.displaySettings?.statusText || ""
+                        color: pane.displaySettings?.pendingApplication ? Colors.orange : Colors.white
+                        font.pixelSize: 9
+                        wrapMode: Text.Wrap
+                        visible: text.length > 0
+                    }
+                    GohuText {
+                        width: parent.width
+                        text: "Bar placement does not change monitor settings. Saved display applies on the next shell reload."
                         color: Colors.white
                         font.pixelSize: 9
                         wrapMode: Text.Wrap
@@ -176,8 +185,8 @@ Item {
         GohuText {
             width: parent.width
             color: Colors.white
-            text: "BARS // " + (pane.effective ? pane.effective.name : "NO BAR OUTPUT")
-                + "\nPREFERENCE // " + (pane.preferred || "AUTOMATIC")
+            text: "BARS NOW // " + (pane.effective ? pane.effective.name : "NO BAR OUTPUT")
+                + "\nNEXT LAUNCH // " + (pane.preferred || "AUTOMATIC")
             textFormat: Text.PlainText
             font.pixelSize: 10
             wrapMode: Text.Wrap

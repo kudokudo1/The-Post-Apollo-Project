@@ -125,7 +125,8 @@ test("existing Weather exact-item path and original AppControl OPEN OWNER remain
   assert.match(shell,/function openApolloFavoriteOwner\(owner,view,onAccepted\)/);
   assert.match(pane,/pane\.ownerNavigationRequested\(target\.owner,target\.view\)/);
   assert.match(pane,/pane\.exactNavigationRequested\(target\.owner,target\.route\)/);
-  assert.match(pane,/label: pane\.selectedResource && pane\.selectedResource\.readOnly[\s\S]*?"OPEN ITEM"/);
+  assert.match(pane,/label: pane\.selectedResource && pane\.selectedResource\.readOnly[\s\S]*?"Item" : "NO ACTION"/);
+    assert.match(pane,/actionCaption: label === "Item" \? "OPEN ITEM" : label/);
 });
 
 test("native fixture covers real mouse click while keeping all original tests",()=>{

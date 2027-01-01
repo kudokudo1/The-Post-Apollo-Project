@@ -310,7 +310,7 @@ Item {
                 height: 34
                 actionCaption: accountEditor.selectedAccountId
                        ? "SAVE ACCOUNT NAME" : "+ ACCOUNT NAME"
-                compactIconOnly: width <= height * 1.1
+                compactIconOnly: true
                 available: accountEditor.canEdit && accountEditor.pendingAction === ""
                              && labelField.text.trim().length > 0
                 onSaveRequested: accountEditor.saveAccountName()

@@ -1467,7 +1467,8 @@ test("U7a OPEN OWNER uses shell's existing windows and never forwards selected I
   assert.match(pane,/import "\.\.\/\.\.\/services\/favorites\/FavoritesOwnerNavigationPolicy\.js" as OwnerNavigation/);
   assert.match(pane,/signal ownerNavigationRequested\(string owner, string view\)/);
   assert.match(pane,/OwnerNavigation\.plan\(pane\.selectedResource\)/);
-  assert.match(pane,/label: pane\.selectedResource && pane\.selectedResource\.readOnly\s*\? "OPEN OWNER"/);
+  assert.match(pane,/label: pane\.selectedResource && pane\.selectedResource\.readOnly\s*\? "Owner"/);
+  assert.match(pane,/actionCaption: label === "Owner" \? "OPEN OWNER" : label/);
   assert.match(pane,/if\(item\.readOnly\) return pane\.ownerNavigation\.ok/);
   assert.match(pane,/pane\.ownerNavigationRequested\(target\.owner,target\.view\)/);
   assert.match(cpu,/signal favoriteOwnerNavigationRequested\(string owner,string view\)/);

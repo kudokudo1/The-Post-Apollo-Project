@@ -9,9 +9,11 @@ ActionButton {
     id: button
     label: "OPEN"
     accentColor: Colors.orange
-    Accessible.name: label.length ? label : "Open"
+    // Visible caption may be shortened when the key itself conveys Open.
+    property string actionCaption: label.length ? label : "Open"
+    Accessible.name: actionCaption
     Controls.ToolTip.visible: openArtworkEnabled && hovered && visible
-    Controls.ToolTip.text: label.length ? label : "Open"
+    Controls.ToolTip.text: actionCaption
     Controls.ToolTip.delay: 500
     // Existing mixed-action slots may be ordinary actions when their current
     // owner/selection has no Open route. Default remains the canonical Open.

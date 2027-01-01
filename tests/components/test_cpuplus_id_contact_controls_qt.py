@@ -133,7 +133,14 @@ with tempfile.TemporaryDirectory() as scratch:
         root.setProperty("bayWidth",width);QTest.qWait(100)
         for name in ("idSaveName","idSaveContact","idSaveAccountName"):
             b=obj(name);caption=next(i for i in walk(b) if i.objectName()=="saveActionCaption")
-            assert caption.isVisible() and not caption.property("truncated"),(name,width,caption.property("text"),caption.width())
+            assert not caption.isVisible() and b.property("compactIconOnly"),(name,width)
+            assert b.property("actionCaption") in ("SAVE NAME","SAVE CONTACT","+ ACCOUNT NAME")
+            art=next(i for i in walk(b) if i.objectName()=="saveButtonCardArtwork")
+            assert art.isVisible() and art.property("artworkReady")
+            pos=art.mapToItem(b,QPointF(art.width()/2,art.height()/2))
+            assert abs(pos.x()-b.width()/2)<1 and abs(pos.y()-b.height()/2)<1
+            grab=art.grabToImage();QTest.qWait(70);im=grab.image()
+            assert not im.isNull() and sum(im.pixelColor(x,y).alpha()>40 for x in range(im.width()) for y in range(im.height()))>15
             if b.property("available"):
                 hover(b);assert b.property("fillColor").name()=="#f2be4e"
     b=obj("idSaveName");hover(b);before=root.property("saves")

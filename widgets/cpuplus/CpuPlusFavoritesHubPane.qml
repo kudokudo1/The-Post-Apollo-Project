@@ -1358,8 +1358,9 @@ Item {
                 width: 128
                 height: 30
                 label: pane.selectedResource && pane.selectedResource.readOnly
-                    ? "OPEN OWNER"
+                    ? "Owner"
                     : pane.removeArmed ? "CONFIRM REMOVE" : "REMOVE FAVORITE"
+                actionCaption: label === "Owner" ? "OPEN OWNER" : label
                 labelPixelSize: 9
                 accentColor: pane.selectedResource
                     && pane.selectedResource.readOnly ? Colors.cyan : Colors.red
@@ -1410,7 +1411,7 @@ Item {
                        || pane.clockItemSelection.ok
                        || pane.systemSelection.ok || pane.systemWatchSelection.ok
                          || pane.thermalSelection.ok
-                       ? "OPEN ITEM" : "NO ACTION")
+                       ? "Item" : "NO ACTION")
                     : pane.selectedResource
                       && pane.selectedResource.category==="CLOCK"
                       && pane.timeOwner !== null && !pane.timeOwner.zoneCatalogLoaded
@@ -1419,6 +1420,7 @@ Item {
                       && pane.selectedResource.category==="NEW"
                     ? (pane.selectedResource.isPinned?"UNPIN":"PIN")
                     : "NO ACTION"
+                actionCaption: label === "Item" ? "OPEN ITEM" : label
                 labelPixelSize: 9
                 accentColor: Colors.cyan
                 available: pane.selectedResource !== null &&

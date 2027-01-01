@@ -50,4 +50,13 @@ with tempfile.TemporaryDirectory() as d:
     click("cpuMouseButtonLearn");QTest.keyClick(w,Qt.Key.Key_Escape);QTest.qWait(30)
     assert not state()["learning"] and not state()["candidate"]
     click("cpuMouseButtonSave");assert state()["storage"]=="ready",state()
+    # Only the typed receipt can complete native learn; ordinary Qt events
+    # are swallowed by the focused test area, not converted to a native claim.
+    click("cpuMouseSlot_2");w.nativeEndpoint();QTest.qWait(30);click("cpuMouseButtonLearn")
+    QCoreApplication.sendEvent(w,QKeyEvent(QEvent.Type.KeyPress,Qt.Key.Key_2,Qt.KeyboardModifier.NoModifier,11,50,0,"2",False,1))
+    QTest.qWait(30);assert state()["learning"] and not state()["candidate"],state()
+    w.nativeReceipt(3);QTest.qWait(30)
+    assert state()["candidate"]["source"]=="swaypx" and state()["candidate"]["code"]==3,state()
+    assert find("cpuMouseButtonCapture").isVisible(),"retain capture during native forwarding"
+    click("cpuMouseButtonAccept");assert state()["rows"][-1]["source"]=="swaypx",state()
     print("MOUSE_BUTTON_FOCUSED_NATIVE_PASS",flush=True)

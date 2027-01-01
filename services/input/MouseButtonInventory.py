@@ -38,7 +38,9 @@ def join(hw,inputs):
                 if kind=="keyboard" and caps&{"keyboard","key"} or kind=="pointer" and caps&{"mouse","touchpad","trackball","pointingstick"}:
                     known=bitmap_codes(e["kernel_capabilities"]["key"])
                     codes=sorted(known & (KEYS if kind=="keyboard" else BUTTONS.keys()))
-            rows.append({"identifier":ident,"name":name[:100],"kind":kind,"codes":codes,"unique":counts[ident]==1 and group_counts[k]==1 and len(endpoints)==1})
+            receipt=d.get("post_apollo_mouse_learn");inc=receipt.get("incarnation") if isinstance(receipt,dict) else 0
+            if type(inc) is not int or not 0<inc<2**53 or not codes:inc=0
+            rows.append({"identifier":ident,"name":name[:100],"kind":kind,"codes":codes,"unique":counts[ident]==1 and group_counts[k]==1 and len(endpoints)==1,"incarnation":inc})
         result.append({"key":k,"name":g["name"][:100],"endpoints":rows,"unique":group_counts[k]==1})
     return result
 if __name__=="__main__":

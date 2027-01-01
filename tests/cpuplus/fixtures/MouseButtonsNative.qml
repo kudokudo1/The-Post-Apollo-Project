@@ -13,5 +13,7 @@ Window{
         pane.selectGroup("fixture");pane.selectEndpoint("3141:32774:Mouse");
     }
     function keyboard(){pane.selectEndpoint("3141:32774:Keyboard");}
+    function nativeEndpoint(){pane.groups[0].endpoints[1].incarnation=12;pane.groups=JSON.parse(JSON.stringify(pane.groups));pane.selectEndpoint("3141:32774:Keyboard");}
+    function nativeReceipt(code){pane.nativeRaw=JSON.stringify({status:"learned",kind:"keyboard",code:code,incarnation:12});pane.nativeExitCode=0;pane.nativeExited=true;pane.nativeReturned=true;pane.finishNative();}
     function state(){return JSON.stringify({candidate:pane.candidate,rows:pane.rows,learning:pane.learning,review:pane.reviewCode,message:pane.message,storage:pane.storeState});}
 }

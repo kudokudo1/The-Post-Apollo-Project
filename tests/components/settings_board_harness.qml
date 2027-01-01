@@ -8,6 +8,7 @@ Window {
     property int actions: 0
     property int modes: 0
     property string railAction: ""
+    property int cherrySettingsSelection: -1
     Row {
         x: 4; y: 4; spacing: 8
         Repeater {
@@ -26,6 +27,14 @@ Window {
         C.ModeButton { objectName:"settingsMode"; width:70; height:55; settingsArtwork:true; textOnly:true; labelText:"SETTINGS"; onTriggered:root.modes++ }
         C.ModeButton { objectName:"settingsCompact"; width:28; height:28; settingsArtwork:true; textOnly:true; labelText:""; onTriggered:root.modes++ }
         C.ModeButton { objectName:"ordinaryMode"; width:60; height:40; textOnly:true; labelText:"TOOLS"; onTriggered:root.modes++ }
+    }
+    W.ForestNavigationRail {
+        objectName:"actualCherrySettingsRail";x:4;y:177;width:96
+        compact:true;compactModeHeight:34;menuOpen:true
+        entries:[{name:"SETTINGS",role:"",settingsArtwork:true,
+            identityColor:C.Colors.white,iconIdleGlowColor:C.Colors.magenta,
+            spiritualIdleGlowColor:C.Colors.magenta,gradientAccentColor:"#EE76B2",gradientTopRight:false}]
+        onSelectionRequested:index=>root.cherrySettingsSelection=index
     }
     W.SoulLayoutDraft { id: layoutDraft }
     W.SoulLayoutRail {

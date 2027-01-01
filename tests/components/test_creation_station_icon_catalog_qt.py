@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     art=find(icon_catalog,"creationStationIconSpecimen")
     from PySide6.QtSvg import QSvgRenderer
     rows=icon_draft.property("catalog").toVariant()
-    assert len(rows)==273 and len(set(row["id"] for row in rows))==len(rows)
+    assert len(rows)==277 and len(set(row["id"] for row in rows))==len(rows)
     artwork=[r for r in rows if r["group"]=="artwork" and "path" in r]
     assert {r["path"] for r in artwork}=={p.relative_to(ROOT/"assets").as_posix() for p in (ROOT/"assets").rglob("*.svg") if p.name!="soul-sc10j-atlas.svg"}
     for row in artwork:
@@ -106,6 +106,10 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
         QTest.qWait(55)
         click(find(icon_catalog,"creationStationIconRow_"+id))
         assert icon_draft.property("selectedId")==id
+    select_catalog("artwork","cpu-settings")
+    settings_art=find(icon_catalog,"creationStationIconSpecimen")
+    assert settings_art.property("previewReady")
+    assert next(r for r in rows if r["id"]=="cpu-settings")["path"]=="icons/settings-board.svg"
     for id,specimen in (("art-app-bottles","Bottles"),("art-app-toolbox","Toolbox"),
         ("art-app-thermal","Thermal"),("art-app-combi","Combi"),("art-app-volume","Volume")):
         select_catalog("artwork",id)

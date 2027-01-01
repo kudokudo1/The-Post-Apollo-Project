@@ -485,7 +485,7 @@ Item {
                 compactModeHeight:identityAndModes.navigationButtonHeight
                 compact:true
                 menuOpen:root.visible
-                entries:[{name:"SETTINGS",role:"",
+                entries:[{name:"SETTINGS",role:"",settingsArtwork:true,
                     identityColor:Shared.Colors.white,iconIdleGlowColor:Shared.Colors.magenta,
                     spiritualIdleGlowColor:Shared.Colors.magenta,
                     gradientAccentColor:"#EE76B2",gradientTopRight:false}]

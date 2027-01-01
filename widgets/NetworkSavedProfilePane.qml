@@ -171,7 +171,7 @@ Item {
             readonly property real totalWeight:pane.tabRows.reduce((n,r)=>n+r.label.length+3,0)
             function widthFor(index){const sum=pane.tabRows.slice(0,index).reduce((n,r)=>n+r.label.length+3,0),next=sum+pane.tabRows[index].label.length+3;return Math.floor(room*next/totalWeight)-Math.floor(room*sum/totalWeight);}
             Repeater{model:pane.tabRows
-                NetworkSettingsModeButton{required property var modelData;required property int index;objectName:"networkProfileTab_"+modelData.id;width:profileModeStrip.widthFor(index);height:27;textOnly:true;bordered:true;labelText:modelData.label;preferredLabelFontSize:10;minimumLabelFontSize:6;labelSidePadding:3;selected:pane.currentTab===modelData.id;onTriggered:{pane.currentTab=modelData.id;editScroll.contentY=0;}}
+                NetworkSettingsModeButton{required property var modelData;required property int index;objectName:"networkProfileTab_"+modelData.id;width:profileModeStrip.widthFor(index);height:27;textOnly:true;bordered:true;settingsArtwork:modelData.id==="ppp";settingsArtworkSize:Math.max(1,Math.min(12,width-4));labelText:modelData.label;preferredLabelFontSize:10;minimumLabelFontSize:6;labelSidePadding:3;selected:pane.currentTab===modelData.id;onTriggered:{pane.currentTab=modelData.id;editScroll.contentY=0;}}
             }
         }
     }

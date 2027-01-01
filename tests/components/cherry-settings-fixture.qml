@@ -173,6 +173,10 @@ ShellRoot {
                 root.check(Math.abs(tree.width-96)<1&&tree.height===34&&glyph.visible
                     &&rail.height<=compact.height,"Tree geometry "+tree.width+"x"+tree.height+" rail "+rail.height+"/"+compact.height+" glyph "+glyph.visible);
                 const settingsRail=root.findItem(compact,"cherryBottomSettingsRail");
+                const settingsBoard=root.findItem(settingsRail,"settingsBoardArtwork");
+                root.check(!!settingsBoard&&settingsBoard.visible
+                    &&String(settingsBoard.source).endsWith("/assets/icons/settings-board.svg"),
+                    "one approved Settings artwork, independent Tree identity");
                 const treesHeading=root.findItem(compact,"cherryTreesHeading");
                 const name=root.findItem(compact,"forestNarrowTreeName");
                 root.check(!!modes&&modes.selectorRepeater.count===2

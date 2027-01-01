@@ -47,5 +47,7 @@ Window{
     function resolvedClip(id){return doc.layerClipResolved(doc.selectedBoard,doc.layerList(doc.selectedBoard).find(l=>l.id===id))??"";}
     function lockSelection(){return doc.maskReceipt({ok:true,runs:rect(20,20,10,10)},"replace",[]);}
     function transformReason(){return doc.clipboardCaptureFailure("transform");}
+    function whiteInk(){return layout.colorDraft.sampleRgba(255,255,255,255);}
+    function maskEditing(){return doc.maskEditing;}
     function applyMask(){return doc.selectLayer("layer-2")&&doc.toggleLayerMask()&&doc.beginStroke(40,25,"#000000",12,100,"pen")&&doc.commitStroke()&&doc.toggleLayerMask();}
 }

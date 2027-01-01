@@ -331,6 +331,25 @@ class CanvasArchiveTest(unittest.TestCase):
             for invalid in (dict(mark,color="#ff0000"),dict(mark,erase=True),dict(mark,kind="image"),dict(mark,clip={"width":120,"height":120,"runs":[]})):
                 bad=dict(doc,layers=[dict(layer,mask={"version":1,"enabled":True,"content":[invalid]})]);self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
 
+    def test_selection_mask_basis_and_timelapse(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            art={"kind":"stroke","tool":"pen","color":"#ff0000","width":20,"opacity":100,"points":[[15,15]]}
+            region={"width":120,"height":120,"runs":[{"x":10,"y":10,"w":20}]}
+            mask={"version":2,"enabled":True,"base":0,"region":region,"content":[]}
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"content":[art],"mask":mask}
+            frame={"width":120,"height":120,"paperColor":None,"folders":[],"layers":[{"id":"layer-1","opacity":100,"blendMode":"normal","folderId":"","refs":[0],"maskRefs":[],"maskBasis":{"base":0,"region":region}}]}
+            doc={"version":1,"name":"Selection Mask","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2,"timelapse":{"version":1,"enabled":False,"paused":False,"marks":[art],"frames":[frame]}}
+            saved=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":saved["ref"]})["entry"]["document"],doc)
+            for bad in (dict(mask,base=128),dict(mask,base=True),dict(mask,region=dict(region,runs=[])),dict(mask,region=dict(region,runs=[{"x":119,"y":10,"w":2}]))):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,mask=bad)])})["ok"])
+            broken=dict(frame,layers=[dict(frame["layers"][0],maskBasis={"base":17,"region":region})])
+            self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,timelapse=dict(doc["timelapse"],frames=[broken]))})["ok"])
+
     def test_layer_clip_exact_stable_reference_and_refusal(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

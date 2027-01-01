@@ -229,7 +229,7 @@ Flickable{
         const job=hitJob;if(!hitValid(job)){cancelHit();doc.notice="SELECT SOURCE CHANGED";return false;}
         if(job.index>=job.candidates.length){hitJob=null;doc.notice="NO ARTWORK AT POINT";return false;}
         const candidate=job.candidates[job.index],tile=job.tile,token=++sampleSequence;
-        const raw=Object.assign({},job.checkingClipBase?candidate.clipBase:candidate.layer,{visible:true,opacity:100,blendMode:"normal",folderId:""});delete raw.clipBaseId;const masked=!!raw.mask?.enabled&&raw.mask.content.length>0;
+        const raw=Object.assign({},job.checkingClipBase?candidate.clipBase:candidate.layer,{visible:true,opacity:100,blendMode:"normal",folderId:""});delete raw.clipBaseId;const masked=!!raw.mask?.enabled&&(raw.mask.version===2||raw.mask.content.length>0);
         sampleBinding={action:"select-hit",token:token};doc.notice="CHECKING VISIBLE LAYER "+(job.index+1)+"/"+job.candidates.length;
         if(!sampler.start(token,job.board,[raw],tile.width,tile.height,masked,tile.x,tile.y,false,true)){cancelHit();doc.notice="SELECT SAMPLE REFUSED";return false;}return true;
     }

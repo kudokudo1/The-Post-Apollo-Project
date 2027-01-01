@@ -273,7 +273,11 @@ def document(obj):
                     text_record(mark);need(mark["id"] not in text_ids and int(mark["id"][5:])<next_text,"INVALID_TEXT_ID");text_ids.add(mark["id"]);text_chars+=len(mark["text"].encode("utf-16-le"))//2;strokes+=1;has_stroke=True
                 else:raise Refused("CONTENT_NOT_SUPPORTED")
             if "mask" in layer:
-                mask=layer["mask"];exact(mask,("version","enabled","content"));need(type(mask["version"]) is int and mask["version"]==1 and type(mask["enabled"]) is bool and isinstance(mask["content"],list) and len(mask["content"])<=128,"INVALID_LAYER_MASK")
+                mask=layer["mask"];need(isinstance(mask,dict) and type(mask.get("version")) is int and mask["version"] in (1,2),"INVALID_LAYER_MASK");exact(mask,("version","enabled","content")+(("base","region") if mask["version"]==2 else ()));need(type(mask["enabled"]) is bool and isinstance(mask["content"],list) and len(mask["content"])<=128,"INVALID_LAYER_MASK")
+                if mask["version"]==2:
+                    need(type(mask["base"]) is int and mask["base"] in (0,255),"INVALID_MASK_BASE")
+                    if mask["region"] is not None:
+                        exact(mask["region"],("width","height","runs"));region_mask(mask["region"]);runs+=len(mask["region"]["runs"]);has_stroke=True
                 for mark in mask["content"]:
                     need(isinstance(mark,dict) and mark.get("kind")=="stroke","MASK_STROKES_ONLY");stroke_record(mark,bw,bh,mask=True);strokes+=1;points+=len(mark["points"]);runs+=len(mark.get("clip",{}).get("runs",[]));has_stroke=True
             if has_stroke:stroke_layers.add(layer["id"])
@@ -289,7 +293,7 @@ def document(obj):
         need(images<=32,"IMAGE_LAYER_LIMIT")
         tiled=[l for l in layers if any(m.get("kind")=="rgba-tiled" for m in l["content"])]
         need(len(tiled)<=Rgba.MAX_LAYERS and bw*bh*len(tiled)<=Rgba.MAX_BOARD_PIXELS,"RGBA_TILE_BOARD_LIMIT")
-        if any(l["visible"] and l["opacity"] and (l.get("blendMode","normal")!="normal" or "clipBaseId" in l or l.get("mask",{}).get("enabled") and l["mask"]["content"]) for l in layers):
+        if any(l["visible"] and l["opacity"] and (l.get("blendMode","normal")!="normal" or "clipBaseId" in l or l.get("mask",{}).get("enabled") and (l["mask"].get("version")==2 or l["mask"]["content"])) for l in layers):
             need(sum(bool(l["visible"] and l["opacity"] and l["content"]) for l in layers)<=16,"BLEND_LAYER_LIMIT")
         need(obj["selectedLayerId"] in ids or obj["selectedLayerId"]=="" and not ids)
 
@@ -448,7 +452,7 @@ def timelapse_record(record,single=False):
             exact(f,("id","parentId","opacity","blendMode"));need(isinstance(f["id"],str) and re.fullmatch(r"folder-[1-9][0-9]{0,8}",f["id"]),"INVALID_TIMELAPSE_FOLDER");max_folder=max(max_folder,int(f["id"][7:]));integer(f["opacity"],1,100)
             folders.append(dict(f,name="Folder",collapsed=False,visible=True))
         for layer in frame["layers"]:
-            exact(layer,("id","opacity","blendMode","folderId","refs")+tuple(k for k in ("clipBaseId","maskRefs","storageType","coverageTint","layerStyle","adjustment","halftoneRecipe","draftLayer","fill") if k in layer));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
+            exact(layer,("id","opacity","blendMode","folderId","refs")+tuple(k for k in ("clipBaseId","maskRefs","maskBasis","storageType","coverageTint","layerStyle","adjustment","halftoneRecipe","draftLayer","fill") if k in layer));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
             need(isinstance(layer["folderId"],str) and isinstance(layer["refs"],list) and (0 if layer.get("storageType")=="adjustment" else 1)<=len(layer["refs"])<=MAX_STROKES+1,"TIMELAPSE_LIMIT")
             content=[]
             for index in layer["refs"]:
@@ -475,10 +479,14 @@ def timelapse_record(record,single=False):
                 else:need("halftoneRecipe" not in layer,"INVALID_HALFTONE_RECIPE")
             if "adjustment" in layer:need(layer.get("storageType")=="adjustment","INVALID_ADJUSTMENT_LAYER")
             if "maskRefs" in layer:
-                refs=layer["maskRefs"];need(isinstance(refs,list) and 1<=len(refs)<=128,"INVALID_TIMELAPSE_MASK")
+                refs=layer["maskRefs"];need(isinstance(refs,list) and (0 if "maskBasis" in layer else 1)<=len(refs)<=128,"INVALID_TIMELAPSE_MASK")
                 content=[]
                 for index in refs:integer(index,0,len(marks)-1);used.add(index);content.append(marks[index])
                 value["mask"]={"version":1,"enabled":True,"content":content}
+                if "maskBasis" in layer:
+                    exact(layer["maskBasis"],("base","region"))
+                    value["mask"].update(version=2,**layer["maskBasis"])
+            elif "maskBasis" in layer:raise Refused("MASK_BASIS_REQUIRES_REFS")
             layers.append(value)
         sample={"version":2,"name":"Timelapse","x":0,"y":0,"width":w,"height":h,"worldWidth":max(64,w),"worldHeight":max(64,h),"camera":{"x":0,"y":0,"zoom":1},"metadata":{"dpi":96,"colorExpression":"RGB","unit":"px","project":1,"paperColor":paper},"content":[],"layers":layers,"selectedLayerId":layers[0]["id"] if layers else "","nextLayerId":max_layer+1,"nextTextId":max_text+1}
         if folders:sample.update(layerFolders=folders,nextLayerFolderId=max_folder+1,selectedFolderId="")

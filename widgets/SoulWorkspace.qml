@@ -144,6 +144,7 @@ Item {
         else if(Shortcuts.cameraCommandFor(entry))canvasViewport.cameraCommand(Shortcuts.cameraCommandFor(entry));
         else if(entry.action==="undoStroke")canvasViewport.undoEdit();
         else if(entry.action==="redoStroke")canvasViewport.redoEdit();
+        else if(entry.action==="invertActiveMask"){if(!artboardDraft.maskEditing)return false;artboardDraft.invertActiveMask();}
         else if(entry.action==="clearRegion")canvasViewport.deselectRegion();
         else if(entry.action==="selectAllRegion")canvasViewport.selectionMenuAction("all");
         else if(entry.action==="inverseRegion")canvasViewport.selectionMenuAction("inverse");

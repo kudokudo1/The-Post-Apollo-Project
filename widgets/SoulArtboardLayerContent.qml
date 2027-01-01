@@ -62,7 +62,7 @@ Item{
     onRenderLayersChanged:syncLayerIds()
     onBoardChanged:syncLayerIds()
     readonly property var compositionBoard:isolatedLayer?null:board
-    readonly property bool blending:renderLayers.some(l=>(isolatedLayer?l.visible:Folders.visible(compositionBoard,l))&&l.opacity>0&&(!isolatedLayer&&Adjustment.isLayer(l)||(l.blendMode??"normal")!=="normal"||!isolatedLayer&&!!l.folderId||!isolatedLayer&&!!l.clipBaseId||!isolatedLayer&&!!l.mask?.enabled&&(l.mask.content.length>0||pendingStroke?.maskTarget&&pendingStroke.layerId===l.id)))
+    readonly property bool blending:renderLayers.some(l=>(isolatedLayer?l.visible:Folders.visible(compositionBoard,l))&&l.opacity>0&&(!isolatedLayer&&Adjustment.isLayer(l)||(l.blendMode??"normal")!=="normal"||!isolatedLayer&&!!l.folderId||!isolatedLayer&&!!l.clipBaseId||!isolatedLayer&&!!l.mask?.enabled&&(l.mask.version===2||l.mask.content.length>0||pendingStroke?.maskTarget&&pendingStroke.layerId===l.id)))
     readonly property bool rawReady:{
         const revision=layerStructureRevision;
         if(!layerModelReady||layerRepeater.count!==renderLayers.length)return false;
@@ -145,10 +145,10 @@ Item{
             Loader{
                 id:maskPaint;x:-width-2;y:0;width:layerHost.width;height:layerHost.height
                 readonly property var pending:root.pendingStroke?.maskTarget&&root.pendingStroke.boardId===root.board?.id&&root.pendingStroke.layerId===layerHost.modelData.id?root.pendingStroke.mark:null
-                active:!root.isolatedLayer&&layerHost.visible&&layerHost.opacity>0&&!!layerHost.modelData.mask?.enabled&&(layerHost.modelData.mask.content.length>0||pending!==null)
+                active:!root.isolatedLayer&&layerHost.visible&&layerHost.opacity>0&&!!layerHost.modelData.mask?.enabled&&(layerHost.modelData.mask.version===2||layerHost.modelData.mask.content.length>0||pending!==null)
                 sourceComponent:SoulArtworkPaintCanvas{
                     objectName:root.objectPrefix+"MaskPaint_"+layerHost.modelData.id;anchors.fill:parent
-                    maskMode:true;marks:layerHost.modelData.mask?.content??[];preview:maskPaint.pending
+                    maskMode:true;maskBasis:layerHost.modelData.mask;marks:layerHost.modelData.mask?.content??[];preview:maskPaint.pending
                     scale:root.zoom;panX:root.offsetX;panY:root.offsetY
                 }
             }

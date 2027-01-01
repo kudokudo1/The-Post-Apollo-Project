@@ -23,7 +23,7 @@ Item{
         {id:"correction",label:"New Correction Layer"},{id:"folder",label:"New Layer Folder"},
         {id:"group",label:"Create Folder and Insert Layer",shortcut:"folder-layer"},
         {id:"ungroup",label:"Ungroup Layer Folders"},{id:"duplicate",label:"Duplicate Layer"},{id:"delete",label:"Delete Layer"},
-        {id:"line1"},{id:"mask",label:"Layer Mask"},{id:"ruler",label:"Ruler/Frame",children:[{id:"ruler-new",label:"New Ruler Guide"},{id:"frame-new",label:"New Frame Guide"},{id:"guide-snap",label:"Snap to Selected Guide"},{id:"guide-edit",label:"Edit Guide / Operation Tool"}]},{id:"file",label:"File Object",children:[{id:"file-new",label:"Embed Local Image"},{id:"file-clipboard",label:"Embed Clipboard Image"},{id:"file-refresh",label:"Replace Source / Local Image"},{id:"file-refresh-clipboard",label:"Replace Source / Clipboard"},{id:"file-edit",label:"Edit Placement / Operation Tool"}]},
+        {id:"line1"},{id:"mask",label:"Layer Mask"},{id:"mask-invert",label:"Invert Layer Mask",shortcut:"invert-mask"},{id:"mask-selection",label:"Mask from Selection"},{id:"ruler",label:"Ruler/Frame",children:[{id:"ruler-new",label:"New Ruler Guide"},{id:"frame-new",label:"New Frame Guide"},{id:"guide-snap",label:"Snap to Selected Guide"},{id:"guide-edit",label:"Edit Guide / Operation Tool"}]},{id:"file",label:"File Object",children:[{id:"file-new",label:"Embed Local Image"},{id:"file-clipboard",label:"Embed Clipboard Image"},{id:"file-refresh",label:"Replace Source / Local Image"},{id:"file-refresh-clipboard",label:"Replace Source / Clipboard"},{id:"file-edit",label:"Edit Placement / Operation Tool"}]},
         {id:"settings",label:"Layer Settings"},{id:"selection",label:"Selection from Layer",children:[{id:"opacity",label:"Opacity"},{id:"brightness",label:"Brightness"}]},
         {id:"rasterize",label:"Rasterize"},{id:"convert",label:"Convert Layer",children:[{id:"convert-raster",label:"Raster (color)"},{id:"convert-vector",label:"Vector (editable paths/text only)"},{id:"convert-8",label:"8-bit (ink coverage)"},{id:"convert-1",label:"1-bit (threshold coverage)"},{id:"convert-halftone",label:"Halftone (screened coverage)"}]},
         {id:"line2"},{id:"transfer",label:"Transfer to Lower Layer"},{id:"below",label:"Merge with Layer Below",shortcut:"merge-below"},
@@ -55,6 +55,8 @@ Item{
         if(id==="file-edit")return doc.isFileObject(activeLayer)&&!locked?"":"SELECT AN UNLOCKED FILE OBJECT";
         if(id==="ruler-new"||id==="frame-new")return !printLayer&&doc.canCreateArtworkLayer()?"":"GUIDE CREATION UNAVAILABLE";
         if(id==="guide-snap"||id==="guide-edit")return doc.isRulerFrame(activeLayer)&&(id==="guide-snap"||!locked)?"":"SELECT AN ELIGIBLE RULER OR FRAME GUIDE";
+        if(id==="mask-invert")return doc.canInvertLayerMask(activeLayer?.id)?"":"SELECT AN EDITABLE EXISTING MASK";
+        if(id==="mask-selection")return doc.canMaskFromSelection()?"":"SELECT ARTWORK ON A LAYER WITHOUT A MASK";
         if(id==="mask")return activeLayer&&!locked&&!printLayer&&!doc.isGuideLayer(activeLayer)?"":"SELECT AN EDITABLE MASK-CAPABLE LAYER";
         if(id==="flatten"){const p=doc.mergePlan("flatten-alpha");return p.ok?"":p.reason;}
         if(id==="settings")return activeLayer||folder?"":"SELECT A LAYER OR FOLDER";
@@ -82,6 +84,8 @@ Item{
         else if(id==="file-edit"){if(!workspace.draft.paneButtonOpen(3,0))workspace.draft.togglePaneButton(3,0);ok=true;closeRequested();}
         else if(id==="guide-snap")ok=doc.toggleRulerFrameSnap();
         else if(id==="guide-edit"){if(!workspace.draft.paneButtonOpen(3,0))workspace.draft.togglePaneButton(3,0);ok=true;closeRequested();}
+        else if(id==="mask-invert")ok=doc.invertLayerMask(activeLayer.id);
+        else if(id==="mask-selection")ok=doc.maskFromSelection();
         else if(id==="mask"){ok=doc.toggleLayerMask();if(ok)closeRequested();}
         else if(id==="settings"){
             if(folder)ok=propertiesDialog.editFolder(board,folder);

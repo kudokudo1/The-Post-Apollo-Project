@@ -179,3 +179,32 @@ with tempfile.TemporaryDirectory() as d:
     assert state()["solo"] is None and [(l["id"],l["visible"]) for l in state()["layers"]]==before,state()
     assert exported()==sample()
     print("SOUL_LAYER_SOLO_NATIVE_PASS actual Alt+eye, rendered pixels, original hidden states, switch, undo, cold, restore")
+    # Selection -> mask through original L > Layer Mask action. Actual
+    # white region, black exterior, invert with scoped keyboard and restore
+    # visibility by painting white; original yellow artwork is never erased.
+    clickrow("layer-6")
+    QTest.mouseClick(window,Qt.LeftButton,Qt.AltModifier,pos(find("soulLayerVisibility_layer-6")));QTest.qWait(120)
+    assert window.lockSelection()
+    QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,pos(find("soulRailTool_layer")));QTest.qWait(120)
+    menu_action("mask");QTest.qWait(220);assert window.maskEditing(),state()
+    l=next(l for l in state()["layers"] if l["id"]=="layer-6")
+    assert l["mask"]["version"]==2 and l["mask"]["base"]==0 and l["mask"]["region"]["runs"],state()
+    data=sample();checkcolor(px(data,25,25),(255,255,0,255));assert px(data,40,25)==(0,0,0,0) and exported()==data
+    window.focusCanvas();QTest.keyClick(window,Qt.Key_I,Qt.ControlModifier);QTest.qWait(200)
+    data=sample();assert px(data,25,25)==(0,0,0,0);checkcolor(px(data,40,25),(255,255,0,255));assert exported()==data
+    QTest.keyClick(window,Qt.Key_Z,Qt.ControlModifier);QTest.qWait(150)
+    assert next(l for l in state()["layers"] if l["id"]=="layer-6")["mask"]["base"]==0,state()
+    QTest.keyClick(window,Qt.Key_Z,Qt.ControlModifier|Qt.ShiftModifier);QTest.qWait(150)
+    assert next(l for l in state()["layers"] if l["id"]=="layer-6")["mask"]["base"]==255,state()
+    QTest.keyClick(window,Qt.Key_D,Qt.ControlModifier);QTest.qWait(100)
+    assert window.whiteInk() and window.pencil();QTest.qWait(100)
+    p=window.point(25,25).toPoint();QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,p);QTest.qWait(300)
+    data=sample();checkcolor(px(data,25,25),(255,255,0,255));assert exported()==data
+    assert next(l for l in state()["layers"] if l["id"]=="layer-6")["content"]==l["content"]
+    with tempfile.TemporaryDirectory() as disk:
+        env=dict(os.environ,XDG_DATA_HOME=disk)
+        snap=json.loads(window.snapshot());saved=call({"operation":"save","source":None,"document":snap})["entry"]
+        cold=call({"operation":"open","ref":saved["ref"]})["entry"]
+        assert cold["document"]==snap and window.reopen(json.dumps(cold));QTest.qWait(300)
+        assert sample()==data and exported()==data
+    print("SOUL_LAYER_SELECTION_MASK_NATIVE_PASS menu selection mask, Ctrl+I, Undo/Redo, brush reveal, exact source, export, cold")

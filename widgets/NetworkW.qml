@@ -707,7 +707,7 @@ PanelWindow {
                                     Loader{
                                         id:typeIcon;objectName:"networkTypeGlyph_"+typeMode.modelData.id
                                         anchors.fill:parent
-                                        sourceComponent:typeMode.modelData.id==="bluetooth"||typeMode.modelData.id==="hotspot"?btGlyph:typeMode.modelData.id==="wifi"?wifiGlyph:typeMode.modelData.id==="ethernet"?ethernetGlyph:null
+                                        sourceComponent:typeMode.modelData.id==="bluetooth"||typeMode.modelData.id==="hotspot"?btGlyph:typeMode.modelData.id==="wifi"?wifiGlyph:typeMode.modelData.id==="ethernet"?ethernetGlyph:typeMode.modelData.id==="settings"?settingsGlyph:null
                                     }
                                     // The radio mask is hidden and paints the same exact geometry
                                     // with one semantic halo ink; the live artwork remains single.
@@ -719,7 +719,7 @@ PanelWindow {
                                     SafeGaussianBlur{
                                         objectName:"networkTypeGlyphHash_"+typeMode.modelData.id
                                         anchors.fill:typeIcon;safeSource:radioMask.item?radioMask:typeIcon;z:-1
-                                        requestedVisible:!!typeIcon.item&&typeIcon.visible&&root.menuOpen
+                                        requestedVisible:!!typeIcon.item&&typeIcon.visible&&root.menuOpen&&typeMode.modelData.id!=="settings"
                                         radius:VisualLanguage.textHashRadius;samples:VisualLanguage.textHashSamples
                                         opacity:VisualLanguage.textHashOpacity*(typeMode.pressed?.65:typeMode.selected?1:typeMode.hovered?.9:.7)
                                         transparentBorder:true
@@ -744,6 +744,7 @@ PanelWindow {
                                     }
                                 }
                             }
+                            Component{id:settingsGlyph;SettingsArtwork{anchors.fill:parent}}
                             Component{id:btGlyph;NetworkBluetoothGlyph{hotspot:typeMode.modelData.id==="hotspot";font.pixelSize:15;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;coreInk:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.blue;color:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.white}}
                             Component{id:btMask;NetworkBluetoothGlyph{hotspot:typeMode.modelData.id==="hotspot";font.pixelSize:15;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;coreInk:typeMode.primaryGlowColor;innerWaveInk:typeMode.primaryGlowColor;color:typeMode.primaryGlowColor}}
                             Component{id:wifiMask;NetworkSatelliteIcon{stateName:"medium";slotSize:19;glyphSize:13;coreGlyphSize:15;overrideInk:true;foregroundOverride:typeMode.primaryGlowColor}}
@@ -998,7 +999,7 @@ PanelWindow {
                                 ModeButton{
                                     id:gear;objectName:"networkDeviceGear_"+entry.index;z:3
                                     anchors{right:trashAction.left;rightMargin:3;top:parent.top;topMargin:7}
-                                    width:28;height:28;textOnly:true;bordered:true;labelText:"⚙";labelFontSize:14
+                                    width:28;height:28;textOnly:true;bordered:true;settingsArtwork:true;labelText:"";labelFontSize:14
                                     idlePrimaryColor:Colors.yellow;selectedPrimaryColor:Colors.yellow
                                     interactive:root.canOpenProfile(entry.target)&&!profiles.busy
                                     opacity:interactive?1:.4
@@ -1104,7 +1105,7 @@ PanelWindow {
                                         NetworkFavoriteButton{id:extraProfileFavorite;objectName:"networkExtraFavorite_"+extraProfileRow.index;favoriteStore:root.favoriteStore;favoriteKey:extraProfileRow.modelData.favoriteKey??root.profileFavoriteKey(extraProfileRow.modelData,root.extraReceipt?.savedProfiles);motionActive:extraView.visible&&extraProfileRow.y+extraProfileRow.height>extraView.contentY&&extraProfileRow.y<extraView.contentY+extraView.height}
                                         NetworkHashText{id:extraProfileLabel;objectName:"networkExtraProfile_"+parent.index;width:Math.max(0,parent.width-extraProfileFavorite.width-parent.spacing-12-(gear.visible?gear.width+parent.spacing:0));literalText:true;text:parent.modelData.name+(parent.modelData.unavailable?" // NOT CURRENTLY AVAILABLE":parent.modelData.observation?" // "+(parent.modelData.observed?"OBSERVED":"NOT CHECKED / NOT OBSERVED")+(parent.modelData.security?" // "+parent.modelData.security.toUpperCase():""):" // "+(root.lastUsedMode?root.recentTypeLabel(parent.modelData):parent.modelData.nativeType.toUpperCase())+" // "+(parent.modelData.active?"ACTIVE CONNECTION":"SAVED")+(root.lastUsedMode&&!root.favoritesMode?"\nLAST USED // "+root.recentTime(parent.modelData.timestamp):""));font.pixelSize:11;color:Colors.white;wrapMode:Text.Wrap;textFormat:Text.PlainText
                                             Rectangle{anchors.fill:parent;visible:keyboardBody.zone==="content"&&keyboardBody.extraCursor===extraProfileRow.index;color:"transparent";border.width:1;border.color:Colors.orange;z:-1}}
-                                        ModeButton{id:gear;objectName:"networkExtraProfileGear_"+parent.index;width:28;height:28;visible:root.canEditExtraProfile(parent.modelData);interactive:visible&&!profiles.busy;textOnly:true;bordered:true;labelText:"⚙";labelFontSize:14;idlePrimaryColor:Colors.yellow;Accessible.name:"Edit exact saved profile "+parent.modelData.name;onTriggered:root.openExtraProfile(parent.modelData)}
+                                        ModeButton{id:gear;objectName:"networkExtraProfileGear_"+parent.index;width:28;height:28;visible:root.canEditExtraProfile(parent.modelData);interactive:visible&&!profiles.busy;textOnly:true;bordered:true;settingsArtwork:true;labelText:"";labelFontSize:14;idlePrimaryColor:Colors.yellow;Accessible.name:"Edit exact saved profile "+parent.modelData.name;onTriggered:root.openExtraProfile(parent.modelData)}
                                     }
                                 }
                             }

@@ -1773,7 +1773,7 @@ Column {
                         accentColor: Colors.cyan
                         onLeftClicked: camera.huntTogglePause()
                     }
-                    ActionButton {
+                    SettingsButton {
                         width: parent.width
                         height: 36
                         label: "SETTINGS"

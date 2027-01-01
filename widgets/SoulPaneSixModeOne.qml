@@ -662,7 +662,7 @@ Item{
                             objectName:"soulFolderGear_"+folderEntry.folder.id;property var settingsMenu:propertiesDialog
                             x:parent.width-width;width:folderEntry.gearWidth;height:parent.height;z:7
                             visible:width>0&&root.editingLayer!==folderEntry.folder.id
-                            textOnly:true;bordered:true;borderThickness:1;labelText:"⚙";labelFontSize:Math.min(12,width-2)
+                            textOnly:true;bordered:true;borderThickness:1;settingsArtwork:true;labelText:"";labelFontSize:Math.min(12,width-2)
                             selected:folderEntry.chosen
                             idlePrimaryColor:Colors.yellow;selectedPrimaryColor:Colors.yellow
                             selectedFillColor:Qt.tint(Colors.black,Qt.alpha(folderEntry.rowOutline,.24))
@@ -788,7 +788,7 @@ Item{
                     property var settingsMenu:propertiesDialog
                     x:parent.width-width;y:0;width:entry.gearWidth;height:entry.compact?Math.min(22,parent.height):parent.height
                     z:7;visible:width>0&&root.editingLayer!==entry.modelData.id
-                    textOnly:true;bordered:true;borderThickness:1;labelText:"⚙";labelFontSize:Math.min(12,width-2)
+                    textOnly:true;bordered:true;borderThickness:1;settingsArtwork:true;labelText:"";labelFontSize:Math.min(12,width-2)
                     selected:entry.chosen||layerEntry.mergeIncluded
                     idlePrimaryColor:Colors.yellow;selectedPrimaryColor:Colors.yellow
                     selectedFillColor:Qt.tint(Colors.black,Qt.alpha(entry.rowOutline,.24))

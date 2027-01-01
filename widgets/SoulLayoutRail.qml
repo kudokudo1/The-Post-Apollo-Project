@@ -152,7 +152,8 @@ Item {
                             objectName:"soulRailTool_"+key.modelData
                             width:key.width;height:key.height
                             textOnly:true;labelFontSize:rail.draft.tool(key.modelData).glyph?16:9
-                            labelText:["artboard","pen"].includes(key.modelData)?"":rail.draft.tool(key.modelData).glyph??(rail.horizontal?rail.draft.tool(key.modelData).label:rail.draft.tool(key.modelData).short)
+                            settingsArtwork:key.modelData==="settings"
+                            labelText:["artboard","pen","settings"].includes(key.modelData)?"":rail.draft.tool(key.modelData).glyph??(rail.horizontal?rail.draft.tool(key.modelData).label:rail.draft.tool(key.modelData).short)
                             customArtwork:["artboard","pen"].includes(key.modelData)
                             customPrimaryGlowSource:canvasPicture
                             // Source and effect siblings bind to the actual anchored

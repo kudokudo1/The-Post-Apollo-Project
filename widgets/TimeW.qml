@@ -3396,6 +3396,7 @@ PanelWindow {
                         selected: timew.selectedModeIndex === index
                         keyboardActive: timew.standardKeysAvailable
                         keyboardSelected: timew.selectedModeIndex === index
+                        settingsArtwork: timew.modes[index].id === "settings"
                         labelText: timew.modes[index].name
                         onTriggered: timew.chooseMode(index)
                         interiorGlowEnabled: timew.menuOpen

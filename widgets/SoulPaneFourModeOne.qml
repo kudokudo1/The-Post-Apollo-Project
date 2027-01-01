@@ -63,7 +63,8 @@ Item{
         BlankAction{
             objectName:"soulPane4TopButton_1"
             width:root.actionCell;height:root.actionCell;visible:width>=6
-            label:root.draft.tool("settings").glyph;showLabel:true;labelPixelSize:Math.max(8,width*.78);selected:root.gearOpen
+            label:"";showLabel:false;contentGlowEnabled:false;selected:root.gearOpen
+            SettingsArtwork{anchors.centerIn:parent;width:Math.max(1,Math.min(parent.width,parent.height)-4);height:width}
             Accessible.name:"Manage Color Sets"
             Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:500;Controls.ToolTip.text:"Manage Color Sets"
             onLeftClicked:{root.gearOpen=!root.gearOpen;root.closeConfirmation();}

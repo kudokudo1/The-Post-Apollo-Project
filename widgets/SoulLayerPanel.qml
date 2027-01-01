@@ -22,7 +22,7 @@ Item{
         {id:"new",label:"New Layer"},{id:"raster",label:"New Raster Layer",shortcut:"raster-layer"},
         {id:"correction",label:"New Correction Layer"},{id:"fill-new",label:"New Fill Layer",children:[{id:"fill-solid",label:"Solid Color"},{id:"fill-gradient",label:"Gradient"},{id:"fill-pattern",label:"Pattern"}]},{id:"folder",label:"New Layer Folder"},
         {id:"group",label:"Create Folder and Insert Layer",shortcut:"folder-layer"},
-        {id:"ungroup",label:"Ungroup Layer Folders"},{id:"duplicate",label:"Duplicate Layer"},{id:"delete",label:"Delete Layer"},
+        {id:"ungroup",label:"Ungroup Layer Folders"},{id:"duplicate",label:"Duplicate Layer / Folder",shortcut:"duplicate-layer"},{id:"delete",label:"Delete Layer"},
         {id:"line1"},{id:"mask",label:"Layer Mask"},{id:"mask-invert",label:"Invert Layer Mask",shortcut:"invert-mask"},{id:"mask-selection",label:"Mask from Selection"},{id:"ruler",label:"Ruler/Frame",children:[{id:"ruler-new",label:"New Ruler Guide"},{id:"frame-new",label:"New Frame Guide"},{id:"guide-snap",label:"Snap to Selected Guide"},{id:"guide-edit",label:"Edit Guide / Operation Tool"}]},{id:"file",label:"File Object",children:[{id:"file-new",label:"Embed Local Image"},{id:"file-clipboard",label:"Embed Clipboard Image"},{id:"file-refresh",label:"Replace Source / Local Image"},{id:"file-refresh-clipboard",label:"Replace Source / Clipboard"},{id:"file-edit",label:"Edit Placement / Operation Tool"}]},
         {id:"settings",label:"Layer Settings"},{id:"style",label:"Layer Style",children:[{id:"style-copy",label:"Copy Layer Style"},{id:"style-paste",label:"Paste Layer Style"}]},{id:"selection",label:"Selection from Layer",children:[{id:"opacity",label:"Opacity"},{id:"brightness",label:"Brightness"}]},
         {id:"rasterize",label:"Rasterize"},{id:"convert",label:"Convert Layer",children:[{id:"convert-raster",label:"Raster (color)"},{id:"convert-vector",label:"Vector (editable paths/text only)"},{id:"convert-8",label:"8-bit (ink coverage)"},{id:"convert-1",label:"1-bit (threshold coverage)"},{id:"convert-halftone",label:"Halftone (screened coverage)"}]},
@@ -50,7 +50,7 @@ Item{
         if(["new","raster","correction"].includes(id))return doc.canCreateArtworkLayer()&&(!printLayer||id==="new"||id==="raster")?"":"LAYER CREATION UNAVAILABLE";
         if(["folder","group"].includes(id))return doc.canCreateArtworkFolder()?"":"FOLDER CREATION UNAVAILABLE";
         if(id==="ungroup"){const p=doc.ungroupFoldersPlan();return p.ok?"":p.reason;}
-        if(id==="duplicate"){const p=doc.duplicateLayerPlan(board);return p.ok?"":p.reason;}
+        if(id==="duplicate"){const p=doc.duplicateRowPlan(board);return p.ok?"":p.reason;}
         if(id==="delete"){if(folder){const p=doc.folderDeletePlan(folder.id);return p.ok?"":p.reason;}return activeLayer&&!locked&&!doc.isAnimationCel(board,activeLayer.id)&&doc.perspectiveDeleteAvailable(board,activeLayer)&&(!printLayer||doc.layerList(board).length>1)?"":"LAYER LOCKED OR UNAVAILABLE";}
         if(["file-new","file-clipboard","file-refresh","file-refresh-clipboard"].includes(id))return viewport.printArchive&&!viewport.printArchive.busy&&doc.fileObjectReceipt(id.startsWith("file-refresh")?"replace":"new")?"":"FILE OBJECT SOURCE UNAVAILABLE";
         if(id==="file-edit")return doc.isFileObject(activeLayer)&&!locked?"":"SELECT AN UNLOCKED FILE OBJECT";
@@ -80,7 +80,7 @@ Item{
         else if(id==="folder")ok=doc.createFolder();
         else if(id==="group")ok=doc.createFolderForSelectedLayer();
         else if(id==="ungroup")ok=doc.ungroupSelectedFolders();
-        else if(id==="duplicate")ok=doc.duplicateLayer();
+        else if(id==="duplicate")ok=doc.duplicateRow();
         else if(id==="delete")ok=deleteDialog.requestSelected();
         else if(id==="flatten")ok=flattenDialog.review();
         else if(id==="ruler-new"||id==="frame-new"){ok=doc.addRulerFrame(id==="ruler-new"?"ruler":"frame");if(ok){if(!workspace.draft.paneButtonOpen(3,0))workspace.draft.togglePaneButton(3,0);closeRequested();}}

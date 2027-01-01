@@ -139,7 +139,7 @@ Item{
     readonly property bool targetLocked:selectedFolder?viewport.doc.folderLocked(board,selectedFolder.id):selectedLayer?viewport.doc.layerLocked(board,selectedLayer):false
     readonly property var owner:viewport?.doc??null
     readonly property bool actionBusy:!!owner&&(!!owner.pendingPrintStack||!!owner.pendingPrint||!!owner.pendingStroke||!!owner.pendingRaster||!!owner.pendingGradient||!!owner.pendingBlend||!!owner.transformDraft||!!viewport?.mergeJob)
-    readonly property var duplicatePlan:owner?.duplicateLayerPlan(board)??{ok:false,reason:"No active canvas"}
+    readonly property var duplicatePlan:owner?.duplicateRowPlan(board)??{ok:false,reason:"No active canvas"}
     readonly property bool duplicateAvailable:!actionBusy&&!printLayer&&duplicatePlan.ok
     readonly property bool addAvailable:!!owner&&!actionBusy&&owner.canCreateArtworkLayer()
     readonly property bool folderAvailable:!!owner&&!actionBusy&&owner.canCreateArtworkFolder()
@@ -665,7 +665,7 @@ Item{
             width:Math.max(0,Math.min(layerAction.artworkFaceWidth-2,18));height:width
             kind:slotIndex===3?"transfer":slotIndex===4?"combine":"duplicate";ink:layerAction.foregroundColor
         }
-        onLeftClicked:{if(slotIndex===0)root.viewport?.doc.addLayer();else if(slotIndex===1)root.viewport?.doc.addVectorLayer();else if(slotIndex===2)root.viewport?.doc.createFolder();else if(slotIndex===3)root.viewport?.mergeLayers("transfer");else if(slotIndex===4)root.viewport?.mergeLayers("below");else if(slotIndex===5)root.viewport?.doc.toggleLayerMask();else if(slotIndex===6)root.owner.duplicateLayer();else if(slotIndex===8)root.owner.toggleReferenceLayer();}
+        onLeftClicked:{if(slotIndex===0)root.viewport?.doc.addLayer();else if(slotIndex===1)root.viewport?.doc.addVectorLayer();else if(slotIndex===2)root.viewport?.doc.createFolder();else if(slotIndex===3)root.viewport?.mergeLayers("transfer");else if(slotIndex===4)root.viewport?.mergeLayers("below");else if(slotIndex===5)root.viewport?.doc.toggleLayerMask();else if(slotIndex===6)root.owner.duplicateRow();else if(slotIndex===8)root.owner.toggleReferenceLayer();}
     }
     SoulLayerDeleteDialog{
         id:deleteDialog;parent:root;owner:root.owner;x:Math.max(0,root.width-width);y:34
@@ -771,6 +771,7 @@ Item{
                         }
                         MouseArea{anchors.fill:parent;acceptedButtons:Qt.RightButton;z:5;onPressed:folderMenu.popup()}
                         Controls.Menu{id:folderMenu
+                            Controls.MenuItem{objectName:"soulFolderDuplicate_"+folderEntry.folder.id;text:"Duplicate folder";enabled:root.owner.duplicateRowPlan(root.board,folderEntry.folder.id).ok;opacity:enabled?1:.34;onTriggered:root.owner.duplicateRow(folderEntry.folder.id)}
                             Controls.MenuItem{objectName:"soulFolderMoveLayer_"+folderEntry.folder.id;text:"Move active layer here";enabled:!!root.selectedLayer&&!root.targetLocked&&!folderEntry.effectiveLocked;onTriggered:root.viewport.doc.moveLayerToFolder(root.selectedLayer.id,folderEntry.folder.id)}
                             Controls.MenuItem{objectName:"soulFolderLockAction_"+folderEntry.folder.id;text:folderEntry.folder.locked?"Unlock folder":"Lock folder";enabled:root.owner.canToggleArtworkLock(root.board,null,folderEntry.folder);opacity:enabled?1:.34;onTriggered:root.viewport.doc.setFolderLocked(folderEntry.folder.id,!folderEntry.folder.locked)}
                         }

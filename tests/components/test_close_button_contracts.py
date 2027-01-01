@@ -63,23 +63,17 @@ expected_colors = {
 for key, val in expected_colors.items():
     assert re.search(rf"(?m)^\s*{key}:\s*{re.escape(val)}\s*$", CLOSE), key
 
-# Three independently controlled glow planes, none zero in ANY visible state.
-for prefix, state_values in (
-    ("contentGlow", {"Idle": .34, "Hover": .72, "Pressed": 1.0, "Selected": .72, "KeyboardSelected": .72}),
-    ("softGlow", {"Idle": .48, "Hover": .70, "Pressed": 1.0, "Selected": .70, "KeyboardSelected": .70}),
-    ("wideGlow", {"Idle": .22, "Hover": .32, "Pressed": 1.0, "Selected": .32, "KeyboardSelected": .32}),
-):
-    has(f"{prefix}Enabled: " + ("true" if prefix=="contentGlow" else "false"))
-    for state, val in state_values.items():
-        key = f"{prefix}{state}Opacity"
-        pattern = rf"(?m)^\s*{key}:\s*{val:.2f}\s*$"
-        # 1.0 is kept in source instead of an unnecessary 1.00 presentation.
-        if val == 1.0:
-            pattern = rf"(?m)^\s*{key}:\s*1(?:\.0+)?\s*$"
-        assert re.search(pattern, CLOSE), f"{key}: expected {val}"
-
-    for state in ("idle", "hover", "pressed", "selected", "keyboardSelected"):
-        has(f"{state}{prefix[0].upper() + prefix[1:]}Color: Colors.red")
+# The canonical Close now projects one actual glyph hash and one Prism
+# red rim; the old broad shadow recipes are retained as inert metadata.
+for token in ("contentGlowEnabled: true", "contentGlowBehindInk: true",
+              "perimeterGlowEnabled: false", "softGlowEnabled: false",
+              "wideGlowEnabled: false", 'objectName: "closePrismRim"'):
+    has(token)
+for state in ("Idle","Hover","Selected","KeyboardSelected"):
+    has(f"contentGlow{state}Opacity: VisualLanguage.textHashOpacity")
+has("contentGlowPressedOpacity: 1.0")
+for state in ("idle","hover","pressed","selected","keyboardSelected"):
+    has(f"{state}ContentGlowColor: Colors.red")
 
 for needle in (
     "trackLabelGlowLocally: true",

@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
         assert normal.property("redActionFace") is False
         red_ink = color(red, "accentColor")
         for test_item, point, expected in (
-            (red, (240, 30), red_ink),
+            (red, (240, 30), color(red, "idleForegroundColor")),
             (normal, (240, 95), red_ink),
             (custom, (240, 145), color(custom, "idleForegroundColor")),
             (button, (40, 30), color(button, "hoverBorderColor")),
@@ -266,6 +266,24 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
         assert color(red, "foregroundColor") != color(red, "accentColor")
         assert color(red, "activeBorderColor") == color(red, "accentColor")
         assert color(red, "contentGlowColor") == color(red, "accentColor")
+        def rendered_red_core(stage, fill_prop, foreground_prop):
+            # Actual painted face + glyph core, not just the state properties.
+            # The red semantic foreground must remain white on hover.
+            if verify_shader_pixels:
+                return  # shader-specific comparison below owns actual sampled halo
+            QTest.qWait(45)
+            frame=window.grabWindow();assert not frame.isNull(),stage
+            ratio=frame.devicePixelRatio()
+            def pixel(x,y):
+                point=red.mapToScene(QPointF(x,y))
+                return frame.pixelColor(round(point.x()*ratio),round(point.y()*ratio)).getRgb()[:3]
+            def near_rgb(mark,expected,tolerance=20):
+                return all(abs(a-b)<=tolerance for a,b in zip(mark,expected))
+            face=QColor(color(red,fill_prop)).getRgb()[:3]
+            ink=QColor(color(red,foreground_prop)).getRgb()[:3]
+            assert near_rgb(pixel(20,8),face),(stage,pixel(20,8),face)
+            assert any(near_rgb(pixel(x,y),ink) for x in range(38,102) for y in range(7,31)),(stage,"no actual glyph core",ink)
+        rendered_red_core("red idle","idleFillColor","idleForegroundColor")
         idle = [red.property(k) for k in ("stateContentGlowOpacity", "stateSoftGlowOpacity", "stateWideGlowOpacity")]
         move(240, 30)
         assert red.property("hovered") is True
@@ -275,12 +293,14 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
         assert color(red, "foregroundColor") == color(red, "idleForegroundColor")
         assert color(red, "foregroundColor") != color(red, "accentColor")
         assert color(red, "activeBorderColor") == color(red, "accentColor")
+        rendered_red_core("red hover","hoverFillColor","hoverForegroundColor")
         QTest.mousePress(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(240,30))
         app.processEvents()
         assert red.property("pressed") is True
         assert abs(red.property("stateContentGlowOpacity") - .85) < .001
         assert color(red, "fillColor") == color(red, "pressedFillColor")
         assert color(red, "foregroundColor") == color(red, "pressedForegroundColor")
+        rendered_red_core("red pressed","pressedFillColor","pressedForegroundColor")
         QTest.mouseRelease(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(240,30))
         app.processEvents()
         assert abs(red.property("stateContentGlowOpacity") - .65) < .001

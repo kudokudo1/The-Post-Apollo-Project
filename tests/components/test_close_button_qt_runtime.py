@@ -9,6 +9,7 @@ os.environ.setdefault("QT_QUICK_BACKEND", "software")
 
 from PySide6.QtCore import QObject, QPoint, Qt, QUrl
 from PySide6.QtGui import QGuiApplication
+from PySide6.QtQuick import QQuickWindow  # ensure actual framebuffer access
 from PySide6.QtQml import QQmlComponent, QQmlEngine
 from PySide6.QtTest import QTest
 
@@ -48,23 +49,31 @@ with tempfile.TemporaryDirectory(prefix="close-button-qt-") as temp:
                 f"{stage}: the sampled glyph halo lost its exact source position"
             )
 
-        def glows(stage, glyph, soft, wide):
+        def glows(stage, glyph, rim_strength):
             app.processEvents()
             near(button.property("effectiveContentGlowOpacity"), glyph, f"{stage} glyph")
-            near(button.property("effectiveSoftGlowOpacity"), soft, f"{stage} soft")
-            near(button.property("effectiveWideGlowOpacity"), wide, f"{stage} wide")
+            assert button.property("contentGlowEnabled") and button.property("contentGlowBehindInk")
+            assert not button.property("perimeterGlowEnabled")
+            assert not button.property("softGlowEnabled") and not button.property("wideGlowEnabled")
+            assert not button.findChild(QObject,"actionButtonBroadSoftGlow").property("visible")
+            assert not button.findChild(QObject,"actionButtonBroadWideGlow").property("visible")
+            rim=button.findChild(QObject,"closePrismRim")
+            assert rim and rim.property("solidMode") and rim.property("solidColor")==button.property("accentColor")
+            near(rim.property("strength"),rim_strength,f"{stage} actual semantic rim")
+            near(button.property("contentGlowRadius"),10,"canonical hash radius")
+            near(button.property("contentGlowSamples"),9,"canonical hash samples")
 
         near(button.property("width"), 34, "default width")
         near(button.property("height"), 32, "17:16 default")
         assert button.property("label") == "×"
         assert button.property("destructive") is False
         check_alignment("initial")
-        glows("idle", .34, .48, .22)
+        glows("idle", .84, 1.0)
 
         # Selection remains red with a positive glow and does not hide the glyph.
         button.setProperty("keyboardSelected", True)
         check_alignment("keyboard focus")
-        glows("keyboard focus", .72, .70, .32)
+        glows("keyboard focus", .84, 1.0)
         button.setProperty("keyboardSelected", False)
 
         # Horizontal resizing preserves the operator-approved aspect ratio
@@ -78,31 +87,37 @@ with tempfile.TemporaryDirectory(prefix="close-button-qt-") as temp:
         # Mouse move, hold and release test the actual inherited pointer engine.
         QTest.mouseMove(window, QPoint(5, 5))
         app.processEvents()
-        glows("resting", .34, .48, .22)
+        glows("resting", .84, 1.0)
+        def rim_energy():
+            QTest.qWait(45);image=window.grabWindow();assert not image.isNull()
+            # Left exterior rim: exclude the face and glyph entirely.
+            ratio=image.devicePixelRatio()
+            return sum(image.pixelColor(round(x*ratio),round(y*ratio)).red()
+                for x in range(30,34) for y in range(40,62))
+        idle_rim=rim_energy()
 
         QTest.mouseMove(window, QPoint(50, 50))
         QTest.qWait(30)
         assert button.property("hovered") is True, "hover was not delivered"
-        glows("hover", .72, .70, .32)
+        glows("hover", .84, 1.5)
+        assert rim_energy()>idle_rim, "actual exterior red rim must visibly strengthen on hover"
         check_alignment("hover")
 
         QTest.mousePress(window, Qt.LeftButton, Qt.NoModifier, QPoint(50, 50))
         app.processEvents()
         assert button.property("pressed") is True, "mouse press was not delivered"
-        glows("pressed", 1.0, 1.0, 1.0)
+        glows("pressed", 1.0, 1.5)
         check_alignment("pressed")
 
         QTest.mouseRelease(window, Qt.LeftButton, Qt.NoModifier, QPoint(50, 50))
         app.processEvents()
         assert window.property("closeRequests") == 1, "close request not emitted exactly once"
-        glows("released/hover", .72, .70, .32)
+        glows("released/hover", .84, 1.5)
 
-        # Disable does not silently extinguish any of the three layers.
+        # Disable retains the semantic rim and glyph; retired broad shadows stay off.
         button.setProperty("available", False)
         app.processEvents()
-        assert button.property("effectiveContentGlowOpacity") > 0
-        assert button.property("effectiveSoftGlowOpacity") > 0
-        assert button.property("effectiveWideGlowOpacity") > 0
+        glows("unavailable", .84, .35)
         check_alignment("unavailable")
     finally:
         window.close()

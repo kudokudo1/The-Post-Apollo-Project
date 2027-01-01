@@ -42,8 +42,11 @@ assert "id: cpuPlusCloseMouse" not in cpu
 notifications = (ROOT / "widgets/notifications/NotificationsHubW.qml").read_text(encoding="utf-8")
 assert 'label: "CLEAR ALL"' in notifications
 assert "root.requestClearAllForApp(notificationEntry.appKey, notificationEntry.source)" in notifications
-assert "BurnButton {" in notifications and "onLeftClicked:" in notifications
-assert "root.dismissNotification(notificationEntry.notificationId)" in notifications
+assert "BurnButton {" in notifications
+assert "burnTargetKey:JSON.stringify([notificationEntry.notificationId,notificationEntry.eventRevision])" in notifications
+assert "onBurnCommitRequested:(key,token)=>" in notifications
+assert "root.dismissNotification(exact[0],exact[1])" in notifications
+assert "notificationBurn.finishBurn(key,token,ok" in notifications
 assert "id: notificationChrome" in notifications
 assert "onManagedCloseRequested: root.close()" in notifications
 
@@ -52,15 +55,16 @@ identity = (ROOT / "widgets/cpuplus/CpuPlusIdManagementPane.qml").read_text(enco
 assert "id: removeButton" in identity and 'label: "X"' in identity
 
 # Callers now render CrossCloseButton (one-line glyph rollback in its label).
-# CloseButton stays untouched as the full rollback target: revert the
-# migration commit to restore it. Its visual identity is still pinned here.
+# CloseButton retains its ordinary × rollback identity and now uses the
+# canonical sampled glyph hash plus independent semantic Prism rim.
 for key in (
     'label: "×"', "height: width * 16 / 17",
     "hoverFillColor: Colors.yellow", "hoverForegroundColor: Colors.red",
     "pressedFillColor: Colors.magenta", "pressedForegroundColor: Colors.black",
     "contentGlowPressedOpacity: 1.0",
-    "softGlowPressedOpacity: 1.0",
-    "wideGlowPressedOpacity: 1.0",
+    "contentGlowIdleOpacity: VisualLanguage.textHashOpacity",
+    "softGlowEnabled: false", "wideGlowEnabled: false",
+    "perimeterGlowEnabled: false", 'objectName: "closePrismRim"',
     "trackLabelGlowLocally: true",
     "onLeftClicked: closeButton.closeRequested()",
 ):

@@ -8,6 +8,8 @@ ShellRoot {
     property int phase: 0
     property int actorToggles: 0
     property int actorRequests: 0
+    property var exactReader: null
+    property var exactSelection: null
     ProjectorW { id: realProjector }
     Components.ProjectorEntryFacade { id: localEntry; localOwner: realProjector }
     QtObject {
@@ -80,11 +82,12 @@ ShellRoot {
                 if (!fixture.check(localEntry.toggle(), "reopen actual Projector for Creator Soul")) return;
                 realProjector.selectHelpPage("soul");
             } else if (fixture.phase === 3) {
-                const selection=fixture.find(realProjector.contentItem,"postApolloDocumentSelection");
+                const selection=fixture.find(realProjector.contentItem,"projectorCreatorDocumentSelection");
                 const reader=fixture.find(realProjector.contentItem,"prismSoulReader");
                 if (!fixture.check(selection && selection.active && reader && reader.visible &&
                                     reader.documentSelectionOwner===selection,
                                     "actual top-level SOUL/CREATOR SOUL mounts the common owner")) return;
+                fixture.exactSelection=selection;fixture.exactReader=reader;
                 selection.selectAll();
                 const copied=selection.selectedText;
                 if (!fixture.check(copied.includes("CREATOR SOUL") && copied.includes("FAVORITES") &&
@@ -93,9 +96,16 @@ ShellRoot {
                                     "actual mode, chapter and active authored text share one document scope")) return;
                 realProjector.selectHelpPage("prism");
             } else if (fixture.phase === 4) {
-                const selection=fixture.find(realProjector.contentItem,"postApolloDocumentSelection");
+                const selection=fixture.find(realProjector.contentItem,"projectorCreatorDocumentSelection");
                 if (!fixture.check(selection && !selection.active && !selection.selectedText,
                                     "leaving Creator Soul revokes all document selection")) return;
+                realProjector.selectHelpPage("soul");
+            } else if (fixture.phase === 5) {
+                const selection=fixture.find(realProjector.contentItem,"projectorCreatorDocumentSelection");
+                const reader=fixture.find(realProjector.contentItem,"prismSoulReader");
+                if (!fixture.check(selection===fixture.exactSelection && reader===fixture.exactReader &&
+                                    selection.active && reader.visible && reader.documentSelectionOwner===selection,
+                                    "same exact Creator owner and reader are retained after navigation")) return;
                 localEntry.toggle();
                 console.info("PROJECTOR_ENTRY_NATIVE_PASS");
                 Qt.quit();

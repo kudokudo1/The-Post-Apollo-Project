@@ -194,7 +194,13 @@ assert 'label: "REDO"; accentColor: Colors.green' in editor
 assert 'label: "EXPORT MD"; accentColor: Colors.blue' in editor
 assert 'label: notesMini.previewMode ? "SOURCE" : "READ"\n                accentColor: Colors.magenta' in editor
 back=editor.split("id: backButton",1)[1].split("id: documentActions",1)[0]
-assert "accentColor: Colors.red" in back
+assert 'BackDaggerButton {\n                id: backButton' in editor
+assert 'backCaption: notesMini.discardArmed ? "DISCARD" : ""' in back
+assert 'onBackRequested: notesMini.exitEditor()' in back
+back_component=(ROOT/"components/BackDaggerButton.qml").read_text()
+cross_component=(ROOT/"components/CrossCloseButton.qml").read_text()
+assert "CrossCloseButton {" in back_component and "onCloseRequested: backRequested()" in back_component
+assert "accentColor: Colors.red" in cross_component and "redDismissPress: true" in cross_component
 reload=editor.split("id: reloadButton",1)[1].split("id: cancelDeleteButton",1)[0]
 assert 'label: "RELOAD"; accentColor: Colors.yellow' in reload
 # Stop before the sibling empty-list message, not inside its component.
@@ -316,6 +322,12 @@ for filename, list_ids in (
     assert pane.count("anchors.rightMargin: -12")==len(list_ids)
     for list_id in list_ids:
         assert "id: "+list_id+"GlowSlot" in pane
-        assert "width: Math.max(0, "+list_id+".width - 24)" in pane
+        # Migrated task lists preserve the 24px optical clearance and
+        # additionally reserve actual shared scrollbar width.
+        if filename=="TaskSyncPreviewPane.qml":
+            assert "width: Math.max(0, "+list_id+".width - 24)" in pane
+        else:
+            assert "width: Math.max(0, "+list_id+".width - 24 - "+list_id+"Rail.reservedExtent)" in pane
+            assert "id: "+list_id+"Rail" in pane
     assert pane.count("clip: true")>=len(list_ids)
 print("Tasks canonical hash glow and horizontal list clearance PASS")

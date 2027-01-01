@@ -114,24 +114,15 @@ class Process(QObject):
         self._running = True
         self.runningChanged.emit()
         launches.append(list(command))
-        self._is_picker=command[-1] in ("--notes-backup-destination","--notes-recovery-target")
+        self._is_picker=command[-1]=="--notes-inspect-uri-stdin"
         if self._is_picker:
-            # Only external chooser UI response is instrumented. The exact
-            # production command is asserted; owner review uses real CLI.
-            assert command==["/usr/bin/python3","-B",str(ROOT/"scripts/media/hifi_choose_directory.py"),
-                             command[-1]]
-            selected=picker_choices.pop(0)
-            payload="" if selected is None else json.dumps({"version":1,"folder":str(selected)})
-            self._child.start(sys.executable,["-I","-B","-c",
-                "import sys;sys.stdout.write(sys.argv[1]);sys.exit(int(sys.argv[2]))",
-                payload,"1" if selected is None else "0"])
-        else:
-            self._child.start(command[0], command[1:])
+            assert command==["/usr/bin/python3","-B",str(ROOT/"scripts/media/hifi_choose_directory.py"),"--notes-inspect-uri-stdin"]
+        self._child.start(command[0],command[1:])
 
     @Slot(str)
     def write(self, frame):
         data = json.loads(frame)
-        requests.append(data)
+        if not self._is_picker:requests.append(data)
         self._current = data
         self._child.write(frame.encode("utf-8"))
         self._child.closeWriteChannel()
@@ -157,6 +148,14 @@ class Process(QObject):
         self._current = None
         self._is_picker = False
 
+
+class SelectionFixture(QObject):
+    @Slot(result=str)
+    def nextChoice(self):
+        selected=picker_choices.pop(0)
+        if selected is None:
+            picker_replies.append((1,None));return ""
+        return Path(selected).as_uri()
 
 qmlRegisterType(Process, "Quickshell.Io", 1, 0, "Process")
 qmlRegisterType(Collector, "Quickshell.Io", 1, 0, "StdioCollector")
@@ -278,14 +277,24 @@ with tempfile.TemporaryDirectory(prefix="notes-detached-fixture-native-",dir=os.
     (hub_import / "qmldir").write_text(
         "module qs.services.hub\nsingleton ApolloHubNotesStore 1.0 ApolloHubNotesStore.qml\n"
         "NotesJsonWriterBridge 1.0 NotesJsonWriterBridge.qml\n")
+    (imports/"qs/components").symlink_to(ROOT/"components",target_is_directory=True)
     engine = QQmlEngine()
     engine.addImportPath(str(imports))
+    selection_fixture=SelectionFixture()
+    engine.rootContext().setContextProperty("selectionFixture",selection_fixture)
     component = QQmlComponent(engine)
     component.setData(b"""
 import QtQuick
 import "../../widgets/tasks"
 import qs.services.hub as Hub
+import qs.components as Picker
 Window {
+    QtObject{id:fixturePicker;property var lease:null
+        function ownsGeneralPicker(owner){return lease&&lease.owner===owner}
+        function cancelGeneralPick(owner,notify){if(!ownsGeneralPicker(owner))return false;const q=lease;lease=null;if(notify)q.canceled();return true}
+        function beginGeneralPick(owner,spec,accepted,canceled){if(lease||spec.mode!=="directory"||spec.extensions.length)return false;const q={owner:owner,accepted:accepted,canceled:canceled};lease=q;Qt.callLater(()=>{if(lease!==q)return;lease=null;const uri=selectionFixture.nextChoice();if(uri)q.accepted([uri]);else q.canceled();});return true}
+    }
+    Component.onCompleted:Picker.CredenzaFilePicker.endpoint=fixturePicker
     width: 620; height: 2460; visible: true
     property var ownerStore: Hub.ApolloHubNotesStore
     NotesRecoveryStatusSection {

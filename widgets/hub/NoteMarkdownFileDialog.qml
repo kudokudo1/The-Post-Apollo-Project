@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Dialogs
 import Quickshell
 import Quickshell.Io
 import "../../components"
@@ -36,20 +35,23 @@ Item {
         maxUnits = maximum;
         body = source;
         notice(kind === "import" ? "SELECT MARKDOWN FILE" : "SELECT NEW MARKDOWN PATH");
-        if(kind==="import")credenzaImport.open();else picker.open();
+        if(kind==="import")credenzaImport.open();
+        else if(!CredenzaFilePicker.requestNew(transfer,{kind:"new",format:"markdown",name:"Note",title:"EXPORT MARKDOWN COPY // NO OVERWRITE"},destination=>transfer.submitDestination(destination),()=>transfer.finish({ok:false,code:"FILE SELECTION CANCELLED"})))finish({ok:false,code:"FILE PICKER UNAVAILABLE"});
     }
     function contextHidden() {
         hiddenContext = true;
         if (!submitted && !finished) {
-            if(action==="import")credenzaImport.close();else picker.close();
+            if(action==="import")credenzaImport.close();else CredenzaFilePicker.cancel(transfer,false);
             finish({ok:false,code:"FILE SELECTION CANCELLED"});
         }
         // Once submitted, observe the outcome. A write may already be committed.
     }
-    function submitUrl(url) {
+    Component.onDestruction:if(CredenzaFilePicker.owns(transfer))CredenzaFilePicker.cancel(transfer,false)
+    function submitDestination(destination){submitUrl("",destination);}
+    function submitUrl(url,destination=null) {
         if (finished || hiddenContext || submitted) return;
         submitted = true;
-        frame = JSON.stringify({action:action,url:url,body:body,maxUnits:maxUnits}) + "\n";
+        frame = JSON.stringify(destination?{action:action,destination:destination,body:body,maxUnits:maxUnits}:{action:action,url:url,body:body,maxUnits:maxUnits}) + "\n";
         body = "";
         if (frame.length > 8*1024*1024) {finish({ok:false,code:"TRANSFER FRAME TOO LARGE"});return;}
         notice(action === "import" ? "READING MARKDOWN" : "EXPORTING // NOT CONFIRMED");
@@ -64,17 +66,6 @@ Item {
         extensions: ["md","markdown"]
         onSelected:urls=>transfer.submitUrl(urls[0])
         onCanceled:transfer.finish({ok:false,code:"FILE SELECTION CANCELLED"})
-    }
-    // Existing explicit no-overwrite export remains on its established
-    // destination picker until generic Save As is independently qualified.
-    FileDialog {
-        id: picker
-        title: "EXPORT MARKDOWN COPY // NO OVERWRITE"
-        fileMode: FileDialog.SaveFile
-        nameFilters: ["Markdown (*.md *.markdown)"]
-        defaultSuffix: "md"
-        onAccepted: transfer.submitUrl(selectedFile.toString())
-        onRejected: transfer.finish({ok:false,code:"FILE SELECTION CANCELLED"})
     }
     Timer {
         id: deadline

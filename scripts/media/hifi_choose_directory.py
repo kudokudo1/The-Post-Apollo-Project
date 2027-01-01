@@ -72,6 +72,13 @@ def prefer_native_wayland():
 
 
 def main(argv):
+    if argv==["--notes-inspect-uri-stdin"]:
+        try:
+            from credenza_picker_uri import selected_path_from_stdin
+            folder=checked_directory(selected_path_from_stdin())
+        except (ValueError,UnicodeError):return INVALID
+        if not folder:return INVALID
+        print(json.dumps({"version":1,"folder":folder},ensure_ascii=True));return 0
     if len(argv)==2 and argv[0]=="--inspect-uri":
         try:
             from credenza_picker_uri import local_path

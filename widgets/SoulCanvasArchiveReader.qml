@@ -36,7 +36,7 @@ Item{
     function cancelPrintSelection(notify=true){
         if(!printSelecting)return false;
         if(CredenzaFilePicker.owns(archive))CredenzaFilePicker.cancel(archive,false);
-        printSelecting=false;printRequest=null;notice="PRINT PROFILE SELECTION CANCELLED";if(notify)printCreated(false);return true;
+        printSelecting=false;printRequest=null;notice="PRINT FILE SELECTION CANCELLED";if(notify)printCreated(false);return true;
     }
     function createPrint(width,height,metadata,name,point,transparent=false,tiled=false){
         if(busy||!point||!Number.isInteger(width)||!Number.isInteger(height)||width<8||height<8||width>8192||height>8192||width*height>(tiled?16000000:4194304)||metadata?.colorExpression!=="CMYK"||metadata?.paperColor!==null||!doc.validMetadata(metadata)||name.trim()&&!doc.validName(name))return false;
@@ -69,7 +69,16 @@ Item{
     }
     function exportPrint(flatten=false){
         const b=doc.selectedBoard,m=doc.printComposite(b);
-        return !!m&&!doc.pendingPrintStack&&!doc.pendingPrint&&!busy&&submit({operation:"export-print-cmyk",image:m,name:doc.label(b.id),flatten:flatten},b.id);
+        if(!m||doc.pendingPrintStack||doc.pendingPrint||busy)return false;
+        const exact={boardId:b.id,image:doc.copy(m),name:doc.label(b.id),flatten:flatten};printSelecting=true;printRequest=exact;
+        const ok=CredenzaFilePicker.requestNew(archive,{kind:"new",format:"tiff",name:exact.name,title:"EXPORT NEW CMYK TIFF // NO OVERWRITE"},destination=>{
+            if(!printSelecting||printRequest!==exact)return;
+            printSelecting=false;printRequest=null;
+            if(doc.selectedId!==exact.boardId||JSON.stringify(doc.printComposite(doc.selectedBoard))!==JSON.stringify(exact.image)||doc.pendingPrintStack||doc.pendingPrint){notice="PRINT SOURCE CHANGED // CHOOSE AGAIN";return;}
+            if(!submit({operation:"export-print-cmyk",image:exact.image,name:exact.name,flatten:exact.flatten,destination:destination},exact.boardId))notice="PRINT EXPORT REFUSED";
+        },()=>cancelPrintSelection(false));
+        if(!ok){printSelecting=false;printRequest=null;notice="CREDENZA PICKER UNAVAILABLE";}
+        return ok;
     }
     function submit(request,id="",renameFrom="",renameTo="",printSerial=0,rgbaStep=0){
         if(busy||worker.running)return false;

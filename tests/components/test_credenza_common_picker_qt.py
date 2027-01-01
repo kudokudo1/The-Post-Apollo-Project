@@ -50,7 +50,7 @@ QtObject {
  property string inputText:""
  signal started()
  signal exited(int code,int status)
- onRunningChanged:if(running){inputText="";if(stdout)stdout.text="";if(stderr)stderr.text="";Qt.callLater(started)}
+ onRunningChanged:if(running){inputText="";if(stdout&&"text" in stdout)stdout.text="";if(stderr&&"text" in stderr)stderr.text="";Qt.callLater(started)}
  function exec(argv){if(running)throw Error("overlap");command=Array.isArray(argv)?argv:argv.command;inputText="";running=true}
  function write(value){inputText+=value}
  function stdoutClosed(value){stdout.text=value;stdout.streamFinished()}
@@ -98,6 +98,7 @@ Window {
  property bool menuOpen:false
  property string consumer:""
  property var markdownResult:null
+ property var markdownSaved:null
  property string specializedMode:""
  property var specializedResult:null
  property string pickedMusicFolder:""
@@ -146,6 +147,13 @@ Window {
  NoteImageFileDialog{id:noteImage;onSelected:url=>w.results=[url];onCancelled:w.otherCancellations++}
  AlarmWavImportDialog{id:alarm;onFileSelected:url=>w.results=[url];onCancelled:w.otherCancellations++}
  NoteMarkdownFileDialog{id:markdown;onCompleted:result=>w.markdownResult=result}
+ NoteMarkdownFileDialog{id:markdownOut;objectName:"actualMarkdownOut";onCompleted:result=>w.markdownSaved=result}
+ function saveMarkdown(){markdownOut.begin("export","# New synthetic note",65536)}
+ function savePrint(){return printArchive.exportPrint(false)}
+ function prepareVideo(){const v=printArchive.timelapseVideo;v.stopReason="";v.request={header:{name:"Synthetic",count:2,width:32,height:24,fps:6}};v.choosing=true;}
+ function videoEvent(value){printArchive.timelapseVideo.handle(value)}
+ function closeVideo(){return printArchive.timelapseVideo.cancelForWindowClose()}
+
  FinanceBankingPane{id:finance;objectName:"actualFinance";anchors.fill:parent;visible:w.consumer==="finance";active:visible;selectedTool:"import"}
  StationMagickTarotPane{id:tarot;objectName:"actualTarot";anchors.fill:parent;visible:w.consumer==="tarot"}
  Component{id:pictureReader;CreationStationPictureReader{}}
@@ -346,5 +354,33 @@ Window {
     assert len(w.findChild(QObject,"printDoc").property("openBoardIds").toVariant())==2,(w.findChild(QObject,"printDoc").property("openBoardIds").toVariant(),w.findChild(QObject,"printArchive").property("notice"),w.findChild(QObject,"printDoc").property("notice"),out.stdout[:300])
     assert w.choosePrint();listing();click("shelfSoulImageCancel");QTest.qWait(100)
     assert not arch.property("running") and not w.findChild(QObject,"printArchive").property("busy")
+    w.saveMarkdown();listing();assert find("shelfSoulSaveName").property("text")=="Note.md"
+    click("shelfSoulSaveNew");mw=w.findChild(QObject,"actualMarkdownOut").findChild(QObject,"noteMarkdownTransferWorker")
+    QTest.qWait(100);frame=mw.property("inputText");data=json.loads(frame);assert data["destination"]["name"]=="Note.md"
+    out=subprocess.run(mw.property("command").toVariant(),input=frame,text=True,capture_output=True);assert out.returncode==0,out.stdout
+    mw.stdoutClosed(out.stdout);mw.finish(0);QTest.qWait(80);assert (home/"Note.md").read_text()=="# New synthetic note"
+    assert w.savePrint();listing();assert find("shelfSoulSaveName").property("text")=="Print fixture.tiff";click("shelfSoulSaveNew")
+    QTest.qWait(80);frame=arch.property("inputText");data=json.loads(frame);assert data["destination"]["name"]=="Print fixture.tiff"
+    out=subprocess.run(arch.property("command").toVariant(),input=frame,text=True,capture_output=True,env=env);assert out.returncode==0,out.stdout
+    arch.stdoutClosed(out.stdout);arch.finish(0);QTest.qWait(80)
+    from PIL import Image
+    with Image.open(home/"Print fixture.tiff") as im:assert im.mode=="CMYK" and im.size==(24,16)
+    w.prepareVideo();vw=w.findChild(QObject,"soulTimelapseSelectionWorker");vw.setProperty("running",True);QTest.qWait(80)
+    w.videoEvent('{"event":"destination-ready"}');listing();assert find("shelfSoulSaveName").property("text")=="Synthetic-timelapse.mp4";click("shelfSoulSaveNew");QTest.qWait(80)
+    # The real encoder receives all its actual RGBA frame packets. Only QML
+    # frame capture events were synthesized here; final admission is the real
+    # production owner and native picker, not the fixture-output bypass.
+    import base64
+    packets=[json.loads(vw.property("inputText").splitlines()[0]),*({"index":i,"rgba":base64.b64encode(bytes([255,64,0,255])*32*24).decode()} for i in range(2)),{"end":True},json.loads(vw.property("inputText").splitlines()[-1])]
+    assert packets[-1]["destination"]["name"]=="Synthetic-timelapse.mp4"
+    assert not w.closeVideo() and vw.property("running")
+    stream="".join(json.dumps(packet)+"\n" for packet in packets)
+    args=vw.property("command").toVariant();assert "--selected-destination" in args
+    out=subprocess.run(args,input=stream,text=True,capture_output=True,env=env);assert out.returncode==0,out.stdout
+    for line in out.stdout.splitlines():
+        if json.loads(line)["event"]=="result":w.videoEvent(line)
+    vw.finish(0);QTest.qWait(80)
+    video=home/"Synthetic-timelapse.mp4";assert video.is_file();prior=video.read_bytes()
+    rejected=subprocess.run(args,input=stream,text=True,capture_output=True,env=env);assert rejected.returncode!=0 and video.read_bytes()==prior
     w.close()
-print("CREDENZA_COMMON_PICKER_NATIVE_PASS actual ingress/lease/visual rows, real filesystem scanner, multi/filter/folder, exact URL, busy/nonowner refusal and cancel; Publisher/Notes/Alarm exact adapters, actual Finance CSV + Tarot folder, real Markdown import reader; specialized Creation PNG/font/SVG typed readers and Hi-Fi music-folder/MP4/audio proof; actual Network CA/PAC/Team/CRL selection through stdin, stale/cancel refusal; actual Soul CMYK profile selection and archive creation")
+print("CREDENZA_COMMON_PICKER_NATIVE_PASS actual ingress/lease/visual rows, real filesystem scanner, multi/filter/folder, exact URL, busy/nonowner refusal and cancel; Publisher/Notes/Alarm exact adapters, actual Finance CSV + Tarot folder, real Markdown import reader; specialized Creation PNG/font/SVG typed readers and Hi-Fi music-folder/MP4/audio proof; actual Network CA/PAC/Team/CRL selection through stdin, stale/cancel refusal; actual Soul CMYK profile selection and archive creation, actual no-overwrite Markdown, TIFF, MP4 export")

@@ -6,6 +6,11 @@ on:
       - 'components/CredenzaSelectionPicker.qml'
       - 'components/CredenzaValidatedFileReader.qml'
       - 'widgets/CreationStation*Reader.qml'
+      - 'scripts/media/credenza_new_file.py'
+      - 'widgets/CredenzaSoulSavePolicy.js'
+      - 'widgets/SoulTimelapseVideo.qml'
+      - 'scripts/soul/timelapse_video.py'
+      - 'scripts/notes/markdown_file.py'
       - 'widgets/SoulCanvasArchiveReader.qml'
       - 'widgets/SoulCanvasNewDialog.qml'
       - 'scripts/soul/canvas_archive.py'
@@ -56,6 +61,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y libegl1 libopengl0 libgl1 libxkbcommon0 libdbus-1-3 ffmpeg libgs-common ghostscript
           python -m pip install PySide6==6.10.1 Pillow fonttools
+          python -B tests/components/test_credenza_new_file.py
           python -B tests/components/test_credenza_common_picker_qt.py
           python -B tests/components/test_soul_credenza_save_qt.py
         env:

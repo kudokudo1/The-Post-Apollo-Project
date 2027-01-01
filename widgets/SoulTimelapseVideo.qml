@@ -12,6 +12,7 @@ Item{
     property var result:null
     property string stopReason:""
     property bool choosing:false
+    property bool publishing:false
     property real frameIndex:0
     property string previousHead:""
     readonly property bool busy:request!==null
@@ -30,10 +31,11 @@ Item{
             guide=missing?{missing:true}:{seed:b.skySeed??0,mode:mode,stars:astro?view.guideStars:[],bodies:astro?view.guideBodies:[],iss:astro?view.guideIss:null,coverage:b.guideOpacity??40};
         }
         request={record:JSON.parse(JSON.stringify(t)),draftIds:doc.layerList(b).filter(l=>l.draftLayer===true).map(l=>l.id),assets:t.version===2?{}:JSON.parse(JSON.stringify(b.assetSources??{})),crop:crop,guide:guide,header:{width:width,height:height,fps:fps,count:count,name:doc.label(b.id)}};
-        renderHost=view;result=null;stopReason="";choosing=false;frameIndex=0;previousHead="0".repeat(64);notice="RENDERING CANVAS VIDEO // "+width+" × "+height;worker.running=true;return true;
+        renderHost=view;result=null;stopReason="";choosing=false;publishing=false;frameIndex=0;previousHead="0".repeat(64);notice="RENDERING CANVAS VIDEO // "+width+" × "+height;worker.running=true;return true;
     }
-    function abort(reason){if(!busy)return false;stopReason=reason;capture.retire();reader.retire();worker.running=false;notice=reason;return true;}
+    function abort(reason){if(!busy)return false;if(CredenzaFilePicker.owns(root))CredenzaFilePicker.cancel(root,false);stopReason=reason;capture.retire();reader.retire();worker.running=false;notice=reason;return true;}
     function cancel(){return canCancel?abort("TIMELAPSE VIDEO CANCELLED"):false;}
+    function cancelForWindowClose(){return busy&&!publishing?abort("TIMELAPSE EXPORT CANCELLED // WINDOW CLOSED"):false;}
     function handle(line){
         let m;try{m=JSON.parse(line);}catch(e){return;}
         if(!busy)return;
@@ -45,8 +47,16 @@ Item{
             if(q.record.version===2){
                 if(!reader.request(q.record,i))abort("TIMELAPSE FRAME READ REFUSED");
             }else renderFrame(Timelapse.materialize(q.record,i,q.assets));
+        }else if(m.event==="destination-ready"){
+            if(fixtureOutput||!choosing||!worker.running||CredenzaFilePicker.owns(root)){abort("INVALID VIDEO DESTINATION REQUEST");return;}
+            const q=request;
+            if(!CredenzaFilePicker.requestNew(root,{kind:"new",format:"mp4",name:q.header.name+"-timelapse",title:"EXPORT NEW TIMELAPSE MP4 // NO OVERWRITE"},destination=>{
+                if(request!==q||!choosing||!worker.running){abort("TIMELAPSE DESTINATION CONTEXT CHANGED");return;}
+                publishing=true;worker.write(JSON.stringify({destination:destination})+"\n");notice="PUBLISHING NEW MP4";
+            },()=>abort("TIMELAPSE EXPORT CANCELLED")))abort("CREDENZA PICKER UNAVAILABLE");
         }else if(m.event==="result")result=m;
     }
+    Component.onDestruction:if(CredenzaFilePicker.owns(root))CredenzaFilePicker.cancel(root,false)
     function renderFrame(b){
         if(!busy||!b){abort("TIMELAPSE FRAME REFUSED");return;}
         const q=request,crop=q.crop??{x:0,y:0,width:b.width,height:b.height};
@@ -66,12 +76,13 @@ Item{
     SoulTimelapseFrameCapture{id:capture;parent:root.renderHost??root;onFrameReady:frame=>{if(root.busy&&worker.running){root.frameIndex++;worker.write(JSON.stringify(frame)+"\n");}}onRefused:reason=>root.abort(reason)}
     Process{
         id:worker
-        command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/soul/timelapse_video.py")].concat(root.fixtureOutput?["--fixture-output",root.fixtureOutput]:[])
+        objectName:"soulTimelapseSelectionWorker"
+        command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/soul/timelapse_video.py")].concat(root.fixtureOutput?["--fixture-output",root.fixtureOutput]:["--selected-destination"])
         stdinEnabled:true
         onStarted:if(root.request)write(JSON.stringify(root.request.header)+"\n");else running=false
         stdout:SplitParser{onRead:line=>root.handle(line)}
         onExited:code=>{
-            if(!root.busy)return;capture.retire();reader.retire();root.renderHost=null;root.request=null;root.choosing=false;
+            if(!root.busy)return;if(CredenzaFilePicker.owns(root))CredenzaFilePicker.cancel(root,false);capture.retire();reader.retire();root.renderHost=null;root.request=null;root.choosing=false;root.publishing=false;
             if(root.stopReason){root.notice=root.stopReason;root.stopReason="";return;}
             const r=root.result;root.notice=code===0&&r?.ok?"TIMELAPSE MP4 SAVED // "+r.name+" // "+r.count+" FRAMES":r?.reason??"TIMELAPSE VIDEO OUTCOME UNKNOWN";
         }

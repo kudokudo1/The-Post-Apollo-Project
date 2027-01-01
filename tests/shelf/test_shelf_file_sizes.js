@@ -82,3 +82,22 @@ assert.equal(g.resultLabel({state:"error"},true),"X//X");
 assert.equal(g.resultLabel({state:"stale"},true),"X//X");
 assert.equal(g.resultLabel({state:"ready",bytes:0},true),"0 B");
 assert.equal(g.resultLabel(totals[g.key(c)],true),"≥ 87.9 KiB");
+
+// Automatic visible batches share the listing's remaining entry/time budget;
+// canceled in-flight allowance is charged, never refunded or retried.
+let autoNow=100,autoRuns=[],receipts=[];
+const auto=vm.createContext({Sizes:g,Date:{now:()=>autoNow},generation:0,context:"visible-listing",job:null,results:{},mode:"",
+    ready:true,probe:{running:false,exec(args){autoRuns.push(args);}},wallLimit:{restart(){},stop(){}},
+    Quickshell:{shellPath:s=>s},automaticSettled:(scope,entries,ms)=>receipts.push([scope,entries,ms])});
+for(const name of ["settleAutomatic","abandon","start","finish","runNext"])vm.runInContext(declaration(name),auto);
+assert.equal(auto.start([a,b],parent,["17","13"],true,{entries:500,ms:400}),true);
+assert.ok(autoRuns[0].includes("--max-entries=500")&&autoRuns[0].includes("--max-ms=400"));
+auto.job=null;auto.leftEntries=420;auto.attempted=1;autoNow=200;auto.finish(false);
+assert.deepEqual(receipts[0],["visible-listing",80,100]);
+assert.equal(auto.start([a],parent,["17","13"],true,{entries:420,ms:300}),true);
+autoNow=230;auto.probe.running=true;auto.abandon("SELECTION CHANGED");
+assert.deepEqual(receipts[1],["visible-listing",420,30]);
+auto.job=null;auto.probe.running=false;
+assert.equal(auto.start([a],parent,["17","13"],false,null,true),true);
+assert.ok(autoRuns[2].includes("--max-entries=20000")&&autoRuns[2].includes("--max-ms=1200"));
+console.log("CREDENZA_VISIBLE_MEASUREMENT_BUDGET_PASS");

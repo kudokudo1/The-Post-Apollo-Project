@@ -486,7 +486,9 @@ Scope {
         // %y type, %f basename, %p full path, %s bytes,
         // %M permissions, %T@ mtime, %D device, %i inode.
         if (shelfMediaBrowse) {
-            const command=["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_media_browse.py"),scanActiveDir];
+            const command=["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_media_browse.py")];
+            if (measureDirectoryWitness) command.push("--measurement-witness");
+            command.push(scanActiveDir);
             if (shelfCassetteRoot) command.push(shelfCassetteRoot);
             scanProcess.exec(command);
         } else {
@@ -586,7 +588,7 @@ Scope {
             // literal tabs/newlines instead of inventing or shifting rows.
             const fields = payload ? payload.split(String.fromCharCode(0)) : [];
             if (fields.length && fields[fields.length-1] === "") fields.pop();
-            const stride = measureDirectoryWitness && !shelfMediaBrowse ? 9 : 8;
+            const stride = measureDirectoryWitness ? 9 : 8;
             if (fields.length % stride !== 0 || (payload && !payload.endsWith(String.fromCharCode(0)))) {
                 entries = [];
                 browseRowsDirectory = "";
@@ -616,6 +618,7 @@ Scope {
                 return;
             }
             browseDirectoryIdentity=[witness[6],witness[7]];
+            if (measureDirectoryWitness) measuredDirectoryIdentity=browseDirectoryIdentity.slice();
         }
         for (const fields of records) {
             if (fields.length < 3) continue;
@@ -624,7 +627,7 @@ Scope {
             if (!recursive) {
                 record.identity = [fields[6], fields[7]];
                 record.modifiedExact = String(fields[5] || "");
-                if (measureDirectoryWitness && !shelfMediaBrowse) record.changeExact = String(fields[8] || "");
+                if (measureDirectoryWitness) record.changeExact = String(fields[8] || "");
             }
             rows.push(record);
         }

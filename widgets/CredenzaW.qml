@@ -25,6 +25,7 @@ PanelWindow {
     FileService {
         id: shelfFiles
         shelfMediaBrowse: true
+        measureDirectoryWitness: true
         shelfCassetteRoot: root.mediaCassetteRoot
     }
     FileService { id: ordinaryFiles; measureDirectoryWitness: true }
@@ -730,6 +731,7 @@ PanelWindow {
                 id: shelfBody
                 anchors.fill: parent
                 visible: !root.filesView
+                storageActive: root.menuOpen && !root.filesView
                 fileProvider: shelfFiles
                 mediaCassetteRoot: root.mediaCassetteRoot
                 fileOutletAvailable:root.fileOutletAvailable

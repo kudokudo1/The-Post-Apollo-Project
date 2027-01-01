@@ -53,16 +53,23 @@ def choose(Gtk):
     finally:dialog.destroy()
 
 def main():
-    if len(sys.argv)!=1:return 65
-    prefer_native_wayland()
-    try:
-        import gi
-        gi.require_version("Gtk","3.0")
-        from gi.repository import Gtk
-        if not Gtk.init_check([])[0]:raise RuntimeError()
-        path=choose(Gtk)
-    except (ImportError,ValueError,RuntimeError):
-        print(json.dumps({"ok":False,"code":"PICKER_UNAVAILABLE"}));return 69
+    if sys.argv[1:]==["--inspect-stdin"]:
+        try:
+            from credenza_picker_uri import selected_path_from_stdin
+            path=selected_path_from_stdin()
+        except (ValueError,UnicodeError):
+            print(json.dumps({"ok":False,"code":"INVALID_LOCAL_SCRIPT"}));return 65
+    elif len(sys.argv)==1:
+        prefer_native_wayland()
+        try:
+            import gi
+            gi.require_version("Gtk","3.0")
+            from gi.repository import Gtk
+            if not Gtk.init_check([])[0]:raise RuntimeError()
+            path=choose(Gtk)
+        except (ImportError,ValueError,RuntimeError):
+            print(json.dumps({"ok":False,"code":"PICKER_UNAVAILABLE"}));return 69
+    else:return 65
     if not path:
         print(json.dumps({"ok":False,"code":"CANCELLED"}));return 1
     try:result=read_script(path)

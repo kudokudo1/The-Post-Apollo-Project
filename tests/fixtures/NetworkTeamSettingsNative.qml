@@ -2,8 +2,16 @@ import QtQuick
 import QtTest
 import Quickshell
 import "widgets"
+import "components"
 ShellRoot{
     id:h
+    QtObject{id:fixturePicker;property var lease:null;property int count:0
+        function ownsGeneralPicker(owner){return lease&&lease.owner===owner}
+        function cancelGeneralPick(owner,notify){if(!ownsGeneralPicker(owner))return false;const q=lease;lease=null;if(notify)q.canceled();return true}
+        function beginGeneralPick(owner,spec,accepted,canceled){if(lease)return false;const q={owner:owner,accepted:accepted,canceled:canceled};lease=q;const n=count++;Qt.callLater(()=>{if(lease!==q)return;lease=null;if(n===1){q.canceled();return;}const path=Quickshell.env("PA_NETWORK_PICKER_ROOT")+"/"+(n===0?"selected.json":"invalid.json");q.accepted(["file://"+path.split("/").map(encodeURIComponent).join("/")]);});return true}
+    }
+    Component.onCompleted:CredenzaFilePicker.endpoint=fixturePicker
+
     property int stage:0
     property int ticks:0
     property int writes:0
@@ -73,9 +81,9 @@ ShellRoot{
         if(h.stage===24){if(!h.check(h.click(get("networkTeamLoadRaw"))&&h.reads===1,"actual raw JSON explicit load"))return;h.stage++;return;}
         if(h.stage===25){const raw=get("networkTeamRawJson");if(!raw)return;if(!h.check(raw.text===h.rawConfig&&!raw.readOnly,"exact raw source visible "+JSON.stringify([raw.text,raw.readOnly,team.loadedReceipt,team.notice,team.rawText,h.rawConfig,team.structuredDirty,team.rawDraft])))return;raw.forceActiveFocus();raw.remove(0,raw.text.length);raw.insert(0,'{"runner":{"name":"broadcast"},"extra":{"keep":true}}');if(!h.check(team.rawDraft&&h.showClick("networkProfileSave")&&h.writes===2&&h.rawConfig.includes("broadcast"),"raw JSON edited and separately saved"))return;if(Quickshell.env("PA_TEAM_IMPORT_FIXTURE")==="1"){h.stage++;return;}console.info("NETWORK_TEAM_UI_PASS");Qt.quit();}
         if(h.stage===26){if(!team)return;h.reveal(get("networkTeamImportRaw"));h.stage++;return;}
-        if(h.stage===27){if(!h.check(h.click(get("networkTeamImportRaw")),"actual GTK import button"))return;h.stage++;return;}
+        if(h.stage===27){if(!h.check(h.click(get("networkTeamImportRaw")),"actual Credenza import button"))return;h.stage++;return;}
         if(h.stage===28){if(team.pickerPending)return;if(!h.check(team.rawDraft&&team.rawText.includes('"imported":true')&&h.writes===2,"actual selected local JSON populates unsaved draft"))return;h.showClick("networkTeamImportRaw");h.stage++;return;}
-        if(h.stage===29){if(team.pickerPending)return;if(!h.check(team.rawText.includes('"imported":true')&&team.notice.includes("CANCELLED"),"actual GTK Cancel preserves prior staged JSON"))return;h.showClick("networkTeamImportRaw");h.stage++;return;}
+        if(h.stage===29){if(team.pickerPending)return;if(!h.check(team.rawText.includes('"imported":true')&&team.notice.includes("CANCELLED"),"actual Credenza Cancel preserves prior staged JSON"))return;h.showClick("networkTeamImportRaw");h.stage++;return;}
         if(h.stage===30){if(team.pickerPending)return;if(!h.check(team.rawText.includes('"imported":true')&&team.notice.includes("REFUSED")&&h.writes===2,"duplicate-key import refusal preserves draft"))return;h.showClick("networkProfileSave");h.stage++;return;}
         if(h.stage===31){if(!h.check(h.writes===3&&h.rawConfig.includes('"imported":true'),"explicit SD Save after verified import"))return;console.info("NETWORK_TEAM_UI_PASS");Qt.quit();}
     }}

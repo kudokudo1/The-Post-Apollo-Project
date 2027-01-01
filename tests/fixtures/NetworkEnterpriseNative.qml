@@ -2,8 +2,16 @@ import QtQuick
 import QtTest
 import Quickshell
 import "widgets"
+import "components"
 ShellRoot{
     id:h
+    QtObject{id:fixturePicker;property var lease:null;property int count:0
+        function ownsGeneralPicker(owner){return lease&&lease.owner===owner}
+        function cancelGeneralPick(owner,notify){if(!ownsGeneralPicker(owner))return false;const q=lease;lease=null;if(notify)q.canceled();return true}
+        function beginGeneralPick(owner,spec,accepted,canceled){if(lease)return false;const q={owner:owner,accepted:accepted,canceled:canceled};lease=q;const n=count++;Qt.callLater(()=>{if(lease!==q)return;lease=null;if(n===1){q.canceled();return;}const path=Quickshell.env("PA_NETWORK_PICKER_ROOT")+"/"+(n===0?"synthetic-ca.pem":"synthetic-ca.pem");q.accepted(["file://"+path.split("/").map(encodeURIComponent).join("/")]);});return true}
+    }
+    Component.onCompleted:CredenzaFilePicker.endpoint=fixturePicker
+
     property int stage:0
     property int ticks:0
     property int reads:0

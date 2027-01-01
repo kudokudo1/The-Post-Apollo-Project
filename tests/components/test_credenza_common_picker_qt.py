@@ -20,6 +20,11 @@ with tempfile.TemporaryDirectory() as scratch:
     (home/"gamma.txt").write_text("fixture")
     (home/"song.mp3").write_bytes(b"synthetic selection only")
     (home/"note.md").write_text("# Private fixture note")
+    (home/"synthetic-ca.pem").write_bytes(b"synthetic selection metadata only")
+    (home/"synthetic.pac").write_text('function FindProxyForURL(url,host){return "DIRECT";}\n')
+    (home/"synthetic.json").write_text('{"runner":{"name":"activebackup"},"fixture":true}')
+    (home/"duplicate.json").write_text('{"x":1,"x":2}')
+    (home/"revocations").mkdir()
     (home/"statement.csv").write_text("Date,Description,Amount\n2026-01-01,Fixture,-12.34\n")
     (home/"linked.txt").symlink_to(home/"gamma.txt")
     (home/"Documents"/"inside.txt").write_text("fixture")
@@ -27,8 +32,9 @@ with tempfile.TemporaryDirectory() as scratch:
     (qs/"qmldir").write_text("module Quickshell\nScope 1.0 Scope.qml\nsingleton Quickshell 1.0 Quickshell.qml\n")
     (qs/"Scope.qml").write_text("import QtQuick\nItem {width:0;height:0}")
     (qs/"Quickshell.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject { function env(key) { return key==="HOME"?'+json.dumps(str(home))+':"" } function shellPath(path) { return '+json.dumps(str(repo)+'/')+'+path } function execDetached(command) { throw Error("unexpected launch") } }')
-    (io/"qmldir").write_text("module Quickshell.Io\nProcess 1.0 Process.qml\nStdioCollector 1.0 StdioCollector.qml\n")
+    (io/"qmldir").write_text("module Quickshell.Io\nProcess 1.0 Process.qml\nStdioCollector 1.0 StdioCollector.qml\nSplitParser 1.0 SplitParser.qml\n")
     (io/"StdioCollector.qml").write_text('import QtQuick\nQtObject {property string text:"";signal streamFinished()}')
+    (io/"SplitParser.qml").write_text("import QtQuick\nQtObject {property string splitMarker;signal read(string line)}")
     (io/"Process.qml").write_text('''import QtQuick
 QtObject {
  id:p
@@ -40,7 +46,7 @@ QtObject {
  property string inputText:""
  signal started()
  signal exited(int code,int status)
- onRunningChanged:if(running){if(stdout)stdout.text="";if(stderr)stderr.text="";Qt.callLater(started)}
+ onRunningChanged:if(running){inputText="";if(stdout)stdout.text="";if(stderr)stderr.text="";Qt.callLater(started)}
  function exec(argv){if(running)throw Error("overlap");command=Array.isArray(argv)?argv:argv.command;inputText="";running=true}
  function write(value){inputText+=value}
  function stdoutClosed(value){stdout.text=value;stdout.streamFinished()}
@@ -91,6 +97,12 @@ Window {
  property string specializedMode:""
  property var specializedResult:null
  property string pickedMusicFolder:""
+ property var proxyDraft:({})
+ property var teamDraft:({})
+ property var profileReceipt:({id:"fixture",path:"/fixture/profile",version:"1",owner:":1.2",type:"ethernet",
+   securityDetails:{enterprise:{enabled:true,editable:true,availableMethods:["tls"],method:"tls",identity:"fictional",systemCaCerts:false}},
+   proxy:{editable:true,method:1,pacUrlEditable:true,pacScriptEditable:true,pacScriptConfigured:false},
+   link:{editableFields:["rawConfig"],structuredEditable:true},members:[]})
  property var editor:null
  property var editorRequest:null
  property var pendingCd:null
@@ -145,7 +157,18 @@ Window {
  MediaDeckHifiSetup{id:hifiSetup;objectName:"actualHifiSetup";visible:false;active:true;owner:hifiOwner;material:Colors.forestPlastic("post-apollo-black")
    onFolderSelected:path=>w.pickedMusicFolder=path}
  MediaDeckVideoScreen{id:hifiVideo;objectName:"actualHifiVideo";visible:false;deckOpen:w.consumer==="video";width:320;height:250}
+ QtObject{id:networkOwner;property bool busy:false;property bool outcomeUnknown:false
+   signal settled(bool ok,var result,string action)
+   function readTeamConfig(p){return false}function readProxy(p){return false}}
+ NetworkEnterpriseSettings{id:enterprise;objectName:"actualEnterprise";width:620;visible:w.consumer==="enterprise";profile:w.profileReceipt;owner:networkOwner}
+ NetworkProxySettings{id:proxy;objectName:"actualProxy";width:620;visible:w.consumer==="pac";profile:w.profileReceipt;owner:networkOwner;draft:w.proxyDraft;onEdited:d=>w.proxyDraft=d}
+ NetworkTeamSettings{id:team;objectName:"actualTeam";width:620;visible:w.consumer==="team";profile:w.profileReceipt;owner:networkOwner;draft:w.teamDraft;admitted:true;advanced:true;tab:"raw";onChanged:d=>w.teamDraft=Object.assign({},w.teamDraft,d)}
+ NetworkNativeVpnPane{id:vpn;objectName:"actualVpn";width:620;height:650;visible:w.consumer==="vpn";activeForm:visible;receipt:w.profileReceipt;mode:"vpn-openvpn";fields:[{key:"crl-verify-dir",label:"Live directory",kind:"directory",group:"SECURITY",default:"",options:[]}]}
  Component.onCompleted:CredenzaFilePicker.endpoint=w
+ function bringRow(index){function find(i){if(i.objectName==="shelfOrdinaryEntries")return i;for(const c of i.children??[]){const hit=find(c);if(hit)return hit;}return null;}find(fileBody)?.positionViewAtIndex(index,GridView.Contain)}
+ function pickPac(){consumer="pac";return proxy.requestImport()}
+ function pickTeam(){consumer="team";return team.requestImport()}
+ function pickVpn(){consumer="vpn";return vpn.chooseFile(vpn.fields[0])}
  function specialize(kind){specializedResult=null;specializedMode=kind}
  function chooseMusic(){return hifiSetup.chooseFolder()}
  function chooseVideo(){consumer="video";return hifiVideo.choose()}
@@ -187,7 +210,7 @@ Window {
         scan.stdoutClosed(r.stdout.decode());scan.stderrClosed(r.stderr.decode());scan.finish(r.returncode);QTest.qWait(180)
     def row(name,mods=Qt.NoModifier):
         i=next(i for i,r in enumerate(browser.property("rows").toVariant()) if r["name"]==name)
-        click("shelfFile_"+str(i),mods)
+        w.bringRow(i);QTest.qWait(60);click("shelfFile_"+str(i),mods)
     def results():return w.property("results").toVariant()
     assert w.begin() and ingress.property("pickerVisible") and w.property("menuOpen")
     assert not w.otherPick("file",["txt"]) and not w.alienCancel()
@@ -278,5 +301,35 @@ Window {
     # Actual existing PX-7 helper verifies selected audio without playback.
     out=subprocess.run(["/usr/bin/python3","-B",str(repo/"scripts/media/hifi_minidisc_source.py"),"--inspect-uri",(home/"synthetic.m4a").as_uri()],capture_output=True,text=True)
     assert out.returncode==0 and json.loads(out.stdout)["kind"]=="dataplay-aac"
+    # Protected Network selection passes only a bounded URI through stdin;
+    # the original profile/draft owner and exact validator still decide.
+    def network_worker(name,selected):
+        worker=w.findChild(QObject,name);assert worker.property("running")
+        QTest.qWait(70);args=worker.property("command").toVariant();frame=worker.property("inputText")
+        assert "--inspect-stdin" in args and str(home) not in repr(args)
+        assert json.loads(frame)=={"uri":selected.as_uri()}
+        out=subprocess.run(args,input=frame,text=True,capture_output=True)
+        worker.stdoutClosed(out.stdout);worker.finish(out.returncode);QTest.qWait(100)
+        return out
+    w.showConsumer("enterprise");QTest.qWait(130)
+    click("networkEnterpriseCaChoose");listing();row("synthetic-ca.pem");click("shelfOpenFile")
+    out=network_worker("networkEnterpriseSelectionWorker",home/"synthetic-ca.pem")
+    assert out.returncode==0 and find("networkEnterpriseCaInput").property("text")==str(home/"synthetic-ca.pem")
+    assert w.pickPac();listing();row("synthetic.pac");click("shelfOpenFile")
+    out=network_worker("networkPacSelectionWorker",home/"synthetic.pac");assert out.returncode==0
+    assert w.property("proxyDraft").toVariant()["pacScript"]==(home/"synthetic.pac").read_text()
+    assert w.pickTeam();listing();row("synthetic.json");click("shelfOpenFile")
+    out=network_worker("networkTeamSelectionWorker",home/"synthetic.json");assert out.returncode==0
+    prior=w.property("teamDraft").toVariant()
+    assert prior["rawConfig"]==(home/"synthetic.json").read_text()
+    assert w.pickTeam();listing();row("duplicate.json");click("shelfOpenFile")
+    out=network_worker("networkTeamSelectionWorker",home/"duplicate.json")
+    assert out.returncode==65 and w.property("teamDraft").toVariant()==prior
+    assert w.pickVpn();listing();row("revocations");click("shelfOpenFolder");listing();click("shelfOpenFile")
+    out=network_worker("networkVpnSelectionWorker",home/"revocations");assert out.returncode==0
+    assert w.findChild(QObject,"actualVpn").property("values").toVariant()["crl-verify-dir"]==str(home/"revocations")
+    w.showConsumer("");QTest.qWait(100)
+    assert w.backHome();listing();assert w.pickPac();listing();w.showConsumer("");QTest.qWait(100)
+    assert not w.property("menuOpen") and not w.findChild(QObject,"networkPacSelectionWorker").property("running")
     w.close()
-print("CREDENZA_COMMON_PICKER_NATIVE_PASS actual ingress/lease/visual rows, real filesystem scanner, multi/filter/folder, exact URL, busy/nonowner refusal and cancel; Publisher/Notes/Alarm exact adapters, actual Finance CSV + Tarot folder, real Markdown import reader; specialized Creation PNG/font/SVG typed readers and Hi-Fi music-folder/MP4/audio proof")
+print("CREDENZA_COMMON_PICKER_NATIVE_PASS actual ingress/lease/visual rows, real filesystem scanner, multi/filter/folder, exact URL, busy/nonowner refusal and cancel; Publisher/Notes/Alarm exact adapters, actual Finance CSV + Tarot folder, real Markdown import reader; specialized Creation PNG/font/SVG typed readers and Hi-Fi music-folder/MP4/audio proof; actual Network CA/PAC/Team/CRL selection through stdin, stale/cancel refusal")

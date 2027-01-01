@@ -39,6 +39,7 @@ Column {
     property var fileReceipt:null
     property string fileKind:""
     property string fileOutput:""
+    property string fileFrame:""
     property bool fileExited:false
     property bool fileOutputSeen:false
     property bool fileExitOk:false
@@ -53,12 +54,25 @@ Column {
     ].filter(m=>(wifiSecurityTarget!=="wpa-eap"||m.id!=="md5")&&(e?.availableMethods?.includes(m.id)||wifiSecurityTarget==="dynamic-wep"&&m.id==="md5")))
     readonly property var innerRows:[{id:"",label:"Select inner authentication"}].concat((e?.phase2Options?.[method]?.auth??[]).map(v=>({id:"auth:"+v,label:v.toUpperCase()})),(e?.phase2Options?.[method]?.eap??[]).map(v=>({id:"eap:"+v,label:"EAP "+v.toUpperCase()})))
     spacing:5
-    function cancelPicker(){fileTarget=null;fileReceipt=null;fileOutput="";fileDeadline.stop();if(filePicker.running)filePicker.running=false}
+    function cancelPicker(){if(CredenzaFilePicker.owns(root))CredenzaFilePicker.cancel(root,false);fileTarget=null;fileReceipt=null;fileOutput="";fileFrame="";fileDeadline.stop();if(filePicker.running)filePicker.running=false}
     function fileIdentity(){return profile?profile.id+"|"+profile.path+"|"+profile.version+"|"+profile.owner:null}
-    function chooseFile(target,kind){if(!ready||choosingFile||!visible)return;fileTarget=target;fileKind=kind;fileReceipt=fileIdentity();fileOutput="";fileExited=false;fileOutputSeen=false;fileExitOk=false;fileDeadline.restart();filePicker.running=true}
+    function chooseFile(target,kind){
+        if(!ready||choosingFile||filePicker.running||!visible)return false;
+        const titles={ca:"SELECT CA CERTIFICATE",client:"SELECT CLIENT CERTIFICATE",key:"SELECT PRIVATE KEY",pac:"SELECT EAP-FAST PAC FILE"};
+        if(!titles[kind])return false;
+        fileTarget=target;fileKind=kind;fileReceipt=fileIdentity();fileOutput="";fileExited=false;fileOutputSeen=false;fileExitOk=false;fileDeadline.restart();
+        const identity=fileReceipt;
+        const admitted=CredenzaFilePicker.request(root,{mode:"file",title:titles[kind],extensions:[]},
+            urls=>{
+                if(fileTarget!==target||identity!==fileIdentity()||!visible||!target.visible||!ready){cancelPicker();return;}
+                fileFrame=JSON.stringify({uri:urls[0]})+"\n";filePicker.running=true;
+            },()=>{cancelPicker();notice="FILE SELECTION CANCELLED";});
+        if(!admitted){cancelPicker();notice="FILE PICKER UNAVAILABLE";}
+        return admitted;
+    }
     function finishFile(){if(!choosingFile||!fileExited||!fileOutputSeen)return;const target=fileTarget,identity=fileReceipt;let result=null;try{result=JSON.parse(fileOutput)}catch(_){};const ok=fileExitOk;cancelPicker();if(!visible||identity!==fileIdentity()||!target.visible)return;if(!ok||result?.ok!==true){notice=result?.code==="CANCELLED"?"FILE SELECTION CANCELLED":"LOCAL FILE SELECTION REFUSED";return;}if(typeof result.path!=="string"||!result.path.startsWith("/")||result.path.length>4096){notice="LOCAL FILE REFUSED";return;}target.text=result.path;change();notice="LOCAL FILE SELECTED // REVIEW AND SAVE";}
     Timer{id:fileDeadline;interval:180000;repeat:false;onTriggered:{root.cancelPicker();root.notice="FILE SELECTION TIMED OUT"}}
-    Process{id:filePicker;command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/enterprise_file_picker.py"),root.fileKind];stdout:StdioCollector{onStreamFinished:{if(root.choosingFile){root.fileOutput=text;root.fileOutputSeen=true;root.finishFile()}}}
+    Process{id:filePicker;objectName:"networkEnterpriseSelectionWorker";command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/enterprise_file_picker.py"),root.fileKind,"--inspect-stdin"];stdinEnabled:true;onStarted:{if(root.fileFrame){write(root.fileFrame);root.fileFrame="";}else running=false;}stdout:StdioCollector{onStreamFinished:{if(root.choosingFile){root.fileOutput=text;root.fileOutputSeen=true;root.finishFile()}}}
         onExited:(code,status)=>{if(root.choosingFile){root.fileExitOk=code===0&&status===0;root.fileExited=true;root.finishFile()}}}
     function clearSecrets(){password.text="";keyPassword.text="";reveal=false;confirmed=false}
     function reset(){

@@ -26,6 +26,7 @@ Column{
     property bool outputSeen:false
     property bool exitOk:false
     property string pickerOutput:""
+    property string pickerFrame:""
     spacing:4
     readonly property bool rawDraft:Object.prototype.hasOwnProperty.call(draft,"rawConfig")
     readonly property bool structuredDirty:Object.keys(draft).some(k=>!["interfaceName","mtu","rawConfig"].includes(k))
@@ -42,16 +43,26 @@ Column{
     function rawValid(s){if(typeof s!=="string"||s.length>8192||s.includes("\u0000"))return false;try{const d=JSON.parse(s||"{}");return d!==null&&typeof d==="object"&&!Array.isArray(d)&&unescape(encodeURIComponent(s)).length<=8192;}catch(_){return false;}}
     readonly property bool valid:!profile||Object.values(draft).every(v=>v!==null&&(typeof v!=="object"||v===null||Object.values(v).every(x=>x!==null)))&&(!rawDraft||rawValid(draft.rawConfig))&&(!Object.prototype.hasOwnProperty.call(draft,"interfaceName")||/^[A-Za-z0-9_.@-]{1,15}$/.test(draft.interfaceName)&&![".",".."].includes(draft.interfaceName))&&(!Object.prototype.hasOwnProperty.call(draft,"minPorts")||draft.minPorts!==0)&&(!Object.prototype.hasOwnProperty.call(draft,"hwaddr")||draft.hwaddr===""||/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(draft.hwaddr))&&(!Object.prototype.hasOwnProperty.call(draft,"watcher")||!["arp_ping","nsna_ping"].includes(watcherKind)||!!watcher.target_host)
     function receipt(p){return p?{id:p.id,path:p.path,owner:p.owner,version:p.version}:null}
-    function resetRaw(){if(pickerPending){pickerPending=false;picker.running=false;pickerDeadline.stop();}pickerReceipt=null;readingReceipt=null;loadedReceipt=null;pickerOutput="";rawText=rawDraft?draft.rawConfig:"";notice="";}
+    function cancelFilePicker(){if(CredenzaFilePicker.owns(root))CredenzaFilePicker.cancel(root,false);if(picker.running)picker.running=false;pickerPending=false;pickerDeadline.stop();pickerReceipt=null;pickerFrame="";pickerOutput="";}
+    function resetRaw(){cancelFilePicker();readingReceipt=null;loadedReceipt=null;pickerOutput="";rawText=rawDraft?draft.rawConfig:"";notice="";}
     onProfileChanged:resetRaw()
+    onVisibleChanged:if(!visible)cancelFilePicker()
+    onTabChanged:if(tab!=="raw")cancelFilePicker()
+    onAdvancedChanged:if(!advanced)cancelFilePicker()
     function loadRaw(){if(!allows("rawConfig")||structuredDirty||owner.busy||readingReceipt)return;if(profile?.newDraft){rawText="{}";editRaw(rawText);notice="NEW LOCAL JSON DRAFT";return;}readingReceipt=receipt(profile);if(!owner.readTeamConfig(profile))readingReceipt=null;}
     Connections{target:root.owner;function onSettled(ok,result,action){if(action!=="read-team-config")return;const request=root.readingReceipt;root.readingReceipt=null;if(!ReadPolicy.exactProfileReceipt(request,root.receipt(root.profile)))return;if(!ok||!ReadPolicy.exactProfileReceipt(request,result?.teamConfig)){root.notice="TEAM JSON UNAVAILABLE // REFRESH";return;}root.loadedReceipt=request;root.rawText=result.teamConfig.raw;root.notice="LOCAL SOURCE // EDIT AND SAVE EXPLICITLY";}}
     function editRaw(s){rawText=s;set("rawConfig",s)}
-    function requestImport(){if(!allows("rawConfig")||structuredDirty||pickerPending||owner.busy)return;pickerReceipt=receipt(profile);pickerPending=true;exitSeen=false;outputSeen=false;exitOk=false;pickerOutput="";pickerDeadline.restart();picker.running=true;}
+    function requestImport(){if(!visible||tab!=="raw"||!allows("rawConfig")||structuredDirty||pickerPending||picker.running||owner.busy)return false;pickerReceipt=receipt(profile);pickerPending=true;exitSeen=false;outputSeen=false;exitOk=false;pickerOutput="";pickerDeadline.restart();
+        const exact=pickerReceipt;
+        const admitted=CredenzaFilePicker.request(root,{mode:"file",title:"SELECT LOCAL TEAM JSON CONFIGURATION",extensions:["json"]},
+            urls=>{if(!visible||tab!=="raw"||!advanced||!allows("rawConfig")||structuredDirty||owner.busy||pickerReceipt!==exact||!ReadPolicy.exactProfileReceipt(exact,receipt(profile))){cancelFilePicker();return;}pickerFrame=JSON.stringify({uri:urls[0]})+"\n";picker.running=true;},
+            ()=>{cancelFilePicker();notice="IMPORT CANCELLED // DRAFT UNCHANGED";});
+        if(!admitted){cancelFilePicker();notice="FILE PICKER UNAVAILABLE";}
+        return admitted;}
     function finishImport(){if(!pickerPending||!exitSeen||!outputSeen)return;const rcp=pickerReceipt;pickerPending=false;pickerReceipt=null;pickerDeadline.stop();let r=null;try{r=JSON.parse(pickerOutput);}catch(_){}pickerOutput="";if(!ReadPolicy.exactProfileReceipt(rcp,receipt(profile))||!visible||tab!=="raw")return;if(!exitOk||r?.ok!==true||!rawValid(r.raw)){notice=r?.code==="CANCELLED"?"IMPORT CANCELLED // DRAFT UNCHANGED":"IMPORT REFUSED // LOCAL JSON OBJECT REQUIRED";return;}loadedReceipt=rcp;editRaw(r.raw);notice="LOCAL JSON LOADED // REVIEW AND SAVE";}
-    Timer{id:pickerDeadline;interval:180000;repeat:false;onTriggered:{root.pickerPending=false;root.pickerReceipt=null;root.pickerOutput="";picker.running=false;root.notice="IMPORT TIMED OUT // NO CHANGES"}}
-    Process{id:picker;command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/team_json_picker.py")];stdout:StdioCollector{onStreamFinished:{if(root.pickerPending){root.pickerOutput=text;root.outputSeen=true;root.finishImport()}}} onExited:(code,status)=>{if(root.pickerPending){root.exitOk=code===0&&status===0;root.exitSeen=true;root.finishImport()}}}
-    Component.onDestruction:{if(picker.running)picker.running=false;rawText="";pickerOutput=""}
+    Timer{id:pickerDeadline;interval:180000;repeat:false;onTriggered:{root.cancelFilePicker();root.notice="IMPORT TIMED OUT // NO CHANGES"}}
+    Process{id:picker;objectName:"networkTeamSelectionWorker";command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/team_json_picker.py"),"--inspect-stdin"];stdinEnabled:true;onStarted:{if(root.pickerFrame){write(root.pickerFrame);root.pickerFrame="";}else running=false;}stdout:StdioCollector{onStreamFinished:{if(root.pickerPending){root.pickerOutput=text;root.outputSeen=true;root.finishImport()}}} onExited:(code,status)=>{if(root.pickerPending){root.exitOk=code===0&&status===0;root.exitSeen=true;root.finishImport()}}}
+    Component.onDestruction:{cancelFilePicker();rawText="";}
     NetworkHashText{width:parent.width;text:"LEGACY TEAM PROFILE // EDIT ONLY; TEAMD RUNTIME SUPPORT DEPENDS ON HOST";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
     TextField{width:parent.width;field:"interfaceName";caption:"INTERFACE NAME";maxLength:15}
     NetworkControllerMembers{objectName:"networkTeamMembers";width:parent.width;owner:root.owner;profile:root.profile;devices:root.devices;admitted:root.admitted;parentDirty:root.parentDirty}

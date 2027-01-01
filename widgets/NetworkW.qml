@@ -47,10 +47,10 @@ PanelWindow {
     property bool savedProfilesMode:false
     property bool creationMode:false
     property bool vpnImportBusy:false
-    readonly property bool vpnEditorReady:vpnMode&&extraReceipt?.plugin?.protocolAvailable===true&&extraReceipt?.plugin?.editorPresent===true&&!vpnEditor.hold&&!vpnEditor.busy&&!vpnImportBusy
+    readonly property bool vpnEditorReady:vpnMode&&extraReceipt?.plugin?.protocolAvailable===true&&extraReceipt?.plugin?.editorPresent===true&&!vpnEditor.hold&&!vpnEditor.busy&&!nativeVpn.activeForm&&!nativeVpn.hold&&!vpnImportBusy
     NetworkVpnEditorSession{id:vpnEditor;onSaved:mode=>{if(root.menuOpen&&root.extraType)extraRefreshTimer.restart()}}
     readonly property bool creationSupported:vpnEditorReady||["infiniband","mobile","dsl","bond","bridge","ip-tunnel","macsec","team","vlan","wireguard"].includes(selectedMode)
-    function openCreate(){if(!menuOpen||savedProfilesMode||profiles.busy||profiles.outcomeUnknown||!creationSupported)return false;clearBurn();clearInfo();profileContext=null;if(vpnMode)return vpnEditor.begin(selectedMode,null);creationMode=true;savedProfilesMode=true;return true}
+    function openCreate(){if(!menuOpen||savedProfilesMode||profiles.busy||profiles.outcomeUnknown||!creationSupported)return false;clearBurn();clearInfo();profileContext=null;if(vpnMode)return nativeVpn.begin(selectedMode,null);creationMode=true;savedProfilesMode=true;return true}
     property var profileContext:null
     property var infoRecord:null
     property var infoTarget:null
@@ -86,7 +86,7 @@ PanelWindow {
     property int viewEpoch:0
     property int editorRequestEpoch:-1
     property string editorRequestMode:""
-    onMenuOpenChanged:{viewEpoch++;if(!menuOpen){editorRequestEpoch=-1;savedProfilesMode=false;creationMode=false;profileContext=null;recentGearType="";extraReceipt=null;clearInfo();}else {revealCurrentFolder();if(extraType)extraRefreshTimer.restart()}}
+    onMenuOpenChanged:{viewEpoch++;if(!menuOpen){nativeVpn.discard();editorRequestEpoch=-1;savedProfilesMode=false;creationMode=false;profileContext=null;recentGearType="";extraReceipt=null;clearInfo();}else {revealCurrentFolder();if(extraType)extraRefreshTimer.restart()}}
     Connections{
         target:root.networkSource;ignoreUnknownSignals:true
         function onConnectionEditorSettled(ok,notice){
@@ -157,7 +157,7 @@ PanelWindow {
     readonly property bool extraProfileEditable:["infiniband","dsl","bridge","bond","ip-tunnel","vlan","macsec","mobile","team","wireguard"].includes(selectedMode)
     function canEditExtraProfile(row){
         if(vpnMode||lastUsedMode&&String(row?.modeId??"").startsWith("vpn-")){
-            return row?.editable===true&&!row.active&&!vpnEditor.busy&&!vpnEditor.hold&&!vpnImportBusy&&typeof row.path==="string"&&typeof row.owner==="string"&&typeof row.version==="string"&&(extraReceipt?.savedProfiles??[]).filter(r=>r.id===row.id).length===1;
+            return row?.editable===true&&!row.active&&!vpnEditor.busy&&!vpnEditor.hold&&!nativeVpn.activeForm&&!nativeVpn.hold&&!vpnImportBusy&&typeof row.path==="string"&&typeof row.owner==="string"&&typeof row.version==="string"&&(extraReceipt?.savedProfiles??[]).filter(r=>r.id===row.id).length===1;
         }
         if(lastUsedMode)return row?.editable===true&&typeof row.profileType==="string"&&row.profileType.length>0&&typeof row.id==="string"&&typeof row.path==="string"&&typeof row.owner==="string"&&(extraReceipt?.savedProfiles??[]).filter(r=>r.id===row.id).length===1;
         return extraProfileEditable&&(selectedMode==="mobile"?["gsm","cdma"].includes(row?.nativeType):row?.nativeType===(selectedMode==="dsl"?"pppoe":selectedMode))&&typeof row.id==="string"&&(extraReceipt?.savedProfiles??[]).filter(r=>r.id===row.id).length===1;
@@ -166,7 +166,7 @@ PanelWindow {
         if(!menuOpen||savedProfilesMode||profiles.busy||!canEditExtraProfile(row))return false;
         clearBurn();
         if(vpnMode||lastUsedMode&&String(row?.modeId??"").startsWith("vpn-"))
-            return vpnEditor.begin(vpnMode?selectedMode:row.modeId,{id:row.id,path:row.path,owner:row.owner,version:row.version});
+            return nativeVpn.begin(vpnMode?selectedMode:row.modeId,{id:row.id,path:row.path,owner:row.owner,version:row.version});
         recentGearType=lastUsedMode?row.profileType:"";
         profileContext=lastUsedMode?{ids:[row.id],title:ReadPolicy.safeObservedName(row.name),receipt:{id:row.id,path:row.path,owner:row.owner}}:{ids:[row.id],title:ReadPolicy.safeObservedName(row.name)};
         savedProfilesMode=true;return true;
@@ -261,6 +261,7 @@ PanelWindow {
     readonly property color wifiHeadingInk:wifiHeadingObservation?.retained===true?Colors.white:wifiHeadingObservation?.connected===true||wifiHeadingObservation===networkSource.wifiObservedActive&&!!wifiHeadingObservation?Colors[ReadPolicy.signalInkName(wifiHeadingObservation.signalStrength)]:wifiHeadingObservation?.known===true?Colors.blue:Colors.white
     readonly property color currentHeadingInk:selectedMode==="wifi"?wifiHeadingInk:selectedMode==="ethernet"?(networkSource.ethernetObservedConnected===true?Colors.cyan:Colors.white):Colors.cyan
     function selectMode(mode){
+        if(nativeVpn.busy||!nativeVpn.discard()||nativeVpn.busy)return false;
         if(mode!=="settings"&&!modes.some(entry=>entry.id===mode)||mode==="settings"&&profiles.busy)return false;
         savedProfilesMode=false;creationMode=false;profileContext=null;recentGearType="";clearInfo();selectedMode=mode;actionNotice=mode==="bluetooth"?"":networkSource.connectionEditorNotice??"";return true;
     }
@@ -1117,9 +1118,9 @@ PanelWindow {
                         Loader{anchors.fill:parent;active:root.menuOpen&&root.hotspotMode&&!root.savedProfilesMode;sourceComponent:NetworkHotspotPane{owner:profiles;favoriteStore:root.favoriteStore;onEditRequested:row=>{root.profileContext={ids:[row.id],title:row.name,receipt:{id:row.id,path:row.path,owner:row.owner}};root.savedProfilesMode=true}}}
                         Flickable{
                             id:extraView;objectName:"networkExtraTypeInventory";anchors.fill:parent;anchors.rightMargin:extraBar.visible?extraBar.reservedExtent:0
-                            visible:root.extraType&&!root.savedProfilesMode;clip:true;contentWidth:width;contentHeight:extraRows.implicitHeight;boundsBehavior:Flickable.StopAtBounds
+                            visible:root.extraType&&!root.savedProfilesMode&&!nativeVpn.activeForm;clip:true;contentWidth:width;contentHeight:extraRows.implicitHeight;boundsBehavior:Flickable.StopAtBounds
                             Column{id:extraRows;width:extraView.width;spacing:5
-                                NetworkHashText{objectName:"networkVpnEditorStatus";width:parent.width;visible:(root.vpnMode||root.lastUsedMode)&&vpnEditor.status.length>0;text:vpnEditor.status;font.pixelSize:10;color:vpnEditor.hold?Colors.orange:Colors.cyan;wrapMode:Text.Wrap}
+                                NetworkHashText{objectName:"networkVpnEditorStatus";width:parent.width;visible:(root.vpnMode||root.lastUsedMode)&&(vpnEditor.status.length>0||nativeVpn.status.length>0);text:nativeVpn.status||vpnEditor.status;font.pixelSize:10;color:vpnEditor.hold||nativeVpn.hold?Colors.orange:Colors.cyan;wrapMode:Text.Wrap}
                                 NetworkHashText{width:parent.width;visible:root.vpnMode;text:"NETWORKMANAGER VPN PLUGIN";font.pixelSize:10;color:Colors.cyan}
                                 NetworkHashText{objectName:"networkVpnPluginStatus";width:parent.width;visible:root.vpnMode&&!!root.extraReceipt;text:!root.extraReceipt?.plugin?.installed?"PLUGIN NOT INSTALLED OR UNAVAILABLE":!root.extraReceipt.plugin.protocolAvailable?"PLUGIN INSTALLED // PROTOCOL UNAVAILABLE":"PLUGIN INSTALLED // "+(root.extraReceipt.plugin.protocol||root.extraReceipt.plugin.plugin).toUpperCase()+" AVAILABLE";font.pixelSize:10;color:root.extraReceipt?.plugin?.protocolAvailable?Colors.white:Colors.yellow;wrapMode:Text.Wrap}
                                 NetworkHashText{width:parent.width;visible:root.vpnMode&&Number(root.extraReceipt?.unclassifiedCount??0)>0;text:String(root.extraReceipt?.unclassifiedCount??0)+" UNCLASSIFIED OPENCONNECT PROFILE(S) // NOT MISLABELED";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
@@ -1144,6 +1145,11 @@ PanelWindow {
                                     }
                                 }
                             }
+                        }
+                        NetworkNativeVpnPane {
+                            id:nativeVpn;anchors.fill:parent;visible:root.menuOpen&&activeForm
+                            onSaved:mode=>{if(root.menuOpen&&root.extraType)extraRefreshTimer.restart()}
+                            onFallback:(mode,receipt)=>vpnEditor.begin(mode,receipt)
                         }
                         NeonScrollBar{id:extraBar;objectName:"networkExtraScrollbar";flickable:extraView;geometryHost:listHost;geometryMode:"viewport";viewportHasEndpointClearance:true;x:extraView.x+extraView.width+(reservedExtent-width)/2;visible:extraView.visible&&extraView.contentHeight>extraView.height}
                         Loader{

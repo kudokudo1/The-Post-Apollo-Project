@@ -196,6 +196,7 @@ QtObject{
         if(entry.kind==="print-stack")return "CMYK "+entry.action;
         if(entry.kind==="rgba-tile-edit")return "Tiled raster "+entry.tool;
         if(entry.kind==="folder-blend")return "Folder blend mode";
+        if(entry.kind==="paper-color")return "Paper color / visibility";
         if(labels[entry.kind])return labels[entry.kind];
         const mark=entry.mark;
         if(mark?.kind==="region-fill")return mark.paint?.kind==="gradient"?"Gradient":"Fill selection";
@@ -2254,6 +2255,7 @@ QtObject{
         else if(entry.kind==="layer-clip"){if(!editLayers(record=>replayLayerClip(record,entry,true)))return false;}
         else if(entry.kind==="layer-mask"){if(!editLayers(record=>replayLayerMask(record,entry,true)))return false;}
         else if(entry.kind==="layer-solo"){if(!editLayers(record=>replaySolo(record,entry,true)))return false;}
+        else if(entry.kind==="paper-color"){if(!editLayers(record=>replayPaper(record,entry,true)))return false;}
         else if(entry.kind==="layer-coverage-tint"){if(!editLayers(record=>replayCoverageTint(record,entry,true)))return false;}
         else if(entry.kind==="layer-reference"){if(!editLayers(record=>replayReferenceLayer(record,entry,true)))return false;}
         else if(entry.kind==="halftone-recipe"){if(!editLayers(record=>replayHalftoneRecipe(record,entry,true)))return false;}
@@ -2295,6 +2297,7 @@ QtObject{
         else if(entry.kind==="layer-clip"){if(!editLayers(record=>replayLayerClip(record,entry,false)))return false;}
         else if(entry.kind==="layer-mask"){if(!editLayers(record=>replayLayerMask(record,entry,false)))return false;}
         else if(entry.kind==="layer-solo"){if(!editLayers(record=>replaySolo(record,entry,false)))return false;}
+        else if(entry.kind==="paper-color"){if(!editLayers(record=>replayPaper(record,entry,false)))return false;}
         else if(entry.kind==="layer-coverage-tint"){if(!editLayers(record=>replayCoverageTint(record,entry,false)))return false;}
         else if(entry.kind==="layer-reference"){if(!editLayers(record=>replayReferenceLayer(record,entry,false)))return false;}
         else if(entry.kind==="halftone-recipe"){if(!editLayers(record=>replayHalftoneRecipe(record,entry,false)))return false;}
@@ -2322,7 +2325,27 @@ QtObject{
     function board(id){return boards[id]??null;}
     function boardWidth(b){return b?.width??b?.size??0;}
     function boardHeight(b){return b?.height??b?.size??0;}
-    function validMetadata(m){return !!m&&Number.isInteger(m.dpi)&&m.dpi>=1&&m.dpi<=2400&&["RGB","CMYK","Grayscale"].includes(m.colorExpression)&&["px","in","cm"].includes(m.unit)&&Number.isInteger(m.project)&&m.project>=1&&m.project<=6&&(m.paperColor===null||typeof m.paperColor==="string"&&/^#[0-9a-fA-F]{6}$/.test(m.paperColor));}
+    // Paper is a page backing, not brushable artwork or a compositing layer.
+    // Its hidden swatch is retained independently of the rendered paper color.
+    function paperEditable(b=selectedBoard){return !!b&&!printMark(b)&&!pendingStroke&&!pendingRaster&&!pendingPrint&&!pendingPrintStack&&!pendingLasso&&!pendingGradient&&!pendingBlend&&!transformDraft&&!maskEditing;}
+    function paperState(b){return {metadata:copy(b?.metadata??null),size:b?.size??null,width:b?.width??null,height:b?.height??null};}
+    function replayPaper(record,entry,reverse){
+        const from=reverse?entry.after:entry.before,to=reverse?entry.before:entry.after;
+        if(JSON.stringify(paperState(record))!==JSON.stringify(from)||printMark(record))return false;
+        for(const key of ["metadata","size","width","height"]){if(to[key]===null)delete record[key];else record[key]=copy(to[key]);}return true;
+    }
+    function setPaperColor(value,expected=null,boardId=null){
+        const b=selectedBoard;if(!paperEditable(b)||boardId!==null&&boardId!==b.id||value!==null&&(typeof value!=="string"||!/^#[0-9a-fA-F]{6}$/.test(value)))return false;
+        if(value!==null)value=value.toLowerCase();
+        const before=paperState(b);if(expected!==null&&JSON.stringify(expected)!==JSON.stringify(before)){notice="PAPER SOURCE CHANGED // NO CHANGE";return false;}
+        if((before.metadata?.paperColor??null)===value)return true;
+        const metadata=copy(before.metadata??{dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:null});
+        metadata.paperColor=value===null?null:value.toLowerCase();metadata.paperColorMemory=value===null?before.metadata?.paperColor??before.metadata?.paperColorMemory??"#ffffff":metadata.paperColor;
+        const entry={kind:"paper-color",before:before,after:{metadata:metadata,size:null,width:boardWidth(b),height:boardHeight(b)}};
+        if(!editLayers(record=>replayPaper(record,entry,false)))return false;pushArtworkHistory(b.id,entry);notice="PAPER UPDATED // UNDO AVAILABLE";return true;
+    }
+    function togglePaper(){const b=selectedBoard,m=b?.metadata;return setPaperColor(m?.paperColor?null:m?.paperColorMemory??"#ffffff");}
+    function validMetadata(m){return !!m&&Number.isInteger(m.dpi)&&m.dpi>=1&&m.dpi<=2400&&["RGB","CMYK","Grayscale"].includes(m.colorExpression)&&["px","in","cm"].includes(m.unit)&&Number.isInteger(m.project)&&m.project>=1&&m.project<=6&&(m.paperColor===null||typeof m.paperColor==="string"&&/^#[0-9a-fA-F]{6}$/.test(m.paperColor))&&(m.paperColorMemory===undefined||typeof m.paperColorMemory==="string"&&/^#[0-9a-fA-F]{6}$/.test(m.paperColorMemory));}
     function label(id){const b=board(id);return b?.name??("Canvas "+(b?.defaultCanvasNumber??id.slice(7)));}
     function unusedCanvasNumber(start){
         const used=new Set(boardIds.map(id=>label(id).toLowerCase()));

@@ -245,6 +245,9 @@ def _decode_request():
         raise BridgeError("INVALID SAVE REQUEST") from exc
 
 
+from MachineKittyCheckpointBridge import attach_mark
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv not in (["inspect"], ["save"], ["notes-list"], ["notes-update"]) and not (
@@ -267,7 +270,8 @@ def main(argv=None):
                 display_name=request["display_name"], note=request["note"],
                 expected_revision=request["expected_revision"])
         else:
-            result = save_request(_decode_request())
+            request = _decode_request()
+            result = attach_mark(request, save_request(request))
         raw = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
         if len(raw.encode("utf-8")) > MAX_RESPONSE_BYTES:
             raise BridgeError("RESPONSE TOO LARGE")

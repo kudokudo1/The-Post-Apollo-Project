@@ -1430,11 +1430,16 @@ PanelWindow {
                 + (Number.isInteger(data.verification.same_session_windows)
                     && data.verification.same_session_windows > 1
                     ? " // " + data.verification.same_session_windows + " SAME-SESSION WINDOWS VERIFIED" : "");
+            const kitty = data.kitty_checkpoint;
+            const kittySuffix = kitty && kitty.checkpoint_id === data.checkpoint.id
+                ? (kitty.status === "saved" ? " // KITTY LAYOUT SAVED"
+                    : (kitty.status === "failed" ? " // KITTY LAYOUT NOT SAVED" : "")) : "";
+            machineSaveBridgeStatus += kittySuffix;
             if (machineSaveBridgeOrigin === "mark") {
                 machinePersistentMarkStatus = "MARK SAVED + VERIFIED // "
                     + data.verification.counts.outputs + " MON // "
                     + data.verification.counts.workspaces + " WS // "
-                    + data.verification.counts.windows + " WINDOWS";
+                    + data.verification.counts.windows + " WINDOWS" + kittySuffix;
                 machinePersistentMarkDraft = "";
             }
             return;
@@ -2943,6 +2948,15 @@ PanelWindow {
                         + " // " + tiledGeometry.verified + " TILED RECTANGLES VERIFIED"
                         + (tiledGeometry.unsupported ? " // " + tiledGeometry.unsupported + " TILED GEOMETRY NOT SUPPORTED" : "")
                         + (tiledGeometry.uncertain ? " // " + tiledGeometry.uncertain + " TILED GEOMETRY NEEDS REVIEW" : "");
+                    const kitty = data.kitty_checkpoint;
+                    if (kitty && kitty.checkpoint_id === data.checkpoint_id) {
+                        if (kitty.status === "selected_next_launch")
+                            timew.machineAutoRestoreStatus += " // KITTY MARK QUEUED FOR NEXT MANAGED LAUNCH";
+                        else if (kitty.status === "failed")
+                            timew.machineAutoRestoreStatus += " // KITTY MARK NOT SELECTED";
+                        else if (kitty.status === "not_available")
+                            timew.machineAutoRestoreStatus += " // NO KITTY MARK FOR THIS CHECKPOINT";
+                    }
                 } catch (error) {
                     timew.machineAutoRestoreStatus = "RESTORE RESULT UNAVAILABLE";
                 }

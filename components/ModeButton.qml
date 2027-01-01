@@ -47,8 +47,10 @@ Rectangle {
     // An opened/activated mode retains its magenta identity and halo.
     // Hover-only controls use orange; callers may still override specialized
     // perimeter glow identities without changing their selected state.
-    property color perimeterGlowColor: importantArtwork && persistentArtworkRim ? Colors.magenta : authoredPaint("rim",
-        selected && !heldHoverPaint ? selectedPrimaryColor : hoverPrimaryColor)
+    property color perimeterGlowColor: settingsHoverRim ? Colors.orange
+        : importantArtwork && persistentArtworkRim ? Colors.magenta : authoredPaint("rim",
+        selected && !heldHoverPaint ? selectedPrimaryColor
+        : settingsIdleRimGlow && !hovered && !pressed ? idlePrimaryColor : hoverPrimaryColor)
 
     // Menu chooses arrangement, sizing and custom glyph composition.
     property bool customArtwork: false
@@ -115,6 +117,11 @@ Rectangle {
     property bool settingsArtwork: false
     // Contextual gears may share a selected row without opening the menu.
     property bool settingsInkActive: selected
+    // The artwork palette and perimeter are independent. Contextual gears
+    // can belong to a selected row without their own Settings being open.
+    readonly property bool settingsHoverRim: settingsArtwork && interactive && hovered && !pressed && !settingsInkActive
+    readonly property color effectivePerimeterGlowColor: settingsHoverRim ? Colors.orange : perimeterGlowColor
+    property bool settingsIdleRimGlow: false
     property bool clockArtwork: false
     // Important artwork and its white caption need not force a permanent
     // magenta rim. Contextual mode rails may use normal button states.
@@ -195,7 +202,7 @@ Rectangle {
         : idleFillColor)
 
     border.width: bordered || authoredBorder || importantArtwork ? borderThickness : 0
-    border.color: importantArtwork && persistentArtworkRim ? Colors.magenta : authoredPaint("border",
+    border.color: settingsHoverRim ? Colors.orange : importantArtwork && persistentArtworkRim ? Colors.magenta : authoredPaint("border",
         pressed ? pressedBorderColor
         : heldHoverPaint ? hoverPrimaryColor
         : selected ? selectedPrimaryColor
@@ -203,19 +210,33 @@ Rectangle {
         : idlePrimaryColor)
     clip: false
 
+    Loader {
+        anchors.fill: parent
+        active: modeButton.settingsArtwork && modeButton.settingsIdleRimGlow
+        z: -1
+        sourceComponent: HaloGlow {
+            objectName: "settingsIdleRimHalo"
+            glowEnabled: !modeButton.hovered && !modeButton.selected && !modeButton.pressed
+            spread: VisualLanguage.modeCloseSpread/3
+            blur: 2
+            baseOpacity: VisualLanguage.modeCloseActiveOpacity
+            glowStrength: .28
+            color: modeButton.idlePrimaryColor
+        }
+    }
     ModeButtonCloseHalo {
         selected: modeButton.selected && !modeButton.heldHoverPaint
         hovered: modeButton.hovered
         pressed: modeButton.pressed
         keyboardSelected: modeButton.keyboardActive && modeButton.keyboardSelected
-        color: modeButton.perimeterGlowColor
+        color: modeButton.effectivePerimeterGlowColor
     }
     ModeButtonWideHalo {
         selected: modeButton.selected && !modeButton.heldHoverPaint
         hovered: modeButton.hovered
         pressed: modeButton.pressed
         keyboardSelected: modeButton.keyboardActive && modeButton.keyboardSelected
-        color: modeButton.perimeterGlowColor
+        color: modeButton.effectivePerimeterGlowColor
     }
 
     // Dedicated CONTENT/EFFECT plane. Both icon artwork and its independent

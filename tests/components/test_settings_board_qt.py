@@ -147,7 +147,8 @@ for name in ["settingsIconOnly","settingsCaption","settingsMode","settingsCompac
     point=button.mapToScene(QPointF(button.width()/2,button.height()/2)).toPoint()
     QTest.mouseMove(window,point);QTest.qWait(60)
     assert button.property("hovered") and not board.property("importantInk") and board.property("hoverInk")
-    raster(board)
+    raster(board);rim(button,"#ed981a")
+    assert (button.property("effectivePerimeterGlowColor") if name in ("settingsMode","settingsCompact") else button.property("softGlowColor")).name().lower()=="#ed981a"
     click(button);rim(button)
     assert button.property("selected") and board.property("importantInk")
     raster(board);halo_pixels(find("settingsControlArtwork",button),board)
@@ -156,6 +157,37 @@ for name in ["settingsIconOnly","settingsCaption","settingsMode","settingsCompac
     raster(board)
     if name in ["settingsCaption","settingsMode"]:
         assert label.property("color").name().lower()=="#dcf3fa"
+# Console Settings has the same actual artwork before, during and after
+# hover/selection, while the independent perimeter follows the shared states.
+console=find("consoleSettings");board=find("settingsBoardArtwork",console)
+source=board.property("source").toString();original=raster(board)
+rim(console,"#55cfca")
+assert console.property("effectivePerimeterGlowColor").name().lower()=="#55cfca"
+idleHalo=find("settingsIdleRimHalo",console)
+assert idleHalo.property("glowEnabled") and idleHalo.property("color").name().lower()=="#55cfca"
+pos=console.mapToScene(QPointF(console.width()/2,console.height()/2)).toPoint()
+idleWindow=window.grabWindow()
+QTest.mouseMove(window,pos);QTest.qWait(80)
+rim(console,"#ed981a")
+assert console.property("effectivePerimeterGlowColor").name().lower()=="#ed981a"
+assert not idleHalo.property("glowEnabled") and raster(board)==original
+if os.environ.get("PA_REQUIRE_HASH_PIXELS")=="1":
+    litWindow=window.grabWindow()
+    start=console.mapToScene(QPointF(0,0))
+    ratio=litWindow.devicePixelRatio()
+    # The test samples outside actual button geometry, never the icon,
+    # foreground, yellow hover fill or the one-pixel border.
+    coords=[(int((start.x()+x)*ratio),int((start.y()+y)*ratio))
+        for x in range(4,int(console.width())-4) for y in (-3,-2,-1)]
+    assert any(litWindow.pixelColor(x,y).red()>idleWindow.pixelColor(x,y).red()+10
+        and litWindow.pixelColor(x,y).red()>litWindow.pixelColor(x,y).green()*1.12
+        for x,y in coords), "actual orange perimeter halo outside Console button missing"
+click(console);rim(console)
+assert console.property("selected") and raster(board)==original
+click(console)
+QTest.mouseMove(window,QPointF(510,112).toPoint());QTest.qWait(60)
+rim(console,"#55cfca")
+assert board.property("source").toString()==source and raster(board)==original
 assert window.property("actions")==2 and window.property("modes")==2
 icon_button=find("settingsIconOnly")
 icon_button.setProperty("available",False);QTest.qWait(80)
@@ -169,6 +201,7 @@ icon_button.setProperty("selected",False)
 assert QQmlProperty.read(find("ordinaryMode"),"border.width")==0
 assert not any(i.objectName()=="settingsBoardArtwork" for i in walk(find("ordinaryMode")))
 settings=find("soulRailTool_settings")
+QTest.mouseMove(window,QPointF(510,112).toPoint());QTest.qWait(70)
 centered_icon(settings,find("settingsBoardArtwork",settings));rim(settings);raster(find("settingsBoardArtwork",settings));click(settings)
 assert window.property("railAction")=="settings"
 cherry=find("actualCherrySettingsRail")
@@ -310,5 +343,9 @@ assert 'keyboardActive: timew.standardKeysAvailable && timew.modeRailKeyboardPri
 assert 'onPointChanged: if (hovered) timew.observeModeRailPointer(point.scenePosition)' in owner
 assert 'hoverPrimaryColor: importantArtwork ? Colors.orange : Colors.white' in owner
 assert 'perimeterGlowColor: selected ? Colors.magenta' in owner
+cpu=(path.parents[1]/"widgets/CpuPlusW.qml").read_text()
+assert 'settingsArtwork: modelData.name === "SETTINGS"' in cpu
+assert 'persistentArtworkRim: !settingsArtwork' in cpu and 'settingsIdleRimGlow: settingsArtwork' in cpu
+assert 'sourceComponent: SettingsControlArtwork { activeInk: false; hoverInk: false }' in cpu
 assert 'dockClockAngles: clockDock.analogAngles' in (path.parents[1]/"shell.qml").read_text()
-print("SETTINGS_BOARD_NATIVE_PASS approved 16/24/25/32/36/37/48px optical masters, resize, colors and transparency; ActionButton/ModeButton hit and actual Soul Settings rail; centered icon/combined caption and native magenta rim idle/hover/selected, disabled click refusal; white captions, original idle / orange hover / selected magenta optical artwork, safe sampled hash and synchronized heavier/larger clock hands")
+print("SETTINGS_BOARD_NATIVE_PASS approved 16/24/25/32/36/37/48px optical masters, resize, colors and transparency; ActionButton/ModeButton hit and actual Soul Settings rail; centered icon/combined caption and contextual idle/selected rims, orange hover and Console cyan idle with unchanged artwork, disabled click refusal; white captions, original idle / orange hover / selected magenta optical artwork, safe sampled hash and synchronized heavier/larger clock hands")

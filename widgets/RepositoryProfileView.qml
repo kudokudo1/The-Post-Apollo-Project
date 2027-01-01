@@ -186,7 +186,7 @@ Item {
             : 1
 
         border.color:
-            settingsArtwork ? Colors.magenta
+            settingsArtwork ? (enabledAction && mouse.containsMouse && !mouse.pressed && !selectedAction ? Colors.orange : Colors.magenta)
             : keyboardSelector || mouseSelector
             ? Colors.orange
             : dangerAccent
@@ -199,6 +199,13 @@ Item {
             ? Colors.orange
             : Colors.cyan
 
+        ModeButtonCloseHalo {
+            visible: button.settingsArtwork
+            hovered: button.settingsArtwork && button.enabledAction && mouse.containsMouse
+            pressed: mouse.pressed
+            selected: button.selectedAction
+            color: button.border.color
+        }
         Loader {
             active: button.settingsArtwork
             visible: active

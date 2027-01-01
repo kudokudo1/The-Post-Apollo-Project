@@ -44,6 +44,14 @@ Window {
         C.ModeButton { objectName:"settingsCompact"; width:28; height:28; settingsArtwork:true; textOnly:true; labelText:""; onTriggered:{root.modes++;selected=!selected} }
         C.ModeButton { objectName:"ordinaryMode"; width:60; height:40; textOnly:true; labelText:"TOOLS"; onTriggered:root.modes++ }
     }
+    // Exact Console mode's custom icon state and independent rim.
+    C.ModeButton {
+        objectName:"consoleSettings";x:175;y:177;width:70;height:55
+        settingsArtwork:true;customArtwork:true;bordered:true
+        persistentArtworkRim:!settingsArtwork;settingsIdleRimGlow:settingsArtwork
+        C.SettingsControlArtwork{anchors.centerIn:parent;width:28;height:width;activeInk:false;hoverInk:false}
+        onTriggered:selected=!selected
+    }
     C.ModeButton { objectName:"contextualGear";x:110;y:184;width:28;height:28;selected:true;settingsArtwork:true;settingsInkActive:root.contextualGearOpen;labelText:"";onTriggered:root.contextualGearOpen=!root.contextualGearOpen }
     C.ModeButton { objectName:"clockMode";x:380;y:177;width:70;height:55;textOnly:true;clockArtwork:true;clockAngles:root.sharedAngles;labelText:"CLOCK";onTriggered:{root.clockActions++;selected=!selected} }
     C.DockAnalogClockFace { objectName:"clockPeer";x:465;y:177;width:48;height:48;angles:root.sharedAngles;open:false }

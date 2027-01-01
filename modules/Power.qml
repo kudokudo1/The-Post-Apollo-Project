@@ -6,7 +6,6 @@ import "../widgets" as Widgets
 import "../widgets/WidgetTitleDragPolicy.js" as TitleDrag
 import QtQuick.Effects
 import Quickshell.Wayland
-import Qt5Compat.GraphicalEffects
 
 PanelWindow {
     id: powerWindow
@@ -28,6 +27,49 @@ PanelWindow {
     property int selectedIndex: 0
     property int hoveredIndex: 0
     property bool keyboardActive: false
+
+    // The original rows and menu sampled their own ancestor rectangle with
+    // Qt5Compat DropShadow, while text layers were recreated on selection.
+    // Never let a sampled source contain its own effect, especially while
+    // the mapped Power menu changes effective visibility. A dedicated
+    // invisible sibling shape provides the same rectangular alpha.
+    component PowerSurfaceGlow: Item {
+        id: halo
+        property color color: Colors.cyan
+        property real glowRadius: 12
+        property int glowSamples: 25
+        anchors.fill: parent
+        z: -1
+        Rectangle {
+            id: shapeInk
+            anchors.fill: parent
+            color: Colors.white
+            visible: false
+        }
+        SafeDropShadow {
+            objectName: "powerSurfaceSample"
+            anchors.fill: shapeInk
+            safeSource: shapeInk
+            color: halo.color
+            horizontalOffset: 0
+            verticalOffset: 0
+            radius: halo.glowRadius
+            samples: halo.glowSamples
+            transparentBorder: true
+        }
+    }
+    // Real glyph is a sibling, not a layer source that is retired on
+    // hover/open. SafeDropShadow (via TextHashGlow) keeps source ownership
+    // tied to the same native window and disconnects at destruction.
+    component PowerGlyphGlow: TextHashGlow {
+        objectName: "powerGlyphSample"
+        property bool illuminated: false
+        preferredGlowColor: Colors.orange
+        radius: 30
+        samples: 60
+        opacity: illuminated ? 1.0 : 0
+        z: 0
+    }
 
     // The dock button may be reparented into the shared dock while this
     // separate PanelWindow is unmapped. Never bind item focus to menuOpen:
@@ -299,9 +341,14 @@ PanelWindow {
 
             onLeftClicked: {
                 clickCount++;
-                powerWindow.toggleMenu(false);
-
-                console.log("Menu open:", menuOpen);
+                // The dock MouseArea belongs to a different native window
+                // from the menu. Leave that release delivery stack before
+                // changing effective visibility in the mapped menu window.
+                // One queued call per actual click, no coalescing toggles.
+                Qt.callLater(() => {
+                    powerWindow.toggleMenu(false);
+                    console.log("Menu open:", powerWindow.menuOpen);
+                });
             }
         }
     }
@@ -471,28 +518,20 @@ PanelWindow {
 
                 color: lockMouse.pressed ? Colors.magenta : !keyboardActive && lockMouse.containsMouse ? Colors.yellow : selectedIndex === 1 ? Colors.yellow : Colors.black
 
+                PowerGlyphGlow {
+                    safeSource: lockGlyph
+                    foregroundColor: lockGlyph.color
+                    illuminated: selectedIndex === 1 || (!keyboardActive && lockMouse.containsMouse)
+                }
+
                 Text {
+                    id: lockGlyph
                     text: "Lock"
                     anchors.centerIn: parent
 
                     color: lockMouse.pressed ? Colors.black : !keyboardActive && lockMouse.containsMouse ? Colors.orange : selectedIndex === 1 ? Colors.orange : Colors.cyan
 
                     font.pixelSize: 20
-
-                    layer.enabled: selectedIndex === 1 || (!keyboardActive && lockMouse.containsMouse)
-
-                    layer.effect: DropShadow {
-                        color: Colors.orange
-
-                        opacity: 1.0
-
-                        horizontalOffset: 0
-                        verticalOffset: 0
-                        radius: 30
-                        samples: 60
-
-                        transparentBorder: true
-                    }
                 }
 
                 MouseArea {
@@ -512,21 +551,17 @@ PanelWindow {
                     }
                 }
 
-                DropShadow {
-                    source: lockButton
+                PowerSurfaceGlow {
                     anchors.fill: lockButton
 
                     color: lockMouse.pressed ? Colors.magenta : !keyboardActive && lockMouse.containsMouse ? Colors.orange : selectedIndex === 1 ? Colors.orange : Colors.cyan
 
                     opacity: lockMouse.pressed ? 0.55 : lockMouse.containsMouse ? 0.55 : selectedIndex === 1 ? 0.55 : 0
 
-                    horizontalOffset: 0
-                    verticalOffset: 0
-                    radius: 12
-                    samples: 25
+                    glowRadius: 12
+                    glowSamples: 25
 
                     z: -1
-                    transparentBorder: true
                 }
             }
 
@@ -538,28 +573,20 @@ PanelWindow {
 
                 color: logoutMouse.pressed ? Colors.magenta : !keyboardActive && logoutMouse.containsMouse ? Colors.yellow : selectedIndex === 2 ? Colors.yellow : Colors.black
 
+                PowerGlyphGlow {
+                    safeSource: logoutGlyph
+                    foregroundColor: logoutGlyph.color
+                    illuminated: selectedIndex === 2 || (!keyboardActive && logoutMouse.containsMouse)
+                }
+
                 Text {
+                    id: logoutGlyph
                     text: "Logout"
                     anchors.centerIn: parent
 
                     color: logoutMouse.pressed ? Colors.black : !keyboardActive && logoutMouse.containsMouse ? Colors.orange : selectedIndex === 2 ? Colors.orange : Colors.cyan
 
                     font.pixelSize: 20
-
-                    layer.enabled: selectedIndex === 2 || (!keyboardActive && logoutMouse.containsMouse)
-
-                    layer.effect: DropShadow {
-                        color: Colors.orange
-
-                        opacity: 1.0
-
-                        horizontalOffset: 0
-                        verticalOffset: 0
-                        radius: 30
-                        samples: 60
-
-                        transparentBorder: true
-                    }
                 }
 
                 MouseArea {
@@ -578,21 +605,17 @@ PanelWindow {
                     }
                 }
 
-                DropShadow {
-                    source: logoutButton
+                PowerSurfaceGlow {
                     anchors.fill: logoutButton
 
                     color: logoutMouse.pressed ? Colors.magenta : selectedIndex === 2 ? Colors.orange : !keyboardActive && logoutMouse.containsMouse ? Colors.orange : Colors.cyan
 
                     opacity: logoutMouse.pressed ? 0.55 : selectedIndex === 2 ? 0.55 : logoutMouse.containsMouse ? 0.55 : 0
 
-                    horizontalOffset: 0
-                    verticalOffset: 0
-                    radius: 12
-                    samples: 25
+                    glowRadius: 12
+                    glowSamples: 25
 
                     z: -1
-                    transparentBorder: true
                 }
             }
 
@@ -604,28 +627,20 @@ PanelWindow {
 
                 color: rebootMouse.pressed ? Colors.red : selectedIndex === 3 ? Colors.yellow : !keyboardActive && rebootMouse.containsMouse ? Colors.yellow : Colors.black
 
+                PowerGlyphGlow {
+                    safeSource: rebootGlyph
+                    foregroundColor: rebootGlyph.color
+                    illuminated: selectedIndex === 3 || (!keyboardActive && rebootMouse.containsMouse)
+                }
+
                 Text {
+                    id: rebootGlyph
                     text: "Reboot"
                     anchors.centerIn: parent
 
                     color: rebootMouse.pressed ? Colors.black : selectedIndex === 3 ? Colors.orange : !keyboardActive && rebootMouse.containsMouse ? Colors.orange : Colors.cyan
 
                     font.pixelSize: 20
-
-                    layer.enabled: selectedIndex === 3 || (!keyboardActive && rebootMouse.containsMouse)
-
-                    layer.effect: DropShadow {
-                        color: Colors.orange
-
-                        opacity: 1.0
-
-                        horizontalOffset: 0
-                        verticalOffset: 0
-                        radius: 30
-                        samples: 60
-
-                        transparentBorder: true
-                    }
                 }
 
                 MouseArea {
@@ -644,21 +659,17 @@ PanelWindow {
                     }
                 }
 
-                DropShadow {
-                    source: rebootButton
+                PowerSurfaceGlow {
                     anchors.fill: rebootButton
 
                     color: rebootMouse.pressed ? Colors.red : selectedIndex === 3 ? Colors.orange : !keyboardActive && rebootMouse.containsMouse ? Colors.orange : Colors.cyan
 
                     opacity: rebootMouse.pressed ? 0.55 : selectedIndex === 3 ? 0.55 : rebootMouse.containsMouse ? 0.55 : 0
 
-                    horizontalOffset: 0
-                    verticalOffset: 0
-                    radius: 12
-                    samples: 25
+                    glowRadius: 12
+                    glowSamples: 25
 
                     z: -1
-                    transparentBorder: true
                 }
             }
 
@@ -670,28 +681,20 @@ PanelWindow {
 
                 color: shutdownMouse.pressed ? Colors.red : selectedIndex === 4 ? Colors.yellow : shutdownMouse.containsMouse ? Colors.yellow : Colors.black
 
+                PowerGlyphGlow {
+                    safeSource: shutdownGlyph
+                    foregroundColor: shutdownGlyph.color
+                    illuminated: selectedIndex === 4 || shutdownMouse.containsMouse
+                }
+
                 Text {
+                    id: shutdownGlyph
                     text: "Shutdown"
                     anchors.centerIn: parent
 
                     color: shutdownMouse.pressed ? Colors.black : selectedIndex === 4 ? Colors.orange : shutdownMouse.containsMouse ? Colors.orange : Colors.cyan
 
                     font.pixelSize: 20
-
-                    layer.enabled: selectedIndex === 4 || shutdownMouse.containsMouse
-
-                    layer.effect: DropShadow {
-                        color: Colors.orange
-
-                        opacity: 1.0
-
-                        horizontalOffset: 0
-                        verticalOffset: 0
-                        radius: 30
-                        samples: 60
-
-                        transparentBorder: true
-                    }
                 }
 
                 MouseArea {
@@ -710,45 +713,37 @@ PanelWindow {
                     }
                 }
 
-                DropShadow {
-                    source: shutdownButton
+                PowerSurfaceGlow {
                     anchors.fill: shutdownButton
 
                     color: shutdownMouse.pressed ? Colors.red : selectedIndex === 4 ? Colors.orange : !keyboardActive && shutdownMouse.containsMouse ? Colors.orange : Colors.cyan
 
                     opacity: shutdownMouse.pressed ? 0.55 : selectedIndex === 4 ? 0.55 : shutdownMouse.containsMouse ? 0.55 : 0
 
-                    horizontalOffset: 0
-                    verticalOffset: 0
-                    radius: 12
-                    samples: 25
+                    glowRadius: 12
+                    glowSamples: 25
 
                     z: -1
-                    transparentBorder: true
                 }
             }
         }
 
-        DropShadow {
+        PowerSurfaceGlow {
             id: powerMenuGlow
-
-            source: powerMenu
 
             anchors.fill: powerMenu
 
             width: powerMenu.width - 0
             height: powerMenu.height - 0
 
-            horizontalOffset: 0
-            verticalOffset: 0
-            radius: 15
-            samples: 41
+            glowRadius: 15
+            glowSamples: 41
             z: -1
 
             color: Colors.cyan
-            visible: menuOpen
+
             opacity: menuOpen ? 0.5 : 0
-            transparentBorder: true
+
         }
 
         RectangularShadow {
@@ -802,7 +797,14 @@ PanelWindow {
 
             color: cancelshutdownMouse.pressed ? Colors.magenta : cancelshutdownMouse.containsMouse ? Colors.yellow : Colors.black
 
+            PowerGlyphGlow {
+                safeSource: cancelshutdownGlyph
+                foregroundColor: cancelshutdownGlyph.color
+                illuminated: cancelshutdownMouse.containsMouse
+            }
+
             Text {
+                id: cancelshutdownGlyph
                 text: "Cancel"
 
                 color: cancelshutdownMouse.pressed ? Colors.black : cancelshutdownMouse.containsMouse ? Colors.orange : Colors.cyan
@@ -810,20 +812,6 @@ PanelWindow {
                 font.pixelSize: 22
                 anchors.centerIn: parent
 
-                layer.enabled: cancelshutdownMouse.containsMouse
-
-                layer.effect: DropShadow {
-                    color: Colors.orange
-
-                    opacity: 1.0
-
-                    horizontalOffset: 0
-                    verticalOffset: 0
-                    radius: 30
-                    samples: 60
-
-                    transparentBorder: true
-                }
             }
 
             MouseArea {
@@ -838,21 +826,17 @@ PanelWindow {
                 }
             }
 
-            DropShadow {
-                source: cancelshutdownButton
+            PowerSurfaceGlow {
                 anchors.fill: cancelshutdownButton
 
                 color: cancelshutdownMouse.pressed ? Colors.magenta : cancelshutdownMouse.containsMouse ? Colors.orange : Colors.cyan
 
                 opacity: cancelshutdownMouse.pressed ? 0.55 : cancelshutdownMouse.containsMouse ? 0.55 : 0
 
-                horizontalOffset: 0
-                verticalOffset: 0
-                radius: 12
-                samples: 25
+                glowRadius: 12
+                glowSamples: 25
 
                 z: -1
-                transparentBorder: true
             }
         }
 
@@ -864,7 +848,14 @@ PanelWindow {
 
             color: confirmshutdownMouse.pressed ? Colors.red : confirmshutdownMouse.containsMouse ? Colors.yellow : Colors.black
 
+            PowerGlyphGlow {
+                safeSource: confirmshutdownGlyph
+                foregroundColor: confirmshutdownGlyph.color
+                illuminated: confirmshutdownMouse.containsMouse
+            }
+
             Text {
+                id: confirmshutdownGlyph
                 text: "CONFIRM!"
 
                 color: confirmshutdownMouse.pressed ? Colors.black : confirmshutdownMouse.containsMouse ? Colors.orange : Colors.cyan
@@ -872,20 +863,6 @@ PanelWindow {
                 font.pixelSize: 20
                 anchors.centerIn: parent
 
-                layer.enabled: confirmshutdownMouse.containsMouse
-
-                layer.effect: DropShadow {
-                    color: Colors.orange
-
-                    opacity: 1.0
-
-                    horizontalOffset: 0
-                    verticalOffset: 0
-                    radius: 30
-                    samples: 60
-
-                    transparentBorder: true
-                }
             }
 
             MouseArea {
@@ -900,21 +877,17 @@ PanelWindow {
                 }
             }
 
-            DropShadow {
-                source: confirmshutdownButton
+            PowerSurfaceGlow {
                 anchors.fill: confirmshutdownButton
 
                 color: confirmshutdownMouse.pressed ? Colors.red : confirmshutdownMouse.containsMouse ? Colors.orange : Colors.cyan
 
                 opacity: confirmshutdownMouse.pressed ? 0.55 : confirmshutdownMouse.containsMouse ? 0.55 : 0
 
-                horizontalOffset: 0
-                verticalOffset: 0
-                radius: 12
-                samples: 25
+                glowRadius: 12
+                glowSamples: 25
 
                 z: -1
-                transparentBorder: true
             }
         }
     }
@@ -954,7 +927,14 @@ PanelWindow {
 
             color: cancelrebootMouse.pressed ? Colors.magenta : cancelrebootMouse.containsMouse ? Colors.yellow : Colors.black
 
+            PowerGlyphGlow {
+                safeSource: cancelrebootGlyph
+                foregroundColor: cancelrebootGlyph.color
+                illuminated: cancelrebootMouse.containsMouse
+            }
+
             Text {
+                id: cancelrebootGlyph
                 text: "Cancel"
 
                 color: cancelrebootMouse.pressed ? Colors.black : cancelrebootMouse.containsMouse ? Colors.orange : Colors.cyan
@@ -963,20 +943,6 @@ PanelWindow {
 
                 anchors.centerIn: parent
 
-                layer.enabled: cancelrebootMouse.containsMouse
-
-                layer.effect: DropShadow {
-                    color: Colors.orange
-
-                    opacity: 1.0
-
-                    horizontalOffset: 0
-                    verticalOffset: 0
-                    radius: 30
-                    samples: 60
-
-                    transparentBorder: true
-                }
             }
 
             MouseArea {
@@ -991,21 +957,17 @@ PanelWindow {
                 }
             }
 
-            DropShadow {
-                source: cancelrebootButton
+            PowerSurfaceGlow {
                 anchors.fill: cancelrebootButton
 
                 color: cancelrebootMouse.pressed ? Colors.magenta : cancelrebootMouse.containsMouse ? Colors.orange : Colors.cyan
 
                 opacity: cancelrebootMouse.pressed ? 0.55 : cancelrebootMouse.containsMouse ? 0.55 : 0
 
-                horizontalOffset: 0
-                verticalOffset: 0
-                radius: 12
-                samples: 25
+                glowRadius: 12
+                glowSamples: 25
 
                 z: -1
-                transparentBorder: true
             }
         }
 
@@ -1017,7 +979,14 @@ PanelWindow {
 
             color: confirmrebootMouse.pressed ? Colors.red : confirmrebootMouse.containsMouse ? Colors.yellow : Colors.black
 
+            PowerGlyphGlow {
+                safeSource: confirmrebootGlyph
+                foregroundColor: confirmrebootGlyph.color
+                illuminated: confirmrebootMouse.containsMouse
+            }
+
             Text {
+                id: confirmrebootGlyph
                 text: "CONFIRM!"
 
                 color: confirmrebootMouse.pressed ? Colors.black : confirmrebootMouse.containsMouse ? Colors.orange : Colors.cyan
@@ -1026,20 +995,6 @@ PanelWindow {
 
                 anchors.centerIn: parent
 
-                layer.enabled: confirmrebootMouse.containsMouse
-
-                layer.effect: DropShadow {
-                    color: Colors.orange
-
-                    opacity: 1.0
-
-                    horizontalOffset: 0
-                    verticalOffset: 0
-                    radius: 30
-                    samples: 60
-
-                    transparentBorder: true
-                }
             }
 
             MouseArea {
@@ -1054,21 +1009,17 @@ PanelWindow {
                 }
             }
 
-            DropShadow {
-                source: confirmrebootButton
+            PowerSurfaceGlow {
                 anchors.fill: confirmrebootButton
 
                 color: confirmrebootMouse.pressed ? Colors.red : confirmrebootMouse.containsMouse ? Colors.orange : Colors.cyan
 
                 opacity: confirmrebootMouse.pressed ? 0.55 : confirmrebootMouse.containsMouse ? 0.55 : 0
 
-                horizontalOffset: 0
-                verticalOffset: 0
-                radius: 12
-                samples: 25
+                glowRadius: 12
+                glowSamples: 25
 
                 z: -1
-                transparentBorder: true
             }
         }
     }

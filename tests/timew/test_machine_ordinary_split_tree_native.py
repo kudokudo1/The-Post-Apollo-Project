@@ -232,13 +232,33 @@ with tempfile.TemporaryDirectory(prefix="machine-split-tree-") as tmp:
         assert root("13")["children"][1]["cid"]==group_id and not pending
         screen("restored")
         repeat=restore();assert repeat["counts"]["in_place"]==6 and repeat["tiled_geometry_counts"]["verified"]==6,repeat
+        # Cold relaunch produces a different flat grouping and new IDs.
+        # Kill only the fixture child processes, never the user's apps.
+        command("workspace 14")
+        for p in clients[3:6]:stop_group(p)
+        wait_for(lambda:not any(find(app) for app in (N1,N2,N3)),label="closed original nested fixture")
+        wait_for(lambda:not any(w["name"]=="13" for w in get("get_workspaces")),label="old empty workspace retired")
+        command(f"focus output {second}");command("workspace 13")
+        _,new_n3=launch(N3);_,new_n1=launch(N1);_,new_n2=launch(N2)
+        cold=root("13")
+        assert len(cold["children"])==3 and cold["layout"]=="splith",_desc(cold)
+        assert {new_n1,new_n2,new_n3}.isdisjoint({n1,n2,n3})
+        print("SPLIT_REBUILD_NATIVE_COLD",json.dumps(_desc(cold)))
+        screen("cold-flat")
+        rebuilt=restore()
+        print("SPLIT_REBUILD_NATIVE_RESULT",json.dumps(rebuilt))
+        assert rebuilt["status"]=="complete" and rebuilt["tiled_geometry_counts"]["verified"]==6,rebuilt
+        assert rects(geometry())==saved_rects and _desc(root("13"))==_desc(saved_nested)
+        assert [find(app)["con_id"] for app in (N1,N2,N3)]==[new_n1,new_n2,new_n3]
+        assert not MoveJournal(suggested_path()).pending()
+        screen("rebuilt")
         command(f"focus output {first}");command("workspace 12")
         _,extra_id=launch(EXTRA);before_extra=rects(geometry())
         refused=restore();after_extra=rects(geometry())
         assert after_extra==before_extra and refused["tiled_geometry_counts"]["unsupported"]==3,refused
         assert refused["status"]=="partial" and not MoveJournal(suggested_path()).pending()
         assert load_geometry(cid)["geometry"]==stored
-        print("MACHINE COMPLETE SPLIT TREE NATIVE PASS // actual flat three/nested three, same-parent group and leaf swaps, directional adjacent sizes, exact six rectangles, unchanged internal IDs and unrelated refusal")
+        print("MACHINE COMPLETE SPLIT TREE NATIVE PASS // actual flat three/nested three, same-parent group and leaf swaps, directional adjacent sizes, exact six rectangles, unchanged internal IDs for matched topology, cold regrouped IDs and unrelated refusal")
     finally:
         for p in clients:
             stop_group(p)

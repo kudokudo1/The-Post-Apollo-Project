@@ -35,10 +35,17 @@ ShellRoot{
             const a=r.row(r.a),b=r.row(r.b),c=r.row(r.c),active=r.row(r.a,true);
             if(!a||!b||!c||!active)return;
             if(s.startupPopupSeconds!==60||active.expiresAt<Date.now()+45000||active.expiresAt>Date.now()+61000||a.context.elapsedMs!==3000||a.context.outcome!=="ready"||c.context.outcome!=="failed"||r.row(r.b,true)||r.row(r.c,true)){r.fail("default lifetime or hidden/stale/actual receipt");return;}
-            const button=r.find(hub.contentItem,"startupPopupSeconds_15");if(!button||!button.visible)return;
+            const field=r.find(hub.contentItem,"startupPopupSecondsInput"),slider=r.find(hub.contentItem,"startupPopupSecondsFader");if(!field||!field.visible||!slider||!slider.visible)return;
             if(!s.dismissPopup(r.a)||r.row(r.a,true)||!r.row(r.a)){r.fail("manual popup close deletes history");return;}
-            pointer.mouseClick(button,button.width/2,button.height/2,Qt.LeftButton,Qt.NoModifier,0);
-            if(s.startupPopupSeconds!==15){r.fail("actual manager control");return;}
+            pointer.mouseClick(slider,slider.width/2,slider.height/2,Qt.LeftButton,Qt.NoModifier,0);
+            if(s.startupPopupSeconds===60){r.fail("actual slider control");return;}
+            pointer.mouseClick(field,field.width/2,field.height/2,Qt.LeftButton,Qt.NoModifier,0);
+            field.selectAll();for(let i=0;i<4;i++)pointer.keyClick(Qt.Key_9,Qt.NoModifier,0);pointer.keyClick(Qt.Key_Return,Qt.NoModifier,0);
+            if(s.startupPopupSeconds!==1000||field.text!=="1000"||s.timeoutFor(a)!==1000000){r.fail("numeric clamp max");return;}
+            field.selectAll();pointer.keyClick(Qt.Key_0,Qt.NoModifier,0);pointer.keyClick(Qt.Key_Return,Qt.NoModifier,0);
+            if(s.startupPopupSeconds!==5||field.text!=="5"){r.fail("numeric clamp min");return;}
+            field.selectAll();pointer.keyClick(Qt.Key_1,Qt.NoModifier,0);pointer.keyClick(Qt.Key_5,Qt.NoModifier,0);pointer.keyClick(Qt.Key_Return,Qt.NoModifier,0);
+            if(s.startupPopupSeconds!==15){r.fail("actual manager numeric control");return;}
             r.step=1;
         }else if(r.step===1){
             if(producer.pending.length||s.historyStatus!=="saved"||s.policyStatus!=="saved")return;

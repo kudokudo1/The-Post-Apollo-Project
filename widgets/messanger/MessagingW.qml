@@ -1160,10 +1160,15 @@ PanelWindow {
     // GEOMETRY HELPERS
     // ============================================================
 
-    // Native local Social is a real compositor toplevel. Only its existing
-    // shared geometry observer may adopt the result of this native seat grab.
+    // Only the exact native window may start the compositor seat grab. In
+    // V2 the same native pair follows either actor; no helper geometry write
+    // and no transfer of movement authority to a hidden/unverified guest.
+    readonly property bool nativeHeaderMoveReady: menuOpen && socialReady && sharedPositionReady
+        && ((messagingContent.nativeChromeActive && !headerBusy && !externalSelected)
+            || (externalHeaderVisible && headerContextReady
+                && headerOwner.phase === "ACTIVE" && !headerOwner.leaving))
     function requestNativeHeaderMove(){
-        if(!menuOpen||!messagingContent.nativeChromeActive||headerBusy||!socialReady||!sharedPositionReady||externalSelected)return false;
+        if(!nativeHeaderMoveReady)return false;
         const nativeWindow=socialWindow.contentItem.Window.window;
         return !!nativeWindow&&typeof nativeWindow.startSystemMove==="function"&&nativeWindow.startSystemMove()===true;
     }
@@ -1984,7 +1989,7 @@ PanelWindow {
         managedChrome.visible: nativeChromeActive || messagingWindow.externalHeaderVisible
         managedChrome.z: 20
         managedTitleDragObjectName:"socialPositionDrag"
-        managedNativeTitleMoveAvailable:nativeChromeActive&&!messagingWindow.headerBusy&&messagingWindow.socialReady&&messagingWindow.sharedPositionReady
+        managedNativeTitleMoveAvailable:messagingWindow.nativeHeaderMoveReady
         managedNativeTitleMove:()=>messagingWindow.requestNativeHeaderMove()
         widgetName: "Messaging"
         widgetHeading: "SOCIAL // " + (appSelector.publisherOpen ? "PUBLISHER"
@@ -1995,7 +2000,7 @@ PanelWindow {
         managedDividerColor: Colors.cyan
         managedCloseAccessibleName: "Close Social"
         soulExplanation: "Local conversations, provider access and Publisher retain their existing owner actions. Selection does not grant provider or message authority."
-        prismExplanation: "The shared header belongs to locally owned surfaces. External windows and PHONE retain compositor-owned geometry."
+        prismExplanation: "Local surfaces and an exact native Discord pair share the header; PHONE retains its separately owned geometry."
         currentSize: "sway"
         sizeOptions: [{ id: "sway", label: "SWAY MANAGED" }]
         onManagedCloseRequested: if (nativeChromeActive || messagingWindow.externalHeaderVisible) messagingWindow.requestSocialClose()

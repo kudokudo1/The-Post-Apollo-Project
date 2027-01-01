@@ -437,6 +437,50 @@ class OwnedReceiptTests(unittest.TestCase):
         self.assertIsNone(t.receipt())
         self.assertIsNone(t.begin())
 
+    def test_both_native_motion_leaders_keep_exact_receipt_after_one_commit_lags(self):
+        from copy import deepcopy
+        for leader in (0, 1):
+            peer, tx = self.make()
+            original = tx.begin()
+            self.assertIsNotNone(original)
+            # Only leader's committed rectangle is initially observable.
+            peer.tree["nodes"][leader]["rect"]["x"] += 43
+            peer.tree["nodes"][leader]["rect"]["y"] -= 17
+            first = deepcopy(peer.tree)
+            follower = 1 - leader
+            peer.tree["nodes"][follower]["rect"]["x"] += 43
+            peer.tree["nodes"][follower]["rect"]["y"] -= 17
+            calls, request = [], peer.request
+            def receive(typ, command=""):
+                if typ == g.IPC_GET_TREE:
+                    calls.append(typ)
+                    if len(calls) == 1: return first
+                return request(typ, command)
+            peer.request = receive
+            before = len(peer.commands)
+            receipt = tx.receipt()
+            self.assertIsNotNone(receipt, leader)
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(receipt["host"]["x"], original["host"]["x"] + 43)
+            self.assertEqual(receipt["guest"]["y"], original["guest"]["y"] - 17)
+            self.assertTrue(all("status_owned_v2" in c for c in peer.commands[before:]))
+            self.assertEqual(tx.state, "ACTIVE")
+
+    def test_pending_motion_does_not_resample_replaced_owner(self):
+        peer, tx = self.make()
+        self.assertIsNotNone(tx.begin())
+        calls, request = [], peer.request
+        def receive(typ, command=""):
+            if typ == g.IPC_GET_TREE:
+                calls.append(typ)
+                peer.tree["nodes"][1]["rect"]["x"] += 1
+                peer.token = "f" * 32
+            return request(typ, command)
+        peer.request = receive
+        self.assertIsNone(tx.receipt())
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(tx.state, "HOLD")
+
     def test_unsupported_wrong_slot_ambiguous_and_replaced(self):
         for change in ("unsupported","slot","ambiguous","replacement","shell"):
             peer,t=self.make()

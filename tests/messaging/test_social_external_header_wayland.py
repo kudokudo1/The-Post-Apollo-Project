@@ -2,6 +2,7 @@
 """CI only: real production SwayPX + Quickshell + helper + native XDG guest."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -172,20 +173,40 @@ def main():
         wait(lambda:exact(gc).get("focused") is True,"guest receives click focus")
         assert read_log().count("SOCIAL_WAYLAND_HEADER_CLICK ")==1
         b.capture(grim,runtime/"after-clicks.ppm",env,[])
+        # Actual native title press starts a compositor XDG seat move. No
+        # IPC geometry command or direct QML handler invocation in this test.
+        m=re.search(r"SOCIAL_WAYLAND_TITLE_POINT (\d+) (\d+)",read_log())
+        assert m is not None
+        start_x,start_y=outer[0]+int(m[1]),outer[1]+int(m[2])
+        dx,dy=60,30
+        receipt=b.run(str(pointer),"grab",str(start_x),str(start_y),str(start_x+dx),str(start_y+dy),
+                      env=dict(env,STAGE_DIRECTOR_CI_CHROME_REAL_INPUT="1"),timeout=8)
+        assert "kind=GRAB " in receipt and "same_native_pointer=1" in receipt, receipt
+        wait(lambda:"SOCIAL_WAYLAND_NATIVE_MOVE true" in read_log(),"native title seat grab")
+        moved_outer=(outer[0]+dx,outer[1]+dy,outer[2],outer[3])
+        moved_v2=(v2[0]+dx,v2[1]+dy,v2[2],v2[3])
+        moved_legacy=(legacy[0]+dx,legacy[1]+dy,legacy[2],legacy[3])
+        wait(lambda:rect(hc)==moved_outer and rect(gc)==moved_v2,"paired native title motion")
+        # Give receipt heartbeats time to re-observe the final actual slot.
+        time.sleep(.4)
+        read_log()
+        command("stage_director_social status")
+        b.capture(grim,runtime/"after-native-move.ppm",env,[])
+        print("SOCIAL_WAYLAND_NATIVE_TITLE_PAIRED_MOVE PASS",flush=True)
         leave.touch()
         wait(lambda:"SOCIAL_WAYLAND_RESTORED" in read_log(),"verified restoration and helper exit",20)
-        wait(lambda:rect(hc)==outer and rect(gc)==legacy,"actual restored V1 geometry")
+        wait(lambda:rect(hc)==moved_outer and rect(gc)==moved_legacy,"actual restored V1 geometry")
         p=subprocess.run([str(swaymsg),"-s",str(ipc),"-r","stage_director_social status"],
                          env=env,capture_output=True,text=True,timeout=5)
         reply=json.loads(p.stdout)
         assert len(reply)==1 and reply[0].get("success") is False
         assert reply[0].get("error")=="Stage Director Social has no current native pair"
         print("SOCIAL_WAYLAND_COMBINED_PASS real_swaypx=1 actual_qml=1 actual_python=1 "
-              "v1_v2_v1=PASS header_click=PASS guest_click_focus=PASS physical_mouse=NOT_TESTED",flush=True)
+              "v1_v2_v1=PASS header_click=PASS guest_click_focus=PASS native_title_pair_move=PASS physical_mouse=NOT_TESTED",flush=True)
     finally:
         for proc in (guest,host,compositor):
             b.quiet_stop(proc)
-        for p in (qlog,slog,runtime/"active.ppm",runtime/"after-clicks.ppm"):
+        for p in (qlog,slog,runtime/"active.ppm",runtime/"after-clicks.ppm",runtime/"after-native-move.ppm"):
             if p.is_file(): shutil.copyfile(p,evidence/p.name)
         shutil.rmtree(runtime)
 

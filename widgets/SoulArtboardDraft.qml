@@ -644,7 +644,30 @@ QtObject{
     function toggleLayerMerge(id){return layerList(selectedBoard).some(l=>l.id===id)&&toggleRowSelection(id);}
     function clearLayerMerge(){const next=Object.assign({},mergeSelections);next[selectedId]=[];mergeSelections=next;return true;}
     function mergeSourceValid(r){
-        const b=selectedBoard;return !!r&&!!b&&r.boardId===b.id&&r.signature===regionSignature(b)&&r.width===boardWidth(b)&&r.height===boardHeight(b)&&r.selectedLayerId===b.selectedLayerId&&r.selectedFolderId===b.selectedFolderId&&r.mergeSelectionSignature===JSON.stringify(mergeSelectionIds)&&(r.mode!=="flatten-paper"||r.paper===(b.metadata?.paperColor??"#ffffff"))&&!pendingStroke&&!pendingGradient&&!pendingBlend&&!transformDraft;
+        const b=selectedBoard;return !!r&&!!b&&r.boardId===b.id&&r.signature===regionSignature(b)&&r.width===boardWidth(b)&&r.height===boardHeight(b)&&r.selectedLayerId===b.selectedLayerId&&r.selectedFolderId===b.selectedFolderId&&r.mergeSelectionSignature===JSON.stringify(rowSelectionIds)&&(r.mode!=="flatten-paper"||r.paper===(b.metadata?.paperColor??"#ffffff"))&&!pendingStroke&&!pendingGradient&&!pendingBlend&&!transformDraft;
+    }
+    // Merge whole isolated Normal groups only when every selected root is a
+    // contiguous sibling and no unselected layer depends on their clip base.
+    // A selected group contributes its actual composite, not its raw children.
+    function selectedFolderMerge(b,w,h){
+        const refuse=reason=>({ok:false,reason:reason}),ls=layerList(b),fs=folders(b),selected=new Set(rowSelectionIds);
+        if(b.selectedFolderId)selected.add(b.selectedFolderId);
+        const roots=Array.from(selected).filter(id=>{const f=fs.find(x=>x.id===id),l=ls.find(x=>x.id===id),path=Folders.folderPath(b,f?f.parentId??"":l?.folderId??"");return !!(f||l)&&!path?.some(x=>selected.has(x.id));});
+        if(!roots.length)return refuse("SELECT A FOLDER OR ADJACENT SIBLINGS");
+        const first=fs.find(f=>f.id===roots[0])??ls.find(l=>l.id===roots[0]),parent=first.parentId??first.folderId??"",siblings=Folders.siblings(b,parent),entries=siblings.filter(e=>roots.includes(e.data.id));
+        const start=siblings.indexOf(entries[0]);if(entries.length!==roots.length||entries.some((e,i)=>siblings[start+i]!==e))return refuse("MERGE FOLDERS REQUIRES ADJACENT SIBLINGS IN SAME PARENT");
+        if(entries.some(e=>(e.data.blendMode??"normal")!=="normal"||e.kind==="layer"&&Adjustment.isLayer(e.data)))return refuse("SELECT NORMAL ISOLATED FOLDERS / ARTWORK SIBLINGS");
+        const folderIds=[],ids=[];
+        for(const e of entries){if(e.kind==="folder"){const p=folderDeletePlan(e.data.id,b);if(!p.ok)return p;if(!p.layerRows.length)return refuse("EMPTY FOLDER // MERGE REQUIRES ARTWORK");folderIds.push(...p.folderRows.map(q=>q.record.id));ids.push(...p.layerRows.map(q=>q.record.id));}else ids.push(e.data.id);}
+        if(fs.some(f=>folderIds.includes(f.id)&&(f.visible===false||f.opacity===0))||ls.some(l=>ids.includes(l.id)&&(!Folders.visible(b,l)||!l.opacity||Folders.locked(b,l)||isGuideLayer(l)||l.draftLayer===true||RgbaTile.mark(l)||Cels.isCel(b,l.id))))return refuse("MERGE GROUP REQUIRES VISIBLE UNLOCKED SUPPORTED ARTWORK // HIDDEN SOURCE RETAINED");
+        if(ls.some(l=>ids.includes(l.id)?l.clipBaseId&&(!ids.includes(l.clipBaseId)&&!folderIds.includes(l.clipBaseId)||Folders.resolvedClip(b,l)!==l.clipBaseId):l.clipBaseId&&(ids.includes(l.clipBaseId)||folderIds.includes(l.clipBaseId))))return refuse("CLIP DEPENDENCY OUTSIDE SELECTED GROUPS");
+        const source=ls.filter(l=>ids.includes(l.id)),sourceFolders=fs.filter(f=>folderIds.includes(f.id));
+        // Retain nested masks/corrections and detach only the selected roots:
+        // the untouched common parent still applies opacity/mask exactly once.
+        const sampleLayers=source.map(l=>roots.includes(l.id)?Object.assign({},l,{folderId:""}):l);
+        const sampleFolders=sourceFolders.map(f=>roots.includes(f.id)?Object.assign({},f,{parentId:""}):f);
+        const sampleBoard=Object.assign({},b,{layers:sampleLayers,layerFolders:sampleFolders});
+        return {ok:true,mode:"selected",width:w,height:h,ids:source.map(l=>l.id),folderId:parent,mergeFolders:folderIds,mergeRoots:roots,mergeName:entries[0].data.name,sampleBoard:sampleBoard};
     }
     function mergePlan(mode,layerId=null){
         function refuse(reason){return {ok:false,reason:reason};}
@@ -668,10 +691,12 @@ QtObject{
         const flatten=mode==="flatten-alpha"||mode==="flatten-paper",visibleCopy=mode==="visible-copy",fullVisible=mode==="visible"||visibleCopy||flatten;
         if(flatten&&(printMark(b)||layerList(b).some(v=>Folders.locked(b,v)||isGuideLayer(v)||v.draftLayer===true||RgbaTile.mark(v))||folders(b).some(f=>Folders.folderLocked(b,f.id))))return refuse("FLATTEN REQUIRES UNLOCKED RGB ARTWORK WITHOUT 3D, DRAFT OR TILED SOURCE LAYERS");
         if(visibleCopy&&(printMark(b)||layerList(b).length>=128))return refuse("VISIBLE COPY REQUIRES RGB AND A FREE LAYER SLOT");
-        if(mode==="selected"&&rowSelectionIds.some(id=>folders(b).some(f=>f.id===id)))return refuse("SELECT ARTWORK LAYERS ONLY FOR MERGE");
+        
         if(mode!=="transfer"&&b.nextLayerId>=1000000000)return refuse("LAYER ID LIMIT // NO CHANGE");
-        const w=boardWidth(b),h=boardHeight(b),layers=layerList(b);if(layers.some(v=>Adjustment.isLayer(v))){return refuse("ADJUSTMENT LAYERS // MERGE NOT YET SUPPORTED");}if(w*h>16777216||Math.ceil(w/512)*Math.ceil(h/512)>128){return refuse("MERGE PAGE SAMPLE LIMIT // NO PARTIAL MERGE");}
-        const ops=Folders.build(b,layers.filter(v=>!isGuideLayer(v)).map(v=>({layer:v,item:v.id})))??[],order=ops.filter(v=>v.kind==="layer").map(v=>v.item);
+        const w=boardWidth(b),h=boardHeight(b),layers=layerList(b);if(w*h>16777216||Math.ceil(w/512)*Math.ceil(h/512)>128){return refuse("MERGE PAGE SAMPLE LIMIT // NO PARTIAL MERGE");}
+        if(mode==="selected"&&(b.selectedFolderId||rowSelectionIds.some(id=>folders(b).some(f=>f.id===id)))){if(printMark(b))return refuse("PROFILED PRINT // GROUP MERGE UNAVAILABLE");return selectedFolderMerge(b,w,h);}
+        if(!fullVisible&&layers.some(v=>Adjustment.isLayer(v)))return refuse("PARTIAL MERGE WITH ADJUSTMENT LAYERS NOT SUPPORTED");
+        const ops=Folders.build(b,layers.filter(v=>!isGuideLayer(v)).map(v=>({layer:v,item:v.id})))??[],order=ops.filter(v=>v.kind==="layer"||fullVisible&&v.kind==="adjustment").map(v=>v.item);
         let ids=[],folderId="";
         if(fullVisible)ids=order.slice();
         else{
@@ -701,13 +726,13 @@ QtObject{
     function mergeReceipt(mode){
         const plan=mergePlan(mode);if(!plan.ok){notice=plan.reason;return null;}
         const b=selectedBoard;
-        return {mode:mode,boardId:b.id,signature:regionSignature(b),width:plan.width,height:plan.height,selectedLayerId:b.selectedLayerId,selectedFolderId:b.selectedFolderId,mergeSelectionSignature:JSON.stringify(mergeSelectionIds),ids:plan.ids,folderId:plan.folderId,paper:mode==="flatten-paper"?(b.metadata?.paperColor??"#ffffff"):null};
+        return {mode:mode,boardId:b.id,signature:regionSignature(b),width:plan.width,height:plan.height,selectedLayerId:b.selectedLayerId,selectedFolderId:b.selectedFolderId,mergeSelectionSignature:JSON.stringify(rowSelectionIds),ids:plan.ids,folderId:plan.folderId,mergeFolders:plan.mergeFolders??[],mergeRoots:plan.mergeRoots??[],mergeName:plan.mergeName??"",paper:mode==="flatten-paper"?(b.metadata?.paperColor??"#ffffff"):null};
     }
     function commitMergedLayers(r,marks){
         const b=selectedBoard;if(!mergeSourceValid(r)||!Array.isArray(marks)){notice="MERGE SOURCE CHANGED";return false;}
         const flatten=r.mode==="flatten-alpha"||r.mode==="flatten-paper";
         const entry={kind:flatten?"layer-flatten":"layer-merge",before:copy(layerList(b)),selectedBefore:b.selectedLayerId,folderBefore:b.selectedFolderId??"",setBefore:copy(mergeSelectionIds),foldersSignature:JSON.stringify(folders(b))};
-        if(flatten){entry.beforeFolders=copy(folders(b));entry.setBefore=copy(rowSelectionIds);}
+        if(flatten||r.mergeFolders.length){entry.beforeFolders=copy(folders(b));entry.setBefore=copy(rowSelectionIds);if(!flatten)entry.afterFolders=entry.beforeFolders.filter(f=>!r.mergeFolders.includes(f.id));}
         let output=null;
         if(!editLayers(record=>{
             const before=record.layers,first=before.find(v=>v.id===r.ids[0]),at=Math.min.apply(null,r.ids.map(id=>before.findIndex(v=>v.id===id)));
@@ -743,10 +768,10 @@ QtObject{
                 // layer byte-for-byte. A new top-level raster is independent.
                 record.layers=before.concat([layer]);
             }else{
-                layer=newLayer(record.nextLayerId++,copy(marks));layer.storageType="raster";layer.name=r.mode==="visible"?"Merged Visible":first.name;
+                layer=newLayer(record.nextLayerId++,copy(marks));layer.storageType="raster";layer.name=r.mode==="visible"?"Merged Visible":r.mergeName||first.name;
                 if(r.folderId)layer.folderId=r.folderId;if(r.mode!=="visible"&&first.tagId)layer.tagId=first.tagId;
                 const retained=before.filter(v=>!r.ids.includes(v.id));retained.splice(r.mode==="visible"?retained.length:Math.min(at,retained.length),0,layer);
-                record.layers=retained;
+                record.layers=retained;if(r.mergeFolders.length){record.layerFolders=copy(entry.afterFolders);if(!unchangedClipRelations(b,record))return false;}
             }
             record.selectedLayerId=layer.id;record.selectedFolderId="";const stats=inkStats(record);
             if(stats.strokes>maxDocumentStrokes||stats.layers>maxStrokeLayers||stats.runs>32768||JSON.stringify(record.layers).length>780000){notice="MERGED ARTWORK DOCUMENT LIMIT // NO CHANGE";return false;}
@@ -759,8 +784,8 @@ QtObject{
         record.layers=copy(reverse?entry.before:entry.after);record.layerFolders=copy(reverse?entry.beforeFolders:[]);record.selectedLayerId=reverse?entry.selectedBefore:entry.selectedAfter;record.selectedFolderId=reverse?entry.folderBefore:"";return true;
     }
     function replayMerge(record,entry,reverse){
-        if(JSON.stringify(folders(record))!==entry.foldersSignature||JSON.stringify(record.layers)!==JSON.stringify(reverse?entry.after:entry.before))return false;
-        record.layers=copy(reverse?entry.before:entry.after);record.selectedLayerId=reverse?entry.selectedBefore:entry.selectedAfter;record.selectedFolderId=reverse?entry.folderBefore:"";return true;
+        if(JSON.stringify(folders(record))!==(entry.beforeFolders?JSON.stringify(reverse?entry.afterFolders:entry.beforeFolders):entry.foldersSignature)||JSON.stringify(record.layers)!==JSON.stringify(reverse?entry.after:entry.before))return false;
+        if(entry.beforeFolders)record.layerFolders=copy(reverse?entry.beforeFolders:entry.afterFolders);record.layers=copy(reverse?entry.before:entry.after);record.selectedLayerId=reverse?entry.selectedBefore:entry.selectedAfter;record.selectedFolderId=reverse?entry.folderBefore:"";return true;
     }
     function hitCandidates(b){
         const layers=layerList(b),ops=Folders.build(b,layers.filter(l=>l.content.length).map(l=>({layer:l,item:l.id})))??[];

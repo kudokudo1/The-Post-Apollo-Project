@@ -57,6 +57,14 @@ Rectangle {
     }
     property alias requestsEnabled: bridge.requestsEnabled
     property alias retireInactivePages: bridge.retireInactivePages
+    property alias keepLoadedTopPage: bridge.keepLoadedTopPage
+    readonly property bool completeIndexedViewport: {
+        if (!indexedActive || !mapState || !mapState.total) return false;
+        const range = Policy.visibleRange(mapState);
+        for (let start=Math.floor(range.first/128)*128; start<range.stop; start+=128)
+            if (!mapState.cache[start]) return false;
+        return range.stop > range.first;
+    }
     property alias custodyBase: bridge.custodyBase
     property alias custodyLease: bridge.custodyLease
     signal custodyFault(var g)
@@ -343,6 +351,7 @@ Rectangle {
             model: root.presentationActive && root.mapState ? Math.min(root.mapState.total,Math.ceil(flick.height/root.rowHeight)+1) : 0
             delegate: Item {
                 id: rowItem
+                objectName: "gitMapVisibleRow_" + index
                 required property int index
                 readonly property int ordinal: root.mapState ? Policy.visibleRange(root.mapState).first+index : -1
                 readonly property var record: root.rowAt(ordinal)

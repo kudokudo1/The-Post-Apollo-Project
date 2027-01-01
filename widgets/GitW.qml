@@ -28,6 +28,8 @@ PanelWindow {
               && (gitView !== "control" || (branchControlStrip.visible
                   && branchControlStrip.width > 0 && branchControlStrip.height > 0))
             : githubModeButtonRow.visible && githubModeButtonRow.width > 0)
+    readonly property bool warmCachedMapPreview:
+        Quickshell.env("POST_APOLLO_GIT_WARM_MAP_PREVIEW") !== "0"
     readonly property bool githubFactoryProgressive:
         Quickshell.env("POST_APOLLO_GITHUB_FACTORY_PROGRESSIVE") !== "0"
     readonly property var factoryIgnitionControl: githubControlCamera.item?.ignitionControl ?? null
@@ -5935,8 +5937,12 @@ PanelWindow {
                                     && width > 0 && root.controlMapIntersectsViewport(controlMapSlot.y, height, gitControlCamera.height)
                                 active: false
                                 asynchronous: true
-                                visible: requested && status === Loader.Ready
+                                visible: (requested || warmPresentation) && status === Loader.Ready
 
+                                readonly property bool warmPresentation: root.warmCachedMapPreview
+                                    && root.menuOpen && root.activePage === "git" && root.gitView === "control"
+                                    && viewportExposed && status === Loader.Ready
+                                    && root.gitSnapshotFresh() && !!item && item.cachedViewportReady
                                 readonly property bool requested: root.controlMapDemand
                                 readonly property var topologyBackend: gitService
                                 readonly property var custodyBackend:
@@ -5957,6 +5963,8 @@ PanelWindow {
                                         ? controlMapLoader.topologyBackend.repoPath : ""
                                     operatorActive: controlMapLoader.requested
                                     retireInactivePages: true
+                                    keepLoadedTopPage: root.warmCachedMapPreview
+                                    cachedPresentationActive: controlMapLoader.warmPresentation
 
                                     topologyService: controlMapLoader.topologyBackend
                                     titleText: "REPOSITORY BRANCH MAP"

@@ -17,6 +17,8 @@ Scope {
     function sameCustody(a,b) { return a && b && a.directory===b.directory && a.repoId===b.repoId && a.key===b.key && a.manifest.snapshot===b.manifest.snapshot && a.device===b.device && a.inode===b.inode; }
     property bool requestsEnabled: true
     property bool retireInactivePages: false
+    // Opt-in Control-only: one already-loaded visible page, never side pages.
+    property bool keepLoadedTopPage: false
     onRequestsEnabledChanged: {
         if (requestsEnabled) schedule();
         else if (retireInactivePages) Qt.callLater(trimInactivePages);
@@ -27,7 +29,7 @@ Scope {
     function trimInactivePages() {
         if (!retireInactivePages || requestsEnabled || readerBusy)
             return false;
-        const next = Policy.retirePages(state);
+        const next = Policy.retirePages(state, keepLoadedTopPage);
         if (next === state)
             return false;
         state = next;
@@ -121,7 +123,8 @@ Scope {
             const result = accepted || Policy.fail(state,request);
             // A reader that settled after hide must not publish decoded side
             // pages again, even briefly. Reopen requests from the held index.
-            state = retireInactivePages && !requestsEnabled ? Policy.retirePages(result) : result;
+            state = retireInactivePages && !requestsEnabled
+                ? Policy.retirePages(result, keepLoadedTopPage && !!state.cache[0]) : result;
             if (!accepted && requestCustody && sameCustody(requestCustody,custodyGeneration)) { custodyRefused=true; custodyFault(requestCustody); }
         }
         output = "";

@@ -88,10 +88,10 @@ function retain(s) {
 }
 // Keep enough of a scrolled generation to attest its existing SHA anchor;
 // the mounted viewport retains its exact logical geometry and custody.
-function retirePages(s) {
+function retirePages(s, keepLoadedTop=false) {
     if (!s || (!Object.keys(s.cache).length && !Object.keys(s.pending).length))
         return s;
-    const start = s.y > 0 ? Math.floor(visibleRange(s).first / PAGE) * PAGE : -1;
+    const start = s.y > 0 || keepLoadedTop ? Math.floor(visibleRange(s).first / PAGE) * PAGE : -1;
     const cache = {};
     if (s.cache[start])
         cache[start] = s.cache[start];

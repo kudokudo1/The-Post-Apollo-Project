@@ -115,7 +115,12 @@ assert 'DesktopVisibility.hasVisibleDesktopWindow(' in tray
 assert "trayButtonMouse.containsMouse" in tray
 assert "SocialTrayBridge.requestDiscordActivation();" in tray
 assert "trayButton.modelData.activate();" in tray
-assert tray.count("Process {") == 1
+# One event-driven read-only tree collector and one explicit click-only
+# verified identity owner; do not add any polling or eager processes.
+assert tray.count("Process {") == 2
+assert tray.count("trayFocus.running=true") == 1
+assert "id:trayFocus\n        running:false" in tray
+assert "trayDock.tryVerifiedChatGptFocus(trayButton)" in tray
 assert 'command: ["swaymsg", "-t", "get_tree", "-r"]' in tray
 assert "I3IpcListener {" in tray
 print("Tray ↔ Workspace exact card geometry, backing and dual sampled glows: PASS")

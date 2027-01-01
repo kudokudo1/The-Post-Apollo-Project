@@ -1,0 +1,55 @@
+name: Tray verified registration identity
+on:
+  pull_request:
+    paths:
+      - 'patches/quickshell/0.3.2-sni-registration-identity.patch'
+      - 'scripts/tray/chatgpt_focus.py'
+      - 'modules/Tray.qml'
+      - 'tests/components/*tray*registration*'
+      - 'tests/components/test_tray_native_context_menu.cjs'
+      - 'tests/components/test_bottom_center_system_tray.py'
+      - 'tests/components/test_tray_workspace_card_parity.py'
+      - '.github/workflows/tray-registration-identity.yml'
+permissions:
+  contents: read
+jobs:
+  private-bus-policy:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 6
+    steps:
+      - run: dnf install -y --setopt=install_weak_deps=False git python3 python3-gobject-base dbus-daemon nodejs
+      - uses: actions/checkout@v4
+      - run: |
+          PA_TRAY_PRIVATE_WITNESS=1 dbus-run-session -- python3 -B tests/components/test_tray_registration_focus.py
+          node tests/components/test_tray_native_context_menu.cjs
+          node tests/components/test_tray_desktop_window_visibility.cjs
+          node tests/components/test_tray_window_read_join.cjs
+          python3 -B tests/components/test_bottom_center_system_tray.py
+          python3 -B tests/components/test_tray_workspace_card_parity.py
+  pinned-native-dependency:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 30
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False git cmake ninja-build gcc-c++ pkgconf-pkg-config qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel qt6-qtshadertools-devel qt6-qtsvg cli11-devel libdrm-devel spirv-tools-devel python3 python3-gobject-base dbus-daemon mesa-dri-drivers
+      - uses: actions/checkout@v4
+      - name: Build pinned Quickshell with only the dependency features required by the witness
+        run: |
+          set -eux
+          git clone --depth=1 --branch v0.3.2 https://github.com/quickshell-mirror/quickshell.git /tmp/qs-src
+          test "$(git -C /tmp/qs-src rev-parse HEAD)" = 4f508be500dea6e5732cc3d50382a0048b17e7b1
+          git -C /tmp/qs-src apply --check "$PWD/patches/quickshell/0.3.2-sni-registration-identity.patch"
+          git -C /tmp/qs-src apply "$PWD/patches/quickshell/0.3.2-sni-registration-identity.patch"
+          cmake -S /tmp/qs-src -B /tmp/qs-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DWAYLAND=OFF -DX11=OFF -DI3=OFF -DCRASH_HANDLER=OFF -DUSE_JEMALLOC=OFF -DSERVICE_PIPEWIRE=OFF -DSERVICE_MPRIS=OFF -DSERVICE_PAM=OFF -DSERVICE_POLKIT=OFF -DSERVICE_GREETD=OFF -DSERVICE_UPOWER=OFF -DSERVICE_NOTIFICATIONS=OFF -DBLUETOOTH=OFF -DNETWORK=OFF -DSERVICE_STATUS_NOTIFIER=ON
+          cmake --build /tmp/qs-build --parallel 2
+      - name: Actual native SystemTray QML proves separate registration of identical app Ids
+        run: |
+          set -euxo pipefail
+          work=$(mktemp -d)
+          mkdir -p "$work"/{home,runtime,data,config,cache}
+          chmod 700 "$work/runtime"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_TRAY_PRIVATE_WITNESS=1 dbus-run-session -- python3 -B tests/components/tray_registration_native_providers.py /tmp/qs-build/src/quickshell "$PWD/tests/components/tray_registration_native.qml" /tmp/qs-src/src/services/status_notifier/org.kde.StatusNotifierItem.xml |& tee "$work/log"
+          grep -q TRAY_REGISTRATION_NATIVE_PASS "$work/log"
+          ! grep -q TRAY_REGISTRATION_NATIVE_FAIL "$work/log"

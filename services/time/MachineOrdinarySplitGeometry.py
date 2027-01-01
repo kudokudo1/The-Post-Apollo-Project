@@ -1,6 +1,6 @@
 """Ordinary explicit local split tree restore: exact unique workspace members.
 
-Uses bounded same-workspace split creation from a flat launch tree, then
+Uses bounded same-workspace leaf promotion and split creation, then
 directional resize of the immediate next sibling. No marks, focus, shell
 fragments or global commands.
 Every command is bound to a complete current unique workspace scope, exact
@@ -210,24 +210,24 @@ def _boundaries(current,target):
 
 
 def _rebuild_admitted(root,target):
-    # A cold launch ordinarily leaves one flat workspace. Rebuild from that
-    # exact, complete scope only. Arbitrary nested-to-nested relocation and
-    # singleton/same-axis wrappers are not admitted by this owner.
-    if not all(c["app"] is not None for c in root["children"]):
-        raise GeometryRefused("CURRENT NESTED SPLIT GROUPING CHANGED; MANUAL REVIEW REQUIRED")
+    # A changed existing hierarchy is flattened only where every internal
+    # split has a direct leaf anchor, alternate axes, and at least two children.
+    # Thus any promoted leaf is aimed at an observed immediate sibling on
+    # the same workspace, never at a monitor edge or a focus-dependent group.
     if root["layout"]!=target["layout"]:
         raise GeometryRefused("WORKSPACE ROOT ORIENTATION CHANGED; MANUAL REVIEW REQUIRED")
-    if any(n["rect"]["width"]<100 or n["rect"]["height"]<80 for n in root["children"]):
-        raise GeometryRefused("CURRENT SPLIT BELOW SAFE SIZE")
-    for node in _walk(target):
-        if node["app"] is not None:continue
-        if len(node["children"])<2:
-            raise GeometryRefused("SINGLETON SPLIT WRAPPERS NOT RECONSTRUCTED")
-        for child in node["children"]:
-            if child["children"] and child["layout"]==node["layout"]:
-                raise GeometryRefused("SAME-AXIS SPLIT WRAPPERS NOT RECONSTRUCTED")
-            if child["rect"]["width"]<100 or child["rect"]["height"]<80:
-                raise GeometryRefused("SAVED SPLIT BELOW SAFE SIZE")
+    for source in (root,target):
+        for node in _walk(source):
+            if node["app"] is not None:continue
+            if len(node["children"])<2:
+                raise GeometryRefused("SINGLETON SPLIT WRAPPERS NOT RECONSTRUCTED")
+            if source is root and not any(c["app"] is not None for c in node["children"]):
+                raise GeometryRefused("CURRENT SPLIT HAS NO DIRECT LEAF ANCHOR")
+            for child in node["children"]:
+                if child["children"] and child["layout"]==node["layout"]:
+                    raise GeometryRefused("SAME-AXIS SPLIT WRAPPERS NOT RECONSTRUCTED")
+                if child["rect"]["width"]<100 or child["rect"]["height"]<80:
+                    raise GeometryRefused("SPLIT BELOW SAFE SIZE")
 
 
 def _unordered_desc(value):
@@ -361,6 +361,52 @@ def restore_split_tree(checkpoint_id,document,saved,workspace,*,read_runner=subp
                 root=now;return
         raise GeometryRefused("RECONSTRUCTION EXACT GROUP READBACK UNAVAILABLE")
 
+    def flatten(key):
+        # Flatten descendants before promoting their immediate leaves. Each
+        # parent has a direct leaf anchor admitted before any write. We may
+        # swap a group into an adjacent slot, then use only the known parent
+        # axis; its opposite-axis child cannot intercept that directional move.
+        for group in list(_index(root)[key]["children"]):
+            if group["children"]:flatten(group["key"])
+        while True:
+            parent=_index(root)[key]
+            index=next((i for i,c in enumerate(parent["children"]) if c["children"]),None)
+            if index is None:return
+            group=parent["children"][index]
+            if any(c["children"] for c in group["children"]) or group["layout"]==parent["layout"]:
+                raise GeometryRefused("PROMOTION GROUP NOT SIMPLE OPPOSITE AXIS")
+            anchor_index=min((i for i,c in enumerate(parent["children"]) if c["app"] is not None),key=lambda i:abs(i-index),default=None)
+            if anchor_index is None:raise GeometryRefused("PROMOTION ANCHOR UNAVAILABLE")
+            # Place the chosen direct anchor next to the group using an exact
+            # same-parent swap if intervening groups separate them.
+            if abs(anchor_index-index)>1:
+                neighbor_index=index-1 if anchor_index<index else index+1
+                a,b=parent["children"][anchor_index],parent["children"][neighbor_index]
+                expected=_desc(root);kids=_desc_at(expected,_find_path(root,key))["children"]
+                kids[anchor_index],kids[neighbor_index]=kids[neighbor_index],kids[anchor_index]
+                rebuild_dispatch(f"[con_id={a['cid']}] swap container with con_id {b['cid']}","promotion-anchor-order",expected,ordered=True)
+                continue
+            anchor=parent["children"][anchor_index]
+            if anchor["app"] is None or abs(anchor_index-index)!=1:
+                raise GeometryRefused("PROMOTION NOT ADJACENT")
+            if len(group["children"])==1:
+                leaf=group["children"][0]
+                expected=_desc(root);kids=_desc_at(expected,_find_path(root,key))["children"]
+                kids[index]=kids[index]["children"][0]
+                rebuild_dispatch(f"[con_id={leaf['cid']}] split n","retire-singleton-split",expected)
+                continue
+            # Direction points toward the direct anchor, not the screen edge.
+            # The Sway promotion inserts beside this exact cousin; the only
+            # accepted readback removes one leaf from the old group and adds
+            # that same leaf immediately beside the anchor.
+            leaf=group["children"][0]
+            expected=_desc(root);kids=_desc_at(expected,_find_path(root,key))["children"]
+            moved=kids[index]["children"].pop(0)
+            left=anchor_index<index
+            kids.insert(anchor_index+1 if left else anchor_index,moved)
+            direction=("left" if left else "right") if parent["layout"]=="splith" else ("up" if left else "down")
+            rebuild_dispatch(f"[con_id={leaf['cid']}] move {direction}","promote-adjacent-leaf",expected,ordered=True)
+
     def reconstruct(goal):
         # At each level all children begin as individual leaves; bring each
         # desired subgroup into adjacent order, split its first leaf and
@@ -433,6 +479,7 @@ def restore_split_tree(checkpoint_id,document,saved,workspace,*,read_runner=subp
 
     try:
         if rebuilding:
+            flatten(root["key"])
             reconstruct(target)
             if _shape(root)!=_shape(target):raise GeometryRefused("REBUILT TOPOLOGY NOT VERIFIED")
             wanted_ids=_ids(root);rebuilding=False

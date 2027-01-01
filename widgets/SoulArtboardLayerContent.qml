@@ -27,6 +27,8 @@ Item{
     property var pendingStroke:null
     property var queuedStrokes:[]
     property var pendingGradient:null
+    // Only the visible editor supplies this ephemeral transform preview.
+    property var fileObjectPreview:null
     clip:true
     property bool isolatedLayer:false
     // Raw sampling for edits/clipboard intentionally excludes presentation.
@@ -76,7 +78,7 @@ Item{
     Text{anchors.centerIn:parent;z:3;visible:root.styleFailure!=="";text:root.styleFailure;color:"#f2be4e";font.pixelSize:10}
     readonly property bool sampleReady:styleFailure===""&&(blending?blendLoader.item?.ready===true:rawReady)
     readonly property var blendSources:{const revision=layerStructureRevision;const list=[];for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i) ,l=renderLayers[i];if(item&&item.layerId===l?.id&&l.visible&&l.opacity>0&&(!isolatedLayer&&Adjustment.isLayer(l)||l.content.length>0||pendingStroke?.layerId===l.id||pendingGradient?.layerId===l.id))list.push({item:item,maskItem:!isolatedLayer?item.maskSource:null,layer:isolatedLayer?Object.assign({},l,{folderId:""}):l});}return Folders.build(compositionBoard,list)??[];}
-    readonly property string blendSignature:blending?JSON.stringify([width,height,zoom,offsetX,offsetY,board?.assetSources,compositionBoard?.layerFolders,renderLayers.map(l=>[l.id,l.visible,l.opacity,l.fill??100,l.blendMode??"normal",l.folderId,l.clipBaseId,l.mask,l.layerStyle,l.adjustment,l.storageType,l.coverageTint,l.halftoneRecipe,l.content]),pendingStroke,pendingGradient]):""
+    readonly property string blendSignature:blending?JSON.stringify([width,height,zoom,offsetX,offsetY,board?.assetSources,compositionBoard?.layerFolders,renderLayers.map(l=>[l.id,l.visible,l.opacity,l.fill??100,l.blendMode??"normal",l.folderId,l.clipBaseId,l.mask,l.layerStyle,l.adjustment,l.storageType,l.coverageTint,l.halftoneRecipe,l.content]),pendingStroke,pendingGradient,fileObjectPreview]):""
     Loader{id:blendLoader;anchors.fill:parent;active:root.blending;z:2;sourceComponent:SoulLayerBlendCompositor{sources:root.blendSources;sourcesReady:root.rawReady;signature:root.blendSignature;objectPrefix:root.objectPrefix;sourceZoom:root.zoom;sourceOffsetX:root.offsetX;sourceOffsetY:root.offsetY;sourceScope:root.boardScopeRevision}}
     Repeater{
         id:layerRepeater
@@ -98,12 +100,13 @@ Item{
             property var imageMarks:[]
             property string imageSignature:""
             function syncImages(){
-                let marks=[];for(const mark of modelData.content){if(mark.kind==="rgba-tiled")marks=marks.concat(mark.tiles);else if(mark.kind==="image")marks=marks.concat(mark.cmyk?.version===3?mark.cmyk.tileProofs:[mark.object?Object.assign({},mark,{sourceWidth:mark.width,sourceHeight:mark.height,x:mark.object.x,y:mark.object.y,width:mark.object.width,height:mark.object.height}):mark]);}
+                let marks=[];for(const mark of modelData.content){if(mark.kind==="rgba-tiled")marks=marks.concat(mark.tiles);else if(mark.kind==="image")marks=marks.concat(mark.cmyk?.version===3?mark.cmyk.tileProofs:[mark.object?{kind:mark.kind,sha256:mark.sha256,width:mark.width,height:mark.height}:mark]);}
                 const signature=JSON.stringify(marks);
                 if(signature!==imageSignature){imageSignature=signature;imageMarks=marks;}
             }
             Component.onCompleted:syncImages()
             onModelDataChanged:syncImages()
+            readonly property var fileGeometry:modelData.storageType==="file-object"?(root.fileObjectPreview?.layerId===layerId&&root.fileObjectPreview.sha256===modelData.content[0]?.sha256?root.fileObjectPreview.geometry:modelData.content[0]?.object):null
             readonly property bool rasterPixels:Coverage.active(modelData.storageType)||modelData.storageType==="raster"||modelData.content.length>0&&modelData.content.every(m=>["raster-patch","raster-cut","raster-keep"].includes(m.kind))
             // The actual Raster backing store is sampled in canonical integer
             // board pixels, not repainted as a zoom-dependent vector at release.
@@ -135,7 +138,7 @@ Item{
                     x:(modelData.x??0)*root.zoom-root.offsetX;y:(modelData.y??0)*root.zoom-root.offsetY
                     width:modelData.width*root.zoom;height:modelData.height*root.zoom
                     // Full source at 1:1; bounded mip-like source size below that.
-                    readonly property real decodeScale:Math.min(1,root.sourceLimit/Math.max(modelData.sourceWidth??modelData.width,modelData.sourceHeight??modelData.height),Math.pow(2,Math.ceil(Math.log2(Math.max(root.zoom,1/128)))))
+                    readonly property real decodeScale:Math.min(1,root.sourceLimit/Math.max(modelData.sourceWidth??modelData.width,modelData.sourceHeight??modelData.height),Math.pow(2,Math.ceil(Math.log2(Math.max(root.zoom,root.zoom*(layerHost.modelData.storageType==="file-object"&&layerHost.modelData.content[0]?.object?Math.max(layerHost.modelData.content[0].object.width/modelData.width,layerHost.modelData.content[0].object.height/modelData.height):1),1/128)))))
                     sourceSize.width:Math.max(1,Math.ceil((modelData.sourceWidth??modelData.width)*decodeScale));sourceSize.height:Math.max(1,Math.ceil((modelData.sourceHeight??modelData.height)*decodeScale))
                     fillMode:Image.Stretch;visible:false
                     onStatusChanged:{strokePaint.item?.invalidatePaint();if(status===Image.Ready)imageSettled.restart();}
@@ -184,7 +187,7 @@ Item{
                     layerStyle:strokePaint.geometryRefused?null:strokePaint.resolvedStyle
                     layerFill:root.renderLayerFill?(layerHost.modelData.fill??100):100
                     styleBoardWidth:root.board?.width??root.board?.size??0;styleBoardHeight:root.board?.height??root.board?.size??0
-                    scale:strokePaint.paintScale;panX:(layerHost.rasterView?.x??root.offsetX)-strokePaint.margin;panY:(layerHost.rasterView?.y??root.offsetY)-strokePaint.margin;smooth:layerHost.modelData.storageType==="halftone"||!layerHost.rasterView;imagesReady:layerHost.imagesReady;imageRepeater:images
+                    scale:strokePaint.paintScale;panX:(layerHost.rasterView?.x??root.offsetX)-strokePaint.margin;panY:(layerHost.rasterView?.y??root.offsetY)-strokePaint.margin;smooth:layerHost.modelData.storageType==="halftone"||!layerHost.rasterView;imagesReady:layerHost.imagesReady;imageRepeater:images;fileObjectGeometry:layerHost.fileGeometry
                 }
             }
             }

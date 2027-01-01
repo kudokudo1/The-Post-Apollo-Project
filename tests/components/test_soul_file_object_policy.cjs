@@ -12,3 +12,13 @@ assert.equal(G.validBoard([{...layer,storageType:"raster"}]),false);
 assert.equal(G.validBoard([{...layer,content:[next,next]}]),false);
 assert.equal(G.validBoard([{...layer,linkGroupId:"link-1"}]),false);
 console.log("SOUL_FILE_OBJECT_POLICY_PASS managed immutable digest, revision, bounded geometry, strict type");
+
+const rotated=G.affine(image.object,"rotate",90);
+assert.deepEqual(flat(rotated),{version:2,revision:1,x:24,y:20,width:16,height:8,angle:90,flipX:false,flipY:false});
+const flipped=G.affine(rotated,"flip-x");
+assert(flipped.flipX&&flipped.angle===90);assert(G.validObject(flipped));assert(!G.validObject({...flipped,angle:180}));assert(!G.validObject({...flipped,flipY:1}));
+assert.equal(G.affine(rotated,"rotate",450).angle,90);
+const moved=G.drag({...image,object:flipped},"move",4,2,64,48);assert(moved.x===28&&moved.y===22&&moved.angle===90&&moved.flipX);
+const resized=G.drag({...image,object:rotated},"size",0,4,64,48);assert(resized.width===20&&resized.height===8&&resized.angle===90);
+const refreshed=G.replaceSource({...source,sha256:"c".repeat(64)},{...image,object:flipped});assert.deepEqual(flat(refreshed.object),{...flat(flipped),revision:2});
+console.log("SOUL_FILE_OBJECT_AFFINE_POLICY_PASS source immutable, rotation/flip, rotated local resize, exact replacement and validation");

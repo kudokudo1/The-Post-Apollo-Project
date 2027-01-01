@@ -709,8 +709,10 @@ def image_record(value):
     h=integer(value["height"],1,8192)
     need(w*h<=MAX_IMAGE_PIXELS,"IMAGE_PIXEL_LIMIT")
     if "object" in value:
-        o=value["object"];exact(o,("version","revision","x","y","width","height"))
-        need(type(o["version"]) is int and o["version"]==1,"INVALID_FILE_OBJECT")
+        o=value["object"];need(isinstance(o,dict) and type(o.get("version")) is int and o["version"] in (1,2),"INVALID_FILE_OBJECT")
+        exact(o,("version","revision","x","y","width","height")+(("angle","flipX","flipY") if o["version"]==2 else ()))
+        if o["version"]==2:
+            integer(o["angle"],-180,179);need(type(o["flipX"]) is bool and type(o["flipY"]) is bool,"INVALID_FILE_OBJECT")
         integer(o["revision"],1,1000000000);integer(o["x"],0,MAX_WORLD);integer(o["y"],0,MAX_WORLD)
         integer(o["width"],1,MAX_WORLD);integer(o["height"],1,MAX_WORLD)
         need(o["x"]+o["width"]<=MAX_WORLD and o["y"]+o["height"]<=MAX_WORLD,"INVALID_FILE_OBJECT")

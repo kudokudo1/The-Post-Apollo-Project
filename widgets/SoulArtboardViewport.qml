@@ -1037,6 +1037,7 @@ Flickable{
             Item{
                 id:boardHost
                 property var perspectivePreview:null
+                property var fileObjectPreview:null
                 readonly property string perspectiveLayerIds:JSON.stringify(board?.layers?.filter(l=>view.doc.isPerspectiveLayer(l)).map(l=>l.id)??[])
                 readonly property string rulerFrameIds:JSON.stringify(board?.layers?.filter(l=>view.doc.isRulerFrame(l)).map(l=>l.id)??[])
                 readonly property string fileObjectIds:JSON.stringify(board?.layers?.filter(l=>view.doc.isFileObject(l)).map(l=>l.id)??[])
@@ -1102,7 +1103,7 @@ Flickable{
                         SoulArtboardLayerContent{
                             objectName:"soulSceneArtworkComposite_"+boardHost.modelData
                             visible:!boardHost.selected||!view.sceneEditActive||view.sceneArtworkVisible
-                            anchors.fill:parent;board:boardHost.board;layers:view.doc.transformLayers(boardHost.board);pendingStroke:view.doc.pendingStroke;queuedStrokes:view.doc.tabletStrokePreviews;pendingGradient:view.doc.pendingGradient
+                            anchors.fill:parent;board:boardHost.board;layers:view.doc.transformLayers(boardHost.board);pendingStroke:view.doc.pendingStroke;queuedStrokes:view.doc.tabletStrokePreviews;pendingGradient:view.doc.pendingGradient;fileObjectPreview:boardHost.fileObjectPreview
                             zoom:view.paintZoom;offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop
                         }
                         MouseArea{
@@ -1294,7 +1295,7 @@ Flickable{
                             model:JSON.parse(boardHost.fileObjectIds)
                             SoulFileObjectOverlay{
                                 required property string modelData;anchors.fill:parent;z:8;doc:view.doc;board:boardHost.board;objectLayer:boardHost.board?.layers?.find(l=>l.id===modelData)??null;zoom:view.paintZoom
-                                offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop;operation:view.selectActive&&!view.drawingTools?.snapCalibration
+                                offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop;operation:view.selectActive&&!view.drawingTools?.snapCalibration;onGeometryPreview:value=>boardHost.fileObjectPreview=value
                             }
                         }
                         Loader{

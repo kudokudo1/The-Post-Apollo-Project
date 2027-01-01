@@ -2,7 +2,7 @@
 import os
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen");os.environ.setdefault("QT_QUICK_BACKEND","software")
-from PySide6.QtCore import QPointF,QUrl,Qt
+from PySide6.QtCore import QPoint,QPointF,QUrl,Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow
@@ -31,6 +31,53 @@ assert item("cpuplusPsi_cpu_some").property("value")==12.5
 assert item("cpuplusPsi_cpu_full").property("value")==None and item("cpuplusPsi_cpu_full").property("explanation")=="N/A // HOST"
 assert item("cpuplusPsi_memory_full").property("value")==.5
 assert item("cpuplusPsi_io_full").property("value")==None
+# Real status geometry remains unchanged across retained-sample freshness
+# transitions at both ordinary and compact widths. No new owner demand.
+def verify_pressure_layout():
+    status=item("cpuplusPsiStatus");row=item("cpuplusPsi_cpu_some")
+    bar=item("cpuplusPsi_cpu_someBar");fill=item("cpuplusPsi_cpu_someFill")
+    def geometry():
+        return (status.height(),row.mapToItem(pane,QPointF(0,0)).y(),
+                bar.mapToItem(pane,QPointF(0,0)).y(),bar.width(),bar.height())
+    before=w.property("acquisitions");initial=geometry()
+    assert status.property("stateText")=="LAST COMPLETE"
+    assert "210 ms" in status.property("intervalText")
+    w.setProperty("sampleLoading",True);QTest.qWait(80)
+    assert status.property("stateText")=="UPDATING, LAST COMPLETE"
+    assert item("cpuplusPsiFreshnessText").property("text")=="UPDATING, LAST COMPLETE"
+    assert "UPDATING, LAST COMPLETE // INTERVAL // 210 ms" in status.property("fullReadout")
+    assert geometry()==initial
+    w.setProperty("sampleLoading",False);QTest.qWait(80)
+    assert status.property("stateText")=="LAST COMPLETE" and geometry()==initial
+    assert w.property("acquisitions")==before
+    assert status.height()==28 and bar.height()==24
+    assert fill.x()==3 and fill.y()==3 and fill.height()==18
+    assert abs(fill.width()-(bar.width()-6)*.125)<.01
+    unknown=item("cpuplusPsi_cpu_fullFill")
+    assert unknown.width()==0
+    # Actual offscreen render: cyan one-pixel rim, independent black inset,
+    # stronger measured yellow fill, and subdued known track.
+    QTest.mouseMove(w,QPoint(0,0));QTest.qWait(30)
+    image=w.grabWindow();assert not image.isNull()
+    def pixel(x,y):
+        p=bar.mapToItem(w.contentItem(),QPointF(x,y))
+        ratio=image.devicePixelRatio()
+        return image.pixelColor(int(p.x()*ratio),int(p.y()*ratio))
+    rim=pixel(.5,12);gap=pixel(1.5,12)
+    filled=pixel(4.5,12);track=pixel(bar.width()*.65,12)
+    assert rim.green()>gap.green() and rim.blue()>gap.blue(), (rim.name(),gap.name())
+    assert gap==bar.parentItem().property("color"),(gap.name(),bar.parentItem().property("color").name())
+    assert filled.red()>track.red()>gap.red(), (filled.name(),track.name(),gap.name())
+verify_pressure_layout()
+# A changed observed fraction updates the numeric value immediately and
+# follows the existing presentation-only gauge motion without a new poll.
+memory=item("cpuplusPsi_memory_some")
+meter=item("cpuplusPsi_memory_someBar");memory_fill=item("cpuplusPsi_memory_someFill")
+before=w.property("acquisitions");w.setProperty("memorySome",60.)
+QTest.qWait(40);assert memory.property("value")==60
+QTest.qWait(300)
+assert abs(memory_fill.width()-(meter.width()-6)*.6)<.01
+assert w.property("acquisitions")==before
 # Central visible row is the actual selected PID/birth source, not a
 # second candidate inventory or a synthetic selection action.
 view=item("actualCpuMonitor")
@@ -53,6 +100,7 @@ pos=clear.mapToItem(vp,QPointF(0,0));vp.setProperty("contentY",max(0,pos.y()-100
 click(clear);assert w.property("target")==None and w.property("acquisitions")==3
 w.setProperty("cpuContributorOpen",False);w.resize(200,280);QTest.qWait(100);assert vp.property("contentHeight")>vp.height()
 assert item("neonScrollPaneTrack",scroll).isVisible()
+vp.setProperty("contentY",0);QTest.qWait(100);verify_pressure_layout()
 w.setProperty("open",False);QTest.qWait(120)
 assert w.property("releases")==1;before=w.property("acquisitions");QTest.qWait(300);assert w.property("acquisitions")==before
-print("CPUPLUS_CPU_DETAIL_NATIVE_PASS host PSI, actual thread rows, pointer Clear, compact rail and no hidden acquisition")
+print("CPUPLUS_CPU_DETAIL_NATIVE_PASS host PSI, stable compact/wide freshness, canonical inset meter pixels, observed motion, actual thread rows, pointer Clear, compact rail and no hidden acquisition")

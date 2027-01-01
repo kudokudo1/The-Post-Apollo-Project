@@ -10,6 +10,12 @@ Window {
     property bool cpuContributorOpen:true
     property int selectedCalls:0
     property var target:null
+    property alias sampleLoading:fixture.loading
+    property real memorySome:1.5
+    onMemorySomeChanged: if(fixture?.cpuDetailSample) {
+        const current=fixture.cpuDetailSample;
+        fixture.cpuDetailSample=Object.assign({},current,{pressurePercent:Object.assign({},current.pressurePercent,{memory:Object.assign({},current.pressurePercent.memory,{some:memorySome})})});
+    }
     QtObject {
         id:fixture
         property var cpuDetailRequest:null
@@ -20,7 +26,7 @@ Window {
             if(cpuDetailRequest?.token===token&&cpuDetailRequest.pid===pid&&cpuDetailRequest.birth===birth)return true;
             root.acquisitions++;cpuDetailSampleAt=Date.now();
             cpuDetailRequest={token:token,pid:pid,birth:birth};
-            cpuDetailSample={scope:"host",intervalMs:210,pressurePercent:{cpu:{some:12.5,full:0},memory:{some:1.5,full:0.5},io:{some:3,full:null}},
+            cpuDetailSample={scope:"host",intervalMs:210,pressurePercent:{cpu:{some:12.5,full:0},memory:{some:root.memorySome,full:0.5},io:{some:3,full:null}},
                 pid:pid,startTicks:birth,threadStatus:pid?"observed":"idle",threadCount:pid?2:0,sampledThreads:pid?2:0,bounded:false,
                 threads:pid?[{tid:pid+1,startTicks:birth+1,comm:"QSGRenderThread",role:"RENDER NAME",cpuPercent:61.5,intervalMs:213,status:"observed"},
                     {tid:pid,startTicks:birth,comm:"quickshell",role:"MAIN",cpuPercent:32,intervalMs:213,status:"observed"}]:[]}

@@ -2,12 +2,20 @@ import QtQuick
 import "../components"
 import "SoulInstrumentIdentity.js" as Identity
 
-Item{
+FocusScope{
     id:panel
     objectName:"soulHelpPanel"
     signal closeRequested()
     property var shortcutDraft:null
     property string page:"guide"
+    // A newly opened Help surface owns ordinary keyboard dismissal. The
+    // shortcut capture and native text controls still consume their own keys
+    // first; only an unhandled Escape reaches this scope.
+    Keys.priority:Keys.AfterItem
+    Keys.onEscapePressed:event=>{
+        event.accepted=true;
+        Qt.callLater(panel.closeRequested);
+    }
     SoulMenuFrame{id:chrome;anchors.fill:parent;title:Identity.title+" // HELP";backObjectName:"soulHelpBack";headingObjectName:"soulHelpHeading";onBackRequested:panel.closeRequested()}
     Column{
         id:header;parent:chrome.bodyHost

@@ -1,0 +1,117 @@
+name: Full Quickshell cold startup attribution (offline disposable)
+on:
+  pull_request:
+    paths:
+      - 'tests/startup_full/**'
+      - '.github/workflows/full-shell-cold-start-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: full-shell-cold-start-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Evidence parser qualification (no desktop)
+        run: python3 -B tests/startup_full/test_full_shell_evidence.py
+      - name: Acquire exact reviewed source variants, read-only at runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline=42f0550bc530d2b262b9e25c850e695302635672
+          glow=3267e1d732173bc338946c2cc9100545e0207c55
+          git fetch --depth=1 origin "$baseline" "$glow"
+          git cat-file -e "$baseline^{commit}"; git cat-file -e "$glow^{commit}"
+          mkdir -p "$RUNNER_TEMP/pa-full-startup/base" "$RUNNER_TEMP/pa-full-startup/glow" "$RUNNER_TEMP/pa-full-startup/results"
+          git archive "$baseline" | tar -x -C "$RUNNER_TEMP/pa-full-startup/base"
+          cp -a "$RUNNER_TEMP/pa-full-startup/base/." "$RUNNER_TEMP/pa-full-startup/glow/"
+          # Exactly the reviewed shared-glow correction, no user settings or broad branch drift.
+          for file in components/ActionButton.qml components/DockButton.qml components/ButtonGlowSourceGeometry.js; do
+            git show "$glow:$file" > "$RUNNER_TEMP/pa-full-startup/glow/$file"
+          done
+          printf '%s\n' "$baseline" "$glow" > "$RUNNER_TEMP/pa-full-startup/results/source-shas.txt"
+          echo 'Exact instrumented baseline and shared-glow candidate staged.'
+      - name: Build dependency image (runtime networking will be disabled)
+        run: docker build --pull -t post-apollo-full-startup:fixture tests/startup_full
+      - name: Native full-root cold benchmark, paired RHI runs
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/pa-full-startup"
+          trial() {
+            label="$1"; source="$2"; variant="$3"; shift 3
+            # Docker supplies a fresh PID/mount namespace, no external network,
+            # no host credential home/DBus/Sway/DRM, unprivileged runtime.
+            set +e
+            timeout 230s docker run --rm --init --network none --ipc private \
+              --read-only --cap-drop ALL --security-opt no-new-privileges \
+              --memory 6g --cpus 2 --pids-limit 768 --shm-size 1g \
+              --tmpfs /tmp:rw,nosuid,nodev,size=1073741824,mode=1777 \
+              --env PA_FULL_STARTUP_DISPOSABLE=offline-docker-ci \
+              --mount "type=bind,src=$source,dst=/scene,readonly" \
+              --mount "type=bind,src=$PWD/tests/startup_full,dst=/harness,readonly" \
+              post-apollo-full-startup:fixture dbus-run-session -- python3 -B /harness/run_full_shell.py \
+              --variant "$variant" "$@" 2>&1 | tee "$work/results/$label.log"
+            status=${PIPESTATUS[0]}
+            set -e
+            grep '^FULL_STARTUP_RESULT ' "$work/results/$label.log" > "$work/results/$label.jsonl" || true
+            rm "$work/results/$label.log"
+            return "$status"
+          }
+          # First actual full root is a strict gate: no comparison if it cannot
+          # map both rails. Once only, probe software to distinguish renderer
+          # from environment failure; never substitute it in RHI statistics.
+          if ! trial baseline-1 "$work/base" baseline --backend rhi; then
+            trial baseline-software-diagnostic "$work/base" baseline --backend software || true
+            echo 'Actual full-root RHI baseline not qualified; no comparative result.'; exit 1
+          fi
+          trial glow-fix-1 "$work/glow" glow-fix --backend rhi
+          trial glow-fix-2 "$work/glow" glow-fix --backend rhi
+          trial baseline-2 "$work/base" baseline --backend rhi
+          trial baseline-3 "$work/base" baseline --backend rhi
+          trial glow-fix-3 "$work/glow" glow-fix --backend rhi
+          # Dedicated scene timing pass, not included in paired medians.
+          trial glow-fix-scene "$work/glow" glow-fix --backend rhi --scene-timing
+          # Separate cold click trial. Test-only source hooks never enter either
+          # no-click variant. All actual action/host/local data owners retained.
+          cp -a "$work/glow" "$work/git-click-fixture"
+          python3 -B tests/startup_full/prepare_git_click_trial.py --copy "$work/git-click-fixture"
+          trial glow-fix-git-click "$work/git-click-fixture" glow-fix --backend rhi --click
+      - name: Summarize only qualified paired runs
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          from statistics import median
+          root=Path(os.environ['RUNNER_TEMP'])/'pa-full-startup'/'results'
+          root.mkdir(parents=True,exist_ok=True)
+          results={}
+          for p in sorted(root.glob('*.jsonl')):
+              for line in p.read_text().splitlines():
+                  if line.startswith('FULL_STARTUP_RESULT '):
+                      results[p.stem]=json.loads(line.split(' ',1)[1])
+          summary={"trials":results,"pairedRhiMedians":None}
+          baseline=[results.get(f'baseline-{i}') for i in (1,2,3)]
+          candidate=[results.get(f'glow-fix-{i}') for i in (1,2,3)]
+          if all(r and r.get('ready') and r.get('backend')=='rhi' for r in baseline+candidate):
+              def stats(rows):
+                  keys=('elapsedMs','eventLoopToRailsMs','nonBindableWarnings')
+                  return {key:median(row[key] for row in rows) for key in keys}
+              summary['pairedRhiMedians']={'baseline':stats(baseline),'glowFix':stats(candidate)}
+          (root/'summary.json').write_text(json.dumps(summary,indent=2)+'\n')
+          print(json.dumps(summary,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-shell-startup-evidence
+          path: ${{ runner.temp }}/pa-full-startup/results
+          if-no-files-found: warn

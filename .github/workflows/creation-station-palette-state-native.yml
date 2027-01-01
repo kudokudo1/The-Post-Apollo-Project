@@ -1,0 +1,33 @@
+name: Creation Station Palette action and selection faces
+on:
+  pull_request:
+    paths:
+      - 'widgets/CreationStationPalettePane.qml'
+      - 'widgets/CreationStationSwatchButton.qml'
+      - 'widgets/CreationStationSwatchStyle.js'
+      - 'components/ResizeButton.qml'
+      - 'components/ActionButton.qml'
+      - 'tests/components/creation_station_palette_state_harness.qml'
+      - 'tests/components/test_creation_station_palette_state_qt.py'
+      - '.github/workflows/creation-station-palette-state-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      matrix:
+        renderer: [software, rhi]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0 libxcb-cursor0 xvfb xauth libgl1-mesa-dri
+      - run: python -m pip install PySide6==6.10.1
+      - if: matrix.renderer == 'software'
+        run: QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python -B tests/components/test_creation_station_palette_state_qt.py
+      - if: matrix.renderer == 'rhi'
+        run: QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python -B tests/components/test_creation_station_palette_state_qt.py

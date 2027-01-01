@@ -158,6 +158,7 @@ Item {
                         height:swatches.height
                         CreationStationSwatchButton {
                             swatchInk:draft.colorFor(modelData)
+                            paletteSelection:true
                             objectName:"creationStationSwatch_"+modelData
                             width:parent.width;height:Math.min(19,parent.height)
                             label:"";showLabel:false
@@ -446,6 +447,10 @@ Item {
                         onTriggered:draft.resetSelectedSwatch()
                     }
                     ResizeButton {
+                        // Compact Palette arrows use the existing opaque
+                        // outline-safe face, never a filled sampled shadow.
+                        washSafePerimeter:true;wideGlowEnabled:false
+                        contentGlowBehindInk:true;contentGlowRadius:3
                         objectName:"creationStationUndoSwatch"
                         width:24;height:parent.height
                         direction:"left";decreaseAccentColor:Colors.red
@@ -457,6 +462,8 @@ Item {
                         onTriggered:draft.undoEdit()
                     }
                     ResizeButton {
+                        washSafePerimeter:true;wideGlowEnabled:false
+                        contentGlowBehindInk:true;contentGlowRadius:3
                         objectName:"creationStationRedoSwatch"
                         width:24;height:parent.height
                         direction:"right";increaseAccentColor:Colors.green
@@ -521,6 +528,8 @@ Item {
                         Repeater {
                             model:["undo","redo"]
                             ResizeButton {
+                                washSafePerimeter:true;wideGlowEnabled:false
+                                contentGlowBehindInk:true;contentGlowRadius:3
                                 required property string modelData
                                 objectName:"creationStationChannel_"+channelRow.index+"_"+modelData
                                 x:modelData==="undo"?69:channelRow.width-51

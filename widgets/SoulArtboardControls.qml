@@ -18,6 +18,7 @@ Item{
     property bool newDialogOpen:false
     property bool exportDialogOpen:false
     property bool importDialogOpen:false
+    property string scopedExportMode:""
     property bool exportToApplication:false
     property bool timelapseVideoDialogOpen:false
     // Bind the intent to the exact current session board and any old
@@ -69,10 +70,13 @@ Item{
         height:Math.max(0,parent.height-y)
         visible:!panel.compactDocumentMenu||panel.commandsVisible
         canClose:!!panel.doc.selectedBoard
+        canExportPages:panel.doc.openBoardIds.length>=2
         canExportAnimation:panel.doc.timelapseFrameCount()>=2&&!panel.doc.timelapsePending()&&!panel.archive.timelapseVideo.busy
         onTimelapseRequested:panel.timelapseVideoDialogOpen=true
         busy:panel.archive.busy||panel.archive.exporter.busy
         onSaveRequested:{if(panel.archive.exporter.fileTarget()){panel.archive.exporter.saveKnown(panel.canvas);if(panel.compactDocumentMenu)panel.commandsVisible=false}else{panel.exportToApplication=false;panel.exportDialogOpen=true}}
+        onExportLayerRequested:panel.scopedExportMode="layer"
+        onExportPagesRequested:panel.scopedExportMode="pages"
         onExportRequested:{panel.exportToApplication=true;panel.exportDialogOpen=true}
         onSaveAsRequested:{panel.exportToApplication=false;panel.exportDialogOpen=true}
         onImportRequested:panel.importDialogOpen=true
@@ -241,6 +245,7 @@ Item{
         sourceComponent:SoulCanvasNewDialog{doc:panel.doc;canvas:panel.canvas;archive:panel.archive;preferences:panel.newCanvasPreferences;initialName:newName.text;onCanceled:panel.newDialogOpen=false;onCreated:{panel.newDialogOpen=false;newName.text="";}}
     }
     Loader{anchors.fill:parent;z:102;active:panel.timelapseVideoDialogOpen;sourceComponent:SoulTimelapseVideoDialog{doc:panel.doc;canvas:panel.canvas;video:panel.archive.timelapseVideo;onCloseRequested:panel.timelapseVideoDialogOpen=false}}
+    Loader{anchors.fill:parent;z:104;active:!!panel.scopedExportMode;sourceComponent:SoulCanvasScopedExportDialog{doc:panel.doc;exporter:panel.archive.exporter;mode:panel.scopedExportMode;onCloseRequested:panel.scopedExportMode=""}}
     Loader{anchors.fill:parent;z:103;active:panel.importDialogOpen;sourceComponent:SoulCanvasImportDialog{doc:panel.doc;archive:panel.archive;onCloseRequested:panel.importDialogOpen=false;onShelfRequested:{panel.importDialogOpen=false;panel.importLocalImageRequested()}}}
     Loader{anchors.fill:parent;z:101;active:panel.exportDialogOpen;sourceComponent:SoulCanvasExportDialog{doc:panel.doc;canvas:panel.canvas;archive:panel.archive;exporter:panel.archive.exporter;applicationHandoff:panel.exportToApplication;onCloseRequested:panel.exportDialogOpen=false}}
     NeonScrollBar{id:bar;parent:chrome.bodyHost;flickable:scroll.visible?scroll:null;geometryHost:chrome.bodyHost;barAreaWidth:8;barHandleWidth:5;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}

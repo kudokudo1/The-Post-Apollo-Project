@@ -9,6 +9,8 @@ Item{
     signal saveRequested()
     signal saveAsRequested()
     signal exportRequested()
+    signal exportLayerRequested()
+    signal exportPagesRequested()
     signal timelapseRequested()
     signal catalogRequested()
     signal openFileRequested()
@@ -18,6 +20,7 @@ Item{
     property bool busy:false
     property bool canClose:false
     property bool canExportAnimation:false
+    property bool canExportPages:false
     readonly property var rows:[
         {id:"new",label:"New",ready:true},
         {id:"new-clipboard",label:"Create New from Clipboard",ready:!root.busy},
@@ -27,8 +30,8 @@ Item{
         {id:"close",label:"Close",ready:root.canClose},
         {id:"save",label:"Save",ready:root.canClose&&!root.busy},{id:"save-as",label:"Save As",ready:root.canClose&&!root.busy},
         {id:"save-duplicate",label:"Save Duplicate",submenu:true},{id:"revert",label:"Revert"},
-        {id:"export",label:"Export",ready:root.canClose&&!root.busy},{id:"export-layer",label:"Export Single Layer",submenu:true},
-        {id:"export-pages",label:"Export Multiple Pages",submenu:true},{id:"export-animation",label:"Export Timelapse",submenu:true,ready:root.canExportAnimation},
+        {id:"export",label:"Export",ready:root.canClose&&!root.busy},{id:"export-layer",label:"Export Single Layer",submenu:true,ready:root.canClose&&!root.busy},
+        {id:"export-pages",label:"Export Multiple Pages",submenu:true,ready:root.canExportPages&&!root.busy},{id:"export-animation",label:"Export Timelapse",submenu:true,ready:root.canExportAnimation},
         {divider:true},
         {id:"import",label:"Import",submenu:true,ready:root.canClose&&!root.busy},{id:"batch",label:"Batch Process"},{id:"share",label:"Quick Share"}
     ]
@@ -73,7 +76,7 @@ Item{
                                 Accessible.name:labelText
                                 Accessible.description:interactive?"Canvas document command":"Unavailable: document workflow not connected"
                                 activeFocusOnTab:interactive
-                                onTriggered:if(interactive){if(commandRow.row.id==="new")root.createRequested();else if(commandRow.row.id==="close")root.closePageRequested();else if(commandRow.row.id==="save")root.saveRequested();else if(commandRow.row.id==="save-as")root.saveAsRequested();else if(commandRow.row.id==="export")root.exportRequested();else if(commandRow.row.id==="export-animation")root.timelapseRequested();else if(commandRow.row.id==="open")root.openFileRequested();else if(commandRow.row.id==="recent")root.catalogRequested();else if(commandRow.row.id==="new-clipboard")root.importClipboardRequested();else if(commandRow.row.id==="new-library")root.importPhotoRequested();else if(commandRow.row.id==="import")root.importRequested();}
+                                onTriggered:if(interactive){if(commandRow.row.id==="new")root.createRequested();else if(commandRow.row.id==="close")root.closePageRequested();else if(commandRow.row.id==="save")root.saveRequested();else if(commandRow.row.id==="save-as")root.saveAsRequested();else if(commandRow.row.id==="export")root.exportRequested();else if(commandRow.row.id==="export-layer")root.exportLayerRequested();else if(commandRow.row.id==="export-pages")root.exportPagesRequested();else if(commandRow.row.id==="export-animation")root.timelapseRequested();else if(commandRow.row.id==="open")root.openFileRequested();else if(commandRow.row.id==="recent")root.catalogRequested();else if(commandRow.row.id==="new-clipboard")root.importClipboardRequested();else if(commandRow.row.id==="new-library")root.importPhotoRequested();else if(commandRow.row.id==="import")root.importRequested();}
                             }
                             SoulMenuHashText{
                                 objectName:"soulCanvasSubmenuArrow_"+commandRow.row.id

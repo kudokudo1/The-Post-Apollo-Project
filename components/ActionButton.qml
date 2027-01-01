@@ -660,21 +660,23 @@ Rectangle {
                         }
                     }
                 }
-                // The physical emitter is UNDER the cap. Clip to the
-                // inside of the fixed socket edge; the cap itself occludes
-                // the inward half of the light, even while it travels.
+                // The physical emitter remains beneath the moving cap.
+                // Four logical pixels of clearance hold a subtle reflected
+                // falloff on adjacent housing; the cap occludes the source.
                 Loader {
                     objectName: "moldedActionSeamLight"
                     anchors.fill: parent
-                    anchors.margins: 1
+                    anchors.margins: -4
                     active: actionButton.moldedSeamIllumination
                     visible: active
                     clip: true
                     sourceComponent: RecessedLightSpill {
                         objectName: "moldedSeamSpectralEmitter"
-                        capRect: Qt.rect(moldedCap.x-1,moldedCap.y-1,moldedCap.width,moldedCap.height)
+                        capRect: Qt.rect(moldedCap.x+4,moldedCap.y+4,moldedCap.width,moldedCap.height)
+                        socketRect: Qt.rect(5,5,Math.max(0,width-10),Math.max(0,height-10))
+                        housingSpill: true
                         capRadius: moldedCap.radius
-                        socketRadius: actionButton.roundedMoldedPaint ? Math.min(width,height)/2 : 0
+                        socketRadius: actionButton.roundedMoldedPaint ? Math.min(socketRect.width,socketRect.height)/2 : 0
                         spectrum: actionButton.moldedSeamPalette
                         strength: actionButton.moldedSeamStrength
                     }

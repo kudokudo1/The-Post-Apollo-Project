@@ -60,6 +60,12 @@ ActionButton {
     perimeterGlowEnabled: false
 
     property real spectralGlowStrength: 1.0
+    // PrismArtwork intentionally suppresses glass-border painting on a
+    // genuine hardware face. Reuse its exact established spectrum in the
+    // same recessed emitter as the other molded contextual keys.
+    moldedSeamPalette: selected ? "prism-open" : "prism"
+    moldedSeamStrength: spectralGlowStrength * (available
+        ? (hovered || selected || pressed ? 1.5 : 1) : .35)
     readonly property real glowPadding: Math.ceil(Math.min(width,height)*0.09)
     readonly property int rasterLimit: 256
     // Dock-like rising intensity without rerasterizing the expensive artwork

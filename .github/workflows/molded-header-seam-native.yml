@@ -7,6 +7,8 @@ on:
       - 'components/ResizeCubeButton.qml'
       - 'components/SoulButton.qml'
       - 'components/PrismBorderGlow.qml'
+      - 'components/PrismButton.qml'
+      - 'components/PrismArtwork.js'
       - 'components/RecessedLightSpill.qml'
       - 'components/qmldir'
       - 'widgets/MediaDeckW.qml'

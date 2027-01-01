@@ -15707,7 +15707,8 @@ PanelWindow {
                     readonly property bool capInset: pressed
                 }
                 // The fixed cast slot is revealed by the existing four-pixel
-                // cap travel. No projected red halo over the cap/chassis.
+                // cap travel. Soft reflection stays within this protruding
+                // socket seat, never casting onto the desktop or cap.
                 Rectangle {
                     anchors.fill: parent
                     radius: 3
@@ -15717,7 +15718,9 @@ PanelWindow {
                         objectName:"mediaDeckTopCloseRecessLight"
                         capRect:Qt.rect(topCloseCap.x,topCloseCap.y,topCloseCap.width,topCloseCap.height)
                         capRadius:topCloseCap.radius
-                        socketRadius:parent.radius
+                        socketRect:Qt.rect(1,1,Math.max(0,width-2),Math.max(0,height-2))
+                        socketRadius:Math.max(0,parent.radius-1)
+                        housingSpill:true
                         spectrum:"close"
                         strength:tab.actionPressed?1.5:tab.actionHovered?1:0
                     }

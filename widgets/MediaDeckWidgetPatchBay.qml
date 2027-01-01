@@ -8,6 +8,15 @@ import "MediaDeckCordGeometry.js" as Cord
 // A visual bay for ordinary widgets. No service, device, or audio authority.
 PanelWindow {
     id: bay
+    // An ordinary attached hardware surface must not outrank an open
+    // foreground menu on its own output. Purely presentational: no seat,
+    // route, capture or physical placement changes, and no cross-output
+    // lowering. Detached desktop hardware has a separate layer owner.
+    property var foregroundMenu: null
+    readonly property bool foregroundMenuOnOutput: !detachedHardware
+        && foregroundMenu?.menuOpen === true && !!paintScreen
+        && !!foregroundMenu.screen && (foregroundMenu.screen === paintScreen
+            || (!!paintScreen.name && foregroundMenu.screen.name === paintScreen.name))
     property bool desktopParked: false
     property var desktopPark: null
     property var desktopDrop: null
@@ -151,7 +160,8 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     focusable: false
-    WlrLayershell.layer: looseLayerState.layer === "bottom" ? WlrLayer.Bottom : WlrLayer.Overlay
+    WlrLayershell.layer: looseLayerState.layer === "bottom" ? WlrLayer.Bottom
+        : foregroundMenuOnOutput ? WlrLayer.Top : WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region {
         HeadInputRegion { head: microphone }

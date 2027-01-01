@@ -2294,6 +2294,7 @@ PanelWindow {
 
     MediaDeckWidgetPatchBay {
         id: socialAudioPatch
+        foregroundMenu: notificationsHubWindow
         widgetId: "social"
         bottomLeftOutput: true
         usbCEnabled: true
@@ -2306,6 +2307,7 @@ PanelWindow {
     }
     MediaDeckWidgetPatchBay {
         id: forestAudioPatch
+        foregroundMenu: notificationsHubWindow
         widgetId: "forest"
         usbCEnabled: true
         launcherScreen: shellRoot.screen
@@ -2318,6 +2320,7 @@ PanelWindow {
     }
     MediaDeckWidgetPatchBay {
         id: hospitalAudioPatch
+        foregroundMenu: notificationsHubWindow
         widgetId: "hospital"
         launcherScreen: shellRoot.screen
         launcherFace: shellRoot.widgetLauncherFace(hospitalButton, shellRoot, false)
@@ -2329,6 +2332,7 @@ PanelWindow {
     }
     MediaDeckWidgetPatchBay {
         id: cherryAudioPatch
+        foregroundMenu: notificationsHubWindow
         widgetId: "cherry"
         usbCEnabled: true
         launcherScreen: bottomCenterTrayWindow.screen
@@ -2340,6 +2344,7 @@ PanelWindow {
     }
     MediaDeckWidgetPatchBay {
         id: apolloAudioPatch
+        foregroundMenu: notificationsHubWindow
         widgetId: "apollo-mixer"
         launcherScreen: systemMonitorLead.dockScreen
         launcherFace: systemMonitorLead.mixerLauncherFace
@@ -2354,6 +2359,7 @@ PanelWindow {
     }
     MediaDeckWidgetPatchBay {
         id: cpuPlusAudioPatch
+        foregroundMenu: notificationsHubWindow
         widgetId: "cpu-plus"
         usbCEnabled: true
         separateSpeaker: true

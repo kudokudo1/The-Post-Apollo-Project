@@ -612,7 +612,10 @@ PanelWindow {
 
     exclusiveZone: 0
 
-    WlrLayershell.layer: WlrLayer.Overlay
+    // The closed surface remains mapped and transparent. On open, promote
+    // into Overlay without unmapping: native layer-shell reparenting appends
+    // the surface above the already-mapped ordinary hardware overlays.
+    WlrLayershell.layer: menuOpen ? WlrLayer.Overlay : WlrLayer.Top
     // Same bounded acquisition pulse as the Git/Hospital owner pilot.
     // Never hold Exclusive merely because this history window stays mapped.
     WlrLayershell.keyboardFocus:

@@ -31,10 +31,13 @@ Item{
     }
     function startAt(index){return solved.starts[index]??0;}
     readonly property var backdropCutouts:{
+        // Repeater.itemAt() is not itself a notifying property.
+        const revision=paneVisualRevision;
         const result=[];
         for(let i=0;i<ids.length;i++){
-            const pane=panesRepeater.itemAt(i),hole=pane?.backdropHole;
-            if(hole)result.push({x:hole.x+pane.x,y:hole.y+pane.y,width:hole.width,height:hole.height,ellipse:hole.ellipse});
+            const pane=panesRepeater.itemAt(i);
+            for(const hole of pane?.backdropHoles??[])
+                result.push({x:hole.x+pane.x,y:hole.y+pane.y,width:hole.width,height:hole.height,ellipse:hole.ellipse});
         }
         return result;
     }
@@ -55,12 +58,13 @@ Item{
             width:stack.horizontal?stack.lengthAt(index):stack.width
             height:stack.horizontal?stack.height:stack.lengthAt(index)
             clip:true
-            readonly property var backdropHole:{
-                const loader=wheelLoader.active?wheelLoader:layerLoader.active?layerLoader:null;
-                const hole=loader?.item?.backdropHole;
-                return hole?({x:hole.x+loader.x+activeBody.x+paneContent.x,y:hole.y+loader.y+activeBody.y+paneContent.y,width:hole.width,height:hole.height,ellipse:hole.ellipse}):null;
+            readonly property var backdropHoles:{
+                const loader=wheelLoader.active?wheelLoader:layerLoader.active?layerLoader:brushPreviewLoader.active?brushPreviewLoader:null;
+                const single=loader?.item?.backdropHole;
+                const holes=loader?.item?.backdropHoles??(single?[single]:[]);
+                return holes.map(hole=>({x:hole.x+loader.x+activeBody.x+paneContent.x,y:hole.y+loader.y+activeBody.y+paneContent.y,width:hole.width,height:hole.height,ellipse:hole.ellipse}));
             }
-            CutoutBackdrop{objectName:"soulPaneBacking_"+pane.modelData;anchors.fill:parent;color:Colors.black;opacity:.72;cutouts:pane.backdropHole?[pane.backdropHole]:[]}
+            CutoutBackdrop{objectName:"soulPaneBacking_"+pane.modelData;anchors.fill:parent;color:Colors.black;opacity:.72;cutouts:pane.backdropHoles}
             readonly property alias endHandle:endGrip
             // Pane fills and cutouts remain independent; only the rail owns boundary ink.
             Item{
@@ -127,6 +131,7 @@ Item{
                     sourceComponent:SoulPaneSevenBrushSizes{draft:stack.draft}
                 }
                 Loader{
+                    id:brushPreviewLoader
                     anchors.fill:parent;anchors.margins:2
                     active:pane.activePaneId===8
                     sourceComponent:SoulPaneEightBrushPreview{draft:stack.draft;viewport:stack.navigatorViewport}

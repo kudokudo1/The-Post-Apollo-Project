@@ -39,8 +39,18 @@ def frame(app="unique", cid=11, box=None, translated=0, floating=True, in_other=
     return out,ws,tree
 class Fake:
     def __init__(self,**opts):
+        inactive=opts.pop("inactive_target",False)
         self.state=frame(cid=110,box=rect(50,60,380,250) if opts.get("in_other") else rect(1200,160,380,250),**opts)
         self.commands=[];self.no_effect=False;self.tag="a"*64;self.change_session=False
+        self.inactive_target=inactive
+        if inactive:
+            ws=self.state[2]["nodes"][1]["nodes"][0]
+            # Same output, currently visible workspace 3; saved workspace 2
+            # is inactive. Absolute positioning picks workspace 3 on Sway.
+            active=dict(type="workspace",name="3",layout="splith",rect=ws["rect"],nodes=[],floating_nodes=[])
+            self.state[2]["nodes"][1]["nodes"].append(active)
+            self.state[1].append(dict(name="3",output="HDMI-A-1"))
+
     def window(self):
         for output in self.state[2]["nodes"]:
             for ws in output["nodes"]:
@@ -60,9 +70,11 @@ class Fake:
         if not self.no_effect:
             if command=="floating enable":
                 ws[coll].remove(win);ws["floating_nodes"].append(win);win.update(type="floating_con",floating="user_on")
-            elif command=="move --no-auto-back-and-forth container to workspace 2":
+            elif command=="move container to output HDMI-A-1":
                 ws[coll].remove(win);self.state[2]["nodes"][1]["nodes"][0][coll].append(win)
                 win["rect"]["x"]+=1000
+            elif command=="move --no-auto-back-and-forth container to workspace 2":
+                ws[coll].remove(win);self.state[2]["nodes"][1]["nodes"][0][coll].append(win)
             elif found:=re.fullmatch(r"resize set (\d+) px (\d+) px",command):
                 win["rect"].update(width=int(found[1]),height=int(found[2]))
                 # Real compositor may recenter after resize; subsequent exact
@@ -70,6 +82,8 @@ class Fake:
                 win["rect"]["x"]-=12
             elif found:=re.fullmatch(r"move absolute position (-?\d+) px (-?\d+) px",command):
                 win["rect"].update(x=int(found[1]),y=int(found[2]))
+                if self.inactive_target and ws["name"]=="2":
+                    ws[coll].remove(win);self.state[2]["nodes"][1]["nodes"][1][coll].append(win)
             else:raise AssertionError(command)
         if self.change_session:self.tag="b"*64
         return SimpleNamespace(stdout=b'[{"success":true}]',returncode=0)
@@ -99,7 +113,11 @@ with tempfile.TemporaryDirectory() as d:
     assert call(fake,cid,old,geo)["status"]=="already" and len(fake.commands)==2
     f=Fake(in_other=True)
     result=call(f,cid,old,geo);assert result["status"]=="verified",result
-    assert f.commands==["move --no-auto-back-and-forth container to workspace 2","resize set 500 px 360 px","move absolute position 1100 px 80 px"]
+    assert f.commands==["move container to output HDMI-A-1","resize set 500 px 360 px","move absolute position 1100 px 80 px"]
+    f=Fake(inactive_target=True)
+    assert call(f,cid,old,geo)["status"]=="verified",f.commands
+    assert f.commands==["resize set 500 px 360 px","move absolute position 1100 px 80 px","move --no-auto-back-and-forth container to workspace 2"]
+    assert f.window()[0]["name"]=="2" and f.window()[2]["rect"]==rect(1100,80,500,360)
     # Cold unique app initially tiled: existing tiled state refuses, newly
     # launched exact app may switch to saved floating with one operation.
     f=Fake(floating=False,in_other=True)

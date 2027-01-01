@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 from pathlib import Path
 import stat
 import subprocess
@@ -125,6 +126,8 @@ def _plan(checkpoint_id, document, saved, app, *, allow_cold_float, read_runner,
             raise GeometryRefused("ONLY NUMBERED WORKSPACE MOVES SUPPORTED")
         if destination not in workspace_out and live["output"]!=target["output"]:
             raise GeometryRefused("CREATE WORKSPACE ON SAVED MONITOR FIRST")
+    if live["output"]!=target["output"] and not re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}",target["output"]):
+        raise GeometryRefused("MONITOR NAME REQUIRES MANUAL REVIEW")
     box = _display_geometry(saved_out,current_out,target["rect"])
     before = {"operation":GEOMETRY_OPERATION,"checkpoint_id":checkpoint_id,
               "window_key":target["window_key"],"session_tag":session,
@@ -239,9 +242,14 @@ def restore_floating(checkpoint_id, document, saved, app, *, allow_cold_float=Fa
         if not floating:
             w=dispatch("floating enable",lambda w:w["floating"] and w["workspace"]==workspace and w["output"]==output,"float")
             floating,rect=w["floating"],w["rect"]
-        if workspace!=before["target_workspace"]:
-            w=dispatch("move --no-auto-back-and-forth container to workspace "+before["target_workspace"],
-                       lambda w:w["workspace"]==before["target_workspace"] and w["output"]==before["target_output"] and w["floating"],"workspace")
+        # Sway absolute floating placement may move the chosen window to
+        # the currently visible workspace on the destination output. Never
+        # set its final workspace BEFORE positioning; that can silently undo
+        # workspace restoration. Move to the output first (if needed), then
+        # resize/place, then one final exact workspace move.
+        if output!=before["target_output"]:
+            w=dispatch("move container to output "+before["target_output"],
+                       lambda w:w["output"]==before["target_output"] and w["floating"],"output")
             workspace,output,rect=w["workspace"],w["output"],w["rect"]
         if (rect["width"],rect["height"])!=(target["width"],target["height"]):
             w=dispatch(f"resize set {target['width']} px {target['height']} px",
@@ -250,8 +258,13 @@ def restore_floating(checkpoint_id, document, saved, app, *, allow_cold_float=Fa
             rect=w["rect"]
         if rect!=target:
             w=dispatch(f"move absolute position {target['x']} px {target['y']} px",
-                       lambda w:w["workspace"]==workspace and w["output"]==output and w["floating"] and w["rect"]==target,"position")
-            rect=w["rect"]
+                       lambda w:w["output"]==output and w["floating"] and w["rect"]==target,"position")
+            workspace,rect=w["workspace"],w["rect"]
+        if workspace!=before["target_workspace"]:
+            w=dispatch("move --no-auto-back-and-forth container to workspace "+before["target_workspace"],
+                       lambda w:w["workspace"]==before["target_workspace"] and w["output"]==before["target_output"]
+                       and w["floating"] and w["rect"]==target,"workspace")
+            workspace,output,rect=w["workspace"],w["output"],w["rect"]
         stage="final-readback"
         w=observe()
         if w["rect"]!=target or w["workspace"]!=before["target_workspace"] or w["output"]!=before["target_output"] or not w["floating"]:

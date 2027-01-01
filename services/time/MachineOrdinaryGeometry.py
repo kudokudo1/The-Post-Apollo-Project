@@ -24,6 +24,8 @@ from MachineMoveApproval import MoveApprovalGate
 from MachineMoveJournal import GEOMETRY_OPERATION, MoveJournal, suggested_path
 from MachineWindowMovePilot import _command_success
 from MachineWindowResolver import _id, NUMBERED_WORKSPACE
+from MachineSameSessionWindowIdentity import (
+    session_fingerprint,tree_tokens,load_receipt,match,bound_command,IdentityError)
 
 
 class GeometryRefused(ValueError):
@@ -48,12 +50,18 @@ def session_tag():
     return hashlib.sha256(f"{path}\0{info.st_dev}\0{info.st_ino}\0{info.st_uid}".encode()).hexdigest()
 
 
-def _snapshot(read_runner):
+def _snapshot(read_runner, *, identity_session=None):
     try:
         first = _frame(read_runner)
         keys = _window_keys(first[2], first[1], key_factory=lambda: str(uuid.uuid4()))
         one = project_geometry(*first, window_keys=keys)
-        again = project_geometry(*_frame(read_runner), window_keys=keys)
+        second=_frame(read_runner)
+        again = project_geometry(*second, window_keys=keys)
+        tokens=None
+        if identity_session is not None:
+            tokens=tree_tokens(first[2],keys,identity_session)
+            if tokens!=tree_tokens(second[2],keys,identity_session):
+                raise ObservationChanging("WINDOW LIFETIME CHANGED DURING OBSERVATION")
     except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError) as exc:
         raise ObservationChanging("COMPOSITOR OBSERVATION NOT STABLE") from exc
     if one != again:
@@ -62,7 +70,7 @@ def _snapshot(read_runner):
     rows = {cid:by_key[key] for cid,key in keys.items()}
     if any(not _id(cid) for cid in rows):
         raise GeometryRefused("INVALID LIVE CONTAINER")
-    return one, rows
+    return (one,rows,tokens) if identity_session is not None else (one,rows)
 
 
 def _only(rows, app, con_id=None):
@@ -98,16 +106,13 @@ def read_saved(checkpoint_id, document, *, reader=load_geometry):
     return geo
 
 
-def _plan(checkpoint_id, document, saved, app, *, allow_cold_float, read_runner, probe):
-    session = probe()
-    current, rows = _snapshot(read_runner)
-    if probe() != session:
-        raise GeometryRefused("SWAY SESSION CHANGED")
-    matching = [row for row in saved["windows"] if row["app_id"] == app]
-    if len(matching)!=1 or len([w for w in document["windows"] if w["app_id"]==app])!=1:
-        raise GeometryRefused("SAVED WINDOW IDENTITY NOT UNIQUE")
-    target = matching[0]
-    con_id,live = _only(rows,app)
+def _same_target(receipt, key, app):
+    matches=[r for r in receipt["rows"] if r["window_key"]==key and r["app_id"]==app]
+    if len(matches)!=1:raise GeometryRefused("SAVED WINDOW HAS NO SAME-SESSION RECEIPT")
+    return matches[0]
+
+
+def _placement_plan(checkpoint_id,saved,app,target,con_id,live,current,rows,session,*,allow_cold_float):
     if not target["floating"] or target["fullscreen_mode"] or live["fullscreen_mode"]:
         raise GeometryRefused("ONLY NONFULLSCREEN FLOATING WINDOWS HAVE EXACT RECTANGLES")
     if not live["floating"] and not allow_cold_float:
@@ -143,9 +148,55 @@ def _plan(checkpoint_id, document, saved, app, *, allow_cold_float, read_runner,
     return before,current_out,others
 
 
+def _plan(checkpoint_id, document, saved, app, *, allow_cold_float, read_runner, probe,
+          receipt=None, same_session_key=None):
+    session=probe()
+    if same_session_key is None:
+        current,rows=_snapshot(read_runner)
+        matching=[r for r in saved["windows"] if r["app_id"]==app]
+        if len(matching)!=1 or len([w for w in document["windows"] if w["app_id"]==app])!=1:
+            raise GeometryRefused("SAVED WINDOW IDENTITY NOT UNIQUE")
+        target=matching[0]
+        con_id,live=_only(rows,app)
+    else:
+        if receipt is None or receipt["session"]!=session or allow_cold_float:
+            raise GeometryRefused("SAVED COMPOSITOR SESSION NO LONGER PRESENT")
+        current,rows,tokens=_snapshot(read_runner,identity_session=session)
+        target=next((w for w in saved["windows"] if w["window_key"]==same_session_key and w["app_id"]==app),None)
+        if target is None:raise GeometryRefused("SAVED WINDOW KEY UNAVAILABLE")
+        con_id,live=match(_same_target(receipt,same_session_key,app),rows,tokens)
+    if probe()!=session:raise GeometryRefused("SWAY SESSION CHANGED")
+    return _placement_plan(checkpoint_id,saved,app,target,con_id,live,current,rows,session,
+                           allow_cold_float=allow_cold_float)
+
+
+def same_session_group(checkpoint_id, document, saved, app, *, read_runner=subprocess.run,
+                       identity_probe=session_fingerprint):
+    """Preflight every duplicate member before issuing ANY command. Extra
+    same-app instances cannot substitute for missing tokens and are untouched.
+    """
+    if saved is None:raise GeometryRefused("MULTIPLE WINDOWS NEED DISTINCT IDENTITIES")
+    receipt=load_receipt(checkpoint_id,saved)
+    if receipt is None:raise GeometryRefused("MULTIPLE WINDOWS NEED SAME-SESSION RECEIPTS; SAVE AGAIN")
+    session=identity_probe()
+    if session!=receipt["session"]:raise GeometryRefused("SAVED COMPOSITOR SESSION NO LONGER PRESENT")
+    targets=[w for w in saved["windows"] if w["app_id"]==app]
+    if not 2<=len(targets)<=40 or len(targets)!=sum(w["app_id"]==app for w in document["windows"]):
+        raise GeometryRefused("DUPLICATE WINDOW GROUP UNAVAILABLE")
+    current,rows,tokens=_snapshot(read_runner,identity_session=session)
+    if identity_probe()!=session:raise GeometryRefused("SWAY SESSION CHANGED")
+    for target in targets:
+        entry=_same_target(receipt,target["window_key"],app)
+        cid,live=match(entry,rows,tokens)
+        _placement_plan(checkpoint_id,saved,app,target,cid,live,current,rows,session,
+                        allow_cold_float=False)
+    return {"keys":[w["window_key"] for w in targets],"receipt":receipt}
+
+
 def restore_floating(checkpoint_id, document, saved, app, *, allow_cold_float=False,
                      read_runner=subprocess.run, command_runner=subprocess.run,
-                     journal=None, probe=session_tag, sleep=time.sleep):
+                     journal=None, probe=session_tag, sleep=time.sleep,
+                     same_session_key=None, identity_probe=session_fingerprint, expected_same_session_receipt=None):
     """One user-click scope. Recheck current ownership, dispatch once, verify.
 
     Geometry uses actual Sway logical outer container coordinates. The saved
@@ -155,29 +206,41 @@ def restore_floating(checkpoint_id, document, saved, app, *, allow_cold_float=Fa
     if saved is None:
         return {"status":"unavailable","reason":"NO SAVED GEOMETRY"}
     journal = journal if journal is not None else MoveJournal(suggested_path())
+    receipt=None
+    if same_session_key is not None:
+        # Exact persisted sidecar, not caller-provided token or guessed app.
+        probe=identity_probe
+        try:
+            receipt=load_receipt(checkpoint_id,saved)
+            if receipt is None or (expected_same_session_receipt is not None and receipt!=expected_same_session_receipt):raise GeometryRefused("SAME-SESSION RECEIPT UNAVAILABLE")
+            _same_target(receipt,same_session_key,app)
+        except (ValueError,KeyError,TypeError,OSError):
+            return {"status":"unavailable","reason":"SAME-SESSION WINDOW RECEIPT UNAVAILABLE"}
     def stored_unchanged():
         current = load_checkpoint(checkpoint_id)
         if (current.get("status")!="loaded" or current.get("checkpoint",{}).get("id")!=checkpoint_id
                 or current.get("document")!=document or read_saved(checkpoint_id,document)!=saved):
             raise GeometryRefused("SAVED CHECKPOINT CHANGED")
+        if same_session_key is not None and load_receipt(checkpoint_id,saved)!=receipt:
+            raise GeometryRefused("SAVED SAME-SESSION RECEIPT CHANGED")
     try:
         stored_unchanged()
         before,out,others = _plan(checkpoint_id,document,saved,app,allow_cold_float=allow_cold_float,
-                                  read_runner=read_runner,probe=probe)
+                                  read_runner=read_runner,probe=probe,receipt=receipt,same_session_key=same_session_key)
         if (before["before_floating"] and before["workspace"]==before["target_workspace"]
                 and before["source_output"]==before["target_output"] and before["before_rect"]==before["target_rect"]):
-            return {"status":"already","reason":"SAVED FLOATING RECTANGLE VERIFIED"}
+            return {"status":"already","reason":("SAME-SESSION WINDOW // " if same_session_key is not None else "")+"SAVED FLOATING RECTANGLE VERIFIED"}
         gate=MoveApprovalGate()
         review=gate.review_local_geometry(checkpoint_id,document,before)
         grant=gate.approve_local_geometry(checkpoint_id,document,before,
                     review_id=review["review_id"],confirmation_text=review["confirmation_text"])
         again=_plan(checkpoint_id,document,saved,app,allow_cold_float=allow_cold_float,
-                    read_runner=read_runner,probe=probe)
+                    read_runner=read_runner,probe=probe,receipt=receipt,same_session_key=same_session_key)
         if again!=(before,out,others):
             raise GeometryRefused("WINDOW OR MONITOR CHANGED BEFORE RESTORE")
         stored_unchanged()
         gate.consume_local_geometry(checkpoint_id,document,before,approval_token=grant["approval_token"])
-    except GeometryRefused as exc:
+    except (GeometryRefused,IdentityError) as exc:
         return {"status":"unavailable","reason":str(exc)}
     except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError):
         return {"status":"unavailable","reason":"SAVED GEOMETRY OR CURRENT WINDOW UNAVAILABLE"}
@@ -196,12 +259,18 @@ def restore_floating(checkpoint_id, document, saved, app, *, allow_cold_float=Fa
     stage="preflight"
 
     def observe():
+        if same_session_key is not None:stored_unchanged()
         if probe()!=before["session_tag"]:
             raise GeometryRefused("SWAY SESSION CHANGED")
-        current,rows=_snapshot(read_runner)
+        if same_session_key is None:
+            current,rows=_snapshot(read_runner)
+            _,w=_only(rows,app,cid)
+        else:
+            current,rows,tokens=_snapshot(read_runner,identity_session=before["session_tag"])
+            observed,w=match(_same_target(receipt,same_session_key,app),rows,tokens)
+            if observed!=cid:raise GeometryRefused("SAME-SESSION WINDOW IDENTITY CHANGED")
         if probe()!=before["session_tag"]:
             raise GeometryRefused("SWAY SESSION CHANGED")
-        _,w=_only(rows,app,cid)
         observed_others={other:(r["app_id"],r["workspace"],r["output"],r["floating"],r["fullscreen_mode"],
                           r["rect"] if r["floating"] else None) for other,r in rows.items() if other!=cid}
         outputs={o["connector"]:o for o in current["outputs"]}
@@ -222,8 +291,13 @@ def restore_floating(checkpoint_id, document, saved, app, *, allow_cold_float=Fa
         if probe()!=before["session_tag"]:
             raise GeometryRefused("SWAY SESSION CHANGED")
         dispatched+=1
-        result=command_runner(["swaymsg","-r","-t","command",prefix+command],
-                              check=False,capture_output=True,timeout=3,shell=False)
+        if same_session_key is not None and command_runner is subprocess.run:
+            # Same checked socket peer carries the fixed command: cannot be
+            # dispatched to a replacement compositor in a path-reuse race.
+            result=bound_command(prefix+command,before["session_tag"])
+        else:
+            result=command_runner(["swaymsg","-r","-t","command",prefix+command],
+                                  check=False,capture_output=True,timeout=3,shell=False)
         if not _command_success(result):
             raise GeometryRefused("COMPOSITOR COMMAND NOT VERIFIED")
         # Observe only; never resend a command or approximate a rectangle.
@@ -274,9 +348,9 @@ def restore_floating(checkpoint_id, document, saved, app, *, allow_cold_float=Fa
         # retried. An interrupted reservation stays visible until manual review.
         status="uncertain_requires_manual_review" if dispatched else "refused_no_confirmed_move"
         journal.finish(op,status,None)
-        detail=str(exc) if isinstance(exc,GeometryRefused) else "COMPOSITOR OBSERVATION UNAVAILABLE"
+        detail=str(exc) if isinstance(exc,(GeometryRefused,IdentityError)) else "COMPOSITOR OBSERVATION UNAVAILABLE"
         return {"status":"uncertain" if dispatched else "unavailable",
                 "reason":("GEOMETRY UNCERTAIN; NO AUTOMATIC RETRY" if dispatched else "GEOMETRY CHANGED BEFORE DISPATCH")
                          + " // "+stage.upper()+" // "+detail}
     journal.finish(op,"verified_moved",workspace)
-    return {"status":"verified","reason":"SAVED FLOATING SIZE AND MONITOR-RELATIVE POSITION VERIFIED"}
+    return {"status":"verified","reason":("SAME-SESSION WINDOW // " if same_session_key is not None else "")+"SAVED FLOATING SIZE AND MONITOR-RELATIVE POSITION VERIFIED"}

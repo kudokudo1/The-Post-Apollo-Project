@@ -27,6 +27,8 @@ from MachineGeometryV2 import project_geometry, GeometryError
 from MachineGeometryStoreV2 import (save_pair, GeometryStoreError)
 from MachineCaptureSelectionV2 import select_geometry, SelectionError
 from MachineCheckpointStore import validate as validate_legacy, StoreError
+from MachineSameSessionWindowIdentity import (
+    session_fingerprint, optional_session, tree_tokens, make_receipt, IdentityError)
 
 MAX_TREE_DEPTH = 48
 MAX_TREE_NODES = 4096
@@ -116,13 +118,14 @@ def _legacy_from_geometry(geometry, *, label, captured_at):
     })
 
 
-def stable_geometry(*, read_runner=subprocess.run,
-                    key_factory=lambda: str(uuid.uuid4()), namespace=None):
+def _stable_observation(*, read_runner=subprocess.run,
+                        key_factory=lambda: str(uuid.uuid4()), namespace=None, identity_probe=None):
     """Return a bounded, double-observed geometry projection, without writes.
 
     A review namespace produces reproducible per-capture window UUIDs from
     ephemeral compositor IDs. This is not long-term window identification.
     """
+    session=optional_session(identity_probe)
     first = _frame(read_runner)
     keys = _window_keys(first[2], first[1], key_factory=key_factory)
     if namespace is not None:
@@ -137,10 +140,30 @@ def stable_geometry(*, read_runner=subprocess.run,
         keys = {con_id: str(uuid.uuid5(parsed, str(con_id)))
                 for con_id in keys}
     geometry = project_geometry(*first, window_keys=keys)
-    again = project_geometry(*_frame(read_runner), window_keys=keys)
+    second=_frame(read_runner)
+    again = project_geometry(*second, window_keys=keys)
     if again != geometry:
         raise CaptureError("DESKTOP CHANGED WHILE SAVING; TRY AGAIN")
-    return geometry
+    tokens={}
+    if session is not None:
+        if optional_session(identity_probe)!=session:
+            raise CaptureError("COMPOSITOR SESSION CHANGED WHILE SAVING")
+        try:
+            before=tree_tokens(first[2],keys,session)
+            after=tree_tokens(second[2],keys,session)
+        except IdentityError as exc:
+            raise CaptureError("COMPOSITOR WINDOW LIFETIME UNAVAILABLE") from exc
+        if before!=after:
+            raise CaptureError("WINDOW LIFETIME CHANGED WHILE SAVING")
+        tokens={keys[cid]:token for cid,token in before.items()}
+    return geometry,session,tokens
+
+
+def stable_geometry(*, read_runner=subprocess.run,
+                    key_factory=lambda: str(uuid.uuid4()), namespace=None):
+    # Existing read-only preview never probes/stores same-session identity.
+    return _stable_observation(read_runner=read_runner,key_factory=key_factory,
+                               namespace=namespace)[0]
 
 
 def geometry_digest(geometry):
@@ -155,7 +178,7 @@ def capture_and_save(*, label="DESKTOP CHECKPOINT", selection=None,
                      read_runner=subprocess.run,
                      store_adapter=save_pair,
                      key_factory=lambda: str(uuid.uuid4()),
-                     clock=lambda: dt.datetime.now(dt.timezone.utc)):
+                     clock=lambda: dt.datetime.now(dt.timezone.utc), identity_probe=None):
     """A single explicit save; optional scoped selection, no preview or UI dependency.
 
     No disk access is attempted if any read, validation or stability check
@@ -178,9 +201,13 @@ def capture_and_save(*, label="DESKTOP CHECKPOINT", selection=None,
             namespace = review_binding["namespace"]
         else:
             namespace = None
-        geometry = stable_geometry(
-            read_runner=read_runner, key_factory=key_factory,
-            namespace=namespace)
+        # Production explicit Save only; injected fixture readers never
+        # access the real inherited socket unless a test supplies its probe.
+        if identity_probe is None and read_runner is subprocess.run:
+            identity_probe=session_fingerprint
+        geometry,session,tokens = _stable_observation(
+            read_runner=read_runner,key_factory=key_factory,
+            namespace=namespace,identity_probe=identity_probe)
         if (review_binding is not None
                 and geometry_digest(geometry) != review_binding["digest"]):
             raise CaptureError("CUSTOM SELECTION STALE; REFRESH CUSTOMIZE")
@@ -195,6 +222,9 @@ def capture_and_save(*, label="DESKTOP CHECKPOINT", selection=None,
         captured = current.astimezone(dt.timezone.utc).isoformat()
         legacy = _legacy_from_geometry(
             geometry, label=label, captured_at=captured)
+        receipt=make_receipt(geometry,session,tokens)
+        if receipt is not None:
+            return store_adapter(legacy,geometry,same_session_receipt=receipt)
         return store_adapter(legacy, geometry)
     except SelectionError as exc:
         raise CaptureError(str(exc)) from exc
@@ -203,5 +233,5 @@ def capture_and_save(*, label="DESKTOP CHECKPOINT", selection=None,
         raise CaptureError("DESKTOP CAPTURE UNAVAILABLE // SWAY READ") from exc
     except GeometryError as exc:
         raise CaptureError("DESKTOP CAPTURE UNAVAILABLE // GEOMETRY") from exc
-    except (StoreError, GeometryStoreError) as exc:
+    except (StoreError, GeometryStoreError, IdentityError) as exc:
         raise CaptureError("DESKTOP CAPTURE UNAVAILABLE // CHECKPOINT STORE") from exc

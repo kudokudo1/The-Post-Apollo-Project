@@ -1,0 +1,43 @@
+name: TimeW same-session duplicate windows
+on:
+  pull_request:
+    paths:
+      - 'services/time/**'
+      - 'widgets/TimeW.qml'
+      - 'tests/timew/*same_session_windows*'
+      - '.github/workflows/timew-same-session-windows.yml'
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/timew/test_machine_same_session_windows.py
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: kudokudo1/Post-Apollo-SwayPx
+          ref: 690178229bce43d8b51278c13e86ded981fe4cba
+          path: swaypx
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            max-jobs = 2
+            cores = 2
+      - name: Build pinned SwayPX and run private actual SAVE and RESTORE
+        run: |
+          set -euo pipefail
+          export POST_APOLLO_CORE_ROOT="$GITHUB_WORKSPACE"
+          cd swaypx
+          compositor="$(nix build .#swayfx-unwrapped-git --no-link --print-out-paths --show-trace | tail -n 1)"
+          mesa="$(nix eval --raw --impure --expr 'let f = builtins.getFlake (toString ./.); in f.inputs.nixpkgs.legacyPackages.x86_64-linux.mesa.outPath')"
+          foot="$(nix build --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux.foot' --no-link --print-out-paths | tail -n 1)"
+          # Test-only fixture overlay of the pinned dependency's guarded private runner.
+          cp ../tests/timew/test_machine_same_session_windows_native.py tests/timew/ci_same_session_window_lifetime.py
+          STAGE_DIRECTOR_MESA_DIR="$mesa" STAGE_DIRECTOR_TEST_FOOT="$foot/bin/foot" STAGE_DIRECTOR_TEST_SWAYMSG="$compositor/bin/swaymsg" TIMEW_CI_SAME_SESSION_WINDOW_LIFETIME=1 bash tests/stage_director/ci_udmabuf_smoke.sh "$compositor/bin/sway"

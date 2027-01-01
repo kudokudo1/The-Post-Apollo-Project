@@ -279,7 +279,7 @@ def _insert_pair(conn, *, cid, now, legacy_doc, raw_v1, raw_v2, digest,
         stage_hook("after_geometry_insert")
 
 
-def save_pair(v1_document, geometry_document, *, stage_hook=None):
+def save_pair(v1_document, geometry_document, *, stage_hook=None, same_session_receipt=None):
     """Atomically commit v1 compatibility and v2 geometry, never half a save.
 
     Deliberately not connected to a CLI, TimeW or live capture path. Caller
@@ -287,6 +287,9 @@ def save_pair(v1_document, geometry_document, *, stage_hook=None):
     `stage_hook` exists only to inject failures in disposable tests.
     """
     legacy_doc, geom = validate_pair(v1_document, geometry_document)
+    if same_session_receipt is not None:
+        from MachineSameSessionWindowIdentity import validate_receipt
+        same_session_receipt=validate_receipt(same_session_receipt,geom)
     raw_v1 = json.dumps(legacy_doc, separators=(",", ":"), ensure_ascii=False)
     if len(raw_v1.encode("utf-8")) > legacy.MAX_DOC_BYTES:
         raise GeometryStoreError("LEGACY RECORD TOO LARGE")
@@ -302,12 +305,18 @@ def save_pair(v1_document, geometry_document, *, stage_hook=None):
             _insert_pair(conn, cid=cid, now=now, legacy_doc=legacy_doc,
                          raw_v1=raw_v1, raw_v2=raw_v2, digest=digest,
                          stage_hook=stage_hook)
+            if same_session_receipt is not None:
+                from MachineSameSessionWindowIdentity import insert_receipt
+                insert_receipt(conn,cid,geom,same_session_receipt,digest)
+                if stage_hook is not None:stage_hook("after_same_session_insert")
         row = conn.execute("SELECT * FROM checkpoints WHERE id=?", (cid,)).fetchone()
         if row is None:
             raise GeometryStoreError("ATOMIC CHECKPOINT NOT VERIFIED")
-        return {"status": "saved", "checkpoint": legacy._summary(row),
-                "geometry_available": True,
-                "session_identity_verified": False}
+        result={"status":"saved","checkpoint":legacy._summary(row),
+                "geometry_available":True,"session_identity_verified":False}
+        if same_session_receipt is not None:
+            result["same_session_windows"]=len(same_session_receipt["rows"])
+        return result
     finally:
         conn.close()
 

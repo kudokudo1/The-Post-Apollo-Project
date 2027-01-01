@@ -25,7 +25,7 @@ def seeded():
 def serve():
     bus=Gio.bus_get_sync(Gio.BusType.SYSTEM,None)
     bus.call_sync("org.freedesktop.DBus","/org/freedesktop/DBus","org.freedesktop.DBus","RequestName",v("(su)",(p.NM_NAME,0)),GLib.VariantType.new("(u)"),Gio.DBusCallFlags.NONE,2000,None)
-    docs={EXISTING:seeded()};versions={EXISTING:7};created=0;edits=0
+    docs={EXISTING:seeded()};versions={EXISTING:7};created=0;edits=0;sealed_secrets={}
     def call(conn,sender,path,interface,name,args,inv):
         nonlocal created,edits
         try:
@@ -45,9 +45,33 @@ def serve():
                     cert=Path(c.get_setting_vpn().get_data_item("ca"))
                     assert cert.is_file() and cert.parent.name=="post-apollo-"+top.get_uuid() and cert.stat().st_mode&0o777==0o600
                 # No secret readback.
-                data["vpn"].pop("secrets",None)
-                target=PATHS[created];docs[target]=data;versions[target]=1;created+=1
+                hidden=data["vpn"].pop("secrets",None)
+                target=PATHS[created];sealed_secrets[target]=hidden;docs[target]=data;versions[target]=1;created+=1
                 out=v("(oa{sv})",(target,{}))
+            elif name=="Update2" and path!=EXISTING:
+                assert path in docs and args.get_child_value(1).unpack()==97
+                assert args.get_child_value(2).unpack()=={"version-id":versions[path]}
+                before=docs[path];data=p.groups(args.get_child_value(0))
+                original=NM.SimpleConnection.new_from_dbus(p.encode(before))
+                next_profile=NM.SimpleConnection.new_from_dbus(p.encode(data))
+                assert editor.mode_of(original)==editor.mode_of(next_profile)=="vpn-openvpn"
+                assert original.get_setting_connection().get_uuid()==next_profile.get_setting_connection().get_uuid()
+                assert "secrets" not in data["vpn"] or not p.value(data["vpn"],"secrets")
+                old=Path(original.get_setting_vpn().get_data_item("ca"))
+                new=Path(next_profile.get_setting_vpn().get_data_item("ca"))
+                assert old.is_file() and new.is_file()
+                if old!=new:
+                    assert old.read_bytes()!=new.read_bytes()
+                    assert new.parent.name.startswith("post-apollo-"+next_profile.get_setting_connection().get_uuid()+"-replacement-"+str(versions[path])+"-")
+                    assert new.stat().st_mode&0o777==0o600
+                else:
+                    assert original.get_setting_connection().get_id()!=next_profile.get_setting_connection().get_id()
+                assert sealed_secrets[path] is not None # original stored synthetic secret remains private
+                docs[path]=data;versions[path]+=1
+                if next_profile.get_setting_connection().get_id()=="Fixture unknown replacement":
+                    inv.return_dbus_error("org.freedesktop.NetworkManager.TestUnknown","fixture lost post-dispatch reply")
+                    return
+                out=v("(a{sv})",({},))
             elif name=="Update2":
                 assert path==EXISTING and edits==0 and args.get_child_value(1).unpack()==97
                 assert args.get_child_value(2).unpack()=={"version-id":7}

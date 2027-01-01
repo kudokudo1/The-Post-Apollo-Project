@@ -241,7 +241,7 @@ Item {
                     }
                 }
             }
-            NetworkHashText{width:parent.width;visible:root.fields.length>0;text:"NO AUTOMATIC CONNECTION. EXECUTABLE WRAPPERS REFUSED. Existing credentials and material replacements remain locked.";wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.orange}
+            NetworkHashText{width:parent.width;visible:root.fields.length>0;text:"NO AUTOMATIC CONNECTION. EXECUTABLE WRAPPERS REFUSED. Existing stored secrets stay locked. Explicit OpenVPN material replacement uses a private versioned copy; previous material is retained.";wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.orange}
             NetworkSettingsModeButton{objectName:"vpnNativeReview";width:parent.width;height:28;visible:root.fields.length>0&&!root.reviewed;textOnly:true;bordered:true;labelText:"REVIEW";interactive:!root.busy&&!root.hold&&!root.choosingFile&&!worker.running;onTriggered:root.dispatch("review")}
             NetworkSettingsModeButton{objectName:"vpnNativeSave";width:parent.width;height:28;visible:root.reviewed;textOnly:true;bordered:true;labelText:"SAVE INACTIVE";interactive:!root.busy&&!root.hold;onTriggered:root.dispatch("save")}
             NetworkSettingsModeButton{width:parent.width;height:28;visible:root.reviewed;textOnly:true;bordered:true;labelText:"BACK TO FORM";interactive:!root.busy;onTriggered:root.cancelReview(false)}

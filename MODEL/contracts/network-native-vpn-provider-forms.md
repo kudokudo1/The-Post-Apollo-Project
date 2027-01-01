@@ -24,10 +24,9 @@ inferred.
 
 This is NOT native field parity yet. The native form offers the initial
 provider-shaped schema, and a clearly marked installed provider fallback
-remains until exact controls and provider compatibility are qualified. Existing
-stored secrets and material replacement are not admitted by the current owner;
-they are preserved, not loaded. A future scoped custody transaction is needed
-for replacement, not a second writer. No arbitrary script execution.
+remains until exact controls and provider compatibility are qualified. Existing stored secrets are preserved, not loaded. Explicit managed material
+replacement by the native form uses the version-bound transaction described
+below; stored-secret replacement still needs its separate scoped custody path. No arbitrary script execution.
 
 Proof: pure finite field policy and actual isolated Qt pointer/typing/masked
 field/explicit review→commit test. Hosted private Fedora tests exercise actual
@@ -43,8 +42,8 @@ explicit masked reveal, existing local file picker plus direct input, OpenVPN
 actual cipher listing (same fixed local executable and --show-ciphers as its
 provider), exact upstream spinner bounds, one compression selector and one TLS
 key mode, certificate name verification modes, VPNC interface/encryption mapping
-and SSH tunnel-device/interface values. Existing OpenVPN owned material and
-stored secrets remain locked. Existing explicitly selected local non-OpenVPN
+and SSH tunnel-device/interface values. Existing stored secrets remain locked; explicit native OpenVPN material replacement
+now uses a version-bound private generation (see below). Existing explicitly selected local non-OpenVPN
 certificate/key path replacement follows the current owner already supporting
 that configuration. No plaintext values from existing secret storage.
 
@@ -57,10 +56,10 @@ claim of hosted native PASS.
 | OpenConnect protocol / connection | category-fixed protocol, gateway, proxy, user agent, reported OS, filesystem-ID passphrase derivation, reject invalid cert, disable UDP | Runtime host checker CSD and wrapper blocked by existing executable policy; visible explanation rather than executable input. |
 | OpenConnect certificates | CA, user cert/key, protocol-dependent machine cert/key, local file picker | PKCS#11 URI/token-backed certificate selection requires separate admitted material mechanism; token mode combo is runtime filtered; provider's actual connection-time authentication forms stay with provider, not setup form. |
 | OpenConnect token | installed token mode IDs, new token secret masked/reveal, conditional editable modes | Existing token and rotation require scoped credential replacement transaction, no GetSecrets; enrollment is not simulated. |
-| OpenVPN authentication | all four actual auth modes, username, password/storage, CA/user certificate/key/passphrase, static key/direction/local/remote IP | PKCS#11 chooser and existing managed certificate replacement still blocked. |
+| OpenVPN authentication | all four actual auth modes, username, password/storage, CA/user certificate/key/passphrase, static key/direction/local/remote IP | PKCS#11 chooser remains blocked; exact existing selected local material can use the version-bound replacement described below. |
 | OpenVPN General | port, renegotiation, compression direction and algorithm incl legacy, TCP, device name/type, MTU/fragment/MSS, remote random/FQDN/hostname, TUN IPv6, ping/exit/restart, changed peer address, maximum routes | Actual provider version may refuse variant; review checks exact survival. Ping exit/restart mutually exclusive. |
 | OpenVPN Security | actual local cipher list, exact provider HMAC list, data ciphers and fallback, key size, NCP toggle, CRL file | CRL directory requires independent safe directory custody admission; currently displayed unavailable, no arbitrary directory read. |
-| OpenVPN TLS | name-verification mode with name/subject, server/client role, NS cert type, TLS auth/crypt/v2 mode with conditional key/direction, extra certs, cipher, min/max version, min-or-highest | Existing owned TLS material remains locked; dynamic provider-specific advanced controls not yet all qualified. |
+| OpenVPN TLS | name-verification mode with name/subject, server/client role, NS cert type, TLS auth/crypt/v2 mode with conditional key/direction, extra certs, cipher, min/max version, min-or-highest | Existing selected TLS material uses the version-bound replacement; dynamic provider-specific advanced controls not yet all qualified. |
 | OpenVPN proxy / further | HTTP/SOCKS type and conditional host/port/retry/user/password/storage, MTU discovery, connect timeout, push peer info | Existing credential replacement requires canonical custody transaction; no new writer. |
 | VPNC authentication | gateway/group/user, new user/group password and flags, hybrid mode and CA | Existing stored secret flags/secret replacements locked, provider live auth dialog preserved. |
 | VPNC Advanced | domain, vendor, app version, interface name, secure/single DES/no encryption choices, NAT traversal, DH/PFS, local port, disable DPD | Actual old provider weak/no-encryption modes are explicitly named, never default; installed plugin validation still required. Interface property is connection.interface-name rather than invented VPN data. |
@@ -73,3 +72,19 @@ b624945b7cde64f412cab67cc32e97dcc8aa31ad. Every submitted option is checked
 against the installed editor output; unsupported values are a visible refusal.
 
 Hosted provider and mounted tests remain required before default activation.
+
+## Existing managed OpenVPN material replacement
+
+The same exact inactive profile owner now admits explicitly selected material
+field replacements only, without loading existing stored secret values.
+Review captures only the chosen replacement bytes. Save creates a new private
+profile/version-bound material generation, preserves all previous files and
+unselected references, and uses the existing exact Update2 CAS/no-reapply
+and inactive readback. The generation receipt records previous/resulting
+profile versions. Cancellation or stale pre-dispatch refusal removes only the
+new generation; any possibly dispatched unknown result retains it, avoiding
+dangling references. Existing credential flags and passwords are unchanged.
+Changing a private key can require a separate explicit password update later;
+no connection is attempted. The external provider fallback still retains its
+previous nonsecret-only replacement policy. PKCS#11 and CRL directory remain
+separate custody boundaries.

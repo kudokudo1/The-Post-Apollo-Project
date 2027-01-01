@@ -2367,6 +2367,17 @@ QtObject{
     }
     function togglePaper(){const b=selectedBoard,m=b?.metadata;return setPaperColor(m?.paperColor?null:m?.paperColorMemory??"#ffffff");}
     function validMetadata(m){return !!m&&Number.isInteger(m.dpi)&&m.dpi>=1&&m.dpi<=2400&&["RGB","CMYK","Grayscale"].includes(m.colorExpression)&&["px","in","cm"].includes(m.unit)&&Number.isInteger(m.project)&&m.project>=1&&m.project<=6&&(m.paperColor===null||typeof m.paperColor==="string"&&/^#[0-9a-fA-F]{6}$/.test(m.paperColor))&&(m.paperColorMemory===undefined||typeof m.paperColorMemory==="string"&&/^#[0-9a-fA-F]{6}$/.test(m.paperColorMemory));}
+    function validProofProfile(q){return !!q&&Object.keys(q).sort().join(",")==="digest,intent,name,space,version"&&q.version===1&&typeof q.digest==="string"&&/^[0-9a-f]{64}$/.test(q.digest)&&typeof q.name==="string"&&q.name.length>0&&q.name.length<=96&&!/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(q.name)&&["RGB","CMYK"].includes(q.space)&&["perceptual","saturation","relative","absolute"].includes(q.intent);}
+    function setProofProfile(id,expected,profile,source){
+        const b=board(id);if(!b||selectedId!==id||printMark(b)||pendingStroke||pendingRaster||pendingPrint||pendingPrintStack||pendingGradient||transformDraft||
+            JSON.stringify(b.proofProfile??null)!==JSON.stringify(expected??null)||
+            profile!==null&&(!validProofProfile(profile)||typeof source!=="string"||!source.startsWith("file:")))return false;
+        const next=copy(boards),updated=next[id];
+        if(b.metadata?.colorExpression==="CMYK")return false;
+        if(profile===null)delete updated.proofProfile;
+        else{updated.proofProfile=copy(profile);updated.assetSources=Object.assign({},updated.assetSources??{},{[profile.digest]:source});}
+        boards=next;notice=profile===null?"SAVED PROOF REMOVED":"PROFILE SAVED ON CANVAS // ARTWORK UNCHANGED";return true;
+    }
     function label(id){const b=board(id);return b?.name??("Canvas "+(b?.defaultCanvasNumber??id.slice(7)));}
     function unusedCanvasNumber(start){
         const used=new Set(boardIds.map(id=>label(id).toLowerCase()));
@@ -2441,6 +2452,7 @@ QtObject{
         if(b.timelapse&&(b.timelapse.version!==2||b.timelapse.sessionId))body.timelapse=copy(b.timelapse);
         if(b.printComposite)body.printComposite=copy(b.printComposite);
         if(b.animation)body.animation=copy(b.animation);
+        if(b.proofProfile)body.proofProfile=copy(b.proofProfile);
         if(b.soloVisibility)body.soloVisibility=copy(b.soloVisibility);
         if(b.metadata){body.width=boardWidth(b);body.height=boardHeight(b);body.metadata=copy(b.metadata);}else body.size=b.size;
         return body;
@@ -2452,6 +2464,7 @@ QtObject{
     function openArchived(entry,assetSources={}){
         if(!entry?.ref||!entry?.document)return false;
         const b=entry.document;
+        if(b.proofProfile&&(!validProofProfile(b.proofProfile)||b.metadata?.colorExpression==="CMYK"||assetSources[b.proofProfile.digest]!==undefined&&(typeof assetSources[b.proofProfile.digest]!=="string"||!assetSources[b.proofProfile.digest].startsWith("file:"))))return false;
         if(b.classicPerspectiveTargetId!==undefined&&(typeof b.classicPerspectiveTargetId!=="string"||b.classicPerspectiveTargetId!==""&&!classicPerspectiveTargetChoices(b).some(l=>l.id===b.classicPerspectiveTargetId)))return false;
         if(!folders(b).every(f=>maskRecordValid(f.mask))||!soloValid(b)||!Cels.validBoard(b)||!RgbaTile.boardValid(b)||!PrintDoc.valid(b)||!vectorLayersValid(b.layers)||b.layers&&(!Links.validBoard(b.layers,b.nextLinkGroupId)||!PerspectiveLayer.validBoard(b.layers)||!RulerFrame.validBoard(b.layers)||!FileObject.validBoard(b.layers)||!b.layers.every(l=>FillPaint.validLayer(l))||!b.layers.every(l=>Style.validLayer(l)&&Adjustment.validLayer(l)&&maskRecordValid(l.mask)&&(!("positionLocked" in l)||typeof l.positionLocked==="boolean"&&positionLockEligible(b,l))&&(!("draftLayer" in l)||typeof l.draftLayer==="boolean"))))return false;
         const existing=boardIds.find(id=>board(id)?.archiveRef?.id===entry.ref.id);
@@ -2472,13 +2485,14 @@ QtObject{
         if(b.timelapse)next[id].timelapse=copy(b.timelapse);
         if(b.printComposite)next[id].printComposite=copy(b.printComposite);
         if(b.animation)next[id].animation=copy(b.animation);
+        if(b.proofProfile)next[id].proofProfile=copy(b.proofProfile);
         if(b.soloVisibility)next[id].soloVisibility=copy(b.soloVisibility);
         if(b.version===2)Object.assign(next[id],{width:width,height:height,metadata:copy(b.metadata)});else next[id].size=b.size;
         next[id].layers=copy(b.layers??[newLayer(1,b.content??[])]);
         next[id].selectedLayerId=b.selectedLayerId??"layer-1";next[id].nextLayerId=b.nextLayerId??2;if(b.layerFolders){next[id].layerFolders=copy(b.layerFolders);next[id].nextLayerFolderId=b.nextLayerFolderId??1;next[id].selectedFolderId=b.selectedFolderId??"";}if(b.layerTags){next[id].layerTags=copy(b.layerTags);next[id].nextLayerTagId=b.nextLayerTagId??1;}
         if(Object.keys(assetSources).length)next[id].assetSources=copy(assetSources);
         const nextCameras=copy(cameras);nextCameras[cameraKey(id)]=copy(b.camera);cameras=nextCameras;
-        boards=next;boardIds=boardIds.concat([id]);select(id);notice="OPENED LOCAL CANVAS";return true;
+        boards=next;boardIds=boardIds.concat([id]);select(id);notice=b.proofProfile&&!assetSources[b.proofProfile.digest]?"OPENED CANVAS // SAVED ICC PROOF UNAVAILABLE":"OPENED LOCAL CANVAS";return true;
     }
     function setDocumentExtent(axis,value){
         if(!["width","height"].includes(axis)||!validExtent(value)){notice="INVALID DOCUMENT EXTENT";return false;}

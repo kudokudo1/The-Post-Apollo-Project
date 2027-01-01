@@ -45,6 +45,7 @@ import cmyk_tile_store as Tiles
 import rgba_tile_store as Rgba
 import rgba_sparse_affine as RgbaAffine
 import timelapse_journal as Timeline
+import color_profile_store as Icc
 
 
 class Refused(ValueError):
@@ -142,6 +143,9 @@ def document(obj):
         # An absent legacy field remains absent; the shared viewer default is 40.
         integer(obj["guideOpacity"],0,100)
         common+=("guideOpacity",)
+    if "proofProfile" in obj:
+        need(not isinstance(obj.get("metadata"),dict) or obj["metadata"].get("colorExpression")!="CMYK","RGB DOCUMENT PROOF REQUIRED")
+        Icc.ref(obj["proofProfile"]);common+=("proofProfile",)
     if "animation" in obj:common+=("animation",)
     if "soloVisibility" in obj:common+=("soloVisibility",)
     if "timelapse" in obj:common+=("timelapse",)
@@ -979,7 +983,7 @@ def print_stack_data(layers):
     return raw,png,alpha,basis[3]
 
 
-def sources(root,doc):
+def sources(root,doc,allow_missing_proof=False):
     images=[image for layer in doc["layers"] for image in layer["content"] if image["kind"] in ("image","rgba-tiled")] if "layers" in doc else list(doc["content"])
     if "printComposite" in doc:
         c=doc["printComposite"]
@@ -1000,6 +1004,11 @@ def sources(root,doc):
         # checked when admitted and on streaming frame read, not loaded all at once.
         timeline_owner(root).status(doc["timelapse"])
     paths={}
+    if doc.get("proofProfile"):
+        profile=doc["proofProfile"]
+        try:paths[profile["digest"]]=Icc.verify(asset_folder(root,False),profile).as_uri()
+        except (OSError,ValueError,ImportError):
+            if not allow_missing_proof:raise Refused("SAVED ICC ASSET UNAVAILABLE // RESELECT OR REMOVE PROOF") from None
     for image in images:
         if image["kind"]=="rgba-tiled":paths.update(Rgba.RgbaStore(asset_folder(root,False)).paths(image))
         elif image.get("cmyk",{}).get("version")==3:
@@ -1330,13 +1339,19 @@ def run(req):
     need(isinstance(req, dict) and isinstance(req.get("operation"), str))
     op = req["operation"]
     if op.startswith("timelapse-"):return timeline_command(req)
+    if op=="stage-color-proof":
+        exact(req,("operation","uri","intent","digest"))
+        try:key,path=Icc.admit(asset_folder(folder(True),True),req["uri"],req["intent"],req["digest"])
+        except ValueError as exc:
+            raise Refused("ICC CHANGED // RESELECT PROFILE" if str(exc)=="ICC CHANGED // RESELECT PROFILE" else "PROFILE SAVE REFUSED") from None
+        return {"ok":True,"profile":key,"source":path.as_uri()}
     if op == "list":
         exact(req, ("operation",))
         return {"ok": True, "entries": listing(folder(False))}
     if op == "open":
         exact(req, ("operation", "ref"))
         root=folder(False);entry=get(root,req["ref"])
-        return {"ok":True,"entry":entry,"assetSources":sources(root,entry["document"])}
+        return {"ok":True,"entry":entry,"assetSources":sources(root,entry["document"],allow_missing_proof=True)}
     if op in ("open-local-image","import-local-image"):
         exact(req,("operation","path","identity","size","modified","change"))
         try:raw,receipt=FileTarget.read_selected(req["path"],req["identity"],req["size"],req["modified"],req["change"])

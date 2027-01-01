@@ -107,6 +107,24 @@ Item{
                             onTriggered:panel.viewport.colorProof.changeIntent(modelData.id)
                         }
                     }
+                    SoulMenuHashText{width:parent.width;text:"PREVIEW SCOPE";color:Colors.cyan;font.pixelSize:10}
+                    SoulSettingsModeButton{
+                        objectName:"soulView_proofWindowOnly";width:parent.width;height:26;textOnly:true;labelText:"WINDOW ONLY"
+                        selected:!panel.viewport.colorProof.savedMatch||panel.viewport.colorProof.windowOverride
+                        enabled:!!panel.viewport.colorProof.result&&!panel.viewport.colorProof.busy
+                        onTriggered:panel.viewport.colorProof.useWindowOnly()
+                    }
+                    SoulSettingsModeButton{
+                        objectName:"soulView_proofSaveCanvas";width:parent.width;height:26;textOnly:true;labelText:"SAVE ON CANVAS"
+                        selected:panel.viewport.colorProof.savedMatch&&!panel.viewport.colorProof.windowOverride
+                        enabled:!!panel.viewport.colorProof.result&&!panel.viewport.colorProof.busy
+                        onTriggered:panel.viewport.colorProof.saveOnCanvas()
+                    }
+                    SoulSettingsModeButton{
+                        objectName:"soulView_removeSavedProof";width:parent.width;height:visible?26:0;visible:!!panel.viewport.colorProof.saved
+                        textOnly:true;labelText:"REMOVE SAVED PROOF";enabled:!panel.viewport.colorProof.busy
+                        onTriggered:panel.viewport.colorProof.removeSaved()
+                    }
                     SoulMenuHashText{width:parent.width;wrapMode:Text.Wrap;color:Colors.white;font.pixelSize:10;text:panel.viewport.colorProof.notice}
                 }
                 Column{

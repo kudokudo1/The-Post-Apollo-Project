@@ -8,8 +8,8 @@ leg is relative to standard display white except for Absolute, which simulates
 the profile's actual media white/paper color. **V / View → Color
 Profile / Preview** toggles the already validated proof off/on. The profile
 digest is checked again on intent changes. Cancel or failed selection retains
-the previous valid settings. Switching canvas or closing the editor ends this
-transient window scope.
+the previous valid settings. Switching canvas or closing the editor ends the
+transient window scope; a saved proof restores when the canvas opens.
 
 Current ordinary drawing pixels use the compositor's standard sRGB display
 samples. LittleCMS builds a proof-device transform from those sRGB samples back
@@ -22,9 +22,20 @@ guides, selection, transparency checker, source ink values, document history,
 composite sampling and export are not changed. Software rendering is explicitly
 unavailable for this effect, not a pretend proof.
 
-This is the first window-only proof stage. It does not assign an embedded
-working RGB ICC to existing or new documents, persist a proof in a project,
-convert/export output colors or embed a target profile. Palette swatches and
+**Window Only** is the default. Output choice and rendering-intent edits
+remain transient until **Save on Canvas** is explicitly pressed. That action
+stages the exact selected ICC bytes into the existing local Canvas archive's
+bounded content-addressed profile directory, revalidates its digest, and
+adds a separate proof-setting receipt to the editable canvas. Ordinary
+Canvas Save persists the recipe; a cold Canvas Open revalidates the ICC,
+restores the saved proof and does not alter artwork. A later window-only
+override never replaces the saved settings. **Remove Saved Proof** clears
+only the setting, not the content or a possibly shared ICC asset. Damaged
+or missing optional profile assets do not hide the original artwork on open;
+the report is unavailable until reselected or removed before saving.
+
+This stage does not assign an embedded working RGB ICC to existing or new
+documents, convert/export output colors or embed a target profile. Palette swatches and
 CMYK-specific proof Curves/Levels remain separate scope. Current authoritative
 CMYK separation canvases remain on their existing exact profiled composite
 route (already derived from native separated channels); they are not

@@ -104,7 +104,8 @@ Item {
             Qt.alpha(keyName === "A" ? Colors.green : Colors.red, .82)) : pad.material.base
         idleBorderColor: pad.material.edge
         plasticMaterial: ({base:idleFillColor, edge:idleBorderColor,
-            highlight:pad.material.highlight, recess:pad.material.recess})
+            highlight:pad.material.highlight, recess:pad.material.recess,
+            seamIllumination: !commandKey && pad.beamContextTools && pad.material.seamIllumination!==false})
         labelPixelSize: commandKey ? 13 : 11
         activeFocusOnTab: available
     }
@@ -150,6 +151,7 @@ Item {
         id: beamX
         objectName: "mediaDeckContextX"
         keyName:"X"; x: pad.buttonLeft + 5; y: 3; width: 43; height: 27
+        moldedSeamPalette: pressed || keyboardSelected ? "prism-open" : "prism"
         showLabel: !pad.beamContextTools
         available: pad.enabled && pad.beamContextTools && !pad.compassOpen && (pad.rhythmActive || pad.beamPrismAvailable)
         keyboardSelected: available && pad.focusedActionKind === "prism"
@@ -175,6 +177,7 @@ Item {
         id: beamY
         objectName: "mediaDeckContextY"
         keyName:"Y"; x: pad.buttonLeft + 54; y: 9 + pad.viewDrop; width: 30; height: 40
+        moldedSeamPalette: pressed || keyboardSelected ? "cube-pressed" : "cube"
         showLabel: !pad.beamContextTools
         available: pad.enabled && pad.beamContextTools && !pad.compassOpen && (pad.rhythmActive || pad.beamTesseractAvailable)
         keyboardSelected: available && pad.focusedActionKind === "tesseract"

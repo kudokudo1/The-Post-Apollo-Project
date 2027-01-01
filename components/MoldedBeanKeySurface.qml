@@ -19,7 +19,7 @@ Item {
             // Expose another half pixel of the existing A-facing trough.
             // Fade into the curved tips; the far edge and hit mask stay put.
             const leftRecess = .5*Math.max(0,Math.min(1,(flat-.52)/.26));
-            return ((1-curved)*w + axis + leftRecess) + " " + (x*h);
+            return Qt.point((1-curved)*w + axis + leftRecess,x*h);
         }
         // Match the moving cap's bend in actual pixels instead of scaling
         // the bend up with the wider socket. The fixed trough gives the
@@ -28,10 +28,10 @@ Item {
         const trail = 1-x;
         const insetX = (1-flat)*w - (curved-flat)*bendWidth + axis;
         const insetY = x*h + 1.5*surface.button.plasticTravel*x*trail*trail;
-        return insetX + " " + insetY;
+        return Qt.point(insetX,insetY);
     }
 
-    function outline(w, h, outerSocket) {
+    function controlPoints(w, h, outerSocket) {
         // Draft the upper shoulder with its shallow relief facing down
         // toward A, then mirror only the outline for the lower shoulder.
         function point(x, y) {
@@ -53,40 +53,82 @@ Item {
                     + .14*lower*lower*lower*lower)*(1-broad);
                 return surface.button.beanFacesLeft
                     ? pairPoint(x,y,curl,w,h,outerSocket)
-                    : (x*w) + " " + (depth*h);
+                    : Qt.point(x*w,depth*h);
             }
             if (surface.button.beanFacesLeft) {
                 // Hi-Fi Y arcs gently toward the A key at its tips.
                 // Apply the same outline to the cap and the pointer socket.
                 const fromCenter = (x - .5)*2;
-                return ((1-y - .085*fromCenter*fromCenter)*w) + " " + (x*h);
+                return Qt.point((1-y - .085*fromCenter*fromCenter)*w,x*h);
             }
-            return (x*w) + " " + ((surface.button.beanFacesUp ? 1-y : y)*h);
+            return Qt.point(x*w,(surface.button.beanFacesUp ? 1-y : y)*h);
         }
         // Balance Y's end caps using X's broad shoulder as the reference.
         // This is a profile adjustment, before the established bend and lean.
-        return "M " + point(.24,.08)
-            + " C " + point(.40,.00) + " " + point(.60,.00) + " " + point(.76,.08)
-            + " C " + point(.91,.16) + " " + point(.99,.31) + " " + point(.98,.54)
-            + " C " + point(.97,.78) + " " + point(.88,.94) + " " + point(.71,.94)
-            + " C " + point(.57,.78) + " " + point(.43,.78) + " " + point(.29,.94)
-            + " C " + point(hiFiY ? .09 : .12,.94) + " " + point(hiFiY ? .029 : .03,.78) + " " + point(.02,.54)
-            + " C " + point(hiFiY ? .009 : .01,hiFiY ? .28 : .31) + " "
-            + point(hiFiY ? .08 : .09,hiFiY ? .14 : .16) + " " + point(.24,.08) + " Z";
+        return [point(.24,.08),
+            point(.40,.00),point(.60,.00),point(.76,.08),
+            point(.91,.16),point(.99,.31),point(.98,.54),
+            point(.97,.78),point(.88,.94),point(.71,.94),
+            point(.57,.78),point(.43,.78),point(.29,.94),
+            point(hiFiY ? .09 : .12,.94),point(hiFiY ? .029 : .03,.78),point(.02,.54),
+            point(hiFiY ? .009 : .01,hiFiY ? .28 : .31),
+            point(hiFiY ? .08 : .09,hiFiY ? .14 : .16),point(.24,.08)];
+
     }
 
+    // The exact same control points own native paint, native FillContains
+    // hit-testing and the tiny antialiased light-distance field.
+    function outline(points) {
+        let text="M "+points[0].x+" "+points[0].y;
+        for (let i=1;i<points.length;i+=3)
+            text+=" C "+points[i].x+" "+points[i].y+" "+points[i+1].x+" "+points[i+1].y+" "+points[i+2].x+" "+points[i+2].y;
+        return text+" Z";
+    }
+    function contour(points,dx,dy) {
+        const result=[Qt.point(points[0].x+dx,points[0].y+dy)];
+        for(let i=1;i<points.length;i+=3) {
+            const a=points[i-1],b=points[i],c=points[i+1],d=points[i+2];
+            // Eight cubic subdivisions retain subpixel accuracy at these
+            // physical 27–54px cap sizes, bounded independently of animation.
+            for(let j=1;j<=8;j++) {
+                const t=j/8,u=1-t;
+                result.push(Qt.point(dx+u*u*u*a.x+3*u*u*t*b.x+3*u*t*t*c.x+t*t*t*d.x,
+                    dy+u*u*u*a.y+3*u*u*t*b.y+3*u*t*t*c.y+t*t*t*d.y));
+            }
+        }
+        return result;
+    }
     Shape {
         id: socket
         objectName: "moldedBeanKeySocket"
         anchors.fill: parent
         containsMode: Shape.FillContains
+        readonly property var points: surface.controlPoints(width,height,true)
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             fillColor: surface.button.plasticFace ? surface.button.plasticMaterial.recess : surface.button.idleFillColor
             strokeColor: surface.button.moldedUnavailableInset
                 ? surface.button.plasticMaterial.edge : surface.button.idleBorderColor
             strokeWidth: 1
-            PathSvg { path: surface.outline(socket.width, socket.height, true) }
+            PathSvg { path: surface.outline(socket.points) }
+        }
+    }
+
+    Loader {
+        objectName:"moldedBeanSeamLight"
+        anchors.fill:parent
+        anchors.margins:-4
+        active:surface.button.moldedSeamIllumination
+        visible:active
+        sourceComponent:RecessedLightSpill {
+            objectName:"moldedBeanSpectralEmitter"
+            capRect:Qt.rect(cap.x+4,cap.y+4,cap.width,cap.height)
+            socketRect:Qt.rect(4,4,socket.width,socket.height)
+            capContour:surface.contour(cap.points,cap.x+4,cap.y+4)
+            socketContour:surface.contour(socket.points,4,4)
+            housingSpill:true
+            spectrum:surface.button.moldedSeamPalette
+            strength:surface.button.moldedSeamStrength
         }
     }
 
@@ -97,6 +139,8 @@ Item {
         y: surface.button.plasticFaceTop
         width: surface.button.artworkFaceWidth
         height: surface.button.artworkFaceHeight
+        containsMode: Shape.FillContains
+        readonly property var points: surface.controlPoints(width,height,false)
         preferredRendererType: Shape.CurveRenderer
         readonly property color ink: surface.button.plasticFace
             ? surface.button.plasticMaterial.base : surface.button.idleFillColor
@@ -114,7 +158,7 @@ Item {
                 GradientStop { position: surface.hiFiY ? 0.81 : 0.85; color: Qt.darker(cap.ink, surface.button.moldedFaceInset ? 1.65 : surface.hiFiY ? 1.20 : 1.13) }
                 GradientStop { position: 1; color: Qt.darker(cap.ink, 1.65) }
             }
-            PathSvg { path: surface.outline(cap.width, cap.height) }
+            PathSvg { path: surface.outline(cap.points) }
         }
     }
 }

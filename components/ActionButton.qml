@@ -78,12 +78,12 @@ Rectangle {
     readonly property bool plasticFace: plasticMaterial !== null
     // Opt-in molded controls light the actual rectangular/round well,
     // not a glass-style halo above the housing. Bean-shaped hardware
-    // retains its separate socket geometry.
+    // supplies its own actual socket and cap contours to the same emitter.
     property string moldedSeamPalette: ""
     property real moldedSeamStrength: available ? (hovered || effectiveSelected || pressed ? 1.5 : 1) : .35
     readonly property bool moldedSeamIllumination: plasticFace
         && plasticMaterial?.seamIllumination === true
-        && moldedSeamPalette.length > 0 && !beanMoldedFace
+        && moldedSeamPalette.length > 0
     readonly property bool deeperMoldedArtwork: plasticFace && plasticMaterial.deepIconCut === true
     // Opt-in: the face/rim stay molded and dark; mode feedback is engraved ink.
     property bool moldedInkStates: false

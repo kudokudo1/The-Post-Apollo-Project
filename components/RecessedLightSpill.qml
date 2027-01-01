@@ -11,6 +11,8 @@ Canvas {
     required property rect capRect
     property rect socketRect: Qt.rect(0,0,width,height)
     property bool housingSpill: false
+    property var socketContour: null
+    property var capContour: null
     property real socketRadius: 0
     property real capRadius: 0
     property string spectrum: "close"
@@ -32,6 +34,8 @@ Canvas {
     enabled: false
     Accessible.ignored: true
     onCapRectChanged: requestPaint()
+    onSocketContourChanged: requestPaint()
+    onCapContourChanged: requestPaint()
     onSocketRectChanged: requestPaint()
     onHousingSpillChanged: requestPaint()
     onPrismBorderInksChanged: requestPaint()
@@ -54,6 +58,21 @@ Canvas {
         const b=Math.abs(y-rect.y-rect.height/2)-rect.height/2+r
         return Math.hypot(Math.max(a,0),Math.max(b,0))+Math.min(Math.max(a,b),0)-r
     }
+    function contourDistance(x,y,points) {
+        let inside=false,nearest=Infinity;
+        for(let i=1;i<points.length;i++) {
+            const a=points[i-1],b=points[i],dx=b.x-a.x,dy=b.y-a.y;
+            const ax=x-a.x,ay=y-a.y,l=dx*dx+dy*dy;
+            if(l>0) {
+                const t=clamp((ax*dx+ay*dy)/l,0,1);
+                const px=ax-t*dx,py=ay-t*dy;
+                nearest=Math.min(nearest,px*px+py*py);
+            }
+            if ((a.y>y)!==(b.y>y) && x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)
+                inside=!inside;
+        }
+        return Math.sqrt(nearest)*(inside?-1:1);
+    }
     function ramp(t,stops,inks) {
         t=clamp(t,0,1)
         for(let i=1;i<stops.length;++i) if(t<=stops[i]) {
@@ -64,7 +83,7 @@ Canvas {
     }
     function ink(x,y) {
         if(solidMode)return [solidColor.r,solidColor.g,solidColor.b]
-        if(prismOpenMode)return [Colors.magenta.r,Colors.magenta.g,Colors.magenta.b]
+        if(prismOpenMode || spectrum==="cube-pressed")return [Colors.magenta.r,Colors.magenta.g,Colors.magenta.b]
         const u=clamp((x-capRect.x)/capRect.width,0,1), v=clamp((y-capRect.y)/capRect.height,0,1)
         if(prismMode)return ramp((u+1-v)/2,prismGeometry.spectrumStops,prismBorderInks)
         if(cubeMode)return ramp((u+1-v)/2,[0,.32,.65,1],
@@ -96,8 +115,8 @@ Canvas {
             // real antialiasing, including when the cap travels off centre.
             for(const sy of [.25,.75]) for(const sx of [.25,.75]) {
                 const px=x+sx,py=y+sy
-                const wall=-distance(px,py,socket,socketRadius)
-                const gap=distance(px,py,capRect,capRadius)
+                const wall=-(socketContour ? contourDistance(px,py,socketContour) : distance(px,py,socket,socketRadius))
+                const gap=capContour ? contourDistance(px,py,capContour) : distance(px,py,capRect,capRadius)
                 if(gap<=0)continue // opaque cap, including its moving edge
                 // Primary soft light in the admitted socket remains far
                 // brighter than the few-pixel diffuse reflection.

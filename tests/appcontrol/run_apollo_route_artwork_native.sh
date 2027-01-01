@@ -71,6 +71,14 @@ for name in ("camera-detail","camera-selector"):
     assert im.getpixel((w//2,h//2))[3]<70,name
     assert any(a>100 and b>200 and g>200 for r,g,b,a in im.getdata()), name
     assert im.getpixel((0,0))[3]==0,name
+for name in ("apollo-launch-star",):
+    im=Image.open(root/(name+".png")).convert("RGBA")
+    w,h=im.size
+    r,g,b,a=im.getpixel((w//2,h//2))
+    expected=(237,152,26) if name=="apollo-launch-star" else (220,243,250)
+    assert a>200 and all(abs(x-y)<=2 for x,y in zip((r,g,b),expected)),name
+    assert all(im.getpixel(p)[3]==0 for p in ((0,0),(w-1,0),(0,h-1),(w-1,h-1))),name
+    assert all(im.getpixel(p)[3]>0 for p in ((w//2,h//4),(w//4,h//2),(3*w//4,h//2),(w//2,3*h//4))),name
 im=Image.open(root/"appcontrol-open-key.png").convert("RGBA")
 w,h=im.size
 assert w>h
@@ -79,5 +87,5 @@ assert any(a>70 and r>g*1.25 and g>b*1.2 for r,g,b,a in im.getdata())
 assert all(im.getpixel(p)[3]==0 for p in ((0,0),(w-1,0),(0,h-1),(w-1,h-1)))
 ordinary=Image.open(root/"ordinary-detail-icon.png").convert("RGBA")
 assert ordinary.getpixel((2,2))==(255,0,0,255)
-print("APOLLO_ROUTE_PIXEL_PASS canonical Settings board, exact Open key and retained external artwork")
+print("APOLLO_ROUTE_PIXEL_PASS canonical Settings board, original Launch star, genuine Open key and retained external artwork")
 PY

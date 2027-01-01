@@ -16,7 +16,7 @@ ShellRoot {
         id: capture
         onExited:function(code,status) { if(code!==0||status!==0) root.fail("isolated screenshot");else root.phase=12 }
     }
-    property var vol: ({id:"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",mount:"/var",mountId:71,devices:["nvme0n1"],state:"available",usedBytes:12878659584,allocatedBytes:13421772800,unallocatedBytes:1048576})
+    property var vol: ({id:"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",mount:"/var",mountId:71,devices:["nvme0n1"],state:"available",usedBytes:12878659584,allocatedBytes:13421772800,unallocatedBytes:1048576,physicalTotalBytes:497330159616})
     function row(id, metadata) {
         return {_systemRecord:true,id:id,name:id,label:id,category:"STORAGE",usage:80.95,
             metric:"80.95% USED",secondary:"354 / 464 GiB",detail:"FREE 84 GiB",role:"FILESYSTEM CAPACITY",filesystemMetadata:metadata,
@@ -63,7 +63,7 @@ ShellRoot {
             if(root.phase===10) {
                 if(!cap||!root.find(root.owner.contentItem,"cpuplusResourceDiagnosticsPane"))return
                 if(!pointer.mouseClick(cap,cap.width/2,cap.height/2,Qt.LeftButton,Qt.NoModifier,0)){root.fail("CAP return");return}
-                root.phase=11
+                root.phase=14
                 return
             }
             if(!section||!left||!cap||!diag)return
@@ -86,6 +86,32 @@ ShellRoot {
                 root.phase=10;return
             }
 
+            const pinned=root.find(section,"cpuplusStoragePinned")
+            const footer=root.find(section,"cpuplusStorageCapBottomRail")
+            const body=root.find(section,"cpuplusStorageCapacityBody")
+            const target=root.find(section,"cpuplusStorageCap-TARGET")
+            const actions=root.find(section,"cpuplusStorageCap-ACTIONS")
+            const details=root.find(section,"cpuplusStorageCap-DETAILS")
+            if(!pinned||!footer||!body||!target||!actions||!details)return
+            if(pinned.y+pinned.height>=body.y||body.y+body.height>footer.y||footer.y+footer.height>section.height){root.fail("pinned capacity header and footer geometry");return}
+            function select(item){return pointer.mouseClick(item,item.width/2,item.height/2,Qt.LeftButton,Qt.NoModifier,0)}
+            if(root.phase===14){
+                const meta=root.find(section,"systemFilesystemMetadataBar"), mf=root.find(section,"systemFilesystemMetadataBarFill")
+                const phys=root.find(section,"cpuplusStorageUnallocatedBar"), pf=root.find(section,"cpuplusStorageUnallocatedBarFill")
+                if(!meta||!mf||!phys||!pf)return
+                if(Math.abs(mf.width-(meta.width-6)*root.vol.usedBytes/root.vol.allocatedBytes)>.01
+                   ||Math.abs(pf.width-(phys.width-6)*root.vol.unallocatedBytes/root.vol.physicalTotalBytes)>.01){root.fail("exact independent metadata / physical bar denominators");return}
+                if(!root.find(section,"cpuplusStorageTargetBody")||!select(details)){root.fail("actual TARGET and DETAILS pointer");return}
+                root.phase=15;return
+            }
+            if(root.phase===15){
+                if(!root.find(section,"cpuplusStorageDetailsBody")||!select(target)){root.fail("actual DETAILS and TARGET pointer");return}
+                root.phase=16;return
+            }
+            if(root.phase===16){
+                if(!root.find(section,"cpuplusStorageTargetBody")||!select(actions)){root.fail("actual ACTIONS pointer");return}
+                root.phase=11;return
+            }
             const bar=root.find(section,"systemFilesystemMetadataBar")
             const val=root.find(section,"systemFilesystemMetadataValue")
             const raw=root.find(section,"systemFilesystemUnallocated")

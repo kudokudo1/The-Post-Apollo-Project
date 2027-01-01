@@ -30,6 +30,9 @@ PanelWindow {
     }
     FileService { id: ordinaryFiles; measureDirectoryWitness: true }
     property bool filesView: false
+    // Independent presentation-only preference. No file paths, selection or
+    // carrier custody persisted; OLD defaults remain list/files, grid/media.
+    CredenzaBrowsePreferences { id:viewPreferences }
     readonly property string activeDirectory: (filesView ? ordinaryFiles : shelfFiles).currentDir || "/"
     property var soulImagePick:null
     function beginSoulImagePick(owner,accepted,canceled,purpose="open"){
@@ -733,6 +736,9 @@ PanelWindow {
                 visible: !root.filesView
                 storageActive: root.menuOpen && !root.filesView
                 fileProvider: shelfFiles
+                gridMode:[1,2].includes(viewPreferences.mediaMode)
+                galleryMode:viewPreferences.mediaMode===2
+                onViewModeSelected:mode=>viewPreferences.choose("media",mode)
                 mediaCassetteRoot: root.mediaCassetteRoot
                 fileOutletAvailable:root.fileOutletAvailable
                 fileOutletFeedback:root.fileOutletFeedback
@@ -761,7 +767,9 @@ PanelWindow {
                 anchors.fill: parent
                 visible: root.filesView
                 filesView: true
-                gridMode: false
+                gridMode:[1,2].includes(viewPreferences.fileMode)
+                galleryMode:viewPreferences.fileMode===2
+                onViewModeSelected:mode=>viewPreferences.choose("files",mode)
                 fileProvider: ordinaryFiles
                 soulImagePicker:!!root.soulImagePick
                 soulImagePickerPurpose:root.soulImagePick?.purpose??"open"

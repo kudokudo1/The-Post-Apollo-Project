@@ -7,6 +7,10 @@ Image {
     property string fileName: ""
     property string format: Formats.formatFor(fileName)
     property bool detailed: false
+    property bool galleryPrintEnabled:false
+    readonly property var galleryPrintWindows:Formats.galleryPrintWindows(format)
+    readonly property bool galleryPrintReady:galleryPrintEnabled&&detailed&&!!galleryPrintWindows
+        &&status===Image.Ready&&paintedWidth>=55&&fileName.length>0
     // A spinning bay can paint this depth in fixed scene coordinates below
     // its rotor; portable detailed art owns its own underside instead.
     property bool undersideLipEnabled: true
@@ -47,7 +51,7 @@ Image {
     // Position follows the painted SVG rather than the surrounding Item.
     Text {
         readonly property string sizeInk: Formats.fileSizeLabel(art.fileSizeBytes)
-        visible: art.detailed && art.format === "mp3" && art.status === Image.Ready
+        visible: !art.galleryPrintEnabled && art.detailed && art.format === "mp3" && art.status === Image.Ready
             && art.paintedWidth >= 100 && sizeInk.length > 0
         x: (art.width - art.paintedWidth) / 2 + art.paintedWidth * (96.5 / 121) - width / 2
         y: (art.height - art.paintedHeight) / 2 + art.paintedHeight * (63 / 121) - height / 2
@@ -59,7 +63,7 @@ Image {
     Text {
         objectName: "mediaFormatDvdSize"
         readonly property string sizeInk: Formats.fileSizeLabel(art.fileSizeBytes)
-        visible: art.detailed && art.format === "mp4" && art.status === Image.Ready
+        visible: !art.galleryPrintEnabled && art.detailed && art.format === "mp4" && art.status === Image.Ready
             && art.paintedWidth > 0 && sizeInk.length > 0
         // Preserve the former DVD capacity print coordinates (SVG 99,71).
         x: (art.width - art.paintedWidth) / 2 + art.paintedWidth * (95.5 / 121) - width / 2
@@ -70,6 +74,18 @@ Image {
         font.family: "Georgia"
         font.italic: true
         font.pixelSize: Math.max(1, Math.round(art.paintedWidth * (6.2 / 121)))
+    }
+    Loader {
+        objectName:"mediaGalleryPrintOwner"
+        active:art.galleryPrintReady
+        x:(art.width-art.paintedWidth)/2
+        y:(art.height-art.paintedHeight)/2
+        width:art.paintedWidth;height:art.paintedHeight
+        sourceComponent:MediaFormatGalleryPrint {
+            printWindows:art.galleryPrintWindows
+            fileName:art.fileName
+            fileSizeBytes:art.fileSizeBytes
+        }
     }
     Accessible.role: Accessible.Graphic
     Accessible.name: format.toUpperCase() + " media"

@@ -1,0 +1,33 @@
+name: Credenza printed carrier gallery native
+on:
+  pull_request:
+    paths:
+      - 'widgets/CredenzaExplorerLayout.qml'
+      - 'widgets/CredenzaW.qml'
+      - 'widgets/CredenzaBrowsePreferences.qml'
+      - 'components/MediaFormat*'
+      - 'components/LocalFileMediaArtwork.qml'
+      - 'tests/components/test_media_gallery_print_qt.py'
+      - 'tests/media/test_credenza_gallery_view_qt.py'
+      - '.github/workflows/credenza-printed-gallery-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1
+      - run: python -m pip install PySide6==6.10.1
+      - name: Actual native carrier print pixels, selection and cold view preference
+        run: |
+          QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python tests/components/test_media_gallery_print_qt.py
+          QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python tests/media/test_credenza_gallery_view_qt.py
+          QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python tests/media/test_credenza_media_navigation_qt.py
+          node tests/components/test_media_format_artwork.cjs
+          node tests/shelf/test_shelf_listing_scroll.js
+          node tests/shelf/test_shelf_media_folder_art.js

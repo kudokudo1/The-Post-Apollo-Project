@@ -7,7 +7,7 @@ const moved=[];
 const folder={kind:"d",isDir:true,path:"/fixtures/Music",id:"row"}, other={...folder,path:"/fixtures/Other"};
 const file={kind:"f",path:"/fixtures/tone.wav"};
 const c=vm.createContext({rows:[folder,other,file],scanning:false,currentPath:"/fixtures",
-    selectedPath:"",selectedDirectory:null,folderClick:null,filesView:true,fileFeedback:"",
+    selectedPath:"",selectedDirectory:null,folderClick:null,filesView:true,fileFeedback:"",measurementScope:"verified fixture",
     Sizes:{key:row=>row?.path},fileRowSize:()=>"≥ 5 KiB",
     folderMeter:{active:false,queue:[],results:{[folder.path]:{state:"partial"}}},
     go:(path,step)=>(moved.push([path,step]),true)});
@@ -53,7 +53,11 @@ assert.equal(c.folderDetailText(folder),"≥ 5 KiB");
 c.folderMeter={active:true,job:{item:folder},queue:[]};
 assert.equal(c.folderDetailText(folder),"…");
 c.filesView=false;
-assert.equal(c.folderDetailText(folder),"X//X");
+assert.equal(c.folderDetailText(folder),"…"); // Media now shares the same active measurement owner.
+c.folderMeter={active:false,queue:[],results:{[folder.path]:{state:"partial"}}};
+assert.equal(c.folderDetailText(folder),"≥ 5 KiB");
+c.measurementScope="";
+assert.equal(c.folderDetailText(folder),"FOLDER TOTAL UNAVAILABLE");
 assert.match(action,/property bool leftDoubleClickEnabled: false/);
 assert.match(action,/onDoubleClicked:[\s\S]+?mouseEvent\.accepted = false;[\s\S]+?actionButton\.leftDoubleClicked\(mouseEvent\)/);
 assert.match(src,/onWheel: event => \{ root\.folderClick=null; listingRail\.handleWheel\(event\); \}/);

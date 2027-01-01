@@ -98,14 +98,14 @@ Item{
         if(busy||!["clipboard","photo"].includes(sourceKind))return false;
         const receipt=doc.fileObjectReceipt(mode);if(!receipt)return false;
         fileObjectRequest=receipt;
-        if(submit({operation:"import-file-object-"+sourceKind},receipt.boardId))return true;
+        if(submit({operation:"import-file-object-"+sourceKind,targetWorking:doc.selectedBoard?.workingProfile??null},receipt.boardId))return true;
         fileObjectRequest=null;return false;
     }
     function importPicture(kind,point){if(!["clipboard","photo"].includes(kind)||!point||busy)return false;importPoint=Qt.point(point.x,point.y);if(submit({operation:"import-"+kind}))return true;importPoint=null;return false;}
     function importLocalFileObject(row,receipt){
         if(!row||!receipt||busy||exporter.busy||JSON.stringify(doc.fileObjectReceipt("new"))!==JSON.stringify(receipt)){notice="IMPORT TARGET CHANGED OR NOT READY";return false;}
         fileObjectRequest=receipt;
-        if(submit({operation:"import-local-image",path:row.path,identity:row.identity,size:row.sizeBytes,modified:row.modifiedExact,change:row.changeExact},receipt.boardId))return true;
+        if(submit({operation:"import-local-image",path:row.path,identity:row.identity,size:row.sizeBytes,modified:row.modifiedExact,change:row.changeExact,targetWorking:doc.selectedBoard?.workingProfile??null},receipt.boardId))return true;
         fileObjectRequest=null;return false;
     }
     function openLocalImage(row,point){
@@ -137,7 +137,7 @@ Item{
                 const point=archive.importPoint;archive.importPoint=null;
                 const target=result.fileTarget;
                 for(const id of Object.keys(exporter.fileTargets))if(doc.openBoardIds.includes(id)&&exporter.fileTarget(id).path===target.path){archive.notice="FILE ALREADY OPEN // SELECT ITS EXISTING CANVAS";return;}
-                if(point&&doc.importImage(result.image,result.source,point.x,point.y,"Opened")){
+                if(point&&doc.importImage(result.image,result.source,point.x,point.y,"Opened",result.working??null)){
                     archive.notice=exporter.bindFileTarget(doc.selectedId,target)?"OPENED LOCAL FILE // FLATTENED ARTWORK":"OPENED ARTWORK // FILE ASSOCIATION REFUSED";
                 }else archive.notice="OPEN REJECTED // NO DOCUMENT CHANGE";
             }else if(submitted.request.operation==="create-print-cmyk"){
@@ -158,10 +158,10 @@ Item{
                 archive.notice="EXPORTED CMYK TIFF // "+result.name;
             }else if(["import-file-object-clipboard","import-file-object-photo","import-local-image"].includes(submitted.request.operation)){
                 const q=archive.fileObjectRequest;archive.fileObjectRequest=null;
-                archive.notice=q&&archive.doc.acceptFileObject(q,result.image,result.source)?archive.doc.notice:"FILE OBJECT SOURCE REFUSED // NO DOCUMENT CHANGE";
+                archive.notice=q&&JSON.stringify(doc.selectedBoard?.workingProfile??null)===JSON.stringify(submitted.request.targetWorking??null)&&archive.doc.acceptFileObject(q,result.image,result.source)?archive.doc.notice:"FILE OBJECT SOURCE REFUSED // NO DOCUMENT CHANGE";
             }else if(["import-clipboard","import-photo"].includes(submitted.request.operation)){
                 const point=archive.importPoint;archive.importPoint=null;
-                archive.notice=point&&archive.doc.importImage(result.image,result.source,point.x,point.y,submitted.request.operation==="import-clipboard"?"Clipboard":"Photo")?"IMAGE IMPORTED":"IMPORT REFUSED";
+                archive.notice=point&&archive.doc.importImage(result.image,result.source,point.x,point.y,submitted.request.operation==="import-clipboard"?"Clipboard":"Photo",result.working??null)?"IMAGE IMPORTED":"IMPORT REFUSED";
             }else archive.notice="LOCAL CANVAS LIBRARY";
         }
     }

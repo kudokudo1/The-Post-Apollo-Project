@@ -2368,6 +2368,16 @@ QtObject{
     function togglePaper(){const b=selectedBoard,m=b?.metadata;return setPaperColor(m?.paperColor?null:m?.paperColorMemory??"#ffffff");}
     function validMetadata(m){return !!m&&Number.isInteger(m.dpi)&&m.dpi>=1&&m.dpi<=2400&&["RGB","CMYK","Grayscale"].includes(m.colorExpression)&&["px","in","cm"].includes(m.unit)&&Number.isInteger(m.project)&&m.project>=1&&m.project<=6&&(m.paperColor===null||typeof m.paperColor==="string"&&/^#[0-9a-fA-F]{6}$/.test(m.paperColor))&&(m.paperColorMemory===undefined||typeof m.paperColorMemory==="string"&&/^#[0-9a-fA-F]{6}$/.test(m.paperColorMemory));}
     function validProofProfile(q){return !!q&&Object.keys(q).sort().join(",")==="digest,intent,name,space,version"&&q.version===1&&typeof q.digest==="string"&&/^[0-9a-f]{64}$/.test(q.digest)&&typeof q.name==="string"&&q.name.length>0&&q.name.length<=96&&!/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(q.name)&&["RGB","CMYK"].includes(q.space)&&["perceptual","saturation","relative","absolute"].includes(q.intent);}
+    function validWorkingProfile(q){return !!q&&Object.keys(q).sort().join(",")==="digest,name,space,version"&&q.version===1&&q.space==="RGB"&&typeof q.digest==="string"&&/^[0-9a-f]{64}$/.test(q.digest)&&typeof q.name==="string"&&q.name.length>0&&q.name.length<=96&&!/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(q.name);}
+    function setWorkingProfile(id,expected,profile,source){
+        const b=board(id);if(!b||selectedId!==id||printMark(b)||b.metadata&&b.metadata.colorExpression!=="RGB"||!paperEditable(b)||
+            JSON.stringify(b.workingProfile??null)!==JSON.stringify(expected??null)||
+            profile!==null&&(!validWorkingProfile(profile)||typeof source!=="string"||!source.startsWith("file:")))return false;
+        const next=copy(boards),updated=next[id];
+        if(profile===null)delete updated.workingProfile;
+        else{updated.workingProfile=copy(profile);updated.assetSources=Object.assign({},updated.assetSources??{},{[profile.digest]:source});}
+        boards=next;notice="WORKING RGB ASSIGNED // NUMERICAL INK UNCHANGED";return true;
+    }
     function setProofProfile(id,expected,profile,source){
         const b=board(id);if(!b||selectedId!==id||printMark(b)||pendingStroke||pendingRaster||pendingPrint||pendingPrintStack||pendingGradient||transformDraft||
             JSON.stringify(b.proofProfile??null)!==JSON.stringify(expected??null)||
@@ -2453,6 +2463,7 @@ QtObject{
         if(b.printComposite)body.printComposite=copy(b.printComposite);
         if(b.animation)body.animation=copy(b.animation);
         if(b.proofProfile)body.proofProfile=copy(b.proofProfile);
+        if(b.workingProfile)body.workingProfile=copy(b.workingProfile);
         if(b.soloVisibility)body.soloVisibility=copy(b.soloVisibility);
         if(b.metadata){body.width=boardWidth(b);body.height=boardHeight(b);body.metadata=copy(b.metadata);}else body.size=b.size;
         return body;
@@ -2464,6 +2475,7 @@ QtObject{
     function openArchived(entry,assetSources={}){
         if(!entry?.ref||!entry?.document)return false;
         const b=entry.document;
+        if(b.workingProfile&&(!validWorkingProfile(b.workingProfile)||b.metadata&&b.metadata.colorExpression!=="RGB"||assetSources[b.workingProfile.digest]!==undefined&&(typeof assetSources[b.workingProfile.digest]!=="string"||!assetSources[b.workingProfile.digest].startsWith("file:"))))return false;
         if(b.proofProfile&&(!validProofProfile(b.proofProfile)||b.metadata?.colorExpression==="CMYK"||assetSources[b.proofProfile.digest]!==undefined&&(typeof assetSources[b.proofProfile.digest]!=="string"||!assetSources[b.proofProfile.digest].startsWith("file:"))))return false;
         if(b.classicPerspectiveTargetId!==undefined&&(typeof b.classicPerspectiveTargetId!=="string"||b.classicPerspectiveTargetId!==""&&!classicPerspectiveTargetChoices(b).some(l=>l.id===b.classicPerspectiveTargetId)))return false;
         if(!folders(b).every(f=>maskRecordValid(f.mask))||!soloValid(b)||!Cels.validBoard(b)||!RgbaTile.boardValid(b)||!PrintDoc.valid(b)||!vectorLayersValid(b.layers)||b.layers&&(!Links.validBoard(b.layers,b.nextLinkGroupId)||!PerspectiveLayer.validBoard(b.layers)||!RulerFrame.validBoard(b.layers)||!FileObject.validBoard(b.layers)||!b.layers.every(l=>FillPaint.validLayer(l))||!b.layers.every(l=>Style.validLayer(l)&&Adjustment.validLayer(l)&&maskRecordValid(l.mask)&&(!("positionLocked" in l)||typeof l.positionLocked==="boolean"&&positionLockEligible(b,l))&&(!("draftLayer" in l)||typeof l.draftLayer==="boolean"))))return false;
@@ -2486,13 +2498,14 @@ QtObject{
         if(b.printComposite)next[id].printComposite=copy(b.printComposite);
         if(b.animation)next[id].animation=copy(b.animation);
         if(b.proofProfile)next[id].proofProfile=copy(b.proofProfile);
+        if(b.workingProfile)next[id].workingProfile=copy(b.workingProfile);
         if(b.soloVisibility)next[id].soloVisibility=copy(b.soloVisibility);
         if(b.version===2)Object.assign(next[id],{width:width,height:height,metadata:copy(b.metadata)});else next[id].size=b.size;
         next[id].layers=copy(b.layers??[newLayer(1,b.content??[])]);
         next[id].selectedLayerId=b.selectedLayerId??"layer-1";next[id].nextLayerId=b.nextLayerId??2;if(b.layerFolders){next[id].layerFolders=copy(b.layerFolders);next[id].nextLayerFolderId=b.nextLayerFolderId??1;next[id].selectedFolderId=b.selectedFolderId??"";}if(b.layerTags){next[id].layerTags=copy(b.layerTags);next[id].nextLayerTagId=b.nextLayerTagId??1;}
         if(Object.keys(assetSources).length)next[id].assetSources=copy(assetSources);
         const nextCameras=copy(cameras);nextCameras[cameraKey(id)]=copy(b.camera);cameras=nextCameras;
-        boards=next;boardIds=boardIds.concat([id]);select(id);notice=b.proofProfile&&!assetSources[b.proofProfile.digest]?"OPENED CANVAS // SAVED ICC PROOF UNAVAILABLE":"OPENED LOCAL CANVAS";return true;
+        boards=next;boardIds=boardIds.concat([id]);select(id);notice=b.workingProfile&&!assetSources[b.workingProfile.digest]?"OPENED RAW CANVAS // WORKING ICC UNAVAILABLE":b.proofProfile&&!assetSources[b.proofProfile.digest]?"OPENED CANVAS // SAVED ICC PROOF UNAVAILABLE":"OPENED LOCAL CANVAS";return true;
     }
     function setDocumentExtent(axis,value){
         if(!["width","height"].includes(axis)||!validExtent(value)){notice="INVALID DOCUMENT EXTENT";return false;}
@@ -2513,7 +2526,8 @@ QtObject{
         const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,size:size,skySeed:newSkySeed(),layers:[newLayer(1)],selectedLayerId:"layer-1",nextLayerId:2};assignCanvasName(next[id],name);
         boards=next;boardIds=boardIds.concat([id]);select(id);notice="";return true;
     }
-    function spawnCanvas(cx,cy,width,height,metadata,name,skyGuide=null,guideOpacity=null,recordTimelapse=false,skySeed=null,animationCels=0){
+    function spawnCanvas(cx,cy,width,height,metadata,name,skyGuide=null,guideOpacity=null,recordTimelapse=false,skySeed=null,animationCels=0,working=null){
+        if(working&&(!validWorkingProfile(working.profile)||metadata?.colorExpression!=="RGB"||typeof working.source!=="string"||!working.source.startsWith("file:"))){notice="INVALID WORKING RGB ICC";return false;}
         if(animationCels!==0&&(!Cels.validCount(animationCels)||metadata?.colorExpression==="CMYK")){
             notice="ANIMATION CEL COUNT OR COLOR MODEL INVALID";return false;
         }
@@ -2523,6 +2537,7 @@ QtObject{
         const x=Math.min(maxWorld-width,Math.max(0,Math.round(cx-width/2))),y=Math.min(maxWorld-height,Math.max(0,Math.round(cy-height/2)));
         if(!growFor(x,y,width,height))return false;
         const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,width:width,height:height,metadata:copy(metadata),skySeed:skySeed??newSkySeed(),layers:[newLayer(1)],selectedLayerId:"layer-1",nextLayerId:2};
+        if(working){next[id].workingProfile=copy(working.profile);next[id].assetSources={[working.profile.digest]:working.source};}
         if(animationCels){
             const a=Cels.initial(animationCels);next[id].animation=a;
             next[id].layers=a.celIds.map((celId,i)=>Object.assign(newLayer(i+1),{name:"Cel "+(i+1),visible:i===0}));
@@ -2600,11 +2615,11 @@ QtObject{
         if(!printStrokeValid(pendingPrint)){cancelPrintStroke();notice="PRINT STROKE SOURCE CHANGED";return false;}
         const tool=pendingPrint.mark.tool;pendingPrint=null;return applyPrintEdit(boardId,expected,value,source,tool);
     }
-    function importImage(record,source,cx,cy,labelPrefix){
+    function importImage(record,source,cx,cy,labelPrefix,working=null){
         if(record?.kind!=="image"||record.cmyk||typeof source!=="string"||!source.startsWith("file:")||!/^[a-f0-9]{64}$/.test(record.sha256)||!Number.isInteger(record.width)||!Number.isInteger(record.height)||record.width<1||record.height<1)return false;
         const metadata={dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:null};
-        if(!spawnCanvas(cx,cy,Math.max(8,record.width),Math.max(8,record.height),metadata,labelPrefix+" "+nextId))return false;
-        const id=selectedId,next=copy(boards);next[id].layers=[newLayer(1,[record])];delete next[id].classicPerspectiveTargetId;next[id].selectedLayerId="layer-1";next[id].nextLayerId=2;next[id].assetSources={};next[id].assetSources[record.sha256]=source;boards=next;notice="IMAGE IMPORTED";return true;
+        if(!spawnCanvas(cx,cy,Math.max(8,record.width),Math.max(8,record.height),metadata,labelPrefix+" "+nextId,null,null,false,null,0,working))return false;
+        const id=selectedId,next=copy(boards);next[id].layers=[newLayer(1,[record])];delete next[id].classicPerspectiveTargetId;next[id].selectedLayerId="layer-1";next[id].nextLayerId=2;next[id].assetSources=Object.assign({},next[id].assetSources??{},{[record.sha256]:source});boards=next;notice="IMAGE IMPORTED";return true;
     }
     function resizeSelectedDimensions(width,height){
         const b=selectedBoard;if(!b||printMark(b)||layerList(b).some(l=>RgbaTile.mark(l))||!validSize(width)||!validSize(height))return false;

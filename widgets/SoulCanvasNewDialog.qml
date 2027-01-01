@@ -12,11 +12,12 @@ Item{
     property var archive:null
     readonly property bool profilePrint:!!archive&&colorExpression==="CMYK"
     property bool printPending:false
+    property var workingDraft:null
     property bool printTransparent:false
     property bool preferTiled:false
     readonly property bool printTiled:profilePrint&&(preferTiled||pixelWidth*pixelHeight>4194304)
     property var printPreference:null
-    Component.onDestruction:if(printPending&&archive)archive.cancelPrintSelection(false)
+    Component.onDestruction:{if(printPending&&archive)archive.cancelPrintSelection(false);canvas?.workingProfile?.cancelNew(root)}
     Connections{
         target:root.archive
         ignoreUnknownSignals:true
@@ -136,7 +137,7 @@ Item{
         function onLoadedChanged(){root.hydrateSettings();}
     }
     function submit(){
-        if(printPending)return false;
+        if(printPending||canvas?.workingProfile?.busy)return false;
         if(recordTimelapse&&!recordSwitch.available){notice="TIMELAPSE RECORDER NOT AVAILABLE";return false;}
         if(animatedIllustration&&(!animationAvailable||!setCelCount(celCountInput.text))){notice="INVALID ANIMATION CEL SETTINGS";return false;}
         const name=fileName.text;
@@ -150,7 +151,7 @@ Item{
             printPending=true;notice="CHOOSE LOCAL CMYK ICC PROFILE";return true;
         }
         const guide=skyGuide.draftGuide();if(guide===false){notice="INVALID SKY OBSERVER OR UTC";return false;}
-        if(canvas.createCanvas(pixelWidth,pixelHeight,metadata,name,guide,guideOpacity===40?null:guideOpacity,recordTimelapse,previewSeed,animatedIllustration?celCount:0)){if(preferences)preferences.confirm(settingsRecord(skyGuide.draftObserverPreference()));created();return true;}
+        if(canvas.createCanvas(pixelWidth,pixelHeight,metadata,name,guide,guideOpacity===40?null:guideOpacity,recordTimelapse,previewSeed,animatedIllustration?celCount:0,colorExpression==="RGB"?workingDraft:null)){if(preferences)preferences.confirm(settingsRecord(skyGuide.draftObserverPreference()));created();return true;}
         notice=doc.notice;return false;
     }
     clip:true
@@ -292,6 +293,13 @@ Item{
                 Label{objectName:"soulNewBasicColorLabel";width:Math.min(132,parent.width);height:25;text:"BASIC COLOR EXPRESSION";colorWordInk:true;color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
                 Combo{objectName:"soulNewColorExpression";width:Math.min(100,parent.width);height:25;model:["RGB",root.archive?"CMYK (ICC print)":"CMYK (intent only)","Grayscale (intent only)"];starGroups:[[Colors.red,Colors.green,Colors.blue],[Colors.cyan,Colors.magenta,Colors.yellow],[Colors.white,"#808080",Colors.black]];currentIndex:["RGB","CMYK","Grayscale"].indexOf(root.colorExpression);onActivated:index=>{root.colorExpression=["RGB","CMYK","Grayscale"][index];if(root.colorExpression==="CMYK")root.animatedIllustration=false;if(root.profilePrint){root.paperEnabled=false;root.recordTimelapse=false;}}}
             }
+            Label{objectName:"soulNewWorkingRgbLabel";width:parent.width;visible:root.colorExpression==="RGB";height:visible?implicitHeight:0;text:"WORKING RGB // "+(root.workingDraft?.profile?.name??"sRGB (default)");color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
+            SoulSettingsModeButton{
+                objectName:"soulNewChooseWorkingRgb";width:parent.width;height:visible?25:0;visible:root.colorExpression==="RGB"&&!!root.canvas?.workingProfile
+                textOnly:true;labelText:"CHOOSE WORKING RGB ICC";enabled:root.canvas?.workingProfile?.rendererAvailable&&!root.canvas.workingProfile.busy
+                onTriggered:root.canvas.workingProfile.chooseNew(root,value=>root.workingDraft=value)
+            }
+            SoulSettingsModeButton{objectName:"soulNewDefaultWorkingRgb";width:parent.width;height:visible?25:0;visible:root.colorExpression==="RGB"&&!!root.workingDraft;textOnly:true;labelText:"USE DEFAULT sRGB";onTriggered:root.workingDraft=null}
             Label{objectName:"soulNewColorModelSummary";width:parent.width;text:root.profilePrint?(root.pixelWidth>8192||root.pixelHeight>8192||root.pixelWidth*root.pixelHeight>16000000?"PRINT LIMIT: 16M pixels, 8192px per side":"Actual CMYK separations • local ICC • "+(root.printTiled?"256px tiled Normal layers / 16M px":"Normal layers / 4M px")):root.colorExpression==="RGB"?"RGB display rendering":root.colorExpression+" metadata only • RGB preview";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
             ModeButton{objectName:"soulNewPrintAlpha";width:parent.width;height:26;visible:root.profilePrint;textOnly:true;bordered:true;selected:root.printTransparent;labelText:root.printTransparent?"CMYK + ALPHA":"OPAQUE CMYK";onTriggered:root.printTransparent=!root.printTransparent}
             ModeButton{objectName:"soulNewPrintTiled";width:parent.width;height:visible?26:0;visible:root.profilePrint&&root.pixelWidth*root.pixelHeight<=4194304;textOnly:true;bordered:true;selected:root.preferTiled;labelText:root.preferTiled?"TILED NORMAL LAYERS":"NORMAL LAYERS";onTriggered:root.preferTiled=!root.preferTiled}

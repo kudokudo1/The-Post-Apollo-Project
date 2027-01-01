@@ -11,6 +11,10 @@ Item {
     required property string boardId
     required property bool supported
     property var document:null
+    property string workingUri:""
+    property string workingDigest:""
+    readonly property string workingKey:workingDigest
+    onWorkingKeyChanged:{reset();Qt.callLater(restoreSaved)}
     property var result:null
     property string profileUri:""
     property string intent:"relative"
@@ -58,7 +62,7 @@ Item {
     }
     function start(uri,value,digest="",restore=false){
         if(!windowAvailable||!boardId||!supported||busy||worker.running||!uri)return false;
-        pending={kind:"proof",boardId:boardId,uri:uri,intent:value,digest:digest,restore:restore};
+        pending={kind:"proof",boardId:boardId,uri:uri,intent:value,digest:digest,restore:restore,workingUri:workingUri,workingDigest:workingDigest};
         notice="BUILDING ICC PROOF";worker.running=true;return true;
     }
     function restoreSaved(){
@@ -93,12 +97,13 @@ Item {
         onStarted:if(root.pending){
             const request=root.pending,q=request.kind==="save"?{operation:"stage-color-proof",uri:request.uri,intent:request.intent,digest:request.digest}:{uri:request.uri,intent:request.intent};
             if(request.kind==="proof"&&request.digest)q.expectedDigest=request.digest;
+            if(request.kind==="proof"&&request.workingDigest){q.sourceUri=request.workingUri;q.sourceDigest=request.workingDigest;}
             write(JSON.stringify(q)+"\n");
         }
         stdout:StdioCollector{id:receipt}
         onExited:code=>{
             const request=root.pending;root.pending=null;
-            if(!request||request.boardId!==root.boardId||!root.supported||!root.windowAvailable)return;
+            if(!request||request.boardId!==root.boardId||!root.supported||!root.windowAvailable||request.kind==="proof"&&request.workingDigest!==root.workingDigest)return;
             let value=null;try{value=JSON.parse(receipt.text);}catch(error){}
             if(request.kind==="save"){
                 const q=value?.profile;

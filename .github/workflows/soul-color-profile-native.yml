@@ -3,6 +3,15 @@ on:
   pull_request:
     paths:
       - 'widgets/SoulColorProof*.qml'
+      - 'widgets/SoulWorkingProfileSession.qml'
+      - 'widgets/SoulCanvasNewDialog.qml'
+      - 'widgets/SoulArtboardControls.qml'
+      - 'widgets/SoulCanvasArchiveReader.qml'
+      - 'widgets/SoulCanvasExport.qml'
+      - 'widgets/SoulExportScopePolicy.js'
+      - 'scripts/soul/canvas_export.py'
+      - 'tests/components/*soul_working_rgb*'
+      - 'tests/fixtures/SoulWorkingProfileNative.qml'
       - 'widgets/SoulArtboardViewport.qml'
       - 'widgets/SoulWorkspace.qml'
       - 'widgets/SoulViewPanel.qml'
@@ -34,7 +43,7 @@ jobs:
           set -euo pipefail
           p=$(mktemp -d)
           fixture="$PWD/.soul-icc-persistence-test.qml"
-          trap 'rm -rf -- "$p"; rm -f tests/components/soul-proof-fixture.png tests/components/soul-proof-fixture.png.json "$fixture"' EXIT
+          trap 'rm -rf -- "$p"; rm -f tests/components/soul-proof-fixture.png tests/components/soul-proof-fixture.png.json tests/components/soul-working-fixture.png "$fixture"' EXIT
           mkdir -p "$p/home" "$p/runtime" "$p/imports/Quickshell/Io" "$p/imports/qs/services/location"
           chmod 700 "$p/runtime"
           printf 'module Quickshell\nsingleton Quickshell 1.0 Quickshell.qml\n' > "$p/imports/Quickshell/qmldir"
@@ -53,3 +62,11 @@ jobs:
           cp tests/fixtures/SoulColorProofPersistenceNative.qml "$fixture"
           if test -f /usr/share/ghostscript/iccprofiles/default_cmyk.icc; then export PA_TEST_CMYK_ICC=/usr/share/ghostscript/iccprofiles/default_cmyk.icc; else export PA_TEST_CMYK_ICC=/usr/share/color/icc/ghostscript/default_cmyk.icc; fi
           QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl timeout 25s qs --no-color -p "$fixture"
+          if test -f /usr/share/ghostscript/iccprofiles/a98.icc; then export PA_TEST_WORKING_ICC=/usr/share/ghostscript/iccprofiles/a98.icc; else export PA_TEST_WORKING_ICC=/usr/share/color/icc/ghostscript/a98.icc; fi
+          PA_SOUL_WORKING_TEST_OUTPUT="$PWD/tests/components/soul-working-fixture.png" python3 -B tests/components/test_soul_working_rgb.py
+          QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib64/qt6/bin/qmltestrunner -import "$p/imports" -input tests/components/tst_soul_working_rgb.qml
+          export PA_SOUL_WORKING_NATIVE_DIR="$p/working-native"
+          mkdir -p "$PA_SOUL_WORKING_NATIVE_DIR"
+          cp tests/fixtures/SoulWorkingProfileNative.qml "$fixture"
+          QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl timeout 25s qs --no-color -p "$fixture"
+          python3 -B tests/components/test_soul_working_rgb.py

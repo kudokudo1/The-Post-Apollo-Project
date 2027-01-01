@@ -24,6 +24,7 @@ Item {
     property bool chromeMenuOpen:false
     property bool viewOpen:false
     readonly property alias colorProof:canvasViewport.colorProof
+    readonly property alias workingProfile:canvasViewport.workingProfile
     property bool selectionOpen:false
     property bool perspectiveOpen:false
     property bool layerOpen:false

@@ -14,6 +14,7 @@ function boardSnapshot(b,layers){
     // admitted local archive-owned sources, never fetched by this policy.
     const v={id:b.id,width:b.width??b.size,height:b.height??b.size,layers:layers,layerFolders:b.layerFolders??[],assetSources:b.assetSources??{},metadata:b.metadata??null};
     if(b.printComposite)v.printComposite=b.printComposite;
+    if(b.workingProfile)v.workingProfile=b.workingProfile;
     return copy(v);
 }
 function singleBoard(b,layers,source){

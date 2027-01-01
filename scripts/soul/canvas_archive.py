@@ -146,6 +146,9 @@ def document(obj):
     if "proofProfile" in obj:
         need(not isinstance(obj.get("metadata"),dict) or obj["metadata"].get("colorExpression")!="CMYK","RGB DOCUMENT PROOF REQUIRED")
         Icc.ref(obj["proofProfile"]);common+=("proofProfile",)
+    if "workingProfile" in obj:
+        need(not isinstance(obj.get("metadata"),dict) or obj["metadata"].get("colorExpression")=="RGB","WORKING RGB DOCUMENT REQUIRED")
+        Icc.working_ref(obj["workingProfile"]);common+=("workingProfile",)
     if "animation" in obj:common+=("animation",)
     if "soloVisibility" in obj:common+=("soloVisibility",)
     if "timelapse" in obj:common+=("timelapse",)
@@ -1004,6 +1007,11 @@ def sources(root,doc,allow_missing_proof=False):
         # checked when admitted and on streaming frame read, not loaded all at once.
         timeline_owner(root).status(doc["timelapse"])
     paths={}
+    if doc.get("workingProfile"):
+        profile=doc["workingProfile"]
+        try:_,path=Icc.verify_working(asset_folder(root,False),profile);paths[profile["digest"]]=path.as_uri()
+        except (OSError,ValueError,ImportError):
+            if not allow_missing_proof:raise Refused("WORKING ICC ASSET UNAVAILABLE // RESELECT OR ASSIGN sRGB") from None
     if doc.get("proofProfile"):
         profile=doc["proofProfile"]
         try:paths[profile["digest"]]=Icc.verify(asset_folder(root,False),profile).as_uri()
@@ -1062,10 +1070,10 @@ def chosen_photo_bytes(title="Choose a local Canvas photo"):
     return owner.read_picture(path)
 
 
-def normalize_picture(raw,local_format=None):
+def normalize_picture(raw,local_format=None,retain_rgb_source=False,convert_for_target=False,target_raw=None):
     from PIL import Image, ImageFile, ImageOps
     need(isinstance(raw,bytes) and 0<len(raw)<=(FileTarget.LIMIT if local_format else MAX_IMAGE_BYTES) and not ImageFile.LOAD_TRUNCATED_IMAGES,"IMAGE_FILE_LIMIT")
-    declared_size=None
+    declared_size=None;working=None
     if local_format=="svg":
         # Only the self-contained flattened SVG produced by Save As is admitted.
         match=re.fullmatch(rb'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="([0-9]+)" height="([0-9]+)" viewBox="0 0 \1 \2"><title>Flattened artwork export</title><image width="\1" height="\2" xlink:href="data:image/png;base64,([A-Za-z0-9+/=]+)"/></svg>\n',raw)
@@ -1083,18 +1091,47 @@ def normalize_picture(raw,local_format=None):
         with Image.open(io.BytesIO(raw),formats=formats) as source:
             need(source.size==(w,h),"IMAGE_DECODE_MISMATCH")
             source.load()
-            # Retain rendered pixel colors/alpha, strip EXIF and any source path.
+            # Retain numerical RGB/alpha. An explicit Open carries a valid
+            # embedded working profile separately, never as a duplicate raw
+            # image tag that could be converted by the display twice.
+            raw_icc=source.info.get("icc_profile")
+            if retain_rgb_source and raw_icc and source.mode in ("RGB","RGBA","P","PA"):
+                try:Icc.working_receipt(raw_icc);working=raw_icc
+                except (ValueError,ImportError):working=None
             with ImageOps.exif_transpose(source) as oriented:
                 with oriented.convert("RGBA") as pixels:
                     w,h=pixels.size
-                    target=io.BytesIO();pixels.save(target,format="PNG")
+                    if (convert_for_target or retain_rgb_source and source.mode=="CMYK") and (raw_icc or target_raw is not None):
+                        from PIL import ImageCms
+                        from color_profile_proof import checked_profile
+                        target_profile=checked_profile(target_raw) if target_raw is not None else ImageCms.createProfile("sRGB")
+                        source_profile=ImageCms.createProfile("sRGB");mode="RGB";actual=pixels.convert("RGB")
+                        if raw_icc:
+                            try:
+                                candidate=checked_profile(raw_icc)
+                                c=candidate.profile.xcolor_space.strip()
+                                if c=="RGB" and oriented.mode in ("RGB","RGBA","P","PA"):source_profile=candidate
+                                elif c=="CMYK" and oriented.mode=="CMYK":source_profile=candidate;mode="CMYK";actual=oriented
+                            except (ValueError,ImageCms.PyCMSError):pass # invalid embedded metadata; default numeric fallback
+                        if raw_icc or target_raw is not None:
+                            try:
+                                t=ImageCms.buildTransform(source_profile,target_profile,mode,"RGB",renderingIntent=ImageCms.Intent.RELATIVE_COLORIMETRIC)
+                                converted=ImageCms.applyTransform(actual,t);converted.putalpha(pixels.getchannel("A"));pixels=converted
+                            except ImageCms.PyCMSError:raise Refused("IMAGE ICC CONVERSION UNAVAILABLE // NO IMPORT") from None
+                    target=io.BytesIO();pixels.save(target,format="PNG",icc_profile=None)
                 png=target.getvalue()
     need(0<len(png)<=MAX_ASSET_BYTES,"IMAGE_ASSET_LIMIT")
-    return png,w,h
+    return (png,w,h,working) if retain_rgb_source else (png,w,h)
 
 
-def admit_picture(raw,local_format=None):
-    png,w,h=normalize_picture(raw,local_format)
+def admit_picture(raw,local_format=None,retain_rgb_source=False,convert_for_target=False,target_working=None):
+    target_raw=None
+    if target_working is not None:
+        root=folder(False);need(root is not None,"WORKING ICC ASSET UNAVAILABLE")
+        try:target_raw,_=Icc.verify_working(asset_folder(root,False),target_working)
+        except (ValueError,OSError,ImportError):raise Refused("WORKING ICC ASSET UNAVAILABLE") from None
+    if retain_rgb_source:png,w,h,working=normalize_picture(raw,local_format,True)
+    else:png,w,h=normalize_picture(raw,local_format,False,convert_for_target,target_raw);working=None
     root=folder(True);assets=asset_folder(root,True)
     sha=hashlib.sha256(png).hexdigest()
     record={"kind":"image","sha256":sha,"width":w,"height":h}
@@ -1112,7 +1149,11 @@ def admit_picture(raw,local_format=None):
             finally:os.close(dir_fd)
         finally:
             if os.path.exists(temp):os.unlink(temp)
-    return {"ok":True,"image":record,"source":read_asset(root,record).as_uri()}
+    result={"ok":True,"image":record,"source":read_asset(root,record).as_uri()}
+    if working is not None:
+        q,path=Icc.admit_working_bytes(assets,working)
+        result["working"]={"profile":q,"source":path.as_uri()}
+    return result
 
 
 def listing(root):
@@ -1339,6 +1380,11 @@ def run(req):
     need(isinstance(req, dict) and isinstance(req.get("operation"), str))
     op = req["operation"]
     if op.startswith("timelapse-"):return timeline_command(req)
+    if op=="stage-working-profile":
+        exact(req,("operation","uri"))
+        try:key,path=Icc.admit_working(asset_folder(folder(True),True),req["uri"])
+        except (ValueError,ImportError):raise Refused("WORKING RGB ICC REQUIRED") from None
+        return {"ok":True,"profile":key,"source":path.as_uri()}
     if op=="stage-color-proof":
         exact(req,("operation","uri","intent","digest"))
         try:key,path=Icc.admit(asset_folder(folder(True),True),req["uri"],req["intent"],req["digest"])
@@ -1353,15 +1399,16 @@ def run(req):
         root=folder(False);entry=get(root,req["ref"])
         return {"ok":True,"entry":entry,"assetSources":sources(root,entry["document"],allow_missing_proof=True)}
     if op in ("open-local-image","import-local-image"):
-        exact(req,("operation","path","identity","size","modified","change"))
+        exact(req,("operation","path","identity","size","modified","change")+(("targetWorking",) if op=="import-local-image" and "targetWorking" in req else ()))
         try:raw,receipt=FileTarget.read_selected(req["path"],req["identity"],req["size"],req["modified"],req["change"])
         except FileTarget.Invalid as exc:raise Refused(str(exc)) from None
-        result=admit_picture(raw,receipt["format"])
+        result=admit_picture(raw,receipt["format"],retain_rgb_source=op=="open-local-image",convert_for_target=op=="import-local-image",target_working=req.get("targetWorking"))
         if op=="open-local-image":result["fileTarget"]=receipt
         return result
     if op in ("import-clipboard","import-photo","import-file-object-clipboard","import-file-object-photo"):
-        exact(req,("operation",))
-        return admit_picture(clipboard_bytes() if op in ("import-clipboard","import-file-object-clipboard") else chosen_photo_bytes("Choose a local File Object source" if op=="import-file-object-photo" else "Choose a local Canvas photo"))
+        existing=op.startswith("import-file-object-")
+        exact(req,("operation",)+(("targetWorking",) if existing and "targetWorking" in req else ()))
+        return admit_picture(clipboard_bytes() if op in ("import-clipboard","import-file-object-clipboard") else chosen_photo_bytes("Choose a local File Object source" if op=="import-file-object-photo" else "Choose a local Canvas photo"),retain_rgb_source=not existing,convert_for_target=existing,target_working=req.get("targetWorking"))
     if op=="stage-rgba-affine":
         exact(req,("operation","width","height","layers","runs","matrix"))
         return tile_owner(folder(False),lambda store:RgbaAffine.transform_layers(store,req["width"],req["height"],req["layers"],req["runs"],req["matrix"]),False,Rgba.RgbaStore)

@@ -35,6 +35,7 @@ from MachineSwayRead import PreviewError
 from MachineGeometryV2 import GeometryError
 from MachineGeometryStoreV2 import GeometryStoreError, load_geometry
 from MachineCheckpointStore import StoreError, load as load_legacy
+from MachineSameSessionWindowIdentity import load_receipt, IdentityError
 from MachineCheckpointAnnotations import (
     AnnotationError, get_annotation, set_annotation, list_annotation_names)
 from MachineCheckpointNotesCLI import _input as _decode_notes_input
@@ -111,11 +112,16 @@ def _verified_receipt(saved, *, geometry_reader=load_geometry,
                   "windows": len(data["windows"])}
         if actual != checkpoint["counts"]:
             raise BridgeError("READBACK COUNTS DO NOT MATCH")
-        return dict(saved, verification={
-            "status": "readback_verified", "counts": actual,
-            "geometry": True, "legacy": True,
-        })
-    except (BridgeError, GeometryStoreError, StoreError, sqlite3.Error,
+        verification={"status":"readback_verified","counts":actual,
+                      "geometry":True,"legacy":True}
+        if "same_session_windows" in saved:
+            count=saved["same_session_windows"]
+            receipt=load_receipt(checkpoint_id,data)
+            if type(count) is not int or not 2<=count<=actual["windows"] or receipt is None or len(receipt["rows"])!=count:
+                raise BridgeError("SAME-SESSION READBACK DOES NOT MATCH")
+            verification["same_session_windows"]=count
+        return dict(saved,verification=verification)
+    except (BridgeError, GeometryStoreError, StoreError, IdentityError, sqlite3.Error,
             OSError, ValueError, TypeError, KeyError):
         return dict(saved, status="saved_unverified", verification={
             "status": "readback_unavailable",
@@ -124,7 +130,7 @@ def _verified_receipt(saved, *, geometry_reader=load_geometry,
 
 def save_request(request, *, read_runner=subprocess.run,
                  store_adapter=None, key_factory=None,
-                 geometry_reader=load_geometry, legacy_reader=load_legacy):
+                 geometry_reader=load_geometry, legacy_reader=load_legacy, identity_probe=None):
     """Single explicit SAVE call; no confirmation click or preview required."""
     if not isinstance(request, dict) or set(request) != {
             "label", "review", "selection"}:
@@ -160,6 +166,7 @@ def save_request(request, *, read_runner=subprocess.run,
         options["store_adapter"] = store_adapter
     if key_factory is not None:
         options["key_factory"] = key_factory
+    if identity_probe is not None:options["identity_probe"]=identity_probe
     saved = capture_and_save(**options)
     return _verified_receipt(saved, geometry_reader=geometry_reader,
                              legacy_reader=legacy_reader)

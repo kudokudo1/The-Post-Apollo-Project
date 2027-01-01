@@ -1426,7 +1426,10 @@ PanelWindow {
             machineSaveBridgeStatus = "SAVED + VERIFIED // "
                 + data.verification.counts.outputs + " MON // "
                 + data.verification.counts.workspaces + " WS // "
-                + data.verification.counts.windows + " WINDOWS";
+                + data.verification.counts.windows + " WINDOWS"
+                + (Number.isInteger(data.verification.same_session_windows)
+                    && data.verification.same_session_windows > 1
+                    ? " // " + data.verification.same_session_windows + " SAME-SESSION WINDOWS VERIFIED" : "");
             if (machineSaveBridgeOrigin === "mark") {
                 machinePersistentMarkStatus = "MARK SAVED + VERIFIED // "
                     + data.verification.counts.outputs + " MON // "

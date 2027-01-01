@@ -23,12 +23,14 @@ from MachineMoveApproval import MoveApprovalGate
 from MachineMoveReviewRead import _candidate_request
 from MachineMoveApply import apply_one
 from MachineMoveJournal import MoveJournal, suggested_path
-from MachineOrdinaryGeometry import restore_floating, read_saved
+from MachineOrdinaryGeometry import restore_floating, read_saved, same_session_group, GeometryRefused
+from MachineSameSessionWindowIdentity import session_fingerprint, IdentityError
 from MachineOrdinaryTiledGeometry import restore_two_tiles
 from MachineOrdinarySplitGeometry import restore_split_tree
 
 MAX_APPS = 40
 MAX_LAUNCHES = 12
+MAX_SAME_SESSION_WINDOWS = 40
 DESKTOP_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
 DENIED_DESKTOP_IDS = frozenset(("quickshell", "sway", "swayfx", "swaypx"))
 RESULT_KIND = "machine-one-click-restore-result"
@@ -89,6 +91,8 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
                        geometry_adapter=restore_floating,
                        tiled_adapter=restore_two_tiles,
                        split_adapter=restore_split_tree,
+                       same_session_group_adapter=same_session_group,
+                       identity_probe=session_fingerprint,
                        sleep=time.sleep):
     saved = load_adapter(checkpoint_id)
     if (not isinstance(saved, dict) or saved.get("status") != "loaded"
@@ -127,6 +131,7 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
     items = []
     launches = 0
     stopped = False
+    same_session_budget=MAX_SAME_SESSION_WINDOWS
     for app_id in sorted(apps):
         if stopped:
             counts["skipped"] += 1
@@ -134,9 +139,56 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
                           "reason": "RESTORE STOPPED AFTER AN UNCERTAIN MOVE"})
             continue
         if len(apps[app_id]) != 1:
-            counts["skipped"] += 1
-            items.append({"app_id": app_id, "outcome": "skipped",
-                          "reason": "MULTIPLE WINDOWS NEED DISTINCT IDENTITIES"})
+            # Never launch missing duplicate instances, match them by
+            # title/order/position or use the app-only ordinary move path.
+            # A complete, already mapped floating group can use exact
+            # native same-compositor receipts saved by the explicit SAVE.
+            group=apps[app_id]
+            try:
+                if geometry is None or not all(w.get("floating") is True for w in group):
+                    raise GeometryRefused("MULTIPLE WINDOWS NEED DISTINCT IDENTITIES")
+                if len(group)>same_session_budget:
+                    raise GeometryRefused("MULTIPLE WINDOWS; SAME-SESSION RESTORE LIMIT")
+                preflight=same_session_group_adapter(checkpoint_id,document,geometry,app_id,
+                    read_runner=read_runner,identity_probe=identity_probe)
+                keys=preflight["keys"]
+                if len(keys)!=len(group) or len(set(keys))!=len(keys):
+                    raise GeometryRefused("MULTIPLE WINDOWS; INCOMPLETE SAME-SESSION GROUP")
+            except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError) as exc:
+                counts["skipped"]+=1
+                if geometry is not None and all(w.get("floating") is True for w in group):
+                    geometry_counts["unavailable"]+=len(group)
+                reason=str(exc) if isinstance(exc,(GeometryRefused,IdentityError)) else "MULTIPLE WINDOWS NEED DISTINCT IDENTITIES"
+                items.append({"app_id":app_id,"outcome":"skipped",
+                              "reason":reason if "MULTIPLE WINDOWS" in reason else "MULTIPLE WINDOWS // "+reason})
+                continue
+            same_session_budget-=len(keys)
+            group_stopped=False
+            for ordinal,key in enumerate(keys,1):
+                if group_stopped or stopped:
+                    counts["skipped"]+=1;geometry_counts["unavailable"]+=1
+                    items.append({"app_id":app_id,"outcome":"skipped",
+                        "reason":"SAME-SESSION WINDOW GROUP STOPPED","geometry":"unavailable"})
+                    continue
+                try:
+                    result=geometry_adapter(checkpoint_id,document,geometry,app_id,
+                        allow_cold_float=False,read_runner=read_runner,command_runner=command_runner,
+                        journal=journal_factory(suggested_path()),sleep=sleep,
+                        same_session_key=key,identity_probe=identity_probe,expected_same_session_receipt=preflight["receipt"])
+                except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError):
+                    result={"status":"uncertain","reason":"SAME-SESSION WINDOW JOURNAL OR OBSERVATION UNAVAILABLE"}
+                if result["status"] in ("verified","already"):
+                    outcome="moved" if result["status"]=="verified" else "in_place"
+                    counts[outcome]+=1;geometry_counts["verified"]+=1
+                    items.append({"app_id":app_id,"outcome":outcome,
+                        "reason":f"WINDOW {ordinal}/{len(keys)} // "+result["reason"],"geometry":"verified"})
+                else:
+                    counts["skipped"]+=1;geometry_counts["unavailable"]+=1
+                    group_stopped=True
+                    if result["status"]=="uncertain":stopped=True
+                    items.append({"app_id":app_id,"outcome":"skipped",
+                        "reason":f"WINDOW {ordinal}/{len(keys)} // "+result["reason"],
+                        "geometry":"uncertain" if stopped else "unavailable"})
             continue
         try:
             resolution = resolve_adapter(document, runner=read_runner)

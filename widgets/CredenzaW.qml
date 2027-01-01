@@ -885,7 +885,9 @@ PanelWindow {
                 onEditRequested: (action, entry) => root.requestEdit(action, entry)
                 onEditSubmitted: name => root.submitEdit(name)
                 onEditCanceled: root.cancelEditor()
-                cdAvailable: !root.pendingCd && !root.pendingTape && !root.pendingDisc && !root.topMediaPacket && root.topPort.visible
+                // Both CD issue and passive/file/cassette Set Out use
+                // the exact same top-slot admission and pending ownership.
+                cdAvailable: !root.soulPickerActive && root.fileOutletAvailable
                 cdFeedback: root.topMediaFeedback
                 onCdRequested: row => root.setOutCredenzaCd(row)
                 writeCdrVisible: root.shelfMediaDeck?.opticalBlankDisc?.kind === "data-cdr"

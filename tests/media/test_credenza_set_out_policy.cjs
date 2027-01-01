@@ -1,0 +1,21 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const code=fs.readFileSync("widgets/CredenzaSetOutPolicy.js","utf8").replace(/^\.pragma library\s*/,"");
+const policy=vm.createContext({});vm.runInContext(code,policy);
+const folder="/fixture/Music",row={kind:"f",path:folder+"/song.wav",identity:["1","2"],sizeBytes:0,modifiedExact:"fixture"};
+const all={file:true,cd:true,dvd:false,cassette:true,blocked:false};
+const id=(r,opts=all)=>policy.route(r,folder,opts)?.id??null;
+assert.equal(id(row),"cd");
+assert.equal(id(row,{...all,cd:false,dvd:true}),"dvd");
+assert.equal(id(row,{...all,cd:false,dvd:false}),"file");
+const directory={kind:"d",isDir:true,path:folder+"/Album",identity:["1","9"]};
+assert.equal(id(directory),"cassette");
+for(const bad of [{...row,kind:"l"},{...row,isParent:true},{...row,path:"/other/song.wav"},{...row,identity:null},{...row,identity:["1","x"]},{...row,modifiedExact:""},{...row,sizeBytes:-1}])
+  assert.equal(id(bad),null);
+assert.equal(id(row,{...all,blocked:true}),null);
+const route=policy.route(row,folder,all),ticket=policy.ticket(row,folder,route);
+assert.ok(policy.current(ticket,row,folder,route));
+assert.ok(!policy.current(ticket,{...row},folder,route));
+assert.ok(!policy.current(ticket,row,"/other",route));
+assert.ok(!policy.current(ticket,row,folder,policy.route(row,folder,{...all,cd:false})));
+assert.ok(!policy.current(ticket,row,folder,null));
+console.log("Credenza exact contextual Eject policy: PASS");

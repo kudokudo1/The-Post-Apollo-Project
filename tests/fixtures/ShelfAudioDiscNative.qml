@@ -35,8 +35,8 @@ ShellRoot {
                 witness.phase=1;return;
             }
             if (witness.phase===1) {
-                const key=witness.find(layout,"shelfSetOutCd");
-                if (!key?.visible || !key.available || !key.width) return;
+                const key=witness.find(layout,"shelfSetOutEject");
+                if (!key?.visible || !key.available || !key.width || layout.outletRoute!=="cd") return;
                 if(!pointer.mouseClick(key,key.width/2,key.height/2,Qt.LeftButton,Qt.NoModifier,0))throw Error("actual CD key pointer failed");
                 witness.phase=2;return;
             }

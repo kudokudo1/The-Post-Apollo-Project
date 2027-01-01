@@ -10,6 +10,7 @@ import "../components/MediaFormatReference.js" as FormatReference
 import "CredenzaFileSizes.js" as Sizes
 import "CredenzaMediaBrowsing.js" as MediaBrowse
 import "CredenzaSoulSavePolicy.js" as SavePolicy
+import "CredenzaSetOutPolicy.js" as Outlet
 
 // One live browser uses the existing media artwork, file and physical carrier controls.
 // Legacy isolated layout fixtures retain their original scope.
@@ -114,6 +115,33 @@ FocusScope {
         && [homePath,homePath+"/Music",homePath+"/Videos"].includes(currentPath)
     readonly property bool canSetOutDvd: mediaActionRow && dvdAvailable && !scanning && !!selectedEntry
         && /\.mp4$/i.test(selectedEntry.name) && MediaBrowse.typedDvdFolder(currentPath,homePath)
+    // One physical Eject key. This is the single current admitted route;
+    // CredenzaW's existing exact asynchronous owner remains authoritative.
+    readonly property bool writingToOptical: writeCdrVisible && /\.wav$/i.test(selectedEntry?.name ?? "")
+    readonly property bool canWriteCdr: writingToOptical && writeCdrAvailable && !scanning
+        && !soulImagePicker && !editAction && mediaActionRow && Formats.audioSeatAllowed(selectedEntry?.name)
+    readonly property var outletDefault: Outlet.route(selectedEntry,currentPath,{
+        blocked:soulImagePicker||scanning||!!editAction,
+        cassette:cassetteFolderSelected&&cassetteAvailable,
+        file:regularOutletRow&&fileOutletAvailable,
+        cd:!writingToOptical&&cdAvailable&&mediaActionRow&&Formats.audioSeatAllowed(selectedEntry?.name),
+        dvd:canSetOutDvd
+    })
+    readonly property string outletRoute: outletDefault?.id??""
+    readonly property string outletFeedback: outletRoute==="cassette"?cassetteFeedback:
+        outletRoute==="cd"?cdFeedback:outletRoute==="dvd"?dvdFeedback:fileOutletFeedback
+    function captureOutlet(){return Outlet.ticket(selectedEntry,currentPath,outletDefault)}
+    function outletCurrent(ticket){return Outlet.current(ticket,selectedEntry,currentPath,outletDefault)}
+    function sendOut(ticket) {
+        const id=ticket?.route;
+        if(!outletCurrent(ticket))return false;
+        if(id==="cassette")cassetteRequested(ticket.row);
+        else if(id==="file")fileOutletRequested(ticket.row);
+        else if(id==="cd")cdRequested(ticket.row);
+        else if(id==="dvd")dvdRequested(ticket.row);
+        else return false;
+        return true;
+    }
     required property var fileProvider
     readonly property string currentPath: fileProvider.currentDir
     readonly property string homePath: fileProvider.homeDir
@@ -1385,21 +1413,52 @@ FocusScope {
                     // becomes selected. Keep it separate from file edits.
                     Layout.fillWidth: true
                     spacing: 4
-                    HardwareKey {
-                        objectName: root.cassetteFolderSelected ? "shelfSetOutCassette" : "shelfSetOutFile"
-                        label: root.cassetteFolderSelected ? "SET OUT CASSETTE" : "SET OUT FILE"
-                        cassetteGlyph: root.cassetteFolderSelected
-                        wide:true
-                        accentColor:Colors.cyan
-                        available: !root.soulImagePicker && !root.scanning && (root.cassetteFolderSelected ? root.cassetteAvailable
-                            : root.regularOutletRow && root.fileOutletAvailable)
-                        accessibleLabel: root.cassetteFolderSelected
-                            ? "Set this exact folder out from the Credenza top slot as a cassette"
-                            : "Set this exact local file out as a passive carrier"
-                        onTriggered: {
-                            if (root.cassetteFolderSelected) root.cassetteRequested(root.selectedEntry);
-                            else root.fileOutletRequested(root.selectedEntry);
+                    MediaEjectButton {
+                        id:outletEject
+                        objectName:"shelfSetOutEject"
+                        Layout.preferredWidth:Math.ceil(62*root.hardwareScale)
+                        Layout.minimumWidth:Layout.preferredWidth
+                        Layout.maximumWidth:Layout.preferredWidth
+                        Layout.preferredHeight:Math.ceil(62*root.hardwareScale)
+                        Layout.minimumHeight:Layout.preferredHeight
+                        Layout.maximumHeight:Layout.preferredHeight
+                        ejectMaterial:root.material
+                        available:!!root.outletDefault
+                        visible:!root.soulImagePicker
+                        acceptedButtons:Qt.LeftButton
+                        keyboardActivationSignal:"leftClicked"
+                        activeFocusOnTab:available
+                        Accessible.name:root.outletDefault?.label??"Set out selected item"
+                        Accessible.description:"Eject the selected item as its displayed carrier."
+                        property var pressedOutlet:null
+                        onPressedChanged:if(pressed)pressedOutlet=root.captureOutlet()
+                        onAvailableChanged:if(!available){pressedOutlet=null;keyboardPressPaint=false}
+                        onActiveFocusChanged:if(!activeFocus&&keyboardPressPaint){keyboardPressPaint=false;pressedOutlet=null}
+                        onLeftClicked:event=>{
+                            const ticket=event?pressedOutlet:root.captureOutlet();
+                            pressedOutlet=null;
+                            if(ticket?.route===root.outletRoute)root.sendOut(ticket);
                         }
+                        Accessible.onPressAction:if(available)root.sendOut(root.captureOutlet())
+                        Keys.onPressed:event=>{
+                            if(!available)return;
+                            if([Qt.Key_Space,Qt.Key_Return,Qt.Key_Enter].includes(event.key)&&event.modifiers===Qt.NoModifier){
+                                if(!event.isAutoRepeat)keyboardPressPaint=true;event.accepted=true;
+                            }
+                        }
+                        Keys.onReleased:event=>{
+                            if([Qt.Key_Space,Qt.Key_Return,Qt.Key_Enter].includes(event.key)&&keyboardPressPaint&&!event.isAutoRepeat){
+                                const ticket=pressedOutlet;keyboardPressPaint=false;pressedOutlet=null;
+                                if(ticket?.route===root.outletRoute)root.sendOut(ticket);event.accepted=true;
+                            }
+                        }
+                    }
+                    HardwareKey {
+                        visible: root.unifiedBrowser||(!root.filesView && root.usbConnected)
+                        objectName: "shelfSendOpticalUsb"; label: "SEND USB"; wide: true; accentColor: Colors.cyan
+                        accessibleLabel: "Send the selected MP4 and its bytes to the connected Optical USB-C inbox"
+                        available: root.canSendUsb
+                        onTriggered: root.usbRequested(root.selectedEntry)
                     }
                     HardwareKey {
                         visible:root.canOpenFolder
@@ -1409,38 +1468,37 @@ FocusScope {
                         accessibleLabel:"Open the selected folder"
                         onTriggered:root.openFolder()
                     }
-                    EngravedStatus {
-                        Layout.fillWidth:true
-                        Layout.minimumWidth:0
-                        text:root.cassetteFolderSelected ? root.cassetteFeedback : root.fileOutletFeedback
+                    ColumnLayout {
+                        Layout.fillWidth:true;Layout.minimumWidth:0;spacing:1
+                        visible:!root.soulImagePicker
+                        GohuText {
+                            Layout.fillWidth:true;Layout.minimumWidth:0
+                            text:root.outletDefault?.label??"SET OUT // UNAVAILABLE"
+                            font.pixelSize:root.readable(11)
+                            color:root.outletDefault?Colors.cyan:Colors.rose
+                            elide:Text.ElideRight
+                        }
+                        GohuText {
+                            Layout.fillWidth:true;Layout.minimumWidth:0
+                            text:root.outletFeedback
+                            font.pixelSize:root.readable(9);color:Colors.white;opacity:.78
+                            elide:Text.ElideRight;visible:text.length>0
+                        }
                     }
                 }
                 RowLayout {
-                    visible:root.unifiedBrowser||!root.filesView
+                    visible:root.writingToOptical&&!root.soulImagePicker
                     Layout.fillWidth: true
                     spacing: 4
+                    // A real CD-R write is not a Set Out operation.
+                    // Retain its explicit separate action when the current
+                    // exact blank and selected WAV admit it.
                     HardwareKey {
-                        visible: root.unifiedBrowser||!root.filesView
-                        objectName: "shelfSetOutDvd"; label: "SET OUT DVD"; wide: true; accentColor: Colors.cyan
-                        accessibleLabel: "Set the selected MP4 out as a DVD to drag onto Optical"
-                        available: root.canSetOutDvd
-                        onTriggered: root.dvdRequested(root.selectedEntry)
-                    }
-                    HardwareKey {
-                        visible: root.unifiedBrowser||(!root.filesView && Formats.audioSeatAllowed(root.selectedEntry?.name))
-                        objectName: root.writeCdrVisible && /\.wav$/i.test(root.selectedEntry?.name ?? "") ? "shelfWriteCdr" : "shelfSetOutCd"
-                        readonly property bool writingToOptical: objectName === "shelfWriteCdr"
-                        label: writingToOptical ? "WRITE CD-R" : "SET OUT CD"; wide: true; accentColor: writingToOptical ? Colors.yellow : Colors.cyan
-                        accessibleLabel: writingToOptical ? "Write the selected WAV to the seated PX-9 Data CD-R" : "Set the selected audio file out from the Credenza top slot as a disc"
-                        available: (writingToOptical ? root.writeCdrAvailable : root.cdAvailable) && !root.scanning && root.mediaActionRow && Formats.audioSeatAllowed(root.selectedEntry?.name)
-                        onTriggered: if (writingToOptical) root.writeCdrRequested(root.selectedEntry); else root.cdRequested(root.selectedEntry)
-                    }
-                    HardwareKey {
-                        visible: root.unifiedBrowser||(!root.filesView && root.usbConnected)
-                        objectName: "shelfSendOpticalUsb"; label: "SEND USB"; wide: true; accentColor: Colors.cyan
-                        accessibleLabel: "Send the selected MP4 and its bytes to the connected Optical USB-C inbox"
-                        available: root.canSendUsb
-                        onTriggered: root.usbRequested(root.selectedEntry)
+                        visible:root.writingToOptical&&!root.soulImagePicker
+                        objectName:"shelfWriteCdr";label:"WRITE CD-R";wide:true;accentColor:Colors.yellow
+                        accessibleLabel:"Write the selected WAV to the seated PX-9 Data CD-R"
+                        available:root.canWriteCdr
+                        onTriggered:if(root.canWriteCdr)root.writeCdrRequested(root.selectedEntry)
                     }
                     Item{Layout.fillWidth:true;Layout.minimumWidth:0}
                 }

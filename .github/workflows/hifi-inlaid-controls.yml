@@ -4,6 +4,7 @@ on:
     paths:
       - ".github/workflows/hifi-inlaid-controls.yml"
       - "components/ActionButton.qml"
+      - "components/MediaEjectButton.qml"
       - "components/MoldedBeanKeySurface.qml"
       - "components/PlasticControlRecess.qml"
       - "components/PlasticEngravedInset.qml"

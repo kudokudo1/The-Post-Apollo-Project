@@ -3,6 +3,12 @@ on:
   pull_request:
     paths:
       - 'widgets/CredenzaExplorerLayout.qml'
+      - 'widgets/CredenzaSetOutPolicy.js'
+      - 'components/MediaEjectButton.qml'
+      - 'tests/media/test_credenza_set_out_policy.cjs'
+      - 'tests/media/test_media_eject_key_qt.py'
+      - 'tests/media/media_eject_key_harness.qml'
+      - 'tests/media/test_shelf_readable_controls.cjs'
       - 'widgets/CredenzaW.qml'
       - 'tests/media/test_credenza_unified_browser_qt.py'
       - 'services/files/FileService.qml'
@@ -26,6 +32,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libxkbcommon0 ffmpeg
           python -m pip install PySide6==6.10.1
           python -B tests/media/test_credenza_media_navigation_qt.py
+          node tests/media/test_credenza_set_out_policy.cjs
+          node tests/media/test_shelf_readable_controls.cjs
+          python -B tests/media/test_media_eject_key_qt.py
           python -B tests/media/test_credenza_unified_browser_qt.py
   quickshell-process:
     runs-on: ubuntu-latest

@@ -16,7 +16,7 @@ def find(name):
         if item.objectName()==name:return item
         items.extend(item.childItems())
     raise AssertionError(name)
-for key,expected in [('save','save'),('save-as','save-as'),('export','export'),('open','open-file'),('recent','recent')]:
+for key,expected in [('save','save'),('save-as','save-as'),('export','export'),('export-layer','export-layer'),('export-pages','export-pages'),('open','open-file'),('recent','recent')]:
     button=find('soulCanvasCommand_'+key)
     pos=button.mapToScene(QPointF(button.width()/2,button.height()/2)).toPoint()
     QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,pos);QTest.qWait(70)

@@ -8,6 +8,12 @@ on:
       - 'widgets/SoulTransparencyPaint.js'
       - 'widgets/SoulCanvasDocumentMenu.qml'
       - 'widgets/SoulCanvasImportDialog.qml'
+      - 'widgets/SoulCanvasScopedExportDialog.qml'
+      - 'widgets/SoulExportScopePolicy.js'
+      - 'tests/components/test_soul_canvas_scoped_dialog_qt.py'
+      - 'tests/fixtures/SoulCanvasScopedExportDialogNative.qml'
+      - 'tests/fixtures/SoulScopedAppTransportNative.qml'
+      - 'tests/fixtures/soul_app_gtk_hook/**'
       - 'tests/components/test_soul_canvas_import_dialog_qt.py'
       - 'tests/fixtures/SoulCanvasImportDialogNative.qml'
       - 'widgets/SoulCanvasArchiveReader.qml'
@@ -43,6 +49,7 @@ jobs:
       - run: python -B tests/components/test_soul_canvas_export_dialog_qt.py
       - run: python -B tests/components/test_soul_canvas_command_native_qt.py
       - run: python -B tests/components/test_soul_canvas_import_dialog_qt.py
+      - run: python -B tests/components/test_soul_canvas_scoped_dialog_qt.py
       - name: Actual isolated GTK Save chooser and Cancel
         run: |
           sudo apt-get install -y xvfb xauth python3-gi gir1.2-gtk-3.0 python3-pil desktop-file-utils
@@ -57,7 +64,7 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow python3-gobject gtk3 gtk-layer-shell git
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow python3-gobject gtk3 gtk-layer-shell desktop-file-utils git
       - uses: actions/checkout@v4
       - name: Actual native export owner, tile transport and GTK destination
         shell: bash
@@ -95,4 +102,55 @@ jobs:
                   p=image.getpixel(pos)
                   assert p[0]>220 and 110<p[3]<150,(pos,p)
           print("SOUL_EXPORT_TRANSPORT_BYTES_PASS")
+          PY
+
+      - name: Actual scoped application transport and ordered pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-soul-scoped-app-transport.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/data/applications" "$work/config" "$work/cache"
+          chmod 700 "$work/runtime"
+          cp tests/fixtures/SoulScopedAppTransportNative.qml "$fixture"
+          cat > "$work/receiver.py" <<'PY'
+          import json,sys
+          from pathlib import Path
+          from PIL import Image
+          result=[]
+          for path in sys.argv[2:]:
+              with Image.open(path) as im:result.append({"name":Path(path).name,"size":im.size,"pixel":im.getpixel((22,15))})
+          with open(sys.argv[1],"a") as output:output.write(json.dumps(result)+"\n")
+          PY
+          ident=org.postapollo.ScopedArtworkFixture.desktop
+          printf '[Desktop Entry]\nType=Application\nName=Scoped Artwork Fixture\nExec=/usr/bin/python3 %s/receiver.py %s/receipts.json %%F\nMimeType=image/png;\nNoDisplay=false\nTerminal=false\n' "$work" "$work" > "$work/data/applications/$ident"
+          printf '[Default Applications]\nimage/png=%s;\n[Added Associations]\nimage/png=%s;\n' "$ident" "$ident" > "$work/config/mimeapps.list"
+          update-desktop-database "$work/data/applications"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"; [ -z "$socket" ] || break; sleep .25; done
+          [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
+          # GTK handoff requires runtime directory owned by the exporter (root in this container).
+          mkdir -m 700 "$work/app-runtime"
+          ln -s "$socket" "$work/app-runtime/wayland-1"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/app-runtime" XDG_DATA_HOME="$work/data" XDG_DATA_DIRS="$work/empty-data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" SOUL_TEST_APP_ID="$ident" PYTHONPATH="$PWD/tests/fixtures/soul_app_gtk_hook" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="wayland-1" DISPLAY= timeout 95s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/app.log"
+          grep -q SOUL_SCOPED_APP_TRANSPORT_PASS "$work/app.log"
+          for i in {1..30};do [ -f "$work/receipts.json" ] && [ "$(wc -l < "$work/receipts.json")" -ge 2 ] && break;sleep .2;done
+          python3 - "$work/receipts.json" <<'PY'
+          import json,sys
+          rows=[json.loads(line) for line in open(sys.argv[1])]
+          pages=next(x for x in rows if len(x)==2);layer=next(x for x in rows if len(x)==1)
+          assert [x['name'] for x in pages]==['Page-001.png','Page-002.png']
+          assert [x['size'] for x in pages]==[[64,64],[80,48]]
+          assert pages[0]['pixel'][0]>220 and pages[0]['pixel'][3]>220
+          assert pages[1]['pixel'][2]>220 and pages[1]['pixel'][3]>220
+          assert layer[0]['size']==[80,48] and layer[0]['pixel'][2]>220
+          print('SOUL_SCOPED_APP_RECEIVER_PASS')
           PY

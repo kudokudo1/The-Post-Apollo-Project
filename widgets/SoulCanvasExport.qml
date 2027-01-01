@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../components"
+import "SoulExportScopePolicy.js" as Scope
 
 // Explicit local Save As or app handoff. Native editable Save/Save Duplicate
 // never crosses this path; only a captured immutable artwork snapshot does.
@@ -44,23 +45,43 @@ Item{
             header:{format:format,width:w,height:h,dpi:b.metadata?.dpi??96,paper:background==="paper"?(b.metadata?.paperColor??"#ffffff"):background==="guide"?String(Colors.black):null,name:doc.label(b.id),background:background,target:target}};
         choosing=false;stopReason="";notice="RENDERING ARTWORK // "+w+" × "+h;worker.running=true;return true;
     }
+    function scopeHeader(scope){return {format:"png",width:scope.width,height:scope.height,dpi:scope.dpi,paper:null,name:String(scope.name||"Artwork").slice(0,48),background:"alpha",target:null};}
+    function startScopeApplication(){
+        if(busy||worker.running)return false;
+        const b=doc.selectedBoard,l=doc.selectedLayer(b);if(!b||!l)return false;
+        const scope=Scope.singleLayer(Object.assign({},b,{layers:doc.layerList(b)}),l.id);
+        if(!scope.ok){notice=scope.reason;return false;}
+        return startScopes([scope]);
+    }
+    function startPagesApplication(ids){
+        if(busy||worker.running||!Array.isArray(ids)||ids.length<2||ids.length>8){notice="CHOOSE 2–8 DISTINCT OPEN CANVASES";return false;}
+        const group=Scope.pages(doc,ids);if(!group.ok){notice=group.reason;return false;}
+        return startScopes(group.pages);
+    }
+    function startScopes(scopes){
+        const first=scopes[0];request={application:true,scopes:scopes,scopeIndex:0,board:first.board,layers:first.layers,guide:null,header:scopeHeader(first)};
+        choosing=false;stopReason="";notice="RENDERING ARTWORK // 1 / "+scopes.length;worker.running=true;return true;
+    }
+    function beginScope(){const q=request;if(!q||!worker.running)return;
+        const scope=q.scopes?.[q.scopeIndex];
+        worker.write(JSON.stringify(scope?scopeHeader(scope):q.header)+"\n");
+        if(!(scope?capture.startScope(scope):capture.start(q.board,q.layers,q.header.width,q.header.height,q.guide)))abort("EXPORT CAPTURE REFUSED");
+    }
     function abort(reason){if(!busy)return false;stopReason=reason;capture.retire();worker.running=false;notice=reason;return true;}
     function cancel(){return canCancel?abort("EXPORT CANCELLED"):false;}
     SoulCanvasExportCapture{
         id:capture
         onTileReady:record=>{if(root.request&&worker.running)worker.write(JSON.stringify(record)+"\n");}
-        onCompleted:{if(root.request&&worker.running){worker.write('{"end":true}\n');root.choosing=root.request.application||!root.request.header.target;root.notice=root.request.header.target?"UPDATING EXACT LOCAL FILE":root.request.application?"CHOOSE LOCAL APPLICATION // OPEN ARTWORK COPY":"CHOOSE NEW SAVE AS FILE // EXISTING FILES ARE NOT REPLACED";}}
+        onCompleted:{if(root.request&&worker.running){worker.write('{"end":true}\n');if(root.request.scopes&&root.request.scopeIndex+1<root.request.scopes.length){root.request.scopeIndex++;root.notice="RENDERING ARTWORK // "+(root.request.scopeIndex+1)+" / "+root.request.scopes.length;Qt.callLater(root.beginScope);return;}root.choosing=root.request.application||!root.request.header.target;root.notice=root.request.header.target?"UPDATING EXACT LOCAL FILE":root.request.application?"CHOOSE LOCAL APPLICATION // OPEN ARTWORK COPY":"CHOOSE NEW SAVE AS FILE // EXISTING FILES ARE NOT REPLACED";}}
         onRefused:reason=>root.abort(reason)
     }
     Process{
         id:worker
-        command:["/usr/bin/python3","-B",Quickshell.shellPath(root.request?.application?"scripts/soul/canvas_app_handoff.py":"scripts/soul/canvas_export.py")]
+        command:["/usr/bin/python3","-B",Quickshell.shellPath(root.request?.application?"scripts/soul/canvas_app_handoff.py":"scripts/soul/canvas_export.py")].concat(root.request?.scopes?.length>1?["--pages",String(root.request.scopes.length)]:[])
         stdinEnabled:true
         onStarted:{
             if(!root.request){running=false;return;}
-            const q=root.request;
-            write(JSON.stringify(q.header)+"\n");
-            if(!capture.start(q.board,q.layers,q.header.width,q.header.height,q.guide)){root.abort("EXPORT CAPTURE REFUSED");}
+            root.beginScope();
         }
         stdout:StdioCollector{id:reply}
         onExited:code=>{
@@ -69,7 +90,7 @@ Item{
             if(root.stopReason){root.notice=root.stopReason;root.stopReason="";return;}
             let r=null;try{r=JSON.parse(reply.text);}catch(error){}
             if(code===0&&r?.ok&&!application&&!root.bindFileTarget(boardId,r.fileTarget)){root.notice="FILE SAVED // OPEN BOARD ASSOCIATION NOT CHANGED";return;}
-            root.notice=code===0&&r?.ok?(application?"APP OPEN REQUESTED // ":"SAVED FILE // ")+r.name+" // "+r.width+" × "+r.height:r?.reason??"EXPORT OUTCOME UNKNOWN";
+            root.notice=code===0&&r?.ok?(application?"APP OPEN REQUESTED // ":"SAVED FILE // ")+r.name+" // "+(r.pages?String(r.pages)+" PAGES":r.width+" × "+r.height):r?.reason??"EXPORT OUTCOME UNKNOWN";
         }
     }
 }

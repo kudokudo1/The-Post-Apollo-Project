@@ -199,7 +199,7 @@ def freeze_for_edit(editor,projection):
     require(editor.update_connection(baseline),"INVALID_CONFIGURATION")
     return baseline
 
-def run(mode,receipt):
+def run(mode,receipt,on_ready=lambda:None):
     Gtk=gtk_init()
     native=profiles.Native()
     if receipt is not None:
@@ -223,9 +223,21 @@ def run(mode,receipt):
     view=Gtk.ScrolledWindow();view.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC);view.add(widget)
     box.pack_start(view,True,True,0)
     notice=Gtk.Label();notice.set_line_wrap(True);notice.set_xalign(0);box.pack_start(notice,False,False,0)
+    # A map event, not process start, is the actual GTK presentation receipt.
+    # Keep a normal Gtk toplevel so provider Advanced/file dialogs work.
+    mapped=False
+    def on_map(*_):
+        nonlocal mapped
+        if not mapped:
+            mapped=True
+            on_ready()
+        return False
+    dialog.connect("map-event",on_map)
+    dialog.set_role("post-apollo-network-vpn-editor")
     dialog.show_all()
-    # Keep a real normal Gtk parent so the provider's own Advanced and file
-    # chooser dialogs work. Network temporarily withdraws its layer surface.
+    dialog.present()
+    # Network keeps its launch/status surface until this receipt, then yields
+    # its layer to the real normal provider window without hiding its frame.
     try:
         while dialog.run()==Gtk.ResponseType.OK:
             try:
@@ -261,13 +273,17 @@ def main():
     status_fd=os.dup(1)
     with open(os.devnull,"wb") as sink:
         os.dup2(sink.fileno(),1);os.dup2(sink.fileno(),2)
-    try:
-        require(len(sys.argv)==3 and sys.argv[1] in inventory.MODES,"EDITOR_UNAVAILABLE")
-        receipt=json.loads(sys.argv[2])
-        result=run(sys.argv[1],receipt)
-    except Refused as e:result=str(e)
-    except Exception:result="EDITOR_UNAVAILABLE"
-    # Never print editor errors or native data. QML gets fixed status only.
-    with os.fdopen(status_fd,"w") as out:out.write(json.dumps({"code":result})+"\n");out.flush()
+    with os.fdopen(status_fd,"w") as out:
+        def publish(code):
+            out.write(json.dumps({"code":code})+"\n")
+            out.flush()
+        try:
+            require(len(sys.argv)==3 and sys.argv[1] in inventory.MODES,"EDITOR_UNAVAILABLE")
+            receipt=json.loads(sys.argv[2])
+            result=run(sys.argv[1],receipt,lambda:publish("EDITOR_READY"))
+        except Refused as e:result=str(e)
+        except Exception:result="EDITOR_UNAVAILABLE"
+        # Only the fixed readiness/terminal status; no native data or secrets.
+        publish(result)
     return 0
 if __name__=="__main__":raise SystemExit(main())

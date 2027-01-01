@@ -6,6 +6,10 @@ root,work=map(Path,sys.argv[1:])
 cert=work/"ca.pem"
 subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-days","1","-nodes","-subj","/CN=fixture.invalid","-keyout",str(work/"key.pem"),"-out",str(cert)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
 source=(root/"scripts/network/vpn_editor.py").read_text()
+# Explicit fourth-launch failure before GTK map, in this disposable clone only.
+source=source.replace("    Gtk=gtk_init()",f'''    probe=Path({str(work/"vpn-editor-count")!r})
+    if probe.exists() and int(probe.read_text())>=3:return "EDITOR_UNAVAILABLE"
+    Gtk=gtk_init()''')
 source=source.replace("    dialog.show_all()",f'''    dialog.show_all()
     sys.path.insert(0,{str(root/"tests/network")!r})
     from test_vpn_manual_native import fill

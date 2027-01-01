@@ -23,14 +23,15 @@ ShellRoot {
         const session=get("networkVpnEditorSession",false),frame=get("networkWindowFrame",false),gear=get("networkExtraProfileGear_0"),add=get("networkAddProfile")
         if(!session||!frame)return
         if(h.stage===0){if(!get("networkMode_vpn-gp"))return;if(!h.check(h.chooseMode("vpn-gp"),"actual VPN rail pointer"))return;h.stage++;return}
-        if(h.stage===1){if(!gear||!add)return;if(!h.check(window.selectedMode==="vpn-gp"&&add.interactive&&h.click(gear),"actual saved VPN Gear"))return;h.stage++;return}
-        if(h.stage===2){if(!session.busy)return;if(!h.check(!frame.visible,"Network surface withdrawn for real provider dialog"))return;h.stage++;return}
-        if(h.stage===3){if(session.busy)return;if(!h.check(frame.visible&&session.status==="VPN EDIT CANCELLED","cancel no write"))return;h.stage++;return}
+        if(h.stage===1){if(!gear||!add)return;if(!h.check(window.selectedMode==="vpn-gp"&&add.interactive&&h.click(gear)&&frame.visible,"actual saved VPN Gear keeps frame visible"))return;h.stage++;return}
+        if(h.stage===2){if(!session.busy||!session.editorReady)return;if(!h.check(frame.visible&&!frame.enabled&&!get("networkVpnOpeningOverlay"),"mapped provider yields layer without hiding Network frame"))return;h.stage++;return}
+        if(h.stage===3){if(session.busy)return;if(!h.check(frame.visible&&frame.enabled&&session.status==="VPN EDIT CANCELLED","cancel no write"))return;h.stage++;return}
         if(h.stage===4){if(!gear)return;if(!h.check(h.click(gear),"reopen same exact Gear"))return;h.stage++;return}
         if(h.stage===5){if(session.busy)return;if(!h.check(session.status==="VPN CONFIGURATION SAVED // NEXT CONNECTION","exact saved Gear update"))return;h.stage++;return}
         if(h.stage===6){if(!window.extraReceipt||!get("networkExtraProfile_0")?.text.includes("Fixture renamed"))return;if(!h.check(h.chooseMode("vpn-openvpn"),"actual OpenVPN rail pointer"))return;h.stage++;return}
-        if(h.stage===7){if(!add||!add.interactive||window.selectedMode!=="vpn-openvpn"||!window.extraReceipt)return;if(!h.check(h.click(add),"actual Add Network OpenVPN"))return;h.stage++;return}
+        if(h.stage===7){if(!add||!add.interactive||window.selectedMode!=="vpn-openvpn"||!window.extraReceipt)return;if(!h.check(h.click(add)&&frame.visible,"actual Add Network OpenVPN keeps frame visible"))return;h.stage++;return}
         if(h.stage===8){if(session.busy)return;if(!h.check(session.status==="VPN SAVED // INACTIVE","real provider Save inactive"))return;h.stage++;return}
-        if(h.stage===9){if(!window.extraReceipt||!get("networkExtraProfile_0")?.text.includes("Fixture vpn-openvpn"))return;console.info("NETWORK_VPN_MANUAL_UI_PASS");Qt.quit()}
+        if(h.stage===9){if(!window.extraReceipt||!get("networkExtraProfile_0")?.text.includes("Fixture vpn-openvpn")||!add?.interactive)return;if(!h.check(h.click(add)&&frame.visible,"actual Add on pre-map failure keeps Network visible"))return;h.stage++;return}
+        if(h.stage===10){if(session.busy)return;if(!h.check(frame.visible&&frame.enabled&&session.status==="INSTALLED VPN EDITOR UNAVAILABLE"&&!session.hold&&get("networkExtraProfile_0")?.text.includes("Fixture vpn-openvpn"),"failed launch restores usable dashboard and preserves saved row"))return;console.info("NETWORK_VPN_MANUAL_UI_PASS");Qt.quit()}
     }}
 }

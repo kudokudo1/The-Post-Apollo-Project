@@ -45,7 +45,7 @@ Item {
     readonly property var windBearing:weather?WeatherData.windBearing(snapshot.direction):null
     readonly property var reading:weather?({weatherCode:snapshot.weatherCode,condition:snapshot.condition==="UNKNOWN"?"":snapshot.condition,cloudCover:snapshot.cloudCover,uvIndex:snapshot.uvIndex}):null
     readonly property var cycle:weather?({solar:snapshot.solar,moonPhase:snapshot.moonPhase}):null
-    readonly property var conditionState:weather&&snapshot.weatherCode!==null?Dock.classify({
+    readonly property var conditionState:weather?Dock.classify({
         ready:true,errorText:"",nowMs:1,weatherTimeMs:1,weatherCode:snapshot.weatherCode,condition:root.reading?.condition??"",aqiReady:false
     }):({color:"white",icon:"?",label:"UNKNOWN CONDITION"})
     readonly property string conditionMode:weather?Cycle.artworkFor(conditionState,cycle):"weather"
@@ -123,8 +123,16 @@ Item {
                             mode:root.conditionMode;weatherKind:Cycle.nightKind(root.conditionState)
                             solar:root.cycle?.solar??"unknown";moonPhase:root.cycle?.moonPhase??"unknown";ink:root.conditionInk
                         }
+                        Loader {
+                            objectName:"weatherNotificationUnknownCondition"
+                            anchors.fill:parent
+                            active:!art.available&&root.conditionMode==="weather"&&root.conditionState.icon==="?"
+                            sourceComponent:Weather.WeatherThermalArtwork {
+                                fahrenheit:root.snapshot?.temperatureF??null;fresh:root.weather
+                            }
+                        }
                         WeatherReportText{
-                            anchors.centerIn:parent;visible:!art.available&&root.conditionMode==="weather";text:root.conditionState.icon
+                            anchors.centerIn:parent;visible:!art.available&&root.conditionMode==="weather"&&root.conditionState.icon!=="?";text:root.conditionState.icon
                             font.pixelSize:Math.max(28,conditionIcon.width*.8);color:root.conditionInk
                         }
                     }
@@ -343,7 +351,7 @@ Item {
                             objectName:"weatherForecastDivider_"+index;visible:index>0
                             x:-2;y:2;width:1;height:Math.max(0,parent.height-4);color:Colors.cyan;opacity:.45
                         }
-                        readonly property var forecastState:modelData.weatherCode===null?({icon:"?",label:"UNKNOWN",color:"white"}):Dock.classify({ready:true,errorText:"",nowMs:1,weatherTimeMs:1,weatherCode:modelData.weatherCode,condition:modelData.condition,aqiReady:false})
+                        readonly property var forecastState:Dock.classify({ready:true,errorText:"",nowMs:1,weatherTimeMs:1,weatherCode:modelData.weatherCode,condition:modelData.condition,aqiReady:false})
                         readonly property var cycle:({solar:modelData.solar,moonPhase:modelData.moonPhase})
                         readonly property string artworkMode:Cycle.artworkFor(forecastState,cycle)
                         Column{
@@ -354,7 +362,16 @@ Item {
                                 anchors.horizontalCenter:parent.horizontalCenter;width:Math.min(36,parent.width-2);height:width
                                 WeatherCandidateArtwork{id:forecastArt;objectName:"weatherForecastCondition_"+index;anchors.fill:parent;conditionState:forecastCard.forecastState;reading:modelData;cycle:forecastCard.cycle;legacyMode:forecastCard.artworkMode}
                                 WeatherCelestialGlyph{anchors.fill:parent;visible:!forecastArt.available&&forecastCard.artworkMode!=="weather";mode:forecastCard.artworkMode;weatherKind:Cycle.nightKind(forecastCard.forecastState);solar:modelData.solar;moonPhase:modelData.moonPhase;ink:Colors.white}
-                                WeatherReportText{anchors.centerIn:parent;visible:!forecastArt.available&&forecastCard.artworkMode==="weather";text:forecastCard.forecastState.icon;color:Colors.white;font.pixelSize:20}
+                                Loader {
+                                    objectName:"weatherForecastUnknownCondition_"+index
+                                    anchors.fill:parent
+                                    active:!forecastArt.available&&forecastCard.artworkMode==="weather"&&forecastCard.forecastState.icon==="?"
+                                    sourceComponent:Weather.WeatherThermalArtwork {
+                                        fahrenheit:forecastCard.modelData.temperatureF
+                                        fresh:typeof fahrenheit==="number"&&Number.isFinite(fahrenheit)
+                                    }
+                                }
+                                WeatherReportText{anchors.centerIn:parent;visible:!forecastArt.available&&forecastCard.artworkMode==="weather"&&forecastCard.forecastState.icon!=="?";text:forecastCard.forecastState.icon;color:Colors.white;font.pixelSize:20}
                             }
                             WeatherReportText{objectName:"weatherForecastTemperature_"+index;width:parent.width;horizontalAlignment:Text.AlignHCenter;documentSelectionValue:root.readingText(modelData.temperatureF,0,"°F");textFormat:Text.StyledText;text:root.readingMarkup(modelData.temperatureF,0,"°F");font.pixelSize:16;color:Colors.orange}
                             Item{

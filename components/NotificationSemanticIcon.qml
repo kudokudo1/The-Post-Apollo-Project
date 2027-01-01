@@ -1,6 +1,7 @@
 import QtQuick
 import "../services/weather/WeatherDockPolicy.js" as Dock
 import "../services/weather/WeatherCyclePolicy.js" as Cycle
+import "../widgets/weather" as Weather
 
 // Archived internal notifications render the CURRENT shared artwork using
 // their stored semantic observations. No runtime weather fetch, timer, or
@@ -35,9 +36,9 @@ Item {
             id:weather
             objectName:"notificationCurrentWeatherGlyph"
             readonly property var snapshot:root.weatherSnapshot
-            readonly property var reading:({weatherCode:snapshot?.weatherCode,cloudCover:snapshot?.cloudCover,uvIndex:snapshot?.uvIndex})
+            readonly property var reading:({weatherCode:snapshot?.weatherCode,condition:snapshot?.condition==="UNKNOWN"?"":snapshot?.condition??"",cloudCover:snapshot?.cloudCover,uvIndex:snapshot?.uvIndex})
             readonly property var cycle:({solar:snapshot?.solar||"unknown",moonPhase:snapshot?.moonPhase||"unknown"})
-            readonly property var conditionState:snapshot?.weatherCode!==null&&snapshot?.weatherCode!==undefined?Dock.classify({ready:true,errorText:"",nowMs:1,weatherTimeMs:1,weatherCode:snapshot.weatherCode,condition:"",aqiReady:false}):({color:"white",icon:"?",label:"UNKNOWN CONDITION"})
+            readonly property var conditionState:snapshot?.kind==="weather"?Dock.classify({ready:true,errorText:"",nowMs:1,weatherTimeMs:1,weatherCode:reading.weatherCode,condition:reading.condition,aqiReady:false}):({color:"white",icon:"?",label:"UNKNOWN CONDITION"})
             readonly property string conditionMode:Cycle.artworkFor(conditionState,cycle)
             readonly property color ink:({white:Colors.white,cyan:Colors.cyan,blue:Colors.blue,orange:Colors.orange,yellow:Colors.yellow,magenta:Colors.magenta,omnitrix:Colors.omnitrix,red:Colors.red})[conditionState.color]??Colors.white
             WeatherCandidateArtwork {
@@ -51,10 +52,21 @@ Item {
                 solar:weather.cycle.solar;moonPhase:weather.cycle.moonPhase;ink:weather.ink
                 visible:!artwork.available&&weather.conditionMode!=="weather"
             }
+            // Missing condition is not sunny: retain a real Weather Station
+            // instrument, filled only by the exact archived temperature.
+            Loader {
+                objectName:"notificationUnknownWeatherInstrument"
+                anchors.fill:parent
+                active:!artwork.available&&weather.conditionMode==="weather"&&weather.conditionState.icon==="?"
+                sourceComponent:Weather.WeatherThermalArtwork {
+                    fahrenheit:weather.snapshot?.temperatureF??null
+                    fresh:weather.snapshot?.kind==="weather"
+                }
+            }
             GohuText {
                 anchors.centerIn:parent;text:weather.conditionState.icon;color:weather.ink
                 font.pixelSize:Math.max(10,Math.round(Math.min(parent.width,parent.height)*.64))
-                visible:!artwork.available&&weather.conditionMode==="weather"
+                visible:!artwork.available&&weather.conditionMode==="weather"&&weather.conditionState.icon!=="?"
             }
         }
     }

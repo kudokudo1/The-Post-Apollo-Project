@@ -1,7 +1,8 @@
-"""MACHINE M1n: isolated, memory-only, one-action approval lifecycle.
+"""MACHINE: memory-only one-action local approval lifecycle.
 
 There is NO production operator identity, trusted UI, live Sway runner or CLI.
-Approval objects live for one process, one checkpoint and one exact move only.
+Approval objects live for one process, one checkpoint and one exact ordinary move or floating rectangle only.
+This is not a protected C3e/C5 issuer or durable historical window identity.
 Their tokens are never written to the SQLite journal or logged.
 """
 from __future__ import annotations
@@ -82,25 +83,48 @@ class MoveApprovalGate:
         challenge = ("MOVE " + summary["app_id"] + " FROM "
                      + summary["from_workspace"] + " TO "
                      + summary["to_workspace"])
+        return self._issue(digest, challenge, summary, "machine-single-move-approval-review")
+
+    def _issue(self, digest, challenge, summary, kind):
         with self._lock:
             review_id = str(uuid.uuid4())
             self._ticket = {
                 "id": review_id, "digest": digest,
                 "expires_at": float(self._clock()) + APPROVAL_TTL_SECONDS,
-                "challenge": challenge, "token": None,
-                "state": "review",
+                "challenge": challenge, "token": None, "state": "review",
             }
-        return {
-            "kind": "machine-single-move-approval-review",
-            "review_id": review_id, "state": "awaiting_confirmation",
-            "action": summary, "confirmation_text": challenge,
-            "expires_in_seconds": APPROVAL_TTL_SECONDS,
-            "executable": False, "single_use": True,
-        }
+        return {"kind": kind, "review_id": review_id, "state": "awaiting_confirmation",
+                "action": summary, "confirmation_text": challenge,
+                "expires_in_seconds": APPROVAL_TTL_SECONDS,
+                "executable": False, "single_use": True}
+
+    @staticmethod
+    def _geometry_digest(checkpoint_id, document, before):
+        from MachineMoveJournal import _clean_before, GEOMETRY_OPERATION
+        clean = _clean_before(before)
+        if clean.get("operation") != GEOMETRY_OPERATION or clean["checkpoint_id"] != _checkpoint_id(checkpoint_id):
+            raise ApprovalError("INVALID LOCAL GEOMETRY SCOPE")
+        return hashlib.sha256(json.dumps({"intent":GEOMETRY_OPERATION,"checkpoint_id":checkpoint_id,
+            "document":validate(document),"placement":clean},sort_keys=True,separators=(",",":")).encode()).hexdigest()
+
+    def review_local_geometry(self, checkpoint_id, document, before):
+        digest = self._geometry_digest(checkpoint_id, document, before)
+        challenge = "RESTORE FLOATING RECTANGLE " + before["app_id"] + " ON " + before["target_workspace"]
+        return self._issue(digest, challenge, before, "machine-ordinary-local-geometry-review")
+
+    def approve_local_geometry(self, checkpoint_id, document, before, *, review_id, confirmation_text):
+        return self._approve_digest(self._geometry_digest(checkpoint_id, document, before),
+                                    review_id, confirmation_text)
+
+    def consume_local_geometry(self, checkpoint_id, document, before, *, approval_token):
+        return self._consume_digest(self._geometry_digest(checkpoint_id, document, before),approval_token)
 
     def approve(self, *, review_id, checkpoint_id, saved_document,
                 request, confirmation_text):
-        digest = _digest(checkpoint_id, saved_document, request)
+        return self._approve_digest(_digest(checkpoint_id, saved_document, request),
+                                    review_id, confirmation_text)
+
+    def _approve_digest(self, digest, review_id, confirmation_text):
         with self._lock:
             ticket = self._ticket
             if ticket is None or ticket["id"] != review_id:
@@ -129,7 +153,9 @@ class MoveApprovalGate:
                     "expires_at_monotonic": ticket["expires_at"]}
 
     def consume(self, *, approval_token, checkpoint_id, saved_document, request):
-        digest = _digest(checkpoint_id, saved_document, request)
+        return self._consume_digest(_digest(checkpoint_id, saved_document, request),approval_token)
+
+    def _consume_digest(self, digest, approval_token):
         with self._lock:
             ticket = self._ticket
             if ticket is None or ticket["state"] != "approved":

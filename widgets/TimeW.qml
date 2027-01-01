@@ -2928,10 +2928,13 @@ PanelWindow {
                     const c = data.counts;
                     const actions = c.moved + c.opened + c.in_place;
                     const attention = c.skipped + c.pending;
+                    const geometry = data.geometry_counts || ({verified:0,unavailable:0});
                     timew.machineAutoRestoreStatus =
-                        (attention ? "PARTIAL WORKSPACE RESTORE" : "WORKSPACE RESTORE COMPLETE")
+                        (attention || geometry.unavailable ? "PARTIAL DESKTOP RESTORE" : "DESKTOP RESTORE COMPLETE")
                         + " // " + actions + " READY // " + attention
-                        + " NEED ATTENTION // EXACT SIZE/POSITION NOT RESTORED";
+                        + " NEED ATTENTION // " + geometry.verified + " FLOATING RECTANGLES VERIFIED"
+                        + (geometry.unavailable ? " // " + geometry.unavailable + " GEOMETRY NOT VERIFIED" : "")
+                        + " // TILED SIZE MANAGED BY SWAY";
                 } catch (error) {
                     timew.machineAutoRestoreStatus = "RESTORE RESULT UNAVAILABLE";
                 }
@@ -7448,6 +7451,11 @@ PanelWindow {
                             wrapMode: Text.Wrap
                         }
 
+                        TimeHashText {
+                            width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10
+                            color:Colors.cyan;glowActive:timew.menuOpen
+                            text:"Restore unique apps to saved workspaces/monitors and exact supported floating sizes/positions. Tiling is managed by Sway; duplicate windows need review."
+                        }
                         Row {
                             width: parent.width
                             height: 42
@@ -7857,6 +7865,9 @@ PanelWindow {
                                         + " // " + timew.machineMovePendingItem.app_id
                                         + " " + timew.machineMovePendingItem.from_workspace
                                         + " > " + timew.machineMovePendingItem.to_workspace
+                                        + (timew.machineMovePendingItem.operation === "floating_geometry"
+                                          ? "\nFLOATING RECTANGLE // " + JSON.stringify(timew.machineMovePendingItem.before_rect)
+                                          + " > " + JSON.stringify(timew.machineMovePendingItem.target_rect) : "")
                                       : ""
                                 color: Colors.cyan
                                 font.pixelSize: 10

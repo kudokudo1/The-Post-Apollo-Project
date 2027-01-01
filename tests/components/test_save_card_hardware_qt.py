@@ -67,18 +67,25 @@ Rectangle {
         assert not isGold(rearPixel(x,10.5)),x
     # All nine pads have an actual dark pocket margin on every side;
     # metal cannot touch or protrude through the channel edge.
-    for l,t,w,b in [(9.65,12.05,4.6,21.95),(14.7,5.8,4.8,17.12),
-                    (20.2,5.8,4.8,17.12),(25.7,5.65,4.8,17.12),
-                    (31.2,5.65,4.8,17.12),(36.7,5.8,4.8,17.12),
-                    (42.2,5.8,4.8,17.12),(47.7,5.8,4.5,17.12),
-                    (52.45,5.8,3.25,17.12)]:
+    for l,t,w,b in [(9.55,11.95,5.05,21.55),(14.7,5.55,5.10,17.15),
+                    (20.2,5.64,5.10,17.15),(25.7,5.35,5.10,17.15),
+                    (31.2,5.40,5.10,17.15),(36.7,5.62,5.10,17.15),
+                    (42.2,5.50,5.10,17.15),(47.7,5.65,4.86,17.15),
+                    (52.66,5.65,3.38,17.15)]:
         assert isGold(rearPixel(l+w/2,(t+b)/2))
-        for x,y in [(l+.12,(t+b)/2),(l+w-.12,(t+b)/2),
-                    (l+w/2,t+.12),(l+w/2,b-.12)]:
+        for x,y in [(l+.06,(t+b)/2),(l+w-.06,(t+b)/2),
+                    (l+w/2,t+.06),(l+w/2,b-.06)]:
             assert not isGold(rearPixel(x,y)),(x,y,rearPixel(x,y).name())
-    # New one-design-pixel dark return is material, not a transparent hole.
-    lip=rearPixel(7.2,16.0)
+    # Wider intended metal remains visible at both sides of each normal
+    # contact, while the narrow final pad remains a separate pocket.
+    for l in (14.7,20.2,25.7,31.2,36.7,42.2):
+        assert isGold(rearPixel(l+.80,11.0))
+        assert isGold(rearPixel(l+4.28,11.0))
+    # Only the out-left horizontal shoulder at y=24.75 gains depth.
+    # The actual open space below it remains backdrop.
+    lip=rearPixel(6.65,25.35)
     assert lip.name()!="#111019" and lip.red()<39 and lip.blue()<48,lip.name()
+    assert rearPixel(6.35,26.8).name()=="#111019"
     # Existing square remains distinct from plain rear plastic.
     assert rearPixel(12,48).name()!=rearPixel(13.6,48).name()
     # The far-right pocket must end before the notch beginning at y=18.55.

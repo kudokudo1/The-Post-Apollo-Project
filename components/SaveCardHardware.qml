@@ -136,13 +136,16 @@ Item {
                 sideRail.addColorStop(0,"#53415e");sideRail.addColorStop(.25,"#22182c");
                 sideRail.addColorStop(.61,"#160f1e");sideRail.addColorStop(1,"#241a2b");
                 c.fillStyle=sideRail;c.fill();
-                // One additional native design pixel of dark return on
-                // the chipped upper-left corner, parallel to the chamfer.
-                // It extends down the side without filling the actual notch.
-                c.beginPath();c.moveTo(6.6,12.55);c.lineTo(14.35,4.7);
-                c.lineTo(15.15,5.5);c.lineTo(7.7,13.05);
-                c.lineTo(7.7,23.9);c.lineTo(6.65,23.9);c.closePath();
-                c.fillStyle="#1b1123";c.fill();
+                // The requested return belongs only to the upper
+                // horizontal out-left shoulder of the small rear notch.
+                // Its actual edge runs x=7.9 -> 6 at y=24.75.
+                // Drop that return one native design pixel, following the
+                // existing down-right projection. Keep the lower gap open.
+                c.beginPath();c.moveTo(7.9,24.75);c.lineTo(6,24.75);
+                c.lineTo(6.38,25.75);c.lineTo(8.26,25.75);c.closePath();
+                const shoulder=c.createLinearGradient(7.9,24.75,6.38,25.75);
+                shoulder.addColorStop(0,"#302239");shoulder.addColorStop(1,"#150e1c");
+                c.fillStyle=shoulder;c.fill();
 
                 // A shared contact inset follows the precise upper-left
                 // chamfer, keeping a continuous material lip outside it.
@@ -150,7 +153,7 @@ Item {
                 function contactInset() {
                     c.beginPath();c.moveTo(8.2,12.9);c.lineTo(15.9,5.15);
                     c.lineTo(56.15,5.15);c.lineTo(56.15,17.7);
-                    c.lineTo(14.5,17.7);c.lineTo(14.5,22.55);
+                    c.lineTo(14.85,17.7);c.lineTo(14.85,22.55);
                     c.lineTo(9.15,22.55);c.lineTo(8.2,21.6);c.closePath();
                 }
                 contactInset();
@@ -167,22 +170,26 @@ Item {
                 // metal is set back inside that pocket on all four sides.
                 // Clipping the whole field guarantees no paint escapes the
                 // chamfered rail even at native antialiased scale.
+                // Recesses enlarged around the intended reference widths
+                // (approx. 4.15 native pixels; narrow ninth retained).
+                // Preserve deliberate stepped starting heights rather
+                // than uniformly shrinking the metal to fit tight boxes.
                 const pockets=[
-                    [9.65,12.05,4.6,21.95],
-                    [14.7,5.8,4.8,17.12],
-                    [20.2,5.8,4.8,17.12],
-                    [25.7,5.65,4.8,17.12],
-                    [31.2,5.65,4.8,17.12],
-                    [36.7,5.8,4.8,17.12],
-                    [42.2,5.8,4.8,17.12],
-                    [47.7,5.8,4.5,17.12],
-                    [52.45,5.8,3.25,17.12]];
+                    [9.55,11.95,5.05,21.55],
+                    [14.7,5.55,5.10,17.15],
+                    [20.2,5.64,5.10,17.15],
+                    [25.7,5.35,5.10,17.15],
+                    [31.2,5.40,5.10,17.15],
+                    [36.7,5.62,5.10,17.15],
+                    [42.2,5.50,5.10,17.15],
+                    [47.7,5.65,4.86,17.15],
+                    [52.66,5.65,3.38,17.15]];
                 c.save();contactInset();c.clip();
                 for(const pocket of pockets) {
                     const [left,top,pocketWidth,bottom]=pocket;
                     c.fillStyle="#08060d";c.fillRect(left,top,pocketWidth,bottom-top);
-                    const x=left+.72,y=top+.68,padWidth=pocketWidth-1.44;
-                    const height=bottom-y-.68;
+                    const x=left+.48,y=top+.50,padWidth=pocketWidth-.96;
+                    const height=bottom-y-.50;
                     const metal=c.createLinearGradient(x+padWidth,y,x,y+height);
                     metal.addColorStop(0,"#d5bd82");metal.addColorStop(.28,"#a38450");
                     metal.addColorStop(.7,"#79603a");metal.addColorStop(1,"#51402a");

@@ -4436,6 +4436,7 @@ PanelWindow {
                                         width: Math.max(0, Math.min(parent.width,parent.height)-4)
                                         height: width
                                         horizontal: false
+                                        rightFacing: true
                                         illuminate: bringHereButton.enabled && !bringHereButton.hovered
                                             && !bringHereButton.pressed && !bringHereButton.active
                                     }

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="9.608 -13.680 110.288 110.288" width="110" height="110">
+  <title>Exact Open key orange indicator mask</title>
+  <g transform="rotate(43 67 44)" stroke-linejoin="miter" stroke-linecap="square">
+    <path d="M50.8 36L52.8 34.3L54.8 36V42L52.8 43.7L50.8 42Z" fill="#ED981A"/>
+    <g transform="translate(0 2)">
+        <path d="M36.5 36.8Q37.2 41.3 41.7 42Q37.2 42.7 36.5 47.2Q35.8 42.7 31.3 42Q35.8 41.3 36.5 36.8Z" fill="#ED981A"/>
+    </g>
+  </g>
+</svg>

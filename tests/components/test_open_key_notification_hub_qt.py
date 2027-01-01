@@ -49,8 +49,8 @@ with tempfile.TemporaryDirectory() as scratch:
     a=next(i for i in walk(b) if i.objectName()=="openControlArtwork")
     art=next(i for i in walk(a) if i.objectName()=="openKeyArtwork")
     assert b.width()==30 and b.height()==24 and b.property("label")==""
-    assert a.isVisible() and not a.property("horizontal")
-    assert art.property("source").toString().endswith("/assets/icons/open-key-diagonal.svg")
+    assert a.isVisible() and not a.property("horizontal") and a.property("rightFacing")
+    assert art.property("source").toString().endswith("/assets/icons/open-key-right.svg")
     assert a.width()==20 and a.height()==20
     grab=art.grabToImage();QTest.qWait(100);im=grab.image()
     assert not im.isNull() and sum(im.pixelColor(x,y).alpha()>40 for x in range(im.width()) for y in range(im.height()))>15
@@ -61,4 +61,4 @@ with tempfile.TemporaryDirectory() as scratch:
     pane.setProperty("socialReady",False)
     QTest.mouseClick(view,Qt.LeftButton,pos=pt);QTest.qWait(60)
     assert pane.property("social")==2 and pane.property("fallback")==1
-print("NOTIFICATION_BRING_KEY_NATIVE_PASS actual diagonal V16 artwork, unchanged exact social-first/fallback route, 30x24 pointer hit")
+print("NOTIFICATION_BRING_KEY_NATIVE_PASS actual approved right-facing artwork, unchanged exact social-first/fallback route, 30x24 pointer hit")

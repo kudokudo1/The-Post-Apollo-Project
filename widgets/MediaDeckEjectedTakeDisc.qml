@@ -17,6 +17,7 @@ PanelWindow {
     property real looseFaceAngle: 0
     onDiscChanged: {
         looseFaceAngle=DiscWheel.angleOf(disc);
+        photoMouthPreview=false;
     }
     property bool desktopSaveEnabled: false
     property bool desktopSaveHeld: false
@@ -79,7 +80,7 @@ PanelWindow {
         : Qt.rect(discSlide.running ? discSlide.to : token.x,
             discFall.running ? discFall.to : token.y,token.width,token.height)
     readonly property rect looseInputRect: visible && disc && pilePickable && !inDiscTransfer
-        && !liftGrip.pressed ? (photoCarrier ? Qt.rect(token.x+photoBounds.x,token.y+photoBounds.y,photoBounds.width,photoBounds.height+photoBounds.depth)
+        && !liftGrip.pressed && !photoSettling ? (photoCarrier ? Qt.rect(token.x+photoInputBounds.x,token.y+photoInputBounds.y,photoInputBounds.width,photoInputBounds.height)
             : Qt.rect(token.x,token.y,token.width,token.height)) : Qt.rect(0,0,0,0)
     function planFall(exitPoint,d, pileCenter = null) {
         if (!output || !exitPoint || ![exitPoint.x,exitPoint.y,d].every(Number.isFinite)
@@ -283,7 +284,19 @@ PanelWindow {
     // rectangular bands. The latter leaves visible rim pixels click-through.
     // The same silhouette is used for mounted faces and their loose occluders.
     readonly property bool photoCarrier:disc?.kind==="shelf-file"&&!!Photo.kind(disc.name)
+    readonly property bool landscapePhoto:photoCarrier&&Photo.landscape(disc?.shelfFile?.photo)
+    property bool photoMouthPreview:false
+    property real photoTransportAngle:landscapePhoto&&(upwardMouthY>0||photoMouthPreview)?90:0
+    Behavior on photoTransportAngle {
+        // Enter the actual upward mouth already sideways; only settle after
+        // the existing ejection clip has fully cleared. On approach to the
+        // existing exact admission preview, turn around the same drag center.
+        enabled:layer.upwardMouthY<=0
+        NumberAnimation {id:photoTransportMotion;duration:140;easing.type:Easing.OutCubic}
+    }
+    readonly property bool photoSettling:photoCarrier&&photoTransportMotion.running&&!discGrip.pressed
     readonly property var photoBounds:Photo.geometry(token.width,token.height,Photo.kind(disc?.name),Photo.valid(disc?.shelfFile?.photo,disc?.name)?disc.shelfFile.photo:null)
+    readonly property var photoInputBounds:Photo.rotatedBounds(photoBounds,token.width,token.height,photoTransportAngle)
     component DiscInputFace: Region {
         id: faceRegion
         required property rect face
@@ -328,11 +341,11 @@ PanelWindow {
     mask: Region {
         id: inputMask
         DiscInputFace {
-            face: layer.photoCarrier ? Qt.rect(token.x+layer.photoBounds.x,token.y+layer.photoBounds.y,layer.photoBounds.width,layer.photoBounds.height+layer.photoBounds.depth) : Qt.rect(token.x,token.y,token.width,token.height)
+            face: layer.photoCarrier ? Qt.rect(token.x+layer.photoInputBounds.x,token.y+layer.photoInputBounds.y,layer.photoInputBounds.width,layer.photoInputBounds.height) : Qt.rect(token.x,token.y,token.width,token.height)
             rectangular:layer.photoCarrier
             activeFace: layer.visible && !!layer.disc
                 && (layer.pilePickable || discGrip.pressed) && (!layer.inDiscTransfer || discGrip.pressed)
-                && (layer.disc.kind!=="shelf-file" || layer.upwardMouthY<=0)
+                && (layer.disc.kind!=="shelf-file" || layer.upwardMouthY<=0) && !layer.photoSettling
             floorY: layer.downwardMouthY
             ceilingY: layer.upwardMouthY
         }
@@ -433,7 +446,7 @@ PanelWindow {
                 Item {
                     anchors.fill: parent
                     transformOrigin: Item.Center
-                    rotation: layer.looseFaceAngle
+                    rotation: layer.photoCarrier ? layer.photoTransportAngle : layer.looseFaceAngle
                     Image {
                         id: stockFace
                         objectName: visible ? "mediaDeckDesktopTakeArtwork" : ""
@@ -506,7 +519,7 @@ PanelWindow {
         }
         MouseArea {
             id: discGrip
-            enabled: !layer.desktopSaveHeld && !layer.sourceReturnPending && (layer.pilePickable || pressed) && (layer.disc?.kind!=="shelf-file" || layer.upwardMouthY<=0)
+            enabled: !layer.desktopSaveHeld && !layer.sourceReturnPending && (layer.pilePickable || pressed) && (layer.disc?.kind!=="shelf-file" || layer.upwardMouthY<=0) && !layer.photoSettling
             property bool draggedDisc: false
             property point pressPoint
             property var rightReceipt: null

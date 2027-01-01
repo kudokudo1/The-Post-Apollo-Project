@@ -21,12 +21,14 @@ Item {
         objectName:"photoPaperUnderside"
         x:photoPrint.face.x;y:photoPrint.face.y+photoPrint.face.depth
         width:photoPrint.face.width;height:photoPrint.face.height
+        radius:Math.min(1.6,width*.012);antialiasing:true
         color:photoPrint.coolPaper?"#bacbd3":"#c9b89f";border.color:photoPrint.coolPaper?"#8599a4":"#9b8f80";border.width:Math.min(.75,photoPrint.face.depth*.5)
     }
     Rectangle {
         id:paper
         objectName:"physicalPhotoPaper"
         x:photoPrint.face.x;y:photoPrint.face.y;width:photoPrint.face.width;height:photoPrint.face.height
+        radius:Math.min(1.6,width*.012);antialiasing:true
         color:photoPrint.paperInk;border.color:photoPrint.coolPaper?"#c4d9e0":"#e6d9c4";border.width:Math.min(1,photoPrint.face.depth*.55)
         Rectangle {anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;height:Math.min(1,photoPrint.face.depth*.5);color:"#ffffff"}
         Rectangle {anchors.right:parent.right;anchors.top:parent.top;anchors.bottom:parent.bottom;width:Math.min(1,photoPrint.face.depth*.5);color:photoPrint.coolPaper?"#c5d9df":"#e4d7c1"}
@@ -44,6 +46,20 @@ Item {
                 asynchronous:true;cache:false;smooth:true
                 fillMode:Image.PreserveAspectFit
                 visible:status===Image.Ready
+            }
+            // Clear glossy film across the actual photo, intentionally low
+            // opacity; no alteration of the stored photographic pixels.
+            Rectangle {
+                objectName:"photoTransparentLaminate"
+                anchors.fill:parent
+                visible:photoPrint.imageReady
+                gradient:Gradient {
+                    GradientStop {position:0;color:"#1AFFFFFF"}
+                    GradientStop {position:.18;color:"#06FFFFFF"}
+                    GradientStop {position:.52;color:"#00FFFFFF"}
+                    GradientStop {position:.92;color:"#08FFFFFF"}
+                    GradientStop {position:1;color:"#10FFFFFF"}
+                }
             }
             Text {
                 anchors.centerIn:parent;width:parent.width-4
@@ -84,7 +100,46 @@ Item {
                 color:photoPrint.coolPaper?"#eefaff":"#fff9ea"
             }
         }
-        // Matte edge catch; no wash across the actual photograph.
+        // Static embossed film microtexture on the narrow surround only.
+        // Draw one bounded canvas per visible photo; no per-frame effect,
+        // no photo pixel changes, and no texture across the image or gloss.
+        Canvas {
+            id:emboss
+            objectName:"photoFrameEmboss"
+            anchors.fill:parent
+            antialiasing:true
+            readonly property string textureKey:JSON.stringify([photoPrint.face.margin,photoPrint.face.apertureWidth,photoPrint.face.apertureHeight,photoPrint.coolPaper])
+            onTextureKeyChanged:requestPaint()
+            onWidthChanged:requestPaint()
+            onHeightChanged:requestPaint()
+            onVisibleChanged:if(visible)requestPaint()
+            onPaint:{
+                const ctx=getContext("2d");ctx.reset();
+                if(width<=0||height<=0)return;
+                const f=photoPrint.face,m=f.margin;
+                if(m<2)return;
+                const r=[{x:1,y:1,w:width-2,h:m-1},
+                    {x:1,y:m,w:m-1,h:f.apertureHeight},
+                    {x:m+f.apertureWidth,y:m,w:m-1,h:f.apertureHeight},
+                    {x:1,y:m+f.apertureHeight,w:width-2,h:m-1}];
+                ctx.save();ctx.beginPath();
+                for(const b of r)if(b.w>0&&b.h>0)ctx.rect(b.x,b.y,b.w,b.h);
+                ctx.clip();
+                const step=3.1;
+                ctx.lineWidth=.42;
+                ctx.strokeStyle=photoPrint.coolPaper?"#738e9b":"#b49a78";
+                ctx.globalAlpha=.20;
+                for(let x=-height;x<width;x+=step){
+                    ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+height,height);ctx.stroke();
+                }
+                ctx.strokeStyle="#ffffff";ctx.globalAlpha=.38;
+                for(let x=0;x<width+height;x+=step){
+                    ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x-height,height);ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
+        // Film edge catch; no wash across the actual photograph.
         Rectangle {
             x:photoPrint.face.apertureX;y:photoPrint.face.apertureY+photoPrint.face.apertureHeight
             width:photoPrint.face.apertureWidth;height:Math.min(.75,photoPrint.face.depth*.5)

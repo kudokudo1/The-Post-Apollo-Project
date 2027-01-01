@@ -293,6 +293,7 @@ PanelWindow {
             && exactDiscTarget(source,request.object,source.parkedRect)
             && SourceReturn.matches(request.spec,proof);
         source.sourceReturnPending=false;
+        if(source.photoCarrier)source.photoMouthPreview=false;
         if (!valid || !source.retireExact(request.object)) {
             topMediaFeedback="ORIGINAL FILE UNAVAILABLE OR SLOT CHANGED / CARRIER KEPT";
             return false;
@@ -448,6 +449,7 @@ PanelWindow {
         const spec=SourceReturn.fileSpec(object);
         const admissible=!pendingDisc && !source?.sourceReturnPending && exactDiscTarget(source,object,pose);
         const armed=topMediaPreview?.source===source && topMediaPreview?.media===object;
+        if(source?.photoCarrier)source.photoMouthPreview=admissible&&(!release||armed);
         if (topMediaPreview?.kind!=="tape") topMediaPreview=admissible && !release ? {kind:"cd",source,media:object} : null;
         if (!admissible || (release && !armed)) return false;
         if (release) {

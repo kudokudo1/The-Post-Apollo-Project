@@ -35,14 +35,33 @@ function geometry(w,h,format,photo) {
     // Polaroid SX-70/600/i-Type: 88.47×107.52mm paper, 76.81×78.94mm
     // image window (official Polaroid dimensions). Top margin is inferred
     // equal to the side margin; the remaining bottom is therefore 22.75mm.
-    const instant=format==="png";
-    const aw=instant?76.81:aspect,ah=instant?78.94:1;
-    // JPEG carries the same 5.83mm / 88.47mm side-border proportion\n    // around all four edges, but keeps its own actual image aspect.\n    const m=instant?(88.47-76.81)/2:aw*5.83/76.81;
-    const bottom=instant?107.52-ah-m:m;
+    const instant=format==="png",wide=landscape(photo);
+    // Official portrait print; landscape is an explicit physical adaptation.
+    // Keep the extended strip on the bottom, not rotated to a side. A
+    // near-square landscape photo still gets a genuinely landscape print;
+    // its complete image is fitted in the aperture without cropping.
+    const aw=instant&&!wide?76.81:instant?Math.max(1.5,aspect):aspect;
+    const ah=instant&&!wide?78.94:1;
+    // JPEG carries the same 5.83mm / 88.47mm side-border proportion
+    // around all four edges, but keeps its own actual image aspect.
+    const m=instant&&!wide?(88.47-76.81)/2:aw*5.83/76.81;
+    const bottom=instant?m*(22.75/5.83):m;
     const pad=Math.max(2,Math.min(6,Math.min(w,h)*.04));
     const depth=Math.max(.6,Math.min(2.8,Math.min(w,h)*.019));
     const k=Math.max(0,Math.min((w-2*pad)/(aw+2*m),(h-2*pad-depth)/(ah+m+bottom)));
     const fw=(aw+2*m)*k,fh=(ah+m+bottom)*k;
     return {x:(w-fw)/2,y:(h-fh-depth)/2,width:fw,height:fh,depth,
         apertureX:m*k,apertureY:m*k,apertureWidth:aw*k,apertureHeight:ah*k,bottomMargin:bottom*k,margin:m*k};
+}
+
+function landscape(photo){return !!photo&&photo.width>photo.height;}
+function rotatedBounds(face,w,h,angle) {
+    const a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const points=[];
+    for(const x of [face.x,face.x+face.width])
+        for(const y of [face.y,face.y+face.height+face.depth])
+            points.push({x:w/2+(x-w/2)*c-(y-h/2)*s,y:h/2+(x-w/2)*s+(y-h/2)*c});
+    const left=Math.min(...points.map(p=>p.x)),top=Math.min(...points.map(p=>p.y));
+    return {x:left,y:top,width:Math.max(...points.map(p=>p.x))-left,
+        height:Math.max(...points.map(p=>p.y))-top};
 }

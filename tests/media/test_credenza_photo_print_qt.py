@@ -30,12 +30,15 @@ with tempfile.TemporaryDirectory() as temp_raw:
     png=home/"Warm.png";jpg=home/"Cool.jpeg"
     im=Image.new("RGB",(320,240),(187,109,62));d=ImageDraw.Draw(im);d.rectangle((50,50,145,110),fill=(245,206,86));im.save(png)
     im=Image.new("RGB",(240,320),(25,58,95));d=ImageDraw.Draw(im);d.rectangle((60,100,180,196),fill=(44,125,162));im.save(jpg,quality=95)
-    rows=[row(png),row(jpg),dict(name="Alpha.mp3",path=str(home/"Alpha.mp3"),kind="f",isDir=False,_fileRecord=True,permissions="-rw-------",sizeBytes=1234),
+    pp=home/"Portrait.png";im=Image.new("RGB",(180,260),(172,94,55));ImageDraw.Draw(im).rectangle((35,35,120,120),fill=(230,196,83));im.save(pp)
+    lj=home/"Landscape.jpg";im=Image.new("RGB",(340,200),(30,70,105));ImageDraw.Draw(im).rectangle((65,35,160,105),fill=(50,120,150));im.save(lj,quality=95)
+    rows=[row(png),row(jpg),row(pp),row(lj),dict(name="Alpha.mp3",path=str(home/"Alpha.mp3"),kind="f",isDir=False,_fileRecord=True,permissions="-rw-------",sizeBytes=1234),
           dict(name="Album",path=str(home/"Album"),kind="d",isDir=True,_fileRecord=True,permissions="drwx------",identity=["1","2"],changeExact="5.0")]
     # Exact proof keeps original metadata-only recheck; no source contents are copied.
-    warm,cool=[proof(r) for r in rows[:2]]
+    warm,cool,portrait,landscape=[proof(r) for r in rows[:4]]
+    all_proofs=[warm,cool,portrait,landscape]
     assert warm["photo"]["palette"]=="cream" and cool["photo"]["palette"]=="cool"
-    for p,r in zip((warm,cool),rows):
+    for p,r in zip(all_proofs,rows):
         with Image.open(io.BytesIO(base64.b64decode(p["photo"]["png"]))) as image:
             assert image.size==(p["photo"]["width"],p["photo"]["height"])
         assert p["path"]==r["path"]
@@ -76,6 +79,9 @@ QtObject {
     start=loose.index("                    PassiveFileCarrierFace {");end=loose.index("                    MediaFormatIcon {",start)
     face=loose[start:end]
     grip=loose[loose.index("        MouseArea {\n            id: discGrip"):loose.rfind("    }\n}")]
+    transport=loose[loose.index("    readonly property bool photoCarrier:"):loose.index("    component DiscInputFace:")]
+    launch=loose[loose.index("    function launchUpward("):loose.index("    function launchOptical(")]
+    fall=loose[loose.index("    NumberAnimation {\n        id: discFall"):loose.index("    NumberAnimation {\n        id: edgeMouthReveal")]
     # Use the actual loose carrier presentation block; the compositor window
     # and the ejected layer's receipt owner are synthetic to avoid live custody.
     qml=f'''import QtQuick
@@ -104,8 +110,16 @@ Window {{
  property int moves:0
  property int drops:0
  property var returnedPhoto:null
+ property real entryAngle:-1
+ property real entryMouth:0
  property var shelfMediaDeck:QtObject {{
-   function setOutCredenzaFile(proof,port){{root.looseProof=proof;root.issued++;return "FILE SET OUT"}}
+   function setOutCredenzaFile(proof,port){{
+      root.looseProof=proof;
+      layer.disc=null;
+      const media=Object.freeze({{kind:"shelf-file",name:proof.name,extension:proof.extension,shelfFile:proof,artwork:"",diameter:120}});
+      if(!layer.launchUpward(media,Qt.point(75,180),Qt.point(15,18),120))return "REFUSED";
+      root.entryAngle=layer.photoTransportAngle;root.entryMouth=layer.upwardMouthY;root.issued++;return "FILE SET OUT"
+   }}
  }}
  {exact}
  QtObject {{
@@ -126,9 +140,13 @@ Window {{
  }}
  Item {{
    x:root.width-170;y:30;width:150;height:150
-   id:layer
-   property bool photoCarrier:!!root.looseProof
-   property var disc:root.looseProof?({{kind:"shelf-file",name:root.looseProof.name,extension:root.looseProof.extension,shelfFile:root.looseProof,artwork:""}}):null
+   id:layer;objectName:"photoLooseLayer"
+   property var disc:null
+   property bool empty:!disc&&!discGrip.pressed&&!inDiscTransfer
+   property var output:({{width:150,height:300}})
+   {transport}
+   {launch}
+   {fall}
    property var liftRequested:null
    QtObject{{id:stockFace;property int status:Image.Null}}
    property bool desktopSaveHeld:false
@@ -148,11 +166,12 @@ Window {{
    function sourceReturnRequested(exact){{root.returnedPhoto=exact.shelfFile;root.looseReturns++}}
    function discMoved(exact,point){{if(exact===disc)root.moves++}}
    function discReleased(exact,point){{if(exact===disc)root.drops++}}
-   QtObject{{id:discFall;property bool running:false;function stop(){{}}}}
    QtObject{{id:discSlide;property bool running:false;function stop(){{}}}}
    QtObject{{id:edgeMouthReveal;function stop(){{}}}}
-   Item{{id:token;x:0;y:0;width:150;height:150
-     {face}
+   Item{{id:token;x:0;y:0;width:120;height:width
+     Item{{anchors.fill:parent;rotation:layer.photoTransportAngle
+       {face}
+     }}
      {grip}
    }}
  }}
@@ -187,11 +206,17 @@ Window {{
     pump(worker);QTest.qWait(170)
     assert not worker.property("running") and worker.property("starts")==1
     layout.setProperty("galleryMode",True)
-    for i in range(2):wait_started();pump(worker)
-    assert worker.property("starts")==3 and not worker.property("running")
+    for i in range(4):wait_started();pump(worker)
+    assert worker.property("starts")==5 and not worker.property("running")
     def named(name,parent=None):
         return next((x for x in walk(parent or w.contentItem()) if x.objectName()==name and x.isVisible()),None)
-    def tile(index):return named("shelfFile_"+str(index))
+    def tile(index):
+        grid=named("shelfOrdinaryEntries")
+        origin=grid.property("originY")
+        y=origin+(index//grid.property("galleryColumnCount"))*grid.property("cellHeight")
+        grid.setProperty("contentY",min(max(origin,y-10),origin+max(0,grid.property("contentHeight")-grid.height())))
+        QTest.qWait(110)
+        return named("shelfFile_"+str(index))
     def click(item):
         assert item
         QTest.mouseClick(w,Qt.LeftButton,pos=item.mapToScene(QPointF(item.width()/2,item.height()/2)).toPoint());QTest.qWait(130)
@@ -203,7 +228,7 @@ Window {{
         return paper,aperture,image,lip
     for width in (1080,880):
         w.setWidth(width);QTest.qWait(150)
-        for row_index,expected,instant in ((0,"#fff4dc",True),(1,"#dcf3fa",False)):
+        for row_index,expected,instant,wide in ((0,"#fff4dc",True,True),(1,"#dcf3fa",False,False),(2,"#fff4dc",True,False),(3,"#dcf3fa",False,True)):
             paper,aperture,image,lip=print_item(tile(row_index))
             assert paper.property("color").name()==expected
             assert abs(aperture.x()-aperture.y())<.01
@@ -213,24 +238,29 @@ Window {{
             assert bool(named("photoInstantGloss",tile(row_index)))==instant
             seam=named("photoInstantSeam",tile(row_index));assert bool(seam)==instant
             if seam:assert abs(seam.y()-aperture.y()-aperture.height()-aperture.x())<.01
-            if instant:
+            assert (paper.width()>paper.height())==wide
+            if instant and not wide:
                 assert abs(paper.width()/paper.height()-88.47/107.52)<.002
                 assert abs(aperture.width()/aperture.height()-76.81/78.94)<.002
+            emboss=named("photoFrameEmboss",tile(row_index))
+            assert emboss and named("photoTransparentLaminate",tile(row_index))
+            grab=emboss.grabToImage();QTest.qWait(70);texture=grab.image()
+            assert not texture.isNull()
+            assert any(texture.pixelColor(x,y).alpha()>0 for x in range(3,texture.width()-3) for y in range(1,max(2,int(aperture.y())-1)))
+            assert texture.pixelColor(texture.width()//2,int(aperture.y()+aperture.height()/2)).alpha()==0
             assert lip.y()>paper.y() and lip.height()==paper.height()
             assert paper.mapToItem(tile(row_index),QPointF(0,0)).x()>=0
             p=image.mapToScene(QPointF(image.width()/2,image.height()/2)).toPoint()
             rgb=w.grabWindow().pixelColor(p)
             assert (rgb.red()>rgb.blue() if instant else rgb.blue()>rgb.red()),rgb.name()
-        assert named("shelfEntryCarrier_2") and named("shelfGalleryPhysicalCassette")
+        assert tile(4) and named("shelfEntryCarrier_4",tile(4))
+        assert tile(5) and named("shelfGalleryPhysicalCassette",tile(5))
     if os.environ.get("CREDENZA_PHOTO_SCREENSHOT"):
-        w.setWidth(1560);w.setHeight(820);QTest.qWait(220)
-        named("shelfOrdinaryEntries").setProperty("contentY",0);QTest.qWait(150)
+        w.setWidth(1760);w.setHeight(1080);QTest.qWait(220)
+        named("shelfOrdinaryEntries").setProperty("contentY",named("shelfOrdinaryEntries").property("originY"));QTest.qWait(150)
         w.grabWindow().save(os.environ["CREDENZA_PHOTO_SCREENSHOT"]+".gallery.png")
     w.setWidth(1080);w.setHeight(690);QTest.qWait(180)
-    for i,expected in ((0,warm),(1,cool)):
-        grid=named("shelfOrdinaryEntries")
-        grid.setProperty("contentY",min(max(0,tile(i).y()-20),max(0,grid.property("contentHeight")-grid.height())))
-        QTest.qWait(120)
+    for i,expected in enumerate(all_proofs):
         click(tile(i));assert layout.property("selectedPath")==expected["path"],(i,layout.property("selectedPath"),expected["path"],tile(i).mapToScene(QPointF(tile(i).width()/2,tile(i).height()/2)))
         click(named("shelfSetOutEject"))
         # Exact production Eject handler started its real selected-file proof.
@@ -239,12 +269,18 @@ Window {{
         live=w.property("looseProof").toVariant() if hasattr(w.property("looseProof"),"toVariant") else w.property("looseProof")
         assert live==expected
         assert w.property("issued")==i+1
+        wide=expected["photo"]["width"]>expected["photo"]["height"]
+        assert w.property("entryMouth")>0 and abs(w.property("entryAngle")-(90 if wide else 0))<.01
+        QTest.qWait(350)
+        layer=w.findChild(QObject,"photoLooseLayer")
+        assert layer.property("upwardMouthY")==0 and abs(layer.property("photoTransportAngle"))<.01
         loose_item=named("mediaDeckPassiveFileCarrier")
         paper,aperture,image,lip=print_item(loose_item)
         assert image.property("source").toString().endswith(expected["photo"]["png"])
         # Actual shared mouth receives exact middle/right actions on photo grip;
         # clicking the non-paper side of the exposed hull must not feed.
         mouth=named("photoActualMouth");assert mouth.property("photoPacket")
+        assert abs(mouth.property("photoSeatAngle")-(90 if wide else 0))<.01
         band=mouth.exposedBand(4,8)
         y=band.y()+band.height()/2
         def mouth_click(x,button):
@@ -267,6 +303,12 @@ Window {{
         QTest.mouseMove(w,center+QPoint(19,18),40)
         QTest.mouseRelease(w,Qt.LeftButton,pos=center+QPoint(19,18));QTest.qWait(60)
         assert w.property("drops")==before+1 and w.property("moves")>0
+        # Existing slot hover owner may flip this exact print sideways; exit
+        # clears the pose without changing its receipt.
+        layer.setProperty("photoMouthPreview",True);QTest.qWait(190)
+        assert abs(layer.property("photoTransportAngle")-(90 if wide else 0))<.01
+        layer.setProperty("photoMouthPreview",False);QTest.qWait(190)
+        assert abs(layer.property("photoTransportAngle"))<.01
     # Replacing the original cannot be mistaken for the exact returned object.
     jpg.rename(home/"Cool-original.jpeg")
     Image.new("RGB",(4,4),"black").save(jpg)

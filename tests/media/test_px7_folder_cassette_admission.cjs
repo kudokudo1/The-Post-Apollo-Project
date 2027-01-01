@@ -13,7 +13,7 @@ const tmp=fs.mkdtempSync(join(tmpdir(),"px7-read-only-proof."));
 const create=n=>{const p=join(tmp,n);fs.mkdirSync(p);return p;};
 const dir=create("shelf"), legacyDir=create("legacy");
 function prove(...args){
- const r=spawnSync("/usr/bin/python3",["-B",join(root,"scripts/media/shelf_media_source.py"),...args],{encoding:"utf8"});
+ const r=spawnSync("/usr/bin/python3",["-B",join(root,"scripts/media/credenza_media_source.py"),...args],{encoding:"utf8"});
  if(r.status===0)return JSON.parse(r.stdout);
  assert.equal(r.status,65,r.stderr);
  return null;

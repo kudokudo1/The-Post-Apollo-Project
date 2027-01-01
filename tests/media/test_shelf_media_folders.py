@@ -9,7 +9,7 @@ import unittest
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts/media"
 sys.path.insert(0, str(SCRIPTS))
-from shelf_media_browse import browse
+from credenza_media_browse import browse
 
 
 class ShelfMediaFolders(unittest.TestCase):

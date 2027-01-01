@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const vm=require("node:vm");
-const src=fs.readFileSync("widgets/ShelfExplorerLayout.qml","utf8");
+const src=fs.readFileSync("widgets/CredenzaExplorerLayout.qml","utf8");
 const action=fs.readFileSync("components/ActionButton.qml","utf8");
 const moved=[];
 const folder={kind:"d",isDir:true,path:"/fixtures/Music",id:"row"}, other={...folder,path:"/fixtures/Other"};

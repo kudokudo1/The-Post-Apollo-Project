@@ -21,7 +21,7 @@ from virtual_usb_storage import directory, private_child
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "audio"))
 from hifi_record_take import TAKE_NAME, is_private_take, take_identity
 from headless_mpd import properties
-from shelf_media_source import clean, fingerprint, inspect_audio, open_absolute
+from credenza_media_source import clean, fingerprint, inspect_audio, open_absolute
 from optical_cue_position import seek_owned
 
 
@@ -174,7 +174,7 @@ class OpticalTakeLease:
 
     def seat_shelf_mp3(self, path, folder, identity):
         if clean(path).suffix.lower() != ".mp3":
-            raise ValueError("SHELF MP3 REQUIRED")
+            raise ValueError("CREDENZA MP3 REQUIRED")
         return self.seat_shelf_audio(path, folder, identity)
 
     def seat_shelf_audio(self, path, folder, identity):
@@ -189,7 +189,7 @@ class OpticalTakeLease:
             with ExitStack() as stack:
                 self.fd = os.dup(open_absolute(stack, self.source))
             if not self._exact():
-                raise ValueError("SHELF AUDIO CHANGED")
+                raise ValueError("CREDENZA AUDIO CHANGED")
             return self._cue(verified["format"])
         except BaseException:
             self.eject()

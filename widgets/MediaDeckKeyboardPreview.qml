@@ -321,7 +321,7 @@ Item {
             x: face.place(825,width); y: 207
             width: face.extendedWidth - 825 - 9
             height: 73
-            ShelfEngravedText {
+            CredenzaEngravedText {
                 id: modelEtch
                 objectName: "mediaDeckKeyboardTitle"
                 anchors.centerIn: parent

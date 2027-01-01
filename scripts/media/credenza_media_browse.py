@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""List an explicitly selected Shelf Media directory, never its descendants."""
+"""List an explicitly selected Credenza Media directory, never its descendants."""
 from contextlib import ExitStack
 import os
 from pathlib import Path
 import stat
 import sys
 
-from shelf_media_source import clean, open_absolute
+from credenza_media_source import clean, open_absolute
 
 
 def inside(target, root):
@@ -19,7 +19,7 @@ def browse(path, home, cassette_root=None):
     if cassette_root:
         roots.append(clean(cassette_root))
     if target != home and not any(inside(target, root) for root in roots):
-        raise ValueError("outside Shelf Media folders")
+        raise ValueError("outside Credenza Media folders")
     with ExitStack() as stack:
         fd = open_absolute(stack, target, directory=True)
         parent = os.fstat(fd)
@@ -47,7 +47,7 @@ def browse(path, home, cassette_root=None):
 def main(args):
     try:
         if len(args) not in (1, 2):
-            raise ValueError("invalid Shelf browse request")
+            raise ValueError("invalid Credenza browse request")
         for item in browse(args[0], Path.home(), args[1] if len(args) == 2 else None):
             sys.stdout.buffer.write(b"\0".join(os.fsencode(field) for field in item) + b"\0")
         return 0

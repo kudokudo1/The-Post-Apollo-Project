@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify one explicitly selected Shelf audio disc or folder cassette, read-only."""
+"""Verify one explicitly selected Credenza audio disc or folder cassette, read-only."""
 from contextlib import ExitStack
 from decimal import Decimal, InvalidOperation
 import json
@@ -57,9 +57,9 @@ def inspect_audio(path, folder, expected):
         exact = fingerprint(info)
         if isinstance(expected, str):
             if exact != expected:
-                raise ValueError("Shelf audio changed")
+                raise ValueError("Credenza audio changed")
         elif expected != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns):
-            raise ValueError("Shelf selection changed")
+            raise ValueError("Credenza selection changed")
         # Decode one frame through a fixed local audio demuxer, never playback.
         decoded = subprocess.run(["/usr/bin/ffmpeg", "-nostdin", "-v", "error", "-xerror",
                         "-protocol_whitelist", "file", "-f", demux, "-i", f"/proc/self/fd/{fd}",
@@ -67,7 +67,7 @@ def inspect_audio(path, folder, expected):
                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                        pass_fds=(fd,), check=True, timeout=5)
         if not 4 <= len(decoded.stdout) <= 19200:
-            raise ValueError("Shelf audio did not decode an actual frame")
+            raise ValueError("Credenza audio did not decode an actual frame")
         # Preserve the separately defined Opus/cartridge routes: Ogg here is
         # Vorbis, FLAC is FLAC, and WAV is PCM. Do not make an extension proof.
         if format_name != "mp3":
@@ -79,11 +79,11 @@ def inspect_audio(path, folder, expected):
             streams = json.loads(probe.stdout).get("streams", [])
             codec = streams[0].get("codec_name", "") if len(streams) == 1 else ""
             if not (codec == "flac" if format_name == "flac" else codec == "vorbis" if format_name == "ogg" else codec.startswith("pcm_")):
-                raise ValueError("Unsupported Shelf audio codec")
+                raise ValueError("Unsupported Credenza audio codec")
         cover = cover_from_fd(fd, ["-f",demux]) if not isinstance(expected,str) else None
         check = open_absolute(stack, target)
         if fingerprint(os.fstat(fd)) != exact or fingerprint(os.fstat(check)) != exact:
-            raise ValueError("Shelf audio changed")
+            raise ValueError("Credenza audio changed")
         return {"path":str(target), "uri":target.as_uri(), "folder":str(origin), "name":target.name, "identity":exact, "bytes":info.st_size, "coverPng":cover or "", "format":format_name}
 
 

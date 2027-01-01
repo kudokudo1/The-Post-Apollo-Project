@@ -31,7 +31,7 @@ TestCase {
         function openEntry(row) {return false;}
         function refreshBrowse() {}
     }
-    ShelfExplorerLayout {
+    CredenzaExplorerLayout {
         id: explorer
         width:520; height:550
         filesView:true; gridMode:false

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Observe regular-file allocated bytes beneath one explicitly selected Shelf folder."""
+"""Observe regular-file allocated bytes beneath one explicitly selected Credenza folder."""
 
 import argparse
 import json
@@ -8,7 +8,7 @@ import signal
 import stat
 from contextlib import contextmanager
 
-from shelf_file_mutation import folder as allowed_folder
+from credenza_file_mutation import folder as allowed_folder
 
 
 DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC

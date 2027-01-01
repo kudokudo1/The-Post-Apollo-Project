@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
 const root=path.resolve(__dirname,"../..");
 const g=vm.createContext({});
-vm.runInContext(fs.readFileSync(root+"/widgets/ShelfFileSizes.js","utf8").replace(/^\.pragma library/m,""),g);
+vm.runInContext(fs.readFileSync(root+"/widgets/CredenzaFileSizes.js","utf8").replace(/^\.pragma library/m,""),g);
 const parent="/fixture/Folder";
 const row=(name,kind,n,id=1)=>({name,kind,path:parent+"/"+name,isDir:kind==="d",
     identity:["17",String(id)],sizeBytes:n,changeExact:"179.1234567890"});
@@ -38,7 +38,7 @@ assert.equal(g.measured({...packet,state:"stale"},selected,5).bytes,undefined);
 
 // Evaluate the actual coordinator function bodies against a fake worker
 // and clock. This covers sequencing/budget only, not mounted QML input.
-const source=fs.readFileSync(root+"/widgets/ShelfFolderMeasurements.qml","utf8");
+const source=fs.readFileSync(root+"/widgets/CredenzaFolderMeasurements.qml","utf8");
 function declaration(name) {
     const start=source.indexOf("    function "+name+"(");
     const first=source.indexOf("{",start);

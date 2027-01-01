@@ -108,7 +108,7 @@ try:
     command("stop"); refused("rewind5"); command("eject")
     assert backend.queue()==[] and jog.exists()
     print("PX9_PRIVATE_JOG_PASS",before,after,"paused exact disc, wrong and stopped receipts refused")
-    from shelf_media_source import fingerprint
+    from credenza_media_source import fingerprint
     source=root/'Selected.wav'
     with wave.open(str(source),'wb') as out:
         out.setparams((2,2,48000,0,'NONE','not compressed'))

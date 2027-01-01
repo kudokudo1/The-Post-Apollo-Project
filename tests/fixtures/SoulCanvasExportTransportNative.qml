@@ -18,7 +18,7 @@ ShellRoot{
         SoulCanvasArchiveReader{id:archive;doc:doc}
         SoulCanvasExportDialog{id:dialog;anchors.fill:parent;doc:doc;canvas:null;exporter:archive.exporter}
     }
-    ShelfW{id:shelf;screen:Quickshell.screens[0];sizeTick:33}
+    CredenzaW{id:shelf;screen:Quickshell.screens[0];sizeTick:33}
     function find(i,name){if(i.objectName===name)return i;for(const child of i.children??[]){const hit=find(child,name);if(hit)return hit;}return null;}
     function fail(s){console.error("SOUL_EXPORT_TRANSPORT_FAIL",s);Qt.exit(1);}
     Timer{interval:200;repeat:true;running:true;onTriggered:{

@@ -13,7 +13,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "scripts/media"
-HELPER = SCRIPTS / "shelf_optical_usb.py"
+HELPER = SCRIPTS / "credenza_optical_usb.py"
 
 
 def message(process, expected):

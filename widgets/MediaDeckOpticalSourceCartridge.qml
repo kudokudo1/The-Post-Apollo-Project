@@ -109,7 +109,7 @@ Item {
             : height+(bay.stagedPacket ? bay.stagedHeight : 0)
         actionHitMask: bay.seatedExposure > 0 ? exposedMediaHit : null
         actionLabel: !actionReceipt ? "" : actionReceipt.label
-            + (bay.outwardUp ? " / eject from Shelf top slot" : insertEnabled
+            + (bay.outwardUp ? " / eject from Credenza top slot" : insertEnabled
                 ? " / middle click to load; right click to eject"
                 : cycleEnabled ? " / left click for next; right click to eject"
                     : " / right click to eject")

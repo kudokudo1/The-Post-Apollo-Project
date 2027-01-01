@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 MEDIA = Path(__file__).resolve().parents[2] / "scripts/media"
 sys.path.insert(0, str(MEDIA))
-import shelf_disc_source as disc
+import credenza_disc_source as disc
 
 
 def listing(path):
@@ -108,7 +108,7 @@ class ShelfDiscSource(unittest.TestCase):
             dev, ino, size, mtime = listing(file)
             whole, frac = divmod(mtime, 1_000_000_000)
             tuple_args = [str(dev), str(ino), str(size), f"{whole}.{frac:09d}"]
-            cmd = ["/usr/bin/python3", "-B", str(MEDIA / "shelf_disc_source.py")]
+            cmd = ["/usr/bin/python3", "-B", str(MEDIA / "credenza_disc_source.py")]
             checked = subprocess.run([*cmd, "disc", str(file), str(root), *tuple_args],
                                      check=True, capture_output=True, text=True)
             receipt = json.loads(checked.stdout)

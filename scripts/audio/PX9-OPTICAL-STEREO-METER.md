@@ -2,7 +2,7 @@
 
 The meter reads the **existing dedicated Optical Line Out**, not the
 system default speaker, mic, PX-6 mix, disc file, or another player.
-A Library audio disc or exact PX-7/Shelf audio take must be playing
+A Library audio disc or exact PX-7/Credenza audio take must be playing
 under the existing Optical owner. The meter does not start playback,
 alter line gain, modify the queue, or renew the recording-take lease.
 

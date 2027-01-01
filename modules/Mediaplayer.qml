@@ -33,7 +33,7 @@ Item {
     // This owner is the one writer of deckOpen (including Escape close).
     // Reuse the dock's placement calculation for both mouse and Super+R.
     property var shelfMediaPortOwner: null
-    function setOutShelfDvd(request) { return deckPanel.setOutShelfDvd(request); }
+    function setOutCredenzaDvd(request) { return deckPanel.setOutCredenzaDvd(request); }
     function toggleDeck() {
         if (!mediaRoot.deckOpen) {
             // shell.qml currently starts 50px from the DP-5 screen edge.

@@ -234,7 +234,7 @@ test("Atlas maps mounted shell groups in their actual order, not Prism installat
         }
     }
     assert.equal(seen.size,27);
-    assert.deepEqual(Array.from(zones[4].entries,e=>e.mount),["Tray","TomographDock","ProjectorDock","CreationStationDock","MusicCreationStationDock","SoulDock","ShelfDock"]);
+    assert.deepEqual(Array.from(zones[4].entries,e=>e.mount),["Tray","TomographDock","ProjectorDock","CreationStationDock","MusicCreationStationDock","SoulDock","CredenzaDock"]);
     const copy=atlas.mapZones();
     copy[0].entries[0].name="EDIT";
     assert.equal(atlas.mapZones()[0].entries[0].name,"APP CONTROL");
@@ -268,7 +268,7 @@ test("Atlas is a functional guide with normal navigation buttons, not just a doc
     for (const mount of ["CreationStationDock","MusicCreationStationDock","SoulDock"])
         assert.ok(atlas.guideFor(mount),mount+" real mounted workshop guide");
     assert.ok(atlas.guideFor("TomographDock"));
-    assert.ok(atlas.guideFor("ShelfDock"));
+    assert.ok(atlas.guideFor("CredenzaDock"));
     const px7=atlas.guideFor("px7-formats");
     assert.ok(atlas.guideFor("Mediaplayer").related.includes("px7-formats"));
     assert.ok(px7.related.includes("Mediaplayer"));

@@ -80,7 +80,7 @@ def main(argv):
             return INVALID
         receipt = {"version": 1, "folder": folder}
         if argv[0] == "--verify-existing-identity":
-            from shelf_media_source import inspect_tape
+            from credenza_media_source import inspect_tape
             try:
                 receipt.update(inspect_tape(folder))
             except (OSError, ValueError):

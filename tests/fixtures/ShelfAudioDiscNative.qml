@@ -7,7 +7,7 @@ ShellRoot {
     id: witness
     TestEvent { id: pointer }
     MediaDeckW { id: deck; menuOpen:true; selectedOutput:Quickshell.screens[0]; panelWidth:360; panelLeftMargin:200; splitHifiPlayers:false; anchors.top:true; anchors.left:true; shelfMediaPortOwner:shelf }
-    ShelfW { id: shelf; menuOpen:true; sizeTick:33; screen:Quickshell.screens[0]; shelfMediaDeck:deck }
+    CredenzaW { id: shelf; menuOpen:true; sizeTick:33; screen:Quickshell.screens[0]; shelfMediaDeck:deck }
     property int ticks:0
     property int phase:0
     property int index:0
@@ -47,7 +47,7 @@ ShellRoot {
                 const exact=surface.disc, format=Formats.formatFor(exact.name);
                 if(exact.shelfSource.format!==format || !String(exact.artwork).endsWith(Formats.artworkName(format)+".svg") || exact.identity!==exact.shelfSource.identity
                         || Math.abs(exact.diameter-deck.physicalDiscFullDiameter*(format==="wav"?2/3:1))>.01
-                        || !deck.shelfFileRefValid(exact) || deck.setOutShelfCd(exact.shelfSource,shelf.topPort))throw Error("format/identity/duplicate contract failed");
+                        || !deck.shelfFileRefValid(exact) || deck.setOutCredenzaCd(exact.shelfSource,shelf.topPort))throw Error("format/identity/duplicate contract failed");
                 if (!surface.retireExact(exact)) throw Error("fixture could not retire exact disc");
                 if (++witness.index===witness.names.length){timer.running=false;console.info("SHELF_AUDIO_NATIVE_PASS");Qt.exit(0);return;}
                 witness.phase=0;

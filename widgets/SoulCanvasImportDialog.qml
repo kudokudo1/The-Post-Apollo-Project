@@ -17,7 +17,7 @@ Item{
             CrossCloseButton{id:exit;objectName:"soulCanvasImportClose";height:parent.height;width:height*17/16;onCloseRequested:root.closeRequested()}
         }
         SoulMenuHashText{width:parent.width;color:Colors.white;font.pixelSize:10;wrapMode:Text.Wrap;text:"Import an artwork copy into the current editable canvas as a transformable File Object layer. The original local file and Save target remain unchanged."}
-        SoulSettingsModeButton{objectName:"soulCanvasImportShelf";width:parent.width;height:30;textOnly:true;labelText:"SHELF FILE";interactive:root.ready;onTriggered:root.shelfRequested()}
+        SoulSettingsModeButton{objectName:"soulCanvasImportShelf";width:parent.width;height:30;textOnly:true;labelText:"CREDENZA FILE";interactive:root.ready;onTriggered:root.shelfRequested()}
         SoulSettingsModeButton{objectName:"soulCanvasImportClipboard";width:parent.width;height:30;textOnly:true;labelText:"CLIPBOARD IMAGE";interactive:root.ready;onTriggered:if(archive.importFileObject("new","clipboard"))root.closeRequested()}
         SoulSettingsModeButton{objectName:"soulCanvasImportPhoto";width:parent.width;height:30;textOnly:true;labelText:"PHOTO PICKER";interactive:root.ready;onTriggered:if(archive.importFileObject("new","photo"))root.closeRequested()}
         SoulMenuHashText{width:parent.width;visible:!root.ready;color:Colors.rose;font.pixelSize:9;wrapMode:Text.Wrap;text:"CURRENT CANVAS OR LAYER NOT READY FOR IMPORT"}

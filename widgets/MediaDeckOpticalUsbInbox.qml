@@ -29,7 +29,7 @@ Item {
         const token = String(++sequence);
         active = {request, link, token};
         notice = "USB-C / RECEIVING";
-        worker.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/shelf_optical_usb.py"),
+        worker.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_optical_usb.py"),
             request.path,request.folder,String(request.bytes),request.modified,
             request.identity[0],request.identity[1],token]);
         return true;

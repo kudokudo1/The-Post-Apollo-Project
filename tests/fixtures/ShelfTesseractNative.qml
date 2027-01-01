@@ -8,7 +8,7 @@ ShellRoot {
     property int phase: 0
     TestEvent { id: pointer }
     TestCase { id: keys; when: false }
-    ShelfW { id: shelf }
+    CredenzaW { id: shelf }
     Component.onCompleted: shelf.menuOpen = true
     function find(item, name) {
         if (item.objectName === name) return item;

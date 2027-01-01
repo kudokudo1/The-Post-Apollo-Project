@@ -260,7 +260,7 @@ Item {
             enabled: parent.enabledSlider && !parent.stepGestureActive
             onClicked: if (parent.currentValue !== parent.resetTick) parent.valueRequested(parent.resetTick)
         }
-        ShelfEngravedText {
+        CredenzaEngravedText {
             anchors.horizontalCenter: parent.horizontalCenter
             y: -12
             width: parent.width + 4
@@ -303,7 +303,7 @@ Item {
         legend: "APOLLO"
         legendPixelSize: 14
         legendFace: Component {
-            ShelfEngravedText {
+            CredenzaEngravedText {
                 objectName: "selectorJoystickLegend"
                 text: stick.legend
                 ink: stick.legendInk

@@ -15,7 +15,7 @@ import wave
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/media"))
 from desktop_media_store import DesktopMedia, invoke, take_identity
 from optical_disc_write import Blank,Selection,write_selected,reopen_written,parse_written_receipt
-from shelf_media_source import fingerprint
+from credenza_media_source import fingerprint
 
 
 class DesktopMediaTest(unittest.TestCase):

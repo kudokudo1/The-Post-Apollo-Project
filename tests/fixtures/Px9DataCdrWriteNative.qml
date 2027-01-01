@@ -11,7 +11,7 @@ ShellRoot {
         splitHifiPlayers:false; anchors.top:true; anchors.left:true; shelfMediaPortOwner:shelf
         sideMixerOpen:true; opticalOpen:true
     }
-    ShelfW { id:shelf; menuOpen:true; sizeTick:33; screen:Quickshell.screens[0]; shelfMediaDeck:deck }
+    CredenzaW { id:shelf; menuOpen:true; sizeTick:33; screen:Quickshell.screens[0]; shelfMediaDeck:deck }
     property int phase:0
     property int ticks:0
     property var blank:null

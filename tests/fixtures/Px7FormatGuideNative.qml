@@ -33,7 +33,7 @@ ShellRoot {
         anchors.top:true;anchors.right:true
         implicitWidth:800;implicitHeight:700
         visible:root.phase>=4
-        ShelfExplorerLayout {
+        CredenzaExplorerLayout {
             id:shelf
             anchors.fill:parent
             filesView:true;gridMode:false;fileProvider:provider

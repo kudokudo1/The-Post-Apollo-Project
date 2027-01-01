@@ -15,7 +15,7 @@ import sys
 import uuid
 
 from virtual_usb_storage import directory, private_directory, CHUNK, MAX_BYTES
-from shelf_media_source import clean, fingerprint
+from credenza_media_source import clean, fingerprint
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "audio"))
 from hifi_cd_wav_profile import verify_pcm
@@ -93,7 +93,7 @@ def write_selected(owner_root, selected, blank, current_blank):
     """
     name = _filename(blank)
     if not isinstance(selected, Selection) or not IDENTITY.fullmatch(selected.identity):
-        raise ValueError("EXACT SHELF SELECTION REQUIRED")
+        raise ValueError("EXACT CREDENZA SELECTION REQUIRED")
     source, folder = clean(selected.path), clean(selected.folder)
     if source.parent != folder or source.suffix.lower() != ".wav":
         raise ValueError("SELECT A DIRECT LOCAL WAV")

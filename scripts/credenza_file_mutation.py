@@ -1,4 +1,4 @@
-"""Shelf-only mkdir and no-clobber same-directory rename."""
+"""Credenza-only mkdir and no-clobber same-directory rename."""
 import argparse
 import contextlib
 import ctypes

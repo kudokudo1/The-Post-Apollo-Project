@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "ShelfFileSizes.js" as Sizes
+import "CredenzaFileSizes.js" as Sizes
 
 // One explicit user operation at a time. No listing or selection can start it.
 Scope {
@@ -81,7 +81,7 @@ Scope {
         queue=queue.slice(1);
         const entries=Math.min(Sizes.maxFolderEntries,leftEntries);
         job={item,generation,entries};
-        probe.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/shelf_folder_size.py"),
+        probe.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/credenza_folder_size.py"),
             "--parent="+directory.parent,"--parent-dev="+directory.identity[0],"--parent-ino="+directory.identity[1],
             "--name="+item.name,"--dev="+item.identity[0],"--ino="+item.identity[1],"--ctime-ns="+item.revision,
             "--max-entries="+entries,"--max-ms="+Math.max(1,Math.min(Sizes.maxFolderMs,remaining))]);

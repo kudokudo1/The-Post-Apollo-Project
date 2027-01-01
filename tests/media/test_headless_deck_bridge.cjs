@@ -335,7 +335,7 @@ test("media plastic retains one molded paint recipe around an open Receiver join
     assert.match(deck, /PlasticTopDeck\s*\{\s*id: contextTrayChassis[\s\S]*?plastic: deck\.housingMaterial\.base/);
     assert.match(deck, /plasticEdge: deck\.housingMaterial\.edge/);
     assert.match(deck, /\? Colors\.shelfPlastic : plasticMaterial/);
-    const shelf = fs.readFileSync(path.join(base, "widgets/ShelfW.qml"), "utf8");
+    const shelf = fs.readFileSync(path.join(base, "widgets/CredenzaW.qml"), "utf8");
     assert.match(shelf, /shelfMaterial: Colors\.shelfPlastic/);
     assert.match(deck, /idleFillColor: deck\.plasticMaterial\.base/);
     const middle = deck.slice(deck.indexOf("id: displaySection"), deck.indexOf("id: controlSection"));

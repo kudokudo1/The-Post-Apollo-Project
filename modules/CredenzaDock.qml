@@ -1,7 +1,7 @@
 import QtQuick
 import "../components"
 
-// SHELF // Visual launcher hosted by the shared bottom dock panel.
+// CREDENZA // Visual launcher hosted by the shared bottom dock panel.
 DockButton {
     id: shelfDock
     property bool menuOpen: false
@@ -17,8 +17,8 @@ DockButton {
     contentGlowEnabled: false
     open: shelfDock.menuOpen
     acceptedButtons: Qt.LeftButton
-    Accessible.name: "Shelf"
-    Accessible.description: "Open or close Shelf"
+    Accessible.name: "Credenza"
+    Accessible.description: "Open or close Credenza"
     onLeftClicked: shelfDock.toggleRequested()
 
     Image {

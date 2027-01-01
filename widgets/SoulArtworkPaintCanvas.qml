@@ -35,6 +35,8 @@ Canvas{
     property var fileObjectGeometry:null
     onFileObjectGeometryChanged:invalidatePaint()
     property bool maskMode:false
+    property bool maskOverlay:false
+    onMaskOverlayChanged:invalidatePaint()
     property var maskBasis:null
     onMaskBasisChanged:invalidatePaint()
     property var layerStyle:null
@@ -328,6 +330,16 @@ Canvas{
             if(o){const w=o.width*scale,h=o.height*scale,x=o.x*scale-panX,y=o.y*scale-panY;ctx.save();ctx.translate(x+w/2,y+h/2);ctx.rotate((o.angle??0)*Math.PI/180);ctx.scale(o.flipX?-1:1,o.flipY?-1:1);ctx.drawImage(item,-w/2,-h/2,w,h);ctx.restore();}
             else ctx.drawImage(item,(m.x??0)*scale-panX,(m.y??0)*scale-panY,m.width*scale,m.height*scale);}
         for(const m of paintMarks)mark(ctx,m);
+        if(maskMode&&maskOverlay){
+            const w=Math.floor(width),h=Math.floor(height);if(w>0&&h>0&&w*h<=4194304){
+                const data=ctx.getImageData(0,0,w,h).data;ctx.clearRect(0,0,w,h);ctx.globalCompositeOperation="source-over";ctx.fillStyle="#ff168a";
+                // Overlay only: coalesce coverage into 16 visual alpha steps.
+                // Original grayscale source remains unchanged in export and masks.
+                for(let y=0;y<h;y++){let begin=0,prior=0;for(let x=0;x<=w;x++){const a=x<w?Math.round((255-data[(y*w+x)*4])*15/255):0;if(a!==prior){if(prior){ctx.globalAlpha=prior/15*.38;ctx.fillRect(begin,y,x-begin,1);}begin=x;prior=a;}}}
+                ctx.globalAlpha=1;
+            }else ctx.clearRect(0,0,width,height);
+            renderedRevision=paintRevision;return;
+        }
         if(coverageType==="coverage1"&&paintMarks.some(m=>m.kind==="stroke"||m.kind==="region-fill")){
             const w=Math.floor(width),h=Math.floor(height);if(w>0&&h>0&&w*h<=4194304){const data=ctx.getImageData(0,0,w,h).data;ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;ctx.clearRect(0,0,w,h);ctx.fillStyle=coverageTint;for(let y=0;y<h;y++){let start=-1;for(let x=0;x<=w;x++){const on=x<w&&data[(y*w+x)*4+3]>=128;if(on&&start<0)start=x;else if(!on&&start>=0){ctx.fillRect(start,y,x-start,1);start=-1;}}}}
         }

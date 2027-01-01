@@ -100,6 +100,18 @@ def animation_cel_count(obj):
     need(not any(l.get("clipBaseId") in ids for l in obj["layers"]),"ANIMATION_CEL_CLIP_UNSUPPORTED")
     return len(ids)
 
+def mask_metrics(mask,bw,bh):
+    strokes=points=runs=0
+    mask_has_content=False
+    need(isinstance(mask,dict) and type(mask.get("version")) is int and mask["version"] in (1,2),"INVALID_LAYER_MASK");exact(mask,("version","enabled","content")+(("base","region") if mask["version"]==2 else ()));need(type(mask["enabled"]) is bool and isinstance(mask["content"],list) and len(mask["content"])<=128,"INVALID_LAYER_MASK")
+    if mask["version"]==2:
+        need(type(mask["base"]) is int and mask["base"] in (0,255),"INVALID_MASK_BASE")
+        if mask["region"] is not None:
+            exact(mask["region"],("width","height","runs"));region_mask(mask["region"]);runs+=len(mask["region"]["runs"]);mask_has_content=True
+    for mark in mask["content"]:
+        need(isinstance(mark,dict) and mark.get("kind")=="stroke","MASK_STROKES_ONLY");stroke_record(mark,bw,bh,mask=True);strokes+=1;points+=len(mark["points"]);runs+=len(mark.get("clip",{}).get("runs",[]));mask_has_content=True
+    return strokes,points,runs,mask_has_content
+
 def document(obj):
     need(isinstance(obj, dict) and type(obj.get("version")) is int and obj["version"] in (1, 2))
     common=("version", "name", "x", "y", "worldWidth", "worldHeight", "camera", "content")
@@ -193,7 +205,7 @@ def document(obj):
         if "layerFolders" in obj:
             folders=obj["layerFolders"];next_folder=integer(obj["nextLayerFolderId"],1,1000000000);need(isinstance(folders,list) and len(folders)<=64,"FOLDER_LIMIT")
             for folder in folders:
-                exact(folder,("id","name","parentId","collapsed")+tuple(k for k in ("visible","locked","opacity","blendMode") if k in folder));name(folder["name"])
+                exact(folder,("id","name","parentId","collapsed")+tuple(k for k in ("visible","locked","opacity","blendMode","mask") if k in folder));name(folder["name"])
                 if "visible" in folder:need(type(folder["visible"]) is bool,"INVALID_FOLDER_VISIBILITY")
                 if "locked" in folder:need(type(folder["locked"]) is bool,"INVALID_FOLDER_LOCK")
                 if "opacity" in folder:integer(folder["opacity"],0,100)
@@ -285,14 +297,12 @@ def document(obj):
                     text_record(mark);need(mark["id"] not in text_ids and int(mark["id"][5:])<next_text,"INVALID_TEXT_ID");text_ids.add(mark["id"]);text_chars+=len(mark["text"].encode("utf-16-le"))//2;strokes+=1;has_stroke=True
                 else:raise Refused("CONTENT_NOT_SUPPORTED")
             if "mask" in layer:
-                mask=layer["mask"];need(isinstance(mask,dict) and type(mask.get("version")) is int and mask["version"] in (1,2),"INVALID_LAYER_MASK");exact(mask,("version","enabled","content")+(("base","region") if mask["version"]==2 else ()));need(type(mask["enabled"]) is bool and isinstance(mask["content"],list) and len(mask["content"])<=128,"INVALID_LAYER_MASK")
-                if mask["version"]==2:
-                    need(type(mask["base"]) is int and mask["base"] in (0,255),"INVALID_MASK_BASE")
-                    if mask["region"] is not None:
-                        exact(mask["region"],("width","height","runs"));region_mask(mask["region"]);runs+=len(mask["region"]["runs"]);has_stroke=True
-                for mark in mask["content"]:
-                    need(isinstance(mark,dict) and mark.get("kind")=="stroke","MASK_STROKES_ONLY");stroke_record(mark,bw,bh,mask=True);strokes+=1;points+=len(mark["points"]);runs+=len(mark.get("clip",{}).get("runs",[]));has_stroke=True
+                ms,mp,mr,mh=mask_metrics(layer["mask"],bw,bh);strokes+=ms;points+=mp;runs+=mr;has_stroke|=mh
             if has_stroke:stroke_layers.add(layer["id"])
+        for folder in obj.get("layerFolders",[]):
+            if "mask" in folder:
+                ms,mp,mr,mh=mask_metrics(folder["mask"],bw,bh);strokes+=ms;points+=mp;runs+=mr
+                if mh:stroke_layers.add(folder["id"])
         if "classicPerspectiveTargetId" in obj:
             target=obj["classicPerspectiveTargetId"]
             need(isinstance(target,str) and (target=="" or any(l["id"]==target and l.get("storageType")=="perspective3d" for l in layers)),"INVALID_PERSPECTIVE_TARGET")
@@ -493,8 +503,16 @@ def timelapse_record(record,single=False):
         need(isinstance(frame["layers"],list) and len(frame["layers"])<=128 and isinstance(frame["folders"],list) and len(frame["folders"])<=64,"TIMELAPSE_LIMIT")
         layers=[];folders=[];max_layer=max_folder=0;max_text=0
         for f in frame["folders"]:
-            exact(f,("id","parentId","opacity","blendMode"));need(isinstance(f["id"],str) and re.fullmatch(r"folder-[1-9][0-9]{0,8}",f["id"]),"INVALID_TIMELAPSE_FOLDER");max_folder=max(max_folder,int(f["id"][7:]));integer(f["opacity"],1,100)
-            folders.append(dict(f,name="Folder",collapsed=False,visible=True))
+            exact(f,("id","parentId","opacity","blendMode")+tuple(k for k in ("maskRefs","maskBasis") if k in f));need(isinstance(f["id"],str) and re.fullmatch(r"folder-[1-9][0-9]{0,8}",f["id"]),"INVALID_TIMELAPSE_FOLDER");max_folder=max(max_folder,int(f["id"][7:]));integer(f["opacity"],1,100)
+            value={k:v for k,v in f.items() if k not in ("maskRefs","maskBasis")};value.update(name="Folder",collapsed=False,visible=True)
+            if "maskRefs" in f:
+                refs=f["maskRefs"];need(isinstance(refs,list) and (0 if "maskBasis" in f else 1)<=len(refs)<=128,"INVALID_TIMELAPSE_MASK")
+                content=[]
+                for index in refs:integer(index,0,len(marks)-1);used.add(index);content.append(marks[index])
+                value["mask"]={"version":1,"enabled":True,"content":content}
+                if "maskBasis" in f:exact(f["maskBasis"],("base","region"));value["mask"].update(version=2,**f["maskBasis"])
+            elif "maskBasis" in f:raise Refused("MASK_BASIS_REQUIRES_REFS")
+            folders.append(value)
         for layer in frame["layers"]:
             exact(layer,("id","opacity","blendMode","folderId","refs")+tuple(k for k in ("clipBaseId","maskRefs","maskBasis","storageType","coverageTint","layerStyle","adjustment","halftoneRecipe","draftLayer","fill") if k in layer));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
             need(isinstance(layer["folderId"],str) and isinstance(layer["refs"],list) and (0 if layer.get("storageType")=="adjustment" else 1)<=len(layer["refs"])<=MAX_STROKES+1,"TIMELAPSE_LIMIT")
@@ -1244,7 +1262,7 @@ def timeline_owner(root):
 def timeline_legacy_frame(legacy,index):
     old=legacy["frames"][index]
     frame=json.loads(canon(old));marks=[];lookup={}
-    for layer in frame["layers"]:
+    for layer in frame["layers"]+frame["folders"]:
         for key in ("refs","maskRefs"):
             if key not in layer:continue
             indexes=[]

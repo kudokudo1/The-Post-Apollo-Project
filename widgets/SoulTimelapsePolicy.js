@@ -33,7 +33,11 @@ function capture(board,record,single=false){
         if(layer.mask?.enabled&&(layer.mask.version===2||layer.mask.content.length)){if(layer.mask.version===2)entry.maskBasis={base:layer.mask.base,region:clone(layer.mask.region)};const maskRefs=[];for(const mark of layer.mask.content){var key=stable(mark),ref=lookup[key];if(ref===undefined){if(marks.length>=(single?4096:MAX_MARKS))return Object.assign({},record,{paused:true});ref=marks.length;lookup[key]=ref;marks.push(clone(mark));}maskRefs.push(ref);}entry.maskRefs=maskRefs;}
         layers.push(entry);
     }
-    for(var f of board.layerFolders??[])if(needed[f.id])folders.push({id:f.id,parentId:f.parentId??"",opacity:f.opacity??100,blendMode:f.blendMode??"normal"});
+    for(var f of board.layerFolders??[])if(needed[f.id]){
+        const entry={id:f.id,parentId:f.parentId??"",opacity:f.opacity??100,blendMode:f.blendMode??"normal"};
+        if(f.mask?.enabled&&(f.mask.version===2||f.mask.content.length)){if(f.mask.version===2)entry.maskBasis={base:f.mask.base,region:clone(f.mask.region)};const refs=[];for(const mark of f.mask.content){var key=stable(mark),ref=lookup[key];if(ref===undefined){if(marks.length>=(single?4096:MAX_MARKS))return Object.assign({},record,{paused:true});ref=marks.length;lookup[key]=ref;marks.push(clone(mark));}refs.push(ref);}entry.maskRefs=refs;}
+        folders.push(entry);
+    }
     var frame={width:board.width??board.size,height:board.height??board.size,paperColor:board.metadata?.paperColor??null,layers:layers,folders:folders};
     var previous=record.frames[record.frames.length-1];
     if(previous&&stable(previous)===stable(frame))return record;
@@ -47,7 +51,8 @@ function materialize(record,index,assets={}){
     var f=record.frames[index],layers=[];
     for(var l of f.layers){var content=[];for(var ref of l.refs){if(!record.marks[ref])return null;content.push(clone(record.marks[ref]));}
         var value={id:l.id,name:"Layer",visible:true,opacity:l.opacity,blendMode:l.blendMode,content:content};if(l.folderId)value.folderId=l.folderId;if(Object.prototype.hasOwnProperty.call(l,"fill"))value.fill=l.fill;if(l.draftLayer===true)value.draftLayer=true;if(l.storageType==="raster")value.storageType="raster";if(["file-object","fill-layer"].includes(l.storageType))value.storageType=l.storageType;if(l.storageType==="adjustment"){value.storageType="adjustment";value.adjustment=clone(l.adjustment);}if(["coverage8","coverage1","halftone"].includes(l.storageType)){value.storageType=l.storageType;value.coverageTint=l.coverageTint;if(l.storageType==="halftone")value.halftoneRecipe=clone(l.halftoneRecipe);}if(l.clipBaseId)value.clipBaseId=l.clipBaseId;if(l.layerStyle)value.layerStyle=clone(l.layerStyle);if(l.maskRefs){const mask=[];for(const ref of l.maskRefs){if(!record.marks[ref])return null;mask.push(clone(record.marks[ref]));}value.mask=l.maskBasis?{version:2,enabled:true,base:l.maskBasis.base,region:clone(l.maskBasis.region),content:mask}:{version:1,enabled:true,content:mask};}layers.push(value);}
-    return {id:"timelapse-frame-"+index,width:f.width,height:f.height,metadata:{paperColor:f.paperColor},layers:layers,layerFolders:f.folders.map(v=>({id:v.id,parentId:v.parentId,name:"Folder",collapsed:false,visible:true,opacity:v.opacity,blendMode:v.blendMode})),assetSources:assets};
+    const folders=[];for(const v of f.folders){const value={id:v.id,parentId:v.parentId,name:"Folder",collapsed:false,visible:true,opacity:v.opacity,blendMode:v.blendMode};if(v.maskRefs){const mask=[];for(const ref of v.maskRefs){if(!record.marks[ref])return null;mask.push(clone(record.marks[ref]));}value.mask=v.maskBasis?{version:2,enabled:true,base:v.maskBasis.base,region:clone(v.maskBasis.region),content:mask}:{version:1,enabled:true,content:mask};}folders.push(value);}
+    return {id:"timelapse-frame-"+index,width:f.width,height:f.height,metadata:{paperColor:f.paperColor},layers:layers,layerFolders:folders,assetSources:assets};
 }
 
 function diskStart(){return {version:2,enabled:true,paused:false,sessionId:"",frameCount:0,headSha256:"0".repeat(64)}}

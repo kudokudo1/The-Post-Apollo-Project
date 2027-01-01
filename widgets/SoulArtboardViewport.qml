@@ -1,3 +1,4 @@
+import "SoulFolderPolicy.js" as Folders
 import "SoulProtectAlphaPolicy.js" as Alpha
 import "SoulCoverageLayerPolicy.js" as Coverage
 import QtQuick
@@ -234,9 +235,12 @@ Flickable{
             sampleBinding={action:"select-hit",token:token};doc.notice="CHECKING NORMAL FOLDER CLIP ALPHA";
             if(!sampler.start(token,candidate.clipScope.board,candidate.clipScope.layers,tile.width,tile.height,true,tile.x,tile.y,false,true)){cancelHit();doc.notice="FOLDER CLIP SAMPLE REFUSED";return false;}return true;
         }
-        const raw=Object.assign({},job.checkingClipBase?candidate.clipBase:candidate.layer,{visible:true,opacity:100,blendMode:"normal",folderId:""});delete raw.clipBaseId;const masked=!!raw.mask?.enabled&&(raw.mask.version===2||raw.mask.content.length>0);
+        const source=job.checkingClipBase?candidate.clipBase:candidate.layer;
+        const path=job.checkingClipBase?[]:(Folders.ancestors(job.board,source)??[]);const ancestorMask=path.some(f=>f.mask?.enabled);
+        const raw=Object.assign({},source,{visible:true,opacity:100,blendMode:"normal",folderId:ancestorMask?source.folderId:""});delete raw.clipBaseId;const masked=!!raw.mask?.enabled&&(raw.mask.version===2||raw.mask.content.length>0);
+        const sampleBoard=ancestorMask?Object.assign({},job.board,{layers:[raw],layerFolders:path.map(f=>Object.assign({},f,{opacity:100,blendMode:"normal"}))}):job.board;
         sampleBinding={action:"select-hit",token:token};doc.notice="CHECKING VISIBLE LAYER "+(job.index+1)+"/"+job.candidates.length;
-        if(!sampler.start(token,job.board,[raw],tile.width,tile.height,masked,tile.x,tile.y,false,true)){cancelHit();doc.notice="SELECT SAMPLE REFUSED";return false;}return true;
+        if(!sampler.start(token,sampleBoard,[raw],tile.width,tile.height,masked||ancestorMask,tile.x,tile.y,false,true)){cancelHit();doc.notice="SELECT SAMPLE REFUSED";return false;}return true;
     }
     function acceptHit(rgba,w,h){
         const job=hitJob;if(!hitValid(job)){cancelHit();return false;}const tile=job.tile;
@@ -1141,6 +1145,15 @@ Flickable{
                             visible:!boardHost.selected||!view.sceneEditActive||view.sceneArtworkVisible
                             anchors.fill:parent;board:view.doc.transformBoard(boardHost.board);layers:view.doc.transformLayers(boardHost.board);pendingStroke:view.doc.pendingStroke;queuedStrokes:view.doc.tabletStrokePreviews;pendingGradient:view.doc.pendingGradient;fileObjectPreview:boardHost.fileObjectPreview
                             zoom:view.paintZoom;offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop
+                        }
+                        Loader{
+                            anchors.fill:parent;z:3;active:boardHost.selected&&!!view.doc.activeMaskOverlay
+                            sourceComponent:SoulArtworkPaintCanvas{
+                                objectName:"soulMaskAreaOverlay";anchors.fill:parent;maskMode:true;maskOverlay:true
+                                maskBasis:view.doc.activeMaskOverlay;marks:maskBasis?.content??[]
+                                preview:view.doc.pendingStroke?.maskTarget&&view.doc.pendingStroke.layerId===view.doc.maskOverlayId?view.doc.pendingStroke.mark:null
+                                scale:view.paintZoom;panX:boardHost.x-boardHost.docLeft;panY:boardHost.y-boardHost.docTop
+                            }
                         }
                         MouseArea{
                             id:grip

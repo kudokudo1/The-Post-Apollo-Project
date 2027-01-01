@@ -17,7 +17,7 @@ ShellRoot {
     function find(i,n){if(!i)return null;if(i.objectName===n)return i;for(const c of i.children||[]){const p=find(c,n);if(p)return p;}return null;}
     function get(n){return find(work,n)}
     function check(ok,label){if(!ok){failed=true;console.error("SOUL_FOLDER_CLIP_FAIL",step,label,doc.notice);Qt.exit(1);}return ok;}
-    function click(i){return !!i&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0)}
+    function click(i,mods=Qt.NoModifier){return !!i&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,mods,0)}
     function paint(x,y,w,h,color,opacity=100){const rows=Array.from({length:h},(_,i)=>({x:x,y:y+i,w:w}));return doc.commitRegion(rows,{kind:"solid",color:color,opacity:opacity});}
     function sample(next,board=doc.selectedBoard){tile=null;error="";if(!check(exporter.start(board,doc.layerList(board),120,120),"actual export start"))return;step=next;}
     function single(next){tile=null;error="";const scope=Scope.singleLayer(doc.selectedBoard,"layer-3");if(!check(scope.ok&&!!scope.clipMask&&exporter.startScope(scope),"actual single-layer group alpha export"))return;step=next;}
@@ -34,7 +34,18 @@ ShellRoot {
             if(!h.check(doc.setFolderBlend("folder-1","pass-through")&&!doc.toggleLayerClip()&&doc.notice==="NORMAL FOLDER REQUIRED FOR CLIPPING"&&doc.setFolderBlend("folder-1","normal"),"explicit non-Normal clipping refusal"))return;h.step=1;return;
         }
         if(h.step===1){const row=h.get("soulPane6LowerButton_1");if(!row||!row.visible)return;if(!h.check(h.click(row)&&h.layer("layer-3").clipBaseId==="folder-1","actual P6 clip to Normal folder"))return;h.sample(2);return;}
-        if(h.step===2){if(!h.expect())return;if(!h.check(!doc.setFolderBlend("folder-1","pass-through")&&doc.setFolderOpacity("folder-1",50),"clip base mode protected; group opacity after alpha"))return;h.sample(3);return;}
+        if(h.step===2){if(!h.expect())return;if(!h.check(doc.selectFolder("folder-1")&&doc.toggleLayerMask()&&doc.beginStroke(40,20,"#000000",10,100,"pen")&&doc.appendStroke(40,60)&&doc.commitStroke(),"real folder mask pressure/stroke write"))return;h.sample(10);return;}
+        if(h.step===10){if(error){h.check(false,error);return;}if(!tile)return;if(!h.check(near(rgba(40,40),[0,0,0,0])&&near(rgba(70,40),[0,255,0,128])&&near(rgba(12,40),[0,0,255,255]),"folder masked clipping alpha "+JSON.stringify([rgba(40,40),rgba(70,40),rgba(12,40)])))return;
+            const thumb=h.get("soulFolderMaskMark_folder-1");if(!thumb||!thumb.visible)return;
+            if(!h.check(h.click(thumb,Qt.AltModifier)&&doc.maskOverlayId==="folder-1"&&doc.activeMaskOverlay,"actual Alt thumbnail opens mask overlay"))return;h.step=13;return;}
+        if(h.step===13){
+            const overlay=h.get("soulMaskAreaOverlay"),thumb=h.get("soulFolderMaskMark_folder-1");if(!overlay||!overlay.paintReady||!thumb)return;
+            if(!h.check(h.click(thumb,Qt.AltModifier)&&!doc.activeMaskOverlay&&h.click(thumb,Qt.ShiftModifier)&&!doc.selectedFolder(doc.selectedBoard).mask.enabled&&doc.undoEdit()&&doc.selectedFolder(doc.selectedBoard).mask.enabled&&doc.redoEdit()&&!doc.selectedFolder(doc.selectedBoard).mask.enabled,"actual Shift toggles folder mask; undo/redo; Alt closes"))return;h.sample(11);return;}
+        if(h.step===11){if(!h.expect())return;if(!h.check(doc.setLayerMaskEnabled("folder-1",true)&&h.click(h.get("soulFolderMaskMark_folder-1"))&&doc.maskEditing&&doc.selectLayer("layer-3"),"reenable and select clip"))return;h.sample(12);return;}
+        if(h.step===12){if(!tile)return;if(!h.check(near(rgba(40,40),[0,0,0,0])&&near(rgba(70,40),[0,255,0,128]),"reenabled exact"))return;
+            const frame=Timeline.checkpoint(doc.selectedBoard),materialized=Timeline.materialize(frame,0,{});
+            if(!h.check(materialized?.layerFolders?.[0]?.mask?.content?.length===1,"timelapse mask pooled/materialized"))return;h.sample(14,materialized);return;}
+        if(h.step===14){if(!tile)return;if(!h.check(near(rgba(40,40),[0,0,0,0])&&near(rgba(70,40),[0,255,0,128]),"timelapse exact masked output"))return;if(!h.check(doc.setLayerMaskEnabled("folder-1",false),"retain disabled mask for archive regression"))return;if(!h.check(!doc.setFolderBlend("folder-1","pass-through")&&doc.setFolderOpacity("folder-1",50),"clip base mode protected; group opacity after alpha"))return;h.sample(3);return;}
         if(h.step===3){if(!h.expect(50))return;if(!h.check(doc.setFolderOpacity("folder-1",100),"restore folder opacity"))return;h.single(4);return;}
         if(h.step===4){if(!h.expect(100,true))return;if(!h.check(doc.addAdjustmentLayer()&&h.layer("layer-4").clipBaseId==="folder-1"&&doc.selectLayer("layer-3")&&doc.addLayer()&&h.layer("layer-5").clipBaseId==="folder-1","add inherits exact same Normal-folder clipping chain"))return;
             if(!h.check(doc.layerList(doc.selectedBoard).map(l=>l.id).join(",")==="layer-1,layer-2,layer-3,layer-5,layer-4","insert in actual chain order"))return;
@@ -45,7 +56,7 @@ ShellRoot {
         if(h.step===5){if(!h.expect())return;if(!h.check(archive.saveSelected(false),"actual archive save"))return;h.step=6;return;}
         if(h.step===6){if(archive.busy)return;if(!h.check(doc.selectedBoard.archiveRef,"actual archive receipt"))return;console.info("SOUL_FOLDER_CLIP_WRITE_PASS");Qt.quit();return;}
         if(h.step===20){if(archive.busy)return;if(!h.check(archive.entries.length===1&&archive.open(archive.entries[0].ref),"actual cold read"))return;h.step=21;return;}
-        if(h.step===21){if(archive.busy)return;if(!h.check(h.layer("layer-3").clipBaseId==="folder-1"&&h.layer("layer-4").clipBaseId==="folder-1"&&h.layer("layer-5").clipBaseId==="folder-1","cold exact group clipping chain"))return;h.sample(22);return;}
+        if(h.step===21){if(archive.busy)return;if(!h.check(doc.folders(doc.selectedBoard)[0].mask?.content?.length===1&&doc.folders(doc.selectedBoard)[0].mask?.enabled===false,"cold folder mask exact record"))return;if(!h.check(h.layer("layer-3").clipBaseId==="folder-1"&&h.layer("layer-4").clipBaseId==="folder-1"&&h.layer("layer-5").clipBaseId==="folder-1","cold exact group clipping chain"))return;h.sample(22);return;}
         if(h.step===22){if(!h.expect())return;h.single(23);return;}
         if(h.step===23){if(!h.expect(100,true))return;console.info("SOUL_FOLDER_CLIP_READ_PASS");Qt.quit();return;}
     }}

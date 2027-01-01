@@ -2,6 +2,7 @@
 import QtQuick
 import Quickshell
 import "widgets"
+import "components"
 
 ShellRoot {
     id: root
@@ -13,6 +14,22 @@ ShellRoot {
     property string selected: Quickshell.env("HIFI_PICKER_SELECTED")
     property string lastError: ""
     property int calls: 0
+    QtObject {
+        id:fixturePicker
+        property var lease:null
+        property int count:0
+        function ownsGeneralPicker(owner){return !!lease&&lease.owner===owner}
+        function cancelGeneralPick(owner,notify=true){if(!ownsGeneralPicker(owner))return false;const q=lease;lease=null;if(notify)q.canceled();return true;}
+        function beginGeneralPick(owner,spec,accepted,canceled){
+            if(lease||spec.mode!=="directory")return false;
+            const n=++count,q={owner,accepted,canceled};lease=q;
+            const path=n<=2?root.selected:root.initial;
+            const uri="file://"+path.split("/").map(encodeURIComponent).join("/");
+            Qt.callLater(()=>{if(lease===q){lease=null;q.accepted([uri]);}});
+            return true;
+        }
+    }
+    Component.onCompleted:CredenzaFilePicker.endpoint=fixturePicker
     QtObject {
         id: owner
         property bool running: true
@@ -81,7 +98,7 @@ ShellRoot {
             } else if (root.stage === -3) {
                 if (!deck.libraryFolderRows.some(row => row.title === "Albums café")) return
                 if (!root.check(root.invokeFolder(button) && rail.pickerPending,
-                    "Change Library Folder starts the external chooser")) return
+                    "Change Library Folder starts the shared Credenza chooser")) return
                 root.invokeFolder(button)
                 root.stage = 1
             } else if (root.stage===1 && !rail.pickerPending) {

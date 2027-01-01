@@ -3275,7 +3275,9 @@ PanelWindow {
             }
         }
         managedCloseAccessibleName: "Close Clock menu"
-        soulExplanation: "Clock, calculator, tools, machine, journal and settings. Resync options require separate confirmation."
+        soulExplanation: timew.selectedMode === "machine"
+            ? "Save Desktop and Mark store the current monitor, workspace and window geometry locally. Mark uses an optional name or the local clock.\n\nCustomize previews the layout: include or exclude monitors, workspaces and windows, then Save Selected Desktop. Original positions are retained.\n\nStored lets you rename, add notes, restore and view read-only diagnostics. Restore relaunches missing apps and restores supported matched geometry; changed layouts or duplicate windows can need review. Managed Brave tab restoration requires a separate managed session capture. Ordinary Save/Mark and manual tab counts do not record tabs."
+            : "Clock, calculator, tools, machine, journal and settings. Resync options require separate confirmation."
         prismExplanation: "White identifies Time; magenta identifies the heading and cyan divides the workspace."
         objectName: "timeManagedFrame"
         currentSize: timew.managedSizeIds[CustomSize.stops.indexOf(timew.resizeTick)] || "custom"
@@ -5998,13 +6000,6 @@ PanelWindow {
                             }
                         }
 
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            text: "MARK // NAME A DESKTOP CHECKPOINT"
-                            color: Colors.magenta
-                            font.pixelSize: 11
-                        }
                         Row {
                             id: machinePersistentMarkRow
                             width: parent.width
@@ -6057,17 +6052,10 @@ PanelWindow {
                         TimeHashText {
                             glowActive: timew.menuOpen
                             width: parent.width
+                            visible: timew.machinePersistentMarkStatus !== "MARK // READY TO CAPTURE"
                             text: timew.machinePersistentMarkStatus
                             color: timew.machinePersistentMarkStatus.startsWith("MARK SAVED")
                                    ? Colors.cyan : Colors.orange
-                            font.pixelSize: 10
-                            wrapMode: Text.Wrap
-                        }
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            text: "MARK SAVES GEOMETRY IN STORED // BRAVE TABS + EXACT RESTORE NOT YET VERIFIED"
-                            color: Colors.orange
                             font.pixelSize: 10
                             wrapMode: Text.Wrap
                         }
@@ -6075,17 +6063,22 @@ PanelWindow {
                         TimeHashText {
                             glowActive: timew.menuOpen
                             width: parent.width
+                            visible: timew.machineSaveBridgeStatus !== "READY // SAVE DESKTOP"
+                                     && timew.machineSaveBridgeStatus !== "CUSTOMIZE // CHOOSE WHAT TO SAVE"
+                                     && (timew.machineSaveBridgeStatus !== "CUSTOMIZE // UNSAVED SELECTION"
+                                         || timew.machineCustomOpen)
+                                     && !(timew.machineSaveBridgeOrigin === "mark"
+                                          && ((timew.machinePersistentMarkStatus.startsWith("MARK SAVED")
+                                               && timew.machineSaveBridgeStatus.startsWith("SAVED"))
+                                              || (timew.machinePersistentMarkStatus.startsWith("MARKING")
+                                                  && timew.machineSaveBridgeStatus.startsWith("SAVING"))
+                                              || (timew.machinePersistentMarkStatus.startsWith("MARK BLOCKED")
+                                                  && timew.machineSaveBridgeStatus.startsWith("SAVE BLOCKED"))
+                                              || (timew.machinePersistentMarkStatus.startsWith("MARK MAY BE STORED")
+                                                  && timew.machineSaveBridgeStatus.startsWith("SAVE MAY BE STORED"))))
                             text: timew.machineSaveBridgeStatus
                             color: timew.machineSaveBridgeStatus.startsWith("SAVED")
                                    ? Colors.cyan : Colors.orange
-                            font.pixelSize: 10
-                            wrapMode: Text.Wrap
-                        }
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            text: "GEOMETRY SAVE // BROWSER TABS + EXACT RESTORE STILL IN DEVELOPMENT"
-                            color: Colors.orange
                             font.pixelSize: 10
                             wrapMode: Text.Wrap
                         }
@@ -6098,65 +6091,6 @@ PanelWindow {
                             blocked: timew.machineSaveBridgeBusy || timew.machineStoreBusy
                                      || timew.machineAutoRestoreBusy || timew.machineApplyBusy
                                      || timew.machineCaptureBusy || timew.machineNotesDirty
-                        }
-
-                        // Manually copy the browser-side signature here if desired.
-                        // This is a visual hint only, never a Sway window match,
-                        // a stored tab list, or a prerequisite to SAVE/RESTORE.
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            text: "BRAVE // TAB COUNT PREVIEW"
-                            color: Colors.cyan
-                            font.pixelSize: 11
-                        }
-                        TextField {
-                            id: machineBraveTabInput
-                            width: parent.width
-                            height: 32
-                            maximumLength: 256
-                            text: timew.machineBraveTabDraft
-                            placeholderText: "PASTE COUNT PATTERN // 2 // 5 // 6"
-                            color: Colors.magenta
-                            placeholderTextColor: Colors.cyan
-                            selectionColor: Colors.magenta
-                            selectedTextColor: Colors.black
-                            font.family: "GohuFont 11 Nerd Font Mono"
-                            font.pixelSize: 11
-                            leftPadding: 8
-                            rightPadding: 8
-                            cursorDelegate: Rectangle {
-                                width: 2
-                                color: Colors.orange
-                            }
-                            background: Rectangle {
-                                color: Colors.black
-                                border.width: 1
-                                border.color: machineBraveTabInput.activeFocus
-                                              ? Colors.magenta : Colors.cyan
-                            }
-                            onTextEdited: timew.machineBraveTabDraft = text
-                        }
-                        MachineBraveTabPattern {
-                            textHashGlowActive: timew.menuOpen
-                            width: parent.width
-                            counts: timew.machineBraveTabCountsPreview || []
-                            labelColor: Colors.cyan
-                            separatorColor: Colors.white
-                            numberColor: Colors.orange
-                        }
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            text: timew.machineBraveTabCountsPreview === null
-                                  ? "INVALID COUNTS // USE 2 // 5 // 6"
-                                  : timew.machineBraveTabCountsPreview.length > 0
-                                    ? "BROWSER LIST ORDER // UNLINKED // NOT SAVED"
-                                    : "NO BRAVE COUNTS ENTERED // UNLINKED"
-                            color: timew.machineBraveTabCountsPreview === null
-                                   ? Colors.orange : Colors.cyan
-                            font.pixelSize: 10
-                            wrapMode: Text.Wrap
                         }
 
                         Row {
@@ -6204,14 +6138,6 @@ PanelWindow {
                                 text: "CUSTOM SAVE // THIS DESKTOP CAPTURE"
                                 color: Colors.magenta
                                 font.pixelSize: 11
-                            }
-                            TimeHashText {
-                                glowActive: timew.menuOpen
-                                width: parent.width
-                                text: "CHOOSE ITEMS // ORIGINAL WINDOW POSITIONS RETAINED"
-                                color: Colors.cyan
-                                font.pixelSize: 10
-                                wrapMode: Text.Wrap
                             }
                             Row {
                                 width: parent.width
@@ -6403,15 +6329,6 @@ PanelWindow {
                                 interiorGlowEnabled: timew.menuOpen
                                 labelTextFormatter: TimePunctuation.plain
                             }
-                            TimeHashText {
-                                glowActive: timew.menuOpen
-                                width: parent.width
-                                text: "WINDOW TITLES + TABS ARE NOT YET CAPTURED // "
-                                      + "INDIVIDUAL WINDOWS IDENTIFIED BY MONITOR + GEOMETRY"
-                                color: Colors.orange
-                                font.pixelSize: 10
-                                wrapMode: Text.Wrap
-                            }
                         }
 
                         // Keep all original manual time markers, previews,
@@ -6422,6 +6339,65 @@ PanelWindow {
                             visible: timew.machineSaveAdvancedOpen
                             width: parent.width
                             spacing: 9
+                        // Manually copy the browser-side signature here if desired.
+                        // This is a visual hint only, never a Sway window match,
+                        // a stored tab list, or a prerequisite to SAVE/RESTORE.
+                        TimeHashText {
+                            glowActive: timew.menuOpen
+                            width: parent.width
+                            text: "BRAVE // TAB COUNT PREVIEW"
+                            color: Colors.cyan
+                            font.pixelSize: 11
+                        }
+                        TextField {
+                            id: machineBraveTabInput
+                            width: parent.width
+                            height: 32
+                            maximumLength: 256
+                            text: timew.machineBraveTabDraft
+                            placeholderText: "PASTE COUNT PATTERN // 2 // 5 // 6"
+                            color: Colors.magenta
+                            placeholderTextColor: Colors.cyan
+                            selectionColor: Colors.magenta
+                            selectedTextColor: Colors.black
+                            font.family: "GohuFont 11 Nerd Font Mono"
+                            font.pixelSize: 11
+                            leftPadding: 8
+                            rightPadding: 8
+                            cursorDelegate: Rectangle {
+                                width: 2
+                                color: Colors.orange
+                            }
+                            background: Rectangle {
+                                color: Colors.black
+                                border.width: 1
+                                border.color: machineBraveTabInput.activeFocus
+                                              ? Colors.magenta : Colors.cyan
+                            }
+                            onTextEdited: timew.machineBraveTabDraft = text
+                        }
+                        MachineBraveTabPattern {
+                            textHashGlowActive: timew.menuOpen
+                            width: parent.width
+                            counts: timew.machineBraveTabCountsPreview || []
+                            labelColor: Colors.cyan
+                            separatorColor: Colors.white
+                            numberColor: Colors.orange
+                        }
+                        TimeHashText {
+                            glowActive: timew.menuOpen
+                            width: parent.width
+                            text: timew.machineBraveTabCountsPreview === null
+                                  ? "INVALID COUNTS // USE 2 // 5 // 6"
+                                  : timew.machineBraveTabCountsPreview.length > 0
+                                    ? "BROWSER LIST ORDER // UNLINKED // NOT SAVED"
+                                    : "NO BRAVE COUNTS ENTERED // UNLINKED"
+                            color: timew.machineBraveTabCountsPreview === null
+                                   ? Colors.orange : Colors.cyan
+                            font.pixelSize: 10
+                            wrapMode: Text.Wrap
+                        }
+
 
                         TimeHashText {
                             glowActive: timew.menuOpen
@@ -7374,7 +7350,7 @@ PanelWindow {
                         TimeHashText {
                             glowActive: timew.menuOpen
                             width: parent.width
-                            text: "VERIFY CHECKS SAVED DATA ONLY // EXACT RESTORE + BRAVE TABS UNFINISHED"
+                            text: "VERIFY CHECKS SAVED DATA ONLY // DOES NOT TEST LIVE RESTORE"
                             color: Colors.orange
                             font.pixelSize: 10
                             wrapMode: Text.Wrap
@@ -7414,7 +7390,7 @@ PanelWindow {
                         TimeHashText {
                             glowActive: timew.menuOpen
                             width: parent.width
-                            text: "OBSERVATION IS NOT RESTORE AUTHORIZATION // BRAVE TABS NOT RESTORED"
+                            text: "OBSERVATION IS NOT RESTORE AUTHORIZATION // DOES NOT MOVE WINDOWS OR TABS"
                             color: Colors.orange
                             font.pixelSize: 10
                             wrapMode: Text.Wrap

@@ -2,8 +2,16 @@ import QtQuick
 import QtTest
 import Quickshell
 import "widgets"
+import "components"
 ShellRoot{
     id:h
+    QtObject{id:fixturePicker;property var lease:null;property int count:0
+        function ownsGeneralPicker(owner){return lease&&lease.owner===owner}
+        function cancelGeneralPick(owner,notify){if(!ownsGeneralPicker(owner))return false;const q=lease;lease=null;if(notify)q.canceled();return true}
+        function beginGeneralPick(owner,spec,accepted,canceled){if(lease)return false;const q={owner:owner,accepted:accepted,canceled:canceled};lease=q;const n=count++;Qt.callLater(()=>{if(lease!==q)return;lease=null;if(n===1){q.canceled();return;}const path=Quickshell.env("PA_NETWORK_PICKER_ROOT")+"/"+(n===0?"selected.pac":"invalid.pac");q.accepted(["file://"+path.split("/").map(encodeURIComponent).join("/")]);});return true}
+    }
+    Component.onCompleted:CredenzaFilePicker.endpoint=fixturePicker
+
     property int stage:0
     property int ticks:0
     property int reads:0
@@ -48,7 +56,7 @@ ShellRoot{
         if(h.stage===2){if(!editor||!text||!url)return;
             if(!h.check(h.reads===1&&text.text===h.savedScript&&url.enabled&&!text.readOnly&&h.saves===0,"exact explicit source read + editable URL despite existing PAC script"))return;
             if(!h.check(h.click(url)&&url.activeFocus,"actual clickable PAC URL"))return;url.clear();url.insert(0,"https://example.invalid/updated.pac");h.reveal(importer);h.stage++;return;}
-        if(h.stage===3){if(!h.check(h.click(importer)&&editor.pickerPending&&h.saves===0,"actual local GTK picker triggered by import"))return;h.stage++;return;}
+        if(h.stage===3){if(!h.check(h.click(importer)&&editor.pickerPending&&h.saves===0,"actual local Credenza picker triggered by import"))return;h.stage++;return;}
         if(h.stage===4){if(editor.pickerPending)return;
             if(!h.check(text.text===h.imported&&editor.draft.pacScript===h.imported&&h.saves===0&&editor.valid,"actual selected file populates script for review without applying"))return;
             h.reveal(save);h.stage++;return;}

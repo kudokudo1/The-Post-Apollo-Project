@@ -80,7 +80,7 @@ assert(p.allowsRepeat(p.binding(k('Z'),p.Control)))
 assert(p.allowsRepeat(p.binding(k('H'),p.Control,{undo:{key:k('H'),modifiers:p.Control}})))
 assert(p.allowsRepeat(p.binding(k('Z'),p.Control|p.Shift)))
 assert(p.allowsRepeat(p.binding(k('Z'),p.Alt)))
-assert(p.allowsRepeat(p.binding(k('J'),p.Control,{'redo-primary':{key:k('J'),modifiers:p.Control}})))
+assert(p.allowsRepeat(p.binding(k('O'),p.Control,{'redo-primary':{key:k('O'),modifiers:p.Control}})))
 assert(!p.allowsRepeat(p.binding(k('B'),0))&&!p.allowsRepeat(p.binding(k('U'),0)))
 assert(!p.allowsRepeat(p.binding(k('X'),0))&&!p.allowsRepeat(p.binding(k('X'),p.Control))&&!p.allowsRepeat(null))
 console.log('SOUL_UNDO_REPEAT_POLICY_PASS actual Undo/Redo actions including remaps, all others remain single press')
@@ -133,9 +133,9 @@ assert.equal(p.rows({}).find(v=>v.id==="decoration").label,"Magick FX");assert.e
 for(const [key,mods] of [[63,p.Control],[63,p.Control|p.Shift],[47,p.Control|p.Shift]])assert.deepEqual(p.binding(key,mods),{key:'Ctrl+?',kind:'menu',action:'openHotkeys',label:'Open Hotkeys'});
 assert.equal(p.binding(47,p.Control),null);assert.equal(p.binding(63,0),null);
 assert.equal(p.preview('eraser',63,p.Control,{}).ok,false);
-assert.equal(p.preview('open-hotkeys',k('J'),p.Control,{}).ok,true);
-assert.equal(p.binding(63,p.Control,{'open-hotkeys':{key:k('J'),modifiers:p.Control}}),null);
-assert.equal(p.binding(k('J'),p.Control,{'open-hotkeys':{key:k('J'),modifiers:p.Control}}).action,'openHotkeys');
+assert.equal(p.preview('open-hotkeys',k('O'),p.Control,{}).ok,true);
+assert.equal(p.binding(63,p.Control,{'open-hotkeys':{key:k('O'),modifiers:p.Control}}),null);
+assert.equal(p.binding(k('O'),p.Control,{'open-hotkeys':{key:k('O'),modifiers:p.Control}}).action,'openHotkeys');
 console.log('SOUL_OPEN_HOTKEYS_POLICY_PASS');
 
 // Exact Ctrl-only arrow actions. Ordinary arrows retain prior navigation.
@@ -145,3 +145,8 @@ for(const [key,action,hint] of [[p.Left,"rotateLeft","Ctrl+Left"],[p.Right,"rota
 }
 assert.equal(p.preview("pencil",p.Left,p.Control,{}).ok,false);
 console.log("SOUL_DIRECTIONAL_VIEW_SHORTCUTS_PASS");
+
+assert.equal(p.binding(k('J'),p.Control).action,'duplicateRow');
+assert.equal(p.preview('redo-primary',k('J'),p.Control,{}).ok,false);
+assert.equal(p.preview('open-hotkeys',k('J'),p.Control,{}).ok,false);
+assert(!p.allowsRepeat(p.binding(k('J'),p.Control)));

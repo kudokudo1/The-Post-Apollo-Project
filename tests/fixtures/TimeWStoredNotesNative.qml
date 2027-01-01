@@ -66,6 +66,10 @@ ShellRoot {
             case 6:
                 
                 if(!h.check(panel.machineNotesDraftText==="n" && panel.machineNotesLoaded.revision===0 && cancel.cancelActive && cancel.redActionFace,"unsaved draft with canonical red Cancel"))return;
+                const art=h.find(cancel,i=>i.objectName==="cancelStopArtwork");
+                const hash=h.find(cancel,i=>i.objectName==="cancelStopArtworkHash");
+                const caption=h.find(cancel,i=>i.objectName==="cancelRenderedCaption");
+                if(!h.check(!!art && !!hash && !caption && cancel.contentGlowSource===null && hash.safeSource===art && hash.x===art.x && hash.y===art.y,"actual Time Cancel one local hash, generic icon-only"))return;
                 if(!h.check(h.click(cancel),"native Cancel"))return;h.stage++;return;
             case 7:
                 if(!h.check(!panel.machineNotesDirty && name.text===h.originalName && !note && panel.machineNotesLoaded.revision===0,"cancel restores both drafts, hides note without write"))return;

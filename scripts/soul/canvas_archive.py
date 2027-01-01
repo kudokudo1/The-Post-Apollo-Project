@@ -211,7 +211,8 @@ def document(obj):
             exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment","halftoneRecipe","referenceLayer","draftLayer","perspective3d","rulerFrame","fill","positionLocked") if k in layer))
             if "positionLocked" in layer:need(type(layer["positionLocked"]) is bool and layer.get("storageType") not in ("adjustment","perspective3d") and not any(isinstance(m,dict) and "cmyk" in m for m in layer["content"]),"INVALID_POSITION_LOCK")
             if "draftLayer" in layer:need(type(layer["draftLayer"]) is bool,"INVALID_DRAFT_LAYER")
-            if "layerStyle" in layer:layer_style_record(layer["layerStyle"])
+            if "layerStyle" in layer:
+                layer_style_record(layer["layerStyle"]);need(not (layer["layerStyle"].get("tone",{}).get("enabled") and layer.get("storageType") in ("coverage8","coverage1","halftone")),"INVALID_LAYER_TONE")
             if layer.get("storageType")=="adjustment":
                 adjustment_record(layer.get("adjustment"))
                 need(layer["content"]==[] and layer.get("blendMode","normal")=="normal" and not any(k in layer for k in ("protectAlpha","layerStyle","linkGroupId","coverageTint","halftoneRecipe")),"INVALID_ADJUSTMENT_LAYER")
@@ -445,21 +446,31 @@ def adjustment_record(value):
     return value
 
 def layer_style_record(style):
-    need(isinstance(style,dict) and type(style.get("version")) is int and style["version"] in (1,2,3),"INVALID_LAYER_STYLE")
-    exact(style,("version","colorOverlay")+(("outline",) if style["version"]>=2 else ())+(("dropShadow","outerGlow") if style["version"]==3 else ()))
+    need(isinstance(style,dict) and type(style.get("version")) is int and style["version"] in (1,2,3,4),"INVALID_LAYER_STYLE")
+    exact(style,("version","colorOverlay")+(("outline",) if style["version"]>=2 else ())+(("dropShadow","outerGlow") if style["version"]>=3 else ())+(("layerColor","tone","watercolorEdge") if style["version"]==4 else ()))
     overlay=style["colorOverlay"];exact(overlay,("enabled","color","opacity"))
     need(type(overlay["enabled"]) is bool and isinstance(overlay["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",overlay["color"]),"INVALID_LAYER_STYLE")
     integer(overlay["opacity"],0,100)
     if style["version"]>=2:
-        outline=style["outline"];exact(outline,("enabled","color","opacity","size"))
+        outline=style["outline"];exact(outline,("enabled","color","opacity","size")+(("antiAlias",) if style["version"]==4 else ()))
+        if style["version"]==4:need(type(outline["antiAlias"]) is bool,"INVALID_LAYER_OUTLINE")
         need(type(outline["enabled"]) is bool and isinstance(outline["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",outline["color"]),"INVALID_LAYER_OUTLINE")
         integer(outline["opacity"],0,100);integer(outline["size"],1,32)
-    if style["version"]==3:
+    if style["version"]>=3:
         for key in ("dropShadow","outerGlow"):
             fx=style[key];exact(fx,("enabled","color","opacity","size")+(("offsetX","offsetY") if key=="dropShadow" else ()))
             need(type(fx["enabled"]) is bool and isinstance(fx["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",fx["color"]),"INVALID_LAYER_STYLE_BLUR")
             integer(fx["opacity"],0,100);integer(fx["size"],1,32)
             if key=="dropShadow":integer(fx["offsetX"],-32,32);integer(fx["offsetY"],-32,32)
+    if style["version"]==4:
+        layer_color=style["layerColor"];exact(layer_color,("enabled","dark","light"))
+        need(type(layer_color["enabled"]) is bool and all(isinstance(layer_color[k],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",layer_color[k]) for k in ("dark","light")),"INVALID_LAYER_COLOR")
+        tone=style["tone"];exact(tone,("enabled","color","recipe"))
+        need(type(tone["enabled"]) is bool and isinstance(tone["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",tone["color"]),"INVALID_LAYER_TONE")
+        halftone_record(tone["recipe"])
+        edge=style["watercolorEdge"];exact(edge,("enabled","size","strength"))
+        need(type(edge["enabled"]) is bool,"INVALID_WATERCOLOR_EDGE")
+        integer(edge["size"],1,32);integer(edge["strength"],0,100)
     return style
 
 
@@ -494,7 +505,8 @@ def timelapse_record(record,single=False):
             if "draftLayer" in layer:need(type(layer["draftLayer"]) is bool,"INVALID_DRAFT_LAYER");value["draftLayer"]=layer["draftLayer"]
             if "fill" in layer:value["fill"]=integer(layer["fill"],0,100)
             if "clipBaseId" in layer:value["clipBaseId"]=layer["clipBaseId"]
-            if "layerStyle" in layer:value["layerStyle"]=layer_style_record(layer["layerStyle"])
+            if "layerStyle" in layer:
+                value["layerStyle"]=layer_style_record(layer["layerStyle"]);need(not (value["layerStyle"].get("tone",{}).get("enabled") and layer.get("storageType") in ("coverage8","coverage1","halftone")),"INVALID_LAYER_TONE")
             if layer.get("storageType")=="adjustment":
                 value.update(storageType="adjustment",adjustment=adjustment_record(layer.get("adjustment")));need("coverageTint" not in layer and "halftoneRecipe" not in layer,"INVALID_ADJUSTMENT_LAYER")
             elif layer.get("storageType")=="raster":

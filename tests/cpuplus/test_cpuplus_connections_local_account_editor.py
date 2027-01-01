@@ -66,7 +66,7 @@ class CpuPlusConnectionsLocalAccountEditor(unittest.TestCase):
         # leaving the selected service's editor visible. Cancel must close it.
         cancel = EDITOR.split('label: "CANCEL ACCOUNT EDIT"', 1)[1].split(
             'label: accountEditor.confirmRemoveId', 1)[0]
-        for snippet in ('accentColor: Colors.red', 'destructive: true',
+        for snippet in ('accentColor: Colors.red', 'destructive: false',
                         'onClicked: accountEditor.resetEditor()'):
             self.assertIn(snippet, cancel)
         self.assertNotIn('accountEditor.selectedAccountId = "";', cancel)

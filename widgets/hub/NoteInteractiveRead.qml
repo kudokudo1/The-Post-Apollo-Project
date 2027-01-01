@@ -204,10 +204,11 @@ Flickable {
                         root.textEditRequested(expected,from,to,replacement);
                     }
                 }
-                ReadGlowButton {
+                CancelButton {
                     objectName: "notesTextSectionCancel"
-                    text: "CANCEL"
-                    onClicked: root.closeSection()
+                    width:60;height:24
+                    label: "CANCEL"
+                    onTriggered: root.closeSection()
                 }
             }
         }

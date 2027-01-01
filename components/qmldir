@@ -28,6 +28,7 @@ PromptAttachmentList 1.0 PromptAttachmentList.qml
 PromptAttachmentIngress 1.0 PromptAttachmentIngress.qml
 singleton CredenzaFilePicker 1.0 CredenzaFilePicker.qml
 CredenzaSelectionPicker 1.0 CredenzaSelectionPicker.qml
+CredenzaValidatedFileReader 1.0 CredenzaValidatedFileReader.qml
 ForestModelPickerButton 1.0 ForestModelPickerButton.qml
 ForestModelFormRow 1.0 ForestModelFormRow.qml
 ForestModelInventoryCard 1.0 ForestModelInventoryCard.qml
@@ -224,3 +225,5 @@ MagickArtwork 1.0 MagickArtwork.qml
 singleton MagickSparkClock 1.0 MagickSparkClock.qml
 
 CancelButton 1.0 CancelButton.qml
+
+CancelActionContent 1.0 CancelActionContent.qml

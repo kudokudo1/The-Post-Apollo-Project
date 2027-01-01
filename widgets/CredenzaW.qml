@@ -67,9 +67,18 @@ PanelWindow {
         return SavePolicy.spec(spec)&&beginSoulPick(owner,accepted,canceled,"save",Object.freeze(Object.assign({},spec)));
     }
     function ownsGeneralPicker(owner){return ownsSoulPicker(owner)&&soulImagePick.purpose==="general";}
+    property string generalInitialPending:""
     function beginGeneralPick(owner,spec,accepted,canceled){
         const exact=PickerPolicy.spec(spec);
-        return !!exact&&beginSoulPick(owner,accepted,canceled,"general",exact);
+        if(!exact||!beginSoulPick(owner,accepted,canceled,"general",exact))return false;
+        generalInitialPending=exact.startDirectory;
+        if(generalInitialPending)Qt.callLater(acceptGeneralInitialDirectory);
+        return true;
+    }
+    function acceptGeneralInitialDirectory(){
+        if(!generalInitialPending||soulImagePick?.purpose!=="general"||ordinaryFiles.scanLoading)return;
+        const target=generalInitialPending;generalInitialPending="";
+        if(target!==ordinaryFiles.currentDir)fileBody.goExternal(target);
     }
     function cancelGeneralPick(owner,notify=true){
         if(!ownsGeneralPicker(owner))return false;
@@ -86,7 +95,7 @@ PanelWindow {
     }
     function retireSoulPick(q,restore=true){
         if(q!==soulImagePick)return false;
-        soulImagePick=null;cancelEditor();
+        soulImagePick=null;generalInitialPending="";cancelEditor();
         if(restore&&q.wasOpen&&ordinaryFiles.currentDir===q.startPath){fileBody.fileFilter=q.wasFilter;fileBody.compactPane=q.wasPane;}
         if(restore)menuOpen=q.wasOpen;
         return true;
@@ -139,6 +148,7 @@ PanelWindow {
     Connections {
         target: ordinaryFiles
         function onScanLoadingChanged() {
+            if(!ordinaryFiles.scanLoading&&root.generalInitialPending)Qt.callLater(root.acceptGeneralInitialDirectory);
             if (!ordinaryFiles.scanLoading && root.externalDirectoryPending)
                 Qt.callLater(root.acceptExternalDirectory);
         }

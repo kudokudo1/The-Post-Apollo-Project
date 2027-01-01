@@ -80,6 +80,7 @@ Item {
     // The editable Open Hotkeys action leads to the same existing Help
     // owner. It never mounts a second editor or captures text-field input.
     function routeOpenHotkeys(event,fromPanel=false){
+        if(event.key===Qt.Key_Delete&&event.modifiers===Qt.NoModifier){event.accepted=true;if(!event.isAutoRepeat)canvasViewport.clearLayerPixels();return true;}
         const entry=Shortcuts.binding(event.key,event.modifiers,draft.shortcutDraft?.overrides??{});
         if(!entry||entry.kind!=="menu"||entry.action!=="openHotkeys")return false;
         const focusItem=root.Window.window?.activeFocusItem;
@@ -155,6 +156,7 @@ Item {
         else if(entry.action==="freeTransformSelection")canvasViewport.freeTransformSelection();
         else if(entry.action==="copySelection")canvasViewport.copySelection();
         else if(entry.action==="cutSelection")canvasViewport.cutSelection();
+        else if(entry.action==="duplicateRow")artboardDraft.duplicateRow();
         else if(entry.action==="addRasterLayer")artboardDraft.addRasterLayer();
         else if(entry.action==="toggleLayerClip"){artboardDraft.toggleLayerClip();canvasViewport.showMergeFeedback();}
         else if(entry.action==="mergeBelow")canvasViewport.mergeLayers("below");
@@ -195,7 +197,7 @@ Item {
     function routeLayerShortcut(event){
         if(!layerOpen||!layerPanel.item||Shortcuts.protectedEditorFocus(root.Window.window?.activeFocusItem))return false;
         const entry=Shortcuts.binding(event.key,event.modifiers,draft.shortcutDraft.overrides);
-        const action=entry?({addRasterLayer:"raster",createFolderForSelectedLayer:"group",mergeBelow:"below",mergeSelected:"selected",mergeVisible:"visible",selectLayerAbove:"above",selectLayerBelow:"lower"})[entry.action]:"";
+        const action=entry?({duplicateRow:"duplicate",addRasterLayer:"raster",createFolderForSelectedLayer:"group",mergeBelow:"below",mergeSelected:"selected",mergeVisible:"visible",selectLayerAbove:"above",selectLayerBelow:"lower"})[entry.action]:"";
         if(!action)return false;
         if(!event.isAutoRepeat)layerPanel.item.invokeCommand(action);
         event.accepted=true;return true;

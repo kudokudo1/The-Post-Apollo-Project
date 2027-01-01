@@ -91,6 +91,10 @@ def main(args):
     try:
         if args == ["--choose"]:
             status, value = choose()
+        elif len(args)==2 and args[0]=="--inspect-uri":
+            from credenza_picker_uri import local_path
+            value=exact(local_path(args[1]),decorate=True)
+            status=0
         elif len(args) == 5 and args[0] == "--inspect-shelf":
             target, folder = Path(args[1]), Path(args[2])
             home = Path.home()

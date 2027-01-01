@@ -164,23 +164,24 @@ with tempfile.TemporaryDirectory() as d:
     window.resizeLayerPane(240,600);QTest.qWait(160)
     def click(name):
         i=find(name);click_at(i,i.width()/2,i.height()/2)
-    # Plain Delete is scoped to the deliberate layer/folder list selection.
-    # A control outside the list or native text input must never delete artwork.
+    # Delete now clears pigment (empty layers remain unchanged); only
+    # explicit Burn deletes a whole layer or folder. Native text stays native.
     click("soulPane6SecondRight_1");QTest.qWait(100)
     lid=state()["selected"];before=state()
-    click("soulLayerEntry_"+lid)
-    assert find("soulPane6List").hasActiveFocus()
-    key(Qt.Key_Delete,Qt.NoModifier)
-    assert not any(l["id"]==lid for l in state()["layers"])
-    key(Qt.Key_Z);assert state()["layers"]==before["layers"]
+    click("soulLayerEntry_"+lid);assert find("soulPane6List").hasActiveFocus()
+    key(Qt.Key_Delete,Qt.NoModifier);assert state()["layers"]==before["layers"]
     view.forceActiveFocus();key(Qt.Key_Delete,Qt.NoModifier);assert state()["layers"]==before["layers"]
     textfield=find("mergeText");textfield.forceActiveFocus();textfield.setProperty("cursorPosition",0)
     key(Qt.Key_Delete,Qt.NoModifier);assert textfield.property("text")=="bc" and state()["layers"]==before["layers"]
-    # Empty folder deletes immediately as its own chronological step.
+    burn(find("soulPane6SecondRight_8"));assert not any(l["id"]==lid for l in state()["layers"])
+    key(Qt.Key_Z);assert state()["layers"]==before["layers"]
+    # Empty folder Delete does nothing; deliberate trash remains its own
+    # chronological action with exact Undo/Redo.
     assert window.newFolder();QTest.qWait(80)
     before=state();fid=before["selectedFolder"];assert fid
     click("soulFolderEntry_"+fid);assert find("soulPane6List").hasActiveFocus();key(Qt.Key_Delete,Qt.NoModifier)
-    assert not any(f["id"]==fid for f in state()["folders"])
+    assert state()["folders"]==before["folders"]
+    burn(find("soulPane6SecondRight_8"));assert not any(f["id"]==fid for f in state()["folders"])
     key(Qt.Key_Z);assert state()["folders"]==before["folders"] and state()["selectedFolder"]==fid
     key(Qt.Key_Z,ctrl|Qt.ShiftModifier);assert not any(f["id"]==fid for f in state()["folders"])
     # Nested hidden/collapsed content is included and cannot bypass a child lock.
@@ -195,8 +196,15 @@ with tempfile.TemporaryDirectory() as d:
     assert not delete.property("available")
     assert window.folderAncestorLock(False);QTest.qWait(60)
     before=state();assert delete.property("available")
-    click("soulFolderEntry_"+root_id);key(Qt.Key_Delete,Qt.NoModifier);assert find("soulConfirmDeleteLayer").isVisible()
-    click("soulCancelDeleteLayer");assert state()["layers"]==before["layers"] and state()["folders"]==before["folders"]
+    click("soulFolderEntry_"+root_id);key(Qt.Key_Delete,Qt.NoModifier)
+    assert state()["layers"]==before["layers"] and state()["folders"]==before["folders"]
+    # The explicit L menu Delete continues to expose the scoped review.
+    click("soulRailTool_layer");action=find("soulLayer_delete");scroll=find("soulLayerScroll")
+    y=action.mapToItem(scroll,QPointF(0,0)).y()+scroll.property("contentY")
+    scroll.setProperty("contentY",max(0,min(scroll.property("contentHeight")-scroll.height(),y-2)));QTest.qWait(100)
+    click("soulLayer_delete");assert find("soulConfirmDeleteLayer").isVisible()
+    click("soulCancelDeleteLayer");click("soulLayerBack")
+    assert state()["layers"]==before["layers"] and state()["folders"]==before["folders"]
     click("soulPane6SecondRight_8");assert delete.property("burnArmedState") and state()["folders"]==before["folders"]
     # A lock arriving while the exact Burn target is armed retires intent.
     assert window.folderDescendantLock(True);QTest.qWait(300)

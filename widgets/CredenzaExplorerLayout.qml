@@ -32,7 +32,7 @@ FocusScope {
     readonly property int galleryIconSize:readable(compactLayout?136:158)
     CredenzaPhotoThumbnailOwner {
         id:galleryPhotos
-        active:root.storageActive&&root.visible&&root.galleryMode&&root.gridMode&&!root.scanning&&!root.fileProvider.scanError
+        active:root.storageActive&&root.visible&&!root.generalPicker&&root.galleryMode&&root.gridMode&&!root.scanning&&!root.fileProvider.scanError
         folder:root.currentPath;rows:root.rows
         first:Math.max(0,Math.floor((files.contentY-files.originY)/Math.max(1,files.cellHeight)))*files.galleryColumnCount
         count:(Math.ceil(files.height/Math.max(1,files.cellHeight))+2)*files.galleryColumnCount
@@ -616,6 +616,7 @@ FocusScope {
         property bool wide: false
         property bool cassetteGlyph: false
         property bool openKey: false
+        property bool cancelKey: false
         property int engravingSize: 12
         property real engravingRotation: 0
         property real engravingCenterOffsetX: 0
@@ -647,11 +648,11 @@ FocusScope {
             opacity: key.available ? 1 : 0.78
             accessibleLabel: key.accessibleLabel
             plastic: key.selected ? "#59405F" : root.material.base
-            plasticEdge: key.selected || (key.openKey && pressed) ? Colors.magenta : key.openKey ? Colors.orange : root.material.edge
+            plasticEdge: key.cancelKey ? Colors.red : key.selected || (key.openKey && pressed) ? Colors.magenta : key.openKey ? Colors.orange : root.material.edge
             plasticHighlight: root.material.highlight
             artwork: [
                 GohuText {
-                    visible: !key.wide
+                    visible: !key.wide && !key.cancelKey
                     anchors.centerIn: parent
                     anchors.horizontalCenterOffset: key.engravingCenterOffsetX
                     anchors.verticalCenterOffset: -1
@@ -662,7 +663,7 @@ FocusScope {
                 },
                 GohuText {
                     objectName: key.objectName + "PlasticInk"
-                    visible: !key.wide
+                    visible: !key.wide && !key.cancelKey
                     anchors.centerIn: parent
                     anchors.horizontalCenterOffset: key.engravingCenterOffsetX
                     rotation: key.engravingRotation
@@ -717,8 +718,17 @@ FocusScope {
                             illuminate:key.available&&!engravedButton.pressed&&!key.selected
                         }
                     }
+                    Loader {
+                        active:key.cancelKey
+                        anchors.fill:parent;anchors.margins:3
+                        sourceComponent:CancelActionContent {
+                            caption:key.label;captionPixelSize:labelMeasure.font.pixelSize
+                            ink:engravedButton.pressed?Colors.black:Colors.white
+                            glowEnabled:key.available&&!engravedButton.pressed
+                        }
+                    }
                     CredenzaEngravedText {
-                        visible: !key.cassetteGlyph && !key.openKey
+                        visible: !key.cassetteGlyph && !key.openKey && !key.cancelKey
                         anchors.fill: parent
                         anchors.leftMargin: 4
                         anchors.rightMargin: 4
@@ -940,6 +950,7 @@ FocusScope {
                     HardwareKey {
                         objectName:"shelfMeasureFolders"
                         label:folderMeter.manualActive ? "CANCEL" : "MEASURE FOLDERS"
+                        cancelKey:folderMeter.manualActive
                         engravingSize:10
                         wide:true; accentColor:Colors.yellow
                         available:folderMeter.manualActive || ((folderMeter.ready||folderMeter.contentsActive) && root.measureRows.length>0)
@@ -1593,7 +1604,7 @@ FocusScope {
                     }
                     HardwareKey {
                         visible: root.soulImagePicker
-                        objectName:"shelfSoulImageCancel";label:"CANCEL";wide:true;accentColor:Colors.red;available:true;accessibleLabel:"Cancel file selection"
+                        objectName:"shelfSoulImageCancel";label:"CANCEL";cancelKey:true;wide:true;accentColor:Colors.red;available:true;accessibleLabel:"Cancel file selection"
                         onTriggered:root.soulImageCanceled()
                     }
                     HardwareKey {
@@ -1639,7 +1650,7 @@ FocusScope {
                         available: root.editReady && !!changeName.text
                         onTriggered: root.editSubmitted(changeName.text)
                     }
-                    HardwareKey { label: "CANCEL"; wide: true; available: true; onTriggered: root.editCanceled() }
+                    HardwareKey { label: "CANCEL"; cancelKey:true;wide: true; available: true; onTriggered: root.editCanceled() }
                 }
                 EngravedStatus {
                     visible: root.narrowLayout

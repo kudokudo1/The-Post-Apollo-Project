@@ -28,13 +28,15 @@ Column {
     property bool pickerOutputSeen:false
     property bool pickerExitOk:false
     property string pickerOutput:""
+    property string pickerFrame:""
     readonly property bool supported:profile?.proxy?.editable===true
     function has(key){return Object.prototype.hasOwnProperty.call(draft??{},key)}
     function option(key,fallback){return has(key)?draft[key]:(profile?.proxy?.[key]??fallback)}
     readonly property int method:Number(option("method",0))
+    onMethodChanged:if(pickerPending)cancelFilePicker()
     readonly property bool bluetooth:profile?.type==="bluetooth"
     readonly property bool showPacDetails:!bluetooth||method===1
-    onShowPacDetailsChanged:if(ready&&showPacDetails&&visible)Qt.callLater(()=>ensureLoaded())
+    onShowPacDetailsChanged:if(ready){if(showPacDetails&&visible)Qt.callLater(()=>ensureLoaded());else cancelFilePicker();}
     readonly property bool urlEditable:supported&&(profile?.proxy?.pacUrlEditable!==false||urlReplace)
     readonly property bool scriptEditable:supported&&(profile?.proxy?.pacScriptEditable!==false||scriptReplace)
     readonly property bool hasExistingScript:profile?.proxy?.pacScriptConfigured===true
@@ -59,15 +61,16 @@ Column {
         &&(!has("pacScript")||(utf8Size(draft.pacScript)>=0&&utf8Size(draft.pacScript)<=byteLimit&&(draft.pacScript===""||draft.pacScript.includes("FindProxyForURL"))))
     function patch(changes){if(!supported)return false;edited(Object.assign({},draft??{},changes));return true}
     function applyText(value){applying=true;lastAccepted=value;script.text=value;applying=false;}
+    function cancelFilePicker(){if(CredenzaFilePicker.owns(root))CredenzaFilePicker.cancel(root,false);if(picker.running)picker.running=false;pickerPending=false;pickerOutput="";pickerFrame="";pickerReceipt=null;pickerDeadline.stop();}
     function reset(){
-        if(pickerPending){picker.running=false;pickerPending=false;pickerOutput="";pickerReceipt=null;pickerDeadline.stop();}
+        cancelFilePicker();
         readingReceipt=null;loadedReceipt=null;urlReplace=false;scriptReplace=false;confirmDisable=false;notice="";
         applyText(has("pacScript")?draft.pacScript:"");
         url.text=String(option("pacUrl",""));
         if(visible)Qt.callLater(()=>ensureLoaded());
     }
     onProfileChanged:if(ready)Qt.callLater(()=>reset())
-    onVisibleChanged:if(ready&&visible)Qt.callLater(()=>ensureLoaded())
+    onVisibleChanged:if(ready){if(visible)Qt.callLater(()=>ensureLoaded());else cancelFilePicker();}
     function ensureLoaded(){
         if(!visible||!showPacDetails||!profile||!supported||!hasExistingScript||has("pacScript")||scriptReplace||profile.proxy?.pacScriptEditable===false||same(loadedReceipt,receipt(profile))||readingReceipt||owner.busy)return false;
         readingReceipt=receipt(profile);notice="READING SAVED PAC SOURCE…";
@@ -110,9 +113,15 @@ Column {
         lastAccepted=value;patch(value?{method:1,pacScript:value}:{pacScript:value});
     }
     function requestImport(){
-        if(!scriptEditable||pickerPending||owner.busy||!profile)return false;
+        if(!visible||!scriptEditable||pickerPending||picker.running||owner.busy||!profile)return false;
         pickerReceipt=receipt(profile);pickerPending=true;pickerExited=false;pickerOutputSeen=false;pickerExitOk=false;pickerOutput="";
-        notice="CHOOSE A LOCAL PAC SCRIPT";pickerDeadline.restart();picker.running=true;return true;
+        notice="CHOOSE A LOCAL PAC SCRIPT";pickerDeadline.restart();
+        const exact=pickerReceipt;
+        const admitted=CredenzaFilePicker.request(root,{mode:"file",title:"SELECT LOCAL PAC SCRIPT",extensions:[]},
+            urls=>{if(!visible||!showPacDetails||!scriptEditable||!same(exact,receipt(profile))||pickerReceipt!==exact||owner.busy){cancelFilePicker();return;}pickerFrame=JSON.stringify({uri:urls[0]})+"\n";picker.running=true;},
+            ()=>{cancelFilePicker();notice="IMPORT CANCELLED // NO CHANGES";});
+        if(!admitted){cancelFilePicker();notice="FILE PICKER UNAVAILABLE";}
+        return admitted;
     }
     function finishImport(){
         if(!pickerPending||!pickerExited||!pickerOutputSeen)return;
@@ -124,14 +133,16 @@ Column {
         if(n<0||n>byteLimit||n!==r.bytes){notice="IMPORT REFUSED // EXACT TEXT LIMIT";return;}
         scriptReplace=true;applyText(r.script);patch(r.script?{method:1,pacScript:r.script}:{pacScript:""});notice="LOCAL SCRIPT LOADED // REVIEW AND SAVE";
     }
-    Timer{id:pickerDeadline;interval:180000;repeat:false;onTriggered:{root.pickerPending=false;root.pickerReceipt=null;root.pickerOutput="";picker.running=false;root.notice="IMPORT TIMED OUT // NO CHANGES";}}
+    Timer{id:pickerDeadline;interval:180000;repeat:false;onTriggered:{root.cancelFilePicker();root.notice="IMPORT TIMED OUT // NO CHANGES";}}
     Process{
-        id:picker;command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/pac_script_picker.py")]
+        id:picker;objectName:"networkPacSelectionWorker";command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/pac_script_picker.py"),"--inspect-stdin"]
+        stdinEnabled:true
+        onStarted:{if(root.pickerFrame){write(root.pickerFrame);root.pickerFrame="";}else running=false;}
         stdout:StdioCollector{onStreamFinished:{if(root.pickerPending){root.pickerOutput=text;root.pickerOutputSeen=true;root.finishImport();}}}
         onExited:(code,status)=>{if(root.pickerPending){root.pickerExitOk=code===0&&status===0;root.pickerExited=true;root.finishImport();}}
     }
     Component.onCompleted:{ready=true;reset()}
-    Component.onDestruction:{if(picker.running)picker.running=false;pickerOutput="";lastAccepted="";}
+    Component.onDestruction:{cancelFilePicker();lastAccepted="";}
     NetworkHashText{width:parent.width;visible:!root.supported;text:"PROXY METHOD NOT SUPPORTED HERE // EXISTING SETTINGS PRESERVED";font.pixelSize:10;color:Colors.cyan;wrapMode:Text.Wrap}
     NetworkHashText{width:parent.width;text:"PROXY METHOD";font.pixelSize:9;color:Colors.cyan}
     SoulCanvasCombo{objectName:"networkProfileProxyMethodCombo";width:parent.width;height:27;implicitWidth:parent.width;model:[{id:0,label:"None"},{id:1,label:root.bluetooth?"Automatic":"Automatic (PAC)"}];textRole:"label";enabled:root.supported;currentIndex:root.method===1?1:root.method===0?0:-1;onActivated:i=>root.selectMethod(i===1?1:0)}

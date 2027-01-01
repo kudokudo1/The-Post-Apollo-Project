@@ -10,7 +10,8 @@ assert.match(button,/accentColor:\s*cancelActive\s*\?\s*Colors.red\s*:\s*Colors.
 assert.match(button,/redDismissPress:\s*cancelActive/);
 assert.match(button,/acceptedButtons:\s*Qt.LeftButton/);
 assert.doesNotMatch(button,/\b(?:idleFillColor|hoverFillColor|idleForegroundColor|hoverForegroundColor|normalFace|contentGlowEnabled):/);
-assert.match(button,/MediaTransportGlyph\s*\{[\s\S]*?symbol:"stop"/);
+const art=fs.readFileSync(path.join(root,"components","CancelActionContent.qml"),"utf8");
+assert.match(art,/MediaTransportGlyph\s*\{[\s\S]*?symbol:"stop"/);
 const controls={
   SoulHalftoneDialog:['soulHalftoneCancel','root.close()'],
   SoulToolGroupPane:['soulTransformCancel','root.doc.cancelTransform()'],

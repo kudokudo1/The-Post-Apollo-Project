@@ -1,8 +1,23 @@
 import QtQuick
 import Quickshell
 import "widgets"
+import "components"
 ShellRoot {
  id: test
+ QtObject{
+   id:fixturePicker
+   property var lease:null
+   function ownsGeneralPicker(o){return !!lease&&lease.owner===o}
+   function cancelGeneralPick(o,notify=true){if(!ownsGeneralPicker(o))return false;const q=lease;lease=null;if(notify)q.canceled();return true;}
+   function beginGeneralPick(o,spec,accepted,canceled){
+     if(lease||spec.mode!=="file"||!spec.extensions.includes("m4a"))return false;
+     const q={owner:o,accepted,canceled};lease=q;
+     const uri="file://"+Quickshell.env("PA_DATAPLAY_AAC_PATH").split("/").map(encodeURIComponent).join("/");
+     Qt.callLater(()=>{if(lease===q){lease=null;q.accepted([uri]);}});
+     return true;
+   }
+ }
+ Component.onCompleted:CredenzaFilePicker.endpoint=fixturePicker
  MediaDeckTakeCapture {
    id: owner
    panelOpen:true
@@ -17,14 +32,22 @@ ShellRoot {
    playbackDevice:null; gainPercent:10; muted:true; captureOwner:owner
  }
  property int ticks:0
- property int phase:0
+ property int phase:-2
  property var exact:null
  property var filled:null
  Timer { id: timer; running:true; repeat:true; interval:200; onTriggered:try {
    if (++test.ticks>120)throw Error("DataPlay timeout phase "+test.phase);
    if(!mouth.output)return;
    const source=mouth.looseSurfaces[1],slot=mouth.portOnOutput;
-   if(test.phase===0){
+   if(test.phase===-2){
+     if(!mouth.mouthClick()||!mouth.pending)throw Error("actual cartridge mouth chooser");
+     test.phase++;
+   }else if(test.phase===-1){
+     if(mouth.pending||source.departureProgress<1)return;
+     if(source.token?.kind!=="dataplay-aac"||source.token.path!==Quickshell.env("PA_DATAPLAY_AAC_PATH")||mouth.loaded||mouth.playing)throw Error("actual selected loose cartridge receipt");
+     if(!source.retire(source.token))throw Error("retire synthetic cartridge");
+     test.phase++;
+   }else if(test.phase===0){
      if(!mouth.useDataPlayStock())throw Error("stock set out");
      test.exact=source.token;
      test.phase++;

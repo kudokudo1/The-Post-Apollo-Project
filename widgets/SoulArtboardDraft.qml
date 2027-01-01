@@ -91,6 +91,7 @@ QtObject{
     readonly property var transformSelection:transformActive?transformDraft.selection:null
     readonly property int linkedLayerCount:linkedMembers(selectedBoard,selectedLayer(selectedBoard)).length
     onBoardsChanged:{if(transformDraft&&!transformSourceValid(transformDraft.receipt))transformDraft=null;if(pendingBlend&&!blendSourceValid(pendingBlend))pendingBlend=null;}
+    onMergeSelectionsChanged:if(transformDraft?.multi&&!transformSourceValid(transformDraft.receipt))transformDraft=null
     onRegionHistoriesChanged:{if(transformDraft&&!transformSourceValid(transformDraft.receipt))transformDraft=null;if(pendingBlend&&!blendSourceValid(pendingBlend))pendingBlend=null;}
     property var selectionClipboard:null // private local artwork clipboard; no OS clipboard authority
     // Transient per-artboard/layer selectors; never exported as artwork.
@@ -189,7 +190,7 @@ QtObject{
     function redoEdit(){if(pendingPrint)return cancelPrintStroke();if(transformDraft)return cancelTransform();return replayHistoryEntry(false);}
     function historyLabel(entry,scope){
         if(scope)return entry.after?"Selection · "+entry.after.pixels+" px":"Deselect";
-        const labels={"layer-add":"Add layer","layer-solo":"Solo / restore layer visibility","layer-duplicate":"Duplicate layer","layer-properties":"Layer properties","folder-properties":"Folder properties","layer-delete":"Delete layer","folder-delete":"Delete folder and contents","folder-group":"New folder and group selection","folder-ungroup":"Ungroup layer folders","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-flatten":"Flatten image","layer-guide":"Edit ruler / frame","layer-file-object":"Edit file object","layer-coverage-tint":"Coverage color","layer-reference":entry.on?"Reference layers on":"Reference layers off","halftone-recipe":"Halftone screen","layer-style":"Layer style","perspective-scene-add":"Add perspective stage and box","layer-perspective":"Transform perspective layer","layer-adjustment":"Edit adjustment","print-cmyk-edit":"CMYK separation edit","protect-alpha":entry.to?"Protect Alpha on":"Protect Alpha off","layer-link":entry.unlink?"Unlink layers":"Link layers","linked-move":"Move linked layers","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
+        const labels={"layer-add":"Add layer","layer-solo":"Solo / restore layer visibility","layer-duplicate":"Duplicate layer","folder-duplicate":"Duplicate folder and contents","layer-properties":"Layer properties","folder-properties":"Folder properties","layer-delete":"Delete layer","layer-clear":"Clear layer pixels","folder-delete":"Delete folder and contents","folder-group":"New folder and group selection","folder-ungroup":"Ungroup layer folders","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-flatten":"Flatten image","layer-guide":"Edit ruler / frame","layer-file-object":"Edit file object","layer-coverage-tint":"Coverage color","layer-reference":entry.on?"Reference layers on":"Reference layers off","halftone-recipe":"Halftone screen","layer-style":"Layer style","perspective-scene-add":"Add perspective stage and box","layer-perspective":"Transform perspective layer","layer-adjustment":"Edit adjustment","print-cmyk-edit":"CMYK separation edit","protect-alpha":entry.to?"Protect Alpha on":"Protect Alpha off","layer-link":entry.unlink?"Unlink layers":"Link layers","linked-move":"Move linked layers","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
         if(entry.kind==="print-cmyk-edit"&&entry.tool)return "CMYK "+entry.tool+" stroke";
         if(entry.kind==="print-stack")return "CMYK "+entry.action;
         if(entry.kind==="rgba-tile-edit")return "Tiled raster "+entry.tool;
@@ -306,6 +307,8 @@ QtObject{
         }
         if(!r?.runs?.length)return "SELECT PIXELS FIRST";
         if(action==="expand"||action==="contract")return "";
+        if(action==="transform"&&rowSelectionIds.length>1)return multiTransformPlan().reason??"";
+        if(action==="mesh"&&rowSelectionIds.length>1)return "MESH REQUIRES ONE LAYER";
         if(action==="transform"||action==="mesh")return clipboardCaptureFailure("transform");
         if(action==="border"){
             if(maskEditing)return "RETURN TO ARTWORK";
@@ -427,7 +430,7 @@ QtObject{
     property var copiedLayerStyle:null
     function styleTransferTarget(b,l){return !!b&&!!l&&!printMark(b)&&Style.fillSupported(l)&&!isGuideLayer(l)&&!Adjustment.isLayer(l);}
     function canCopyLayerStyle(b,l){return styleTransferTarget(b,l)&&!!Style.normalize(l.layerStyle);}
-    function canPasteLayerStyle(b,l){return styleTransferTarget(b,l)&&!!Style.normalize(copiedLayerStyle)&&!Folders.locked(b,l)&&!maskEditing&&!pendingPrintStack&&!pendingPrint&&!pendingStroke&&!pendingRaster&&!pendingLasso&&!pendingGradient&&!pendingBlend&&!transformDraft;}
+    function canPasteLayerStyle(b,l){return styleTransferTarget(b,l)&&!!Style.normalize(copiedLayerStyle)&&Style.validLayer(Object.assign({},l,{layerStyle:copiedLayerStyle}))&&!Folders.locked(b,l)&&!maskEditing&&!pendingPrintStack&&!pendingPrint&&!pendingStroke&&!pendingRaster&&!pendingLasso&&!pendingGradient&&!pendingBlend&&!transformDraft;}
     function copyLayerStyle(id){
         const b=selectedBoard,l=layerList(b).find(v=>v.id===id);
         if(!canCopyLayerStyle(b,l)){notice="SELECT A LAYER WITH A STYLE";return false;}
@@ -447,7 +450,7 @@ QtObject{
     }
     function setLayerStyle(boardId,id,expected,value){
         const b=selectedBoard,l=layerList(b).find(v=>v.id===id),to=Style.normalize(value);
-        if(!b||b.id!==boardId||!l||!to||Folders.locked(b,l)||pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||transformDraft||JSON.stringify(l.layerStyle??null)!==JSON.stringify(expected??null)){notice="LAYER STYLE SOURCE CHANGED OR LOCKED";return false;}
+        if(!b||b.id!==boardId||!l||!to||!styleTransferTarget(b,l)||!Style.validLayer(Object.assign({},l,{layerStyle:to}))||Folders.locked(b,l)||pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||transformDraft||JSON.stringify(l.layerStyle??null)!==JSON.stringify(expected??null)){notice="LAYER STYLE SOURCE CHANGED OR LOCKED";return false;}
         if(JSON.stringify(l.layerStyle??null)===JSON.stringify(to)||!l.layerStyle&&JSON.stringify(to)===JSON.stringify(Style.defaults()))return true;
         const entry={kind:"layer-style",layerId:id,from:l.layerStyle?copy(l.layerStyle):null,to:to};
         if(!editLayers(record=>replayLayerStyle(record,entry,false)))return false;pushArtworkHistory(b.id,entry);return true;
@@ -1178,8 +1181,67 @@ QtObject{
         const next=layerList(after);
         return layerList(before).every(l=>!l.clipBaseId||!next.some(v=>v.id===l.id)||Folders.resolvedClip(before,l)===Folders.resolvedClip(after,next.find(v=>v.id===l.id)));
     }
-    function duplicateLayerPlan(b=selectedBoard){
-        const l=selectedLayer(b),ls=layerList(b),refuse=reason=>({ok:false,reason:reason});
+    function duplicateRowPlan(b=selectedBoard,id=null){
+        const target=id??(b?.selectedFolderId||b?.selectedLayerId);
+        return folders(b).some(f=>f.id===target)?duplicateFolderPlan(b,target):duplicateLayerPlan(b,target);
+    }
+    function duplicateFolderPlan(b,id){
+        const refuse=reason=>({ok:false,reason:reason});
+        if(!b||printMark(b)||maskEditing||pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||transformDraft)return refuse("FINISH ACTIVE ARTWORK EDIT");
+        const p=folderDeletePlan(id,b);
+        if(!p.ok)return p;
+        const fs=folders(b),ls=layerList(b),f0=b.nextLayerFolderId??1,l0=b.nextLayerId,t0=b.nextTextId??1;
+        if(fs.length+p.folderRows.length>64||ls.length+p.layerRows.length>128||f0+p.folderRows.length>1000000000||l0+p.layerRows.length>1000000000)return refuse("FOLDER OR LAYER LIMIT");
+        if(p.layerRows.some(q=>PerspectiveLayer.isLayer(q.record)||Cels.isCel(b,q.record.id)))return refuse("3D SCENES / ANIMATION CELS REQUIRE A SEPARATE DUPLICATION WORKFLOW");
+        const usedNames=new Set(fs.map(f=>f.name.toLowerCase()));let name="";
+        for(let n=1;n<=65;n++){const suffix=n===1?" copy":" copy "+n;const candidate=p.root.name.slice(0,48-suffix.length).replace(/[\uD800-\uDBFF]$/,"").trim()+suffix;if(!usedNames.has(candidate.toLowerCase())){name=candidate;break;}}
+        if(!name)return refuse("FOLDER NAME LIMIT");
+        const ids={};p.folderRows.forEach((q,n)=>ids[q.record.id]="folder-"+(f0+n));p.layerRows.forEach((q,n)=>ids[q.record.id]="layer-"+(l0+n));
+        const copiesF=p.folderRows.map(q=>{const f=copy(q.record);f.id=ids[q.record.id];f.parentId=q.record.id===id?(p.root.parentId??""):ids[q.record.parentId];if(q.record.id===id)f.name=name;return f;});
+        let textSerial=t0;
+        const copiesL=[];
+        for(const row of p.layerRows){
+            const l=copy(row.record);l.id=ids[row.record.id];l.folderId=ids[row.record.folderId];
+            delete l.linkGroupId; // independently editable copies
+            if(l.clipBaseId){if(!ids[l.clipBaseId])return refuse("EXTERNAL CLIPPING DEPENDENCY");l.clipBaseId=ids[l.clipBaseId];}
+            if(RulerFrame.isLayer(l))l.rulerFrame.snap=false;
+            for(const m of l.content)if(m.kind==="text")m.id="text-"+textSerial++;
+            copiesL.push(l);
+        }
+        if(textSerial>1000000000)return refuse("TEXT ID LIMIT");
+        const fi=p.folderRows.find(q=>q.record.id===id).index+1,li=p.layerRows.length?p.layerRows[0].index+1:ls.length;
+        const lf=ls.slice(),ff=fs.slice();lf.splice(li,0,...copiesL);ff.splice(fi,0,...copiesF);const trial=Object.assign({},b,{layers:lf,layerFolders:ff,nextLayerId:l0+copiesL.length,nextLayerFolderId:f0+copiesF.length,nextTextId:textSerial});
+        if(!unchangedClipRelations(b,trial)||copiesL.some(l=>l.clipBaseId&&Folders.resolvedClip(trial,l)!==l.clipBaseId))return refuse("CLIP RELATION WOULD CHANGE");
+        if(!duplicateLimits(trial)||!RgbaTile.boardValid(trial))return refuse("DUPLICATE DOCUMENT LIMIT");
+        return {ok:true,folderId:ids[id],layers:copiesL,folders:copiesF,layerIndex:li,folderIndex:fi,
+            parentId:p.root.parentId??"",nextLayerId:l0+copiesL.length,nextFolderId:f0+copiesF.length,nextTextId:textSerial};
+    }
+    function duplicateRow(id=null){
+        const b=selectedBoard,p=duplicateRowPlan(b,id);
+        if(!p.ok){notice=p.reason;return false;}
+        if(!p.folderId)return duplicateLayer(id);
+        const entry={kind:"folder-duplicate",folderId:p.folderId,parentId:p.parentId,layers:copy(p.layers),folders:copy(p.folders),layerIndex:p.layerIndex,folderIndex:p.folderIndex,
+            beforeLayers:layerList(b).map(l=>l.id),beforeFolders:folders(b).map(f=>f.id),selectedBefore:b.selectedLayerId??"",folderBefore:b.selectedFolderId??"",setBefore:copy(rowSelectionIds)};
+        entry.afterLayers=entry.beforeLayers.slice();entry.afterLayers.splice(p.layerIndex,0,...p.layers.map(l=>l.id));
+        entry.afterFolders=entry.beforeFolders.slice();entry.afterFolders.splice(p.folderIndex,0,...p.folders.map(f=>f.id));
+        if(!editLayers(record=>{record.nextLayerId=p.nextLayerId;record.nextLayerFolderId=p.nextFolderId;if(p.nextTextId!==(record.nextTextId??1))record.nextTextId=p.nextTextId;return replayFolderDuplicate(record,entry,false);}))return false;
+        clearLayerMerge();pushArtworkHistory(b.id,entry);notice="FOLDER DUPLICATED // UNDO AVAILABLE";return true;
+    }
+    function replayFolderDuplicate(record,entry,reverse){
+        const ls=layerList(record),fs=folders(record),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+        if(!same(ls.map(l=>l.id),reverse?entry.afterLayers:entry.beforeLayers)||!same(fs.map(f=>f.id),reverse?entry.afterFolders:entry.beforeFolders)||Folders.folderLocked(record,entry.parentId))return false;
+        const nextL=ls.slice(),nextF=fs.slice();
+        if(reverse){
+            for(const l of entry.layers){const q=ls.find(v=>v.id===l.id);if(!same(q,l)||Folders.locked(record,q))return false;}
+            for(const f of entry.folders){const q=fs.find(v=>v.id===f.id);if(!same(q,f)||Folders.folderLocked(record,f.id))return false;}
+            nextL.splice(entry.layerIndex,entry.layers.length);nextF.splice(entry.folderIndex,entry.folders.length);
+        }else {nextL.splice(entry.layerIndex,0,...copy(entry.layers));nextF.splice(entry.folderIndex,0,...copy(entry.folders));}
+        const trial=Object.assign({},record,{layers:nextL,layerFolders:nextF});
+        if(!unchangedClipRelations(record,trial)||!reverse&&entry.layers.some(l=>l.clipBaseId&&Folders.resolvedClip(trial,l)!==l.clipBaseId)||!duplicateLimits(trial)||!RgbaTile.boardValid(trial))return false;
+        record.layers=nextL;record.layerFolders=nextF;record.selectedLayerId=entry.selectedBefore;record.selectedFolderId=reverse?entry.folderBefore:entry.folderId;return true;
+    }
+    function duplicateLayerPlan(b=selectedBoard,id=null){
+        const l=id?layerList(b).find(v=>v.id===id):selectedLayer(b),ls=layerList(b),refuse=reason=>({ok:false,reason:reason});
         if(!b||!l||Folders.locked(b,l))return refuse("SELECT AN UNLOCKED ARTWORK LAYER");
         if(Cels.isCel(b,l.id))return refuse("ANIMATION CEL // DUPLICATE CEL WORKFLOW NOT YET CONNECTED");
         if(PerspectiveLayer.isLayer(l)&&l.perspective3d.role==="stage")return refuse("ADD A NEW 3D SCENE TO DUPLICATE THE STAGE");
@@ -1207,8 +1269,8 @@ QtObject{
         if(!duplicateLimits(trial))return refuse("DUPLICATE DOCUMENT LIMIT");
         return {ok:true,layer:l,index:index,name:name,clip:clip};
     }
-    function duplicateLayer(){
-        const b=selectedBoard,p=duplicateLayerPlan(b);
+    function duplicateLayer(id=null){
+        const b=selectedBoard,p=duplicateLayerPlan(b,id);
         if(!p.ok){notice=p.reason;return false;}
         let textSerial=b.nextTextId??1;
         const layer=copy(p.layer);layer.id="layer-"+b.nextLayerId;layer.name=p.name;
@@ -1620,7 +1682,98 @@ QtObject{
         selectionClipboard=payload;notice=receipt.action==="cut"?"CUT // LOCAL CLIPBOARD":"COPIED // LOCAL CLIPBOARD";return true;
     }
 
+    // A board-space lasso acts on all explicitly selected independent raster
+    // rows. There is no composite capture: each source is sampled in isolation.
+    function multiTransformPlan(){
+        const b=selectedBoard,l=selectedLayer(b),r=activeRegion,ids=mergeSelectionIds;
+        function refuse(reason){return {ok:false,reason:reason};}
+        if(!b||!l||!r?.runs?.length||ids.length<2||!ids.includes(l.id)||rowSelectionIds.length!==ids.length||b.selectedFolderId)return refuse("SELECT RASTER LAYERS AND AN ACTIVE REGION");
+        if(maskEditing||printMark(b)||b.animation||pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||pendingPrint||pendingPrintStack||tabletStrokePreviews.length)return refuse("FINISH ACTIVE ARTWORK EDIT");
+        if(ids.length>8||!r.bounds||r.bounds.w>512||r.bounds.h>512||r.bounds.w*r.bounds.h*ids.length>262144)return refuse("MULTI-LAYER TRANSFORM SAMPLE LIMIT");
+        const layers=ids.map(id=>layerList(b).find(v=>v.id===id));
+        if(layers.some(v=>!multiTransformEligible(b,v)))return refuse("MULTI-TRANSFORM REQUIRES VISIBLE UNLOCKED INDEPENDENT RASTER LAYERS");
+        if(layerList(b).some(v=>v.clipBaseId&&(ids.includes(v.id)||ids.includes(Folders.resolvedClip(b,v)))))return refuse("MULTI-TRANSFORM CLIPPING RELATION NOT SUPPORTED");
+        return {ok:true,ids:ids.slice()};
+    }
+    function multiTransformEligible(b,l){
+        return !!l&&l.storageType==="raster"&&!RgbaTile.mark(l)&&!l.positionLocked&&!l.protectAlpha&&!l.mask&&!l.linkGroupId&&!l.clipBaseId&&!Style.active(l.layerStyle)&&!isGuideLayer(l)&&!Folders.locked(b,l)&&Folders.visible(b,l);
+    }
+    function multiTransformReceipt(mode){
+        const p=multiTransformPlan();if(!p.ok){notice=p.reason;return null;}
+        if(!["move","scale","free"].includes(mode)){notice="MULTI-LAYER MESH NOT SUPPORTED";return null;}
+        const b=selectedBoard,r=activeRegion;
+        return {kind:"multi-transform",mode:mode,boardId:b.id,layerId:b.selectedLayerId,ids:p.ids,signature:regionSignature(b),selectionSignature:JSON.stringify(r),width:boardWidth(b),height:boardHeight(b),bounds:copy(r.bounds),runs:copy(r.runs)};
+    }
+    function multiTransformValid(r){
+        const b=selectedBoard,p=multiTransformPlan();
+        return !!r&&p.ok&&r.boardId===b.id&&r.layerId===b.selectedLayerId&&r.signature===regionSignature(b)&&r.selectionSignature===JSON.stringify(activeRegion)&&r.width===boardWidth(b)&&r.height===boardHeight(b)&&JSON.stringify(r.ids)===JSON.stringify(p.ids);
+    }
+    function multiTransformSample(r,id,rgba,w,h){
+        if(!multiTransformValid(r)||!r.ids.includes(id)||w!==r.bounds.w||h!==r.bounds.h)return null;
+        const local=r.runs.map(v=>({x:v.x-r.bounds.x,y:v.y-r.bounds.y,w:v.w}));
+        const result=Selection.crop(rgba,w,h,local);if(!result.ok)return null;
+        result.payload.x+=r.bounds.x;result.payload.y+=r.bounds.y;
+        return Selection.validPayload(result.payload)?{id:id,payload:result.payload}:null;
+    }
+    function beginMultiTransform(r,sources){
+        if(!multiTransformValid(r)||!Array.isArray(sources)||JSON.stringify(sources.map(v=>v.id))!==JSON.stringify(r.ids)||sources.some(v=>!Selection.validPayload(v.payload)))return false;
+        if(!sources.some(v=>v.payload.rgba.some((n,i)=>i%4===3&&n!==0))){notice="NO SELECTED ARTWORK ON ANY LAYER";return false;}
+        transformDraft={receipt:r,mode:r.mode,multi:true,sources:sources,dx:0,dy:0,sx:100,sy:100,angle:0,shear:0,selection:copy(activeRegion),marks:[]};
+        notice="MULTI-LAYER TRANSFORM // APPLY OR CANCEL";return true;
+    }
+    function updateMultiTransform(changes){
+        const d=transformDraft;if(!d?.multi||!multiTransformValid(d.receipt)){cancelTransform();notice="MULTI-LAYER SOURCE CHANGED";return false;}
+        const q=Object.assign({},d,changes),r=d.receipt,p=r.bounds,cx=p.x+p.w/2,cy=p.y+p.h/2,t=q.angle*Math.PI/180;
+        if(![q.dx,q.dy,q.sx,q.sy,q.angle,q.shear].every(Number.isFinite)||q.sx<10||q.sx>400||q.sy<10||q.sy>400||Math.abs(q.shear)>150)return false;
+        const a=Math.cos(t)*q.sx/100,b=Math.sin(t)*q.sx/100,c=Math.cos(t)*q.shear/100-Math.sin(t)*q.sy/100,f=Math.sin(t)*q.shear/100+Math.cos(t)*q.sy/100,tx=cx+q.dx-a*cx-c*cy,ty=cy+q.dy-b*cx-f*cy;
+        if([[p.x,p.y],[p.x+p.w,p.y],[p.x+p.w,p.y+p.h],[p.x,p.y+p.h]].some(v=>a*v[0]+c*v[1]+tx<-.00001||b*v[0]+f*v[1]+ty<-.00001||a*v[0]+c*v[1]+tx>r.width+.00001||b*v[0]+f*v[1]+ty>r.height+.00001)){notice="TRANSFORM OUTSIDE PAGE";return false;}
+        const records=[];let mask=null,total=0;
+        for(const source of d.sources){
+            const result=Selection.transform(source.payload,{a:a,b:b,c:c,d:f,tx:tx,ty:ty},r.width,r.height);
+            if(!result.ok){notice=result.reason;return false;}
+            total+=result.payload.width*result.payload.height;
+            if(total>262144){notice="MULTI-LAYER TRANSFORM OUTPUT LIMIT";return false;}
+            if(!mask){const runs=Selection.boardRuns(result.payload);if(!runs.ok)return false;mask=Sparse.combine(r.width,r.height,[],runs.runs,"replace");if(!mask.ok)return false;}
+            // Empty source selection contributes no destructive cut or patch.
+            if(!source.payload.rgba.some((n,i)=>i%4===3&&n!==0))continue;
+            const patch=rasterPatchRecord(result.payload);if(!patch)return false;
+            records.push({id:source.id,marks:[{kind:"raster-cut",width:r.width,height:r.height,runs:copy(r.runs)},patch]});
+        }
+        if(!records.length)return false;
+        q.selection={boardId:r.boardId,layerId:r.layerId,width:r.width,height:r.height,runs:mask.runs,pixels:mask.pixels,bounds:mask.bounds};
+        q.marks=records;transformDraft=q;notice="MULTI-LAYER TRANSFORM PREVIEW // APPLY OR CANCEL";return true;
+    }
+    function applyMultiTransform(){
+        const d=transformDraft,b=selectedBoard;
+        if(!d?.multi||!multiTransformValid(d.receipt)||!d.marks.length){notice="NO VALID MULTI-LAYER PREVIEW";return false;}
+        if(d.dx===0&&d.dy===0&&d.sx===100&&d.sy===100&&d.angle===0&&d.shear===0)return cancelTransform();
+        const key=regionKey(b,selectedLayer(b)),h=selectionHistory(),next=Object.assign({},regionHistories);
+        next[key]=Object.assign({},h,{current:copy(d.selection),redo:[]});
+        const entry={kind:"selection-transform",multi:true,layerId:d.receipt.layerId,beforeSelection:copy(activeRegion),afterSelection:copy(d.selection),records:d.marks.map(v=>({id:v.id,before:copy(layerList(b).find(l=>l.id===v.id).content),marks:copy(v.marks)}))};
+        if(JSON.stringify(next).length>maxRegionHistoryBytes||JSON.stringify(entry).length>2097152){notice="MULTI-LAYER TRANSFORM HISTORY LIMIT";return false;}
+        if(!editLayers(record=>mutateMultiTransform(record,entry,false))){notice="MULTI-LAYER TRANSFORM LIMIT OR SOURCE CHANGED // NO CHANGE";return false;}
+        regionHistories=next;transformDraft=null;pushArtworkHistory(b.id,entry);notice="LAYERS TRANSFORMED // UNDO AVAILABLE";return true;
+    }
+    function mutateMultiTransform(record,entry,reverse){
+        const ids=entry.records.map(v=>v.id);
+        if(record.layers.some(v=>v.clipBaseId&&(ids.includes(v.id)||ids.includes(Folders.resolvedClip(record,v)))))return false;
+        for(const item of entry.records){
+            const l=record.layers.find(v=>v.id===item.id);
+            if(!multiTransformEligible(record,l)||JSON.stringify(l.content)!==JSON.stringify(reverse?item.before.concat(item.marks):item.before))return false;
+        }
+        for(const item of entry.records){const l=record.layers.find(v=>v.id===item.id);l.content=copy(reverse?item.before:item.before.concat(item.marks));}
+        const stats=inkStats(record);
+        return stats.strokes<=maxDocumentStrokes&&stats.runs<=32768&&stats.layers<=maxStrokeLayers&&JSON.stringify(record.layers).length<=780000;
+    }
+    function replayMultiTransform(entry,reverse){
+        const b=selectedBoard,l=layerList(b).find(v=>v.id===entry.layerId),key=regionKey(b,l),h=regionHistories[key];
+        if(!l||!h||JSON.stringify(h.current)!==JSON.stringify(reverse?entry.afterSelection:entry.beforeSelection))return false;
+        if(!editLayers(record=>mutateMultiTransform(record,entry,reverse)))return false;
+        const next=Object.assign({},regionHistories);next[key]=Object.assign({},h,{current:copy(reverse?entry.beforeSelection:entry.afterSelection)});regionHistories=next;
+        if(selectedLayer(selectedBoard)?.id!==entry.layerId)selectLayer(entry.layerId);return true;
+    }
     function transformSourceValid(r){
+        if(r?.kind==="multi-transform")return multiTransformValid(r);
         if(r?.kind==="linked-move")return linkedMoveSourceValid(r);
         const b=selectedBoard,l=selectedLayer(b);return !!r&&!!b&&!!l&&!l.positionLocked&&r.boardId===b.id&&r.layerId===l.id&&r.signature===regionSignature(b)&&r.selectionSignature===JSON.stringify(activeRegion)&&r.width===boardWidth(b)&&r.height===boardHeight(b)&&Folders.visible(b,l)&&!Folders.locked(b,l)&&!pendingStroke&&!pendingGradient;
     }
@@ -1633,6 +1786,7 @@ QtObject{
     }
     function updateTransform(changes){
         if(transformDraft?.linked)return updateLinkedMove(changes);
+        if(transformDraft?.multi)return updateMultiTransform(changes);
         const d=transformDraft;if(d?.mode==="mesh")return false;if(!transformSourceValid(d?.receipt)){cancelTransform();notice="TRANSFORM SOURCE CHANGED";return false;}
         const q=Object.assign({},d,changes);if(![q.dx,q.dy,q.sx,q.sy,q.angle,q.shear].every(Number.isFinite)||q.sx<10||q.sx>400||q.sy<10||q.sy>400||Math.abs(q.shear)>150)return false;
         const p=d.payload,cx=p.x+p.width/2,cy=p.y+p.height/2,t=q.angle*Math.PI/180;
@@ -1666,12 +1820,14 @@ QtObject{
     }
     function transformLayers(board){
         const ls=layerList(board),d=transformDraft;if(!transformActive||board.id!==d.receipt.boardId||!d.marks.length)return ls;
+        if(d.multi)return ls.map(l=>{const r=d.marks.find(v=>v.id===l.id);return r?Object.assign({},l,{content:l.content.concat(r.marks)}):l;});
         if(d.linked)return ls.map(l=>{const r=d.marks.find(v=>v.id===l.id);return r?Links.apply(l,r):l;});
         return ls.map(l=>l.id===d.receipt.layerId?Object.assign({},l,{content:l.content.concat(d.marks)}):l);
     }
     function cancelTransform(){transformDraft=null;notice="";return true;}
     function applyTransform(){
         if(transformDraft?.linked)return applyLinkedMove();
+        if(transformDraft?.multi)return applyMultiTransform();
         const d=transformDraft,b=selectedBoard,l=selectedLayer(b);if(!transformActive||!d.marks.length){notice="NO VALID TRANSFORM PREVIEW";return false;}
         if(d.mode==="mesh"?JSON.stringify(d.nodes)===JSON.stringify(d.mesh.points):d.dx===0&&d.dy===0&&d.sx===100&&d.sy===100&&d.angle===0&&d.shear===0)return cancelTransform();
         const stats=inkStats(b);if(stats.strokes+2>maxDocumentStrokes||stats.runs+d.marks[0].runs.length+d.marks[1].runs.length>32768||stats.layers>=maxStrokeLayers&&!Cels.isCel(b,l.id)&&!l.content.some(v=>v.kind!=="image")){notice="TRANSFORM DOCUMENT LIMIT";return false;}
@@ -1682,6 +1838,7 @@ QtObject{
         regionHistories=next;transformDraft=null;pushArtworkHistory(b.id,entry);notice="TRANSFORM APPLIED // UNDO AVAILABLE";return true;
     }
     function replayTransform(entry,reverse){
+        if(entry.multi)return replayMultiTransform(entry,reverse);
         const b=selectedBoard,l=layerList(b).find(v=>v.id===entry.layerId),key=regionKey(b,l),h=regionHistories[key];
         if(!l||!h||JSON.stringify(h.current)!==JSON.stringify(reverse?entry.afterSelection:entry.beforeSelection))return false;
         if(!editLayers(record=>{const t=record.layers.find(v=>v.id===entry.layerId);if(!t||t.positionLocked||Folders.locked(record,t))return false;
@@ -1731,6 +1888,31 @@ QtObject{
         const l=record.layers.find(v=>v.id===entry.layerId);if(!l||Folders.locked(record,l))return false;
         if(reverse){if(l.content.length!==entry.beforeCount+entry.marks.length||JSON.stringify(l.content.slice(entry.beforeCount))!==JSON.stringify(entry.marks))return false;l.content=l.content.slice(0,entry.beforeCount);if(entry.storageAfter){if(entry.storageBefore===null)delete l.storageType;else l.storageType=entry.storageBefore;}}
         else{if(l.content.length!==entry.beforeCount)return false;l.content=l.content.concat(copy(entry.marks));if(entry.storageAfter)l.storageType=entry.storageAfter;}return true;
+    }
+    // Delete acts on pigment, never on layer identity. The selection
+    // is an exact sparse run mask, not a copy/cut (clipboard is untouched).
+    function clearLayerPixels(){
+        const b=selectedBoard,l=selectedLayer(b),r=activeRegion;
+        if(!b||!l||!Folders.visible(b,l)||Folders.locked(b,l)||maskEditing||pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||pendingPrint||pendingPrintStack||transformDraft){notice="SELECT VISIBLE UNLOCKED ARTWORK AND FINISH ACTIVE EDIT";return false;}
+        if(printMark(b)||isGuideLayer(l)||FillPaint.isLayer(l)||FileObject.isLayer(l)||Adjustment.isLayer(l)){notice="THIS LAYER HAS NO INDEPENDENT EDITABLE PIXELS";return false;}
+        if(l.protectAlpha){notice="PROTECT ALPHA // DELETE PIXELS REFUSED";return false;}
+        if(!l.content.length){notice="LAYER ALREADY EMPTY";return true;}
+        if(r?.runs?.length){
+            if(vectorLayer(l)){notice="PARTIAL PIXEL CLEAR REQUIRES RASTER OR ARTWORK LAYER";return false;}
+            const ok=commitRegion(r.runs,{kind:"erase",opacity:100});
+            if(ok&&!pendingRaster)notice="SELECTED PIXELS CLEARED // LAYER RETAINED";
+            return ok;
+        }
+        // Whole-layer clear need not allocate a page or rasterize authored
+        // content. Keep every original mark/asset receipt for exact Undo.
+        const entry={kind:"layer-clear",layerId:l.id,from:copy(l.content),to:[]};
+        if(!editLayers(record=>replayClearLayerPixels(record,entry,false),false,true))return false;
+        pushArtworkHistory(b.id,entry);notice="LAYER PIXELS CLEARED // LAYER RETAINED";return true;
+    }
+    function replayClearLayerPixels(record,entry,reverse){
+        const l=record.layers.find(v=>v.id===entry.layerId),expected=reverse?entry.to:entry.from,value=reverse?entry.from:entry.to;
+        if(!l||Folders.locked(record,l)||l.protectAlpha||JSON.stringify(l.content)!==JSON.stringify(expected))return false;
+        l.content=copy(value);return true;
     }
     function deleteOutsideSelection(){
         if(maskEditing){notice="RETURN TO ARTWORK BEFORE DELETE OUTSIDE";return false;}
@@ -1921,6 +2103,7 @@ QtObject{
         if(pendingStroke||pendingRaster||pendingPrint||pendingPrintStack)return false;const b=selectedBoard,history=strokeHistories[b?.id];if(!history?.undo.length)return false;
         const entry=history.undo[history.undo.length-1];
         if(entry.kind==="layer-delete"){if(!editLayers(record=>{if(record.layers.some(l=>l.id===entry.layer.id))return false;if(Folders.folderLocked(record,entry.layer.folderId??"")||entry.layer.folderId&&!folders(record).some(f=>f.id===entry.layer.folderId))return false;record.layers.splice(Math.min(entry.index,record.layers.length),0,copy(entry.layer));record.selectedLayerId=entry.layer.id;record.selectedFolderId="";return true;}))return false;}
+        else if(entry.kind==="layer-clear"){if(!editLayers(record=>replayClearLayerPixels(record,entry,true),false,true))return false;}
         else if(entry.kind==="folder-delete"){if(!editLayers(record=>replayFolderDelete(record,entry,true)))return false;}
         else if(entry.kind==="folder-group"){if(!editLayers(record=>Folders.replayGroup(record,entry,true)))return false;const sets=Object.assign({},mergeSelections);sets[b.id]=copy(entry.setBefore);mergeSelections=sets;}
         else if(entry.kind==="folder-ungroup"){if(!editLayers(record=>Folders.replayUngroup(record,entry,true)))return false;const sets=Object.assign({},mergeSelections);sets[b.id]=copy(entry.setBefore);mergeSelections=sets;}
@@ -1928,6 +2111,7 @@ QtObject{
         else if(entry.kind==="folder-properties"){if(!editLayers(record=>replayFolderProperties(record,entry,true)))return false;}
         else if(entry.kind==="folder-blend"){if(!editLayers(record=>replayFolderBlend(record,entry,true)))return false;}
         else if(entry.kind==="layer-duplicate"){if(!editLayers(record=>replayDuplicateLayer(record,entry,true)))return false;}
+        else if(entry.kind==="folder-duplicate"){if(!editLayers(record=>replayFolderDuplicate(record,entry,true)))return false;const sets=Object.assign({},mergeSelections);sets[b.id]=copy(entry.setBefore);mergeSelections=sets;}
         else if(entry.kind==="layer-add"){if(!editLayers(record=>replayPastedLayer(record,entry,true)))return false;}
         else if(entry.kind==="layer-move"){if(!editLayers(record=>replayLayerMove(record,entry,true)))return false;}
         else if(entry.kind==="layer-clip"){if(!editLayers(record=>replayLayerClip(record,entry,true)))return false;}
@@ -1960,6 +2144,7 @@ QtObject{
         if(pendingStroke||pendingRaster||pendingPrint||pendingPrintStack)return false;const b=selectedBoard,history=strokeHistories[b?.id];if(!history?.redo.length)return false;
         const entry=history.redo[history.redo.length-1];
         if(entry.kind==="layer-delete"){if(!editLayers(record=>{const i=record.layers.findIndex(l=>l.id===entry.layer.id&&!Folders.locked(record,l)&&JSON.stringify(l)===JSON.stringify(entry.layer));if(i<0)return false;record.layers.splice(i,1);if(record.selectedLayerId===entry.layer.id)record.selectedLayerId=record.layers[Math.min(i,record.layers.length-1)]?.id??"";record.selectedFolderId="";return true;}))return false;}
+        else if(entry.kind==="layer-clear"){if(!editLayers(record=>replayClearLayerPixels(record,entry,false),false,true))return false;}
         else if(entry.kind==="folder-delete"){if(!editLayers(record=>replayFolderDelete(record,entry,false)))return false;}
         else if(entry.kind==="folder-group"){if(!editLayers(record=>Folders.replayGroup(record,entry,false)))return false;clearLayerMerge();}
         else if(entry.kind==="folder-ungroup"){if(!editLayers(record=>Folders.replayUngroup(record,entry,false)))return false;clearLayerMerge();}
@@ -1967,6 +2152,7 @@ QtObject{
         else if(entry.kind==="folder-properties"){if(!editLayers(record=>replayFolderProperties(record,entry,false)))return false;}
         else if(entry.kind==="folder-blend"){if(!editLayers(record=>replayFolderBlend(record,entry,false)))return false;}
         else if(entry.kind==="layer-duplicate"){if(!editLayers(record=>replayDuplicateLayer(record,entry,false)))return false;}
+        else if(entry.kind==="folder-duplicate"){if(!editLayers(record=>replayFolderDuplicate(record,entry,false)))return false;clearLayerMerge();}
         else if(entry.kind==="layer-add"){if(!editLayers(record=>replayPastedLayer(record,entry,false)))return false;}
         else if(entry.kind==="layer-move"){if(!editLayers(record=>replayLayerMove(record,entry,false)))return false;}
         else if(entry.kind==="layer-clip"){if(!editLayers(record=>replayLayerClip(record,entry,false)))return false;}

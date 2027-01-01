@@ -96,7 +96,10 @@ with tempfile.TemporaryDirectory() as d:
     expected=dict(coverage,id=copy_["id"],name=copy_["name"])
     assert copy_==expected and not copy_["visible"] and copy_["coverageTint"]=="#fa1234"
     assert window.folder();QTest.qWait(100)
-    assert not find("soulPane6SecondRight_7").property("available")
+    empty=state();assert find("soulPane6SecondRight_7").property("available")
+    view.forceActiveFocus();key(Qt.Key_J)
+    assert len(state()["folders"])==len(empty["folders"])+1 and state()["selectedFolder"]!=empty["selectedFolder"]
+    key(Qt.Key_Z);assert state()["folders"]==empty["folders"] and state()["selectedFolder"]==empty["selectedFolder"]
     assert window.select(copy_["id"]);QTest.qWait(100)
     import subprocess,sys
     with tempfile.TemporaryDirectory() as data:
@@ -123,4 +126,38 @@ with tempfile.TemporaryDirectory() as d:
         key(Qt.Key_Z);assert state()["layers"]==before_adjust["layers"] and window.fullSample();assert wait_sample()==one
         key(Qt.Key_Z,Qt.ControlModifier|Qt.ShiftModifier);assert state()["layers"]==after_adjust["layers"] and window.fullSample();assert wait_sample()==two
         cold_reopen();assert layer(adjustcopy["id"])==adjustcopy
+        # True nested hierarchy duplicate, through native Ctrl+J from the
+        # actual folder row (not a direct owner invocation).
+        assert window.deepFixture();QTest.qWait(200)
+        source=state();src=window.property("sourceFolder");nested=window.property("sourceNested")
+        def folder(id):return next(f for f in state()["folders"] if f["id"]==id)
+        def click(name):
+            i=find(name);p=i.mapToScene(QPointF(i.width()/2,i.height()/2)).toPoint()
+            QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,p);QTest.qWait(120)
+        assert window.fullSample();source_pixels=wait_sample()
+        click("soulFolderEntry_"+src);assert find("soulPane6List").hasActiveFocus();key(Qt.Key_J)
+        after=state();clone_root=after["selectedFolder"];assert clone_root!=src
+        assert len(after["folders"])==len(source["folders"])+2 and len(after["layers"])==len(source["layers"])+3
+        assert folder(clone_root)["name"]=="Original folder copy" and folder(clone_root)["opacity"]==80
+        clone_nested=next(f for f in after["folders"] if f.get("parentId")==clone_root)
+        assert clone_nested["name"]=="Nested text" and clone_nested["collapsed"]
+        orig=[l for l in source["layers"] if l.get("folderId") in (src,nested)]
+        copies=[l for l in after["layers"] if l.get("folderId") in (clone_root,clone_nested["id"])]
+        assert len(orig)==len(copies)==3
+        ids={a["id"]:b["id"] for a,b in zip(orig,copies)}
+        assert copies[1]["clipBaseId"]==ids[orig[0]["id"]] and copies[1]["mask"]==orig[1]["mask"]
+        assert copies[2]["content"][0]["id"]!=orig[2]["content"][0]["id"] and not copies[2]["visible"]
+        assert all(layer(a["id"])==a for a in orig)
+        # Each independent folder alone has exactly the same composite.
+        assert window.folderVisible(src,False) and window.fullSample();assert wait_sample()==source_pixels
+        assert window.folderVisible(src,True)
+        assert window.fullSample();combined=wait_sample()
+        assert window.folderLocked(clone_root,True);key(Qt.Key_J);assert len(state()["folders"])==len(after["folders"])
+        assert window.folderLocked(clone_root,False);key(Qt.Key_Z);assert state()["layers"]==source["layers"] and state()["folders"]==source["folders"]
+        key(Qt.Key_Z,Qt.ControlModifier|Qt.ShiftModifier);assert state()["layers"]==after["layers"] and state()["folders"]==after["folders"]
+        assert window.fullSample();assert wait_sample()==combined
+        cold_reopen();assert state()["layers"]==after["layers"] and state()["folders"]==after["folders"]
+        assert window.fullSample();assert wait_sample()==combined
+        print("SOUL_DEEP_FOLDER_DUPLICATE_NATIVE_PASS Ctrl+J nested copy, remapped clip/text, mask and opacity, independent exact composite, lock/Undo/Redo/cold")
+
     print("SOUL_LAYER_DUPLICATE_NATIVE_PASS real button, exact pixels, raw metadata, distinct text/ink/link identity, safe clip chain, lock fade, Undo/Redo, actual duplicated adjustment twice-rendered and exact replay/cold archive")

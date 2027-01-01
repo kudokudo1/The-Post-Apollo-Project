@@ -18,6 +18,12 @@ def read_json(path):
     return {"ok":True,"raw":result["script"],"bytes":result["bytes"]}
 
 def main():
+    if sys.argv[1:]==["--inspect-stdin"]:
+        try:
+            from credenza_picker_uri import selected_path_from_stdin
+            print(json.dumps(read_json(selected_path_from_stdin()),ensure_ascii=False,separators=(",",":")));return 0
+        except (OSError,ValueError,UnicodeError,RecursionError):
+            print(json.dumps({"ok":False,"code":"INVALID_LOCAL_JSON"}));return 65
     if len(sys.argv)!=1:return 65
     prefer_native_wayland()
     try:

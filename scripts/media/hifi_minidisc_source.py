@@ -127,6 +127,9 @@ def main(args) -> int:
     try:
         if args == ["--choose"]:
             status, receipt = choose()
+        elif len(args)==2 and args[0]=="--inspect-uri":
+            from credenza_picker_uri import local_path
+            status,receipt=0,verify(local_path(args[1]),decorate=True)
         elif len(args) == 3 and args[0] == "--play-lease" and args[2]:
             return play_lease(args[1], args[2])
         elif len(args) == 3 and args[0] == "--verify" and args[2]:

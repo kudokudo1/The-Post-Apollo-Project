@@ -2,6 +2,7 @@ import QtQuick
 import QtMultimedia
 import Quickshell
 import Quickshell.Io
+import "../components"
 import "../components/Px7MiniDisc.js" as Disc
 import "../components/MediaDeckCartridgeGestures.js" as Cartridge
 
@@ -67,11 +68,30 @@ Item {
         probe.haveReply = probe.exited = false;
         probe.reply = "";
         const argv = ["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/hifi_minidisc_source.py")];
-        if (op === "choose") argv.push("--choose");
-        else argv.push("--verify",cart.path,cart.identity);
+        if(op==="choose"){
+            const request=pending;
+            const admitted=CredenzaFilePicker.request(reader,{mode:"file",title:"SELECT LOCAL PX-7 CARTRIDGE AUDIO",extensions:["aea","aac","m4a"]},
+                urls=>{
+                    if(pending!==request)return;
+                    if(output!==request.output||pixelsPerMm!==request.pixelsPerMm||!ready||!mechanismClear||!workingMode){
+                        pending=null;return;
+                    }
+                    probe.exec(argv.concat(["--inspect-uri",urls[0]]));
+                },()=>{if(pending===request)pending=null;});
+            if(!admitted){pending=null;status="FILE PICKER UNAVAILABLE";}
+            return admitted;
+        }
+        argv.push("--verify",cart.path,cart.identity);
         probe.exec(argv);
         return true;
     }
+    function cancelFileChoice(){
+        if(CredenzaFilePicker.owns(reader)){CredenzaFilePicker.cancel(reader,false);if(pending?.op==="choose")pending=null;}
+    }
+    onOutputChanged:cancelFileChoice()
+    onPixelsPerMmChanged:cancelFileChoice()
+    onWorkingModeChanged:if(!workingMode)cancelFileChoice()
+    Component.onDestruction:cancelFileChoice()
     function mouthClick() {
         if (loaded) return eject();
         return !portable.token && command("choose",null);
@@ -294,8 +314,8 @@ Item {
         if (recording && typeof captureOwner?.interruptCapture==="function")
             captureOwner.interruptCapture();
     }
-    onReadyChanged: if (!ready) { interruptOwnedCapture(); stop(); }
-    onMechanismClearChanged: if (!mechanismClear) { interruptOwnedCapture(); stop(); }
+    onReadyChanged: if (!ready) { cancelFileChoice(); interruptOwnedCapture(); stop(); }
+    onMechanismClearChanged: if (!mechanismClear) { cancelFileChoice(); interruptOwnedCapture(); stop(); }
     onTransportIdleChanged: if (!transportIdle) stop()
     onOutputReadyChanged: if (!outputReady) stop()
     onPlaybackDeviceChanged: stop()
@@ -346,6 +366,7 @@ Item {
     }
     Process {
         id: probe
+        objectName:"hifiMiniDiscSelectionWorker"
         property bool haveReply:false
         property bool exited:false
         property int code:-1

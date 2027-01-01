@@ -45,7 +45,7 @@ for expected in (
     'timew.machineV2ReviewItem.classification',
     'machineInvalidateV2Review();',
     'machineV2ReviewBusy',
-    'text: "OBSERVATION IS NOT RESTORE AUTHORIZATION // BRAVE TABS NOT RESTORED"',
+    'text: "OBSERVATION IS NOT RESTORE AUTHORIZATION // DOES NOT MOVE WINDOWS OR TABS"',
 ):
     assert expected in qml, expected
 

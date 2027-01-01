@@ -315,13 +315,13 @@ Item {
                              && labelField.text.trim().length > 0
                 onSaveRequested: accountEditor.saveAccountName()
             }
-            ActionButton {
+            CancelButton { keyboardActivationSignal:"clicked";
                 width: parent.width
                 height: 30
                 label: "CANCEL ACCOUNT EDIT"
                 labelPixelSize: 9
                 accentColor: Colors.red
-                destructive: true
+                destructive: false
                 interactive: accountEditor.pendingAction === ""
                 // Cancel the whole account editor, not just its text field.
                 // This also exits the selected service and closes its form.

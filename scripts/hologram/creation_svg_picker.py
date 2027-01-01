@@ -16,6 +16,12 @@ def main():
     # local-only GTK picker. No guessed fallback, network, source path output.
     if len(sys.argv)==3 and sys.argv[1]=="--drop":
         path=sys.argv[2]
+    elif len(sys.argv)==3 and sys.argv[1]=="--inspect-uri":
+        try:
+            from creation_picture_picker import choose  # existing media helper import path
+            from credenza_picker_uri import local_path
+            path=local_path(sys.argv[2])
+        except (ValueError,UnicodeError):return 65
     elif len(sys.argv)==1:
         try:
             from creation_picture_picker import choose, prefer_native_wayland

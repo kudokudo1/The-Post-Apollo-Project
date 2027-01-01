@@ -75,6 +75,7 @@ function defaults(){
         make("inverse-region","Inverse selection",73,Control|Shift,"view","inverseRegion",true),
         make("draw-region-border","Draw Selection Border",66,Control,"view","drawRegionBorder",true),
         make("delete-outside","Delete outside selection",Delete,Shift,"view","deleteOutsideSelection",true),
+        make("duplicate-layer","Duplicate layer / folder",74,Control,"command","duplicateRow",true),
         make("raster-layer","New raster layer",78,Control|Shift,"command","addRasterLayer",true),
         make("folder-layer","New folder and group selected layers / folders",71,Control,"command","createFolderForSelectedLayer",true),
         make("clip-layer","Clip to layer below",71,Control|Alt,"command","toggleLayerClip",true),
@@ -89,7 +90,7 @@ function defaults(){
         locked("zoom-wheel","Pointer zoom",0,Control,"Ctrl+wheel"),
         locked("straight-brush-gesture","Straight brush stroke",0,Shift,"Shift+drag"),
         locked("brush-size-gesture","Drag brush size",0,Control|Alt,"Ctrl+Alt+drag"),
-        locked("layer-delete-context","Delete focused layer or folder",Delete,0,"Delete (Layer list)"),
+        locked("layer-delete-context","Clear selected pixels / active layer ink",Delete,0,"Delete (Canvas / Layer list)"),
         locked("middle-undo-gesture","Undo on canvas (drag to pan)",0,0,"Middle click")
     ]
 }

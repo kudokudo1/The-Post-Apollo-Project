@@ -67,11 +67,11 @@ with tempfile.TemporaryDirectory() as d:
     assert state()["help"] and not editor.property("capturing"),"capture cancellation must not dismiss Help"
     editor.beginCapture("open-hotkeys")
     assert find("soulHotkeyCaptureFocus").hasActiveFocus()
-    QTest.keyClick(window,Qt.Key_J,Qt.ControlModifier)
+    QTest.keyClick(window,Qt.Key_O,Qt.ControlModifier)
     QTest.qWait(75)
     window.setHelp(False);QTest.qWait(75)
     assert view.hasActiveFocus()
-    QTest.keyClick(window,Qt.Key_J,Qt.ControlModifier)
+    QTest.keyClick(window,Qt.Key_O,Qt.ControlModifier)
     QTest.qWait(75)
     assert state()["help"]
     window.resetHotkeys();window.setHelp(False);QTest.qWait(75)

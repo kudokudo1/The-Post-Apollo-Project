@@ -81,7 +81,7 @@ assert '"machine-stored-geometry-verification"' in ui
 assert '"geometry_verified"' in ui
 assert '"legacy_only"' in ui
 assert 'SAVED // GEOMETRY CHECK AVAILABLE IN STORED' in ui
-assert 'EXACT RESTORE + BRAVE TABS UNFINISHED' in ui
+assert 'VERIFY CHECKS SAVED DATA ONLY // DOES NOT TEST LIVE RESTORE' in ui
 assert "inspect_checkpoint" in bridge
 assert '"verify"' in bridge
 assert '_verified_receipt' in bridge

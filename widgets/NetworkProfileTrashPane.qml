@@ -52,7 +52,7 @@ Item {
                     Row{width:parent.width;height:28;spacing:4
                         ActionButton{objectName:"networkTrashRestore_"+index;width:Math.max(60,parent.width-68);height:28;label:"RESTORE";accentColor:Colors.cyan;acceptedButtons:Qt.LeftButton;available:root.eligible(modelData,"restore");onClicked:root.restore(modelData)}
                         BurnButton{id:flame;receiptVisualLayer:receiptLayer;objectName:"networkTrashBurn_"+index;width:30;height:28;available:root.eligible(modelData,"burn")||root.pendingBurn?.button===flame;interactive:available&&!burnWorking;burnTargetKey:root.keyFor(modelData);Accessible.name:"Permanently forget "+ReadPolicy.safeObservedName(modelData.name,"saved profile");onBurnCommitRequested:(key,token)=>root.commit(flame,modelData,key,token)}
-                        ActionButton{visible:flame.burnArmedState;objectName:"networkTrashBurnCancel_"+index;width:30;height:28;label:"×";accentColor:Colors.red;hoverForegroundColor:Colors.white;keyboardSelectedForegroundColor:Colors.white;washSafePerimeter:true;perimeterGlowEnabled:true;wideGlowEnabled:false;acceptedButtons:Qt.LeftButton;onClicked:flame.cancelBurn()}
+                        CancelButton{visible:flame.burnArmedState;objectName:"networkTrashBurnCancel_"+index;width:30;height:28;label:"CANCEL";keyboardActivationSignal:"clicked";onClicked:flame.cancelBurn()}
                     }
                 }
             }

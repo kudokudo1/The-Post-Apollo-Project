@@ -789,55 +789,12 @@ PanelWindow {
             anchors.horizontalCenter: parent.horizontalCenter
         }
 
-        Rectangle {
+        CancelButton {
             id: cancelshutdownButton
-
             width: parent.width
             height: 30
-
-            color: cancelshutdownMouse.pressed ? Colors.magenta : cancelshutdownMouse.containsMouse ? Colors.yellow : Colors.black
-
-            PowerGlyphGlow {
-                safeSource: cancelshutdownGlyph
-                foregroundColor: cancelshutdownGlyph.color
-                illuminated: cancelshutdownMouse.containsMouse
-            }
-
-            Text {
-                id: cancelshutdownGlyph
-                text: "Cancel"
-
-                color: cancelshutdownMouse.pressed ? Colors.black : cancelshutdownMouse.containsMouse ? Colors.orange : Colors.cyan
-
-                font.pixelSize: 22
-                anchors.centerIn: parent
-
-            }
-
-            MouseArea {
-                id: cancelshutdownMouse
-
-                anchors.fill: parent
-                hoverEnabled: true
-
-                onClicked: {
-                    console.log("Shutdown cancelled!");
-                    confirmShutdown = false;
-                }
-            }
-
-            PowerSurfaceGlow {
-                anchors.fill: cancelshutdownButton
-
-                color: cancelshutdownMouse.pressed ? Colors.magenta : cancelshutdownMouse.containsMouse ? Colors.orange : Colors.cyan
-
-                opacity: cancelshutdownMouse.pressed ? 0.55 : cancelshutdownMouse.containsMouse ? 0.55 : 0
-
-                glowRadius: 12
-                glowSamples: 25
-
-                z: -1
-            }
+            label: "CANCEL"
+            onTriggered: { console.log("Shutdown cancelled!"); confirmShutdown = false; }
         }
 
         Rectangle {
@@ -919,56 +876,12 @@ PanelWindow {
             anchors.horizontalCenter: parent.horizontalCenter
         }
 
-        Rectangle {
+        CancelButton {
             id: cancelrebootButton
-
             width: parent.width
             height: 30
-
-            color: cancelrebootMouse.pressed ? Colors.magenta : cancelrebootMouse.containsMouse ? Colors.yellow : Colors.black
-
-            PowerGlyphGlow {
-                safeSource: cancelrebootGlyph
-                foregroundColor: cancelrebootGlyph.color
-                illuminated: cancelrebootMouse.containsMouse
-            }
-
-            Text {
-                id: cancelrebootGlyph
-                text: "Cancel"
-
-                color: cancelrebootMouse.pressed ? Colors.black : cancelrebootMouse.containsMouse ? Colors.orange : Colors.cyan
-
-                font.pixelSize: 22
-
-                anchors.centerIn: parent
-
-            }
-
-            MouseArea {
-                id: cancelrebootMouse
-
-                anchors.fill: parent
-                hoverEnabled: true
-
-                onClicked: {
-                    console.log("Reboot cancelled!");
-                    confirmReboot = false;
-                }
-            }
-
-            PowerSurfaceGlow {
-                anchors.fill: cancelrebootButton
-
-                color: cancelrebootMouse.pressed ? Colors.magenta : cancelrebootMouse.containsMouse ? Colors.orange : Colors.cyan
-
-                opacity: cancelrebootMouse.pressed ? 0.55 : cancelrebootMouse.containsMouse ? 0.55 : 0
-
-                glowRadius: 12
-                glowSamples: 25
-
-                z: -1
-            }
+            label: "CANCEL"
+            onTriggered: { console.log("Reboot cancelled!"); confirmReboot = false; }
         }
 
         Rectangle {

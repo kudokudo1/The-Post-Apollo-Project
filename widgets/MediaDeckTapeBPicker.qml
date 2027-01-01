@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../components"
 import "../services/media/HifiSetupPolicy.js" as Policy
 
 Item {
@@ -21,10 +22,15 @@ Item {
         outputDone = false;
         exited = false;
         output = "";
-        worker.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),
-                     initialFolder]);
+        const admitted=CredenzaFilePicker.request(picker,{mode:"directory",title:"SELECT LOCAL CASSETTE FOLDER",extensions:[],startDirectory:Policy.cleanFolder(initialFolder)||""},
+            urls=>{if(pending&&!worker.running)worker.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),"--inspect-uri",urls[0]]);},
+            ()=>{pending=false;});
+        if(!admitted){pending=false;failed("FOLDER PICKER UNAVAILABLE");}
+        return admitted;
     }
+    Component.onDestruction:if(CredenzaFilePicker.owns(picker))CredenzaFilePicker.cancel(picker,false)
     function cancel() {
+        if(CredenzaFilePicker.owns(picker))CredenzaFilePicker.cancel(picker,false);
         pending = false;
         worker.running = false;
     }

@@ -254,7 +254,28 @@ Flickable{
         sampleBinding={action:"selection-capture",token:token,receipt:receipt};doc.notice=action==="transform"?"SAMPLING TRANSFORM SOURCE":"COPYING SELECTED ARTWORK";
         if(!sampler.start(token,b,[raw],tile.w,tile.h,false,tile.x,tile.y)){sampleBinding=null;doc.notice="CLIPBOARD SAMPLE REFUSED";return false;}return true;
     }
-    function beginSelectionTransform(mode){if(doc.transformDraft)doc.cancelTransform();if(drawingTools)drawingTools.setPaneMode(2,1);if(doc.linkedLayerCount>1){if(mode==="move")return doc.beginLinkedMove();doc.notice="LINKED LAYERS // WHOLE-LAYER MOVE ONLY; UNLINK TO TRANSFORM REGION";return false;}return requestClipboard("transform",mode);}
+    function requestMultiTransform(mode){
+        if(layerSelectionJob||sampler.busy||sampleBinding){doc.notice="ARTWORK SAMPLE BUSY";return false;}
+        if(regionJob)cancelTiledRegion();
+        const receipt=doc.multiTransformReceipt(mode);if(!receipt)return false;
+        return requestMultiTransformLayer(receipt,[]);
+    }
+    function requestMultiTransformLayer(receipt,sources){
+        if(!doc.multiTransformValid(receipt)){doc.notice="MULTI-LAYER SOURCE CHANGED";return false;}
+        if(sources.length===receipt.ids.length)return doc.beginMultiTransform(receipt,sources);
+        const b=doc.selectedBoard,id=receipt.ids[sources.length],l=doc.layerList(b).find(v=>v.id===id),tile=receipt.bounds,token=++sampleSequence;
+        const raw=Object.assign({},l,{visible:true,opacity:100,blendMode:"normal",folderId:""});
+        sampleBinding={action:"selection-capture",token:token,receipt:receipt,sources:sources};
+        doc.notice="SAMPLING LAYER "+(sources.length+1)+"/"+receipt.ids.length;
+        if(!sampler.start(token,b,[raw],tile.w,tile.h,false,tile.x,tile.y)){sampleBinding=null;doc.notice="MULTI-LAYER SAMPLE REFUSED";return false;}return true;
+    }
+    function acceptMultiTransformSample(binding,rgba,w,h){
+        const r=binding.receipt,sources=binding.sources;
+        const result=doc.multiTransformSample(r,r.ids[sources.length],rgba,w,h);
+        if(!result){doc.notice="MULTI-LAYER SOURCE CHANGED OR INVALID";return false;}
+        return requestMultiTransformLayer(r,sources.concat([result]));
+    }
+    function beginSelectionTransform(mode){if(doc.transformDraft)doc.cancelTransform();if(drawingTools)drawingTools.setPaneMode(2,1);if(doc.rowSelectionIds.length>1&&(doc.activeRegion||mode!=="move"||doc.linkedLayerCount<2))return requestMultiTransform(mode);if(doc.linkedLayerCount>1){if(mode==="move")return doc.beginLinkedMove();doc.notice="LINKED LAYERS // WHOLE-LAYER MOVE ONLY; UNLINK TO TRANSFORM REGION";return false;}return requestClipboard("transform",mode);}
     property bool highlightSelectionOutside:false
     property var layerSelectionJob:null
     function cancelLayerSelection(clearNotice=false){
@@ -315,6 +336,7 @@ Flickable{
     function meshTransformSelection(){if(!doc.activeRegion){doc.notice="SELECT ARTWORK BEFORE MESH TRANSFORM";return false;}return beginSelectionTransform("mesh");}
     function copySelection(){return requestClipboard("copy");}
     function cutSelection(){return requestClipboard("cut");}
+    function clearLayerPixels(){if(regionJob)cancelTiledRegion();if(sampler.busy||sampleBinding||rasterJob||mergeJob||inlineText){doc.notice="ARTWORK SAMPLE OR EDIT BUSY";return false;}const ok=doc.clearLayerPixels();showMergeFeedback();return ok;}
     function deleteOutsideSelection(){if(regionJob)cancelTiledRegion();if(sampler.busy){doc.notice="ARTWORK SAMPLE BUSY";return false;}return doc.deleteOutsideSelection();}
     function pasteSelection(){if(regionJob)cancelTiledRegion();if(sampler.busy){doc.notice="ARTWORK SAMPLE BUSY";return false;}return doc.pasteSelection();}
     function cancelTiledRegion(clearNotice=false){
@@ -537,7 +559,7 @@ Flickable{
             if(receipt?.action==="merge-tile"&&receipt.token===token){view.acceptMergeTile(receipt.tile,rgba,w,h);return;}
             if(receipt?.action==="blend-brush"&&receipt.token===token){view.doc.acceptBlendSample(receipt.receipt,rgba,w,h);return;}
             if(receipt?.action==="select-hit"&&receipt.token===token){view.acceptHit(rgba,w,h);return;}
-            if(receipt?.action==="selection-capture"&&receipt.token===token){view.doc.acceptClipboardCapture(receipt.receipt,rgba,w,h);return;}
+            if(receipt?.action==="selection-capture"&&receipt.token===token){if(receipt.receipt.kind==="multi-transform")view.acceptMultiTransformSample(receipt,rgba,w,h);else view.doc.acceptClipboardCapture(receipt.receipt,rgba,w,h);return;}
             if(!receipt||receipt.token!==token||view.doc.selectedId!==receipt.boardId||view.drawingTools.paneOneActiveButton!==receipt.tool||view.doc.selectedLayer(view.doc.selectedBoard)?.id!==receipt.layerId||(receipt.action!=="eyedropper"&&view.doc.regionSourceMode!==receipt.sourceMode)||(receipt.action==="bucket"&&view.drawingTools.activeStroke.opacity!==receipt.opacity)||JSON.stringify([view.doc.layerList(view.doc.selectedBoard),view.doc.selectedBoard.layerFolders,view.doc.selectedBoard.assetSources])!==receipt.signature||view.doc.boardWidth(view.doc.selectedBoard)!==receipt.width||view.doc.boardHeight(view.doc.selectedBoard)!==receipt.height||JSON.stringify([view.drawingTools.colorDraft.slots,view.drawingTools.colorDraft.activeSlot])!==receipt.inkSignature)return;
             if(w!==receipt.tile.width||h!==receipt.tile.height||rgba.length!==w*h*4){view.doc.notice="ARTWORK SAMPLE RECEIPT MISMATCH";return;}
             if(receipt.action==="wand")view.doc.acceptWand(rgba,w,h,receipt.x,receipt.y);
@@ -546,7 +568,7 @@ Flickable{
         }
         onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){if(view.sampleBinding.rightSerial){view.sampleBinding=null;view.pumpRightEye();return;}const layerSelection=view.sampleBinding.action==="layer-selection-tile",tiled=view.sampleBinding.action==="region-tile",hit=view.sampleBinding.action==="select-hit",merge=view.sampleBinding.action==="merge-tile",raster=view.sampleBinding.action==="raster-tile",print=view.sampleBinding.action==="print-coverage";view.sampleBinding=null;if(layerSelection)view.cancelLayerSelection();if(print)view.doc.cancelPrintStroke();if(tiled)view.cancelTiledRegion();if(hit)view.cancelHit();if(merge)view.cancelMerge(false);if(raster)view.cancelRaster(false);view.doc.notice=reason;if(merge)view.showMergeFeedback();}}
     }
-    GohuText{objectName:"soulArtworkOperationNotice";parent:view;z:7;visible:((view.mergeFeedback!==""&&view.mergeFeedback===view.doc.notice)||(/^PIXEL .+ REQUIRES RASTER OR ARTWORK LAYER$/.test(view.doc.notice)&&view.drawingTools?.paneOneActiveButton)||view.eyedropperActive||view.regionActive||view.textActive||view.selectActive||view.doc.transformDraft||view.blendActive||view.mergeJob||view.rasterJob||view.doc.pendingPrint||!!view.doc.printMark()||view.sampleBinding?.action==="selection-capture")&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
+    GohuText{objectName:"soulArtworkOperationNotice";parent:view;z:7;visible:((view.mergeFeedback!==""&&view.mergeFeedback===view.doc.notice)||(/^PIXEL .+ REQUIRES RASTER OR ARTWORK LAYER$/.test(view.doc.notice)&&view.drawingTools?.paneOneActiveButton)||view.eyedropperActive||view.regionActive||view.textActive||view.selectActive||view.doc.transformDraft||view.doc.rowSelectionIds.length>1&&view.doc.activeRegion||view.blendActive||view.mergeJob||view.rasterJob||view.doc.pendingPrint||!!view.doc.printMark()||view.sampleBinding?.action==="selection-capture")&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
     readonly property bool handActive:drawingTools?.paneOneActiveButton==="3:6"
     readonly property bool blendActive:drawingTools?.paneOneActiveButton==="1:6"
     readonly property bool meshToolActive:drawingTools?.paneOneActiveButton==="1:7"
@@ -912,7 +934,7 @@ Flickable{
     function jumpHistory(boardId,key,receipt){if(rasterJob||doc.pendingRaster||doc.pendingPrint)return false;sampleBinding=null;return doc.jumpHistory(boardId,key,receipt);}
     function undoEdit(){cancelLayerSelection();if(inlineText)return cancelInlineText();if(doc.pendingPrint||doc.pendingPrintStack)return cancelPrintCapture();if(rasterJob||doc.pendingRaster)return cancelRaster();sampleBinding=null;return doc.undoEdit();}
     function redoEdit(){cancelLayerSelection();if(inlineText)return cancelInlineText();if(doc.pendingPrint||doc.pendingPrintStack)return cancelPrintCapture();if(rasterJob||doc.pendingRaster)return cancelRaster();sampleBinding=null;return doc.redoEdit();}
-    function cancelTransformCapture(){if(sampleBinding?.action==="selection-capture"&&sampleBinding.receipt?.action==="transform"){sampleBinding=null;if(sampler.busy)sampler.retire();}return doc.cancelTransform();}
+    function cancelTransformCapture(){if(sampleBinding?.action==="selection-capture"&&(sampleBinding.receipt?.action==="transform"||sampleBinding.receipt?.kind==="multi-transform")){sampleBinding=null;if(sampler.busy)sampler.retire();}return doc.cancelTransform();}
     function regionGestureOperation(modifiers){
         const shift=(modifiers&Qt.ShiftModifier)!==0,alt=(modifiers&Qt.AltModifier)!==0;
         return shift&&alt?"intersect":shift?"add":alt?"subtract":doc.regionOperation;
@@ -933,7 +955,7 @@ Flickable{
         if((rasterJob||doc.pendingRaster)&&event.key===Qt.Key_Escape){view.cancelRaster();event.accepted=true;return;}
         if(mergeJob&&event.key===Qt.Key_Escape){view.cancelMerge();event.accepted=true;return;}
         if((doc.pendingBlend||sampleBinding?.action==="blend-brush")&&event.key===Qt.Key_Escape){view.cancelBlend();doc.notice="";event.accepted=true;return;}
-        if(doc.transformDraft&&event.key===Qt.Key_Escape){view.cancelTransformCapture();event.accepted=true;return;}
+        if((doc.transformDraft||sampleBinding?.receipt?.kind==="multi-transform")&&event.key===Qt.Key_Escape){view.cancelTransformCapture();event.accepted=true;return;}
         if(doc.transformDraft&&event.key===Qt.Key_Return){doc.applyTransform();event.accepted=true;return;}
         if(view.toolShortcutHandler){view.toolShortcutHandler(event);return;}
         const viewEntry=Shortcuts.binding(event.key,event.modifiers,{});

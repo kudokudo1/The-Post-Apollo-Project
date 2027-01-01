@@ -26,11 +26,11 @@ ShellRoot {
       Modules.Clock{id:clockDock;timeWindow:time}
     }
  }
- CpuPlusW{id:cpu;screen:top.screen;systemTelemetry:null;fanControl:null;launcherOutput:top.screen;launcherFace:h.face(cpuDock);dockTopReservation:top.exclusiveZone}
+ CpuPlusW{id:cpu;screen:top.screen;systemTelemetry:null;fanControl:null;launcherOutput:top.screen;launcherFace:h.face(cpuDock);dockTopReservation:top.exclusiveZone;rcaTopReservation:top.exclusiveZone}
  WeatherStationW{id:weather;screen:top.screen;keyboardActive:false;launcherOutput:top.screen;launcherFace:h.face(weatherDock);usbCPatchTopReservation:top.exclusiveZone}
  TimeW{id:time;screen:top.screen;keyboardActive:false;launcherOutput:top.screen;launcherFace:h.face(clockDock);dockClock:clockDock;usbCPatchTopReservation:top.exclusiveZone}
  function face(i){return Qt.rect(top.margins.left+row.x+i.x,top.margins.top+row.y+i.y,i.width,i.height);}
- function actual(w){return Qt.point(w.screen.width-w.width-w.margins.right,w.margins.top);}
+ function actual(w){return Qt.point(w.screen.width-w.width-w.margins.right,w.margins.top+(w===cpu?w.instrumentTopReservation:0));}
  function expected(w,f){const a=w.placementOwner.usableArea,foot=w.placementOwner.footprint;return Math.max(a.x,Math.min(a.x+a.width-foot.width,Math.round(f.x+f.width/2-foot.width/2)));}
  function button(i){if(typeof i.open==="boolean"&&i.foregroundColor!==undefined)return i;for(const c of i.children||[]){const q=button(c);if(q)return q;}return null;}
  function check(ok,label){if(!ok){console.error("TOP_DOCK_FAMILY_FAIL",h.index,h.stage,label);Qt.callLater(()=>Qt.exit(1));}return ok;}

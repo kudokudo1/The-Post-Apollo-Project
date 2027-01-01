@@ -8,6 +8,7 @@ ShellRoot{
  id:h
  property int step:0
  property int ticks:0
+ property bool inTick:false
  property string pageId:""
  TestEvent{id:pointer}
  TestCase{id:keys;when:false}
@@ -22,6 +23,7 @@ ShellRoot{
  function pick(view,b,x,y){const p=view.screenAt(b.x+x,b.y+y);if(!check(p.x>=0&&p.y>=0&&p.x<view.width&&p.y<view.height,"point on actual viewport "+JSON.stringify(p)))return false;return pointer.mouseClick(view,p.x,p.y,Qt.LeftButton,Qt.NoModifier,0);}
  function mark(a,x,y,xx,yy,color){return a.beginStroke(x,y,color,60,100,"pen")&&a.appendStroke(xx,yy)&&a.commitStroke();}
  Timer{interval:250;repeat:true;running:true;onTriggered:{
+    if(h.inTick)return;h.inTick=true;try{
     if(++h.ticks>140){h.check(false,"timeout "+h.step);return;}
     if(h.step===0){if(dock.buttonItem.alternateArtworkReady&&h.click(dock.buttonItem))h.step++;return;}
     const a=window.artboardDraft,d=window.layoutDraft,view=h.get("soulWorkspaceViewport"),sampler=h.get("soulArtworkSampler");
@@ -42,10 +44,14 @@ ShellRoot{
         for(let i=0;i<11;i++)view.rotateView();const b=a.selectedBoard;view.setPan(b.x+2478-view.width/(2*view.zoom),b.y+3506-view.height/(2*view.zoom));h.step=71;return;}
     if(h.step===71){if(!h.check(view.viewRotation===0&&h.pick(view,a.selectedBoard,2478,3506)&&sampler.request?.offsetX===2416&&sampler.request?.offsetY===3444,"actual board-edge point tile clamps to page"))return;h.step=72;return;}
     if(h.step===72){if(view.sampleBinding)return;if(!h.check(d.colorDraft.selectedHex.toLowerCase()==="#00ff00","actual board-edge green"))return;if(!h.check(d.togglePaneButton(1,1)&&d.setStroke("1:1","thickness",37),"prior pencil and settings"))return;view.forceActiveFocus();h.step=73;return;}
-    if(h.step===73){if(!h.check(pointer.keyClick(Qt.Key_I,Qt.NoModifier,0)&&view.eyedropperActive&&d.temporaryEyedropper,"I temporary selection"))return;if(h.pick(view,a.selectedBoard,2478,3506))h.step++;return;}
+    if(h.step===73){view.forceActiveFocus();if(!h.check(pointer.keyClick(Qt.Key_I,Qt.NoModifier,0),"actual I key delivery"))return;h.step=730;return;}
+    if(h.step===730){if(!h.check(view.eyedropperActive&&d.temporaryEyedropper,"I temporary selection"))return;if(h.pick(view,a.selectedBoard,2478,3506))h.step=74;return;}
     if(h.step===74){if(view.sampleBinding)return;if(!h.check(d.paneOneActiveButton==="1:1"&&d.activeStroke.thickness===37&&d.colorDraft.selectedHex.toLowerCase()==="#00ff00","actual sample restores prior pencil"))return;view.forceActiveFocus();h.step++;return;}
-    if(h.step===75){if(!h.check(pointer.keyClick(Qt.Key_I,Qt.NoModifier,0)&&d.temporaryEyedropper&&h.click(h.get("soulPaneOneSection_4_button_8"))&&view.eyedropperActive&&!d.temporaryEyedropper,"click converts temporary to persistent"))return;h.step++;return;}
+    if(h.step===75){view.forceActiveFocus();if(!h.check(pointer.keyClick(Qt.Key_I,Qt.NoModifier,0),"actual second I key delivery"))return;h.step=750;return;}
+    if(h.step===750){if(!h.check(d.temporaryEyedropper&&h.click(h.get("soulPaneOneSection_4_button_8")),"actual persistent Eyedropper pointer on temporary mode"))return;h.step=751;return;}
+    if(h.step===751){if(!h.check(view.eyedropperActive&&!d.temporaryEyedropper,"click converts temporary to persistent"))return;h.step=76;return;}
     if(h.step===76){if(!h.check(h.pick(view,a.selectedBoard,2478,3506),"persistent native sample"))return;h.step++;return;}
     if(h.step===77){if(view.sampleBinding)return;if(!h.check(view.eyedropperActive&&!d.temporaryEyedropper,"persistent pick stays selected"))return;console.warn("SOUL_POINT_PASS");Qt.quit();}
+ }finally{h.inTick=false;}
  }}
 }

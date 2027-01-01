@@ -21,7 +21,7 @@ ShellRoot {
  HyperVoice{id:cherry;screen:Quickshell.screens[0];geometryStore:store;heldCompactPreview:false;allowDevelopmentChat:false}
  function windowFor(w){return w===cherry?cherry.audioPatchWindow:cpu;}
  function placement(w){return w===cherry?cherry:cpu.placementOwner;}
- function origin(w){const win=windowFor(w);return {x:win.anchors.left?win.margins.left:win.screen.width-win.width-win.margins.right,y:win.anchors.top?win.margins.top:win.screen.height-win.height-win.margins.bottom};}
+ function origin(w){const win=windowFor(w);return {x:win.anchors.left?win.margins.left:win.screen.width-win.width-win.margins.right,y:win.anchors.top?win.margins.top+(w===cpu?cpu.instrumentTopReservation:0):win.screen.height-win.height-win.margins.bottom};}
  function find(i,n){if(!i)return null;if(i.objectName===n)return i;for(const c of i.children||[]){const a=find(c,n);if(a)return a;}return null;}
  function findFrame(i,n){if(!i)return null;if(i.managedTitleDragObjectName===n&&typeof i.titleDragSnapshot==="function")return i;for(const c of i.children||[]){const a=findFrame(c,n);if(a)return a;}return null;}
  function check(ok,why){if(!ok){console.error("CPU_CHERRY_TITLE_FAIL",index,phase,why);Qt.callLater(()=>Qt.exit(1));}return ok;}

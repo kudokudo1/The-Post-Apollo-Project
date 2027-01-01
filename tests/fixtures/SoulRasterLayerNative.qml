@@ -7,6 +7,7 @@ ShellRoot{
  property int step:0
  property int ticks:0
  property bool busy:false
+ property bool inTick:false
  TestEvent{id:pointer}
  SoulArtboardDraft{id:document}
  SoulLayoutDraft{id:layout}
@@ -23,7 +24,7 @@ ShellRoot{
  function point(view,b,x,y){const p=view.screenAt(b.x+x,b.y+y);return pointer.mouseClick(view,p.x,p.y,Qt.LeftButton,Qt.NoModifier,0);}
  function capture(i,name,next){busy=true;i.grabToImage(img=>{if(!check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png"),"capture "+name))return;busy=false;step=next;});}
  Timer{interval:250;repeat:true;running:true;onTriggered:{
-    if(h.busy)return;if(++h.ticks>200){h.check(false,"timeout "+h.step+" "+document.notice);return;}
+    if(h.busy||h.inTick)return;h.inTick=true;try{if(++h.ticks>200){h.check(false,"timeout "+h.step+" "+document.notice);return;}
     const a=document,d=layout,archive=archiveOwner,view=h.get("soulWorkspaceViewport"),sampler=h.get("soulArtworkSampler");
     if(!view||!sampler)return;
     if(h.step===0){window.requestActivate();view.forceActiveFocus();if(!window.active)return;h.step++;return;}
@@ -33,8 +34,11 @@ ShellRoot{
         if(!h.check(a.spawnCanvas(480,360,700,600,meta,"True Raster"),"actual tiled raster page"))return;
         d.setExtent("left-outer",100);d.setExtent("left-inner",180);d.setPaneExtent(2,320);view.centerSelected();
         if(!h.check(h.key(view,Qt.Key_N,Qt.ControlModifier|Qt.ShiftModifier)&&a.selectedLayer(a.selectedBoard).storageType==="raster"&&a.layerType(a.selectedLayer(a.selectedBoard))==="Raster"&&a.selectedLayer(a.selectedBoard).content.length===0,"actual Ctrl+Shift+N typed empty Raster layer"))return;
-        if(!h.check(h.key(view,Qt.Key_Z)&&a.layerList(a.selectedBoard).length===1&&h.key(view,Qt.Key_Z,Qt.ControlModifier|Qt.ShiftModifier)&&a.selectedLayer(a.selectedBoard).id==="layer-2"&&a.selectedBoard.nextLayerId===3,"actual reversible Raster creation and monotonic identity"))return;
-        if(!h.check(h.click(h.get("soulPaneOneSection_2_button_1"))&&view.drawingTool==="pen","actual Raster Pen"))return;d.colorDraft.editHsv(0,1,1);d.setStroke("1:0","thickness",12);d.setStroke("1:0","opacity",100);h.step++;return;}
+        h.step=101;return;}
+    if(h.step===101){if(!h.check(h.key(view,Qt.Key_Z),"actual Raster creation Undo pointer-focused key"))return;h.step=102;return;}
+    if(h.step===102){if(!h.check(a.layerList(a.selectedBoard).length===1&&a.selectedBoard.nextLayerId===3&&h.key(view,Qt.Key_Z,Qt.ControlModifier|Qt.ShiftModifier),"actual Undo removes Raster and retains monotonic identity, Redo key"))return;h.step=103;return;}
+    if(h.step===103){if(!h.check(a.layerList(a.selectedBoard).length===2&&a.selectedLayer(a.selectedBoard).id==="layer-2"&&a.selectedBoard.nextLayerId===3,"actual reversible Raster creation and monotonic identity"))return;
+        if(!h.check(h.click(h.get("soulPaneOneSection_2_button_1"))&&view.drawingTool==="pen","actual Raster Pen"))return;d.colorDraft.editHsv(0,1,1);d.setStroke("1:0","thickness",12);d.setStroke("1:0","opacity",100);h.step=2;return;}
     if(h.step===2){const b=a.selectedBoard,p=view.screenAt(b.x+70,b.y+220),q=view.screenAt(b.x+650,b.y+220);pointer.mousePress(view,p.x,p.y,Qt.LeftButton,Qt.NoModifier,0);pointer.mouseMove(view,(p.x+q.x)/2,p.y,50,Qt.LeftButton,Qt.NoModifier);pointer.mouseMove(view,q.x,q.y,50,Qt.LeftButton,Qt.NoModifier);pointer.mouseRelease(view,q.x,q.y,Qt.LeftButton,Qt.NoModifier,0);
         if(!h.check(view.rasterJob&&a.pendingRaster&&a.selectedLayer(a.selectedBoard).content.length===0,"held native renderer preview, no vector mark committed"))return;h.step++;return;}
     if(h.step===3){if(view.rasterJob||view.sampleBinding)return;const l=a.selectedLayer(a.selectedBoard);if(!h.check(l.storageType==="raster"&&l.content.length===2&&l.content.every(m=>m.kind==="raster-patch"),"actual page-scale stroke converted to exact pixel patches"))return;
@@ -59,5 +63,6 @@ ShellRoot{
     if(h.step===22){if(!h.check(view.eyedropperActive,"cold Eyedropper"))return;h.point(view,a.selectedBoard,401,310);h.step++;return;}
     if(h.step===23){if(view.sampleBinding)return;const c=d.colorDraft.selectedHex;if(!h.check(parseInt(c.slice(1,3),16)>parseInt(c.slice(5,7),16),"cold raster gradient red side"))return;h.point(view,a.selectedBoard,350,220);h.step++;return;}
     if(h.step===24){if(view.sampleBinding)return;if(!h.check(d.colorDraft.selectedAlpha===0,"cold raster alpha hole"))return;console.warn("SOUL_RASTER_LAYER_READ_PASS");Qt.quit();}
+ }finally{h.inTick=false;}
  }}
 }

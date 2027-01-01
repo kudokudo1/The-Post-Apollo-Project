@@ -56,7 +56,7 @@ ShellRoot{
             h.snap(h.phase==="visual"?"settings-borders-rhi":"settings-borders",h.get("soulLayoutEditor"),31);return;
         }
         if(h.step===31){if(h.phase==="visual"){console.info("SOUL_WORKSPACE_SKY_RHI_PASS");Qt.quit();return;}if(h.click("soulWorkspaceBackground_random"))h.next(4);return;}
-        if(h.step===4){if(!h.check(d.workspaceBackground.mode==="random"&&!sky&&!reader&&h.boardBytes()===h.initialBoard,"setting only workspace; no hidden sampling"))return;if(h.click("soulLayoutDone"))h.next(5);return;}
+        if(h.step===4){if(!h.check(d.workspaceBackground.mode==="random"&&sky?.visible&&!reader&&h.boardBytes()===h.initialBoard,"inset Settings leaves real procedural workspace visible; no astronomical reader or document edit"))return;if(h.click("soulLayoutDone"))h.next(5);return;}
         if(h.step===5){if(!sky||!paint)return;if(!h.check(!reader&&h.boardBytes()===h.initialBoard,"random painted independent of original canvas"))return;if(h.ticks<3)return;
             console.info("SOUL_WORKSPACE_SKY_APERTURE",JSON.stringify({x:paint.holeX,y:paint.holeY,w:paint.holeW,h:paint.holeH}));h.snap("random-aperture",paint,6);return;}
         if(h.step===6){h.snap("workspace-random",v,7);return;}
@@ -74,7 +74,7 @@ ShellRoot{
         if(h.step===15){h.load(Places.withExplore(PlaceRegistry.document,"Synthetic explore",-22.75,111.25,"MANUAL",Date.now()).document);h.next(16);return;}
         if(h.step===16){if(!h.check(JSON.stringify(d.workspaceBackground)===h.fixedSpec&&reader.receiptKey===h.fixedReceipt&&h.boardBytes()===h.initialBoard,"fixed stays pinned after accepted location changes"))return;if(h.click("soulRailTool_settings"))h.next(17);return;}
         if(h.step===17){if(h.click("soulWorkspaceBackground_live"))h.next(18);return;}
-        if(h.step===18){if(!h.check(JSON.stringify(d.workspaceBackground)==='{"mode":"live","observer":"cpu"}'&&!sky&&!reader,"live reference only; hidden reader retired"))return;if(h.click("soulLayoutDone"))h.next(19);return;}
+        if(h.step===18){if(!h.check(JSON.stringify(d.workspaceBackground)==='{"mode":"live","observer":"cpu"}'&&sky?.visible&&reader?.sampling&&h.boardBytes()===h.initialBoard,"live source-only reference; sampling only on still-visible workspace and no document edit"))return;if(h.click("soulLayoutDone"))h.next(19);return;}
         if(h.step===19){if(!reader||reader.pending||!reader.receiptKey||reader.receiptKey!==reader.key||!reader.stars.length)return;
             if(!h.check(reader.resolvedGuide.lat===-22.75&&reader.liveTimerRunning,"actual live accepted observer"))return;h.liveReceipt=reader.receiptKey;h.snap("workspace-live",v,20);return;}
         if(h.step===20){h.load(Places.initialDocument());h.next(21);return;}

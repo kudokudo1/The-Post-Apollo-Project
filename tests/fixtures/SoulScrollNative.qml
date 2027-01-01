@@ -42,7 +42,8 @@ ShellRoot{
  }
  function drag(bar,dx,dy){const handle=bar.handleItem,px=handle.x+handle.width/2,py=handle.y+handle.height/2;
    pointer.mousePress(bar,px,py,Qt.LeftButton,Qt.NoModifier,0);
-   pointer.mouseMove(bar,px+dx,py+dy,0,Qt.LeftButton,Qt.NoModifier);
+   pointer.mouseMove(bar,px+dx*.4,py+dy*.4,30,Qt.LeftButton,Qt.NoModifier);
+   pointer.mouseMove(bar,px+dx,py+dy,60,Qt.LeftButton,Qt.NoModifier);
    pointer.mouseRelease(bar,px+dx,py+dy,Qt.LeftButton,Qt.NoModifier,0);}
  Timer{
   interval:250;repeat:true;running:true
@@ -69,7 +70,8 @@ ShellRoot{
    }
    if(h.step===3){if(h.require(h.click(v,v.width/2,v.height-1)&&h.click(b,b.width-1,b.height/2),"actual end track pointers"))h.step++;return;}
    if(h.step===4){if(!h.require(Math.abs(view.contentY-v.contentEnd)<1&&Math.abs(view.contentX-b.contentEnd)<1,"both endpoints"))return;h.click(v,v.width/2,1);h.click(b,1,b.height/2);h.step++;return;}
-   if(h.step===5){if(!h.require(view.contentX===0&&view.contentY===0,"both start endpoints"))return;h.drag(v,0,20);h.drag(b,20,0);h.step++;return;}
+   if(h.step===5){if(!h.require(view.contentX===0&&view.contentY===0,"both start endpoints"))return;h.drag(v,0,20);h.step=51;return;}
+   if(h.step===51){if(!h.require(view.contentY>0&&Math.abs(v.handleItem.y-20)<2,"actual native vertical drag"))return;h.drag(b,20,0);h.step=6;return;}
    if(h.step===6){if(!h.require(view.contentX>0&&view.contentY>0&&Math.abs(v.handleItem.y-20)<2&&Math.abs(b.handleItem.x-20)<2,"actual two independent drags"))return;
       h.priorX=view.contentX;h.priorY=view.contentY;pointer.mouseMove(v,v.width/2,v.height/2,0,Qt.NoButton,Qt.NoModifier);pointer.mouseWheel(v,v.width/2,v.height/2,Qt.NoButton,Qt.NoModifier,0,-120,80);pointer.mouseMove(b,b.width/2,b.height/2,0,Qt.NoButton,Qt.NoModifier);pointer.mouseWheel(b,b.width/2,b.height/2,Qt.NoButton,Qt.NoModifier,-120,0,80);h.step++;return;}
    if(h.step===7){if(!h.require(view.contentX>h.priorX&&view.contentY>h.priorY,"actual wheel on both axes "+view.contentX+","+view.contentY+" before "+h.priorX+","+h.priorY))return;

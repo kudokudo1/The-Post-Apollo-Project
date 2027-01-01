@@ -1031,7 +1031,7 @@ PanelWindow {
     readonly property int fullscreenHeightBudget:
         Math.max(1, visualBottomY + chassisBottomInset + 3)
     readonly property int normalWidthBudget: Math.max(1, (screen ? screen.width : 2560) - 220)
-    readonly property int heightBudget: Math.max(1, (screen ? screen.height : 1440) - respectedDockTop - 12)
+    readonly property int heightBudget: Math.max(1, (screen ? screen.height : 1440) - respectedDockTop - 12 - minimumChassisTop)
     readonly property int fullWidthBudget: Math.max(1,
         (screen ? screen.width : 2560) - 2 - rcaFullscreenGutter)
     implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width
@@ -1042,6 +1042,9 @@ PanelWindow {
     // bottom, not the center. Reserve enough transparent surface for its
     // 85px visible design extent (plus three pixels above the old surface).
     readonly property int instrumentTopReservation: Math.max(0, Math.ceil(cpuPlusFluoroscope.paintedBottom-32-12-12+3))
+    // Placement owns the chassis, not the transparent instrument headroom.
+    readonly property int minimumChassisTop: Math.max(0, Math.ceil(instrumentTopReservation-rcaTopReservation))
+    readonly property int defaultChassisTop: Math.max(-3, Math.ceil(instrumentTopReservation-rcaTopReservation))
     implicitHeight: Math.min(Math.max(1,screen?.height??1440),chassisSurfaceHeight+instrumentTopReservation)
     readonly property var managedSizeIds: ["compact", "standard", "large", "fullscreen"]
     readonly property var sizeTicks: [0, 33, 67, 100]
@@ -1124,9 +1127,9 @@ PanelWindow {
         widgetId:"cpu";geometryStore:cpuPlusWindow.geometryStore;outputScreen:cpuPlusWindow.screen;open:cpuPlusWindow.menuOpen
         movable:cpuPlusWindow.sizeTick!==100
         footprint:({width:cpuPlusWindow.implicitWidth,height:cpuPlusWindow.chassisSurfaceHeight})
-        usableArea:cpuPlusWindow.screen?({x:0,y:0,width:cpuPlusWindow.screen.width-cpuPlusWindow.rcaFullscreenGutter,height:Math.max(1,cpuPlusWindow.screen.height-(cpuPlusWindow.sizeTick===100?0:cpuPlusWindow.respectedDockTop))}):null
+        usableArea:cpuPlusWindow.screen?({x:0,y:cpuPlusWindow.minimumChassisTop,width:cpuPlusWindow.screen.width-cpuPlusWindow.rcaFullscreenGutter,height:Math.max(1,cpuPlusWindow.screen.height-(cpuPlusWindow.sizeTick===100?0:cpuPlusWindow.respectedDockTop)-cpuPlusWindow.minimumChassisTop)}):null
         useDockAnchor:cpuPlusWindow.sizeTick!==100;launcherOutput:cpuPlusWindow.launcherOutput;launcherFace:cpuPlusWindow.launcherFace
-        defaultOrigin:Qt.point((cpuPlusWindow.screen?.width??2560)-cpuPlusWindow.chassisRightMargin-cpuPlusWindow.implicitWidth,-3)
+        defaultOrigin:Qt.point((cpuPlusWindow.screen?.width??2560)-cpuPlusWindow.chassisRightMargin-cpuPlusWindow.implicitWidth,cpuPlusWindow.defaultChassisTop)
         storedLevel:cpuPlusWindow.sizeTick===0?"compact":cpuPlusWindow.sizeTick===33?"expanded":cpuPlusWindow.sizeTick===67?"large":""
         restoreLevel:level=>{cpuPlusWindow.sizeTick=level==="compact"?0:level==="expanded"?33:67;return true;}
     }

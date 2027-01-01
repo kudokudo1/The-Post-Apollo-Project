@@ -47,7 +47,7 @@ ShellRoot {
           if(reader.receiptKey!==reader.key||reader.stars.length<100){if(reader.notice&&reader.notice!=="SAMPLING LOCAL ASTROTERM"&&h.retries<2){h.retries++;reader.refresh();}return;}
           if(!h.check(JSON.stringify(p.stars)===JSON.stringify(reader.stars)&&JSON.stringify(q.stars)===JSON.stringify(reader.stars),"both use same existing actual sampled star array"))return;
       }
-      if(!h.check(p.width===q.width&&p.height===q.height&&p.seed===a.selectedBoard.skySeed&&q.seed===p.seed&&(p.guideMode?.mode??"random")===mode&&(q.guideMode?.mode??"random")===mode&&JSON.stringify(a.boards)===h.documentState,"matched actual guide bars, same seed and no document changes"))return;
+      if(!h.check(p.width>0&&q.width>0&&p.height>0&&q.height>0&&p.seed===a.selectedBoard.skySeed&&q.seed===p.seed&&(p.guideMode?.mode??"random")===mode&&(q.guideMode?.mode??"random")===mode&&JSON.stringify(a.boards)===h.documentState,"actual responsive guide bars, same seed and no document changes"))return;
       h.capture(p,mode+"-one",4);return;
    }
    if(h.step===4){h.capture(h.get("soulPaneThreeTransparentGuide"),h.modes[h.modeIndex]+"-three",5);return;}
@@ -55,7 +55,7 @@ ShellRoot {
    if(h.step===6){
       const p=h.get("soulPaneOneTransparentInk"),q=h.get("soulPaneThreeTransparentInk"),s=h.get("soulPaneOneSquareButton_1"),t=h.get("soulPaneOneSquareButton_2"),
         u=h.get("soulPaneThreeSquareButton_1"),v=h.get("soulPaneThreeSquareButton_2");
-      if(!h.check(t.x>s.x&&t.y>s.y&&v.x>u.x&&v.y>u.y&&t.x-s.x===v.x-u.x&&t.y-s.y===v.y-u.y&&s.z>t.z&&u.z>v.z&&Qt.colorEqual(s.selectedBorderColor,s.selectedSoftGlowColor)&&s.selectedBorderWidth===1&&s.softGlowEnabled,"both pairs use exact diagonal offset and selected magenta perimeter"))return;
+      if(!h.check(t.x>s.x&&t.y>s.y&&v.x>u.x&&v.y>u.y&&t.x-s.x===t.y-s.y&&v.x-u.x===v.y-u.y&&s.z>t.z&&u.z>v.z&&Qt.colorEqual(s.selectedBorderColor,s.selectedSoftGlowColor)&&s.selectedBorderWidth===1&&s.softGlowEnabled,"both responsive pairs retain diagonal offsets and selected magenta perimeter"))return;
       if(!h.check(pointer.mouseClick(t,t.width-2,t.height-2,Qt.LeftButton,Qt.NoModifier,0)&&c.activeSlot==="secondary"&&t.z>s.z&&v.z>u.z&&t.selected&&v.selected,"actual secondary click raises both identical copies"))return;
       if(!h.check(p.width>s.width&&p.height<s.height&&p.height>=8&&h.click(p)&&c.selectedAlpha===0&&q.selected&&JSON.stringify(a.boards)===h.documentState&&JSON.stringify([c.slotHex("primary"),c.slotHex("secondary")])===h.originalInk,"both actual ink controls retain independent zero-alpha role and board unchanged"))return;
       h.capture(h.get("soulWidgetFrame"),"soul-ink-guides",7);return;

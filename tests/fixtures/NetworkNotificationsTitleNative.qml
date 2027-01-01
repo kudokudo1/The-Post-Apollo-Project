@@ -72,8 +72,8 @@ ShellRoot {
       const right=w.margins.right;
       if(!h.check(w.margins.top===w.panelTopMargin&&w.margins.bottom===w.panelBottomMargin&&w.requestWidthTick(0)&&w.margins.right===right&&w.requestWidthTick(33)&&w.margins.right===right,"full-height alignment and existing width owner anchor"))return;h.phase=24;return;}
     if(h.phase===21){
-      const status=h.find(frame,"networkModeStatus");
-      if(!h.check(status&&status.automaticSelectionAdmitted&&frame.documentSelectionOwner?.automaticScope,"ordinary status uses existing document reader"))return;
+      const status=h.find(frame,"networkModeStatus")?.face;
+      if(!h.check(status&&status.automaticSelectionAdmitted&&frame.documentSelectionOwner?.automaticScope,"actual status glyph uses existing document reader"))return;
       const x1=0,x2=Math.min(status.width-1,status.contentWidth+1),y=status.height/2;
       pointer.mousePress(status,x1,y,Qt.LeftButton,Qt.NoModifier,30);
       pointer.mouseMove(status,x2,y,30,Qt.LeftButton,Qt.NoModifier);

@@ -60,6 +60,8 @@ Item {
     property real seatExposureLimit: 0
     readonly property real seatedExposure: outwardUp && packet
         && acceptsWidth(feedWidth(packet)) ? Cartridge.exposedDepth(feedHeight(packet),seatExposureLimit) : 0
+    readonly property bool canStoreCassette: outwardUp && !inserting && !stagedPacket
+        && packet?.kind==="tape" && seatedExposure>0
     readonly property real exposedMediaWidth: seatedExposure > 0 ? feedWidth(packet) : 0
     function exposedBand(index, count) {
         const b=Cartridge.exposedBand(exposedMediaWidth,feedHeight(packet),seatedExposure,packet?.kind==="cd",index,count);
@@ -97,7 +99,7 @@ Item {
         bedHeight: bay.bedHeight
         preview: bay.preview
         actionReceipt: !bay.inserting ? bay.actionablePacket : null
-        insertEnabled: !!bay.stagedPacket && !bay.outwardUp
+        insertEnabled: (!!bay.stagedPacket && !bay.outwardUp) || bay.canStoreCassette
         ejectEnabled: !!actionReceipt
         cycleEnabled: bay.cycleAvailable && !bay.stagedPacket
         hitLeft: bay.seatedExposure > 0 ? (bay.width-bay.exposedMediaWidth)/2
@@ -109,7 +111,9 @@ Item {
             : height+(bay.stagedPacket ? bay.stagedHeight : 0)
         actionHitMask: bay.seatedExposure > 0 ? exposedMediaHit : null
         actionLabel: !actionReceipt ? "" : actionReceipt.label
-            + (bay.outwardUp ? " / eject from Credenza top slot" : insertEnabled
+            + (bay.outwardUp ? (bay.canStoreCassette
+                ? " / middle click to return to filesystem; right click to eject"
+                : " / right click slot to eject") : insertEnabled
                 ? " / middle click to load; right click to eject"
                 : cycleEnabled ? " / left click for next; right click to eject"
                     : " / right click to eject")

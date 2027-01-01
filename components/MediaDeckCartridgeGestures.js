@@ -1,7 +1,7 @@
 // Exact press/release semantics for the one physical cartridge connector.
 // Each host alone decides which actual receipt is staged/recorded/retained.
 function operation(button,buttons,allow) {
-    if (button===buttons.feed && allow.feed) return "feed";
+    if ((button===buttons.feed || button===buttons.feedAlternate) && allow.feed) return "feed";
     if (button===buttons.eject && allow.eject) return "eject";
     if (button===buttons.cycle && allow.cycle) return "cycle";
     return "";

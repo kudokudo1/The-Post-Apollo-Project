@@ -72,8 +72,7 @@ try{
  assert.equal(slot.stage,undefined);
  fs.renameSync(dir,join(tmp,"old"));fs.mkdirSync(dir);
  c.px7MouthActionReceipt=shelf;
- assert.equal(c.finishPx7MouthAction(shelf,Qt.MiddleButton),false);
- assert.ok(c.finishPx7MouthAction(shelf,Qt.LeftButton));
+ assert.ok(c.finishPx7MouthAction(shelf,Qt.MiddleButton));
  c.completePx7MagazineAdmission(backendReply());
  assert.equal(loose.token,shelf);
  assert.equal(c.px7MagazineStage.object,shelf);
@@ -95,7 +94,7 @@ try{
  assert.equal(commands.at(-1)[3],"tape");
  c.completePx7MagazineAdmission(backendReply());
  c.px7MouthActionReceipt=legacy;
- assert.ok(c.finishPx7MouthAction(legacy,Qt.LeftButton));
+ assert.ok(c.finishPx7MouthAction(legacy,Qt.MiddleButton));
  assert.equal(commands.at(-1)[3],"tape-exact");
  c.completePx7MagazineAdmission(backendReply());
  assert.equal(slot.physicalTape,legacy);assert.equal(c.px7Magazine[0],shelf);

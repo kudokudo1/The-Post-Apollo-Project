@@ -23,6 +23,7 @@ TestCase {
     SignalSpy { id: cycles; target:mouth; signalName:"cycleRequested" }
     function init() {
         mouth.packet=null; mouth.stagedPacket=null; mouth.cycleAvailable=false; mouth.inserting=false;
+        mouth.outwardUp=false; mouth.seatExposureLimit=0;
         inserts.clear(); ejects.clear(); cycles.clear();
     }
     function test_staged_gesture_targets_exact_receipt() {
@@ -54,6 +55,45 @@ TestCase {
         compare(ejects.count,0);
         mouseClick(test,200,204,Qt.RightButton);
         compare(ejects.signalArguments[0][0],second);
+    }
+    function test_admitted_cassette_requests_exact_return() {
+        mouth.outwardUp=true;
+        mouth.seatExposureLimit=64;
+        mouth.packet=first;
+        verify(mouth.seatedExposure>0);
+        const x=mouth.x+mouth.width/2;
+        const y=mouth.y+mouth.openingTop-Math.floor(mouth.seatedExposure/2);
+        mouseClick(test,x,y,Qt.LeftButton);
+        compare(inserts.count,0);
+        mousePress(test,x,y,Qt.MiddleButton);
+        mouseMove(test,x+18,y,20);
+        mouseRelease(test,x+18,y,Qt.MiddleButton);
+        compare(inserts.count,0);
+        mousePress(test,x,y,Qt.MiddleButton);
+        mouth.packet=second;
+        mouseRelease(test,x,y,Qt.MiddleButton);
+        compare(inserts.count,0);
+        mouseClick(test,x,y,Qt.MiddleButton);
+        compare(inserts.count,1);
+        compare(inserts.signalArguments[0][0],second);
+        compare(mouth.packet,second);
+        compare(ejects.count,0);
+        mouth.inserting=true;
+        mouseClick(test,x,y,Qt.MiddleButton);
+        mouseClick(test,x,y,Qt.RightButton);
+        compare(inserts.count,1);
+        compare(ejects.count,0);
+        // Only the owner retires the packet after its actual receipt.
+        mouth.packet=null;
+        mouth.inserting=false;
+        compare(mouth.seatedExposure,0);
+        mouth.packet=first;
+        verify(mouth.seatedExposure>0);
+        mouseClick(test,x,y,Qt.MiddleButton);
+        compare(inserts.count,2);
+        compare(inserts.signalArguments[1][0],first);
+        mouth.outwardUp=false;
+        mouth.seatExposureLimit=0;
     }
     function test_shelf_keeps_right_click() {
         mouth.outwardUp=true;

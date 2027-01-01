@@ -10,6 +10,9 @@ on:
       - 'components/MediaFormat*'
       - 'components/qmldir'
       - 'widgets/MediaDeckOptical*'
+      - 'widgets/CredenzaW.qml'
+      - 'components/MediaDeckCartridge*'
+      - 'tests/media/test_credenza_cassette_return.cjs'
       - 'widgets/MediaDeckW.qml'
       - 'services/media/HeadlessMediaController.qml'
       - 'scripts/media/media_controller*.py'
@@ -26,6 +29,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: node --test tests/components/test_media_format_artwork.cjs
       - run: python3 tests/media/test_headless_controller.py
+      - run: node tests/media/test_credenza_cassette_return.cjs
   native:
     runs-on: ubuntu-latest
     container: { image: 'fedora:44' }

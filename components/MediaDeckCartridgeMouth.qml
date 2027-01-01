@@ -24,6 +24,7 @@ Item {
     property var actionReceipt: null
     property bool insertEnabled: false
     property int insertButton: Qt.MiddleButton
+    property int alternateInsertButton: Qt.NoButton
     property bool ejectEnabled: false
     property bool cycleEnabled: false
     property string actionLabel: ""
@@ -164,10 +165,10 @@ Item {
     component SlotActionArea: MouseArea {
         property bool ejectOnly: false
         enabled: !!mouth.actionReceipt && (allowed.feed || allowed.eject || allowed.cycle)
-        acceptedButtons: (allowed.feed ? mouth.insertButton : Qt.NoButton)
+        acceptedButtons: (allowed.feed ? (mouth.insertButton | mouth.alternateInsertButton) : Qt.NoButton)
             | (allowed.eject ? Qt.RightButton : Qt.NoButton)
             | (allowed.cycle ? Qt.LeftButton : Qt.NoButton)
-        readonly property var buttons: ({feed:mouth.insertButton,eject:Qt.RightButton,cycle:Qt.LeftButton})
+        readonly property var buttons: ({feed:mouth.insertButton,feedAlternate:mouth.alternateInsertButton,eject:Qt.RightButton,cycle:Qt.LeftButton})
         readonly property var allowed: ({feed:!ejectOnly && mouth.insertEnabled,
             eject:mouth.ejectEnabled,cycle:!ejectOnly && mouth.cycleEnabled})
         property var heldAction: null

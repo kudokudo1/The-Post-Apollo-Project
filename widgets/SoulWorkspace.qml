@@ -23,6 +23,7 @@ Item {
     property bool penOpen:false
     property bool chromeMenuOpen:false
     property bool viewOpen:false
+    readonly property alias colorProof:canvasViewport.colorProof
     property bool selectionOpen:false
     property bool perspectiveOpen:false
     property bool layerOpen:false

@@ -27,6 +27,12 @@ Flickable{
     required property var doc
     property var drawingTools:null
     property var printArchive:null
+    readonly property alias colorProof:colorProof
+    SoulColorProofSession {
+        id:colorProof
+        boardId:view.doc.selectedId??""
+        supported:view.GraphicsInfo.api!==GraphicsInfo.Software&&!!view.doc.selectedBoard&&!view.doc.printMark(view.doc.selectedBoard)
+    }
     // Private native brush coverage is captured from the exact stabilized mark.
     signal printStrokeCoverage(var receipt,string coverage)
     signal rgbaRasterPixels(var receipt,string rgba,string mask)
@@ -1109,7 +1115,6 @@ Flickable{
                     anchors.fill:parent;clip:true;active:boardHost.intersects||view.draggingBoard===boardHost.modelData
                     sourceComponent:Item{
                         id:face
-                        Rectangle{objectName:"soulArtboardPaper";anchors.fill:parent;visible:!!boardHost.board?.metadata?.paperColor;color:boardHost.board?.metadata?.paperColor??"transparent"}
                         Canvas{
                             id:checker
                             visible:!boardHost.board?.metadata?.paperColor
@@ -1140,11 +1145,21 @@ Flickable{
                             onPaint:Guide.paint(getContext("2d"),width,height,view.paintZoom,seed,astroGuide,astroStars,offsetX,offsetY,boardHost.docRight-boardHost.docLeft,boardHost.docBottom-boardHost.docTop,14,guideCoverage,false,astroBodies,astroIss)
 
                         }
-                        SoulArtboardLayerContent{
-                            objectName:"soulSceneArtworkComposite_"+boardHost.modelData
-                            visible:!boardHost.selected||!view.sceneEditActive||view.sceneArtworkVisible
-                            anchors.fill:parent;board:view.doc.transformBoard(boardHost.board);layers:view.doc.transformLayers(boardHost.board);pendingStroke:view.doc.pendingStroke;queuedStrokes:view.doc.tabletStrokePreviews;pendingGradient:view.doc.pendingGradient;fileObjectPreview:boardHost.fileObjectPreview
-                            zoom:view.paintZoom;offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop
+                        Item{
+                            objectName:"soulSceneColorProofSurface_"+boardHost.modelData
+                            anchors.fill:parent
+                            // Paper and actual artwork composite, never the
+                            // transparency checker, overlays, sampler or export.
+                            layer.enabled:boardHost.selected&&view.colorProof.active&&visible
+                            layer.smooth:false
+                            layer.effect:SoulColorProofEffect{lut:view.colorProof.proofTexture}
+                            Rectangle{objectName:"soulArtboardPaper";anchors.fill:parent;visible:!!boardHost.board?.metadata?.paperColor;color:boardHost.board?.metadata?.paperColor??"transparent"}
+                            SoulArtboardLayerContent{
+                                objectName:"soulSceneArtworkComposite_"+boardHost.modelData
+                                visible:!boardHost.selected||!view.sceneEditActive||view.sceneArtworkVisible
+                                anchors.fill:parent;board:view.doc.transformBoard(boardHost.board);layers:view.doc.transformLayers(boardHost.board);pendingStroke:view.doc.pendingStroke;queuedStrokes:view.doc.tabletStrokePreviews;pendingGradient:view.doc.pendingGradient;fileObjectPreview:boardHost.fileObjectPreview
+                                zoom:view.paintZoom;offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop
+                            }
                         }
                         Loader{
                             anchors.fill:parent;z:3;active:boardHost.selected&&!!view.doc.activeMaskOverlay

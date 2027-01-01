@@ -1578,7 +1578,7 @@ PanelWindow {
                                 width: Math.min(parent.width-4,parent.height)
                                 height: width
                                 active: modelData.name === "SETTINGS"
-                                sourceComponent: SettingsControlArtwork {}
+                                sourceComponent: SettingsControlArtwork { activeInk: modeButton.selected; hoverInk: modeButton.hovered }
                             }
                             GohuText {
                                 id: textModeIcon

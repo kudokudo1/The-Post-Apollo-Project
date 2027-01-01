@@ -18,6 +18,8 @@ ActionButton {
     labelCenterOffsetX: captioned ? (boardSize+boardGap)/2 : 0
     contentGlowEnabled: showLabel && label.length
     SettingsControlArtwork {
+        activeInk: button.selected
+        hoverInk: button.hovered
         width: button.boardSize; height: width
         anchors.verticalCenter: parent.verticalCenter
         x: (parent.width-button.combinedExtent)/2

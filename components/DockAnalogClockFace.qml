@@ -6,14 +6,21 @@ Item {
     id: face
     required property var angles
     property bool open: false
+    // A heavier optical master uses the identical co-registered artwork
+    // and native colors. The original dock edition remains unchanged.
+    property bool weighted: false
+    property bool hovered: false
+    function layerSource(part) {
+        return Qt.resolvedUrl("../assets/time/clock-s14-"+part
+            +(weighted?"-weighted":"")+(open?"-open":weighted&&hovered?"-hover":"")+".svg")
+    }
     // Five co-registered layers use the original 100x100
     // viewBox. Only the three hands rotate; the star stays
     // above them. The existing single glow samples the group.
     Image {
         id: clockFace
         anchors.fill: parent
-        source: face.open ? "../assets/time/clock-s14-face-open.svg"
-                                 : "../assets/time/clock-s14-face.svg"
+        source: face.layerSource("face")
         sourceSize.width: 184
         sourceSize.height: 184
         fillMode: Image.PreserveAspectFit
@@ -22,8 +29,7 @@ Item {
     Image {
         id: clockHourHand
         anchors.fill: parent
-        source: face.open ? "../assets/time/clock-s14-hour-open.svg"
-                                 : "../assets/time/clock-s14-hour.svg"
+        source: face.layerSource("hour")
         sourceSize.width: 184
         sourceSize.height: 184
         fillMode: Image.PreserveAspectFit
@@ -38,8 +44,7 @@ Item {
     Image {
         id: clockMinuteHand
         anchors.fill: parent
-        source: face.open ? "../assets/time/clock-s14-minute-open.svg"
-                                 : "../assets/time/clock-s14-minute.svg"
+        source: face.layerSource("minute")
         sourceSize.width: 184
         sourceSize.height: 184
         fillMode: Image.PreserveAspectFit
@@ -54,8 +59,7 @@ Item {
     Image {
         id: clockSecondHand
         anchors.fill: parent
-        source: face.open ? "../assets/time/clock-s14-second-open.svg"
-                                 : "../assets/time/clock-s14-second.svg"
+        source: face.layerSource("second")
         sourceSize.width: 184
         sourceSize.height: 184
         fillMode: Image.PreserveAspectFit
@@ -70,8 +74,7 @@ Item {
     Image {
         id: clockHub
         anchors.fill: parent
-        source: face.open ? "../assets/time/clock-s14-hub-open.svg"
-                                 : "../assets/time/clock-s14-hub.svg"
+        source: face.layerSource("hub")
         sourceSize.width: 184
         sourceSize.height: 184
         fillMode: Image.PreserveAspectFit

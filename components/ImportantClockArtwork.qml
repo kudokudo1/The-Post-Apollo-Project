@@ -6,11 +6,15 @@ Item {
     id: control
     objectName: "importantClockArtwork"
     required property var angles
+    property bool activeInk: false
+    property bool hoverInk: false
     DockAnalogClockFace {
         id: icon
         anchors.fill: parent
         angles: control.angles
-        open: true
+        open: control.activeInk
+        weighted: true
+        hovered: control.hoverInk && !control.activeInk
     }
     ArtworkHashGlow {
         objectName: "importantClockHash"

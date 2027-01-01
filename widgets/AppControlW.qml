@@ -21802,7 +21802,7 @@ AppControlPanel {
                                 visible: active
                                 width: 18; height: 18
                                 anchors.verticalCenter: parent.verticalCenter
-                                sourceComponent: SettingsControlArtwork {}
+                                sourceComponent: SettingsControlArtwork { hoverInk: desktopActionButton.hovered }
                             }
                             Image {
                                 width: 18

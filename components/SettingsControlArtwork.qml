@@ -4,10 +4,13 @@ import QtQuick
 Item {
     id: control
     objectName: "settingsControlArtwork"
+    property bool activeInk: false
+    property bool hoverInk: false
     SettingsArtwork {
         id: icon
         anchors.fill: parent
-        importantInk: true
+        importantInk: control.activeInk
+        hoverInk: control.hoverInk && !control.activeInk
     }
     ArtworkHashGlow {
         objectName: "settingsControlHash"

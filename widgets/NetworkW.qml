@@ -745,7 +745,7 @@ PanelWindow {
                                     }
                                 }
                             }
-                            Component{id:settingsGlyph;SettingsControlArtwork{anchors.fill:parent}}
+                            Component{id:settingsGlyph;SettingsControlArtwork{activeInk:typeMode.selected;hoverInk:typeMode.hovered;anchors.fill:parent}}
                             Component{id:btGlyph;NetworkBluetoothGlyph{hotspot:typeMode.modelData.id==="hotspot";font.pixelSize:15;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;coreInk:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.blue;color:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.white}}
                             Component{id:btMask;NetworkBluetoothGlyph{hotspot:typeMode.modelData.id==="hotspot";font.pixelSize:15;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;coreInk:typeMode.primaryGlowColor;innerWaveInk:typeMode.primaryGlowColor;color:typeMode.primaryGlowColor}}
                             Component{id:wifiMask;NetworkSatelliteIcon{stateName:"medium";slotSize:19;glyphSize:13;coreGlyphSize:15;overrideInk:true;foregroundOverride:typeMode.primaryGlowColor}}

@@ -60,7 +60,7 @@ SoulSettingsModeButton {
         x: row.contentInset
         anchors.verticalCenter: parent.verticalCenter
         width: Math.max(1,Math.min(18,row.height-4));height:width
-        sourceComponent: SettingsControlArtwork {}
+        sourceComponent: SettingsControlArtwork { activeInk: row.settingsInkActive; hoverInk: row.hovered }
     }
     SoulMenuHashText{
         id:labelFace

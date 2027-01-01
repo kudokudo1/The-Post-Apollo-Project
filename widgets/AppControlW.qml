@@ -19367,22 +19367,26 @@ AppControlPanel {
                                             );
 
                                             const finishedSource = sampleSource;
+                                            const sampler = selectedIconColorSampler;
+                                            const owner = selectedAppIconBox;
 
                                             Qt.callLater(function() {
-                                                if (selectedIconColorSampler.Window.window !== null
+                                                // The selected detail can retire while the Canvas
+                                                // releases the temporary grab URL. Match the
+                                                // selector's guarded, captured-owner cleanup.
+                                                if (!sampler || !owner || owner.Window.window === null
+                                                        || typeof owner.scheduleResample !== "function")
+                                                    return;
+                                                if (sampler.Window.window !== null
                                                         && finishedSource
-                                                        && selectedIconColorSampler.isImageLoaded(
-                                                               finishedSource
-                                                           )) {
-                                                    selectedIconColorSampler.unloadImage(
-                                                        finishedSource
-                                                    );
+                                                        && sampler.isImageLoaded(finishedSource)) {
+                                                    sampler.unloadImage(finishedSource);
                                                 }
 
-                                                selectedIconColorSampler.sampleSource = "";
-                                                selectedAppIconBox.iconGrabResult = null;
-                                                selectedAppIconBox.samplingSource = "";
-                                                selectedAppIconBox.scheduleResample();
+                                                sampler.sampleSource = "";
+                                                owner.iconGrabResult = null;
+                                                owner.samplingSource = "";
+                                                owner.scheduleResample();
                                             });
                                         }
                                     }

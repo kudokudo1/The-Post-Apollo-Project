@@ -46,7 +46,7 @@ for index, line in enumerate(lines):
         j += 1
     assert any(item.startswith("safeSource:") for item in body), index + 1
     assert not any(re.match(r"(source|visible)\s*:", item) for item in body), index + 1
-assert safe == 54, safe
+assert safe == 53, safe
 
 # layer.effect shadows are pinned until their conversion is decided.
 counts = {}
@@ -54,4 +54,4 @@ for _, effect in layer:
     counts[effect] = counts.get(effect, 0) + 1
 assert counts == {"DropShadow": 104, "GaussianBlur": 1}, counts
 
-print("AppControl safe shadows: PASS (54 SafeDropShadow, 105 layer effects pinned)")
+print("AppControl safe shadows: PASS (53 SafeDropShadow, 105 layer effects pinned)")

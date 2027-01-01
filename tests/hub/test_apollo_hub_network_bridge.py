@@ -16,11 +16,11 @@ for name in (
     'import "ApolloHubNetworkPolicy.js" as NetworkPolicy',
     "Networking.devices",
     "DeviceType.Wifi",
-    "DeviceType.Ethernet",
+    "DeviceType.Wired",
     "activeWifiNetwork",
     "network.connected === true",
     "NetworkReadPolicy.preferredDevice(networkDevices,DeviceType.Wifi)",
-    "NetworkReadPolicy.preferredDevice(networkDevices,DeviceType.Ethernet)",
+    "NetworkReadPolicy.preferredWiredDevice(networkDevices.filter(device=>device?.type===DeviceType.Wired))",
     "wifiConnected: Networking.wifiEnabled === true",
     "readonly property var networkSnapshot: NetworkPolicy.snapshot({",
     "wifiSignal: activeWifiNetwork ? activeWifiNetwork.signalStrength : null",
@@ -35,7 +35,7 @@ for name in (
 # Use the same Quickshell networking module/type grammar as the existing
 # Network dock; don't introduce another nmcli/iw/ethtool observer.
 for needle in ("import Quickshell.Networking", "Networking.devices",
-               "DeviceType.Wifi", "DeviceType.Ethernet"):
+               "DeviceType.Wifi", "DeviceType.Wired"):
     assert needle in dock, f"Network dock source moved: {needle}"
 
 for needle in (

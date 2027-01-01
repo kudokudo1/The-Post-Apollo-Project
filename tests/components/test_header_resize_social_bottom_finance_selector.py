@@ -65,7 +65,7 @@ assert "resizeLevel === resizeSteps.length - 1 ? 1 + rcaFullscreenGutter : 220" 
 assert "(screen ? screen.width : 2560) - 2 - rcaFullscreenGutter" in cpu
 assert "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width" in cpu
 assert "right: Math.max(0,(screen?.width??2560)-implicitWidth-placement.left)" in cpu
-assert "defaultOrigin:Qt.point((cpuPlusWindow.screen?.width??2560)-cpuPlusWindow.chassisRightMargin-cpuPlusWindow.implicitWidth,-3)" in cpu
+assert "defaultOrigin:Qt.point((cpuPlusWindow.screen?.width??2560)-cpuPlusWindow.chassisRightMargin-cpuPlusWindow.implicitWidth,cpuPlusWindow.defaultChassisTop)" in cpu
 for screen_width in (800, 1280, 1920, 2560, 3840):
     gutter = 38
     width = screen_width - 2 - gutter
@@ -83,6 +83,9 @@ assert "readonly property int fullscreenHeightBudget:" in cpu
 assert "visualBottomY + chassisBottomInset + 3" in cpu
 assert "readonly property int chassisSurfaceHeight: sizeTick === 100" in cpu
 assert "chassisSurfaceHeight+instrumentTopReservation" in cpu
+assert "minimumChassisTop: Math.max(0, Math.ceil(instrumentTopReservation-rcaTopReservation))" in cpu
+assert "defaultChassisTop: Math.max(-3, Math.ceil(instrumentTopReservation-rcaTopReservation))" in cpu
+assert "y:cpuPlusWindow.minimumChassisTop" in cpu
 assert "Math.min(Math.max(1, screen ? screen.height : 1440), fullscreenHeightBudget)" in cpu
 assert ": normalSize.height" in cpu
 assert "readonly property int panelHeight: sizeTick === 100 ? heightBudget : normalSize.height" in git

@@ -6,6 +6,8 @@ import QtQuick
 Image {
     objectName: "apolloConsoleArtwork"
     property bool consoleOwnerOpen: false
+    // Only the Console's own SYSTEM navigation opts into the cyan idle master.
+    property bool idleCyan: false
     // Transparent means idle and preserves the original multicolor art.
     property color buttonFaceInk: "transparent"
     readonly property string artworkState: Qt.colorEqual(buttonFaceInk, Colors.black) ? "pressed"
@@ -14,6 +16,7 @@ Image {
     source: Qt.resolvedUrl(artworkState === "pressed" ? "../assets/icons/apollo-console-pressed.svg"
         : artworkState === "hover" ? "../assets/icons/apollo-console-hover.svg"
         : artworkState === "open" ? "../assets/icons/apollo-console-open.svg"
+        : idleCyan ? "../assets/icons/apollo-console-cyan.svg"
         : "../assets/icons/apollo-console.svg")
     fillMode: Image.PreserveAspectFit
     asynchronous: false

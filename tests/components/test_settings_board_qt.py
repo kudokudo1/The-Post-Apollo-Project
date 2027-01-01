@@ -346,6 +346,8 @@ assert 'perimeterGlowColor: selected ? Colors.magenta' in owner
 cpu=(path.parents[1]/"widgets/CpuPlusW.qml").read_text()
 assert 'settingsArtwork: modelData.name === "SETTINGS"' in cpu
 assert 'persistentArtworkRim: !settingsArtwork' in cpu and 'settingsIdleRimGlow: settingsArtwork' in cpu
-assert 'sourceComponent: SettingsControlArtwork { activeInk: false; hoverInk: false }' in cpu
+console_settings=cpu.split('sourceComponent: SettingsControlArtwork {',1)[1].split('}',1)[0]
+for binding in ('idleCyan: true','activeInk: modeButton.isSelected','hoverInk: modeButton.isHovered','pressedInk: modeButton.isPressed'):
+    assert binding in console_settings
 assert 'dockClockAngles: clockDock.analogAngles' in (path.parents[1]/"shell.qml").read_text()
 print("SETTINGS_BOARD_NATIVE_PASS approved 16/24/25/32/36/37/48px optical masters, resize, colors and transparency; ActionButton/ModeButton hit and actual Soul Settings rail; centered icon/combined caption and contextual idle/selected rims, orange hover and Console cyan idle with unchanged artwork, disabled click refusal; white captions, original idle / orange hover / selected magenta optical artwork, safe sampled hash and synchronized heavier/larger clock hands")

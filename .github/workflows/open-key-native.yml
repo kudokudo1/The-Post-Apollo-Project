@@ -7,6 +7,7 @@ on:
       - 'components/OpenPresentationPolicy.js'
       - 'widgets/HospitalReceptionistView.qml'
       - 'widgets/AppControlW.qml'
+      - 'widgets/cpuplus/CpuPlusFavoritesHubPane.qml'
       - 'components/qmldir'
       - 'components/ConversationFeed.qml'
       - 'components/HospitalActionButton.qml'
@@ -37,6 +38,7 @@ jobs:
       - run: |
           python -B tests/components/test_open_key_qt.py
           python -B tests/components/test_open_key_specialized_qt.py
+          python -B tests/components/test_open_key_cpuplus_mixed_qt.py
         env:
           QT_QPA_PLATFORM: offscreen
           QT_QUICK_BACKEND: software
@@ -56,6 +58,7 @@ jobs:
       - run: |
           xvfb-run -a python -B tests/components/test_open_key_qt.py
           xvfb-run -a python -B tests/components/test_open_key_specialized_qt.py
+          xvfb-run -a python -B tests/components/test_open_key_cpuplus_mixed_qt.py
         env:
           QT_QPA_PLATFORM: xcb
           QT_QUICK_BACKEND: rhi

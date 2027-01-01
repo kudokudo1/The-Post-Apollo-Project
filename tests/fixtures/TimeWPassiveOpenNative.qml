@@ -65,18 +65,54 @@ ShellRoot {
         interval: 200; repeat: true; running: true
         onTriggered: {
             if (++h.ticks>160) { h.check(false,"deadline"); return; }
-            if ((h.stage < 13 || h.stage >= 70) && !h.check(!panel.machineAutoRestoreBusy && !panel.machineAutoRestoreResult,"implicit restore dispatched")) return;
+            if ((h.stage < 13 || h.stage >= 60) && !h.check(!panel.machineAutoRestoreBusy && !panel.machineAutoRestoreResult,"implicit restore dispatched")) return;
             switch (h.stage) {
             case 0:
                 panel.toggle(); h.stage++; return;
             case 1:
                 if (!h.mode("machine") || !h.click(h.mode("machine"))) return;
-                h.stage++; return;
+                h.stage=60; return;
+            case 60: {
+                if (!h.check(!h.find(panel.contentItem,i=>i.text==="MARK // READY TO CAPTURE")
+                             && !h.find(panel.contentItem,i=>i.text==="READY // SAVE DESKTOP")
+                             && !h.find(panel.contentItem,i=>i.text==="BRAVE // TAB COUNT PREVIEW")
+                             && !!h.button("CUSTOMIZE"),"quiet actual capture page; controls remain")) return;
+                const soul=h.find(panel.contentItem,i=>i.objectName==="managedHeaderSoul");
+                if (!soul) return;
+                if(!h.check(h.click(soul),"actual Soul header pointer"))return;
+                h.stage=61;return;
+            }
+            case 61: {
+                const popup=h.find(panel.contentItem,i=>i.objectName==="managedSoulInformation");
+                if(!popup)return;
+                if(!h.check(!!h.find(popup,i=>typeof i.text==="string" && i.text.includes("Customize previews the layout")
+                         && i.text.includes("Managed Brave tab restoration requires a separate managed session capture")
+                         && i.text.includes("Ordinary Save/Mark and manual tab counts do not record tabs")),"actual Soul help content"))return;
+                const soul=h.find(panel.contentItem,i=>i.objectName==="managedHeaderSoul");
+                if(!h.check(h.click(soul),"actual Soul unpin"))return;
+                const custom=h.button("CUSTOMIZE");if(!custom)return;
+                h.reveal(custom); pointer.mouseMove(custom,custom.width/2,custom.height/2,0,Qt.NoButton,Qt.NoModifier);
+                h.stage=62;return;
+            }
+            case 62: {
+                const b=h.button("CUSTOMIZE");if(!b)return;
+                if(!h.check(h.click(b),"actual Customize pointer"))return;
+                h.stage=63;return;
+            }
+            case 63: {
+                if(panel.machineSaveBridgeBusy)return;
+                if(!h.check(panel.machineCustomOpen && !h.find(panel.contentItem,i=>i.text==="CHOOSE ITEMS // ORIGINAL WINDOW POSITIONS RETAINED")
+                            && !!h.button("REFRESH CAPTURE"),"Customize controls without generic text"))return;
+                const b=h.button("CUSTOMIZE // CLOSE");if(!b)return;
+                h.reveal(b);if(!h.check(h.click(b),"close Customize"))return;
+                console.info("TIMEW_CAPTURE_SOUL_HELP_NATIVE_PASS");h.stage=2;return;
+            }
             case 2:
                 if (!h.check(panel.menuOpen && panel.selectedMode==="machine","actual Machine mode")) return;
                 if (++h.linger===1) panel.machineSaveAdvancedOpen=true;
                 if (h.linger<4) return;
                 if (!h.checkMachineGutter()) return;
+                if(!h.check(!!h.find(panel.contentItem,i=>i.text==="BRAVE // TAB COUNT PREVIEW"),"legacy tab count remains in Advanced"))return;
                 panel.machineSaveAdvancedOpen=false;
                 panel.toggle(); h.stage++; return;
             case 3:

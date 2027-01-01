@@ -22,12 +22,24 @@ ShellRoot{
  function require(ok,why){if(!ok){console.error("SOUL_PANE7_FAIL",why);waiting=true;Qt.callLater(()=>Qt.exit(1));}return ok;}
  function click(i){return !!i&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0);}
  function preset(value){const pane=find(s,"soulPane7BrushSizes"),view=find(pane,"soulPane7BrushViewport"),button=find(pane,"soulBrushSizePreset_"+String(value).replace(".","_"));if(view&&button)view.reveal(button);return button;}
+ function aligned(pane,view,bar){
+     const n=pane.gridPlan.columns,values=d.brushSizePresets;view.contentY=0;
+     for(let i=0;i<n;i++){
+         const a=find(pane,"soulBrushSizePreset_"+String(values[i]).replace(".","_"));
+         const b=find(pane,"soulBrushSizePreset_"+String(values[i+n]).replace(".","_"));
+         if(!a||!b||a.width<22||Math.abs(a.width-b.width)>.1)return false;
+         const pa=a.mapToItem(pane,0,0),pb=b.mapToItem(pane,0,0);
+         if(Math.abs(pa.x-pb.x)>.1||Math.abs(pb.y-pa.y-22)>.1||pa.x+a.width>bar.x+.1)return false;
+     }
+     const star=find(pane,"soulPane7Heading");
+     return star&&star.width<=12&&view.x===star.width+2&&star.mapToItem(pane,0,0).x===0;
+ }
  Timer{interval:220;running:true;repeat:true;onTriggered:{
   if(h.waiting)return;if(++h.ticks>150){h.require(false,"timeout "+h.step);return;}
   const pane=h.find(s,"soulPane7BrushSizes"),view=h.find(pane,"soulPane7BrushViewport"),bar=h.find(pane,"soulPane7BrushScrollbar");
   if(!pane||!view||!bar)return;
   if(h.step===0){
-      if(!h.require(JSON.stringify(d.visiblePanes("left-inner"))==="[2,3,7,8,4]"&&h.find(s,"soulNumberedPane_7").height>50&&view.contentHeight>view.height&&bar.x>=view.width-1,"default real placement, compact independent scrollbar gutter"))return;
+      if(!h.require(JSON.stringify(d.visiblePanes("left-inner"))==="[2,3,7,8,4]"&&h.find(s,"soulNumberedPane_7").height>50&&view.contentHeight>view.height&&bar.visible&&aligned(pane,view,bar),"default real placement, aligned compact preset grid and scrollbar"))return;
       if(!h.require(JSON.stringify(d.brushSizePresets)==="[1,1.5,2,2.5,3,4,5,7,10,12,15,20,25,30,40,50,60,70,80,90,100,150,200,300,400,500,600,700,1000]","exact preset inventory"))return;
       d.togglePaneButton(1,1);a.boards={"square-1":{id:"square-1",x:500,y:500,width:300,height:300,metadata:{paperColor:null},skySeed:1,guideOpacity:40}};v.centerSelected();h.step++;return;
   }
@@ -43,7 +55,7 @@ ShellRoot{
       h.preset(1);const prior=view.contentY;pointer.mouseWheel(view,view.width/2,view.height/2,Qt.NoButton,Qt.NoModifier,0,-120,0);h.step++;return;}
   if(h.step===5){if(!h.require(view.contentY>0,"actual native scroll wheel"))return;h.preset(1000);if(!h.require(view.contentY>0&&h.preset(1000).mapToItem(view,0,0).y>=0,"last preset reachable"))return;
       s.width=180;d.togglePaneButton(1,1);h.step++;return;}
-  if(h.step===6){if(!h.require(pane.plan.columns>=3&&pane.width>100,"wide pane real reflow"))return;
+  if(h.step===6){if(!h.require(pane.plan.columns>=3&&pane.width>100&&aligned(pane,view,bar),"wide pane same first and later row columns"))return;
       h.waiting=true;pane.grabToImage(img=>{img.saveToFile((Quickshell.env("PA_MANIFEST_OUT")||Quickshell.env("PA_INPUT_OUT"))+"/soul-pane7-brush.png");h.waiting=false;h.step++;});return;}
   if(h.step===7){const old=d.layoutSnapshotText;d.movePane(7,"right-inner",1);d.setPaneExtent(7,125);if(!h.require(d.paneLocation(7)==="right-inner"&&d.fixedPaneExtent(7)===125&&d.layoutSnapshotText!==old,"independent movable/resizable layout owner"))return;
       console.info("SOUL_PANE7_PASS");Qt.quit();}

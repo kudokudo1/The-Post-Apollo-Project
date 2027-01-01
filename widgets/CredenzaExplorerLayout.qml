@@ -262,6 +262,7 @@ FocusScope {
         && canNavigate(selectedEntry.path)
     property var knownMediaPlaces: []
     readonly property var mediaPlaces: [{name:"Home",path:homePath}].concat(knownMediaPlaces,
+        filesView&&fileProvider.picturesPlace&&!knownMediaPlaces.some(p=>p.path===fileProvider.picturesPlace)?[{name:"Pictures",path:fileProvider.picturesPlace}]:[],
         unifiedBrowser&&mediaCassetteRoot&&mediaCassetteRoot!==homePath&&!knownMediaPlaces.some(p=>p.path===mediaCassetteRoot)?[{name:"Cassette",path:mediaCassetteRoot}]:[])
     readonly property string parentLocation: filesView ? fileProvider.parentPath(currentPath)
         : MediaBrowse.up(currentPath,homePath,mediaCassetteRoot)
@@ -316,7 +317,7 @@ FocusScope {
                     || history.includes(path) || rows.some(row=>row.isDir && row.path===path)));
     }
     function canRequestMediaPlace(path) {
-        return (!filesView||unifiedBrowser) && visible && MediaBrowse.allowed(path,homePath,mediaCassetteRoot)
+        return (!filesView||unifiedBrowser) && visible && (MediaBrowse.allowed(path,homePath,mediaCassetteRoot)||filesView&&path===fileProvider.picturesPlace)
             && mediaPlaces.some(place=>place.path===path);
     }
     function requestMediaPlace(path) {
@@ -831,40 +832,56 @@ FocusScope {
                         accessibleLabel: root.filesView ? "Switch to Credenza Media" : "Switch to Credenza Files"
                         onTriggered: root.viewRequested()
                         available: true }
-                    // Passive single-line address display. Search donor is not yet confirmed.
                     Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Math.ceil(62 * root.hardwareScale)
-                        Layout.minimumWidth: 0
+                        Layout.fillWidth:true
+                        Layout.minimumWidth:0
+                        Layout.preferredHeight:Math.ceil(62*root.hardwareScale)
                         color: root.screenColor
-                        border.color: root.material.edge
-                        border.width: 1
-                        Rectangle {
-                            anchors.top: parent.top
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.margins: 1
-                            height: 2
-                            color: root.material.recess
-                        }
-                        Rectangle {
-                            anchors.bottom: parent.bottom
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.margins: 1
-                            height: 1
-                            color: root.material.highlight
-                        }
+                        border.color: root.filterEditing ? Colors.cyan : root.material.edge
                         GohuText {
-                            anchors.fill: parent
-                            anchors.margins: 6
-                            text: root.currentPath
-                            textFormat: Text.PlainText
-                            color: Colors.magenta
+                            anchors.fill:parent; anchors.leftMargin:root.filesView?30:5; anchors.rightMargin:5
+                            visible:!listingFilter.text && !root.filterEditing
+                            text:root.filesView?"SEARCH THIS FOLDER":root.currentPath
+                            color:Colors.magenta
                             font.pixelSize: root.readable(12)
-                            verticalAlignment: Text.AlignVCenter
-                            elide: Text.ElideRight
+                            verticalAlignment:Text.AlignVCenter
+                            elide:Text.ElideRight
                         }
+                        Image {objectName:"credenzaLocalSearchIcon";anchors.left:parent.left;anchors.leftMargin:6;anchors.verticalCenter:parent.verticalCenter;width:18;height:18;source:"../assets/icons/local-search-microscope.svg";fillMode:Image.PreserveAspectFit;visible:root.filesView}
+                        PromptCompactInput {
+                            id:listingFilter
+                            objectName:"shelfFilesFilter"
+                            visible:root.filesView
+                            anchors.fill:parent; anchors.leftMargin:30; anchors.rightMargin:5
+                            text:root.fileFilter
+                            enabled:root.filesView&&root.filterEditing
+                            maximumLength:128
+                            color:Colors.white
+                            clip:true
+                            selectByMouse:true
+                            font.pixelSize: root.readable(12)
+                            font.family:"GohuFont 11 Nerd Font Mono"
+                            verticalAlignment:TextInput.AlignVCenter
+                            onTextEdited:root.fileFilter=text
+                            onAccepted:{root.closeFilter();root.resumeBrowseFocus()}
+                            captureEscape:true
+                            onEscapeRequested:{root.closeFilter();root.resumeBrowseFocus()}
+                            accessibleName:"Search filenames in this folder"
+                        }
+                        MouseArea {
+                            anchors.fill:parent
+                            enabled:root.filesView&&!root.filterEditing
+                            onClicked:{
+                                root.filterEditing=true;
+                                Qt.callLater(()=>listingFilter.forceActiveFocus());
+                            }
+                        }
+                    }
+                    HardwareKey {
+                        visible:root.filesView&&!!root.fileFilter
+                        objectName:"credenzaSearchClear";label:"×"; accentColor:Colors.cyan; available:true
+                        accessibleLabel:"Clear the current folder filter"
+                        onTriggered:root.fileFilter=""
                     }
                     HardwareKey { label: "↻"; accentColor: Colors.cyan; accessibleLabel: "Refresh current location"
                         objectName: "shelfRefresh"
@@ -876,54 +893,6 @@ FocusScope {
                     visible: root.filesView
                     Layout.fillWidth: true
                     spacing: 4
-                    Rectangle {
-                        Layout.fillWidth:true
-                        Layout.minimumWidth:0
-                        Layout.preferredHeight:root.toolHeight
-                        color: root.screenColor
-                        border.color: root.filterEditing ? Colors.cyan : root.material.edge
-                        GohuText {
-                            anchors.fill:parent; anchors.margins:5
-                            visible:!listingFilter.text && !root.filterEditing
-                            text:"FILTER THIS FOLDER"
-                            color:Colors.magenta
-                            font.pixelSize: root.readable(12)
-                            verticalAlignment:Text.AlignVCenter
-                            elide:Text.ElideRight
-                        }
-                        TextInput {
-                            id:listingFilter
-                            objectName:"shelfFilesFilter"
-                            anchors.fill:parent; anchors.margins:5
-                            text:root.fileFilter
-                            enabled:root.filterEditing
-                            maximumLength:128
-                            color:Colors.white
-                            clip:true
-                            selectByMouse:true
-                            font.pixelSize: root.readable(12)
-                            font.family:"GohuFont 11 Nerd Font Mono"
-                            verticalAlignment:TextInput.AlignVCenter
-                            onTextEdited:root.fileFilter=text
-                            onAccepted:{root.closeFilter();root.resumeBrowseFocus()}
-                            Keys.onEscapePressed:event=>{root.closeFilter();root.resumeBrowseFocus();event.accepted=true}
-                            Accessible.name:"Filter filenames in this folder"
-                        }
-                        MouseArea {
-                            anchors.fill:parent
-                            enabled:!root.filterEditing
-                            onClicked:{
-                                root.filterEditing=true;
-                                Qt.callLater(()=>listingFilter.forceActiveFocus());
-                            }
-                        }
-                    }
-                    HardwareKey {
-                        visible:!!root.fileFilter
-                        label:"×"; accentColor:Colors.cyan; available:true
-                        accessibleLabel:"Clear the current folder filter"
-                        onTriggered:root.fileFilter=""
-                    }
                     HardwareKey {
                         objectName:"shelfFilesSort"
                         label:["NAME","SIZE ↓","SIZE ↑"][root.fileSort]

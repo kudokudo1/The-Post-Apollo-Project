@@ -56,6 +56,29 @@ Scope {
     property bool scanShelfMedia: false
     property string shelfCassetteRoot: ""
     property var browseDirectoryIdentity: []
+    property string picturesPlace: ""
+    property bool placesLoaded: false
+    property bool placesStreamed:false
+    property bool placesExited:false
+    property int placesExitCode:-1
+    function refreshPlaces(){
+        if(!shelfUnifiedBrowse||placesLoaded||placesProcess.running)return;
+        placesStreamed=false;placesExited=false;placesExitCode=-1;
+        placesProcess.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_places.py")]);
+    }
+    function settlePlaces(){
+        if(!placesExited||!placesStreamed||placesLoaded)return;
+        placesLoaded=true;
+        if(placesExitCode!==0)return;
+        try{const row=JSON.parse(placesOutput.text);const path=row.pictures;
+            if(typeof path==="string"&&path.startsWith(homeDir+"/")&&path.length<=4096&&!/[\x00-\x1f\x7f]/.test(path)&&path.split("/").slice(1).every(part=>!!part&&part!=="."&&part!==".."))picturesPlace=path;
+        }catch(_){}
+    }
+    Process{
+        id:placesProcess;objectName:"credenzaPlacesProcess"
+        stdout:StdioCollector{id:placesOutput;onStreamFinished:{fileService.placesStreamed=true;fileService.settlePlaces();}}
+        onExited:code=>{fileService.placesExitCode=code;fileService.placesExited=true;fileService.settlePlaces();}
+    }
 
     // Favorite reconstruction is asynchronous because filesystem truth comes
     // from the same external provider machinery as normal FILES scans. Requests
@@ -478,6 +501,7 @@ Scope {
     }
 
     function refreshBrowse() {
+        refreshPlaces();
         if (scanLoading || ((shelfUnifiedBrowse || shelfMediaBrowse) && scanProcess.running))
             return false;
 

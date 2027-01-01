@@ -15,6 +15,11 @@ app=QGuiApplication([])
 with tempfile.TemporaryDirectory() as scratch:
     temp=Path(scratch);home=temp/"home";home.mkdir()
     (home/"Documents").mkdir()
+    (home/"My Pictures").mkdir()
+    (home/"My Pictures"/"photo-alpha.png").write_bytes(b"synthetic")
+    (home/"My Pictures"/"note-beta.txt").write_text("fixture")
+    (home/".config").mkdir()
+    (home/".config"/"user-dirs.dirs").write_text('XDG_PICTURES_DIR="$HOME/My Pictures"\n')
     import shutil
     profile=Path("/usr/share/color/icc/ghostscript/default_cmyk.icc")
     assert profile.is_file()
@@ -220,6 +225,10 @@ Window {
         QTest.mouseClick(w,Qt.LeftButton,mod,point);QTest.qWait(100)
     def listing():
         QTest.qWait(70)
+        places=provider.findChild(QObject,"credenzaPlacesProcess")
+        if places.property("running"):
+            rp=subprocess.run(places.property("command").toVariant(),env=dict(os.environ,HOME=str(home),XDG_CONFIG_HOME=str(home/".config")),capture_output=True,check=True)
+            places.stdoutClosed(rp.stdout.decode());places.finish(0);QTest.qWait(80)
         assert scan.property("running")
         r=subprocess.run(scan.property("command").toVariant(),env=dict(os.environ,HOME=str(home)),capture_output=True,check=True)
         scan.stdoutClosed(r.stdout.decode());scan.stderrClosed(r.stderr.decode());scan.finish(r.returncode);QTest.qWait(180)
@@ -227,6 +236,23 @@ Window {
         i=next(i for i,r in enumerate(browser.property("rows").toVariant()) if r["name"]==name)
         w.bringRow(i);QTest.qWait(60);click("shelfFile_"+str(i),mods)
     def results():return w.property("results").toVariant()
+    assert w.otherPick("files",[]);listing()
+    assert provider.property("picturesPlace")==str(home/"My Pictures")
+    click("shelfPlace_Pictures");listing();assert provider.property("currentDir")==str(home/"My Pictures")
+    assert not provider.property("scanShelfMedia") and not provider.property("browseDirectoryIdentity").toVariant()
+    click("shelfFilesFilter")
+    for key in (Qt.Key_P,Qt.Key_H,Qt.Key_O,Qt.Key_T,Qt.Key_O):QTest.keyClick(w,key)
+    QTest.qWait(100)
+    assert browser.property("fileFilter").lower()=="photo"
+    assert [r["name"] for r in browser.property("rows").toVariant() if not r.get("isParent")]==["photo-alpha.png"]
+    QTest.keyClick(w,Qt.Key_Return);QTest.qWait(80)
+    click("credenzaSearchClear");assert browser.property("fileFilter")==""
+    click("shelfPlace_Home");listing();assert browser.property("fileFilter")==""
+    w.setWidth(520);QTest.qWait(180);click("shelfPane_places");click("shelfPlace_Pictures");listing()
+    assert provider.property("currentDir")==str(home/"My Pictures")
+    click("shelfPane_places");click("shelfPlace_Home");listing();w.setWidth(900);QTest.qWait(100)
+    click("shelfSoulImageCancel")
+    w.setProperty("otherCancellations",0)
     assert w.begin() and ingress.property("pickerVisible") and w.property("menuOpen")
     assert not w.otherPick("file",["txt"]) and not w.alienCancel()
     listing()

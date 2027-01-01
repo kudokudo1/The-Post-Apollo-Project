@@ -10,13 +10,16 @@ ActionButton {
     label: "OPEN"
     accentColor: Colors.orange
     Accessible.name: label.length ? label : "Open"
-    Controls.ToolTip.visible: hovered && visible
+    Controls.ToolTip.visible: openArtworkEnabled && hovered && visible
     Controls.ToolTip.text: label.length ? label : "Open"
     Controls.ToolTip.delay: 500
+    // Existing mixed-action slots may be ordinary actions when their current
+    // owner/selection has no Open route. Default remains the canonical Open.
+    property bool openArtworkEnabled: true
     property bool compactIconOnly: false
-    readonly property bool captionFits: horizontalArtwork && !compactIconOnly
+    readonly property bool captionFits: openArtworkEnabled && horizontalArtwork && !compactIconOnly
         && label.length > 0 && OpenPresentation.captionFits(innerWidth,desiredHeight,labelItem.implicitWidth)
-    showLabel: captionFits
+    showLabel: openArtworkEnabled ? captionFits : label.length > 0
     readonly property bool captioned: showLabel && captionFits
     readonly property real artworkGap: captioned ? 2 : 0
     readonly property real innerWidth: Math.max(0, width-2)
@@ -34,10 +37,11 @@ ActionButton {
     readonly property real captionExtent: captioned
         ? Math.min(Math.ceil(button.labelItem.implicitWidth),Math.max(0,innerWidth-artworkWidth-artworkGap)) : 0
     readonly property real combinedExtent: artworkWidth + artworkGap + captionExtent
-    contentPadding: Math.max(0,Math.floor(width-captionExtent))
+    contentPadding: openArtworkEnabled ? Math.max(0,Math.floor(width-captionExtent)) : 8
     labelCenterOffsetX: captioned ? (artworkWidth+artworkGap)/2 : 0
-    contentGlowEnabled: captioned
+    contentGlowEnabled: openArtworkEnabled ? captioned : true
     OpenControlArtwork {
+        visible: button.openArtworkEnabled
         width: button.artworkWidth
         height: button.artworkHeight
         x: (parent.width-button.combinedExtent)/2

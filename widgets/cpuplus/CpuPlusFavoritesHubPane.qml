@@ -1352,8 +1352,9 @@ Item {
             height: 32
             spacing: 7
 
-            ActionButton {
+            OpenButton {
                 id: remove
+                openArtworkEnabled: !!pane.selectedResource && pane.selectedResource.readOnly
                 width: 128
                 height: 30
                 label: pane.selectedResource && pane.selectedResource.readOnly
@@ -1398,8 +1399,9 @@ Item {
                 }
             }
 
-            ActionButton {
+            OpenButton {
                 id: openItem
+                openArtworkEnabled: !!pane.selectedResource && pane.selectedResource.readOnly && available
                 width: Math.max(0,parent.width-remove.width-angelOpenButton.width
                     - parent.spacing*(angelOpenButton.visible ? 2 : 1))
                 height: 30

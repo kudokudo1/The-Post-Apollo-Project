@@ -10,19 +10,28 @@ Item {
     property bool seated: true
     property real collarPhase: 1
     onCollarPhaseChanged: inkCanvas.requestPaint()
-    readonly property real mouthX: 34
-    readonly property real mouthY: 56
-    // The stationary ring and movable front mating flange share the same
-    // external rim and metal inset. This is paint geometry, not a seat or
-    // pointer offset: the smaller domed body still tapers behind the flange.
-    readonly property real matingRimTop: mouthY-5.3
+    // The sidewall bracket carries an upward-facing socket. Its mating
+    // face is horizontal; the antenna rests exactly on it from above.
+    readonly property real mouthX: 25
+    readonly property real mouthY: 58
+    readonly property real mastHingeX: mouthX
+    readonly property real mastHingeY: mouthY-9
+    readonly property real machiningMouthX: 34
+    readonly property real machiningMouthY: 56
+    // Preserve the same manufactured rim and collar diameter. The original
+    // machining profile is rotated a quarter turn around the actual face.
+    readonly property real matingRimTop: machiningMouthY-5.3
     readonly property real matingRimHeight: 10.6
     readonly property real matingMetalTop: matingRimTop+.46
     readonly property real matingMetalHeight: matingRimHeight-.92
     readonly property point contactCenter: Qt.point(mouthX,mouthY)
-    readonly property point contactOutward: Qt.point(-1,0)
-    // A seated plug enters the collar horizontally on its exact centerline.
-    readonly property point seatedContact: Qt.point(mouthX+.85,mouthY)
+    readonly property point contactOutward: Qt.point(0,-1)
+    readonly property point seatedContact: contactCenter
+    function orientMatingFace(ctx) {
+        ctx.translate(mouthX,mouthY);
+        ctx.rotate(Math.PI/2);
+        ctx.translate(-machiningMouthX,-machiningMouthY);
+    }
 
     onHeadYChanged: inkCanvas.requestPaint()
     onSeatedChanged: inkCanvas.requestPaint()
@@ -46,31 +55,39 @@ Item {
     }
 
     function fixedPort(ctx) {
-        // Shallow machined sidewall plate, not a hollow socket cup.
-        shape(ctx, mouthX, matingRimTop, 6, matingRimHeight, 1.05, "#251e2c");
-        shape(ctx, mouthX+.42, matingMetalTop, 5.58, matingMetalHeight, .8,
-            alloy(ctx,mouthX,matingMetalTop,6,matingMetalHeight,false));
-        shape(ctx, mouthX+.45, 53.1, 1.08, 5.8, .24, "#5a5263");
-        shape(ctx, mouthX+3.45, 51.87, .46, 8.22, .2, "#8e8496");
+        // Rigid support remains physically joined to the right sidewall;
+        // the platform sits below the mating face, never atop the plug.
+        shape(ctx,mouthX+3.8,mouthY+1.3,width-mouthX-3.8,4.7,.8,"#251e2c");
+        shape(ctx,mouthX+4.1,mouthY+1.8,width-mouthX-4.1,3.7,.65,
+            alloy(ctx,mouthX+4.1,mouthY+1.8,width-mouthX-4.1,3.7,false));
+        ctx.save();orientMatingFace(ctx);
+        // Shallow machined socket plate, not a hollow socket cup.
+        shape(ctx, machiningMouthX, matingRimTop, 6, matingRimHeight, 1.05, "#251e2c");
+        shape(ctx, machiningMouthX+.42, matingMetalTop, 5.58, matingMetalHeight, .8,
+            alloy(ctx,machiningMouthX,matingMetalTop,6,matingMetalHeight,false));
+        shape(ctx, machiningMouthX+.45, 53.1, 1.08, 5.8, .24, "#5a5263");
+        shape(ctx, machiningMouthX+3.45, 51.87, .46, 8.22, .2, "#8e8496");
         if (!seated) {
             const gold = ctx.createLinearGradient(0,55.2,0,56.8);
             gold.addColorStop(0, "#efd390");
             gold.addColorStop(.42, "#cfa657");
             gold.addColorStop(1, "#8f6c32");
-            shape(ctx, mouthX-2.05, mouthY-.7, 2.24, 1.4, .55, gold);
+            shape(ctx, machiningMouthX-2.05, machiningMouthY-.7, 2.24, 1.4, .55, gold);
         }
+        ctx.restore();
     }
 
     function plug(ctx) {
+        ctx.save();orientMatingFace(ctx);
         // Thin chrome collar with a rounded domed back and a flat mating face.
         shape(ctx, 24, 53.6, 6.9, 4.8, 1.35, alloy(ctx,24,53.6,6.9,4.8,false));
         // A front metal lip of the actual receiving ring diameter sits
         // over the socket entrance. Previously the 8.92-height flat face
         // stepped down under the 10.6-height stationary rim by .84 per side.
-        shape(ctx,32.78,matingRimTop,mouthX-32.78,matingRimHeight,.22,"#251e2c");
+        shape(ctx,32.78,matingRimTop,machiningMouthX-32.78,matingRimHeight,.22,"#251e2c");
         ctx.beginPath();
-        ctx.moveTo(mouthX,matingMetalTop);
-        ctx.lineTo(mouthX,matingMetalTop+matingMetalHeight);
+        ctx.moveTo(machiningMouthX,matingMetalTop);
+        ctx.lineTo(machiningMouthX,matingMetalTop+matingMetalHeight);
         ctx.lineTo(32.86,matingMetalTop+matingMetalHeight);
         ctx.quadraticCurveTo(32.36,60.46,30.45,60.46);
         ctx.bezierCurveTo(28.82,60.42,28.16,59.27,28.16,58.05);
@@ -93,6 +110,7 @@ Item {
         shape(ctx, 33.38,matingMetalTop+.2,.62,matingMetalHeight-.4,.15,"#d6d0db");
         // A machined index mark turns with the collar, not the mast.
         shape(ctx, 30.35+1.48*collarPhase,52.20+1.3*(1-collarPhase),.65,1.35,.17,"#302539");
+        ctx.restore();
     }
 
     function tube(ctx,top,bottom,w) {

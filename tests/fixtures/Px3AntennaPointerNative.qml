@@ -34,15 +34,16 @@ ShellRoot {
             if (!socket) return;
             const mouth=antenna.workMouth;
             const seat=antenna.workSeatedContact;
-            const fixedEdge=deck.outputSocketPoint(socket,40,56);
-            const scale=(fixedEdge.x-mouth.x)/6;
+            const fixedEdge=deck.outputSocketPoint(socket,socket.mouthX,socket.mouthY+6);
+            const scale=(fixedEdge.y-mouth.y)/6;
+            const hinge=deck.outputSocketPoint(socket,socket.mastHingeX,socket.mastHingeY);
             if (!probe.ready) {
                 probe.ready=true;
                 console.info("ANTENNA_POINTER_READY", JSON.stringify({mouth:{x:mouth.x,y:mouth.y},
-                    seat:{x:seat.x,y:seat.y},scale,opener:antenna.workOpener, workspaceArt:antenna.workspaceArt}));
+                    seat:{x:seat.x,y:seat.y},hinge,scale,opener:antenna.workOpener, workspaceArt:antenna.workspaceArt}));
             }
             console.info("ANTENNA_POINTER_STATE", JSON.stringify({locked:antenna.collarLocked,seated:antenna.antennaSeated,
-                raised:antenna.shaftRaised,sweep:antenna.elbowSweep,band:antenna.bandIndex,mouth,
+                raised:antenna.shaftRaised,sweep:antenna.elbowSweep,band:antenna.bandIndex,mouth,looseNose:antenna.looseNose,
                 hoverRole:antenna.hoverHardwareRole,pressRole:antenna.pressHardwareRole,
                 collar:antenna.hardwareState(1),telescope:antenna.hardwareState(2),pivot:antenna.hardwareState(3),
                 collarInk:antenna.collarInteractionInk.toString(),telescopeInk:antenna.telescopeInteractionInk.toString(),

@@ -61,8 +61,8 @@ Item {
     readonly property real shaftLengthRatio: 1.12
     // Straight mast reference only. The opener does not follow the hinge.
     readonly property point referenceGripTop: Qt.point(
-        width + (25 - 40) * pocket.scale,
-        height / 2 + (56 + (29.93 - 56) * shaftLengthRatio - 32) * pocket.scale)
+        width + (fixedSocket.mastHingeX - 40) * pocket.scale,
+        height / 2 + (fixedSocket.mastHingeY + (29.93 - 56) * shaftLengthRatio - 32) * pocket.scale)
     readonly property point seatedTrim: Qt.point(
         fixedSocket.seatedContact.x-fixedSocket.contactCenter.x,
         fixedSocket.seatedContact.y-fixedSocket.contactCenter.y)
@@ -81,15 +81,17 @@ Item {
         // Keep the rigid coupler grabbable, not a square the size of a
         // fully extended mast. At the left wall that old square excluded
         // the entire approach lane to the real socket.
-        const left = 2 + 14 * pocket.scale;
-        const vertical = 2 + 6 * pocket.scale;
+        const horizontal = 2 + 7 * pocket.scale;
+        const top = 2 + 14 * pocket.scale;
+        const bottom = 2 + 6 * pocket.scale;
         const screen=desktopParked ? parkedOutput : desktopMastWork ? looseScreen : workScreen;
         if (!screen) return Qt.point(0,0);
-        return Qt.point(Math.max(left, Math.min(screen.width - 2, x)),
-            Math.max(vertical, Math.min(screen.height - vertical, y)));
+        return Qt.point(Math.max(horizontal, Math.min(screen.width - horizontal, x)),
+            Math.max(top, Math.min(screen.height - bottom, y)));
     }
     function pointNearMouth(p) {
-        return !desktopParked && !desktopMastWork && controlsReady && !!p && !!workMouth && Math.hypot(p.x-workMouth.x,p.y-workMouth.y)
+        return !desktopParked && !desktopMastWork && controlsReady && !!p && !!workMouth && p.y<=workMouth.y+1.3*pocket.scale
+            && Math.hypot(p.x-workMouth.x,p.y-workMouth.y)
             <= Math.max(5, 8*pocket.scale);
     }
     // Wired only once the actual Hi-Fi request owners enforce this state.
@@ -229,7 +231,7 @@ Item {
         if (!controlsReady || !antennaSeated || collarLocked) return false;
         if (socketWorkspaceReady) {
             looseScreen = workScreen;
-            looseNose = parkOnOutput(workMouth.x - 16 * pocket.scale, workMouth.y);
+            looseNose = parkOnOutput(workMouth.x, workMouth.y - 16 * pocket.scale);
             desktopReleased = true;
         }
         antennaSeated = false;
@@ -246,7 +248,7 @@ Item {
         objectName: "mediaDeckWifiParkingFlange"
         readonly property real artScale: Math.min(antenna.width/40,antenna.height/64)
         x: antenna.width - antenna.supportDepth
-        y: antenna.height/2 + 24*artScale - height/2
+        y: antenna.height/2 + (fixedSocket.mouthY+3-32)*artScale - height/2
         width: antenna.supportDepth + 3
         height: Math.max(8,12*artScale)
         radius: 2
@@ -287,7 +289,7 @@ Item {
         readonly property real artScale: antenna.desktopParked || antenna.desktopMastWork ? .84 : pocket.scale
         readonly property point paintNose: (antenna.antennaSeated || dockPreview)
             ? antenna.workSeatedContact ?? nose : nose
-        readonly property point hinge: CordGeometry.mountedPoint(movingAssembly,workspaceGrip,25,56)
+        readonly property point hinge: CordGeometry.mountedPoint(movingAssembly,workspaceGrip,fixedSocket.mastHingeX,fixedSocket.mastHingeY)
             ?? paintNose
         readonly property real radians: antenna.elbowSweep*Math.PI/180
         readonly property point mastTip: {
@@ -299,8 +301,8 @@ Item {
         }
         readonly property real gripRadius: Math.max(3, (mastForm.width/2 + 3)*artScale)
         readonly property rect socketHit: !antenna.desktopParked && !antenna.desktopMastWork && antenna.workMouth
-            ? Qt.rect(antenna.workMouth.x + artScale, antenna.workMouth.y - 5*artScale,
-                (40-radioSwitch.mouth.x-1)*artScale, 10*artScale)
+            ? Qt.rect(antenna.workMouth.x - 5*artScale, antenna.workMouth.y + artScale,
+                10*artScale, (64-radioSwitch.mouth.y-1)*artScale)
             : Qt.rect(0,0,0,0)
         function overSocket(p) {
             return socketHit.width > 0 && p.x >= socketHit.x && p.x <= socketHit.x + socketHit.width
@@ -340,10 +342,10 @@ Item {
             Region {
                 // The rigid plug's paint and hit band share the same
                 // seated contact, including its insertion depth.
-                x: Math.floor(workspace.paintNose.x-14*workspace.artScale)
-                y: Math.floor(workspace.paintNose.y-7*workspace.artScale)
-                width: Math.ceil(15*workspace.artScale+1)
-                height: Math.ceil(14*workspace.artScale+1)
+                x: Math.floor(workspace.paintNose.x-7*workspace.artScale)
+                y: Math.floor(workspace.paintNose.y-14*workspace.artScale)
+                width: Math.ceil(14*workspace.artScale+1)
+                height: Math.ceil(15*workspace.artScale+1)
                 intersection: Intersection.Combine
             }
             Region {
@@ -383,7 +385,7 @@ Item {
                 if ((workspace.overSocket(p) && (antenna.antennaSeated || !part)) || overCollar(p)) return 1;
                 if (!antenna.antennaSeated && part===3) {
                     const n=movingAssembly.mapFromItem(workspaceGrip,p.x,p.y);
-                    if (n.x>=28 && n.x<=35 && Math.abs(n.y-56)<=6) return 1;
+                    if (n.y>=radioSwitch.mouth.y-6 && n.y<=radioSwitch.mouth.y+1 && Math.abs(n.x-radioSwitch.mouth.x)<=6) return 1;
                 }
                 return part;
             }
@@ -392,7 +394,7 @@ Item {
             function overCollar(p) {
                 if (!antenna.antennaSeated) return false;
                 const n=movingAssembly.mapFromItem(workspaceGrip,p.x,p.y);
-                return n.x>=28 && n.x<=35 && Math.abs(n.y-56)<=6;
+                return n.y>=radioSwitch.mouth.y-6 && n.y<=radioSwitch.mouth.y+1 && Math.abs(n.x-radioSwitch.mouth.x)<=6;
             }
             readonly property bool onHardware: containsMouse
                 && (workspace.overSocket(Qt.point(mouseX,mouseY)) || overAssembly(Qt.point(mouseX,mouseY)) !== 0)
@@ -403,7 +405,7 @@ Item {
                 const m = mastForm.mapFromItem(workspaceGrip,p.x,p.y);
                 if (m.x >= -3 && m.x <= mastForm.width+3 && m.y >= mastForm.headY-4 && m.y <= mastForm.height+3) return m.y <= 32 ? 2 : 3;
                 const n = movingAssembly.mapFromItem(workspaceGrip,p.x,p.y);
-                return n.x >= 19 && n.x <= radioSwitch.mouth.x-1 && Math.abs(n.y-56)<=7 ? 3 : 0;
+                return n.y >= radioSwitch.mouth.y-15 && n.y <= radioSwitch.mouth.y && Math.abs(n.x-radioSwitch.mouth.x)<=7 ? 3 : 0;
             }
             onPressed: mouse => {
                 const hand = Qt.point(mouse.x,mouse.y);
@@ -500,7 +502,7 @@ Item {
             const part=gripAt(x,y);
             if (!antenna.antennaSeated && part===2) {
                 const n=movingAssembly.mapFromItem(radioSwitch,x,y);
-                if (n.x>=28 && n.x<=35 && Math.abs(n.y-56)<=6) return 1;
+                if (n.y>=radioSwitch.mouth.y-6 && n.y<=radioSwitch.mouth.y+1 && Math.abs(n.x-radioSwitch.mouth.x)<=6) return 1;
             }
             return part ? part+1 : 0;
         }
@@ -521,12 +523,12 @@ Item {
         readonly property point mouth: fixedSocket.contactCenter
         function overSocket(x,y) {
             const p = pocket.mapFromItem(radioSwitch,x,y);
-            return p.x >= mouth.x + 1 && p.x <= 40 && Math.abs(p.y-mouth.y) <= 5;
+            return p.y >= mouth.y + 1 && p.y <= 64 && Math.abs(p.x-mouth.x) <= 5;
         }
         function overCollar(x,y) {
             if (!antenna.antennaSeated || antenna.workspaceArt) return false;
             const n=movingAssembly.mapFromItem(radioSwitch,x,y);
-            return n.x>=28 && n.x<=35 && Math.abs(n.y-56)<=6;
+            return n.y>=radioSwitch.mouth.y-6 && n.y<=radioSwitch.mouth.y+1 && Math.abs(n.x-radioSwitch.mouth.x)<=6;
         }
         function gripAt(x,y) {
             if (antenna.workspaceArt) return 0;
@@ -535,7 +537,7 @@ Item {
                     && mast.y >= mastForm.headY-4 && mast.y <= mastForm.height+3)
                 return mast.y <= 32 ? 1 : 2;
             const nut = movingAssembly.mapFromItem(radioSwitch,x,y);
-            return nut.x >= 19 && nut.x <= 36.7 && Math.abs(nut.y-56) <= 7 ? 2 : 0;
+            return nut.y >= mouth.y-15 && nut.y <= mouth.y+1 && Math.abs(nut.x-mouth.x) <= 7 ? 2 : 0;
         }
         // The tip conveys actual mechanical/network readback only. A
         // retracted red tip must not turn orange/magenta grip ink red.
@@ -565,8 +567,8 @@ Item {
             moved = true;
             if (pressKind !== Qt.LeftButton) return;
             if (grab === 4) {
-                looseDrag = Qt.point(Math.max(-12, Math.min(6,-4 + dx/localScale)),
-                    Math.max(-5, Math.min(5,dy/localScale)));
+                looseDrag = Qt.point(Math.max(-5, Math.min(5,dx/localScale)),
+                    Math.max(-12, Math.min(6,-4 + dy/localScale)));
                 return;
             }
             const axial = dx*shaftAxis.x + dy*shaftAxis.y;
@@ -588,7 +590,7 @@ Item {
             if (antenna.desktopParked || antenna.antennaSeated || !antenna.controlsReady || !antenna.attachedToHiFi
                     || !fixedSocket.visible || !pocket.visible || !nose
                     || nose.x < 0 || nose.x > pocket.width || nose.y < 0 || nose.y > pocket.height
-                    || Math.abs(nose.x-mouth.x) > 1.3 || Math.abs(nose.y-mouth.y) > 1.45)
+                    || Math.abs(nose.x-mouth.x) > 1.45 || Math.abs(nose.y-mouth.y) > 1.3)
                 return false;
             antenna.antennaSeated=true;
             antenna.collarLocked=true;
@@ -607,7 +609,7 @@ Item {
             if (pressKind !== Qt.LeftButton || socket || (antenna.antennaSeated
                     && (!antenna.tuningAllowed || overCollar(mouse.x,mouse.y)))) return;
             grab = antenna.antennaSeated ? part : 4;
-            if (grab === 4) looseDrag=Qt.point(-4,0);
+            if (grab === 4) looseDrag=Qt.point(0,-4);
             pickupSweep = antenna.elbowSweep;
             pickupPitch = antenna.elbowPitch;
             pickupRaised = antenna.shaftRaised;
@@ -666,7 +668,7 @@ Item {
                 // Fixed rim and movable collar carry the same actual action.
                 Rectangle {
                     objectName: "mediaDeckWifiSocketSpill"
-                    x: 34.55; y: 52.15; width: .65; height: 7.7; radius: .32
+                    x: fixedSocket.mouthX-3.85; y: fixedSocket.mouthY+.55; width: 7.7; height: .65; radius: .32
                     color: antenna.collarInteractionInk
                     opacity: antenna.hardwareStrength(1)
                     visible: opacity>0 && antenna.antennaSeated
@@ -684,8 +686,8 @@ Item {
                 x: antenna.workspaceArt ? workspace.paintNose.x-radioSwitch.mouth.x*scale : 0
                 y: antenna.workspaceArt ? workspace.paintNose.y-radioSwitch.mouth.y*scale : 0
                 transform: Translate {
-                    x: antenna.workspaceArt ? 0 : radioSwitch.grab === 4 ? radioSwitch.looseDrag.x : antenna.antennaSeated ? antenna.seatedTrim.x : -4
-                    y: antenna.workspaceArt ? 0 : radioSwitch.grab === 4 ? radioSwitch.looseDrag.y : antenna.antennaSeated ? antenna.seatedTrim.y : 0
+                    x: antenna.workspaceArt ? 0 : radioSwitch.grab === 4 ? radioSwitch.looseDrag.x : antenna.antennaSeated ? antenna.seatedTrim.x : 0
+                    y: antenna.workspaceArt ? 0 : radioSwitch.grab === 4 ? radioSwitch.looseDrag.y : antenna.antennaSeated ? antenna.seatedTrim.y : -4
                     Behavior on x {
                         enabled: radioSwitch.grab !== 4
                         NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
@@ -703,7 +705,7 @@ Item {
                     Behavior on collarPhase { NumberAnimation { duration:140 } }
                     Rectangle {
                         objectName: "mediaDeckWifiCollarInteractionRim"
-                        x: 30.25; y: 52.3; width: .56; height: 7.35; radius: .28
+                        x: fixedSocket.mouthX-3.65; y: fixedSocket.mouthY-3.75; width: 7.35; height: .56; radius: .28
                         color: antenna.collarInteractionInk
                         opacity: antenna.hardwareStrength(1)
                         visible: opacity>0
@@ -711,7 +713,7 @@ Item {
                     }
                 }
                 Item {
-                    x: 21.25; y: 1; width: 7.5; height: 55
+                    x: fixedSocket.mastHingeX-3.75; y: fixedSocket.mastHingeY-55; width: 7.5; height: 55
                     transformOrigin: Item.Bottom
                     rotation: antenna.elbowSweep
                     Item {
@@ -784,7 +786,7 @@ Item {
                 Rectangle {
                     id: pivotHead
                     objectName: "mediaDeckWifiPivotHead"
-                    x: 21.75; y: 52.75; width: 6.5; height: 6.5; radius: 3.25
+                    x: fixedSocket.mastHingeX-3.25; y: fixedSocket.mastHingeY-3.25; width: 6.5; height: 6.5; radius: 3.25
                     color: "#CBC2CE"; border.color: "#807386"
                     Rectangle {
                         objectName: "mediaDeckWifiPivotInteractionRim"

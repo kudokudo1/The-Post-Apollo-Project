@@ -1,3 +1,4 @@
+import "SoulFillLayerPolicy.js" as FillPaint
 import QtQuick
 import "SoulLayoutPreferencePolicy.js" as LayoutPolicy
 import "SoulSnapGeometry.js" as Snap
@@ -128,8 +129,14 @@ QtObject {
     property int figureBendA:35
     property int figureBendB:-25
     property bool figureFill:false
+    property string figureFillKind:"solid"
+    property int figureFillAngle:0
+    property int figureFillCell:24
+    property string figureFillPattern:"checker"
     function setFigureMode(mode){if(!figureModes.some(v=>v.id===mode))return false;figureMode=mode;return true;}
-    function figureSettings(){const colors=colorDraft.gradientColors();if(colorDraft.selectedAlpha===0)colors[1]={hex:colorDraft.slotHex(colorDraft.frontSlot==="primary"?"secondary":"primary"),alpha:255};return {mode:figureMode,sides:figureSides,starPoints:figureStarPoints,inner:figureInner,bendA:figureBendA,bendB:figureBendB,strokeAlpha:colors[0].alpha,fill:figureFill&&["rectangle","ellipse","polygon","star"].includes(figureMode),fillHex:colors[1].hex,fillAlpha:colors[1].alpha};}
+    function figureSettings(){const colors=colorDraft.gradientColors();if(colorDraft.selectedAlpha===0)colors[1]={hex:colorDraft.slotHex(colorDraft.frontSlot==="primary"?"secondary":"primary"),alpha:255};const q={mode:figureMode,sides:figureSides,starPoints:figureStarPoints,inner:figureInner,bendA:figureBendA,bendB:figureBendB,strokeAlpha:colors[0].alpha,fill:figureFill&&["rectangle","ellipse","polygon","star"].includes(figureMode),fillHex:colors[1].hex,fillAlpha:colors[1].alpha};
+        if(q.fill&&figureFillKind!=="solid"){const f=FillPaint.seed(figureFillKind,colors[0],colors[1]);if(f){f.angle=figureFillAngle;f.size=figureFillCell;f.pattern=figureFillPattern;if(FillPaint.valid(f)){q.fillRecipe=f;q.fillAlpha=255;}}}
+        return q;}
     readonly property string activeStrokeKey:paneOneActiveButton||"workspace"
     readonly property var activeStroke:strokeFor(activeStrokeKey)
     function stabilizerAvailable(key){return ["1:0","1:1","1:2","1:3","1:4","1:5"].includes(key);}

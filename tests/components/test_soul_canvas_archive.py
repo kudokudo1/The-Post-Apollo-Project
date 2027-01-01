@@ -586,6 +586,14 @@ class CanvasArchiveTest(unittest.TestCase):
             doc={"version":1,"name":"Figure","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
             entry=call({"operation":"save","source":None,"document":doc})["entry"]
             self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            recipe={"version":1,"kind":"pattern","colorA":{"hex":"#ff0000","alpha":255},"colorB":{"hex":"#0000ff","alpha":0},"angle":90,"size":12,"pattern":"checker"}
+            shaped=dict(mark,figure=dict(figure,fillRecipe=recipe))
+            frame={"width":120,"height":120,"paperColor":None,"folders":[],"layers":[{"id":"layer-1","opacity":100,"blendMode":"normal","folderId":"","refs":[0]}]}
+            typed=dict(doc,layers=[dict(layer,content=[shaped])],timelapse={"version":1,"enabled":False,"paused":False,"marks":[shaped],"frames":[frame]})
+            saved=call({"operation":"save","source":None,"document":typed})["entry"]
+            self.assertEqual(call({"operation":"open","ref":saved["ref"]})["entry"]["document"],typed)
+            for invalid in (dict(shaped,figure=dict(figure,mode="curve",fill=False,fillRecipe=recipe)),dict(shaped,figure=dict(figure,fillRecipe=dict(recipe,size=0)))):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,content=[invalid])])})["ok"])
             for invalid in (dict(mark,figure=dict(figure,starPoints=33)),dict(mark,figure=dict(figure,mode="curve")),dict(mark,points=[[0,0]]),dict(mark,figure=dict(figure,strokeAlpha=256))):
                 self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,content=[invalid])])})["ok"])
 

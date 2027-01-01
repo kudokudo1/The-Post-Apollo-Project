@@ -605,7 +605,8 @@ def stroke_record(value,w,h,mask=False):
         need(1+sum(max(abs(b[0]-a[0]),abs(b[1]-a[1])) for a,b in zip(points,points[1:]))<=(8192 if value.get("softEdge") is True else 32768),"PIXEL_STROKE_LIMIT")
     if value.get("tool")=="line":need(len(points)<=2,"CONTENT_NOT_SUPPORTED")
     if value.get("tool")=="figure":
-        f=value["figure"];exact(f,("mode","sides","starPoints","inner","bendA","bendB","strokeAlpha","fill","fillHex","fillAlpha"))
+        f=value["figure"];exact(f,("mode","sides","starPoints","inner","bendA","bendB","strokeAlpha","fill","fillHex","fillAlpha")+(("fillRecipe",) if "fillRecipe" in f else ()))
+        if "fillRecipe" in f:need(not mask and f["mode"] in ("rectangle","ellipse","polygon","star"),"INVALID_SHAPE_FILL");fill_layer_recipe(f["fillRecipe"])
         need(f["mode"] in ("curve","polyline","continuous-curve","bezier","rectangle","ellipse","polygon","star"),"INVALID_FIGURE")
         need(len(points)>=2 and (f["mode"] in ("polyline","continuous-curve") or len(points)==2),"INVALID_FIGURE_POINTS")
         integer(f["sides"],3,64);integer(f["starPoints"],3,32);integer(f["inner"],10,95);integer(f["bendA"],-100,100);integer(f["bendB"],-100,100)

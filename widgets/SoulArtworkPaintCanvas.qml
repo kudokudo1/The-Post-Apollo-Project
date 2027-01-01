@@ -143,7 +143,8 @@ Canvas{
         const X=v=>v*scale-panX,Y=v=>v*scale-panY,first=pts[0],last=pts[pts.length-1];
         const ax=X(first[0]),ay=Y(first[1]),bx=X(last[0]),by=Y(last[1]);
         const cx=(ax+bx)/2,cy=(ay+by)/2,rx=Math.abs(bx-ax)/2,ry=Math.abs(by-ay)/2;
-        ctx.globalCompositeOperation=Alpha.paintOp(m,"source-over");ctx.lineWidth=m.width*scale;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();
+        ctx.globalCompositeOperation=Alpha.paintOp(m,"source-over");ctx.lineWidth=m.width*scale;ctx.lineCap="round";ctx.lineJoin="round";
+        function contour(){ctx.beginPath();
         if(q.mode==="rectangle")ctx.rect(Math.min(ax,bx),Math.min(ay,by),rx*2,ry*2);
         else if(q.mode==="ellipse"){
             const k=.5522847498;ctx.moveTo(cx+rx,cy);ctx.bezierCurveTo(cx+rx,cy+k*ry,cx+k*rx,cy+ry,cx,cy+ry);ctx.bezierCurveTo(cx-k*rx,cy+ry,cx-rx,cy+k*ry,cx-rx,cy);ctx.bezierCurveTo(cx-rx,cy-k*ry,cx-k*rx,cy-ry,cx,cy-ry);ctx.bezierCurveTo(cx+k*rx,cy-ry,cx+rx,cy-k*ry,cx+rx,cy);ctx.closePath();
@@ -159,7 +160,15 @@ Canvas{
             if(q.mode==="polyline")for(let i=1;i<pts.length;i++)ctx.lineTo(X(pts[i][0]),Y(pts[i][1]));
             else {for(let i=1;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];ctx.quadraticCurveTo(X(a[0]),Y(a[1]),X((a[0]+b[0])/2),Y((a[1]+b[1])/2));}ctx.lineTo(bx,by);}
         }
-        if(q.fill&&q.fillAlpha>0){ctx.globalAlpha=m.opacity/100*q.fillAlpha/255;ctx.fillStyle=q.fillHex;ctx.fill();}
+        }
+        contour();
+        if(q.fill&&q.fillAlpha>0){
+            if(q.fillRecipe){
+                ctx.save();ctx.clip();
+                FillPaint.paint(ctx,q.fillRecipe,Math.min(first[0],last[0]),Math.min(first[1],last[1]),Math.abs(last[0]-first[0]),Math.abs(last[1]-first[1]),scale,panX,panY,width,height,m.opacity/100*q.fillAlpha/255,Alpha.paintOp(m,"source-over"));
+                ctx.restore();contour();
+            }else{ctx.globalAlpha=m.opacity/100*q.fillAlpha/255;ctx.fillStyle=q.fillHex;ctx.fill();}
+        }
         if(m.erase||q.strokeAlpha>0){ctx.globalCompositeOperation=Alpha.paintOp(m,m.erase?"destination-out":"source-over");ctx.globalAlpha=m.opacity/100*(m.erase?1:q.strokeAlpha/255);ctx.strokeStyle=m.color;ctx.stroke();}
     }
     function textMark(ctx,m){

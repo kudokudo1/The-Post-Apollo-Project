@@ -84,6 +84,7 @@ Item{
                                     active:commandButton.openKey;anchors.fill:parent;anchors.margins:2
                                     sourceComponent:OpenActionContent {
                                         caption:commandRow.row.label;captionColor:commandButton.primaryColor;captionPixelSize:9
+                                        artworkHovered:commandButton.interactive&&commandButton.hovered;artworkPressed:commandButton.interactive&&commandButton.pressed;artworkSelected:commandButton.interactive&&commandButton.selected
                                         illuminate:commandButton.interactive&&!commandButton.hovered&&!commandButton.pressed&&!commandButton.selected
                                     }
                                 }

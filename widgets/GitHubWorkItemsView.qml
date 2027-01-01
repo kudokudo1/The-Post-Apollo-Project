@@ -210,6 +210,7 @@ Item {
             ? 2
             : 1
         border.color:
+            openKey ? (mouse.pressed || selectedAction ? Colors.magenta : Colors.orange) :
             keyboardSelector || mouseSelector
             ? Colors.orange
             : selectedAction
@@ -273,6 +274,7 @@ Item {
             sourceComponent:OpenActionContent {
                 caption:button.label;captionPixelSize:9
                 captionColor:button.keyboardSelector||button.selectedAction?Colors.magenta:Colors.orange
+                artworkHovered:button.enabledAction&&(mouse.containsMouse||button.keyboardSelector);artworkPressed:button.enabledAction&&mouse.pressed;artworkSelected:button.enabledAction&&button.selectedAction
                 illuminate:button.enabledAction&&!mouse.containsMouse&&!button.selectedAction&&!button.keyboardSelector
             }
         }

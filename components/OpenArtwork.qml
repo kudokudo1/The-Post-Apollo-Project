@@ -1,14 +1,15 @@
 import QtQuick
 
-// The approved V16 flat B2 flip-key (no blade reflection). No role palette or duplicate glyph
-// alters its ink; the surrounding control owns interaction and state feedback.
+// Exact approved V16 geometry. Only the silver structural front changes with
+// button state; projected depth, colored markers and true holes stay intact.
 Image {
     id: artwork
     objectName: "openKeyArtwork"
     property bool horizontal: false
     property bool rightFacing: false
     readonly property string artworkVariant: rightFacing ? "right" : (horizontal ? "horizontal" : "diagonal")
-    source: Qt.resolvedUrl("../assets/icons/open-key-" + artworkVariant + ".svg")
+    property string inkState: ""
+    source: Qt.resolvedUrl("../assets/icons/open-key-" + artworkVariant + (inkState ? "-" + inkState : "") + ".svg")
     fillMode: Image.PreserveAspectFit
     asynchronous: false
     smooth: true

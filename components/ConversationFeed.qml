@@ -691,7 +691,7 @@ Rectangle {
                                 : Colors.black
                             border.width: 1
                             border.color:
-                                openKey?Colors.orange:messageDelegate.outgoing
+                                openKey?(richActionMouse.pressed?Colors.magenta:Colors.orange):messageDelegate.outgoing
                                 ? Colors.orange
                                 : Colors.cyan
 
@@ -718,6 +718,7 @@ Rectangle {
                                     caption:String(richActionButton.modelData.label||"")
                                     captionPixelSize:8
                                     captionColor:richActionMouse.pressed?Colors.black:Colors.orange
+                                    artworkHovered:richActionMouse.containsMouse;artworkPressed:richActionMouse.pressed
                                     illuminate:!richActionMouse.pressed&&!richActionMouse.containsMouse
                                 }
                             }

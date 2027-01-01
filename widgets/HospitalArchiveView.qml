@@ -237,11 +237,11 @@ Item {
         pressedForegroundColor: Colors.black
 
         // Accent is semantic, independent of yellow hover and magenta press.
-        idleBorderColor: accentColor
-        hoverBorderColor: specialAction ? accentColor : Colors.orange
-        selectedBorderColor: hoverBorderColor
-        keyboardSelectedBorderColor: hoverBorderColor
-        pressedBorderColor: specialAction ? accentColor : Colors.orange
+        idleBorderColor: openKey ? Colors.orange : accentColor
+        hoverBorderColor: openKey ? Colors.orange : specialAction ? accentColor : Colors.orange
+        selectedBorderColor: openKey ? Colors.magenta : hoverBorderColor
+        keyboardSelectedBorderColor: openKey ? Colors.orange : hoverBorderColor
+        pressedBorderColor: openKey ? Colors.magenta : specialAction ? accentColor : Colors.orange
         // Border thickness normalization is still a separate decision.
         idleBorderWidth: 1
         hoverBorderWidth: 1
@@ -298,7 +298,8 @@ Item {
             active:action.openKey;anchors.fill:parent
             sourceComponent:OpenActionContent {
                 caption:action.fullLabel;captionColor:action.foregroundColor
-                illuminate:action.available&&!action.hovered&&!action.pressed&&!action.selected
+                artworkHovered:action.available&&(action.hovered||action.cursorPrimaryNotActivated);artworkPressed:action.available&&action.pressed;artworkSelected:action.available&&action.selected
+                illuminate:action.available&&!action.hovered&&!action.pressed&&!action.selected&&!action.cursorPrimaryNotActivated
             }
         }
         GohuText {

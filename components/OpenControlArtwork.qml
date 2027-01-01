@@ -8,11 +8,16 @@ Item {
     property bool horizontal: false
     property bool rightFacing: false
     property bool illuminate: true
+    property bool artworkHovered: false
+    property bool artworkPressed: false
+    property bool artworkSelected: false
+    readonly property string inkState: artworkPressed ? "held" : artworkSelected ? "selected" : artworkHovered ? "hover" : ""
     OpenArtwork {
         id: artwork
         anchors.fill: parent
         horizontal: control.horizontal
         rightFacing: control.rightFacing
+        inkState: control.inkState
     }
     Image {
         id: markers

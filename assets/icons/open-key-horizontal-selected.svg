@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="2.000 19.000 134.100 54.000" width="134" height="54">
+  <title>Post Apollo Open — Horizontal / Clear lanyard separation, continuous stepped shadow and restored angled blade tip / aligned fob centerline and visible-apex shadow / flat silver, without reflection</title>
+  <desc>Flip-out car-key fob in silver and violet relief, with orange release star, orange hinge catch, cyan polygon and orange star centered on the lanyard axis, true transparent fob interior and key-ring aperture and edge-only original violet inner relief, shared flush blade mating face and physically projected edge faces. True through-cut central blade channel; lanyard eye uniformly shifted inward 1.8 local units with actual transparent clearance from the shell and slightly thicker edge-driven inner relief with one shallow shoulder into a straight strip, original angled front tip restored exactly; every shadow-side endpoint follows the shared screen-space +3.1,+4 depth vector.</desc>
+  <defs>
+    <linearGradient id="shaft" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#C74EC7"/><stop offset=".44" stop-color="#C74EC7"/><stop offset=".52" stop-color="#C74EC7"/><stop offset="1" stop-color="#C74EC7"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#C74EC7"/><stop offset=".65" stop-color="#C74EC7"/><stop offset="1" stop-color="#C74EC7"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(0 67 44)" stroke-linejoin="miter" stroke-linecap="square">
+    <!-- Raised fob shell: only visible projected side walls, never a translated filled silhouette. -->
+    <path d="M65.000 53.000L57.000 62.000L60.100 66.000L68.100 57.000Z" fill="#A4569C"/>
+    <path d="M57.000 62.000L46.000 66.000L49.100 70.000L60.100 66.000Z" fill="#A4569C"/>
+    <path d="M46.000 66.000L13.000 66.000L16.100 70.000L49.100 70.000Z" fill="#A879ED"/>
+    <path d="M13.000 66.000L5.000 58.000L8.100 62.000L16.100 70.000Z" fill="#A4569C"/>
+    <!-- Restrained edge-driven relief: one gentle shoulder from the thicker
+         upper corner to a straight left strip. It does not follow the eye. -->
+    <path d="M9.000000 56.000000L9.000000 32.000000L14.000000 26.000000L45.000000 26.000000L54.000000 30.000000L61.000000 37.000000L59.300000 37.704163L54.104493 32.508656L44.522517 28.250000L14.337904 28.250000L10.700000 32.615485L10.700000 33.800000L10.300000 36.800000L10.300000 57.560000Z" fill="#563B6D"/>
+    <path d="M13.000 22.000L46.000 22.000L57.000 26.000L65.000 35.000L65.000 53.000L57.000 62.000L46.000 66.000L13.000 66.000L5.000 58.000L5.000 30.000ZM14.000 26.000L45.000 26.000L54.000 30.000L61.000 37.000L61.000 51.000L54.000 58.000L45.000 62.000L14.000 62.000L9.000 56.000L9.000 32.000Z" fill="url(#rim)" fill-rule="evenodd"/>
+    <!-- The lanyard eye has only its physically visible inner wall, clipped to the aperture. Nothing outside the hole is shadow-filled. -->
+    <path d="M15.800 37.000L18.800 37.000L20.800 39.581L20.800 41.000L18.900 41.000Z" fill="#563B6D"/>
+    <path d="M18.800 37.000L20.800 39.000L20.800 39.000L20.800 39.581Z" fill="#563B6D"/>
+    <path d="M13.800 49.000L13.800 39.000L16.900 43.000L16.900 51.000L15.800 51.000L13.800 49.000Z" fill="#563B6D"/>
+    <path d="M13.800 39.000L15.800 37.000L18.900 41.000L16.900 43.000Z" fill="#563B6D"/>
+    <path d="M14.800 34.000L19.800 34.000L23.800 38.000L23.800 50.000L19.800 54.000L14.800 54.000L10.800 50.000L10.800 38.000ZM15.800 37.000L18.800 37.000L20.800 39.000L20.800 49.000L18.800 51.000L15.800 51.000L13.800 49.000L13.800 39.000Z" fill="url(#rim)" fill-rule="evenodd"/>
+    <path d="M14 26H45L54 30" fill="none" stroke="#C74EC7" stroke-width="1.1"/>
+    <!-- Physical pivot seam meets the deployed steel blade end-to-end. The cyan
+         catch is inset clear of the purple bevel and metal hinge. -->
+    <path d="M55 32L60 37V51L55 56" fill="none" stroke="#A879ED" stroke-width="2.2"/>
+    <path d="M50.8 36L52.8 34.3L54.8 36V42L52.8 43.7L50.8 42Z" fill="#ED981A"/>
+    <!-- Cyan octagonal contour and orange star, with a genuinely transparent interior and no dark outer plate. -->
+    <g transform="translate(0 2)">
+    <path d="M30.000 34.000L41.000 34.000L45.000 38.000L45.000 46.000L41.000 50.000L30.000 50.000L28.000 46.000L28.000 38.000Z" fill="none" stroke="#55CFCA" stroke-width="2.9"/>
+    <path d="M36.5 36.8Q37.2 41.3 41.7 42Q37.2 42.7 36.5 47.2Q35.8 42.7 31.3 42Q35.8 41.3 36.5 36.8Z" fill="#ED981A"/>
+    </g>    <!-- The same thickness direction defines the exposed metal and shell edges. -->
+    <path d="M68.100 39.000L121.100 39.000L130.553636 43.479848L133.991255 48.063340L129.445093 52.609501L121.100 54.000L114.100 54.000L110.100 49.000L105.100 49.000L105.100 57.000L98.100 57.000L98.100 51.000L93.100 51.000L93.100 55.000L86.100 55.000L83.100 50.000L75.100 50.000L70.100 57.000L68.100 57.000ZM74.100 40.650L119.100 40.650L125.750 44.400L121.100 48.550L74.100 48.550L71.800 46.550L71.800 42.650Z" fill="#695875" fill-rule="evenodd"/>
+    <!-- The unchanged white mitered tip has actual visible outer corners. Project these corners with the shared depth, underlapping only beneath the front. -->
+    <path d="M127.000000 40.000000L130.000000 44.000000L130.891255 44.063340L133.991255 48.063340L130.553636 43.479848L127.453636 39.479848Z" fill="#8CA6AC"/>
+    <path d="M130.000000 44.000000L126.000000 48.000000L126.345093 48.609501L129.445093 52.609501L133.991255 48.063340L130.891255 44.063340Z" fill="#74687E"/>
+    <path d="M126.000000 48.000000L118.000000 50.000000L121.100000 54.000000L129.445093 52.609501L126.345093 48.609501Z" fill="#80748A"/>
+    <path d="M118.000 50.000L111.000 50.000L114.100 54.000L121.100 54.000Z" fill="#80748A"/>
+    <path d="M111.000 50.000L107.000 45.000L110.100 49.000L114.100 54.000Z" fill="#80748A"/>
+    <path d="M107.000 45.000L102.000 45.000L105.100 49.000L110.100 49.000Z" fill="#80748A"/>
+    <path d="M102.000 45.000L102.000 53.000L105.100 57.000L105.100 49.000Z" fill="#8CA6AC"/>
+    <path d="M102.000 53.000L95.000 53.000L98.100 57.000L105.100 57.000Z" fill="#80748A"/>
+    <path d="M95.000 47.000L90.000 47.000L93.100 51.000L98.100 51.000Z" fill="#80748A"/>
+    <path d="M90.000 47.000L90.000 51.000L93.100 55.000L93.100 51.000Z" fill="#8CA6AC"/>
+    <path d="M90.000 51.000L83.000 51.000L86.100 55.000L93.100 55.000Z" fill="#80748A"/>
+    <path d="M80.000 46.000L72.000 46.000L75.100 50.000L83.100 50.000Z" fill="#80748A"/>
+    <path d="M72.000 46.000L67.000 53.000L70.100 57.000L75.100 50.000Z" fill="#80748A"/>
+    <path d="M67.000 53.000L65.000 53.000L68.100 57.000L70.100 57.000Z" fill="#80748A"/>
+        <!-- Projected inner walls mathematically clipped to the aperture, without masks or renderer-specific clipping. -->
+    <path d="M71.000 36.650L116.000 36.650L119.100 40.650L74.100 40.650Z" fill="#657884"/>
+    <path d="M116.000 36.650L122.650 40.400L122.650 40.400L121.104 41.780L119.100 40.650Z" fill="#80748A"/>
+    <path d="M71.000 44.550L68.700 42.550L68.700 42.550L68.700 38.650L71.800 42.650L71.800 44.550Z" fill="#80748A"/>
+    <path d="M68.700 38.650L71.000 36.650L74.100 40.650L71.800 42.650Z" fill="#80748A"/>
+    <path d="M65.000 35.000L118.000 35.000L127.000 40.000L130.000 44.000L126.000 48.000L118.000 50.000L111.000 50.000L107.000 45.000L102.000 45.000L102.000 53.000L95.000 53.000L95.000 47.000L90.000 47.000L90.000 51.000L83.000 51.000L80.000 46.000L72.000 46.000L67.000 53.000L65.000 53.000ZM71.000 36.650L116.000 36.650L122.650 40.400L118.000 44.550L71.000 44.550L68.700 42.550L68.700 38.650Z" fill="#C74EC7" fill-rule="evenodd" stroke="none"/>
+    <path d="M65.000 35.000L118.000 35.000L127.000 40.000L130.000 44.000L126.000 48.000L118.000 50.000L111.000 50.000L107.000 45.000L102.000 45.000L102.000 53.000L95.000 53.000L95.000 47.000L90.000 47.000L90.000 51.000L83.000 51.000L80.000 46.000L72.000 46.000L67.000 53.000L65.000 53.000Z" fill="none" stroke="#C74EC7" stroke-width="1.35"/>
+    <path d="M71.000 36.650L116.000 36.650L122.650 40.400L118.000 44.550L71.000 44.550L68.700 42.550L68.700 38.650Z" fill="none" stroke="#C74EC7" stroke-width="1.0"/>
+    <!-- Exposed hinge pin retained inside the shell tab, adjacent to the exact common mating face, not overlaid by the blade. -->
+    <circle cx="61.5" cy="43" r="2.0" fill="#657884" stroke="#C74EC7" stroke-width="1.1"/>
+  </g>
+</svg>

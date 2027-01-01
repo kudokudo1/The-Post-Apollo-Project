@@ -9,6 +9,40 @@ Scope {
     required property var bottomPanel
     required property var targetOutput
     property var prepareJobs: []
+    property var desiredOutput: targetOutput
+    // First observed QML checkpoint is the monotonic origin. Completion
+    // callbacks may run after other construction; these are NOT build durations.
+    property var milestones: []
+    property bool milestoneClockStarted: false
+    readonly property var milestoneIds: [
+        "appcontrol-host", "media", "camera", "hospital", "finance-host", "git-host",
+        "company-network", "tasks", "forest", "apollo-hub", "network", "cpuplus",
+        "weather", "volume", "social", "time", "notifications", "trash", "tomograph",
+        "projector", "creation-station", "music-creation-station", "soul", "cherry", "credenza", "power",
+        "shell-completed", "event-loop", "top-assigned", "top-mapped", "top-frame",
+        "dock-assigned", "dock-mapped", "dock-frame", "rails-ready", "finance-prewarm", "git-prewarm"
+    ]
+    ElapsedTimer { id: milestoneClock }
+    function record(id) {
+        if (railsReported || !milestoneClock || !Array.isArray(milestoneIds) || !Array.isArray(milestones)
+                || milestoneIds.indexOf(id) < 0 || milestones.some(row => row.id === id)) return;
+        let ms = 0;
+        if (!milestoneClockStarted) {
+            milestoneClock.restartMs();
+            milestoneClockStarted = true;
+        } else ms = Math.round(milestoneClock.elapsedMs());
+        if (ms < 0 || ms > 600000) return;
+        milestones = milestones.concat([{id: id, elapsedMs: ms}]);
+        console.info("STARTUP_MILESTONE // " + id + " // from-first-ms=" + ms);
+    }
+    readonly property bool topAssigned: !!desiredOutput && topPanel?.screen === desiredOutput
+    readonly property bool dockAssigned: !!desiredOutput && bottomPanel?.screen === desiredOutput
+    readonly property bool topMapped: topAssigned && !!topPanel?.backingWindowVisible
+    readonly property bool dockMapped: dockAssigned && !!bottomPanel?.backingWindowVisible
+    onTopAssignedChanged: if (topAssigned) record("top-assigned")
+    onDockAssignedChanged: if (dockAssigned) record("dock-assigned")
+    onTopMappedChanged: if (topMapped) record("top-mapped")
+    onDockMappedChanged: if (dockMapped) record("dock-mapped")
     property bool initialized: false
     property bool released: false
     property bool railsReported: false
@@ -23,6 +57,7 @@ Scope {
         && bottomPanel.screen === targetOutput && bottomPanel.backingWindowVisible
     readonly property bool ready: initialized && topEligible && bottomEligible && topPainted && bottomPainted
     onReadyChanged: if (ready && !railsReported) {
+        record("rails-ready");
         railsReported = true;
         console.info("WIDGET_LIFECYCLE // shell // rails-rendered // ms=" + (Date.now() - startedAt));
     }
@@ -41,13 +76,18 @@ Scope {
     onBottomEligibleChanged: if (!released) { if (!bottomEligible) bottomPainted = false; Qt.callLater(requestFrames); }
     Connections {
         target: coordinator.topEligible && !coordinator.topPainted ? coordinator.topWindow : null
-        function onFrameSwapped() { if (coordinator.topEligible) coordinator.topPainted = true; }
+        function onFrameSwapped() { if (coordinator.topEligible) { coordinator.record("top-frame"); coordinator.topPainted = true; } }
     }
     Connections {
         target: coordinator.bottomEligible && !coordinator.bottomPainted ? coordinator.bottomWindow : null
-        function onFrameSwapped() { if (coordinator.bottomEligible) coordinator.bottomPainted = true; }
+        function onFrameSwapped() { if (coordinator.bottomEligible) { coordinator.record("dock-frame"); coordinator.bottomPainted = true; } }
     }
     Component.onCompleted: Qt.callLater(function() {
+        coordinator.record("event-loop");
+        if (coordinator.topAssigned) coordinator.record("top-assigned");
+        if (coordinator.topMapped) coordinator.record("top-mapped");
+        if (coordinator.dockAssigned) coordinator.record("dock-assigned");
+        if (coordinator.dockMapped) coordinator.record("dock-mapped");
         coordinator.initialized = true;
         console.info("WIDGET_LIFECYCLE // shell // event-loop // ms=" + (Date.now() - coordinator.startedAt));
         coordinator.requestFrames();

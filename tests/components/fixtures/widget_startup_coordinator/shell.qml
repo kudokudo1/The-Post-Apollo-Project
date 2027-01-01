@@ -60,7 +60,7 @@ ShellRoot {
             }
             if (fixture.phase === 1) {
                 if (!gate.released || !host.pendingComponent || host.pendingComponent.status !== Component.Ready || missing.pendingComponent) return;
-                if (!fixture.check(fixture.jobCalls === 1 && gate.topPainted && gate.bottomPainted, "both submitted rails release one job")) return;
+                if (!fixture.check(fixture.jobCalls === 1 && gate.topPainted && gate.bottomPainted && gate.milestones.some(row=>row.id==="event-loop") && gate.milestones.some(row=>row.id==="rails-ready"), "both submitted rails release one job; real monotonic milestones")) return;
                 if (!fixture.check(!host.window && !host.pendingIncubator && record.mounts === 0, "compile-only prepare does not construct a window")) return;
                 if (!fixture.check(!missing.failed, "speculative failure does not block first open")) return;
                 host.toggle(); missing.toggle();

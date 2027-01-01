@@ -20,10 +20,11 @@ ShellRoot {
  SoulLayoutDraft{id:layout}
  PanelWindow{
   screen:Quickshell.screens[0];anchors{top:true;left:true}
-  implicitWidth:800;implicitHeight:480;color:"#14101f"
+  implicitWidth:960;implicitHeight:480;color:"#14101f"
   SoulArtboardViewport{id:v;x:0;y:0;width:440;height:400;doc:doc}
   SoulPaneFiveNavigator{id:nav;x:455;y:0;width:180;height:210;viewport:v}
   SoulPaneSixModeOne{id:controls;x:455;y:220;width:245;height:240;draft:layout;viewport:v}
+  SoulSkyGuideSettings{id:guideControls;x:705;y:240;width:240;doc:doc}
   Canvas{
     id:verticalTrack;x:720;y:10;width:24;height:210
     readonly property var mode:doc.selectedBoard?.skyGuide??null
@@ -39,6 +40,7 @@ ShellRoot {
  function check(ok,why){if(!ok){console.error("SOUL_GUIDE_COVERAGE_FAIL",why);Qt.callLater(()=>Qt.exit(1));}return ok;}
  function capture(item,name,next){if(!check(item&&item.visible,"visible "+name))return;h.waiting=true;item.grabToImage(img=>{if(!h.check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png"),"capture "+name))return;h.waiting=false;h.phase=next;});}
  function boardHost(){return find(v,doc.selectedId==="square-1"?"soulWorkspaceSquare":"soulArtboard_"+doc.selectedId);}
+ function artwork(){return find(boardHost(),"soulSceneArtworkComposite_"+doc.selectedId);}
  function mainGuide(){return find(boardHost(),"soulArtboardTransparencyPreview");}
  function layer(){return JSON.stringify(doc.layerList(doc.selectedBoard));}
  Timer{
@@ -50,7 +52,7 @@ ShellRoot {
       if(!h.check(doc.importImage({kind:"image",sha256:h.asset,width:32,height:32},"file://"+Quickshell.env("SOUL_COVERAGE_ASSET"),500,350,"Fixture")&&doc.resizeSelected(300),"real admitted test image and larger canvas"))return;
       v.centerSelected();h.layerState=h.layer();h.seed=doc.selectedBoard.skySeed;h.phase++;return;
    }
-   if(h.phase===1){const image=find(boardHost(),"soulArtboardImage_"+h.asset);if(!image||!image.visible)return;h.capture(image,"unchanged-art-before",2);return;}
+   if(h.phase===1){const image=h.artwork();if(!image||!image.visible||!image.rawReady)return;h.capture(image,"unchanged-art-before",2);return;}
    if(h.phase===2){
       const mode=h.modes[h.modeIndex],utc=mode==="live"?new Date().toISOString().slice(0,19):"2026-12-30T00:00:00";
       if(!h.check(doc.setSkyGuide(mode,0,0,utc)&&doc.setGuideOpacity(h.levels[h.levelIndex]),"set real guide mode and explicit coverage"))return;
@@ -76,7 +78,7 @@ ShellRoot {
       if(h.modeIndex<h.modes.length){h.phase=2;return;}
       h.phase=7;return;
    }
-   if(h.phase===7){const img=find(boardHost(),"soulArtboardImage_"+h.asset);if(!h.check(h.layer()===h.layerState&&img?.visible,"actual preserved art layer"))return;h.capture(img,"unchanged-art-after",8);return;}
+   if(h.phase===7){const img=h.artwork();if(!h.check(h.layer()===h.layerState&&img?.visible&&img.rawReady,"actual preserved visible artwork composite"))return;h.capture(img,"unchanged-art-after",8);return;}
    if(h.phase===8){if(!h.check(doc.spawnCanvas(500,350,180,120,{dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:"#ffffff"},"Paper")&&doc.setGuideOpacity(0),"real paper board independent"))return;v.centerSelected();h.phase++;return;}
    if(h.phase===9){
       const p=find(boardHost(),"soulArtboardPaper"),m=h.mainGuide(),n=find(nav,"soulNavigatorGuide");
@@ -91,10 +93,10 @@ ShellRoot {
       v.centerSelected();h.phase++;return;
    }
    if(h.phase===12){
-      const mode=h.modes[h.modeIndex],m=h.mainGuide(),n=find(nav,"soulNavigatorGuide"),slider=find(controls,"soulPane6OpacitySlider");
-      if(!m||!n||!slider)return;
+      const mode=h.modes[h.modeIndex],m=h.mainGuide(),n=find(nav,"soulNavigatorGuide"),slider=find(guideControls,"soulSkyGuideDensity"),layerSlider=find(controls,"soulPane6OpacitySlider");
+      if(!m||!n||!slider||!layerSlider)return;
       if(mode==="live"||mode==="fixed"){const reader=find(v,"soulAstroGuideReader");if(!reader||reader.pending||reader.receiptKey!==reader.key||reader.stars.length<100)return;}
-      if(!h.check(m.guideCoverage===40&&n.guideCoverage===40&&controls.guideOpacity===40&&slider.currentValue===40&&m.visible&&n.visible,"canonical patterned New default and actual slider"))return;
+      if(!h.check(m.guideCoverage===40&&n.guideCoverage===40&&controls.guideOpacity===40&&slider.currentValue===40&&layerSlider.currentValue===100&&m.visible&&n.visible,"canonical patterned New default and actual slider"))return;
       h.capture(m,"default-"+mode+"-main",13);return;
    }
    if(h.phase===13){h.capture(find(nav,"soulNavigatorGuide"),"default-"+h.modes[h.modeIndex]+"-nav",14);return;}

@@ -52,7 +52,8 @@ ShellRoot{
    if(h.step===2){if(h.click(h.get("soulRailTool_artboard")))h.step++;return;}
    if(h.step===3){if(!h.require(window.artboardOpen&&h.get("soulArtboardControls")&&view.visible&&h.click(h.get("soulArtboardNew")),"contextual controls with live workspace, native New"))return;h.step++;return;}
    if(h.step===4){if(!h.require(d.boardIds.length===2&&d.selectedId==="square-2"&&d.board("square-1").size===120,"independent stable spawned square"))return;
-      h.witness=JSON.parse(JSON.stringify(d.selectedBoard));h.drag(h.get("soulArtboardGrip_square-2"),40,25);h.step++;return;}
+      const pencil=h.get("soulPaneOneSection_2_button_2");if(!h.require(pencil?.selected&&view.brushActive&&h.click(pencil),"actual opening Pencil intentionally owns drawing; deselect it for board movement"))return;h.step=41;return;}
+   if(h.step===41){const grip=h.get("soulArtboardGrip_square-2");if(!h.require(!view.brushActive&&grip?.enabled,"actual neutral canvas grip enabled"))return;h.witness=JSON.parse(JSON.stringify(d.selectedBoard));h.drag(grip,40,25);h.step=5;return;}
    if(h.step===5){if(!h.require(Math.abs(d.selectedBoard.x-h.witness.x-40)<2&&Math.abs(d.selectedBoard.y-h.witness.y-25)<2,"native selected drag logical units"))return;
       if(h.enter("square",240))h.step++;return;}
    if(h.step===6){if(!h.require(d.selectedBoard.size===240&&d.board("square-1").size===120,"actual exact numeric size only on selected board "+d.selectedBoard.size+" notice "+d.notice))return;

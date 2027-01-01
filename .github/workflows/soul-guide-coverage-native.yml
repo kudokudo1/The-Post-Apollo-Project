@@ -97,7 +97,9 @@ jobs:
           assert all(vert.getpixel((x,0))==(104,104,104,255) for x in range(vert.width))
           assert any(vert.getpixel((x,vert.height-1))!=(104,104,104,255) for x in range(vert.width))
           a,b=[Image.open(root/f"unchanged-art-{name}.png").convert("RGBA") for name in ("before","after")]
-          assert a.size==b.size==(32,32) and a.tobytes()==b.tobytes()
+          assert a.size==b.size==(300,300) and a.tobytes()==b.tobytes()
+          # Actual artwork composite, not its hidden image decode source.
+          assert Counter(a.getdata())[(244,45,91,255)]==32*32
           paper=Image.open(root/"unchanged-paper.png").convert("RGB")
           assert set(paper.getdata())=={(255,255,255)}
           print("SOUL_GUIDE_COVERAGE_VISUAL_PASS")

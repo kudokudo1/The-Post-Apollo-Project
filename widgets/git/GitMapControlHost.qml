@@ -12,6 +12,11 @@ Item {
     property string repoRoot: ""
     property bool operatorActive: false
     property bool retireInactivePages: false
+    property bool keepLoadedTopPage: false
+    // Presentation-only warm handoff. Backend work still follows operatorActive.
+    property bool cachedPresentationActive: false
+    readonly property bool cachedViewportReady: fullVisible && candidate.completeIndexedViewport
+        && !lookupQueued && !buildQueued && !pendingResult && !busy && !faulted && !custodyLost
     property string titleText: "REPOSITORY BRANCH MAP"
     property string selectedSha: ""
     signal commitSelected(string sha)
@@ -511,7 +516,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        presentationEnabled: root.operatorActive
+        presentationEnabled: root.operatorActive || root.cachedPresentationActive
         indexedActive: root.fullVisible
         externalSelection: true
         selectedSha: root.selectedSha
@@ -520,13 +525,14 @@ Item {
         titleText: root.titleText
         requestsEnabled: root.operatorActive && root.fullVisible
         retireInactivePages: root.retireInactivePages
+        keepLoadedTopPage: root.keepLoadedTopPage
         custodyBase: root.custodyBase
         custodyLease: root.custodyV2 ? root.activeLease : null
         onCustodyFault: function(g) { Qt.callLater(()=>{ if (root.custodyV2 && root.activeLease && root.sameCustody(root.activeLease.generation,g)) root.invalidateCustodyV2(); }); }
         onReaderBusyChanged: if (!readerBusy && root.pendingResult) root.schedule()
         onScrollPositionChanged: if (root.pendingResult && scrollPosition===0) root.schedule()
         onCommitSelected: function(sha) {
-            if (root.operatorActive) root.commitSelected(sha);
+            if (root.operatorActive || root.cachedPresentationActive) root.commitSelected(sha);
         }
     }
 }

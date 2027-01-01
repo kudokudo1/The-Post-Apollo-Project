@@ -87,3 +87,18 @@ const empty=P.activate(null,{...m,total:0},24,480);
 assert.equal(P.bottomState(empty),"EMPTY LOCAL HISTORY");
 assert.equal(P.requests(empty).requests.length,0);
 console.log("Git map viewport: 100k extent, fast jumps, errors, stale responses and anchor continuity PASS");
+
+// Warm top retention is explicitly opt-in, bounded to one admitted page.
+let warm=P.activate(null,m,24,480);
+let work=P.requests(warm);warm=work.state;
+for(const req of work.requests)warm=P.accept(warm,req,page(req));
+assert.equal(Object.keys(warm.cache).length,2);
+assert.equal(Object.keys(P.retirePages(warm).cache).length,0);
+let parked=P.retirePages(warm,true);
+assert.equal(Object.keys(parked.cache).length,1);
+assert.equal(P.rowAt(parked,0).sha,sha(0));
+assert.equal(Object.keys(parked.pending).length,0);
+assert.equal(P.retirePages(parked,true),parked);
+assert.equal(Object.keys(P.activate(parked,m2,24,480,{top:true}).cache).length,0);
+assert.equal(P.requests(parked).requests[0].start,128);
+console.log("Git map bounded warm top page policy PASS");

@@ -1,0 +1,91 @@
+name: Git warm cached map A/B native
+on:
+  pull_request:
+    paths:
+      - 'widgets/GitW.qml'
+      - 'services/git/GitMapPageBridge.qml'
+      - 'services/git/GitMapViewportPolicy.js'
+      - 'widgets/git/GitMapControlHost.qml'
+      - 'widgets/git/GitMapVirtualViewport.qml'
+      - 'tests/fixtures/GitWarmCachedMapNative.qml'
+      - 'tests/git/test_git_map_viewport.cjs'
+      - '.github/workflows/git-warm-cached-map-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 7
+    strategy:
+      matrix:
+        backend: [software, rhi]
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-gobject NetworkManager-libnm gtk3 wl-clipboard git nodejs
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-git-warm-cached-map.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/out" "$work/data" "$work/config" "$work/cache"
+          chmod 700 "$work/runtime"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep .25
+          done
+          [ -n "$socket" ] || { cat "$work/sway.log"; exit 1; }
+          cp tests/fixtures/GitWarmCachedMapNative.qml "$fixture"
+          backend=(QSG_RHI_BACKEND=opengl)
+          if [ "${{ matrix.backend }}" = software ]; then backend=(QT_QUICK_BACKEND=software); fi
+          node tests/git/test_git_map_viewport.cjs
+          mkdir -p "$work/bin" "$work/home/.config/quickshell"
+          git init -q -b main "$work/home/.config/quickshell"
+          git -C "$work/home/.config/quickshell" -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -qm Fixture
+          repo="$work/home/.config/quickshell"
+          parent="$(git -C "$repo" rev-parse HEAD)"
+          tree="$(git -C "$repo" rev-parse HEAD^{tree})"
+          for i in {1..159}; do parent="$(printf 'Fixture %s\n' "$i" | git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid commit-tree "$tree" -p "$parent")"; done
+          git -C "$repo" update-ref refs/heads/main "$parent"
+          git -C "$work/home/.config/quickshell" remote add origin https://github.com/fixture/local.git
+          cat > "$work/bin/gh" <<'SH'
+          #!/bin/sh
+          if [ "$1" = repo ] && [ "$2" = list ]; then
+            sleep .1
+            printf 'remote\tfixture/remote\thttps://github.com/fixture/remote\n'
+          else
+            exit 1
+          fi
+          SH
+          chmod +x "$work/bin/gh"
+          printf 'export HOME=%q PATH=%q\n' "$work/home" "$work/bin:$PATH" > "$work/fixture-env"
+          for progressive in 0 1; do
+            env "${backend[@]}" HOME="$work/home" PATH="$work/bin:$PATH" BASH_ENV="$work/fixture-env" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" POST_APOLLO_NETWORK_POLL_PAUSED=1 POST_APOLLO_GIT_WARM_MAP_PREVIEW="$progressive" POST_APOLLO_STARTUP_COLD_WIDGETS=git PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 55s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/native-$progressive.log"
+            grep -q GIT_WARM_MAP_PASS "$work/native-$progressive.log"
+            ! grep -q GIT_WARM_MAP_FAIL "$work/native-$progressive.log"
+          done
+          python3 - "$work" <<'PYTHON'
+          import json,sys,pathlib
+          p=pathlib.Path(sys.argv[1])
+          def result(i):
+              line=next(l for l in (p/f'native-{i}.log').read_text().splitlines() if 'GIT_WARM_MAP_PASS' in l)
+              return json.loads(line.split('GIT_WARM_MAP_PASS',1)[1].strip())
+          import statistics
+          a,b=result(0),result(1)
+          print('GIT_WARM_MAP_AB',a,b)
+          print('GIT_WARM_MAP_MEDIANS', {k:[statistics.median(a[k]),statistics.median(b[k])] for k in ['controls','map']})
+          assert statistics.median(b['map']) < statistics.median(a['map']), 'warm cached map did not improve'
+          PYTHON

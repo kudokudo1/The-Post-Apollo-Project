@@ -6,7 +6,7 @@ a=s.index("id: controlMapLoader")
 b=s.index("// ===== SYNC CONTROLS",a)
 v=s[a:b]
 for needle in (
-    "active: false", "asynchronous: true", "visible: requested && status === Loader.Ready",
+    "active: false", "asynchronous: true", "visible: (requested || warmPresentation) && status === Loader.Ready",
     "readonly property bool requested: root.controlMapDemand",
     "if (requested && !active)", "active = true;",
     "onRequestedChanged: requestConstruction()",

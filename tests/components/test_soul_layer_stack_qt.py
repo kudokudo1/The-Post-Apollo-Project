@@ -103,3 +103,33 @@ with tempfile.TemporaryDirectory() as d:
         assert cold["document"]==snap and window.reopen(json.dumps(cold));QTest.qWait(300)
         assert state()["rows"]==["layer-2","folder-1","layer-3","layer-1"];assert sample()==data and exported()==data
     print("SOUL_LAYER_STACK_NATIVE_PASS actual top-first rows, pointer reorder/undo, covered held stroke, visibility, alpha hole, folder rank, mask, export and reopen")
+    # Native New Layer menu while a lower folder member is selected: the
+    # new layer is directly above that sibling, never above the outer layer.
+    clickrow("layer-1")
+    QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,pos(find("soulRailTool_layer")));QTest.qWait(120)
+    menu_action("new");QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,pos(find("soulLayerBack")));QTest.qWait(150)
+    assert state()["rows"]==["layer-2","folder-1","layer-3","layer-4","layer-1"],state()
+    assert state()["selected"]=="layer-4" and state()["layers"][1]["folderId"]=="folder-1",state()
+    window.focusCanvas();QTest.keyClick(window,Qt.Key_Z,Qt.ControlModifier);QTest.qWait(150)
+    assert state()["rows"]==["layer-2","folder-1","layer-3","layer-1"],state()
+    QTest.keyClick(window,Qt.Key_Z,Qt.ControlModifier|Qt.ShiftModifier);QTest.qWait(150)
+    assert state()["rows"]==["layer-2","folder-1","layer-3","layer-4","layer-1"],state()
+    assert window.fillNew();QTest.qWait(200);checkcolor(screen(40,25),(0,255,0))
+    assert exported()==sample()
+    # Add a raster layer at the top of selected folder, preserving its root rank.
+    assert window.selectFolder("folder-1");QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,pos(find("soulRailTool_layer")));QTest.qWait(120)
+    menu_action("raster");QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,pos(find("soulLayerBack")));QTest.qWait(150)
+    assert state()["rows"]==["layer-2","folder-1","layer-5","layer-3","layer-4","layer-1"],state()
+    # The exact existing clipping chain must not be torn apart by New Layer.
+    assert window.clip() and window.resolvedClip("layer-5")=="layer-3";clickrow("layer-3")
+    QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,pos(find("soulRailTool_layer")));QTest.qWait(120)
+    menu_action("new");QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,pos(find("soulLayerBack")));QTest.qWait(150)
+    assert state()["rows"]==["layer-2","folder-1","layer-6","layer-5","layer-3","layer-4","layer-1"],state()
+    assert window.resolvedClip("layer-5")=="layer-3";assert exported()==sample()
+    with tempfile.TemporaryDirectory() as disk:
+        env=dict(os.environ,XDG_DATA_HOME=disk)
+        snap=json.loads(window.snapshot());saved=call({"operation":"save","source":None,"document":snap})["entry"]
+        cold=call({"operation":"open","ref":saved["ref"]})["entry"]
+        assert cold["document"]==snap and window.reopen(json.dumps(cold));QTest.qWait(300)
+        assert state()["rows"]==["layer-2","folder-1","layer-6","layer-5","layer-3","layer-4","layer-1"] and window.resolvedClip("layer-5")=="layer-3"
+    print("SOUL_LAYER_INSERT_NATIVE_PASS exact lower sibling, folder top, undo/redo, clipping chain, pixels, export, cold")

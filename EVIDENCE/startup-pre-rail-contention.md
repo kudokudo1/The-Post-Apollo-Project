@@ -92,3 +92,51 @@ missing or suppressed phases as unresolved; no arbitrary sleeps or a count
 of source declarations represent full production startup. Keep the actual
 process collector enabled by default until a representative controlled
 full-shell comparison justifies a different admission boundary.
+
+## 2027-01-01: current full-root native qualification and selector warning
+
+The exact full root `c785c9b1b1351c95bf47ccd8894dcde1f1ab9074` qualified in a
+private Fedora bubblewrap profile with native Sway (headless pixman), Qt
+6.11.2 Qt Quick RHI/OpenGL software rendering, isolated PID/network/mount
+namespaces (only loopback), fake XDG, private D-Bus, read-only archived
+source, no host home, host compositor, login, device or production service.
+Each qualified trial observed both actual mapped rail frames and the actual
+GTK overlay's 100% terminal frame with receipt handoff. The relative
+lifecycle clock does not include all wrapper/bootstrap time.
+
+| Diagnostic trial | Event loop | Rails rendered | Gap | Non-bindable warnings |
+| --- | ---: | ---: | ---: | ---: |
+| Exact current root | 11.184s | 15.941s | 4.757s | 32 |
+| Exact current root, passive Git click fixture | 11.442s | 16.025s | 4.583s | 32 |
+| Same root, only SelectorSlider boolean repair | 13.544s | 18.753s | 5.209s | 0 |
+
+The single candidate timing was slower, not a demonstrated startup speedup.
+The original warnings all identify the same horizontal-thumb non-bindable
+`QQuickRectangle::gradient` read at SelectorSlider.qml:1681. The existing
+gradient condition is derived once and shared by the actual gradient and
+facet visibility; no changes to gradient artwork, geometry, input or
+allocation. Native Qt software before/after reproduced a stale visible facet
+when the gradient was removed; candidate software and RHI tests passed
+flat/faceted, slim/full and custom/default artwork transitions without value
+change. This is a real correctness and warning repair, not evidence to
+defer the collector or promise a lower full-shell startup time.
+
+A separate actual QML-profiler diagnostic, in the same private native
+environment, observed actual rails and captured the compiled root through
+first rail readiness (58,199,721-byte trace; removed with the namespace).
+Inclusive events overlap; their durations are not additive wall time.
+Largest measured families included MediaDeckW bindings (17,380 ms aggregate;
+707 ms longest single binding), shell compilation (16,959 ms inclusive),
+MediaDeckW compilation (7,750 ms inclusive), ActionButton creation
+(10,407 ms inclusive), TimeW creation (3,660 ms inclusive), and GitW
+compilation (975 ms single inclusive event). This supports further
+line-level MediaDeck visual/owner analysis, not blanket cold-retirement of
+MediaDeck: the actual resident owner currently serves Hub, media routes,
+detached carriers, storage observations and Tomograph even when closed.
+
+First Git native click: private pointer compilation preflight required an
+explicit Fedora linker alias in the isolated profile. The actual dock
+handler was then observed but neither actual controls-frame nor exact local
+fixture data readiness was observed within the existing 50s deadline.
+Do not report a click latency or compare a candidate until the real actual
+Git host/readiness boundary is independently qualified.

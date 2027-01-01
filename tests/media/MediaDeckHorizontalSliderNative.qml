@@ -615,6 +615,14 @@ ShellRoot {
                             && named(gh,"selectorHorizontalGripFacets").opacity === 0.55,
                             "gray grip faces have directional depth even with dimmed inactive facets")
                         || !verifySeekPaint(ss, gs)) return;
+                // The gradient QObject is non-bindable. Toggling an actual
+                // grip owner must retire and restore its associated facets.
+                ss.facetedJoystickGrip = false;
+                if (!verify(!sth.gradient && !named(sth,"selectorHorizontalGripFacets").visible,
+                            "no stale faceted finish when the real grip becomes flat")) return;
+                ss.facetedJoystickGrip = true;
+                if (!verify(sth.gradient && named(sth,"selectorHorizontalGripFacets").visible,
+                            "same faceted finish restored on the real grip")) return;
                 if (!verify(gs.unpoweredMoldedSlider && gh.opacity === 1 && gs.inactiveWash === 0.10
                             && Qt.colorEqual(gh.color, Qt.tint(gs.handleColor, Qt.rgba(0.5,0.5,0.5,0.10)))
                             && Qt.colorEqual(gs.trackPlastic.recess, Qt.tint(harness.finish.recess, Qt.rgba(0.5,0.5,0.5,0.10)))

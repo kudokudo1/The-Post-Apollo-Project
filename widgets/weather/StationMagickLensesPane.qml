@@ -112,13 +112,12 @@ Rectangle {
                             elide: Text.ElideRight
                         }
                     }
-                    ActionButton {
+                    OpenButton {
                         width: 61
                         height: 26
                         anchors.verticalCenter: parent.verticalCenter
                         label: "OPEN"
                         labelPixelSize: 9
-                        accentColor: modelData.color
                         onClicked: lenses.routeRequested(modelData.path)
                     }
                 }

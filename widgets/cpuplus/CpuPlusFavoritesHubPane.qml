@@ -1442,7 +1442,7 @@ Item {
             }
             // Angel stars remain removable/pinnable in the original default
             // store; opening their owner is a separate, read-only action.
-            ActionButton {
+            OpenButton {
                 id: angelOpenButton
                 width: visible ? 77 : 0
                 height: 30
@@ -1451,7 +1451,6 @@ Item {
                     && pane.selectedResource.isFavorite === true
                 label: "OPEN ANGEL"
                 labelPixelSize: 8
-                accentColor: Colors.magenta
                 available: visible && pane.clockItemSelection.ok
                 onLeftClicked: {
                     if (!available) return;

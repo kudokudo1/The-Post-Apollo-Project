@@ -190,14 +190,13 @@ Item {
                 elide: Text.ElideRight
             }
         }
-        ActionButton {
+        OpenButton {
             contentGlowRadius: VisualLanguage.textHashRadius
             contentGlowSamples: VisualLanguage.textHashSamples
             contentGlowIdleOpacity: VisualLanguage.textHashOpacity
             contentGlowHoverOpacity: VisualLanguage.textHashOpacity
             width: 64; height: 30
             label: "OPEN"
-            accentColor: Colors.green
             available: graph.canOpen && graph.selected !== null
             onLeftClicked: { if (graph.canOpen && graph.selected) graph.openRequested(graph.selected.id); }
         }

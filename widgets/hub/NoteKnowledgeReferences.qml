@@ -30,7 +30,7 @@ Item {
             ActionButton { width: Math.max(0,(parent.width-6)/3); height: 25; label: "COPY"; available: !!root.selected; onLeftClicked: { if(root.selected) { copyField.selectAll(); copyField.copy(); copyField.deselect(); } } }
             ActionButton { width: Math.max(0,(parent.width-6)/3); height: 25; label: "NEXT"; available: root.selectedIndex+1<root.references.length; onLeftClicked: root.selectedIndex++ }
         }
-        ActionButton {
+        OpenButton {
             width: parent.width; height: 25; label: "OPEN SOURCE"
             available: !!root.selected && typeof root.openSource==="function"
             onLeftClicked: {

@@ -7542,12 +7542,11 @@ PanelWindow {
                             width: parent.width
                             height: 35
                             spacing: 7
-                            ActionButton {
+                            OpenButton {
                                 width: (parent.width - parent.spacing) / 2
                                 height: parent.height
                                 label: "OPEN SAVED METADATA"
                                 labelPixelSize: 9
-                                accentColor: timew.semanticColor
                                 available: !!timew.machineSavedItem && !timew.machineStoreBusy
                                            && !timew.machineResolverBusy
                                 onLeftClicked: timew.machineOpenSavedCheckpoint()

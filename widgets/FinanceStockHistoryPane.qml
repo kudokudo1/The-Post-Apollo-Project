@@ -1553,14 +1553,13 @@ Item {
                     font.pixelSize: 11
                     color: Colors.white
                 }
-                ActionButton {
+                OpenButton {
                     id: openSelectedInDay
                     visible: !stocks.dayMode && stocks.inspectedPoint !== null
                     width: 136
                     height: visible ? 28 : 0
                     label: "OPEN IN DAY"
                     labelPixelSize: 10
-                    accentColor: Colors.magenta
                     available: stocks.globalHistoryActive && stocks.inspectedPoint !== null
                     onLeftClicked: stocks.openLoadedDay(stocks.selectedPointIndex)
                 }

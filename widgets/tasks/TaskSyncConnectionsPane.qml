@@ -128,11 +128,10 @@ Item {
                 elide: Text.ElideRight
             }
 
-            ActionButton {
+            OpenButton {
                 width: parent.width
                 height: 32
                 label: "OPEN GITHUB PROJECTS"
-                accentColor: Colors.green
                 labelPixelSize: 10
                 onLeftClicked: syncConnections.openGithubProjectsRequested()
             }

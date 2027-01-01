@@ -645,7 +645,7 @@ Item {
                 acceptedButtons: Qt.LeftButton
                 onLeftClicked: library.selectReferenceText()
             }
-            ActionButton {
+            OpenButton {
                 contentGlowEnabled: true
                 contentGlowIdleOpacity: 0.70
                 contentGlowHoverOpacity: 0.85

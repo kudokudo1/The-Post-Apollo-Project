@@ -65,12 +65,11 @@ Rectangle {
                 text: "PLANETARY HOURS // CHALDEAN"
                 elide: Text.ElideRight
             }
-            ActionButton {
+            OpenButton {
                 width: 138
                 height: 23
                 label: "OPEN SOLAR SOURCE"
                 labelPixelSize: 9
-                accentColor: Colors.yellow
                 onClicked: hours.routeRequested("cosmos/sun/twilight")
             }
         }

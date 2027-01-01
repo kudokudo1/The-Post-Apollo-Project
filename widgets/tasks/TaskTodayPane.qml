@@ -157,14 +157,13 @@ Item {
                               + (rowItem.modelData.priority || "none").toUpperCase()
                         elide: Text.ElideRight
                     }
-                    ActionButton {
+                    OpenButton {
                         id: openButton
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         width: 48
                         height: 25
                         label: "OPEN"
-                        accentColor: Colors.green
                         labelPixelSize: 10
                         onLeftClicked: todayPane.openTaskRequested(rowItem.modelData.id)
                     }

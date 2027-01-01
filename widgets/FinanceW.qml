@@ -2378,7 +2378,7 @@ Row {
                                         font.pixelSize: 9
                                         color: Colors.cyan
                                     }
-                                    ActionButton {
+                                    OpenButton {
                                         anchors.bottom: parent.bottom
                                         anchors.right: deleteLocalDraft.left
                                         anchors.rightMargin: 7
@@ -2388,7 +2388,6 @@ Row {
                                         trackLabelGlowLocally: true
                                         label: "OPEN"
                                         labelPixelSize: 9
-                                        accentColor: Colors.omnitrix
                                         available: !transactionDraftPane.open
                                             && financeDrafts.state === "ready"
                                             && financeBudget.snapshot

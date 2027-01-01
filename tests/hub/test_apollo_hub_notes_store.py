@@ -261,7 +261,7 @@ print("Notes horizontal glow clearance, subtle divider and Tasks star color cont
 
 # Operator semantic overrides and the existing AppControl cursor recipe.
 assert re.search(r'label: notesMini.openedFavorite[^\n]+\n\s+accentColor: Colors\.magenta',editor)
-assert 'label: "OPEN TASKS"; accentColor: Colors.green' in editor
+assert re.search(r'OpenButton\s*\{[^{}]*label: "OPEN TASKS"',editor)
 compact=(ROOT/"components/PromptCompactInput.qml").read_text()
 for name in ("searchInput","linkSearchInput"):
     assert f"AnimatedTextCursor {{ input: {name} }}" in editor
@@ -290,7 +290,11 @@ for filename, actions in (
 ):
     pane=(ROOT/"widgets/tasks"/filename).read_text()
     for action in actions:
-        assert re.search(r'label: "'+re.escape(action)+r'"[^\n]*\n\s+accentColor: Colors\.green',pane),(filename,action)
+        if action.startswith("OPEN"):
+            assert re.search(r'OpenButton\s*\{[^{}]*label: "'+re.escape(action)+r'"',pane),(filename,action)
+            assert "accentColor: Colors.orange" in (ROOT/"components/OpenButton.qml").read_text()
+        else:
+            assert re.search(r'label: "'+re.escape(action)+r'"[^\n]*\n\s+accentColor: Colors\.green',pane),(filename,action)
 planner=(ROOT/"widgets/tasks/TaskPlannerPane.qml").read_text()
 for arrow in ("‹","›"):
     assert re.search(r'label: "'+arrow+r'"[^\n]*\n\s+accentColor: Colors\.yellow',planner)
@@ -325,7 +329,8 @@ for filename, list_ids in (
         # Migrated task lists preserve the 24px optical clearance and
         # additionally reserve actual shared scrollbar width.
         if filename=="TaskSyncPreviewPane.qml":
-            assert "width: Math.max(0, "+list_id+".width - 24)" in pane
+            assert "width: Math.max(0, "+list_id+".width - 24 - syncRail.reservedExtent)" in pane
+            assert re.search(r"id:\s*syncRail",pane)
         else:
             assert "width: Math.max(0, "+list_id+".width - 24 - "+list_id+"Rail.reservedExtent)" in pane
             assert "id: "+list_id+"Rail" in pane

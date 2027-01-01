@@ -559,7 +559,7 @@ Rectangle {
 
             Repeater {
                 model: browser.nativeDestinations
-                delegate: ActionButton {
+                delegate: OpenButton {
                     required property var modelData
                     width: contentColumn.width
                     height: 32

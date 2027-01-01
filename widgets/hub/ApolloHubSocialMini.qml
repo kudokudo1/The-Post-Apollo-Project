@@ -48,7 +48,7 @@ Item {
               : "SOCIAL OWNER NOT CONNECTED"
     }
 
-    ActionButton {
+    OpenButton {
         id: openOwnerButton
         anchors.top: ownerStatus.bottom
         anchors.topMargin: socialMini.densityLevel === 1 ? 7 : 5

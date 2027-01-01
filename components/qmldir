@@ -205,3 +205,7 @@ SettingsArtwork 1.0 SettingsArtwork.qml
 SettingsControlArtwork 1.0 SettingsControlArtwork.qml
 ImportantClockArtwork 1.0 ImportantClockArtwork.qml
 SettingsButton 1.0 SettingsButton.qml
+
+OpenArtwork 1.0 OpenArtwork.qml
+OpenControlArtwork 1.0 OpenControlArtwork.qml
+OpenButton 1.0 OpenButton.qml

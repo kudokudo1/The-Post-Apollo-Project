@@ -1567,10 +1567,15 @@ Item {
                 available: notesMini.taskTransferReady
                 onLeftClicked: notesMini.createTasksFromNote()
             }
-            NotesGlowAction {
+            OpenButton {
+                softGlowEnabled: true
+                contentGlowRadius: VisualLanguage.textHashRadius
+                contentGlowSamples: VisualLanguage.textHashSamples
+                contentGlowIdleOpacity: VisualLanguage.textHashOpacity
+                contentGlowHoverOpacity: VisualLanguage.textHashOpacity
                 visible: notesMini.todoStore!==null && notesMini.previewMode &&
                     (notesMini.taskTransferFeedback==="TASKS CREATED" || notesMini.taskTransferFeedback==="ALREADY IN TASKS")
-                width: 104; height: 28; label: "OPEN TASKS"; accentColor: Colors.green; labelPixelSize: 12
+                width: 104; height: 28; label: "OPEN TASKS"; labelPixelSize: 12
                 onLeftClicked: notesMini.openImportedTasks()
             }
             NotesGlowText {
@@ -1954,10 +1959,14 @@ Item {
                                 font.pixelSize: 10
                             }
                         }
-                        NotesGlowAction {
+                        OpenButton {
+                            softGlowEnabled: true
+                            contentGlowRadius: VisualLanguage.textHashRadius
+                            contentGlowSamples: VisualLanguage.textHashSamples
+                            contentGlowIdleOpacity: VisualLanguage.textHashOpacity
+                            contentGlowHoverOpacity: VisualLanguage.textHashOpacity
                             width: 48; height: 28
-                            label: "OPEN"
-                            accentColor: Colors.green
+                            label: "OPEN";
                             labelPixelSize: 9
                             available: notesMini.writable && (modelData.outgoing || modelData.incoming)
                             onLeftClicked: notesMini.openRelatedNote(modelData.id)

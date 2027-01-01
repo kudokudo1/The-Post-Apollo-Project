@@ -207,7 +207,8 @@ def document(obj):
         next_text=integer(obj.get("nextTextId",1),1,1000000000)
         need(sum(isinstance(l,dict) and isinstance(l.get("rulerFrame"),dict) and l["rulerFrame"].get("snap") is True for l in layers)<=1,"MULTIPLE_RULER_FRAME_SNAP_TARGETS")
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment","halftoneRecipe","referenceLayer","draftLayer","perspective3d","rulerFrame","fill") if k in layer))
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment","halftoneRecipe","referenceLayer","draftLayer","perspective3d","rulerFrame","fill","positionLocked") if k in layer))
+            if "positionLocked" in layer:need(type(layer["positionLocked"]) is bool and layer.get("storageType") not in ("adjustment","perspective3d") and not any(isinstance(m,dict) and "cmyk" in m for m in layer["content"]),"INVALID_POSITION_LOCK")
             if "draftLayer" in layer:need(type(layer["draftLayer"]) is bool,"INVALID_DRAFT_LAYER")
             if "layerStyle" in layer:layer_style_record(layer["layerStyle"])
             if layer.get("storageType")=="adjustment":

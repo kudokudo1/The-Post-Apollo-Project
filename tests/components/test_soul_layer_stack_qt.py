@@ -133,3 +133,25 @@ with tempfile.TemporaryDirectory() as d:
         assert cold["document"]==snap and window.reopen(json.dumps(cold));QTest.qWait(300)
         assert state()["rows"]==["layer-2","folder-1","layer-6","layer-5","layer-3","layer-4","layer-1"] and window.resolvedClip("layer-5")=="layer-3"
     print("SOUL_LAYER_INSERT_NATIVE_PASS exact lower sibling, folder top, undo/redo, clipping chain, pixels, export, cold")
+    # Actual layer context action sets independent position lock. Verify
+    # native Ctrl+T refuses it without disabling pigment edits or changing
+    # stack order. Undo/redo the lock itself, then cold reopen.
+    clickrow("layer-6")
+    QTest.mouseClick(window,Qt.RightButton,Qt.NoModifier,pos(row("layer-6")));QTest.qWait(180)
+    item=find("soulPositionLock_layer-6");assert item.isEnabled()
+    QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,pos(item));QTest.qWait(180)
+    assert next(l for l in state()["layers"] if l["id"]=="layer-6")["positionLocked"] is True,state()
+    window.focusCanvas();QTest.keyClick(window,Qt.Key_Z,Qt.ControlModifier);QTest.qWait(100)
+    assert not next(l for l in state()["layers"] if l["id"]=="layer-6").get("positionLocked"),state()
+    QTest.keyClick(window,Qt.Key_Z,Qt.ControlModifier|Qt.ShiftModifier);QTest.qWait(100)
+    assert next(l for l in state()["layers"] if l["id"]=="layer-6")["positionLocked"],state()
+    assert window.fillNew() and window.lockSelection(),state()
+    window.focusCanvas();QTest.keyClick(window,Qt.Key_T,Qt.ControlModifier);QTest.qWait(250)
+    assert window.transformReason()=="LAYER POSITION LOCKED" and "POSITION LOCKED" in state()["notice"],state()
+    with tempfile.TemporaryDirectory() as disk:
+        env=dict(os.environ,XDG_DATA_HOME=disk)
+        snap=json.loads(window.snapshot());saved=call({"operation":"save","source":None,"document":snap})["entry"]
+        cold=call({"operation":"open","ref":saved["ref"]})["entry"]
+        assert cold["document"]==snap and window.reopen(json.dumps(cold));QTest.qWait(300)
+        assert next(l for l in state()["layers"] if l["id"]=="layer-6")["positionLocked"]
+    print("SOUL_LAYER_POSITION_LOCK_NATIVE_PASS pointer lock, history, paint, Ctrl+T refused, cold")

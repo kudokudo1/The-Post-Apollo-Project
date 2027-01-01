@@ -234,44 +234,58 @@ Item {
                 edge(width-1-outer,1,outer,height-2,true,true,true);
                 edge(1,1,outer,height-2,false,true,false);
                 edge(1,height-1-outer,width-2,outer,false,false,true);
-                const step=Math.max(1.45,Math.min(2.6,Math.min(width,height)/73));
+                const step=Math.max(1.35,Math.min(2.18,Math.min(width,height)/87));
                 const shadow=photoPrint.coolPaper?"#718d99":"#9c805c";
-                ctx.lineCap="round";
-                for(let row=0;row<Math.ceil(height/step)+1;row++){
-                    for(let col=0;col<Math.ceil(width/step)+1;col++){
-                        // Staggered diagonal rows, jittered for diffuse
-                        // handmade film grain rather than a perfect grid.
-                        const x=(col+(row%2)*.5)*step+(variation(col,row,1)-.5)*step*.48;
-                        const y=row*step+(variation(col,row,2)-.5)*step*.46;
+                // A raised fibre is a tapering bent relief ribbon. Both
+                // slopes use the same warped spine and variable-width ends,
+                // with the light-facing upper/right slope and opposing
+                // recessed shadow; never two unrelated straight pen marks.
+                function ribbon(cx,cy,a,len,halfWidth,bend,asym,sideShift,ink,alpha){
+                    const tx=Math.cos(a),ty=Math.sin(a),nx=-ty,ny=tx;
+                    const mx=cx+nx*sideShift,my=cy+ny*sideShift;
+                    const ax=mx-tx*len,ay=my-ty*len;
+                    const bx=mx+tx*len*(.8+.35*asym),by=my+ty*len*(.8+.35*asym);
+                    ctx.globalAlpha=alpha;ctx.fillStyle=ink;
+                    ctx.beginPath();ctx.moveTo(ax,ay);
+                    ctx.quadraticCurveTo(mx+nx*(bend+halfWidth)*2,my+ny*(bend+halfWidth)*2,bx,by);
+                    ctx.quadraticCurveTo(mx+nx*(bend-halfWidth)*2,my+ny*(bend-halfWidth)*2,ax,ay);
+                    ctx.closePath();ctx.fill();
+                }
+                function ridge(cx,cy,a,len,w,bend,asym,shadowAlpha,lightAlpha){
+                    const shift=w*.85;
+                    ribbon(cx,cy,a,len,w,bend,asym,shift,shadow,shadowAlpha);
+                    ribbon(cx,cy,a,len,w*.86,bend,asym,-shift,"#ffffff",lightAlpha);
+                }
+                // Lay tooth in oblique staggered lanes so the ridges
+                // remain coherent along the measured diagonal rather than
+                // accidentally quantizing into a horizontal pixel grid.
+                const alongStep=step*2.18,acrossStep=step*.87;
+                const minLane=-Math.ceil(width*.707/acrossStep)-1;
+                const maxLane=Math.ceil(height*.707/acrossStep)+1;
+                const maxAlong=Math.ceil((width+height)*.707/alongStep)+1;
+                for(let row=minLane;row<=maxLane;row++){
+                    for(let col=0;col<=maxAlong;col++){
+                        const u=(col+(Math.abs(row)%2)*.48)*alongStep+(variation(col,row,1)-.5)*step*.36;
+                        const warp=Math.sin(row*.72+col*.47)*step*.16+Math.sin(col*.18+row*.31)*step*.09;
+                        const vrow=row*acrossStep+warp+(variation(col,row,2)-.5)*step*.13;
+                        const x=(u-vrow)*.70710678,y=(u+vrow)*.70710678;
+                        if(x<-step||y<-step||x>width+step||y>height+step)continue;
                         if(x>m&&x<m+f.apertureWidth&&y>m&&y<bottom)continue;
                         const v=variation(col,row,3);
                         const top=y<m;
                         const side=!top&&y<bottom;
                         const edgeDistance=Math.min(x,width-x);
                         if(top){
-                            // Preserve the original top-grain recipe exactly.
-                            const angle=.70+(variation(col,row,4)-.5)*.48;
-                            const sealed=Math.min(x,y,width-x,height-y)<outer+1
-                                || (x>=m-edging&&x<=m+f.apertureWidth+edging
-                                    &&y>=m-edging&&y<=bottom+edging);
-                            const length=step*(sealed?.10+.08*v:.19+.17*v);
-                            const dx=Math.cos(angle)*length,dy=Math.sin(angle)*length;
-                            const offset=Math.min(sealed?.24:.47,step*(sealed?.11:.22));
-                            ctx.lineWidth=Math.max(.34,step*(sealed?.14:.24+.05*v));
-                            ctx.globalAlpha=sealed?.11+.08*v:.22+.18*v;
-                            ctx.strokeStyle=shadow;
-                            ctx.beginPath();ctx.moveTo(x-dx-offset,y-dy+offset);ctx.lineTo(x+dx-offset,y+dy+offset);ctx.stroke();
-                            ctx.globalAlpha=sealed?.20+.14*v:.39+.25*v;
-                            ctx.strokeStyle="#ffffff";
-                            ctx.beginPath();ctx.moveTo(x-dx+offset,y-dy-offset);ctx.lineTo(x+dx+offset,y+dy-offset);ctx.stroke();
-                            // A few rounded relief crowns sit between the paired
-                            // grooves. The tiny highlight is the illuminated slope,
-                            // not speckle deposited onto the photograph.
-                            if(!sealed&&variation(col,row,5)>.66){
-                                ctx.globalAlpha=.20+.20*v;
-                                ctx.fillStyle="#ffffff";
-                                ctx.beginPath();ctx.arc(x+offset*.45,y-offset*.45,step*(.11+.07*v),0,Math.PI*2);ctx.fill();
-                            }
+                            // Dense top retains the approved diagonal fibres,
+                            // now as smoothly tapered, coherent raised ridges.
+                            const angle=Math.PI/4+(variation(col,row,4)-.5)*.23;
+                            const sealed=Math.min(x,y,width-x,height-y)<outer+1;
+                            const len=step*(sealed?.36+.17*v:.94+.42*v);
+                            const w=step*(sealed?.09:.15+.035*v);
+                            const bend=(variation(col,row,13)-.5)*step*.23;
+                            ridge(x,y,angle,len,w,bend,v,
+                                  sealed?.10+.08*v:.20+.15*v,
+                                  sealed?.17+.12*v:.29+.19*v);
                             continue;
                         }
                         // The original denser tooth returns to the inner side
@@ -283,20 +297,16 @@ Item {
                         // Dense bottom tooth, interrupted into unequal
                         // dashes and sparse dots rather than uniform lines.
                         if(!side&&chance<.035)continue;
-                        const angle=.70+(variation(col,row,4)-.5)*.54;
-                        const dot=variation(col,row,5)<(side?.13:.18);
-                        const length=step*(dot?.035:side?.15+.17*v:.13+.32*v);
-                        const offset=Math.min(side?.40:.47,step*(side?.19:.22));
-                        const lineWidth=Math.max(.34,step*(side?.20+.04*v:.24+.06*v));
+                        const angle=Math.PI/4+(variation(col,row,4)-.5)*.25;
+                        const dot=variation(col,row,5)<(side?.09:.10);
+                        const length=step*(dot?.22:side?.76+.37*v:.83+.48*v);
+                        const offset=Math.min(side?.34:.41,step*(side?.16:.19));
+                        const w=step*(side?.15+.02*v:.14+.03*v);
+                        const bend=(variation(col,row,13)-.5)*step*.23;
                         function relief(cx,cy,a,len,weight){
-                            const dx=Math.cos(a)*len,dy=Math.sin(a)*len;
-                            ctx.lineWidth=lineWidth;
-                            ctx.globalAlpha=weight*(side?(.31+.26*v):(.19+.20*v));
-                            ctx.strokeStyle=shadow;
-                            ctx.beginPath();ctx.moveTo(cx-dx-offset,cy-dy+offset);ctx.lineTo(cx+dx-offset,cy+dy+offset);ctx.stroke();
-                            ctx.globalAlpha=weight*(side?(.46+.32*v):(.36+.26*v));
-                            ctx.strokeStyle="#ffffff";
-                            ctx.beginPath();ctx.moveTo(cx-dx+offset,cy-dy-offset);ctx.lineTo(cx+dx+offset,cy+dy-offset);ctx.stroke();
+                            ridge(cx,cy,a,len,w,bend,v,
+                                  weight*(side?(.22+.18*v):(.15+.13*v)),
+                                  weight*(side?(.33+.24*v):(.24+.21*v)));
                         }
                         relief(x,y,angle,length,side?.25+.85*shoulder:1);
                         // Only occasional recessed pits have deep contact

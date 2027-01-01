@@ -192,21 +192,21 @@ Item {
                 tone.addColorStop(.51,"rgba(255,255,255,0)");
                 tone.addColorStop(.78,photoPrint.coolPaper?"rgba(113,141,153,.13)":"rgba(156,128,92,.13)");
                 tone.addColorStop(1,photoPrint.coolPaper?"rgba(113,141,153,.31)":"rgba(156,128,92,.31)");
-                ctx.fillStyle=tone;ctx.fillRect(0,0,width,height);
+                ctx.fillStyle=tone;ctx.fillRect(0,0,width,photoPrint.format==="png"?bottom:height);
                 // Measured frame-only reference values show a broad shaded
                 // upper strip beneath the picture, then diffuse light rising
                 // toward the lower edge and a localized lower-right sheen.
                 // This is low-frequency laminate shading separate from tooth.
                 if(photoPrint.format==="png"){
                     const cast=ctx.createLinearGradient(0,bottom,0,height);
-                    cast.addColorStop(0,photoPrint.coolPaper?"rgba(113,141,153,.30)":"rgba(156,128,92,.30)");
-                    cast.addColorStop(.24,photoPrint.coolPaper?"rgba(113,141,153,.20)":"rgba(156,128,92,.20)");
+                    cast.addColorStop(0,photoPrint.coolPaper?"rgba(113,141,153,.06)":"rgba(156,128,92,.06)");
+                    cast.addColorStop(.24,"rgba(255,255,255,0)");
                     cast.addColorStop(.59,"rgba(255,255,255,0)");
-                    cast.addColorStop(1,"rgba(255,255,255,.28)");
+                    cast.addColorStop(1,"rgba(255,255,255,.13)");
                     ctx.fillStyle=cast;ctx.fillRect(1,bottom,width-2,height-bottom-1);
                     const shine=ctx.createRadialGradient(width*.94,height*.98,0,width*.94,height*.98,Math.max(width*.34,m*5));
-                    shine.addColorStop(0,"rgba(255,255,255,.70)");
-                    shine.addColorStop(.34,"rgba(255,255,255,.38)");
+                    shine.addColorStop(0,"rgba(255,255,255,.42)");
+                    shine.addColorStop(.34,"rgba(255,255,255,.25)");
                     shine.addColorStop(.70,"rgba(255,255,255,.10)");
                     shine.addColorStop(1,"rgba(255,255,255,0)");
                     ctx.fillStyle=shine;ctx.fillRect(1,bottom,width-2,height-bottom-1);
@@ -218,6 +218,46 @@ Item {
                     rising.addColorStop(.55,"rgba(255,255,255,.10)");
                     rising.addColorStop(1,"rgba(255,255,255,0)");
                     ctx.fillStyle=rising;ctx.fillRect(width-m,1,m-1,height-2);
+                }
+                // Independent broad optical form: the lightly raised
+                // laminate has a few diffuse asymmetric lobes, in addition
+                // to the main top-right light. These are not fibre shadows.
+                // Elliptical falloffs are clipped by the same frame aperture.
+                // Shadows are neutral material-lit, not dark printed marks.
+                function lobe(cx,cy,rx,ry,ink,strength){
+                    if(rx<=0||ry<=0)return;
+                    ctx.save();ctx.translate(cx,cy);ctx.scale(rx,ry);
+                    const g=ctx.createRadialGradient(0,0,0,0,0,1);
+                    g.addColorStop(0,ink.replace("ALPHA",String(strength)));
+                    g.addColorStop(.36,ink.replace("ALPHA",String(strength*.74)));
+                    g.addColorStop(.72,ink.replace("ALPHA",String(strength*.24)));
+                    g.addColorStop(1,ink.replace("ALPHA","0"));
+                    ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+                }
+                const formShade=photoPrint.coolPaper?"rgba(74,91,107,ALPHA)":"rgba(94,76,61,ALPHA)";
+                const formLight="rgba(255,255,255,ALPHA)";
+                // Top rim is illuminated in a patch, with real soft falloff
+                // across its left shoulder instead of a uniform white line.
+                lobe(width*.24,m*.74,width*.30,m*2.3,formShade,.15);
+                lobe(width*.83,m*.22,width*.26,m*2.7,formLight,.65);
+                // Soft contact shadow where the left laminated edge recedes.
+                lobe(m*.52,height*.57,m*2.2,height*.33,formShade,.11);
+                lobe(width-m*.24,height*.39,m*2.2,height*.29,formLight,.43);
+                if(photoPrint.format==="png"){
+                    const strip=height-bottom;
+                    // The raised aperture drops a diffuse, asymmetric shadow
+                    // into the upper-left strip; its edge fades well before
+                    // the brightest reflective lower-right film.
+                    lobe(width*.30,bottom+strip*.19,width*.31,strip*.72,formShade,.25);
+                    lobe(width*.79,bottom+strip*.29,width*.17,strip*.28,formShade,.08);
+                    lobe(width*.04,height-strip*.05,width*.19,strip*.77,formShade,.24);
+                    lobe(width*.90,height-strip*.14,width*.29,strip*.95,formLight,.63);
+                    // A second, shallower reflective patch follows the right
+                    // corner up toward the recess and top light.
+                    lobe(width*.98,bottom+strip*.20,m*3.0,strip*1.8,formLight,.22);
+                }else{
+                    lobe(width*.12,height-m*.35,width*.30,m*2.2,formShade,.15);
+                    lobe(width*.90,height-m*.35,width*.24,m*2.1,formLight,.44);
                 }
                 // The laminate is sealed around its perimeter. Its compressed,
                 // finer finish reads differently from the porous inner stock.

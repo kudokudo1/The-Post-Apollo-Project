@@ -16,14 +16,21 @@ with tempfile.TemporaryDirectory() as t:
     for name in ("SaveCardHardware.qml","GohuText.qml"):
         shutil.copy(ROOT/"components"/name,base/"components"/name)
     shutil.copy(ROOT/"assets/icons/save-card.svg",base/"assets/icons/save-card.svg")
+    # Native control render removes ONLY the marked pin/shadow stack,
+    # retaining the exact production housing and inset/bevel drawing.
+    source=(base/"components/SaveCardHardware.qml").read_text()
+    a=source.index("// BEGIN CONTACT POCKET STACK")
+    b=source.index("// END CONTACT POCKET STACK",a)
+    (base/"components/BlankCard.qml").write_text(source[:a]+source[b:])
     qml=base/"components/native.qml"
     qml.write_text("""import QtQuick
 Rectangle {
-  width:800;height:250;color:"#111019"
+  width:980;height:250;color:"#111019"
   SaveCardHardware { objectName:"card";x:10;y:10;width:180;height:228;assignedLabel:"STORAGE" }
   SaveCardHardware { objectName:"rear";x:250;y:10;width:180;height:228;rearFace:true }
   Rectangle{x:440;y:10;width:180;height:228;color:"black";SaveCardHardware{width:180;height:228;rearFace:true}}
   Rectangle{x:620;y:10;width:180;height:228;color:"white";SaveCardHardware{width:180;height:228;rearFace:true}}
+  BlankCard{x:800;y:10;width:180;height:228;rearFace:true}
   SaveCardHardware { objectName:"small";x:190;y:10;width:60;height:76;assignedLabel:"SD" }
 }""")
     view=QQuickView();view.setSource(QUrl.fromLocalFile(str(qml)))
@@ -63,17 +70,18 @@ Rectangle {
         return r>g>b and r>74 and 8<r-g<62 and 12<g-b<65
     assert isGold(rearPixel(11.8,17.8)) and not isGold(rearPixel(11.8,7.2))
     for x in (17,22.5,28,33.5,39,44.5,50,54):
-        assert isGold(rearPixel(x,7.4)) and isGold(rearPixel(x,15.2))
+        assert isGold(rearPixel(x,9.0)) and isGold(rearPixel(x,15.2))
         assert not isGold(rearPixel(x,19.0))
     for x in (19.8,25.3,30.8,36.3,41.8,47.3,52.3):
         assert not isGold(rearPixel(x,10.5)),x
     # All nine pads have an actual dark pocket margin on every side;
     # metal cannot touch or protrude through the channel edge.
-    pockets=[(9.55,11.95,5.20,21.55),(14.72,5.50,5.28,17.16),
-             (20.18,5.60,5.28,16.80),(25.64,5.35,5.28,17.16),
-             (31.10,5.45,5.28,16.95),(36.56,5.56,5.28,17.16),
-             (42.02,5.48,5.28,16.53),(47.48,5.62,4.90,17.08),
-             (52.46,5.62,3.48,16.62)]
+    pockets=[
+        (9.55,12.2,5.20,21.55),(14.72,7.00,5.28,17.16),
+        (20.18,6.55,5.28,17.16),(25.64,5.85,5.28,17.16),
+        (31.10,6.15,5.28,17.16),(36.56,6.08,5.28,17.16),
+        (42.02,6.65,5.28,17.16),(47.48,6.20,4.90,17.16),
+        (52.46,6.70,3.39,17.16)]
     for l,t,w,b in pockets:
         assert isGold(rearPixel(l+w/2,(t+b)/2))
         # Check entire perimeter samples at 1/3 design-pixel pitch,
@@ -87,12 +95,42 @@ Rectangle {
             assert not isGold(rearPixel(x,t+.08)),(x,t)
             assert not isGold(rearPixel(x,b-.08)),(x,b)
     # The six broad contact faces remain nearly 4px; their lengths
-    # differ by intentional shortened trailing ends.
+    # now differ by intentional shortened top starts, never the bottom.
     for l,t,w,b in pockets[1:7]:
         assert isGold(rearPixel(l+.93,11.0))
         assert isGold(rearPixel(l+w-.93,11.0))
-    assert isGold(rearPixel(17.1,16.05))
-    assert not isGold(rearPixel(44.6,16.05))
+    starts=[];ends=[]
+    for l,t,w,b in pockets:
+        px=round(250+(l+w/2-4)*3)
+        rows=[y for y in range(14,80) if isGold(image.pixelColor(px,y))]
+        assert rows
+        starts.append(min(rows));ends.append(max(rows))
+    # Drop-down contact is intentionally excluded from shared baseline.
+    assert len(set(ends[1:]))==1 and ends[0]>ends[1]+10,ends
+    assert len(set(starts[1:]))>=3 and starts[0]>max(starts[1:]),starts
+    assert starts[3]<min(starts[1:3]+starts[4:]),starts
+    # Measured previous #6400 gold starts at this exact 3x native scale.
+    # The special is excluded; every regular contact gains 1–3 pixels,
+    # third regular (fourth physical) is two pixels higher than before.
+    previous=[33,17,17,15,16,16,17,16,18]
+    relative=[start-10 for start in starts]
+    assert relative[0]==previous[0] and all(1<=old-new<=3 for old,new in zip(previous[1:],relative[1:])),(previous,relative)
+    assert previous[3]-relative[3]==2,(previous,relative)
+    for l,t,w,b in pockets[1:]:
+        assert isGold(rearPixel(l+w/2,15.9))
+        assert not isGold(rearPixel(l+w/2,17.1))
+    # The molded bevel and top lip must be byte-for-byte the same RGB
+    # with or without the complete shadow/pocket/metal/relief stack.
+    bevel=[]
+    for i in range(24):
+        f=i/23
+        bevel.append((8.2+(15.9-8.2)*f,12.9+(5.15-12.9)*f))
+    bevel += [(x,5.15) for x in range(17,56)]
+    bevel += [(56.15,6+y/3) for y in range(32)]
+    bevel += [(x,17.7) for x in range(16,56)]
+    for x,y in bevel:
+        xx,yy=round((x-4)*3),round((y-2)*3)
+        assert image.pixelColor(250+xx,10+yy).rgba()==image.pixelColor(800+xx,10+yy).rgba(),(x,y,image.pixelColor(250+xx,10+yy).name(),image.pixelColor(800+xx,10+yy).name())
     # Exact original #6389 3x alpha rows, derived from paired white/black
     # renders. The shadow may change RGB but not even one alpha sample.
     solid="00000040ffffffffffffffffffffffffffff"

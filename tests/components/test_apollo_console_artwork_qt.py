@@ -1,4 +1,4 @@
-"""Exact approved V11A asset and real Console launcher/favorites pointer routes."""
+"""Exact approved hollow V11A asset and real Console launcher/favorites pointer routes."""
 import hashlib
 import math
 import os
@@ -6,19 +6,30 @@ from pathlib import Path
 import tempfile
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
 os.environ.setdefault('QT_QUICK_BACKEND','software')
-from PySide6.QtCore import QUrl,QPointF,Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QUrl,QPointF,Qt,QRectF
+from PySide6.QtGui import QGuiApplication,QImage,QPainter
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow
 from PySide6.QtTest import QTest
 ROOT=Path(__file__).resolve().parents[2]
 asset=ROOT/'assets/icons/apollo-console.svg'
-assert hashlib.sha256(asset.read_bytes()).hexdigest()=='c3477c5df080d7aacdc878684f51a6a4fd22deda26e028458859e7b5827ef3d9'
+assert hashlib.sha256(asset.read_bytes()).hexdigest()=='54e30a7c72d574f8cbdd3882528670394fefb0ad4bf940a9691ea6b36ea459f4'
 # One mechanically derived state asset: every path, face, stroke width,
 # color accent, clip and alpha-producing geometry is still the approved master.
 assert asset.with_name('apollo-console-open.svg').read_bytes()==asset.read_bytes().replace(
     b'stroke="#DCF3FA"',b'stroke="#C74EC7"')
 app=QGuiApplication([]); engine=QQmlApplicationEngine()
+# True clear apertures in tower, monitor bezel + screen, stand, keyboard,
+# mouse. Test the actual QtSvg renderer, not only source absence of dark fill.
+assert b'#16051F' not in asset.read_bytes()
+for variant in (asset,asset.with_name('apollo-console-open.svg')):
+    renderer=QSvgRenderer(str(variant));assert renderer.isValid()
+    image=QImage(320,320,QImage.Format_ARGB32);image.fill(0)
+    painter=QPainter(image);renderer.render(painter,QRectF(0,0,320,320));painter.end()
+    for x,y in ((17,40),(68,19),(50,27),(68,61),(30,85),(97,100)):
+        assert image.pixelColor(int(x*320/112),int(y*320/112)).alpha()==0,(variant,x,y)
+
 # Only DockButton's unused Quickshell import is stubbed; real QtQuick controls.
 fixture=tempfile.TemporaryDirectory();module=Path(fixture.name)/'Quickshell';module.mkdir()
 (module/'qmldir').write_text('module Quickshell\nsingleton Quickshell 1.0 Quickshell.qml\n')
@@ -96,4 +107,4 @@ assert button.property('selected')
 # Switch the same exact view-only owner filter and keep artwork intact.
 favorites.setProperty('filterMode','ALL');QTest.qWait(90);assert not button.property('selected') and raster(filter_art)==raw
 favorites.setWidth(195);QTest.qWait(80);center(filter_art,button);pigment(raster(filter_art))
-print('APOLLO_CONSOLE_V11A_NATIVE_PASS 16/20/24/32/48 + actual dock and Favorites pointers/state')
+print('APOLLO_CONSOLE_HOLLOW_NATIVE_PASS 16/20/24/32/48 + actual dock and Favorites pointers/state')

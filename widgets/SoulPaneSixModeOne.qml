@@ -141,7 +141,7 @@ Item{
     readonly property var transferPlan:owner?.mergePlan("transfer")??{ok:false,reason:"NO ARTWORK"}
     readonly property var combinePlan:owner?.mergePlan("below")??{ok:false,reason:"NO ARTWORK"}
     readonly property var folderDelete:selectedFolder?owner.folderDeletePlan(selectedFolder.id):{ok:false,reason:"Select a folder"}
-    readonly property bool deleteAvailable:!actionBusy&&(!printLayer||layers.length>1)&&(selectedFolder?folderDelete.ok:!!selectedLayer&&!targetLocked&&owner.perspectiveDeleteAvailable(board,selectedLayer))
+    readonly property bool deleteAvailable:!actionBusy&&(!printLayer||layers.length>1)&&(selectedFolder?folderDelete.ok:!!selectedLayer&&!targetLocked&&!owner.isAnimationCel(board,selectedLayer.id)&&owner.perspectiveDeleteAvailable(board,selectedLayer))
     readonly property var tags:viewport?.doc.tagList(board)??[]
     readonly property string selectedTag:selectedLayer?.tagId??"none"
     property string editingLayer:""
@@ -798,7 +798,9 @@ Item{
                     idlePrimaryColor:entry.tagged?entry.tagIdleInk:Colors.cyan
                     idleFillColor:entry.tagged?Qt.tint(Colors.black,Qt.alpha(entry.tagColor,.24)):Colors.black
                     labelMaximumWidth:width-2
-                    Accessible.name:(entry.modelData.visible?"Hide ":"Show ")+entry.modelData.name
+                    enabled:!root.viewport?.doc.isAnimationCel(root.board,entry.modelData.id)
+                    opacity:enabled?1:.5
+                    Accessible.name:enabled?(entry.modelData.visible?"Hide ":"Show ")+entry.modelData.name:"Cel visibility follows selected drawing"
                     onTriggered:root.viewport?.doc.setLayerVisible(entry.modelData.id,!entry.modelData.visible)
                 }
                 ModeButton{

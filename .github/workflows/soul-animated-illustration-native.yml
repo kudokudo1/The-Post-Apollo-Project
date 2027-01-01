@@ -1,0 +1,45 @@
+name: Soul Animated Illustration native cels
+on:
+  pull_request:
+    paths:
+      - 'widgets/SoulAnimationCelStrip.qml'
+      - 'widgets/SoulCelPolicy.js'
+      - 'widgets/SoulArtboardDraft.qml'
+      - 'widgets/SoulCanvasNewDialog.qml'
+      - 'widgets/SoulCanvasNewPreferencePolicy.js'
+      - 'widgets/SoulWorkspace.qml'
+      - 'scripts/soul/canvas_archive.py'
+      - 'tests/components/*soul_animated_illustration*'
+      - 'tests/components/test_soul_new_canvas_preference_policy.cjs'
+      - '.github/workflows/soul-animated-illustration-native.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'widgets/SoulAnimationCelStrip.qml'
+      - 'widgets/SoulCelPolicy.js'
+      - 'widgets/SoulArtboardDraft.qml'
+      - 'widgets/SoulCanvasNewDialog.qml'
+      - 'widgets/SoulCanvasNewPreferencePolicy.js'
+      - 'widgets/SoulWorkspace.qml'
+      - 'scripts/soul/canvas_archive.py'
+      - 'tests/components/*soul_animated_illustration*'
+      - 'tests/components/test_soul_new_canvas_preference_policy.cjs'
+      - '.github/workflows/soul-animated-illustration-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libegl1 libopengl0 libgl1 libxkbcommon0 libdbus-1-3
+          python -m pip install PySide6==6.10.1 pillow
+      - run: node tests/components/test_soul_new_canvas_preference_policy.cjs
+      - run: python -B tests/components/test_soul_animated_illustration_qt.py
+      - run: python -B tests/components/test_soul_canvas_archive.py

@@ -888,7 +888,7 @@ Flickable{
         return false;
     }
     function spawnHere(name){const p=logicalAt(width/2,height/2);return doc.spawn(p.x,p.y,120,name);}
-    function createCanvas(width,height,metadata,name,skyGuide=null,guideOpacity=null,recordTimelapse=false,skySeed=null){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide,guideOpacity,recordTimelapse,skySeed);}
+    function createCanvas(width,height,metadata,name,skyGuide=null,guideOpacity=null,recordTimelapse=false,skySeed=null,animationCels=0){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide,guideOpacity,recordTimelapse,skySeed,animationCels);}
     function jumpHistory(boardId,key,receipt){if(rasterJob||doc.pendingRaster||doc.pendingPrint)return false;sampleBinding=null;return doc.jumpHistory(boardId,key,receipt);}
     function undoEdit(){cancelLayerSelection();if(inlineText)return cancelInlineText();if(doc.pendingPrint||doc.pendingPrintStack)return cancelPrintCapture();if(rasterJob||doc.pendingRaster)return cancelRaster();sampleBinding=null;return doc.undoEdit();}
     function redoEdit(){cancelLayerSelection();if(inlineText)return cancelInlineText();if(doc.pendingPrint||doc.pendingPrintStack)return cancelPrintCapture();if(rasterJob||doc.pendingRaster)return cancelRaster();sampleBinding=null;return doc.redoEdit();}

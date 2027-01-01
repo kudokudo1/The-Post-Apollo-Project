@@ -75,6 +75,30 @@ def name(v):
     return v
 
 
+def animation_cel_count(obj):
+    """Validate initial authored cel identities, not timelapse checkpoints."""
+    if "animation" not in obj:
+        return 0
+    a=obj["animation"]
+    exact(a,("version","celIds","activeCelId"))
+    need(type(a["version"]) is int and a["version"]==1,"INVALID_ANIMATION_CELS")
+    ids=a["celIds"]
+    need(isinstance(ids,list) and 1<=len(ids)<=64 and
+         all(isinstance(i,str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",i) for i in ids)
+         and len(set(ids))==len(ids) and a["activeCelId"] in ids,"INVALID_ANIMATION_CEL_IDS")
+    need(obj["version"]==2 and obj["metadata"]["colorExpression"]!="CMYK"
+         and "printComposite" not in obj and isinstance(obj.get("layers"),list),"INVALID_ANIMATION_CANVAS")
+    layers={l["id"]:l for l in obj["layers"]}
+    need(obj["selectedLayerId"] not in ids or obj["selectedLayerId"]==a["activeCelId"],"INVALID_ANIMATION_SELECTION")
+    for i in ids:
+        l=layers.get(i)
+        need(l is not None and l["visible"]==(i==a["activeCelId"]) and
+             not l.get("folderId") and not l.get("clipBaseId") and not l.get("linkGroupId") and
+             not l.get("referenceLayer") and l.get("storageType") not in
+             ("adjustment","perspective3d","ruler-frame","file-object"),"INVALID_ANIMATION_CEL_LAYER")
+    need(not any(l.get("clipBaseId") in ids for l in obj["layers"]),"ANIMATION_CEL_CLIP_UNSUPPORTED")
+    return len(ids)
+
 def document(obj):
     need(isinstance(obj, dict) and type(obj.get("version")) is int and obj["version"] in (1, 2))
     common=("version", "name", "x", "y", "worldWidth", "worldHeight", "camera", "content")
@@ -105,6 +129,7 @@ def document(obj):
         # An absent legacy field remains absent; the shared viewer default is 40.
         integer(obj["guideOpacity"],0,100)
         common+=("guideOpacity",)
+    if "animation" in obj:common+=("animation",)
     if "timelapse" in obj:common+=("timelapse",)
     if "printComposite" in obj:common+=("printComposite",)
     if "layers" in obj:
@@ -176,7 +201,7 @@ def document(obj):
                     need(cursor in folder_map and cursor not in seen and len(seen)<8,"FOLDER_CYCLE_OR_DEPTH")
                     seen.add(cursor);cursor=folder_map[cursor]
             need(isinstance(obj["selectedFolderId"],str) and obj["selectedFolderId"] in folder_ids,"INVALID_SELECTED_FOLDER")
-        ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0;text_ids=set();text_chars=0
+        ids=set();images=0;strokes=0;points=0;stroke_layers=set();runs=0;text_ids=set();text_chars=0
         next_text=integer(obj.get("nextTextId",1),1,1000000000)
         need(sum(isinstance(l,dict) and isinstance(l.get("rulerFrame"),dict) and l["rulerFrame"].get("snap") is True for l in layers)<=1,"MULTIPLE_RULER_FRAME_SNAP_TARGETS")
         for layer in layers:
@@ -247,13 +272,16 @@ def document(obj):
                 mask=layer["mask"];exact(mask,("version","enabled","content"));need(type(mask["version"]) is int and mask["version"]==1 and type(mask["enabled"]) is bool and isinstance(mask["content"],list) and len(mask["content"])<=128,"INVALID_LAYER_MASK")
                 for mark in mask["content"]:
                     need(isinstance(mark,dict) and mark.get("kind")=="stroke","MASK_STROKES_ONLY");stroke_record(mark,bw,bh,mask=True);strokes+=1;points+=len(mark["points"]);runs+=len(mark.get("clip",{}).get("runs",[]));has_stroke=True
-            if has_stroke:stroke_layers+=1
+            if has_stroke:stroke_layers.add(layer["id"])
         if "classicPerspectiveTargetId" in obj:
             target=obj["classicPerspectiveTargetId"]
             need(isinstance(target,str) and (target=="" or any(l["id"]==target and l.get("storageType")=="perspective3d" for l in layers)),"INVALID_PERSPECTIVE_TARGET")
         stages={l["id"] for l in layers if l.get("perspective3d",{}).get("role")=="stage"}
         need(all(l["perspective3d"]["stageId"] in stages for l in layers if l.get("perspective3d",{}).get("role") in ("box","plane")),"ORPHAN_PERSPECTIVE_BOX")
-        need(strokes<=MAX_STROKES and points<=MAX_DOCUMENT_POINTS and runs<=32768 and text_chars<=32768 and stroke_layers<=MAX_STROKE_LAYERS,"DRAWING_LIMIT")
+        cel_count=animation_cel_count(obj)
+        ordinary_stroke_layers=stroke_layers.difference(obj["animation"]["celIds"]) if cel_count else stroke_layers
+        allowed_stroke_layers=MAX_STROKE_LAYERS-(1 if cel_count else 0)
+        need(strokes<=MAX_STROKES and points<=MAX_DOCUMENT_POINTS and runs<=32768 and text_chars<=32768 and len(ordinary_stroke_layers)<=allowed_stroke_layers,"DRAWING_LIMIT")
         need(images<=32,"IMAGE_LAYER_LIMIT")
         tiled=[l for l in layers if any(m.get("kind")=="rgba-tiled" for m in l["content"])]
         need(len(tiled)<=Rgba.MAX_LAYERS and bw*bh*len(tiled)<=Rgba.MAX_BOARD_PIXELS,"RGBA_TILE_BOARD_LIMIT")
@@ -261,6 +289,7 @@ def document(obj):
             need(sum(bool(l["visible"] and l["opacity"] and l["content"]) for l in layers)<=16,"BLEND_LAYER_LIMIT")
         need(obj["selectedLayerId"] in ids or obj["selectedLayerId"]=="" and not ids)
 
+    if "animation" in obj:need("layers" in obj,"ANIMATION_CEL_LAYERS_REQUIRED")
     print_marks=[m for l in obj.get("layers",[]) for m in l["content"] if m.get("kind")=="image" and "cmyk" in m]
     need(not any("cmyk" in m for m in content),"PRINT_CMYK_LAYER_REQUIRED")
     if print_marks:

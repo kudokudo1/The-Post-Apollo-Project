@@ -11,6 +11,7 @@ on:
       - 'tests/phone/test_phone_connections_signed_preparation.py'
       - 'tests/phone/test_phone_c5_review_evidence.py'
       - 'tests/phone/test_phone_custodian_head_wire.py'
+      - 'tests/phone/test_phone_custodian_tls_wire.py'
       - 'tests/phone/test_blueferry_host_read_port.py'
       - 'tests/phone/test_blueferry_host_reply_port.py'
       - 'tests/phone/test_phone_reply_host_fixture.py'
@@ -35,6 +36,7 @@ jobs:
       - run: python3 -B tests/phone/test_phone_connections_signed_preparation.py
       - run: python3 -B tests/phone/test_phone_c5_review_evidence.py
       - run: python3 -B tests/phone/test_phone_custodian_head_wire.py
+      - run: python3 -B tests/phone/test_phone_custodian_tls_wire.py
       - run: python3 -B tests/phone/test_blueferry_host_read_port.py
       - run: python3 -B tests/phone/test_phone_reply_host_fixture.py
       - run: python3 -B tests/phone/test_phone_default_route_observation.py

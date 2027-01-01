@@ -204,6 +204,23 @@ class CurrentHeadQuery:
         wire,sig=receive_packet(sock)
         return self._verify(wire,sig,clock())
 
+    def exchange_tls(self,raw,context,*,peer_fingerprint,server_hostname,
+                     timeout=MAX_TIMEOUT,clock=lambda:int(time.time())):
+        """Same signed query over one bounded mutually authenticated stream.
+        The owner supplies a connected socket and independently configured TLS
+        context, expected hostname and peer certificate pin. No endpoint lookup.
+        """
+        from PhoneCustodianTlsWire import PinnedTlsChannel
+        self._claim()
+        _query(self.enrolled,self.wire,self.signature,clock())
+        with PinnedTlsChannel(raw,context,peer_fingerprint=peer_fingerprint,
+                              server_side=False,server_hostname=server_hostname,
+                              timeout=timeout) as channel:
+            channel.send(self.wire,self.signature)
+            wire,sig=channel.receive()
+            return self._verify(wire,sig,clock())
+
+
 def verify_current_head_query(enrolled,wire,signature,*,now):
     """Future custodian receive-side admission; read-only, not a consent spend."""
     return _query(enrolled,wire,signature,now)

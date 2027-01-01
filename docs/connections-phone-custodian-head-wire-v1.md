@@ -22,3 +22,40 @@ A spawned independent interpreter generates the current-history test key; the re
 - Operator chooses independent administrator/machine, verifies the initial root and distinct role pins out of band, agrees independent key/history/backup/recovery custody and signed release. A writable NAS share cannot qualify; a separately administered second PC is a candidate.
 - C4b verifies exact installed gateway, native process/seat and approved provider/handset binding; C5 presents authenticated exact human approval and binds the spend/reservation to the actual original. Connect the existing BlueFerry reply port only after these separately verified admissions.
 - Actual package installation, phone enrollment and first live send remain separate operator approvals. No UI toggle is added while closed.
+
+## Mutually authenticated stream transport
+
+The same signed query now has a deploy-neutral mutually authenticated TLS 1.3
+adapter, with no chosen endpoint/listener or certificate installer. The
+future independently enrolled host provides an already connected stream,
+a protected CA context with certificate validation on both sides, the expected
+server hostname and exact leaf certificate SHA-256 pin. Peer certificate pins
+cannot come from the message or replace the authority root/role enrollment.
+The TLS channel requires both mutual certificate validation and exact peer
+pin, and the query/receipt still require their distinct Ed25519 role signatures.
+A protected deployment must own this mapping, not accept a caller-prepared
+VerifiedEnrollment or TLS context as proof of authority.
+
+The channel uses a single monotonic deadline across the handshake and both
+framed stream messages, bounded by five seconds. One 4-byte big-endian
+length prefixes exact canonical signed packets. One request and one response
+are allowed in the proper direction; no reconnect, fallback, automatic retry
+or extra message operation exists. Partial/truncated frames, timeout, missing
+or mismatched peer certificates, wrong hostname and unverified contexts remain
+HOLD/UNKNOWN. Socket ownership is exclusive after valid construction.
+
+Actual spawned TLS tests use temporary synthetic CA and client/server
+certificates on anonymous connected UNIX stream pairs; the same SSL stream
+adapter accepts preconnected TCP sockets for a future cross-machine deployment.
+They exercise real OpenSSL mutual handshake and authentic signed role response,
+missing client certificate, wrong pins/hostname, truncated authenticated frame,
+and the monotonic deadline. This is not a real deployed TCP remote service,
+physical independence, TLS pin provisioning or a trusted history assertion.
+
+Current-head is a read-only observation; a fresh signed read query alone does
+not imply global history freshness. Before implementing a mutating challenge
+issuer, jointly authenticate the actual protected peer and active seat,
+recheck owner-current revocation and exact enrollment, enforce nonce
+retirement under durable custody, and atomically validate, snapshot and sign
+with the owner-held history. Original issue/spend/recovery needs this stronger
+boundary and cannot be connected to this read-only result.

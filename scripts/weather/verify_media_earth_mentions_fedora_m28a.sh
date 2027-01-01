@@ -18,6 +18,8 @@ trap cleanup EXIT
 install -d -m 700 "$work/home" "$work/run" "$work/data" "$work/cache" \
   "$work/config-home" "$work/config/widgets"
 cp -a "$repo/components" "$work/config/components"
+install -d "$work/config/assets/icons"
+cp "$repo/assets/icons/settings-board.svg" "$work/config/assets/icons/settings-board.svg"
 cp -a "$repo/widgets/weather" "$work/config/widgets/weather"
 # StationSubjectNavigator compiles MAGICK date selectors even while EARTH is active.
 # Copy only that existing helper dependency, not a second Task process or writer.
@@ -69,10 +71,13 @@ click() {
   read -r x y <<<"$coords"
   xdotool mousemove --window "$wid" "$x" "$y" click 1
 }
-wait_for "M28A_MARKER_READY // x="
+wait_for "M28A_SETTINGS_READY // x="
 wid="$(xdotool search --onlyvisible --name 'M28A-MEDIA-EARTH' | head -n 1)"
 [ -n "$wid" ] || { cat "$log"; echo "M28A_FAIL // window not found"; exit 1; }
 xdotool windowmove "$wid" 0 0
+click SETTINGS
+wait_for "M28A_PASS // APPROVED SETTINGS BOARD OPENS EXACT LOCATION SETTINGS"
+wait_for "M28A_MARKER_READY // x="
 click MARKER
 wait_for "M28A_CLEAR_READY // x="
 click CLEAR

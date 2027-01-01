@@ -103,7 +103,7 @@ test("EARTH receives transient overlay, actual map marker and clear action",()=>
   assert.match(discovery,/readonly property var mapNewsMentionRows:[\s\S]*?MapProjection\.plottable\(/);
   const mentionsSection=discovery.split("readonly property var mapNewsMentionRows:")[1]?.split("readonly property var mapEarthquakeRows:")[0]||"";
   assert.ok(!mentionsSection.includes("!stationDiscovery.earthMapOnly"));
-  assert.match(discovery,/visible: stationDiscovery\.newsMentionInspectorOpen/);
+  assert.match(discovery,/Loader\s*\{\s*width: parent\.width\s*active: stationDiscovery\.newsMentionInspectorOpen\s*visible: active\s*height: item \? item\.implicitHeight : 0/);
   assert.match(discovery,/onClicked: stationDiscovery\.newsMapClearRequested\(\)/);
   assert.match(discovery,/onClicked: stationDiscovery\.focusNewsMentions\(\)/);
   assert.match(discovery,/MEDIA → EARTH \/\/ GDELT ARTICLE MENTIONS \/\/ NOT VERIFIED EVENT LOCATIONS/);

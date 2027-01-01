@@ -154,6 +154,7 @@ Item{
                             labelText:parent.modelData.label??""
                             enabled:!reason;opacity:enabled?1:.45
                             checkboxIndicator:parent.modelData.id==="guide-snap"
+                            settingsArtwork:parent.modelData.id==="settings"
                             selected:parent.modelData.id===panel.submenu||parent.modelData.id==="mask"&&panel.doc.maskEditing||parent.modelData.id==="guide-snap"&&panel.activeLayer?.rulerFrame?.snap===true
                             Accessible.description:reason
                             activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus

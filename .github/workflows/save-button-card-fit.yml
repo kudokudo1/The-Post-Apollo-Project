@@ -4,7 +4,8 @@ on:
     paths:
       - 'components/SaveButton.qml'
       - 'components/ActionButton.qml'
-      - 'assets/icons/save-card.svg'
+      - 'assets/icons/save-card*.svg'
+      - 'widgets/SoulCanvasDocumentMenu.qml'
       - 'widgets/SoulCanvasNewDialog.qml'
       - 'widgets/CreationStationTypographyCatalog.qml'
       - 'tests/components/*save_button_card*'

@@ -9,6 +9,7 @@ ShellRoot {
     property int stage: 0
     property int ticks: 0
     property int linger: 0
+    property real collapsedHeight: 0
     TestEvent { id: pointer }
     TimeW {
         id: panel
@@ -64,7 +65,7 @@ ShellRoot {
         interval: 200; repeat: true; running: true
         onTriggered: {
             if (++h.ticks>160) { h.check(false,"deadline"); return; }
-            if (h.stage < 13 && !h.check(!panel.machineAutoRestoreBusy && !panel.machineAutoRestoreResult,"implicit restore dispatched")) return;
+            if ((h.stage < 13 || h.stage >= 70) && !h.check(!panel.machineAutoRestoreBusy && !panel.machineAutoRestoreResult,"implicit restore dispatched")) return;
             switch (h.stage) {
             case 0:
                 panel.toggle(); h.stage++; return;
@@ -92,10 +93,22 @@ ShellRoot {
                 if (panel.machineStoreBusy || panel.machineSaveBridgeBusy || !panel.machineSavedItem) return;
                 if (!h.check(panel.machineStoredViewOpen && panel.machineSavedCheckpoints.length===1,"actual private store read")) return;
                 if (!panel.machineAdvancedOpen) {
-                    if (!h.checkMachineGutter()) return;
-                    panel.machineAdvancedOpen=true;
+                    const details=h.button("DETAILS");
+                    if (!details) return;
+                    if (!h.check(!h.button("VERIFY SAVED GEOMETRY") && !h.button("REVIEW V2 // READ ONLY")
+                                 && !h.button("LOCAL FRACTIONAL CAPTURES // READ ONLY")
+                                 && !!h.button("RESTORE DESKTOP")
+                                 && !!h.find(panel.contentItem,i=>i.objectName==="machineCheckpointRename"),
+                                 "clean primary view, diagnostics hidden, rename and Restore remain")) return;
+                    h.collapsedHeight=details.parent.parent.height;
+                    h.reveal(details);
+                    if (!h.check(h.click(details),"actual Details pointer")) return;
                     return;
                 }
+                const details=h.button("HIDE DETAILS");
+                if (!details || !h.button("VERIFY SAVED GEOMETRY")) return;
+                if (!h.check(details.parent.parent.height>h.collapsedHeight+120,"actual compact main content versus full diagnostic page")) return;
+                if (!h.checkMachineGutter()) return;
                 const b=h.button("SAVED METADATA");
                 if (!b) return;
                 if (!h.check(b.openArtworkEnabled && b.actionCaption==="Open Saved Metadata","key artwork and semantic caption")) return;
@@ -105,11 +118,41 @@ ShellRoot {
             case 7:
                 if (panel.machineStoreBusy || !panel.machineOpenedCheckpoint) return;
                 if (!h.check(panel.machineOpenedCheckpoint.read_only===true,"read-only saved metadata")) return;
-                panel.machineAdvancedOpen=false;
-                panel.machineRequestM5Preview(); h.stage++; return;
-            case 8:
-                if (panel.machineM5PreviewBusy) return;
+                const verify=h.button("VERIFY SAVED GEOMETRY");
+                if (!verify) return;
+                h.reveal(verify);
+                if (!h.check(h.click(verify),"actual Verify Saved Geometry pointer")) return;
+                h.stage=70; return;
+            case 70: {
+                if (panel.machineSaveBridgeBusy) return;
+                if (!h.check(panel.machineGeometryVerifyResult && panel.machineGeometryVerifyResult.read_only===true,"actual geometry verification receipt")) return;
+                const review=h.button("REVIEW V2 // READ ONLY"); if(!review)return;
+                h.reveal(review);
+                if(!h.check(h.click(review),"actual Review V2 pointer"))return;
+                h.stage=71; return;
+            }
+            case 71: {
+                if(panel.machineV2ReviewBusy)return;
+                if(!h.check(panel.machineV2ReviewResult && panel.machineV2ReviewResult.read_only===true,"actual V2 review receipt"))return;
+                const fractional=h.button("LOCAL FRACTIONAL CAPTURES // READ ONLY"); if(!fractional)return;
+                h.reveal(fractional);
+                if(!h.check(h.click(fractional),"actual Local Fractional Captures pointer"))return;
+                h.stage=72;return;
+            }
+            case 72: {
+                if(panel.machineM5PreviewBusy)return;
                 if (!h.check(panel.machineM5PreviewStatus!=="LOCAL PREVIEW NOT RUN // READ ONLY","actual local preview attempted")) return;
+                const hide=h.button("HIDE DETAILS");if(!hide)return;
+                h.reveal(hide);
+                if(!h.check(h.click(hide),"actual Hide Details pointer"))return;
+                h.stage=8;return;
+            }
+            case 8:
+                if (!h.check(!panel.machineAdvancedOpen && !h.button("VERIFY SAVED GEOMETRY")
+                             && !h.button("REVIEW V2 // READ ONLY")
+                             && !h.button("LOCAL FRACTIONAL CAPTURES // READ ONLY")
+                             && !!h.button("RESTORE DESKTOP"),"collapsed results, restore remains available"))return;
+                console.info("TIMEW_STORED_DETAILS_NATIVE_PASS",h.collapsedHeight);
                 if (!h.click(h.mode("settings"))) return;
                 h.stage++; return;
             case 9:

@@ -7147,23 +7147,18 @@ PanelWindow {
                             TimeHashText {
                                 glowActive: timew.menuOpen
                                 width: parent.width
+                                visible: !timew.machineNotesLoaded || timew.machineNotesDirty
+                                         || timew.machineNoteExpanded
+                                         || timew.machineNotesStatus.startsWith("SAVING NOTES")
+                                         || timew.machineNotesStatus.startsWith("NOTES SAVED")
+                                         || timew.machineNotesStatus.startsWith("NOTES UPDATE UNCERTAIN")
+                                         || timew.machineNotesStatus.startsWith("NOTES REJECTED")
+                                         || timew.machineNotesStatus.startsWith("INVALID NOTES")
                                 text: timew.machineNotesStatus
                                 color: timew.machineNotesStatus.startsWith("NOTES SAVED")
                                        ? Colors.cyan : Colors.orange
                                 font.pixelSize: 10
                                 wrapMode: Text.Wrap
-                            }
-                            TimeHashText {
-                                glowActive: timew.menuOpen
-                                visible: !!timew.machineNotesLoaded
-                                width: parent.width
-                                text: timew.machineNotesLoaded
-                                      ? "ORIGINAL // " + timew.machineNotesLoaded.original_label
-                                        + " // REV " + timew.machineNotesLoaded.revision
-                                      : ""
-                                color: Colors.white
-                                font.pixelSize: 10
-                                elide: Text.ElideRight
                             }
                             TextArea {
                                 id: machineNotesTextInput
@@ -7237,6 +7232,106 @@ PanelWindow {
                                     labelTextFormatter: TimePunctuation.plain
                                 }
                             }
+                        }
+
+                        Row {
+                            width: parent.width
+                            height: 42
+                            spacing: 8
+                            ActionButton {
+                                width: parent.width
+                                height: parent.height
+                                label: "RESTORE DESKTOP"
+                                labelPixelSize: 13
+                                accentColor: Colors.orange
+                                available: !!timew.machineSavedItem
+                                           && !timew.machineV2ReviewBusy
+                                           && !timew.machineAutoRestoreBusy
+                                           && !timew.machineStoreBusy
+                                           && !timew.machineApplyBusy
+                                onLeftClicked: timew.machineRestoreSelectedCheckpoint()
+                                interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
+                            }
+                        }
+                        TimeHashText {
+                            glowActive: timew.menuOpen
+                            width: parent.width
+                            text: timew.machineAutoRestoreStatus
+                            color: timew.machineAutoRestoreResult
+                                   && timew.machineAutoRestoreResult.status === "complete"
+                                   ? Colors.cyan : Colors.orange
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
+                        }
+                        TimeHashText {
+                            glowActive: timew.menuOpen
+                            width: parent.width
+                            visible: !!timew.machineAutoRestoreResult
+                                     && timew.machineAutoRestoreResult.counts.skipped
+                                        + timew.machineAutoRestoreResult.counts.pending > 0
+                            text: timew.machineAutoRestoreResult
+                                  ? timew.machineAutoRestoreResult.items.filter(function(x) {
+                                        return x.outcome === "skipped"
+                                            || x.outcome === "pending";
+                                    }).slice(0, 3).map(function(x) {
+                                        return x.app_id + " // " + x.reason;
+                                    }).join("\n")
+                                  : ""
+                            color: Colors.orange
+                            font.pixelSize: 10
+                            wrapMode: Text.Wrap
+                        }
+                        TimeHashText {
+                            glowActive: timew.menuOpen
+                            width: parent.width
+                            visible: timew.machineStoreStatus.startsWith("STORAGE ERROR")
+                                     || timew.machineStoreStatus === "STORAGE UNAVAILABLE"
+                                     || timew.machineStoreStatus === "INVALID STORE RESPONSE"
+                                     || timew.machineStoreStatus === "UNEXPECTED STORE RESPONSE"
+                            text: timew.machineStoreStatus
+                            color: Colors.orange
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
+                        }
+                        Row {
+                            width: parent.width
+                            height: 29
+                            ActionButton {
+                                width: parent.width
+                                height: parent.height
+                                label: timew.machineAdvancedOpen ? "HIDE DETAILS" : "DETAILS"
+                                labelPixelSize: 10
+                                accentColor: timew.semanticColor
+                                onLeftClicked: timew.machineAdvancedOpen =
+                                    !timew.machineAdvancedOpen
+                                interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
+                            }
+                        }
+                        Column {
+                            width: parent.width
+                            spacing: 14
+                            visible: timew.machineAdvancedOpen
+                            TimeHashText {
+                                glowActive: timew.menuOpen
+                                width: parent.width
+                                text: "CHECKPOINT DIAGNOSTICS // READ ONLY"
+                                color: Colors.cyan
+                                font.pixelSize: 12
+                            }
+                            TimeHashText {
+                                glowActive: timew.menuOpen
+                                visible: !!timew.machineNotesLoaded
+                                width: parent.width
+                                text: timew.machineNotesLoaded
+                                      ? "ORIGINAL // " + timew.machineNotesLoaded.original_label
+                                        + " // REV " + timew.machineNotesLoaded.revision
+                                      : ""
+                                color: Colors.white
+                                font.pixelSize: 10
+                                elide: Text.ElideRight
+                            }
                             TimeHashText {
                                 glowActive: timew.menuOpen
                                 width: parent.width
@@ -7245,8 +7340,6 @@ PanelWindow {
                                 font.pixelSize: 10
                                 wrapMode: Text.Wrap
                             }
-                        }
-
                         Row {
                             width: parent.width
                             height: 34
@@ -7513,73 +7606,6 @@ PanelWindow {
                             color:Colors.cyan;glowActive:timew.menuOpen
                             text:"Restore unique apps to saved workspaces/monitors and exact supported floating or complete matched split-tree sizes/positions. Changed topology and duplicate windows need review."
                         }
-                        Row {
-                            width: parent.width
-                            height: 42
-                            spacing: 8
-                            ActionButton {
-                                width: parent.width
-                                height: parent.height
-                                label: "RESTORE DESKTOP"
-                                labelPixelSize: 13
-                                accentColor: Colors.orange
-                                available: !!timew.machineSavedItem
-                                           && !timew.machineV2ReviewBusy
-                                           && !timew.machineAutoRestoreBusy
-                                           && !timew.machineStoreBusy
-                                           && !timew.machineApplyBusy
-                                onLeftClicked: timew.machineRestoreSelectedCheckpoint()
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
-                            }
-                        }
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            text: timew.machineAutoRestoreStatus
-                            color: timew.machineAutoRestoreResult
-                                   && timew.machineAutoRestoreResult.status === "complete"
-                                   ? Colors.cyan : Colors.orange
-                            font.pixelSize: 11
-                            wrapMode: Text.Wrap
-                        }
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            visible: !!timew.machineAutoRestoreResult
-                                     && timew.machineAutoRestoreResult.counts.skipped
-                                        + timew.machineAutoRestoreResult.counts.pending > 0
-                            text: timew.machineAutoRestoreResult
-                                  ? timew.machineAutoRestoreResult.items.filter(function(x) {
-                                        return x.outcome === "skipped"
-                                            || x.outcome === "pending";
-                                    }).slice(0, 3).map(function(x) {
-                                        return x.app_id + " // " + x.reason;
-                                    }).join("\n")
-                                  : ""
-                            color: Colors.orange
-                            font.pixelSize: 10
-                            wrapMode: Text.Wrap
-                        }
-                        Row {
-                            width: parent.width
-                            height: 29
-                            ActionButton {
-                                width: parent.width
-                                height: parent.height
-                                label: timew.machineAdvancedOpen ? "HIDE DETAILS" : "DETAILS"
-                                labelPixelSize: 10
-                                accentColor: timew.semanticColor
-                                onLeftClicked: timew.machineAdvancedOpen =
-                                    !timew.machineAdvancedOpen
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
-                            }
-                        }
-                        Column {
-                            width: parent.width
-                            spacing: 14
-                            visible: timew.machineAdvancedOpen
                             TimeHashText {
                                 glowActive: timew.menuOpen
                                 width: parent.width

@@ -612,6 +612,34 @@ ProjectorPanelFrame {
     soulExplanation: "Creation Station is the workshop for creating Post Apollo instruments and themes. Palette edits are local to an unsaved draft; other creative tools have not been connected yet."
     prismExplanation: "The chair identifies the creative workshop. The shared chassis and header remain reusable."
     onManagedCloseRequested: closeRequested(true)
+    // Only the actual visual workshop gets this title; the independent
+    // Music chassis retains its existing managed identity.
+    managedHeaderTitle: modeRailEnabled ? creationTitle : null
+    Component {
+        id:creationTitle
+        Item {
+            PrismTextGlow {
+                objectName:"creationStationHeadingGlow"
+                labelItem:title
+                flameMode:surface.flameSpectrum
+                strength:surface.innerSpectralStrength
+            }
+            GohuText {
+                id:title
+                objectName:"creationStationHeading"
+                anchors.fill:parent
+                text:"CREATION STATION //"
+                font.pixelSize:16
+                // The face and Canvas halo must resolve the same family.
+                // Installed Gohu remains unchanged; bare Qt fallback is
+                // explicit so the halo cannot measure a different default.
+                font.family:Qt.fontFamilies().includes("GohuFont 11 Nerd Font Mono")?"GohuFont 11 Nerd Font Mono":Qt.application.font.family
+                color:surface.borderColor
+                verticalAlignment:Text.AlignVCenter
+                elide:Text.ElideRight
+            }
+        }
+    }
     managedBody: modeRailEnabled ? workshopBody : null
     // Kept for this instrument's lifetime; switching tabs or closing the
     // surface does not discard the unsaved in-memory draft. Music opts out.

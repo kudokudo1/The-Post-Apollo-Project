@@ -293,7 +293,6 @@ PanelWindow {
         tesseractResizeParent: true
         tesseractResizeProgress: root.sizeTick
         tesseractResizeStops: root.sizeStops
-        managedHeaderTitle: creationTitle
         onManagedResizeProgressRequested: tick => root.submitSpatial("size_tick", {tick:tick})
         onManagedSizeRequested: level => root.submitSpatial("size", {level:level})
         onManagedPresetRequested: (output,horizontal,vertical) => {
@@ -313,19 +312,5 @@ PanelWindow {
             if (panel.managedManagementOwnerActive) root.setGeometryLocks(lockPosition,lockDimensions);
         }
         onCloseRequested: explicitClose => root.requestClose(explicitClose)
-    }
-    Component {
-        id: creationTitle
-        Item {
-            GohuText {
-                id: title
-                anchors.fill: parent
-                text: "CREATION STATION //"
-                font.pixelSize: 16
-                color: root.frameColor
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-            }
-        }
     }
 }

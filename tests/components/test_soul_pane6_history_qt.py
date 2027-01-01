@@ -79,7 +79,7 @@ QtObject{
         item=None
         while todo:
             i=todo.pop()
-            if i.objectName()=="soulArtboardLayerContent":item=i;break
+            if i.objectName()=="soulSceneArtworkComposite_"+window.property("boardId"):item=i;break
             todo.extend(i.childItems())
         assert item and item.isVisible()
         QTest.qWait(500)

@@ -84,7 +84,7 @@ with tempfile.TemporaryDirectory() as tmp:
     stack=[find("soulArtboard_"+win.property("boardId"))];paint=None
     while stack:
         item=stack.pop()
-        if item.objectName()=="soulArtboardLayerContent":paint=item;break
+        if item.objectName()=="soulSceneArtworkComposite_"+win.property("boardId"):paint=item;break
         stack.extend(item.childItems())
     assert paint is not None;QTest.qWait(450);assert paint.property("sampleReady")
     zoom=paint.property("zoom");x=int(20.5*zoom-paint.property("offsetX"));y=int(10.5*zoom-paint.property("offsetY"))

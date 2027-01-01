@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as t:
         raise AssertionError(name)
     def ready():
         for _ in range(160):
-            if find("soulArtboardLayerContent").property("sampleReady"):return
+            if find("soulSceneArtworkComposite_"+win.property("boardId")).property("sampleReady"):return
             QTest.qWait(25)
         raise AssertionError("artwork not ready")
     def pt(x,y):return win.screenAt(x,y)

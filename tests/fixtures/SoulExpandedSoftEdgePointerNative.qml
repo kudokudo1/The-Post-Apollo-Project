@@ -12,7 +12,12 @@ ShellRoot{
  property int toolIndex:0
  property var tools:["1:0","1:1","1:3","pixel"]
  TestEvent{id:pointer}
- PanelWindow{screen:Quickshell.screens[0];anchors{bottom:true;right:true};implicitWidth:70;implicitHeight:70;color:"transparent";SoulDock{id:dock;menuOpen:window.menuOpen;onToggleRequested:window.toggle()}}
+ PanelWindow{
+  screen:Quickshell.screens[0]
+  anchors{bottom:true;right:true}
+  implicitWidth:70;implicitHeight:70;color:"transparent"
+  SoulDock{id:dock;menuOpen:window.menuOpen;onToggleRequested:window.toggle()}
+ }
  SoulW{id:window;screen:Quickshell.screens[0]}
  function find(i,n){if(!i)return null;if(i.objectName===n)return i;for(const c of i.children||[]){const q=find(c,n);if(q)return q;}return null;}
  function get(n){return find(window.contentItem,n)}

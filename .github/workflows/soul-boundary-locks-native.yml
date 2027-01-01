@@ -54,8 +54,9 @@ jobs:
           [ -n "$preference" ]
           python3 - "$preference" <<'PY'
           from pathlib import Path
-          import json,sys
+          import json,sys,re
           a=json.loads(Path(sys.argv[1]).read_text())
-          assert a["version"]==1 and a["boundaryLocks"]=={}
+          version=int(re.search(r"^var VERSION=(\d+)",Path("widgets/SoulLayoutPreferencePolicy.js").read_text(),re.M).group(1))
+          assert a["version"]==version and a["boundaryLocks"]=={}
           print("SOUL_BOUNDARY_LOCK_DISK_PASS")
           PY

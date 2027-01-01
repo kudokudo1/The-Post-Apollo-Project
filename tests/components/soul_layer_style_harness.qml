@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Window
 import "../../widgets" as W
 Window {
-    id:root;width:1120;height:790;visible:true;color:"#14101f"
+    id:root;readonly property string boardId:doc.selectedId;width:1120;height:790;visible:true;color:"#14101f"
     W.SoulArtboardDraft{id:doc}
     W.SoulLayoutDraft{id:layout}
     W.SoulWorkspace{id:work;anchors.fill:parent;draft:layout;artboardDraft:doc;canvasArchive:null;editorOpen:false;artboardOpen:false;helpOpen:false}

@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert win.undo() and layers()==original
     assert win.redo() and layers()==first
     QTest.qWait(180)
-    content=find("soulArtboardLayerContent")
+    content=find("soulSceneArtworkComposite_"+win.property("boardId"))
     for _ in range(100):
         if content.property("sampleReady"):break
         QTest.qWait(30)

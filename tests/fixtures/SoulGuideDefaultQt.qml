@@ -13,6 +13,7 @@ Window {
  SoulArtboardViewport{id:view;x:0;y:0;width:440;height:400;doc:doc}
  SoulPaneFiveNavigator{id:nav;x:450;y:0;width:180;height:180;viewport:view}
  SoulPaneSixModeOne{id:pane;x:450;y:185;width:245;height:280;draft:layout;viewport:view}
+ SoulSkyGuideSettings{x:0;y:405;width:420;doc:doc}
  SoulLayerThumbnail{x:700;y:0;width:110;height:100;board:doc.selectedBoard;layerRecord:doc.selectedLayer(board);stars:view.guideStars;prefix:"defaultThumbnail"}
  function newGuide(mode,paper){
     const metadata={dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:paper?"#FFFFFF":null};

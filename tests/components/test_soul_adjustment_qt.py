@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory() as d:
     assert adjusted.green()>245 and adjusted.red()<5 and abs(adjusted.alpha()-raw.alpha())<=2,adjusted.getRgb()
     assert sample("styleRawLayerContent",30,25)==raw
     assert sample("styleMiniLayerContent",2,2).alpha()==0
-    for name in ("soulArtboardLayerContent","soulNavigatorLayerContent"):
+    for name in ("soulSceneArtworkComposite_"+window.property("boardId"),"soulNavigatorLayerContent"):
         item=find(name);zoom=item.property("zoom")
         x=int(30*zoom-item.property("offsetX"));y=int(25*zoom-item.property("offsetY"))
         assert 0<=x<item.width() and 0<=y<item.height(),(name,x,y)

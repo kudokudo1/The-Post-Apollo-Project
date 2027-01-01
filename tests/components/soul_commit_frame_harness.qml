@@ -3,6 +3,7 @@ import QtQuick.Window
 import "../../widgets" as Soul
 Window {
     id:root
+    readonly property string boardId:doc.selectedId
     width:660;height:460;visible:true;color:"#14101f"
     property alias doc:doc
     property alias view:view

@@ -84,7 +84,7 @@ with tempfile.TemporaryDirectory() as d:
         assert 0<=x<item.width() and 0<=y<item.height(),(name,x,y,item.width(),item.height())
         ink=sample(name,x,y)
         assert abs(ink.red()-127)<=8 and abs(ink.green()-128)<=8 and ink.alpha()>80,(name,ink.getRgb())
-    for name in ("soulArtboardLayerContent","soulNavigatorLayerContent","soulLayerThumb_layer-1LayerContent"):
+    for name in ("soulSceneArtworkComposite_"+window.property("boardId"),"soulNavigatorLayerContent","soulLayerThumb_layer-1LayerContent"):
         assert_display(name)
     assert sample("styleMiniLayerContent",2,2).alpha()==0
     assert window.exportTile()

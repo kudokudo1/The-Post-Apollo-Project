@@ -47,12 +47,19 @@ with tempfile.TemporaryDirectory() as d:
     before=state()
     click(find("soulRailTool_view"))
     expected={"rotate":"R","zoomIn":"Ctrl++","zoomOut":"Ctrl+-","zoom":"Ctrl+Alt+0","fitScreen":"Ctrl+0","reset":"Ctrl+@"}
+    def face(row,name):
+        pending=[row]
+        while pending:
+            i=pending.pop()
+            if i.objectName()==name:return i
+            pending.extend(i.childItems())
+        raise AssertionError(name)
     for name,hint in expected.items():
         row=find("soulView_"+name)
-        assert row.property("hotkeyHint")==hint and row.property("hintFaceItem").property("text")==hint and not row.property("labelText").endswith(hint),(name,row.property("labelText"))
+        assert row.property("hotkeyHint")==hint and face(row,"soulMenuCommandHint").property("text")==hint and not row.property("labelText").endswith(hint),(name,row.property("labelText"))
     # Actual separate anchored label and hint faces, with one local HASH host.
     def assert_orange_hint(name,hint):
-        row=find("soulView_"+name);label=row.property("labelFaceItem");chord=row.property("hintFaceItem")
+        row=find("soulView_"+name);label=face(row,"soulMenuCommandLabel");chord=face(row,"soulMenuCommandHint")
         assert chord.property("text")==hint and label.property("text")==row.property("labelText")
         assert row.property("primaryGlowHost")==label.parentItem() and row.property("labelGlowHost")==chord.parentItem()
         assert label.property("color").name()=="#55cfca" and chord.property("color").name()=="#ed981a"

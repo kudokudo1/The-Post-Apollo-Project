@@ -19,7 +19,7 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtbase-devel qt6-qtdeclarative-devel gcc-c++ pkgconf-pkg-config mesa-dri-drivers dbus-daemon python3 git
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtbase-devel qt6-qtdeclarative-devel gcc-c++ pkgconf-pkg-config mesa-dri-drivers dbus-daemon python3 python3-pillow git
       - uses: actions/checkout@v4
       - name: Exercise real native tablet events, calibration, pressure rendering and archive
         shell: bash
@@ -44,6 +44,7 @@ jobs:
           doc=json.loads(line)
           def call(v):
               p=subprocess.run([sys.executable,"-B","scripts/soul/canvas_archive.py"],input=json.dumps(v)+"\n",text=True,capture_output=True)
+              assert p.returncode==0,p.stderr
               return json.loads(p.stdout)
           saved=call({"operation":"save","source":None,"document":doc})
           assert saved.get("entry"),saved

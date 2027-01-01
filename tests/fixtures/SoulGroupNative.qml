@@ -24,7 +24,7 @@ ShellRoot{
  Timer{interval:250;repeat:true;running:true;onTriggered:{
     if(h.busy)return;if(++h.ticks>200){h.check(false,"timeout "+h.step);return;}
     if(h.step===0){if(dock.buttonItem.alternateArtworkReady&&h.click(dock.buttonItem))h.step++;return;}
-    const a=window.artboardDraft,d=window.layoutDraft,archive=window.canvasArchive,view=h.get("soulWorkspaceViewport"),art=h.get("soulArtboardLayerContent"),pane=h.get("soulPane6ModeOne"),list=h.get("soulPane6List");
+    const a=window.artboardDraft,d=window.layoutDraft,archive=window.canvasArchive,view=h.get("soulWorkspaceViewport"),art=h.get("soulSceneArtworkComposite_"+a.selectedId),pane=h.get("soulPane6ModeOne"),list=h.get("soulPane6List");
     if(!view||!art||!pane||!list)return;
     if(h.step===1){if(Quickshell.env("SOUL_GROUP_PHASE")==="read"){if(!archive.busy&&archive.refresh())h.step=20;return;}
         a.resizeSelected(120);a.setGuideOpacity(0);window.requestWindowSize("fullscreen");d.setExtent("right-inner",220);d.setExtent("left-outer",100);d.setPaneExtent(5,150);d.setPaneExtent(6,380);view.centerSelected();

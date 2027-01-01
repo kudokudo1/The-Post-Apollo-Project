@@ -41,7 +41,8 @@ with tempfile.TemporaryDirectory() as t:
         assert win.newGuide(mode,False);QTest.qWait(200)
         main=win.mainGuide();nav=find("soulNavigatorGuide");thumb=find("defaultThumbnailGuide")
         assert main.property("guideCoverage")==nav.property("guideCoverage")==thumb.property("coverage")==controls.property("guideOpacity")==40
-        assert find("soulPane6OpacitySlider").property("currentValue")==40 and find("soulPane6OpacityReadback").property("text")=="40%"
+        assert find("soulPane6OpacitySlider").property("currentValue")==100 and find("soulPane6OpacityReadback").property("text")=="100%"
+        assert find("soulSkyGuideDensity").property("currentValue")==40
         assert "guideOpacity" not in variant(doc.property("selectedBoard"))
         for g in (main,nav,thumb):
             p=pixels(g);assert len(p)>1 and p!={"#686868"},(mode,g.objectName(),p)
@@ -73,13 +74,20 @@ with tempfile.TemporaryDirectory() as t:
             assert not im.isNull()
             assert all(im.pixelColor(im.width()-1,y).getRgb()==(104,104,104,255) for y in range(im.height())),mode
             assert any(im.pixelColor(0,y).getRgb()!=(104,104,104,255) for y in range(im.height())),mode
-            click(slider,1);assert controls.property("guideOpacity")==0,mode
-            click(slider,slider.width()-1);assert controls.property("guideOpacity")==100,mode
-            click(slider,slider.width()/2);assert 0<controls.property("guideOpacity")<100,mode
-            prior=controls.property("guideOpacity")
-            click(find("soulPane6OpacityArrow_up"));assert controls.property("guideOpacity")==prior+1
-            click(find("soulPane6OpacityArrow_down"));assert controls.property("guideOpacity")==prior
-            assert find("soulPane6OpacityReadback").property("text")==str(prior)+"%"
+            # Actual active-canvas guide density owner is separate from P6
+            # layer opacity; both physical endpoints remain usable.
+            prior_ink=controls.property("currentOpacity");density=find("soulSkyGuideDensity")
+            click(density,1);assert controls.property("guideOpacity")==0 and controls.property("currentOpacity")==prior_ink,mode
+            click(density,density.width()-2);assert controls.property("guideOpacity")==100,(mode,density.width(),controls.property("guideOpacity"))
+            click(density,density.width()/2);assert 0<controls.property("guideOpacity")<100,mode
+            prior_guide=controls.property("guideOpacity")
+            click(slider,1);assert controls.property("currentOpacity")==0 and controls.property("guideOpacity")==prior_guide,mode
+            click(slider,slider.width()-1);assert controls.property("currentOpacity")==100 and controls.property("guideOpacity")==prior_guide,mode
+            click(slider,slider.width()/2);assert 0<controls.property("currentOpacity")<100,mode
+            prior=controls.property("currentOpacity")
+            click(find("soulPane6OpacityArrow_up"));assert controls.property("currentOpacity")==prior+1
+            click(find("soulPane6OpacityArrow_down"));assert controls.property("currentOpacity")==prior
+            assert find("soulPane6OpacityReadback").property("text")==str(prior)+"%" and controls.property("guideOpacity")==prior_guide
     # Folder context routes to the real folder owner, not guide coverage.
     oldGuide=controls.property("guideOpacity")
     assert doc.createFolderForSelectedLayer() and doc.selectFolder("folder-1")
@@ -96,4 +104,4 @@ with tempfile.TemporaryDirectory() as t:
     assert win.newGuide("random",True);QTest.qWait(150)
     assert win.mainPaper().isVisible() and not win.mainGuide().isVisible()
     assert pixels(win.mainPaper())=={"#ffffff"}
-print("PASS: real new Random/Checker viewport, Navigator, layer thumbnail, slider 40%, patterned pixels; explicit100/legacy reopen and unchanged paper")
+print("PASS: real new Random/Checker viewport, Navigator, layer thumbnail, independent guide 40%/layer 100% and physical sliders, patterned pixels; explicit100/legacy reopen and unchanged paper")

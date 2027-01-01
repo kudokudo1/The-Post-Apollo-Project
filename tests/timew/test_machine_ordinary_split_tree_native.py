@@ -252,6 +252,23 @@ with tempfile.TemporaryDirectory(prefix="machine-split-tree-") as tmp:
         assert [find(app)["con_id"] for app in (N1,N2,N3)]==[new_n1,new_n2,new_n3]
         assert not MoveJournal(suggested_path()).pending()
         screen("rebuilt")
+        # Changed existing membership of split subgroups, not new IDs.
+        command(f"[con_id={new_n1}] swap container with con_id {new_n2}")
+        assert _desc(root("13"))!=_desc(saved_nested)
+        # And an existing nested group that should become three flat tiles.
+        command(f"[con_id={h2}] split v")
+        command(f"[con_id={h3}] move left")
+        assert len(root("12")["children"])==2
+        print("SPLIT_REGROUP_NATIVE_BEFORE",json.dumps(_desc(root("12"))),json.dumps(_desc(root("13"))))
+        screen("regroup-disturbed")
+        regrouped=restore()
+        print("SPLIT_REGROUP_NATIVE_RESULT",json.dumps(regrouped))
+        assert regrouped["status"]=="complete" and regrouped["tiled_geometry_counts"]["verified"]==6,regrouped
+        assert rects(geometry())==saved_rects and _desc(root("12"))==_desc(saved_flat) and _desc(root("13"))==_desc(saved_nested)
+        assert [find(app)["con_id"] for app in (N1,N2,N3)]==[new_n1,new_n2,new_n3]
+        assert [find(app)["con_id"] for app in (H1,H2,H3)]==[h1,h2,h3]
+        assert not MoveJournal(suggested_path()).pending()
+        screen("regrouped")
         command(f"focus output {first}");command("workspace 12")
         _,extra_id=launch(EXTRA);before_extra=rects(geometry())
         refused=restore();after_extra=rects(geometry())

@@ -142,10 +142,11 @@ def _clean_before(before):
         if set(source_apps)!=set(target_apps) or set(source_apps)!={r["app_id"] for r in placements} or list(target_apps)!=[r["app_id"] for r in placements]:
             raise JournalError("TREE TOPOLOGY OR MEMBERS CHANGED")
         if source_shape!=target_shape:
-            def admitted(value):
-                return ("children" not in value or (len(value["children"])>=2 and all(
-                    child.get("layout")!=value["layout"] and admitted(child) for child in value["children"])))
-            if original_groups or original["layout"]!=target["layout"] or not admitted(target):
+            def admitted(value,source=False):
+                return ("children" not in value or (len(value["children"])>=2
+                    and (not source or any("app_id" in child for child in value["children"]))
+                    and all(child.get("layout")!=value["layout"] and admitted(child,source) for child in value["children"])))
+            if original["layout"]!=target["layout"] or not admitted(original,True) or not admitted(target):
                 raise JournalError("TREE RECONSTRUCTION SCOPE NOT ADMITTED")
         if not isinstance(before["groups"],list) or len(before["groups"])!=len(original_groups):
             raise JournalError("INVALID TREE GROUP IDS")

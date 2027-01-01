@@ -20371,7 +20371,10 @@ AppControlPanel {
                                         caption:modelData.label;captionPixelSize:11
                                         compactIconOnly:false
                                         captionColor:fileActionButton.foregroundColor
-                                        illuminate:fileActionButton.available&&!fileActionButton.hovered&&!fileActionButton.pressed&&!fileActionButton.selected
+                                        artworkHovered:fileActionButton.available && (fileActionButton.hovered || fileActionButton.cursorPrimaryNotActivated)
+                                        artworkPressed:fileActionButton.available && fileActionButton.pressed
+                                        artworkSelected:fileActionButton.available && fileActionButton.selected
+                                        illuminate:fileActionButton.available&&!fileActionButton.hovered&&!fileActionButton.pressed&&!fileActionButton.selected&&!fileActionButton.cursorPrimaryNotActivated
                                     }
                                 }
                                 Row {
@@ -20935,8 +20938,11 @@ AppControlPanel {
                                  + (launchAction.canLaunch ? "" : " [UNAVAILABLE]")
                         captionPixelSize: 13
                         captionColor: launchAction.foregroundColor
+                        artworkHovered: launchAction.available && (launchAction.hovered || launchAction.cursorPrimaryNotActivated)
+                        artworkPressed: launchAction.available && launchAction.pressed
+                        artworkSelected: launchAction.available && launchAction.selected
                         illuminate: launchAction.canLaunch && !launchAction.hovered
-                                    && !launchAction.pressed && !launchAction.selected
+                                    && !launchAction.pressed && !launchAction.selected && !launchAction.cursorPrimaryNotActivated
                     }
 
                     Item {

@@ -59,6 +59,10 @@ ShellRoot {
     }
     function launchCaption(){return h.find(h.get("appControlLaunchKey"),"openActionRenderedCaption");}
     function launchKey(){return h.find(h.get("appControlLaunchKey"),"openKeyArtwork");}
+    function exactKeyState(action, art){
+        const expected=action.available&&action.pressed?"held":action.available&&action.selected?"selected":action.available&&(action.hovered||action.cursorPrimaryNotActivated)?"hover":"";
+        return art.inkState===expected&&String(art.source).endsWith("/assets/icons/open-key-horizontal"+(expected?"-"+expected:"")+".svg");
+    }
     function verify(route){
         const row=get("appControlAppSourceLabel"),detail=get("appControlDetailAppIcon"),icon=get("appControlSelectorAppIcon"),action=get("appControlLaunchAction"),caption=launchCaption(),art=launchKey();
         if(!row||!detail||!icon||!action||!caption||!art||detail.status!==Image.Ready||icon.status!==Image.Ready||art.status!==Image.Ready)return false;
@@ -70,7 +74,7 @@ ShellRoot {
         // Delegate updates can reach ready status before their exact source refresh.
         if(String(detail.source)!==detailWanted||String(icon.source)!==rowWanted||display.text!==humanName)return false;
         return check(app.apolloLaunchRoute(app.selectedResult())===route&&badgeSemantic(row,"APOLLO",Colors.orange,Colors.magenta)&&action.targetIsApollo&&idleActionSemantic(action,Colors.orange)&&caption.text==="APOLLO"
-            &&String(art.source).endsWith("/assets/icons/open-key-horizontal.svg")
+            &&exactKeyState(action,art)
             &&String(detail.source)===detailWanted&&String(icon.source)===rowWanted
             &&detailWanted.includes(expected)&&rowWanted.includes(expected+(route==="credenza"?"":"-compact"))
             &&app.resultDisplayName(app.selectedResult(),app.appsModeIndex)===humanName&&display.text===humanName,
@@ -89,7 +93,7 @@ ShellRoot {
             if(!h.check(!app.apolloLaunchRoute(app.selectedResult())&&!action.targetIsApollo&&badgeSemantic(row,"NORMAL",Colors.cyan,Colors.cyan)&&idleActionSemantic(action,Colors.cyan)&&plain.text.includes("LAUNCH"),"explicit alternate execution keeps original presentation"))return;
             app.appLaunchMode=app.appLaunchNormal;step++;return;
         }
-        if(step===5){if(!h.verify("settings"))return;h.capture(h.launchKey(),"appcontrol-open-key",6);return;}
+        if(step===5){if(!h.verify("settings"))return;const action=h.get("appControlLaunchAction");if(action.hovered||action.pressed||action.selected||action.cursorPrimaryNotActivated){app.detailFocused=false;pointer.mouseMove(h.get("appControlSearchInput"),4,4,20,Qt.NoButton,Qt.NoModifier);return;}h.capture(h.launchKey(),"appcontrol-open-key",6);return;}
         if(step===6){if(!h.check(h.click(h.get("appControlLaunchAction"))&&h.settingsRequests===1&&app.menuOpen,"refused owner never falls through"))return;h.acceptSettings=true;step++;return;}
         if(step===7){if(!h.check(h.click(h.get("appControlLaunchAction"))&&h.settingsRequests===2&&!app.menuOpen,"actual Settings redirect"))return;app.menuOpen=true;step++;return;}
         if(step===8){if(h.search("PA Apollo Camera"))step++;return;}
@@ -111,7 +115,7 @@ ShellRoot {
             if(!h.selected("org.example.externalcamera"))return;
             const row=h.get("appControlAppSourceLabel"),detail=h.get("appControlDetailAppIcon"),action=h.get("appControlLaunchAction"),plain=h.launchCaption();
             if(!row||!detail||!action||!plain||detail.status!==Image.Ready)return;
-            if(!h.check(!app.apolloLaunchRoute(app.selectedResult())&&badgeSemantic(row,"FLATPAK",Colors.magenta,Colors.magenta)&&action.targetIsFlatpak&&!action.targetIsApollo&&idleActionSemantic(action,Colors.magenta)&&plain.text==="FLATPAK"&&String(h.launchKey().source).endsWith("/assets/icons/open-key-horizontal.svg"),"unrelated Flatpak uses shared key and retains own app icon"))return;
+            if(!h.check(!app.apolloLaunchRoute(app.selectedResult())&&badgeSemantic(row,"FLATPAK",Colors.magenta,Colors.magenta)&&action.targetIsFlatpak&&!action.targetIsApollo&&idleActionSemantic(action,Colors.magenta)&&plain.text==="FLATPAK"&&exactKeyState(action,h.launchKey()),"unrelated Flatpak uses shared key and retains own app icon"))return;
             h.capture(detail,"ordinary-detail-icon",14);return;
         }
         if(step===14){
@@ -121,13 +125,13 @@ ShellRoot {
             // Source-owned idle color is magenta; ordinary hover still turns
             // the face yellow and ink orange.
             pointer.mouseMove(action,action.width/2,action.height/2,20,Qt.NoButton,Qt.NoModifier);
-            if(!h.check(action.hovered&&Qt.colorEqual(action.fillColor,Colors.yellow)&&Qt.colorEqual(plain.color,action.selected?Colors.magenta:Colors.orange),"actual Flatpak hover state"))return;
+            if(!h.check(action.hovered&&Qt.colorEqual(action.fillColor,Colors.yellow)&&Qt.colorEqual(plain.color,action.selected?Colors.magenta:Colors.orange)&&exactKeyState(action,h.launchKey()),"actual Flatpak hover state"))return;
             pointer.mousePress(action,action.width/2,action.height/2,Qt.LeftButton,Qt.NoModifier,0);step++;return;
         }
         if(step===15){
             const action=h.get("appControlLaunchAction"),plain=h.launchCaption(),searchBox=h.get("appControlSearchInput");
             if(!action||!plain||!searchBox)return;
-            if(!h.check(action.pressed&&Qt.colorEqual(action.fillColor,Colors.magenta)&&Qt.colorEqual(plain.color,Colors.black),"actual Flatpak press state"))return;
+            if(!h.check(action.pressed&&Qt.colorEqual(action.fillColor,Colors.magenta)&&Qt.colorEqual(plain.color,Colors.black)&&exactKeyState(action,h.launchKey()),"actual Flatpak press state"))return;
             // Release outside, no launch of external fixture desktop.
             pointer.mouseMove(searchBox,searchBox.width/2,searchBox.height/2,20,Qt.LeftButton,Qt.NoModifier);
             pointer.mouseRelease(searchBox,searchBox.width/2,searchBox.height/2,Qt.LeftButton,Qt.NoModifier,0);
@@ -142,12 +146,12 @@ ShellRoot {
             const action=h.get("appControlLaunchAction"),suffix=h.launchCaption();
             if(!h.check(h.click(h.get("appControlAppSourceLabel")),"Credenza exact row pointer selection"))return;
             pointer.mouseMove(action,action.width/2,action.height/2,20,Qt.NoButton,Qt.NoModifier);
-            if(!h.check(action.hovered&&Qt.colorEqual(action.fillColor,Colors.yellow)&&Qt.colorEqual(suffix.color,action.selected?Colors.magenta:Colors.orange),"actual Apollo hover state"))return;
+            if(!h.check(action.hovered&&Qt.colorEqual(action.fillColor,Colors.yellow)&&Qt.colorEqual(suffix.color,action.selected?Colors.magenta:Colors.orange)&&exactKeyState(action,h.launchKey()),"actual Apollo hover state"))return;
             pointer.mousePress(action,action.width/2,action.height/2,Qt.LeftButton,Qt.NoModifier,0);step++;return;
         }
         if(step===18){
             const action=h.get("appControlLaunchAction"),suffix=h.launchCaption();
-            if(!h.check(action.pressed&&h.credenzaRequests===0&&Qt.colorEqual(action.fillColor,Colors.magenta)&&Qt.colorEqual(suffix.color,Colors.black),"Apollo held, no owner call yet"))return;
+            if(!h.check(action.pressed&&h.credenzaRequests===0&&Qt.colorEqual(action.fillColor,Colors.magenta)&&Qt.colorEqual(suffix.color,Colors.black)&&exactKeyState(action,h.launchKey()),"Apollo held, no owner call yet"))return;
             pointer.mouseRelease(action,action.width/2,action.height/2,Qt.LeftButton,Qt.NoModifier,0);step++;return;
         }
         if(step===19){
@@ -175,7 +179,30 @@ ShellRoot {
             if(!art||!art.artworkReady)return;
             if(!h.check(h.click(filter)&&app.favoritesFilterMode===app.systemModeIndex&&art.artworkState==="open"
                 &&String(art.source).endsWith("/assets/icons/apollo-console-open.svg"),"real Favorites SYSTEM filter is view-only and uses shared artwork"))return;
-            console.info("APOLLO_ROUTE_ARTWORK_PASS exact Settings Camera Zoom Credenza Clocks and SYSTEM shared native canonical SVGs");Qt.quit();
+            app.switchMode(app.filesModeIndex,false);step=22;return;
+        }
+        if(step===22){
+            if(app.fileScanLoading||app.fileCurrentDir!==Quickshell.env("HOME"))return;
+            if(!h.search("pa-canonical-key-fixture"))return;
+            step=23;return;
+        }
+        if(step===23){
+            const entry=app.selectedResult();
+            if(!entry||entry.name!=="pa-canonical-key-fixture"){if(app.resultCount()>1)app.selectedResultIndex=1;return;}
+            const open=h.get("appControlFileAction_0"),terminal=h.get("appControlFileAction_3");
+            const openArt=h.find(open,"openKeyArtwork"),termArt=h.find(terminal,"openKeyArtwork");
+            if(!open||!terminal||!openArt||!termArt||openArt.status!==Image.Ready||termArt.status!==Image.Ready)return;
+            if(!h.check(exactKeyState(open,openArt)&&exactKeyState(terminal,termArt)&&h.find(open,"openActionRenderedCaption").text==="ENTER DIRECTORY"&&h.find(terminal,"openActionRenderedCaption").text==="OPEN TERMINAL HERE","actual file actions receive canonical key and retained labels"))return;
+            pointer.mouseMove(open,open.width/2,open.height/2,20,Qt.NoButton,Qt.NoModifier);
+            if(!h.check(exactKeyState(open,openArt)&&openArt.inkState.length>0,"actual file key hover/selection"))return;
+            pointer.mousePress(open,open.width/2,open.height/2,Qt.LeftButton,Qt.NoModifier,0);
+            if(!h.check(open.pressed&&openArt.inkState==="held"&&exactKeyState(open,openArt),"actual file key held"))return;
+            pointer.mouseRelease(open,open.width/2,open.height/2,Qt.LeftButton,Qt.NoModifier,0);
+            step=24;return;
+        }
+        if(step===24){
+            if(app.fileCurrentDir!==Quickshell.env("HOME")+"/pa-canonical-key-fixture")return;
+            console.info("APOLLO_ROUTE_ARTWORK_PASS exact Settings Camera Zoom Credenza Clocks SYSTEM and real directory Open key state");Qt.quit();
         }
     }}
 }

@@ -12,6 +12,7 @@ trap cleanup EXIT
 chmod 755 "$work"
 mkdir -p "$work"/{home,runtime,data/applications,config,cache,empty,private,bin,out,clock}
 chmod 700 "$work/runtime"
+mkdir "$work/home/pa-canonical-key-fixture"
 # Any unintended external launch is a fixture failure; unrelated probes
 # return empty and do not open installed applications.
 printf '%s\n' '#!/bin/sh' 'exit 1' >"$work/bin/flatpak"

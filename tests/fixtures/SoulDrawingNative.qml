@@ -9,6 +9,7 @@ ShellRoot{
  property int step:0
  property int tries:0
  property bool busy:false
+ property bool inTick:false
  property string boardIdentity:""
  property string guideStrokeIdentity:""
  property point origin:Qt.point(0,0)
@@ -25,7 +26,7 @@ ShellRoot{
  function grab(item,name){h.busy=true;item.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png");h.busy=false;h.step++;});}
  function draw(view,board,x,y,xx,yy){const p=board.mapToItem(view,x,y),q=board.mapToItem(view,xx,yy);mouse.mousePress(view,p.x,p.y,Qt.LeftButton,Qt.NoModifier,0);mouse.mouseMove(view,(p.x+q.x)/2,(p.y+q.y)/2,20,Qt.LeftButton);mouse.mouseMove(view,q.x,q.y,20,Qt.LeftButton);mouse.mouseRelease(view,q.x,q.y,Qt.LeftButton,Qt.NoModifier,0);}
  Timer{interval:300;repeat:true;running:true;onTriggered:{
-   if(h.busy)return;if(++h.tries>150){h.check(false,"timeout "+h.step);return;}
+   if(h.busy||h.inTick)return;h.inTick=true;try{if(++h.tries>150){h.check(false,"timeout "+h.step);return;}
    if(h.step===0){if(dock.buttonItem.alternateArtworkReady&&h.click(dock.buttonItem))h.step++;return;}
    const a=window.artboardDraft,d=window.layoutDraft,archive=window.canvasArchive,view=h.get("soulWorkspaceViewport");
    if(!view)return;
@@ -59,7 +60,9 @@ ShellRoot{
    if(h.step===188){if(!h.check(a.undoStroke()&&a.selectedLayer(a.selectedBoard).content.length===0&&a.redoStroke()&&a.selectedLayer(a.selectedBoard).content.length===1,"single gesture undo and redo"))return;const eraser=h.get("soulPaneOneSection_2_button_4");if(!h.check(h.click(eraser)&&view.drawingTool==="eraser","eraser exclusive"))return;d.setStroke("1:3","thickness",24);d.setStroke("1:3","opacity",100);h.step=30;return;}
    if(h.step===30){const board=h.get("soulWorkspaceSquare");h.draw(view,board,80,50,100,100);h.step=31;return;}
    if(h.step===31){if(!h.check(a.selectedLayer(a.selectedBoard).content[1]?.tool==="eraser","eraser actual mark"))return;h.grab(h.get("soulArtboardStrokePaint_layer-1"),"soul-drawing-erased");return;}
-   if(h.step===32){if(!h.check(a.undoStroke()&&a.redoStroke(),"eraser undo redo"))return;a.addLayer();const pen=h.get("soulPaneOneSection_2_button_1");if(!h.check(h.click(pen)&&view.drawingTool==="pen","actual pen"))return;d.colorDraft.editHsv(1/3,1,1);d.setStroke("1:0","thickness",20);d.setStroke("1:0","opacity",100);h.step=6;return;}
+   if(h.step===32){if(!h.check(a.undoStroke()&&a.redoStroke(),"eraser undo redo"))return;if(!h.check(a.addLayer(),"actual second independently selected layer"))return;h.step=320;return;}
+   if(h.step===320){const pen=h.get("soulPaneOneSection_2_button_1");if(!h.check(pen?.visible&&h.click(pen),"actual Pen pointer"))return;h.step=321;return;}
+   if(h.step===321){if(!h.check(view.drawingTool==="pen","actual pen"))return;d.colorDraft.editHsv(1/3,1,1);d.setStroke("1:0","thickness",20);d.setStroke("1:0","opacity",100);h.step=6;return;}
    if(h.step===6){const board=h.get("soulWorkspaceSquare");h.draw(view,board,60,150,180,170);h.step++;return;}
    if(h.step===7){const layers=a.layerList(a.selectedBoard);if(!h.check(layers.length===2&&layers[0].content.length===2&&layers[1].content.length===1&&layers[1].content[0].color.toLowerCase()==="#00ff00"&&layers[1].content[0].width===20&&layers[1].content[0].tool==="pen","second gesture belongs to independently selected layer"))return;const ink=h.get("soulArtboardStrokePaint_layer-2");if(!ink)return;h.grab(ink,"soul-drawing-green");return;}
    if(h.step===8){const brush=h.get("soulPaneOneSection_2_button_3");if(!h.check(h.click(brush)&&view.drawingTool==="brush","actual brush"))return;d.setStroke("1:2","thickness",100);d.setStroke("1:2","opacity",37);h.step=40;return;}
@@ -106,5 +109,6 @@ ShellRoot{
    if(h.step===23){const ink=h.get("soulArtboardStrokePaint_layer-3");if(!ink)return;h.grab(ink,"soul-drawing-spray-reopened");return;}
    if(h.step===24){const ink=h.get("soulArtboardStrokePaint_layer-5");if(!ink)return;h.grab(ink,"soul-drawing-region-reopened");return;}
    if(h.step===25){console.warn("SOUL_DRAW_READ_PASS");Qt.quit();}
+ }finally{h.inTick=false;}
  }}
 }

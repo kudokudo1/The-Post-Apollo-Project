@@ -29,6 +29,7 @@ Flickable{
     // Private native brush coverage is captured from the exact stabilized mark.
     signal printStrokeCoverage(var receipt,string coverage)
     signal rgbaRasterPixels(var receipt,string rgba,string mask)
+    signal rgbaAffineRequested(var packet)
     function startPrintStroke(r){
         if(!doc.printStrokeValid(r)||sampler.busy||sampleBinding){doc.cancelPrintStroke();doc.notice="PRINT COVERAGE SAMPLER BUSY";return false;}
         const t=r.bounds,b=doc.selectedBoard,token=++sampleSequence,mark=doc.copy(r.mark);
@@ -166,7 +167,7 @@ Flickable{
         j.rgbaBasis=result.mark;j.rgbaResult=result;j.rgbaWaiting=null;
         return advanceRasterRegion(j,waiting.tile);
     }
-    Connections{target:view.printArchive;ignoreUnknownSignals:true;function onRgbaTilePatched(serial,step,result){view.acceptRgbaTileOwnerResult(serial,step,result);}}
+    Connections{target:view.printArchive;ignoreUnknownSignals:true;function onRgbaTilePatched(serial,step,result){view.acceptRgbaTileOwnerResult(serial,step,result);}function onRgbaAffineStaged(serial,revision,result){view.doc.acceptTiledStage(serial,revision,result);}}
     property string mergeFeedback:""
     function showMergeFeedback(){mergeFeedback=doc.notice;mergeFeedbackTimer.restart();}
     Timer{id:mergeFeedbackTimer;interval:5500;onTriggered:view.mergeFeedback=""}
@@ -271,7 +272,16 @@ Flickable{
         if(!result){doc.notice="MULTI-LAYER SOURCE CHANGED OR INVALID";return false;}
         return requestMultiTransformLayer(r,sources.concat([result]));
     }
-    function beginSelectionTransform(mode){if(doc.transformDraft)doc.cancelTransform();if(drawingTools)drawingTools.setPaneMode(2,1);if(doc.rowSelectionIds.length>1&&(doc.activeRegion||mode!=="move"||doc.linkedLayerCount<2))return requestMultiTransform(mode);if(doc.linkedLayerCount>1){if(mode==="move")return doc.beginLinkedMove();doc.notice="LINKED LAYERS // WHOLE-LAYER MOVE ONLY; UNLINK TO TRANSFORM REGION";return false;}return requestClipboard("transform",mode);}
+    Timer{id:tiledPreviewDelay;interval:350;onTriggered:{
+        const packet=view.doc.tiledStageRequest();if(!packet)return;
+        if(view.printArchive){if(!view.printArchive.stageRgbaAffine(packet))view.doc.acceptTiledStage(packet.serial,packet.revision,null);}
+        else view.rgbaAffineRequested(packet);
+    }}
+    Connections{target:view.doc;function onTransformDraftChanged(){
+        const state=view.doc.transformDraft?.tiled?view.doc.transformDraft.state:null;
+        if(state?.matrix&&!state.pending&&!state.ready&&state.failedRevision!==state.revision)tiledPreviewDelay.restart();else tiledPreviewDelay.stop();
+    }}
+    function beginSelectionTransform(mode){if(doc.transformDraft)doc.cancelTransform();if(drawingTools)drawingTools.setPaneMode(2,1);if(doc.wantsTiledTransform()){if(sampler.busy||sampleBinding||printArchive?.busy){doc.notice="ARTWORK OWNER BUSY";return false;}return doc.beginTiledTransform(mode);}if(doc.rowSelectionIds.length>1&&(doc.activeRegion||mode!=="move"||doc.linkedLayerCount<2))return requestMultiTransform(mode);if(doc.linkedLayerCount>1){if(mode==="move")return doc.beginLinkedMove();doc.notice="LINKED LAYERS // WHOLE-LAYER MOVE ONLY; UNLINK TO TRANSFORM REGION";return false;}return requestClipboard("transform",mode);}
     property bool highlightSelectionOutside:false
     property var layerSelectionJob:null
     function cancelLayerSelection(clearNotice=false){
@@ -1125,7 +1135,7 @@ Flickable{
                         SoulArtboardLayerContent{
                             objectName:"soulSceneArtworkComposite_"+boardHost.modelData
                             visible:!boardHost.selected||!view.sceneEditActive||view.sceneArtworkVisible
-                            anchors.fill:parent;board:boardHost.board;layers:view.doc.transformLayers(boardHost.board);pendingStroke:view.doc.pendingStroke;queuedStrokes:view.doc.tabletStrokePreviews;pendingGradient:view.doc.pendingGradient;fileObjectPreview:boardHost.fileObjectPreview
+                            anchors.fill:parent;board:view.doc.transformBoard(boardHost.board);layers:view.doc.transformLayers(boardHost.board);pendingStroke:view.doc.pendingStroke;queuedStrokes:view.doc.tabletStrokePreviews;pendingGradient:view.doc.pendingGradient;fileObjectPreview:boardHost.fileObjectPreview
                             zoom:view.paintZoom;offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop
                         }
                         MouseArea{

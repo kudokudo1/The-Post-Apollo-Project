@@ -1,0 +1,22 @@
+const assert=require("node:assert/strict");
+const P=require("../../widgets/SoulTiledAffinePolicy.js");
+const r={bounds:{x:100,y:100,w:2100,h:800},width:2480,height:3508};
+let s=P.initial(r,7);
+assert.equal(P.stage(s),null);
+s=P.update(s,{dx:100,dy:100});
+assert.equal(s.revision,1);assert.equal(s.ready,null);
+assert.deepEqual(s.matrix,{a:1,b:0,c:0,d:1,tx:100,ty:100});
+s=P.stage(s);assert.equal(P.stage(s),null);
+const next=P.update(s,{dx:120});
+assert.equal(P.accept(next,8,1,{mark:"wrong"},true),null);
+s=P.accept(next,7,1,{mark:"stale"},true);assert.equal(s.ready,null);assert.equal(P.mayApply(s),false);
+s=P.stage(s);assert.equal(s.pending.revision,2);
+s=P.accept(s,7,2,{mark:"current"},true);assert.equal(P.mayApply(s),true);
+assert.equal(P.update(s,{dx:9999}),null);
+s=P.update(s,{dx:0,dy:0});assert.equal(s.matrix,null);assert.equal(P.mayApply(s),false);
+s=P.update(s,{dx:10});s=P.stage(s);s=P.accept(s,7,s.revision,null,false);
+assert.equal(P.mayApply(s),false);
+assert.equal(P.stage(s),null); // latest failure never automatically retries
+s=P.update(s,{dx:11});assert.ok(P.stage(s));
+assert.equal(P.stage({...s,requested:P.MAX_STAGES}),null);
+console.log("SOUL_TILED_AFFINE_PREVIEW_POLICY_PASS stale/invalid/identity refusal and bounded stages");

@@ -43,6 +43,7 @@ import canvas_file_target as FileTarget
 import cmyk_print as Print
 import cmyk_tile_store as Tiles
 import rgba_tile_store as Rgba
+import rgba_sparse_affine as RgbaAffine
 import timelapse_journal as Timeline
 
 
@@ -1290,6 +1291,9 @@ def run(req):
     if op in ("import-clipboard","import-photo","import-file-object-clipboard","import-file-object-photo"):
         exact(req,("operation",))
         return admit_picture(clipboard_bytes() if op in ("import-clipboard","import-file-object-clipboard") else chosen_photo_bytes("Choose a local File Object source" if op=="import-file-object-photo" else "Choose a local Canvas photo"))
+    if op=="stage-rgba-affine":
+        exact(req,("operation","width","height","layers","runs","matrix"))
+        return tile_owner(folder(False),lambda store:RgbaAffine.transform_layers(store,req["width"],req["height"],req["layers"],req["runs"],req["matrix"]),False,Rgba.RgbaStore)
     if op=="patch-rgba-tiled":
         exact(req,("operation","basis","width","height","rect","rgba")+(("mask",) if "mask" in req else ()))
         w,h=req["width"],req["height"];Tiles.geometry(w,h)
@@ -1458,7 +1462,7 @@ def framed_result(raw,timeline_only=False):
         operation=request.get("operation","") if isinstance(request,dict) else ""
         need(type(operation) is str,"INVALID_REQUEST")
         need(not timeline_only or operation.startswith("timelapse-"),"UNSUPPORTED_TIMELAPSE_OPERATION")
-        need(len(raw)<=LIMIT or operation=="patch-rgba-tiled" or operation.startswith("timelapse-"),"REQUEST_LIMIT")
+        need(len(raw)<=LIMIT or operation in ("patch-rgba-tiled","stage-rgba-affine") or operation.startswith("timelapse-"),"REQUEST_LIMIT")
         return run(request)
     except (Refused,Print.Refused,Timeline.Refused) as exc:
         return {"ok":False,"reason":str(exc)}

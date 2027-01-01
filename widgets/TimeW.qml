@@ -7460,7 +7460,7 @@ PanelWindow {
                         TimeHashText {
                             width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10
                             color:Colors.cyan;glowActive:timew.menuOpen
-                            text:"Restore unique apps to saved workspaces/monitors and exact supported floating or simple two-tile sizes/positions. Other tiling and duplicate windows need review."
+                            text:"Restore unique apps to saved workspaces/monitors and exact supported floating or complete matched split-tree sizes/positions. Changed topology and duplicate windows need review."
                         }
                         Row {
                             width: parent.width
@@ -7871,7 +7871,7 @@ PanelWindow {
                                         + " // " + timew.machineMovePendingItem.app_id
                                         + " " + timew.machineMovePendingItem.from_workspace
                                         + " > " + timew.machineMovePendingItem.to_workspace
-                                        + (["floating_geometry","two_tile_geometry"].includes(timew.machineMovePendingItem.operation)
+                                        + (["floating_geometry","two_tile_geometry","split_tree_geometry"].includes(timew.machineMovePendingItem.operation)
                                           ? "\nSAVED GEOMETRY // " + JSON.stringify(timew.machineMovePendingItem.before_rect)
                                           + " > " + JSON.stringify(timew.machineMovePendingItem.target_rect) : "")
                                       : ""

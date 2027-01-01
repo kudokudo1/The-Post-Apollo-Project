@@ -6,6 +6,8 @@ on:
       - "services/time/MachineRestoreCheckpoint.py"
       - "services/time/MachineOrdinaryGeometry.py"
       - "services/time/MachineOrdinaryTiledGeometry.py"
+      - "services/time/MachineOrdinarySplitGeometry.py"
+      - "tests/timew/test_machine_ordinary_split_tree*.py"
       - "tests/timew/test_machine_ordinary_two_tiles*.py"
       - "services/time/MachineMoveApproval.py"
       - "services/time/MachineMoveJournal.py"
@@ -41,6 +43,8 @@ jobs:
         run: python3 -B -I tests/timew/test_machine_ordinary_geometry.py
       - name: Ordinary local two-tile complete split restoration
         run: python3 -B -I tests/timew/test_machine_ordinary_two_tiles.py
+      - name: Complete matched split tree, exact adjacent transfers and durable scope
+        run: python3 -B -I tests/timew/test_machine_ordinary_split_tree.py
       - name: UI is one click and diagnostics are optional
         run: python3 -B -I tests/timew/test_machine_one_click_restore_ui.py
       - name: Preserve guarded one-window move and journal tests
@@ -69,6 +73,10 @@ jobs:
         env:
           TIMEW_TWO_TILE_ARTIFACT_DIR: ${{ runner.temp }}/timew-two-tile-screens
         run: python3 -B -I tests/timew/test_machine_ordinary_two_tiles_native.py
+      - name: Native ordinary complete three-plus and nested split tree
+        env:
+          TIMEW_SPLIT_TREE_ARTIFACT_DIR: ${{ runner.temp }}/timew-split-tree-screens
+        run: python3 -B -I tests/timew/test_machine_ordinary_split_tree_native.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -80,4 +88,10 @@ jobs:
         with:
           name: timew-two-tile-private-sway
           path: ${{ runner.temp }}/timew-two-tile-screens
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: timew-complete-split-tree-private-sway
+          path: ${{ runner.temp }}/timew-split-tree-screens
           if-no-files-found: ignore

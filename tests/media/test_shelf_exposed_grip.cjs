@@ -23,7 +23,9 @@ for (const height of [67,100,150,195,247,400]) {
         assert.equal(1080-73-(geometryHeight+depth)+(12+depth),baseline);
     }
 }
-assert.match(window,/implicitHeight: shelfGeometry.height \+ topGripReserve/);
+assert.match(window,/implicitHeight: pickerGeometry.height \+ topGripReserve/);
+assert.match(window,/pickerGeometry:centeredSoulPicker\?boundedStop\(33,"PICKER",780,590\):shelfGeometry/);
+assert.match(window,/centeredSoulPicker:soulPickerActive&&!topMediaPacket&&!topGripReserve/);
 assert.match(window,/anchors.topMargin: 10 \+ root.topGripReserve/);
 assert.match(window,/seatExposureLimit: Math.max\(0,root.viewportHeight-root.margins.bottom-root.shelfGeometry.height\)/);
 assert.match(window,/CredenzaGripBand \{ band: 7 \}/);

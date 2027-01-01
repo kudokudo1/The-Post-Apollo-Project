@@ -8,7 +8,8 @@ Item{
     required property var doc
     readonly property alias exporter:exporter
     readonly property alias timelapseVideo:video
-    SoulCanvasExport{id:exporter;doc:archive.doc}
+    property var destinationPicker:null
+    SoulCanvasExport{id:exporter;doc:archive.doc;destinationPicker:archive.destinationPicker}
     SoulTimelapseVideo{id:video;doc:archive.doc}
     SoulTimelapseDiskOwner{id:recorder;doc:archive.doc}
     Component.onCompleted:if(doc)doc.timelapseDiskOwner=recorder

@@ -13,6 +13,22 @@ Item {
     property bool panelVisible: visible
     property bool cursorControlsOpen: false
     property bool buttonControlsOpen:false
+    property bool buttonControlsLoaded:false
+    property Item buttonsControlHost:null
+    property Item buttonsProfileHost:null
+    property Item buttonsProfileActionsHost:null
+    readonly property alias buttonActionsHost:splitProfileActionsHost
+    readonly property alias buttonControlsHost:splitButtonHost
+    readonly property alias buttonOwner:buttonLoader.item
+    function openButtons(){
+        if(!panelVisible||area!=="devices")return false;
+        buttonControlsLoaded=true;cursorControlsOpen=false;buttonControlsOpen=true;return true;
+    }
+    function closeButtons(){
+        if(!buttonControlsOpen)return true;
+        if(buttonLoader.item&&!buttonLoader.item.canLeave())return false;
+        buttonControlsOpen=false;return true;
+    }
     property var expandedBuckets: ({})
     readonly property var hardwareBuckets: Buckets.buckets(HardwareInventory.groups, SwayScrollSettings.devices, HardwareInventory.status)
     function toggleBucket(key) {
@@ -28,6 +44,7 @@ Item {
     function selectFilter(filter) {
         if (area !== "devices" || !panelVisible || !filtersAvailable
                 || ["cursor", "middle", "kitty"].indexOf(filter) < 0) return;
+        if (!closeButtons()) return;
         if (filter !== "middle" && ScrollModeSettings.modePage
                 && !ScrollModeSettings.closeModePage()) return;
         if (filter !== "kitty" && KittyScrollSettings.terminalMode
@@ -67,7 +84,7 @@ Item {
     }
 
     onPanelVisibleChanged: {
-        if (!panelVisible && area === "devices") {cursorControlsOpen = false;buttonControlsOpen=false;}
+        if (!panelVisible && area === "devices") cursorControlsOpen = false;
         if (panelVisible && area === "devices"
                 && !KittyScrollSettings.terminalMode) {
             HardwareInventory.refresh();
@@ -82,7 +99,8 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: mousePane.area === "devices"&&!mousePane.buttonControlsOpen ? filterRow.top : parent.bottom
+        anchors.bottom: mousePane.area === "devices" ? filterRow.top
+                        : mousePane.area === "apply" && mousePane.buttonControlsOpen ? splitProfileActionsHost.top : parent.bottom
         anchors.bottomMargin: mousePane.area === "devices" ? 5 : 0
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -96,8 +114,25 @@ Item {
             spacing: 11
 
             Loader {
-                width:parent.width;active:mousePane.area==="devices"&&mousePane.panelVisible&&mousePane.buttonControlsOpen;visible:active
-                sourceComponent:CpuPlusMouseButtonPane{width:parent.width;panelVisible:mousePane.panelVisible;onBackRequested:mousePane.buttonControlsOpen=false}
+                id:buttonLoader
+                width:parent.width
+                active:mousePane.area==="devices"&&mousePane.buttonControlsLoaded
+                visible:active&&mousePane.buttonControlsOpen
+                sourceComponent:CpuPlusMouseButtonPane{
+                    width:parent.width
+                    panelVisible:mousePane.panelVisible&&mousePane.buttonControlsOpen
+                    controlsHost:mousePane.buttonsControlHost
+                    profileHost:mousePane.buttonsProfileHost
+                    profileActionsHost:mousePane.buttonsProfileActionsHost
+                    onBackRequested:mousePane.buttonControlsOpen=false
+                }
+            }
+            Item {
+                id:splitButtonHost
+                objectName:"cpuMouseButtonSideHost"
+                width:parent.width
+                visible:mousePane.area!=="devices"&&mousePane.buttonControlsOpen
+                height:childrenRect.height
             }
             Column {
                 visible: mousePane.area === "devices"&&!mousePane.buttonControlsOpen
@@ -119,20 +154,8 @@ Item {
                     wrapMode: Text.WordWrap
                 }
                 ActionButton {
-                    objectName:"cpuMouseButtonsOpen";width:parent.width;height:32;label:"BUTTONS / DPI";accentColor:Colors.cyan
-                    onLeftClicked:mousePane.buttonControlsOpen=true
-                }
-                ActionButton {
-                    width: parent.width
-                    height: 32
-                    label: SwayScrollSettings.querying ? "READING DEVICES" : "REFRESH SWAY INPUTS"
-                    labelPixelSize: 10
-                    accentColor: Colors.yellow
-                    available: !SwayScrollSettings.busy
-                    onLeftClicked: {
-                        HardwareInventory.refresh();
-                        SwayScrollSettings.refresh();
-                    }
+                    objectName:"cpuMouseButtonsOpen";width:parent.width;height:32;label:"BUTTONS / PROFILES";accentColor:Colors.cyan
+                    onLeftClicked:mousePane.openButtons()
                 }
                 Repeater {
                     model: mousePane.hardwareBuckets
@@ -220,12 +243,12 @@ Item {
             Loader {
                 width: parent.width
                 active: mousePane.panelVisible && mousePane.area === "factor"
-                        && mousePane.cursorControlsOpen
+                        && mousePane.cursorControlsOpen && !mousePane.buttonControlsOpen
                 visible: active
                 sourceComponent: CursorSettingsPane { width: parent.width }
             }
             Column {
-                visible: mousePane.area === "factor" && !mousePane.cursorControlsOpen
+                visible: mousePane.area === "factor" && !mousePane.cursorControlsOpen && !mousePane.buttonControlsOpen
                 width: parent.width
                 spacing: 11
                 GohuText {
@@ -234,6 +257,18 @@ Item {
                     color: Colors.cyan
                     font.pixelSize: 12
                     wrapMode: Text.WordWrap
+                }
+                ActionButton {
+                    width: parent.width
+                    height: 32
+                    label: SwayScrollSettings.querying ? "READING DEVICES" : "REFRESH SWAY INPUTS"
+                    labelPixelSize: 10
+                    accentColor: Colors.yellow
+                    available: !SwayScrollSettings.busy
+                    onLeftClicked: {
+                        HardwareInventory.refresh();
+                        SwayScrollSettings.refresh();
+                    }
                 }
                 GohuText {
                     width: parent.width
@@ -361,14 +396,14 @@ Item {
             }
 
             GohuText {
-                visible: mousePane.area === "apply" && mousePane.cursorControlsOpen
+                visible: mousePane.area === "apply" && mousePane.cursorControlsOpen && !mousePane.buttonControlsOpen
                 width: parent.width
                 text: "DESKTOP CURSOR // " + CursorSettings.liveLabel
                 color: Colors.cyan
                 wrapMode: Text.WordWrap
             }
             Column {
-                visible: mousePane.area === "apply" && !mousePane.cursorControlsOpen
+                visible: mousePane.area === "apply" && !mousePane.cursorControlsOpen && !mousePane.buttonControlsOpen
                 width: parent.width
                 spacing: 12
                 GohuText {
@@ -500,10 +535,20 @@ Item {
         visible: ScrollModeSettings.modePage
         sourceComponent: CpuPlusSettingsScrollModePane { area: mousePane.area }
     }
+    // Same fixed workspace-action/footer pattern as Kill's resource console.
+    Item {
+        id:splitProfileActionsHost
+        objectName:"cpuMouseButtonProfileFooter"
+        visible:mousePane.area==="apply"&&mousePane.buttonControlsOpen
+        anchors.left:parent.left;anchors.right:parent.right
+        anchors.leftMargin:5;anchors.rightMargin:12
+        anchors.bottom:parent.bottom
+        height:visible?childrenRect.height:0
+    }
     Row {
         id: filterRow
         objectName: "cpuPlusMouseFilterFooter"
-        visible: mousePane.area === "devices"&&!mousePane.buttonControlsOpen
+        visible: mousePane.area === "devices"
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.leftMargin: 5

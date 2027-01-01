@@ -72,36 +72,7 @@ Item {
                     font.pixelSize: 9
                     wrapMode: Text.WordWrap
                 }
-                ActionButton {
-                    width: parent.width
-                    height: 34
-                    label: KittyScrollSettings.busy ? "INSPECTING KITTY" : "REFRESH KITTY CONFIG"
-                    labelPixelSize: 10
-                    available: !KittyScrollSettings.busy
-                    onLeftClicked: KittyScrollSettings.refresh()
-                }
-                GohuText {
-                    width: parent.width
-                    text: "CONFIG // " + KittyScrollSettings.hostStatus.toUpperCase()
-                    color: KittyScrollSettings.hostError.length
-                           ? Colors.orange : Colors.white
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
-                }
-                GohuText {
-                    width: parent.width
-                    text: "KITTY CONFIG PATH // " + KittyScrollSettings.configPath
-                    color: Colors.white
-                    font.pixelSize: 8
-                    wrapMode: Text.WrapAnywhere
-                }
-                GohuText {
-                    width: parent.width
-                    text: "ZELLIJ AND OTHER FULL-SCREEN TERMINAL PROGRAMS MAY INTERCEPT OR PROCESS SCROLL EVENTS THEMSELVES."
-                    color: Colors.orange
-                    font.pixelSize: 9
-                    wrapMode: Text.WordWrap
-                }
+
             }
             Column {
                 visible: kittyPane.area === "factor"
@@ -202,6 +173,36 @@ Item {
                     text: "KITTY // CONFIG CONTROL"
                     color: Colors.cyan
                     font.pixelSize: 12
+                }
+                ActionButton {
+                    width: parent.width
+                    height: 34
+                    label: KittyScrollSettings.busy ? "INSPECTING KITTY" : "REFRESH KITTY CONFIG"
+                    labelPixelSize: 10
+                    available: !KittyScrollSettings.busy
+                    onLeftClicked: KittyScrollSettings.refresh()
+                }
+                GohuText {
+                    width: parent.width
+                    text: "CONFIG // " + KittyScrollSettings.hostStatus.toUpperCase()
+                    color: KittyScrollSettings.hostError.length
+                           ? Colors.orange : Colors.white
+                    font.pixelSize: 10
+                    wrapMode: Text.WordWrap
+                }
+                GohuText {
+                    width: parent.width
+                    text: "KITTY CONFIG PATH // " + KittyScrollSettings.configPath
+                    color: Colors.white
+                    font.pixelSize: 8
+                    wrapMode: Text.WrapAnywhere
+                }
+                GohuText {
+                    width: parent.width
+                    text: "ZELLIJ AND OTHER FULL-SCREEN TERMINAL PROGRAMS MAY INTERCEPT OR PROCESS SCROLL EVENTS THEMSELVES."
+                    color: Colors.orange
+                    font.pixelSize: 9
+                    wrapMode: Text.WordWrap
                 }
                 GohuText {
                     width: parent.width

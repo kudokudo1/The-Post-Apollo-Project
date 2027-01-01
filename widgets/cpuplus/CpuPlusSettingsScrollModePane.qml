@@ -45,15 +45,6 @@ Item {
                     available: !ScrollModeSettings.busy
                     onBackRequested: ScrollModeSettings.closeModePage()
                 }
-                ActionButton {
-                    width: parent.width
-                    height: 32
-                    label: ScrollModeSettings.busy
-                           ? "READING POINTERS" : "REFRESH SWAY POINTERS"
-                    labelPixelSize: 10
-                    available: !ScrollModeSettings.busy
-                    onLeftClicked: ScrollModeSettings.inspect()
-                }
                 GohuText {
                     width: parent.width
                     text: "ONE PHYSICAL POINTER PER MODE. THIS IS NOT THE SAME AS KITTY OR ZELLIJ SCROLL SPEED."
@@ -118,6 +109,15 @@ Item {
                     selected: ScrollModeSettings.stagedMode === "off"
                     available: !ScrollModeSettings.busy
                     onLeftClicked: ScrollModeSettings.chooseMode("off")
+                }
+                ActionButton {
+                    width: parent.width
+                    height: 32
+                    label: ScrollModeSettings.busy
+                           ? "READING POINTERS" : "REFRESH SWAY POINTERS"
+                    labelPixelSize: 10
+                    available: !ScrollModeSettings.busy
+                    onLeftClicked: ScrollModeSettings.inspect()
                 }
                 GohuText {
                     width: parent.width

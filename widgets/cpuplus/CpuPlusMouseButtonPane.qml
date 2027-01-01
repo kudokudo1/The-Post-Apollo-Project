@@ -10,6 +10,16 @@ Item {
     objectName:"cpuMouseButtonPane"
     signal backRequested()
     property bool panelVisible:visible
+    // One stateful owner, with separate visual bays supplied by Apollo
+    // Console. Standalone fixtures retain the original single-column mount.
+    property Item controlsHost:null
+    property Item profileHost:null
+    property Item profileActionsHost:null
+    function canLeave(){
+        cancelLearn();
+        if(dirty||pendingDocument){message="SAVE OR DISCARD DRAFT FIRST";return false;}
+        return true;
+    }
     property bool waylandInput:Qt.platform.pluginName.startsWith("wayland")
     readonly property string storagePath:Quickshell.dataDir+"/mouse-button-profiles-v1.json"
     property var groups:[]
@@ -125,28 +135,41 @@ Item {
     }
     Column{
         id:body;width:root.width;spacing:5
-        BackDaggerButton{width:parent.width;height:28;Accessible.name:"BACK TO MOUSE";onBackRequested:{root.cancelLearn();if(root.dirty){root.message="SAVE OR DISCARD DRAFT FIRST";return;}root.backRequested();}}
-        GohuText{width:parent.width;text:"MOUSE BUTTONS // SOFTWARE PROFILE";color:Colors.cyan;font.pixelSize:12;wrapMode:Text.Wrap}
-        GohuText{width:parent.width;text:"Hardware DPI and firmware triple-click are separate. No hardware backend verified; those may produce no independent event.";color:Colors.orange;font.pixelSize:10;wrapMode:Text.Wrap}
-        ActionButton{objectName:"cpuMouseButtonRefresh";width:parent.width;height:30;label:"REFRESH ENDPOINTS";available:!scan.running&&!root.dirty&&!root.pendingDocument;onLeftClicked:root.refresh();}
+        Column{
+        id:catalog
+        objectName:"cpuMouseButtonCatalog"
+        width:parent.width;spacing:5
+        BackDaggerButton{objectName:"cpuMouseButtonBack";width:parent.width;height:28;Accessible.name:"BACK TO MOUSE";onBackRequested:if(root.canLeave())root.backRequested()}
+        GohuText{width:parent.width;text:"BUTTONS // SELECT DEVICE";color:Colors.cyan;font.pixelSize:12;wrapMode:Text.Wrap}
         GohuText{width:parent.width;text:root.queryState==="ready"?(root.groups.length+" PHYSICAL MOUSE GROUPS"):root.queryState.toUpperCase();color:Colors.white;font.pixelSize:10}
         Repeater{model:root.groups;delegate:ActionButton{
-            required property var modelData;width:body.width;height:32;label:modelData.name;labelMinimumPixelSize:7;labelFontSizeMode:Text.HorizontalFit
+            required property var modelData;objectName:"cpuMouseGroup_"+modelData.key;width:catalog.width;height:32;label:modelData.name;labelMinimumPixelSize:7;labelFontSizeMode:Text.HorizontalFit
             selected:root.groupKey===modelData.key;available:modelData.unique&&!root.dirty&&["ready","empty"].includes(root.storeState);onLeftClicked:root.selectGroup(modelData.key)
         }}
         GohuText{visible:!!root.group;width:parent.width;text:"EXACT SWAY ENDPOINT // SELECT BEFORE LEARNING";color:Colors.cyan;font.pixelSize:10;wrapMode:Text.Wrap}
         Repeater{model:root.group?.endpoints??[];delegate:ActionButton{
-            required property var modelData;width:body.width;height:34;label:modelData.name+" // "+modelData.kind+(modelData.unique?(modelData.incarnation>0?" // NATIVE":""):" // AMBIGUOUS");labelMinimumPixelSize:7;labelFontSizeMode:Text.HorizontalFit
+            required property var modelData;objectName:"cpuMouseEndpoint_"+modelData.identifier;width:catalog.width;height:34;label:modelData.name+" // "+modelData.kind+(modelData.unique?(modelData.incarnation>0?" // NATIVE":""):" // AMBIGUOUS");labelMinimumPixelSize:7;labelFontSizeMode:Text.HorizontalFit
             selected:root.endpointId===modelData.identifier;available:modelData.unique&&modelData.codes.length>0&&!root.learning;onLeftClicked:root.selectEndpoint(modelData.identifier)
         }}
+        GohuText{width:parent.width;text:"SELECT CONTROL SLOT";color:Colors.cyan;font.pixelSize:10}
         Grid{
             width:parent.width;columns:Math.max(1,Math.floor(width/76));spacing:3
             Repeater{model:Policy.slots;delegate:ModeButton{
                 required property int index;required property string modelData;objectName:"cpuMouseSlot_"+index
-                width:(body.width-(parent.columns-1)*parent.spacing)/parent.columns;height:25;textOnly:true;labelText:modelData
+                width:(catalog.width-(parent.columns-1)*parent.spacing)/parent.columns;height:25;textOnly:true;labelText:modelData
                 selected:root.selectedSlot===index;enabled:!!root.group&&!root.learning&&!root.pendingDocument;onTriggered:{root.selectedSlot=index;root.candidate=null;}
             }}
         }
+        }
+        Column{
+        id:controls
+        objectName:"cpuMouseButtonControls"
+        parent:root.controlsHost??body
+        width:parent.width;spacing:5
+        GohuText{width:parent.width;text:"BUTTONS // CONFIGURE CONTROL";color:Colors.cyan;font.pixelSize:12;wrapMode:Text.Wrap}
+        GohuText{width:parent.width;text:root.group?.name??"SELECT A PHYSICAL MOUSE IN THE CATALOG";color:Colors.white;font.pixelSize:10;wrapMode:Text.Wrap}
+        GohuText{width:parent.width;text:root.endpoint?.name??"SELECT AN EXACT ENDPOINT";color:Colors.white;font.pixelSize:10;wrapMode:Text.Wrap}
+        ActionButton{objectName:"cpuMouseButtonRefresh";width:parent.width;height:30;label:"REFRESH ENDPOINTS";available:!scan.running&&!root.dirty&&!root.pendingDocument;onLeftClicked:root.refresh();}
         GohuText{width:parent.width;text:Policy.slots[root.selectedSlot]+" // "+(root.selectedRow()?root.selectedRow().kind+" "+root.selectedRow().code:"UNLEARNED");color:Colors.white;font.pixelSize:11;wrapMode:Text.Wrap}
         ActionButton{objectName:"cpuMouseButtonLearn";width:parent.width;height:32;label:root.endpoint?.incarnation>0?"LEARN PHYSICAL CONTROL":"LEARN ONE CONTROL";available:!!root.endpoint&&!root.learning&&!root.nativePending&&!root.pendingDocument;onLeftClicked:root.beginLearn()}
         FocusScope{
@@ -168,17 +191,37 @@ Item {
         ActionButton{objectName:"cpuMouseButtonAction";width:parent.width;height:32;label:"ACTION // "+(root.selectedRow()?.action??"none").toUpperCase();available:!!root.selectedRow()&&!root.learning&&!root.pendingDocument;onLeftClicked:root.nextAction()}
         ActionButton{width:parent.width;height:28;label:"CLEAR SLOT";available:!!root.selectedRow()&&!root.learning&&!root.pendingDocument;onLeftClicked:root.rows=root.rows.filter(r=>r.slot!==root.selectedSlot)}
         GohuText{width:parent.width;text:root.message;color:Colors.cyan;font.pixelSize:10;wrapMode:Text.Wrap}
+        GohuText{width:parent.width;text:"Hardware DPI and firmware triple-click are separate. No hardware backend verified; those may produce no independent event.";color:Colors.orange;font.pixelSize:10;wrapMode:Text.Wrap}
+        }
+        Column{
+        id:profile
+        objectName:"cpuMouseButtonProfile"
+        parent:root.profileHost??body
+        width:parent.width;spacing:5
+        GohuText{width:parent.width;text:"BUTTONS // PROFILE & APPLY";color:Colors.cyan;font.pixelSize:12;wrapMode:Text.Wrap}
         GohuText{width:parent.width;text:"REVIEW ONLY // NO AUTO APPLY OR RELOAD. NATIVE RECEIPT CONFIRMS SOURCE AT LEARN TIME; QT FALLBACK DOES NOT.";color:Colors.orange;font.pixelSize:10;wrapMode:Text.Wrap}
         TextEdit{width:parent.width;height:Math.max(0,contentHeight);readOnly:true;selectByMouse:true;wrapMode:TextEdit.Wrap;color:Colors.white;font.pixelSize:10;text:root.reviewCode||"NO ADMITTED ACTIONS"}
-        ActionButton{objectName:"cpuMouseButtonSave";width:parent.width;height:32;label:root.storeState==="saving"?"SAVING":"SAVE PROFILE";available:root.dirty&&!root.learning&&!root.pendingDocument&&["ready","empty"].includes(root.storeState);onLeftClicked:root.save()}
-        ActionButton{width:parent.width;height:28;label:"DISCARD DRAFT";available:root.dirty&&!root.pendingDocument;onLeftClicked:root.restore()}
         GohuText{width:parent.width;text:"INSTALL ONLY THE SAVED PROFILE // NO AUTOMATIC SWAY RELOAD. EXISTING OR UNINSPECTABLE KEYBINDS REFUSE.";color:Colors.orange;font.pixelSize:10;wrapMode:Text.Wrap}
-        ActionButton{objectName:"cpuMouseApplyPrepare";width:parent.width;height:32;label:root.applyOwner.busy?"CHECKING CONFIG":"REVIEW APPLY";available:root.savedProfile&&!!root.group&&!root.learning&&!root.applyOwner.busy;onLeftClicked:root.applyOwner.prepare(root.groupKey,root.rows)}
         GohuText{visible:root.applyReview;width:parent.width;text:root.applyOwner.review?.changes?(root.applyOwner.review?.count+" BINDINGS // CONFIG CHANGE VALIDATED"):"NO CONFIG CHANGE REQUIRED";color:Colors.cyan;font.pixelSize:10;wrapMode:Text.Wrap}
         TextEdit{visible:root.applyReview;width:parent.width;height:visible?contentHeight:0;readOnly:true;selectByMouse:true;wrapMode:TextEdit.Wrap;color:Colors.white;font.pixelSize:9;text:root.applyReview?root.applyOwner.review?.fragment:""}
-        ActionButton{objectName:"cpuMouseApplyConfirm";visible:root.applyReview&&root.applyOwner.review?.changes;width:parent.width;height:visible?34:0;label:"CONFIRM INSTALL FOR NEXT LOGIN";accentColor:Colors.orange;available:root.savedProfile&&!root.applyOwner.busy;onLeftClicked:root.applyOwner.confirm(root.groupKey,root.rows)}
-        ActionButton{visible:root.applyReview;width:parent.width;height:visible?28:0;label:"CANCEL REVIEW";onLeftClicked:root.applyOwner.cancel()}
         TextEdit{visible:!!root.applyResult?.backup;width:parent.width;height:visible?contentHeight:0;readOnly:true;selectByMouse:true;wrapMode:TextEdit.Wrap;color:Colors.white;font.pixelSize:9;text:root.applyResult?.backup??""}
         GohuText{width:parent.width;visible:!!root.applyResult;text:root.applyResult?.status==="installed"?"CONFIG INSTALLED // BACKUP RETAINED // RELOAD OR NEXT LOGIN REQUIRED":root.applyResult?.status==="unchanged"?"CONFIG ALREADY MATCHES":("APPLY REFUSED // "+(root.applyResult?.reason??""));color:root.applyResult?.status==="refused"?Colors.orange:Colors.cyan;font.pixelSize:10;wrapMode:Text.Wrap}
+        }
+        Column{
+        id:profileActions
+        objectName:"cpuMouseButtonProfileActions"
+        parent:root.profileActionsHost??body
+        width:parent.width;spacing:5
+        GohuText{width:parent.width;text:root.dirty?"UNSAVED DRAFT":root.savedProfile?"SAVED PROFILE":"NO SAVED PROFILE";color:root.dirty?Colors.yellow:Colors.white;font.pixelSize:10}
+        Row{
+            width:parent.width;spacing:5
+        ActionButton{objectName:"cpuMouseButtonSave";width:Math.max(1,(parent.width-parent.spacing)/2);height:32;label:root.storeState==="saving"?"SAVING":"SAVE PROFILE";available:root.dirty&&!root.learning&&!root.pendingDocument&&["ready","empty"].includes(root.storeState);onLeftClicked:root.save()}
+        ActionButton{objectName:"cpuMouseButtonDiscard";width:Math.max(1,(parent.width-parent.spacing)/2);height:28;label:"DISCARD DRAFT";available:root.dirty&&!root.pendingDocument;onLeftClicked:root.restore()}
+        }
+        Rectangle{width:parent.width;height:1;color:Colors.red}
+        ActionButton{objectName:"cpuMouseApplyPrepare";width:parent.width;height:32;label:root.applyOwner.busy?"CHECKING CONFIG":"REVIEW APPLY";available:root.savedProfile&&!!root.group&&!root.learning&&!root.applyOwner.busy;onLeftClicked:root.applyOwner.prepare(root.groupKey,root.rows)}
+        ActionButton{objectName:"cpuMouseApplyConfirm";visible:root.applyReview&&root.applyOwner.review?.changes;width:parent.width;height:visible?34:0;label:"CONFIRM INSTALL FOR NEXT LOGIN";accentColor:Colors.orange;available:root.savedProfile&&!root.applyOwner.busy;onLeftClicked:root.applyOwner.confirm(root.groupKey,root.rows)}
+        ActionButton{visible:root.applyReview;width:parent.width;height:visible?28:0;label:"CANCEL REVIEW";onLeftClicked:root.applyOwner.cancel()}
+        }
     }
 }

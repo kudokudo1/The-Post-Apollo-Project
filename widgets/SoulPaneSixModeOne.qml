@@ -64,6 +64,7 @@ Item{
         dropLayer=null;if(kindFiltering||!dragLayer||dragLayer.boardId!==board?.id)return;
         if(addDropTarget?.visible&&addDropTarget.available){const p=list.mapToItem(addDropTarget,point.x,point.y);if(p.x>=0&&p.y>=0&&p.x<addDropTarget.width&&p.y<addDropTarget.height){if(owner.duplicateRowPlan(board,dragLayer.id).ok)dropLayer={add:true};return;}}
         if(dragLayer.folder&&!dragLayer.duplicate||point.x<0||point.x>list.width||point.y<0||point.y>list.height)return;
+        const fy=list.footerItem?.y??Infinity;if(point.y+list.contentY>=fy&&point.y+list.contentY<fy+(list.footerItem?.height??0)-list.spacing)return;
         const item=list.itemAt(point.x,point.y+list.contentY);
         if(!item){const end=list.originY+list.contentHeight-(list.footerItem?.height??0);if(point.y+list.contentY>=end-1)dropLayer={folderId:"",anchorId:"",after:false,y:Math.max(0,Math.min(list.height-3,end-list.contentY-2)),height:3};}
         else {
@@ -675,6 +676,7 @@ Item{
         }
         onLeftClicked:{if(slotIndex===0)root.viewport?.doc.addLayer();else if(slotIndex===1)root.viewport?.doc.addVectorLayer();else if(slotIndex===2)root.viewport?.doc.createFolder();else if(slotIndex===3)root.viewport?.mergeLayers("transfer");else if(slotIndex===4)root.viewport?.mergeLayers("below");else if(slotIndex===5)root.viewport?.doc.toggleLayerMask();else if(slotIndex===6)root.owner.duplicateRow();else if(slotIndex===8)root.owner.toggleReferenceLayer();}
     }
+    SoulPaperProperties{id:paperProperties;parent:root;owner:root.owner;x:Math.max(0,root.width-width);y:34}
     SoulLayerDeleteDialog{
         id:deleteDialog;parent:root;owner:root.owner;x:Math.max(0,root.width-width);y:34
         onCommitted:root.viewport.forceActiveFocus()
@@ -699,7 +701,19 @@ Item{
             // Inline spacers are part of contentExtent, not viewport margins:
             // they scroll away and the existing scrollbar sees exact range.
             header:Item{objectName:"soulPane6ListTopPadding";width:list.width;height:list.count?list.spacing:0}
-            footer:Item{objectName:"soulPane6ListBottomPadding";width:list.width;height:list.count?list.spacing:0}
+            footer:Item{
+                objectName:"soulPane6ListFooter";width:list.width;height:paperRow.height+(list.count?list.spacing:0)
+                Item{id:paperRow;objectName:"soulPaperRow";width:parent.width;height:root.board&&!root.printLayer?30:0;visible:height>0
+                    Rectangle{anchors.fill:parent;color:Colors.dark;border.width:1;border.color:Colors.rose}
+                    readonly property bool shown:!!root.board?.metadata?.paperColor
+                    readonly property string swatch:root.board?.metadata?.paperColor??root.board?.metadata?.paperColorMemory??"#ffffff"
+                    ModeButton{objectName:"soulPaperVisibility";width:18;height:parent.height;textOnly:true;bordered:false;labelText:paperRow.shown?"◉":"○";selected:paperRow.shown;interactive:root.owner.paperEditable(root.board);Accessible.name:paperRow.shown?"Hide paper backing":"Show paper backing";onTriggered:root.owner.togglePaper()}
+                    Rectangle{x:20;anchors.verticalCenter:parent.verticalCenter;width:18;height:18;color:paperRow.swatch;opacity:paperRow.shown?1:.4;border.width:1;border.color:Colors.white}
+                    ModeButton{objectName:"soulPaperName";x:40;width:Math.max(0,parent.width-x-24);height:parent.height;textOnly:true;bordered:false;labelText:paperRow.shown?"Paper":"Paper · Hidden";labelFontSize:9;doubleClickEnabled:true;interactive:root.owner.paperEditable(root.board);Accessible.name:"Edit paper color (nonpaintable backing)";onTriggered:paperProperties.edit(root.board);onDoubleTriggered:paperProperties.edit(root.board)}
+                    ModeButton{objectName:"soulPaperGear";anchors.right:parent.right;width:22;height:parent.height;textOnly:true;bordered:true;borderThickness:1;settingsArtwork:true;labelText:"";interactive:root.owner.paperEditable(root.board);Accessible.name:"Paper properties";onTriggered:paperProperties.edit(root.board)}
+                }
+                Item{objectName:"soulPane6ListBottomPadding";anchors.top:paperRow.bottom;width:list.width;height:list.count?list.spacing:0}
+            }
             interactive:listHost.overflow
             Keys.priority:Keys.BeforeItem
             Keys.onPressed:event=>{

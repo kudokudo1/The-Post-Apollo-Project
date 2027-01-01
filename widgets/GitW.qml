@@ -21,11 +21,24 @@ PanelWindow {
     // The shell may retire its cold chassis only after an open GitW
     // window actually queued a rendered controls frame, not on Loader.active.
     property bool firstOpenControlsFrame: false
+    readonly property bool visiblePageControlsReady: gitChromeFrame.visible
+        && gitBody.visible && gitBody.width > 0 && gitBody.height > 0
+        && (activePage === "git"
+            ? gitModeButtonRow.visible && gitModeButtonRow.width > 0
+              && (gitView !== "control" || (branchControlStrip.visible
+                  && branchControlStrip.width > 0 && branchControlStrip.height > 0))
+            : githubModeButtonRow.visible && githubModeButtonRow.width > 0)
+    readonly property bool githubFactoryProgressive:
+        Quickshell.env("POST_APOLLO_GITHUB_FACTORY_PROGRESSIVE") !== "0"
+    readonly property var factoryIgnitionControl: githubControlCamera.item?.ignitionControl ?? null
+    readonly property bool firstLocalDataReady: gitService.available
+        && gitService.publishedControlEpoch === gitService.repoSelectionEpoch
+    readonly property bool repositoryCatalogPending: gitService.discoveringRepos
     Connections {
         target: root.menuOpen && !root.firstOpenControlsFrame
             ? root.contentItem.Window.window : null
         function onFrameSwapped() {
-            if (root.firstOpenControlsFrame || !root.menuOpen || !gitChromeFrame.visible)
+            if (root.firstOpenControlsFrame || !root.menuOpen || !root.visiblePageControlsReady)
                 return;
             root.firstOpenControlsFrame = true;
             root.traceGitLifecycle("menu", "first-open-controls-frame-swapped", "");
@@ -1295,13 +1308,14 @@ PanelWindow {
         dialFxDemoTimer.stop();
         dialFxDemoRunning = false;
         dialFxDemoStage = -1;
-        ignitionDial.loadingState = "idle";
-        ignitionDial.loadingProgress = -1;
-        ignitionDial.persistentFailure = false;
+        if (!factoryIgnitionControl) return;
+        factoryIgnitionControl.loadingState = "idle";
+        factoryIgnitionControl.loadingProgress = -1;
+        factoryIgnitionControl.persistentFailure = false;
     }
 
     function nextDialFxDemoStage() {
-        if (!menuOpen || activePage !== "github" || githubView !== "control") {
+        if (!factoryIgnitionControl || !menuOpen || activePage !== "github" || githubView !== "control") {
             stopDialFxDemo();
             return;
         }
@@ -1310,25 +1324,25 @@ PanelWindow {
         // phase in the actual Git menu; clicking the button stops it.
         if (dialFxDemoStage >= 5)
             dialFxDemoStage = 0;
-        ignitionDial.loadingState = "idle";
-        ignitionDial.loadingProgress = -1;
-        ignitionDial.persistentFailure = false;
+        factoryIgnitionControl.loadingState = "idle";
+        factoryIgnitionControl.loadingProgress = -1;
+        factoryIgnitionControl.persistentFailure = false;
         if (dialFxDemoStage === 0) {
-            ignitionDial.loadingState = "loading";
+            factoryIgnitionControl.loadingState = "loading";
             dialFxDemoTimer.interval = 3000;
         } else if (dialFxDemoStage === 1) {
-            ignitionDial.loadingProgress = 0.5;
-            ignitionDial.loadingState = "loading";
+            factoryIgnitionControl.loadingProgress = 0.5;
+            factoryIgnitionControl.loadingState = "loading";
             dialFxDemoTimer.interval = 2600;
         } else if (dialFxDemoStage === 2) {
-            ignitionDial.loadingState = "success";
+            factoryIgnitionControl.loadingState = "success";
             dialFxDemoTimer.interval = 1800;
         } else if (dialFxDemoStage === 3) {
-            ignitionDial.loadingState = "error";
+            factoryIgnitionControl.loadingState = "error";
             dialFxDemoTimer.interval = 1800;
         } else if (dialFxDemoStage === 4) {
-            ignitionDial.persistentFailure = true;
-            ignitionDial.loadingState = "error";
+            factoryIgnitionControl.persistentFailure = true;
+            factoryIgnitionControl.loadingState = "error";
             dialFxDemoTimer.interval = 2500;
         } else {
             stopDialFxDemo();
@@ -1338,6 +1352,7 @@ PanelWindow {
     }
 
     function startDialFxDemo() {
+        if (!factoryIgnitionControl) return;
         stopDialFxDemo();
         dialFxDemoRunning = true;
         nextDialFxDemoStage();
@@ -2643,6 +2658,7 @@ PanelWindow {
     GitService {
         id: gitService
         discoverOnStartup: false
+        progressiveLocalDiscovery: Quickshell.env("POST_APOLLO_GIT_LOCAL_FIRST") !== "0"
         operationJournal: operationJournalService
         snapshotService: repositorySnapshotService
     }
@@ -4760,6 +4776,7 @@ PanelWindow {
 
                 PageTab {
                     width: (parent.width - 10) / 2
+                    objectName: "gitPageLocal"
                     label: "GIT // LOCAL"
                     selected: root.activePage === "git"
                     onTriggered: root.showGitPage()
@@ -4767,6 +4784,7 @@ PanelWindow {
 
                 PageTab {
                     width: (parent.width - 10) / 2
+                    objectName: "gitPageGithub"
                     label: "GITHUB // REMOTE"
                     selected: root.activePage === "github"
                     onTriggered: root.showGithubPage()
@@ -4901,6 +4919,7 @@ PanelWindow {
 
                         Row {
                             id: branchControlStrip
+                            objectName: "gitRepositoryControlStrip"
 
                             width: parent.width
                             height: 82
@@ -7132,6 +7151,7 @@ PanelWindow {
 
                     Row {
                         id: gitModeButtonRow
+                        objectName: "gitLocalModeRail"
 
                         anchors {
                             left: parent.left
@@ -7192,6 +7212,7 @@ PanelWindow {
 
                             Rectangle {
                                 id: gitModeButton
+                                objectName: "gitMode_" + modelData.key
 
                                 required property int index
                                 required property var modelData
@@ -7463,11 +7484,20 @@ PanelWindow {
                                 ? 700
                                 : 0
 
-                            Item {
+                            Loader {
                                 id: githubControlCamera
-
+                                objectName: "gitGithubFactoryLoader"
                                 anchors.fill: parent
-                                visible: root.githubView === "control"
+                                active: !root.githubFactoryProgressive
+                                asynchronous: root.githubFactoryProgressive
+                                readonly property bool requested: root.menuOpen
+                                    && root.activePage === "github" && root.githubView === "control"
+                                onRequestedChanged: if (requested && !active) active = true
+                                Component.onCompleted: if (requested && !active) active = true
+                                visible: root.githubView === "control" && status === Loader.Ready
+                                // Retain the instantiated factory's unsaved inputs.
+                                sourceComponent: Item {
+                                readonly property alias ignitionControl: ignitionDial
 
                                 Column {
                                     anchors.fill: parent
@@ -8352,6 +8382,15 @@ PanelWindow {
                                                                 visible: syntagmaPane3.visible && scrollable
                                                             }
                                                         }
+                                }
+                            }
+
+                            GohuText {
+                                anchors.centerIn: parent
+                                visible: githubControlCamera.requested
+                                    && githubControlCamera.status === Loader.Loading
+                                text: "OPENING WORKFLOW FACTORY..."
+                                color: Colors.cyan
                             }
 
                             RunInspectorDrawer {

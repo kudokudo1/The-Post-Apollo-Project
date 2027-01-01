@@ -269,6 +269,10 @@ Scope {
     }
     property string refreshRepoPath: ""
     property bool discoveringRepos: false
+    // Local work must not wait for the optional remote account inventory.
+    property bool progressiveLocalDiscovery: false
+    property bool repoEarlyPublished: false
+    property int repoDiscoveryStartSelectionEpoch: 0
     property bool actionBusy: false
     property string actionStage: "IDLE"
     // Observational timestamp only. Silence is not proof the child is hung.
@@ -330,7 +334,7 @@ Scope {
         && earlyControlIdentity.epoch === repoSelectionEpoch
         && earlyControlIdentity.path === repoPath && repoIsLocal && !lastError
         ? earlyControlIdentity : null
-    readonly property bool initialControlReadPending: discoveringRepos
+    readonly property bool initialControlReadPending: (discoveringRepos && !repoEarlyPublished)
         || (refreshing && publishedControlEpoch !== repoSelectionEpoch && !coldControlIdentity)
     readonly property string operationRepoRoot: coldControlIdentity
         ? coldControlIdentity.root : repoRoot
@@ -727,6 +731,8 @@ Scope {
             return;
 
         const traceStart = syntagmaStartupTraceEnabled ? Date.now() : 0;
+        repoEarlyPublished = false;
+        repoDiscoveryStartSelectionEpoch = repoSelectionEpoch;
         discoveringRepos = true;
         repoRows.clear();
 
@@ -763,10 +769,12 @@ Scope {
                 '    printf "REPO\\t%s\\t%s\\t%s\\n" "$name" "$root" "$origin"',
                 '  fi',
                 'done',
+                progressiveLocalDiscovery ? 'printf "LOCAL_DONE\\t\\n"' : ':',
                 'if command -v gh >/dev/null 2>&1; then',
                 '  while IFS="$(printf "\\t")" read -r name slug url; do',
                 '    [ -n "$slug" ] && printf "REMOTE\\t%s\\t%s\\t%s\\n" "$name" "$slug" "$url"',
-                "  done < <(gh repo list --limit 200 --json name,nameWithOwner,url --jq '.[] | [.name, .nameWithOwner, .url] | @tsv')",
+                "  done < <(" + (progressiveLocalDiscovery ? "GH_PROMPT_DISABLED=1 timeout 12s " : "")
+                    + "gh repo list --limit 200 --json name,nameWithOwner,url --jq '.[] | [.name, .nameWithOwner, .url] | @tsv')",
                 'fi',
                 'printf "DONE\\t\\n"'
             ].join("\n")
@@ -803,7 +811,7 @@ Scope {
             const remoteUrl = parts.length > 3 ? parts.slice(3).join("\t") : "";
             let index = repoIndexOfSlug(remoteSlug);
 
-            if (index < 0) {
+            if (index < 0 && !progressiveLocalDiscovery) {
                 const lowerLabel = label.toLowerCase();
 
                 for (let i = 0; i < repoRows.count; ++i) {
@@ -816,6 +824,7 @@ Scope {
             }
 
             if (index >= 0) {
+                if (progressiveLocalDiscovery) return;
                 repoRows.setProperty(index, "remoteUrl", remoteUrl);
                 repoRows.setProperty(index, "remoteSlug", remoteSlug);
             } else if (remoteSlug) {
@@ -831,41 +840,57 @@ Scope {
             return;
         }
 
+        if (key === "LOCAL_DONE" && progressiveLocalDiscovery) {
+            // An explicit unresolved selection (including remote-only) waits
+            // for the complete catalog. Never substitute a different checkout.
+            const index = discoveredRepoIndex(!repoPath && !preferredRepoQuery);
+            if (index >= 0 && repoRows.get(index).isLocal) {
+                const alreadySelected = repoSelectionEpoch !== repoDiscoveryStartSelectionEpoch
+                    && repoIndexOfPath(repoPath) === index;
+                repoEarlyPublished = true;
+                if (!alreadySelected) {
+                    applyRepoRow(repoRows.get(index));
+                    refresh();
+                }
+                repositoriesChanged();
+            }
+            return;
+        }
+
         if (key === "DONE") {
             discoveringRepos = false;
-            if (repoRows.count > 0) {
-                let index = repoIndexOfPath(repoPath);
-
-                if (index < 0 && preferredRepoQuery) {
-                    const needle =
-                        String(preferredRepoQuery || "").trim().toLowerCase();
-
-                    for (let i = 0; i < repoRows.count; ++i) {
-                        const row = repoRows.get(i);
-                        const label = String(row.label || "").toLowerCase();
-                        const pathValue = String(row.path || "").toLowerCase();
-                        const remoteSlug =
-                            String(row.remoteSlug || "").toLowerCase();
-
-                        if (label === needle
-                                || pathValue.endsWith("/" + needle)
-                                || remoteSlug === needle
-                                || remoteSlug.endsWith("/" + needle)) {
-                            index = i;
-                            break;
-                        }
-                    }
-                }
-
-                if (index < 0)
-                    index = 0;
-
-                const row = repoRows.get(index);
-                applyRepoRow(row);
+            // Remote inventory must not replay a refresh or overwrite a choice
+            // made while the local repository was already usable.
+            const current = repoIndexOfPath(repoPath);
+            const alreadyPublished = progressiveLocalDiscovery && current >= 0
+                && (repoEarlyPublished || repoSelectionEpoch !== repoDiscoveryStartSelectionEpoch);
+            if (!alreadyPublished && repoRows.count > 0) {
+                const index = discoveredRepoIndex(true);
+                applyRepoRow(repoRows.get(index));
             }
             repositoriesChanged();
-            refresh();
+            if (!alreadyPublished)
+                refresh();
         }
+    }
+
+    function discoveredRepoIndex(allowFallback) {
+        let index = repoIndexOfPath(repoPath);
+        if (index < 0 && preferredRepoQuery) {
+            const needle = String(preferredRepoQuery || "").trim().toLowerCase();
+            for (let i = 0; i < repoRows.count; ++i) {
+                const row = repoRows.get(i);
+                const label = String(row.label || "").toLowerCase();
+                const pathValue = String(row.path || "").toLowerCase();
+                const remoteSlug = String(row.remoteSlug || "").toLowerCase();
+                if (label === needle || pathValue.endsWith("/" + needle)
+                        || remoteSlug === needle || remoteSlug.endsWith("/" + needle)) {
+                    index = i;
+                    break;
+                }
+            }
+        }
+        return index < 0 && allowFallback && repoRows.count > 0 ? 0 : index;
     }
 
     function selectRepo(index) {
@@ -873,6 +898,8 @@ Scope {
         if (!row)
             return;
 
+        if (progressiveLocalDiscovery && discoveringRepos && row.isLocal)
+            repoEarlyPublished = true;
         applyRepoRow(row);
         selectedLocalBranch = "";
         selectedLocalHead = "";
@@ -3313,7 +3340,7 @@ Scope {
             onRead: function(line) {
                 const splitReadTrace = gitService.beginSplitRead("repo-stderr", line);
                 const message = String(line || "").trim();
-                if (message)
+                if (message && !gitService.repoEarlyPublished)
                     gitService.lastError = message;
                 gitService.endSplitRead("repo-stderr", splitReadTrace);
             }

@@ -253,9 +253,11 @@ PanelWindow {
         }
 
         onExited: function(exitCode,exitStatus) {
+            messagingWindow.observeSocialPatchBacking(null);
             if (messagingWindow.headerBusy) headerOwner.invalidate("geometry helper exited");
         }
         onStarted: {
+            messagingWindow.observeSocialPatchBacking(null);
             messagingWindow.configureGeometryHelper();
             messagingWindow.updateGeometryHelperMode();
             messagingWindow.setGeometryWatch(messagingWindow.menuOpen);
@@ -1151,10 +1153,45 @@ PanelWindow {
     }
 
     readonly property var nativeSocialSurface:socialWindow
-    readonly property rect audioPatchFace: socialReady && sharedPositionReady && menuOpen
-        ? Qt.rect(sharedPanelX - socialWindow.contentItem.Screen.virtualX,
-            sharedPanelY - socialWindow.contentItem.Screen.virtualY, socialWindow.width, socialWindow.height)
-        : Qt.rect(0,0,0,0)
+    // The backing receipt is presentation-only. A focused external provider
+    // can publish its intended shared rectangle before Social follows it;
+    // that prediction must never move the attached hardware.
+    property var socialPatchBacking: null
+    function observeSocialPatchBacking(node) {
+        const rect=node?.rect;
+        const valid=node?.visible===true && Number.isSafeInteger(node.conId)
+            && node.conId>0 && !!rect
+            && [rect.x,rect.y,rect.width,rect.height].every(Number.isFinite)
+            && rect.width>0 && rect.height>0;
+        if (!valid) {
+            if (socialPatchBacking!==null) socialPatchBacking=null;
+            return;
+        }
+        const old=socialPatchBacking;
+        if (old && old.conId===node.conId && old.x===rect.x && old.y===rect.y
+                && old.width===rect.width && old.height===rect.height)
+            return;
+        socialPatchBacking={conId:node.conId,x:rect.x,y:rect.y,
+            width:rect.width,height:rect.height};
+    }
+    // The mapped FloatingWindow supplies the actual output, not the
+    // controller layer's default screen. Qt's virtual origin is the same
+    // logical desktop space as Sway's observed rectangle.
+    readonly property var audioPatchScreen: {
+        const name=socialWindow.contentItem.Screen.name;
+        return Quickshell.screens.find(output=>output.name===name)??null;
+    }
+    readonly property rect audioPatchFace: {
+        const backing=socialPatchBacking, output=audioPatchScreen;
+        if (!menuOpen || !socialReady || !sharedPositionReady || !backing || !output)
+            return Qt.rect(0,0,0,0);
+        const x=backing.x-socialWindow.contentItem.Screen.virtualX;
+        const y=backing.y-socialWindow.contentItem.Screen.virtualY;
+        if (!Number.isFinite(x)||!Number.isFinite(y)||x>=output.width||y>=output.height
+                ||x+backing.width<=0||y+backing.height<=0)
+            return Qt.rect(0,0,0,0);
+        return Qt.rect(x,y,backing.width,backing.height);
+    }
 
     // ============================================================
     // GEOMETRY HELPERS
@@ -1354,6 +1391,8 @@ PanelWindow {
 
         var now = Date.now();
         var socialNode = payload.social;
+        // Capture the real backing before any paired/provider early return.
+        observeSocialPatchBacking(socialNode);
         var discordNode = payload.discord;
         var socialRect = socialNode ? socialNode.rect : null;
         var discordConId = discordNode ? Number(discordNode.conId || 0) : 0;
@@ -2578,6 +2617,8 @@ PanelWindow {
             return;
         }
         if (headerClosing) return;
+        // Every normal reopen waits for a fresh mapped backing observation.
+        observeSocialPatchBacking(null);
         if (!menuOpen) {
             discordExternalActivationPending = false;
             hideProviderDesktop();

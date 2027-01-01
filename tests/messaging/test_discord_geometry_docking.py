@@ -88,21 +88,35 @@ class DiscordDockingTests(TestCase):
         self.assertIn("messagingWindow.activateApp(1);", opening)
         self.assertIn("function openDiscordFromTray(): void", src)
 
-    def test_discord_launch_waits_for_verified_social_mapping(self):
+    def test_discord_launch_overlaps_host_map_but_docking_waits(self):
         src = SOCIAL.read_text(encoding="utf-8")
         show = src.split("    function showDiscord() {", 1)[1].split(
-            "    function hideDiscord()", 1
-        )[0]
+            "    function continueDiscordDock()", 1)[0]
+        dock = src.split("    function continueDiscordDock()", 1)[1].split(
+            "    function hideDiscord()", 1)[0]
+        self.assertIn("if (discordActivationStarted)", show)
+        self.assertIn("discordLaunchProcess.exec(", show)
+        self.assertNotIn("if (!socialReady)", show)
+        self.assertIn("!socialReady || discordDockRequestSent", dock)
+        self.assertIn("discordDockRequestSent = helperShowDiscord", dock)
+        self.assertIn("if (!socialReady || !discordRect)", src)
         self.assertIn("onSocialReadyChanged: {", src)
-        self.assertIn(
-            "if (socialReady && menuOpen && discordSelected && !discordReady)", src
-        )
-        self.assertLess(
-            show.index("if (!socialReady)"), show.index("discordLaunchProcess.exec(")
-        )
-        self.assertLess(
-            show.index("helperShowDiscord("), show.index("discordLaunchProcess.exec(")
-        )
+
+    def test_stale_host_focus_cannot_bury_starting_discord(self):
+        bridge = geometry.Bridge(0.1)
+        bridge.queue_sync({"target":"social","focus":True,"setup":True,
+                           "x":10,"y":20,"width":1210,"height":700})
+        with patch.object(geometry.sys, "stdin", io.StringIO(
+            '{"op":"mode","discordSelected":true,"discordReady":false,"discordDocked":false}\n')):
+            bridge.stdin_loop()
+        self.assertFalse(bridge.pending_sync["social"]["focus"])
+        bridge.queue_sync({"target":"social","focus":True,"setup":True,
+                           "x":10,"y":20,"width":1210,"height":700})
+        self.assertFalse(bridge.pending_sync["social"]["focus"])
+        bridge.discord_ready = bridge.discord_docked = True
+        bridge.queue_sync({"target":"social","focus":True,"setup":False,
+                           "x":10,"y":20,"width":1210,"height":700})
+        self.assertTrue(bridge.pending_sync["social"]["focus"])
 
     def test_hiding_discord_disarms_stale_follow_before_scratchpad(self):
         bridge = geometry.Bridge(0.1)
@@ -625,7 +639,7 @@ class DiscordDockingTests(TestCase):
         self.assertIn("property int vesktopSplashWidth: 300", social)
         self.assertIn("property int vesktopSplashHeight: 350", social)
         self.assertIn('String(node.kind || "") === "splash"', social)
-        self.assertIn("helperCenterDiscord(x, y, vesktopSplashWidth, vesktopSplashHeight)", social)
+        self.assertIn("helperCenterDiscord(x, y, vesktopSplashWidth, vesktopSplashHeight, focus)", social)
         self.assertNotIn("discordStartupFallback", social)
         self.assertIn("VESKTOP_SPLASH_WIDTH = 300", helper)
         self.assertIn("VESKTOP_SPLASH_HEIGHT = 350", helper)

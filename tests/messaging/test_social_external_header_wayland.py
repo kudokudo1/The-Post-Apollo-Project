@@ -50,7 +50,9 @@ def main():
     config=runtime/"sway.conf"
     config.write_text('font pango:monospace 10\noutput * bg #000000 solid_color\n'
         'output * resolution 1920x1080\nfocus_follows_mouse no\n'
-        'for_window [title="^QS_SOCIAL_MENU$"] floating enable, border none\n'
+        + "\n".join(line for line in
+            (ROOT/"config/sway/post-apollo-widget-hotkeys.conf").read_text().splitlines()
+            if line.startswith('for_window [title="^QS_SOCIAL_MENU$"]')) + "\n"
         'for_window [app_id="dev.vencord.Vesktop"] floating enable, border none\n')
     scene=runtime/"scene"
     scene.mkdir()
@@ -145,6 +147,13 @@ def main():
             found=[n for n in nodes() if n.get("name")=="QS_SOCIAL_MENU" and n.get("shell")=="xdg_shell"]
             return found[0] if len(found)==1 else None
         hn=wait(host_node,"QML host mapped")
+        # No geometry helper command has run yet. The actual initial-map
+        # config rule must have put the backing under a floating container.
+        assert hn.get("type") == "floating_con" or any(
+            n.get("type") == "floating_con"
+            and any(child.get("id")==hn["id"] for child in b.walk(n))
+            for n in nodes()), hn
+        print("SOCIAL_WAYLAND_FIRST_MAP_FLOATING PASS", flush=True)
         gn=b.wait_for(swaymsg,ipc,env,"dev.vencord.Vesktop",guest.pid)
         hc,gc=hn["id"],gn["id"]
         outer=(120,110,1000,700)

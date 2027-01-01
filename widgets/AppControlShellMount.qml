@@ -34,6 +34,8 @@ AppControlW {
         ? function() { return shellBindings.openCamera(); } : null
     openCredenza: typeof shellBindings.openCredenza === "function"
         ? function() { return shellBindings.openCredenza(); } : null
+    openDiscord: typeof shellBindings.openDiscord === "function"
+        ? function() { return shellBindings.openDiscord(); } : null
     systemTelemetry: shellBindings.telemetry
     hardwareNameplates: shellBindings.nameplates
     fanControl: shellBindings.fan

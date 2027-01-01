@@ -43,6 +43,7 @@ AppControlPanel {
     property var openSystemSettings: null
     property var openCamera: null
     property var openCredenza: null
+    property var openDiscord: null
 
     FileService {
         id: fileService
@@ -6161,7 +6162,7 @@ AppControlPanel {
             && (appLaunchMode === appLaunchToolbox || appLaunchMode === appLaunchBottle);
         return NativeArtwork.primaryRoute(source, alternate, typeof openSystemSettings === "function",
             typeof openCamera === "function", typeof openCredenza === "function",
-            id => ZoomNavigationBridge.matchesDesktop(id));
+            id => ZoomNavigationBridge.matchesDesktop(id), typeof openDiscord === "function");
     }
 
     function appPackagingSourceLabel(entry) {
@@ -7009,6 +7010,10 @@ AppControlPanel {
         if (route === "camera") {
             if (openCamera() === true)
                 menuOpen = false;
+            return;
+        }
+        if (route === "discord") {
+            if (openDiscord() === true) menuOpen = false;
             return;
         }
         if (route === "credenza") {

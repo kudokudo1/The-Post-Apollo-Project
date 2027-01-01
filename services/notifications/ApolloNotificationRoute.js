@@ -7,9 +7,29 @@ function text(value) {
     return String(value === undefined || value === null ? "" : value).trim();
 }
 
+// Local navigation only. Exact native desktop IDs (or BlueFerry's actual
+// no-desktop-entry sender signature) can select a fixed Social surface.
+// A sender label or declared scope is NOT permission to read/send or choose
+// a conversation. Browser notifications retain their original callbacks.
+function socialRouteFor(entry) {
+    if (!entry || text(entry.websiteHost) !== "") return null;
+    const id = text(entry.sourceId).toLowerCase().replace(/\.desktop$/, "");
+    const source = text(entry.source).toLowerCase();
+    // Explicit installed identity, or BlueFerry's actual desktop-ID-less
+    // freedesktop producer signatures. All routes remain navigation only.
+    if (id === "blueferry" || (id === "" && source === "blueferry"
+            && ["phone-symbolic","call-missed-symbolic","call-start","battery-caution"].includes(text(entry.appIcon))))
+        return {widget: "social", view: "phone"};
+    if (["vesktop", "dev.vencord.vesktop", "discord", "com.discordapp.discord"].includes(id))
+        return {widget: "social", view: "discord"};
+    return null;
+}
+
 function routeFor(entry) {
     if (!entry)
         return null;
+    const social = socialRouteFor(entry);
+    if (social) return social;
     const id = text(entry.sourceId);
     const ctx = entry.context && typeof entry.context === "object"
         ? entry.context : {};

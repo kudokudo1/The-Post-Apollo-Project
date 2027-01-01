@@ -4280,7 +4280,8 @@ PanelWindow {
                                     labelPixelSize: 15
                                     active: false
                                     onTriggered: {
-                                        root.bringAppHere(notificationEntry.sourceId, notificationEntry.source);
+                                        if (!NotificationsService.requestSocialDestination(notificationEntry.notificationId))
+                                            root.bringAppHere(notificationEntry.sourceId, notificationEntry.source);
                                     }
                                 }
                             }

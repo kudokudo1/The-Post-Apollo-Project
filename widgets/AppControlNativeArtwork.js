@@ -2,13 +2,14 @@
 
 // Exact primary launch identity shared with the cold first-page presentation.
 // The caller owns availability and the existing Zoom identity predicate.
-function primaryRoute(source, alternate, acceptsSettings, acceptsCamera, acceptsCredenza, matchesZoom) {
+function primaryRoute(source, alternate, acceptsSettings, acceptsCamera, acceptsCredenza, matchesZoom, acceptsDiscord) {
     if (!source || source._hiddenCommand || alternate) return "";
     if (typeof matchesZoom === "function" && matchesZoom(source.id)) return "zoom";
     const id = normalizedDesktopId(source.id);
     if (id === "org.gnome.settings" && acceptsSettings) return "settings";
     if (id === "org.gnome.snapshot" && acceptsCamera) return "camera";
     if (id === "post-apollo-shelf" && acceptsCredenza) return "credenza";
+    if (acceptsDiscord && ["vesktop","dev.vencord.vesktop"].includes(id)) return "discord";
     return "";
 }
 
@@ -41,6 +42,7 @@ function routeIdentity(route) {
     case "zoom": return {ownerId:"camera", suffix:"Zoom"};
     case "settings": return {ownerId:"cpu", suffix:"Settings"};
     case "credenza": return {ownerId:"shelf", suffix:""};
+    case "discord": return {ownerId:"social", suffix:"Discord"};
     default: return null;
     }
 }

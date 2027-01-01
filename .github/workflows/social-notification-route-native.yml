@@ -1,0 +1,30 @@
+name: Social notification navigation and launch ordering
+on:
+  pull_request:
+    paths:
+      - 'services/notifications/**'
+      - 'widgets/notifications/NotificationsHubW.qml'
+      - 'widgets/messanger/MessagingW.qml'
+      - 'widgets/messanger/DiscordGeometry.py'
+      - 'widgets/AppControlNativeArtwork.js'
+      - 'widgets/AppControlW.qml'
+      - 'shell.qml'
+      - 'tests/notifications/test_social_notification_route_qt.py'
+      - '.github/workflows/social-notification-route-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install PySide6==6.10.1
+      - run: |
+          QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python -B tests/notifications/test_social_notification_route_qt.py
+          python -B tests/notifications/test_apollo_destination_routing.py
+          python -B tests/messaging/test_discord_geometry_docking.py

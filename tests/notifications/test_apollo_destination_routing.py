@@ -101,12 +101,17 @@ const history=[{id:'event-1',sourceId:'cpu-plus',context:{eventType:'hardware-th
  {id:'event-2',sourceId:'Brave',context:{eventType:'hardware-thermal-limit'}},
  {id:'event-3',sourceId:'us.zoom.Zoom.desktop'},
  {id:'event-4',source:'Brave',sourceId:'brave-browser',websiteHost:'app.zoom.us'},
- {id:'event-5',source:'Brave',sourceId:'brave-browser',websiteHost:'zoom.us.evil.example'}];
+ {id:'event-5',source:'Brave',sourceId:'brave-browser',websiteHost:'zoom.us.evil.example'},
+ {id:'phone',source:'BlueFerry',sourceId:'',appIcon:'phone-symbolic'},
+ {id:'discord',sourceId:'dev.vencord.Vesktop.desktop'},
+ {id:'spoof',source:'BlueFerry',sourceId:'unrelated',appIcon:'phone-symbolic'},
+ {id:'browser-discord',sourceId:'brave-browser',websiteHost:'discord.com'}];
 const signals=[];
 const Service={
  String, notifications:{count:history.length,get:i=>history[i]},
  indexOfNotification:(model,id)=>history.findIndex(x=>x.id===id),
- ApolloNotificationRoute:{routeFor:P.routeFor}, ZoomIdentity, BrowserSiteIdentity,
+ ApolloNotificationRoute:{routeFor:P.routeFor,socialRouteFor:P.socialRouteFor}, ZoomIdentity, BrowserSiteIdentity,
+ githubFeedDestination:()=>"",
  apolloNavigationRequested:route=>signals.push(JSON.parse(JSON.stringify(route)))
 };
 vm.runInNewContext(['apolloDestinationFor','hasApolloDestination','requestApolloDestination']
@@ -117,8 +122,13 @@ assert.strictEqual(Service.requestApolloDestination('event-1'),true);
 assert.strictEqual(Service.requestApolloDestination('event-3'),true);
 assert.strictEqual(Service.requestApolloDestination('event-4'),true);
 assert.strictEqual(Service.requestApolloDestination('event-5'),false);
+assert.strictEqual(Service.requestApolloDestination('phone'),true);
+assert.strictEqual(Service.requestApolloDestination('discord'),true);
+assert.strictEqual(Service.requestApolloDestination('spoof'),false);
+assert.strictEqual(Service.requestApolloDestination('browser-discord'),false);
 assert.deepStrictEqual(signals,[{widget:'cpu',mode:'thermal',subMode:'temp'},
- {widget:'camera',view:'zoom',surface:'native'},{widget:'camera',view:'zoom',surface:'web'}],
+ {widget:'camera',view:'zoom',surface:'native'},{widget:'camera',view:'zoom',surface:'web'},{widget:'social',view:'phone'},
+ {widget:'social',view:'discord'}],
  'only a real stored and allowlisted exact source or origin may emit a route');
 
 const calls=[];
@@ -137,6 +147,7 @@ const notifications={open:recorder('notifications.open'),
  set activeFilter(v){calls.push(['notifications.filter',v])}};
 const Shell={String,Number,console,cpuPlusWindow:cpu,weatherStationWindow:weather,
  cameraWindow:{openZoomFromNavigation:recorder('camera.zoom')},
+ messagingWindow:{openPhoneFromNotification:recorder('social.phone'),openDiscordFromTray:recorder('social.discord')},
  // Git is built on first open: routes build it through its resident host.
  hospitalWindow:hospital,gitHost:{build:()=>Shell.gitBuilt?git:null},gitBuilt:true,
  notificationsHubWindow:notifications,
@@ -175,6 +186,9 @@ assert.strictEqual(Shell.openApolloNotificationRoute({widget:'git',view:'issues'
 assert.deepStrictEqual(calls,[]);Shell.gitBuilt=true;
 assert.strictEqual(Shell.openApolloNotificationRoute({widget:'notifications',view:'system'}),true);
 assert(calls.some(x=>x[0]==='notifications.filter'&&x[1]==='system'));calls.length=0;
+assert.strictEqual(Shell.openApolloNotificationRoute({widget:'social',view:'phone'}),true);
+assert.strictEqual(Shell.openApolloNotificationRoute({widget:'social',view:'discord'}),true);
+assert.deepStrictEqual(calls,[['social.phone'],['social.discord']]);calls.length=0;
 assert.strictEqual(Shell.openApolloNotificationRoute({widget:'finance',view:'safety'}),false);
 assert.deepStrictEqual(calls,[],'unsupported routes may not open arbitrary menus');
 console.log('Apollo event identity, shell dispatch and fallback contracts: PASS');

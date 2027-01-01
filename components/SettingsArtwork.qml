@@ -8,9 +8,12 @@ Image {
     objectName: "settingsBoardArtwork"
     readonly property real opticalSize: Math.min(width,height)
     readonly property string opticalMaster: opticalSize<=24?"compact":opticalSize<=36?"weighted":"detailed"
-    source: Qt.resolvedUrl(opticalMaster==="compact"?"../assets/icons/settings-board-compact.svg"
-        :opticalMaster==="weighted"?"../assets/icons/settings-board-weighted.svg"
-        :"../assets/icons/settings-board.svg")
+    // Catalogue / original specimens retain approved mixed ink. Important
+    // controls use identical geometry with a magenta relief palette.
+    property bool importantInk: false
+    source: Qt.resolvedUrl("../assets/icons/settings-board"
+        +(opticalMaster==="compact"?"-compact":opticalMaster==="weighted"?"-weighted":"")
+        +(importantInk?"-magenta":"")+".svg")
     fillMode: Image.PreserveAspectFit
     asynchronous: false
     smooth: true

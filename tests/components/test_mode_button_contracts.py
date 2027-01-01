@@ -36,7 +36,7 @@ for token in (
     "property color pressedBorderColor: Colors.black",
     "property color perimeterGlowColor:",
     "selected && !heldHoverPaint ? selectedPrimaryColor : hoverPrimaryColor",
-    "color: modeButton.textOnly",
+    "color: modeButton.importantArtwork ? Colors.white : modeButton.textOnly",
     "quietOpacity: modeButton.textOnly",
     "requestedVisible: modeButton.primaryGlowEnabled",
     "requestedVisible: modeButton.labelGlowEnabled",
@@ -55,8 +55,8 @@ for needle in ("property bool trackDefaultGlowsLocally: true",
                "id: defaultArtworkGrid",
                "defaultArtworkGrid.x",
                "defaultArtworkGrid.y",
-               "((modeButton.textOnly || modeButton.settingsArtwork) ? defaultLabel.x : defaultIcon.x)",
-               "((modeButton.textOnly || modeButton.settingsArtwork) ? defaultLabel.y : defaultIcon.y)",
+               "((modeButton.textOnly || modeButton.importantArtwork) ? defaultLabel.x : defaultIcon.x)",
+               "((modeButton.textOnly || modeButton.importantArtwork) ? defaultLabel.y : defaultIcon.y)",
                "defaultLabel.x",
                "defaultLabel.y"):
     assert needle in mode, f"Missing reactive default main-mode glow: {needle}"
@@ -66,11 +66,13 @@ for needle in ("property bool trackDefaultGlowsLocally: true",
 # relative to the wrong parent.
 # The approved multi-color Settings artwork is rendered once without a
 # recolored sampled icon; when a caption exists, its own local glow follows it.
-assert "settingsArtwork ? (defaultLabel.visible ? defaultLabel : null) : textOnly ? defaultLabel : defaultIcon" in mode
-assert "(textOnly || settingsArtwork) ? null : defaultLabel" in mode
+assert "importantArtwork ? (defaultLabel.visible ? defaultLabel : null) : textOnly ? defaultLabel : defaultIcon" in mode
+assert "(textOnly || importantArtwork) ? null : defaultLabel" in mode
 assert "active: modeButton.settingsArtwork && !modeButton.customArtwork" in mode
-assert "sourceComponent: SettingsArtwork {}" in mode
-assert "visible: !modeButton.textOnly && !modeButton.settingsArtwork" in mode
+assert "sourceComponent: SettingsControlArtwork {}" in mode
+assert "sourceComponent: ImportantClockArtwork { angles: modeButton.clockAngles }" in mode
+assert "property var clockAngles: null" in mode
+assert "visible: !modeButton.textOnly && !modeButton.importantArtwork" in mode
 assert mode.count("modeButton.effectivePrimaryGlowHost === contentLayer") == 2
 assert mode.count("modeButton.effectiveLabelGlowHost === contentLayer") == 2
 assert mode.count(": sourceOrigin.x") == 2

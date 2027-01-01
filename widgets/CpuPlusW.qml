@@ -1575,7 +1575,7 @@ PanelWindow {
                                 width: Math.min(parent.width-4,parent.height)
                                 height: width
                                 active: modelData.name === "SETTINGS"
-                                sourceComponent: SettingsArtwork {}
+                                sourceComponent: SettingsControlArtwork {}
                             }
                             GohuText {
                                 id: textModeIcon
@@ -1648,10 +1648,12 @@ PanelWindow {
 
                                 text: modelData.displayName || modelData.name
                                 font.pixelSize: 10
-                                color: modeButton.isPressed || modeButton.isSelected || modeButton.isHovered
+                                color: modeButton.settingsArtwork ? Colors.white
+                                       : modeButton.isPressed || modeButton.isSelected || modeButton.isHovered
                                        ? modeButton.primaryColor : Colors.white
                                 quietOpacity:
-                                    modeButton.isPressed ? 0.42
+                                    modeButton.settingsArtwork ? 1.0
+                                    : modeButton.isPressed ? 0.42
                                     : modeButton.isHovered || modeButton.isSelected
                                     ? 0.48 : 0.34
                             }

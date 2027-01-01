@@ -23,7 +23,7 @@ SoulSettingsModeButton {
     property bool selectableLabel:false
     property bool wrapLabel:false
     property bool alignLabelTop:false
-    property color commandTitleColor:primaryColor
+    property color commandTitleColor:settingsArtwork?Colors.white:primaryColor
     readonly property real measuredLabelHeight:Math.max(25,labelFace.implicitHeight)
     readonly property alias labelFaceItem:labelFace
     readonly property alias hintFaceItem:hintFace
@@ -60,7 +60,7 @@ SoulSettingsModeButton {
         x: row.contentInset
         anchors.verticalCenter: parent.verticalCenter
         width: Math.max(1,Math.min(18,row.height-4));height:width
-        sourceComponent: SettingsArtwork {}
+        sourceComponent: SettingsControlArtwork {}
     }
     SoulMenuHashText{
         id:labelFace

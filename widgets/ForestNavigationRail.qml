@@ -112,7 +112,7 @@ Column {
                     height: width
                     active: treeRow.settingsArtwork
                     visible: active
-                    sourceComponent: SettingsArtwork {}
+                    sourceComponent: SettingsControlArtwork {}
                 }
                 ForestGradientName {
                     id: treeName
@@ -127,8 +127,8 @@ Column {
                     text: modelData.name
                     pixelSize: nav.narrowIdentity ? 11 : 12
                     bold: true
-                    baseColor: treeRow.foregroundColor
-                    accentColor: treeRow.energized
+                    baseColor: treeRow.settingsArtwork ? Colors.white : treeRow.foregroundColor
+                    accentColor: treeRow.settingsArtwork ? Colors.white : treeRow.energized
                         ? treeRow.foregroundColor : modelData.gradientAccentColor
                     accentTopRight: modelData.gradientTopRight
                 }

@@ -104,6 +104,14 @@ PanelWindow {
     property bool use24Hour: true
     // Shell provides the actual dock Clock instance for the 12/24H switch.
     property var dockClock: null
+    // All mounted faces use the exact dock-adjusted sample, rather than
+    // a separately ticking analog clock. Standalone TimeW may use its
+    // existing native localClock (no additional clock/timer is introduced).
+    readonly property var sharedAnalogAngles: dockClock?.analogAngles ?? (() => {
+        const sample=new Date(TimeSettings.adjustedEpochMs(localClock.date.getTime()));
+        const seconds=sample.getSeconds(),minutes=sample.getMinutes()+seconds/60;
+        return {hour:(sample.getHours()%12+minutes/60)*30,minute:minutes*6,second:seconds*6};
+    })()
     // Keep raw system time unchanged for Hub / legacy TimeW contracts.
     readonly property var localTimeSnapshot:
         LocalTimePolicy.snapshot(localClock.date.getTime(), use24Hour)
@@ -3391,12 +3399,14 @@ PanelWindow {
                         hoverPrimaryColor: Colors.white
                         selectedPrimaryColor: Colors.magenta
                         selectedFillColor: Colors.yellow
-                        perimeterGlowColor: timew.selectedModeIndex === index
+                        perimeterGlowColor: importantArtwork || timew.selectedModeIndex === index
                                             ? Colors.magenta : Colors.white
                         selected: timew.selectedModeIndex === index
                         keyboardActive: timew.standardKeysAvailable
                         keyboardSelected: timew.selectedModeIndex === index
                         settingsArtwork: timew.modes[index].id === "settings"
+                        clockArtwork: timew.modes[index].id === "clock"
+                        clockAngles: timew.sharedAnalogAngles
                         labelText: timew.modes[index].name
                         onTriggered: timew.chooseMode(index)
                         interiorGlowEnabled: timew.menuOpen
@@ -3486,11 +3496,7 @@ PanelWindow {
                                     id: face
                                     // Reuse the dock's five co-registered layers and hand pivot.
                                     // The existing TimeW clock drives both analog and digital displays.
-                                    readonly property date displayDate: new Date(
-                                        TimeSettings.adjustedEpochMs(localClock.date.getTime()))
-                                    readonly property real seconds: displayDate.getSeconds()
-                                    readonly property real minutes: displayDate.getMinutes() + seconds / 60
-                                    readonly property real hours: displayDate.getHours() % 12 + minutes / 60
+                                    readonly property var angles: timew.sharedAnalogAngles
 
                                     Item {
                                         id: clockArtwork
@@ -3510,9 +3516,9 @@ PanelWindow {
                                                 transform: Rotation {
                                                     origin.x: clockLayer.width * 0.5
                                                     origin.y: clockLayer.height * 0.405
-                                                    angle: clockLayer.modelData === "hour" ? face.hours * 30
-                                                         : clockLayer.modelData === "minute" ? face.minutes * 6
-                                                         : clockLayer.modelData === "second" ? face.seconds * 6
+                                                    angle: clockLayer.modelData === "hour" ? face.angles.hour
+                                                         : clockLayer.modelData === "minute" ? face.angles.minute
+                                                         : clockLayer.modelData === "second" ? face.angles.second
                                                          : 0
                                                 }
                                                 Image {

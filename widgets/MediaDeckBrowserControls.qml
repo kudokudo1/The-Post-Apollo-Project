@@ -41,6 +41,7 @@ Item {
     property real listKeyBankTop: 0
     property real unavailableDecorationOpacity: 1.0
     property point arrowKeyDirection: Qt.point(0,0)
+    property bool extraSearchBusy: false
     property bool searchEnterDown: false
     property string searchEnterMode: ""
 
@@ -712,7 +713,7 @@ Item {
             showLabel: false
             Accessible.role: Accessible.Button
             Accessible.name: "Search"
-            available: bay.discovery ? bay.discovery.canSearch : !bay.empressMode && (!bay.moldedKeys || bay.browserActionsEnabled) && !bay.controller.busy
+            available: bay.discovery ? bay.discovery.canSearch : !bay.empressMode && (!bay.moldedKeys || bay.browserActionsEnabled) && !bay.controller.busy && !bay.extraSearchBusy
                        && !bay.outputMode && !bay.queueMode && !bay.folderMode && (bay.deckHost.catalogSource !== "favorites" && !bay.deckHost.libraryFavoritesView)
                        && !bay.deckHost.weatherBrowserVisible
             onClicked: { if (bay.discovery) bay.discovery.search(); else bay.deckHost.searchLibrary(); }

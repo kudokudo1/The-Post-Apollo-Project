@@ -1563,6 +1563,12 @@ PanelWindow {
     readonly property bool splitRadioView: splitHifiPlayers && (catalogSource === "radio-browser" || favoritesView)
     readonly property bool libraryFavoritesView: catalogSource === "library-favorites"
     readonly property bool splitLibraryView: splitHifiPlayers && (catalogSource === "local-mpd" || libraryFavoritesView)
+    MediaDeckRadioDirectory {
+        id: radioDirectory
+        active: deck.menuOpen && deck.transportMode === "mpd" && deck.splitRadioView && !deck.favoritesView
+        internetReady: deck.hifiInternetReady
+        onStatusChanged: if (usingResults && status) deck.browserStatus=status
+    }
     property var pendingManagedSearch: null
     property bool pendingManagedLaunch: false
     property string libraryDirectoryRoot: ""
@@ -1733,12 +1739,14 @@ PanelWindow {
             if (!request) return;
             const manager = deck.splitRadioView ? managedRadio : managedLibrary;
             if (!deck.menuOpen || deck.transportMode !== "mpd" || request.source !== deck.catalogSource
+                    || (request.source === "radio-browser" && !deck.hifiInternetReady)
                     || (request.favoriteId ? deck.browserLoadCandidate?.id !== request.favoriteId
                                            : request.query !== browserControls.queryText)) {
                 deck.pendingManagedSearch = null;
             } else if (request.favoriteId && Date.now() >= request.favoriteDeadline) {
                 deck.pendingManagedSearch = null;
-                deck.browserStatus = "CAN'T VERIFY RADIO FOR FAVORITE LOAD / TRY AGAIN";
+                deck.browserStatus = deck.favoritesView ? "CAN'T VERIFY RADIO FOR FAVORITE LOAD / TRY AGAIN"
+                    : "CAN'T VERIFY RADIO FOR LOAD / TRY AGAIN";
             } else if (manager.ready && !deck.headless.activeRequest
                        && (!request.favoriteId || deck.headless.ownerStamp(deck.headless.snapshot))) {
                 deck.pendingManagedSearch = null;
@@ -2148,10 +2156,12 @@ PanelWindow {
     readonly property var browseItems:
         favoritesView ? favoriteStations
         : libraryFavoritesView ? libraryFavoriteStore.tracks
+        : catalogSource === "radio-browser" && radioDirectory.usingResults ? radioDirectory.items
         : headless.browse && headless.browse.source === catalogSource
           && Array.isArray(headless.browse.items) ? headless.browse.items : []
     readonly property string nextBrowseCursor:
-        headless.browse && headless.browse.source === catalogSource
+        catalogSource === "radio-browser" && radioDirectory.usingResults ? radioDirectory.nextCursor
+        : headless.browse && headless.browse.source === catalogSource
         ? String(headless.browse.nextCursor || "") : ""
     readonly property var highlightedItem:
         browseIndex >= 0 && browseIndex < browseItems.length
@@ -2210,14 +2220,13 @@ PanelWindow {
     // route is still valid. This is presentation only: never switch or
     // adopt a route to make a search succeed.
     readonly property string browserRouteUnavailable: {
-        if (weatherBrowserVisible || favoritesView || headless.permittedRoute) return "";
+        if (weatherBrowserVisible || favoritesView) return "";
+        if (["radio-browser","youtube","direct-stream"].includes(catalogSource) && !hifiInternetReady)
+            return "HI-FI INTERNET OFF / RAISE ANTENNA OR CONNECT APOLLO CONSOLE";
+        if (headless.permittedRoute || (splitRadioView && catalogSource === "radio-browser")) return "";
         const source = catalogSource === "radio-browser" ? "RADIO"
             : catalogSource === "direct-stream" ? "DIRECT STREAM"
             : catalogSource === "local-mpd" ? "LIBRARY" : "YOUTUBE";
-        if (catalogSource!=="local-mpd" && !hifiInternetReady) {
-            browserStatus="HI-FI INTERNET OFF / RAISE ANTENNA OR CONNECT APOLLO CONSOLE";
-            return;
-        }
         if (splitRadioView || splitLibraryView) {
             const player = splitRadioView ? managedRadio : managedLibrary;
             return source + " / " + (player.starting ? "PLAYER STARTING" : player.message || "SEARCH TO START PLAYER");
@@ -2235,6 +2244,12 @@ PanelWindow {
 
     function searchLibrary() {
         if (libraryFolders.opened || weatherBrowserVisible || favoritesView || libraryFavoritesView || !menuOpen || transportMode !== "mpd") return;
+        if (browserRouteUnavailable && catalogSource !== "local-mpd") { browserStatus=browserRouteUnavailable; return; }
+        if (splitRadioView && !managedRadio.ready) {
+            if (radioDirectory.search(browserControls.queryText)) { browseIndex=0; navigationZone=1; }
+            else browserStatus="RADIO DIRECTORY / SEARCH UNAVAILABLE";
+            return;
+        }
         if (splitLibraryView && hifiEjectStatus === "PLAYER EJECTED // SEARCH LIBRARY") hifiEjectStatus = "";
         if (splitRadioView || splitLibraryView) {
             const player = splitRadioView ? managedRadio : managedLibrary;
@@ -2255,6 +2270,7 @@ PanelWindow {
             return;
         }
         if (headless.searchMedia(catalogSource, query)) {
+            if (radioDirectory.usingResults) radioDirectory.clear();
             browseIndex = 0;
             navigationZone = 1;
             browserStatus = catalogSource === "radio-browser"
@@ -2273,6 +2289,11 @@ PanelWindow {
         if (catalogSource === "radio-browser" && browserRouteUnavailable) return;
         if (catalogSource !== "radio-browser" || !nextBrowseCursor) {
             browserStatus = "NO NEXT RADIO PAGE";
+            return;
+        }
+        if (radioDirectory.usingResults) {
+            if (radioDirectory.query !== browserControls.queryText) { browserStatus="SEARCH AGAIN FOR CHANGED QUERY"; return; }
+            if (radioDirectory.search(radioDirectory.query,nextBrowseCursor)) browseIndex=0;
             return;
         }
         if (headless.searchMedia("radio-browser", browserControls.queryText, nextBrowseCursor)) {
@@ -2304,6 +2325,10 @@ PanelWindow {
             setOutSelectedOpticalCatalog();
             return;
         }
+        if (radioDirectory.contains(item.ref)) {
+            browserStatus="STATION SELECTED / A LOADS HIGHLIGHT";
+            return;
+        }
         if (headless.selectMedia(item.ref))
             browserStatus = item.ref.source === "radio-browser"
                 ? "STATION SELECTED / A LOADS HIGHLIGHT"
@@ -2324,7 +2349,7 @@ PanelWindow {
     // Results can confirm the staged item in this catalog, or its current
     // highlight. Source and Now never silently cue an unseen item.
     readonly property var browserLoadCandidate: navigationZone !== 1 ? null
-        : !favoritesView && isLoadableBrowserRef(headless.selection) ? headless.selection
+        : !favoritesView && !radioDirectory.usingResults && isLoadableBrowserRef(headless.selection) ? headless.selection
         : isLoadableBrowserRef(highlightedItem?.ref) ? highlightedItem.ref : null
 
     // A chooses the row the user can see, not the previous X selection.
@@ -2342,16 +2367,21 @@ PanelWindow {
         if (!ref || !menuOpen || transportMode !== "mpd" || headless.busy || pendingLoadController
                 || (libraryUpdateRunning && headless === ownedMpd))
             return false;
-        if (favoritesView && splitRadioView
+        const directoryRef = catalogSource === "radio-browser" && radioDirectory.contains(ref);
+        if ((favoritesView || directoryRef) && splitRadioView
                 && (!managedRadio.ready || !headless.ownerStamp(headless.snapshot))) {
+            if (directoryRef && !managedRadio.ready && !managedRadio.canStart && !managedRadio.starting) {
+                browserStatus="SELECT HI-FI OUTPUT TO LOAD STATION";
+                return false;
+            }
             if (pendingManagedSearch) return false;
             pendingManagedLaunch = managedRadio.starting;
             pendingManagedSearch = {source: catalogSource, favoriteId: ref.id,
                 favoriteDeadline: Date.now() + 15000};
-            browserStatus = "FAVORITES / STARTING RADIO FOR LOAD";
+            browserStatus = favoritesView ? "FAVORITES / STARTING RADIO FOR LOAD" : "STARTING RADIO FOR LOAD";
             return true;
         }
-        if (queueFromBrowser(headless, ref, favoritesView)) {
+        if (queueFromBrowser(headless, ref, favoritesView || directoryRef)) {
             browserStatus = "LOAD REQUESTED / PLAY SEPARATELY";
             return true;
         }
@@ -19517,6 +19547,8 @@ PanelWindow {
                            ? deck.hifiEjectStatus
                            : deck.browserRouteUnavailable
                            ? deck.browserRouteUnavailable
+                           : deck.catalogSource === "radio-browser" && radioDirectory.busy ? radioDirectory.status
+                           : deck.catalogSource === "radio-browser" && radioDirectory.usingResults && !radioDirectory.items.length ? radioDirectory.status
                            : deck.deferredBrowserStatus
                            ? deck.deferredBrowserStatus
                            : headless.errorText
@@ -20142,6 +20174,7 @@ PanelWindow {
                         height: 194
                         deckHost: deck
                         controller: headless
+                        extraSearchBusy: radioDirectory.busy
                         moldedKeys: deck.moldedTransportControls
                         unavailableDecorationOpacity: 0.30
                         discovery: modeRow.discovering ? discoveryPane : null

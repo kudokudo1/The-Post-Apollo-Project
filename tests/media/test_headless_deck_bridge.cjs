@@ -133,7 +133,7 @@ test("control bay exposes four explicit browser actions beside the track and thu
     assert.match(ui, /case "B": deckHost\.navigationZone--/);
     assert.match(ui, /case "X": deckHost\.enterHighlighted\(\)/);
     assert.match(deck, /browserLoadCandidate: navigationZone !== 1 \? null/);
-    assert.match(deck, /queueFromBrowser\(headless, ref, favoritesView\)/);
+    assert.match(deck, /queueFromBrowser\(headless, ref, favoritesView \|\| directoryRef\)/);
     assert.doesNotMatch(ui, /issue\("play"/);
 });
 
@@ -148,7 +148,7 @@ test("search is in the control bay and display results remain read-only", () => 
     const load = deck.slice(deck.indexOf("function enterHighlighted("), deck.indexOf("readonly property string radioStreamUrl:"));
     assert.match(load, /function enterHighlighted\(exactRef\)\s*\{\s*const ref = exactRef === undefined \? browserLoadCandidate : exactRef/);
     assert.match(load, /if \(!ref \|\| !menuOpen \|\| transportMode !== "mpd" \|\| headless\.busy \|\| pendingLoadController/);
-    assert.match(load, /queueFromBrowser\(headless, ref, favoritesView\)/);
+    assert.match(load, /queueFromBrowser\(headless, ref, favoritesView \|\| directoryRef\)/);
     assert.match(load, /LOAD REQUESTED \/ PLAY SEPARATELY/);
     assert.doesNotMatch(load, /\b(runTransport|playLoaded|setGain)\s*\(|issue\("play"/);
     assert.match(bridge, /function loadMedia\(ref, favorite\)/);

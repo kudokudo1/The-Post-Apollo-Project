@@ -13,8 +13,18 @@ ShellRoot {
         height: 700
         color: "#301466"
         property int headerClicks: 0
+        property int nativeMoves: 0
         property bool sawHeader: false
         property bool left: false
+        function findItem(item, name) {
+            if (!item) return null;
+            if (item.objectName===name) return item;
+            for (const child of item.children || []) {
+                const hit=findItem(child,name);
+                if (hit) return hit;
+            }
+            return null;
+        }
         function fail(reason) {
             console.error("SOCIAL_WAYLAND_FAIL "+reason);
             Qt.quit();
@@ -31,6 +41,15 @@ ShellRoot {
             anchors.fill: parent
             managed: true
             managedChrome.visible: session.layout.state==="V2"
+            managedTitleDragObjectName: "socialPairTitleGrip"
+            managedNativeTitleMoveAvailable: session.layout.state==="V2" && session.phase==="OWNING" && !session.leaving
+            managedNativeTitleMove: function() {
+                const w=lab.contentItem.Window.window;
+                const ok=!!w && typeof w.startSystemMove==="function" && w.startSystemMove()===true;
+                if (ok) lab.nativeMoves++;
+                console.info("SOCIAL_WAYLAND_NATIVE_MOVE "+ok);
+                return ok;
+            }
             managedHeaderTop: 11
             managedDividerTopGap: 10
             managedBodyGap: 0
@@ -80,6 +99,14 @@ ShellRoot {
             onTriggered: {
                 if (!lab.sawHeader && session.layout.state==="V2" && session.heartbeatCount>=2) {
                     lab.sawHeader=true;
+                    const grip=lab.findItem(lab.contentItem,"socialPairTitleGrip");
+                    if (!grip || grip.width<100 || grip.height<10) {
+                        lab.fail("native title grip missing"); return;
+                    }
+                    // The separate click witness overlays local x=240..340.
+                    // This point uses the actual native heading's left region.
+                    const pt=grip.mapToItem(lab.contentItem,Math.min(145,grip.width/2),grip.height/2);
+                    console.info("SOCIAL_WAYLAND_TITLE_POINT "+Math.round(pt.x)+" "+Math.round(pt.y));
                     console.info("SOCIAL_WAYLAND_ACTIVE");
                 }
                 if (session.phase==="DONE") {

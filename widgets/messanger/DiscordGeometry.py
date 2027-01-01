@@ -552,6 +552,10 @@ class OwnedHeaderIPC(SwayIPC):
             raise
 
 
+class PendingOwnedGeometry(Exception):
+    """Exact native actors still present, but one committed rectangle lags."""
+
+
 class OwnedHeaderTransaction:
     """One explicit already-docked Discord transaction, not a redock owner.
 
@@ -587,7 +591,7 @@ class OwnedHeaderTransaction:
             f"{action}_owned_v{self.version} {self.host_id} {self.guest_id} "
             f"{self.rail} {self.inset} {self.reserve} {self._token}")
 
-    def _geometry(self, *, reserve=SOCIAL_HEADER_RESERVE):
+    def _geometry(self, *, reserve=SOCIAL_HEADER_RESERVE, pending_ok=False):
         tree = self.ipc.request(IPC_GET_TREE)
         if not isinstance(tree, dict) or tree.get("type") != "root":
             raise ValueError("Invalid owner tree")
@@ -615,7 +619,14 @@ class OwnedHeaderTransaction:
         elif reserve != SOCIAL_HEADER_RESERVE:
             return None
         if (not isinstance(guest, dict) or
-                any(type(guest.get(k)) is not int for k in projected) or guest != projected):
+                any(type(guest.get(k)) is not int for k in projected)):
+            return None
+        if guest != projected:
+            # Never return approximate or stale geometry as authority. An
+            # established compositor pair can commit one actor before the
+            # other during native motion; permit bounded read-only rechecks.
+            if pending_ok:
+                raise PendingOwnedGeometry
             return None
         return dict(host), dict(guest)
 
@@ -653,13 +664,27 @@ class OwnedHeaderTransaction:
         if self.state != "ACTIVE":
             return None
         try:
-            if not self._owned("status"):
-                self._hold()
-                return None
-            geometry = self._geometry(reserve=self.reserve)
-            if geometry is None or not self._owned("status"):
-                self._hold()
-                return None
+            geometry = None
+            for attempt in range(4):
+                if not self._owned("status"):
+                    self._hold()
+                    return None
+                try:
+                    geometry = self._geometry(reserve=self.reserve, pending_ok=True)
+                except PendingOwnedGeometry:
+                    # Status remains exact, but the committed boxes can
+                    # straddle a compositor transaction. Never re-pair,
+                    # write geometry, or issue a stale receipt. A mismatch
+                    # that survives this short observation window is HOLD.
+                    if not self._owned("status") or attempt == 3:
+                        self._hold()
+                        return None
+                    time.sleep(.02)
+                    continue
+                if geometry is None or not self._owned("status"):
+                    self._hold()
+                    return None
+                break
             host, guest = geometry
             return dict(protocol="legacy-v1" if self.version == 1 else "header-v2",
                         active=True, epoch=self.epoch,

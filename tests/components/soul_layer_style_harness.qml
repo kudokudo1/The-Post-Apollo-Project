@@ -21,5 +21,10 @@ Window {
     function partialMergePlan(){return doc.mergePlan("below");}
     function staleStyle(){return doc.setLayerStyle(doc.selectedId,liveLayer.id,null,doc.layerStyleDefaults());}
     function chooseOther(){return doc.addVectorLayer();}
+    function paintTarget(){return doc.selectLayer("layer-2")&&doc.beginStroke(60,75,"#0000ff",20,100,"pen")&&doc.appendStroke(82,75)&&doc.commitStroke();}
+    function snapshot(){return JSON.stringify(doc.exportSnapshot(doc.selectedId));}
+    function reopen(entry){return doc.openArchived(JSON.parse(entry),{});}
+    readonly property var allLayers:doc.layerList(doc.selectedBoard)
+    function rejectPasteLocked(){return !doc.pasteLayerStyle("layer-1");}
     function selectFirst(){return doc.selectLayer("layer-1");}
 }

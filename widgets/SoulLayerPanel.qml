@@ -24,7 +24,7 @@ Item{
         {id:"group",label:"Create Folder and Insert Layer",shortcut:"folder-layer"},
         {id:"ungroup",label:"Ungroup Layer Folders"},{id:"duplicate",label:"Duplicate Layer"},{id:"delete",label:"Delete Layer"},
         {id:"line1"},{id:"mask",label:"Layer Mask"},{id:"mask-invert",label:"Invert Layer Mask",shortcut:"invert-mask"},{id:"mask-selection",label:"Mask from Selection"},{id:"ruler",label:"Ruler/Frame",children:[{id:"ruler-new",label:"New Ruler Guide"},{id:"frame-new",label:"New Frame Guide"},{id:"guide-snap",label:"Snap to Selected Guide"},{id:"guide-edit",label:"Edit Guide / Operation Tool"}]},{id:"file",label:"File Object",children:[{id:"file-new",label:"Embed Local Image"},{id:"file-clipboard",label:"Embed Clipboard Image"},{id:"file-refresh",label:"Replace Source / Local Image"},{id:"file-refresh-clipboard",label:"Replace Source / Clipboard"},{id:"file-edit",label:"Edit Placement / Operation Tool"}]},
-        {id:"settings",label:"Layer Settings"},{id:"selection",label:"Selection from Layer",children:[{id:"opacity",label:"Opacity"},{id:"brightness",label:"Brightness"}]},
+        {id:"settings",label:"Layer Settings"},{id:"style",label:"Layer Style",children:[{id:"style-copy",label:"Copy Layer Style"},{id:"style-paste",label:"Paste Layer Style"}]},{id:"selection",label:"Selection from Layer",children:[{id:"opacity",label:"Opacity"},{id:"brightness",label:"Brightness"}]},
         {id:"rasterize",label:"Rasterize"},{id:"convert",label:"Convert Layer",children:[{id:"convert-raster",label:"Raster (color)"},{id:"convert-vector",label:"Vector (editable paths/text only)"},{id:"convert-8",label:"8-bit (ink coverage)"},{id:"convert-1",label:"1-bit (threshold coverage)"},{id:"convert-halftone",label:"Halftone (screened coverage)"}]},
         {id:"line2"},{id:"transfer",label:"Transfer to Lower Layer"},{id:"below",label:"Merge with Layer Below",shortcut:"merge-below"},
         {id:"selected",label:"Merge Selected Layers",shortcut:"merge-selected"},{id:"visible",label:"Merge Visible Layers",shortcut:"merge-visible"},
@@ -43,7 +43,7 @@ Item{
     }
     function reason(id){
         
-        if(["selection","order","change","convert","ruler","file","fill-new"].includes(id))return "";
+        if(["selection","order","change","convert","ruler","file","fill-new","style"].includes(id))return "";
         if(!board)return "NO ACTIVE CANVAS";
         if(busy)return "FINISH ACTIVE ARTWORK EDIT";
         if(id.startsWith("fill-"))return doc.canCreateArtworkLayer()&&!printLayer?"":"FILL LAYER UNAVAILABLE";
@@ -60,6 +60,8 @@ Item{
         if(id==="mask-selection")return doc.canMaskFromSelection()?"":"SELECT ARTWORK ON A LAYER WITHOUT A MASK";
         if(id==="mask")return activeLayer&&!locked&&!printLayer&&!doc.isGuideLayer(activeLayer)?"":"SELECT AN EDITABLE MASK-CAPABLE LAYER";
         if(id==="flatten"){const p=doc.mergePlan("flatten-alpha");return p.ok?"":p.reason;}
+        if(id==="style-copy")return doc.canCopyLayerStyle(board,activeLayer)?"":"SELECT A LAYER WITH A STYLE";
+        if(id==="style-paste")return doc.canPasteLayerStyle(board,activeLayer)?"":"COPY STYLE AND SELECT AN UNLOCKED STYLE-CAPABLE LAYER";
         if(id==="settings")return activeLayer||folder?"":"SELECT A LAYER OR FOLDER";
         if(id==="opacity"||id==="brightness")return viewport.selectionMenuReason(id);
         if(["transfer","below","selected","visible","visible-copy","rasterize","convert-raster","convert-vector","convert-8","convert-1","convert-halftone"].includes(id)){const p=doc.mergePlan(id);return p.ok?"":p.reason;}
@@ -69,7 +71,7 @@ Item{
     }
     function invokeCommand(id){
         const why=reason(id);if(why){feedback=why;return false;}
-        if(["selection","order","change","convert","ruler","file","fill-new"].includes(id)){submenu=submenu===id?"":id;return true;}
+        if(["selection","order","change","convert","ruler","file","fill-new","style"].includes(id)){submenu=submenu===id?"":id;return true;}
         feedback="";let ok=false;
         if(id==="new")ok=doc.addLayer();
         else if(id==="raster")ok=doc.addRasterLayer();
@@ -89,6 +91,8 @@ Item{
         else if(id==="mask-invert")ok=doc.invertLayerMask(activeLayer.id);
         else if(id==="mask-selection")ok=doc.maskFromSelection();
         else if(id==="mask"){ok=doc.toggleLayerMask();if(ok)closeRequested();}
+        else if(id==="style-copy")ok=doc.copyLayerStyle(activeLayer.id);
+        else if(id==="style-paste")ok=doc.pasteLayerStyle(activeLayer.id);
         else if(id==="settings"){
             if(folder)ok=propertiesDialog.editFolder(board,folder);
             else if(doc.isPerspectiveLayer(activeLayer)){ok=viewport.beginPerspectiveEdit(activeLayer.id);if(ok)closeRequested();}

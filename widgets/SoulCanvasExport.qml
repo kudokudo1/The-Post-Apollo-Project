@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "../components"
 import "SoulExportScopePolicy.js" as Scope
+import "SoulDraftLayerPolicy.js" as Draft
 
 // Explicit local Save As or app handoff. Native editable Save/Save Duplicate
 // never crosses this path; only a captured immutable artwork snapshot does.
@@ -20,25 +21,53 @@ Item{
     // Session-owned file receipts only. Never trust a pathname from an archived document.
     property var fileTargets:({})
     property var fileTargetColors:({})
+    property var cmykBaselines:({})
+    property var pendingReseparation:null
+    Connections{target:root.doc;function onSelectedIdChanged(){root.pendingReseparation=null;}}
+    // Match the immutable renderer inputs, not UI selection, view, proof or
+    // history. Only compare on explicit Save, never on each drawing event.
+    function inkSignature(b,layers=null){
+        if(!b)return "";
+        return JSON.stringify([doc.boardWidth(b),doc.boardHeight(b),b.metadata?.dpi??96,b.metadata?.paperColor??"#ffffff",
+            b.workingProfile??null,b.printComposite??null,b.layerFolders??[],Draft.exportLayers(layers??doc.layerList(b))]);
+    }
+    function pendingInk(){return !!(doc.pendingStroke||doc.pendingRaster||doc.pendingPrint||doc.pendingPrintStack||doc.pendingGradient||doc.pendingBlend||doc.transformDraft||doc.tabletStrokePreviews?.length);}
+
     function fileTarget(id=doc.selectedId){return fileTargets[id]??null;}
-    function bindFileTarget(id,target,colors=null){
+    function bindFileTarget(id,target,colors=null,signature=null){
         if(!doc.board(id)||!target||typeof target.path!=="string"||!target.path.startsWith("/")||!["png","jpeg","webp","svg","gif","tiff"].includes(target.format)||!["paper","guide","alpha"].includes(target.background)||!Array.isArray(target.file)||!Array.isArray(target.parent)||!(/^[a-f0-9]{64}$/).test(target.sha256))return false;
         // A second open board must not acquire the same local path silently.
         for(const other of Object.keys(fileTargets))if(other!==id&&doc.openBoardIds.includes(other)&&fileTargets[other].path===target.path)return false;
         if(colors&&colors.output&&!doc.validProofProfile(colors.output)||colors&&colors.embed!==null&&typeof colors.embed!=="boolean")return false;
-        const next=Object.assign({},fileTargets),colorNext=Object.assign({},fileTargetColors);
-        for(const other of Object.keys(next))if(other!==id&&next[other].path===target.path){delete next[other];delete colorNext[other];}
-        next[id]=target;fileTargets=next;colorNext[id]=colors?JSON.parse(JSON.stringify(colors)):null;fileTargetColors=colorNext;return true;
+        const next=Object.assign({},fileTargets),colorNext=Object.assign({},fileTargetColors),baselines=Object.assign({},cmykBaselines);
+        for(const other of Object.keys(next))if(other!==id&&next[other].path===target.path){delete next[other];delete colorNext[other];delete baselines[other];}
+        next[id]=target;fileTargets=next;colorNext[id]=colors?JSON.parse(JSON.stringify(colors)):null;fileTargetColors=colorNext;if(colors?.output?.space==="CMYK")baselines[id]=signature??inkSignature(doc.board(id));else delete baselines[id];cmykBaselines=baselines;return true;
     }
-    function saveKnown(view){const target=fileTarget(),colors=fileTargetColors[doc.selectedId];return target?start(target.format,target.background,view,false,target,colors?.output??null,colors?.embed??null):false;}
+    function saveKnown(view){
+        const id=doc.selectedId,target=fileTarget(),colors=fileTargetColors[id];
+        if(!target||busy||pendingReseparation||pendingInk())return false;
+        if(colors?.output?.space==="CMYK"){
+            const signature=inkSignature(doc.selectedBoard);
+            if(cmykBaselines[id]===signature){notice="NO ARTWORK CHANGES // ORIGINAL CMYK FILE NOT REWRITTEN";return true;}
+            if(colors.flattenedCmyk){pendingReseparation={id:id,target:target,colors:colors,signature:signature};notice="CMYK RE-SEPARATION REVIEW REQUIRED";return true;}
+        }
+        return start(target.format,target.background,view,false,target,colors?.output??null,colors?.embed??null);
+    }
+    function cancelReseparation(){pendingReseparation=null;notice="ORIGINAL CMYK FILE UNCHANGED";}
+    function confirmReseparation(view){
+        const q=pendingReseparation;pendingReseparation=null;
+        if(!q||busy||pendingInk()||q.id!==doc.selectedId||q.target!==fileTarget()||q.colors!==fileTargetColors[q.id]||q.signature!==inkSignature(doc.selectedBoard)){notice="CANVAS OR FILE CHANGED // REVIEW AGAIN";return false;}
+        return start(q.target.format,q.target.background,view,false,q.target,q.colors.output,q.colors.embed,q);
+    }
     function startApplication(background,view=null){return start("png",background,view,true);}
-    function start(format,background,view=null,application=false,target=null,output=null,embed=null){
+    function start(format,background,view=null,application=false,target=null,output=null,embed=null,review=null){
         if((application&&(format!=="png"||background==="guide"))||busy||worker.running||!["png","jpeg","webp","svg","gif","tiff"].includes(format)||!["paper","guide","alpha"].includes(background)||
             ["jpeg","gif"].includes(format)&&background==="alpha")return false;
         const b=doc.selectedBoard,w=doc.boardWidth(b),h=doc.boardHeight(b);
         if(!b||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>8192||h>8192||w*h>16777216){
             notice="EXPORT LIMITED TO 16M PIXELS // MAX SIDE 8192";return false;
         }
+        if(target&&fileTargetColors[b.id]?.flattenedCmyk&&(!review||review.id!==b.id||review.target!==target||review.signature!==inkSignature(b))){notice="CMYK RE-SEPARATION REVIEW REQUIRED";return false;}
         if(output&&(!doc.validProofProfile(output)||application||!target&&JSON.stringify(output)!==JSON.stringify(b.proofProfile??null))){notice="SAVED OUTPUT ICC REQUIRED";return false;}
         if(output&&(format==="gif"||output.space==="CMYK"&&(!["jpeg","tiff"].includes(format)||background!=="paper"))){notice=output.space==="CMYK"?"CMYK OUTPUT // OPAQUE JPEG OR TIFF":"GIF DOES NOT SUPPORT OUTPUT ICC";return false;}
         if(embed!==null&&typeof embed!=="boolean")return false;
@@ -119,10 +148,10 @@ Item{
         stdout:StdioCollector{id:reply}
         onExited:code=>{
             if(!root.request)return;
-            const application=root.request.application,boardId=root.request.board.id,colors={output:root.request.header.outputProfile??null,embed:root.request.header.embedIcc??null};capture.retire();root.request=null;root.choosing=false;root.committing=false;
+            const application=root.request.application,boardId=root.request.board.id,signature=root.request.header.outputProfile?.space==="CMYK"?root.inkSignature(root.request.board,root.request.layers):null,colors={output:root.request.header.outputProfile??null,embed:root.request.header.embedIcc??null,flattenedCmyk:!!root.request.header.target&&root.fileTargetColors[boardId]?.flattenedCmyk===true};capture.retire();root.request=null;root.choosing=false;root.committing=false;
             if(root.stopReason){root.notice=root.stopReason;root.stopReason="";return;}
             let r=null;try{r=JSON.parse(reply.text);}catch(error){}
-            if(code===0&&r?.ok&&!application&&!root.bindFileTarget(boardId,r.fileTarget,colors)){root.notice="FILE SAVED // OPEN BOARD ASSOCIATION NOT CHANGED";return;}
+            if(code===0&&r?.ok&&!application&&!root.bindFileTarget(boardId,r.fileTarget,colors,signature)){root.notice="FILE SAVED // OPEN BOARD ASSOCIATION NOT CHANGED";return;}
             root.notice=code===0&&r?.ok?(application?"APP OPEN REQUESTED // ":"SAVED FILE // ")+r.name+" // "+(r.pages?String(r.pages)+" PAGES":r.width+" × "+r.height):r?.reason??"EXPORT OUTCOME UNKNOWN";
         }
     }

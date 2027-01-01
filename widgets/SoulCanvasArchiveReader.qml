@@ -139,7 +139,7 @@ Item{
                 for(const id of Object.keys(exporter.fileTargets))if(doc.openBoardIds.includes(id)&&exporter.fileTarget(id).path===target.path){archive.notice="FILE ALREADY OPEN // SELECT ITS EXISTING CANVAS";return;}
                 if(point&&doc.importImage(result.image,result.source,point.x,point.y,"Opened",result.working??null)){
                     archive.notice=result.requiresSaveAs?"OPENED FLATTENED RGB // ORIGINAL CMYK PROFILE UNKNOWN; USE SAVE AS":
-                        exporter.bindFileTarget(doc.selectedId,target,result.openedOutputProfile?{output:result.openedOutputProfile,embed:true}:null)?"OPENED LOCAL FILE // FLATTENED ARTWORK":"OPENED ARTWORK // FILE ASSOCIATION REFUSED";
+                        exporter.bindFileTarget(doc.selectedId,target,result.openedOutputProfile?{output:result.openedOutputProfile,embed:true,flattenedCmyk:true}:null)?"OPENED LOCAL FILE // FLATTENED ARTWORK":"OPENED ARTWORK // FILE ASSOCIATION REFUSED";
                 }else archive.notice="OPEN REJECTED // NO DOCUMENT CHANGE";
             }else if(submitted.request.operation==="create-print-cmyk"){
                 const q=archive.printRequest;archive.printRequest=null;

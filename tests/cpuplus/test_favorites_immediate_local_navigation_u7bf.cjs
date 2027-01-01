@@ -16,6 +16,20 @@ loadPolicy("services/favorites/FavoritesAppSelectionPolicy.js",AppFavoriteSelect
 loadPolicy("services/favorites/FavoritesSystemSelectionPolicy.js",SystemFavoriteSelection);
 loadPolicy("services/favorites/FavoritesThermalSelectionPolicy.js",ThermalFavoriteSelection);
 const app=read("widgets/AppControlW.qml");
+// The actual exact-selection owner methods are deliberately not the
+// separately admitted early launcher gesture, which can launch an app.
+function selectionOwnerSource(){
+  const names=["clearFavoriteNavigation","deferFavoriteSelection","originalFavoriteKeysForSelection",
+    "tryResumeFavoriteSelection","selectSavedApplication","selectSavedSystemMetric",
+    "selectSavedSystemWatch","selectSavedThermal"];
+  return names.map(name=>{
+    const start=app.indexOf("    function "+name+"(");
+    const end=app.indexOf("\n    }",start);
+    assert.ok(start>=0&&end>start,name+" actual owner");
+    return app.slice(start,end+6);
+  }).join("\n");
+}
+
 const shell=read("shell.qml");
 
 function ownerFixture() {
@@ -44,10 +58,7 @@ function ownerFixture() {
   };
   scope.appControlWindow=scope;
   const context=vm.createContext(scope);
-  const start=app.indexOf("    function clearFavoriteNavigation() {");
-  const end=app.indexOf("    function rememberCurrentAppSelection() {",start);
-  assert.ok(start>0 && end>start,"Owner navigation function segment exists");
-  vm.runInContext(app.slice(start,end),context,{filename:"widgets/AppControlW.qml/U7b-F"});
+  vm.runInContext(selectionOwnerSource(),context,{filename:"widgets/AppControlW.qml/U7b-F"});
   return {scope,trace,callbacks,controller};
 }
 function flushLater(fixture) {
@@ -164,9 +175,7 @@ test("UI notice is visible, nonblocking; telemetry refresh retries rather than s
   assert.match(refreshed,/return;\s*const count/);
   assert.match(app,/if\(!menuOpen\) clearFavoriteNavigation\(\)/);
   assert.match(app,/selectedModeIndex!==pendingFavoriteSelection\.mode/);
-  const start=app.indexOf("function clearFavoriteNavigation() {");
-  const end=app.indexOf("function rememberCurrentAppSelection() {",start);
-  const methods=app.slice(start,end).replace(/\/\/[^\n]*/g,"");
+  const methods=selectionOwnerSource().replace(/\/\/[^\n]*/g,"");
   assert.doesNotMatch(methods,
-    /\b(?:launchApplication|execDetached|runCommand|killProcess|writeFanPercent|writeControl|toggleFanControlUnlocked)\s*\(/);
+    /\b(?:launchApplication|execDetached|runCommand|killProcess|writeFanPercent|writeControl|toggleFanControlUnlocked|acceptEarlyApplicationIntent)\s*\(/);
 });

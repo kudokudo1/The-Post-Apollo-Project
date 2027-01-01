@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import Quickshell
 import "widgets/weather" as Weather
+import "ForecastDividerWitness.js" as DividerWitness
 
 // W14 // Native Quickshell test of the visual hierarchy, real forecast
 // record counts, contextual timestamps, padded rail and preserved TWILIGHT.
@@ -205,6 +206,9 @@ ShellRoot {
 
                 if(!root.previewRequested) {
                     root.previewRequested=true;
+                    if(!DividerWitness.emitReceipt("weather-w14-visual-preview.png",window.contentItem,
+                        combined.hourRepeater,combined.dayCardsRepeater,1040,600))
+                        return root.fail("W14_DIVIDER_GEOMETRY_UNAVAILABLE");
                     window.contentItem.grabToImage(function(image) {
                         if(image && image.saveToFile(
                                 "/tmp/weather-w14-visual-preview.png"))
@@ -309,6 +313,9 @@ ShellRoot {
                         +centerError+" / "+region.y);
                 if(!root.narrowPreviewRequested) {
                     root.narrowPreviewRequested=true;
+                    if(!DividerWitness.emitReceipt("weather-w14-compact-preview.png",window.contentItem,
+                        combined.hourRepeater,combined.dayCardsRepeater,880,550))
+                        return root.fail("W14_COMPACT_DIVIDER_GEOMETRY_UNAVAILABLE");
                     window.contentItem.grabToImage(function(image){
                         if(image && image.saveToFile(
                                 "/tmp/weather-w14-compact-preview.png"))

@@ -17,6 +17,20 @@ policy("services/favorites/FavoritesAppSelectionPolicy.js",AppFavoriteSelection)
 policy("services/favorites/FavoritesSystemSelectionPolicy.js",SystemFavoriteSelection);
 policy("services/favorites/FavoritesThermalSelectionPolicy.js",ThermalFavoriteSelection);
 const app=read("widgets/AppControlW.qml");
+// The actual exact-selection owner methods are deliberately not the
+// separately admitted early launcher gesture, which can launch an app.
+function selectionOwnerSource(){
+  const names=["clearFavoriteNavigation","deferFavoriteSelection","originalFavoriteKeysForSelection",
+    "tryResumeFavoriteSelection","selectSavedApplication","selectSavedSystemMetric",
+    "selectSavedSystemWatch","selectSavedThermal"];
+  return names.map(name=>{
+    const start=app.indexOf("    function "+name+"(");
+    const end=app.indexOf("\n    }",start);
+    assert.ok(start>=0&&end>start,name+" actual owner");
+    return app.slice(start,end+6);
+  }).join("\n");
+}
+
 const saved=id=>"thermal|"+encodeURIComponent(id);
 const live=(id,kind)=>({
   _thermalRecord:true,id,name:id.split(":").slice(-1)[0],
@@ -46,10 +60,7 @@ function fixture(){
     resetDetailActionSelection(){},
   };
   scope.appControlWindow=scope;
-  const a=app.indexOf("    function clearFavoriteNavigation() {");
-  const b=app.indexOf("    function rememberCurrentAppSelection() {",a);
-  assert.ok(a>=0&&b>a);
-  vm.runInContext(app.slice(a,b),vm.createContext(scope),
+  vm.runInContext(selectionOwnerSource(),vm.createContext(scope),
     {filename:"widgets/AppControlW.qml/real-owner-methods"});
   return {scope,controller,trace,deferred};
 }
@@ -114,11 +125,10 @@ test("fan route stays selection-only and never calls device control methods",()=
   assert.equal(s.selectedModeIndex,6);
   assert.equal(t.controller.thermalViewMode,t.controller.thermalViewFans);
   assert.equal(s.selectedResultIndex,0);
-  const owner=app.slice(app.indexOf("    function clearFavoriteNavigation() {"),
-    app.indexOf("    function rememberCurrentAppSelection() {"));
+  const owner=selectionOwnerSource();
   for(const prohibited of [
     "writeFanPercent(", "writeControl(", "toggleFanControlUnlocked(",
-    "setDesiredFanPercent(", "launchApplication(", "killProcess("
+    "setDesiredFanPercent(", "launchApplication(", "killProcess(", "acceptEarlyApplicationIntent("
   ]) assert.equal(owner.includes(prohibited),false,prohibited);
 });
 test("pending exact selection resolves when live telemetry appears, not when store changes",()=>{

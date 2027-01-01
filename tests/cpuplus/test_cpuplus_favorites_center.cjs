@@ -1842,9 +1842,11 @@ test("U8d network badge reuses the existing Network dock; header red X stays cle
   assert.match(header,/reloadSupported: false/);
   assert.doesNotMatch(header,/DiagnosticsDockButton \{/);
   assert.match(header,/headerButtonBottom-paintedBottom/);
-  const dock=net.slice(net.indexOf("readonly property var internetHealthSnapshot"),
-    net.indexOf("contentGlowEnabled: false"));
-  assert.doesNotMatch(dock,/Process\s*\{|command:|nmcli|https?:\/\//);
+  const snapshot=net.match(/readonly property var internetHealthSnapshot:\s*\(\{([\s\S]*?)^    \}\)/m);
+  assert.ok(snapshot,"actual exported passive snapshot boundary");
+  assert.doesNotMatch(snapshot[0],/Process\s*\{|command:|nmcli|https?:\/\//);
+  assert.deepEqual([...snapshot[1].matchAll(/^        (\w+):/gm)].map(m=>m[1]),
+    ["localLinkAvailable","linkKnownDown","reachability","lastSampleMs"]);
   assert.match(producer,/interval: 120000/);
 });
 

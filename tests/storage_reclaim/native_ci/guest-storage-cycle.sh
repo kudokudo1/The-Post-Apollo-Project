@@ -288,10 +288,13 @@ print("STORAGE_VM_GROUP_WITNESS // "+json.dumps({"dataGroups":data,"emptyDataGro
 sys.exit(0 if empty and any(r["used"]>0 for r in data) else 1)
 GROUP_WITNESS
   }
+  fixture_fs_bytes=8589934592
   check_reclaim() {
-    local label="$1" before after result rc=0 before_classes after_classes
+    local label="$1" before after result rc=0 before_classes after_classes before_size after_size
     btrfs balance status "$fixture" | grep -F 'No balance found' || fail "BALANCE_PREEXISTS"
     before="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
+    before_size="$(btrfs filesystem usage -b "$fixture" | awk '/Device size:/{print $3; exit}')"
+    [[ "$before_size" == "$fixture_fs_bytes" ]] || fail "FIXTURE_DEVICE_SIZE_BEFORE"
     before_classes="$(allocation_classes)" || fail "CLASS_READBACK_BEFORE"
     echo "STORAGE_VM_CLASS_RECEIPT // $label before $before_classes"
     if [[ "$label" == near-allocated ]]; then
@@ -314,6 +317,8 @@ NEAR_RECHECK
       return 1
     fi
     after="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
+    after_size="$(btrfs filesystem usage -b "$fixture" | awk '/Device size:/{print $3; exit}')"
+    [[ "$after_size" == "$fixture_fs_bytes" ]] || fail "FIXTURE_DEVICE_SIZE_AFTER"
     after_classes="$(allocation_classes)" || fail "CLASS_READBACK_AFTER"
     echo "STORAGE_VM_CLASS_RECEIPT // $label after $after_classes"
     local capacity_rc=0
@@ -327,19 +332,20 @@ before,after=int(sys.argv[3]),int(sys.argv[4])
 assert r["beforeBytes"]==before and r["afterBytes"]==after,("independent physical allocation drift",r,before,after)
 classes_before,classes_after=json.loads(sys.argv[6]),json.loads(sys.argv[7])
 assert classes_before["data"]["bytes_used"]>0
-device_bytes=8589934592
+device_bytes=int(sys.argv[8])
+assert int(sys.argv[9])==int(sys.argv[10])==device_bytes
 assert sum(c["disk_total"] for c in classes_before.values())==device_bytes-before,("class total before",classes_before,before)
 assert sum(c["disk_total"] for c in classes_after.values())==device_bytes-after,("class total after",classes_after,after)
 delta=after-before
 outcome="gained" if delta>0 else "decreased" if delta<0 else "no-change"
 assert r["deltaBytes"]==delta and r["capacityOutcome"]==outcome,r
-print("STORAGE_VM_RECEIPT // "+sys.argv[5]+" "+json.dumps({"helper":r,"independentBefore":before,"independentAfter":after,"classBefore":classes_before,"classAfter":classes_after},sort_keys=True))
+print("STORAGE_VM_RECEIPT // "+sys.argv[5]+" "+json.dumps({"helper":r,"independentBefore":before,"independentAfter":after,"fixtureDeviceBytes":device_bytes,"classBefore":classes_before,"classAfter":classes_after},sort_keys=True))
 if r["completedGroups"]>0 and delta>0:
     print("STORAGE_VM_PASS // "+("REAL_NEAR_ALLOCATED_EMPTY_ONLY_POSITIVE_CAPACITY" if sys.argv[5]=="near-allocated" else "REAL_POPULATED_EMPTY_ONLY_POSITIVE_CAPACITY"))
 else:
     print("STORAGE_VM_BLOCKED // POPULATED_BALANCE_DID_NOT_GAIN_SPACE outcome="+outcome+" groups="+str(r["completedGroups"]))
     sys.exit(3)
-' "$fsid" "$mid" "$before" "$after" "$label" "$before_classes" "$after_classes" || capacity_rc=$?
+' "$fsid" "$mid" "$before" "$after" "$label" "$before_classes" "$after_classes" "$fixture_fs_bytes" "$before_size" "$after_size" || capacity_rc=$?
     btrfs balance status "$fixture" | grep -F 'No balance found' || fail "BALANCE_REMAINS_ACTIVE"
     if [[ "$capacity_rc" == 3 ]]; then return 1; fi
     [[ "$capacity_rc" == 0 ]] || fail "REAL_KERNEL_RECEIPT_$label"
@@ -394,8 +400,89 @@ print("STORAGE_VM_PASS // FRESH_ZERO_DATA_GUARD_REFUSED")
   # The exact 1 MiB limit mirrors the reported allocation-trap scenario;
   # neither it nor the 1 GiB internal-free witness is a production admission
   # threshold. Never force chunk allocation or disable kernel cleanup.
+  # A filled 8 GiB guest can retain a small unallocated tail (21 MiB in
+  # run 53126290213). Align only the synthetic Btrfs logical device size to
+  # the target 1 MiB remainder. This is fixture preparation, never part of
+  # V2 and never a live-host operation. A shrink that would touch ANY
+  # allocated physical extent is not issued.
+  device_extent_witness() {
+    local stage="$1" expected_allocated="$2" device_size="$3"
+    btrfs inspect-internal dump-tree --noscan -t 4 "$dev" >"$store/device-extents-$stage.txt" 2>"$store/device-extents-$stage.err" || return 1
+    python3 - "$store/device-extents-$stage.txt" "$expected_allocated" "$device_size" <<'DEV_EXTENTS'
+import json,re,sys
+text=open(sys.argv[1],encoding="utf-8").read()
+allocated,device_size=map(int,sys.argv[2:])
+# btrfs-progs print-tree.c prints a DEV_EXTENT item, then these two lines.
+pattern=re.compile(r"key \((\d+) DEV_EXTENT (\d+)\)[^\n]*\n\s*dev extent chunk_tree \d+\s*\n\s*chunk_objectid \d+ chunk_offset (\d+) length (\d+)")
+rows=[tuple(map(int,m)) for m in pattern.findall(text)]
+assert rows and len(rows)==len(re.findall(r"item \d+ key \(\d+ DEV_EXTENT \d+\)",text)), "incomplete device extent inventory"
+assert all(d==1 and start>=1048576 and length>0 and start+length<=device_size for d,start,logical,length in rows), "wrong device or extent bounds"
+rows.sort(key=lambda r:r[1])
+assert all(a[1]+a[3]<=b[1] for a,b in zip(rows,rows[1:])), "overlapping physical extents"
+assert sum(r[3] for r in rows)==allocated, "extent inventory does not match allocated class counters"
+print(json.dumps({"allocated":allocated,"lastEnd":max(r[1]+r[3] for r in rows),"extents":rows},sort_keys=True))
+DEV_EXTENTS
+  }
+  align_near_fixture() {
+    local old_free="$1" classes="$2" old_size target used inventory current_size current_free current_classes refreshed
+    [[ "$old_free" =~ ^[0-9]+$ ]] || return 1
+    if ((old_free<=1048576)); then return 0; fi
+    # Only small alignment corrections on this exact already-verified guest
+    # are admitted; this 64 MiB fixture budget is not a production threshold.
+    if ((old_free>67108864)); then
+      echo "STORAGE_VM_BLOCKED // NEAR_ALIGNMENT_OUTSIDE_FIXTURE_BUDGET"
+      return 1
+    fi
+    [[ "$dev" == /dev/vdb && "$(blockdev --getsize64 "$dev")" == 8589934592
+      && "$(lsblk -dn -o SERIAL "$dev" | xargs)" == PASTORCI-DATA-v1
+      && "$(findmnt -n -o ID --target "$fixture")" == "$mid"
+      && "$(blkid -s UUID -o value "$dev")" == "$fsid" ]] || fail "NEAR_ALIGNMENT_WRONG_FIXTURE"
+    old_size="$(btrfs filesystem usage -b "$fixture" | awk '/Device size:/{print $3; exit}')"
+    [[ "$old_size" == 8589934592 ]] || fail "NEAR_ALIGNMENT_WRONG_INITIAL_SIZE"
+    used=$((old_size-old_free))
+    inventory="$(device_extent_witness before "$used" "$old_size")" || { echo "STORAGE_VM_BLOCKED // NEAR_ALIGNMENT_EXTENT_WITNESS_UNAVAILABLE"; return 1; }
+    echo "STORAGE_VM_NEAR_ALIGNMENT // before $inventory"
+    target="$(python3 - "$old_size" "$old_free" "$classes" "$inventory" <<'TAIL_PLAN'
+import json,sys
+size,free=map(int,sys.argv[1:3])
+classes,inventory=map(json.loads,sys.argv[3:])
+assert size==8589934592 and 1048576<free<=67108864
+target=size-free+1048576
+assert sum(c["disk_total"] for c in classes.values())==inventory["allocated"]==size-free
+assert target%4096==0 and target<size and inventory["lastEnd"]<=target, "requested tail is not entirely unallocated"
+print(target)
+TAIL_PLAN
+)" || { echo "STORAGE_VM_BLOCKED // NEAR_ALIGNMENT_NO_CONTIGUOUS_FREE_TAIL"; return 1; }
+    # The command is confined to the fixture size and pinned mount. No
+    # partition/block-device resize, force, or relocation filter. Even a
+    # successful return is insufficient without the identical extent map.
+    echo "STORAGE_VM_NEAR_ALIGNMENT // planned oldSize=$old_size newSize=$target"
+    if ! btrfs filesystem resize "1:$target" "$fixture"; then
+      echo "STORAGE_VM_BLOCKED // NEAR_ALIGNMENT_RESIZE_REFUSED"
+      return 1
+    fi
+    btrfs filesystem sync "$fixture" || return 1
+    [[ "$(findmnt -n -o ID --target "$fixture")" == "$mid" && "$(blkid -s UUID -o value "$dev")" == "$fsid" ]] || fail "NEAR_ALIGNMENT_IDENTITY_CHANGED"
+    current_size="$(btrfs filesystem usage -b "$fixture" | awk '/Device size:/{print $3; exit}')"
+    current_free="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
+    current_classes="$(allocation_classes)" || return 1
+    refreshed="$(device_extent_witness after "$used" "$target")" || { echo "STORAGE_VM_BLOCKED // NEAR_ALIGNMENT_EXTENT_READBACK_UNAVAILABLE"; return 1; }
+    echo "STORAGE_VM_NEAR_ALIGNMENT // after $refreshed actualSize=$current_size physicalUnallocated=$current_free classes=$current_classes"
+    if [[ "$current_size" != "$target" || "$current_free" != 1048576 || "$inventory" != "$refreshed" ]]; then
+      echo "STORAGE_VM_BLOCKED // NEAR_ALIGNMENT_CHANGED_PHYSICAL_EXTENTS_OR_WRONG_SIZE"
+      return 1
+    fi
+    python3 - "$classes" "$current_classes" <<'ALIGN_CLASSES'
+import json,sys
+a,b=map(json.loads,sys.argv[1:])
+assert all(a[k]["disk_total"]==b[k]["disk_total"] and a[k]["total_bytes"]==b[k]["total_bytes"] and a[k]["flags"]==b[k]["flags"] for k in a)
+ALIGN_CLASSES
+    if [[ $? != 0 ]]; then echo "STORAGE_VM_BLOCKED // NEAR_ALIGNMENT_CLASS_TOTALS_CHANGED"; return 1; fi
+    fixture_fs_bytes="$target"
+    echo "STORAGE_VM_PASS // NEAR_ALIGNMENT_EXACT_FREE_TAIL_ONLY"
+  }
   near_allocated() {
-    local value i count=0 remove_count j before_classes after_classes
+    local value i count=0 remove_count j before_classes after_classes aligned=0
     local -a retained=()
     local -a scratch=()
     for ((i=0;i<64;i++)); do
@@ -426,13 +513,14 @@ print("STORAGE_VM_PASS // FRESH_ZERO_DATA_GUARD_REFUSED")
     if (("${#retained[@]}" > 0)); then
       sha256sum -- "${retained[@]}" >"$store/near-retained.sha256"
     fi
+    if align_near_fixture "$value" "$before_classes"; then aligned=1; fi
     for ((j=0;j<remove_count;j++)); do rm -- "${scratch[$j]}"; done
     btrfs filesystem sync "$fixture"
     value="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
     after_classes="$(allocation_classes)" || fail "NEAR_CLASSES_DELETED"
     echo "STORAGE_VM_NEAR // post-delete physicalUnallocated=$value retainedFiles=${#retained[@]} classes=$after_classes"
     [[ "$value" =~ ^[0-9]+$ ]] || fail "NEAR_UNALLOCATED_COUNTER"
-    if (("${#retained[@]}" > 0)) && python3 - "$value" "$after_classes" <<'NEAR_WITNESS'
+    if ((aligned)) && (("${#retained[@]}" > 0)) && python3 - "$value" "$after_classes" <<'NEAR_WITNESS'
 import json,sys
 remaining=int(sys.argv[1]); classes=json.loads(sys.argv[2]); d=classes["data"]; m=classes["metadata"]
 free=d["total_bytes"]-d["bytes_used"]

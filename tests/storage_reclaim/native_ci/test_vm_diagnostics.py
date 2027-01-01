@@ -228,6 +228,46 @@ class Diagnostics(unittest.TestCase):
         self.assertIn("NEAR_ALLOCATED_RETAINED_CHECKSUMS_VERIFIED",RUNNER.read_text())
         self.assertIn("REAL_NEAR_ALLOCATED_EMPTY_ONLY_POSITIVE_CAPACITY",RUNNER.read_text())
 
+    def test_fixture_tail_alignment_requires_complete_unchanged_physical_inventory(self):
+        guest=GUEST.read_text()
+        extract=lambda name: re.search(r"<<'"+name+r"'\n(.*?)\n"+name+r"\n",guest,re.S)[1]
+        parser,planner=extract("DEV_EXTENTS"),extract("TAIL_PLAN")
+        size=8589934592
+        free=22020096
+        allocated=size-free
+        target=allocated+1048576
+        text=("item 0 key (1 DEV_EXTENT 1048576) itemoff 0 itemsize 48\n"
+              "\t\tdev extent chunk_tree 3\n"
+              "\t\tchunk_objectid 256 chunk_offset 1234 length "+str(allocated)+"\n")
+        def parse(raw):
+            sink=io.StringIO()
+            with patch("builtins.open",return_value=io.StringIO(raw)), \
+                 patch.object(sys,"argv",["fixture","synthetic",str(allocated),str(size)]), \
+                 contextlib.redirect_stdout(sink):
+                exec(compile(parser,"<device extent fixture>","exec"),{})
+            return json.loads(sink.getvalue())
+        def plan(inventory,classes=None):
+            sink=io.StringIO()
+            classes=classes or {"data":{"disk_total":allocated}}
+            with patch.object(sys,"argv",["fixture",str(size),str(free),json.dumps(classes),json.dumps(inventory)]), \
+                 contextlib.redirect_stdout(sink):
+                exec(compile(planner,"<fixture tail plan>","exec"),{})
+            return int(sink.getvalue())
+        inventory=parse(text)
+        self.assertEqual(inventory["lastEnd"],target)
+        self.assertEqual(plan(inventory),target)
+        # An internal gap cannot be taken for a contiguous free tail.
+        shifted=parse(text.replace("DEV_EXTENT 1048576","DEV_EXTENT 2097152"))
+        with self.assertRaises(AssertionError):plan(shifted)
+        with self.assertRaises(AssertionError):parse(text.replace("key (1 DEV_EXTENT","key (2 DEV_EXTENT"))
+        with self.assertRaises(AssertionError):parse(text+"item 1 key (1 DEV_EXTENT 4096) itemoff 0 itemsize 48\n")
+        with self.assertRaises(AssertionError):plan(inventory,{"data":{"disk_total":allocated-4096}})
+        self.assertEqual(guest.count('btrfs filesystem resize "1:$target" "$fixture"'),1)
+        self.assertIn('"$inventory" != "$refreshed"',guest)
+        self.assertIn('NEAR_ALIGNMENT_WRONG_FIXTURE',guest)
+        self.assertIn('if ((aligned))',guest)
+        self.assertIn('int(sys.argv[9])==int(sys.argv[10])==device_bytes',guest)
+
     def test_workstation_guard(self):
         env=dict(os.environ)
         for key in ("GITHUB_ACTIONS","RUNNER_ENVIRONMENT","GITHUB_ACTOR","POST_APOLLO_STORAGE_VM_CI_ONLY"):

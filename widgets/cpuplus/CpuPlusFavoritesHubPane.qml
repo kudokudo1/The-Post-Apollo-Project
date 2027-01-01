@@ -655,7 +655,10 @@ Item {
                         id: categoryIconRepeater
                         model: rowKeys
                         ActionButton {
+                            id: categoryButton
                             required property string modelData
+                            readonly property bool systemArtworkButton: modelData === "CPU++"
+                            normalFace: systemArtworkButton
                             // FAVORITES is the ALL/✦ filter.
                             readonly property bool whiteGlyph:
                                 ["CPU++","HOSPITAL","NOTIFS","CLOCK"]
@@ -694,7 +697,11 @@ Item {
                                 anchors.centerIn: parent
                                 width: Math.max(0, Math.min(parent.width, parent.height, 26))
                                 height: width
-                                sourceComponent: ApolloConsoleArtwork {}
+                                sourceComponent: ApolloConsoleArtwork {
+                                    buttonFaceInk: categoryButton.pressed || categoryButton.hovered
+                                        || categoryButton.selected || categoryButton.cursorPrimaryNotActivated
+                                        ? categoryButton.foregroundColor : "transparent"
+                                }
                             }
                             // Weather SUN and Location need a larger glyph
                             // than the standard 18px face inside each tile.
@@ -711,7 +718,7 @@ Item {
                             // surface wins over lingering press/hover state
                             // after a hide/show cycle. Color only follows
                             // semantic OPEN, never a cached pointer state.
-                            color: filterOpen ? Colors.yellow : Colors.black
+                            color: systemArtworkButton ? fillColor : filterOpen ? Colors.yellow : Colors.black
                             softGlowEnabled: false
                             wideGlowEnabled: false
                             contentGlowEnabled: true
@@ -722,45 +729,45 @@ Item {
                             // including after the menu is closed/reopened.
                             idleFillColor: Colors.black
                             hoverFillColor:
-                                filterOpen ? Colors.yellow : Colors.black
+                                systemArtworkButton ? Colors.yellow : filterOpen ? Colors.yellow : Colors.black
                             pressedFillColor:
-                                filterOpen ? Colors.yellow : Colors.black
+                                systemArtworkButton ? Colors.magenta : filterOpen ? Colors.yellow : Colors.black
                             selectedFillColor: Colors.yellow
                             keyboardSelectedFillColor:
-                                filterOpen ? Colors.yellow : Colors.black
+                                systemArtworkButton ? Colors.yellow : filterOpen ? Colors.yellow : Colors.black
 
                             idleForegroundColor: iconInk
                             hoverForegroundColor:
-                                filterOpen ? Colors.magenta : iconInk
+                                systemArtworkButton ? Colors.orange : filterOpen ? Colors.magenta : iconInk
                             pressedForegroundColor:
-                                filterOpen ? Colors.magenta : iconInk
+                                systemArtworkButton ? Colors.black : filterOpen ? Colors.magenta : iconInk
                             selectedForegroundColor: Colors.magenta
                             keyboardSelectedForegroundColor:
-                                filterOpen ? Colors.magenta : iconInk
+                                systemArtworkButton ? Colors.orange : filterOpen ? Colors.magenta : iconInk
                             idleBorderColor: frameInk
                             hoverBorderColor:
-                                filterOpen ? Colors.magenta : frameInk
+                                systemArtworkButton ? Colors.orange : filterOpen ? Colors.magenta : frameInk
                             pressedBorderColor:
-                                filterOpen ? Colors.magenta : frameInk
+                                systemArtworkButton ? Colors.magenta : filterOpen ? Colors.magenta : frameInk
                             selectedBorderColor: Colors.magenta
                             keyboardSelectedBorderColor:
-                                filterOpen ? Colors.magenta : frameInk
+                                systemArtworkButton ? Colors.orange : filterOpen ? Colors.magenta : frameInk
                             idleContentGlowColor: iconGlowInk
                             hoverContentGlowColor:
-                                filterOpen ? Colors.magenta : iconGlowInk
+                                systemArtworkButton ? Colors.orange : filterOpen ? Colors.magenta : iconGlowInk
                             pressedContentGlowColor:
-                                filterOpen ? Colors.magenta : iconGlowInk
+                                systemArtworkButton ? Colors.magenta : filterOpen ? Colors.magenta : iconGlowInk
                             selectedContentGlowColor: Colors.magenta
                             keyboardSelectedContentGlowColor:
-                                filterOpen ? Colors.magenta : iconGlowInk
+                                systemArtworkButton ? Colors.orange : filterOpen ? Colors.magenta : iconGlowInk
                             idleSoftGlowColor: frameInk
                             hoverSoftGlowColor:
-                                filterOpen ? Colors.magenta : frameInk
+                                systemArtworkButton ? Colors.orange : filterOpen ? Colors.magenta : frameInk
                             pressedSoftGlowColor:
-                                filterOpen ? Colors.magenta : frameInk
+                                systemArtworkButton ? Colors.magenta : filterOpen ? Colors.magenta : frameInk
                             selectedSoftGlowColor: Colors.magenta
                             keyboardSelectedSoftGlowColor:
-                                filterOpen ? Colors.magenta : frameInk
+                                systemArtworkButton ? Colors.orange : filterOpen ? Colors.magenta : frameInk
 
                             selectedBorderWidth: 2
                             keyboardSelectedBorderWidth: 2
@@ -785,7 +792,7 @@ Item {
                                 border.width: 1
                                 border.color: Colors.magenta
                                 opacity: 0.48
-                                visible: filterOpen
+                                visible: filterOpen && !systemArtworkButton
                             }
                             onLeftClicked: pane.filterMode=modelData
                         }

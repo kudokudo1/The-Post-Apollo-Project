@@ -256,6 +256,8 @@ var rows=[
     {"id":"hospital-hermes","label":"Hospital // Hermes","glyph":"⚚","source":"modules/Hospital.qml","font":"Noto Sans Symbols 2","group":"glyph"},
     {"id":"cpu-dock","label":"Apollo Console // Workstation","path":"icons/apollo-console.svg","group":"artwork","source":"assets/icons/apollo-console.svg"},
     {"id":"cpu-dock-open","label":"Apollo Console // Workstation open","path":"icons/apollo-console-open.svg","group":"artwork","source":"assets/icons/apollo-console-open.svg"},
+    {"id":"cpu-dock-hover","label":"Apollo Console // Workstation hover","path":"icons/apollo-console-hover.svg","group":"artwork","source":"assets/icons/apollo-console-hover.svg"},
+    {"id":"cpu-dock-pressed","label":"Apollo Console // Workstation pressed","path":"icons/apollo-console-pressed.svg","group":"artwork","source":"assets/icons/apollo-console-pressed.svg"},
     {"id":"trash-recycle","label":"Trash // Recycle","glyph":"♻︎","source":"modules/Trash.qml","font":"","group":"glyph"},
     {"id":"diagnostic-medical","label":"Diagnostics // Medical","glyph":"⚕","source":"components/DiagnosticsDockButton.qml","font":"","group":"glyph"},
     {"id":"diagnostic-star","label":"Diagnostics // Star","glyph":"✦","source":"components/DiagnosticsDockButton.qml","font":"","group":"glyph"},

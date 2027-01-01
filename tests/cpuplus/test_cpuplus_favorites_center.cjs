@@ -1725,7 +1725,7 @@ test("U8d compact Favorites icon rail keeps each row centered and icons readable
   assert.match(pane,/id: subfilterButtons[\s\S]*?label: modelData/);
 });
 
-test("U8d inactive filters remain black; only the opened filter is yellow with magenta icon and glow",()=>{
+test("U8d ordinary Console button and other open-only Favorites filters preserve distinct paint rules",()=>{
   const pane=read("widgets/cpuplus/CpuPlusFavoritesHubPane.qml");
   const main=pane.slice(pane.indexOf("id: categoryFilterFlow"),
                         pane.indexOf("id: menuFilterPrev"));
@@ -1768,20 +1768,20 @@ test("U8d inactive filters remain black; only the opened filter is yellow with m
   assert.match(main,/idleBorderColor: frameInk/);
   for(const state of ["hover","pressed","keyboardSelected"])
     assert.match(main,new RegExp(state+
-      "BorderColor:\\s*filterOpen \\? Colors\\.magenta : frameInk"));
+      "BorderColor:\\s*systemArtworkButton \\? Colors\\.(?:orange|magenta) : filterOpen \\? Colors\\.magenta : frameInk"));
   assert.match(main,/selectedBorderColor: Colors\.magenta/);
   assert.match(main,/selected: filterOpen/);
   assert.match(main,/readonly property bool filterOpen:\s*pane\.filterMode===modelData/);
   assert.match(main,/idleFillColor: Colors\.black/);
   for(const state of ["hover","pressed","keyboardSelected"])
     assert.match(main,new RegExp(state+
-      "FillColor:\\s*filterOpen \\? Colors\\.yellow : Colors\\.black"));
+      "FillColor:\\s*systemArtworkButton \\? Colors\\.(?:yellow|magenta) : filterOpen \\? Colors\\.yellow : Colors\\.black"));
   assert.match(main,/selectedFillColor: Colors\.yellow/);
   assert.match(main,/selectedForegroundColor: Colors\.magenta/);
   assert.match(main,/selectedContentGlowColor: Colors\.magenta/);
   assert.match(main,/selectedSoftGlowColor: Colors\.magenta/);
-  assert.match(main,/hoverForegroundColor:\s*filterOpen \? Colors\.magenta : iconInk/);
-  assert.match(main,/keyboardSelectedForegroundColor:\s*filterOpen \? Colors\.magenta : iconInk/);
+  assert.match(main,/hoverForegroundColor:\s*systemArtworkButton \? Colors\.orange : filterOpen \? Colors\.magenta : iconInk/);
+  assert.match(main,/keyboardSelectedForegroundColor:\s*systemArtworkButton \? Colors\.orange : filterOpen \? Colors\.magenta : iconInk/);
   assert.match(main,/contentGlowPressedOpacity: 0\.68/);
   assert.match(main,/softGlowSelectedOpacity: 0\.72/);
 });
@@ -2351,7 +2351,7 @@ test("U9g Favorites++ uses Angel-repaired opaque open-only faces, not tinted bro
                          pane.indexOf("id: menuFilterNext",pane.indexOf("id: subfilterButtons")));
   for(const [name,region] of [["top",top],["bottom",bottom]]) {
     assert.match(region,/selected: filterOpen/);
-    assert.match(region,/color: filterOpen \? Colors\.yellow : Colors\.black/);
+    assert.match(region,name==="top" ? /color: systemArtworkButton \? fillColor : filterOpen \? Colors\.yellow : Colors\.black/ : /color: filterOpen \? Colors\.yellow : Colors\.black/);
     assert.match(region,/idleFillColor: Colors\.black/);
     assert.match(region,/selectedFillColor: Colors\.yellow/);
     assert.match(region,/softGlowEnabled: false/);

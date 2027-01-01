@@ -1192,15 +1192,27 @@ QtObject{
         const next=layerList(after);
         return layerList(before).every(l=>!l.clipBaseId||!next.some(v=>v.id===l.id)||Folders.resolvedClip(before,l)===Folders.resolvedClip(after,next.find(v=>v.id===l.id)));
     }
-    function duplicateRowPlan(b=selectedBoard,id=null){
-        const target=id??(b?.selectedFolderId||b?.selectedLayerId);
-        return folders(b).some(f=>f.id===target)?duplicateFolderPlan(b,target):duplicateLayerPlan(b,target);
+    function duplicateDestination(b,destination){
+        if(!destination||typeof destination.folderId!=="string"||typeof destination.anchorId!=="string"||typeof destination.after!=="boolean"||Folders.folderLocked(b,destination.folderId))return null;
+        const ls=layerList(b),parent=destination.folderId,anchor=destination.anchorId,after=destination.after;
+        let index=after?ls.length:0;
+        if(anchor){const i=ls.findIndex(l=>l.id===anchor&&(l.folderId??"")===parent);if(i<0)return null;index=i+(after?1:0);}
+        else if(parent){const members=ls.map((l,i)=>Folders.ancestors(b,l)?.some(f=>f.id===parent)?i:-1).filter(i=>i>=0);if(members.length)index=after?members[members.length-1]+1:members[0];}
+        return {parent:parent,index:index};
     }
-    function duplicateFolderPlan(b,id){
+    function duplicateRowPlan(b=selectedBoard,id=null,destination=null){
+        const target=id??(b?.selectedFolderId||b?.selectedLayerId);
+        return folders(b).some(f=>f.id===target)?duplicateFolderPlan(b,target,destination):duplicateLayerPlan(b,target,destination);
+    }
+    function duplicateFolderPlan(b,id,destination=null){
         const refuse=reason=>({ok:false,reason:reason});
         if(!b||printMark(b)||maskEditing||pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||transformDraft)return refuse("FINISH ACTIVE ARTWORK EDIT");
         const p=folderDeletePlan(id,b);
         if(!p.ok)return p;
+        const dest=destination?duplicateDestination(b,destination):null;
+        if(destination&&!dest)return refuse("INVALID COPY DESTINATION");
+        if(dest&&destination.anchorId&&!p.layerRows.length)return refuse("EMPTY FOLDER // DROP INTO FOLDER OR ADD");
+        if(dest){const path=Folders.folderPath(b,dest.parent),sourcePath=Folders.folderPath(b,id);if(path.some(f=>f.id===id)||p.folderRows.some(q=>path.length+Folders.folderPath(b,q.record.id).length-sourcePath.length+1>8))return refuse("FOLDER COPY DEPTH / DESCENDANT DESTINATION");}
         const fs=folders(b),ls=layerList(b),f0=b.nextLayerFolderId??1,l0=b.nextLayerId,t0=b.nextTextId??1;
         if(fs.length+p.folderRows.length>64||ls.length+p.layerRows.length>128||f0+p.folderRows.length>1000000000||l0+p.layerRows.length>1000000000)return refuse("FOLDER OR LAYER LIMIT");
         if(p.layerRows.some(q=>PerspectiveLayer.isLayer(q.record)||Cels.isCel(b,q.record.id)))return refuse("3D SCENES / ANIMATION CELS REQUIRE A SEPARATE DUPLICATION WORKFLOW");
@@ -1208,7 +1220,7 @@ QtObject{
         for(let n=1;n<=65;n++){const suffix=n===1?" copy":" copy "+n;const candidate=p.root.name.slice(0,48-suffix.length).replace(/[\uD800-\uDBFF]$/,"").trim()+suffix;if(!usedNames.has(candidate.toLowerCase())){name=candidate;break;}}
         if(!name)return refuse("FOLDER NAME LIMIT");
         const ids={};p.folderRows.forEach((q,n)=>ids[q.record.id]="folder-"+(f0+n));p.layerRows.forEach((q,n)=>ids[q.record.id]="layer-"+(l0+n));
-        const copiesF=p.folderRows.map(q=>{const f=copy(q.record);f.id=ids[q.record.id];f.parentId=q.record.id===id?(p.root.parentId??""):ids[q.record.parentId];if(q.record.id===id)f.name=name;return f;});
+        const copiesF=p.folderRows.map(q=>{const f=copy(q.record);f.id=ids[q.record.id];f.parentId=q.record.id===id?(dest?dest.parent:p.root.parentId??""):ids[q.record.parentId];if(q.record.id===id)f.name=name;return f;});
         let textSerial=t0;
         const copiesL=[];
         for(const row of p.layerRows){
@@ -1220,17 +1232,17 @@ QtObject{
             copiesL.push(l);
         }
         if(textSerial>1000000000)return refuse("TEXT ID LIMIT");
-        const fi=p.folderRows.find(q=>q.record.id===id).index+1,li=p.layerRows.length?p.layerRows[0].index+1:ls.length;
+        const fi=dest?fs.length:p.folderRows.find(q=>q.record.id===id).index+1,li=dest?dest.index:p.layerRows.length?p.layerRows[0].index+1:ls.length;
         const lf=ls.slice(),ff=fs.slice();lf.splice(li,0,...copiesL);ff.splice(fi,0,...copiesF);const trial=Object.assign({},b,{layers:lf,layerFolders:ff,nextLayerId:l0+copiesL.length,nextLayerFolderId:f0+copiesF.length,nextTextId:textSerial});
         if(!unchangedClipRelations(b,trial)||copiesL.some(l=>l.clipBaseId&&Folders.resolvedClip(trial,l)!==l.clipBaseId))return refuse("CLIP RELATION WOULD CHANGE");
         if(!duplicateLimits(trial)||!RgbaTile.boardValid(trial))return refuse("DUPLICATE DOCUMENT LIMIT");
         return {ok:true,folderId:ids[id],layers:copiesL,folders:copiesF,layerIndex:li,folderIndex:fi,
-            parentId:p.root.parentId??"",nextLayerId:l0+copiesL.length,nextFolderId:f0+copiesF.length,nextTextId:textSerial};
+            parentId:dest?dest.parent:p.root.parentId??"",nextLayerId:l0+copiesL.length,nextFolderId:f0+copiesF.length,nextTextId:textSerial};
     }
-    function duplicateRow(id=null){
-        const b=selectedBoard,p=duplicateRowPlan(b,id);
+    function duplicateRow(id=null,destination=null){
+        const b=selectedBoard,p=duplicateRowPlan(b,id,destination);
         if(!p.ok){notice=p.reason;return false;}
-        if(!p.folderId)return duplicateLayer(id);
+        if(!p.folderId)return duplicateLayer(id,destination);
         const entry={kind:"folder-duplicate",folderId:p.folderId,parentId:p.parentId,layers:copy(p.layers),folders:copy(p.folders),layerIndex:p.layerIndex,folderIndex:p.folderIndex,
             beforeLayers:layerList(b).map(l=>l.id),beforeFolders:folders(b).map(f=>f.id),selectedBefore:b.selectedLayerId??"",folderBefore:b.selectedFolderId??"",setBefore:copy(rowSelectionIds)};
         entry.afterLayers=entry.beforeLayers.slice();entry.afterLayers.splice(p.layerIndex,0,...p.layers.map(l=>l.id));
@@ -1251,7 +1263,7 @@ QtObject{
         if(!unchangedClipRelations(record,trial)||!reverse&&entry.layers.some(l=>l.clipBaseId&&Folders.resolvedClip(trial,l)!==l.clipBaseId)||!duplicateLimits(trial)||!RgbaTile.boardValid(trial))return false;
         record.layers=nextL;record.layerFolders=nextF;record.selectedLayerId=entry.selectedBefore;record.selectedFolderId=reverse?entry.folderBefore:entry.folderId;return true;
     }
-    function duplicateLayerPlan(b=selectedBoard,id=null){
+    function duplicateLayerPlan(b=selectedBoard,id=null,destination=null){
         const l=id?layerList(b).find(v=>v.id===id):selectedLayer(b),ls=layerList(b),refuse=reason=>({ok:false,reason:reason});
         if(!b||!l||Folders.locked(b,l))return refuse("SELECT AN UNLOCKED ARTWORK LAYER");
         if(Cels.isCel(b,l.id))return refuse("ANIMATION CEL // DUPLICATE CEL WORKFLOW NOT YET CONNECTED");
@@ -1273,18 +1285,19 @@ QtObject{
                 index=ls.findIndex(v=>v.id===e.data.id)+1;
             }
         }
-        const clone=Object.assign({},l,{id:"layer-"+b.nextLayerId,name:name});delete clone.linkGroupId;if(RulerFrame.isLayer(clone))clone.rulerFrame=Object.assign({},clone.rulerFrame,{snap:false});
+        const dest=destination?duplicateDestination(b,destination):null;if(destination&&!dest)return refuse("INVALID COPY DESTINATION");if(dest)index=dest.index;
+        const clone=Object.assign({},l,{id:"layer-"+b.nextLayerId,name:name});if(dest)clone.folderId=dest.parent;delete clone.linkGroupId;if(RulerFrame.isLayer(clone))clone.rulerFrame=Object.assign({},clone.rulerFrame,{snap:false});
         const candidates=ls.slice();candidates.splice(index,0,clone);
         const trial=Object.assign({},b,{layers:candidates});
         if(!unchangedClipRelations(b,trial)||clip&&Folders.resolvedClip(trial,clone)!==clip)return refuse("CLIP RELATION WOULD CHANGE");
         if(!duplicateLimits(trial))return refuse("DUPLICATE DOCUMENT LIMIT");
-        return {ok:true,layer:l,index:index,name:name,clip:clip};
+        return {ok:true,layer:l,index:index,name:name,clip:clip,destination:dest};
     }
-    function duplicateLayer(id=null){
-        const b=selectedBoard,p=duplicateLayerPlan(b,id);
+    function duplicateLayer(id=null,destination=null){
+        const b=selectedBoard,p=duplicateLayerPlan(b,id,destination);
         if(!p.ok){notice=p.reason;return false;}
         let textSerial=b.nextTextId??1;
-        const layer=copy(p.layer);layer.id="layer-"+b.nextLayerId;layer.name=p.name;
+        const layer=copy(p.layer);layer.id="layer-"+b.nextLayerId;layer.name=p.name;if(p.destination)layer.folderId=p.destination.parent;
         delete layer.linkGroupId;if(RulerFrame.isLayer(layer))layer.rulerFrame.snap=false; // independent copy, never joins source movement group
         for(const mark of layer.content)if(mark.kind==="text")mark.id="text-"+textSerial++;
         const entry={kind:"layer-duplicate",layer:copy(layer),index:p.index,clipBase:p.clip,selectedBefore:b.selectedLayerId,folderBefore:b.selectedFolderId??""};

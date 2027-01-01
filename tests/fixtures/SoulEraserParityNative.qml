@@ -12,6 +12,7 @@ ShellRoot{
  property bool exportDone:false
  property string layerId:""
  property string caseName:""
+ property var capturedStages:({})
  property point finishPoint:Qt.point(0,0)
  property int caseIndex:0
  property string initialPoints:""
@@ -45,14 +46,26 @@ ShellRoot{
 
 
  function layerCanvas(){return get("soulArtboardStrokePaint_"+layerId);}
- function grabStage(name,next){const ink=layerCanvas(),host=get("soulArtboardLayer_"+layerId);if(!ink?.paintReady||!host)return false;busy=true;host.grabToImage(img=>{if(!check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png"),"capture "+name))return;busy=false;step=next;});return true;}
+ function grabStage(name,next){
+    const ink=layerCanvas(),host=get("soulArtboardLayer_"+layerId);
+    if(!ink?.paintReady||!host)return false;
+    if(!check(!capturedStages[name],"unique capture "+name))return false;
+    busy=true;
+    if(!host.grabToImage(img=>{
+      if(!check(img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png"),"capture "+name))return;
+      capturedStages=Object.assign({},capturedStages,{[name]:true});
+      step=next;busy=false;
+    })){busy=false;check(false,"capture request "+name);return false;}
+    return true;
+ }
  function touch(view,b,x,y){return view.screenAt(b.x+x,b.y+y);}
  function startCase(view,a,d,mode,size=16){
+    busy=true;
     const tool=mode==="pixel"?get("soulPixelBrushButton"):get("soulPaneOneSection_2_button_4");
-    if(!tool.selected&&!click(tool))return false;
+    if(!tool||(!tool.selected&&!click(tool))){busy=false;return false;}
     const key=mode==="pixel"?"pixel":"1:3";d.setStroke(key,"thickness",size);d.setStroke(key,"opacity",100);if(mode==="pixel")d.colorDraft.selectSlot("transparent");
     const b=a.selectedBoard,p=touch(view,b,25.5,30.5+caseIndex*14),q=touch(view,b,65.5,35.5+caseIndex*14);
-    const mid=Qt.point((p.x+q.x)/2,(p.y+q.y)/2);pointer.mousePress(view,p.x,p.y,Qt.LeftButton,Qt.NoModifier,0);pointer.mouseMove(view,mid.x,mid.y,75,Qt.LeftButton,Qt.NoModifier);pointer.mouseMove(view,q.x,q.y,75,Qt.LeftButton,Qt.NoModifier);finishPoint=q;return true;
+    const mid=Qt.point((p.x+q.x)/2,(p.y+q.y)/2);pointer.mousePress(view,p.x,p.y,Qt.LeftButton,Qt.NoModifier,0);pointer.mouseMove(view,mid.x,mid.y,75,Qt.LeftButton,Qt.NoModifier);pointer.mouseMove(view,q.x,q.y,75,Qt.LeftButton,Qt.NoModifier);finishPoint=q;const held=!!a.pendingStroke;busy=false;return held;
  }
  Timer{interval:250;repeat:true;running:true;onTriggered:{
    if(h.busy)return;if(++h.ticks>240){h.check(false,"timeout "+h.step+" "+document.notice);return;}
@@ -63,12 +76,14 @@ ShellRoot{
       if(!h.check(a.commitRegion(h.rect(5,5,90,90),{kind:"solid",color:"#ff0000",opacity:100}),"actual artwork fill"))return;h.layerId="layer-1";h.caseName="artwork";h.step++;return;}
    if(h.step===2){if(!h.check(h.startCase(view,a,d,"eraser"),"actual Eraser draw"))return;h.step++;return;}
    if(h.step===3){if(!a.pendingStroke)return;h.initialPoints=JSON.stringify(a.pendingStroke.mark.points);h.grabStage(h.caseName+"-held",4);return;}
-   if(h.step===4){pointer.mouseRelease(view,h.finishPoint.x,h.finishPoint.y,Qt.LeftButton,Qt.NoModifier,0);h.step++;return;}
+   if(h.step===4){if(!h.check(h.capturedStages[h.caseName+"-held"],"held capture committed before release"))return;pointer.mouseRelease(view,h.finishPoint.x,h.finishPoint.y,Qt.LeftButton,Qt.NoModifier,0);h.step++;return;}
    if(h.step===5){if(a.pendingStroke||a.pendingRaster||view.rasterJob||view.sampleBinding)return;if(!h.grabStage(h.caseName+"-settled",6))return;}
    if(h.step===6){
        if(h.caseName==="artwork"){if(!h.check(a.addRasterLayer()&&a.commitRegion(h.rect(5,5,90,90),{kind:"solid",color:"#0000ff",opacity:100}),"actual Raster fill"))return;h.layerId="layer-2";h.caseName="raster";h.step=7;return;}
        if(h.caseName==="raster"){h.caseName="pixel1";h.caseIndex=1;h.step=8;return;}
        if(h.caseName==="pixel1"){if(!h.check(a.beginLasso(35,55)&&a.appendLasso(55,55)&&a.appendLasso(55,70)&&a.appendLasso(35,70)&&a.finishLasso(),"actual selection clip for 3px reverse"))return;h.caseName="pixel3";h.caseIndex=2;h.step=8;return;}
+       for(const name of ["artwork","raster","pixel1","pixel3"])
+           if(!h.check(h.capturedStages[name+"-held"]&&h.capturedStages[name+"-settled"],"complete exact pair "+name))return;
        console.warn("SOUL_ERASE_PARITY_PASS");Qt.quit();return;}
    if(h.step===7){if(a.pendingRaster||view.rasterJob||view.sampleBinding)return;h.caseIndex=0;h.step=8;return;}
    if(h.step===8){if(!h.check(h.startCase(view,a,d,h.caseName==="raster"?"eraser":"pixel",h.caseName==="pixel1"?1:h.caseName==="pixel3"?3:16),"actual Raster reverse tool"))return;h.step=3;return;}

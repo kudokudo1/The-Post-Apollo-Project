@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.services.input
 import "../../components"
 import "../../services/input/MouseButtonProfilePolicy.js" as Policy
 
@@ -32,6 +33,10 @@ Item {
     property string message:"SELECT A PHYSICAL MOUSE AND EXACT ENDPOINT"
     property string queryState:"idle"
     readonly property string reviewCode:Policy.preview(rows,group)
+    readonly property bool savedProfile:!!document.profiles.find(p=>p.key===groupKey)&&!dirty
+    readonly property var applyOwner:MouseButtonProfileApplyOwner
+    readonly property bool applyReview:applyOwner.reviewMatches(groupKey,rows)
+    readonly property var applyResult:applyOwner.result?.fingerprint===applyOwner.fingerprint(groupKey,rows)?applyOwner.result:null
     readonly property bool dirty:JSON.stringify(rows)!==JSON.stringify(document.profiles.find(p=>p.key===groupKey)?.rows??[])
     implicitHeight:body.implicitHeight
     function refresh(){
@@ -167,5 +172,13 @@ Item {
         TextEdit{width:parent.width;height:Math.max(0,contentHeight);readOnly:true;selectByMouse:true;wrapMode:TextEdit.Wrap;color:Colors.white;font.pixelSize:10;text:root.reviewCode||"NO ADMITTED ACTIONS"}
         ActionButton{objectName:"cpuMouseButtonSave";width:parent.width;height:32;label:root.storeState==="saving"?"SAVING":"SAVE PROFILE";available:root.dirty&&!root.learning&&!root.pendingDocument&&["ready","empty"].includes(root.storeState);onLeftClicked:root.save()}
         ActionButton{width:parent.width;height:28;label:"DISCARD DRAFT";available:root.dirty&&!root.pendingDocument;onLeftClicked:root.restore()}
+        GohuText{width:parent.width;text:"INSTALL ONLY THE SAVED PROFILE // NO AUTOMATIC SWAY RELOAD. EXISTING OR UNINSPECTABLE KEYBINDS REFUSE.";color:Colors.orange;font.pixelSize:10;wrapMode:Text.Wrap}
+        ActionButton{objectName:"cpuMouseApplyPrepare";width:parent.width;height:32;label:root.applyOwner.busy?"CHECKING CONFIG":"REVIEW APPLY";available:root.savedProfile&&!!root.group&&!root.learning&&!root.applyOwner.busy;onLeftClicked:root.applyOwner.prepare(root.groupKey,root.rows)}
+        GohuText{visible:root.applyReview;width:parent.width;text:root.applyOwner.review?.changes?(root.applyOwner.review?.count+" BINDINGS // CONFIG CHANGE VALIDATED"):"NO CONFIG CHANGE REQUIRED";color:Colors.cyan;font.pixelSize:10;wrapMode:Text.Wrap}
+        TextEdit{visible:root.applyReview;width:parent.width;height:visible?contentHeight:0;readOnly:true;selectByMouse:true;wrapMode:TextEdit.Wrap;color:Colors.white;font.pixelSize:9;text:root.applyReview?root.applyOwner.review?.fragment:""}
+        ActionButton{objectName:"cpuMouseApplyConfirm";visible:root.applyReview&&root.applyOwner.review?.changes;width:parent.width;height:visible?34:0;label:"CONFIRM INSTALL FOR NEXT LOGIN";accentColor:Colors.orange;available:root.savedProfile&&!root.applyOwner.busy;onLeftClicked:root.applyOwner.confirm(root.groupKey,root.rows)}
+        ActionButton{visible:root.applyReview;width:parent.width;height:visible?28:0;label:"CANCEL REVIEW";onLeftClicked:root.applyOwner.cancel()}
+        TextEdit{visible:!!root.applyResult?.backup;width:parent.width;height:visible?contentHeight:0;readOnly:true;selectByMouse:true;wrapMode:TextEdit.Wrap;color:Colors.white;font.pixelSize:9;text:root.applyResult?.backup??""}
+        GohuText{width:parent.width;visible:!!root.applyResult;text:root.applyResult?.status==="installed"?"CONFIG INSTALLED // BACKUP RETAINED // RELOAD OR NEXT LOGIN REQUIRED":root.applyResult?.status==="unchanged"?"CONFIG ALREADY MATCHES":("APPLY REFUSED // "+(root.applyResult?.reason??""));color:root.applyResult?.status==="refused"?Colors.orange:Colors.cyan;font.pixelSize:10;wrapMode:Text.Wrap}
     }
 }

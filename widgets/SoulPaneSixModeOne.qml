@@ -145,7 +145,7 @@ Item{
     readonly property bool folderAvailable:!!owner&&!actionBusy&&owner.canCreateArtworkFolder()
     readonly property bool layerEditable:!!selectedLayer&&!targetLocked&&!actionBusy
     readonly property bool paintLayerEditable:layerEditable&&!printLayer&&!root.owner.adjustmentLayer(selectedLayer)&&!root.owner.isGuideLayer(selectedLayer)
-    readonly property bool clipAvailable:paintLayerEditable&&(!!selectedLayer.clipBaseId||!!owner.layerClipTarget(board,selectedLayer))
+    readonly property bool clipAvailable:layerEditable&&!printLayer&&!root.owner.isGuideLayer(selectedLayer)&&(!!selectedLayer.clipBaseId||!!owner.layerClipTarget(board,selectedLayer))
     readonly property bool maskAvailable:layerEditable&&!printLayer&&!root.owner.isGuideLayer(selectedLayer)
     readonly property bool lockAvailable:!!owner&&owner.canToggleArtworkLock(board,selectedLayer,selectedFolder)
     readonly property var transferPlan:owner?.mergePlan("transfer")??{ok:false,reason:"NO ARTWORK"}

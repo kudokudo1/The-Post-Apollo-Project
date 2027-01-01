@@ -3,7 +3,7 @@
 function defaults(){return {version:1,brightness:0,contrast:0,hue:0,saturation:0};}
 function valid(v){return !!v&&Object.keys(v).length===5&&v.version===1&&["brightness","contrast","saturation"].every(k=>Number.isInteger(v[k])&&Math.abs(v[k])<=100)&&Number.isInteger(v.hue)&&Math.abs(v.hue)<=180;}
 function isLayer(l){return l?.storageType==="adjustment";}
-function validLayer(l){if(!isLayer(l))return !("adjustment" in l);return valid(l.adjustment)&&Array.isArray(l.content)&&!l.content.length&&(l.blendMode??"normal")==="normal"&&!["clipBaseId","protectAlpha","layerStyle","linkGroupId","coverageTint"].some(k=>k in l);}
+function validLayer(l){if(!isLayer(l))return !("adjustment" in l);return valid(l.adjustment)&&Array.isArray(l.content)&&!l.content.length&&(l.blendMode??"normal")==="normal"&&(!("clipBaseId" in l)||typeof l.clipBaseId==="string"&&/^layer-[1-9][0-9]{0,8}$/.test(l.clipBaseId))&&!["protectAlpha","layerStyle","linkGroupId","coverageTint"].some(k=>k in l);}
 function clamp(x){return Math.max(0,Math.min(1,x));}
 function apply(rgba,v,opacity,mask=null){
     if(!valid(v)||!Number.isFinite(opacity)||opacity<0||opacity>1||!rgba||rgba.length%4||rgba.length>4194304*4)return false;

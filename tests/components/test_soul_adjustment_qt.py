@@ -103,3 +103,30 @@ with tempfile.TemporaryDirectory() as d:
     assert abs(grey[0]-127)<5 and abs(grey[1]-128)<5 and abs(grey[3]-raw.alpha())<=2,grey
     assert window.property("allLayers").toVariant()[0]["content"]==original
     print("SOUL_ADJUSTMENT_QT_PASS real menu/create/edit, visible raw/alpha/opacity, Navigator, export, history and upper layer excluded, group isolation and lock, actual grayscale adjustment mask and History")
+    # Clip the correction using actual P6's existing Clip Below control.
+    # Before: red backdrop is also hue shifted. After: only blue base is
+    # corrected green, and partial base alpha still composites over red.
+    assert window.prepareClipped();QTest.qWait(250)
+    p=sample("styleMiniLayerContent",10,10);assert p.blue()>245 and p.red()<5,p.getRgb()
+    click("soulPane6LowerButton_1");assert layer()["clipBaseId"]=="layer-2",layer()
+    assert window.exportTile()
+    for _ in range(120):
+        if window.property("exported"):break
+        QTest.qWait(50)
+    data=base64.b64decode(window.property("exported").toVariant()["rgba"])
+    def pixel(x,y):return tuple(data[(y*120+x)*4:(y*120+x)*4+4])
+    assert pixel(20,20)==(255,0,0,255) and pixel(40,40)==(0,255,0,255), (pixel(20,20),pixel(40,40))
+    assert all(abs(a-b)<=2 for a,b in zip(pixel(40,60),(127,128,0,255))),pixel(40,60)
+    assert window.sourceVisible(False);p=sample("styleMiniLayerContent",20,20);assert p.red()>245 and p.green()<5,p.getRgb()
+    assert window.sourceVisible(True);assert window.undo();p=sample("styleMiniLayerContent",10,10);assert p.blue()>245,p.getRgb()
+    assert window.redo();p=sample("styleMiniLayerContent",10,10);assert p.red()>245,p.getRgb()
+    import subprocess,sys
+    with tempfile.TemporaryDirectory() as disk:
+        env=dict(os.environ,XDG_DATA_HOME=disk);script=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
+        def call(req):return json.loads(subprocess.run([sys.executable,"-B",str(script)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True).stdout)
+        snap=json.loads(window.snapshot());ref=call({"operation":"save","source":None,"document":snap})["entry"]["ref"]
+        cold=call({"operation":"open","ref":ref})["entry"]
+        assert cold["document"]==snap and window.reopen(json.dumps(cold));QTest.qWait(250)
+        assert layer()["clipBaseId"]=="layer-2"
+        p=sample("styleMiniLayerContent",10,10);assert p.red()>245 and p.green()<5,p.getRgb()
+    print("SOUL_CLIPPED_ADJUSTMENT_NATIVE_PASS exact base, parent unaffected, partial alpha, visibility, Undo/Redo, export and cold")

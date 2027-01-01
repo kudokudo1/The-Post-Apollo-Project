@@ -19,8 +19,9 @@ with tempfile.TemporaryDirectory() as t:
     qml=base/"components/native.qml"
     qml.write_text("""import QtQuick
 Rectangle {
-  width:250;height:250;color:"#111019"
+  width:440;height:250;color:"#111019"
   SaveCardHardware { objectName:"card";x:10;y:10;width:180;height:228;assignedLabel:"STORAGE" }
+  SaveCardHardware { objectName:"rear";x:250;y:10;width:180;height:228;rearFace:true }
   SaveCardHardware { objectName:"small";x:190;y:10;width:60;height:76;assignedLabel:"SD" }
 }""")
     view=QQuickView();view.setSource(QUrl.fromLocalFile(str(qml)))
@@ -34,12 +35,23 @@ Rectangle {
     assert card.findChild(QObject,"saveCardOriginalArtwork").property("source").toString().endswith("save-card.svg")
     assert card.findChild(QObject,"saveCardAssignedLabel").property("text")=="STORAGE"
     assert root.findChild(QObject,"small").property("width")==60
-    # Contact ends are confined to the molded lower edge, not the face.
-    pin_pixels=0
-    for y in range(219,238):
-        for x in range(28,168):
-            r,g,b,_=image.pixelColor(x,y).getRgb()
-            pin_pixels+=r>g>b and r>55 and 9<r-g<55 and 8<g-b<65
-    assert pin_pixels>=15, pin_pixels
+    # Sample blank plastic, not white printed strokes or banner. Upper
+    # right light must exceed opposing lower-left on the same front.
+    def light(x,y):
+        return sum(sum(image.pixelColor(xx,yy).getRgb()[:3])
+                   for xx in range(x-2,x+3) for yy in range(y-2,y+3))/75
+    assert light(150,55)>light(44,125)+12,(light(150,55),light(44,125))
+    # Contacts are gold on the actual rear chamfer edge only. No gold
+    # through the opaque front, on its opposite lower edge, or on rear bottom.
+    def gold(x0,y0,x1,y1):
+        count=0
+        for y in range(y0,y1):
+            for x in range(x0,x1):
+                r,g,b,_=image.pixelColor(x,y).getRgb()
+                count+=r>g>b and r>74 and 8<r-g<62 and 12<g-b<65
+        return count
+    assert gold(28,219,168,238)==0
+    assert gold(270,18,416,78)>300
+    assert gold(270,200,416,238)==0
     assert image.pixelColor(10,10).name()=="#111019"
-    print("PASS actual physical Save card: original face and label, 60x76 scale, recessed lower contacts, transparent corner")
+    print("PASS actual physical Save card: original face and label, 60x76 scale, rear-only chamfer contacts and upper-right light, transparent corner")

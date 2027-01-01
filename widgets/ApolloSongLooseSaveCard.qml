@@ -13,12 +13,22 @@ PanelWindow {
     property var inventory: null
     property var visualSocket: null
     property bool visuallySeated: false
+    readonly property int exposureOffset: visuallySeated ? fullCardHeight-exposedCardHeight : 0
+    readonly property real feedAngle: -180
+    function atFeedAngle(angle) { return Math.abs(Orientation.shortArc(feedAngle,angle))<.1 }
+    function feedPoint(origin,angle) {
+        return Orientation.worldPoint(origin,{x:grip.width/2,y:0},angle);
+    }
+    function exposureBands() {
+        return cardBands.map(b=>[b[0],Math.max(0,b[1]-exposureOffset),
+            b[2],b[3]-exposureOffset]).filter(b=>b[3]>b[1]);
+    }
     readonly property real cardAngle: grip.rotation
     // Card's original hit-band geometry, now rotated with the exact art.
     readonly property var cardBands: [[3,2,47,4],[2,4,49,6],[2,6,51,8],
         [2,8,53,10],[2,10,56,17],[2,17,57,20],[5,20,57,34],
         [2,34,57,71],[4,71,57,74]]
-    readonly property var inputRows: Orientation.inputRows(cardBands,
+    readonly property var inputRows: Orientation.inputRows(exposureBands(),
         Qt.point(grip.x,grip.y),grip.rotation,grip.height)
     // Retain the exact grant endpoint that admitted this card even if a
     // later layout or workspace replacement rebuilds the visual socket.
@@ -51,29 +61,28 @@ PanelWindow {
     signal returned()
     onVisualSocketChanged: {
         if (storageHost && storageHost.storageOwner!==visualSocket?.storageOwner) {
-            visuallySeated=false;
-            keepOnOutput(grip.x,grip.y);
-            rememberPose();
+            ejectVisualSeat();
         }
         Qt.callLater(synchronizeVisualSeat);
     }
     onVisualSocketReadyChanged: {
         if (!visualSocketReady && visuallySeated) {
-            visuallySeated=false;
-            keepOnOutput(grip.x,grip.y);
-            rememberPose();
+            ejectVisualSeat();
         }
         Qt.callLater(synchronizeVisualSeat);
     }
 
     function rememberPose() {
-        inventory?.park(unit,Qt.point(grip.x,grip.y),grip.rotation);
+        const p=Orientation.worldPoint({x:grip.x,y:grip.y},{x:0,y:-exposureOffset},grip.rotation);
+        inventory?.park(unit,Qt.point(p.x,p.y),grip.rotation);
     }
     function keepOnOutput(x,y,approaching=false) {
-        // Permit the old top-edge exception only for an upright approach.
-        const aligned=approaching && visualSocketReady && Math.abs(grip.rotation)<.1
-            && Math.abs(x+grip.width/2-visualSocket.point.x)<=8;
-        const minY=aligned ? Math.min(0,visualSocket.point.y-fullCardHeight-8) : null;
+        // The contact/chamfer edge is local top. Face-downward rotation
+        // may approach a shallow upper slot with only its trailing end visible.
+        const tip=feedPoint({x,y},grip.rotation);
+        const aligned=approaching && visualSocketReady && atFeedAngle(grip.rotation)
+            && Math.abs(tip.x-visualSocket.point.x)<=8;
+        const minY=aligned ? visualSocket.point.y-8 : null;
         const p=Orientation.clampOrigin(Qt.point(x,y),grip.width,fullCardHeight,
             grip.rotation,width,height,minY);
         grip.x=p.x; grip.y=p.y;
@@ -81,15 +90,16 @@ PanelWindow {
     function moveHeld(delta) {
         const pointer=Qt.point(grip.pullOrigin.x+delta.x,grip.pullOrigin.y+delta.y);
         grip.motion=Orientation.followMotion(grip.motion,delta);
-        // Card's feed edge leads the motion (unlike a cord tip at its top).
-        let angle=Orientation.shortArc(0,grip.motion.angle-180);
-        const upright=Orientation.originAt(pointer,grip.localContact,0);
-        const tip=Orientation.worldPoint(upright,{x:grip.width/2,y:fullCardHeight},0);
+        // Local top is the real contact/leading edge. Motion angle is
+        // already measured from up; a downward approach rotates 180°.
+        let angle=Orientation.shortArc(0,grip.motion.angle);
+        const seatedOrigin=Orientation.originAt(pointer,grip.localContact,feedAngle);
+        const tip=feedPoint(seatedOrigin,feedAngle);
         if (visualSocketReady && looseLayerState.allowsWorkDrop) {
             const distance=Math.hypot(tip.x-visualSocket.point.x,tip.y-visualSocket.point.y);
             // Correct orientation is guided before release, never inferred
             // from the mouse alone at commit. Exact feed geometry still wins.
-            angle=Orientation.guidedAngle(angle,0,distance,40,12);
+            angle=Orientation.guidedAngle(angle,feedAngle,distance,40,12);
         }
         grip.rotation=Orientation.shortArc(0,angle);
         const p=Orientation.originAt(pointer,grip.localContact,grip.rotation);
@@ -98,19 +108,19 @@ PanelWindow {
     function synchronizeVisualSeat() {
         if (!visuallySeated) return;
         if (!visualSocketReady) {
-            visuallySeated=false;
-            keepOnOutput(grip.x,grip.y);
+            ejectVisualSeat();
             return;
         }
-        grip.rotation=0;
-        grip.x=visualSocket.point.x-grip.width/2;
-        grip.y=visualSocket.point.y-exposedCardHeight;
+        grip.rotation=feedAngle;
+        grip.x=visualSocket.point.x+grip.width/2;
+        grip.y=visualSocket.point.y;
         rememberPose();
     }
     function tryVisualSeat() {
-        if (!visualSocketReady || visuallySeated || Math.abs(grip.rotation)>.1
-                || Math.abs(grip.x+grip.width/2-visualSocket.point.x)>4
-                || Math.abs(grip.y+fullCardHeight-visualSocket.point.y)>8) return false;
+        const tip=feedPoint({x:grip.x,y:grip.y},grip.rotation);
+        if (!visualSocketReady || visuallySeated || !atFeedAngle(grip.rotation)
+                || Math.abs(tip.x-visualSocket.point.x)>4
+                || Math.abs(tip.y-visualSocket.point.y)>8) return false;
         visuallySeated=true;
         const host=visualSocket;
         if (host?.admitStorage) {
@@ -125,11 +135,13 @@ PanelWindow {
     function ejectVisualSeat() {
         if (!visuallySeated) return false;
         const mouth=visualSocket?.point;
+        const oldX=grip.x,oldY=grip.y;
         visuallySeated=false;
+        grip.rotation=0;
         if (mouth && mouth.y >= fullCardHeight+4)
             keepOnOutput(mouth.x-grip.width/2,mouth.y-fullCardHeight-5);
         else
-            keepOnOutput(grip.x+grip.width+8,grip.y+12);
+            keepOnOutput(oldX-grip.width+8,oldY+12);
         rememberPose();
         return true;
     }
@@ -187,12 +199,12 @@ PanelWindow {
         Accessible.name: window.visuallySeated
             ? (window.storageMounted ? (window.assignedLabel || "Storage") + (storageHost?.allowedOperations?.includes("write") ? " card. Left click to view mounted storage; pull up or right click to eject." : " card. Left click to view read-only storage; pull up or right click to eject.")
                 : "Seated SAVE card. Pull up or right click to release.")
-            : "Loose SAVE card. Drag to seat, right click to return."
+            : "Loose SAVE card. Drag contact edge first to seat, right click to return."
         onPullArmed: {
             before=Qt.point(x,y);
             const contact=Orientation.rotate(pullOrigin.x-x,pullOrigin.y-y,-rotation);
-            localContact=Qt.point(contact.x,contact.y);
-            motion=Orientation.startingMotion(rotation+180);
+            localContact=Qt.point(contact.x,contact.y+window.exposureOffset);
+            motion=Orientation.startingMotion(rotation);
             captureActive=true;
         }
         onPullMoved: delta => {
@@ -215,6 +227,7 @@ PanelWindow {
             if (!window.ejectVisualSeat()) window.returned();
         }
         SaveCardHardware {
+            y: -window.exposureOffset
             width: grip.width
             height: window.fullCardHeight
             assignedLabel: window.assignedLabel

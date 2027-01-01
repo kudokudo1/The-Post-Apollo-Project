@@ -23,7 +23,7 @@ for term in (
     'SHOWING FIRST 40 DIFFERENCES',
     'onLeftClicked: timew.machineStepLayoutDifference(-1)',
     'onLeftClicked: timew.machineStepLayoutDifference(1)',
-    "OPEN SAVED METADATA",
+    "SAVED METADATA",
     "SAVE CHECKPOINT",
     "NO SCREENSHOTS OR AUTOMATIC RESTORATION"
 ):

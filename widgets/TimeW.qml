@@ -6903,7 +6903,9 @@ PanelWindow {
                             flickable: machineCaptureScroll
                             accountForContentOrigin: true
                             geometryMode: "viewport"
-                            x: machineCaptureViewport.width - width - 3
+                            // The outer page padding is part of the usable gutter.
+                            gutterContent: machineCaptureScroll
+                            gutterHost: page
                             y: 0
                             height: machineCaptureViewport.height
                             handleStyle: "star"
@@ -7579,7 +7581,8 @@ PanelWindow {
                             OpenButton {
                                 width: (parent.width - parent.spacing) / 2
                                 height: parent.height
-                                label: "OPEN SAVED METADATA"
+                                label: "SAVED METADATA"
+                                actionCaption: "Open Saved Metadata"
                                 labelPixelSize: 9
                                 available: !!timew.machineSavedItem && !timew.machineStoreBusy
                                            && !timew.machineResolverBusy
@@ -8136,7 +8139,9 @@ PanelWindow {
                             flickable: machineStoredScroll
                             accountForContentOrigin: true
                             geometryMode: "viewport"
-                            x: machineStoredViewport.width - width - 3
+                            // The outer page padding is part of the usable gutter.
+                            gutterContent: machineStoredScroll
+                            gutterHost: page
                             y: 0
                             height: machineStoredViewport.height
                             handleStyle: "star"

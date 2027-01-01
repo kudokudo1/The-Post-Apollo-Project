@@ -14,7 +14,7 @@ import stat
 from contextlib import ExitStack
 
 LIMIT=2*1024*1024
-MATERIAL_KEYS={"ca","cert","key","pkcs12","ta","secret","tls-crypt","tls-crypt-v2",
+MATERIAL_KEYS={"ca","cert","key","pkcs12","ta","secret","static-key","tls-crypt","tls-crypt-v2",
                "crl-verify-file","extra-certs"}
 EXTRACTED=Path("/home/import/networkmanagement/certificates/nm-openvpn")
 UUID=re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z")
@@ -90,7 +90,11 @@ def check_material(key,blob):
     if key not in MATERIAL_KEYS or not 0<len(blob)<=LIMIT:
         raise MaterialError("INVALID_MATERIAL")
     head=blob[:512]
-    if key in {"ta","secret","tls-crypt","tls-crypt-v2"}:
+    if key=="static-key":
+        # Current NetworkManager-openvpn uses static-key, not the legacy
+        # secret spelling. Require its actual container, not a TLS crypt key.
+        valid=b"BEGIN OpenVPN Static key V1" in head
+    elif key in {"ta","secret","tls-crypt","tls-crypt-v2"}:
         valid=(b"BEGIN OpenVPN Static key V1" in head or b"BEGIN OpenVPN tls-crypt-v2" in head)
     elif key in {"ca","cert","extra-certs"}:
         valid=b"BEGIN CERTIFICATE" in head or blob[:1]==b"0"

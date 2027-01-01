@@ -24,7 +24,7 @@ SAFE_NAME = re.compile(r"[A-Za-z0-9_. -]{1,120}\Z")
 FILE_KEYS = re.compile(r"(?:^|[-_ ])(?:ca|cert|certificate|key|file|path|script|config|identity|pkcs12|crl)(?:$|[-_ ])", re.I)
 # These are known scalar options, not paths. Deliberately don't accept
 # ambiguously named file/material references from provider output.
-SCALARS = {"connection-type", "key-direction", "keysize", "key-size", "key-length",
+SCALARS = {"connection-type", "key-direction", "static-key-direction", "keysize", "key-size", "key-length",
            "cert-pass-flags", "password-flags", "secret-flags", "tls-auth-direction",
            "remote-cert-tls", "verify-x509-name", "remote-cert-eku", "remote-cert-ku",
            "ta-dir", "psk-flags", "group-password-flags", "user-password-flags"}
@@ -88,6 +88,8 @@ def validate_import(connection, kind, allow_material=False):
     # temp artifact dependencies. Native plugin owns conversion, policy
     # refuses rather than producing profiles with broken material references.
     for key, value in settings.get("vpn", {}).get("data", {}).items():
+        if kind=="openvpn" and key=="static-key-direction" and value not in ("","0","1"):
+            raise Refused("IMPORT_REFUSED")
         if allow_material and kind=="openvpn" and key in material.MATERIAL_KEYS:
             continue
         if value and ((FILE_KEYS.search(key) and key.lower() not in SCALARS)

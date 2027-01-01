@@ -276,7 +276,7 @@ APPCONTROL = (ROOT / "widgets/AppControlW.qml").read_text(encoding="utf-8")
 
 for control_id in ("appFreezeAction", "tabFreezeAction", "windowFreezeAction"):
     marker = f"id: {control_id}"
-    marker_pos = APPCONTROL.index(marker)
+    marker_pos = re.search(r"(?m)^\s*" + re.escape(marker) + r"\s*$", APPCONTROL).start()
     block_start = APPCONTROL.rfind("ActionButton {", 0, marker_pos)
     assert block_start >= 0, f"{control_id} must be hosted by ActionButton"
 
@@ -308,7 +308,7 @@ print("AppControl freeze ActionButton migration: PASS")
 # red semantics and their mode-specific activation paths.
 for control_id in ("appKillAction", "tabCloseActionBelowFreeze", "windowKillAction"):
     marker = f"id: {control_id}"
-    marker_pos = APPCONTROL.index(marker)
+    marker_pos = re.search(r"(?m)^\s*" + re.escape(marker) + r"\s*$", APPCONTROL).start()
     block_start = APPCONTROL.rfind("ActionButton {", 0, marker_pos)
     assert block_start >= 0, f"{control_id} must be hosted by ActionButton"
 
@@ -338,14 +338,15 @@ for control_id, root_mouse, star_id in (
     ("desktopActionButton", "desktopActionMouse", "desktopActionFavoriteStar"),
 ):
     marker = f"id: {control_id}"
-    marker_pos = APPCONTROL.index(marker)
+    marker_pos = re.search(r"(?m)^\s*" + re.escape(marker) + r"\s*$", APPCONTROL).start()
     block_start = APPCONTROL.rfind("ActionButton {", 0, marker_pos)
     assert block_start >= 0, f"{control_id} must be hosted by ActionButton"
 
-    window = APPCONTROL[block_start:marker_pos + 7000]
+    window = component_block("component StarAction: " + APPCONTROL[block_start:], "StarAction")
     assert f"id: {root_mouse}" not in window, f"{control_id} reintroduced its root pointer engine"
     require(window, f"id: {star_id}", f"{control_id} favorite star survives migration")
     require(window, f"parent: {control_id}.interactionItem", f"{control_id} favorite star uses interaction overlay")
+    require(window, "appControlWindow.toggleDetailActionFavorite(", f"{control_id} independent favorite owner")
     require(window, "suppressHover: appControlWindow.keyboardActive", f"{control_id} keyboard/mouse separation")
 
 launch_marker = APPCONTROL.index("id: launchAction")
@@ -373,14 +374,15 @@ RUN_ACTIONS = {
 
 for control_id, (root_mouse, star_id, idle_border, idle_glow, action_index) in RUN_ACTIONS.items():
     marker = f"id: {control_id}"
-    marker_pos = APPCONTROL.index(marker)
+    marker_pos = re.search(r"(?m)^\s*" + re.escape(marker) + r"\s*$", APPCONTROL).start()
     block_start = APPCONTROL.rfind("ActionButton {", 0, marker_pos)
     assert block_start >= 0, f"{control_id} must be hosted by ActionButton"
 
-    window = APPCONTROL[block_start:marker_pos + 7600]
+    window = component_block("component RunStarAction: " + APPCONTROL[block_start:], "RunStarAction")
     assert f"id: {root_mouse}" not in window, f"{control_id} reintroduced its root pointer engine"
     require(window, f"id: {star_id}", f"{control_id} favorite star survives migration")
     require(window, f"parent: {control_id}.interactionItem", f"{control_id} favorite star uses interaction overlay")
+    require(window, "appControlWindow.toggleDetailActionFavorite(", f"{control_id} independent favorite owner")
     require(window, f"selectedDetailActionIndex === {action_index}", f"{control_id} action index")
     require(window, f"idleBorderColor: {idle_border}", f"{control_id} idle border identity")
     require(window, f"idleSoftGlowColor: {idle_glow}", f"{control_id} idle halo identity")
@@ -406,10 +408,10 @@ ALT_LAUNCH_ACTIONS = {
 
 for control_id, (root_mouse, star_id) in ALT_LAUNCH_ACTIONS.items():
     marker = f"id: {control_id}"
-    marker_pos = APPCONTROL.index(marker)
+    marker_pos = re.search(r"(?m)^\s*" + re.escape(marker) + r"\s*$", APPCONTROL).start()
     block_start = APPCONTROL.rfind("ActionButton {", 0, marker_pos)
     assert block_start >= 0, f"{control_id} must be hosted by ActionButton"
-    window = APPCONTROL[block_start:marker_pos + 9000]
+    window = component_block("component AltAction: " + APPCONTROL[block_start:], "AltAction")
     assert f"id: {root_mouse}" not in window, f"{control_id} reintroduced its root pointer engine"
     require(window, "acceptedButtons: Qt.LeftButton", f"{control_id} left-click-only donor contract")
     if star_id is not None:
@@ -456,7 +458,7 @@ APPCONTROL_LEFT_ONLY_ACTIONS = (
     "appTabControlButton",
 )
 for control_id in APPCONTROL_LEFT_ONLY_ACTIONS:
-    marker_pos = APPCONTROL.index(f"id: {control_id}")
+    marker_pos = re.search(r"(?m)^\s*id: " + re.escape(control_id) + r"\s*$", APPCONTROL).start()
     block_start = APPCONTROL.rfind("ActionButton {", 0, marker_pos)
     root_prefix = APPCONTROL[block_start:marker_pos + 1800]
     assert re.search(
@@ -478,7 +480,7 @@ MUTE_KILL_ACTIONS = {
 
 for control_id, root_mouse in MUTE_KILL_ACTIONS.items():
     marker = f"id: {control_id}"
-    marker_pos = APPCONTROL.index(marker)
+    marker_pos = re.search(r"(?m)^\s*" + re.escape(marker) + r"\s*$", APPCONTROL).start()
     block_start = APPCONTROL.rfind("ActionButton {", 0, marker_pos)
     assert block_start >= 0, f"{control_id} must be hosted by ActionButton"
     window = APPCONTROL[block_start:marker_pos + 7800]

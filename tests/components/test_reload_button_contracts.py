@@ -17,8 +17,11 @@ def require(token):
 
 assert re.search(r"(?m)^ActionButton\s*\{", RELOAD)
 assert "ReloadButton 1.0 ReloadButton.qml" in QMLDIR
-for name in ("contentGlow", "softGlow", "wideGlow"):
-    assert f"{name}Enabled: true" in CLOSE, "CloseButton comparison baseline absent"
+# Close uses a newer single sampled hash and Prism rim. Reload is a
+# distinct legacy three-plane semantic action; assert its own recipe.
+assert "contentGlowEnabled: true" in CLOSE
+assert "softGlowEnabled: false" in CLOSE and "wideGlowEnabled: false" in CLOSE
+assert "PrismBorderGlow {" in CLOSE
 
 # Preserve TimeW geometry and the actual existing Unicode glyph, not a
 # replacement emoji or a function that immediately resynchronizes the host.
@@ -71,15 +74,17 @@ for prop in (
 ):
     require(prop)
 
-# Exactly the same three-plane intensity recipe as the existing X, even
-# when pressed, while every glow's COLOR follows this button's semantic hue.
-for prefix in ("contentGlow", "softGlow", "wideGlow"):
-    for suffix in ("Idle", "Hover", "Pressed", "Selected", "KeyboardSelected"):
-        key = prefix + suffix + "Opacity"
-        expression = rf"(?m)^\s*{key}:\s*([^\s]+)\s*$"
-        new_value = re.search(expression, RELOAD)
-        x_value = re.search(expression, CLOSE)
-        assert new_value and x_value and new_value.group(1) == x_value.group(1), key
+# Pin the real Reload-specific three-plane intensity independently from
+# the newer Close visual. Both retain their own exact semantic hue.
+for prefix, values in (
+    ("contentGlow", (.34,.72,1.,.72,.72)),
+    ("softGlow", (.48,.70,1.,.70,.70)),
+    ("wideGlow", (.22,.32,1.,.32,.32)),
+):
+    for suffix, expected in zip(("Idle","Hover","Pressed","Selected","KeyboardSelected"), values):
+        key=prefix+suffix+"Opacity"
+        match=re.search(rf"(?m)^\s*{key}:\s*([0-9.]+)\s*$",RELOAD)
+        assert match and float(match.group(1))==expected, key
 
 for token in (
     "property Item contentGlowSource:", "showLabel ? labelText : contentHost",

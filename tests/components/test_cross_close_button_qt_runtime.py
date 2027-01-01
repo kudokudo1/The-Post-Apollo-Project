@@ -70,15 +70,22 @@ with tempfile.TemporaryDirectory(prefix="cross-close-button-qt-") as temp:
             assert obj is not None, f"Colors.{key}: " + str(probe.errors())
             palette[key] = QColor(obj.property("c")).name()
 
-        def state(stage, fill, fg, border, glyph_glow, soft, wide, glow_color):
+        def state(stage, fill, fg, border, glyph_glow, rim_strength, glow_color):
             app.processEvents()
             assert color("fillColor") == palette[fill], f"{stage} fill {color('fillColor')}"
             assert color("foregroundColor") == palette[fg], f"{stage} fg {color('foregroundColor')}"
             assert color("activeBorderColor") == palette[border], f"{stage} border"
             assert color("contentGlowColor") == palette[glow_color], f"{stage} glow color"
             near(button.property("effectiveContentGlowOpacity"), glyph_glow, f"{stage} glyph")
-            near(button.property("effectiveSoftGlowOpacity"), soft, f"{stage} soft")
-            near(button.property("effectiveWideGlowOpacity"), wide, f"{stage} wide")
+            assert not button.property("perimeterGlowEnabled")
+            assert not button.property("softGlowEnabled") and not button.property("wideGlowEnabled")
+            assert not button.findChild(QObject,"actionButtonBroadSoftGlow").property("visible")
+            assert not button.findChild(QObject,"actionButtonBroadWideGlow").property("visible")
+            rim=button.findChild(QObject,"closePrismRim")
+            assert rim and rim.property("solidMode") and QColor(rim.property("solidColor")).name()==palette["red"]
+            near(rim.property("strength"),rim_strength,f"{stage} actual rim")
+            near(button.property("contentGlowRadius"),10,"canonical hash radius")
+            near(button.property("contentGlowSamples"),9,"canonical hash samples")
 
         def check_alignment(stage):
             app.processEvents()
@@ -121,13 +128,13 @@ with tempfile.TemporaryDirectory(prefix="cross-close-button-qt-") as temp:
         app.processEvents()
         check_alignment("initial")
 
-        # Stock red recipe, idle: white glyph on black, red border and halos.
-        state("idle", "black", "white", "red", .35, .48, .22, "red")
+        # Actual red recipe, idle: white glyph on black, red hash and Prism rim.
+        state("idle", "black", "white", "red", .84, 1.0, "red")
         grab("idle")
 
         # Keyboard cursor inherits the red hover glyph on yellow.
         button.setProperty("keyboardSelected", True)
-        state("keyboard", "yellow", "red", "red", .65, .70, .32, "red")
+        state("keyboard", "yellow", "red", "red", .84, 1.0, "red")
         check_alignment("keyboard focus")
         button.setProperty("keyboardSelected", False)
 
@@ -139,13 +146,13 @@ with tempfile.TemporaryDirectory(prefix="cross-close-button-qt-") as temp:
 
         QTest.mouseMove(window, QPoint(5, 5))
         app.processEvents()
-        state("resting", "black", "white", "red", .35, .48, .22, "red")
+        state("resting", "black", "white", "red", .84, 1.0, "red")
 
         # The one override: red glyph on the yellow hover fill.
         QTest.mouseMove(window, QPoint(50, 50))
         QTest.qWait(30)
         assert button.property("hovered") is True, "hover was not delivered"
-        state("hover", "yellow", "red", "red", .65, .70, .32, "red")
+        state("hover", "yellow", "red", "red", .84, 1.5, "red")
         check_alignment("hover")
         grab("hover")
 
@@ -153,10 +160,8 @@ with tempfile.TemporaryDirectory(prefix="cross-close-button-qt-") as temp:
         app.processEvents()
         assert button.property("pressed") is True, "mouse press was not delivered"
         # Non-destructive dismiss: magenta fill, black glyph and border,
-        # red glows on all three planes, stock opacities.
-        state("pressed", "magenta", "black", "black", .85, .60, .10, "red")
-        assert color("softGlowColor") == palette["red"], "pressed soft glow"
-        assert color("wideGlowColor") == palette["red"], "pressed wide glow"
+        # red glyph hash and boosted canonical rim, no broad shadows.
+        state("pressed", "magenta", "black", "black", .85, 1.5, "red")
         assert button.property("destructive") is False
         check_alignment("pressed")
         grab("pressed")

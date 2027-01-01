@@ -149,13 +149,15 @@ for token in (
     "hoverForegroundColor: Colors.red",
     "hoverBorderColor: Colors.red",
     "trackLabelGlowLocally: true",
-    "softGlowEnabled: true",
-    "wideGlowEnabled: true",
-    "softGlowIdleOpacity: 0.48",
-    "wideGlowIdleOpacity: 0.22",
+    "contentGlowEnabled: true",
+    "contentGlowIdleOpacity: VisualLanguage.textHashOpacity",
+    "contentGlowHoverOpacity: VisualLanguage.textHashOpacity",
     "contentGlowPressedOpacity: 1.0",
-    "softGlowPressedOpacity: 1.0",
-    "wideGlowPressedOpacity: 1.0",
+    "softGlowEnabled: false",
+    "wideGlowEnabled: false",
+    "perimeterGlowEnabled: false",
+    "PrismBorderGlow {",
+    'objectName: "closePrismRim"',
 ):
     assert token in shared_close, f"Hub inherited Close missing {token}"
 assert 'label: "X"' not in close_button
@@ -843,7 +845,7 @@ for phrase in (
     "pendingDoneValue = task.done !== true;",
     "todoStore.setTaskDone(task.id, pendingDoneValue)",
     "todoStore.removeTask(task.id, true)",
-    "confirmDeleteId !== task.id",
+    "confirmDeleteId !== String(task.id)",
     "confirmDeleteId = String(task.id)",
     "todoStore.reloadFromDisk()",
     'todoMini.storeState !== "saving"',
@@ -852,7 +854,13 @@ for phrase in (
     "target: todoMini.entryInput",
     "todoMini.textFocusChanged(todoMini.entryInput.activeFocus)",
     "onTextFocusChanged: function(focused)",
-    'confirmationLabel: todoEntry.awaitingDelete ? "YES" : ""',
+    "burnTargetKey:todoMini.taskBurnKey(todoEntry.modelData)",
+    "onBurnArmed:key=>todoMini.requestDelete(todoEntry.modelData)",
+    "onBurnCommitRequested:(key,token)=>",
+    "key!==button.burnTargetKey",
+    "taskBurnKey(current)!==key",
+    "taskBurn.finishBurn(key,token,false",
+    "taskBurn.cancelBurn()",
     'label: todoEntry.awaitingDelete ? "NO" : "⊹\\u200A࣪✎˖"',
 ):
     if phrase == "MAXIMUM_LENGTH_PLACEHOLDER":
@@ -867,7 +875,7 @@ for forbidden in (
 # No direct arbitrary writes or automatic save from lifecycle handlers.
 assert "removeTask(task.id, true)" in todo_mini
 assert "removeTask(task.id, false)" not in todo_mini
-assert "function confirmDelete(task)" in todo_mini
+assert "function confirmDelete(task,button,key,token)" in todo_mini
 assert "function requestDelete(task)" in todo_mini
 assert "onCompleted: todoStore" not in todo_mini
 assert "onVisibleChanged:" in todo_mini

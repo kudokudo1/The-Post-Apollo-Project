@@ -12,6 +12,11 @@ Window {
     Item{objectName:"soulTestHeader";anchors.top:parent.top;width:90;height:20;z:300;activeFocusOnTab:true
         Keys.onPressed:event=>work.routePanelShortcut(event)
     }
+    function setSkySettings(){work.editorOpen=true;return layout.setWorkspaceBackground({mode:"random"});}
+    function skyState(){const sky=walk(work,"soulWorkspaceSky"),r=sky?walk(sky,"soulWorkspaceAstroReader"):null;return JSON.stringify({settings:work.editorOpen,visible:!!sky?.visible,reader:!!r,mode:layout.workspaceBackground.mode});}
+    function closeSkySettings(){work.editorOpen=false;layout.setWorkspaceBackground({mode:"grid"});}
+    function arrowWitness(){const c=walk(work,"soulSnapGestureDropdown"),a=walk(c,"soulComboArrow");return JSON.stringify({w:a.width,h:a.height,ow:a.opticalWidth,oh:a.opticalHeight,scale:a.opticalScale,b:a.glyphBounds});}
+    function scrollHandle(name){const b=walk(work,name),h=b.handleItem,p=h.mapToItem(root.contentItem,h.width/2,h.height/2);return JSON.stringify({x:h.x,y:h.y,sx:p.x,sy:p.y});}
     function prepareRail(){layout.setRailVisible("upper-2",true);layout.setPaneMode(3,2);}
     function placementState(){return JSON.stringify({kind:work.placingKind,preview:work.placementPreview,rail:layout.paneLocation(3)});}
     function resetHotkeys(){layout.shortcutDraft.resetRow("open-hotkeys");}

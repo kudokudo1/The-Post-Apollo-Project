@@ -84,8 +84,26 @@ with tempfile.TemporaryDirectory() as d:
     text=find("eyedropperText");text.forceActiveFocus()
     for key in [Qt.Key_P,Qt.Key_B,Qt.Key_I,Qt.Key_H,Qt.Key_W]:QTest.keyClick(window,key)
     assert text.property("text")=="pbihw" and state()["tool"]=="1:1"
+    # Native independent scroll thumb travel at compact workspace dimensions.
+    window.resize(580,420);QTest.qWait(250)
+    for name,horiz in [("soulWorkspaceVerticalBar",False),("soulWorkspaceHorizontalBar",True)]:
+        bar=find(name)
+        start_track=bar.mapToScene(QPointF(1 if horiz else bar.width()/2,bar.height()/2 if horiz else 1)).toPoint()
+        QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,start_track);QTest.qWait(80)
+        h=json.loads(window.scrollHandle(name));at=QPointF(h["sx"],h["sy"]).toPoint()
+        end=at+type(at)(20 if horiz else 0,0 if horiz else 20)
+        QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,at)
+        QTest.mouseMove(window,at+type(at)(8 if horiz else 0,0 if horiz else 8),30)
+        QTest.mouseMove(window,end,60);QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,end);QTest.qWait(80)
+        h=json.loads(window.scrollHandle(name));print("SCROLL_WITNESS",name,h,view.property("contentX"),view.property("contentY"))
+        assert abs(h["x" if horiz else "y"]-20)<2,(name,h)
+    window.resize(1120,790);QTest.qWait(150)
     # Independent actual pointer drag into the first pane slot of snap rail.
     window.prepareRail();QTest.qWait(100)
+    arr=json.loads(window.arrowWitness())
+    assert 9<=arr["ow"]<=arr["w"]-2+.01 and 7<=arr["oh"]<=arr["h"]-4+.01,arr
+    assert min(abs(arr["ow"]-(arr["w"]-2)),abs(arr["oh"]-(arr["h"]-4)))<.01,arr
+    print("ARROW_WITNESS",arr)
     grip=find("soulPanePlacementGrip_3");rail=find("soulRail_upper-2")
     start=grip.mapToScene(QPointF(grip.width()/2,grip.height()/2)).toPoint()
     end=rail.mapToScene(QPointF(rail.width()*.85,rail.height()/2)).toPoint()
@@ -99,4 +117,9 @@ with tempfile.TemporaryDirectory() as d:
     pane=find("soulNumberedPane_3")
     assert abs(pane.width()-held["preview"]["width"])<1,(pane.width(),held)
     print("SOUL_FIRST_RAIL_PLACEMENT_NATIVE_PASS actual held preview and exact committed width")
+    assert window.setSkySettings();QTest.qWait(150)
+    assert json.loads(window.skyState())=={"settings":True,"visible":True,"reader":False,"mode":"random"},window.skyState()
+    window.closeSkySettings();QTest.qWait(100)
+    assert json.loads(window.skyState())=={"settings":False,"visible":False,"reader":False,"mode":"grid"},window.skyState()
+    print("SOUL_SKY_VISIBLE_OWNER_PASS inset setting procedural canvas and no hidden astronomical reader")
     print("SOUL_SHORTCUT_FOCUS_NATIVE_PASS opening focus, actual tool defaults/cycles, idle fader, header, overlay recovery, text")

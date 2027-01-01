@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "../components"
 import "../components/DaggerGlyph.js" as DaggerGlyph
 import "../components/MediaFormatArtwork.js" as Formats
+import "../components/MediaCassettePhysical.js" as CassettePhysical
 import "../components/MediaFormatReference.js" as FormatReference
 import "CredenzaFileSizes.js" as Sizes
 import "CredenzaMediaBrowsing.js" as MediaBrowse
@@ -23,6 +24,8 @@ Item {
         viewModeSelected(mode);return true
     }
     readonly property int galleryIconSize:readable(compactLayout?136:158)
+    readonly property real galleryCassetteAspect:CassettePhysical.front.width/CassettePhysical.front.height
+    readonly property int galleryCellMinWidth:Math.ceil(galleryIconSize*(rows.some(row=>row.kind==="d"&&row.isDir)?galleryCassetteAspect:1))+12
     property bool filesView: false
     property bool unifiedBrowser:false
     property bool pinnedMediaListing:false
@@ -894,7 +897,14 @@ Item {
                             flickableDirection: Flickable.VerticalFlick
                             boundsBehavior: Flickable.StopAtBounds
                             model: root.rows
-                            cellWidth: root.gridMode ? width / Math.max(1, Math.floor(width / (root.galleryMode ? root.galleryIconSize+12 : root.readable(root.compactLayout ? 86 : 96)))) : width
+                            // Preserve at least two columns whenever two ordinary
+                            // gallery squares fit. Cassette paint then fits the
+                            // actual allocated width without cropping.
+                            readonly property int galleryColumnCount:Math.max(
+                                width>=2*(root.galleryIconSize+12)?2:1,
+                                Math.floor(width/root.galleryCellMinWidth))
+                            cellWidth: root.gridMode ? width / (root.galleryMode ? galleryColumnCount
+                                : Math.max(1,Math.floor(width/root.readable(root.compactLayout ? 86 : 96)))) : width
                             cellHeight: root.galleryMode && root.gridMode ? Math.max(0,Math.min(root.galleryIconSize,cellWidth-10))+12
                                 : root.gridMode ? root.mediaIconSize+root.readable(46)
                                 : Math.max(root.rowIconSize+6,root.toolHeight)
@@ -963,7 +973,10 @@ Item {
                                 }
                                 Loader {
                                     x:mediaFace.x+(mediaFace.width-width)/2; y:mediaFace.y
-                                    width:mediaFace.width*(root.galleryMode?1.16:1); height:mediaFace.height
+                                    // Reserve the real molded shell aspect, not a square tile
+                                    // with an oversized loader spilling into adjacent rows.
+                                    width:root.galleryMode ? Math.max(0,Math.min(parent.width-8,mediaFace.height*root.galleryCassetteAspect)) : mediaFace.width
+                                    height:mediaFace.height
                                     scale:root.galleryMode ? entryButton.galleryScale : 1
                                     opacity:root.galleryMode ? entryButton.galleryOpacity : 1
                                     active:entryButton.mediaFolderCassette
@@ -985,8 +998,8 @@ Item {
                                                 objectName:"shelfGalleryPhysicalCassette"
                                                 frontOn:true
                                                 readonly property real paintScale:Math.max(0,Math.min(
-                                                    parent.width/frontPaintBounds.width,
-                                                    parent.height/frontPaintBounds.height))
+                                                    Math.max(0,parent.width-4)/frontPaintBounds.width,
+                                                    Math.max(0,parent.height-4)/frontPaintBounds.height))
                                                 width:implicitWidth*paintScale
                                                 height:implicitHeight*paintScale
                                                 x:(parent.width-frontPaintBounds.width*paintScale)/2-frontPaintBounds.x*paintScale

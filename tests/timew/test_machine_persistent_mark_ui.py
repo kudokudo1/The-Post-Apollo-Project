@@ -37,12 +37,8 @@ for item in (
     'visible: timew.machinePersistentMarkStatus !== "MARK // READY TO CAPTURE"',
     'machineStoreStatus = "SAVED // GEOMETRY READBACK VERIFIED"',
     'data.verification.status === "readback_verified"',
-    'label: "TIME ONLY"',
-    'LEGACY MARKERS // MEMORY ONLY // NOT RESTORABLE',
-    'onLeftClicked: timew.addMachineMarker()',
-    'model: timew.machineMarkers',
-    'onLeftClicked: timew.machineRequestFullSave()',
-    'onLeftClicked: timew.machineRequestCustomSave()',
+    'timew.machineRequestFullSave();',
+    'timew.machineRequestCustomSave();',
     'objectName: "machineCheckpointNoteSave"',
     'onSaveRequested: timew.machineSaveNotes()',
     'RESTORE DESKTOP',
@@ -71,7 +67,7 @@ assert 'function createMarker' in timeline  # old session-only state preserved
 assert qml.count('Process {') == 17
 assert "id: machineM5PreviewProcess" in qml
 assert "MachineV3LocalPreviewUiRead.py" in qml
-assert qml.count('onTextEdited:') == 20
+assert qml.count('onTextEdited:') == 19
 assert 'onTextEdited: timew.machineBraveTabDraft = text' in qml
 roots = re.findall(r'^    (?:readonly )?property\s+\w+\s+(\w+)\s*[:=]',
                    qml, flags=re.MULTILINE)
@@ -116,3 +112,10 @@ while i < len(qml):
     i += 1
 assert not stack
 print('MACHINE MARK NOW // durable SAVE wiring, legacy isolation and QML guards PASS')
+
+# Capture is now the single canonical V2 Save; old UI is deliberately retired.
+assert 'label: "SAVE V1 METADATA"' not in qml
+assert 'placeholderText: "NAME THIS MOMENT"' not in qml
+assert 'objectName: "machineSaveButton"' in qml
+assert 'objectName: "machineExcludeButton"' in qml
+assert 'objectName: "machinePrimaryCategoryRow"' in qml

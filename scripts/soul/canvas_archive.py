@@ -163,7 +163,8 @@ def document(obj):
         bw=integer(obj["width"],8,MAX_WORLD)
         bh=integer(obj["height"],8,MAX_WORLD)
         meta=obj["metadata"]
-        exact(meta,("dpi","colorExpression","unit","project","paperColor"))
+        exact(meta,("dpi","colorExpression","unit","project","paperColor")+(("paperColorMemory",) if isinstance(meta,dict) and "paperColorMemory" in meta else ()))
+        if "paperColorMemory" in meta: need(isinstance(meta["paperColorMemory"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",meta["paperColorMemory"]),"INVALID_PAPER_SWATCH")
         integer(meta["dpi"],1,2400)
         need(meta["colorExpression"] in ("RGB","CMYK","Grayscale") and meta["unit"] in ("px","in","cm"))
         integer(meta["project"],1,6)

@@ -56,7 +56,7 @@ assert 'id: machineSaveBridgeProcess' in qml
 assert qml.count('Process {') == 17, "V2 and M5 explicitly clicked read-only processes"
 assert "id: machineM5PreviewProcess" in qml
 assert "MachineV3LocalPreviewUiRead.py" in qml
-assert qml.count('onTextEdited:') == 20  # Includes durable MARK name field
+assert qml.count('onTextEdited:') == 19  # Includes durable MARK name field
 assert 'onTextEdited: timew.machineBraveTabDraft = text' in qml
 assert 'SAVE DESKTOP' in qml and 'VERIFY SAVED GEOMETRY' in qml
 assert 'RESTORE DESKTOP' in qml and 'machineAdvancedOpen' in qml
@@ -108,3 +108,6 @@ properties = re.findall(
 assert properties, "Root properties unavailable"
 assert len(properties) == len(set(properties)), "Duplicate TimeW root property"
 print("MACHINE STORED // notes UI, preserved processes, unique QML props PASS")
+
+assert 'objectName: "machineCheckpointRestore"' in qml
+assert qml.count('label: "RESTORE DESKTOP"') == 1

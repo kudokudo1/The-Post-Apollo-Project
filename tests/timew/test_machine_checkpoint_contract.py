@@ -46,9 +46,9 @@ for term in required:
 # Historical proposal remains intact; the approved v2 SAVE UI supersedes its
 # old primary title while preserving manual marker and no-restore boundaries.
 assert 'MACHINE // SAVE DESKTOP' in timew
-assert 'ADVANCED // LEGACY CAPTURE AND TIMELINE' in timew
-assert 'NO SCREENSHOTS OR AUTOMATIC RESTORATION' in timew
-assert 'MARKERS ARE TIMESTAMPS ONLY // LOST ON RESTART' in timew
+assert 'ADVANCED // LEGACY CAPTURE' in timew
+assert 'label: "SAVE V1 METADATA"' not in timew
+assert 'placeholderText: "NAME THIS MOMENT"' not in timew
 assert "function addMachineMarker()" in timew
 assert "function removeMachineMarker(id)" in timew
 assert "function createMarker(" in marker

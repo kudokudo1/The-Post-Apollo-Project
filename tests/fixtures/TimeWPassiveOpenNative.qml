@@ -11,6 +11,9 @@ ShellRoot {
     property int linger: 0
     property real collapsedHeight: 0
     TestEvent { id: pointer }
+    // Two real, disposable xdg windows map only during the selected-save phase.
+    FloatingWindow { visible: h.stage>=20; title: "Synthetic selection A"; implicitWidth: 180; implicitHeight: 90 }
+    FloatingWindow { visible: h.stage>=20; title: "Synthetic selection B"; implicitWidth: 180; implicitHeight: 90 }
     TimeW {
         id: panel
         menuOpen: false
@@ -76,7 +79,7 @@ ShellRoot {
                 if (!h.check(!h.find(panel.contentItem,i=>i.text==="MARK // READY TO CAPTURE")
                              && !h.find(panel.contentItem,i=>i.text==="READY // SAVE DESKTOP")
                              && !h.find(panel.contentItem,i=>i.text==="BRAVE // TAB COUNT PREVIEW")
-                             && !!h.button("CUSTOMIZE"),"quiet actual capture page; controls remain")) return;
+                             && !!h.button("EXCLUDE"),"quiet actual capture page; controls remain")) return;
                 const soul=h.find(panel.contentItem,i=>i.objectName==="managedHeaderSoul");
                 if (!soul) return;
                 if(!h.check(h.click(soul),"actual Soul header pointer"))return;
@@ -85,36 +88,107 @@ ShellRoot {
             case 61: {
                 const popup=h.find(panel.contentItem,i=>i.objectName==="managedSoulInformation");
                 if(!popup)return;
-                if(!h.check(!!h.find(popup,i=>typeof i.text==="string" && i.text.includes("Customize previews the layout")
+                if(!h.check(!!h.find(popup,i=>typeof i.text==="string" && i.text.includes("Preview reads the current layout")
                          && i.text.includes("Managed Brave tab restoration requires a separate managed session capture")
                          && i.text.includes("Ordinary Save/Mark and manual tab counts do not record tabs")),"actual Soul help content"))return;
-                const soul=h.find(panel.contentItem,i=>i.objectName==="managedHeaderSoul");
-                if(!h.check(h.click(soul),"actual Soul unpin"))return;
-                const custom=h.button("CUSTOMIZE");if(!custom)return;
-                h.reveal(custom); pointer.mouseMove(custom,custom.width/2,custom.height/2,0,Qt.NoButton,Qt.NoModifier);
-                h.stage=62;return;
+                const close=h.find(popup,i=>i.objectName==="soulPopupClose");
+                if(!h.check(h.click(close),"actual Soul Close"))return;
+                const mode=h.mode("machine");
+                pointer.mouseMove(mode,mode.width/2,mode.height/2,0,Qt.NoButton,Qt.NoModifier);
+                panel.toggle(); h.stage=69;return;
             }
+            case 69:
+                if(!h.check(!panel.menuOpen,"help phase closed"))return;
+                panel.toggle(); h.stage=62;return;
             case 62: {
-                const b=h.button("CUSTOMIZE");if(!b)return;
-                if(!h.check(h.click(b),"actual Customize pointer"))return;
+                const b=h.button("EXCLUDE");if(!b)return;
+                h.reveal(b);
+                if(!h.check(h.click(b),"actual Exclude pointer"))return;
                 h.stage=63;return;
             }
             case 63: {
                 if(panel.machineSaveBridgeBusy)return;
                 if(!h.check(panel.machineCustomOpen && !h.find(panel.contentItem,i=>i.text==="CHOOSE ITEMS // ORIGINAL WINDOW POSITIONS RETAINED")
                             && !!h.button("REFRESH CAPTURE"),"Customize controls without generic text"))return;
-                const b=h.button("CUSTOMIZE // CLOSE");if(!b)return;
+                const b=h.button("EXCLUDE // ON");if(!b)return;
                 h.reveal(b);if(!h.check(h.click(b),"close Customize"))return;
                 console.info("TIMEW_CAPTURE_SOUL_HELP_NATIVE_PASS");h.stage=2;return;
             }
-            case 2:
+            case 2: {
                 if (!h.check(panel.menuOpen && panel.selectedMode==="machine","actual Machine mode")) return;
-                if (++h.linger===1) panel.machineSaveAdvancedOpen=true;
+                if (++h.linger===1) {
+                    const advanced=h.button("ADVANCED");
+                    if(!h.check(!h.find(panel.contentItem,i=>i.objectName==="machineAdvancedTimeSummary")
+                                && !!advanced,"quiet default; Advanced control visible"))return;
+                    h.reveal(advanced);
+                    if(!h.check(h.click(advanced),"actual Advanced pointer"))return;
+                    return;
+                }
                 if (h.linger<4) return;
+                if (!h.check(panel.machineSaveAdvancedOpen,"Advanced visible via pointer"))return;
                 if (!h.checkMachineGutter()) return;
-                if(!h.check(!!h.find(panel.contentItem,i=>i.text==="BRAVE // TAB COUNT PREVIEW"),"legacy tab count remains in Advanced"))return;
-                panel.machineSaveAdvancedOpen=false;
-                panel.toggle(); h.stage++; return;
+                if(!h.check(!h.button("SAVE V1 METADATA") && !h.button("TIME ONLY") && !h.find(panel.contentItem,i=>i.placeholderText==="NAME THIS MOMENT") && !!h.find(panel.contentItem,i=>i.text==="BRAVE // TAB COUNT PREVIEW"),"legacy tab count remains in Advanced"))return;
+                const time=h.find(panel.contentItem,i=>i.objectName==="machineAdvancedTimeSummary");
+                const name=h.find(panel.contentItem,i=>i.objectName==="machineSaveNameInput");
+                if(!h.check(!!time && !!name && time.height>0 && time.parent===name.parent
+                            && time.y+time.height<=name.y
+                            && !!h.find(time,i=>i.text==="WINDOW INSTANCE // ELAPSED")
+                            && !!h.find(time,i=>i.text==="STOPWATCH // READY")
+                            && !!h.find(time,i=>i.text==="TIMERS // 0 ACTIVE"),
+                            "actual timer/stopwatch summary entirely above checkpoint input"))return;
+                const close=h.button("ADVANCED // CLOSE");
+                if(!h.check(!!close,"Advanced close control remains available"))return;
+                h.reveal(close);
+                if(!h.check(h.click(close),"actual Advanced close pointer"))return;
+                h.stage=64;return;
+            }
+            case 64:
+                if(!h.check(!panel.machineSaveAdvancedOpen && !h.find(panel.contentItem,i=>i.objectName==="machineAdvancedTimeSummary"),
+                            "closing Advanced restores quiet default"))return;
+                console.info("TIMEW_ADVANCED_TIME_SUMMARY_NATIVE_PASS");
+                const preview=h.find(panel.contentItem,i=>i.objectName==="machinePreviewButton");
+                const save=h.find(panel.contentItem,i=>i.objectName==="machineSaveButton");
+                if(!h.check(!!preview && !!save && preview.parent===save.parent
+                            && preview.x+preview.width<save.x && preview.height===save.height
+                            && save.compactIconOnly && save.actionCaption==="Save Desktop",
+                            "actual Preview immediately left of canonical Save icon"))return;
+                h.reveal(preview);
+                if(!h.check(h.click(preview),"actual ordinary Preview pointer"))return;
+                h.stage=65;return;
+            case 65:
+                if(panel.machineSaveBridgeBusy)return;
+                if(!h.check(!!panel.machineCustomReview && panel.machineCustomReview.read_only
+                            && !!h.find(panel.contentItem,i=>i.objectName==="machinePrimaryPreviewCounts")
+                            && !panel.machineSaveBridgeBusy && !panel.machineSaveAdvancedOpen,
+                            "Preview reads genuine current layout, no Save, result visible outside Advanced"))return;
+                console.info("TIMEW_PRIMARY_PREVIEW_NATIVE_PASS");
+                if(!h.check(panel.machineCustomValidation.status==="ready" && Object.keys(panel.machineCustomExcluded).length===0
+                            && !!h.find(panel.contentItem,i=>i.objectName==="machinePrimaryCategoryRow"),
+                            "default preview includes every item without edits"))return;
+                const ex=h.find(panel.contentItem,i=>i.objectName==="machineExcludeButton");
+                if(!h.check(h.click(ex),"explicit Exclude enable"))return;
+                h.stage=66;return;
+            case 66: {
+                if(!panel.machineCustomOpen)return;
+                const mon=h.button("MONITORS");if(!mon)return;
+                h.reveal(mon);if(!h.check(h.click(mon),"actual Monitors category"))return;
+                const item=h.button("EXCLUDE ITEM");if(!item)return;
+                h.reveal(item);if(!h.check(h.click(item),"actual exclude selected monitor"))return;
+                h.stage=67;return;
+            }
+            case 67: {
+                if(!h.check(Object.keys(panel.machineCustomExcluded).length===1
+                            && panel.machineCustomValidation.status!=="ready"
+                            && !h.find(panel.contentItem,i=>i.objectName==="machineSaveButton").available,
+                            "invalid exclusion cannot save"))return;
+                const ex=h.find(panel.contentItem,i=>i.objectName==="machineExcludeButton");
+                h.reveal(ex);if(!h.check(h.click(ex),"actual Exclude disable"))return;
+                h.stage=68;return;
+            }
+            case 68:
+                if(!h.check(!panel.machineCustomOpen && Object.keys(panel.machineCustomExcluded).length===0,
+                            "disabling exclusions restores entire capture"))return;
+                panel.toggle(); h.stage=3; return;
             case 3:
                 if (!h.check(!panel.menuOpen,"closed")) return;
                 panel.toggle(); h.stage++; return;
@@ -220,6 +294,53 @@ ShellRoot {
             case 17:
                 if (++h.linger<5) return;
                 if (!h.check(!panel.machineAutoRestoreBusy,"no reopen replay")) return;
+                panel.machineStoredViewOpen=false; h.stage=18; return;
+            case 18: {
+                const s=h.find(panel.contentItem,i=>i.objectName==="machineSaveButton");
+                if(!s || !s.available)return;
+                h.reveal(s);
+                if(!h.check(h.click(s),"actual Save icon pointer"))return;
+                h.stage=19;return;
+            }
+            case 19:
+                if(panel.machineSaveBridgeBusy)return;
+                if(!h.check(panel.machineSaveBridgeStatus.startsWith("SAVED + VERIFIED")
+                            && panel.machineSavedCheckpoints.length===2,
+                            "Save icon creates exactly one new verified real checkpoint"))return;
+                console.info("TIMEW_PRIMARY_SAVE_NATIVE_PASS");
+                h.linger=0; h.stage=20;return;
+            case 20: {
+                if(++h.linger<5)return;
+                const ex=h.find(panel.contentItem,i=>i.objectName==="machineExcludeButton");
+                if(!ex || !ex.available)return;
+                h.reveal(ex);if(!h.check(h.click(ex),"actual Exclude for selected Save"))return;
+                h.stage=21;return;
+            }
+            case 21: {
+                if(panel.machineSaveBridgeBusy)return;
+                if(!h.check(!!panel.machineCustomReview && panel.machineCustomReview.windows.length===2,
+                            "two actual independent disposable windows captured"))return;
+                const windows=h.button("WINDOWS");if(!windows)return;
+                h.reveal(windows);if(!h.check(h.click(windows),"actual Windows category"))return;
+                const ex=h.button("EXCLUDE ITEM");if(!ex)return;
+                h.reveal(ex);if(!h.check(h.click(ex),"exclude one exact captured window"))return;
+                h.stage=22;return;
+            }
+            case 22: {
+                const save=h.find(panel.contentItem,i=>i.objectName==="machineSaveButton");
+                if(!h.check(panel.machineCustomValidation.status==="ready"
+                            && panel.machineCustomValidation.included.windows===1 && save.available,
+                            "only one exact window included, primary Save remains available"))return;
+                h.reveal(save);if(!h.check(h.click(save),"actual same Save icon for selected capture"))return;
+                h.stage=23;return;
+            }
+            case 23:
+                if(panel.machineSaveBridgeBusy)return;
+                if(!h.check(panel.machineSaveBridgeStatus.startsWith("SAVED + VERIFIED")
+                            && panel.machineSavedCheckpoints.length===3
+                            && panel.machineSavedCheckpoints[0].counts.windows===1,
+                            "verified saved subset includes exactly one window"))return;
+                console.info("TIMEW_SELECTED_SAVE_NATIVE_PASS");
                 console.info("TIMEW_PASSIVE_OPEN_NATIVE_PASS"); Qt.quit(); return;
             }
         }

@@ -132,7 +132,7 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
             if outcome == "already":
                 counts["in_place"] += 1
                 items.append({"app_id": app_id, "outcome": "in_place",
-                              "reason": "ALREADY IN SAVED WORKSPACE"})
+                              "reason": "ALREADY IN SAVED WORKSPACE AND MONITOR"})
                 continue
             was_opened = False
             if outcome == "manual" and candidate["reason"] == "APP NOT RUNNING":
@@ -143,12 +143,12 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
                     raise RestoreError("INSTALLED APP LAUNCHER NOT AVAILABLE")
                 was_opened = True
                 # One launch per app. Wait only for observation, never relaunch.
-                for pause in (0.4, 0.8, 1.2):
+                for pause in (0.4, 0.8, 1.2, 2.0, 3.0):
                     sleep(pause)
                     resolution = resolve_adapter(document, runner=read_runner)
                     matches = [c for c in resolution["candidates"]
                                if c.get("app_id") == app_id]
-                    if len(matches) == 1 and matches[0]["status"] in ("candidate", "already"):
+                    if len(matches) == 1 and matches[0].get("reason") != "APP NOT RUNNING":
                         candidate = matches[0]
                         break
                 else:
@@ -161,7 +161,7 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
                 counts["opened" if was_opened else "in_place"] += 1
                 items.append({"app_id": app_id,
                               "outcome": "opened" if was_opened else "in_place",
-                              "reason": "VISIBLE ON SAVED WORKSPACE"})
+                              "reason": "VISIBLE ON SAVED WORKSPACE AND MONITOR"})
                 continue
             if outcome != "candidate":
                 raise RestoreError(candidate.get("reason", "WINDOW NOT MATCHED"))
@@ -172,7 +172,7 @@ def restore_checkpoint(checkpoint_id, *, load_adapter=load_checkpoint,
                 counts["opened" if was_opened else "moved"] += 1
                 items.append({"app_id": app_id,
                               "outcome": "opened" if was_opened else "moved",
-                              "reason": "WINDOW PLACEMENT VERIFIED"})
+                              "reason": "WORKSPACE AND MONITOR VERIFIED; SIZE/POSITION NOT RESTORED"})
             else:
                 counts["skipped"] += 1
                 stopped = True

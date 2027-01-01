@@ -9,6 +9,8 @@ on:
       - "widgets/TimeW.qml"
       - "tests/timew/test_machine_one_click_restore.py"
       - "tests/timew/test_machine_one_click_restore_ui.py"
+      - "tests/timew/test_machine_normal_restore_native.py"
+      - "tests/timew/test_machine_window_resolver.py"
       - ".github/workflows/timew-machine-restore.yml"
   workflow_dispatch:
 
@@ -34,3 +36,16 @@ jobs:
           python3 -B -I tests/timew/test_machine_move_apply.py
           python3 -B -I tests/timew/test_machine_window_move_pilot.py
           python3 -B -I tests/timew/test_machine_move_journal.py
+          python3 -B -I tests/timew/test_machine_window_resolver.py
+
+  normal-restore-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install disposable compositor and desktop launcher
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq sway foot fonts-dejavu-core libgtk-3-bin
+      - name: Restore through the actual normal CLI
+        run: python3 -B -I tests/timew/test_machine_normal_restore_native.py

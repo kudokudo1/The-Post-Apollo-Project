@@ -50,7 +50,7 @@ def _request(req, *, approval_required):
     if not isinstance(origin, str) or not 1 <= len(origin) <= 128:
         raise MoveRefused("INVALID SOURCE")
     if not isinstance(target, str) or not NUMERIC_WORKSPACE.fullmatch(target):
-        raise MoveRefused("ONLY EXISTING NUMBERED WORKSPACES SUPPORTED")
+        raise MoveRefused("ONLY NUMBERED WORKSPACES SUPPORTED")
     if origin == target:
         raise MoveRefused("NO MOVE NECESSARY")
 
@@ -90,8 +90,9 @@ def _preflight(saved_document, request, *, runner, approval_required):
             or candidate["target_workspace"] != request["to_workspace"]):
         raise MoveRefused("CANDIDATE CHANGED OR AMBIGUOUS")
 
-    # No action on a missing or changed monitor/workspace; resolve() verifies
-    # target workspace association and existing connected output.
+    # A missing numbered workspace can be created by moving a unique
+    # window on its saved, still-connected output. Existing workspaces on
+    # another output are refused; postflight verifies the actual output.
     command = ("[con_id=" + str(request["con_id"])
                + "] move --no-auto-back-and-forth container to workspace "
                + request["to_workspace"])

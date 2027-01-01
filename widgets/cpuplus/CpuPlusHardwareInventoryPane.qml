@@ -17,6 +17,7 @@ Item {
     }
     Flickable {
         id: scroll
+        objectName: "cpuplusScrollHardwareInventoryPane"
         anchors.fill: parent
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -24,7 +25,7 @@ Item {
         contentHeight: Math.max(height, body.implicitHeight + 12)
         Column {
             id: body
-            width: scroll.width
+            width: Math.max(0, scroll.width - scrollRail.reservedExtent)
             spacing: 8
             GohuText {
                 width: parent.width
@@ -132,5 +133,12 @@ Item {
                 }
             }
         }
+    }
+    NeonScrollBar {
+        id: scrollRail
+        objectName: "cpuplusRailHardwareInventoryPane"
+        flickable: scroll
+        geometryMode: "viewport"
+        visible: scroll.visible && scrollable
     }
 }

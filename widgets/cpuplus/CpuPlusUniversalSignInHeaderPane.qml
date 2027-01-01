@@ -122,6 +122,7 @@ Item {
         }
         Flickable {
             id: journeyViewport
+            objectName: "cpuplusScrollUniversalSignInHeaderPane"
             width: parent.width
             visible: upperSignIn.statusExpanded
             height: visible ? Math.min(journeyBody.implicitHeight + 4, 204) : 0
@@ -132,7 +133,7 @@ Item {
 
             Column {
                 id: journeyBody
-                width: journeyViewport.width
+                width: Math.max(0, journeyViewport.width - journeyViewportRail.reservedExtent)
                 spacing: 9
 
                 GohuText {
@@ -308,6 +309,14 @@ Item {
                     wrapMode: Text.WordWrap
                 }
             }
+        }
+        NeonScrollBar {
+            id: journeyViewportRail
+            objectName: "cpuplusRailUniversalSignInHeaderPane"
+            flickable: journeyViewport
+            geometryMode: "viewport"
+            mountingParent: upperSignIn
+            visible: journeyViewport.visible && scrollable
         }
     }
 }

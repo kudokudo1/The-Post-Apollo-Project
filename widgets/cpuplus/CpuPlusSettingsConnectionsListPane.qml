@@ -10,6 +10,7 @@ Item {
 
     Flickable {
         id: scroll
+        objectName: "cpuplusScrollSettingsConnectionsListPane"
         anchors.fill: parent
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -20,7 +21,7 @@ Item {
             id: column
             x: 3
             y: 7
-            width: Math.max(0, scroll.width - 9)
+            width: Math.max(0, scroll.width - 9 - scrollRail.reservedExtent)
             spacing: 5
 
             QuietText {
@@ -98,5 +99,12 @@ Item {
                 }
             }
         }
+    }
+    NeonScrollBar {
+        id: scrollRail
+        objectName: "cpuplusRailSettingsConnectionsListPane"
+        flickable: scroll
+        geometryMode: "viewport"
+        visible: scroll.visible && scrollable
     }
 }

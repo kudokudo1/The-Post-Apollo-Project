@@ -16,6 +16,7 @@ Item {
 
     Flickable {
         id: scroll
+        objectName: "cpuplusScrollSettingsAiConnectionsPane"
         anchors.fill: parent
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -26,7 +27,7 @@ Item {
             id: body
             x: 5
             y: 7
-            width: Math.max(0, scroll.width - 13)
+            width: Math.max(0, scroll.width - 13 - scrollRail.reservedExtent)
             spacing: 8
 
             GohuText {
@@ -132,5 +133,12 @@ Item {
                 wrapMode: Text.WordWrap
             }
         }
+    }
+    NeonScrollBar {
+        id: scrollRail
+        objectName: "cpuplusRailSettingsAiConnectionsPane"
+        flickable: scroll
+        geometryMode: "viewport"
+        visible: scroll.visible && scrollable
     }
 }

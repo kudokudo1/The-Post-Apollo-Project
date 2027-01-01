@@ -328,6 +328,8 @@ Item {
                 border.width: 1
                 border.color: Colors.cyan
                 Flickable {
+                    id: orgScroll
+                    objectName: "cpuplusScrollIdOrganizationLinksEditor"
                     anchors.fill: parent
                     anchors.margins: 4
                     contentWidth: width
@@ -336,7 +338,7 @@ Item {
                     boundsBehavior: Flickable.StopAtBounds
                     Column {
                         id: orgChoices
-                        width: parent.width
+                        width: Math.max(0, orgScroll.width - orgScrollRail.reservedExtent)
                         spacing: 4
                         Repeater {
                             model: editor.availableOrganizations
@@ -356,6 +358,13 @@ Item {
                             }
                         }
                     }
+                }
+                NeonScrollBar {
+                    id: orgScrollRail
+                    objectName: "cpuplusRailIdOrganizationLinksEditor"
+                    flickable: orgScroll
+                    geometryMode: "viewport"
+                    visible: orgScroll.visible && scrollable
                 }
             }
             QuietText {

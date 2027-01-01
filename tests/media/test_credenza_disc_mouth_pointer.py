@@ -52,6 +52,7 @@ Item {
     property int retirements:0
     property alias receipt:layer.disc
     property var shelfMediaPortOwner:root
+    property var trashMediaPortOwner:null
     readonly property var topPort:({visible:slot.visible,point:slot.mouthCenter,aperture:slot.openingWidth,screen:output})
     readonly property real mouthX:slot.mouthCenter.x
     readonly property real mouthY:slot.mouthCenter.y

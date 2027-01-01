@@ -5347,6 +5347,7 @@ PanelWindow {
     property var opticalEjectStage: null
     readonly property var parkedOpticalReceipt: ejectedTakeDisc.latestOpticalEject ?? ejectedOpticalDisc.disc
     property var shelfMediaPortOwner: null
+    property var trashMediaPortOwner: null
     readonly property var shelfTopPacket: shelfMediaPortOwner?.topMediaPacket ?? null
     function shelfCatalogDiscValid(disc) {
         const file=disc?.shelfSource;
@@ -5367,7 +5368,9 @@ PanelWindow {
         const format=MediaFormats.formatFor(file?.name);
         const d=physicalDiscFullDiameter*(format==="wav" ? 2/3 : 1);
         if (!file || !MediaFormats.audioSeatAllowed(file.name) || file.format!==format || !/^[0-9]+(?::[0-9]+){4}$/.test(file.identity)
-                || !port?.visible || port.screen!==screen || shelfTopPacket || opticalTransport.seat?.shelfSource?.identity===file.identity
+                || !port?.visible || port.screen!==screen || shelfTopPacket
+                || trashMediaPortOwner?.containsCarrierSpec(SourceReturn.fileSpec({shelfFile:file}))
+                || opticalTransport.seat?.shelfSource?.identity===file.identity
                 || opticalTakePort.media?.shelfSource?.identity===file.identity
                 || ejectedTakeDisc.outOfStack.some(disc=>disc.shelfSource?.identity===file.identity)
                 || !Number.isFinite(d)) return false;
@@ -5381,7 +5384,8 @@ PanelWindow {
         if (file?.kind!=="shelf-file" || typeof file.uri!=="string" || !file.uri.startsWith("file:///")
                 || !/^[0-9]+(?::[0-9]+){4}$/.test(file.identity ?? "")
                 || !Number.isSafeInteger(file.bytes) || file.bytes<0 || !port?.visible || port.screen!==screen
-                || shelfTopPacket) return "SELECT AN EXACT FILE / CLEAR THE CREDENZA SLOT";
+                || shelfTopPacket || trashMediaPortOwner?.containsCarrierSpec(SourceReturn.fileSpec({shelfFile:file})))
+                return "SELECT AN EXACT FILE / CLEAR THE CREDENZA OR TRASH SLOT";
         const ext=MediaFormats.extension(file.name);
         const format=MediaFormats.formatFor(file.name);
         const art=MediaFormats.artworkName(format) || (ext==="aea" ? "atrac1-apollo-minidisc" : "");
@@ -5403,7 +5407,9 @@ PanelWindow {
     }
     function setOutCredenzaCassette(proof, port) {
         if (!proof || !/^[0-9]+:[0-9]+$/.test(proof.identity ?? "") || !port?.visible
-                || port.screen!==screen || shelfTopPacket) return "FOLDER OR CREDENZA SLOT NOT AVAILABLE";
+                || port.screen!==screen || shelfTopPacket
+                || trashMediaPortOwner?.containsCarrierSpec(SourceReturn.folderSpec({folder:proof.folder,folderIdentity:proof.identity})))
+                return "FOLDER OR CREDENZA / TRASH SLOT NOT AVAILABLE";
         if (px7LooseTape.token || px7LooseTape.transferring || px7LooseTape.receiving)
             return "PUT AWAY THE LOOSE CASSETTE FIRST";
         // A newly issued Shelf tape should fit both Tape A and the real
@@ -5467,6 +5473,14 @@ PanelWindow {
         if (packet.kind==="cd") return ejectedTakeDisc.issueCredenzaMedia(exact,port,position,packet.diameter);
         return false;
     }
+    function returnTrashCarrier(packet,port,position) {
+        const exact=packet?.media;
+        if (!trashMediaPortOwner?.hasIntakePacket(packet) || !port?.visible || port.screen!==screen || !position || !exact) return false;
+        if (packet.kind==="tape")
+            return px7LooseTape.park(exact,Qt.point(position.x,position.y),Qt.point(position.x,port.point.y-exact.height*.15));
+        if (packet.kind==="cd") return ejectedTakeDisc.issueCredenzaMedia(exact,port,position,packet.diameter);
+        return false;
+    }
     property var shelfCdAdmission: null
     Process {
         id:shelfCdRecheck
@@ -5489,6 +5503,7 @@ PanelWindow {
     function setOutCredenzaDvd(request) {
         if (!request || typeof request.finish !== "function") return false;
         if (shelfDvdInspect.running || !ejectedOpticalDisc.empty || tinyVideo.media?.path === request.path
+                || trashMediaPortOwner?.containsCarrierPath(request.path)
                 || ejectedTakeDisc.outOfStack.some(disc=>disc.video?.path===request.path)) {
             request.finish(false,"AN OPTICAL DISC IS ALREADY OUT OR THIS DVD IS SEATED");
             return false;
@@ -6269,6 +6284,12 @@ PanelWindow {
             ? Qt.rect(credenzaCenter.x-credenzaDiameter/2,credenzaCenter.y-credenzaDiameter/2,
                 credenzaDiameter,credenzaDiameter) : null;
         if (shelfMediaPortOwner?.offerTopVoice(source,canOfferCredenza?disc:null,pose,released)) {
+            trashMediaPortOwner?.offerTopDisc(source,null,null,false);
+            if (px7TopHover?.source===source) cancelPx7TopPreview();
+            if (opticalTransferOrigin===source) resetOpticalDiscPreview();
+            return;
+        }
+        if (trashMediaPortOwner?.offerTopDisc(source,canOfferCredenza?disc:null,pose,released)) {
             if (px7TopHover?.source===source) cancelPx7TopPreview();
             if (opticalTransferOrigin===source) resetOpticalDiscPreview();
             return;
@@ -6334,7 +6355,7 @@ PanelWindow {
         // copy. The one actual loose cassette owner must be available.
         const owners=[physicalTapeA,tapeB.physicalCassette,px7Cassette.physicalTape,shelfTopPacket?.media]
             .concat(px7MagazineTapes);
-        if (owners.some(token=>token?.folder===r.folder) || px7LooseTape.token
+        if (owners.some(token=>token?.folder===r.folder) || trashMediaPortOwner?.containsCarrierPath(r.folder) || px7LooseTape.token
                 || px7LooseTape.desktopResumeHold || px7LooseTape.transferring || px7LooseTape.receiving
                 || px7Cassette.transferGrab || px7MagazineStage || px7MagazineAdmission
                 || bayCassetteAdmission || cassetteEjectPlan) return {blocked:true,notice:"PUT AWAY THE LOOSE OR SEATED CASSETTE FIRST"};
@@ -8945,6 +8966,13 @@ PanelWindow {
         }
         if (px7MagazineStage?.fromLoose && px7MagazineStage.object===object) return;
         if (shelfMediaPortOwner?.offerTopTape(px7LooseTape,object,false)) {
+            trashMediaPortOwner?.offerTopTape(px7LooseTape,null,false);
+            bayCassettePreview=null;
+            px7LooseTape.acceptsSeat=false;
+            px7LooseTape.mountedProjection=false;
+            return;
+        }
+        if (trashMediaPortOwner?.offerTopTape(px7LooseTape,object,false)) {
             bayCassettePreview=null;
             px7LooseTape.acceptsSeat=false;
             px7LooseTape.mountedProjection=false;
@@ -8974,7 +9002,10 @@ PanelWindow {
             return;
         }
         if (px7MagazineStage?.fromLoose && px7MagazineStage.object===object) return;
-        if (shelfMediaPortOwner?.offerTopTape(px7LooseTape,commit?object:null,true)) return;
+        if (shelfMediaPortOwner?.offerTopTape(px7LooseTape,commit?object:null,true)) {
+            trashMediaPortOwner?.offerTopTape(px7LooseTape,null,false);return;
+        }
+        if (trashMediaPortOwner?.offerTopTape(px7LooseTape,commit?object:null,true)) return;
         if (commit && object && beginHiFiCassetteSeat(object)) return;
         if (commit && object && px7MagazineLooseApproach(object)) {
             // Recompute from the final exact position. In particular a

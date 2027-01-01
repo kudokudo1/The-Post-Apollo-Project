@@ -1,0 +1,34 @@
+name: Trash carrier intake native
+on:
+  pull_request:
+    paths:
+      - 'modules/Trash.qml'
+      - 'modules/Mediaplayer.qml'
+      - 'shell.qml'
+      - 'widgets/TrashCarrierIntake.qml'
+      - 'widgets/MediaDeckW.qml'
+      - 'widgets/MediaDeckEjectedTakeDisc.qml'
+      - 'widgets/MediaDeckOpticalSourceCartridge.qml'
+      - 'widgets/CredenzaMediaSlotPolicy.js'
+      - 'widgets/MediaDeckSourceReturnPolicy.js'
+      - 'scripts/media/credenza_*_source.py'
+      - 'tests/media/test_trash_carrier_intake_pointer.py'
+      - 'tests/media/test_credenza_disc_mouth_pointer.py'
+      - '.github/workflows/trash-carrier-intake-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libxkbcommon0
+          python -m pip install PySide6==6.10.1
+          python -B tests/media/test_trash_carrier_intake_pointer.py
+          python -B tests/media/test_credenza_disc_mouth_pointer.py

@@ -421,6 +421,23 @@ QtObject{
     function adjustmentDefaults(){return Adjustment.defaults();}
     function replayAdjustment(record,entry,reverse){const l=record.layers.find(v=>v.id===entry.layerId),expected=reverse?entry.to:entry.from,value=reverse?entry.from:entry.to;if(!Adjustment.isLayer(l)||Folders.locked(record,l)||JSON.stringify(l.adjustment)!==JSON.stringify(expected)||!Adjustment.valid(value))return false;l.adjustment=copy(value);return true;}
     function setAdjustment(boardId,id,expected,value){const b=selectedBoard,l=selectedLayer(b);if(b?.id!==boardId||l?.id!==id||!Adjustment.isLayer(l)||!Adjustment.valid(value)||Folders.locked(b,l)||pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||transformDraft||JSON.stringify(l.adjustment)!==JSON.stringify(expected)){notice="ADJUSTMENT SOURCE CHANGED OR LOCKED";return false;}if(JSON.stringify(expected)===JSON.stringify(value))return true;const entry={kind:"layer-adjustment",layerId:id,from:copy(expected),to:copy(value)};if(!editLayers(record=>replayAdjustment(record,entry,false)))return false;pushArtworkHistory(b.id,entry);return true;}
+    // Session-local recipe clipboard, intentionally separate from the
+    // artwork clipboard. No pixels, names, masks or layer IDs are copied.
+    property var copiedLayerStyle:null
+    function styleTransferTarget(b,l){return !!b&&!!l&&!printMark(b)&&Style.fillSupported(l)&&!isGuideLayer(l)&&!Adjustment.isLayer(l);}
+    function canCopyLayerStyle(b,l){return styleTransferTarget(b,l)&&!!Style.normalize(l.layerStyle);}
+    function canPasteLayerStyle(b,l){return styleTransferTarget(b,l)&&!!Style.normalize(copiedLayerStyle)&&!Folders.locked(b,l)&&!maskEditing&&!pendingPrintStack&&!pendingPrint&&!pendingStroke&&!pendingRaster&&!pendingLasso&&!pendingGradient&&!pendingBlend&&!transformDraft;}
+    function copyLayerStyle(id){
+        const b=selectedBoard,l=layerList(b).find(v=>v.id===id);
+        if(!canCopyLayerStyle(b,l)){notice="SELECT A LAYER WITH A STYLE";return false;}
+        copiedLayerStyle=Style.normalize(l.layerStyle);notice="LAYER STYLE COPIED";return true;
+    }
+    function pasteLayerStyle(id){
+        const b=selectedBoard,l=layerList(b).find(v=>v.id===id);
+        if(!canPasteLayerStyle(b,l)){notice="SELECT AN UNLOCKED STYLE-CAPABLE LAYER";return false;}
+        if(!setLayerStyle(b.id,id,l.layerStyle??null,copy(copiedLayerStyle)))return false;
+        notice="LAYER STYLE PASTED";return true;
+    }
     function layerStyleDefaults(){return Style.defaults();}
     function replayLayerStyle(record,entry,reverse){
         const l=record.layers.find(v=>v.id===entry.layerId),expected=reverse?entry.to:entry.from,value=reverse?entry.from:entry.to;

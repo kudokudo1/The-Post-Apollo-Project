@@ -109,3 +109,51 @@ with tempfile.TemporaryDirectory() as d:
     assert window.lock(True) and not button.property("available")
     assert not window.setStyle({"version":1,"colorOverlay":{"enabled":True,"color":"#ff00ff","opacity":100}})
     print("SOUL_LAYER_STYLE_NATIVE_PASS actual P6 star/dialog, color-atop alpha, raw edit unaffected, preview/export, undo/redo, cancel and lock")
+
+    # Transfer the complete authored effect recipe, not pixels or layer metadata.
+    assert window.lock(False)
+    recipe={"version":3,"colorOverlay":{"enabled":True,"color":"#00ff00","opacity":50},"outline":{"enabled":True,"color":"#ffffff","opacity":90,"size":2},"dropShadow":{"enabled":True,"color":"#000000","opacity":65,"size":4,"offsetX":2,"offsetY":4},"outerGlow":{"enabled":True,"color":"#ff00ff","opacity":70,"size":3}}
+    assert window.setStyle(recipe)
+    assert window.paintTarget();QTest.qWait(200)
+    source=window.property("allLayers").toVariant()[0]
+    target=layer();assert "layerStyle" not in target and source["layerStyle"]==recipe
+    def exportPixels():
+        assert window.exportTile()
+        for _ in range(120):
+            if window.property("exported"):break
+            QTest.qWait(50)
+        return base64.b64decode(window.property("exported").toVariant()["rgba"])
+    def color(data,x,y):return tuple(data[(120*y+x)*4:(120*y+x)*4+4])
+    before=exportPixels();assert color(before,70,75)==(0,0,255,255)
+    # Right-click a NON-selected source; selection remains on target while copying.
+    def context(id,cmd):
+        r=find("soulLayerEntry_"+id);p=r.mapToScene(QPointF(r.width()/2,r.height()/2)).toPoint()
+        QTest.mouseClick(window,Qt.RightButton,Qt.NoModifier,p);QTest.qWait(120);click(cmd+id)
+    context("layer-1","soulCopyLayerStyle_")
+    assert layer()==target
+    click("soulRailTool_layer")
+    def menu(name):
+        i=find("soulLayer_"+name);v=find("soulLayerScroll")
+        y=i.mapToItem(v,QPointF(0,0)).y()+v.property("contentY")
+        v.setProperty("contentY",max(0,min(v.property("contentHeight")-v.height(),y-2)));QTest.qWait(120)
+        click("soulLayer_"+name)
+    menu("style");menu("style-paste");click("soulLayerBack")
+    assert layer()==dict(target,layerStyle=recipe),layer()
+    assert window.property("allLayers").toVariant()[0]==source
+    after=exportPixels();assert all(abs(a-b)<=1 for a,b in zip(color(after,70,75),(0,128,128,255))),color(after,70,75)
+    assert after!=before and color(after,70,63)!=color(before,70,63)
+    view.forceActiveFocus();QTest.keyClick(window,Qt.Key_Z,Qt.ControlModifier);QTest.qWait(120)
+    assert layer()==target and exportPixels()==before
+    QTest.keyClick(window,Qt.Key_Z,Qt.ControlModifier|Qt.ShiftModifier);QTest.qWait(120)
+    assert layer()==dict(target,layerStyle=recipe) and exportPixels()==after
+    # Re-paste identical style is a no-op, locked target is rejected.
+    assert window.lock(True) and window.rejectPasteLocked() and window.lock(False)
+    import subprocess,sys
+    with tempfile.TemporaryDirectory() as disk:
+        env=dict(os.environ,XDG_DATA_HOME=disk);script=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
+        def call(req):return json.loads(subprocess.run([sys.executable,"-B",str(script)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True).stdout)
+        snap=json.loads(window.snapshot());ref=call({"operation":"save","source":None,"document":snap})["entry"]["ref"]
+        cold=call({"operation":"open","ref":ref})["entry"]
+        assert cold["document"]==snap and window.reopen(json.dumps(cold));QTest.qWait(250)
+        assert exportPixels()==after and layer()["layerStyle"]==recipe
+    print("SOUL_LAYER_STYLE_COPY_NATIVE_PASS actual non-selected source context copy and Layer menu paste; exact independent effect recipe, raw target unchanged, rendered pixels, lock, Undo/Redo, archive")

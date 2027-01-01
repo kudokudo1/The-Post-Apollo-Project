@@ -118,6 +118,8 @@ def _legacy_from_geometry(geometry, *, label, captured_at):
     })
 
 
+import MachineDurableWindowIdentity as durable
+
 def _stable_observation(*, read_runner=subprocess.run,
                         key_factory=lambda: str(uuid.uuid4()), namespace=None, identity_probe=None):
     """Return a bounded, double-observed geometry projection, without writes.
@@ -144,19 +146,22 @@ def _stable_observation(*, read_runner=subprocess.run,
     again = project_geometry(*second, window_keys=keys)
     if again != geometry:
         raise CaptureError("DESKTOP CHANGED WHILE SAVING; TRY AGAIN")
-    tokens={}
+    tokens={};durable_tokens={}
     if session is not None:
         if optional_session(identity_probe)!=session:
             raise CaptureError("COMPOSITOR SESSION CHANGED WHILE SAVING")
         try:
             before=tree_tokens(first[2],keys,session)
             after=tree_tokens(second[2],keys,session)
+            d1=durable.tree_tokens(first[2],keys);d2=durable.tree_tokens(second[2],keys)
+            if d1!=d2:raise IdentityError("DURABLE WINDOW IDENTITY CHANGED")
+            durable_tokens={keys[cid]:token for cid,token in d1.items()}
         except IdentityError as exc:
             raise CaptureError("COMPOSITOR WINDOW LIFETIME UNAVAILABLE") from exc
         if before!=after:
             raise CaptureError("WINDOW LIFETIME CHANGED WHILE SAVING")
         tokens={keys[cid]:token for cid,token in before.items()}
-    return geometry,session,tokens
+    return geometry,session,tokens,durable_tokens
 
 
 def stable_geometry(*, read_runner=subprocess.run,
@@ -205,7 +210,7 @@ def capture_and_save(*, label="DESKTOP CHECKPOINT", selection=None,
         # access the real inherited socket unless a test supplies its probe.
         if identity_probe is None and read_runner is subprocess.run:
             identity_probe=session_fingerprint
-        geometry,session,tokens = _stable_observation(
+        geometry,session,tokens,durable_tokens = _stable_observation(
             read_runner=read_runner,key_factory=key_factory,
             namespace=namespace,identity_probe=identity_probe)
         if (review_binding is not None
@@ -223,8 +228,11 @@ def capture_and_save(*, label="DESKTOP CHECKPOINT", selection=None,
         legacy = _legacy_from_geometry(
             geometry, label=label, captured_at=captured)
         receipt=make_receipt(geometry,session,tokens)
-        if receipt is not None:
-            return store_adapter(legacy,geometry,same_session_receipt=receipt)
+        durable_receipt=durable.make_receipt(geometry,durable_tokens)
+        kwargs={}
+        if receipt is not None:kwargs["same_session_receipt"]=receipt
+        if durable_receipt is not None:kwargs["durable_receipt"]=durable_receipt
+        if kwargs:return store_adapter(legacy,geometry,**kwargs)
         return store_adapter(legacy, geometry)
     except SelectionError as exc:
         raise CaptureError(str(exc)) from exc

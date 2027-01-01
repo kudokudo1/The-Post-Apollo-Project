@@ -279,7 +279,7 @@ def _insert_pair(conn, *, cid, now, legacy_doc, raw_v1, raw_v2, digest,
         stage_hook("after_geometry_insert")
 
 
-def save_pair(v1_document, geometry_document, *, stage_hook=None, same_session_receipt=None):
+def save_pair(v1_document, geometry_document, *, stage_hook=None, same_session_receipt=None, durable_receipt=None):
     """Atomically commit v1 compatibility and v2 geometry, never half a save.
 
     Deliberately not connected to a CLI, TimeW or live capture path. Caller
@@ -290,6 +290,9 @@ def save_pair(v1_document, geometry_document, *, stage_hook=None, same_session_r
     if same_session_receipt is not None:
         from MachineSameSessionWindowIdentity import validate_receipt
         same_session_receipt=validate_receipt(same_session_receipt,geom)
+    if durable_receipt is not None:
+        import MachineDurableWindowIdentity as durable
+        durable_receipt=durable.validate_receipt(durable_receipt,geom)
     raw_v1 = json.dumps(legacy_doc, separators=(",", ":"), ensure_ascii=False)
     if len(raw_v1.encode("utf-8")) > legacy.MAX_DOC_BYTES:
         raise GeometryStoreError("LEGACY RECORD TOO LARGE")
@@ -309,6 +312,9 @@ def save_pair(v1_document, geometry_document, *, stage_hook=None, same_session_r
                 from MachineSameSessionWindowIdentity import insert_receipt
                 insert_receipt(conn,cid,geom,same_session_receipt,digest)
                 if stage_hook is not None:stage_hook("after_same_session_insert")
+            if durable_receipt is not None:
+                durable.insert_receipt(conn,cid,geom,durable_receipt,digest)
+                if stage_hook is not None:stage_hook("after_durable_insert")
         row = conn.execute("SELECT * FROM checkpoints WHERE id=?", (cid,)).fetchone()
         if row is None:
             raise GeometryStoreError("ATOMIC CHECKPOINT NOT VERIFIED")
@@ -316,6 +322,7 @@ def save_pair(v1_document, geometry_document, *, stage_hook=None, same_session_r
                 "geometry_available":True,"session_identity_verified":False}
         if same_session_receipt is not None:
             result["same_session_windows"]=len(same_session_receipt["rows"])
+        if durable_receipt is not None:result["durable_windows"]=len(durable_receipt["rows"])
         return result
     finally:
         conn.close()

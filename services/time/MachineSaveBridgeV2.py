@@ -36,6 +36,7 @@ from MachineGeometryV2 import GeometryError
 from MachineGeometryStoreV2 import GeometryStoreError, load_geometry
 from MachineCheckpointStore import StoreError, load as load_legacy
 from MachineSameSessionWindowIdentity import load_receipt, IdentityError
+import MachineDurableWindowIdentity as durable
 from MachineCheckpointAnnotations import (
     AnnotationError, get_annotation, set_annotation, list_annotation_names)
 from MachineCheckpointNotesCLI import _input as _decode_notes_input
@@ -120,6 +121,12 @@ def _verified_receipt(saved, *, geometry_reader=load_geometry,
             if type(count) is not int or not 2<=count<=actual["windows"] or receipt is None or len(receipt["rows"])!=count:
                 raise BridgeError("SAME-SESSION READBACK DOES NOT MATCH")
             verification["same_session_windows"]=count
+        if "durable_windows" in saved:
+            count=saved["durable_windows"]
+            receipt=durable.load_receipt(checkpoint_id,data)
+            if type(count) is not int or not 2<=count<=actual["windows"] or receipt is None or len(receipt["rows"])!=count:
+                raise BridgeError("DURABLE WINDOW READBACK DOES NOT MATCH")
+            verification["durable_windows"]=count
         return dict(saved,verification=verification)
     except (BridgeError, GeometryStoreError, StoreError, IdentityError, sqlite3.Error,
             OSError, ValueError, TypeError, KeyError):

@@ -28,6 +28,8 @@ from MachineSameSessionWindowIdentity import (
     session_fingerprint,tree_tokens,load_receipt,match,bound_command,IdentityError)
 
 
+import MachineDurableWindowIdentity as durable
+
 class GeometryRefused(ValueError):
     pass
 
@@ -50,18 +52,24 @@ def session_tag():
     return hashlib.sha256(f"{path}\0{info.st_dev}\0{info.st_ino}\0{info.st_uid}".encode()).hexdigest()
 
 
-def _snapshot(read_runner, *, identity_session=None):
+def _snapshot(read_runner, *, identity_session=None, durable_receipt=None):
     try:
         first = _frame(read_runner)
         keys = _window_keys(first[2], first[1], key_factory=lambda: str(uuid.uuid4()))
         one = project_geometry(*first, window_keys=keys)
         second=_frame(read_runner)
         again = project_geometry(*second, window_keys=keys)
-        tokens=None
+        tokens=None;local_lifetimes=None
         if identity_session is not None:
             tokens=tree_tokens(first[2],keys,identity_session)
             if tokens!=tree_tokens(second[2],keys,identity_session):
                 raise ObservationChanging("WINDOW LIFETIME CHANGED DURING OBSERVATION")
+            if durable_receipt is not None:
+                d1=durable.tree_tokens(first[2],keys);d2=durable.tree_tokens(second[2],keys)
+                if d1!=d2 or not set(d1)<=set(tokens):
+                    raise ObservationChanging("DURABLE WINDOW LIFETIME UNAVAILABLE")
+                local_lifetimes=tokens
+                tokens=d1
     except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError) as exc:
         raise ObservationChanging("COMPOSITOR OBSERVATION NOT STABLE") from exc
     if one != again:
@@ -70,6 +78,9 @@ def _snapshot(read_runner, *, identity_session=None):
     rows = {cid:by_key[key] for cid,key in keys.items()}
     if any(not _id(cid) for cid in rows):
         raise GeometryRefused("INVALID LIVE CONTAINER")
+    if durable_receipt is not None:
+        durable.require_group(durable_receipt,rows,tokens)
+        for cid in tokens:rows[cid]["_current_native_lifetime"]=local_lifetimes[cid]
     return (one,rows,tokens) if identity_session is not None else (one,rows)
 
 
@@ -159,15 +170,15 @@ def _plan(checkpoint_id, document, saved, app, *, allow_cold_float, read_runner,
         target=matching[0]
         con_id,live=_only(rows,app)
     else:
-        if receipt is None or receipt["session"]!=session or allow_cold_float:
+        if receipt is None or (receipt["kind"]!=durable.KIND and receipt["session"]!=session) or allow_cold_float:
             raise GeometryRefused("SAVED COMPOSITOR SESSION NO LONGER PRESENT")
-        current,rows,tokens=_snapshot(read_runner,identity_session=session)
+        current,rows,tokens=_snapshot(read_runner,identity_session=session,durable_receipt=receipt if receipt["kind"]==durable.KIND else None)
         target=next((w for w in saved["windows"] if w["window_key"]==same_session_key and w["app_id"]==app),None)
         if target is None:raise GeometryRefused("SAVED WINDOW KEY UNAVAILABLE")
         con_id,live=match(_same_target(receipt,same_session_key,app),rows,tokens)
     if probe()!=session:raise GeometryRefused("SWAY SESSION CHANGED")
-    return _placement_plan(checkpoint_id,saved,app,target,con_id,live,current,rows,session,
-                           allow_cold_float=allow_cold_float)
+    return (*_placement_plan(checkpoint_id,saved,app,target,con_id,live,current,rows,session,
+                           allow_cold_float=allow_cold_float),live.get("_current_native_lifetime"))
 
 
 def same_session_group(checkpoint_id, document, saved, app, *, read_runner=subprocess.run,
@@ -176,14 +187,17 @@ def same_session_group(checkpoint_id, document, saved, app, *, read_runner=subpr
     same-app instances cannot substitute for missing tokens and are untouched.
     """
     if saved is None:raise GeometryRefused("MULTIPLE WINDOWS NEED DISTINCT IDENTITIES")
-    receipt=load_receipt(checkpoint_id,saved)
-    if receipt is None:raise GeometryRefused("MULTIPLE WINDOWS NEED SAME-SESSION RECEIPTS; SAVE AGAIN")
     session=identity_probe()
-    if session!=receipt["session"]:raise GeometryRefused("SAVED COMPOSITOR SESSION NO LONGER PRESENT")
+    # A durable receipt, when present for this exact owner, is stronger and
+    # complete-group admission applies even within the original session.
+    receipt=durable.load_receipt(checkpoint_id,saved) if app==durable.APP else None
+    if receipt is None:receipt=load_receipt(checkpoint_id,saved)
+    if receipt is None:raise GeometryRefused("MULTIPLE WINDOWS NEED SAME-SESSION RECEIPTS; SAVE AGAIN")
+    if receipt["kind"]!=durable.KIND and session!=receipt["session"]:raise GeometryRefused("SAVED COMPOSITOR SESSION NO LONGER PRESENT")
     targets=[w for w in saved["windows"] if w["app_id"]==app]
     if not 2<=len(targets)<=40 or len(targets)!=sum(w["app_id"]==app for w in document["windows"]):
         raise GeometryRefused("DUPLICATE WINDOW GROUP UNAVAILABLE")
-    current,rows,tokens=_snapshot(read_runner,identity_session=session)
+    current,rows,tokens=_snapshot(read_runner,identity_session=session,durable_receipt=receipt if receipt["kind"]==durable.KIND else None)
     if identity_probe()!=session:raise GeometryRefused("SWAY SESSION CHANGED")
     for target in targets:
         entry=_same_target(receipt,target["window_key"],app)
@@ -211,7 +225,7 @@ def restore_floating(checkpoint_id, document, saved, app, *, allow_cold_float=Fa
         # Exact persisted sidecar, not caller-provided token or guessed app.
         probe=identity_probe
         try:
-            receipt=load_receipt(checkpoint_id,saved)
+            receipt=(durable.load_receipt(checkpoint_id,saved) if expected_same_session_receipt is not None and expected_same_session_receipt["kind"]==durable.KIND else load_receipt(checkpoint_id,saved))
             if receipt is None or (expected_same_session_receipt is not None and receipt!=expected_same_session_receipt):raise GeometryRefused("SAME-SESSION RECEIPT UNAVAILABLE")
             _same_target(receipt,same_session_key,app)
         except (ValueError,KeyError,TypeError,OSError):
@@ -221,22 +235,22 @@ def restore_floating(checkpoint_id, document, saved, app, *, allow_cold_float=Fa
         if (current.get("status")!="loaded" or current.get("checkpoint",{}).get("id")!=checkpoint_id
                 or current.get("document")!=document or read_saved(checkpoint_id,document)!=saved):
             raise GeometryRefused("SAVED CHECKPOINT CHANGED")
-        if same_session_key is not None and load_receipt(checkpoint_id,saved)!=receipt:
+        if same_session_key is not None and (durable.load_receipt(checkpoint_id,saved) if receipt["kind"]==durable.KIND else load_receipt(checkpoint_id,saved))!=receipt:
             raise GeometryRefused("SAVED SAME-SESSION RECEIPT CHANGED")
     try:
         stored_unchanged()
-        before,out,others = _plan(checkpoint_id,document,saved,app,allow_cold_float=allow_cold_float,
+        before,out,others,current_lifetime = _plan(checkpoint_id,document,saved,app,allow_cold_float=allow_cold_float,
                                   read_runner=read_runner,probe=probe,receipt=receipt,same_session_key=same_session_key)
         if (before["before_floating"] and before["workspace"]==before["target_workspace"]
                 and before["source_output"]==before["target_output"] and before["before_rect"]==before["target_rect"]):
-            return {"status":"already","reason":("SAME-SESSION WINDOW // " if same_session_key is not None else "")+"SAVED FLOATING RECTANGLE VERIFIED"}
+            return {"status":"already","reason":(("DURABLE WINDOW // " if receipt["kind"]==durable.KIND else "SAME-SESSION WINDOW // ") if same_session_key is not None else "")+"SAVED FLOATING RECTANGLE VERIFIED"}
         gate=MoveApprovalGate()
         review=gate.review_local_geometry(checkpoint_id,document,before)
         grant=gate.approve_local_geometry(checkpoint_id,document,before,
                     review_id=review["review_id"],confirmation_text=review["confirmation_text"])
         again=_plan(checkpoint_id,document,saved,app,allow_cold_float=allow_cold_float,
                     read_runner=read_runner,probe=probe,receipt=receipt,same_session_key=same_session_key)
-        if again!=(before,out,others):
+        if again!=(before,out,others,current_lifetime):
             raise GeometryRefused("WINDOW OR MONITOR CHANGED BEFORE RESTORE")
         stored_unchanged()
         gate.consume_local_geometry(checkpoint_id,document,before,approval_token=grant["approval_token"])
@@ -266,9 +280,10 @@ def restore_floating(checkpoint_id, document, saved, app, *, allow_cold_float=Fa
             current,rows=_snapshot(read_runner)
             _,w=_only(rows,app,cid)
         else:
-            current,rows,tokens=_snapshot(read_runner,identity_session=before["session_tag"])
+            current,rows,tokens=_snapshot(read_runner,identity_session=before["session_tag"],durable_receipt=receipt if receipt["kind"]==durable.KIND else None)
             observed,w=match(_same_target(receipt,same_session_key,app),rows,tokens)
-            if observed!=cid:raise GeometryRefused("SAME-SESSION WINDOW IDENTITY CHANGED")
+            if observed!=cid or w.get("_current_native_lifetime")!=current_lifetime:
+                raise GeometryRefused("CURRENT WINDOW LIFETIME CHANGED")
         if probe()!=before["session_tag"]:
             raise GeometryRefused("SWAY SESSION CHANGED")
         observed_others={other:(r["app_id"],r["workspace"],r["output"],r["floating"],r["fullscreen_mode"],
@@ -353,4 +368,4 @@ def restore_floating(checkpoint_id, document, saved, app, *, allow_cold_float=Fa
                 "reason":("GEOMETRY UNCERTAIN; NO AUTOMATIC RETRY" if dispatched else "GEOMETRY CHANGED BEFORE DISPATCH")
                          + " // "+stage.upper()+" // "+detail}
     journal.finish(op,"verified_moved",workspace)
-    return {"status":"verified","reason":("SAME-SESSION WINDOW // " if same_session_key is not None else "")+"SAVED FLOATING SIZE AND MONITOR-RELATIVE POSITION VERIFIED"}
+    return {"status":"verified","reason":(("DURABLE WINDOW // " if receipt["kind"]==durable.KIND else "SAME-SESSION WINDOW // ") if same_session_key is not None else "")+"SAVED FLOATING SIZE AND MONITOR-RELATIVE POSITION VERIFIED"}

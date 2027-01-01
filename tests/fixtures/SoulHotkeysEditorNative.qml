@@ -84,20 +84,20 @@ ShellRoot {
             }
             if(h.step===20){const input=h.get("soulArtboardTabRename_square-1");if(!input||!input.activeFocus)return;input.selectAll();const ink=d.colorDraft,prior=ink.activeSlot;pointer.keyClick(Qt.Key_P,0,0);pointer.keyClick(Qt.Key_X,0,0);pointer.keyClick(Qt.Key_C,0,0);
                 if(!h.check(input.text.toLowerCase()==="pxc"&&d.paneOneActiveButton==="3:4"&&ink.activeSlot===prior,"native focused text key never switches drawing tool"))return;input.cancel();
-                if(!h.check(a.addLayer()&&a.createFolderForSelectedLayer()&&a.addLayer()&&a.selectLayer("layer-1")&&a.addLayer()&&a.setLayerVisible("layer-4",false)&&a.selectLayer("layer-1"),"actual folder and layer row setup"))return;view.forceActiveFocus();h.step++;return;
+                if(!h.check(a.addLayer()&&a.createFolderForSelectedLayer()&&a.addLayer()&&a.selectLayer("layer-1")&&a.addLayer()&&a.setLayerVisible("layer-4",false)&&a.selectLayer("layer-4"),"actual folder and layer row setup"))return;view.forceActiveFocus();h.step++;return;
             }
             if(h.step===21){if(!view.activeFocus)return;const rows=a.layerRows(a.selectedBoard),art=JSON.stringify([a.layerList(a.selectedBoard),a.folders(a.selectedBoard)]);
                 const selected=()=>a.selectedBoard.selectedFolderId||a.selectedBoard.selectedLayerId;
-                if(!h.check(JSON.stringify(rows.map(r=>r.id))===JSON.stringify(["layer-1","folder-1","layer-2","layer-3","layer-4"]),"actual displayed layer order"))return;
-                pointer.keyClick(Qt.Key_BracketRight,Qt.AltModifier,0);if(!h.check(selected()==="layer-1","Alt+] clamps top"))return;
+                if(!h.check(JSON.stringify(rows.map(r=>r.id))===JSON.stringify(["layer-4","folder-1","layer-3","layer-2","layer-1"]),"actual displayed layer order"))return;
+                pointer.keyClick(Qt.Key_BracketRight,Qt.AltModifier,0);if(!h.check(selected()==="layer-4","Alt+] clamps top, eye-hidden row selectable"))return;
                 for(const row of rows.slice(1)){pointer.keyClick(Qt.Key_BracketLeft,Qt.AltModifier,0);if(!h.check(selected()===row.id,"Alt+[ selects next displayed row "+row.id))return;}
-                pointer.keyClick(Qt.Key_BracketLeft,Qt.AltModifier,0);if(!h.check(selected()==="layer-4","Alt+[ clamps bottom, eye-hidden row selectable"))return;
+                pointer.keyClick(Qt.Key_BracketLeft,Qt.AltModifier,0);if(!h.check(selected()==="layer-1","Alt+[ clamps bottom"))return;
                 for(const row of rows.slice(0,-1).reverse()){pointer.keyClick(Qt.Key_BracketRight,Qt.AltModifier,0);if(!h.check(selected()===row.id,"Alt+] selects previous displayed row "+row.id))return;}
                 if(!h.check(JSON.stringify([a.layerList(a.selectedBoard),a.folders(a.selectedBoard)])===art&&a.toggleFolder("folder-1"),"no layer/art mutation from navigation"))return;
                 h.step++;return;
             }
             if(h.step===22){pointer.keyClick(Qt.Key_BracketLeft,Qt.AltModifier,0);if(!h.check(a.selectedBoard.selectedFolderId==="folder-1","collapsed folder selectable"))return;
-                pointer.keyClick(Qt.Key_BracketLeft,Qt.AltModifier,0);if(!h.check(a.selectedBoard.selectedLayerId==="layer-4"&&!a.selectedBoard.selectedFolderId,"collapsed descendants skipped"))return;
+                pointer.keyClick(Qt.Key_BracketLeft,Qt.AltModifier,0);if(!h.check(a.selectedBoard.selectedLayerId==="layer-1"&&!a.selectedBoard.selectedFolderId,"collapsed descendants skipped"))return;
                 console.info("SOUL_HOTKEY_EDITOR_NATIVE_PASS actual_menu=1 key_capture=4 explicit_share=1 reserved_refusal=1 command_collision=1 real_rebind=2 old_keys_removed=2 whole_soul_reopen=1 per_row_reset=1 reset_all=1 native_text=1");Qt.quit();
             }
         }

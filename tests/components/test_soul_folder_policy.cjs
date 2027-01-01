@@ -34,3 +34,15 @@ nested.layerFolders[0].opacity=50;assert.equal(c.ungroupPlan(nested,["f"]).ok,fa
 nested.layers[2].locked=true;assert.equal(c.ungroupPlan(nested,["f"]).ok,false);nested.layers[2].locked=false;
 assert.equal(c.ungroupPlan(nested,[]).ok,false);
 console.log("UNGROUP SELECTED POLICY PASS");
+
+// Visual hierarchy is top-first, sibling storage stays bottom-first. A group
+// occupies its first member's position even when that member has no source.
+const a={id:"a",folderId:"f",visible:false,opacity:100}, b={id:"b",visible:true,opacity:100},d={id:"c",folderId:"f",visible:true,opacity:100};
+const stable={layers:[a,b,d],layerFolders:[{id:"f",parentId:"",visible:true,opacity:100}]};
+const ids=ops=>Array.from(ops,x=>x.kind+":"+(x.item??x.id));
+assert.deepEqual(ids(c.build(stable,[{layer:b,item:"b"},{layer:d,item:"c"}])),["begin:f","layer:c","end:f","layer:b"]);
+assert.deepEqual(Array.from(c.rows(stable,stable.layers,true),r=>r.id),["b","f","c","a"]);
+assert.deepEqual(Array.from(c.rows(stable,stable.layers),r=>r.id),["f","a","c","b"]);
+stable.layerFolders[0].collapsed=true;assert.deepEqual(Array.from(c.rows(stable,stable.layers,true),r=>r.id),["b","f"]);
+assert.deepEqual(ids(c.build(stable,[{layer:b,item:"b"},{layer:d,item:"c"}])),["begin:f","layer:c","end:f","layer:b"]);
+console.log("TOP FIRST FOLDER STACK POLICY PASS");

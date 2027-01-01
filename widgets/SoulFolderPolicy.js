@@ -30,24 +30,30 @@ function clipTarget(board,layer){
 }
 function resolvedClip(board,layer){return layer?.clipBaseId&&clipTarget(board,layer)===layer.clipBaseId?layer.clipBaseId:null;}
 function build(board,sources){
-    const tree={children:[]}, groups={};
+    const tree={children:[]};
+    // Rank folders from ALL canonical members, not the first visible or
+    // nonempty source. Hiding an early member must never move a group
+    // across an ordinary sibling. This is the same hierarchy as the list.
+    const rankBoard=Object.assign({},board??{}, {layers:board?.layers??sources.map(src=>src.layer)});
+    const byId=new Map(sources.map(src=>[src.layer.id,src]));
     const available=new Set(sources.filter(src=>visible(board,src.layer)&&src.layer.opacity!==0&&(ancestors(board,src.layer)??[]).every(f=>f.opacity!==0)).map(src=>src.layer.id));
-    for(const src of sources){
-        const layer=src.layer;
-        if(!visible(board,layer)||layer.opacity===0||layer.storageType==="ruler-frame"||layer.storageType==="perspective3d")continue;
-        const base=board&&layer.clipBaseId?resolvedClip(board,layer):null;if(board&&layer.clipBaseId&&(!base||!available.has(base)))continue;
-        const path=ancestors(board,layer);if(!path)return null;if(path.some(f=>f.opacity===0))continue;
-        let branch=tree;
-        for(const f of path){
-            if(!groups[f.id]){
+    function visit(parent,branch,depth){
+        if(depth>8)return;
+        for(const e of siblings(rankBoard,parent)){
+            if(e.kind==="folder"){
+                const f=e.data;if(f.visible===false||f.opacity===0)continue;
                 const node={kind:"group",id:f.id,mode:f.blendMode??"normal",opacity:(f.opacity??100)/100,children:[]};
-                branch.children.push(node);groups[f.id]=node;
+                visit(f.id,node,depth+1);if(node.children.length)branch.children.push(node);
+                continue;
             }
-            branch=groups[f.id];
+            const src=byId.get(e.data.id),layer=src?.layer;
+            if(!src||!available.has(layer.id)||layer.storageType==="ruler-frame"||layer.storageType==="perspective3d")continue;
+            const base=board&&layer.clipBaseId?resolvedClip(rankBoard,layer):null;if(board&&layer.clipBaseId&&(!base||!available.has(base)))continue;
+            if(layer.storageType==="adjustment"){branch.children.push({kind:"adjustment",id:layer.id,item:src.item,maskItem:src.maskItem??null,recipe:layer.adjustment,opacity:layer.opacity/100});continue;}
+            branch.children.push({kind:"layer",id:layer.id,item:src.item,maskItem:src.maskItem??null,mode:layer.blendMode??"normal",opacity:layer.opacity/100,clipBaseId:base});
         }
-        if(layer.storageType==="adjustment"){branch.children.push({kind:"adjustment",id:layer.id,item:src.item,maskItem:src.maskItem??null,recipe:layer.adjustment,opacity:layer.opacity/100});continue;}
-        branch.children.push({kind:"layer",id:layer.id,item:src.item,maskItem:src.maskItem??null,mode:layer.blendMode??"normal",opacity:layer.opacity/100,clipBaseId:base});
     }
+    visit("",tree,0);
     const ops=[];
     function layerOp(c,overrides={}){const op={kind:"layer",item:c.item,mode:c.mode,opacity:c.opacity};if(c.maskItem)op.maskItem=c.maskItem;return Object.assign(op,overrides);}
     function flatten(node,depth){
@@ -70,14 +76,14 @@ function build(board,sources){
 }
 function maxDepth(ops){let active=0,max=0;for(const op of ops){if(op.kind==="begin")max=Math.max(max,++active);if(op.kind==="end")active--;}return max;}
 
-function rows(board,layers){
+function rows(board,layers,topFirst=false){
     const fs=board?.layerFolders??[],result=[];
     function rank(f){let min=layers.length+fs.indexOf(f);for(let i=0;i<layers.length;i++){const path=ancestors(board,layers[i]);if(path&&path.some(x=>x.id===f.id)){min=Math.min(min,i);break;}}return min;}
     function visit(parent,depth){
         const entries=[];
         for(let i=0;i<layers.length;i++){const l=layers[i];if((l.folderId??"")===parent)entries.push({kind:"layer",rank:i,data:l});}
         for(const f of fs)if((f.parentId??"")===parent)entries.push({kind:"folder",rank:rank(f),data:f});
-        entries.sort((a,b)=>a.rank-b.rank);
+        entries.sort((a,b)=>topFirst?b.rank-a.rank:a.rank-b.rank);
         for(const e of entries){result.push(Object.assign({},e.data,{kind:e.kind,depth:depth}));if(e.kind==="folder"&&!e.data.collapsed&&depth<8)visit(e.data.id,depth+1);}
     }
     visit("",0);return result;

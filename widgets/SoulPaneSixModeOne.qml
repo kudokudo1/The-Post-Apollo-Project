@@ -39,7 +39,7 @@ Item{
     function updateLayerDrag(point){
         dropLayer=null;if(!dragLayer||dragLayer.boardId!==board?.id||point.x<0||point.x>list.width||point.y<0||point.y>list.height)return;
         const item=list.itemAt(point.x,point.y+list.contentY);
-        if(!item){const end=list.originY+list.contentHeight-(list.footerItem?.height??0);if(point.y+list.contentY>=end-1)dropLayer={folderId:"",anchorId:"",after:true,y:Math.max(0,Math.min(list.height-3,end-list.contentY-2)),height:3};return;}
+        if(!item){const end=list.originY+list.contentHeight-(list.footerItem?.height??0);if(point.y+list.contentY>=end-1)dropLayer={folderId:"",anchorId:"",after:false,y:Math.max(0,Math.min(list.height-3,end-list.contentY-2)),height:3};return;}
         const row=item.modelData,at=point.y+list.contentY-item.y;
         if(row.id===dragLayer.id)return;
         const y=item.y-list.contentY;
@@ -48,8 +48,9 @@ Item{
             dropLayer={folderId:row.id,anchorId:"",after:true,y:y,height:item.height};
         }else{
             const parent=row.folderId??"";if(viewport.doc.folderLocked(board,parent))return;
-            const after=at>=item.height/2;
-            dropLayer={folderId:parent,anchorId:row.id,after:after,y:Math.max(0,Math.min(list.height-3,y+(after?item.height-2:0))),height:3};
+            const below=at>=item.height/2;
+            // Visual rows are top-first, canonical insertion is bottom-first.
+            dropLayer={folderId:parent,anchorId:row.id,after:!below,y:Math.max(0,Math.min(list.height-3,y+(below?item.height-2:0))),height:3};
         }
     }
     function cancelLayerDrag(){dragLayer=null;dropLayer=null;}

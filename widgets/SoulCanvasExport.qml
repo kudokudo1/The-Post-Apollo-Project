@@ -9,11 +9,13 @@ import "SoulExportScopePolicy.js" as Scope
 Item{
     id:root
     required property var doc
+    property var destinationPicker:null
     property var request:null
     readonly property bool busy:request!==null
     property bool choosing:false
+    property bool committing:false
     property string stopReason:""
-    readonly property bool canCancel:busy&&!choosing&&!stopReason
+    readonly property bool canCancel:busy&&!choosing&&!committing&&!stopReason
     property string notice:""
     // Session-owned file receipts only. Never trust a pathname from an archived document.
     property var fileTargets:({})
@@ -43,8 +45,28 @@ Item{
         }
         request={application:application,board:JSON.parse(JSON.stringify(b)),layers:JSON.parse(JSON.stringify(doc.layerList(b))),guide:guide,
             header:{format:format,width:w,height:h,dpi:b.metadata?.dpi??96,paper:background==="paper"?(b.metadata?.paperColor??"#ffffff"):background==="guide"?String(Colors.black):null,name:doc.label(b.id),background:background,target:target}};
-        choosing=false;stopReason="";notice="RENDERING ARTWORK // "+w+" × "+h;worker.running=true;return true;
+        choosing=false;committing=false;stopReason="";
+        // The actual artwork snapshot is already detached from the live
+        // canvas. First-party destination choice happens before capture or
+        // worker launch, so Cancel never starts a render or touches a file.
+        if(!application&&!target){
+            const q=request;
+            choosing=true;notice="CHOOSE NEW SAVE AS FILE IN CREDENZA // EXISTING FILES ARE NOT REPLACED";
+            if(typeof destinationPicker!=="function"||!destinationPicker({name:q.header.name,format,background},
+                destination=>{
+                    if(request!==q||!choosing)return;
+                    if(!destination){cancelDestination(q);return;}
+                    q.header.destination=JSON.parse(JSON.stringify(destination));choosing=false;
+                    notice="RENDERING ARTWORK // "+w+" × "+h;worker.running=true;
+                },()=>cancelDestination(q))){
+                if(request===q){request=null;choosing=false;notice="CREDENZA SAVE PICKER UNAVAILABLE OR BUSY";}
+                return false;
+            }
+            return true;
+        }
+        notice="RENDERING ARTWORK // "+w+" × "+h;worker.running=true;return true;
     }
+    function cancelDestination(q){if(request!==q||!choosing)return false;request=null;choosing=false;committing=false;notice="SAVE CANCELLED";return true;}
     function scopeHeader(scope){return {format:"png",width:scope.width,height:scope.height,dpi:scope.dpi,paper:null,name:String(scope.name||"Artwork").slice(0,48),background:"alpha",target:null};}
     function startScopeApplication(){
         if(busy||worker.running)return false;
@@ -60,7 +82,7 @@ Item{
     }
     function startScopes(scopes){
         const first=scopes[0];request={application:true,scopes:scopes,scopeIndex:0,board:first.board,layers:first.layers,guide:null,header:scopeHeader(first)};
-        choosing=false;stopReason="";notice="RENDERING ARTWORK // 1 / "+scopes.length;worker.running=true;return true;
+        choosing=false;committing=false;stopReason="";notice="RENDERING ARTWORK // 1 / "+scopes.length;worker.running=true;return true;
     }
     function beginScope(){const q=request;if(!q||!worker.running)return;
         const scope=q.scopes?.[q.scopeIndex];
@@ -72,11 +94,11 @@ Item{
     SoulCanvasExportCapture{
         id:capture
         onTileReady:record=>{if(root.request&&worker.running)worker.write(JSON.stringify(record)+"\n");}
-        onCompleted:{if(root.request&&worker.running){worker.write('{"end":true}\n');if(root.request.scopes&&root.request.scopeIndex+1<root.request.scopes.length){root.request.scopeIndex++;root.notice="RENDERING ARTWORK // "+(root.request.scopeIndex+1)+" / "+root.request.scopes.length;Qt.callLater(root.beginScope);return;}root.choosing=root.request.application||!root.request.header.target;root.notice=root.request.header.target?"UPDATING EXACT LOCAL FILE":root.request.application?"CHOOSE LOCAL APPLICATION // OPEN ARTWORK COPY":"CHOOSE NEW SAVE AS FILE // EXISTING FILES ARE NOT REPLACED";}}
+        onCompleted:{if(root.request&&worker.running){if(!root.request.application)root.committing=true;worker.write('{"end":true}\n');if(root.request.scopes&&root.request.scopeIndex+1<root.request.scopes.length){root.request.scopeIndex++;root.notice="RENDERING ARTWORK // "+(root.request.scopeIndex+1)+" / "+root.request.scopes.length;Qt.callLater(root.beginScope);return;}root.choosing=root.request.application;root.notice=root.request.header.target?"UPDATING EXACT LOCAL FILE":root.request.application?"CHOOSE LOCAL APPLICATION // OPEN ARTWORK COPY":"WRITING NEW FILE // NO EXISTING FILE REPLACED";}}
         onRefused:reason=>root.abort(reason)
     }
     Process{
-        id:worker
+        id:worker;objectName:"soulCanvasExportProcess"
         command:["/usr/bin/python3","-B",Quickshell.shellPath(root.request?.application?"scripts/soul/canvas_app_handoff.py":"scripts/soul/canvas_export.py")].concat(root.request?.scopes?.length>1?["--pages",String(root.request.scopes.length)]:[])
         stdinEnabled:true
         onStarted:{
@@ -86,7 +108,7 @@ Item{
         stdout:StdioCollector{id:reply}
         onExited:code=>{
             if(!root.request)return;
-            const application=root.request.application,boardId=root.request.board.id;capture.retire();root.request=null;root.choosing=false;
+            const application=root.request.application,boardId=root.request.board.id;capture.retire();root.request=null;root.choosing=false;root.committing=false;
             if(root.stopReason){root.notice=root.stopReason;root.stopReason="";return;}
             let r=null;try{r=JSON.parse(reply.text);}catch(error){}
             if(code===0&&r?.ok&&!application&&!root.bindFileTarget(boardId,r.fileTarget)){root.notice="FILE SAVED // OPEN BOARD ASSOCIATION NOT CHANGED";return;}

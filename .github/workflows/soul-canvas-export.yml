@@ -22,6 +22,11 @@ on:
       - 'scripts/soul/canvas_file_target.py'
       - 'scripts/soul/canvas_archive.py'
       - 'widgets/CredenzaExplorerLayout.qml'
+      - 'widgets/CredenzaSoulSavePolicy.js'
+      - 'widgets/SoulW.qml'
+      - 'tests/components/test_soul_credenza_destination.py'
+      - 'tests/components/test_soul_credenza_save_qt.py'
+      - 'tests/startup/virtual_pointer.c'
       - 'widgets/CredenzaW.qml'
       - 'tests/components/test_soul_canvas_command_native_qt.py'
       - 'tests/fixtures/SoulCanvasCommandNative.qml'
@@ -45,12 +50,14 @@ jobs:
           sudo apt-get install -y libegl1 libopengl0 libgl1 libxkbcommon0 libdbus-1-3
           python -m pip install PySide6==6.10.1 Pillow
       - run: python -B tests/components/test_soul_canvas_export.py
+      - run: python -B tests/components/test_soul_credenza_destination.py
+      - run: python -B tests/components/test_soul_credenza_save_qt.py
       - run: python -B tests/components/test_soul_canvas_export_qt.py
       - run: python -B tests/components/test_soul_canvas_export_dialog_qt.py
       - run: python -B tests/components/test_soul_canvas_command_native_qt.py
       - run: python -B tests/components/test_soul_canvas_import_dialog_qt.py
       - run: python -B tests/components/test_soul_canvas_scoped_dialog_qt.py
-      - name: Actual isolated GTK Save chooser and Cancel
+      - name: Explicit external application handoff and legacy standalone chooser
         run: |
           sudo apt-get install -y xvfb xauth python3-gi gir1.2-gtk-3.0 python3-pil desktop-file-utils
           xvfb-run -a -s "-screen 0 640x480x24" /usr/bin/python3 -B tests/components/test_soul_canvas_export_gtk.py
@@ -64,16 +71,17 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow python3-gobject gtk3 gtk-layer-shell desktop-file-utils git
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow python3-gobject gtk3 gtk-layer-shell desktop-file-utils gcc wayland-devel git
       - uses: actions/checkout@v4
-      - name: Actual native export owner, tile transport and GTK destination
+      - name: Actual native Soul and foreground Credenza picker / compositor pointer
         shell: bash
         run: |
           set -euo pipefail
           work="$(mktemp -d)"
           fixture="$PWD/ci-soul-canvas-export-transport.qml"
           sway_pid=""
-          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          export_pid=""
+          trap 'if [ -n "$export_pid" ]; then kill "$export_pid" 2>/dev/null || true; fi; if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
           chmod 755 "$work"
           mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache"
           chmod 700 "$work/runtime"
@@ -90,7 +98,27 @@ jobs:
             sleep .25
           done
           [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
-          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" SOUL_TEST_EXPORT_PATH="$work/home/export.png" PYTHONPATH="$PWD/tests/fixtures/soul_export_gtk_hook" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 85s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
+          gcc -o "$work/vptr" tests/startup/virtual_pointer.c -lwayland-client
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 85s dbus-run-session quickshell --no-color -p "$fixture" > "$work/log" 2>&1 &
+          export_pid=$!
+          # Synthetic headless compositor only. The fixture reports actual
+          # mapped geometry; the real Sway seat clicks through the window stack.
+          for tag in SAVE SELECT OPEN; do
+            line=""
+            for i in {1..280}; do
+              line="$(grep "SOUL_CREDENZA_COMPOSITOR_CLICK $tag " "$work/log" | tail -n 1 || true)"
+              [ -z "$line" ] || break
+              kill -0 "$export_pid" 2>/dev/null || { cat "$work/log";exit 1; }
+              sleep .25
+            done
+            [ -n "$line" ] || { cat "$work/log";exit 1; }
+            read -r x y <<< "$(printf '%s\n' "$line" | sed -n "s/.*SOUL_CREDENZA_COMPOSITOR_CLICK $tag \([0-9][0-9]*\) \([0-9][0-9]*\).*/\1 \2/p")"
+            [ -n "$x" ] && [ -n "$y" ] || { cat "$work/log";exit 1; }
+            env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WAYLAND_DISPLAY="$socket" "$work/vptr" "$x" "$y" 1920 1080
+          done
+          wait "$export_pid" || { cat "$work/log";exit 1; }
+          export_pid=""
+          cat "$work/log"
           grep -q SOUL_EXPORT_TRANSPORT_PASS "$work/log"
           python3 - "$work/home/export.png" <<'PY'
           from PIL import Image

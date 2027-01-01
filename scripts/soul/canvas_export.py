@@ -8,6 +8,8 @@ from pathlib import Path
 import re
 import sys
 import tempfile
+import secrets
+import stat
 import canvas_file_target as FileTarget
 
 MAX_SIDE = 8192
@@ -31,7 +33,9 @@ def exact_int(v):
 
 
 def header(raw):
-    need(type(raw) is dict and set(raw) in ({"format", "width", "height", "dpi", "paper", "name"}, {"format", "width", "height", "dpi", "paper", "name", "background", "target"}), "EXPORT_INVALID_HEADER")
+    basic={"format","width","height","dpi","paper","name"}
+    extended=basic|{"background","target"}
+    need(type(raw) is dict and set(raw) in (basic,extended,extended|{"destination"}),"EXPORT_INVALID_HEADER")
     fmt, w, h, dpi, paper, name = (raw[k] for k in ("format", "width", "height", "dpi", "paper", "name"))
     need(type(fmt) is str and fmt in FORMATS, "EXPORT_FORMAT_UNSUPPORTED")
     need(exact_int(w) and exact_int(h) and 1 <= w <= MAX_SIDE and 1 <= h <= MAX_SIDE and w*h <= MAX_PIXELS, "EXPORT_PIXEL_LIMIT")
@@ -41,6 +45,9 @@ def header(raw):
     if "background" in raw:
         need(raw["background"] in ("paper","guide","alpha") and (raw["target"] is None or type(raw["target"]) is dict),"EXPORT_INVALID_TARGET")
         need(fmt not in ("jpeg","gif") or raw["background"]!="alpha","EXPORT_OPAQUE_FORMAT")
+    if "destination" in raw:
+        need(raw["target"] is None,"EXPORT_DESTINATION_CONFLICT")
+        selected_destination(raw["destination"],fmt)
     return raw
 
 
@@ -134,6 +141,83 @@ def write_new(path, meta, image, return_receipt=False):
     return path.name
 
 
+def selected_destination(value, fmt):
+    """Exact, current Credenza folder witness plus format-bound new name."""
+    need(type(value) is dict and set(value)=={"folder","parent","name"},"SAVE_DESTINATION_REQUIRED")
+    folder, parent, name=value["folder"],value["parent"],value["name"]
+    need(type(folder) is str and folder.startswith("/") and len(os.fsencode(folder))<=4096
+         and not any(ord(c)<32 or ord(c)==127 for c in folder)
+         and (folder=="/" or all(part not in ("",".","..") for part in folder[1:].split("/"))),"SAVE_DESTINATION_FOLDER_INVALID")
+    need(type(parent) is list and len(parent)==2 and all(type(x) is str and re.fullmatch(r"[0-9]+",x) for x in parent),"SAVE_DESTINATION_IDENTITY_INVALID")
+    need(type(name) is str and name==name.strip() and name not in ("",".","..")
+         and len(os.fsencode(name))<=255 and not any(c in "/\\" or ord(c)<32 or ord(c)==127 for c in name),"SAVE_INVALID_NAME")
+    acceptable={FORMATS[fmt],".jpeg"} if fmt=="jpeg" else {FORMATS[fmt]}
+    need(Path(name).suffix.lower() in acceptable,"EXPORT_EXTENSION_MISMATCH")
+    return Path(folder),parent,name
+
+
+def open_destination(folder):
+    # Do not follow a symlink in any path component. Keep the exact
+    # directory descriptor throughout encoding and new-file publication.
+    flags=os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC
+    fd=os.open("/",flags)
+    try:
+        for part in folder.parts[1:]:
+            new=os.open(part,flags,dir_fd=fd);os.close(fd);fd=new
+        return fd
+    except BaseException:
+        os.close(fd);raise
+
+
+def check_destination(folder, expected):
+    try:fd=open_destination(folder)
+    except OSError as exc:raise Refused("SAVE_DESTINATION_FOLDER_UNAVAILABLE // CHOOSE AGAIN") from exc
+    d=os.fstat(fd)
+    if [str(d.st_dev),str(d.st_ino)]!=expected:
+        os.close(fd);raise Refused("SAVE_DESTINATION_CHANGED // CHOOSE AGAIN")
+    return fd
+
+
+def write_new_selected(value,meta,image):
+    folder,expected,name=selected_destination(value,meta["format"])
+    parent=check_destination(folder,expected)
+    tmp=".soul-export-"+secrets.token_hex(12)
+    created=False
+    try:
+        try:
+            os.stat(name,dir_fd=parent,follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        else:
+            raise Refused("EXPORT_DESTINATION_EXISTS // CHOOSE A NEW NAME")
+        fd=os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC,0o600,dir_fd=parent)
+        created=True
+        with os.fdopen(fd,"wb") as out:
+            encoded_image(meta,image,out);out.flush();os.fsync(out.fileno());staged=os.fstat(out.fileno())
+        need(stat.S_ISREG(staged.st_mode) and 0<staged.st_size<=FileTarget.LIMIT,"FILE_TARGET_OUTPUT_LIMIT")
+        # The location may have been renamed or replaced while encoding.
+        witness=check_destination(folder,expected);os.close(witness)
+        try:
+            os.link(tmp,name,src_dir_fd=parent,dst_dir_fd=parent,follow_symlinks=False)
+        except FileExistsError:
+            raise Refused("EXPORT_DESTINATION_EXISTS // CHOOSE A NEW NAME") from None
+        os.unlink(tmp,dir_fd=parent);created=False
+        try:
+            os.fsync(parent)
+            witness=check_destination(folder,expected);os.close(witness)
+            receipt=FileTarget.receipt(parent,folder/name,meta.get("background","alpha"))
+            need(receipt["file"][:2]==[str(staged.st_dev),str(staged.st_ino)],"FILE_TARGET_CHANGED // CHECK FILE")
+        except (OSError,Refused,FileTarget.Invalid) as exc:
+            # A new file was already published. Never remove a possibly
+            # externally edited result or report a misleading successful path.
+            raise Refused("SAVE DESTINATION OR NEW FILE CHANGED // CHECK OUTPUT") from exc
+        return name,receipt
+    finally:
+        if created:
+            os.unlink(tmp,dir_fd=parent)
+        os.close(parent)
+
+
 def save_picker_size(Gdk):
     # An unanchored layer surface can be mapped on any active output. Bound
     # the preferred dimensions to the smallest available logical output.
@@ -147,6 +231,8 @@ def save_picker_size(Gdk):
     return max(240,min(860,w-24)),max(180,min(620,h-24))
 
 
+# Legacy isolated chooser contract only. The actual export main() below
+# never starts this dialog and requires Credenza destination or exact Save target.
 def build_save_dialog(Gtk,Gdk,meta):
     # A normal FileChooserDialog requests its full natural file list size on
     # layer shell; the compositor may clip its filename/action controls.
@@ -211,14 +297,15 @@ def main():
                 receipt=FileTarget.replace(target,lambda out:encoded_image(meta,image,out))
                 name=Path(receipt["path"]).name
             else:
-                path=choose(meta)
-                need(path is not None,"EXPORT_CANCELLED")
-                name,receipt=write_new(path,meta,image,True)
+                # New artwork exports require the first-party Credenza
+                # directory/name receipt. Never launch a second native picker.
+                need("destination" in meta,"CREDENZA_DESTINATION_REQUIRED")
+                name,receipt=write_new_selected(meta["destination"],meta,image)
         finally:
             image.close()
         result={"ok":True,"name":name,"format":meta["format"],"width":meta["width"],"height":meta["height"],"fileTarget":receipt}
     except (Refused, OSError, ImportError, RuntimeError, ValueError, MemoryError) as exc:
-        result={"ok":False,"reason":str(exc) if isinstance(exc,(Refused,FileTarget.Invalid)) else "EXPORT_ENCODER_OR_PICKER_REFUSED"}
+        result={"ok":False,"reason":str(exc) if isinstance(exc,(Refused,FileTarget.Invalid)) else "EXPORT_ENCODER_OR_DESTINATION_REFUSED"}
     print(json.dumps(result,ensure_ascii=True,separators=(",",":")))
     return 0 if result["ok"] else 1
 

@@ -6,6 +6,7 @@ import "../components/MediaFormatArtwork.js" as Formats
 import "../components/MediaFormatReference.js" as FormatReference
 import "CredenzaFileSizes.js" as Sizes
 import "CredenzaMediaBrowsing.js" as MediaBrowse
+import "CredenzaSoulSavePolicy.js" as SavePolicy
 
 // One live browser uses the existing media artwork, file and physical carrier controls.
 // Legacy isolated layout fixtures retain their original scope.
@@ -59,6 +60,24 @@ Item {
     property string fileFeedback: ""
     property bool soulImagePicker:false
     property string soulImagePickerPurpose:"open"
+    property var soulSaveSpec:null
+    readonly property bool soulSavePicker:soulImagePicker&&soulImagePickerPurpose==="save"&&SavePolicy.spec(soulSaveSpec)
+    property string soulSaveName:""
+    readonly property var soulSaveDestination:soulSavePicker?SavePolicy.destination(soulSaveSpec,soulSaveName,fileProvider):null
+    readonly property string soulSaveFilename:soulSavePicker?SavePolicy.filename(soulSaveName,soulSaveSpec.format):""
+    readonly property bool soulSaveCollision:!!soulSaveFilename&&providerRows.some(row=>!row.isParent&&row.name===soulSaveFilename)
+    readonly property string soulSaveHint:!soulSavePicker?"":scanning?"READING DESTINATION":
+        fileProvider.scanError?"DESTINATION UNREADABLE":
+        !soulSaveFilename?"ENTER A NEW NAME WITH THE SELECTED FORMAT":
+        soulSaveCollision?"FILE EXISTS // CHOOSE A NEW NAME":
+        soulSaveDestination?"NEW FILE ONLY // "+soulSaveDestination.name:"DESTINATION UNAVAILABLE // CHOOSE AN ACCESSIBLE FOLDER"
+    onSoulSaveSpecChanged:if(soulSaveSpec){soulSaveName=SavePolicy.proposed(soulSaveSpec);saveFocus.restart();}
+    onSoulSavePickerChanged:if(soulSavePicker)saveFocus.restart();else saveFocus.stop()
+    Timer{id:saveFocus;interval:100;onTriggered:if(root.soulSavePicker&&root.visible){saveNameInput.forceActiveFocus();saveNameInput.selectAll();}}
+    signal soulSaveChosen(string name)
+    focus:soulImagePicker
+    Keys.onEscapePressed:event=>{if(root.soulImagePicker){root.soulImageCanceled();event.accepted=true}else event.accepted=false}
+
     signal soulImageChosen(var row)
     signal soulImageCanceled()
     property string selectedPath: ""
@@ -189,7 +208,7 @@ Item {
     readonly property string mediaBrowseSummary: mediaFileCount
         ? mediaFileCount + " MEDIA ITEMS" + (mediaFolderCount ? " / " + mediaFolderCount + " FOLDERS" : "")
         : mediaFolderCount ? mediaFolderCount + " FOLDERS / NO MEDIA HERE" : "NO MEDIA IN THIS FOLDER"
-    readonly property bool canOpenSelection: filesView && !!selectedEntry && selectedEntry.kind === "f"
+    readonly property bool canOpenSelection: !soulSavePicker && !editAction && filesView && !!selectedEntry && selectedEntry.kind === "f"
         && selectedEntry.path.startsWith("/") && selectedEntry.permissions.length >= 10
         && !/[xst]/.test(selectedEntry.permissions[3]+selectedEntry.permissions[6]+selectedEntry.permissions[9])
         && !/\.desktop$/i.test(selectedEntry.name)
@@ -1114,6 +1133,39 @@ Item {
                 anchors.verticalCenterOffset: root.outerBottomInset / 2
                 height: implicitHeight
                 spacing: 3
+                ColumnLayout {
+                    visible:root.soulSavePicker
+                    Layout.fillWidth:true;spacing:3
+                    SoulMenuHashText{
+                        Layout.fillWidth:true
+                        text:root.soulSavePicker?"SAVE NEW "+root.soulSaveSpec.format.toUpperCase()+" // "+({"paper":"WITH BACKGROUND","alpha":"ARTWORK ONLY (ALPHA)","guide":"WITH VISIBLE GUIDE"})[root.soulSaveSpec.background]:""
+                        color:Colors.yellow;font.pixelSize:root.readable(11);elide:Text.ElideRight
+                    }
+                    RowLayout {
+                        Layout.fillWidth:true;spacing:4
+                        Rectangle {
+                            Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredHeight:root.toolHeight
+                            color:root.screenColor;border.color:saveNameInput.activeFocus?Colors.yellow:root.material.edge;border.width:1
+                            ApolloTextInput {
+                                id:saveNameInput;objectName:"shelfSoulSaveName"
+                                anchors.fill:parent;anchors.margins:5
+                                text:root.soulSaveName;onTextEdited:root.soulSaveName=text
+                                maximumLength:240;selectByMouse:true;clip:true;color:Colors.white;font.pixelSize:root.readable(12)
+                                verticalAlignment:TextInput.AlignVCenter
+                                Accessible.name:"New artwork filename"
+                                onAccepted:if(root.soulSaveDestination&&!root.editAction)root.soulSaveChosen(root.soulSaveName)
+                                Keys.onEscapePressed:event=>{root.soulImageCanceled();event.accepted=true}
+                            }
+                        }
+                        HardwareKey {
+                            objectName:"shelfSoulSaveNew";label:"SAVE NEW";wide:true;accentColor:Colors.cyan
+                            available:!!root.soulSaveDestination&&!root.editAction
+                            accessibleLabel:"Save a new artwork file in the current folder without replacing an existing file"
+                            onTriggered:root.soulSaveChosen(root.soulSaveName)
+                        }
+                    }
+                    EngravedStatus{objectName:"shelfSoulSaveHint";Layout.fillWidth:true;text:root.soulSaveHint}
+                }
                 RowLayout {
                     // This hardware row does not change position as a folder
                     // becomes selected. Keep it separate from file edits.
@@ -1125,7 +1177,7 @@ Item {
                         cassetteGlyph: root.cassetteFolderSelected
                         wide:true
                         accentColor:Colors.cyan
-                        available: !root.scanning && (root.cassetteFolderSelected ? root.cassetteAvailable
+                        available: !root.soulImagePicker && !root.scanning && (root.cassetteFolderSelected ? root.cassetteAvailable
                             : root.regularOutletRow && root.fileOutletAvailable)
                         accessibleLabel: root.cassetteFolderSelected
                             ? "Set this exact folder out from the Credenza top slot as a cassette"
@@ -1182,7 +1234,7 @@ Item {
                     visible:root.filesView
                     Layout.fillWidth:true;spacing:4
                     HardwareKey {
-                        visible: root.filesView
+                        visible: root.filesView&&!root.soulSavePicker
                         objectName: "shelfOpenFile"; label: root.soulImagePicker?(root.soulImagePickerPurpose==="import"?"IMPORT INTO SOUL":"OPEN IN SOUL"):"OPEN"; wide: true; accentColor: Colors.cyan
                         accessibleLabel: root.soulImagePicker?(root.soulImagePickerPurpose==="import"?"Import the selected artwork into current Apollo Engine canvas":"Open the selected artwork in Apollo Engine"):"Open the selected ordinary file in its default app"
                         available: root.canOpenSelection
@@ -1190,7 +1242,7 @@ Item {
                     }
                     HardwareKey {
                         visible: root.soulImagePicker
-                        objectName:"shelfSoulImageCancel";label:"CANCEL";wide:true;accentColor:Colors.red
+                        objectName:"shelfSoulImageCancel";label:"CANCEL";wide:true;accentColor:Colors.red;available:true;accessibleLabel:"Cancel Soul file selection"
                         onTriggered:root.soulImageCanceled()
                     }
                     HardwareKey {
@@ -1202,7 +1254,7 @@ Item {
                     HardwareKey {
                         visible: root.filesView
                         label: "RENAME"; wide: true
-                        available: root.canEditFolder && !root.editAction && !!root.selectedEntry
+                        available: !root.soulImagePicker && root.canEditFolder && !root.editAction && !!root.selectedEntry
                             && (root.selectedEntry.kind === "f" || root.selectedEntry.kind === "d")
                         onTriggered: root.editRequested("rename", root.selectedEntry)
                     }

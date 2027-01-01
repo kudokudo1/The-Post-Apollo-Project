@@ -8,6 +8,7 @@ import "../components/MediaCassettePhysical.js" as Cassette
 import "../components/MediaFormatArtwork.js" as MediaFormats
 import "CredenzaMediaSlotPolicy.js" as TopSlot
 import "CredenzaMediaBrowsing.js" as MediaBrowse
+import "CredenzaSoulSavePolicy.js" as SavePolicy
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 
 // CREDENZA // Read-only local browse using the same provider as App Control.
@@ -41,25 +42,54 @@ PanelWindow {
     function mediaRow(row){return admittedMediaListing && !soulImagePick && row===fileBody.selectedEntry
         && !!MediaFormats.supportedLocalMediaFormat(row) && row.kind==="f" && Array.isArray(row.identity)
         && row.identity.length===2 && !!row.modifiedExact;}
+    // One picker lease for the requesting Soul window. The ordinary Credenza
+    // geometry/preferences and physical media ports are not reassigned.
     property var soulImagePick:null
-    function beginSoulImagePick(owner,accepted,canceled,purpose="open"){
-        if(soulImagePick||!owner||!["open","import"].includes(purpose)||typeof accepted!=="function"||typeof canceled!=="function")return false;
-        soulImagePick={owner:owner,accepted:accepted,canceled:canceled,purpose:purpose};
-        openOrdinaryFiles();fileBody.selectedPath="";return true;
+    readonly property bool soulPickerActive:!!soulImagePick
+    function ownsSoulPicker(owner){return !!soulImagePick&&soulImagePick.owner===owner;}
+    function beginSoulPick(owner,accepted,canceled,purpose,spec=null){
+        if(soulImagePick||!owner||typeof accepted!=="function"||typeof canceled!=="function"
+                ||editor||editorRequest||pendingCd||pendingTape||pendingDvd||pendingCassetteIssue||pendingFileOutlet||usbRequest
+                ||owner.screen&&owner.screen!==screen)return false;
+        soulImagePick={owner,accepted,canceled,purpose,spec,wasOpen:menuOpen,
+            wasFilter:fileBody.fileFilter,wasPane:fileBody.compactPane,startPath:ordinaryFiles.currentDir};
+        openOrdinaryFiles();fileBody.closeFilter();fileBody.fileFilter="";fileBody.selectedPath="";fileBody.selectedDirectory=null;fileBody.compactPane="explorer";
+        if(soulImagePick.wasOpen)ordinaryFiles.refreshBrowse();
+        return true;
     }
-    function cancelSoulImagePick(owner=null){
+    function beginSoulImagePick(owner,accepted,canceled,purpose="open"){
+        return ["open","import"].includes(purpose)&&beginSoulPick(owner,accepted,canceled,purpose);
+    }
+    function beginSoulSavePick(owner,spec,accepted,canceled){
+        return SavePolicy.spec(spec)&&beginSoulPick(owner,accepted,canceled,"save",Object.freeze(Object.assign({},spec)));
+    }
+    function retireSoulPick(q,restore=true){
+        if(q!==soulImagePick)return false;
+        soulImagePick=null;cancelEditor();
+        if(restore&&q.wasOpen&&ordinaryFiles.currentDir===q.startPath){fileBody.fileFilter=q.wasFilter;fileBody.compactPane=q.wasPane;}
+        if(restore)menuOpen=q.wasOpen;
+        return true;
+    }
+    function cancelSoulImagePick(owner=null,restore=true){
         const q=soulImagePick;if(!q||(owner&&q.owner!==owner))return false;
-        soulImagePick=null;q.canceled();return true;
+        if(!retireSoulPick(q,restore))return false;q.canceled();return true;
     }
     function finishSoulImagePick(row){
-        const q=soulImagePick;if(!q||!menuOpen||ordinaryFiles.scanLoading||ordinaryFiles.browseRowsDirectory!==ordinaryFiles.currentDir||row!==fileBody.selectedEntry||row.kind!=="f"||!Array.isArray(row.identity)||!row.modifiedExact||!row.changeExact||!(/\.(png|jpe?g|webp|gif|svg)$/i).test(row.name))return false;
-        soulImagePick=null;menuOpen=false;q.accepted(row);return true;
+        const q=soulImagePick;if(!q||q.purpose==="save"||!menuOpen||editor||editorRequest||ordinaryFiles.scanLoading||ordinaryFiles.scanError||ordinaryFiles.browseRowsDirectory!==ordinaryFiles.currentDir||row!==fileBody.selectedEntry||row.kind!=="f"||!Array.isArray(row.identity)||!row.modifiedExact||!row.changeExact||!(/\.(png|jpe?g|webp|gif|svg)$/i).test(row.name))return false;
+        if(!retireSoulPick(q))return false;q.accepted(row);return true;
+    }
+    function finishSoulSavePick(name){
+        const q=soulImagePick;if(!q||q.purpose!=="save"||!menuOpen||editor||editorRequest)return false;
+        const target=SavePolicy.destination(q.spec,name,ordinaryFiles);
+        if(!target)return false; // recheck full, unfiltered current listing
+        if(!retireSoulPick(q))return false;q.accepted(target);return true;
     }
     property string externalDirectoryPending: ""
     function openOrdinaryFiles() {
         menuOpen = true;
     }
     function openOrdinaryDirectory(path) {
+        if (soulPickerActive) return false;
         if (!path.startsWith("/") || path.startsWith("//") || path.length > 4096
                 || /[\x00-\x1f\x7f]/.test(path)
                 || path.split("/").some(part => part === "." || part === "..")) return false;
@@ -103,7 +133,7 @@ PanelWindow {
     property bool editingReady: !!editor && !!editor.receipt && !editorRequest
     function cancelEditor() { editor = null; }
     function requestEdit(action, entry) {
-        if (!menuOpen || editor || editorRequest || !fileBody.canEditFolder
+        if (!menuOpen || soulPickerActive&&action==="rename" || editor || editorRequest || !fileBody.canEditFolder
                 || (action !== "mkdir" && action !== "rename")) return;
         if (action === "rename" && (!entry || entry !== fileBody.selectedEntry || !entry.identity)) return;
         const draft = {action, path: ordinaryFiles.currentDir, entry, receipt: null};
@@ -214,7 +244,7 @@ PanelWindow {
     function setOutCredenzaFile(row) {
         const provider=ordinaryFiles;
         const view=fileBody;
-        if (!menuOpen || !fileOutletAvailable || !row || row!==view.selectedEntry
+        if (!menuOpen || soulPickerActive || !fileOutletAvailable || !row || row!==view.selectedEntry
                 || row.kind!=="f" || row.isParent || row.isDir || provider.scanLoading || provider.scanError
                 || provider.browseRowsDirectory!==provider.currentDir || !Array.isArray(row.identity)
                 || row.identity.length!==2 || !row.identity.every(value=>/^[0-9]+$/.test(value))
@@ -251,7 +281,7 @@ PanelWindow {
     }
     function setOutCredenzaCassette(row) {
         const port=topPort;
-        if (!menuOpen || !fileOutletAvailable
+        if (!menuOpen || soulPickerActive || !fileOutletAvailable
                 || !port.visible || !shelfMediaDeck || row!==fileBody.selectedEntry || row?.kind!=="d" || row.isParent
                 || ordinaryFiles.scanLoading || ordinaryFiles.scanError
                 || ordinaryFiles.browseRowsDirectory!==ordinaryFiles.currentDir || row.path===ordinaryFiles.homeDir
@@ -310,7 +340,7 @@ PanelWindow {
         return true;
     }
     function shelfTapeTarget(source, object) {
-        return !topMediaPacket && !pendingCd && !pendingTape && !pendingCassetteIssue && !pendingFileOutlet && Cassette.valid(object)
+        return !soulPickerActive && !topMediaPacket && !pendingCd && !pendingTape && !pendingCassetteIssue && !pendingFileOutlet && Cassette.valid(object)
             && source?.token===object && source.parkedOutput===screen
             && TopSlot.canReceive(topPort,source.pose,object.width);
     }
@@ -329,7 +359,7 @@ PanelWindow {
         return true;
     }
     function offerTopVoice(source, object, pose, release) {
-        const admissible=!!object && !topMediaPacket && !pendingCd && !pendingTape && !pendingCassetteIssue && !pendingFileOutlet && source?.disc===object && source.parkedOutput===screen
+        const admissible=!soulPickerActive&&!!object && !topMediaPacket && !pendingCd && !pendingTape && !pendingCassetteIssue && !pendingFileOutlet && source?.disc===object && source.parkedOutput===screen
             && TopSlot.canReceive(topPort,pose,object.diameter);
         const armed=topMediaPreview?.source===source && topMediaPreview?.media===object;
         if (topMediaPreview?.kind!=="tape") topMediaPreview=admissible && !release ? {kind:"cd",source,media:object} : null;
@@ -347,7 +377,7 @@ PanelWindow {
         return true;
     }
     function ejectCredenzaMedia(exact) {
-        if (!exact || exact!==topMediaPacket || pendingTape || pendingCd) return false;
+        if (soulPickerActive || !exact || exact!==topMediaPacket || pendingTape || pendingCd) return false;
         const object=exact.media;
         const dest=TopSlot.ejectPosition(topPort,object.width||object.diameter,object.height||object.diameter);
         if (!dest || !shelfMediaDeck?.returnCredenzaMedia(exact,topPort,dest)) {
@@ -434,7 +464,7 @@ PanelWindow {
         return true;
     }
     onMenuOpenChanged: {
-        if (!menuOpen) { cancelSoulImagePick();externalDirectoryPending = ""; cancelEditor(); fileBody?.closeFilter(); }
+        if (!menuOpen) { cancelSoulImagePick(null,false);externalDirectoryPending = ""; cancelEditor(); fileBody?.closeFilter(); }
         refreshActiveFiles();
     }
     readonly property int viewportWidth: screen ? screen.width : 560
@@ -456,7 +486,7 @@ PanelWindow {
     readonly property var shelfGeometry: ResizeCurve.sample(sizeTick, sizeStops) || sizeStops[0]
     readonly property bool canResize: maximumWidth > sizeStops[0].width || maximumHeight > sizeStops[0].height
     function requestSizeTick(tick) {
-        if (!menuOpen || !placement.ready || placement.dimensionLocked || !canResize || !ResizeCurve.validTick(tick) || tick === sizeTick
+        if (soulPickerActive || !menuOpen || !placement.ready || placement.dimensionLocked || !canResize || !ResizeCurve.validTick(tick) || tick === sizeTick
                 || (panel.managedManagementOpen && !panel.managedManagementOwnerActive))
             return false;
         sizeTick = tick;
@@ -471,7 +501,7 @@ PanelWindow {
         // The persistent pose denotes the actual shelf chassis. A seated
         // media grip adds top-only surface reserve; preserve its bottom and
         // never move during its outstanding media admission receipts.
-        movable:root.topGripReserve<=0&&!root.pendingDvd&&!root.pendingTape&&!root.pendingCd&&!root.pendingCassetteIssue&&!root.pendingFileOutlet
+        movable:!root.soulPickerActive&&root.topGripReserve<=0&&!root.pendingDvd&&!root.pendingTape&&!root.pendingCd&&!root.pendingCassetteIssue&&!root.pendingFileOutlet
         retainPlacement:true
         footprint:({width:root.shelfGeometry.width,height:root.shelfGeometry.height})
         usableArea:root.screen?({x:15,y:0,width:Math.max(0,root.viewportWidth-30),height:Math.max(0,root.viewportHeight-73)}):null
@@ -480,21 +510,28 @@ PanelWindow {
         storedLevel:placement.allowedLevels[root.sizeStops.findIndex(stop=>stop.tick===root.sizeTick)]||""
         restoreLevel:level=>{const i=placement.allowedLevels.indexOf(level);if(i<0)return false;root.sizeTick=root.sizeStops[i].tick;return true;}
     }
+    // A picker is a temporary foreground placement, not a persistent
+    // Tesseract adjustment. Seated media stays at its physical port.
+    readonly property bool centeredSoulPicker:soulPickerActive&&!topMediaPacket&&!topGripReserve
+    readonly property var pickerGeometry:centeredSoulPicker?boundedStop(33,"PICKER",780,590):shelfGeometry
     anchors { bottom: true; right: true }
     margins {
-        bottom:placement.custom?Math.max(0,root.viewportHeight-root.shelfGeometry.height-placement.top):73
-        right:placement.custom?Math.max(0,root.viewportWidth-root.shelfGeometry.width-placement.left):15
+        bottom:centeredSoulPicker?Math.max(0,Math.floor((root.viewportHeight-root.pickerGeometry.height)/2)):
+            placement.custom?Math.max(0,root.viewportHeight-root.shelfGeometry.height-placement.top):73
+        right:centeredSoulPicker?Math.max(0,Math.floor((root.viewportWidth-root.pickerGeometry.width)/2)):
+            placement.custom?Math.max(0,root.viewportWidth-root.shelfGeometry.width-placement.left):15
     }
     // Keep the same top/bottom reserve and anchor throughout the resize curve.
-    implicitWidth: shelfGeometry.width
+    implicitWidth: pickerGeometry.width
     // Extra transparent room above the chassis is only the seated grip.
     // Bottom anchor, chassis size and output-local connectors stay fixed.
     readonly property real topGripReserve: menuOpen ? shelfTopMediaSlot.seatedExposure : 0
-    implicitHeight: shelfGeometry.height + topGripReserve
+    implicitHeight: pickerGeometry.height + topGripReserve
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.keyboardFocus: editor || (menuOpen && fileBody?.filterEditing)
-        ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.layer:soulPickerActive?WlrLayer.Overlay:WlrLayer.Top
+    WlrLayershell.keyboardFocus:soulPickerActive?WlrKeyboardFocus.Exclusive:
+        editor || (menuOpen && fileBody?.filterEditing)?WlrKeyboardFocus.OnDemand:WlrKeyboardFocus.None
     mask: Region {
         x: panel.x
         y: panel.y
@@ -735,13 +772,15 @@ PanelWindow {
                 fileProvider: ordinaryFiles
                 soulImagePicker:!!root.soulImagePick
                 soulImagePickerPurpose:root.soulImagePick?.purpose??"open"
+                soulSaveSpec:root.soulImagePick?.spec??null
+                onSoulSaveChosen:name=>root.finishSoulSavePick(name)
                 onSoulImageChosen:row=>root.finishSoulImagePick(row)
                 onSoulImageCanceled:root.cancelSoulImagePick()
                 storageActive: root.menuOpen
-                fileOutletAvailable:root.fileOutletAvailable
+                fileOutletAvailable:!root.soulPickerActive&&root.fileOutletAvailable
                 fileOutletFeedback:root.fileOutletFeedback
                 onFileOutletRequested: row => root.setOutCredenzaFile(row)
-                cassetteAvailable: root.fileOutletAvailable
+                cassetteAvailable: !root.soulPickerActive&&root.fileOutletAvailable
                 cassetteFeedback:root.cassetteIssueFeedback
                 onCassetteRequested: folder => root.setOutCredenzaCassette(folder)
                 editAction: root.editor?.action || ""

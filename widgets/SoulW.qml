@@ -16,14 +16,19 @@ PanelWindow {
     property bool menuOpen:false
     onMenuOpenChanged:{if(menuOpen&&layoutDraft)layoutDraft.selectOpeningPencil();else if(!menuOpen)shelfPicker?.cancelSoulImagePick(root)}
     property var shelfPicker:null
+    readonly property bool credenzaPickerActive:typeof shelfPicker?.ownsSoulPicker==="function"&&shelfPicker.ownsSoulPicker(root)
+    function pickSaveThroughCredenza(spec,accepted,canceled){
+        if(!menuOpen||!shelfPicker)return false;
+        return shelfPicker.beginSoulSavePick(root,spec,accepted,canceled);
+    }
     function openThroughCredenza(point){
-        if(!menuOpen||canvasArchive.busy||!point||!shelfPicker){canvasArchive.notice="CREDENZA PICKER UNAVAILABLE";return false;}
+        if(!menuOpen||canvasArchive.busy||canvasArchive.exporter.busy||!point||!shelfPicker){canvasArchive.notice="CREDENZA PICKER UNAVAILABLE";return false;}
         const origin=Qt.point(point.x,point.y);
         if(!shelfPicker.beginSoulImagePick(root,row=>{if(root.menuOpen)canvasArchive.openLocalImage(row,origin)},()=>{canvasArchive.notice="OPEN CANCELLED"})){canvasArchive.notice="CREDENZA PICKER BUSY";return false;}return true;
     }
     function importThroughCredenza(){
         const receipt=artboardDraft.fileObjectReceipt("new");
-        if(!menuOpen||canvasArchive.busy||!receipt||!shelfPicker){canvasArchive.notice="CURRENT CANVAS NOT READY FOR IMPORT";return false;}
+        if(!menuOpen||canvasArchive.busy||canvasArchive.exporter.busy||!receipt||!shelfPicker){canvasArchive.notice="CURRENT CANVAS NOT READY FOR IMPORT";return false;}
         if(!shelfPicker.beginSoulImagePick(root,row=>{if(root.menuOpen)canvasArchive.importLocalFileObject(row,receipt)},()=>{canvasArchive.notice="IMPORT CANCELLED"},"import")){canvasArchive.notice="CREDENZA PICKER BUSY";return false;}return true;
     }
     property var spatialRouter:null
@@ -64,7 +69,7 @@ PanelWindow {
     readonly property alias artboardDraft:artboardDraft
     SoulArtboardDraft{id:artboardDraft;rgbaTileEnabled:true}
     readonly property alias canvasArchive:canvasArchive
-    SoulCanvasArchiveReader{id:canvasArchive;doc:artboardDraft}
+    SoulCanvasArchiveReader{id:canvasArchive;doc:artboardDraft;destinationPicker:(spec,accepted,canceled)=>root.pickSaveThroughCredenza(spec,accepted,canceled)}
     readonly property alias layoutDraft:layoutDraft
     SoulLayoutDraft{id:layoutDraft}
     SoulColorSetStore{id:colorSets;draft:layoutDraft.colorSetDraft}
@@ -143,16 +148,16 @@ PanelWindow {
     anchors{bottom:true;right:true}
     margins{bottom:root.positionBottom;right:root.positionRight}
     exclusiveZone:0
-    WlrLayershell.layer:WlrLayer.Overlay
-    WlrLayershell.keyboardFocus:menuOpen?WlrKeyboardFocus.OnDemand:WlrKeyboardFocus.None
-    focusable:menuOpen
+    WlrLayershell.layer:credenzaPickerActive?WlrLayer.Top:WlrLayer.Overlay
+    WlrLayershell.keyboardFocus:menuOpen&&!credenzaPickerActive?WlrKeyboardFocus.OnDemand:WlrKeyboardFocus.None
+    focusable:menuOpen&&!credenzaPickerActive
     color:"transparent"
     surfaceFormat.opaque:false
     visible:true
     mask:Region{
         x:panel.x;y:panel.y
-        width:root.menuOpen?panel.width:0
-        height:root.menuOpen?panel.height:0
+        width:root.menuOpen&&!root.credenzaPickerActive?panel.width:0
+        height:root.menuOpen&&!root.credenzaPickerActive?panel.height:0
     }
     ProjectorPanelFrame{
         id:panel

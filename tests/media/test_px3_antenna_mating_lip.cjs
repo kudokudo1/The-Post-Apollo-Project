@@ -10,7 +10,7 @@ assert.match(art,/shape\(ctx,32\.78,matingRimTop,machiningMouthX-32\.78,matingRi
 assert.match(art,/ctx\.moveTo\(machiningMouthX,matingMetalTop\);\s*ctx\.lineTo\(machiningMouthX,matingMetalTop\+matingMetalHeight\)/);
 assert.match(art,/seatedContact: contactCenter/);
 assert.match(owner,/workspace\.paintNose\.y-radioSwitch\.mouth\.y\*scale/);
-assert.match(art,/contactOutward: Qt.point\(0,-1\)/);
-assert.match(art,/ctx.rotate\(Math.PI\/2\)/);
-assert.match(owner,/workMouth.x, workMouth.y - 16 \* pocket.scale/);
-console.log('PASS upward fixed rim and moving mating flange share exact centered horizontal face, zero overlap');
+assert.match(art,/contactOutward: Qt.point\(-1,0\)/);
+assert.doesNotMatch(art,/ctx.rotate\(Math.PI\/2\)/);
+assert.match(owner,/workMouth.x - 16 \* pocket.scale, workMouth.y/);
+console.log('PASS side-facing fixed rim and moving mating flange share exact centered vertical face, zero overlap');

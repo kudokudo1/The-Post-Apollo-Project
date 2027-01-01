@@ -1,4 +1,4 @@
-name: PX-3 upward antenna mating native
+name: PX-3 side antenna mating native
 on:
   pull_request:
     paths:

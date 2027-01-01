@@ -757,7 +757,7 @@ PanelWindow {
             pixelSize: 16
             luminousCut: true
         }
-        managedHeaderPlasticMaterial: Object.assign({}, shelfMaterial, {seamIllumination: true})
+        managedHeaderPlasticMaterial: Object.assign({}, shelfMaterial, {seamIllumination: true, carvedContextArtwork: true})
         managedDividerColor: "transparent"
         managedDividerDecoration: EngravedPlasticDivider {
             objectName: "shelfEngravedHeaderDivider"

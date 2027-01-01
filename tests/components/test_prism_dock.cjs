@@ -94,7 +94,7 @@ test("To-do's exact portrait levels and sizing function owns Projector geometry"
     assert.match(frame,/headerPlasticKeepsGeometry: panelFrame\.managedHeaderPlasticKeepsGeometry/);
     assert.match(frame,/property bool managedHeaderPlasticKeepsGeometry: false/);
     assert.doesNotMatch(panel,/managedHeaderPlasticMaterial\s*:/);
-    assert.match(shelf,/managedHeaderPlasticMaterial: shelfMaterial/);
+    assert.match(shelf,/managedHeaderPlasticMaterial: Object\.assign\(\{\}, shelfMaterial, \{seamIllumination: true, carvedContextArtwork: true\}\)/);
     assert.doesNotMatch(shelf,/managedHeaderPlasticKeepsGeometry:\s*true/);
     assert.match(deck,/managedHeaderPlasticMaterial:\s*Object\.assign\(\{\},\s*deck\.housingMaterial,\s*\{\s*deepIconCut:\s*true,\s*closeLegendOnChassis:\s*true,[^\n]*closeTopOrigin:\s*Qt\.point\(deck\.framePaintLeft,\s*deck\.castTop\)\}\)/);
     assert.match(deck,/managedHeaderPlasticKeepsGeometry: true/);

@@ -103,7 +103,7 @@ test("actual open state follows yellow/magenta module grammar while closed retai
     assert.match(qml,/selectedWideGlowColor: Colors\.magenta/);
     assert.match(qml,/pressedFillColor: selected \? Colors\.yellow : Colors\.black/);
     assert.match(qml,/opacity: root\.selected \? 0 : 1/);
-    assert.match(qml,/active: root\.selected \|\| root\.openArtworkPrepared/);
+    assert.match(qml,/active: !root\.carvedArtworkEnabled && \(root\.selected \|\| root\.openArtworkPrepared\)/);
     assert.match(qml,/onLoaded: root\.openArtworkPrepared = true/);
     assert.match(qml,/root\.openPalette,root\.spectralGlowStrength/);
     assert.match(qml,/opacity: root\.selected \? 1 : 0/);

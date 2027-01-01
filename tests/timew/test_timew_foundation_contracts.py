@@ -793,7 +793,8 @@ assert 'MachineTimelinePolicy.removeMarker(machineMarkers, id)' in window
 assert 'machineMarkerNextId += 1' in window
 assert 'id: machinePane' in window
 assert 'MACHINE // SAVE DESKTOP' in window
-assert 'ADVANCED // LEGACY CAPTURE' in window
+assert 'machineSaveAdvancedOpen' not in window
+assert 'READ CURRENT LAYOUT // COMPARE' in window
 assert 'WINDOW INSTANCE // ELAPSED' in window
 assert 'handleStyle: "star"' in window
 assert 'handleColor: Colors.magenta' in window

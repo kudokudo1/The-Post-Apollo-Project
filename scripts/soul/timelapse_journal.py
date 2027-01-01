@@ -122,7 +122,7 @@ class Journal:
         marks=record["marks"];encoded=[canon(m) for m in marks]
         digests=[sha(raw) for raw in encoded]
         frame=copy.deepcopy(record["frames"][0])
-        for layer in frame["layers"]:
+        for layer in frame["layers"]+frame["folders"]:
             for key in ("refs","maskRefs"):
                 if key in layer:layer[key]=[digests[i] for i in layer[key]]
         raw=canon(frame)
@@ -183,7 +183,7 @@ class Journal:
             previous=ZERO if index==0 else (conn.execute("SELECT head FROM frames WHERE idx=?",(index-1,)).fetchone() or ("",))[0]
             need(previous==row[1],"TIMELAPSE_CHAIN_MISMATCH")
             frame=json.loads(row[2]);marks=[];lookup={}
-            for layer in frame["layers"]:
+            for layer in frame["layers"]+frame["folders"]:
                 for key in ("refs","maskRefs"):
                     if key not in layer:continue
                     indexes=[]

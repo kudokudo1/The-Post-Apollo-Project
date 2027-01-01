@@ -152,7 +152,7 @@ Item{
     readonly property bool layerEditable:!!selectedLayer&&!targetLocked&&!actionBusy
     readonly property bool paintLayerEditable:layerEditable&&!printLayer&&!root.owner.adjustmentLayer(selectedLayer)&&!root.owner.isGuideLayer(selectedLayer)
     readonly property bool clipAvailable:layerEditable&&!printLayer&&!root.owner.isGuideLayer(selectedLayer)&&(!!selectedLayer.clipBaseId||!!owner.layerClipTarget(board,selectedLayer))
-    readonly property bool maskAvailable:layerEditable&&!printLayer&&!root.owner.isGuideLayer(selectedLayer)
+    readonly property bool maskAvailable:!actionBusy&&!targetLocked&&!printLayer&&(!!selectedFolder||layerEditable&&!root.owner.isGuideLayer(selectedLayer))
     readonly property bool lockAvailable:!!owner&&owner.canToggleArtworkLock(board,selectedLayer,selectedFolder)
     readonly property var transferPlan:owner?.mergePlan("transfer")??{ok:false,reason:"NO ARTWORK"}
     readonly property var combinePlan:owner?.mergePlan("below")??{ok:false,reason:"NO ARTWORK"}
@@ -666,7 +666,7 @@ Item{
         Controls.ToolTip.delay:600;Controls.ToolTip.text:available?Accessible.name:Accessible.description
         contentGlowEnabled:slotIndex!==3&&slotIndex!==4&&slotIndex!==6
         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-        Accessible.name:slotIndex===0?"Create layer":slotIndex===1?"Create vector layer":slotIndex===2?"Create folder":slotIndex===3?"Transfer to lower layer":slotIndex===4?"Combine to layer below":slotIndex===5?(root.viewport?.doc.maskEditing?"Return to artwork":root.selectedLayer?.mask?"Edit layer mask":"Create layer mask"):slotIndex===6?"Duplicate selected layer":slotIndex===8?(root.referencePlan.on?"Remove reference role":"Set reference layer"):"Unassigned Pane 6 second-row right button "+(slotIndex+1)
+        Accessible.name:slotIndex===0?"Create layer":slotIndex===1?"Create vector layer":slotIndex===2?"Create folder":slotIndex===3?"Transfer to lower layer":slotIndex===4?"Combine to layer below":slotIndex===5?(root.viewport?.doc.maskEditing?"Return to artwork":(root.selectedFolder??root.selectedLayer)?.mask?"Edit layer mask":"Create layer mask"):slotIndex===6?"Duplicate selected layer":slotIndex===8?(root.referencePlan.on?"Remove reference role":"Set reference layer"):"Unassigned Pane 6 second-row right button "+(slotIndex+1)
         SoulLayerActionIcon{
             objectName:slotIndex===3?"soulLayerTransferIcon":slotIndex===4?"soulLayerCombineIcon":slotIndex===6?"soulDuplicateLayerIcon":""
             visible:slotIndex===3||slotIndex===4||slotIndex===6;anchors.centerIn:parent
@@ -759,10 +759,17 @@ Item{
                             DragHandler{target:null;enabled:!root.listPanHeld&&!root.kindFiltering&&!folderEntry.effectiveLocked&&root.editingLayer!==folderEntry.folder.id;acceptedButtons:Qt.LeftButton;acceptedModifiers:Qt.AltModifier;onActiveChanged:if(active){root.startLayerDrag(folderEntry.folder.id,true);root.updateLayerDrag(folderNameplate.mapToItem(list,centroid.position.x,centroid.position.y));}onActiveTranslationChanged:if(active)root.updateLayerDrag(folderNameplate.mapToItem(list,centroid.position.x,centroid.position.y));onGrabChanged:(transition,point)=>{if(transition===PointerDevice.CancelGrabExclusive)root.cancelLayerDrag();else if(transition===PointerDevice.UngrabExclusive)root.commitLayerDrag();}}
                             onDoubleTriggered:if(!folderEntry.effectiveLocked)root.beginFolderRename(folderEntry.folder.id)
                             onWheel:e=>{const delta=e.angleDelta.y||e.pixelDelta.y;if(delta)root.viewport.doc.setFolderOpacity(folderEntry.folder.id,(folderEntry.folder.opacity??100)+(delta>0?1:-1));e.accepted=true;}
-                            Column{anchors.fill:parent;anchors.margins:2
+                            Column{anchors.fill:parent;anchors.margins:2;anchors.rightMargin:folderEntry.folder.mask?23:2
                                 GohuText{width:parent.width;height:11;text:(root.kindContext(folderEntry.folder)?"CTX · ":"")+(folderEntry.folder.opacity??100)+"% Folder";font.pixelSize:8;color:folderNameplate.primaryColor;elide:Text.ElideRight}
                                 GohuText{width:parent.width;height:11;text:root.editingLayer===folderEntry.folder.id?"":folderEntry.folder.name;font.pixelSize:9;color:folderNameplate.primaryColor;elide:Text.ElideRight}
                             }
+                        }
+                        SoulMaskThumbnail{
+                            objectName:"soulFolderMaskMark_"+folderEntry.folder.id;z:8
+                            visible:!!folderEntry.folder.mask&&width>=9
+                            width:Math.min(20,Math.max(0,folderNameplate.width-8));height:width
+                            x:folderNameplate.x+folderNameplate.width-width-1;y:(parent.height-height)/2
+                            board:root.board;record:folderEntry.folder;owner:root.owner
                         }
                         ModeButton{
                             objectName:"soulFolderGear_"+folderEntry.folder.id;property var settingsMenu:propertiesDialog
@@ -881,7 +888,7 @@ Item{
                     DragHandler{id:layerDuplicateDrag;target:null;enabled:!root.listPanHeld&&!root.kindFiltering&&!entry.effectiveLocked&&root.editingLayer!==entry.modelData.id;acceptedButtons:Qt.LeftButton;acceptedModifiers:Qt.AltModifier;onActiveChanged:if(active){root.startLayerDrag(entry.modelData.id,true);root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));}onActiveTranslationChanged:if(active)root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));onGrabChanged:(transition,point)=>{if(transition===PointerDevice.CancelGrabExclusive)root.cancelLayerDrag();else if(transition===PointerDevice.UngrabExclusive)root.commitLayerDrag();}}
                     onDoubleTriggered:if(root.owner.isPerspectiveLayer(entry.modelData))root.viewport.beginPerspectiveEdit(entry.modelData.id);else entry.beginLayerRename()
                     readonly property bool mergeIncluded:root.viewport?.doc.mergeSelectionIds.includes(entry.modelData.id)??false
-                    GohuText{objectName:"soulLayerMaskMark_"+entry.modelData.id;anchors.right:parent.right;anchors.rightMargin:(entry.compact?entry.gearWidth:0)+(layerEntry.mergeIncluded?12:2)+(entry.modelData.clipBaseId?14:0);anchors.top:parent.top;anchors.topMargin:2;visible:!!entry.modelData.mask;text:"◩";color:entry.modelData.mask?.enabled?Colors.rose:Colors.dark;font.pixelSize:9;z:3}
+
                     GohuText{objectName:"soulLayerClipMark_"+entry.modelData.id;anchors.right:parent.right;anchors.rightMargin:(entry.compact?entry.gearWidth:0)+(layerEntry.mergeIncluded?12:2);anchors.top:parent.top;anchors.topMargin:2;visible:!!entry.modelData.clipBaseId;text:root.viewport.doc.layerClipResolved(root.board,entry.modelData)?"↳":"!↳";color:root.viewport.doc.layerClipResolved(root.board,entry.modelData)?Colors.rose:Colors.yellow;font.pixelSize:9;z:3}
                     GohuText{objectName:"soulLayerMergeMark_"+entry.modelData.id;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:2;anchors.rightMargin:2+(entry.compact?entry.gearWidth:0);visible:layerEntry.mergeIncluded;text:"+";color:Colors.cyan;font.pixelSize:10;z:3}
                     readonly property bool compact:entry.compact
@@ -892,13 +899,20 @@ Item{
                     Rectangle{objectName:"soulLayerTagSwatch_"+entry.modelData.id;x:2;y:2;width:5;height:5;color:entry.tagged?entry.tagColor:"transparent";border.width:1;border.color:Colors.white;visible:entry.tagged}
                     SoulLayerThumbnail{objectName:"soulLayerThumb_"+entry.modelData.id;x:entry.tagged?8:2;y:2;width:layerEntry.thumbnailSize;height:width;board:root.board;layerRecord:entry.modelData;stars:root.viewport?.guideStars??[];prefix:"soulLayerThumb_"+entry.modelData.id}
                     Column{
-                        x:layerEntry.compact?2:layerEntry.thumbnailSize+(entry.tagged?10:4);y:layerEntry.compact?layerEntry.thumbnailSize+2:2;width:Math.max(0,parent.width-x-2);height:Math.max(0,parent.height-y-2);spacing:0
+                        x:layerEntry.compact?2:layerEntry.thumbnailSize+(entry.tagged?10:4);y:layerEntry.compact?layerEntry.thumbnailSize+2:2;width:Math.max(0,parent.width-x-2-(!layerEntry.compact&&entry.modelData.mask?22:0));height:Math.max(0,parent.height-y-2);spacing:0
                         GohuText{
                             objectName:"soulLayerOpacity_"+entry.modelData.id
                             width:parent.width;height:layerEntry.opacityLineHeight;text:(root.kindContext(entry.modelData)?"CTX · ":"")+(entry.modelData.positionLocked?"POS· ":"")+(entry.modelData.draftLayer===true?"D· ":"")+(entry.modelData.referenceLayer?"⚑ ":"")+(root.viewport.doc.layerLinked(root.board,entry.modelData)?" ":"")+entry.modelData.opacity+"% "+root.viewport.doc.layerType(entry.modelData);font.pixelSize:10;color:layerEntry.primaryColor;elide:Text.ElideRight
                         }
                         GohuText{objectName:"soulLayerName_"+entry.modelData.id;width:parent.width;height:layerEntry.nameLineHeight;text:root.editingLayer===entry.modelData.id?"":entry.modelData.name;font.pixelSize:layerEntry.namePixelSize;color:layerEntry.primaryColor;elide:Text.ElideRight}
                     }
+                }
+                SoulMaskThumbnail{
+                    objectName:"soulLayerMaskMark_"+entry.modelData.id;z:8
+                    width:Math.min(20,Math.max(0,layerEntry.width-layerEntry.thumbnailSize-4));height:width
+                    visible:!!entry.modelData.mask&&width>=9
+                    x:Math.max(layerEntry.x,layerEntry.x+layerEntry.width-width-2-(entry.compact?entry.gearWidth:0)-(entry.modelData.clipBaseId?12:0)-(layerEntry.mergeIncluded?10:0));y:2
+                    board:root.board;record:entry.modelData;owner:root.owner
                 }
                 ModeButton{
                     id:layerGear

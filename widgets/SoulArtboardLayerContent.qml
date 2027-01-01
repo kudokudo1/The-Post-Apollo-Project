@@ -65,9 +65,25 @@ Item{
     onBoardChanged:syncLayerIds()
     readonly property var compositionBoard:isolatedLayer?null:board
     readonly property bool blending:renderLayers.some(l=>(isolatedLayer?l.visible:Folders.visible(compositionBoard,l))&&l.opacity>0&&(!isolatedLayer&&Adjustment.isLayer(l)||(l.blendMode??"normal")!=="normal"||!isolatedLayer&&!!l.folderId||!isolatedLayer&&!!l.clipBaseId||!isolatedLayer&&!!l.mask?.enabled&&(l.mask.version===2||l.mask.content.length>0||pendingStroke?.maskTarget&&pendingStroke.layerId===l.id)))
+    readonly property var folderMaskIds:isolatedLayer?[]:(compositionBoard?.layerFolders??[]).filter(f=>f.mask?.enabled&&(f.mask.version===2||f.mask.content.length||pendingStroke?.maskTarget&&pendingStroke.layerId===f.id)&&Folders.folderPath(compositionBoard,f.id)?.every(v=>v.visible!==false&&v.opacity!==0)).map(f=>f.id)
+    Repeater{
+        id:folderMaskRepeater;model:root.folderMaskIds
+        onItemAdded:root.layerStructureRevision++
+        onItemRemoved:root.layerStructureRevision++
+        SoulArtworkPaintCanvas{
+            required property string modelData
+            readonly property var folder:(root.compositionBoard?.layerFolders??[]).find(f=>f.id===modelData)
+            objectName:root.objectPrefix+"FolderMaskPaint_"+modelData
+            x:-width-2;width:root.width;height:root.height
+            maskMode:true;maskBasis:folder?.mask;marks:folder?.mask?.content??[]
+            preview:root.pendingStroke?.maskTarget&&root.pendingStroke.boardId===root.board?.id&&root.pendingStroke.layerId===modelData?root.pendingStroke.mark:null
+            scale:root.zoom;panX:root.offsetX;panY:root.offsetY
+        }
+    }
     readonly property bool rawReady:{
         const revision=layerStructureRevision;
-        if(!layerModelReady||layerRepeater.count!==renderLayers.length)return false;
+        if(!layerModelReady||layerRepeater.count!==renderLayers.length||folderMaskRepeater.count!==folderMaskIds.length)return false;
+        for(let i=0;i<folderMaskRepeater.count;i++){const item=folderMaskRepeater.itemAt(i);if(!item||item.modelData!==folderMaskIds[i]||!item.paintReady)return false;}
         for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i);if(!item||item.layerId!==renderLayers[i].id||!item.renderReady)return false;}return true;
     }
     readonly property string styleFailure:{
@@ -77,7 +93,7 @@ Item{
     }
     Text{anchors.centerIn:parent;z:3;visible:root.styleFailure!=="";text:root.styleFailure;color:"#f2be4e";font.pixelSize:10}
     readonly property bool sampleReady:styleFailure===""&&(blending?blendLoader.item?.ready===true:rawReady)
-    readonly property var blendSources:{const revision=layerStructureRevision;const list=[];for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i) ,l=renderLayers[i];if(item&&item.layerId===l?.id&&l.visible&&l.opacity>0&&(!isolatedLayer&&Adjustment.isLayer(l)||l.content.length>0||pendingStroke?.layerId===l.id||pendingGradient?.layerId===l.id))list.push({item:item,maskItem:!isolatedLayer?item.maskSource:null,layer:isolatedLayer?Object.assign({},l,{folderId:""}):l});}return Folders.build(compositionBoard,list)??[];}
+    readonly property var blendSources:{const revision=layerStructureRevision;const list=[];for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i) ,l=renderLayers[i];if(item&&item.layerId===l?.id&&l.visible&&l.opacity>0&&(!isolatedLayer&&Adjustment.isLayer(l)||l.content.length>0||pendingStroke?.layerId===l.id||pendingGradient?.layerId===l.id))list.push({item:item,maskItem:!isolatedLayer?item.maskSource:null,layer:isolatedLayer?Object.assign({},l,{folderId:""}):l});}const masks={};for(let i=0;i<folderMaskRepeater.count;i++){const item=folderMaskRepeater.itemAt(i);if(item&&item.modelData===folderMaskIds[i])masks[item.modelData]=item;}return Folders.build(compositionBoard,list,masks)??[];}
     readonly property string blendSignature:blending?JSON.stringify([width,height,zoom,offsetX,offsetY,board?.assetSources,compositionBoard?.layerFolders,renderLayers.map(l=>[l.id,l.visible,l.opacity,l.fill??100,l.blendMode??"normal",l.folderId,l.clipBaseId,l.mask,l.layerStyle,l.adjustment,l.storageType,l.coverageTint,l.halftoneRecipe,l.content]),pendingStroke,pendingGradient,fileObjectPreview]):""
     Loader{id:blendLoader;anchors.fill:parent;active:root.blending;z:2;sourceComponent:SoulLayerBlendCompositor{sources:root.blendSources;sourcesReady:root.rawReady;signature:root.blendSignature;objectPrefix:root.objectPrefix;sourceZoom:root.zoom;sourceOffsetX:root.offsetX;sourceOffsetY:root.offsetY;sourceScope:root.boardScopeRevision}}
     Repeater{

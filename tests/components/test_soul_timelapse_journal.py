@@ -64,6 +64,24 @@ class Timeline(unittest.TestCase):
             self.assertEqual(owner.status(receipt),new)
             print(f"SOUL_TIMELAPSE_LONG_PASS 2056 ordered checkpoints/marks, {path.stat().st_size} bytes, {time.monotonic()-start:.2f}s, cold prefix + reserve + resume")
 
+    def test_real_folder_mask_mark_pool_and_cold_read(self):
+        with tempfile.TemporaryDirectory() as td,patch.dict(os.environ,{"XDG_DATA_HOME":td}):
+            record=checkpoint(0x112233)
+            record["marks"].append(dict(checkpoint(0)["marks"][0],color="#000000"))
+            frame=record["frames"][0]
+            frame["layers"][0]["folderId"]="folder-1"
+            frame["folders"]=[dict(id="folder-1",parentId="",opacity=100,blendMode="normal",maskRefs=[1])]
+            result=A.run({"operation":"timelapse-start","checkpoint":record})
+            self.assertTrue(result["ok"],result)
+            receipt=result["receipt"];owner=A.timeline_owner(A.folder(False))
+            self.assertEqual(owner.frame(receipt,0)["record"],record)
+            legacy=dict(record,enabled=False)
+            migrated=A.run({"operation":"timelapse-start","legacy":legacy,"checkpoint":record})
+            self.assertTrue(migrated["ok"],migrated)
+            self.assertEqual(owner.frame(migrated["receipt"],0)["record"],record)
+            bad=json.loads(json.dumps(record));bad["frames"][0]["folders"][0]["maskRefs"]=[0]
+            with self.assertRaises(A.Refused):A.timelapse_record(bad,single=True)
+
     def test_legacy_conversion_and_corruption_refusal(self):
         with tempfile.TemporaryDirectory() as td,patch.dict(os.environ,{"XDG_DATA_HOME":td}):
             first,second=checkpoint(1),checkpoint(2)

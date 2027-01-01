@@ -46,7 +46,7 @@ function folderScope(board,id){
     const ls=(board.layers??[]).filter(l=>ancestors(board,l)?.some(v=>v.id===id));
     const b=Object.assign({},board,{layers:ls,layerFolders:fs});return {board:b,layers:ls};
 }
-function build(board,sources){
+function build(board,sources,folderMasks={}){
     const tree={children:[]};
     // Rank folders from ALL canonical members, not the first visible or
     // nonempty source. Hiding an early member must never move a group
@@ -60,7 +60,7 @@ function build(board,sources){
         for(const e of siblings(rankBoard,parent)){
             if(e.kind==="folder"){
                 const f=e.data;if(f.visible===false||f.opacity===0)continue;
-                const node={kind:"group",id:f.id,mode:f.blendMode??"normal",opacity:(f.opacity??100)/100,children:[]};
+                const node={kind:"group",id:f.id,mode:f.blendMode??"normal",opacity:(f.opacity??100)/100,maskItem:folderMasks[f.id]??null,children:[]};
                 visit(f.id,node,depth+1);if(node.children.length){branch.children.push(node);availableGroups.add(f.id);}
                 continue;
             }
@@ -82,11 +82,11 @@ function build(board,sources){
             let end=i+1;while(end<node.children.length&&["layer","adjustment"].includes(node.children[end].kind)&&node.children[end].clipBaseId===child.id)end++;
             if(end===i+1){
                 if(child.kind==="layer")ops.push(layerOp(child));
-                else {ops.push({kind:"begin",depth:depth+1,id:child.id,passThrough:child.mode==="pass-through"});flatten(child,depth+1);ops.push({kind:"end",id:child.id,mode:child.mode,opacity:child.opacity});}
+                else {ops.push({kind:"begin",depth:depth+1,id:child.id,passThrough:child.mode==="pass-through"});flatten(child,depth+1);ops.push({kind:"end",id:child.id,mode:child.mode,opacity:child.opacity,maskItem:child.maskItem});}
                 continue;
             }
             const id="clip:"+child.id;ops.push({kind:"begin",depth:depth+1,id:id});
-            if(child.kind==="layer")ops.push(layerOp(child,{mode:"normal",opacity:1}));else flatten(child,depth+1);
+            if(child.kind==="layer")ops.push(layerOp(child,{mode:"normal",opacity:1}));else {flatten(child,depth+1);if(child.maskItem)ops.push({kind:"group-mask",id:child.id,maskItem:child.maskItem});}
             for(let j=i+1;j<end;j++){const c=node.children[j];
                 // Corrections stay inside the exact isolated base, whether a
                 // single layer or a Normal folder. Clip cannot extend alpha.
@@ -180,6 +180,7 @@ function ungroupPlan(board,ids){
     const selected=new Set(ids.filter(id=>fs.some(f=>f.id===id)));
     if(!selected.size)return fail("SELECT ONE OR MORE LAYER FOLDERS");
     const removed=fs.filter(f=>selected.has(f.id));
+    if(removed.some(f=>f.mask))return fail("UNGROUP WOULD REMOVE EDITABLE FOLDER MASK");
     const affectedFolders=fs.filter(f=>(folderPath(board,f.id)??[]).some(p=>selected.has(p.id)));
     const affectedLayers=ls.filter(l=>(ancestors(board,l)??[]).some(f=>selected.has(f.id)));
     if(affectedFolders.some(f=>folderLocked(board,f.id))||affectedLayers.some(l=>locked(board,l)))return fail("FOLDER OR CONTENT LOCKED");

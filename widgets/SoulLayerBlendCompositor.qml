@@ -83,12 +83,15 @@ Item{
         if(q.kind==="begin"){
             groupStack.push({id:q.id,rgba:accumulator,passThrough:q.passThrough===true});accumulator=q.passThrough===true?new Uint8Array(accumulator):new Uint8Array(pixelWidth*pixelHeight*4);index++;nextSource();return;
         }
-        if(q.kind==="end"){
-            const parent=groupStack.pop();if(!parent||parent.id!==q.id||parent.passThrough!==(q.mode==="pass-through")||!(parent.passThrough?Blend.mixBackdrop(parent.rgba,accumulator,q.opacity):Blend.compose(parent.rgba,accumulator,q.mode,q.opacity))){fail("GROUP COMPOSITE INVALID");return;}
-            accumulator=parent.rgba;index++;nextSource();return;
-        }
+        if(q.kind==="end"){if(q.maskItem)captureItem(q.maskItem,"group-end-mask",token);else finishGroup(q,null);return;}
+        if(q.kind==="group-mask"){captureItem(q.maskItem,"group-base-mask",token);return;}
         if(q.kind==="adjustment"){if(q.maskItem){captureItem(q.maskItem,"adjustment-mask",token);return;}if(!Adjustment.apply(accumulator,q.recipe,q.opacity)){fail("INVALID ADJUSTMENT");return;}index++;nextSource();return;}
         rawSource=null;captureItem(q.item,"artwork",token);
+    }
+    function finishGroup(q,mask){
+        const parent=groupStack.pop();
+        if(!parent||parent.id!==q.id||parent.passThrough!==(q.mode==="pass-through")||!(parent.passThrough?Blend.mixBackdrop(parent.rgba,accumulator,q.opacity,mask):(!mask||Blend.applyMask(accumulator,mask))&&Blend.compose(parent.rgba,accumulator,q.mode,q.opacity))){fail("GROUP COMPOSITE INVALID");return;}
+        accumulator=parent.rgba;index++;nextSource();
     }
     function captureItem(item,phase,token){
         if(!item){fail("BLEND SOURCE UNAVAILABLE");return;}capturePhase=phase;
@@ -121,6 +124,10 @@ Item{
             let src=new Uint8Array(ctx.getImageData(0,0,width,height).data);
             const current=root.queue[root.index];
             const token=root.runningRevision;
+            if(current&&["group-end-mask","group-base-mask"].includes(root.capturePhase)){
+                const end=root.capturePhase==="group-end-mask";
+                root.deferTransition(()=>{if(!root.busy||token!==root.runningRevision)return;if(token!==root.revision){root.abandon();return;}root.deadlineStop();root.releaseCapture();if(end){root.finishGroup(current,src);return;}if(!Blend.applyMask(root.accumulator,src)){root.fail("FOLDER MASK SAMPLE INVALID");return;}root.index++;root.nextSource();});return;
+            }
             if(current&&root.capturePhase==="adjustment-mask"){
                 const ok=Adjustment.apply(root.accumulator,current.recipe,current.opacity,src);
                 root.deferTransition(()=>{if(!root.busy||token!==root.runningRevision)return;if(token!==root.revision){root.abandon();return;}if(!ok){root.fail("ADJUSTMENT MASK SAMPLE INVALID");return;}root.deadlineStop();root.releaseCapture();root.index++;root.nextSource();});return;

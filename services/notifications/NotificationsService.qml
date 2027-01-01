@@ -913,7 +913,7 @@ Singleton {
         const incoming=normalize(Object.assign({},converted,{id:id}));
         const update=RollingPolicy.nativeRevision(prior,incoming,Date.now());if(!update)return false;
         if(live.mediaChanged===true)update.imagePreview="";
-        if(!policyReady&&pending>=0){const q=pendingPolicyIntakeEntries.slice();q[pending]=update;pendingPolicyIntakeEntries=q;requestPhoneIdentity(converted,id,update.eventRevision);return true;}
+        if(!policyReady&&pending>=0){const q=pendingPolicyIntakeEntries.slice();q[pending]=update;pendingPolicyIntakeEntries=q;if(converted.phoneProfileHint)requestPhoneIdentity(converted,id,update.eventRevision);return true;}
         if(!policyReady||policyStatus==="parse-error"||policyStatus==="load-error"||shouldBlockNotification(update)){if(a>=0)activeNotifications.remove(a);return false;}
         // Keep current popup deadline, including any hover hold. Never
         // resurrect an expired/dismissed popup or write a cleared history row.
@@ -932,7 +932,7 @@ Singleton {
                 expiresAt:canRetain?Math.max(Number(current.expiresAt),Date.now()+nativeReplyHistoryLeaseMs):current.expiresAt});
             liveExternalNotifications=fresh;externalActionsRevision++;
         }
-        requestPhoneIdentity(converted,id,update.eventRevision);
+        if(converted.phoneProfileHint)requestPhoneIdentity(converted,id,update.eventRevision);
         pruneHistoryAttachmentPreviews();markNotificationsChanged();scheduleHistorySave();return true;
     }
 

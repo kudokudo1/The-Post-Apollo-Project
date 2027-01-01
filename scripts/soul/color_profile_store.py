@@ -9,27 +9,29 @@ import os
 import re
 import stat
 import tempfile
+from color_profile_tone import valid as valid_tone
 from color_profile_proof import checked_profile, transform, working_profile, load_icc, MAX_PROFILE, INTENTS, require
 
 MAX_PROFILES=256
 MAX_TOTAL=128*1024*1024
 
 def ref(value):
-    require(type(value) is dict and set(value)=={"version","digest","name","space","intent"}
+    require(type(value) is dict and set(value)-{"tone"}=={"version","digest","name","space","intent"}
         and type(value["version"]) is int and value["version"]==1
         and type(value["digest"]) is str and re.fullmatch("[0-9a-f]{64}",value["digest"])
         and type(value["name"]) is str and 0<len(value["name"])<=96 and value["name"].isprintable()
         and type(value["space"]) is str and value["space"] in ("RGB","CMYK")
         and type(value["intent"]) is str and value["intent"] in INTENTS,
         "INVALID ICC PROFILE RECEIPT")
+    require("tone" not in value or value["space"]=="CMYK" and valid_tone(value["tone"]),"INVALID CMYK TONAL CORRECTION")
     return value
 
-def proof_ref(raw,intent):
+def proof_ref(raw,intent,tone=None):
     from PIL import ImageCms
     try:_,name,space=transform(raw,intent)
     except ImageCms.PyCMSError:raise ValueError("ICC TRANSFORM REFUSED") from None
     return {"version":1,"digest":hashlib.sha256(raw).hexdigest(),
-            "name":name,"space":space,"intent":intent}
+            "name":name,"space":space,"intent":intent,**({"tone":tone} if tone is not None else {})}
 
 def working_ref(value):
     require(type(value) is dict and set(value)=={"version","digest","name","space"}
@@ -70,7 +72,7 @@ def raw_at(assets,digest):
 def verify(assets,value):
     q=ref(value)
     raw,path=raw_at(assets,q["digest"])
-    require(proof_ref(raw,q["intent"])==q,"ICC ASSET RECEIPT MISMATCH")
+    require(proof_ref(raw,q["intent"],q.get("tone"))==q,"ICC ASSET RECEIPT MISMATCH")
     return path
 
 def verify_working(assets,value):
@@ -79,11 +81,11 @@ def verify_working(assets,value):
     require(working_receipt(raw)==q,"WORKING ICC ASSET RECEIPT MISMATCH")
     return raw,path
 
-def admit(assets,uri,intent,digest):
-    return admit_proof_bytes(assets,load_icc(uri),intent,digest)
+def admit(assets,uri,intent,digest,tone=None):
+    return admit_proof_bytes(assets,load_icc(uri),intent,digest,tone)
 
-def admit_proof_bytes(assets,raw,intent,digest):
-    q=proof_ref(raw,intent)
+def admit_proof_bytes(assets,raw,intent,digest,tone=None):
+    q=ref(proof_ref(raw,intent,tone))
     require(q["digest"]==digest,"ICC CHANGED // RESELECT PROFILE")
     write(assets,raw,digest)
     return q,verify(assets,q)

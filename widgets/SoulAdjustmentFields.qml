@@ -10,7 +10,8 @@ Column {
     property bool editable:true
     property string mode:"basic"
     property var raw:({})
-    readonly property var modes:Adjustment.kinds()
+    property var modes:Adjustment.kinds()
+    property string channelDescription:"RGB master"
     readonly property var value:recipe()
     readonly property bool valid:Adjustment.valid(value)
     spacing:3
@@ -41,16 +42,16 @@ Column {
         }
         return v;
     }
-    Component.onCompleted:load(Adjustment.defaults())
+    Component.onCompleted:load(Adjustment.defaultsFor(modes[0]))
     GohuText{width:parent.width;height:15;text:"CORRECTION TYPE";color:Colors.yellow;font.pixelSize:10}
     SoulCanvasCombo{
         objectName:root.inputPrefix+"Kind"
-        width:root.width;height:24;model:["Brightness / Hue","Levels","Curves","Black & White"]
+        width:root.width;height:24;model:root.modes.map(k=>({"basic":"Brightness / Hue","levels":"Levels","curves":"Curves","black-white":"Black & White"})[k])
         currentIndex:root.modes.indexOf(root.mode);enabled:root.editable
         onActivated:i=>{if(root.modes[i]!==root.mode)root.load(Adjustment.defaultsFor(root.modes[i]));}
     }
-    GohuText{visible:root.mode==="levels";width:root.width;height:14;text:"RGB master · gamma 100 = neutral";color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
-    GohuText{visible:root.mode==="curves";width:root.width;height:14;text:"RGB master · five piecewise-linear points";color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
+    GohuText{visible:root.mode==="levels";width:root.width;height:14;text:root.channelDescription+" · gamma 100 = neutral";color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
+    GohuText{visible:root.mode==="curves";width:root.width;height:14;text:root.channelDescription+" · five linear points";color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
     Rectangle{
         visible:root.mode==="curves";width:root.width;height:80;color:Colors.dark;border.width:1;border.color:Colors.rose
         Canvas{

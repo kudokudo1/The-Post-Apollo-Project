@@ -129,6 +129,9 @@ def encoded_image(meta, image, output):
         try:
             t=ImageCms.buildTransformFromOpenProfiles(source,target,"RGB",output_mode,renderingIntent=INTENTS[meta["outputProfile"]["intent"]])
             rgb=image.convert("RGB");converted=ImageCms.applyTransform(rgb,t)
+            if meta["outputProfile"].get("tone") is not None:
+                from color_profile_tone import apply
+                converted=apply(converted,meta["outputProfile"]["tone"])
             if output_mode=="RGB" and not flatten:converted.putalpha(image.getchannel("A"))
             image=converted
         except ImageCms.PyCMSError:raise Refused("OUTPUT ICC CONVERSION REFUSED") from None

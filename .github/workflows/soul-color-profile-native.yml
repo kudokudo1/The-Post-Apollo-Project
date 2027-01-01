@@ -32,6 +32,12 @@ on:
       - 'widgets/SoulW.qml'
       - 'assets/shaders/soul-color-proof.*'
       - 'scripts/soul/color_profile_proof.py'
+      - 'scripts/soul/color_profile_tone.py'
+      - 'widgets/SoulProofToneFields.qml'
+      - 'widgets/SoulAdjustmentFields.qml'
+      - 'tests/components/*soul_cmyk_tone*'
+      - 'tests/components/*soul_proof_tone*'
+      - 'tests/fixtures/SoulColorProofToneNative.qml'
       - 'scripts/soul/color_profile_store.py'
       - 'scripts/soul/canvas_archive.py'
       - 'widgets/SoulArtboardDraft.qml'
@@ -87,3 +93,7 @@ jobs:
           python3 -B tests/components/test_soul_working_rgb.py
           python3 -B tests/components/test_soul_output_icc.py
           QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib64/qt6/bin/qmltestrunner -import "$p/imports" -input tests/components/tst_soul_output_export.qml
+          python3 -B tests/components/test_soul_cmyk_tone.py
+          QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib64/qt6/bin/qmltestrunner -import "$p/imports" -input tests/components/tst_soul_proof_tone.qml
+          cp tests/fixtures/SoulColorProofToneNative.qml "$fixture"
+          QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl timeout 25s qs --no-color -p "$fixture"

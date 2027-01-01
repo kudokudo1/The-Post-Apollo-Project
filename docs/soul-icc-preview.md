@@ -41,12 +41,11 @@ only the setting, not the content or a possibly shared ICC asset. Damaged
 or missing optional profile assets do not hide the original artwork on open;
 the report is unavailable until reselected or removed before saving.
 
-PNG/JPEG/WebP and the flattened SVG PNG embed the exact assigned working
+PNG/JPEG/WebP/TIFF and the flattened SVG PNG normally embed the exact assigned working
 source ICC; formats without ICC support (GIF) actually convert to sRGB. The
 material/guide export mode is unavailable for profiled source canvases until
 its separately authored guide samples can be converted. A chosen output
-proof profile remains distinct from source tagging. Explicit output-color
-conversion and embedding of the selected target ICC remain separate work. The Navigator, P3 hue/SV field and channel gradient tracks, primary/secondary
+proof profile remains distinct from source tagging. In Save As, explicitly select **Convert to saved output ICC** to perform one-way source-to-output conversion using the saved intent, independently of window proof. RGB targets support PNG/JPEG/WebP/TIFF/flattened SVG; CMYK targets support opaque JPEG/TIFF only. **Embed ICC profile** is normally checked for conversion and independently optional; untagged color may be interpreted differently. The ordinary source export remains distinct. Local flattened CMYK files with valid embedded profiles open as editable sRGB, retaining their output recipe for same-file Save (relative intent for cold Open because the encoder intent is not stored in the file). Untagged CMYK requires Save As. Existing native separated CMYK TIFF remains its separate exact-channel route. The Navigator, P3 hue/SV field and channel gradient tracks, primary/secondary
 ink swatches, P4 color-set/history and P8 brush pigment display that same ICC
 lookup. Numeric values, pointer gestures, saved palettes, checker and UI
 chrome are untouched. One offscreen CPU read of the same LUT supplies every

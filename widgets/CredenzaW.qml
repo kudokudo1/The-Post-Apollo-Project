@@ -106,7 +106,7 @@ PanelWindow {
         if(!retireSoulPick(q,restore))return false;q.canceled();return true;
     }
     function finishSoulImagePick(row){
-        const q=soulImagePick;if(!q||!["open","import"].includes(q.purpose)||!menuOpen||editor||editorRequest||ordinaryFiles.scanLoading||ordinaryFiles.scanError||ordinaryFiles.browseRowsDirectory!==ordinaryFiles.currentDir||row!==fileBody.selectedEntry||row.kind!=="f"||!Array.isArray(row.identity)||!row.modifiedExact||!row.changeExact||!(/\.(png|jpe?g|webp|gif|svg)$/i).test(row.name))return false;
+        const q=soulImagePick;if(!q||!["open","import"].includes(q.purpose)||!menuOpen||editor||editorRequest||ordinaryFiles.scanLoading||ordinaryFiles.scanError||ordinaryFiles.browseRowsDirectory!==ordinaryFiles.currentDir||row!==fileBody.selectedEntry||row.kind!=="f"||!Array.isArray(row.identity)||!row.modifiedExact||!row.changeExact||!(/\.(png|jpe?g|webp|gif|svg|tiff?)$/i).test(row.name))return false;
         if(!retireSoulPick(q))return false;q.accepted(row);return true;
     }
     function finishSoulSavePick(name){

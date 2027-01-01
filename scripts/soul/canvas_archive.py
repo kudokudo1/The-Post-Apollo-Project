@@ -1073,13 +1073,13 @@ def chosen_photo_bytes(title="Choose a local Canvas photo"):
 def normalize_picture(raw,local_format=None,retain_rgb_source=False,convert_for_target=False,target_raw=None):
     from PIL import Image, ImageFile, ImageOps
     need(isinstance(raw,bytes) and 0<len(raw)<=(FileTarget.LIMIT if local_format else MAX_IMAGE_BYTES) and not ImageFile.LOAD_TRUNCATED_IMAGES,"IMAGE_FILE_LIMIT")
-    declared_size=None;working=None
+    declared_size=None;working=None;output_profile=None;cmyk_input=False
     if local_format=="svg":
         # Only the self-contained flattened SVG produced by Save As is admitted.
         match=re.fullmatch(rb'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="([0-9]+)" height="([0-9]+)" viewBox="0 0 \1 \2"><title>Flattened artwork export</title><image width="\1" height="\2" xlink:href="data:image/png;base64,([A-Za-z0-9+/=]+)"/></svg>\n',raw)
         need(match is not None,"ONLY_SELF_CONTAINED_SOUL_SVG_SUPPORTED")
         declared_size=(int(match.group(1)),int(match.group(2)));raw=base64.b64decode(match.group(3),validate=True);local_format="png"
-    formats=("PNG","JPEG","WEBP","GIF") if local_format else ("PNG","JPEG","WEBP")
+    formats=("PNG","JPEG","WEBP","GIF","TIFF") if local_format else ("PNG","JPEG","WEBP")
     with warnings.catch_warnings():
         warnings.simplefilter("error",Image.DecompressionBombWarning)
         with Image.open(io.BytesIO(raw),formats=formats) as probe:
@@ -1095,6 +1095,13 @@ def normalize_picture(raw,local_format=None,retain_rgb_source=False,convert_for_
             # embedded working profile separately, never as a duplicate raw
             # image tag that could be converted by the display twice.
             raw_icc=source.info.get("icc_profile")
+            if retain_rgb_source and source.mode=="CMYK":
+                cmyk_input=True
+                if raw_icc:
+                    try:
+                        q=Icc.proof_ref(raw_icc,"relative")
+                        if q["space"]=="CMYK":output_profile=raw_icc
+                    except (ValueError,ImportError):output_profile=None
             if retain_rgb_source and raw_icc and source.mode in ("RGB","RGBA","P","PA"):
                 try:Icc.working_receipt(raw_icc);working=raw_icc
                 except (ValueError,ImportError):working=None
@@ -1121,7 +1128,7 @@ def normalize_picture(raw,local_format=None,retain_rgb_source=False,convert_for_
                     target=io.BytesIO();pixels.save(target,format="PNG",icc_profile=None)
                 png=target.getvalue()
     need(0<len(png)<=MAX_ASSET_BYTES,"IMAGE_ASSET_LIMIT")
-    return (png,w,h,working) if retain_rgb_source else (png,w,h)
+    return (png,w,h,working,output_profile,cmyk_input) if retain_rgb_source else (png,w,h)
 
 
 def admit_picture(raw,local_format=None,retain_rgb_source=False,convert_for_target=False,target_working=None):
@@ -1130,8 +1137,8 @@ def admit_picture(raw,local_format=None,retain_rgb_source=False,convert_for_targ
         root=folder(False);need(root is not None,"WORKING ICC ASSET UNAVAILABLE")
         try:target_raw,_=Icc.verify_working(asset_folder(root,False),target_working)
         except (ValueError,OSError,ImportError):raise Refused("WORKING ICC ASSET UNAVAILABLE") from None
-    if retain_rgb_source:png,w,h,working=normalize_picture(raw,local_format,True)
-    else:png,w,h=normalize_picture(raw,local_format,False,convert_for_target,target_raw);working=None
+    if retain_rgb_source:png,w,h,working,output_profile,cmyk_input=normalize_picture(raw,local_format,True)
+    else:png,w,h=normalize_picture(raw,local_format,False,convert_for_target,target_raw);working=None;output_profile=None;cmyk_input=False
     root=folder(True);assets=asset_folder(root,True)
     sha=hashlib.sha256(png).hexdigest()
     record={"kind":"image","sha256":sha,"width":w,"height":h}
@@ -1153,6 +1160,13 @@ def admit_picture(raw,local_format=None,retain_rgb_source=False,convert_for_targ
     if working is not None:
         q,path=Icc.admit_working_bytes(assets,working)
         result["working"]={"profile":q,"source":path.as_uri()}
+    if cmyk_input:
+        if output_profile is not None:
+            # An opened flattened CMYK bitmap is editable as converted sRGB,
+            # but same-file Save keeps its actual CMYK output profile.
+            q,path=Icc.admit_proof_bytes(assets,output_profile,"relative",hashlib.sha256(output_profile).hexdigest())
+            result["openedOutputProfile"]=q
+        else:result["requiresSaveAs"]=True
     return result
 
 
@@ -1403,7 +1417,9 @@ def run(req):
         try:raw,receipt=FileTarget.read_selected(req["path"],req["identity"],req["size"],req["modified"],req["change"])
         except FileTarget.Invalid as exc:raise Refused(str(exc)) from None
         result=admit_picture(raw,receipt["format"],retain_rgb_source=op=="open-local-image",convert_for_target=op=="import-local-image",target_working=req.get("targetWorking"))
-        if op=="open-local-image":result["fileTarget"]=receipt
+        if op=="open-local-image":
+            if result.get("openedOutputProfile"):receipt["background"]="paper"
+            result["fileTarget"]=receipt
         return result
     if op in ("import-clipboard","import-photo","import-file-object-clipboard","import-file-object-photo"):
         existing=op.startswith("import-file-object-")

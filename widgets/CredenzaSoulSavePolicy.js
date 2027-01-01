@@ -9,7 +9,7 @@ function generic(value){
 }
 function spec(value){
     return generic(value)||value&&Object.keys(value).sort().join(",")==="background,format,name"
-        && ["png","jpeg","webp","svg","gif"].includes(value.format)
+        && ["png","jpeg","webp","svg","gif","tiff"].includes(value.format)
         && ["paper","guide","alpha"].includes(value.background)
         && !(["jpeg","gif"].includes(value.format)&&value.background==="alpha")
         && typeof value.name==="string"&&value.name.length>0&&value.name.length<=48;
@@ -17,7 +17,7 @@ function spec(value){
 function proposed(value){
     if(!spec(value))return "";
     let name=value.name.replace(/[\\/:*?"<>|\x00-\x1f\x7f]/g,"_").replace(/^[. ]+|[. ]+$/g,"")||"Canvas";
-    name=name.replace(generic(value)?/\.(md|markdown|mp4|tiff?)$/i:/\.(png|jpe?g|webp|svg|gif)$/i,"")||"Canvas";
+    name=name.replace(generic(value)?/\.(md|markdown|mp4|tiff?)$/i:/\.(png|jpe?g|webp|svg|gif|tiff?)$/i,"")||"Canvas";
     return name+suffixes[value.format];
 }
 function filename(value,format){

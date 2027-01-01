@@ -16,7 +16,7 @@ MAX_SIDE = 8192
 MAX_PIXELS = 16_777_216
 TILE = 512
 MAX_LINE = 1_500_000
-FORMATS = {"png": ".png", "jpeg": ".jpg", "webp": ".webp", "svg": ".svg", "gif": ".gif"}
+FORMATS = {"png": ".png", "jpeg": ".jpg", "webp": ".webp", "svg": ".svg", "gif": ".gif", "tiff": ".tiff"}
 
 
 class Refused(ValueError):
@@ -35,11 +35,19 @@ def exact_int(v):
 def header(raw):
     basic={"format","width","height","dpi","paper","name"}
     extended=basic|{"background","target"}
-    need(type(raw) is dict and set(raw)-{"workingProfile"} in (basic,extended,extended|{"destination"}),"EXPORT_INVALID_HEADER")
+    need(type(raw) is dict and set(raw)-{"workingProfile","outputProfile","embedIcc"} in (basic,extended,extended|{"destination"}),"EXPORT_INVALID_HEADER")
+    if "embedIcc" in raw:need(type(raw["embedIcc"]) is bool,"INVALID ICC EMBED CHOICE")
     if "workingProfile" in raw:
         import color_profile_store as Icc
         Icc.working_ref(raw["workingProfile"])
         need(raw.get("background")!="guide","WORKING ICC GUIDE EXPORT UNAVAILABLE")
+    if "outputProfile" in raw:
+        import color_profile_store as Icc
+        profile=Icc.ref(raw["outputProfile"])
+        need(raw.get("background")!="guide","OUTPUT ICC GUIDE EXPORT UNAVAILABLE")
+        need(raw.get("format")!="gif","OUTPUT ICC NOT SUPPORTED FOR GIF")
+        if profile["space"]=="CMYK":
+            need(raw.get("format") in ("jpeg","tiff") and raw.get("background")=="paper","CMYK OUTPUT REQUIRES OPAQUE JPEG OR TIFF")
     fmt, w, h, dpi, paper, name = (raw[k] for k in ("format", "width", "height", "dpi", "paper", "name"))
     need(type(fmt) is str and fmt in FORMATS, "EXPORT_FORMAT_UNSUPPORTED")
     need(exact_int(w) and exact_int(h) and 1 <= w <= MAX_SIDE and 1 <= h <= MAX_SIDE and w*h <= MAX_PIXELS, "EXPORT_PIXEL_LIMIT")
@@ -101,22 +109,48 @@ def encoded_image(meta, image, output):
         background.alpha_composite(image)
         image=background
     icc={}
-    if meta.get("workingProfile"):
+    source_raw=None;output_raw=None;output_mode="RGB"
+    if meta.get("workingProfile") or meta.get("outputProfile"):
         import canvas_archive as Archive
         import color_profile_store as Icc
-        try:raw,_=Icc.verify_working(Archive.asset_folder(Archive.folder(False),False),meta["workingProfile"])
-        except (ValueError,OSError,ImportError,TypeError):raise Refused("WORKING ICC ASSET UNAVAILABLE") from None
+        try:
+            assets=Archive.asset_folder(Archive.folder(False),False)
+            if meta.get("workingProfile"):source_raw,_=Icc.verify_working(assets,meta["workingProfile"])
+            if meta.get("outputProfile"):
+                q=meta["outputProfile"];Icc.verify(assets,q);output_raw,_=Icc.raw_at(assets,q["digest"]);output_mode=q["space"]
+        except (ValueError,OSError,ImportError,TypeError):raise Refused("ICC ASSET UNAVAILABLE") from None
+    if output_raw is not None:
+        # This is actual one-way conversion into output-device RGB or CMYK,
+        # never the monitor-preview round trip. Source alpha is independent.
+        from PIL import ImageCms
+        from color_profile_proof import checked_profile,INTENTS
+        source=checked_profile(source_raw) if source_raw is not None else ImageCms.createProfile("sRGB")
+        target=checked_profile(output_raw)
+        try:
+            t=ImageCms.buildTransformFromOpenProfiles(source,target,"RGB",output_mode,renderingIntent=INTENTS[meta["outputProfile"]["intent"]])
+            rgb=image.convert("RGB");converted=ImageCms.applyTransform(rgb,t)
+            if output_mode=="RGB" and not flatten:converted.putalpha(image.getchannel("A"))
+            image=converted
+        except ImageCms.PyCMSError:raise Refused("OUTPUT ICC CONVERSION REFUSED") from None
+        if meta.get("embedIcc",True):icc={"icc_profile":output_raw}
+    elif source_raw is not None:
         if fmt=="gif":
-            # GIF cannot embed an RGB ICC; encode actual sRGB colors rather
-            # than silently treating the stored working numbers as sRGB.
             from PIL import ImageCms
             from color_profile_proof import working_profile
-            _,t,_=working_profile(raw)
+            _,t,_=working_profile(source_raw)
             try:image=ImageCms.applyTransform(image.convert("RGB"),t)
             except ImageCms.PyCMSError:raise Refused("WORKING ICC GIF CONVERSION REFUSED") from None
-        else:icc={"icc_profile":raw}
+        elif meta.get("embedIcc",True):icc={"icc_profile":source_raw}
+    elif meta.get("embedIcc",False) and fmt!="gif":
+        from PIL import ImageCms
+        icc={"icc_profile":ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()}
+    # Pillow transforms can attach profile metadata even when embedding is off.
+    image.info.pop("icc_profile",None)
     if fmt=="jpeg":
-        image.convert("RGB").save(output,format="JPEG",quality=95,subsampling=0,dpi=(meta["dpi"],)*2,**icc)
+        pixels=image if output_mode=="CMYK" else image.convert("RGB")
+        pixels.save(output,format="JPEG",quality=95,subsampling=0,dpi=(meta["dpi"],)*2,**icc)
+    elif fmt=="tiff":
+        image.save(output,format="TIFF",compression="tiff_deflate",dpi=(meta["dpi"],)*2,**icc)
     elif fmt=="webp":
         image.save(output,format="WEBP",lossless=True,exact=True,**icc)
     elif fmt=="gif":
@@ -136,7 +170,7 @@ def encoded_image(meta, image, output):
 def write_new(path, meta, image, return_receipt=False):
     path=Path(path)
     suffix=FORMATS[meta["format"]]
-    acceptable={suffix,".jpeg"} if suffix==".jpg" else {suffix}
+    acceptable={suffix,".jpeg"} if suffix==".jpg" else {suffix,".tif"} if suffix==".tiff" else {suffix}
     if path.suffix.lower() not in acceptable:
         need(not path.suffix, "EXPORT_EXTENSION_MISMATCH")
         path=path.with_suffix(suffix)
@@ -170,7 +204,7 @@ def selected_destination(value, fmt):
     need(type(parent) is list and len(parent)==2 and all(type(x) is str and re.fullmatch(r"[0-9]+",x) for x in parent),"SAVE_DESTINATION_IDENTITY_INVALID")
     need(type(name) is str and name==name.strip() and name not in ("",".","..")
          and len(os.fsencode(name))<=255 and not any(c in "/\\" or ord(c)<32 or ord(c)==127 for c in name),"SAVE_INVALID_NAME")
-    acceptable={FORMATS[fmt],".jpeg"} if fmt=="jpeg" else {FORMATS[fmt]}
+    acceptable={FORMATS[fmt],".jpeg"} if fmt=="jpeg" else {FORMATS[fmt],".tif"} if fmt=="tiff" else {FORMATS[fmt]}
     need(Path(name).suffix.lower() in acceptable,"EXPORT_EXTENSION_MISMATCH")
     return Path(folder),parent,name
 

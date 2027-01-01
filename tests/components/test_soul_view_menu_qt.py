@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory() as d:
         yield item
         for child in item.childItems():yield from descend(child)
     art=next(item for item in descend(settings) if item.objectName()=="settingsBoardArtwork")
-    assert art.isVisible() and art.property("source").toString().endswith("/assets/icons/settings-board.svg")
+    assert art.isVisible() and art.property("opticalMaster")=="compact" and art.property("importantInk") and art.property("source").toString().endswith("/assets/icons/settings-board-compact-magenta.svg")
     click(settings);assert panel.property("gridSettings")
     click(settings);assert not panel.property("gridSettings")
     grid.forceActiveFocus();QTest.keyClick(window,Qt.Key_Escape);QTest.qWait(80)

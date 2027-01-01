@@ -407,6 +407,13 @@ class CanvasArchiveTest(unittest.TestCase):
             self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],orphan)
             for bad in ("layer-2","layer-3","folder-1",True):
                 self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[base,dict(clip,clipBaseId=bad)])})["ok"])
+            folder={"id":"folder-1","name":"Clip folder","parentId":"","collapsed":False,"blendMode":"normal","opacity":70}
+            grouped=dict(doc,layerFolders=[folder],nextLayerFolderId=2,selectedFolderId="",layers=[dict(base,folderId="folder-1"),dict(clip,clipBaseId="folder-1")])
+            grouped_entry=call({"operation":"save","source":None,"document":grouped})["entry"]
+            self.assertEqual(call({"operation":"open","ref":grouped_entry["ref"]})["entry"]["document"],grouped)
+            for mode in ("pass-through","multiply"):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(grouped,layerFolders=[dict(folder,blendMode=mode)])})["ok"])
+            self.assertFalse(call({"operation":"save","source":None,"document":dict(grouped,layers=[dict(base,folderId="folder-1"),dict(clip,clipBaseId="folder-2")])})["ok"])
 
     def test_optional_camera_rotation_exact_and_strict(self):
         spec=importlib.util.spec_from_file_location("canvas_archive",SCRIPT);owner=importlib.util.module_from_spec(spec);spec.loader.exec_module(owner)

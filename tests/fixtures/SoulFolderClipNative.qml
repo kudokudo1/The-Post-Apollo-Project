@@ -1,0 +1,52 @@
+import QtQuick
+import QtTest
+import Quickshell
+import "widgets"
+import "widgets/SoulExportScopePolicy.js" as Scope
+import "widgets/SoulTimelapsePolicy.js" as Timeline
+ShellRoot {
+    id:h;property int step:0;property int ticks:0;property bool failed:false;property var tile:null;property string error:""
+    TestEvent{id:pointer}
+    SoulArtboardDraft{id:doc}
+    SoulLayoutDraft{id:layout}
+    SoulCanvasArchiveReader{id:archive;doc:doc}
+    Window{id:window;visible:true;width:1400;height:900;color:"#14101f"
+        SoulWorkspace{id:work;anchors.fill:parent;draft:layout;artboardDraft:doc;canvasArchive:archive;editorOpen:false;artboardOpen:false;helpOpen:false}
+        SoulCanvasExportCapture{id:exporter;onTileReady:t=>h.tile=t;onRefused:r=>h.error=r}
+    }
+    function find(i,n){if(!i)return null;if(i.objectName===n)return i;for(const c of i.children||[]){const p=find(c,n);if(p)return p;}return null;}
+    function get(n){return find(work,n)}
+    function check(ok,label){if(!ok){failed=true;console.error("SOUL_FOLDER_CLIP_FAIL",step,label,doc.notice);Qt.exit(1);}return ok;}
+    function click(i){return !!i&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0)}
+    function paint(x,y,w,h,color,opacity=100){const rows=Array.from({length:h},(_,i)=>({x:x,y:y+i,w:w}));return doc.commitRegion(rows,{kind:"solid",color:color,opacity:opacity});}
+    function sample(next,board=doc.selectedBoard){tile=null;error="";if(!check(exporter.start(board,doc.layerList(board),120,120),"actual export start"))return;step=next;}
+    function single(next){tile=null;error="";const scope=Scope.singleLayer(doc.selectedBoard,"layer-3");if(!check(scope.ok&&!!scope.clipMask&&exporter.startScope(scope),"actual single-layer group alpha export"))return;step=next;}
+    function rgba(x,y){const codes="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",start=(y*120+x)*4;return Array.from({length:4},(_,c)=>{const i=start+c,at=Math.floor(i/3)*4,n=i%3,a=codes.indexOf(tile.rgba[at+n]),b=codes.indexOf(tile.rgba[at+n+1]);return ((a<<(2+2*n))|(b>>(4-2*n)))&255;});}
+    function near(a,b,tolerance=2){return a.every((v,i)=>Math.abs(v-b[i])<=tolerance)}
+    function expect(groupOpacity=100,only=false){if(error){check(false,error);return false;}if(!tile)return false;const a=rgba(40,40),b=rgba(70,40),blue=rgba(12,40),clear=rgba(100,40);return check(near(a,[0,255,0,Math.round(255*groupOpacity/100)])&&near(b,[0,255,0,Math.round(128*groupOpacity/100)])&&near(blue,only?[0,0,0,0]:[0,0,255,255])&&near(clear,[0,0,0,0]),"actual isolated group alpha/RGB "+JSON.stringify([a,b,blue,clear]));}
+    function layer(id){return doc.layerList(doc.selectedBoard).find(l=>l.id===id)}
+    Timer{interval:180;repeat:true;running:true;onTriggered:{
+        if(h.failed)return;if(++h.ticks>250){h.check(false,"deadline");return;}
+        const b=doc.selectedBoard;
+        if(h.step===0){window.requestActivate();if(!window.active)return;layout.setExtent("right-inner",240);layout.setPaneExtent(6,600);if(Quickshell.env("SOUL_GROUP_PHASE")==="read"){if(!archive.busy&&archive.refresh())h.step=20;return;}
+            const meta={dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:null};
+            if(!h.check(doc.spawnCanvas(480,360,120,120,meta,"Folder clip native")&&h.paint(5,10,12,80,"#0000ff")&&doc.addLayer()&&h.paint(30,20,25,40,"#ff0000")&&h.paint(60,20,25,40,"#ff0000",50)&&doc.createFolderForSelectedLayer()&&doc.selectLayer("layer-1")&&doc.addLayer()&&doc.moveLayerAt("layer-3","","",true)&&h.paint(10,10,100,80,"#00ff00"),"actual independent backdrop, isolated folder base and clip pigment"))return;
+            if(!h.check(doc.setFolderBlend("folder-1","pass-through")&&!doc.toggleLayerClip()&&doc.notice==="NORMAL FOLDER REQUIRED FOR CLIPPING"&&doc.setFolderBlend("folder-1","normal"),"explicit non-Normal clipping refusal"))return;h.step=1;return;
+        }
+        if(h.step===1){const row=h.get("soulPane6LowerButton_1");if(!row||!row.visible)return;if(!h.check(h.click(row)&&h.layer("layer-3").clipBaseId==="folder-1","actual P6 clip to Normal folder"))return;h.sample(2);return;}
+        if(h.step===2){if(!h.expect())return;if(!h.check(!doc.setFolderBlend("folder-1","pass-through")&&doc.setFolderOpacity("folder-1",50),"clip base mode protected; group opacity after alpha"))return;h.sample(3);return;}
+        if(h.step===3){if(!h.expect(50))return;if(!h.check(doc.setFolderOpacity("folder-1",100),"restore folder opacity"))return;h.single(4);return;}
+        if(h.step===4){if(!h.expect(100,true))return;if(!h.check(doc.addAdjustmentLayer()&&h.layer("layer-4").clipBaseId==="folder-1"&&doc.selectLayer("layer-3")&&doc.addLayer()&&h.layer("layer-5").clipBaseId==="folder-1","add inherits exact same Normal-folder clipping chain"))return;
+            if(!h.check(doc.layerList(doc.selectedBoard).map(l=>l.id).join(",")==="layer-1,layer-2,layer-3,layer-5,layer-4","insert in actual chain order"))return;
+            if(!h.check(doc.undoEdit()&&!h.layer("layer-5")&&doc.redoEdit()&&h.layer("layer-5").clipBaseId==="folder-1","exact insertion undo and redo"))return;
+            if(!h.check(doc.toggleSolo("layer-3")&&!h.layer("layer-1").visible&&h.layer("layer-2").visible&&doc.toggleSolo("layer-3")&&h.layer("layer-1").visible,"solo shows actual group base and restores unrelated visibility"))return;
+            if(!h.check(!doc.moveLayerAt("layer-3","","",false),"move cannot split active clip chain"))return;
+            const frame=Timeline.checkpoint(doc.selectedBoard),materialized=Timeline.materialize(frame,0,{});if(!h.check(frame&&materialized&&materialized.layers.find(l=>l.id==="layer-3").clipBaseId==="folder-1","timelapse retains exact group clip reference"))return;h.sample(5,materialized);return;}
+        if(h.step===5){if(!h.expect())return;if(!h.check(archive.saveSelected(false),"actual archive save"))return;h.step=6;return;}
+        if(h.step===6){if(archive.busy)return;if(!h.check(doc.selectedBoard.archiveRef,"actual archive receipt"))return;console.info("SOUL_FOLDER_CLIP_WRITE_PASS");Qt.quit();return;}
+        if(h.step===20){if(archive.busy)return;if(!h.check(archive.entries.length===1&&archive.open(archive.entries[0].ref),"actual cold read"))return;h.step=21;return;}
+        if(h.step===21){if(archive.busy)return;if(!h.check(h.layer("layer-3").clipBaseId==="folder-1"&&h.layer("layer-4").clipBaseId==="folder-1"&&h.layer("layer-5").clipBaseId==="folder-1","cold exact group clipping chain"))return;h.sample(22);return;}
+        if(h.step===22){if(!h.expect())return;h.single(23);return;}
+        if(h.step===23){if(!h.expect(100,true))return;console.info("SOUL_FOLDER_CLIP_READ_PASS");Qt.quit();return;}
+    }}
+}

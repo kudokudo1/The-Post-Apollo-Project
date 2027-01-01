@@ -232,7 +232,13 @@ def document(obj):
             if "locked" in layer:need(type(layer["locked"]) is bool,"INVALID_LAYER_LOCK")
             if "referenceLayer" in layer:need(type(layer["referenceLayer"]) is bool and (not layer["referenceLayer"] or layer.get("storageType")!="adjustment"),"INVALID_REFERENCE_LAYER")
             if "linkGroupId" in layer:need(isinstance(layer["linkGroupId"],str) and re.fullmatch(r"link-[1-9][0-9]{0,8}",layer["linkGroupId"]) and "nextLinkGroupId" in obj and int(layer["linkGroupId"][5:])<obj["nextLinkGroupId"],"INVALID_LAYER_LINK")
-            if "clipBaseId" in layer:need(isinstance(layer["clipBaseId"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["clipBaseId"]) and layer["clipBaseId"]!=layer["id"] and int(layer["clipBaseId"][6:])<next_id,"INVALID_CLIP_BASE")
+            if "clipBaseId" in layer:
+                clip=layer["clipBaseId"];need(isinstance(clip,str),"INVALID_CLIP_BASE")
+                if re.fullmatch(r"folder-[1-9][0-9]{0,8}",clip):
+                    need("layerFolders" in obj and int(clip[7:])<next_folder,"INVALID_CLIP_BASE")
+                    folder=next((f for f in folders if f["id"]==clip),None)
+                    need(folder is None or folder.get("blendMode","normal")=="normal","CLIP_BASE_FOLDER_REQUIRES_NORMAL")
+                else:need(re.fullmatch(r"layer-[1-9][0-9]{0,8}",clip) and clip!=layer["id"] and int(clip[6:])<next_id,"INVALID_CLIP_BASE")
             if "folderId" in layer:need(isinstance(layer["folderId"],str) and layer["folderId"] in folder_ids,"INVALID_LAYER_FOLDER")
             if "blendMode" in layer:need(layer["blendMode"] in ("normal","darken","multiply","color-burn","linear-burn","subtract","lighten","screen","color-dodge","glow-dodge","add","add-glow","overlay","soft-light","hard-light","difference","vivid-light"),"INVALID_BLEND_MODE")
             if "tagId" in layer:need(isinstance(layer["tagId"],str) and layer["tagId"] in tag_ids,"INVALID_LAYER_TAG")
@@ -322,8 +328,12 @@ def document(obj):
             shown={t["id"]}|path(t.get("folderId",""))
             if t.get("clipBaseId"):
                 base=next((l for l in ls if l["id"]==t["clipBaseId"]),None)
-                need(base is not None and base.get("folderId","")==t.get("folderId",""),"INVALID_SOLO_CLIP")
-                shown.add(base["id"])
+                if t["clipBaseId"].startswith("folder-"):
+                    basefolder=byfolder.get(t["clipBaseId"]);need(basefolder is not None and basefolder["parentId"]==t.get("folderId","") and basefolder.get("blendMode","normal")=="normal","INVALID_SOLO_CLIP")
+                    shown.add(basefolder["id"]);shown|={l["id"] for l in ls if basefolder["id"] in path(l.get("folderId","")) and before[l["id"]]};shown|={v["id"] for v in fs if basefolder["id"] in path(v["id"]) and before[v["id"]]}
+                else:
+                    need(base is not None and base.get("folderId","")==t.get("folderId",""),"INVALID_SOLO_CLIP")
+                    shown.add(base["id"])
         else:
             shown=path(f["id"])
             shown|={l["id"] for l in ls if f["id"] in path(l.get("folderId","")) and before[l["id"]]}

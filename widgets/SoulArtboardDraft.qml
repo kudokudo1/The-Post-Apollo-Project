@@ -501,11 +501,12 @@ QtObject{
     function replayLayerMask(record,entry,reverse){const l=record.layers.find(v=>v.id===entry.layerId),expected=reverse?entry.to:entry.from,value=reverse?entry.from:entry.to;if(!l||Folders.locked(record,l)||JSON.stringify(l.mask??null)!==JSON.stringify(expected))return false;if(value)l.mask=copy(value);else delete l.mask;return true;}
     function maskColor(hex){const n=Math.round(.2126*parseInt(hex.slice(1,3),16)+.7152*parseInt(hex.slice(3,5),16)+.0722*parseInt(hex.slice(5,7),16));return "#"+n.toString(16).padStart(2,"0").repeat(3);}
     function layerClipTarget(board,layer){return Folders.clipTarget(board,layer);}
+    function layerClipUnavailableReason(board,layer){return Folders.clipUnavailableReason(board,layer);}
     function layerClipResolved(board,layer){return Folders.resolvedClip(board,layer);}
     function toggleLayerClip(){
-        const b=selectedBoard,l=selectedLayer(b);if(!b||!l||isGuideLayer(l)||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft||Folders.locked(b,l)){notice="SELECT AN UNLOCKED ARTWORK OR CORRECTION LAYER";return false;}
-        const prior=l.clipBaseId??null,next=prior?null:Folders.clipTarget(b,l);if(!prior&&!next){notice="NO LOWER ARTWORK SIBLING IN THIS FOLDER";return false;}
-        const entry={kind:"layer-clip",layerId:l.id,from:prior,to:next};if(!editLayers(record=>replayLayerClip(record,entry,false)))return false;pushArtworkHistory(b.id,entry);notice=next?"CLIPPED TO LOWER LAYER":"CLIPPING REMOVED";return true;
+        const b=selectedBoard,l=selectedLayer(b);if(!b||b.selectedFolderId||!l||isGuideLayer(l)||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft||Folders.locked(b,l)){notice="SELECT AN UNLOCKED ARTWORK OR CORRECTION LAYER";return false;}
+        const prior=l.clipBaseId??null,next=prior?null:Folders.clipTarget(b,l);if(!prior&&!next){notice=Folders.clipUnavailableReason(b,l);return false;}
+        const entry={kind:"layer-clip",layerId:l.id,from:prior,to:next};if(!editLayers(record=>replayLayerClip(record,entry,false)))return false;pushArtworkHistory(b.id,entry);notice=next?(next.startsWith("folder-")?"CLIPPED TO NORMAL FOLDER":"CLIPPED TO LOWER LAYER"):"CLIPPING REMOVED";return true;
     }
     function replayLayerClip(record,entry,reverse){
         const l=record.layers.find(v=>v.id===entry.layerId),expected=reverse?entry.to:entry.from,value=reverse?entry.from:entry.to;
@@ -745,7 +746,7 @@ QtObject{
     }
     function hitCandidates(b){
         const layers=layerList(b),ops=Folders.build(b,layers.filter(l=>l.content.length).map(l=>({layer:l,item:l.id})))??[];
-        return ops.filter(op=>op.kind==="layer").reverse().map(op=>{const l=layers.find(v=>v.id===op.item),path=Folders.ancestors(b,l)??[];const base=op.clipped?layers.find(v=>v.id===op.clipBaseId):null;return {layer:l,clipBase:base??null,opacity:l.opacity/100*path.reduce((n,f)=>n*(f.opacity??100)/100,1)*(base?base.opacity/100:1)};});
+        return ops.filter(op=>op.kind==="layer").reverse().map(op=>{const l=layers.find(v=>v.id===op.item),path=Folders.ancestors(b,l)??[];const base=op.clipped?layers.find(v=>v.id===op.clipBaseId):null,clipScope=op.clipped&&op.clipBaseId?.startsWith("folder-")?Folders.folderScope(b,op.clipBaseId):null;return {layer:l,clipBase:base??null,clipScope:clipScope,opacity:l.opacity/100*path.reduce((n,f)=>n*(f.opacity??100)/100,1)*(base?base.opacity/100:1)};});
     }
     // Select an actual visible vector mark layer, not the guide.
     // Raster or masked layers await exact sampling, rather than inferred hits.
@@ -805,6 +806,7 @@ QtObject{
         const b=selectedBoard,f=folders(b).find(v=>v.id===id);
         if(!b||!f||!Blend.validFolderMode(value)||Folders.folderLocked(b,id)||pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||transformDraft||maskEditing)return false;
         const prior=f.blendMode??null;if((prior??"normal")===value)return true;
+        if(value!=="normal"&&layerList(b).some(l=>l.clipBaseId===id)){notice="REMOVE FOLDER CLIPPING BEFORE CHANGING BLEND MODE";return false;}
         const entry={kind:"folder-blend",folderId:id,from:prior,to:value};
         if(!editLayers(record=>replayFolderBlend(record,entry,false)))return false;
         pushArtworkHistory(b.id,entry);return true;
@@ -812,6 +814,7 @@ QtObject{
     function replayFolderBlend(record,entry,reverse){
         const f=folders(record).find(v=>v.id===entry.folderId),from=reverse?entry.to:entry.from,to=reverse?entry.from:entry.to;
         if(!f||Folders.folderLocked(record,f.id)||(f.blendMode??null)!==from||to!==null&&!Blend.validFolderMode(to))return false;
+        if((to??"normal")!=="normal"&&layerList(record).some(l=>l.clipBaseId===f.id)){notice="REMOVE FOLDER CLIPPING BEFORE CHANGING BLEND MODE";return false;}
         if(to===null)delete f.blendMode;else f.blendMode=to;return true;
     }
     function renameFolder(id,value){if(!validName(value))return false;return editLayers(b=>{const f=folders(b).find(v=>v.id===id);if(!f||Folders.folderLocked(b,id))return false;f.name=value.trim();return true;});}
@@ -820,7 +823,9 @@ QtObject{
     function placeLayer(record,id,folderId,index){
         const source=record.layers.findIndex(v=>v.id===id),layer=record.layers[source];
         if(!layer||Folders.locked(record,layer)||Folders.folderLocked(record,folderId)||!Number.isInteger(index)||index<0||index>=record.layers.length)return false;
-        record.layers.splice(source,1);layer.folderId=folderId;record.layers.splice(index,0,layer);return true;
+        const before=Object.assign({},record,{layers:record.layers.map(v=>Object.assign({},v))});
+        record.layers.splice(source,1);layer.folderId=folderId;record.layers.splice(index,0,layer);
+        if(!unchangedClipRelations(before,record)){notice="MOVE CLIPPING BASE AND DEPENDENTS TOGETHER";return false;}return true;
     }
     function moveLayerAt(id,folderId,anchorId="",after=true,keepIndex=false){
         const board=selectedBoard;if(!board||pendingStroke||pendingGradient||!board.layers)return false;
@@ -876,6 +881,7 @@ QtObject{
         if(!layers.length)return {ok:false,reason:"NO VISIBLE REFERENCE ARTWORK LAYERS"};
         // Clipped reference artwork must have its exact designated base too;
         // never sample an unrelated base or silently omit a clipped reference.
+        if(layers.some(l=>l.clipBaseId?.startsWith("folder-")))return {ok:false,reason:"FOLDER CLIP REFERENCE // USE VISIBLE ARTWORK SOURCE"};
         if(layers.some(l=>l.clipBaseId&&!layers.some(base=>base.id===Folders.resolvedClip(board,l))))return {ok:false,reason:"REFERENCE CLIP REQUIRES ITS VISIBLE BASE ALSO MARKED REFERENCE"};
         return {ok:true,layers:layers,groups:true};
     }
@@ -989,7 +995,7 @@ QtObject{
         const target=ls.find(l=>l.id===state.target),folder=fs.find(f=>f.id===state.target),shown=new Set();
         if(target){
             shown.add(target.id);for(const f of Folders.ancestors(b,target)??[])shown.add(f.id);
-            const base=Folders.resolvedClip(b,target);if(base)shown.add(base);
+            const base=Folders.resolvedClip(b,target);if(base){shown.add(base);if(base.startsWith("folder-")){const scope=Folders.folderScope(b,base);if(!scope)return null;for(const l of scope.layers)if(before.get(l.id))shown.add(l.id);for(const f of scope.board.layerFolders)if(before.get(f.id))shown.add(f.id);}}
         }else if(folder){
             for(const f of Folders.folderPath(b,folder.id)??[])shown.add(f.id);
             for(const l of ls)if(Folders.ancestors(b,l)?.some(f=>f.id===folder.id)&&before.get(l.id))shown.add(l.id);
@@ -1308,7 +1314,7 @@ QtObject{
         if(layerList(b).reduce((n,v)=>n+v.content.filter(m=>m.kind==="image").length,0)>=32){notice="FILE OBJECT ASSET LIMIT";return false;}
         const layer=newLayer(b.nextLayerId,[mark]);layer.storageType="file-object";layer.name="File Object "+b.nextLayerId;
         const folder=b.selectedFolderId||(l?.folderId??"");if(folder)layer.folderId=folder;
-        const entry={kind:"layer-add",layer:copy(layer),index:layerInsertIndex(b),selectedBefore:b.selectedLayerId??"",folderBefore:b.selectedFolderId??""};
+        const index=layerInsertIndex(b,layer),entry={kind:"layer-add",layer:copy(layer),index:index,selectedBefore:b.selectedLayerId??"",folderBefore:b.selectedFolderId??""};
         if(!editLayers(r=>{if(!r.metadata){r.width=boardWidth(b);r.height=boardHeight(b);delete r.size;r.metadata={dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:null};}r.assetSources=Object.assign({},r.assetSources??{}, {[record.sha256]:source});r.nextLayerId++;r.layers.splice(entry.index,0,layer);r.selectedLayerId=layer.id;r.selectedFolderId="";return true;}))return false;
         pushArtworkHistory(b.id,entry);notice="FILE OBJECT EMBEDDED // SOURCE R1";return true;
     }
@@ -1376,7 +1382,7 @@ QtObject{
     // Storage is bottom-to-top. New artwork enters immediately above its
     // selected sibling. Keep an existing contiguous clipping run intact:
     // inserting between its base and dependents would silently orphan them.
-    function layerInsertIndex(b){
+    function layerInsertIndex(b,inserted=null){
         const ls=layerList(b),folder=b.selectedFolderId??"";
         if(folder){
             let last=-1;
@@ -1386,7 +1392,14 @@ QtObject{
         const l=selectedLayer(b),i=ls.findIndex(v=>v.id===l?.id);
         if(i<0)return ls.length;
         const siblings=Folders.siblings(b,l.folderId??""),start=siblings.findIndex(v=>v.kind==="layer"&&v.data.id===l.id);
-        const base=Folders.resolvedClip(b,l)??l.id;
+        const selectedBase=Folders.resolvedClip(b,l),base=selectedBase??(isGuideLayer(l)?Folders.clipTarget(b,l):l.id);
+        // Inherit the exact contiguous clipping chain instead of splitting
+        // it. Guides retain their own no-pigment/no-clipping admission.
+        const nextSibling=siblings.slice(start+1).find(e=>e.kind!=="layer"||!isGuideLayer(e.data));
+        if(base&&inserted&&!isGuideLayer(inserted)&&(inserted.folderId??"")===(l.folderId??"")
+                &&(selectedBase||nextSibling?.kind==="layer"&&Folders.resolvedClip(b,nextSibling.data)===base)){
+            inserted.clipBaseId=base;return i+1;
+        }
         let index=i+1;
         for(let j=start+1;j<siblings.length;j++){
             const e=siblings[j];
@@ -1402,7 +1415,7 @@ QtObject{
         const n=b.nextLayerId,layer=newLayer(n,[{kind:"fill-layer",recipe:q}]);
         layer.storageType="fill-layer";layer.name=kind[0].toUpperCase()+kind.slice(1)+" Fill "+n;
         const folder=b.selectedFolderId||(selectedLayer(b)?.folderId??"");if(folder)layer.folderId=folder;
-        const index=layerInsertIndex(b),entry={kind:"layer-add",layer:copy(layer),index:index,selectedBefore:b.selectedLayerId,folderBefore:b.selectedFolderId??""};
+        const index=layerInsertIndex(b,layer),entry={kind:"layer-add",layer:copy(layer),index:index,selectedBefore:b.selectedLayerId,folderBefore:b.selectedFolderId??""};
         if(!editLayers(record=>{record.nextLayerId++;record.layers.splice(index,0,layer);record.selectedLayerId=layer.id;record.selectedFolderId="";return true;}))return false;
         pushArtworkHistory(b.id,entry);notice="EDITABLE FILL LAYER // GEAR TO CHANGE PAINT";return true;
     }
@@ -1416,7 +1429,7 @@ QtObject{
         const b=selectedBoard;if(!b||pendingRaster||pendingStroke||pendingGradient||pendingBlend||transformDraft)return false;
         const folder=b.selectedFolderId||(selectedLayer(b)?.folderId??"");if(Folders.folderLocked(b,folder)||layerList(b).length>=128||b.nextLayerId>=1000000000)return false;
         const layer=newLayer(b.nextLayerId);layer.storageType=type;if(type==="adjustment"){layer.adjustment=Adjustment.defaults();layer.name="Adjustment "+b.nextLayerId;}if(type==="vector")layer.name="Vector Layer "+b.nextLayerId;if(Coverage.active(type)){layer.coverageTint="#000000";layer.name=(type==="halftone"?"Halftone":type==="coverage8"?"8-bit":"1-bit")+" Layer "+b.nextLayerId;if(type==="halftone")layer.halftoneRecipe=Tone.defaults();}if(folder)layer.folderId=folder;
-        const index=layerInsertIndex(b);
+        const index=layerInsertIndex(b,layer);
         const entry={kind:"layer-add",layer:copy(layer),index:index,selectedBefore:b.selectedLayerId,folderBefore:b.selectedFolderId??""};
         if(!editLayers(record=>{record.nextLayerId++;record.layers.splice(index,0,layer);record.selectedLayerId=layer.id;record.selectedFolderId="";return true;}))return false;
         pushArtworkHistory(b.id,entry);notice="NEW "+layerType(layer).toUpperCase()+" LAYER";return true;
@@ -1426,7 +1439,7 @@ QtObject{
         const b=selectedBoard;if(!canCreateArtworkLayer()||!b)return false;
         const layer=newLayer(b.nextLayerId),folder=b.selectedFolderId||(selectedLayer(b)?.folderId??"");
         if(folder)layer.folderId=folder;
-        const index=layerInsertIndex(b),entry={kind:"layer-add",layer:copy(layer),index:index,selectedBefore:b.selectedLayerId,folderBefore:b.selectedFolderId??""};
+        const index=layerInsertIndex(b,layer),entry={kind:"layer-add",layer:copy(layer),index:index,selectedBefore:b.selectedLayerId,folderBefore:b.selectedFolderId??""};
         if(!editLayers(record=>{record.nextLayerId++;record.layers.splice(index,0,layer);record.selectedLayerId=layer.id;record.selectedFolderId="";return true;}))return false;
         pushArtworkHistory(b.id,entry);return true;
     }
@@ -1737,7 +1750,7 @@ QtObject{
         const stats=inkStats(b),layers=layerList(b),serial=b.nextLayerId??2;if(layers.length>=128||serial>=1000000000||stats.strokes>=maxDocumentStrokes||stats.layers>=maxStrokeLayers||stats.runs+mark.runs.length>32768){notice="PASTE DOCUMENT LIMIT";return false;}
         const folder=b.selectedFolderId||(selectedLayer(b)?.folderId??"");if(Folders.folderLocked(b,folder)){notice="DESTINATION FOLDER LOCKED";return false;}
         const layer=newLayer(serial,[mark]);layer.storageType="raster";if(folder)layer.folderId=folder;
-        const entry={kind:"layer-add",layer:copy(layer),index:layerInsertIndex(b),selectedBefore:b.selectedLayerId??"layer-1",folderBefore:b.selectedFolderId??""};
+        const index=layerInsertIndex(b,layer),entry={kind:"layer-add",layer:copy(layer),index:index,selectedBefore:b.selectedLayerId??"layer-1",folderBefore:b.selectedFolderId??""};
         if(!editLayers(record=>{record.nextLayerId++;record.layers.splice(entry.index,0,layer);if(JSON.stringify(record.layers).length>780000){notice="PASTE DOCUMENT BYTE LIMIT";return false;}record.selectedLayerId=layer.id;record.selectedFolderId="";return true;}))return false;
         pushArtworkHistory(b.id,entry);notice="PASTED AS RASTER LAYER";return true;
     }
@@ -1749,7 +1762,9 @@ QtObject{
             record.selectedFolderId=folders(record).some(f=>f.id===entry.folderBefore)?entry.folderBefore:"";return true;
         }
         if(record.layers.some(l=>l.id===entry.layer.id)||Folders.folderLocked(record,entry.layer.folderId??""))return false;
-        record.layers.splice(Math.min(entry.index,record.layers.length),0,copy(entry.layer));record.selectedLayerId=entry.layer.id;record.selectedFolderId="";return true;
+        record.layers.splice(Math.min(entry.index,record.layers.length),0,copy(entry.layer));
+        if(entry.layer.clipBaseId&&Folders.resolvedClip(record,entry.layer)!==entry.layer.clipBaseId){notice="CLIPPING BASE CHANGED // REDO REFUSED";return false;}
+        record.selectedLayerId=entry.layer.id;record.selectedFolderId="";return true;
     }
     function textHit(x,y,kind){
         const b=selectedBoard,l=selectedLayer(b);if(!b||!l||Folders.locked(b,l)||!Folders.visible(b,l))return null;
@@ -1788,7 +1803,7 @@ QtObject{
         if(!p||serial>=1000000000||stats.strokes>=maxDocumentStrokes||stats.textChars+recipe.text.length>32768||stats.layers>=maxStrokeLayers){notice="TEXT DOCUMENT LIMIT";return false;}
         const folder=b.selectedFolderId||(l?.folderId??""),mark=textRecord("text-"+serial,p[0],p[1],recipe);
         const layer=newLayer(layerSerial,[mark]);layer.name="Text "+serial;if(folder)layer.folderId=folder;
-        const entry={kind:"layer-add",layer:copy(layer),index:layerInsertIndex(b),selectedBefore:b.selectedLayerId??"layer-1",folderBefore:b.selectedFolderId??""};
+        const index=layerInsertIndex(b,layer),entry={kind:"layer-add",layer:copy(layer),index:index,selectedBefore:b.selectedLayerId??"layer-1",folderBefore:b.selectedFolderId??""};
         if(!editLayers(record=>{if(Folders.folderLocked(record,folder)||record.nextLayerId!==layerSerial||(record.nextTextId??1)!==serial)return false;record.nextTextId=serial+1;record.nextLayerId++;record.layers.splice(entry.index,0,layer);record.selectedLayerId=layer.id;record.selectedFolderId="";return true;}))return false;
         pushArtworkHistory(b.id,entry);notice="EDITABLE TEXT LAYER CREATED";return true;
     }

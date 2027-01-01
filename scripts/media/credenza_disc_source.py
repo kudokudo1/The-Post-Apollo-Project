@@ -109,6 +109,9 @@ def photo_preview(proof):
                     w,h=image.size
                     if w <= 0 or h <= 0 or w*h > 32_000_000 or max(w,h)>16000:
                         return None
+                    # Record the verified original dimensions before JPEG draft
+                    # or thumbnail downsampling; EXIF orientation is physical.
+                    sw,sh=(h,w) if image.getexif().get(274,1) in (5,6,7,8) else (w,h)
                     image.draft("RGB", (192,192))
                     image=ImageOps.exif_transpose(image)
                     image.thumbnail((192,192), Image.Resampling.LANCZOS)
@@ -119,7 +122,7 @@ def photo_preview(proof):
                     if len(encoded)>262144:
                         return None
                     photo={"format": expected.lower(), "width":image.width, "height":image.height,
-                           "png":encoded,"palette":palette}
+                           "png":encoded,"palette":palette,"sourceWidth":sw,"sourceHeight":sh}
             except (OSError, ValueError, Image.DecompressionBombError):
                 return None
         if fingerprint(os.fstat(fd)) != proof["identity"]:

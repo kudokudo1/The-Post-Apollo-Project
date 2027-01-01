@@ -11,6 +11,7 @@ import "MediaDeckConnectedRail.js" as ConnectedRail
 import "MediaDeckElevationLighting.js" as ElevationLighting
 import "MediaDeckInstrumentShape.js" as InstrumentShape
 import "CredenzaMediaSlotPolicy.js" as ShelfTop
+import "../components/PhysicalPhotoPrintPolicy.js" as Photo
 import "../components/MediaDeckCelestialStar.js" as CelestialStar
 import "../components/PrismArtwork.js" as TrayPrismArtwork
 import QtQuick.Shapes
@@ -5396,7 +5397,8 @@ PanelWindow {
                 ? physicalDiscFullDiameter*2/3 : physicalDiscFullDiameter;
         // This is a newly issued file carrier, not a disc already in flight.
         // Fit the available slot without requiring that a device can read it.
-        const d=Math.min(preferredDiameter,port.aperture,port.point.y-18);
+        const d=Photo.kind(file.name) ? Photo.carrierDiameter(file.name,file.photo,physicalDiscFullDiameter,port)
+            : Math.min(preferredDiameter,port.aperture,port.point.y-18);
         const home=d>=32 ? ShelfTop.ejectPosition(port,d,d) : null;
         if (!home) return "MAKE ROOM ABOVE THE CREDENZA SLOT TO SET OUT THIS FILE";
         const exact=Object.freeze({kind:"shelf-file",name:file.name,caption:file.name,

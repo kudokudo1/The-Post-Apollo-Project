@@ -69,18 +69,29 @@ jobs:
           bash -n tests/storage_reclaim/native_ci/run-silverblue-storage.sh
           bash -n tests/storage_reclaim/native_ci/guest-storage-cycle.sh
           python3 -B tests/appcontrol/test_btrfs_reclaim.py
+          python3 -B tests/storage_reclaim/native_ci/test_vm_diagnostics.py
       - name: Official offline Silverblue RPM layering, real empty-only Btrfs test and rollback
         shell: bash
         run: |
           set -Eeuo pipefail
-          timeout --signal=TERM --kill-after=20s 5700s \
+          mkdir -p "$RUNNER_TEMP/storage-vm-evidence"
+          timeout --signal=TERM --kill-after=30s 5700s \
             docker run --rm --device=/dev/kvm \
               --env GITHUB_ACTIONS=true --env RUNNER_ENVIRONMENT=github-hosted \
               --env GITHUB_ACTOR="$GITHUB_ACTOR" --env POST_APOLLO_STORAGE_VM_CI_ONLY=1 \
               --mount "type=bind,src=$PWD,dst=/src,readonly" \
               --mount "type=bind,src=$RUNNER_TEMP/storage-rpm,dst=/input/rpm,readonly" \
+              --mount "type=bind,src=$RUNNER_TEMP/storage-vm-evidence,dst=/evidence" \
               fedora:44 /usr/bin/bash -c '
                 set -Eeuo pipefail
-                dnf -y --setopt=gpgcheck=1 --setopt=install_weak_deps=False install curl qemu-system-x86 qemu-img xorriso genisoimage
-                bash /src/tests/storage_reclaim/native_ci/run-silverblue-storage.sh /input/rpm
+                dnf -y --setopt=gpgcheck=1 --setopt=install_weak_deps=False install curl qemu-system-x86 qemu-img xorriso genisoimage python3
+                bash /src/tests/storage_reclaim/native_ci/run-silverblue-storage.sh /input/rpm /evidence
               '
+      - name: Preserve independent console, qualification and QEMU evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: storage-silverblue-native-evidence
+          path: ${{ runner.temp }}/storage-vm-evidence/
+          if-no-files-found: warn
+          retention-days: 7

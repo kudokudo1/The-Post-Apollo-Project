@@ -2,14 +2,18 @@
 # Runs only inside a fresh networkless GitHub-hosted Fedora KVM guest.
 set -Eeuo pipefail
 export LC_ALL=C
-exec >/dev/ttyS0 2>&1
+# ttyS0 remains the independent kernel/systemd console. This device is
+# attached by the disposable host runner before each installed guest boot.
+exec >/dev/ttyS1 2>&1
+echo "STORAGE_VM_GUEST_SCRIPT_ENTRY // shell entered"
 stage=/var/lib/postapollo-storage-ci-stage
 store=/var/lib/postapollo-storage-ci-assets
 marker=/etc/postapollo-storage-ci-only
 pkg=post-apollo-storage-reclaim
 helper=/usr/libexec/post-apollo-btrfs-reclaim
 policy=/usr/share/polkit-1/actions/org.postapollo.storage.reclaim.policy
-fixture=/mnt/postapollo-storage-ci-volume
+fixture_alias=/mnt/postapollo-storage-ci-volume
+fixture="$fixture_alias"
 seed=/mnt/postapollo-storage-ci-seed
 device_path=/dev/disk/by-id/virtio-PASTORCI-DATA-v1
 fail() { echo "STORAGE_VM_FAIL // $1"; exit 78; }
@@ -74,7 +78,9 @@ PY
       echo layer_pending >"$stage"
       echo "STORAGE_VM_PASS // REAL_PENDING_ATOMIC_LOCAL_RPM"
       sync
-      systemctl reboot --no-block
+      # The host verifies this receipt and powers the same installed disk
+      # up again with the fresh data image attached only for the next phase.
+      systemctl poweroff --no-block
       exit 0
     fi
     if [[ -s /run/pa-storage-worker-result && "$(cat /run/pa-storage-worker-result)" != 0 ]]; then
@@ -115,6 +121,32 @@ layer_pending)
   fsid="$(blkid -s UUID -o value "$dev")"
   mid="$(findmnt -n -o ID --target "$fixture")"
   [[ "$fsid" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ && "$mid" =~ ^[0-9]+$ ]] || fail "TARGET_RECEIPT"
+  # The collector publishes the literal decoded mount-table target, NOT an
+  # arbitrary path that happens to open the same filesystem. On Silverblue
+  # /mnt resolves to /var/mnt. Use the exact recorded kernel mount instance.
+  fixture="$(python3 - "$fixture_alias" "$mid" "$dev" <<'CANONICAL_MOUNT'
+import json,os,re,sys
+requested,mid,device=sys.argv[1:]
+def unescape(token):
+    return re.sub(r"\\([0-7]{3})",lambda m:chr(int(m[1],8)),token)
+with open("/proc/self/mountinfo",encoding="utf-8",errors="surrogateescape") as stream:
+    rows=[]
+    for line in stream:
+        head,sep,tail=line.partition(" - ")
+        fields,fs=head.split(),tail.split()
+        if sep and len(fields)>=6 and len(fs)>=2 and fields[0]==mid:
+            rows.append((line.rstrip("\n"),fields,fs))
+assert len(rows)==1,("expected exactly one kernel mount ID",mid,rows)
+line,fields,fs=rows[0]
+target,source=unescape(fields[4]),unescape(fs[1])
+resolved=os.path.realpath(requested)
+assert target==resolved and fs[0]=="btrfs" and "rw" in fields[5].split(","),(target,resolved,fs,fields)
+assert os.path.realpath(source)==os.path.realpath(device),(source,device)
+print("STORAGE_VM_MOUNT_RECEIPT // "+json.dumps({"requested":requested,"resolved":resolved,"mountId":int(mid),"mountInfo":line,"source":source,"target":target},sort_keys=True),file=sys.stderr,flush=True)
+print(target)
+CANONICAL_MOUNT
+)" || fail "CANONICAL_MOUNT_RECEIPT"
+  [[ -d "$fixture" && "$(readlink -f "$fixture")" == "$fixture" ]] || fail "NONCANONICAL_FIXTURE"
   nochange() {
     local required="$1"; shift
     local out rc=0
@@ -122,6 +154,18 @@ layer_pending)
     [[ "$rc" != 0 ]] || fail "REFUSAL_SUCCEEDED"
     printf '%s' "$out" | python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["state"]==sys.argv[1],r' "$required" || fail "WRONG_REFUSAL"
   }
+  # Independently prove the path alias is refused, even though it resolves to
+  # the same mounted volume and the FSID/mount ID are correct. If a future
+  # fixture image has a literal /mnt, create a guest-only test alias.
+  refused_alias="$fixture_alias"
+  if [[ "$refused_alias" == "$fixture" ]]; then
+    refused_alias="$store/fixture-mount-alias"
+    ln -s -- "$fixture" "$refused_alias"
+  fi
+  [[ "$refused_alias" != "$fixture" && "$(readlink -f "$refused_alias")" == "$fixture" ]] || fail "ALIAS_NOT_DISTINCT"
+  [[ "$(findmnt -n -o ID --target "$refused_alias")" == "$mid" ]] || fail "ALIAS_ID_MISMATCH"
+  nochange stale-target "$helper" reclaim-empty-data "$refused_alias" "$fsid" "$mid"
+  echo "STORAGE_VM_PASS // CANONICAL_MOUNT_AND_ALIAS_REFUSAL"
   nochange authorization-required runuser -u nobody -- "$helper" reclaim-empty-data "$fixture" "$fsid" "$mid"
   # No agent and no active authenticated user session in this guest.
   auth_rc=0
@@ -130,13 +174,82 @@ layer_pending)
   nochange stale-target "$helper" reclaim-empty-data "$fixture" 00000000-0000-0000-0000-000000000000 "$mid"
   nochange stale-target "$helper" reclaim-empty-data "$fixture" "$fsid" "$((mid+1))"
   echo "STORAGE_VM_PASS // STALE_TARGET_AND_UNAUTHORIZED_REQUEST_REFUSED"
+  # Read-only stage witnesses mirror the exact installed helper guards. Never
+  # invoke authorized_reclaim or any BALANCE_START here; do not retry after a
+  # refusal. This is only the already-validated disposable fixture.
+  guard_witness() {
+    local label="$1"
+    python3 - "$helper" "$fixture" "$fsid" "$mid" "$label" <<'GUARD_WITNESS'
+import errno,fcntl,json,os,runpy,struct,sys
+helper,mount,expected_fsid,raw_mid,label=sys.argv[1:]
+expected_mid=int(raw_mid)
+scope=runpy.run_path(helper,run_name="postapollo_storage_readonly_witness")
+def emit(stage,value):
+    print("STORAGE_VM_GUARD // "+json.dumps({"label":label,"stage":stage,**value},sort_keys=True),flush=True)
+def read(stage,fn):
+    try:
+        value=fn()
+        emit(stage,{"value":value})
+        return value
+    except Exception as e:
+        emit(stage,{"error":type(e).__name__,"errno":getattr(e,"errno",None),"detail":str(e)[:180]})
+        return None
+emit("expected",{"fsid":expected_fsid,"mountId":expected_mid,"effectiveUid":os.geteuid(),
+                 "mount":mount,"resolvedMount":os.path.realpath(mount)})
+read("installed-trust",scope["installed"])
+read("mounted-rw",lambda:scope["mounted"](mount,expected_mid))
+fd=read("open-readonly-directory",lambda:os.open(mount,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC))
+if fd is not None:
+    try:
+        identity=read("fs-info",lambda:scope["fs_identity"](fd))
+        read("pinned-mount-id",lambda:scope["mount_id"](fd))
+        read("statvfs-flags",lambda:os.fstatvfs(fd).f_flag)
+        if identity and identity[0]==expected_fsid:
+            fsid,max_id,count=identity
+            base="/sys/fs/btrfs/"+fsid
+            for name,rel in (("metadata-flags","allocation/metadata/flags"),("data-flags","allocation/data/flags"),
+                             ("exclusive-operation","exclusive_operation")):
+                def raw(rel=rel):
+                    with open(base+"/"+rel,encoding="ascii") as stream:
+                        return stream.read(80).strip()
+                read(name,raw)
+            # Idle BALANCE_PROGRESS returns ENOTCONN. Success means an existing
+            # running/paused balance. This command only reads status.
+            read("balance-status",lambda:fcntl.ioctl(fd,scope["BALANCE_STATUS"],bytearray(scope["SIZE"]),True))
+            ids=read("device-directory",lambda:sorted(os.listdir(base+"/devinfo")))
+            if ids:
+                for name in ids:
+                    if not name.isdigit():
+                        continue
+                    def device(name=name):
+                        buf=bytearray(4096)
+                        struct.pack_into("=Q",buf,0,int(name))
+                        fcntl.ioctl(fd,scope["DEV_INFO"],buf,True)
+                        got,_,allocated,total=struct.unpack_from("=Q16sQQ",buf)
+                        with open(base+"/devinfo/"+name+"/missing",encoding="ascii") as f:
+                            missing=f.read(80).strip()
+                        return {"devid":got,"allocatedBytes":allocated,"totalBytes":total,"missing":missing}
+                    read("dev-info-"+name,device)
+            read("exact-helper-unallocated",lambda:scope["unallocated"](fd,fsid,max_id,count))
+    finally:
+        os.close(fd)
+GUARD_WITNESS
+  }
   check_reclaim() {
-    local label="$1" before after result
+    local label="$1" before after result rc=0
     # Independent btrfs-progs receipt. No data changes performed between
     # these readbacks in this fixture; autonomous reclaim can be reported.
     btrfs balance status "$fixture" | grep -F 'No balance found' || fail "BALANCE_PREEXISTS"
     before="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
-    result="$("$helper" reclaim-empty-data "$fixture" "$fsid" "$mid")" || fail "REAL_KERNEL_RECLAIM_REFUSED_$label"
+    guard_witness "$label-before" || echo "STORAGE_VM_GUARD // witness script failed before $label"
+    result="$("$helper" reclaim-empty-data "$fixture" "$fsid" "$mid" 2>&1)" || rc=$?
+    # Preserve the immutable first attempt's JSON (and any error output)
+    # before a nonzero exit aborts the guest. There is never a retry.
+    printf 'STORAGE_VM_HELPER_RECEIPT // label=%s rc=%s %s\n' "$label" "$rc" "$result"
+    if (( rc != 0 )); then
+      guard_witness "$label-after-refusal" || echo "STORAGE_VM_GUARD // witness script failed after $label"
+      fail "REAL_KERNEL_RECLAIM_REFUSED_$label"
+    fi
     after="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
     printf '%s\n' "$result" | python3 -c '
 import json,sys
@@ -170,7 +283,10 @@ print("STORAGE_VM_PASS // "+("REAL_EMPTY_GROUPS_RECLAIMED" if r["completedGroups
   nochange stale-target "$helper" reclaim-empty-data "$fixture" "$fsid" "$mid"
   echo "STORAGE_VM_PASS // READ_ONLY_AND_UNMOUNTED_TARGET_REFUSED"
   echo rollback_pending >"$stage"
-  rpm-ostree rollback --reboot || fail "ROLLBACK_REFUSED"
+  rpm-ostree rollback || fail "ROLLBACK_REFUSED"
+  echo "STORAGE_VM_PASS // ROLLBACK_STAGED"
+  sync
+  systemctl poweroff --no-block
   ;;
 rollback_pending)
   [[ "$(cat /proc/sys/kernel/random/boot_id)" != "$(cat "$store/layer-boot")" ]] || fail "ROLLBACK_NOT_REBOOTED"

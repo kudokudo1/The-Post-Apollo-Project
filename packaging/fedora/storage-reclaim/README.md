@@ -25,13 +25,21 @@ The separate hosted KVM job boots a pinned official Fedora Silverblue 44
 ISO with networking disabled, stages the exact SHA-matched unsigned
 local RPM in a fresh disposable Atomic deployment, reboots, verifies
 root ownership and loaded one-shot policy under enforcing SELinux, then
-attaches and formats only a separate fresh 8 GiB virtual drive bearing
-the test serial. It tests the installed helper against the real Btrfs
+powers down the verified pending deployment, boots on the explicit original
+disk with a separate fresh 8 GiB virtual drive bearing the test serial,
+and formats only that fresh drive. The final rollback boot runs without
+the data fixture attached. It tests the installed helper against the real Btrfs
 kernel, refuses stale/unauthorized/read-only/unmounted targets, compares
 independent physical allocation receipts and retained file checksums, and
 rolls back the local RPM across another boot. A kernel no-op (no empty
 groups) is reported as such, never as recovered space. The guest has no
-production release key or root trust enrollment. Direct authorized-root
+production release key or root trust enrollment. Each boot has independent
+kernel/systemd and qualification serial channels, a pre-operation entry
+witness, an early no-entry watchdog, QEMU stderr and QMP screenshot/status
+diagnostics preserved outside VM cleanup as hosted artifacts. The first
+qualification attempt had an empty guest log after a successful installer;
+the improved witness distinguishes a boot failure from an entered test
+failure, and does not extend the original silent timeout. The successor reached the pending deployment, installed boot, root-owned package and actual policy, stale/unauthorized refusals, and the fresh Btrfs fixture. Its first helper invocation returned nonzero; the former guest swallowed the refusal receipt. The guest now records the full first-attempt result before abort, and logs read-only installed guard-stage witnesses (including exact mount ID/FSID, allocation flags, exclusive operation, balance status and device allocation). A refusal never triggers another balance. The next run showed a correct filesystem UUID, pinned mount ID, writable filesystem, valid allocation flags and device bytes, but `mounted-rw:false` and `stale-target`. Its shutdown console named the mount `/var/mnt/postapollo-storage-ci-volume`; the fixture had passed the Silverblue alias `/mnt/postapollo-storage-ci-volume`. The fixture now derives the literal decoded kernel mountinfo target by exact mount ID (same contract as the collector), records the requested/resolved paths and actual mount row, and proves the alias is refused. The production guard and helper bytes are unchanged. Direct authorized-root
 kernel execution and unauthenticated Polkit refusal in the disposable
 guest do not prove successful interactive desktop authentication.
 

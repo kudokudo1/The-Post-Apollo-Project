@@ -110,28 +110,28 @@ ready = latest("ANTENNA_POINTER_READY")
 assert ready["workspaceArt"]
 x, y, sc = ready["mouth"]["x"], ready["mouth"]["y"], ready["scale"]
 sx, sy = ready["seat"]["x"], ready["seat"]["y"]
-assert abs(sy-y) < .02 and abs(sx-x-.85*sc) < .02, ready
+assert abs(sy-y) < .02 and abs(sx-x) < .02, ready
 # Actual fixed port click unlocks; actual moving collar click must lock.
 state = wait_state("initial locked", lambda d: d["locked"] and d["seated"]
     and d["telescope"] == "unavailable" and d["pivot"] == "unavailable"
     and d["telescopeInk"] == "#d16041" and d["collarInk"] == "#f2be4e")
 angle = math.radians(state["sweep"])
-hx, hy = sx - 9*sc, sy
+hx, hy=ready["hinge"]["x"],ready["hinge"]["y"]
 distance = (55-20)*1.12*sc
 motion(hx+math.sin(angle)*distance, hy-math.cos(angle)*distance)
 wait_state("locked upper hover remains unavailable", lambda d: d["telescope"] == "unavailable-hover" and d["hoverRole"] == 2)
-motion(x+3*sc, y)
+motion(x, y+3*sc)
 wait_state("collar orange hover", lambda d: d["collar"] == "hover" and d["hoverRole"] == 1 and d["collarInk"] == "#ed981a")
 button(273,1)
 wait_state("collar magenta press", lambda d: d["collar"] == "engaged" and d["pressRole"] == 1 and d["collarInk"] == "#c74ec7")
 button(273,0)
 wait_state("right-click unlocked seated collar", lambda d: not d["locked"] and d["seated"] and d["telescope"] == "ready" and d["pivot"] == "ready")
-click(x-2*sc, y, 272)
+click(x, y-2*sc, 272)
 wait_state("left-click moving collar locked", lambda d: d["locked"] and d["seated"])
-click(x+3*sc, y, 273)
+click(x, y+3*sc, 273)
 state = wait_state("unlock before mast drag", lambda d: not d["locked"] and d["seated"])
 angle=math.radians(state["sweep"])
-hx, hy = sx - 9*sc, sy
+hx, hy=ready["hinge"]["x"],ready["hinge"]["y"]
 # Grip on the upper telescope, then drag in its actual axial direction.
 distance = (55-20)*1.12*sc
 tx, ty = hx+math.sin(angle)*distance, hy-math.cos(angle)*distance
@@ -157,6 +157,18 @@ for step in range(1,6):
 wait_state("lower magenta drag", lambda d: d["pivot"] == "engaged")
 button(272,0)
 wait_state("physical lower mast aimed", lambda d: abs(d["sweep"]-state["sweep"]) > 10 and d["raised"])
-send(5, 8)
+# Eject follows the upward-facing normal, then the same nose drops
+# down onto the exact contact and re-locks without changing mast aim.
+click(x,y+3*sc,273)
+released=wait_state("physical collar eject upwards",lambda d:not d["seated"] and d["looseNose"])
+assert released["looseNose"]["y"]<y-5*sc
+nx,ny=released["looseNose"]["x"],released["looseNose"]["y"]-2*sc
+motion(nx,ny)
+button(272,1)
+for step in range(1,6):
+    motion(nx+(x-nx)*step/5,ny+(y-2*sc-ny)*step/5)
+button(272,0)
+wait_state("physical vertical re-seat locks",lambda d:d["locked"] and d["seated"])
+send(5,8)
 s.close()
 print("PX3_ANTENNA_NATIVE_POINTER_PASS", flush=True)

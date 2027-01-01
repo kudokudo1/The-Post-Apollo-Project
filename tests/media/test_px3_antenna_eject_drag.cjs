@@ -6,6 +6,7 @@ const qml = fs.readFileSync(path.join(__dirname, "../../widgets/MediaDeckTrayWif
 function binding(name) {
     return qml.match(new RegExp("readonly property bool " + name + ": ([\\s\\S]+?)(?=\\n    (?:readonly|property|function|//))"))[1];
 }
+const near = qml.match(/function pointNearMouth\(p\) \{[^]+?\n    \}/)[0];
 const eject = qml.match(/function unplugAntenna\(\) \{[^]+?\n    \}/)[0];
 const output = {};
 const world = {
@@ -20,12 +21,16 @@ for (const name of ["socketWorkspaceReady", "desktopMastWork", "workspaceInputRe
     const script = new vm.Script(binding(name));
     Object.defineProperty(world,name,{get() {return script.runInNewContext(world);}});
 }
+const accepts=vm.runInNewContext("("+near+")",world);
+assert.equal(accepts({x:42,y:67}),true);
+assert.equal(accepts({x:42,y:73}),false,"approach below mating plane cannot snap through socket");
 const unplug = vm.runInNewContext("(" + eject + ")",world);
 assert.equal(unplug(),false,"locked mast cannot eject");
 world.collarLocked=false;
 assert.equal(unplug(),true);
 assert.equal(world.looseScreen,output);
-assert.equal(world.looseNose.x,26);
+assert.equal(world.looseNose.x,42);
+assert.equal(world.looseNose.y,54);
 assert.equal(world.workspaceInputReady,true);
 assert.equal(world.desktopMastWork,false,"mounted workspace owns drag with socket available");
 world.controlsReady=false;

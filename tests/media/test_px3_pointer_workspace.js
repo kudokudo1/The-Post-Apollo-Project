@@ -17,15 +17,18 @@ assert.match(workspace,/Qt\.MiddleButton\) antenna\.toggleStatus\(\)/);
 assert.match(workspace,/Qt\.RightButton\) antenna\.releaseStep\(\)/);
 assert.match(workspace,/onWheel: wheel =>/);
 assert.match(workspace,/CordGeometry.mountedPoint\(mastForm,workspaceGrip,mastForm.width\/2,mastForm.headY\)/);
-assert.match(antenna,/workspaceGrip\.onHardware \|\| workspaceGrip\.pressed/);
+assert.match(antenna,/hoverHardwareRole: workspaceOwnsMountedInput \? workspaceGrip\.hoverRole : radioSwitch\.hoverRole/);
+assert.match(antenna,/pressHardwareRole: workspaceOwnsMountedInput \? workspaceGrip\.activeRole : radioSwitch\.activeRole/);
 const hit=workspace.match(/function overSocket\(p\)\s*\{[^}]+\}/)[0];
 for(const scale of [.35,.66,1]) {
     const x=734,y=412;
-    const socketHit={x:x+scale,y:y-5*scale,width:5*scale,height:10*scale};
+    const hitBinding=workspace.match(/readonly property rect socketHit: ([\s\S]+?)\n        function overSocket/)[1];
+    const socketHit=vm.runInNewContext(hitBinding,{antenna:{desktopParked:false,desktopMastWork:false,workMouth:{x,y}},artScale:scale,
+        radioSwitch:{mouth:{x:25,y:58}},Qt:{rect:(x,y,width,height)=>({x,y,width,height})}});
     const accepts=vm.runInNewContext("("+hit+")",{socketHit});
-    assert.equal(accepts({x:x+3*scale,y}),true);
-    assert.equal(accepts({x:x-scale,y}),false,"loose plug lane does not toggle status");
-    assert.equal(accepts({x:x+3*scale,y:y+6*scale}),false,"adjacent desktop remains click-through");
+    assert.equal(accepts({x,y:y+3*scale}),true);
+    assert.equal(accepts({x,y:y-scale}),false,"loose plug lane does not toggle status");
+    assert.equal(accepts({x:x+6*scale,y:y+3*scale}),false,"adjacent desktop remains click-through");
 }
 // Execute the actual workspace bindings: release at any eligible pose must
 // draw the same aligned socket point both before and after committing the seat.
@@ -53,11 +56,11 @@ for (const tint of ["#16051F","#30153E","#472B56"]) {
     assert.ok(finish.match(/const gripBand[\s\S]+?ctx\.fillStyle = gripBand/)[0].includes(tint));
 }
 // The fixed art publishes one insertion point, with no vertical offset.
-assert.match(finish,/seatedContact: Qt.point\(mouthX\+\.85,mouthY\)/);
+assert.match(finish,/seatedContact: contactCenter/);
 assert.match(workspace,/paintNose: \(antenna.antennaSeated \|\| dockPreview\)\s*\? antenna.workSeatedContact \?\? nose : nose/);
 assert.match(antenna,/workspace.paintNose.y-radioSwitch.mouth.y\*scale/);
-assert.match(workspace,/workspace.paintNose.x-14\*workspace.artScale/);
-assert.match(workspace,/workspace.paintNose.y-7\*workspace.artScale/);
+assert.match(workspace,/workspace.paintNose.x-7\*workspace.artScale/);
+assert.match(workspace,/workspace.paintNose.y-14\*workspace.artScale/);
 assert.match(deck,/contextWifiAntenna.controlsReady\s*&& !contextWifiAntenna.workspaceOwnsMountedInput/);
 assert.match(deck,/item.controlsReady && !item.workspaceOwnsMountedInput/);
 const owner=antenna.match(/readonly property bool workspaceOwnsMountedInput: ([^\n]+)/)[1];
@@ -70,6 +73,6 @@ for(const scale of [.35,.66,1,1.8,2.2]) {
     // Exact centerline: chrome y=51.54..60.46 within fixed 50.7..61.3.
     assert.ok((51.54-56)*scale >= (50.7-56)*scale);
     assert.ok((60.46-56)*scale <= (61.3-56)*scale);
-    assert.ok(.85*scale >= .45*scale && .85*scale <= 1.53*scale);
+    // No insertion overlap: both seats publish the same contactCenter (asserted above).
 }
 console.log("PASS antenna workspace overlay, exposed socket bounds and retained mast dispatch");

@@ -1,0 +1,49 @@
+name: PX-3 upward antenna mating native
+on:
+  pull_request:
+    paths:
+      - 'widgets/MediaDeckPx3AntennaHardware.qml'
+      - 'widgets/MediaDeckTrayWifiAntenna.qml'
+      - 'widgets/MediaDeckCordGeometry.js'
+      - 'tests/media/*px3*antenna*'
+      - 'tests/media/test_px3_pointer_workspace.js'
+      - 'tests/media/tst_AnalogSocketFrames.qml'
+      - 'tests/fixtures/Px3AntennaPointerNative.qml'
+      - '.github/workflows/px3-antenna-upward-native.yml'
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node tests/media/test_px3_antenna_mating_lip.cjs
+          node tests/media/test_px3_antenna_eject_drag.cjs
+          node tests/media/test_px3_antenna_lock.cjs
+          node tests/media/test_px3_pointer_workspace.js
+          node tests/media/test_px3_retracted_antenna_ink.cjs
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        backend: [software, rhi]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libxcb-cursor0 libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-render-util0
+          python -m pip install PySide6==6.10.1
+      - run: |
+          if [ "$QT_QUICK_BACKEND" = software ]; then
+            QT_QPA_PLATFORM=offscreen python -B tests/media/test_px3_antenna_upper_qt.py
+          else
+            QT_QPA_PLATFORM=xcb xvfb-run -a python -B tests/media/test_px3_antenna_upper_qt.py
+          fi
+        env:
+          QT_QUICK_BACKEND: ${{ matrix.backend }}
+          QSG_RHI_BACKEND: opengl
+          LIBGL_ALWAYS_SOFTWARE: 1

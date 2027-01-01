@@ -92,12 +92,15 @@ ActionButton {
     pressedSoftGlowColor: Colors.red
     pressedWideGlowColor: Colors.red
 
+    moldedSeamPalette: "close"
+    moldedSeamStrength: crossCloseButton.available ? (crossCloseButton.hovered || crossCloseButton.pressed ? 1.5 : 1) : .35
     PrismBorderGlow {
+        visible: !crossCloseButton.moldedSeamIllumination
         parent: crossCloseButton
         anchors.fill: parent
         objectName: "closePrismRim"
         solidMode: true; solidColor: Colors.red; compact: true
-        strength: crossCloseButton.available ? (crossCloseButton.hovered || crossCloseButton.pressed ? 1.5 : 1) : .35
+        strength: crossCloseButton.moldedSeamStrength
         z: 2
     }
 

@@ -89,12 +89,15 @@ ActionButton {
     readonly property real artworkSize: Math.max(0, Math.min(artworkFaceWidth,artworkFaceHeight) * Math.max(0,Math.min(1,iconScale)))
     readonly property int rasterSize: Math.max(1,Math.min(256,Math.ceil(artworkSize*2)))
 
+    moldedSeamPalette: "cube"
+    moldedSeamStrength: root.available ? (root.hovered || root.selected ? 1.5 : 1) : .35
     PrismBorderGlow {
+        visible: !root.moldedSeamIllumination
         parent: root
         anchors.fill: parent
         objectName: "tesseractPrismRim"
         cubeMode: true; compact: true
-        strength: root.available ? (root.hovered || root.selected ? 1.5 : 1) : .35
+        strength: root.moldedSeamStrength
         z: 2
     }
     Item {
@@ -136,8 +139,8 @@ ActionButton {
             sourceSize.height: root.rasterSize
             fillMode: Image.PreserveAspectFit
             smooth: true
-            visible: Qt.colorEqual(root.fillColor, Colors.yellow)
-                     || Qt.colorEqual(root.fillColor, Colors.magenta)
+            visible: !root.moldedSeamIllumination && (Qt.colorEqual(root.fillColor, Colors.yellow)
+                     || Qt.colorEqual(root.fillColor, Colors.magenta))
         }
 
         Image {

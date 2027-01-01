@@ -224,7 +224,7 @@ def document(obj):
                 ruler_frame_record(layer.get("rulerFrame"))
                 need(layer["content"]==[] and layer.get("blendMode","normal")=="normal" and not layer.get("protectAlpha") and not layer.get("referenceLayer") and not any(k in layer for k in ("clipBaseId","mask","layerStyle","linkGroupId","coverageTint","halftoneRecipe","adjustment","perspective3d")),"INVALID_RULER_FRAME_LAYER")
             else:need("rulerFrame" not in layer,"INVALID_RULER_FRAME_LAYER")
-            if "storageType" in layer:need(layer["storageType"] in ("raster","vector","coverage8","coverage1","halftone","adjustment","perspective3d","ruler-frame","file-object"),"INVALID_LAYER_STORAGE")
+            if "storageType" in layer:need(layer["storageType"] in ("raster","vector","coverage8","coverage1","halftone","adjustment","perspective3d","ruler-frame","file-object","fill-layer"),"INVALID_LAYER_STORAGE")
             coverage=layer.get("storageType") in ("coverage8","coverage1","halftone")
             need((coverage and isinstance(layer.get("coverageTint"),str) and re.fullmatch(r"#[0-9a-fA-F]{6}",layer["coverageTint"])) or (not coverage and "coverageTint" not in layer),"INVALID_COVERAGE_TINT")
             if layer.get("storageType")=="halftone":halftone_record(layer.get("halftoneRecipe"))
@@ -250,6 +250,7 @@ def document(obj):
             if layer.get("storageType")=="file-object":
                 need(obj["version"]==2 and len(records)==1 and isinstance(records[0],dict) and records[0].get("kind")=="image" and "object" in records[0] and "cmyk" not in records[0] and not layer.get("protectAlpha") and "linkGroupId" not in layer,"INVALID_FILE_OBJECT_LAYER")
             else:need(not any(isinstance(m,dict) and "object" in m for m in records),"INVALID_FILE_OBJECT_LAYER")
+            need((layer.get("storageType")=="fill-layer" and len(records)==1 and isinstance(records[0],dict) and records[0].get("kind")=="fill-layer" and not layer.get("protectAlpha") and "linkGroupId" not in layer) or (layer.get("storageType")!="fill-layer" and not any(isinstance(m,dict) and m.get("kind")=="fill-layer" for m in records)),"INVALID_FILL_LAYER")
             image_count=0;has_stroke=False
             for mark in records:
                 need(isinstance(mark,dict),"CONTENT_NOT_SUPPORTED")
@@ -261,6 +262,8 @@ def document(obj):
                 elif mark.get("kind")=="rgba-tiled":
                     need(obj["version"]==2 and obj["metadata"]["colorExpression"]=="RGB" and layer.get("storageType")=="raster" and len(records)==1 and (bw,bh)==(mark.get("width"),mark.get("height")),"RGBA_TILE_LAYER_REQUIRED")
                     Rgba.validate_mark(mark)
+                elif mark.get("kind")=="fill-layer":
+                    exact(mark,("kind","recipe"));fill_layer_recipe(mark["recipe"])
                 elif mark.get("kind")=="stroke":
                     stroke_record(mark,bw,bh);strokes+=1;points+=len(mark["points"]);runs+=len(mark.get("clip",{}).get("runs",[]));has_stroke=True
                 elif mark.get("kind")=="region-fill":
@@ -469,9 +472,9 @@ def timelapse_record(record,single=False):
             elif layer.get("storageType")=="raster":
                 need("coverageTint" not in layer and "halftoneRecipe" not in layer,"INVALID_TIMELAPSE_RASTER")
                 value["storageType"]="raster"
-            elif layer.get("storageType")=="file-object":
+            elif layer.get("storageType") in ("file-object","fill-layer"):
                 need("coverageTint" not in layer and "halftoneRecipe" not in layer,"INVALID_TIMELAPSE_FILE_OBJECT")
-                value["storageType"]="file-object"
+                value["storageType"]=layer["storageType"]
             elif "storageType" in layer or "coverageTint" in layer or "halftoneRecipe" in layer:
                 need(layer.get("storageType") in ("coverage8","coverage1","halftone") and "coverageTint" in layer,"INVALID_TIMELAPSE_COVERAGE")
                 value.update(storageType=layer["storageType"],coverageTint=layer["coverageTint"])
@@ -629,6 +632,15 @@ def stroke_record(value,w,h,mask=False):
     for point in points:
         need(isinstance(point,list) and len(point)==2)
         finite(point[0],0,MAX_WORLD);finite(point[1],0,MAX_WORLD)
+    return value
+
+
+def fill_layer_recipe(value):
+    exact(value,("version","kind","colorA","colorB","angle","pattern","size"))
+    need(type(value["version"]) is int and value["version"]==1 and value["kind"] in ("solid","gradient","pattern"),"INVALID_FILL_RECIPE")
+    for c in (value["colorA"],value["colorB"]):
+        exact(c,("hex","alpha"));need(isinstance(c["hex"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",c["hex"]),"INVALID_FILL_INK");integer(c["alpha"],0,255)
+    integer(value["angle"],0,359);integer(value["size"],4,1024);need(value["pattern"] in ("stripe","checker"),"INVALID_FILL_PATTERN")
     return value
 
 

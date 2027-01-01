@@ -334,6 +334,26 @@ class CanvasArchiveTest(unittest.TestCase):
             for invalid in (dict(mark,color="#ff0000"),dict(mark,erase=True),dict(mark,kind="image"),dict(mark,clip={"width":120,"height":120,"runs":[]})):
                 bad=dict(doc,layers=[dict(layer,mask={"version":1,"enabled":True,"content":[invalid]})]);self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
 
+    def test_editable_fill_layer_recipe_roundtrip(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            recipe={"version":1,"kind":"pattern","colorA":{"hex":"#ff0000","alpha":255},"colorB":{"hex":"#0000ff","alpha":0},"angle":30,"pattern":"checker","size":12}
+            mark={"kind":"fill-layer","recipe":recipe}
+            layer={"id":"layer-1","name":"Pattern Fill","visible":True,"opacity":100,"storageType":"fill-layer","content":[mark]}
+            frame={"width":120,"height":120,"paperColor":None,"folders":[],"layers":[{"id":"layer-1","opacity":100,"blendMode":"normal","folderId":"","refs":[0],"storageType":"fill-layer"}]}
+            doc={"version":1,"name":"Editable Fill","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2,"timelapse":{"version":1,"enabled":False,"paused":False,"marks":[mark],"frames":[frame]}}
+            for kind in ("solid","gradient","pattern"):
+                mark["recipe"]["kind"]=kind
+                saved=call({"operation":"save","source":None,"document":doc})["entry"]
+                self.assertEqual(call({"operation":"open","ref":saved["ref"]})["entry"]["document"],doc)
+            for bad in (dict(recipe,angle=360),dict(recipe,size=0),dict(recipe,pattern="file"),dict(recipe,colorA={"hex":"#ff0000","alpha":256}),dict(recipe,version=True)):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,content=[dict(mark,recipe=bad)])])})["ok"])
+            for bad in (dict(layer,storageType="raster"),dict(layer,content=[]),dict(layer,content=[mark,mark]),dict(layer,protectAlpha=True)):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[bad])})["ok"])
+
     def test_selection_mask_basis_and_timelapse(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

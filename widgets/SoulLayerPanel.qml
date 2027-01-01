@@ -20,7 +20,7 @@ Item{
     property string feedback:""
     readonly property var rows:[
         {id:"new",label:"New Layer"},{id:"raster",label:"New Raster Layer",shortcut:"raster-layer"},
-        {id:"correction",label:"New Correction Layer"},{id:"folder",label:"New Layer Folder"},
+        {id:"correction",label:"New Correction Layer"},{id:"fill-new",label:"New Fill Layer",children:[{id:"fill-solid",label:"Solid Color"},{id:"fill-gradient",label:"Gradient"},{id:"fill-pattern",label:"Pattern"}]},{id:"folder",label:"New Layer Folder"},
         {id:"group",label:"Create Folder and Insert Layer",shortcut:"folder-layer"},
         {id:"ungroup",label:"Ungroup Layer Folders"},{id:"duplicate",label:"Duplicate Layer"},{id:"delete",label:"Delete Layer"},
         {id:"line1"},{id:"mask",label:"Layer Mask"},{id:"mask-invert",label:"Invert Layer Mask",shortcut:"invert-mask"},{id:"mask-selection",label:"Mask from Selection"},{id:"ruler",label:"Ruler/Frame",children:[{id:"ruler-new",label:"New Ruler Guide"},{id:"frame-new",label:"New Frame Guide"},{id:"guide-snap",label:"Snap to Selected Guide"},{id:"guide-edit",label:"Edit Guide / Operation Tool"}]},{id:"file",label:"File Object",children:[{id:"file-new",label:"Embed Local Image"},{id:"file-clipboard",label:"Embed Clipboard Image"},{id:"file-refresh",label:"Replace Source / Local Image"},{id:"file-refresh-clipboard",label:"Replace Source / Clipboard"},{id:"file-edit",label:"Edit Placement / Operation Tool"}]},
@@ -43,9 +43,10 @@ Item{
     }
     function reason(id){
         
-        if(["selection","order","change","convert","ruler","file"].includes(id))return "";
+        if(["selection","order","change","convert","ruler","file","fill-new"].includes(id))return "";
         if(!board)return "NO ACTIVE CANVAS";
         if(busy)return "FINISH ACTIVE ARTWORK EDIT";
+        if(id.startsWith("fill-"))return doc.canCreateArtworkLayer()&&!printLayer?"":"FILL LAYER UNAVAILABLE";
         if(["new","raster","correction"].includes(id))return doc.canCreateArtworkLayer()&&(!printLayer||id==="new"||id==="raster")?"":"LAYER CREATION UNAVAILABLE";
         if(["folder","group"].includes(id))return doc.canCreateArtworkFolder()?"":"FOLDER CREATION UNAVAILABLE";
         if(id==="ungroup"){const p=doc.ungroupFoldersPlan();return p.ok?"":p.reason;}
@@ -68,10 +69,11 @@ Item{
     }
     function invokeCommand(id){
         const why=reason(id);if(why){feedback=why;return false;}
-        if(["selection","order","change","convert","ruler","file"].includes(id)){submenu=submenu===id?"":id;return true;}
+        if(["selection","order","change","convert","ruler","file","fill-new"].includes(id)){submenu=submenu===id?"":id;return true;}
         feedback="";let ok=false;
         if(id==="new")ok=doc.addLayer();
         else if(id==="raster")ok=doc.addRasterLayer();
+        else if(id.startsWith("fill-")){const ink=workspace.draft.colorDraft,a={hex:ink.selectedHex??ink.slotHex(ink.frontSlot),alpha:ink.selectedAlpha},b={hex:ink.slotHex(ink.frontSlot==="primary"?"secondary":"primary"),alpha:255};ok=doc.addFillLayer(id.slice(5),a,b);if(ok)propertiesDialog.edit(doc.selectedBoard,doc.selectedLayer(doc.selectedBoard));}
         else if(id==="correction"){ok=doc.addAdjustmentLayer();if(ok)adjustmentDialog.edit(doc.selectedBoard,doc.selectedLayer(doc.selectedBoard));}
         else if(id==="folder")ok=doc.createFolder();
         else if(id==="group")ok=doc.createFolderForSelectedLayer();

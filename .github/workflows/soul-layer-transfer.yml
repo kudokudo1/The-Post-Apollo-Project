@@ -48,3 +48,4 @@ jobs:
       - run: python -B tests/components/test_soul_layer_properties_qt.py
       - run: node tests/components/test_soul_folder_policy.cjs
       - run: python -B tests/components/test_soul_layer_stack_qt.py
+      - run: python -B tests/components/test_soul_fill_layer_qt.py

@@ -370,7 +370,7 @@ Item {
             }
         }
 
-        ActionButton {
+        MediaEjectButton {
             id: spareKey
             objectName: "mediaDeckSpareSquareKey"
             anchors { right: parent.right; rightMargin: -searchRow.flankOffset; verticalCenter: parent.verticalCenter }
@@ -381,27 +381,11 @@ Item {
             available: !bay.discovery && bay.browserActionsEnabled && !!ejectTicket
             keepVerifiedMoldedGlow: !bay.discovery && bay.browserActionsEnabled && !!bay.deckHost.deckEjectRetainLight
             hoverWhenUnavailable: keepVerifiedMoldedGlow
-            readonly property bool lit: available || keepVerifiedMoldedGlow
-            readonly property bool restartWarning: !!bay.deckHost.radioRecoveryArmed
+            restartWarning: !!bay.deckHost.radioRecoveryArmed
+            moldedKeys: bay.moldedKeys
+            ejectMaterial: bay.plasticMaterial
             property string pressedTicket: ""
             onPressedChanged: if (pressed) pressedTicket = ejectTicket
-            idleFillColor: bay.plasticMaterial.base
-            idleBorderColor: bay.plasticMaterial.edge
-            raisedUnavailableMoldedCap: true
-            moldedInkStates: bay.moldedKeys
-            plasticMaterial: bay.moldedKeys ? bay.plasticMaterial : null
-            showLabel: false
-            moldedStateGlowUsesConfiguredColors: true
-            idleContentGlowColor: Colors.red
-            hoverContentGlowColor: Colors.red
-            pressedContentGlowColor: Colors.red
-            selectedContentGlowColor: Colors.red
-            keyboardSelectedContentGlowColor: Colors.red
-            hoverBorderColor: Colors.red
-            pressedBorderColor: Colors.red
-            contentGlowIdleOpacity: lit ? (restartWarning ? 0.74 : 0.50) : 0
-            contentGlowHoverOpacity: restartWarning ? 0.83 : 0.64
-            Accessible.role: Accessible.Button
             Accessible.name: bay.deckHost.radioRecoveryMode
                 ? (bay.deckHost.radioRecoveryArmed ? "Confirm restart Hi-Fi Radio" : "Restart Hi-Fi Radio")
                 : bay.deckHost.libraryPlayerNeedsUpdate ? "Update idle Library player" : "Eject idle Library player"
@@ -417,16 +401,6 @@ Item {
                     else bay.deckHost.requestHifiEject(ticket);
                 }
                 pressedTicket = "";
-            }
-            MediaTransportGlyph {
-                objectName: "mediaDeckEjectArtwork"
-                anchors.centerIn: parent
-                width: Math.max(0, Math.min(spareKey.artworkFaceWidth, spareKey.artworkFaceHeight) - 3)
-                height: width
-                symbol: "eject"
-                ink: spareKey.lit && !spareKey.pressed ? Colors.white : Colors.black
-                engravedCut: bay.plasticMaterial.recess
-                engravedLip: Qt.alpha(bay.plasticMaterial.highlight, 0.45)
             }
         }
 

@@ -12,10 +12,10 @@ TestCase {
     visible: true
     when:windowShown
 
-    readonly property var folder: ({id:"folder",name:"Album",path:"/fixture/Album",kind:"d",isDir:true,mime:"inode/directory",permissions:"drwx------",_fileRecord:true})
-    readonly property var unknown: ({id:"unknown",name:"Frozen.ZZZ",path:"/fixture/Frozen.ZZZ",kind:"f",mime:"application/octet-stream",permissions:"-rw-------",sizeBytes:0,_fileRecord:true})
-    readonly property var script: ({id:"script",name:"Launcher",path:"/fixture/Launcher",kind:"f",mime:"application/octet-stream",permissions:"-rwx------",sizeBytes:13,_fileRecord:true})
-    readonly property var aliasRow: ({id:"alias",name:"Shortcut",path:"/fixture/Shortcut",kind:"l",mime:"inode/symlink",permissions:"lrwxrwxrwx",sizeBytes:10,_fileRecord:true})
+    readonly property var folder: ({id:"folder",name:"Album",path:"/fixture/Album",kind:"d",isDir:true,mime:"inode/directory",permissions:"drwx------",identity:["276","101"],modifiedExact:"2020-01-01T00:00:00",_fileRecord:true})
+    readonly property var unknown: ({id:"unknown",name:"Frozen.ZZZ",path:"/fixture/Frozen.ZZZ",kind:"f",mime:"application/octet-stream",permissions:"-rw-------",sizeBytes:0,identity:["276","101"],modifiedExact:"2020-01-01T00:00:00",_fileRecord:true})
+    readonly property var script: ({id:"script",name:"Launcher",path:"/fixture/Launcher",kind:"f",mime:"application/octet-stream",permissions:"-rwx------",sizeBytes:13,identity:["276","101"],modifiedExact:"2020-01-01T00:00:00",_fileRecord:true})
+    readonly property var aliasRow: ({id:"alias",name:"Shortcut",path:"/fixture/Shortcut",kind:"l",mime:"inode/symlink",permissions:"lrwxrwxrwx",sizeBytes:10,identity:["276","101"],modifiedExact:"2020-01-01T00:00:00",_fileRecord:true})
     QtObject {
         id: provider
         property string browseRowsDirectory:"/fixture"
@@ -42,7 +42,7 @@ TestCase {
     SignalSpy {id: cassette; target:explorer; signalName:"cassetteRequested"}
     SignalSpy {id: carrier; target:explorer; signalName:"fileOutletRequested"}
     function init() {
-        explorer.selectedPath="";
+        explorer.selectedPath=""; explorer.selectedDirectory=null;
         cassette.clear();
         carrier.clear();
     }
@@ -96,20 +96,21 @@ TestCase {
     function test_stable_hit(data) {
         explorer.width=data.w; explorer.height=data.h;
         wait(30);
-        let key=findChild(explorer,"shelfSetOutFile");
+        let key=findChild(explorer,"shelfSetOutEject");
         verify(key);
         const first=key.mapToItem(test,key.width/2,key.height/2);
         verify(!key.available);
-        explorer.selectedPath=folder.path;
+        const glyph=findChild(key,"mediaDeckEjectArtwork");verify(glyph&&glyph.symbol==="eject");
+        verify(explorer.selectRow(explorer.rows.find(r=>r.path===folder.path)));
         wait(30);
-        key=findChild(explorer,"shelfSetOutCassette");
+        key=findChild(explorer,"shelfSetOutEject");
         compare(key.mapToItem(test,key.width/2,key.height/2),first);
         mouseClick(test,first.x,first.y,Qt.LeftButton);
         compare(cassette.count,1);
         compare(cassette.signalArguments[0][0].path,folder.path);
         for(const row of [unknown,script,aliasRow]) {
-            explorer.selectedPath=row.path;
-            key=findChild(explorer,"shelfSetOutFile");
+            verify(explorer.selectRow(explorer.rows.find(r=>r.path===row.path)));
+            key=findChild(explorer,"shelfSetOutEject");
             compare(key.mapToItem(test,key.width/2,key.height/2),first);
             mouseClick(test,first.x,first.y,Qt.LeftButton);
         }

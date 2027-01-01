@@ -64,20 +64,25 @@ Window {
     property string requested:""
     property var requestRow:null
     property bool writeReady:false
+    property bool outletReady:true
+    property bool cdReady:true
+    property bool dvdReady:true
+    property int outletRequests:0
+    function selectExact(name){return explorer.selectRow(explorer.rows.find(r=>r.name===name));}
     property string cassetteRoot:""
     FileService { id:provider; objectName:"actualFileProvider";shelfUnifiedBrowse:true;measureDirectoryWitness:true;shelfCassetteRoot:window.cassetteRoot;shelfMediaBrowse:MediaBrowse.allowed(currentDir,homeDir,shelfCassetteRoot) }
     CredenzaExplorerLayout { id:explorer;objectName:"actualMediaLayout";anchors.fill:parent
         visible:window.mediaOpen;fileProvider:provider;filesView:true;unifiedBrowser:true
         mediaCassetteRoot:window.cassetteRoot
         pinnedMediaListing:!provider.scanLoading&&!provider.scanError&&provider.browseRowsDirectory===provider.currentDir&&provider.browseDirectoryIdentity.length===2
-        dvdAvailable:true;cdAvailable:true;usbAvailable:true;usbConnected:true;fileOutletAvailable:true;cassetteAvailable:true
+        dvdAvailable:window.dvdReady;cdAvailable:window.cdReady;usbAvailable:true;usbConnected:true;fileOutletAvailable:window.outletReady;cassetteAvailable:window.outletReady
         writeCdrVisible:window.writeReady;writeCdrAvailable:window.writeReady
-        onCdRequested:row=>{window.requested="cd";window.requestRow=row}
-        onDvdRequested:row=>{window.requested="dvd";window.requestRow=row}
+        onCdRequested:row=>{window.requested="cd";window.requestRow=row;window.outletRequests++}
+        onDvdRequested:row=>{window.requested="dvd";window.requestRow=row;window.outletRequests++}
         onUsbRequested:row=>{window.requested="usb";window.requestRow=row}
         onWriteCdrRequested:row=>{window.requested="write";window.requestRow=row}
-        onFileOutletRequested:row=>{window.requested="file";window.requestRow=row}
-        onCassetteRequested:row=>{window.requested="cassette";window.requestRow=row}
+        onFileOutletRequested:row=>{window.requested="file";window.requestRow=row;window.outletRequests++}
+        onCassetteRequested:row=>{window.requested="cassette";window.requestRow=row;window.outletRequests++}
     }
     Component.onCompleted:provider.refreshBrowse()
 }'''
@@ -100,10 +105,10 @@ Window {
         for child in item.childItems():
             match=visual(child,name)
             if match:return match
-    def click(name):
+    def click(name,button=Qt.LeftButton):
         item=visual(w.contentItem(),name);assert item,name
         p=item.mapToScene(QPointF(item.width()/2,item.height()/2)).toPoint()
-        QTest.mouseClick(w,Qt.LeftButton,Qt.NoModifier,p);wait()
+        QTest.mouseClick(w,button,Qt.NoModifier,p);wait()
     def place(name):
         if layout.property("compactLayout"):
             if layout.property("compactPane")!="places":click("shelfPane_places")
@@ -136,28 +141,68 @@ Window {
     def request(name,kind):
         click(name);assert w.property("requested")==kind,(name,w.property("requested"))
         return w.property("requestRow").toVariant()
+    def outlet(route,enabled=True):
+        item=visual(w.contentItem(),"shelfSetOutEject");assert item
+        assert item.property("available")==enabled,(route,item.property("available"))
+        assert layout.property("outletRoute")==route,(route,layout.property("outletRoute"))
+        glyph=visual(item,"mediaDeckEjectArtwork");assert glyph and glyph.property("symbol")=="eject"
+        assert not any(visual(w.contentItem(),old) for old in ("shelfSetOutFile","shelfSetOutCassette","shelfSetOutCd","shelfSetOutDvd"))
+        return item
+    def choose_alternative(route):
+        before=w.property("outletRequests")
+        click("shelfSetOutEject",Qt.RightButton)
+        assert w.property("outletRequests")==before
+        choice=visual(w.contentItem(),"shelfSetOutChoice_"+route);assert choice and choice.property("available"),route
+        if os.environ.get("PA_CREDENZA_EJECT_CHOICES") and layout.property("outletRoute")=="cd":
+            QTest.qWait(100);w.grabWindow().save(os.environ["PA_CREDENZA_EJECT_CHOICES"])
+        click("shelfSetOutChoice_"+route)
+        assert w.property("outletRequests")==before+1 and w.property("requested")==route
+    unavailable=outlet("",False)
+    before=w.property("outletRequests");click("shelfSetOutEject");assert w.property("outletRequests")==before
     place("Music");assert finish_scan()==0
-    select("track.wav");available("shelfSetOutCd",True);available("shelfSetOutDvd",False);available("shelfSendOpticalUsb",False)
-    row=request("shelfSetOutCd","cd")
+    select("track.wav");outlet("cd");available("shelfSendOpticalUsb",False)
+    if os.environ.get("PA_CREDENZA_EJECT_WIDE"):
+        QTest.mouseMove(w,QPointF(1,1).toPoint());wait(180)
+        w.grabWindow().save(os.environ["PA_CREDENZA_EJECT_WIDE"])
+    row=request("shelfSetOutEject","cd")
+    choose_alternative("file")
     # Actual established no-follow media helper admits a real PCM file with
     # the exact native row's identity and observed modified timestamp.
     verify=subprocess.run(["/usr/bin/python3","-B",str(repo/"scripts/media/credenza_media_source.py"),"cd",row["path"],current(),*row["identity"],str(int(row["sizeBytes"])),row["modifiedExact"]],capture_output=True,text=True,check=True)
     assert json.loads(verify.stdout)["format"]=="wav"
     w.setProperty("writeReady",True);wait()
-    available("shelfWriteCdr",True);request("shelfWriteCdr","write")
+    available("shelfWriteCdr",True);outlet("file");request("shelfWriteCdr","write")
+    w.setProperty("writeReady",False);wait();outlet("cd")
     for key,mode in [("shelfViewList",0),("shelfViewGrid",1),("shelfViewGallery",2)]:
         click(key);assert layout.property("viewMode")==mode and layout.property("selectedPath")==row["path"]
         assert current()==visit("Music") and not busy()
+    click("shelfViewList");select("track.wav")
+    key=outlet("cd");point=key.mapToScene(QPointF(key.width()/2,key.height()/2)).toPoint()
+    before=w.property("outletRequests")
+    QTest.mousePress(w,Qt.LeftButton,Qt.NoModifier,point);wait()
+    assert key.property("pressed")
+    assert w.selectExact("notes.txt");wait();outlet("file")
+    QTest.mouseRelease(w,Qt.LeftButton,Qt.NoModifier,point);wait()
+    assert w.property("outletRequests")==before,"held route must not retarget a changed selection"
+    select("track.wav");key=outlet("cd")
+    key.forceActiveFocus();QTest.keyClick(w,Qt.Key_Return,Qt.NoModifier);wait()
+    assert w.property("outletRequests")==before+1 and w.property("requested")=="cd"
+    # Unavailable typed transport still leaves the explicitly announced
+    # exact passive carrier if admitted; no admission means no action.
+    w.setProperty("cdReady",False);wait();outlet("file")
+    w.setProperty("outletReady",False);wait();outlet("",False)
+    before=w.property("outletRequests");click("shelfSetOutEject");assert w.property("outletRequests")==before
+    w.setProperty("outletReady",True);w.setProperty("cdReady",True);wait();outlet("cd")
     click("shelfViewList");select("notes.txt")
-    available("shelfSetOutCd",False);available("shelfSetOutDvd",False);available("shelfSendOpticalUsb",False)
-    request("shelfSetOutFile","file");available("shelfOpenFile",True)
+    outlet("file");available("shelfSendOpticalUsb",False)
+    request("shelfSetOutEject","file");available("shelfOpenFile",True)
     open_file=visual(w.contentItem(),"shelfOpenFile")
     assert visual(open_file,"openKeyArtwork") and open_file.property("openKey"),"actual selected file Open hardware"
     assert open_file.property("accentColor").name()=="#ed981a"
     place("Videos");finish_scan();select("edit.mp4")
-    available("shelfSetOutDvd",True);available("shelfSendOpticalUsb",True);available("shelfSetOutCd",False)
-    request("shelfSetOutDvd","dvd");request("shelfSendOpticalUsb","usb")
-    place("Home");finish_scan();select("Private");request("shelfSetOutCassette","cassette")
+    outlet("dvd");available("shelfSendOpticalUsb",True)
+    request("shelfSetOutEject","dvd");choose_alternative("file");request("shelfSendOpticalUsb","usb")
+    place("Home");finish_scan();select("Private");outlet("cassette");request("shelfSetOutEject","cassette")
     open_folder=visual(w.contentItem(),"shelfOpenFolder")
     assert visual(open_folder,"openKeyArtwork") and open_folder.property("openKey"),"actual selected folder Open hardware"
     assert open_folder.property("accentColor").name()=="#ed981a"
@@ -170,17 +215,20 @@ Window {
     click("shelfBack");finish_scan();assert current()==visit("Private")
     assert provider.property("browseDirectoryIdentity").toVariant()==[]
     assert provider.property("measuredDirectoryIdentity").toVariant()
-    select("ignored.mp3");available("shelfSetOutCd",False);available("shelfSetOutDvd",False);available("shelfSendOpticalUsb",False)
+    select("ignored.mp3");outlet("file");available("shelfSendOpticalUsb",False)
     assert available("shelfOpenFile",True) is None
-    request("shelfSetOutFile","file")
+    request("shelfSetOutEject","file")
     assert path_history()[-3:]==[str(home),visit("Private"),visit("Music")]
     # An explicitly inserted verified cassette root enables the existing
     # pinned path, without granting the same audio elsewhere.
     w.setProperty("cassetteRoot",visit("Private"));wait()
     assert layout.goExternal(visit("Private")) and busy();finish_scan()
-    select("ignored.mp3");available("shelfSetOutCd",True)
+    select("ignored.mp3");outlet("cd")
     w.setWidth(390);wait();click("shelfPane_details");wait()
-    for name in ("shelfSetOutCd","shelfSetOutDvd","shelfSendOpticalUsb"):
+    if os.environ.get("PA_CREDENZA_EJECT_COMPACT"):
+        QTest.mouseMove(w,QPointF(1,1).toPoint());wait(180)
+        w.grabWindow().save(os.environ["PA_CREDENZA_EJECT_COMPACT"])
+    for name in ("shelfSetOutEject","shelfSendOpticalUsb"):
         assert visual(w.contentItem(),name),name
     w.close()
-print("CREDENZA_UNIFIED_NATIVE_PASS single listing/history, list/grid/gallery selection, ordinary file vs pinned media receipt, actual PCM admission, exact CD/write/DVD/USB/file/cassette pointer routes")
+print("CREDENZA_UNIFIED_NATIVE_PASS single listing/history, list/grid/gallery selection, ordinary file vs pinned media receipt, actual PCM admission, single PX-5 Eject routes; explicit alternate, held-selection refusal, keyboard, separate write/USB")

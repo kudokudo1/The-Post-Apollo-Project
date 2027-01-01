@@ -1601,7 +1601,13 @@ PanelWindow {
                                 width: Math.min(parent.width-4,parent.height)
                                 height: width
                                 active: modelData.name === "SETTINGS"
-                                sourceComponent: SettingsControlArtwork { activeInk: false; hoverInk: false }
+                                sourceComponent: SettingsControlArtwork {
+                                    idleCyan: true
+                                    activeInk: modeButton.isSelected
+                                    hoverInk: modeButton.isHovered
+                                    pressedInk: modeButton.isPressed
+                                    hoverContrast: true
+                                }
                             }
                             Loader {
                                 id: systemModeArtwork
@@ -1610,6 +1616,7 @@ PanelWindow {
                                 height: width
                                 active: modelData.kind === "system"
                                 sourceComponent: ApolloConsoleArtwork {
+                                    idleCyan: true
                                     buttonFaceInk: cpuPlusWindow.menuOpen && (modeButton.isSelected || modeButton.isHovered || modeButton.isPressed)
                                         ? modeButton.primaryColor : "transparent"
                                 }
@@ -1629,6 +1636,7 @@ PanelWindow {
                                     stateName: "medium"
                                     coreGlyph: "✦"
                                     coreOutlineStar: true
+                                    idleWaveInk: Colors.cyan
                                     glyphSize: 9
                                     coreGlyphSize: 18
                                     markSpacing: 1
@@ -1708,12 +1716,10 @@ PanelWindow {
 
                                 text: modelData.displayName || modelData.name
                                 font.pixelSize: 10
-                                color: modeButton.settingsArtwork ? Colors.white
-                                       : modeButton.isPressed || modeButton.isSelected || modeButton.isHovered
+                                color: modeButton.isPressed || modeButton.isSelected || modeButton.isHovered
                                        ? modeButton.primaryColor : Colors.white
                                 quietOpacity:
-                                    modeButton.settingsArtwork ? 1.0
-                                    : modeButton.isPressed ? 0.42
+                                    modeButton.isPressed ? 0.42
                                     : modeButton.isHovered || modeButton.isSelected
                                     ? 0.48 : 0.34
                             }

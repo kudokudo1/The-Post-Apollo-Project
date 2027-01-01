@@ -16,6 +16,7 @@ Item{
     property bool preferTiled:false
     readonly property bool printTiled:profilePrint&&(preferTiled||pixelWidth*pixelHeight>4194304)
     property var printPreference:null
+    Component.onDestruction:if(printPending&&archive)archive.cancelPrintSelection(false)
     Connections{
         target:root.archive
         ignoreUnknownSignals:true
@@ -145,7 +146,7 @@ Item{
             if(recordTimelapse||paperEnabled){notice="PRINT CMYK // UNINKED PAPER, TIMELAPSE NOT YET SUPPORTED";return false;}
             const point=canvas.logicalAt(canvas.width/2,canvas.height/2);
             printPreference=settingsRecord(null);
-            if(!archive.createPrint(pixelWidth,pixelHeight,metadata,name,point,printTransparent,printTiled)){notice="PRINT LIMIT // 16M TILED PIXELS, 8192px SIDE";printPreference=null;return false;}
+            if(!archive.createPrint(pixelWidth,pixelHeight,metadata,name,point,printTransparent,printTiled)){notice=archive.notice||"PRINT LIMIT // 16M TILED PIXELS, 8192px SIDE";printPreference=null;return false;}
             printPending=true;notice="CHOOSE LOCAL CMYK ICC PROFILE";return true;
         }
         const guide=skyGuide.draftGuide();if(guide===false){notice="INVALID SKY OBSERVER OR UTC";return false;}

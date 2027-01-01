@@ -1311,12 +1311,19 @@ def run(req):
             return {"ok":True,"mark":mark,"assetSources":store.paths(mark)}
         return tile_owner(folder(True),apply,True,Rgba.RgbaStore)
     if op=="create-print-cmyk":
-        exact(req,("operation","width","height","dpi","ink")+(("transparent",) if "transparent" in req else ())+(("tiled",) if "tiled" in req else ()))
+        exact(req,("operation","width","height","dpi","ink")+(("transparent",) if "transparent" in req else ())+(("tiled",) if "tiled" in req else ())+(("profileUri",) if "profileUri" in req else ()))
         need(type(req.get("transparent",False)) is bool,"PRINT_CMYK_ALPHA_REQUIRED")
         need(type(req.get("tiled",False)) is bool,"PRINT_TILE_RECEIPT")
         (Tiles.geometry if req.get("tiled") else Print.geometry)(req["width"],req["height"]);Print.valid_dpi(req["dpi"]);Print.channels(req["ink"])
         # The picker is invoked first, explicitly; no ambient profile guess.
-        path=choose_print_file()
+        if "profileUri" in req:
+            sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"media"))
+            from credenza_picker_uri import local_path
+            try:path=local_path(req["profileUri"])
+            except ValueError:raise Refused("PRINT_CMYK_PROFILE_SELECTION_INVALID") from None
+            need(pathlib.Path(path).suffix.lower() in (".icc",".icm"),"PRINT_CMYK_PROFILE_SELECTION_INVALID")
+        else:path=choose_print_file() # standalone legacy invocation only
+        sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"hologram"))
         from picture_palette_candidate import read_picture
         raw_profile=read_picture(path)
         if req.get("tiled"):return create_tiled_print(req["width"],req["height"],req["dpi"],raw_profile,req["ink"],req.get("transparent",False))

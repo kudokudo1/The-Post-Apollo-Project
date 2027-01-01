@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../components"
 
 // One local Canvas transport. Explicit writes only; no retry or guessed success.
 Item{
@@ -13,10 +14,11 @@ Item{
     SoulTimelapseVideo{id:video;doc:archive.doc}
     SoulTimelapseDiskOwner{id:recorder;doc:archive.doc}
     Component.onCompleted:if(doc)doc.timelapseDiskOwner=recorder
-    Component.onDestruction:if(doc?.timelapseDiskOwner===recorder)doc.timelapseDiskOwner=null
+    Component.onDestruction:{cancelPrintSelection(false);if(doc?.timelapseDiskOwner===recorder)doc.timelapseDiskOwner=null}
     property var entries:[]
     property var pending:null
-    readonly property bool busy:pending!==null
+    readonly property bool busy:pending!==null||printSelecting
+    property bool printSelecting:false
     property string notice:""
     property var importPoint:null
     property var fileObjectRequest:null
@@ -31,10 +33,25 @@ Item{
         }
     }
     function patchRgbaTile(r,packet,rgba,mask){if(busy||doc.pendingRaster?.rgbaSerial!==r.rgbaSerial||!doc.rasterSourceValid(r)||packet.rgbaSerial!==r.rgbaSerial||typeof rgba!=="string")return false;const b=packet.bounds;return submit({operation:"patch-rgba-tiled",basis:packet.rgbaBasis,width:r.width,height:r.height,rect:[b.x,b.y,b.width,b.height],rgba:rgba,mask:mask},r.boardId,"","",r.rgbaSerial,packet.step);}
+    function cancelPrintSelection(notify=true){
+        if(!printSelecting)return false;
+        if(CredenzaFilePicker.owns(archive))CredenzaFilePicker.cancel(archive,false);
+        printSelecting=false;printRequest=null;notice="PRINT PROFILE SELECTION CANCELLED";if(notify)printCreated(false);return true;
+    }
     function createPrint(width,height,metadata,name,point,transparent=false,tiled=false){
         if(busy||!point||!Number.isInteger(width)||!Number.isInteger(height)||width<8||height<8||width>8192||height>8192||width*height>(tiled?16000000:4194304)||metadata?.colorExpression!=="CMYK"||metadata?.paperColor!==null||!doc.validMetadata(metadata)||name.trim()&&!doc.validName(name))return false;
-        printRequest={metadata:doc.copy(metadata),name:name,point:Qt.point(point.x,point.y)};
-        if(submit({operation:"create-print-cmyk",width:width,height:height,dpi:metadata.dpi,ink:[0,0,0,0],transparent:transparent,tiled:tiled}))return true;printRequest=null;return false;
+        notice="";
+        const exact={metadata:doc.copy(metadata),name:name,point:Qt.point(point.x,point.y)};
+        printRequest=exact;printSelecting=true;
+        const admitted=CredenzaFilePicker.request(archive,{mode:"file",title:"CHOOSE LOCAL CMYK ICC PROFILE",extensions:["icc","icm"]},urls=>{
+            if(!printSelecting||printRequest!==exact)return;
+            printSelecting=false;
+            if(!submit({operation:"create-print-cmyk",width:width,height:height,dpi:exact.metadata.dpi,ink:[0,0,0,0],transparent:transparent,tiled:tiled,profileUri:urls[0]})){
+                printRequest=null;notice="PRINT PROFILE REQUEST REFUSED";printCreated(false);
+            }
+        },()=>cancelPrintSelection());
+        if(!admitted){printSelecting=false;printRequest=null;notice="CREDENZA PICKER UNAVAILABLE";return false;}
+        return true;
     }
     function patchPrint(ink,rect=null){
         const b=doc.selectedBoard,m=doc.printMark(b);
@@ -89,6 +106,7 @@ Item{
     function open(ref){return !!ref&&submit({operation:"open",ref:ref});}
     Process{
         id:worker
+        objectName:"soulArchiveSelectionWorker"
         command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/soul/canvas_archive.py")]
         stdinEnabled:true
         onStarted:worker.write(JSON.stringify(archive.pending.request)+"\n")

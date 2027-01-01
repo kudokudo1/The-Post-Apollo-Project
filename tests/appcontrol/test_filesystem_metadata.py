@@ -63,17 +63,20 @@ class StorageMetadata(unittest.TestCase):
         self.assertEqual(v["usedBytes"],12878659584)
         self.assertEqual(v["allocatedBytes"],13421772800)
         self.assertEqual(v["unallocatedBytes"],1048576)
+        self.assertEqual(v["physicalTotalBytes"],497330159616)
     def test_real_zero_and_unavailable_are_distinct(self):
         self.assertEqual(self.sample(taken=497330159616)[0]["unallocatedBytes"],0)
         for v in (self.sample(missing=True)[0],self.sample(ioctl_fail=True)[0]):
             self.assertEqual(v["state"],"available")
             self.assertIsNone(v["unallocatedBytes"])
+            self.assertIsNone(v["physicalTotalBytes"])
     def test_mixed_group_not_metadata_only(self):
         [v]=self.sample(metadata_flags=5)
         self.assertEqual(v["state"],"unavailable")
         self.assertIsNone(v["usedBytes"])
         self.assertIsNone(v["allocatedBytes"])
         self.assertEqual(v["unallocatedBytes"],1048576)
+        self.assertEqual(v["physicalTotalBytes"],497330159616)
 
 if __name__ == "__main__":
     unittest.main()

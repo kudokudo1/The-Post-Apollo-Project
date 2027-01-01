@@ -275,6 +275,27 @@ with tempfile.TemporaryDirectory(prefix="machine-split-tree-") as tmp:
         assert after_extra==before_extra and refused["tiled_geometry_counts"]["unsupported"]==3,refused
         assert refused["status"]=="partial" and not MoveJournal(suggested_path()).pending()
         assert load_geometry(cid)["geometry"]==stored
+        # Independent deeper four-leaf alternating group (two group levels).
+        command(f"focus output {first}");command("workspace 15")
+        D1,D2,D3,D4=("machine-tree-d1","machine-tree-d2","machine-tree-d3","machine-tree-d4")
+        _,d1=launch(D1);_,d2=launch(D2)
+        command(f"[con_id={d2}] split v")
+        _,d3=launch(D3)
+        command(f"[con_id={d3}] split h")
+        _,d4=launch(D4)
+        deep=root("15")
+        assert _desc(deep)=={"layout":"splith","children":[{"app_id":D1},{"layout":"splitv","children":[{"app_id":D2},{"layout":"splith","children":[{"app_id":D3},{"app_id":D4}]}]}]},_desc(deep)
+        deep_geo=geometry();deep_rects=rects(deep_geo)
+        cid=capture_and_save(label="NATIVE DEEP GROUP",read_runner=read)["checkpoint"]["id"]
+        command(f"[con_id={d1}] swap container with con_id {d3}")
+        assert _desc(root("15"))!=_desc(deep)
+        print("SPLIT_DEEP_NATIVE_BEFORE",json.dumps(_desc(root("15"))))
+        deep_result=restore()
+        print("SPLIT_DEEP_NATIVE_RESULT",json.dumps(deep_result))
+        assert deep_result["status"]=="complete",deep_result
+        assert _desc(root("15"))==_desc(deep) and rects(geometry())==deep_rects
+        assert [find(app)["con_id"] for app in (D1,D2,D3,D4)]==[d1,d2,d3,d4]
+        assert not MoveJournal(suggested_path()).pending()
         print("MACHINE COMPLETE SPLIT TREE NATIVE PASS // actual flat three/nested three, same-parent group and leaf swaps, directional adjacent sizes, exact six rectangles, unchanged internal IDs for matched topology, cold regrouped IDs and unrelated refusal")
     finally:
         for p in clients:

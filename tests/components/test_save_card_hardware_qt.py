@@ -53,5 +53,14 @@ Rectangle {
     assert gold(28,219,168,238)==0
     assert gold(270,18,416,78)>300
     assert gold(270,200,416,238)==0
+    # The far-right pocket must end before the notch beginning at y=18.55.
+    # On the exposed span below the switch, the backing must show through
+    # at actual notch-local x=57..59, y=30..33 (no fake wall or shadow).
+    assert gold(402,60,416,80)==0
+    for x in range(409,415):
+        for y in range(94,103):
+            assert image.pixelColor(x,y).name()=="#111019",(x,y,image.pixelColor(x,y).name())
+    r,g,b,_=image.pixelColor(407,77).getRgb()
+    assert r>g+30 and b>g+10,(r,g,b) # actual separate magenta switch
     assert image.pixelColor(10,10).name()=="#111019"
     print("PASS actual physical Save card: original face and label, 60x76 scale, rear-only chamfer contacts and upper-right light, transparent corner")

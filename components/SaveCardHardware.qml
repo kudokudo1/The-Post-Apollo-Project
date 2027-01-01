@@ -88,8 +88,8 @@ Item {
 
             // The lock notch is molded into the actual shell. The original
             // magenta front mark remains, now seated in a dark socket.
+            if (!card.rearFace) {
             c.save();
-            if(card.rearFace){c.translate(64,0);c.scale(-1,1);}
             const recess=c.createLinearGradient(9.9,19.0,6.1,34.7);
             recess.addColorStop(0,"#241629");recess.addColorStop(.24,"#0a070d");recess.addColorStop(1,"#050307");
             c.fillStyle=recess;c.fillRect(8.65,18.9,1.75,15.8);
@@ -104,13 +104,16 @@ Item {
             switchLight.addColorStop(1,"#350b2b");c.fillStyle=switchLight;c.fill();
             c.strokeStyle="#3d1038";c.lineWidth=.45;c.stroke();
             c.restore();
+            }
 
             // Full-size card contacts are on the rear chamfer-side leading
             // edge. The front is opaque; no contacts bleed through it.
             if(card.rearFace) {
                 for(let pin=0;pin<9;++pin) {
                     const x=10.7+pin*5.22, y=pin===0?13:pin===8?5.8:7.3;
-                    const height=pin===0?10.8:16.5-y+7;
+                    // The outer pad is shortened before the lock opening
+                    // at y=18.55; its pocket never spans the absent wall.
+                    const height=pin===0?10.8:pin===8?10.8:16.5-y+7;
                     c.fillStyle="#100d16";c.fillRect(x-.55,y-.45,4.45,height+1.15);
                     const metal=c.createLinearGradient(x+3.2,y,x,y+height);
                     metal.addColorStop(0,"#d5bd82");metal.addColorStop(.28,"#a38450");
@@ -121,7 +124,42 @@ Item {
                     c.lineTo(x+3.05,y+height-.4);c.stroke();
                 }
                 // A shallow molded rear label recess, no imaginary data.
-                c.strokeStyle="#503e5c";c.lineWidth=.65;c.strokeRect(12,31,41,32);
+                c.strokeStyle="#503e5c";c.lineWidth=.65;c.strokeRect(12,31,39.5,32);
+
+                // The rear right notch is the mirrored physical opening:
+                // x=54.4 begins its inner wall, x=58 the exterior body.
+                // Preserve a real open clearance between the two molded
+                // shoulders instead of letting projected wall shadow fill it.
+                c.save();
+                c.globalCompositeOperation="destination-out";
+                c.beginPath();c.moveTo(55.55,20.1);c.lineTo(63,20.1);
+                c.lineTo(63,34.5);c.lineTo(55.55,34.5);c.closePath();
+                c.fillStyle="#000000";c.fill();
+                c.restore();
+                // Subtle recessed wall; the left-facing cavity is dark.
+                const socket=c.createLinearGradient(54.35,19.0,55.55,33.8);
+                socket.addColorStop(0,"#382b40");socket.addColorStop(.22,"#100a16");
+                socket.addColorStop(1,"#08050c");
+                c.fillStyle=socket;c.fillRect(54.35,19.0,1.2,15.6);
+                c.beginPath();c.moveTo(54.55,18.85);c.lineTo(57.7,18.85);
+                c.strokeStyle="#73607f";c.lineWidth=.5;c.stroke();
+                // Independent switch body protrudes from the inset wall.
+                // Its tiny return ends with the switch, not with the shell.
+                function rearSwitch() {
+                    c.beginPath();c.moveTo(55.1,21.1);c.lineTo(56.1,20.4);
+                    c.lineTo(57.95,21.2);c.lineTo(57.95,27.5);
+                    c.lineTo(56.1,28.1);c.lineTo(55.1,27.8);c.closePath();
+                }
+                c.save();c.translate(.55,.65);rearSwitch();
+                c.fillStyle="#3c1239";c.fill();c.restore();
+                rearSwitch();
+                const rearLight=c.createLinearGradient(58,20.3,55.1,28.4);
+                rearLight.addColorStop(0,"#f77be8");rearLight.addColorStop(.35,"#bb238f");
+                rearLight.addColorStop(1,"#350b2b");
+                c.fillStyle=rearLight;c.fill();
+                c.strokeStyle="#390e32";c.lineWidth=.45;c.stroke();
+                c.beginPath();c.moveTo(56.15,20.85);c.lineTo(57.55,21.45);
+                c.strokeStyle="#ef88e7";c.lineWidth=.35;c.stroke();
             }
         }
     }

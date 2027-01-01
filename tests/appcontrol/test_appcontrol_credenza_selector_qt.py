@@ -32,8 +32,16 @@ assert 'text: modelData.displayName ?? modelData.name' in source
 assert '? "FILE CONTROL"' not in source
 assert '? "SHELF CONTROL"' in source
 assert 'id: applicationControlTitle\n                        objectName: "appControlDetailModeHeading"' in source
-# Verify all 4 optical masters are the exact same canonical geometry.
-canonical=(ROOT/"assets/icons/appcontrol-credenza.svg").read_text()
+# All four rail/header state masters preserve EVERY canonical dock path,
+# transform, fill/stroke role and width. Only the original transparent margin
+# crop and semantic ink differ; no separate simplified geometry can drift.
+import re
+shelf=(ROOT/"assets/shelf/shelf-s47.svg").read_text()
+canonical=re.sub(r"#5B5FD4|#DCF3FA|#ED981A|#55CFCA|#C74EC7","#C74EC7",
+    shelf.replace('viewBox="0 0 160 150"','viewBox="0 10 160 126"').replace(
+        'Shelf S.47 dock-weight variant: preserve approved artwork and palette, tune strokes for the 48px image.',
+        'AppControl: exact canonical Shelf S.47 paths, strokes and stars; existing compact viewBox and semantic monochrome state ink only.'))
+assert (ROOT/"assets/icons/appcontrol-credenza.svg").read_text()==canonical
 for suffix,ink in [("-pressed","#1B0623"),("-cyan","#55CFCA"),("-orange","#ED981A")]:
     assert (ROOT/f"assets/icons/appcontrol-credenza{suffix}.svg").read_text()==canonical.replace("#C74EC7",ink)
 # Actual S.47 silhouettes (two separate concave stars plus cross).
@@ -221,20 +229,27 @@ with tempfile.TemporaryDirectory(prefix="pa-credenza-qt-") as tmp:
             for x,y in [(2,8),(25,14)]:
                 neighbors=[shot.pixelColor(pt.x()+i,pt.y()+j) for i in range(max(0,x-1),min(28,x+2)) for j in range(max(0,y-1),min(26,y+2))]
                 assert any(p.green()>120 and p.blue()>120 and p.red()<120 for p in neighbors),(x,y,[p.name() for p in neighbors])
-    QTest.mouseMove(view,QPoint(250,15))
-    assert_tone("idle",(85,207,202))
-    root.setProperty("keyboardCursor",True)
-    assert_tone("hover",(237,152,26))
-    root.setProperty("keyboardCursor",False)
-    p=absolute(rail_button,rail_button.width()/2,rail_button.height()/2)
-    QTest.mouseMove(view,p)
-    assert_tone("hover",(237,152,26))
-    QTest.mousePress(view,Qt.LeftButton,Qt.NoModifier,p)
-    assert_tone("pressed",(27,6,35))
-    QTest.mouseRelease(view,Qt.LeftButton,Qt.NoModifier,p)
-    assert root.property("activations")==1
-    assert_tone("selected",(199,78,199))
-    QTest.mouseMove(view,QPoint(250,15))
-    assert_tone("selected",(199,78,199))
+    for w,h in ((310,610),(420,820)):
+        view.resize(w,h);QTest.qWait(100)
+        QTest.mouseMove(view,QPoint(250,15))
+        assert rail_icon.width()==28 and rail_icon.height()==26
+        assert_tone("idle",(85,207,202))
+        root.setProperty("keyboardCursor",True)
+        assert_tone("hover",(237,152,26))
+        root.setProperty("keyboardCursor",False)
+        p=absolute(rail_button,rail_button.width()/2,rail_button.height()/2)
+        QTest.mouseMove(view,p)
+        assert_tone("hover",(237,152,26))
+        prior=root.property("activations")
+        QTest.mousePress(view,Qt.LeftButton,Qt.NoModifier,p)
+        assert_tone("pressed",(27,6,35))
+        QTest.mouseRelease(view,Qt.LeftButton,Qt.NoModifier,p)
+        assert root.property("activations")==prior+1
+        assert_tone("selected",(199,78,199))
+        QTest.mouseMove(view,QPoint(250,15))
+        assert_tone("selected",(199,78,199))
+        click(rail_button,rail_button.width()/2,rail_button.height()/2)
+        assert root.property("activations")==prior+2
+        QTest.mouseMove(view,QPoint(250,15));assert_tone("idle",(85,207,202))
     print("CREDENZA_ACTUAL_MODE_BUTTON_STARS_STATE_PASS")
     view.close()

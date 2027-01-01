@@ -6,13 +6,13 @@ import "widgets"
 
 ShellRoot {
     id: h
-    property int stage: -5
+    property int stage: -8
     property int ticks: 0
     TestEvent { id: pointer }
     TimeW {
         id: panel
         screen: Quickshell.screens[0]
-        keyboardActive: false
+        keyboardActive: true
         menuOpen: true
         selectedModeIndex: 5
         settingsView: "sync"
@@ -28,24 +28,44 @@ ShellRoot {
             const clock=h.get("timeMainMode_clock"),settings=h.get("timeMainMode_settings"),calc=h.get("timeMainMode_calc");
             if(!clock||!settings||!calc)return;
             const col=b=>String(b.border.color).toLowerCase();
-            if(h.stage===-5){
-                if(!h.check(settings.selected&&col(settings)==="#c74ec7"&&!clock.selected&&col(clock)==="#dcf3fa","actual idle and selected rim"))return;
+            const fill=b=>String(b.color).toLowerCase();
+            const label=b=>String(h.find(b,"modeButtonRenderedLabel")?.color).toLowerCase();
+            if(h.stage===-8){
+                if(!h.check(panel.standardKeysAvailable&&settings.selected&&col(settings)==="#c74ec7"&&!clock.selected&&col(clock)==="#dcf3fa","actual idle and selected rim"))return;
                 pointer.mouseMove(clock,clock.width/2,clock.height/2,20,Qt.NoButton,Qt.NoModifier);h.stage++;return;
             }
-            if(h.stage===-4){
-                if(!h.check(clock.hovered&&!clock.selected&&col(clock)==="#ed981a"&&col(settings)==="#c74ec7","clock hover orange without selecting"))return;
-                if(!h.check(h.click(clock)&&panel.selectedMode==="clock","actual Clock navigation"))return;h.stage++;return;
+            if(h.stage===-7){
+                if(!h.check(clock.primaryHovered&&!clock.selected&&col(clock)==="#ed981a"&&fill(clock)==="#f2be4e"&&label(clock)==="#ed981a","clock primary hover despite enabled hotkeys"))return;
+                pointer.mousePress(clock,clock.width/2,clock.height/2,Qt.LeftButton,Qt.NoModifier,0);h.stage++;return;
             }
-            if(h.stage===-3){
-                if(!h.check(col(clock)==="#c74ec7"&&!settings.selected&&col(settings)==="#dcf3fa","selected clock and closed settings"))return;
+            if(h.stage===-6){
+                if(!h.check(clock.pressed&&panel.selectedMode==="settings"&&fill(clock)==="#c74ec7"&&label(clock)==="#1b0623"&&col(clock)==="#1b0623"&&h.find(clock,"importantClockArtwork")?.pressedInk,"clock held black face, selection waits for release"))return;
+                pointer.mouseRelease(clock,clock.width/2,clock.height/2,Qt.LeftButton,Qt.NoModifier,0);h.stage++;return;
+            }
+            if(h.stage===-5){
+                if(!h.check(panel.selectedMode==="clock"&&col(clock)==="#c74ec7"&&label(clock)==="#c74ec7"&&!settings.selected&&col(settings)==="#dcf3fa","selected clock and closed settings"))return;
                 pointer.mouseMove(settings,settings.width/2,settings.height/2,20,Qt.NoButton,Qt.NoModifier);h.stage++;return;
             }
+            if(h.stage===-4){
+                if(!h.check(settings.primaryHovered&&!settings.selected&&col(settings)==="#ed981a"&&fill(settings)==="#f2be4e"&&label(settings)==="#ed981a"&&h.find(settings,"settingsBoardArtwork")?.hoverContrast,"settings ordinary hover, contrast optical master"))return;
+                pointer.mousePress(settings,settings.width/2,settings.height/2,Qt.LeftButton,Qt.NoModifier,0);h.stage++;return;
+            }
+            if(h.stage===-3){
+                if(!h.check(settings.pressed&&panel.selectedMode==="clock"&&fill(settings)==="#c74ec7"&&label(settings)==="#1b0623"&&col(settings)==="#1b0623"&&h.find(settings,"settingsBoardArtwork")?.pressedInk,"settings held before selection"))return;
+                pointer.mouseRelease(settings,settings.width/2,settings.height/2,Qt.LeftButton,Qt.NoModifier,0);h.stage++;return;
+            }
             if(h.stage===-2){
-                if(!h.check(settings.hovered&&!settings.selected&&col(settings)==="#ed981a"&&col(clock)==="#c74ec7","settings hover orange"))return;
-                if(!h.check(h.click(settings)&&panel.selectedMode==="settings","actual Settings navigation"))return;h.stage++;return;
+                if(!h.check(panel.selectedMode==="settings"&&col(settings)==="#c74ec7"&&label(settings)==="#c74ec7"&&col(clock)==="#dcf3fa","settings open, clock idle"))return;
+                panel.restoreKeyboardFocus();
+                if(!h.check(pointer.keyClick(Qt.Key_Tab,Qt.NoModifier,0),"actual Tab mode navigation"))return;
+                h.stage++;return;
             }
             if(h.stage===-1){
-                if(!h.check(col(settings)==="#c74ec7"&&col(clock)==="#dcf3fa","settings open, clock idle"))return;
+                if(!h.check(panel.selectedMode==="clock"&&panel.modeRailKeyboardPrimary&&clock.keyboardSelected,"keyboard primary survives stationary cursor"))return;
+                pointer.mouseMove(calc,calc.width/2,calc.height/2,20,Qt.NoButton,Qt.NoModifier);
+                pointer.mouseMove(settings,settings.width/2,settings.height/2,20,Qt.NoButton,Qt.NoModifier);
+                if(!h.check(!panel.modeRailKeyboardPrimary&&settings.primaryHovered&&h.click(settings)&&panel.selectedMode==="settings","real pointer takes primary back; genuine Settings selection"))return;
+                panel.keyboardActive=false;
                 console.info("CLOCK_MODE_RIM_NATIVE_PASS");h.stage++;return;
             }
         }

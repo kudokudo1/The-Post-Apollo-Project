@@ -7,6 +7,8 @@ on:
       - 'assets/icons/settings-board-weighted.svg'
       - 'assets/icons/settings-board*-magenta.svg'
       - 'assets/icons/settings-board*-orange.svg'
+      - 'assets/icons/settings-board*-orange-contrast.svg'
+      - 'assets/icons/settings-board*-pressed.svg'
       - 'assets/time/clock-s14-*.svg'
       - 'components/SettingsControlArtwork.qml'
       - 'components/ImportantClockArtwork.qml'

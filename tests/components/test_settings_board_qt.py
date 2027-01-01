@@ -31,6 +31,13 @@ for suffix in ("","-compact","-weighted"):
     assert raw==(assets/("settings-board"+suffix+"-orange.svg")).read_text()
 for part in ('face','hour','minute','second','hub'):
     assert (assets.parent/'time'/f'clock-s14-{part}-weighted-open.svg').read_text().replace('#C74EC7','#ED981A')==(assets.parent/'time'/f'clock-s14-{part}-weighted-hover.svg').read_text()
+contrast_palette={"#DCF3FA":"#B36713","#55CFCA":"#ED981A","#8CA6AC":"#82450B","#C88145":"#A85910","#ED981A":"#D77B12","#C74EC7":"#AD5D13"}
+for suffix in ("","-compact","-weighted"):
+    raw=(assets/("settings-board"+suffix+".svg")).read_text()
+    assert re.sub("|".join(contrast_palette),lambda m:contrast_palette[m[0]],raw)==(assets/("settings-board"+suffix+"-orange-contrast.svg")).read_text()
+    assert re.sub("|".join(contrast_palette),lambda m:"#1B0623",raw)==(assets/("settings-board"+suffix+"-pressed.svg")).read_text()
+for part in ("face","hour","minute","second","hub"):
+    assert (assets.parent/"time"/f"clock-s14-{part}-weighted-open.svg").read_text().replace("#C74EC7","#1B0623")== (assets.parent/"time"/f"clock-s14-{part}-weighted-pressed.svg").read_text()
 app=QGuiApplication([])
 engine=QQmlApplicationEngine()
 # DockButton imports Quickshell but uses no Quickshell object in this isolated
@@ -52,9 +59,10 @@ def find(name, root=window.contentItem()):
 def raster(item):
     logical=min(item.width(),item.height())
     master="compact" if logical<=24 else "weighted" if logical<=36 else "detailed"
+    pressed=item.property("pressedInk")
     important=item.property("importantInk")
     hover=item.property("hoverInk") and not important
-    suffix=("" if master=="detailed" else "-"+master)+("-magenta" if important else "-orange" if hover else "")
+    suffix=("" if master=="detailed" else "-"+master)+("-pressed" if pressed else "-magenta" if important else ("-orange-contrast" if item.property("hoverContrast") else "-orange") if hover else "")
     assert item.property("opticalMaster")==master
     assert item.property("source").toString().endswith("/assets/icons/settings-board"+suffix+".svg")
     import math
@@ -67,7 +75,10 @@ def raster(item):
     image=grab.image(); assert not image.isNull()
     pixels=[image.pixelColor(x,y) for x in range(image.width()) for y in range(image.height())]
     assert pixels[0].alpha()<=16,(logical,master,pixels[0].alpha())
-    if important:
+    if pressed:
+        visible=[p for p in pixels if p.alpha()>70]
+        assert visible and all(max(p.red(),p.green(),p.blue())<57 for p in visible)
+    elif important:
         visible=[p for p in pixels if p.alpha()>70]
         pink=[p for p in visible if p.red()>p.green()*1.12 and p.blue()>p.green()*1.10]
         assert len(pink)>len(visible)*.6,(logical,len(pink),len(visible))
@@ -217,29 +228,86 @@ click(clock);assert window.property("clockActions")==2
 clock_pixels(False,True)
 QTest.mouseMove(window,QPointF(510,112).toPoint());QTest.qWait(70);clock_pixels(False)
 assert find("modeButtonRenderedLabel",clock).property("color").name().lower()=="#dcf3fa"
-# The TimeW rail uses normal white idle / orange hover / magenta selected
-# border states while other Settings buttons retain the persistent accent.
+# Real pointer and native pixel checks of the ordinary mode interaction
+# used by TimeW. Other Settings variants retain their original fixed label.
 tc=find("timeMainMode_clock");ts=find("timeMainMode_settings");other=find("timeMainMode_calc")
+def label(button):
+    return find("modeButtonRenderedLabel",button)
+def clock_raw(button):
+    return find("importantClockHash",button).property("safeSource")
+def ink_pixels(button,state):
+    if button==ts:
+        board=find("settingsBoardArtwork",button)
+        assert bool(board.property("pressedInk"))==(state=="pressed")
+        assert bool(board.property("importantInk"))==(state=="selected")
+        assert bool(board.property("hoverInk"))==(state=="hover")
+        if state=="hover":assert board.property("hoverContrast")
+        raster(board)
+    if button==tc:
+        face=clock_raw(button)
+        assert bool(face.property("pressed"))==(state=="pressed")
+        assert bool(face.property("open"))==(state=="selected")
+        assert bool(face.property("hovered"))==(state=="hover")
+        g=face.grabToImage();QTest.qWait(70);im=g.image()
+        visible=[im.pixelColor(x,y) for x in range(im.width()) for y in range(im.height()) if im.pixelColor(x,y).alpha()>60]
+        assert visible
+        if state=="pressed":assert all(max(c.red(),c.green(),c.blue())<57 for c in visible)
+        if state=="selected":assert all(c.red()>c.green()*1.15 and c.blue()>c.green()*1.15 for c in visible)
+        if state=="hover":assert all(c.red()>c.green()*1.2 and c.green()>c.blue()*1.5 for c in visible)
+def state(button,fill,ink,rim_ink=None,art_state=None):
+    assert button.property("color").name().lower()==fill
+    assert label(button).property("color").name().lower()==ink
+    from PySide6.QtGui import QColor
+    g=button.grabToImage();QTest.qWait(70);image=g.image();assert not image.isNull()
+    p=image.pixelColor(4,image.height()//2)
+    target=QColor(fill)
+    assert max(abs(p.red()-target.red()),abs(p.green()-target.green()),abs(p.blue()-target.blue()))<50,(button.objectName(),p.name(),fill)
+    if rim_ink:rim(button,rim_ink)
+    if art_state:ink_pixels(button,art_state)
 assert window.property("selectedTimeMode")==0
-rim(tc);rim(ts,"#dcf3fa")
-for button,old in [(ts,tc),(tc,ts)]:
+state(tc,"#f2be4e","#c74ec7","#c74ec7","selected")
+state(ts,"#1b0623","#dcf3fa","#dcf3fa","idle")
+for button,old in [(ts,tc),(tc,ts),(other,tc)]:
     pos=button.mapToScene(QPointF(button.width()/2,button.height()/2)).toPoint()
     QTest.mouseMove(window,pos);QTest.qWait(80)
-    assert button.property("hovered") and not button.property("selected")
-    rim(button,"#ed981a");rim(old)
-    click(button)
+    assert button.property("primaryHovered") and not button.property("selected")
+    state(button,"#f2be4e","#dcf3fa" if button==other else "#ed981a",None if button==other else "#ed981a","hover")
+    index=window.property("selectedTimeMode")
+    QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,pos);QTest.qWait(70)
+    assert button.property("pressed") and window.property("selectedTimeMode")==index
+    state(button,"#c74ec7","#1b0623",None if button==other else "#1b0623","pressed")
+    QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,pos);QTest.qWait(70)
     assert button.property("selected") and not old.property("selected")
-    rim(button);rim(old,"#dcf3fa")
-    assert find("modeButtonRenderedLabel",button).property("color").name().lower()=="#dcf3fa"
-click(other);QTest.mouseMove(window,QPointF(510,112).toPoint());QTest.qWait(80)
-rim(tc,"#dcf3fa");rim(ts,"#dcf3fa")
+    state(button,"#f2be4e","#c74ec7",None if button==other else "#c74ec7","selected")
+    state(old,"#1b0623","#dcf3fa","#dcf3fa","idle")
+# Disabled means no press or selection, not fake artwork selection.
+ts.setProperty("interactive",False);QTest.qWait(50)
+pos=ts.mapToScene(QPointF(ts.width()/2,ts.height()/2)).toPoint()
+QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,pos);QTest.qWait(70)
+assert not ts.property("pressed") and not ts.property("selected") and window.property("selectedTimeMode")==1
+ts.setProperty("interactive",True)
+# Actual key event on the isolated owner uses the same primary-input split;
+# real pointer arrival restores ordinary yellow hover without disabling keys.
+window.focusTimeRail();QTest.keyClick(window,Qt.Key_Tab);QTest.qWait(100)
+assert window.property("selectedTimeMode")==2 and window.property("timeRailKeyboardPrimary"),(window.property("selectedTimeMode"),window.property("timeRailKeyboardPrimary"),find("timeRail").hasActiveFocus())
+assert ts.property("keyboardActive") and ts.property("keyboardSelected")
+state(ts,"#f2be4e","#c74ec7","#c74ec7","selected")
+QTest.mouseMove(window,tc.mapToScene(QPointF(tc.width()/2,tc.height()/2)).toPoint());QTest.qWait(80)
+assert not window.property("timeRailKeyboardPrimary") and tc.property("primaryHovered")
+state(tc,"#f2be4e","#ed981a","#ed981a","hover")
+QTest.mouseMove(window,QPointF(510,112).toPoint());QTest.qWait(80)
+state(tc,"#1b0623","#dcf3fa","#dcf3fa","idle")
 rim(find("settingsMode"))
+print("TIMEW_MODE_INTERACTION_NATIVE_PASS actual shared Clock/Settings/Calc; idle/primary hover/held/released/selected/deselected/disabled, real Tab and stationary pointer ownership, native fill/rim/ink pixels")
 # Actual owner route: existing adjusted clock sample drives both Clock mode
 # and large header, and shell passes the same native angles to CPU++.
 owner=(path.parents[1]/"widgets/TimeW.qml").read_text()
 assert 'clockAngles: timew.sharedAnalogAngles' in owner and 'readonly property var angles: timew.sharedAnalogAngles' in owner
 assert 'dockClock?.analogAngles' in owner
 assert 'persistentArtworkRim: false' in owner
+assert 'ordinaryArtworkInteraction: true' in owner
+assert 'keyboardActive: timew.standardKeysAvailable && timew.modeRailKeyboardPrimary' in owner
+assert 'onPointChanged: if (hovered) timew.observeModeRailPointer(point.scenePosition)' in owner
 assert 'hoverPrimaryColor: importantArtwork ? Colors.orange : Colors.white' in owner
 assert 'perimeterGlowColor: selected ? Colors.magenta' in owner
 assert 'dockClockAngles: clockDock.analogAngles' in (path.parents[1]/"shell.qml").read_text()

@@ -119,6 +119,10 @@ Rectangle {
     // Important artwork and its white caption need not force a permanent
     // magenta rim. Contextual mode rails may use normal button states.
     property bool persistentArtworkRim: true
+    // Some rails pair these optical masters with ordinary mode clicks.
+    // Default remains unchanged for permanent white-caption Settings.
+    property bool ordinaryArtworkInteraction: false
+    readonly property bool fixedArtworkCaption: importantArtwork && !ordinaryArtworkInteraction
     property var clockAngles: null
     readonly property bool importantArtwork: settingsArtwork || clockArtwork
     readonly property bool liveClockArtwork: clockArtwork && clockAngles!==null
@@ -255,14 +259,24 @@ Rectangle {
                     visible: active
                     width: modeButton.settingsArtworkSize
                     height: width
-                    sourceComponent: SettingsControlArtwork { activeInk: modeButton.settingsInkActive; hoverInk: modeButton.hovered }
+                    sourceComponent: SettingsControlArtwork {
+                        activeInk: modeButton.settingsInkActive
+                        hoverInk: modeButton.hovered
+                        pressedInk: modeButton.ordinaryArtworkInteraction && modeButton.pressed
+                        hoverContrast: modeButton.ordinaryArtworkInteraction && modeButton.primaryHovered
+                    }
                 }
                 Loader {
                     active: modeButton.liveClockArtwork && !modeButton.customArtwork
                     visible: active
                     width: modeButton.clockArtworkSize
                     height: width
-                    sourceComponent: ImportantClockArtwork { angles: modeButton.clockAngles; activeInk: modeButton.selected; hoverInk: modeButton.hovered }
+                    sourceComponent: ImportantClockArtwork {
+                        angles: modeButton.clockAngles
+                        activeInk: modeButton.selected
+                        hoverInk: modeButton.hovered
+                        pressedInk: modeButton.ordinaryArtworkInteraction && modeButton.pressed
+                    }
                 }
                 QuietText {
                     id: defaultLabel
@@ -276,7 +290,7 @@ Rectangle {
                     font.pixelSize: modeButton.labelFontSize
                     width: modeButton.labelMaximumWidth > 0 ? Math.min(implicitWidth, modeButton.labelMaximumWidth) : implicitWidth
                     elide: modeButton.labelMaximumWidth > 0 ? Text.ElideRight : Text.ElideNone
-                    color: modeButton.importantArtwork ? Colors.white : modeButton.textOnly
+                    color: modeButton.fixedArtworkCaption ? Colors.white : modeButton.textOnly
                            ? modeButton.primaryColor : modeButton.labelColor
                     quietOpacity: modeButton.textOnly
                                   ? 1.0 : modeButton.labelOpacity
@@ -311,8 +325,8 @@ Rectangle {
             requestedVisible: modeButton.primaryGlowEnabled
                               && modeButton.primaryGlowSource !== null
                               && modeButton.primaryGlowSource.visible
-            foregroundColor: modeButton.importantArtwork && !modeButton.customArtwork ? Colors.white : modeButton.primaryColor
-            preferredGlowColor: modeButton.importantArtwork && !modeButton.customArtwork ? Colors.cyan : modeButton.primaryGlowColor
+            foregroundColor: modeButton.fixedArtworkCaption && !modeButton.customArtwork ? Colors.white : modeButton.primaryColor
+            preferredGlowColor: modeButton.fixedArtworkCaption && !modeButton.customArtwork ? Colors.cyan : modeButton.primaryGlowColor
             modeButtonRecipe: true
             modeSelected: modeButton.selected
             modeHovered: modeButton.hovered

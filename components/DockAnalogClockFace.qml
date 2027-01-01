@@ -10,9 +10,10 @@ Item {
     // and native colors. The original dock edition remains unchanged.
     property bool weighted: false
     property bool hovered: false
+    property bool pressed: false
     function layerSource(part) {
         return Qt.resolvedUrl("../assets/time/clock-s14-"+part
-            +(weighted?"-weighted":"")+(open?"-open":weighted&&hovered?"-hover":"")+".svg")
+            +(weighted?"-weighted":"")+(weighted&&pressed?"-pressed":open?"-open":weighted&&hovered?"-hover":"")+".svg")
     }
     // Five co-registered layers use the original 100x100
     // viewBox. Only the three hands rotate; the star stays

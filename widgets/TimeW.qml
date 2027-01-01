@@ -49,6 +49,17 @@ PanelWindow {
     readonly property real respectedDockTop:screen&&launcherOutput&&screen.name===launcherOutput.name?Math.max(0,usbCPatchTopReservation):0
     readonly property alias placementOwner:placement
     property bool keyboardActive: true
+    // Hotkey admission and the primary input of the mode strip are distinct.
+    // A mouse hovering a mode must not be treated as a secondary pointer
+    // merely because the menu accepts Tab.
+    property bool modeRailKeyboardPrimary: false
+    property point modeRailPointerScene: Qt.point(-10000,-10000)
+    function observeModeRailPointer(position) {
+        if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) return;
+        if (position.x !== modeRailPointerScene.x || position.y !== modeRailPointerScene.y)
+            modeRailKeyboardPrimary = false;
+        modeRailPointerScene = position;
+    }
     property bool relationshipFocusModeActive: false
     property bool relationshipFocused: false
 
@@ -2210,6 +2221,7 @@ PanelWindow {
     }
 
     function cycleMainMode(direction) {
+        modeRailKeyboardPrimary = true;
         const length = modes.length;
         const next = (selectedModeIndex + (direction < 0 ? -1 : 1)
                       + length) % length;
@@ -2222,6 +2234,8 @@ PanelWindow {
     }
 
     onMenuOpenChanged: {
+        modeRailKeyboardPrimary = false;
+        modeRailPointerScene = Qt.point(-10000,-10000);
         if (!menuOpen) {
             machineInvalidateV2Review();
             // M5 local preview must not survive close/reopen unchanged.
@@ -3383,6 +3397,13 @@ PanelWindow {
                 height: 55
                 spacing: 6
 
+                // Observe one passive pointer across the whole rail, including
+                // disabled entries. A stationary cursor's synthetic hover
+                // update must not steal keyboard-primary navigation.
+                HoverHandler {
+                    target: null
+                    onPointChanged: if (hovered) timew.observeModeRailPointer(point.scenePosition)
+                }
                 Repeater {
                     model: timew.modes.length
 
@@ -3401,16 +3422,17 @@ PanelWindow {
                         selectedPrimaryColor: Colors.magenta
                         selectedFillColor: Colors.yellow
                         persistentArtworkRim: false
+                        ordinaryArtworkInteraction: true
                         perimeterGlowColor: selected ? Colors.magenta
                                             : importantArtwork ? Colors.orange : Colors.white
                         selected: timew.selectedModeIndex === index
-                        keyboardActive: timew.standardKeysAvailable
-                        keyboardSelected: timew.selectedModeIndex === index
+                        keyboardActive: timew.standardKeysAvailable && timew.modeRailKeyboardPrimary
+                        keyboardSelected: keyboardActive && selected
                         settingsArtwork: timew.modes[index].id === "settings"
                         clockArtwork: timew.modes[index].id === "clock"
                         clockAngles: timew.sharedAnalogAngles
                         labelText: timew.modes[index].name
-                        onTriggered: timew.chooseMode(index)
+                        onTriggered: { timew.modeRailKeyboardPrimary = false; timew.chooseMode(index); }
                         interiorGlowEnabled: timew.menuOpen
                         labelTextFormatter: TimePunctuation.plain
                     }

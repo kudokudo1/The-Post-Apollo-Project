@@ -36,7 +36,7 @@ for token in (
     "property color pressedBorderColor: Colors.black",
     "property color perimeterGlowColor:",
     "selected && !heldHoverPaint ? selectedPrimaryColor : hoverPrimaryColor",
-    "color: modeButton.importantArtwork ? Colors.white : modeButton.textOnly",
+    "color: modeButton.fixedArtworkCaption ? Colors.white : modeButton.textOnly",
     "quietOpacity: modeButton.textOnly",
     "requestedVisible: modeButton.primaryGlowEnabled",
     "requestedVisible: modeButton.labelGlowEnabled",
@@ -69,8 +69,9 @@ for needle in ("property bool trackDefaultGlowsLocally: true",
 assert "importantArtwork ? (defaultLabel.visible ? defaultLabel : null) : textOnly ? defaultLabel : defaultIcon" in mode
 assert "(textOnly || importantArtwork) ? null : defaultLabel" in mode
 assert "active: modeButton.settingsArtwork && !modeButton.customArtwork" in mode
-assert "sourceComponent: SettingsControlArtwork { activeInk: modeButton.settingsInkActive; hoverInk: modeButton.hovered }" in mode
-assert "sourceComponent: ImportantClockArtwork { angles: modeButton.clockAngles; activeInk: modeButton.selected; hoverInk: modeButton.hovered }" in mode
+assert "sourceComponent: SettingsControlArtwork {" in mode and "activeInk: modeButton.settingsInkActive" in mode
+assert "sourceComponent: ImportantClockArtwork {" in mode and "angles: modeButton.clockAngles" in mode
+assert mode.count("pressedInk: modeButton.ordinaryArtworkInteraction && modeButton.pressed")==2
 assert "property var clockAngles: null" in mode
 assert "visible: !modeButton.textOnly && !modeButton.importantArtwork" in mode
 assert mode.count("modeButton.effectivePrimaryGlowHost === contentLayer") == 2

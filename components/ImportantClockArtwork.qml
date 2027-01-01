@@ -8,19 +8,21 @@ Item {
     required property var angles
     property bool activeInk: false
     property bool hoverInk: false
+    property bool pressedInk: false
     DockAnalogClockFace {
         id: icon
         anchors.fill: parent
         angles: control.angles
-        open: control.activeInk
+        open: control.activeInk && !control.pressedInk
         weighted: true
-        hovered: control.hoverInk && !control.activeInk
+        hovered: control.hoverInk && !control.activeInk && !control.pressedInk
+        pressed: control.pressedInk
     }
     ArtworkHashGlow {
         objectName: "importantClockHash"
         anchors.fill: icon
         safeSource: icon
-        requestedVisible: control.visible
+        requestedVisible: control.visible && !control.pressedInk
         z: -1
     }
 }

@@ -61,7 +61,7 @@ Item {
     readonly property real seatedExposure: outwardUp && packet
         && acceptsWidth(feedWidth(packet)) ? Cartridge.exposedDepth(feedHeight(packet),seatExposureLimit) : 0
     readonly property bool canStoreCassette: outwardUp && !inserting && !stagedPacket
-        && packet?.kind==="tape" && seatedExposure>0
+        && (packet?.kind==="tape" || packet?.returnable===true) && seatedExposure>0
     readonly property real exposedMediaWidth: seatedExposure > 0 ? feedWidth(packet) : 0
     function exposedBand(index, count) {
         const b=Cartridge.exposedBand(exposedMediaWidth,feedHeight(packet),seatedExposure,packet?.kind==="cd",index,count);
@@ -144,13 +144,33 @@ Item {
             height: cartridge?.height ?? 0
             x: (parent.width-width)/2; y: bay.outwardUp ? 0 : parent.height-height
         }
-        Image {
+        Item {
+            id: seatedDiscFace
             visible: bay.packet?.kind === "cd"
             width: visible ? bay.packet.diameter : 0
             height: width
             x: (parent.width-width)/2; y: bay.outwardUp ? 0 : parent.height-height
-            source: visible ? bay.packet.media.artwork ?? "" : ""
-            sourceSize: Qt.size(360,360); mipmap: true
+            Image {
+                id: seatedDiscArt
+                anchors.fill:parent
+                visible: !!bay.packet?.media?.artwork
+                source: visible ? bay.packet.media.artwork : ""
+                sourceSize: Qt.size(360,360); mipmap: true
+            }
+            PassiveFileCarrierFace {
+                anchors.fill:parent
+                visible:bay.packet?.media?.kind==="shelf-file" && (!seatedDiscArt.visible || seatedDiscArt.status===Image.Error)
+                fileName:bay.packet?.media?.name ?? ""
+                extension:bay.packet?.media?.extension ?? ""
+            }
+            MediaFormatIcon {
+                anchors.fill:parent
+                visible:!!bay.packet?.media?.name && !seatedDiscArt.visible && bay.packet.media.kind!=="shelf-file"
+                detailed:true
+                fileName:bay.packet?.media?.name ?? ""
+                fileSizeBytes:bay.packet?.media?.fileSizeBytes ?? -1
+                coverPng:bay.packet?.media?.coverPng ?? ""
+            }
         }
     }
     Item {

@@ -7,6 +7,7 @@ import "../services/files"
 import "../components/MediaCassettePhysical.js" as Cassette
 import "../components/MediaFormatArtwork.js" as MediaFormats
 import "CredenzaMediaSlotPolicy.js" as TopSlot
+import "MediaDeckSourceReturnPolicy.js" as SourceReturn
 import "CredenzaMediaBrowsing.js" as MediaBrowse
 import "CredenzaSoulSavePolicy.js" as SavePolicy
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
@@ -49,7 +50,7 @@ PanelWindow {
     function ownsSoulPicker(owner){return !!soulImagePick&&soulImagePick.owner===owner;}
     function beginSoulPick(owner,accepted,canceled,purpose,spec=null){
         if(soulImagePick||!owner||typeof accepted!=="function"||typeof canceled!=="function"
-                ||editor||editorRequest||pendingCd||pendingTape||pendingCassetteReturn||pendingDvd||pendingCassetteIssue||pendingFileOutlet||usbRequest
+                ||editor||editorRequest||pendingCd||pendingTape||pendingCassetteReturn||pendingDisc||pendingDvd||pendingCassetteIssue||pendingFileOutlet||usbRequest
                 ||owner.screen&&owner.screen!==screen)return false;
         soulImagePick={owner,accepted,canceled,purpose,spec,wasOpen:menuOpen,
             wasFilter:fileBody.fileFilter,wasPane:fileBody.compactPane,startPath:ordinaryFiles.currentDir};
@@ -232,28 +233,34 @@ PanelWindow {
     property var topMediaPreview: null
     property var pendingTape: null
     property var pendingCassetteReturn: null
+    function slotReturnSpec(exact) {
+        if (exact?.kind==="tape" && Cassette.valid(exact.media))
+            return SourceReturn.folderSpec({folder:exact.media.folder,folderIdentity:exact.folderIdentity});
+        if (exact?.kind==="cd") return SourceReturn.fileSpec(exact.media);
+        return null;
+    }
     function storeCredenzaCassette(exact) {
-        if (!menuOpen || soulPickerActive || !topPort.visible || exact!==topMediaPacket
-                || exact?.kind!=="tape" || !Cassette.valid(exact.media)
-                || !/^[0-9]+:[0-9]+$/.test(exact.folderIdentity ?? "")
-                || pendingCassetteReturn || pendingTape || pendingCd || pendingCassetteIssue || pendingFileOutlet) return false;
-        pendingCassetteReturn=Object.freeze({packet:exact,output:screen});
-        topMediaFeedback="VERIFYING ORIGINAL CASSETTE FOLDER";
-        shelfCassetteReturn.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_media_source.py"),
-            "tape-exact",exact.media.folder,exact.folderIdentity]);
+        const spec=slotReturnSpec(exact);
+        if (!spec || !menuOpen || soulPickerActive || !topPort.visible || exact!==topMediaPacket
+                || pendingCassetteReturn || pendingTape || pendingCd || pendingDisc || pendingCassetteIssue || pendingFileOutlet) return false;
+        pendingCassetteReturn=Object.freeze({packet:exact,output:screen,spec});
+        topMediaFeedback="VERIFYING ORIGINAL FILESYSTEM SOURCE";
+        const tool=Quickshell.shellPath(spec.kind==="tape" ? "scripts/media/credenza_media_source.py" : "scripts/media/credenza_disc_source.py");
+        const args=spec.kind==="tape" ? ["tape-exact",spec.path,spec.identity]
+            : ["disc-recheck",spec.path,spec.folder,spec.identity];
+        shelfCassetteReturn.exec(["/usr/bin/python3","-B",tool,...args]);
         return true;
     }
     function completeCredenzaCassetteReturn(request,proof) {
         if (!request || !menuOpen || soulPickerActive || !topPort.visible || screen!==request.output
-                || topMediaPacket!==request.packet || proof?.version!==1
-                || proof.folder!==request.packet.media.folder || proof.identity!==request.packet.folderIdentity) {
-            topMediaFeedback="ORIGINAL FOLDER UNAVAILABLE OR SLOT CHANGED / CASSETTE KEPT";
+                || topMediaPacket!==request.packet || !SourceReturn.matches(request.spec,proof)) {
+            topMediaFeedback="ORIGINAL SOURCE UNAVAILABLE OR SLOT CHANGED / CARRIER KEPT";
             return false;
         }
-        // The underlying directory never left its filesystem. Returning
-        // its physical reference releases the exact virtual mouth owner.
+        // The file or directory never left its filesystem. Returning its
+        // physical reference releases the exact virtual mouth owner.
         topMediaPacket=null;
-        topMediaFeedback="CASSETTE RETURNED TO ORIGINAL FOLDER / MOUTH FREE";
+        topMediaFeedback="CARRIER RETURNED TO ORIGINAL FILESYSTEM / MOUTH FREE";
         return true;
     }
     Process {
@@ -268,13 +275,50 @@ PanelWindow {
             root.completeCredenzaCassetteReturn(request,proof);
         }
     }
+    property var pendingDisc: null
+    function exactDiscTarget(source,object,pose) {
+        return !soulPickerActive && !!object && !topMediaPacket && !pendingCd && !pendingTape
+            && !pendingCassetteIssue && !pendingFileOutlet && source?.disc===object
+            && source.parkedOutput===screen && Number.isFinite(pose?.width) && pose.width>=32
+            && Math.abs(pose.height-pose.width)<=.5 && Math.abs((source?.parkedRect?.width ?? 0)-pose.width)<=.5
+            && TopSlot.canReceive(topPort,pose,pose.width);
+    }
+    function completeCredenzaDiscAdmission(request,proof) {
+        if (!request || !request.source) return false;
+        const source=request.source;
+        const valid=source.sourceReturnPending && source.disc===request.object
+            && request.output===screen && source.parkedOutput===screen
+            && menuOpen && topPort.visible && Math.hypot(topPort.point.x-request.port.point.x,topPort.point.y-request.port.point.y)<=2
+            && exactDiscTarget(source,request.object,source.parkedRect)
+            && SourceReturn.matches(request.spec,proof);
+        source.sourceReturnPending=false;
+        if (!valid || !source.retireExact(request.object)) {
+            topMediaFeedback="ORIGINAL FILE UNAVAILABLE OR SLOT CHANGED / CARRIER KEPT";
+            return false;
+        }
+        topMediaPacket=Object.freeze({kind:"cd",media:request.object,diameter:request.diameter,
+            label:request.object.caption||request.object.name||"FILE",returnable:true});
+        topMediaFeedback="FILE CARRIER PRESENTED / MIDDLE TO RETURN / RIGHT TO EJECT";
+        return true;
+    }
+    Process {
+        id:shelfDiscAdmission
+        stdout:StdioCollector {id:shelfDiscAdmissionProof}
+        onExited: code => {
+            const request=root.pendingDisc;
+            root.pendingDisc=null;
+            let proof=null;
+            try {if (code===0) proof=JSON.parse(shelfDiscAdmissionProof.text);} catch (_) {}
+            root.completeCredenzaDiscAdmission(request,proof);
+        }
+    }
     property var pendingCd: null
     property var pendingCassetteIssue: null
     property string cassetteIssueFeedback: ""
     property var pendingFileOutlet: null
     property string fileOutletFeedback: ""
     readonly property bool fileOutletAvailable: !!shelfMediaDeck && topPort.visible && !topMediaPacket
-        && !pendingTape && !pendingCd && !pendingCassetteIssue && !pendingFileOutlet
+        && !pendingTape && !pendingCd && !pendingDisc && !pendingCassetteIssue && !pendingFileOutlet
     property string topMediaFeedback: ""
     readonly property var topPort: ({point:shelfMediaSlotPort.point, visible:shelfMediaSlotPort.visible,
         screen:shelfMediaSlotPort.screen, aperture:shelfMediaSlotPort.openingWidth})
@@ -363,7 +407,7 @@ PanelWindow {
     }
     function setOutCredenzaCd(row, write=false) {
         const port=topPort;
-        if (!menuOpen || !mediaRow(row) || topMediaPacket || pendingTape || pendingCd || pendingCassetteIssue || pendingFileOutlet || !port.visible
+        if (!menuOpen || !mediaRow(row) || topMediaPacket || pendingTape || pendingCd || pendingDisc || pendingCassetteIssue || pendingFileOutlet || !port.visible
                 || !shelfMediaDeck || row!==fileBody.selectedEntry || !MediaFormats.supportedLocalMediaFormat(row) || !MediaFormats.audioSeatAllowed(row?.name)
                 || ordinaryFiles.scanLoading || ordinaryFiles.scanError || ordinaryFiles.browseRowsDirectory!==ordinaryFiles.currentDir
                 || !Array.isArray(row.identity) || row.identity.length!==2 || !row.modifiedExact) return false;
@@ -377,7 +421,7 @@ PanelWindow {
         return true;
     }
     function shelfTapeTarget(source, object) {
-        return !soulPickerActive && !topMediaPacket && !pendingCd && !pendingTape && !pendingCassetteIssue && !pendingFileOutlet && Cassette.valid(object)
+        return !soulPickerActive && !topMediaPacket && !pendingCd && !pendingTape && !pendingDisc && !pendingCassetteIssue && !pendingFileOutlet && Cassette.valid(object)
             && source?.token===object && source.parkedOutput===screen
             && TopSlot.canReceive(topPort,source.pose,object.width);
     }
@@ -396,27 +440,37 @@ PanelWindow {
         return true;
     }
     function offerTopVoice(source, object, pose, release) {
-        const admissible=!soulPickerActive&&!!object && !topMediaPacket && !pendingCd && !pendingTape && !pendingCassetteIssue && !pendingFileOutlet && source?.disc===object && source.parkedOutput===screen
-            && TopSlot.canReceive(topPort,pose,object.diameter);
+        const spec=SourceReturn.fileSpec(object);
+        const admissible=!pendingDisc && !source?.sourceReturnPending && exactDiscTarget(source,object,pose);
         const armed=topMediaPreview?.source===source && topMediaPreview?.media===object;
         if (topMediaPreview?.kind!=="tape") topMediaPreview=admissible && !release ? {kind:"cd",source,media:object} : null;
         if (!admissible || (release && !armed)) return false;
         if (release) {
+            if (spec) {
+                pendingDisc=Object.freeze({source,object,spec,port:topPort,output:screen,diameter:pose.width});
+                source.sourceReturnPending=true;
+                topMediaFeedback="CHECKING ORIGINAL FILE";
+                shelfDiscAdmission.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_disc_source.py"),
+                    "disc-recheck",spec.path,spec.folder,spec.identity]);
+                return true;
+            }
+            // Existing explicitly admitted PX stock media has no ordinary
+            // filesystem source. It may be staged/ejected, never absorbed.
             if (!source.retireExact(object)) return false;
-            topMediaPacket=Object.freeze({kind:"cd",media:object,diameter:object.diameter,label:object.caption||"DISC"});
+            topMediaPacket=Object.freeze({kind:"cd",media:object,diameter:pose.width,label:object.caption||"DISC"});
             topMediaFeedback=(object.kind.startsWith("px7-ogg-") ? "OGG DISC" : object.kind.startsWith("px7-flac-") ? "FLAC DISC"
                 : object.kind.startsWith("px7-mp3-") ? "MP3 DISC" : ["data-cdr","px7-data-cdr-recorded"].includes(object.kind) ? "DATA CD-R"
                 : ["mini-cdr","px7-mini-cdr-recorded"].includes(object.kind) ? "MINI CD-R"
                 : object.kind.startsWith("px7-aiff-") ? "AIFF DISC" : object.kind.startsWith("px7-alac-") ? "ALAC DISC"
                 : object.kind.startsWith("px7-wma2-") ? "WMA2 DISC" : "VOICE-O-GRAPH")
-                + " STORED / RIGHT-CLICK SLOT TO EJECT";
+                + " PRESENTED / RIGHT-CLICK SLOT TO EJECT";
         }
         return true;
     }
     function ejectCredenzaMedia(exact) {
         if (soulPickerActive || !exact || exact!==topMediaPacket || pendingCassetteReturn || pendingTape || pendingCd) return false;
         const object=exact.media;
-        const dest=TopSlot.ejectPosition(topPort,object.width||object.diameter,object.height||object.diameter);
+        const dest=TopSlot.ejectPosition(topPort,object.width||exact.diameter,object.height||exact.diameter);
         if (!dest || !shelfMediaDeck?.returnCredenzaMedia(exact,topPort,dest)) {
             topMediaFeedback="MAKE ROOM ABOVE CREDENZA TO EJECT";
             return false;
@@ -540,7 +594,7 @@ PanelWindow {
         // The persistent pose denotes the actual shelf chassis. A seated
         // media grip adds top-only surface reserve; preserve its bottom and
         // never move during its outstanding media admission receipts.
-        movable:!root.soulPickerActive&&root.topGripReserve<=0&&!root.pendingDvd&&!root.pendingTape&&!root.pendingCd&&!root.pendingCassetteIssue&&!root.pendingFileOutlet
+        movable:!root.soulPickerActive&&root.topGripReserve<=0&&!root.pendingDvd&&!root.pendingTape&&!root.pendingCd&&!root.pendingDisc&&!root.pendingCassetteIssue&&!root.pendingFileOutlet
         retainPlacement:true
         footprint:({width:root.shelfGeometry.width,height:root.shelfGeometry.height})
         usableArea:root.screen?({x:15,y:0,width:Math.max(0,root.viewportWidth-30),height:Math.max(0,root.viewportHeight-73)}):null
@@ -830,7 +884,7 @@ PanelWindow {
                 onEditRequested: (action, entry) => root.requestEdit(action, entry)
                 onEditSubmitted: name => root.submitEdit(name)
                 onEditCanceled: root.cancelEditor()
-                cdAvailable: !root.pendingCd && !root.pendingTape && !root.topMediaPacket && root.topPort.visible
+                cdAvailable: !root.pendingCd && !root.pendingTape && !root.pendingDisc && !root.topMediaPacket && root.topPort.visible
                 cdFeedback: root.topMediaFeedback
                 onCdRequested: row => root.setOutCredenzaCd(row)
                 writeCdrVisible: root.shelfMediaDeck?.opticalBlankDisc?.kind === "data-cdr"

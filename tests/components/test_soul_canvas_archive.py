@@ -44,6 +44,14 @@ class CanvasArchiveTest(unittest.TestCase):
                 owner.timelapse_record(timeline)
                 for invalid in (dict(layer,storageType="vector"),dict(layer,content=[mark,mark]),dict(layer,content=[dict(mark,object=dict(rect,revision=0))]),dict(layer,content=[dict(mark,object=dict(rect,x=1000000))]),dict(layer,content=[dict(mark,object=dict(rect,width=1.5))]),dict(layer,linkGroupId="link-1")):
                     with self.assertRaises(owner.Refused):owner.run({"operation":"save","source":None,"document":dict(board,layers=[invalid])})
+                affine=dict(rect,version=2,angle=90,flipX=True,flipY=False);amark=dict(mark,object=affine)
+                advanced=dict(board,layers=[dict(layer,content=[amark])],timelapse=dict(timeline,marks=[amark]))
+                entry=owner.run({"operation":"save","source":None,"document":advanced})["entry"]
+                opened=owner.run({"operation":"open","ref":entry["ref"]})
+                self.assertEqual(opened["entry"]["document"],advanced)
+                self.assertEqual(opened["assetSources"][mark["sha256"]],imported["source"])
+                for wrong in (dict(affine,angle=180),dict(affine,angle=True),dict(affine,flipX=1),dict(affine,version=1),dict(affine,extra=1)):
+                    with self.assertRaises(owner.Refused):owner.run({"operation":"save","source":None,"document":dict(board,layers=[dict(layer,content=[dict(mark,object=wrong)])])})
                 path=owner.read_asset(owner.folder(False),mark);path.write_bytes(b"bad")
                 with self.assertRaises(owner.Refused):owner.run({"operation":"open","ref":saved["ref"]})
             finally:

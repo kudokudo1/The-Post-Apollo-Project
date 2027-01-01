@@ -821,7 +821,7 @@ Item {
                 width: parent.width
                 wrapMode: Text.WordWrap
                 visible: pane.showSharedServiceCaption
-                text: "TIME SETTINGS // SHARED SERVICE READY FOR CPU++"
+                text: "TIME SETTINGS // SHARED SERVICE READY FOR APOLLO CONSOLE"
                 font.pixelSize: 9
                 color: Colors.white
             }

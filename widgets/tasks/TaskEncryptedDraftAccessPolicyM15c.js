@@ -46,7 +46,7 @@ function result(op, label, details) {
         description: op.description,
         status: label,
         explanation: details,
-        requiredOwner: "CPU++ // SETTINGS // CONNECTIONS",
+        requiredOwner: "APOLLO CONSOLE // SETTINGS // CONNECTIONS",
         previewRoute: "TASKS // SYNC // RECOVERY",
         draftDisposition: "KEEP UNSAVED DRAFT",
         confirmation: "SEPARATE CONFIRMATION REQUIRED",

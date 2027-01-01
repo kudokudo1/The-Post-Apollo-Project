@@ -20,16 +20,16 @@ Scope {
             return;
         const restored = decision.event === "restored";
         NotificationsService.pushRich({
-            "source": "CPU++",
+            "source": "APOLLO CONSOLE",
             "sourceId": "cpu-plus-telemetry-health",
             "category": "internal",
             "severity": restored ? "normal" : "warning",
-            "title": restored ? "CPU++ // MONITOR DATA RESTORED"
-                              : "CPU++ // MONITOR DATA UNAVAILABLE",
+            "title": restored ? "APOLLO CONSOLE // MONITOR DATA RESTORED"
+                              : "APOLLO CONSOLE // MONITOR DATA UNAVAILABLE",
             "message": restored
-                ? "Two completed CPU++ telemetry samples succeeded again."
-                : "Two completed CPU++ telemetry attempts reported errors."
-                  + " Latest sensor data may be stale. Review CPU++ diagnostics.",
+                ? "Two completed APOLLO CONSOLE telemetry samples succeeded again."
+                : "Two completed APOLLO CONSOLE telemetry attempts reported errors."
+                  + " Latest sensor data may be stale. Review APOLLO CONSOLE diagnostics.",
             "tags": ["cpu-plus", "system", "monitor-health"],
             "context": {
                 "eventType": restored ? "cpu-monitor-restored"

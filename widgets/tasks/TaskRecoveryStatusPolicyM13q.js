@@ -45,7 +45,7 @@ function view(data) {
         previewStatus: "UNLOCK + PREVIEW // DISABLED",
         clearStatus: "CHECKPOINT DELETE // DISABLED",
         sourceStatus: "SAVED TASKS // EXISTING WRITER ONLY",
-        nextStep: "CPU++ > SETTINGS > CONNECTIONS // SHARED KEYRING STATUS",
+        nextStep: "APOLLO CONSOLE > SETTINGS > CONNECTIONS // SHARED KEYRING STATUS",
         explanation: providerPresent
             ? "The OS keyring service is present. That does not prove a key is unlocked, consent exists, or TASKS recovery is enabled."
             : "This is a shared read-only keyring check. No draft or key is inspected. TASKS recovery remains off.",

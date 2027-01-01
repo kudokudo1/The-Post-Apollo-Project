@@ -24,6 +24,9 @@ import "thermal"
 
 PanelWindow {
     id: cpuPlusWindow
+    // Canonical owner display identity. SpatialWidgetRegistry republishes
+    // this value for AppControl native destinations and other consumers.
+    readonly property string displayName: "APOLLO CONSOLE"
 
     // Fixed provider navigation only. Shell owns Social instance and routing.
     signal telegramAccessRequested()
@@ -1130,7 +1133,7 @@ PanelWindow {
         rotation: -90
         visible: cpuRcaBank.visible && y + height <= background.y + background.height
         z: 3
-        Accessible.name: "CPU++ Ethernet observer socket (physical patch only)"
+        Accessible.name: cpuPlusWindow.displayName + " Ethernet observer socket (physical patch only)"
     }
 
     readonly property rect audioPatchFace: menuOpen && screen
@@ -1321,8 +1324,8 @@ PanelWindow {
             borderVisible: false
             glowVisible: false
             managed: true
-            widgetName: "CPU++"
-            widgetHeading: "CPU++"
+            widgetName: cpuPlusWindow.displayName
+            widgetHeading: cpuPlusWindow.displayName
             managedHeadingColor: Colors.magenta
             managedWashSafePerimeter: true
             // Keep the frame origin for menus. Apply the standard 12 px
@@ -1331,10 +1334,10 @@ PanelWindow {
             // The painted instrument ends above this line, so restore the
             // unchanged full-width canonical divider.
             managedDividerColor: Colors.cyan
-            managedCloseAccessibleName: "Close CPU++ window"
+            managedCloseAccessibleName: "Close " + cpuPlusWindow.displayName + " window"
             managedCloseBlackBacking: true
             soulExplanation: "Observe resources, inspect processes and use explicit owner-controlled actuators. Header refresh reads observations."
-            prismExplanation: "Orange identifies the CPU++ chassis. Fluoroscope follows the selected subject and existing observations; an empty trace means no measured history."
+            prismExplanation: "Orange identifies the APOLLO CONSOLE chassis. Fluoroscope follows the selected subject and existing observations; an empty trace means no measured history."
             currentSize: cpuPlusWindow.managedSizeIds[cpuPlusWindow.resizeLevel]
             sizeOptions: cpuPlusWindow.managedSizeIds.map(level => ({ id: level, label: level.toUpperCase() }))
             tesseractResizeParent: true
@@ -1362,7 +1365,7 @@ PanelWindow {
             // the duplicate header Reload key is no longer mounted visibly.
             reloadSupported: false
             reloadAvailable: cpuPlusWindow.menuOpen && (!cpuPlusWindow.activeMemoryPane || !cpuPlusWindow.activeMemoryPane.refreshBusy)
-            managedReloadAccessibleName: "Refresh CPU++ observations"
+            managedReloadAccessibleName: "Refresh " + cpuPlusWindow.displayName + " observations"
             onManagedReloadRequested: cpuPlusWindow.refreshCpuMenu()
             managedHeaderExtrasItem: cpuHeaderExtras
         }
@@ -3554,7 +3557,7 @@ PanelWindow {
                       + ((cpuResourceDiagnosticsLoader.item?.storageMode && cpuResourceDiagnosticsLoader.item.storageCapacityOpen)
                           ||(cpuResourceDiagnosticsLoader.item?.cpuMode && cpuResourceDiagnosticsLoader.item.cpuCapacityOpen)
                               ? " // CAPACITY" : " // DIAGNOSTICS")
-                  : "CPU++ ACTUATORS"
+                  : cpuPlusWindow.displayName + " ACTUATORS"
 
             font.pixelSize: 12
             color: psuActuatorLoader.active ? Colors.yellow : Colors.magenta

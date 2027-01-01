@@ -89,7 +89,7 @@ Item {
                       : view.displayStatus === "SIGNED_OUT"
                       ? "SIGN IN USING THE SEPARATELY OWNED IDENTITY HOST."
                       : "NO USABLE HOST MEMBERSHIP DISPLAY IS AVAILABLE. "
-                        + "CPU++ DOES NOT START SIGN-IN OR MAKE UP ACCESS."
+                        + "APOLLO CONSOLE DOES NOT START SIGN-IN OR MAKE UP ACCESS."
                 color: Colors.orange
                 font.pixelSize: 9
                 wrapMode: Text.WordWrap

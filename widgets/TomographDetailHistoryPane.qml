@@ -12,7 +12,7 @@ Item {
             width: Math.max(0,parent.width-24)
             spacing: 5
             Repeater {
-                model: [{id:"appControl",label:"APP CONTROL"},{id:"cpuPlus",label:"CPU++"}]
+                model: [{id:"appControl",label:"APP CONTROL"},{id:"cpuPlus",label:"APOLLO CONSOLE"}]
                 delegate: Column {
                     id: owner
                     required property var modelData

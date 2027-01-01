@@ -2213,7 +2213,7 @@ PanelWindow {
             : catalogSource === "direct-stream" ? "DIRECT STREAM"
             : catalogSource === "local-mpd" ? "LIBRARY" : "YOUTUBE";
         if (catalogSource!=="local-mpd" && !hifiInternetReady) {
-            browserStatus="HI-FI INTERNET OFF / RAISE ANTENNA OR CONNECT CPU++";
+            browserStatus="HI-FI INTERNET OFF / RAISE ANTENNA OR CONNECT APOLLO CONSOLE";
             return;
         }
         if (splitRadioView || splitLibraryView) {
@@ -16574,7 +16574,7 @@ PanelWindow {
             rotation: 180
             visible: opticalSignalMount.visible && x >= opticalHdmiOut.x + opticalHdmiOut.width + 5
                 && (!!deck.opticalNativeHardware || opticalSignalMount.y + y + deck.dragScreenTop >= 0)
-            Accessible.name: "PX-9 Ethernet connector (connect CPU++ for Hi-Fi network access)"
+            Accessible.name: "PX-9 Ethernet connector (connect APOLLO CONSOLE for Hi-Fi network access)"
         }
         // Preserve the existing continuous engraved rim (inset 1.25)
         // beneath the sockets. The turned outer mounting ledge starts at
@@ -18102,7 +18102,7 @@ PanelWindow {
         z: contextTray.z + .01
         visible: fittingX>=0 && deck.trayPortRevealed(fittingX,width) && !!deck.screen
             && (!!deck.contextNativeOwner || y+height+deck.dragScreenTop<=deck.screen.height)
-        Accessible.name: "PX-3 Ethernet connector (connect CPU++ for Hi-Fi network access)"
+        Accessible.name: "PX-3 Ethernet connector (connect APOLLO CONSOLE for Hi-Fi network access)"
     }
 
     // HDMI proof is independent of USB and the analog Tray monitor.

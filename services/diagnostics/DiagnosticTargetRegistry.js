@@ -20,9 +20,9 @@ function diagnosticTargets() {
         row("apollo-loop","Post-Apollo event loop","APOLLO","launching-quickshell-event-loop",["stall"],"configured","Launching Quickshell event-loop gaps, not widget-exclusive CPU."),
         row("apollo-files","Post-Apollo tracked files","APOLLO","configured-file-metadata",["storage"],"configured","Known file metadata, not writer attribution."),
         row("appcontrol","AppControl / KILL comparison","APOLLO","launching-quickshell",["appcontrol"],"fixed",
-            "Existing 30s shell sampler plus internal AppControl and CPU++ KILL mode evidence; not isolated widget CPU."),
-        row("cpuplus-kill","CPU++ KILL / isolated widget","APOLLO","widget-specific",[],"unavailable",
-            "Existing AppControl comparison includes CPU++ KILL mode; isolated widget targeting is not yet qualified."),
+            "Existing 30s shell sampler plus internal AppControl and APOLLO CONSOLE KILL mode evidence; not isolated widget CPU."),
+        row("cpuplus-kill","APOLLO CONSOLE KILL / isolated widget","APOLLO","widget-specific",[],"unavailable",
+            "Existing AppControl comparison includes APOLLO CONSOLE KILL mode; isolated widget targeting is not yet qualified."),
         row("forest","Forest / isolated widget","APOLLO","widget-specific",[],"unavailable","Widget-specific instrumentation not yet connected."),
         row("hospital","Hospital / isolated widget","APOLLO","widget-specific",[],"unavailable","Widget-specific instrumentation not yet connected."),
         row("source","Tracked source workload","SOURCE","tracked-source",["inventory"],"fixed","Static source inspection, not live measurements.")

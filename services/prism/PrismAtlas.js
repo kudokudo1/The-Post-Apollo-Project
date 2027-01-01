@@ -21,7 +21,7 @@ var zones = [
     ] },
     { id: "top-right", label: "TOP RIGHT", entries: [
         { name: "NETWORK", mount: "Network" },
-        { name: "CPU++", mount: "CpuPlusW" },
+        { name: "APOLLO CONSOLE", mount: "CpuPlusW" },
         { name: "WEATHER", mount: "WeatherStationW" },
         { name: "VOLUME", mount: "Volumebar" },
         { name: "MESSAGING", mount: "MessagingW" },
@@ -68,17 +68,17 @@ var guides = {
     "app-kill": {
         title: "APP CONTROL // KILL", path: "APP CONTROL > KILL > SELECT PROCESS",
         purpose: "Inspect a running process and reach its process controls.",
-        detail: "Select a live process to see its details and available actions. CPU++ also presents the extracted Kill task-manager view through the shared Kill backend. Use CPU++ for the wider resource and process workspace. Ending or changing a critical process can disrupt the desktop; review the target and confirmation before acting.",
+        detail: "Select a live process to see its details and available actions. APOLLO CONSOLE also presents the extracted Kill task-manager view through the shared Kill backend. Use APOLLO CONSOLE for the wider resource and process workspace. Ending or changing a critical process can disrupt the desktop; review the target and confirmation before acting.",
         related: ["AppControlW", "cpu-kill"]
     },
     CpuPlusW: {
-        title: "CPU++", path: "CPU++",
+        title: "APOLLO CONSOLE", path: "APOLLO CONSOLE",
         purpose: "Inspect system resources and investigate performance.",
-        detail: "CPU++ organizes resource views and diagnostics, including its KILL mode for process management. Go to KILL when a resource problem needs to be traced to a running process.",
+        detail: "APOLLO CONSOLE organizes resource views and diagnostics, including its KILL mode for process management. Go to KILL when a resource problem needs to be traced to a running process.",
         related: ["cpu-kill", "AppControlW"]
     },
     "cpu-kill": {
-        title: "CPU++ // KILL", path: "CPU++ > KILL > SELECT LIVE PROCESS",
+        title: "APOLLO CONSOLE // KILL", path: "APOLLO CONSOLE > KILL > SELECT LIVE PROCESS",
         purpose: "Inspect a process in the larger resource-management workspace.",
         detail: "This view reuses the extracted App Control task-manager detail and the shared KillStore. Select a live process in the middle bay, inspect CPU, memory, RSS, threads, swap, I/O and uptime evidence, then use the controls that are actually available. An unavailable capability is not permission to change it. Review and confirmation are required for destructive actions.",
         related: ["app-kill", "CpuPlusW"]
@@ -111,7 +111,7 @@ var guides = {
     CompanyNetworkW: { title:"COMPANY NETWORK",path:"COMPANY NETWORK > COVERAGE / NETWORK / WORKFORCE / EXPANSION",purpose:"Organize territory, partner, workforce and expansion planning.",detail:"The current shell includes those navigation sections. Some company data and views are still scaffolding.",related:[] },
     TasksW: { title:"TO-DO",path:"TO-DO > TASKS / TODAY / PROJECTS / PLANNER",purpose:"Organize tasks and plans.",detail:"Use the task, day, project and planner modes to navigate work at different levels.",related:["GitW"] },
     ApolloHubW: { title:"APOLLO HUB",path:"CENTER DOCK > APOLLO HUB",purpose:"A configurable central dashboard for existing Post Apollo modules.",detail:"Hub tiles present information and supported owner-routed actions. They do not create independent copies of the underlying services.",related:["CpuPlusW","TasksW","TimeW"] },
-    Network: { title:"NETWORK",path:"TOP DOCK > NETWORK",purpose:"Inspect network device and connection state.",detail:"Open Network to choose its Bluetooth, Wi-Fi, Hotspot, Ethernet or other available connection views. CPU++ can consume a bounded read-only summary.",related:["CpuPlusW","Bluetooth"] },
+    Network: { title:"NETWORK",path:"TOP DOCK > NETWORK",purpose:"Inspect network device and connection state.",detail:"Open Network to choose its Bluetooth, Wi-Fi, Hotspot, Ethernet or other available connection views. APOLLO CONSOLE can consume a bounded read-only summary.",related:["CpuPlusW","Bluetooth"] },
     // The stable Bluetooth help key remains reachable even though its separate
     // dock button was consolidated into the actual Network owner.
     Bluetooth: { title:"BLUETOOTH",path:"TOP DOCK > NETWORK > BLUETOOTH",purpose:"Inspect Bluetooth devices in the Network workspace.",detail:"Open the Bluetooth mode in Network. The existing owner can connect already-paired devices when available; viewing the guide cannot connect a device.",related:["Network"] },

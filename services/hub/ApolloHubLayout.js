@@ -69,7 +69,7 @@ function tileTitle(id) {
     var names = {
         time: "TIME", calendar: "CALENDAR", todo: "TO-DO",
         notes: "NOTES", weather: "WEATHER", uptime: "UPTIME",
-        media: "MEDIA", apps: "APP LAUNCHER", cpu: "CPU++",
+        media: "MEDIA", apps: "APP LAUNCHER", cpu: "APOLLO CONSOLE",
         network: "NETWORK", social: "SOCIAL", audio: "SYSTEM AUDIO"
     };
     return names[String(id)] || "UNKNOWN";

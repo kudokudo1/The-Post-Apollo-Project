@@ -147,7 +147,7 @@ Item {
                 wrapMode: Text.Wrap
             }
             Repeater {
-                model: [{id:"primary",label:"PRIMARY SAMPLER"},{id:"cpuDetail",label:"CPU++ DETAIL SAMPLER"}]
+                model: [{id:"primary",label:"PRIMARY SAMPLER"},{id:"cpuDetail",label:"APOLLO CONSOLE DETAIL SAMPLER"}]
                 delegate: Column {
                     id: owner
                     required property var modelData

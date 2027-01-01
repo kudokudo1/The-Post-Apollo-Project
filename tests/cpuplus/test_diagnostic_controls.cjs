@@ -792,7 +792,7 @@ assert.match(resourceInfoPane,/visible:\s*root\.informationOpen && root\.visible
     assert.equal(measured.cpuKill.ms,1000);
     assert.equal(measured.all.count,5);
     assert.equal(measured.work["cpu-kill / event-loop-gap"].maxMs,350);
-    assert.match(policy.summarize("appcontrol",evidence),/CPU\+\+ KILL \/\/ 80\.0% total \/ 40\.0% main/);
+    assert.match(policy.summarize("appcontrol",evidence),/APOLLO CONSOLE KILL \/\/ 80\.0% total \/ 40\.0% main/);
     assert.equal(policy.appControlMetrics(ac).cpuKill.count,0);
     assert.equal(policy.appControlMetrics(ac).cpuKill.total,null);
     assert.equal(policy.combineAppControl(jsonl(rows),[{tsMs:1000,mode:"fake"}],[],false),null);

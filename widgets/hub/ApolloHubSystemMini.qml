@@ -82,10 +82,10 @@ Item {
 
     readonly property string statusLine:
         systemReady
-        ? ("CPU++ // FRESH" + (ageMinutes >= 0
+        ? ("APOLLO CONSOLE // FRESH" + (ageMinutes >= 0
            ? " // " + ageMinutes + " MIN OLD" : ""))
-        : holdingPrevious ? "CPU++ // REFRESHING // LAST OBSERVATION"
-        : "CPU++ // " + systemState.toUpperCase().replace(/-/g, " ")
+        : holdingPrevious ? "APOLLO CONSOLE // REFRESHING // LAST OBSERVATION"
+        : "APOLLO CONSOLE // " + systemState.toUpperCase().replace(/-/g, " ")
 
     component UsageGauge: Column {
         id: gauge

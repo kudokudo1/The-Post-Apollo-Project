@@ -831,7 +831,7 @@ Item {
         }
         GohuText {
             x: 9; y: 26; width: parent.width - 18
-            text: antenna.wiredAccessReady ? "Hi-Fi access allowed via CPU++ cable."
+            text: antenna.wiredAccessReady ? "Hi-Fi access allowed via APOLLO CONSOLE cable."
                 : !antenna.enforcementReady ? "Hi-Fi internet controls are not wired yet."
                 : !antenna.attachedToHiFi ? "Dock Control Tray to enable Hi-Fi access."
                 : !antenna.antennaSeated ? "Plug the antenna into its collar."

@@ -140,7 +140,7 @@ scan([make(480),make(0,{source:'/sys/class/hwmon/hwmon0/fan2_input',
  name:'FAN 2',rpmAvailable:false})],1000);
 scan([make(480)],2900);scan([make(450)],4800);
 assert.strictEqual(sent.length,1);
-assert.strictEqual(sent[0].title,'CPU++ // FAN RPM BELOW MINIMUM');
+assert.strictEqual(sent[0].title,'APOLLO CONSOLE // FAN RPM BELOW MINIMUM');
 assert.strictEqual(sent[0].severity,'warning');
 assert.strictEqual(sent[0].metrics.hwmonMinimumRpm,600);
 assert.strictEqual(sent[0].context.origin,'apollo');

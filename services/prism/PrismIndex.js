@@ -8,7 +8,7 @@ var placements = [
     {
         id: "soul-popup",
         name: "SOUL // INFORMATION",
-        location: "APP CONTROL / CPU++ // KILL // PROCESS INFORMATION",
+        location: "APP CONTROL / APOLLO CONSOLE // KILL // PROCESS INFORMATION",
         source: "components/SoulPopup.qml",
         definitions: 0
     }

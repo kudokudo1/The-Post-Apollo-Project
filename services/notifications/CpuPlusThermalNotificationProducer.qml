@@ -51,8 +51,8 @@ Scope {
         });
         const highest = raised[0];
         const critical = highest.level === 2;
-        const title = critical ? "CPU++ // THERMAL CRITICAL"
-                               : "CPU++ // THERMAL WARNING";
+        const title = critical ? "APOLLO CONSOLE // THERMAL CRITICAL"
+                               : "APOLLO CONSOLE // THERMAL WARNING";
         const threshold = critical ? highest.critC : highest.highC;
         const affected = raised.length === 1
             ? highest.name
@@ -62,10 +62,10 @@ Scope {
                 + " reached hardware "
                 + (critical ? "critical" : "high")
                 + " limit " + threshold.toFixed(1) + "°C."
-                + " Review CPU++ Thermal.";
+                + " Review APOLLO CONSOLE Thermal.";
 
         NotificationsService.pushRich({
-            "source": "CPU++",
+            "source": "APOLLO CONSOLE",
             "sourceId": "cpu-plus",
             "category": "internal",
             "severity": critical ? "critical" : "warning",

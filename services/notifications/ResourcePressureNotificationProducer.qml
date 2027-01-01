@@ -39,15 +39,15 @@ Scope {
         }
         if (kind === "memory" && metrics.swap !== null)
             message += " SWAP // " + metrics.swap.toFixed(1) + "% USED.";
-        message += " Review CPU++ SYSTEM. No automatic action was taken.";
+        message += " Review APOLLO CONSOLE SYSTEM. No automatic action was taken.";
 
         NotificationsService.pushRich({
-            "source": "CPU++",
+            "source": "APOLLO CONSOLE",
             "sourceId": "cpu-plus-resource-pressure",
             "category": "internal",
             "severity": recovered ? "normal"
                                   : critical ? "critical" : "warning",
-            "title": "CPU++ // " + label + " "
+            "title": "APOLLO CONSOLE // " + label + " "
                      + (recovered ? "RECOVERED"
                                  : critical ? "CRITICAL" : "PRESSURE"),
             "message": message,

@@ -24,7 +24,7 @@ function project(input) {
                         : "SIGN-IN HOST // NOT VERIFIED",
         identityNote: verifiedIdentity
                       ? "OPEN ID MANAGEMENT TO INSPECT HOST-OWNED MEMBERSHIPS."
-                      : "THE EXISTING IDENTITY HOST HAS NO VERIFIED SIGN-IN ROUTE IN CPU++.",
+                      : "THE EXISTING IDENTITY HOST HAS NO VERIFIED SIGN-IN ROUTE IN APOLLO CONSOLE.",
         connectionStatus: x.localObservationSeen === true
                           ? "LOCAL HOST OBSERVED // NOT AUTHENTICATED"
                           : "LOCAL CONNECTIONS HOST // NOT VERIFIED",

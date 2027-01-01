@@ -7,7 +7,7 @@ function lifecycleTargets() {
         ["appcontrol","AppControl"],["camera","Camera"],["hospital","Hospital"],
         ["finance","Finance"],["git","Git"],["company-network","Company Network"],
         ["tasks","Tasks"],["forest","Forest"],["apollo-hub","Apollo Hub"],
-        ["cpuplus","CPU++"],["weather","Weather Station"],["social","Social / Messaging"],
+        ["cpuplus","APOLLO CONSOLE"],["weather","Weather Station"],["social","Social / Messaging"],
         ["time","Clock / Time Machine"],["notifications","Notifications"],["media","Media Deck"]
     ].map(([id,label])=>({id,label}));
 }

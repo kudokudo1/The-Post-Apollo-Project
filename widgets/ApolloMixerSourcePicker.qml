@@ -67,7 +67,7 @@ FocusScope {
             Text {
                 width: parent.width
                 color: "#c9c8d1"
-                text: "Choose output with OUT, or input in CPU++ Sound. Pin keeps app strips visible while idle."
+                text: "Choose output with OUT, or input in APOLLO CONSOLE Sound. Pin keeps app strips visible while idle."
                 wrapMode: Text.WordWrap
                 font.pixelSize: 10
             }

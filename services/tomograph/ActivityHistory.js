@@ -720,7 +720,7 @@ function channelDescription(id) {
         killEnabled:"Whether process collection is admitted; not proof that a collector is running.",
         snapshotLoading:"Whether the primary process census reports a collection in progress.",
         miniLoading:"Whether the primary short-history sampler reports collection in progress.",
-        diagnosticBusy:"Whether the CPU++ diagnostic capture reports work in progress.",
+        diagnosticBusy:"Whether the APOLLO CONSOLE diagnostic capture reports work in progress.",
         diagnosticFaulted:"Whether the diagnostic owner reports a fault.",
         archiveBusy:"Whether diagnostic archive work is reported in progress.",
         workflowBusy:"Whether workflow catalog work is reported in progress.",

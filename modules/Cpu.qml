@@ -9,6 +9,8 @@ DockButton {
     normalBorderColor: Colors.white
 
     property var cpuPlusWindow
+    Accessible.name: cpuPlusWindow ? cpuPlusWindow.displayName : "APOLLO CONSOLE"
+    Accessible.description: "Open or close " + Accessible.name
     readonly property bool menuOpen:
         cpuPlusWindow && cpuPlusWindow.menuOpen
 

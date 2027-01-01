@@ -15,6 +15,9 @@ var ORDER=[
     "HOSPITAL|PHONE","HOSPITAL|INTERCOM","HOSPITAL|ACTIVITY",
     "CLOCK|CLOCK","CLOCK|ALARMS","PLACES|PLACES","NEW|NEW"
 ];
+function categoryLabel(category) {
+    return category === "CPU++" ? "APOLLO CONSOLE" : category;
+}
 function itemLabel(row,menu) {
     if (row.owner==="weather-home" || row.owner==="notifications"
             || row.owner==="radio" || row.owner==="hospital")
@@ -46,7 +49,7 @@ function build(candidates) {
         if (!byKey[key]) {
             const group={
                 key:key,category:category,menu:menu,
-                title:(category==="NOTIFS" ? "NOTIFICATIONS" : category)+" // "+menu,
+                title:(category==="NOTIFS" ? "NOTIFICATIONS" : categoryLabel(category))+" // "+menu,
                 count:0,unresolved:0,items:[]
             };
             byKey[key]=group;

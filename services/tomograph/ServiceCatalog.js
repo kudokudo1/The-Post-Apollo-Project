@@ -40,11 +40,11 @@ function entries() {
     },
     {
         "id": "cpuplus-diagnostics",
-        "label": "CPU++ Diagnostics",
+        "label": "APOLLO CONSOLE Diagnostics",
         "domain": "Diagnostics",
         "source": "services/diagnostics/CpuPlusDiagnostics.qml",
         "kind": "Shared singleton",
-        "owner": "CPU++ diagnostic session / shell.qml",
+        "owner": "APOLLO CONSOLE diagnostic session / shell.qml",
         "detail": "Capture and report owner; separate from diagnostic views.",
         "relationships": [
             {
@@ -80,7 +80,7 @@ function entries() {
         "detail": "Aggregates selected connection metadata; not credential authority.",
         "relationships": [
             {
-                "label": "CPU++ Connections",
+                "label": "APOLLO CONSOLE Connections",
                 "source": "widgets/cpuplus/CpuPlusSettingsConnectionsOverviewPane.qml",
                 "marker": "ConnectionsRegistry.entry("
             }
@@ -185,7 +185,7 @@ function entries() {
         "detail": "Transient authorized memory and swap requests; not a privilege store.",
         "relationships": [
             {
-                "label": "CPU++ Memory",
+                "label": "APOLLO CONSOLE Memory",
                 "source": "widgets/cpuplus/CpuPlusMemoryActuatorPane.qml",
                 "marker": "MemoryOperation.busy"
             }
@@ -245,7 +245,7 @@ function entries() {
     {"id":"finance-sec","label":"SEC Reader","domain":"Finance","source":"services/finance/FinanceSecReadService.qml","kind":"Lazy owner projection","owner":"widgets/FinanceW.qml / secService","detail":"Existing Finance reader lifecycle only; no records, requests, amounts, credentials, or activation.","relationships":[{"label":"Shell scalar observation","source":"shell.qml","marker":"financeSecState: financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecState : \"NOT_MOUNTED\""}]},
     {"id":"finance-sec-document","label":"SEC Document Reader","domain":"Finance","source":"services/finance/FinanceSecDocumentReadService.qml","kind":"Lazy owner projection","owner":"widgets/FinanceW.qml / secDocumentService","detail":"Existing Finance reader lifecycle only; no records, requests, amounts, credentials, or activation.","relationships":[{"label":"Shell scalar observation","source":"shell.qml","marker":"financeSecDocumentState: financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecDocumentState : \"NOT_MOUNTED\""}]},
     {"id":"finance-sec-price","label":"SEC Price Reader","domain":"Finance","source":"services/finance/FinanceSecPriceReadService.qml","kind":"Lazy owner projection","owner":"widgets/FinanceW.qml / secPriceService","detail":"Existing Finance reader lifecycle only; no records, requests, amounts, credentials, or activation.","relationships":[{"label":"Shell scalar observation","source":"shell.qml","marker":"financeSecPriceState: financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecPriceState : \"NOT_MOUNTED\""}]},
-    {"id":"telemetry-health-producer","label":"CPU++ Telemetry Health","domain":"Notifications","source":"services/notifications/CpuPlusTelemetryHealthNotificationProducer.qml","kind":"Passive owner projection","owner":"telemetryHealthNotice","detail":"Existing completed-sample health policy; not a new sample or current hardware health.","relationships":[{"label":"Shell scalar observation","source":"shell.qml","marker":"telemetryNoticeHealth: telemetryHealthNotice.state.health"}]},
+    {"id":"telemetry-health-producer","label":"APOLLO CONSOLE Telemetry Health","domain":"Notifications","source":"services/notifications/CpuPlusTelemetryHealthNotificationProducer.qml","kind":"Passive owner projection","owner":"telemetryHealthNotice","detail":"Existing completed-sample health policy; not a new sample or current hardware health.","relationships":[{"label":"Shell scalar observation","source":"shell.qml","marker":"telemetryNoticeHealth: telemetryHealthNotice.state.health"}]},
     {"id":"notification-persistence-health","label":"Notification Storage Health","domain":"Notifications","source":"services/notifications/NotificationsPersistenceHealthProducer.qml","kind":"Passive owner projection","owner":"notificationsHealthNotice","detail":"Last observed storage outcome per history, policy and favorites; not a new load or save.","relationships":[{"label":"Shell scalar observation","source":"shell.qml","marker":"notificationHistoryHealth: notificationsHealthNotice.state.history || \"unknown\""},{"label":"Shell scalar observation","source":"shell.qml","marker":"notificationPolicyHealth: notificationsHealthNotice.state.policy || \"unknown\""},{"label":"Shell scalar observation","source":"shell.qml","marker":"notificationFavoritesHealth: notificationsHealthNotice.state.favorites || \"unknown\""}]},
     {"id":"resource-pressure-producer","label":"Resource Pressure Alerts","domain":"Notifications","source":"services/notifications/ResourcePressureNotificationProducer.qml","kind":"Passive owner projection","owner":"resourcePressureNotice","detail":"Existing sustained notification policy state; not utilization, capacity or live pressure measurement.","relationships":[{"label":"Shell scalar observation","source":"shell.qml","marker":"resourceMemoryAlert: resourcePressureNotice.memoryAlertLevel"},{"label":"Shell scalar observation","source":"shell.qml","marker":"resourceStorageAlert: resourcePressureNotice.storageAlertLevel"}]},
     {"id":"hifi-cue-route","label":"Hi-Fi Cue Monitor Route","domain":"Media","source":"widgets/MediaDeckCueRoute.qml","kind":"Passive owner projection","owner":"MediaDeckW / cueMonitorRoute","detail":"Existing CUE lease phase only; no output device or track content, no lease action.","relationships":[{"label":"Shell scalar observation","source":"shell.qml","marker":"hifiCuePhase: sharedMediaDock.systemMonitorDeck.tomographCuePhase"}]},

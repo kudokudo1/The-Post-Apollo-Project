@@ -19,7 +19,7 @@ assert "signal refreshed()" in SYSTEM.read_text()
 assert "function onRefreshed()" in src
 assert "NotificationsService.historyReady" in src
 assert "function historyContains(id)" in src
-assert '"source": "CPU++"' in src
+assert '"source": "APOLLO CONSOLE"' in src
 assert '"sourceId": "cpu-plus-system"' in src
 assert '"category": "internal"' in src
 assert '"severity": "normal"' in src

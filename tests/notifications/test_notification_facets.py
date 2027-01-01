@@ -22,6 +22,10 @@ const fs=require('fs'), vm=require('vm'), assert=require('assert');
 const source=fs.readFileSync(process.argv[1],'utf8').replace(/^\s*\.pragma library\s*$/m,'');
 const ctx={String};
 vm.runInNewContext(source,ctx,{filename:'NotificationFacets.js'});
+const consoleSystem=ctx.facetsFor({source:'APOLLO CONSOLE',sourceId:'cpu-plus-system',
+ category:'internal',severity:'normal'});
+assert.strictEqual(consoleSystem.origin,'apollo');
+assert.strictEqual(consoleSystem.domain,'system');
 const apolloSystem=ctx.facetsFor({source:'CPU++',sourceId:'cpu-plus-system',
   category:'internal',severity:'normal',context:{origin:'apollo',domain:'system'}});
 assert.strictEqual(apolloSystem.origin,'apollo');

@@ -684,7 +684,7 @@ test("left dossier lists every original saved resource exactly once, grouped by 
     ["budget-2026.xlsx","Properties","Active Contract.pdf"]);
   assert.deepEqual(plain(file.items.map(x=>x.type)),
     ["FILE FAVORITE","DIRECTORY FAVORITE","SYMLINK FAVORITE"]);
-  assert.ok(index.groups.some(g=>g.key==="CPU++|KILL"));
+  assert.ok(index.groups.some(g=>g.key==="CPU++|KILL" && g.title==="APOLLO CONSOLE // KILL"));
   assert.ok(index.groups.some(g=>g.key==="CLOCK|CLOCK"));
   assert.ok(index.groups.some(g=>g.key==="PLACES|PLACES"));
   assert.ok(index.groups.some(g=>g.key==="NEW|NEW"));
@@ -727,7 +727,7 @@ test("dossier uses only supplied labels and never decodes raw identities",()=>{
   ]});
   assert.equal(result.total,3);
   assert.deepEqual(plain(result.groups.map(g=>g.title)),
-    ["APP CTRL // FILES","APP CTRL // RUN","CPU++ // KILL"]);
+    ["APP CTRL // FILES","APP CTRL // RUN","APOLLO CONSOLE // KILL"]);
   assert.equal(result.groups[1].unresolved,1);
   assert.equal(result.groups[1].items[0].name,"SAVED COMMAND #1");
   assert.equal(result.groups[0].items[0].name,"report.pdf");
@@ -1613,7 +1613,7 @@ test("U8a CPU++ red X closes through the established lifecycle while glow probe 
   assert.match(cpu,/managed: true/);
   assert.doesNotMatch(cpu,/CrossCloseButton \{\s+id: cpuPlusCloseButton/);
   assert.match(close,/y: -8/);
-  assert.match(close,/managedCloseAccessibleName: "Close CPU\+\+ window"/);
+  assert.match(close,/managedCloseAccessibleName: "Close " \+ cpuPlusWindow\.displayName \+ " window"/);
   assert.match(close,/onManagedCloseRequested: cpuPlusWindow\.close\(\)/);
   assert.match(shared,/label: "×"/);
   assert.match(shared,/idleFillColor: Colors\.black/);
@@ -1707,7 +1707,7 @@ test("U8d compact Favorites icon rail keeps each row centered and icons readable
   assert.match(main,/label: Dossier\.mainIcon\(modelData\)/);
   assert.match(main,/modelData==="WEATHER" \|\| modelData==="PLACES"/);
   assert.match(main,/\? 23 : 18/);
-  assert.match(main,/Accessible\.name: modelData\+" favorites filter"/);
+  assert.match(main,/Accessible\.name: Dossier\.categoryLabel\(modelData\)\+" favorites filter"/);
   assert.match(main,/onLeftClicked: pane\.filterMode=modelData/);
   const width=260,spacing=4,upperCount=6;
   const tile=Math.min(40,Math.max(30,(width-(upperCount-1)*spacing)/upperCount));
@@ -1944,7 +1944,7 @@ test("U9a shared × component preserves red source-aligned three-plane glow",()=
   assert.match(cpu,/managed: true/);
   assert.doesNotMatch(cpu,/CrossCloseButton \{\s+id: cpuPlusCloseButton/);
   assert.match(close,/y: -8/);
-  assert.match(close,/managedCloseAccessibleName: "Close CPU\+\+ window"/);
+  assert.match(close,/managedCloseAccessibleName: "Close " \+ cpuPlusWindow\.displayName \+ " window"/);
   assert.match(close,/onManagedCloseRequested: cpuPlusWindow\.close\(\)/);
   assert.match(shared,/implicitWidth: 34[\s\S]*?implicitHeight: 32/);
   assert.match(shared,/height: width \* 16 \/ 17/);
@@ -2040,7 +2040,7 @@ test("U9b canonical CPU++ close preserves red identity, click and divider cleara
   assert.match(cpu,/managed: true/);
   assert.doesNotMatch(cpu,/CrossCloseButton \{\s+id: cpuPlusCloseButton/);
   assert.match(close,/y: -8/);
-  assert.match(close,/managedCloseAccessibleName: "Close CPU\+\+ window"/);
+  assert.match(close,/managedCloseAccessibleName: "Close " \+ cpuPlusWindow\.displayName \+ " window"/);
   assert.match(close,/onManagedCloseRequested: cpuPlusWindow\.close\(\)/);
   assert.match(shared,/implicitWidth: 34[\s\S]*?implicitHeight: 32/);
   assert.match(shared,/label: "×"/);

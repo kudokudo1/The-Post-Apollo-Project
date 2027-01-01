@@ -185,7 +185,7 @@ Flickable{
         const r=doc.mergeReceipt(mode);
         if(expected&&JSON.stringify(expected)!==JSON.stringify(r)){doc.notice="REVIEWED LAYER STACK CHANGED // NO CHANGE";return false;}
         if(!r){if(!doc.notice)doc.notice="MERGE NOT AVAILABLE // NO CHANGE";showMergeFeedback();return false;}
-        const b=doc.selectedBoard;
+        const live=doc.selectedBoard,plan=r.mergeFolders.length?doc.mergePlan(mode):null,b=plan?.sampleBoard??live;
         const sources=doc.layerList(b).filter(l=>r.ids.includes(l.id));
         if(r.mode==="convert-vector"){const ok=doc.commitMergedLayers(r,sources[0].content);showMergeFeedback();return ok;}
         const layers=r.mode==="rasterize"||r.mode.startsWith("convert-")?sources.map(l=>Object.assign({},l,{visible:true,opacity:100,blendMode:"normal",folderId:""})):sources;
@@ -196,7 +196,7 @@ Flickable{
         const r=j.receipt;if(j.y>=r.height){mergeJob=null;const ok=doc.commitMergedLayers(r,j.marks);if(!ok&&!doc.notice)doc.notice="MERGE REFUSED // NO CHANGE";showMergeFeedback();return ok;}
         const t={x:j.x,y:j.y,width:Math.min(512,r.width-j.x),height:Math.min(512,r.height-j.y)},token=++sampleSequence;
         sampleBinding={action:"merge-tile",token:token,tile:t};doc.notice="MERGING ACTUAL PIXELS // TILE "+(j.tiles+1);
-        if(!sampler.start(token,j.board,j.layers,t.width,t.height,(["visible","visible-copy","flatten-alpha","flatten-paper"].includes(r.mode)),t.x,t.y,["convert-8","convert-1","convert-halftone"].includes(r.mode),!["rasterize","convert-raster","convert-8","convert-1","convert-halftone"].includes(r.mode))){cancelMerge(false);doc.notice="MERGE SAMPLE REFUSED // NO CHANGE";showMergeFeedback();return false;}return true;
+        if(!sampler.start(token,j.board,j.layers,t.width,t.height,(r.mergeFolders.length>0||["visible","visible-copy","flatten-alpha","flatten-paper"].includes(r.mode)),t.x,t.y,["convert-8","convert-1","convert-halftone"].includes(r.mode),!["rasterize","convert-raster","convert-8","convert-1","convert-halftone"].includes(r.mode))){cancelMerge(false);doc.notice="MERGE SAMPLE REFUSED // NO CHANGE";showMergeFeedback();return false;}return true;
     }
     function acceptMergeTile(t,rgba,w,h){
         const j=mergeJob;if(!j||!doc.mergeSourceValid(j.receipt)||w!==t.width||h!==t.height){cancelMerge(false);doc.notice="MERGE SOURCE CHANGED // NO CHANGE";showMergeFeedback();return false;}

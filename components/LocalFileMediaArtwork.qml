@@ -6,7 +6,9 @@ MediaFormatIcon {
     property var fileRecord: null
     readonly property bool artworkReady: !!artworkName && status === Image.Ready
     format: Formats.supportedLocalMediaFormat(fileRecord)
-    detailed: false
+    detailed: galleryPrintEnabled
+    fileName: fileRecord?.name??""
+    fileSizeBytes: fileRecord?.sizeBytes??-1
     coverPng: fileRecord?.coverPng ?? ""
     visible: artworkReady
     readonly property int iconRasterSize: Math.min(256,

@@ -95,3 +95,30 @@ function coverPngUrl(encoded) {
         return "";
     return "data:image/png;base64," + encoded;
 }
+
+// Opt-in carrier-gallery printing. Rectangles are in the actual detailed
+// SVG viewBox coordinates: existing ruled title areas, paper labels or
+// spare annulus surfaces, never the spindle hole or surrounding tile.
+function galleryPrintWindows(format) {
+    const disc = (name, metadata, ink, paper) =>
+        ({ view:[3.5,3.5,121,121], name, metadata, ink, paper });
+    switch (format) {
+    case "mp3": return disc([28,33,72,12],[28,87,72,11],"#4B3D23","#EAD4A1");
+    case "flac": return disc([26,27,76,12],[26,89,76,7],"#263D3C","#DCE4D0");
+    case "ogg": return disc([25,34,78,11],[30,94,68,10],"#2D533E","#C7DABF");
+    case "mp4": return disc([24,20,80,19],[25,87,78,13],"#56415E","#E5DDE6");
+    case "bluray": return disc([25,34,78,12],[25,78,78,11],"#DCF3FA","#316F8C");
+    case "wav": return {view:[23.5,23.5,81,81],name:[38,83,52,8],
+        metadata:[42,39,44,7],ink:"#303D3D",paper:"#C8D9D3"};
+    // The DataPlay v9 asset has an explicit paper/track-title/file-size
+    // area on its actual disc. Use the same title and size baseline region.
+    case "aac": return {view:[0,0,42.2,33.5],name:[11,4.0,17,2.45],
+        metadata:[7.9,6.55,23.0,2.25],ink:"#23212B",paper:"#F3F2ED",bare:true};
+    // The record has a printed paper form above the central logo. Its
+    // genuine label is small compared with the full vinyl; preserve the
+    // outer grooves and the spindle, using that area for the file print.
+    case "opus": return {view:[0,0,300,300],name:[99,110,102,23],
+        metadata:[113,96,74,13],ink:"#9A4433",paper:"#E4CA97",rotation:-8};
+    default: return null;
+    }
+}

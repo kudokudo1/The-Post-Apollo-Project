@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Actual Credenza view/pointer and native QSettings cold roundtrip.
+Only Quickshell's process transport is stubbed; no process launched here.
+"""
+import os,json,tempfile,subprocess,sys
+from pathlib import Path
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+os.environ.setdefault("QT_QUICK_BACKEND","software")
+if len(sys.argv)==1:
+    with tempfile.TemporaryDirectory() as config:
+        env=dict(os.environ,XDG_CONFIG_HOME=config)
+        for phase in ("write","read"):
+            subprocess.run([sys.executable,__file__,phase],env=env,check=True)
+    raise SystemExit(0)
+from PySide6.QtCore import QUrl,QPointF,QObject,Qt
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QQmlComponent,QQmlEngine
+from PySide6.QtQuick import QQuickWindow,QQuickItem
+from PySide6.QtTest import QTest
+repo=Path(__file__).resolve().parents[2]
+app=QGuiApplication([]);app.setOrganizationName("PostApolloTest");app.setApplicationName("CredenzaGallery")
+with tempfile.TemporaryDirectory() as scratch:
+    temp=Path(scratch);home=temp/"home";home.mkdir()
+    # Quickshell is unavailable in this cloud native Qt environment. Keep the
+    # actual FileService, helper subprocess, and all real visual controls;
+    # explicitly simulate only process signal delivery/ordering.
+    qs=temp/"Quickshell";io=qs/"Io";io.mkdir(parents=True)
+    (qs/"qmldir").write_text("module Quickshell\nScope 1.0 Scope.qml\nsingleton Quickshell 1.0 Quickshell.qml\n")
+    (qs/"Scope.qml").write_text("import QtQuick\nItem { width:0; height:0 }\n")
+    (qs/"Quickshell.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject { function env(key) { return key==="HOME"?'+json.dumps(str(home))+':"" } function shellPath(path) { return '+json.dumps(str(repo)+'/')+'+path } function execDetached(command) {} }\n')
+    (io/"qmldir").write_text("module Quickshell.Io\nProcess 1.0 Process.qml\nStdioCollector 1.0 StdioCollector.qml\n")
+    (io/"StdioCollector.qml").write_text('import QtQuick\nQtObject { property string text:""; signal streamFinished() }\n')
+    (io/"Process.qml").write_text('''import QtQuick
+QtObject {
+    id: p
+    property bool running:false
+    property var command:[]
+    property var stdout:null
+    property var stderr:null
+    property int starts:0
+    signal exited(int code,int status)
+    function exec(argv) { if(running) throw Error("overlapping process");
+        command=argv; starts++; if(stdout)stdout.text=""; if(stderr)stderr.text="";
+        running=true; }
+    function stdoutClosed(value) { stdout.text=value; stdout.streamFinished(); }
+    function stderrClosed(value) { stderr.text=value; stderr.streamFinished(); }
+    function finish(code) { running=false; exited(code,0); }
+}''')
+
+    engine=QQmlEngine();engine.addImportPath(str(temp));component=QQmlComponent(engine)
+    qml='''import QtQuick
+import QtQuick.Window
+import "../../widgets"
+import "../../widgets/CredenzaFileSizes.js" as Sizes
+Window {
+    id:window; width:520;height:550;visible:true;color:"#08040f"
+    CredenzaBrowsePreferences{id:prefs;objectName:"actualPrefs"}
+    function measuredKey(){return Sizes.key(explorer.rows[1])}
+    function currentFolderSize(){return explorer.fileRowSize(explorer.rows[1])}
+    function seedFolderReceipt(){
+        const meter=explorer.children.find(item=>item.objectName==="credenzaFolderMeter")
+        const next={};next[measuredKey()]={state:"ready",bytes:4096,files:1,folders:0}
+        meter.results=next
+    }
+    QtObject {
+        id:provider
+        property string currentDir:"/fixture"
+        property string homeDir:"/fixture"
+        property string browseRowsDirectory:currentDir
+        property bool scanLoading:false
+        property string scanError:""
+        property var measuredDirectoryIdentity:[]
+        property var entries:[
+            {name:"Alpha.mp3",path:"/fixture/Alpha.mp3",kind:"f",mime:"audio/mpeg",isDir:false,_fileRecord:true,permissions:"-rw-------",sizeBytes:1234567},
+            {name:"Album",path:"/fixture/Album",kind:"d",mime:"inode/directory",isDir:true,_fileRecord:true,permissions:"drwx------",identity:["1","2"],changeExact:"5.0"},
+            {name:"Report.txt",path:"/fixture/Report.txt",kind:"f",mime:"text/plain",isDir:false,_fileRecord:true,permissions:"-rw-------",sizeBytes:5}
+        ]
+        function parentPath(p){return "/"}
+        function humanBytes(n){return n+" B"}
+        function modifiedText(r){return ""}
+        function enterDirectory(r){throw Error("unexpected navigation")}
+        function openEntry(r){throw Error("unexpected file open")}
+        function refreshBrowse(){}
+    }
+    CredenzaExplorerLayout {
+        id:explorer;objectName:"actualCredenzaGallery";anchors.fill:parent
+        filesView:true;fileProvider:provider;gridMode:[1,2].includes(prefs.fileMode)
+        galleryMode:prefs.fileMode===2
+        onViewModeSelected:mode=>prefs.choose("files",mode)
+    }
+}'''
+    component.setData(qml.encode(),QUrl.fromLocalFile(str(repo/"tests/fixtures/CredenzaGalleryFixture.qml")))
+    assert component.isReady(),component.errorString()
+    w=component.create();assert w;QTest.qWait(240)
+    layout=w.findChild(QObject,"actualCredenzaGallery");prefs=w.findChild(QObject,"actualPrefs")
+    def visual(item,name,only_visible=True):
+        if item.objectName()==name and (item.isVisible() or not only_visible):return item
+        for child in item.childItems():
+            hit=visual(child,name,only_visible)
+            if hit:return hit
+    def get(name,visible=True):return visual(w.contentItem(),name,visible)
+    def click(name):
+        i=get(name);assert i,name
+        p=i.mapToScene(QPointF(i.width()/2,i.height()/2)).toPoint();QTest.mouseClick(w,Qt.LeftButton,Qt.NoModifier,p);QTest.qWait(160)
+    if sys.argv[1]=="read":
+        assert prefs.property("fileMode")==2 and prefs.property("mediaMode")==1,(prefs.property("fileMode"),prefs.property("mediaMode"))
+        assert layout.property("viewMode")==2
+        assert get("shelfEntryCarrier_0").property("galleryPrintReady")
+        print("CREDENZA_GALLERY_COLD_PASS")
+    else:
+        assert prefs.property("fileMode")==0 and prefs.property("mediaMode")==1
+        assert layout.property("viewMode")==0
+        click("shelfFile_0")
+        assert layout.property("selectedPath")=="/fixture/Alpha.mp3"
+        click("shelfViewGrid")
+        assert layout.property("viewMode")==1 and get("shelfEntryExternalName_0")
+        click("shelfViewGallery")
+        assert layout.property("viewMode")==2 and prefs.property("fileMode")==2
+        assert layout.property("selectedPath")=="/fixture/Alpha.mp3"
+        carrier=get("shelfEntryCarrier_0");assert carrier.property("galleryPrintReady")
+        assert not get("shelfEntryExternalName_0")
+        assert get("mediaGalleryFilenameInk").property("text")=="Alpha.mp3"
+        assert get("mediaGalleryMetadataInk").property("text")=="MP3 / 1.2 MB"
+        assert get("shelfEntryExternalName_1") and get("shelfGridFolderTotal_1").property("text")=="X//X"
+        meter=layout.findChild(QObject,"credenzaFolderMeter")
+        w.seedFolderReceipt()
+        QTest.qWait(100)
+        assert get("shelfGridFolderTotal_1").property("text")=="4.00 KiB", (get("shelfGridFolderTotal_1").property("text"),meter.property("results"),w.measuredKey(),w.currentFolderSize())
+        click("shelfFile_1");assert layout.property("selectedPath")=="/fixture/Album"
+        click("shelfViewList")
+        assert layout.property("viewMode")==0 and get("shelfRowFolderTotal_1").property("text")=="4.00 KiB"
+        click("shelfViewGrid");assert get("shelfGridFolderTotal_1").property("text")=="4.00 KiB", (get("shelfGridFolderTotal_1").property("text"),meter.property("results"),w.measuredKey(),w.currentFolderSize())
+        click("shelfViewGallery");w.setWidth(950);w.setHeight(700);QTest.qWait(200)
+        assert layout.property("viewMode")==2 and get("shelfEntryCarrier_0").property("galleryPrintReady")
+        assert layout.property("selectedPath")=="/fixture/Album"
+        prefs.sync()
+        print("CREDENZA_GALLERY_VIEW_NATIVE_PASS // actual pointer list/grid/printed gallery, same selected file/folder, measured caption, compact/wide")
+    w.close()

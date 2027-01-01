@@ -12,6 +12,15 @@ Item {
     id: root
     objectName: "shelfExplorerLayout"
     property bool gridMode: true
+    property bool galleryMode: false
+    readonly property int viewMode: !gridMode ? 0 : galleryMode ? 2 : 1
+    signal viewModeSelected(int mode)
+    function selectViewMode(mode){
+        if(![0,1,2].includes(mode))return false
+        gridMode=mode!==0;galleryMode=mode===2
+        viewModeSelected(mode);return true
+    }
+    readonly property int galleryIconSize:readable(compactLayout?136:158)
     property bool filesView: false
     property string fileFilter: ""
     property int fileSort: 0
@@ -91,6 +100,7 @@ Item {
         ? JSON.stringify([currentPath].concat(fileProvider.measuredDirectoryIdentity)) : ""
     CredenzaFolderMeasurements {
         id:folderMeter
+        objectName:"credenzaFolderMeter"
         context:root.measurementScope
         filter:root.fileFilter
         selection:root.selectedPath
@@ -793,17 +803,28 @@ Item {
                             idleFillColor: root.screenColor
                             label: "\uf03a"; accentColor: Colors.yellow
                             available: true
-                            selected: !root.gridMode
-                            Accessible.name: "Media list view"
-                            onLeftClicked: root.gridMode = false
+                            objectName:"shelfViewList"
+                            selected: root.viewMode===0
+                            Accessible.name: "List view"
+                            onLeftClicked: root.selectViewMode(0)
                         }
                         Tool {
                             idleFillColor: root.screenColor
                             label: "\uf00a"; accentColor: Colors.cyan
                             available: true
-                            selected: root.gridMode
-                            Accessible.name: "Media grid view"
-                            onLeftClicked: root.gridMode = true
+                            objectName:"shelfViewGrid"
+                            selected: root.viewMode===1
+                            Accessible.name: "Grid view"
+                            onLeftClicked: root.selectViewMode(1)
+                        }
+                        Tool {
+                            objectName:"shelfViewGallery"
+                            idleFillColor:root.screenColor
+                            label:"◉";accentColor:Colors.magenta
+                            available:true
+                            selected:root.viewMode===2
+                            Accessible.name:"Carrier gallery // filename and metadata printed on media"
+                            onLeftClicked:root.selectViewMode(2)
                         }
                     }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
@@ -834,14 +855,17 @@ Item {
                             flickableDirection: Flickable.VerticalFlick
                             boundsBehavior: Flickable.StopAtBounds
                             model: root.rows
-                            cellWidth: root.gridMode ? width / Math.max(1, Math.floor(width / root.readable(root.compactLayout ? 86 : 96))) : width
-                            cellHeight: root.gridMode ? root.mediaIconSize+root.readable(34)
+                            cellWidth: root.gridMode ? width / Math.max(1, Math.floor(width / (root.galleryMode ? root.galleryIconSize+12 : root.readable(root.compactLayout ? 86 : 96)))) : width
+                            cellHeight: root.galleryMode && root.gridMode ? Math.max(0,Math.min(root.galleryIconSize,cellWidth-10))+12
+                                : root.gridMode ? root.mediaIconSize+root.readable(46)
                                 : Math.max(root.rowIconSize+6,root.toolHeight)
                             highlightFollowsCurrentItem: false
                             onDragStarted: root.folderClick=null
                             onFlickStarted: root.folderClick=null
                             onMovementEnded: if(root.automaticMediaPrefillReady)mediaMeasureDebounce.restart()
                             onContentYChanged: if(root.automaticMediaPrefillReady)mediaMeasureDebounce.restart()
+                            onCellHeightChanged:if(root.automaticMediaPrefillReady)mediaMeasureDebounce.restart()
+                            onCellWidthChanged:if(root.automaticMediaPrefillReady)mediaMeasureDebounce.restart()
                             interactive: true
                             delegate: ActionButton {
                                 id: entryButton
@@ -874,15 +898,18 @@ Item {
                                     && modelData.kind==="d" && modelData.isDir && !modelData.isParent
                                 LocalFileMediaArtwork {
                                     id: mediaFace
+                                    objectName:"shelfEntryCarrier_"+entryButton.index
                                     x: root.gridMode ? (parent.width-width)/2 : 5
-                                    y: root.gridMode ? 6 : (parent.height-height)/2
-                                    width: root.gridMode ? root.mediaIconSize : root.rowIconSize
+                                    y: root.galleryMode&&root.gridMode ? (parent.height-height)/2 : root.gridMode ? 6 : (parent.height-height)/2
+                                    width: root.galleryMode&&root.gridMode ? Math.max(0,Math.min(root.galleryIconSize,parent.width-8))
+                                        : root.gridMode ? root.mediaIconSize : root.rowIconSize
                                     height: width
+                                    galleryPrintEnabled:root.galleryMode&&root.gridMode
                                     fileRecord: entryButton.mediaFolderCassette ? null : modelData
                                 }
                                 Loader {
                                     x:mediaFace.x; y:mediaFace.y
-                                    width:mediaFace.width; height:mediaFace.height
+                                    width:mediaFace.width; height:root.galleryMode&&root.gridMode?mediaFace.height*.68:mediaFace.height
                                     active:entryButton.mediaFolderCassette
                                     sourceComponent:MediaCassetteIcon {
                                         cassettePalette:"apollo"
@@ -892,22 +919,26 @@ Item {
                                 }
                                 GohuText {
                                     visible: !entryButton.mediaFolderCassette
-                                        && (root.filesView || modelData.isDir) && !mediaFace.artworkReady
+                                        && (root.filesView || modelData.isDir || root.galleryMode) && !mediaFace.artworkReady
                                     x: root.gridMode ? 0 : 5
                                     y: root.gridMode ? 5 : 0
                                     width: root.gridMode ? parent.width : root.rowIconSize
-                                    height: root.gridMode ? root.mediaIconSize : parent.height
+                                    height: root.galleryMode&&root.gridMode ? Math.max(0,parent.height-root.readable(modelData.isDir?42:29))
+                                        : root.gridMode ? root.mediaIconSize : parent.height
                                     horizontalAlignment: Text.AlignHCenter
                                     verticalAlignment: Text.AlignVCenter
                                     text: modelData.isDir ? "\uf07b" : modelData.kind === "l" ? "↗" : "\uf15b"
                                     color: entryButton.selected ? Colors.black : modelData.isDir ? Colors.orange : Colors.cyan
-                                    font.pixelSize: root.readable(root.gridMode ? 23 : 15)
+                                    font.pixelSize: root.readable(root.galleryMode&&root.gridMode ? 34 : root.gridMode ? 23 : 15)
                                 }
                                 GohuText {
+                                    objectName:"shelfEntryExternalName_"+entryButton.index
+                                    visible:!root.galleryMode||!mediaFace.galleryPrintReady
                                     x: root.gridMode ? 3 : root.rowIconSize+10
-                                    y: root.gridMode ? root.mediaIconSize+7 : 0
+                                    y: root.galleryMode&&root.gridMode ? Math.max(0,parent.height-height-4-(folderTileTotal.visible?folderTileTotal.height:0))
+                                        : root.gridMode ? root.mediaIconSize+7 : 0
                                     width: Math.max(0, parent.width - x - 3 - (sizeLabel.visible ? sizeLabel.width+4 : 0))
-                                    height: root.gridMode ? root.readable(21) : parent.height
+                                    height: root.gridMode ? root.readable(folderTileTotal.visible?18:21) : parent.height
                                     text: modelData.name
                                     textFormat: Text.PlainText
                                     color: entryButton.selected ? Colors.black : Colors.white
@@ -917,12 +948,23 @@ Item {
                                     verticalAlignment: Text.AlignVCenter
                                 }
                                 GohuText {
+                                    id:folderTileTotal
+                                    objectName:"shelfGridFolderTotal_"+entryButton.index
+                                    visible:root.gridMode&&modelData.isDir&&!modelData.isParent
+                                    x:3;y:parent.height-height-3;width:Math.max(0,parent.width-6);height:root.readable(14)
+                                    text:root.fileRowSize(entryButton.currentRow())
+                                    textFormat:Text.PlainText
+                                    color:entryButton.selected?Colors.black:Colors.cyan
+                                    font.pixelSize:root.readable(10);elide:Text.ElideRight
+                                    horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter
+                                }
+                                GohuText {
                                     id:sizeLabel
                                     objectName:"shelfRowFolderTotal_"+index
                                     visible:!root.gridMode && parent.width>=118 && (root.filesView||modelData.isDir)
                                     x:parent.width-width-5; y:0
                                     width:Math.min(root.readable(88),parent.width*.36); height:parent.height
-                                    text:root.fileRowSize(modelData)
+                                    text:root.fileRowSize(entryButton.currentRow())
                                     textFormat:Text.PlainText
                                     color:entryButton.selected ? Colors.black : Colors.cyan
                                     font.pixelSize: root.readable(11)

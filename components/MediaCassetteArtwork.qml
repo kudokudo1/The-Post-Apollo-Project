@@ -10,9 +10,15 @@ Item {
     property string cassettePalette: "apollo"
     property string mediaIdentity: "" // presentation identity for an uncartridged track
     property var physicalCassette: null
+    // Only actual filesystem folder carriers use the personalized shell.
+    // Playback artwork and reference/format examples keep their MP3 printing.
+    property bool filesystemCarrier: !!physicalCassette
+    property string filesystemParent: physicalCassette ? Physical.parentFolderName(physicalCassette.folder) : ""
+    property string filesystemSize: physicalCassette ? Physical.allocatedSizeLabel(physicalCassette) : "SIZE NOT MEASURED"
+    readonly property bool filesystemPrint: frontOn && filesystemCarrier
     readonly property string faceIdentity: physicalCassette?.id || mediaIdentity
     readonly property string faceTitle: physicalCassette ? physicalCassette.label : trackTitle
-    readonly property string faceArtist: physicalCassette ? "" : artist
+    readonly property string faceArtist: physicalCassette ? Physical.contentsLabel(physicalCassette) : artist
     readonly property string faceAlbum: physicalCassette ? "" : album
     readonly property string facePalette: physicalCassette?.palette ?? cassettePalette
     property url coverArt: "" // owner-resolved local artwork or cached thumbnail
@@ -36,7 +42,9 @@ Item {
     readonly property bool artworkReady: cover.status === Image.Ready
     implicitWidth: 280
     implicitHeight: 165
-    Accessible.name: faceTitle.length ? "MP3 cassette: " + faceTitle : "MP3 cassette"
+    Accessible.name: filesystemPrint ? "Folder cassette: "+faceTitle
+        +(filesystemParent?" / Parent: "+filesystemParent:"")+" / "+filesystemSize
+        : faceTitle.length ? "MP3 cassette: " + faceTitle : "MP3 cassette"
 
     onFaceIdentityChanged: {
         if (!reelClock) return
@@ -122,8 +130,9 @@ Item {
                 width: face.width; height: face.height
                 objectName: "mediaCassetteFrontShell"
                 visible: cassette.frontOn
-                source: !cassette.frontOn ? "" : Qt.resolvedUrl(cassette.facePalette === "retro-apollo"
-                    ? "../assets/media/mp3-retro-apollo-cassette-front.svg" : "../assets/media/mp3-apollo-cassette-front.svg")
+                source: !cassette.frontOn ? "" : Qt.resolvedUrl(cassette.filesystemPrint
+                    ? (cassette.facePalette === "retro-apollo" ? "../assets/media/folder-retro-apollo-cassette-front.svg" : "../assets/media/folder-apollo-cassette-front.svg")
+                    : (cassette.facePalette === "retro-apollo" ? "../assets/media/mp3-retro-apollo-cassette-front.svg" : "../assets/media/mp3-apollo-cassette-front.svg"))
                 sourceSize: Qt.size(560, 330)
             }
             MediaCassetteIcon {
@@ -237,21 +246,44 @@ Item {
             sourceSize: Qt.size(560, 330)
             visible: cassette.frontOn && status === Image.Ready
         }
+        // The two real labels sit inside the former B / MP3 printing
+        // region, independently eliding before they can overlap hardware.
+        Text {
+            objectName: "mediaCassetteParentInk"
+            visible: cassette.filesystemPrint
+            x: 34; y: 29; width: 80; height: 23
+            text: cassette.filesystemParent
+            textFormat: Text.PlainText; color: "#DCF3FA"
+            font.pixelSize: 12; font.bold: true
+            horizontalAlignment: Text.AlignLeft; verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideMiddle; clip: true
+        }
+        Text {
+            objectName: cassette.filesystemPrint ? "mediaCassetteTitleInk" : ""
+            visible: cassette.filesystemPrint
+            x: 117; y: 29; width: 109; height: 23
+            text: cassette.faceTitle
+            textFormat: Text.PlainText; color: "#DCF3FA"
+            font.pixelSize: 16; font.bold: true
+            horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideMiddle; clip: true
+        }
         Rectangle {
             x: 29; y: 92; width: 202; height: 28
-            visible: cassette.faceTitle.length > 0 || cassette.faceArtist.length > 0 || cassette.faceAlbum.length > 0
+            visible: cassette.filesystemPrint || cassette.faceTitle.length > 0 || cassette.faceArtist.length > 0 || cassette.faceAlbum.length > 0
             color: "#24212b"; opacity: 0.94
         }
         Column {
             x: 34; y: 94; width: 192; spacing: 1
             Text {
-                objectName: "mediaCassetteTitleInk"
-                width: parent.width; text: cassette.faceTitle
+                objectName: cassette.filesystemPrint ? "mediaCassetteSizeInk" : "mediaCassetteTitleInk"
+                width: parent.width; text: cassette.filesystemPrint ? cassette.filesystemSize : cassette.faceTitle
                 visible: text.length > 0
                 font.pixelSize: 10; font.bold: true
                 textFormat: Text.PlainText; color: "#DCF3FA"; elide: Text.ElideRight
             }
             Text {
+                objectName: "mediaCassetteMetadataInk"
                 width: parent.width
                 text: [cassette.faceArtist, cassette.faceAlbum].filter(s => s.length > 0).join(" / ")
                 visible: text.length > 0

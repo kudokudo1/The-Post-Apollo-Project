@@ -13,6 +13,7 @@ ShellRoot{
     FileService{id:provider;shelfMediaBrowse:true;measureDirectoryWitness:true}
     FileService{id:ordinary;measureDirectoryWitness:true}
     PanelWindow{
+        id:panel
         screen:Quickshell.screens[0];anchors{top:true;left:true}
         implicitWidth:1100;implicitHeight:820
         CredenzaExplorerLayout{
@@ -65,6 +66,7 @@ ShellRoot{
                 if(explorer.selectedEntry?.name!=="Album"){r.fail("selection lost");return;}
                 const contents=r.find(explorer,"shelfFolderContentsValue");
                 if(!contents||contents.text!==r.counts||!contents.visible)return;
+                if(r.find(explorer,"shelfEntryTypeValue")?.text!=="FOLDER // CASSETTE"){r.fail("folder type and representation");return;}
                 const action=r.find(explorer,"shelfDetailMeasureSelected");
                 if(!action||!action.visible)return;
                 if(!r.click(action)){r.fail("deliberate allocation measurement");return;}
@@ -89,7 +91,11 @@ ShellRoot{
             if(r.phase===5){
                 const art=r.find(album,"shelfGalleryPhysicalCassette");
                 if(!art||!art.visible)return;
-                if(art.faceTitle!=="Album"||art.faceArtist!==r.counts){r.fail("physical cassette count "+art.faceArtist);return;}
+                if(art.faceTitle!=="Album"||art.faceArtist!==r.counts||art.filesystemParent!=="Music"
+                        ||art.filesystemSize!=="SIZE NOT MEASURED"){r.fail("physical cassette label "+art.faceArtist+"/"+art.filesystemSize);return;}
+                if(r.find(art,"mediaCassetteParentInk")?.text!=="Music"
+                        ||r.find(art,"mediaCassetteTitleInk")?.text!=="Album"
+                        ||r.find(art,"mediaCassetteSizeInk")?.text!=="SIZE NOT MEASURED"){r.fail("physical label ink");return;}
                 const capture=Quickshell.env("PA_FOLDER_GALLERY_CAPTURE");
                 if(capture){
                     r.phase=51;
@@ -115,6 +121,61 @@ ShellRoot{
                 const value=explorer.folderDetailText(row);
                 if(value==="…"||value==="NOT MEASURED")return;
                 if(value!==r.expected){r.fail("ordinary actual allocation "+value);return;}
+                const revision=String(row.changeExact).split(".");
+                const ns=revision[0]+(revision[1]??"").padEnd(9,"0").slice(0,9);
+                const receipt=explorer.cassetteLabelSnapshot(row,row.identity.join(":")+":"+ns);
+                if(!receipt||receipt.allocation?.bytes<=0||receipt.contents?.items!==2){r.fail("exact measured issuance snapshot");return;}
+                if(explorer.cassetteLabelSnapshot(row,row.identity.join(":")+":0")!==null){r.fail("stale issuance snapshot");return;}
+                if(!r.click(r.find(explorer,"shelfViewGallery"))){r.fail("measured gallery pointer");return;}
+                r.phase=62;return;
+            }
+            if(r.phase===62){
+                const art=r.find(album,"shelfGalleryPhysicalCassette");
+                if(!art||!art.visible)return;
+                if(art.filesystemSize!==r.expected||art.faceArtist!==r.counts){r.fail("measured physical label "+art.filesystemSize);return;}
+                const capture=Quickshell.env("PA_FOLDER_GALLERY_CAPTURE");
+                if(capture){
+                    r.phase=63;
+                    if(!explorer.grabToImage(result=>{
+                        if(!result.saveToFile(capture+".measured.png")){r.fail("measured gallery capture");return;}
+                        r.phase=64;
+                    })){r.fail("measured capture start");return;}
+                    return;
+                }
+                r.phase=64;return;
+            }
+            if(r.phase===64){
+                panel.implicitWidth=560;panel.implicitHeight=700;
+                r.phase=65;return;
+            }
+            if(r.phase===65){
+                if(!explorer.compactLayout)return;
+                const art=r.find(album,"shelfGalleryPhysicalCassette");
+                if(!art||!art.visible)return;
+                const b=art.frontPaintBounds,s=art.paintScale;
+                if(!(s>0&&art.x+b.x*s>=1&&art.y+b.y*s>=1
+                        &&art.x+(b.x+b.width)*s<=art.parent.width-1
+                        &&art.y+(b.y+b.height)*s<=art.parent.height-1)
+                        ||art.filesystemParent!=="Music"||art.faceTitle!=="Album"||art.filesystemSize!==r.expected){
+                    r.fail("compact cassette label or molded bounds");return;
+                }
+                const capture=Quickshell.env("PA_FOLDER_GALLERY_CAPTURE");
+                if(capture){
+                    r.phase=651;
+                    if(!explorer.grabToImage(result=>{
+                        if(!result.saveToFile(capture+".compact.png")){r.fail("compact gallery capture");return;}
+                        r.phase=66;
+                    })){r.fail("compact capture start");return;}
+                    return;
+                }
+                r.phase=66;return;
+            }
+            if(r.phase===66){
+                panel.implicitWidth=1100;panel.implicitHeight=820;
+                r.phase=67;return;
+            }
+            if(r.phase===67){
+                if(explorer.compactLayout)return;
                 if(!r.click(r.find(explorer,"shelfViewList"))){r.fail("list pointer");return;}
                 r.phase=7;return;
             }
@@ -141,6 +202,24 @@ ShellRoot{
                 listing.positionViewAtIndex(last,GridView.Contain);
                 const changed=r.folder("ZZ-31");
                 if(explorer.folderContentsText(changed)!=="3 ITEMS / 1 FOLDER")return;
+                explorer.selectedPath="";explorer.selectedDirectory=null;explorer.folderClick=null;
+                ordinary.currentDir=ordinary.homeDir+"/Music/Album";
+                if(!ordinary.refreshBrowse()){r.fail("real file type listing");return;}
+                r.phase=101;return;
+            }
+            if(r.phase===101){
+                const audio=r.tile("first.wav");
+                if(!audio||!audio.visible)return;
+                if(!r.click(audio)){r.fail("real WAV selection");return;}
+                r.phase=102;return;
+            }
+            if(r.phase===102){
+                const value=r.find(explorer,"shelfEntryTypeValue");
+                if(!value||value.text!=="WAV // CD"){r.fail("real WAV type "+value?.text);return;}
+                const unknown={kind:"f",name:"raw.unknown",mime:"application/octet-stream"};
+                if(explorer.formatLabel(unknown)!=="UNKNOWN // FILE CARRIER"
+                        || explorer.formatLabel({kind:"f",name:"Info.txt",mime:"text/plain"})!=="TXT // DOCUMENT"
+                        || explorer.formatLabel({kind:"l",name:"alias"})!=="SYMBOLIC LINK"){r.fail("passive type fallback");return;}
                 explorer.storageActive=false;
                 r.phase=11;return;
             }
@@ -152,7 +231,7 @@ ShellRoot{
                 if(!meter){r.fail("nonvisual meter missing");return;}
                 if(meter.active||Object.keys(meter.countResults).length!==0){r.fail("close retained active/cache "+meter.active+"/"+Object.keys(meter.countResults).length);return;}
                 if(explorer.folderCountScope!==""||explorer.automaticFolderCountReady){r.fail("closed scope still admitted");return;}
-                console.warn("SHELF_MEDIA_MEASURE_PASS immediate real list/grid/gallery physical count, scroll beyond prior cap while selected, refreshed count, deliberate recursive allocation, close canceled");
+                console.warn("SHELF_MEDIA_MEASURE_PASS real immediate counts, compact/wide physical parent/name/size, Details actual types, scroll while selected, refresh, deliberate allocation, close canceled");
                 Qt.callLater(()=>Qt.quit());
             }
         }

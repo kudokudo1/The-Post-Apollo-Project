@@ -200,6 +200,25 @@ FocusScope {
         if(!row || !folderCountScope || !Sizes.destination(row,currentPath))return "COUNT UNAVAILABLE";
         return Sizes.countLabel(folderMeter.countResults[Sizes.key(row)],compact);
     }
+    function cassetteSizeLabel(row) {
+        const hit=folderMeter.results[Sizes.key(row)];
+        // Read an existing exact receipt even while a passive face is reused.
+        const size=hit&&["ready","partial"].includes(hit.state)?Sizes.resultLabel(hit,false):folderDetailText(row);
+        if(size==="…")return "MEASURING SIZE…";
+        if(size==="NOT MEASURED")return "SIZE NOT MEASURED";
+        if(size==="FOLDER CHANGED")return "SIZE CHANGED";
+        if(size==="COULD NOT MEASURE"||size==="FOLDER TOTAL UNAVAILABLE")return "SIZE UNAVAILABLE";
+        return size;
+    }
+    function cassetteLabelSnapshot(row,verifiedIdentity) {
+        const target=Sizes.destination(row,currentPath);
+        if(!target||verifiedIdentity!==target.identity.join(":")+":"+target.revision)return null;
+        // UI observations only, tied to the exact verified issuance revision.
+        // Never trigger a size/count scan when a folder is set out.
+        const key=Sizes.key(row);
+        return CassettePhysical.verifiedLabelSnapshot({identity:verifiedIdentity,
+            allocation:folderMeter.results[key],contents:folderMeter.countResults[key]},verifiedIdentity);
+    }
     function fileRowSize(row, detail=false) {
         if (!row) return "—";
         if (!row.isDir) return fileProvider.humanBytes(row.sizeBytes);
@@ -488,12 +507,26 @@ FocusScope {
         fileFeedback = "OPEN REQUESTED";
         return true;
     }
+    function squareDocumentCarrier(entry) {
+        const extension=Formats.extension(entry?.name);
+        return entry?.kind==="f" && (String(entry.mime??"").startsWith("text/")
+            || ["application/json","application/xml","application/javascript","application/rtf"].includes(entry.mime)
+            || ["txt","md","markdown","log","csv","tsv","rtf"].includes(extension));
+    }
     function formatLabel(entry) {
-        if (filesView&&!unifiedBrowser) return entry ? (entry.isDir ? "FOLDER" : entry.kind === "l" ? "SYMBOLIC LINK"
-            : entry.mime) : "—";
-        if (entry?.isDir) return "FOLDER";
-        const format = Formats.supportedLocalMediaFormat(entry);
-        return format ? (Formats.spindleKind(format) || format).toUpperCase() : entry?.kind==="l"?"SYMBOLIC LINK":entry?.mime??"—";
+        if(!entry)return "—";
+        if(entry.isDir)return "FOLDER // CASSETTE";
+        if(entry.kind==="l")return "SYMBOLIC LINK";
+        if(entry.kind!=="f")return entry.mime||"SPECIAL FILE";
+        // A filename extension identifies the existing file type; the exact
+        // art/spindle rule identifies its passive representation, not a decoder.
+        const type=Formats.extension(entry.name).toUpperCase()||entry.mime||"FILE";
+        const format=Formats.supportedLocalMediaFormat(entry);
+        const spindle=Formats.spindleKind(format);
+        const carrier=Formats.artworkName(format)
+            ? (spindle==="mini-cd"?"CD":spindle?spindle.toUpperCase():format==="aac"?"DATAPLAY":format==="opus"?"RECORD":"FILE CARRIER")
+            : squareDocumentCarrier(entry)?"DOCUMENT":"FILE CARRIER";
+        return type+" // "+carrier;
     }
     // Use the actual managed body, not screen size or requested window mode.
     readonly property bool compactLayout: width < 620 || height < 380
@@ -1159,6 +1192,9 @@ FocusScope {
                                                 height:implicitHeight*paintScale
                                                 x:(parent.width-frontPaintBounds.width*paintScale)/2-frontPaintBounds.x*paintScale
                                                 y:(parent.height-frontPaintBounds.height*paintScale)/2-frontPaintBounds.y*paintScale
+                                                filesystemCarrier:true
+                                                filesystemParent:CassettePhysical.parentFolderName(entryButton.currentRow()?.path??"")
+                                                filesystemSize:root.cassetteSizeLabel(entryButton.currentRow())
                                                 trackTitle:modelData.name
                                                 artist:root.folderCountsLabel(entryButton.currentRow())
                                                 Accessible.ignored:true
@@ -1173,9 +1209,7 @@ FocusScope {
                                     sourceComponent:PassiveFileCarrierFace {
                                         fileName:modelData.name
                                         extension:Formats.extension(modelData.name)
-                                        squareDocument:modelData.kind==="f" && (String(modelData.mime??"").startsWith("text/")
-                                            || ["application/json","application/xml","application/javascript","application/rtf"].includes(modelData.mime)
-                                            || ["txt","md","markdown","log","csv","tsv","rtf"].includes(extension))
+                                        squareDocument:root.squareDocumentCarrier(modelData)
                                         Accessible.ignored:true
                                     }
                                 }
@@ -1332,7 +1366,7 @@ FocusScope {
                                 Layout.fillWidth: true
                                 spacing: 2
                                 GohuText { Layout.fillWidth: true; text: modelData.label; color: Colors.orange; font.pixelSize: root.readable(11); elide: Text.ElideRight }
-                                GohuText { objectName:modelData.label==="ON DISK"?"shelfFolderDetailValue":modelData.label==="CONTENTS"?"shelfFolderContentsValue":modelData.label==="RECURSIVE CONTENTS"?"shelfFolderDescendantsValue":""; Layout.fillWidth: true; text: modelData.value; color: Colors.white; font.pixelSize: root.readable(12); wrapMode: Text.WrapAnywhere }
+                                GohuText { objectName:modelData.label==="TYPE"||modelData.label==="FORMAT"?"shelfEntryTypeValue":modelData.label==="ON DISK"?"shelfFolderDetailValue":modelData.label==="CONTENTS"?"shelfFolderContentsValue":modelData.label==="RECURSIVE CONTENTS"?"shelfFolderDescendantsValue":""; Layout.fillWidth: true; text: modelData.value; color: Colors.white; font.pixelSize: root.readable(12); wrapMode: Text.WrapAnywhere }
                             }
                         }
                         GohuText {

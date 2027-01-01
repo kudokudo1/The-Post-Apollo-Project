@@ -395,7 +395,9 @@ PanelWindow {
                 root.cassetteIssueFeedback="FOLDER CHANGED, INACCESSIBLE, OR NOT SELECTED";
                 return;
             }
-            root.cassetteIssueFeedback=root.shelfMediaDeck?.setOutCredenzaCassette(proof,here)
+            const labelSnapshot=fileBody.cassetteLabelSnapshot(ticket.row,proof.desktopIdentity);
+            const presentation=labelSnapshot?Object.assign({},proof,{labelSnapshot}):proof;
+            root.cassetteIssueFeedback=root.shelfMediaDeck?.setOutCredenzaCassette(presentation,here)
                 || "CASSETTE COULD NOT BE SET OUT";
         }
     }

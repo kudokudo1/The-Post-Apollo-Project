@@ -5415,7 +5415,7 @@ PanelWindow {
         const preview=PhysicalCassette.preview(proof.folder,scale);
         const home=preview ? ShelfTop.ejectPosition(port,preview.width,preview.height) : null;
         if (!home) return "MAKE ROOM ABOVE THE CREDENZA SLOT FOR A FULL CASSETTE";
-        const tape=PhysicalCassette.issue(proof.folder,scale,proof.identity,proof.desktopIdentity ?? "");
+        const tape=PhysicalCassette.issue(proof.folder,scale,proof.identity,proof.desktopIdentity ?? "",proof.labelSnapshot ?? null);
         return tape && px7LooseTape.park(tape,Qt.point(home.x,home.y),Qt.point(home.x,port.point.y),port.point.y)
             ? "CASSETTE SET OUT / DRAG TO AN OPEN BAY" : "CASSETTE COULD NOT BE SET OUT";
     }

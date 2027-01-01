@@ -193,3 +193,35 @@ test('front reel apertures cut the entire paint stack at the physical spindle ce
     assert.match(artwork,/layer\.effect: OpacityMask \{\s*maskSource: reelApertures\s*invert: true/);
     assert.doesNotMatch(artwork,/MouseArea\s*\{|TapHandler\s*\{|containmentMask:/);
 });
+
+test('filesystem cassette uses unprinted original shell and exact render-only snapshot',()=>{
+    for(const palette of ["apollo","retro-apollo"]){
+        const original=read("assets/media/mp3-"+palette+"-cassette-front.svg");
+        const carrier=read("assets/media/folder-"+palette+"-cassette-front.svg");
+        assert.equal(carrier,original.replace(/<text\b[^>]*>MP3<\/text>/,"").replace(/<text\b[^>]*>B<\/text>/,""));
+    }
+    const policy=vm.runInNewContext(read("components/MediaCassettePhysical.js").replace(/^\.pragma library/,"")
+        +"\n({issue,valid,parentFolderName,allocatedSizeLabel,contentsLabel});");
+    const snapshot={identity:"7:9:123",allocation:{state:"ready",bytes:4096},
+        contents:{state:"ready",items:6,folders:2}};
+    const token=policy.issue("/actual/Parent/Long Filename",1,"7:9","7:9:123",snapshot);
+    assert.ok(policy.valid(token));
+    assert.equal(token.label,"Long Filename");
+    assert.equal(policy.parentFolderName(token.folder),"Parent");
+    assert.equal(policy.parentFolderName("/only"),"/");
+    assert.equal(policy.parentFolderName("/actual/../guess"),"");
+    assert.equal(policy.allocatedSizeLabel(token),"4.00 KiB ON DISK");
+    assert.equal(policy.contentsLabel(token),"6 ITEMS / 2 FOLDERS");
+    assert.ok(Object.isFrozen(token.labelSnapshot)&&Object.isFrozen(token.labelSnapshot.allocation));
+    const stale=policy.issue(token.folder,1,"7:9","7:9:124",snapshot);
+    assert.equal(stale.labelSnapshot,undefined);
+    assert.equal(policy.allocatedSizeLabel(stale),"SIZE NOT MEASURED");
+    assert.equal(policy.contentsLabel(stale),"CONTENTS NOT COUNTED");
+    const partial=policy.issue(token.folder,1,"7:9","7:9:123",{...snapshot,
+        allocation:{state:"partial",bytes:4096},contents:{state:"partial",items:3,folders:1}});
+    assert.equal(policy.allocatedSizeLabel(partial),"AT LEAST 4.00 KiB ON DISK");
+    assert.equal(policy.contentsLabel(partial),"≥3 ITEMS / ≥1 FOLDER");
+    const credenza=read("widgets/CredenzaW.qml"), deck=read("widgets/MediaDeckW.qml");
+    assert.match(credenza,/cassetteLabelSnapshot\(ticket\.row,proof\.desktopIdentity\)/);
+    assert.match(deck,/PhysicalCassette\.issue\(proof\.folder,scale,proof\.identity,proof\.desktopIdentity \?\? "",proof\.labelSnapshot \?\? null\)/);
+});

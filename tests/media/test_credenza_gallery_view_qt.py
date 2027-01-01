@@ -141,7 +141,9 @@ Window {
         assert physical and physical.property("frontOn") and physical.property("physicalCassette") is None
         assert not physical.property("rotating")
         assert get("mediaCassetteTitleInk").property("text")=="Album"
-        assert get("mediaCassetteFrontShell").property("source").toString().endswith("mp3-apollo-cassette-front.svg")
+        assert get("mediaCassetteFrontShell").property("source").toString().endswith("folder-apollo-cassette-front.svg")
+        assert get("mediaCassetteParentInk").property("text")=="fixture"
+        assert get("mediaCassetteSizeInk").property("text") in ("SIZE NOT MEASURED","SIZE UNAVAILABLE")
         assert get("mediaCassetteMoldedDepth").property("source").toString().endswith("mp3-cassette-molded-depth.svg")
         assert get("mediaCassetteMoldedDepth").isVisible()
         assert not get("cassetteGalleryFilenameInk")
@@ -192,6 +194,7 @@ Window {
         w.seedFolderReceipt()
         QTest.qWait(100)
         assert not get("shelfGridFolderTotal_1") and w.currentFolderSize()=="4.00 KiB"
+        assert get("mediaCassetteSizeInk").property("text")=="4.00 KiB ON DISK"
         click("shelfFile_1");assert layout.property("selectedPath")=="/fixture/Album"
         click("shelfViewList")
         assert layout.property("viewMode")==0 and get("shelfRowFolderTotal_1").property("text")=="4.00 KiB"

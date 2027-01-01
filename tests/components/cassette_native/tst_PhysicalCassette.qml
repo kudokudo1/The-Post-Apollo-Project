@@ -55,6 +55,49 @@ Item {
             bay.physicalCassette = null;
             compare(bay.mechanismScale,bay.fitScale);
         }
+        function test_source_labels_are_bound_to_exact_carrier_at_compact_and_wide() {
+            const parent="Very long original parent folder name with several words";
+            const name="Very long exact folder basename no cropped hardware";
+            const receipt=Physical.issue("/generated/"+parent+"/"+name,.81,"7:9","7:9:123",
+                {identity:"7:9:123",allocation:{state:"ready",bytes:4096},
+                 contents:{state:"ready",items:5,folders:2}});
+            verify(Physical.valid(receipt));
+            loose.physicalCassette=receipt;
+            bay.physicalCassette=receipt;
+            tryVerify(()=>!!bay.cassetteItem);
+            wait(100);
+            for(const artwork of [loose,bay.cassetteItem]){
+                compare(artwork.filesystemParent,parent);
+                compare(artwork.faceTitle,name);
+                compare(artwork.filesystemSize,"4.00 KiB ON DISK");
+                compare(artwork.faceArtist,"5 ITEMS / 2 FOLDERS");
+                const left=findChild(artwork,"mediaCassetteParentInk");
+                const right=findChild(artwork,"mediaCassetteTitleInk");
+                const size=findChild(artwork,"mediaCassetteSizeInk");
+                const count=findChild(artwork,"mediaCassetteMetadataInk");
+                verify(left&&right&&size&&count);
+                compare(left.text,parent);compare(right.text,name);
+                compare(size.text,"4.00 KiB ON DISK");compare(count.text,"5 ITEMS / 2 FOLDERS");
+                verify(left.x+left.width<right.x && right.x+right.width<231);
+                verify(left.y+left.height<=53 && right.y+right.height<=53);
+                verify(left.truncated&&right.truncated,"long names must elide within their own print windows");
+                verify(size.y+size.height<=count.y,"size and count use distinct printed rows");
+                verify(String(findChild(artwork,"mediaCassetteFrontShell").source).endsWith("folder-apollo-cassette-front.svg"));
+            }
+            bay.width=195;
+            wait(50);
+            compare(bay.cassetteItem.faceTitle,name);
+            compare(bay.mechanismScale,receipt.scale);
+            const unmeasured=Physical.issue(receipt.folder,.81);
+            loose.physicalCassette=unmeasured;
+            compare(loose.filesystemSize,"SIZE NOT MEASURED");
+            bay.physicalCassette=null;
+            bay.media={identity:"track",title:"Ordinary playback",artist:"Artist"};
+            tryVerify(()=>!bay.cassetteItem.filesystemPrint);
+            compare(bay.cassetteItem.faceTitle,"Ordinary playback");
+            verify(String(findChild(bay.cassetteItem,"mediaCassetteFrontShell").source).endsWith("mp3-apollo-cassette-front.svg"));
+            bay.media=null;
+        }
         function test_px7_return_is_the_same_object_not_the_same_folder() {
             px7.pressAt(Qt.point(20,45),Qt.LeftButton);
             const token = px7.physicalTape;

@@ -722,8 +722,8 @@ Item{
                         Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:folderEntry.rowOutline;opacity:.75;z:3}
                         ModeButton{
                             objectName:"soulFolderVisibility_"+folderEntry.folder.id;x:folderEntry.indent;width:folderEntry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:10
-                            labelText:folderEntry.folder.visible!==false?"◉":"○";selected:folderEntry.folder.visible!==false
-                            onTriggered:root.viewport.doc.setFolderVisible(folderEntry.folder.id,folderEntry.folder.visible===false)
+                            labelText:root.board?.soloVisibility?.target===folderEntry.folder.id?"★":folderEntry.folder.visible!==false?"◉":"○";selected:folderEntry.folder.visible!==false
+                            onTriggered:if(activationModifiers&Qt.AltModifier)root.owner.toggleSolo(folderEntry.folder.id);else root.viewport.doc.setFolderVisible(folderEntry.folder.id,folderEntry.folder.visible===false)
                         }
                         ModeButton{
                             objectName:"soulFolderActive_"+folderEntry.folder.id;x:folderEntry.indent+folderEntry.small;width:folderEntry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:9
@@ -816,15 +816,15 @@ Item{
                 Rectangle{x:entry.indent+entry.small*2;width:1;height:parent.height;color:entry.rowOutline;opacity:.75;z:3}
                 ModeButton{
                     objectName:"soulLayerVisibility_"+entry.modelData.id
-                    x:entry.indent;width:entry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:10;labelText:entry.modelData.visible?"◉":"○"
+                    x:entry.indent;width:entry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:10;labelText:root.board?.soloVisibility?.target===entry.modelData.id?"★":entry.modelData.visible?"◉":"○"
                     selected:entry.modelData.visible
                     idlePrimaryColor:entry.tagged?entry.tagIdleInk:Colors.cyan
                     idleFillColor:entry.tagged?Qt.tint(Colors.black,Qt.alpha(entry.tagColor,.24)):Colors.black
                     labelMaximumWidth:width-2
                     enabled:!root.viewport?.doc.isAnimationCel(root.board,entry.modelData.id)
                     opacity:enabled?1:.5
-                    Accessible.name:enabled?(entry.modelData.visible?"Hide ":"Show ")+entry.modelData.name:"Cel visibility follows selected drawing"
-                    onTriggered:root.viewport?.doc.setLayerVisible(entry.modelData.id,!entry.modelData.visible)
+                    Accessible.description:"Alt+click to solo or restore prior visibility";Accessible.name:enabled?(entry.modelData.visible?"Hide ":"Show ")+entry.modelData.name:"Cel visibility follows selected drawing"
+                    onTriggered:if(activationModifiers&Qt.AltModifier)root.owner.toggleSolo(entry.modelData.id);else root.viewport?.doc.setLayerVisible(entry.modelData.id,!entry.modelData.visible)
                 }
                 ModeButton{
                     id:activeLayerButton
@@ -914,6 +914,7 @@ Item{
                 LayerMenuAction{text:entry.modelData.name+" · "+root.owner.layerType(entry.modelData);enabled:false}
                 LayerMenuAction{objectName:"soulLayerRenameAction_"+entry.modelData.id;text:"Rename layer";enabled:!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:entry.beginLayerRename()}
                 LayerMenuAction{objectName:"soulLayerLockAction_"+entry.modelData.id;text:entry.modelData.locked?"Unlock layer":"Lock layer";enabled:root.owner.canToggleArtworkLock(root.board,entry.modelData,null);opacity:enabled?1:.34;onTriggered:root.viewport?.doc.setLayerLocked(entry.modelData.id,!entry.modelData.locked)}
+                LayerMenuAction{objectName:"soulSoloLayer_"+entry.modelData.id;text:root.board?.soloVisibility?.target===entry.modelData.id?"Restore layer visibility":"Solo layer";enabled:root.owner.soloAvailable(root.board,entry.modelData.id);opacity:enabled?1:.34;onTriggered:root.owner.toggleSolo(entry.modelData.id)}
                 LayerMenuAction{objectName:"soulPositionLock_"+entry.modelData.id;text:entry.modelData.positionLocked?"Unlock position":"Lock position";visible:root.owner.positionLockEligible(root.board,entry.modelData);enabled:root.owner.canSetPositionLock(root.board,entry.modelData);opacity:enabled?1:.34;onTriggered:root.owner.setLayerPositionLocked(entry.modelData.id,!entry.modelData.positionLocked)}
                 LayerMenuAction{objectName:"soulHalftoneLayerSettings";settingsArtwork:true;text:"Halftone settings";visible:entry.modelData.storageType==="halftone";enabled:visible&&!entry.effectiveLocked&&!root.actionBusy;onTriggered:root.openHalftone(entry.modelData.id)}
                 LayerMenuAction{objectName:"soulCoverageLayerTint";text:"Tint layer with current ink";visible:root.owner.coverageLayer(entry.modelData);enabled:visible&&!entry.effectiveLocked&&!root.actionBusy&&(root.draft?.colorDraft?.selectedAlpha??0)>0;onTriggered:root.owner.setCoverageTint(entry.modelData.id,root.draft.colorDraft.selectedHex)}

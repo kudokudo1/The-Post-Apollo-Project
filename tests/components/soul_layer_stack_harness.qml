@@ -15,7 +15,7 @@ Window{
     function point(x,y){const b=doc.selectedBoard,v=walk(work,"soulWorkspaceViewport"),p=v.screenAt(b.x+x,b.y+y);return v.mapToItem(root.contentItem,p.x,p.y);}
     function rect(x,y,w,h){return Array.from({length:h},(_,i)=>({x:x,y:y+i,w:w}));}
     function fill(runs,color,opacity=100){return doc.commitRegion(runs,{kind:"solid",color:color,opacity:opacity});}
-    function state(){const b=doc.selectedBoard;return JSON.stringify({layers:doc.layerList(b),rows:doc.layerRows(b).map(r=>r.id),selected:b.selectedLayerId,selectedFolder:b.selectedFolderId??"",folders:doc.folders(b),pending:doc.pendingStroke!==null,tool:layout.paneOneActiveButton,brushActive:walk(work,"soulWorkspaceViewport").brushActive,notice:doc.notice});}
+    function state(){const b=doc.selectedBoard;return JSON.stringify({solo:b.soloVisibility??null,layers:doc.layerList(b),rows:doc.layerRows(b).map(r=>r.id),selected:b.selectedLayerId,selectedFolder:b.selectedFolderId??"",folders:doc.folders(b),pending:doc.pendingStroke!==null,tool:layout.paneOneActiveButton,brushActive:walk(work,"soulWorkspaceViewport").brushActive,notice:doc.notice});}
     function prep(){layout.setExtent("right-inner",250);layout.setPaneExtent(6,640);
         const meta={dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:null};
         if(!doc.spawnCanvas(480,360,120,120,meta,"Stack order"))return false;

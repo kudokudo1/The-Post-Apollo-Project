@@ -168,6 +168,8 @@ Rectangle {
     // Provisional until the orange-vs-magenta caption glow screen comparison.
     property color labelGlowColor: Colors.white
 
+    // Read only during pointer activation; ordinary keyboard/owner calls remain unmodified.
+    property int activationModifiers: Qt.NoModifier
     signal triggered()
     property bool doubleClickEnabled:false
     signal doubleTriggered()
@@ -413,7 +415,7 @@ Rectangle {
         onPositionChanged: modeButton.pointerMoved()
         onExited: modeButton.pointerExited()
         onWheel: function(wheelEvent) { modeButton.wheel(wheelEvent); }
-        onClicked: modeButton.triggered()
+        onClicked: mouse=>{modeButton.activationModifiers=mouse.modifiers;modeButton.triggered();modeButton.activationModifiers=Qt.NoModifier}
         onDoubleClicked:mouse=>{if(modeButton.doubleClickEnabled){modeButton.doubleTriggered();mouse.accepted=true;}else mouse.accepted=false;}
     }
 }

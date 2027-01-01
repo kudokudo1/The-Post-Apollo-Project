@@ -6,6 +6,7 @@ Item {
     id: photoPrint
     required property string fileName
     property var photo:null
+    property var lookPhoto:null
     property real elevation:0
     // Authoring/witness switch; ordinary physical prints always start coated.
     property bool showClearFilm:true
@@ -46,7 +47,8 @@ Item {
                 id:image
                 objectName:"physicalPhotoImage"
                 anchors.fill:parent;anchors.margins:Math.min(.35,photoPrint.face.depth*.16)
-                source:Photo.valid(photoPrint.photo,photoPrint.fileName)?"data:image/png;base64,"+photoPrint.photo.png:""
+                source:Photo.validLook(photoPrint.lookPhoto,photoPrint.fileName,photoPrint.photo)?"data:image/png;base64,"+photoPrint.lookPhoto.png
+                    : Photo.valid(photoPrint.photo,photoPrint.fileName)?"data:image/png;base64,"+photoPrint.photo.png:""
                 sourceSize:Qt.size(192,192)
                 asynchronous:true;cache:false;smooth:true
                 fillMode:Image.PreserveAspectFit

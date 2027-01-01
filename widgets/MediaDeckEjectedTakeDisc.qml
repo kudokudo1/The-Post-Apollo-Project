@@ -18,6 +18,7 @@ PanelWindow {
     onDiscChanged: {
         looseFaceAngle=DiscWheel.angleOf(disc);
         photoMouthPreview=false;
+        photoLookOpen=false;settlePhotoMotion();
     }
     property bool desktopSaveEnabled: false
     property bool desktopSaveHeld: false
@@ -26,7 +27,7 @@ PanelWindow {
     readonly property bool sourceReturnRequired: !!disc && (!!disc.shelfFile || !!disc.shelfSource || disc.kind==="dvd" || disc.kind==="shelf-file")
     signal sourceReturnRequested(var exact)
     readonly property bool desktopSaveIdle: !!disc && !sourceReturnPending && pilePickable && !inDiscTransfer
-        && !discGrip.pressed && !liftGrip.pressed && !discSlide.running && !discFall.running
+        && !discGrip.pressed && !liftGrip.pressed && !discSlide.running && !discFall.running && !photoLookOpen
     signal desktopSaveRequested(var exact)
     property var output: null
     property var parkedOutput: null
@@ -60,11 +61,11 @@ PanelWindow {
         grabActive: layer.portableGrabActive
         orderPulse: layer.portableOrderPulse
     }
-    readonly property bool portableGrabActive: discGrip.pressed || liftGrip.pressed || inDiscTransfer
+    readonly property bool portableGrabActive: discGrip.pressed || liftGrip.pressed || inDiscTransfer || photoLookOpen
     readonly property bool portableOrderEligible: visible && !!disc && !mountGrip
         && workingMode && raisedForWork
     readonly property string portableLayer: looseLayerState.layer
-    WlrLayershell.layer: portableLayer==="top" ? WlrLayer.Top
+    WlrLayershell.layer: photoLookOpen ? WlrLayer.Overlay : portableLayer==="top" ? WlrLayer.Top
         : portableLayer==="overlay" ? WlrLayer.Overlay : WlrLayer.Bottom
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
@@ -286,12 +287,41 @@ PanelWindow {
     readonly property bool photoCarrier:disc?.kind==="shelf-file"&&!!Photo.kind(disc.name)
     readonly property bool landscapePhoto:photoCarrier&&Photo.landscape(disc?.shelfFile?.photo)
     property bool photoMouthPreview:false
-    property real photoTransportAngle:landscapePhoto&&(upwardMouthY>0||photoMouthPreview)?90:0
+    property bool photoLookOpen:false
+    onParkedOutputChanged:if(!parkedOutput)closePhotoLook()
+    property bool photoWheelChanging:false
+    property real photoLiftRoll:0
+    property real photoLiftPitch:0
+    Behavior on photoLiftRoll {NumberAnimation{duration:125;easing.type:Easing.OutCubic}}
+    Behavior on photoLiftPitch {NumberAnimation{duration:125;easing.type:Easing.OutCubic}}
+    function flexPhoto(dx,dy){
+        if(!photoCarrier||photoMouthPreview||upwardMouthY>0)return settlePhotoMotion();
+        photoLiftRoll=Math.max(-5,Math.min(5,dx*.15));
+        photoLiftPitch=Math.max(-9,Math.min(9,-dy*.30));
+    }
+    function settlePhotoMotion(){photoLiftRoll=0;photoLiftPitch=0;}
+    onPhotoMouthPreviewChanged:if(photoMouthPreview)settlePhotoMotion()
+    function openPhotoLook(){
+        if(!photoCarrier||!disc||inDiscTransfer||sourceReturnPending||desktopSaveHeld||discFall.running||discSlide.running||photoMouthPreview||upwardMouthY>0)return false;
+        settlePhotoMotion();photoLookOpen=true;return true;
+    }
+    function closePhotoLook(){photoLookOpen=false;}
+    function turnPhoto(amount){
+        if(!photoCarrier||!disc||!parkedOutput)return false;
+        const wanted=(DiscWheel.mountedAngle(disc)+amount)%360;
+        const b=Photo.rotatedBounds(photoBounds,token.width,token.height,wanted);
+        const minX=Math.max(0,-b.x),maxX=Math.min(parkedOutput.width-token.width,parkedOutput.width-b.x-b.width);
+        const minY=Math.max(0,-b.y),maxY=Math.min(parkedOutput.height-token.height,parkedOutput.height-b.y-b.height);
+        if(minX>maxX||minY>maxY)return false;
+        photoWheelChanging=true;looseFaceAngle=DiscWheel.turnMounted(disc,amount);photoWheelChanging=false;
+        token.x=Math.max(minX,Math.min(maxX,token.x));token.y=Math.max(minY,Math.min(maxY,token.y));return true;
+    }
+    property real photoTransportAngle:(upwardMouthY>0||photoMouthPreview)?(landscapePhoto?90:0):looseFaceAngle
     Behavior on photoTransportAngle {
         // Enter the actual upward mouth already sideways; only settle after
         // the existing ejection clip has fully cleared. On approach to the
         // existing exact admission preview, turn around the same drag center.
-        enabled:layer.upwardMouthY<=0
+        enabled:layer.upwardMouthY<=0&&!layer.photoWheelChanging
         NumberAnimation {id:photoTransportMotion;duration:140;easing.type:Easing.OutCubic}
     }
     readonly property bool photoSettling:photoCarrier&&photoTransportMotion.running&&!discGrip.pressed
@@ -340,6 +370,7 @@ PanelWindow {
     }
     mask: Region {
         id: inputMask
+        Region {width:layer.photoLookOpen?layer.width:0;height:layer.photoLookOpen?layer.height:0;intersection:Intersection.Combine}
         DiscInputFace {
             face: layer.photoCarrier ? Qt.rect(token.x+layer.photoInputBounds.x,token.y+layer.photoInputBounds.y,layer.photoInputBounds.width,layer.photoInputBounds.height) : Qt.rect(token.x,token.y,token.width,token.height)
             rectangular:layer.photoCarrier
@@ -361,6 +392,13 @@ PanelWindow {
         }
     }
 
+    Loader {
+        id:photoLookLoader
+        anchors.fill:parent;z:50;active:layer.photoLookOpen;visible:active
+        property var exactMedia:layer.disc
+        function closeLook(){layer.closePhotoLook()}
+        sourceComponent:MediaDeckPhotoLook {media:photoLookLoader.exactMedia;onCloseRequested:photoLookLoader.closeLook()}
+    }
     MouseArea {
         id: liftGrip
         readonly property rect area: layer.mountGrip?.rect ?? Qt.rect(0,0,0,0)
@@ -446,7 +484,8 @@ PanelWindow {
                 Item {
                     anchors.fill: parent
                     transformOrigin: Item.Center
-                    rotation: layer.photoCarrier ? layer.photoTransportAngle : layer.looseFaceAngle
+                    rotation: layer.photoCarrier ? layer.photoTransportAngle+layer.photoLiftRoll : layer.looseFaceAngle
+                    transform:Rotation{origin.x:token.width/2;origin.y:token.height/2;axis.x:1;axis.y:0;axis.z:0;angle:layer.photoCarrier?layer.photoLiftPitch:0}
                     Image {
                         id: stockFace
                         objectName: visible ? "mediaDeckDesktopTakeArtwork" : ""
@@ -519,12 +558,20 @@ PanelWindow {
         }
         MouseArea {
             id: discGrip
-            enabled: !layer.desktopSaveHeld && !layer.sourceReturnPending && (layer.pilePickable || pressed) && (layer.disc?.kind!=="shelf-file" || layer.upwardMouthY<=0) && !layer.photoSettling
+            enabled: !layer.photoLookOpen && !layer.desktopSaveHeld && !layer.sourceReturnPending && (layer.pilePickable || pressed) && (layer.disc?.kind!=="shelf-file" || layer.upwardMouthY<=0) && !layer.photoSettling
             property bool draggedDisc: false
             property point pressPoint
             property var rightReceipt: null
             property bool rightMoved: false
-            anchors.fill: parent
+            property bool photoLookGesture:false
+            property point previousDragPoint
+            x:layer.photoCarrier?Math.min(0,layer.photoInputBounds.x):0
+            y:layer.photoCarrier?Math.min(0,layer.photoInputBounds.y):0
+            width:layer.photoCarrier?Math.max(token.width,layer.photoInputBounds.x+layer.photoInputBounds.width)-x:token.width
+            height:layer.photoCarrier?Math.max(token.height,layer.photoInputBounds.y+layer.photoInputBounds.height)-y:token.height
+            containmentMask:QtObject{
+                function contains(p:point):bool{if(p.x<0||p.y<0||p.x>discGrip.width||p.y>discGrip.height)return false;return discGrip.pressed||!layer.photoCarrier||Photo.contains(layer.photoBounds,token.width,token.height,layer.photoTransportAngle,Qt.point(p.x+discGrip.x,p.y+discGrip.y));}
+            }
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             // One projection controls both visible position and drop admission.
             // MouseArea.drag.target adds a threshold-dependent smoothing offset,
@@ -543,14 +590,21 @@ PanelWindow {
             onWheel: wheel => {
                 const receipt=layer.disc;
                 const amount=DiscWheel.delta(wheel.pixelDelta.y,wheel.angleDelta.y);
-                wheel.accepted=layer.desktopSaveIdle && !wheel.buttons && !layer.photoCarrier && DiscWheel.round(receipt)
+                if(layer.photoCarrier){
+                    wheel.accepted=layer.desktopSaveIdle&&!wheel.buttons&&!layer.photoMouthPreview&&layer.upwardMouthY<=0&&amount!==0
+                        &&Photo.contains(layer.photoBounds,token.width,token.height,layer.photoTransportAngle,Qt.point(wheel.x+x,wheel.y+y))&&layer.turnPhoto(amount);
+                    return;
+                }
+                wheel.accepted=layer.desktopSaveIdle && !wheel.buttons && DiscWheel.round(receipt)
                     && !(receipt.kind==="shelf-file" && layer.upwardMouthY>0)
                     && DiscWheel.faceHit(wheel.x,wheel.y,width,height) && amount!==0;
-                if (wheel.accepted)
-                    layer.looseFaceAngle=DiscWheel.turn(receipt,amount);
+                if (wheel.accepted) layer.looseFaceAngle=DiscWheel.turn(receipt,amount);
             }
             onPressed: mouse => {
-                rightReceipt=null;
+                rightReceipt=null;photoLookGesture=false;
+                if(layer.photoCarrier&&mouse.button===Qt.LeftButton&&(mouse.modifiers&Qt.ShiftModifier)){
+                    photoLookGesture=true;draggedDisc=false;pressPoint=mapToItem(layer.contentItem,mouse.x,mouse.y);return;
+                }
                 if (mouse.button===Qt.RightButton) {
                     rightMoved=false;
                     pressPoint=mapToItem(layer.contentItem,mouse.x,mouse.y);
@@ -562,11 +616,12 @@ PanelWindow {
                 layer.directRecorderEject=false;layer.downwardMouthY=0;layer.upwardMouthY=0;
                 if (mouse.button === Qt.LeftButton) {
                     pressPoint=mapToItem(layer.contentItem,mouse.x,mouse.y);
-                    layer.discGrabOffset=Qt.point(mouse.x,mouse.y);
+                    layer.discGrabOffset=Qt.point(mouse.x+x,mouse.y+y);previousDragPoint=pressPoint;
                     draggedDisc=false;
                 }
             }
             onPositionChanged: mouse => {
+                if(photoLookGesture)return;
                 if (pressedButtons & Qt.RightButton) {
                     const point=mapToItem(layer.contentItem,mouse.x,mouse.y);
                     rightMoved=rightMoved || Math.hypot(point.x-pressPoint.x,point.y-pressPoint.y)>6;
@@ -578,12 +633,16 @@ PanelWindow {
                 draggedDisc=draggedDisc || Math.hypot(point.x-pressPoint.x,point.y-pressPoint.y)>=limit;
                 if (draggedDisc) {
                     moveDisc(point);
+                    if(layer.photoCarrier)layer.flexPhoto(point.x-previousDragPoint.x,point.y-previousDragPoint.y);
+                    previousDragPoint=point;
                     layer.ejectPile="";
                     layer.discMoved(layer.disc,point);
                 }
             }
             onReleased: mouse => {
                 if (mouse.button !== Qt.LeftButton) return;
+                if(photoLookGesture){photoLookGesture=false;const p=mapToItem(layer.contentItem,mouse.x,mouse.y);if(Math.hypot(p.x-pressPoint.x,p.y-pressPoint.y)<8)layer.openPhotoLook();return;}
+                if(layer.photoCarrier)layer.settlePhotoMotion();
                 if (draggedDisc) {
                     const point=mapToItem(layer.contentItem,mouse.x,mouse.y);
                     moveDisc(point);
@@ -592,7 +651,7 @@ PanelWindow {
                 draggedDisc=false;
             }
             onCanceled: {
-                rightReceipt=null;
+                rightReceipt=null;photoLookGesture=false;if(layer.photoCarrier)layer.settlePhotoMotion();
                 if (draggedDisc) layer.discReleased(layer.disc,Qt.point(-10000,-10000));
                 draggedDisc=false;
             }

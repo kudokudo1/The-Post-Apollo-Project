@@ -85,7 +85,7 @@ def photo_palette(rgba):
     return "cool" if luminance<120 and cool>=12 else "cream"
 
 
-def photo_preview(proof):
+def photo_preview(proof, max_edge=192, max_encoded=262144):
     """Bounded passive photo print from precisely the issued inode; no copy."""
     ext = str(proof["extension"]).lower()
     expected = {"png": "PNG", "jpg": "JPEG", "jpeg": "JPEG"}.get(ext)
@@ -112,15 +112,24 @@ def photo_preview(proof):
                     # Record the verified original dimensions before JPEG draft
                     # or thumbnail downsampling; EXIF orientation is physical.
                     sw,sh=(h,w) if image.getexif().get(274,1) in (5,6,7,8) else (w,h)
-                    image.draft("RGB", (192,192))
+                    image.draft("RGB", (max_edge,max_edge))
                     image=ImageOps.exif_transpose(image)
-                    image.thumbnail((192,192), Image.Resampling.LANCZOS)
-                    with image.convert("RGBA") as rgba, io.BytesIO() as buf:
-                        palette=photo_palette(rgba)
-                        rgba.save(buf, format="PNG")
-                        encoded=base64.b64encode(buf.getvalue()).decode("ascii")
-                    if len(encoded)>262144:
-                        return None
+                    image.thumbnail((max_edge,max_edge), Image.Resampling.LANCZOS)
+                    # The ordinary 192px receipt remains unchanged. A deliberate
+                    # look may use a larger transient image, still bounded.
+                    # Keep palette classification cheap and exactly thumbnail-based.
+                    palette_image=image.copy()
+                    palette_image.thumbnail((192,192),Image.Resampling.LANCZOS)
+                    with palette_image.convert("RGBA") as rgba:palette=photo_palette(rgba)
+                    palette_image.close()
+                    while True:
+                        with image.convert("RGBA") as rgba, io.BytesIO() as buf:
+                            rgba.save(buf, format="PNG")
+                            encoded=base64.b64encode(buf.getvalue()).decode("ascii")
+                        if len(encoded)<=max_encoded:break
+                        if max_edge<=192 or max(image.size)<=192:return None
+                        limit=max(192,int(max(image.size)*.75))
+                        image.thumbnail((limit,limit),Image.Resampling.LANCZOS)
                     photo={"format": expected.lower(), "width":image.width, "height":image.height,
                            "png":encoded,"palette":palette,"sourceWidth":sw,"sourceHeight":sh}
             except (OSError, ValueError, Image.DecompressionBombError):
@@ -143,6 +152,10 @@ def main(argv):
             # Even on unsupported/failed decoding, do not issue a stale
             # descriptor if the selected local file changed in the meantime.
             inspect_file(path,folder,exact)
+        elif len(argv) == 4 and argv[0] == "photo-look":
+            result=inspect_file(*argv[1:])
+            result["photo"]=photo_preview(result,1200,1572864)
+            inspect_file(*argv[1:])
         elif len(argv) == 4 and argv[0] == "disc-recheck":
             result = inspect_file(*argv[1:])
         else:

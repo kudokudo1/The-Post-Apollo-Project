@@ -10,11 +10,22 @@ def run():
     with tempfile.TemporaryDirectory() as d:
         cert=Path(d)/"ca.pem";key=Path(d)/"key.pem"
         subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-days","1","-nodes","-subj","/CN=fixture.invalid","-keyout",str(key),"-out",str(cert)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        # Review remembers directory identity, not contents. A substituted
+        # directory is rejected before creating a profile.
+        revocations=Path(d)/"revocations";revocations.mkdir()
+        crl_values={"remote":"vpn.example.invalid","connection-type":"password","username":"fixture","ca":str(cert),
+                    "crl-mode":"directory","crl-verify-dir":str(revocations)}
+        reviewed,stale_dir=native.run(request("vpn-openvpn","review",crl_values,name="Fixture stale revocation"))
+        assert reviewed["code"]=="REVIEWED"
+        revocations.rename(Path(d)/"old-revocations");revocations.mkdir()
+        try:stale_dir()
+        except fixture.editor.Refused as e:assert str(e)=="CRL_DIRECTORY_CHANGED"
+        else:raise AssertionError("substituted directory committed")
         for mode in fixture.MODE_LIST:
             family,_=fixture.editor.inventory.MODES[mode]
             values={
                 "openconnect":{"gateway":"vpn.example.invalid","disable_udp":"yes","useragent":"FixtureNative","reported_os":"linux"},
-                "openvpn":{"remote":"vpn.example.invalid","connection-type":"password","username":"fixture","ca":str(cert),"port":"1195","proto-tcp":"yes","auth":"SHA256","password-flags":"0","password":"fictional-native-secret"},
+                "openvpn":{**crl_values,"port":"1195","proto-tcp":"yes","auth":"SHA256","password-flags":"0","password":"fictional-native-secret"},
                 "ssh":{"remote":"vpn.example.invalid","remote-ip":"10.0.0.1","local-ip":"10.0.0.2","netmask":"255.255.255.0","port":"2222","remote-dev":"2","no-tunnel-interface":"dummy0"},
                 "vpnc":{"IPSec gateway":"vpn.example.invalid","IPSec ID":"fixture","Xauth username":"fixture","Vendor":"netscreen","NAT Traversal Mode":"force-natt","interface-name":"tun-fixture","DPD idle timeout (our side)":"0","vpnc-encryption":"secure"}
             }[family]
@@ -24,6 +35,7 @@ def run():
             # No creation on Review. The exact candidate and materials are
             # held until an explicit commit by the caller.
             assert reviewed["code"]=="REVIEWED"
+            if family=="openvpn":(revocations/"123").write_bytes(b"") # live updates permitted
             assert commit()["code"]=="SAVED_INACTIVE",mode
         # Exact existing OpenVPN profile replacement: old CA and stored
         # synthetic password remain. New explicit certificate is held at
@@ -31,7 +43,9 @@ def run():
         manager=fixture.p.Native()
         path=fixture.PATHS[fixture.MODE_LIST.index("vpn-openvpn")]
         settings,version=manager.read(path,[])
-        old=Path(fixture.p.value(settings["vpn"],"data")["ca"])
+        original_data=fixture.p.value(settings["vpn"],"data")
+        assert original_data["crl-verify-dir"]==str(revocations)
+        old=Path(original_data["ca"])
         old_bytes=old.read_bytes()
         next_cert=Path(d)/"replacement.pem";next_key=Path(d)/"replacement-key.pem"
         subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-days","1","-nodes","-subj","/CN=replacement.invalid","-keyout",str(next_key),"-out",str(next_cert)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)

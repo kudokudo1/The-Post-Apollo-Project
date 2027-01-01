@@ -58,7 +58,7 @@ claim of hosted native PASS.
 | OpenConnect token | installed token mode IDs, new token secret masked/reveal, conditional editable modes | Existing token and rotation require scoped credential replacement transaction, no GetSecrets; enrollment is not simulated. |
 | OpenVPN authentication | all four actual auth modes, username, password/storage, CA/user certificate/key/passphrase, static key/direction/local/remote IP | PKCS#11 chooser remains blocked; exact existing selected local material can use the version-bound replacement described below. |
 | OpenVPN General | port, renegotiation, compression direction and algorithm incl legacy, TCP, device name/type, MTU/fragment/MSS, remote random/FQDN/hostname, TUN IPv6, ping/exit/restart, changed peer address, maximum routes | Actual provider version may refuse variant; review checks exact survival. Ping exit/restart mutually exclusive. |
-| OpenVPN Security | actual local cipher list, exact provider HMAC list, data ciphers and fallback, key size, NCP toggle, CRL file | CRL directory requires independent safe directory custody admission; currently displayed unavailable, no arbitrary directory read. |
+| OpenVPN Security | actual local cipher list, exact provider HMAC list, data ciphers and fallback, key size, NCP toggle, CRL file | Native live CRL directory now uses explicit local directory identity; imported config references remain held until explicit dependency selection. |
 | OpenVPN TLS | name-verification mode with name/subject, server/client role, NS cert type, TLS auth/crypt/v2 mode with conditional key/direction, extra certs, cipher, min/max version, min-or-highest | Existing selected TLS material uses the version-bound replacement; dynamic provider-specific advanced controls not yet all qualified. |
 | OpenVPN proxy / further | HTTP/SOCKS type and conditional host/port/retry/user/password/storage, MTU discovery, connect timeout, push peer info | Existing credential replacement requires canonical custody transaction; no new writer. |
 | VPNC authentication | gateway/group/user, new user/group password and flags, hybrid mode and CA | Existing stored secret flags/secret replacements locked, provider live auth dialog preserved. |
@@ -86,5 +86,24 @@ new generation; any possibly dispatched unknown result retains it, avoiding
 dangling references. Existing credential flags and passwords are unchanged.
 Changing a private key can require a separate explicit password update later;
 no connection is attempted. The external provider fallback still retains its
-previous nonsecret-only replacement policy. PKCS#11 and CRL directory remain
-separate custody boundaries.
+previous nonsecret-only replacement policy. PKCS#11 remains a custody boundary; CRL directory is an external live revocation reference, not copied material.
+
+## Live OpenVPN CRL directory
+
+Native OpenVPN revocation mode is mutually exclusive: not configured, regular
+CRL file (existing private material copy), or explicitly chosen live local CRL
+directory. The actual OpenVPN  documentation and verification path
+(doc/man-sections/tls-options.rst blob d2eef26e, src/openvpn/ssl_verify.c blob
+67f384c9) describe directory entries named by revoked decimal certificate
+serials, checked on every connect; file contents are not read by verification.
+A snapshot copy would silently freeze revocation updates.
+
+Choose the directory with the existing local GTK folder picker mechanism or
+explicitly enter its path. It is resolved without symlink traversal, verified
+by directory identity at Review and revalidated before Save. No enumeration
+or content reads by this owner; externally maintained changes inside the same
+directory are retained by design. A replaced directory is refused before
+Add/Update2; user reviews again. This is an external live directory reference,
+not a private managed file or guarantee of future availability. Saved/imported
+configurations that refer to directory material still require their own
+explicit import dependency selection and are not automatically admitted.

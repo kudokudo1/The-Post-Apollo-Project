@@ -41,6 +41,7 @@ Item{
  function reply(code,terminal){Quickshell.process.reply(code,terminal)}
  function last(){return Quickshell.process.last}
  function fileReply(path){Quickshell.picker.fileReply(path)}
+ function pickerCommand(){return String(Quickshell.picker.command)}
 }""")
     view=QQuickView();view.engine().addImportPath(str(t));view.setSource(QUrl.fromLocalFile(str(t/"Witness.qml")))
     assert view.status()==QQuickView.Ready,[e.toString() for e in view.errors()]
@@ -99,6 +100,13 @@ Item{
     click("vpnNativeChooseFile_4");assert pane.property("choosingFile")
     root.fileReply("/fixture/selected.key");QTest.qWait(80)
     assert pane.property("values").toVariant()["key-file"]=="/fixture/selected.key"
+    click("vpnNativeCancel");assert not pane.property("activeForm")
+    assert root.begin()
+    root.reply({"code":"READY","fields":[{"key":"crl-verify-dir","label":"Live directory","kind":"directory","group":"SECURITY","default":"","options":[]}],"name":"Fixture"},True);QTest.qWait(100)
+    click("vpnNativeChooseFile_0")
+    assert "vpn_crl_directory.py" in root.pickerCommand() and "--choose" in root.pickerCommand()
+    root.fileReply("/fixture/revocations");QTest.qWait(80)
+    assert pane.property("values").toVariant()["crl-verify-dir"]=="/fixture/revocations"
     click("vpnNativeCancel");assert not pane.property("activeForm")
     assert root.begin();QTest.qWait(80)
     click("vpnNativeCancelCheck");QTest.qWait(300)

@@ -62,8 +62,9 @@ OPENVPN=(
     numbers("keysize","Cipher key size",1,65535,"SECURITY"),flag("ncp-disable","Disable negotiable ciphers","SECURITY"),
     field("data-ciphers","Data ciphers","text","SECURITY"),
     choice("data-ciphers-fallback","Fallback data cipher",(),"SECURITY",runtimeChoices="CIPHER"),
-    material("crl-verify-file","CRL file","SECURITY",editableExisting=True),
-    field("crl-verify-dir","CRL directory (existing material owner does not admit directory import)","notice","SECURITY",default="UNAVAILABLE"),
+    choice("crl-mode","Certificate revocation list",("none","file","directory"),"SECURITY","none",compound="crl",optionLabels={"none":"NOT CONFIGURED","file":"CRL FILE","directory":"LIVE CRL DIRECTORY"}),
+    material("crl-verify-file","CRL file","SECURITY",editableExisting=True,when={"crl-mode":["file"]}),
+    field("crl-verify-dir","Live externally maintained revocation directory","directory","SECURITY",editableExisting=True,when={"crl-mode":["directory"]}),
     choice("tls-name-mode","Certificate name verification",("none","subject","name","name-prefix","legacy"),"SECURITY","none",compound="tls-name-mode",optionLabels={"none":"DO NOT VERIFY NAME","subject":"EXACT SUBJECT","name":"EXACT NAME","name-prefix":"NAME PREFIX","legacy":"PARTIAL SUBJECT (LEGACY)"}),
     field("tls-name-value","Certificate name or subject","text","SECURITY",compound="tls-name-value",when={"tls-name-mode":["subject","name","name-prefix","legacy"]}),
     choice("remote-cert-tls","Remote certificate role",("server","client"),"SECURITY"),
@@ -145,6 +146,9 @@ def validate(schema,values,editing=False):
         if f["kind"]=="choice" and value not in f["options"]:raise ValueError("UNKNOWN_OPTION")
         if f["kind"]=="flag" and value not in ("yes","no"):raise ValueError("INVALID_FLAG")
         if f["kind"]=="number" and (not value.isascii() or not value.isdecimal() or not f["minimum"]<=int(value)<=f["maximum"]):raise ValueError("INVALID_NUMBER")
+    if values.get("crl-mode") in ("file","directory"):
+        key="crl-verify-file" if values["crl-mode"]=="file" else "crl-verify-dir"
+        if not values.get(key,defaults.get(key,"")):raise ValueError("REQUIRED_FIELD")
     if values.get("tls-name-mode") in ("subject","name","name-prefix","legacy") and not values.get("tls-name-value",defaults.get("tls-name-value","")):raise ValueError("REQUIRED_FIELD")
     if values.get("proxy-type") in ("http","socks") and not values.get("proxy-server",defaults.get("proxy-server","")):raise ValueError("REQUIRED_FIELD")
     if values.get("ping-exit") and values.get("ping-restart"):raise ValueError("MUTUALLY_EXCLUSIVE")

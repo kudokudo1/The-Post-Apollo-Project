@@ -1,12 +1,16 @@
 import QtQuick
+import "PrismArtwork.js" as Artwork
 
 // Local optical spill, not a perimeter stroke. The fixed socket and moving
 // cap are the actual authored geometry. A bounded, antialiased distance field
-// models light beneath the cap, attenuating before the socket wall. No sampled
-// item, external halo, per-frame timer, or input surface.
+// models light beneath the cap. An optional subordinate reflected spill
+// follows only exposed gaps onto the nearby housing. No sampled item,
+// hard perimeter stroke, per-frame timer, or input surface.
 Canvas {
     id: spill
     required property rect capRect
+    property rect socketRect: Qt.rect(0,0,width,height)
+    property bool housingSpill: false
     property real socketRadius: 0
     property real capRadius: 0
     property string spectrum: "close"
@@ -15,12 +19,22 @@ Canvas {
     readonly property bool flameMode: spectrum === "soul"
     readonly property bool cubeMode: spectrum === "cube"
     readonly property bool solidMode: spectrum === "close"
+    readonly property bool prismMode: spectrum === "prism"
+    readonly property bool prismOpenMode: spectrum === "prism-open"
+    // Exact established native Prism border recipe, not a new hue ramp.
+    readonly property var prismGeometry: Artwork.prismGeometry()
+    readonly property var prismBorderColors: [Colors.orange,Colors.yellow,Colors.green,
+        Colors.cyan,Colors.blue,Colors.purple,Colors.magenta]
+    readonly property var prismBorderInks: prismGeometry.spectrumIndices.map(i=>prismBorderColors[i])
     renderTarget: Canvas.Image
     renderStrategy: Canvas.Immediate
     contextType: "2d"
     enabled: false
     Accessible.ignored: true
     onCapRectChanged: requestPaint()
+    onSocketRectChanged: requestPaint()
+    onHousingSpillChanged: requestPaint()
+    onPrismBorderInksChanged: requestPaint()
     onSocketRadiusChanged: requestPaint()
     onCapRadiusChanged: requestPaint()
     onSpectrumChanged: requestPaint()
@@ -50,7 +64,9 @@ Canvas {
     }
     function ink(x,y) {
         if(solidMode)return [solidColor.r,solidColor.g,solidColor.b]
+        if(prismOpenMode)return [Colors.magenta.r,Colors.magenta.g,Colors.magenta.b]
         const u=clamp((x-capRect.x)/capRect.width,0,1), v=clamp((y-capRect.y)/capRect.height,0,1)
+        if(prismMode)return ramp((u+1-v)/2,prismGeometry.spectrumStops,prismBorderInks)
         if(cubeMode)return ramp((u+1-v)/2,[0,.32,.65,1],
                                 [Colors.yellow,Colors.cyan,Colors.magenta,Colors.cyan])
         // Same Soul edge pigments/orientation as PrismBorderGlow; no thin
@@ -72,7 +88,8 @@ Canvas {
         const w=Math.ceil(width),h=Math.ceil(height)
         if(w<1||h<1||w>128||h>128||strength<=0
                 || capRect.width<=0||capRect.height<=0)return
-        const socket=Qt.rect(0,0,width,height)
+        const socket=socketRect
+        if(socket.width<=0||socket.height<=0)return
         for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
             let a=0
             // Four independent subpixel samples retain the circular rim's
@@ -81,16 +98,29 @@ Canvas {
                 const px=x+sx,py=y+sy
                 const wall=-distance(px,py,socket,socketRadius)
                 const gap=distance(px,py,capRect,capRadius)
-                if(wall<=0||gap<=0||gap>=7)continue
-                // Broad Gaussian falloff from the hidden light source: no
-                // hard centreline or contour. Ease away from the wall.
-                a+=Math.min(.95,.83*strength*Math.exp(-gap*gap/15))
-                    *ease(wall/1.3)/4
+                if(gap<=0)continue // opaque cap, including its moving edge
+                // Primary soft light in the admitted socket remains far
+                // brighter than the few-pixel diffuse reflection.
+                const primary=wall>0&&gap<7
+                    ? Math.min(.95,.83*strength*Math.exp(-gap*gap/15))*ease(wall/1.3)
+                    : 0
+                let reflection=0
+                if(housingSpill&&Math.abs(wall)<4.4) {
+                    // At the fixed wall, the cap-distance minus the outward
+                    // socket-distance is the nearest exposed aperture.
+                    // A flush/occluded side emits no surrounding light.
+                    const aperture=Math.max(0,gap+wall)
+                    const d=Math.abs(wall)
+                    reflection=.13*Math.min(1.5,strength)*ease(aperture/2)
+                        *Math.exp(-.5*Math.pow(d/1.8,2))
+                        *(1-ease((d-3)/1.4))
+                }
+                a+=(primary+reflection*(1-primary))/4
             }
             if(a<=0)continue
             const color=ink(x+.5,y+.5)
             // Native fill avoids Qt's backend-dependent ImageData upload
-            // behavior. Only the narrow admitted socket gap is painted.
+            // behavior. Only the admitted aperture and near wall are painted.
             c.fillStyle=Qt.rgba(color[0],color[1],color[2],a)
             c.fillRect(x,y,1,1)
         }

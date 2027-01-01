@@ -47,19 +47,21 @@ with tempfile.TemporaryDirectory(prefix="molded-header-") as d:
         c=a.pixelColor(x,y);d=b.pixelColor(x,y)
         return max(abs(c.red()-d.red()),abs(c.green()-d.green()),abs(c.blue()-d.blue()))
     chrome=find("seamChrome")
-    names=[("managedHeaderSoul","soulPrismRim","soul"),("managedHeaderCube","tesseractPrismRim","cube"),("managedHeaderClose","closePrismRim","close")]
+    names=[("managedHeaderSoul","soulPrismRim","soul"),("managedHeaderCube","tesseractPrismRim","cube"),("managedHeaderClose","closePrismRim","close"),("managedHeaderPrism",None,"prism")]
     controls=[]
     for name,old,palette in names:
         b=find(name);controls.append(b)
         assert b.property("moldedSeamIllumination")
         assert b.property("moldedSeamPalette")==palette
-        assert not find(old,b).isVisible()
+        if old: assert not find(old,b).isVisible()
         emitter=find("moldedSeamSpectralEmitter",b)
         assert emitter.isVisible()
         assert find("moldedActionSeamLight",b).clip()
         assert emitter.property("flameMode")== (palette=="soul")
         assert emitter.property("cubeMode")== (palette=="cube")
         assert emitter.property("solidMode")== (palette=="close")
+        assert emitter.property("prismMode")== (palette=="prism")
+        assert emitter.property("housingSpill")
         # Live hover ramps the exact existing light intensity; no new pointer
         # surface. Real press still moves the cap four physical pixels.
         idle();assert abs(b.property("moldedSeamStrength")-1)<.01
@@ -74,7 +76,7 @@ with tempfile.TemporaryDirectory(prefix="molded-header-") as d:
         assert b.property("pressed") and cap.y()==6
         assert cap.property("color").name()=="#301c3a"
         if palette=="close":assert b.property("foregroundColor")==b.property("hoverForegroundColor")
-        assert emitter.property("capRect").y()==cap.y()-1
+        assert emitter.property("capRect").y()==cap.y()+4
         QTest.mouseRelease(win,Qt.LeftButton,Qt.NoModifier,center(b));QTest.qWait(100)
         if palette=="soul":
             assert b.property("pinned")
@@ -83,8 +85,13 @@ with tempfile.TemporaryDirectory(prefix="molded-header-") as d:
             assert win.property("sizeRequests")==1 and win.property("requestedSize")=="expanded"
         if palette=="close":
             assert win.property("closeRequests")==1
+        if palette=="prism":
+            assert chrome.property("prismOpen") and b.property("selected")
+            assert emitter.property("prismOpenMode")
+            QTest.mouseClick(win,Qt.LeftButton,Qt.NoModifier,center(b));QTest.qWait(140)
+            assert not chrome.property("prismOpen") and emitter.property("prismMode")
         idle()
-        assert cap.y()==2 and emitter.property("capRect").y()==1
+        assert cap.y()==2 and emitter.property("capRect").y()==6
 
     # Native comparative pixel witness: only toggle each emitter's intensity
     # while everything else (including native glyph, cap and all other
@@ -96,18 +103,19 @@ with tempfile.TemporaryDirectory(prefix="molded-header-") as d:
         b.setProperty("moldedSeamStrength",0.0);off=grab()
         p=b.mapToScene(QPointF(0,0));cap=find("moldedActionKeyFace",b)
         x0,y0=round(p.x()),round(p.y());w,h=round(b.width()),round(b.height())
-        # All pixels within the cap face and all pixels outside the socket
-        # must be literally unchanged: only the exposed crevice illuminates.
+        # Cap interior is unchanged. A subordinate, finite and smooth
+        # reflection is allowed only on adjacent housing.
         changed=[];outside=[];covered=[]
         for y in range(y0-6,y0+h+6):
             for x in range(x0-6,x0+w+6):
                 if delta(on,off,x,y)<=2:continue
                 localx,localy=x-x0,y-y0
-                if not(0<=localx<w and 0<=localy<h):outside.append((localx,localy))
+                if not(0<=localx<w and 0<=localy<h):outside.append((localx,localy,delta(on,off,x,y)))
                 elif cap.x()+1<=localx<cap.x()+cap.width()-1 and cap.y()+1<=localy<cap.y()+cap.height()-1:
                     covered.append((localx,localy))
                 else:changed.append((x,y))
-        assert not outside,(palette,state,"light leaked onto housing",outside[:20])
+        assert outside,(palette,state,"no reflected housing light")
+        assert all(-4<=x<w+4 and -4<=y<h+4 and d<=40 for x,y,d in outside),(palette,state,"excess housing light",outside[:20])
         assert not covered,(palette,state,"light appeared over cap",covered[:20])
         assert len(changed)>25,(palette,state,"no illuminated seam",len(changed))
         if state=="idle":
@@ -119,17 +127,26 @@ with tempfile.TemporaryDirectory(prefix="molded-header-") as d:
             assert len(profile)>=3 and profile[0]>profile[-1]+8,(palette,profile)
             assert all(a>=b-2 for a,b in zip(profile,profile[1:])),(palette,profile)
             assert len(set(profile))>=3,(palette,profile)
-            print("SOFT_SEAM_PROFILE",palette,profile)
+            reflection=[delta(on,off,cx,y) for y in range(y0+h,y0+h+5)]
+            assert 3<=reflection[0]<=30 and reflection[-1]<=2,(palette,reflection)
+            assert all(a>=b-2 for a,b in zip(reflection,reflection[1:])),(palette,reflection)
+            assert profile[0]>max(reflection)*4,(palette,profile,reflection)
+            print("SOFT_SEAM_PROFILE",palette,profile,"HOUSING",reflection)
         colors=[on.pixelColor(x,y) for x,y in changed]
         if palette=="close":assert any(c.red()>c.green()*2 for c in colors)
+        elif palette=="prism-open":
+            assert any(c.red()>c.green()*1.5 and c.blue()>c.green()*1.5 for c in colors)
         else:
             assert any(c.red()>c.blue()*1.2 and c.green()>c.blue()*1.2 for c in colors)
             assert any(c.blue()>c.green()*1.12 for c in colors)
+            if palette=="prism":
+                assert any(c.green()>c.red()*1.15 and c.blue()>c.red()*1.15 for c in colors)
+                assert any(c.red()>c.green()*1.2 and c.blue()>c.green()*1.2 for c in colors)
         b.setProperty("moldedSeamStrength",strength)
         if os.environ.get("PA_MOLDED_SEAM_GRABS"):
             on.save(str(Path(os.environ["PA_MOLDED_SEAM_GRABS"])/f"seam-{palette}-{state}.png"))
         energy=sum(delta(on,off,x,y) for x,y in changed)
-        print("SEAM_PIXELS",palette,state,len(changed),"outside",len(outside),"cap",len(covered),"energy",energy)
+        print("SEAM_PIXELS",palette,state,len(changed),"reflected",len(outside),"max",max(d for _,_,d in outside),"cap",len(covered),"energy",energy)
         return energy
     for b,(_,old,palette) in zip(controls,names):
         idle();rest_energy=compare_seam(b,palette,"idle",1.0)
@@ -148,23 +165,33 @@ with tempfile.TemporaryDirectory(prefix="molded-header-") as d:
         b.dismissInformation() if palette=="soul" else None
         b.setProperty("moldedSeamStrength",1.0)
 
-    # Native round sockets: real pointer travel and no spill outside the
-    # physical circular well or over the actual circular cap interior.
-    for name in ("hifiRoundSoul","hifiRoundCube"):
+    # The actual pointer-selected Prism retains its established magenta open
+    # identity in the crevice while its original glyph remains owner-bound.
+    prism=find("managedHeaderPrism");QTest.mouseClick(win,Qt.LeftButton,Qt.NoModifier,center(prism));QTest.qWait(140)
+    assert chrome.property("prismOpen") and find("moldedSeamSpectralEmitter",prism).property("prismOpenMode")
+    compare_seam(prism,"prism-open","selected",1.5)
+    QTest.mouseClick(win,Qt.LeftButton,Qt.NoModifier,center(prism));QTest.qWait(120)
+    assert not chrome.property("prismOpen")
+
+    # Round: same reflection follows the circle, not a square halo.
+    for name in ("hifiRoundSoul","hifiRoundCube","hifiRoundPrism"):
         b=find(name);assert b.property("moldedSeamIllumination")
         cap=find("moldedActionKeyFace",b);emitter=find("moldedSeamSpectralEmitter",b)
         assert emitter.property("socketRadius")>10 and emitter.property("capRadius")>10
         idle();b.setProperty("moldedSeamStrength",1.0);on=grab()
         b.setProperty("moldedSeamStrength",0.0);off=grab()
         p=b.mapToScene(QPointF(0,0));x0,y0=round(p.x()),round(p.y());w,h=round(b.width()),round(b.height())
-        count=0
+        count=0;reflected=0
         for y in range(-4,h+4):
             for x in range(-4,w+4):
                 if delta(on,off,x0+x,y0+y)<=2:continue
                 count+=1
-                assert math.hypot(x+.5-w/2,y+.5-h/2)<w/2+0.05,(name,"leak",x,y)
+                radius=math.hypot(x+.5-w/2,y+.5-h/2)
+                if radius>w/2:
+                    reflected+=1
+                    assert radius<w/2+4 and delta(on,off,x0+x,y0+y)<=30,(name,"excess reflection",x,y)
                 assert math.hypot(x+.5-cap.x()-cap.width()/2,y+.5-cap.y()-cap.height()/2)>=cap.width()/2-1,(name,"cap leak",x,y)
-        assert count>20,(name,count)
+        assert count>20 and reflected>5,(name,count,reflected)
         b.setProperty("moldedSeamStrength",1.5)
         QTest.mouseMove(win,center(b));QTest.qWait(60)
         QTest.mousePress(win,Qt.LeftButton,Qt.NoModifier,center(b));QTest.qWait(40)
@@ -173,9 +200,13 @@ with tempfile.TemporaryDirectory(prefix="molded-header-") as d:
         QTest.mouseRelease(win,Qt.LeftButton,Qt.NoModifier,center(b));QTest.qWait(60)
         if name=="hifiRoundSoul":
             assert b.property("pinned");b.dismissInformation()
-        else:assert win.property("trayResizeRequests")==1
+        elif name=="hifiRoundCube": assert win.property("trayResizeRequests")==1
+        else:
+            assert win.property("trayPrismOpen") and emitter.property("prismOpenMode")
+            QTest.mouseClick(win,Qt.LeftButton,Qt.NoModifier,center(b));QTest.qWait(90)
+            assert not win.property("trayPrismOpen")
         idle();b.setProperty("moldedSeamStrength",1.0)
-        print("ROUND_SEAM_PIXELS",name,count,"no housing/cap leakage")
+        print("ROUND_SEAM_PIXELS",name,count,"reflected",reflected,"cap untouched")
     # Actual tiny cast geometry: no fictional light if the slot is fully
     # occluded; four-pixel travel exposes a smooth field only in the hole.
     cast=find("hifiCastEmitter");slot=find("hifiCastSlot")
@@ -197,7 +228,9 @@ with tempfile.TemporaryDirectory(prefix="molded-header-") as d:
     # exact overlay and palette, with visible paint beyond the allocation.
     win.setProperty("seamEnabled",False);QTest.qWait(200)
     for b,(_,old,palette) in zip(controls,names):
-        assert not b.property("moldedSeamIllumination") and find(old,b).isVisible()
+        assert not b.property("moldedSeamIllumination")
+        if not old: continue # legacy hardware Prism has its exact old artwork
+        assert find(old,b).isVisible()
         b.setProperty("moldedSeamStrength",1.0);old_on=grab()
         b.setProperty("moldedSeamStrength",0.0);off=grab()
         p=b.mapToScene(QPointF(0,0));x0,y0=round(p.x()),round(p.y())
@@ -207,4 +240,4 @@ with tempfile.TemporaryDirectory(prefix="molded-header-") as d:
         b.setProperty("moldedSeamStrength",1.0)
     if os.environ.get("PA_MOLDED_SEAM_GRABS"):
         grab().save(str(Path(os.environ["PA_MOLDED_SEAM_GRABS"])/"legacy-header.png"))
-    print("MOLDED_HEADER_SEAM_NATIVE_PASS actual shared header; no outside or face illumination, preserved palette/hover/travel/pointer and legacy")
+    print("MOLDED_HEADER_SEAM_NATIVE_PASS actual header; subtle bounded housing reflection, unchanged cap, exact Prism spectrum, pointer and legacy")

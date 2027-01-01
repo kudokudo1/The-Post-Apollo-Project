@@ -78,6 +78,17 @@ assert ' : "ദ്ദി(-_•)デ╾━"' in overlay
 # Preserve special cases: Kill-themed CLOSE TAB and CPU++ SWAP.
 assert 'text: "\\"CLOSE\\" TAB"' in app
 assert 'tabCloseActionBelowFreeze' in app
-assert 'symbol: "⇄"' in cpu
+# CPU++ now consumes the same resource recipe as system notifications. Test
+# the actual SWAP glyph, recipe's category binding, and the display consumer,
+# rather than requiring the old duplicated literal in CpuPlusW.
+resource_recipe = (ROOT / "components/SystemResourceRecipe.js").read_text(encoding="utf-8")
+target_strip = (ROOT / "widgets/cpuplus/CpuPlusSystemTargetStrip.qml").read_text(encoding="utf-8")
+assert 'case "SWAP": return "⇄";' in resource_recipe
+assert '["SWAP","SWAP"]' in resource_recipe
+assert 'symbol:glyph(v[1],"")' in resource_recipe
+assert 'import "../components/SystemResourceRecipe.js" as ResourceRecipe' in cpu
+assert "systemSubModes: ResourceRecipe.categories()" in cpu
+assert "choices: cpuPlusWindow.systemSubModes" in cpu
+assert 'label: String(modelData.symbol || "")' in target_strip
 assert 'text: "(-_•)︻デ═一"' not in app  # source uses reactive mode text now
 print("Post-Apollo icon grammar static contracts: PASS")

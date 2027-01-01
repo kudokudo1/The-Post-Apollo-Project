@@ -5,6 +5,9 @@ on:
     paths:
       - "widgets/AppControlW.qml"
       - "widgets/GitW.qml"
+      - "widgets/CpuPlusW.qml"
+      - "widgets/cpuplus/CpuPlusSystemTargetStrip.qml"
+      - "components/SystemResourceRecipe.js"
       - "widgets/appcontrol/HunterControls.qml"
       - "tests/components/test_icon_grammar_contracts.py"
       - ".github/workflows/icon-grammar-contracts.yml"
@@ -14,6 +17,9 @@ on:
     paths:
       - "widgets/AppControlW.qml"
       - "widgets/GitW.qml"
+      - "widgets/CpuPlusW.qml"
+      - "widgets/cpuplus/CpuPlusSystemTargetStrip.qml"
+      - "components/SystemResourceRecipe.js"
       - "widgets/appcontrol/HunterControls.qml"
       - "tests/components/test_icon_grammar_contracts.py"
       - ".github/workflows/icon-grammar-contracts.yml"

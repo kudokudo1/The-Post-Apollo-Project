@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen");os.environ.setdefault("QT_QUICK_BACKEND","software")
 from PySide6.QtCore import QPoint,QPointF,QUrl,Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication,QColor
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow
 from PySide6.QtTest import QTest
@@ -55,8 +55,8 @@ def verify_pressure_layout():
     assert abs(fill.width()-(bar.width()-6)*.125)<.01
     unknown=item("cpuplusPsi_cpu_fullFill")
     assert unknown.width()==0
-    # Actual offscreen render: cyan one-pixel rim, independent black inset,
-    # stronger measured yellow fill, and subdued known track.
+    # Actual offscreen render: semantic one-pixel rim, independent black
+    # inset, stronger measured fill, and subdued known track.
     QTest.mouseMove(w,QPoint(0,0));QTest.qWait(30)
     image=w.grabWindow();assert not image.isNull()
     def pixel(x,y):
@@ -65,10 +65,37 @@ def verify_pressure_layout():
         return image.pixelColor(int(p.x()*ratio),int(p.y()*ratio))
     rim=pixel(.5,12);gap=pixel(1.5,12)
     filled=pixel(4.5,12);track=pixel(bar.width()*.65,12)
-    assert rim.green()>gap.green() and rim.blue()>gap.blue(), (rim.name(),gap.name())
+    assert rim==bar.property("borderColor"),(rim.name(),bar.property("borderColor").name())
     assert gap==bar.parentItem().property("color"),(gap.name(),bar.parentItem().property("color").name())
     assert filled.red()>track.red()>gap.red(), (filled.name(),track.name(),gap.name())
 verify_pressure_layout()
+# Every resource, both SOME/FULL, inherits its own canonical palette;
+# distinguish the readings by their labels, not by unrelated hues.
+def verify_resource_colors():
+    image=w.grabWindow();assert not image.isNull()
+    def sample(bar,x,y):
+        p=bar.mapToItem(w.contentItem(),QPointF(x,y))
+        ratio=image.devicePixelRatio()
+        return image.pixelColor(int(p.x()*ratio),int(p.y()*ratio))
+    def distance(a,b):
+        return sum((x-y)**2 for x,y in zip(a.getRgb()[:3],b.getRgb()[:3]))
+    for key,ink in (("cpu","#ed981a"),("memory","#c74ec7"),("io","#55cfca")):
+        expected=QColor(ink)
+        for kind in ("some","full"):
+            name="cpuplusPsi_"+key+"_"+kind
+            row=item(name);bar=item(name+"Bar");fill=item(name+"Fill")
+            assert row.property("ink")==expected and bar.property("borderColor")==expected
+            assert fill.property("color").name()==expected.name()
+            rim=sample(bar,.5,12);gap=sample(bar,1.5,12);track=sample(bar,bar.width()*.65,12)
+            assert rim==expected,(name,rim.name(),expected.name())
+            assert gap==bar.parentItem().property("color")
+            if row.property("value") is None:
+                assert fill.width()==0 and track==gap,(name,track.name(),gap.name())
+            else:
+                assert fill.width()>1,name
+                measured=sample(bar,3.5,12)
+                assert distance(measured,expected)<distance(track,expected)<distance(gap,expected),(name,measured.name(),track.name(),gap.name())
+verify_resource_colors()
 # A changed observed fraction updates the numeric value immediately and
 # follows the existing presentation-only gauge motion without a new poll.
 memory=item("cpuplusPsi_memory_some")
@@ -103,4 +130,4 @@ assert item("neonScrollPaneTrack",scroll).isVisible()
 vp.setProperty("contentY",0);QTest.qWait(100);verify_pressure_layout()
 w.setProperty("open",False);QTest.qWait(120)
 assert w.property("releases")==1;before=w.property("acquisitions");QTest.qWait(300);assert w.property("acquisitions")==before
-print("CPUPLUS_CPU_DETAIL_NATIVE_PASS host PSI, stable compact/wide freshness, canonical inset meter pixels, observed motion, actual thread rows, pointer Clear, compact rail and no hidden acquisition")
+print("CPUPLUS_CPU_DETAIL_NATIVE_PASS host PSI, stable compact/wide freshness, CPU orange, memory magenta, I/O cyan inset meter pixels, observed motion, actual thread rows, pointer Clear, compact rail and no hidden acquisition")

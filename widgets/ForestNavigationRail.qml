@@ -54,8 +54,8 @@ Column {
             ForestCornerGradientBorder {
                 id: treeGradientBorder
                 anchors.fill: parent
-                baseColor: treeRow.foregroundColor
-                accentColor: treeRow.energized
+                baseColor: treeRow.settingsArtwork ? Colors.magenta : treeRow.foregroundColor
+                accentColor: treeRow.settingsArtwork ? Colors.magenta : treeRow.energized
                     ? treeRow.foregroundColor : modelData.gradientAccentColor
                 accentTopRight: modelData.gradientTopRight
                 z: 4

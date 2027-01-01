@@ -54,7 +54,18 @@ from pathlib import Path
 from PIL import Image
 import sys
 root=Path(sys.argv[1])
-for name in ("apollo-detail-star","apollo-selector-star","apollo-launch-star"):
+for name in ("settings-detail-board","settings-selector-board"):
+    im=Image.open(root/(name+".png")).convert("RGBA")
+    assert len(set(im.getdata()))>8, name
+    assert any(a>100 and max(r,g,b)-min(r,g,b)>30 for r,g,b,a in im.getdata()),name
+for name in ("camera-detail","camera-selector"):
+    im=Image.open(root/(name+".png")).convert("RGBA")
+    w,h=im.size
+    # Genuine hollow lens, not solid star or old theme placeholder.
+    assert im.getpixel((w//2,h//2))[3]<70,name
+    assert any(a>100 and b>200 and g>200 for r,g,b,a in im.getdata()), name
+    assert im.getpixel((0,0))[3]==0,name
+for name in ("apollo-launch-star",):
     im=Image.open(root/(name+".png")).convert("RGBA")
     w,h=im.size
     r,g,b,a=im.getpixel((w//2,h//2))
@@ -64,5 +75,5 @@ for name in ("apollo-detail-star","apollo-selector-star","apollo-launch-star"):
     assert all(im.getpixel(p)[3]>0 for p in ((w//2,h//4),(w//4,h//2),(3*w//4,h//2),(w//2,3*h//4))),name
 ordinary=Image.open(root/"ordinary-detail-icon.png").convert("RGBA")
 assert ordinary.getpixel((2,2))==(255,0,0,255)
-print("APOLLO_ROUTE_PIXEL_PASS exact four-point silhouette and retained external artwork")
+print("APOLLO_ROUTE_PIXEL_PASS canonical Settings board, exact launch star and retained external artwork")
 PY

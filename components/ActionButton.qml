@@ -76,14 +76,14 @@ Rectangle {
     // Optional molded face. Existing consumers retain their exact flat recipe.
     property var plasticMaterial: null
     readonly property bool plasticFace: plasticMaterial !== null
-    // Rectangular molded controls may light the well instead of projecting
-    // a glass-style halo above the housing. Both material and semantic
-    // control opt in; other physical shapes keep their own socket geometry.
+    // Opt-in molded controls light the actual rectangular/round well,
+    // not a glass-style halo above the housing. Bean-shaped hardware
+    // retains its separate socket geometry.
     property string moldedSeamPalette: ""
     property real moldedSeamStrength: available ? (hovered || effectiveSelected || pressed ? 1.5 : 1) : .35
     readonly property bool moldedSeamIllumination: plasticFace
         && plasticMaterial?.seamIllumination === true
-        && moldedSeamPalette.length > 0 && !roundedMoldedPaint && !beanMoldedFace
+        && moldedSeamPalette.length > 0 && !beanMoldedFace
     readonly property bool deeperMoldedArtwork: plasticFace && plasticMaterial.deepIconCut === true
     // Opt-in: the face/rim stay molded and dark; mode feedback is engraved ink.
     property bool moldedInkStates: false
@@ -126,7 +126,7 @@ Rectangle {
     readonly property bool moldedMaterialLocked: plasticFace && (moldedInkStates || moldedStateRimOnly)
     readonly property bool moldedLegendCut: moldedMaterialLocked && showLabel && contentGlowSource === labelText
     readonly property bool moldedRimFeedbackActive: moldedMaterialLocked
-        && (available || keepVerifiedMoldedGlow) && (pressed || hovered || effectiveSelected)
+        && !moldedSeamIllumination && (available || keepVerifiedMoldedGlow) && (pressed || hovered || effectiveSelected)
     property bool raisedUnavailableMoldedCap: false
     readonly property bool moldedUnavailableInset: moldedKeyUnpowered && !raisedUnavailableMoldedCap
     readonly property bool moldedFaceInset: pressed || moldedUnavailableInset
@@ -670,20 +670,13 @@ Rectangle {
                     active: actionButton.moldedSeamIllumination
                     visible: active
                     clip: true
-                    sourceComponent: Item {
-                        PrismBorderGlow {
-                            objectName: "moldedSeamSpectralEmitter"
-                            x: moldedCap.x - 2
-                            y: moldedCap.y - 2
-                            width: moldedCap.width + 2
-                            height: moldedCap.height + 2
-                            compact: true
-                            flameMode: actionButton.moldedSeamPalette === "soul"
-                            cubeMode: actionButton.moldedSeamPalette === "cube"
-                            solidMode: actionButton.moldedSeamPalette === "close"
-                            solidColor: Colors.red
-                            strength: actionButton.moldedSeamStrength
-                        }
+                    sourceComponent: RecessedLightSpill {
+                        objectName: "moldedSeamSpectralEmitter"
+                        capRect: Qt.rect(moldedCap.x-1,moldedCap.y-1,moldedCap.width,moldedCap.height)
+                        capRadius: moldedCap.radius
+                        socketRadius: actionButton.roundedMoldedPaint ? Math.min(width,height)/2 : 0
+                        spectrum: actionButton.moldedSeamPalette
+                        strength: actionButton.moldedSeamStrength
                     }
                 }
                 Rectangle {
@@ -738,7 +731,7 @@ Rectangle {
                         objectName: "moldedActionRoundRimGlow"
                         anchors.fill: parent
                         active: actionButton.roundMoldedRimGlow && actionButton.circularMoldedFace
-                            && actionButton.available && (actionButton.hovered || actionButton.pressed)
+                            && !actionButton.moldedSeamIllumination && actionButton.available && (actionButton.hovered || actionButton.pressed)
                         visible: active
                         sourceComponent: InteriorStrokeGlow {
                             tint: actionButton.activeBorderColor

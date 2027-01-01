@@ -1,0 +1,98 @@
+import QtQuick
+
+// Local optical spill, not a perimeter stroke. The fixed socket and moving
+// cap are the actual authored geometry. A bounded, antialiased distance field
+// models light beneath the cap, attenuating before the socket wall. No sampled
+// item, external halo, per-frame timer, or input surface.
+Canvas {
+    id: spill
+    required property rect capRect
+    property real socketRadius: 0
+    property real capRadius: 0
+    property string spectrum: "close"
+    property real strength: 1
+    property color solidColor: Colors.red
+    readonly property bool flameMode: spectrum === "soul"
+    readonly property bool cubeMode: spectrum === "cube"
+    readonly property bool solidMode: spectrum === "close"
+    renderTarget: Canvas.Image
+    renderStrategy: Canvas.Immediate
+    contextType: "2d"
+    enabled: false
+    Accessible.ignored: true
+    onCapRectChanged: requestPaint()
+    onSocketRadiusChanged: requestPaint()
+    onCapRadiusChanged: requestPaint()
+    onSpectrumChanged: requestPaint()
+    onSolidColorChanged: requestPaint()
+    onStrengthChanged: requestPaint()
+    onWidthChanged: requestPaint()
+    onHeightChanged: requestPaint()
+    onAvailableChanged: if (available) requestPaint()
+    onVisibleChanged: if (visible) requestPaint()
+    Component.onCompleted: requestPaint()
+
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi,v)); }
+    function ease(v) { const t=clamp(v,0,1); return t*t*(3-2*t); }
+    function distance(x,y,rect,radius) {
+        const r=clamp(radius,0,Math.min(rect.width,rect.height)/2)
+        const a=Math.abs(x-rect.x-rect.width/2)-rect.width/2+r
+        const b=Math.abs(y-rect.y-rect.height/2)-rect.height/2+r
+        return Math.hypot(Math.max(a,0),Math.max(b,0))+Math.min(Math.max(a,b),0)-r
+    }
+    function ramp(t,stops,inks) {
+        t=clamp(t,0,1)
+        for(let i=1;i<stops.length;++i) if(t<=stops[i]) {
+            const a=inks[i-1], b=inks[i], f=(t-stops[i-1])/(stops[i]-stops[i-1])
+            return [a.r+(b.r-a.r)*f,a.g+(b.g-a.g)*f,a.b+(b.b-a.b)*f]
+        }
+        const last=inks[inks.length-1];return [last.r,last.g,last.b]
+    }
+    function ink(x,y) {
+        if(solidMode)return [solidColor.r,solidColor.g,solidColor.b]
+        const u=clamp((x-capRect.x)/capRect.width,0,1), v=clamp((y-capRect.y)/capRect.height,0,1)
+        if(cubeMode)return ramp((u+1-v)/2,[0,.32,.65,1],
+                                [Colors.yellow,Colors.cyan,Colors.magenta,Colors.cyan])
+        // Same Soul edge pigments/orientation as PrismBorderGlow; no thin
+        // stroke. Blend between four edge ramps through the actual corners.
+        const left=ramp(v,[0,.25,.53,.88,1],[Colors.rose,Colors.magenta,Colors.orange,Colors.yellow,Colors.white])
+        const right=ramp(v,[0,.09,.30,.54,.90,1],[Colors.white,Colors.rose,Colors.magenta,Colors.orange,Colors.yellow,Colors.yellow])
+        const top=ramp(u,[0,.30,.75,.92,1],[Colors.rose,Colors.magenta,Colors.rose,Colors.rose,Colors.white])
+        const bottom=ramp(u,[0,.08,.82,1],[Colors.white,Colors.yellow,Colors.yellow,Colors.yellow])
+        const dx=(u-.5)*2,dy=(v-.5)*2
+        const wx=Math.abs(dx), wy=Math.abs(dy), total=Math.max(.0001,wx+wy)
+        const ix=dx<0?left:right, iy=dy<0?top:bottom
+        return ix.map((value,i)=>(value*wx+iy[i]*wy)/total)
+    }
+    onPaint: {
+        const c=getContext("2d")
+        if(!c)return
+        c.clearRect(0,0,width,height)
+        // These are tiny physical sockets, never a full surface raster.
+        const w=Math.ceil(width),h=Math.ceil(height)
+        if(w<1||h<1||w>128||h>128||strength<=0
+                || capRect.width<=0||capRect.height<=0)return
+        const socket=Qt.rect(0,0,width,height)
+        for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+            let a=0
+            // Four independent subpixel samples retain the circular rim's
+            // real antialiasing, including when the cap travels off centre.
+            for(const sy of [.25,.75]) for(const sx of [.25,.75]) {
+                const px=x+sx,py=y+sy
+                const wall=-distance(px,py,socket,socketRadius)
+                const gap=distance(px,py,capRect,capRadius)
+                if(wall<=0||gap<=0||gap>=7)continue
+                // Broad Gaussian falloff from the hidden light source: no
+                // hard centreline or contour. Ease away from the wall.
+                a+=Math.min(.95,.83*strength*Math.exp(-gap*gap/15))
+                    *ease(wall/1.3)/4
+            }
+            if(a<=0)continue
+            const color=ink(x+.5,y+.5)
+            // Native fill avoids Qt's backend-dependent ImageData upload
+            // behavior. Only the narrow admitted socket gap is painted.
+            c.fillStyle=Qt.rgba(color[0],color[1],color[2],a)
+            c.fillRect(x,y,1,1)
+        }
+    }
+}

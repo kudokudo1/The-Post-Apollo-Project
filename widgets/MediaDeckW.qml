@@ -15661,7 +15661,24 @@ PanelWindow {
                     readonly property bool containsMouse: tab.actionHovered
                     readonly property bool capInset: pressed
                 }
+                // The fixed cast slot is revealed by the existing four-pixel
+                // cap travel. No projected red halo over the cap/chassis.
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 3
+                    color: deck.housingMaterial.recess
+                    RecessedLightSpill {
+                        anchors.fill:parent
+                        objectName:"mediaDeckTopCloseRecessLight"
+                        capRect:Qt.rect(topCloseCap.x,topCloseCap.y,topCloseCap.width,topCloseCap.height)
+                        capRadius:topCloseCap.radius
+                        socketRadius:parent.radius
+                        spectrum:"close"
+                        strength:tab.actionPressed?1.5:tab.actionHovered?1:0
+                    }
+                }
                 SidecarOpenerCap {
+                    id: topCloseCap
                     opener: openerState
                     faceId: "mediaDeckTopCloseOpener"
                     overhang: deck.closeTopTabDepth
@@ -15693,7 +15710,7 @@ PanelWindow {
         readonly property color powerCloseBase: Qt.tint(deck.housingMaterial.base, Qt.alpha(Colors.red, .89))
         color: powerCloseStyle ? (openInk ? Colors.black : powerCloseBase)
             : openInk ? deck.heldOpenerYellow(deck.recorderPlatterMid, .88) : deck.recorderPlatterMid
-        border.color: powerCloseStyle && (openInk || hoverAccent) ? Qt.alpha(Colors.red, .68)
+        border.color: powerCloseStyle ? deck.sideKeyMoldedRim
             : openInk ? Qt.tint(deck.sideKeyMoldedRim, Qt.alpha(Colors.magenta, .78)) : deck.sideKeyMoldedRim
         gradient: Gradient {
             GradientStop {
@@ -15725,7 +15742,7 @@ PanelWindow {
             hoverTint: cap.powerCloseStyle ? Colors.red : deck.externalHoverOrange
             pressTint: cap.powerCloseStyle ? Colors.red : Colors.magenta
             opacity: cap.powerCloseStyle ? .8 : cap.openInk ? .42 : 1
-            visible: cap.opener.enabled && (cap.hoverAccent || pressedPaint)
+            visible: !cap.powerCloseStyle && cap.opener.enabled && (cap.hoverAccent || pressedPaint)
         }
         SidecarOpenerFaceShadow {
             objectName: cap.faceId + "FaceShadow"
@@ -18590,7 +18607,7 @@ PanelWindow {
         glowVisible: false
         managed: true
         managedChrome.z: 20
-        managedHeaderPlasticMaterial: Object.assign({}, deck.housingMaterial, {deepIconCut: true, closeLegendOnChassis: true, closeTopOverhang: deck.closeTopTabDepth, closeTopHost: deck.contentItem, closeTopOpenerArt: closeTopTabArt, closeTopPowerInk: true, closeTopArtZ: deckFrame.z - 0.1, closeTopOrigin: Qt.point(deck.framePaintLeft, deck.castTop)})
+        managedHeaderPlasticMaterial: Object.assign({}, deck.housingMaterial, {seamIllumination: true, deepIconCut: true, closeLegendOnChassis: true, closeTopOverhang: deck.closeTopTabDepth, closeTopHost: deck.contentItem, closeTopOpenerArt: closeTopTabArt, closeTopPowerInk: true, closeTopArtZ: deckFrame.z - 0.1, closeTopOrigin: Qt.point(deck.framePaintLeft, deck.castTop)})
         managedHeaderPlasticKeepsGeometry: true
         managedHeaderPlasticStateRimOnly: true
         managedCloseBlackBacking: true
@@ -20005,7 +20022,8 @@ PanelWindow {
                         idleBorderColor: deck.plasticMaterial.edge
                         plasticMaterial: ({
                             base: idleFillColor, edge: idleBorderColor,
-                            highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
+                            highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess,
+                            seamIllumination: true
                         })
                         mediaRoundHardware: true
                         moldedInkStates: true

@@ -11,7 +11,7 @@ from PySide6.QtQuick import QQuickView,QQuickItem
 from PySide6.QtTest import QTest
 
 ROOT=Path(__file__).resolve().parents[2]
-TYPES=["LocalFileMediaArtwork","MediaFormatIcon","MediaFormatGalleryPrint","MediaDiscCoverPrint","MediaDiscUndersideLip"]
+TYPES=["LocalFileMediaArtwork","MediaFormatIcon","MediaFormatGalleryPrint","MediaDiscCoverPrint","MediaDiscUndersideLip","MediaDiscNameLines"]
 NAMES=["Alpha.mp3","Signal.flac","Take.wav","Track.ogg","Cinema.mp4","Video.mkv","Sound.aac","Voice.opus"]
 app=QGuiApplication([])
 with tempfile.TemporaryDirectory(prefix="credenza-print-") as tmp:
@@ -56,10 +56,20 @@ Item {
         title=child_by_name(a,"mediaGalleryFilenameInk");meta=child_by_name(a,"mediaGalleryMetadataInk")
         assert title and meta and title.property("text")==name,(name,title)
         assert meta.property("text")==name.split(".")[-1].upper()+" / 1.2 MB"
+        # The Gold CD-R's owner retains the full semantic filename; the
+        # actual visible ink is its existing center rule, not the full face.
+        if i==0:
+            title=child_by_name(a,"discNameRule_0")
+            assert title.property("text")==name
+            assert not child_by_name(a,"discNameRule_1").isVisible()
+            assert not child_by_name(a,"discNameRule_2").isVisible()
         for ink in [title,meta]:
             # The physical artwork is retained beneath bare ink. No rectangle
             # or independent caption plate may obscure the original substrate.
-            assert len(ink.parentItem().childItems())==1
+            if ink.objectName()=="discNameRule_0":
+                assert all(c.objectName().startswith("discNameRule_") or not c.isVisible()
+                    or c.metaObject().className().startswith("QQuickRepeater") for c in ink.parentItem().childItems())
+            else:assert len(ink.parentItem().childItems())==1
             assert ink.isVisible() and ink.width()>10 and ink.height()>3,(name,ink.width(),ink.height())
             scene=ink.mapToItem(a,ink.boundingRect())
             assert 0<=scene.x() and 0<=scene.y() and scene.right()<=a.width()+.01 and scene.bottom()<=a.height()+.01,(name,scene)

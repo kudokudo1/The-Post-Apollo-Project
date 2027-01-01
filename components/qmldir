@@ -155,6 +155,7 @@ PassiveFileCarrierFace 1.0 PassiveFileCarrierFace.qml
 MediaFormatGalleryPrint 1.0 MediaFormatGalleryPrint.qml
 LocalFileMediaArtwork 1.0 LocalFileMediaArtwork.qml
 MediaDiscUndersideLip 1.0 MediaDiscUndersideLip.qml
+MediaDiscNameLines 1.0 MediaDiscNameLines.qml
 MediaDiscCoverPrint 1.0 MediaDiscCoverPrint.qml
 
 singleton ApolloSongCordMotionClock 1.0 ApolloSongCordMotionClock.qml

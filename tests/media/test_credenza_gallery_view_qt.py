@@ -134,6 +134,20 @@ Window {
         carrier=get("shelfEntryCarrier_0");assert carrier.property("galleryPrintReady")
         assert not get("shelfEntryExternalName_0")
         assert get("mediaGalleryFilenameInk").property("text")=="Alpha.mp3"
+        assert get("discNameRule_0").property("text")=="Alpha.mp3"
+        assert not get("discNameRule_1") and not get("discNameRule_2")
+        def assert_full_disc():
+            art=get("shelfEntryCarrier_0")
+            lip=get("mediaFormatDiscUndersideLip").property("item")
+            assert lip
+            footprint=QRectF(0,0,art.width(),art.height())
+            # Include the true source shadow and its stroke, not just the
+            # square raster Item. The entire relief fits its actual tile.
+            bottom=lip.height()/2+lip.property("radius")+lip.property("depth")+lip.property("rimStrokeWidth")/2
+            rect=lip.mapToItem(get("shelfFile_0"),QRectF(0,0,lip.width(),bottom))
+            assert rect.bottom()<get("shelfFile_0").height()-1,(rect,get("shelfFile_0").height())
+            assert rect.top()>=1 and rect.left()>=1 and rect.right()<=get("shelfFile_0").width()-1
+        assert_full_disc()
         assert get("mediaGalleryMetadataInk").property("text")=="MP3 / 1.2 MB"
         assert not any(get("shelfEntryExternalName_"+str(i)) for i in range(3))
         assert not get("shelfGridFolderTotal_1")
@@ -200,6 +214,7 @@ Window {
         assert layout.property("viewMode")==2 and get("shelfEntryCarrier_0").property("galleryPrintReady")
         assert layout.property("selectedPath")=="/fixture/Album"
         assert_full_cassette()
+        assert_full_disc()
         assert not any(get("shelfEntryExternalName_"+str(i)) for i in range(3))
         if os.environ.get("CREDENZA_GALLERY_SCREENSHOT"):
             w.grabWindow().save(os.environ["CREDENZA_GALLERY_SCREENSHOT"]+".wide.png")

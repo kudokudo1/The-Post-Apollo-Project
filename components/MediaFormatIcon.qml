@@ -8,6 +8,7 @@ Image {
     property string format: Formats.formatFor(fileName)
     property bool detailed: false
     property bool galleryPrintEnabled:false
+    readonly property var galleryDiscRim:galleryPrintEnabled&&detailed?Formats.galleryDiscRim(format):null
     readonly property var galleryPrintWindows:Formats.galleryPrintWindows(format)
     readonly property bool galleryPrintReady:galleryPrintEnabled&&detailed&&!!galleryPrintWindows
         &&status===Image.Ready&&paintedWidth>=55&&fileName.length>0
@@ -34,7 +35,15 @@ Image {
         y: (art.height - height) / 2
         width: art.paintedWidth
         height: art.paintedHeight
-        sourceComponent: MediaDiscUndersideLip {}
+        sourceComponent: MediaDiscUndersideLip {
+            // Only the gallery restores the exact original SVG relief
+            // envelope; seated rotor/other portable geometry is unchanged.
+            radiusRatio:art.galleryDiscRim?art.galleryDiscRim.radius/art.galleryDiscRim.view:.487
+            depth:art.galleryDiscRim?width*art.galleryDiscRim.depth/art.galleryDiscRim.view:Math.max(1.25,Math.min(3,width*.019))
+            edgeColor:art.galleryDiscRim?"#08070b":"#342938"
+            rimStrokeWidth:art.galleryDiscRim?width*art.galleryDiscRim.stroke/art.galleryDiscRim.view:0
+            rimStrokeColor:art.galleryDiscRim?"#625e69":"transparent"
+        }
     }
     Loader {
         id: coverPrint

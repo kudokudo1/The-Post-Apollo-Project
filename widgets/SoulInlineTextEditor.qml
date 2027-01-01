@@ -8,18 +8,19 @@ Item{
     required property var layoutDraft
     required property real zoom
     readonly property var fields:draft.fields("text")
+    readonly property var typography:draft.typographyFor("text")
     readonly property color ink:draft.context("text")&&!draft.recolor("text")?draft.context("text").expected.ink.hex:layoutDraft.colorDraft.selectedHex
     readonly property real luminance:.2126*ink.r+.7152*ink.g+.0722*ink.b
     signal commitRequested()
     signal cancelRequested()
     Rectangle{anchors.fill:parent;color:root.luminance<.35?"#f0eef2":Colors.black;opacity:.9;border.color:Colors.yellow;border.width:1}
     Flickable{
-        id:scroll;anchors.fill:parent;anchors.margins:Math.max(2,2*root.zoom);clip:true;contentWidth:width;contentHeight:Math.max(height,editor.contentHeight);boundsBehavior:Flickable.StopAtBounds
+        id:scroll;anchors.fill:parent;anchors.margins:Math.max(2,2*root.zoom);clip:true;contentWidth:root.typography.layout==="point"?Math.max(width,editor.contentWidth):width;contentHeight:Math.max(height,editor.contentHeight);boundsBehavior:Flickable.StopAtBounds
         ApolloTextEdit{
             id:editor;objectName:"soulInlineTextInput";width:scroll.width;height:Math.max(scroll.height,contentHeight)
             Binding{target:editor;property:"text";value:root.fields.text;when:!editor.activeFocus;restoreMode:Binding.RestoreNone}
-            textFormat:TextEdit.PlainText;wrapMode:TextEdit.Wrap;selectByMouse:true
-            color:root.ink;font.family:"sans-serif";font.pixelSize:Math.max(8,Math.min(512,root.fields.size*root.zoom))
+            textFormat:TextEdit.PlainText;wrapMode:root.typography.layout==="point"?TextEdit.NoWrap:TextEdit.Wrap;selectByMouse:true
+            color:root.ink;font.family:root.typography.family;font.bold:root.typography.bold;font.italic:root.typography.italic;font.letterSpacing:root.typography.tracking*root.zoom;font.pixelSize:Math.max(8,Math.min(2048,root.fields.size*root.zoom))
             horizontalAlignment:root.fields.align==="center"?TextEdit.AlignHCenter:root.fields.align==="right"?TextEdit.AlignRight:TextEdit.AlignLeft
             Accessible.name:"Text at canvas point";clip:true
             onTextChanged:if(activeFocus&&!root.draft.setField("text","text",text)){const pos=cursorPosition;text=root.fields.text;cursorPosition=Math.min(pos,text.length);}

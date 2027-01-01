@@ -1,5 +1,6 @@
 import QtQuick
 import "../../components"
+import "../../components/DaggerGlyph.js" as DaggerGlyph
 import qs.services.social
 
 // CPU++ local-ID creation, inspection and guarded deletion in existing bays.
@@ -284,8 +285,12 @@ Item {
                             id: removeButton
                             width: 34
                             height: parent.height
-                            label: "X"
-                            labelPixelSize: 11
+                            // Destructive removal is not an ordinary close. Reuse the
+                            // canonical cross ink, retain the exact arm/confirm path.
+                            label: DaggerGlyph.cross
+                            labelPixelSize: 20
+                            labelCenterOffsetY: label.charCodeAt(0) === 0x0F12 ? -2 : 0
+                            Accessible.name: "Remove local ID"
                             destructive: true
                             accentColor: Colors.red
                             interactive: pane.snapshot && pane.snapshot.writable

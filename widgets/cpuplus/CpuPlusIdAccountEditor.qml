@@ -304,17 +304,16 @@ Item {
                 maxLength: 48
                 placeholder: "LOCAL ACCOUNT LABEL"
             }
-            ActionButton {
+            SaveButton {
+                objectName: "idSaveAccountName"
                 width: parent.width
                 height: 34
-                label: accountEditor.selectedAccountId
+                actionCaption: accountEditor.selectedAccountId
                        ? "SAVE ACCOUNT NAME" : "+ ACCOUNT NAME"
-                labelPixelSize: 9
-                accentColor: accountEditor.selectedAccountId
-                             ? Colors.green : Colors.magenta
-                interactive: accountEditor.canEdit && accountEditor.pendingAction === ""
+                compactIconOnly: width <= height * 1.1
+                available: accountEditor.canEdit && accountEditor.pendingAction === ""
                              && labelField.text.trim().length > 0
-                onClicked: accountEditor.saveAccountName()
+                onSaveRequested: accountEditor.saveAccountName()
             }
             ActionButton {
                 width: parent.width

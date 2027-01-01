@@ -122,7 +122,7 @@ class CpuPlusIdentityHostContextContracts(unittest.TestCase):
             "SocialIdentityStore.createIdentity(",
             "SocialIdentityStore.removeIdentity(",
             "CpuPlusIdDetailsEditor {",
-            'label: "X"',
+            'label: DaggerGlyph.cross',
             "CONFIRM REMOVE ID",
         ):
             self.assertIn(expected, PANE)

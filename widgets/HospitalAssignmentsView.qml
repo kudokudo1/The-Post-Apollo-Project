@@ -789,13 +789,13 @@ Rectangle {
                                     onTriggered: root.saveEditor()
                                 }
 
-                                HospitalActionButton {
-                                    compactIcon: "×"
+                                CancelButton {
+
                                     width: 82
                                     height: parent.height
                                     label: "CANCEL"
-                                    accent: Colors.orange
-                                    enabledAction: !assignmentService.writing
+
+                                    available: !assignmentService.writing
                                     onTriggered: root.editorOpen = false
                                 }
                             }

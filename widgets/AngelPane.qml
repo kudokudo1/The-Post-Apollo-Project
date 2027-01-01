@@ -847,15 +847,15 @@ Item {
                               .toISOString()
                       : "SELECT HISTORY ROW FOR DETAIL"
             }
-            AngelActionButton {
+            CancelButton { keyboardActivationSignal:"leftClicked";
                 id: cancelDelete
                 width: pane.pendingDeleteId !== "" ? 57 : 0
                 height: 30
                 visible: pane.pendingDeleteId !== ""
                 label: "CANCEL"
                 labelPixelSize: 9
-                accentColor: Colors.red
-                destructive: true
+
+
                 onLeftClicked: pane.pendingDeleteId = ""
             }
             AngelActionButton {

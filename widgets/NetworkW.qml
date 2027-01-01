@@ -520,7 +520,7 @@ PanelWindow {
             id:openingColumn;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:10;spacing:6
             NetworkHashText{width:parent.width;text:vpnEditor.status;color:Colors.orange;font.pixelSize:11;wrapMode:Text.Wrap}
             NetworkHashText{width:parent.width;text:"NO CONNECTION ACTIVATION REQUESTED";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
-            ModeButton{objectName:"networkVpnCancelOpening";width:parent.width;height:28;textOnly:true;bordered:true;labelText:"CANCEL OPENING";interactive:vpnEditor.canCancelOpening;opacity:interactive?1:.45;onTriggered:vpnEditor.cancelOpening()}
+            CancelButton{objectName:"networkVpnCancelOpening";width:parent.width;height:28;label:"CANCEL OPENING";interactive:vpnEditor.canCancelOpening;opacity:interactive?1:.45;onTriggered:vpnEditor.cancelOpening()}
         }
     }
     WindowPanelFrame{

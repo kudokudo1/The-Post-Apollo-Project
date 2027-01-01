@@ -138,7 +138,7 @@ Column {
     Column{width:parent.width;spacing:3;visible:root.confirmDisable
         NetworkHashText{width:parent.width;text:"Disabling proxy clears saved PAC URL and script. Confirm the local draft change; Save is still required.";font.pixelSize:10;color:Colors.yellow;wrapMode:Text.Wrap}
         Row{width:parent.width;height:28;spacing:4
-            NetworkSettingsModeButton{objectName:"networkProxyDisableCancel";width:(parent.width-4)/2;height:28;textOnly:true;bordered:true;labelText:"CANCEL";onTriggered:root.confirmDisable=false}
+            CancelButton{objectName:"networkProxyDisableCancel";width:(parent.width-4)/2;height:28;label:"CANCEL";onTriggered:root.confirmDisable=false}
             NetworkSettingsModeButton{objectName:"networkProxyDisableConfirm";width:(parent.width-4)/2;height:28;textOnly:true;bordered:true;labelText:"CLEAR PAC / NONE";onTriggered:root.clearForNone()}
         }
     }

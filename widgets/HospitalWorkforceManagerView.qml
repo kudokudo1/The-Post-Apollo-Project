@@ -2508,7 +2508,7 @@ Column {
                     onClicked: root.toggleDictation(managerArea.voiceKey)
                 }
             }
-            HospitalActionButton {
+            CancelButton {
                 id: cancelAction
                 anchors.right: micAction.left
                 anchors.rightMargin: 4
@@ -2519,7 +2519,7 @@ Column {
                 width: visible ? 58 : 0
                 height: 28
                 label: "CANCEL"
-                accent: Colors.red
+
                 contentGlowEnabled: false
                 onTriggered: {
                     if (managerArea.streamingPreviewActive)

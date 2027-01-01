@@ -427,8 +427,8 @@ Column {
                         && !editor.removalController.busy
                     onTriggered: editor.requestDirectDelete("unit", unitRow.modelData.id, unitRow.modelData.orgId, unitRow.modelData.name, structureStore.saved.revision, "UNIT // " + unitRow.modelData.name)
                 }
-                IdentityCenterLocalActionButton {
-                    role: "navigate"
+                CancelButton {
+
                     width: 88
                     height: 28
                     label: "CANCEL"

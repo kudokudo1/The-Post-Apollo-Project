@@ -53,7 +53,7 @@ Item {
                 NetworkHashText{width:parent.width;text:"8–63 password characters. WPA3 AP support is not attested by the adapter inventory. NetworkManager stores credentials.";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
                 Row{width:parent.width;spacing:5
                     SaveButton{objectName:"networkHotspotSave";width:42;height:30;available:pane.valid;interactive:available;onSaveRequested:pane.save()}
-                    NetworkSettingsModeButton{objectName:"networkHotspotCancel";width:parent.width-47;height:30;labelText:"CANCEL";textOnly:true;bordered:true;onTriggered:pane.cancel()}
+                    CancelButton{objectName:"networkHotspotCancel";width:parent.width-47;height:30;label:"CANCEL";onTriggered:pane.cancel()}
                 }
             }
             Repeater{model:pane.owner.hotspotProfiles

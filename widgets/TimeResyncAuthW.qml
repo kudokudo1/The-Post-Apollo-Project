@@ -236,8 +236,8 @@ PanelWindow {
                                && authAgent.flow.isResponseRequired
                     onLeftClicked: authWindow.submitResponse()
                 }
-                TimeActionButton {
-                    actionRole: "cancel"
+                CancelButton { keyboardActivationSignal:"leftClicked";
+
                     width: (parent.width - parent.spacing) / 2
                     height: 33
                     label: "CANCEL"

@@ -307,8 +307,8 @@ Column {
                         && !editor.removalController.busy
                     onTriggered: editor.requestDirectDelete("portfolio", portfolioRow.modelData.id, "", portfolioRow.modelData.name, portfolioStore.saved.revision, "PORTFOLIO // " + portfolioRow.modelData.name)
                 }
-                IdentityCenterLocalActionButton {
-                    role: "navigate"
+                CancelButton {
+
                     width: 88
                     height: 28
                     label: "CANCEL"

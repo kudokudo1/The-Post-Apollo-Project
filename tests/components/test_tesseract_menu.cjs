@@ -108,9 +108,14 @@ test("lock controls reflect owner state and leave nested management independent"
     assert.match(m,/enabledSlider: validStepDomain && root.dimensionEnabled/);
     assert.match(m,/available:root.positionSupported&&root.positionAvailable&&root.ownerControlsActive&&!root.positionLocked/);
     assert.match(m,/available: root.positionCustom .* !root.positionLocked/);
-    assert.match(m,/root.locksRequested\(!root.positionLocked, root.dimensionLocked\)/);
-    assert.match(m,/root.locksRequested\(root.positionLocked, !root.dimensionLocked\)/);
-    assert.match(m,/root.locksRequested\(lock, lock\)/);
+    assert.match(m,/root.locksRequested\(requested, root.dimensionLocked\)/);
+    assert.match(m,/root.locksRequested\(root.positionLocked, requested\)/);
+    assert.doesNotMatch(m,/label: .*LOCK BOTH/);
+    assert.match(m,/LockButton\s*\{\s*id: dimensionLock/);
+    assert.match(m,/LockButton\s*\{\s*id: positionLock/);
+    assert.match(m,/SaveButton\s*\{\s*id: geometrySave/);
+    assert.match(m,/onSaveRequested: root.geometrySaveRequested\(root.persistenceDeferred\)/);
+    assert.ok(m.indexOf("id: dimensionLock") < m.indexOf("id: help") && m.indexOf("id: help") < m.indexOf("id: geometrySave"));
     assert.doesNotMatch(m,/child\.(?:lockSupported|positionLocked|dimensionLocked|locksRequested)/);
     assert.match(p,/lockSupported: true/);
     assert.match(p,/positionLocked: root.positionLocked/);

@@ -44,10 +44,17 @@ ShellRoot{
    }
    if(h.phase===3){
      reveal(field);const x=foot.x+foot.width/2,y=foot.y+foot.height/2;
-     pointer.mousePress(mouse,x,y,Qt.LeftButton,Qt.NoModifier,0);
-     pointer.mouseMove(mouse,display.width-2,3,20,Qt.LeftButton,Qt.NoModifier);
+     pointer.mousePress(mouse,x,y,Qt.LeftButton,Qt.NoModifier,20);
+     h.phase=12;return;
+   }
+   if(h.phase===12){
+     if(!h.check(field.dragging,"actual press captured on the position map"))return;
+     pointer.mouseMove(mouse,display.width-2,3,80,Qt.LeftButton,Qt.NoModifier);
+     h.phase=13;return;
+   }
+   if(h.phase===13){
      if(!h.check(field.dragging&&field.candidate&&field.candidate.x!==120&&JSON.stringify(proj.requestedPosition)===JSON.stringify(h.initial),"held map preview, owner unchanged"))return;
-     h.preview=field.candidate;h.phase++;return;
+     h.preview=field.candidate;h.phase=4;return;
    }
    if(h.phase===4){
      pointer.mouseRelease(mouse,display.width-2,3,Qt.LeftButton,Qt.NoModifier,0);h.phase++;return;
@@ -56,23 +63,50 @@ ShellRoot{
      if(!h.check(!field.dragging&&proj.requestedPosition.x===h.preview.x&&proj.requestedPosition.y===h.preview.y
         &&field.observed.x===h.preview.x&&field.observed.y===h.preview.y&&JSON.stringify(store.document)===h.savedBefore,
         "exact existing owner's position/margins readback; no unsaved storage write"))return;
-     if(!h.check(proj.setGeometryLocks(true,false),"actual position lock"))return;
+     const lock=h.find(frame,"tesseractPositionLock");
+     const dimensions=h.find(frame,"tesseractDimensionLock"),help=h.find(frame,"tesseractSizeHelp"),save=h.find(frame,"tesseractGeometrySave");
+     if(!h.check(!!lock&&!!dimensions&&!!help&&!!save&&dimensions.parent===help.parent&&help.parent===save.parent
+         &&dimensions.x+dimensions.width<=help.x&&help.x+help.width<=save.x
+         &&save.x+save.width<=save.parent.width&&save.compactIconOnly
+         &&Qt.colorEqual(lock.lockAccent,"#C74EC7")&&Qt.colorEqual(dimensions.lockAccent,"#F2BE4E"),
+         "compact actual position and dimension lock / Soul / SD Save placement"))return;
+     reveal(lock);pointer.mouseClick(lock,lock.width/2,lock.height/2,Qt.LeftButton,Qt.NoModifier,0);
      h.phase++;return;
    }
    if(h.phase===6){
      const prior=JSON.stringify(proj.requestedPosition);
      pointer.mouseClick(mouse,display.width*.2,display.height*.5,Qt.LeftButton,Qt.NoModifier,0);
-     if(!h.check(!field.available&&JSON.stringify(proj.requestedPosition)===prior,"locked map refuses pointer"))return;
-     if(!h.check(proj.setGeometryLocks(false,false)&&proj.requestChassisLevel("expanded"),"unlock and resize via existing owner"))return;
-     h.phase++;return;
+     if(!h.check(proj.positionLocked&&!field.available&&JSON.stringify(proj.requestedPosition)===prior,"locked map refuses pointer"))return;
+     const lock=h.find(frame,"tesseractPositionLock");
+     reveal(lock);pointer.mouseClick(lock,lock.width/2,lock.height/2,Qt.LeftButton,Qt.NoModifier,0);
+     const dimension=h.find(frame,"tesseractDimensionLock");
+     reveal(dimension);pointer.mouseClick(dimension,dimension.width/2,dimension.height/2,Qt.LeftButton,Qt.NoModifier,0);
+     h.phase=10;return;
+   }
+   if(h.phase===10){
+     const menu=h.find(frame,"tesseractMenu"),dimension=h.find(frame,"tesseractDimensionLock");
+     if(!h.check(!proj.positionLocked&&proj.dimensionLocked&&dimension.locked&&!menu.dimensionEnabled
+         &&!proj.requestChassisLevel("expanded"),"independent actual dimension lock blocks size"))return;
+     reveal(dimension);pointer.mouseClick(dimension,dimension.width/2,dimension.height/2,Qt.LeftButton,Qt.NoModifier,0);
+     h.phase=11;return;
+   }
+   if(h.phase===11){
+     if(!h.check(!proj.dimensionLocked&&proj.requestChassisLevel("expanded"),"actual dimension unlock permits resize"))return;
+     h.phase=7;return;
    }
    if(h.phase===7){
-     if(!field.available)return;reveal(field);
+     if(!field.available)return;
+     const menu=h.find(frame,"tesseractMenu");
+     if(menu.sizeLevel!==1){menu.setLocalSize(1);return;}
+     reveal(field);
      if(!h.check(Math.abs(foot.width-proj.implicitWidth*display.scaleFactor)<.01&&Math.abs(foot.height-proj.implicitHeight*display.scaleFactor)<.01,"footprint follows actual resize"))return;
      h.capture(field,"expanded-position-map");return;
    }
    if(h.phase===8){
-     if(!h.check(proj.geometrySaveAvailable&&proj.saveGeometry(false),"explicit existing geometry Save"))return;
+     const save=h.find(frame,"tesseractGeometrySave"),help=h.find(frame,"tesseractSizeHelp"),dimension=h.find(frame,"tesseractDimensionLock");
+     if(!h.check(proj.geometrySaveAvailable&&save.available&&save.compactIconOnly&&dimension.x<help.x&&help.x<save.x
+         &&save.x+save.width<=save.parent.width,"expanded adjacent explicit geometry Save"))return;
+     reveal(save);pointer.mouseClick(save,save.width/2,save.height/2,Qt.LeftButton,Qt.NoModifier,0);
      h.phase++;return;
    }
    if(h.phase===9){

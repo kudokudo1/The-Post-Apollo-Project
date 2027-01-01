@@ -8,16 +8,18 @@ Personal iPhone scope is the enrolled handset default messaging route;
 it never verifies or selects a carrier line or account.
 C2a remains closed and no C3e/C5 production PHONE issuer is connected.
 """
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from desktop_host_lifecycle_v0 import DesktopHostLifecycle
 from desktop_session_host_v0 import PrivateConnectionIdentity
-from BlueFerryHostReplyPort import OriginalReply, original_commitment, valid_original
+from BlueFerryHostReplyPort import (OriginalReply, original_commitment, valid_original, resolve_notification_original)
+from PhoneNotificationBinding import PrivateNotificationBinding, same_live_binding
 from PhoneDefaultRouteObservation import (DEFAULT_ROUTE, PrivateDefaultRouteCandidate,
                                           observe_default_route)
 
 PROVIDER = "blueferry-phone"
 CONSUMER = "social-phone"
+NOTIFICATION_CONSUMER = "notifications-phone"
 OPERATION = "messages.send"
 
 
@@ -30,6 +32,8 @@ class PrivatePhoneSendPreparation:
     route_scope: str
     candidate_route: PrivateDefaultRouteCandidate = field(repr=False)
     original_sha256: str
+    consumer: str = CONSUMER
+    notification_binding: PrivateNotificationBinding | None = field(default=None, repr=False)
 
 
 class PhoneSendConnectionPreparation:
@@ -82,7 +86,47 @@ class PhoneSendConnectionPreparation:
             return None
         return candidate
 
+    def prepare_notification(self, binding: PrivateNotificationBinding, *, rows, operation_id, body):
+        """Construct a private exact Notification candidate, NOT a grant.
+
+        The independent owner still must authenticate the provider and
+        notification server, validate the challenge and obtain scoped consent.
+        The caller retains the original only inside its protected owner.
+        """
+        if type(binding) is not PrivateNotificationBinding:
+            return None
+        candidate = resolve_notification_original(rows=rows, profile=binding.profile,
+            incoming_handle=binding.incoming_handle, operation_id=operation_id, body=body)
+        if candidate is None:
+            return None
+        prepared = self.prepare(candidate.original)
+        if prepared is None or prepared.candidate_route.provider_owner != binding.provider_owner:
+            return None
+        return replace(prepared, consumer=NOTIFICATION_CONSUMER,
+                       notification_binding=binding), candidate.original
+
+    def still_matches_notification(self, prepared, original, *, binding, rows):
+        """Re-resolve the exact original from a fresh live-card binding."""
+        if (type(prepared) is not PrivatePhoneSendPreparation
+                or prepared.consumer != NOTIFICATION_CONSUMER
+                or not same_live_binding(prepared.notification_binding, binding)
+                or not valid_original(original)):
+            return False
+        candidate = resolve_notification_original(rows=rows, profile=binding.profile,
+            incoming_handle=binding.incoming_handle, operation_id=original.operation_id,
+            body=original.body)
+        return (candidate is not None and candidate.original == original
+                and self._still_matches_original(prepared, original)
+                and prepared.candidate_route.provider_owner == binding.provider_owner)
+
     def still_matches(self, prepared: PrivatePhoneSendPreparation,
+                      original: OriginalReply) -> bool:
+        # Social consent and notification consent must never be interchangeable.
+        return (type(prepared) is PrivatePhoneSendPreparation
+                and prepared.consumer == CONSUMER and prepared.notification_binding is None
+                and self._still_matches_original(prepared, original))
+
+    def _still_matches_original(self, prepared: PrivatePhoneSendPreparation,
                       original: OriginalReply) -> bool:
         """Only current private binding consistency, never send permission."""
         if (type(prepared) is not PrivatePhoneSendPreparation or not valid_original(original)

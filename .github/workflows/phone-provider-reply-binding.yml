@@ -1,0 +1,48 @@
+name: PHONE provider live notification binding
+on:
+  pull_request:
+    paths:
+      - 'integrations/blueferry/**'
+      - 'services/connections/phone/**'
+      - '.github/workflows/phone-provider-reply-binding.yml'
+permissions:
+  contents: read
+jobs:
+  pinned-provider-private-bus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: erikwb/blueferry
+          ref: 77ff1f657aeea08cdb86e32cced865ca88d405ab
+          path: pinned-blueferry
+          persist-credentials: false
+      - name: Apply exact reviewed provider patch sequence
+        run: |
+          cd pinned-blueferry
+          git apply --check ../integrations/blueferry/notification-profile-v0.9.1.patch
+          git apply ../integrations/blueferry/notification-profile-v0.9.1.patch
+          git apply --check ../integrations/blueferry/notification-reply-binding-v0.9.1.patch
+          git apply ../integrations/blueferry/notification-reply-binding-v0.9.1.patch
+          PYTHONPATH=src python3 -B ../integrations/blueferry/test_notification_reply_binding_provider.py
+          python3 tools/lint_mainloop.py
+          cp ../integrations/blueferry/test_notification_reply_native.py tests/test_notification_reply_binding_pa_native.py
+      - name: Native packages for isolated private bus only
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-dbus python3-gi python3-venv gir1.2-secret-1 dbus
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/phone-provider-venv"
+          "$RUNNER_TEMP/phone-provider-venv/bin/python" -m pip install 'pytest>=7,<9' 'cryptography>=41' 'phonenumbers>=8.12' 'regex>=2022.10.31' 'typer>=0.9'
+      - name: Verify actual native sender isolation and upstream contracts
+        working-directory: pinned-blueferry
+        run: |
+          dbus-run-session --config-file=tests/dbus-test.conf -- sh -ec '
+            export DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
+            export BLUEFERRY_TEST_DBUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
+            export PYTHONPATH="$PWD/src"
+            "$RUNNER_TEMP/phone-provider-venv/bin/python" -B -m pytest -q tests/test_notification_reply_binding_pa_native.py tests/test_dbus_contract.py tests/test_libnotify.py
+          '

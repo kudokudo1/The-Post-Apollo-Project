@@ -4,6 +4,7 @@ No socket, device, live identity, message, consent or production grant. The
 full HTTPS/loopback witness is separately exercised by the existing Identity CI.
 """
 import base64
+import json
 from dataclasses import replace
 from pathlib import Path
 import sys
@@ -23,6 +24,7 @@ from desktop_session_host_v0 import DesktopSessionHost, TrustedHostConfig
 from host_oidc_code_exchange_v0 import HostOidcCodeExchange, HostOidcExchangeConfig
 from BlueFerryHostReplyPort import OriginalReply
 from PhoneSendConnectionPreparation import PhoneSendConnectionPreparation
+from PhoneNotificationBinding import parse_binding, same_live_binding, SCHEMA
 from PhoneDefaultRouteObservation import (DEFAULT_ROUTE, PrivateDefaultRouteCandidate, observe_default_route, _candidate_device)
 
 ISSUER="https://idp.fixture.invalid/realms/test"
@@ -105,6 +107,53 @@ class Tests(unittest.TestCase):
         self.assertFalse(self.connector.still_matches(p,ORIGINAL))
         self.seat=True
         self.assertIsNone(self.connector.prepare(ORIGINAL))
+    def test_notification_binding_exact_fresh_identity_and_separate_scope(self):
+        def binding(challenge="a"*64, **edits):
+            request=dict(notification_id=42,token="1"*64,challenge=challenge,profile=PROFILE,
+                         provider_owner=self.route.provider_owner,server_owner=":1.8")
+            value=dict(schema=SCHEMA,notificationId=42,token=request["token"],
+                       challenge=challenge,profile=PROFILE,incomingHandle="fixture-native-handle")
+            value.update(edits)
+            return parse_binding(json.dumps(value),**request)
+        rows=[dict(key="fixture-thread",name="identical display",is_group=False,reply_ready=True,
+                   unread=True,messages_truncated=False,recipients=[ORIGINAL.recipient],
+                   messages=[dict(handle="fixture-native-handle",body="fictional incoming",
+                     timestamp="2026-01-01T12:00:00+00:00",outgoing=False,read=False)])]
+        first=binding()
+        self.assertIsNotNone(first)
+        self.assertIsNone(binding(profile="wrong"))
+        self.assertIsNone(binding(notificationId=True))
+        self.assertIsNone(binding(incomingHandle="\x00bad"))
+        self.assertIsNone(binding(unexpected="no"))
+        self.assertIsNone(self.connector.prepare_notification(first,rows=rows,
+            operation_id=ORIGINAL.operation_id,body=ORIGINAL.body))
+        self.assertEqual(self.callback(),{"status":"SIGNED_IN"})
+        prepared,original=self.connector.prepare_notification(first,rows=rows,
+            operation_id=ORIGINAL.operation_id,body=ORIGINAL.body)
+        self.assertEqual(original,ORIGINAL)
+        self.assertEqual(prepared.consumer,"notifications-phone")
+        self.assertFalse(self.connector.still_matches(prepared,original))
+        self.assertFalse(self.connector.still_matches_notification(prepared,original,binding=first,rows=rows))
+        fresh=binding("b"*64)
+        self.assertTrue(same_live_binding(first,fresh))
+        self.assertTrue(self.connector.still_matches_notification(prepared,original,binding=fresh,rows=rows))
+        self.assertFalse(self.connector.still_matches_notification(prepared,replace(original,body="changed"),binding=fresh,rows=rows))
+        social_prepared=self.connector.prepare(original)
+        self.assertFalse(self.connector.still_matches_notification(social_prepared,original,binding=fresh,rows=rows))
+        for edit in (dict(server_owner=":1.9"),dict(provider_owner=":1.99"),
+                     dict(incoming_handle="other"),dict(token="2"*64),dict(notification_id=43)):
+            self.assertFalse(self.connector.still_matches_notification(prepared,original,binding=replace(fresh,**edit),rows=rows))
+        rows[0]["recipients"]=["other@example.invalid"]
+        self.assertFalse(self.connector.still_matches_notification(prepared,original,binding=fresh,rows=rows))
+        rows[0]["recipients"]=[ORIGINAL.recipient]
+        rows[0]["messages"][0]["outgoing"]=True
+        self.assertFalse(self.connector.still_matches_notification(prepared,original,binding=fresh,rows=rows))
+        rows[0]["messages"][0]["outgoing"]=False
+        self.seat=False
+        self.assertFalse(self.connector.still_matches_notification(prepared,original,binding=fresh,rows=rows))
+        self.assertFalse(self.connector.status()["canSend"])
+        self.assertFalse(self.connector.status()["grantEnabled"])
+
     def test_default_route_requires_exact_current_candidate(self):
         self.assertEqual(self.callback(),{"status":"SIGNED_IN"})
         prepared=self.connector.prepare(ORIGINAL)

@@ -194,6 +194,7 @@ Item {
     // Top edge of the visible cap, not the socket or glyph. A housing can
     // use this alignment without repositioning the shared close control.
     readonly property real closeCapTop: header.y + (topEdgeClose ? closeSlot.y : close.y)
+        + (close.plasticFace ? close.plasticFaceTop : 0)
     readonly property Component closeTopOpenerArt: headerPlasticMaterial?.closeTopOpenerArt ?? null
     readonly property bool topEdgeClose: headerPlasticMaterial?.closeLegendOnChassis === true
     readonly property real closeTopOverhang: topEdgeClose ? Math.max(0,headerPlasticMaterial.closeTopOverhang ?? 0) : 0
@@ -204,8 +205,6 @@ Item {
     readonly property point closeTopHostPoint: closeTopHost
         ? Qt.point(headerPlasticMaterial.closeTopOrigin.x + closeTopHit.x,
             headerPlasticMaterial.closeTopOrigin.y + closeTopHit.y) : Qt.point(0,0)
-
-        + (close.plasticFace ? close.plasticFaceTop : 0)
     property int dividerTopGap: 6
     property int bodyGap: 10
     property int popupCompactTop: body.y

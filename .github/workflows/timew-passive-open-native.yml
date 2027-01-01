@@ -7,6 +7,7 @@ on:
       - 'services/time/MachineCheckpointStore.py'
       - 'services/time/MachineWindowResolver.py'
       - 'tests/fixtures/TimeWPassiveOpenNative.qml'
+      - 'tests/fixtures/TimeWStoredNotesNative.qml'
       - 'tests/timew/run_machine_passive_open_native.sh'
       - '.github/workflows/timew-passive-open-native.yml'
 permissions:
@@ -28,3 +29,4 @@ jobs:
         with:
           persist-credentials: false
       - run: bash tests/timew/run_machine_passive_open_native.sh ${{ matrix.backend }}
+      - run: bash tests/timew/run_machine_passive_open_native.sh ${{ matrix.backend }} notes

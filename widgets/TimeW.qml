@@ -990,9 +990,22 @@ PanelWindow {
     property string machineGeometryVerifyId: ""
     property string machineGeometryVerifyStatus: "NOT VERIFIED // READ-ONLY CHECK AVAILABLE"
     property var machineGeometryVerifyResult: null
-    // STORED name overlays are read-only; private notes load only on EDIT.
+    // Only the selected STORED record is read for inline versioned editing.
     property var machineNotesNameOverlay: ({})
     property bool machineNotesEditorOpen: false
+    property bool machineNoteExpanded: false
+    readonly property bool machineNotesContext: menuOpen && selectedMode === "machine"
+        && machineStoredViewOpen && !!machineSavedItem
+    readonly property bool machineNotesReadReady: machineNotesContext
+        && !machineSaveBridgeBusy && !machineStoreBusy && !machineAutoRestoreBusy
+        && !machineNotesDirty && machineNotesCheckpointId !== machineSavedItem.id
+    onMachineNotesReadReadyChanged: {
+        if (machineNotesReadReady)
+            Qt.callLater(machineRequestNotesRead);
+    }
+    readonly property bool machineNotesEditable: machineNotesContext
+        && !!machineNotesLoaded && machineNotesLoaded.checkpoint_id === machineSavedItem.id
+        && !machineSaveBridgeBusy && !machineStoreBusy && !machineAutoRestoreBusy
     property var machineNotesLoaded: null
     property string machineNotesCheckpointId: ""
     property string machineNotesDraftName: ""
@@ -1076,11 +1089,26 @@ PanelWindow {
 
     function machineNotesDiscard() {
         machineNotesEditorOpen = false;
+        machineNoteExpanded = false;
         machineNotesLoaded = null;
         machineNotesCheckpointId = "";
         machineNotesDraftName = "";
         machineNotesDraftText = "";
         machineNotesStatus = "NOTES // CLOSED";
+    }
+
+    function machineNotesCancel() {
+        if (machineSaveBridgeBusy || machineStoreBusy || machineAutoRestoreBusy)
+            return;
+        machineNoteExpanded = false;
+        if (machineNotesLoaded && machineSavedItem
+                && machineNotesLoaded.checkpoint_id === machineSavedItem.id) {
+            machineNotesDraftName = machineNotesLoaded.display_name;
+            machineNotesDraftText = machineNotesLoaded.note;
+            machineNotesStatus = "NOTES // CHANGES DISCARDED";
+        } else {
+            machineNotesDiscard(); // Retry selected read, never a write.
+        }
     }
 
     function machineRequestNotesList() {
@@ -1101,9 +1129,7 @@ PanelWindow {
             machineNotesStatus = "UNSAVED NOTES // SAVE OR CANCEL FIRST";
             return;
         }
-        if (!menuOpen || selectedMode !== "machine" || !machineStoredViewOpen
-                || !machineSavedItem || machineSaveBridgeBusy
-                || machineStoreBusy || machineAutoRestoreBusy)
+        if (!machineNotesReadReady)
             return;
         machineNotesEditorOpen = true;
         machineNotesCheckpointId = machineSavedItem.id;
@@ -7030,13 +7056,56 @@ PanelWindow {
                                 labelTextFormatter: TimePunctuation.plain
                             }
                         }
-                        TimeHashText {
-                            glowActive: timew.menuOpen
+                        Row {
+                            visible: !!timew.machineSavedItem
                             width: parent.width
-                            text: timew.machineNotesNameForItem(timew.machineSavedItem)
-                            color: Colors.orange
-                            font.pixelSize: 12
-                            elide: Text.ElideRight
+                            height: 34
+                            spacing: 6
+                            TextField {
+                                id: machineNotesNameInput
+                                objectName: "machineCheckpointRename"
+                                readOnly: !timew.machineNotesEditable
+                                width: Math.max(0, parent.width - notePlus.width - parent.spacing)
+                                height: 34
+                                maximumLength: 48
+                                text: timew.machineNotesLoaded ? timew.machineNotesDraftName
+                                      : timew.machineNotesNameForItem(timew.machineSavedItem)
+                                placeholderText: "CHECKPOINT NAME"
+                                color: Colors.magenta
+                                placeholderTextColor: Colors.cyan
+                                selectionColor: Colors.magenta
+                                selectedTextColor: Colors.black
+                                font.family: "GohuFont 11 Nerd Font Mono"
+                                font.pixelSize: 11
+                                leftPadding: 7
+                                rightPadding: 7
+                                background: Rectangle {
+                                    color: Colors.black
+                                    border.width: 1
+                                    border.color: machineNotesNameInput.activeFocus
+                                                  ? Colors.magenta : Colors.cyan
+                                }
+                                onTextEdited: timew.machineNotesDraftName = text
+                            }
+                            ActionButton {
+                                id: notePlus
+                                objectName: "machineCheckpointNotePlus"
+                                width: 30
+                                height: parent.height
+                                label: "+"
+                                Accessible.name: "Add or edit checkpoint note"
+                                labelPixelSize: 14
+                                contentPadding: 2
+                                accentColor: timew.machineNotesLoaded && timew.machineNotesLoaded.note
+                                             ? Colors.orange : Colors.cyan
+                                selected: timew.machineNoteExpanded
+                                available: timew.machineNotesEditable
+                                onLeftClicked: {
+                                    timew.machineNoteExpanded = true;
+                                    Qt.callLater(() => machineNotesTextInput.forceActiveFocus());
+                                }
+                                interiorGlowEnabled: timew.menuOpen
+                            }
                         }
                         TimeHashText {
                             glowActive: timew.menuOpen
@@ -7060,36 +7129,16 @@ PanelWindow {
                             font.pixelSize: 11
                             elide: Text.ElideRight
                         }
-                        Row {
-                            width: parent.width
-                            height: 32
-                            spacing: 8
-                            ActionButton {
-                                width: parent.width
-                                height: parent.height
-                                label: timew.machineNotesEditorOpen
-                                       ? "NOTES // REFRESH SELECTED" : "NOTES // RENAME"
-                                labelPixelSize: 10
-                                accentColor: Colors.magenta
-                                available: !!timew.machineSavedItem
-                                           && !timew.machineNotesDirty
-                                           && !timew.machineSaveBridgeBusy
-                                           && !timew.machineStoreBusy
-                                           && !timew.machineAutoRestoreBusy
-                                onLeftClicked: timew.machineRequestNotesRead()
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
-                            }
-                        }
                         Column {
                             id: machineStoredNotesEditor
-                            visible: timew.machineNotesEditorOpen
+                            visible: !!timew.machineSavedItem
                             width: parent.width
                             spacing: 7
 
                             TimeHashText {
                                 glowActive: timew.menuOpen
                                 width: parent.width
+                                visible: timew.machineNoteExpanded
                                 text: "CHECKPOINT NOTES // OPTIONAL PERSONAL METADATA"
                                 color: Colors.magenta
                                 font.pixelSize: 10
@@ -7116,33 +7165,11 @@ PanelWindow {
                                 font.pixelSize: 10
                                 elide: Text.ElideRight
                             }
-                            TextField {
-                                id: machineNotesNameInput
-                                visible: !!timew.machineNotesLoaded
-                                width: parent.width
-                                height: 34
-                                maximumLength: 48
-                                text: timew.machineNotesDraftName
-                                placeholderText: "CHECKPOINT NAME"
-                                color: Colors.magenta
-                                placeholderTextColor: Colors.cyan
-                                selectionColor: Colors.magenta
-                                selectedTextColor: Colors.black
-                                font.family: "GohuFont 11 Nerd Font Mono"
-                                font.pixelSize: 11
-                                leftPadding: 7
-                                rightPadding: 7
-                                background: Rectangle {
-                                    color: Colors.black
-                                    border.width: 1
-                                    border.color: machineNotesNameInput.activeFocus
-                                                  ? Colors.magenta : Colors.cyan
-                                }
-                                onTextEdited: timew.machineNotesDraftName = text
-                            }
                             TextArea {
                                 id: machineNotesTextInput
-                                visible: !!timew.machineNotesLoaded
+                                objectName: "machineCheckpointNote"
+                                visible: timew.machineNoteExpanded && !!timew.machineNotesLoaded
+                                readOnly: !timew.machineNotesEditable
                                 width: parent.width
                                 height: 114
                                 text: timew.machineNotesDraftText
@@ -7168,7 +7195,7 @@ PanelWindow {
                             }
                             TimeHashText {
                                 glowActive: timew.menuOpen
-                                visible: !!timew.machineNotesLoaded
+                                visible: timew.machineNoteExpanded && !!timew.machineNotesLoaded
                                 width: parent.width
                                 text: timew.machineNotesDraftText.length + " / 1024 // "
                                       + (timew.machineNotesDirty
@@ -7181,29 +7208,31 @@ PanelWindow {
                                 width: parent.width
                                 height: 32
                                 spacing: 6
-                                ActionButton {
-                                    width: (parent.width - 6) / 2
+                                SaveButton {
+                                    objectName: "machineCheckpointNoteSave"
+                                    width: 46
                                     height: parent.height
-                                    label: "SAVE NOTES"
-                                    labelPixelSize: 10
-                                    accentColor: Colors.orange
-                                    available: !!timew.machineNotesLoaded
+                                    actionCaption: "Save checkpoint name and note"
+                                    compactIconOnly: true
+                                    saved: timew.machineNotesEditable && !timew.machineNotesDirty
+                                        && timew.machineNotesStatus.startsWith("NOTES SAVED")
+                                    available: timew.machineNotesEditable
                                                && timew.machineNotesDirty
                                                && timew.machineNotesInputValid
-                                               && !timew.machineSaveBridgeBusy
-                                               && !timew.machineStoreBusy
-                                    onLeftClicked: timew.machineSaveNotes()
+                                    onSaveRequested: timew.machineSaveNotes()
                                     interiorGlowEnabled: timew.menuOpen
-                                    labelTextFormatter: TimePunctuation.plain
                                 }
-                                ActionButton {
-                                    width: (parent.width - 6) / 2
+                                CancelButton {
+                                    objectName: "machineCheckpointNoteCancel"
+                                    width: Math.min(100, Math.max(0, parent.width - 52))
                                     height: parent.height
-                                    label: "CANCEL // CLOSE"
+                                    label: "CANCEL"
                                     labelPixelSize: 10
-                                    accentColor: Colors.magenta
                                     available: !timew.machineSaveBridgeBusy
-                                    onLeftClicked: timew.machineNotesDiscard()
+                                               && !timew.machineStoreBusy && !timew.machineAutoRestoreBusy
+                                               && (timew.machineNotesDirty || timew.machineNoteExpanded
+                                                   || !timew.machineNotesLoaded)
+                                    onTriggered: timew.machineNotesCancel()
                                     interiorGlowEnabled: timew.menuOpen
                                     labelTextFormatter: TimePunctuation.plain
                                 }

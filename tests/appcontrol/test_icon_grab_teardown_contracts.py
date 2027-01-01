@@ -37,7 +37,20 @@ safe = (ROOT / "components" / "SafeDropShadow.qml").read_text()
 assert "safeSource.Window.window !== null" in safe
 assert "source: sourceAttached ? safeSource : null" in safe
 
-assert "selectorIconColorSampler.Window.window !== null" in text
-assert "selectedIconColorSampler.Window.window !== null" in text
+# Both deferred cleanup closures pin their own Canvas and owner before
+# returning to the event loop. A retired QML object must not be dereferenced.
+for sampler, owner in (("selectorIconColorSampler","selectorAppIconBox"),
+                       ("selectedIconColorSampler","selectedAppIconBox")):
+    start=text.index(f"const sampler = {sampler};")
+    end=text.index("});",start)
+    cleanup=text[start:end]
+    assert f"const owner = {owner};" in cleanup
+    assert "!sampler || !owner || owner.Window.window === null" in cleanup
+    assert 'typeof owner.scheduleResample !== "function"' in cleanup
+    assert "sampler.Window.window !== null" in cleanup
+    assert "sampler.unloadImage(" in cleanup
+    assert 'sampler.sampleSource = "";' in cleanup
+    assert "owner.iconGrabResult = null;" in cleanup
+    assert "owner.scheduleResample();" in cleanup
 
 print("AppControl icon grab teardown contracts: PASS")

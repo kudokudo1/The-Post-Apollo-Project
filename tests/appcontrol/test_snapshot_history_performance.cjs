@@ -466,7 +466,8 @@ test('mini graph scroll moves one trace layer, not every rectangle', () => {
     const trace = mini.slice(layerStart);
     assert.match(controls, /clip: true/);
     assert.match(controls, /duration: root.scrollDuration/);
-    assert.match(controls, /model: 3\s+delegate: Rectangle/);
+    assert.match(controls, /property int gridLineCount: 3/);
+    assert.match(controls, /model: Math.max\(0,Math.min\(12,root.gridLineCount\)\)\s+delegate: Rectangle/);
     assert.match(controls, /readonly property bool fillReady:\s*graphPoints.length >= 2/);
     assert.match(trace, /anchors.fill: parent\s+transform: Translate \{\s*x: root\.graphScrollOffset\s*\}/);
     assert.equal((mini.match(/root\.graphScrollOffset/g) || []).length, 1,
@@ -491,7 +492,12 @@ test('batched mini trace preserves legacy fill geometry, segment widths and orde
     const end=miniSource.indexOf('    // The original grid remains stationary',start);
     assert.ok(start>=0&&end>start);
     const painter=new Function(paintSource.replace(/^\.pragma library\s*/, '')+'\nreturn {drawSegments,drawPointTrace};')();
-    const draw=new Function('TracePaint',miniSource.slice(start,end)+'\nreturn {drawNormalTrace,drawCombiTrace};')(painter);
+    const style={};
+    for(const key of ['traceFillOpacity','traceFillColorOverride','traceFillShape','traceLineWidth','traceGlowWidth','traceGlowOpacity','historyLimit']) {
+        const value=miniSource.match(new RegExp('property \\w+ '+key+': ([^\\n]+)'))?.[1];
+        assert.ok(value,key);style[key]=JSON.parse(value);
+    }
+    const draw=new Function('TracePaint','root',miniSource.slice(start,end)+'\nreturn {drawNormalTrace,drawCombiTrace};')(painter,style);
     function context() {
         const calls=[];
         return {calls,globalAlpha:1,fillStyle:'',
@@ -520,7 +526,7 @@ test('batched mini trace preserves legacy fill geometry, segment widths and orde
     assert.deepEqual(empty.calls,[]);
     const bad=context();draw.drawNormalTrace(bad,[{x:NaN,y:2},{x:10,y:10}],82,40,'magenta');
     assert.deepEqual(bad.calls,[]);
-    assert.match(miniSource,/drawSegments\(ctx, points, color, 6, 2, 0.20\)/);
+    assert.match(miniSource,/drawSegments\(ctx, points, color, root.traceGlowWidth, root.traceLineWidth, root.traceGlowOpacity\)/);
     assert.match(miniSource,/TracePaint.drawPointTrace\(ctx, points, w, h, slots, color,\s*1.5, 0.8, 0.055, 4, 1.5, 0.18\)/);
     for (const color of ['orange','magenta','cyan','white']) {
         const track=context();

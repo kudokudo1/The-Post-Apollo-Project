@@ -102,3 +102,19 @@ means no empty group persists, or completion produces no capacity gain,
 the run retains the actual class evidence, reports blocked qualification,
 and rolls back. There is no artificial forced allocation or cleaner
 disable to create a favorable result.
+
+## Constrained-allocation evidence extension (test only)
+
+The additional workload writes at most 64 fresh 128 MiB ordinary files on the
+already-verified disposable 8 GiB virtual disk, removes a contiguous majority,
+checksums the retained files and independently measures all allocation classes.
+It attempts the **unchanged V2** empty-only operation once on this new workload
+only if physical unallocated is at most 1 MiB, at least 1 GiB remains free inside
+data groups, the data pool is populated and committed empty data groups exist.
+It records metadata pressure separately; a positive result at low metadata
+usage is not proof for high-metadata-pressure recovery. The fixture reports
+blocked if the desired state disappears (including normal background cleaner
+behavior), no empty groups are observed, or the measured physical delta is not
+positive. The retained files and Atomic rollback are still verified. No V3
+helper, production headroom threshold, low-usage relocation, broad balance,
+or production approval is introduced by this evidence-only experiment.

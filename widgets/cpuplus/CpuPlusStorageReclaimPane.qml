@@ -17,16 +17,26 @@ Item {
     readonly property var volume: volumes.find(v=>identity(v)===chosenVolume) ?? volumes[0] ?? null
     readonly property string volumeIdentity: identity(volume)
     readonly property string actionKey: StorageReclaim.key(volume)
-    readonly property bool metadataKnown: volume?.state==="available" && validBytes(volume.usedBytes)
-        && validBytes(volume.allocatedBytes) && volume.allocatedBytes>0 && volume.usedBytes<=volume.allocatedBytes
-    readonly property bool physicalKnown: validBytes(volume?.unallocatedBytes) && validBytes(volume?.physicalTotalBytes)
-        && volume.physicalTotalBytes>0 && volume.unallocatedBytes<=volume.physicalTotalBytes
-    readonly property real metadataFraction: metadataKnown ? volume.usedBytes/volume.allocatedBytes : 0
-    readonly property real physicalFraction: physicalKnown ? volume.unallocatedBytes/volume.physicalTotalBytes : 0
-    readonly property color metadataInk: !metadataKnown ? Colors.white : metadataFraction>=.95 ? Colors.red
-        : metadataFraction>=.85 ? Colors.orange : Colors.resourceColor("STORAGE")
-    readonly property color physicalInk: !physicalKnown ? Colors.white : physicalFraction<.01 ? Colors.red
-        : physicalFraction<.05 ? Colors.orange : Colors.cyan
+    readonly property var metadataReading: capacityReading(volume,"metadata",visible)
+    readonly property var physicalReading: capacityReading(volume,"physical",visible)
+    readonly property bool metadataKnown: metadataReading.known
+    readonly property bool physicalKnown: physicalReading.known
+    readonly property real metadataFraction: metadataReading.fraction
+    readonly property real physicalFraction: physicalReading.fraction
+    readonly property color metadataInk: !metadataKnown ? Colors.white : metadataReading.state==="critical" ? Colors.red
+        : metadataReading.state==="warning" ? Colors.orange : Colors.resourceColor("STORAGE")
+    readonly property color physicalInk: !physicalKnown ? Colors.white : physicalReading.state==="critical" ? Colors.red
+        : physicalReading.state==="warning" ? Colors.orange : Colors.cyan
+    function capacityReading(v,kind,active) {
+        const physical=kind==="physical";
+        const used=physical?v?.unallocatedBytes:v?.usedBytes;
+        const total=physical?v?.physicalTotalBytes:v?.allocatedBytes;
+        const known=(physical||v?.state==="available")&&validBytes(used)&&validBytes(total)&&total>0&&used<=total;
+        const fraction=known?used/total:0;
+        const state=!known?"unavailable":physical?(fraction<.01?"critical":fraction<.05?"warning":"normal")
+            :(fraction>=.95?"critical":fraction>=.85?"warning":"normal");
+        return {key:identity(v)+"/"+kind,known:known,fraction:fraction,active:active,state:state};
+    }
     function validBytes(n) { return Number.isSafeInteger(n) && n>=0; }
     function bytes(n) { return validBytes(n) ? StorageReclaim.bytes(n) : "UNAVAILABLE"; }
     function selectSection(index) {
@@ -52,12 +62,14 @@ Item {
         required property bool known
         required property real fraction
         required property color ink
+        required property var reading
         property string labelName: ""
         property string barName: ""
         spacing: 2
         CpuPlusMemoryReadout {
             objectName: meter.labelName
-            width: parent.width
+            width: parent.width;height:14
+            verticalAlignment:Text.AlignVCenter
             text: meter.label+" // "+meter.value
             color: meter.ink
             font.pixelSize: 10
@@ -72,10 +84,14 @@ Item {
                 anchors.fill: parent; anchors.margins: 3
                 color: meter.ink; opacity: meter.known ? .22 : 0
             }
+            ObservedGaugeMotion {
+                id: gaugeMotion
+                observation:meter.reading
+            }
             Rectangle {
                 objectName: meter.barName+"Fill"
                 x:3;y:3;height:Math.max(0,parent.height-6)
-                width: meter.known ? Math.max(0,parent.width-6)*meter.fraction : 0
+                width: Math.max(0,parent.width-6)*gaugeMotion.displayedFraction
                 color: meter.ink; opacity: .85
             }
         }
@@ -99,6 +115,7 @@ Item {
             value: pane.metadataKnown ? pane.bytes(pane.volume.usedBytes)+" / "+pane.bytes(pane.volume.allocatedBytes)
                 +" · "+(pane.metadataFraction*100).toFixed(2)+"%" : "UNAVAILABLE"
             known:pane.metadataKnown;fraction:pane.metadataFraction;ink:pane.metadataInk
+            reading:pane.metadataReading
             barName:"systemFilesystemMetadataBar";labelName:"systemFilesystemMetadataValue"
         }
         CapacityMeter {
@@ -106,6 +123,7 @@ Item {
             label: "DEVICE UNALLOCATED"
             value: pane.bytes(pane.volume?.unallocatedBytes)+(pane.physicalKnown ? " / "+pane.bytes(pane.volume.physicalTotalBytes) : "")
             known:pane.physicalKnown;fraction:pane.physicalFraction;ink:pane.physicalInk
+            reading:pane.physicalReading
             barName:"cpuplusStorageUnallocatedBar";labelName:"systemFilesystemUnallocated"
         }
         Rectangle { objectName:"cpuplusStorageCapacityDivider";width:parent.width;height:1;color:Colors.cyan }

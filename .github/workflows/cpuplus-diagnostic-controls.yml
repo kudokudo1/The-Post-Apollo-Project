@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - "services/diagnostics/**"
+      - "components/ObservedGaugeMotion.qml"
+      - "widgets/appcontrol/SystemMonitorView.qml"
+      - "widgets/cpuplus/CpuPlusStorageReclaimPane.qml"
+      - "widgets/cpuplus/CpuPlusSwapComposition.qml"
+      - "tests/cpuplus/test_observed_gauges_qt.py"
       - "widgets/cpuplus/CpuPlusDiagnosticsPane.qml"
       - "widgets/cpuplus/CpuPlusDiagnosticWorkshop.qml"
       - "widgets/cpuplus/CpuPlusDiagnosticSlider.qml"
@@ -110,6 +115,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libxkbcommon0
           python -m pip install PySide6==6.10.1
           python -B tests/cpuplus/test_diagnostic_fit_qt.py
+          python -B tests/cpuplus/test_observed_gauges_qt.py
   native-continuity:
     runs-on: ubuntu-latest
     timeout-minutes: 12

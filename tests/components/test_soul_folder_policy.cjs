@@ -46,3 +46,6 @@ assert.deepEqual(Array.from(c.rows(stable,stable.layers),r=>r.id),["f","a","c","
 stable.layerFolders[0].collapsed=true;assert.deepEqual(Array.from(c.rows(stable,stable.layers,true),r=>r.id),["b","f"]);
 assert.deepEqual(ids(c.build(stable,[{layer:b,item:"b"},{layer:d,item:"c"}])),["begin:f","layer:c","end:f","layer:b"]);
 console.log("TOP FIRST FOLDER STACK POLICY PASS");
+const throughBoard={layers:[{id:"a",visible:true,opacity:100},{id:"adjust",visible:true,opacity:100,folderId:"f",storageType:"adjustment",adjustment:{brightness:15}}],layerFolders:[{id:"f",parentId:"",blendMode:"pass-through",opacity:50}]};
+const throughOps=c.build(throughBoard,throughBoard.layers.map(l=>({layer:l,item:l.id})));assert.equal(throughOps[1].passThrough,true);assert.equal(throughOps[2].kind,"adjustment");assert.equal(throughOps[3].mode,"pass-through");assert.equal(throughOps[3].opacity,.5);assert.equal(c.maxDepth(throughOps),1);
+console.log('GROUP PASS THROUGH GRAPH PASS');

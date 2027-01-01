@@ -81,10 +81,10 @@ Item{
         }
         const q=queue[index],token=runningRevision;
         if(q.kind==="begin"){
-            groupStack.push({id:q.id,rgba:accumulator});accumulator=new Uint8Array(pixelWidth*pixelHeight*4);index++;nextSource();return;
+            groupStack.push({id:q.id,rgba:accumulator,passThrough:q.passThrough===true});accumulator=q.passThrough===true?new Uint8Array(accumulator):new Uint8Array(pixelWidth*pixelHeight*4);index++;nextSource();return;
         }
         if(q.kind==="end"){
-            const parent=groupStack.pop();if(!parent||parent.id!==q.id||!Blend.compose(parent.rgba,accumulator,q.mode,q.opacity)){fail("GROUP COMPOSITE INVALID");return;}
+            const parent=groupStack.pop();if(!parent||parent.id!==q.id||parent.passThrough!==(q.mode==="pass-through")||!(parent.passThrough?Blend.mixBackdrop(parent.rgba,accumulator,q.opacity):Blend.compose(parent.rgba,accumulator,q.mode,q.opacity))){fail("GROUP COMPOSITE INVALID");return;}
             accumulator=parent.rgba;index++;nextSource();return;
         }
         if(q.kind==="adjustment"){if(q.maskItem){captureItem(q.maskItem,"adjustment-mask",token);return;}if(!Adjustment.apply(accumulator,q.recipe,q.opacity)){fail("INVALID ADJUSTMENT");return;}index++;nextSource();return;}

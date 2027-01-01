@@ -13,6 +13,10 @@ var modes = Object.freeze([
     ["difference","Difference"],["vivid-light","Vivid Light"]
 ].map(row => Object.freeze({id:row[0],label:row[1]})));
 
+// Pass Through is a folder-only compositing operation, never a pigment blend.
+var folderModes = Object.freeze([Object.freeze({id:"pass-through",label:"Pass Through"})].concat(modes));
+function validFolderMode(mode) { return mode==="pass-through"||validMode(mode); }
+
 var maxPixels = 4194304; // tile larger canvases; never allocate the world size
 function validMode(mode) { return modes.some(m => m.id === mode); }
 function clamp(v) { return Math.max(0,Math.min(1,v)); }
@@ -108,4 +112,26 @@ function applyMask(source,mask){
     for(let i=0;i<mask.length;i+=4)if(mask[i+3]!==255||mask[i]!==mask[i+1]||mask[i]!==mask[i+2])return false;
     for(let i=0;i<source.length;i+=4){source[i+3]=Math.round(source[i+3]*mask[i]/255);if(!source[i+3])source[i]=source[i+1]=source[i+2]=0;}
     return true;
+}
+
+// A pass-through group starts with an exact copy of the incoming backdrop.
+// Its whole result is interpolated with the unchanged backdrop in premultiplied
+// RGBA, not composed over that backdrop a second time. This preserves partial
+// alpha and makes group opacity a weight on the whole net effect.
+function mixBackdrop(backdrop,result,opacity=1,mask=null){
+    if(!weightValid(opacity)||!backdrop||!result||backdrop===result||!Number.isInteger(backdrop.length)
+        ||backdrop.length<4||backdrop.length%4||backdrop.length>maxPixels*4
+        ||(backdrop.buffer&&result.buffer&&backdrop.buffer===result.buffer)
+        ||!rangeValid(backdrop,backdrop.length)||!rangeValid(result,backdrop.length))return false;
+    if(mask){if(mask===backdrop||mask===result||!rangeValid(mask,backdrop.length))return false;
+        for(let i=0;i<mask.length;i+=4)if(mask[i+3]!==255||mask[i]!==mask[i+1]||mask[i]!==mask[i+2])return false;}
+    for(let i=0;i<backdrop.length;i+=4){
+        const t=opacity*(mask?mask[i]/255:1);if(!t)continue;
+        if(t===1){for(let c=0;c<4;c++)backdrop[i+c]=result[i+c];continue;}
+        const a=backdrop[i+3]*(1-t),b=result[i+3]*t,ao=a+b;
+        if(ao===0){backdrop[i]=backdrop[i+1]=backdrop[i+2]=backdrop[i+3]=0;continue;}
+        for(let c=0;c<3;c++)backdrop[i+c]=Math.round((a*backdrop[i+c]+b*result[i+c])/ao);
+        backdrop[i+3]=Math.round(ao);
+        if(!backdrop[i+3])backdrop[i]=backdrop[i+1]=backdrop[i+2]=0;
+    }return true;
 }

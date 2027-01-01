@@ -230,11 +230,11 @@ Item{
         SoulCanvasCombo{
             id:blendChoice;objectName:"soulPane6Choice_2"
             width:root.blendChoiceWidth;height:choiceRow.height
-            model:Blend.modes;textRole:"label";currentIndex:Math.max(0,Blend.modes.findIndex(m=>m.id===(root.selectedFolder?.blendMode??root.selectedLayer?.blendMode??"normal")))
+            model:root.selectedFolder?Blend.folderModes:Blend.modes;textRole:"label";currentIndex:Math.max(0,model.findIndex(m=>m.id===(root.selectedFolder?.blendMode??root.selectedLayer?.blendMode??"normal")))
             enabled:!!(root.selectedFolder||root.selectedLayer)&&!root.targetLocked&&!root.actionBusy&&!root.printLayer&&(!!root.selectedFolder||!root.owner.adjustmentLayer(root.selectedLayer)&&!root.owner.isGuideLayer(root.selectedLayer));opacity:enabled?1:.34;Accessible.name:root.selectedFolder?"Folder blend mode":"Layer blend mode"
             font.pixelSize:10;leftPadding:2;rightPadding:8;topPadding:0;bottomPadding:0
             indicatorWidth:8;minimumPopupWidth:145;optionPrefix:"soulBlendOption_";optionIdRole:"id"
-            onActivated:index=>{if(!(root.selectedFolder?root.viewport.doc.setFolderBlend(root.selectedFolder.id,Blend.modes[index].id):root.viewport.doc.setLayerBlend(root.selectedLayer.id,Blend.modes[index].id)))Qt.callLater(()=>blendChoice.currentIndex=Math.max(0,Blend.modes.findIndex(m=>m.id===(root.selectedFolder?.blendMode??root.selectedLayer?.blendMode??"normal"))));}
+            onActivated:index=>{if(!(root.selectedFolder?root.viewport.doc.setFolderBlend(root.selectedFolder.id,model[index].id):root.viewport.doc.setLayerBlend(root.selectedLayer.id,model[index].id)))Qt.callLater(()=>blendChoice.currentIndex=Math.max(0,blendChoice.model.findIndex(m=>m.id===(root.selectedFolder?.blendMode??root.selectedLayer?.blendMode??"normal"))));}
         }
     }
     Controls.Popup{

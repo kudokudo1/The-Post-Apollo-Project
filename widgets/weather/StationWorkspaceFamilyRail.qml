@@ -21,6 +21,8 @@ Column {
             height: 48
             textOnly: true
             horizontalContent: true
+            magickArtwork:modelData.id==="magick"
+            magickArtworkAnimationAllowed:!familyRail.parent||familyRail.y+y+height>0&&familyRail.y+y<familyRail.parent.height
             bordered: false
             labelFontSize: 17
             labelText: modelData.label

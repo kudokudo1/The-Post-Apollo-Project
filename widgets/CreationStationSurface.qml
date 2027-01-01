@@ -791,6 +791,9 @@ ProjectorPanelFrame {
                                                / surface.workshopModes.length)
                             height: rail.height
                             textOnly: true
+                            magickArtwork:modelData.id==="textures"
+                            horizontalContent:magickArtwork
+                            magickArtworkAnimationAllowed:surface.menuOpen&&x+width>rail.contentX&&x<rail.contentX+rail.width
                             labelText: modelData.label
                             labelFontSize: 12
                             bordered: false

@@ -366,6 +366,8 @@ Rectangle {
                     bordered: false
                     textOnly: true
                     labelFontSize: 10
+                    magickArtwork:modelData.path==="home/magick"
+                    magickArtworkSize:Math.max(1,Math.min(18,width-4,height-labelFontSize-6))
                     settingsArtwork: modelData.key === "settings"
                     settingsArtworkSize: Math.max(1, Math.min(18,width-4,height-labelFontSize-6))
                     labelText: modelData.label

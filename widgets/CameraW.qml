@@ -2939,6 +2939,19 @@ PanelWindow {
                 Repeater {
                     model: camera.cameraModeEntries
                     ActionButton {
+                        id:cameraModeButton
+                        readonly property bool magickMode:modelData.id==="magick"
+                        readonly property real magickSize:Math.max(1,Math.min(30,height-4,width*.29))
+                        readonly property real magickCaption:Math.min(labelItem.implicitWidth,Math.max(0,width-magickSize-6))
+                        contentPadding:magickMode?Math.max(0,width-magickCaption):8
+                        labelCenterOffsetX:magickMode?(magickSize+2)/2:0
+                        Loader {
+                            active:cameraModeButton.magickMode&&camera.menuOpen&&cameraModeButton.visible
+                            width:cameraModeButton.magickSize;height:width
+                            x:(parent.width-cameraModeButton.magickSize-2-cameraModeButton.magickCaption)/2
+                            anchors.verticalCenter:parent.verticalCenter
+                            sourceComponent:MagickArtwork{}
+                        }
                         objectName: "cameraMode_" + modelData.id
                         width: Math.max(1,(cameraModes.width - (camera.cameraModeEntries.length-1)*cameraModes.spacing) / camera.cameraModeEntries.length)
                         height: 34

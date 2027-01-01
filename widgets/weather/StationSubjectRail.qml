@@ -23,6 +23,8 @@ Column {
             height: 48
             textOnly: true
             horizontalContent: true
+            magickArtwork:modelData.id==="magick"
+            magickArtworkAnimationAllowed:!subjectRail.parent||subjectRail.y+y+height>0&&subjectRail.y+y<subjectRail.parent.height
             labelFontSize: 17
             bordered: false
             selected: subjectRail.navigator

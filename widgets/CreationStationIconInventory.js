@@ -4,6 +4,7 @@
 var rows=[
     {"id":"chair","label":"Creation Station","path":"creation/creation-station-chair.svg","group":"artwork","source":"assets/creation/creation-station-chair.svg"},
     {"id":"wand","label":"Music Creation Station","path":"creation/music/wand-v26-dock.svg","group":"artwork","source":"assets/creation/music/wand-v26-dock.svg"},
+    {"id":"magick","label":"Magick","path":"icons/magick/default.svg","group":"artwork","source":"assets/icons/magick/default.svg"},
     {"id":"soul","label":"Soul","path":"prism/soul-kudo-compact.svg","group":"artwork","source":"assets/prism/soul-kudo-compact.svg"},
     {"id":"tomograph","label":"Tomograph","path":"tomograph/tomograph.svg","group":"artwork","source":"assets/tomograph/tomograph.svg"},
     {"id":"tesseract","label":"Tesseract","path":"resize/cube-v14a.svg","group":"artwork","source":"assets/resize/cube-v14a.svg"},

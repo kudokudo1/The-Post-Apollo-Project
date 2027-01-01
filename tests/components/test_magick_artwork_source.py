@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Exact approved vectors, native cursor cadence and actual route census."""
+from pathlib import Path
+from xml.etree import ElementTree as ET
+import json,re
+root=Path(__file__).resolve().parents[2]
+def read(path):return (root/path).read_text()
+asset=root/"assets/icons/magick"
+policy=read("components/MagickSparkPolicy.js")
+extract=lambda name:json.loads(re.search(r"const "+name+r"=Object.freeze\((.*?)\);",policy,re.S).group(1))
+roles=extract("DEFAULT");palette=extract("PALETTE");fragments=extract("FRAGMENTS")
+assert roles==["yellow","orange","rose","rose","magenta","cream","rose","orange","yellow","orange","cream","orange"]
+assert palette=={"yellow":"#F2BE4E","orange":"#ED981A","magenta":"#C74EC7","rose":"#C94375","cream":"#FFF4DC"}
+default=ET.parse(asset/"default.svg").getroot();base=ET.parse(asset/"base.svg").getroot()
+group=next(e for e in default if e.get("id")=="music-station-sparks")
+for i,(child,role,fragment) in enumerate(zip(group,roles,fragments),1):
+    assert child.get("fill")==palette[role] and child.get("data-soul-role")==role
+    mask=ET.parse(asset/f"spark-{i:02}-mask.svg").getroot()
+    native=ET.fromstring(fragment.replace("INK","#FFFFFF"))
+    assert ET.tostring(native)==ET.tostring(mask[0])
+    assert native.get("transform")==group.get("transform")
+    child.attrib.pop("data-soul-role");child.attrib.pop("id");child.set("fill","#FFFFFF")
+    assert ET.tostring(child)==ET.tostring(native[0])
+default.remove(group)
+for ident in ("actual-wand-silhouette","thin-continuous-swoosh","broad-swept-trail"):
+    a=next(e for e in default.iter() if e.get("id")==ident)
+    b=next(e for e in base.iter() if e.get("id")==ident)
+    assert ET.tostring(a)==ET.tostring(b)
+assert "Apache License" in (asset/"LICENSE-NOTO-EMOJI.txt").read_text()
+cursor=read("services/input/SoulCursorTheme.py")
+assert "POSES = 78" in cursor and "DELAY_MS = 33" in cursor
+clock=read("components/MagickSparkClock.qml")
+assert "interval:198;repeat:true" in clock and "running:clock.activeCount>0" in clock
+assert clock.count("Timer {")==1 and "Timer {" not in read("components/MagickArtwork.qml")
+assert "singleton MagickSparkClock 1.0 MagickSparkClock.qml" in read("components/qmldir")
+assert "MagickArtwork 1.0 MagickArtwork.qml" in read("components/qmldir")
+mounts={
+    "widgets/CreationStationSurface.qml":'magickArtwork:modelData.id==="textures"',
+    "widgets/CreationStationInputPane.qml":'magickArtwork:!!pane.magickFontFamily',
+    "widgets/CameraW.qml":'readonly property bool magickMode:modelData.id==="magick"',
+    "widgets/SoulPaneModeStrip.qml":'magickArtwork:strip.paneId===6&&index===2',
+    "widgets/SoulPaneOneContents.qml":'==="Magick FX"?magickIcon:drawingIcon',
+    "widgets/weather/StationSubjectRail.qml":'magickArtwork:modelData.id==="magick"',
+    "widgets/weather/StationWorkspaceFamilyRail.qml":'magickArtwork:modelData.id==="magick"',
+    "widgets/weather/StationWorkspaceSurface.qml":'magickArtwork:modelData.path==="home/magick"',
+    "widgets/weather/StationSubjectNavigator.qml":'magickArtwork:modelData.path==="magick"||modelData.path==="magick/planetary"',
+}
+for path,needle in mounts.items():assert needle in read(path),path
+assert read("widgets/weather/StationSubjectNavigator.qml").count(mounts["widgets/weather/StationSubjectNavigator.qml"])==3
+# Distinct functional selection wand and Music Creation Station identity.
+assert 'name==="Magick Wand"?"wand"' in read("widgets/SoulPaneOneContents.qml")
+assert "MagickArtwork" not in read("modules/MusicCreationStationDock.qml")
+assert '"id":"magick","label":"Magick","path":"icons/magick/default.svg"' in read("widgets/CreationStationIconInventory.js")
+print("MAGICK_SOURCE_PASS exact default/masks/sweep, SC10J cadence, eleven genuine route variants")

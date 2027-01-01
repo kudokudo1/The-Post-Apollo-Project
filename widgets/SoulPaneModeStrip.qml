@@ -30,7 +30,10 @@ Item{
             x:(first?strip.firstRowInset:0)+cellColumn*(width+strip.spacing)
             y:cellRow*(strip.rowHeight+strip.spacing)
             height:strip.rowHeight;textOnly:true;bordered:false
-            labelText:strip.label(index+1);labelFontSize:Math.min(10,Math.max(7,Math.floor((width-4)/Math.max(1,labelText.length)*1.65)));labelMaximumWidth:Math.max(1,width-4)
+            magickArtwork:strip.paneId===6&&index===2
+            horizontalContent:magickArtwork
+            magickArtworkSize:Math.max(1,Math.min(14,height-3,width*.25))
+            labelText:strip.label(index+1);labelFontSize:Math.min(10,Math.max(7,Math.floor((width-4-(magickArtwork?magickArtworkSize+2:0))/Math.max(1,labelText.length)*1.65)));labelMaximumWidth:Math.max(1,width-4)
             selected:strip.draft.paneMode(strip.paneId)===index+1
             Accessible.name:"Pane "+strip.paneId+" "+strip.label(index+1)
             activeFocusOnTab:visible&&enabled

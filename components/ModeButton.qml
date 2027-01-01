@@ -77,10 +77,12 @@ Rectangle {
     property Item labelGlowHost: null
     readonly property Item primaryGlowSource:
         customArtwork ? customPrimaryGlowSource
-        : importantArtwork ? (defaultLabel.visible ? defaultLabel : null) : textOnly ? defaultLabel : defaultIcon
+        : magickArtwork&&!textOnly ? null
+        : visualArtwork ? (defaultLabel.visible ? defaultLabel : null) : textOnly ? defaultLabel : defaultIcon
     readonly property Item labelGlowSource:
         customArtwork ? customLabelGlowSource
-        : (textOnly || importantArtwork) ? null : defaultLabel
+        : magickArtwork&&!textOnly ? defaultLabel
+        : (textOnly || visualArtwork) ? null : defaultLabel
     readonly property Item contentEffectPlane: contentLayer
 
     function validGlowHost(candidate, sourceItem) {
@@ -140,6 +142,17 @@ Rectangle {
     // content area; no independent time source or changed hand pivot.
     property real clockArtworkSize: Math.max(1, Math.min(width-4,
         labelText.length && !horizontalContent ? height-labelFontSize-contentSpacing-4 : height-4, 40))
+    // Explicit Magick mode presentation. Preserve ordinary mode border,
+    // selection, hover and caption semantics; its star clock is independent
+    // of the shared sampled label glow.
+    property bool magickArtwork: false
+    property bool magickArtworkAnimationAllowed: true
+    readonly property bool visualArtwork: importantArtwork || magickArtwork
+    property real magickArtworkSize: Math.max(1,Math.min(30,height-4,
+        horizontalContent?width*.31:Math.min(width-4,height-labelFontSize-contentSpacing-4)))
+    readonly property real effectiveLabelMaximumWidth:magickArtwork&&horizontalContent
+        ? Math.max(1,Math.min(labelMaximumWidth>0?labelMaximumWidth:Infinity,width-magickArtworkSize-contentSpacing-4))
+        : labelMaximumWidth
     property string iconText: "✦"
     property string labelText: "MODE"
     readonly property Item documentLabelItem: defaultLabel
@@ -264,13 +277,13 @@ Rectangle {
                 id: defaultArtworkGrid
                 anchors.centerIn: parent
                 columns: modeButton.horizontalContent ? 2 : 1
-                rows: modeButton.horizontalContent || (modeButton.importantArtwork && !modeButton.labelText.length) ? 1 : 2
-                spacing: modeButton.importantArtwork && !modeButton.labelText.length ? 0 : modeButton.contentSpacing
-                horizontalItemAlignment: modeButton.importantArtwork ? Grid.AlignHCenter : Grid.AlignLeft
+                rows: modeButton.horizontalContent || (modeButton.visualArtwork && !modeButton.labelText.length) ? 1 : 2
+                spacing: modeButton.visualArtwork && !modeButton.labelText.length ? 0 : modeButton.contentSpacing
+                horizontalItemAlignment: modeButton.visualArtwork ? Grid.AlignHCenter : Grid.AlignLeft
     
                 GohuText {
                     id: defaultIcon
-                    visible: !modeButton.textOnly && !modeButton.importantArtwork
+                    visible: !modeButton.textOnly && !modeButton.visualArtwork
                     text: modeButton.iconText
                     font.pixelSize: modeButton.iconFontSize
                     color: modeButton.primaryColor
@@ -299,6 +312,15 @@ Rectangle {
                         pressedInk: modeButton.ordinaryArtworkInteraction && modeButton.pressed
                     }
                 }
+                Loader {
+                    active: modeButton.magickArtwork&&!modeButton.customArtwork&&modeButton.visible
+                    visible:active
+                    width:modeButton.magickArtworkSize;height:width
+                    // No hidden artwork component dependency for the
+                    // thousands of unrelated ordinary mode buttons.
+                    source:active?Qt.resolvedUrl("MagickArtwork.qml"):""
+                    onLoaded:item.animationEnabled=Qt.binding(()=>modeButton.magickArtworkAnimationAllowed)
+                }
                 QuietText {
                     id: defaultLabel
                     objectName: "modeButtonRenderedLabel"
@@ -309,8 +331,8 @@ Rectangle {
                     text: modeButton.labelTextFormatter
                         ? modeButton.labelTextFormatter(modeButton.labelText) : modeButton.labelText
                     font.pixelSize: modeButton.labelFontSize
-                    width: modeButton.labelMaximumWidth > 0 ? Math.min(implicitWidth, modeButton.labelMaximumWidth) : implicitWidth
-                    elide: modeButton.labelMaximumWidth > 0 ? Text.ElideRight : Text.ElideNone
+                    width: modeButton.effectiveLabelMaximumWidth > 0 ? Math.min(implicitWidth, modeButton.effectiveLabelMaximumWidth) : implicitWidth
+                    elide: modeButton.effectiveLabelMaximumWidth > 0 ? Text.ElideRight : Text.ElideNone
                     color: modeButton.fixedArtworkCaption ? Colors.white : modeButton.textOnly
                            ? modeButton.primaryColor : modeButton.labelColor
                     quietOpacity: modeButton.textOnly
@@ -335,13 +357,13 @@ Rectangle {
                && !modeButton.customArtwork && sourceAttached
                && modeButton.effectivePrimaryGlowHost === contentLayer
                ? defaultContentHost.x + defaultArtworkGrid.x
-                 + ((modeButton.textOnly || modeButton.importantArtwork) ? defaultLabel.x : defaultIcon.x)
+                 + ((modeButton.textOnly || modeButton.visualArtwork) ? defaultLabel.x : defaultIcon.x)
                : sourceOrigin.x
             y: modeButton.trackDefaultGlowsLocally
                && !modeButton.customArtwork && sourceAttached
                && modeButton.effectivePrimaryGlowHost === contentLayer
                ? defaultContentHost.y + defaultArtworkGrid.y
-                 + ((modeButton.textOnly || modeButton.importantArtwork) ? defaultLabel.y : defaultIcon.y)
+                 + ((modeButton.textOnly || modeButton.visualArtwork) ? defaultLabel.y : defaultIcon.y)
                : sourceOrigin.y
             requestedVisible: modeButton.primaryGlowEnabled
                               && modeButton.primaryGlowSource !== null

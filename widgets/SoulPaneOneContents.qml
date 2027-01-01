@@ -177,10 +177,11 @@ Item{
                                             // The original native glyph, state ink and shared halo stay intact.
                                             labelItem.transform:Scale{origin.x:specimen.labelItem.width/2;xScale:-1}
                                             contentGlowSource:specimen.contentItem
+                                            contentGlowEnabled:root.toolName(section.index,cellLoader.index)!=="Magick FX"
                                             trackCustomGlowLocally:specimen.showLabel
                                             Loader{
                                                 anchors.fill:parent;active:root.toolName(section.index,cellLoader.index)!==""&&!["Pencil","Pen"].includes(root.toolName(section.index,cellLoader.index))
-                                                sourceComponent:root.toolName(section.index,cellLoader.index)==="Camera"?cameraIcon:root.toolName(section.index,cellLoader.index)==="Select"?soulOperationIcon:drawingIcon
+                                                sourceComponent:root.toolName(section.index,cellLoader.index)==="Camera"?cameraIcon:root.toolName(section.index,cellLoader.index)==="Select"?soulOperationIcon:root.toolName(section.index,cellLoader.index)==="Magick FX"?magickIcon:drawingIcon
                                                 Component{id:cameraIcon;Item{CameraGlyph{anchors.centerIn:parent;width:parent.width-3;height:width*.75;compact:true;bodyColor:specimen.foregroundColor;lensColor:bodyColor;ornamentColor:bodyColor}}}
                                                 Component{
                                                     id:soulOperationIcon
@@ -190,6 +191,7 @@ Item{
                                                         fillMode:Image.PreserveAspectFit;smooth:true;asynchronous:false;sourceSize:Qt.size(96,96)
                                                     }
                                                 }
+                                                Component{id:magickIcon;MagickArtwork{}}
                                                 Component{id:drawingIcon;SoulDrawingToolIcon{tool:root.toolGlyph(section.index,cellLoader.index);ink:specimen.foregroundColor}}
                                             }
                                             selected:root.pixelButton(section.index,cellLoader.index)?root.draft.paneOneActiveButton==="pixel":root.draft.paneButtonOpen(root.stableSection(section.index,cellLoader.index),root.stableIndex(section.index,cellLoader.index))

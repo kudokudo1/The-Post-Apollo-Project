@@ -35,7 +35,8 @@ for token in (
     "property color pressedFillColor: Colors.magenta",
     "property color pressedBorderColor: Colors.black",
     "property color perimeterGlowColor:",
-    "selected && !heldHoverPaint ? selectedPrimaryColor : hoverPrimaryColor",
+    "selected && !heldHoverPaint ? selectedPrimaryColor",
+    ": settingsIdleRimGlow && !hovered && !pressed ? idlePrimaryColor : hoverPrimaryColor",
     "color: modeButton.fixedArtworkCaption ? Colors.white : modeButton.textOnly",
     "quietOpacity: modeButton.textOnly",
     "requestedVisible: modeButton.primaryGlowEnabled",
@@ -55,8 +56,8 @@ for needle in ("property bool trackDefaultGlowsLocally: true",
                "id: defaultArtworkGrid",
                "defaultArtworkGrid.x",
                "defaultArtworkGrid.y",
-               "((modeButton.textOnly || modeButton.importantArtwork) ? defaultLabel.x : defaultIcon.x)",
-               "((modeButton.textOnly || modeButton.importantArtwork) ? defaultLabel.y : defaultIcon.y)",
+               "((modeButton.textOnly || modeButton.visualArtwork) ? defaultLabel.x : defaultIcon.x)",
+               "((modeButton.textOnly || modeButton.visualArtwork) ? defaultLabel.y : defaultIcon.y)",
                "defaultLabel.x",
                "defaultLabel.y"):
     assert needle in mode, f"Missing reactive default main-mode glow: {needle}"
@@ -66,14 +67,18 @@ for needle in ("property bool trackDefaultGlowsLocally: true",
 # relative to the wrong parent.
 # The approved multi-color Settings artwork is rendered once without a
 # recolored sampled icon; when a caption exists, its own local glow follows it.
-assert "importantArtwork ? (defaultLabel.visible ? defaultLabel : null) : textOnly ? defaultLabel : defaultIcon" in mode
-assert "(textOnly || importantArtwork) ? null : defaultLabel" in mode
+assert "visualArtwork ? (defaultLabel.visible ? defaultLabel : null) : textOnly ? defaultLabel : defaultIcon" in mode
+assert "(textOnly || visualArtwork) ? null : defaultLabel" in mode
+assert ": magickArtwork&&!textOnly ? null" in mode
+assert ": magickArtwork&&!textOnly ? defaultLabel" in mode
+assert "readonly property bool visualArtwork: importantArtwork || magickArtwork" in mode
+assert "source:active?Qt.resolvedUrl(\"MagickArtwork.qml\"):\"\"" in mode
 assert "active: modeButton.settingsArtwork && !modeButton.customArtwork" in mode
 assert "sourceComponent: SettingsControlArtwork {" in mode and "activeInk: modeButton.settingsInkActive" in mode
 assert "sourceComponent: ImportantClockArtwork {" in mode and "angles: modeButton.clockAngles" in mode
 assert mode.count("pressedInk: modeButton.ordinaryArtworkInteraction && modeButton.pressed")==2
 assert "property var clockAngles: null" in mode
-assert "visible: !modeButton.textOnly && !modeButton.importantArtwork" in mode
+assert "visible: !modeButton.textOnly && !modeButton.visualArtwork" in mode
 assert mode.count("modeButton.effectivePrimaryGlowHost === contentLayer") == 2
 assert mode.count("modeButton.effectiveLabelGlowHost === contentLayer") == 2
 assert mode.count(": sourceOrigin.x") == 2

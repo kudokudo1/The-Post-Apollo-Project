@@ -1,0 +1,58 @@
+name: Credenza media folder cumulative total native
+on:
+  pull_request:
+    paths:
+      - 'widgets/CredenzaExplorerLayout.qml'
+      - 'widgets/CredenzaW.qml'
+      - 'widgets/CredenzaFolderMeasurements.qml'
+      - 'widgets/CredenzaFileSizes.js'
+      - 'services/files/FileService.qml'
+      - 'scripts/media/credenza_media_browse.py'
+      - 'scripts/credenza_folder_size.py'
+      - 'tests/shelf/test_shelf_media_measurement.py'
+      - 'tests/fixtures/ShelfMediaMeasurementNative.qml'
+      - '.github/workflows/shelf-media-measurement-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 7
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 git
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/shelf/test_shelf_media_measurement.py
+      - shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-shelf-media-measurement.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache"
+          chmod 700 "$work/runtime"
+          mkdir -p "$work/home/Music/Album/Deep"
+          dd if=/dev/zero of="$work/home/Music/Album/first.wav" bs=4096 count=1 status=none
+          dd if=/dev/zero of="$work/home/Music/Album/Deep/second.png" bs=4096 count=2 status=none
+          expected="$(python3 -c 'import os,sys; n=sum(os.stat(p).st_blocks*512 for p in sys.argv[1:]); i=max(0,min(3,(n.bit_length()-1)//10)); v=n/1024**i; print((str(n) if i==0 else f"{v:.{1 if v>=10 else 2}f}")+" "+["B","KiB","MiB","GiB"][i]+" ON DISK")' "$work/home/Music/Album/first.wav" "$work/home/Music/Album/Deep/second.png")"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep .25
+          done
+          [ -n "$socket" ] || { cat "$work/sway.log"; exit 1; }
+          cp tests/fixtures/ShelfMediaMeasurementNative.qml "$fixture"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" PA_FOLDER_EXPECTED="$expected" QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 45s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/native.log"
+          grep -q SHELF_MEDIA_MEASURE_PASS "$work/native.log"
+          ! grep -q SHELF_MEDIA_MEASURE_FAIL "$work/native.log"

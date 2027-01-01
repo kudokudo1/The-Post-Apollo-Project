@@ -13,7 +13,7 @@ def inside(target, root):
     return target == root or root in target.parents
 
 
-def browse(path, home, cassette_root=None):
+def browse(path, home, cassette_root=None, *, measurement_witness=False):
     target, home = clean(path), clean(home)
     roots = [home / "Music", home / "Videos"]
     if cassette_root:
@@ -25,7 +25,12 @@ def browse(path, home, cassette_root=None):
         parent = os.fstat(fd)
         # Private FileService browse protocol: the first record identifies the
         # pinned directory. Other rows use its existing eight-field format.
-        rows = [("P", "", str(target), "", "", "", str(parent.st_dev), str(parent.st_ino))]
+        def stamp(ns):
+            sign = "-" if ns < 0 else ""
+            seconds, fraction = divmod(abs(ns), 1_000_000_000)
+            return f"{sign}{seconds}.{fraction:09}"
+        witness = ("P", "", str(target), "", "", "", str(parent.st_dev), str(parent.st_ino))
+        rows = [witness + (stamp(parent.st_ctime_ns),) if measurement_witness else witness]
         with os.scandir(fd) as entries:
             for entry in entries:
                 try:
@@ -33,11 +38,10 @@ def browse(path, home, cassette_root=None):
                 except FileNotFoundError:
                     continue
                 kind = stat.filemode(info.st_mode)[0]
-                sign = "-" if info.st_mtime_ns < 0 else ""
-                seconds, ns = divmod(abs(info.st_mtime_ns), 1_000_000_000)
-                rows.append(("f" if kind == "-" else kind, entry.name, str(target / entry.name),
-                             str(info.st_size), stat.filemode(info.st_mode), f"{sign}{seconds}.{ns:09}",
-                             str(info.st_dev), str(info.st_ino)))
+                row = ("f" if kind == "-" else kind, entry.name, str(target / entry.name),
+                       str(info.st_size), stat.filemode(info.st_mode), stamp(info.st_mtime_ns),
+                       str(info.st_dev), str(info.st_ino))
+                rows.append(row + (stamp(info.st_ctime_ns),) if measurement_witness else row)
         current = os.fstat(open_absolute(stack, target, directory=True))
         if (current.st_dev, current.st_ino) != (parent.st_dev, parent.st_ino):
             raise ValueError("selected media directory moved while listing")
@@ -46,9 +50,12 @@ def browse(path, home, cassette_root=None):
 
 def main(args):
     try:
+        measurement_witness = bool(args and args[0] == "--measurement-witness")
+        args = args[1:] if measurement_witness else args
         if len(args) not in (1, 2):
             raise ValueError("invalid Credenza browse request")
-        for item in browse(args[0], Path.home(), args[1] if len(args) == 2 else None):
+        for item in browse(args[0], Path.home(), args[1] if len(args) == 2 else None,
+                           measurement_witness=measurement_witness):
             sys.stdout.buffer.write(b"\0".join(os.fsencode(field) for field in item) + b"\0")
         return 0
     except (OSError, ValueError):

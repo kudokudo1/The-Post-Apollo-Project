@@ -85,7 +85,7 @@ Item {
             || !!Formats.supportedLocalMediaFormat(row))
     // File sizes are apparent lengths; measured folder sizes are allocated
     // totals. Both groups sort internally and unmeasured folders stay last.
-    readonly property string measurementScope: storageActive && filesView && visible && !scanning && !fileProvider.scanError
+    readonly property string measurementScope: storageActive && visible && !scanning && !fileProvider.scanError
         && fileProvider.browseRowsDirectory===currentPath && Sizes.ids(fileProvider.measuredDirectoryIdentity)
         && homePath!=="/" && (currentPath===homePath || currentPath.startsWith(homePath+"/"))
         ? JSON.stringify([currentPath].concat(fileProvider.measuredDirectoryIdentity)) : ""
@@ -94,18 +94,68 @@ Item {
         context:root.measurementScope
         filter:root.fileFilter
         selection:root.selectedPath
+        onAutomaticSettled:(scope,entries,milliseconds)=>{
+            if(scope!==root.measurementScope)return;
+            root.automaticMediaEntries=Math.max(0,root.automaticMediaEntries-entries);
+            root.automaticMediaMs=Math.max(0,root.automaticMediaMs-milliseconds);
+        }
+    }
+    // Prefill only folders in the actual visible viewport, on settle.
+    // Each listing has a shared 12-folder/10k-entry/5s budget; never retry an
+    // automatically visited folder. A deliberate selected folder takes priority.
+    property var automaticMediaKeys: []
+    property var automaticSelectedKeys: []
+    property int automaticMediaEntries: Sizes.maxBatchEntries
+    property int automaticMediaMs: Sizes.maxBatchMs
+    onMeasurementScopeChanged: {
+        automaticMediaKeys=[];automaticSelectedKeys=[];automaticMediaEntries=Sizes.maxBatchEntries;automaticMediaMs=Sizes.maxBatchMs;
+        if(mediaMeasureDebounce)mediaMeasureDebounce.restart();
+    }
+    readonly property bool automaticMediaFolderReady: !soulImagePicker && folderMeter.ready
+        && !!Sizes.destination(selectedEntry,currentPath) && !automaticSelectedKeys.includes(Sizes.key(selectedEntry))
+        && (!folderMeter.results[Sizes.key(selectedEntry)] || folderMeter.results[Sizes.key(selectedEntry)].state==="partial")
+    readonly property bool automaticMediaPrefillReady: !soulImagePicker && folderMeter.ready && !selectedEntry
+        && automaticMediaKeys.length<Sizes.maxFolders && automaticMediaEntries>0 && automaticMediaMs>0
+        && files.visible && files.height>0 && files.cellHeight>0 && files.cellWidth>0
+    onAutomaticMediaFolderReadyChanged: if (automaticMediaFolderReady) mediaMeasureDebounce.restart()
+    onAutomaticMediaPrefillReadyChanged: if (automaticMediaPrefillReady) mediaMeasureDebounce.restart()
+    function prefillMediaFolders() {
+        if(!automaticMediaPrefillReady||files.moving)return;
+        const cols=Math.max(1,Math.floor(files.width/files.cellWidth+0.0001));
+        const first=Math.max(0,Math.floor((files.contentY-files.originY)/files.cellHeight))*cols;
+        const last=Math.min(rows.length,Math.ceil((files.contentY-files.originY+files.height)/files.cellHeight)*cols);
+        const candidates=rows.slice(first,last).filter(row=>{
+            const key=Sizes.key(row);
+            return !!Sizes.destination(row,currentPath)&&!folderMeter.results[key]&&!automaticMediaKeys.includes(key);
+        }).slice(0,Sizes.maxFolders-automaticMediaKeys.length);
+        if(!candidates.length)return;
+        if(folderMeter.start(candidates,currentPath,fileProvider.measuredDirectoryIdentity,true,
+                {entries:automaticMediaEntries,ms:automaticMediaMs}))
+            automaticMediaKeys=automaticMediaKeys.concat(candidates.map(row=>Sizes.key(row)));
+    }
+    Timer {
+        id:mediaMeasureDebounce; interval:240
+        onTriggered:{
+            if(root.automaticMediaFolderReady){
+                const key=Sizes.key(root.selectedEntry);
+                if(root.measureRowsNow(false,true))root.automaticSelectedKeys=root.automaticSelectedKeys.concat([key]);
+            }
+            else root.prefillMediaFolders();
+        }
     }
     readonly property var measureRows: !measurementScope ? []
         : rows.filter(row=>!!Sizes.destination(row,currentPath))
-    function measureRowsNow(batch) {
-        if (batch) folderMeter.start(measureRows,currentPath,fileProvider.measuredDirectoryIdentity,true);
-        else if (selectedEntry) folderMeter.start([selectedEntry],currentPath,fileProvider.measuredDirectoryIdentity,false);
+    function measureRowsNow(batch,automatic=false) {
+        if (batch) return folderMeter.start(measureRows,currentPath,fileProvider.measuredDirectoryIdentity,true);
+        if (selectedEntry) return folderMeter.start([selectedEntry],currentPath,fileProvider.measuredDirectoryIdentity,false,null,!automatic);
+        return false;
     }
     function fileRowSize(row, detail=false) {
         if (!row) return "—";
         if (!row.isDir) return fileProvider.humanBytes(row.sizeBytes);
-        const hit=folderMeter.results[Sizes.key(row)];
-        return Sizes.resultLabel(hit,true);
+        const key=Sizes.key(row),hit=folderMeter.results[key];
+        if(folderMeter.active&&((folderMeter.job&&Sizes.key(folderMeter.job.item)===key)||folderMeter.queue.some(item=>Sizes.key(item)===key)))return "…";
+        return Sizes.resultLabel(hit,!detail);
     }
     property var selectedDirectory: null
     property var folderClick: null
@@ -225,11 +275,18 @@ Item {
         return go(row.path,0);
     }
     function folderDetailText(row) {
-        if (!filesView) return "X//X";
+        if (!measurementScope) return "FOLDER TOTAL UNAVAILABLE";
         const key=Sizes.key(row);
         if (folderMeter.active && ((folderMeter.job && Sizes.key(folderMeter.job.item)===key)
                 || folderMeter.queue.some(item=>Sizes.key(item)===key))) return "…";
         return fileRowSize(row,true);
+    }
+    function folderContentsText(row) {
+        const hit=folderMeter.results[Sizes.key(row)];
+        if(!hit||!["ready","partial"].includes(hit.state))return folderDetailText(row);
+        const prefix=hit.state==="partial"?"≥ ":"";
+        return prefix+hit.files+" UNIQUE "+(hit.files===1?"FILE":"FILES")+" / "
+            +prefix+hit.folders+" "+(hit.folders===1?"SUBFOLDER":"SUBFOLDERS");
     }
     function openSelection() {
         if (!canOpenSelection || scanning) return false;
@@ -783,6 +840,8 @@ Item {
                             highlightFollowsCurrentItem: false
                             onDragStarted: root.folderClick=null
                             onFlickStarted: root.folderClick=null
+                            onMovementEnded: if(root.automaticMediaPrefillReady)mediaMeasureDebounce.restart()
+                            onContentYChanged: if(root.automaticMediaPrefillReady)mediaMeasureDebounce.restart()
                             interactive: true
                             delegate: ActionButton {
                                 id: entryButton
@@ -859,7 +918,8 @@ Item {
                                 }
                                 GohuText {
                                     id:sizeLabel
-                                    visible:root.filesView && !root.gridMode && parent.width>=118
+                                    objectName:"shelfRowFolderTotal_"+index
+                                    visible:!root.gridMode && parent.width>=118 && (root.filesView||modelData.isDir)
                                     x:parent.width-width-5; y:0
                                     width:Math.min(root.readable(88),parent.width*.36); height:parent.height
                                     text:root.fileRowSize(modelData)
@@ -942,6 +1002,7 @@ Item {
                                      : root.filesView ? root.fileRowSize(root.selectedEntry,true)
                                      : root.selectedEntry ? root.fileProvider.humanBytes(root.selectedEntry.sizeBytes) : "—"},
                                     {label:"MODIFIED", value:root.selectedEntry ? root.fileProvider.modifiedText(root.selectedEntry) : "—"}]
+                                .concat(root.selectedEntry?.isDir ? [{label:"CONTENTS",value:root.folderContentsText(root.selectedEntry)}] : [])
                                 .concat(root.filesView || root.selectedEntry?.isDir ? [{label:root.selectedEntry?.isDir ? "FOLDER MODE" : "PERMISSIONS",
                                     value:root.selectedEntry?.permissions || (root.selectedEntry ? "X//X" : "X//X")}] : [])
                             delegate: ColumnLayout {
@@ -949,7 +1010,7 @@ Item {
                                 Layout.fillWidth: true
                                 spacing: 2
                                 GohuText { Layout.fillWidth: true; text: modelData.label; color: Colors.orange; font.pixelSize: root.readable(11); elide: Text.ElideRight }
-                                GohuText { Layout.fillWidth: true; text: modelData.value; color: Colors.white; font.pixelSize: root.readable(12); wrapMode: Text.WrapAnywhere }
+                                GohuText { objectName:modelData.label==="ON DISK"?"shelfFolderDetailValue":modelData.label==="CONTENTS"?"shelfFolderContentsValue":""; Layout.fillWidth: true; text: modelData.value; color: Colors.white; font.pixelSize: root.readable(12); wrapMode: Text.WrapAnywhere }
                             }
                         }
                         GohuText {
@@ -966,7 +1027,7 @@ Item {
                             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         }
                         HardwareKey {
-                            visible:root.filesView && root.canOpenFolder && !folderMeter.active
+                            visible:root.canOpenFolder && !!root.measurementScope && !folderMeter.active
                             label:"MEASURE ONE"; wide:true; accentColor:Colors.cyan
                             available:folderMeter.ready && !!Sizes.destination(root.selectedEntry,root.currentPath)
                             accessibleLabel:"Measure the selected folder contents"

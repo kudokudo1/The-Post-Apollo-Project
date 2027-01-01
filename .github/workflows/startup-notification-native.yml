@@ -11,6 +11,9 @@ on:
       - 'shell.qml'
       - 'tests/startup/**'
       - 'tests/fixtures/StartupNotificationNative.qml'
+      - 'services/notifications/NotificationRetentionPolicy.js'
+      - 'tests/notifications/test_notification_time_retention.cjs'
+      - 'tests/fixtures/NotificationTimeRetentionNative.qml'
       - 'tests/fixtures/StartupOverlayWitnessNative.qml'
       - '.github/workflows/startup-notification-native.yml'
 permissions:
@@ -23,6 +26,7 @@ jobs:
       - run: python3 -B tests/startup/test_startup_overlay_protocol.py
       - run: python3 -B tests/startup/test_startup_notification_receipts.py
       - run: node tests/startup/test_startup_notification_policy.cjs
+      - run: node tests/notifications/test_notification_time_retention.cjs
   native:
     runs-on: ubuntu-latest
     container: fedora:44
@@ -90,3 +94,10 @@ jobs:
           grep -q STARTUP_NATIVE_PASS "$work/log-write"
           grep -q STARTUP_NATIVE_COLD_PASS "$work/log-read"
           [ "$(XDG_STATE_HOME="$work/state" /usr/bin/python3 -B scripts/startup_notification_receipts.py scan)" = '[]' ]
+          mkdir -p "$work/retention-data" "$work/retention-config" "$work/retention-state"
+          cp tests/fixtures/NotificationTimeRetentionNative.qml "$fixture"
+          for phase in write read; do
+            env PA_RETENTION_FIXTURE_PHASE="$phase" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/retention-data" XDG_STATE_HOME="$work/retention-state" XDG_CONFIG_HOME="$work/retention-config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$(basename "$socket")" SWAYSOCK="$ipc" XDG_SESSION_TYPE=wayland DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/retention-$phase"
+          done
+          grep -q TIME_RETENTION_NATIVE_PASS "$work/retention-write"
+          grep -q TIME_RETENTION_NATIVE_COLD_PASS "$work/retention-read"

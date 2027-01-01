@@ -2820,13 +2820,98 @@ PanelWindow {
                         }
                     }
 
+                    Rectangle {
+                        id: historyRetentionSettings
+                        objectName: "historyRetentionSettings"
+                        anchors.top: startupPopupSettings.bottom; anchors.topMargin: 6
+                        anchors.left: parent.left; anchors.right: parent.right
+                        height: 78; color: "transparent"; border.width: 1; border.color: Colors.orange
+                        readonly property var config: NotificationsService.historyRetention
+                        readonly property bool editable: NotificationsService.policyReady
+                            && !["parse-error","load-error","save-error"].includes(NotificationsService.policyStatus)
+                        onVisibleChanged: if(!visible)NotificationsService.cancelExistingRetentionReview()
+                        GohuText {
+                            anchors.left: parent.left; anchors.leftMargin: 8; anchors.top: parent.top; anchors.topMargin: 4
+                            text: "DELETE AFTER THIS AMOUNT OF TIME"; color: Colors.orange; font.pixelSize: 10
+                        }
+                        Row {
+                            id: retentionTimingRow
+                            anchors.left: parent.left; anchors.right: parent.right
+                            anchors.top: parent.top; anchors.topMargin: 18
+                            anchors.leftMargin: 4; anchors.rightMargin: 4; height: 24; spacing: 4
+                            MiniButton {
+                                objectName: "historyRetentionToggle"
+                                width: 48; height: parent.height
+                                label: historyRetentionSettings.config.enabled ? "ON" : "OFF"
+                                active: historyRetentionSettings.config.enabled; activeColor: Colors.magenta
+                                enabled: historyRetentionSettings.editable
+                                onTriggered: NotificationsService.setHistoryRetention(historyRetentionSettings.config.days,
+                                    !historyRetentionSettings.config.enabled,historyRetentionSettings.config.keepFavorites)
+                            }
+                            Item {
+                                width: Math.max(0,parent.width-48-64-parent.spacing*2); height: parent.height
+                                ControlBayFader {
+                                    objectName: "historyRetentionFader"
+                                    minimumValue: 0; maximumValue: 365; valueStep: 1
+                                    currentValue: historyRetentionSettings.config.days
+                                    enabledSlider: historyRetentionSettings.editable; enabled: enabledSlider
+                                    Accessible.name: "Notification history retention days; zero means never"
+                                    onValueRequested: value => NotificationsService.setHistoryRetention(value,
+                                        historyRetentionSettings.config.enabled,historyRetentionSettings.config.keepFavorites)
+                                }
+                            }
+                            GohuText {
+                                width: 64; height: parent.height
+                                verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter
+                                text: historyRetentionSettings.config.days===0?"NEVER":historyRetentionSettings.config.days+" D"
+                                color: Colors.white; font.pixelSize: 11
+                            }
+                        }
+                        Row {
+                            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                            anchors.leftMargin: 4; anchors.rightMargin: 4; anchors.bottomMargin: 4; height: 27; spacing: 4
+                            MiniButton {
+                                objectName: "historyRetentionKeepFavorites"
+                                width: Math.floor((parent.width-parent.spacing)*.44); height: parent.height
+                                label: historyRetentionSettings.config.keepFavorites?"KEEP FAVORITES":"FAVORITES: OFF"
+                                active: historyRetentionSettings.config.keepFavorites; activeColor: Colors.magenta
+                                enabled: historyRetentionSettings.editable
+                                onTriggered: NotificationsService.setHistoryRetention(historyRetentionSettings.config.days,
+                                    historyRetentionSettings.config.enabled,!historyRetentionSettings.config.keepFavorites)
+                            }
+                            MiniButton {
+                                objectName: "historyRetentionApplyExisting"
+                                width: parent.width-parent.spacing-Math.floor((parent.width-parent.spacing)*.44); height: parent.height
+                                label: NotificationsService.historyRetentionClockHold?"RE-ARM RETENTION"
+                                    : NotificationsService.historyRetentionReview!==null
+                                        ?"APPLY // "+NotificationsService.historyRetentionReview.rows.length+" EXPIRED"
+                                        : historyRetentionSettings.config.since===1?"EXISTING INCLUDED":"REVIEW EXISTING"
+                                active: NotificationsService.historyRetentionReview!==null
+                                activeColor: Colors.orange
+                                enabled: historyRetentionSettings.editable
+                                    && (NotificationsService.historyRetentionClockHold
+                                        || (NotificationsService.historyRetentionActive
+                                            && NotificationsService.historyRetentionReady
+                                            && historyRetentionSettings.config.since!==1))
+                                onTriggered: {
+                                    const c=historyRetentionSettings.config;
+                                    if(NotificationsService.historyRetentionClockHold)
+                                        NotificationsService.setHistoryRetention(c.days,c.enabled,c.keepFavorites);
+                                    else if(NotificationsService.historyRetentionReview!==null)
+                                        NotificationsService.applyExistingRetention();
+                                    else NotificationsService.previewExistingRetention();
+                                }
+                            }
+                        }
+                    }
+
                     // Separate source-management sections. Left/Right selects
                     // the keyboard navigation list, but Enter never silently
                     // changes policy or removes a favorite.
                     Item {
                         id: managerSourceSections
                         anchors {
-                            top: startupPopupSettings.bottom
+                            top: historyRetentionSettings.bottom
                             bottom: parent.bottom
                             left: parent.left
                             right: parent.right

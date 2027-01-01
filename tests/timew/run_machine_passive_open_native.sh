@@ -4,6 +4,8 @@ set -euo pipefail
 [[ ${CI:-} == true && ${GITHUB_ACTIONS:-} == true ]] || { echo 'Hosted private instance only'; exit 1; }
 backend=${1:-software}
 [[ $backend == software || $backend == rhi ]]
+mode=${2:-passive}
+[[ $mode == passive || $mode == notes ]]
 work=$(mktemp -d)
 fixture="$PWD/ci-timew-passive-open.qml"
 sway_pid=""
@@ -27,6 +29,9 @@ done
 # Seed the real local database with a synthetic browser name, never a URL/title.
 export XDG_DATA_HOME="$work/data"
 printf '%s\n' '{"schema_version":1,"kind":"sway-layout-selection-preview","preview_only":true,"captured_at_utc":"2026-12-31T00:00:00+00:00","label":"Synthetic browser","outputs":[{"connector":"HEADLESS-1","rect":{"x":0,"y":0,"width":1024,"height":768}}],"workspaces":[{"name":"1","output":"HEADLESS-1"}],"windows":[{"app_id":"firefox","workspace":"1","floating":false}]}' | /usr/bin/python3 -B -I services/time/MachineCheckpointStore.py save > "$work/saved.json"
+if [[ $mode == notes ]]; then
+printf '%s\n' '{"schema_version":1,"kind":"sway-layout-selection-preview","preview_only":true,"captured_at_utc":"2026-12-31T00:00:00+00:00","label":"Second synthetic browser","outputs":[{"connector":"HEADLESS-1","rect":{"x":0,"y":0,"width":1024,"height":768}}],"workspaces":[{"name":"1","output":"HEADLESS-1"}],"windows":[{"app_id":"firefox","workspace":"1","floating":false}]}' | /usr/bin/python3 -B -I services/time/MachineCheckpointStore.py save > "$work/saved-second.json"
+fi
 /usr/bin/python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["status"]=="saved"' "$work/saved.json"
 export PA_TIMEW_PASSIVE_TRACE="$work/launch.trace"
 cat > "$work/bin/gtk-launch" <<'SH'
@@ -57,8 +62,18 @@ exec /usr/bin/gio "$@"
 SH
 chmod 755 "$work/bin/gtk-launch" "$work/bin/blocked-launch" "$work/bin/python3" "$work/bin/gio"
 for launcher in firefox firefox-bin xdg-open sensible-browser; do ln -s blocked-launch "$work/bin/$launcher"; done
-cp tests/fixtures/TimeWPassiveOpenNative.qml "$fixture"
+if [[ $mode == notes ]]; then
+    cp tests/fixtures/TimeWStoredNotesNative.qml "$fixture"
+else
+    cp tests/fixtures/TimeWPassiveOpenNative.qml "$fixture"
+fi
 env PATH="$work/bin:$PATH" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" XDG_SESSION_ID=pa-synthetic-not-a-real-session QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND="$backend" LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$wayland_socket" SWAYSOCK="$sway_socket" I3SOCK="$sway_socket" DISPLAY= timeout 45s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/native.log"
+if [[ $mode == notes ]]; then
+    grep -q TIMEW_STORED_NOTES_NATIVE_PASS "$work/native.log"
+    [[ ! -s "$work/launch.trace" ]]
+    echo TIMEW_STORED_NOTES_NO_EXTERNAL_LAUNCH_PASS
+    exit 0
+fi
 # Explicit positive control proves our real launcher tripwire is armed. All other
 # opens would yield an extra line or an unexpected launch entry and fail.
 printf '%s\n' 'restore-helper' 'gtk-launch firefox' > "$work/expected.trace"

@@ -17,9 +17,11 @@ for token in (
     'machineRequestNotesRead()', 'machineSaveNotes()',
     'machineAcceptNotesResponse(data)', 'machineNotesDiscard()',
     'machineNotesNameForItem(timew.machineSavedItem)',
-    'label: "SAVE NOTES"', 'label: "CANCEL // CLOSE"',
-    'onLeftClicked: timew.machineSaveNotes()',
-    'onLeftClicked: timew.machineNotesDiscard()',
+    'machineNotesReadReady', 'onMachineNotesReadReadyChanged',
+    'objectName: "machineCheckpointRename"', 'objectName: "machineCheckpointNotePlus"',
+    'objectName: "machineCheckpointNoteSave"', 'objectName: "machineCheckpointNoteCancel"',
+    'compactIconOnly: true', 'onSaveRequested: timew.machineSaveNotes()',
+    'onTriggered: timew.machineNotesCancel()', 'label: "CANCEL"',
     '"notes-update"', '"notes-list"', '"notes-read"',
     'machineSaveBridgeProcess.write(', 'machineSaveBridgePayload',
     '"CHECKPOINT NOTES STALE"', 'NOTES STALE // REFRESH BEFORE EDITING',
@@ -59,6 +61,10 @@ assert 'onTextEdited: timew.machineBraveTabDraft = text' in qml
 assert 'SAVE DESKTOP' in qml and 'VERIFY SAVED GEOMETRY' in qml
 assert 'RESTORE DESKTOP' in qml and 'machineAdvancedOpen' in qml
 assert 'MachineCheckpointNotesCLI.py' not in qml
+assert 'NOTES // RENAME' not in qml and 'NOTES // REFRESH SELECTED' not in qml
+assert 'machineNotesCheckpointId !== machineSavedItem.id' in qml
+read_gate = qml.split('onMachineNotesReadReadyChanged:',1)[1].split('readonly property bool machineNotesEditable:',1)[0]
+assert 'Qt.callLater(machineRequestNotesRead)' in read_gate and 'machineSaveNotes' not in read_gate
 
 # Basic lexical QML delimiter check; full native Quickshell still requires
 # operator's local runtime acceptance.

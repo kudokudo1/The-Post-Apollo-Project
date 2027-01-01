@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import "../components"
 import "../modules/NetworkReadPolicy.js" as ReadPolicy
 import "NetworkFavoritePolicy.js" as FavoritePolicy
@@ -149,11 +150,12 @@ Item {
         anchors{left:parent.left;right:parent.right;top:parent.top;margins:5} spacing:4
         Row{
             width:parent.width;height:27;spacing:4
-            BackDaggerButton{objectName:"networkProfilesBack";width:(parent.width-8-34)/2;height:parent.height;
+            BackDaggerButton{objectName:"networkProfilesBack";width:Math.max(0,(parent.width-8-34)/2);height:parent.height;elideBackCaption:true;
+                Controls.ToolTip.visible:hovered&&backCaption.length>0;Controls.ToolTip.text:backCaption;Controls.ToolTip.delay:500;
                 backCaption:pane.creatingProfile?"CANCEL NEW PROFILE":pane.creatingHidden?"CANCEL HIDDEN NETWORK":(pane.dirty||pane.securityDirty)?"BACK / DISCARD DRAFT":"";available:!pane.owner.busy&&!pane.pendingDelete;onBackRequested:{
                     if(pane.creatingProfile){pane.leave();}else if(pane.trashMode){pane.trashMode=false;pane.refresh()}else if(pane.creatingHidden){pane.creatingHidden=false}else if(pane.selected&&!pane.context){pane.selected=null;pane.dirty=false;pane.clearDelete()}else pane.leave()
                 }}
-            ActionButton{objectName:"networkProfilesRefresh";width:(parent.width-8-34)/2;height:parent.height;labelPixelSize:10;accentColor:Colors.yellow;
+            ActionButton{objectName:"networkProfilesRefresh";width:Math.max(0,(parent.width-8-34)/2);height:parent.height;labelPixelSize:10;labelFontSizeMode:Text.HorizontalFit;accentColor:Colors.yellow;Accessible.name:label;Controls.ToolTip.visible:hovered&&labelItem.truncated;Controls.ToolTip.text:label;Controls.ToolTip.delay:500;
                 label:(pane.dirty||pane.securityDirty)?"DISCARD / REFRESH":"REFRESH";available:!pane.owner.busy&&!pane.pendingDelete;onTriggered:pane.refresh()}
             NetworkProfileTrashButton{objectName:"networkSavedProfileTrashMenu";width:34;height:parent.height;selected:pane.trashMode;visible:!pane.creatingProfile;available:!pane.owner.busy&&!pane.pendingDelete&&!pane.dirty&&!pane.securityDirty&&!pane.creatingHidden;Accessible.name:"Open recoverable network profile Trash";onClicked:{pane.trashMode=!pane.trashMode;pane.refresh()}}
         }

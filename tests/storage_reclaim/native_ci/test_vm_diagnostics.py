@@ -265,7 +265,7 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual(guest.count('btrfs filesystem resize "1:$target" "$fixture"'),1)
         self.assertIn('"$inventory" != "$refreshed"',guest)
         self.assertIn('NEAR_ALIGNMENT_WRONG_FIXTURE',guest)
-        self.assertIn('if ((aligned))',guest)
+        self.assertIn('if ((aligned && witness_ok))',guest)
         self.assertIn('int(sys.argv[9])==int(sys.argv[10])==device_bytes',guest)
 
     def test_workstation_guard(self):

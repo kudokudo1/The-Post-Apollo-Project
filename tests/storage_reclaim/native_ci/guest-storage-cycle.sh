@@ -482,7 +482,7 @@ ALIGN_CLASSES
     echo "STORAGE_VM_PASS // NEAR_ALIGNMENT_EXACT_FREE_TAIL_ONLY"
   }
   near_allocated() {
-    local value i count=0 remove_count j before_classes after_classes aligned=0
+    local value i count=0 remove_count j before_classes after_classes aligned=0 witness_ok=0
     local -a retained=()
     local -a scratch=()
     for ((i=0;i<64;i++)); do
@@ -520,14 +520,15 @@ ALIGN_CLASSES
     after_classes="$(allocation_classes)" || fail "NEAR_CLASSES_DELETED"
     echo "STORAGE_VM_NEAR // post-delete physicalUnallocated=$value retainedFiles=${#retained[@]} classes=$after_classes"
     [[ "$value" =~ ^[0-9]+$ ]] || fail "NEAR_UNALLOCATED_COUNTER"
-    if ((aligned)) && (("${#retained[@]}" > 0)) && python3 - "$value" "$after_classes" <<'NEAR_WITNESS'
+    if python3 - "$value" "$after_classes" <<'NEAR_WITNESS'
 import json,sys
 remaining=int(sys.argv[1]); classes=json.loads(sys.argv[2]); d=classes["data"]; m=classes["metadata"]
 free=d["total_bytes"]-d["bytes_used"]
 print("STORAGE_VM_NEAR // "+json.dumps({"physicalUnallocated":remaining,"dataUsed":d["bytes_used"],"internallyFreeData":free,"metadataUsed":m["bytes_used"],"metadataTotal":m["total_bytes"],"metadataNinetyPercent":m["total_bytes"]>0 and 10*m["bytes_used"]>=9*m["total_bytes"]},sort_keys=True))
 sys.exit(0 if 0<=remaining<=1048576 and d["bytes_used"]>0 and free>=1073741824 else 1)
 NEAR_WITNESS
-    then
+    then witness_ok=1; fi
+    if ((aligned && witness_ok)) && (("${#retained[@]}" > 0)); then
       if observed_empty_groups; then
         # Exactly one existing V2 empty-only action. No promotion to partial
         # group relocation, full balance, or metadata operation on failure.

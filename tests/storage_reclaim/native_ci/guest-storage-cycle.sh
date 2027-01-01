@@ -294,6 +294,17 @@ GROUP_WITNESS
     before="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
     before_classes="$(allocation_classes)" || fail "CLASS_READBACK_BEFORE"
     echo "STORAGE_VM_CLASS_RECEIPT // $label before $before_classes"
+    if [[ "$label" == near-allocated ]]; then
+      if ! python3 - "$before" "$before_classes" <<'NEAR_RECHECK'
+import json,sys
+physical=int(sys.argv[1]); d=json.loads(sys.argv[2])["data"]
+sys.exit(0 if 0<=physical<=1048576 and d["bytes_used"]>0 and d["total_bytes"]-d["bytes_used"]>=1073741824 else 1)
+NEAR_RECHECK
+      then
+        echo "STORAGE_VM_BLOCKED // NEAR_ALLOCATED_PRECONDITION_DISAPPEARED"
+        return 1
+      fi
+    fi
     guard_witness "$label-before" || echo "STORAGE_VM_GUARD // witness script failed before $label"
     result="$("$helper" reclaim-empty-data "$fixture" "$fsid" "$mid" 2>&1)" || rc=$?
     printf 'STORAGE_VM_HELPER_RECEIPT // label=%s rc=%s %s\n' "$label" "$rc" "$result"
@@ -324,7 +335,7 @@ outcome="gained" if delta>0 else "decreased" if delta<0 else "no-change"
 assert r["deltaBytes"]==delta and r["capacityOutcome"]==outcome,r
 print("STORAGE_VM_RECEIPT // "+sys.argv[5]+" "+json.dumps({"helper":r,"independentBefore":before,"independentAfter":after,"classBefore":classes_before,"classAfter":classes_after},sort_keys=True))
 if r["completedGroups"]>0 and delta>0:
-    print("STORAGE_VM_PASS // REAL_POPULATED_EMPTY_ONLY_POSITIVE_CAPACITY")
+    print("STORAGE_VM_PASS // "+("REAL_NEAR_ALLOCATED_EMPTY_ONLY_POSITIVE_CAPACITY" if sys.argv[5]=="near-allocated" else "REAL_POPULATED_EMPTY_ONLY_POSITIVE_CAPACITY"))
 else:
     print("STORAGE_VM_BLOCKED // POPULATED_BALANCE_DID_NOT_GAIN_SPACE outcome="+outcome+" groups="+str(r["completedGroups"]))
     sys.exit(3)
@@ -377,6 +388,77 @@ print("STORAGE_VM_PASS // FRESH_ZERO_DATA_GUARD_REFUSED")
   sha256sum -c --status "$store/retained.sha256" || fail "RETAINED_DATA_CHANGED"
   [[ -f "$fixture/retained.bin" && "$(find "$fixture" -maxdepth 1 -type f | wc -l)" == 1 ]] || fail "RETAINED_ARTIFACTS_CHANGED"
   echo "STORAGE_VM_PASS // REAL_RETAINED_DATA_VERIFIED"
+  # Independent constrained-allocation workload, on the SAME verified fresh
+  # disposable 8 GiB disk only, after the ordinary V2 test has ended. This is
+  # not an operation retry: populate entirely new scratch files first.
+  # The exact 1 MiB limit mirrors the reported allocation-trap scenario;
+  # neither it nor the 1 GiB internal-free witness is a production admission
+  # threshold. Never force chunk allocation or disable kernel cleanup.
+  near_allocated() {
+    local value i count=0 remove_count j before_classes after_classes
+    local -a retained=()
+    local -a scratch=()
+    for ((i=0;i<64;i++)); do
+      value="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
+      [[ "$value" =~ ^[0-9]+$ ]] || fail "NEAR_UNALLOCATED_COUNTER"
+      if ((value<=1048576)); then break; fi
+      if dd if=/dev/zero of="$fixture/near-$i.bin" bs=1M count=128 status=none conv=fsync; then
+        scratch+=("$fixture/near-$i.bin")
+        count=$((count+1))
+      else
+        # ENOSPC or other I/O failure ends this attempt; only remove the
+        # exact partial scratch file that the test created.
+        rm -f -- "$fixture/near-$i.bin"
+        echo "STORAGE_VM_NEAR // bounded fill stopped without retry"
+        break
+      fi
+    done
+    btrfs filesystem sync "$fixture"
+    value="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
+    before_classes="$(allocation_classes)" || fail "NEAR_CLASSES_FILLED"
+    echo "STORAGE_VM_NEAR // filled physicalUnallocated=$value files=$count classes=$before_classes"
+    # Delete an ordinary contiguous majority and retain the final quarter.
+    # Separate retained checksums are created BEFORE deletion.
+    # No destructive operation is issued unless the later committed witness
+    # still describes the intended physical allocation trap.
+    remove_count=$((count*3/4))
+    for ((j=remove_count;j<count;j++)); do retained+=("${scratch[$j]}"); done
+    if (("${#retained[@]}" > 0)); then
+      sha256sum -- "${retained[@]}" >"$store/near-retained.sha256"
+    fi
+    for ((j=0;j<remove_count;j++)); do rm -- "${scratch[$j]}"; done
+    btrfs filesystem sync "$fixture"
+    value="$(btrfs filesystem usage -b "$fixture" | awk '/Device unallocated:/{print $3; exit}')"
+    after_classes="$(allocation_classes)" || fail "NEAR_CLASSES_DELETED"
+    echo "STORAGE_VM_NEAR // post-delete physicalUnallocated=$value retainedFiles=${#retained[@]} classes=$after_classes"
+    [[ "$value" =~ ^[0-9]+$ ]] || fail "NEAR_UNALLOCATED_COUNTER"
+    if (("${#retained[@]}" > 0)) && python3 - "$value" "$after_classes" <<'NEAR_WITNESS'
+import json,sys
+remaining=int(sys.argv[1]); classes=json.loads(sys.argv[2]); d=classes["data"]; m=classes["metadata"]
+free=d["total_bytes"]-d["bytes_used"]
+print("STORAGE_VM_NEAR // "+json.dumps({"physicalUnallocated":remaining,"dataUsed":d["bytes_used"],"internallyFreeData":free,"metadataUsed":m["bytes_used"],"metadataTotal":m["total_bytes"],"metadataNinetyPercent":m["total_bytes"]>0 and 10*m["bytes_used"]>=9*m["total_bytes"]},sort_keys=True))
+sys.exit(0 if 0<=remaining<=1048576 and d["bytes_used"]>0 and free>=1073741824 else 1)
+NEAR_WITNESS
+    then
+      if observed_empty_groups; then
+        # Exactly one existing V2 empty-only action. No promotion to partial
+        # group relocation, full balance, or metadata operation on failure.
+        if ! check_reclaim near-allocated; then
+          echo "STORAGE_VM_BLOCKED // NEAR_ALLOCATED_POSITIVE_CAPACITY_NOT_VERIFIED"
+        fi
+      else
+        echo "STORAGE_VM_BLOCKED // NEAR_ALLOCATED_NO_COMMITTED_EMPTY_DATA_GROUP"
+      fi
+    else
+      echo "STORAGE_VM_BLOCKED // NEAR_ALLOCATED_WORKLOAD_NOT_REPRODUCED"
+    fi
+    sha256sum -c --status "$store/retained.sha256" || fail "NEAR_ORIGINAL_DATA_CHANGED"
+    if (("${#retained[@]}" > 0)); then
+      sha256sum -c --status "$store/near-retained.sha256" || fail "NEAR_RETAINED_DATA_CHANGED"
+    fi
+    echo "STORAGE_VM_PASS // NEAR_ALLOCATED_RETAINED_CHECKSUMS_VERIFIED"
+  }
+  near_allocated
   btrfs balance status "$fixture" | grep -F 'No balance found' || fail "BALANCE_STATE_UNVERIFIED"
   mount -o remount,ro "$fixture"
   nochange stale-target "$helper" reclaim-empty-data "$fixture" "$fsid" "$mid"

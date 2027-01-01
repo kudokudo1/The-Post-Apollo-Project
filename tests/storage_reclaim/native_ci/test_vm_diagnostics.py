@@ -203,6 +203,31 @@ class Diagnostics(unittest.TestCase):
         self.assertIn("NO_VERIFIED_EMPTY_ALLOCATED_GROUP_IN_POPULATED_FIXTURE",guest)
         self.assertIn("FRESH_ZERO_DATA_GUARD_REFUSED",guest)
 
+    def test_near_allocated_witness_is_not_a_production_threshold(self):
+        guest=GUEST.read_text()
+        check=re.search(r"<<'NEAR_WITNESS'\n(.*?)\nNEAR_WITNESS\n",guest,re.S)
+        recheck=re.search(r"<<'NEAR_RECHECK'\n(.*?)\nNEAR_RECHECK\n",guest,re.S)
+        self.assertIsNotNone(check)
+        self.assertIsNotNone(recheck)
+        def run(source,physical,used,total):
+            classes={"data":{"bytes_used":used,"total_bytes":total},
+                     "metadata":{"bytes_used":91,"total_bytes":100}}
+            with patch.object(sys,"argv",["witness",str(physical),json.dumps(classes)]), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(SystemExit) as result:
+                    exec(compile(source[1],"<near witness>","exec"),{})
+            return result.exception.code
+        for source in (check,recheck):
+            self.assertEqual(run(source,1048576,1,1073741825),0)
+            self.assertEqual(run(source,1048577,1,1073741825),1)
+            self.assertEqual(run(source,1048576,0,1073741825),1)
+            self.assertEqual(run(source,1048576,2,1073741825),1)
+        self.assertEqual(guest.count("check_reclaim near-allocated"),1)
+        self.assertIn("NEAR_ALLOCATED_NO_COMMITTED_EMPTY_DATA_GROUP",guest)
+        self.assertIn("NEAR_ALLOCATED_PRECONDITION_DISAPPEARED",guest)
+        self.assertIn("NEAR_ALLOCATED_RETAINED_CHECKSUMS_VERIFIED",RUNNER.read_text())
+        self.assertIn("REAL_NEAR_ALLOCATED_EMPTY_ONLY_POSITIVE_CAPACITY",RUNNER.read_text())
+
     def test_workstation_guard(self):
         env=dict(os.environ)
         for key in ("GITHUB_ACTIONS","RUNNER_ENVIRONMENT","GITHUB_ACTOR","POST_APOLLO_STORAGE_VM_CI_ONLY"):

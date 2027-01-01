@@ -221,6 +221,15 @@ Scope {
     property var cacheDevice:null
     property bool retentionBoundary:false
     property bool observedScannerEnabled:false
+    // Preserve exact active-scan membership at each raw receipt, even when
+    // the display has not yet flushed. A disappearance during an active scan
+    // must never become an actionable retained target at external Stop.
+    property var lastActiveScanNetworks:null
+    function rememberActiveScanMembers(){
+        // Raw snapshot only; filtering QObject properties and building the
+        // Set belongs to the coalesced projection or actual stop boundary.
+        lastActiveScanNetworks=(networks??[]).slice();
+    }
     function noteScannerChange(){
         const on=device?.scannerEnabled===true;
         if(!on&&observedScannerEnabled){retentionBoundary=true;retentionBoundaryTimer.restart();}
@@ -231,25 +240,77 @@ Scope {
     property int queuedEpoch:-1
     property bool queuedWasConnected:false
     property string dispatchKind:""
+    // The native raw network list remains immediate action authority.
+    // During a scanner result burst only the display projection is coalesced:
+    // a one-shot (not a restarted debounce) publishes the latest sample
+    // within a bounded 40ms window and has no idle/continuous timer.
+    function queueScanRows(){
+        if(!scanRowsDelay.running)scanRowsDelay.start();
+    }
+    function sameDisplayRecord(a,b){
+        return !!a&&!!b&&a.native===b.native&&a.name===b.name&&a.security===b.security
+            &&(a.signalStrength===b.signalStrength||Number.isNaN(a.signalStrength)&&Number.isNaN(b.signalStrength))
+            &&a.known===b.known&&a.retained===b.retained&&a.actionRetained===b.actionRetained;
+    }
+    function publishDisplayRows(next){
+        if(next.length!==displayRows.length||next.some((row,i)=>row!==displayRows[i]))displayRows=next;
+    }
     function refreshRows(){
-        if(!radioEnabled||!device){displayRows=[];cacheDevice=device;return;}
-        if(cacheDevice!==device){displayRows=[];cacheDevice=device;observedScannerEnabled=device.scannerEnabled===true;}
+        // Scanner/device/radio boundaries and explicit Stop flush immediately.
+        // Retention must snapshot native objects before their list disappears.
+        scanRowsDelay.stop();
+        if(!radioEnabled||!device){publishDisplayRows([]);cacheDevice=device;lastActiveScanNetworks=null;return;}
+        if(cacheDevice!==device){publishDisplayRows([]);cacheDevice=device;lastActiveScanNetworks=null;observedScannerEnabled=device.scannerEnabled===true;}
         const current=(networks??[]).filter(n=>n&&n.device===device);
+        const currentSet=new Set(current);
         const activeScan=device.scannerEnabled===true;
+        if(activeScan)lastActiveScanNetworks=current;
+        const lastActiveScanMembers=!activeScan&&lastActiveScanNetworks?new Set(lastActiveScanNetworks):null;
         const old=displayRows;
-        const next=current.slice(0,128).map(n=>({native:n,name:String(n.name??"").slice(0,256),security:n.security,signalStrength:n.signalStrength,known:n.known===true,retained:false,actionRetained:false}));
+        const oldByNative=new Map(), reused=new Set();
+        for(const r of old)if(r.native&&!oldByNative.has(r.native))oldByNative.set(r.native,r);
+        const next=[], nextByNative=new Map(), byName=new Map();
+        function group(name,security,create){
+            let securities=byName.get(name);
+            if(!securities&&create){securities=new Map();byName.set(name,securities);}
+            let rows=securities?.get(security);
+            if(!rows&&create){rows={items:[],cursor:0};securities.set(security,rows);}
+            return rows;
+        }
+        function append(candidate,previous){
+            // Unchanged exact rows keep their original record object. That
+            // avoids rebinding every visible label, mask and control on a scan.
+            const row=sameDisplayRecord(previous,candidate)&&!reused.has(previous)?previous:candidate;
+            if(row===previous)reused.add(previous);
+            next.push(row);
+            if(row.native&&!nextByNative.has(row.native))nextByNative.set(row.native,row);
+            group(row.name,row.security,true).items.push(row);
+        }
+        for(const n of current.slice(0,128)){
+            append({native:n,name:String(n.name??"").slice(0,256),security:n.security,
+                signalStrength:n.signalStrength,known:n.known===true,retained:false,actionRetained:false},oldByNative.get(n));
+        }
         for(const r of old){
             if(next.length>=128)break;
-            if(current.includes(r.native)||next.some(n=>n.name===r.name&&n.security===r.security))continue;
-            next.push({native:r.native,name:r.name,security:r.security,signalStrength:r.signalStrength,known:r.known,retained:true,
-                actionRetained:!activeScan&&!!r.native&&!r.known&&(r.actionRetained||(!r.retained&&(retentionBoundary||observedScannerEnabled)))});
+            if(currentSet.has(r.native)||group(r.name,r.security,false))continue;
+            append({native:r.native,name:r.name,security:r.security,signalStrength:r.signalStrength,known:r.known,retained:true,
+                actionRetained:!activeScan&&!!r.native&&!r.known&&(r.actionRetained||(!r.retained&&(retentionBoundary||observedScannerEnabled)&&lastActiveScanMembers?.has(r.native)===true))},r);
         }
-        // Keep stable native row order even when unknown APs are hidden by
-        // scanner stop, so an inline credential editor does not jump rows.
-        const ordered=[];
-        for(const r of old){const match=next.find(n=>n.native&&n.native===r.native)||next.find(n=>n.name===r.name&&n.security===r.security&&!ordered.includes(n));if(match&&!ordered.includes(match))ordered.push(match);}
-        for(const n of next)if(!ordered.includes(n))ordered.push(n);
-        displayRows=ordered.filter(n=>!n.retained).concat(ordered.filter(n=>n.retained));
+        // Same exact-native-first order and previous name/security fallback
+        // for presentation only. Duplicate native AP names remain distinct;
+        // no string identity ever becomes a connection action target.
+        const ordered=[], used=new Set();
+        function take(row){if(row&&!used.has(row)){used.add(row);ordered.push(row);}}
+        for(const r of old){
+            const exact=r.native?nextByNative.get(r.native):null;
+            if(exact){take(exact);continue;}
+            const bucket=group(r.name,r.security,false);
+            if(!bucket)continue;
+            while(bucket.cursor<bucket.items.length&&used.has(bucket.items[bucket.cursor]))bucket.cursor++;
+            if(bucket.cursor<bucket.items.length)take(bucket.items[bucket.cursor++]);
+        }
+        for(const n of next)take(n);
+        publishDisplayRows(ordered.filter(n=>!n.retained).concat(ordered.filter(n=>n.retained)));
     }
     function rowTarget(row){return row?.native&&validTarget(row.native)?row.native:null;}
     function isCachedLive(network){return !!network&&device?.scannerEnabled!==true&&displayRows.some(r=>r.native===network&&r.actionRetained===true);}
@@ -487,12 +548,13 @@ Scope {
         if(scanDevice&&scanDevice!==device)stopScan("SCAN TARGET CHANGED");
         if(pendingTarget&&pendingDevice!==device){if(admissionPending())cancelAdmission("NETWORK TARGET CHANGED // CONNECTION CANCELED");else finish("NETWORK TARGET CHANGED // RESULT UNVERIFIED");}
     }
-    onNetworksChanged:{refreshRows();if(pendingTarget&&!validTarget(pendingTarget)){if(admissionPending())cancelAdmission("NETWORK NO LONGER OBSERVED // CONNECTION CANCELED");else finish("NETWORK NO LONGER OBSERVED // RESULT UNVERIFIED");}}
+    onNetworksChanged:{if(device?.scannerEnabled===true&&radioEnabled&&cacheDevice===device){rememberActiveScanMembers();queueScanRows();}else refreshRows();if(pendingTarget&&!validTarget(pendingTarget)){if(admissionPending())cancelAdmission("NETWORK NO LONGER OBSERVED // CONNECTION CANCELED");else finish("NETWORK NO LONGER OBSERVED // RESULT UNVERIFIED");}}
     onPendingTargetChanged:if(!pendingTarget&&phase!=="idle"){if(admissionPending())cancelAdmission("NETWORK OBJECT RETIRED // CONNECTION CANCELED");else finish("NETWORK OBJECT RETIRED // RESULT UNVERIFIED")}
     onScanDeviceChanged:if(!scanDevice&&(scanOwned||scanConfirmed)){scanDeadline.stop();scanOwned=false;scanConfirmed=false;scanNotice="SCAN TARGET RETIRED";}
     Component.onDestruction:stopScan("")
 
     Timer{id:actionDeadline;interval:30000;repeat:false;onTriggered:owner.finish("CONNECTION RESULT NOT VERIFIED // NO AUTOMATIC RETRY")}
+    Timer{id:scanRowsDelay;interval:40;repeat:false;onTriggered:owner.refreshRows()}
     Timer{id:scanDeadline;interval:12000;repeat:false;onTriggered:if(owner.scanActive&&!owner.scanConfirmed)owner.stopScan("SCAN ENABLE NOT VERIFIED // TRY AGAIN")}
     Timer{id:retentionBoundaryTimer;interval:0;repeat:false;onTriggered:owner.retentionBoundary=false}
     Timer{id:radioDeadline;interval:8000;repeat:false;onTriggered:{owner.radioExpected=null;owner.radioNotice="RADIO RESULT NOT VERIFIED";}}

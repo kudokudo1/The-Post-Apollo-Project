@@ -190,6 +190,10 @@ PanelWindow {
     function adapterFor(row){return ReadPolicy.bluetoothAdapterFor(bluetoothAdapters,row)}
     readonly property var rows:!menuOpen?[]:selectedMode==="wifi"?(networkSource.wifiObservedNetworks??[]):selectedMode==="ethernet"?(networkSource.wiredObservedDevices??[]):selectedMode==="bluetooth"?bluetoothRows:[]
     readonly property var wifiListRows:wifiActions?.displayRows??rows
+    // The wrapped Wi-Fi projection is the sole list feed when available.
+    // Raw events still reach the action owner immediately, but must not
+    // independently reconcile the same expensive row holders a second time.
+    readonly property var projectedRows:selectedMode==="wifi"?wifiListRows:rows
     // The owner may publish a fresh observation array on every scan callback.
     // Replacing a ListView JS model destroys its delegates and loses their
     // hover/grab state even if the exact native object did not change.
@@ -226,9 +230,17 @@ PanelWindow {
         if(a.native&&b.native)return a.native===b.native;
         return !a.native&&!b.native&&a.retained===true&&b.retained===true&&a.name===b.name&&a.security===b.security;
     }
+    function sameVisibleRecord(a,b){
+        if(a===b)return true;
+        // QML var bindings across owner contexts can wrap the same JS
+        // descriptor anew. Compare the exact native reference and actual
+        // snapshot fields before invalidating a rich row's record bindings.
+        return selectedMode==="wifi"&&!!wifiActions?.displayRows
+            &&typeof wifiActions.sameDisplayRecord==="function"&&wifiActions.sameDisplayRecord(a,b);
+    }
     function syncVisibleRows(){
         if(!visibleRowsReady)return;
-        const incoming=selectedMode==="wifi"?wifiListRows:rows;
+        const incoming=projectedRows;
         if(visibleRowsMode!==selectedMode){
             while(visibleRows.count)retireVisibleRow(0);
             visibleRowsMode=selectedMode;
@@ -237,12 +249,11 @@ PanelWindow {
             const record=incoming[i];let j=i;
             while(j<visibleRows.count&&!sameVisibleRow(visibleRows.get(j).holder.record,record))j++;
             if(j===visibleRows.count)visibleRows.insert(i,{holder:rowRecordHolder.createObject(root,{record:record,mode:selectedMode})});
-            else {if(j!==i)visibleRows.move(j,i,1);const holder=visibleRows.get(i).holder;if(holder.record!==record)holder.record=record;}
+            else {if(j!==i)visibleRows.move(j,i,1);const holder=visibleRows.get(i).holder;if(!sameVisibleRecord(holder.record,record))holder.record=record;}
         }
         while(visibleRows.count>incoming.length)retireVisibleRow(visibleRows.count-1);
     }
-    onRowsChanged:syncVisibleRows()
-    onWifiListRowsChanged:syncVisibleRows()
+    onProjectedRowsChanged:syncVisibleRows()
     Component.onCompleted:{visibleRowsReady=true;syncVisibleRows()}
 
     readonly property string currentLabel:(modes.find(m=>m.id===selectedMode)?.label??"Wi-Fi").toUpperCase()

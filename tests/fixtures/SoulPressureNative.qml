@@ -16,6 +16,8 @@ ShellRoot{
  TestEvent{id:pointer}
  property string rasterId:""
  property var testBefore:null
+ property int mixedBefore:0
+ property point panBefore:Qt.point(0,0)
  SoulArtboardDraft{id:doc}
  SoulLayoutDraft{id:layout}
  Window{id:w;width:1120;height:790;visible:true;color:"#14101f"
@@ -26,6 +28,7 @@ ShellRoot{
  function check(ok,msg){if(!ok){console.error("SOUL_PRESSURE_FAIL",msg,JSON.stringify(doc.pendingStroke),doc.notice);Qt.callLater(()=>Qt.exit(1));}return ok;}
  function point(v,x,y){const b=doc.selectedBoard;return v.screenAt(b.x+x,b.y+y);}
  function send(v,action,x,y,p){const q=point(v,x,y);return tablet.send(v,action,q.x,q.y,p);}
+ function mixed(v,action,x,y,p){const q=point(v,x,y);return tablet.send(v,action,q.x,q.y,p)&&tablet.sendMouse(v,action,q.x,q.y,true);}
  function alpha(x,y){return bytes?.[(y*120+x)*4+3]??-1;}
  function read(l){bytes=null;return sample.start(step,doc.selectedBoard,[l],120,120,false);}
  function getLayer(){return doc.selectedLayer(doc.selectedBoard);}
@@ -84,6 +87,42 @@ ShellRoot{
     if(h.step===10){if(!h.bytes)return;if(!h.check(h.alpha(16,10)<100&&h.alpha(39,10)>200&&h.alpha(16,50)<120&&h.alpha(44,50)>150&&h.alpha(71,30)>100&&h.alpha(89,30)===0,"native Pen/Brush/Eraser pressure pixels "+[h.alpha(16,10),h.alpha(39,10),h.alpha(16,50),h.alpha(44,50),h.alpha(71,30),h.alpha(89,30)]))return;
        if(!h.check(doc.addCoverageLayer(1),"actual 1-bit layer"))return;layout.paneOneActiveButton="1:1";layout.setStroke("1:1","thickness",6);h.step++;return;}
     if(h.step===11){h.send(v,0,15,15,.1);if(!h.check(doc.pendingStroke&&!doc.pendingStroke.mark.pressure,"1-bit pressure excluded"))return;h.send(v,1,30,15,.9);h.send(v,2,30,15,0);h.step++;return;}
-    if(h.step===12){if(doc.pendingRaster||doc.pendingStroke)return;const l=h.getLayer();if(!h.check(l.storageType==="coverage1"&&l.content.every(m=>m.kind!=="raster-patch"||m.runs.every(r=>r[6]===255)),"binary coverage remains binary"))return;console.warn("SOUL_PRESSURE_NATIVE_PASS");Qt.quit();}
+    if(h.step===12){if(doc.pendingRaster||doc.pendingStroke)return;const l=h.getLayer();if(!h.check(l.storageType==="coverage1"&&l.content.every(m=>m.kind!=="raster-patch"||m.runs.every(r=>r[6]===255)),"binary coverage remains binary"))return;h.step++;return;}
+    if(h.step===13){
+       if(!h.check(doc.selectLayer("layer-1"),"actual Artwork destination for mixed stylus test"))return;
+       layout.paneOneActiveButton="1:1";layout.setStabilizer("1:1",0);layout.setStroke("1:1","thickness",6);
+       // Native Flickable must have room to move; a 120px canvas at zoom 1
+       // alone would hide an accidental drag. Preserve the real board owner.
+       v.zoomCenter(2);v.centerSelected();h.mixedBefore=h.getLayer().content.length;h.step++;return;
+    }
+    if(h.step===14){
+       const origin=Qt.point(v.contentX,v.contentY);h.panBefore=origin;
+       if(!h.check(v.contentWidth>v.width||v.contentHeight>v.height,"real workspace has scroll range"))return;
+       h.mixed(v,0,15,60,.2);
+       if(!h.check(v.tabletInkContact&&doc.pendingStroke?.mark.points.length===1,"native mixed press owns one contact and one sample"))return;
+       for(let i=1;i<=5;i++)h.mixed(v,1,15+i*14,60,.2+i*.15);
+       const m=doc.pendingStroke?.mark;
+       if(!h.check(m?.points.length===6&&m.pressure?.length===6&&v.contentX===origin.x&&v.contentY===origin.y,"mixed tablet and mouse drag keeps pressure samples and does not pan"))return;
+       h.mixed(v,2,85,60,0);
+       if(!h.check(!v.tabletInkContact&&!doc.pendingStroke&&h.getLayer().content.length===h.mixedBefore+1&&v.contentX===origin.x&&v.contentY===origin.y,"mixed release commits exactly once without pan"))return;
+       layout.paneOneActiveButton="3:6";h.step++;return;
+    }
+    if(h.step===15){
+       const q=h.point(v,60,60),x=v.contentX,y=v.contentY;
+       tablet.sendMouse(v,0,q.x,q.y,false);
+       for(let i=1;i<=6;i++)tablet.sendMouse(v,1,q.x+i*14,q.y+i*9,false);
+       tablet.sendMouse(v,2,q.x+84,q.y+54,false);
+       h.panBefore=Qt.point(x,y);h.step++;return;
+    }
+    if(h.step===16){
+       if(!h.check((Math.abs(v.contentX-h.panBefore.x)>2||Math.abs(v.contentY-h.panBefore.y)>2)&&h.getLayer().content.length===h.mixedBefore+1,"deliberate real Hand panning still works without a mark"))return;
+       v.cancelFlick();v.centerSelected();layout.paneOneActiveButton="1:1";h.step++;return;
+    }
+    if(h.step===17){
+       const a=h.point(v,20,40),b=h.point(v,60,40),origin=Qt.point(v.contentX,v.contentY);
+       tablet.sendMouse(v,0,a.x,a.y,false);tablet.sendMouse(v,1,b.x,b.y,false);tablet.sendMouse(v,2,b.x,b.y,false);
+       if(!h.check(h.getLayer().content.length===h.mixedBefore+2&&!v.tabletInkContact&&!doc.pendingStroke&&v.contentX===origin.x&&v.contentY===origin.y,"ordinary native mouse stroke still commits without pan"))return;
+       console.warn("SOUL_PRESSURE_NATIVE_PASS");Qt.quit();}
+
  }}
 }

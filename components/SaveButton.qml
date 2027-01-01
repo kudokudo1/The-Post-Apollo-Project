@@ -37,8 +37,9 @@ ActionButton {
         if(typeof ref.id!=="string"||!ref.id||typeof ref.domain!=="string"||!ref.domain||!Number.isSafeInteger(ref.version)||ref.version<1||!Number.isSafeInteger(ref.revision)||ref.revision<1||typeof ref.sha256!=="string"||!(/^[0-9a-f]{64}$/).test(ref.sha256))return false;
         return entries.some(entry=>entry.ref&&["id","domain","version","revision","sha256"].every(key=>entry.ref[key]===ref[key]));
     }
-    // Keep the multicolor SVG legible in every button state.
-    hoverFillColor: saved?Colors.yellow:Colors.dark
+    // Normal action hover illuminates the face; durable receipt alone still
+    // owns the resting yellow state and rotation.
+    hoverFillColor: Colors.yellow
     pressedFillColor: Colors.dark
     selectedFillColor: saved?Colors.yellow:Colors.dark
     keyboardSelectedFillColor: saved?Colors.yellow:Colors.dark
@@ -60,7 +61,11 @@ ActionButton {
         width: pixelWidth / scaleFactor
         height: pixelHeight / scaleFactor
         visible: width > 0 && height > 0
-        source: "../assets/icons/save-card.svg"
+        // A dark card body protects the exact white/cyan/magenta art on
+        // the lit face, without altering the ordinary portable card asset.
+        source: Qt.colorEqual(root.fillColor, Colors.yellow)
+            ? "../assets/icons/save-card-light-face.svg"
+            : "../assets/icons/save-card.svg"
         // Rasterize the actual SVG at the device-pixel size of its fitted
         // face. Fixed 128px raster + bilinear downsample drops subpixel
         // silhouette strokes differently at each compact button width.

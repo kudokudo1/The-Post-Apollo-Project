@@ -77,8 +77,16 @@ Item{
             Keys.onSpacePressed:if(admitted)root.draft.chooseBrushSize(modelData)
         }
     }
+    // This right gutter is reserved by BOTH the fixed top row and the
+    // scrolling grid. Give the shared rail that exact full-height geometry,
+    // not a sibling box whose header inference intentionally trims the top row.
+    Item {
+        id:railHost;anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.right:parent.right
+        width:root.reserve?root.gutter:0
+    }
     NeonScrollBar{
-        id:bar;objectName:"soulPane7BrushScrollbar";flickable:view;geometryHost:root;visible:root.reserve
+        id:bar;objectName:"soulPane7BrushScrollbar";flickable:view;geometryHost:railHost;mountingParent:railHost;visible:root.reserve
+        boxTopInset:0;boxBottomInset:0
         handleStyle:"star";starSceneGraphRenderer:true;starAreaWidth:root.gutter-1;starHandleSize:Math.min(14,starAreaWidth-2);edgeInset:1;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false
     }
 }

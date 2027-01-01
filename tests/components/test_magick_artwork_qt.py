@@ -191,6 +191,11 @@ def actual_magick_button(rail):
         if item.property("labelText")=="MAGICK":return item
 family=actual_magick_button(get("actualFamilyRail"));subject=actual_magick_button(get("actualSubjectRail"))
 assert family and subject and family.property("magickArtwork") and subject.property("magickArtwork")
+for button in (family,subject):
+    art=find(button,"magickArtwork");label=find(button,"modeButtonRenderedLabel")
+    centers=[i.mapToItem(button,QPointF(i.width()/2,i.height()/2)).y() for i in (art,label)]
+    assert abs(centers[0]-centers[1])<=.6 and all(abs(y-button.height()/2)<=.6 for y in centers),(centers,button.height())
+if os.environ.get("PA_WEATHER_MAGICK_SCREENSHOT"):w.grabWindow().save(os.environ["PA_WEATHER_MAGICK_SCREENSHOT"])
 click(family);assert w.property("route")=="magick"
 click(subject);assert w.property("route")=="index/magick"
 pane=get("soulPane6Mode_3");assert pane.property("magickArtwork") and pane.property("labelText")=="Magick"

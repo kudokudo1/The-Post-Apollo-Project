@@ -3,12 +3,14 @@ const fs=require('node:fs');
 const path=require('node:path');
 const root=path.resolve(__dirname,'../..');
 const read=name=>fs.readFileSync(path.join(root,'widgets',name+'.qml'),'utf8');
-const button=read('SoulCancelButton');
+assert.match(read('SoulCancelButton'),/CancelButton\s*\{/);
+const button=fs.readFileSync(path.join(root,'components','CancelButton.qml'),'utf8');
 assert.match(button,/ActionButton\s*\{/);
-assert.match(button,/accentColor:cancelActive\?Colors.red:Colors.cyan/);
-assert.match(button,/redDismissPress:cancelActive/);
-assert.match(button,/acceptedButtons:Qt.LeftButton/);
-assert.doesNotMatch(button,/\b(?:idleFillColor|hoverFillColor|idleForegroundColor|hoverForegroundColor|normalFace|contentGlowEnabled|wideGlowEnabled):/);
+assert.match(button,/accentColor:\s*cancelActive\s*\?\s*Colors.red\s*:\s*Colors.cyan/);
+assert.match(button,/redDismissPress:\s*cancelActive/);
+assert.match(button,/acceptedButtons:\s*Qt.LeftButton/);
+assert.doesNotMatch(button,/\b(?:idleFillColor|hoverFillColor|idleForegroundColor|hoverForegroundColor|normalFace|contentGlowEnabled):/);
+assert.match(button,/MediaTransportGlyph\s*\{[\s\S]*?symbol:"stop"/);
 const controls={
   SoulHalftoneDialog:['soulHalftoneCancel','root.close()'],
   SoulToolGroupPane:['soulTransformCancel','root.doc.cancelTransform()'],

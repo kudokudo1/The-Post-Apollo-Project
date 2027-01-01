@@ -6,6 +6,7 @@ import "../components"
 import "../services/files"
 import "../components/MediaCassettePhysical.js" as Cassette
 import "../components/MediaFormatArtwork.js" as MediaFormats
+import "../components/PhysicalPhotoPrintPolicy.js" as Photo
 import "CredenzaMediaSlotPolicy.js" as TopSlot
 import "MediaDeckSourceReturnPolicy.js" as SourceReturn
 import "CredenzaMediaBrowsing.js" as MediaBrowse
@@ -334,8 +335,10 @@ PanelWindow {
         const ticket=Object.freeze({row, provider, view, folder:provider.currentDir, screen:screen});
         pendingFileOutlet=ticket;
         fileOutletFeedback="VERIFYING SELECTED FILE / NO FILE COPIES";
-        shelfGenericVerifier.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_disc_source.py"),
-            "disc",row.path,ticket.folder,String(row.identity[0]),String(row.identity[1]),String(row.sizeBytes),row.modifiedExact]);
+        const photo=Photo.receipt(row,ticket.folder);
+        const args=photo ? ["photo-disc",...photo.args]
+            : ["disc",row.path,ticket.folder,String(row.identity[0]),String(row.identity[1]),String(row.sizeBytes),row.modifiedExact];
+        shelfGenericVerifier.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_disc_source.py"),...args]);
         return true;
     }
     Process {

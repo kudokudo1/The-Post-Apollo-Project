@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "../components/MediaDeckCartridgeGestures.js" as Cartridge
+import "../components/PhysicalPhotoPrintPolicy.js" as Photo
 
 // One underside slot, independent of the top spindle and its player.
 // This adapter supplies typed media artwork and delegates every mouth gesture.
@@ -63,8 +64,14 @@ Item {
     readonly property bool canStoreCassette: outwardUp && !inserting && !stagedPacket
         && (packet?.kind==="tape" || packet?.returnable===true) && seatedExposure>0
     readonly property real exposedMediaWidth: seatedExposure > 0 ? feedWidth(packet) : 0
+    readonly property bool photoPacket:packet?.kind==="cd"&&packet?.media?.kind==="shelf-file"&&!!Photo.kind(packet.media.name)
+    readonly property var photoFace:Photo.geometry(feedWidth(packet),feedHeight(packet),Photo.kind(packet?.media?.name),Photo.valid(packet?.media?.shelfFile?.photo,packet?.media?.name)?packet.media.shelfFile.photo:null)
     function exposedBand(index, count) {
-        const b=Cartridge.exposedBand(exposedMediaWidth,feedHeight(packet),seatedExposure,packet?.kind==="cd",index,count);
+        const b=Cartridge.exposedBand(exposedMediaWidth,feedHeight(packet),seatedExposure,packet?.kind==="cd"&&!photoPacket,index,count);
+        if(photoPacket){
+            const left=Math.ceil(photoFace.x),right=Math.floor(photoFace.x+photoFace.width);
+            return Qt.rect((width-exposedMediaWidth)/2+left,openingTop-seatedExposure+b.y,Math.max(0,right-left),b.height);
+        }
         return Qt.rect((width-exposedMediaWidth)/2+b.x,openingTop-seatedExposure+b.y,b.width,b.height);
     }
     QtObject {
@@ -72,6 +79,7 @@ Item {
         function contains(point: point): bool {
             const w=bay.exposedMediaWidth, h=bay.feedHeight(bay.packet);
             if (point.x<0 || point.x>=w || point.y<0 || point.y>=bay.seatedExposure+4) return false;
+            if (bay.photoPacket) return point.x>=bay.photoFace.x&&point.x<bay.photoFace.x+bay.photoFace.width;
             if (bay.packet?.kind !== "cd") return true;
             return ((point.x-w/2)/(w/2))**2+((point.y-h/2)/(h/2))**2<=1;
         }
@@ -149,7 +157,7 @@ Item {
             visible: bay.packet?.kind === "cd"
             width: visible ? bay.packet.diameter : 0
             height: width
-            x: (parent.width-width)/2; y: bay.outwardUp ? 0 : parent.height-height
+            x: (parent.width-width)/2; y: bay.outwardUp ? (bay.photoPacket ? -bay.photoFace.y : 0) : parent.height-height
             Image {
                 id: seatedDiscArt
                 anchors.fill:parent
@@ -162,6 +170,8 @@ Item {
                 visible:bay.packet?.media?.kind==="shelf-file" && (!seatedDiscArt.visible || seatedDiscArt.status===Image.Error)
                 fileName:bay.packet?.media?.name ?? ""
                 extension:bay.packet?.media?.extension ?? ""
+                photoPrintEnabled:bay.packet?.media?.kind==="shelf-file"
+                photo:bay.packet?.media?.shelfFile?.photo ?? null
             }
             MediaFormatIcon {
                 anchors.fill:parent

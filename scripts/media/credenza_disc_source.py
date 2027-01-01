@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Issue a passive Credenza object for one explicitly selected local file.
 
-There is intentionally no decoder, file-content access, player or device
-requirement. Any later host must independently verify its own media contract.
+The ordinary disc and recheck commands remain metadata-only. The separate
+explicit photo-disc command reads a bounded preview of an exact PNG/JPEG;
+no player or device authority is implied.
 """
 from contextlib import ExitStack
 from decimal import Decimal, InvalidOperation
+import base64
+import io
 import json
 import os
 import stat
+from statistics import median
 import sys
 
 from credenza_media_source import clean, fingerprint, open_absolute
@@ -69,11 +73,73 @@ def inspect_file(path, folder, expected):
         }
 
 
+def photo_palette(rgba):
+    # Classify the already-decoded small thumbnail; transparent pixels do
+    # not bias paper. Median is robust against extreme small highlights.
+    pixels=rgba.get_flattened_data() if hasattr(rgba,"get_flattened_data") else rgba.getdata()
+    opaque=[(r,g,b) for r,g,b,a in pixels if a>=128]
+    if len(opaque)<16:
+        return "cream"
+    luminance=median((2126*r+7152*g+722*b)/10000 for r,g,b in opaque)
+    cool=median((g+b)/2-r for r,g,b in opaque)
+    return "cool" if luminance<120 and cool>=12 else "cream"
+
+
+def photo_preview(proof):
+    """Bounded passive photo print from precisely the issued inode; no copy."""
+    ext = str(proof["extension"]).lower()
+    expected = {"png": "PNG", "jpg": "JPEG", "jpeg": "JPEG"}.get(ext)
+    if not expected or not 0 < proof["bytes"] <= 64 * 1024 * 1024:
+        return None
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:
+        return None
+    target, origin = clean(proof["path"]), clean(proof["folder"])
+    with ExitStack() as stack:
+        fd = open_absolute(stack, target)
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or fingerprint(info) != proof["identity"]:
+            raise ValueError("original photo changed")
+        if info.st_mode & 0o111:
+            return None
+        with os.fdopen(os.dup(fd), "rb") as source:
+            try:
+                with Image.open(source, formats=[expected]) as image:
+                    w,h=image.size
+                    if w <= 0 or h <= 0 or w*h > 32_000_000 or max(w,h)>16000:
+                        return None
+                    image.draft("RGB", (192,192))
+                    image=ImageOps.exif_transpose(image)
+                    image.thumbnail((192,192), Image.Resampling.LANCZOS)
+                    with image.convert("RGBA") as rgba, io.BytesIO() as buf:
+                        palette=photo_palette(rgba)
+                        rgba.save(buf, format="PNG")
+                        encoded=base64.b64encode(buf.getvalue()).decode("ascii")
+                    if len(encoded)>262144:
+                        return None
+                    photo={"format": expected.lower(), "width":image.width, "height":image.height,
+                           "png":encoded,"palette":palette}
+            except (OSError, ValueError, Image.DecompressionBombError):
+                return None
+        if fingerprint(os.fstat(fd)) != proof["identity"]:
+            raise ValueError("original photo changed")
+        return photo
+
+
 def main(argv):
     try:
         if len(argv) == 7 and argv[0] == "disc":
             _, path, folder, dev, ino, size, modified = argv
             result = inspect_file(path, folder, (int(dev), int(ino), int(size), timestamp_ns(modified)))
+        elif len(argv) == 8 and argv[0] == "photo-disc":
+            _, path, folder, dev, ino, size, modified, changed = argv
+            exact = ":".join(str(v) for v in (int(dev),int(ino),int(size),timestamp_ns(modified),timestamp_ns(changed)))
+            result = inspect_file(path,folder,exact)
+            result["photo"] = photo_preview(result)
+            # Even on unsupported/failed decoding, do not issue a stale
+            # descriptor if the selected local file changed in the meantime.
+            inspect_file(path,folder,exact)
         elif len(argv) == 4 and argv[0] == "disc-recheck":
             result = inspect_file(*argv[1:])
         else:

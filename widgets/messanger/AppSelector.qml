@@ -1172,11 +1172,12 @@ Rectangle {
                         onTriggered: SocialIdentityStore.selectIdentity(modelData.id)
                     }
                 }
-                ActionButton {
+                CancelButton {
+                        cancelActive: appSelector.creatingIdentity
                     width: parent.width
                     height: 36
                     label: appSelector.creatingIdentity ? "CANCEL NEW" : "+ NEW ID"
-                    accentColor: Colors.magenta
+                    accentColor: cancelActive ? Colors.red : Colors.magenta
                     labelPixelSize: 9
                     contentPadding: 3
                     interactive: appSelector.identitySnapshot.writable

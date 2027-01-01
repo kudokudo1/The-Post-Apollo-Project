@@ -359,12 +359,12 @@ Item {
                                          && !pane.creationPending
                             onClicked: pane.requestRemove()
                         }
-                        ActionButton {
+                        CancelButton { keyboardActivationSignal:"clicked";
                             width: parent.width
                             height: 29
                             label: "CANCEL REMOVAL"
                             labelPixelSize: 9
-                            destructive: true
+                            destructive: false
                             accentColor: Colors.red
                             interactive: pane.pendingRemoveId === ""
                             onClicked: pane.cancelRemove()
@@ -378,13 +378,14 @@ Item {
                         font.pixelSize: 9
                         wrapMode: Text.WordWrap
                     }
-                    ActionButton {
+                    CancelButton { keyboardActivationSignal:"clicked";
+                        cancelActive: pane.creatingId
                         width: parent.width
                         height: 36
                         label: pane.creatingId ? "CANCEL NEW ID" : "+ NEW ID"
                         labelPixelSize: 10
-                        destructive: pane.creatingId
-                        accentColor: pane.creatingId ? Colors.red : Colors.magenta
+                        destructive: false
+                        accentColor: cancelActive ? Colors.red : Colors.magenta
                         selected: pane.creatingId
                         interactive: pane.snapshot && pane.snapshot.writable
                                      && !pane.creationPending

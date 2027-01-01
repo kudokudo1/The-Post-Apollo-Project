@@ -444,7 +444,7 @@ test("P4j: single and captured review live on the right, with bounded body and i
     assert.doesNotMatch(left,/cpuPlusBulkReview|cpuPlusBulkConfirm|cpuPlusProcessReviewWarning/);
     assert.match(right,/id: reviewPanel[\s\S]*?anchors.top: parent.top/);
     assert.match(right,/height: visible \? Math.min\(reviewPanel.bodyRoom, count \* 36\) : 0/);
-    assert.match(right,/id: reviewFooter[\s\S]*?ActionButton \{\s*id: reviewConfirm[\s\S]*?ActionButton \{\s*id: reviewCancel/);
+    assert.match(right,/id: reviewFooter[\s\S]*?ActionButton \{\s*id: reviewConfirm[\s\S]*?CancelButton \{[^}]*?id: reviewCancel/);
     assert.match(right,/model: reviewPanel.capture \? workspace.bulkReview.targets : \[\]/);
     assert.match(right,/id: capturedCount[\s\S]*?color: Colors.magenta/);
     assert.match(right,/id: capturedLabel[\s\S]*?text: "CAPTURED TARGETS"\s+color: Colors.red/);

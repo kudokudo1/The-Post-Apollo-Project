@@ -300,11 +300,12 @@ Column {
                         }
                     }
                 }
-                ActionButton {
+                CancelButton { keyboardActivationSignal:"leftClicked";
+                        cancelActive: !(CpuPlusDiagnostics.busy && CpuPlusDiagnostics.cancelled)
                     objectName: "cpuplusDiagCancel"
                     width: Math.max(0,(captureGrid.width-captureGrid.spacing)/2)
                     height: 26
-                    accentColor: Colors.red
+                    accentColor: cancelActive ? Colors.red : Colors.red
                     contentPadding: 2
                     available: CpuPlusDiagnostics.busy && !CpuPlusDiagnostics.cancelled
                     label: CpuPlusDiagnostics.busy && CpuPlusDiagnostics.cancelled ? "STOPPING" : "CANCEL"

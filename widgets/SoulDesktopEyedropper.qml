@@ -35,7 +35,7 @@ Column{
     SoulCancelButton{
         objectName:"soulDesktopEyedropperPick";width:parent.width;height:24
         cancelActive:session.picking
-        label:session.picking?(width<100?"STOP":"CANCEL PICK"):(width<100?"PICK":"PICK DESKTOP COLOR");labelPixelSize:9
+        label:session.picking?(width<100?"CANCEL":"CANCEL PICK"):(width<100?"PICK":"PICK DESKTOP COLOR");labelPixelSize:9
         available:session.picking||session.available;opacity:available?1:.45
         Accessible.name:session.picking?"Cancel desktop color pick":"Pick one desktop RGB pixel"
         activeFocusOnTab:interactive&&visible;keyboardSelected:activeFocus

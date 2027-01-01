@@ -168,10 +168,10 @@ Item {
                 onActivated:index=>cameraOwner.webcamCountdown=model[index].seconds
             }
         }
-        ActionButton{
+        CancelButton{cancelActive:!pane.webcamRecording&&!!pane.intent;keyboardActivationSignal:"leftClicked";
             id:shutter;objectName:"cameraWebcamShutter";anchors.horizontalCenter:parent.horizontalCenter;height:parent.height;width:Math.max(1,Math.min(180,parent.width-2*controls.sideWidth-8))
             label:pane.webcamRecording?"STOP + SAVE":pane.intent?"CANCEL":cameraOwner.webcamMode==="photo"?"TAKE PICTURE":cameraOwner.webcamMode==="video"?"RECORD":"SCAN QR"
-            accentColor:pane.webcamRecording?Colors.red:Colors.cyan
+            accentColor:cancelActive||pane.webcamRecording?Colors.red:Colors.cyan
             labelPixelSize:Math.min(11,Math.max(7,(width-7)/Math.max(1,label.length)*1.65))
             available:pane.webcamRecording&&!cameraOwner.busy||!!pane.intent||pane.actionable&&(cameraOwner.webcamMode!=="qr"||pane.qrReady)&&!(pane.helperMode==="qr"&&pane.helperRunning)
             onLeftClicked:pane.trigger()

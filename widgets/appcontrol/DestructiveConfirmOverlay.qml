@@ -275,7 +275,7 @@ Rectangle {
                         }
                       ]
                     : [
-                        { key: "cancel", label: "CANCEL", accent: Colors.cyan, choice: 0 },
+                        { key: "cancel", label: "CANCEL", accent: Colors.red, choice: 0 },
                         {
                             key: "confirm",
                             label: controller.destructiveConfirmActionLabel,
@@ -325,6 +325,7 @@ Rectangle {
 
                     GohuText {
                         id: destructiveConfirmButtonText
+                        visible: destructiveConfirmButton.modelData.key!=="cancel"
                         anchors.centerIn: parent
                         width: parent.width - 8
                         horizontalAlignment: Text.AlignHCenter
@@ -347,7 +348,15 @@ Rectangle {
                             : destructiveConfirmButton.modelData.accent
                     }
 
+                    CancelActionContent {
+                        visible:destructiveConfirmButton.modelData.key==="cancel"
+                        anchors.fill:parent
+                        caption:"CANCEL"
+                        ink:destructiveConfirmButton.isPressed?Colors.black:Colors.white
+                        glowEnabled:!destructiveConfirmButton.isPressed
+                    }
                     DropShadow {
+                        visible:destructiveConfirmButtonText.visible
                         anchors.fill: destructiveConfirmButtonText
                         source: destructiveConfirmButtonText
                         radius: 7
@@ -358,6 +367,7 @@ Rectangle {
                     }
 
                     RectangularShadow {
+                        visible:destructiveConfirmButton.modelData.key!=="cancel"
                         anchors.fill: parent
                         spread: 4
                         z: -1

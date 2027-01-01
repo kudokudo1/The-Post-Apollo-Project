@@ -57,7 +57,7 @@ Controls.Popup{
         shape.currentIndex=["circle","square","diamond"].indexOf(t.shape);
         spacingField.text=String(t.spacing);sizeField.text=String(t.size);angleField.text=String(t.angle);originXField.text=String(t.originX);originYField.text=String(t.originY);
         const a=Adjustment.valid(layer.adjustment)?layer.adjustment:Adjustment.defaults();
-        brightnessField.text=String(a.brightness);contrastField.text=String(a.contrast);hueField.text=String(a.hue);saturationField.text=String(a.saturation);
+        adjustmentFields.load(a);
         notice="";form.contentY=0;open();return true;
     }
     function editFolder(board,folder){
@@ -70,14 +70,14 @@ Controls.Popup{
         if(!editable){notice="LAYER CHANGED OR LOCKED";return false;}
         if(folderMode){if(!nameField.text.trim()||!opacityField.valid||!owner.setFolderProperties(targetBoard,targetLayer,expected,{name:nameField.text,opacity:Number(opacityField.text)})){notice=owner.notice||"CHECK PROPERTY VALUES";return false;}close();return true;}
         const input={name:nameField.text,opacity:Number(opacityField.text),blendMode:adjustment?"normal":Blend.modes[blend.currentIndex]?.id,tagId:tags[tag.currentIndex]?.id,draftLayer:draftLayer};
-        if(!nameField.text.trim()||!opacityField.valid||fillAvailable&&!fillField.valid||coverage&&!tintField.valid||halftone&&![spacingField,sizeField,angleField,originXField,originYField].every(v=>v.valid)||adjustment&&![brightnessField,contrastField,hueField,saturationField].every(v=>v.valid)){notice="CHECK PROPERTY VALUES";return false;}
+        if(!nameField.text.trim()||!opacityField.valid||fillAvailable&&!fillField.valid||coverage&&!tintField.valid||halftone&&![spacingField,sizeField,angleField,originXField,originYField].every(v=>v.valid)||adjustment&&!adjustmentFields.valid){notice="CHECK PROPERTY VALUES";return false;}
         if(shapeFillAvailable){if(!recipeFields.valid){notice="CHECK SHAPE FILL RECIPE";return false;}input.shapeFill={enabled:shapeFillEnabled,recipe:recipeFields.value};}
         if(fillRecipeAvailable){if(!recipeFields.valid){notice="CHECK FILL RECIPE VALUES";return false;}input.fillRecipe=recipeFields.value;}
         if(positionLockAvailable)input.positionLocked=positionLocked;
         if(fillAvailable)input.fill=Number(fillField.text);
         if(coverage)input.coverageTint=tintField.text;
         if(halftone)input.halftoneRecipe={version:1,shape:["circle","square","diamond"][shape.currentIndex],spacing:Number(spacingField.text),size:Number(sizeField.text),angle:Number(angleField.text),originX:Number(originXField.text),originY:Number(originYField.text)};
-        if(adjustment)input.adjustment={version:1,brightness:Number(brightnessField.text),contrast:Number(contrastField.text),hue:Number(hueField.text),saturation:Number(saturationField.text)};
+        if(adjustment)input.adjustment=adjustmentFields.value;
         if(!owner.setLayerProperties(targetBoard,targetLayer,expected,input)){notice=owner.notice;return false;}
         close();return true;
     }
@@ -142,14 +142,7 @@ Controls.Popup{
                         Field{id:originXField;caption:"Origin X";inputName:"soulLayerPropertyHalftoneOriginX";maximumLength:8;validator:IntValidator{bottom:-1000000;top:1000000}}
                         Field{id:originYField;caption:"Origin Y";inputName:"soulLayerPropertyHalftoneOriginY";maximumLength:8;validator:IntValidator{bottom:-1000000;top:1000000}}
                     }
-                    Column{
-                        width:parent.width;spacing:3;visible:panel.adjustment
-                        GohuText{width:parent.width;height:15;text:"ADJUSTMENT";color:Colors.yellow;font.pixelSize:10}
-                        Field{id:brightnessField;caption:"Brightness";inputName:"soulLayerPropertyBrightness";maximumLength:4;validator:IntValidator{bottom:-100;top:100}}
-                        Field{id:contrastField;caption:"Contrast";inputName:"soulLayerPropertyContrast";maximumLength:4;validator:IntValidator{bottom:-100;top:100}}
-                        Field{id:hueField;caption:"Hue °";inputName:"soulLayerPropertyHue";maximumLength:4;validator:IntValidator{bottom:-180;top:180}}
-                        Field{id:saturationField;caption:"Saturation";inputName:"soulLayerPropertySaturation";maximumLength:4;validator:IntValidator{bottom:-100;top:100}}
-                    }
+                    SoulAdjustmentFields{id:adjustmentFields;visible:panel.adjustment;width:parent.width;inputPrefix:"soulLayerProperty";editable:panel.editable}
                     FormButton{
                         objectName:"soulLayerPropertyStyle";visible:!panel.folderMode&&!panel.adjustment&&!panel.rulerFrame;width:parent.width;height:24;textOnly:true;labelText:"Apply & open Layer Style";enabled:panel.editable
                         onTriggered:{const b=panel.targetBoard,l=panel.targetLayer;if(panel.apply())panel.styleRequested(b,l);}

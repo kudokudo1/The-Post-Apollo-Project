@@ -232,6 +232,17 @@ class CanvasArchiveTest(unittest.TestCase):
             clipped=dict(doc,layers=[source,dict(adjustment,clipBaseId="layer-1")],timelapse=dict(doc["timelapse"],frames=[dict(frame,layers=[frame["layers"][0],dict(frame["layers"][1],clipBaseId="layer-1")])]))
             entry=call({"operation":"save","source":None,"document":clipped})["entry"]
             self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],clipped)
+            enhanced=[
+                {"version":2,"kind":"levels","inputBlack":12,"inputWhite":244,"gamma":125,"outputBlack":4,"outputWhite":245},
+                {"version":2,"kind":"curves","points":[4,77,123,213,252]},
+                {"version":2,"kind":"black-white","red":21,"green":72,"blue":7},
+            ]
+            for advanced in enhanced:
+                saved=dict(clipped,layers=[source,dict(clipped["layers"][1],adjustment=advanced)],timelapse=dict(clipped["timelapse"],frames=[dict(frame,layers=[frame["layers"][0],dict(frame["layers"][1],clipBaseId="layer-1",adjustment=advanced)])]))
+                entry=call({"operation":"save","source":None,"document":saved})["entry"]
+                self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],saved)
+            for bad_recipe in (dict(enhanced[0],inputBlack=244),dict(enhanced[0],gamma=0),dict(enhanced[1],points=[0,1]),dict(enhanced[1],points=[0,1,2,3,256]),dict(enhanced[2],red=0,green=0,blue=0),dict(enhanced[2],red=True),dict(enhanced[2],unknown=1)):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[source,dict(adjustment,adjustment=bad_recipe)])})["ok"])
             for bad in (dict(adjustment,adjustment=dict(recipe,hue=181)),dict(adjustment,content=[art]),dict(adjustment,clipBaseId="invalid"),dict(adjustment,blendMode="multiply"),dict(adjustment,storageType="raster"),dict(adjustment,mask={"version":1,"enabled":True,"content":[art]})):
                 self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[source,bad])})["ok"])
 

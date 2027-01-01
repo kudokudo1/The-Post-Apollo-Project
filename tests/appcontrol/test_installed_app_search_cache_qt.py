@@ -9,12 +9,14 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlEngine, QQmlComponent
 
-source = (Path(__file__).resolve().parents[2] / "widgets/AppControlW.qml").read_text()
+ROOT=Path(__file__).resolve().parents[2]
+source = (ROOT / "widgets/AppControlW.qml").read_text()
 start = source.index("    function sortApplicationRows(")
 end = source.index("    ScriptModel {", start)
 actual = source[start:end].replace("DesktopEntries.applications", "fixtureDesktopEntries.applications")
 qml = r'''
 import QtQuick
+import "AppControlNativeArtwork.js" as NativeArtwork
 Item {
     id:appControlWindow
     property int appSourceHidden:2
@@ -32,6 +34,7 @@ Item {
     function appEntryMatchesSelectedSource(e){return appSourceMode===1?e.command[0]==="flatpak":e.command[0]!=="flatpak"}
     function appEntryKey(e){return e.id}
     function appSourceLabel(e){counts.labels++;return appLaunchMode===0&&e.id==="org.fixture.0"?"APOLLO":appPackagingSourceLabel(e)}
+    function appRouteDisplayName(e,fallback){return NativeArtwork.launchDisplayName(e,"",[],fallback)}
     function appPackagingSourceLabel(e){counts.labels++;return e.command.map(x=>String(x).toLowerCase()).join(" ").includes("flatpak run")?"FLATPAK":"NORMAL"}
     property var visibleRows:searchInput.text.trim().length===0?rankedInstalledApps:
         searchRankedInstalledApps(installedAppSearchRows,searchInput.text.trim().toLowerCase())
@@ -69,7 +72,7 @@ Item {
 app = QGuiApplication([])
 engine = QQmlEngine()
 component = QQmlComponent(engine)
-component.setData(qml.encode(), QUrl("file:///AppControlOwnerSearchCache.qml"))
+component.setData(qml.encode(), QUrl.fromLocalFile(str(ROOT / "widgets/AppControlOwnerSearchCache.qml")))
 assert component.isReady(), [e.toString() for e in component.errors()]
 root = component.create()
 assert root is not None, [e.toString() for e in component.errors()]

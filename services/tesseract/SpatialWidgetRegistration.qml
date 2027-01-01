@@ -9,6 +9,13 @@ QtObject {
     required property var owner
     required property string widgetId
     required property string displayName
+    // Existing uppercase instrument headlines stay unchanged. A launcher
+    // can prefer the owner's explicitly authored human casing; unrelated
+    // dynamic renames/acronyms are not title-cased or inferred.
+    property string canonicalHumanName: ""
+    readonly property string humanDisplayName: canonicalHumanName.length
+        && (displayName === canonicalHumanName || displayName === canonicalHumanName.toUpperCase())
+        ? canonicalHumanName : displayName
     property string geometryMode: "layer"
     readonly property var observation: Policy.observe(widgetId,displayName,owner,geometryMode)
     Component.onCompleted: if (registry) registry.enroll(entry)

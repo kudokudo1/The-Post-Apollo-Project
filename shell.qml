@@ -9,6 +9,8 @@ import "modules"
 import "components"
 
 import "widgets"
+import "widgets/AppControlNativeArtwork.js" as NativeAppPresentation
+import "services/camera/ZoomIdentityPolicy.js" as ZoomDesktopIdentity
 import "widgets/messanger"
 import "widgets/weather"
 import "widgets/notifications"
@@ -1083,6 +1085,14 @@ PanelWindow {
                             host:appControlHost
                             applications:DesktopEntries.applications.values
                             favoriteKeys:KillBackend.KillStore.favoriteStore.favoriteKeys
+                            presentationForEntry:entry=>{
+                                const route=NativeAppPresentation.primaryRoute(entry,false,
+                                    typeof appControlMountBindings.openSystemSettings==="function",
+                                    typeof appControlMountBindings.openCamera==="function",
+                                    typeof appControlMountBindings.openCredenza==="function",ZoomDesktopIdentity.desktopId);
+                                return {name:NativeAppPresentation.launchDisplayName(entry,route,sharedWidgetRegistry.entries,entry.name||""),
+                                    searchAlias:NativeAppPresentation.installedSearchAlias(entry.id)};
+                            }
                             interactive:appControlHost.showPlaceholder&&appControlHost.queuedRoutes.length===0
                         }
                     }
@@ -1133,6 +1143,14 @@ PanelWindow {
                     if (trashWindow.menuOpen && trashWindow.activeMode === "cleanup")
                         trashWindow.menuOpen = false;
                     return true;
+                }
+                function openCredenza() {
+                    // Same admitted owner as the exact desktop IPC openFiles
+                    // route. No extra process, no altered directory or picker.
+                    if (!shelfWindow || shelfWindow.soulImagePick)
+                        return false;
+                    shelfWindow.openOrdinaryFiles();
+                    return shelfWindow.menuOpen;
                 }
                 function opening(stage, sequence, elapsedMs, timestampMs) {
                     CpuPlusDiagnostics.recordOpening(stage, sequence, elapsedMs, timestampMs);
@@ -1214,6 +1232,7 @@ PanelWindow {
                     owner: cameraWindow
                     widgetId: "camera"
                     displayName: "CAMERA"
+                    canonicalHumanName: "Camera"
                 }
                 screen: shellRoot.screen
                 // The full Cleanup view and focus are in Trash++, not
@@ -1831,6 +1850,7 @@ PanelWindow {
                     owner: cpuPlusWindow
                     widgetId: "cpu"
                     displayName: cpuPlusWindow.displayName
+                    canonicalHumanName: "Apollo Console"
                 }
 
                 screen: shellRoot.screen
@@ -2994,6 +3014,7 @@ PanelWindow {
             owner: shelfWindow
             widgetId: "shelf"
             displayName: "CREDENZA"
+            canonicalHumanName: "Credenza"
         }
         screen: shellRoot.bottomDockOutput
         visible: shellRoot.bottomDockMayMap

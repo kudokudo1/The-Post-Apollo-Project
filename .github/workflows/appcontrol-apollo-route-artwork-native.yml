@@ -9,6 +9,7 @@ on:
       - 'services/camera/ZoomIdentityPolicy.js'
       - 'widgets/CreationStationPickerIcons.js'
       - 'widgets/AppControlNativeArtwork.js'
+      - 'widgets/appcontrol/AppControlSourceBadge.qml'
       - 'components/CameraGlyph.qml'
       - 'assets/icons/camera-glyph*.svg'
       - 'assets/icons/settings-board*.svg'

@@ -4,16 +4,19 @@
 function validId(id) {
     return typeof id==="string" && id.length<=128 && /^[A-Za-z][A-Za-z0-9._+-]*$/.test(id);
 }
-function build(applications,favoriteKeys) {
+function build(applications,favoriteKeys,presentationForEntry) {
     const entries=Array.from(applications??[]), favorites=new Set(favoriteKeys??[]);
     const counts=new Map();
     for(const e of entries)if(e&&!e._hiddenCommand&&validId(e.id))counts.set(e.id,(counts.get(e.id)??0)+1);
     const rows=[];
     for(const e of entries){
         if(!e||e._hiddenCommand||counts.get(e.id)!==1)continue;
-        const name=String(e.name??"").trim(), favorite=favorites.has(e.id);
+        const rawName=String(e.name??"").trim(), favorite=favorites.has(e.id);
+        if(!rawName)continue;
+        const presentation=typeof presentationForEntry==="function"?presentationForEntry(e):null;
+        const name=String(presentation?.name||rawName).trim();
         if(!name)continue;
-        const hay=[name,e.genericName??"",e.comment??"",e.keywords??""].join(" ").toLowerCase();
+        const hay=[name,rawName,presentation?.searchAlias??"",e.genericName??"",e.comment??"",e.keywords??""].join(" ").toLowerCase();
         rows.push({id:e.id,name,favorite,hay});
     }
     rows.sort((a,b)=>(Number(b.favorite)-Number(a.favorite))||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));

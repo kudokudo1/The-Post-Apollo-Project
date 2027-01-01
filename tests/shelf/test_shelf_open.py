@@ -15,7 +15,7 @@ class CredenzaOpen(unittest.TestCase):
     def test_brand_and_stable_routes(self):
         root = Path(__file__).resolve().parents[2]
         desktop = (root / "config/desktop/post-apollo-shelf.desktop").read_text()
-        self.assertIn("Name=Post Apollo Credenza", desktop)
+        self.assertIn("Name=Credenza", desktop)
         self.assertIn("Exec=credenza-open %u", desktop)
         self.assertIn("MimeType=inode/directory;", desktop)
         qml = (root / "widgets/CredenzaW.qml").read_text()

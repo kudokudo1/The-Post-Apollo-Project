@@ -1,0 +1,37 @@
+name: AppControl source badge native ink and HASH
+on:
+  pull_request:
+    paths:
+      - 'widgets/AppControlW.qml'
+      - 'widgets/appcontrol/AppControlSourceBadge.qml'
+      - 'components/TextHashInkMask.qml'
+      - 'tests/appcontrol/*app_source_badge*'
+      - '.github/workflows/appcontrol-source-badge-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        backend: [software, rhi]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libxcb-cursor0 libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-render-util0
+          python -m pip install PySide6==6.10.1
+      - run: |
+          if [ "$QT_QUICK_BACKEND" = software ]; then
+            QT_QPA_PLATFORM=offscreen python -B tests/appcontrol/test_app_source_badge_qt.py
+          else
+            QT_QPA_PLATFORM=xcb PA_REQUIRE_BADGE_HASH=1 xvfb-run -a python -B tests/appcontrol/test_app_source_badge_qt.py
+          fi
+        env:
+          QT_QUICK_BACKEND: ${{ matrix.backend }}
+          QSG_RHI_BACKEND: opengl
+          LIBGL_ALWAYS_SOFTWARE: 1

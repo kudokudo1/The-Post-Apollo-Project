@@ -80,10 +80,10 @@ ShellRoot {
         if(h.step===13){
             const focus=h.get("soulHotkeyCaptureFocus");
             if(!focus?.activeFocus)return;
-            pointer.keyClick(Qt.Key_J,Qt.ControlModifier,0);h.step=16;return;
+            pointer.keyClick(Qt.Key_O,Qt.ControlModifier,0);h.step=16;return;
         }
         if(h.step===16){
-            if(!h.check(h.row("open-hotkeys").chord==="Ctrl+J","native rebind through editor "+h.row("open-hotkeys").chord+" "+(h.get("soulHotkeyNotice")?.text??"")))return;
+            if(!h.check(h.row("open-hotkeys").chord==="Ctrl+O","native rebind through editor "+h.row("open-hotkeys").chord+" "+(h.get("soulHotkeyNotice")?.text??"")))return;
             h.step=14;return;
         }
         if(h.step===14){
@@ -91,10 +91,10 @@ ShellRoot {
         }
         if(h.step===5){
             if(!view.activeFocus||window.helpOpen)return;
-            if(!h.check(h.row("open-hotkeys").chord==="Ctrl+J","remapped shortcut survives close: "+h.row("open-hotkeys").chord))return;
+            if(!h.check(h.row("open-hotkeys").chord==="Ctrl+O","remapped shortcut survives close: "+h.row("open-hotkeys").chord))return;
             pointer.keyClick(Qt.Key_Slash,Qt.ControlModifier|Qt.ShiftModifier,0);
             if(!h.check(!window.helpOpen,"old shortcut removed after rebind "+h.row("open-hotkeys").chord))return;
-            pointer.keyClick(Qt.Key_J,Qt.ControlModifier,0);
+            pointer.keyClick(Qt.Key_O,Qt.ControlModifier,0);
             if(!h.check(window.helpOpen&&h.get("soulHotkeysPage"),"rebound native key opens same Hotkeys"))return;
             h.step++;return;
         }

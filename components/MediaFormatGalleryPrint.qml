@@ -28,20 +28,14 @@ Item {
             rotation:root.printWindows.rotation||0
             readonly property string printedText:modelData.value
             clip:true
-            Rectangle {
-                anchors.fill:parent
-                visible:!root.printWindows.bare
-                radius:Math.min(1,height*.10)
-                color:root.printWindows.paper
-                opacity:.9
-            }
             Text {
                 objectName:modelData.primary?"mediaGalleryFilenameInk":"mediaGalleryMetadataInk"
                 anchors.fill:parent;anchors.leftMargin:1;anchors.rightMargin:1
                 text:modelData.value;textFormat:Text.PlainText
                 color:root.printWindows.ink
+                font.family:"sans-serif"
                 font.bold:modelData.primary
-                font.pixelSize:Math.max(1,Math.min(15,Math.floor(height*.84)))
+                font.pixelSize:Math.max(1,Math.min(15,Math.floor(height*.90)))
                 elide:Text.ElideMiddle
                 horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter
                 Accessible.ignored:true

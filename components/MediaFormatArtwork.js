@@ -100,25 +100,25 @@ function coverPngUrl(encoded) {
 // SVG viewBox coordinates: existing ruled title areas, paper labels or
 // spare annulus surfaces, never the spindle hole or surrounding tile.
 function galleryPrintWindows(format) {
-    const disc = (name, metadata, ink, paper) =>
-        ({ view:[3.5,3.5,121,121], name, metadata, ink, paper });
+    const disc = (name, metadata, ink) =>
+        ({ view:[3.5,3.5,121,121], name, metadata, ink });
     switch (format) {
-    case "mp3": return disc([28,33,72,12],[28,87,72,11],"#4B3D23","#EAD4A1");
-    case "flac": return disc([26,27,76,12],[26,89,76,7],"#263D3C","#DCE4D0");
-    case "ogg": return disc([25,34,78,11],[30,94,68,10],"#2D533E","#C7DABF");
-    case "mp4": return disc([24,20,80,19],[25,87,78,13],"#56415E","#E5DDE6");
-    case "bluray": return disc([25,34,78,12],[25,78,78,11],"#DCF3FA","#316F8C");
-    case "wav": return {view:[23.5,23.5,81,81],name:[38,83,52,8],
-        metadata:[42,39,44,7],ink:"#303D3D",paper:"#C8D9D3"};
+    case "mp3": return disc([29,30,70,9],[31,87,66,7],"#4B3D23");
+    case "flac": return disc([26,26.4,76,8.6],[26,84,76,9],"#263D3C");
+    case "ogg": return disc([25,33.5,78,10],[30,94,68,7],"#2D533E");
+    case "mp4": return disc([24,20,80,19],[25,87,78,13],"#56415E");
+    case "bluray": return disc([25,34,78,12],[25,78,78,11],"#DCF3FA");
+    case "wav": return {view:[23.5,23.5,81,81],name:[39,82.5,50,8],
+        metadata:[45,97,38,5],ink:"#303D3D"};
     // The DataPlay v9 asset has an explicit paper/track-title/file-size
     // area on its actual disc. Use the same title and size baseline region.
     case "aac": return {view:[0,0,42.2,33.5],name:[11,4.0,17,2.45],
-        metadata:[7.9,6.55,23.0,2.25],ink:"#23212B",paper:"#F3F2ED",bare:true};
-    // The record has a printed paper form above the central logo. Its
-    // genuine label is small compared with the full vinyl; preserve the
-    // outer grooves and the spindle, using that area for the file print.
-    case "opus": return {view:[0,0,300,300],name:[99,110,102,23],
-        metadata:[113,96,74,13],ink:"#9A4433",paper:"#E4CA97",rotation:-8};
+        metadata:[7.9,6.55,23.0,2.25],ink:"#23212B"};
+    // The record has a small paper label. Use the empty areas below the
+    // existing date/address form and above the lower ruled caption;
+    // never falsely populate DATE/FROM/TO or cover the original grooves.
+    case "opus": return {view:[0,0,300,300],name:[99,125.5,102,10],
+        metadata:[110,191,80,8],ink:"#9A4433"};
     default: return null;
     }
 }

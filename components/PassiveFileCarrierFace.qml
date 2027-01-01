@@ -6,13 +6,15 @@ Item {
     id:face
     property string fileName:""
     property string extension:""
+    property bool squareDocument:false
+    readonly property real faceCornerRadius:squareDocument ? 0 : Math.max(0,(width-6)/2)
     Rectangle {
         anchors.fill:parent;anchors.margins:3
-        radius:width/2
+        radius:face.faceCornerRadius
         color:"#26333a";border.width:2;border.color:"#a5bbc2"
         Rectangle {
             anchors.centerIn:parent;width:parent.width*.8;height:parent.height*.54
-            radius:4;color:"#1a252a";border.color:"#5c7179"
+            radius:face.squareDocument ? 0 : 4;visible:!face.squareDocument;color:"#1a252a";border.color:"#5c7179"
         }
         Text {
             objectName:"passiveCarrierFilenameInk"

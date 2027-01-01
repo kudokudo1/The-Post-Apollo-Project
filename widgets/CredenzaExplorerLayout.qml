@@ -981,6 +981,9 @@ Item {
                                     sourceComponent:PassiveFileCarrierFace {
                                         fileName:modelData.name
                                         extension:Formats.extension(modelData.name)
+                                        squareDocument:modelData.kind==="f" && (String(modelData.mime??"").startsWith("text/")
+                                            || ["application/json","application/xml","application/javascript","application/rtf"].includes(modelData.mime)
+                                            || ["txt","md","markdown","log","csv","tsv","rtf"].includes(extension))
                                         Accessible.ignored:true
                                     }
                                 }

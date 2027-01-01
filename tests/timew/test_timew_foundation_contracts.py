@@ -338,7 +338,7 @@ assert 'enabled: timew.navigationKeysAvailable' in window
 assert 'WORLD // SELECT A SEARCH RESULT' in window
 assert '"ZONE DIRECTORY UNAVAILABLE"' in window
 # CLOCK WORLD search + CONVERT date/time + MATH date/time/duration fields.
-assert window.count('onTextEdited:') == 20  # Includes bounded, unsaved Brave tab-count preview input
+assert window.count('onTextEdited:') == 19  # Includes bounded, unsaved Brave tab-count preview input
 assert 'onTextEdited: timew.machineBraveTabDraft = text' in window
 # No dynamic command composition or arbitrary typed TZ values.
 assert 'command: ["date", "+%z"]' in window
@@ -793,27 +793,10 @@ assert 'MachineTimelinePolicy.removeMarker(machineMarkers, id)' in window
 assert 'machineMarkerNextId += 1' in window
 assert 'id: machinePane' in window
 assert 'MACHINE // SAVE DESKTOP' in window
-assert 'ADVANCED // LEGACY CAPTURE AND TIMELINE' in window
+assert 'ADVANCED // LEGACY CAPTURE' in window
 assert 'WINDOW INSTANCE // ELAPSED' in window
-assert 'LEGACY MARKERS // MEMORY ONLY // NOT RESTORABLE' in window
-assert 'id: machineMarkerInput' in window
-assert 'maximumLength: MachineTimelinePolicy.MAX_NAME_LENGTH' in window
-assert 'machineMarkerInput.activeFocus' in window
-assert 'onTextEdited: timew.machineMarkerDraft = text' in window
-assert 'onAccepted: timew.addMachineMarker()' in window
-assert 'id: machineMarkButton' in window
-assert 'onLeftClicked: timew.addMachineMarker()' in window
-assert 'id: machineMarkerList' in window
-assert 'model: timew.machineMarkers' in window
-assert 'id: machineMarkerRail' in window
-assert 'flickable: machineMarkerList' in window
-assert 'rightMargin: machineMarkerRail.crossExtent + 6' in window
-assert 'x: machineMarkerArea.width - width - 3' in window
 assert 'handleStyle: "star"' in window
 assert 'handleColor: Colors.magenta' in window
-assert 'timew.removeMachineMarker(modelData.id)' in window
-assert 'MARKERS ARE TIMESTAMPS ONLY // LOST ON RESTART' in window
-assert 'NO SCREENSHOTS OR AUTOMATIC RESTORATION' in window
 assert 'MACHINE // LOCAL CHECKPOINTS' in window
 assert 'var MAX_MARKERS = 24;' in machine_policy
 assert 'var MAX_NAME_LENGTH = 48;' in machine_policy
@@ -872,7 +855,6 @@ for prop in (
 
 # Both TOOLS clocks are session-local elapsed counters. Desktop alarms,
 # system notifications and *automatic* Sway restoration remain unimplemented.
-assert "NO SCREENSHOTS OR AUTOMATIC RESTORATION" in window
 assert "STOPWATCH + TIMERS // NOT CONNECTED" not in window
 assert "COUNTDOWN TIMERS // NEXT DEVELOPMENT STAGE" not in window
 assert "NO AUDIO OR DESKTOP NOTIFICATION // INITIAL SLICE" in window
@@ -883,3 +865,10 @@ for primitive in ("JsonAdapter {", "FileView {", "swaymsg",
     assert primitive not in window, primitive
 
 print("TIMEW M1 SOURCE CONTRACTS: PASS (runtime preview still required)")
+
+# Capture is now the single canonical V2 Save; old UI is deliberately retired.
+assert 'label: "SAVE V1 METADATA"' not in window
+assert 'placeholderText: "NAME THIS MOMENT"' not in window
+assert 'objectName: "machineSaveButton"' in window
+assert 'objectName: "machineExcludeButton"' in window
+assert 'objectName: "machinePrimaryCategoryRow"' in window

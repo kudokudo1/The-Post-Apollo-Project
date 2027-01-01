@@ -514,7 +514,8 @@ PanelWindow {
         && !countdownMinutesField.activeFocus
         && !countdownSecondsField.activeFocus
         && !alarmPlaceholderPane.editingActive
-        && !machineMarkerInput.activeFocus
+        && !machineSaveNameInput.activeFocus
+        && !machinePersistentMarkInput.activeFocus
         && !converterDateInput.activeFocus && !converterTimeInput.activeFocus
     property string worldLookupZone: ""
     property string worldValidZone: ""
@@ -1022,6 +1023,7 @@ PanelWindow {
         && machineNotesDraftName.indexOf("\\n") < 0
     property string machineCheckpointDraft: ""
     property bool machineCustomOpen: false
+    property bool machinePrimaryPreviewOpen: false
     property bool machineSaveAdvancedOpen: false
     property var machineCustomReview: null
     property var machineCustomExcluded: ({})
@@ -1285,7 +1287,9 @@ PanelWindow {
         if (machineSaveBridgeBusy)
             return;
         machineCustomOpen = !machineCustomOpen;
-        if (machineCustomOpen && !machineCustomReview)
+        if (!machineCustomOpen)
+            machineCustomExcluded = ({});
+        if (machineCustomOpen && (!machinePrimaryPreviewOpen || !machineCustomReview))
             machineRequestCustomInspect();
     }
 
@@ -1445,6 +1449,7 @@ PanelWindow {
             machineCustomReview = null;
             machineCustomExcluded = ({});
             machineCustomOpen = false;
+            machinePrimaryPreviewOpen = false;
             machineGeometryVerifyId = data.checkpoint.id;
             machineGeometryVerifyResult = null;
             machineGeometryVerifyStatus = "SAVED // GEOMETRY CHECK AVAILABLE IN STORED";
@@ -1919,7 +1924,7 @@ PanelWindow {
         if (!menuOpen || selectedMode !== "machine" || !machineStoredViewOpen
                 || !machineSavedItem || machineStoreBusy
                 || machineAutoRestoreBusy || machineApplyBusy
-                || machineV2ReviewBusy)
+                || machineV2ReviewBusy || machineSaveBridgeBusy || machineNotesDirty)
             return;
         machineInvalidateV2Review();
         // A checkpoint selection and this click are the full operator flow.
@@ -2134,7 +2139,6 @@ PanelWindow {
         machineMarkers = next;
         machineMarkerNextId += 1;
         machineMarkerDraft = "";
-        machineMarkerInput.focus = false;
         Qt.callLater(restoreKeyboardFocus);
     }
 
@@ -3276,7 +3280,7 @@ PanelWindow {
         }
         managedCloseAccessibleName: "Close Clock menu"
         soulExplanation: timew.selectedMode === "machine"
-            ? "Save Desktop and Mark store the current monitor, workspace and window geometry locally. Mark uses an optional name or the local clock.\n\nCustomize previews the layout: include or exclude monitors, workspaces and windows, then Save Selected Desktop. Original positions are retained.\n\nStored lets you rename, add notes, restore and view read-only diagnostics. Restore relaunches missing apps and restores supported matched geometry; changed layouts or duplicate windows can need review. Managed Brave tab restoration requires a separate managed session capture. Ordinary Save/Mark and manual tab counts do not record tabs."
+            ? "Save Desktop and Mark store the current monitor, workspace and window geometry locally. Mark uses an optional name or the local clock.\n\nPreview reads the current layout. Exclude optionally omits monitors, workspaces or windows before Save; if no exclusions are chosen, Save captures the entire desktop. Original positions are retained.\n\nStored lets you rename, add notes, restore and view read-only diagnostics. Restore relaunches missing apps and restores supported matched geometry; changed layouts or duplicate windows can need review. Managed Brave tab restoration requires a separate managed session capture. Ordinary Save/Mark and manual tab counts do not record tabs."
             : "Clock, calculator, tools, machine, journal and settings. Resync options require separate confirmation."
         prismExplanation: "White identifies Time; magenta identifies the heading and cyan divides the workspace."
         objectName: "timeManagedFrame"
@@ -5942,8 +5946,87 @@ PanelWindow {
                             font.pixelSize: 11
                         }
 
+                        // Keep the session time/readouts above the checkpoint
+                        // controls when Advanced is open. Ordinary Save stays quiet.
+                        Column {
+                            id: machineAdvancedTimeSummary
+                            objectName: "machineAdvancedTimeSummary"
+                            visible: timew.machineSaveAdvancedOpen
+                            width: parent.width
+                            spacing: 9
+                            TimeHashText {
+                                glowActive: timew.menuOpen
+                                width: parent.width
+                                text: "WINDOW INSTANCE // ELAPSED"
+                                color: Colors.cyan
+                                font.pixelSize: 11
+                            }
+
+                            TimeHashText {
+                                glowActive: timew.menuOpen
+                                width: parent.width
+                                text: timew.machineInstanceAge
+                                color: Colors.orange
+                                font.pixelSize: 24
+                                horizontalAlignment: Text.AlignHCenter
+                            }
+
+                            TimeHashText {
+                                glowActive: timew.menuOpen
+                                width: parent.width
+                                text: "LOCAL // " + timew.clockReadoutText
+                                color: Colors.white
+                                font.pixelSize: 11
+                                elide: Text.ElideRight
+                            }
+
+                            TimeGlowRule {
+                                glowEnabled: timew.menuOpen
+                                width: parent.width
+                                height: 2
+                                color: Colors.cyan
+                                opacity: 0.55
+                            }
+
+                            Row {
+                                id: machineActivityRow
+                                width: parent.width
+                                height: 24
+                                spacing: 8
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
+                                    width: (parent.width - machineActivityRow.spacing) / 2
+                                    text: "STOPWATCH // "
+                                          + (timew.stopwatchRunning ? "RUNNING"
+                                             : timew.stopwatchStarted ? "PAUSED" : "READY")
+                                    color: timew.stopwatchRunning ? Colors.orange : Colors.cyan
+                                    font.pixelSize: 11
+                                    elide: Text.ElideRight
+                                }
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
+                                    width: (parent.width - machineActivityRow.spacing) / 2
+                                    text: "TIMERS // " + timew.countdownRunningCount
+                                          + " ACTIVE"
+                                    color: timew.countdownRunningCount > 0
+                                           ? Colors.orange : Colors.cyan
+                                    font.pixelSize: 11
+                                    elide: Text.ElideRight
+                                }
+                            }
+
+                            TimeGlowRule {
+                                glowEnabled: timew.menuOpen
+                                width: parent.width
+                                height: 2
+                                color: Colors.cyan
+                                opacity: 0.55
+                            }
+                        }
+
                         TextField {
                             id: machineSaveNameInput
+                            objectName: "machineSaveNameInput"
                             width: parent.width
                             height: 35
                             maximumLength: 48
@@ -5967,27 +6050,52 @@ PanelWindow {
                         }
 
                         Row {
+                            id: machinePrimaryActions
                             width: parent.width
                             height: 37
                             spacing: 7
                             ActionButton {
-                                width: (parent.width - 7) / 2
+                                id: machinePreviewButton
+                                objectName: "machinePreviewButton"
+                                width: Math.max(0, (parent.width - machineSaveButton.width - parent.spacing * 3) / 3)
                                 height: parent.height
-                                label: timew.machineSaveBridgeBusy
-                                       && timew.machineSaveBridgeAction === "save"
-                                       ? "SAVING..." : "SAVE DESKTOP"
-                                labelPixelSize: 11
-                                accentColor: Colors.orange
+                                label: "PREVIEW"
+                                labelPixelSize: 10
+                                accentColor: timew.machinePrimaryPreviewOpen ? Colors.magenta : timew.semanticColor
+                                available: !timew.machineCaptureBusy && !timew.machineSaveBridgeBusy
+                                           && !timew.machineStoreBusy && !timew.machineAutoRestoreBusy
+                                           && !timew.machineV2ReviewBusy
+                                onLeftClicked: {
+                                    timew.machinePrimaryPreviewOpen = !timew.machinePrimaryPreviewOpen;
+                                    if (timew.machinePrimaryPreviewOpen && (!timew.machineCustomOpen || !timew.machineCustomReview))
+                                        timew.machineRequestCustomInspect();
+                                }
+                                interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
+                            }
+                            SaveButton {
+                                id: machineSaveButton
+                                objectName: "machineSaveButton"
+                                width: 46
+                                height: parent.height
+                                actionCaption: timew.machineSaveBridgeBusy
+                                               && timew.machineSaveBridgeAction === "save"
+                                               ? "Saving Desktop" : "Save Desktop"
                                 available: !timew.machineSaveBridgeBusy
                                            && !timew.machineStoreBusy
                                            && !timew.machineCaptureBusy
                                            && !timew.machineAutoRestoreBusy
-                                onLeftClicked: timew.machineRequestFullSave()
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
+                                           && (!timew.machineCustomOpen || !Object.keys(timew.machineCustomExcluded).length
+                                               || timew.machineCustomValidation.status === "ready")
+                                onSaveRequested: {
+                                    if (timew.machineCustomOpen && Object.keys(timew.machineCustomExcluded).length > 0)
+                                        timew.machineRequestCustomSave();
+                                    else
+                                        timew.machineRequestFullSave();
+                                }
                             }
                             ActionButton {
-                                width: (parent.width - 7) / 2
+                                width: machinePreviewButton.width
                                 height: parent.height
                                 label: "STORED"
                                 labelPixelSize: 11
@@ -5997,6 +6105,209 @@ PanelWindow {
                                 onLeftClicked: timew.machineShowSavedCheckpoints()
                                 interiorGlowEnabled: timew.menuOpen
                                 labelTextFormatter: TimePunctuation.plain
+                            }
+                            ActionButton {
+                                id: machineExcludeButton
+                                objectName: "machineExcludeButton"
+                                width: machinePreviewButton.width
+                                height: parent.height
+                                label: timew.machineCustomOpen ? "EXCLUDE // ON" : "EXCLUDE"
+                                labelPixelSize: 9
+                                accentColor: timew.machineCustomOpen ? Colors.magenta : Colors.white
+                                available: !timew.machineSaveBridgeBusy && !timew.machineCaptureBusy
+                                           && !timew.machineStoreBusy && !timew.machineAutoRestoreBusy
+                                           && !timew.machineV2ReviewBusy
+                                onLeftClicked: timew.machineToggleCustomize()
+                                interiorGlowEnabled: timew.menuOpen
+                                labelTextFormatter: TimePunctuation.plain
+                            }
+                        }
+
+                        Column {
+                            id: machineCustomControls
+                            objectName: "machinePrimaryPreviewCounts"
+                            visible: timew.machineCustomOpen || timew.machinePrimaryPreviewOpen
+                            width: parent.width
+                            spacing: 8
+
+                            Row {
+                                objectName: "machinePrimaryCategoryRow"
+                                visible: true
+                                width: parent.width
+                                height: 28
+                                spacing: 5
+                                Repeater {
+                                    model: [
+                                        {name: "MONITORS", kind: "outputs"},
+                                        {name: "WORKSPACES", kind: "workspaces"},
+                                        {name: "WINDOWS", kind: "windows"}
+                                    ]
+                                    delegate: ActionButton {
+                                        width: (machineCustomControls.width - 10) / 3
+                                        height: 28
+                                        label: modelData.name
+                                        labelPixelSize: 9
+                                        accentColor: timew.machineCustomInspectKind === modelData.kind
+                                                     ? Colors.magenta : Colors.white
+                                        available: !!timew.machineCustomReview
+                                        onLeftClicked: timew.machineChooseCustomKind(modelData.kind)
+                                        interiorGlowEnabled: timew.menuOpen
+                                        labelTextFormatter: TimePunctuation.plain
+                                    }
+                                }
+                            }
+                            Row {
+                                width: parent.width
+                                height: 30
+                                spacing: 6
+                                ActionButton {
+                                    width: 125
+                                    height: parent.height
+                                    label: "REFRESH CAPTURE"
+                                    labelPixelSize: 9
+                                    accentColor: Colors.cyan
+                                    available: !timew.machineSaveBridgeBusy
+                                    onLeftClicked: timew.machineRequestCustomInspect()
+                                    interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
+                                }
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
+                                    width: parent.width - 131
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: !timew.machineCustomReview ? "NO CURRENT CAPTURE"
+                                          : "MON " + timew.machineCustomReview.outputs.length
+                                            + " // WS " + timew.machineCustomReview.workspaces.length
+                                            + " // WINDOWS " + timew.machineCustomReview.windows.length
+                                    color: Colors.white
+                                    font.pixelSize: 10
+                                    elide: Text.ElideRight
+                                }
+                            }
+                            Row {
+                                visible: !!timew.machineCustomReview
+                                width: parent.width
+                                height: 30
+                                spacing: 6
+                                ActionButton {
+                                    width: 42
+                                    height: parent.height
+                                    label: "<"
+                                    accentColor: Colors.orange
+                                    available: timew.machineCustomItems.length > 1
+                                    onLeftClicked: timew.machineStepCustomInspect(-1)
+                                    interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
+                                }
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
+                                    width: Math.max(0, parent.width - 96)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: timew.machineCustomItems.length
+                                          ? (timew.machineCustomInspectIndex + 1)
+                                            + " / " + timew.machineCustomItems.length
+                                          : "0 / 0"
+                                    horizontalAlignment: Text.AlignHCenter
+                                    color: Colors.cyan
+                                    font.pixelSize: 12
+                                }
+                                ActionButton {
+                                    width: 42
+                                    height: parent.height
+                                    label: ">"
+                                    accentColor: Colors.orange
+                                    available: timew.machineCustomItems.length > 1
+                                    onLeftClicked: timew.machineStepCustomInspect(1)
+                                    interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
+                                }
+                            }
+                            TimeHashText {
+                                glowActive: timew.menuOpen
+                                visible: !!timew.machineCustomReview
+                                width: parent.width
+                                text: !timew.machineCustomItem ? "NO ITEMS"
+                                      : timew.machineCustomInspectKind === "outputs"
+                                      ? timew.machineCustomItem.connector + " // "
+                                        + timew.machineCustomItem.rect.width + "x"
+                                        + timew.machineCustomItem.rect.height
+                                      : timew.machineCustomInspectKind === "workspaces"
+                                      ? timew.machineCustomItem.name + " // "
+                                        + timew.machineCustomItem.output
+                                      : timew.machineCustomItem.app_id
+                                        + " // WORKSPACE " + timew.machineCustomItem.workspace
+                                        + " // " + timew.machineCustomItem.output
+                                        + " // " + timew.machineCustomItem.rect.x
+                                        + "," + timew.machineCustomItem.rect.y
+                                        + " // " + timew.machineCustomItem.rect.width
+                                        + "x" + timew.machineCustomItem.rect.height
+                                        + (timew.machineCustomItem.floating
+                                           ? " // FLOATING" : " // TILED")
+                                color: Colors.white
+                                font.pixelSize: 10
+                                wrapMode: Text.Wrap
+                            }
+                            Row {
+                                visible: timew.machineCustomOpen && !!timew.machineCustomReview
+                                width: parent.width
+                                height: 31
+                                spacing: 7
+                                ActionButton {
+                                    width: 145
+                                    height: parent.height
+                                    label: timew.machineCustomIncluded(
+                                           timew.machineCustomInspectKind,
+                                           timew.machineCustomInspectIndex)
+                                           ? "EXCLUDE ITEM" : "INCLUDE ITEM"
+                                    labelPixelSize: 10
+                                    accentColor: Colors.magenta
+                                    available: !!timew.machineCustomItem
+                                    onLeftClicked: timew.machineToggleCustomItem()
+                                    interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
+                                }
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
+                                    width: parent.width - 152
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "INCLUDED // "
+                                          + timew.machineCustomValidation.included[
+                                            timew.machineCustomInspectKind]
+                                          + " / " + timew.machineCustomItems.length
+                                    color: Colors.cyan
+                                    font.pixelSize: 10
+                                }
+                            }
+                            Row {
+                                visible: timew.machineCustomOpen && !!timew.machineCustomReview
+                                width: parent.width
+                                height: 28
+                                spacing: 6
+                                TimeHashText {
+                                    glowActive: timew.menuOpen
+                                    width: parent.width - 100
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: timew.machineCustomValidation.status === "ready"
+                                          ? "SELECTION READY"
+                                          : timew.machineCustomValidation.issues.length
+                                            ? timew.machineCustomValidation.issues[0].label
+                                            : "INVALID SELECTION"
+                                    color: timew.machineCustomValidation.status === "ready"
+                                           ? Colors.cyan : Colors.orange
+                                    font.pixelSize: 10
+                                    elide: Text.ElideRight
+                                }
+                                ActionButton {
+                                    width: 94
+                                    height: parent.height
+                                    label: "LOCATE ISSUE"
+                                    labelPixelSize: 9
+                                    accentColor: Colors.orange
+                                    available: timew.machineCustomValidation.issues.length > 0
+                                    onLeftClicked: timew.machineCustomLocateIssue()
+                                    interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
+                                }
                             }
                         }
 
@@ -6076,7 +6387,11 @@ PanelWindow {
                                                   && timew.machineSaveBridgeStatus.startsWith("SAVE BLOCKED"))
                                               || (timew.machinePersistentMarkStatus.startsWith("MARK MAY BE STORED")
                                                   && timew.machineSaveBridgeStatus.startsWith("SAVE MAY BE STORED"))))
-                            text: timew.machineSaveBridgeStatus
+                            text: timew.machineSaveBridgeStatus === "CUSTOMIZE // READING DESKTOP"
+                                  ? "READING DESKTOP"
+                                  : timew.machineSaveBridgeStatus === "CUSTOMIZE // UNSAVED SELECTION"
+                                    ? "UNSAVED EXCLUSIONS"
+                                    : timew.machineSaveBridgeStatus
                             color: timew.machineSaveBridgeStatus.startsWith("SAVED")
                                    ? Colors.cyan : Colors.orange
                             font.pixelSize: 10
@@ -6098,20 +6413,7 @@ PanelWindow {
                             height: 32
                             spacing: 7
                             ActionButton {
-                                width: (parent.width - 7) / 2
-                                height: parent.height
-                                label: timew.machineCustomOpen
-                                       ? "CUSTOMIZE // CLOSE" : "CUSTOMIZE"
-                                labelPixelSize: 10
-                                accentColor: timew.machineCustomOpen
-                                             ? Colors.magenta : Colors.white
-                                available: !timew.machineSaveBridgeBusy
-                                onLeftClicked: timew.machineToggleCustomize()
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
-                            }
-                            ActionButton {
-                                width: (parent.width - 7) / 2
+                                width: parent.width
                                 height: parent.height
                                 label: timew.machineSaveAdvancedOpen
                                        ? "ADVANCED // CLOSE" : "ADVANCED"
@@ -6126,214 +6428,8 @@ PanelWindow {
                             }
                         }
 
-                        Column {
-                            id: machineCustomControls
-                            visible: timew.machineCustomOpen
-                            width: parent.width
-                            spacing: 8
-
-                            TimeHashText {
-                                glowActive: timew.menuOpen
-                                width: parent.width
-                                text: "CUSTOM SAVE // THIS DESKTOP CAPTURE"
-                                color: Colors.magenta
-                                font.pixelSize: 11
-                            }
-                            Row {
-                                width: parent.width
-                                height: 30
-                                spacing: 6
-                                ActionButton {
-                                    width: 125
-                                    height: parent.height
-                                    label: "REFRESH CAPTURE"
-                                    labelPixelSize: 9
-                                    accentColor: Colors.cyan
-                                    available: !timew.machineSaveBridgeBusy
-                                    onLeftClicked: timew.machineRequestCustomInspect()
-                                    interiorGlowEnabled: timew.menuOpen
-                                    labelTextFormatter: TimePunctuation.plain
-                                }
-                                TimeHashText {
-                                    glowActive: timew.menuOpen
-                                    width: parent.width - 131
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: !timew.machineCustomReview ? "NO CURRENT CAPTURE"
-                                          : "MON " + timew.machineCustomReview.outputs.length
-                                            + " // WS " + timew.machineCustomReview.workspaces.length
-                                            + " // WINDOWS " + timew.machineCustomReview.windows.length
-                                    color: Colors.white
-                                    font.pixelSize: 10
-                                    elide: Text.ElideRight
-                                }
-                            }
-                            Row {
-                                visible: !!timew.machineCustomReview
-                                width: parent.width
-                                height: 28
-                                spacing: 5
-                                Repeater {
-                                    model: [
-                                        {name: "MONITORS", kind: "outputs"},
-                                        {name: "WORKSPACES", kind: "workspaces"},
-                                        {name: "WINDOWS", kind: "windows"}
-                                    ]
-                                    delegate: ActionButton {
-                                        width: (machineCustomControls.width - 10) / 3
-                                        height: 28
-                                        label: modelData.name
-                                        labelPixelSize: 9
-                                        accentColor: timew.machineCustomInspectKind === modelData.kind
-                                                     ? Colors.magenta : Colors.white
-                                        onLeftClicked: timew.machineChooseCustomKind(modelData.kind)
-                                        interiorGlowEnabled: timew.menuOpen
-                                        labelTextFormatter: TimePunctuation.plain
-                                    }
-                                }
-                            }
-                            Row {
-                                visible: !!timew.machineCustomReview
-                                width: parent.width
-                                height: 30
-                                spacing: 6
-                                ActionButton {
-                                    width: 42
-                                    height: parent.height
-                                    label: "<"
-                                    accentColor: Colors.orange
-                                    available: timew.machineCustomItems.length > 1
-                                    onLeftClicked: timew.machineStepCustomInspect(-1)
-                                    interiorGlowEnabled: timew.menuOpen
-                                    labelTextFormatter: TimePunctuation.plain
-                                }
-                                TimeHashText {
-                                    glowActive: timew.menuOpen
-                                    width: Math.max(0, parent.width - 96)
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: timew.machineCustomItems.length
-                                          ? (timew.machineCustomInspectIndex + 1)
-                                            + " / " + timew.machineCustomItems.length
-                                          : "0 / 0"
-                                    horizontalAlignment: Text.AlignHCenter
-                                    color: Colors.cyan
-                                    font.pixelSize: 12
-                                }
-                                ActionButton {
-                                    width: 42
-                                    height: parent.height
-                                    label: ">"
-                                    accentColor: Colors.orange
-                                    available: timew.machineCustomItems.length > 1
-                                    onLeftClicked: timew.machineStepCustomInspect(1)
-                                    interiorGlowEnabled: timew.menuOpen
-                                    labelTextFormatter: TimePunctuation.plain
-                                }
-                            }
-                            TimeHashText {
-                                glowActive: timew.menuOpen
-                                visible: !!timew.machineCustomReview
-                                width: parent.width
-                                text: !timew.machineCustomItem ? "NO ITEMS"
-                                      : timew.machineCustomInspectKind === "outputs"
-                                      ? timew.machineCustomItem.connector + " // "
-                                        + timew.machineCustomItem.rect.width + "x"
-                                        + timew.machineCustomItem.rect.height
-                                      : timew.machineCustomInspectKind === "workspaces"
-                                      ? timew.machineCustomItem.name + " // "
-                                        + timew.machineCustomItem.output
-                                      : timew.machineCustomItem.app_id
-                                        + " // WORKSPACE " + timew.machineCustomItem.workspace
-                                        + " // " + timew.machineCustomItem.output
-                                        + " // " + timew.machineCustomItem.rect.x
-                                        + "," + timew.machineCustomItem.rect.y
-                                        + " // " + timew.machineCustomItem.rect.width
-                                        + "x" + timew.machineCustomItem.rect.height
-                                        + (timew.machineCustomItem.floating
-                                           ? " // FLOATING" : " // TILED")
-                                color: Colors.white
-                                font.pixelSize: 10
-                                wrapMode: Text.Wrap
-                            }
-                            Row {
-                                visible: !!timew.machineCustomReview
-                                width: parent.width
-                                height: 31
-                                spacing: 7
-                                ActionButton {
-                                    width: 145
-                                    height: parent.height
-                                    label: timew.machineCustomIncluded(
-                                           timew.machineCustomInspectKind,
-                                           timew.machineCustomInspectIndex)
-                                           ? "EXCLUDE ITEM" : "INCLUDE ITEM"
-                                    labelPixelSize: 10
-                                    accentColor: Colors.magenta
-                                    available: !!timew.machineCustomItem
-                                    onLeftClicked: timew.machineToggleCustomItem()
-                                    interiorGlowEnabled: timew.menuOpen
-                                    labelTextFormatter: TimePunctuation.plain
-                                }
-                                TimeHashText {
-                                    glowActive: timew.menuOpen
-                                    width: parent.width - 152
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "INCLUDED // "
-                                          + timew.machineCustomValidation.included[
-                                            timew.machineCustomInspectKind]
-                                          + " / " + timew.machineCustomItems.length
-                                    color: Colors.cyan
-                                    font.pixelSize: 10
-                                }
-                            }
-                            Row {
-                                visible: !!timew.machineCustomReview
-                                width: parent.width
-                                height: 28
-                                spacing: 6
-                                TimeHashText {
-                                    glowActive: timew.menuOpen
-                                    width: parent.width - 100
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: timew.machineCustomValidation.status === "ready"
-                                          ? "SELECTION READY"
-                                          : timew.machineCustomValidation.issues.length
-                                            ? timew.machineCustomValidation.issues[0].label
-                                            : "INVALID SELECTION"
-                                    color: timew.machineCustomValidation.status === "ready"
-                                           ? Colors.cyan : Colors.orange
-                                    font.pixelSize: 10
-                                    elide: Text.ElideRight
-                                }
-                                ActionButton {
-                                    width: 94
-                                    height: parent.height
-                                    label: "LOCATE ISSUE"
-                                    labelPixelSize: 9
-                                    accentColor: Colors.orange
-                                    available: timew.machineCustomValidation.issues.length > 0
-                                    onLeftClicked: timew.machineCustomLocateIssue()
-                                    interiorGlowEnabled: timew.menuOpen
-                                    labelTextFormatter: TimePunctuation.plain
-                                }
-                            }
-                            ActionButton {
-                                visible: !!timew.machineCustomReview
-                                width: parent.width
-                                height: 37
-                                label: "SAVE SELECTED DESKTOP"
-                                labelPixelSize: 11
-                                accentColor: Colors.orange
-                                available: !timew.machineSaveBridgeBusy
-                                           && timew.machineCustomValidation.status === "ready"
-                                onLeftClicked: timew.machineRequestCustomSave()
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
-                            }
-                        }
-
-                        // Keep all original manual time markers, previews,
-                        // selection diagnostics and legacy V1 save accessible.
-                        // None is a prerequisite for SAVE DESKTOP.
+                        // Legacy metadata comparison remains read-only.
+                        // The single primary Save writes the current V2 layout.
                         Column {
                             id: machineLegacyControls
                             visible: timew.machineSaveAdvancedOpen
@@ -6402,500 +6498,34 @@ PanelWindow {
                         TimeHashText {
                             glowActive: timew.menuOpen
                             width: parent.width
-                            text: "ADVANCED // LEGACY CAPTURE AND TIMELINE"
+                            text: "ADVANCED // LEGACY CAPTURE"
                             color: Colors.magenta
                             font.pixelSize: 11
                         }
 
+                        ActionButton {
+                            width: parent.width
+                            height: 30
+                            label: "CAPTURE PREVIEW // LEGACY V1"
+                            accentColor: timew.semanticColor
+                            available: !timew.machineCaptureBusy && !timew.machineSaveBridgeBusy
+                            onLeftClicked: timew.requestMachineCapturePreview()
+                            interiorGlowEnabled: timew.menuOpen
+                            labelTextFormatter: TimePunctuation.plain
+                        }
                         TimeHashText {
                             glowActive: timew.menuOpen
                             width: parent.width
-                            text: "WINDOW INSTANCE // ELAPSED"
-                            color: Colors.cyan
-                            font.pixelSize: 11
-                        }
-
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            text: timew.machineInstanceAge
-                            color: Colors.orange
-                            font.pixelSize: 24
-                            horizontalAlignment: Text.AlignHCenter
-                        }
-
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            text: "LOCAL // " + timew.clockReadoutText
-                            color: Colors.white
-                            font.pixelSize: 11
-                            elide: Text.ElideRight
-                        }
-
-                        TimeGlowRule {
-                            glowEnabled: timew.menuOpen
-                            width: parent.width
-                            height: 2
-                            color: Colors.cyan
-                            opacity: 0.55
-                        }
-
-                        Row {
-                            id: machineActivityRow
-                            width: parent.width
-                            height: 24
-                            spacing: 8
-                            TimeHashText {
-                                glowActive: timew.menuOpen
-                                width: (parent.width - machineActivityRow.spacing) / 2
-                                text: "STOPWATCH // "
-                                      + (timew.stopwatchRunning ? "RUNNING"
-                                         : timew.stopwatchStarted ? "PAUSED" : "READY")
-                                color: timew.stopwatchRunning ? Colors.orange : Colors.cyan
-                                font.pixelSize: 11
-                                elide: Text.ElideRight
-                            }
-                            TimeHashText {
-                                glowActive: timew.menuOpen
-                                width: (parent.width - machineActivityRow.spacing) / 2
-                                text: "TIMERS // " + timew.countdownRunningCount
-                                      + " ACTIVE"
-                                color: timew.countdownRunningCount > 0
-                                       ? Colors.orange : Colors.cyan
-                                font.pixelSize: 11
-                                elide: Text.ElideRight
-                            }
-                        }
-
-                        TimeGlowRule {
-                            glowEnabled: timew.menuOpen
-                            width: parent.width
-                            height: 2
-                            color: Colors.cyan
-                            opacity: 0.55
-                        }
-
-                        Row {
-                            id: machineCaptureRow
-                            width: parent.width
-                            height: 34
-                            spacing: 8
-                            ActionButton {
-                                width: 150
-                                height: parent.height
-                                label: "CAPTURE PREVIEW"
-                                labelPixelSize: 10
-                                accentColor: timew.semanticColor
-                                available: !timew.machineCaptureBusy
-                                onLeftClicked: timew.requestMachineCapturePreview()
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
-                            }
-                            TimeHashText {
-                                glowActive: timew.menuOpen
-                                width: parent.width - 158
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: timew.machineCaptureStatus
-                                color: timew.machineCaptureBusy ? Colors.orange : Colors.cyan
-                                font.pixelSize: 10
-                                wrapMode: Text.Wrap
-                            }
-                        }
-
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            text: timew.machineCapturePreview
-                                  ? ("OUTPUTS // " + timew.machineCapturePreview.outputs.length
-                                     + "     WORKSPACES // " + timew.machineCapturePreview.workspaces.length
-                                     + "     WINDOWS // " + timew.machineCapturePreview.windows.length)
-                                  : "CLICK TO READ LAYOUT // NO SAVE OR RESTORE"
-                            color: Colors.white
+                            visible: timew.machineCaptureStatus !== "NOT CAPTURED"
+                            text: timew.machineCaptureStatus + (timew.machineCapturePreview
+                                  ? " // " + timew.machineCapturePreview.outputs.length + " MON // "
+                                    + timew.machineCapturePreview.workspaces.length + " WS // "
+                                    + timew.machineCapturePreview.windows.length + " WINDOWS" : "")
+                            color: timew.machineCaptureBusy ? Colors.orange : Colors.cyan
                             font.pixelSize: 10
                             wrapMode: Text.Wrap
                         }
 
-                        Row {
-                            width: parent.width
-                            height: 27
-                            spacing: 4
-                            visible: timew.machineCapturePreview !== null
-                            Repeater {
-                                model: [
-                                    {name: "MONITORS", kind: "outputs"},
-                                    {name: "WORKSPACES", kind: "workspaces"},
-                                    {name: "WINDOWS", kind: "windows"}
-                                ]
-                                delegate: ActionButton {
-                                    width: (machinePane.width - 8) / 3
-                                    height: 27
-                                    label: modelData.name
-                                    labelPixelSize: 9
-                                    accentColor: timew.machineInspectKind === modelData.kind
-                                                 ? Colors.magenta : timew.semanticColor
-                                    onLeftClicked: timew.selectMachineInspectKind(modelData.kind)
-                                    interiorGlowEnabled: timew.menuOpen
-                                    labelTextFormatter: TimePunctuation.plain
-                                }
-                            }
-                        }
-                        Row {
-                            width: parent.width
-                            height: 29
-                            spacing: 5
-                            visible: timew.machineCapturePreview !== null
-                            ActionButton {
-                                width: 43
-                                height: parent.height
-                                label: "<"
-                                labelPixelSize: 12
-                                accentColor: timew.semanticColor
-                                available: timew.machineInspectItems.length > 1
-                                onLeftClicked: timew.stepMachineInspect(-1)
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
-                            }
-                            TimeHashText {
-                                glowActive: timew.menuOpen
-                                width: Math.max(0, parent.width - 96)
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: timew.machineInspectItems.length
-                                      ? (timew.machineInspectIndex + 1) + " / "
-                                        + timew.machineInspectItems.length
-                                      : "0 / 0"
-                                horizontalAlignment: Text.AlignHCenter
-                                color: Colors.cyan
-                                font.pixelSize: 12
-                            }
-                            ActionButton {
-                                width: 43
-                                height: parent.height
-                                label: ">"
-                                labelPixelSize: 12
-                                accentColor: timew.semanticColor
-                                available: timew.machineInspectItems.length > 1
-                                onLeftClicked: timew.stepMachineInspect(1)
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
-                            }
-                        }
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            visible: timew.machineCapturePreview !== null
-                            text: !timew.machineInspectItem
-                                  ? "NO ITEMS IN THIS CATEGORY"
-                                  : timew.machineInspectKind === "outputs"
-                                  ? timew.machineInspectItem.connector + " // "
-                                    + timew.machineInspectItem.rect.width + "x"
-                                    + timew.machineInspectItem.rect.height
-                                  : timew.machineInspectKind === "workspaces"
-                                  ? timew.machineInspectItem.name + " // "
-                                    + timew.machineInspectItem.output
-                                  : timew.machineInspectItem.app_id + " // "
-                                    + timew.machineInspectItem.workspace
-                                    + (timew.machineInspectItem.floating
-                                       ? " // FLOATING" : " // TILED")
-                            color: Colors.white
-                            font.pixelSize: 10
-                            elide: Text.ElideRight
-                        }
-
-                        Row {
-                            width: parent.width
-                            height: 29
-                            spacing: 7
-                            visible: timew.machineCapturePreview !== null
-                            ActionButton {
-                                width: 142
-                                height: parent.height
-                                label: timew.machineItemIncluded(timew.machineInspectKind,
-                                                                timew.machineInspectIndex)
-                                       ? "EXCLUDE ITEM" : "INCLUDE ITEM"
-                                labelPixelSize: 10
-                                accentColor: timew.semanticColor
-                                available: timew.machineInspectItem !== null
-                                onLeftClicked: timew.toggleMachineItemSelection()
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
-                            }
-                            TimeHashText {
-                                glowActive: timew.menuOpen
-                                width: parent.width - 149
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "INCLUDED // "
-                                      + timew.machineIncludedCount(timew.machineInspectKind)
-                                      + " / " + timew.machineInspectItems.length
-                                color: Colors.cyan
-                                font.pixelSize: 10
-                                elide: Text.ElideRight
-                            }
-                        }
-                        Row {
-                            width: parent.width
-                            height: 27
-                            spacing: 6
-                            visible: timew.machineCapturePreview !== null
-                            TimeHashText {
-                                glowActive: timew.menuOpen
-                                width: Math.max(0, parent.width - 96)
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: timew.machineSelectionValidation.status === "ready"
-                                      ? "SELECTION CONSISTENT // READY TO SAVE"
-                                      : timew.machineSelectionValidation.issues.length > 0
-                                      ? "BLOCKED " + timew.machineSelectionValidation.issueCount
-                                        + " // " + timew.machineSelectionValidation.issues[0].label
-                                      : "BLOCKED // INVALID PREVIEW"
-                                color: timew.machineSelectionValidation.status === "ready"
-                                       ? Colors.cyan : Colors.orange
-                                font.pixelSize: 10
-                                elide: Text.ElideRight
-                            }
-                            ActionButton {
-                                width: 90
-                                height: parent.height
-                                label: "LOCATE"
-                                labelPixelSize: 10
-                                accentColor: timew.semanticColor
-                                available: timew.machineSelectionValidation.issues.length > 0
-                                onLeftClicked: timew.machineLocateSelectionIssue()
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
-                            }
-                        }
-                        Row {
-                            width: parent.width
-                            height: 34
-                            spacing: 6
-                            ActionButton {
-                                width: (parent.width - 12) / 2
-                                height: parent.height
-                                label: "SAVE V1 METADATA"
-                                labelPixelSize: 10
-                                accentColor: timew.semanticColor
-                                available: !timew.machineStoreBusy && !timew.machineCaptureBusy
-                                           && timew.machineSelectionValidation.status === "ready"
-                                onLeftClicked: timew.machineSaveCheckpoint()
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
-                            }
-                            ActionButton {
-                                width: (parent.width - 12) / 2
-                                height: parent.height
-                                label: "STORED"
-                                labelPixelSize: 11
-                                accentColor: timew.semanticColor
-                                available: !timew.machineStoreBusy
-                                onLeftClicked: timew.machineShowSavedCheckpoints()
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
-                            }
-                        }
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            text: timew.machineStoreStatus
-                            color: Colors.orange
-                            font.pixelSize: 10
-                            elide: Text.ElideRight
-                        }
-
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            text: "LEGACY MARKERS // MEMORY ONLY // NOT RESTORABLE"
-                            color: Colors.white
-                            font.pixelSize: 12
-                        }
-
-                        Row {
-                            id: machineMarkerRow
-                            width: parent.width
-                            height: 35
-                            spacing: 7
-
-                            TextField {
-                                id: machineMarkerInput
-                                width: Math.max(0, parent.width
-                                        - machineMarkButton.width
-                                        - machineMarkerRow.spacing)
-                                height: parent.height
-                                text: timew.machineMarkerDraft
-                                maximumLength: MachineTimelinePolicy.MAX_NAME_LENGTH
-                                placeholderText: "NAME THIS MOMENT"
-                                color: Colors.magenta
-                                placeholderTextColor: Colors.cyan
-                                selectionColor: Colors.magenta
-                                selectedTextColor: Colors.black
-                                font.family: "GohuFont 11 Nerd Font Mono"
-                                font.pixelSize: 12
-                                leftPadding: 8
-                                rightPadding: 8
-                                cursorDelegate: Rectangle {
-                                    width: 2
-                                    color: Colors.orange
-                                }
-                                background: Rectangle {
-                                    color: Colors.black
-                                    border.width: 1
-                                    border.color: machineMarkerInput.activeFocus
-                                                  ? Colors.magenta : Colors.cyan
-                                }
-                                onTextEdited: timew.machineMarkerDraft = text
-                                onAccepted: timew.addMachineMarker()
-                            }
-
-                            ActionButton {
-                                id: machineMarkButton
-                                width: 75
-                                height: parent.height
-                                label: "TIME ONLY"
-                                labelPixelSize: 9
-                                accentColor: timew.semanticColor
-                                available: timew.machineMarkers.length
-                                           < MachineTimelinePolicy.MAX_MARKERS
-                                onLeftClicked: timew.addMachineMarker()
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
-                            }
-                        }
-
-                        Row {
-                            width: parent.width
-                            height: 22
-                            TimeHashText {
-                                glowActive: timew.menuOpen
-                                width: parent.width
-                                text: "MARKERS // " + timew.machineMarkers.length
-                                      + " / " + MachineTimelinePolicy.MAX_MARKERS
-                                color: Colors.cyan
-                                font.pixelSize: 11
-                            }
-                        }
-
-                        Item {
-                            id: machineMarkerArea
-                            width: parent.width
-                            height: 67
-
-                            ListView {
-                                id: machineMarkerList
-                                anchors {
-                                    top: parent.top
-                                    bottom: parent.bottom
-                                    left: parent.left
-                                    right: parent.right
-                                    margins: 3
-                                    rightMargin: machineMarkerRail.crossExtent + 6
-                                }
-                                model: timew.machineMarkers
-                                spacing: 4
-                                clip: true
-                                interactive: contentHeight > height
-                                boundsBehavior: Flickable.StopAtBounds
-
-                                delegate: Rectangle {
-                                    width: machineMarkerList.width
-                                    height: 52
-                                    color: Colors.black
-                                    border.width: 1
-                                    border.color: Colors.cyan
-
-                                    Row {
-                                        anchors.fill: parent
-                                        anchors.margins: 6
-                                        spacing: 5
-                                        Column {
-                                            width: Math.max(0, parent.width
-                                                    - removeMachineMarkerButton.width
-                                                    - parent.spacing)
-                                            spacing: 4
-                                            TimeHashText {
-                                                glowActive: timew.menuOpen
-                                                width: parent.width
-                                                text: "#" + modelData.id + " // " + modelData.label
-                                                color: Colors.white
-                                                font.pixelSize: 11
-                                                elide: Text.ElideRight
-                                            }
-                                            TimeHashText {
-                                                glowActive: timew.menuOpen
-                                                width: parent.width
-                                                text: modelData.utc
-                                                color: Colors.orange
-                                                font.pixelSize: 10
-                                                elide: Text.ElideRight
-                                            }
-                                        }
-                                        ActionButton {
-                                            id: removeMachineMarkerButton
-                                            width: 65
-                                            height: parent.height
-                                            label: "REMOVE"
-                                            labelPixelSize: 10
-                                            accentColor: timew.semanticColor
-                                            onLeftClicked:
-                                                timew.removeMachineMarker(modelData.id)
-                                            interiorGlowEnabled: timew.menuOpen
-                                            labelTextFormatter: TimePunctuation.plain
-                                        }
-                                    }
-                                }
-                            }
-
-                            NeonScrollBar {
-                                id: machineMarkerRail
-                                flickable: machineMarkerList
-                                accountForContentOrigin: true
-                                geometryMode: "viewport"
-                                x: machineMarkerArea.width - width - 3
-                                y: machineMarkerList.y
-                                height: machineMarkerList.height
-                                handleStyle: "star"
-                                railColor: Colors.cyan
-                                handleColor: Colors.magenta
-                                handleBorderColor: Colors.magenta
-                                railGlowColor: Colors.white
-                                containGlow: true
-                                visible: scrollable
-                            }
-
-                            TimeHashText {
-                                glowActive: timew.menuOpen
-                                visible: timew.machineMarkers.length === 0
-                                anchors.centerIn: parent
-                                text: "NO MARKERS // NAME A MOMENT"
-                                color: Colors.white
-                                opacity: 0.72
-                                font.pixelSize: 11
-                            }
-                        }
-
-                        TimeGlowRule {
-                            glowEnabled: timew.menuOpen
-                            width: parent.width
-                            height: 2
-                            color: Colors.cyan
-                            opacity: 0.55
-                        }
-
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            text: "NO SCREENSHOTS OR AUTOMATIC RESTORATION"
-                            color: Colors.orange
-                            font.pixelSize: 11
-                        }
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            text: "MARKERS ARE TIMESTAMPS ONLY // LOST ON RESTART"
-                            color: Colors.white
-                            opacity: 0.74
-                            font.pixelSize: 10
-                            wrapMode: Text.Wrap
-                        }
                         } // machineLegacyControls
                             } // machinePane
                         } // machineCaptureScroll
@@ -7195,7 +6825,7 @@ PanelWindow {
                                 }
                                 CancelButton {
                                     objectName: "machineCheckpointNoteCancel"
-                                    width: Math.min(100, Math.max(0, parent.width - 52))
+                                    width: 46
                                     height: parent.height
                                     label: "CANCEL"
                                     labelPixelSize: 10
@@ -7207,29 +6837,28 @@ PanelWindow {
                                     interiorGlowEnabled: timew.menuOpen
                                     labelTextFormatter: TimePunctuation.plain
                                 }
+                                ActionButton {
+                                    objectName: "machineCheckpointRestore"
+                                    width: Math.max(0, parent.width - 104)
+                                    height: parent.height
+                                    label: "RESTORE DESKTOP"
+                                    Accessible.name: "Restore Desktop"
+                                    labelPixelSize: 11
+                                    accentColor: Colors.orange
+                                    available: !!timew.machineSavedItem
+                                               && !timew.machineV2ReviewBusy
+                                               && !timew.machineAutoRestoreBusy
+                                               && !timew.machineStoreBusy
+                                               && !timew.machineApplyBusy
+                                               && !timew.machineSaveBridgeBusy
+                                               && !timew.machineNotesDirty
+                                    onLeftClicked: timew.machineRestoreSelectedCheckpoint()
+                                    interiorGlowEnabled: timew.menuOpen
+                                    labelTextFormatter: TimePunctuation.plain
+                                }
                             }
                         }
 
-                        Row {
-                            width: parent.width
-                            height: 42
-                            spacing: 8
-                            ActionButton {
-                                width: parent.width
-                                height: parent.height
-                                label: "RESTORE DESKTOP"
-                                labelPixelSize: 13
-                                accentColor: Colors.orange
-                                available: !!timew.machineSavedItem
-                                           && !timew.machineV2ReviewBusy
-                                           && !timew.machineAutoRestoreBusy
-                                           && !timew.machineStoreBusy
-                                           && !timew.machineApplyBusy
-                                onLeftClicked: timew.machineRestoreSelectedCheckpoint()
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
-                            }
-                        }
                         TimeHashText {
                             glowActive: timew.menuOpen
                             width: parent.width

@@ -10,16 +10,16 @@ assert 'function selectMachineInspectKind(kind)' in window
 assert 'function stepMachineInspect(delta)' in window
 for kind in ('"outputs"', '"workspaces"', '"windows"'):
     assert kind in window
-assert 'timew.machineInspectItem.app_id' in window
-assert 'timew.machineInspectItem.connector' in window
-assert 'timew.machineInspectItem.output' in window
 assert 'machineInspectIndex = 0;' in window
 assert 'onLeftClicked: timew.requestMachineCapturePreview()' in window
-assert 'onLeftClicked: timew.stepMachineInspect(-1)' in window
-assert 'onLeftClicked: timew.stepMachineInspect(1)' in window
-assert 'id: machineMarkerList' in window
-assert '"NO SCREENSHOTS OR AUTOMATIC RESTORATION"' in window
 assert 'function restoreDesktop(' not in window
 assert 'FileView {' not in window
 assert 'JsonAdapter {' not in window
 print("TIMEW MACHINE INSPECTOR: SOURCE CONTRACT PASS")
+
+# Capture is now the single canonical V2 Save; old UI is deliberately retired.
+assert 'label: "SAVE V1 METADATA"' not in window
+assert 'placeholderText: "NAME THIS MOMENT"' not in window
+assert 'objectName: "machineSaveButton"' in window
+assert 'objectName: "machineExcludeButton"' in window
+assert 'objectName: "machinePrimaryCategoryRow"' in window

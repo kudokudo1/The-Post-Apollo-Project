@@ -23,15 +23,12 @@ for term in (
     'id: machineStoreProcess',
     'stdinEnabled: true',
     'machineStoreProcess.write(timew.machineStorePayload + String.fromCharCode(10))',
-    'onLeftClicked: timew.machineSaveCheckpoint()',
     'onLeftClicked: timew.machineShowSavedCheckpoints()',
     'onLeftClicked: timew.machineOpenSavedCheckpoint()',
     'label: "SAVED METADATA"',
     'actionCaption: "Open Saved Metadata"',
     'label: "REFRESH STORED"',
     'read_only === true',
-    'NO SCREENSHOTS OR AUTOMATIC RESTORATION',
-    'MARKERS ARE TIMESTAMPS ONLY // LOST ON RESTART',
 ):
     assert term in qml, f"missing guarded MACHINE storage UI: {term}"
 
@@ -52,3 +49,10 @@ assert 'readline(MAX_INPUT_BYTES + 1)' in store
 assert 'function restoreDesktop(' not in store
 assert 'subprocess' not in store
 print("TIMEW MACHINE SQLITE UI CONTRACT: PASS / EXPLICIT SAVE-LOAD / NO RESTORE")
+
+# Capture is now the single canonical V2 Save; old UI is deliberately retired.
+assert 'label: "SAVE V1 METADATA"' not in qml
+assert 'placeholderText: "NAME THIS MOMENT"' not in qml
+assert 'objectName: "machineSaveButton"' in qml
+assert 'objectName: "machineExcludeButton"' in qml
+assert 'objectName: "machinePrimaryCategoryRow"' in qml

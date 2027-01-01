@@ -18,10 +18,10 @@ for value in (
     'machineRequestCustomSave()', 'machineCustomReview',
     'machineCustomExcluded', 'machineCustomValidation',
     'machineCustomOpen', 'machineSaveAdvancedOpen', 'machineAdvancedOpen',
-    'label: "SAVE DESKTOP"', 'label: "SAVE SELECTED DESKTOP"',
+    'actionCaption: timew.machineSaveBridgeBusy', 'timew.machineRequestCustomSave();',
     'text: "LOCAL CLOCK // " + timew.clockReadoutText',
-    'onLeftClicked: timew.machineRequestFullSave()',
-    'onLeftClicked: timew.machineRequestCustomSave()',
+    'timew.machineRequestFullSave();',
+    'timew.machineRequestCustomSave();',
     'onLeftClicked: timew.machineToggleCustomItem()',
     'onLeftClicked: timew.machineStepCustomInspect(-1)',
     'onLeftClicked: timew.machineStepCustomInspect(1)',
@@ -29,11 +29,8 @@ for value in (
     'machineSaveBridgeProcess.write(',
     'flickable: machineCaptureScroll',
 ):
-    # Primary action label may be conditional on busy state, but must exist.
-    if value == 'label: "SAVE DESKTOP"':
-        assert '"SAVE DESKTOP"' in ui
-    else:
-        assert value in ui, value
+    assert value in ui, value
+assert 'id: machineSaveButton' in ui and '? "Saving Desktop" : "Save Desktop"' in ui
 assert 'id: machineLegacyControls' in ui
 assert 'visible: timew.machineSaveAdvancedOpen' in ui
 assert 'visible: timew.machineAdvancedOpen' in ui

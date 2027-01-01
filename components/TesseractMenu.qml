@@ -20,6 +20,15 @@ SoulPopup {
     // These entries are the existing visible controls, with the same
     // capabilities as pointer input. Focusing them does not invoke anything.
     trayExtraActions: [
+        { kind: "dimension-lock", label: root.dimensionLocked ? "Unlock dimensions" : "Lock dimensions", key: dimensionLock,
+          enabled: dimensionLock.visible && dimensionLock.available && dimensionLock.interactive,
+          invoke: () => dimensionLock.leftClicked(null) },
+        { kind: "position-lock", label: root.positionLocked ? "Unlock position" : "Lock position", key: positionLock,
+          enabled: positionLock.visible && positionLock.available && positionLock.interactive,
+          invoke: () => positionLock.leftClicked(null) },
+        { kind: "save-geometry", label: geometrySave.actionCaption, key: geometrySave,
+          enabled: geometrySave.visible && geometrySave.available && geometrySave.interactive,
+          invoke: () => geometrySave.leftClicked(null) },
         { kind: "size-help", label: "Size help", key: help,
           enabled: !root.trayPhysicalManagement && help.visible && help.available && help.interactive,
           invoke: () => help.leftClicked(null) },
@@ -374,22 +383,57 @@ SoulPopup {
                     }
                 }
                 Row {
-                    visible: !root.trayPhysicalManagement
+                    id: sizeHelpActions
+                    objectName: "tesseractSizeHelpActions"
+                    visible: !root.trayPhysicalManagement || root.lockSupported || root.persistenceSupported || root.showUnsupportedOwnerControls
                     width: parent.width
                     spacing: 6
+                    LockButton {
+                        id: dimensionLock
+                        objectName: "tesseractDimensionLock"
+                        visible: root.lockSupported || root.showUnsupportedOwnerControls
+                        width: 28
+                        height: 28
+                        locked: root.dimensionLocked
+                        lockAccent: Colors.yellow
+                        lockedAccent: Colors.yellow
+                        available: root.ownerControlsActive && root.lockSupported
+                        keyboardSelected: root.traySelectedAction?.kind === "dimension-lock"
+                        Accessible.name: locked ? "Unlock dimensions" : "Lock dimensions"
+                        Accessible.description: locked ? "Manual size changes locked" : "Manual size changes unlocked"
+                        onLockRequested: requested => root.locksRequested(root.positionLocked, requested)
+                    }
                     SoulButton {
                         id: help
                         objectName: "tesseractSizeHelp"
+                        visible: !root.trayPhysicalManagement
                         keyboardSelected: root.traySelectedAction?.kind === "size-help"
                         contextId: root.widgetName + "/dimensions"
                         Accessible.description: "Explain Tesseract size and menu controls"
                     }
+                    SaveButton {
+                        id: geometrySave
+                        objectName: "tesseractGeometrySave"
+                        visible: root.persistenceSupported || root.showUnsupportedOwnerControls
+                        width: 36
+                        height: 28
+                        actionCaption: root.persistenceDeferred ? "Replace saved output geometry" : "Save geometry"
+                        accentColor: root.persistenceDeferred ? Colors.yellow : Colors.blue
+                        idleBorderColor: accentColor
+                        available: root.persistenceSupported && root.persistenceAvailable && root.ownerControlsActive
+                        keyboardSelected: root.traySelectedAction?.kind === "save-geometry"
+                        onSaveRequested: root.geometrySaveRequested(root.persistenceDeferred)
+                    }
                     SoulPopupText {
-                        width: Math.max(0, parent.width - help.width - parent.spacing)
+                        visible: help.visible
+                        width: Math.max(0, parent.width - help.width - parent.spacing
+                                    - (dimensionLock.visible ? dimensionLock.width + parent.spacing : 0)
+                                    - (geometrySave.visible ? geometrySave.width + parent.spacing : 0))
                         height: help.height
                         text: "SIZE // HELP"
                         verticalAlignment: Text.AlignVCenter
                         color: Colors.cyan
+                        elide: Text.ElideRight
                     }
                 }
                 SoulPopupText {
@@ -433,11 +477,33 @@ SoulPopup {
                     keyboardActivationSignal: "leftClicked"
                     onLeftClicked: root.observationRequested()
                 }
-                SoulPopupText {
+                Row {
+                    objectName: "tesseractPositionHeading"
                     width: parent.width
-                    text: "POSITION"
-                    color: Colors.magenta
-                    font.pixelSize: 12
+                    spacing: 6
+                    LockButton {
+                        id: positionLock
+                        objectName: "tesseractPositionLock"
+                        visible: root.lockSupported || root.showUnsupportedOwnerControls
+                        width: 28
+                        height: 28
+                        locked: root.positionLocked
+                        lockAccent: Colors.magenta
+                        lockedAccent: Colors.magenta
+                        available: root.ownerControlsActive && root.lockSupported
+                        keyboardSelected: root.traySelectedAction?.kind === "position-lock"
+                        Accessible.name: locked ? "Unlock position" : "Lock position"
+                        Accessible.description: locked ? "Manual movement locked" : "Manual movement unlocked"
+                        onLockRequested: requested => root.locksRequested(requested, root.dimensionLocked)
+                    }
+                    SoulPopupText {
+                        width: Math.max(0, parent.width - (positionLock.visible ? positionLock.width + parent.spacing : 0))
+                        height: positionLock.visible ? positionLock.height : implicitHeight
+                        text: "POSITION"
+                        verticalAlignment: Text.AlignVCenter
+                        color: Colors.magenta
+                        font.pixelSize: 12
+                    }
                 }
                 SoulPopupText {
                     width: parent.width
@@ -480,61 +546,6 @@ SoulPopup {
                     acceptedButtons: Qt.LeftButton
                     keyboardActivationSignal: "leftClicked"
                     onLeftClicked: root.positionResetRequested()
-                }
-                SoulPopupText {
-                    visible: root.lockSupported || root.showUnsupportedOwnerControls
-                    width: parent.width
-                    text: "LOCKS"
-                    color: Colors.magenta
-                    font.pixelSize: 12
-                }
-                ActionButton {
-                    visible: root.lockSupported || root.showUnsupportedOwnerControls
-                    width: parent.width
-                    height: 30
-                    label: !root.lockSupported ? "POSITION LOCK" : root.positionLocked ? "POSITION // LOCKED" : "POSITION // UNLOCKED"
-                    accentColor: Colors.magenta
-                    selected: root.positionLocked
-                    available: root.ownerControlsActive && root.lockSupported
-                    acceptedButtons: Qt.LeftButton
-                    keyboardActivationSignal: "leftClicked"
-                    onLeftClicked: root.locksRequested(!root.positionLocked, root.dimensionLocked)
-                }
-                ActionButton {
-                    visible: root.lockSupported || root.showUnsupportedOwnerControls
-                    width: parent.width
-                    height: 30
-                    label: !root.lockSupported ? "DIMENSION LOCK" : root.dimensionLocked ? "DIMENSIONS // LOCKED" : "DIMENSIONS // UNLOCKED"
-                    accentColor: Colors.yellow
-                    selected: root.dimensionLocked
-                    available: root.ownerControlsActive && root.lockSupported
-                    acceptedButtons: Qt.LeftButton
-                    keyboardActivationSignal: "leftClicked"
-                    onLeftClicked: root.locksRequested(root.positionLocked, !root.dimensionLocked)
-                }
-                ActionButton {
-                    visible: root.lockSupported || root.showUnsupportedOwnerControls
-                    width: parent.width
-                    height: 30
-                    label: root.positionLocked && root.dimensionLocked ? "UNLOCK BOTH" : "LOCK BOTH"
-                    accentColor: Colors.cyan
-                    selected: root.positionLocked && root.dimensionLocked
-                    available: root.ownerControlsActive && root.lockSupported
-                    acceptedButtons: Qt.LeftButton
-                    keyboardActivationSignal: "leftClicked"
-                    onLeftClicked: {
-                        const lock = !(root.positionLocked && root.dimensionLocked);
-                        root.locksRequested(lock, lock);
-                    }
-                }
-                SoulPopupText {
-                    visible: root.lockSupported || root.showUnsupportedOwnerControls
-                    width: parent.width
-                    text: root.lockSupported
-                        ? "Locks block manual changes. Screen bounds may still adjust the effective geometry."
-                        : "Locks are not connected for this widget."
-                    color: Colors.white
-                    wrapMode: Text.Wrap
                 }
                 SoulPopupText {
                     visible: root.lifecycleSupported || root.showUnsupportedOwnerControls
@@ -586,21 +597,10 @@ SoulPopup {
                 SoulPopupText {
                     visible: root.persistenceSupported || root.showUnsupportedOwnerControls
                     width: parent.width
-                    text: root.persistenceSupported ? root.persistenceReadout
+                    text: root.persistenceSupported ? (root.persistenceDeferred ? "REPLACE SAVED OUTPUT // " : "") + root.persistenceReadout
                                                     : "Saving geometry is not connected for this widget."
                     color: Colors.cyan
                     wrapMode: Text.Wrap
-                }
-                ActionButton {
-                    visible: root.persistenceSupported || root.showUnsupportedOwnerControls
-                    width: parent.width
-                    height: 30
-                    label: root.persistenceDeferred ? "REPLACE SAVED OUTPUT" : "SAVE GEOMETRY"
-                    accentColor: root.persistenceDeferred ? Colors.yellow : Colors.green
-                    available: root.persistenceSupported && root.persistenceAvailable && root.ownerControlsActive
-                    acceptedButtons: Qt.LeftButton
-                    keyboardActivationSignal: "leftClicked"
-                    onLeftClicked: root.geometrySaveRequested(root.persistenceDeferred)
                 }
                 SoulPopupText {
                     width: parent.width

@@ -1429,7 +1429,10 @@ PanelWindow {
                 + data.verification.counts.windows + " WINDOWS"
                 + (Number.isInteger(data.verification.same_session_windows)
                     && data.verification.same_session_windows > 1
-                    ? " // " + data.verification.same_session_windows + " SAME-SESSION WINDOWS VERIFIED" : "");
+                    ? " // " + data.verification.same_session_windows + " SAME-SESSION WINDOWS VERIFIED" : "")
+                + (Number.isInteger(data.verification.durable_windows)
+                    && data.verification.durable_windows > 1
+                    ? " // " + data.verification.durable_windows + " DURABLE WINDOWS VERIFIED" : "");
             const kitty = data.kitty_checkpoint;
             const kittySuffix = kitty && kitty.checkpoint_id === data.checkpoint.id
                 ? (kitty.status === "saved" ? " // KITTY LAYOUT SAVED"

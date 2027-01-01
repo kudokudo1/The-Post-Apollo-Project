@@ -1,0 +1,65 @@
+name: TimeW durable native Brave geometry
+on:
+  pull_request:
+    paths:
+      - 'services/time/**'
+      - 'widgets/TimeW.qml'
+      - 'tests/timew/*durable*'
+      - '.github/workflows/timew-durable-brave.yml'
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/timew/test_machine_durable_windows.py
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: kudokudo1/Post-Apollo-SwayPx
+          ref: 5b2d4cf2830c1578b59bf88e2702a5cdba0b9419
+          path: swaypx
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            max-jobs = 2
+            cores = 2
+      - name: Actual browser-owned cold restart and ordinary TimeW placement
+        run: |
+          set -euo pipefail
+          cd swaypx
+          # Both independently qualified native identity dependencies; apply
+          # only the exact #254 read-only IPC hunk to the pinned #255 tree.
+          git fetch --depth=1 origin 009aa079417c0bd32b6e578b706aed3f8c8a98e3 690178229bce43d8b51278c13e86ded981fe4cba
+          git diff 009aa079417c0bd32b6e578b706aed3f8c8a98e3 690178229bce43d8b51278c13e86ded981fe4cba -- sway/ipc-json.c | git apply
+          compositor="$(nix build .#swayfx-unwrapped-git --no-link --print-out-paths --show-trace | tail -n 1)"
+          mesa="$(nix eval --raw --impure --expr 'let f = builtins.getFlake (toString ./.); in f.inputs.nixpkgs.legacyPackages.x86_64-linux.mesa.outPath')"
+          export STAGE_DIRECTOR_MESA_DIR="$mesa" STAGE_DIRECTOR_TEST_SWAYMSG="$compositor/bin/swaymsg"
+          build="$(mktemp -d "$RUNNER_TEMP/timew-geometry-build.XXXXXXXX")"
+          # Exact operator version, public official release digest, only hosted disposable machine.
+          export POST_APOLLO_CORE_ROOT="$GITHUB_WORKSPACE"
+          cp ../tests/timew/test_machine_durable_windows_native.py tests/timew/
+          python3 ../tests/timew/install_durable_native_fixture.py tests/timew/ci_timew_xx_brave.py
+          package="$build/brave-browser_1.94.121_amd64.deb"
+          curl --fail --location --retry 2 --output "$package" 'https://github.com/brave/brave-browser/releases/download/v1.94.121/brave-browser_1.94.121_amd64.deb'
+          echo "21d7ac36b64a408dc598bb6ec3db84b07b2cbca854d26b28055a2fb5b94a2e77  $package" | sha256sum -c -
+          # Brave's exact package requires its official update keyring, absent
+          # from the Ubuntu runner. Pin that dependency too; do not bypass
+          # package checks or the Chromium sandbox.
+          keyring="$build/brave-keyring_1.20-1.deb"
+          curl --fail --location --retry 2 --output "$keyring" 'https://brave-browser-apt-release.s3.brave.com/pool/main/b/brave-keyring/brave-keyring_1.20-1.deb'
+          echo "9ea8725ad4241e4d30bc31b0d5213c7ce24b1dcd5247875b2de1bcba8c4e9b00  $keyring" | sha256sum -c -
+          test "$(dpkg-deb -f "$keyring" Package)" = brave-keyring
+          test "$(dpkg-deb -f "$keyring" Version)" = 1.20
+          sudo apt-get install -y --no-install-recommends "$keyring" "$package"
+          test "$(dpkg-query -W -f='${Version}' brave-browser)" = 1.94.121
+          brave_state="$(mktemp -d "$RUNNER_TEMP/timew-xx-brave.XXXXXXXX")"
+          export SWAYPX_TIMEW_XX_STATE_DIR="$brave_state" SWAYPX_TIMEW_XX_CLIENT_EXE=/opt/brave.com/brave/brave SWAYPX_TIMEW_XX_APP_ID=brave-browser
+          TIMEW_XX_BRAVE_PHASE=save bash tests/stage_director/ci_udmabuf_smoke.sh "$compositor/bin/sway"
+          TIMEW_XX_BRAVE_PHASE=restore bash tests/stage_director/ci_udmabuf_smoke.sh "$compositor/bin/sway"

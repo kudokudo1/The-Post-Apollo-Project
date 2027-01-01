@@ -61,7 +61,7 @@ Rectangle {
     def isGold(c):
         r,g,b,_=c.getRgb()
         return r>g>b and r>74 and 8<r-g<62 and 12<g-b<65
-    assert isGold(rearPixel(11.8,17.8)) and not isGold(rearPixel(11.8,7.2))
+    assert isGold(rearPixel(11.8,15.2)) and not isGold(rearPixel(11.8,7.2))
     for x in (17,22.5,28,33.5,39,44.5,50,54):
         assert isGold(rearPixel(x,7.4)) and isGold(rearPixel(x,15.2))
         assert not isGold(rearPixel(x,19.0))
@@ -69,11 +69,10 @@ Rectangle {
         assert not isGold(rearPixel(x,10.5)),x
     # All nine pads have an actual dark pocket margin on every side;
     # metal cannot touch or protrude through the channel edge.
-    pockets=[(9.55,11.95,5.20,21.55),(14.72,5.50,5.28,17.16),
-             (20.18,5.60,5.28,16.80),(25.64,5.35,5.28,17.16),
-             (31.10,5.45,5.28,16.95),(36.56,5.56,5.28,17.16),
-             (42.02,5.48,5.28,16.53),(47.48,5.62,4.90,17.08),
-             (52.46,5.62,3.48,16.62)]
+    pockets=[(l,t,w,17.16) for l,t,w in [
+        (9.55,11.95,5.20),(14.72,5.50,5.28),(20.18,5.96,5.28),
+        (25.64,5.35,5.28),(31.10,5.66,5.28),(36.56,5.56,5.28),
+        (42.02,6.11,5.28),(47.48,5.70,4.90),(52.46,6.16,3.48)]]
     for l,t,w,b in pockets:
         assert isGold(rearPixel(l+w/2,(t+b)/2))
         # Check entire perimeter samples at 1/3 design-pixel pitch,
@@ -87,12 +86,21 @@ Rectangle {
             assert not isGold(rearPixel(x,t+.08)),(x,t)
             assert not isGold(rearPixel(x,b-.08)),(x,b)
     # The six broad contact faces remain nearly 4px; their lengths
-    # differ by intentional shortened trailing ends.
+    # now differ by intentional shortened top starts, never the bottom.
     for l,t,w,b in pockets[1:7]:
         assert isGold(rearPixel(l+.93,11.0))
         assert isGold(rearPixel(l+w-.93,11.0))
-    assert isGold(rearPixel(17.1,16.05))
-    assert not isGold(rearPixel(44.6,16.05))
+    starts=[];ends=[]
+    for l,t,w,b in pockets:
+        px=round(250+(l+w/2-4)*3)
+        rows=[y for y in range(14,63) if isGold(image.pixelColor(px,y))]
+        assert rows
+        starts.append(min(rows));ends.append(max(rows))
+    assert len(set(ends))==1,ends
+    assert len(set(starts))>=3 and starts[0]>max(starts[1:]),starts
+    for l,t,w,b in pockets:
+        assert isGold(rearPixel(l+w/2,15.9))
+        assert not isGold(rearPixel(l+w/2,17.1))
     # Exact original #6389 3x alpha rows, derived from paired white/black
     # renders. The shadow may change RGB but not even one alpha sample.
     solid="00000040ffffffffffffffffffffffffffff"

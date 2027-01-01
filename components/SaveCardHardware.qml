@@ -156,8 +156,7 @@ Item {
                 function contactInset() {
                     c.beginPath();c.moveTo(8.2,12.9);c.lineTo(15.9,5.15);
                     c.lineTo(56.15,5.15);c.lineTo(56.15,17.7);
-                    c.lineTo(15.05,17.7);c.lineTo(15.05,22.55);
-                    c.lineTo(9.15,22.55);c.lineTo(8.2,21.6);c.closePath();
+                    c.lineTo(8.2,17.7);c.closePath();
                 }
                 contactInset();
                 const inset=c.createLinearGradient(56,6,10,25);
@@ -165,36 +164,31 @@ Item {
                 inset.addColorStop(1,"#08050d");
                 c.fillStyle=inset;c.fill();
                 c.strokeStyle="#55435f";c.lineWidth=.55;c.stroke();
-                // Reference full-size SD: eight leading contacts form a
-                // shallow common baseline just below the straight edge;
-                // the chamfer-side pad steps down and the final pad is
-                // narrower. The side lock is a separate feature below.
-                // Each pocket is now its own measured recess and the
-                // metal is set back inside that pocket on all four sides.
-                // Clipping the whole field guarantees no paint escapes the
-                // chamfered rail even at native antialiased scale.
-                // Recesses enlarged around the intended reference widths
-                // (approx. 4.15 native pixels; narrow ninth retained).
-                // Preserve deliberate stepped starting heights rather
-                // than uniformly shrinking the metal to fit tight boxes.
+                // All nine metal contacts share the exact same bottom
+                // datum. The different lengths are produced only by
+                // stepped top starts, including the short chamfer-side
+                // contact and the narrower ninth contact.
+                // Each pocket stays dark at all four sides; both the
+                // common field and individual metal faces remain clipped.
+                const pocketBottom=17.16;
                 const pockets=[
-                    [9.55,11.95,5.20,21.55],
-                    [14.72,5.50,5.28,17.16],
-                    [20.18,5.60,5.28,16.80],
-                    [25.64,5.35,5.28,17.16],
-                    [31.10,5.45,5.28,16.95],
-                    [36.56,5.56,5.28,17.16],
-                    [42.02,5.48,5.28,16.53],
-                    [47.48,5.62,4.90,17.08],
-                    [52.46,5.62,3.48,16.62]];
+                    [9.55,11.95,5.20],
+                    [14.72,5.50,5.28],
+                    [20.18,5.96,5.28],
+                    [25.64,5.35,5.28],
+                    [31.10,5.66,5.28],
+                    [36.56,5.56,5.28],
+                    [42.02,6.11,5.28],
+                    [47.48,5.70,4.90],
+                    [52.46,6.16,3.48]];
                 c.save();contactInset();c.clip();
                 for(const pocket of pockets) {
-                    const [left,top,pocketWidth,bottom]=pocket;
+                    const [left,top,pocketWidth]=pocket,bottom=pocketBottom;
                     c.fillStyle="#08060d";c.fillRect(left,top,pocketWidth,bottom-top);
                     // A separately visible dark return on all sides. The
                     // broader pocket fits the intended ~4px metal rather
-                    // than extending metal beyond the chamber. Shortening
-                    // selected trailing ends retains the reference step.
+                    // than extending metal beyond the chamber. The
+                    // shortened starts preserve the common trailing datum.
                     c.strokeStyle="#050309";c.lineWidth=.42;
                     c.strokeRect(left+.22,top+.22,pocketWidth-.44,bottom-top-.44);
                     const x=left+.64,y=top+.72,padWidth=pocketWidth-1.28;

@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory(prefix="px3-bean-") as d:
                     near=any(socket.contains(QPointF(q.x()+a,q.y()+f)) for a in range(-5,6) for f in range(-5,6) if a*a+f*f<=25)
                     if not near:far_peak=max(far_peak,dd)
         print(name,"recess",peak,"spill",spill,"concave",concavity_spill,"cap",cap_peak,"far",far_peak,flush=True)
-        assert peak>=60 and 2<=spill<peak/2 and concavity_spill>=2
+        assert 60<=peak<=140 and 2<=spill<peak/2 and concavity_spill>=2
         assert cap_peak<=2 and far_peak<=2
         # Outside the physical socket, a corner does not press the control.
         corner=next((point(socket,x+.5,y+.5) for y in range(1,math.ceil(socket.height())-1) for x in range(1,math.ceil(socket.width())-1)

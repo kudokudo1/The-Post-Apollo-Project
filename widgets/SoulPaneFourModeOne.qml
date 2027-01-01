@@ -7,6 +7,7 @@ Item{
     objectName:historyMode?"soulPane4ColorHistoryMode":"soulPane4ModeOne"
     required property var draft
     property bool historyMode:false
+    property var paletteProof:null
     readonly property var sets:draft.colorSetDraft
     property bool gearOpen:false
     property string gearMode:"colors"
@@ -126,7 +127,7 @@ Item{
         clip:true
         Loader{
             anchors.fill:parent;active:root.historyMode&&!root.gearOpen
-            sourceComponent:SoulPaneFourColorHistory{draft:root.draft.colorDraft}
+            sourceComponent:SoulPaneFourColorHistory{draft:root.draft.colorDraft;paletteProof:root.paletteProof}
         }
         Flickable{
             visible:!root.historyMode||root.gearOpen
@@ -226,7 +227,7 @@ Item{
                                 objectName:"soulColorSetSwatch_"+cell.index
                                 width:parent.width;height:21
                                 label:cell.modelData.alpha===0?"∅":"";showLabel:cell.modelData.alpha===0
-                                readonly property color sample:cell.modelData.alpha===0?Colors.dark:cell.modelData.hex
+                                readonly property color sample:cell.modelData.alpha===0?Colors.dark:(root.paletteProof?.color(cell.modelData.hex)??cell.modelData.hex)
                                 idleFillColor:sample;hoverFillColor:sample;pressedFillColor:sample;selectedFillColor:sample
                                 idleBorderColor:Colors.white;idleBorderWidth:1;accentColor:Colors.white
                                 selected:root.sets.selectedColorId===cell.modelData.id

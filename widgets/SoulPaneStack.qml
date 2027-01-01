@@ -140,7 +140,7 @@ Item{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
                     active:pane.activePaneId===4&&[1,2].includes(stack.draft.paneMode(4))
-                    sourceComponent:SoulPaneFourModeOne{draft:stack.draft;historyMode:stack.draft.paneMode(4)===2}
+                    sourceComponent:SoulPaneFourModeOne{draft:stack.draft;historyMode:stack.draft.paneMode(4)===2;paletteProof:stack.navigatorViewport?.paletteProof??null}
                 }
                 Loader{
                     id:layerLoader

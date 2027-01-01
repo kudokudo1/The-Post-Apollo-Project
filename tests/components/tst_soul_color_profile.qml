@@ -7,6 +7,7 @@ Item{
     W.SoulArtboardDraft{id:doc}
     W.SoulLayoutDraft{id:layoutDraft}
     W.SoulWorkspace{id:work;anchors.fill:parent;draft:layoutDraft;artboardDraft:doc;canvasArchive:null;editorOpen:false;artboardOpen:false;helpOpen:false}
+    Component{id:navigatorComponent;W.SoulPaneFiveNavigator{width:160;height:110;z:200}}
     TestCase{
         name:"ViewProof";when:windowShown
         function test_view(){
@@ -26,9 +27,14 @@ Item{
             view.colorProof.result={lut:Qt.resolvedUrl("soul-proof-fixture.png"),boardId:doc.selectedId,name:"Synthetic SWOP"}
             view.colorProof.enabledPreview=true
             tryCompare(view.colorProof,"active",true)
+            tryCompare(view.paletteProof,"ready",true)
             wait(250)
             const scene=findChild(view,"soulSceneColorProofSurface_"+doc.selectedId)
             verify(scene.layer.enabled)
+            const navigator=navigatorComponent.createObject(root,{viewport:view});verify(!!navigator)
+            wait(130)
+            const nav=findChild(navigator,"soulNavigatorProfileSurface");verify(!!nav&&nav.layer.enabled)
+
             const rendered=grabImage(root)
             const pixel=[rendered.red(px,py),rendered.green(px,py),rendered.blue(px,py)]
             // Exact expected node read independently from the generated LUT.
@@ -40,7 +46,7 @@ Item{
             verify(pixel[1]<245)
             compare(JSON.stringify(doc.exportSnapshot(doc.selectedId)),before)
             view.colorProof.toggle()
-            wait(120);verify(!scene.layer.enabled)
+            wait(120);verify(!scene.layer.enabled);verify(!view.paletteProof.ready);verify(!nav.layer.enabled);navigator.destroy()
             compare(JSON.stringify(doc.exportSnapshot(doc.selectedId)),before)
             work.viewOpen=true;wait(150)
             const panel=findChild(work,"soulViewPanel")

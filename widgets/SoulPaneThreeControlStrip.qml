@@ -10,6 +10,7 @@ Item {
     id:root
     objectName:"soulPane3ControlStrip"
     required property var draft
+    property var paletteProof:null
     property int mode:1
     property bool verticalOverflow:false
     signal verticalWheelRequested(real delta)
@@ -113,7 +114,7 @@ Item {
         id:hueComponent
         SoulP3ChannelRow {
             objectName:"soulPane3SliderRow_h"
-            draft:root.draft;hueStrip:true;modelData:({id:"h",label:"Hue",max:359})
+            draft:root.draft;paletteProof:root.paletteProof;hueStrip:true;modelData:({id:"h",label:"Hue",max:359})
             width:root.width;height:root.rowHeight
         }
     }

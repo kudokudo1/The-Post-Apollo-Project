@@ -7,6 +7,7 @@ import "CreationStationPickerIcons.js" as PickerIcons
 Item {
         id:row
         required property var draft
+        property var paletteProof:null
         readonly property var rgb:ColorMath.rgb(draft.hue,draft.saturation,draft.brightness)
         function channelInk(key,x){
             if(key==="h")return ColorMath.hex(x,1,1);
@@ -122,6 +123,8 @@ Item {
                     }
                 }
             }
+            horizontalSemanticEffect:row.paletteProof?.displayTexture?trackProof:null
+            Component{id:trackProof;SoulColorProofEffect{lut:row.paletteProof?.displayTexture??null}}
             horizontalTrackGradient:Gradient{
                 orientation:Gradient.Horizontal
                 GradientStop{position:0;color:row.channelInk(row.modelData.id,0)}

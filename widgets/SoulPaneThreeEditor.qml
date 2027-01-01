@@ -50,7 +50,7 @@ Item{
             }
             SoulPaneThreeControlStrip{
                 id:controlStrip;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:footer.top
-                height:implicitHeight;draft:root.draft;mode:root.mode;verticalOverflow:root.overflow
+                height:implicitHeight;draft:root.draft;mode:root.mode;verticalOverflow:root.overflow;paletteProof:root.guideViewport?.paletteProof??null
                 onVerticalWheelRequested:delta=>root.scrollVertical(delta)
             }
             SoulPaneThreeInkFooter{

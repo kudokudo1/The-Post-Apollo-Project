@@ -46,8 +46,12 @@ source ICC; formats without ICC support (GIF) actually convert to sRGB. The
 material/guide export mode is unavailable for profiled source canvases until
 its separately authored guide samples can be converted. A chosen output
 proof profile remains distinct from source tagging. Explicit output-color
-conversion and embedding of the selected target ICC remain separate work. Palette swatches and
-CMYK-specific proof Curves/Levels remain separate scope. Current authoritative
+conversion and embedding of the selected target ICC remain separate work. The Navigator, P3 hue/SV field and channel gradient tracks, primary/secondary
+ink swatches, P4 color-set/history and P8 brush pigment display that same ICC
+lookup. Numeric values, pointer gestures, saved palettes, checker and UI
+chrome are untouched. One offscreen CPU read of the same LUT supplies every
+swatch without per-swatch textures or worker calls. CMYK-specific proof
+Curves/Levels remain separate scope. Current authoritative
 CMYK separation canvases remain on their existing exact profiled composite
 route (already derived from native separated channels); they are not
 reconstructed from RGB display samples. A loaded output ICC may differ from

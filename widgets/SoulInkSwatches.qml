@@ -35,7 +35,7 @@ Item{
                 objectName:root.prefix+"SquareButton_"+(index+1)
                 x:index*root.shift;y:index*root.shift;width:root.side;height:root.side
                 z:root.draft.frontSlot===modelData?2:1
-                readonly property color sample:root.draft.slotHex(modelData)
+                readonly property color sample:root.guideViewport?.paletteProof?.color(root.draft.slotHex(modelData))??root.draft.slotHex(modelData)
                 idleFillColor:sample;hoverFillColor:sample;pressedFillColor:sample;selectedFillColor:sample
                 idleBorderColor:Colors.white;idleBorderWidth:1
                 selectedBorderColor:Colors.magenta;selectedBorderWidth:1

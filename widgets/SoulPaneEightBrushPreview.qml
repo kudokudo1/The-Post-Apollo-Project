@@ -102,6 +102,8 @@ Item{
             SoulArtworkPaintCanvas{
                 id:leftInk;objectName:"soulBrushPreviewDabInk";anchors.fill:parent;anchors.margins:1
                 scale:root.fit;marks:root.marks(width,height,false)
+                layer.enabled:visible&&!!root.viewport?.paletteProof?.displayTexture
+                layer.effect:SoulColorProofEffect{lut:root.viewport?.paletteProof?.displayTexture??null}
             }
             Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:Colors.rose}
         }
@@ -128,6 +130,8 @@ Item{
             SoulArtworkPaintCanvas{
                 id:rightInk;objectName:"soulBrushPreviewStrokeInk";anchors.fill:parent;anchors.margins:1
                 scale:root.fit;marks:root.marks(width,height,true)
+                layer.enabled:visible&&!!root.viewport?.paletteProof?.displayTexture
+                layer.effect:SoulColorProofEffect{lut:root.viewport?.paletteProof?.displayTexture??null}
             }
             Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:Colors.rose}
             GohuText{anchors.centerIn:parent;width:parent.width-4;visible:!root.supported&&parent.height>=16;text:"NO BRUSH";color:Colors.white;font.pixelSize:8;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight}

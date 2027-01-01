@@ -29,6 +29,12 @@ Flickable{
     property var printArchive:null
     readonly property alias workingProfile:workingProfile
     SoulWorkingProfileSession{id:workingProfile;document:view.doc;rendererAvailable:view.GraphicsInfo.api!==GraphicsInfo.Software}
+    readonly property alias paletteProof:paletteProof
+    SoulPaletteProof{
+        id:paletteProof;parent:view
+        lutUri:view.colorProof.active?view.colorProof.result.lut:view.workingProfile.active?view.workingProfile.result.lut:""
+        texture:view.colorProof.active?view.colorProof.proofTexture:view.workingProfile.active?view.workingProfile.displayTexture:null
+    }
     readonly property alias colorProof:colorProof
     SoulColorProofSession {
         id:colorProof

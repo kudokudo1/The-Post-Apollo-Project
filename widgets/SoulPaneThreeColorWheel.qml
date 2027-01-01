@@ -26,16 +26,18 @@ Item {
         id: wheel
         objectName:"soulPane3HsvWheel"
         draft:root.draft
+        colorFieldEffect:root.guideViewport?.paletteProof?.displayTexture?proofEffect:null
         anchors.horizontalCenter:parent.horizontalCenter
         anchors.top:parent.top
         width:Math.max(0,Math.min(parent.width,parent.height-root.footerHeight))
         height:width
         visible:width>=10
     }
+    Component{id:proofEffect;SoulColorProofEffect{lut:root.guideViewport?.paletteProof?.displayTexture??null}}
     Loader {
         id:standaloneStrip;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:footer.top
         active:root.standaloneFooter;visible:active
-        sourceComponent:SoulPaneThreeControlStrip{draft:root.draft;mode:1}
+        sourceComponent:SoulPaneThreeControlStrip{draft:root.draft;mode:1;paletteProof:root.guideViewport?.paletteProof??null}
         height:item?.implicitHeight??0
     }
     Loader{

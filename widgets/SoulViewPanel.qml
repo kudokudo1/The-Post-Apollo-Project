@@ -95,6 +95,7 @@ Item{
                         enabled:panel.viewport.colorProof.supported&&!panel.viewport.colorProof.busy
                         onTriggered:panel.viewport.colorProof.choose()
                     }
+                    SoulMenuHashText{width:parent.width;wrapMode:Text.Wrap;text:"Canvas, Navigator and ink palettes share the display proof. Hex/RGB values stay in working space.";color:Colors.white;font.pixelSize:9}
                     SoulMenuHashText{width:parent.width;text:"RENDERING INTENT";color:Colors.cyan;font.pixelSize:10}
                     Repeater{
                         model:[{id:"perceptual",label:"Perceptual"},{id:"saturation",label:"Saturation"},{id:"relative",label:"Relative Colorimetric"},{id:"absolute",label:"Absolute Colorimetric"}]

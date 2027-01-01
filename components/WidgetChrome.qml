@@ -172,6 +172,8 @@ Item {
     property bool positionCustom: false
     property string positionReadout: ""
     signal positionRequested(real horizontal, real vertical)
+    property var positionSnapshot:null
+    signal positionMoveRequested(var original,real x,real y)
     signal positionResetRequested()
     property var sizeOptions: [
         { id: "compact", label: "COMPACT" },
@@ -743,6 +745,11 @@ Item {
                 positionAvailable: root.positionAvailable
                 positionCustom: root.positionCustom
                 positionReadout: root.positionReadout
+                positionSnapshot:root.positionSnapshot
+                onPositionMoveRequested:(original,x,y)=>{
+                    if(ownerControlsActive&&root.positionSupported&&root.positionAvailable&&!root.positionLocked)
+                        root.positionMoveRequested(original,x,y);
+                }
                 onPositionRequested: (horizontal, vertical) => {
                     if (ownerControlsActive && root.positionSupported && root.positionAvailable && !root.positionLocked)
                         root.positionRequested(horizontal, vertical);

@@ -480,6 +480,13 @@ PanelWindow {
             }
             positionSupported: true
             positionAvailable: root.positionPresetAvailable
+            positionSnapshot:TitleDrag.freeze(root.screen?.name||"",root.positionOutput,root.positionArea,root.positionFootprint,
+                {left:root.positionLeft,bottom:root.positionBottom})
+            onPositionMoveRequested:(original,x,y)=>{
+                if(!ownerControlsActive||root.positionLocked||!TitleDrag.same(original,positionSnapshot)||!root.screen)return;
+                const p=WidgetPositionPolicy.resolve(root.positionArea,root.positionFootprint,{x:x,y:y});
+                if(p.ok)root.submitSpatial("move",{output:root.screen.name,x:p.x,y:p.y});
+            }
             positionCustom: root.requestedPosition !== null
             positionReadout: !root.positionPresetAvailable ? "POSITION UNAVAILABLE"
                 : (root.manualPositionActive ? "CUSTOM" : "DOCK DEFAULT")

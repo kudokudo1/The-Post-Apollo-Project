@@ -14,3 +14,6 @@ board.layers[0].layerStyle={version:2,colorOverlay:{enabled:false,color:"#00ff00
 board.layers[0].layerStyle={version:3,colorOverlay:Style.defaults().colorOverlay,outline:Style.outlineDefaults(),dropShadow:{enabled:true,color:"#0000ff",opacity:80,size:8,offsetX:12,offsetY:-4},outerGlow:{enabled:true,color:"#ff00ff",opacity:100,size:10}};t=T.capture(board,t);assert.deepEqual(JSON.parse(JSON.stringify(T.materialize(t,5).layers[0].layerStyle)),board.layers[0].layerStyle);assert.equal(t.frames.length,6);
 
 board.layers.push({id:"layer-3",visible:true,opacity:65,storageType:"adjustment",adjustment:{...Adjustment.defaults(),hue:120},content:[]});t=T.capture(board,t);assert.deepEqual(JSON.parse(JSON.stringify(T.materialize(t,6).layers[1].adjustment)),board.layers[2].adjustment);assert.equal(t.marks.length,1);
+
+const fx={version:4,colorOverlay:Style.defaults().colorOverlay,outline:{...Style.outlineDefaults(),antiAlias:false},dropShadow:Style.shadowDefaults(),outerGlow:Style.glowDefaults(),layerColor:{enabled:true,dark:"#102030",light:"#f0e0d0"},tone:{...Style.toneDefaults(),enabled:true},watercolorEdge:{enabled:true,size:5,strength:80}};
+board.layers[0].layerStyle=fx;t=T.capture(board,t);assert.deepEqual(JSON.parse(JSON.stringify(T.materialize(t,t.frames.length-1).layers[0].layerStyle)),fx);

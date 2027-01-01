@@ -430,7 +430,7 @@ QtObject{
     property var copiedLayerStyle:null
     function styleTransferTarget(b,l){return !!b&&!!l&&!printMark(b)&&Style.fillSupported(l)&&!isGuideLayer(l)&&!Adjustment.isLayer(l);}
     function canCopyLayerStyle(b,l){return styleTransferTarget(b,l)&&!!Style.normalize(l.layerStyle);}
-    function canPasteLayerStyle(b,l){return styleTransferTarget(b,l)&&!!Style.normalize(copiedLayerStyle)&&!Folders.locked(b,l)&&!maskEditing&&!pendingPrintStack&&!pendingPrint&&!pendingStroke&&!pendingRaster&&!pendingLasso&&!pendingGradient&&!pendingBlend&&!transformDraft;}
+    function canPasteLayerStyle(b,l){return styleTransferTarget(b,l)&&!!Style.normalize(copiedLayerStyle)&&Style.validLayer(Object.assign({},l,{layerStyle:copiedLayerStyle}))&&!Folders.locked(b,l)&&!maskEditing&&!pendingPrintStack&&!pendingPrint&&!pendingStroke&&!pendingRaster&&!pendingLasso&&!pendingGradient&&!pendingBlend&&!transformDraft;}
     function copyLayerStyle(id){
         const b=selectedBoard,l=layerList(b).find(v=>v.id===id);
         if(!canCopyLayerStyle(b,l)){notice="SELECT A LAYER WITH A STYLE";return false;}
@@ -450,7 +450,7 @@ QtObject{
     }
     function setLayerStyle(boardId,id,expected,value){
         const b=selectedBoard,l=layerList(b).find(v=>v.id===id),to=Style.normalize(value);
-        if(!b||b.id!==boardId||!l||!to||Folders.locked(b,l)||pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||transformDraft||JSON.stringify(l.layerStyle??null)!==JSON.stringify(expected??null)){notice="LAYER STYLE SOURCE CHANGED OR LOCKED";return false;}
+        if(!b||b.id!==boardId||!l||!to||!styleTransferTarget(b,l)||!Style.validLayer(Object.assign({},l,{layerStyle:to}))||Folders.locked(b,l)||pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||transformDraft||JSON.stringify(l.layerStyle??null)!==JSON.stringify(expected??null)){notice="LAYER STYLE SOURCE CHANGED OR LOCKED";return false;}
         if(JSON.stringify(l.layerStyle??null)===JSON.stringify(to)||!l.layerStyle&&JSON.stringify(to)===JSON.stringify(Style.defaults()))return true;
         const entry={kind:"layer-style",layerId:id,from:l.layerStyle?copy(l.layerStyle):null,to:to};
         if(!editLayers(record=>replayLayerStyle(record,entry,false)))return false;pushArtworkHistory(b.id,entry);return true;

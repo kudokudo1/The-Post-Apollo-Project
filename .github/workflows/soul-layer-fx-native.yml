@@ -1,0 +1,47 @@
+name: Soul nondestructive layer color tone watercolor and outline AA
+on:
+  pull_request:
+    paths:
+      - 'widgets/SoulLayerStyle*'
+      - 'widgets/SoulLayerOutlinePolicy.js'
+      - 'widgets/SoulHalftonePolicy.js'
+      - 'widgets/SoulArtboardDraft.qml'
+      - 'widgets/SoulArtworkPaintCanvas.qml'
+      - 'widgets/SoulArtboardLayerContent.qml'
+      - 'widgets/SoulArtworkSampler.qml'
+      - 'widgets/SoulCanvasExportCapture.qml'
+      - 'scripts/soul/canvas_archive.py'
+      - 'tests/components/*soul_layer_fx*'
+      - 'tests/components/test_soul_canvas_archive.py'
+      - 'tests/components/test_soul_timelapse_policy.cjs'
+      - '.github/workflows/soul-layer-fx-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 10
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell git nodejs python3 python3-pillow qt6-qtbase-gui qt6-qtdeclarative qt6-qtdeclarative-devel qt6-qtmultimedia qt6-qt5compat qt6-qtsvg mesa-dri-drivers mesa-libEGL mesa-libGL
+      - uses: actions/checkout@v4
+      - run: |
+          node tests/components/test_soul_layer_fx_policy.cjs
+          node tests/components/test_soul_layer_outline_policy.cjs
+          node tests/components/test_soul_timelapse_policy.cjs
+          python3 -B tests/components/test_soul_canvas_archive.py -k layer_style
+      - name: Actual layer editor and pixel receipts, software and RHI
+        shell: bash
+        run: |
+          set -euo pipefail
+          p=$(mktemp -d)
+          trap 'rm -rf -- "$p"' EXIT
+          mkdir -p "$p/home" "$p/runtime"
+          chmod 700 "$p/runtime"
+          export HOME="$p/home" XDG_RUNTIME_DIR="$p/runtime" XDG_CONFIG_HOME="$p/home" XDG_DATA_HOME="$p/home" XDG_CACHE_HOME="$p/home" XDG_STATE_HOME="$p/home"
+          export QT_QPA_PLATFORM=offscreen LIBGL_ALWAYS_SOFTWARE=1
+          QT_QUICK_BACKEND=software /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_soul_layer_fx.qml
+          QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_soul_layer_fx.qml

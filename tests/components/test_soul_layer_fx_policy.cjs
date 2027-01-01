@@ -1,0 +1,24 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const S=require("../../widgets/SoulLayerStylePolicy.js"),O=require("../../widgets/SoulLayerOutlinePolicy.js");
+const T={};vm.createContext(T);vm.runInContext(fs.readFileSync(require.resolve("../../widgets/SoulHalftonePolicy.js"),"utf8").replace(/^\.pragma.*$/gm,""),T);
+const defaults=()=>({version:4,colorOverlay:S.defaults().colorOverlay,outline:{...S.outlineDefaults(),antiAlias:true},dropShadow:S.shadowDefaults(),outerGlow:S.glowDefaults(),layerColor:S.layerColorDefaults(),tone:S.toneDefaults(),watercolorEdge:S.watercolorDefaults()});
+const v=defaults();assert.deepEqual(S.normalize(v),v);assert(!S.active(v));assert.deepEqual(JSON.parse(JSON.stringify(T.normalize(v.tone.recipe))),v.tone.recipe);
+assert.equal(S.normalize({...v,outline:{...v.outline,antiAlias:"yes"}}),null);
+assert.equal(S.normalize({...v,tone:{...v.tone,recipe:{...v.tone.recipe,spacing:2}}}),null);
+assert.equal(S.normalize({...v,layerColor:{...v.layerColor,dark:"red"}}),null);
+assert.equal(S.normalize({...v,watercolorEdge:{enabled:true,size:33,strength:100}}),null);
+const color={...v,layerColor:{enabled:true,dark:"#102030",light:"#f0e0d0"}};
+const colors=new Uint8Array([0,0,0,128,255,255,255,255,128,128,128,64,0,0,0,0]);
+assert(S.derivedPixels(colors,4,1,color,1,0,0,O,T));assert.deepEqual(Array.from(colors),[16,32,48,128,240,224,208,255,128,128,128,64,0,0,0,0]);
+const tone={...v,tone:{enabled:true,color:"#000000",recipe:{version:1,spacing:8,size:100,angle:0,shape:"circle",originX:0,originY:0}}};
+assert(S.active(tone));assert(!S.validLayer({storageType:"halftone",layerStyle:tone}));assert(S.validLayer({storageType:"vector",layerStyle:tone}));
+function rgba(w,h,fn){const a=new Uint8Array(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++)a.set(fn(x,y),(y*w+x)*4);return a;}
+const dots=rgba(32,32,()=>[128,128,128,255]);assert(S.derivedPixels(dots,32,32,tone,1,0,0,O,T));let opaque=0;for(let i=3;i<dots.length;i+=4)opaque+=dots[i]===255;assert(opaque>300&&opaque<750,opaque);
+const tile=rgba(16,16,()=>[128,128,128,255]);assert(S.derivedPixels(tile,16,16,tone,1,8,8,O,T));
+for(let y=0;y<16;y++)for(let x=0;x<16;x++)assert.equal(tile[(y*16+x)*4+3],dots[((y+8)*32+x+8)*4+3]);
+const water={...v,watercolorEdge:{enabled:true,size:5,strength:100}};assert(S.spatialActive(water));assert.equal(S.spatialPadding(water,1),6);
+const w=32,h=32,pigment=rgba(w,h,(x,y)=>x>=8&&y>=8&&x<24&&y<24?[200,140,80,180]:[0,0,0,0]);assert(S.derivedPixels(pigment,w,h,water,1,0,0,O,T));
+const pixel=(x,y)=>Array.from(pigment.slice((y*w+x)*4,(y*w+x)*4+4));assert.deepEqual(pixel(16,16),[200,140,80,180]);assert(pixel(8,16)[0]<180&&pixel(8,16)[3]===180);assert.deepEqual(pixel(7,16),[0,0,0,0]);
+const source=rgba(32,32,(x,y)=>x>=10&&x<=20&&y>=10&&y<=20?[0,0,0,255]:[0,0,0,0]);
+assert.equal(O.outline(source,32,32,4,false)[15*32+6],255);assert.equal(O.outline(source,32,32,4,true)[15*32+6],128);
+console.log("SOUL_LAYER_FX_POLICY_PASS exact v4 schema, two-color alpha, logical tone tile identity, inward watercolor pigment, optional crisp outline");

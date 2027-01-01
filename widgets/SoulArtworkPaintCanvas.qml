@@ -341,7 +341,7 @@ Canvas{
             if(right<width)ctx.clearRect(Math.max(0,right),0,width-Math.max(0,right),height);
             if(bottom<height)ctx.clearRect(0,Math.max(0,bottom),width,height-Math.max(0,bottom));ctx.restore();
         }
-        if(!maskMode&&!Style.paint(ctx,layerStyle,width,height,scale,Outline,layerFill)){styleFailure="LAYER STYLE RENDER LIMIT";paintReady=false;return;}
+        if(!maskMode&&!Style.paint(ctx,layerStyle,width,height,scale,Outline,layerFill,Tone,panX,panY)){styleFailure="LAYER STYLE RENDER LIMIT";paintReady=false;return;}
         styleFailure="";
         ctx.globalAlpha=1;renderedRevision=paintRevision;
     }

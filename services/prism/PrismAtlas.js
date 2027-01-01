@@ -21,7 +21,6 @@ var zones = [
     ] },
     { id: "top-right", label: "TOP RIGHT", entries: [
         { name: "NETWORK", mount: "Network" },
-        { name: "BLUETOOTH", mount: "Bluetooth" },
         { name: "CPU++", mount: "CpuPlusW" },
         { name: "WEATHER", mount: "WeatherStationW" },
         { name: "VOLUME", mount: "Volumebar" },
@@ -36,6 +35,9 @@ var zones = [
         { name: "SYSTEM TRAY", mount: "Tray" },
         { name: "TOMOGRAPH", mount: "TomographDock" },
         { name: "PROJECTOR", mount: "ProjectorDock" },
+        { name: "CREATION STATION", mount: "CreationStationDock" },
+        { name: "MUSIC CREATION STATION", mount: "MusicCreationStationDock" },
+        { name: "SOUL", mount: "SoulDock" },
         { name: "SHELF", mount: "ShelfDock" }
     ] },
     { id: "bottom-right", label: "BOTTOM RIGHT", entries: [
@@ -109,14 +111,19 @@ var guides = {
     CompanyNetworkW: { title:"COMPANY NETWORK",path:"COMPANY NETWORK > COVERAGE / NETWORK / WORKFORCE / EXPANSION",purpose:"Organize territory, partner, workforce and expansion planning.",detail:"The current shell includes those navigation sections. Some company data and views are still scaffolding.",related:[] },
     TasksW: { title:"TO-DO",path:"TO-DO > TASKS / TODAY / PROJECTS / PLANNER",purpose:"Organize tasks and plans.",detail:"Use the task, day, project and planner modes to navigate work at different levels.",related:["GitW"] },
     ApolloHubW: { title:"APOLLO HUB",path:"CENTER DOCK > APOLLO HUB",purpose:"A configurable central dashboard for existing Post Apollo modules.",detail:"Hub tiles present information and supported owner-routed actions. They do not create independent copies of the underlying services.",related:["CpuPlusW","TasksW","TimeW"] },
-    Network: { title:"NETWORK",path:"TOP DOCK > NETWORK",purpose:"Inspect network device and connection state.",detail:"The network module owns its existing connection observations. CPU++ can consume a bounded read-only summary.",related:["CpuPlusW"] },
-    Bluetooth: { title:"BLUETOOTH",path:"TOP DOCK > BLUETOOTH",purpose:"Find the Bluetooth module.",detail:"Detailed controls and navigation still need a source-backed guide.",related:[] },
+    Network: { title:"NETWORK",path:"TOP DOCK > NETWORK",purpose:"Inspect network device and connection state.",detail:"Open Network to choose its Bluetooth, Wi-Fi, Hotspot, Ethernet or other available connection views. CPU++ can consume a bounded read-only summary.",related:["CpuPlusW","Bluetooth"] },
+    // The stable Bluetooth help key remains reachable even though its separate
+    // dock button was consolidated into the actual Network owner.
+    Bluetooth: { title:"BLUETOOTH",path:"TOP DOCK > NETWORK > BLUETOOTH",purpose:"Inspect Bluetooth devices in the Network workspace.",detail:"Open the Bluetooth mode in Network. The existing owner can connect already-paired devices when available; viewing the guide cannot connect a device.",related:["Network"] },
     WeatherStationW: { title:"WEATHER",path:"TOP DOCK > WEATHER",purpose:"Find the weather workspace.",detail:"Detailed weather modes and service relationships still need a source-backed guide.",related:[] },
     Volumebar: { title:"VOLUME",path:"TOP DOCK > VOLUME",purpose:"Control the master audio output.",detail:"The shared volume module is the owner of the master-output control. It is distinct from the media player's playback controls.",related:["Mediaplayer","ApolloHubW"] },
     MessagingW: { title:"MESSAGING",path:"TOP DOCK > MESSAGING",purpose:"Find the messaging workspace.",detail:"Detailed provider and conversation navigation still need a source-backed guide.",related:[] },
     TimeW: { title:"CLOCK / TIME",path:"CLOCK > TIME",purpose:"Navigate clocks, time zones and time tools.",detail:"The Clock dock opens TimeW, which owns the time-tool views and timer state. Other widgets may present the same owner-controlled timers.",related:["ApolloHubW"] },
     NotificationsHubW: { title:"NOTIFICATIONS",path:"TOP DOCK > NOTIFICATIONS",purpose:"Find notification history and controls.",detail:"The shell mounts a separate incoming-notification popup and the notification history/control hub. Detailed mode navigation still needs a guide.",related:[] },
     Trash: { title:"TRASH",path:"BOTTOM DOCK > TRASH",purpose:"Review discarded files and records and access cleanup.",detail:"Trash provides file and record views and hosts the Camera cleanup workflow. Reviewing an item is separate from permanently deleting it.",related:["CameraW","ShelfDock"] },
+    CreationStationDock: { title:"CREATION STATION",path:"BOTTOM DOCK > CREATION STATION",purpose:"Author widget appearance and reusable visual assets.",detail:"This is the independent Creation Station workspace. Use its own editing controls and explicit save actions; opening the Atlas guide does not change an active loadout.",related:["ProjectorDock"] },
+    MusicCreationStationDock: { title:"MUSIC CREATION STATION",path:"BOTTOM DOCK > MUSIC CREATION STATION",purpose:"Open the separate music workshop.",detail:"Music Creation Station owns its own workspace and window position, independently of Projector and Creation Station.",related:["Mediaplayer"] },
+    SoulDock: { title:"SOUL",path:"BOTTOM DOCK > SOUL",purpose:"Open the artwork workspace.",detail:"Soul owns its canvas and drawing controls. Opening this guide neither creates a canvas nor changes existing artwork.",related:["CreationStationDock"] },
     TomographDock: { title:"TOMOGRAPH",path:"BOTTOM DOCK > TOMOGRAPH",purpose:"Inspect available resource and activity observations.",detail:"Opens the Tomograph observation workspace. Reported observations are not proof of native placement or service authority.",related:["CpuPlusW","ProjectorDock"] },
     // ShelfW, ShelfExplorerLayout, FileService and shelf_file_mutation.py own browsing/editing.
     // MediaDeckW's setOutShelf* and receiveShelfUsb paths own receiving/admission.

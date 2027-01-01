@@ -233,8 +233,8 @@ test("Atlas maps mounted shell groups in their actual order, not Prism installat
             last=pos;
         }
     }
-    assert.equal(seen.size,25);
-    assert.deepEqual(Array.from(zones[4].entries,e=>e.mount),["Tray","TomographDock","ProjectorDock","ShelfDock"]);
+    assert.equal(seen.size,27);
+    assert.deepEqual(Array.from(zones[4].entries,e=>e.mount),["Tray","TomographDock","ProjectorDock","CreationStationDock","MusicCreationStationDock","SoulDock","ShelfDock"]);
     const copy=atlas.mapZones();
     copy[0].entries[0].name="EDIT";
     assert.equal(atlas.mapZones()[0].entries[0].name,"APP CONTROL");
@@ -252,7 +252,7 @@ test("Atlas is a functional guide with normal navigation buttons, not just a doc
     assert.match(help,/onLeftClicked: help\.openGuide\(modelData\.mount\)/);
     assert.match(help,/model: help\.selectedGuide \? help\.selectedGuide\.related : \[\]/);
     assert.match(help,/onLeftClicked: help\.openGuide\(modelData\)/);
-    assert.match(help,/onLeftClicked: help\.backGuide\(\)/);
+    assert.match(help,/BackDaggerButton\s*\{[\s\S]*?objectName: "prismAtlasBack"[\s\S]*?onBackRequested: help\.backGuide\(\)/);
     assert.match(help,/text: "HOW TO GET THERE"/);
     assert.match(help,/text: "CONNECTED FEATURES"/);
     assert.doesNotMatch(help,/(?:softGlowEnabled|wideGlowEnabled|perimeterGlowEnabled)\s*:/);
@@ -260,7 +260,13 @@ test("Atlas is a functional guide with normal navigation buttons, not just a doc
     const atlas=vm.createContext({});
     vm.runInContext(file("services/prism/PrismAtlas.js").replace(/^\s*\.pragma library\s*/,""),atlas);
     const rows=atlas.guideEntries();
-    assert.equal(rows.length,25);
+    assert.equal(rows.length,27);
+    assert.ok(!atlas.mapZones()[2].entries.some(e=>e.mount==="Bluetooth"),"no phantom standalone Bluetooth launcher");
+    assert.equal(atlas.guideFor("Bluetooth").path,"TOP DOCK > NETWORK > BLUETOOTH");
+    assert.ok(atlas.guideFor("Network").related.includes("Bluetooth"));
+    assert.match(file("widgets/NetworkW.qml"),/\{id:"bluetooth",label:"Bluetooth"\}/);
+    for (const mount of ["CreationStationDock","MusicCreationStationDock","SoulDock"])
+        assert.ok(atlas.guideFor(mount),mount+" real mounted workshop guide");
     assert.ok(atlas.guideFor("TomographDock"));
     assert.ok(atlas.guideFor("ShelfDock"));
     const px7=atlas.guideFor("px7-formats");

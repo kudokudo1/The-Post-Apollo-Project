@@ -64,7 +64,7 @@ Item{
             objectName:"soulPane4TopButton_1"
             width:root.actionCell;height:root.actionCell;visible:width>=6
             label:"";showLabel:false;contentGlowEnabled:false;selected:root.gearOpen;settingsFace:true
-            SettingsArtwork{anchors.centerIn:parent;width:Math.max(1,Math.min(parent.width,parent.height)-4);height:width}
+            SettingsControlArtwork{anchors.centerIn:parent;width:Math.max(1,Math.min(parent.width,parent.height)-4);height:width}
             Accessible.name:"Manage Color Sets"
             Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:500;Controls.ToolTip.text:"Manage Color Sets"
             onLeftClicked:{root.gearOpen=!root.gearOpen;root.closeConfirmation();}

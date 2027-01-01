@@ -168,8 +168,8 @@ Item{
         hoverEnabled:true
         contentItem:Item{
             PrismTextGlow{labelItem:ink;strength:.3;solidColorEnabled:true;solidColor:ink.color}
-            Loader{active:menuAction.settingsArtwork;visible:active;anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter;width:Math.max(1,Math.min(18,parent.height-4));height:width;sourceComponent:SettingsArtwork{}}
-            GohuText{id:ink;anchors.fill:parent;anchors.leftMargin:menuAction.settingsArtwork?22:0;text:menuAction.text;color:menuAction.down?Colors.black:menuAction.highlighted?Colors.yellow:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
+            Loader{active:menuAction.settingsArtwork;visible:active;anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter;width:Math.max(1,Math.min(18,parent.height-4));height:width;sourceComponent:SettingsControlArtwork{}}
+            GohuText{id:ink;anchors.fill:parent;anchors.leftMargin:menuAction.settingsArtwork?22:0;text:menuAction.text;color:menuAction.settingsArtwork?Colors.white:menuAction.down?Colors.black:menuAction.highlighted?Colors.yellow:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
         }
         background:Rectangle{
             color:menuAction.down?Colors.magenta:menuAction.highlighted?Qt.tint(Colors.dark,Qt.rgba(Colors.yellow.r,Colors.yellow.g,Colors.yellow.b,.17)):Colors.dark

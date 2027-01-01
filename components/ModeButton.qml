@@ -47,7 +47,7 @@ Rectangle {
     // An opened/activated mode retains its magenta identity and halo.
     // Hover-only controls use orange; callers may still override specialized
     // perimeter glow identities without changing their selected state.
-    property color perimeterGlowColor: authoredPaint("rim",
+    property color perimeterGlowColor: importantArtwork ? Colors.magenta : authoredPaint("rim",
         selected && !heldHoverPaint ? selectedPrimaryColor : hoverPrimaryColor)
 
     // Menu chooses arrangement, sizing and custom glyph composition.
@@ -75,10 +75,10 @@ Rectangle {
     property Item labelGlowHost: null
     readonly property Item primaryGlowSource:
         customArtwork ? customPrimaryGlowSource
-        : settingsArtwork ? (defaultLabel.visible ? defaultLabel : null) : textOnly ? defaultLabel : defaultIcon
+        : importantArtwork ? (defaultLabel.visible ? defaultLabel : null) : textOnly ? defaultLabel : defaultIcon
     readonly property Item labelGlowSource:
         customArtwork ? customLabelGlowSource
-        : (textOnly || settingsArtwork) ? null : defaultLabel
+        : (textOnly || importantArtwork) ? null : defaultLabel
     readonly property Item contentEffectPlane: contentLayer
 
     function validGlowHost(candidate, sourceItem) {
@@ -113,6 +113,11 @@ Rectangle {
     // Explicit semantic Settings routes may display the shared multi-ink art.
     // No label matching: unrelated controls and gear concepts are unchanged.
     property bool settingsArtwork: false
+    property bool clockArtwork: false
+    property var clockAngles: null
+    readonly property bool importantArtwork: settingsArtwork || clockArtwork
+    readonly property bool liveClockArtwork: clockArtwork && clockAngles!==null
+        && Number.isFinite(clockAngles.hour)&&Number.isFinite(clockAngles.minute)&&Number.isFinite(clockAngles.second)
     property real settingsArtworkSize: Math.max(1, Math.min(width-4,
         labelText.length ? height-labelFontSize-6 : height-4, 30))
     property string iconText: "✦"
@@ -176,8 +181,8 @@ Rectangle {
         : primaryHovered ? hoveredFillColor
         : idleFillColor)
 
-    border.width: bordered || authoredBorder || settingsArtwork ? borderThickness : 0
-    border.color: settingsArtwork ? Colors.magenta : authoredPaint("border",
+    border.width: bordered || authoredBorder || importantArtwork ? borderThickness : 0
+    border.color: importantArtwork ? Colors.magenta : authoredPaint("border",
         pressed ? pressedBorderColor
         : heldHoverPaint ? hoverPrimaryColor
         : selected ? selectedPrimaryColor
@@ -225,13 +230,13 @@ Rectangle {
                 id: defaultArtworkGrid
                 anchors.centerIn: parent
                 columns: modeButton.horizontalContent ? 2 : 1
-                rows: modeButton.horizontalContent || (modeButton.settingsArtwork && !modeButton.labelText.length) ? 1 : 2
-                spacing: modeButton.settingsArtwork && !modeButton.labelText.length ? 0 : modeButton.contentSpacing
-                horizontalItemAlignment: modeButton.settingsArtwork ? Grid.AlignHCenter : Grid.AlignLeft
+                rows: modeButton.horizontalContent || (modeButton.importantArtwork && !modeButton.labelText.length) ? 1 : 2
+                spacing: modeButton.importantArtwork && !modeButton.labelText.length ? 0 : modeButton.contentSpacing
+                horizontalItemAlignment: modeButton.importantArtwork ? Grid.AlignHCenter : Grid.AlignLeft
     
                 GohuText {
                     id: defaultIcon
-                    visible: !modeButton.textOnly && !modeButton.settingsArtwork
+                    visible: !modeButton.textOnly && !modeButton.importantArtwork
                     text: modeButton.iconText
                     font.pixelSize: modeButton.iconFontSize
                     color: modeButton.primaryColor
@@ -241,10 +246,18 @@ Rectangle {
                     visible: active
                     width: modeButton.settingsArtworkSize
                     height: width
-                    sourceComponent: SettingsArtwork {}
+                    sourceComponent: SettingsControlArtwork {}
+                }
+                Loader {
+                    active: modeButton.liveClockArtwork && !modeButton.customArtwork
+                    visible: active
+                    width: modeButton.settingsArtworkSize
+                    height: width
+                    sourceComponent: ImportantClockArtwork { angles: modeButton.clockAngles }
                 }
                 QuietText {
                     id: defaultLabel
+                    objectName: "modeButtonRenderedLabel"
                     documentSelectionRole:modeButton.doubleClickEnabled?"exclude":"action"
                     documentSelectionValue:modeButton.labelText
                     visible: modeButton.labelText.length > 0
@@ -254,7 +267,7 @@ Rectangle {
                     font.pixelSize: modeButton.labelFontSize
                     width: modeButton.labelMaximumWidth > 0 ? Math.min(implicitWidth, modeButton.labelMaximumWidth) : implicitWidth
                     elide: modeButton.labelMaximumWidth > 0 ? Text.ElideRight : Text.ElideNone
-                    color: modeButton.textOnly
+                    color: modeButton.importantArtwork ? Colors.white : modeButton.textOnly
                            ? modeButton.primaryColor : modeButton.labelColor
                     quietOpacity: modeButton.textOnly
                                   ? 1.0 : modeButton.labelOpacity
@@ -278,19 +291,19 @@ Rectangle {
                && !modeButton.customArtwork && sourceAttached
                && modeButton.effectivePrimaryGlowHost === contentLayer
                ? defaultContentHost.x + defaultArtworkGrid.x
-                 + ((modeButton.textOnly || modeButton.settingsArtwork) ? defaultLabel.x : defaultIcon.x)
+                 + ((modeButton.textOnly || modeButton.importantArtwork) ? defaultLabel.x : defaultIcon.x)
                : sourceOrigin.x
             y: modeButton.trackDefaultGlowsLocally
                && !modeButton.customArtwork && sourceAttached
                && modeButton.effectivePrimaryGlowHost === contentLayer
                ? defaultContentHost.y + defaultArtworkGrid.y
-                 + ((modeButton.textOnly || modeButton.settingsArtwork) ? defaultLabel.y : defaultIcon.y)
+                 + ((modeButton.textOnly || modeButton.importantArtwork) ? defaultLabel.y : defaultIcon.y)
                : sourceOrigin.y
             requestedVisible: modeButton.primaryGlowEnabled
                               && modeButton.primaryGlowSource !== null
                               && modeButton.primaryGlowSource.visible
-            foregroundColor: modeButton.primaryColor
-            preferredGlowColor: modeButton.primaryGlowColor
+            foregroundColor: modeButton.importantArtwork && !modeButton.customArtwork ? Colors.white : modeButton.primaryColor
+            preferredGlowColor: modeButton.importantArtwork && !modeButton.customArtwork ? Colors.cyan : modeButton.primaryGlowColor
             modeButtonRecipe: true
             modeSelected: modeButton.selected
             modeHovered: modeButton.hovered

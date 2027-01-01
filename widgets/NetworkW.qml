@@ -733,7 +733,7 @@ PanelWindow {
                                     GohuText{
                                         id:typeLabel;objectName:"networkTypeLabel_"+typeMode.modelData.id
                                         anchors.fill:parent;wrapMode:typeMode.longVpn?Text.Wrap:Text.NoWrap;horizontalAlignment:Text.AlignHCenter
-                                        text:typeMode.labelText;font.pixelSize:10;color:typeMode.modelData.id==="settings"?typeMode.primaryColor:typeMode.labelColor
+                                        text:typeMode.labelText;font.pixelSize:10;color:typeMode.modelData.id==="settings"?Colors.white:typeMode.labelColor
                                     }
                                     // Same single-source rule as the glyph. The live text
                                     // owns the crisp face; this sibling contributes blur only.
@@ -745,7 +745,7 @@ PanelWindow {
                                     }
                                 }
                             }
-                            Component{id:settingsGlyph;SettingsArtwork{anchors.fill:parent}}
+                            Component{id:settingsGlyph;SettingsControlArtwork{anchors.fill:parent}}
                             Component{id:btGlyph;NetworkBluetoothGlyph{hotspot:typeMode.modelData.id==="hotspot";font.pixelSize:15;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;coreInk:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.blue;color:typeMode.pressed||typeMode.selected||typeMode.hovered?typeMode.primaryColor:Colors.white}}
                             Component{id:btMask;NetworkBluetoothGlyph{hotspot:typeMode.modelData.id==="hotspot";font.pixelSize:15;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;coreInk:typeMode.primaryGlowColor;innerWaveInk:typeMode.primaryGlowColor;color:typeMode.primaryGlowColor}}
                             Component{id:wifiMask;NetworkSatelliteIcon{stateName:"medium";slotSize:19;glyphSize:13;coreGlyphSize:15;overrideInk:true;foregroundOverride:typeMode.primaryGlowColor}}

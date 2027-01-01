@@ -205,7 +205,7 @@ Item {
             x: 3
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(18,button.height-4);height:width
-            sourceComponent: SettingsArtwork {}
+            sourceComponent: SettingsControlArtwork {}
         }
         GohuText {
             anchors.centerIn: parent
@@ -213,7 +213,8 @@ Item {
             text: button.label
             font.pixelSize: 8
             color:
-                !button.enabledAction
+                button.settingsArtwork ? Colors.white
+                : !button.enabledAction
                 ? Colors.cyan
                 : button.keyboardSelector || button.selectedAction
                 ? Colors.magenta

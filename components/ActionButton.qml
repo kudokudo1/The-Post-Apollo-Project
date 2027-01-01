@@ -330,7 +330,7 @@ Rectangle {
         ? (pointerSecondaryHovered && !heldHoverPaint ? secondaryHoverFillColor : hoverFillColor)
         : idleFillColor)
 
-    readonly property color foregroundColor: authoredPaint("icon",
+    readonly property color foregroundColor: settingsFace && showLabel ? Colors.white : authoredPaint("icon",
         moldedKeyUnpowered || redDismissHeld || (moldedInksActive && moldedSemanticPress && pressed) ? Colors.black
         : keepAvailableLabelInks && available ? idleForegroundColor
         : pressed

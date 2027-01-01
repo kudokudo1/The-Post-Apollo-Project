@@ -6,6 +6,9 @@ Window {
     id: root
     width: 520; height: 250; visible: true; color: "#181020"
     property int actions: 0
+    property int clockActions: 0
+    property int sampleSeconds: 0
+    readonly property var sharedAngles: ({hour:61.5+sampleSeconds/120,minute:18+sampleSeconds/10,second:sampleSeconds*6})
     property int modes: 0
     property string railAction: ""
     property int cherrySettingsSelection: -1
@@ -28,6 +31,8 @@ Window {
         C.ModeButton { objectName:"settingsCompact"; width:28; height:28; settingsArtwork:true; textOnly:true; labelText:""; onTriggered:root.modes++ }
         C.ModeButton { objectName:"ordinaryMode"; width:60; height:40; textOnly:true; labelText:"TOOLS"; onTriggered:root.modes++ }
     }
+    C.ModeButton { objectName:"clockMode";x:380;y:177;width:70;height:55;textOnly:true;clockArtwork:true;clockAngles:root.sharedAngles;labelText:"CLOCK";onTriggered:root.clockActions++ }
+    C.DockAnalogClockFace { objectName:"clockPeer";x:465;y:177;width:48;height:48;angles:root.sharedAngles;open:false }
     W.ForestNavigationRail {
         objectName:"actualCherrySettingsRail";x:4;y:177;width:96
         compact:true;compactModeHeight:34;menuOpen:true

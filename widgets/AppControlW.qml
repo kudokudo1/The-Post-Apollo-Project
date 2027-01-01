@@ -21751,7 +21751,7 @@ AppControlPanel {
                                 visible: active
                                 width: 18; height: 18
                                 anchors.verticalCenter: parent.verticalCenter
-                                sourceComponent: SettingsArtwork {}
+                                sourceComponent: SettingsControlArtwork {}
                             }
                             Image {
                                 width: 18
@@ -21785,7 +21785,7 @@ AppControlPanel {
 
                                     font.pixelSize: 14
 
-                                    color: desktopActionButton.pressed
+                                    color: desktopActionButton.settingsFace ? Colors.white : desktopActionButton.pressed
                                            ? Colors.black
                                            : desktopActionButton.hovered
                                              || desktopActionButton.selected

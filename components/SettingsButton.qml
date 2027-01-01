@@ -17,7 +17,7 @@ ActionButton {
     contentPadding: showLabel && label.length ? boardSize + 8 : 8
     labelCenterOffsetX: captioned ? (boardSize+boardGap)/2 : 0
     contentGlowEnabled: showLabel && label.length
-    SettingsArtwork {
+    SettingsControlArtwork {
         width: button.boardSize; height: width
         anchors.verticalCenter: parent.verticalCenter
         x: (parent.width-button.combinedExtent)/2

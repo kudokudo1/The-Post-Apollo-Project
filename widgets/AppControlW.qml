@@ -8,7 +8,6 @@ import Quickshell.I3
 import Quickshell.Io
 import "../components"
 import "MediaDeckJackDimensions.js" as JackDimensions
-import "CreationStationPickerIcons.js" as ApolloStar
 import "AppControlNativeArtwork.js" as NativeArtwork
 import "../services/system"
 import "../services/kill" as KillBackend
@@ -6175,12 +6174,6 @@ AppControlPanel {
         return apolloLaunchRoute(entry) ? "APOLLO" : appPackagingSourceLabel(entry);
     }
 
-    function apolloStarSource(ink) {
-        // Use the canonical existing four-point solar core SVG, not a
-        // platform icon-theme lookup or an invented substitute glyph.
-        return "data:image/svg+xml;base64," + Qt.btoa(ApolloStar.svg("star", String(ink)));
-    }
-
     function appRouteDisplayName(entry, fallback) {
         const source = favoriteSourceItem(entry) || entry;
         return NativeArtwork.launchDisplayName(source, apolloLaunchRoute(entry),
@@ -6189,7 +6182,7 @@ AppControlPanel {
 
     function appRouteIconSource(entry, size) {
         // Artwork follows the same exact route as activation and ownership.
-        // The launch button retains its Apollo star; real applications use
+        // The launch action uses the shared key; real applications use
         // their destination instrument's own canonical artwork.
         const source = favoriteSourceItem(entry) || entry;
         const alternate = selectedModeIndex === appsModeIndex
@@ -6235,6 +6228,10 @@ AppControlPanel {
         if (!entry || !appEntryHasLaunchCommand(entry))
             return false;
 
+        const alternate = selectedModeIndex === appsModeIndex
+            && (appLaunchMode === appLaunchToolbox || appLaunchMode === appLaunchBottle);
+        if (!alternate && NativeArtwork.isClockDesktop(entry) && !NativeArtwork.isClockFlatpak(entry))
+            return false;
         if (selectedModeIndex === favoritesModeIndex)
             return true;
 
@@ -7019,6 +7016,17 @@ AppControlPanel {
         if (route === "credenza") {
             if (openCredenza() === true)
                 menuOpen = false;
+            return;
+        }
+
+        // The exact installed GNOME Clocks Flatpak stays external. The
+        // DesktopEntry owns its real argv and launch context; never invoke
+        // TimeW/dock Clock or add browser/terminal provider flags.
+        if (NativeArtwork.isClockDesktop(appEntry)) {
+            if (NativeArtwork.isClockFlatpak(appEntry)) {
+                appEntry.execute();
+                menuOpen = false;
+            }
             return;
         }
 
@@ -20305,6 +20313,9 @@ AppControlPanel {
                                 Accessible.name: String(modelData.label || "")
                                 required property int index
                                 required property var modelData
+                                readonly property bool keyAction: index === 0 || index === 3
+                                objectName: "appControlFileAction_" + index
+                                accentColor: modelData.accent
                                 width: fileControlBody.width
                                 height: 36
                                 selected: appControlWindow.detailFocused
@@ -20313,7 +20324,7 @@ AppControlPanel {
                                 pointerCursorShape: Qt.ArrowCursor
                                 acceptedButtons: Qt.LeftButton
 
-                                idleFillColor: Colors.dark
+                                idleFillColor: keyAction ? Colors.black : Colors.dark
                                 hoverFillColor: Colors.yellow
                                 selectedFillColor: Colors.yellow
                                 pressedFillColor: Colors.magenta
@@ -20322,7 +20333,7 @@ AppControlPanel {
                                 hoverBorderColor: Colors.orange
                                 selectedBorderColor: Colors.magenta
                                 pressedBorderColor:
-                                    selected ? Colors.magenta
+                                    keyAction ? Colors.magenta : selected ? Colors.magenta
                                     : hovered ? Colors.orange
                                     : modelData.accent
                                 keyboardSelectedBorderColor: Colors.magenta
@@ -20334,7 +20345,7 @@ AppControlPanel {
                                 hoverSoftGlowColor: modelData.accent
                                 selectedSoftGlowColor: Colors.magenta
                                 pressedSoftGlowColor:
-                                    selected ? Colors.magenta : modelData.accent
+                                    keyAction ? Colors.magenta : selected ? Colors.magenta : modelData.accent
                                 keyboardSelectedSoftGlowColor: Colors.magenta
                                 softGlowIdleOpacity: 0.22
                                 softGlowHoverOpacity: 0.48
@@ -20354,18 +20365,18 @@ AppControlPanel {
                                     appControlWindow.activateSelectedDetailAction();
                                 }
                                 Loader {
-                                    active:index===0&&!fileControlBody.safeEntry.isDir
+                                    active:fileActionButton.keyAction
                                     anchors.fill:parent
                                     sourceComponent:OpenActionContent {
                                         caption:modelData.label;captionPixelSize:11
-                                        compactIconOnly:true
-                                        captionColor:fileActionButton.pressed?Colors.black:fileActionButton.selected?Colors.magenta:Colors.orange
-                                        illuminate:!fileActionButton.hovered&&!fileActionButton.pressed&&!fileActionButton.selected
+                                        compactIconOnly:false
+                                        captionColor:fileActionButton.foregroundColor
+                                        illuminate:fileActionButton.available&&!fileActionButton.hovered&&!fileActionButton.pressed&&!fileActionButton.selected
                                     }
                                 }
                                 Row {
                                     id: fileActionRow
-                                    visible: !(index===0&&!fileControlBody.safeEntry.isDir)
+                                    visible: !fileActionButton.keyAction
                                     anchors.centerIn: parent
                                     height: parent.height
                                     spacing: 8
@@ -20884,7 +20895,10 @@ AppControlPanel {
                         !!appControlWindow.apolloLaunchRoute(sourceResult)
                     readonly property color idleSourceColor: targetIsApollo ? Colors.orange
                         : targetIsFlatpak ? Colors.magenta : Colors.cyan
-                    Accessible.name: targetIsApollo ? "Apollo" : targetIsFlatpak ? "Flatpak" : "Launch"
+                    readonly property string routeCaption: targetIsApollo ? "APOLLO"
+                        : targetIsFlatpak ? "FLATPAK" : "LAUNCH"
+                    Accessible.name: "Open " + routeCaption
+                    accentColor: idleSourceColor
                     available: canLaunch
                     suppressHover: appControlWindow.keyboardActive
                     selected: appControlWindow.detailFocused
@@ -20893,31 +20907,9 @@ AppControlPanel {
                     pointerCursorShape: Qt.ArrowCursor
                     acceptedButtons: Qt.LeftButton
 
-                    idleFillColor: Colors.dark
-                    hoverFillColor: Colors.yellow
-                    selectedFillColor: Colors.yellow
-                    pressedFillColor: Colors.magenta
-
-                    idleBorderColor: idleSourceColor
-                    hoverBorderColor: Colors.orange
-                    selectedBorderColor: Colors.orange
-                    pressedBorderColor: Colors.orange
-                    keyboardSelectedBorderColor: Colors.orange
+                    // Standard selected/hover/press and perimeter rules.
                     unavailableOpacity: 0.48
-
                     contentGlowEnabled: false
-                    softGlowEnabled: true
-                    softGlowSpread: 5
-                    idleSoftGlowColor: idleSourceColor
-                    hoverSoftGlowColor: Colors.orange
-                    selectedSoftGlowColor: Colors.orange
-                    pressedSoftGlowColor: Colors.orange
-                    keyboardSelectedSoftGlowColor: Colors.orange
-                    softGlowIdleOpacity: 0.26
-                    softGlowHoverOpacity: 0.62
-                    softGlowPressedOpacity: 0.62
-                    softGlowSelectedOpacity: 0.62
-                    softGlowKeyboardSelectedOpacity: 0.62
                     wideGlowEnabled: false
 
                     onHoverEntered: {
@@ -20932,102 +20924,20 @@ AppControlPanel {
                         appControlWindow.activateSelectedDetailAction();
                     }
 
-                    GohuText {
-                        id: launchActionText
-                        objectName: "appControlLaunchPlainCaption"
-                        visible: !launchAction.targetIsApollo
-
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: 12
-
-                        text:
-                            launchAction.targetIsFlatpak
-                            ? launchAction.canLaunch
-                              ? "⌯✉︎ ๋࣭⭑ FLATPAK"
-                              : "⌯✉︎ ๋࣭⭑ FLATPAK  [UNAVAILABLE]"
-                            : launchAction.canLaunch
-                              ? "⌯♱ ๋࣭⭑ LAUNCH"
-                              : "⌯♱ ๋࣭⭑ LAUNCH  [UNAVAILABLE]"
-
-                        font.pixelSize: 13
-
-                        color: launchAction.pressed
-                               ? Colors.black
-                               : launchAction.hovered || launchAction.selected
-                               ? Colors.orange
-                               : launchAction.idleSourceColor
+                    OpenActionContent {
+                        objectName: "appControlLaunchKey"
+                        anchors.fill: parent
+                        anchors.leftMargin: 4
+                        // The independent action-favorite star retains its
+                        // original 28px target and cannot overlap the key.
+                        anchors.rightMargin: 38
+                        caption: launchAction.routeCaption
+                                 + (launchAction.canLaunch ? "" : " [UNAVAILABLE]")
+                        captionPixelSize: 13
+                        captionColor: launchAction.foregroundColor
+                        illuminate: launchAction.canLaunch && !launchAction.hovered
+                                    && !launchAction.pressed && !launchAction.selected
                     }
-
-                    // Keep the exact ornamental prefix/suffix and the
-                    // existing ordinary state/halo behavior. The idle
-                    // source accent and canonical Apollo artwork are independent.
-                    Row {
-                        id: apolloLaunchCaption
-                        objectName: "appControlApolloCaption"
-                        visible: launchAction.targetIsApollo
-                        anchors.left: parent.left
-                        anchors.leftMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 0
-                        GohuText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "⌯"
-                            font.pixelSize: 13
-                            color: launchActionText.color
-                        }
-                        Image {
-                            objectName: "appControlApolloLaunchStar"
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 13
-                            height: 13
-                            source: apolloLaunchCaption.visible
-                                    ? appControlWindow.apolloStarSource(launchActionText.color) : ""
-                            sourceSize.width: 52
-                            sourceSize.height: 52
-                            fillMode: Image.PreserveAspectFit
-                            smooth: true
-                        }
-                        GohuText {
-                            objectName: "appControlApolloLaunchText"
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: launchAction.canLaunch ? " ๋࣭⭑ APOLLO" : " ๋࣭⭑ APOLLO  [UNAVAILABLE]"
-                            font.pixelSize: 13
-                            color: launchActionText.color
-                        }
-                    }
-
-                    SafeDropShadow {
-                        objectName: "appControlLaunchCaptionHash"
-                        anchors.fill: launchAction.targetIsApollo ? apolloLaunchCaption : launchActionText
-                        safeSource: launchAction.targetIsApollo ? apolloLaunchCaption : launchActionText
-
-                        horizontalOffset: 0
-                        verticalOffset: 0
-
-                        radius: 7
-                        samples: 5
-
-                        z: 2
-
-                        opacity: launchAction.pressed
-                                 ? 0.0
-                                 : launchAction.hovered || launchAction.selected
-                                 ? 0.48
-                                 : 0.38
-
-                        color: launchAction.hovered || launchAction.selected
-                               ? Colors.orange
-                               : launchAction.idleSourceColor
-
-                        transparentBorder: true
-                    }
-
-
-
-
-                
-
 
                     Item {
                         id: launchActionFavoriteStar

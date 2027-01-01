@@ -2,11 +2,11 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync('widgets/AppControlW.qml','utf8');
-const get=source.slice(source.indexOf('    function apolloLaunchRoute('),source.indexOf('    function apolloStarSource('));
+const get=source.slice(source.indexOf('    function apolloLaunchRoute('),source.indexOf('    function appRouteDisplayName('));
 const bridge=fs.readFileSync('services/camera/ZoomIdentityPolicy.js','utf8').replace(/^\.pragma library\s*$/m,'');
 const ZoomNavigationBridge={matchesDesktop:new Function(bridge+'\nreturn desktopId;')()};
 const js=fs.readFileSync('widgets/AppControlNativeArtwork.js','utf8').replace(/^\.pragma library\s*$/m,'');
-const artwork=new Function(js+'\nreturn {primaryRoute,artwork,displayName,installedArtwork,installedDisplayName,installedSearchAlias,launchDisplayName};')();
+const artwork=new Function(js+'\nreturn {primaryRoute,artwork,displayName,installedArtwork,installedDisplayName,installedSearchAlias,launchDisplayName,isClockDesktop,isClockFlatpak};')();
 function make(selectedModeIndex,appLaunchMode,settings=true,camera=true,credenza=true,discord=true){
     return new Function('NativeArtwork','ZoomNavigationBridge','selectedModeIndex','appLaunchMode','openSystemSettings','openCamera','openCredenza','openDiscord',`
         const appsModeIndex=0,appLaunchToolbox=1,appLaunchBottle=2;
@@ -49,10 +49,10 @@ test('presentation and dispatch share route and canonical art, external retained
     assert.match(source,/function appRouteIconSource\(entry, size\)[\s\S]*?apolloLaunchRoute\(entry\)/);
     assert.match(source,/const route = apolloLaunchRoute\(appEntry\)/);
     assert.match(source,/targetIsApollo:[\s\S]*?apolloLaunchRoute\(sourceResult\)/);
-    assert.match(source,/ApolloStar\.svg\("star", String\(ink\)\)/);
+    assert.match(source,/OpenActionContent\s*\{[\s\S]*?objectName: "appControlLaunchKey"/);
     assert.match(source,/if \(route === "settings"\)[\s\S]*?return;/);
     assert.match(source,/if \(route === "credenza"\) \{\s*if \(openCredenza\(\) === true\)\s*menuOpen = false;\s*return;/);
-    assert.match(source,/safeSource: launchAction.targetIsApollo \? apolloLaunchCaption : launchActionText/);
+    assert.match(source,/caption: launchAction.routeCaption/);
     assert.match(source,/sourceLabel: appControlWindow.appSourceLabel\(modelData\)/);
     assert.match(source,/idleSourceColor: targetIsApollo \? Colors.orange\s*: targetIsFlatpak \? Colors.magenta : Colors.cyan/);
     const shell=fs.readFileSync('shell.qml','utf8');
@@ -104,4 +104,12 @@ test('native artwork and human names derive from exact owner, not input names',(
     assert.equal(c.filter(rows,'APPS','apollo console // settings')[0].id,'org.gnome.settings');
     assert.equal(c.filter(rows,'APPS','gnome settings')[0].name,'Apollo Console // Settings');
     assert.equal(rows.find(r=>r.id==='org.example.external').name,'Post Apollo CRT Terminal');
+});
+
+test('Clocks exact external Flatpak identity, no TimeW routing',()=>{
+ const entry={id:'org.gnome.clocks.desktop',command:['/usr/bin/flatpak','run','--branch=stable','--arch=x86_64','--command=gnome-clocks','org.gnome.clocks']};
+ assert.equal(make(0,0).apolloLaunchRoute(entry),'');
+ assert.equal(artwork.isClockFlatpak(entry),true);
+ for(const bad of [{...entry,id:'org.example.clocks'},{...entry,command:['/usr/bin/gnome-clocks']},{...entry,_hiddenCommand:true},{...entry,command:['flatpak','run','org.example.clocks']}]) assert.equal(artwork.isClockFlatpak(bad),false);
+ assert.match(source,/if \(NativeArtwork.isClockDesktop\(appEntry\)\) \{[\s\S]*?if \(NativeArtwork.isClockFlatpak\(appEntry\)\) \{\s*appEntry.execute\(\)/);
 });

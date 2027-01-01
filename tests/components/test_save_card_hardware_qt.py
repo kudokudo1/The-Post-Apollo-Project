@@ -78,10 +78,10 @@ Rectangle {
     # metal cannot touch or protrude through the channel edge.
     pockets=[
         (9.55,12.2,5.20,21.55),(14.72,7.00,5.28,17.16),
-        (20.18,6.96,5.28,17.16),(25.64,6.35,5.28,17.16),
-        (31.10,6.66,5.28,17.16),(36.56,6.56,5.28,17.16),
-        (42.02,7.11,5.28,17.16),(47.48,6.70,4.90,17.16),
-        (52.46,7.16,3.39,17.16)]
+        (20.18,6.55,5.28,17.16),(25.64,5.85,5.28,17.16),
+        (31.10,6.15,5.28,17.16),(36.56,6.08,5.28,17.16),
+        (42.02,6.65,5.28,17.16),(47.48,6.20,4.90,17.16),
+        (52.46,6.70,3.39,17.16)]
     for l,t,w,b in pockets:
         assert isGold(rearPixel(l+w/2,(t+b)/2))
         # Check entire perimeter samples at 1/3 design-pixel pitch,
@@ -108,6 +108,14 @@ Rectangle {
     # Drop-down contact is intentionally excluded from shared baseline.
     assert len(set(ends[1:]))==1 and ends[0]>ends[1]+10,ends
     assert len(set(starts[1:]))>=3 and starts[0]>max(starts[1:]),starts
+    assert starts[3]<min(starts[1:3]+starts[4:]),starts
+    # Measured previous #6400 gold starts at this exact 3x native scale.
+    # The special is excluded; every regular contact gains 1–3 pixels,
+    # third regular (fourth physical) is two pixels higher than before.
+    previous=[33,17,17,15,16,16,17,16,18]
+    relative=[start-10 for start in starts]
+    assert relative[0]==previous[0] and all(1<=old-new<=3 for old,new in zip(previous[1:],relative[1:])),(previous,relative)
+    assert previous[3]-relative[3]==2,(previous,relative)
     for l,t,w,b in pockets[1:]:
         assert isGold(rearPixel(l+w/2,15.9))
         assert not isGold(rearPixel(l+w/2,17.1))

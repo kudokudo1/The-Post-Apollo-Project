@@ -167,9 +167,9 @@ Item {
                 c.strokeStyle="#55435f";c.lineWidth=.55;c.stroke();
                 // The special first chamfer-side contact has its own
                 // dropped trailing datum. Only the remaining eight share
-                // y=16.44; their varied top edges sit one design pixel
-                // below the previous version. The second is slightly
-                // lower still to clear the actual chamfer diagonal.
+                // y=16.44. Their top edges rise within the existing
+                // safe field: the third regular contact is the tallest.
+                // The leftmost regular retains its full chamfer clearance.
                 // Keep the full contact stack away from the molded bevel:
                 // the safe field is inset from the actual chamber stroke.
                 function contactSafeInset() {
@@ -181,13 +181,13 @@ Item {
                 const pockets=[
                     [9.55,12.2,5.20,21.55],
                     [14.72,7.00,5.28,17.16],
-                    [20.18,6.96,5.28,17.16],
-                    [25.64,6.35,5.28,17.16],
-                    [31.10,6.66,5.28,17.16],
-                    [36.56,6.56,5.28,17.16],
-                    [42.02,7.11,5.28,17.16],
-                    [47.48,6.70,4.90,17.16],
-                    [52.46,7.16,3.39,17.16]];
+                    [20.18,6.55,5.28,17.16],
+                    [25.64,5.85,5.28,17.16],
+                    [31.10,6.15,5.28,17.16],
+                    [36.56,6.08,5.28,17.16],
+                    [42.02,6.65,5.28,17.16],
+                    [47.48,6.20,4.90,17.16],
+                    [52.46,6.70,3.39,17.16]];
                 // BEGIN CONTACT POCKET STACK
                 c.save();contactSafeInset();c.clip();
                 for(const pocket of pockets) {
@@ -204,10 +204,14 @@ Item {
                     // shortened starts preserve the common trailing datum.
                     c.strokeStyle="#050309";c.lineWidth=.42;
                     c.strokeRect(left+.22,top+.22,pocketWidth-.44,bottom-top-.44);
-                    const x=left+.64,y=top+.72,padWidth=pocketWidth-1.28;
+                    // The special diagonal/drop contact is unchanged. Relax
+                    // only the upper internal margin of regular pockets;
+                    // keep the exact trailing margin/baseline.
+                    const topMargin=bottom>17.16?.72:(left===14.72?.43:.48);
+                    const x=left+.64,y=top+topMargin,padWidth=pocketWidth-1.28;
                     const height=bottom-y-.72;
                     c.save();c.beginPath();
-                    c.rect(left+.48,top+.54,pocketWidth-.96,bottom-top-1.08);c.clip();
+                    c.rect(left+.48,top+topMargin-.18,pocketWidth-.96,bottom-top-topMargin+.18-.54);c.clip();
                     const metal=c.createLinearGradient(x+padWidth,y,x,y+height);
                     metal.addColorStop(0,"#d5bd82");metal.addColorStop(.28,"#a38450");
                     metal.addColorStop(.7,"#79603a");metal.addColorStop(1,"#51402a");

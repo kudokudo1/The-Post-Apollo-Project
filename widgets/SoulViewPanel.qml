@@ -108,6 +108,7 @@ Item{
                             onTriggered:panel.viewport.colorProof.changeIntent(modelData.id)
                         }
                     }
+                    SoulProofToneFields{width:parent.width;session:panel.viewport.colorProof}
                     SoulMenuHashText{width:parent.width;text:"PREVIEW SCOPE";color:Colors.cyan;font.pixelSize:10}
                     SoulSettingsModeButton{
                         objectName:"soulView_proofWindowOnly";width:parent.width;height:26;textOnly:true;labelText:"WINDOW ONLY"

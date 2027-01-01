@@ -74,7 +74,7 @@ def working_profile(raw):
     name="".join(c for c in ImageCms.getProfileDescription(p).strip() if c.isprintable())[:96] or "RGB ICC"
     return p,t,name
 
-def atlas(raw, intent, source_raw=None, source_only=False):
+def atlas(raw, intent, source_raw=None, source_only=False, tone=None):
     from PIL import Image, ImageCms
     if source_only:
         _,t,name=working_profile(raw);space="RGB"
@@ -88,12 +88,21 @@ def atlas(raw, intent, source_raw=None, source_only=False):
             row = ((b//COLUMNS*SIZE+g)*width+b%COLUMNS*SIZE)*3
             samples[row:row+SIZE*3] = bytes(v for r in levels for v in (r,levels[g],levels[b]))
     rgb = Image.frombytes("RGB", (width,height), bytes(samples))
-    proof = ImageCms.applyTransform(rgb,t)
+    if tone is not None:
+        from color_profile_tone import valid,apply
+        require(not source_only and space=="CMYK" and valid(tone),"INVALID CMYK TONAL CORRECTION")
+        source=working_profile(source_raw)[0] if source_raw is not None else ImageCms.createProfile("sRGB")
+        target=checked_profile(raw)
+        enter=ImageCms.buildTransform(source,target,"RGB","CMYK",renderingIntent=INTENTS[intent])
+        leave=ImageCms.buildTransform(target,ImageCms.createProfile("sRGB"),"CMYK","RGB",renderingIntent=INTENTS["absolute" if intent=="absolute" else "relative"])
+        proof=ImageCms.applyTransform(apply(ImageCms.applyTransform(rgb,enter),tone),leave)
+    else:
+        proof = ImageCms.applyTransform(rgb,t)
     out = io.BytesIO()
     proof.save(out,format="PNG")
     return {"ok":True,"digest":hashlib.sha256(raw).hexdigest(),
             "name":name,"space":space,"intent":intent,
-            "lut":"data:image/png;base64,"+base64.b64encode(out.getvalue()).decode("ascii")}
+            "lut":"data:image/png;base64,"+base64.b64encode(out.getvalue()).decode("ascii"),**({"tone":tone} if tone is not None else {})}
 
 def main():
     try:
@@ -104,7 +113,7 @@ def main():
         if source_only:
             require(set(request)=={"mode","uri","expectedDigest"},"INVALID WORKING PROFILE REQUEST")
         else:
-            require(set(request) in ({"uri","intent"},{"uri","intent","expectedDigest"},
+            require(set(request)-{"tone"} in ({"uri","intent"},{"uri","intent","expectedDigest"},
                 {"uri","intent","sourceUri","sourceDigest"},{"uri","intent","expectedDigest","sourceUri","sourceDigest"}),"INVALID PROOF REQUEST")
         raw = load_icc(request["uri"])
         if "expectedDigest" in request:
@@ -113,7 +122,7 @@ def main():
         if "sourceUri" in request:
             source_raw=load_icc(request["sourceUri"])
             require(request["sourceDigest"]==hashlib.sha256(source_raw).hexdigest(),"ICC CHANGED // RESELECT PROFILE")
-        result=atlas(raw,"relative" if source_only else request["intent"],source_raw,source_only)
+        result=atlas(raw,"relative" if source_only else request["intent"],source_raw,source_only,request.get("tone"))
     except ImportError:
         result = {"ok":False,"reason":"LITTLECMS PROOF ENGINE UNAVAILABLE"}
     except (ValueError, OSError, ImageCms.PyCMSError, AttributeError, TypeError) as error:

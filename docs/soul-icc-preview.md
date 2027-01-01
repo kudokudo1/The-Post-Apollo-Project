@@ -49,8 +49,7 @@ proof profile remains distinct from source tagging. In Save As, explicitly selec
 ink swatches, P4 color-set/history and P8 brush pigment display that same ICC
 lookup. Numeric values, pointer gestures, saved palettes, checker and UI
 chrome are untouched. One offscreen CPU read of the same LUT supplies every
-swatch without per-swatch textures or worker calls. CMYK-specific proof
-Curves/Levels remain separate scope. Current authoritative
+swatch without per-swatch textures or worker calls. For CMYK output profiles only, **Tonal Correction** offers independent C/M/Y/K Levels or Curves using the established adjustment editor. Levels and five-point linear curves map actual output-device ink values (0 no ink, 255 full ink), after the selected source→CMYK ICC conversion and before the CMYK→display transform, without rewriting RGB source art. Apply per channel, reset individual channels, or turn correction off. Window Only never affects output; Save on Canvas retains the exact profile-specific correction and actual explicit CMYK conversion applies it to the output ink samples. This is 8-bit device-ink tone mapping; it does not claim arbitrary press-specific ink-limit recalculation or PSD/PSB export support. Current authoritative
 CMYK separation canvases remain on their existing exact profiled composite
 route (already derived from native separated channels); they are not
 reconstructed from RGB display samples. A loaded output ICC may differ from

@@ -1400,8 +1400,8 @@ def run(req):
         except (ValueError,ImportError):raise Refused("WORKING RGB ICC REQUIRED") from None
         return {"ok":True,"profile":key,"source":path.as_uri()}
     if op=="stage-color-proof":
-        exact(req,("operation","uri","intent","digest"))
-        try:key,path=Icc.admit(asset_folder(folder(True),True),req["uri"],req["intent"],req["digest"])
+        exact(req,("operation","uri","intent","digest")+(("tone",) if "tone" in req else ()))
+        try:key,path=Icc.admit(asset_folder(folder(True),True),req["uri"],req["intent"],req["digest"],req.get("tone"))
         except ValueError as exc:
             raise Refused("ICC CHANGED // RESELECT PROFILE" if str(exc)=="ICC CHANGED // RESELECT PROFILE" else "PROFILE SAVE REFUSED") from None
         return {"ok":True,"profile":key,"source":path.as_uri()}

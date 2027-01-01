@@ -40,8 +40,8 @@ ShellRoot{
        if(!h.check(doc.commitRegion(Array.from({length:20},(_,i)=>({x:24,y:24+i,w:20})),{kind:"solid",color:"#ff0000",opacity:100}),"actual source pigment"))return;
        h.step++;return;}
     if(h.step===1){if(!slider)return;
-       const fill=h.get("soulPane6FillControl"),actions=h.get("soulPane6SecondRight_4");
-       if(!h.check(slider.enabledSlider&&slider.currentValue===100&&fill.mapToItem(actions.parent,0,0).x+fill.width<=actions.x+1,"real Fill left of layer actions, default 100"))return;
+       const fill=h.get("soulPane6FillControl"),filters=h.get("soulLayerKindFilters");
+       if(!h.check(slider.enabledSlider&&slider.currentValue===100&&fill.mapToItem(filters,0,0).x+fill.width<=-1&&Math.abs(fill.mapToItem(filters,0,fill.height/2).y-filters.height/2)<.1,"real Fill left of same-row filters, default 100"))return;
        if(!h.check(h.click(slider),"actual slider midpoint pointer"))return;h.step++;return;}
     if(h.step===2){h.middleValue=l.fill;
        if(!h.check(l.fill>30&&l.fill<70&&l.opacity===100&&doc.selectedBoard.guideOpacity===37&&doc.undoEdit()&&!Object.prototype.hasOwnProperty.call(doc.selectedLayer(doc.selectedBoard),"fill")&&doc.redoEdit()&&doc.selectedLayer(doc.selectedBoard).fill===h.middleValue&&h.sample(),"separate Fill, one undo/redo, guide and layer opacity unchanged"))return;h.step++;return;}
@@ -67,8 +67,8 @@ ShellRoot{
     if(h.step===12){if(!h.exportPixels)return;if(!h.check(h.rgba(21,30,h.exportPixels)[3]===0&&h.near(h.rgba(46,30,h.exportPixels)[3],64,3),"actual alpha export preserves Fill/effects/group/mask"))return;
        layout.setExtent("right-inner",100);h.step++;return;}
     if(h.step===13){if(!slider)return;
-       const fill=h.get("soulPane6FillControl"),action=h.get("soulPane6SecondRight_4");
-       if(!h.check(fill&&action&&fill.mapToItem(action.parent,0,0).y+fill.height<=action.y+1&&slider.width>=12,"compact reflow reserves actual Fill and leaves buttons reachable"))return;
+       const fill=h.get("soulPane6FillControl"),action=h.get("soulLayerKindFilters");
+       if(!h.check(fill&&action&&fill.mapToItem(action,0,0).y+fill.height<=0&&slider.width>=12,"compact reflow reserves actual Fill and leaves buttons reachable"))return;
        const folder=l.folderId;if(!h.check(doc.selectFolder(folder),"folder selection"))return;h.step++;return;}
     if(h.step===14){if(!slider)return;if(!h.check(!slider.enabledSlider&&doc.selectLayer("layer-1"),"unsupported folder Fill disabled"))return;
        if(!h.check(archive.saveSelected(false),"actual Fill project archive"))return;h.step++;return;}

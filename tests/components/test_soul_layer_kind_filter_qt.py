@@ -3,7 +3,7 @@ import os,tempfile,json
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
-from PySide6.QtCore import QUrl,QEvent,Qt,QCoreApplication,QPointF,QRect
+from PySide6.QtCore import QUrl,QEvent,Qt,QCoreApplication,QPoint,QPointF,QRect
 from PySide6.QtGui import QGuiApplication,QKeyEvent,QImage,QColor
 from PySide6.QtQuick import QQuickWindow
 from PySide6.QtQml import QQmlApplicationEngine
@@ -86,6 +86,15 @@ with tempfile.TemporaryDirectory() as d:
         assert window.railWidth(width);QTest.qWait(250)
         parity("after resize before filter")
         pane=find("soulPane6ModeOne");rail=find("soulLayerKindFilters");upper=find("soulPane6UpperLayerActions")
+        fill=find("soulPane6FillControl");band=find("soulPane6FillFilterBand")
+        assert rail.mapToItem(band,QPointF(rail.width(),0)).x()==band.width()
+        assert find("soulPane6FillGuideTrack").width()>0 and find("soulPane6OpacityGuideTrack").width()>0
+        assert find("soulPane6FillSlider").property("selectorProfile")==find("soulPane6OpacitySlider").property("selectorProfile")=="step"
+        if width==240:
+            assert abs(fill.y()+fill.height()/2-rail.y()-rail.height()/2)<.1
+            assert fill.x()+fill.width()<=rail.x()-1
+        else:
+            assert fill.y()+fill.height()<=rail.y()
         assert rail.mapToItem(pane,QPointF(0,rail.height())).y()<=upper.mapToItem(pane,QPointF(0,0)).y()
         for kind in ["all","pixel","adjustment","text","vector","file"]:
             b=button(kind);q=b.mapToItem(rail,QPointF(0,0));assert b.width()>=16 and q.x()>=0 and q.x()+b.width()<=rail.width()+.1 and q.y()+b.height()<=rail.height()+.1
@@ -97,7 +106,8 @@ with tempfile.TemporaryDirectory() as d:
         parity("filtered")
         capture=os.environ.get("PA_LAYER_KIND_CAPTURE")
         if capture:
-            q=rail.mapToScene(QPointF(0,0)).toPoint();window.grabWindow().copy(QRect(q.x(),q.y(),int(rail.width()),int(rail.height()))).save(str(Path(capture)/f"kind-{width}.png"))
+            QTest.mouseMove(window,QPoint(700,40));QTest.qWait(300)
+            q=pane.mapToScene(QPointF(0,0)).toPoint();window.grabWindow().copy(QRect(q.x(),q.y(),int(pane.width()),int(band.mapToItem(pane,QPointF(0,band.height())).y()))).save(str(Path(capture)/f"kind-{width}.png"))
         s=filter_click("pixel");assert s["matchCount"]==4 and "layer-1" not in s["display"];unchanged()
         s=filter_click("all");assert not s["filters"] and s["display"]==s["allRows"] and not s["context"];unchanged()
     # Rows omitted from the projection may not become implicit move targets.
@@ -123,4 +133,18 @@ with tempfile.TemporaryDirectory() as d:
     assert find("soulPane6List").property("activeFocus")
     parity("file selected through filter")
     assert filter_click("all")["display"]==state()["allRows"]
+    assert window.resetSelection();QTest.qWait(150)
+    def percent():return json.loads(window.percentageState())
+    assert percent()=={"fill":100,"opacity":100}
+    fill=find("soulPane6FillSlider");assert fill.property("enabledSlider")
+    QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,pos(fill));QTest.qWait(150)
+    changed=percent();assert 30<changed["fill"]<70 and changed["opacity"]==100,changed
+    assert window.undoPercentage();QTest.qWait(150);assert percent()=={"fill":100,"opacity":100}
+    opacity=find("soulPane6OpacitySlider");assert opacity.property("enabledSlider")
+    QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,pos(opacity));QTest.qWait(150)
+    changed=percent();assert 30<changed["opacity"]<70 and changed["fill"]==100,changed
+    # Opacity's existing owner is intentionally unchanged; unlike Fill it
+    # is not a layer-properties history entry. Restore via its own pointer.
+    QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,opacity.mapToScene(QPointF(opacity.width()-1,opacity.height()/2)).toPoint());QTest.qWait(150)
+    assert percent()=={"fill":100,"opacity":100},percent()
     print("SOUL_LAYER_KIND_FILTER_NATIVE_PASS all five types, view-only union/reset, compact/wide, exact sampled/export pixels, context, folder and selection")

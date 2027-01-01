@@ -40,4 +40,6 @@ Window{
     function exportImage(){exportTile=null;error="";let b=doc.selectedBoard;return exporter.start(b,doc.layerList(b),120,120,null);}
     function collapse(){return doc.toggleFolder("folder-1");}
     function resetSelection(){return doc.chooseLayerRow("layer-1");}
+    function percentageState(){const l=doc.selectedLayer(doc.selectedBoard);return JSON.stringify({fill:l.fill??100,opacity:l.opacity??100});}
+    function undoPercentage(){return doc.undoEdit();}
 }

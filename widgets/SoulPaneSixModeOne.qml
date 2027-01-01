@@ -30,7 +30,15 @@ Item{
     function kindContext(row){return kindProjection.context.includes(row.id);}
     function toggleKind(id){if(dragLayer||editingLayer!=="")return false;kindFilters=KindFilter.toggle(kindFilters,id);return true;}
     function filterFit(w){return Packing.packing(6,w,0,true,6,0,true);}
-    function filterHeight(w){return filterFit(w)?.height??0;}
+    function fillFilterPlan(w){
+        // Six real 16px minimum targets + five gaps + packing inset.
+        const inline=w>=209, fw=inline?Math.min(119,w-102):w;
+        const fillWidth=inline?w-fw-2:w, fillHeight=fillWidth>=86?24:38;
+        const filterHeight=filterFit(fw)?.height??0;
+        return {inline,filterWidth:fw,fillWidth,fillHeight,filterHeight,
+            height:inline?Math.max(fillHeight,filterHeight):fillHeight+2+filterHeight};
+    }
+    function filterHeight(w){return fillFilterPlan(w).height;}
     property alias deleteCandidate:deleteDialog.candidate
     property alias layerDeletePopup:deleteDialog
     readonly property bool layerStyleOpen:styleDialog.visible
@@ -238,6 +246,31 @@ Item{
             ModeButton{objectName:"soulCustomLayerTagSave";width:parent.width;height:22;textOnly:true;labelText:"SAVE TAG";onTriggered:if(root.viewport.doc.createLayerTag(tagName.text,tagHex.text))customTag.close()}
         }
     }
+    // Both layer percentage faders use the same actual guide paint, hardware
+    // and rails. Fill's value owner still changes pigment only.
+    component LayerPercentGuideTrack:Canvas{
+                    id:guideTrack
+                    
+                    readonly property var mode:root.board?.skyGuide??null
+                    readonly property int seed:root.board?.skySeed??0
+                    readonly property var stars:root.viewport?.guideStars??[]
+                    onModeChanged:requestPaint()
+                    onSeedChanged:requestPaint()
+                    onStarsChanged:requestPaint()
+                    onWidthChanged:requestPaint()
+                    onHeightChanged:requestPaint()
+                    renderTarget:Canvas.Image
+                    onPaint:{
+                        const ctx=getContext("2d");
+                        if(width<=0||height<=0)return;
+                        // Exact existing guide-to-gray legend, on the shared STEP groove.
+                        const span=Math.max(100,width),oy=mode&&mode.mode!=="checker"?(span-height)/2:0;
+                        Guide.paintTrack(ctx,width,height,.40,seed,mode,stars,0,oy,span,span,6);
+                    }
+
+    }
+    Component{id:opacityGuidePaint;LayerPercentGuideTrack{objectName:"soulPane6OpacityGuideTrack"}}
+    Component{id:fillGuidePaint;LayerPercentGuideTrack{objectName:"soulPane6FillGuideTrack"}}
     Item{
         id:opacityRow
         x:root.inlineOpacity?choiceRow.width+2:0;y:root.inlineOpacity?0:choiceRow.height+4
@@ -257,28 +290,7 @@ Item{
             readonly property string targetKey:(root.board?.id??"")+"/"+(root.selectedFolder?.id??root.selectedLayer?.id??"")
             onTargetKeyChanged:if(stepGestureActive)cancelStepPreview()
             onValueRequested:value=>root.setOpacity(Math.round(value))
-            horizontalTrackPaint:Component{
-                Canvas{
-                    id:guideTrack
-                    objectName:"soulPane6OpacityGuideTrack"
-                    readonly property var mode:root.board?.skyGuide??null
-                    readonly property int seed:root.board?.skySeed??0
-                    readonly property var stars:root.viewport?.guideStars??[]
-                    onModeChanged:requestPaint()
-                    onSeedChanged:requestPaint()
-                    onStarsChanged:requestPaint()
-                    onWidthChanged:requestPaint()
-                    onHeightChanged:requestPaint()
-                    renderTarget:Canvas.Image
-                    onPaint:{
-                        const ctx=getContext("2d");
-                        if(width<=0||height<=0)return;
-                        // Exact existing guide-to-gray legend, on the shared STEP groove.
-                        const span=Math.max(100,width),oy=mode&&mode.mode!=="checker"?(span-height)/2:0;
-                        Guide.paintTrack(ctx,width,height,.40,seed,mode,stars,0,oy,span,span,6);
-                    }
-                }
-            }
+            horizontalTrackPaint:opacityGuidePaint
         }
         GohuText{
             id:readback
@@ -309,46 +321,66 @@ Item{
         }
     }
     Item{
-        id:filterHost
-        objectName:"soulLayerKindFilters"
+        id:fillFilterBand
+        objectName:"soulPane6FillFilterBand"
         anchors.top:opacityRow.bottom;anchors.topMargin:2;anchors.left:parent.left;anchors.right:parent.right
-        readonly property var fit:root.filterFit(width)
-        readonly property int columns:fit?.columns??1
-        readonly property int cell:fit?.cell??0
-        height:root.filterHeight(width)
+        readonly property var plan:root.fillFilterPlan(width)
+        height:plan.height
         visible:opacityRow.visible&&height>0
-        Repeater{
-            model:[{id:"all",label:"All layer types",detail:"Clear all type filters. Mixed artwork and guides are also shown in All."}].concat(KindFilter.choices)
-            delegate:ActionButton{
-                id:kindButton
-                required property var modelData
-                required property int index
-                objectName:"soulLayerKindFilter_"+modelData.id
-                width:filterHost.cell;height:width
-                x:(filterHost.width-(filterHost.columns*(width+1)-1))/2+(index%filterHost.columns)*(width+1)
-                y:3+Math.floor(index/filterHost.columns)*(height+1)
-                label:modelData.id==="all"?"ALL":"";showLabel:modelData.id==="all";labelPixelSize:8;contentPadding:1
-                accentColor:Colors.white
-                selected:modelData.id==="all"?!root.kindFiltering:root.kindFilters.includes(modelData.id)
-                available:!!root.board&&!root.dragLayer&&root.editingLayer==="";interactive:available
-                acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                Accessible.name:modelData.label
-                Accessible.description:modelData.detail+". List only; selecting multiple types shows any match. Clear filters to reorder."
-                Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:500;Controls.ToolTip.text:Accessible.name+" // "+Accessible.description
-                contentGlowSource:modelData.id==="all"?labelItem:kindIcon
-                trackCustomGlowLocally:modelData.id!=="all"
-                SoulLayerKindIcon{
-                    id:kindIcon;visible:kindButton.modelData.id!=="all";anchors.centerIn:parent
-                    width:Math.max(0,Math.min(kindButton.artworkFaceWidth-2,16));height:width
-                    kind:kindButton.modelData.id;ink:kindButton.foregroundColor
+        SoulLayerFillControl{
+            id:fillControl;objectName:"soulPane6FillControl"
+            x:0;y:fillFilterBand.plan.inline?(fillFilterBand.height-height)/2:0
+            width:fillFilterBand.plan.fillWidth;visible:width>=20
+            value:root.currentFill;available:root.fillTargetAvailable
+            targetKey:(root.board?.id??"")+"/"+(root.selectedLayer?.id??"")
+            trackPaint:fillGuidePaint
+            onValueRequested:value=>{if(root.fillTargetAvailable)root.owner.setLayerFill(root.selectedLayer.id,value);}
+        }
+        Item{
+            id:filterHost
+            objectName:"soulLayerKindFilters"
+            anchors.right:parent.right
+            y:fillFilterBand.plan.inline?(parent.height-height)/2:fillFilterBand.plan.fillHeight+2
+            width:fillFilterBand.plan.filterWidth
+            readonly property var fit:root.filterFit(width)
+            readonly property int columns:fit?.columns??1
+            readonly property int cell:fit?.cell??0
+            height:fit?.height??0
+            visible:fillFilterBand.visible&&height>0
+            Repeater{
+                model:[{id:"all",label:"All layer types",detail:"Clear all type filters. Mixed artwork and guides are also shown in All."}].concat(KindFilter.choices)
+                delegate:ActionButton{
+                    id:kindButton
+                    required property var modelData
+                    required property int index
+                    objectName:"soulLayerKindFilter_"+modelData.id
+                    width:filterHost.cell;height:width
+                    x:filterHost.width-3-(Math.min(filterHost.columns,6-Math.floor(index/filterHost.columns)*filterHost.columns)*(width+1)-1)+(index%filterHost.columns)*(width+1)
+                    y:3+Math.floor(index/filterHost.columns)*(height+1)
+                    label:modelData.id==="all"?"ALL":"";showLabel:modelData.id==="all";labelPixelSize:8;contentPadding:1
+                    accentColor:Colors.white
+                    selected:modelData.id==="all"?!root.kindFiltering:root.kindFilters.includes(modelData.id)
+                    available:!!root.board&&!root.dragLayer&&root.editingLayer==="";interactive:available
+                    acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
+                    Accessible.name:modelData.label
+                    Accessible.description:modelData.detail+". List only; selecting multiple types shows any match. Clear filters to reorder."
+                    Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:500;Controls.ToolTip.text:Accessible.name+" // "+Accessible.description
+                    contentGlowSource:modelData.id==="all"?labelItem:kindIcon
+                    trackCustomGlowLocally:modelData.id!=="all"
+                    SoulLayerKindIcon{
+                        id:kindIcon;visible:kindButton.modelData.id!=="all";anchors.centerIn:parent
+                        width:Math.max(0,Math.min(kindButton.artworkFaceWidth-2,16));height:width
+                        kind:kindButton.modelData.id;ink:kindButton.foregroundColor
+                    }
+                    onLeftClicked:root.toggleKind(modelData.id)
                 }
-                onLeftClicked:root.toggleKind(modelData.id)
             }
         }
+    
     }
     Item{
         id:lowerHost
-        anchors.top:filterHost.bottom;anchors.topMargin:2;anchors.left:parent.left;anchors.right:parent.right
+        anchors.top:fillFilterBand.bottom;anchors.topMargin:2;anchors.left:parent.left;anchors.right:parent.right
         height:bodyMinimum
         visible:opacityRow.visible&&height>=16;clip:true
         readonly property int choiceCellMinimum:24
@@ -357,11 +389,8 @@ Item{
         readonly property int firstGroupWidth:116
         readonly property int sideThreshold:firstGroupWidth+choiceGap+choiceMinimum
         function actionPlan(w){
-            const side=w>=170,fw=side?Math.max(86,w-102):w,aw=side?w-fw-2:w;
-            const fillHeight=fw>=86?24:38,actions=Packing.packing(4,aw,0,true,4);
-            const ah=actions?.height??10,amin=actions?actions.rows*18-2+10:10;
-            const y=side?0:fillHeight+2;
-            return {side:side,fillWidth:fw,fillHeight:fillHeight,actions:actions,actionY:y,actionWidth:aw,natural:Math.max(fillHeight,y+ah),minimum:Math.max(fillHeight,y+amin)};
+            const actions=Packing.packing(4,w,0,true,4);
+            return {actions,actionY:0,natural:actions?.height??10,minimum:actions?actions.rows*18-2+10:10};
         }
         function plan(w,h){
             const side=w>=sideThreshold,firstW=side?firstGroupWidth:w,choiceW=side?w-firstW-choiceGap:w;
@@ -501,14 +530,6 @@ Item{
                 readonly property real cell:fit?fit.cell:0
                 readonly property int columns:fit?fit.columns:1
                 height:plan.natural
-                SoulLayerFillControl{
-                    id:fillControl;objectName:"soulPane6FillControl"
-                    x:0;y:upperActions.plan.side?(upperActions.height-height)/2:0;width:upperActions.plan.fillWidth
-                    visible:width>=20&&Packing.complete(upperActions.y+y,height,lowerView.contentY,lowerView.height)
-                    value:root.currentFill;available:root.fillTargetAvailable
-                    targetKey:(root.board?.id??"")+"/"+(root.selectedLayer?.id??"")
-                    onValueRequested:value=>{if(root.fillTargetAvailable)root.owner.setLayerFill(root.selectedLayer.id,value);}
-                }
                 Repeater{
                     model:[3,4,6,8]
                     LayerAction{

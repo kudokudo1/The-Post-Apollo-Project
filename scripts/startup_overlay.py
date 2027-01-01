@@ -264,17 +264,30 @@ def main():
 
     if not base_env.get("WAYLAND_DISPLAY"):
         return fallback("Wayland required")
+    bootstrap_stage = "pycairo"
     try:
         import cairo
+        bootstrap_stage = "PyGObject"
         import gi
+        bootstrap_stage = "GI cairo.Context bridge"
+        # Require the actual foreign cairo.Context bridge used by GTK draw
+        # handlers before admitting the startup overlay.
+        gi.require_foreign("cairo")
+        bootstrap_stage = "Gtk/Gdk 3.0 and GtkLayerShell 0.1"
         gi.require_version("Gtk", "3.0")
         gi.require_version("Gdk", "3.0")
         gi.require_version("GtkLayerShell", "0.1")
         from gi.repository import Gtk, Gdk, GtkLayerShell as Layer, GLib
         if not Gtk.init_check()[0] or not Layer.is_supported():
             return fallback("GTK layer shell unsupported")
-    except (ImportError, ValueError):
-        return fallback("GTK3, PyGObject, pycairo or GtkLayerShell not available")
+    except ImportError as error:
+        # Report which platform boundary is absent without losing the regular
+        # shell fallback. The module name is enough; don't dump paths/env.
+        return fallback("GTK bootstrap import unavailable at " + bootstrap_stage + " (" + str(error.name or "dependency") + ")")
+    except ValueError as error:
+        # GI namespace/version errors carry their toolkit name. Keep the
+        # fallback honest and report the exact bounded native failure.
+        return fallback("GTK introspection unavailable at " + bootstrap_stage + " (" + str(error)[:180] + ")")
     runtime = base_env.get("XDG_RUNTIME_DIR")
     if not runtime:
         return fallback("private runtime directory unavailable")

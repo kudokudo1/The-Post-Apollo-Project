@@ -29,6 +29,7 @@ Column {
             // outline/name/border ink; icon glow illuminates only
             // the image; spiritual glow illuminates name and button
             // border/perimeter. Shared hover/open states still win.
+            readonly property bool settingsArtwork: nav.compact && modelData.settingsArtwork === true
             readonly property color iconIdentityColor: modelData.identityColor
             readonly property color iconIdleGlowColor: modelData.iconIdleGlowColor
             readonly property color spiritualIdleGlowColor: modelData.spiritualIdleGlowColor
@@ -103,11 +104,21 @@ Column {
                     z: -1
                 }
 
+                Loader {
+                    id: settingsBoard
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(1,Math.min(22,treeTitleRow.height-2))
+                    height: width
+                    active: treeRow.settingsArtwork
+                    visible: active
+                    sourceComponent: SettingsArtwork {}
+                }
                 ForestGradientName {
                     id: treeName
                     objectName: nav.narrowIdentity ? "forestNarrowTreeName" : ""
-                    anchors.left: nav.compact ? parent.left : treeGlyph.right
-                    anchors.leftMargin: nav.compact ? 0 : 6
+                    anchors.left: treeRow.settingsArtwork ? settingsBoard.right : nav.compact ? parent.left : treeGlyph.right
+                    anchors.leftMargin: treeRow.settingsArtwork ? 3 : nav.compact ? 0 : 6
                     anchors.right: parent.right
                     anchors.rightMargin: nav.compact ? 0 : nav.narrowIdentity ? 19 : 20
                     anchors.verticalCenter: parent.verticalCenter

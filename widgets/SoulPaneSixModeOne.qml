@@ -137,11 +137,13 @@ Item{
     component LayerMenuAction:Controls.MenuItem{
         id:menuAction
         implicitHeight:24
+        property bool settingsArtwork:false
         leftPadding:5;rightPadding:5;topPadding:0;bottomPadding:0
         hoverEnabled:true
         contentItem:Item{
             PrismTextGlow{labelItem:ink;strength:.3;solidColorEnabled:true;solidColor:ink.color}
-            GohuText{id:ink;anchors.fill:parent;text:menuAction.text;color:menuAction.down?Colors.black:menuAction.highlighted?Colors.yellow:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
+            Loader{active:menuAction.settingsArtwork;visible:active;anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter;width:Math.max(1,Math.min(18,parent.height-4));height:width;sourceComponent:SettingsArtwork{}}
+            GohuText{id:ink;anchors.fill:parent;anchors.leftMargin:menuAction.settingsArtwork?22:0;text:menuAction.text;color:menuAction.down?Colors.black:menuAction.highlighted?Colors.yellow:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
         }
         background:Rectangle{
             color:menuAction.down?Colors.magenta:menuAction.highlighted?Qt.tint(Colors.dark,Qt.rgba(Colors.yellow.r,Colors.yellow.g,Colors.yellow.b,.17)):Colors.dark
@@ -819,7 +821,7 @@ Item{
                 LayerMenuAction{text:entry.modelData.name+" · "+root.owner.layerType(entry.modelData);enabled:false}
                 LayerMenuAction{objectName:"soulLayerRenameAction_"+entry.modelData.id;text:"Rename layer";enabled:!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:entry.beginLayerRename()}
                 LayerMenuAction{objectName:"soulLayerLockAction_"+entry.modelData.id;text:entry.modelData.locked?"Unlock layer":"Lock layer";enabled:root.owner.canToggleArtworkLock(root.board,entry.modelData,null);opacity:enabled?1:.34;onTriggered:root.viewport?.doc.setLayerLocked(entry.modelData.id,!entry.modelData.locked)}
-                LayerMenuAction{objectName:"soulHalftoneLayerSettings";text:"Halftone settings";visible:entry.modelData.storageType==="halftone";enabled:visible&&!entry.effectiveLocked&&!root.actionBusy;onTriggered:if(root.owner.selectLayer(entry.modelData.id))halftoneDialog.edit(root.owner.selectedBoard,root.owner.selectedLayer(root.owner.selectedBoard))}
+                LayerMenuAction{objectName:"soulHalftoneLayerSettings";settingsArtwork:true;text:"Halftone settings";visible:entry.modelData.storageType==="halftone";enabled:visible&&!entry.effectiveLocked&&!root.actionBusy;onTriggered:if(root.owner.selectLayer(entry.modelData.id))halftoneDialog.edit(root.owner.selectedBoard,root.owner.selectedLayer(root.owner.selectedBoard))}
                 LayerMenuAction{objectName:"soulCoverageLayerTint";text:"Tint layer with current ink";visible:root.owner.coverageLayer(entry.modelData);enabled:visible&&!entry.effectiveLocked&&!root.actionBusy&&(root.draft?.colorDraft?.selectedAlpha??0)>0;onTriggered:root.owner.setCoverageTint(entry.modelData.id,root.draft.colorDraft.selectedHex)}
                 LayerMenuAction{objectName:"soulLayerMaskEdit_"+entry.modelData.id;text:entry.modelData.mask?"Edit layer mask":"Create layer mask";enabled:!entry.effectiveLocked&&!root.actionBusy&&!root.printLayer&&!root.owner.isGuideLayer(entry.modelData);opacity:enabled?1:.34;onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);if(!root.viewport.doc.maskEditing)root.viewport.doc.toggleLayerMask();}}
                 LayerMenuAction{objectName:"soulLayerMaskToggle_"+entry.modelData.id;text:entry.modelData.mask?.enabled?"Disable layer mask":"Enable layer mask";enabled:!!entry.modelData.mask&&!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:root.viewport.doc.setLayerMaskEnabled(entry.modelData.id,!entry.modelData.mask.enabled)}

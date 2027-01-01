@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     close=u("CloseSpecimen")
     baseline=sample(close)
     catalog=find(pane,"creationStationIconCatalog");browser=find(pane,"creationStationIconDraft")
-    assert catalog.isVisible() and len(browser.property("catalog").toVariant())==273
+    assert catalog.isVisible() and len(browser.property("catalog").toVariant())==277
     assert close.isVisible() and u("Workspace").isVisible() and u("ControlSquare").isVisible()
     assert not find(catalog,"creationStationIconPreviewPanel").isVisible()
     assert catalog.findChild(QObject,"creationStationIconImportPanel") is None

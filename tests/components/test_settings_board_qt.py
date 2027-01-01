@@ -1,6 +1,7 @@
 """Exact approved SVG pixels, genuine button input and actual Soul Settings route."""
 from pathlib import Path
 import os
+import tempfile
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
 from PySide6.QtCore import QUrl,QPointF,Qt
@@ -10,6 +11,13 @@ from PySide6.QtQuick import QQuickWindow
 from PySide6.QtTest import QTest
 app=QGuiApplication([])
 engine=QQmlApplicationEngine()
+# DockButton imports Quickshell but uses no Quickshell object in this isolated
+# render path. Supply an empty explicit fixture module, not a fake button.
+fixture=tempfile.TemporaryDirectory()
+module=Path(fixture.name)/"Quickshell";module.mkdir()
+(module/"qmldir").write_text("module Quickshell\nsingleton Quickshell 1.0 Quickshell.qml\n")
+(module/"Quickshell.qml").write_text("pragma Singleton\nimport QtQuick\nQtObject {}\n")
+engine.addImportPath(fixture.name)
 path=Path(__file__).resolve().parent
 engine.load(QUrl.fromLocalFile(str(path/"settings_board_harness.qml")))
 assert engine.rootObjects()
@@ -48,4 +56,10 @@ assert not any(i.objectName()=="settingsBoardArtwork" for i in walk(find("ordina
 settings=find("soulRailTool_settings")
 raster(find("settingsBoardArtwork",settings)); click(settings)
 assert window.property("railAction")=="settings"
+cherry=find("actualCherrySettingsRail")
+board=find("settingsBoardArtwork",cherry)
+raster(board)
+p=board.mapToScene(QPointF(board.width()/2,board.height()/2)).toPoint()
+QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,p);QTest.qWait(70)
+assert window.property("cherrySettingsSelection")==0
 print("SETTINGS_BOARD_NATIVE_PASS approved 16/24/32/48px colors and transparency; ActionButton/ModeButton hit and actual Soul Settings rail")

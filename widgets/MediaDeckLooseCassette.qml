@@ -13,7 +13,10 @@ PanelWindow {
     property var resumedOutputProof:null
     property bool desktopSaveEnabled: false
     property bool desktopSaveHeld: false
-    readonly property bool desktopSaveIdle: !!token && !transferring && !mountedProjection
+    property bool sourceReturnEnabled: false
+    property bool sourceReturnPending: false
+    signal sourceReturnRequested(var exact)
+    readonly property bool desktopSaveIdle: !!token && !sourceReturnPending && !transferring && !mountedProjection
         && !receiving && !cassetteDepart.running && !grip.pressed && !mountedPointer.pressed
     signal desktopSaveRequested(var exact)
     property var receiptValid: Physical.valid
@@ -26,7 +29,7 @@ PanelWindow {
     readonly property real poseWidth: (sideways ? token?.height : token?.width) ?? 0
     readonly property real poseHeight: (sideways ? token?.width : token?.height) ?? 0
     function rotateLoose(step) {
-        if (!wheelRotationEnabled || !token || !parkedOutput || desktopSaveHeld || transferring
+        if (!wheelRotationEnabled || !token || !parkedOutput || desktopSaveHeld || sourceReturnPending || transferring
                 || receiving || mountedProjection || acceptsSeat || cassetteDepart.running
                 || grip.pressed || mountedPointer.pressed || !step) return false;
         const next=(quarterTurns+(step>0 ? 1 : 3))%4;
@@ -345,15 +348,26 @@ PanelWindow {
         MouseArea {
             id: grip
             anchors.fill: parent
-            enabled: !window.desktopSaveHeld && !window.departureClipped && !window.transferring && !window.receiving
-            acceptedButtons: Qt.LeftButton
+            enabled: !window.desktopSaveHeld && !window.sourceReturnPending && !window.departureClipped && !window.transferring && !window.receiving
+            acceptedButtons: Qt.LeftButton | (window.sourceReturnEnabled ? Qt.RightButton : Qt.NoButton)
             preventStealing: true
             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
             Accessible.name: "Move the loose " + window.mediaNoun
             Accessible.description: window.token?.folder ?? window.token?.name ?? ""
             property point down
             property bool dragged: false
+            property var returnReceipt: null
+            property bool returnPress:false
             onPressed: mouse => {
+                returnReceipt=null;
+                returnPress=mouse.button===Qt.RightButton;
+                if (returnPress) {
+                    down=mapToItem(window.contentItem,mouse.x,mouse.y);
+                    dragged=false;
+                    if (!cassetteDepart.running && !window.mountedProjection && !window.acceptsSeat)
+                        returnReceipt=window.token;
+                    return;
+                }
                 cassetteDepart.stop();
                 window.offset = Qt.point(mouse.x,mouse.y);
                 down = mapToItem(window.contentItem,mouse.x,mouse.y);
@@ -364,13 +378,20 @@ PanelWindow {
                 const p = mapToItem(window.contentItem,mouse.x,mouse.y);
                 const dx = p.x-down.x, dy = p.y-down.y;
                 dragged = dragged || dx*dx+dy*dy >= 16;
-                if (dragged) window.move(p);
+                if (dragged && (pressedButtons & Qt.LeftButton)) window.move(p);
             }
             onReleased: mouse => {
+                if (mouse.button===Qt.RightButton) {
+                    const exact=returnReceipt;
+                    returnReceipt=null;returnPress=false;
+                    if (!dragged && containsMouse && exact && exact===window.token && window.sourceReturnEnabled)
+                        window.sourceReturnRequested(exact);
+                    return;
+                }
                 if (dragged) window.move(mapToItem(window.contentItem,mouse.x,mouse.y));
                 window.finish(dragged);
             }
-            onCanceled: window.finish(false)
+            onCanceled: { if (!returnPress) window.finish(false); returnReceipt=null; returnPress=false; }
             onWheel: wheel => {
                 wheel.accepted = wheel.angleDelta.y !== 0 && window.rotateLoose(wheel.angleDelta.y);
             }

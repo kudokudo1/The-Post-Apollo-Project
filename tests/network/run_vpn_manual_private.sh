@@ -28,6 +28,9 @@ case "${1:-}" in
     env -u SWAYSOCK "${envArgs[@]}" timeout 45s dbus-run-session /usr/bin/python3 -B tests/network/test_vpn_manual_native.py >"$work/native.log" 2>&1 || { tail -40 "$work/native.log";exit 1; }
     grep -q NETWORK_VPN_MANUAL_NATIVE_PASS "$work/native.log"
     echo NETWORK_VPN_MANUAL_NATIVE_PASS
+    env -u SWAYSOCK "${envArgs[@]}" timeout 20s dbus-run-session /usr/bin/python3 -B tests/network/test_vpn_static_key_provider.py >"$work/static.log" 2>&1 || { tail -40 "$work/static.log";exit 1; }
+    grep -q VPN_STATIC_KEY_PROVIDER_PASS "$work/static.log"
+    echo VPN_STATIC_KEY_PROVIDER_PASS
     ;;
   nativeforms)
     env -u SWAYSOCK "${envArgs[@]}" timeout 45s dbus-run-session /usr/bin/python3 -B tests/network/test_vpn_native_provider.py >"$work/native.log" 2>&1 || { tail -40 "$work/native.log";exit 1; }
@@ -60,3 +63,4 @@ case "${1:-}" in
     ;;
   *) echo "providers, nativeforms or mounted required";exit 64;;
 esac
+

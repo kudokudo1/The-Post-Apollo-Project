@@ -164,13 +164,21 @@ Item {
     property var geometryFootprint: null
     // Actual layer margins, not a guessed default or parsed readout.
     property var geometryPositionMargins:managedTitlePosition
+    // Physical compositions can expose their actual stable chassis rather
+    // than a preallocated transparent layer envelope. The owner supplies
+    // exact current bounds and its existing checked translation adapter.
+    property var geometryFieldArea:geometryArea
+    property var geometryFieldFootprint:geometryFootprint
+    property var managedFieldMoveSubmit:null
     readonly property var positionFieldSnapshot:TitleDrag.freeze(geometryOutputName,geometryOutput,
-        geometryArea,geometryFootprint,geometryPositionMargins)
+        geometryFieldArea,geometryFieldFootprint,geometryPositionMargins)
     function requestFieldMove(original,x,y){
         if(!managedManagementOwnerActive||!positionAvailable||positionLocked
                 ||!TitleDrag.same(original,positionFieldSnapshot)||![x,y].every(Number.isFinite))return false;
-        const target=PositionPolicy.leftBottomMargins(geometryOutput,geometryArea,geometryFootprint,{x:Math.round(x),y:Math.round(y)});
+        const target=PositionPolicy.leftBottomMargins(geometryOutput,geometryFieldArea,geometryFieldFootprint,{x:Math.round(x),y:Math.round(y)});
         if(!target.ok)return false;
+        if(typeof managedFieldMoveSubmit==="function")
+            return managedFieldMoveSubmit(geometryOutputName,target.x,target.y)===true;
         // Semantic owners already expose a checked direct-move route via the
         // title gesture; never turn arbitrary coordinates into fake presets.
         if(typeof managedTitleDragSubmit==="function")

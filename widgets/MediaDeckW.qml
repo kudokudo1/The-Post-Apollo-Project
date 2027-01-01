@@ -18848,10 +18848,27 @@ PanelWindow {
         geometryArea: deck.screen ? Qt.rect(8, Math.round(deck.desktopTopReservation),
             deck.screen.width - 16, deck.deckUsableHeight) : null
         geometryFootprint: deck.layoutCanMove ? ({width: deck.implicitWidth, height: deck.implicitHeight}) : null
+        // Hi-Fi's transparent surface intentionally expands and shifts
+        // as docked sidecars and the physical Tesseract tray open. The
+        // stable positioned object is PX-0's real visible chassis instead.
+        // Preserve the existing movement owner; convert its current layer
+        // offsets only at the exact dispatch boundary.
+        readonly property real fieldLeftReserve: Math.max(8,
+            deck.contextTraySurfaceReserved ? deck.contextTrayReservation : 0,
+            deck.recorderSurfaceReserved ? (deck.pairedSideWidth >= 116
+                ? deck.pairedSideWidth + deck.recorderPad
+                : Math.min(deck.shadowOutputWidth-deck.panelWidth-8,deck.preferredSidecarWidth+deck.recorderPad)) : 0)
+        readonly property real fieldTopReserve: Math.max(0,deck.desktopTopReservation)+deck.closeTopTabDepth
+        readonly property real fieldBottomEnvelope:Math.max(0,deck.implicitHeight-deck.castTop-deckFrame.height)
+        geometryFieldArea:deck.layoutCanMove&&deck.screen?Qt.rect(fieldLeftReserve,fieldTopReserve,
+            Math.max(0,deck.screen.width-fieldLeftReserve-deck.surfaceRight),
+            Math.max(0,deck.screen.height-fieldTopReserve-fieldBottomEnvelope)):null
+        geometryFieldFootprint:deck.layoutCanMove?({width:deckFrame.width,height:deckFrame.height}):null
         geometryPositionMargins:deck.layoutCanMove&&deck.screen?({
-            left:deck.margins.left,bottom:deck.screen.height-deck.dragScreenTop-deck.implicitHeight}):null
+            left:deck.visualChassisLeft,bottom:deck.screen.height-deck.dragScreenTop-deckFrame.y-deckFrame.height}):null
+        managedFieldMoveSubmit:(output,x,y)=>deck.requestLayoutPosition(output,x-deck.framePaintLeft,y-deck.castTop)
         positionCustom: deck.layoutPositionInUse
-        positionReadout: "HI-FI COMPOSITION"
+        positionReadout: "HI-FI // MAIN CHASSIS"
         onManagedPositionResetRequested: {
             if (!deck.layoutCanMove || deck.layoutPositionLocked || !deckFrame.managedManagementOwnerActive) return;
             deck.layoutRecoveryArmed = false;

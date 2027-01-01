@@ -19,12 +19,24 @@ ShellRoot {
  Timer{interval:250;repeat:true;running:true;onTriggered:{
    if(++h.ticks>180){h.check(false,"timeout");return}
    const frame=h.find(h.owner?.contentItem,h.frameName),cube=h.find(frame,"managedHeaderCube");
-   if(!cube)return;
-   if(h.phase===0){pointer.mouseClick(cube,cube.width/2,cube.height/2,Qt.MiddleButton,Qt.NoModifier,0);h.phase++;return}
-   const field=h.find(frame,"tesseractPositionField"),display=h.find(field,"tesseractPositionDisplay"),mouse=h.find(field,"tesseractPositionPointer"),foot=h.find(field,"tesseractWidgetFootprint");
+   if(!frame)return;
+   if(h.phase===0){
+      if(h.deckCase){
+         // Current Hi-Fi has a physical context tray; the old header
+         // cube is intentionally hidden. Use its existing source owner.
+         if(!h.owner.contextTrayManualOpen){h.owner.contextTrayManualOpen=true;return}
+         h.owner.chooseContextTrayRoot("tesseract");
+         if(!frame.managedManagementOpen)return;
+      }else{
+         if(!cube)return;
+         pointer.mouseClick(cube,cube.width/2,cube.height/2,Qt.MiddleButton,Qt.NoModifier,0);
+      }
+      h.phase++;return;
+   }
+   const field=h.find(h.deckCase?h.owner.contentItem:frame,"tesseractPositionField"),display=h.find(field,"tesseractPositionDisplay"),mouse=h.find(field,"tesseractPositionPointer"),foot=h.find(field,"tesseractWidgetFootprint");
    if(!field||!display||!mouse||!foot||!field.admitted)return;
    if(h.phase===1){
-     if(!h.check(field.available&&field.snapshot.width===frame.geometryFootprint.width&&field.snapshot.height===frame.geometryFootprint.height,"exact mounted footprint"))return;
+     if(!h.check(field.available&&field.snapshot.width===(h.deckCase?frame.width:frame.geometryFootprint.width)&&field.snapshot.height===(h.deckCase?frame.height:frame.geometryFootprint.height),"exact mounted footprint"))return;
      reveal(field);
      const x=foot.x+foot.width/2,y=foot.y+foot.height/2;
      pointer.mousePress(mouse,x,y,Qt.LeftButton,Qt.NoModifier,0);

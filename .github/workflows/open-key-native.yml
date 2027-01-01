@@ -41,6 +41,7 @@ jobs:
           python -B tests/components/test_open_key_specialized_qt.py
           python -B tests/components/test_open_key_cpuplus_mixed_qt.py
           python -B tests/components/test_open_key_notification_hub_qt.py
+          python -B tests/components/test_open_key_credenza_appcontrol_qt.py
         env:
           QT_QPA_PLATFORM: offscreen
           QT_QUICK_BACKEND: software
@@ -62,6 +63,7 @@ jobs:
           xvfb-run -a python -B tests/components/test_open_key_specialized_qt.py
           xvfb-run -a python -B tests/components/test_open_key_cpuplus_mixed_qt.py
           xvfb-run -a python -B tests/components/test_open_key_notification_hub_qt.py
+          xvfb-run -a python -B tests/components/test_open_key_credenza_appcontrol_qt.py
         env:
           QT_QPA_PLATFORM: xcb
           QT_QUICK_BACKEND: rhi

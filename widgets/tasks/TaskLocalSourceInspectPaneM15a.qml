@@ -14,6 +14,7 @@ Column {
 
     // Must be bound by the existing RECOVERY parent to the canonical
     // ApolloHubTodoStore.storagePath, not user-entered arbitrary paths.
+    property var scrollWheel: null
     property string sourcePath: ""
     property int saveRequestCount: 0
     property bool saveInProgress: false
@@ -146,6 +147,7 @@ Column {
     }
 
     ActionButton {
+        onWheel:event=>{if(sourceCheck.scrollWheel)sourceCheck.scrollWheel(event)}
         width: Math.min(parent.width, 195)
         height: 30
         label: sourceCheck.busy ? "CHECKING SOURCE..." : "CHECK LOCAL SOURCE"

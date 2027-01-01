@@ -142,13 +142,18 @@ Rectangle {
     }
 
     Flickable {
+        id: reviewScroll
+        objectName: "taskProductionReviewViewport"
         anchors.fill:parent
         anchors.margins:12
+        contentWidth:width
         contentHeight:body.implicitHeight
+        flickableDirection:Flickable.VerticalFlick
+        boundsBehavior:Flickable.StopAtBounds
         clip:true
         Column {
             id:body
-            width:parent.width
+            width:Math.max(0,reviewScroll.width-reviewRail.reservedExtent)
             spacing:10
             TaskGlowText {
                 width:parent.width
@@ -174,20 +179,36 @@ Rectangle {
                     : pane.readOnlyPreview.total === 0 ? "READ-ONLY PREVIEW // NO TASKS"
                     : "READ-ONLY PREVIEW // " + pane.readOnlyPreview.items.length + " OF " + pane.readOnlyPreview.total
             }
-            ListView {
-                id: previewList
+            Item {
+                id: previewHost
                 width: body.width
-                height: Math.min(Math.max(contentHeight, count > 0 ? 24 : 0), 160)
-                visible: count > 0
-                clip: true
-                model: pane.readOnlyPreview ? pane.readOnlyPreview.items : []
-                delegate: TaskGlowText {
-                    required property var modelData
-                    width: previewList.width
-                    textFormat: Text.PlainText
-                    wrapMode: Text.WordWrap
-                    color: Colors.white
-                    text: (modelData.done ? "DONE // " : "OPEN // ") + modelData.title
+                height: Math.min(Math.max(previewList.contentHeight, previewList.count > 0 ? 24 : 0), 160)
+                visible: previewList.count > 0
+                ListView {
+                    id: previewList
+                    objectName: "taskProductionPreviewViewport"
+                    anchors.fill:parent; anchors.rightMargin:previewRail.reservedExtent
+                    clip: true; boundsBehavior:Flickable.StopAtBounds
+                    model: pane.readOnlyPreview ? pane.readOnlyPreview.items : []
+                    delegate: TaskGlowText {
+                        required property var modelData
+                        width: previewList.width
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WordWrap
+                        color: Colors.white
+                        text: (modelData.done ? "DONE // " : "OPEN // ") + modelData.title
+                    }
+                }
+                NeonScrollBar {
+                    id: previewRail
+                    objectName: "taskProductionPreviewRail"
+                    flickable:previewList;geometryHost:previewHost;mountingParent:previewHost
+                    accountForContentOrigin:true;edgeInset:2
+                    visible:previewHost.visible&&scrollable
+                    // This list sits inside the outer review scroll. Keep its
+                    // pointer drag and wheel at its own boundary.
+                    protectHandleDragFromAncestor:true
+                    nestedScrollMode:"contain"
                 }
             }
             ActionButton {
@@ -198,6 +219,7 @@ Rectangle {
                 accentColor:Colors.green
                 available:pane.canConfirm
                 keyboardActivationSignal:"leftClicked"
+                onWheel:event=>reviewRail.handleWheel(event)
                 onLeftClicked: if(pane.canConfirm) {
                     pane.disarmAutomaticReview();
                     pane.automaticStatus="";
@@ -222,6 +244,7 @@ Rectangle {
                 accentColor:Colors.magenta
                 available:pane.canInspect
                 keyboardActivationSignal:"leftClicked"
+                onWheel:event=>reviewRail.handleWheel(event)
                 onLeftClicked: if(pane.canInspect) {
                     pane.disarmAutomaticReview();
                     pane.automaticStatus="";
@@ -261,4 +284,12 @@ Rectangle {
             }
         }
     }
+    NeonScrollBar {
+        id: reviewRail
+        objectName: "taskProductionReviewRail"
+        flickable:reviewScroll;geometryMode:"viewport";edgeInset:2
+        visible:reviewScroll.visible&&scrollable
+        protectHandleDragFromAncestor:true
+    }
+
 }

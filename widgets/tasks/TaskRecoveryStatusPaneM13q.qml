@@ -29,6 +29,7 @@ Item {
 
     Flickable {
         id: scroll
+        objectName: "taskRecoveryStatusViewport"
         anchors.fill: parent
         anchors.leftMargin: -12
         anchors.rightMargin: -12
@@ -41,7 +42,7 @@ Item {
             id: body
             x: 15
             y: 4
-            width: Math.max(0, scroll.width - 34)
+            width: Math.max(0, scroll.width - 34 - recoveryRail.reservedExtent)
             spacing: 10
 
             TaskGlowText {
@@ -80,6 +81,7 @@ Item {
             }
 
             ActionButton {
+                objectName:"taskRecoveryKeyringCheck"
                 width: Math.min(parent.width, 210)
                 height: 32
                 label: ConnectionsBroker.checking
@@ -89,6 +91,7 @@ Item {
                 available: !ConnectionsBroker.checking
                 // Read-only C2a NameHasOwner probe, explicitly initiated.
                 // It does not open the keyring, inspect records or grant keys.
+                onWheel:event=>recoveryRail.handleWheel(event)
                 onLeftClicked: ConnectionsBroker.checkAvailability()
             }
 
@@ -104,6 +107,7 @@ Item {
             NotesRecoveryStatusSection {
                 width: parent.width
                 notesStore: ApolloHubNotesStore
+                scrollWheel:event=>recoveryRail.handleWheel(event)
             }
 
             Rectangle {
@@ -202,6 +206,7 @@ Item {
             // ONLY by an operator click; no new FileView or writer.
             TaskLocalSourceInspectPaneM15a {
                 width: parent.width
+                scrollWheel:event=>recoveryRail.handleWheel(event)
                 sourcePath: ApolloHubTodoStore.storagePath
                 saveRequestCount: ApolloHubTodoStore.nativeSaveRequestsM14a
                 saveInProgress: ApolloHubTodoStore.storageState === "saving"
@@ -312,4 +317,12 @@ Item {
             }
         }
     }
+    NeonScrollBar {
+        id:recoveryRail
+        objectName:"taskRecoveryStatusRail"
+        flickable:scroll;geometryMode:"viewport";edgeInset:2;rightInset:14
+        visible:scroll.visible&&scrollable
+        protectHandleDragFromAncestor:true
+    }
+
 }

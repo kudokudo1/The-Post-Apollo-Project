@@ -106,6 +106,9 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
         QTest.qWait(55)
         click(find(icon_catalog,"creationStationIconRow_"+id))
         assert icon_draft.property("selectedId")==id
+    select_catalog("artwork","cpu-dock")
+    assert find(icon_catalog,"creationStationIconSpecimen").property("previewReady")
+    assert next(r for r in rows if r["id"]=="cpu-dock")["path"]=="icons/apollo-console.svg"
     select_catalog("artwork","cpu-settings")
     settings_art=find(icon_catalog,"creationStationIconSpecimen")
     assert settings_art.property("previewReady")

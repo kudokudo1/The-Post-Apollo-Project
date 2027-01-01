@@ -203,6 +203,7 @@ FavoriteEntryStar 1.0 FavoriteEntryStar.qml
 BackDaggerButton 1.0 BackDaggerButton.qml
 
 SettingsArtwork 1.0 SettingsArtwork.qml
+ApolloConsoleArtwork 1.0 ApolloConsoleArtwork.qml
 SettingsControlArtwork 1.0 SettingsControlArtwork.qml
 ImportantClockArtwork 1.0 ImportantClockArtwork.qml
 SettingsButton 1.0 SettingsButton.qml

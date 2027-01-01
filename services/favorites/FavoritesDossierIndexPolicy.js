@@ -106,7 +106,7 @@ function menusFor(candidates,category,collectionRows) {
 function mainIcon(category) {
     const icons={
         "ALL":"✦","GROUP":"▦",
-        "CPU++":"🖥","APP CTRL":"♱",
+        "APP CTRL":"♱",
         "WEATHER":"☀","NOTIFS":"🗒",
         "RADIO":"♫","HOSPITAL":"⚚",
         "CLOCK":"🕰","PLACES":"⌖","NEW":"✚"

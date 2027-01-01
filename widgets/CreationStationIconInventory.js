@@ -254,7 +254,7 @@ var rows=[
     {"id":"sessions-phone","label":"Sessions // Phone","glyph":"☎︎","source":"modules/Sessions.qml","font":"GohuFont 11 Nerd Font Mono","group":"glyph"},
     {"id":"git-dock-branch","label":"Git dock // Branch","glyph":"","source":"modules/Git.qml","font":"GohuFont 11 Nerd Font Mono","group":"glyph"},
     {"id":"hospital-hermes","label":"Hospital // Hermes","glyph":"⚚","source":"modules/Hospital.qml","font":"Noto Sans Symbols 2","group":"glyph"},
-    {"id":"cpu-dock","label":"CPU dock // Computer","glyph":"🖥","source":"modules/Cpu.qml","font":"GohuFont 11 Nerd Font Mono","group":"emoji"},
+    {"id":"cpu-dock","label":"Apollo Console // Workstation","path":"icons/apollo-console.svg","group":"artwork","source":"assets/icons/apollo-console.svg"},
     {"id":"trash-recycle","label":"Trash // Recycle","glyph":"♻︎","source":"modules/Trash.qml","font":"","group":"glyph"},
     {"id":"diagnostic-medical","label":"Diagnostics // Medical","glyph":"⚕","source":"components/DiagnosticsDockButton.qml","font":"","group":"glyph"},
     {"id":"diagnostic-star","label":"Diagnostics // Star","glyph":"✦","source":"components/DiagnosticsDockButton.qml","font":"","group":"glyph"},

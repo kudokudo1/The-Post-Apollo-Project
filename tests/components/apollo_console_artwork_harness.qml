@@ -1,0 +1,20 @@
+import QtQuick
+import QtQuick.Window
+import "../../components"
+import "../../modules" as Modules
+import "../../widgets/cpuplus" as Cpu
+Window {
+    width: 520; height: 560; visible: true; color: Colors.black
+    property alias consoleOwner: owner
+    property alias consoleDock: dock
+    property alias favorites: favorites
+    QtObject { id: owner; property string displayName: "APOLLO CONSOLE"; property bool menuOpen: false; property int toggles: 0; function toggle() {menuOpen=!menuOpen; toggles++} }
+    Modules.Cpu { id: dock; objectName: "actualConsoleDock"; x: 24; y: 24; cpuPlusWindow: owner; width: implicitWidth; height: implicitHeight }
+    Cpu.CpuPlusFavoritesHubPane { id: favorites; objectName: "actualFavoritesPane"; x: 110; y: 24; width: 388; height: 470; area: "selector" }
+    Row { x: 24; y: 510; spacing: 12
+        Repeater {
+            model: [16,20,24,32,48]
+            ApolloConsoleArtwork { required property int modelData; objectName: "sample_"+modelData; width: modelData; height: modelData }
+        }
+    }
+}

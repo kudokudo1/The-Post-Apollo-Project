@@ -13,10 +13,10 @@ def run():
         for mode in fixture.MODE_LIST:
             family,_=fixture.editor.inventory.MODES[mode]
             values={
-                "openconnect":{"gateway":"vpn.example.invalid"},
-                "openvpn":{"remote":"vpn.example.invalid","connection-type":"password","username":"fixture","ca":str(cert)},
-                "ssh":{"remote":"vpn.example.invalid","remote-ip":"10.0.0.1","local-ip":"10.0.0.2","netmask":"255.255.255.0"},
-                "vpnc":{"IPSec gateway":"vpn.example.invalid","IPSec ID":"fixture","Xauth username":"fixture"}
+                "openconnect":{"gateway":"vpn.example.invalid","disable_udp":"yes","useragent":"FixtureNative","reported_os":"linux"},
+                "openvpn":{"remote":"vpn.example.invalid","connection-type":"password","username":"fixture","ca":str(cert),"port":"1195","proto-tcp":"yes","auth":"SHA256","password-flags":"0","password":"fictional-native-secret"},
+                "ssh":{"remote":"vpn.example.invalid","remote-ip":"10.0.0.1","local-ip":"10.0.0.2","netmask":"255.255.255.0","port":"2222","remote-dev":"2","no-tunnel-interface":"dummy0"},
+                "vpnc":{"IPSec gateway":"vpn.example.invalid","IPSec ID":"fixture","Xauth username":"fixture","Vendor":"netscreen","NAT Traversal Mode":"force-natt","interface-name":"tun-fixture","DPD idle timeout (our side)":"0","vpnc-encryption":"secure"}
             }[family]
             read=native.run(request(mode))
             assert read["code"]=="READY" and read["fields"]

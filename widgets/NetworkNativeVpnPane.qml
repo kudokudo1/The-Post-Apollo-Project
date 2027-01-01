@@ -28,15 +28,74 @@ Item {
         dispatch("read");return true
     }
     property bool discardPending: false
+    property string fileTarget:""
+    property bool fileSessionBusy:false
+    property string fileKind:""
+    property string fileOutput:""
+    property bool fileOutputSeen:false
+    property bool fileExitSeen:false
+    property bool fileExitOk:false
+    readonly property bool choosingFile:fileTarget.length>0
+    function firstVisibleInGroup(index) {
+        for(let i=index-1;i>=0;i--)if(fieldVisible(fields[i],values))return fields[i].group!==fields[index].group
+        return true
+    }
+    function fieldVisible(field,draft) {
+        const conditions=field.when??({})
+        for(const key of Object.keys(conditions)){
+            const spec=fields.find(f=>f.key===key)
+            const value=Object.prototype.hasOwnProperty.call(draft,key)?draft[key]:String(spec?.default??"")
+            if(!conditions[key].includes(value))return false
+        }
+        if(field.conditional==="TOKEN"){
+            const token=fields.find(f=>f.key==="stoken_source")
+            const selected=Object.prototype.hasOwnProperty.call(draft,"stoken_source")?draft.stoken_source:String(token?.default??"disabled")
+            return field.tokenModes?.includes(selected)??false
+        }
+        if(field.kind==="secret"){
+            const keeper=fields.find(f=>f.secretFlag===field.key)
+            if(keeper&&!keeper.locked){
+                const flag=Object.prototype.hasOwnProperty.call(draft,keeper.key)?draft[keeper.key]:keeper.default
+                if(!["0","1"].includes(flag))return false
+            }
+        }
+        return true
+    }
+    function cancelPicker(){
+        fileTarget="";fileOutput="";if(picker.running)picker.running=false;else if(fileExitSeen)fileSessionBusy=false
+    }
+    function chooseFile(field){
+        if(busy||reviewed||fileSessionBusy||field.locked||field.kind!=="path")return
+        fileTarget=field.key;fileSessionBusy=true;fileOutput="";fileOutputSeen=false;fileExitSeen=false;fileExitOk=false
+        fileKind=field.key.toLowerCase().includes("key")||field.key==="ta"||field.key.startsWith("tls-crypt")?"key":field.key.toLowerCase().includes("ca")?"ca":"client"
+        picker.running=true
+    }
+    function finishPicker(){
+        if(!choosingFile||!fileOutputSeen||!fileExitSeen)return
+        const key=fileTarget;fileTarget="";fileSessionBusy=false;let reply={}
+        try{reply=JSON.parse(fileOutput)}catch(_){}
+        fileOutput=""
+        if(fileExitOk&&reply.ok===true&&typeof reply.path==="string"&&activeForm&&!reviewed)change(key,reply.path)
+        else if(reply.code!=="CANCELLED")status="LOCAL FILE NOT ADMITTED"
+    }
+    Process{
+        id:picker
+        command:["/usr/bin/python3","-B",Quickshell.shellPath("scripts/network/enterprise_file_picker.py"),root.fileKind]
+        stdout:StdioCollector{onStreamFinished:{if(root.choosingFile){root.fileOutput=text;root.fileOutputSeen=true;root.finishPicker()}}}
+        onExited:(code,signal)=>{if(root.choosingFile){root.fileExitSeen=true;root.fileExitOk=code===0&&signal===0;root.finishPicker()}else root.fileSessionBusy=false}
+    }
     function discard() {
-        if(busy){discardPending=true;return false}
+        cancelPicker();if(busy){discardPending=true;return false}
         if(reviewed&&worker.running){return cancelReview(true)}
+        if(activeForm&&!hold)status="VPN EDIT CANCELLED"
         discardPending=false;fields=[];values=({});profileName="";receipt=null;reviewed=false;activeForm=false
         return true
     }
     function change(key, value) {
         if(busy||reviewed)return
-        let next=Object.assign({},values);next[key]=value;values=next
+        let next=Object.assign({},values);next[key]=value
+        for(const f of fields)if(!fieldVisible(f,next))delete next[f.key]
+        values=next
     }
     function valueFor(field) {
         return Object.prototype.hasOwnProperty.call(values,field.key)?values[field.key]:String(field.default??"")
@@ -47,8 +106,13 @@ Item {
         closeAfterCancel=close;operation="cancel";busy=true;reviewed=false
         worker.write(JSON.stringify({action:"cancel"})+"\n");return true
     }
+    function cancelCheck(){
+        if(!busy||!["read","review"].includes(operation))return false
+        operation="cancel-check";discardPending=true;status="CANCELLING VALIDATION";worker.running=false
+        settleExit.restart();return true
+    }
     function dispatch(action) {
-        if(busy||hold)return false
+        if(busy||hold||choosingFile)return false
         if(action==="save"){
             if(!reviewed||!worker.running)return false
             operation="save";reviewed=false;busy=true;status="SAVING INACTIVE VPN"
@@ -58,14 +122,14 @@ Item {
         request={action:action,mode:mode,receipt:receipt,name:profileName,values:values}
         status=action==="read"?"OPENING NATIVE VPN FORM":"CHECKING INSTALLED PROVIDER"
         operation=action;busy=true;terminalSeen=false
-        worker.running=true;return true
+        checkDeadline.restart();worker.running=true;return true
     }
     function receive(line) {
         let reply={}
         try {reply=JSON.parse(line)}catch(_){}
         let code=String(reply.code??"")
         const action=operation
-        request=null
+        request=null;checkDeadline.stop()
         if(action==="review"&&code==="REVIEWED"){
             busy=false;reviewed=true;operation="approval";if(discardPending){discardPending=false;cancelReview(true);return}status="REVIEWED // "+(receipt?"NEXT CONNECTION":"NEW INACTIVE PROFILE")+
                 (Number(reply.materialCount)>0?" // "+reply.materialCount+" MATERIAL ITEM(S) TO COPY":"")
@@ -91,6 +155,7 @@ Item {
         reviewed=false
         status=code==="EDITOR_UNAVAILABLE"?"INSTALLED PROVIDER UNAVAILABLE":code==="STALE_PROFILE"?"SAVED PROFILE CHANGED // REFRESH":
             code==="PROVIDER_FIELD_UNSUPPORTED"?"FIELD NOT ACCEPTED BY INSTALLED PROVIDER // CHECK OPTIONS":
+            code==="SECRET_STORAGE_REQUIRED"?"SELECT PASSWORD STORAGE BEFORE ENTERING A NEW SECRET":
             code==="SECRET_REPLACEMENT_REFUSED"||code==="MATERIAL_REPLACEMENT_REFUSED"?"EXISTING CREDENTIAL REPLACEMENT NOT ADMITTED":"CONFIGURATION REFUSED // CHECK REQUIRED FIELDS"
     }
     Process {
@@ -101,6 +166,7 @@ Item {
         stdout:SplitParser{splitMarker:"\n";onRead:line=>root.receive(line)}
         onExited:(code,signal)=>settleExit.restart()
     }
+    Timer{id:checkDeadline;interval:20000;onTriggered:if(root.busy&&["read","review"].includes(root.operation))root.status="PROVIDER STILL CHECKING // CANCEL IF NEEDED"}
     Timer {
         id:settleExit;interval:100
         onTriggered:if(!worker.running&&!root.terminalSeen){
@@ -129,44 +195,59 @@ Item {
                     required property var modelData
                     required property int index
                     width:parent.width;spacing:3
-                    visible:modelData.conditional!=="TOKEN"||modelData.tokenModes?.includes(root.valueFor({key:"stoken_source",default:"disabled"}))
-                    NetworkHashText{width:parent.width;visible:entry.index===0||root.fields[entry.index-1].group!==entry.modelData.group;text:entry.modelData.group;color:Colors.cyan;font.pixelSize:11}
+                    visible:root.fieldVisible(modelData,root.values)
+                    property bool reveal:false
+                    NetworkHashText{width:parent.width;visible:root.firstVisibleInGroup(entry.index);text:entry.modelData.group;color:Colors.cyan;font.pixelSize:11}
                     NetworkHashText{width:parent.width;text:entry.modelData.label+(entry.modelData.required?" *":"");color:Colors.white;font.pixelSize:10;wrapMode:Text.Wrap}
-                    ModeButton {
+                    NetworkSettingsModeButton {
                         objectName:"vpnNativeOption_"+entry.index
                         width:parent.width;height:visible?28:0
                         visible:["choice","flag"].includes(entry.modelData.kind)
                         interactive:!root.busy&&!root.reviewed&&!entry.modelData.locked
                         textOnly:true;bordered:true
-                        labelText:(root.valueFor(entry.modelData)||"DEFAULT").toUpperCase()
+                        labelText:String(entry.modelData.optionLabels?.[root.valueFor(entry.modelData)]??(root.valueFor(entry.modelData)||"DEFAULT")).toUpperCase()
                         onTriggered:{
-                            let options=entry.modelData.kind==="flag"?["no","yes"]:["",...entry.modelData.options]
+                            let options=entry.modelData.kind==="flag"?["no","yes"]:entry.modelData.secretFlag||entry.modelData.compound?entry.modelData.options:["",...entry.modelData.options]
                             root.change(entry.modelData.key,options[(options.indexOf(root.valueFor(entry.modelData))+1)%options.length])
                         }
                     }
                     Rectangle {
-                        width:parent.width;height:visible?29:0;visible:!["choice","flag"].includes(entry.modelData.kind)
+                        width:parent.width;height:visible?29:0;visible:!["choice","flag","notice"].includes(entry.modelData.kind)
                         color:Colors.dark;border.width:1;border.color:Colors.purple
                         ApolloTextInput {
                             objectName:"vpnNativeField_"+entry.index
-                            anchors.fill:parent;anchors.margins:5
+                            anchors.fill:parent;anchors.margins:5;clip:true
                             color:Colors.white;font.pixelSize:11
                             text:entry.modelData.locked?"EXISTING // PRESERVED":root.valueFor(entry.modelData)
                             readOnly:root.busy||root.reviewed||entry.modelData.locked===true
-                            echoMode:entry.modelData.kind==="secret"&&!entry.modelData.locked?TextInput.Password:TextInput.Normal
+                            echoMode:entry.modelData.kind==="secret"&&!entry.modelData.locked&&(!entry.reveal||root.busy||root.reviewed)?TextInput.Password:TextInput.Normal
                             readonly property bool secretMasked:echoMode===TextInput.Password
                             maximumLength:8192
                             onTextEdited:root.change(entry.modelData.key,text)
                         }
                     }
+                    NetworkHashText{width:parent.width;visible:entry.modelData.kind==="notice";text:entry.modelData.default;font.pixelSize:10;color:Colors.orange;wrapMode:Text.Wrap}
+                    NetworkSettingsModeButton {
+                        objectName:"vpnNativeReveal_"+entry.index
+                        width:parent.width;height:visible?24:0;visible:entry.modelData.kind==="secret"&&!entry.modelData.locked
+                        textOnly:true;bordered:true;labelText:entry.reveal?"HIDE":"SHOW";interactive:!root.busy&&!root.reviewed
+                        onTriggered:entry.reveal=!entry.reveal
+                    }
+                    NetworkSettingsModeButton {
+                        objectName:"vpnNativeChooseFile_"+entry.index
+                        width:parent.width;height:visible?24:0;visible:entry.modelData.kind==="path"&&!entry.modelData.locked
+                        textOnly:true;bordered:true;labelText:"CHOOSE LOCAL FILE";interactive:!root.busy&&!root.reviewed&&!root.fileSessionBusy
+                        onTriggered:root.chooseFile(entry.modelData)
+                    }
                 }
             }
             NetworkHashText{width:parent.width;visible:root.fields.length>0;text:"NO AUTOMATIC CONNECTION. EXECUTABLE WRAPPERS REFUSED. Existing credentials and material replacements remain locked.";wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.orange}
-            ModeButton{objectName:"vpnNativeReview";width:parent.width;height:28;visible:root.fields.length>0&&!root.reviewed;textOnly:true;bordered:true;labelText:"REVIEW";interactive:!root.busy&&!root.hold&&!worker.running;onTriggered:root.dispatch("review")}
-            ModeButton{objectName:"vpnNativeSave";width:parent.width;height:28;visible:root.reviewed;textOnly:true;bordered:true;labelText:"SAVE INACTIVE";interactive:!root.busy&&!root.hold;onTriggered:root.dispatch("save")}
-            ModeButton{width:parent.width;height:28;visible:root.reviewed;textOnly:true;bordered:true;labelText:"BACK TO FORM";interactive:!root.busy;onTriggered:root.cancelReview(false)}
-            ModeButton{objectName:"vpnNativeCancel";width:parent.width;height:28;textOnly:true;bordered:true;labelText:"CANCEL";interactive:!root.busy;onTriggered:root.discard()}
-            ModeButton{width:parent.width;height:28;textOnly:true;bordered:true;labelText:"INSTALLED PROVIDER FORM // FALLBACK";interactive:!root.busy&&!root.hold&&!root.reviewed;onTriggered:{let selected=root.mode;let exact=root.receipt;root.discard();root.status="";root.fallback(selected,exact)}}
+            NetworkSettingsModeButton{objectName:"vpnNativeReview";width:parent.width;height:28;visible:root.fields.length>0&&!root.reviewed;textOnly:true;bordered:true;labelText:"REVIEW";interactive:!root.busy&&!root.hold&&!root.choosingFile&&!worker.running;onTriggered:root.dispatch("review")}
+            NetworkSettingsModeButton{objectName:"vpnNativeSave";width:parent.width;height:28;visible:root.reviewed;textOnly:true;bordered:true;labelText:"SAVE INACTIVE";interactive:!root.busy&&!root.hold;onTriggered:root.dispatch("save")}
+            NetworkSettingsModeButton{width:parent.width;height:28;visible:root.reviewed;textOnly:true;bordered:true;labelText:"BACK TO FORM";interactive:!root.busy;onTriggered:root.cancelReview(false)}
+            NetworkSettingsModeButton{objectName:"vpnNativeCancelCheck";width:parent.width;height:28;visible:root.busy&&["read","review"].includes(root.operation);textOnly:true;bordered:true;labelText:"CANCEL CHECK";onTriggered:root.cancelCheck()}
+            NetworkSettingsModeButton{objectName:"vpnNativeCancel";width:parent.width;height:28;textOnly:true;bordered:true;labelText:"CANCEL";interactive:!root.busy;onTriggered:root.discard()}
+            NetworkSettingsModeButton{width:parent.width;height:28;textOnly:true;bordered:true;labelText:"INSTALLED PROVIDER FORM // FALLBACK";interactive:!root.busy&&!root.hold&&!root.reviewed;onTriggered:{let selected=root.mode;let exact=root.receipt;root.discard();root.status="";root.fallback(selected,exact)}}
         }
     }
     NeonScrollBar{id:bar;flickable:form;geometryHost:root;geometryMode:"viewport";viewportHasEndpointClearance:true;x:form.width+(reservedExtent-width)/2;visible:form.contentHeight>form.height}

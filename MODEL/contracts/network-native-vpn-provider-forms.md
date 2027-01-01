@@ -35,3 +35,41 @@ installed provider normalization for all ten categories, exact inactive save,
 and mounted Network Add/Gear. Local cloud lacks libnm and the provider runtimes;
 their actual parity and installed-provider execution remain unverified until
 those tests pass.
+
+## Follow-up: exact option controls and remaining itemized parity
+
+The second candidate adds conditional auth/IPv6, password storage choices and
+explicit masked reveal, existing local file picker plus direct input, OpenVPN
+actual cipher listing (same fixed local executable and --show-ciphers as its
+provider), exact upstream spinner bounds, one compression selector and one TLS
+key mode, certificate name verification modes, VPNC interface/encryption mapping
+and SSH tunnel-device/interface values. Existing OpenVPN owned material and
+stored secrets remain locked. Existing explicitly selected local non-OpenVPN
+certificate/key path replacement follows the current owner already supporting
+that configuration. No plaintext values from existing secret storage.
+
+The following is a control-level checklist from the real source/provider
+dialogs. "Mapped" is a source-backed control and exact backend check, not a
+claim of hosted native PASS.
+
+| Provider group | Mapped native fields/actions | Remaining |
+| --- | --- | --- |
+| OpenConnect protocol / connection | category-fixed protocol, gateway, proxy, user agent, reported OS, filesystem-ID passphrase derivation, reject invalid cert, disable UDP | Runtime host checker CSD and wrapper blocked by existing executable policy; visible explanation rather than executable input. |
+| OpenConnect certificates | CA, user cert/key, protocol-dependent machine cert/key, local file picker | PKCS#11 URI/token-backed certificate selection requires separate admitted material mechanism; token mode combo is runtime filtered; provider's actual connection-time authentication forms stay with provider, not setup form. |
+| OpenConnect token | installed token mode IDs, new token secret masked/reveal, conditional editable modes | Existing token and rotation require scoped credential replacement transaction, no GetSecrets; enrollment is not simulated. |
+| OpenVPN authentication | all four actual auth modes, username, password/storage, CA/user certificate/key/passphrase, static key/direction/local/remote IP | PKCS#11 chooser and existing managed certificate replacement still blocked. |
+| OpenVPN General | port, renegotiation, compression direction and algorithm incl legacy, TCP, device name/type, MTU/fragment/MSS, remote random/FQDN/hostname, TUN IPv6, ping/exit/restart, changed peer address, maximum routes | Actual provider version may refuse variant; review checks exact survival. Ping exit/restart mutually exclusive. |
+| OpenVPN Security | actual local cipher list, exact provider HMAC list, data ciphers and fallback, key size, NCP toggle, CRL file | CRL directory requires independent safe directory custody admission; currently displayed unavailable, no arbitrary directory read. |
+| OpenVPN TLS | name-verification mode with name/subject, server/client role, NS cert type, TLS auth/crypt/v2 mode with conditional key/direction, extra certs, cipher, min/max version, min-or-highest | Existing owned TLS material remains locked; dynamic provider-specific advanced controls not yet all qualified. |
+| OpenVPN proxy / further | HTTP/SOCKS type and conditional host/port/retry/user/password/storage, MTU discovery, connect timeout, push peer info | Existing credential replacement requires canonical custody transaction; no new writer. |
+| VPNC authentication | gateway/group/user, new user/group password and flags, hybrid mode and CA | Existing stored secret flags/secret replacements locked, provider live auth dialog preserved. |
+| VPNC Advanced | domain, vendor, app version, interface name, secure/single DES/no encryption choices, NAT traversal, DH/PFS, local port, disable DPD | Actual old provider weak/no-encryption modes are explicitly named, never default; installed plugin validation still required. Interface property is connection.interface-name rather than invented VPN data. |
+| SSH connection / authentication | gateway, remote/local IP and netmask, optional IPv6 triplet, SSH agent/password/key auth, actual Saved/Always Ask, password show/hide, local key file chooser | Agent socket is selected by actual provider at connect; never copied into profile by form. Existing secret replacement locked. |
+| SSH Advanced | port, MTU, remote device number (0–255), TAP, remote username, sudo, no remote command, no tunnel-interface name, SOCKS/local/remote bind, password prompt | Provider's actual connect-time behavior remains authoritative; no test connection/tunnel. |
+
+Exact OpenVPN compression mapping corroborated by upstream shared/utils.c
+blob d688adcbc41dbcb935c26d0435a51f68e386a29d. SSH advanced source blob
+b624945b7cde64f412cab67cc32e97dcc8aa31ad. Every submitted option is checked
+against the installed editor output; unsupported values are a visible refusal.
+
+Hosted provider and mounted tests remain required before default activation.

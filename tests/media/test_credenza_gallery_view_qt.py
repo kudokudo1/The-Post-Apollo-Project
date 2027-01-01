@@ -127,7 +127,18 @@ Window {
         assert get("mediaGalleryMetadataInk").property("text")=="MP3 / 1.2 MB"
         assert not any(get("shelfEntryExternalName_"+str(i)) for i in range(3))
         assert not get("shelfGridFolderTotal_1")
-        assert get("cassetteGalleryFilenameInk").property("text")=="Album"
+        physical=get("shelfGalleryPhysicalCassette")
+        assert physical and physical.property("frontOn") and physical.property("physicalCassette") is None
+        assert not physical.property("rotating")
+        assert get("mediaCassetteTitleInk").property("text")=="Album"
+        assert get("mediaCassetteFrontShell").property("source").toString().endswith("mp3-apollo-cassette-front.svg")
+        assert get("mediaCassetteMoldedDepth").property("source").toString().endswith("mp3-cassette-molded-depth.svg")
+        assert get("mediaCassetteMoldedDepth").isVisible()
+        assert not get("cassetteGalleryFilenameInk")
+        assert physical.property("paintScale")>0
+        physical_rect=physical.property("frontPaintBounds")
+        assert abs(physical_rect.width()*physical.property("paintScale")-physical.parentItem().width())<1
+        assert physical_rect.height()*physical.property("paintScale")<=physical.parentItem().height()+.01
         assert get("passiveCarrierFilenameInk").property("text")=="Report.txt"
         printed_doc=get("passiveCarrierFilenameInk")
         square=printed_doc.parentItem().parentItem()
@@ -149,6 +160,7 @@ Window {
         click("shelfViewGallery");w.setWidth(950);w.setHeight(700);QTest.qWait(200)
         assert layout.property("viewMode")==2 and get("shelfEntryCarrier_0").property("galleryPrintReady")
         assert layout.property("selectedPath")=="/fixture/Album"
+        assert get("shelfGalleryPhysicalCassette").property("frontOn")
         assert not any(get("shelfEntryExternalName_"+str(i)) for i in range(3))
         if os.environ.get("CREDENZA_GALLERY_SCREENSHOT"):
             w.grabWindow().save(os.environ["CREDENZA_GALLERY_SCREENSHOT"]+".wide.png")

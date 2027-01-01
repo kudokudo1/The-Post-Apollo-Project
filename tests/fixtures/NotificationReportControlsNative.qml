@@ -65,7 +65,7 @@ ShellRoot {
         const wa=h.get("reportAutomatic_weather"),sa=h.get("reportAutomatic_solar"),wm=h.get("reportManual_weather"),sm=h.get("reportManual_solar"),bay=h.get("notificationReportControls");
         const sys=h.get("reportManual_system");if(!wa||!sa||!wm||!sm||!bay||!sys)return;
         if(h.phase==="read"){
-            if(h.step===0){if(!h.check(!s.weatherReportAuto&&s.solarReportAuto&&h.entries().length===4,"actual persisted independent auto prefs and four report receipts"))return;weather.ready=true;space.ready=true;h.step++;return;}
+            if(h.step===0){if(!h.check(!s.weatherReportAuto&&s.solarReportAuto&&h.entries().length===4&&h.entries().filter(e=>e.sourceId==="weather-brief").every(e=>e.iconRole==="weather-condition"),"actual persisted independent auto prefs and four report receipts"))return;weather.ready=true;space.ready=true;h.step++;return;}
             if(h.step===1){wr.maybePublish();sr.maybePublish();if(!h.check(h.entries().length===4,"cold restart never repeats daily or manual reports"))return;console.info("REPORT_CONTROLS_PASS read");Qt.quit();return;}
         }
         if(h.step===0){
@@ -78,7 +78,7 @@ ShellRoot {
         if(h.step===2){
             if(!h.check(h.entries().length===2&&h.count("weather-brief","manual")===1&&h.count("weather-space","manual")===1&&wr.manualStatus==="STORED"&&sr.manualStatus==="STORED","exactly one real manual report per source"))return;
             const w=h.entries().find(e=>e.sourceId==="weather-brief"),z=h.entries().find(e=>e.sourceId==="weather-space");
-            if(!h.check(w.metrics.temperatureF===71&&w.metrics.weatherCode===296&&z.metrics.kp===4.7&&z.metrics.solarFluxSfu===173,"actual admitted weather and NOAA typed data"))return;
+            if(!h.check(w.metrics.temperatureF===71&&w.metrics.weatherCode===296&&w.iconRole==="weather-condition"&&/^apollo-\d{13}-[1-9]\d*$/.test(w.id)&&z.metrics.kp===4.7&&z.metrics.solarFluxSfu===173,"actual admitted weather and NOAA typed data"))return;
             if(!h.check(h.click(wa)&&s.weatherReportAuto&&!s.solarReportAuto,"weather auto toggle rearm only weather"))return;h.step++;return;}
         if(h.step===3){
             if(!h.check(h.count("weather-brief","automatic")===1&&h.count("weather-space","automatic")===0&&h.click(sa)&&s.solarReportAuto,"weather auto independently admits one existing daily event"))return;h.step++;return;}

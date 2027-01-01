@@ -21,6 +21,8 @@ on:
       - "services/notifications/NotificationGroupMedia.js"
       - "tests/notifications/test_notification_group_media.py"
       - "components/NotificationSemanticIcon.qml"
+      - "components/WeatherNotificationDeck.qml"
+      - "tests/notifications/test_weather_notification_icon_qt.py"
       - "services/notifications/NotificationSemanticIconPolicy.js"
       - "tests/notifications/test_notification_semantic_icon_policy.py"
       - "services/notifications/NotificationNativeIcon.js"
@@ -52,6 +54,8 @@ on:
       - "services/notifications/NotificationGroupMedia.js"
       - "tests/notifications/test_notification_group_media.py"
       - "components/NotificationSemanticIcon.qml"
+      - "components/WeatherNotificationDeck.qml"
+      - "tests/notifications/test_weather_notification_icon_qt.py"
       - "services/notifications/NotificationSemanticIconPolicy.js"
       - "tests/notifications/test_notification_semantic_icon_policy.py"
       - "services/notifications/NotificationNativeIcon.js"
@@ -135,3 +139,4 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb xauth libxcb-cursor0 libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-render-util0
           python -m pip install PySide6==6.10.1
           xvfb-run -a python -B tests/notifications/test_notification_contact_fit_qt.py
+          xvfb-run -a python -B tests/notifications/test_weather_notification_icon_qt.py

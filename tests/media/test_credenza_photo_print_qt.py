@@ -226,6 +226,41 @@ Window {{
         assert paper and aperture and image and lip
         assert image.isVisible()
         return paper,aperture,image,lip
+    def tooth_witness(paper,aperture,instant,save=None):
+        emboss=named("photoFrameEmboss",paper);assert emboss
+        grab=emboss.grabToImage();QTest.qWait(80);texture=grab.image()
+        assert not texture.isNull()
+        sx=texture.width()/paper.width();sy=texture.height()/paper.height()
+        def alpha(x,y):return texture.pixelColor(int(x*sx),int(y*sy)).alpha()
+        for xf in (.2,.5,.8):
+            for yf in (.2,.5,.8):
+                assert alpha(aperture.x()+aperture.width()*xf,aperture.y()+aperture.height()*yf)==0
+        if instant:
+            seam=named("photoInstantSeam",paper);gloss=named("photoInstantGloss",paper)
+            assert seam and gloss and emboss.z()<gloss.z()<seam.z()
+            y0=int((seam.y()+2)*sy);y1=int((paper.height()-2)*sy)
+            x0=int(3*sx);x1=int((paper.width()-3)*sx)
+            values=[texture.pixelColor(x,y).alpha() for y in range(y0,y1) for x in range(x0,x1)]
+            assert values and max(values)>20
+            assert max(values)-min(values)>25 and max(values)<170,(paper.width(),min(values),max(values))
+            # Actual translucent bottom laminate must not hide the texture.
+            final=paper.grabToImage();QTest.qWait(80);rendered=final.image()
+            assert not rendered.isNull()
+            diff=[]
+            for y in range(y0,y1):
+                for x in range(x0,x1-1):
+                    a,b=rendered.pixelColor(x,y),rendered.pixelColor(x+1,y)
+                    diff.append(abs((a.red()+a.green()+a.blue())-(b.red()+b.green()+b.blue()))/3)
+            assert max(diff)>3 and sum(diff)/len(diff)>.45,(paper.width(),sum(diff)/len(diff))
+            if save:assert rendered.save(save)
+        top=named("photoRecessTopShadow",aperture);right=named("photoRecessRightShadow",aperture);bottom=named("photoRecessBottomShadow",aperture)
+        assert top and right and bottom
+        assert top.y()==0 and abs(right.x()+right.width()-aperture.width())<.01
+        assert abs(bottom.y()+bottom.height()-aperture.height())<.01
+        assert .5<=top.height()<=1.35 and .5<=right.width()<=1.35 and bottom.height()<top.height()*.5
+        for shade in (top,right):
+            g=shade.grabToImage();QTest.qWait(65);im=g.image()
+            assert not im.isNull() and any(im.pixelColor(x,y).alpha()>8 for x in range(im.width()) for y in range(im.height()))
     for width in (1080,880):
         w.setWidth(width);QTest.qWait(150)
         for row_index,expected,instant,wide in ((0,"#fff4dc",True,True),(1,"#dcf3fa",False,False),(2,"#fff4dc",True,False),(3,"#dcf3fa",False,True)):
@@ -244,6 +279,8 @@ Window {{
                 assert abs(aperture.width()/aperture.height()-76.81/78.94)<.002
             emboss=named("photoFrameEmboss",tile(row_index))
             assert emboss and named("photoTransparentLaminate",tile(row_index))
+            output=os.environ.get("CREDENZA_PHOTO_SCREENSHOT")
+            tooth_witness(paper,aperture,instant,output+".gallery-tooth.png" if output and width==1080 and row_index==0 else None)
             grab=emboss.grabToImage();QTest.qWait(70);texture=grab.image()
             assert not texture.isNull()
             assert any(texture.pixelColor(x,y).alpha()>0 for x in range(3,texture.width()-3) for y in range(1,max(2,int(aperture.y())-1)))
@@ -277,6 +314,8 @@ Window {{
         loose_item=named("mediaDeckPassiveFileCarrier")
         paper,aperture,image,lip=print_item(loose_item)
         assert image.property("source").toString().endswith(expected["photo"]["png"])
+        output=os.environ.get("CREDENZA_PHOTO_SCREENSHOT")
+        tooth_witness(paper,aperture,expected["photo"]["format"]=="png",output+".loose-tooth.png" if output and i==0 else None)
         # Actual shared mouth receives exact middle/right actions on photo grip;
         # clicking the non-paper side of the exposed hull must not feed.
         mouth=named("photoActualMouth");assert mouth.property("photoPacket")

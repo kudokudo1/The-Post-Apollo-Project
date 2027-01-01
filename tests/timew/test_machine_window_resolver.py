@@ -60,7 +60,13 @@ bad_output = copy.deepcopy(workspaces)
 bad_output[1]["output"] = "OTHER"
 assert m.resolve(stored, outputs, bad_output, source)["counts"]["blocked"] == 1
 assert m.resolve(stored, [], workspaces, source)["counts"]["blocked"] == 1
-assert m.resolve(stored, outputs, workspaces[:1], source)["counts"]["blocked"] == 1
+missing = m.resolve(stored, outputs, workspaces[:1], source)
+assert missing["counts"]["candidate"] == 1
+assert missing["candidates"][0]["reason"] == "RECREATE NUMBERED WORKSPACE ON SAVED MONITOR"
+assert m.resolve(stored, outputs, workspaces[:1], tree())["candidates"][0]["reason"] == "APP NOT RUNNING"
+other_outputs = outputs + [{"name": "OTHER", "active": True, "rect": rect}]
+other_workspaces = [{"name": "1", "output": "OTHER"}]
+assert m.resolve(stored, other_outputs, other_workspaces, source)["counts"]["blocked"] == 1
 bad = copy.deepcopy(stored)
 bad["windows"].append(copy.deepcopy(bad["windows"][0]))
 assert m.resolve(bad, outputs, workspaces, source)["counts"]["manual"] == 1

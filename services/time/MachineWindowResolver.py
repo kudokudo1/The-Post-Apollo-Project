@@ -20,6 +20,7 @@ from MachineSwayRead import _read_json, normalize, PreviewError
 MAX_REQUEST_BYTES = 262144
 MAX_CANDIDATES = 40
 SAFE_WORKSPACE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
+NUMBERED_WORKSPACE = re.compile(r"[1-9][0-9]{0,2}\Z")
 
 
 class ResolutionError(ValueError):
@@ -106,12 +107,15 @@ def resolve(saved_document, outputs, workspaces, tree):
         reason = "AMBIGUOUS APP INSTANCES"
         con_id = None
         origin = None
-        if output not in active_outputs or destination not in current_workspaces:
+        target_missing = destination not in current_workspaces
+        if output not in active_outputs:
             category, reason = "blocked", "TARGET WORKSPACE OR MONITOR ABSENT"
-        elif current_workspaces[destination] != output:
+        elif not target_missing and current_workspaces[destination] != output:
             category, reason = "blocked", "WORKSPACE ON DIFFERENT MONITOR"
         elif not SAFE_WORKSPACE.fullmatch(destination):
             category, reason = "manual", "WORKSPACE NAME REQUIRES MANUAL REVIEW"
+        elif target_missing and not NUMBERED_WORKSPACE.fullmatch(destination):
+            category, reason = "blocked", "MISSING WORKSPACE IS NOT NUMBERED"
         elif len(expected) != 1 or len(matches) != 1:
             if not matches:
                 category, reason = "manual", "APP NOT RUNNING"
@@ -121,10 +125,15 @@ def resolve(saved_document, outputs, workspaces, tree):
             if (win["con_id"] is None or win["fullscreen"]
                     or win["floating"] != desired["floating"]):
                 category, reason = "manual", "WINDOW STATE REQUIRES REVIEW"
+            elif target_missing and current_workspaces.get(origin) != output:
+                category, reason = "blocked", "CREATE WORKSPACE ON SAVED MONITOR FIRST"
             elif origin == destination:
                 category, reason = "already", "WINDOW ALREADY ON TARGET WORKSPACE"
+            elif not NUMBERED_WORKSPACE.fullmatch(destination):
+                category, reason = "manual", "WORKSPACE NAME REQUIRES MANUAL REVIEW"
             else:
-                category, reason = "candidate", "UNIQUE LIVE WINDOW; NOT YET APPROVED"
+                category, reason = "candidate", ("RECREATE NUMBERED WORKSPACE ON SAVED MONITOR"
+                                               if target_missing else "UNIQUE LIVE WINDOW; NOT YET APPROVED")
                 con_id = win["con_id"]
         totals[category] += 1
         if len(results) < MAX_CANDIDATES:

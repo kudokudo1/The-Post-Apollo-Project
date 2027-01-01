@@ -2912,9 +2912,9 @@ PanelWindow {
                     const actions = c.moved + c.opened + c.in_place;
                     const attention = c.skipped + c.pending;
                     timew.machineAutoRestoreStatus =
-                        (attention ? "PARTIAL RESTORE" : "RESTORE COMPLETE")
+                        (attention ? "PARTIAL WORKSPACE RESTORE" : "WORKSPACE RESTORE COMPLETE")
                         + " // " + actions + " READY // " + attention
-                        + " NEED ATTENTION";
+                        + " NEED ATTENTION // EXACT SIZE/POSITION NOT RESTORED";
                 } catch (error) {
                     timew.machineAutoRestoreStatus = "RESTORE RESULT UNAVAILABLE";
                 }

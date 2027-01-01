@@ -37,7 +37,7 @@ Item {
                     }
                     GohuText {
                         width:parent.width;wrapMode:Text.Wrap;font.pixelSize:9;color:Colors.cyan
-                        text:"Synthetic normalized samples only. Actual CPU++ / KillStore graph renderer; no live collection."
+                        text:"Synthetic normalized samples only. Actual APOLLO CONSOLE / KillStore graph renderer; no live collection."
                     }
                 }
             }

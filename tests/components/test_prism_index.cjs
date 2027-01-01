@@ -421,3 +421,13 @@ test("each Prism header opens a physical child surface with its own page and con
         parent=child;
     }
 });
+
+
+test("Apollo Console title is the existing CPU owner and not a renamed metric or spatial identity",()=>{
+    const cpu=fs.readFileSync(path.join(__dirname,"../../widgets/CpuPlusW.qml"),"utf8");
+    const shell=fs.readFileSync(path.join(__dirname,"../../shell.qml"),"utf8");
+    assert.match(cpu,/readonly property string displayName: "APOLLO CONSOLE"/);
+    assert.match(cpu,/widgetName: cpuPlusWindow\.displayName/);
+    assert.match(cpu,/widgetHeading: cpuPlusWindow\.displayName/);
+    assert.match(shell,/widgetId: "cpu"\s+displayName: cpuPlusWindow\.displayName/);
+});

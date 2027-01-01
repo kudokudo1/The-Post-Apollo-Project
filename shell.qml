@@ -1830,7 +1830,7 @@ PanelWindow {
                     registry: sharedWidgetRegistry
                     owner: cpuPlusWindow
                     widgetId: "cpu"
-                    displayName: "CPU++"
+                    displayName: cpuPlusWindow.displayName
                 }
 
                 screen: shellRoot.screen

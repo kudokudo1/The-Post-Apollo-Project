@@ -62,15 +62,15 @@ function offer(hub, packet, nowMs) {
     // capacity. Existing Hub owns popup suppression, history and preferences.
     let message = "Requested managed NVMe target: " + p.target_gib + " GiB. ";
     if (p.kind === "READY_ADVISORY")
-        message += "Conditions appeared eligible at the last check. Open CPU++ to recheck and authorize.";
+        message += "Conditions appeared eligible at the last check. Open APOLLO CONSOLE to recheck and authorize.";
     else if (p.kind === "EXPIRED" || p.kind === "CANCELLED")
         message += "Request " + p.kind.toLowerCase() + ". No adjustment is verified.";
     else
-        message += "Last check: " + p.code.replace(/_/g, " ") + ". Review CPU++.";
+        message += "Last check: " + p.code.replace(/_/g, " ") + ". Review APOLLO CONSOLE.";
     const entry = {
-        id: p.event_id, source: "CPU++", sourceId: "cpu-plus-memory-queue",
+        id: p.event_id, source: "APOLLO CONSOLE", sourceId: "cpu-plus-memory-queue",
         category: "internal", severity: kinds[p.kind][1],
-        title: "CPU++ // MEMORY " + kinds[p.kind][0],
+        title: "APOLLO CONSOLE // MEMORY " + kinds[p.kind][0],
         message: message, tags: ["cpu-plus", "memory", "adjustment-queue"],
         metrics: { targetGiB: p.target_gib, originalActualKiB: p.original_actual_kib },
         context: { origin: "apollo", domain: "system", resourceId: "memory",

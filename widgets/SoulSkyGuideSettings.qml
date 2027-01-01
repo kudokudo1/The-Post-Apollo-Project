@@ -48,7 +48,7 @@ Column{
         if(observer==="cpu"){
             const place=Observer.admittedPlace(PlaceRegistry.storageState,PlaceRegistry.effectivePlace);
             const value=Observer.draftGuide(mode,place,mode==="fixed"?utcField.text.trim():new Date().toISOString().slice(0,19));
-            if(!value||!doc.validSkyGuide(value)){notice="CPU++ LOCATION UNAVAILABLE // CHOOSE MANUAL";return false;}
+            if(!value||!doc.validSkyGuide(value)){notice="APOLLO CONSOLE LOCATION UNAVAILABLE // CHOOSE MANUAL";return false;}
             return value;
         }
         const value={mode:mode,lat:Number(lat.text),lon:Number(lon.text),utc:mode==="fixed"?utcField.text.trim():new Date().toISOString().slice(0,19)};
@@ -79,12 +79,12 @@ Column{
         id:observerModes;width:parent.width;height:implicitHeight;spacing:2;visible:["fixed","live"].includes(panel.mode)
         columns:panel.draftOnly&&width<205?1:2
         SoulSettingsModeButton{objectName:panel.objectPrefix+"Observer_manual";width:(observerModes.width-(observerModes.columns-1)*observerModes.spacing)/observerModes.columns;height:24;textOnly:true;bordered:panel.draftOnly||panel.settingsBorders;idleBorderGlowEnabled:panel.settingsBorders;labelText:"MANUAL OBSERVER";labelFontSize:9;selected:panel.observer==="manual";onTriggered:{panel.observer="manual";panel.cpuRequested=false;panel.notice="";}}
-        SoulSettingsModeButton{objectName:panel.objectPrefix+"Observer_cpu";width:(observerModes.width-(observerModes.columns-1)*observerModes.spacing)/observerModes.columns;height:24;textOnly:true;bordered:panel.draftOnly||panel.settingsBorders;idleBorderGlowEnabled:panel.settingsBorders;labelText:"USE CPU++ LOCATION";labelFontSize:9;selected:panel.observer==="cpu";onTriggered:{panel.observer="cpu";panel.cpuRequested=true;panel.notice="";}}
+        SoulSettingsModeButton{objectName:panel.objectPrefix+"Observer_cpu";width:(observerModes.width-(observerModes.columns-1)*observerModes.spacing)/observerModes.columns;height:24;textOnly:true;bordered:panel.draftOnly||panel.settingsBorders;idleBorderGlowEnabled:panel.settingsBorders;labelText:"USE APOLLO CONSOLE LOCATION";labelFontSize:9;selected:panel.observer==="cpu";onTriggered:{panel.observer="cpu";panel.cpuRequested=true;panel.notice="";}}
     }
     GuideLabel{
         objectName:panel.objectPrefix+"CpuLocationStatus";width:parent.width;visible:["fixed","live"].includes(panel.mode)&&panel.observer==="cpu"
-        text:panel.mode==="fixed"&&!panel.draftOnly&&!panel.cpuRequested&&panel.current?.observer==="cpu"?"PINNED CPU++ OBSERVER // "+panel.current.lat+", "+panel.current.lon+" • "+panel.current.utc+" UTC":
-            panel.cpuPlace?(panel.mode==="fixed"?"CPU++ LOCATION // PIN COORDINATES AT CREATE / APPLY":"CPU++ LOCATION // FOLLOW HOME / EXPLORE"):"CPU++ LOCATION UNAVAILABLE // MANUAL AVAILABLE"
+        text:panel.mode==="fixed"&&!panel.draftOnly&&!panel.cpuRequested&&panel.current?.observer==="cpu"?"PINNED APOLLO CONSOLE OBSERVER // "+panel.current.lat+", "+panel.current.lon+" • "+panel.current.utc+" UTC":
+            panel.cpuPlace?(panel.mode==="fixed"?"APOLLO CONSOLE LOCATION // PIN COORDINATES AT CREATE / APPLY":"APOLLO CONSOLE LOCATION // FOLLOW HOME / EXPLORE"):"APOLLO CONSOLE LOCATION UNAVAILABLE // MANUAL AVAILABLE"
         font.pixelSize:9;color:panel.cpuPlace?Colors.cyan:Colors.yellow;wrapMode:Text.Wrap
     }
     Row{

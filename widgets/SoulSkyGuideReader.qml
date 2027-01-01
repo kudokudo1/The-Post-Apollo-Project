@@ -26,7 +26,7 @@ Item{
     property var pending:null
     function refresh(){
         if(!sampling||!guide||worker.running||pending)return;
-        if(!resolvedGuide){notice="CPU++ LOCATION UNAVAILABLE";return;}
+        if(!resolvedGuide){notice="APOLLO CONSOLE LOCATION UNAVAILABLE";return;}
         const utc=guide.mode==="live"?new Date().toISOString().slice(0,19):guide.utc;
         pending={key:key,lat:resolvedGuide.lat,lon:resolvedGuide.lon,utc:utc};notice="SAMPLING LOCAL ASTROTERM";worker.running=true;
     }

@@ -76,11 +76,11 @@ Scope {
     function publishRecord(record,id,day,trigger){
         NotificationsService.pushRich({
             "id": id,
-            "source": "CPU++",
+            "source": "APOLLO CONSOLE",
             "sourceId": "cpu-plus-system",
             "category": "internal",
             "severity": "normal",
-            "title": "CPU++ // SYSTEM REPORT",
+            "title": "APOLLO CONSOLE // SYSTEM REPORT",
             "message": SystemPolicy.summary(record),
             "tags": ["cpu-plus", "system", "observation", "report"],
             "metrics": {

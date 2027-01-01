@@ -23,7 +23,7 @@ assert "function onRefreshed() { producer.observe(); }" in src
 assert "NotificationsService.historyReady" in src
 assert 'NotificationsService.pushRich({' in src
 assert "function pushRich(notification)" in service
-assert '"source": "CPU++"' in src
+assert '"source": "APOLLO CONSOLE"' in src
 assert '"sourceId": "cpu-plus-resource-pressure"' in src
 assert '"origin": "apollo"' in src
 assert '"domain": "system"' in src
@@ -159,7 +159,7 @@ snapshot(91,60,95,1000);
 snapshot(91,60,95,2900);
 snapshot(91,60,95,4800);
 assert.strictEqual(sent.length,1);
-assert.strictEqual(sent[0].title,'CPU++ // MEMORY PRESSURE');
+assert.strictEqual(sent[0].title,'APOLLO CONSOLE // MEMORY PRESSURE');
 assert.strictEqual(sent[0].severity,'warning');
 assert.strictEqual(sent[0].context.metric,'memory');
 assert.strictEqual(sent[0].context.resourceId,'memory');
@@ -172,7 +172,7 @@ snapshot(97.2,98,98,8600);
 snapshot(97.2,98,98,10500);
 assert.strictEqual(sent.filter(x=>x.severity==='critical').length,2,
   'both memory and storage can escalate independently');
-assert(sent.some(x=>x.title==='CPU++ // ROOT STORAGE CRITICAL'));
+assert(sent.some(x=>x.title==='APOLLO CONSOLE // ROOT STORAGE CRITICAL'));
 assert(sent.some(x=>x.context.resourceId==='storage'
                    && x.context.resourceLabel==='ROOT STORAGE'
                    && x.context.eventType==='resource-pressure-critical'));

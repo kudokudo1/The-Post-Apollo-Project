@@ -28,11 +28,11 @@ Column{
                 function choose(){
                     const mode=modelData.id;
                     if(mode==="grid"||mode==="random"){root.draft.setWorkspaceBackground({mode:mode});root.notice="";return;}
-                    if(mode==="live"){root.draft.setWorkspaceBackground({mode:"live",observer:"cpu"});root.notice="FOLLOWS ACCEPTED CPU++ LOCATION WHEN WORKSPACE VISIBLE";return;}
+                    if(mode==="live"){root.draft.setWorkspaceBackground({mode:"live",observer:"cpu"});root.notice="FOLLOWS ACCEPTED APOLLO CONSOLE LOCATION WHEN WORKSPACE VISIBLE";return;}
                     const place=Observer.admittedPlace(PlaceRegistry.storageState,PlaceRegistry.effectivePlace);
-                    if(!place){root.notice="CPU++ LOCATION UNAVAILABLE // FIXED NOT CHANGED";return;}
+                    if(!place){root.notice="APOLLO CONSOLE LOCATION UNAVAILABLE // FIXED NOT CHANGED";return;}
                     const guide=Observer.draftGuide("fixed",place,new Date().toISOString().slice(0,19));
-                    if(root.draft.setWorkspaceBackground(guide))root.notice="PINNED ACCEPTED CPU++ LOCATION AND UTC IN LOCAL WORKSPACE";
+                    if(root.draft.setWorkspaceBackground(guide))root.notice="PINNED ACCEPTED APOLLO CONSOLE LOCATION AND UTC IN LOCAL WORKSPACE";
                 }
                 onTriggered:choose()
                 Keys.onReturnPressed:choose()
@@ -55,6 +55,6 @@ Column{
     }
     SoulMenuHashText{
         objectName:"soulWorkspaceBackgroundStatus";width:parent.width;wrapMode:Text.Wrap;font.pixelSize:9;color:Colors.cyan
-        text:root.notice|| (root.draft.workspaceBackground.mode==="fixed"?"FIXED LOCAL OBSERVER • "+root.draft.workspaceBackground.utc+" UTC":root.draft.workspaceBackground.mode==="live"?"LIVE CPU++ OBSERVER REFERENCE // NO COORDINATES COPIED":"GRID OR PROCEDURAL STARS; ASTRO FIXED PINS ACCEPTED CPU++ LOCATION AND UTC; LIVE FOLLOWS CPU++.")
+        text:root.notice|| (root.draft.workspaceBackground.mode==="fixed"?"FIXED LOCAL OBSERVER • "+root.draft.workspaceBackground.utc+" UTC":root.draft.workspaceBackground.mode==="live"?"LIVE APOLLO CONSOLE OBSERVER REFERENCE // NO COORDINATES COPIED":"GRID OR PROCEDURAL STARS; ASTRO FIXED PINS ACCEPTED APOLLO CONSOLE LOCATION AND UTC; LIVE FOLLOWS APOLLO CONSOLE.")
     }
 }

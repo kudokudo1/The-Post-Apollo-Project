@@ -60,7 +60,7 @@ function facetsFor(event) {
     if (inFamily(explicitDomain, ["system", "weather", "social", "media"]))
         domain = explicitDomain;
     else if (origin === "apollo" && (
-                source === "cpu++" || source === "appcontrol"
+                source === "cpu++" || source === "apollo console" || source === "appcontrol"
                 || sourceId.indexOf("cpu-plus") === 0))
         domain = "system";
     else if (origin === "apollo" && (

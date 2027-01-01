@@ -265,7 +265,7 @@ Column {
     }
     TaskGlowText {
         width: parent.width
-        text: "CPU++ // SETTINGS // CONNECTIONS owns consent and key access."
+        text: "APOLLO CONSOLE // SETTINGS // CONNECTIONS owns consent and key access."
         color: Colors.cyan
         font.pixelSize: 9
         wrapMode: Text.WordWrap

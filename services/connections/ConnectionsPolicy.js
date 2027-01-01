@@ -61,7 +61,7 @@ function tasksRecoveryRow(data) {
         context:"CHECKPOINT // NOT INSPECTED // GRANTS CLOSED",
         consumers:"TASKS // EDITOR / LOCAL RECOVERY",
         permissions:"ENCRYPTED DRAFT CAPTURE // UNLOCK AND PREVIEW // SCOPED DELETE (DISABLED)",
-        setup:"CPU++ CONNECTIONS SHOWS KEYRING PRESENCE ONLY. "
+        setup:"APOLLO CONSOLE CONNECTIONS SHOWS KEYRING PRESENCE ONLY. "
             + "OPEN TASKS > SYNC > RECOVERY FOR THE LOCAL STATUS VIEW. "
             + "NO REAL KEY RELEASE, DRAFT CAPTURE OR RESTORE IS ENABLED.",
         action:"INSPECT"
@@ -106,7 +106,7 @@ function build(input) {
          setup:"OPEN TELEGRAM switches to the existing Social Telegram pane. "
              + "Its owned adapter checks the actual selected shared/private session. "
              + "Pairing requires a further explicit QR or phone action. "
-             + "CPU++ does not see credentials or prove a signed-in account.",
+             + "APOLLO CONSOLE does not see credentials or prove a signed-in account.",
          action:"OPEN TELEGRAM"},
         {id:"notifications", title:"NOTIFICATIONS",
          status:notificationsActive ? "LOCAL ENGINE READY" : "LOCAL ENGINE WAITING",

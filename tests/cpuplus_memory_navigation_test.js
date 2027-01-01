@@ -448,7 +448,7 @@ console.log("CPU++ M11d punctuation escaping, inset bars and info contract PASS"
 assert.match(pane,/readonly property int detailMeterHeight: Math.max\(12, Math.round\(12\*detailScale\)\)/);
 assert.doesNotMatch(pane,/spacing: root.capDetailsActive \? 3 : 5|height: root.capDetailsActive \? 34 : 40|height: root.capDetailsActive \? 22 : 25/);
 assert.match(pane,/showRefresh: !root.headerRefreshAvailable/);
-assert.match(cpuWindowM9,/managedReloadAccessibleName: "Refresh CPU\+\+ observations"/);
+assert.match(cpuWindowM9,/managedReloadAccessibleName: "Refresh " \+ cpuPlusWindow\.displayName \+ " observations"/);
 assert.match(cpuWindowM9,/reloadSupported: false/);
 assert.match(cpuWindowM9,/reloadAvailable: cpuPlusWindow\.menuOpen && \(!cpuPlusWindow\.activeMemoryPane \|\| !cpuPlusWindow\.activeMemoryPane\.refreshBusy\)/);
 assert.match(cpuWindowM9,/onManagedReloadRequested: cpuPlusWindow\.refreshCpuMenu\(\)/);

@@ -53,6 +53,7 @@ ShellRoot {
     const w=h.owners[h.index],p=h.placement(w),name=h.ids[h.index]+"PositionDrag",frame=h.findFrame(h.windowFor(w).contentItem,name);
     if(h.phase===0){h.peers=h.peerPose();w.menuOpen=true;h.phase++;return;}
     if(!frame)return;
+    if(w===cpu&&!h.check(cpu.displayName==="APOLLO CONSOLE"&&frame.widgetName===cpu.displayName&&frame.widgetHeading===cpu.displayName,"actual Apollo Console title, existing geometry identity"))return;
     const grip=h.find(frame,name),cube=h.find(frame,"managedHeaderCube");
     if(h.phase===1){if(!grip?.visible)return;if(!h.check(grip.enabled&&grip.width>48,"actual shared heading grip"))return;
       if(h.gesture(w,frame,grip))h.phase++;return;}

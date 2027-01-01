@@ -69,15 +69,15 @@ Scope {
                          ? " // RPM returned to the reported minimum or above."
                          : " // Repeated readings warrant inspection; "
                            + "this does not prove a hardware failure.")
-                      + " Review CPU++ THERMAL // FANS.";
+                      + " Review APOLLO CONSOLE THERMAL // FANS.";
 
         NotificationsService.pushRich({
-            "source": "CPU++",
+            "source": "APOLLO CONSOLE",
             "sourceId": "cpu-plus-fan-health",
             "category": "internal",
             "severity": recovered ? "normal" : "warning",
-            "title": recovered ? "CPU++ // FAN RPM RECOVERED"
-                               : "CPU++ // FAN RPM BELOW MINIMUM",
+            "title": recovered ? "APOLLO CONSOLE // FAN RPM RECOVERED"
+                               : "APOLLO CONSOLE // FAN RPM BELOW MINIMUM",
             "message": message,
             "tags": ["cpu-plus", "system", "fan-health", "hwmon"],
             "metrics": {

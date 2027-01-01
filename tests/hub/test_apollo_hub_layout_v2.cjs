@@ -287,7 +287,7 @@ assert.equal(chooser.items.find(row=>row.id==="time").available,false);
 assert.equal(chooser.availableCount,6);
 assert.equal(chooser.items.find(row=>row.id==="audio").available,true);
 assert.equal(chooser.items.find(row=>row.id==="social").available,true);
-assert.equal(chooser.items.find(row=>row.id==="cpu").title,"CPU++");
+assert.equal(chooser.items.find(row=>row.id==="cpu").title,"APOLLO CONSOLE");
 
 const queryCpu=layout.moduleChoices(chooserLayout,0,0,0," CpU ");
 assert.equal(queryCpu.state,"ready");

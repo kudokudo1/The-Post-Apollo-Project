@@ -690,7 +690,7 @@ Item {
                                 modelData==="WEATHER" || modelData==="PLACES"
                                 ? 23 : 18
                             Accessible.role: Accessible.Button
-                            Accessible.name: modelData+" favorites filter"
+                            Accessible.name: Dossier.categoryLabel(modelData)+" favorites filter"
                             readonly property bool filterOpen:
                                 pane.filterMode===modelData
                             selected: filterOpen
@@ -1003,7 +1003,7 @@ Item {
                                 width: parent.width
                                 text: modelData.readOnly
                                     ? modelData.favoriteType+" // READ ONLY"
-                                    : modelData.category
+                                    : Dossier.categoryLabel(modelData.category)
                                       +" // "+(modelData.readOnly?"READ ONLY":modelData.isPinned?"PINNED":"SAVED")
                                 textFormat: Text.PlainText
                                 color: favoriteRow.isOpen ? Colors.magenta : Colors.orange
@@ -1239,7 +1239,7 @@ Item {
         QuietText {
             width: parent.width
             text: pane.selectedResource
-                ? pane.selectedResource.category+" // "
+                ? Dossier.categoryLabel(pane.selectedResource.category)+" // "
                     +(pane.selectedResource.readOnly
                       ? (pane.selectedResource.owner==="weather-home"
                          ? "WEATHER HOME-OWNED // READ ONLY"

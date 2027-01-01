@@ -31,7 +31,7 @@ assert 'cpuPlusWindow.menuOpen' in cpu
 assert 'function onRefreshed() { producer.observe(); }' in producer
 assert 'if (!telemetry || telemetry.errorText' in producer
 assert 'NotificationsService.pushRich({' in producer
-assert '"source": "CPU++"' in producer
+assert '"source": "APOLLO CONSOLE"' in producer
 assert '"sourceId": "cpu-plus"' in producer
 assert '"category": "internal"' in producer
 assert 'critical ? "critical" : "warning"' in producer

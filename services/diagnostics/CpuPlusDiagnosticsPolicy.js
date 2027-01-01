@@ -198,7 +198,7 @@ function noticeFor(job, report) {
                     threads: "THREAD SAMPLE", census: "PROCESS CENSUS", storage: "STORAGE OBSERVE", appcontrol: "APPCONTROL TEST", workflow: "DIAGNOSTIC WORKFLOW", stall: "UI STALL OBSERVE", hostcpu: "HOST CPU OBSERVE", gpu: "GPU OBSERVE", diskio: "DISK I/O OBSERVE", swapio: "SWAP OBSERVE", netio: "NETWORK OBSERVE", dump: "POST-APOLLO DUMP"};
     return {
         id: "apollo-cpu-diag-" + report.id,
-        source: "CPU++",
+        source: "APOLLO CONSOLE",
         sourceId: "cpu-plus-diagnostics",
         category: "internal",
         severity: report.status === "COMPLETE" ? "normal" : "warning",
@@ -558,12 +558,12 @@ function summarize(kind, text) {
             const d=appControlMetrics(text);
             if (!d) return null;
             const line=(name,x)=>name+" // "+(x.count?x.total.toFixed(1)+"% total / "+x.main.toFixed(1)+"% main ("+x.count+" samples)":"N/A");
-            return "PID // "+d.pid+"\n"+line("MIXED / WHOLE CAPTURE",d.all)+"\n"+line("APP",d.app)+"\n"+line("KILL",d.kill)+"\n"+line("CPU++ KILL",d.cpuKill)
+            return "PID // "+d.pid+"\n"+line("MIXED / WHOLE CAPTURE",d.all)+"\n"+line("APP",d.app)+"\n"+line("KILL",d.kill)+"\n"+line("APOLLO CONSOLE KILL",d.cpuKill)
                 +"\nOPENINGS // "+d.openings+(d.openings?" / mean "+d.openingMean.toFixed(1)+" ms / max "+d.openingMax+" ms":" / N/A")
                 +Object.keys(d.selection).filter(k=>d.selection[k].length).map(k=>"\n"+k.toUpperCase()+" // mean "+(d.selection[k].reduce((a,b)=>a+b,0)/d.selection[k].length).toFixed(1)+" ms").join("")
                 +Object.keys(d.killWork).sort((a,b)=>d.killWork[b].totalMs-d.killWork[a].totalMs).map(k=>"\nKILL "+k.toUpperCase()+" // "+d.killWork[k].count+" calls / "+d.killWork[k].totalMs+" ms summed / "+d.killWork[k].maxMs+" ms max").join("")
                 +Object.keys(d.work).sort((a,b)=>d.work[b].maxMs-d.work[a].maxMs).map(k=>"\n"+k.toUpperCase()+" // "+d.work[k].count+" calls / "+d.work[k].totalMs+" ms summed / "+d.work[k].maxMs+" ms max").join("")
-                +"\nStable-mode CPU intervals only; KILL is AppControl, CPU++ KILL is the recipient. Both-open and transition intervals are excluded from those buckets. Whole capture includes closed/other/mixed. Work mode is observed at completion, not necessarily throughout the call. Event-loop gaps may overlap measured work; do not add them as CPU time. Stage timings are synchronous wall time, not CPU attribution or first paint. 100% = one core.";
+                +"\nStable-mode CPU intervals only; KILL is AppControl, APOLLO CONSOLE KILL is the recipient. Both-open and transition intervals are excluded from those buckets. Whole capture includes closed/other/mixed. Work mode is observed at completion, not necessarily throughout the call. Event-loop gaps may overlap measured work; do not add them as CPU time. Stage timings are synchronous wall time, not CPU attribution or first paint. 100% = one core.";
         }
         if (kind === "inventory") {
             const data = JSON.parse(text);

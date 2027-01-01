@@ -159,7 +159,7 @@ function executionOverview(snapshot, order) {
             const c=u && u.acquisitionCounts ? u.acquisitionCounts[kind] : null;
             const h=c ? c.completionTiming : null;
             const t=c ? c.timing : null;
-            rows.push({id:id+"/"+kind,label:(id==="primary"?"PRIMARY":"CPU++ DETAIL")+" / "+(kind==="snapshot"?"CENSUS":kind.toUpperCase()),
+            rows.push({id:id+"/"+kind,label:(id==="primary"?"PRIMARY":"APOLLO CONSOLE DETAIL")+" / "+(kind==="snapshot"?"CENSUS":kind.toUpperCase()),
                 attempts:c ? c.attempts : null,
                 settled:c ? c.settled : null,
                 handlerMs:h && h.count>0 ? h.totalMs : null,
@@ -192,7 +192,7 @@ function executionInterval(baseline, current) {
         for(const kind of ["snapshot","mini","detail"]) {
             const x=a&&a.acquisitionCounts?a.acquisitionCounts[kind]:null;
             const y=b&&b.acquisitionCounts?b.acquisitionCounts[kind]:null;
-            const row={id:id+"/"+kind,label:(id==="primary"?"PRIMARY":"CPU++ DETAIL")+" / "+(kind==="snapshot"?"CENSUS":kind.toUpperCase()),status:"unavailable",attempts:null,settled:null,attemptRate:null,handlerMs:null,handlerSamples:null,handlerRejected:null};
+            const row={id:id+"/"+kind,label:(id==="primary"?"PRIMARY":"APOLLO CONSOLE DETAIL")+" / "+(kind==="snapshot"?"CENSUS":kind.toUpperCase()),status:"unavailable",attempts:null,settled:null,attemptRate:null,handlerMs:null,handlerSamples:null,handlerRejected:null};
             rows.push(row);
             if(!same) {row.status="lifetime-unknown-or-changed";continue;}
             if(!x||!y)continue;
@@ -229,7 +229,7 @@ function comparisonReadings(reference, latest) {
         const valid=d&&d.status==="observed";
         const value=(c,k)=>c&&Number.isSafeInteger(c[k])?c[k]:null;
         const time=c=>c&&c.completionTiming&&c.completionTiming.count>0?c.completionTiming.totalMs:null;
-        rows.push({label:(id==="primary"?"PRIMARY":"CPU++ DETAIL")+" / "+(kind==="snapshot"?"CENSUS":kind.toUpperCase()),
+        rows.push({label:(id==="primary"?"PRIMARY":"APOLLO CONSOLE DETAIL")+" / "+(kind==="snapshot"?"CENSUS":kind.toUpperCase()),
             status:d?d.status:interval.status,
             metrics:[
                 {label:"Collection attempts",unit:"",reference:value(a,"attempts"),latest:value(b,"attempts"),difference:valid?d.attempts:null},

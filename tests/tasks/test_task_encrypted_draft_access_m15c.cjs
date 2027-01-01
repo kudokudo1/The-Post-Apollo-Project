@@ -70,7 +70,7 @@ test("readiness preflight is interactive display only, not a consent token",()=>
         noPower(notInspected);
         const reviewed=Policy.view(meta(),mode,true);
         assert.equal(reviewed.status,"TASKS CREDENTIAL PROVIDER // NOT REGISTERED");
-        assert.equal(reviewed.requiredOwner,"CPU++ // SETTINGS // CONNECTIONS");
+        assert.equal(reviewed.requiredOwner,"APOLLO CONSOLE // SETTINGS // CONNECTIONS");
         noPower(reviewed);
     }
 });

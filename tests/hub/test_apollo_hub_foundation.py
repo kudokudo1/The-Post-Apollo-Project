@@ -672,7 +672,7 @@ assert 'systemState === "loading" && lastReadySample !== null' in system_mini
 assert "Date.now() - lastReadySample.observedAtMs <= 300000" in system_mini
 assert 'systemReady ? systemSnapshot' in system_mini
 assert 'holdingPrevious ? lastReadySample : null' in system_mini
-assert '"CPU++ // REFRESHING // LAST OBSERVATION"' in system_mini
+assert '"APOLLO CONSOLE // REFRESHING // LAST OBSERVATION"' in system_mini
 
 for forbidden in (
     "SystemTelemetry {", "HeadlessMediaController {",

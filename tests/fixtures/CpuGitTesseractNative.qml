@@ -56,6 +56,10 @@ ShellRoot {
             const chrome = h.find(frame, "managedWidgetChrome");
             const cube = h.find(chrome, "managedHeaderCube");
             if (!cube || !cube.visible || !cube.width) return;
+            if (!h.git && !h.require(owner.displayName === "APOLLO CONSOLE"
+                        && frame.widgetName === owner.displayName
+                        && frame.widgetHeading === owner.displayName
+                        && chrome.heading === owner.displayName, "actual canonical Apollo Console heading through managed chassis")) return;
             const a = h.dimensions();
             const beforeWidth = h.git ? 1120 : 1000, beforeHeight = h.git ? 790 : 834;
             const biggerWidth = h.git ? 1360 : 1180, biggerHeight = h.git ? 920 : 980;

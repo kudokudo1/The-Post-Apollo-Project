@@ -52,7 +52,7 @@ Item {
                 columns: root.wideLayout ? 2 : 1
                 spacing: 12
                 Repeater {
-                model: [{id:"primary",label:"PRIMARY SAMPLER"},{id:"cpuDetail",label:"CPU++ DETAIL SAMPLER"}]
+                model: [{id:"primary",label:"PRIMARY SAMPLER"},{id:"cpuDetail",label:"APOLLO CONSOLE DETAIL SAMPLER"}]
                 delegate: SectionFrame {
                     id: owner
                     required property var modelData

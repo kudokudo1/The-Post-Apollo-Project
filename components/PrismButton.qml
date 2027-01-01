@@ -49,8 +49,8 @@ ActionButton {
     pressedForegroundColor: selected ? Colors.magenta : Colors.white
     contentGlowEnabled: false
     contentGlowSource: null
-    softGlowEnabled: selected
-    wideGlowEnabled: selected
+    softGlowEnabled: selected && !carvedArtworkEnabled
+    wideGlowEnabled: selected && !carvedArtworkEnabled
     selectedSoftGlowColor: Colors.magenta
     selectedWideGlowColor: Colors.magenta
     softGlowSelectedOpacity: 0.86
@@ -59,6 +59,19 @@ ActionButton {
     wideGlowPressedOpacity: 0.22
     perimeterGlowEnabled: false
 
+    readonly property bool carvedArtworkEnabled: plasticFace && plasticMaterial?.carvedContextArtwork === true
+    customMoldedArtworkRelief: carvedArtworkEnabled
+    moldedInkStates: carvedArtworkEnabled
+    Loader {
+        anchors.centerIn:parent
+        width:Math.max(0,Math.min(root.artworkFaceWidth,root.artworkFaceHeight)-3)
+        height:width
+        active:root.carvedArtworkEnabled
+        sourceComponent:CarvedContextArtwork {
+            kind:"prism";material:root.plasticMaterial
+            hovered:root.hovered;pressed:root.pressed;selected:root.selected;lit:root.available
+        }
+    }
     property real spectralGlowStrength: 1.0
     // PrismArtwork intentionally suppresses glass-border painting on a
     // genuine hardware face. Reuse its exact established spectrum in the
@@ -87,6 +100,7 @@ ActionButton {
     Canvas {
         id: raster
         objectName: "prismArtwork"
+        visible: !root.carvedArtworkEnabled
         opacity: root.selected ? 0 : 1
         readonly property real logicalWidth: Math.max(0,root.artworkFaceWidth+2*root.glowPadding)
         readonly property real logicalHeight: Math.max(0,root.artworkFaceHeight+2*root.glowPadding)
@@ -120,7 +134,7 @@ ActionButton {
             const started=Date.now()
             const c=getContext("2d")
             if (!c) return
-            if (root.width<=0 || root.height<=0) {
+            if (root.carvedArtworkEnabled || root.width<=0 || root.height<=0) {
                 c.clearRect(0,0,width,height)
                 return
             }
@@ -151,6 +165,7 @@ ActionButton {
         renderTarget: Canvas.Image
         renderStrategy: Canvas.Immediate
         contextType: "2d"
+        visible: !root.carvedArtworkEnabled
         opacity: root.glowEmphasisOpacity
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
@@ -169,7 +184,7 @@ ActionButton {
             const started=Date.now()
             const c=getContext("2d")
             if (!c) return
-            if (root.width<=0 || root.height<=0) {
+            if (root.carvedArtworkEnabled || root.width<=0 || root.height<=0) {
                 c.clearRect(0,0,width,height)
                 return
             }
@@ -191,7 +206,7 @@ ActionButton {
     Loader {
         id: openArtworkLoader
         anchors.centerIn: parent
-        active: root.selected || root.openArtworkPrepared
+        active: !root.carvedArtworkEnabled && (root.selected || root.openArtworkPrepared)
         opacity: root.selected ? 1 : 0
         onLoaded: root.openArtworkPrepared = true
         sourceComponent: Component {
@@ -229,7 +244,7 @@ ActionButton {
                     const started=Date.now()
                     const c=getContext("2d")
                     if (!c) return
-                    if (root.width<=0 || root.height<=0) {
+                    if (root.carvedArtworkEnabled || root.width<=0 || root.height<=0) {
                         c.clearRect(0,0,width,height)
                         return
                     }

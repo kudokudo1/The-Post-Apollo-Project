@@ -164,7 +164,7 @@ function paint(ctx, pixelWidth, pixelHeight, faceWidth, faceHeight, padding, bor
 
 // Small physical keys use open scribed lines rather than the glass
 // thumbnail and its backing wash. Keep the full-size Prism art unchanged.
-function paintHardwareLine(ctx,width,height,palette) {
+function paintHardwareLine(ctx,width,height,palette,strokeMultiplier=1) {
     const g=prismGeometry(), j=g.junction, rad=Math.PI/180;
     const fraction=Math.min(width,height)/16;
     const scale=fraction*.156;
@@ -177,7 +177,7 @@ function paintHardwareLine(ctx,width,height,palette) {
         for(let i=1;i<points.length;i++) ctx.lineTo(...point(...points[i]));
         if(close) ctx.closePath();
         ctx.strokeStyle=ink(color);
-        ctx.lineWidth=stroke*fraction;
+        ctx.lineWidth=stroke*fraction*strokeMultiplier;
         ctx.stroke();
     }
     const white=palette[0], orange=palette[1], cyan=palette[4], magenta=palette[7];

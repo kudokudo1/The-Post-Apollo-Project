@@ -88,6 +88,8 @@ Rectangle {
     readonly property bool deeperMoldedArtwork: plasticFace && plasticMaterial.deepIconCut === true
     // Opt-in: the face/rim stay molded and dark; mode feedback is engraved ink.
     property bool moldedInkStates: false
+    // Exact vector relief owners already paint their own upper/lower incision.
+    property bool customMoldedArtworkRelief: false
     // Opt-in: retain the label's idle hue pair while the working key responds.
     property bool keepAvailableLabelInks: false
     // Shared round hardware used by the Hi-Fi deck and its Control Tray.
@@ -839,7 +841,7 @@ Rectangle {
         // Both effects sample only artwork, and remain clipped to the moving face.
         Loader {
             anchors.fill: contentHost
-            active: actionButton.plasticFace && !actionButton.moldedLegendCut
+            active: actionButton.plasticFace && !actionButton.moldedLegendCut && !actionButton.customMoldedArtworkRelief
             visible: active
             sourceComponent: SafeDropShadow {
                 objectName: "moldedIconLowerLip"
@@ -856,7 +858,7 @@ Rectangle {
         }
         Loader {
             anchors.fill: contentHost
-            active: actionButton.plasticFace && !actionButton.moldedLegendCut
+            active: actionButton.plasticFace && !actionButton.moldedLegendCut && !actionButton.customMoldedArtworkRelief
             visible: active
             sourceComponent: SafeDropShadow {
                 objectName: "moldedIconUpperCut"

@@ -89,7 +89,20 @@ ActionButton {
     readonly property real artworkSize: Math.max(0, Math.min(artworkFaceWidth,artworkFaceHeight) * Math.max(0,Math.min(1,iconScale)))
     readonly property int rasterSize: Math.max(1,Math.min(256,Math.ceil(artworkSize*2)))
 
-    moldedSeamPalette: "cube"
+    readonly property bool carvedArtworkEnabled: plasticFace && plasticMaterial?.carvedContextArtwork === true
+    customMoldedArtworkRelief: carvedArtworkEnabled
+    moldedInkStates: carvedArtworkEnabled
+    Loader {
+        anchors.centerIn:parent
+        width:Math.max(0,Math.min(root.artworkFaceWidth,root.artworkFaceHeight)-3)
+        height:width
+        active:root.carvedArtworkEnabled && root.referenceArtworkVisible
+        sourceComponent:CarvedContextArtwork {
+            kind:"cube";material:root.plasticMaterial
+            hovered:root.hovered;pressed:root.pressed;selected:root.selected;lit:root.available
+        }
+    }
+    moldedSeamPalette: carvedArtworkEnabled && selected ? "cube-pressed" : "cube"
     moldedSeamStrength: root.available ? (root.hovered || root.selected ? 1.5 : 1) : .35
     PrismBorderGlow {
         visible: !root.moldedSeamIllumination
@@ -101,7 +114,7 @@ ActionButton {
         z: 2
     }
     Item {
-        visible:root.referenceArtworkVisible
+        visible:root.referenceArtworkVisible && !root.carvedArtworkEnabled
         anchors.centerIn: parent
         width: root.artworkSize
         height: width
@@ -111,7 +124,7 @@ ActionButton {
             objectName: "resizeCubeArtworkHashGlow"
             anchors.fill: cubeArtwork
             safeSource: cubeArtwork
-            requestedVisible: root.visible && root.referenceArtworkVisible
+            requestedVisible: root.visible && root.referenceArtworkVisible && !root.carvedArtworkEnabled
                 && cubeArtwork.GraphicsInfo.api !== GraphicsInfo.Software
                 && cubeArtwork.status === Image.Ready
             stateOpacity: Math.max(0.75,root.effectiveContentGlowOpacity)

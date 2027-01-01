@@ -9,6 +9,8 @@ on:
       - 'components/PrismBorderGlow.qml'
       - 'components/PrismButton.qml'
       - 'components/PrismArtwork.js'
+      - 'components/CarvedContextArtwork.qml'
+      - 'components/CubeHardwareLineArtwork.js'
       - 'components/RecessedLightSpill.qml'
       - 'components/MoldedBeanKeySurface.qml'
       - 'widgets/MediaDeckContextTrayNavigation.qml'
@@ -40,9 +42,11 @@ jobs:
       - run: |
           if [ "$QT_QUICK_BACKEND" = software ]; then
             QT_QPA_PLATFORM=offscreen python -B tests/components/test_molded_header_seam_qt.py
+            QT_QPA_PLATFORM=offscreen python -B tests/components/test_molded_header_seam_carved_qt.py
             QT_QPA_PLATFORM=offscreen python -B tests/components/test_px3_bean_seam_qt.py
           else
             QT_QPA_PLATFORM=xcb xvfb-run -a python -B tests/components/test_molded_header_seam_qt.py
+            QT_QPA_PLATFORM=xcb xvfb-run -a python -B tests/components/test_molded_header_seam_carved_qt.py
             QT_QPA_PLATFORM=xcb xvfb-run -a python -B tests/components/test_px3_bean_seam_qt.py
           fi
         env:

@@ -12,7 +12,7 @@ from PySide6.QtQuick import QQuickWindow
 from PySide6.QtTest import QTest
 
 owner=(Path(__file__).resolve().parents[2]/"widgets/CredenzaW.qml").read_text()
-assert 'managedHeaderPlasticMaterial: Object.assign({}, shelfMaterial, {seamIllumination: true})' in owner
+assert 'managedHeaderPlasticMaterial: Object.assign({}, shelfMaterial, {seamIllumination: true, carvedContextArtwork: true})' in owner
 deck=(Path(__file__).resolve().parents[2]/"widgets/MediaDeckW.qml").read_text()
 assert 'managedHeaderPlasticMaterial: Object.assign({}, deck.housingMaterial, {seamIllumination: true' in deck
 body=deck.split('objectName: "mediaDeckBodySoulShortcut"',1)[1].split("component ControlBayCrease",1)[0]

@@ -19,5 +19,7 @@ const wheel=q.match(/            onWheel: wheel => \{[^]*?\n            \}/)[0];
 assert.match(wheel,/desktopSaveIdle && !wheel.buttons/);assert.match(wheel,/DiscWheel.faceHit/);
 assert.doesNotMatch(wheel,/token\.[xy]|discReleased|\b(?:play|seek|load)\s*\(/);
 assert.match(q,/onDiscChanged: \{\s*looseFaceAngle=DiscWheel.angleOf\(disc\)/);
-assert.match(q,/transformOrigin: Item.Center\n[ ]+rotation: layer.looseFaceAngle/);
+assert.match(q,/transformOrigin: Item.Center\n[ ]+rotation: layer.photoCarrier \? layer.photoTransportAngle\+layer.photoLiftRoll : layer.looseFaceAngle/);
+assert.match(wheel,/layer.turnPhoto\(amount\)/);assert.match(wheel,/DiscWheel.turn\(receipt,amount\)/);
+assert.match(q,/property real photoTransportAngle:\(upwardMouthY>0\|\|photoMouthPreview\)\?\(landscapePhoto\?90:0\):looseFaceAngle/);
 console.log("PASS owned parked-disc wheel precision, face center, typed exclusions, exact receipt pose and no transport");

@@ -51,6 +51,19 @@ function carrierDiameter(name,photo,fullDisc,port){
     const t=Math.max(0,Math.min(1,(Math.max(original.width,original.height)-256)/(2048-256)));
     return Math.floor(floor+(max-floor)*t);
 }
+function validLook(photo,name,original){
+    const a=sourceSize(photo),b=sourceSize(original);
+    return !!photo&&photo.format===kind(name)&&!!a&&(!b||a.width===b.width&&a.height===b.height)
+        &&Number.isInteger(photo.width)&&photo.width>0&&photo.width<=1200
+        &&Number.isInteger(photo.height)&&photo.height>0&&photo.height<=1200
+        &&typeof photo.png==="string"&&photo.png.length>=32&&photo.png.length<=1572864
+        &&photo.png.length%4===0&&/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(photo.png);
+}
+function contains(face,w,h,angle,p){
+    const a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a),dx=p.x-w/2,dy=p.y-h/2;
+    const x=w/2+dx*c+dy*s,y=h/2-dx*s+dy*c;
+    return x>=face.x&&x<=face.x+face.width&&y>=face.y&&y<=face.y+face.height+face.depth;
+}
 function geometry(w,h,format,photo) {
     // The substrate follows the photo's aspect, not the square carrier hull.
     // Extremely wide/tall images are letterboxed inside the bounded aperture.

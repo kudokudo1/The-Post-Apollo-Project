@@ -346,6 +346,9 @@ def snapshot_from_tree(
     social: dict[str, Any] | None = None
     discord_candidates: list[dict[str, Any]] = []
     browser_candidates: dict[str, list[dict[str, Any]]] = {site: [] for site in BROWSER_SITES}
+    exact_browser_candidates = {site: [] for site in BROWSER_SITES}
+    exact_hosts = []
+    visible_browser_ids = set()
     # Passive UI-only presence reporting. Unlike the existing geometry
     # candidates, this includes exact managed Chromium classes in scratchpad
     # and never grants focus/move/resize authority.
@@ -394,11 +397,16 @@ def snapshot_from_tree(
             )
             discord_candidates.append(discord_entry)
 
-        if visible and social is None and node.get("name") == "QS_SOCIAL_MENU":
-            social = dict(entry)
-            social["conId"] = node.get("id")
-            social["shell"] = node.get("shell")
+        if visible and node.get("name") == "QS_SOCIAL_MENU":
+            host_entry = dict(entry, conId=node.get("id"), shell=node.get("shell"))
+            exact_hosts.append(host_entry)
+            if social is None:
+                social = host_entry
 
+        if visible and isinstance(node.get("id"),int) and not isinstance(node["id"],bool) and node["id"]>0 and isinstance((node.get("window_properties") or {}).get("class"),str):
+            cls=(node.get("window_properties") or {})["class"]
+            if any(cls==browser_window_class(site) or re.fullmatch(re.escape(browser_window_class(site))+r"-identity-[1-9][0-9]{0,8}",cls) for site in BROWSER_SITES):
+                visible_browser_ids.add(node["id"])
         # Mark a provider as open only for an existing, exact-class Sway
         # container in the current browser scope. Hidden scratchpad windows
         # count as background-open; another identity's window never does.
@@ -411,6 +419,10 @@ def snapshot_from_tree(
 
         # Legacy browser geometry discovery stays visible-only. The UI
         # presence signal above does NOT broaden geometry/focus authority.
+        if type(node.get("id")) is int and node["id"] > 0 and isinstance(window_class, str) and window_class in expected_browser_classes:
+            site = expected_browser_classes[window_class]
+            exact_browser_candidates[site].append(dict(entry, conId=node["id"], windowClass=window_class,
+                browserIdentityId=scoped_identity, shell=node.get("shell")))
         if not visible and scoped_identity is None:
             continue
         for site in BROWSER_SITES:
@@ -461,6 +473,12 @@ def snapshot_from_tree(
         # UI status only: exact live Sway containers, including scratchpad.
         # This list never participates in geometry command selection.
         "openBrowserSites": sorted(observed_browser_sites),
+        "exactBrowser": {site: rows[0] for site, rows in exact_browser_candidates.items()
+                         if len(rows) == 1 and rows[0]["visible"] and rows[0]["shell"] in ("xwayland", "xdg_shell")},
+        "visibleExternalIds": sorted({row["conId"] for row in discord_candidates if row["visible"] and row["conId"]>0}
+            | visible_browser_ids),
+        "exactSocial": exact_hosts[0] if len(exact_hosts)==1 and type(exact_hosts[0]["conId"]) is int
+                       and exact_hosts[0]["conId"]>0 and exact_hosts[0]["shell"]=="xdg_shell" else None,
         **browser_windows,
     }
 
@@ -530,7 +548,17 @@ def build_sync_command(message: dict[str, Any]) -> str:
             raise ValueError("Scoped browser sync cannot target Social or Vesktop")
         if message.get("windowClass") != browser_window_class(target, identity):
             raise ValueError("Stale or mismatched browser window class")
-    criteria = sway_criteria(target, message.get("conId"), identity)
+    if message.get("exactBrowserContext") is not None:
+        cid = message.get("conId")
+        if type(cid) is not int or cid <= 0 or target not in ("social", *BROWSER_SITES):
+            raise ValueError("Invalid exact external-window command")
+        criteria = f'[con_id="{cid}"]'
+        if message.get("focusOnly") is True:
+            return f"{criteria} focus"
+        if message.get("hideOnly") is True:
+            return f"{criteria} move scratchpad"
+    else:
+        criteria = sway_criteria(target, message.get("conId"), identity)
 
     x = int(message["x"])
     y = int(message["y"])
@@ -869,6 +897,10 @@ class Bridge:
         # exact browser process. Never infer it from an account nickname.
         self.browser_identity_id: str | None = None
         self.scoped_browser_con_id: int | None = None
+        self.browser_exact_enabled = False
+        self.browser_header_reserve = 0
+        self.exact_browser_con_id = None
+        self.exact_browser_host_id = None
 
         # Discord's runtime identity is learned from Sway. Never assume one
         # app_id spelling: current Vesktop may be native Wayland or XWayland.
@@ -996,13 +1028,14 @@ class Bridge:
             raise ValueError("Invalid scoped browser site")
         selected_site = site if site in BROWSER_SITES else "x"
         if (self.browser_identity_id != identity
-                or (identity is not None and self.browser_site != selected_site)):
+                or ((identity is not None or self.browser_exact_enabled) and self.browser_site != selected_site)):
             # Never carry old dock/readiness or a browser/Social follower
             # command into another identity. Discord's commands are owned by
             # the separate Vesktop path and must be retained.
             self.x_ready = False
             self.x_docked = False
             self.scoped_browser_con_id = None
+            self.exact_browser_con_id = None
             with self.command_lock:
                 for target in (*BROWSER_SITES, "social"):
                     self.pending_sync.pop(target, None)
@@ -1023,7 +1056,7 @@ class Bridge:
             and a["height"] == b["height"]
         )
 
-    def shared_from_discord(self, rect: dict[str, int]) -> dict[str, int]:
+    def shared_from_discord(self, rect: dict[str, int], top: int = 0) -> dict[str, int]:
         discord_width = max(
             self.contact_list_width + 1,
             int(rect["width"]),
@@ -1037,7 +1070,7 @@ class Bridge:
         )
         height = max(
             self.minimum_shared_height,
-            int(rect["height"]) + (self.discord_inset * 2),
+            int(rect["height"]) + (self.discord_inset * 2) + top,
         )
 
         return {
@@ -1047,12 +1080,12 @@ class Bridge:
                 - self.discord_gap
                 - self.discord_inset
             ),
-            "y": int(rect["y"]) - self.discord_inset,
+            "y": int(rect["y"]) - self.discord_inset - top,
             "width": max(self.minimum_shared_width, width),
             "height": height,
         }
 
-    def discord_from_shared(self, shared: dict[str, int]) -> dict[str, int]:
+    def discord_from_shared(self, shared: dict[str, int], top: int = 0) -> dict[str, int]:
         return {
             "x": (
                 int(shared["x"])
@@ -1060,7 +1093,7 @@ class Bridge:
                 + self.discord_gap
                 + self.discord_inset
             ),
-            "y": int(shared["y"]) + self.discord_inset,
+            "y": int(shared["y"]) + self.discord_inset + top,
             "width": max(
                 1,
                 int(shared["width"])
@@ -1071,7 +1104,7 @@ class Bridge:
             "height": max(
                 1,
                 int(shared["height"])
-                - (self.discord_inset * 2),
+                - (self.discord_inset * 2) - top,
             ),
         }
 
@@ -1404,6 +1437,7 @@ class Bridge:
         """
         snapshot["fastLeader"] = None
         snapshot["shared"] = None
+        snapshot["browserGeometryContext"] = None
         # Candidate geometry must not fall back to the v1 follower.
         # Coordinated redock/downgrade belongs to the future owner transaction.
         if (self.header_candidate or self.owned_legacy_candidate
@@ -1423,11 +1457,16 @@ class Bridge:
         # Passive scoped discovery is safe. Geometry leadership is NOT:
         # the live host still launches the legacy classes and cannot yet
         # certify an identity-scoped provider as the selected account.
-        if self.x_selected and self.browser_identity_id is not None:
+        if self.x_selected and self.browser_identity_id is not None and not self.browser_exact_enabled:
             return snapshot
 
-        social = snapshot.get("social")
-        discord = snapshot.get(guest_id)
+        exact_browser = self.x_selected and self.browser_exact_enabled
+        top = self.browser_header_reserve if exact_browser else 0
+        social = snapshot.get("exactSocial") if exact_browser else snapshot.get("social")
+        discord = snapshot.get("exactBrowser", {}).get(guest_id) if exact_browser else snapshot.get(guest_id)
+        if exact_browser and (not social or not discord or social["conId"]!=self.exact_browser_host_id
+                or discord["conId"]!=self.exact_browser_con_id):
+            return snapshot
 
         if not social or not discord:
             return snapshot
@@ -1443,11 +1482,13 @@ class Bridge:
         if not social_rect or not discord_rect:
             return snapshot
 
+        if exact_browser:
+            snapshot["browserGeometryContext"] = self.exact_browser_context()
         discord_focused = bool(discord.get("focused", False))
         social_focused = bool(social.get("focused", False))
 
         if discord_focused and not social_focused:
-            shared = self.shared_from_discord(discord_rect)
+            shared = self.shared_from_discord(discord_rect, top)
 
             desired_social = {
                 "x": shared["x"],
@@ -1466,7 +1507,7 @@ class Bridge:
                     **desired_social,
                     "focus": False,
                     "setup": False,
-                })
+                }, **({"internal": True} if exact_browser else {}))
 
             return snapshot
 
@@ -1483,7 +1524,7 @@ class Bridge:
                     int(social_rect["height"]),
                 ),
             }
-            desired_discord = self.discord_from_shared(shared)
+            desired_discord = self.discord_from_shared(shared, top)
 
             snapshot["fastLeader"] = "social"
             snapshot["shared"] = shared
@@ -1495,13 +1536,20 @@ class Bridge:
                     **desired_discord,
                     "focus": False,
                     "setup": False,
-                })
+                }, **({"internal": True} if exact_browser else {}))
 
             return snapshot
 
         return snapshot
 
-    def queue_sync(self, message: dict[str, Any]) -> None:
+    def exact_browser_context(self):
+        if (not self.browser_exact_enabled or not self.x_selected or not self.x_ready
+                or not self.exact_browser_con_id or not self.exact_browser_host_id):
+            return None
+        return (self.browser_site, self.browser_identity_id, self.exact_browser_con_id,
+                self.exact_browser_host_id, self.browser_header_reserve)
+
+    def queue_sync(self, message: dict[str, Any], *, internal=False) -> None:
         target = str(message.get("target", ""))
 
         if target not in ("social", "discord", *BROWSER_SITES):
@@ -1510,7 +1558,20 @@ class Bridge:
         # Scoped browser commands need the active site, exact identity,
         # discovered container and matching XWayland class. They cannot
         # silently fall back to the legacy site-wide class selector.
-        if self.browser_identity_id is not None and self.x_selected:
+        exact_context = self.exact_browser_context()
+        if self.browser_exact_enabled and self.x_selected and target in ("social", *BROWSER_SITES):
+            if exact_context:
+                site, identity, guest, host, _ = exact_context
+                if target not in ("social", site):
+                    return
+                if not internal and (message.get("browserConId") != guest or message.get("browserWindowClass") != browser_window_class(site, identity)):
+                    return
+                message = dict(message, exactBrowserContext=exact_context, conId=host if target=="social" else guest)
+                message.pop("browserIdentityId", None)
+                message.pop("windowClass", None)
+            elif target != "social" or self.x_ready:
+                return
+        elif self.browser_identity_id is not None and self.x_selected:
             if (target != self.browser_site or not self.scoped_browser_con_id
                     or not self.x_ready
                     or message.get("browserIdentityId") != self.browser_identity_id
@@ -1549,7 +1610,7 @@ class Bridge:
 
             # Latest geometry wins. This is the key to preventing a backlog of
             # stale follower positions while the user drags quickly.
-            if (self.browser_identity_id is not None and self.x_selected
+            if (message.get("exactBrowserContext") is None and self.browser_identity_id is not None and self.x_selected
                     and target == self.browser_site):
                 message["scopeIdentity"] = self.browser_identity_id
             if target == "social" and self.discord_selected and not self.discord_docked:
@@ -1683,7 +1744,11 @@ class Bridge:
                         if pending:
                             pending["focus"] = False
                 self.x_selected = bool(message.get("xSelected", False))
-                self.x_ready = bool(message.get("xReady", False))
+                reserve = message.get("browserHeaderReserve", 0)
+                self.browser_exact_enabled = message.get("browserExact") is True and type(reserve) is int and reserve in (0, SOCIAL_HEADER_RESERVE)
+                self.browser_header_reserve = reserve if self.browser_exact_enabled else 0
+                self.x_ready = bool(message.get("xReady", False)) and (not self.browser_exact_enabled
+                    or (self.exact_browser_con_id is not None and message.get("browserConId")==self.exact_browser_con_id))
                 self.x_docked = (
                     bool(message.get("xDocked", False))
                     and self.x_selected and self.x_ready
@@ -1756,7 +1821,17 @@ class Bridge:
                 )
                 continue
 
+            if op == "hideExactBrowser":
+                context=self.exact_browser_context()
+                if context and message.get("browserConId")==context[2]:
+                    self.x_docked=False
+                    self.queue_sync({"op":"sync","target":context[0],"hideOnly":True},internal=True)
+                continue
+
             if op == "focusX":
+                if self.browser_exact_enabled and self.x_selected:
+                    self.queue_sync({"op":"sync","target":self.browser_site,"focusOnly":True},internal=True)
+                    continue
                 # The legacy lane retains original one-class focus. For a
                 # selected browser identity, even a confirmed con_id is not
                 # permission for a focus transition until the host owns it.
@@ -1832,6 +1907,23 @@ class Bridge:
                     # Take the newest intended geometry, never replaying
                     # an old provider's queued drag/focus after a switch.
                     _, message = self.pending_sync.popitem()
+                    if message.get("exactBrowserContext") is not None:
+                        context=message["exactBrowserContext"]
+                        if context != self.exact_browser_context():
+                            return True
+                        site,identity,guest,host,_=context
+                        try:
+                            tree=self.command_ipc.request(IPC_GET_TREE)
+                            fresh=snapshot_from_tree(tree, identity)
+                            g=fresh.get("exactBrowser", {}).get(site)
+                            h=fresh.get("exactSocial")
+                            if not g or not h or g["conId"]!=guest or h["conId"]!=host:
+                                return True
+                            command=build_sync_command(message)
+                            self.command_ipc.request(IPC_COMMAND,command)
+                        except Exception as exc:
+                            print(f"Exact external geometry failed: {exc}",file=sys.stderr,flush=True)
+                        return True
                     if message.get("scopeIdentity") is not None:
                         identity = message["scopeIdentity"]
                         site = message.get("target")
@@ -1897,6 +1989,17 @@ class Bridge:
             snapshot_from_tree(tree)
         )
 
+        if self.browser_exact_enabled and self.x_selected:
+            guest=snapshot.get("exactBrowser", {}).get(self.browser_site)
+            host=snapshot.get("exactSocial")
+            guest_id=guest and guest["conId"]
+            host_id=host and host["conId"]
+            if guest_id!=self.exact_browser_con_id or host_id!=self.exact_browser_host_id:
+                self.exact_browser_con_id,self.exact_browser_host_id=guest_id,host_id
+                self.x_ready=self.x_docked=False
+                with self.command_lock:
+                    for target in (*BROWSER_SITES,"social"):
+                        self.pending_sync.pop(target,None)
         if self.browser_identity_id is not None:
             active = snapshot.get(self.browser_site)
             current_con_id = (

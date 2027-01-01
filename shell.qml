@@ -2338,7 +2338,7 @@ PanelWindow {
         usbCEnabled: true
         launcherScreen: shellRoot.screen
         launcherFace: shellRoot.widgetLauncherFace(sessionsButton, shellRoot, false)
-        sourceScreen: messagingWindow.screen
+        sourceScreen: messagingWindow.audioPatchScreen ?? messagingWindow.screen
         hostVisible: messagingWindow.menuOpen
         face: messagingWindow.audioPatchFace
         deckWindow: sharedMediaDock.systemMonitorDeck

@@ -17,7 +17,7 @@ vm.runInContext(cut(loose,"function reserveDesktopResume","function move(pointer
     cut(loose,"function park(payload","function returnParkedExact"),l);
 const ctx=vm.createContext({Qt,PhysicalCassette:physical,px7LooseTape:l,physicalTapeA:null,tapeB:{physicalCassette:null},
     px7Cassette:{physicalTape:null,transferGrab:false},shelfTopPacket:null,px7MagazineTapes:[],
-    px7MagazineStage:null,px7MagazineAdmission:null,bayCassetteAdmission:null,cassetteEjectPlan:null,
+    px7MagazineStage:null,px7MagazineAdmission:null,trashMediaPortOwner:null,bayCassetteAdmission:null,cassetteEjectPlan:null,
     mediaWorkOn:o=>o===output});
 vm.runInContext(cut(deck,"function admitDesktopMediaPickup","MediaDeckDesktopMediaBridge {"),ctx);
 assert.equal(ctx.prepareDesktopCassetteResume(row,other,pointer,pose),null,"no unrelated output resume");
@@ -46,9 +46,9 @@ let requested, settled, rejected, saved;
 const c=vm.createContext({Saves:saves,startupDone:true,restoreTicket:0,pending:null,drop:null,rows:[row],displayRows:[row],
     lastNotice:"",readbackRetries:0,startRestore:{restart(){}},rejectWork:r=>{rejected=r;},
     store:{forgetCassette(r){requested=r;return 1;},saveCassette(...a){saved=a;return 2;}},
-    prepareResume:()=>({finish:x=>{settled=x;}}),durableMedia:new WeakMap(),scheduleAutoPark(){},Array});
+    prepareResume:()=>({finish:x=>{settled=x;}}),durableMedia:new WeakMap(),scheduleAutoPark(){},schedulePhotoPreview(){},Array});
 c.owner=c;
-vm.runInContext(cut(owner,"function discKind","// The previous durable placement")+cut(owner,"function handleDrop","function restore")+cut(owner,"function onFinished","\n    }\n    Instantiator"),c);
+vm.runInContext(cut(owner,"function discKind","// The previous durable placement")+cut(owner,"function photoReady","function schedulePhotoPreview")+cut(owner,"function handleDrop","function restore")+cut(owner,"function onFinished","\n    }\n    Instantiator"),c);
 assert.equal(c.handleDrop(row,output,pointer,pose,pose,false),true,"inactive explicit desktop move");
 assert.equal(requested,undefined);assert.equal(saved[4],row.id);
 c.onFinished(2,"save",{state:"refused"});

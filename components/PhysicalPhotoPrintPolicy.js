@@ -102,3 +102,21 @@ function rotatedBounds(face,w,h,angle) {
     return {x:left,y:top,width:Math.max(...points.map(p=>p.x))-left,
         height:Math.max(...points.map(p=>p.y))-top};
 }
+
+
+// Pixel-row coverage of a rotated rigid print, merged into runs of identical
+// integer span for native desktop input. Not the square carrier envelope.
+function rotatedBands(face,w,h,angle){
+    const a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const points=[[face.x,face.y],[face.x+face.width,face.y],[face.x+face.width,face.y+face.height+face.depth],[face.x,face.y+face.height+face.depth]].map(p=>({x:w/2+(p[0]-w/2)*c-(p[1]-h/2)*s,y:h/2+(p[0]-w/2)*s+(p[1]-h/2)*c}));
+    const top=Math.floor(Math.min(...points.map(p=>p.y))),bottom=Math.ceil(Math.max(...points.map(p=>p.y))),result=[];
+    for(let y=top;y<bottom;y++){
+        const xs=[],yy=y+.5;
+        for(let i=0;i<4;i++){const p=points[i],q=points[(i+1)%4];if((p.y<=yy&&q.y>yy)||(q.y<=yy&&p.y>yy))xs.push(p.x+(q.x-p.x)*(yy-p.y)/(q.y-p.y));}
+        if(xs.length<2)continue;
+        const x=Math.ceil(Math.min(...xs)),end=Math.floor(Math.max(...xs));if(end<=x)continue;
+        const last=result[result.length-1];if(last&&last.x===x&&last.width===end-x&&last.y+last.height===y)last.height++;
+        else result.push({x:x,y:y,width:end-x,height:1});
+    }
+    return result;
+}

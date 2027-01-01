@@ -17,6 +17,7 @@ from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 
 from hifi_choose_directory import checked_directory
+from credenza_disc_source import inspect_file, photo_preview
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "audio"))
 from hifi_record_take import TAKE_NAME, is_private_take, private_folder, take_identity
@@ -69,7 +70,19 @@ def viewport(row, with_position):
     return tuple(row[k] for k in ("output", "screenWidth", "screenHeight"))
 
 
+def photo_receipt(source):
+    path=Path(source["ref"])
+    return {"kind":"photo","uri":path.as_uri(),"path":str(path),"folder":str(path.parent),
+            "name":path.name,"identity":source["identity"],"angle":source["angle"]}
+
+
 def source_valid(row):
+    if type(row) is dict and row.get("kind")=="photo":
+        if (not exact(row,"kind ref identity angle") or not canonical_path(row["ref"])
+                or Path(row["ref"]).suffix.lower() not in (".png",".jpg",".jpeg")
+                or not matches(FINGERPRINT,row["identity"]) or not number(row["angle"],-360,360)):
+            raise ValueError("Invalid photo source")
+        return
     if type(row) is dict and row.get("kind")=="optical-written":
         if not exact(row,"kind ref identity written name cues"):
             raise ValueError("Invalid written disc source")
@@ -100,7 +113,7 @@ def validate(record):
     source_valid(record["source"])
     _, sw, sh = viewport(record["pose"], True)
     size = record["size"]
-    if record["source"]["kind"] in ("take","optical-written"):
+    if record["source"]["kind"] in ("take","optical-written","photo"):
         if not number(size, 32, 512):
             raise ValueError("Invalid disc diameter")
         width = height = size
@@ -149,6 +162,13 @@ class DesktopMedia:
         return self.take_root.parent/"hi-fi-optical-discs"
 
     def _present(self, source, *, full=False):
+        if source["kind"]=="photo":
+            try:
+                path=Path(source["ref"])
+                proof=inspect_file(str(path),str(path.parent),source["identity"])
+                return not full or photo_preview(proof) is not None
+            except (OSError,RuntimeError,ValueError):
+                return False
         if source["kind"]=="optical-written":
             try:
                 receipt=parse_written_receipt(source["written"])
@@ -177,6 +197,13 @@ class DesktopMedia:
         elif exact(receipt, "kind folder identity") and receipt["kind"] == "cassette":
             folder = receipt["folder"]
             source = {"kind": "cassette", "ref": folder, "identity": receipt["identity"]}
+        elif exact(receipt,"kind uri path folder name identity angle") and receipt["kind"]=="photo":
+            if not canonical_path(receipt["path"]):
+                raise ValueError("Invalid photo path")
+            source={"kind":"photo","ref":receipt["path"],"identity":receipt["identity"],"angle":receipt["angle"]}
+            source_valid(source)
+            if receipt!=photo_receipt(source):
+                raise ValueError("Photo receipt mismatch")
         elif exact(receipt,"kind uri identity written name cues") and receipt["kind"]=="optical-written":
             written=parse_written_receipt(receipt["written"])
             if receipt["uri"]!=written.uri or receipt["identity"]!=written.file_identity:
@@ -225,7 +252,8 @@ class DesktopMedia:
         for record in records:
             validate(record)
         optical_ids=[r["source"]["ref"] for r in records if r["source"]["kind"]=="optical-written"]
-        if len({record["id"] for record in records}) != len(records) or len(set(optical_ids))!=len(optical_ids):
+        photo_ids=[(r["source"]["ref"],r["source"]["identity"]) for r in records if r["source"]["kind"]=="photo"]
+        if len({record["id"] for record in records}) != len(records) or len(set(optical_ids))!=len(optical_ids) or len(set(photo_ids))!=len(photo_ids):
             raise ValueError("Duplicate Desktop media identity")
         return records
 
@@ -258,6 +286,8 @@ class DesktopMedia:
 
     @staticmethod
     def same_source(a,b):
+        if a["kind"]==b["kind"]=="photo":
+            return a["ref"]==b["ref"] and a["identity"]==b["identity"]
         if a["kind"]==b["kind"]=="optical-written":
             return a["ref"]==b["ref"]
         return a==b
@@ -304,10 +334,16 @@ class DesktopMedia:
             if not reason and viewport(record["pose"], True) not in outputs:
                 reason = "display-unavailable"
             if reason is not None:
-                result.append({"id": record["id"], "state": reason})
+                item={"id":record["id"],"state":reason}
+                # Prevent duplicate issuance of a still-present saved photo
+                # on a disconnected output without reading its image bytes.
+                if source["kind"]=="photo":item["receipt"]=photo_receipt(source)
+                result.append(item)
             else:
                 source = record["source"]
-                if source["kind"]=="optical-written":
+                if source["kind"]=="photo":
+                    receipt=photo_receipt(source)
+                elif source["kind"]=="optical-written":
                     receipt={"kind":"optical-written","uri":source["written"]["uri"],"identity":source["identity"],
                              "written":source["written"],"name":source["name"],"cues":source["cues"]}
                 else:
@@ -317,6 +353,22 @@ class DesktopMedia:
                 result.append({"id": record["id"], "state": "ready", "receipt": receipt,
                                "pose": record["pose"], "size": record["size"]})
         return result
+
+    def photo(self, identity, receipt, pose, size):
+        if not matches(RECORD_ID,identity):
+            raise ValueError("Invalid Desktop photo ID")
+        source=self._accept_source(receipt,full=False)
+        expected={"id":identity,"source":source,"pose":pose,"size":size}
+        validate(expected)
+        if source["kind"]!="photo" or expected not in self._read():
+            raise ValueError("Photo placement changed")
+        path=Path(source["ref"])
+        proof=inspect_file(str(path),str(path.parent),source["identity"])
+        proof["photo"]=photo_preview(proof)
+        if proof["photo"] is None or expected not in self._read():
+            raise ValueError("Photo unavailable or placement changed")
+        inspect_file(str(path),str(path.parent),source["identity"])
+        return proof
 
     def forget(self, identity, expected=None):
         if not matches(RECORD_ID, identity):
@@ -348,8 +400,10 @@ def invoke(store, request):
                                                    request["size"], request["savedId"])}
     if exact(request, "action displays") and request["action"] == "restore":
         return {"state": "restored", "items": store.restore(request["displays"])}
+    if exact(request,"action id receipt pose size") and request["action"]=="photo-preview":
+        return {"state":"photo-ready","id":request["id"],"media":store.photo(request["id"],request["receipt"],request["pose"],request["size"])}
     if exact(request, "action id receipt pose size") and request["action"] == "forget":
-        if type(request["receipt"]) is not dict or request["receipt"].get("kind") not in ("take", "cassette","optical-written"):
+        if type(request["receipt"]) is not dict or request["receipt"].get("kind") not in ("take", "cassette","optical-written","photo"):
             raise ValueError("Only an exact recorded disc or folder cassette can resume")
         expected = {"id": request["id"], "source": store._accept_source(request["receipt"]),
                     "pose": request["pose"], "size": request["size"]}

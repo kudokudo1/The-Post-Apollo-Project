@@ -34,8 +34,10 @@ Scope {
             viewScale:work ? 1 : Geometry.parkedScale});
     }
     function recordWork(item, pose) {
-        const full=Object.freeze({x:Math.max(0,Math.min(output.width-item.w,pose.x)),
-            y:Math.max(0,Math.min(output.height-item.h,pose.y))});
+        const photo=item.photo?Geometry.clampPhoto(item.row,pose,output.width,output.height):null;
+        if(item.photo&&!photo)return;
+        const full=Object.freeze({x:photo?.x??Math.max(0,Math.min(output.width-item.w,pose.x)),
+            y:photo?.y??Math.max(0,Math.min(output.height-item.h,pose.y))});
         workPlacements=workPlacements.filter(entry=>entry.row.id!==item.row.id)
             .concat([Object.freeze({row:item.row,pose:full})]);
     }
@@ -54,6 +56,11 @@ Scope {
     property bool ownerBusy:false
     property var dropRequested:null // exact owner callback returns admission
     property var capture: null
+    property var lookRow:null
+    function openPhotoLook(row){
+        const item=readyItems.find(v=>sameRecord(v.row,row));if(!item?.photo||!item.row.photo||capture)return false;
+        lookRow=item.row;return true;
+    }
     readonly property bool dragging: !!capture && capture.dragging
     property real imageScale: capture ? (dragging ? capture.dragScale : capture.startScale) : Geometry.parkedScale
     Behavior on imageScale { NumberAnimation { duration: 145; easing.type: Easing.OutCubic } }
@@ -120,9 +127,10 @@ Scope {
         }
         for (const row of c.rejectedWork ?? []) rejectWork(row);
     }
-    onOutputChanged: { capture=null; workPlacements=[]; upperOrderPulse=false; }
+    onOutputChanged: { capture=null; lookRow=null; workPlacements=[]; upperOrderPulse=false; }
     onReadyItemsChanged: {
         if (capture && !hasRecord(capture)) discardCapture(capture);
+        if(lookRow&&!readyItems.some(item=>sameRecord(item.row,lookRow)))lookRow=null;
         const retained=workPlacements.filter(entry=>readyItems.some(item=>PortableWork.sameMedia(item.row,entry.row)));
         if (retained.length!==workPlacements.length) workPlacements=retained;
     }
@@ -133,12 +141,23 @@ Scope {
         property bool lifted: false
         MediaDeckLooseMediaShadow {
             anchors.fill:parent
+            visible:!carrier.media.photo
             round: !carrier.media.tape
             elevation: carrier.lifted ? .55 : 0
         }
         Loader {
             anchors.fill:parent
-            sourceComponent: parent.media.tape ? tape : take
+            sourceComponent: parent.media.photo ? photo : parent.media.tape ? tape : take
+        }
+        Component {
+            id:photo
+            PhysicalPhotoPrint {
+                objectName:"mediaDeckSavedPhotoPrint"
+                fileName:carrier.media.row.receipt.name
+                photo:carrier.media.row.photo.photo
+                rotation:carrier.media.row.receipt.angle
+                elevation:carrier.lifted?.55:0
+            }
         }
         Component {
             id:tape
@@ -213,24 +232,45 @@ Scope {
                     visible:!scene.dragging || !scene.sameRecord(scene.capture.item.row,media.row)
                 }
                 MouseArea {
-                    anchors.fill:parent
+                    id:parkedGrip
+                    readonly property var photoBox:parkedToken.modelData.photo?Geometry.photoBounds(parkedToken.modelData):null
+                    x:photoBox?.x??0;y:photoBox?.y??0;width:photoBox?.width??parkedToken.width;height:photoBox?.height??parkedToken.height
+                    property bool lookGesture:false
+                    property point lookDown
                     acceptedButtons:Qt.LeftButton
                     preventStealing:true
                     containmentMask:QtObject {
                         readonly property var bands: Geometry.bodyRects(parkedToken.modelData)
-                        function contains(p: point): bool { return Geometry.contains(bands,p.x,p.y); }
+                        function contains(p: point): bool { return Geometry.contains(bands,p.x+parkedGrip.x,p.y+parkedGrip.y); }
                     }
                     cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
                     function at(m) {return mapToItem(parked.contentItem,m.x,m.y)}
-                    onPressed:m=>scene.begin(parkedToken.modelData,at(m))
-                    onPositionChanged:m=>{if(pressed) scene.move(at(m));}
-                    onReleased:m=>scene.finish(at(m),true)
-                    onCanceled:scene.finish(Qt.point(0,0),false)
+                    onPressed:m=>{lookGesture=parkedToken.modelData.photo&&(m.modifiers&Qt.ShiftModifier);if(lookGesture)lookDown=at(m);else scene.begin(parkedToken.modelData,at(m));}
+                    onPositionChanged:m=>{if(pressed&&!lookGesture) scene.move(at(m));}
+                    onReleased:m=>{if(lookGesture){lookGesture=false;const p=at(m);if(Math.hypot(p.x-lookDown.x,p.y-lookDown.y)<8)scene.openPhotoLook(parkedToken.modelData.row);}else scene.finish(at(m),true);}
+                    onCanceled:{lookGesture=false;scene.finish(Qt.point(0,0),false);}
                 }
             }
         }
     }
 
+    PanelWindow {
+        id:lookWindow
+        screen:scene.output
+        visible:!!scene.output&&!!scene.lookRow
+        anchors{top:true;bottom:true;left:true;right:true}
+        color:"transparent";focusable:false;exclusionMode:ExclusionMode.Ignore
+        WlrLayershell.layer:WlrLayer.Overlay
+        WlrLayershell.keyboardFocus:WlrKeyboardFocus.None
+        mask:Region{width:scene.lookRow?lookWindow.width:0;height:scene.lookRow?lookWindow.height:0}
+        Loader {
+            anchors.fill:parent;active:!!scene.lookRow
+            sourceComponent:MediaDeckPhotoLook {
+                media:scene.lookRow?{kind:"shelf-file",name:scene.lookRow.receipt.name,shelfFile:scene.lookRow.photo}:null
+                onCloseRequested:scene.lookRow=null
+            }
+        }
+    }
     MediaLayer { id:lowerLayer;upper:false }
     MediaLayer { id:upperLayer;upper:true }
     // Exact rendered carrier observation, not a second scene or input route.

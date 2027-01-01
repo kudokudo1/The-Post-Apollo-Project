@@ -146,6 +146,7 @@ Window {{
  property var shelfMediaDeck:QtObject {{
    property var screen:root.screen
    property var shelfTopPacket:root.topMediaPacket
+   property var desktopMedia:QtObject{{property bool startupDone:true;property var rows:[]}}
    property var trashMediaPortOwner:null
    property real physicalDiscFullDiameter:195
    property var ejectedTakeDisc:QtObject {{

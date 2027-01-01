@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="4 2 56 72" width="56" height="72">
   <g id="card" fill="none" stroke-linejoin="round" stroke-linecap="round">
       <!-- body outline (front view), clipped top-right corner, rectangular lock notch on left edge, small counter notch on right edge -->
-      <path d="M7.5 4 H50 L58 12 V24.75 H56.1 V28.25 H58 V70.74 L56.5 72 H7.5 L6 70.74 V35.45 H9.6 V18.55 H6 V5.26 Z" fill="#1B0623" stroke="#ffffff" stroke-width="2.2"/>
+      <path d="M7.5 4 H50 L58 12 V24.75 H56.1 V28.25 H58 V70.74 L56.5 72 H7.5 L6 70.74 V35.45 H9.6 V18.55 H6 V5.26 Z" stroke="#ffffff" stroke-width="2.2"/>
       <!-- write-lock slider on the left edge (magenta, subtle trapezoid lean, half length, slid to the top of the notch like a real switch) -->
       <polygon points="6.55,20.6 7.95,20 8.15,20.2 8.15,26.8 7.95,27 6.55,26.4" fill="#ff2bd6" stroke="none"/>
       <!-- label art shifted right to sit centred between the two notches -->

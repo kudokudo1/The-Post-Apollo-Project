@@ -13,6 +13,20 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_direct_import_resolves_exact_sibling_file_target(self):
+        # A direct spec load does not add the owner's directory to sys.path.
+        # Use a fresh isolated interpreter so an earlier test cannot mask it.
+        code = (
+            "import importlib.util, pathlib, sys\n"
+            "script = pathlib.Path(sys.argv[1]).resolve()\n"
+            "spec = importlib.util.spec_from_file_location('canvas_archive', script)\n"
+            "owner = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(owner)\n"
+            "assert pathlib.Path(owner.FileTarget.__file__).resolve() == script.with_name('canvas_file_target.py')\n"
+        )
+        proc = subprocess.run([sys.executable, "-I", "-B", "-c", code, str(SCRIPT)], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
     def test_file_object_managed_asset_placement_and_strict_archive(self):
         spec=importlib.util.spec_from_file_location("canvas_archive",SCRIPT);owner=importlib.util.module_from_spec(spec);spec.loader.exec_module(owner)
         with tempfile.TemporaryDirectory() as td:

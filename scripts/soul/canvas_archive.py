@@ -19,7 +19,6 @@ import sys
 import tempfile
 import time
 import uuid
-import canvas_file_target as FileTarget
 
 LIMIT = 1_048_576
 RGBA_REQUEST_LIMIT = 2*1024*1024
@@ -40,6 +39,7 @@ DIGEST = re.compile(r"[a-f0-9]{64}\Z")
 
 # Sibling module from this exact application, not a dynamically loaded profile.
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
+import canvas_file_target as FileTarget
 import cmyk_print as Print
 import cmyk_tile_store as Tiles
 import rgba_tile_store as Rgba

@@ -22,6 +22,9 @@ import test_phone_custodian_head_wire as F
 from test_phone_custodian_head_wire import (NOW, HEAD, public, sign,
     W, canonical, ENROLLMENT, PhoneC5Hold)
 from PhoneCustodianTlsWire import PinnedTlsChannel
+from PhoneCustodianContinuity import continuity_wire,PROOF
+from PhoneCustodianProtocol import ROLES
+from test_phone_custodian_continuity import transition
 
 
 def subject(value):
@@ -65,7 +68,8 @@ def context(root,role,*,certificate=True):
 def worker(raw,pipe,root,client_pin,mode):
     """New process creates its own separate history-signing key."""
     history=ed25519.Ed25519PrivateKey.generate()
-    pipe.send(public(history))
+    custody=ed25519.Ed25519PrivateKey.generate()
+    pipe.send((public(history),public(custody)))
     pin,wire,sig=pipe.recv()
     try:
         enrolled=W.verify_enrollment(pin,wire,sig,now=NOW)
@@ -81,8 +85,18 @@ def worker(raw,pipe,root,client_pin,mode):
             q=W.verify_current_head_query(enrolled,req,request_sig,now=NOW)
             pipe.send("SIGNED_QUERY_ADMITTED")
             if mode=="delay":time.sleep(1)
-            response=W.current_head_receipt(q,req,head=HEAD,sequence=8,now=NOW)
-            channel.send(response,sign(history,W.RECEIPT,response))
+            if mode=="continuity":
+                end="c"*64
+                receipt=W.current_head_receipt(q,req,head=end,sequence=10,now=NOW)
+                edges=[]
+                for i,(prev,head) in enumerate(((HEAD,"b"*64),("b"*64,end))):
+                    edge=transition(q,prev,8+i,head,i)
+                    edges.append((edge,sign(custody,ROLES["custody-spend"],edge)))
+                proof=continuity_wire(q,req,receipt,sign(history,W.RECEIPT,receipt),edges)
+                channel.send(proof,sign(history,PROOF,proof))
+            else:
+                response=W.current_head_receipt(q,req,head=HEAD,sequence=8,now=NOW)
+                channel.send(response,sign(history,W.RECEIPT,response))
     except (PhoneC5Hold,OSError):
         pipe.send("HOLD")
     finally:
@@ -91,7 +105,7 @@ def worker(raw,pipe,root,client_pin,mode):
 class Tls(unittest.TestCase):
     def setUp(self):
         self.fixture=F.Wire();self.fixture.setUp()
-    def roundtrip(self,mode,expected,*,bad_server_pin=False,bad_client_pin=False,hostname="custodian.test",certificate=True,timeout=3):
+    def roundtrip(self,mode,expected,*,bad_server_pin=False,bad_client_pin=False,hostname="custodian.test",certificate=True,timeout=3,require_continuity=False):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);pins=files(root)
             ctx=mp.get_context("spawn");a,b=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
@@ -100,18 +114,18 @@ class Tls(unittest.TestCase):
             p.start();b.close();other.close()
             fixture=self.fixture
             try:
-                self.assertTrue(parent.poll(5));history=parent.recv()
-                e=dict(fixture.record,rolePublicKeys=dict(fixture.record["rolePublicKeys"],**{"current-history":history.hex()}))
+                self.assertTrue(parent.poll(5));history,custody=parent.recv()
+                e=dict(fixture.record,rolePublicKeys=dict(fixture.record["rolePublicKeys"],**{"current-history":history.hex(),"custody-spend":custody.hex()}))
                 wire=canonical(e);sig=sign(fixture.root,ENROLLMENT,wire)
                 parent.send((fixture.pin,wire,sig))
-                q=fixture.request(W.verify_enrollment(fixture.pin,wire,sig,now=NOW))
+                q=fixture.request(W.verify_enrollment(fixture.pin,wire,sig,now=NOW),require_continuity=require_continuity)
                 if expected:
-                    r=q.exchange_tls(a,context(root,"client"),peer_fingerprint=pins["server"],server_hostname=hostname,clock=lambda:NOW,timeout=3)
-                    self.assertFalse(r["canSend"]);self.assertEqual(r["state"],"SIGNED_HEAD_OBSERVATION_HOLD")
+                    r=q.exchange_tls(a,context(root,"client"),peer_fingerprint=pins["server"],server_hostname=hostname,clock=lambda:NOW,timeout=3,require_continuity=require_continuity)
+                    self.assertFalse(r["canSend"]);self.assertEqual(r["state"],"SIGNED_CONTIGUOUS_REFERENCE_HISTORY_HOLD" if require_continuity else "SIGNED_HEAD_OBSERVATION_HOLD")
                     self.assertTrue(parent.poll(5));self.assertEqual(parent.recv(),"SIGNED_QUERY_ADMITTED")
                 else:
                     with self.assertRaises(PhoneC5Hold):
-                        q.exchange_tls(a,context(root,"client",certificate=certificate),peer_fingerprint="0"*64 if bad_server_pin else pins["server"],server_hostname=hostname,clock=lambda:NOW,timeout=timeout)
+                        q.exchange_tls(a,context(root,"client",certificate=certificate),peer_fingerprint="0"*64 if bad_server_pin else pins["server"],server_hostname=hostname,clock=lambda:NOW,timeout=timeout,require_continuity=require_continuity)
                 with self.assertRaises(PhoneC5Hold):
                     q.exchange_tls(a,context(root,"client"),peer_fingerprint=pins["server"],server_hostname=hostname,clock=lambda:NOW,timeout=3)
             finally:
@@ -121,6 +135,9 @@ class Tls(unittest.TestCase):
                 self.assertEqual(p.exitcode,0)
     def test_mutual_tls_signed_wire_and_retirement(self):
         self.roundtrip("normal",True)
+    def test_continuity_actual_tls_no_downgrade(self):
+        self.roundtrip("continuity",True,require_continuity=True)
+        self.roundtrip("normal",False,require_continuity=True)
     def test_wrong_peer_pins_and_hostname(self):
         self.roundtrip("normal",False,bad_server_pin=True)
         self.roundtrip("normal",False,bad_client_pin=True)
